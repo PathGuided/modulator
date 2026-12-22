@@ -1,7 +1,7 @@
 {
   "name": "@pathguided/pi-modulator",
   "version": "0.1.0",
-  "description": "Declarative model-specific modulation harness and spec/build/review skills for Pi",
+  "description": "Model-specific runtime guards and spec, build, and review skills for Pi",
   "type": "module",
   "license": "GPL-3.0-only",
   "keywords": [

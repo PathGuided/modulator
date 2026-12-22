@@ -1,13 +1,13 @@
 ---
 name: modulator-build
-description: Implement a feature or fix cleanly against a compatible spec.md (or inline task) using batched parallel discovery, pre-edit Requirements-to-Test Matrix on medium/hard specs, native file edits, exact verification, and modulator_complete_build. Explicit invocation via /skill:modulator-build.
+description: Implement a feature or fix against a spec.md (or inline task) using parallel file discovery, a pre-edit Requirements-to-Test Matrix on medium/hard specs, native file edits, verification commands, and modulator_complete_build. Invoke via /skill:modulator-build.
 disable-model-invocation: true
 license: GPL-3.0-only
 ---
 
 # Modulator Build
 
-Implement the requested spec or task cleanly, verify it with real commands, and close out via `modulator_complete_build`.
+Implement the requested spec or task, verify it with runnable commands, and finish via `modulator_complete_build`.
 
 ## Arguments
 
@@ -62,12 +62,12 @@ Every `REQ-*` clause must map to a checkout-relative `planned_test_file` (or `ve
    - Check `git status` and `git diff --check` before finishing: remove stray temporary files, debug logs, and unjustified lint/type suppression comments.
    - If the user or workflow expects commits, commit coherent, clean changes and re-run verification on the committed tree.
 
-## Phase 5: Self-Audit & Done-Done Completion
+## Phase 5: Final Check and Completion
 
 Before finishing:
 
 1. Inspect your full diff (`git diff` or `git diff --stat`) and verify every `REQ-*` and `Shared Contracts` obligation is actually implemented and tested (not partially wired or stubbed).
-2. On complex specs where you submitted a pre-edit `matrix`, record your **Done-Done Certification** via `modulator_artifact({ kind: "certification", payload })` (JSON string) after your final passing test run:
+2. On complex specs where you submitted a pre-edit `matrix`, record your completion checklist via `modulator_artifact({ kind: "certification", payload })` (JSON string) after your final passing test run:
 
 ```json
 {
@@ -88,7 +88,7 @@ Before finishing:
 ```
 
 3. Call `modulator_complete_build` with:
-   - `summary`: concise Done-Done certification mapping delivered files/changes to requirements,
+   - `summary`: concise summary mapping changed files to verified requirements,
    - `tests_run`: array of exact verification commands you executed and observed passing,
    - `notes`: optional residual caveats or follow-ups (omit if none).
 4. If `modulator_complete_build` returns a refusal, read the refusal carefully, fix the exact gap (missing matrix, missing certification, missing test coverage, hygiene issue, or regression), re-run verification, and call `modulator_complete_build` again.
