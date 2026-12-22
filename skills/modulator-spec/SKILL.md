@@ -1,13 +1,13 @@
 ---
 name: modulator-spec
-description: Author a crisp, self-contained, implementation-ready spec.md grounded in real repository code, with exact Shared Contracts, numbered REQ-* behavioral clauses, and runnable Acceptance & Verification commands. Explicit invocation via /skill:modulator-spec.
+description: Write a self-contained spec.md from repository code, with shared contracts, numbered REQ-* requirements, and runnable verification commands. Invoke via /skill:modulator-spec.
 disable-model-invocation: true
 license: GPL-3.0-only
 ---
 
 # Modulator Spec
 
-Turn a feature, bugfix, or refactor goal into a clean, self-contained `spec.md` grounded in the live repository. Never modify application or test source files while authoring a spec—only write the `spec.md` file itself.
+Write a self-contained `spec.md` for a feature, bugfix, or refactor based on the repository's code. Do not modify application or test files while writing a spec; write only `spec.md`.
 
 ## Arguments & Output Path
 
@@ -56,7 +56,7 @@ Write the spec using the exact top-level heading structure parsed by `@pathguide
 
 ## Shared Contracts
 
-<Hard Shell, Soft Center: pin external and cross-module boundaries ruthlessly; leave private internal helper decomposition to the implementer.>
+<Specify external and cross-module boundaries in full; leave private internal helper structure to the implementer.>
 
 - **Exported symbols & signatures:** Exact names, parameter shapes (positional vs. options object), defaults, and return shapes (distinguish `null` vs. `undefined` vs. `0` vs. `[]`).
 - **Schemas / data shapes:** Exact keys, types, and nullability grounded in observed repo code or the user's stated contract.
@@ -96,7 +96,7 @@ Run these exact commands from the repository root:
 - **Anti-hallucination:** Cite exact file paths, symbol names, CLI flags, keys, or closed enums only when verified in the live repository or explicitly specified by the user. Never invent ungrounded paths or APIs.
 - **Falsifiable clauses:** Every `REQ-N` must be objectively verifiable without subjective judgment. Include non-happy-path and boundary behaviors.
 - **No brittle presentation assertions:** Never require tests that assert exact UI copy, CSS classes, DOM markup snapshots, or render-without-crash checks. Specify behavioral contracts and real inputs/outputs instead.
-- **Proportionality:** Keep the spec tight and high-signal—no boilerplate filler. For small changes, 2–4 focused `REQ-*` entries are better than padded prose; for complex multi-file changes, cover every contract seam and failure mode cleanly.
+- **Proportionality:** Scale the spec to the change. Small changes usually need 2–4 `REQ-*` entries; multi-file changes should cover every cross-module contract and failure path.
 
 ## Step 3: Handoff
 

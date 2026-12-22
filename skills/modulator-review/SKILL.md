@@ -1,6 +1,6 @@
 ---
 name: modulator-review
-description: Independently audit changed code against a compatible spec.md (and git range), inspecting full changed files, caller/producer seams outside the diff, and live verification probes before submitting structured findings via modulator_complete_review. Explicit invocation via /skill:modulator-review.
+description: Audit code changes against a spec.md and git range by reading full changed files, checking callers outside the diff, running live verification probes, and submitting findings via modulator_complete_review. Invoke via /skill:modulator-review.
 disable-model-invocation: true
 license: GPL-3.0-only
 ---
@@ -51,7 +51,7 @@ Whenever executable in this environment without modifying tracked files:
 
 ## Phase 4: Report Discipline, Severity & Verdict
 
-- **Concrete-harm mandate:** Every finding must cite a concrete file and symbol, trace a specific failing input, interleaving, caller, or contract mismatch, and explain what breaks if unfixed. Drop speculative complaints, style/naming preferences, and hypothetical concerns in unshown code.
+- **Concrete harm:** Every finding must cite a file and symbol, trace a specific failing input, interleaving, caller, or contract mismatch, and state what breaks if unfixed. Drop speculative complaints, style/naming preferences, and hypothetical concerns in unshown code.
 - **Severity:**
   - `HIGH`: data loss, security vulnerability, crash, wrong results in normal/edge flows, or broken required contract.
   - `MED`: degraded behavior under specific conditions, contract drift, missing required test coverage for an explicit requirement, or confirmed code duplication.
