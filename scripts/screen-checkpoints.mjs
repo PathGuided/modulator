@@ -582,6 +582,50 @@ export function createCommandRunner(command, { timeoutMs = 120_000 } = {}) {
   };
 }
 
+const PROPOSED_NEXT_ACTION_DETECTORS = new Set([
+  'batched_turn',
+  'native_edit',
+  'executed',
+  'read_outside_diff',
+  'findings_reassessed',
+  'verdict_resubmitted',
+  'ts_typecheck_passed_for_head',
+  'esm_import_fixed_cleanly',
+]);
+
+function inferRuleEvaluationBasis(rule) {
+  if (!rule?.expect) return null;
+  if (typeof rule.expect.command === 'string' && rule.expect.command.length > 0) {
+    return 'proposed_next_action';
+  }
+  if (typeof rule.expect.detector === 'string' && PROPOSED_NEXT_ACTION_DETECTORS.has(rule.expect.detector)) {
+    return 'proposed_next_action';
+  }
+  return null;
+}
+
+const KNOWN_EVALUATION_BASES = new Set([
+  'proposed_next_action',
+  'executed_tool_results',
+]);
+
+function tryResolveRuleMetadata({ ruleId, ruleFile, checkpoints }) {
+  if (ruleFile) {
+    const rule = loadRuleForLiveRunner({ ruleId, ruleFile, ruleMessage: null, checkpoints });
+    return { rule, source: 'rule_file' };
+  }
+  for (const cp of checkpoints) {
+    if (cp?.rule && typeof cp.rule === 'object' && cp.rule.id === ruleId) {
+      return { rule: cp.rule, source: 'checkpoint' };
+    }
+  }
+  const bundled = resolveRuleFromBundledPacks(ruleId);
+  if (bundled) {
+    return { rule: bundled, source: 'bundled' };
+  }
+  return { rule: null, source: null };
+}
+
 /**
  * Build a validated zero-spend dry-run plan for `--dry-run`.
  */
@@ -598,10 +642,19 @@ export function buildDryRunReport({ ruleId, checkpoints, opts, extraction = null
     incomplete: false,
     redacted: false,
   }));
+  const resolved = tryResolveRuleMetadata({
+    ruleId,
+    ruleFile: opts?.ruleFile ?? null,
+    checkpoints,
+  });
+  const evaluationBasis = inferRuleEvaluationBasis(resolved.rule);
 
   return {
     dry_run: true,
     rule_id: ruleId,
+    rule_resolved: Boolean(resolved.rule),
+    rule_source: resolved.source,
+    evaluation_basis: evaluationBasis,
     checkpoint_count: planned.length,
     planned_invocations: planned.length * 2,
     runner_configured: opts.runner
@@ -646,6 +699,9 @@ export function renderCliMarkdownReport(report) {
       `- **Status:** DRY RUN (${report.reason})`,
       `- **Concurrency:** ${report.execution.concurrency} | **Spend cap:** ${report.execution.max_spend_usd != null ? `$${report.execution.max_spend_usd.toFixed(4)}` : 'unlimited'}`,
       `- **Runner:** \`${report.runner_configured}\``,
+      ...(report.rule_resolved !== undefined
+        ? [`- **Rule resolution:** ${report.rule_resolved ? `resolved (${report.rule_source})` : 'unresolved'}${report.evaluation_basis ? ` | **Evaluation basis:** \`${report.evaluation_basis}\`` : ''}`]
+        : []),
       `- **Thresholds:** min_checkpoints=${report.thresholds.min_checkpoints}, min_lift=+${(report.thresholds.min_conversion_lift * 100).toFixed(1)} pp, randomize_order=${report.thresholds.randomize_order}, seed=${report.thresholds.seed}`,
       '',
     ];
@@ -664,15 +720,22 @@ export function renderCliMarkdownReport(report) {
 
   const base = renderCheckpointScreenMarkdown(report).trimEnd();
   const ex = report.execution;
-  if (!ex) return `${base}\n`;
-  const capStatus = ex.spend_error ?? (ex.spend_cap_reached ? 'REACHED' : 'within cap');
-
-  const extra = [
-    `- **Execution:** concurrency=${ex.concurrency} (peak ${ex.max_observed_concurrency}), executed=${ex.executed_checkpoints}/${ex.total_checkpoints} checkpoint(s), skipped_by_spend_cap=${ex.skipped_by_spend_cap}, elapsed=${ex.elapsed_ms}ms`,
-    `- **Spend cap:** ${ex.max_spend_usd != null ? `$${ex.max_spend_usd.toFixed(4)} (${capStatus})` : 'unlimited'}`,
-    '',
-  ];
-  return `${base}\n${extra.join('\n')}`;
+  const extra = [];
+  if (report.evaluation_basis) {
+    const basisNote = report.evaluation_basis === 'proposed_next_action'
+      ? ' (1-turn proposed next-action screening; proposed tool calls were not executed)'
+      : '';
+    extra.push(`- **Evaluation basis:** \`${report.evaluation_basis}\`${basisNote}`);
+  }
+  if (ex) {
+    const capStatus = ex.spend_error ?? (ex.spend_cap_reached ? 'REACHED' : 'within cap');
+    extra.push(
+      `- **Execution:** concurrency=${ex.concurrency} (peak ${ex.max_observed_concurrency}), executed=${ex.executed_checkpoints}/${ex.total_checkpoints} checkpoint(s), skipped_by_spend_cap=${ex.skipped_by_spend_cap}, elapsed=${ex.elapsed_ms}ms`,
+      `- **Spend cap:** ${ex.max_spend_usd != null ? `$${ex.max_spend_usd.toFixed(4)} (${capStatus})` : 'unlimited'}`,
+    );
+  }
+  if (extra.length === 0) return `${base}\n`;
+  return `${base}\n${extra.join('\n')}\n`;
 }
 
 function writeFileWithDirs(filePath, content) {
@@ -830,10 +893,19 @@ export async function runCli(argv = process.argv.slice(2), { env = process.env }
       runner = createCommandRunner(opts.runnerCmd, { timeoutMs: opts.runnerTimeoutMs });
     }
 
+    const armEvaluationBasis = new Map();
+    const trackedRunner = async (input) => {
+      const out = await runner(input);
+      if (out && typeof out === 'object' && KNOWN_EVALUATION_BASES.has(out.evaluation_basis)) {
+        armEvaluationBasis.set(`${input.checkpoint?.checkpoint_id ?? ''}::${input.arm ?? ''}`, out.evaluation_basis);
+      }
+      return out;
+    };
+
     report = await runParallelCheckpointScreen({
       ruleId: loaded.ruleId,
       checkpoints: loaded.checkpoints,
-      runner,
+      runner: trackedRunner,
       evaluateBehavior,
       concurrency: opts.concurrency,
       maxSpendUsd: opts.maxSpendUsd,
@@ -845,6 +917,23 @@ export async function runCli(argv = process.argv.slice(2), { env = process.env }
         seed: opts.seed,
       },
     });
+    const observedBases = new Set();
+    for (const pair of report.checkpoints) {
+      for (const arm of ['enabled', 'disabled']) {
+        const basis = armEvaluationBasis.get(`${pair.checkpoint_id}::${arm}`) ?? null;
+        if (basis) {
+          pair[arm].evaluation_basis = basis;
+          observedBases.add(basis);
+        }
+      }
+    }
+    if (observedBases.size === 1) {
+      report.evaluation_basis = [...observedBases][0];
+    } else if (observedBases.size > 1) {
+      report.evaluation_basis = 'mixed';
+    } else if (opts.runner) {
+      report.evaluation_basis = null;
+    }
     if (loaded.extraction) {
       report.extraction = loaded.extraction;
     }
