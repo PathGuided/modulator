@@ -1789,8 +1789,12 @@ export function validateRecord(record) {
     if (record.decision.status === 'selected' && record.delivery.status === 'not_attempted') {
       addIssue(issues, CONTRACT_ERROR_CODES.INVALID_RECORD_INVARIANT, 'record.delivery.status', 'record.delivery.status: selected decision cannot have delivery.status = "not_attempted"');
     }
-    if ((record.mode === 'silent' || record.mode === 'replay') && record.delivery.status === 'delivered') {
-      addIssue(issues, CONTRACT_ERROR_CODES.INVALID_RECORD_INVARIANT, 'record.delivery.status', `record.delivery.status: mode "${record.mode}" cannot have delivery.status = "delivered"`);
+    if (
+      (record.mode === 'silent' || record.mode === 'replay') &&
+      record.delivery.status !== 'proposed' &&
+      record.delivery.status !== 'not_attempted'
+    ) {
+      addIssue(issues, CONTRACT_ERROR_CODES.INVALID_RECORD_INVARIANT, 'record.delivery.status', `record.delivery.status: mode "${record.mode}" only allows delivery.status "proposed" or "not_attempted"`);
     }
     if ((record.mode === 'silent' || record.mode === 'replay' || record.delivery.status !== 'delivered') && record.delivery.injected_bytes > 0) {
       addIssue(issues, CONTRACT_ERROR_CODES.INVALID_RECORD_INVARIANT, 'record.delivery.injected_bytes', 'record.delivery.injected_bytes: must be 0 unless mode is "active" and delivery.status is "delivered"');

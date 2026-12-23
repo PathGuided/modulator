@@ -376,7 +376,17 @@
                 "required": ["role"],
                 "properties": {
                   "event": { "const": "finish" },
-                  "role": { "const": "build" }
+                  "role": {
+                    "oneOf": [
+                      { "const": "build" },
+                      {
+                        "type": "array",
+                        "minItems": 1,
+                        "maxItems": 1,
+                        "items": { "const": "build" }
+                      }
+                    ]
+                  }
                 }
               }
             }

@@ -345,6 +345,30 @@ describe('Rule packs, fail-closed validation, capability checks, and activation 
     assert.equal(limitedCheck.ok, false);
     assert.deepEqual(limitedCheck.missing, ['refuse_finish']);
     assert.equal(limitedCheck.issues[0].code, CONTRACT_ERROR_CODES.UNSUPPORTED_CAPABILITY);
+
+    // do.review accepts role "build" or ["build"], and rejects non-build or multi-role arrays
+    const reviewBuildArr = validateRule(
+      {
+        id: 'review-build-array',
+        pack: 'universal',
+        when: { event: 'finish', role: ['build'], detector: 'diff_not_reviewed' },
+        do: { review: '{review_brief}' },
+      },
+      { requirePackField: true, registry, capabilities: fullCaps },
+    );
+    assert.equal(reviewBuildArr.ok, true);
+
+    const reviewMultiRole = validateRule(
+      {
+        id: 'review-multi-role',
+        pack: 'universal',
+        when: { event: 'finish', role: ['build', 'review'], detector: 'diff_not_reviewed' },
+        do: { review: '{review_brief}' },
+      },
+      { requirePackField: true, registry, capabilities: fullCaps },
+    );
+    assert.equal(reviewMultiRole.ok, false);
+    assert.ok(reviewMultiRole.issues.some((i) => i.code === CONTRACT_ERROR_CODES.INCOMPATIBLE_ROLE_ACTION));
   });
 
   it('rejects tampered pack digests and rule/pack layer mismatches', () => {
@@ -531,10 +555,22 @@ describe('Intervention Record format & validateRecord()', () => {
     supNoReason.cost.direct.injected_bytes = 0;
     assert.equal(validateRecord(supNoReason).ok, false);
 
-    // Silent mode cannot deliver or inject bytes
+    // Silent and replay modes only allow delivery.status of proposed or not_attempted (reject delivered and failed)
     const silentDelivered = structuredClone(validRec);
     silentDelivered.mode = 'silent';
     assert.equal(validateRecord(silentDelivered).ok, false);
+
+    const silentFailed = structuredClone(validRec);
+    silentFailed.mode = 'silent';
+    silentFailed.delivery = { status: 'failed', failure_reason: 'err', injected_bytes: 0 };
+    silentFailed.cost.direct.injected_bytes = 0;
+    const silentFailedRes = validateRecord(silentFailed);
+    assert.equal(silentFailedRes.ok, false);
+    assert.ok(silentFailedRes.issues.some((i) => i.code === CONTRACT_ERROR_CODES.INVALID_RECORD_INVARIANT));
+
+    const replayFailed = structuredClone(silentFailed);
+    replayFailed.mode = 'replay';
+    assert.equal(validateRecord(replayFailed).ok, false);
 
     // Failed delivery requires failure_reason
     const failedNoReason = structuredClone(validRec);
