@@ -49,15 +49,15 @@ mkdir -p "$PROJECT_DIR"
 
 check_flags() {
   local help_out="$1"
-  for flag in --modulator-profile --modulator-sha256 --modulator-role --modulator-spec; do
+  for flag in --modulator-mode --modulator-stack --modulator-engine --modulator-no-review --modulator-profile --modulator-sha256 --modulator-role --modulator-spec; do
     printf '%s\n' "$help_out" | grep -q -- "$flag" || fail "missing expected CLI flag $flag"
   done
 }
 
-step "1. pi -e ./extensions/modulator.ts --help registers all modulator flags"
+step "1. pi -e ./extensions/modulator.ts --help registers all v2 and v1-compat modulator flags"
 HELP_E="$(cd "$REPO_DIR" && pi --offline --no-extensions -e ./extensions/modulator.ts --help 2>&1)"
 check_flags "$HELP_E"
-pass "all 4 flags registered (--modulator-profile, --modulator-sha256, --modulator-role, --modulator-spec)"
+pass "all 8 flags registered (--modulator-mode, --modulator-stack, --modulator-engine, --modulator-no-review, --modulator-profile, --modulator-sha256, --modulator-role, --modulator-spec)"
 
 step "2. pi install <abs-path-to-repo> installs cleanly and appears in pi list"
 pi install "$REPO_DIR" > "$WORK/install.log" 2>&1 || { cat "$WORK/install.log"; fail "pi install $REPO_DIR"; }
@@ -120,7 +120,15 @@ console.log(`Loaded extension (${ext.tools.size} tools, ${ext.flags.size} flags,
 ' "$PROJECT_DIR" "$PI_CODING_AGENT_DIR")
 pass "extension, tools, flags, /modulator command, and all 3 skills loaded with 0 errors"
 
-step "4. pi remove cleans up cleanly"
+step "4. v2 CLI (pi-modulator) explain & records data-flow run cleanly in isolated stateDir"
+CLI_STATE="$WORK/state"
+EXPLAIN_OUT="$(node "$REPO_DIR/src/cli/modulator.mjs" explain --repo "$PROJECT_DIR" --state-dir "$CLI_STATE" 2>&1)"
+printf '%s\n' "$EXPLAIN_OUT" | grep -q "pathguided-universal" || { printf '%s\n' "$EXPLAIN_OUT"; fail "CLI explain missing universal pack"; }
+DATAFLOW_OUT="$(node "$REPO_DIR/src/cli/modulator.mjs" records data-flow --repo "$PROJECT_DIR" --state-dir "$CLI_STATE" 2>&1)"
+printf '%s\n' "$DATAFLOW_OUT" | grep -q "Model Provider Inference" || { printf '%s\n' "$DATAFLOW_OUT"; fail "CLI records data-flow missing inference boundary"; }
+pass "v2 CLI explain and records data-flow succeeded"
+
+step "5. pi remove cleans up cleanly"
 pi remove "$REPO_DIR" > "$WORK/remove.log" 2>&1 || { cat "$WORK/remove.log"; fail "pi remove $REPO_DIR"; }
 if (cd "$PROJECT_DIR" && pi --offline --help 2>&1 | grep -q -- '--modulator-profile'); then
   fail "extension flags still present after pi remove"

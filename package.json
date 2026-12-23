@@ -25,8 +25,23 @@
     "NOTICE",
     "CHANGELOG.md"
   ],
+  "bin": {
+    "pi-modulator": "./src/cli/modulator.mjs"
+  },
   "exports": {
     ".": "./extensions/modulator.ts",
+    "./contracts": "./src/contracts/index.mjs",
+    "./core": "./src/core/index.mjs",
+    "./detectors": "./src/detectors/index.mjs",
+    "./transforms": "./src/transforms/index.mjs",
+    "./packs": "./src/packs/index.mjs",
+    "./adapters/pi": "./src/adapters/pi/index.mjs",
+    "./replay": "./src/replay/index.mjs",
+    "./eval": "./src/eval/index.mjs",
+    "./cli": "./src/cli/modulator.mjs",
+    "./packs/universal": "./packs/universal/pack.json",
+    "./packs/stack/typescript-node": "./packs/stack/typescript-node/pack.json",
+    "./packs/stack/elixir": "./packs/stack/elixir/pack.json",
     "./profile-loader": "./src/profile-loader.mjs",
     "./schema-validator": "./src/schema-validator.mjs",
     "./spec-parser": "./src/spec-parser.mjs",

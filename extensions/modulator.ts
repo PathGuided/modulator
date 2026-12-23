@@ -1,8 +1,15 @@
-// @pathguided/pi-modulator — Pi 1.9+ thin extension adapter.
+// @pathguided/pi-modulator — Pi 1.9+ extension adapter.
 //
-// Wires Pi's lifecycle hooks, CLI flags, custom task-contract tools, and /modulator command
-// to the pure-ESM, Pi-free profile loader, spec parser, and modulation engine in ../src/.
+// Default engine (v2): wires Pi's lifecycle hooks, CLI flags, task-contract tools, and
+// `/modulator` command to the pure-ESM v2 stack (`src/core/`, `src/detectors/`, `src/packs/`,
+// `src/adapters/pi/`, and bundled `packs/universal/pack.json`).
+//
+// Archived v1 profile mode: preserved when `--modulator-profile <id|path|url>` (or
+// `PI_MODULATOR_PROFILE`) or `--modulator-engine v1` is explicitly requested so published
+// v0.1 reproduction and existing integration tests stay 100% compatible.
 
+import { spawn } from "node:child_process";
+import { mkdirSync, writeFileSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { isAbsolute, join, resolve } from "node:path";
@@ -13,7 +20,29 @@ import {
 	getAgentDir,
 } from "@earendil-works/pi-coding-agent";
 import { Type } from "typebox";
+import {
+	buildPiAdapterCapabilities,
+	createPiAdapter,
+	createPiHookController,
+	isPathOutsideCheckout,
+} from "../src/adapters/pi/index.mjs";
+import {
+	SCHEMA_VERSIONS,
+	computePackDigest,
+} from "../src/contracts/index.mjs";
+import { createEngine } from "../src/core/index.mjs";
+import { createDefaultRegistry } from "../src/detectors/index.mjs";
 import { createModulatorSession } from "../src/engine.mjs";
+import {
+	createRecordStore,
+	createTrustStore,
+	defaultRecordsDir,
+	defaultStateDir,
+	discoverPacks,
+	formatExplain,
+	loadRepoModulatorDir,
+	resolvePacks,
+} from "../src/packs/index.mjs";
 import {
 	bundledProfilePath,
 	loadProfile,
@@ -21,9 +50,14 @@ import {
 } from "../src/profile-loader.mjs";
 import { parseSpecMarkdown } from "../src/spec-parser.mjs";
 
-type Role = "ambient" | "build" | "review" | "off";
+type V1Role = "ambient" | "build" | "review" | "off";
+type V2Role = "chat" | "build" | "review";
+type V2Mode = "active" | "silent" | "off";
+type EngineKind = "v2" | "v1";
 
-const VALID_ROLES: readonly Role[] = ["ambient", "build", "review", "off"];
+const VALID_V1_ROLES: readonly V1Role[] = ["ambient", "build", "review", "off"];
+const VALID_V2_ROLES: readonly V2Role[] = ["chat", "build", "review"];
+const VALID_V2_MODES: readonly V2Mode[] = ["active", "silent", "off"];
 const DISCOVERY_TOOLS = ["grep", "find", "ls"] as const;
 const ALL_MODULATOR_TOOLS = [
 	"modulator_artifact",
@@ -56,6 +90,16 @@ interface LoadedProfileRecord {
 	sha256: string;
 	source: string;
 	fromCache: boolean;
+}
+
+export interface ModulatorExtensionOptions {
+	reviewRunner?: (params: any) => Promise<any> | any;
+	stateDir?: string;
+	trustStorePath?: string;
+	recordsDir?: string;
+	scratchDir?: string;
+	packsDir?: string;
+	clock?: () => number;
 }
 
 function isTruthyEnv(value: string | undefined): boolean {
@@ -91,11 +135,49 @@ function readStringOption(
 	return flagStr || defaultValue;
 }
 
-function parseRole(raw: string | undefined, fallback: Role = "ambient"): Role {
+function readBooleanOption(
+	pi: ExtensionAPI,
+	flagName: string,
+	envName: string,
+): boolean {
+	const flagValue = pi.getFlag(flagName);
+	if (flagValue === true) return true;
+	return isTruthyEnv(process.env[envName]);
+}
+
+function parseV1Role(raw: string | undefined, fallback: V1Role = "ambient"): V1Role {
 	const value = (raw ?? "").trim().toLowerCase();
-	return (VALID_ROLES as readonly string[]).includes(value)
-		? (value as Role)
+	return (VALID_V1_ROLES as readonly string[]).includes(value)
+		? (value as V1Role)
 		: fallback;
+}
+
+function parseV2Role(raw: string | undefined, fallback: V2Role = "chat"): V2Role {
+	const value = (raw ?? "").trim().toLowerCase();
+	if (value === "ambient") return "chat";
+	return (VALID_V2_ROLES as readonly string[]).includes(value)
+		? (value as V2Role)
+		: fallback;
+}
+
+function parseV2Mode(raw: string | undefined): V2Mode | null {
+	const value = (raw ?? "").trim().toLowerCase();
+	if (value === "shadow") return "silent";
+	return (VALID_V2_MODES as readonly string[]).includes(value)
+		? (value as V2Mode)
+		: null;
+}
+
+function parseStacksList(raw: string | undefined): string[] {
+	if (!raw) return [];
+	return [
+		...new Set(
+			raw
+				.split(",")
+				.map((s) => s.trim())
+				.filter(Boolean),
+		),
+	];
 }
 
 function lowerThinkingCeiling(
@@ -118,7 +200,6 @@ function extractSpecPathFromArgs(argsText: string): string | null {
 	const trimmed = argsText.trim();
 	if (!trimmed) return null;
 
-	// Match quoted or unquoted tokens, respecting --spec=<path> or bare <path>.md
 	const tokenPattern = /"([^"]+)"|'([^']+)'|(\S+)/g;
 	const tokens: string[] = [];
 	for (const match of trimmed.matchAll(tokenPattern)) {
@@ -155,6 +236,354 @@ function syncMutatedInput(
 	for (const [key, value] of Object.entries(normalized)) {
 		target[key] = value;
 	}
+}
+
+function formatModelLabel(model: { provider?: string; id?: string } | undefined | null): string {
+	if (!model) return "unknown-model";
+	const provider = typeof model.provider === "string" ? model.provider.trim() : "";
+	const id = typeof model.id === "string" ? model.id.trim() : "";
+	if (provider && id) return `${provider}/${id}`;
+	return id || "unknown-model";
+}
+
+function mapReviewFindingSeverity(finding: any): "blocking" | "minor" | "advisory" {
+	if (finding?.actionable === false) return "advisory";
+	const raw = String(finding?.severity ?? "").toUpperCase();
+	if (raw === "HIGH" || raw === "BLOCKING" || finding?.actionable === true) return "blocking";
+	if (raw === "MED" || raw === "MEDIUM" || raw === "MINOR") return "minor";
+	return "advisory";
+}
+
+function mapCompletionFindingsToV2(findings: any[]): Array<{
+	id?: string;
+	severity: "blocking" | "minor" | "advisory";
+	summary: string;
+	path?: string;
+	line?: number;
+}> {
+	return (Array.isArray(findings) ? findings : []).map((f, idx) => {
+		const summary = String(
+			f?.summary ?? f?.title ?? f?.detail ?? f?.description ?? `Finding ${idx + 1}`,
+		).trim().slice(0, 4000) || `Finding ${idx + 1}`;
+		return {
+			...(typeof f?.id === "string" && f.id.trim() ? { id: f.id.trim().slice(0, 128) } : {}),
+			severity: mapReviewFindingSeverity(f),
+			summary,
+			...(typeof f?.file === "string" && f.file.trim() ? { path: f.file.trim().slice(0, 4096) } : {}),
+			...(typeof f?.line === "number" && Number.isSafeInteger(f.line) && f.line >= 1 ? { line: f.line } : {}),
+		};
+	});
+}
+
+function buildReviewBriefFromBuildParams(
+	params: { summary?: string; tests_run?: string[]; notes?: string },
+	spec: ReturnType<typeof parseSpecMarkdown> | null,
+): string {
+	const parts: string[] = [];
+	if (spec?.title) parts.push(`Spec: ${spec.title} (${spec.requirementCount} requirements)`);
+	if (params.summary) parts.push(`Build summary: ${params.summary}`);
+	if (Array.isArray(params.tests_run) && params.tests_run.length > 0) {
+		parts.push(`Verification commands run: ${params.tests_run.join("; ")}`);
+	}
+	if (params.notes) parts.push(`Notes: ${params.notes}`);
+	return parts.join("\n").slice(0, 4000);
+}
+
+function buildEnginePacksFromResolution(
+	discoveredPacks: any[],
+	resolution: any,
+	disabledRules: string[] = [],
+): { enginePacks: any[]; approvedTeamDigests: string[] } {
+	const loadedByKey = new Set<string>();
+	for (const p of resolution.packs ?? []) {
+		if (p.status === "loaded") {
+			loadedByKey.add(`${p.pack_id}\0${p.layer}\0${p.digest}`);
+		}
+	}
+
+	const enginePacks: any[] = [];
+	const approvedTeamDigests: string[] = [];
+	const teamRuleIds = new Set<string>();
+
+	for (const item of discoveredPacks) {
+		const packObj = item?.pack ?? item;
+		if (!packObj || typeof packObj !== "object") continue;
+		const digest = item?.digest ?? computePackDigest(packObj);
+		const key = `${packObj.pack_id}\0${packObj.layer}\0${digest}`;
+		if (!loadedByKey.has(key)) continue;
+
+		if (packObj.layer === "team") {
+			for (const r of packObj.rules ?? []) {
+				if (r?.id) teamRuleIds.add(r.id);
+			}
+			const teamDisables = disabledRules.filter((id) =>
+				(packObj.rules ?? []).some((r: any) => r?.id === id),
+			);
+			if (teamDisables.length > 0) {
+				const clone = structuredClone(packObj);
+				clone.disabled_rules = [...new Set([...(clone.disabled_rules ?? []), ...teamDisables])];
+				delete clone.digest;
+				const nextDigest = computePackDigest(clone);
+				clone.digest = nextDigest;
+				enginePacks.push(clone);
+				approvedTeamDigests.push(nextDigest);
+			} else {
+				enginePacks.push(packObj);
+				approvedTeamDigests.push(digest);
+			}
+		} else {
+			enginePacks.push(packObj);
+		}
+	}
+
+	const nonTeamDisables = disabledRules.filter((id) => !teamRuleIds.has(id));
+	if (nonTeamDisables.length > 0) {
+		const synth: any = {
+			schema_version: SCHEMA_VERSIONS.RULE_PACK,
+			pack_id: "repo-config-disablements",
+			layer: "team",
+			version: "0.0.0",
+			owner: "repository-config",
+			disabled_rules: nonTeamDisables,
+			rules: [],
+		};
+		const synthDigest = computePackDigest(synth);
+		synth.digest = synthDigest;
+		enginePacks.push(synth);
+		approvedTeamDigests.push(synthDigest);
+	}
+
+	return { enginePacks, approvedTeamDigests };
+}
+
+function parseJsonVerdictFromText(text: string): {
+	verdict: "pass" | "needs-fix";
+	findings: any[];
+	summary?: string;
+} | null {
+	const raw = String(text ?? "").trim();
+	if (!raw) return null;
+
+	const candidates: string[] = [];
+	for (const m of raw.matchAll(/```(?:json)?\s*([\s\S]*?)```/gi)) {
+		if (m[1]) candidates.push(m[1].trim());
+	}
+	candidates.push(raw);
+
+	for (const candidate of candidates) {
+		try {
+			const obj = JSON.parse(candidate);
+			if (
+				obj &&
+				typeof obj === "object" &&
+				(obj.verdict === "pass" || obj.verdict === "needs-fix") &&
+				Array.isArray(obj.findings)
+			) {
+				return {
+					verdict: obj.verdict,
+					findings: obj.findings,
+					...(typeof obj.summary === "string" ? { summary: obj.summary } : {}),
+				};
+			}
+		} catch {
+			// continue
+		}
+	}
+	return null;
+}
+
+/**
+ * Default isolated same-model Review runner that spawns a fresh read-only Pi subsession
+ * inside the adapter-created isolated worktree/snapshot strictly outside the builder checkout.
+ */
+function createPiSpawnReviewRunner() {
+	return async function runPiSubsessionReview(params: {
+		reviewerSessionId: string;
+		parentSessionId: string;
+		model: string;
+		role: string;
+		reviewDepth: number;
+		workspacePath: string;
+		isolationKind: string;
+		headSha: string | null;
+		diffSha256: string | null;
+		prompt: string;
+		reviewBrief: string | null;
+		maxElapsedMs: number | null;
+		maxSpendUsd: number | null;
+		signal: AbortSignal;
+	}) {
+		const promptLines = [
+			"Perform an independent code review of the current working-tree diff in this isolated workspace.",
+			"Inspect the diff and callers, verify changed behavior with read-only probes, and submit your structured verdict via `modulator_complete_review` (or a final JSON object `{ verdict: 'pass' | 'needs-fix', findings: [...], summary: '...' }`).",
+			...(params.reviewBrief ? ["", "Review brief:", params.reviewBrief] : []),
+			...(params.prompt && params.prompt !== params.reviewBrief ? ["", params.prompt] : []),
+		];
+
+		const args = [
+			"--mode",
+			"json",
+			"--no-session",
+			"--tools",
+			"read,grep,find,ls,bash",
+			"--modulator-role",
+			"review",
+			"--modulator-no-review",
+		];
+		if (params.model && params.model !== "unknown-model") {
+			args.push("--model", params.model);
+		}
+		args.push("-p", promptLines.join("\n"));
+
+		return await new Promise((resolvePromise) => {
+			let stdout = "";
+			let stderr = "";
+			let settled = false;
+			let killTimer: ReturnType<typeof setTimeout> | null = null;
+
+			const child = spawn("pi", args, {
+				cwd: params.workspacePath,
+				env: {
+					...process.env,
+					PI_MODULATOR_ENGINE: "v2",
+					PI_MODULATOR_ROLE: "review",
+					PI_MODULATOR_NO_REVIEW: "1",
+					PI_MODULATOR_REVIEW_DEPTH: String(params.reviewDepth),
+				},
+				stdio: ["ignore", "pipe", "pipe"],
+			});
+
+			const finish = (result: any) => {
+				if (settled) return;
+				settled = true;
+				if (killTimer) clearTimeout(killTimer);
+				params.signal?.removeEventListener("abort", onAbort);
+				resolvePromise(result);
+			};
+
+			const onAbort = () => {
+				try {
+					child.kill("SIGTERM");
+				} catch {
+					// ignore
+				}
+				killTimer = setTimeout(() => {
+					try {
+						child.kill("SIGKILL");
+					} catch {
+						// ignore
+					}
+				}, 2000);
+				killTimer.unref?.();
+				finish({
+					verdict: "cancelled",
+					findings: [],
+					error: "Isolated review aborted by signal",
+				});
+			};
+
+			if (params.signal?.aborted) {
+				onAbort();
+				return;
+			}
+			params.signal?.addEventListener("abort", onAbort, { once: true });
+
+			child.stdout.setEncoding("utf8");
+			child.stdout.on("data", (chunk: string) => {
+				stdout += chunk;
+			});
+			child.stderr.setEncoding("utf8");
+			child.stderr.on("data", (chunk: string) => {
+				stderr += chunk;
+			});
+
+			child.on("error", (err: Error) => {
+				finish({
+					verdict: "failed",
+					findings: [],
+					error: `Failed to spawn isolated Pi review subsession: ${err.message}`,
+				});
+			});
+
+			child.on("close", (code: number | null, signalName: string | null) => {
+				let acceptedVerdict: { verdict: "pass" | "needs-fix"; findings: any[]; summary?: string } | null = null;
+				let lastAssistantText = "";
+				let inputTokens = 0;
+				let outputTokens = 0;
+				let cacheReadTokens = 0;
+				let cacheWriteTokens = 0;
+				let spendUsd = 0;
+				let sawUsage = false;
+
+				for (const line of stdout.split(/\r?\n/)) {
+					if (!line.trim()) continue;
+					let ev: any;
+					try {
+						ev = JSON.parse(line);
+					} catch {
+						continue;
+					}
+					if (ev?.type === "message_end" && ev?.message?.role === "assistant") {
+						const usage = ev.message.usage;
+						if (usage && typeof usage === "object") {
+							sawUsage = true;
+							inputTokens += Number(usage.input_tokens ?? usage.input ?? 0) || 0;
+							outputTokens += Number(usage.output_tokens ?? usage.output ?? 0) || 0;
+							cacheReadTokens += Number(usage.cache_read_tokens ?? usage.cacheRead ?? 0) || 0;
+							cacheWriteTokens += Number(usage.cache_write_tokens ?? usage.cacheWrite ?? 0) || 0;
+							spendUsd += Number(usage.spend_usd ?? usage.cost?.total ?? 0) || 0;
+						}
+						const texts = (ev.message.content ?? [])
+							.filter((b: any) => b?.type === "text" && typeof b.text === "string")
+							.map((b: any) => b.text);
+						if (texts.length > 0) lastAssistantText = texts.join("\n");
+					}
+					if (
+						ev?.type === "message_end" &&
+						ev?.message?.role === "toolResult" &&
+						ev?.message?.toolName === "modulator_complete_review" &&
+						!ev?.message?.isError &&
+						ev?.message?.details?.ok === true &&
+						(ev.message.details.verdict === "pass" || ev.message.details.verdict === "needs-fix")
+					) {
+						acceptedVerdict = {
+							verdict: ev.message.details.verdict,
+							findings: mapCompletionFindingsToV2(ev.message.details.findings ?? []),
+							summary: typeof ev.message.details.summary === "string" ? ev.message.details.summary : "",
+						};
+					}
+				}
+
+				const parsed = acceptedVerdict ?? parseJsonVerdictFromText(lastAssistantText);
+				const usageOut = sawUsage
+					? {
+							input_tokens: inputTokens,
+							output_tokens: outputTokens,
+							cache_read_tokens: cacheReadTokens,
+							cache_write_tokens: cacheWriteTokens,
+							spend_usd: spendUsd,
+						}
+					: undefined;
+
+				if (parsed && code === 0) {
+					finish({
+						verdict: parsed.verdict,
+						findings: parsed.findings,
+						summary: parsed.summary ?? "",
+						...(usageOut ? { usage: usageOut } : {}),
+					});
+					return;
+				}
+
+				finish({
+					verdict: "failed",
+					findings: [],
+					error: `Isolated review subsession exited (${code ?? signalName ?? "unknown"})${stderr.trim() ? `: ${stderr.trim().slice(0, 500)}` : ""}`,
+					...(usageOut ? { usage: usageOut } : {}),
+				});
+			});
+		});
+	};
 }
 
 const artifactParameters = Type.Object({
@@ -242,408 +671,933 @@ const completeReviewParameters = Type.Object({
 	),
 });
 
-export default function modulator(pi: ExtensionAPI) {
-	// Register CLI flags (real CLI values are read inside session_start, never inside the factory).
-	pi.registerFlag("modulator-profile", {
-		description:
-			"Declarative modulator profile id, file path, HTTPS URL, or 'off' (default: deepseek-official-v2)",
-		type: "string",
-		default: "deepseek-official-v2",
-	});
-	pi.registerFlag("modulator-sha256", {
-		description: "Optional SHA-256 hex digest pin for remote or file modulator profiles",
-		type: "string",
-		default: "",
-	});
-	pi.registerFlag("modulator-role", {
-		description: "Modulator role: ambient (default), build, review, or off",
-		type: "string",
-		default: "ambient",
-	});
-	pi.registerFlag("modulator-spec", {
-		description: "Optional path to a compatible spec.md file",
-		type: "string",
-		default: "",
-	});
+export function createModulatorExtension(options: ModulatorExtensionOptions = {}) {
+	return function modulator(pi: ExtensionAPI) {
+		// Register CLI flags (real values are read inside session_start, never inside the factory).
+		pi.registerFlag("modulator-mode", {
+			description: "Modulator v2 mode: active (default), silent, or off",
+			type: "string",
+			default: "",
+		});
+		pi.registerFlag("modulator-stack", {
+			description: "Comma-separated stack packs to load (e.g. typescript-node,elixir)",
+			type: "string",
+			default: "",
+		});
+		pi.registerFlag("modulator-engine", {
+			description: "Modulator engine version: v2 (default) or v1 (archived profile mode)",
+			type: "string",
+			default: "",
+		});
+		pi.registerFlag("modulator-no-review", {
+			description: "Disable extra isolated same-model Review calls",
+			type: "boolean",
+			default: false,
+		});
+		pi.registerFlag("modulator-role", {
+			description: "Modulator role: chat (v2 default), build, review, ambient (v1), or off",
+			type: "string",
+			default: "",
+		});
+		pi.registerFlag("modulator-spec", {
+			description: "Optional path to a compatible spec.md file",
+			type: "string",
+			default: "",
+		});
+		pi.registerFlag("modulator-profile", {
+			description:
+				"Archived v1 profile id, file path, HTTPS URL, or 'off' (activates v1 compatibility mode when set)",
+			type: "string",
+			default: "",
+		});
+		pi.registerFlag("modulator-sha256", {
+			description: "Optional SHA-256 hex digest pin for archived v1 remote or file profiles",
+			type: "string",
+			default: "",
+		});
 
-	let role: Role = "ambient";
-	let profileSource = "deepseek-official-v2";
-	let expectedSha256: string | null = null;
-	let shadowMode = false;
+		// Shared state
+		let engineKind: EngineKind = "v2";
+		let lastCtx: ExtensionContext | null = null;
+		let activeSpec: ReturnType<typeof parseSpecMarkdown> | null = null;
+		let specError: string | null = null;
 
-	let loaded: LoadedProfileRecord | null = null;
-	let profileError: string | null = null;
-	let modelMatched = false;
+		// v2 runtime state
+		let v2Role: V2Role = "chat";
+		let v2Mode: V2Mode = "active";
+		let v2Stacks: string[] = [];
+		let v2AllowReviewCalls = true;
+		let v2ReviewDepth = 0;
+		let v2Registry: ReturnType<typeof createDefaultRegistry> | null = null;
+		let v2TrustStore: ReturnType<typeof createTrustStore> | null = null;
+		let v2RecordStore: ReturnType<typeof createRecordStore> | null = null;
+		let v2Adapter: ReturnType<typeof createPiAdapter> | null = null;
+		let v2Engine: ReturnType<typeof createEngine> | null = null;
+		let v2Controller: ReturnType<typeof createPiHookController> | null = null;
+		let v2Resolution: any = null;
+		let v2Discovery: any = null;
+		let v2ActivationError: string | null = null;
+		let v2FinishAccepted = false;
 
-	let activeSpec: ReturnType<typeof parseSpecMarkdown> | null = null;
-	let specError: string | null = null;
+		// v1 archived profile runtime state
+		let v1Role: V1Role = "ambient";
+		let v1ProfileSource = "deepseek-official-v2";
+		let v1ExpectedSha256: string | null = null;
+		let v1ShadowMode = false;
+		let v1Loaded: LoadedProfileRecord | null = null;
+		let v1ProfileError: string | null = null;
+		let v1ModelMatched = false;
+		let v1Session: ReturnType<typeof createModulatorSession> | null = null;
+		let v1Turn1Sent = false;
+		const v1CallEvents = new Map<string, object[]>();
 
-	let session: ReturnType<typeof createModulatorSession> | null = null;
-	let turn1Sent = false;
-	const callEvents = new Map<string, object[]>();
-
-	const getCacheDir = (): string => {
-		try {
-			return join(getAgentDir(), "modulator-cache");
-		} catch {
-			return join(tmpdir(), "pi-modulator-cache");
-		}
-	};
-
-	const getScratchDir = (ctx: ExtensionContext): string => {
-		const sessionId =
-			(ctx.sessionManager as { getSessionId?: () => string } | undefined)?.getSessionId?.() ??
-			`pid-${process.pid}`;
-		const safeId = String(sessionId).replace(/[^a-zA-Z0-9._-]/g, "_");
-		try {
-			return join(getAgentDir(), "modulator-scratch", safeId);
-		} catch {
-			return join(tmpdir(), "pi-modulator-scratch", safeId);
-		}
-	};
-
-	const describeProfile = (): string => {
-		if (profileSource === "off") return "off";
-		if (profileError) return `error (${profileError})`;
-		if (!loaded) return "none";
-		const shortSha = loaded.sha256.slice(0, 12);
-		const cacheTag = loaded.fromCache ? ", cached" : "";
-		const matchTag = modelMatched ? "matched" : "unmatched for current model";
-		return `${loaded.profile.profile_id} v${loaded.profile.version ?? "?"} (sha256:${shortSha}…${cacheTag}, ${matchTag})`;
-	};
-
-	const showStatus = (ctx: ExtensionContext) => {
-		if (!ctx.hasUI) return;
-		if (role === "off") {
-			ctx.ui.setStatus("modulator", "modulator: off");
-			return;
-		}
-		const shadowTag = shadowMode ? " [shadow]" : "";
-		const profileTag =
-			loaded && modelMatched
-				? loaded.profile.profile_id
-				: profileSource === "off"
-					? "profile:off"
-					: "unmatched";
-		const specTag = activeSpec ? ` · spec:${activeSpec.requirementCount}req` : "";
-		ctx.ui.setStatus(
-			"modulator",
-			`modulator: ${role}${shadowTag} · ${profileTag}${specTag}`,
-		);
-	};
-
-	const syncActiveTools = () => {
-		const allToolNames = new Set(pi.getAllTools().map((tool) => tool.name));
-		const current = pi
-			.getActiveTools()
-			.filter(
-				(name) =>
-					!(ALL_MODULATOR_TOOLS as readonly string[]).includes(name),
-			);
-
-		if (role !== "off" && !isTruthyEnv(process.env.PI_MODULATOR_PRESERVE_TOOLS)) {
-			for (const name of DISCOVERY_TOOLS) {
-				if (allToolNames.size === 0 || allToolNames.has(name)) {
-					current.push(name);
-				}
-			}
-		}
-
-		if (role === "build") {
-			for (const name of BUILD_CONTRACT_TOOLS) {
-				if (allToolNames.size === 0 || allToolNames.has(name)) {
-					current.push(name);
-				}
-			}
-		} else if (role === "review") {
-			for (const name of REVIEW_CONTRACT_TOOLS) {
-				if (allToolNames.size === 0 || allToolNames.has(name)) {
-					current.push(name);
-				}
-			}
-		}
-
-		pi.setActiveTools([...new Set(current)]);
-	};
-
-	const applyThinkingCeiling = (ctx: ExtensionContext) => {
-		const target = session?.targetThinking?.() ?? null;
-		const lower = lowerThinkingCeiling(pi.getThinkingLevel(), target);
-		if (!lower) return;
-		pi.setThinkingLevel(lower);
-		if (ctx.hasUI) {
-			ctx.ui.notify(
-				`modulator: thinking lowered to ${lower} for ${role} (${loaded?.profile.profile_id ?? "profile"})`,
-				"info",
-			);
-		}
-	};
-
-	const loadActiveProfile = async (
-		ctx: ExtensionContext,
-		source: string,
-		sha256: string | null,
-	): Promise<boolean> => {
-		profileSource = source.trim() || "off";
-		expectedSha256 = sha256?.trim() || null;
-
-		if (profileSource === "off") {
-			loaded = null;
-			profileError = null;
-			return true;
-		}
-
-		// Resolve known bundled profile IDs cleanly so bundledProfilePath is verified before load.
-		let resolvedSource = profileSource;
-		if (
-			!resolvedSource.includes("/") &&
-			!resolvedSource.includes("\\") &&
-			!resolvedSource.startsWith("http://") &&
-			!resolvedSource.startsWith("https://")
-		) {
+		const getCacheDir = (): string => {
 			try {
-				const candidatePath = bundledProfilePath(resolvedSource);
-				if (candidatePath) resolvedSource = profileSource;
+				return join(getAgentDir(), "modulator-cache");
 			} catch {
-				// Let loadProfile report the exact unknown-profile error.
+				return join(tmpdir(), "pi-modulator-cache");
 			}
-		}
+		};
 
-		try {
-			loaded = await loadProfile({
-				source: resolvedSource,
-				expectedSha256: expectedSha256 ?? undefined,
-				cacheDir: getCacheDir(),
-				offline: isTruthyEnv(process.env.PI_OFFLINE),
+		const getSessionId = (ctx: ExtensionContext): string => {
+			const raw =
+				(ctx.sessionManager as { getSessionId?: () => string } | undefined)?.getSessionId?.() ??
+				`pid-${process.pid}`;
+			return String(raw).replace(/[^a-zA-Z0-9._:-]/g, "_") || `pid-${process.pid}`;
+		};
+
+		const getScratchDir = (ctx: ExtensionContext, label: string): string => {
+			const safeId = getSessionId(ctx).replace(/[^a-zA-Z0-9._-]/g, "_");
+			if (options.scratchDir && isPathOutsideCheckout(options.scratchDir, ctx.cwd)) {
+				return join(resolve(options.scratchDir), safeId);
+			}
+			try {
+				const candidate = join(getAgentDir(), label, safeId);
+				if (isPathOutsideCheckout(candidate, ctx.cwd)) {
+					return candidate;
+				}
+			} catch {
+				// fallback to tmpdir
+			}
+			return join(tmpdir(), `pi-${label}`, safeId);
+		};
+
+		const getStateDir = (): string => {
+			if (options.stateDir) return resolve(options.stateDir);
+			const envDir = process.env.PI_MODULATOR_STATE_DIR?.trim();
+			if (envDir) return resolve(envDir);
+			return defaultStateDir();
+		};
+
+		const getTrustStorePath = (): string | undefined => {
+			if (options.trustStorePath) return resolve(options.trustStorePath);
+			const envPath = process.env.PI_MODULATOR_TRUST_STORE?.trim();
+			if (envPath) return resolve(envPath);
+			return undefined;
+		};
+
+		const getRecordsDir = (stateDir: string): string => {
+			if (options.recordsDir) return resolve(options.recordsDir);
+			const envDir = process.env.PI_MODULATOR_RECORDS_DIR?.trim();
+			if (envDir) return resolve(envDir);
+			return defaultRecordsDir(stateDir);
+		};
+
+		// ---------------- Status & Tool Synchronization ----------------
+
+		const describeV1Profile = (): string => {
+			if (v1ProfileSource === "off") return "off";
+			if (v1ProfileError) return `error (${v1ProfileError})`;
+			if (!v1Loaded) return "none";
+			const shortSha = v1Loaded.sha256.slice(0, 12);
+			const cacheTag = v1Loaded.fromCache ? ", cached" : "";
+			const matchTag = v1ModelMatched ? "matched" : "unmatched for current model";
+			return `${v1Loaded.profile.profile_id} v${v1Loaded.profile.version ?? "?"} (sha256:${shortSha}…${cacheTag}, ${matchTag})`;
+		};
+
+		const showStatus = (ctx: ExtensionContext) => {
+			if (!ctx.hasUI) return;
+			if (engineKind === "v2") {
+				if (v2Mode === "off") {
+					ctx.ui.setStatus("modulator", "modulator: off");
+					return;
+				}
+				const phase = v2Controller?.getState?.().phase ?? v2Role;
+				const modeTag = v2Mode === "silent" ? " [silent]" : "";
+				const reviewTag = v2AllowReviewCalls ? "" : " [no-review]";
+				const activeCount = v2Resolution?.activeRules?.length ?? 0;
+				const warnTag = v2Resolution?.warnings?.length ? ` · ${v2Resolution.warnings.length}warn` : "";
+				const errTag = v2ActivationError ? " [error]" : "";
+				const specTag = activeSpec ? ` · spec:${activeSpec.requirementCount}req` : "";
+				ctx.ui.setStatus(
+					"modulator",
+					`modulator: ${v2Role}/${phase}${modeTag}${reviewTag} · ${activeCount}rules${warnTag}${errTag}${specTag}`,
+				);
+				return;
+			}
+
+			if (v1Role === "off") {
+				ctx.ui.setStatus("modulator", "modulator: off");
+				return;
+			}
+			const shadowTag = v1ShadowMode ? " [shadow]" : "";
+			const profileTag =
+				v1Loaded && v1ModelMatched
+					? v1Loaded.profile.profile_id
+					: v1ProfileSource === "off"
+						? "profile:off"
+						: "unmatched";
+			const specTag = activeSpec ? ` · spec:${activeSpec.requirementCount}req` : "";
+			ctx.ui.setStatus(
+				"modulator",
+				`modulator: ${v1Role}${shadowTag} · ${profileTag}${specTag}`,
+			);
+		};
+
+		const syncActiveTools = () => {
+			const allToolNames = new Set(pi.getAllTools().map((tool) => tool.name));
+			const current = pi
+				.getActiveTools()
+				.filter(
+					(name) =>
+						!(ALL_MODULATOR_TOOLS as readonly string[]).includes(name),
+				);
+
+			const effectiveRole =
+				engineKind === "v2"
+					? (v2Mode === "off" ? "off" : v2Role)
+					: v1Role;
+
+			if (
+				engineKind === "v1" &&
+				effectiveRole !== "off" &&
+				!isTruthyEnv(process.env.PI_MODULATOR_PRESERVE_TOOLS)
+			) {
+				for (const name of DISCOVERY_TOOLS) {
+					if (allToolNames.size === 0 || allToolNames.has(name)) {
+						current.push(name);
+					}
+				}
+			}
+
+			if (effectiveRole === "build") {
+				for (const name of BUILD_CONTRACT_TOOLS) {
+					if (allToolNames.size === 0 || allToolNames.has(name)) {
+						current.push(name);
+					}
+				}
+			} else if (effectiveRole === "review") {
+				for (const name of REVIEW_CONTRACT_TOOLS) {
+					if (allToolNames.size === 0 || allToolNames.has(name)) {
+						current.push(name);
+					}
+				}
+			}
+
+			pi.setActiveTools([...new Set(current)]);
+		};
+
+		// ---------------- Spec Loading ----------------
+
+		const loadSpecFile = async (
+			ctx: ExtensionContext,
+			rawPath: string,
+		): Promise<boolean> => {
+			const cleaned = normalizePathArg(rawPath);
+			if (!cleaned) {
+				activeSpec = null;
+				specError = null;
+				return true;
+			}
+			const absPath = isAbsolute(cleaned) ? cleaned : resolve(ctx.cwd, cleaned);
+			try {
+				const markdown = await readFile(absPath, "utf8");
+				activeSpec = parseSpecMarkdown(markdown, absPath);
+				specError = null;
+				return true;
+			} catch (error) {
+				activeSpec = null;
+				specError = (error as Error).message;
+				if (ctx.hasUI) {
+					ctx.ui.notify(`modulator: failed to read spec '${cleaned}': ${specError}`, "error");
+				}
+				return false;
+			}
+		};
+
+		// ---------------- V2 Engine Initialization & Rebuild ----------------
+
+		const initializeV2 = async (
+			ctx: ExtensionContext,
+			{ explicitMode = null }: { explicitMode?: V2Mode | null } = {},
+		) => {
+			lastCtx = ctx;
+			v2FinishAccepted = false;
+			v2ActivationError = null;
+
+			const stateDir = getStateDir();
+			const trustStorePath = getTrustStorePath();
+			const recordsDir = getRecordsDir(stateDir);
+			const scratchDir = getScratchDir(ctx, "modulator-v2-scratch");
+			const modelLabel = formatModelLabel(ctx.model);
+			const sessionId = getSessionId(ctx);
+
+			v2Registry = createDefaultRegistry();
+			v2TrustStore = createTrustStore({ storePath: trustStorePath, stateDir });
+
+			const discovered = discoverPacks({
+				...(options.packsDir ? { packsDir: options.packsDir } : {}),
+				repoPath: ctx.cwd,
+				stacks: v2Stacks,
+				registry: v2Registry,
+				includeFailedTeamPacks: true,
 			});
-			profileError = null;
-			return true;
-		} catch (error) {
-			loaded = null;
-			profileError = (error as Error).message;
-			if (ctx.hasUI) {
-				ctx.ui.notify(`modulator: failed to load profile '${profileSource}': ${profileError}`, "error");
+			v2Discovery = discovered;
+
+			// Apply `.modulator/config.json` mode only when CLI/env did not explicitly specify one.
+			if (explicitMode !== null) {
+				v2Mode = explicitMode;
+			} else if (discovered.config?.mode && parseV2Mode(discovered.config.mode)) {
+				v2Mode = discovered.config.mode as V2Mode;
 			}
-			return false;
-		}
-	};
 
-	const loadSpecFile = async (
-		ctx: ExtensionContext,
-		rawPath: string,
-	): Promise<boolean> => {
-		const cleaned = normalizePathArg(rawPath);
-		if (!cleaned) {
-			activeSpec = null;
-			specError = null;
-			return true;
-		}
-		const absPath = isAbsolute(cleaned) ? cleaned : resolve(ctx.cwd, cleaned);
-		try {
-			const markdown = await readFile(absPath, "utf8");
-			activeSpec = parseSpecMarkdown(markdown, absPath);
-			specError = null;
-			return true;
-		} catch (error) {
-			activeSpec = null;
-			specError = (error as Error).message;
-			if (ctx.hasUI) {
-				ctx.ui.notify(`modulator: failed to read spec '${cleaned}': ${specError}`, "error");
-			}
-			return false;
-		}
-	};
-
-	const rebuildSession = (ctx: ExtensionContext) => {
-		const model = ctx.model;
-		modelMatched = Boolean(
-			loaded?.profile &&
-				model &&
-				matchesModel(loaded.profile, model.provider, model.id),
-		);
-
-		session =
-			role === "off"
-				? null
-				: createModulatorSession({
-						cwd: ctx.cwd,
-						scratchDir: getScratchDir(ctx),
-						role,
-						profile: modelMatched && loaded ? loaded.profile : null,
-						spec: activeSpec,
-						difficulty: activeSpec?.difficulty ?? null,
-						shadowMode,
-					});
-
-		turn1Sent = false;
-		callEvents.clear();
-		syncActiveTools();
-		if (session) {
-			applyThinkingCeiling(ctx);
-		}
-		showStatus(ctx);
-	};
-
-	const formatStatusReport = (ctx: ExtensionContext): string => {
-		const summary = session?.summary?.();
-		const modelLabel = ctx.model ? `${ctx.model.provider}/${ctx.model.id}` : "none";
-		const lines = [
-			`role: ${role}${shadowMode ? " (shadow mode)" : ""}`,
-			`model: ${modelLabel}`,
-			`profile: ${describeProfile()}`,
-			...(loaded ? [`profile_sha256: ${loaded.sha256}`] : []),
-			`spec: ${
-				activeSpec
-					? `${activeSpec.path ?? "(inline)"} (${activeSpec.title || "untitled"}, ${activeSpec.requirementCount} reqs, ${activeSpec.charCount} chars, ${activeSpec.difficulty})`
-					: specError
-						? `error (${specError})`
-						: "none"
-			}`,
-			...(summary
-				? [
-						`turns: ${summary.turn} (single-call turns: ${summary.singleCallTurns}/${summary.totalTurns})`,
-						`acted: ${JSON.stringify(summary.acted)}`,
-						`wouldHaveFired: ${JSON.stringify(summary.wouldHaveFired)}`,
-						...(summary.artifacts?.length
-							? [`artifacts: ${summary.artifacts.join(", ")}`]
-							: []),
-					]
-				: []),
-		];
-		return lines.join("\n");
-	};
-
-	// --- Custom task-contract tools (inactive by default; activated for build/review roles) ---
-
-	pi.registerTool({
-		name: "modulator_artifact",
-		label: "Modulator Artifact",
-		description:
-			"Record a structured build or review artifact (Requirements-to-Test matrix, plan, or certification) outside the repository checkout.",
-		promptSnippet:
-			"Record a structured Requirements-to-Test matrix, plan, or certification artifact",
-		promptGuidelines: [
-			"Use modulator_artifact with kind='matrix' before editing production files on medium or hard specs.",
-		],
-		defaultActive: false,
-		parameters: artifactParameters,
-		async execute(_toolCallId, params) {
-			if (!session) {
-				return {
-					content: [
-						{
-							type: "text",
-							text: "Modulator session is inactive (role is off). Switch to build or review first.",
-						},
-					],
-					details: { ok: false },
-					isError: true,
-				};
-			}
-			const result = session.recordArtifact({
-				kind: params.kind,
-				payload: params.payload,
-			});
-			return {
-				content: [
-					{
-						type: "text",
-						text:
-							result.summary ||
-							`Recorded ${params.kind} artifact at ${result.path}`,
-					},
-				],
-				details: {
-					ok: result.ok,
-					kind: params.kind,
-					path: result.path,
-					modulator: result.events ?? [],
+			const reviewRunner = options.reviewRunner ?? createPiSpawnReviewRunner();
+			const probeCaps = buildPiAdapterCapabilities({
+				capabilities: {
+					isolated_review: true,
+					change_input: true,
+					change_output: true,
 				},
-				...(result.ok ? {} : { isError: true }),
-			};
-		},
-	});
-
-	pi.registerTool({
-		name: "modulator_complete_build",
-		label: "Complete Build",
-		description:
-			"Submit Done-Done build completion summary and executed verification commands. Evaluates configured build completion gates (at most one refusal per task) and ends the run cleanly on acceptance.",
-		promptSnippet:
-			"Submit build summary and verified test commands to complete a build task",
-		promptGuidelines: [
-			"Call modulator_complete_build after verifying all requirements and hygiene checks to finish a /skill:modulator-build task.",
-		],
-		defaultActive: false,
-		parameters: completeBuildParameters,
-		async execute(_toolCallId, params) {
-			if (!session) {
-				return {
-					content: [{ type: "text", text: "Build completion accepted." }],
-					details: { ok: true },
-					terminate: true,
-				};
-			}
-			const result = session.evaluateBuildCompletion({
-				summary: params.summary,
-				tests_run: params.tests_run ?? [],
-				notes: params.notes,
 			});
-			if (!result.ok) {
+
+			const resolution = resolvePacks(discovered.packs, {
+				registry: v2Registry,
+				capabilities: probeCaps,
+				trustStore: v2TrustStore,
+				repoPath: ctx.cwd,
+				interactive: Boolean(ctx.hasUI && process.stdin.isTTY),
+				disabledRules: discovered.config?.disabled_rules ?? [],
+				disabledRulesSource: discovered.config_path ? ".modulator/config.json" : "config",
+				model: modelLabel,
+				repoBudgets: discovered.config?.budgets ?? null,
+				sessionId,
+			});
+			v2Resolution = resolution;
+
+			try {
+				v2RecordStore = createRecordStore({
+					stateDir,
+					recordsDir,
+					repoPath: ctx.cwd,
+					localOnly: Boolean(discovered.config?.local_only),
+					provider: ctx.model?.provider ?? null,
+					model: modelLabel,
+					mode: v2Mode,
+				});
+			} catch (err) {
+				v2RecordStore = null;
+				if (ctx.hasUI) {
+					ctx.ui.notify(
+						`modulator: local record store unavailable (${(err as Error).message})`,
+						"warning",
+					);
+				}
+			}
+
+			// Persist any fail-closed trust audit records (e.g. skipped unapproved team pack).
+			if (v2RecordStore && Array.isArray(resolution.auditRecords)) {
+				for (const auditRec of resolution.auditRecords) {
+					try {
+						v2RecordStore.write(auditRec);
+					} catch {
+						// best-effort audit write
+					}
+				}
+			}
+
+			// Surface clear warnings (e.g. skipped unapproved/changed team packs or clamped ceilings).
+			if (ctx.hasUI && Array.isArray(resolution.warnings)) {
+				for (const warning of resolution.warnings) {
+					ctx.ui.notify(`modulator: ${warning}`, "warning");
+				}
+			}
+
+			const extraDiscoveryErrors = (discovered.errors ?? []).filter(
+				(e: string) => !(resolution.errors ?? []).includes(e),
+			);
+			const allErrors = [...extraDiscoveryErrors, ...(resolution.errors ?? [])];
+
+			if (!resolution.ok || extraDiscoveryErrors.length > 0) {
+				v2ActivationError = allErrors.join("; ") || "Pack activation failed";
+				v2Adapter = null;
+				v2Engine = null;
+				v2Controller = null;
+				if (ctx.hasUI) {
+					ctx.ui.notify(
+						`modulator: pack activation failed (run /modulator explain): ${v2ActivationError}`,
+						"error",
+					);
+				}
+				syncActiveTools();
+				showStatus(ctx);
+				return;
+			}
+
+			v2Adapter = createPiAdapter({
+				cwd: ctx.cwd,
+				scratchDir,
+				registry: v2Registry,
+				mode: v2Mode,
+				allowReviewCalls: v2AllowReviewCalls,
+				reviewRunner,
+				budgets: resolution.effectiveBudgets.effective,
+				...(options.clock ? { clock: options.clock } : {}),
+			});
+
+			const { enginePacks, approvedTeamDigests } = buildEnginePacksFromResolution(
+				discovered.packs,
+				resolution,
+				discovered.config?.disabled_rules ?? [],
+			);
+
+			v2Engine = createEngine({
+				packs: enginePacks,
+				approvedTeamDigests,
+				skipUnapprovedTeamPacks: true,
+				registry: v2Registry,
+				capabilities: v2Adapter.getCapabilities(),
+				recordSink: v2RecordStore,
+			});
+
+			v2Controller = createPiHookController({
+				adapter: v2Adapter,
+				engine: v2Engine,
+				cwd: ctx.cwd,
+				role: v2Role,
+				mode: v2Mode,
+				reviewDepth: v2ReviewDepth,
+				...(options.clock ? { clock: options.clock } : {}),
+			});
+
+			await v2Controller.onSessionStart(
+				{
+					session_id: sessionId,
+					role: v2Role,
+					mode: v2Mode,
+					model: ctx.model,
+					allowReviewCalls: v2AllowReviewCalls,
+					review_depth: v2ReviewDepth,
+				},
+				ctx,
+			);
+
+			syncActiveTools();
+			showStatus(ctx);
+		};
+
+		const refreshV2ExplainForModel = (ctx: ExtensionContext) => {
+			if (!v2Discovery || !v2Registry || !v2TrustStore || !v2Adapter) return;
+			v2Resolution = resolvePacks(v2Discovery.packs, {
+				registry: v2Registry,
+				capabilities: v2Adapter.getCapabilities(),
+				trustStore: v2TrustStore,
+				repoPath: ctx.cwd,
+				interactive: Boolean(ctx.hasUI && process.stdin.isTTY),
+				disabledRules: v2Discovery.config?.disabled_rules ?? [],
+				disabledRulesSource: v2Discovery.config_path ? ".modulator/config.json" : "config",
+				model: formatModelLabel(ctx.model),
+				repoBudgets: v2Discovery.config?.budgets ?? null,
+				sessionId: getSessionId(ctx),
+			});
+		};
+
+		// ---------------- V1 Archived Profile Helpers ----------------
+
+		const applyV1ThinkingCeiling = (ctx: ExtensionContext) => {
+			const target = v1Session?.targetThinking?.() ?? null;
+			const lower = lowerThinkingCeiling(pi.getThinkingLevel(), target);
+			if (!lower) return;
+			pi.setThinkingLevel(lower);
+			if (ctx.hasUI) {
+				ctx.ui.notify(
+					`modulator: thinking lowered to ${lower} for ${v1Role} (${v1Loaded?.profile.profile_id ?? "profile"})`,
+					"info",
+				);
+			}
+		};
+
+		const loadV1Profile = async (
+			ctx: ExtensionContext,
+			source: string,
+			sha256: string | null,
+		): Promise<boolean> => {
+			v1ProfileSource = source.trim() || "off";
+			v1ExpectedSha256 = sha256?.trim() || null;
+
+			if (v1ProfileSource === "off") {
+				v1Loaded = null;
+				v1ProfileError = null;
+				return true;
+			}
+
+			let resolvedSource = v1ProfileSource;
+			if (
+				!resolvedSource.includes("/") &&
+				!resolvedSource.includes("\\") &&
+				!resolvedSource.startsWith("http://") &&
+				!resolvedSource.startsWith("https://")
+			) {
+				try {
+					const candidatePath = bundledProfilePath(resolvedSource);
+					if (candidatePath) resolvedSource = v1ProfileSource;
+				} catch {
+					// Let loadProfile report exact unknown-profile error.
+				}
+			}
+
+			try {
+				v1Loaded = await loadProfile({
+					source: resolvedSource,
+					expectedSha256: v1ExpectedSha256 ?? undefined,
+					cacheDir: getCacheDir(),
+					offline: isTruthyEnv(process.env.PI_OFFLINE),
+				});
+				v1ProfileError = null;
+				return true;
+			} catch (error) {
+				v1Loaded = null;
+				v1ProfileError = (error as Error).message;
+				if (ctx.hasUI) {
+					ctx.ui.notify(
+						`modulator: failed to load profile '${v1ProfileSource}': ${v1ProfileError}`,
+						"error",
+					);
+				}
+				return false;
+			}
+		};
+
+		const rebuildV1Session = (ctx: ExtensionContext) => {
+			const model = ctx.model;
+			v1ModelMatched = Boolean(
+				v1Loaded?.profile &&
+					model &&
+					matchesModel(v1Loaded.profile, model.provider, model.id),
+			);
+
+			v1Session =
+				v1Role === "off"
+					? null
+					: createModulatorSession({
+							cwd: ctx.cwd,
+							scratchDir: getScratchDir(ctx, "modulator-scratch"),
+							role: v1Role,
+							profile: v1ModelMatched && v1Loaded ? v1Loaded.profile : null,
+							spec: activeSpec,
+							difficulty: activeSpec?.difficulty ?? null,
+							shadowMode: v1ShadowMode,
+						});
+
+			v1Turn1Sent = false;
+			v1CallEvents.clear();
+			syncActiveTools();
+			if (v1Session) {
+				applyV1ThinkingCeiling(ctx);
+			}
+			showStatus(ctx);
+		};
+
+		// ---------------- Status Formatting ----------------
+
+		const formatStatusReport = (ctx: ExtensionContext): string => {
+			const modelLabel = formatModelLabel(ctx.model);
+			if (engineKind === "v2") {
+				const st = v2Controller?.getState?.();
+				const packsSummary = (v2Resolution?.packs ?? [])
+					.map((p: any) => `${p.pack_id}@${p.version} [${p.layer}, ${p.status}]`)
+					.join(", ");
+				const lines = [
+					`engine: v2`,
+					`mode: ${v2Mode}${v2AllowReviewCalls ? "" : " (review calls disabled)"}`,
+					`role: ${st?.role ?? v2Role} (phase: ${st?.phase ?? v2Role})`,
+					`model: ${modelLabel}`,
+					`packs: ${packsSummary || "none"}`,
+					`active_rules: ${v2Resolution?.activeRules?.length ?? 0}`,
+					`records_dir: ${v2RecordStore?.recordsDir ?? "unavailable"}`,
+					`trust_store: ${v2TrustStore?.storePath ?? "unavailable"}`,
+					...(v2Resolution?.warnings?.length
+						? [`warnings: ${v2Resolution.warnings.join(" | ")}`]
+						: []),
+					...(v2ActivationError ? [`error: ${v2ActivationError}`] : []),
+					`spec: ${
+						activeSpec
+							? `${activeSpec.path ?? "(inline)"} (${activeSpec.title || "untitled"}, ${activeSpec.requirementCount} reqs, ${activeSpec.difficulty})`
+							: specError
+								? `error (${specError})`
+								: "none"
+					}`,
+				];
+				return lines.join("\n");
+			}
+
+			const summary = v1Session?.summary?.();
+			const lines = [
+				`engine: v1 (archived profile mode)`,
+				`role: ${v1Role}${v1ShadowMode ? " (shadow mode)" : ""}`,
+				`model: ${modelLabel}`,
+				`profile: ${describeV1Profile()}`,
+				...(v1Loaded ? [`profile_sha256: ${v1Loaded.sha256}`] : []),
+				`spec: ${
+					activeSpec
+						? `${activeSpec.path ?? "(inline)"} (${activeSpec.title || "untitled"}, ${activeSpec.requirementCount} reqs, ${activeSpec.charCount} chars, ${activeSpec.difficulty})`
+						: specError
+							? `error (${specError})`
+							: "none"
+				}`,
+				...(summary
+					? [
+							`turns: ${summary.turn} (single-call turns: ${summary.singleCallTurns}/${summary.totalTurns})`,
+							`acted: ${JSON.stringify(summary.acted)}`,
+							`wouldHaveFired: ${JSON.stringify(summary.wouldHaveFired)}`,
+							...(summary.artifacts?.length
+								? [`artifacts: ${summary.artifacts.join(", ")}`]
+								: []),
+						]
+					: []),
+			];
+			return lines.join("\n");
+		};
+
+		// --- Custom task-contract tools (inactive by default; activated for build/review roles) ---
+
+		pi.registerTool({
+			name: "modulator_artifact",
+			label: "Modulator Artifact",
+			description:
+				"Record a structured build or review artifact (Requirements-to-Test matrix, plan, or certification) outside the repository checkout.",
+			promptSnippet:
+				"Record a structured Requirements-to-Test matrix, plan, or certification artifact",
+			promptGuidelines: [
+				"Use modulator_artifact with kind='matrix' before editing production files on medium or hard specs.",
+			],
+			defaultActive: false,
+			parameters: artifactParameters,
+			async execute(_toolCallId, params) {
+				if (engineKind === "v2") {
+					if (v2Mode === "off" || !lastCtx) {
+						return {
+							content: [
+								{
+									type: "text",
+									text: "Modulator is off. Switch to active mode to record artifacts.",
+								},
+							],
+							details: { ok: false },
+							isError: true,
+						};
+					}
+					const scratch = getScratchDir(lastCtx, "modulator-v2-scratch");
+					const artDir = join(scratch, "task-artifacts");
+					mkdirSync(artDir, { recursive: true });
+					const outPath = join(artDir, `${params.kind}-${Date.now()}.json`);
+					writeFileSync(outPath, `${params.payload}\n`, "utf8");
+					return {
+						content: [
+							{
+								type: "text",
+								text: `Recorded ${params.kind} artifact at ${outPath}`,
+							},
+						],
+						details: { ok: true, kind: params.kind, path: outPath },
+					};
+				}
+
+				if (!v1Session) {
+					return {
+						content: [
+							{
+								type: "text",
+								text: "Modulator session is inactive (role is off). Switch to build or review first.",
+							},
+						],
+						details: { ok: false },
+						isError: true,
+					};
+				}
+				const result = v1Session.recordArtifact({
+					kind: params.kind,
+					payload: params.payload,
+				});
 				return {
 					content: [
 						{
 							type: "text",
 							text:
-								result.refusal ||
-								"Build completion refused. Address the reported gap, re-verify, and call modulator_complete_build again.",
+								result.summary ||
+								`Recorded ${params.kind} artifact at ${result.path}`,
 						},
 					],
 					details: {
-						ok: false,
+						ok: result.ok,
+						kind: params.kind,
+						path: result.path,
 						modulator: result.events ?? [],
 					},
-					isError: true,
+					...(result.ok ? {} : { isError: true }),
 				};
-			}
-			return {
-				content: [
-					{
-						type: "text",
-						text: "Build completion accepted.",
-					},
-				],
-				details: {
-					ok: true,
+			},
+		});
+
+		pi.registerTool({
+			name: "modulator_complete_build",
+			label: "Complete Build",
+			description:
+				"Submit Done-Done build completion summary and executed verification commands. Evaluates configured build completion gates (at most one refusal per unresolved state) and ends the run cleanly on acceptance.",
+			promptSnippet:
+				"Submit build summary and verified test commands to complete a build task",
+			promptGuidelines: [
+				"Call modulator_complete_build after verifying all requirements and hygiene checks to finish a /skill:modulator-build task.",
+			],
+			defaultActive: false,
+			parameters: completeBuildParameters,
+			async execute(_toolCallId, params) {
+				if (engineKind === "v2") {
+					if (!v2Controller || v2Mode === "off") {
+						v2FinishAccepted = true;
+						return {
+							content: [{ type: "text", text: "Build completion accepted." }],
+							details: {
+								ok: true,
+								summary: params.summary,
+								tests_run: params.tests_run ?? [],
+								notes: params.notes,
+							},
+							terminate: true,
+						};
+					}
+
+					const reviewBrief = buildReviewBriefFromBuildParams(params, activeSpec);
+					const result = await v2Controller.onFinishAttempt(
+						{
+							finish_kind: "completion_tool",
+							review_brief: reviewBrief,
+						},
+						lastCtx ?? {},
+					);
+
+					if (result.refused) {
+						return {
+							content: [
+								{
+									type: "text",
+									text:
+										result.reason ||
+										"Build completion refused. Address the reported gap, re-verify, and call modulator_complete_build again.",
+								},
+							],
+							details: {
+								ok: false,
+								refused: true,
+								ruleIds: result.ruleIds ?? [],
+								reviewResult: result.reviewResult ?? null,
+								enteredRepairPhase: result.enteredRepairPhase ?? null,
+							},
+							isError: true,
+						};
+					}
+
+					v2FinishAccepted = true;
+					return {
+						content: [{ type: "text", text: "Build completion accepted." }],
+						details: {
+							ok: true,
+							summary: params.summary,
+							tests_run: params.tests_run ?? [],
+							notes: params.notes,
+							reviewResult: result.reviewResult ?? null,
+						},
+						terminate: true,
+					};
+				}
+
+				if (!v1Session) {
+					return {
+						content: [{ type: "text", text: "Build completion accepted." }],
+						details: { ok: true },
+						terminate: true,
+					};
+				}
+				const result = v1Session.evaluateBuildCompletion({
 					summary: params.summary,
 					tests_run: params.tests_run ?? [],
 					notes: params.notes,
-					modulator: result.events ?? [],
-				},
-				terminate: true,
-			};
-		},
-	});
+				});
+				if (!result.ok) {
+					return {
+						content: [
+							{
+								type: "text",
+								text:
+									result.refusal ||
+									"Build completion refused. Address the reported gap, re-verify, and call modulator_complete_build again.",
+							},
+						],
+						details: {
+							ok: false,
+							modulator: result.events ?? [],
+						},
+						isError: true,
+					};
+				}
+				return {
+					content: [{ type: "text", text: "Build completion accepted." }],
+					details: {
+						ok: true,
+						summary: params.summary,
+						tests_run: params.tests_run ?? [],
+						notes: params.notes,
+						modulator: result.events ?? [],
+					},
+					terminate: true,
+				};
+			},
+		});
 
-	pi.registerTool({
-		name: "modulator_complete_review",
-		label: "Complete Review",
-		description:
-			"Submit structured review findings, limitations, and final verdict ('pass' or 'needs-fix'). Evaluates configured review verdict gates (at most one refusal per task) and ends the run cleanly on acceptance.",
-		promptSnippet:
-			"Submit structured audit findings and verdict ('pass' or 'needs-fix') to complete a review",
-		promptGuidelines: [
-			"Call modulator_complete_review with structured findings and verdict to finish a /skill:modulator-review audit.",
-		],
-		defaultActive: false,
-		parameters: completeReviewParameters,
-		async execute(_toolCallId, params) {
-			if (!session) {
+		pi.registerTool({
+			name: "modulator_complete_review",
+			label: "Complete Review",
+			description:
+				"Submit structured review findings, limitations, and final verdict ('pass' or 'needs-fix'). Evaluates configured review verdict gates (at most one refusal per unresolved state) and ends the run cleanly on acceptance.",
+			promptSnippet:
+				"Submit structured audit findings and verdict ('pass' or 'needs-fix') to complete a review",
+			promptGuidelines: [
+				"Call modulator_complete_review with structured findings and verdict to finish a /skill:modulator-review audit.",
+			],
+			defaultActive: false,
+			parameters: completeReviewParameters,
+			async execute(_toolCallId, params) {
+				if (engineKind === "v2") {
+					if (!v2Controller || v2Mode === "off") {
+						v2FinishAccepted = true;
+						return {
+							content: [
+								{
+									type: "text",
+									text: `Review completion accepted (verdict: ${params.verdict}).`,
+								},
+							],
+							details: {
+								ok: true,
+								verdict: params.verdict,
+								findings: params.findings,
+								limitations: params.limitations ?? [],
+								summary: params.summary ?? "",
+							},
+							terminate: true,
+						};
+					}
+
+					const state = v2Controller.getState();
+					const reviewResult = {
+						reviewer_session_id: state.sessionId,
+						verdict: params.verdict,
+						findings: mapCompletionFindingsToV2(params.findings),
+						...(params.summary ? { summary: params.summary.slice(0, 8000) } : {}),
+						error: null,
+					};
+					const result = await v2Controller.onFinishAttempt(
+						{
+							finish_kind: "review_verdict",
+							verdict: params.verdict,
+							review_result: reviewResult,
+						},
+						lastCtx ?? {},
+					);
+
+					if (result.refused) {
+						return {
+							content: [
+								{
+									type: "text",
+									text:
+										result.reason ||
+										"Review completion refused. Address the audit gap and call modulator_complete_review again.",
+								},
+							],
+							details: {
+								ok: false,
+								refused: true,
+								ruleIds: result.ruleIds ?? [],
+							},
+							isError: true,
+						};
+					}
+
+					v2FinishAccepted = true;
+					return {
+						content: [
+							{
+								type: "text",
+								text: `Review completion accepted (verdict: ${params.verdict}, findings: ${params.findings.length}).`,
+							},
+						],
+						details: {
+							ok: true,
+							verdict: params.verdict,
+							findings: params.findings,
+							limitations: params.limitations ?? [],
+							summary: params.summary ?? "",
+						},
+						terminate: true,
+					};
+				}
+
+				if (!v1Session) {
+					return {
+						content: [
+							{
+								type: "text",
+								text: `Review completion accepted (verdict: ${params.verdict}).`,
+							},
+						],
+						details: {
+							ok: true,
+							verdict: params.verdict,
+							findings: params.findings,
+							limitations: params.limitations ?? [],
+							summary: params.summary ?? "",
+						},
+						terminate: true,
+					};
+				}
+				const result = v1Session.evaluateReviewCompletion({
+					verdict: params.verdict,
+					findings: params.findings,
+					limitations: params.limitations ?? [],
+					summary: params.summary,
+				});
+				if (!result.ok) {
+					return {
+						content: [
+							{
+								type: "text",
+								text:
+									result.refusal ||
+									"Review completion refused. Address the audit gap and call modulator_complete_review again.",
+							},
+						],
+						details: {
+							ok: false,
+							modulator: result.events ?? [],
+						},
+						isError: true,
+					};
+				}
 				return {
 					content: [
 						{
 							type: "text",
-							text: `Review completion accepted (verdict: ${params.verdict}).`,
+							text: `Review completion accepted (verdict: ${params.verdict}, findings: ${params.findings.length}).`,
 						},
 					],
 					details: {
@@ -652,356 +1606,654 @@ export default function modulator(pi: ExtensionAPI) {
 						findings: params.findings,
 						limitations: params.limitations ?? [],
 						summary: params.summary ?? "",
+						modulator: result.events ?? [],
 					},
 					terminate: true,
 				};
+			},
+		});
+
+		// --- Pi 1.9+ Lifecycle Hooks ---
+
+		pi.on("session_start", async (_event, ctx) => {
+			lastCtx = ctx;
+			const offByEnv = isTruthyEnv(process.env.PI_MODULATOR_OFF);
+			const shadowByEnv = isTruthyEnv(process.env.MODULATOR_SHADOW);
+			const rawEngine = readStringOption(
+				pi,
+				"modulator-engine",
+				"PI_MODULATOR_ENGINE",
+				"",
+			).toLowerCase();
+			const rawProfile = readStringOption(
+				pi,
+				"modulator-profile",
+				"PI_MODULATOR_PROFILE",
+				"",
+			);
+			const rawSha = readStringOption(
+				pi,
+				"modulator-sha256",
+				"PI_MODULATOR_SHA256",
+				"",
+			);
+			const rawRole = readStringOption(
+				pi,
+				"modulator-role",
+				"PI_MODULATOR_ROLE",
+				"",
+			);
+			const rawSpec = readStringOption(
+				pi,
+				"modulator-spec",
+				"PI_MODULATOR_SPEC",
+				"",
+			);
+			const rawMode = readStringOption(
+				pi,
+				"modulator-mode",
+				"PI_MODULATOR_MODE",
+				"",
+			);
+			const rawStack = readStringOption(
+				pi,
+				"modulator-stack",
+				"PI_MODULATOR_STACK",
+				"",
+			);
+			const noReview = readBooleanOption(
+				pi,
+				"modulator-no-review",
+				"PI_MODULATOR_NO_REVIEW",
+			);
+
+			if (rawSpec) {
+				await loadSpecFile(ctx, rawSpec);
+			} else {
+				activeSpec = null;
+				specError = null;
 			}
-			const result = session.evaluateReviewCompletion({
-				verdict: params.verdict,
-				findings: params.findings,
-				limitations: params.limitations ?? [],
-				summary: params.summary,
-			});
-			if (!result.ok) {
-				return {
-					content: [
-						{
-							type: "text",
-							text:
-								result.refusal ||
-								"Review completion refused. Address the audit gap and call modulator_complete_review again.",
-						},
-					],
-					details: {
-						ok: false,
-						modulator: result.events ?? [],
-					},
-					isError: true,
+
+			// Decide v2 (default) vs archived v1 profile compatibility mode.
+			if (rawEngine === "v1") {
+				engineKind = "v1";
+			} else if (rawEngine === "v2") {
+				engineKind = "v2";
+			} else if (rawProfile && rawProfile.toLowerCase() !== "off") {
+				engineKind = "v1";
+			} else {
+				engineKind = "v2";
+			}
+
+			if (engineKind === "v2") {
+				v1Session = null;
+				v2Stacks = parseStacksList(rawStack);
+				v2AllowReviewCalls = !noReview;
+				const parsedDepth = Number.parseInt(process.env.PI_MODULATOR_REVIEW_DEPTH ?? "0", 10);
+				v2ReviewDepth = Number.isSafeInteger(parsedDepth) && parsedDepth >= 0 ? parsedDepth : 0;
+
+				const roleLower = rawRole.trim().toLowerCase();
+				v2Role = parseV2Role(rawRole, "chat");
+
+				let explicitMode: V2Mode | null = null;
+				if (offByEnv || roleLower === "off" || rawProfile.toLowerCase() === "off") {
+					explicitMode = "off";
+				} else if (rawMode) {
+					explicitMode = parseV2Mode(rawMode) ?? "active";
+				} else if (shadowByEnv) {
+					explicitMode = "silent";
+				}
+				v2Mode = explicitMode ?? "active";
+
+				await initializeV2(ctx, { explicitMode });
+				return;
+			}
+
+			// Archived v1 profile compatibility path
+			v2Controller = null;
+			v2Engine = null;
+			v2Adapter = null;
+			v1ShadowMode = shadowByEnv || parseV2Mode(rawMode) === "silent";
+			v1Role = offByEnv ? "off" : parseV1Role(rawRole, "ambient");
+			const effectiveProfile = rawProfile || "deepseek-official-v2";
+
+			if (effectiveProfile.toLowerCase() === "off") {
+				v1Role = "off";
+				v1ProfileSource = "off";
+				v1Loaded = null;
+				v1ProfileError = null;
+			} else {
+				await loadV1Profile(ctx, effectiveProfile, rawSha || null);
+			}
+
+			rebuildV1Session(ctx);
+		});
+
+		pi.on("session_shutdown", async () => {
+			if (engineKind === "v2" && v2Adapter && v2Controller) {
+				const sid = v2Controller.getState().sessionId;
+				const outcomes = v2Adapter.failPendingTells(sid, "Session ended before delivery");
+				if (outcomes.length > 0) v2Engine?.reportDelivery(outcomes);
+				v2Adapter.abortInFlightReviews(sid, new Error("Session ended"));
+			}
+		});
+
+		pi.on("model_select", async (event, ctx) => {
+			lastCtx = ctx;
+			if (engineKind === "v2") {
+				await v2Controller?.onModelSelect(event, ctx);
+				refreshV2ExplainForModel(ctx);
+				showStatus(ctx);
+				return;
+			}
+			rebuildV1Session(ctx);
+		});
+
+		pi.on("input", async (event, ctx) => {
+			lastCtx = ctx;
+			const text = event.text.trim();
+			const skillMatch = /^\/skill:modulator-(build|review)(?:\s+([\s\S]*))?$/.exec(
+				text,
+			);
+			if (skillMatch) {
+				const targetRole = skillMatch[1] as "build" | "review";
+				const argsText = skillMatch[2] ?? "";
+				const specCandidate = extractSpecPathFromArgs(argsText);
+
+				if (specCandidate) {
+					await loadSpecFile(ctx, specCandidate);
+				}
+
+				if (engineKind === "v2") {
+					v2Role = targetRole;
+					v2FinishAccepted = false;
+					await v2Controller?.onInput({ text }, ctx);
+					syncActiveTools();
+					showStatus(ctx);
+				} else {
+					v1Role = targetRole;
+					rebuildV1Session(ctx);
+				}
+			} else if (engineKind === "v2") {
+				v2FinishAccepted = false;
+			}
+			return { action: "continue" as const };
+		});
+
+		pi.on("before_agent_start", async (event) => {
+			if (engineKind === "v2") {
+				if (!v2Controller) return;
+				return await v2Controller.onBeforeAgentStart(event);
+			}
+
+			if (!v1Session) return;
+			const sections = v1Session.systemSections();
+			if (sections && Object.keys(sections).length > 0) {
+				event.systemPromptOptions.sections = {
+					...(event.systemPromptOptions.sections ?? {}),
+					...sections,
 				};
 			}
+
+			if (v1Turn1Sent) return;
+			v1Turn1Sent = true;
+
+			const turn1 = v1Session.turn1Message();
+			if (!turn1) return;
 			return {
-				content: [
-					{
-						type: "text",
-						text: `Review completion accepted (verdict: ${params.verdict}, findings: ${params.findings.length}).`,
-					},
-				],
-				details: {
-					ok: true,
-					verdict: params.verdict,
-					findings: params.findings,
-					limitations: params.limitations ?? [],
-					summary: params.summary ?? "",
-					modulator: result.events ?? [],
-				},
-				terminate: true,
-			};
-		},
-	});
-
-	// --- Pi 1.9+ Lifecycle Hooks ---
-
-	pi.on("session_start", async (_event, ctx) => {
-		shadowMode = isTruthyEnv(process.env.MODULATOR_SHADOW);
-		const offByEnv = isTruthyEnv(process.env.PI_MODULATOR_OFF);
-
-		const rawRole = readStringOption(
-			pi,
-			"modulator-role",
-			"PI_MODULATOR_ROLE",
-			"ambient",
-		);
-		role = offByEnv ? "off" : parseRole(rawRole, "ambient");
-
-		const rawProfile = readStringOption(
-			pi,
-			"modulator-profile",
-			"PI_MODULATOR_PROFILE",
-			"deepseek-official-v2",
-		);
-		const rawSha = readStringOption(
-			pi,
-			"modulator-sha256",
-			"PI_MODULATOR_SHA256",
-			"",
-		);
-		const rawSpec = readStringOption(
-			pi,
-			"modulator-spec",
-			"PI_MODULATOR_SPEC",
-			"",
-		);
-
-		if (rawProfile.toLowerCase() === "off") {
-			role = "off";
-			profileSource = "off";
-			loaded = null;
-			profileError = null;
-		} else {
-			await loadActiveProfile(ctx, rawProfile, rawSha || null);
-		}
-
-		if (rawSpec) {
-			await loadSpecFile(ctx, rawSpec);
-		} else {
-			activeSpec = null;
-			specError = null;
-		}
-
-		rebuildSession(ctx);
-	});
-
-	pi.on("model_select", async (_event, ctx) => {
-		rebuildSession(ctx);
-	});
-
-	pi.on("input", async (event, ctx) => {
-		const text = event.text.trim();
-		const skillMatch = /^\/skill:modulator-(build|review)(?:\s+([\s\S]*))?$/.exec(
-			text,
-		);
-		if (skillMatch) {
-			const targetRole = skillMatch[1] as "build" | "review";
-			const argsText = skillMatch[2] ?? "";
-			const specCandidate = extractSpecPathFromArgs(argsText);
-
-			role = targetRole;
-			if (specCandidate) {
-				await loadSpecFile(ctx, specCandidate);
-			}
-			rebuildSession(ctx);
-		}
-		return { action: "continue" as const };
-	});
-
-	pi.on("before_agent_start", async (event) => {
-		if (!session) return;
-
-		// Patch structured systemPromptOptions.sections only (NEVER return raw systemPrompt string
-		// so provider KV prompt caches stay intact).
-		const sections = session.systemSections();
-		if (sections && Object.keys(sections).length > 0) {
-			event.systemPromptOptions.sections = {
-				...(event.systemPromptOptions.sections ?? {}),
-				...sections,
-			};
-		}
-
-		if (turn1Sent) return;
-		turn1Sent = true;
-
-		const turn1 = session.turn1Message();
-		if (!turn1) return;
-		return {
-			message: {
-				customType: "modulator-env-facts",
-				content: turn1,
-				display: false,
-			},
-		};
-	});
-
-	pi.on("turn_start", async () => {
-		session?.startTurn();
-	});
-
-	pi.on("turn_end", async (event) => {
-		if (!session) return;
-		const content = Array.isArray(event.message?.content)
-			? event.message.content
-			: [];
-		const calls = content
-			.filter((block: any) => block?.type === "toolCall")
-			.map((block: any) => ({
-				name: block.name,
-				input: block.arguments ?? {},
-			}));
-		session.endTurn(calls);
-	});
-
-	pi.on("tool_call", async (event) => {
-		if (!session) return;
-		const inputObj = (event.input ?? {}) as Record<string, unknown>;
-		const result = session.toolCall(event.toolName, inputObj);
-
-		if (
-			result.input &&
-			typeof result.input === "object" &&
-			result.input !== inputObj
-		) {
-			syncMutatedInput(inputObj, result.input as Record<string, unknown>);
-		}
-
-		if (result.block) {
-			return {
-				block: true,
-				reason: result.block.reason,
-				...(result.block.terminate ? { terminate: true } : {}),
-			};
-		}
-
-		if (result.events?.length) {
-			callEvents.set(event.toolCallId, result.events);
-		}
-	});
-
-	pi.on("tool_result", async (event) => {
-		if (!session) return;
-		const before = callEvents.get(event.toolCallId) ?? [];
-		callEvents.delete(event.toolCallId);
-
-		// Avoid running reactive habit/review nudges on our own contract meta-tools,
-		// while preserving any details.modulator events emitted by the tool itself.
-		const isMetaTool = (ALL_MODULATOR_TOOLS as readonly string[]).includes(
-			event.toolName,
-		);
-		const result = isMetaTool
-			? { notes: [], events: [] }
-			: session.toolResult({
-					toolName: event.toolName,
-					input: (event.input ?? {}) as Record<string, unknown>,
-					content: event.content,
-					isError: event.isError,
-				});
-
-		const existingDetails =
-			(event.details as Record<string, unknown> | undefined) ?? {};
-		const existingModulator = Array.isArray(existingDetails.modulator)
-			? existingDetails.modulator
-			: [];
-		const addedEvents = [...before, ...(result.events ?? [])];
-		const notes = result.notes ?? [];
-
-		// Zero bytes injected when silent.
-		if (notes.length === 0 && addedEvents.length === 0) return;
-
-		return {
-			...(notes.length > 0
-				? {
-						content: [
-							...event.content,
-							...notes.map((text: string) => ({
-								type: "text" as const,
-								text,
-							})),
-						],
-					}
-				: {}),
-			details: {
-				...existingDetails,
-				modulator: [...existingModulator, ...addedEvents],
-			},
-			...(event.structuredContent !== undefined
-				? { structuredContent: event.structuredContent }
-				: {}),
-		};
-	});
-
-	pi.on("agent_before_settle", async (event) => {
-		if (!session) return;
-		const result = session.beforeSettle();
-		if (!result?.nudge) return;
-		return {
-			entries: [
-				...event.entries,
-				{
-					type: "custom_message",
-					customType: "modulator-settle",
-					content: result.nudge,
+				message: {
+					customType: "modulator-env-facts",
+					content: turn1,
 					display: false,
 				},
-			],
-			continue: true,
-		};
-	});
+			};
+		});
 
-	pi.on("agent_settled", async (_event, ctx) => {
-		showStatus(ctx);
-	});
-
-	// --- /modulator Slash Command ---
-
-	pi.registerCommand("modulator", {
-		description:
-			"Inspect or control @pathguided/pi-modulator: /modulator [status|load <id|path|url> [sha256]|spec <path>|build [spec]|review [spec]|ambient|off]",
-		getArgumentCompletions: (prefix: string) =>
-			["status", "load", "spec", "build", "review", "ambient", "off"]
-				.filter((cmd) => cmd.startsWith(prefix))
-				.map((value) => ({ value, label: value })),
-		handler: async (args, ctx) => {
-			const parts = args.trim().split(/\s+/).filter(Boolean);
-			const [verb = "status", ...rest] = parts;
-
-			if (verb === "status") {
-				ctx.ui.notify(formatStatusReport(ctx), "info");
+		pi.on("turn_start", async (event) => {
+			if (engineKind === "v2") {
+				await v2Controller?.onTurnStart(event);
 				return;
 			}
+			v1Session?.startTurn();
+		});
 
-			if (verb === "load") {
-				const [nextSource, nextSha] = rest;
-				if (!nextSource) {
-					ctx.ui.notify(
-						"Usage: /modulator load <profile-id|path|https-url> [sha256]",
-						"warning",
-					);
+		pi.on("message_end", async (event) => {
+			if (engineKind === "v2") {
+				v2Controller?.onMessageEnd(event);
+			}
+		});
+
+		pi.on("turn_end", async (event) => {
+			if (engineKind === "v2") {
+				v2Controller?.onTurnEnd();
+				return;
+			}
+			if (!v1Session) return;
+			const content = Array.isArray(event.message?.content)
+				? event.message.content
+				: [];
+			const calls = content
+				.filter((block: any) => block?.type === "toolCall")
+				.map((block: any) => ({
+					name: block.name,
+					input: block.arguments ?? {},
+				}));
+			v1Session.endTurn(calls);
+		});
+
+		pi.on("tool_call", async (event) => {
+			if (engineKind === "v2") {
+				if (!v2Controller) return;
+				if ((ALL_MODULATOR_TOOLS as readonly string[]).includes(event.toolName)) {
 					return;
 				}
-				const ok = await loadActiveProfile(ctx, nextSource, nextSha ?? null);
-				if (ok) {
-					if (role === "off" && nextSource.toLowerCase() !== "off") {
-						role = "ambient";
-					}
-					rebuildSession(ctx);
-					ctx.ui.notify(`modulator: loaded ${describeProfile()}`, "info");
-				}
-				return;
+				v2FinishAccepted = false;
+				return await v2Controller.onToolCall(event);
 			}
 
-			if (verb === "spec") {
-				const rawSpecPath = rest.join(" ").trim();
-				if (!rawSpecPath) {
-					activeSpec = null;
-					specError = null;
-					rebuildSession(ctx);
-					ctx.ui.notify("modulator: cleared active spec", "info");
-					return;
-				}
-				const ok = await loadSpecFile(ctx, rawSpecPath);
-				if (ok && activeSpec) {
-					rebuildSession(ctx);
-					const warnNote = activeSpec.warnings?.length
-						? ` (${activeSpec.warnings.length} warning(s))`
-						: "";
-					ctx.ui.notify(
-						`modulator: attached spec '${activeSpec.title || rawSpecPath}' (${activeSpec.requirementCount} reqs, ${activeSpec.difficulty})${warnNote}`,
-						"info",
-					);
-				}
-				return;
-			}
+			if (!v1Session) return;
+			const inputObj = (event.input ?? {}) as Record<string, unknown>;
+			const result = v1Session.toolCall(event.toolName, inputObj);
 
 			if (
-				verb === "build" ||
-				verb === "review" ||
-				verb === "ambient" ||
-				verb === "off"
+				result.input &&
+				typeof result.input === "object" &&
+				result.input !== inputObj
 			) {
-				role = verb;
-				if ((verb === "build" || verb === "review") && rest.length > 0) {
-					await loadSpecFile(ctx, rest.join(" "));
-				}
-				rebuildSession(ctx);
-				ctx.ui.notify(
-					`modulator: role ${role} · ${describeProfile()}${activeSpec ? ` · spec: ${activeSpec.title || activeSpec.path}` : ""}`,
-					"info",
-				);
-				return;
+				syncMutatedInput(inputObj, result.input as Record<string, unknown>);
 			}
 
-			ctx.ui.notify(
-				`Unknown /modulator subcommand '${verb}'. Use: status, load, spec, build, review, ambient, off`,
-				"warning",
+			if (result.block) {
+				return {
+					block: true,
+					reason: result.block.reason,
+					...(result.block.terminate ? { terminate: true } : {}),
+				};
+			}
+
+			if (result.events?.length) {
+				v1CallEvents.set(event.toolCallId, result.events);
+			}
+		});
+
+		pi.on("tool_result", async (event) => {
+			if (engineKind === "v2") {
+				if (!v2Controller) return;
+				if ((ALL_MODULATOR_TOOLS as readonly string[]).includes(event.toolName)) {
+					return;
+				}
+				return await v2Controller.onToolResult(event);
+			}
+
+			if (!v1Session) return;
+			const before = v1CallEvents.get(event.toolCallId) ?? [];
+			v1CallEvents.delete(event.toolCallId);
+
+			const isMetaTool = (ALL_MODULATOR_TOOLS as readonly string[]).includes(
+				event.toolName,
 			);
-		},
-	});
+			const result = isMetaTool
+				? { notes: [], events: [] }
+				: v1Session.toolResult({
+						toolName: event.toolName,
+						input: (event.input ?? {}) as Record<string, unknown>,
+						content: event.content,
+						isError: event.isError,
+					});
+
+			const existingDetails =
+				(event.details as Record<string, unknown> | undefined) ?? {};
+			const existingModulator = Array.isArray(existingDetails.modulator)
+				? existingDetails.modulator
+				: [];
+			const addedEvents = [...before, ...(result.events ?? [])];
+			const notes = result.notes ?? [];
+
+			if (notes.length === 0 && addedEvents.length === 0) return;
+
+			return {
+				...(notes.length > 0
+					? {
+							content: [
+								...event.content,
+								...notes.map((text: string) => ({
+									type: "text" as const,
+									text,
+								})),
+							],
+						}
+					: {}),
+				details: {
+					...existingDetails,
+					modulator: [...existingModulator, ...addedEvents],
+				},
+				...(event.structuredContent !== undefined
+					? { structuredContent: event.structuredContent }
+					: {}),
+			};
+		});
+
+		pi.on("agent_before_settle", async (event, ctx) => {
+			lastCtx = ctx;
+			if (engineKind === "v2") {
+				if (!v2Controller || v2FinishAccepted) return;
+				return await v2Controller.onAgentBeforeSettle(event, ctx);
+			}
+
+			if (!v1Session) return;
+			const result = v1Session.beforeSettle();
+			if (!result?.nudge) return;
+			return {
+				entries: [
+					...event.entries,
+					{
+						type: "custom_message",
+						customType: "modulator-settle",
+						content: result.nudge,
+						display: false,
+					},
+				],
+				continue: true,
+			};
+		});
+
+		pi.on("agent_settled", async (event, ctx) => {
+			lastCtx = ctx;
+			if (engineKind === "v2" && (event as any)?.aborted && v2Controller) {
+				await v2Controller.onCancelOrTimeout({ reason: "Agent aborted" });
+			}
+			showStatus(ctx);
+		});
+
+		// --- /modulator Slash Command ---
+
+		pi.registerCommand("modulator", {
+			description:
+				"Inspect or control @pathguided/pi-modulator: /modulator [status|explain|off|silent|active|trust [check|list|approve|revoke]|chat|build [spec]|review [spec]|review-off|review-on|stack <names>|spec <path>|load <v1-profile> [sha256]]",
+			getArgumentCompletions: (prefix: string) =>
+				[
+					"status",
+					"explain",
+					"off",
+					"silent",
+					"active",
+					"trust",
+					"chat",
+					"build",
+					"review",
+					"review-off",
+					"review-on",
+					"stack",
+					"spec",
+					"ambient",
+					"load",
+				]
+					.filter((cmd) => cmd.startsWith(prefix))
+					.map((value) => ({ value, label: value })),
+			handler: async (args, ctx) => {
+				lastCtx = ctx;
+				const parts = args.trim().split(/\s+/).filter(Boolean);
+				const [verb = "status", ...rest] = parts;
+
+				if (verb === "status") {
+					ctx.ui.notify(formatStatusReport(ctx), "info");
+					return;
+				}
+
+				if (verb === "explain") {
+					if (engineKind === "v2") {
+						if (!v2Resolution) {
+							await initializeV2(ctx, { explicitMode: v2Mode });
+						}
+						if (v2Resolution) {
+							ctx.ui.notify(formatExplain(v2Resolution).trimEnd(), "info");
+						} else {
+							ctx.ui.notify("modulator: no v2 rule resolution available", "warning");
+						}
+						return;
+					}
+					ctx.ui.notify(
+						`modulator: currently running archived v1 profile (${describeV1Profile()}). Switch to v2 for declarative pack explain.`,
+						"info",
+					);
+					return;
+				}
+
+				if (verb === "off" || verb === "silent" || verb === "active") {
+					if (engineKind === "v2") {
+						v2Mode = verb;
+						if (v2Controller) {
+							await v2Controller.handleCommand(verb, ctx);
+						} else {
+							await initializeV2(ctx, { explicitMode: verb });
+						}
+						syncActiveTools();
+						showStatus(ctx);
+						return;
+					}
+
+					if (verb === "off") {
+						v1Role = "off";
+					} else if (verb === "silent") {
+						v1ShadowMode = true;
+						if (v1Role === "off") v1Role = "ambient";
+					} else {
+						v1ShadowMode = false;
+						if (v1Role === "off") v1Role = "ambient";
+					}
+					rebuildV1Session(ctx);
+					ctx.ui.notify(`modulator: v1 mode=${verb} · role=${v1Role}`, "info");
+					return;
+				}
+
+				if (verb === "trust") {
+					const sub = (rest[0] ?? "check").toLowerCase();
+					const target = rest[1] ?? null;
+					const stateDir = getStateDir();
+					const store = v2TrustStore ?? createTrustStore({ storePath: getTrustStorePath(), stateDir });
+					const registry = v2Registry ?? createDefaultRegistry();
+
+					if (sub === "list") {
+						const entries = store.list({ repoPath: ctx.cwd, includeRevoked: true });
+						if (entries.length === 0) {
+							ctx.ui.notify(`modulator trust: no entries for ${ctx.cwd}`, "info");
+							return;
+						}
+						const text = entries
+							.map((e: any) => `- [${e.status}] ${e.pack_id} (${e.digest})`)
+							.join("\n");
+						ctx.ui.notify(`modulator trust (${store.storePath}):\n${text}`, "info");
+						return;
+					}
+
+					if (sub === "revoke") {
+						if (!target) {
+							ctx.ui.notify("Usage: /modulator trust revoke <pack-id>", "warning");
+							return;
+						}
+						const res = store.revoke({
+							repoPath: ctx.cwd,
+							packId: target,
+							reason: "Revoked via /modulator trust revoke",
+							revokedBy: "slash-command",
+						});
+						if (res.revoked) {
+							if (engineKind === "v2") await initializeV2(ctx, { explicitMode: v2Mode });
+							ctx.ui.notify(`modulator trust: revoked "${target}" for ${ctx.cwd}`, "info");
+						} else {
+							ctx.ui.notify(`modulator trust: no approval found for "${target}"`, "warning");
+						}
+						return;
+					}
+
+					const repoMod = loadRepoModulatorDir(ctx.cwd, {
+						registry,
+						includeFailedTeamPacks: true,
+					});
+
+					if (sub === "approve") {
+						if (repoMod.errors.length > 0) {
+							ctx.ui.notify(
+								`modulator trust: refused to approve invalid pack: ${repoMod.errors.join("; ")}`,
+								"error",
+							);
+							return;
+						}
+						const candidates = target
+							? repoMod.packs.filter((p: any) => p.pack_id === target)
+							: repoMod.packs;
+						if (candidates.length === 0) {
+							ctx.ui.notify(`modulator trust: no .modulator/ team pack found in ${ctx.cwd}`, "warning");
+							return;
+						}
+						const lines: string[] = [];
+						for (const item of candidates) {
+							const res = store.approve({
+								repoPath: ctx.cwd,
+								pack: item.pack,
+								sourcePath: item.source_path,
+								approvedBy: "slash-command",
+							});
+							lines.push(`${res.renewed ? "renewed" : "approved"}: ${res.entry.pack_id} (${res.entry.digest})`);
+						}
+						if (engineKind === "v2") await initializeV2(ctx, { explicitMode: v2Mode });
+						ctx.ui.notify(`modulator trust:\n${lines.join("\n")}`, "info");
+						return;
+					}
+
+					// default: check
+					if (repoMod.packs.length === 0 && repoMod.errors.length === 0) {
+						ctx.ui.notify(`modulator trust: no .modulator/ team packs found in ${ctx.cwd}`, "info");
+						return;
+					}
+					const lines = repoMod.packs.map((item: any) => {
+						const check = store.check({
+							repoPath: ctx.cwd,
+							pack: item.pack,
+							sourcePath: item.source_path,
+							interactive: true,
+						});
+						return `- [${check.status}] ${check.pack_id} (${check.digest})${check.reason ? ` — ${check.reason}` : ""}`;
+					});
+					if (repoMod.errors.length > 0) {
+						lines.push(`Errors: ${repoMod.errors.join("; ")}`);
+					}
+					ctx.ui.notify(`modulator trust check:\n${lines.join("\n")}`, "info");
+					return;
+				}
+
+				if (verb === "review-off" || verb === "review-on") {
+					v2AllowReviewCalls = verb === "review-on";
+					if (engineKind === "v2" && v2Controller) {
+						await v2Controller.handleCommand(verb, ctx);
+						showStatus(ctx);
+					} else {
+						ctx.ui.notify(`modulator: isolated Review calls ${v2AllowReviewCalls ? "enabled" : "disabled"}`, "info");
+					}
+					return;
+				}
+
+				if (verb === "stack") {
+					const raw = rest.join(",");
+					v2Stacks = raw.toLowerCase() === "none" ? [] : parseStacksList(raw);
+					if (engineKind === "v2") {
+						await initializeV2(ctx, { explicitMode: v2Mode });
+						ctx.ui.notify(
+							`modulator: stacks set to ${v2Stacks.length > 0 ? v2Stacks.join(", ") : "(none)"}`,
+							"info",
+						);
+					} else {
+						ctx.ui.notify("modulator: stack packs apply to v2 engine mode", "warning");
+					}
+					return;
+				}
+
+				if (verb === "load") {
+					const [nextSource, nextSha] = rest;
+					if (!nextSource) {
+						ctx.ui.notify(
+							"Usage: /modulator load <profile-id|path|https-url> [sha256]",
+							"warning",
+						);
+						return;
+					}
+					engineKind = "v1";
+					const ok = await loadV1Profile(ctx, nextSource, nextSha ?? null);
+					if (ok) {
+						if (v1Role === "off" && nextSource.toLowerCase() !== "off") {
+							v1Role = "ambient";
+						}
+						rebuildV1Session(ctx);
+						ctx.ui.notify(`modulator: loaded v1 profile ${describeV1Profile()}`, "info");
+					}
+					return;
+				}
+
+				if (verb === "spec") {
+					const rawSpecPath = rest.join(" ").trim();
+					if (!rawSpecPath) {
+						activeSpec = null;
+						specError = null;
+						if (engineKind === "v1") rebuildV1Session(ctx);
+						else showStatus(ctx);
+						ctx.ui.notify("modulator: cleared active spec", "info");
+						return;
+					}
+					const ok = await loadSpecFile(ctx, rawSpecPath);
+					if (ok && activeSpec) {
+						if (engineKind === "v1") rebuildV1Session(ctx);
+						else showStatus(ctx);
+						const warnNote = activeSpec.warnings?.length
+							? ` (${activeSpec.warnings.length} warning(s))`
+							: "";
+						ctx.ui.notify(
+							`modulator: attached spec '${activeSpec.title || rawSpecPath}' (${activeSpec.requirementCount} reqs, ${activeSpec.difficulty})${warnNote}`,
+							"info",
+						);
+					}
+					return;
+				}
+
+				if (
+					verb === "chat" ||
+					verb === "build" ||
+					verb === "review" ||
+					verb === "ambient"
+				) {
+					if ((verb === "build" || verb === "review") && rest.length > 0) {
+						await loadSpecFile(ctx, rest.join(" "));
+					}
+					if (engineKind === "v2") {
+						v2Role = verb === "ambient" ? "chat" : verb;
+						v2FinishAccepted = false;
+						if (v2Controller) {
+							await v2Controller.handleCommand(v2Role, ctx);
+						} else {
+							await initializeV2(ctx, { explicitMode: v2Mode });
+						}
+						syncActiveTools();
+						showStatus(ctx);
+						return;
+					}
+
+					v1Role = verb === "chat" ? "ambient" : verb;
+					rebuildV1Session(ctx);
+					ctx.ui.notify(
+						`modulator: role ${v1Role} · ${describeV1Profile()}${activeSpec ? ` · spec: ${activeSpec.title || activeSpec.path}` : ""}`,
+						"info",
+					);
+					return;
+				}
+
+				ctx.ui.notify(
+					`Unknown /modulator subcommand '${verb}'. Use: status, explain, off, silent, active, trust, chat, build, review, review-off, review-on, stack, spec, load`,
+					"warning",
+				);
+			},
+		});
+	};
+}
+
+export default function modulator(pi: ExtensionAPI) {
+	return createModulatorExtension()(pi);
 }
