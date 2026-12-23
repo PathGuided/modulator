@@ -1,6 +1,6 @@
 # Pi Modulator Rule Packs (v2)
 
-Declarative rule packs bundled with Pi Modulator v2. Every pack conforms strictly to [`schema/rule-pack.schema.json`](../schema/rule-pack.schema.json), embeds its canonical SHA-256 `digest` computed by `computePackDigest`, and references only trusted detectors, transformations, and facts from the built-in registry.
+Declarative rule packs bundled with Pi Modulator v2. Every pack conforms to [`schema/rule-pack.schema.json`](../schema/rule-pack.schema.json), embeds its canonical SHA-256 `digest` computed by `computePackDigest`, and references only trusted detectors, transformations, and facts from the built-in registry.
 
 ## Layering and Precedence
 
@@ -11,7 +11,7 @@ Rules resolve across three layers from highest precedence to lowest:
 3. **`universal`** — default cross-language rules under `packs/universal/pack.json`.
 
 Resolution rules:
-- **Whole-rule override:** a higher-precedence rule with the same `id` replaces the lower-precedence rule cleanly.
+- **Whole-rule override:** a higher-precedence rule with the same `id` replaces the lower-precedence rule.
 - **No same-layer collisions:** two packs in the same layer cannot define the same rule `id`, even if a higher layer masks it.
 - **Explicit disablement:** any higher-precedence pack or team config can disable a rule by ID via `disabled_rules` (for example, disabling `fresh-self-review` to avoid an extra review session).
 - **Protected ceilings:** adapter safety checks and user spend/retry ceilings live outside overridable pack IDs.
@@ -20,7 +20,7 @@ Resolution rules:
 
 | Pack | Layer | Path | Purpose |
 | --- | --- | --- | --- |
-| `pathguided-universal` | `universal` | [`packs/universal/pack.json`](universal/pack.json) | Clean cross-language defaults for `chat`, `build`, and `review`. |
+| `pathguided-universal` | `universal` | [`packs/universal/pack.json`](universal/pack.json) | Cross-language defaults for `chat`, `build`, and `review`. |
 | `pathguided-stack-typescript-node` | `stack` | [`packs/stack/typescript-node/pack.json`](stack/typescript-node/pack.json) | TypeScript on Node.js typecheck enforcement and native ESM relative import recovery. |
 | `pathguided-stack-elixir` | `stack` | [`packs/stack/elixir/pack.json`](stack/elixir/pack.json) | Conservative starter pack for Elixir projects using Mix and ExUnit. |
 

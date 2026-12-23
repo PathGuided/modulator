@@ -1,6 +1,6 @@
 # TypeScript-on-Node Stack Pack Evaluation Plan
 
-Evaluate the TypeScript on Node stack pack first, ahead of Elixir. Reserve independent repositories before tuning. The proposals below define what to build and measure. No repository has qualified for a paid study on the strength of this plan alone.
+Evaluate the TypeScript on Node stack pack first, ahead of Elixir. Reserve independent repositories before tuning. The sections below define how to qualify repositories and screen the pack's rules. No repository has qualified for a paid study on the strength of this plan alone.
 
 ## 1. Independent Evaluation Repository Selection
 
@@ -16,7 +16,7 @@ Qualify the exact repository revision and Node workload against all seven criter
 | **Realistic multi-file scale** | Medium library/service (~5k–80k LOC TS across dozens of modules), not a 1-file toy and not a 20-minute monorepo build. | Creates realistic cross-module type seams while keeping grading under 3 minutes. |
 | **Permissive license** | MIT or Apache-2.0. | Clean patching, reproducible offline mirrors, and future retired proof bundles. |
 | **Fast clean rebuild** | Measure a clean build, typecheck and all selected tests together in under 60 seconds on recorded evaluation hardware. | Leaves room for hidden checks within the three-minute grading limit. |
-| **Clean dev/holdout split** | Strictly separated from any repository used during rule authoring or silent-trial debugging. | Prevents overfitting rules to one repository's scripts or idioms. |
+| **Clean dev/holdout split** | Separated from any repository used during rule authoring or silent-trial debugging. | Prevents overfitting rules to one repository's scripts or idioms. |
 
 ### Repository assignments
 
@@ -34,7 +34,7 @@ Keep task prompts and grader inputs behind the [holdout firewall](grader-and-hol
 
 ## 2. Candidate TypeScript-on-Node Stack Rules
 
-These are proposed v2 rule fragments. They require registered detectors and adapter evidence before activation. They cannot be loaded as v1 profiles. The product candidate may refuse a finish, but the timing study uses a separately frozen, reminder-only variant with `if_ignored` disabled.
+These two rules are bundled in [`packs/stack/typescript-node/pack.json`](../../packs/stack/typescript-node/pack.json) and backed by registered v2 detectors (they cannot be loaded as v1 profiles). The product candidate may refuse a finish, but the timing study uses a separately frozen, reminder-only variant with `if_ignored` disabled.
 
 ### Candidate Rule 1: `ts-typecheck-before-finish`
 
@@ -108,13 +108,13 @@ These are proposed v2 rule fragments. They require registered detectors and adap
 
 ---
 
-## 3. Silent-Trial and Staged Screening Plan (Step 4)
+## 3. Silent-Trial and Staged Screening Plan
 
 Keep all screening and tuning on fresh development tasks. Use holdouts only after the pack, study and grading bundle are frozen.
 
 ### Stage 1. Observe one candidate on development tasks
 
-Run 10–15 tasks with the affordable model and frozen universal pack active. Observe one candidate without acting on its decisions. The current `MODULATOR_SHADOW=1` switch silences the whole profile. This stage requires a separate observer that cannot affect the active pack. If unavailable, defer this stage.
+Run 10–15 tasks with the affordable model and frozen universal pack active. Observe one candidate without acting on its decisions. Global silent mode (`PI_MODULATOR_MODE=silent` / `MODULATOR_SHADOW=1`) silences the whole pack. Use single-candidate offline trials (`pi-modulator distill trial`) on recorded v2 event streams, or a live observer that cannot affect the active pack; if live single-candidate observation is unavailable, defer live trials.
 
 1. **Verify noninterference.** Replay identical inputs with the observer present and absent. Require identical model-visible bytes, tool permissions, budget consumption and finish decisions. The universal pack may still act. The candidate must contribute zero mutations.
 2. **Audit detector quality**
@@ -138,7 +138,7 @@ Use a one-turn comparison to decide which rules warrant full paired trials.
 1. Before a trial, register the fresh development tasks, repeats, seed, minimum pass-rate gain and maximum cost-per-pass ratio. Compare the universal pack plus the candidate against the universal pack alone in randomized pairs. Keep tools, prompts and outer budgets fixed.
 2. Record opportunities, suppressions, compliance, late passes, misses and which other rules use freed budget slots. Report passes gained and lost, paired task-clustered intervals and cost per pass including failures using [the study definitions](timing-and-frontier-protocol.md#41-core-estimands).
 3. Promote a candidate only if its observed gain reaches the registered minimum, the 95% lower bound is above zero and the cost ratio's 95% upper bound is within the registered ceiling. Incomplete trials and unavailable estimates cannot qualify. Revise or drop other candidates on development data.
-4. Freeze the promoted pack, detectors and timing-only variant with separate digests. Then run the [registered Step 5 studies](timing-and-frontier-protocol.md) on the qualified holdouts.
+4. Freeze the promoted pack, detectors and timing-only variant with separate digests. Then run the [registered held-out studies](timing-and-frontier-protocol.md) on the qualified holdouts.
 
 ---
 

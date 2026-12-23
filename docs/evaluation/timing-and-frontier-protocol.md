@@ -1,4 +1,4 @@
-# Pre-Registered Step 5 Protocol: Timing Hypothesis and Product vs. Frontier
+# Pre-Registered Protocol: Timing Hypothesis and Product vs. Frontier
 
 Register two separate claims. A timing comparison cannot establish frontier quality. A full workflow comparison cannot identify which rule helped. Before launch, complete the manifest below and rehearse the [holdout and grading controls](grader-and-holdout-contract.md). The arm IDs identify study conditions and require an external coordinator.
 
