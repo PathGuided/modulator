@@ -1,12 +1,12 @@
 # OpenCode adapter feasibility
 
-**2026-12-23 · Wave 2D recommendation**
+**2026-12-23 · Headless probe results**
 
-Defer shipping an OpenCode adapter until the [runtime probes](#release-decision) verify message delivery, call refusal and session outcomes. The inspected interfaces offer no way to veto a final text reply before settlement. That rules out finish gates and automatic review for now.
+Defer the OpenCode adapter and keep the flat repository layout. In [local runs with OpenCode 1.18.31](./opencode-probe-results.md), the plugin delivered messages and refused tool calls in headless `opencode run`. The supervisor could distinguish an abort from a deadline. The plugin logged no terminal event in either case. The TUI remains untested.
 
 ## Evidence and limits
 
-`opencode --version` reported **1.18.31**. The installed `@opencode-ai/plugin` and `@opencode-ai/sdk` packages both reported **1.3.14**. This comparison uses the installed declarations and versioned upstream source. No live model session was run for this spike.
+`opencode --version` reported **1.18.31**. The installed `@opencode-ai/plugin` and `@opencode-ai/sdk` packages both reported **1.3.14**. The original source review used those declarations and versioned upstream source. The subsequent [runtime probes](../../scripts/opencode-probes.mjs) exercised the installed CLI against a local mock model.
 
 - The [1.3.14 plugin interface](https://github.com/anomalyco/opencode/blob/v1.3.14/packages/plugin/src/index.ts#L189-L276) describes the hooks below. The [1.18.31 interface](https://github.com/anomalyco/opencode/blob/v1.18.31/packages/plugin/src/index.ts#L222-L335) also includes `dispose`, `experimental.provider.small_model` and `experimental.compaction.autocontinue`. Neither interface declares a general stop veto or a `tool.execute.error` hook.
 - The [SDK event types](https://github.com/anomalyco/opencode/blob/v1.3.14/packages/sdk/js/src/gen/types.gen.ts) describe possible observations. An event type alone cannot establish when the model sees a change or whether a plugin can interrupt execution.
@@ -43,7 +43,7 @@ These abbreviated signatures cover all 18 members of `Hooks` in plugin 1.3.14. T
 
 The SDK distinguishes `ToolStateCompleted` and `ToolStateError`. Observing `message.part.updated` may identify an error. To deliver a reminder the adapter still needs a way to append it to the next model request, possibly via `experimental.chat.messages.transform`, without rewriting earlier messages. See the error-hook requests [#10027](https://github.com/anomalyco/opencode/issues/10027) and [#27900](https://github.com/anomalyco/opencode/issues/27900).
 
-**Keep `tell` false until probe 1 passes.** All message triggers share one flag. Success-only delivery would let `edit-mismatch` pass activation even though the agent would miss its recovery instructions. A failed delivery record cannot close that gap.
+**Probe 1 verified `tell` in headless runs.** The plugin appended the failed-edit reminder to `part.state.error` in `experimental.chat.messages.transform`. All message triggers share one flag. Success-only delivery would let `edit-mismatch` pass activation even though the agent would miss its recovery instructions. A failed delivery record cannot close that gap.
 
 **Keep `change_output` false.** [Issue #13573](https://github.com/anomalyco/opencode/issues/13573) reports a UI discrepancy. Model visibility needs a separate check. Before enabling transforms, inspect the next model request, verify that errors and exit information survive, and confirm that offloaded content is retrievable outside the checkout.
 
@@ -53,7 +53,7 @@ In the [1.18.31 dispatcher](https://github.com/anomalyco/opencode/blob/v1.18.31/
 
 **Keep `change_input` false.** For each supported tool, compare a direct call with a call transformed to the same final input under allow, ask and deny policies. Check what the user sees for approval and what actually runs. The [custom tool context](https://github.com/anomalyco/opencode/blob/v1.3.14/packages/plugin/src/tool.ts) exposes `ask` to custom tools. That API alone provides no guarantee for built-ins.
 
-**Keep `refuse_call` false until probe 2 passes.** The [plugin dispatcher](https://github.com/anomalyco/opencode/blob/v1.18.31/packages/opencode/src/plugin/index.ts#L284-L297) awaits the before hook. Throwing there is a candidate way to block execution. The type of `permission.ask` allows a deny response, but the [permission path](https://github.com/anomalyco/opencode/blob/v1.18.31/packages/opencode/src/permission/index.ts#L67-L107) does not establish that this hook runs for each call. Test child sessions separately. [Issue #52276](https://github.com/anomalyco/opencode/issues/52276) concerns user shell commands (`!cmd`), which are outside this agent-call guarantee.
+**Probe 2 verified `refuse_call` in headless runs.** The [plugin dispatcher](https://github.com/anomalyco/opencode/blob/v1.18.31/packages/opencode/src/plugin/index.ts#L284-L297) awaits the before hook. Throwing there blocked a shell command in both the parent and the child session. The type of `permission.ask` allows a deny response, but the [permission path](https://github.com/anomalyco/opencode/blob/v1.18.31/packages/opencode/src/permission/index.ts#L67-L107) does not establish that this hook runs for each call. [Issue #52276](https://github.com/anomalyco/opencode/issues/52276) concerns user shell commands (`!cmd`), which are outside this agent-call guarantee.
 
 ### Finish refusal and isolated review
 
@@ -67,7 +67,7 @@ In the [1.18.31 dispatcher](https://github.com/anomalyco/opencode/blob/v1.18.31/
 
 ## Candidate manifest
 
-Before live verification all seven OpenCode flags remain `false`. This example models **only** the result of passing probes 1 and 2. The budgets and storage settings are proposed adapter settings. A schema-valid example does not certify the integration.
+The [probe results](./opencode-probe-results.md) support two flags for this headless CLI version. Keep the other five disabled. The example budgets and storage settings remain proposals.
 
 ```json
 {
@@ -173,10 +173,6 @@ NODE
 
 **No-go for full parity.** Finish refusal and automatic review need a synchronous way to hold a finish open. Evaluate input and output transforms independently against the checks above.
 
-**Conditional go for a narrow Wave 2D adapter.** Run the following checks against a pinned integration in both the TUI and headless `opencode run`.
+**Defer the narrow adapter.** The [headless probes](./opencode-probe-results.md) verified `tell` and `refuse_call`, including the failed-edit and child-session cases. A supervisor distinguished normal completion, `SIGINT` and an external `SIGTERM` deadline. The plugin alone did not. Require TUI verification and a supervised lifecycle integration or equivalent upstream hooks before release.
 
-1. **Probe 1 — message delivery.** Inspect actual model requests across turns. Verify a stable start prefix and exactly one reminder at the turn tail for each test case. Include a call-triggered message, a successful result and a failed edit. Earlier messages must remain unchanged.
-2. **Probe 2 — call refusal.** Attempt a blocked call with an observable side effect in a disposable project. Verify the effect never happens, the model receives the reason and a permitted follow-up succeeds. Repeat for any supported subagent path.
-3. **Probe 3 — lifecycle observation.** Compare normal completion, user abort and a deadline enforced outside the process. Verify the three distinct outcomes survive process exit. Only then enable `cancel_observation` for the supervised integration. Check that silent observation records outcomes without changing model input, tool results or execution.
-
-The candidate manifest above illustrates the intermediate state after the first two probes. Require all three before shipping the narrow adapter. Keep the repository flat until that release introduces real OpenCode dependencies. At that point split the core, packs and adapters into npm workspaces in the same repository, retaining the root `pi install` entry point and shared `.modulator/` conventions.
+Keep the repository flat until a second adapter clears those checks and brings its own dependencies. At that point split the core, packs and adapters into npm workspaces while retaining the root `pi install` entry point and shared `.modulator/` conventions.
