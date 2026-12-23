@@ -2,23 +2,25 @@
 
 A v2 adapter declares seven flags in its [capability manifest](../../schema/adapter-capabilities.schema.json). Under Guarantee 2, **the entire activation fails** if an enabled rule requires a flag the adapter lacks. A refusal never silently becomes a reminder.
 
-## Pi and OpenCode
+## Pi, OpenCode and DeepSeek Harness (`dsh`)
 
 The Pi column shows the target contract in the [v2 test fixture](../../test/fixtures/adapter-capabilities.valid.json). The [Pi extension](../../extensions/modulator.ts) uses `before_agent_start` for prompt sections, `tool_call` to block calls, `tool_result` for notes and `agent_before_settle` to continue a turn. The fixture alone cannot establish runtime support for all seven guarantees.
 
-The [OpenCode spike](./opencode-spike.md) compares CLI 1.18.31 source with plugin and SDK 1.3.14 declarations. The [runtime results](./opencode-probe-results.md) cover headless `opencode run` with a local mock model. Only `tell` and `refuse_call` passed for that surface. The TUI remains unverified.
+The [OpenCode spike](./opencode-spike.md) compares CLI 1.18.31 source with plugin and SDK 1.3.14 declarations. The [OpenCode runtime results](./opencode-probe-results.md) cover headless `opencode run` with a local mock model. Only `tell` and `refuse_call` passed for that surface. The TUI remains unverified.
 
-| Flag | When a rule needs it | Required behavior | Pi fixture | OpenCode 1.18.31 headless |
-| --- | --- | --- | --- | --- |
-| `tell` | `do.tell` on `start`, `tool_call` or `tool_result` | Keep the start prefix stable and deliver later messages at the turn tail, including after errors | `true` | `true` with experimental hooks |
-| `change_input` | `do.change` on `tool_call` | Apply the same approval checks to transformed and direct calls | `true` | `false` |
-| `change_output` | `do.change` on `tool_result` | Preserve errors and store offloaded output outside the checkout | `true` | `false` |
-| `refuse_call` | `do.refuse` on `tool_call` | Stop execution and return a reason | `true` | `true` for parent and `task` sessions |
-| `refuse_finish` | `do.refuse` on `finish` or any `if_ignored.refuse` | Block settlement and give the agent a reason to continue | `true` | `false` |
-| `isolated_review` | `do.review` on `finish` | Run a same-model review of a frozen snapshot or isolated worktree without changing the builder checkout | `true` | `false` |
-| `cancel_observation` | Session tracing, independent of rule actions | Distinguish cancellation and timeout from an accepted finish | `true` | `false` for the standalone plugin |
+The [DeepSeek Harness (`dsh`) spike](./dsh-spike.md) and [headless runtime results](./dsh-probe-results.md) cover `@deepseek-ai/dsh@0.3.0-rc.4` in `dsh --profile headless` with a local mock model. `tell`, `change_output`, `refuse_call` and `refuse_finish` passed for headless native tool calls, while `cancel_observation` failed for a standalone plugin (`SIGINT` and `SIGTERM` emit identical `aborted/disposed` events and `SIGTERM` exits `0`). TUI, Web, SDK and PTC modes remain unverified.
 
-The [limited test fixture](../../test/fixtures/adapter-capabilities.limited.json) has a different capability set from the OpenCode candidate. Use the [spike manifest](./opencode-spike.md#candidate-manifest) to reproduce the comparison.
+| Flag | When a rule needs it | Required behavior | Pi fixture | OpenCode 1.18.31 headless | `dsh` 0.3.0-rc.4 headless |
+| --- | --- | --- | --- | --- | --- |
+| `tell` | `do.tell` on `start`, `tool_call` or `tool_result` | Keep the start prefix stable and deliver later messages at the turn tail, including after errors | `true` | `true` with experimental hooks | `true` (native headless; producer-owned `source.kind`) |
+| `change_input` | `do.change` on `tool_call` | Apply the same approval checks to transformed and direct calls | `true` | `false` | `false` |
+| `change_output` | `do.change` on `tool_result` | Preserve errors and store offloaded output outside the checkout | `true` | `false` | `true` (native headless; 64 KiB `bash` buffer caveat) |
+| `refuse_call` | `do.refuse` on `tool_call` | Stop execution and return a reason | `true` | `true` for parent and `task` sessions | `true` for parent and `subagent` sessions |
+| `refuse_finish` | `do.refuse` on `finish` or any `if_ignored.refuse` | Block settlement and give the agent a reason to continue | `true` | `false` | `true` via `agent/turn-stopping` + `steer()` (headless) |
+| `isolated_review` | `do.review` on `finish` | Run a same-model review of a frozen snapshot or isolated worktree without changing the builder checkout | `true` | `false` | `false` |
+| `cancel_observation` | Session tracing, independent of rule actions | Distinguish cancellation and timeout from an accepted finish | `true` | `false` for the standalone plugin | `false` for the standalone plugin |
+
+The [limited test fixture](../../test/fixtures/adapter-capabilities.limited.json) has a different capability set from the OpenCode and `dsh` manifests. Use the [OpenCode spike manifest](./opencode-spike.md#candidate-manifest) or [`dsh` manifest](./dsh-spike.md#candidate-manifest) to reproduce each comparison.
 
 ## How activation fails closed
 

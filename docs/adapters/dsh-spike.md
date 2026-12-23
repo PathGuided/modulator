@@ -1,16 +1,17 @@
 # DeepSeek Harness (`dsh`) adapter feasibility
 
-**2026-12-23 · Source review of `@deepseek-ai/dsh@0.3.0-rc.4`**
+**2026-12-23 · Source review and live headless probes of `@deepseek-ai/dsh@0.3.0-rc.4`**
 
-**Defer the adapter.** Cordis exposes hooks worth testing for `tell`, `change_output`, `refuse_call` and `refuse_finish`. This review used source and local contract checks only. Keep all seven flags off until live `dsh` probes verify the corresponding behavior.
+**Conditional-Go for narrow headless evaluation; Defer shipping the adapter.** Local `$0`-API-cost [headless probes](./dsh-probe-results.md) against `@deepseek-ai/dsh@0.3.0-rc.4` empirically verified `tell`, `change_output`, `refuse_call`, and `refuse_finish`, plus byte-identical silent non-interference, matching the 4-flag headless manifest below. Standalone plugin `cancel_observation` failed (`SIGINT` and `SIGTERM` produced identical `aborted/disposed` plugin events, and `SIGTERM` exited with code `0`).
 
-This release explicitly excludes input rewriting. The review and cancellation APIs also leave the adapter responsible for isolating uncommitted edits, accounting for child work and distinguishing an external deadline from other interruptions.
+Keep `change_input`, `isolated_review`, and `cancel_observation` strictly `false`. Full parity remains **No-Go**, interactive TUI/web/SDK and PTC modes remain unverified, and shipping a `dsh` adapter (and splitting npm workspaces) remains **deferred** while `dsh` is in developer preview.
 
 ## Evidence and limits
 
 - [The npm package](https://www.npmjs.com/package/%40deepseek-ai/dsh?activeTab=versions) was published on 2026-12-17 under MIT. `npm view @deepseek-ai/dsh@0.3.0-rc.4 --json` lists the `dsh` executable, Node `^24.22.3 || >=26.13.1` and `@deepseek-ai/cordis` `~4.2.1`.
 - The upstream tag [`dsh-v0.3.0-rc.4`](https://github.com/deepseek-ai/deepseek-harness/tree/dsh-v0.3.0-rc.4) points to [`22a53e17f6b4c38096bfa655da76c46f2f9887b3`](https://github.com/deepseek-ai/deepseek-harness/commit/22a53e17f6b4c38096bfa655da76c46f2f9887b3). Its [README](https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.3.0-rc.4/README.md#L11-L15) warns of breaking changes during developer preview.
-- The [local checks](#reproduce-the-comparison) exercise the [v2 manifest](../../schema/adapter-capabilities.schema.json) and [activation validators](../../src/contracts/validators.mjs). They use no live harness or model.
+- The [local contract checks](#reproduce-the-comparison) exercise the [v2 manifest](../../schema/adapter-capabilities.schema.json) and [activation validators](../../src/contracts/validators.mjs).
+- The [headless runtime probe results](./dsh-probe-results.md) (reproducible via [`scripts/dsh-probes.mjs`](../../scripts/dsh-probes.mjs)) empirically tested Probes 1–4 against `@deepseek-ai/dsh@0.3.0-rc.4` in `dsh --profile headless` with a local `127.0.0.1` mock OpenAI-compatible server (`$0` API cost). TUI, Web, SDK, and PTC modes remain unverified.
 
 ### Cordis hooks and services
 
@@ -29,7 +30,7 @@ The [CLI](https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.3.0-rc.4/a
 
 ## Capability assessment
 
-[Guarantee 2](./README.md#how-activation-fails-closed) rejects the entire activation if any enabled rule needs an unsupported capability. The [candidate manifest](#candidate-manifest) models what could activate if the first four [probes](#required-live-probes) pass.
+[Guarantee 2](./README.md#how-activation-fails-closed) rejects the entire activation if any enabled rule needs an unsupported capability. The [candidate manifest](#candidate-manifest) reflects what activates under the four headless capabilities verified by the [live probes](#live-probe-status-and-remaining-gates).
 
 ### `tell` — Messages at start, tool call, and tool result
 
@@ -51,11 +52,11 @@ Keep `change_input` off even in the candidate. A supported transform would have 
 
 For native calls, [`tools/post-execute`](https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.3.0-rc.4/packages/core/tools/src/pipeline.ts#L637-L659) can replace `content` while retaining `isError`, `error` and `meta`. The [tool finalizer](https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.3.0-rc.4/packages/core/tools/src/pipeline.ts#L509-L531) can still change the content. Check the actual request for both the error details and the reference. For [PTC sub-calls](https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.3.0-rc.4/packages/core/tool-registry-ptc/src/ptc.ts#L589-L609), replacing text leaves the typed value available to the program. A smaller dispatch log alone cannot establish a change to the outer model request.
 
-The built-in [spill policy](https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.3.0-rc.4/packages/spill/spill-policy/src/index.ts#L134-L156) awaits downstream listeners, skips `read` and handles text-only PTC sub-calls separately in the log. [LocalSpillStore](https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.3.0-rc.4/packages/spill/spill-local/src/index.ts#L31-L89) defaults to a private temporary directory but accepts a configured root. Neither permissions nor a temporary directory guarantee placement outside the checkout. Probe 3 must verify the resolved destination, retrieval and a single transformation per target before enabling `change_output`.
+The built-in [spill policy](https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.3.0-rc.4/packages/spill/spill-policy/src/index.ts#L134-L156) awaits downstream listeners, skips `read` and handles text-only PTC sub-calls separately in the log. [LocalSpillStore](https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.3.0-rc.4/packages/spill/spill-local/src/index.ts#L31-L89) defaults to a private temporary directory but accepts a configured root. Neither permissions nor a temporary directory guarantee placement outside the checkout. [Probe 2](./dsh-probe-results.md#probe-2--change_output-outside-checkout-and-error-preservation) verified the resolved external destination, retrieval, `isError` preservation and a single transformation per target for headless native calls (PTC sub-calls remain unverified).
 
 ### `refuse_call` — Block a proposed tool call before execution
 
-[`tools/pre-execute`](https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.3.0-rc.4/packages/core/tools/src/pipeline.ts#L312-L344) can deny a call with a reason. For a rule that must veto dispatch regardless of listener order, [`ctx.tools.guard()`](https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.3.0-rc.4/packages/core/tools/src/index.ts#L578-L599) runs after policy and any approval. A denial skips the tool body and produces an error. A [nested PTC denial](https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.3.0-rc.4/packages/core/tool-registry-ptc/src/ptc.ts#L589-L596) reaches the program as a failure it can handle. Probe 2 must show that the reason also reaches the model.
+[`tools/pre-execute`](https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.3.0-rc.4/packages/core/tools/src/pipeline.ts#L312-L344) can deny a call with a reason. For a rule that must veto dispatch regardless of listener order, [`ctx.tools.guard()`](https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.3.0-rc.4/packages/core/tools/src/index.ts#L578-L599) runs after policy and any approval. A denial skips the tool body and produces an error. A [nested PTC denial](https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.3.0-rc.4/packages/core/tool-registry-ptc/src/ptc.ts#L589-L596) reaches the program as a failure it can handle. [Probe 3](./dsh-probe-results.md#probe-3--refuse_call-via-toolspre-execute-and-ctxtoolsguard) verified side-effect prevention and refusal-reason delivery in headless parent and spawned `subagent` sessions (nested PTC calls remain unverified).
 
 ### `refuse_finish` — Block a finish attempt and return a continuation reason
 
@@ -76,26 +77,26 @@ The experimental [auto-review plugin](https://github.com/deepseek-ai/deepseek-ha
 
 [`TurnEndReasonMap`](https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.3.0-rc.4/packages/core/session/src/types.ts#L188-L233) distinguishes `completed`, `aborted`, `blocked`, `error`, `max-tokens`, `interrupted` and `forked`. A live abort can identify a user, parent, hook or disposal. The [timeout policy](https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.3.0-rc.4/packages/guard/timeout-policy/src/index.ts#L25-L62) reports a tool-level `TOOL_TIMEOUT`. Neither API identifies a session deadline.
 
-A hard kill can prevent `turn/end` from being written. On resume, `interrupted` identifies an unfinished turn without establishing the cause. A native timeout reason could help cooperative shutdown. For hard deadlines a supervisor must independently record which run it stopped and why. Keep `cancel_observation` off for the standalone plugin. Credit Probe 5 only to the integration that records the outcome.
+A hard kill can prevent `turn/end` from being written. On resume, `interrupted` identifies an unfinished turn without establishing the cause. A native timeout reason could help cooperative shutdown. For hard deadlines a supervisor must independently record which run it stopped and why. Keep `cancel_observation` off for the standalone plugin: [Probe 4](./dsh-probe-results.md#probe-4--refuse_finish-max-tokens-silent-non-interference-and-aborttimeout) confirmed that `SIGINT` and `SIGTERM` emit identical `aborted/disposed` plugin events and `SIGTERM` exits `0`, so credit lifecycle observation only to an external supervisor that tracks its own deadline.
 
 ## Comparing Pi v2, OpenCode and `dsh`
 
-Pi shows the [target fixture](../../test/fixtures/adapter-capabilities.valid.json). [OpenCode 1.18.31 headless probes](./opencode-probe-results.md) verified `tell` via experimental hooks and `refuse_call` for parent and `task` sessions. Its TUI remains unverified. The two `dsh` columns separate the current conservative baseline from a hypothetical result after probes 1–4.
+Pi shows the [target fixture](../../test/fixtures/adapter-capabilities.valid.json). [OpenCode 1.18.31 headless probes](./opencode-probe-results.md) verified `tell` via experimental hooks and `refuse_call` for parent and `task` sessions. Its TUI remains unverified. The two `dsh` columns compare the unverified zero-capability baseline with the [headless runtime probe results](./dsh-probe-results.md) for `@deepseek-ai/dsh@0.3.0-rc.4` (TUI, Web, SDK, and PTC remain unverified).
 
-| Flag | Pi v2 target | OpenCode headless | `dsh` baseline | `dsh` candidate | Relevant `dsh` behavior |
+| Flag | Pi v2 target | OpenCode headless | `dsh` unverified baseline | `dsh` 0.3.0-rc.4 headless (probed) | Relevant `dsh` behavior |
 | --- | --- | --- | --- | --- | --- |
-| `tell` | `true` | `true` | `false` | `true` | `systemPrompt.section()` + `tools/post-execute` (`additionalContexts` / `content`), including `isError: true` |
+| `tell` | `true` | `true` | `false` | `true` | Verified (Probe 1): `systemPrompt.section()` + `tools/post-execute` `additionalContexts` on allowed call, success, and `isError: true` (format v4 requires producer-owned `source.kind`) |
 | `change_input` | `true` | `false` | `false` | `false` | Arguments are already logged and frozen before `tools/pre-execute` |
-| `change_output` | `true` | `false` | `false` | `true` | `tools/post-execute` `{ kind: 'accept', content }` (must coordinate with `dsh-spill-policy` & `finalizeContent`) |
-| `refuse_call` | `true` | `true` | `false` | `true` | `tools/pre-execute` `{ kind: 'deny' }` and monotonic `ctx.tools.guard()` |
-| `refuse_finish` | `true` | `false` | `false` | `true` | Awaited serial `agent/turn-stopping` + `agent.steer(...)` (needs retry cap, role mapping, `max-tokens` guard) |
-| `isolated_review` | `true` | `false` | `false` | `false` | Fresh child context leaves snapshot isolation, cancellation and usage accounting to the adapter |
-| `cancel_observation` | `true` | `false` | `false` | `false` | Durable `aborted`/`interrupted`, but no native turn/session `timeout` cause in `TurnEndReasonMap` |
+| `change_output` | `true` | `false` | `false` | `true` | Verified (Probe 2): `tools/post-execute` `{ kind: 'accept', content }` offloads outside checkout, preserves `isError` + `FS_EDIT_NOT_FOUND`, avoids `dsh-spill-policy` double-rewrite (note 64 KiB `bash` buffer) |
+| `refuse_call` | `true` | `true` | `false` | `true` | Verified (Probe 3): `tools/pre-execute` `{ kind: 'deny' }` and monotonic `ctx.tools.guard()` block side effects in parent and spawned `subagent` sessions |
+| `refuse_finish` | `true` | `false` | `false` | `true` | Verified (Probe 4): awaited serial `agent/turn-stopping` + `agent.steer(...)` holds finish open and preserves `max-tokens` across continuation (needs adapter retry cap & role mapping) |
+| `isolated_review` | `true` | `false` | `false` | `false` | Unverified: fresh child context leaves snapshot isolation, cancellation and usage accounting to the adapter |
+| `cancel_observation` | `true` | `false` | `false` | `false` | Failed for standalone plugin (Probe 4): `SIGINT` (`exit 130`) and `SIGTERM` (`exit 0`) emit identical `aborted/disposed` plugin events |
 | **Fixture definitions passing individually** | **10 / 10** | **5 / 10** | **0 / 10** | **8 / 10** | Both `dsh` scenarios activate zero rules with the unmodified fixtures |
 
 ## Candidate manifest
 
-This hypothetical manifest enables four flags for the comparison. The storage policy and budgets are proposals. Schema validation establishes only that the example meets the contract’s format.
+This manifest matches the four flags empirically verified in [headless Probes 1–4](./dsh-probe-results.md) (`tell`, `change_output`, `refuse_call`, `refuse_finish`) while keeping `change_input`, `isolated_review`, and `cancel_observation` strictly `false` under Guarantee 2. The storage policy and budgets remain proposals for headless evaluation, and TUI/Web/SDK/PTC surfaces are not covered.
 
 ```json
 {
@@ -235,20 +236,22 @@ NODE
 
 ## Recommendation and promotion criteria
 
-Defer implementation while the APIs are in preview and the runtime guarantees remain untested. Keep Pi as the shipping adapter and continue evaluating [OpenCode](./opencode-spike.md#release-decision) first. Follow the [repository layout guidance](./README.md#repository-layout) until a second adapter qualifies for release and brings its own dependencies.
+**Conditional-Go for narrow headless evaluation; Defer shipping the adapter.** [Headless Probes 1–4](./dsh-probe-results.md) passed for `tell`, `change_output`, `refuse_call`, `refuse_finish`, and byte-identical silent non-interference on `@deepseek-ai/dsh@0.3.0-rc.4`, confirming the 4-flag headless manifest is viable for compatible rule packs (8/10 fixture definitions; 18/19 bundled universal rules with `fresh-self-review` disabled).
+
+However, **defer shipping a `dsh` adapter** while `@deepseek-ai/dsh@0.3.0-rc.4` remains in developer preview, TUI/Web/SDK and PTC modes remain unverified, and standalone plugin `cancel_observation` fails (`SIGINT` and `SIGTERM` produce identical `aborted/disposed` events and `SIGTERM` exits `0`). Keep Pi as the shipping adapter and follow the [repository layout guidance](./README.md#repository-layout) (flat root package, no npm workspace split) until a second adapter qualifies for release and brings its own dependencies.
 
 ### What full parity would require
 
 - Add an upstream input transform before logging and approval. Record the original and final digests and verify identical approval and guard behavior for direct and transformed calls.
 - Provide an isolated snapshot, child cancellation and parent usage accounting through the adapter or upstream APIs. Verify them separately before enabling `isolated_review`.
-- Supply reliable cancellation and deadline evidence, including supervisor records for hard kills. A stable role tag would also simplify the mapping of finish rules to sessions.
+- Supply reliable cancellation and deadline evidence, including distinct timeout causes and supervisor records for hard kills (and addressing `SIGTERM` exiting `0`). A stable role tag would also simplify mapping finish rules to sessions.
 
-### Required live probes
+### Live probe status and remaining gates
 
-For a narrower adapter, run all five probes against a pinned version in each supported mode, including headless, SDK and interactive sessions. Record results separately by mode. Passing the first four would justify evaluating the candidate with compatible packs. Release also requires the lifecycle and silent-mode checks.
+Headless native Probes 1–4 are complete in [`scripts/dsh-probes.mjs`](../../scripts/dsh-probes.mjs) and recorded in [dsh-probe-results.md](./dsh-probe-results.md):
 
-1. **Message delivery (`tell`).** Compare the system prefix across turns. Check that an allowed call, a successful result and a failed edit each produce one reminder at the next request’s tail without changing earlier history. Denied calls must never receive an allowed-call reminder. Exercise nested calls with both accepted and blocked outer results. Any missing required reminder keeps the flag off.
-2. **Call refusal (`refuse_call`).** Block a write and allow a control write in native, nested PTC and child sessions. Verify only the control write occurs and the model sees the refusal reason, including when a program catches a nested failure.
-3. **Output changes (`change_output`).** Inspect the final model request after native and PTC execution. Check that error status and details survive, that the reference retrieves the original output and that built-in spilling and finalization cause no second rewrite. Point the spill root inside the checkout and verify no artifact lands there.
-4. **Finish refusal (`refuse_finish`).** Veto a natural final reply with one combined reason. Check retry limits, the `max-tokens` outcome and the distinction between chat and build sessions.
-5. **Lifecycle (`cancel_observation`) and silent mode.** After exit, check the recorded outcomes for normal completion, user or parent cancellation, a cooperative deadline and a hard kill at the deadline. Withhold the final event and confirm that only a supervisor record can identify the hard deadline. Missing evidence must never count as success. In silent mode, compare prompts, tool inputs, results and finish behavior with a run without the plugin.
+1. **Message delivery (`tell`) — PASS (headless native).** Verified stable system prefix, immutable earlier history, denied-call isolation via `tools/execute`, and single turn-tail `additionalContexts` on allowed call, success, and failed edit (`isError: true`). PTC nested calls and TUI/Web/SDK remain unverified.
+2. **Output changes (`change_output`) — PASS (headless native).** Verified 59,800B -> 151B external-scratch offload outside the checkout, `isError: true` + `FS_EDIT_NOT_FOUND` preservation, and zero double-rewrite or checkout spill against `dsh-spill-policy`. Note `dsh-tool-bash`'s 64 KiB internal capture buffer; PTC sub-calls and TUI/Web/SDK remain unverified.
+3. **Call refusal (`refuse_call`) — PASS (headless parent + `subagent`).** Verified `tools/pre-execute` (`{ kind: 'deny' }`) and monotonic `ctx.tools.guard()` block side effects before execution across parent and spawned `subagent` sessions while permitted writes succeed. PTC nested calls and TUI/Web/SDK remain unverified.
+4. **Finish refusal (`refuse_finish`), silent mode & lifecycle — Finish: PASS / Supervised lifecycle: PASS / Standalone plugin `cancel_observation`: FAIL.** Verified synchronous `agent/turn-stopping` + `agent.steer()`, `max-tokens` persistence across continuation, and byte-identical silent non-interference. Standalone plugin cannot distinguish `SIGINT` (`exit 130`) from `SIGTERM` (`exit 0`), keeping `cancel_observation: false`.
+5. **Remaining promotion gates:** Verify PTC, TUI, Web, and SDK surfaces separately; verify `isolated_review` via a dedicated snapshot/isolation/accounting probe if full parity is desired; and wait for a stable (non-preview) `dsh` release before committing to adapter maintenance or npm workspaces.
