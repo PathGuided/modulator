@@ -1,14 +1,28 @@
 # @pathguided/pi-modulator
 
-Declarative runtime rules, measurement, and skills for planning, building, reviewing and authoring rules in [Pi](https://www.npmjs.com/package/@earendil-works/pi-coding-agent) (v1.9+).
+Declarative runtime rules, measurement, and skills for planning, building, reviewing, and authoring rules in [Pi](https://www.npmjs.com/package/@earendil-works/pi-coding-agent) (v1.9+), with headless v2 adapters for [DeepSeek Harness (`dsh`)](docs/adapters/dsh-adapter.md) and [OpenCode](docs/adapters/opencode-adapter.md).
 
-Pi Modulator watches for events such as a failed edit or an attempt to finish a build. It applies rules and records what reached the model, what happened next, and any usage the provider reported.
+Use Pi Modulator alongside `AGENTS.md`. It watches for events such as a failed edit or an attempt to finish a build, applies rules, and records what reached the model, what happened next, and any usage the provider reported. The [getting-started guide](docs/getting-started.md) walks through the local CLI and all three hosts.
 
 By default, Pi Modulator starts in **v2 `chat`** with the [universal pack](packs/universal/pack.json). For example, if an edit misses its target, Pi Modulator can show the model the current file excerpt. Ordinary chat uses no finish gates or extra review sessions. Run `/modulator explain` to see which rules apply to your model and repository.
 
 > **Build can incur additional model charges.** By default, finishing a build on an eligible model can start one isolated review session with the same model. That session can make **multiple billable requests**. The review brief, diff, and file contents can reach your provider. To skip automatic review, pass `--modulator-no-review`, set `PI_MODULATOR_NO_REVIEW=1`, or run `/modulator review-off`.
 
 Use `/modulator silent` to record what the rules would do without injecting messages, changing tool inputs or results, or blocking completion. Use `/modulator off` or `PI_MODULATOR_OFF=1` to disable modulation and `/modulator active` to re-enable it.
+
+## How it pairs with `AGENTS.md`
+
+Keep project context, architecture and conventions in `AGENTS.md`. For example, the file can explain your migration policy. A team rule can remind the builder to verify rollback immediately after editing a migration. Other rules can use information that only becomes available during the session, such as the current lines of a file after an edit fails.
+
+The [timing study](docs/evaluation/timing-and-frontier-protocol.md) asks whether delivering the same reminder when an event occurs improves results over including it up front. That question is still open.
+
+Rules come from three sources. When rule IDs match, the higher layer takes precedence.
+
+1. **Team** rules in `.modulator/pack.json` or `.modulator/rules.json` require approval for the repository path and pack digest.
+2. **Stack** packs add optional guidance for [TypeScript on Node](packs/stack/typescript-node/pack.json) or [Elixir](packs/stack/elixir/pack.json).
+3. **[Universal](packs/universal/pack.json)** rules cover failed edits, missing paths, output handling and completion checks.
+
+[Pi](extensions/modulator.ts) targets all seven adapter capabilities. Headless tests verified four for [DeepSeek Harness](docs/adapters/dsh-adapter.md) and two for [OpenCode](docs/adapters/opencode-adapter.md). Both headless plugins reject the default universal pack until you disable or replace unsupported rules. The guide shows how to check compatibility offline.
 
 ## Install
 
