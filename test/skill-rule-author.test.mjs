@@ -1,16 +1,17 @@
 import assert from 'node:assert/strict';
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { loadHostPi } from '../demo/run-demo.mjs';
-import { USAGE as AB_USAGE } from '../scripts/ab.mjs';
-import { USAGE as SCREEN_USAGE } from '../scripts/screen-checkpoints.mjs';
+import { parseAbArgs, validateRunOptions } from '../scripts/ab.mjs';
+import { parseCliArgs as parseScreenArgs } from '../scripts/screen-checkpoints.mjs';
 import { buildPiAdapterCapabilities } from '../src/adapters/pi/index.mjs';
+import { runCli } from '../src/cli/modulator.mjs';
 import { computePackDigest, validateRulePack } from '../src/contracts/index.mjs';
 import { createDefaultRegistry } from '../src/detectors/index.mjs';
-import { lintRuleGeneralizability } from '../src/distill/index.mjs';
+import { decideRuleLifecycle, lintRuleGeneralizability, runSilentTrial } from '../src/distill/index.mjs';
 import { assertPackNoPrivilegeExpansion } from '../src/packs/trust-store.mjs';
 
 const SKILLS_DIR = fileURLToPath(new URL('../skills', import.meta.url));
@@ -43,21 +44,6 @@ function extractCodeBlocks(markdown, lang) {
   return blocks;
 }
 
-function extractCommandFlags(shBlocks, commandPattern) {
-  const flags = new Set();
-  for (const block of shBlocks) {
-    // Join backslash line continuations so multi-line commands stay intact.
-    const logicalLines = block.replace(/\\\r?\n/g, ' ').split(/\r?\n/);
-    for (const line of logicalLines) {
-      if (!commandPattern.test(line)) continue;
-      for (const m of line.matchAll(/(?:^|[\s\[])(--[a-z][a-z0-9-]*)/g)) {
-        flags.add(m[1]);
-      }
-    }
-  }
-  return [...flags];
-}
-
 const skillRaw = readFileSync(RULE_SKILL_PATH, 'utf8');
 const { fields: skillMeta, body: skillBody } = parseFrontmatter(skillRaw);
 
@@ -82,12 +68,25 @@ test('modulator-rule SKILL.md frontmatter matches sibling skill conventions', ()
   assert.doesNotMatch(skillRaw, /\b(?:pg17|sysver|swe-bench|swebench)\b/i);
 });
 
-test('modulator-rule SKILL.md references valid CLI commands and flags aligned with v2 tooling', () => {
-  const shBlocks = extractCodeBlocks(skillBody, 'sh');
-  assert.ok(shBlocks.length >= 8, 'expected runnable command examples across all 5 steps');
+// These examples use simple, space-separated arguments. Never execute shell text from the skill.
+function exampleArgs(prefix, variables) {
+  const commands = extractCodeBlocks(skillBody, 'sh').join('\n').replace(/\\\r?\n/g, ' ').split(/\r?\n/);
+  return commands.filter(line => line.startsWith(prefix + ' ')).map(line =>
+    line.slice(prefix.length).trim().split(/\s+/).map(token =>
+      token.replaceAll('"', '').replace(/\$([A-Z_]+)/g, (_, key) => {
+        assert.ok(Object.hasOwn(variables, key), 'Missing example value for ' + key);
+        return variables[key];
+      })));
+}
 
-  // Verify every Step 1–5 pi-modulator command and key flag is present.
+test('modulator-rule documents the CLI workflow and module alternatives', () => {
   const requiredSnippets = [
+    'pi-modulator --help',
+    'createDefaultRegistry',
+    'validateDraftPack',
+    'runSilentTrial',
+    'falsePositiveClassifier',
+    'decideRuleLifecycle',
     'pi-modulator detectors',
     'pi-modulator transforms',
     'pi-modulator facts',
@@ -127,26 +126,80 @@ test('modulator-rule SKILL.md references valid CLI commands and flags aligned wi
   for (const snippet of requiredSnippets) {
     assert.ok(skillBody.includes(snippet), `SKILL.md must reference "${snippet}"`);
   }
+});
 
-  // Every flag passed to scripts/screen-checkpoints.mjs in SKILL.md must exist in SCREEN_USAGE.
-  const screenFlags = extractCommandFlags(shBlocks, /scripts\/screen-checkpoints\.mjs/);
-  assert.ok(screenFlags.length >= 6, 'expected concrete flags on screen-checkpoints.mjs examples');
-  for (const flag of screenFlags) {
-    assert.ok(
-      SCREEN_USAGE.includes(flag),
-      `Flag "${flag}" used with scripts/screen-checkpoints.mjs is not documented in USAGE`,
-    );
-  }
+// node --test --test-name-pattern='screening and paired' test/skill-rule-author.test.mjs
+test('screening and paired examples parse with real runner options and cost limits', () => {
+  const vars = { WORK: '.', EVENTS: 'events.jsonl', RULE_ID: 'sample-rule', MODEL: 'provider/model',
+    CAP: '2.00', TASKS: 'tasks.json', MAX_CPP_RATIO: '1.05' };
+  const [dryRun, screen] = exampleArgs('node scripts/screen-checkpoints.mjs', vars)
+    .map(args => parseScreenArgs(args).options);
+  assert.equal(dryRun.dryRun, true);
+  assert.equal(screen.dryRun, false);
+  assert.equal(screen.ruleId, vars.RULE_ID);
+  assert.equal(screen.eventsPath, dryRun.eventsPath);
+  assert.equal(screen.recordsPath, dryRun.recordsPath);
+  assert.equal(screen.maxSpendUsd, 2);
+  assert.ok(screen.ruleFile);
+  const [run, analyze] = exampleArgs('node scripts/ab.mjs', vars).map(args => parseAbArgs(args));
+  assert.deepEqual(run.positionals, ['run']);
+  const options = validateRunOptions(run.values);
+  assert.deepEqual(options.arms, ['rule-disabled', 'rule-enabled']);
+  assert.deepEqual(options.disableRules, [vars.RULE_ID]);
+  assert.deepEqual(analyze.positionals, ['analyze', run.values.out]);
+  assert.equal(analyze.values['candidate-rule'], vars.RULE_ID);
+  assert.equal(analyze.values['max-cpp-ratio'], vars.MAX_CPP_RATIO);
+});
 
-  // Every flag passed to scripts/ab.mjs in SKILL.md must exist in AB_USAGE.
-  const abFlags = extractCommandFlags(shBlocks, /scripts\/ab\.mjs/);
-  assert.ok(abFlags.length >= 6, 'expected concrete flags on ab.mjs examples');
-  for (const flag of abFlags) {
-    assert.ok(
-      AB_USAGE.includes(flag),
-      `Flag "${flag}" used with scripts/ab.mjs is not documented in USAGE`,
-    );
+// node --test --test-name-pattern='trust examples' test/skill-rule-author.test.mjs
+test('trust examples activate the reviewed pack and digest in the target repository', async t => {
+  const dir = mkdtempSync(join(tmpdir(), 'pi-rule-approval-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const repo = join(dir, 'target repo');
+  const pack = JSON.parse(extractCodeBlocks(skillBody, 'json')[0]);
+  pack.digest = computePackDigest(pack);
+  mkdirSync(join(repo, '.modulator'), { recursive: true });
+  writeFileSync(join(repo, '.modulator', 'pack.json'), JSON.stringify(pack));
+  const vars = { REPO: repo, PACK_ID: pack.pack_id, MODEL: 'provider/model' };
+  const store = join(dir, 'trust.json');
+  const invoke = async (args, expected) => {
+    let output = '';
+    const code = await runCli([...args, '--trust-store', store, '--json'], {
+      stdout: s => { output += s; }, stderr: assert.fail,
+    });
+    assert.equal(code, expected, output);
+    return JSON.parse(output);
+  };
+
+  const [before, approve, after] = exampleArgs('pi-modulator trust', vars);
+  const [explain] = exampleArgs('pi-modulator explain', vars);
+  assert.equal((await invoke(['trust', ...before], 1)).checks[0].approved, false);
+  assert.equal(approve[approve.indexOf('--pack-id') + 1], pack.pack_id);
+  await invoke(['trust', ...approve], 0);
+  assert.equal((await invoke(['trust', ...after], 0)).checks[0].digest, pack.digest);
+  const result = await invoke(['explain', ...explain], 0);
+  const active = result.explain.entries.find(entry => entry.rule_id === pack.rules[0].id && entry.status === 'active');
+  assert.equal(active?.pack_digest, pack.digest);
+});
+
+// node --test --test-name-pattern='silent audit' test/skill-rule-author.test.mjs
+test('silent audit observes the example on a native migration edit without requiring a test target', () => {
+  const pack = JSON.parse(extractCodeBlocks(skillBody, 'json')[0]);
+  const events = JSON.parse(readFileSync(new URL('./fixtures/events.session.valid.json', import.meta.url)));
+  for (const event of events) {
+    for (const testRun of event.observations?.test_runs ?? []) delete testRun.target;
   }
+  const input = { events, candidateRule: pack.rules[0], capabilities: buildPiAdapterCapabilities() };
+  const trial = runSilentTrial(input);
+  assert.equal(trial.non_interference.ok, true);
+  assert.equal(trial.verdict, 'audit_required');
+  assert.equal(decideRuleLifecycle({ silentTrial: trial }).recommendation, 'not_enough_runs');
+  assert.equal(trial.audit_sample_ids.length, 1);
+  const labels = { [trial.audit_sample_ids[0]]: false };
+  const audited = runSilentTrial({ ...input, falsePositiveClassifier: record => labels[record.record_id] });
+  assert.equal(audited.metrics.within_window, 1);
+  assert.equal(audited.verdict, 'retire_high_baseline');
+  assert.equal(decideRuleLifecycle({ silentTrial: audited }).recommendation, 'drop');
 });
 
 test('modulator-rule SKILL.md embedded JSON pack example passes v2 schema, registry, security, and lint checks', () => {
@@ -219,7 +272,7 @@ test('modulator-rule SKILL.md enforces Guarantees 1-2, anti-contamination checkl
   assert.match(lower, /cannot prove.*causal|causal effect/);
 });
 
-test('Pi DefaultResourceLoader discovers modulator-rule cleanly alongside the other 3 bundled skills', async () => {
+test('Pi DefaultResourceLoader discovers modulator-rule cleanly alongside the other bundled skills', async () => {
   const { piAgent } = await loadHostPi();
   const dir = mkdtempSync(join(tmpdir(), 'pi-modulator-rule-skill-'));
   try {
