@@ -1,14 +1,28 @@
 # @pathguided/pi-modulator
 
-Declarative runtime rules, measurement, and skills for planning, building, reviewing and authoring rules in [Pi](https://www.npmjs.com/package/@earendil-works/pi-coding-agent) (v1.9+).
+Declarative runtime rules, measurement, and skills for planning, building, reviewing, and authoring rules in [Pi](https://www.npmjs.com/package/@earendil-works/pi-coding-agent) (v1.9+), with headless v2 adapters for [DeepSeek Harness (`dsh`)](docs/adapters/dsh-adapter.md) and [OpenCode](docs/adapters/opencode-adapter.md).
 
-Pi Modulator watches for events such as a failed edit or an attempt to finish a build. It applies rules and records what reached the model, what happened next, and any usage the provider reported.
+Pi Modulator is a **companion to `AGENTS.md`**, not a replacement. It watches for runtime events—such as a failed edit, a large shell log, or an attempt to finish a build—applies declarative rules, and records what reached the model, what happened next, and any usage the provider reported. For a step-by-step hands-on walkthrough across the local CLI, Pi, `dsh`, and OpenCode, start with the [Getting Started guide](docs/getting-started.md).
 
 By default, Pi Modulator starts in **v2 `chat`** with the [universal pack](packs/universal/pack.json). For example, if an edit misses its target, Pi Modulator can show the model the current file excerpt. Ordinary chat uses no finish gates or extra review sessions. Run `/modulator explain` to see which rules apply to your model and repository.
 
 > **Build can incur additional model charges.** By default, finishing a build on an eligible model can start one isolated review session with the same model. That session can make **multiple billable requests**. The review brief, diff, and file contents can reach your provider. To skip automatic review, pass `--modulator-no-review`, set `PI_MODULATOR_NO_REVIEW=1`, or run `/modulator review-off`.
 
 Use `/modulator silent` to record what the rules would do without injecting messages, changing tool inputs or results, or blocking completion. Use `/modulator off` or `PI_MODULATOR_OFF=1` to disable modulation and `/modulator active` to re-enable it.
+
+## How it pairs with `AGENTS.md`
+
+`AGENTS.md` holds static project context, architecture notes, conventions, and upfront instructions. When you put behavior-changing rules in `AGENTS.md` that work against a model's default habits, models frequently drift past them over a long session.
+
+Pi Modulator complements `AGENTS.md` with timely, event-triggered reminders—and optional output transforms, tool-call blocks, finish checks, or isolated review—delivered when a failure or finish attempt occurs, aiming to keep adherence higher without packing more instructions into Turn 0. Whether trigger timing outperforms the same guidance placed upfront in `AGENTS.md` is being evaluated under the [timing and frontier protocol](docs/evaluation/timing-and-frontier-protocol.md).
+
+Like `AGENTS.md`—where general advice helps, while tailoring guidance to your stack and codebase yields more value—Pi Modulator layers three declarative rule sources in precedence order (**team > stack > universal**):
+
+- **Universal rules** ([`packs/universal/pack.json`](packs/universal/pack.json)): broadly applicable defaults for failed edits, missing paths, output handling, and build or review checks.
+- **Optional stack packs** ([TypeScript on Node](packs/stack/typescript-node/pack.json), [Elixir](packs/stack/elixir/pack.json)): language and toolchain rules layered on demand.
+- **Repository-specific team rules** (`.modulator/pack.json`): private rules tailored to your codebase, validated and SHA-256 approved before activation.
+
+The same packs and CLI run across [Pi](extensions/modulator.ts) (`7/7` target capabilities), [DeepSeek Harness (`dsh`)](docs/adapters/dsh-adapter.md) (`4/7` verified in headless mode), and [OpenCode](docs/adapters/opencode-adapter.md) (`2/7` verified in headless mode), failing closed whenever an enabled rule needs a capability the active adapter does not support. See [`docs/getting-started.md`](docs/getting-started.md) to verify the CLI offline at `$0`, author and trust a `.modulator/` team pack, and test each harness.
 
 ## Install
 
