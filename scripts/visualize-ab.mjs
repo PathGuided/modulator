@@ -17,6 +17,16 @@ import {
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
+import {
+  computeCacheHitShare,
+  inferBlockedRuleId,
+  INJECTED_BYTES_DEFINITION,
+  isArtifactAction,
+  isNonNoteAction,
+  isShadowAction,
+  splitActedAndArtifacts,
+  textBlocks,
+} from '../src/run-metrics.mjs';
 
 const ARM_ORDER = ['vanilla', 'shadow', 'profiled'];
 const MAX_PATCH_CHARS = 1_500_000;
@@ -58,43 +68,6 @@ function median(values) {
   return sorted.length % 2 === 1 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
 }
 
-function textBlocks(content) {
-  if (typeof content === 'string') return content ? [content] : [];
-  if (!Array.isArray(content)) return content == null ? [] : [String(content)];
-  return content
-    .filter(b => b && b.type === 'text')
-    .map(b => String(b.text ?? ''));
-}
-
-function isShadowAction(action) {
-  return action === 'would_have_fired' || action === 'would have fired';
-}
-
-function isNonNoteAction(action) {
-  return (
-    isShadowAction(action)
-    || action === 'fold_edits'
-    || action === 'normalize_input'
-    || action === 'rewrite_input'
-    || action === 'record_artifact'
-    || action === 'checkpoint'
-  );
-}
-
-function inferBlockedRuleId(firstText) {
-  if (!firstText) return null;
-  if (firstText.startsWith('[safety] Refused broad recursive traversal')) {
-    return 'broad_traversal_guard';
-  }
-  if (
-    firstText.startsWith('[junior-protocol pre-edit matrix]')
-    || firstText.startsWith('[junior-protocol pre-edit gate]')
-  ) {
-    return 'structured_junior_protocol';
-  }
-  return null;
-}
-
 function truncateText(str, maxChars) {
   const s = String(str ?? '');
   if (s.length <= maxChars) return s;
@@ -131,12 +104,20 @@ function summarizeToolArgs(name, args) {
 
 /**
  * Parse `events.jsonl` into a structured turn-by-turn timeline with tool calls
- * and exact modulator interventions (ruleId, action, injected bytes, text).
+ * and exact modulator interventions (ruleId, action, injected bytes, text),
+ * reconciling start vs mid-session bytes and separating artifact records from
+ * intervention actions.
  */
 export function extractTurnTimeline(jsonl) {
   const turns = [];
   let totalInjectedBytes = 0;
+  let startInjectedBytes = 0;
+  let midSessionInjectedBytes = 0;
+  let totalInjectedMessages = 0;
+  let startMessages = 0;
+  let midSessionMessages = 0;
   let totalInterventions = 0;
+  let totalArtifactRecords = 0;
   let totalShadowInterventions = 0;
 
   const newTurn = index => ({
@@ -156,7 +137,19 @@ export function extractTurnTimeline(jsonl) {
     current.interventions.push(entry);
     current.injectedBytes += entry.bytes;
     totalInjectedBytes += entry.bytes;
+    if (entry.phase === 'start') {
+      startInjectedBytes += entry.bytes;
+      if (entry.bytes > 0) {
+        startMessages += 1;
+        totalInjectedMessages += 1;
+      }
+    } else if (entry.bytes > 0) {
+      midSessionInjectedBytes += entry.bytes;
+      midSessionMessages += 1;
+      totalInjectedMessages += 1;
+    }
     if (entry.shadow) totalShadowInterventions += 1;
+    else if (entry.isArtifact) totalArtifactRecords += 1;
     else totalInterventions += 1;
     hasActivity = true;
   };
@@ -196,7 +189,9 @@ export function extractTurnTimeline(jsonl) {
             ruleId: 'before_settle_contract',
             primitive: 'before_settle_contract',
             action: 'settle_nudge',
+            phase: 'mid_session',
             shadow: false,
+            isArtifact: false,
             toolName: null,
             bytes: Buffer.byteLength(text, 'utf8'),
             text,
@@ -216,7 +211,23 @@ export function extractTurnTimeline(jsonl) {
           ruleId: 'env_fact_sheet',
           primitive: 'env_fact_sheet',
           action: 'inject',
+          phase: 'start',
           shadow: false,
+          isArtifact: false,
+          toolName: null,
+          bytes: Buffer.byteLength(text, 'utf8'),
+          text,
+        });
+      } else if (msg.customType === 'modulator-start-text' || msg.customType === 'modulator-turn0') {
+        const text = textBlocks(msg.content).join('\n\n');
+        const id = msg.customType === 'modulator-turn0' ? 'turn0_rule' : 'start_text';
+        pushIntervention({
+          ruleId: id,
+          primitive: id,
+          action: 'inject',
+          phase: 'start',
+          shadow: false,
+          isArtifact: false,
           toolName: null,
           bytes: Buffer.byteLength(text, 'utf8'),
           text,
@@ -231,7 +242,9 @@ export function extractTurnTimeline(jsonl) {
             ruleId: 'before_settle_contract',
             primitive: 'before_settle_contract',
             action: 'settle_nudge',
+            phase: 'mid_session',
             shadow: false,
+            isArtifact: false,
             toolName: null,
             bytes: Buffer.byteLength(text, 'utf8'),
             text,
@@ -314,11 +327,12 @@ export function extractTurnTimeline(jsonl) {
             const ruleId = String(e.ruleId ?? e.id);
             const action = String(e.action ?? 'nudge');
             const shadow = isShadowAction(action);
+            const isArtifact = isArtifactAction(action, ruleId);
             let text = '';
-            if (!shadow) {
+            if (!shadow && !isArtifact) {
               if (action === 'refuse_completion' || isCompletionRefusalTool) {
                 text = blocks.join('\n\n');
-              } else if (!isNonNoteAction(action) && noteQueue.length > 0) {
+              } else if (!isNonNoteAction(action, ruleId) && noteQueue.length > 0) {
                 text = noteQueue.shift();
               }
             }
@@ -326,16 +340,18 @@ export function extractTurnTimeline(jsonl) {
               ruleId,
               primitive: e.primitive ? String(e.primitive) : null,
               action,
+              phase: shadow ? 'shadow' : isArtifact ? 'artifact' : 'mid_session',
               shadow,
+              isArtifact,
               toolName,
               bytes: Buffer.byteLength(text, 'utf8'),
               text,
             };
           });
 
-        // If extra appended notes remain, attach them to the last non-shadow event so byte totals stay exact.
+        // If extra appended notes remain, attach them to the last non-shadow, non-artifact event so byte totals stay exact.
         if (noteQueue.length > 0) {
-          const target = [...created].reverse().find(item => !item.shadow);
+          const target = [...created].reverse().find(item => !item.shadow && !item.isArtifact);
           if (target) {
             const extra = noteQueue.join('\n\n');
             target.text = target.text ? `${target.text}\n\n${extra}` : extra;
@@ -353,7 +369,9 @@ export function extractTurnTimeline(jsonl) {
             ruleId: blockedId,
             primitive: blockedId,
             action: 'block',
+            phase: 'mid_session',
             shadow: false,
+            isArtifact: false,
             toolName,
             bytes: Buffer.byteLength(firstText, 'utf8'),
             text: firstText,
@@ -370,7 +388,13 @@ export function extractTurnTimeline(jsonl) {
   return {
     turns,
     totalInjectedBytes,
+    startInjectedBytes,
+    midSessionInjectedBytes,
+    totalInjectedMessages,
+    startMessages,
+    midSessionMessages,
     totalInterventions,
+    totalArtifactRecords,
     totalShadowInterventions,
   };
 }
@@ -420,6 +444,43 @@ function normalizeChecks(result, checkReport) {
   return { checks, checksPassed, checksTotal };
 }
 
+function normalizePhases(rawPhases) {
+  if (!rawPhases || typeof rawPhases !== 'object') return null;
+  const out = {};
+  for (const stage of ['build', 'review', 'repair']) {
+    const p = rawPhases[stage];
+    if (!p || typeof p !== 'object') continue;
+    const inputTokens = Number(p.inputTokens ?? 0);
+    const outputTokens = Number(p.outputTokens ?? 0);
+    const cacheReadTokens = Number(p.cacheReadTokens ?? 0);
+    const cacheWriteTokens = Number(p.cacheWriteTokens ?? 0);
+    out[stage] = {
+      wallMs: Number(p.wallMs ?? 0),
+      budgetMs: p.budgetMs != null ? Number(p.budgetMs) : null,
+      turns: Number(p.turns ?? 0),
+      toolCalls: Number(p.toolCalls ?? 0),
+      inputTokens,
+      outputTokens,
+      cacheReadTokens,
+      cacheWriteTokens,
+      cacheHitShare: p.cacheHitShare !== undefined
+        ? p.cacheHitShare
+        : computeCacheHitShare({ inputTokens, cacheReadTokens, cacheWriteTokens }),
+      costUsd: Number(p.costUsd ?? 0),
+      injectedBytes: Number(p.injectedBytes ?? 0),
+      startInjectedBytes: Number(p.startInjectedBytes ?? 0),
+      midSessionInjectedBytes: Number(p.midSessionInjectedBytes ?? 0),
+      exitCode: p.exitCode ?? null,
+      signal: p.signal ?? null,
+      timedOut: Boolean(p.timedOut),
+      exitReason: p.exitReason ?? (p.skipped ? 'skipped' : p.timedOut ? 'timeout' : 'completed'),
+      skipped: Boolean(p.skipped),
+      skippedReason: p.skippedReason ?? null,
+    };
+  }
+  return Object.keys(out).length > 0 ? out : null;
+}
+
 /**
  * Compute per-arm KPI summary stats from loaded runs.
  */
@@ -428,29 +489,84 @@ export function computeArmSummary(runs) {
   return arms.map(arm => {
     const rs = runs.filter(r => r.arm === arm);
     const passedCount = rs.filter(r => r.pass).length;
+    const timedOutCount = rs.filter(r => Boolean(r.timedOut)).length;
+    const infraErrorCount = rs.filter(r => Boolean(r.infraError)).length;
     const totalTurns = rs.reduce((acc, r) => acc + (r.turns ?? 0), 0);
     const totalSingle = rs.reduce((acc, r) => acc + (r.singleCallTurns ?? 0), 0);
+    const totalWallMs = rs.reduce((acc, r) => acc + Number(r.wallMs ?? 0), 0);
+    const totalCostUsd = Number(rs.reduce((acc, r) => acc + Number(r.costUsd ?? 0), 0).toFixed(6));
+    const totalInputTokens = rs.reduce((acc, r) => acc + Number(r.inputTokens ?? 0), 0);
+    const totalOutputTokens = rs.reduce((acc, r) => acc + Number(r.outputTokens ?? 0), 0);
+    const totalCacheReadTokens = rs.reduce((acc, r) => acc + Number(r.cacheReadTokens ?? 0), 0);
+    const totalCacheWriteTokens = rs.reduce((acc, r) => acc + Number(r.cacheWriteTokens ?? 0), 0);
+    const cacheHitShare = computeCacheHitShare({
+      inputTokens: totalInputTokens,
+      cacheReadTokens: totalCacheReadTokens,
+      cacheWriteTokens: totalCacheWriteTokens,
+    });
+
     const withChecks = rs.filter(r => (r.checksTotal ?? 0) > 0);
     const sumChecksPassed = withChecks.reduce((acc, r) => acc + (r.checksPassed ?? 0), 0);
     const sumChecksTotal = withChecks.reduce((acc, r) => acc + (r.checksTotal ?? 0), 0);
     const avgChecksPassed = withChecks.length ? sumChecksPassed / withChecks.length : null;
     const avgChecksTotal = withChecks.length ? sumChecksTotal / withChecks.length : null;
     const acted = {};
+    const artifactRecords = {};
     const wouldHaveFired = {};
     let totalActedCount = 0;
+    let totalArtifactRecordCount = 0;
     let totalShadowCount = 0;
     let totalInjectedBytes = 0;
+    let totalStartInjectedBytes = 0;
+    let totalMidSessionInjectedBytes = 0;
+
+    const stageWallBuckets = { build: [], review: [], repair: [] };
 
     for (const r of rs) {
-      for (const [id, n] of Object.entries(r.acted ?? {})) {
+      const split = splitActedAndArtifacts(r.acted, r.artifactRecords);
+      for (const [id, n] of Object.entries(split.acted)) {
         acted[id] = (acted[id] ?? 0) + Number(n);
         totalActedCount += Number(n);
+      }
+      for (const [id, n] of Object.entries(split.artifactRecords)) {
+        artifactRecords[id] = (artifactRecords[id] ?? 0) + Number(n);
+        totalArtifactRecordCount += Number(n);
       }
       for (const [id, n] of Object.entries(r.wouldHaveFired ?? {})) {
         wouldHaveFired[id] = (wouldHaveFired[id] ?? 0) + Number(n);
         totalShadowCount += Number(n);
       }
-      totalInjectedBytes += Number(r.timeline?.totalInjectedBytes ?? 0);
+      const runInjected = r.injectedBytes != null
+        ? Number(r.injectedBytes)
+        : Number(r.timeline?.totalInjectedBytes ?? 0);
+      const runStartInjected = r.startInjectedBytes != null
+        ? Number(r.startInjectedBytes)
+        : Number(r.timeline?.startInjectedBytes ?? 0);
+      const runMidInjected = r.midSessionInjectedBytes != null
+        ? Number(r.midSessionInjectedBytes)
+        : Number(r.timeline?.midSessionInjectedBytes ?? 0);
+      totalInjectedBytes += Number.isFinite(runInjected) ? runInjected : 0;
+      totalStartInjectedBytes += Number.isFinite(runStartInjected) ? runStartInjected : 0;
+      totalMidSessionInjectedBytes += Number.isFinite(runMidInjected) ? runMidInjected : 0;
+
+      if (r.phases && typeof r.phases === 'object') {
+        for (const stage of ['build', 'review', 'repair']) {
+          if (r.phases[stage] && !r.phases[stage].skipped) {
+            stageWallBuckets[stage].push(Number(r.phases[stage].wallMs ?? 0));
+          }
+        }
+      }
+    }
+
+    const stageWallMs = {};
+    for (const stage of ['build', 'review', 'repair']) {
+      if (stageWallBuckets[stage].length > 0) {
+        stageWallMs[stage] = {
+          runs: stageWallBuckets[stage].length,
+          medianWallMs: median(stageWallBuckets[stage]),
+          totalWallMs: stageWallBuckets[stage].reduce((a, b) => a + b, 0),
+        };
+      }
     }
 
     return {
@@ -458,20 +574,36 @@ export function computeArmSummary(runs) {
       runs: rs.length,
       passedCount,
       passRatePct: rs.length ? Math.round((100 * passedCount) / rs.length) : 0,
+      timedOutCount,
+      infraErrorCount,
       sumChecksPassed,
       sumChecksTotal,
       avgChecksPassed,
       avgChecksTotal,
       avgCheckPct: sumChecksTotal > 0 ? Math.round((100 * sumChecksPassed) / sumChecksTotal) : null,
       medianWallMs: median(rs.map(r => r.wallMs ?? 0)),
+      totalWallMs,
       medianTurns: median(rs.map(r => r.turns ?? 0)),
       singleCallPct: Math.round((100 * totalSingle) / Math.max(1, totalTurns)),
       medianCostUsd: median(rs.map(r => r.costUsd ?? 0)),
+      totalCostUsd,
+      totalInputTokens,
+      totalOutputTokens,
+      totalCacheReadTokens,
+      totalCacheWriteTokens,
+      cacheHitShare,
+      cacheHitPct: cacheHitShare == null ? null : Math.round(cacheHitShare * 1000) / 10,
       totalActedCount,
+      totalInterventionCount: totalActedCount,
+      totalArtifactRecordCount,
       totalShadowCount,
       totalInjectedBytes,
+      totalStartInjectedBytes,
+      totalMidSessionInjectedBytes,
       acted,
+      artifactRecords,
       wouldHaveFired,
+      ...(Object.keys(stageWallMs).length > 0 ? { stageWallMs } : {}),
     };
   });
 }
@@ -503,13 +635,60 @@ export function loadAbRunData(outDir) {
       const checkLog = readOptionalText(join(runDir, 'check.log'), MAX_LOG_CHARS);
       const candidatePatch = readOptionalText(join(runDir, 'candidate.patch'), MAX_PATCH_CHARS);
       const eventsPath = join(runDir, 'events.jsonl');
-      const timeline = existsSync(eventsPath)
+      const hasEvents = existsSync(eventsPath);
+      const timeline = hasEvents
         ? extractTurnTimeline(readFileSync(eventsPath, 'utf8'))
-        : { turns: [], totalInjectedBytes: 0, totalInterventions: 0, totalShadowInterventions: 0 };
+        : {
+            turns: [],
+            totalInjectedBytes: 0,
+            startInjectedBytes: 0,
+            midSessionInjectedBytes: 0,
+            totalInjectedMessages: 0,
+            startMessages: 0,
+            midSessionMessages: 0,
+            totalInterventions: 0,
+            totalArtifactRecords: 0,
+            totalShadowInterventions: 0,
+          };
 
       const arm = normalizeArm(result.arm ?? runEntry.replace(/-\d+$/, ''));
       const repeatMatch = /-(\d+)$/.exec(runEntry);
       const repeat = Number(result.repeat ?? (repeatMatch ? repeatMatch[1] : 1));
+      let rawArtifacts = result.artifactRecords ?? null;
+      if (rawArtifacts == null && hasEvents && timeline.totalArtifactRecords > 0) {
+        const fromTl = {};
+        for (const t of timeline.turns) {
+          for (const iv of t.interventions) {
+            if (iv.isArtifact) fromTl[iv.ruleId] = (fromTl[iv.ruleId] ?? 0) + 1;
+          }
+        }
+        rawArtifacts = fromTl;
+      }
+      const split = splitActedAndArtifacts(result.acted, rawArtifacts);
+
+      const inputTokens = Number(result.inputTokens ?? 0);
+      const outputTokens = Number(result.outputTokens ?? 0);
+      const cacheReadTokens = Number(result.cacheReadTokens ?? 0);
+      const cacheWriteTokens = Number(result.cacheWriteTokens ?? 0);
+      const cacheHitShare = result.cacheHitShare !== undefined
+        ? result.cacheHitShare
+        : computeCacheHitShare({ inputTokens, cacheReadTokens, cacheWriteTokens });
+
+      const injectedBytes = hasEvents
+        ? timeline.totalInjectedBytes
+        : Number(result.injectedBytes ?? 0);
+      const startInjectedBytes = hasEvents
+        ? timeline.startInjectedBytes
+        : Number(result.startInjectedBytes ?? 0);
+      const midSessionInjectedBytes = hasEvents
+        ? timeline.midSessionInjectedBytes
+        : Number(result.midSessionInjectedBytes ?? 0);
+
+      const piExitCode = result.piExitCode ?? 0;
+      const piSignal = result.piSignal ?? null;
+      const timedOut = Boolean(result.timedOut);
+      const exitReason = result.exitReason
+        ?? (timedOut ? 'timeout' : piSignal ? 'signal_terminated' : piExitCode !== 0 ? 'nonzero_exit' : 'completed');
 
       runs.push({
         runId: `${result.task ?? taskEntry}/${runEntry}`,
@@ -518,28 +697,47 @@ export function loadAbRunData(outDir) {
         role: String(result.role ?? 'build'),
         arm,
         repeat,
+        executionOrder: result.executionOrder ?? null,
+        seed: result.seed ?? null,
+        interleave: result.interleave ?? null,
         model: String(result.model ?? 'unknown'),
         profile: result.profile ?? null,
         thinking: result.thinking ?? null,
+        tools: result.tools ?? null,
         pass: Boolean(result.pass),
         gradedBy: result.gradedBy ?? 'check',
-        piExitCode: result.piExitCode ?? 0,
-        piSignal: result.piSignal ?? null,
+        budgetMs: result.budgetMs != null ? Number(result.budgetMs) : null,
+        piExitCode,
+        piSignal,
+        timedOut,
+        exitReason,
+        cutoffStage: result.cutoffStage ?? null,
+        cutoffReason: result.cutoffReason ?? null,
+        infraError: Boolean(result.infraError),
+        infraErrorMessage: result.infraErrorMessage ?? null,
         wallMs: Number(result.wallMs ?? 0),
         turns: Number(result.turns ?? timeline.turns.length),
         singleCallTurns: Number(result.singleCallTurns ?? 0),
         toolCalls: Number(result.toolCalls ?? 0),
         errors: Number(result.errors ?? 0),
-        inputTokens: Number(result.inputTokens ?? 0),
-        outputTokens: Number(result.outputTokens ?? 0),
-        cacheReadTokens: Number(result.cacheReadTokens ?? 0),
-        cacheWriteTokens: Number(result.cacheWriteTokens ?? 0),
+        inputTokens,
+        outputTokens,
+        cacheReadTokens,
+        cacheWriteTokens,
+        cacheHitShare,
         costUsd: Number(result.costUsd ?? 0),
-        acted: result.acted ?? {},
+        injectedBytes,
+        startInjectedBytes,
+        midSessionInjectedBytes,
+        acted: split.acted,
+        interventionCount: split.interventionCount,
+        artifactRecords: split.artifactRecords,
+        artifactRecordCount: split.artifactRecordCount,
         wouldHaveFired: result.wouldHaveFired ?? {},
         reviewVerdict: result.reviewVerdict ?? null,
         reviewFindingsCount: Number(result.reviewFindingsCount ?? 0),
         buildCompleted: Boolean(result.buildCompleted),
+        phases: normalizePhases(result.phases),
         checks,
         checksPassed,
         checksTotal,
@@ -564,6 +762,7 @@ export function loadAbRunData(outDir) {
 
   return {
     generatedAt: new Date().toISOString(),
+    metricsDefinition: INJECTED_BYTES_DEFINITION,
     tasks,
     models,
     profiles,
@@ -617,6 +816,47 @@ function formatCompactArg(argsPreview) {
   if (!s) return '';
   if (s.length <= 96) return s;
   return `${s.slice(0, 93)}...`;
+}
+
+function formatPct(share) {
+  if (share == null || !Number.isFinite(Number(share))) return '—';
+  return `${(Number(share) * 100).toFixed(1)}%`;
+}
+
+function formatRunStatusTag(run) {
+  if (run.timedOut) {
+    const stagePart = run.cutoffStage ? ` (${run.cutoffStage})` : '';
+    return `TIMED OUT${stagePart}`;
+  }
+  if (run.infraError) return 'INFRA';
+  if (run.exitReason && run.exitReason !== 'completed') {
+    return run.exitReason.toUpperCase();
+  }
+  return null;
+}
+
+function renderStageBreakdownHtml(phases) {
+  if (!phases || typeof phases !== 'object') return '';
+  const stages = ['build', 'review', 'repair'].filter(s => phases[s]);
+  if (stages.length === 0) return '';
+  const chips = stages.map(stage => {
+    const p = phases[stage];
+    const label = stage.charAt(0).toUpperCase() + stage.slice(1);
+    let detail;
+    let cls = 'stage-chip';
+    if (p.skipped) {
+      detail = `skipped (${p.skippedReason || 'n/a'})`;
+      cls = 'stage-chip stage-chip-skipped';
+    } else if (p.timedOut) {
+      detail = `${formatDuration(p.wallMs)} · TIMEOUT`;
+      cls = 'stage-chip stage-chip-timeout';
+    } else {
+      const costStr = p.costUsd ? ` · $${Number(p.costUsd).toFixed(4)}` : '';
+      detail = `${formatDuration(p.wallMs)} · ${p.turns}t${costStr}`;
+    }
+    return `<span class="${cls}"><strong>${escapeHtml(label)}</strong> ${escapeHtml(detail)}</span>`;
+  }).join('');
+  return `<div class="stage-bar" aria-label="Per-stage timings">${chips}</div>`;
 }
 
 function renderDeltaPill(text, tone = 'neutral') {
@@ -695,10 +935,28 @@ function renderScoreboardHtml(data) {
     return renderDeltaPill(`${valStr}${pctStr}`, diff < 0 ? 'good' : 'bad');
   };
 
+  const deltaCacheHit = () => {
+    if (profiled.cacheHitShare == null || vanilla.cacheHitShare == null) {
+      return renderDeltaPill('—', 'neutral');
+    }
+    const diffPp = Math.round((profiled.cacheHitShare - vanilla.cacheHitShare) * 1000) / 10;
+    if (Math.abs(diffPp) < 0.05) return renderDeltaPill('0.0 pp', 'neutral');
+    const label = `${diffPp > 0 ? '+' : '−'}${Math.abs(diffPp).toFixed(1)} pp`;
+    return renderDeltaPill(label, diffPp > 0 ? 'good' : 'bad');
+  };
+
+  const deltaTimeouts = () => {
+    const diff = (profiled.timedOutCount ?? 0) - (vanilla.timedOutCount ?? 0);
+    if (diff === 0) return renderDeltaPill('0', 'neutral');
+    const label = `${diff > 0 ? '+' : '−'}${Math.abs(diff)}`;
+    return renderDeltaPill(label, diff < 0 ? 'good' : 'bad');
+  };
+
   const deltaInterventions = () => {
     const diff = profiled.totalActedCount - vanilla.totalActedCount;
     const bytes = profiled.totalInjectedBytes;
-    const label = `${diff > 0 ? '+' : diff < 0 ? '−' : ''}${Math.abs(diff)} acted · ${formatBytes(bytes)}`;
+    const artSuffix = profiled.totalArtifactRecordCount > 0 ? ` · ${profiled.totalArtifactRecordCount} artifacts` : '';
+    const label = `${diff > 0 ? '+' : diff < 0 ? '−' : ''}${Math.abs(diff)} acted · ${formatBytes(bytes)}${artSuffix}`;
     return renderDeltaPill(label, diff > 0 ? 'info' : 'neutral');
   };
 
@@ -722,8 +980,17 @@ function renderScoreboardHtml(data) {
       delta: hasDelta ? deltaChecks() : '',
     },
     {
+      label: 'Cutoffs / Timeouts',
+      hint: 'Runs truncated by wall-clock budget',
+      cells: arms.map(s => {
+        const cls = (s.timedOutCount ?? 0) > 0 ? 'text-fail' : '';
+        return `<strong class="${cls}">${s.timedOutCount ?? 0}/${s.runs}</strong>`;
+      }),
+      delta: hasDelta ? deltaTimeouts() : '',
+    },
+    {
       label: 'Median Wall Time',
-      hint: 'End-to-end duration (lower is faster)',
+      hint: 'Combined end-to-end duration across all stages (lower is faster)',
       cells: arms.map(s => `<strong>${escapeHtml(formatDuration(s.medianWallMs))}</strong>`),
       delta: hasDelta ? deltaWall() : '',
     },
@@ -740,17 +1007,26 @@ function renderScoreboardHtml(data) {
       delta: hasDelta ? deltaSingleCall() : '',
     },
     {
+      label: 'Cache Hit Share',
+      hint: 'cacheRead / (input + cacheRead + cacheWrite)',
+      cells: arms.map(s => `<strong>${escapeHtml(formatPct(s.cacheHitShare))}</strong> <span class="cell-sub">(${escapeHtml(formatNum(s.totalCacheReadTokens))} read)</span>`),
+      delta: hasDelta ? deltaCacheHit() : '',
+    },
+    {
       label: 'Median Cost',
-      hint: 'Model API spend per run',
-      cells: arms.map(s => `<strong>$${s.medianCostUsd.toFixed(4)}</strong>`),
+      hint: 'Model API spend per run (total spend & tokens below)',
+      cells: arms.map(s => `<strong>$${s.medianCostUsd.toFixed(4)}</strong> <span class="cell-sub">(Σ $${(s.totalCostUsd ?? 0).toFixed(4)} · ${escapeHtml(formatNum((s.totalInputTokens ?? 0) + (s.totalOutputTokens ?? 0) + (s.totalCacheReadTokens ?? 0) + (s.totalCacheWriteTokens ?? 0)))} tok)</span>`),
       delta: hasDelta ? deltaCost() : '',
     },
     {
       label: 'Interventions Acted',
-      hint: 'Modulator interventions fired (payload size in delta)',
+      hint: 'Behavioral interventions fired (artifact records separated)',
       cells: arms.map(s => {
+        const artPart = (s.totalArtifactRecordCount ?? 0) > 0
+          ? ` <span class="cell-sub">(+${s.totalArtifactRecordCount} artifacts)</span>`
+          : '';
         const shadowPart = s.totalShadowCount ? ` <span class="cell-sub">(${s.totalShadowCount} shadow)</span>` : '';
-        return `<strong>${s.totalActedCount}</strong>${shadowPart}`;
+        return `<strong>${s.totalActedCount}</strong>${artPart}${shadowPart}`;
       }),
       delta: hasDelta ? deltaInterventions() : '',
     },
@@ -777,22 +1053,29 @@ function renderScoreboardHtml(data) {
   `).join('');
 
   const armActivityHtml = arms.map(s => {
-    const topActed = Object.entries(s.acted)
+    const topActed = Object.entries(s.acted ?? {})
       .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
       .map(([id, n]) => `<span class="badge badge-mod">${escapeHtml(id)} ×${n}</span>`)
       .join('');
-    const topShadow = Object.entries(s.wouldHaveFired)
+    const topArtifacts = Object.entries(s.artifactRecords ?? {})
+      .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+      .map(([id, n]) => `<span class="badge badge-artifact">${escapeHtml(id)} ×${n} (artifact)</span>`)
+      .join('');
+    const topShadow = Object.entries(s.wouldHaveFired ?? {})
       .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
       .map(([id, n]) => `<span class="badge badge-shadow">${escapeHtml(id)} ×${n} (shadow)</span>`)
       .join('');
+    const byteDetail = s.totalInjectedBytes > 0
+      ? `${formatBytes(s.totalInjectedBytes)} injected (${formatBytes(s.totalStartInjectedBytes ?? 0)} start · ${formatBytes(s.totalMidSessionInjectedBytes ?? 0)} mid)`
+      : '0 B injected';
     return `
       <div class="activity-row">
         <div class="activity-arm">
           <span class="pill pill-arm-${escapeHtml(s.arm)}">${escapeHtml(s.arm.toUpperCase())}</span>
-          <span class="activity-meta">${escapeHtml(formatBytes(s.totalInjectedBytes))} injected</span>
+          <span class="activity-meta">${escapeHtml(byteDetail)}</span>
         </div>
         <div class="activity-badges">
-          ${topActed || topShadow || '<span class="muted-note">No modulator interventions fired (baseline control).</span>'}
+          ${topActed}${topArtifacts}${topShadow || (!topActed && !topArtifacts ? '<span class="muted-note">No modulator interventions fired (baseline control).</span>' : '')}
         </div>
       </div>
     `;
@@ -865,10 +1148,19 @@ function renderRunInspectorInitialHtml(run) {
     .sort(([a], [b]) => a.localeCompare(b))
     .map(([id, n]) => `<span class="badge badge-mod">${escapeHtml(id)} ×${n}</span>`)
     .join('');
+  const artifactBadges = Object.entries(run.artifactRecords ?? {})
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([id, n]) => `<span class="badge badge-artifact">${escapeHtml(id)} ×${n} (artifact)</span>`)
+    .join('');
   const shadowBadges = Object.entries(run.wouldHaveFired ?? {})
     .sort(([a], [b]) => a.localeCompare(b))
     .map(([id, n]) => `<span class="badge badge-shadow">${escapeHtml(id)} ×${n} (shadow)</span>`)
     .join('');
+  const statusTag = formatRunStatusTag(run);
+  const stagesHtml = renderStageBreakdownHtml(run.phases);
+  const runInjected = run.injectedBytes ?? run.timeline?.totalInjectedBytes ?? 0;
+  const runStartInjected = run.startInjectedBytes ?? run.timeline?.startInjectedBytes ?? 0;
+  const runMidInjected = run.midSessionInjectedBytes ?? run.timeline?.midSessionInjectedBytes ?? 0;
 
   const turnsHtml = (run.timeline?.turns ?? []).length === 0
     ? '<div class="empty-state">No JSONL events captured for this run.</div>'
@@ -906,11 +1198,11 @@ function renderRunInspectorInitialHtml(run) {
         const modHtml = !hasMod
           ? ''
           : `<div class="mod-list">${t.interventions.map(iv => `
-              <div class="mod-callout ${iv.shadow ? 'mod-shadow' : iv.action === 'block' || iv.action === 'refuse_completion' ? 'mod-refusal' : 'mod-active'}">
+              <div class="mod-callout ${iv.shadow ? 'mod-shadow' : iv.isArtifact ? 'mod-artifact' : iv.action === 'block' || iv.action === 'refuse_completion' ? 'mod-refusal' : 'mod-active'}">
                 <div class="mod-head">
-                  <span class="badge ${iv.shadow ? 'badge-shadow' : iv.action === 'block' || iv.action === 'refuse_completion' ? 'badge-refusal' : 'badge-mod'}">${escapeHtml(iv.ruleId)}</span>
+                  <span class="badge ${iv.shadow ? 'badge-shadow' : iv.isArtifact ? 'badge-artifact' : iv.action === 'block' || iv.action === 'refuse_completion' ? 'badge-refusal' : 'badge-mod'}">${escapeHtml(iv.ruleId)}</span>
                   <span class="pill pill-muted">${escapeHtml(iv.action)}</span>
-                  <span class="pill pill-bytes">${escapeHtml(formatBytes(iv.bytes))} injected</span>
+                  ${iv.isArtifact ? '<span class="pill pill-muted">artifact record</span>' : `<span class="pill pill-bytes">${escapeHtml(formatBytes(iv.bytes))} injected</span>`}
                   ${iv.toolName ? `<span class="mod-target">on <code>${escapeHtml(iv.toolName)}</code></span>` : ''}
                 </div>
                 ${iv.text ? `<details class="mod-details"><summary>Inspect injected text (${escapeHtml(formatBytes(iv.bytes))})</summary><pre class="code-block">${escapeHtml(iv.text)}</pre></details>` : ''}
@@ -953,6 +1245,7 @@ function renderRunInspectorInitialHtml(run) {
       <div class="run-meta-top">
         <div class="run-meta-title">
           <span class="pill ${run.pass ? 'pill-pass' : 'pill-fail'}">${run.pass ? 'PASS' : 'FAIL'}</span>
+          ${statusTag ? `<span class="pill pill-timeout">${escapeHtml(statusTag)}</span>` : ''}
           <strong class="run-meta-name">${escapeHtml(run.task)} / ${escapeHtml(run.label)}</strong>
           <span class="pill pill-arm-${escapeHtml(run.arm)}">${escapeHtml(run.arm)}</span>
           ${run.checksTotal > 0 ? `<span class="pill pill-muted">${run.checksPassed}/${run.checksTotal} checks</span>` : ''}
@@ -961,11 +1254,14 @@ function renderRunInspectorInitialHtml(run) {
           <span><span class="stat-k">Wall</span> <strong>${escapeHtml(formatDuration(run.wallMs))}</strong></span>
           <span><span class="stat-k">Turns</span> <strong>${run.turns}</strong></span>
           <span><span class="stat-k">Tool Calls</span> <strong>${run.toolCalls}</strong></span>
+          <span><span class="stat-k">Cache Hit</span> <strong>${escapeHtml(formatPct(run.cacheHitShare))}</strong></span>
+          <span><span class="stat-k">Tokens</span> <strong>${escapeHtml(formatNum(run.inputTokens))} in / ${escapeHtml(formatNum(run.cacheReadTokens))} cr / ${escapeHtml(formatNum(run.outputTokens))} out</strong></span>
           <span><span class="stat-k">Cost</span> <strong>$${run.costUsd.toFixed(4)}</strong></span>
-          <span><span class="stat-k">Injected</span> <strong>${escapeHtml(formatBytes(run.timeline?.totalInjectedBytes ?? 0))}</strong></span>
+          <span><span class="stat-k">Injected</span> <strong>${escapeHtml(formatBytes(runInjected))}</strong>${runInjected > 0 ? ` <span class="cell-sub">(${escapeHtml(formatBytes(runStartInjected))} start · ${escapeHtml(formatBytes(runMidInjected))} mid)</span>` : ''}</span>
         </div>
       </div>
-      ${actedBadges || shadowBadges ? `<div class="badge-row">${actedBadges}${shadowBadges}</div>` : ''}
+      ${stagesHtml}
+      ${actedBadges || artifactBadges || shadowBadges ? `<div class="badge-row">${actedBadges}${artifactBadges}${shadowBadges}</div>` : ''}
     </div>
 
     <div class="subtabs" role="tablist" aria-label="Run inspector views">
@@ -1399,6 +1695,40 @@ export function renderAbReportHtml(data) {
   .badge-mod { background: var(--mod-bg); color: var(--mod-fg); }
   .badge-refusal { background: var(--refusal-bg); color: var(--refusal-fg); }
   .badge-shadow { background: var(--warn-bg); color: var(--warn-fg); }
+  .badge-artifact { background: var(--surface-subtle); color: var(--ink-2); }
+  .pill-timeout { background: var(--refusal-bg); color: var(--refusal-fg); font-family: var(--mono); }
+  .stage-bar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 10px;
+  }
+  .stage-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 3px 9px;
+    border: 1px solid var(--border);
+    border-radius: 0;
+    background: var(--surface-subtle);
+    font-family: var(--mono);
+    font-size: 12px;
+    color: var(--ink-2);
+  }
+  .stage-chip-timeout {
+    border-color: var(--refusal-border);
+    background: var(--refusal-soft);
+    color: var(--refusal-fg);
+  }
+  .stage-chip-skipped {
+    border-style: dashed;
+    color: var(--muted);
+  }
+  .mod-callout.mod-artifact {
+    border-color: var(--border);
+    border-left-color: var(--faint);
+    background: var(--surface-hover);
+  }
 
   .dot {
     width: 8px;
@@ -2114,6 +2444,39 @@ export function renderAbReportHtml(data) {
   function fmtNum(n) {
     return Number(n || 0).toLocaleString('en-US');
   }
+  function fmtPct(share) {
+    if (share == null || !isFinite(Number(share))) return '—';
+    return (Number(share) * 100).toFixed(1) + '%';
+  }
+  function fmtStatusTag(run) {
+    if (run.timedOut) {
+      return 'TIMED OUT' + (run.cutoffStage ? ' (' + run.cutoffStage + ')' : '');
+    }
+    if (run.infraError) return 'INFRA';
+    if (run.exitReason && run.exitReason !== 'completed') return String(run.exitReason).toUpperCase();
+    return null;
+  }
+  function renderStages(phases) {
+    if (!phases || typeof phases !== 'object') return '';
+    var keys = ['build', 'review', 'repair'].filter(function (k) { return Boolean(phases[k]); });
+    if (!keys.length) return '';
+    return '<div class="stage-bar" aria-label="Per-stage timings">' + keys.map(function (k) {
+      var p = phases[k];
+      var label = k.charAt(0).toUpperCase() + k.slice(1);
+      var cls = 'stage-chip';
+      var detail;
+      if (p.skipped) {
+        cls = 'stage-chip stage-chip-skipped';
+        detail = 'skipped (' + (p.skippedReason || 'n/a') + ')';
+      } else if (p.timedOut) {
+        cls = 'stage-chip stage-chip-timeout';
+        detail = fmtDuration(p.wallMs) + ' · TIMEOUT';
+      } else {
+        detail = fmtDuration(p.wallMs) + ' · ' + p.turns + 't' + (p.costUsd ? ' · $' + Number(p.costUsd).toFixed(4) : '');
+      }
+      return '<span class="' + cls + '"><strong>' + esc(label) + '</strong> ' + esc(detail) + '</span>';
+    }).join('') + '</div>';
+  }
   function fmtCompactArg(argsPreview) {
     var s = String(argsPreview == null ? '' : argsPreview).trim();
     if (!s) return '';
@@ -2153,12 +2516,19 @@ export function renderAbReportHtml(data) {
     }
 
     var actedKeys = Object.keys(run.acted || {}).sort();
+    var artifactKeys = Object.keys(run.artifactRecords || {}).sort();
     var shadowKeys = Object.keys(run.wouldHaveFired || {}).sort();
     var badges = actedKeys.map(function (k) {
       return '<span class="badge badge-mod">' + esc(k) + ' &times;' + run.acted[k] + '</span>';
-    }).concat(shadowKeys.map(function (k) {
+    }).concat(artifactKeys.map(function (k) {
+      return '<span class="badge badge-artifact">' + esc(k) + ' &times;' + run.artifactRecords[k] + ' (artifact)</span>';
+    })).concat(shadowKeys.map(function (k) {
       return '<span class="badge badge-shadow">' + esc(k) + ' &times;' + run.wouldHaveFired[k] + ' (shadow)</span>';
     })).join('');
+    var statusTag = fmtStatusTag(run);
+    var runInjected = run.injectedBytes != null ? run.injectedBytes : (run.timeline ? run.timeline.totalInjectedBytes : 0);
+    var runStartInjected = run.startInjectedBytes != null ? run.startInjectedBytes : (run.timeline ? run.timeline.startInjectedBytes : 0);
+    var runMidInjected = run.midSessionInjectedBytes != null ? run.midSessionInjectedBytes : (run.timeline ? run.timeline.midSessionInjectedBytes : 0);
 
     var turns = (run.timeline && run.timeline.turns) ? run.timeline.turns : [];
     var filteredTurns = state.interventionsOnly
@@ -2171,13 +2541,13 @@ export function renderAbReportHtml(data) {
           var hasMod = t.interventions && t.interventions.length > 0;
           var modHtml = !hasMod ? '' : '<div class="mod-list">' + t.interventions.map(function (iv) {
             var isRefusal = iv.action === 'block' || iv.action === 'refuse_completion';
-            var cardCls = iv.shadow ? 'mod-shadow' : (isRefusal ? 'mod-refusal' : 'mod-active');
-            var badgeCls = iv.shadow ? 'badge-shadow' : (isRefusal ? 'badge-refusal' : 'badge-mod');
+            var cardCls = iv.shadow ? 'mod-shadow' : (iv.isArtifact ? 'mod-artifact' : (isRefusal ? 'mod-refusal' : 'mod-active'));
+            var badgeCls = iv.shadow ? 'badge-shadow' : (iv.isArtifact ? 'badge-artifact' : (isRefusal ? 'badge-refusal' : 'badge-mod'));
             return '<div class="mod-callout ' + cardCls + '">'
               + '<div class="mod-head">'
               + '<span class="badge ' + badgeCls + '">' + esc(iv.ruleId) + '</span>'
               + '<span class="pill pill-muted">' + esc(iv.action) + '</span>'
-              + '<span class="pill pill-bytes">' + esc(fmtBytes(iv.bytes)) + ' injected</span>'
+              + (iv.isArtifact ? '<span class="pill pill-muted">artifact record</span>' : '<span class="pill pill-bytes">' + esc(fmtBytes(iv.bytes)) + ' injected</span>')
               + (iv.toolName ? '<span class="mod-target">on <code>' + esc(iv.toolName) + '</code></span>' : '')
               + '</div>'
               + (iv.text ? '<details class="mod-details"><summary>Inspect injected text (' + esc(fmtBytes(iv.bytes)) + ')</summary><pre class="code-block">' + esc(iv.text) + '</pre></details>' : '')
@@ -2234,6 +2604,7 @@ export function renderAbReportHtml(data) {
       + '<div class="run-meta-top">'
       + '<div class="run-meta-title">'
       + '<span class="pill ' + (run.pass ? 'pill-pass' : 'pill-fail') + '">' + (run.pass ? 'PASS' : 'FAIL') + '</span>'
+      + (statusTag ? '<span class="pill pill-timeout">' + esc(statusTag) + '</span>' : '')
       + '<strong class="run-meta-name">' + esc(run.task) + ' / ' + esc(run.label) + '</strong>'
       + '<span class="pill pill-arm-' + esc(run.arm) + '">' + esc(run.arm) + '</span>'
       + (run.checksTotal > 0 ? '<span class="pill pill-muted">' + run.checksPassed + '/' + run.checksTotal + ' checks</span>' : '')
@@ -2242,10 +2613,13 @@ export function renderAbReportHtml(data) {
       + '<span><span class="stat-k">Wall</span> <strong>' + esc(fmtDuration(run.wallMs)) + '</strong></span>'
       + '<span><span class="stat-k">Turns</span> <strong>' + run.turns + '</strong></span>'
       + '<span><span class="stat-k">Tool Calls</span> <strong>' + run.toolCalls + '</strong></span>'
+      + '<span><span class="stat-k">Cache Hit</span> <strong>' + esc(fmtPct(run.cacheHitShare)) + '</strong></span>'
+      + '<span><span class="stat-k">Tokens</span> <strong>' + esc(fmtNum(run.inputTokens)) + ' in / ' + esc(fmtNum(run.cacheReadTokens)) + ' cr / ' + esc(fmtNum(run.outputTokens)) + ' out</strong></span>'
       + '<span><span class="stat-k">Cost</span> <strong>$' + Number(run.costUsd || 0).toFixed(4) + '</strong></span>'
-      + '<span><span class="stat-k">Injected</span> <strong>' + esc(fmtBytes(run.timeline ? run.timeline.totalInjectedBytes : 0)) + '</strong></span>'
+      + '<span><span class="stat-k">Injected</span> <strong>' + esc(fmtBytes(runInjected)) + '</strong>' + (runInjected > 0 ? ' <span class="cell-sub">(' + esc(fmtBytes(runStartInjected)) + ' start &middot; ' + esc(fmtBytes(runMidInjected)) + ' mid)</span>' : '') + '</span>'
       + '</div>'
       + '</div>'
+      + renderStages(run.phases)
       + (badges ? '<div class="badge-row">' + badges + '</div>' : '')
       + '</div>'
       + '<div class="subtabs" role="tablist" aria-label="Run inspector views">'

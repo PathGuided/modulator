@@ -6,7 +6,8 @@ import { join } from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import vm from 'node:vm';
-import { createProofBundle } from '../scripts/ab.mjs';
+import { buildSummaryData, createProofBundle } from '../scripts/ab.mjs';
+import { metricsFromJsonl } from '../src/run-metrics.mjs';
 import {
   escapeHtml,
   extractTurnTimeline,
@@ -305,6 +306,41 @@ test('visualize-ab: extractTurnTimeline captures exact interventions, injected b
   assert.equal(shadowTl.totalInterventions, 0);
   assert.equal(shadowTl.totalShadowInterventions, 1);
   assert.equal(shadowTl.totalInjectedBytes, 0);
+
+  // Exact byte-for-byte reconciliation between extractTurnTimeline and metricsFromJsonl,
+  // including start vs mid-session bytes and artifact records separated from interventions!
+  const withArtifactJsonl = [
+    makeSampleEventsJsonl({ profiled: true }),
+    JSON.stringify({
+      type: 'message_end',
+      message: {
+        role: 'toolResult',
+        toolName: 'modulator_artifact',
+        isError: false,
+        content: [{ type: 'text', text: 'Recorded matrix artifact at /tmp/matrix.json' }],
+        details: {
+          ok: true,
+          modulator: [
+            { ruleId: 'modulator_artifact', primitive: 'junior_protocol_gate', action: 'artifact_recorded', kind: 'matrix' },
+          ],
+        },
+      },
+    }),
+    JSON.stringify({ type: 'turn_end' }),
+  ].join('\n');
+
+  const tlArt = extractTurnTimeline(withArtifactJsonl);
+  const mArt = metricsFromJsonl(withArtifactJsonl);
+  assert.equal(tlArt.totalInjectedBytes, mArt.injectedBytes);
+  assert.equal(tlArt.startInjectedBytes, mArt.startInjectedBytes);
+  assert.equal(tlArt.midSessionInjectedBytes, mArt.midSessionInjectedBytes);
+  assert.equal(tlArt.startInjectedBytes + tlArt.midSessionInjectedBytes, tlArt.totalInjectedBytes);
+  assert.equal(tlArt.totalInterventions, 6);
+  assert.equal(tlArt.totalInterventions, mArt.interventionCount);
+  assert.equal(tlArt.totalArtifactRecords, 1);
+  assert.equal(tlArt.totalArtifactRecords, mArt.artifactRecordCount);
+  assert.ok(tlArt.startInjectedBytes > 0);
+  assert.ok(tlArt.midSessionInjectedBytes > 0);
 });
 
 test('visualize-ab: generates self-contained HTML with zero external URLs, strict escaping, KPIs, REQ matrix, and timeline', () => {
@@ -400,12 +436,21 @@ test('ab.mjs bundle: writes summary.json + report.html and creates clean portabl
     assert.equal(existsSync(join(outDir, 'report.html')), true);
     assert.equal(existsSync(cliZip), true);
 
-    // Verify summary.json is valid and contains zero env secrets
+    // Verify summary.json is valid, contains zero env secrets, and reconciles non-zero injectedBytes with timeline!
     const summaryText = readFileSync(join(outDir, 'summary.json'), 'utf8');
     const summaryObj = JSON.parse(summaryText);
+    const loadedVis = loadAbRunData(outDir);
     assert.equal(summaryObj.totalRuns, 2);
     assert.equal(summaryObj.arms.length, 2);
     assert.ok(!summaryText.includes('sk-secret-must-not-leak'));
+    assert.ok(summaryObj.metricsDefinition);
+    const profArmSummary = summaryObj.arms.find(a => a.arm === 'profiled');
+    const profArmVis = loadedVis.summary.find(a => a.arm === 'profiled');
+    assert.ok(profArmSummary.totalInjectedBytes > 0, 'summary.json must not report 0 injected bytes when timeline recorded injections');
+    assert.equal(profArmSummary.totalInjectedBytes, profArmVis.totalInjectedBytes);
+    assert.equal(profArmSummary.totalStartInjectedBytes, profArmVis.totalStartInjectedBytes);
+    assert.equal(profArmSummary.totalMidSessionInjectedBytes, profArmVis.totalMidSessionInjectedBytes);
+    assert.equal(profArmSummary.cacheHitShare, profArmVis.cacheHitShare);
 
     // Also test pure-Node ZIP builder directly
     const nodeZip = join(outDir, 'node-proof.zip');
@@ -436,6 +481,74 @@ test('ab.mjs bundle: writes summary.json + report.html and creates clean portabl
       assert.ok(!entries.some(e => e.includes('/work/')), `work/ leaked into ${zipPath}`);
       assert.ok(!entries.some(e => e.endsWith('.env')), `.env leaked into ${zipPath}`);
     }
+  } finally {
+    rmSync(outDir, { recursive: true, force: true });
+  }
+});
+
+test('visualize-ab: renders cutoff/timeout status, per-stage timings, cache hit share, and separated artifact records cleanly', () => {
+  const outDir = createFixtureAbDir();
+  try {
+    // Augment vanilla-1 with a budget timeout and profiled-1 with multi-stage phases & artifact records
+    const vanillaResultPath = join(outDir, 'event-queue-ledger', 'vanilla-1', 'result.json');
+    const vanillaResult = JSON.parse(readFileSync(vanillaResultPath, 'utf8'));
+    vanillaResult.budgetMs = 2_700_000;
+    vanillaResult.wallMs = 2_700_067;
+    vanillaResult.timedOut = true;
+    vanillaResult.cutoffStage = 'build';
+    vanillaResult.cutoffReason = 'timeout';
+    vanillaResult.exitReason = 'timeout';
+    vanillaResult.phases = {
+      build: { wallMs: 2_700_067, turns: 11, costUsd: 0.0412, timedOut: true, exitReason: 'timeout', skipped: false },
+      review: { wallMs: 0, turns: 0, costUsd: 0, timedOut: false, exitReason: 'skipped', skipped: true, skippedReason: 'budget_exhausted' },
+    };
+    writeFileSync(vanillaResultPath, JSON.stringify(vanillaResult, null, 2));
+
+    const profiledResultPath = join(outDir, 'event-queue-ledger', 'profiled-1', 'result.json');
+    const profiledResult = JSON.parse(readFileSync(profiledResultPath, 'utf8'));
+    profiledResult.acted.modulator_artifact = 6; // Simulate legacy v0.1 lumped artifact count
+    profiledResult.phases = {
+      build: { wallMs: 18_000, turns: 4, costUsd: 0.02, timedOut: false, exitReason: 'completed', skipped: false },
+      review: { wallMs: 4_000, turns: 1, costUsd: 0.004, timedOut: false, exitReason: 'completed', skipped: false },
+      repair: { wallMs: 6_000, turns: 1, costUsd: 0.0055, timedOut: false, exitReason: 'completed', skipped: false },
+    };
+    writeFileSync(profiledResultPath, JSON.stringify(profiledResult, null, 2));
+
+    const { html, data } = generateAbHtmlReport(outDir, join(outDir, 'rich-report.html'));
+    const summary = buildSummaryData(outDir);
+
+    // Reconciliation check between loadAbRunData and buildSummaryData
+    const vSum = summary.arms.find(a => a.arm === 'vanilla');
+    const pSum = summary.arms.find(a => a.arm === 'profiled');
+    const vVis = data.summary.find(a => a.arm === 'vanilla');
+    const pVis = data.summary.find(a => a.arm === 'profiled');
+
+    assert.equal(vSum.timedOutCount, 1);
+    assert.equal(vVis.timedOutCount, 1);
+    assert.equal(pSum.totalArtifactRecordCount, 6);
+    assert.equal(pVis.totalArtifactRecordCount, 6);
+    assert.equal(pSum.totalActedCount, 6);
+    assert.equal(pVis.totalActedCount, 6);
+    assert.equal(pSum.totalInjectedBytes, pVis.totalInjectedBytes);
+    assert.ok(pSum.totalInjectedBytes > 200);
+
+    // HTML contains new metrics, per-stage timings, cutoff/timeout indicators, and artifact badges
+    assert.ok(html.includes('Cutoffs / Timeouts'));
+    assert.ok(html.includes('Cache Hit Share'));
+    assert.ok(html.includes('(+6 artifacts)'));
+    assert.ok(html.includes('modulator_artifact ×6 (artifact)'));
+    assert.ok(html.includes('Per-stage timings'));
+    assert.ok(html.includes('<strong>Build</strong>'));
+    assert.ok(html.includes('<strong>Review</strong>'));
+    assert.ok(html.includes('<strong>Repair</strong>'));
+    assert.ok(html.includes('start ·'));
+    assert.ok(!/https?:\/\//i.test(html));
+
+    // Embedded inline JS compiles cleanly
+    const inlineScripts = [...html.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/g)]
+      .filter(m => !m[0].includes('application/json'));
+    assert.equal(inlineScripts.length, 1);
+    assert.doesNotThrow(() => new vm.Script(inlineScripts[0][1]));
   } finally {
     rmSync(outDir, { recursive: true, force: true });
   }
