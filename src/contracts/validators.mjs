@@ -1510,15 +1510,16 @@ export function validateRulePacksForActivation(packs, options = {}) {
   }
 
   const activeRules = [];
+  const disabledRules = new Set(options.disabledRules ?? []);
   for (const [ruleId, entry] of resolvedById.entries()) {
-    if (entry.disabled) {
+    if (entry.disabled || disabledRules.has(ruleId)) {
       explain.push({
         rule_id: ruleId,
         status: 'disabled',
         pack_id: entry.resolved.pack_id,
         pack_layer: entry.resolved.pack_layer,
         pack_version: entry.resolved.pack_version,
-        reason: `disabled by ${entry.disabledBy}`,
+        reason: `disabled by ${entry.disabledBy ?? 'configuration'}`,
       });
     } else {
       const capCheck = checkRuleCapabilities(entry.resolved.rule, options.capabilities);

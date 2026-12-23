@@ -281,6 +281,7 @@ function normalizeSilentObserverRules({
  *
  * @param {{
  *   packs?: import('../contracts/types.mjs').RulePack[],
+ *   disabledRules?: string[],
  *   approvedTeamDigests?: string[],
  *   skipUnapprovedTeamPacks?: boolean,
  *   registry: import('../contracts/types.mjs').RegistryInterface,
@@ -294,6 +295,7 @@ function normalizeSilentObserverRules({
  */
 export function createEngine({
   packs = [],
+  disabledRules = [],
   approvedTeamDigests = [],
   skipUnapprovedTeamPacks = false,
   registry,
@@ -322,6 +324,7 @@ export function createEngine({
   const activation = validateRulePacksForActivation(packs, {
     registry,
     capabilities,
+    disabledRules,
     approvedTeamDigests,
     skipUnapprovedTeamPacks,
   });
