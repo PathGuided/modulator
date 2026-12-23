@@ -57,6 +57,7 @@ function runSyncSafe(file, args, { cwd, timeoutMs = 1500, env = process.env } = 
     return {
       ok: false,
       status: typeof err?.status === 'number' ? err.status : null,
+      code: typeof err?.code === 'string' ? err.code : null,
       stdout: String(err?.stdout || ''),
       stderr: String(err?.stderr || ''),
     };
@@ -160,6 +161,17 @@ function detectStrayUntrackedArtifacts(cwd, untrackedFiles) {
   return issues;
 }
 
+function isSyntaxCheckerFailure(res) {
+  if (res.status === null) return true;
+  return ['ENOENT', 'EACCES', 'EPERM', 'ETIMEDOUT'].includes(res.code);
+}
+
+function describeCheckerFailure(res) {
+  if (res.code) return `${res.code} (${res.status === null ? 'no exit status' : `exit ${res.status}`})`;
+  if (res.status === null) return 'timed out or killed before exit';
+  return firstSyntaxErrorLine(res.stderr, res.stdout).slice(0, 120);
+}
+
 function firstSyntaxErrorLine(stderr, stdout) {
   const combined = `${stderr || ''}\n${stdout || ''}`.trim();
   if (!combined) return 'Syntax check failed';
@@ -235,11 +247,19 @@ export function inspectPreCommitHygiene({
       checked += 1;
       const res = runSyncSafe(nodeBin, ['--check', abs], { cwd, timeoutMs: 1200, env });
       if (!res.ok) {
-        issues.push({
-          kind: 'syntax_error',
-          file: rel,
-          detail: firstSyntaxErrorLine(res.stderr, res.stdout),
-        });
+        if (isSyntaxCheckerFailure(res)) {
+          issues.push({
+            kind: 'syntax_checker_failure',
+            file: rel,
+            detail: `Could not run syntax check (${describeCheckerFailure(res)}). Verify node is installed and executable.`,
+          });
+        } else {
+          issues.push({
+            kind: 'syntax_error',
+            file: rel,
+            detail: firstSyntaxErrorLine(res.stderr, res.stdout),
+          });
+        }
       }
     }
   }
