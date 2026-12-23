@@ -480,6 +480,10 @@ describe('OpenCode v2 Adapter — Hook Delivery, Prefix Stability, Refusal, Sile
     // 6. On a subsequent turn, OpenCode passes fresh DB copies of earlier error parts.
     // Re-running messages.transform must reproduce the EXACT same earlier message without duplicating or re-evaluating.
     const recordCountBefore = runtime.engine.getRecords().length;
+    await hooks['tool.execute.before'](
+      { sessionID: 'ses_1', callID: 'c_missing', tool: 'read' },
+      { args: { filePath: join(dir, 'does-not-exist.txt') } },
+    );
     const turn4Messages = {
       messages: [
         {
@@ -514,7 +518,12 @@ describe('OpenCode v2 Adapter — Hook Delivery, Prefix Stability, Refusal, Sile
         },
       ],
     };
+    const history = structuredClone(turn4Messages.messages[1]);
+    history.parts[0].callID = 'before-restart';
+    const historyBefore = structuredClone(history);
+    turn4Messages.messages.unshift(history);
     await hooks['experimental.chat.messages.transform']({}, turn4Messages);
+    assert.deepEqual(turn4Messages.messages.shift(), historyBefore);
     assert.equal(turn4Messages.messages[0].parts[0].state.error, firstRenderedError);
     assert.ok(turn4Messages.messages[1].parts[0].state.error.includes('That path does not exist. Nearby entries:'));
     assert.ok(turn4Messages.messages[1].parts[0].state.error.includes('sample.txt'));
@@ -670,6 +679,10 @@ describe('OpenCode v2 Adapter — Hook Delivery, Prefix Stability, Refusal, Sile
     );
 
     // Silent mode does NOT mutate error parts!
+    await silentRuntime.hooks['tool.execute.before'](
+      { sessionID: 'ses_silent', callID: 's_edit', tool: 'edit' },
+      { args: { filePath: join(dir, 'sample.txt'), oldString: 'NOPE', newString: 'YEP' } },
+    );
     const silentErr = {
       messages: [
         {
@@ -835,6 +848,42 @@ describe('OpenCode v2 Adapter — Hook Delivery, Prefix Stability, Refusal, Sile
     assert.deepEqual(sysModified.system, ['base'], 'modified pack must fail closed until re-approved');
   });
 
+  it('uses the checkout policy from nested sessions and correlates calls and usage by session', async (t) => {
+    const root = makeTempDir('oc-nested-');
+    t.after(() => rmSync(root, { recursive: true, force: true }));
+    const repo = join(root, 'repo');
+    const directory = join(repo, 'src');
+    initGitRepo(repo, { 'src/a.txt': 'ok', '.modulator/config.json': '{"use_universal":false}' });
+    await assert.rejects(createOpenCodePluginRuntime({ directory }, { stateDir: join(repo, 'state') }, {}),
+      /outside the repository checkout/);
+    const events = [];
+    const runtime = await createOpenCodePluginRuntime({ directory }, {
+      stateDir: join(root, 'state'), onEvent: event => events.push(event),
+    }, {});
+    const { hooks } = runtime;
+    for (const sessionID of ['parent', 'child']) {
+      await hooks['tool.execute.before']({ sessionID, callID: 'shared', tool: 'read' }, { args: { path: 'a.txt' } });
+    }
+    const info = { role: 'assistant', id: 'm1', sessionID: 'parent', cost: 0.01 };
+    for (const input of [10, 10, 15]) {
+      await hooks.event({ event: { type: 'message.updated', properties: { info: { ...info, tokens: { input } } } } });
+    }
+    const historicalPart = { type: 'tool', callID: 'shared', state: { status: 'error', error: 'old failure' } };
+    await hooks['experimental.chat.messages.transform']({}, { messages: [{ parts: [historicalPart] }] });
+    const after = hooks['tool.execute.after'];
+    await after({ callID: 'shared', tool: 'read' }, { output: 'ambiguous' });
+    assert.equal(events.filter(e => e.type === 'tool_result').length, 0);
+    await after({ sessionID: 'parent', callID: 'shared', tool: 'read' }, { output: 'parent' });
+    await after({ sessionID: 'child', callID: 'shared', tool: 'read' }, { output: 'child' });
+    const results = events.filter(e => e.type === 'tool_result');
+    assert.deepEqual(results.map(e => e.session_id), ['parent', 'child']);
+    assert.deepEqual(results[0].usage, { input_tokens: 15, spend_usd: 0.01 });
+    assert.equal(results[1].usage, undefined);
+    assert.deepEqual(runtime.controller.getEmittedEvents(), []);
+    await hooks.dispose();
+    assert.deepEqual(runtime.controller.getSessionIds(), []);
+  });
+
   it('rejects invalid env role/mode values and parses plugin env config cleanly', () => {
     assert.throws(
       () => resolveOpenCodePluginConfig({}, {}, { OPENCODE_MODULATOR_ROLE: 'admin' }),
@@ -895,6 +944,7 @@ describe('OpenCode v2 Adapter — Hook Delivery, Prefix Stability, Refusal, Sile
     assert.ok(gitRes.git.diff_sha256.startsWith('sha256:'));
     assert.ok(gitRes.git.problems.some((p) => p.includes('Merge conflict marker')));
 
+    assert.equal(extractTestRunObservation({ command: 'npm test', isError: false }), null);
     // Test-run extraction: standalone passes, pipeline ignored, cancelled/non-zero never passes.
     assert.equal(
       extractTestRunObservation({ command: 'npm test', isError: false, exitCode: 0 }).passed,
@@ -1322,9 +1372,10 @@ describe(
           assert.equal(proc.watchdogExpired, false);
           assert.equal(mock.mainRequests.length, 3);
 
-          const normalized = normalizeRequestsForSilentComparison(mock.mainRequests, {
-            replacePaths: [proj, dir],
-          });
+          const normalized = normalizeRequestsForSilentComparison(
+            mock.requests.map(({ method, url, rawBody }) => [method, url, rawBody]),
+            { replacePaths: [proj, dir] },
+          );
           const records = pure
             ? []
             : createRecordStore({ stateDir, repoPath: proj }).readAll();

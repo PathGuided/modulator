@@ -87,6 +87,10 @@ Repository packs in `.modulator/pack.json` and `.modulator/rules.json` are check
 - Packs cannot expand tool permissions, authorize spending, or override reserved adapter safety/ceiling rule IDs.
 - Intervention records stay local in `OPENCODE_MODULATOR_STATE_DIR/records/` by default; messages, file excerpts, and refusal reasons delivered in `active` mode reach the configured model provider.
 
+When launched in a Git subdirectory, the plugin discovers packs and checks the state directory against the checkout root. Relative tool paths still use the session working directory. Historical errors are eligible for new observations only when the controller tracked the original call.
+
+Programmatic callers can supply `onEvent` to inspect events as they arrive. For local debugging, `captureEvents: true` keeps a copy for `controller.getEmittedEvents()` until disposal. These copies can include private tool input and output. Capture is off by default.
+
 ## Verification
 
 Run the offline unit and mock-hook suite (zero external calls, included in `npm test`):

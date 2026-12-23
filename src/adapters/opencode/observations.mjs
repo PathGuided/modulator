@@ -433,8 +433,8 @@ export function extractTestRunObservation({
   if (typeof command !== 'string' || command.length > 4096 || !RE_TEST_COMMAND.test(command.trim())) {
     return null;
   }
-  const cleanExit = exitCode === null || exitCode === undefined ? !isError : exitCode === 0;
-  const passed = !isError && cleanExit && !cancelled && !timedOut;
+  if (!Number.isSafeInteger(exitCode) && !isError && !cancelled && !timedOut) return null;
+  const passed = !isError && exitCode === 0 && !cancelled && !timedOut;
   const obs = {
     command: command.trim().slice(0, 4096),
     passed,
@@ -548,7 +548,7 @@ export function captureObservationsForEvent({
         !isError &&
         !cancelled &&
         !timedOut &&
-        (exitCode === null || exitCode === 0)
+        exitCode === 0
           ? diffOutput
           : null,
     });

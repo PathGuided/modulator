@@ -32,6 +32,8 @@ import {
 import {
   captureObservationsForEvent,
   captureOutputSummary,
+  checkoutRoot,
+  isPathOutsideCheckout,
   extractOpenCodeCommand,
   extractOpenCodePath,
   normalizeOpenCodeToolName,
@@ -719,6 +721,7 @@ export function createOpenCodeHookController({
   clock = () => Date.now(),
   onEvent = null,
   onDelivery = null,
+  captureEvents = false,
 } = {}) {
   if (!adapter || typeof adapter.getCapabilities !== 'function' || typeof adapter.applyDecision !== 'function') {
     throw new TypeError('createOpenCodeHookController requires a valid OpenCode adapter');
@@ -740,7 +743,6 @@ export function createOpenCodeHookController({
   let role = initialRole;
 
   const sessionMap = new Map();
-  const callToSession = new Map();
   const emittedEvents = [];
 
   function makeTimestamp() {
@@ -766,6 +768,7 @@ export function createOpenCodeHookController({
         awaitingNextTurn: false,
         lastDiffReadSha: null,
         pendingUsage: {},
+        usageByMessage: new Map(),
         openCalls: new Map(),
         blockedCalls: new Set(),
         completedCalls: new Set(),
@@ -783,10 +786,27 @@ export function createOpenCodeHookController({
     return Math.max(0, Math.floor(clock() - st.startedAtMs));
   }
 
-  function addUsage(st, usage) {
-    for (const [key, value] of Object.entries(normalizeUsage(usage))) {
-      st.pendingUsage[key] = (st.pendingUsage[key] ?? 0) + value;
+  function sessionForCall(sessionId, callId) {
+    if (sessionId) return sessionMap.get(sanitizeSessionId(sessionId));
+    // Call IDs are only unique within one session.
+    let found;
+    for (const st of sessionMap.values()) {
+      if (!st.openCalls.has(callId)) continue;
+      if (found) return undefined;
+      found = st;
     }
+    return found;
+  }
+
+  function addUsage(st, usage, messageId = null) {
+    const previous = messageId ? st.usageByMessage.get(messageId) ?? {} : {};
+    for (const [key, value] of Object.entries(normalizeUsage(usage))) {
+      const delta = value - (previous[key] ?? 0);
+      if (delta <= 0) continue;
+      st.pendingUsage[key] = (st.pendingUsage[key] ?? 0) + delta;
+      previous[key] = value;
+    }
+    if (messageId) st.usageByMessage.set(messageId, previous);
   }
 
   function recordAndValidateEvent(st, event) {
@@ -802,7 +822,7 @@ export function createOpenCodeHookController({
     if (!check.ok) {
       throw new Error(`OpenCode adapter built invalid v2 event (${event?.type}):\n- ${check.errors.join('\n- ')}`);
     }
-    emittedEvents.push(structuredClone(event));
+    if (captureEvents) emittedEvents.push(structuredClone(event));
     if (typeof onEvent === 'function') onEvent(event);
     return event;
   }
@@ -1047,7 +1067,9 @@ export function createOpenCodeHookController({
     const pathVal = extractOpenCodePath(argsObj, st.cwd);
     const commandVal = extractOpenCodeCommand(toolName, argsObj);
 
-    callToSession.set(callId, st.sessionId);
+    st.blockedCalls.delete(callId);
+    st.completedCalls.delete(callId);
+    st.deliveredErrorNotes.delete(callId);
     st.openCalls.set(callId, {
       tool: toolName,
       input: structuredClone(argsObj),
@@ -1105,20 +1127,15 @@ export function createOpenCodeHookController({
   async function onToolExecuteAfter(input = {}, output = {}) {
     const currentMode = adapter.getMode();
     const callId = boundedCallId(input.callID ?? 'call');
-    const sid = input.sessionID ? sanitizeSessionId(input.sessionID) : callToSession.get(callId);
-
+    const st = sessionForCall(input.sessionID, callId);
+    const tracked = st?.openCalls.get(callId);
+    if (!tracked) return;
     if (currentMode === 'off') {
-      if (sid && sessionMap.has(sid)) {
-        sessionMap.get(sid).openCalls.delete(callId);
-        settleSessionTells(sid, callId, 'Adapter disabled before delivery');
-      }
+      st.openCalls.delete(callId);
+      settleSessionTells(st.sessionId, callId, 'Adapter disabled before delivery');
       return;
     }
 
-    const st = getOrCreateSession(input.sessionID ?? sid);
-    await ensureStarted(st);
-
-    const tracked = st.openCalls.get(callId) ?? null;
     st.openCalls.delete(callId);
     st.completedCalls.add(callId);
 
@@ -1160,10 +1177,8 @@ export function createOpenCodeHookController({
         if (part?.type !== 'tool' || part.state?.status !== 'error') continue;
 
         const callId = boundedCallId(part.callID ?? 'call');
-        const resolvedSid = msgSessionId ?? part.sessionID ?? callToSession.get(callId);
-        if (!resolvedSid) continue;
-
-        const st = getOrCreateSession(resolvedSid);
+        const st = sessionForCall(msgSessionId ?? part.sessionID, callId);
+        if (!st) continue;
 
         // Calls refused by this adapter in tool.execute.before already carry our refusal reason.
         if (st.blockedCalls.has(callId)) continue;
@@ -1181,8 +1196,8 @@ export function createOpenCodeHookController({
           continue;
         }
 
-        await ensureStarted(st);
-        const tracked = st.openCalls.get(callId) ?? null;
+        const tracked = st.openCalls.get(callId);
+        if (!tracked) continue;
         st.openCalls.delete(callId);
         st.completedCalls.add(callId);
 
@@ -1231,7 +1246,7 @@ export function createOpenCodeHookController({
             output: info.tokens?.output,
             cache: info.tokens?.cache,
             cost: info.cost,
-          });
+          }, info.id);
         }
       }
       return;
@@ -1241,6 +1256,7 @@ export function createOpenCodeHookController({
       const sid = ev.properties?.sessionID;
       if (sid && sessionMap.has(sanitizeSessionId(sid))) {
         const cleanSid = sanitizeSessionId(sid);
+        sessionMap.get(cleanSid).openCalls.clear();
         const failed = adapter.failPendingTells(cleanSid, 'Session became idle before delivery');
         if (failed.length > 0) engine.reportDelivery(failed);
       }
@@ -1258,6 +1274,8 @@ export function createOpenCodeHookController({
     if (typeof engine.flushRecords === 'function') {
       await engine.flushRecords();
     }
+    sessionMap.clear();
+    emittedEvents.length = 0;
   }
 
   const hooks = {
@@ -1315,12 +1333,13 @@ export async function createOpenCodePluginRuntime(ctx = {}, options = {}, env = 
     };
   }
 
+  const repoPath = checkoutRoot(config.cwd);
   const registry = options.registry ?? createDefaultRegistry();
   const baseCapabilities = options.capabilities ?? buildOpenCodeAdapterCapabilities();
 
   const discovery = discoverPacks({
     packsDir: config.packsDir,
-    repoPath: config.cwd,
+    repoPath,
     stacks: config.stacks,
     includeUniversal: config.includeUniversal,
     registry,
@@ -1351,12 +1370,15 @@ export async function createOpenCodePluginRuntime(ctx = {}, options = {}, env = 
     };
   }
 
+  if (!isPathOutsideCheckout(config.stateDir, repoPath)) {
+    throw new Error('OpenCode state directory must be outside the repository checkout');
+  }
   const trustStore = options.trustStore ?? createTrustStore({ stateDir: config.stateDir });
   const recordSink =
     options.recordSink ??
     createRecordStore({
       stateDir: config.stateDir,
-      repoPath: config.cwd,
+      repoPath,
       localOnly: discovery.config?.local_only !== false,
     });
 
@@ -1371,7 +1393,7 @@ export async function createOpenCodePluginRuntime(ctx = {}, options = {}, env = 
     registry,
     capabilities: baseCapabilities,
     trustStore,
-    repoPath: config.cwd,
+    repoPath,
     interactive: false,
     disabledRules: mergedDisabledRules,
     disabledRulesSource: 'opencode-config',
@@ -1441,6 +1463,7 @@ export async function createOpenCodePluginRuntime(ctx = {}, options = {}, env = 
     clock: options.clock,
     onEvent: options.onEvent,
     onDelivery: options.onDelivery,
+    captureEvents: options.captureEvents === true,
   });
 
   return {
