@@ -4,6 +4,7 @@
 // concise bounded pointer text that preserves error lines and exit status.
 
 import { createHash } from 'node:crypto';
+import { posix, win32 } from 'node:path';
 import { compactOutput } from './compact-output.mjs';
 
 const RE_SAFE_SEGMENT = /[^A-Za-z0-9._-]+/g;
@@ -14,35 +15,32 @@ function sanitizeSegment(raw, fallback) {
   return cleaned.length > 0 ? cleaned : fallback;
 }
 
-function normalizePosixPath(p) {
-  const raw = String(p).replace(/\\/g, '/').replace(/\/{2,}/g, '/');
-  const isAbs = raw.startsWith('/');
-  const parts = [];
-  for (const seg of raw.split('/')) {
-    if (!seg || seg === '.') continue;
-    if (seg === '..') {
-      if (parts.length > 0 && parts[parts.length - 1] !== '..') {
-        parts.pop();
-      } else if (!isAbs) {
-        parts.push('..');
-      }
-    } else {
-      parts.push(seg);
-    }
+// Lexical validation is deterministic. The writing adapter must also verify
+// the resolved destination on disk, including any symlinks in its parents.
+function absolutePath(value, name) {
+  const raw = typeof value === 'string' ? value.replace(/\\/g, '/') : '';
+  if (!/^(?:\/(?!\/)|[A-Za-z]:\/)/.test(raw) || /[\0\r\n]/.test(raw)) {
+    throw new Error('store_and_reference refused: ' + name + ' must be an absolute path');
   }
-  const joined = parts.join('/');
-  return isAbs ? `/${joined}` : joined;
+  const windows = !raw.startsWith('/');
+  const path = windows ? win32.normalize(raw).replace(/\\/g, '/') : posix.normalize(raw);
+  return { path, windows };
 }
 
-function isAbsolutePosixOrWinPath(p) {
-  return p.startsWith('/') || /^[A-Za-z]:[/\\]/.test(p);
-}
-
-function isPathInsideOrEqual(candidate, root) {
-  const normCandidate = normalizePosixPath(candidate);
-  const normRoot = normalizePosixPath(root);
-  if (!normCandidate || !normRoot) return false;
-  return normCandidate === normRoot || normCandidate.startsWith(`${normRoot}/`);
+function externalPath(directory, root, relative) {
+  const dir = absolutePath(directory, 'externalArtifactDir');
+  const repo = absolutePath(root, 'repoRoot');
+  if (dir.windows !== repo.windows) {
+    throw new Error('store_and_reference refused: incompatible path roots');
+  }
+  const destination = posix.join(dir.path, relative);
+  const canonical = (p) => dir.windows ? p.toLowerCase() : p;
+  const base = canonical(repo.path).replace(/\/$/, '');
+  const inside = (p) => canonical(p) === base || canonical(p).startsWith(base + '/');
+  if (inside(dir.path) || inside(destination)) {
+    throw new Error('store_and_reference refused: artifact must be outside repoRoot');
+  }
+  return destination;
 }
 
 function countLines(text) {
@@ -55,7 +53,7 @@ function countLines(text) {
 
 /**
  * Prepare an external-scratch storage instruction and bounded pointer text for oversized output.
- * Pure: performs zero filesystem I/O and guarantees storage descriptors point outside repo checkout.
+ * Pure: performs lexical path checks only. The adapter owns storage and filesystem checks.
  *
  * @param {object} payload
  * @param {string} [payload.text]
@@ -78,8 +76,8 @@ export function storeAndReference(payload = {}, params = {}, context = {}) {
         : typeof payload?.output_excerpt === 'string'
           ? payload.output_excerpt
           : '';
-  const isError = Boolean(payload?.is_error);
-  const exitCode = payload?.exit_code ?? null;
+  const isError = Boolean(payload?.is_error ?? payload?.isError);
+  const exitCode = payload?.exit_code ?? payload?.exitCode ?? null;
 
   const originalBytes = Buffer.byteLength(rawText, 'utf8');
   const originalLines = countLines(rawText);
@@ -87,49 +85,19 @@ export function storeAndReference(payload = {}, params = {}, context = {}) {
   const contentSha256 = `sha256:${contentHashHex}`;
 
   const namespace = sanitizeSegment(params?.namespace ?? 'tool-outputs', 'tool-outputs');
-  const sessionSeg = sanitizeSegment(payload?.session_id ?? context?.session_id ?? 'session', 'session');
-  const callSeg = sanitizeSegment(payload?.call_id ?? context?.call_id ?? payload?.tool ?? 'output', 'output');
+  const sessionSeg = sanitizeSegment(payload?.session_id ?? context?.session_id ?? context?.event?.session_id ?? 'session', 'session');
+  const callSeg = sanitizeSegment(payload?.call_id ?? payload?.callId ?? context?.call_id ?? payload?.tool ?? 'output', 'output');
   const relativeArtifactPath = `${namespace}/${sessionSeg}/${callSeg}-${contentHashHex.slice(0, 12)}.txt`;
 
-  let suggestedExternalPath = null;
-  if (typeof context?.externalArtifactDir === 'string' && context.externalArtifactDir.trim().length > 0) {
-    const rawExtDir = context.externalArtifactDir.trim();
-    const repoRootLabel =
-      typeof context?.repoRoot === 'string' && context.repoRoot.trim().length > 0
-        ? ` outside repoRoot "${normalizePosixPath(context.repoRoot.trim())}"`
-        : ' outside the repository checkout';
-    if (!isAbsolutePosixOrWinPath(rawExtDir)) {
-      throw new Error(
-        `store_and_reference refused: externalArtifactDir "${rawExtDir}" must be an absolute path${repoRootLabel}`,
-      );
-    }
-    const extDir = normalizePosixPath(rawExtDir);
-    if (typeof context?.repoRoot === 'string' && context.repoRoot.trim().length > 0) {
-      const repoRoot = normalizePosixPath(context.repoRoot.trim());
-      if (isPathInsideOrEqual(extDir, repoRoot)) {
-        throw new Error(
-          `store_and_reference refused: externalArtifactDir "${extDir}" must be outside repoRoot "${repoRoot}"`,
-        );
-      }
-    }
-    suggestedExternalPath = `${extDir}/${relativeArtifactPath}`;
-  }
+  const suggestedExternalPath = context?.externalArtifactDir == null
+    ? null
+    : externalPath(context.externalArtifactDir, context.repoRoot, relativeArtifactPath);
 
   const headLines = Number.isSafeInteger(params?.preview_head_lines) ? params.preview_head_lines : 15;
   const tailLines = Number.isSafeInteger(params?.preview_tail_lines) ? params.preview_tail_lines : 25;
   const maxPreviewBytes = Number.isSafeInteger(params?.max_preview_bytes) ? params.max_preview_bytes : 4096;
 
-  const preview = compactOutput(
-    { text: rawText, is_error: isError, exit_code: exitCode },
-    {
-      max_lines: Math.max(10, headLines + tailLines + 10),
-      max_bytes: Math.max(256, maxPreviewBytes - 320),
-      head_lines: headLines,
-      tail_lines: tailLines,
-    },
-  );
-
-  const locationLabel = suggestedExternalPath ?? `<external-artifact-dir>/${relativeArtifactPath}`;
+  const locationLabel = suggestedExternalPath ?? relativeArtifactPath;
   const statusBits = [
     `lines=${originalLines}`,
     `bytes=${originalBytes}`,
@@ -138,7 +106,22 @@ export function storeAndReference(payload = {}, params = {}, context = {}) {
   if (exitCode !== null && exitCode !== undefined) statusBits.push(`exit_code=${exitCode}`);
   if (isError) statusBits.push('is_error=true');
 
-  const pointerHeader = `[output stored outside checkout at ${locationLabel} (${statusBits.join(', ')})]`;
+  const action = suggestedExternalPath ? 'output stored outside checkout at' : 'external storage requested for';
+  let pointerHeader = `[${action} ${locationLabel} (${statusBits.join(', ')})]`;
+  if (Buffer.byteLength(pointerHeader) > maxPreviewBytes) {
+    pointerHeader = `[${locationLabel}${exitCode === null ? '' : ` exit_code=${exitCode}`}]`;
+  }
+  const remaining = maxPreviewBytes - Buffer.byteLength(pointerHeader);
+  if (remaining < 0) throw new Error('store_and_reference refused: artifact path exceeds max_preview_bytes');
+  const preview = compactOutput(
+    { text: rawText, is_error: isError, exit_code: exitCode },
+    {
+      max_lines: Math.max(10, headLines + tailLines + 10),
+      max_bytes: Math.max(0, remaining - 1),
+      head_lines: headLines,
+      tail_lines: tailLines,
+    },
+  );
   const pointerText = preview.text ? `${pointerHeader}\n${preview.text}` : pointerHeader;
 
   return {
@@ -177,5 +160,13 @@ export const STORE_AND_REFERENCE_TRANSFORM = Object.freeze({
     max_preview_bytes: { type: 'integer', min: 256, max: 32768 },
     namespace: { type: 'string', maxLength: 64 },
   },
-  apply: storeAndReference,
+  apply(payload, params, context) {
+    const result = storeAndReference(payload, params, context);
+    // Adapters with a writer select the real filename at delivery. Supplying
+    // final text here would skip their write and publish an unusable pointer.
+    if (!result.storage_instruction.suggested_external_path && typeof context?.writeExternalArtifact === 'function') {
+      return { storage_instruction: result.storage_instruction };
+    }
+    return result;
+  },
 });

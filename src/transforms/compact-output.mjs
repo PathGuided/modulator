@@ -14,19 +14,11 @@ function splitLines(text) {
 }
 
 function truncateLineUtf8(line, maxBytes) {
-  if (Buffer.byteLength(line, 'utf8') <= maxBytes) return line;
-  const suffix = '…';
-  const suffixBytes = Buffer.byteLength(suffix, 'utf8');
-  if (maxBytes <= suffixBytes) return '';
-  let end = Math.min(line.length, maxBytes - suffixBytes);
-  while (end > 0 && Buffer.byteLength(line.slice(0, end), 'utf8') > maxBytes - suffixBytes) {
-    end -= 1;
-  }
-  if (end > 0) {
-    const code = line.charCodeAt(end - 1);
-    if (code >= 0xd800 && code <= 0xdbff) end -= 1;
-  }
-  return line.slice(0, end) + suffix;
+  if (Buffer.byteLength(line) <= maxBytes) return line;
+  const budget = maxBytes - Buffer.byteLength('…');
+  if (budget <= 0) return '';
+  const { read } = new TextEncoder().encodeInto(line, new Uint8Array(budget));
+  return line.slice(0, read) + '…';
 }
 
 /**
@@ -49,8 +41,8 @@ export function compactOutput(payload = {}, params = {}) {
         : typeof payload?.output_excerpt === 'string'
           ? payload.output_excerpt
           : '';
-  const isError = Boolean(payload?.is_error);
-  const exitCode = payload?.exit_code ?? null;
+  const isError = Boolean(payload?.is_error ?? payload?.isError);
+  const exitCode = payload?.exit_code ?? payload?.exitCode ?? null;
 
   const maxLines = Number.isSafeInteger(params?.max_lines) ? params.max_lines : 120;
   const maxBytes = Number.isSafeInteger(params?.max_bytes) ? params.max_bytes : 16384;
@@ -81,105 +73,53 @@ export function compactOutput(payload = {}, params = {}) {
     };
   }
 
-  const headCount = Math.min(headLines, originalLines);
-  const tailStart = Math.max(headCount, originalLines - tailLines);
-  const headIndices = new Set();
-  const tailIndices = new Set();
-  for (let i = 0; i < headCount; i++) headIndices.add(i);
-  for (let i = tailStart; i < originalLines; i++) tailIndices.add(i);
+  // One shared budget prevents either window or a byte fallback from
+  // displacing diagnostics or adding lines after the other limit was applied.
+  const status = exitCode === null ? '' : `; exit_code=${exitCode}`;
+  const header = `[compacted: ${originalLines} lines / ${originalBytes} bytes${status}${isError ? '; is_error=true' : ''}]`;
+  const marker = Buffer.byteLength(header) <= maxBytes ? header : '';
+  const kept = new Map();
+  let bytesLeft = maxBytes - Buffer.byteLength(marker);
+  let linesLeft = maxLines - (marker ? 1 : 0);
+  let omittedBytes = originalBytes;
+  let preservedErrors = 0;
 
-  // Preserve diagnostic/error lines from the middle section up to the remaining line budget.
-  const remainingLineBudget = Math.max(1, maxLines - headIndices.size - tailIndices.size - 2);
-  const middleErrorIndices = [];
-  for (let i = headCount; i < tailStart; i++) {
-    if (RE_ERROR_LINE.test(lines[i])) {
-      middleErrorIndices.push(i);
-    }
+  function keep(index, diagnostic) {
+    if (kept.has(index) || linesLeft <= 0 || bytesLeft <= 0) return;
+    const prefix = diagnostic ? `[L${index + 1}] ` : '';
+    const overhead = Buffer.byteLength(prefix) + (marker || kept.size ? 1 : 0);
+    const available = bytesLeft - overhead;
+    if (available < 0) return;
+    const line = lines[index];
+    const bounded = truncateLineUtf8(line, available);
+    if (!bounded && line) return;
+    const bytes = Buffer.byteLength(bounded);
+    kept.set(index, prefix + bounded);
+    linesLeft--;
+    bytesLeft -= overhead + bytes;
+    // Count source bytes only, excluding labels and the truncation marker.
+    omittedBytes -= bounded === line ? bytes : bytes - Buffer.byteLength('…');
+    if (index < originalLines - 1 || rawText.endsWith('\n')) omittedBytes--;
+    if (diagnostic) preservedErrors++;
   }
 
-  // Keep error lines deterministically (if more errors than budget, preserve first and last error clusters)
-  let keptMiddleErrors = middleErrorIndices;
-  if (middleErrorIndices.length > remainingLineBudget) {
-    const firstHalf = Math.ceil(remainingLineBudget / 2);
-    const secondHalf = remainingLineBudget - firstHalf;
-    keptMiddleErrors = [
-      ...middleErrorIndices.slice(0, firstHalf),
-      ...middleErrorIndices.slice(middleErrorIndices.length - secondHalf),
-    ];
-  }
-
-  const keptSet = new Set([...headIndices, ...keptMiddleErrors, ...tailIndices]);
-  const omittedIndices = [];
+  const diagnostics = [];
   for (let i = 0; i < originalLines; i++) {
-    if (!keptSet.has(i)) omittedIndices.push(i);
+    if (RE_ERROR_LINE.test(lines[i])) diagnostics.push(i);
   }
-  const omittedLines = omittedIndices.length;
-  const omittedBytes = omittedIndices.reduce((sum, idx) => sum + Buffer.byteLength(lines[idx], 'utf8') + 1, 0);
-
-  const sections = [];
-  for (let i = 0; i < headCount; i++) sections.push(lines[i]);
-
-  if (omittedLines > 0 || keptMiddleErrors.length > 0) {
-    const errorNote =
-      keptMiddleErrors.length > 0 ? `; ${keptMiddleErrors.length} error/diagnostic line(s) preserved` : '';
-    const exitNote = exitCode !== null && exitCode !== undefined ? `; exit_code=${exitCode}` : '';
-    sections.push(`... [${omittedLines} lines / ${omittedBytes} bytes omitted${errorNote}${exitNote}] ...`);
-    for (const idx of keptMiddleErrors) {
-      sections.push(`[L${idx + 1}] ${lines[idx]}`);
-    }
-    if (keptMiddleErrors.length > 0 && tailStart < originalLines) {
-      sections.push('... [tail] ...');
-    }
+  for (let lo = 0, hi = diagnostics.length - 1; lo <= hi && linesLeft && bytesLeft > 0; lo++, hi--) {
+    keep(diagnostics[lo], true);
+    if (hi !== lo) keep(diagnostics[hi], true);
+  }
+  const window = Math.min(originalLines, Math.max(headLines, tailLines));
+  for (let i = 0; i < window && linesLeft && bytesLeft > 0; i++) {
+    if (i < headLines) keep(i, false);
+    if (i < tailLines) keep(originalLines - 1 - i, false);
   }
 
-  for (let i = tailStart; i < originalLines; i++) sections.push(lines[i]);
-
-  // Enforce max_bytes while never dropping preserved error lines or exit status line.
-  let outText = sections.join('\n');
-  if (Buffer.byteLength(outText, 'utf8') > maxBytes) {
-    const prioritized = [];
-    const headerMarker = `[compacted: ${originalLines} lines / ${originalBytes} bytes -> bounded to <= ${maxBytes} bytes${
-      exitCode !== null && exitCode !== undefined ? `; exit_code=${exitCode}` : ''
-    }${isError ? '; is_error=true' : ''}]`;
-    prioritized.push(headerMarker);
-
-    const allErrorLines = [];
-    for (let i = 0; i < originalLines; i++) {
-      if (RE_ERROR_LINE.test(lines[i])) {
-        allErrorLines.push(`[L${i + 1}] ${lines[i]}`);
-      }
-    }
-
-    let usedBytes = Buffer.byteLength(headerMarker, 'utf8') + 1;
-    const errorReserve = Math.floor(maxBytes * 0.6);
-    const keptErrs = [];
-    for (const errLine of allErrorLines) {
-      const bounded = truncateLineUtf8(errLine, Math.max(128, Math.floor(errorReserve / 2)));
-      const b = Buffer.byteLength(bounded, 'utf8') + 1;
-      if (usedBytes + b > Math.min(maxBytes, errorReserve + Buffer.byteLength(headerMarker, 'utf8') + 1)) break;
-      keptErrs.push(bounded);
-      usedBytes += b;
-    }
-
-    const tailKept = [];
-    for (let i = originalLines - 1; i >= 0; i--) {
-      const bounded = truncateLineUtf8(lines[i], Math.max(128, maxBytes - usedBytes - 1));
-      if (!bounded) break;
-      const b = Buffer.byteLength(bounded, 'utf8') + 1;
-      if (usedBytes + b > maxBytes) break;
-      tailKept.unshift(bounded);
-      usedBytes += b;
-    }
-
-    if (keptErrs.length > 0) {
-      prioritized.push(...keptErrs);
-    }
-    if (tailKept.length > 0) {
-      prioritized.push(...tailKept);
-    }
-    outText = prioritized.join('\n');
-  }
-
+  const sections = [...kept.keys()].sort((a, b) => a - b).map((i) => kept.get(i));
+  if (marker) sections.unshift(marker);
+  const outText = sections.join('\n');
   const outputLines = splitLines(outText).length;
   const outputBytes = Buffer.byteLength(outText, 'utf8');
 
@@ -194,8 +134,8 @@ export function compactOutput(payload = {}, params = {}) {
     original_lines: originalLines,
     output_bytes: outputBytes,
     output_lines: outputLines,
-    preserved_error_lines: keptMiddleErrors.length,
-    omitted_lines: omittedLines,
+    preserved_error_lines: preservedErrors,
+    omitted_lines: originalLines - kept.size,
     omitted_bytes: omittedBytes,
   };
 }

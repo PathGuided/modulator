@@ -12,6 +12,8 @@ import {
   getLatestDiffSha256,
   hasMissingObservation,
   isCancelledOrTimedOut,
+  latestRunsForRevision,
+  latestRunStatus,
   matchesAnyGlob,
   unknownResult,
 } from './helpers.mjs';
@@ -24,36 +26,12 @@ function getCurrentElixirDigest(event, state) {
   return getLatestDiffSha256(event, state);
 }
 
-function classifyElixirRun(run, currentDigest) {
-  if (!run || typeof run !== 'object') return { status: 'ignore' };
-  if (typeof run.command !== 'string' || !run.command.trim()) return { status: 'ignore' };
-  if (RE_ELIXIR_NON_CHECK_CMD.test(run.command)) return { status: 'ignore' };
-
-  const target = typeof run.target === 'string' ? run.target.trim().toLowerCase() : '';
-  const hasTrustedTarget =
-    target.startsWith('elixir:compile') ||
-    target.startsWith('elixir:test') ||
-    target.startsWith('mix:compile') ||
-    target.startsWith('mix:test');
-
-  if (!hasTrustedTarget && !RE_ELIXIR_CHECK_CMD.test(run.command)) {
-    return { status: 'ignore' };
-  }
-
-  if (typeof run.revision_sha256 !== 'string' || !run.revision_sha256) {
-    return { status: 'unknown' };
-  }
-  if (run.revision_sha256 !== currentDigest) {
-    return { status: 'ignore' };
-  }
-
-  const key = target || run.command.trim().toLowerCase();
-  const passed =
-    run.passed === true &&
-    (run.exit_code === undefined || run.exit_code === null || run.exit_code === 0) &&
-    (!Array.isArray(run.failed_cases) || run.failed_cases.length === 0);
-
-  return { status: passed ? 'pass' : 'fail', key };
+function mixCheckKey(run) {
+  const command = run.command.trim();
+  if (RE_ELIXIR_NON_CHECK_CMD.test(command) || /[;&|\r\n`$<>]/.test(command)) return null;
+  const target = run.target?.trim();
+  if (target && /^(?:elixir|mix):(?:compile|test)(?::.+)?$/i.test(target)) return target;
+  return RE_ELIXIR_CHECK_CMD.test(command) ? command : null;
 }
 
 export const STACK_ELIXIR_DETECTORS = Object.freeze([
@@ -120,28 +98,15 @@ export const STACK_ELIXIR_DETECTORS = Object.freeze([
         if (facts.elixir_check_verified !== true) return detectorResult(false);
         const checkDigest = facts.elixir_check_digest;
         if (typeof checkDigest !== 'string' || !checkDigest) return unknownResult();
-        return detectorResult(checkDigest === currentDigest);
+        const checks = latestRunsForRevision(collectTestRuns(event), currentDigest, mixCheckKey);
+        if (checkDigest !== currentDigest) return detectorResult(false);
+        return checks.length ? latestRunStatus(checks) : detectorResult(true);
       }
 
       const runs = collectTestRuns(event, state);
       if (runs.length === 0) return unknownResult();
 
-      const latestByKey = new Map();
-      let sawUnknown = false;
-      for (const { run } of runs) {
-        const res = classifyElixirRun(run, currentDigest);
-        if (res.status === 'pass' || res.status === 'fail') {
-          latestByKey.set(res.key, res.status);
-        } else if (res.status === 'unknown') {
-          sawUnknown = true;
-        }
-      }
-
-      if (latestByKey.size > 0) {
-        return detectorResult([...latestByKey.values()].every((status) => status === 'pass'));
-      }
-
-      return sawUnknown ? unknownResult() : detectorResult(false);
+      return latestRunStatus(latestRunsForRevision(runs, currentDigest, mixCheckKey));
     },
   }),
 ]);

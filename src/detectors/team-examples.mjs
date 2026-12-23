@@ -12,6 +12,8 @@ import {
   getLatestDiffSha256,
   hasMissingObservation,
   isCancelledOrTimedOut,
+  latestRunsForRevision,
+  latestRunStatus,
   normalizePath,
   unknownResult,
 } from './helpers.mjs';
@@ -65,66 +67,30 @@ export const TEAM_EXAMPLE_DETECTORS = Object.freeze([
         return unknownResult();
       }
 
-      const runs = collectTestRuns(event, state);
-      if (runs.length === 0) {
-        return unknownResult();
+      const runs = collectTestRuns(event, state).filter(({ event: ev }) =>
+        origin?.seq == null || ev.seq > origin.seq);
+      if (!runs.length) return unknownResult();
+
+      const latest = latestRunsForRevision(runs, currentRevision, (run) =>
+        normalizePath(run.target) === targetMigration ? run.command.trim() : null);
+      if (!latest.length) {
+        return runs.some(({ run }) => !run.target?.trim()) ? unknownResult() : detectorResult(false);
       }
 
-      const facts = event?.observations?.facts ?? {};
-      const latestByKey = new Map();
-      let sawIncompleteEvidence = false;
-
-      for (const { run } of runs) {
-        if (!run || typeof run !== 'object') continue;
-
-        // Require explicit target field matching the edited migration (not command-string guessing).
-        if (typeof run.target !== 'string' || !run.target.trim()) {
-          sawIncompleteEvidence = true;
-          continue;
-        }
-        const normTarget = normalizePath(run.target);
-        if (normTarget !== targetMigration) {
-          continue;
-        }
-
-        // Require explicit revision digest matching the current revision.
-        if (typeof run.revision_sha256 !== 'string' || !run.revision_sha256) {
-          sawIncompleteEvidence = true;
-          continue;
-        }
-        if (run.revision_sha256 !== currentRevision) {
-          continue;
-        }
-
-        const key = `${normTarget}|${typeof run.command === 'string' ? run.command.trim().toLowerCase() : ''}`;
-
-        // A failing run on this migration & revision supersedes any earlier pass.
-        if (
-          run.passed !== true ||
-          (run.exit_code !== undefined && run.exit_code !== null && run.exit_code !== 0) ||
-          (Array.isArray(run.failed_cases) && run.failed_cases.length > 0)
-        ) {
-          latestByKey.set(key, 'fail');
-          continue;
-        }
-
-        // Require structured rollback evidence (passed_cases includes down/rollback/revert OR adapter rollback_check_verified fact).
-        const hasRollbackCase =
-          Array.isArray(run.passed_cases) && run.passed_cases.some((c) => typeof c === 'string' && RE_ROLLBACK_CASE.test(c));
-        const adapterVerified = facts.rollback_check_verified === true;
-
-        if (hasRollbackCase || adapterVerified) {
-          latestByKey.set(key, 'pass');
-        } else {
-          sawIncompleteEvidence = true;
+      const status = latestRunStatus(latest);
+      if (!status.matched) return status;
+      for (const { event: observed, run } of latest) {
+        // An event-wide flag cannot identify one of several runs. A named
+        // rollback case is self-contained even when the adapter batches runs.
+        const facts = observed.observations.facts;
+        const soleRun = observed.observations.test_runs.length === 1;
+        const boundFlag = soleRun && facts?.rollback_check_verified === true &&
+          (!facts.migration_path || normalizePath(facts.migration_path) === targetMigration);
+        if (boundFlag || run.passed_cases?.some((name) => RE_ROLLBACK_CASE.test(name))) {
+          return detectorResult(true);
         }
       }
-
-      if (latestByKey.size > 0) {
-        return detectorResult([...latestByKey.values()].every((status) => status === 'pass'));
-      }
-
-      return sawIncompleteEvidence ? unknownResult() : detectorResult(false);
+      return unknownResult();
     },
   }),
 ]);

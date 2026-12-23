@@ -1,6 +1,7 @@
 // Pure, deterministic helper utilities for Pi Modulator v2 detectors.
 // Zero external dependencies; never touches filesystem, git, clock, network, or models.
 
+import { posix } from 'node:path';
 import { globMatch } from '../contracts/patterns.mjs';
 
 export const LOOKUP_TOOLS = new Set(['read', 'grep', 'find', 'ls']);
@@ -23,7 +24,7 @@ export const RE_TEST_FILE =
   /(?:^|\/)(?:tests?|__tests__|spec|specs)\/|(?:^|\/)[^/]+(?:\.test|\.spec|_test|_spec)\.[^./]+$/i;
 
 export const RE_NON_CHECK_TS_CMD =
-  /(?:^|\s)(?:--help|-h|--version|-v|--showConfig|--listFilesOnly|--transpileOnly|--noCheck)(?:\s|$)|\b(?:tsx|esbuild|swc)\b|\bts-node\b[^\n]*--transpile-only\b|\bnode\b[^\n]*--experimental-strip-types\b/;
+  /(?:^|\s)(?:--help|-h|--version|-v|--showConfig|--listFilesOnly|--transpileOnly|--noCheck|--init|--dry|--clean)(?=[\s=;&|]|$)|\b(?:tsx|esbuild|swc)\b|\bts-node\b[^\n]*--transpile-only\b|\bnode\b[^\n]*--experimental-strip-types\b/i;
 
 export const RE_TS_COMPILER_CMD =
   /(?:^|[;&|]\s*)(?:npx\s+|pnpm\s+(?:exec\s+)?|yarn\s+|bunx\s+|(?:\S*\/)?)?(?:tsc|vue-tsc)\b/;
@@ -32,7 +33,7 @@ export const RE_ELIXIR_NON_CHECK_CMD =
   /(?:^|\s)(?:--help|-h|--version|-v)(?:\s|$)|\bmix\s+help\b/;
 
 export const RE_ELIXIR_CHECK_CMD =
-  /(?:^|[;&|]\s*)(?:MIX_ENV=\w+\s+)*mix\s+(?:compile|test)\b/;
+  /^(?:MIX_ENV=\w+[ \t]+)?mix[ \t]+(?:compile|test)(?:[ \t]+[\w./:=@+-]+)*$/;
 
 export const RE_EXECUTION_CMD =
   /(?:^|[;&|]\s*)(?:[A-Z_][A-Z0-9_]*=\S+\s+)*(?:(?:\S*\/)?(?:node|npm|pnpm|yarn|bun|npx|tsx|tsc|vitest|jest|mocha|ava|tap|mix|elixir|iex|pytest|python3?|ruby|bundle|rspec|cargo|go|make|ctest|psql|initdb|pg_ctl|sqlite3|curl|sh|bash|zsh)\b|\.\/[^\s;&|]+)/;
@@ -63,14 +64,10 @@ export const ELIXIR_INPUT_GLOBS = Object.freeze([
  */
 export function normalizePath(value) {
   if (typeof value !== 'string') return '';
-  let p = value.trim().replace(/\\/g, '/').replace(/\/{2,}/g, '/');
-  while (p.startsWith('./')) {
-    p = p.slice(2);
-  }
-  if (p.length > 1 && p.endsWith('/')) {
-    p = p.slice(0, -1);
-  }
-  return p;
+  const path = value.trim().replace(/\\/g, '/');
+  if (!path) return '';
+  const normalized = posix.normalize(path);
+  return normalized.length > 1 ? normalized.replace(/\/$/, '') : normalized;
 }
 
 /**
@@ -214,6 +211,7 @@ export function extractOrigin(state, paramsOrOrigin) {
 export function getHistoryEvents(state) {
   if (Array.isArray(state?.history)) return state.history;
   if (Array.isArray(state?.events)) return state.events;
+  if (Array.isArray(state?.recentEvents)) return state.recentEvents;
   return [];
 }
 
@@ -226,12 +224,16 @@ export function getHistoryEvents(state) {
 export function getEventsIncludingCurrent(event, state) {
   const history = getHistoryEvents(state);
   if (!event || typeof event !== 'object') return history;
-  const already = history.some(
-    (item) =>
-      item === event ||
-      (item && typeof item.seq === 'number' && typeof event.seq === 'number' && item.seq === event.seq),
-  );
-  return already ? history : [...history, event];
+  // The engine may already include a summary of this event without its observations.
+  const earlier = history.filter((item) =>
+    item !== event && (typeof event.seq !== 'number' || typeof item?.seq !== 'number' || item.seq < event.seq));
+  return [...earlier, event];
+}
+
+function invalidatesGitSnapshot(event) {
+  return hasMissingObservation(event, ['git']) ||
+    (event?.type === 'tool_result' && event.is_error === false &&
+      (EDIT_TOOLS.has(event.tool) || (SHELL_TOOLS.has(event.tool) && RE_SHELL_REWRITE.test(event.command ?? ''))));
 }
 
 /**
@@ -243,26 +245,26 @@ export function getEventsIncludingCurrent(event, state) {
  * @returns {string | null}
  */
 export function getLatestDiffSha256(event, state) {
+  if (hasMissingObservation(event, ['git'])) return null;
   if (typeof event?.observations?.git?.diff_sha256 === 'string' && event.observations.git.diff_sha256.length > 0) {
     return event.observations.git.diff_sha256;
   }
-  if (typeof state?.currentDiffSha256 === 'string' && state.currentDiffSha256.length > 0) {
-    return state.currentDiffSha256;
-  }
+  if (invalidatesGitSnapshot(event)) return null;
+  // An explicit null means the engine invalidated the snapshot (for example
+  // on a HEAD change). Do not resurrect an older digest from history.
+  if (state?.currentDiffSha256 === null) return null;
   const history = getHistoryEvents(state);
   for (let i = history.length - 1; i >= 0; i--) {
     const ev = history[i];
-    if (!ev || typeof ev !== 'object') continue;
-    const sha = ev.observations?.git?.diff_sha256;
+    if (!ev || ev.seq >= event?.seq) continue;
+    if (hasMissingObservation(ev, ['git'])) return null;
+    const sha = ev.observations?.git?.diff_sha256 ?? ev.diff_sha256;
     if (typeof sha === 'string' && sha.length > 0) {
-      return sha;
+      return state?.currentDiffSha256 ?? sha;
     }
-    // If an edit happened after the previous git digest without recording a new digest, do not reuse the stale digest.
-    if (ev.type === 'tool_result' && EDIT_TOOLS.has(ev.tool) && ev.is_error === false) {
-      return null;
-    }
+    if (invalidatesGitSnapshot(ev)) return null;
   }
-  return null;
+  return state?.currentDiffSha256 ?? state?.lastDiffSha256 ?? null;
 }
 
 /**
@@ -297,7 +299,7 @@ export function isLookupEvent(event) {
  * @returns {boolean}
  */
 export function isExecutionEvent(event) {
-  if (!event || typeof event !== 'object' || isCancelledOrTimedOut(event)) return false;
+  if (event?.type !== 'tool_result' || isCancelledOrTimedOut(event)) return false;
   const runs = event.observations?.test_runs;
   if (Array.isArray(runs) && runs.some((tr) => tr && typeof tr.passed === 'boolean' && tr.exit_code !== null)) {
     return true;
@@ -305,7 +307,6 @@ export function isExecutionEvent(event) {
   if (SHELL_TOOLS.has(event.tool) && typeof event.command === 'string') {
     const cmd = event.command.trim();
     if (!cmd) return false;
-    if (RE_SHELL_LOOKUP.test(cmd) && !RE_SHELL_REWRITE.test(cmd)) return false;
     return RE_EXECUTION_CMD.test(cmd);
   }
   return false;
@@ -439,7 +440,7 @@ export function collectTestRuns(event, state) {
   const events = getEventsIncludingCurrent(event, state);
   const out = [];
   for (const ev of events) {
-    if (!ev || isCancelledOrTimedOut(ev)) continue;
+    if (!['tool_result', 'finish'].includes(ev?.type) || isCancelledOrTimedOut(ev)) continue;
     const runs = ev.observations?.test_runs;
     if (!Array.isArray(runs)) continue;
     for (const run of runs) {
@@ -451,6 +452,32 @@ export function collectTestRuns(event, state) {
   return out;
 }
 
+export function testRunPassed(run) {
+  return run.passed === true && (run.exit_code == null || run.exit_code === 0) &&
+    !run.failed_cases?.length;
+}
+
+// A rerun with an unknown revision must supersede a previous pass for the same
+// check. Callers decide how to report incomplete evidence after selecting it.
+export function latestRunsForRevision(runs, revision, keyFor) {
+  const latest = new Map();
+  for (const entry of runs) {
+    const { run } = entry;
+    if (run.revision_sha256 && run.revision_sha256 !== revision) continue;
+    const key = keyFor(run);
+    if (key) latest.set(key, entry);
+  }
+  return [...latest.values()];
+}
+
+// Use after selecting the relevant runs. A known failure is conclusive even
+// when another check lacks a revision.
+export function latestRunStatus(latest) {
+  if (latest.some(({ run }) => run.revision_sha256 && !testRunPassed(run))) return detectorResult(false);
+  if (latest.some(({ run }) => !run.revision_sha256)) return unknownResult();
+  return detectorResult(latest.length > 0);
+}
+
 /**
  * Collect changed + untracked files from current event git observation or state.
  * Returns `null` if git file list is unavailable.
@@ -459,6 +486,7 @@ export function collectTestRuns(event, state) {
  * @returns {string[] | null}
  */
 export function getChangedFiles(event, state) {
+  if (hasMissingObservation(event, ['git'])) return null;
   const git = event?.observations?.git;
   if (git && (Array.isArray(git.changed_files) || Array.isArray(git.untracked_files))) {
     const combined = new Set();
@@ -466,12 +494,14 @@ export function getChangedFiles(event, state) {
     for (const f of git.untracked_files ?? []) combined.add(normalizePath(f));
     return [...combined].filter(Boolean).sort();
   }
+  if (invalidatesGitSnapshot(event)) return null;
   if (Array.isArray(state?.changedFiles)) {
     return state.changedFiles.map(normalizePath).filter(Boolean).sort();
   }
   // Fall back to latest git observation in history
   const history = getHistoryEvents(state);
   for (let i = history.length - 1; i >= 0; i--) {
+    if (history[i]?.seq >= event?.seq) continue;
     const hg = history[i]?.observations?.git;
     if (hg && (Array.isArray(hg.changed_files) || Array.isArray(hg.untracked_files))) {
       const combined = new Set();
@@ -479,6 +509,7 @@ export function getChangedFiles(event, state) {
       for (const f of hg.untracked_files ?? []) combined.add(normalizePath(f));
       return [...combined].filter(Boolean).sort();
     }
+    if (invalidatesGitSnapshot(history[i])) return null;
   }
   return null;
 }

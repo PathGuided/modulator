@@ -23,6 +23,11 @@ function isValidReviewVerdict(verdict) {
   return verdict === 'pass' || verdict === 'needs-fix';
 }
 
+function outsideDiff(path, changedSet) {
+  const p = normalizePath(path);
+  return Boolean(p) && !/^(?:\/|[A-Za-z]:|(?:\.{1,2}|~|\.git)(?:\/|$))/.test(p) && !changedSet.has(p);
+}
+
 export const UNIVERSAL_REVIEW_DETECTORS = Object.freeze([
   Object.freeze({
     name: 'calls_made',
@@ -66,18 +71,12 @@ export const UNIVERSAL_REVIEW_DETECTORS = Object.freeze([
       for (const ev of eventsToCheck) {
         if (!ev || isCancelledOrTimedOut(ev)) continue;
         if (ev.type === 'tool_result' && ev.tool === 'read' && ev.is_error === false) {
-          const readPath = normalizePath(ev.path ?? '');
-          if (readPath && !readPath.startsWith('.git/') && !changedSet.has(readPath)) {
-            return detectorResult(true);
-          }
+          if (outsideDiff(ev.path, changedSet)) return detectorResult(true);
         }
         const excerpts = ev.observations?.file_excerpts;
         if (Array.isArray(excerpts)) {
           for (const ex of excerpts) {
-            const p = normalizePath(ex?.path ?? '');
-            if (p && !p.startsWith('.git/') && !changedSet.has(p)) {
-              return detectorResult(true);
-            }
+            if (outsideDiff(ex?.path, changedSet)) return detectorResult(true);
           }
         }
       }
@@ -142,7 +141,7 @@ export const UNIVERSAL_REVIEW_DETECTORS = Object.freeze([
       if (typeof state?.executed === 'boolean') {
         return detectorResult(state.executed);
       }
-      const hasExec = history
+      const hasExec = getEventsIncludingCurrent(event, state)
         .filter((e) => e && (!event?.phase || e.phase === event.phase))
         .some((e) => isExecutionEvent(e));
       return detectorResult(hasExec);
@@ -224,6 +223,7 @@ export const UNIVERSAL_REVIEW_DETECTORS = Object.freeze([
       const findings = event?.review_result?.findings;
       if (!Array.isArray(findings)) return unknownResult();
 
+      if ((event.review_result?.verdict ?? event.verdict) !== 'pass') return detectorResult(false);
       const hasBlocking = findings.some((f) => f?.severity === 'blocking');
       if (hasBlocking) return detectorResult(false);
 

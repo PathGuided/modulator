@@ -48,7 +48,7 @@ function normalizePathField(value, options) {
   }
   if (options.stripLeadingDotSlash && next.startsWith('./') && next.length > 2) {
     let stripped = next;
-    while (stripped.startsWith('./') && stripped.length > 2) {
+    while (stripped.startsWith('./') && !stripped.startsWith('.//') && stripped.length > 2) {
       stripped = stripped.slice(2);
     }
     if (stripped !== next) {
@@ -92,7 +92,7 @@ export function normalizeToolInput(payload = {}, params = {}) {
         : {};
 
   const before = structuredClone(rawInput);
-  const after = structuredClone(rawInput);
+  let after = structuredClone(rawInput);
 
   const options = {
     trimWhitespace: params?.trim_whitespace !== false,
@@ -152,14 +152,14 @@ export function normalizeToolInput(payload = {}, params = {}) {
     after.limit = options.maxReadLimit;
   }
 
+  if (rejectedFields.length) {
+    after = structuredClone(before);
+    changes.length = 0;
+  }
   const changed = changes.length > 0;
   const beforeSha = sha256Canonical(before);
   const afterSha = sha256Canonical(after);
-  const summary = changed
-    ? `Normalized ${changes.map((c) => `${c.field} (${c.reason})`).join('; ')}`
-    : rejectedFields.length > 0
-      ? `Skipped unsafe input rewrite (${rejectedFields.map((r) => `${r.field}:${r.reason}`).join('; ')})`
-      : 'No input normalization changes needed';
+  const summary = `Normalized ${changes.map((c) => `${c.field} (${c.reason})`).join('; ')}`;
 
   return {
     changed,
@@ -207,11 +207,13 @@ export function widenSmallRead(payload = {}, params = {}, context = {}) {
         : null;
 
   const changes = [];
+  const tool = context?.event?.tool ?? payload?.tool ?? rawInput.tool;
   if (
+    (tool == null || tool === 'read') &&
     knownFileLines !== null &&
     knownFileLines > 0 &&
     knownFileLines <= maxFileLines &&
-    typeof after.limit === 'number' &&
+    Number.isSafeInteger(after.limit) && after.limit > 0 &&
     after.limit < knownFileLines
   ) {
     if (typeof after.offset === 'number' && after.offset > 1) {
@@ -244,6 +246,17 @@ export function widenSmallRead(payload = {}, params = {}, context = {}) {
   };
 }
 
+// A tool-call adapter approves and records the rewritten arguments itself.
+// Direct transform callers receive the full rewrite record.
+function applyInputTransform(transform) {
+  return (payload, params, context) => {
+    if (context?.event?.type !== 'tool_call') return transform(payload, params, context);
+    const result = transform({ input: payload }, params, context);
+    if (result.rejected_fields?.length) throw new Error('Unsafe tool input path');
+    return result.after;
+  };
+}
+
 export const NORMALIZE_TOOL_INPUT_TRANSFORM = Object.freeze({
   name: 'normalize_tool_input',
   description:
@@ -257,7 +270,7 @@ export const NORMALIZE_TOOL_INPUT_TRANSFORM = Object.freeze({
     reject_parent_traversal: { type: 'boolean' },
     max_read_limit: { type: 'integer', min: 1, max: 100000 },
   },
-  apply: normalizeToolInput,
+  apply: applyInputTransform(normalizeToolInput),
 });
 
 export const WIDEN_SMALL_READ_TRANSFORM = Object.freeze({
@@ -268,5 +281,5 @@ export const WIDEN_SMALL_READ_TRANSFORM = Object.freeze({
   params: {
     max_file_lines: { type: 'integer', min: 50, max: 10000 },
   },
-  apply: widenSmallRead,
+  apply: applyInputTransform(widenSmallRead),
 });

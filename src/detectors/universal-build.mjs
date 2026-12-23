@@ -24,7 +24,10 @@ import {
   hasMissingObservation,
   isCancelledOrTimedOut,
   isLookupEvent,
+  latestRunsForRevision,
+  latestRunStatus,
   normalizePath,
+  testRunPassed,
   unknownResult,
 } from './helpers.mjs';
 
@@ -54,8 +57,7 @@ function extractCurrentExcerptFact(event) {
   }
   if (Array.isArray(obs?.file_excerpts) && obs.file_excerpts.length > 0) {
     const targetPath = normalizePath(event?.path ?? '');
-    const match =
-      obs.file_excerpts.find((ex) => targetPath && normalizePath(ex.path) === targetPath) ?? obs.file_excerpts[0];
+    const match = obs.file_excerpts.find((ex) => targetPath && normalizePath(ex.path) === targetPath);
     if (typeof match?.content === 'string' && match.content.length > 0) {
       return match.content;
     }
@@ -197,7 +199,7 @@ export const UNIVERSAL_BUILD_DETECTORS = Object.freeze([
         if (!eventPath) return unknownResult();
         return detectorResult(eventPath === originPath);
       }
-      return eventPath ? detectorResult(true) : unknownResult();
+      return unknownResult();
     },
   }),
 
@@ -300,7 +302,7 @@ export const UNIVERSAL_BUILD_DETECTORS = Object.freeze([
       const history = getHistoryEvents(state);
       if (history.length > 0 && typeof event?.turn === 'number') {
         const sameTurn = getEventsIncludingCurrent(event, state).filter(
-          (e) => e && e.type === event.type && e.turn === event.turn,
+          (e) => e && e.type === event.type && e.turn === event.turn && e.phase === event.phase,
         );
         return detectorResult(sameTurn.length >= minCalls);
       }
@@ -388,10 +390,9 @@ export const UNIVERSAL_BUILD_DETECTORS = Object.freeze([
       }
 
       const targetPath = normalizePath(event?.path ?? '');
-      const candidates = targetPath
-        ? excerpts.filter((ex) => normalizePath(ex?.path) === targetPath)
-        : excerpts;
-      const pool = candidates.length > 0 ? candidates : excerpts;
+      if (!targetPath) return unknownResult();
+      const pool = excerpts.filter((ex) => normalizePath(ex?.path) === targetPath);
+      if (!pool.length) return unknownResult();
 
       const failed = pool.find((ex) => ex && ex.parse_ok === false);
       if (failed) {
@@ -429,9 +430,8 @@ export const UNIVERSAL_BUILD_DETECTORS = Object.freeze([
 
       const origin = extractOrigin(state, paramsOrOrigin);
       const targetPath = normalizePath(origin?.path ?? event?.path ?? '');
-      const match = targetPath
-        ? excerpts.find((ex) => normalizePath(ex?.path) === targetPath)
-        : excerpts[0];
+      if (!targetPath) return unknownResult();
+      const match = excerpts.find((ex) => normalizePath(ex?.path) === targetPath);
 
       if (!match || typeof match.parse_ok !== 'boolean') {
         return unknownResult();
@@ -476,7 +476,7 @@ export const UNIVERSAL_BUILD_DETECTORS = Object.freeze([
             caseFailCounts.set(c, (caseFailCounts.get(c) ?? 0) + 1);
           }
         }
-        if (run.passed === true && (run.failed_cases ?? []).length === 0) {
+        if (testRunPassed(run)) {
           seenPassedCommands.add(run.command);
           cmdFailCounts.set(run.command, 0);
         } else if (run.passed === false && seenPassedCommands.has(run.command) && (run.failed_cases ?? []).length === 0) {
@@ -515,45 +515,23 @@ export const UNIVERSAL_BUILD_DETECTORS = Object.freeze([
       if (hasMissingObservation(event, ['test_runs'])) return unknownResult();
 
       const currentRev = getLatestDiffSha256(event, state);
-      const runs =
-        event?.type === 'tool_result'
-          ? (event.observations?.test_runs ?? []).map((run) => ({ event, run }))
-          : collectTestRuns(event, state);
-
+      if (!currentRev) return unknownResult();
+      const origin = extractOrigin(state, paramsOrOrigin);
+      const runs = collectTestRuns(event, state).filter(({ event: ev }) =>
+        origin?.seq == null || ev.seq > origin.seq);
       if (runs.length === 0) return unknownResult();
 
-      let relevant = runs;
-      if (currentRev) {
-        const withRev = runs.filter(({ run }) => typeof run.revision_sha256 === 'string' && run.revision_sha256.length > 0);
-        if (withRev.length === 0) return unknownResult();
-        relevant = withRev.filter(({ run }) => run.revision_sha256 === currentRev);
-        if (relevant.length === 0) return detectorResult(false);
-      }
-
-      // Check latest status per command in relevant runs
-      const latestByCmd = new Map();
-      for (const { run } of relevant) {
-        latestByCmd.set(run.command, run);
-      }
-
-      const latestRuns = [...latestByCmd.values()];
-      if (latestRuns.length === 0) return unknownResult();
-
-      const allPassing = latestRuns.every(
-        (run) =>
-          run.passed === true &&
-          (run.exit_code === undefined || run.exit_code === null || run.exit_code === 0) &&
-          (run.failed_cases ?? []).length === 0,
-      );
-      if (!allPassing) return detectorResult(false);
-
-      const origin = extractOrigin(state, paramsOrOrigin);
+      const latest = latestRunsForRevision(runs, currentRev, (run) =>
+        JSON.stringify([run.command, run.target]));
+      const status = latestRunStatus(latest);
+      if (!status.matched) return status;
       if (Array.isArray(origin?.regressed_cases) && origin.regressed_cases.length > 0) {
-        const passedCases = new Set(latestRuns.flatMap((r) => r.passed_cases ?? []));
-        if (passedCases.size > 0) {
-          const allRecovered = origin.regressed_cases.every((c) => passedCases.has(c));
-          if (!allRecovered) return detectorResult(false);
-        }
+        const passedCases = new Set(latest.flatMap(({ run }) => run.passed_cases ?? []));
+        if (passedCases.size === 0) return unknownResult();
+        return detectorResult(origin.regressed_cases.every((c) => passedCases.has(c)));
+      }
+      if (origin?.command && !latest.some(({ run }) => run.command === origin.command)) {
+        return detectorResult(false);
       }
       return detectorResult(true);
     },
@@ -602,22 +580,15 @@ export const UNIVERSAL_BUILD_DETECTORS = Object.freeze([
     run: (event, _state, paramsOrOrigin) => {
       if (isCancelledOrTimedOut(event)) return unknownResult();
       const runs = event?.observations?.test_runs;
-      const hasPass =
-        Array.isArray(runs) &&
-        runs.some(
-          (r) =>
-            r &&
-            r.passed === true &&
-            (r.exit_code === undefined || r.exit_code === null || r.exit_code === 0) &&
-            (r.failed_cases ?? []).length === 0,
-        );
-      if (!hasPass) return detectorResult(false);
+      if (!runs?.some(testRunPassed)) return detectorResult(false);
 
       if (hasMissingObservation(event, ['git'])) return unknownResult();
       const git = event?.observations?.git;
       if (!git || typeof git.diff_lines !== 'number' || typeof git.diff_sha256 !== 'string' || !git.diff_sha256) {
         return unknownResult();
       }
+      if (!runs.some((run) => testRunPassed(run) &&
+        (!run.revision_sha256 || run.revision_sha256 === git.diff_sha256))) return detectorResult(false);
       const minLines = extractParams(paramsOrOrigin).min_lines ?? 40;
       return detectorResult(git.diff_lines >= minLines && git.diff_read_sha256 !== git.diff_sha256);
     },
@@ -671,7 +642,8 @@ export const UNIVERSAL_BUILD_DETECTORS = Object.freeze([
       const alreadyReviewed = history.some(
         (ev) =>
           ev &&
-          ev.type === 'finish' &&
+          ev.type === 'finish' && ev.seq < event.seq &&
+          !isCancelledOrTimedOut(ev) &&
           ev.observations?.git?.diff_sha256 === git.diff_sha256 &&
           (ev.review_result?.verdict === 'pass' || ev.review_result?.verdict === 'needs-fix'),
       );
@@ -722,9 +694,7 @@ export const UNIVERSAL_BUILD_DETECTORS = Object.freeze([
           : (Array.isArray(changed) && changed.length > 0) ||
             history.some((e) => e && e.type === 'tool_result' && EDIT_TOOLS.has(e.tool) && e.is_error === false);
 
-      const hasGreenTest = collectTestRuns(event, state).some(
-        ({ run }) => run.passed === true && (run.failed_cases ?? []).length === 0,
-      );
+      const hasGreenTest = collectTestRuns(event, state).some(({ run }) => testRunPassed(run));
 
       if (hasEdits && hasGreenTest) {
         return detectorResult(false);
@@ -749,15 +719,11 @@ export const UNIVERSAL_BUILD_DETECTORS = Object.freeze([
             ? event.input.path.trim()
             : '';
       if (!rawPath) return detectorResult(false);
-      const norm = rawPath.replace(/\\/g, '/');
-      const isBroad =
-        norm === '/' ||
-        norm === '~' ||
-        norm.startsWith('~/') ||
-        norm === '..' ||
-        norm.startsWith('../') ||
-        norm.includes('/../');
-      return detectorResult(isBroad);
+      const norm = normalizePath(rawPath);
+      return detectorResult(
+        norm === '/' || /^[a-z]:$/i.test(norm) || norm === '~' || norm.startsWith('~/') ||
+        rawPath.split(/[\\/]/).includes('..'),
+      );
     },
   }),
 ]);

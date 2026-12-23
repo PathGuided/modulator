@@ -1,7 +1,8 @@
 // Stack TypeScript-on-Node detectors for Pi Modulator v2.
-// Implements the exact contract in docs/evaluation/typescript-node-stack-eval.md.
+// Evidence requirements are described in docs/evaluation/typescript-node-stack-eval.md.
 // Pure, deterministic, zero external deps, zero live I/O/git/clock/network/model calls.
 
+import { posix } from 'node:path';
 import {
   EDIT_TOOLS,
   RE_NON_CHECK_TS_CMD,
@@ -15,7 +16,10 @@ import {
   getLatestDiffSha256,
   hasMissingObservation,
   isCancelledOrTimedOut,
+  latestRunsForRevision,
+  latestRunStatus,
   matchesAnyGlob,
+  testRunPassed,
   unknownResult,
 } from './helpers.mjs';
 
@@ -24,47 +28,45 @@ const RE_RELATIVE_SPECIFIER = /['"`](\.\.?\/[^'"`\s]+)['"`]/;
 const RE_BARE_PACKAGE_ERR =
   /Cannot find package ['"`]([^./'"`\s][^'"`\s]*)['"`]|Cannot find module ['"`]([^./'"`\s/][^'"`\s]*)['"`]/;
 
-function classifyTsTypecheckRun(run, currentDigest, acceptedCommands) {
-  if (!run || typeof run !== 'object') return { status: 'ignore' };
-  if (typeof run.command !== 'string' || !run.command.trim()) return { status: 'ignore' };
+const RE_COMPILER_TARGET = /^(?:(?:ts|typescript):typecheck(?::.+)?|tsconfig(?:[.:/].+)?)$/i;
 
-  // Explicitly exclude help, version, config dumps, and emit-only / strip-types shortcuts.
-  if (RE_NON_CHECK_TS_CMD.test(run.command)) {
-    return { status: 'ignore' };
+function compilerEvidence(facts, command, digest, current, accepted) {
+  if (facts.ts_typecheck_verified === false || facts.ts_typecheck_covers_changed_projects === false) {
+    return detectorResult(false);
+  }
+  if (typeof command === 'string' && RE_NON_CHECK_TS_CMD.test(command)) return detectorResult(false);
+  if (accepted != null) {
+    if (!Array.isArray(accepted)) return unknownResult();
+    if (typeof command !== 'string') return unknownResult();
+    if (!accepted.includes(command.trim())) return detectorResult(false);
   }
 
-  const hasAcceptedList = Array.isArray(acceptedCommands) && acceptedCommands.length > 0;
-  const inAcceptedList = hasAcceptedList && acceptedCommands.includes(run.command.trim());
-  const targetStr = typeof run.target === 'string' ? run.target.trim().toLowerCase() : '';
-  const hasTrustedTarget =
-    targetStr.startsWith('ts:typecheck') ||
-    targetStr.startsWith('typescript:typecheck') ||
-    targetStr.startsWith('tsconfig');
-
-  // A generic shell or package script exiting zero cannot prove the compiler succeeded
-  // unless it matches a frozen accepted command OR carries trusted adapter compiler target evidence.
-  if (!inAcceptedList && !hasTrustedTarget) {
-    if (RE_TS_COMPILER_CMD.test(run.command) || /\btypecheck\b/i.test(run.command)) {
-      return { status: 'unknown' };
-    }
-    return { status: 'ignore' };
+  const snapshots = [digest, facts.ts_typecheck_start_digest, facts.ts_typecheck_end_digest];
+  if (snapshots.some((value) => value && value !== current)) return detectorResult(false);
+  if (snapshots.some((value) => !value) || facts.ts_typecheck_covers_changed_projects !== true) {
+    return unknownResult();
   }
+  return detectorResult(true);
+}
 
-  // Revision digest must be present and equal to the current input digest.
-  if (typeof run.revision_sha256 !== 'string' || !run.revision_sha256) {
-    return { status: 'unknown' };
+function compilerCheckKey(run, accepted) {
+  if (RE_NON_CHECK_TS_CMD.test(run.command)) return null;
+  const target = run.target?.trim();
+  if (target && RE_COMPILER_TARGET.test(target)) return target;
+  const possibleCheck = RE_TS_COMPILER_CMD.test(run.command) || /\btypecheck\b/i.test(run.command) ||
+    (Array.isArray(accepted) && accepted.includes(run.command.trim()));
+  return possibleCheck ? run.command : null;
+}
+
+function matchesImport(diagnostic, specifier) {
+  const quoted = diagnostic.match(RE_RELATIVE_SPECIFIER)?.[1];
+  if (quoted) {
+    // The compiler often quotes the suggested emitted filename.
+    return quoted === specifier || quoted.replace(/\.[mc]?js$/, '') === specifier;
   }
-  if (run.revision_sha256 !== currentDigest) {
-    return { status: 'ignore' };
-  }
-
-  const key = targetStr || run.command.trim().toLowerCase();
-  const passed =
-    run.passed === true &&
-    (run.exit_code === undefined || run.exit_code === null || run.exit_code === 0) &&
-    (!Array.isArray(run.failed_cases) || run.failed_cases.length === 0);
-
-  return { status: passed ? 'pass' : 'fail', key };
+  // Node reports the absolute resolved filename instead of the import text.
+  const missing = diagnostic.match(/Cannot find module ['"]([^'"]+)['"] imported from (\/.+)$/);
+  return Boolean(missing && posix.join(posix.dirname(missing[2]), specifier) === missing[1]);
 }
 
 function getCurrentTsDigest(event, state) {
@@ -137,62 +139,45 @@ export const STACK_TYPESCRIPT_DETECTORS = Object.freeze([
       }
 
       const facts = event?.observations?.facts ?? {};
-      const currentDigest = getCurrentTsDigest(event, state);
-      if (!currentDigest) return unknownResult();
-
-      // Explicit rejection if compiler check did not cover changed projects
-      if (facts.ts_typecheck_covers_changed_projects === false) {
-        return detectorResult(false);
-      }
-
-      // Check structured adapter-verified compiler facts
+      const current = getCurrentTsDigest(event, state);
+      if (!current) return unknownResult();
+      if (facts.ts_typecheck_covers_changed_projects === false) return detectorResult(false);
+      const accepted = state?.tsAcceptedTypecheckCommands ?? facts.ts_accepted_typecheck_commands;
+      const hasInputDigest = typeof facts.ts_input_digest === 'string' && facts.ts_input_digest.length > 0;
+      const keyFor = (run) => compilerCheckKey(run, accepted);
       if (Object.hasOwn(facts, 'ts_typecheck_verified')) {
-        if (facts.ts_typecheck_verified !== true) {
-          return detectorResult(false);
+        if (facts.ts_typecheck_verified !== true) return detectorResult(false);
+        const checks = latestRunsForRevision(collectTestRuns(event), current, keyFor);
+        if (checks.length) {
+          const status = latestRunStatus(checks);
+          if (!status.matched) return status;
         }
-        const checkDigest = facts.ts_typecheck_digest;
-        if (typeof checkDigest !== 'string' || !checkDigest) {
-          return unknownResult();
-        }
-        // Require identical input digest at start, completion, and decision time when provided
-        const startDigest = facts.ts_typecheck_start_digest ?? checkDigest;
-        const endDigest = facts.ts_typecheck_end_digest ?? checkDigest;
-        if (startDigest !== currentDigest || endDigest !== currentDigest || checkDigest !== currentDigest) {
-          return detectorResult(false);
-        }
-        if (typeof facts.ts_typecheck_command === 'string' && RE_NON_CHECK_TS_CMD.test(facts.ts_typecheck_command)) {
-          return detectorResult(false);
-        }
-        return detectorResult(true);
+        const result = compilerEvidence(facts, facts.ts_typecheck_command, facts.ts_typecheck_digest, current, accepted);
+        if (!result.matched) return result;
+        return hasInputDigest ? result : unknownResult();
       }
 
-      // Otherwise check trusted test_runs observations (never naive command prefixes)
-      const acceptedCommands = Array.isArray(facts.ts_accepted_typecheck_commands)
-        ? facts.ts_accepted_typecheck_commands
-        : Array.isArray(state?.tsAcceptedTypecheckCommands)
-          ? state.tsAcceptedTypecheckCommands
-          : null;
+      const runs = collectTestRuns(event, state);
+      if (!runs.length) return unknownResult();
+      const latest = latestRunsForRevision(runs, current, keyFor);
+      const status = latestRunStatus(latest);
+      if (!status.matched) return status;
 
-      const allRuns = collectTestRuns(event, state);
-      if (allRuns.length === 0) return unknownResult();
-
-      const latestByKey = new Map();
-      let sawUnknown = false;
-      for (const { run } of allRuns) {
-        const res = classifyTsTypecheckRun(run, currentDigest, acceptedCommands);
-        if (res.status === 'pass' || res.status === 'fail') {
-          latestByKey.set(res.key, res.status);
-        } else if (res.status === 'unknown') {
-          sawUnknown = true;
+      let incomplete = !hasInputDigest;
+      for (const { event: observed, run } of latest) {
+        // A command allowlist narrows the trusted checks. It cannot attest
+        // that a package script actually ran the compiler.
+        if (!RE_COMPILER_TARGET.test(run.target?.trim() ?? '')) {
+          incomplete = true;
+          continue;
         }
+        const evidence = observed.observations.facts ?? {};
+        const result = compilerEvidence(evidence, run.command, run.revision_sha256, current,
+          accepted ?? evidence.ts_accepted_typecheck_commands);
+        if (result.unknown) incomplete = true;
+        else if (!result.matched) return result;
       }
-
-      if (latestByKey.size > 0) {
-        const allLatestPassed = [...latestByKey.values()].every((status) => status === 'pass');
-        return detectorResult(allLatestPassed);
-      }
-
-      return sawUnknown ? unknownResult() : detectorResult(false);
+      return incomplete ? unknownResult() : detectorResult(true);
     },
   }),
 
@@ -205,68 +190,33 @@ export const STACK_TYPESCRIPT_DETECTORS = Object.freeze([
     run: (event) => {
       if (isCancelledOrTimedOut(event)) return unknownResult();
       if (!SHELL_TOOLS.has(event?.tool)) return detectorResult(false);
-      if (event.is_error === false) return detectorResult(false);
+      if (event.is_error !== true) return detectorResult(false);
+      if (hasMissingObservation(event, ['node_esm', 'esm_target', 'esm_failing_specifier'])) return unknownResult();
       if (typeof event.output_excerpt !== 'string') return unknownResult();
 
-      const output = event.output_excerpt;
-      if (!RE_TS_ESM_CODE.test(output)) {
-        return detectorResult(false);
-      }
-
-      // Missing npm package dependency is explicitly excluded.
-      if (RE_BARE_PACKAGE_ERR.test(output)) {
+      const diagnostics = event.output_excerpt.split(/\r?\n/).filter((line) => RE_TS_ESM_CODE.test(line));
+      if (!diagnostics.length || diagnostics.every((line) => RE_BARE_PACKAGE_ERR.test(line))) {
         return detectorResult(false);
       }
 
       const facts = event.observations?.facts ?? {};
-      const relMatch = output.match(RE_RELATIVE_SPECIFIER);
-      const factSpec =
-        typeof facts.esm_failing_specifier === 'string' ? facts.esm_failing_specifier.trim() : '';
+      if (facts.node_esm === false || facts.esm_target_exists === false ||
+          facts.accepts_extensionless_relative_import === true) return detectorResult(false);
+      const specifier = facts.esm_failing_specifier;
+      if (facts.node_esm !== true || facts.esm_target_exists !== true ||
+          typeof specifier !== 'string' || !specifier.trim()) return unknownResult();
+      if (!/^\.\.?\//.test(specifier)) return detectorResult(false);
 
-      // If adapter explicitly provided a non-relative specifier (bare package), exclude it.
-      if (factSpec && !factSpec.startsWith('./') && !factSpec.startsWith('../')) {
-        return detectorResult(false);
-      }
-
-      const relSpec = relMatch?.[1] ?? (factSpec.startsWith('./') || factSpec.startsWith('../') ? factSpec : '');
-
-      // Exclude projects configured to accept the original specifier (e.g. direct TS execution / bundler).
-      if (facts.accepts_extensionless_relative_import === true) {
-        return detectorResult(false);
-      }
-
-      // Require adapter evidence that importing file uses Node ESM.
-      const hasEsmFact =
-        typeof facts.node_esm === 'boolean' ||
-        typeof facts.package_type === 'string' ||
-        typeof facts.module_resolution === 'string';
-      if (!hasEsmFact) return unknownResult();
-
-      const isNodeEsm =
-        facts.node_esm === true ||
-        facts.package_type === 'module' ||
-        (typeof facts.module_resolution === 'string' &&
-          /^(?:node16|nodenext|esm)$/i.test(facts.module_resolution.trim()));
-      if (!isNodeEsm) return detectorResult(false);
-
-      if (!relSpec) {
-        return unknownResult();
-      }
-
-      // Correlate specifier when both error text and adapter fact provide one
-      // (allowing TS2834's suggested extension like './utils.js' to correlate with './utils').
-      if (relMatch?.[1] && factSpec) {
-        const stripExt = (s) => s.replace(/\.(?:[mc]?[jt]sx?)$/, '');
-        if (relMatch[1] !== factSpec && stripExt(relMatch[1]) !== stripExt(factSpec)) {
-          return detectorResult(false);
+      for (const line of diagnostics) {
+        if (RE_BARE_PACKAGE_ERR.test(line) || !matchesImport(line, specifier)) continue;
+        if (line.includes('ERR_MODULE_NOT_FOUND')) {
+          // Runtime resolution failures alone do not prove an emit mismatch.
+          if (facts.esm_wrong_extension === false) return detectorResult(false);
+          if (facts.esm_wrong_extension !== true) return unknownResult();
         }
+        return detectorResult(true);
       }
-
-      // Require evidence that the intended local target actually exists.
-      if (typeof facts.esm_target_exists === 'boolean') {
-        return detectorResult(facts.esm_target_exists === true);
-      }
-      return unknownResult();
+      return detectorResult(false);
     },
   }),
 
@@ -303,35 +253,16 @@ export const STACK_TYPESCRIPT_DETECTORS = Object.freeze([
       if (!expectedCmd) return unknownResult();
 
       const currentDigest = getCurrentTsDigest(event, state);
-      const runs = collectTestRuns(event, state).filter(({ event: ev }) => {
-        if (origin && typeof origin.seq === 'number') {
-          return typeof ev?.seq === 'number' && ev.seq > origin.seq;
-        }
-        if (origin && typeof origin.turn === 'number') {
-          return typeof ev?.turn === 'number' && ev.turn > origin.turn;
-        }
-        return true;
+      if (!currentDigest) return unknownResult();
+      const matching = collectTestRuns(event, state).filter(({ event: ev, run }) => {
+        if (run.command.trim() !== expectedCmd) return false;
+        if (typeof origin?.seq === 'number') return ev.seq > origin.seq;
+        if (typeof origin?.turn === 'number') return ev.turn > origin.turn;
+        return ev === event;
       });
-      const matchingRuns = runs.filter(({ run }) => run.command.trim() === expectedCmd);
-      if (matchingRuns.length === 0) return unknownResult();
-
-      const latest = matchingRuns[matchingRuns.length - 1].run;
-      if (latest.passed !== true || (latest.exit_code !== undefined && latest.exit_code !== null && latest.exit_code !== 0)) {
-        return detectorResult(false);
-      }
-      if (Array.isArray(latest.failed_cases) && latest.failed_cases.length > 0) {
-        return detectorResult(false);
-      }
-      if (currentDigest) {
-        if (typeof latest.revision_sha256 !== 'string' || !latest.revision_sha256) {
-          return unknownResult();
-        }
-        if (latest.revision_sha256 !== currentDigest) {
-          return detectorResult(false);
-        }
-      }
-
-      return detectorResult(true);
+      const latest = matching.at(-1)?.run;
+      if (!latest?.revision_sha256) return unknownResult();
+      return detectorResult(testRunPassed(latest) && latest.revision_sha256 === currentDigest);
     },
   }),
 ]);
