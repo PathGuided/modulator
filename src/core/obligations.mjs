@@ -6,7 +6,9 @@ import { canonicalJson, commandMatch, validateRecord } from '../contracts/index.
 import {
   boundedId,
   createDetectorStateView,
+  filterStaleTestRuns,
   hasInterruptingReason,
+  isSuperseded,
   mergeTraceIncompleteReasons,
 } from './state.mjs';
 
@@ -33,34 +35,17 @@ function updateLinkedRecords(obligation, recordStore, saveRecord, mutator) {
     if (!rec) continue;
     const next = structuredClone(rec);
     mutator(next);
+    // Joined observation names and prefixed adapter errors can exceed the record limit.
+    const detail = next.response.detail;
+    if (detail?.length > 1000) {
+      next.response.detail = detail.slice(0, 999).replace(/[\uD800-\uDBFF]$/, '') + '…';
+    }
     const check = validateRecord(next);
     if (!check.ok) {
       throw new Error(`Obligation update produced invalid record "${recordId}": ${check.errors.join('; ')}`);
     }
     saveRecord(next);
   }
-}
-
-function filterStaleTestRuns(event, obligation, supersededSet) {
-  if (!supersededSet || supersededSet.size === 0) return event;
-  const testRuns = event.observations?.test_runs;
-  if (!Array.isArray(testRuns) || testRuns.length === 0) return event;
-
-  const currentRev = obligation.origin.diff_sha256 ?? obligation.origin.revision_sha256 ?? null;
-  const filtered = testRuns.filter((tr) => {
-    if (!tr.revision_sha256) return true;
-    if (currentRev && tr.revision_sha256 === currentRev) return true;
-    return !supersededSet.has(tr.revision_sha256);
-  });
-
-  if (filtered.length === testRuns.length) return event;
-  return {
-    ...event,
-    observations: {
-      ...event.observations,
-      test_runs: filtered,
-    },
-  };
 }
 
 /**
@@ -82,15 +67,12 @@ export function armOrResetObligation({
   const { rule } = resolvedRule;
   if (!rule.expect) return null;
 
+  const excerptSha = event.observations?.file_excerpts?.find((file) => file.path === event.path)?.content_sha256;
   const prev = obligationsMap.get(rule.id);
   if (prev) {
     // Remember any prior revision hash so stale test results from before this edit cannot pass.
-    const oldRev = prev.origin.diff_sha256 ?? prev.origin.revision_sha256;
-    const newRev =
-      event.observations?.git?.diff_sha256 ??
-      event.observations?.file_excerpts?.[0]?.content_sha256 ??
-      null;
-    if (oldRev && oldRev !== newRev) {
+    for (const oldRev of [prev.origin.diff_sha256, prev.origin.revision_sha256]) {
+      if (!oldRev || oldRev === event.observations?.git?.diff_sha256 || oldRev === excerptSha) continue;
       let supSet = supersededRevisionsMap.get(rule.id);
       if (!supSet) {
         supSet = new Set();
@@ -124,7 +106,6 @@ export function armOrResetObligation({
   const eventDiff = event.observations?.git?.diff_sha256 ?? null;
   const fallbackDiff = session.lastDiffSha256 && !supSet?.has(session.lastDiffSha256) ? session.lastDiffSha256 : null;
   const originDiff = eventDiff ?? fallbackDiff;
-  const excerptSha = event.observations?.file_excerpts?.[0]?.content_sha256 ?? null;
   const originRevision = excerptSha ?? originDiff;
 
   const origin = {
@@ -152,7 +133,6 @@ export function armOrResetObligation({
     clearedStatus: null,
     sawUnknown: false,
     sawUnmeasured: false,
-    sawIncomplete: false,
   };
 
   obligationsMap.set(rule.id, obligation);
@@ -193,24 +173,21 @@ export function markObligationDeliveryFailed({
   }
 }
 
-function checkExpectCommand(expectCommand, event) {
-  if (event.type === 'tool_result') {
-    if (event.is_error === true) return false;
-    if (typeof event.exit_code === 'number' && event.exit_code !== 0) return false;
-    if (typeof event.command === 'string' && commandMatch(expectCommand, event.command)) {
-      return true;
-    }
+function checkExpectCommand(pattern, event, obligation, session, superseded) {
+  if (event.is_error || (event.exit_code != null && event.exit_code !== 0)) return false;
+
+  // Inspect the original runs before filtering. Discarding a stale result must
+  // never turn it into an apparent success via the command-only fallback.
+  const run = event.observations?.test_runs?.findLast((item) => commandMatch(pattern, item.command));
+  if (!run) return event.type === 'tool_result' && commandMatch(pattern, event.command);
+
+  const revision = run.revision_sha256;
+  if (revision) {
+    const current = session.lastDiffSha256 ?? obligation.origin.revision_sha256;
+    if (current && revision !== current) return false;
+    if (isSuperseded(revision, obligation.origin, superseded)) return false;
   }
-  const testRuns = event.observations?.test_runs;
-  if (Array.isArray(testRuns)) {
-    return testRuns.some(
-      (tr) =>
-        tr.passed === true &&
-        (tr.exit_code === undefined || tr.exit_code === null || tr.exit_code === 0) &&
-        commandMatch(expectCommand, tr.command),
-    );
-  }
-  return false;
+  return run.passed && (run.exit_code == null || run.exit_code === 0) && !run.failed_cases?.length;
 }
 
 /**
@@ -244,13 +221,7 @@ export function evaluateObligationsForEvent({
     const expect = rule.expect;
     if (!expect) continue;
 
-    // 1. Check whether the event itself is cancelled or timed out (never passes).
-    if (isCancelled || isTimedOut) {
-      obl.sawIncomplete = true;
-      continue;
-    }
-
-    // 2. Check if this event carries a failed/cancelled/timeout review result for a review obligation.
+    // A failed review cannot satisfy an expectation.
     if (
       event.type === 'finish' &&
       event.review_result &&
@@ -275,7 +246,9 @@ export function evaluateObligationsForEvent({
       continue;
     }
 
-    // 3. Determine whether this event is applicable to check the obligation's expectation.
+    // Terminal interruptions are recorded by finalizeObligationsOnFinish.
+    if (event.type === 'finish' && (isCancelled || isTimedOut)) continue;
+
     let applicable = false;
     let detector = null;
     if (expect.detector) {
@@ -289,22 +262,32 @@ export function evaluateObligationsForEvent({
       applicable = event.type === 'tool_result' || event.type === 'finish';
     }
 
-    // 4. If missing observations exist on an applicable or finish event, mark unknown and never pass.
-    if (hasMissingObs && (applicable || event.type === 'finish')) {
-      obl.sawUnknown = true;
+    if (isCancelled || isTimedOut || (hasMissingObs && (applicable || event.type === 'finish'))) {
+      const commandInterrupted =
+        !expect.command ||
+        commandMatch(expect.command, event.command) ||
+        event.observations?.test_runs?.some((run) => commandMatch(expect.command, run.command));
+      if (!hasMissingObs && (!applicable || !commandInterrupted)) continue;
+      const reasons = [];
+      if (isCancelled) reasons.push('cancelled');
+      if (isTimedOut) reasons.push('timeout');
+      if (hasMissingObs) reasons.push('missing_observations');
+      obl.sawUnknown ||= hasMissingObs;
       updateLinkedRecords(obl, recordStore, saveRecord, (rec) => {
-        mergeTraceIncompleteReasons(rec.trace, ['missing_observations']);
-        rec.response.status = 'unknown';
+        mergeTraceIncompleteReasons(rec.trace, reasons);
+        rec.response.status = obl.sawUnknown ? 'unknown' : 'incomplete';
         rec.response.cleared_finish_gate = false;
-        rec.response.detail = `Missing observations (${missingObs.join(', ')}); never counted as pass.`;
+        rec.response.detail = hasMissingObs
+          ? `Missing observations (${missingObs.join(', ')}).`
+          : `Check interrupted at turn ${event.turn} (${reasons.join(', ')}).`;
       });
       continue;
     }
 
-    // 5. Evaluate expectation if applicable and no missing observations.
     let outcome = { matched: false, unknown: false, unmeasured: false, detail: null };
-    if (applicable && !hasMissingObs) {
-      const evalEvent = filterStaleTestRuns(event, obl, supersededRevisionsMap.get(rule.id));
+    const replayGap = mode === 'replay' && event.incomplete_reason && applicable;
+    if (applicable && !replayGap) {
+      const superseded = supersededRevisionsMap.get(rule.id);
       if (expect.detector) {
         if (!detector || typeof detector.run !== 'function') {
           outcome = {
@@ -314,7 +297,10 @@ export function evaluateObligationsForEvent({
             detail: `Expectation detector "${expect.detector}" is unavailable.`,
           };
         } else {
+          const evalEvent = filterStaleTestRuns(event, obl.origin, superseded);
           const stateView = createDetectorStateView(session, evalEvent, {
+            obligationsMap,
+            superseded,
             origin: Object.freeze({ ...obl.origin }),
             obligationId: obl.obligationId,
           });
@@ -328,26 +314,19 @@ export function evaluateObligationsForEvent({
             call_id: obl.origin.call_id,
             diff_sha256: obl.origin.diff_sha256,
             revision_sha256: obl.origin.revision_sha256,
-            origin: obl.origin,
+            origin: stateView.origin,
             params: expect.params ?? {},
           };
           outcome = parseDetectorOutcome(detector.run(evalEvent, stateView, paramsOrOrigin));
         }
       } else if (expect.command) {
-        const passed = checkExpectCommand(expect.command, evalEvent);
+        const passed = checkExpectCommand(expect.command, event, obl, session, superseded);
         outcome = { matched: passed, unknown: false, unmeasured: false, detail: null };
       }
     }
 
-    // 6. Apply evaluation outcome.
     if (outcome.matched) {
-      // Guard: if any linked origin record already had an interrupting trace reason, never falsely mark pass.
-      const originRec = obl.linkedRecordIds.length > 0 ? recordStore.get(obl.linkedRecordIds[0]) : null;
-      if (originRec && hasInterruptingReason(originRec.trace)) {
-        obl.sawUnknown = true;
-        continue;
-      }
-
+      // A fresh check can resolve the live gate. Interrupted snapshots keep their original outcome.
       const turnsAfterDelivery = Math.max(0, event.turn - obl.anchorTurn);
       const isWithinWindow = obl.deadlineTurn === null || event.turn <= obl.deadlineTurn;
       const status = isWithinWindow ? 'within_window' : 'late_pass';
@@ -384,10 +363,11 @@ export function evaluateObligationsForEvent({
       continue;
     }
 
-    if (outcome.unmeasured || (mode === 'replay' && event.incomplete_reason && applicable)) {
+    if (outcome.unmeasured || replayGap) {
       obl.sawUnmeasured = true;
       updateLinkedRecords(obl, recordStore, saveRecord, (rec) => {
         if (hasInterruptingReason(rec.trace)) return;
+        if (replayGap) mergeTraceIncompleteReasons(rec.trace, ['replay_gap']);
         rec.response.status = 'unmeasured';
         rec.response.cleared_finish_gate = false;
         if (outcome.detail) rec.response.detail = outcome.detail;
@@ -395,7 +375,7 @@ export function evaluateObligationsForEvent({
       continue;
     }
 
-    // 7. Deadline expiration check (inclusive of deadlineTurn; misses strictly after deadlineTurn).
+    // The deadline turn itself is still inside the window.
     if (obl.deadlineTurn !== null && event.turn > obl.deadlineTurn) {
       updateLinkedRecords(obl, recordStore, saveRecord, (rec) => {
         if (hasInterruptingReason(rec.trace)) return;
@@ -442,9 +422,6 @@ export function finalizeObligationsOnFinish({
     updateLinkedRecords(obl, recordStore, saveRecord, (rec) => {
       if (traceReasons.length > 0) {
         mergeTraceIncompleteReasons(rec.trace, traceReasons);
-      }
-
-      if (isCancelled || isTimeout || hasMissingObs || hasInterruptingReason(rec.trace)) {
         const useUnknown = hasMissingObs || obl.sawUnknown;
         rec.response.status = useUnknown ? 'unknown' : 'incomplete';
         rec.response.cleared_finish_gate = false;
@@ -453,6 +430,8 @@ export function finalizeObligationsOnFinish({
           : isTimeout
             ? `Session timed out at turn ${event.turn}${obl.deadlineTurn !== null ? ` before deadline turn ${obl.deadlineTurn}` : ''}; never counted as pass.`
             : `Missing observations (${missingObs.join(', ')}) at session finish; never counted as pass.`;
+      } else if (hasInterruptingReason(rec.trace)) {
+        return;
       } else if (obl.sawUnmeasured) {
         rec.response.status = 'unmeasured';
         rec.response.cleared_finish_gate = false;
@@ -468,6 +447,7 @@ export function finalizeObligationsOnFinish({
       }
     });
   }
+  obligationsMap.clear();
 }
 
 /**
@@ -520,11 +500,11 @@ export function computeUnresolvedStateHash({
     .sort();
 
   const gitState = {
-    head_sha: event.observations?.git?.head_sha ?? null,
+    head_sha: event.observations?.git?.head_sha ?? session.lastHeadSha ?? null,
     diff_sha256: event.observations?.git?.diff_sha256 ?? session.lastDiffSha256 ?? null,
     changed_files: Array.isArray(event.observations?.git?.changed_files)
       ? [...event.observations.git.changed_files].sort()
-      : [...session.editedPaths].sort(),
+      : [...(session.lastChangedFiles ?? session.editedPaths)].sort(),
   };
 
   const payload = canonicalJson({

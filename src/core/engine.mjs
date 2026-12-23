@@ -17,7 +17,7 @@ import {
   validateAdapterCapabilities,
   validateEvent,
   validateRecord,
-  validateRule,
+  validateRulePack,
   validateRulePacksForActivation,
 } from '../contracts/index.mjs';
 import {
@@ -119,7 +119,7 @@ function describeActionForRule(rule, budgets) {
   };
 }
 
-function evaluateRuleTrigger(resolvedRule, event, session, registry) {
+function evaluateRuleTrigger(resolvedRule, event, session, registry, obligationsMap = session.obligations) {
   const { rule } = resolvedRule;
   const w = rule.when;
 
@@ -153,7 +153,7 @@ function evaluateRuleTrigger(resolvedRule, event, session, registry) {
   if (w.detector) {
     const det = registry.getDetector(w.detector);
     if (!det || typeof det.run !== 'function') return { matched: false };
-    const stateView = createDetectorStateView(session, event);
+    const stateView = createDetectorStateView(session, event, { obligationsMap });
     const out = det.run(event, stateView, w.params);
     if (typeof out === 'boolean') {
       return { matched: out, detectorFacts: null };
@@ -219,23 +219,34 @@ function normalizeSilentObserverRules({
     const entry = silentObserverRules[i];
     const isWrapped = entry && typeof entry === 'object' && Object.hasOwn(entry, 'rule');
     const rule = isWrapped ? entry.rule : entry;
-    const packLayer = isWrapped && entry.pack_layer ? entry.pack_layer : rule?.pack ?? 'team';
-    const res = validateRule(rule, {
+    const metadata = isWrapped ? entry : {};
+    const pack = {
+      schema_version: SCHEMA_VERSIONS.RULE_PACK,
+      pack_id: metadata.pack_id ?? 'silent-observer',
+      layer: metadata.pack_layer ?? rule?.pack ?? 'team',
+      version: metadata.pack_version ?? '0.1.0',
+      owner: 'silent-observer',
+      ...(metadata.pack_digest != null ? { digest: metadata.pack_digest } : {}),
+      rules: [rule],
+    };
+    const res = validateRulePack(pack, {
       registry,
       requireDetectorImpl: true,
       requireTransformImpl: true,
-      pathPrefix: `silentObserverRules[${i}]`,
-      packLayer,
+      // A resolved rule carries the digest of its full source pack. Only its
+      // format can be checked here. Full observer packs use normal activation.
+      verifyDigest: false,
     });
     if (!res.ok) {
       throw new Error(`Invalid silent observer rule at index ${i}:\n- ${res.errors.join('\n- ')}`);
     }
+    if (rule.enabled === false) continue;
     observerRules.push({
-      rule: { ...structuredClone(rule), pack: packLayer },
-      pack_id: (isWrapped && entry.pack_id) || 'silent-observer',
-      pack_layer: packLayer,
-      pack_version: (isWrapped && entry.pack_version) || '0.1.0',
-      pack_digest: (isWrapped && entry.pack_digest) || null,
+      rule: { ...structuredClone(rule), pack: pack.layer },
+      pack_id: pack.pack_id,
+      pack_layer: pack.layer,
+      pack_version: pack.version,
+      pack_digest: pack.digest ?? null,
     });
   }
 
@@ -255,6 +266,13 @@ function normalizeSilentObserverRules({
     observerRules.push(...obsAct.activeRules);
   }
 
+  // Active and silent versions may share an ID, but two observers would share
+  // one cooldown counter and overwrite each other's obligation.
+  const seen = new Set();
+  for (const { rule } of observerRules) {
+    if (seen.has(rule.id)) throw new Error(`Duplicate silent observer rule "${rule.id}"`);
+    seen.add(rule.id);
+  }
   return { activeRules: remainingActive, observerRules };
 }
 
@@ -367,6 +385,21 @@ export function createEngine({
     }
   }
 
+  // A terminal event can include usage without triggering another rule. The
+  // scorecard takes the latest event's total, including ties at the same seq.
+  function finalizeCosts(session) {
+    const total = buildTotalCostSnapshot(session);
+    for (const id of [...session.latestActiveIds, ...session.latestObserverIds]) {
+      const record = records.get(id);
+      const next = { ...record, cost: { ...record.cost, total } };
+      const check = validateRecord(next);
+      if (!check.ok) throw new Error(`Invalid final cost for "${id}": ${check.errors.join('; ')}`);
+      saveRecordToMap(observerRecords.has(id) ? observerRecords : records, next);
+    }
+    session.latestActiveIds = [];
+    session.latestObserverIds = [];
+  }
+
   function buildRecord({
     recordId,
     session,
@@ -466,6 +499,14 @@ export function createEngine({
     return rec;
   }
 
+  function isChildInterruption(session, event) {
+    // A reviewer can time out under the builder's session ID. Repair still
+    // needs the builder's pending checks after the review has ended.
+    return event.role === 'review' && event.finish_kind === 'review_verdict' &&
+      session.retryCounts.reviewPasses > 0 && ['timeout', 'cancelled'].includes(event.finish_status) &&
+      event.review_result?.verdict === event.finish_status;
+  }
+
   function evaluateSilentObservers(session, event) {
     if (observerRules.length === 0) return [];
 
@@ -486,6 +527,7 @@ export function createEngine({
 
     // 2. Finalize observer obligations on session end.
     if (event.type === 'finish' && event.finish_status !== 'attempt') {
+      if (isChildInterruption(session, event)) return emitted;
       finalizeObligationsOnFinish({
         session,
         obligationsMap: session.observerObligations,
@@ -496,27 +538,18 @@ export function createEngine({
       return emitted;
     }
 
-      // 3. Role gating for silent observer: skip finish gates on ordinary chat replies unless an observer obligation is open.
-    if (
+    // Snapshot pending escalations before arming any new review on this attempt.
+    const pending = event.type === 'finish' ? getUnresolvedFinishObligations(session.observerObligations) : [];
+    const ordinaryReply =
       event.type === 'finish' &&
       event.role === 'chat' &&
-      (event.finish_kind === 'reply' || event.finish_kind === undefined) &&
-      getUnresolvedFinishObligations(session.observerObligations).length === 0
-    ) {
-      return emitted;
-    }
+      (event.finish_kind === 'reply' || event.finish_kind === undefined);
 
-    // 4. Evaluate matching observer trigger rules completely isolated from active budgets/state.
+    // Each observer tracks its own cooldown and session limit.
     for (const resolvedRule of observerRules) {
       const { rule } = resolvedRule;
-      if (
-        event.type === 'finish' &&
-        event.role === 'chat' &&
-        (event.finish_kind === 'reply' || event.finish_kind === undefined)
-      ) {
-        continue;
-      }
-      const trig = evaluateRuleTrigger(resolvedRule, event, session, registry);
+      if (ordinaryReply || pending.some((obl) => obl.ruleId === rule.id)) continue;
+      const trig = evaluateRuleTrigger(resolvedRule, event, session, registry, session.observerObligations);
       if (!trig.matched) continue;
 
       const info = describeActionForRule(rule, budgets);
@@ -586,39 +619,37 @@ export function createEngine({
       emitted.push(structuredClone(rec));
     }
 
-    // 4. On finish attempt, record proposed finish escalation for any unresolved observer obligation (never blocks!).
-    if (event.type === 'finish' && event.finish_status === 'attempt') {
-      const unresolvedObs = getUnresolvedFinishObligations(session.observerObligations);
-      for (const obl of unresolvedObs) {
-        const { resolvedRule } = obl;
-        const rendered = renderTemplateForEvent(resolvedRule.rule.if_ignored.refuse, event, null);
-        const recordId = boundedId('obs', event.session_id, ++observerRecordCounter);
-        linkRecordToObligation(obl, recordId);
+    // Proposed escalations never block the active session.
+    for (const obl of pending) {
+      const { resolvedRule } = obl;
+      const rendered = renderTemplateForEvent(resolvedRule.rule.if_ignored.refuse, event, null);
+      const recordId = boundedId('obs', event.session_id, ++observerRecordCounter);
+      linkRecordToObligation(obl, recordId);
 
-        const trace = buildTraceForEvent(event);
-        const rec = buildRecord({
-          recordId,
-          session,
-          event,
-          recordMode: 'silent',
-          resolvedRule,
-          actionType: 'refuse',
-          target: 'finish',
-          promptPosition: 'refusal',
-          proposedBytes: rendered.bytes,
-          decisionStatus: 'selected',
-          suppressionReason: null,
-          obligationArmed: true,
-          obligationId: obl.obligationId,
-          expectedWithinTurns: obl.withinTurns,
-          deadlineTurn: obl.deadlineTurn,
-          trace,
-        });
-        saveObserverRec(rec);
-        emitted.push(structuredClone(rec));
-      }
+      const trace = buildTraceForEvent(event);
+      const rec = buildRecord({
+        recordId,
+        session,
+        event,
+        recordMode: 'silent',
+        resolvedRule,
+        actionType: 'refuse',
+        target: 'finish',
+        promptPosition: 'refusal',
+        proposedBytes: rendered.bytes,
+        decisionStatus: 'selected',
+        suppressionReason: null,
+        obligationArmed: true,
+        obligationId: obl.obligationId,
+        expectedWithinTurns: obl.withinTurns,
+        deadlineTurn: obl.deadlineTurn,
+        trace,
+      });
+      saveObserverRec(rec);
+      emitted.push(structuredClone(rec));
     }
 
+    if (emitted.length) session.latestObserverIds = emitted.map((rec) => rec.record_id);
     return emitted;
   }
 
@@ -662,19 +693,20 @@ export function createEngine({
         mode: currentMode,
       });
 
-      // 2. Non-attempt finish events finalize obligations and terminate the session.
+      // 2. Non-attempt finishes retire the pending obligations for this session.
       if (event.type === 'finish' && event.finish_status !== 'attempt') {
-        finalizeObligationsOnFinish({
-          session,
-          obligationsMap: session.obligations,
-          event,
-          recordStore: records,
-          saveRecord: saveActiveRec,
-        });
-        session.terminated = true;
-        session.terminationReason = event.finish_status;
-
+        const childInterrupted = isChildInterruption(session, event);
+        if (!childInterrupted) {
+          finalizeObligationsOnFinish({
+            session,
+            obligationsMap: session.obligations,
+            event,
+            recordStore: records,
+            saveRecord: saveActiveRec,
+          });
+        }
         const observerEmitted = evaluateSilentObservers(session, event);
+        if (!childInterrupted) finalizeCosts(session);
         return {
           session_id: event.session_id,
           turn: event.turn,
@@ -803,6 +835,10 @@ export function createEngine({
 
         const recordId = boundedId('rec', event.session_id, ++recordCounter);
 
+        if (cand.action_type === 'review' && item.status === 'selected') {
+          session.pendingReview = { recordId, diffSha256: session.lastDiffSha256 };
+        }
+
         // If a tool_call is refused in active mode, it will not execute, so remove it from openToolCalls.
         if (
           currentMode === 'active' &&
@@ -894,6 +930,7 @@ export function createEngine({
       }
 
       // 7. Run isolated per-rule silent observers (zero interference on active budgets/decisions).
+      if (emittedRecords.length) session.latestActiveIds = emittedRecords.map((rec) => rec.record_id);
       const observerEmitted = evaluateSilentObservers(session, event);
       if (observerEmitted.length > 0) {
         emittedRecords.push(...observerEmitted);
@@ -985,6 +1022,7 @@ export function createEngine({
             const rs = getOrCreateRuleState(session.ruleState, next.opportunity.rule_id);
             rs.lastDeliveredTurn = next.opportunity.turn;
           } else if (next.delivery.status === 'failed') {
+            if (session.pendingReview?.recordId === recordId) session.pendingReview = null;
             const meta = obligationByRecordId.get(recordId);
             if (meta && meta.actionType === 'review') {
               markObligationDeliveryFailed({

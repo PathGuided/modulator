@@ -513,9 +513,6 @@ export function resolveFinishCandidates({
     reviewSelected = true;
     session.retryCounts.reviewPasses += 1;
     session.cost.reviewSessions += 1;
-    if (event.observations?.git?.diff_sha256) {
-      session.lastReviewDiffSha256 = event.observations.git.diff_sha256;
-    }
     markRuleSelected(session, cand.resolvedRule.rule.id, event.turn);
     results.push({ candidate: cand, status: 'selected', suppression_reason: null });
   }

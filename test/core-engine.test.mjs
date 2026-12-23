@@ -1058,6 +1058,296 @@ describe('Obligation lifecycle deep nuances (Guarantee 3 & One team rule)', () =
   });
 });
 
+// Run one case with node --test --test-name-pattern='<case name>' test/core-engine.test.mjs
+describe('Evidence and finish decisions across events', () => {
+  const revision = 'sha256:' + 'a'.repeat(64);
+  const other = 'sha256:' + 'b'.repeat(64);
+  const check = {
+    id: 'check-edit',
+    when: { event: 'tool_result', tool: ['edit'] },
+    do: { tell: 'Run tests.' },
+    expect: { command: 'npm test' },
+    if_ignored: { refuse: 'Missing test result.' },
+  };
+  const review = {
+    id: 'review-edit',
+    when: { event: 'finish', role: 'build', detector: 'diff_not_reviewed' },
+    do: { review: 'Review changes.' },
+    expect: { detector: 'findings_resolved' },
+    if_ignored: { refuse: 'Review incomplete.' },
+  };
+  function create(rules = [check], options = {}) {
+    return createEngine({
+      packs: [makePack('universal', 'checks', rules)],
+      registry: createStubRegistry(),
+      capabilities: createStubAdapterCapabilities(),
+      ...options,
+    });
+  }
+  function result(seq, fields = {}) {
+    return makeEvent({
+      type: 'tool_result', turn: seq, seq, call_id: `call-${seq}`, tool: 'bash', is_error: false, ...fields,
+    });
+  }
+  function edit(seq = 1, diff = revision) {
+    return result(seq, { tool: 'edit', path: 'lib.js', observations: { git: { diff_sha256: diff } } });
+  }
+  function finish(seq, fields = {}) {
+    return makeEvent({
+      type: 'finish', finish_status: 'attempt', turn: seq, seq,
+      observations: { git: { diff_sha256: revision } }, ...fields,
+    });
+  }
+
+  it('requires the latest matching command result to pass for the current revision', () => {
+    const engine = create();
+    const pass = { command: 'npm test', passed: true, revision_sha256: revision };
+    const fail = { ...pass, passed: false, exit_code: 1 };
+    engine.evaluate(edit());
+    engine.evaluate(result(2, { observations: { test_runs: [{ ...pass, revision_sha256: other }] } }));
+    engine.evaluate(result(3, { observations: { test_runs: [{ ...pass, failed_cases: ['unit'] }] } }));
+    const blocked = engine.evaluate(finish(4, { observations: { test_runs: [pass, fail] } }));
+    assert.equal(blocked.actions[0]?.action_type, 'refuse');
+    engine.evaluate(edit(5, other));
+    engine.evaluate(result(6, { command: 'npm test', exit_code: 0, observations: { test_runs: [pass] } }));
+    assert.equal(engine.getOpenObligations('sess-test-1').length, 1);
+    const fresh = { ...pass, revision_sha256: other };
+    const verified = engine.evaluate(finish(7, { observations: { test_runs: [fail, fresh] } }));
+    assert.deepEqual(verified.actions, []);
+    assert.equal(engine.getRecords().find((r) => r.opportunity.seq === 5).response.status, 'within_window');
+  });
+
+  it('preserves interrupted evidence and releases the gate after a clean rerun', () => {
+    const engine = create();
+    engine.evaluate(edit());
+    const missing = ['a', 'b', 'c', 'd'].map((c) => c.repeat(256));
+    engine.evaluate(result(2, { command: 'npm test', observations: { missing_observations: missing } }));
+    assert.equal(engine.evaluate(finish(3)).actions[0]?.action_type, 'refuse');
+    engine.evaluate(result(4, { command: 'npm test', exit_code: 0 }));
+    assert.deepEqual(engine.getOpenObligations('sess-test-1'), []);
+    const [interrupted, retry] = assertAllRecordsValid(engine);
+    assert.equal(interrupted.response.status, 'unknown');
+    assert.equal(interrupted.response.cleared_finish_gate, false);
+    assert.deepEqual(interrupted.trace.incomplete_reasons, ['missing_observations']);
+    assert.equal(retry.response.cleared_finish_gate, true);
+  });
+
+  it('retains timed-out checks and retires active and silent obligations at accepted finish', () => {
+    const engine = create([check], { silentObserverRules: [check] });
+    engine.evaluate(edit());
+    engine.evaluate(result(2, { command: 'npm test', timed_out: true }));
+    engine.evaluate(finish(3, { finish_status: 'accepted' }));
+    assert.deepEqual(engine.getOpenObligations('sess-test-1'), []);
+    const completed = assertAllRecordsValid(engine);
+    assert.equal(completed.length, 2);
+    for (const rec of completed) {
+      assert.equal(rec.response.status, 'incomplete');
+      assert.deepEqual(rec.trace.incomplete_reasons, ['timeout']);
+    }
+    engine.evaluate(result(4, { command: 'npm test', exit_code: 0 }));
+    assert.deepEqual(engine.getRecords(), completed);
+    assert.deepEqual(engine.evaluate(finish(5)).records, []);
+  });
+
+  it('keeps builder checks open for repair after an isolated review times out', () => {
+    const reminder = { id: check.id, when: check.when, do: check.do, expect: check.expect };
+    const engine = create([reminder, review], { silentObserverRules: [reminder] });
+    engine.evaluate(edit());
+    assert.equal(engine.evaluate(finish(2)).actions[0].action_type, 'review');
+    engine.evaluate(finish(3, {
+      role: 'review', phase: 'review-1', finish_status: 'timeout', finish_kind: 'review_verdict',
+      review_result: { reviewer_session_id: 'rev-1', verdict: 'timeout', findings: [] },
+    }));
+    assert.deepEqual(engine.getOpenObligations('sess-test-1').map((o) => o.rule_id), [check.id]);
+    engine.evaluate(result(4, { phase: 'repair', command: 'npm test', exit_code: 0 }));
+    const [active, observer, verdict] = assertAllRecordsValid(engine);
+    assert.equal(active.response.status, 'within_window');
+    assert.equal(observer.response.status, 'within_window');
+    assert.equal(verdict.response.status, 'incomplete');
+    assert.deepEqual(verdict.trace.incomplete_reasons, ['timeout']);
+  });
+
+  it('does not infer a successful command from a replay gap', () => {
+    const engine = create([check], { mode: 'replay' });
+    engine.evaluate(edit());
+    engine.evaluate(result(2, { command: 'npm test', exit_code: null, incomplete_reason: 'Missing exit status' }));
+    const [record] = assertAllRecordsValid(engine);
+    assert.equal(record.response.status, 'unmeasured');
+    assert.deepEqual(record.trace.incomplete_reasons, ['replay_gap']);
+    assert.equal(engine.evaluate(finish(3)).proposed_actions[0].action_type, 'refuse');
+  });
+
+  it('records the full delivery error even when its response summary needs truncation', () => {
+    const engine = create([review]);
+    const { record_id, rule_id } = engine.evaluate(finish(1)).actions[0];
+    const failure_reason = 'x'.repeat(1000);
+    engine.reportDelivery([{ record_id, rule_id, failure_reason, status: 'failed', injected_bytes: 0 }]);
+    const [record] = assertAllRecordsValid(engine);
+    assert.equal(record.delivery.failure_reason, failure_reason);
+    assert.equal(record.response.status, 'unknown');
+    assert.ok(record.response.detail.length <= 1000);
+  });
+
+  it('enforces zero parent limits before usage arrives and charges repeated verdicts once', () => {
+    const budget = (parent_task_limits) => createStubAdapterCapabilities({ budgets: { parent_task_limits } });
+    for (const [limit, reason] of [['max_spend_usd', 'cost_budget_exhausted'], ['max_elapsed_ms', 'time_budget_exhausted']]) {
+      const engine = create([review], { capabilities: budget({ [limit]: 0 }) });
+      const decision = engine.evaluate(finish(1));
+      assert.deepEqual(decision.actions, []);
+      assert.equal(decision.records[0].decision.suppression_reason, reason);
+    }
+    const engine = create([check], { capabilities: budget({ max_spend_usd: 0.3 }) });
+    const review_result = {
+      reviewer_session_id: 'review-1', verdict: 'pass', findings: [], usage: { spend_usd: 0.2, elapsed_ms: 50 },
+    };
+    engine.evaluate(finish(1, { role: 'review', finish_kind: 'review_verdict', review_result }));
+    engine.evaluate(edit(2));
+    const decision = engine.evaluate(finish(3, { review_result }));
+    assert.equal(decision.actions[0]?.action_type, 'refuse');
+    assert.equal(decision.records[0].cost.total.spend_usd, 0.2);
+    assert.equal(decision.records[0].cost.total.elapsed_ms, 50);
+    const second = engine.evaluate(finish(4, { review_result: { ...review_result, reviewer_session_id: 'review-2' } }));
+    assert.equal(second.remaining_gaps[0].reason, 'cost_budget_exhausted');
+  });
+
+  it('persists terminal review usage and computes cache share from all prompt tokens', () => {
+    const recordSink = createMemoryRecordSink();
+    const engine = create([review], { recordSink, silentObserverRules: [review] });
+    const usage = { input_tokens: 100, cache_read_tokens: 60, cache_write_tokens: 40, spend_usd: 0.10 };
+    const first = engine.evaluate(finish(1, { usage }));
+    assert.equal(first.records[0].cost.total.cache_hit_share, 0.3);
+    engine.evaluate(finish(2, {
+      finish_status: 'accepted',
+      observations: { elapsed_ms: 250 },
+      review_result: {
+        reviewer_session_id: 'review-1', verdict: 'pass', findings: [],
+        usage: { input_tokens: 0, cache_read_tokens: 50, cache_write_tokens: 0, spend_usd: 0.05 },
+      },
+    }));
+    const records = assertAllRecordsValid(engine);
+    assert.deepEqual(recordSink.readAll(), records);
+    assert.deepEqual(engine.getObserverRecords(), records.filter((rec) => rec.mode === 'silent'));
+    for (const rec of records) {
+      assert.equal(rec.cost.total.cache_hit_share, 0.44);
+      assert.equal(rec.cost.total.spend_usd, 0.15);
+      assert.equal(rec.cost.total.elapsed_ms, 250);
+      assert.equal(rec.cost.total.output_tokens, null);
+      assert.deepEqual(rec.cost.direct, first.records[0].cost.direct);
+    }
+  });
+
+  it('keeps partial token counts unknown across later complete reports', () => {
+    const engine = create();
+    engine.evaluate({ ...edit(), usage: { input_tokens: 4, cache_read_tokens: 3 } });
+    engine.evaluate(finish(2, {
+      finish_status: 'accepted', usage: { input_tokens: 5, cache_read_tokens: 4, cache_write_tokens: 2 },
+    }));
+    const { total } = engine.getRecords()[0].cost;
+    assert.equal(total.cache_read_tokens, 7);
+    assert.equal(total.cache_write_tokens, null);
+    assert.equal(total.cache_hit_share, null);
+  });
+
+  it('allows a review retry after failed delivery and remembers the revision on verdict', () => {
+    const registry = createStubRegistry();
+    registry.registerDetector({
+      name: 'needs_review',
+      events: ['finish'],
+      run: (event, state) => event.observations.git.diff_sha256 !== state.lastReviewDiffSha256,
+    });
+    const capabilities = createStubAdapterCapabilities({ budgets: { retries: { max_review_passes_per_session: 3 } } });
+    const when = { ...review.when, detector: 'needs_review' };
+    const engine = create([{ ...review, when }], { registry, capabilities });
+    const { record_id, rule_id } = engine.evaluate(finish(1)).actions[0];
+    engine.reportDelivery([{ record_id, rule_id, status: 'failed', injected_bytes: 0, failure_reason: 'Launch failed' }]);
+    assert.equal(engine.evaluate(finish(2)).actions[0]?.action_type, 'review');
+    engine.evaluate(finish(3, {
+      role: 'review', finish_kind: 'review_verdict', observations: {},
+      review_result: { reviewer_session_id: 'review-1', verdict: 'pass', findings: [] },
+    }));
+    assert.deepEqual(engine.evaluate(finish(4)).actions, []);
+    const changed = engine.evaluate(finish(5, { observations: { git: { diff_sha256: other } } }));
+    assert.equal(changed.actions[0]?.action_type, 'review');
+  });
+
+  it('escalates a silent review only on a later attempt and skips disabled observers', () => {
+    const silentObserverRules = [review, { ...review, id: 'disabled-review', enabled: false }];
+    const engine = create([], { silentObserverRules });
+    const first = engine.evaluate(finish(1));
+    assert.deepEqual(first.records.map((r) => r.opportunity.action_type), ['review']);
+    const next = engine.evaluate(finish(2));
+    assert.deepEqual(next.actions, []);
+    assert.deepEqual(next.records.map((r) => r.opportunity.action_type), ['refuse']);
+    assert.equal(next.records[0].opportunity.obligation_id, first.records[0].opportunity.obligation_id);
+    assert.throws(() => create([], { silentObserverRules: [review, review] }), /duplicate silent observer/i);
+  });
+
+  it('rejects invalid observer metadata before an active decision can be affected', () => {
+    const silentObserverRules = [{ rule: check, pack_id: 'bad id' }];
+    assert.throws(() => create([check], { silentObserverRules }), /pack_id/);
+  });
+
+  it('gives finish detectors immutable evidence from after the latest edit', () => {
+    const registry = createStubRegistry();
+    registry.registerDetector({
+      name: 'verified_in_history',
+      events: ['finish'],
+      run: (_, state) => state.history.some((ev) => ev.observations.test_runs?.some((run) => {
+        assert.ok(Object.isFrozen(run));
+        assert.notEqual(run.revision_sha256, revision, 'superseded run reached the detector');
+        return ev.observations.facts?.verified && run.passed && run.revision_sha256 === state.currentDiffSha256;
+      })),
+    });
+    const engine = create([{ ...check, expect: { detector: 'verified_in_history' } }], { registry });
+    const pass = { command: 'npm test', passed: true, revision_sha256: other };
+    const evidence = { facts: { verified: true }, test_runs: [pass] };
+    engine.evaluate(result(1, { observations: evidence }));
+    engine.evaluate(edit(2));
+    engine.evaluate(edit(3, other));
+    engine.evaluate(result(4, { observations: { test_runs: [{ ...pass, revision_sha256: revision }] } }));
+    engine.evaluate(result(5, { timed_out: true, observations: evidence }));
+    const blocked = engine.evaluate(finish(6, { observations: {} }));
+    assert.equal(blocked.actions[0]?.action_type, 'refuse');
+    engine.evaluate(result(7, { observations: evidence }));
+    pass.passed = false;
+    engine.evaluate(finish(8, { observations: {} }));
+    assert.deepEqual(engine.getOpenObligations('sess-test-1'), []);
+    assert.equal(engine.getRecords().find((r) => r.opportunity.seq === 3).response.status, 'within_window');
+  });
+
+  it('keeps detector streaks local to the phase and open obligations local to the observer', () => {
+    const registry = createStubRegistry();
+    registry.registerDetector({
+      name: 'pending_streak',
+      events: ['tool_result'],
+      run: (_, state) => state.singleCallStreak >= 2 && state.openObligations.includes('check-edit'),
+    });
+    const streak = {
+      id: 'streak', when: { event: 'tool_result', detector: 'pending_streak' },
+      do: { tell: 'Check pending.' }, limit: { cooldown_turns: 0 },
+    };
+    const engine = create([check, streak], { registry, silentObserverRules: [streak] });
+    engine.evaluate(edit());
+    const read = (seq) => result(seq, { phase: 'repair', tool: 'read' });
+    assert.deepEqual(engine.evaluate(read(2)).records, []);
+    assert.deepEqual(engine.evaluate(read(3)).records.map((r) => r.mode), ['active']);
+    engine.evaluate(result(4, { phase: 'repair', command: 'npm test', exit_code: 0 }));
+    assert.deepEqual(engine.evaluate(read(5)).records, []);
+  });
+
+  it('keeps the refusal limit when later attempts omit unchanged Git metadata', () => {
+    const engine = create();
+    engine.evaluate(edit());
+    const git = { head_sha: '1234567', changed_files: ['lib.js', 'test.js'], diff_sha256: revision };
+    assert.equal(engine.evaluate(finish(2, { observations: { git } })).actions[0].action_type, 'refuse');
+    const retry = engine.evaluate(finish(3, { observations: {} }));
+    assert.deepEqual(retry.actions, []);
+    assert.equal(retry.remaining_gaps[0].reason, 'retry_limit_exhausted');
+    const changed = engine.evaluate(finish(4, { observations: { git: { ...git, diff_sha256: other } } }));
+    assert.equal(changed.actions[0].action_type, 'refuse');
+  });
+});
+
 describe('Safety bounds, retry ceilings, recursive-review guard, parent task limits, and chat role gating', () => {
   it('never lets a zero message cap bypass refusals or prevent obligation arming', () => {
     const registry = createStubRegistry();

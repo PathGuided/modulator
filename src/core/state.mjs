@@ -7,6 +7,7 @@ import { canonicalJson, normalizeModelId } from '../contracts/index.mjs';
 const RE_VALID_ID_CHARS = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/;
 const INTERRUPTING_REASONS = new Set(['cancelled', 'timeout', 'missing_observations']);
 const MAX_RECENT_EVENTS = 200;
+const TOKEN_FIELDS = ['input_tokens', 'output_tokens', 'cache_read_tokens', 'cache_write_tokens'];
 
 /**
  * Produce a deterministic, schema-valid ID (<= 128 chars matching ^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$).
@@ -42,13 +43,21 @@ export function createSessionState(sessionId) {
     reviewDepth: 0,
     lastTurn: null,
     lastSeq: null,
+    phase: null,
+    totalCalls: 0,
     lastToolResultTurn: null,
     singleCallStreak: 0,
     turnCallIds: new Map(),
     openToolCalls: new Set(),
     editedPaths: new Set(),
     lastDiffSha256: null,
+    lastHeadSha: null,
+    lastChangedFiles: null,
     lastReviewDiffSha256: null,
+    pendingReview: null,
+    chargedReviews: new Set(),
+    latestActiveIds: [],
+    latestObserverIds: [],
     recentEvents: [],
     startBudgetUsed: {
       bytes: 0,
@@ -65,14 +74,9 @@ export function createSessionState(sessionId) {
       unresolvedStateRefusals: new Map(),
     },
     cost: {
-      hasUsage: false,
+      tokens: null,
       hasElapsed: false,
       hasSpend: false,
-      hasCache: false,
-      inputTokens: 0,
-      outputTokens: 0,
-      cacheReadTokens: 0,
-      cacheWriteTokens: 0,
       elapsedMs: 0,
       spendUsd: 0,
       reviewSessions: 0,
@@ -83,8 +87,6 @@ export function createSessionState(sessionId) {
     observerObligations: new Map(),
     observerSupersededRevisions: new Map(),
     observerRuleState: new Map(),
-    terminated: false,
-    terminationReason: null,
   };
 }
 
@@ -112,21 +114,13 @@ export function getOrCreateRuleState(ruleStateMap, ruleId) {
 
 function accumulateUsage(cost, usage, addElapsedDirectly) {
   if (!usage || typeof usage !== 'object') return;
-  if (typeof usage.input_tokens === 'number') {
-    cost.hasUsage = true;
-    cost.inputTokens += usage.input_tokens;
-  }
-  if (typeof usage.output_tokens === 'number') {
-    cost.hasUsage = true;
-    cost.outputTokens += usage.output_tokens;
-  }
-  if (typeof usage.cache_read_tokens === 'number') {
-    cost.hasCache = true;
-    cost.cacheReadTokens += usage.cache_read_tokens;
-  }
-  if (typeof usage.cache_write_tokens === 'number') {
-    cost.hasCache = true;
-    cost.cacheWriteTokens += usage.cache_write_tokens;
+  if (TOKEN_FIELDS.some((field) => Object.hasOwn(usage, field))) {
+    cost.tokens ??= {};
+    for (const field of TOKEN_FIELDS) {
+      // A missing counter in any token report leaves that session total unknown.
+      const previous = cost.tokens[field];
+      cost.tokens[field] = previous === null || usage[field] == null ? null : (previous ?? 0) + usage[field];
+    }
   }
   if (typeof usage.spend_usd === 'number') {
     cost.hasSpend = true;
@@ -142,6 +136,15 @@ function accumulateUsage(cost, usage, addElapsedDirectly) {
   }
 }
 
+// Snapshot only detector inputs. Never retain tool payloads or file contents in history.
+function freezeSnapshot(value) {
+  if (value && typeof value === 'object') {
+    for (const item of Object.values(value)) freezeSnapshot(item);
+    Object.freeze(value);
+  }
+  return value;
+}
+
 /**
  * Update session state monotonically from a validated event.
  */
@@ -154,6 +157,13 @@ export function updateSessionFromEvent(session, event, { chargeReviewsAndRetries
 
   session.lastSeq = event.seq;
   session.lastTurn = event.turn;
+  if (session.phase !== event.phase) {
+    session.phase = event.phase;
+    session.totalCalls = 0;
+    session.singleCallStreak = 0;
+    session.lastToolResultTurn = null;
+    session.turnCallIds.clear();
+  }
 
   if (event.model) {
     session.model = event.model;
@@ -182,6 +192,7 @@ export function updateSessionFromEvent(session, event, { chargeReviewsAndRetries
   }
 
   if (event.type === 'tool_result') {
+    session.totalCalls += 1;
     let ids = session.turnCallIds.get(event.turn);
     if (!ids) {
       ids = new Set();
@@ -204,19 +215,36 @@ export function updateSessionFromEvent(session, event, { chargeReviewsAndRetries
       session.singleCallStreak = 0;
     }
 
-    if (['edit', 'write'].includes(event.tool) && event.is_error === false) {
+    if (['edit', 'write'].includes(event.tool) && !event.is_error && !event.cancelled && !event.timed_out) {
       if (event.path) {
         session.editedPaths.add(event.path);
       }
-      // Invalidate any stale pre-edit diff hash when the edit event omits a fresh git.diff_sha256.
-      if (!event.observations?.git?.diff_sha256) {
-        session.lastDiffSha256 = null;
-      }
+      session.lastDiffSha256 = null;
+      session.lastChangedFiles = null;
     }
   }
 
-  if (event.observations?.git?.diff_sha256) {
-    session.lastDiffSha256 = event.observations.git.diff_sha256;
+  const git = event.observations?.git;
+  if (git?.head_sha && git.head_sha !== session.lastHeadSha) {
+    if (session.lastHeadSha) {
+      session.lastDiffSha256 = null;
+      session.lastChangedFiles = null;
+    }
+    session.lastHeadSha = git.head_sha;
+  }
+  if (git?.diff_sha256 && session.lastDiffSha256 !== git.diff_sha256) {
+    session.lastChangedFiles = null;
+    session.lastDiffSha256 = git.diff_sha256;
+  }
+  if (git?.changed_files) session.lastChangedFiles = [...git.changed_files];
+
+  const review = event.review_result;
+  if (review) {
+    // The reviewer sees a frozen snapshot, even if the builder has moved on.
+    if (review.verdict === 'pass' || review.verdict === 'needs-fix') {
+      session.lastReviewDiffSha256 = session.pendingReview?.diffSha256 ?? git?.diff_sha256 ?? session.lastReviewDiffSha256;
+    }
+    session.pendingReview = null;
   }
 
   if (typeof event.observations?.elapsed_ms === 'number') {
@@ -228,12 +256,28 @@ export function updateSessionFromEvent(session, event, { chargeReviewsAndRetries
     accumulateUsage(session.cost, event.usage, false);
   }
 
-  if (event.review_result?.usage && chargeReviewsAndRetries) {
+  // The parent finish may repeat the result already received with the verdict.
+  if (review?.usage && chargeReviewsAndRetries && !session.chargedReviews.has(review.reviewer_session_id)) {
+    session.chargedReviews.add(review.reviewer_session_id);
     const addElapsedDirectly = typeof event.observations?.elapsed_ms !== 'number';
-    accumulateUsage(session.cost, event.review_result.usage, addElapsedDirectly);
+    accumulateUsage(session.cost, review.usage, addElapsedDirectly);
   }
 
-  session.recentEvents.push({
+  const observations = {};
+  if (git) observations.git = structuredClone(git);
+  const missing = event.observations?.missing_observations;
+  if (missing?.length) observations.missing_observations = [...missing];
+  if (!event.cancelled && !event.timed_out && !event.incomplete_reason && !missing?.length) {
+    if (event.observations?.test_runs?.length) {
+      observations.test_runs = structuredClone(event.observations.test_runs);
+      // Keep verification facts with the run that supplied them.
+      if (event.observations.facts) observations.facts = structuredClone(event.observations.facts);
+    }
+    if (event.observations?.file_excerpts) {
+      observations.file_excerpts = event.observations.file_excerpts.map(({ path }) => ({ path }));
+    }
+  }
+  session.recentEvents.push(freezeSnapshot({
     type: event.type,
     phase: event.phase,
     role: event.role,
@@ -243,22 +287,51 @@ export function updateSessionFromEvent(session, event, { chargeReviewsAndRetries
     tool: event.tool ?? null,
     path: event.path ?? null,
     command: event.command ?? null,
+    turn_call_count: event.turn_call_count,
+    cancelled: event.cancelled,
+    timed_out: event.timed_out,
     is_error: event.is_error ?? null,
     exit_code: event.exit_code ?? null,
     finish_status: event.finish_status ?? null,
     finish_kind: event.finish_kind ?? null,
     verdict: event.verdict ?? null,
+    review_result: review && { verdict: review.verdict },
     diff_sha256: event.observations?.git?.diff_sha256 ?? null,
-  });
+    observations,
+  }));
   if (session.recentEvents.length > MAX_RECENT_EVENTS) {
     session.recentEvents.shift();
   }
 }
 
+export function isSuperseded(revision, origin, superseded) {
+  return superseded?.has(revision) && revision !== origin.diff_sha256 && revision !== origin.revision_sha256;
+}
+
+// Apply the same evidence filter to live events and snapshots read at finish.
+export function filterStaleTestRuns(event, origin, superseded) {
+  const runs = event.observations?.test_runs;
+  if (!superseded?.size || !runs?.length) return event;
+  const fresh = runs.filter((run) => !isSuperseded(run.revision_sha256, origin, superseded));
+  if (fresh.length === runs.length) return event;
+  const observations = Object.freeze({ ...event.observations, test_runs: Object.freeze(fresh) });
+  return Object.freeze({ ...event, observations });
+}
+
 /**
  * Create a read-only snapshot of session state for pure detector evaluation.
  */
-export function createDetectorStateView(session, event, extra = {}) {
+export function createDetectorStateView(session, event, options = {}) {
+  const { obligationsMap = session.obligations, superseded, ...extra } = options;
+  const open = [...obligationsMap.values()].filter((obl) => !obl.cleared);
+  // Expectations can use only evidence recorded after their trigger.
+  const recent = extra.origin
+    ? session.recentEvents
+        .filter((ev) => ev.seq > extra.origin.seq)
+        .map((ev) => filterStaleTestRuns(ev, extra.origin, superseded))
+    : [...session.recentEvents];
+  // The detector receives the current event separately.
+  const history = recent.filter((ev) => ev.seq < event.seq);
   return Object.freeze({
     sessionId: session.sessionId,
     phase: event.phase,
@@ -268,13 +341,18 @@ export function createDetectorStateView(session, event, extra = {}) {
     model: session.model,
     normalizedModel: session.normalizedModel,
     singleCallStreak: session.singleCallStreak,
+    totalCalls: session.totalCalls,
+    turnCallCount: Math.max(event.turn_call_count ?? 0, session.turnCallIds.get(event.turn)?.size ?? 0),
     editedPaths: Object.freeze([...session.editedPaths]),
+    currentDiffSha256: session.lastDiffSha256,
+    reviewedDiffSha256: session.lastReviewDiffSha256,
     lastDiffSha256: session.lastDiffSha256,
     lastReviewDiffSha256: session.lastReviewDiffSha256,
     reviewPasses: session.retryCounts.reviewPasses,
     reviewDepth: session.reviewDepth,
-    openObligations: Object.freeze([...session.obligations.keys()]),
-    recentEvents: Object.freeze(session.recentEvents.map((e) => Object.freeze({ ...e }))),
+    openObligations: Object.freeze(open.map((obl) => obl.ruleId)),
+    history: Object.freeze(history),
+    recentEvents: Object.freeze(recent),
     ...extra,
   });
 }
@@ -357,21 +435,16 @@ export function buildDirectCost(event, injectedBytes) {
  */
 export function buildTotalCostSnapshot(session) {
   const c = session.cost;
-  if (!c.hasUsage && !c.hasElapsed && !c.hasSpend && !c.hasCache && c.reviewSessions === 0 && c.retryCount === 0) {
+  if (!c.tokens && !c.hasElapsed && !c.hasSpend && c.reviewSessions === 0 && c.retryCount === 0) {
     return null;
   }
-  const total = {};
-  if (c.hasUsage) {
-    total.input_tokens = c.inputTokens;
-    total.output_tokens = c.outputTokens;
-  }
-  if (c.hasCache) {
-    total.cache_read_tokens = c.cacheReadTokens;
-    total.cache_write_tokens = c.cacheWriteTokens;
-    total.cache_hit_share =
-      c.inputTokens > 0
-        ? Number(Math.min(1, Math.max(0, c.cacheReadTokens / c.inputTokens)).toFixed(6))
-        : null;
+  const total = { ...c.tokens };
+  if (c.tokens) {
+    const { input_tokens: input, cache_read_tokens: read, cache_write_tokens: write } = c.tokens;
+    const denominator = input + read + write;
+    total.cache_hit_share = [input, read, write].every(Number.isFinite) && denominator > 0
+      ? Math.round((read / denominator) * 1e6) / 1e6
+      : null;
   }
   if (c.hasElapsed) {
     total.elapsed_ms = c.elapsedMs;
@@ -392,14 +465,12 @@ export function checkParentTaskBudget(session, parentTaskLimits) {
   if (!parentTaskLimits || typeof parentTaskLimits !== 'object') return null;
   if (
     typeof parentTaskLimits.max_spend_usd === 'number' &&
-    session.cost.hasSpend &&
     session.cost.spendUsd >= parentTaskLimits.max_spend_usd
   ) {
     return 'cost_budget_exhausted';
   }
   if (
     typeof parentTaskLimits.max_elapsed_ms === 'number' &&
-    session.cost.hasElapsed &&
     session.cost.elapsedMs >= parentTaskLimits.max_elapsed_ms
   ) {
     return 'time_budget_exhausted';
