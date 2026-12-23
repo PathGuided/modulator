@@ -67,8 +67,9 @@ HELP_INSTALLED="$(cd "$PROJECT_DIR" && pi --offline --help 2>&1)"
 check_flags "$HELP_INSTALLED"
 pass "installed cleanly, listed by pi list, and registered CLI flags globally in isolated agentDir"
 
-step "3. Non-interactive load check for the extension and bundled skills"
+step "3. Non-interactive load check for the extension and all 4 bundled skills"
 (cd "$REPO_DIR" && node --input-type=module -e '
+import { readdirSync } from "node:fs";
 import { loadHostPi } from "./demo/run-demo.mjs";
 
 const cwd = process.argv[1];
@@ -95,11 +96,29 @@ if (skillErrors.length > 0) {
   console.error("Skill load errors:", skillErrors);
   process.exit(1);
 }
-const loadedSkills = new Set(skillResult.skills.map(s => s.name));
 const expectedSkills = ["modulator-spec", "modulator-build", "modulator-review", "modulator-rule"];
+const bundledDirs = readdirSync("./skills", { withFileTypes: true })
+  .filter(d => d.isDirectory())
+  .map(d => d.name)
+  .sort();
+const sortedExpected = [...expectedSkills].sort();
+if (JSON.stringify(bundledDirs) !== JSON.stringify(sortedExpected)) {
+  console.error("Bundled skills directory mismatch. Found:", bundledDirs, "Expected:", sortedExpected);
+  process.exit(1);
+}
+const loadedByName = new Map(skillResult.skills.map(s => [s.name, s]));
 for (const name of expectedSkills) {
-  if (!loadedSkills.has(name)) {
-    console.error(`Missing expected skill ${name}. Loaded:`, [...loadedSkills]);
+  const skill = loadedByName.get(name);
+  if (!skill) {
+    console.error(`Missing expected skill ${name}. Loaded:`, [...loadedByName.keys()]);
+    process.exit(1);
+  }
+  if (!skill.filePath.replaceAll("\\", "/").endsWith(`skills/${name}/SKILL.md`)) {
+    console.error(`Unexpected filePath for skill ${name}: ${skill.filePath}`);
+    process.exit(1);
+  }
+  if (skill.disableModelInvocation !== true) {
+    console.error(`Expected disableModelInvocation=true for skill ${name}`);
     process.exit(1);
   }
 }
@@ -116,23 +135,29 @@ if (!ext.commands.has("modulator")) {
   console.error("Missing /modulator command");
   process.exit(1);
 }
-console.log(`Loaded extension (${ext.tools.size} tools, ${ext.flags.size} flags, /modulator) + skills: ${expectedSkills.join(", ")}`);
+console.log(`Loaded extension (${ext.tools.size} tools, ${ext.flags.size} flags, /modulator) + ${expectedSkills.length} bundled skills: ${expectedSkills.join(", ")}`);
 ' "$PROJECT_DIR" "$PI_CODING_AGENT_DIR")
-pass "extension, tools, flags, /modulator command, and all bundled skills loaded with 0 errors"
+pass "extension, tools, flags, /modulator command, and all 4 bundled skills loaded with 0 errors"
 
-step "4. v2 CLI (pi-modulator) explain, detectors, rule init/validate & records data-flow run cleanly in isolated stateDir"
+step "4. v2 CLI (pi-modulator) discovery, authoring, explain & records data-flow run cleanly in isolated stateDir"
 CLI_STATE="$WORK/state"
 ln -s "$REPO_DIR/src/cli/modulator.mjs" "$WORK/pi-modulator"
 EXPLAIN_OUT="$("$WORK/pi-modulator" explain --repo "$PROJECT_DIR" --state-dir "$CLI_STATE" 2>&1)"
 printf '%s\n' "$EXPLAIN_OUT" | grep -q "pathguided-universal" || { printf '%s\n' "$EXPLAIN_OUT"; fail "CLI explain missing universal pack"; }
 DETECTORS_OUT="$("$WORK/pi-modulator" detectors --json 2>&1)"
 printf '%s\n' "$DETECTORS_OUT" | grep -q '"rollback_verified"' || { printf '%s\n' "$DETECTORS_OUT"; fail "CLI detectors missing rollback_verified"; }
+TRANSFORMS_OUT="$("$WORK/pi-modulator" transforms --json 2>&1)"
+printf '%s\n' "$TRANSFORMS_OUT" | grep -q '"compact_output"' || { printf '%s\n' "$TRANSFORMS_OUT"; fail "CLI transforms missing compact_output"; }
+FACTS_OUT="$("$WORK/pi-modulator" facts --json 2>&1)"
+printf '%s\n' "$FACTS_OUT" | grep -q '"{current}"' || { printf '%s\n' "$FACTS_OUT"; fail "CLI facts missing {current}"; }
 "$WORK/pi-modulator" rule init --repo "$PROJECT_DIR" --id smoke-team > "$WORK/rule-init.log" 2>&1 || { cat "$WORK/rule-init.log"; fail "CLI rule init"; }
+DIGEST_OUT="$("$WORK/pi-modulator" rule digest "$PROJECT_DIR/.modulator/pack.json" 2>&1)"
+printf '%s\n' "$DIGEST_OUT" | grep -q "sha256:" || { printf '%s\n' "$DIGEST_OUT"; fail "CLI rule digest failed"; }
 VALIDATE_OUT="$("$WORK/pi-modulator" rule validate "$PROJECT_DIR/.modulator/pack.json" --repo "$PROJECT_DIR" 2>&1)"
 printf '%s\n' "$VALIDATE_OUT" | grep -q "VALID:" || { printf '%s\n' "$VALIDATE_OUT"; fail "CLI rule validate failed"; }
 DATAFLOW_OUT="$("$WORK/pi-modulator" records data-flow --repo "$PROJECT_DIR" --state-dir "$CLI_STATE" 2>&1)"
 printf '%s\n' "$DATAFLOW_OUT" | grep -q "Model Provider Inference" || { printf '%s\n' "$DATAFLOW_OUT"; fail "CLI records data-flow missing inference boundary"; }
-pass "v2 CLI explain, detectors, rule init/validate, and records data-flow succeeded"
+pass "v2 CLI explain, detectors, transforms, facts, rule init/digest/validate, and records data-flow succeeded"
 
 step "5. pi remove cleans up cleanly"
 pi remove "$REPO_DIR" > "$WORK/remove.log" 2>&1 || { cat "$WORK/remove.log"; fail "pi remove $REPO_DIR"; }
