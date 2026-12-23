@@ -1,0 +1,1289 @@
+import assert from 'node:assert/strict';
+import { execFileSync, spawn } from 'node:child_process';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+import { describe, it } from 'node:test';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import {
+  CONTRACT_ERROR_CODES,
+  SCHEMA_VERSIONS,
+  assertImplementsAdapter,
+  computePackDigest,
+  validateAdapterCapabilities,
+  validateRulePacksForActivation,
+} from '../src/contracts/index.mjs';
+import { createDefaultRegistry } from '../src/detectors/index.mjs';
+import {
+  createRecordStore,
+  createTrustStore,
+  loadBundledPacks,
+} from '../src/packs/index.mjs';
+import defaultPluginExport, {
+  PiModulatorPlugin as namedPluginExport,
+} from '../src/adapters/opencode/plugin.mjs';
+import {
+  OPENCODE_VERIFIED_CAPABILITIES,
+  PiModulatorPlugin,
+  buildOpenCodeAdapterCapabilities,
+  captureDirectoryListing,
+  captureFileExcerpt,
+  captureGitObservation,
+  captureObservationsForEvent,
+  computeOpenCodeCompatibleDisables,
+  createOpenCodeAdapter,
+  createOpenCodePluginRuntime,
+  extractOpenCodePath,
+  extractTestRunObservation,
+  normalizeOpenCodeToolName,
+  resolveOpenCodePluginConfig,
+} from '../src/adapters/opencode/index.mjs';
+import {
+  DEFAULT_OPENCODE_BIN,
+  checkPrefixStability,
+  checkReminderDelivery,
+  checkSideEffects,
+  createMockOpenAiServer,
+  normalizeRequestsForSilentComparison,
+  writeSseTextResponse,
+  writeSseToolCallResponse,
+} from '../scripts/opencode-probes.mjs';
+
+const REPO_ROOT = resolve(fileURLToPath(new URL('..', import.meta.url)));
+const PLUGIN_URL = pathToFileURL(join(REPO_ROOT, 'src', 'adapters', 'opencode', 'plugin.mjs')).href;
+
+function makeTempDir(prefix) {
+  return mkdtempSync(join(tmpdir(), prefix));
+}
+
+function initGitRepo(dir, files = {}) {
+  mkdirSync(dir, { recursive: true });
+  execFileSync('git', ['init', '-q'], { cwd: dir, stdio: 'ignore' });
+  execFileSync('git', ['config', 'user.email', 'test@example.com'], { cwd: dir, stdio: 'ignore' });
+  execFileSync('git', ['config', 'user.name', 'Test User'], { cwd: dir, stdio: 'ignore' });
+  for (const [rel, content] of Object.entries(files)) {
+    const abs = join(dir, rel);
+    mkdirSync(resolve(abs, '..'), { recursive: true });
+    writeFileSync(abs, content);
+  }
+  if (Object.keys(files).length > 0) {
+    execFileSync('git', ['add', '.'], { cwd: dir, stdio: 'ignore' });
+    execFileSync('git', ['commit', '-q', '-m', 'init'], { cwd: dir, stdio: 'ignore' });
+  }
+}
+
+function signPack(packWithoutDigest) {
+  const digest = computePackDigest(packWithoutDigest);
+  return { ...packWithoutDigest, digest };
+}
+
+describe('OpenCode v2 Adapter — Contracts, Capabilities & Fail-Closed Activation', () => {
+  it('conforms to assertImplementsAdapter and declares only empirically verified capabilities', () => {
+    const caps = buildOpenCodeAdapterCapabilities();
+    const valid = validateAdapterCapabilities(caps);
+    assert.equal(valid.ok, true, valid.errors.join('\n'));
+    assert.deepEqual(caps.capabilities, OPENCODE_VERIFIED_CAPABILITIES);
+    assert.deepEqual(caps.capabilities, {
+      tell: true,
+      change_input: false,
+      change_output: false,
+      refuse_call: true,
+      refuse_finish: false,
+      isolated_review: false,
+      cancel_observation: false,
+    });
+    assert.equal(caps.budgets.retries.max_finish_refusals_per_session, 0);
+    assert.equal(caps.budgets.retries.max_review_passes_per_session, 0);
+    assert.equal(caps.budgets.retries.max_review_depth, 0);
+
+    const adapter = createOpenCodeAdapter();
+    assert.equal(assertImplementsAdapter(adapter), true);
+    assert.deepEqual(adapter.getCapabilities(), caps);
+
+    // Narrowing verified capabilities to false is permitted.
+    const tellOnly = buildOpenCodeAdapterCapabilities({ capabilities: { refuse_call: false } });
+    assert.equal(tellOnly.capabilities.tell, true);
+    assert.equal(tellOnly.capabilities.refuse_call, false);
+
+    // Advertising any unverified capability as true fails closed.
+    for (const unsupported of [
+      'change_input',
+      'change_output',
+      'refuse_finish',
+      'isolated_review',
+      'cancel_observation',
+    ]) {
+      assert.throws(
+        () => buildOpenCodeAdapterCapabilities({ capabilities: { [unsupported]: true } }),
+        new RegExp(`does not support capability "${unsupported}"`),
+      );
+    }
+  });
+
+  it('rejects rules requiring refuse_finish, change_output, change_input, or isolated_review fail-closed', () => {
+    const registry = createDefaultRegistry();
+    const caps = buildOpenCodeAdapterCapabilities();
+
+    const incompatibleRules = [
+      {
+        id: 'need-refuse-finish-direct',
+        pack: 'universal',
+        when: { event: 'finish', role: 'review', verdict: 'pass', detector: 'defect_marked_advisory' },
+        do: { refuse: 'Promote advisory defects.' },
+      },
+      {
+        id: 'need-refuse-finish-escalation',
+        pack: 'universal',
+        when: { event: 'tool_result', role: 'build', tool: ['edit'], detector: 'edit_applied' },
+        do: { tell: 'Run checks.' },
+        expect: { detector: 'diff_clean', within_turns: 3 },
+        if_ignored: { refuse: 'Must pass before finishing.' },
+      },
+      {
+        id: 'need-change-output',
+        pack: 'universal',
+        when: { event: 'tool_result', role: 'build', detector: 'output_over', params: { kb: 16 } },
+        do: { change: 'store_and_reference' },
+      },
+      {
+        id: 'need-change-input',
+        pack: 'universal',
+        when: { event: 'tool_call', role: 'build', tool: ['read'], detector: 'always' },
+        do: { change: 'widen_small_read' },
+      },
+      {
+        id: 'need-isolated-review',
+        pack: 'universal',
+        when: { event: 'finish', role: 'build', detector: 'diff_not_reviewed' },
+        do: { review: '{review_brief}' },
+      },
+    ];
+
+    for (const rule of incompatibleRules) {
+      const pack = signPack({
+        schema_version: SCHEMA_VERSIONS.RULE_PACK,
+        pack_id: `test-${rule.id}`,
+        layer: 'universal',
+        version: '1.0.0',
+        owner: 'test',
+        rules: [rule],
+      });
+      const res = validateRulePacksForActivation([pack], { registry, capabilities: caps });
+      assert.equal(res.ok, false, `Expected ${rule.id} to fail activation`);
+      assert.deepEqual(res.activeRules, []);
+      assert.ok(
+        res.issues.some((i) => i.code === CONTRACT_ERROR_CODES.UNSUPPORTED_CAPABILITY && i.rule_id === rule.id),
+        `Expected UNSUPPORTED_CAPABILITY issue for ${rule.id}`,
+      );
+    }
+  });
+
+  it('fails closed in applyDecision on unsupported action targets without downgrading them', async () => {
+    const adapter = createOpenCodeAdapter({ mode: 'active' });
+    const baseEvent = {
+      schema_version: SCHEMA_VERSIONS.EVENT,
+      session_id: 'ses-1',
+      phase: 'build-1',
+      role: 'build',
+      turn: 1,
+      seq: 1,
+      model: 'mocklocal/mock-model',
+    };
+
+    const cases = [
+      {
+        event: { ...baseEvent, type: 'finish', finish_status: 'attempt', finish_kind: 'reply' },
+        action: { record_id: 'r1', rule_id: 'fin-ref', action_type: 'refuse', target: 'finish', message: 'stop' },
+        expectedCap: 'refuse_finish',
+      },
+      {
+        event: { ...baseEvent, type: 'tool_call', call_id: 'c1', tool: 'read', input: { path: 'a.txt' } },
+        action: { record_id: 'r2', rule_id: 'chg-in', action_type: 'change', target: 'input', transform: 'widen_small_read' },
+        expectedCap: 'change_input',
+      },
+      {
+        event: { ...baseEvent, type: 'tool_result', call_id: 'c1', tool: 'bash', is_error: false },
+        action: { record_id: 'r3', rule_id: 'chg-out', action_type: 'change', target: 'output', transform: 'compact_output' },
+        expectedCap: 'change_output',
+      },
+      {
+        event: { ...baseEvent, type: 'finish', finish_status: 'attempt', finish_kind: 'reply' },
+        action: { record_id: 'r4', rule_id: 'rev', action_type: 'review', target: 'review', message: 'review' },
+        expectedCap: 'isolated_review',
+      },
+    ];
+
+    for (const tc of cases) {
+      const ctx = adapter.createDeliveryContext();
+      const outcomes = await adapter.applyDecision(
+        { session_id: 'ses-1', turn: 1, seq: 1, mode: 'active', actions: [tc.action] },
+        tc.event,
+        ctx,
+      );
+      assert.equal(outcomes.length, 1);
+      assert.equal(outcomes[0].status, 'failed');
+      assert.equal(outcomes[0].injected_bytes, 0);
+      assert.ok(outcomes[0].failure_reason.includes(tc.expectedCap));
+      assert.equal(ctx.block, null);
+      assert.deepEqual(ctx.appendedToolNotes, []);
+      assert.deepEqual(ctx.turnTailMessages, []);
+    }
+  });
+
+  it('computes compatible disables for bundled universal + stack packs and activates explicitly', async (t) => {
+    const dir = makeTempDir('oc-compat-');
+    const stateDir = makeTempDir('oc-state-');
+    t.after(() => {
+      rmSync(dir, { recursive: true, force: true });
+      rmSync(stateDir, { recursive: true, force: true });
+    });
+    initGitRepo(dir, { 'README.md': 'hello\n' });
+
+    const registry = createDefaultRegistry();
+    const bundled = loadBundledPacks({ stacks: ['typescript-node', 'elixir'], registry });
+    assert.equal(bundled.ok, true, bundled.errors.join('\n'));
+
+    const compat = computeOpenCodeCompatibleDisables(bundled.packs);
+    assert.deepEqual(compat.disabled_rules, [
+      'diff-hygiene',
+      'elixir-compile-and-test-before-finish',
+      'escalate-advisory',
+      'fresh-self-review',
+      'green-checkpoint',
+      'inspect-diff',
+      'offload-large-output',
+      'shell-output-compact',
+      'trace-test-flaw',
+      'triage-findings',
+      'ts-typecheck-before-finish',
+    ]);
+    assert.ok(compat.compatible.includes('environment-facts'));
+    assert.ok(compat.compatible.includes('block-root-traversal'));
+    assert.ok(compat.compatible.includes('edit-mismatch'));
+    assert.ok(compat.compatible.includes('missing-path'));
+    assert.ok(compat.compatible.includes('ts-node-esm-import-extension'));
+    assert.ok(compat.compatible.includes('elixir-mix-exunit-guidance'));
+
+    // Without explicit disables, runtime activation MUST fail closed with guidance.
+    await assert.rejects(
+      () =>
+        createOpenCodePluginRuntime(
+          { directory: dir },
+          { stateDir, stacks: ['typescript-node', 'elixir'] },
+          {},
+        ),
+      /OpenCode modulator activation failed closed[\s\S]*OPENCODE_MODULATOR_DISABLE_RULES=/,
+    );
+
+    // With explicit compatible disables, runtime activates cleanly.
+    const runtime = await createOpenCodePluginRuntime(
+      { directory: dir },
+      {
+        stateDir,
+        role: 'build',
+        mode: 'active',
+        stacks: ['typescript-node', 'elixir'],
+        disabledRules: compat.disabled_rules,
+      },
+      {},
+    );
+    assert.equal(runtime.resolution.ok, true);
+    assert.equal(runtime.resolution.activeRules.length, compat.compatible.length);
+
+    // Named and default plugin exports refer to the same function (preventing duplicate init in OpenCode).
+    assert.equal(defaultPluginExport, namedPluginExport);
+    assert.equal(PiModulatorPlugin, namedPluginExport);
+    const pluginHooks = await PiModulatorPlugin(
+      { directory: dir },
+      {
+        stateDir,
+        role: 'chat',
+        mode: 'active',
+        disabledRules: compat.disabled_rules,
+      },
+    );
+    assert.equal(typeof pluginHooks['experimental.chat.system.transform'], 'function');
+    assert.equal(typeof pluginHooks['experimental.chat.messages.transform'], 'function');
+    assert.equal(typeof pluginHooks['tool.execute.before'], 'function');
+    assert.equal(typeof pluginHooks['tool.execute.after'], 'function');
+  });
+});
+
+describe('OpenCode v2 Adapter — Hook Delivery, Prefix Stability, Refusal, Silent/Off & Role Gating', () => {
+  it('delivers start prefix, call-triggered tell, success tell, and failed-edit/missing-path error tells with immutability', async (t) => {
+    const dir = makeTempDir('oc-hooks-');
+    const stateDir = makeTempDir('oc-hooks-state-');
+    t.after(() => {
+      rmSync(dir, { recursive: true, force: true });
+      rmSync(stateDir, { recursive: true, force: true });
+    });
+    initGitRepo(dir, {
+      'sample.txt': 'alpha line\nbeta line\n',
+      'src/app.js': 'export const x = 1;\n',
+    });
+
+    const registry = createDefaultRegistry();
+    const bundled = loadBundledPacks({ registry });
+    const compat = computeOpenCodeCompatibleDisables(bundled.packs);
+
+    const callTellPack = signPack({
+      schema_version: SCHEMA_VERSIONS.RULE_PACK,
+      pack_id: 'team-call-note',
+      layer: 'team',
+      version: '1.0.0',
+      owner: 'test',
+      rules: [
+        {
+          id: 'note-on-read-call',
+          pack: 'team',
+          when: { event: 'tool_call', role: 'build', tool: ['read'], detector: 'always' },
+          do: { tell: '[TEAM_READ_CALL_NOTE]' },
+        },
+      ],
+    });
+    mkdirSync(join(dir, '.modulator'), { recursive: true });
+    writeFileSync(join(dir, '.modulator', 'pack.json'), JSON.stringify(callTellPack, null, 2));
+    const trustStore = createTrustStore({ stateDir });
+    trustStore.approve({ repoPath: dir, pack: callTellPack });
+
+    const runtime = await createOpenCodePluginRuntime(
+      { directory: dir },
+      {
+        stateDir,
+        role: 'build',
+        mode: 'active',
+        disabledRules: compat.disabled_rules,
+      },
+      {},
+    );
+
+    const { hooks } = runtime;
+
+    // 1. Auxiliary call without sessionID must be ignored.
+    const auxSys = { system: ['base'] };
+    await hooks['experimental.chat.system.transform']({ model: { providerID: 'mocklocal', id: 'mock-model' } }, auxSys);
+    assert.deepEqual(auxSys.system, ['base']);
+
+    // 2. Start prefix injected via experimental.chat.system.transform and frozen across turns.
+    const sysTurn1 = { system: ['base'] };
+    await hooks['experimental.chat.system.transform'](
+      { sessionID: 'ses_1', model: { providerID: 'mocklocal', id: 'mock-model' } },
+      sysTurn1,
+    );
+    assert.equal(sysTurn1.system.length, 2);
+    assert.ok(sysTurn1.system[1].includes('node v'));
+    const frozenPrefix = sysTurn1.system[1];
+
+    // 3. Allowed tool_call (`read`) queues call-triggered tell and attaches it in tool.execute.after.
+    await hooks['tool.execute.before'](
+      { sessionID: 'ses_1', callID: 'c_read', tool: 'read' },
+      { args: { filePath: join(dir, 'sample.txt') } },
+    );
+    const readOut = { title: 'read', output: 'alpha line\nbeta line\n', metadata: {} };
+    await hooks['tool.execute.after'](
+      { sessionID: 'ses_1', callID: 'c_read', tool: 'read', args: { filePath: join(dir, 'sample.txt') } },
+      readOut,
+    );
+    assert.ok(readOut.output.includes('alpha line'));
+    assert.ok(readOut.output.endsWith('[TEAM_READ_CALL_NOTE]'));
+
+    // 4. Successful tool_result (`bash` rewriting source -> `use-edit-tools` tell).
+    const sysTurn2 = { system: ['base'] };
+    await hooks['experimental.chat.system.transform'](
+      { sessionID: 'ses_1', model: { providerID: 'mocklocal', id: 'mock-model' } },
+      sysTurn2,
+    );
+    assert.equal(sysTurn2.system[1], frozenPrefix);
+
+    await hooks['tool.execute.before'](
+      { sessionID: 'ses_1', callID: 'c_bash', tool: 'bash' },
+      { args: { command: 'echo "export const x = 2" > src/app.js' } },
+    );
+    const bashOut = { title: 'bash', output: '', metadata: { exit: 0 } };
+    await hooks['tool.execute.after'](
+      {
+        sessionID: 'ses_1',
+        callID: 'c_bash',
+        tool: 'bash',
+        args: { command: 'echo "export const x = 2" > src/app.js' },
+      },
+      bashOut,
+    );
+    assert.ok(bashOut.output.includes('Use the native edit or write tools'));
+
+    // 5. Failed edit (throws -> skips tool.execute.after) delivered via experimental.chat.messages.transform.
+    const sysTurn3 = { system: ['base'] };
+    await hooks['experimental.chat.system.transform'](
+      { sessionID: 'ses_1', model: { providerID: 'mocklocal', id: 'mock-model' } },
+      sysTurn3,
+    );
+    await hooks['tool.execute.before'](
+      { sessionID: 'ses_1', callID: 'c_edit_err', tool: 'edit' },
+      { args: { filePath: join(dir, 'sample.txt'), oldString: 'NOPE', newString: 'YEP' } },
+    );
+    const editErrMsg = {
+      messages: [
+        {
+          info: { sessionID: 'ses_1', role: 'assistant' },
+          parts: [
+            {
+              type: 'tool',
+              callID: 'c_edit_err',
+              tool: 'edit',
+              state: {
+                status: 'error',
+                input: { filePath: join(dir, 'sample.txt'), oldString: 'NOPE', newString: 'YEP' },
+                error: 'Could not find oldString in the file. It must match exactly.',
+              },
+            },
+          ],
+        },
+      ],
+    };
+    await hooks['experimental.chat.messages.transform']({}, editErrMsg);
+    const firstRenderedError = editErrMsg.messages[0].parts[0].state.error;
+    assert.ok(firstRenderedError.includes('The edit target text did not match the file'));
+    assert.ok(firstRenderedError.includes('alpha line'));
+
+    // 6. On a subsequent turn, OpenCode passes fresh DB copies of earlier error parts.
+    // Re-running messages.transform must reproduce the EXACT same earlier message without duplicating or re-evaluating.
+    const recordCountBefore = runtime.engine.getRecords().length;
+    const turn4Messages = {
+      messages: [
+        {
+          info: { sessionID: 'ses_1', role: 'assistant' },
+          parts: [
+            {
+              type: 'tool',
+              callID: 'c_edit_err',
+              tool: 'edit',
+              state: {
+                status: 'error',
+                input: { filePath: join(dir, 'sample.txt'), oldString: 'NOPE', newString: 'YEP' },
+                error: 'Could not find oldString in the file. It must match exactly.',
+              },
+            },
+          ],
+        },
+        {
+          info: { sessionID: 'ses_1', role: 'assistant' },
+          parts: [
+            {
+              type: 'tool',
+              callID: 'c_missing',
+              tool: 'read',
+              state: {
+                status: 'error',
+                input: { filePath: join(dir, 'does-not-exist.txt') },
+                error: `File not found: ${join(dir, 'does-not-exist.txt')}`,
+              },
+            },
+          ],
+        },
+      ],
+    };
+    await hooks['experimental.chat.messages.transform']({}, turn4Messages);
+    assert.equal(turn4Messages.messages[0].parts[0].state.error, firstRenderedError);
+    assert.ok(turn4Messages.messages[1].parts[0].state.error.includes('That path does not exist. Nearby entries:'));
+    assert.ok(turn4Messages.messages[1].parts[0].state.error.includes('sample.txt'));
+    assert.equal(
+      runtime.engine.getRecords().filter((r) => r.opportunity.rule_id === 'edit-mismatch').length,
+      1,
+      'edit-mismatch must not be re-evaluated on later turns',
+    );
+    assert.ok(runtime.engine.getRecords().length > recordCountBefore);
+
+    // 7. Records are persisted to the out-of-repo local JSONL store.
+    await hooks.dispose();
+    const persisted = runtime.recordSink.readAll();
+    assert.ok(persisted.length >= 4);
+    assert.ok(
+      persisted.some(
+        (r) =>
+          r.opportunity.rule_id === 'environment-facts' &&
+          r.delivery.status === 'delivered' &&
+          r.delivery.injected_bytes > 0,
+      ),
+    );
+    assert.ok(
+      persisted.some(
+        (r) =>
+          r.opportunity.rule_id === 'edit-mismatch' &&
+          r.delivery.status === 'delivered' &&
+          r.delivery.injected_bytes > 0,
+      ),
+    );
+  });
+
+  it('refuses forbidden tool calls before execution across parent and child subagent sessions', async (t) => {
+    const dir = makeTempDir('oc-refuse-');
+    const stateDir = makeTempDir('oc-refuse-state-');
+    t.after(() => {
+      rmSync(dir, { recursive: true, force: true });
+      rmSync(stateDir, { recursive: true, force: true });
+    });
+    initGitRepo(dir, { 'a.txt': 'ok\n' });
+
+    const registry = createDefaultRegistry();
+    const bundled = loadBundledPacks({ registry });
+    const compat = computeOpenCodeCompatibleDisables(bundled.packs);
+
+    const runtime = await createOpenCodePluginRuntime(
+      { directory: dir },
+      {
+        stateDir,
+        role: 'chat',
+        mode: 'active',
+        disabledRules: compat.disabled_rules,
+      },
+      {},
+    );
+    const { hooks } = runtime;
+
+    let parentExecuted = false;
+    await assert.rejects(
+      async () => {
+        await hooks['tool.execute.before'](
+          { sessionID: 'ses_parent', callID: 'p_root', tool: 'grep' },
+          { args: { pattern: 'secret', path: '/' } },
+        );
+        parentExecuted = true;
+      },
+      /Scope this lookup to a directory inside the repository/,
+    );
+    assert.equal(parentExecuted, false);
+
+    // Child `task` subagent session using OpenCode's `glob` tool (mapped to `find`) on `..`.
+    let childExecuted = false;
+    await assert.rejects(
+      async () => {
+        await hooks['tool.execute.before'](
+          { sessionID: 'ses_child_task', callID: 'c_parent_dir', tool: 'glob' },
+          { args: { pattern: '*', path: '..' } },
+        );
+        childExecuted = true;
+      },
+      /Scope this lookup to a directory inside the repository/,
+    );
+    assert.equal(childExecuted, false);
+
+    // messages.transform must NOT re-evaluate or append notes to blocked calls.
+    const errPayload = {
+      messages: [
+        {
+          info: { sessionID: 'ses_parent', role: 'assistant' },
+          parts: [
+            {
+              type: 'tool',
+              callID: 'p_root',
+              tool: 'grep',
+              state: { status: 'error', error: 'Scope this lookup to a directory inside the repository.' },
+            },
+          ],
+        },
+      ],
+    };
+    await hooks['experimental.chat.messages.transform']({}, errPayload);
+    assert.equal(
+      errPayload.messages[0].parts[0].state.error,
+      'Scope this lookup to a directory inside the repository.',
+    );
+
+    const refusalRecords = runtime.engine
+      .getRecords()
+      .filter((r) => r.opportunity.rule_id === 'block-root-traversal');
+    assert.equal(refusalRecords.length, 2);
+    assert.deepEqual(
+      refusalRecords.map((r) => r.session_id).sort(),
+      ['ses_child_task', 'ses_parent'],
+    );
+    assert.ok(refusalRecords.every((r) => r.delivery.status === 'delivered' && r.delivery.injected_bytes > 0));
+  });
+
+  it('enforces strict zero-mutation in silent mode, visible off mode, and chat vs build role gating', async (t) => {
+    const dir = makeTempDir('oc-modes-');
+    const stateDir = makeTempDir('oc-modes-state-');
+    t.after(() => {
+      rmSync(dir, { recursive: true, force: true });
+      rmSync(stateDir, { recursive: true, force: true });
+    });
+    initGitRepo(dir, { 'sample.txt': 'hello\n' });
+
+    const registry = createDefaultRegistry();
+    const bundled = loadBundledPacks({ registry });
+    const compat = computeOpenCodeCompatibleDisables(bundled.packs);
+
+    // 1. Silent mode: zero mutations, zero throws, delivery='proposed', injected_bytes=0.
+    const silentRuntime = await createOpenCodePluginRuntime(
+      { directory: dir },
+      {
+        stateDir,
+        role: 'build',
+        mode: 'silent',
+        disabledRules: compat.disabled_rules,
+      },
+      {},
+    );
+    const sysSilent = { system: ['base'] };
+    await silentRuntime.hooks['experimental.chat.system.transform'](
+      { sessionID: 'ses_silent', model: { providerID: 'mocklocal', id: 'mock-model' } },
+      sysSilent,
+    );
+    assert.deepEqual(sysSilent.system, ['base']);
+
+    // Silent mode does NOT throw on forbidden call!
+    await silentRuntime.hooks['tool.execute.before'](
+      { sessionID: 'ses_silent', callID: 's_grep', tool: 'grep' },
+      { args: { pattern: 'x', path: '/' } },
+    );
+
+    // Silent mode does NOT mutate error parts!
+    const silentErr = {
+      messages: [
+        {
+          info: { sessionID: 'ses_silent', role: 'assistant' },
+          parts: [
+            {
+              type: 'tool',
+              callID: 's_edit',
+              tool: 'edit',
+              state: {
+                status: 'error',
+                input: { filePath: join(dir, 'sample.txt'), oldString: 'NOPE', newString: 'YEP' },
+                error: 'Could not find oldString in the file. It must match exactly.',
+              },
+            },
+          ],
+        },
+      ],
+    };
+    await silentRuntime.hooks['experimental.chat.messages.transform']({}, silentErr);
+    assert.equal(
+      silentErr.messages[0].parts[0].state.error,
+      'Could not find oldString in the file. It must match exactly.',
+    );
+
+    const silentRecords = silentRuntime.engine.getRecords();
+    assert.ok(silentRecords.length >= 3);
+    for (const rec of silentRecords) {
+      assert.equal(rec.mode, 'silent');
+      assert.equal(rec.delivery.status, 'proposed');
+      assert.equal(rec.delivery.injected_bytes, 0);
+    }
+
+    // 2. Visible off mode: returns empty no-op hooks even without compatible disables.
+    const offRuntime = await createOpenCodePluginRuntime(
+      { directory: dir },
+      { stateDir, mode: 'off' },
+      {},
+    );
+    assert.equal(offRuntime.mode, 'off');
+    assert.deepEqual(offRuntime.hooks, {});
+
+    // 3. Role gating: `chat` suppresses build-only `environment-facts` and `use-edit-tools`.
+    const chatRuntime = await createOpenCodePluginRuntime(
+      { directory: dir },
+      {
+        stateDir,
+        role: 'chat',
+        mode: 'active',
+        disabledRules: compat.disabled_rules,
+      },
+      {},
+    );
+    const sysChat = { system: ['base'] };
+    await chatRuntime.hooks['experimental.chat.system.transform'](
+      { sessionID: 'ses_chat', model: { providerID: 'mocklocal', id: 'mock-model' } },
+      sysChat,
+    );
+    assert.deepEqual(sysChat.system, ['base'], 'chat role must not inject build-only environment-facts');
+
+    await chatRuntime.hooks['tool.execute.before'](
+      { sessionID: 'ses_chat', callID: 'chat_bash', tool: 'bash' },
+      { args: { command: 'echo x > a.js' } },
+    );
+    const chatBashOut = { title: 'bash', output: '', metadata: { exit: 0 } };
+    await chatRuntime.hooks['tool.execute.after'](
+      { sessionID: 'ses_chat', callID: 'chat_bash', tool: 'bash', args: { command: 'echo x > a.js' } },
+      chatBashOut,
+    );
+    assert.equal(chatBashOut.output, '', 'chat role must not fire build-only use-edit-tools');
+  });
+
+  it('enforces fail-closed SHA-256 trust for repository .modulator/ packs and persists unapproved_pack audit records', async (t) => {
+    const dir = makeTempDir('oc-trust-');
+    const stateDir = makeTempDir('oc-trust-state-');
+    t.after(() => {
+      rmSync(dir, { recursive: true, force: true });
+      rmSync(stateDir, { recursive: true, force: true });
+    });
+    initGitRepo(dir, { 'sample.txt': 'ok\n' });
+
+    const registry = createDefaultRegistry();
+    const bundled = loadBundledPacks({ registry });
+    const compat = computeOpenCodeCompatibleDisables(bundled.packs);
+
+    const teamPack = signPack({
+      schema_version: SCHEMA_VERSIONS.RULE_PACK,
+      pack_id: 'repo-private-guard',
+      layer: 'team',
+      version: '1.0.0',
+      owner: 'team',
+      rules: [
+        {
+          id: 'team-start-banner',
+          pack: 'team',
+          when: { event: 'start', role: 'chat', detector: 'always' },
+          do: { tell: 'TEAM_TRUSTED_BANNER' },
+        },
+      ],
+    });
+    mkdirSync(join(dir, '.modulator'), { recursive: true });
+    writeFileSync(join(dir, '.modulator', 'pack.json'), JSON.stringify(teamPack, null, 2));
+
+    // 1. Unapproved repo pack is skipped fail-closed and audited in local JSONL store.
+    const unapprovedRt = await createOpenCodePluginRuntime(
+      { directory: dir },
+      { stateDir, role: 'chat', mode: 'active', disabledRules: compat.disabled_rules },
+      {},
+    );
+    const sysUnapproved = { system: ['base'] };
+    await unapprovedRt.hooks['experimental.chat.system.transform'](
+      { sessionID: 'ses_unapproved', model: { providerID: 'mocklocal', id: 'mock-model' } },
+      sysUnapproved,
+    );
+    assert.deepEqual(sysUnapproved.system, ['base'], 'unapproved team pack must not activate');
+
+    const auditRecs = unapprovedRt.recordSink
+      .readAll()
+      .filter((r) => r.decision.suppression_reason === 'unapproved_pack');
+    assert.equal(auditRecs.length, 1);
+    assert.equal(auditRecs[0].opportunity.pack_id, 'repo-private-guard');
+
+    // 2. Approving exact digest activates the team pack.
+    const trustStore = createTrustStore({ stateDir });
+    trustStore.approve({ repoPath: dir, pack: teamPack });
+
+    const approvedRt = await createOpenCodePluginRuntime(
+      { directory: dir },
+      { stateDir, role: 'chat', mode: 'active', disabledRules: compat.disabled_rules },
+      {},
+    );
+    const sysApproved = { system: ['base'] };
+    await approvedRt.hooks['experimental.chat.system.transform'](
+      { sessionID: 'ses_approved', model: { providerID: 'mocklocal', id: 'mock-model' } },
+      sysApproved,
+    );
+    assert.equal(sysApproved.system[1], 'TEAM_TRUSTED_BANNER');
+
+    // 3. Modifying the team pack invalidates approval and fails closed again.
+    const modifiedPack = signPack({
+      ...teamPack,
+      rules: [
+        {
+          id: 'team-start-banner',
+          pack: 'team',
+          when: { event: 'start', role: 'chat', detector: 'always' },
+          do: { tell: 'TAMPERED_BANNER' },
+        },
+      ],
+    });
+    writeFileSync(join(dir, '.modulator', 'pack.json'), JSON.stringify(modifiedPack, null, 2));
+
+    const modifiedRt = await createOpenCodePluginRuntime(
+      { directory: dir },
+      { stateDir, role: 'chat', mode: 'active', disabledRules: compat.disabled_rules },
+      {},
+    );
+    const sysModified = { system: ['base'] };
+    await modifiedRt.hooks['experimental.chat.system.transform'](
+      { sessionID: 'ses_modified', model: { providerID: 'mocklocal', id: 'mock-model' } },
+      sysModified,
+    );
+    assert.deepEqual(sysModified.system, ['base'], 'modified pack must fail closed until re-approved');
+  });
+
+  it('rejects invalid env role/mode values and parses plugin env config cleanly', () => {
+    assert.throws(
+      () => resolveOpenCodePluginConfig({}, {}, { OPENCODE_MODULATOR_ROLE: 'admin' }),
+      /Invalid OPENCODE_MODULATOR_ROLE/,
+    );
+    assert.throws(
+      () => resolveOpenCodePluginConfig({}, {}, { OPENCODE_MODULATOR_MODE: 'bypass' }),
+      /Invalid OPENCODE_MODULATOR_MODE/,
+    );
+    const cfg = resolveOpenCodePluginConfig(
+      { directory: '/tmp/proj' },
+      {},
+      {
+        OPENCODE_MODULATOR_ROLE: 'build',
+        OPENCODE_MODULATOR_MODE: 'silent',
+        OPENCODE_MODULATOR_STACK: 'typescript-node, elixir',
+        OPENCODE_MODULATOR_DISABLE_RULES: 'fresh-self-review, offload-large-output',
+        OPENCODE_MODULATOR_STATE_DIR: '/tmp/oc-state',
+      },
+    );
+    assert.equal(cfg.role, 'build');
+    assert.equal(cfg.mode, 'silent');
+    assert.deepEqual(cfg.stacks, ['typescript-node', 'elixir']);
+    assert.deepEqual(cfg.disabledRules, ['fresh-self-review', 'offload-large-output']);
+    assert.equal(cfg.stateDir, resolve('/tmp/oc-state'));
+  });
+
+  it('captures bounded file excerpts, nearby listings, git digests, and test-run observations cleanly', (t) => {
+    const dir = makeTempDir('oc-obs-');
+    t.after(() => rmSync(dir, { recursive: true, force: true }));
+    initGitRepo(dir, {
+      'src/ok.json': '{"ok": true}\n',
+      'src/broken.json': '{"ok": \n',
+      'src/a.txt': 'line1\nline2\n',
+    });
+
+    assert.equal(normalizeOpenCodeToolName('glob'), 'find');
+    assert.equal(normalizeOpenCodeToolName('list'), 'ls');
+    assert.equal(normalizeOpenCodeToolName('edit'), 'edit');
+    assert.equal(extractOpenCodePath({ filePath: join(dir, 'src/a.txt') }, dir), 'src/a.txt');
+    assert.equal(extractOpenCodePath({ path: '/' }, dir), '/');
+    assert.equal(extractOpenCodePath({ path: '../outside' }, dir), '../outside');
+
+    const okEx = captureFileExcerpt(dir, 'src/ok.json');
+    assert.equal(okEx.excerpt.parse_ok, true);
+    const badEx = captureFileExcerpt(dir, 'src/broken.json');
+    assert.equal(badEx.excerpt.parse_ok, false);
+    assert.ok(badEx.excerpt.parse_error);
+
+    const listing = captureDirectoryListing(dir, 'src/missing-subdir/missing.txt');
+    assert.equal(listing.listing.path, 'src');
+    assert.ok(listing.listing.entries.includes('a.txt'));
+
+    // Modify file with conflict marker to check git observation & problems.
+    writeFileSync(join(dir, 'src/a.txt'), '<<<<<<< HEAD\nfoo\n=======\nbar\n>>>>>>> other\n');
+    const gitRes = captureGitObservation(dir);
+    assert.equal(gitRes.git.dirty, true);
+    assert.ok(gitRes.git.diff_sha256.startsWith('sha256:'));
+    assert.ok(gitRes.git.problems.some((p) => p.includes('Merge conflict marker')));
+
+    // Test-run extraction: standalone passes, pipeline ignored, cancelled/non-zero never passes.
+    assert.equal(
+      extractTestRunObservation({ command: 'npm test', isError: false, exitCode: 0 }).passed,
+      true,
+    );
+    assert.equal(
+      extractTestRunObservation({ command: 'npm test | tee log.txt', isError: false, exitCode: 0 }),
+      null,
+    );
+    assert.equal(
+      extractTestRunObservation({ command: 'npm test', isError: false, exitCode: 0, cancelled: true }).passed,
+      false,
+    );
+    assert.equal(
+      extractTestRunObservation({ command: 'npm test', isError: true, exitCode: 1 }).passed,
+      false,
+    );
+
+    // Observations capture OpenCode's exact error strings for edit mismatch and missing file.
+    const editObs = captureObservationsForEvent({
+      cwd: dir,
+      eventType: 'tool_result',
+      role: 'build',
+      tool: 'edit',
+      path: 'src/ok.json',
+      isError: true,
+      outputExcerpt: 'Could not find oldString in the file. It must match exactly.',
+    });
+    assert.ok(editObs.facts.current.includes('"ok": true'));
+
+    const missingObs = captureObservationsForEvent({
+      cwd: dir,
+      eventType: 'tool_result',
+      role: 'build',
+      tool: 'read',
+      path: 'src/nope.txt',
+      isError: true,
+      outputExcerpt: 'File not found: src/nope.txt',
+    });
+    assert.ok(Array.isArray(missingObs.facts.nearby) && missingObs.facts.nearby.includes('a.txt'));
+  });
+});
+
+async function runLiveOpenCode({ proj, env, prompt, pure = false, timeoutMs = 15_000 }) {
+  const args = [
+    'run',
+    '--dir',
+    proj,
+    ...(pure ? ['--pure'] : []),
+    '-m',
+    'mocklocal/mock-model',
+    '--format',
+    'json',
+    prompt,
+  ];
+  return new Promise((resolveRun) => {
+    const child = spawn(DEFAULT_OPENCODE_BIN, args, {
+      cwd: proj,
+      stdio: ['ignore', 'pipe', 'pipe'],
+      env,
+    });
+    let stdout = '';
+    let stderr = '';
+    let watchdogExpired = false;
+    child.stdout.on('data', (d) => {
+      stdout += d;
+    });
+    child.stderr.on('data', (d) => {
+      stderr += d;
+    });
+    const timer = setTimeout(() => {
+      watchdogExpired = true;
+      child.kill('SIGKILL');
+    }, timeoutMs);
+    child.on('error', (err) => {
+      clearTimeout(timer);
+      resolveRun({ code: null, signal: null, watchdogExpired, stdout, stderr, error: err.message });
+    });
+    child.on('close', (code, signal) => {
+      clearTimeout(timer);
+      resolveRun({ code, signal, watchdogExpired, stdout, stderr, error: null });
+    });
+  });
+}
+
+function makeLiveEnv(baseDir, cfgPath, extraEnv = {}) {
+  return {
+    PATH: process.env.PATH,
+    HOME: baseDir,
+    TMPDIR: baseDir,
+    GIT_CONFIG_NOSYSTEM: '1',
+    XDG_CACHE_HOME: join(baseDir, 'cache'),
+    XDG_CONFIG_HOME: join(baseDir, 'config'),
+    XDG_DATA_HOME: join(baseDir, 'data'),
+    XDG_STATE_HOME: join(baseDir, 'state'),
+    OPENCODE_CONFIG: cfgPath,
+    OPENCODE_DISABLE_MODELS_FETCH: 'true',
+    OPENCODE_DISABLE_LSP_DOWNLOAD: 'true',
+    OPENCODE_DISABLE_AUTOUPDATE: 'true',
+    OPENCODE_DISABLE_CLAUDE_CODE: 'true',
+    npm_config_offline: 'true',
+    NPM_CONFIG_OFFLINE: 'true',
+    ...extraEnv,
+  };
+}
+
+function writeLiveOpenCodeConfig(proj, baseURL, includePlugin) {
+  const cfgPath = join(proj, 'opencode.json');
+  writeFileSync(
+    cfgPath,
+    JSON.stringify(
+      {
+        enabled_providers: ['mocklocal'],
+        small_model: 'mocklocal/mock-model',
+        ...(includePlugin ? { plugin: [PLUGIN_URL] } : {}),
+        permission: { '*': 'allow' },
+        provider: {
+          mocklocal: {
+            npm: '@ai-sdk/openai-compatible',
+            name: 'MockLocal',
+            options: { baseURL, apiKey: 'mock-key' },
+            models: {
+              'mock-model': {
+                id: 'mock-model',
+                name: 'Mock Model',
+                tool_call: true,
+                limit: { context: 128000, output: 4096 },
+              },
+            },
+          },
+        },
+      },
+      null,
+      2,
+    ),
+  );
+  return cfgPath;
+}
+
+describe(
+  'OpenCode v2 Plugin — Opt-in Live $0 Local-Mock End-to-End Verification (OPENCODE_LIVE_ADAPTER=1)',
+  { skip: process.env.OPENCODE_LIVE_ADAPTER !== '1' },
+  () => {
+    it('loads src/adapters/opencode/plugin.mjs in real opencode run and delivers tell (start+success+error) and refuse_call', async (t) => {
+      const dir = makeTempDir('oc-live-active-');
+      t.after(() => rmSync(dir, { recursive: true, force: true }));
+
+      const proj = join(dir, 'proj');
+      const stateDir = join(dir, 'modulator-state');
+      initGitRepo(proj, {
+        'sample.txt': 'line one\nline two\n',
+        'app.js': 'export const v = 1;\n',
+      });
+
+      const registry = createDefaultRegistry();
+      const bundled = loadBundledPacks({ registry });
+      const compat = computeOpenCodeCompatibleDisables(bundled.packs);
+
+      // Add an approved team pack that refuses a forbidden bash command to prove parent + task child refusal.
+      const teamPack = signPack({
+        schema_version: SCHEMA_VERSIONS.RULE_PACK,
+        pack_id: 'live-refusal-guard',
+        layer: 'team',
+        version: '1.0.0',
+        owner: 'test',
+        rules: [
+          {
+            id: 'block-forbidden-marker',
+            pack: 'team',
+            when: {
+              event: 'tool_call',
+              role: 'build',
+              tool: ['bash'],
+              command: '*forbidden-side-effect.txt*',
+              detector: 'always',
+            },
+            do: { refuse: 'LIVE_TEAM_REFUSAL: forbidden side effect blocked' },
+          },
+        ],
+      });
+      mkdirSync(join(proj, '.modulator'), { recursive: true });
+      writeFileSync(join(proj, '.modulator', 'pack.json'), JSON.stringify(teamPack, null, 2));
+      const trustStore = createTrustStore({ stateDir });
+      trustStore.approve({ repoPath: proj, pack: teamPack });
+
+      let parentTurn = 0;
+      let subTurn = 0;
+      const parentRequests = [];
+      const subRequests = [];
+
+      const mock = await createMockOpenAiServer(({ res, parsed, hasTools }) => {
+        if (!hasTools) return writeSseTextResponse(res, 'Live title', { id: 'title-live' });
+        const isSub = (parsed.messages ?? []).some(
+          (m) => m?.role === 'user' && String(m.content ?? '').includes('LIVE_SUBAGENT_CHECK'),
+        );
+        if (isSub) {
+          subTurn += 1;
+          subRequests.push(parsed);
+          if (subTurn === 1) {
+            return writeSseToolCallResponse(res, 'live_sub_block', 'bash', {
+              command: 'echo SUB_BAD > sub-forbidden-side-effect.txt',
+              description: 'subagent blocked command',
+            });
+          }
+          if (subTurn === 2) {
+            return writeSseToolCallResponse(res, 'live_sub_ok', 'write', {
+              filePath: join(proj, 'sub-ok.txt'),
+              content: 'sub ok\n',
+            });
+          }
+          return writeSseTextResponse(res, 'Subagent done.', { id: 'live-sub-done' });
+        }
+
+        parentTurn += 1;
+        parentRequests.push(parsed);
+        if (parentTurn === 1) {
+          // Trigger use-edit-tools on successful bash tool_result
+          return writeSseToolCallResponse(res, 'live_bash_rewrite', 'bash', {
+            command: 'echo "export const v = 2" > app.js',
+            description: 'rewrite source via shell',
+          });
+        }
+        if (parentTurn === 2) {
+          // Trigger edit-mismatch on failed edit (skips tool.execute.after -> messages.transform)
+          return writeSseToolCallResponse(res, 'live_edit_fail', 'edit', {
+            filePath: join(proj, 'sample.txt'),
+            oldString: 'NON_EXISTENT_TEXT',
+            newString: 'replacement',
+          });
+        }
+        if (parentTurn === 3) {
+          // Trigger built-in block-root-traversal refusal on grep /
+          return writeSseToolCallResponse(res, 'live_grep_root', 'grep', {
+            pattern: 'sample',
+            path: '/',
+          });
+        }
+        if (parentTurn === 4) {
+          // Trigger approved team refusal on bash in parent session
+          return writeSseToolCallResponse(res, 'live_parent_block', 'bash', {
+            command: 'echo PARENT_BAD > parent-forbidden-side-effect.txt',
+            description: 'parent blocked command',
+          });
+        }
+        if (parentTurn === 5) {
+          // Spawn task subagent to verify child refusal too
+          return writeSseToolCallResponse(res, 'live_task', 'task', {
+            description: 'check subagent refusal',
+            prompt: 'LIVE_SUBAGENT_CHECK',
+            subagent_type: 'general',
+          });
+        }
+        return writeSseTextResponse(res, 'Live active sequence completed.', { id: 'live-parent-done' });
+      });
+
+      try {
+        const cfgPath = writeLiveOpenCodeConfig(proj, mock.baseURL, true);
+        const env = makeLiveEnv(dir, cfgPath, {
+          OPENCODE_MODULATOR_ROLE: 'build',
+          OPENCODE_MODULATOR_MODE: 'active',
+          OPENCODE_MODULATOR_DISABLE_RULES: compat.disabled_rules.join(','),
+          OPENCODE_MODULATOR_STATE_DIR: stateDir,
+        });
+
+        const proc = await runLiveOpenCode({ proj, env, prompt: 'Run live adapter verification' });
+        assert.equal(proc.code, 0, `opencode failed: ${proc.stderr}`);
+        assert.equal(proc.watchdogExpired, false);
+
+        // 1. Start prefix (`environment-facts`) present and stable across every parent turn;
+        //    earlier messages stay byte-for-byte immutable (including error message from turn 2 on turns 3-6!).
+        //    OpenCode executes plugins in its embedded runtime, so `process.version` may differ from the test runner.
+        const prefixCheck = checkPrefixStability(parentRequests, 'node v');
+        assert.equal(prefixCheck.ok, true, `Prefix stability failed: ${prefixCheck.violations.join('; ')}`);
+        assert.match(
+          JSON.stringify((parentRequests[0]?.messages ?? []).filter((m) => m?.role === 'system')),
+          /git (?:clean|dirty) on /,
+        );
+
+        // 2. Turn-tail reminder delivery on both success (turn 1 bash) and error (turn 2 failed edit).
+        const delivery = checkReminderDelivery(parentRequests, [
+          {
+            label: 'success_bash_use_edit_tools',
+            requestIndex: 1,
+            toolCallId: 'live_bash_rewrite',
+            token: 'Use the native edit or write tools instead of shell commands to modify source files.',
+          },
+          {
+            label: 'error_edit_mismatch_with_excerpt',
+            requestIndex: 2,
+            toolCallId: 'live_edit_fail',
+            token: 'line two',
+            expectedOutput: 'The edit target text did not match the file. Current excerpt:\nline one\nline two',
+          },
+        ]);
+        assert.equal(delivery.ok, true, JSON.stringify(delivery.details, null, 2));
+        const editFailMsg = parentRequests[2]?.messages?.at(-1);
+        assert.ok(String(editFailMsg?.content ?? '').includes('oldString'));
+        assert.ok(
+          String(editFailMsg?.content ?? '').includes(
+            'The edit target text did not match the file. Current excerpt:\nline one\nline two',
+          ),
+        );
+
+        // 3. Call refusals blocked both parent and child side effects and delivered refusal reasons.
+        const sideEffects = checkSideEffects(proj, {
+          forbiddenPaths: ['parent-forbidden-side-effect.txt', 'sub-forbidden-side-effect.txt'],
+          expectedContents: { 'sub-ok.txt': 'sub ok\n' },
+        });
+        assert.equal(sideEffects.ok, true, JSON.stringify(sideEffects));
+
+        const grepRefusalMsg = parentRequests[3]?.messages?.find(
+          (m) => m?.role === 'tool' && m?.tool_call_id === 'live_grep_root',
+        );
+        assert.ok(
+          String(grepRefusalMsg?.content ?? '').includes(
+            'Scope this lookup to a directory inside the repository.',
+          ),
+        );
+
+        const parentRefusalMsg = parentRequests[4]?.messages?.find(
+          (m) => m?.role === 'tool' && m?.tool_call_id === 'live_parent_block',
+        );
+        assert.ok(
+          String(parentRefusalMsg?.content ?? '').includes(
+            'LIVE_TEAM_REFUSAL: forbidden side effect blocked',
+          ),
+        );
+
+        const subRefusalMsg = subRequests[1]?.messages?.find(
+          (m) => m?.role === 'tool' && m?.tool_call_id === 'live_sub_block',
+        );
+        assert.ok(
+          String(subRefusalMsg?.content ?? '').includes(
+            'LIVE_TEAM_REFUSAL: forbidden side effect blocked',
+          ),
+        );
+
+        // 4. Local JSONL records persisted outside repo checkout.
+        const store = createRecordStore({ stateDir, repoPath: proj });
+        const recs = store.readAll();
+        assert.ok(recs.some((r) => r.opportunity.rule_id === 'environment-facts' && r.delivery.status === 'delivered'));
+        assert.ok(recs.some((r) => r.opportunity.rule_id === 'use-edit-tools' && r.delivery.status === 'delivered'));
+        assert.ok(recs.some((r) => r.opportunity.rule_id === 'edit-mismatch' && r.delivery.status === 'delivered'));
+        assert.ok(recs.some((r) => r.opportunity.rule_id === 'block-root-traversal' && r.delivery.status === 'delivered'));
+      } finally {
+        await mock.close();
+      }
+    });
+
+    it('proves silent mode produces byte-identical model requests to --pure while persisting proposed records', async (t) => {
+      const registry = createDefaultRegistry();
+      const bundled = loadBundledPacks({ registry });
+      const compat = computeOpenCodeCompatibleDisables(bundled.packs);
+
+      async function runOnce(pure) {
+        const dir = makeTempDir(pure ? 'oc-live-pure-' : 'oc-live-silent-');
+        t.after(() => rmSync(dir, { recursive: true, force: true }));
+        const proj = join(dir, 'proj');
+        const stateDir = join(dir, 'modulator-state');
+        initGitRepo(proj, { 'sample.txt': 'line one\nline two\n' });
+
+        let turn = 0;
+        const mock = await createMockOpenAiServer(({ res, hasTools }) => {
+          if (!hasTools) return writeSseTextResponse(res, 'Silent title', { id: 'title-s' });
+          turn += 1;
+          if (turn === 1) {
+            return writeSseToolCallResponse(res, 's_call_edit', 'edit', {
+              filePath: join(proj, 'sample.txt'),
+              oldString: 'MISSING',
+              newString: 'X',
+            });
+          }
+          if (turn === 2) {
+            return writeSseToolCallResponse(res, 's_call_read', 'read', {
+              filePath: join(proj, 'sample.txt'),
+            });
+          }
+          return writeSseTextResponse(res, 'Silent done.', { id: 's-done' });
+        });
+
+        try {
+          const cfgPath = writeLiveOpenCodeConfig(proj, mock.baseURL, !pure);
+          const env = makeLiveEnv(dir, cfgPath, {
+            OPENCODE_MODULATOR_ROLE: 'build',
+            OPENCODE_MODULATOR_MODE: 'silent',
+            OPENCODE_MODULATOR_DISABLE_RULES: compat.disabled_rules.join(','),
+            OPENCODE_MODULATOR_STATE_DIR: stateDir,
+          });
+          const proc = await runLiveOpenCode({ proj, env, prompt: 'Run silent comparison', pure });
+          assert.equal(proc.code, 0, `opencode (pure=${pure}) failed: ${proc.stderr}`);
+          assert.equal(proc.watchdogExpired, false);
+          assert.equal(mock.mainRequests.length, 3);
+
+          const normalized = normalizeRequestsForSilentComparison(mock.mainRequests, {
+            replacePaths: [proj, dir],
+          });
+          const records = pure
+            ? []
+            : createRecordStore({ stateDir, repoPath: proj }).readAll();
+          return { normalized, records };
+        } finally {
+          await mock.close();
+        }
+      }
+
+      const pureRun = await runOnce(true);
+      const silentRun = await runOnce(false);
+
+      assert.equal(
+        silentRun.normalized,
+        pureRun.normalized,
+        'Silent mode HTTP requests must be byte-for-byte identical to --pure',
+      );
+      assert.ok(silentRun.records.length >= 2);
+      assert.ok(silentRun.records.some((r) => r.opportunity.rule_id === 'environment-facts'));
+      assert.ok(silentRun.records.some((r) => r.opportunity.rule_id === 'edit-mismatch'));
+      for (const rec of silentRun.records) {
+        assert.equal(rec.mode, 'silent');
+        assert.equal(rec.delivery.status, 'proposed');
+        assert.equal(rec.delivery.injected_bytes, 0);
+      }
+    });
+  },
+);
