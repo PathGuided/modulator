@@ -1,58 +1,42 @@
-# Adapter Capability Matrix & Fail-Closed Compatibility
+# Adapter capabilities and rule activation
 
-Pi Modulator v2 separates **decision logic** (pure engine, packs, detectors, transforms) from **agent integration** (adapters). Every adapter publishes a machine-validated `pathguided-modulator-adapter-capabilities/v2` manifest conforming to [`schema/adapter-capabilities.schema.json`](../../schema/adapter-capabilities.schema.json) declaring which of the seven runtime capabilities it genuinely implements.
+A v2 adapter declares seven flags in its [capability manifest](../../schema/adapter-capabilities.schema.json). Under Guarantee 2, **the entire activation fails** if an enabled rule requires a flag the adapter lacks. A refusal never silently becomes a reminder.
 
-> **Guarantee 2 (Fail-Closed Activation):** Never silently downgrade a refusal or unsupported action into advice. If an active rule requires a capability whose flag is `false` on the target adapter, `validateRulePacksForActivation()` and `checkRuleCapabilities()` in [`src/contracts/validators.mjs`](../../src/contracts/validators.mjs) reject the rule at load time with error code `UNSUPPORTED_CAPABILITY` and record it as `status: "rejected"` in `explain()`.
+## Pi and OpenCode
 
----
+The Pi column shows the target contract in the [v2 test fixture](../../test/fixtures/adapter-capabilities.valid.json). The [Pi extension](../../extensions/modulator.ts) uses `before_agent_start` for prompt sections, `tool_call` to block calls, `tool_result` for notes and `agent_before_settle` to continue a turn. The fixture alone cannot establish runtime support for all seven guarantees.
 
-## 1. Capability Comparison: Pi v2 vs. OpenCode (Spike)
+The [OpenCode spike](./opencode-spike.md) compares CLI 1.18.31 source with plugin and SDK 1.3.14 declarations. All seven OpenCode flags stay `false` pending runtime evidence. The last column shows the hypothetical manifest after the message and refusal probes pass.
 
-| Capability Flag | Schema Requirement | Rule Conditions Requiring It (`requiredCapabilitiesForRule`) | Pi v2 Adapter (`pi`) | OpenCode Spike (`opencode 1.18.31` / `@opencode-ai/plugin@1.3.14`) |
+| Flag | When a rule needs it | Required behavior | Pi fixture | OpenCode after probes 1 and 2 |
 | --- | --- | --- | --- | --- |
-| `tell` | Attach rule messages at session start (stable prefix) or on tool results (turn tail) | `do.tell` on `start`, `tool_call`, or `tool_result` | **Yes (`true`)** — `before_agent_start` (`systemPromptOptions.sections`) + `tool_result` appended text blocks | **Candidate post-probe (`false` pre-probe; `true` only after Probe 1 passes)** — `experimental.chat.system.transform` + `tool.execute.after` (success-only; no `isError` / `tool.execute.error` hook) |
-| `change_input` | Apply built-in transforms to proposed tool call inputs **while preserving approval checks** | `do.change` on `tool_call` | **Yes (`true`)** — `tool_call` hook rewrites args and re-runs approval/safety checks before execution | **No (`false`)** — `tool.execute.before` can mutate `output.args`, but native permission evaluation runs before/outside the hook with no built-in re-approval path |
-| `change_output` | Apply built-in transforms to tool results while preserving errors and storing offloads outside checkout | `do.change` on `tool_result` | **Yes (`true`)** — `tool_result` hook transforms content, preserves `isError`, writes artifacts outside checkout | **No (`false`, unverified)** — `tool.execute.after` is success-only (no `isError` flag) and `output.output` mutation has known UI/content divergence (`anomalyco/opencode#13573`) |
-| `refuse_call` | Block a proposed tool call before execution and return a reason to the agent | `do.refuse` on `tool_call` | **Yes (`true`)** — `tool_call` hook blocks execution before the tool runs | **Candidate post-probe (`true` after Probe 2 passes)** — throwing in `tool.execute.before` blocks primary-agent calls; `permission.ask` can return `status: "deny"` (note subagent `task` caveat) |
-| `refuse_finish` | Block a finish attempt synchronously before settlement and return a continuation reason | `do.refuse` on `finish`, **or** `if_ignored.refuse` on any rule | **Yes (`true`)** — `agent_before_settle` + completion tool gates | **No (`false` — hard gap)** — `@opencode-ai/plugin@1.3.14` has **no** synchronous pre-settlement / stop hook; `session.idle` fires only *after* completion |
-| `isolated_review` | Run a same-model review against a frozen snapshot or isolated worktree without mutating the builder checkout | `do.review` on `finish` | **Yes (`true`)** — detached `git worktree` (or frozen snapshot) + fresh same-model subsession | **No (`false`)** — `@opencode-ai/sdk@1.3.14` exposes `client.worktree` and `client.session.create`, but lacks synchronous finish interception (`refuse_finish`) and dirty-working-tree snapshot mirroring |
-| `cancel_observation` | Observe user cancellation and timeout events distinctly from accepted finishes | Session trace integrity (Guarantee 3; never count cancel/timeout as pass) | **Yes (`true`)** — distinct cancellation/timeout lifecycle observation | **Partial (`true` for user aborts; outer timeouts require wrapper)** — `session.error` / `AssistantMessage.error` expose typed `MessageAbortedError`; no native `session.timeout` event |
+| `tell` | `do.tell` on `start`, `tool_call` or `tool_result` | Keep the start prefix stable and deliver later messages at the turn tail, including after errors | `true` | `true` |
+| `change_input` | `do.change` on `tool_call` | Apply the same approval checks to transformed and direct calls | `true` | `false` |
+| `change_output` | `do.change` on `tool_result` | Preserve errors and store offloaded output outside the checkout | `true` | `false` |
+| `refuse_call` | `do.refuse` on `tool_call` | Stop execution and return a reason | `true` | `true` |
+| `refuse_finish` | `do.refuse` on `finish` or any `if_ignored.refuse` | Block settlement and give the agent a reason to continue | `true` | `false` |
+| `isolated_review` | `do.review` on `finish` | Run a same-model review of a frozen snapshot or isolated worktree without changing the builder checkout | `true` | `false` |
+| `cancel_observation` | Session tracing, independent of rule actions | Distinguish cancellation and timeout from an accepted finish | `true` | `false` |
 
-See [`opencode-spike.md`](./opencode-spike.md) for the complete evidence trail, exact TypeScript hook signatures from `@opencode-ai/plugin@1.3.14`, and Go/No-Go criteria for Wave 2D.
+The [limited test fixture](../../test/fixtures/adapter-capabilities.limited.json) has a different capability set from the OpenCode candidate. Use the [spike manifest](./opencode-spike.md#candidate-manifest) to reproduce the comparison.
 
----
+## How activation fails closed
 
-## 2. How Load-Time Fail-Closed Rejection Works
+The [validators](../../src/contracts/validators.mjs) answer two different questions.
 
-Before a session starts, the engine computes the exact capability set required by every enabled rule (`requiredCapabilitiesForRule` in [`src/contracts/validators.mjs`](../../src/contracts/validators.mjs)):
+- **Can the adapter support this rule?** `requiredCapabilitiesForRule(rule)` combines the action and any escalation. For example, `ts-typecheck-after-edit` uses `do.tell` and `if_ignored.refuse`, so it needs both `tell` and `refuse_finish`. `checkRuleCapabilities(rule, manifest)` returns `required`, `missing`, `issues` and `ok`. Each required flag must be exactly `true`.
+- **Can these packs run together?** `validateRulePacksForActivation(packs, options)` checks team approval, validates definitions against the registry and rejects duplicate IDs within a layer. It resolves whole-rule overrides and disables in order from universal to stack to team, then checks capabilities for the remaining enabled rules.
 
-```text
-do.tell                                -> ["tell"]
-when.event === "tool_call" + do.change -> ["change_input"]
-when.event === "tool_result" + do.change -> ["change_output"]
-when.event === "tool_call" + do.refuse -> ["refuse_call"]
-when.event === "finish" + do.refuse    -> ["refuse_finish"]
-do.review                              -> ["isolated_review"]
-if_ignored.refuse (on any rule)        -> ["refuse_finish"]
-```
+A missing capability produces an `UNSUPPORTED_CAPABILITY` issue with the rule ID. The `explain` array shows the first reason for each rejected rule. Use `issues` for every missing capability. When `ok` is `false`, `activeRules` is empty even if some rows in `explain` say `active`.
 
-Then `checkRuleCapabilities(rule, adapterCapabilities)` verifies that every required capability is strictly `true`:
+## Choosing a compatible subset
 
-1. **No silent downgrade:** A rule with `do.tell` + `if_ignored.refuse` (such as `ts-typecheck-after-edit` or `migration-needs-rollback`) requires **both** `tell` and `refuse_finish`. On an adapter where `refuse_finish: false`, the rule is **rejected** rather than quietly downgraded into an advisory `tell`-only reminder.
-2. **Explicit load-time diagnostics:** Every unsupported enabled rule fails activation with:
-   - `code: "UNSUPPORTED_CAPABILITY"`
-   - `rule_id`: the offending rule's ID
-   - `explain` entry: `{ rule_id, status: "rejected", pack_id, pack_layer, pack_version, reason: 'rule "<id>": requires adapter capability "<cap>" which is unsupported (fail-closed; refusing to downgrade)' }`
-3. **Explicit user opt-out:** A team running on a limited adapter may explicitly disable incompatible rules in a higher-precedence pack (`disabled_rules: ["migration-needs-rollback", "fresh-self-review"]`) or replace them with a `tell`-only team override if it intentionally wants advisory-only behavior. Capability checks skip rules that are explicitly disabled (`rule.enabled === false` or listed in `disabled_rules`).
+A pack can disable its own rules or rules from lower layers. In the [fixture example](./opencode-spike.md#fixture-results), adding the five rejected IDs to the [team pack](../../test/fixtures/pack.team.valid.json)'s existing `disabled_rules` leaves three active rules after the updated digest is approved. This deliberately removes enforcement, including the typecheck and rollback obligations.
 
-For an executable contract example of a limited adapter manifest, see [`test/fixtures/adapter-capabilities.limited.json`](../../test/fixtures/adapter-capabilities.limited.json) (`opencode-minimal`) vs. [`test/fixtures/adapter-capabilities.valid.json`](../../test/fixtures/adapter-capabilities.valid.json) (`pi`).
+To keep the typecheck reminder, leave `ts-typecheck-after-edit` out of `disabled_rules` and replace the entire stack rule in the team pack with a `tool_result` rule that uses only `do.tell`. The [event and action table](../../src/contracts/constants.mjs) prohibits a similar `tell` replacement on the `finish` event of `fresh-self-review`.
 
----
+The team pack already owns `migration-needs-rollback`. A second team pack cannot disable it, and defining the same ID twice in the team layer fails validation. Make changes in the owning pack, review and approve its new digest, then validate the full set again.
 
-## 3. Repository Layout & Workspace Split Rule
+## Repository layout
 
-Per Plan Step 6:
-
-- **Single permanent monorepo:** Engine, packs, evaluator, and adapters live together in `PathGuided/pi-modulator` using agent-neutral `.modulator/` paths inside target repositories.
-- **Stay flat while Pi is the only shipping adapter:** Keep root `package.json` and `pi install` working with zero workspace indirection until a second real adapter ships.
-- **When to split into npm workspaces:** Only introduce npm workspace packages inside this monorepo (e.g., `packages/core`, `packages/adapter-pi`, `packages/adapter-opencode`) when Wave 2D clears the Go criteria in [`opencode-spike.md`](./opencode-spike.md) and introduces a real OpenCode plugin dependency (`@opencode-ai/plugin`, `@opencode-ai/sdk`).
+Keep one repository, a flat root package and the existing `pi install` entry point while Pi is the only shipping integration. Keep `.modulator/` paths independent of the agent. Introduce npm workspaces only when a second adapter meets its [release criteria](./opencode-spike.md#release-decision) and ships dependencies of its own.

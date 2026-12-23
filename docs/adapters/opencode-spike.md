@@ -1,25 +1,20 @@
-# Step 6 Adapter Capability Spike: OpenCode
+# OpenCode adapter feasibility
 
-**Date:** 2026-12-23  
-**Purpose:** Verify OpenCode's actual plugin/hook API against all seven Pi Modulator v2 capabilities (`schema/adapter-capabilities.schema.json`) before promising support, document honest gaps, map exact fail-closed load-time rejections, and issue a concrete Go/No-Go and monorepo-split recommendation for Wave 2D.
+**2026-12-23 · Wave 2D recommendation**
 
----
+Defer shipping an OpenCode adapter until the [runtime probes](#release-decision) verify message delivery, call refusal and session outcomes. The inspected interfaces offer no way to veto a final text reply before settlement. That rules out finish gates and automatic review for now.
 
-## 1. Evidence & Inspected Artifacts
+## Evidence and limits
 
-Every hook name, type signature, and limitation below comes directly from local installation inspection and upstream OpenCode documentation/issue records. Unverified behaviors are explicitly marked **unverified** and mapped to `false` in the conservative capability manifest.
+`opencode --version` reported **1.18.31**. The installed `@opencode-ai/plugin` and `@opencode-ai/sdk` packages both reported **1.3.14**. This comparison uses the installed declarations and versioned upstream source. No live model session was run for this spike.
 
-| Source | Exact Version / Location / Reference | What Was Verified |
-| --- | --- | --- |
-| Local OpenCode CLI | `~/.local/bin/opencode` → `~/.opencode/bin/opencode` (`opencode --version` = **`1.18.31`**) | CLI commands (`opencode run`, `opencode plugin`, `opencode serve`, `opencode session`, `opencode debug`), `--pure` flag (runs without external plugins) |
-| Installed plugin types | `~/.opencode/node_modules/@opencode-ai/plugin/dist/index.d.ts` and `dist/tool.d.ts` (`@opencode-ai/plugin@1.3.14` installed on disk; `~/.opencode/package.json` specifies `1.4.4`) | Complete `PluginInput`, `Plugin`, `Hooks` (18 properties), and `ToolContext` TypeScript interfaces |
-| Installed SDK types | `~/.opencode/node_modules/@opencode-ai/sdk/dist/gen/types.gen.d.ts` and `dist/v2/gen/sdk.gen.d.ts` (`@opencode-ai/sdk@1.3.14` installed on disk) | Complete `Event` union (`session.idle`, `session.status`, `session.error`, `message.updated`, `message.part.updated`), `MessageAbortedError`, `ToolStateCompleted` vs. `ToolStateError`, `Worktree` client (`create`/`remove`/`list`/`reset`), `Session2` client (`create`/`abort`/`delete`/`children`) |
-| Upstream OpenCode docs & issues | `opencode.ai/docs/plugins` and `anomalyco/opencode` GitHub issues (`#10027`, `#13573`, `#16626`, `#27900`, `#52276`, `#60461`) | Success-only behavior of `tool.execute.after`, `output.output` vs. `result.content` mutation bug (`#13573`), lack of `tool.execute.error` (`#10027`, `#27900`), permission-before-hook ordering, and absence of synchronous stop / `session.stopping` hook (`#16626`, `#60461`) |
-| Pi Modulator v2 contracts | `schema/adapter-capabilities.schema.json`, `src/contracts/validators.mjs` (`requiredCapabilitiesForRule`, `checkRuleCapabilities`), `test/fixtures/pack.{universal,stack,team}.valid.json` | Exact 7 capability flags and load-time fail-closed rejection rules |
+- The [1.3.14 plugin interface](https://github.com/anomalyco/opencode/blob/v1.3.14/packages/plugin/src/index.ts#L189-L276) describes the hooks below. The [1.18.31 interface](https://github.com/anomalyco/opencode/blob/v1.18.31/packages/plugin/src/index.ts#L222-L335) also includes `dispose`, `experimental.provider.small_model` and `experimental.compaction.autocontinue`. Neither interface declares a general stop veto or a `tool.execute.error` hook.
+- The [SDK event types](https://github.com/anomalyco/opencode/blob/v1.3.14/packages/sdk/js/src/gen/types.gen.ts) describe possible observations. An event type alone cannot establish when the model sees a change or whether a plugin can interrupt execution.
+- The [v2 manifest schema](../../schema/adapter-capabilities.schema.json) defines the guarantees. The [activation checks](#fixture-results) exercise those contracts locally. They cannot verify the host's runtime behavior.
 
-### Complete Verified `Hooks` Surface (`@opencode-ai/plugin@1.3.14`)
+### Installed hook inventory
 
-Inspecting `export interface Hooks` in `@opencode-ai/plugin@1.3.14/dist/index.d.ts` shows **18 properties total**:
+These abbreviated signatures cover all 18 members of `Hooks` in plugin 1.3.14. The linked declarations give the full parameter types.
 
 1. `event?: (input: { event: Event }) => Promise<void>`
 2. `config?: (input: Config) => Promise<void>`
@@ -40,93 +35,46 @@ Inspecting `export interface Hooks` in `@opencode-ai/plugin@1.3.14/dist/index.d.
 17. `"experimental.text.complete"?: (input: { sessionID; messageID; partID }, output: { text: string }) => Promise<void>`
 18. `"tool.definition"?: (input: { toolID }, output: { description; parameters }) => Promise<void>`
 
-*(18 interface members including `auth`/`provider`/`config`/`tool`; critically, **zero** pre-settlement / stop hooks and **zero** `tool.execute.error` hooks exist in this interface.)*
+## Capability assessment
 
----
+### Messages and output changes
 
-## 2. Capability-by-Capability Analysis (All 7 Flags)
+`experimental.chat.system.transform` can edit the system array. A start message must stay stable across turns. For later messages, the [1.18.31 tool dispatcher](https://github.com/anomalyco/opencode/blob/v1.18.31/packages/opencode/src/session/tools.ts#L102-L129) passes returned output to `tool.execute.after`. A thrown error skips that step on this path. The hook signature has no `isError` field. A returned result can also contain a failure, such as a nonzero command exit.
 
-### 2.1 `tell` — **Candidate Post-Probe (`false` pre-probe; `true` only after Probe 1 passes)**
+The SDK distinguishes `ToolStateCompleted` and `ToolStateError`. Observing `message.part.updated` may identify an error. To deliver a reminder the adapter still needs a way to append it to the next model request, possibly via `experimental.chat.messages.transform`, without rewriting earlier messages. See the error-hook requests [#10027](https://github.com/anomalyco/opencode/issues/10027) and [#27900](https://github.com/anomalyco/opencode/issues/27900).
 
-- **Start messages (`when.event: "start"`):**
-  - `"experimental.chat.system.transform"` provides `output.system: string[]`, allowing static start text to be appended into the stable system prompt prefix.
-  - **Gap:** Carries the `experimental.` prefix and is subject to API changes in OpenCode's evolving V2 plugin surface. Must be verified to stay byte-identical across turns so provider KV prompt caches remain valid (Guarantee 4).
-- **Mid-session messages (`when.event: "tool_result"` / `"tool_call"`):**
-  - `"tool.execute.after"` receives mutable `output: { title: string; output: string; metadata: any }`.
-  - **Major gap:** `tool.execute.after` has **no `isError` field** and is **success-only** in OpenCode. Failed tool executions (like `edit` mismatch or `read` ENOENT — two of the highest-value recovery rules in `pack.universal`) transition to `ToolStateError` (`{ status: "error", error: string }`) observed only asynchronously via `event` (`message.part.updated`), bypassing `tool.execute.after` (`anomalyco/opencode` `#10027`, `#27900`).
-  - Furthermore, `anomalyco/opencode#13573` documented cases where mutating `output.output` inside `tool.execute.after` was ignored by UI/content rendering.
-  - While `"experimental.chat.messages.transform"` can inspect `output.messages` before model dispatch, injecting synthetic parts there must be strictly verified not to mutate earlier history (which would bust KV prompt caches) and to work identically in `opencode run` and TUI mode.
-- **Verdict:** **`tell: false` pre-probe** (fail-closed under Guarantee 2 until Probe 1 passes). Becomes `tell: true` in the Candidate Post-Probe Manifest only after a live smoke probe on `opencode 1.18.31` confirms (a) `output.output` mutations actually reach the model on successful tool results, and (b) error-path `tool_result` reminders can be appended cleanly at the turn tail without breaking prompt cache stability.
+**Keep `tell` false until probe 1 passes.** All message triggers share one flag. Success-only delivery would let `edit-mismatch` pass activation even though the agent would miss its recovery instructions. A failed delivery record cannot close that gap.
 
-### 2.2 `change_input` — **Unsupported (`false`)**
+**Keep `change_output` false.** [Issue #13573](https://github.com/anomalyco/opencode/issues/13573) reports a UI discrepancy. Model visibility needs a separate check. Before enabling transforms, inspect the next model request, verify that errors and exit information survive, and confirm that offloaded content is retrievable outside the checkout.
 
-- **Available hook:** `"tool.execute.before"` exposes mutable `output.args`.
-- **Why it MUST be declared `false`:**
-  - Plan Step 3 and `schema/adapter-capabilities.schema.json` require: *"Can apply built-in transforms to proposed tool call inputs **while preserving approval checks**"* (*"Require the same approval checks on transformed tool inputs as on direct calls"*).
-  - In OpenCode, native permission rules (`opencode.jsonc` / `Permission.ask()`) are evaluated **before** `tool.execute.before` runs on built-in tools. Unlike custom tools registered via `tool()` (which receive `ToolContext.ask()`), a `tool.execute.before` hook intercepting built-in `read`/`edit`/`bash` cannot force OpenCode's core permission gate to re-evaluate the rewritten `output.args`.
-  - Rewriting tool inputs after user/policy approval would violate the approval-recheck safety guarantee.
-- **Verdict:** **`change_input: false`** (fail-closed until OpenCode runs permissions after pre-execution transforms or exposes a built-in re-approval API).
+### Input changes and call refusals
 
-### 2.3 `change_output` — **Unsupported (`false`, unverified)**
+In the [1.18.31 dispatcher](https://github.com/anomalyco/opencode/blob/v1.18.31/packages/opencode/src/session/tools.ts#L81-L111), `tool.execute.before` receives `{ args }` and the dispatcher then calls `item.execute(args, ctx)`. Both [read](https://github.com/anomalyco/opencode/blob/v1.18.31/packages/opencode/src/tool/read.ts#L229-L260) and [edit](https://github.com/anomalyco/opencode/blob/v1.18.31/packages/opencode/src/tool/edit.ts#L81-L155) call `ctx.ask` inside execution. Changing a field on the shared object can reach that code. Replacing the hook's `output.args` object does not reassign the dispatcher's local `args`.
 
-- **Available hook:** `"tool.execute.after"` exposes mutable `output.output`, and a plugin can write offloaded artifacts outside `PluginInput.worktree` using local filesystem APIs.
-- **Why it MUST be declared `false` today:**
-  - `schema/adapter-capabilities.schema.json` requires output transforms to **preserve errors** and keep offloaded files outside the checkout.
-  - Because `tool.execute.after` exposes no `isError` / exit-code guarantee, bypasses error-throwing tool calls (`ToolStateError`), and has documented `output.output` vs. `result.content` mutation discrepancies (`#13573`), `compact_output` and `store_and_reference` cannot yet be certified safe or model-visible on OpenCode.
-- **Verdict:** **`change_output: false`** until a live `opencode 1.18.31` verification test proves mutated `output.output` reaches the model while leaving failed/errored tool outputs intact.
+**Keep `change_input` false.** For each supported tool, compare a direct call with a call transformed to the same final input under allow, ask and deny policies. Check what the user sees for approval and what actually runs. The [custom tool context](https://github.com/anomalyco/opencode/blob/v1.3.14/packages/plugin/src/tool.ts) exposes `ask` to custom tools. That API alone provides no guarantee for built-ins.
 
-### 2.4 `refuse_call` — **Supported Candidate (`true` — strongest OpenCode hook)**
+**Keep `refuse_call` false until probe 2 passes.** The [plugin dispatcher](https://github.com/anomalyco/opencode/blob/v1.18.31/packages/opencode/src/plugin/index.ts#L284-L297) awaits the before hook. Throwing there is a candidate way to block execution. The type of `permission.ask` allows a deny response, but the [permission path](https://github.com/anomalyco/opencode/blob/v1.18.31/packages/opencode/src/permission/index.ts#L67-L107) does not establish that this hook runs for each call. Test child sessions separately. [Issue #52276](https://github.com/anomalyco/opencode/issues/52276) concerns user shell commands (`!cmd`), which are outside this agent-call guarantee.
 
-- **Available hooks:**
-  - `"tool.execute.before"`: throwing an `Error(reason)` halts execution before the tool runs and returns an error to the model loop.
-  - `"permission.ask"`: setting `output.status = "deny"` denies permission-gated actions.
-- **Honest caveats to verify before GA:**
-  - Community issue reports note that subagents spawned via OpenCode's `task` tool may bypass top-level project `tool.execute.before` hooks in some builds, and user-initiated `!cmd` shell escapes bypass agent tool hooks (`#52276`).
-  - Must verify on `opencode 1.18.31` that throwing in `tool.execute.before` returns a recoverable tool error to the agent (rather than aborting the entire turn) in both TUI and headless `opencode run`.
-- **Verdict:** **`refuse_call: true` (candidate post-probe)** — strongest OpenCode hook; flip `true` once Probe 2 confirms recoverable error return in headless `opencode run`.
+### Finish refusal and isolated review
 
-### 2.5 `refuse_finish` — **Unsupported (`false` — HARD GAP)**
+**Keep `refuse_finish` false.** The SDK exposes `session.idle` and `session.status`. Neither lets a plugin return a continuation reason before settlement. Prompting again on idle risks racing headless shutdown. A custom completion tool cannot intercept a plain final reply. See the stop-hook proposals [#16626](https://github.com/anomalyco/opencode/issues/16626) and [#60461](https://github.com/anomalyco/opencode/issues/60461).
 
-- **Inspected surface:** Every member of `Hooks` in `@opencode-ai/plugin@1.3.14` and `Event` in `@opencode-ai/sdk@1.3.14`.
-- **Findings:**
-  - OpenCode has **no synchronous pre-settlement / stop hook** (equivalent to Pi's `agent_before_settle`).
-  - The only idle/completion signal is `EventSessionIdle` (`{ type: "session.idle", properties: { sessionID } }`) and `EventSessionStatus` (`status.type === "idle"`), both delivered **asynchronously via `Hooks.event` after the agent loop has already ended**.
-  - Workarounds that call `client.session.prompt(...)` from inside `session.idle` race process teardown in headless `opencode run`, inject visible synthetic user messages into the transcript, and cannot deterministically combine finish refusals before settlement. (Tracked upstream in `anomalyco/opencode` `#16626` and `#60461`.)
-  - Registering a custom completion tool via `Hooks.tool` can refuse explicit tool calls inside its `execute()` handler, **but** cannot stop an agent that simply emits a final assistant text reply without calling the tool.
-- **Verdict:** **`refuse_finish: false`** (hard gap). Every finish-refusal rule and every obligation with `if_ignored.refuse` **must** fail closed at load time.
+**Keep `isolated_review` false.** The plugin's `PluginInput.client` uses the [root SDK client](https://github.com/anomalyco/opencode/blob/v1.3.14/packages/sdk/js/src/gen/sdk.gen.ts). The separate [`@opencode-ai/sdk/v2` client](https://github.com/anomalyco/opencode/blob/v1.3.14/packages/sdk/js/src/v2/gen/sdk.gen.ts) exposes `worktree` and `session` operations. Those primitives alone cannot ensure that a same-model reviewer sees staged, unstaged and untracked changes without modifying the builder checkout. Automatic review also needs a way to hold the finish open, return findings, charge time and spend to the parent, and cancel the child on parent abort.
 
-### 2.6 `isolated_review` — **Unsupported (`false`)**
+### Cancellation and timeout
 
-- **Available SDK primitives (`@opencode-ai/sdk` v2):**
-  - `client.worktree.create` / `remove` / `list` / `reset` exist for git sandbox worktrees.
-  - `client.session.create({ directory, parentID, title, permission })` and `client.session.delete(...)` exist, and `AssistantMessage` exposes `cost`, `tokens`, `modelID`, and `providerID` for spend/token accounting.
-- **Why it MUST be declared `false` today:**
-  1. **Blocked by `refuse_finish: false`:** Automatic `Review` on `when.event: "finish"` must intercept build completion before settlement, run the isolated review, and return blocking findings to the builder loop for repair. Without a synchronous pre-settlement hook, the builder session has already settled.
-  2. **Dirty working tree isolation:** `client.worktree.create` creates a branch/worktree from Git state; mirroring uncommitted staged, unstaged, and untracked changes from the builder checkout without mutating it (plus a non-git frozen snapshot fallback) is not built into the SDK and must be implemented and tested in the adapter.
-  3. **Parent task budget enforcement:** Charging subsession wall-clock time and USD spend against the parent task's ceilings and cancelling the child session on parent abort requires end-to-end verification via `client.session.abort`.
-- **Verdict:** **`isolated_review: false`**.
+**Keep `cancel_observation` false.** `session.error` and `AssistantMessage.error` can carry `MessageAbortedError`. The SDK event union has no dedicated `session.timeout` event. A process killed at its deadline may never flush a final event. The supervising process must record its own deadline and distinguish `finish_status` values `cancelled`, `timeout` and `accepted`. A missing outcome must never count as a pass.
 
-### 2.7 `cancel_observation` — **Partial (`true` for user aborts; outer-timeout caveat)**
+## Candidate manifest
 
-- **Available SDK events (`@opencode-ai/sdk/dist/gen/types.gen.d.ts`):**
-  - `EventSessionError` (`type: "session.error"`) and `AssistantMessage.error` expose a distinct typed `MessageAbortedError` (`{ name: "MessageAbortedError", data: { message } }`) separate from normal `finish` completion.
-  - `EventTuiCommandExecute` includes `command: "session.interrupt"`.
-- **Honest gap:**
-  - The SDK `Event` union has **no dedicated `session.timeout` event**. Provider request timeouts surface as `ApiError` or `UnknownError`, and external wall-clock SIGTERM/SIGKILL cutoffs (like PG17's exit 143) terminate the process before async SSE events flush unless observed by an outer process wrapper.
-- **Verdict:** **`cancel_observation: true`** for in-process user aborts (`MessageAbortedError`), with the explicit caveat that outer wall-clock timeouts must be captured and emitted as `finish_status: "timeout"` by the harness/wrapper so cancelled or timed-out runs are never counted as passes.
-
----
-
-## 3. Candidate Post-Probe OpenCode Capability Manifest
-
-Before Probes 1 and 2 pass live on `opencode 1.18.31`, both `tell` and `refuse_call` remain **unverified** (`false` under Guarantee 2). Once Probes 1 and 2 pass (and before any upstream OpenCode stop-hook release), the schema-valid **Candidate Post-Probe Manifest** for a narrow Wave 2D OpenCode adapter is:
+Before live verification all seven OpenCode flags remain `false`. This example models **only** the result of passing probes 1 and 2. The budgets and storage settings are proposed adapter settings. A schema-valid example does not certify the integration.
 
 ```json
 {
   "schema_version": "pathguided-modulator-adapter-capabilities/v2",
   "adapter_id": "opencode-spike",
   "adapter_version": "0.1.0",
-  "display_name": "OpenCode Candidate Post-Probe Profile (v1.18.31 / plugin 1.3.14)",
+  "display_name": "OpenCode candidate after probes 1 and 2",
   "capabilities": {
     "tell": true,
     "change_input": false,
@@ -134,7 +82,7 @@ Before Probes 1 and 2 pass live on `opencode 1.18.31`, both `tell` and `refuse_c
     "refuse_call": true,
     "refuse_finish": false,
     "isolated_review": false,
-    "cancel_observation": true
+    "cancel_observation": false
   },
   "storage": {
     "artifact_dir_outside_checkout": true,
@@ -166,46 +114,69 @@ Before Probes 1 and 2 pass live on `opencode 1.18.31`, both `tell` and `refuse_c
 }
 ```
 
-*(Pre-probe note: prior to passing Probe 1, `tell` is `false`, which fails closed on all `do.tell` rules as well. If Probe 1 confirms success-only `tool.execute.after` without a safe error-path delivery hook, error-triggered `tell` rules must also remain gated or report explicit `delivery.status: "failed"`.)*
+## Fixture results
 
----
+The [universal](../../test/fixtures/pack.universal.valid.json), [stack](../../test/fixtures/pack.stack.valid.json) and [team](../../test/fixtures/pack.team.valid.json) fixtures contain ten definitions for nine rule IDs. With the candidate manifest, **five definitions pass individually and zero rules activate together**. With all seven flags off, every individual check fails.
 
-## 4. Concrete Load-Time Rule Acceptance vs. Fail-Closed Rejection
+The individual check compares required flags with the manifest. The last column comes from the combined activation's `explain` array. Each rejection produces `UNSUPPORTED_CAPABILITY` for the missing flag shown.
 
-Evaluating the repository's frozen rule pack fixtures (`test/fixtures/pack.universal.valid.json`, `pack.stack.valid.json`, `pack.team.valid.json`) against the **Candidate Post-Probe Manifest** above (assuming Probes 1 & 2 pass) using `requiredCapabilitiesForRule()` and `checkRuleCapabilities()`:
-
-| Pack Layer & Fixture | Rule ID | Trigger / Action / Escalation | Required Capabilities | OpenCode Load-Time Result | Why (Guarantee 2) |
+| Layer | Rule | Trigger and action | Required flags | Individual check | Combined status |
 | --- | --- | --- | --- | --- | --- |
-| Universal (`pack.universal.valid.json`) | `environment-facts` | `start` + `do.tell` | `["tell"]` | **Accepted** *(verify KV cache stability of `experimental.chat.system.transform`)* | Only requires `tell` |
-| Universal (`pack.universal.valid.json`) | `batch-calls` | `tool_result` (non-error) + `do.tell` + `expect` (no `if_ignored`) | `["tell"]` | **Accepted** *(verify `output.output` reaches model)* | Advisory `tell` with measurement window, no finish refusal |
-| Universal (`pack.universal.valid.json`) | `edit-mismatch` | `tool_result` (`is_error: true`) + `do.tell` | `["tell"]` | **Accepted by schema, BLOCKED on runtime probe #1** | Needs verified error-path delivery since `tool.execute.after` is success-only |
-| Universal (`pack.universal.valid.json`) | `block-root-traversal` | `tool_call` + `do.refuse` | `["refuse_call"]` | **Accepted** *(verify headless `opencode run` error return)* | `tool.execute.before` throw blocks execution |
-| Universal (`pack.universal.valid.json`) | `widen-narrow-read` | `tool_call` + `do.change` (`widen_small_read`) | `["change_input"]` | **REJECTED (`UNSUPPORTED_CAPABILITY`)** | `change_input: false` (no post-rewrite approval re-check) |
-| Universal (`pack.universal.valid.json`) | `offload-large-output` | `tool_result` + `do.change` (`store_and_reference`) | `["change_output"]` | **REJECTED (`UNSUPPORTED_CAPABILITY`)** | `change_output: false` (unverified `output.output` + error preservation) |
-| Universal (`pack.universal.valid.json`) | `fresh-self-review` | `finish` + `do.review` | `["isolated_review"]` | **REJECTED (`UNSUPPORTED_CAPABILITY`)** | `isolated_review: false` (no pre-settlement finish hook) |
-| Stack (`pack.stack.valid.json`) | `ts-typecheck-after-edit` | `tool_result` + `do.tell` + **`if_ignored.refuse`** | `["tell", "refuse_finish"]` | **REJECTED (`UNSUPPORTED_CAPABILITY`)** | `refuse_finish: false`; **never** silently downgraded to advisory-only `tell` |
-| Team (`pack.team.valid.json`) | `migration-needs-rollback` | `tool_result` + `do.tell` + **`if_ignored.refuse`** | `["tell", "refuse_finish"]` | **REJECTED (`UNSUPPORTED_CAPABILITY`)** | `refuse_finish: false`; fails closed unless team explicitly disables or overrides without `if_ignored.refuse` |
+| Universal | `environment-facts` | Start message | `tell` | Pass | `active` |
+| Universal | `edit-mismatch` | Edit recovery message | `tell` | Pass | `active` |
+| Universal | `batch-calls` | Tool result reminder | `tell` | Pass | `overridden` |
+| Universal | `block-root-traversal` | Refuse a tool call | `refuse_call` | Pass | `active` |
+| Universal | `offload-large-output` | Store a result and return a reference | `change_output` | Missing `change_output` | `rejected` |
+| Universal | `widen-narrow-read` | Change read arguments | `change_input` | Missing `change_input` | `rejected` |
+| Universal | `fresh-self-review` | Review at finish | `isolated_review` | Missing `isolated_review` | `rejected` |
+| Stack | `batch-calls` | Replace the universal reminder | `tell` | Pass | `disabled` |
+| Stack | `ts-typecheck-after-edit` | Remind after edits and refuse finish if ignored | `tell`, `refuse_finish` | Missing `refuse_finish` | `rejected` |
+| Team | `migration-needs-rollback` | Remind after edits and refuse finish if ignored | `tell`, `refuse_finish` | Missing `refuse_finish` | `rejected` |
 
-Under `validateRulePacksForActivation()`, activating the unmodified universal, TypeScript stack, or team packs against OpenCode fails closed with `ok: false` and lists every rejected rule ID and missing capability in `explain`. A user targeting OpenCode must explicitly opt into an OpenCode-compatible subset (e.g., disabling `refuse_finish`/`change_input`/`change_output`/`isolated_review` rules) rather than believing enforcement gates are active when they cannot run.
+The stack overrides `batch-calls`, then the team disables it. Three definitions remain marked `active` in the diagnostic table. The five rejections make the result `ok: false` with `activeRules: []`. To run a subset, [resolve incompatible rules explicitly](./README.md#choosing-a-compatible-subset) and validate again.
 
----
+### Reproduce the comparison
 
-## 5. Wave 2D Recommendation: Go / No-Go & Workspace Split Trigger
+Run this from the repository root with Node.js. The stub registry supplies the fixture implementations. The example approves only the committed team fixture digest for this in-memory check. Without those inputs, registry or team approval errors can stop activation before the capability checks.
 
-### Go / No-Go Decision
+```sh
+node --input-type=module <<'NODE'
+import { readFileSync } from 'node:fs'
+import {
+  checkRuleCapabilities, createStubRegistry,
+  validateAdapterCapabilities, validateRulePacksForActivation
+} from './src/contracts/index.mjs'
 
-- **No-Go for full feature parity (finish gates, `if_ignored.refuse`, `isolated_review`, `change_input`):** Do **not** promise or ship completion-gate enforcement, automated self-review, or input-rewriting transforms on OpenCode until upstream OpenCode ships:
-  1. A synchronous pre-settlement / stop hook (`session.stopping` / `before_settle`, upstream `#16626` / `#60461`) capable of vetoing completion in both TUI and `opencode run`; and
-  2. Built-in tool permission re-evaluation after `tool.execute.before` argument rewrites.
-- **Conditional Go for a narrow Wave 2D OpenCode adapter (`tell` + `refuse_call` + `cancel_observation` + silent observation mode):** Proceed in Wave 2D **only after** a minimal live verification harness against `opencode 1.18.31` passes these three concrete probes:
-  1. **Probe 1 (`tell` on both success & error paths):** Confirm `experimental.chat.system.transform` keeps a stable prompt prefix across turns, `tool.execute.after` `output.output` edits reach the LLM on successful tool calls, and identify a cache-safe mechanism (or explicit error-path delivery boundary) for `ToolStateError` results (`edit-mismatch`, `missing-path`).
-  2. **Probe 2 (`refuse_call` in TUI & headless `opencode run`):** Confirm throwing an `Error` in `tool.execute.before` blocks the tool before execution and returns a recoverable tool error message to the model without crashing the session.
-  3. **Probe 3 (`change_output` feasibility):** Confirm whether `output.output` mutation reaches the LLM reliably in `1.18.31` while preserving errors (`ToolStateError` untouched); only flip `change_output: true` if verified end-to-end.
+const doc = readFileSync('docs/adapters/opencode-spike.md', 'utf8')
+const manifest = JSON.parse(doc.match(/^`{3}json\n([\s\S]*?)^`{3}$/m)[1])
+const validation = validateAdapterCapabilities(manifest)
+if (!validation.ok) throw new Error(validation.errors.join('\n'))
 
-### Monorepo & npm-Workspace Split Trigger (Plan Step 6)
+const packs = ['universal', 'stack', 'team'].map(layer =>
+  JSON.parse(readFileSync(`test/fixtures/pack.${layer}.valid.json`, 'utf8'))
+)
+for (const rule of packs.flatMap(pack => pack.rules)) {
+  const { required, missing } = checkRuleCapabilities(rule, manifest)
+  console.log(rule.pack, rule.id, { required, missing })
+}
+const result = validateRulePacksForActivation(packs, {
+  registry: createStubRegistry(),
+  capabilities: manifest,
+  approvedTeamDigests: [packs[2].digest]
+})
+console.table(result.explain, ['pack_layer', 'rule_id', 'status'])
+console.log(result.ok, result.activeRules, result.issues)
+NODE
+```
 
-- **Right now (Wave 1 – Wave 2C): Stay in the flat single-package layout.** Pi is the only shipping adapter, root `package.json` stays zero-dependency for core/replay/eval, and `pi install` continues working with zero friction.
-- **Split trigger (Wave 2D):** Convert the existing monorepo to npm workspaces **only at the moment the Wave 2D OpenCode adapter passes Probes 1–2 and begins shipping real `@opencode-ai/plugin` / `@opencode-ai/sdk` integration code**:
-  - Keep one repository (`PathGuided/pi-modulator`) permanently.
-  - Keep `.modulator/` config/pack/record conventions strictly agent-neutral.
-  - Split internal packages cleanly inside the same repo (e.g., `packages/core`, `packages/packs`, `packages/adapter-pi`, `packages/adapter-opencode`) while keeping root `pi install` compatibility intact.
+## Release decision
+
+**No-go for full parity.** Finish refusal and automatic review need a synchronous way to hold a finish open. Evaluate input and output transforms independently against the checks above.
+
+**Conditional go for a narrow Wave 2D adapter.** Run the following checks against a pinned integration in both the TUI and headless `opencode run`.
+
+1. **Probe 1 — message delivery.** Inspect actual model requests across turns. Verify a stable start prefix and exactly one reminder at the turn tail for each test case. Include a call-triggered message, a successful result and a failed edit. Earlier messages must remain unchanged.
+2. **Probe 2 — call refusal.** Attempt a blocked call with an observable side effect in a disposable project. Verify the effect never happens, the model receives the reason and a permitted follow-up succeeds. Repeat for any supported subagent path.
+3. **Probe 3 — lifecycle observation.** Compare normal completion, user abort and a deadline enforced outside the process. Verify the three distinct outcomes survive process exit. Only then enable `cancel_observation` for the supervised integration. Check that silent observation records outcomes without changing model input, tool results or execution.
+
+The candidate manifest above illustrates the intermediate state after the first two probes. Require all three before shipping the narrow adapter. Keep the repository flat until that release introduces real OpenCode dependencies. At that point split the core, packs and adapters into npm workspaces in the same repository, retaining the root `pi install` entry point and shared `.modulator/` conventions.
