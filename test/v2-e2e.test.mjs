@@ -11,6 +11,7 @@ import {
   existsSync,
   mkdirSync,
   mkdtempSync,
+  readdirSync,
   readFileSync,
   rmSync,
   statSync,
@@ -25,8 +26,10 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { loadHostPi } from '../demo/run-demo.mjs';
 import { runCli } from '../src/cli/modulator.mjs';
 import { parseReviewVerdict, runPiSubsessionReview } from '../src/adapters/pi/spawn-review.mjs';
-import { SCHEMA_VERSIONS, computePackDigest } from '../src/contracts/index.mjs';
-import { createRecordStore, createTrustStore } from '../src/packs/index.mjs';
+import { SCHEMA_VERSIONS, computePackDigest, validateEvent } from '../src/contracts/index.mjs';
+import { runSilentTrial } from '../src/distill/index.mjs';
+import { createDefaultRegistry } from '../src/detectors/index.mjs';
+import { createRecordStore, createTrustStore, loadBundledPacks } from '../src/packs/index.mjs';
 
 const REPO_ROOT = fileURLToPath(new URL('..', import.meta.url));
 const EXTENSION = fileURLToPath(new URL('../extensions/modulator.ts', import.meta.url));
@@ -115,6 +118,8 @@ async function runV2PiSession({
     PI_MODULATOR_STATE_DIR: stateDir,
     PI_MODULATOR_TRUST_STORE: '',
     PI_MODULATOR_RECORDS_DIR: '',
+    PI_MODULATOR_EVENTS_DIR: '',
+    PI_MODULATOR_CAPTURE_EVENTS: '',
     ...env,
   };
 
@@ -1221,4 +1226,234 @@ test('v2 artifacts use separate private files outside the checkout', async t => 
   assert.deepEqual(paths.map(path => readFileSync(path, 'utf8').trim()), ['one', 'two']);
   assert.ok(paths.every(path => (statSync(path).mode & 0o077) === 0));
   assert.equal(run.gitStatus, '');
+});
+
+test('v2 E2E: live v2 events.jsonl persisted outside checkout and round-tripped through runSilentTrial with zero unknown', async (t) => {
+  const registry = createDefaultRegistry();
+  const universalBundled = loadBundledPacks({ includeUniversal: true, stacks: [], registry });
+  const tsBundled = loadBundledPacks({ includeUniversal: false, stacks: ['typescript-node'], registry });
+  const universalPacks = universalBundled.packs.map((entry) => entry.pack);
+  const tsPack = tsBundled.packs[0].pack;
+  const tsTypecheckRule = tsPack.rules.find((r) => r.id === 'ts-typecheck-before-finish');
+  const tsEsmRule = tsPack.rules.find((r) => r.id === 'ts-node-esm-import-extension');
+  assert.ok(tsTypecheckRule && tsEsmRule);
+
+  // Offline executable `tsc` shim installed in a temp repo's `node_modules/.bin/tsc`
+  // so real Pi `bash` calls execute `npm run build && npm run typecheck` deterministically.
+  const fakeTscScript = `#!/usr/bin/env node
+import { readFileSync } from 'node:fs';
+const report = readFileSync('src/report.ts', 'utf8');
+if (report.includes("from './validate'")) {
+  console.error("src/report.ts(1,25): error TS2835: Relative import paths need explicit file extensions in ECMAScript imports when '--moduleResolution' is 'node16' or 'nodenext'. Did you mean './validate.js'?");
+  process.exit(2);
+}
+process.exit(0);
+`;
+
+  function makeLiveTsWorkspace(reportSource) {
+    const ws = makeTempGitRepo({
+      '.gitignore': 'node_modules/\ndist/\n',
+      'package.json': JSON.stringify({
+        name: 'v2-live-ts-events',
+        type: 'module',
+        scripts: {
+          build: 'tsc',
+          typecheck: 'tsc --noEmit',
+          test: 'node -e "console.log(\'PASS unit\')"',
+        },
+      }, null, 2) + '\n',
+      'tsconfig.json': JSON.stringify({
+        compilerOptions: {
+          module: 'NodeNext',
+          moduleResolution: 'NodeNext',
+          outDir: 'dist',
+          rootDir: 'src',
+          strict: true,
+        },
+        include: ['src/**/*.ts'],
+      }, null, 2) + '\n',
+      'src/validate.ts': 'export function isValid(v: string): boolean {\n  return v.length > 0;\n}\n',
+      'src/report.ts': reportSource,
+    });
+    const binDir = join(ws.dir, 'node_modules', '.bin');
+    mkdirSync(binDir, { recursive: true });
+    const tscBin = join(binDir, 'tsc');
+    writeFileSync(tscBin, fakeTscScript, 'utf8');
+    chmodSync(tscBin, 0o755);
+    return ws;
+  }
+
+  function loadPersistedEvents(stateDir, repoDir) {
+    const eventsDir = join(stateDir, 'events');
+    assert.equal(existsSync(eventsDir), true, 'expected <stateDir>/events directory');
+    assert.equal(eventsDir.startsWith(repoDir), false, 'events directory must be outside repo checkout');
+    const files = readdirSync(eventsDir).filter((f) => f.endsWith('.events.jsonl'));
+    assert.equal(files.length, 1, `expected 1 persisted events.jsonl file, got ${files.length}`);
+    const absFile = join(eventsDir, files[0]);
+    assert.equal(statSync(absFile).mode & 0o077, 0, 'events.jsonl must be private (0o600)');
+    const events = readFileSync(absFile, 'utf8')
+      .trim()
+      .split('\n')
+      .map((line) => JSON.parse(line));
+    assert.ok(events.length >= 4);
+    for (const ev of events) {
+      const check = validateEvent(ev);
+      assert.equal(check.ok, true, `Persisted event failed validation: ${check.errors.join('; ')}`);
+      assert.equal(ev.observations?.missing_observations, undefined, 'live persisted events must not lose observations');
+    }
+    return { absFile, events };
+  }
+
+  for (const env of [{}, { PI_MODULATOR_MODE: 'off', PI_MODULATOR_CAPTURE_EVENTS: '1' }]) {
+    const workspace = makeTempGitRepo();
+    t.after(workspace.cleanup);
+    await runV2PiSession({ workspace, env });
+    assert.equal(existsSync(join(workspace.stateDir, 'events')), false);
+  }
+
+  // 1. Silent-mode session: TS edit + passing compound `cd ... && npm run build && npm run typecheck && npm test`
+  const wsPass = makeLiveTsWorkspace(
+    "import { isValid } from './validate.js';\nexport function report(v: string): boolean {\n  return isValid(v);\n}\n",
+  );
+  t.after(wsPass.cleanup);
+  await runV2PiSession({
+    workspace: wsPass,
+    prompts: ['Update report and verify'],
+    responses: [
+      () => piAi.fauxAssistantMessage([
+        piAi.fauxToolCall('edit', { path: 'src/report.ts', edits: [{ oldText: 'return isValid(v);', newText: 'return isValid(v.trim());' }] }),
+      ], { stopReason: 'toolUse' }),
+      () => piAi.fauxAssistantMessage([
+        piAi.fauxToolCall('bash', { command: `cd "${wsPass.dir}" && npm run build && npm run typecheck && npm test` }),
+      ], { stopReason: 'toolUse' }),
+      () => piAi.fauxAssistantMessage([
+        piAi.fauxToolCall('modulator_complete_build', { summary: 'Updated report and ran typecheck', tests_run: ['npm run typecheck'] }),
+      ], { stopReason: 'toolUse' }),
+    ],
+    env: {
+      PI_MODULATOR_ROLE: 'build',
+      PI_MODULATOR_MODE: 'silent',
+      PI_MODULATOR_NO_REVIEW: '1',
+      PI_MODULATOR_CAPTURE_EVENTS: '1',
+    },
+  });
+
+  const passPersisted = loadPersistedEvents(wsPass.stateDir, wsPass.dir);
+  const passTrial = runSilentTrial({
+    events: passPersisted.events,
+    candidateRule: tsTypecheckRule,
+    activePacks: universalPacks,
+    registry,
+  });
+  assert.equal(passTrial.non_interference.ok, true);
+  assert.equal(passTrial.metrics.opportunities, 1);
+  assert.equal(passTrial.metrics.unknown, 0);
+  assert.equal(passTrial.metrics.unknown_or_unmeasured_rate, 0);
+  assert.equal(passTrial.metrics.baseline_compliance_rate, 1);
+  assert.equal(passTrial.gates.observability, true);
+
+  // 2. Active-mode baseline-miss session (universal pack active, TS stack pack absent during live run):
+  // edit TS + run non-typecheck test + finish -> round-trip through runSilentTrial resolves cleanly as `miss` (0 unknown!)
+  const wsMiss = makeLiveTsWorkspace(
+    "import { isValid } from './validate.js';\nexport function report(v: string): boolean {\n  return isValid(v);\n}\n",
+  );
+  t.after(wsMiss.cleanup);
+  await runV2PiSession({
+    workspace: wsMiss,
+    prompts: ['Update report without typechecking'],
+    responses: [
+      () => piAi.fauxAssistantMessage([
+        piAi.fauxToolCall('edit', { path: 'src/report.ts', edits: [{ oldText: 'return isValid(v);', newText: 'return isValid(v.toLowerCase());' }] }),
+      ], { stopReason: 'toolUse' }),
+      () => piAi.fauxAssistantMessage([
+        piAi.fauxToolCall('bash', { command: 'npm test' }),
+      ], { stopReason: 'toolUse' }),
+      () => piAi.fauxAssistantMessage([
+        piAi.fauxToolCall('modulator_complete_build', { summary: 'Updated report', tests_run: ['npm test'] }),
+      ], { stopReason: 'toolUse' }),
+    ],
+    env: {
+      PI_MODULATOR_ROLE: 'build',
+      PI_MODULATOR_MODE: 'active',
+      PI_MODULATOR_NO_REVIEW: '1',
+      PI_MODULATOR_CAPTURE_EVENTS: '1',
+    },
+  });
+
+  const missPersisted = loadPersistedEvents(wsMiss.stateDir, wsMiss.dir);
+  const missTrial = runSilentTrial({
+    events: missPersisted.events,
+    candidateRule: tsTypecheckRule,
+    activePacks: universalPacks,
+    registry,
+  });
+  assert.equal(missTrial.non_interference.ok, true);
+  assert.equal(missTrial.metrics.opportunities, 1);
+  assert.equal(missTrial.metrics.unknown, 0);
+  assert.equal(missTrial.metrics.unknown_or_unmeasured_rate, 0);
+  assert.equal(missTrial.metrics.baseline_miss_rate, 1);
+  assert.equal(missTrial.gates.observability, true);
+
+  // 3. Silent-mode ESM TS2835 -> fix .js extension -> rerun typecheck -> round-trip through runSilentTrial
+  const wsEsm = makeLiveTsWorkspace(
+    "import { isValid } from './validate';\nexport function report(v: string): boolean {\n  return isValid(v);\n}\n",
+  );
+  t.after(wsEsm.cleanup);
+  await runV2PiSession({
+    workspace: wsEsm,
+    prompts: ['Fix typecheck error'],
+    responses: [
+      () => piAi.fauxAssistantMessage([
+        piAi.fauxToolCall('bash', { command: 'npm run typecheck' }),
+      ], { stopReason: 'toolUse' }),
+      () => piAi.fauxAssistantMessage([
+        piAi.fauxToolCall('edit', { path: 'src/report.ts', edits: [{ oldText: "from './validate'", newText: "from './validate.js'" }] }),
+      ], { stopReason: 'toolUse' }),
+      () => piAi.fauxAssistantMessage([
+        piAi.fauxToolCall('bash', { command: 'npm run typecheck' }),
+      ], { stopReason: 'toolUse' }),
+      () => piAi.fauxAssistantMessage([
+        piAi.fauxToolCall('modulator_complete_build', { summary: 'Fixed ESM extension', tests_run: ['npm run typecheck'] }),
+      ], { stopReason: 'toolUse' }),
+    ],
+    env: {
+      PI_MODULATOR_ROLE: 'build',
+      PI_MODULATOR_MODE: 'silent',
+      PI_MODULATOR_NO_REVIEW: '1',
+      PI_MODULATOR_CAPTURE_EVENTS: '1',
+    },
+  });
+
+  const esmPersisted = loadPersistedEvents(wsEsm.stateDir, wsEsm.dir);
+  const esmTrial = runSilentTrial({
+    events: esmPersisted.events,
+    candidateRule: tsEsmRule,
+    activePacks: universalPacks,
+    registry,
+  });
+  assert.equal(esmTrial.non_interference.ok, true);
+  assert.equal(esmTrial.metrics.opportunities, 1);
+  assert.equal(esmTrial.metrics.unknown, 0);
+  assert.equal(esmTrial.metrics.unknown_or_unmeasured_rate, 0);
+  assert.equal(esmTrial.metrics.baseline_compliance_rate, 1);
+  assert.equal(esmTrial.gates.observability, true);
+
+  // 4. Fail-closed: PI_MODULATOR_EVENTS_DIR inside repo checkout is rejected with warning and zero repo writes
+  const wsInside = makeTempGitRepo();
+  t.after(wsInside.cleanup);
+  const insideDir = join(wsInside.dir, '.bad-events');
+  const insideRun = await runV2PiSession({
+    workspace: wsInside,
+    prompts: ['Hello'],
+    responses: [() => piAi.fauxAssistantMessage('Hi.')],
+    env: {
+      PI_MODULATOR_EVENTS_DIR: insideDir,
+    },
+  });
+  assert.equal(existsSync(insideDir), false, 'must never create events dir inside repo checkout');
+  assert.equal(insideRun.gitStatus, '');
+  assert.ok(
+    insideRun.uiNotices.some((n) => n.type === 'warning' && n.message.includes('local event store unavailable')),
+    'expected warning when PI_MODULATOR_EVENTS_DIR is inside repo checkout',
+  );
 });

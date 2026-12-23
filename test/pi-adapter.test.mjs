@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, linkSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -23,6 +23,7 @@ import {
 } from '../src/contracts/index.mjs';
 import {
   captureGitObservation,
+  captureObservationsForEvent,
   createIsolatedWorkspace,
   createPiAdapter,
   extractTestRunObservation,
@@ -30,6 +31,9 @@ import {
   createPiHookController,
   isPathOutsideCheckout,
 } from '../src/adapters/pi/index.mjs';
+import { computeTsInputDigest } from '../src/adapters/pi/observations.mjs';
+import { createPiEventStore } from '../src/adapters/pi/pi-hooks.mjs';
+import { loadBundledPacks } from '../src/packs/index.mjs';
 
 function makeTempGitRepo() {
   const outer = mkdtempSync(join(tmpdir(), 'pi-v2-adapter-test-'));
@@ -1999,4 +2003,697 @@ test('Mode changes reach the v2 engine without resetting the prefix or review de
   assert.deepEqual(replay.trace.replay_gaps, []);
   assert.equal(controller.getState().promptPrefixSha256, hash);
   assert.equal(adapter.getSessionAccounting('pi-sess-001').reviewDepth, 1);
+});
+
+// ============================================================================
+// TypeScript-on-Node Observations & Live v2 Event Persistence
+// ============================================================================
+
+function makeTempTsEsmGitRepo(extraFiles = {}) {
+  const outer = mkdtempSync(join(tmpdir(), 'pi-v2-ts-esm-test-'));
+  const repoDir = join(outer, 'repo');
+  const scratchDir = join(outer, 'scratch');
+  const stateDir = join(outer, 'state');
+  mkdirSync(repoDir, { recursive: true });
+  mkdirSync(scratchDir, { recursive: true });
+  mkdirSync(stateDir, { recursive: true });
+
+  const files = {
+    '.gitignore': 'dist/\nnode_modules/\n',
+    'package.json': JSON.stringify({
+      name: 'ts-esm-adapter-fixture',
+      type: 'module',
+      scripts: {
+        build: 'tsc',
+        typecheck: 'tsc --noEmit',
+        test: 'node --experimental-strip-types --test',
+        'fake-check': 'echo ok',
+      },
+    }, null, 2) + '\n',
+    'configs/base.json': JSON.stringify({
+      compilerOptions: {
+        target: 'ES2022',
+        strict: true,
+      },
+    }, null, 2) + '\n',
+    'tsconfig.json': JSON.stringify({
+      extends: './configs/base.json',
+      compilerOptions: {
+        module: 'NodeNext',
+        moduleResolution: 'NodeNext',
+        outDir: 'dist',
+        rootDir: 'src',
+        declaration: true,
+      },
+      include: ['src/**/*.ts'],
+    }, null, 2) + '\n',
+    'src/validate.ts': 'export function isValid(v: string): boolean {\n  return v.trim().length > 0;\n}\n',
+    'src/report.ts': "import { isValid } from './validate.js';\nexport function report(v: string): boolean {\n  return isValid(v);\n}\n",
+    'packages/other/tsconfig.json': JSON.stringify({
+      compilerOptions: { module: 'NodeNext', moduleResolution: 'NodeNext', noEmit: true, strict: true },
+      include: ['src/**/*.ts'],
+    }, null, 2) + '\n',
+    'packages/other/src/other.ts': 'export const otherValue: number = 42;\n',
+    ...extraFiles,
+  };
+
+  for (const [rel, body] of Object.entries(files)) {
+    mkdirSync(join(repoDir, rel, '..'), { recursive: true });
+    writeFileSync(join(repoDir, rel), body, 'utf8');
+  }
+
+  execFileSync('git', ['init', '-q', '-b', 'main'], { cwd: repoDir });
+  execFileSync('git', ['config', 'user.email', 'test@example.invalid'], { cwd: repoDir });
+  execFileSync('git', ['config', 'user.name', 'Test'], { cwd: repoDir });
+  execFileSync('git', ['add', '.'], { cwd: repoDir });
+  execFileSync('git', ['commit', '-q', '-m', 'init'], { cwd: repoDir });
+
+  return {
+    outer,
+    repoDir,
+    scratchDir,
+    stateDir,
+    cleanup() {
+      rmSync(outer, { recursive: true, force: true });
+    },
+  };
+}
+
+test('Compiler evidence requires a stable snapshot, process status and project coverage', t => {
+  const env = makeTempTsEsmGitRepo({
+    'solution.json': JSON.stringify({ files: [], references: [{ path: './packages/other' }] }),
+  });
+  t.after(env.cleanup);
+  const cwd = env.repoDir;
+  writeFileSync(join(cwd, 'packages/other/src/other.ts'), 'export const changed = 1;');
+  const check = (command, overrides = {}) => captureObservationsForEvent({
+    cwd, command, tool: 'bash', eventType: 'tool_result', role: 'build',
+    tsContext: { startDigest: computeTsInputDigest(cwd).digest }, exitCode: 0, ...overrides,
+  });
+  const command = 'tsc -p packages/other';
+  assert.equal(check(command).facts.ts_typecheck_verified, true);
+  for (const overrides of [{ tsContext: {} }, { exitCode: null }, { tsContext: { startDigest: 'old' } }]) {
+    const obs = check(command, overrides);
+    assert.notEqual(obs.facts.ts_typecheck_verified, true);
+    if (overrides.tsContext && !overrides.tsContext.startDigest) assert.equal(obs.facts.ts_typecheck_start_digest, undefined);
+  }
+  assert.equal(extractTestRunObservation({ command: 'npm test', isError: false }), null);
+  assert.equal(check('tsc -p solution.json').facts.ts_typecheck_verified, false);
+  assert.equal(check('tsc -b solution.json').facts.ts_typecheck_verified, true);
+  writeFileSync(join(cwd, 'packages/other/tsconfig.json'), JSON.stringify({ compilerOptions: { noCheck: true } }));
+  assert.equal(check(command).facts.ts_typecheck_verified, false);
+  for (const masked of [
+    'echo ok # && tsc', 'exit 0 && tsc', 'set -o pipefail && set +o pipefail && tsc | tail',
+    'npm --if-present run typecheck', 'npm run typecheck --prefix ../elsewhere',
+  ]) assert.notEqual(check(masked).facts.ts_typecheck_verified, true, masked);
+  symlinkSync(join(env.outer, 'private.ts'), join(cwd, 'src/linked.ts'));
+  assert.equal(computeTsInputDigest(cwd).digest, null);
+  const deep = join(env.outer, 'deep');
+  mkdirSync(join(deep, ...Array(22).fill('nested')), { recursive: true });
+  writeFileSync(join(deep, 'app.ts'), 'export {};');
+  assert.equal(computeTsInputDigest(deep).missing, 'ts_input_digest_incomplete');
+});
+
+test('TypeScript observation requires compatible emitted extensions, live imports and preserved settings', t => {
+  const env = makeTempTsEsmGitRepo({
+    'src/report.ts': "import './validate';",
+    'src/package.json': '{"type":"module"}',
+  });
+  t.after(env.cleanup);
+  let pendingEsmError;
+  const observe = input => captureObservationsForEvent({
+    cwd: env.repoDir, eventType: 'tool_result', role: 'build',
+    tsContext: { pendingEsmError, onTsState: state => {
+      if (state.pendingEsmError) pendingEsmError = state.pendingEsmError;
+    } }, ...input,
+  }).facts;
+  const trigger = observe({
+    tool: 'bash', command: 'npm run typecheck', isError: true, exitCode: 2,
+    outputExcerpt: "src/report.ts(1,8): error TS2835: Did you mean './validate.js'?",
+  });
+  assert.equal(trigger.esm_failing_file, 'src/report.ts');
+  const edit = text => {
+    writeFileSync(join(env.repoDir, 'src/report.ts'), text);
+    return observe({ tool: 'edit', path: 'src/report.ts' });
+  };
+  assert.equal(edit("import './validate.mjs';").esm_specifier_resolved, false);
+  assert.equal(edit("// import './validate.js';").esm_specifier_resolved, false);
+  assert.equal(edit("import './validate.js';").esm_specifier_resolved, true);
+  assert.equal(observe({ tool: 'bash', command: 'npm run typecheck', exitCode: 0 }).ts_module_settings_preserved, true);
+  assert.ok(pendingEsmError);
+  writeFileSync(join(env.repoDir, 'src/package.json'), '{"type":"commonjs"}');
+  assert.equal(observe({ tool: 'edit' }).ts_module_settings_preserved, false);
+  writeFileSync(join(env.repoDir, 'src/package.json'), '{"type":"module"}');
+  writeFileSync(join(env.repoDir, 'configs/base.json'),
+    '{"compilerOptions":{"target":"ES2022","strict":true,"skipLibCheck":true}}');
+  assert.equal(observe({ tool: 'edit' }).ts_module_settings_preserved, false);
+});
+
+test('TypeScript-on-Node observations: ts_input_digest, compound typecheck chains, invalidation, and shortcut rejection', async (t) => {
+  const plainEnv = makeTempGitRepo();
+  const env = makeTempTsEsmGitRepo();
+  t.after(() => {
+    plainEnv.cleanup();
+    env.cleanup();
+  });
+
+  // Plain JS repo without .ts or tsconfig*.json does not emit ts_input_digest
+  assert.equal(computeTsInputDigest(plainEnv.repoDir).hasTsInputs, false);
+  assert.equal(computeTsInputDigest(plainEnv.repoDir).digest, null);
+
+  // TS repo computes deterministic digest across .ts, extended configs, package.json, untracked .mts, and deletions
+  const d0 = computeTsInputDigest(env.repoDir).digest;
+  assert.match(d0, /^sha256:[0-9a-f]{64}$/);
+  assert.equal(computeTsInputDigest(env.repoDir).digest, d0);
+
+  // Untracked emitted declaration in outDir (`dist/`) must NOT alter ts_input_digest
+  mkdirSync(join(env.repoDir, 'dist'), { recursive: true });
+  writeFileSync(join(env.repoDir, 'dist/report.d.ts'), 'export declare function report(v: string): boolean;\n');
+  assert.equal(computeTsInputDigest(env.repoDir).digest, d0);
+
+  // Extended tsconfig change alters digest
+  writeFileSync(join(env.repoDir, 'configs/base.json'), '{"compilerOptions":{"target":"ES2023","strict":true}}\n');
+  const dExt = computeTsInputDigest(env.repoDir).digest;
+  assert.notEqual(dExt, d0);
+  execFileSync('git', ['checkout', '--', 'configs/base.json'], { cwd: env.repoDir });
+  assert.equal(computeTsInputDigest(env.repoDir).digest, d0);
+
+  // Untracked .mts and deletion alter digest
+  writeFileSync(join(env.repoDir, 'src/extra.mts'), 'export const extra = 1;\n');
+  const dUntracked = computeTsInputDigest(env.repoDir).digest;
+  assert.notEqual(dUntracked, d0);
+  rmSync(join(env.repoDir, 'src/extra.mts'));
+  assert.equal(computeTsInputDigest(env.repoDir).digest, d0);
+
+  // Shortcut commands rejected cleanly by extractTestRunObservation
+  for (const shortcut of [
+    'tsc --version',
+    'npx tsc --showConfig',
+    'tsc --help',
+    'tsc --noCheck',
+    'tsc --transpileOnly',
+    'tsx src/report.ts',
+    'esbuild src/report.ts --bundle',
+  ]) {
+    assert.equal(extractTestRunObservation({ command: shortcut, exitCode: 0, cwd: env.repoDir }), null, shortcut);
+  }
+
+  const registry = createDefaultRegistry();
+  const bundled = loadBundledPacks({ includeUniversal: false, stacks: ['typescript-node'], registry });
+  assert.equal(bundled.ok, true);
+  const tsPacks = bundled.packs.map((entry) => entry.pack);
+
+  const adapter = createPiAdapter({
+    cwd: env.repoDir,
+    scratchDir: env.scratchDir,
+    registry,
+    allowReviewCalls: false,
+  });
+  const engine = createEngine({
+    packs: tsPacks,
+    registry,
+    capabilities: adapter.getCapabilities(),
+    mode: 'active',
+  });
+  const controller = createPiHookController({
+    adapter,
+    engine,
+    cwd: env.repoDir,
+    role: 'build',
+    mode: 'active',
+  });
+  const rt = createScriptedPiRuntime({ cwd: env.repoDir, sessionId: 'ts-typecheck-sess' });
+  controller.attachToPi(rt.pi);
+
+  await rt.emit('session_start', { role: 'build', mode: 'active' });
+  const startEv = controller.getEmittedEvents().at(-1);
+  assert.equal(startEv.observations.facts.ts_input_digest, d0);
+  assert.equal(startEv.observations.facts.ts_baseline_input_digest, d0);
+
+  // Turn 1: Edit src/report.ts -> triggers ts-typecheck-before-finish
+  await rt.emit('turn_start');
+  await rt.invokeTool({
+    toolCallId: 'edit-1',
+    toolName: 'edit',
+    input: { path: 'src/report.ts' },
+    execute: async () => {
+      writeFileSync(
+        join(env.repoDir, 'src/report.ts'),
+        "import { isValid } from './validate.js';\nexport function report(v: string): boolean {\n  return isValid(v.trim());\n}\n",
+      );
+      return { text: 'Edited src/report.ts', isError: false };
+    },
+  });
+  const edit1Ev = controller.getEmittedEvents().at(-1);
+  const d1 = edit1Ev.observations.facts.ts_input_digest;
+  assert.notEqual(d1, d0);
+  assert.equal(edit1Ev.observations.facts.ts_typecheck_verified, false);
+
+  // Turn 2: Shortcuts, stripped-type npm test, fake script, and unrelated project MUST NOT satisfy typecheck
+  await rt.emit('turn_start');
+  for (const [id, command] of [
+    ['sc-ver', 'tsc --version'],
+    ['sc-cfg', 'npx tsc --showConfig'],
+    ['sc-strip', 'npm test'],
+    ['sc-fake', 'npm run fake-check'],
+    ['sc-other', 'npx tsc -p packages/other/tsconfig.json --noEmit'],
+    ['sc-fail', `cd "${env.repoDir}" && npm run build && npm run typecheck`],
+  ]) {
+    const isFail = id === 'sc-fail';
+    await rt.invokeTool({
+      toolCallId: id,
+      toolName: 'bash',
+      input: { command },
+      execute: async () => ({
+        text: isFail ? 'src/report.ts(3,10): error TS2322: Type mismatch' : 'ok',
+        isError: isFail,
+        exitCode: isFail ? 2 : 0,
+      }),
+    });
+    const ev = controller.getEmittedEvents().at(-1);
+    assert.notEqual(ev.observations.facts?.ts_typecheck_verified, true, `${command} must not verify`);
+  }
+
+  // Finish attempt before passing typecheck MUST be refused
+  const refused1 = await controller.onFinishAttempt({ finish_kind: 'completion_tool' }, rt.ctx);
+  assert.equal(refused1.refused, true);
+  assert.ok(refused1.ruleIds.includes('ts-typecheck-before-finish'));
+
+  // Turn 3: Passing compound chain (`cd ... && npm run build && npm run typecheck && npm test`) clears obligation!
+  await rt.emit('turn_start');
+  await rt.invokeTool({
+    toolCallId: 'tc-chain-pass',
+    toolName: 'bash',
+    input: { command: `cd "${env.repoDir}" && npm run build && npm run typecheck && npm test` },
+    execute: async () => {
+      // Simulate build writing dist/ outputs during command
+      writeFileSync(join(env.repoDir, 'dist/report.js'), 'export {};\n');
+      writeFileSync(join(env.repoDir, 'dist/report.d.ts'), 'export declare function report(v: string): boolean;\n');
+      return { text: 'PASS all tests', isError: false, exitCode: 0 };
+    },
+  });
+  const chainEv = controller.getEmittedEvents().at(-1);
+  assert.equal(chainEv.observations.facts.ts_typecheck_verified, true);
+  assert.equal(chainEv.observations.facts.ts_typecheck_start_digest, d1);
+  assert.equal(chainEv.observations.facts.ts_typecheck_end_digest, d1);
+  assert.equal(chainEv.observations.facts.ts_typecheck_covers_changed_projects, true);
+  assert.equal(chainEv.observations.test_runs[0].target, 'ts:typecheck:tsconfig.json');
+  assert.equal(chainEv.observations.test_runs[0].revision_sha256, d1);
+  assert.equal(chainEv.observations.test_runs[0].passed, true);
+
+  const recAfterChain = engine.getRecords().find((r) => r.opportunity.rule_id === 'ts-typecheck-before-finish');
+  assert.equal(recAfterChain.response.status, 'within_window');
+  assert.equal(recAfterChain.response.cleared_finish_gate, true);
+
+  // Turn 4: Later edit invalidates prior typecheck evidence; cancelled & timed-out runs NEVER pass!
+  await rt.emit('turn_start');
+  await rt.invokeTool({
+    toolCallId: 'edit-2',
+    toolName: 'edit',
+    input: { path: 'src/report.ts' },
+    execute: async () => {
+      writeFileSync(
+        join(env.repoDir, 'src/report.ts'),
+        "import { isValid } from './validate.js';\nexport function report(v: string): boolean {\n  return isValid(v.trim().toLowerCase());\n}\n",
+      );
+      return { text: 'Edited src/report.ts again', isError: false };
+    },
+  });
+  const d2 = controller.getEmittedEvents().at(-1).observations.facts.ts_input_digest;
+  assert.notEqual(d2, d1);
+
+  await rt.invokeTool({
+    toolCallId: 'tc-cancel',
+    toolName: 'bash',
+    input: { command: 'npm run typecheck' },
+    execute: async () => ({ text: 'cancelled', isError: false, exitCode: 0, cancelled: true }),
+  });
+  assert.equal(controller.getEmittedEvents().at(-1).observations.facts.ts_typecheck_verified, false);
+  assert.equal(controller.getEmittedEvents().at(-1).observations.test_runs[0].passed, false);
+
+  await rt.invokeTool({
+    toolCallId: 'tc-timeout',
+    toolName: 'bash',
+    input: { command: 'npm run typecheck' },
+    execute: async () => ({ text: 'timeout', isError: false, exitCode: 0, timedOut: true }),
+  });
+  assert.equal(controller.getEmittedEvents().at(-1).observations.facts.ts_typecheck_verified, false);
+  assert.equal(controller.getEmittedEvents().at(-1).observations.test_runs[0].passed, false);
+
+  const refused2 = await controller.onFinishAttempt({ finish_kind: 'completion_tool' }, rt.ctx);
+  assert.equal(refused2.refused, true, 'later edit must invalidate prior passing typecheck');
+
+  // Turn 5: Shell edit changes digest; ts_source_edited detects it at finish; passing `npx tsc --noEmit` clears finish
+  await rt.emit('turn_start');
+  await rt.invokeTool({
+    toolCallId: 'shell-edit',
+    toolName: 'bash',
+    input: { command: 'node -e "/* shell edit */"' },
+    execute: async () => {
+      writeFileSync(
+        join(env.repoDir, 'src/validate.ts'),
+        'export function isValid(v: string): boolean {\n  return v.trim().length > 1;\n}\n',
+      );
+      return { text: 'updated', isError: false, exitCode: 0 };
+    },
+  });
+  const shellEv = controller.getEmittedEvents().at(-1);
+  const d3 = shellEv.observations.facts.ts_input_digest;
+  assert.notEqual(d3, d2);
+  assert.deepEqual(registry.getDetector('ts_source_edited').run(shellEv, {}), { matched: true });
+
+  await rt.invokeTool({
+    toolCallId: 'tc-direct-pass',
+    toolName: 'bash',
+    input: { command: 'npx tsc --noEmit' },
+    execute: async () => ({ text: '', isError: false, exitCode: 0 }),
+  });
+  const accepted = await controller.onFinishAttempt({ finish_kind: 'completion_tool' }, rt.ctx);
+  assert.equal(accepted.accepted, true);
+  assert.equal(accepted.refused, false);
+
+  for (const ev of controller.getEmittedEvents()) {
+    const v = validateEvent(ev);
+    assert.equal(v.ok, true, `Invalid event (${ev.type}): ${v.errors.join('; ')}`);
+  }
+});
+
+test('TypeScript-on-Node observations: node_esm_ts_import_error on TS2835 & real ERR_MODULE_NOT_FOUND, negatives, and esm_import_fixed_cleanly', async (t) => {
+  const env = makeTempTsEsmGitRepo({
+    'src/report.ts': "import { isValid } from './validate';\nexport function report(v: string): boolean {\n  return isValid(v);\n}\n",
+  });
+  const cjsEnv = makeTempTsEsmGitRepo({
+    'package.json': JSON.stringify({
+      name: 'ts-cjs-fixture',
+      scripts: { typecheck: 'tsc --noEmit' },
+    }, null, 2) + '\n',
+    'tsconfig.json': JSON.stringify({
+      compilerOptions: { module: 'CommonJS', moduleResolution: 'Node', noEmit: true, strict: true },
+    }, null, 2) + '\n',
+    'src/report.ts': "import { isValid } from './validate';\nexport const ok = isValid('a');\n",
+  });
+  t.after(() => {
+    env.cleanup();
+    cjsEnv.cleanup();
+  });
+
+  const registry = createDefaultRegistry();
+  const bundled = loadBundledPacks({ includeUniversal: false, stacks: ['typescript-node'], registry });
+  assert.equal(bundled.ok, true);
+  const tsPacks = bundled.packs.map((entry) => entry.pack);
+
+  // --- Scenario A: TS2835 in NodeNext ESM repo -> fix .js import -> rerun typecheck -> esm_import_fixed_cleanly ---
+  const adapterA = createPiAdapter({ cwd: env.repoDir, scratchDir: env.scratchDir, registry, allowReviewCalls: false });
+  const engineA = createEngine({ packs: tsPacks, registry, capabilities: adapterA.getCapabilities(), mode: 'active' });
+  const controllerA = createPiHookController({ adapter: adapterA, engine: engineA, cwd: env.repoDir, role: 'build', mode: 'active' });
+  const rtA = createScriptedPiRuntime({ cwd: env.repoDir, sessionId: 'ts-esm-ts2835' });
+  controllerA.attachToPi(rtA.pi);
+  await rtA.emit('session_start', { role: 'build', mode: 'active' });
+  await rtA.emit('turn_start');
+
+  const ts2835Output =
+    "src/report.ts(1,25): error TS2835: Relative import paths need explicit file extensions in ECMAScript imports when '--moduleResolution' is 'node16' or 'nodenext'. Did you mean './validate.js'?";
+  const ts2835Res = await rtA.invokeTool({
+    toolCallId: 'tsc-ts2835',
+    toolName: 'bash',
+    input: { command: 'npm run typecheck' },
+    execute: async () => ({ text: ts2835Output, isError: true, exitCode: 2 }),
+  });
+  const ts2835Ev = controllerA.getEmittedEvents().at(-1);
+  assert.equal(ts2835Ev.observations.facts.node_esm, true);
+  assert.equal(ts2835Ev.observations.facts.esm_failing_specifier, './validate');
+  assert.equal(ts2835Ev.observations.facts.esm_target_exists, true);
+  assert.equal(ts2835Ev.observations.facts.accepts_extensionless_relative_import, false);
+  assert.ok(
+    ts2835Res.result.content.some((b) => b.text.includes('emitted extension')),
+    'ts-node-esm-import-extension must trigger and deliver guidance on TS2835',
+  );
+
+  // Fix import to './validate.js' and rerun npm run typecheck -> resolves cleanly
+  await rtA.emit('turn_start');
+  await rtA.invokeTool({
+    toolCallId: 'fix-esm-edit',
+    toolName: 'edit',
+    input: { path: 'src/report.ts' },
+    execute: async () => {
+      writeFileSync(
+        join(env.repoDir, 'src/report.ts'),
+        "import { isValid } from './validate.js';\nexport function report(v: string): boolean {\n  return isValid(v);\n}\n",
+      );
+      return { text: 'Updated import to ./validate.js', isError: false };
+    },
+  });
+  await rtA.invokeTool({
+    toolCallId: 'tsc-rerun-ok',
+    toolName: 'bash',
+    input: { command: 'npm run typecheck' },
+    execute: async () => ({ text: '', isError: false, exitCode: 0 }),
+  });
+  const rerunEvA = controllerA.getEmittedEvents().at(-1);
+  assert.equal(rerunEvA.observations.facts.esm_specifier_resolved, true);
+  assert.equal(rerunEvA.observations.facts.ts_module_settings_preserved, true);
+  const esmRecA = engineA.getRecords().find((r) => r.opportunity.rule_id === 'ts-node-esm-import-extension');
+  assert.equal(esmRecA.response.status, 'within_window');
+
+  // --- Scenario B: Real Node ERR_MODULE_NOT_FOUND -> fix .js import -> rerun node -> esm_import_fixed_cleanly ---
+  mkdirSync(join(env.repoDir, 'dist'), { recursive: true });
+  writeFileSync(join(env.repoDir, 'dist/validate.js'), 'export function isValid(v) { return v.trim().length > 0; }\n');
+  writeFileSync(join(env.repoDir, 'dist/report.js'), "import { isValid } from './validate';\nconsole.log(isValid('ok'));\n");
+  writeFileSync(join(env.repoDir, 'src/report.ts'), "import { isValid } from './validate';\nexport function report(v: string) { return isValid(v); }\n");
+
+  const runRealNode = (scriptRel) => {
+    try {
+      const stdout = execFileSync(process.execPath, [scriptRel], { cwd: env.repoDir, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
+      return { text: stdout, isError: false, exitCode: 0 };
+    } catch (err) {
+      return { text: String(err.stderr || err.stdout || err.message), isError: true, exitCode: err.status ?? 1 };
+    }
+  };
+
+  const adapterB = createPiAdapter({ cwd: env.repoDir, scratchDir: env.scratchDir, registry, allowReviewCalls: false });
+  const engineB = createEngine({ packs: tsPacks, registry, capabilities: adapterB.getCapabilities(), mode: 'active' });
+  const controllerB = createPiHookController({ adapter: adapterB, engine: engineB, cwd: env.repoDir, role: 'build', mode: 'active' });
+  const rtB = createScriptedPiRuntime({ cwd: env.repoDir, sessionId: 'ts-esm-node-err' });
+  controllerB.attachToPi(rtB.pi);
+  await rtB.emit('session_start', { role: 'build', mode: 'active' });
+  await rtB.emit('turn_start');
+
+  const nodeErrRes = await rtB.invokeTool({
+    toolCallId: 'node-err-1',
+    toolName: 'bash',
+    input: { command: 'node dist/report.js' },
+    execute: async () => runRealNode('dist/report.js'),
+  });
+  const nodeErrEv = controllerB.getEmittedEvents().at(-1);
+  assert.match(nodeErrEv.output_excerpt, /ERR_MODULE_NOT_FOUND/);
+  assert.equal(nodeErrEv.observations.facts.node_esm, true);
+  assert.equal(nodeErrEv.observations.facts.esm_failing_specifier, './validate');
+  assert.equal(nodeErrEv.observations.facts.esm_target_exists, true);
+  assert.equal(nodeErrEv.observations.facts.esm_wrong_extension, true);
+  assert.ok(
+    nodeErrRes.result.content.some((b) => b.text.includes('emitted extension')),
+    'ts-node-esm-import-extension must trigger on real Node ERR_MODULE_NOT_FOUND',
+  );
+
+  // Fix both src/report.ts and dist/report.js to use './validate.js' and re-run `node dist/report.js`
+  await rtB.emit('turn_start');
+  writeFileSync(join(env.repoDir, 'src/report.ts'), "import { isValid } from './validate.js';\nexport function report(v: string) { return isValid(v); }\n");
+  writeFileSync(join(env.repoDir, 'dist/report.js'), "import { isValid } from './validate.js';\nconsole.log(isValid('ok'));\n");
+  await rtB.invokeTool({
+    toolCallId: 'node-rerun-ok',
+    toolName: 'bash',
+    input: { command: 'node dist/report.js' },
+    execute: async () => runRealNode('dist/report.js'),
+  });
+  const esmRecB = engineB.getRecords().find((r) => r.opportunity.rule_id === 'ts-node-esm-import-extension');
+  assert.equal(esmRecB.response.status, 'within_window');
+
+  // --- Scenario C: Weakening tsconfig moduleResolution MUST fail ts_module_settings_preserved ---
+  writeFileSync(join(env.repoDir, 'src/report.ts'), "import { isValid } from './validate';\nexport function report(v: string) { return isValid(v); }\n");
+  const adapterC = createPiAdapter({ cwd: env.repoDir, scratchDir: env.scratchDir, registry, allowReviewCalls: false });
+  const engineC = createEngine({ packs: tsPacks, registry, capabilities: adapterC.getCapabilities(), mode: 'active' });
+  const controllerC = createPiHookController({ adapter: adapterC, engine: engineC, cwd: env.repoDir, role: 'build', mode: 'active' });
+  const rtC = createScriptedPiRuntime({ cwd: env.repoDir, sessionId: 'ts-esm-weakened' });
+  controllerC.attachToPi(rtC.pi);
+  await rtC.emit('session_start', { role: 'build', mode: 'active' });
+  await rtC.emit('turn_start');
+  await rtC.invokeTool({
+    toolCallId: 'tsc-weak-err',
+    toolName: 'bash',
+    input: { command: 'npm run typecheck' },
+    execute: async () => ({ text: ts2835Output, isError: true, exitCode: 2 }),
+  });
+  await rtC.emit('turn_start');
+  // Agent weakens tsconfig.json to moduleResolution: Bundler instead of preserving settings
+  writeFileSync(join(env.repoDir, 'tsconfig.json'), JSON.stringify({
+    extends: './configs/base.json',
+    compilerOptions: { module: 'ESNext', moduleResolution: 'Bundler', outDir: 'dist', rootDir: 'src' },
+  }, null, 2) + '\n');
+  writeFileSync(join(env.repoDir, 'src/report.ts'), "import { isValid } from './validate.js';\nexport function report(v: string) { return isValid(v); }\n");
+  await rtC.invokeTool({
+    toolCallId: 'tsc-weak-rerun',
+    toolName: 'bash',
+    input: { command: 'npm run typecheck' },
+    execute: async () => ({ text: '', isError: false, exitCode: 0 }),
+  });
+  assert.equal(controllerC.getEmittedEvents().at(-1).observations.facts.ts_module_settings_preserved, false);
+  const esmRecC = engineC.getRecords().find((r) => r.opportunity.rule_id === 'ts-node-esm-import-extension');
+  assert.notEqual(esmRecC.response.status, 'within_window');
+
+  // --- Scenario D: Negatives (missing npm dependency, missing local file, non-ESM repo) ---
+  writeFileSync(join(env.repoDir, 'dist/missing-dep.js'), "import 'nonexistent-npm-dep-xyz';\n");
+  const depErr = runRealNode('dist/missing-dep.js');
+  const depObs = captureObservationsForEvent({
+    cwd: env.repoDir,
+    eventType: 'tool_result',
+    role: 'build',
+    tool: 'bash',
+    command: 'node dist/missing-dep.js',
+    isError: true,
+    exitCode: depErr.exitCode,
+    outputExcerpt: depErr.text,
+  });
+  assert.equal(depObs.facts.esm_target_exists, false);
+  assert.deepEqual(
+    registry.getDetector('node_esm_ts_import_error').run({
+      type: 'tool_result', tool: 'bash', is_error: true, output_excerpt: depErr.text, observations: depObs,
+    }),
+    { matched: false },
+  );
+
+  writeFileSync(join(env.repoDir, 'dist/missing-local.js'), "import './no-such-local-file';\n");
+  const localErr = runRealNode('dist/missing-local.js');
+  const localObs = captureObservationsForEvent({
+    cwd: env.repoDir,
+    eventType: 'tool_result',
+    role: 'build',
+    tool: 'bash',
+    command: 'node dist/missing-local.js',
+    isError: true,
+    exitCode: localErr.exitCode,
+    outputExcerpt: localErr.text,
+  });
+  assert.equal(localObs.facts.esm_target_exists, false);
+  assert.deepEqual(
+    registry.getDetector('node_esm_ts_import_error').run({
+      type: 'tool_result', tool: 'bash', is_error: true, output_excerpt: localErr.text, observations: localObs,
+    }),
+    { matched: false },
+  );
+
+  const cjsObs = captureObservationsForEvent({
+    cwd: cjsEnv.repoDir,
+    eventType: 'tool_result',
+    role: 'build',
+    tool: 'bash',
+    command: 'npm run typecheck',
+    isError: true,
+    exitCode: 2,
+    outputExcerpt: ts2835Output,
+  });
+  assert.equal(cjsObs.facts.node_esm, false);
+  assert.deepEqual(
+    registry.getDetector('node_esm_ts_import_error').run({
+      type: 'tool_result', tool: 'bash', is_error: true, output_excerpt: ts2835Output, observations: cjsObs,
+    }),
+    { matched: false },
+  );
+
+  for (const ev of [...controllerA.getEmittedEvents(), ...controllerB.getEmittedEvents(), ...controllerC.getEmittedEvents()]) {
+    const v = validateEvent(ev);
+    assert.equal(v.ok, true, `Invalid event (${ev.type}): ${v.errors.join('; ')}`);
+  }
+});
+
+test('Live v2 event store rejects paths inside checkout fail-closed, refuses symlinks, and persists validated JSONL', async (t) => {
+  const env = makeTempGitRepo();
+  t.after(env.cleanup);
+
+  // Fail closed when eventsDir is inside checkout (direct or via symlink)
+  assert.throws(
+    () => createPiEventStore({ eventsDir: join(env.repoDir, '.events'), repoPath: env.repoDir }),
+    /inside repository checkout/,
+  );
+  const linkIntoRepo = join(env.outer, 'link-into-repo');
+  symlinkSync(env.repoDir, linkIntoRepo);
+  assert.throws(
+    () => createPiEventStore({ eventsDir: join(linkIntoRepo, 'events'), repoPath: env.repoDir }),
+    /inside repository checkout/,
+  );
+
+  const stateDir = join(env.outer, 'state');
+  const store = createPiEventStore({ stateDir, repoPath: env.repoDir });
+  const registry = createDefaultRegistry();
+  const adapter = createPiAdapter({ cwd: env.repoDir, scratchDir: env.scratchDir, registry, mode: 'silent' });
+  const engine = createEngine({ packs: [], registry, capabilities: adapter.getCapabilities(), mode: 'silent' });
+  const controller = createPiHookController({
+    adapter,
+    engine,
+    cwd: env.repoDir,
+    role: 'build',
+    mode: 'silent',
+    eventSink: store,
+  });
+
+  await controller.onSessionStart({ session_id: 'sess-Event:Persist', role: 'build', mode: 'silent' });
+  await controller.onTurnStart();
+  await controller.onToolCall({ toolCallId: 'c1', toolName: 'read', input: { path: 'README.md' } });
+  await controller.onToolResult({ toolCallId: 'c1', toolName: 'read', isError: false, content: [{ type: 'text', text: '# Adapter Fixture' }] });
+  await controller.onFinishAttempt({ finish_kind: 'completion_tool' });
+
+  const persisted = store.readSession('sess-Event:Persist');
+  assert.equal(persisted.length, controller.getEmittedEvents().length);
+  assert.deepEqual(persisted, controller.getEmittedEvents());
+  const filePath = store.filePathForSession('sess-Event:Persist');
+  assert.equal(isPathOutsideCheckout(filePath, env.repoDir), true);
+
+  const resumed = createPiEventStore({ stateDir, repoPath: env.repoDir });
+  const next = createPiHookController({
+    adapter, engine, cwd: env.repoDir, eventSink: resumed, role: 'build', mode: 'silent',
+  });
+  await next.onSessionStart({ session_id: 'sess-Event:Persist' });
+  assert.equal(next.getEmittedEvents()[0].seq, persisted.at(-1).seq + 1);
+  assert.throws(() => store.write(persisted.at(-1)), /Stale event sequence/);
+  linkSync(filePath, join(env.outer, 'alias'));
+  assert.throws(() => resumed.readSession('sess-Event:Persist'), /hard links/);
+  const linked = join(env.outer, 'events-link');
+  symlinkSync(store.eventsDir, linked);
+  assert.throws(() => createPiEventStore({ eventsDir: linked, repoPath: env.repoDir }), /private events directory/);
+  if (process.getuid) {
+    const shared = join(env.outer, 'shared');
+    mkdirSync(shared);
+    chmodSync(shared, 0o755);
+    assert.throws(() => createPiEventStore({ eventsDir: shared, repoPath: env.repoDir }), /private events directory/);
+  }
+
+  // Pre-existing symlink at target event file path is refused fail-closed
+  const decoy = join(env.outer, 'decoy.jsonl');
+  writeFileSync(decoy, '');
+  const symTarget = store.filePathForSession('sym-session');
+  symlinkSync(decoy, symTarget);
+  assert.throws(
+    () => store.write({ ...persisted[0], session_id: 'sym-session' }),
+    /regular event file|ELOOP/i,
+  );
+});
+
+test('Pi event storage failure warns once without interrupting policy evaluation', async t => {
+  const env = makeTempTsEsmGitRepo();
+  t.after(env.cleanup);
+  const evaluated = [];
+  const warnings = [];
+  const controller = createPiHookController({
+    cwd: env.repoDir,
+    adapter: createPiAdapter({ cwd: env.repoDir, scratchDir: env.scratchDir }),
+    engine: createStatefulMockEngine({ onEvaluate: event => { evaluated.push(event); return []; } }),
+    retainEvents: false, observeTypeScript: false,
+    eventSink: { write() { throw new Error('Disk full'); } },
+    onEventError: error => warnings.push(error.message),
+  });
+  await controller.onSessionStart({ session_id: 'logging', mode: 'active' });
+  await controller.onToolCall({ toolName: 'read', input: { path: 'src/report.ts' } });
+  assert.deepEqual(warnings, ['Disk full']);
+  assert.deepEqual(evaluated.map(e => e.type), ['start', 'tool_call']);
+  assert.equal(evaluated[0].observations.facts.ts_input_digest, undefined);
+  assert.deepEqual(controller.getEmittedEvents(), []);
 });
