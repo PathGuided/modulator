@@ -25,7 +25,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
 import { canonicalizeRepoPath, checkStoreFile, isPathInsideDir, writeFileAtomic } from '../packs/local-files.mjs';
 import { buildPiAdapterCapabilities } from '../adapters/pi/index.mjs';
-import { buildDshAdapterCapabilities } from '../adapters/dsh/index.mjs';
+import { buildDshAdapterCapabilities, checkoutRoot } from '../adapters/dsh/index.mjs';
 import { buildOpenCodeAdapterCapabilities } from '../adapters/opencode/index.mjs';
 import {
   SCHEMA_VERSIONS,
@@ -156,8 +156,8 @@ Commands:
       Show resolved active, overridden, disabled, and rejected rules with pack origins.
       Options:
         --adapter <pi|dsh|opencode> Target adapter capability profile (default: pi)
-        --repo <path>          Repository path (default: cwd)
-        --model <id>           Model ID for model-condition matching
+        --repo <path>          Repository path (default: cwd for Pi, Git root for headless adapters)
+        --model <id>           Filter by model after headless adapter activation checks
         --stack <a,b>          Comma-separated stack packs (repeatable)
         --pack <path>          Explicit extra rule pack JSON path (repeatable)
         --no-universal         Exclude bundled universal pack
@@ -253,13 +253,7 @@ const ADAPTER_CAPABILITY_BUILDERS = Object.freeze({
 });
 const SUPPORTED_ADAPTERS = Object.freeze(Object.keys(ADAPTER_CAPABILITY_BUILDERS));
 
-function resolveAdapterCapabilities(rawAdapter) {
-  const adapterName = rawAdapter === undefined ? 'pi' : String(rawAdapter);
-  if (!Object.hasOwn(ADAPTER_CAPABILITY_BUILDERS, adapterName)) {
-    throw new Error(
-      `Unknown --adapter "${rawAdapter}". Expected one of: ${SUPPORTED_ADAPTERS.join(', ')}`,
-    );
-  }
+function resolveAdapterCapabilities(adapterName = 'pi') {
   const capabilities = ADAPTER_CAPABILITY_BUILDERS[adapterName]();
   return {
     id: adapterName,
@@ -402,7 +396,8 @@ function makeRecordStore(flags, repoPath) {
 
 function cmdExplain(flags, io) {
   const adapter = resolveAdapterCapabilities(flags.adapter);
-  const repoPath = resolve(flags.repo ?? process.cwd());
+  const headless = adapter.id !== 'pi';
+  const repoPath = flags.repo ? resolve(flags.repo) : headless ? checkoutRoot(process.cwd()) : process.cwd();
   const stacks = parseStacks(flags.stack);
   const extraPackPaths = (flags.pack ?? []).map((p) => resolve(p));
   const includeUniversal = flags['no-universal'] ? false : undefined;
@@ -432,6 +427,8 @@ function cmdExplain(flags, io) {
     disabledRules: discovered.config?.disabled_rules ?? [],
     disabledRulesSource: discovered.config_path ? '.modulator/config.json' : 'config',
     model,
+    // Both headless plugins check enabled rules at startup before the model is known.
+    checkCapabilitiesBeforeModel: headless,
     repoBudgets: discovered.config?.budgets ?? null,
   });
 
@@ -469,20 +466,21 @@ function cmdExplain(flags, io) {
       )}\n`,
     );
   } else {
-    const formatted = formatExplain(resolution, { fullDigest: Boolean(flags['full-digest']) });
+    const report = resolution.explainReport;
+    const reasons = new Set(report.grouped.rejected.map(r => r.reason));
+    const formatted = formatExplain({
+      ...report, errors: report.errors.filter(error => !reasons.has(error)),
+    }, { fullDigest: Boolean(flags['full-digest']) });
     const adapterLines = formatAdapterSummaryLines(adapter);
+    const capIssues = combinedIssues.filter(i => i.code === 'UNSUPPORTED_CAPABILITY');
+    if (capIssues.length) {
+      adapterLines.push(`Capability Rejections (UNSUPPORTED_CAPABILITY, ${capIssues.length}): see Rejected Rules`);
+    }
     const firstNewline = formatted.indexOf('\n');
     const withAdapter = firstNewline >= 0
       ? `${formatted.slice(0, firstNewline + 1)}${adapterLines.join('\n')}\n${formatted.slice(firstNewline + 1)}`
       : `${adapterLines.join('\n')}\n${formatted}`;
     io.stdout(withAdapter);
-    const capIssues = combinedIssues.filter((i) => i.code === 'UNSUPPORTED_CAPABILITY');
-    if (capIssues.length > 0) {
-      io.stdout(`\nCapability Rejections (UNSUPPORTED_CAPABILITY, ${capIssues.length}):\n`);
-      for (const issue of capIssues) {
-        io.stdout(`  - [${issue.code}] ${issue.message}\n`);
-      }
-    }
     if (discovered.errors.length > 0) {
       io.stderr(`Discovery errors:\n- ${discovered.errors.join('\n- ')}\n`);
     }
@@ -1522,11 +1520,8 @@ function cmdRuleValidate(positionals, flags, seenFlags, io) {
     const ruleDisabled =
       isPlainObject(rule) &&
       (rule.enabled === false || (typeof rule.id === 'string' && packDisabledSet.has(rule.id)));
-    const capCheck =
-      !isPlainObject(rule) || ruleDisabled
-        ? { ok: true, required: [], missing: [], issues: [] }
-        : checkRuleCapabilities(rule, capabilities);
-    const mappedCapIssues = capCheck.issues.map((iss, capIdx) => ({
+    const capCheck = checkRuleCapabilities(rule, capabilities);
+    const mappedCapIssues = ruleDisabled ? [] : capCheck.issues.map((iss, capIdx) => ({
       ...iss,
       severity: 'error',
       adapter: adapter.id,
@@ -1574,6 +1569,7 @@ function cmdRuleValidate(positionals, flags, seenFlags, io) {
       rule_id: ruleId,
       index: idx,
       ok: rErrors.length === 0,
+      disabled: ruleDisabled,
       required_capabilities: capCheck.required,
       missing_capabilities: capCheck.missing,
       errors: rErrors,

@@ -371,6 +371,7 @@ export function enginePackOptions(discovery, resolution) {
  *   disabledRulesSource?: string,
  *   protectedRuleIds?: Iterable<string>,
  *   model?: string | null,
+ *   checkCapabilitiesBeforeModel?: boolean,
  *   userCeilings?: object,
  *   repoBudgets?: object | null,
  *   sessionId?: string,
@@ -899,17 +900,8 @@ export function resolvePacks(packInputs, options = {}) {
       continue;
     }
 
-    if (rawModel && !matchesModelCondition(entry.resolved.rule.when.model, rawModel)) {
-      explain.push({
-        ...baseEntry,
-        status: 'disabled',
-        disabled_by: 'model_condition',
-        reason: `model "${rawModel}" (normalized "${normalizedModel}") does not match rule model condition`,
-      });
-      continue;
-    }
-
-    if (options.capabilities) {
+    const modelExcluded = rawModel && !matchesModelCondition(entry.resolved.rule.when.model, rawModel);
+    if (options.capabilities && (!modelExcluded || options.checkCapabilitiesBeforeModel)) {
       const capCheck = checkRuleCapabilities(entry.resolved.rule, options.capabilities);
       if (!capCheck.ok) {
         issues.push(...capCheck.issues);
@@ -920,6 +912,16 @@ export function resolvePacks(packInputs, options = {}) {
         });
         continue;
       }
+    }
+
+    if (modelExcluded) {
+      explain.push({
+        ...baseEntry,
+        status: 'disabled',
+        disabled_by: 'model_condition',
+        reason: `model "${rawModel}" (normalized "${normalizedModel}") does not match rule model condition`,
+      });
+      continue;
     }
 
     activeRules.push(entry.resolved);

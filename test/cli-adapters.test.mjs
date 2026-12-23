@@ -1,7 +1,7 @@
 // Tests for multi-adapter package subpath exports and `--adapter pi|dsh|opencode` CLI support.
 
 import assert from 'node:assert/strict';
-import { spawnSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import {
   mkdirSync,
   mkdtempSync,
@@ -209,6 +209,7 @@ test('pi-modulator explain --adapter pi|dsh|opencode reports capabilities and UN
   assert.match(dshTextRes.stdout, /unsupported=\[.*isolated_review.*\]/);
   assert.match(dshTextRes.stdout, /UNSUPPORTED_CAPABILITY/);
   assert.match(dshTextRes.stdout, /fresh-self-review/);
+  assert.equal(dshTextRes.stdout.match(/rule "fresh-self-review": requires/g)?.length, 1);
 
   // 3. Disabling fresh-self-review lets dsh activate all remaining universal rules cleanly
   writeRepoConfig(ws.repo, { disabled_rules: ['fresh-self-review'] });
@@ -268,6 +269,34 @@ test('pi-modulator explain --adapter pi|dsh|opencode reports capabilities and UN
     OPENCODE_INCOMPATIBLE_UNIVERSAL_RULES.length,
   );
   assert.equal(ocCompatibleJson.explain.summary.rejected, 0);
+});
+
+test('headless explain checks root policy before applying model conditions', (t) => {
+  const ws = makeTempWorkspace();
+  t.after(ws.cleanup);
+  execFileSync('git', ['init', '--quiet', ws.repo]);
+  const cwd = join(ws.repo, 'src');
+  mkdirSync(cwd);
+  for (const [adapter, disabled] of [
+    ['dsh', ['fresh-self-review']],
+    ['opencode', OPENCODE_INCOMPATIBLE_UNIVERSAL_RULES],
+  ]) {
+    const explain = () => runCliProcess([
+      'explain', '--adapter', adapter, '--model', 'claude-sonnet-4', '--state-dir', ws.stateDir, '--json',
+    ], { cwd });
+    writeRepoConfig(ws.repo, { disabled_rules: disabled.filter(id => id !== 'fresh-self-review') });
+    const blocked = explain();
+    assert.equal(blocked.code, 1, blocked.stderr);
+    const failed = JSON.parse(blocked.stdout);
+    assert.deepEqual(failed.issues.map(i => i.rule_id), ['fresh-self-review']);
+    assert.equal(failed.explain.summary.active, 0);
+    writeRepoConfig(ws.repo, { disabled_rules: disabled });
+    const compatible = explain();
+    assert.equal(compatible.code, 0, compatible.stderr);
+    const report = JSON.parse(compatible.stdout).explain;
+    assert.ok(report.grouped.disabled.some(r => r.disabled_by === 'model_condition'));
+    assert.ok(report.summary.active > 0);
+  }
 });
 
 test('pi-modulator rule validate enforces adapter capability profiles for pi, dsh, and opencode', (t) => {
@@ -411,6 +440,24 @@ test('pi-modulator rule validate enforces adapter capability profiles for pi, ds
       ),
     );
   }
+
+  const review = JSON.parse(readFileSync(isolatedReviewPackPath, 'utf8')).rules[0];
+  const disabledPack = makeSignedTeamPack('team-isolated-review', [
+    { ...review, enabled: false },
+    { ...review, id: 'other-review' },
+  ], { disabled_rules: ['other-review'] });
+  writeFileSync(isolatedReviewPackPath, JSON.stringify(disabledPack));
+  const disabled = runCliProcess(['rule', 'validate', isolatedReviewPackPath, '--adapter', 'dsh', '--json']);
+  assert.equal(disabled.code, 0, disabled.stderr);
+  const report = JSON.parse(disabled.stdout);
+  assert.equal(report.checks.adapter_capabilities, true);
+  assert.equal(report.rule_diagnostics.length, 2);
+  for (const diagnostic of report.rule_diagnostics) {
+    assert.equal(diagnostic.disabled, true);
+    assert.deepEqual(diagnostic.required_capabilities, ['isolated_review']);
+    assert.deepEqual(diagnostic.missing_capabilities, ['isolated_review']);
+    assert.equal(diagnostic.ok, true);
+  }
 });
 
 test('unknown --adapter value fails closed with nonzero exit and --help documents --adapter', (t) => {
@@ -427,7 +474,7 @@ test('unknown --adapter value fails closed with nonzero exit and --help document
     ['explain', '--adapter', 'toString', '--repo', ws.repo, '--state-dir', ws.stateDir],
   ]) {
     const res = runCliProcess(args);
-    assert.notEqual(res.code, 0, `expected nonzero exit for: ${args.join(' ')}`);
+    assert.equal(res.code, 2, `expected usage error for: ${args.join(' ')}`);
     assert.match(res.stderr, /Unknown --adapter/);
     assert.match(res.stderr, /pi, dsh, opencode/);
   }
