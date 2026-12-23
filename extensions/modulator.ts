@@ -28,6 +28,10 @@ import {
 	sha256Prefixed,
 } from "../src/adapters/pi/index.mjs";
 import {
+	createPiEventStore,
+	defaultEventsDir,
+} from "../src/adapters/pi/pi-hooks.mjs";
+import {
 	REVIEW_TOOLS,
 	mapCompletionFindingsToV2,
 	reviewDiff,
@@ -102,6 +106,7 @@ export interface ModulatorExtensionOptions {
 	stateDir?: string;
 	trustStorePath?: string;
 	recordsDir?: string;
+	eventsDir?: string;
 	scratchDir?: string;
 	packsDir?: string;
 	clock?: () => number;
@@ -410,6 +415,7 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 		let v2Registry: ReturnType<typeof createDefaultRegistry> | null = null;
 		let v2TrustStore: ReturnType<typeof createTrustStore> | null = null;
 		let v2RecordStore: ReturnType<typeof createRecordStore> | null = null;
+		let v2EventStore: ReturnType<typeof createPiEventStore> | null = null;
 		let v2Adapter: ReturnType<typeof createPiAdapter> | null = null;
 		let v2Engine: ReturnType<typeof createEngine> | null = null;
 		let v2Controller: ReturnType<typeof createPiHookController> | null = null;
@@ -418,6 +424,7 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 		let v2ActivationError: string | null = null;
 		let v2FinishAccepted = false;
 		let previousReviewPasses = 0;
+		const v2SessionNextSeq = new Map<string, number>();
 
 		// v1 archived profile runtime state
 		let v1Role: V1Role = "ambient";
@@ -481,6 +488,13 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 			const envDir = process.env.PI_MODULATOR_RECORDS_DIR?.trim();
 			if (envDir) return resolve(envDir);
 			return defaultRecordsDir(stateDir);
+		};
+
+		const getEventsDir = (stateDir: string): string => {
+			if (options.eventsDir) return resolve(options.eventsDir);
+			const envDir = process.env.PI_MODULATOR_EVENTS_DIR?.trim();
+			if (envDir) return resolve(envDir);
+			return defaultEventsDir(stateDir);
 		};
 
 		// ---------------- Status & Tool Synchronization ----------------
@@ -613,7 +627,9 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 
 		const stopV2 = () => {
 			if (v2Adapter && v2Controller) {
-				const sid = v2Controller.getState().sessionId;
+				const st = v2Controller.getState();
+				const sid = st.sessionId;
+				v2SessionNextSeq.set(sid, Math.max(v2SessionNextSeq.get(sid) ?? 0, st.seq));
 				previousReviewPasses += v2Adapter.getSessionAccounting(sid).reviewPasses;
 				v2Adapter.abortInFlightReviews(sid, new Error("Session ended or packs changed"));
 				const outcomes = v2Adapter.failPendingTells(sid, "Session ended or packs changed before delivery");
@@ -635,6 +651,7 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 			const stateDir = getStateDir();
 			const trustStorePath = getTrustStorePath();
 			const recordsDir = getRecordsDir(stateDir);
+			const eventsDir = getEventsDir(stateDir);
 			const scratchDir = getScratchDir(ctx, "modulator-v2-scratch");
 			const modelLabel = formatModelLabel(ctx.model);
 			const sessionId = getSessionId(ctx);
@@ -691,6 +708,22 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 				if (ctx.hasUI) {
 					ctx.ui.notify(
 						`modulator: local record store unavailable (${(err as Error).message})`,
+						"warning",
+					);
+				}
+			}
+
+			try {
+				v2EventStore = createPiEventStore({
+					stateDir,
+					eventsDir,
+					repoPath: ctx.cwd,
+				});
+			} catch (err) {
+				v2EventStore = null;
+				if (ctx.hasUI) {
+					ctx.ui.notify(
+						`modulator: local event store unavailable (${(err as Error).message})`,
 						"warning",
 					);
 				}
@@ -764,6 +797,8 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 				role: v2Role,
 				mode: v2Mode,
 				reviewDepth: v2ReviewDepth,
+				eventSink: v2EventStore,
+				initialSeq: v2SessionNextSeq.get(sessionId) ?? 0,
 				...(options.clock ? { clock: options.clock } : {}),
 			});
 
@@ -926,6 +961,7 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 					`packs: ${packsSummary || "none"}`,
 					`active_rules: ${v2Resolution?.activeRules?.length ?? 0}`,
 					`records_dir: ${v2RecordStore?.recordsDir ?? "unavailable"}`,
+					`events_dir: ${v2EventStore?.eventsDir ?? "unavailable"}`,
 					`trust_store: ${v2TrustStore?.storePath ?? "unavailable"}`,
 					...(v2Resolution?.warnings?.length
 						? [`warnings: ${v2Resolution.warnings.join(" | ")}`]
