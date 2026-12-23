@@ -1105,6 +1105,33 @@ describe('Cheap 1-Turn Checkpoint-Fork Screener (src/eval/checkpoint-screener.mj
     assert.equal(incResult.enabled_conversions, 0);
   });
 
+  // node --test --test-name-pattern='rejects unusable checkpoint' test/replay-eval.test.mjs
+  it('rejects unusable checkpoint outcomes even when the runner supplies conversion booleans', async () => {
+    const ruleId = 'edit-mismatch';
+    const { checkpoints } = extractCheckpoints({ ...makeSyntheticSessions(1), ruleId });
+    for (const invalid of [
+      { status: 'unknown' }, { status: 'error' }, { truncated: true }, { finish_reason: 'length' },
+      { cancelled: true }, { timed_out: true },
+    ]) {
+      const report = await screenRuleCheckpoints({
+        ruleId, checkpoints, config: { minCheckpoints: 1 },
+        runner: ({ enabled }) => ({ ...invalid, converted: enabled, evaluation_basis: 'executed_tool_results' }),
+      });
+      assert.equal(report.verdict, 'inconclusive', JSON.stringify(invalid));
+      assert.equal(report.valid_checkpoints, 0);
+      assert.equal(report.evaluation_basis, null);
+    }
+    const mismatch = await screenRuleCheckpoints({
+      ruleId, checkpoints, config: { minCheckpoints: 1 },
+      runner: ({ enabled, arm }) => ({
+        converted: enabled, evaluation_basis: 'executed_tool_results', prompt_prefix_sha256: arm,
+      }),
+    });
+    assert.equal(mismatch.checkpoints[0].enabled.status, 'error');
+    assert.equal(mismatch.checkpoints[0].disabled.status, 'error');
+    assert.equal(mismatch.evaluation_basis, null);
+  });
+
   it('aggregates evaluation_basis across valid evaluated arms without downgrading on invalid or truncated null-basis arms', async () => {
     const { events, records } = makeSyntheticSessions(5);
     const { checkpoints } = extractCheckpoints({ events, records, ruleId: 'edit-mismatch' });
