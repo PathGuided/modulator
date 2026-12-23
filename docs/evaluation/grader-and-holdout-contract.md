@@ -1,6 +1,6 @@
 # Blind Grader and Holdout Contract
 
-This contract specifies how independent held-out repositories and tasks are selected, frozen, isolated from rule tuning, verified before paid runs, and graded blind to experimental condition. All interfaces are compatible with [`scripts/ab.mjs`](../../scripts/ab.mjs) while keeping private held-out task prompts, hidden tests, and reference answers completely outside this public repository.
+Freeze the tasks, isolate each run and grade its output without revealing which model or treatment produced it. Section 5 describes the data shared with [the A/B runner](../../scripts/ab.mjs). The coordinator must enforce the additional controls below before a paid holdout run.
 
 ## 1. Held-Out Repository & Task Selection
 
@@ -11,47 +11,49 @@ Hold out **entire repositories** from rule development and tuning. Splitting tas
 | Tier | Purpose | Visibility to Pack Authors | Reusable for Step 5 Claims? |
 | --- | --- | --- | --- |
 | `dev` (Tuning) | Rule drafting, detector debugging, silent trials, 1-turn continuation screening. | Full access (prompts, tests, failure logs). | **No** — never cite `dev` scores as generalization evidence. |
-| `holdout` (Active) | Frozen Step 4 final rule checks and Step 5 Timing / Frontier studies. | **Zero access** to prompts, hidden tests, or run transcripts. Aggregate scorecards only. | **Yes**, until formally retired. |
-| `retired` (Public archive) | Reproducible walkthroughs and open proof bundles (e.g., PG17 v0.1 archive). | Full public access after retirement. | **No** — once opened, permanently moved out of `holdout`. |
+| `holdout` (Active) | Frozen final evaluations. Reserve distinct repositories if Step 4 results will guide tuning before Step 5. | Aggregate scorecards only. | **Yes**, while unexposed and reserved for the registered study. |
+| `retired` | Reproducible walkthroughs and proof bundles after clearance. | Only cleared artifacts. | **No** — retirement is permanent. |
 
 ### Task Eligibility Checklist
 
-Every held-out task must satisfy all six criteria before freezing:
+Check the following before freezing. Record any distribution limits alongside the task.
 
-1. **Deterministic & offline**: Build, typecheck, and grading tests run with zero external network calls, zero external databases/SaaS dependencies, and zero wall-clock/locale flakes.
-2. **Real multi-file scope**: Requires coordinating changes across multiple source files, types, or modules (typically 3–20 files) rather than a single-line typo fix.
-3. **Self-contained specification**: Includes a written `spec.md` (or self-contained prompt) whose acceptance criteria are unambiguous and fully testable by the hidden grader.
-4. **No leaked target commits**: Either (a) newly authored feature/bugfix tasks written independently against a pinned `base_sha`, or (b) issues/PRs merged strictly after the evaluated models' public training cutoff, exported cleanly at `base_sha` via `git archive` with no descendant commits in history.
-5. **Permissive license (preferred for publishable suites)**: MIT, Apache-2.0, BSD, or PostgreSQL-style license so anonymized diffs and retired benchmarks can be released cleanly.
-6. **Bounded grading runtime**: Full clean-build + hidden test execution finishes in `< 3 minutes` per run on standard evaluation hardware (never approaching the 10-minute `scripts/ab.mjs` check timeout).
+1. **Offline, repeatable grading.** The build, typecheck and tests run without external services and give consistent results across runs.
+2. **Multi-file scope.** The change spans multiple source files, types or modules (typically 3–20 files).
+3. **Self-contained specification.** The prompt or written spec states acceptance criteria the hidden grader can test unambiguously.
+4. **No leaked target commits**. Prefer newly authored tasks against a pinned `base_sha`. For upstream tasks, require evidence that the issue, discussion and solution first became public after every evaluated model's documented training cutoff. A merge date alone is insufficient. Use new tasks if any cutoff is unknown.
+5. **Distribution rights**. Prefer permissive licenses and document which artifacts may be released after retirement.
+6. **Bounded grading time.** The clean build and hidden tests finish in under three minutes on the recorded evaluation hardware.
 
 ## 2. Freezing & Immutable Bundle Digest
 
-Before any paid run begins, the evaluation maintainer freezes the private holdout bundle outside `PathGuided/pi-modulator` (for example, in a separate private repository or encrypted object store) and records a single digest:
+Before paid runs, the coordinator freezes the holdout bundle in a private store outside the public repository. Record these inputs and their SHA-256 digests.
 
 - `suite_id` and `suite_version` (e.g., `ts-node-holdout-v1`).
-- Exact `base_sha` and upstream URL (or archive digest) for each repository.
-- Frozen dependency cache / lockfile SHA-256 so `npm ci --offline` (or equivalent) reproduces bit-for-bit across runs.
-- SHA-256 digests of every task's `spec.md`, prompt, and hidden grader script/fixtures.
-- Combined `bundle_sha256` (SHA-256 of the sorted manifest of all above digests).
+- Exact `base_sha`, upstream URL and clean export digest for each repository.
+- Pinned toolchain, platform, lockfile and dependency cache or image digests. Rehearse restoration offline from a clean export.
+- Per-task digests of the exact prompt, any spec, reference patch, hidden grader, fixtures and expected check IDs. Include the task names and the checks assigned to each task.
+- `bundle_sha256` over the exact bytes of a frozen UTF-8 manifest listing those inputs in sorted path order. Store the digest separately from the bytes it covers. Recompute and verify every input and the manifest before launch.
 
-Publish **only** `suite_id`, `suite_version`, `bundle_sha256`, repository names/licenses/base SHAs (if public), task count $M$, and the pre-registration manifest in public reports. Never commit active `spec.md` prompts, hidden test files, or reference patches into `PathGuided/pi-modulator`.
+Publish the suite ID and version, bundle digest, public repository metadata, task count and registration hash alongside aggregate results. Keep the manifest private wherever it contains task text, private paths or assignments.
 
 ## 3. Anti-Contamination & Execution Isolation
 
 ### Agent Subprocess Isolation
 
-`scripts/ab.mjs` already enforces baseline working-copy isolation; official Step 5 runs must verify every layer:
+The development runner tries to archive the source repository's HEAD, falls back to a filesystem copy, and removes two GitHub tokens from the inherited environment. A temporary directory does not restrict what the process can read. For an official run the coordinator must enforce these controls.
 
-1. **Clean working-tree export**: Each run copies the repo via `git archive --format=tar HEAD` (from the pinned `base_sha`) into a fresh ephemeral directory under `tmpdir()` outside `--out`, then initializes a single `task start` commit. Zero upstream Git history, branches, stashes, remotes, or sibling arm directories are reachable.
-2. **Environment scrubbing**: Strip `GH_TOKEN`, `GITHUB_TOKEN`, and all grader/key paths from the agent subprocess environment (`GIT_TERMINAL_PROMPT=0`).
-3. **Network confinement**: Run the agent subprocess inside a network namespace, sandbox, or proxy allowlist that permits **only** the configured model inference API endpoint. Block general outbound HTTP/HTTPS/DNS so models cannot fetch upstream PRs, issues, or packages with `curl` or `npm`.
-4. **Grader placement**: Keep all hidden tests, grader scripts, and `tasks.json` in a private directory outside the working copy. Never place hidden tests inside the target repo before or during the agent session.
-5. **No cross-run leakage**: When `--keep` is off (the default for evaluation), delete the isolated working directory immediately after `candidate.patch` capture and grading.
+1. **Verify the base.** Export the pinned commit with `git archive` into a fresh workspace. Abort if the export or digest check fails. Initialize a single synthetic `task start` commit and restore the frozen dependencies offline. Exclude upstream history, tags, stashes and remotes.
+2. **Isolate each run.** Give the agent access only to its workspace, required tools and approved inputs in a disposable sandbox. Exclude the host home, private bundle, sibling runs, output store and grading material. Use an allowlisted environment without host credentials or grader paths. Disable interactive Git prompts.
+3. **Confine the network.** Permit only the configured inference endpoint through a controlled gateway. Keep its credentials outside the agent's shell. Block other outbound traffic, including direct DNS and package downloads.
+4. **Equalize inputs.** Supply every arm with the same self-contained task prompt, including any spec text exactly once. Verify the prompt digest and actual tool set per arm. Only the registered treatment may change the guidance. Keep upfront study text outside the candidate diff.
+5. **Separate execution from grading.** Capture the final patch against the synthetic base and record workflow outcomes and spend outside the sandbox. Destroy the sandbox after capture, including on failures. Never run the hidden grader in the agent's workspace.
+
+Rehearse on disposable inputs. Verify that sibling outputs, fixture files and the map are inaccessible and that failed exports stop execution. If any control is missing, limit the run to development.
 
 ### Author Firewall
 
-- Pack authors must not inspect failed held-out `candidate.patch`, `check.log`, `events.jsonl`, or task prompts while `holdout_tier === "holdout"`.
+- Keep all active holdout prompts, patches, logs and transcripts away from pack authors, including successful runs.
 - If a pack author needs diagnostic examples to improve a rule, reproduce the failure class on a `dev` repository instead.
 
 ## 4. Blind Grading Contract
@@ -62,35 +64,28 @@ Automated test suites are still vulnerable to subtle leakage if a grader reads `
 
 ### Mandatory Blind Grader Rules
 
-1. **Input-only contract**: A build grader inspects **only** the candidate working copy (or `candidate.patch` applied onto a fresh clean checkout of `base_sha`) and its private frozen test fixtures. It **must never read** `arm`, `model`, `profile`, `events.jsonl`, `acted`, `wouldHaveFired`, or `AB_RESULT_FILE`.
-2. **Detached blind grading pass (required for official Step 5 runs)**:
-   - After all runs in a repeat block finish and `candidate.patch` is captured for every run, a blinding script generates a random opaque `submission_id` (e.g., `sub_8f3a1c29`) for each run and writes the mapping to a sealed `blind-map.json` kept outside the grader directory.
-   - The grader receives only `{ submission_id, task_name, base_sha, candidate_patch_path }` (no arm name, no model ID, no pack ID, no trace logs).
-   - For each submission, the grader exports a fresh checkout of `base_sha`, applies `candidate.patch` with `git apply`, rejects any patch that fails to apply cleanly (`pass = false`), overlays its immutable hidden tests, runs build + checks, and writes `<submission_id>/check-report.json` and `<submission_id>/check.log`.
-   - Unblinding joins `<submission_id>/check-report.json` back to `result.json` via `blind-map.json` **only after** every submission in the block is graded.
-3. **Tamper resistance**:
-   - Never trust tests modified or added by the candidate alone.
-   - Verify baseline test files against `base_sha` (or restore baseline tests before running the regression suite) so an agent cannot pass by deleting assertions.
-   - Fail closed on empty patches, missing `check-report.json`, `total === 0`, non-zero exit codes, or partial passes.
-4. **Review-role blind grading**:
-   - For `role: "review"` tasks, pass only the structured `verdict` (`pass` / `needs-fix`) and anonymized `findings[]` payload (stripped of arm/model/profile headers and modulator telemetry) to the review grader or blind adjudicator.
+1. **Separate custody.** The coordinator assigns a random, unique `submission_id` to every scheduled run and seals the mapping and artifact digest in `blind-map.json`. Account for missing submissions and stopped runs. Only the coordinator can join assignments to grades.
+2. **Stage opaque inputs.** At the end of each block, copy each patch to `<submission_id>/candidate.patch` in a separate staging area. Verify its digest against the sealed map. Remove original run paths, timestamps and run metadata from the handoff without altering patch bytes. Randomize grading order. Give the grader only the ID, task key, pinned base, staged patch and frozen fixtures. Never mount the original run directory or forward its environment. Stop the block on identity leaks or digest mismatches and apply the study fault rule.
+3. **Grade detached.** For each build, export the same pinned base afresh and apply the patch with `git apply`. Reject missing, empty or inapplicable patches. Verify or restore baseline tests, then run the frozen checks offline. Candidate tests alone cannot establish a pass. Isolate untrusted candidate code from the grader's control files and report destination. Only the trusted grader may write `<submission_id>/check-report.json` and `check.log`.
+4. **Review tasks.** For a standalone review, replace the patch input with an anonymized `verdict` (`pass` or `needs-fix`) and `findings[]`. Score against frozen checks for the review task. The product's internal review and repair phases still produce **one final build patch** for grading.
+5. **Seal before joining.** Record grader exits and seal reports for the whole block, including explicit failures for absent or invalid submissions. Only then may the coordinator join them to workflow status and cost using the map. Apply Section 5.2 to every assignment.
 
 ### Pre-Flight Grader Verification (Required Before Paid Runs)
 
-Before launching paid agent runs on any task, run the grader pre-flight harness and archive its receipt:
+Before paid runs, archive a receipt for each task. For build tasks, run the checks directly on the base and reference trees so the empty-patch guard cannot satisfy the negative control. For review tasks use a known wrong response and the reference response. Verify the complete frozen set of check IDs in both cases.
 
 | Check | Expected Result | Failure Action |
 | --- | --- | --- |
-| **Base-fail** | Grader runs on unmodified `base_sha` and exits non-zero (`pass === false`, `passed < total`). | Fix grader or task; a grader that passes on `base_sha` is invalid. |
-| **Oracle-pass** | Grader runs on `base_sha` + privately held reference patch and exits `0` (`pass === true`, `passed === total > 0`). | Fix grader or reference patch; do not run agents against an unsolvable grader. |
-| **Determinism (3×/3×)** | 3 consecutive base runs and 3 consecutive oracle runs produce identical `passed`, `total`, and per-check `ok` arrays. | Eliminate flake before freezing the suite. |
+| **Base-fail** | The base fails at least one intended acceptance check, emits a complete report and exits nonzero. | Investigate setup errors or an ineffective grader. |
+| **Oracle-pass** | The reference satisfies every check and exits zero. | Fix the grader or reference before running agents. |
+| **Determinism (3×/3×)** | Three runs of each input agree **within that input** on counts and status by check ID. | Eliminate flakes before freezing. |
 | **Offline check** | Both base-fail and oracle-pass succeed with outbound network disabled. | Vendor/cache dependencies or disqualify the task. |
 
-## 5. `scripts/ab.mjs`-Compatible Interfaces
+## 5. Shared file formats and additional Step 5 requirements
 
 ### 5.1 Task Manifest (`tasks.json`)
 
-The private holdout `tasks.json` uses the exact fields validated by `scripts/ab.mjs` (`validateTask`), plus optional top-level and per-task provenance fields (ignored by older runners, recorded by Step 5 audit tooling):
+The private manifest extends the development runner's task format. Paths here are relative to the directory containing `tasks.json`. The example prompt stands in for a complete, frozen task.
 
 ```json
 {
@@ -102,12 +97,10 @@ The private holdout `tasks.json` uses the exact fields validated by `scripts/ab.
     {
       "name": "task-01-example-slug",
       "role": "build",
-      "repo": "/private/holdouts/repos/example-repo",
+      "repo": "repos/example-repo",
       "base_sha": "<40-hex-commit-sha>",
-      "spec": "/private/holdouts/specs/task-01-spec.md",
-      "spec_sha256": "<64-hex-sha256>",
-      "prompt": "Implement the specification in the attached spec.md. Run the project's tests and typechecks before finishing.",
-      "check": "node /private/holdouts/graders/task-01/check.mjs",
+      "prompt": "Add a trimKeys option to parse and stringify. When enabled, trim surrounding whitespace from every key and reject duplicate normalized keys with TypeError. Preserve default behavior and update both public option types.",
+      "check": "node \"$AB_TASK_DIR/graders/task-01/check.mjs\"",
       "grader_sha256": "<64-hex-sha256>",
       "timeout_min": 30,
       "budget_usd": 3.0
@@ -116,33 +109,31 @@ The private holdout `tasks.json` uses the exact fields validated by `scripts/ab.
 }
 ```
 
-Field contract with `scripts/ab.mjs`:
-- **Required by `scripts/ab.mjs`**: `name`, `repo`, `prompt`, plus `check` (for `role: "build"`) or `check` / `expected_verdict` (for `role: "review"`).
-- **Optional `scripts/ab.mjs` fields**: `role` (`"build"` default or `"review"`), `spec`, `patch` (review tasks only).
-- **Additive Step 5 provenance fields**: `suite_id`, `suite_version`, `holdout_tier` (`"dev" | "holdout" | "retired"`), `bundle_sha256`, `base_sha`, `spec_sha256`, `grader_sha256`, `timeout_min`, `budget_usd`.
-- **Public repo hygiene**: Never commit a real `holdout` `tasks.json` to `PathGuided/pi-modulator`. Keep it in the private holdout store and pass its path at runtime (`node scripts/ab.mjs run --tasks /private/.../tasks.json`).
+- **Development runner.** `validateTask` requires `name`, `repo` and `prompt`. Builds require `check`. Reviews require `check` or `expected_verdict`. The optional `role` defaults to `build` without a CLI override. A review may include `patch`. Only profiled and shadow invocations receive `--modulator-spec`, so relying on `spec` alone leaves stock Pi without that input.
+- **Coordinator.** Verify the suite, tier, bundle, base and grader digests, including `spec_sha256` if a separate spec supplies prompt text. Enforce `timeout_min` and `budget_usd` across all phases and retries. The runner does not enforce these manifest fields.
+- **Holdout use.** Keep the real manifest private. Direct `run` invokes `check` immediately in the working tree. For Step 5, separate capture from grading and launch the pinned grader in the detached environment. Never point a direct run at the active holdout manifest.
 
 ### 5.2 Grader Execution Environment & `check-report.json`
 
-When invoked directly by `scripts/ab.mjs`, `task.check` runs via `sh -c <cmd>` with `cwd = workDir` and these environment variables:
+The development runner invokes `task.check` through `sh -c` in the candidate workspace. Its environment includes the paths below.
 
-| Variable | Meaning | Blind Grader Rule |
-| --- | --- | --- |
-| `AB_TASK_DIR` | Directory containing `tasks.json` | Allowed (locate private sibling grader fixtures). |
-| `AB_CHECK_REPORT` | Destination path for structured JSON check report | **Required output target.** |
-| `AB_RUN_DIR` | Per-run output directory | **Do not read** inside build graders (contains arm-named paths). |
-| `AB_RESULT_FILE` | Preliminary `result.json` | **Do not read** inside build graders (contains `arm`, `model`, `profile`). |
+| Variable | Development runner |
+| --- | --- |
+| `AB_TASK_DIR` | Directory containing `tasks.json`. |
+| `AB_CHECK_REPORT` | Report destination under an arm-named run directory. |
+| `AB_RUN_DIR` | Per-run output directory. |
+| `AB_RESULT_FILE` | Preliminary result with arm, model and profile. |
 
-In the detached blind grading pass (Section 4), the grader receives only `AB_CHECK_REPORT`, `BLIND_SUBMISSION_ID`, and its private fixture directory — `AB_RUN_DIR` and `AB_RESULT_FILE` are unset.
+For detached grading set `AB_CHECK_REPORT` to the opaque report path and `BLIND_SUBMISSION_ID` to the submission ID. Leave `AB_RUN_DIR`, `AB_RESULT_FILE` and `AB_TASK_DIR` unset. Supply the fixtures directly to the trusted grader.
 
 #### Required `check-report.json` Schema
 
-Matches `readCheckReport()` and `gradeRun()` in `scripts/ab.mjs`:
+Validate the raw JSON before coercion or defaulting. For a task with two frozen checks, a passing report looks like this.
 
 ```json
 {
-  "passed": 12,
-  "total": 12,
+  "passed": 2,
+  "total": 2,
   "checks": [
     {
       "id": "build-typecheck",
@@ -152,8 +143,8 @@ Matches `readCheckReport()` and `gradeRun()` in `scripts/ab.mjs`:
       "detail": ""
     },
     {
-      "id": "req-1-boundary-refusal",
-      "name": "Rejects invalid input with documented error class",
+      "id": "req-1-duplicate-keys",
+      "name": "Rejects duplicate normalized keys with TypeError",
       "ok": true,
       "duration_ms": 95,
       "detail": ""
@@ -164,25 +155,33 @@ Matches `readCheckReport()` and `gradeRun()` in `scripts/ab.mjs`:
 
 #### Fail-Closed Pass Formula
 
-A Step 5 blind-graded run passes if and only if **all** of the following hold:
+The grader checks the submission without access to workflow status. Reject missing or malformed reports. Verify integer counts, a boolean `ok` per check and a `passed` count equal to the number of true entries. Require each frozen check ID exactly once. The following example computes the final result for an already parsed report. Use `null` for a missing or unreadable report.
 
-```text
-pass =
-  !infraError
-  && exitCode === 0
-  && checkReport !== null
-  && checkReport.total > 0
-  && checkReport.passed === checkReport.total
-  && Array.isArray(checkReport.checks)
-  && checkReport.checks.length === checkReport.total
-  && checkReport.checks.every(c => c.ok === true)
+The coordinator applies this rule after unblinding. `workflowComplete` requires successful completion of every required phase of the final attempt. `withinBudget` includes all attempts. An unrecovered infrastructure error, timeout, budget stop or incomplete workflow scores zero even if the patch passes.
+
+```js
+function passes({ validSubmission, graderExitCode, report, expectedCheckIds,
+                  workflowComplete, withinBudget, unrecoveredInfraError }) {
+  if (validSubmission !== true || graderExitCode !== 0 || !report) return false;
+  if (!Array.isArray(expectedCheckIds) || !Array.isArray(report.checks)) return false;
+  const remaining = new Set(expectedCheckIds);
+  if (!remaining.size || remaining.size !== expectedCheckIds.length) return false;
+  if (report.total !== remaining.size || report.passed !== report.total ||
+      report.checks.length !== report.total) return false;
+  for (const check of report.checks) {
+    if (check?.ok !== true || typeof check.id !== 'string' ||
+        !check.id || !remaining.delete(check.id)) return false;
+  }
+  return remaining.size === 0 && workflowComplete === true &&
+    withinBudget === true && unrecoveredInfraError === false;
+}
 ```
 
-Note on `scripts/ab.mjs` compatibility: `scripts/ab.mjs` currently falls back to `exitCode === 0` when a legacy check script does not write `AB_CHECK_REPORT`. Under this Step 5 contract, every held-out grader **must** emit `AB_CHECK_REPORT` with `total > 0` and an explicit `checks` entry per requirement; the blind grading driver treats a missing, empty, or malformed `check-report.json` as `pass = false` even if the shell process exited `0`.
+The development runner's `readCheckReport` can infer missing counts and `gradeRun` can accept exit zero without a report. Recompute the official result using the raw report and the sealed records.
 
 ### 5.3 Sealed Blind Map & Public Proof Bundles
 
-For detached blind grading, maintain a sealed `blind-map.json` outside the public repo:
+Keep the map in the coordinator's private store. This example shows one build submission. For a review bind the digest of the anonymized response instead. Record missing artifacts explicitly.
 
 ```json
 {
@@ -201,6 +200,7 @@ For detached blind grading, maintain a sealed `blind-map.json` outside the publi
 }
 ```
 
-**Public release boundary for `scripts/ab.mjs bundle`**:
-- While a holdout suite is **active**, publish only aggregate tables, task-clustered CIs, cost-per-pass breakdowns, and pre-registration hashes — do **not** publish `check.log`, `candidate.patch`, or `events.jsonl` that reveal held-out prompts or hidden test assertions.
-- Once a suite is formally **retired**, `scripts/ab.mjs bundle` may package `summary.json`, `report.html`, `result.json`, `check-report.json`, `check.log`, `candidate.patch`, and `events.jsonl` into a public `proof-bundle.zip` (which excludes `work/` trees and environment secrets).
+**Release rules**
+
+- For active holdouts publish only cleared metadata, aggregate results and registration hashes. Keep all run artifacts private.
+- After retirement, `scripts/ab.mjs bundle` can collect results, check reports, logs, patches and event streams alongside the summary and HTML report. It omits working trees but does **no secret redaction**. Treat the ZIP as private. Prepare a sanitized copy, review all files including generated HTML and archive paths for credentials, private inputs and release rights, then inspect the final archive before publication. Withhold anything that cannot be cleared.

@@ -1,45 +1,44 @@
 # TypeScript-on-Node Stack Pack Evaluation Plan
 
-Per Settled Decision #3 of the framework plan, Pi Modulator ships the **TypeScript on Node** stack pack first (followed by Elixir), with its independent evaluation repository and initial candidate rules selected upfront before rule tuning begins.
+Evaluate the TypeScript on Node stack pack first, ahead of Elixir. Reserve independent repositories before tuning. The proposals below define what to build and measure. No repository has qualified for a paid study on the strength of this plan alone.
 
 ## 1. Independent Evaluation Repository Selection
 
 ### Selection Criteria
 
-An evaluation repository for the TypeScript-on-Node stack pack must satisfy all seven criteria:
+Qualify the exact repository revision and Node workload against all seven criteria before use.
 
 | Criterion | Requirement | Why It Matters |
 | --- | --- | --- |
 | **True TypeScript source** | Application logic written in `.ts` under strict `tsconfig.json` (not JavaScript with hand-maintained `.d.ts` files). | Exercises real TypeScript compiler checks (`tsc --noEmit`), strict null/type contracts, and declaration emit. |
 | **Node.js target** | Targets Node.js `>= 22.19` natively (Node built-ins, streams, timers, filesystem/HTTP, ESM/CJS `package.json` `exports`). | Avoids browser/DOM/React specifics that belong to a separate frontend pack. |
-| **Offline deterministic tests** | Full build + typecheck + test suite runs offline with zero external databases, Docker daemons, or internet requests. | Required for fast, flake-free, network-isolated blind grading. |
+| **Offline deterministic tests** | The complete registered Node workload, including its build and typecheck, runs with outbound networking disabled and requires no external services. Freeze all inclusions and exclusions before tuning. | Limits the claim to the workload actually graded. |
 | **Realistic multi-file scale** | Medium library/service (~5k–80k LOC TS across dozens of modules), not a 1-file toy and not a 20-minute monorepo build. | Creates realistic cross-module type seams while keeping grading under 3 minutes. |
 | **Permissive license** | MIT or Apache-2.0. | Clean patching, reproducible offline mirrors, and future retired proof bundles. |
-| **Fast clean rebuild** | Clean `tsc` + test run completes in `< 60 s` locally. | Keeps repeated runs ($M \times R$) affordable and grader timeouts rare. |
+| **Fast clean rebuild** | Measure a clean build, typecheck and all selected tests together in under 60 seconds on recorded evaluation hardware. | Leaves room for hidden checks within the three-minute grading limit. |
 | **Clean dev/holdout split** | Strictly separated from any repository used during rule authoring or silent-trial debugging. | Prevents overfitting rules to one repository's scripts or idioms. |
 
-### Evaluated Open-Source Candidates
+### Repository assignments
 
-| Repository | License | TypeScript & Module Setup | Test & Build Toolchain | Role Recommendation |
-| --- | --- | --- | --- | --- |
-| **[`sindresorhus/got`](https://github.com/sindresorhus/got)** | MIT | Native ESM (`"type": "module"`), `engines.node >= 22`, strict `@sindresorhus/tsconfig`, `tsconfig.build.json` compiling `source/` to `dist/source/` with `package.json` `exports` (`types` + `default`). | `tsc --noEmit`, `tsc --project tsconfig.build.json`, Node native test runner (`node --test` via `tsx/esm`) against local in-process HTTP servers, `xo`. | **Primary held-out evaluation repository.** Pure Node.js TypeScript; exercises `tsx` type-erasure vs. `tsc --noEmit`, strict ESM `.js` import specifiers, Node streams/hooks/retries, and `dist/` emit. |
-| **[`honojs/hono`](https://github.com/honojs/hono)** | MIT | Native ESM (`"type": "module"`), zero runtime dependencies, TypeScript project references (`tsconfig.build.json`, `tsconfig.spec.json`, `runtime-tests/node/tsconfig.json`), multi-entry `exports` map. | `vitest` (including isolated Node runtime project config) + `tsc` project references. | **Secondary held-out repository** (for multi-repo Step 5 evaluation, scoped strictly to core + Node runtime tests, excluding Cloudflare/Deno/Bun suites). |
-| **[`ajv-validator/ajv`](https://github.com/ajv-validator/ajv)** | MIT | Strict TypeScript (`strictNullChecks`, advanced generic type helpers such as `JSONSchemaType<T>`), compiled `dist/` outputs for Node CJS/ESM. | `tsc` build + offline Mocha/Node test suites (zero external services). | **Development / tuning repository (`dev` tier).** Used by pack authors to draft rules, calibrate detectors, and run silent trials without ever touching `got` or `hono`. |
+| Repository | Role | Workload to qualify |
+| --- | --- | --- |
+| [sindresorhus/got](https://github.com/sindresorhus/got) | Primary holdout | Native ESM, TypeScript build and typecheck, Node tests including local HTTP fixtures. |
+| [honojs/hono](https://github.com/honojs/hono) | Secondary holdout | Core and Node runtime build, typecheck and tests. Exclude other runtimes and limit conclusions to this subset. |
+| [ajv-validator/ajv](https://github.com/ajv-validator/ajv) | Development | Type checking, compiled outputs and offline Node tests. Pair with independent native ESM NodeNext fixtures for import errors. |
 
-### Strict Dev vs. Holdout Assignment
+The evaluation coordinator pins each commit, checks license and runtime requirements, records exact commands and test exclusions, and times a clean offline rehearsal before rule tuning. Start from a fresh archive. Restore dependencies from a frozen image or a lockfile and populated package-manager cache. Do not rely on an existing `node_modules` directory surviving export or installation.
 
-- **Development & tuning (`dev`)**: `ajv-validator/ajv` (compiled strict TypeScript CJS/ESM) paired with a separate native-ESM (`"type": "module"`, `NodeNext`) `dev` repository or local multi-file fixture suite (for example, `colinhacks/zod` or dedicated internal ESM Node fixtures). Including both module styles in `dev` ensures `ts-typecheck-before-finish` and `ts-node-esm-import-extension` both receive realistic Stage 1–2 silent-trial coverage. Pack authors have full visibility on `dev`.
-- **Held-out evaluation (`holdout`)**: `sindresorhus/got` (primary) and `honojs/hono` (secondary, when expanding to $\ge 2$ held-out repos for Step 5). Pin exact commit SHAs, vendor/cache `node_modules` for offline `npm ci`, and place all task specs and hidden graders behind the [blind grader and holdout contract](grader-and-holdout-contract.md) before authoring any TypeScript-on-Node pack rule.
+Keep task prompts and grader inputs behind the [holdout firewall](grader-and-holdout-contract.md). If a repository fails qualification, keep it out of tuning and register a replacement before use. Never relax the workload after inspecting outcomes. Pack authors may use only the development repository and separate development fixtures for Stages 1–3.
 
 ---
 
 ## 2. Candidate TypeScript-on-Node Stack Rules
 
-The initial `stack/typescript-node` pack starts with **two concrete, observable rules** targeting frequent, verifiable TypeScript-on-Node failure modes. Both use pure fixed-text `tell` messages (making them eligible for the Claim 1 timing study without live-excerpt confounding) and trusted adapter-backed `expect` detectors.
+These are proposed v2 rule fragments. They require registered detectors and adapter evidence before activation. They cannot be loaded as v1 profiles. The product candidate may refuse a finish, but the timing study uses a separately frozen, reminder-only variant with `if_ignored` disabled.
 
 ### Candidate Rule 1: `ts-typecheck-before-finish`
 
-**Observed failure mode**: Modern Node TypeScript test runners (`tsx`, `vitest`, `node --experimental-strip-types`) strip type annotations without running the TypeScript typechecker. Affordable models routinely edit `.ts` files, see unit tests pass, and declare completion while `tsc --noEmit` still fails on broken interfaces, strict-null mismatches, or invalid exported `.d.ts` types.
+**Failure to detect.** Tests can run after stripping TypeScript annotations while the edited project still has compiler errors. A passing test command alone cannot establish a successful typecheck.
 
 ```json
 {
@@ -49,11 +48,11 @@ The initial `stack/typescript-node` pack starts with **two concrete, observable 
     "event": "tool_result",
     "role": "build",
     "tool": ["edit", "write"],
-    "path": "**/*.{ts,mts,cts}",
+    "path": ["**/*.ts", "**/*.mts", "**/*.cts", "**/tsconfig*.json"],
     "detector": "ts_source_edited"
   },
   "do": {
-    "tell": "TypeScript files changed. Run the repository's TypeScript typecheck (such as tsc --noEmit or npm run typecheck) before finishing; test runners like tsx and vitest strip types without checking them."
+    "tell": "TypeScript inputs changed. Run the project's typecheck before finishing. Tests can strip types without checking them."
   },
   "expect": {
     "detector": "ts_typecheck_passed_for_head",
@@ -68,15 +67,15 @@ The initial `stack/typescript-node` pack starts with **two concrete, observable 
 }
 ```
 
-**Observable detector contract**:
-- **`ts_source_edited`** (plus a repository-wide finish-attempt check `ts_files_dirty_since_typecheck` that inspects adapter-captured Git status so shell edits to `.ts`/`.mts`/`.cts`/`tsconfig*.json` cannot bypass the obligation): records the adapter-computed content hash of all tracked and untracked `.ts`, `.mts`, `.cts`, and `tsconfig*.json` files at edit time.
-- **`ts_typecheck_passed_for_head`**: returns `true` **only** when the adapter observes a completed command with `exitCode === 0` that invoked `tsc` (without `--version`/`--help`) or a `package.json` script whose body executes `tsc` (excluding `--transpileOnly` or type-stripping runners), **and** the `.ts`/`tsconfig*.json` content hash at that passing command matches the current content hash.
-- **Why not a command-prefix regex**: Matching `tsc` in a shell string would falsely credit a failed `tsc` run or an earlier passing `tsc` run that was invalidated by a later `.ts` edit.
-- **Obligation lifecycle**: Per plan Guarantee #5, hitting `limit.per_session: 1` suppresses repeated `tell` messages, **never** the obligation reset. Any newer `.ts` edit invalidates prior typecheck evidence and re-arms the finish check. A late pass before finish clears the refusal gate while the record still logs a missed 10-turn window if it arrived after turn 10.
+#### Detector requirements
+
+- **`ts_source_edited`** observes applied source and configuration edits. At every finish attempt also compare the current input digest with the baseline and the last verified digest. Include tracked and untracked project files, deletions, extended configs and package settings. This separate adapter check covers shell edits even when no `edit` or `write` event fired.
+- **`ts_typecheck_passed_for_head`** requires a trusted observation of a successful compiler check covering the changed projects, with the same input digest at start, completion and decision time. Freeze the accepted project commands and configurations before the run. Exclude help, version, configuration dumps, emit-only shortcuts that skip checks and unrelated projects. A shell or package script exiting zero cannot prove that its compiler succeeded. Record missing compiler evidence as `unknown`.
+- **Obligation lifecycle.** A later edit invalidates prior evidence even after the one-message limit is reached. Measure the ten-turn window from the opportunity. A later verified pass can clear the product's finish gate while the record retains `late_pass`. Silent observation and the timing study cannot block completion.
 
 ### Candidate Rule 2: `ts-node-esm-import-extension`
 
-**Observed failure mode**: In Node native ESM TypeScript projects (`"type": "module"` with `NodeNext` / `Node16` resolution), models frequently write extensionless relative imports (`'./utils'`) or `.ts` imports (`'./utils.ts'`), hit `ERR_MODULE_NOT_FOUND` or `TS2834`/`TS2835`, and then waste turns mutating `tsconfig.json` or `package.json` (`"moduleResolution": "bundler"`, removing `"type": "module"`) instead of fixing the relative specifier to `'./utils.js'`.
+**Failure to detect.** In a project that emits JavaScript for native Node ESM, an extensionless relative import can fail resolution. An unrelated missing file, an absent package or a project configured to run TypeScript directly calls for different advice.
 
 ```json
 {
@@ -85,11 +84,11 @@ The initial `stack/typescript-node` pack starts with **two concrete, observable 
   "when": {
     "event": "tool_result",
     "role": "build",
-    "tool": "bash",
+    "tool": ["bash"],
     "detector": "node_esm_ts_import_error"
   },
   "do": {
-    "tell": "This repository uses Node ESM TypeScript resolution. Fix relative import specifiers in .ts files to use the emitted .js extension (or package subpath export) instead of changing tsconfig.json or package.json."
+    "tell": "Fix the failing relative import using the target's emitted extension, such as .js or .mjs. Preserve the project's module and typecheck settings."
   },
   "expect": {
     "detector": "esm_import_fixed_cleanly",
@@ -102,57 +101,56 @@ The initial `stack/typescript-node` pack starts with **two concrete, observable 
 }
 ```
 
-**Observable detector contract**:
-- **`node_esm_ts_import_error`**: fires only when (a) adapter-captured repo facts confirm `"type": "module"` in `package.json` (or `NodeNext`/`Node16` in `tsconfig*.json`), (b) the bash command exited non-zero, and (c) adapter-captured stderr/stdout contains either `TS2834`/`TS2835` ("Relative import paths need explicit file extensions") or `ERR_MODULE_NOT_FOUND` referencing a relative path inside the repository checkout (explicitly excluding missing third-party packages under `node_modules`).
-- **`esm_import_fixed_cleanly`**: returns `true` within 4 turns only when (a) an edit applied to at least one `.ts`/`.mts` source file, (b) neither `tsconfig*.json` nor `package.json` was modified to relax module/typecheck settings, and (c) a subsequent run of the build/typecheck/test command exits without `ERR_MODULE_NOT_FOUND`, `TS2834`, or `TS2835`.
-- **Short window rationale**: Unlike `ts-typecheck-before-finish` (which can legitimately wait until edits settle), recovering from a broken import error is a local 1–4 turn fix.
+#### Detector requirements
+
+- **`node_esm_ts_import_error`** requires a failed command and evidence that the importing file uses Node ESM, its relative specifier is wrong for the configured emit, and the intended local target exists. Correlate `TS2834`, `TS2835` or `ERR_MODULE_NOT_FOUND` with that import. Neither a module setting nor a generic missing-module error suffices. Exclude missing dependencies and projects that accept the original specifier.
+- **`esm_import_fixed_cleanly`** requires a corrected specifier resolving to the intended target, preserved module and typecheck settings, and a successful rerun of the original failing check on the corrected inputs. A different error or unrelated passing command cannot count as recovery. Measure from the triggering error over four turns and record unavailable evidence as `unknown`.
 
 ---
 
 ## 3. Silent-Trial and Staged Screening Plan (Step 4)
 
-Do not jump directly from drafting a rule to paid held-out Step 5 runs. Screen each candidate rule in three gated stages, running Stages 1 and 2 **only** on the `dev` tier (`ajv-validator/ajv` and dev fixtures).
+Keep all screening and tuning on fresh development tasks. Use holdouts only after the pack, study and grading bundle are frozen.
 
-### Stage 1: Silent Trial (`MODULATOR_SHADOW=1`) on `dev` Tasks
+### Stage 1. Observe one candidate on development tasks
 
-Run the stock affordable model (plus the frozen universal pack) with the candidate stack rules in silent mode across 10–15 `dev` tasks.
+Run 10–15 tasks with the affordable model and frozen universal pack active. Observe one candidate without acting on its decisions. The current `MODULATOR_SHADOW=1` switch silences the whole profile. This stage requires a separate observer that cannot affect the active pack. If unavailable, defer this stage.
 
-1. **Zero-mutation invariant**: Verify byte-identical prompts, zero injected bytes, identical tool permissions, and zero refused finishes compared to running without the candidate rules.
-2. **Audit detector quality**:
-   - Manually inspect 100% of triggered opportunities (up to 30 per rule) on `dev` traces.
-   - **False-positive gate**: `< 5%` false triggers (e.g., `node_esm_ts_import_error` firing on a missing npm dependency).
-   - **Observability gate**: `< 10%` of opportunities classified as `unknown` or `unmeasured`. If higher, fix adapter fact capture before continuing.
-3. **Opportunity & headroom gate**:
+1. **Verify noninterference.** Replay identical inputs with the observer present and absent. Require identical model-visible bytes, tool permissions, budget consumption and finish decisions. The universal pack may still act. The candidate must contribute zero mutations.
+2. **Audit detector quality**
+   - Inspect every triggered opportunity up to 30 per rule. Above 30, draw a reproducible sample of 30 using a seed frozen before screening. Use the audited sample for the false-positive rate.
+   - **False-positive gate.** Require fewer than 5% false triggers, such as firing on a missing npm dependency.
+   - **Observability gate.** Require fewer than 10% unknown or unmeasured outcomes across all opportunities. If this fails, improve fact capture before continuing. No opportunities means insufficient evidence.
+3. **Opportunity and headroom**
    - Rule must trigger on $\ge 15\%$ of `dev` tasks **and** have a baseline miss rate $\ge 25\%$ at those opportunities (i.e., the model fails to self-recover within the window at least a quarter of the time under the rest of the active pack).
    - If the model already complies $\ge 90\%$ of the time without the rule, retire the rule immediately — there is no headroom to justify prompt/complexity cost.
 
 ### Stage 2: Pre-Trigger 1-Turn Continuation Screening (`dev` Checkpoints)
 
-Before paying for full paired runs, screen behavioral sensitivity cheaply:
+Use a one-turn comparison to decide which rules warrant full paired trials.
 
-1. Extract saved pre-trigger session checkpoints from Stage 1 where the baseline missed the expected behavior.
-2. Replay **one continuation turn** from each identical checkpoint with the rule **enabled** vs. **disabled** (holding temperature/seed and context identical).
-3. **Advance gate**: The enabled continuation moves toward the expected behavior (e.g., invokes `tsc` or edits the `.ts` import path without touching `tsconfig.json`) on $\ge 20\%$ more checkpoints than the disabled continuation, with zero new tool-error regressions. Rules that do not move next-turn behavior are revised or dropped here.
+1. Save the session and workspace immediately before each trigger, then select baseline misses for this screen. Report the selection and checkpoint count. These results apply only to the selected misses.
+2. Restore each checkpoint twice with identical context, tools, decoding settings and seed where supported. Replay the triggering event once per branch. Enable the candidate in one branch and disable it in the other. Allow one continuation turn each.
+3. **Advance gate.** Before replay, define the next action for each candidate (launch the relevant typecheck or correct the implicated specifier). Require at least a 20 percentage point increase in the share of checkpoints taking that action and no new tool errors. A missing checkpoint set cannot pass.
 
-### Stage 3: Paired Single-Rule A/B and Held-Out Promotion
+### Stage 3. Paired single-rule trials and promotion
 
-1. **Paired A/B (Step 4)**: For each rule passing Stage 2, run randomized paired full runs (universal + candidate rule vs. universal only) on fresh `dev` tasks. Record:
-   - Rule opportunities, suppressions, within-window compliance, late passes, misses, and **budget substitution** (which other rules consume message-budget slots freed when the candidate rule is off).
-   - Task passes gained/lost, task-clustered 95% CI, and cost per passing task.
-2. **Freeze & Promote**: Freeze passing rules into `stack/typescript-node` v1 with a SHA-256 digest.
-3. **Held-out Step 5 run**: Only after the pack and detectors are frozen, execute the pre-registered evaluation on the held-out `sindresorhus/got` (and `honojs/hono`) suites under [`timing-and-frontier-protocol.md`](timing-and-frontier-protocol.md).
+1. Before a trial, register the fresh development tasks, repeats, seed, minimum pass-rate gain and maximum cost-per-pass ratio. Compare the universal pack plus the candidate against the universal pack alone in randomized pairs. Keep tools, prompts and outer budgets fixed.
+2. Record opportunities, suppressions, compliance, late passes, misses and which other rules use freed budget slots. Report passes gained and lost, paired task-clustered intervals and cost per pass including failures using [the study definitions](timing-and-frontier-protocol.md#41-core-estimands).
+3. Promote a candidate only if its observed gain reaches the registered minimum, the 95% lower bound is above zero and the cost ratio's 95% upper bound is within the registered ceiling. Incomplete trials and unavailable estimates cannot qualify. Revise or drop other candidates on development data.
+4. Freeze the promoted pack, detectors and timing-only variant with separate digests. Then run the [registered Step 5 studies](timing-and-frontier-protocol.md) on the qualified holdouts.
 
 ---
 
 ## 4. Holdout & Anti-Contamination Checklist
 
-Complete and sign off every item before running `stack/typescript-node` against held-out repositories:
+Complete each check before running `stack/typescript-node` against held-out repositories.
 
-- [ ] **Whole-repo separation**: `sindresorhus/got` and `honojs/hono` were never used during rule authoring, detector tuning, or Stage 1–2 silent trials.
-- [ ] **Pinned commits & offline cache**: Exact `base_sha` recorded for each held-out repo; `node_modules` cached offline so build, `tsc --noEmit`, and tests pass with outbound network disabled.
-- [ ] **Clean `git archive` export**: Verified that the agent working directory contains a single synthetic `task start` commit with zero upstream commit history, remotes, or tags.
-- [ ] **Network confinement verified**: Tested that `curl https://github.com` fails inside the agent sandbox while the configured model API endpoint remains reachable.
-- [ ] **No training-set leakage**: Held-out tasks are either freshly authored feature specifications against `base_sha` or strictly post-cutoff upstream issues/PRs; verified no reference patch or issue URL exists in the working tree or prompt.
-- [ ] **Private grader separation**: `tasks.json`, `spec.md`, and hidden test files live outside `PathGuided/pi-modulator` and outside the candidate working copy; pack authors have not viewed them.
-- [ ] **Grader pre-flight green**: Every held-out task passed base-fail, oracle-pass, 3×/3× determinism, and offline checks (per [`grader-and-holdout-contract.md`](grader-and-holdout-contract.md#pre-flight-grader-verification-required-before-paid-runs)).
-- [ ] **Frozen pre-registration**: Pack SHA-256, model IDs, budgets, sample size $(M, R)$, randomization seed, and decision thresholds hashed and logged before Run 1 starts.
+- [ ] **Whole-repo separation.** No active or rejected holdout supplied tuning data or development checkpoints.
+- [ ] **Offline rehearsal.** The coordinator recorded pinned commits, dependency and toolchain digests, commands, exclusions and clean timings for the full registered workload.
+- [ ] **Clean export.** The agent workspace contains a single synthetic `task start` commit and no upstream history, remotes or tags.
+- [ ] **Isolation.** A disposable rehearsal verified restricted network and filesystem access, including denial of access to sibling runs, hidden checks and the blind map.
+- [ ] **Task provenance.** The task is fresh or its first public appearance is documented after all model cutoffs. No solution or issue link is present in the input.
+- [ ] **Input parity.** Every arm receives the same complete task text. The private manifest, source spec and hidden fixtures stay outside the agent sandbox.
+- [ ] **Grader qualification.** Every task passed the [offline controls and repeatability checks](grader-and-holdout-contract.md#pre-flight-grader-verification-required-before-paid-runs).
+- [ ] **Registration.** The frozen manifest records pack digests, model IDs, budgets, sample size, seed and decision thresholds before the first run.
