@@ -2,6 +2,8 @@
 // Parallel 1-Turn Checkpoint-Fork Screening CLI Runner for Pi Modulator v2 (Plan Step 4 & Step 6).
 //
 // Usage:
+//   node scripts/screen-checkpoints.mjs --checkpoints <file.json> --runner openai-compat --base-url <url> --model <model> [options]
+//   node scripts/screen-checkpoints.mjs --checkpoints <file.json> --runner pi --model <model> [options]
 //   node scripts/screen-checkpoints.mjs --checkpoints <file.json> --runner-module <runner.mjs> [options]
 //   node scripts/screen-checkpoints.mjs --rule-id <id> --events <events.jsonl> --records <records.jsonl> --runner-cmd "<cmd>" [options]
 //   node scripts/screen-checkpoints.mjs --checkpoints <file.json> --dry-run [options]
@@ -17,8 +19,14 @@ import { prepareCheckpoints } from '../src/distill/lifecycle.mjs';
 import { redactEvidence } from '../src/distill/evidence.mjs';
 import { ingestTranscripts, runParallelCheckpointScreen } from '../src/distill/index.mjs';
 import {
+  createOpenAICompatCheckpointRunner,
+  createPiCliCheckpointRunner,
   extractCheckpoints,
+  isLocalhostUrl,
   renderCheckpointScreenMarkdown,
+  resolveChatCompletionsUrl,
+  resolveRuleFromBundledPacks,
+  sanitizeSecrets,
 } from '../src/eval/index.mjs';
 
 export const USAGE = `Usage:
@@ -40,6 +48,20 @@ Execution Options:
   --max-arm-spend-usd AMOUNT   Reserve this much per arm when the price is known.
                                Otherwise divide remaining funds among free workers.
   --dry-run                    Validate checkpoints and emit execution plan without invoking a provider runner
+  --runner openai-compat|pi    Built-in live 1-turn continuation runner mode
+  --base-url URL               OpenAI-compatible base URL (required for --runner openai-compat)
+  --api-key-env NAME           Env var holding API key (default: OPENAI_API_KEY; required unless localhost)
+  --model MODEL                Model ID for --runner openai-compat or --runner pi
+  --input-price-per-1m USD     USD per 1M uncached input tokens (for spend accounting)
+  --output-price-per-1m USD    USD per 1M output tokens (for spend accounting)
+  --cached-price-per-1m USD    USD per 1M cached input tokens (defaults to --input-price-per-1m)
+  --timeout-ms MS              Per-request/invocation timeout in ms for --runner modes (default: 60000 openai-compat, 120000 pi)
+  --max-retries N              Bounded HTTP 429/5xx retries for --runner openai-compat (default: 3)
+  --temperature FLOAT          Sampling temperature for --runner openai-compat (default: 0)
+  --max-tokens N               Max completion tokens for --runner openai-compat (default: 1024)
+  --pi-path PATH               Path to pi executable for --runner pi (default: pi)
+  --rule-file PATH             JSON file containing a candidate RuleDefinition or RulePack
+  --rule-message TEXT          Explicit treatment message override for live runners
   --runner-module PATH         ESM module exporting default or \`runCheckpoint\` async function
   --runner-cmd COMMAND         Shell command invoked per (checkpoint, arm) with JSON payload on stdin
   --runner-timeout-ms MS       Per-invocation timeout for --runner-cmd in ms (default: 120000)
@@ -83,10 +105,19 @@ function parseInteger(raw, flagName) {
   return n;
 }
 
+function parseNonNegativeInt(raw, flagName) {
+  if (raw === undefined) return undefined;
+  const n = Number(raw);
+  if (!Number.isSafeInteger(n) || n < 0) {
+    throw new RangeError(`${flagName} must be a non-negative integer (got ${JSON.stringify(raw)})`);
+  }
+  return n;
+}
+
 /**
  * Parse and validate CLI arguments for `scripts/screen-checkpoints.mjs`.
  */
-export function parseCliArgs(argv = process.argv.slice(2)) {
+export function parseCliArgs(argv = process.argv.slice(2), { env = process.env } = {}) {
   const { values, positionals } = parseArgs({
     args: argv,
     allowPositionals: false,
@@ -102,6 +133,20 @@ export function parseCliArgs(argv = process.argv.slice(2)) {
       'max-spend-usd': { type: 'string' },
       'max-arm-spend-usd': { type: 'string' },
       'dry-run': { type: 'boolean', default: false },
+      runner: { type: 'string' },
+      'base-url': { type: 'string' },
+      'api-key-env': { type: 'string' },
+      model: { type: 'string' },
+      'input-price-per-1m': { type: 'string' },
+      'output-price-per-1m': { type: 'string' },
+      'cached-price-per-1m': { type: 'string' },
+      'timeout-ms': { type: 'string' },
+      'max-retries': { type: 'string', default: '3' },
+      temperature: { type: 'string', default: '0' },
+      'max-tokens': { type: 'string', default: '1024' },
+      'pi-path': { type: 'string', default: 'pi' },
+      'rule-file': { type: 'string' },
+      'rule-message': { type: 'string' },
       'runner-module': { type: 'string' },
       'runner-cmd': { type: 'string' },
       'runner-timeout-ms': { type: 'string', default: '120000' },
@@ -138,6 +183,27 @@ export function parseCliArgs(argv = process.argv.slice(2)) {
   const runnerTimeoutMs = parsePositiveInt(values['runner-timeout-ms'], '--runner-timeout-ms');
   if (runnerTimeoutMs > 2 ** 31 - 1) throw new RangeError('--runner-timeout-ms exceeds the timer limit');
 
+  const timeoutMs = values['timeout-ms'] !== undefined
+    ? parsePositiveInt(values['timeout-ms'], '--timeout-ms')
+    : null;
+  if (timeoutMs != null && timeoutMs > 2 ** 31 - 1) {
+    throw new RangeError('--timeout-ms exceeds the timer limit');
+  }
+
+  const maxRetries = parseNonNegativeInt(values['max-retries'], '--max-retries');
+  if (maxRetries > 20) {
+    throw new RangeError('--max-retries must be <= 20');
+  }
+  const temperature = Number(values.temperature);
+  if (!Number.isFinite(temperature) || temperature < 0 || temperature > 2) {
+    throw new RangeError(`--temperature must be a finite number in [0, 2] (got ${JSON.stringify(values.temperature)})`);
+  }
+  const maxTokens = parsePositiveInt(values['max-tokens'], '--max-tokens');
+
+  const inputPricePer1M = parseNonNegativeNumber(values['input-price-per-1m'], '--input-price-per-1m') ?? null;
+  const outputPricePer1M = parseNonNegativeNumber(values['output-price-per-1m'], '--output-price-per-1m') ?? null;
+  const cachedPricePer1M = parseNonNegativeNumber(values['cached-price-per-1m'], '--cached-price-per-1m') ?? null;
+
   const format = values.format;
   if (!['md', 'json', 'both'].includes(format)) {
     throw new RangeError(`--format must be md, json, or both (got ${JSON.stringify(format)})`);
@@ -159,11 +225,50 @@ export function parseCliArgs(argv = process.argv.slice(2)) {
   }
 
   const dryRun = Boolean(values['dry-run']);
-  if (values['runner-module'] && values['runner-cmd']) {
-    throw new Error('Specify at most one of --runner-module or --runner-cmd');
+  const runner = values.runner ? values.runner.trim() : null;
+  if (runner !== null && !['openai-compat', 'pi'].includes(runner)) {
+    throw new RangeError(`--runner must be "openai-compat" or "pi" (got ${JSON.stringify(values.runner)})`);
   }
-  if (!dryRun && !values['runner-module'] && !values['runner-cmd']) {
-    throw new Error('Non-dry-run execution requires --runner-module PATH or --runner-cmd COMMAND (or pass --dry-run)');
+
+  const configuredRunners = [runner, values['runner-module'], values['runner-cmd']].filter(Boolean).length;
+  if (configuredRunners > 1) {
+    throw new Error('Specify at most one of --runner, --runner-module, or --runner-cmd');
+  }
+  if (!dryRun && configuredRunners === 0) {
+    throw new Error(
+      'Non-dry-run execution requires --runner openai-compat|pi, --runner-module PATH, or --runner-cmd COMMAND (or pass --dry-run)',
+    );
+  }
+
+  if (runner !== 'openai-compat' && (values['base-url'] !== undefined || values['api-key-env'] !== undefined)) {
+    throw new Error('--base-url and --api-key-env are only valid with --runner openai-compat');
+  }
+
+  let baseUrl = null;
+  let apiKeyEnv = null;
+  if (runner === 'openai-compat') {
+    if (!values['base-url'] || !values['base-url'].trim()) {
+      throw new Error('--runner openai-compat requires --base-url URL');
+    }
+    baseUrl = values['base-url'].trim();
+    resolveChatCompletionsUrl(baseUrl);
+    apiKeyEnv = values['api-key-env'] !== undefined ? values['api-key-env'].trim() : 'OPENAI_API_KEY';
+    if (!apiKeyEnv || /\s/.test(apiKeyEnv)) {
+      throw new RangeError(`--api-key-env must be a valid environment variable name (got ${JSON.stringify(values['api-key-env'])})`);
+    }
+    if (!dryRun && !isLocalhostUrl(baseUrl)) {
+      const keyVal = typeof env?.[apiKeyEnv] === 'string' ? env[apiKeyEnv].trim() : '';
+      if (!keyVal) {
+        throw new Error(
+          `Refusing live --runner openai-compat against non-local URL (${sanitizeSecrets(baseUrl)}): environment variable ${apiKeyEnv} is missing or empty`,
+        );
+      }
+    }
+  }
+
+  const piPath = values['pi-path'] ? values['pi-path'].trim() : 'pi';
+  if (runner === 'pi' && !piPath) {
+    throw new RangeError('--pi-path must be a non-empty executable path');
   }
 
   return {
@@ -179,6 +284,20 @@ export function parseCliArgs(argv = process.argv.slice(2)) {
       maxSpendUsd,
       maxArmSpendUsd,
       dryRun,
+      runner,
+      baseUrl,
+      apiKeyEnv,
+      model: values.model ? values.model.trim() : null,
+      inputPricePer1M,
+      outputPricePer1M,
+      cachedPricePer1M,
+      timeoutMs,
+      maxRetries,
+      temperature,
+      maxTokens,
+      piPath,
+      ruleFile: values['rule-file'] ? resolve(values['rule-file']) : null,
+      ruleMessage: values['rule-message'] ?? null,
       runnerModule: values['runner-module'] ? resolve(values['runner-module']) : null,
       runnerCmd: values['runner-cmd'] ?? null,
       runnerTimeoutMs,
@@ -444,7 +563,13 @@ export function buildDryRunReport({ ruleId, checkpoints, opts, extraction = null
     rule_id: ruleId,
     checkpoint_count: planned.length,
     planned_invocations: planned.length * 2,
-    runner_configured: opts.runnerModule ? 'module' : opts.runnerCmd ? 'command' : 'none (dry-run)',
+    runner_configured: opts.runner
+      ? opts.runner
+      : opts.runnerModule
+        ? 'module'
+        : opts.runnerCmd
+          ? 'command'
+          : 'none (dry-run)',
     execution: {
       concurrency: opts.concurrency,
       max_spend_usd: opts.maxSpendUsd,
@@ -514,11 +639,74 @@ function writeFileWithDirs(filePath, content) {
   writeFileSync(filePath, content, 'utf8');
 }
 
+function loadRuleForLiveRunner({ ruleId, ruleFile, ruleMessage, checkpoints }) {
+  if (ruleFile) {
+    const raw = JSON.parse(readFileSync(ruleFile, 'utf8'));
+    if (raw && typeof raw === 'object' && Array.isArray(raw.rules)) {
+      const found = raw.rules.find((r) => r?.id === ruleId);
+      if (!found) {
+        throw new Error(`Rule "${ruleId}" not found in rule pack ${ruleFile}`);
+      }
+      return found;
+    }
+    if (raw && typeof raw === 'object' && typeof raw.id === 'string') {
+      if (raw.id !== ruleId) {
+        throw new Error(`Rule file ${ruleFile} defines rule "${raw.id}", which differs from --rule-id "${ruleId}"`);
+      }
+      return raw;
+    }
+    throw new Error(`Invalid --rule-file ${ruleFile}: expected a RuleDefinition or RulePack JSON object`);
+  }
+
+  const embedded = checkpoints.find((cp) => cp?.rule && typeof cp.rule === 'object')?.rule ?? null;
+  if (embedded) return embedded;
+
+  const bundled = resolveRuleFromBundledPacks(ruleId);
+  if (bundled) return bundled;
+
+  if (typeof ruleMessage === 'string' && ruleMessage.trim()) {
+    return null;
+  }
+
+  throw new Error(
+    `Cannot resolve rule definition for "${ruleId}". Pass --rule-file PATH or --rule-message TEXT, or use a bundled rule ID.`,
+  );
+}
+
+function buildPricingFromOptions(opts) {
+  if (
+    opts.inputPricePer1M == null &&
+    opts.outputPricePer1M == null &&
+    opts.cachedPricePer1M == null
+  ) {
+    return null;
+  }
+  return {
+    inputPer1M: opts.inputPricePer1M ?? 0,
+    outputPer1M: opts.outputPricePer1M ?? 0,
+    cachedPer1M: opts.cachedPricePer1M ?? opts.inputPricePer1M ?? 0,
+  };
+}
+
+function evaluateLiveContinuationOutcome({ continuation }) {
+  if (continuation.outcome === 'observed') {
+    return { status: 'pass', converted: true, detail: continuation.detail ?? null };
+  }
+  if (continuation.outcome === 'miss') {
+    return { status: 'miss', converted: false, detail: continuation.detail ?? null };
+  }
+  return {
+    status: 'unknown',
+    converted: false,
+    detail: continuation.detail ?? 'Next-turn outcome is unobservable in a 1-turn continuation',
+  };
+}
+
 /**
  * Execute the screening CLI programmatically (useful for tests and scripting).
  */
-export async function runCli(argv = process.argv.slice(2)) {
-  const parsed = parseCliArgs(argv);
+export async function runCli(argv = process.argv.slice(2), { env = process.env } = {}) {
+  const parsed = parseCliArgs(argv, { env });
   if (parsed.help) {
     return {
       exitCode: 0,
@@ -540,14 +728,60 @@ export async function runCli(argv = process.argv.slice(2)) {
       extraction: loaded.extraction,
     });
   } else {
-    const runner = opts.runnerModule
-      ? await loadModuleRunner(opts.runnerModule)
-      : createCommandRunner(opts.runnerCmd, { timeoutMs: opts.runnerTimeoutMs });
+    let runner;
+    let evaluateBehavior = null;
+    const secrets = [];
+
+    if (opts.runner === 'openai-compat') {
+      const apiKey = typeof env?.[opts.apiKeyEnv] === 'string' ? env[opts.apiKeyEnv].trim() : '';
+      if (apiKey) secrets.push(apiKey);
+      const rule = loadRuleForLiveRunner({
+        ruleId: loaded.ruleId,
+        ruleFile: opts.ruleFile,
+        ruleMessage: opts.ruleMessage,
+        checkpoints: loaded.checkpoints,
+      });
+      runner = createOpenAICompatCheckpointRunner({
+        baseUrl: opts.baseUrl,
+        apiKey,
+        model: opts.model,
+        temperature: opts.temperature,
+        maxTokens: opts.maxTokens,
+        timeoutMs: opts.timeoutMs ?? 60_000,
+        maxRetries: opts.maxRetries,
+        pricing: buildPricingFromOptions(opts),
+        rule,
+        ruleMessage: opts.ruleMessage,
+      });
+      evaluateBehavior = evaluateLiveContinuationOutcome;
+    } else if (opts.runner === 'pi') {
+      const rule = loadRuleForLiveRunner({
+        ruleId: loaded.ruleId,
+        ruleFile: opts.ruleFile,
+        ruleMessage: opts.ruleMessage,
+        checkpoints: loaded.checkpoints,
+      });
+      runner = createPiCliCheckpointRunner({
+        piPath: opts.piPath,
+        model: opts.model,
+        timeoutMs: opts.timeoutMs ?? 120_000,
+        env,
+        pricing: buildPricingFromOptions(opts),
+        rule,
+        ruleMessage: opts.ruleMessage,
+      });
+      evaluateBehavior = evaluateLiveContinuationOutcome;
+    } else if (opts.runnerModule) {
+      runner = await loadModuleRunner(opts.runnerModule);
+    } else {
+      runner = createCommandRunner(opts.runnerCmd, { timeoutMs: opts.runnerTimeoutMs });
+    }
 
     report = await runParallelCheckpointScreen({
       ruleId: loaded.ruleId,
       checkpoints: loaded.checkpoints,
       runner,
+      evaluateBehavior,
       concurrency: opts.concurrency,
       maxSpendUsd: opts.maxSpendUsd,
       config: {
@@ -563,8 +797,14 @@ export async function runCli(argv = process.argv.slice(2)) {
     }
     for (const pair of report.checkpoints) {
       for (const outcome of [pair.enabled, pair.disabled]) {
-        outcome.detail = redactEvidence(outcome.detail);
+        outcome.detail = sanitizeSecrets(redactEvidence(outcome.detail), secrets);
       }
+    }
+    if (typeof report.reason === 'string') {
+      report.reason = sanitizeSecrets(report.reason, secrets);
+    }
+    if (typeof report.execution?.spend_error === 'string') {
+      report.execution.spend_error = sanitizeSecrets(report.execution.spend_error, secrets);
     }
   }
 
@@ -602,7 +842,7 @@ async function main() {
     process.exitCode = res.exitCode;
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err);
-    console.error(`Error: ${msg}`);
+    console.error(`Error: ${sanitizeSecrets(msg)}`);
     process.exitCode = 1;
   }
 }
