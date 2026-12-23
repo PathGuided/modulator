@@ -15,7 +15,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync,
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { buildPiAdapterCapabilities, createPiAdapter, isPathOutsideCheckout, sha256Prefixed } from '../src/adapters/pi/index.mjs';
+import { buildPiAdapterCapabilities, captureFileExcerpt, createPiAdapter, isPathOutsideCheckout, sha256Prefixed } from '../src/adapters/pi/index.mjs';
 import { SCHEMA_VERSIONS, computePackDigest, validateRecord } from '../src/contracts/index.mjs';
 import { createEngine } from '../src/core/index.mjs';
 import { createDefaultRegistry } from '../src/detectors/index.mjs';
@@ -105,8 +105,7 @@ export async function loadHostPi() {
 
 const DEMO_MODEL = 'openrouter/deepseek/deepseek-v3.2';
 
-function makeTempDemoWorkspace() {
-  const outer = mkdtempSync(join(tmpdir(), 'pi-modulator-v2-demo-'));
+function makeDemoWorkspace(outer) {
   const repoDir = join(outer, 'demo-ts-repo');
   const stateDir = join(outer, 'state');
   const scratchDir = join(outer, 'scratch');
@@ -222,7 +221,7 @@ function makeTempDemoWorkspace() {
   };
   writeFileSync(join(repoDir, '.modulator', 'pack.json'), `${JSON.stringify(teamPack, null, 2)}\n`, 'utf8');
 
-  return { outer, repoDir, stateDir, scratchDir, teamPack };
+  return { repoDir, stateDir, scratchDir, teamPack };
 }
 
 function makeLargeVerboseOutput() {
@@ -274,18 +273,11 @@ async function runBuildSession({ mode, packOptions, registry, repoDir, scratchDi
   });
 
   const largeLog = makeLargeVerboseOutput();
+  const testCommand = 'node --test --test-reporter=spec';
   const baselineDigest = sha256Prefixed('ts-baseline-v1');
   const editedDigest = sha256Prefixed('ts-edited-v2');
-  const fileExcerpt = [
-    '1: export interface CacheEntry<T> {',
-    '2:   value: T;',
-    '3:   expiresAt: number;',
-    '4: }',
-    '5: ',
-    '6: export function isExpired(entry: CacheEntry<unknown>, now: number): boolean {',
-    '7:   return entry.expiresAt <= now;',
-    '8: }',
-  ].join('\n');
+  const { excerpt, missing } = captureFileExcerpt(repoDir, 'src/cache.ts');
+  if (!excerpt) throw new Error(`Cannot read demo file: ${missing}`);
 
   const steps = [];
   let seq = 0;
@@ -312,6 +304,7 @@ async function runBuildSession({ mode, packOptions, registry, repoDir, scratchDi
       label,
       turn: event.turn,
       type: event.type,
+      finishStatus: event.finish_status,
       decision,
       outcomes: finalOutcomes,
       ctx,
@@ -330,7 +323,7 @@ async function runBuildSession({ mode, packOptions, registry, repoDir, scratchDi
           ts_baseline_input_digest: baselineDigest,
         },
       },
-      usage: { input_tokens: 1200, cache_read_tokens: 0, output_tokens: 0, spend_usd: 0.0004 },
+      usage: { input_tokens: 1200, cache_read_tokens: 0, output_tokens: 0, spend_usd: 0 },
     }),
   );
 
@@ -345,17 +338,9 @@ async function runBuildSession({ mode, packOptions, registry, repoDir, scratchDi
       output_excerpt: 'Error: could not find exact oldText match in src/cache.ts',
       observations: {
         elapsed_ms: 420,
-        file_excerpts: [
-          {
-            path: 'src/cache.ts',
-            start_line: 1,
-            end_line: 8,
-            content: fileExcerpt,
-            content_sha256: sha256Prefixed(fileExcerpt),
-          },
-        ],
+        file_excerpts: [excerpt],
       },
-      usage: { input_tokens: 1650, cache_read_tokens: 1200, output_tokens: 140, spend_usd: 0.0006 },
+      usage: { input_tokens: 1650, cache_read_tokens: 1200, output_tokens: 140, spend_usd: 0 },
     }),
   );
 
@@ -382,7 +367,7 @@ async function runBuildSession({ mode, packOptions, registry, repoDir, scratchDi
           ts_input_digest: editedDigest,
         },
       },
-      usage: { input_tokens: 2100, cache_read_tokens: 1650, output_tokens: 180, spend_usd: 0.0007 },
+      usage: { input_tokens: 2100, cache_read_tokens: 1650, output_tokens: 180, spend_usd: 0 },
     }),
   );
 
@@ -393,7 +378,7 @@ async function runBuildSession({ mode, packOptions, registry, repoDir, scratchDi
     buildEventBase(sessionId, seq++, 4, 'tool_result', {
       call_id: 'call-bash-log',
       tool: 'bash',
-      command: 'node --test --reporter=spec',
+      command: testCommand,
       is_error: false,
       exit_code: 0,
       output_bytes: largeLog.bytes,
@@ -408,7 +393,7 @@ async function runBuildSession({ mode, packOptions, registry, repoDir, scratchDi
         },
         test_runs: [
           {
-            command: 'node --test --reporter=spec',
+            command: testCommand,
             target: 'test:unit',
             passed: true,
             exit_code: 0,
@@ -420,7 +405,7 @@ async function runBuildSession({ mode, packOptions, registry, repoDir, scratchDi
           ts_input_digest: editedDigest,
         },
       },
-      usage: { input_tokens: 2600, cache_read_tokens: 2100, output_tokens: 120, spend_usd: 0.0008 },
+      usage: { input_tokens: 2600, cache_read_tokens: 2100, output_tokens: 120, spend_usd: 0 },
     }),
     {
       toolResult: {
@@ -450,15 +435,15 @@ async function runBuildSession({ mode, packOptions, registry, repoDir, scratchDi
           ts_input_digest: editedDigest,
         },
       },
-      usage: { input_tokens: 3400, cache_read_tokens: 2900, output_tokens: 210, spend_usd: 0.0010 },
+      usage: { input_tokens: 3400, cache_read_tokens: 2900, output_tokens: 210, spend_usd: 0 },
     }),
   );
 
+  const sharedCount = steps.length;
   if (firstFinishAttempt.ctx.finishRefusal?.refused) {
-    // Turn 14 (active recovery): Agent runs `npx tsc --noEmit`, which passes for `editedDigest` ->
-    // clears `ts-typecheck-before-finish` as `late_pass` (`cleared_finish_gate: true`).
+    // Simulate the trusted compiler observations needed to clear the gate as a late pass.
     await dispatch(
-      'Turn 14 · recovery `npx tsc --noEmit` passes (`ts-typecheck-before-finish` -> `late_pass`)',
+      'Turn 14 · simulated `npx tsc --noEmit` passes (`ts-typecheck-before-finish` -> `late_pass`)',
       buildEventBase(sessionId, seq++, 14, 'tool_result', {
         call_id: 'call-tsc-1',
         tool: 'bash',
@@ -493,13 +478,13 @@ async function runBuildSession({ mode, packOptions, registry, repoDir, scratchDi
             ts_typecheck_end_digest: editedDigest,
           },
         },
-        usage: { input_tokens: 3900, cache_read_tokens: 3400, output_tokens: 95, spend_usd: 0.0009 },
+        usage: { input_tokens: 3900, cache_read_tokens: 3400, output_tokens: 95, spend_usd: 0 },
       }),
     );
 
     // Turn 15: Second finish attempt passes cleanly, followed by accepted finish.
-    await dispatch(
-      'Turn 15 · second finish attempt (all obligations cleared)',
+    const retry = await dispatch(
+      'Turn 15 · retry finish after typecheck',
       buildEventBase(sessionId, seq++, 15, 'finish', {
         finish_status: 'attempt',
         observations: {
@@ -514,9 +499,13 @@ async function runBuildSession({ mode, packOptions, registry, repoDir, scratchDi
             ts_input_digest: editedDigest,
           },
         },
-        usage: { input_tokens: 4100, cache_read_tokens: 3800, output_tokens: 110, spend_usd: 0.0008 },
+        usage: { input_tokens: 4100, cache_read_tokens: 3800, output_tokens: 110, spend_usd: 0 },
       }),
     );
+
+    if (retry.ctx.finishRefusal?.refused) {
+      throw new Error(`Finish still refused after typecheck: ${retry.ctx.finishRefusal.reason}`);
+    }
 
     await dispatch(
       'Turn 15 · finish accepted',
@@ -538,7 +527,7 @@ async function runBuildSession({ mode, packOptions, registry, repoDir, scratchDi
 
   const records = engine.getRecords();
   const scorecard = computeScorecard(records);
-  return { mode, sessionId, steps, records, scorecard };
+  return { mode, sessionId, steps, sharedCount, records, scorecard };
 }
 
 function summarizeStep(step) {
@@ -578,10 +567,10 @@ function summarizeStep(step) {
 
 export async function runDemo({ quiet = false } = {}) {
   const log = quiet ? () => {} : (...args) => console.log(...args);
-  const workspace = makeTempDemoWorkspace();
+  const outer = mkdtempSync(join(tmpdir(), 'pi-modulator-v2-demo-'));
 
   try {
-    const { repoDir, stateDir, scratchDir, teamPack } = workspace;
+    const { repoDir, stateDir, scratchDir, teamPack } = makeDemoWorkspace(outer);
     const registry = createDefaultRegistry();
     const capabilities = buildPiAdapterCapabilities();
     const trustStore = createTrustStore({ stateDir });
@@ -594,7 +583,7 @@ export async function runDemo({ quiet = false } = {}) {
     });
 
     // 1a. Fail-closed trust check before approval: unapproved `.modulator/pack.json` is skipped.
-    const unapprovedResolution = resolvePacks(discovered.packs, {
+    const resolveDemoPacks = () => resolvePacks(discovered.packs, {
       registry,
       capabilities,
       trustStore,
@@ -604,6 +593,14 @@ export async function runDemo({ quiet = false } = {}) {
       disabledRulesSource: '.modulator/config.json',
       model: DEMO_MODEL,
     });
+
+    const before = resolveDemoPacks().explainReport;
+    const isDemoPack = (p) => p.pack_id === teamPack.pack_id && p.digest === teamPack.digest;
+    const skipped = before.packs.some((p) => isDemoPack(p) && p.status === 'skipped_unapproved');
+    const warning = before.warnings.find((w) => isDemoPack(w) && w.status === 'unapproved');
+    if (!before.ok || !skipped || !warning || before.grouped.active.some((rule) => rule.pack_layer === 'team')) {
+      throw new Error('Expected the unapproved demo team pack to be skipped with a warning');
+    }
 
     // 1b. Approve the `.modulator/pack.json` pack bound to repo path + exact SHA-256 digest.
     const approval = trustStore.approve({
@@ -613,16 +610,7 @@ export async function runDemo({ quiet = false } = {}) {
       approvedBy: 'demo',
     });
 
-    const approvedResolution = resolvePacks(discovered.packs, {
-      registry,
-      capabilities,
-      trustStore,
-      repoPath: repoDir,
-      interactive: false,
-      disabledRules: discovered.config?.disabled_rules ?? [],
-      disabledRulesSource: '.modulator/config.json',
-      model: DEMO_MODEL,
-    });
+    const approvedResolution = resolveDemoPacks();
     const explainText = formatExplain(approvedResolution);
     const packOptions = enginePackOptions(discovered, approvedResolution);
 
@@ -630,7 +618,7 @@ export async function runDemo({ quiet = false } = {}) {
     log(`Model: ${DEMO_MODEL} · Packs: universal + stack/typescript-node + .modulator/pack.json\n`);
 
     log('=== 1. Fail-Closed Trust Check & Rule Resolution (`explain`) ===');
-    log(`Before approval : ${unapprovedResolution.warnings[0] ?? '(no warning)'}`);
+    log(`Before approval : ${warning.message}`);
     log(`After approval  : approved ${approval.entry.pack_id} (${approval.entry.digest.slice(0, 19)}...)\n`);
     log(explainText.trimEnd());
     log('');
@@ -640,7 +628,8 @@ export async function runDemo({ quiet = false } = {}) {
     const silent = await runBuildSession({ mode: 'silent', packOptions, registry, repoDir, scratchDir });
 
     log('=== 2. Simulated Build Session (Active vs. Silent) ===');
-    const sharedCount = 5;
+    log('The demo supplies compiler evidence, token counts and timings. No compiler or model runs.');
+    const { sharedCount } = active;
     for (let i = 0; i < sharedCount; i += 1) {
       const aStep = active.steps[i];
       const sStep = silent.steps[i];
@@ -675,8 +664,12 @@ export async function runDemo({ quiet = false } = {}) {
     };
 
     // Trust & explain checks
-    check(unapprovedResolution.warnings.length >= 1, 'expected fail-closed warning before trust approval');
     check(approvedResolution.ok === true, 'expected approved pack resolution to succeed');
+    check(
+      approvedResolution.explainReport.grouped.active.some((e) =>
+        e.rule_id === 'use-edit-tools' && e.pack_id === teamPack.pack_id && e.pack_digest === teamPack.digest),
+      'expected the approved team override of use-edit-tools to be active',
+    );
     check(
       approvedResolution.explainReport.grouped.overridden.some((e) => e.rule_id === 'use-edit-tools' && e.pack_layer === 'universal'),
       'expected universal use-edit-tools to appear as overridden in explain',
@@ -728,20 +721,18 @@ export async function runDemo({ quiet = false } = {}) {
         ),
     );
     check(Boolean(silentFinishAttempt), 'silent: turn 13 must record proposed finish refusal');
-    check((silentFinishAttempt?.decision.actions ?? []).length === 0, 'silent: engine must emit 0 executable actions on turn 13');
+    check(silent.steps.every((s) => s.decision.actions.length === 0), 'silent: engine must emit 0 executable actions');
     check(!silentFinishAttempt?.ctx?.finishRefusal?.refused, 'silent: finish must not be refused');
     check((silentByRule.get('edit-mismatch')?.responses.within_window ?? 0) === 1, 'silent: edit-mismatch must still observe within_window');
     check((silentByRule.get('ts-typecheck-before-finish')?.responses.miss ?? 0) >= 1, 'silent: unverified typecheck must record miss on finish');
 
     if (problems.length > 0) {
-      console.error('DEMO CHECK FAILED:');
-      for (const p of problems) console.error(`  - ${p}`);
-      process.exitCode = 1;
       throw new Error(`Demo verification failed: ${problems.join('; ')}`);
     }
 
     log('Demo check passed: explain resolved layered packs, active session recovered and enforced typecheck gate (late_pass), and silent mode injected 0 bytes.');
     return {
+      beforeApproval: before,
       explain: approvedResolution.explainReport,
       explainText,
       active,
@@ -750,10 +741,11 @@ export async function runDemo({ quiet = false } = {}) {
       silentScorecardText,
     };
   } finally {
-    rmSync(workspace.outer, { recursive: true, force: true });
+    rmSync(outer, { recursive: true, force: true });
   }
 }
 
-if (process.argv[1] && fileURLToPath(import.meta.url) === realpathSync(process.argv[1])) {
+if (import.meta.main ?? (process.argv[1] && existsSync(process.argv[1]) &&
+    realpathSync(process.argv[1]) === fileURLToPath(import.meta.url))) {
   await runDemo();
 }
