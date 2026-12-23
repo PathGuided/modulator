@@ -11,7 +11,7 @@ export const INJECTED_BYTES_DEFINITION = Object.freeze({
   midSessionInjectedBytes:
     'Mid-session messages delivered during turns: appended tool-result notes, blocked tool_call refusal messages, completion-gate refusal messages, and deduplicated modulator-settle nudges.',
   excludedFromInjectedBytes:
-    'Shadow would_have_fired telemetry, zero-byte input rewrites (fold_edits/normalize_input/rewrite_input/checkpoint), and artifact records (modulator_artifact / artifact_recorded / artifact_invalid / record_artifact).',
+    'Shadow would_have_fired telemetry, zero-byte input rewrites and checkpoints, and artifact records (modulator_artifact / artifact_recorded / artifact_invalid / record_artifact).',
   interventionActionsVsArtifacts:
     'acted / interventionCount counts only behavioral interventions and gates; artifactRecords / artifactRecordCount counts modulator_artifact storage events separately.',
   cacheHitShare:
@@ -43,6 +43,8 @@ export function isNonNoteAction(action, ruleId = null) {
   return (
     isShadowAction(action)
     || isArtifactAction(action, ruleId)
+    || action === 'normalize_overlapping_edits'
+    || action === 'widen_small_reads'
     || action === 'fold_edits'
     || action === 'normalize_input'
     || action === 'rewrite_input'
@@ -109,7 +111,7 @@ export function splitActedAndArtifacts(rawActed = {}, rawArtifacts = null) {
     for (const [key, val] of Object.entries(rawActed)) {
       const n = Number(val);
       if (!Number.isFinite(n) || n <= 0) continue;
-      if (isArtifactAction(null, key)) {
+      if (isArtifactAction(key, key)) {
         if (!rawArtifacts || !(key in rawArtifacts)) {
           artifactRecords[key] = (artifactRecords[key] ?? 0) + n;
         }
@@ -127,12 +129,49 @@ export function splitActedAndArtifacts(rawActed = {}, rawArtifacts = null) {
   };
 }
 
+// The extension appends one trailing text block per nudge. Other blocks belong to
+// the tool itself, even when an input rewrite or shadow event was also recorded.
+function toolInterventions(msg) {
+  const toolName = String(msg.toolName ?? 'tool');
+  const events = msg.details?.modulator;
+  if (!Array.isArray(events) || !events.length) {
+    if (!msg.isError) return [];
+    const text = textBlocks(msg.content)[0] ?? '';
+    const ruleId = inferBlockedRuleId(text);
+    return ruleId ? [{ ruleId, primitive: ruleId, action: 'block', toolName, text }] : [];
+  }
+  const blocks = textBlocks(msg.content);
+  const refusal = msg.isError && ['modulator_complete_build', 'modulator_complete_review'].includes(toolName);
+  const entries = events.filter(e => e?.ruleId || e?.id).map(e => ({
+    ruleId: String(e.ruleId ?? e.id),
+    primitive: e.primitive ? String(e.primitive) : null,
+    action: String(e.action ?? 'nudge'),
+    toolName,
+    text: '',
+  }));
+  const notes = entries.filter(e => !isNonNoteAction(e.action, e.ruleId));
+  const gate = notes.find(e => e.action === 'refuse_completion') ?? (refusal ? notes[0] : null);
+  if (gate) {
+    gate.text = blocks.join('\n\n');
+  } else {
+    const appended = blocks.slice(Math.max(1, blocks.length - notes.length));
+    for (const [index, text] of appended.entries()) notes[index].text = text;
+  }
+  return entries;
+}
+
+const START_RULES = new Map([
+  ['modulator-env-facts', 'env_fact_sheet'],
+  ['modulator-start-text', 'start_text'],
+  ['modulator-turn0', 'turn0_rule'],
+]);
+
 /**
  * Aggregate metrics from an iterable of parsed Pi JSONL event objects.
  *
  * @param {Iterable<object>} events
  */
-export function metricsFromEvents(events) {
+export function metricsFromEvents(events, { onEvent, onIntervention } = {}) {
   const m = {
     turns: 0,
     singleCallTurns: 0,
@@ -167,53 +206,50 @@ export function metricsFromEvents(events) {
     map[id] = (map[id] ?? 0) + 1;
   };
 
-  const recordStartBytes = text => {
-    const bytes = Buffer.byteLength(String(text ?? ''), 'utf8');
-    m.startInjectedBytes += bytes;
+  function record({ ruleId, primitive = ruleId, action, toolName = null, text }, start = false) {
+    const shadow = isShadowAction(action);
+    const isArtifact = !shadow && isArtifactAction(action, ruleId);
+    const phase = shadow ? 'shadow' : isArtifact ? 'artifact' : start ? 'start' : 'mid_session';
+    add(shadow ? m.wouldHaveFired : isArtifact ? m.artifactRecords : m.acted, ruleId);
+    const bytes = Buffer.byteLength(text, 'utf8');
     m.injectedBytes += bytes;
-    if (bytes > 0) {
-      m.startMessages += 1;
+    if (bytes) {
       m.injectedMessages += 1;
+      if (start) {
+        m.startInjectedBytes += bytes;
+        m.startMessages += 1;
+      } else {
+        m.midSessionInjectedBytes += bytes;
+        m.midSessionMessages += 1;
+      }
     }
-    return bytes;
-  };
+    onIntervention?.({ ruleId, primitive, action, phase, shadow, isArtifact, toolName, bytes, text });
+  }
 
-  const recordMidSessionBytes = text => {
-    const bytes = Buffer.byteLength(String(text ?? ''), 'utf8');
-    m.midSessionInjectedBytes += bytes;
-    m.injectedBytes += bytes;
-    if (bytes > 0) {
-      m.midSessionMessages += 1;
-      m.injectedMessages += 1;
-    }
-    return bytes;
-  };
-
-  // Deduplicate `modulator-settle` emitted as both `entry_appended` and `message_end` in the same turn.
-  let seenSettleTextsInTurn = new Set();
-
+  const seenSettleTextsInTurn = new Set();
   for (const event of events) {
     if (!event || typeof event !== 'object') continue;
+    onEvent?.(event);
     if (event.type === 'turn_end') {
       m.turns += 1;
-      seenSettleTextsInTurn = new Set();
+      seenSettleTextsInTurn.clear();
       continue;
     }
-    if (event.type === 'entry_appended') {
-      const entry = event.entry ?? {};
-      if (entry.type === 'custom_message' && entry.customType === 'modulator-settle') {
-        const text = textBlocks(entry.content).join('\n\n');
-        if (!seenSettleTextsInTurn.has(text)) {
-          seenSettleTextsInTurn.add(text);
-          add(m.acted, 'before_settle_contract');
-          recordMidSessionBytes(text);
-        }
+    const msg = event.type === 'message_end' ? event.message : null;
+    const custom = msg?.role === 'custom' ? msg
+      : event.type === 'entry_appended' && event.entry?.type === 'custom_message' ? event.entry : null;
+    if (custom?.customType === 'modulator-settle') {
+      const text = textBlocks(custom.content).join('\n\n');
+      if (!seenSettleTextsInTurn.has(text)) {
+        seenSettleTextsInTurn.add(text);
+        record({ ruleId: 'before_settle_contract', action: 'settle_nudge', text });
       }
-      continue;
     }
-    if (event.type !== 'message_end') continue;
+    if (!msg) continue;
+    if (msg.role === 'custom' && START_RULES.has(msg.customType)) {
+      record({ ruleId: START_RULES.get(msg.customType), action: 'inject', text: textBlocks(msg.content).join('\n\n') }, true);
+    }
 
-    const msg = event.message ?? {};
     if (msg.role === 'assistant') {
       const content = Array.isArray(msg.content) ? msg.content : [];
       const calls = content.filter(b => b?.type === 'toolCall').length;
@@ -237,96 +273,13 @@ export function metricsFromEvents(events) {
       continue;
     }
 
-    if (msg.role === 'custom') {
-      if (msg.customType === 'modulator-env-facts') {
-        const text = textBlocks(msg.content).join('\n\n');
-        add(m.acted, 'env_fact_sheet');
-        recordStartBytes(text);
-      } else if (msg.customType === 'modulator-start-text' || msg.customType === 'modulator-turn0') {
-        const text = textBlocks(msg.content).join('\n\n');
-        add(m.acted, msg.customType === 'modulator-turn0' ? 'turn0_rule' : 'start_text');
-        recordStartBytes(text);
-      } else if (msg.customType === 'modulator-settle') {
-        const text = textBlocks(msg.content).join('\n\n');
-        if (!seenSettleTextsInTurn.has(text)) {
-          seenSettleTextsInTurn.add(text);
-          add(m.acted, 'before_settle_contract');
-          recordMidSessionBytes(text);
-        }
-      }
-      continue;
-    }
-
     if (msg.role === 'toolResult') {
-      const blocks = textBlocks(msg.content);
-      const firstText = blocks[0] ?? '';
-      const appendedNotes = blocks.slice(1);
-      const toolName = String(msg.toolName ?? 'tool');
-      const isError = Boolean(msg.isError);
-      const details = msg.details ?? {};
-      const modEvents = details.modulator;
-
-      if (Array.isArray(modEvents) && modEvents.length > 0) {
-        const noteQueue = [...appendedNotes];
-        const isCompletionRefusalTool =
-          (toolName === 'modulator_complete_build' || toolName === 'modulator_complete_review')
-          && isError;
-
-        const created = [];
-        for (const e of modEvents) {
-          const id = e?.ruleId ?? e?.id;
-          if (!id) continue;
-          const ruleId = String(id);
-          const action = String(e.action ?? 'nudge');
-          const shadow = isShadowAction(action);
-          const artifact = isArtifactAction(action, ruleId);
-
-          if (shadow) {
-            add(m.wouldHaveFired, ruleId);
-          } else if (artifact) {
-            add(m.artifactRecords, ruleId);
-          } else {
-            add(m.acted, ruleId);
-          }
-
-          let text = '';
-          if (!shadow && !artifact) {
-            if (action === 'refuse_completion' || isCompletionRefusalTool) {
-              text = blocks.join('\n\n');
-            } else if (!isNonNoteAction(action, ruleId) && noteQueue.length > 0) {
-              text = noteQueue.shift();
-            }
-          }
-          created.push({ ruleId, action, shadow, artifact, text });
-        }
-
-        if (noteQueue.length > 0) {
-          const target = [...created].reverse().find(item => !item.shadow && !item.artifact);
-          if (target) {
-            const extra = noteQueue.join('\n\n');
-            target.text = target.text ? `${target.text}\n\n${extra}` : extra;
-          }
-        }
-
-        for (const item of created) {
-          if (!item.shadow && !item.artifact && item.text) {
-            recordMidSessionBytes(item.text);
-          }
-        }
-      } else if (isError) {
-        // Blocked `tool_call` hooks short-circuit before `tool_result` hooks run,
-        // so classify known modulator block prefixes from the error text.
-        const blockedId = inferBlockedRuleId(firstText);
-        if (blockedId) {
-          add(m.acted, blockedId);
-          recordMidSessionBytes(firstText);
-        }
-      }
-
-      if (toolName === 'modulator_complete_build' && !isError && details.ok === true) {
+      for (const entry of toolInterventions(msg)) record(entry);
+      const { toolName, isError, details } = msg;
+      if (toolName === 'modulator_complete_build' && !isError && details?.ok === true) {
         m.buildCompleted = true;
       }
-      if (toolName === 'modulator_complete_review' && !isError && details.ok === true) {
+      if (toolName === 'modulator_complete_review' && !isError && details?.ok === true) {
         if (typeof details.verdict === 'string' && details.verdict) {
           m.reviewVerdict = details.verdict;
         }
@@ -344,21 +297,100 @@ export function metricsFromEvents(events) {
   return m;
 }
 
-/**
- * Parse the full stdout JSONL produced by `pi --mode json` and return run metrics.
- *
- * @param {string} jsonl
- */
-export function metricsFromJsonl(jsonl) {
-  const events = [];
+export function* parseJsonl(jsonl) {
   for (const line of String(jsonl ?? '').split('\n')) {
-    const trimmed = line.trim();
-    if (!trimmed) continue;
+    if (!line.trim()) continue;
     try {
-      events.push(JSON.parse(trimmed));
+      yield JSON.parse(line);
     } catch {
       // Ignore partial or non-JSON diagnostic lines.
     }
   }
-  return metricsFromEvents(events);
+}
+
+export function metricsFromJsonl(jsonl, options) {
+  return metricsFromEvents(parseJsonl(jsonl), options);
+}
+
+export function classifyExitReason({
+  code = 0,
+  signal = null,
+  timedOut = false,
+  lastStopReason = null,
+} = {}) {
+  if (timedOut) return 'timeout';
+  if (signal || code === 143 || code === 137) {
+    return 'signal_terminated';
+  }
+  if (code != null && code !== 0) return 'nonzero_exit';
+  if (lastStopReason === 'error') return 'api_error';
+  if (lastStopReason === 'aborted' || lastStopReason === 'length') return lastStopReason;
+  return 'completed';
+}
+
+// Both the summary and the timeline must use the same source of truth. Older
+// runs may have no log, or may record artifacts only in the legacy acted map.
+export function reconcileRunMetrics(result, events) {
+  const legacy = splitActedAndArtifacts(result.acted, result.artifactRecords);
+  const split = splitActedAndArtifacts(
+    events?.acted ?? legacy.acted,
+    events?.artifactRecordCount ? events.artifactRecords : legacy.artifactRecords,
+  );
+  const normalized = { ...result, ...split };
+  for (const field of [
+    'injectedBytes', 'startInjectedBytes', 'midSessionInjectedBytes',
+    'injectedMessages', 'startMessages', 'midSessionMessages',
+  ]) {
+    normalized[field] = Number(events?.[field] ?? result[field] ?? 0);
+  }
+  normalized.wouldHaveFired = events?.wouldHaveFired ?? result.wouldHaveFired ?? {};
+  normalized.timedOut = Boolean(result.timedOut);
+  normalized.infraError = !normalized.timedOut && Boolean(result.infraError);
+  normalized.exitReason = result.exitReason ?? classifyExitReason({
+    code: result.piExitCode, signal: result.piSignal,
+    timedOut: normalized.timedOut, lastStopReason: result.lastStopReason,
+  });
+  if (normalized.timedOut || normalized.infraError || normalized.exitReason !== 'completed') {
+    normalized.pass = false;
+  }
+  if (result.cacheHitShare === undefined) normalized.cacheHitShare = computeCacheHitShare(result);
+  return normalized;
+}
+
+// Only project phase metrics and outcome fields into shareable summaries.
+export function normalizePhases(rawPhases) {
+  if (!rawPhases || typeof rawPhases !== 'object') return null;
+  const out = {};
+  for (const stage of ['build', 'review', 'repair']) {
+    const p = rawPhases[stage];
+    if (!p || typeof p !== 'object') continue;
+    const inputTokens = Number(p.inputTokens ?? 0);
+    const outputTokens = Number(p.outputTokens ?? 0);
+    const cacheReadTokens = Number(p.cacheReadTokens ?? 0);
+    const cacheWriteTokens = Number(p.cacheWriteTokens ?? 0);
+    out[stage] = {
+      wallMs: Number(p.wallMs ?? 0),
+      budgetMs: p.budgetMs != null ? Number(p.budgetMs) : null,
+      turns: Number(p.turns ?? 0),
+      toolCalls: Number(p.toolCalls ?? 0),
+      inputTokens,
+      outputTokens,
+      cacheReadTokens,
+      cacheWriteTokens,
+      cacheHitShare: p.cacheHitShare !== undefined
+        ? p.cacheHitShare
+        : computeCacheHitShare({ inputTokens, cacheReadTokens, cacheWriteTokens }),
+      costUsd: Number(p.costUsd ?? 0),
+      injectedBytes: Number(p.injectedBytes ?? 0),
+      startInjectedBytes: Number(p.startInjectedBytes ?? 0),
+      midSessionInjectedBytes: Number(p.midSessionInjectedBytes ?? 0),
+      exitCode: p.exitCode ?? null,
+      signal: p.signal ?? null,
+      timedOut: Boolean(p.timedOut),
+      exitReason: p.exitReason ?? (p.skipped ? 'skipped' : p.timedOut ? 'timeout' : 'completed'),
+      skipped: Boolean(p.skipped),
+      skippedReason: p.skippedReason ?? null,
+    };
+  }
+  return Object.keys(out).length > 0 ? out : null;
 }

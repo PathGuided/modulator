@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
-import { chmodSync, existsSync, mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { execFileSync, spawnSync } from 'node:child_process';
+import { chmodSync, existsSync, mkdtempSync, mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
@@ -20,6 +20,7 @@ import {
   detectInfraError,
   extractReviewFindingsForRepair,
   gradeRun,
+  hasActionableProductionFinding,
   mergePhaseMetrics,
   normalizeToolsOption,
   parseAbArgs,
@@ -283,7 +284,7 @@ test('ab.mjs: buildArmPiInvocation generates exact flags & env for vanilla, prof
     '--thinking', 'max',
     'Implement feature',
   ]);
-  assert.deepEqual(profiledBuild.env, {});
+  assert.equal(profiledBuild.env.PI_MODULATOR_PRESERVE_TOOLS, '1');
 
   const shadowReview = buildArmPiInvocation({
     arm: 'shadow',
@@ -592,11 +593,12 @@ test('ab.mjs: --review-repair option, mergePhaseMetrics, and extractReviewFindin
   assert.equal(opts.reviewRepair, true);
 
   const merged = mergePhaseMetrics([
-    { wallMs: 1000, turns: 10, singleCallTurns: 5, toolCalls: 20, errors: 1, inputTokens: 100, outputTokens: 200, cacheReadTokens: 300, cacheWriteTokens: 0, costUsd: 0.05, acted: { env_fact_sheet: 1, fix_edit_anchor: 2 }, wouldHaveFired: {}, buildCompleted: true },
-    { wallMs: 400, turns: 4, singleCallTurns: 1, toolCalls: 8, errors: 0, inputTokens: 40, outputTokens: 80, cacheReadTokens: 100, cacheWriteTokens: 0, costUsd: 0.015, acted: { env_fact_sheet: 1, verify_review_with_live_probe: 1 }, wouldHaveFired: {}, reviewVerdict: 'needs-fix', reviewFindingsCount: 1 },
+    { injectedBytes: 10, wallMs: 1000, turns: 10, singleCallTurns: 5, toolCalls: 20, errors: 1, inputTokens: 100, outputTokens: 200, cacheReadTokens: 300, cacheWriteTokens: 0, costUsd: 0.05, acted: { env_fact_sheet: 1, fix_edit_anchor: 2 }, wouldHaveFired: {}, buildCompleted: true },
+    { startInjectedBytes: 7, midSessionInjectedBytes: 1, wallMs: 400, turns: 4, singleCallTurns: 1, toolCalls: 8, errors: 0, inputTokens: 40, outputTokens: 80, cacheReadTokens: 100, cacheWriteTokens: 0, costUsd: 0.015, acted: { env_fact_sheet: 1, verify_review_with_live_probe: 1 }, wouldHaveFired: {}, reviewVerdict: 'needs-fix', reviewFindingsCount: 1 },
     { wallMs: 600, turns: 5, singleCallTurns: 2, toolCalls: 9, errors: 0, inputTokens: 50, outputTokens: 90, cacheReadTokens: 120, cacheWriteTokens: 0, costUsd: 0.02, acted: { env_fact_sheet: 1 }, wouldHaveFired: {}, buildCompleted: true },
   ]);
   assert.equal(merged.wallMs, 2000);
+  assert.equal(merged.injectedBytes, 18);
   assert.equal(merged.turns, 19);
   assert.equal(merged.costUsd, 0.085);
   assert.equal(merged.acted.env_fact_sheet, 3);
@@ -669,6 +671,12 @@ test('ab.mjs: tool parity normalization, CLI --tools/--interleave/--seed/--revie
   assert.equal(defaultParity.tools, DEFAULT_PARITY_TOOLS);
   assert.equal(defaultParity.interleave, false);
   assert.equal(defaultParity.seed, null);
+  const required = { tasks: 't.json', model: 'm' };
+  assert.throws(() => validateRunOptions({ ...required, arms: 'modulated,profiled' }), /Duplicate/);
+  assert.throws(() => validateRunOptions({ ...required, 'review-repair-arms': 'vanilla' }), /requires/);
+  assert.throws(() => validateRunOptions({
+    ...required, 'review-repair': true, 'review-repair-arms': 'shadow',
+  }), /not enabled/);
 
   assert.throws(
     () => validateRunOptions({ tasks: 't.json', model: 'm', 'review-repair-arms': 'bogus' }),
@@ -709,6 +717,11 @@ test('ab.mjs: buildRunSchedule supports default order, counterbalanced interleav
   }
   assert.equal(firstArmCounts.vanilla, 3);
   assert.equal(firstArmCounts.profiled, 3);
+
+  const pairs = buildRunSchedule({ tasks: tasks.slice(0, 2), arms, repeats: 2, interleave: true });
+  const firsts = pairs.filter((_, index) => index % 2 === 0);
+  assert.deepEqual(firsts.filter(e => e.task.name === 't1').map(e => e.arm), ['vanilla', 'profiled']);
+  assert.deepEqual(firsts.filter(e => e.task.name === 't2').map(e => e.arm), ['profiled', 'vanilla']);
 
   // 3. Deterministic seeded paired randomization
   const seededA1 = buildRunSchedule({ tasks, arms, repeats: 4, interleave: true, seed: 'step5-seed-1' });
@@ -800,8 +813,16 @@ test('ab.mjs: extractReviewFindingsForRepair and review/repair prompts support v
     message: { role: 'assistant', content: [{ type: 'text', text: 'All good.\nVERDICT: pass\n' }] },
   });
   assert.equal(extractReviewFindingsForRepair(vanillaTextFallback).verdict, 'pass');
+  assert.equal(extractReviewFindingsForRepair(vanillaTextFallback.replace('pass', 'passing')), null);
+  assert.equal(extractReviewFindingsForRepair(vanillaTextFallback, { arm: 'profiled' }), null);
+  const unfinished = JSON.stringify({ type: 'message_end', message: { role: 'assistant', content: 'Still investigating.' } });
+  assert.equal(extractReviewFindingsForRepair(vanillaTextFallback + '\n' + unfinished), null);
+  assert.equal(hasActionableProductionFinding({ findings: [{ actionable: false, file: 'src/app.mjs' }] }), false);
+  assert.equal(hasActionableProductionFinding({ findings: [{ file: 'tests/app.mjs' }] }), false);
+  assert.equal(hasActionableProductionFinding({ summary: 'Broken entry point', findings: [] }), true);
 
-  const vRevPrompt = buildReviewPrompt({ arm: 'vanilla', baseSha: 'abc123', specPath: 'spec.md' });
+  const vRevPrompt = buildReviewPrompt({ arm: 'vanilla', baseSha: 'abc123', specPath: 'specs/external.md' });
+  assert.ok(vRevPrompt.includes('specs/external.md'));
   assert.ok(!vRevPrompt.includes('modulator_complete_review'));
   assert.ok(vRevPrompt.includes('```json'));
 
@@ -995,7 +1016,10 @@ appendFileSync(${JSON.stringify(orderLog)}, arm + ':' + stage + '\\n');
 const slowStage = process.env.FAKE_SLOW_STAGE || '';
 const sleepMs = Number(process.env.FAKE_SLEEP_MS || 0);
 if (slowStage && slowStage === stage && sleepMs > 0) {
-  await new Promise(r => setTimeout(r, sleepMs));
+  // Model a tool inheriting Pi's pipes while the parent waits for its result.
+  const { spawn } = await import('node:child_process');
+  const tool = spawn(process.execPath, ['-e', 'setTimeout(() => {}, ' + sleepMs + ')'], { stdio: 'inherit' });
+  await new Promise(resolve => tool.on('exit', resolve));
 }
 
 if (stage === 'build') {
@@ -1175,6 +1199,8 @@ process.exit(ok ? 0 : 1);
     assert.ok(profSummary.stageWallMs.repair);
 
     // 2. Combined wall-clock budget cutoff (review times out -> repair skipped with budget_exhausted)
+    // Passing the checker cannot compensate for an unfinished workflow.
+    writeFileSync(checkScript, 'process.exit(0);\n');
     const outTimeout = join(tmp, 'out-timeout');
     execFileSync(
       'node',
@@ -1195,6 +1221,8 @@ process.exit(ok ? 0 : 1);
     );
 
     const timedOutRes = JSON.parse(readFileSync(join(outTimeout, 'parity-task', 'profiled-1', 'result.json'), 'utf8'));
+    assert.equal(timedOutRes.graderPassed, true);
+    assert.equal(timedOutRes.pass, false);
     assert.equal(timedOutRes.timedOut, true);
     assert.equal(timedOutRes.cutoffStage, 'review');
     assert.equal(timedOutRes.cutoffReason, 'timeout');
@@ -1202,6 +1230,7 @@ process.exit(ok ? 0 : 1);
     assert.equal(timedOutRes.infraError, false);
     assert.equal(timedOutRes.phases.build.timedOut, false);
     assert.equal(timedOutRes.phases.review.timedOut, true);
+    assert.ok(timedOutRes.phases.review.budgetMs <= timedOutRes.budgetMs - timedOutRes.phases.build.wallMs + 1);
     assert.equal(timedOutRes.phases.repair.skipped, true);
     assert.equal(timedOutRes.phases.repair.skippedReason, 'budget_exhausted');
     assert.ok(timedOutRes.wallMs < 3500, `Expected combined wallMs to be bounded by budget, got ${timedOutRes.wallMs}`);
@@ -1227,6 +1256,8 @@ process.exit(ok ? 0 : 1);
     );
 
     const buildTimedOutRes = JSON.parse(readFileSync(join(outBuildTimeout, 'parity-task', 'vanilla-1', 'result.json'), 'utf8'));
+    assert.equal(buildTimedOutRes.graderPassed, true);
+    assert.equal(buildTimedOutRes.pass, false);
     assert.equal(buildTimedOutRes.timedOut, true);
     assert.equal(buildTimedOutRes.cutoffStage, 'build');
     assert.equal(buildTimedOutRes.cutoffReason, 'timeout');
@@ -1239,5 +1270,93 @@ process.exit(ok ? 0 : 1);
     assert.equal(buildTimedOutRes.phases.repair.skippedReason, 'budget_exhausted');
   } finally {
     rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
+// node --test --test-name-pattern='unsafe or duplicate' test/ab.test.mjs
+test('ab.mjs: unsafe or duplicate task directories fail before any run output is cleared', t => {
+  const root = mkdtempSync(join(tmpdir(), 'pi-ab-path-'));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const out = join(root, 'out');
+  const first = join(out, 'first', 'vanilla-1');
+  mkdirSync(first, { recursive: true });
+  const previous = join(first, 'previous');
+  writeFileSync(previous, 'preserve');
+  symlinkSync(root, join(out, 'linked'), 'dir');
+  const tasks = join(root, 'tasks.json');
+  const task = { name: 'first', repo: '.', prompt: 'Test', check: 'true' };
+  for (const name of ['../outside', 'linked', 'first']) {
+    writeFileSync(tasks, JSON.stringify({ tasks: [task, { ...task, name }] }));
+    const run = spawnSync(process.execPath, [
+      AB_SCRIPT, 'run', '--tasks', tasks, '--model', 'test', '--out', out, '--pi', 'false',
+    ], { encoding: 'utf8' });
+    assert.equal(run.status, 1);
+    assert.match(run.stderr, /directory|Duplicate task/);
+    assert.equal(readFileSync(previous, 'utf8'), 'preserve');
+  }
+});
+
+function runFixture(t, tasks, arms = 'vanilla') {
+  const root = mkdtempSync(join(tmpdir(), 'pi-ab-stages-'));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const starter = join(root, 'starter');
+  mkdirSync(starter);
+  writeFileSync(join(starter, 'readme'), 'starter');
+  const spec = join(root, 'requirements.md');
+  writeFileSync(spec, '# External requirements');
+  const manifest = join(root, 'tasks.json');
+  writeFileSync(manifest, JSON.stringify({ tasks: tasks.map(task => ({
+    repo: 'starter', spec: 'requirements.md', prompt: task.name, ...task,
+  })) }));
+  const pi = join(root, 'fake-pi.mjs');
+  writeFileSync(pi, `#!/usr/bin/env node
+const prompt = process.argv.at(-1);
+const review = prompt.includes('fresh-context code review');
+if (process.env.PI_MODULATOR_OFF || process.env.MODULATOR_SHADOW || process.env.PI_MODULATOR_SPEC) process.exit(7);
+if (!process.argv.includes('--modulator-role') && !prompt.includes(process.env.TEST_SPEC)) process.exit(8);
+const error = prompt.startsWith('build-error') || review;
+console.log(JSON.stringify({ type: 'message_end', message: {
+  role: 'assistant', stopReason: error ? 'error' : 'stop',
+  errorMessage: error ? 'fetch failed' : undefined,
+  content: error ? '' : '{"verdict":"needs-fix","findings":[{"file":"app.js"}]}'
+} }));
+`, { mode: 0o755 });
+  const out = join(root, 'out');
+  execFileSync(process.execPath, [
+    AB_SCRIPT, 'run', '--tasks', manifest, '--model', 'test', '--arms', arms, '--pi', pi,
+    '--review-repair', '--timeout-min', '0', '--out', out,
+  ], {
+    env: { ...process.env, TEST_SPEC: spec, PI_MODULATOR_OFF: '1', MODULATOR_SHADOW: '1', PI_MODULATOR_SPEC: 'wrong' },
+  });
+  return collectResults(out);
+}
+
+// node --test --test-name-pattern='standalone vanilla' test/ab.test.mjs
+test('ab.mjs: standalone vanilla review reads the external spec and grades the final JSON verdict', t => {
+  const [result] = runFixture(t, [{ name: 'audit', role: 'review', expected_verdict: 'needs-fix' }]);
+  assert.equal(result.pass, true);
+  assert.equal(result.reviewVerdict, 'needs-fix');
+  assert.equal(result.reviewFindingsCount, 1);
+  assert.equal(result.phases.review.reviewVerdict, 'needs-fix');
+  assert.equal(result.phases.repair, undefined);
+});
+
+// node --test --test-name-pattern='zero-exit API' test/ab.test.mjs
+test('ab.mjs: zero-exit API failures stop later stages and preserve the responsible stage', t => {
+  const [build, review] = runFixture(t, [
+    { name: 'build-error', check: 'true' }, { name: 'review-error', check: 'true' },
+  ], 'profiled');
+  assert.equal(build.cutoffStage, 'build');
+  assert.equal(build.phases.review.skippedReason, 'build_failed');
+  assert.equal(review.cutoffStage, 'review');
+  assert.equal(review.phases.repair.skippedReason, 'review_failed');
+  for (const result of [build, review]) {
+    assert.equal(result.piExitCode, 0);
+    assert.equal(result.graderPassed, true);
+    assert.equal(result.exitReason, 'api_error');
+    assert.equal(result.infraError, true);
+    assert.equal(result.infraErrorMessage, 'fetch failed');
+    assert.equal(result.pass, false);
+    assert.equal(result.phases.repair.skipped, true);
   }
 });

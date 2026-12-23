@@ -341,7 +341,7 @@ export default function modulator(pi: ExtensionAPI) {
 					!(ALL_MODULATOR_TOOLS as readonly string[]).includes(name),
 			);
 
-		if (role !== "off") {
+		if (role !== "off" && !isTruthyEnv(process.env.PI_MODULATOR_PRESERVE_TOOLS)) {
 			for (const name of DISCOVERY_TOOLS) {
 				if (allToolNames.size === 0 || allToolNames.has(name)) {
 					current.push(name);

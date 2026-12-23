@@ -19,11 +19,11 @@ import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import {
   computeCacheHitShare,
-  inferBlockedRuleId,
   INJECTED_BYTES_DEFINITION,
-  isArtifactAction,
-  isNonNoteAction,
-  isShadowAction,
+  metricsFromJsonl,
+  normalizePhases,
+  reconcileRunMetrics,
+  sumCounterMap,
   splitActedAndArtifacts,
   textBlocks,
 } from '../src/run-metrics.mjs';
@@ -109,17 +109,11 @@ function summarizeToolArgs(name, args) {
  * intervention actions.
  */
 export function extractTurnTimeline(jsonl) {
-  const turns = [];
-  let totalInjectedBytes = 0;
-  let startInjectedBytes = 0;
-  let midSessionInjectedBytes = 0;
-  let totalInjectedMessages = 0;
-  let startMessages = 0;
-  let midSessionMessages = 0;
-  let totalInterventions = 0;
-  let totalArtifactRecords = 0;
-  let totalShadowInterventions = 0;
+  return parseTimeline(jsonl).timeline;
+}
 
+function parseTimeline(jsonl) {
+  const turns = [];
   const newTurn = index => ({
     turn: index,
     toolCalls: [],
@@ -136,21 +130,6 @@ export function extractTurnTimeline(jsonl) {
   const pushIntervention = entry => {
     current.interventions.push(entry);
     current.injectedBytes += entry.bytes;
-    totalInjectedBytes += entry.bytes;
-    if (entry.phase === 'start') {
-      startInjectedBytes += entry.bytes;
-      if (entry.bytes > 0) {
-        startMessages += 1;
-        totalInjectedMessages += 1;
-      }
-    } else if (entry.bytes > 0) {
-      midSessionInjectedBytes += entry.bytes;
-      midSessionMessages += 1;
-      totalInjectedMessages += 1;
-    }
-    if (entry.shadow) totalShadowInterventions += 1;
-    else if (entry.isArtifact) totalArtifactRecords += 1;
-    else totalInterventions += 1;
     hasActivity = true;
   };
 
@@ -161,99 +140,13 @@ export function extractTurnTimeline(jsonl) {
     hasActivity = false;
   };
 
-  for (const rawLine of String(jsonl ?? '').split('\n')) {
-    const trimmed = rawLine.trim();
-    if (!trimmed) continue;
-    let event;
-    try {
-      event = JSON.parse(trimmed);
-    } catch {
-      continue;
-    }
-    if (!event || typeof event !== 'object') continue;
-
+  function onEvent(event) {
     if (event.type === 'turn_end') {
       flushTurn();
-      continue;
+      return;
     }
-
-    if (event.type === 'entry_appended') {
-      const entry = event.entry ?? {};
-      if (entry.type === 'custom_message' && entry.customType === 'modulator-settle') {
-        const text = textBlocks(entry.content).join('\n\n');
-        const dup = current.interventions.some(
-          i => i.ruleId === 'before_settle_contract' && i.text === text,
-        );
-        if (!dup) {
-          pushIntervention({
-            ruleId: 'before_settle_contract',
-            primitive: 'before_settle_contract',
-            action: 'settle_nudge',
-            phase: 'mid_session',
-            shadow: false,
-            isArtifact: false,
-            toolName: null,
-            bytes: Buffer.byteLength(text, 'utf8'),
-            text,
-          });
-        }
-      }
-      continue;
-    }
-
-    if (event.type !== 'message_end') continue;
+    if (event.type !== 'message_end') return;
     const msg = event.message ?? {};
-
-    if (msg.role === 'custom') {
-      if (msg.customType === 'modulator-env-facts') {
-        const text = textBlocks(msg.content).join('\n\n');
-        pushIntervention({
-          ruleId: 'env_fact_sheet',
-          primitive: 'env_fact_sheet',
-          action: 'inject',
-          phase: 'start',
-          shadow: false,
-          isArtifact: false,
-          toolName: null,
-          bytes: Buffer.byteLength(text, 'utf8'),
-          text,
-        });
-      } else if (msg.customType === 'modulator-start-text' || msg.customType === 'modulator-turn0') {
-        const text = textBlocks(msg.content).join('\n\n');
-        const id = msg.customType === 'modulator-turn0' ? 'turn0_rule' : 'start_text';
-        pushIntervention({
-          ruleId: id,
-          primitive: id,
-          action: 'inject',
-          phase: 'start',
-          shadow: false,
-          isArtifact: false,
-          toolName: null,
-          bytes: Buffer.byteLength(text, 'utf8'),
-          text,
-        });
-      } else if (msg.customType === 'modulator-settle') {
-        const text = textBlocks(msg.content).join('\n\n');
-        const dup = current.interventions.some(
-          i => i.ruleId === 'before_settle_contract' && i.text === text,
-        );
-        if (!dup) {
-          pushIntervention({
-            ruleId: 'before_settle_contract',
-            primitive: 'before_settle_contract',
-            action: 'settle_nudge',
-            phase: 'mid_session',
-            shadow: false,
-            isArtifact: false,
-            toolName: null,
-            bytes: Buffer.byteLength(text, 'utf8'),
-            text,
-          });
-        }
-      }
-      continue;
-    }
-
     if (msg.role === 'assistant') {
       hasActivity = true;
       const content = Array.isArray(msg.content) ? msg.content : [];
@@ -275,14 +168,12 @@ export function extractTurnTimeline(jsonl) {
       current.usage.cacheRead += Number(u.cacheRead ?? 0);
       current.usage.cacheWrite += Number(u.cacheWrite ?? 0);
       current.usage.costUsd += Number(u.cost?.total ?? 0);
-      continue;
+      return;
     }
 
     if (msg.role === 'toolResult') {
       hasActivity = true;
-      const blocks = textBlocks(msg.content);
-      const firstText = blocks[0] ?? '';
-      const appendedNotes = blocks.slice(1);
+      const firstText = textBlocks(msg.content)[0] ?? '';
       const toolName = String(msg.toolName ?? 'tool');
       const isError = Boolean(msg.isError);
 
@@ -311,91 +202,25 @@ export function extractTurnTimeline(jsonl) {
           resultPreview: truncateText(firstText.replace(/\s+/g, ' ').trim(), MAX_PREVIEW_CHARS),
         });
       }
-
-      const details = msg.details ?? {};
-      const modEvents = Array.isArray(details.modulator) ? details.modulator : [];
-
-      if (modEvents.length > 0) {
-        const noteQueue = [...appendedNotes];
-        const isCompletionRefusalTool =
-          (toolName === 'modulator_complete_build' || toolName === 'modulator_complete_review')
-          && isError;
-
-        const created = modEvents
-          .filter(e => e && (e.ruleId || e.id))
-          .map(e => {
-            const ruleId = String(e.ruleId ?? e.id);
-            const action = String(e.action ?? 'nudge');
-            const shadow = isShadowAction(action);
-            const isArtifact = isArtifactAction(action, ruleId);
-            let text = '';
-            if (!shadow && !isArtifact) {
-              if (action === 'refuse_completion' || isCompletionRefusalTool) {
-                text = blocks.join('\n\n');
-              } else if (!isNonNoteAction(action, ruleId) && noteQueue.length > 0) {
-                text = noteQueue.shift();
-              }
-            }
-            return {
-              ruleId,
-              primitive: e.primitive ? String(e.primitive) : null,
-              action,
-              phase: shadow ? 'shadow' : isArtifact ? 'artifact' : 'mid_session',
-              shadow,
-              isArtifact,
-              toolName,
-              bytes: Buffer.byteLength(text, 'utf8'),
-              text,
-            };
-          });
-
-        // If extra appended notes remain, attach them to the last non-shadow, non-artifact event so byte totals stay exact.
-        if (noteQueue.length > 0) {
-          const target = [...created].reverse().find(item => !item.shadow && !item.isArtifact);
-          if (target) {
-            const extra = noteQueue.join('\n\n');
-            target.text = target.text ? `${target.text}\n\n${extra}` : extra;
-            target.bytes = Buffer.byteLength(target.text, 'utf8');
-          }
-        }
-
-        for (const item of created) {
-          pushIntervention(item);
-        }
-      } else if (isError) {
-        const blockedId = inferBlockedRuleId(firstText);
-        if (blockedId) {
-          pushIntervention({
-            ruleId: blockedId,
-            primitive: blockedId,
-            action: 'block',
-            phase: 'mid_session',
-            shadow: false,
-            isArtifact: false,
-            toolName,
-            bytes: Buffer.byteLength(firstText, 'utf8'),
-            text: firstText,
-          });
-        }
-      }
     }
   }
 
-  if (hasActivity) {
-    flushTurn();
-  }
-
+  const metrics = metricsFromJsonl(jsonl, { onEvent, onIntervention: pushIntervention });
+  if (hasActivity) flushTurn();
   return {
-    turns,
-    totalInjectedBytes,
-    startInjectedBytes,
-    midSessionInjectedBytes,
-    totalInjectedMessages,
-    startMessages,
-    midSessionMessages,
-    totalInterventions,
-    totalArtifactRecords,
-    totalShadowInterventions,
+    metrics,
+    timeline: {
+      turns,
+      totalInjectedBytes: metrics.injectedBytes,
+      startInjectedBytes: metrics.startInjectedBytes,
+      midSessionInjectedBytes: metrics.midSessionInjectedBytes,
+      totalInjectedMessages: metrics.injectedMessages,
+      startMessages: metrics.startMessages,
+      midSessionMessages: metrics.midSessionMessages,
+      totalInterventions: metrics.interventionCount,
+      totalArtifactRecords: metrics.artifactRecordCount,
+      totalShadowInterventions: sumCounterMap(metrics.wouldHaveFired),
+    },
   };
 }
 
@@ -444,61 +269,26 @@ function normalizeChecks(result, checkReport) {
   return { checks, checksPassed, checksTotal };
 }
 
-function normalizePhases(rawPhases) {
-  if (!rawPhases || typeof rawPhases !== 'object') return null;
-  const out = {};
-  for (const stage of ['build', 'review', 'repair']) {
-    const p = rawPhases[stage];
-    if (!p || typeof p !== 'object') continue;
-    const inputTokens = Number(p.inputTokens ?? 0);
-    const outputTokens = Number(p.outputTokens ?? 0);
-    const cacheReadTokens = Number(p.cacheReadTokens ?? 0);
-    const cacheWriteTokens = Number(p.cacheWriteTokens ?? 0);
-    out[stage] = {
-      wallMs: Number(p.wallMs ?? 0),
-      budgetMs: p.budgetMs != null ? Number(p.budgetMs) : null,
-      turns: Number(p.turns ?? 0),
-      toolCalls: Number(p.toolCalls ?? 0),
-      inputTokens,
-      outputTokens,
-      cacheReadTokens,
-      cacheWriteTokens,
-      cacheHitShare: p.cacheHitShare !== undefined
-        ? p.cacheHitShare
-        : computeCacheHitShare({ inputTokens, cacheReadTokens, cacheWriteTokens }),
-      costUsd: Number(p.costUsd ?? 0),
-      injectedBytes: Number(p.injectedBytes ?? 0),
-      startInjectedBytes: Number(p.startInjectedBytes ?? 0),
-      midSessionInjectedBytes: Number(p.midSessionInjectedBytes ?? 0),
-      exitCode: p.exitCode ?? null,
-      signal: p.signal ?? null,
-      timedOut: Boolean(p.timedOut),
-      exitReason: p.exitReason ?? (p.skipped ? 'skipped' : p.timedOut ? 'timeout' : 'completed'),
-      skipped: Boolean(p.skipped),
-      skippedReason: p.skippedReason ?? null,
-    };
-  }
-  return Object.keys(out).length > 0 ? out : null;
-}
-
 /**
  * Compute per-arm KPI summary stats from loaded runs.
  */
 export function computeArmSummary(runs) {
   const arms = [...new Set(runs.map(r => r.arm))].sort((a, b) => armRank(a) - armRank(b));
   return arms.map(arm => {
-    const rs = runs.filter(r => r.arm === arm);
-    const passedCount = rs.filter(r => r.pass).length;
+    const attempts = runs.filter(r => r.arm === arm);
+    const rs = attempts.filter(r => !r.infraError || r.timedOut);
+    const passedCount = rs.filter(r => r.pass && !r.timedOut).length;
     const timedOutCount = rs.filter(r => Boolean(r.timedOut)).length;
-    const infraErrorCount = rs.filter(r => Boolean(r.infraError)).length;
+    const infraErrorCount = attempts.length - rs.length;
     const totalTurns = rs.reduce((acc, r) => acc + (r.turns ?? 0), 0);
     const totalSingle = rs.reduce((acc, r) => acc + (r.singleCallTurns ?? 0), 0);
-    const totalWallMs = rs.reduce((acc, r) => acc + Number(r.wallMs ?? 0), 0);
-    const totalCostUsd = Number(rs.reduce((acc, r) => acc + Number(r.costUsd ?? 0), 0).toFixed(6));
-    const totalInputTokens = rs.reduce((acc, r) => acc + Number(r.inputTokens ?? 0), 0);
-    const totalOutputTokens = rs.reduce((acc, r) => acc + Number(r.outputTokens ?? 0), 0);
-    const totalCacheReadTokens = rs.reduce((acc, r) => acc + Number(r.cacheReadTokens ?? 0), 0);
-    const totalCacheWriteTokens = rs.reduce((acc, r) => acc + Number(r.cacheWriteTokens ?? 0), 0);
+    // All attempts incur cost, including transport errors excluded from scoring.
+    const totalWallMs = attempts.reduce((acc, r) => acc + Number(r.wallMs ?? 0), 0);
+    const totalCostUsd = Number(attempts.reduce((acc, r) => acc + Number(r.costUsd ?? 0), 0).toFixed(6));
+    const totalInputTokens = attempts.reduce((acc, r) => acc + Number(r.inputTokens ?? 0), 0);
+    const totalOutputTokens = attempts.reduce((acc, r) => acc + Number(r.outputTokens ?? 0), 0);
+    const totalCacheReadTokens = attempts.reduce((acc, r) => acc + Number(r.cacheReadTokens ?? 0), 0);
+    const totalCacheWriteTokens = attempts.reduce((acc, r) => acc + Number(r.cacheWriteTokens ?? 0), 0);
     const cacheHitShare = computeCacheHitShare({
       inputTokens: totalInputTokens,
       cacheReadTokens: totalCacheReadTokens,
@@ -571,9 +361,10 @@ export function computeArmSummary(runs) {
 
     return {
       arm,
+      attempts: attempts.length,
       runs: rs.length,
       passedCount,
-      passRatePct: rs.length ? Math.round((100 * passedCount) / rs.length) : 0,
+      passRatePct: rs.length ? Math.round((100 * passedCount) / rs.length) : null,
       timedOutCount,
       infraErrorCount,
       sumChecksPassed,
@@ -627,45 +418,20 @@ export function loadAbRunData(outDir) {
       const resultFile = join(runDir, 'result.json');
       if (!existsSync(resultFile)) continue;
 
-      const result = readOptionalJson(resultFile);
-      if (!result) continue;
+      const raw = readOptionalJson(resultFile);
+      if (!raw) continue;
 
+      const eventsPath = join(runDir, 'events.jsonl');
+      const hasEvents = existsSync(eventsPath);
+      const { timeline, metrics } = parseTimeline(hasEvents ? readFileSync(eventsPath, 'utf8') : '');
+      const result = reconcileRunMetrics(raw, hasEvents ? metrics : null);
       const checkReport = readOptionalJson(join(runDir, 'check-report.json'));
       const { checks, checksPassed, checksTotal } = normalizeChecks(result, checkReport);
       const checkLog = readOptionalText(join(runDir, 'check.log'), MAX_LOG_CHARS);
       const candidatePatch = readOptionalText(join(runDir, 'candidate.patch'), MAX_PATCH_CHARS);
-      const eventsPath = join(runDir, 'events.jsonl');
-      const hasEvents = existsSync(eventsPath);
-      const timeline = hasEvents
-        ? extractTurnTimeline(readFileSync(eventsPath, 'utf8'))
-        : {
-            turns: [],
-            totalInjectedBytes: 0,
-            startInjectedBytes: 0,
-            midSessionInjectedBytes: 0,
-            totalInjectedMessages: 0,
-            startMessages: 0,
-            midSessionMessages: 0,
-            totalInterventions: 0,
-            totalArtifactRecords: 0,
-            totalShadowInterventions: 0,
-          };
-
       const arm = normalizeArm(result.arm ?? runEntry.replace(/-\d+$/, ''));
       const repeatMatch = /-(\d+)$/.exec(runEntry);
       const repeat = Number(result.repeat ?? (repeatMatch ? repeatMatch[1] : 1));
-      let rawArtifacts = result.artifactRecords ?? null;
-      if (rawArtifacts == null && hasEvents && timeline.totalArtifactRecords > 0) {
-        const fromTl = {};
-        for (const t of timeline.turns) {
-          for (const iv of t.interventions) {
-            if (iv.isArtifact) fromTl[iv.ruleId] = (fromTl[iv.ruleId] ?? 0) + 1;
-          }
-        }
-        rawArtifacts = fromTl;
-      }
-      const split = splitActedAndArtifacts(result.acted, rawArtifacts);
-
       const inputTokens = Number(result.inputTokens ?? 0);
       const outputTokens = Number(result.outputTokens ?? 0);
       const cacheReadTokens = Number(result.cacheReadTokens ?? 0);
@@ -673,22 +439,6 @@ export function loadAbRunData(outDir) {
       const cacheHitShare = result.cacheHitShare !== undefined
         ? result.cacheHitShare
         : computeCacheHitShare({ inputTokens, cacheReadTokens, cacheWriteTokens });
-
-      const injectedBytes = hasEvents
-        ? timeline.totalInjectedBytes
-        : Number(result.injectedBytes ?? 0);
-      const startInjectedBytes = hasEvents
-        ? timeline.startInjectedBytes
-        : Number(result.startInjectedBytes ?? 0);
-      const midSessionInjectedBytes = hasEvents
-        ? timeline.midSessionInjectedBytes
-        : Number(result.midSessionInjectedBytes ?? 0);
-
-      const piExitCode = result.piExitCode ?? 0;
-      const piSignal = result.piSignal ?? null;
-      const timedOut = Boolean(result.timedOut);
-      const exitReason = result.exitReason
-        ?? (timedOut ? 'timeout' : piSignal ? 'signal_terminated' : piExitCode !== 0 ? 'nonzero_exit' : 'completed');
 
       runs.push({
         runId: `${result.task ?? taskEntry}/${runEntry}`,
@@ -705,16 +455,16 @@ export function loadAbRunData(outDir) {
         thinking: result.thinking ?? null,
         tools: result.tools ?? null,
         pass: Boolean(result.pass),
+        graderPassed: result.graderPassed ?? null,
         gradedBy: result.gradedBy ?? 'check',
         budgetMs: result.budgetMs != null ? Number(result.budgetMs) : null,
-        piExitCode,
-        piSignal,
-        timedOut,
-        exitReason,
+        piExitCode: result.piExitCode === undefined ? 0 : result.piExitCode,
+        piSignal: result.piSignal ?? null,
+        timedOut: result.timedOut,
+        exitReason: result.exitReason,
         cutoffStage: result.cutoffStage ?? null,
         cutoffReason: result.cutoffReason ?? null,
         infraError: Boolean(result.infraError),
-        infraErrorMessage: result.infraErrorMessage ?? null,
         wallMs: Number(result.wallMs ?? 0),
         turns: Number(result.turns ?? timeline.turns.length),
         singleCallTurns: Number(result.singleCallTurns ?? 0),
@@ -726,13 +476,13 @@ export function loadAbRunData(outDir) {
         cacheWriteTokens,
         cacheHitShare,
         costUsd: Number(result.costUsd ?? 0),
-        injectedBytes,
-        startInjectedBytes,
-        midSessionInjectedBytes,
-        acted: split.acted,
-        interventionCount: split.interventionCount,
-        artifactRecords: split.artifactRecords,
-        artifactRecordCount: split.artifactRecordCount,
+        injectedBytes: result.injectedBytes,
+        startInjectedBytes: result.startInjectedBytes,
+        midSessionInjectedBytes: result.midSessionInjectedBytes,
+        acted: result.acted,
+        interventionCount: result.interventionCount,
+        artifactRecords: result.artifactRecords,
+        artifactRecordCount: result.artifactRecordCount,
         wouldHaveFired: result.wouldHaveFired ?? {},
         reviewVerdict: result.reviewVerdict ?? null,
         reviewFindingsCount: Number(result.reviewFindingsCount ?? 0),
@@ -874,7 +624,7 @@ function renderScoreboardHtml(data) {
   const arms = data.summary ?? [];
   const vanilla = arms.find(a => a.arm === 'vanilla') ?? null;
   const profiled = arms.find(a => a.arm === 'profiled') ?? null;
-  const hasDelta = Boolean(vanilla && profiled);
+  const hasDelta = Boolean(vanilla?.runs && profiled?.runs);
 
   const deltaPassRate = () => {
     const diff = profiled.passRatePct - vanilla.passRatePct;
@@ -963,7 +713,7 @@ function renderScoreboardHtml(data) {
   const rows = [
     {
       label: 'Pass Rate',
-      hint: 'Runs passing all acceptance checks',
+      hint: 'Completed runs passing all acceptance checks',
       cells: arms.map(s => {
         const cls = s.passedCount === s.runs && s.runs > 0 ? 'text-pass' : s.passedCount === 0 ? 'text-fail' : '';
         return `<strong class="${cls}">${s.passedCount}/${s.runs}</strong> <span class="cell-sub">(${s.passRatePct}%)</span>`;
@@ -1014,8 +764,13 @@ function renderScoreboardHtml(data) {
     },
     {
       label: 'Median Cost',
-      hint: 'Model API spend per run (total spend & tokens below)',
-      cells: arms.map(s => `<strong>$${s.medianCostUsd.toFixed(4)}</strong> <span class="cell-sub">(Σ $${(s.totalCostUsd ?? 0).toFixed(4)} · ${escapeHtml(formatNum((s.totalInputTokens ?? 0) + (s.totalOutputTokens ?? 0) + (s.totalCacheReadTokens ?? 0) + (s.totalCacheWriteTokens ?? 0)))} tok)</span>`),
+      hint: 'Median per scored run. Totals include all attempts.',
+      includeUnscored: true,
+      cells: arms.map(s => {
+        const median = s.runs ? '$' + s.medianCostUsd.toFixed(4) : '—';
+        const tokens = s.totalInputTokens + s.totalOutputTokens + s.totalCacheReadTokens + s.totalCacheWriteTokens;
+        return `<strong>${median}</strong> <span class="cell-sub">(Σ $${s.totalCostUsd.toFixed(4)} · ${escapeHtml(formatNum(tokens))} tok)</span>`;
+      }),
       delta: hasDelta ? deltaCost() : '',
     },
     {
@@ -1036,7 +791,7 @@ function renderScoreboardHtml(data) {
     <th class="num-col">
       <div class="arm-col-head">
         <span class="pill pill-arm-${escapeHtml(s.arm)}">${escapeHtml(s.arm.toUpperCase())}</span>
-        <span class="arm-col-runs">${s.runs} run${s.runs === 1 ? '' : 's'}</span>
+        <span class="arm-col-runs">${s.runs} run${s.runs === 1 ? '' : 's'}${s.infraErrorCount ? ' · ' + s.infraErrorCount + ' infra excluded' : ''}</span>
       </div>
     </th>
   `).join('');
@@ -1047,7 +802,7 @@ function renderScoreboardHtml(data) {
         <div class="metric-name">${escapeHtml(row.label)}</div>
         <div class="metric-hint">${escapeHtml(row.hint)}</div>
       </th>
-      ${row.cells.map(c => `<td class="num-col mono-val">${c}</td>`).join('')}
+      ${row.cells.map((c, i) => `<td class="num-col mono-val">${arms[i].runs || row.includeUnscored ? c : '—'}</td>`).join('')}
       ${hasDelta ? `<td class="num-col delta-col">${row.delta}</td>` : ''}
     </tr>
   `).join('');
@@ -1297,7 +1052,7 @@ function renderRunInspectorInitialHtml(run) {
 function renderCheckMatricesHtml(data) {
   const sections = [];
   for (const taskName of data.tasks) {
-    const taskRuns = data.runs.filter(r => r.task === taskName);
+    const taskRuns = data.runs.filter(r => r.task === taskName && !r.infraError);
     const passedRuns = taskRuns.filter(r => r.pass).length;
     const checkKeys = [];
     const seen = new Set();

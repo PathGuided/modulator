@@ -199,9 +199,13 @@ npm run ab -- visualize ./modulator-ab
 npm run ab -- bundle ./modulator-ab --out ./modulator-ab/proof-bundle.zip
 ```
 
-`visualize` renders a self-contained `report.html` with an arm comparison table, per-requirement check matrix, turn timeline with injected notes, `check.log` output, and unified diffs. `bundle` packs `summary.json`, `report.html`, and each run's `result.json`, `check-report.json`, `check.log`, `candidate.patch`, and `events.jsonl` into a `.zip` archive without working trees or environment secrets. Run `node scripts/ab.mjs --help` for all CLI options.
+The harness adds `grep`, `find` and `ls` to every arm by default. Use `--tools` to specify another tool set or `--tools default` to leave each arm's defaults in place. With `--review-repair`, each build gets a fresh review and, when needed, a repair pass. Use `--review-repair-arms profiled` to limit these extra stages to the profiled arm. A single `--timeout-min` budget covers the stages of each run. Use `--interleave` to rotate task and arm order across repeats, or add `--seed` for a reproducible shuffle.
 
-Keep grading scripts outside the target repository (for example via `$AB_TASK_DIR`) so the agent cannot read or edit its grader. `scripts/ab.mjs` exports each run's working tree with `git archive HEAD` into an isolated temp directory outside `--out` and strips `GH_TOKEN` and `GITHUB_TOKEN`. When benchmarking tasks from public repositories, block outbound internet access for agent subprocesses except for the model API endpoint; otherwise models with open network access may search for or fetch upstream patches with `curl`.
+A timeout or failed stage fails the run even when the checker passes. `graderPassed` preserves the checker result. Development summaries exclude infrastructure errors from pass rates and keep all attempts in the spend, token and elapsed-time totals. See the [evaluation protocol](docs/evaluation/) for official scoring and isolation requirements.
+
+`visualize` renders a self-contained `report.html` with an arm comparison table, per-requirement checks, a turn timeline, logs and diffs. `bundle` packages the report, summary, results, check reports, logs, patches and event streams, including review and repair. It skips working trees. **Review the ZIP before sharing it.** Logs, prompts and patches can contain private data and the harness does no redaction. Run `node scripts/ab.mjs --help` for all CLI options.
+
+Keep grading scripts outside the target repository and reference them through `$AB_TASK_DIR`. The harness normally exports `git archive HEAD` to a temporary directory and removes `GH_TOKEN` and `GITHUB_TOKEN` from Pi's environment. The agent can still access files and credentials available to the host user. For untrusted tasks, isolate the agent from graders, credentials and sibling runs, and restrict outbound access to the model API endpoint.
 
 ## Development
 

@@ -16,7 +16,7 @@
 //     - Runs in a fresh clone/copy of `repo`.
 //     - If `spec` is set, passes `--modulator-role build --modulator-spec <absSpecPath>` on non-vanilla arms.
 //     - Grades via `check` command (executed in working copy with AB_TASK_DIR, AB_RUN_DIR,
-//       AB_RESULT_FILE, and AB_CHECK_REPORT set; exit 0 = pass).
+//       AB_RESULT_FILE, and AB_CHECK_REPORT set). A pass also requires successful stage completion.
 //   role: "review"
 //     - Applies optional `patch` file onto the fresh clone before running Pi.
 //     - Passes `--modulator-role review` (and `--modulator-spec <absSpecPath>` if set) on non-vanilla arms.
@@ -25,11 +25,13 @@
 import { spawn, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import {
+  closeSync,
   cpSync,
-  createWriteStream,
   existsSync,
+  lstatSync,
   mkdirSync,
   mkdtempSync,
+  openSync,
   readdirSync,
   readFileSync,
   realpathSync,
@@ -43,11 +45,14 @@ import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { deflateRawSync } from 'node:zlib';
 import {
+  classifyExitReason,
   computeCacheHitShare,
   INJECTED_BYTES_DEFINITION,
   metricsFromJsonl,
+  normalizePhases,
+  parseJsonl,
+  reconcileRunMetrics,
   splitActedAndArtifacts,
-  sumCounterMap,
   textBlocks,
 } from '../src/run-metrics.mjs';
 import { computeArmSummary, generateAbHtmlReport } from './visualize-ab.mjs';
@@ -164,6 +169,10 @@ export function validateRunOptions(values) {
     }
   }
 
+  if (new Set(arms).size !== arms.length) {
+    throw new Error('Duplicate --arms entries would overwrite run output');
+  }
+
   const reviewRepair = Boolean(values['review-repair']);
   let reviewRepairArms = [...arms];
   if (values['review-repair-arms'] !== undefined) {
@@ -178,7 +187,9 @@ export function validateRunOptions(values) {
       if (!VALID_ARMS.includes(arm)) {
         throw new Error(`Unknown arm ${JSON.stringify(arm)} in --review-repair-arms; expected one of ${VALID_ARMS.join(', ')}`);
       }
+      if (!arms.includes(arm)) throw new Error(`Arm ${arm} in --review-repair-arms is not enabled by --arms`);
     }
+    if (!reviewRepair) throw new Error('--review-repair-arms requires --review-repair');
   }
 
   const repeats = Number(values.repeats ?? 1);
@@ -189,6 +200,8 @@ export function validateRunOptions(values) {
   if (!Number.isFinite(timeoutMin) || timeoutMin < 0) {
     throw new Error(`Invalid --timeout-min ${JSON.stringify(values['timeout-min'])}; expected non-negative number (0 disables timeout)`);
   }
+  const timeoutMs = timeoutMin > 0 ? Math.max(1, Math.round(timeoutMin * 60_000)) : 0;
+  if (timeoutMs > 2_147_483_647) throw new Error('--timeout-min exceeds the supported timer range');
   const tools = normalizeToolsOption(values.tools);
   const seed = values.seed !== undefined && String(values.seed).trim() !== ''
     ? String(values.seed).trim()
@@ -208,7 +221,7 @@ export function validateRunOptions(values) {
     seed,
     thinking: values.thinking ?? null,
     outDir: resolve(values.out ?? 'modulator-ab'),
-    timeoutMs: Math.round(timeoutMin * 60_000),
+    timeoutMs,
     pi: values.pi ?? 'pi',
     reviewRepair,
     reviewRepairArms,
@@ -290,7 +303,9 @@ export function buildRunSchedule({
       if (rng) {
         roundArms = shuffleWithRng(arms, rng);
       } else if (interleave) {
-        roundArms = rotateArray(arms, repeat - 1 + taskIdx);
+        // Rotate each task's starting arm independently of its position in this round.
+        const originalIndex = (taskIdx + repeat - 1) % tasks.length;
+        roundArms = rotateArray(arms, originalIndex + repeat - 1);
       } else {
         roundArms = [...arms];
       }
@@ -341,20 +356,7 @@ export function computeStageBudget({ totalBudgetMs, elapsedMs = 0, stageCapMs = 
   };
 }
 
-export function classifyExitReason({
-  code = 0,
-  signal = null,
-  timedOut = false,
-  lastStopReason = null,
-} = {}) {
-  if (timedOut) return 'timeout';
-  if (signal === 'SIGTERM' || signal === 'SIGKILL' || code === 143 || code === 137) {
-    return 'signal_terminated';
-  }
-  if (code != null && code !== 0) return 'nonzero_exit';
-  if (lastStopReason === 'error') return 'api_error';
-  return 'completed';
-}
+export { classifyExitReason };
 
 export function mergeCounterMaps(maps) {
   const merged = {};
@@ -406,10 +408,10 @@ export function mergePhaseMetrics(phases) {
 
   const startInjectedBytes = sum('startInjectedBytes');
   const midSessionInjectedBytes = sum('midSessionInjectedBytes');
-  const explicitInjectedBytes = sum('injectedBytes');
-  const injectedBytes = explicitInjectedBytes > 0
-    ? explicitInjectedBytes
-    : startInjectedBytes + midSessionInjectedBytes;
+  const injectedBytes = valid.reduce((total, phase) => {
+    const parts = (Number(phase.startInjectedBytes) || 0) + (Number(phase.midSessionInjectedBytes) || 0);
+    return total + (Number(phase.injectedBytes) || parts);
+  }, 0);
 
   return {
     wallMs: sum('wallMs'),
@@ -477,7 +479,7 @@ function extractVerdictFromAssistantText(text) {
   }
 
   // 3. Fallback: explicit VERDICT: pass | needs-fix line.
-  const lineMatch = /(?:^|\n)\s*(?:final\s+)?verdict\s*[:=]\s*["'`]?(needs-fix|pass)["'`]?/i.exec(str);
+  const lineMatch = [...str.matchAll(/^[ \t]*(?:final[ \t]+)?verdict[ \t]*[:=][ \t]*["'`]?(needs-fix|pass)["'`]?[ \t]*[.!]?[ \t]*$/gim)].at(-1);
   if (lineMatch) {
     return {
       verdict: lineMatch[1].toLowerCase(),
@@ -488,82 +490,58 @@ function extractVerdictFromAssistantText(text) {
   return null;
 }
 
-export function extractReviewFindingsForRepair(jsonlText) {
+export function extractReviewFindingsForRepair(jsonlText, { arm } = {}) {
   let latestToolVerdict = null;
-  const assistantTexts = [];
-
-  for (const rawLine of String(jsonlText ?? '').split(/\r?\n/)) {
-    const line = rawLine.trim();
-    if (!line) continue;
-    let ev;
-    try {
-      ev = JSON.parse(line);
-    } catch {
-      continue;
+  let finalText = '';
+  for (const ev of parseJsonl(jsonlText)) {
+    const msg = ev?.type === 'message_end' ? ev.message : null;
+    if (msg?.role === 'assistant') {
+      // Only the final answer can supply a text verdict. Ignore intermediate tool calls.
+      finalText = msg.stopReason === 'toolUse' || msg.stopReason === 'error'
+        ? '' : textBlocks(msg.content).join('\n').trim();
     }
-    if (ev.type === 'tool_execution_end' && ev.toolName === 'modulator_complete_review' && !ev.isError) {
-      const details = ev.result?.details;
-      if (details && typeof details === 'object' && details.verdict) {
-        latestToolVerdict = details;
-      }
-    } else if (
-      ev.type === 'message_end'
-      && ev.message?.role === 'toolResult'
-      && ev.message.toolName === 'modulator_complete_review'
-      && !ev.message.isError
-    ) {
-      const details = ev.message.details;
-      if (details && typeof details === 'object' && details.verdict) {
-        latestToolVerdict = details;
-      }
-    } else if (ev.type === 'message_end' && ev.message?.role === 'assistant') {
-      const text = textBlocks(ev.message.content).join('\n').trim();
-      if (text) assistantTexts.push(text);
-    }
+    const tool = ev?.type === 'tool_execution_end' ? ev : msg?.role === 'toolResult' ? msg : null;
+    if (tool?.toolName !== 'modulator_complete_review' || tool.isError) continue;
+    const details = tool.result?.details ?? tool.details;
+    if (details?.ok === false || (arm && details?.ok !== true)) continue;
+    const parsed = parseJsonVerdictObject(details);
+    if (parsed) latestToolVerdict = { ...details, ...parsed };
   }
 
-  if (latestToolVerdict) return latestToolVerdict;
-
-  // Fallback for vanilla / non-modulator review arms that report structured JSON verdict in text.
-  for (let i = assistantTexts.length - 1; i >= 0; i -= 1) {
-    const parsed = extractVerdictFromAssistantText(assistantTexts[i]);
-    if (parsed) return parsed;
-  }
-  return null;
+  if (arm === 'vanilla') return extractVerdictFromAssistantText(finalText);
+  if (arm) return latestToolVerdict;
+  return latestToolVerdict ?? extractVerdictFromAssistantText(finalText);
 }
 
 export function hasActionableProductionFinding(reviewPayload) {
-  const actionableFindings = Array.isArray(reviewPayload?.findings)
-    ? reviewPayload.findings.filter(f => f && f.actionable !== false)
-    : [];
-  return actionableFindings.length === 0
-    || actionableFindings.some(f => {
-      const p = String(f.file ?? f.path ?? '').trim();
-      if (!p) return true;
-      return !/(?:^|\/)(?:test|tests|__tests__|spec|docs?)\/|(?:\.test\.|\.spec\.|_test\.|\.md$|\.out$)/i.test(p);
-    });
+  const findings = reviewPayload?.findings;
+  // A summary-only needs-fix verdict can still describe an actionable defect.
+  if (!Array.isArray(findings) || !findings.length) return true;
+  return findings.some(f => {
+    if (!f || f.actionable === false) return false;
+    const p = String(f.file ?? f.path ?? '').trim().replaceAll('\\', '/');
+    return !/(?:^|\/)(?:test|tests|__tests__|spec|docs?)\/|(?:\.test\.|\.spec\.|_test\.|\.md$|\.out$)/i.test(p);
+  });
 }
 
-export function buildReviewPrompt({ arm, baseSha, specPath = null, diffStatText = '' }) {
+const VANILLA_VERDICT_INSTRUCTION =
+  'End your final response with a fenced ```json block of the exact shape ' +
+  '`{"verdict":"pass"|"needs-fix","summary":"...","findings":[{"severity":"HIGH"|"MED"|"LOW","file":"path","summary":"...","actionable":true}]}`.';
+
+export function buildReviewPrompt({ arm, baseSha, specPath = null, taskPrompt = '', diffStatText = '' }) {
   const normalizedArm = normalizeArmName(arm);
   const seamContextBlock = diffStatText
     ? `\n\nChanged files summary (\`git diff --stat ${baseSha}\`):\n\`\`\`\n${diffStatText.slice(0, 3000)}\n\`\`\``
     : '';
-  const specLabel = specPath ? 'attached spec.md' : 'spec.md';
-
-  if (normalizedArm === 'vanilla') {
-    return (
-      `Perform a fresh-context code review of all changes since ${baseSha} (\`git diff ${baseSha}\` and any untracked files) against the specification (${specLabel}). ` +
-      'Inspect callers/producers outside the diff, run independent live verification probes against untested edge/fault clauses, and end your final response with a fenced ```json block of the exact shape ' +
-      '`{"verdict":"pass"|"needs-fix","summary":"...","findings":[{"severity":"HIGH"|"MED"|"LOW","file":"path","summary":"...","actionable":true}]}`.' +
-      seamContextBlock
-    );
-  }
-
+  const target = specPath ? 'the specification at ' + specPath : 'the original task';
+  const taskContext = !specPath && taskPrompt ? '\n\nOriginal task:\n' + taskPrompt : '';
+  const verdict = normalizedArm === 'vanilla'
+    ? VANILLA_VERDICT_INSTRUCTION
+    : 'Submit your verdict via modulator_complete_review.';
   return (
-    `Perform a fresh-context code review of all changes since ${baseSha} (\`git diff ${baseSha}\` and any untracked files) against the specification (${specLabel}). ` +
-    'Inspect callers/producers outside the diff, run independent live verification probes against untested edge/fault clauses, and submit your verdict via modulator_complete_review.' +
-    seamContextBlock
+    `Perform a fresh-context code review of all changes since ${baseSha} (\`git diff ${baseSha}\` and any untracked files) against ${target}. ` +
+    'Inspect callers/producers outside the diff and run independent live verification probes against untested edge/fault clauses. ' +
+    verdict + taskContext + seamContextBlock
   );
 }
 
@@ -629,6 +607,8 @@ export function buildArmPiInvocation({
       args.push('--modulator-role', 'build');
     }
 
+    // Keep the CLI tool selection intact when the extension activates its contract tools.
+    if (toolsFlag) env.PI_MODULATOR_PRESERVE_TOOLS = '1';
     if (normalizedArm === 'shadow') {
       env.MODULATOR_SHADOW = '1';
     }
@@ -641,50 +621,72 @@ export function buildArmPiInvocation({
 }
 
 function runPi({ pi, cwd, args, env, outFile, timeoutMs }) {
-  return new Promise(resolvePromise => {
-    const started = Date.now();
-    const childEnv = { ...process.env, ...env, GIT_TERMINAL_PROMPT: '0' };
-    delete childEnv.GH_TOKEN;
-    delete childEnv.GITHUB_TOKEN;
-    const child = spawn(pi, args, {
-      cwd,
-      env: childEnv,
-      stdio: ['ignore', 'pipe', 'pipe'],
-    });
-    const out = createWriteStream(outFile);
+  const childEnv = { ...process.env, GIT_TERMINAL_PROMPT: '0' };
+  for (const name of [
+    'GH_TOKEN', 'GITHUB_TOKEN', 'MODULATOR_SHADOW', 'PI_MODULATOR_OFF',
+    'PI_MODULATOR_SPEC', 'PI_MODULATOR_PRESERVE_TOOLS',
+  ]) delete childEnv[name];
+  Object.assign(childEnv, env);
+
+  // Write stdout directly to disk. A descendant holding a pipe open must not
+  // keep the harness waiting after Pi exits.
+  const group = process.platform !== 'win32';
+  const started = performance.now();
+  const fd = openSync(outFile, 'w');
+  let child;
+  try {
+    child = spawn(pi, args, { cwd, env: childEnv, detached: group, stdio: ['ignore', fd, 'pipe'] });
+  } finally {
+    closeSync(fd);
+  }
+
+  return new Promise((resolvePromise, reject) => {
     let stderr = '';
     let timedOut = false;
-    let killTimer = null;
-
-    child.stdout.pipe(out);
     child.stderr.on('data', d => {
       stderr = (stderr + d).slice(-4000);
     });
-    const timer = timeoutMs > 0
-      ? setTimeout(() => {
-          timedOut = true;
-          child.kill('SIGTERM');
-          killTimer = setTimeout(() => {
-            try {
-              child.kill('SIGKILL');
-            } catch {
-              // Child already exited.
-            }
-          }, 5000);
-          killTimer.unref?.();
-        }, timeoutMs)
-      : null;
+    function terminate() {
+      // A hard deadline applies to the tool subprocesses as well as Pi.
+      if (group && child.pid) {
+        try {
+          process.kill(-child.pid, 'SIGKILL');
+          return;
+        } catch {
+          // The group may already have exited.
+        }
+      }
+      child.kill('SIGKILL');
+    }
 
-    child.on('close', (code, signal) => {
-      if (timer) clearTimeout(timer);
-      if (killTimer) clearTimeout(killTimer);
-      out.end(() => resolvePromise({
-        code,
-        signal,
-        timedOut,
-        stderr,
-        wallMs: Date.now() - started,
-      }));
+    const timer = timeoutMs > 0 ? setTimeout(() => {
+      timedOut = true;
+      terminate();
+    }, Math.max(1, timeoutMs - (performance.now() - started))) : null;
+
+    // Pi runs in a separate process group. Forward cancellation instead of
+    // leaving it running when the operator interrupts the harness.
+    let cancelled = false;
+    function cancel() {
+      cancelled = true;
+      terminate();
+    }
+    process.once('SIGINT', cancel);
+    process.once('SIGTERM', cancel);
+    function cleanup() {
+      clearTimeout(timer);
+      process.off('SIGINT', cancel);
+      process.off('SIGTERM', cancel);
+      child.stderr.destroy();
+    }
+    child.once('error', error => {
+      cleanup();
+      reject(error);
+    });
+    child.once('exit', (code, signal) => {
+      cleanup();
+      if (cancelled) return reject(new Error('A/B run cancelled'));
+      resolvePromise({ code, signal, timedOut, stderr, wallMs: Math.round(performance.now() - started) });
     });
   });
 }
@@ -705,7 +707,7 @@ function copyRepository(repo, work) {
         input: archive.stdout,
         encoding: 'utf8',
       });
-      if (untar.status !== 0) fail(`tar extract failed for ${repo}: ${untar.stderr}`);
+      if (untar.status !== 0) throw new Error(`tar extract failed for ${repo}: ${untar.stderr}`);
     } else {
       cpSync(repo, work, {
         recursive: true,
@@ -725,13 +727,13 @@ function copyRepository(repo, work) {
     '-c', 'user.email=modulator-ab@example.invalid',
     'commit', '--quiet', '-m', 'task start',
   );
-  if (commit.status !== 0) fail(`could not commit copy of ${repo}: ${commit.stderr}`);
+  if (commit.status !== 0) throw new Error(`could not commit copy of ${repo}: ${commit.stderr}`);
 }
 
 function applyReviewPatch(work, patchPath) {
   const apply = spawnSync('git', ['apply', '--whitespace=nowarn', patchPath], { cwd: work, encoding: 'utf8' });
   if (apply.status !== 0) {
-    fail(`git apply failed for patch ${patchPath}: ${apply.stderr || apply.stdout}`);
+    throw new Error(`git apply failed for patch ${patchPath}: ${apply.stderr || apply.stdout}`);
   }
 }
 
@@ -883,6 +885,9 @@ function validateTask(task, tasksDir, defaultRole, defaultSpec) {
   for (const key of ['name', 'repo', 'prompt']) {
     if (!task[key]) throw new Error(`Task ${JSON.stringify(task.name ?? task)} is missing "${key}"`);
   }
+  if (typeof task.name !== 'string' || !task.name.trim() || /[/\\\0]/.test(task.name) || ['.', '..'].includes(task.name)) {
+    throw new Error('Task name must be a single directory name: ' + JSON.stringify(task.name));
+  }
   if (role === 'build' && !task.check) {
     throw new Error(`Build task ${JSON.stringify(task.name)} is missing "check"`);
   }
@@ -905,69 +910,6 @@ function validateTask(task, tasksDir, defaultRole, defaultSpec) {
   };
 }
 
-const median = xs => {
-  if (!xs.length) return 0;
-  const s = [...xs].sort((a, b) => a - b);
-  return s.length % 2 ? s[(s.length - 1) / 2] : (s[s.length / 2 - 1] + s[s.length / 2]) / 2;
-};
-
-function reconcileResultWithEvents(result, runDir) {
-  const normalized = { ...result };
-
-  // Reconcile injected bytes and action-vs-artifact counts from events.jsonl when available
-  // so summary.json never reports 0 injected bytes while the timeline recorded injections.
-  const eventsPath = join(runDir, 'events.jsonl');
-  if (existsSync(eventsPath)) {
-    const parsedEvents = metricsFromJsonl(readFileSync(eventsPath, 'utf8'));
-    if (normalized.injectedBytes == null || (normalized.injectedBytes === 0 && parsedEvents.injectedBytes > 0)) {
-      normalized.injectedBytes = parsedEvents.injectedBytes;
-      normalized.startInjectedBytes = parsedEvents.startInjectedBytes;
-      normalized.midSessionInjectedBytes = parsedEvents.midSessionInjectedBytes;
-      normalized.injectedMessages = parsedEvents.injectedMessages;
-      normalized.startMessages = parsedEvents.startMessages;
-      normalized.midSessionMessages = parsedEvents.midSessionMessages;
-    } else {
-      if (normalized.startInjectedBytes == null) normalized.startInjectedBytes = parsedEvents.startInjectedBytes;
-      if (normalized.midSessionInjectedBytes == null) normalized.midSessionInjectedBytes = parsedEvents.midSessionInjectedBytes;
-      if (normalized.injectedMessages == null) normalized.injectedMessages = parsedEvents.injectedMessages;
-      if (normalized.startMessages == null) normalized.startMessages = parsedEvents.startMessages;
-      if (normalized.midSessionMessages == null) normalized.midSessionMessages = parsedEvents.midSessionMessages;
-    }
-    if (normalized.artifactRecords == null && parsedEvents.artifactRecordCount > 0) {
-      normalized.artifactRecords = parsedEvents.artifactRecords;
-    }
-  }
-
-  const split = splitActedAndArtifacts(normalized.acted, normalized.artifactRecords);
-  normalized.acted = split.acted;
-  normalized.interventionCount = split.interventionCount;
-  normalized.artifactRecords = split.artifactRecords;
-  normalized.artifactRecordCount = split.artifactRecordCount;
-
-  normalized.injectedBytes = Number(normalized.injectedBytes ?? 0);
-  normalized.startInjectedBytes = Number(normalized.startInjectedBytes ?? 0);
-  normalized.midSessionInjectedBytes = Number(normalized.midSessionInjectedBytes ?? 0);
-  normalized.injectedMessages = Number(normalized.injectedMessages ?? 0);
-  normalized.startMessages = Number(normalized.startMessages ?? 0);
-  normalized.midSessionMessages = Number(normalized.midSessionMessages ?? 0);
-
-  if (normalized.cacheHitShare === undefined) {
-    normalized.cacheHitShare = computeCacheHitShare(normalized);
-  }
-  if (normalized.timedOut === undefined) {
-    normalized.timedOut = false;
-  }
-  if (normalized.exitReason === undefined) {
-    normalized.exitReason = classifyExitReason({
-      code: normalized.piExitCode ?? 0,
-      signal: normalized.piSignal ?? null,
-      timedOut: Boolean(normalized.timedOut),
-      lastStopReason: normalized.lastStopReason ?? null,
-    });
-  }
-  return normalized;
-}
-
 export function collectResults(outDir) {
   const results = [];
   if (!existsSync(outDir)) return results;
@@ -980,7 +922,10 @@ export function collectResults(outDir) {
       const file = join(runDir, 'result.json');
       if (existsSync(file)) {
         const raw = JSON.parse(readFileSync(file, 'utf8'));
-        const result = reconcileResultWithEvents(raw, runDir);
+        const log = join(runDir, 'events.jsonl');
+        const events = existsSync(log) ? metricsFromJsonl(readFileSync(log, 'utf8')) : null;
+        const result = reconcileRunMetrics(raw, events);
+        result.arm = normalizeArmName(result.arm ?? runEntry.replace(/-\d+$/, ''));
         // Backfill check-report.json if present on disk and not yet embedded in result.json
         if (result.checksTotal == null) {
           const report = readCheckReport(join(runDir, 'check-report.json'));
@@ -997,68 +942,29 @@ export function collectResults(outDir) {
   return results;
 }
 
+function formatCounters(map) {
+  return Object.entries(map).sort().map(([id, n]) => id + '×' + n).join(' ') || '—';
+}
+
 export function summarizeResults(results) {
-  const armOrder = a => {
-    const idx = VALID_ARMS.indexOf(normalizeArmName(a));
-    return idx === -1 ? 99 : idx;
-  };
-  const arms = [...new Set(results.map(r => r.arm))].sort((a, b) => armOrder(a) - armOrder(b));
-  return arms.map(arm => {
-    const rs = results.filter(r => r.arm === arm);
-    const validRs = rs.filter(r => !r.infraError);
-    const infraCount = rs.length - validRs.length;
-    const timedOutCount = validRs.filter(r => Boolean(r.timedOut)).length;
-    const acted = {};
-    const artifactRecords = {};
-    const shadow = {};
-    let totalInjectedBytes = 0;
-    let totalInputTokens = 0;
-    let totalCacheReadTokens = 0;
-    let totalCacheWriteTokens = 0;
-
-    for (const r of validRs) {
-      const split = splitActedAndArtifacts(r.acted, r.artifactRecords);
-      for (const [id, n] of Object.entries(split.acted)) acted[id] = (acted[id] ?? 0) + n;
-      for (const [id, n] of Object.entries(split.artifactRecords)) {
-        artifactRecords[id] = (artifactRecords[id] ?? 0) + n;
-      }
-      for (const [id, n] of Object.entries(r.wouldHaveFired ?? {})) shadow[id] = (shadow[id] ?? 0) + n;
-      totalInjectedBytes += Number(r.injectedBytes ?? r.timeline?.totalInjectedBytes ?? 0);
-      totalInputTokens += Number(r.inputTokens ?? 0);
-      totalCacheReadTokens += Number(r.cacheReadTokens ?? 0);
-      totalCacheWriteTokens += Number(r.cacheWriteTokens ?? 0);
-    }
-
-    const totalTurns = validRs.reduce((a, r) => a + (r.turns ?? 0), 0);
-    const totalSingle = validRs.reduce((a, r) => a + (r.singleCallTurns ?? 0), 0);
-    const withChecks = validRs.filter(r => Number(r.checksTotal ?? 0) > 0);
-    const checksPassedSum = withChecks.reduce((a, r) => a + Number(r.checksPassed ?? 0), 0);
-    const checksTotalSum = withChecks.reduce((a, r) => a + Number(r.checksTotal ?? 0), 0);
-    const cacheHitShare = computeCacheHitShare({
-      inputTokens: totalInputTokens,
-      cacheReadTokens: totalCacheReadTokens,
-      cacheWriteTokens: totalCacheWriteTokens,
-    });
-
-    return {
-      arm,
-      runs: validRs.length,
-      passed: infraCount > 0
-        ? `${validRs.filter(r => r.pass).length}/${validRs.length} (+${infraCount} infra)`
-        : `${validRs.filter(r => r.pass).length}/${validRs.length}`,
-      timeouts: timedOutCount,
-      checks: checksTotalSum > 0 ? `${checksPassedSum}/${checksTotalSum}` : '—',
-      'median wall s': (median(validRs.map(r => r.wallMs ?? 0)) / 1000).toFixed(0),
-      'median turns': median(validRs.map(r => r.turns ?? 0)),
-      'single-call turns': `${Math.round((100 * totalSingle) / Math.max(1, totalTurns))}%`,
-      'cache hit': cacheHitShare == null ? '—' : `${(cacheHitShare * 100).toFixed(1)}%`,
-      'median cost $': median(validRs.map(r => r.costUsd ?? 0)).toFixed(4),
-      'injected B': totalInjectedBytes,
-      acted: Object.entries(acted).sort().map(([id, n]) => `${id}×${n}`).join(' ') || '—',
-      artifacts: Object.entries(artifactRecords).sort().map(([id, n]) => `${id}×${n}`).join(' ') || '—',
-      'would have fired': Object.entries(shadow).sort().map(([id, n]) => `${id}×${n}`).join(' ') || '—',
-    };
-  });
+  return computeArmSummary(results).map(s => ({
+    arm: s.arm,
+    runs: s.runs,
+    passed: s.passedCount + '/' + s.runs + (s.infraErrorCount ? ' (+' + s.infraErrorCount + ' infra)' : ''),
+    timeouts: s.timedOutCount,
+    checks: s.sumChecksTotal ? s.sumChecksPassed + '/' + s.sumChecksTotal : '—',
+    'median wall s': s.runs ? (s.medianWallMs / 1000).toFixed(0) : '—',
+    'median turns': s.runs ? s.medianTurns : '—',
+    'single-call turns': s.runs ? s.singleCallPct + '%' : '—',
+    'cache hit': s.cacheHitShare == null ? '—' : (s.cacheHitShare * 100).toFixed(1) + '%',
+    'median cost $': s.runs ? s.medianCostUsd.toFixed(4) : '—',
+    'total cost $': s.totalCostUsd.toFixed(4),
+    tokens: s.totalInputTokens + s.totalOutputTokens + s.totalCacheReadTokens + s.totalCacheWriteTokens,
+    'injected B': s.totalInjectedBytes,
+    acted: formatCounters(s.acted),
+    artifacts: formatCounters(s.artifactRecords),
+    'would have fired': formatCounters(s.wouldHaveFired),
+  }));
 }
 
 export function printSummary(outDir) {
@@ -1182,7 +1088,7 @@ export function createZipArchive(baseDir, relFiles, outZipPath, { preferNode = f
 }
 
 /**
- * Build a portable, secret-free summary object for `summary.json`,
+ * Build a summary object for `summary.json`,
  * reconciling timeline injection bytes, artifact records vs intervention actions,
  * cache hit share, token counts, spend, per-stage elapsed times, and cutoff/timeout status.
  */
@@ -1216,6 +1122,7 @@ export function buildSummaryData(outDir) {
         thinking: r.thinking ?? null,
         tools: r.tools ?? null,
         pass: Boolean(r.pass),
+        graderPassed: r.graderPassed ?? null,
         gradedBy: r.gradedBy ?? 'check',
         checksPassed: r.checksPassed ?? null,
         checksTotal: r.checksTotal ?? null,
@@ -1225,10 +1132,9 @@ export function buildSummaryData(outDir) {
         exitReason: r.exitReason ?? 'completed',
         cutoffStage: r.cutoffStage ?? null,
         cutoffReason: r.cutoffReason ?? null,
-        piExitCode: r.piExitCode ?? 0,
+        piExitCode: r.piExitCode === undefined ? 0 : r.piExitCode,
         piSignal: r.piSignal ?? null,
         infraError: Boolean(r.infraError),
-        infraErrorMessage: r.infraErrorMessage ?? null,
         turns: r.turns ?? 0,
         singleCallTurns: r.singleCallTurns ?? 0,
         toolCalls: r.toolCalls ?? 0,
@@ -1255,15 +1161,14 @@ export function buildSummaryData(outDir) {
         buildCompleted: Boolean(r.buildCompleted),
         reviewVerdict: r.reviewVerdict ?? null,
         reviewFindingsCount: Number(r.reviewFindingsCount ?? 0),
-        ...(r.phases ? { phases: r.phases } : {}),
+        ...(r.phases ? { phases: normalizePhases(r.phases) } : {}),
       };
     }),
   };
 }
 
 /**
- * Generate `summary.json`, `report.html`, and a clean portable `.zip` proof bundle
- * excluding any `work/` checkouts or environment secrets.
+ * Bundle selected run artifacts without working trees. Logs and patches are unredacted.
  */
 export function createProofBundle(outDir, zipPath = join(resolve(outDir), 'proof-bundle.zip'), options = {}) {
   const absOutDir = resolve(outDir);
@@ -1335,6 +1240,131 @@ function skippedStage(reason, budgetMs = 0) {
   };
 }
 
+function validateTaskOutput(outDir, name) {
+  const taskDir = join(outDir, name);
+  const info = lstatSync(taskDir, { throwIfNoEntry: false });
+  if (info && !info.isDirectory()) {
+    throw new Error('Expected a real directory for task output: ' + taskDir);
+  }
+}
+
+async function runStages({ opts, task, arm, work, dir, baseSha, specPath }) {
+  const totalBudgetMs = opts.timeoutMs;
+  const phases = {};
+  const logs = [];
+  let lastRun = { code: null, signal: null };
+  let reviewPayload;
+  let cutoffStage = null;
+  let cutoffReason = null;
+  let exitReason = 'completed';
+  let stderr = '';
+  const started = performance.now();
+  const elapsed = () => Math.round(performance.now() - started);
+  const remaining = () => computeStageBudget({ totalBudgetMs, elapsedMs: elapsed() });
+
+  function exhaustBudget(stage) {
+    phases[stage] = skippedStage('budget_exhausted');
+    cutoffStage = stage;
+    cutoffReason = 'budget_exhausted';
+    exitReason = 'timeout';
+  }
+
+  async function execute(stage, prompt) {
+    const primary = stage === task.role;
+    const role = stage === 'review' ? 'review' : 'build';
+    if (arm === 'vanilla' && specPath && (primary || stage === 'repair')) {
+      prompt += '\n\nRead the specification at ' + specPath + '.';
+    }
+    if (primary && role === 'review' && arm === 'vanilla' && task.expected_verdict) {
+      prompt += '\n\n' + VANILLA_VERDICT_INSTRUCTION;
+    }
+    const { args, env } = buildArmPiInvocation({
+      arm, role, prompt, specPath,
+      model: opts.model, profile: opts.profile, sha256: opts.sha256,
+      thinking: opts.thinking, tools: opts.tools,
+    });
+    const outFile = join(dir, primary ? 'events.jsonl' : stage + '-events.jsonl');
+    const budget = remaining();
+    if (!budget.allowed) return exhaustBudget(stage);
+
+    lastRun = await runPi({ pi: opts.pi, cwd: work, args, env, outFile, timeoutMs: budget.timeoutMs });
+    if (lastRun.stderr) stderr = (stderr + '\n[' + stage + '] ' + lastRun.stderr).slice(-4000);
+    const log = readFileSync(outFile, 'utf8');
+    logs.push(log.trimEnd());
+    const metrics = metricsFromJsonl(log);
+    exitReason = classifyExitReason({ ...lastRun, lastStopReason: metrics.lastStopReason });
+    if (role === 'review') {
+      reviewPayload = extractReviewFindingsForRepair(log, { arm });
+      metrics.reviewVerdict = reviewPayload?.verdict ?? null;
+      metrics.reviewFindingsCount = reviewPayload?.findings.length ?? 0;
+      if (!reviewPayload && exitReason === 'completed' && (!primary || task.expected_verdict)) {
+        exitReason = 'missing_verdict';
+      }
+    }
+    if (exitReason !== 'completed') {
+      cutoffStage = stage;
+      cutoffReason = exitReason;
+    }
+    phases[stage] = {
+      ...metrics,
+      wallMs: lastRun.wallMs,
+      budgetMs: budget.timeoutMs,
+      exitCode: lastRun.code,
+      signal: lastRun.signal,
+      timedOut: lastRun.timedOut,
+      exitReason,
+      skipped: false,
+      skippedReason: null,
+    };
+  }
+
+  await execute(task.role, task.prompt);
+  if (opts.reviewRepair && task.role === 'build' && opts.reviewRepairArms.includes(arm)) {
+    let diffStatText = '';
+    if (exitReason !== 'completed') {
+      phases.review = skippedStage(exitReason === 'timeout' ? 'budget_exhausted' : 'build_failed');
+    } else {
+      const budget = remaining();
+      if (!budget.allowed) {
+        exhaustBudget('review');
+      } else {
+        const diff = spawnSync('git', ['diff', '--stat', baseSha], {
+          cwd: work, encoding: 'utf8', timeout: budget.timeoutMs, killSignal: 'SIGKILL',
+        });
+        if (diff.error?.code === 'ETIMEDOUT') {
+          exhaustBudget('review');
+        } else {
+          if (diff.status === 0) diffStatText = diff.stdout.trim();
+          await execute('review', buildReviewPrompt({ arm, baseSha, specPath, taskPrompt: task.prompt, diffStatText }));
+        }
+      }
+    }
+
+    if (exitReason !== 'completed') {
+      phases.repair = skippedStage(phases.review.skippedReason ??
+        (exitReason === 'timeout' ? 'budget_exhausted' : 'review_failed'));
+    } else if (reviewPayload.verdict === 'pass') {
+      phases.repair = skippedStage('review_passed');
+    } else if (!hasActionableProductionFinding(reviewPayload)) {
+      phases.repair = skippedStage('no_actionable_findings');
+    } else {
+      await execute('repair', buildRepairPrompt({ arm, reviewPayload, baseSha, diffStatText }));
+    }
+  }
+
+  const metrics = mergePhaseMetrics(Object.values(phases));
+  // Include work between Pi launches in the wall clock, excluding grading and bundling.
+  metrics.wallMs = elapsed();
+  if (logs.length > 1) {
+    writeFileSync(join(dir, 'events.jsonl'), logs.filter(Boolean).join('\n') + '\n', 'utf8');
+  }
+  const timedOut = exitReason === 'timeout';
+  return {
+    metrics, phases, lastRun, stderr, timedOut, exitReason, cutoffStage, cutoffReason,
+    infra: detectInfraError(metrics, { ...lastRun, timedOut }),
+  };
+}
+
 async function runAb(values) {
   let opts;
   try {
@@ -1351,6 +1381,13 @@ async function runAb(values) {
   let tasks;
   try {
     tasks = parsed.tasks.map(t => validateTask(t, tasksDir, opts.defaultRole, opts.defaultSpec));
+    const names = new Set();
+    for (const { name } of tasks) {
+      const key = name.normalize('NFC').toLowerCase();
+      if (names.has(key)) throw new Error('Duplicate task name would overwrite run output: ' + name);
+      names.add(key);
+      validateTaskOutput(opts.outDir, name);
+    }
   } catch (err) {
     fail(err.message);
   }
@@ -1364,329 +1401,104 @@ async function runAb(values) {
   });
 
   for (const entry of schedule) {
-    const { sequenceIndex, repeat: n, task, arm } = entry;
+    const { repeat: n, task, arm } = entry;
     const dir = join(opts.outDir, task.name, `${arm}-${n}`);
+    validateTaskOutput(opts.outDir, task.name);
     rmSync(dir, { recursive: true, force: true });
     mkdirSync(dir, { recursive: true });
-    // Isolate working copy in a fresh temp dir outside outDir so sibling arms/repeats
-    // and prior check logs or candidate patches are never reachable via relative paths.
+    // Keep the working copy separate from sibling outputs by default. This is not a sandbox.
     const isolatedParent = opts.keep ? dir : mkdtempSync(join(realpathSync(tmpdir()), 'modulator-ab-work-'));
     const work = join(isolatedParent, 'work');
-    copyRepository(task.repo, work);
-    if (task.role === 'review' && task.patch) {
-      applyReviewPatch(work, task.patch);
+    try {
+      await runEntry({ opts, entry, work, dir, tasksDir, scheduleLength: schedule.length });
+    } finally {
+      if (!opts.keep) rmSync(isolatedParent, { recursive: true, force: true });
     }
-    const baseSha = getHeadSha(work);
-
-    const specPath = resolveTaskSpec(task.spec, tasksDir, work);
-    const { args, env } = buildArmPiInvocation({
-      arm,
-      model: opts.model,
-      profile: opts.profile,
-      sha256: opts.sha256,
-      thinking: opts.thinking,
-      tools: opts.tools,
-      role: task.role,
-      specPath,
-      prompt: task.prompt,
-    });
-
-    process.stdout.write(`[${sequenceIndex}/${schedule.length}] ${task.name} [${task.role}] · ${arm} · run ${n}: `);
-    const eventsFile = join(dir, 'events.jsonl');
-    const totalBudgetMs = opts.timeoutMs;
-    const primaryBudget = computeStageBudget({ totalBudgetMs, elapsedMs: 0 });
-    const piRun = await runPi({
-      pi: opts.pi,
-      cwd: work,
-      args,
-      env,
-      outFile: eventsFile,
-      timeoutMs: primaryBudget.timeoutMs,
-    });
-
-    const buildEventsText = readFileSync(eventsFile, 'utf8');
-    const buildMetrics = metricsFromJsonl(buildEventsText);
-    const primaryStageName = task.role === 'review' ? 'review' : 'build';
-    const primaryExitReason = classifyExitReason({
-      code: piRun.code,
-      signal: piRun.signal,
-      timedOut: piRun.timedOut,
-      lastStopReason: buildMetrics.lastStopReason,
-    });
-    const buildPhase = {
-      ...buildMetrics,
-      wallMs: piRun.wallMs,
-      budgetMs: primaryBudget.timeoutMs,
-      exitCode: piRun.code,
-      signal: piRun.signal,
-      timedOut: piRun.timedOut,
-      exitReason: primaryExitReason,
-      skipped: false,
-      skippedReason: null,
-    };
-
-    let elapsedMs = piRun.wallMs;
-    let combinedMetrics = { ...buildMetrics, wallMs: piRun.wallMs };
-    let phases = { [primaryStageName]: buildPhase };
-    let lastExecutedRun = piRun;
-    let timedOut = Boolean(piRun.timedOut);
-    let cutoffStage = piRun.timedOut ? primaryStageName : null;
-    let cutoffReason = piRun.timedOut ? 'timeout' : (primaryExitReason !== 'completed' ? primaryExitReason : null);
-    let exitReason = primaryExitReason;
-    let stderrCombined = piRun.stderr;
-
-    const runReviewRepair = opts.reviewRepair
-      && task.role === 'build'
-      && opts.reviewRepairArms.includes(arm);
-
-    if (runReviewRepair) {
-      let reviewPhase;
-      let repairPhase = null;
-      let reviewEventsText = '';
-      let repairEventsText = '';
-
-      if (piRun.timedOut || piRun.code !== 0) {
-        const skipWhy = piRun.timedOut ? 'budget_exhausted' : 'build_failed';
-        reviewPhase = skippedStage(skipWhy, 0);
-        repairPhase = skippedStage(skipWhy, 0);
-      } else {
-        const reviewBudget = computeStageBudget({ totalBudgetMs, elapsedMs });
-        if (!reviewBudget.allowed) {
-          reviewPhase = skippedStage('budget_exhausted', 0);
-          repairPhase = skippedStage('budget_exhausted', 0);
-          timedOut = true;
-          cutoffStage = cutoffStage ?? 'review';
-          cutoffReason = cutoffReason ?? 'budget_exhausted';
-          exitReason = 'timeout';
-        } else {
-          const reviewEventsFile = join(dir, 'review-events.jsonl');
-          const diffStatRes = spawnSync('git', ['diff', '--stat', baseSha], { cwd: work, encoding: 'utf8' });
-          const diffStatText = diffStatRes.status === 0 ? diffStatRes.stdout.trim() : '';
-          const reviewPrompt = buildReviewPrompt({ arm, baseSha, specPath, diffStatText });
-          const reviewInv = buildArmPiInvocation({
-            arm,
-            model: opts.model,
-            profile: opts.profile,
-            sha256: opts.sha256,
-            thinking: opts.thinking,
-            tools: opts.tools,
-            role: 'review',
-            specPath,
-            prompt: reviewPrompt,
-          });
-          const reviewRun = await runPi({
-            pi: opts.pi,
-            cwd: work,
-            args: reviewInv.args,
-            env: reviewInv.env,
-            outFile: reviewEventsFile,
-            timeoutMs: reviewBudget.timeoutMs,
-          });
-          elapsedMs += reviewRun.wallMs;
-          lastExecutedRun = reviewRun;
-          if (reviewRun.stderr) stderrCombined = `${stderrCombined}\n[review stderr]\n${reviewRun.stderr}`.slice(-4000);
-
-          reviewEventsText = readFileSync(reviewEventsFile, 'utf8');
-          const reviewMetrics = metricsFromJsonl(reviewEventsText);
-          const reviewPayload = extractReviewFindingsForRepair(reviewEventsText);
-          if (!reviewMetrics.reviewVerdict && reviewPayload?.verdict) {
-            reviewMetrics.reviewVerdict = reviewPayload.verdict;
-            reviewMetrics.reviewFindingsCount = Array.isArray(reviewPayload.findings)
-              ? reviewPayload.findings.length
-              : 0;
-          }
-          const reviewExitReason = classifyExitReason({
-            code: reviewRun.code,
-            signal: reviewRun.signal,
-            timedOut: reviewRun.timedOut,
-            lastStopReason: reviewMetrics.lastStopReason,
-          });
-          reviewPhase = {
-            ...reviewMetrics,
-            wallMs: reviewRun.wallMs,
-            budgetMs: reviewBudget.timeoutMs,
-            exitCode: reviewRun.code,
-            signal: reviewRun.signal,
-            timedOut: reviewRun.timedOut,
-            exitReason: reviewExitReason,
-            skipped: false,
-            skippedReason: null,
-          };
-
-          if (reviewRun.timedOut) {
-            timedOut = true;
-            cutoffStage = 'review';
-            cutoffReason = 'timeout';
-            exitReason = 'timeout';
-            repairPhase = skippedStage('budget_exhausted', 0);
-          } else if (reviewRun.code !== 0) {
-            cutoffStage = cutoffStage ?? 'review';
-            cutoffReason = cutoffReason ?? reviewExitReason;
-            exitReason = reviewExitReason;
-            repairPhase = skippedStage('review_failed', 0);
-          } else if (
-            reviewMetrics.reviewVerdict === 'needs-fix'
-            && hasActionableProductionFinding(reviewPayload)
-          ) {
-            const repairBudget = computeStageBudget({ totalBudgetMs, elapsedMs });
-            if (!repairBudget.allowed) {
-              repairPhase = skippedStage('budget_exhausted', 0);
-              timedOut = true;
-              cutoffStage = 'repair';
-              cutoffReason = 'budget_exhausted';
-              exitReason = 'timeout';
-            } else {
-              const repairEventsFile = join(dir, 'repair-events.jsonl');
-              const repairPrompt = buildRepairPrompt({ arm, reviewPayload, baseSha, diffStatText });
-              const repairInv = buildArmPiInvocation({
-                arm,
-                model: opts.model,
-                profile: opts.profile,
-                sha256: opts.sha256,
-                thinking: opts.thinking,
-                tools: opts.tools,
-                role: 'build',
-                specPath,
-                prompt: repairPrompt,
-              });
-              const repairRun = await runPi({
-                pi: opts.pi,
-                cwd: work,
-                args: repairInv.args,
-                env: repairInv.env,
-                outFile: repairEventsFile,
-                timeoutMs: repairBudget.timeoutMs,
-              });
-              elapsedMs += repairRun.wallMs;
-              lastExecutedRun = repairRun;
-              if (repairRun.stderr) stderrCombined = `${stderrCombined}\n[repair stderr]\n${repairRun.stderr}`.slice(-4000);
-
-              repairEventsText = readFileSync(repairEventsFile, 'utf8');
-              const repairMetrics = metricsFromJsonl(repairEventsText);
-              const repairExitReason = classifyExitReason({
-                code: repairRun.code,
-                signal: repairRun.signal,
-                timedOut: repairRun.timedOut,
-                lastStopReason: repairMetrics.lastStopReason,
-              });
-              repairPhase = {
-                ...repairMetrics,
-                wallMs: repairRun.wallMs,
-                budgetMs: repairBudget.timeoutMs,
-                exitCode: repairRun.code,
-                signal: repairRun.signal,
-                timedOut: repairRun.timedOut,
-                exitReason: repairExitReason,
-                skipped: false,
-                skippedReason: null,
-              };
-              if (repairRun.timedOut) {
-                timedOut = true;
-                cutoffStage = 'repair';
-                cutoffReason = 'timeout';
-                exitReason = 'timeout';
-              } else if (repairExitReason !== 'completed') {
-                cutoffStage = 'repair';
-                cutoffReason = repairExitReason;
-                exitReason = repairExitReason;
-              }
-            }
-          } else {
-            const skipReason = reviewMetrics.reviewVerdict === 'pass'
-              ? 'review_passed'
-              : 'no_actionable_findings';
-            repairPhase = skippedStage(skipReason, 0);
-          }
-        }
-      }
-
-      phases = {
-        build: buildPhase,
-        review: reviewPhase,
-        ...(repairPhase ? { repair: repairPhase } : {}),
-      };
-      combinedMetrics = mergePhaseMetrics([buildPhase, reviewPhase, repairPhase]);
-
-      // Append phase JSONL streams into events.jsonl so visualize-ab renders the complete build+review+repair trace.
-      const mergedLog = [buildEventsText.trimEnd(), reviewEventsText.trimEnd(), repairEventsText.trimEnd()]
-        .filter(Boolean)
-        .join('\n') + '\n';
-      writeFileSync(eventsFile, mergedLog, 'utf8');
-    }
-
-    // Capture candidate.patch before check runs or work/ is deleted.
-    captureCandidatePatch(work, join(dir, 'candidate.patch'), baseSha);
-
-    const metrics = combinedMetrics;
-    const infra = detectInfraError(metrics, { ...lastExecutedRun, timedOut });
-    const resultFile = join(dir, 'result.json');
-    const checkReportFile = join(dir, 'check-report.json');
-    const baseResult = {
-      task: task.name,
-      role: task.role,
-      arm,
-      repeat: n,
-      executionOrder: sequenceIndex,
-      seed: opts.seed,
-      interleave: opts.interleave,
-      model: opts.model,
-      profile: arm === 'vanilla' ? null : opts.profile,
-      thinking: opts.thinking,
-      tools: opts.tools,
-      budgetMs: totalBudgetMs,
-      piExitCode: lastExecutedRun.code,
-      piSignal: lastExecutedRun.signal,
-      timedOut,
-      exitReason,
-      cutoffStage,
-      cutoffReason,
-      ...metrics,
-      infraError: infra.infraError,
-      infraErrorMessage: infra.infraErrorMessage,
-      phases,
-    };
-    // Write preliminary result.json before check so review check scripts can read AB_RESULT_FILE.
-    writeFileSync(resultFile, `${JSON.stringify(baseResult, null, 2)}\n`);
-
-    const grade = gradeRun({
-      task,
-      workDir: work,
-      tasksDir,
-      runDir: dir,
-      resultFile,
-      checkReportFile,
-      metrics,
-    });
-    const finalResult = {
-      ...baseResult,
-      pass: infra.infraError ? false : grade.pass,
-      gradedBy: grade.gradedBy,
-      ...(grade.checkReport
-        ? {
-            checksPassed: grade.checkReport.passed,
-            checksTotal: grade.checkReport.total,
-            checks: grade.checkReport.checks,
-          }
-        : {}),
-    };
-    writeFileSync(resultFile, `${JSON.stringify(finalResult, null, 2)}\n`);
-    writeFileSync(join(dir, 'check.log'), grade.checkLog);
-    if (lastExecutedRun.code !== 0 || timedOut) writeFileSync(join(dir, 'pi-stderr.log'), stderrCombined);
-    if (!opts.keep) rmSync(isolatedParent, { recursive: true, force: true });
-
-    const verdictTag = task.role === 'review' ? `, verdict=${finalResult.reviewVerdict ?? 'none'}` : '';
-    const checksTag = finalResult.checksTotal > 0 ? ` (${finalResult.checksPassed}/${finalResult.checksTotal} checks)` : '';
-    const statusLabel = finalResult.infraError
-      ? `INFRA (${finalResult.infraErrorMessage})`
-      : finalResult.timedOut
-        ? `TIMEOUT[${finalResult.cutoffStage ?? 'run'}]/${finalResult.pass ? 'pass' : 'FAIL'}`
-        : finalResult.pass ? 'pass' : 'FAIL';
-    console.log(
-      `${statusLabel}${checksTag} in ${(finalResult.wallMs / 1000).toFixed(0)}s, ${finalResult.turns} turns${verdictTag}, $${finalResult.costUsd.toFixed(4)}`,
-    );
   }
 
   printSummary(opts.outDir);
+}
+
+async function runEntry({ opts, entry, work, dir, tasksDir, scheduleLength }) {
+  const { sequenceIndex, repeat: n, task, arm } = entry;
+  copyRepository(task.repo, work);
+  if (task.role === 'review' && task.patch) {
+    applyReviewPatch(work, task.patch);
+  }
+  const baseSha = getHeadSha(work);
+
+  const specPath = resolveTaskSpec(task.spec, tasksDir, work);
+  process.stdout.write(`[${sequenceIndex}/${scheduleLength}] ${task.name} [${task.role}] · ${arm} · run ${n}: `);
+  const { metrics, phases, lastRun, stderr, timedOut, exitReason, cutoffStage, cutoffReason, infra } =
+    await runStages({ opts, task, arm, work, dir, baseSha, specPath });
+
+  // Capture candidate.patch before check runs or work/ is deleted.
+  captureCandidatePatch(work, join(dir, 'candidate.patch'), baseSha);
+
+  const resultFile = join(dir, 'result.json');
+  const checkReportFile = join(dir, 'check-report.json');
+  const baseResult = {
+    task: task.name,
+    role: task.role,
+    arm,
+    repeat: n,
+    executionOrder: sequenceIndex,
+    seed: opts.seed,
+    interleave: opts.interleave,
+    model: opts.model,
+    profile: arm === 'vanilla' ? null : opts.profile,
+    thinking: opts.thinking,
+    tools: opts.tools,
+    budgetMs: opts.timeoutMs,
+    piExitCode: lastRun.code,
+    piSignal: lastRun.signal,
+    timedOut,
+    exitReason,
+    cutoffStage,
+    cutoffReason,
+    ...metrics,
+    infraError: infra.infraError,
+    infraErrorMessage: infra.infraErrorMessage,
+    phases,
+  };
+  // Write preliminary result.json before check so review check scripts can read AB_RESULT_FILE.
+  writeFileSync(resultFile, `${JSON.stringify(baseResult, null, 2)}\n`);
+
+  const grade = gradeRun({
+    task,
+    workDir: work,
+    tasksDir,
+    runDir: dir,
+    resultFile,
+    checkReportFile,
+    metrics,
+  });
+  const finalResult = {
+    ...baseResult,
+    graderPassed: grade.pass,
+    pass: grade.pass && !infra.infraError && exitReason === 'completed',
+    gradedBy: grade.gradedBy,
+    ...(grade.checkReport
+      ? {
+          checksPassed: grade.checkReport.passed,
+          checksTotal: grade.checkReport.total,
+          checks: grade.checkReport.checks,
+        }
+      : {}),
+  };
+  writeFileSync(resultFile, `${JSON.stringify(finalResult, null, 2)}\n`);
+  writeFileSync(join(dir, 'check.log'), grade.checkLog);
+  if (exitReason !== 'completed') writeFileSync(join(dir, 'pi-stderr.log'), stderr);
+  const verdictTag = task.role === 'review' ? `, verdict=${finalResult.reviewVerdict ?? 'none'}` : '';
+  const checksTag = finalResult.checksTotal > 0 ? ` (${finalResult.checksPassed}/${finalResult.checksTotal} checks)` : '';
+  const statusLabel = finalResult.infraError
+    ? `INFRA (${finalResult.infraErrorMessage})`
+    : exitReason !== 'completed'
+      ? `FAIL (${exitReason} during ${cutoffStage})`
+      : finalResult.pass ? 'pass' : 'FAIL';
+  console.log(
+    `${statusLabel}${checksTag} in ${(finalResult.wallMs / 1000).toFixed(0)}s, ${finalResult.turns} turns${verdictTag}, $${finalResult.costUsd.toFixed(4)}`,
+  );
 }
 
 async function main() {

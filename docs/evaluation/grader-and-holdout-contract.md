@@ -109,7 +109,7 @@ The private manifest extends the development runner's task format. Paths here ar
 }
 ```
 
-- **Development runner.** `validateTask` requires `name`, `repo` and `prompt`. Builds require `check`. Reviews require `check` or `expected_verdict`. The optional `role` defaults to `build` without a CLI override. A review may include `patch`. Only profiled and shadow invocations receive `--modulator-spec`, so relying on `spec` alone leaves stock Pi without that input.
+- **Development runner.** `validateTask` requires `name`, `repo` and `prompt`. Builds require `check`. Reviews require `check` or `expected_verdict`. The optional `role` defaults to `build` without a CLI override. A review may include `patch`. For a task with `spec`, the runner includes the resolved path in the stock Pi prompt and passes `--modulator-spec` to profiled and shadow invocations. Make the file readable by every arm.
 - **Coordinator.** Verify the suite, tier, bundle, base and grader digests, including `spec_sha256` if a separate spec supplies prompt text. Enforce `timeout_min` and `budget_usd` across all phases and retries. The runner does not enforce these manifest fields.
 - **Holdout use.** Keep the real manifest private. Direct `run` invokes `check` immediately in the working tree. For Step 5, separate capture from grading and launch the pinned grader in the detached environment. Never point a direct run at the active holdout manifest.
 
