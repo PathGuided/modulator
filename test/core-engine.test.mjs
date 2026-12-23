@@ -20,7 +20,9 @@ import {
 import {
   ENGINE_VERSION,
   Engine,
+  buildTraceForEvent,
   createEngine,
+  mergeTraceIncompleteReasons,
 } from '../src/core/index.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -1236,6 +1238,16 @@ describe('Evidence and finish decisions across events', () => {
     }
   });
 
+  // node --test --test-name-pattern='measured spend' test/core-engine.test.mjs
+  it('enforces measured spend against the budget when another turn has unknown cost', () => {
+    const capabilities = createStubAdapterCapabilities({ budgets: { parent_task_limits: { max_spend_usd: 0.1 } } });
+    const engine = create([review], { capabilities });
+    engine.evaluate({ ...edit(), usage: { spend_usd: null } });
+    const decision = engine.evaluate(finish(2, { usage: { spend_usd: 0.1 } }));
+    assert.equal(decision.records[0].decision.suppression_reason, 'cost_budget_exhausted');
+    assert.equal(decision.records[0].cost.total.spend_usd, undefined);
+  });
+
   it('keeps partial token counts unknown across later complete reports', () => {
     const engine = create();
     engine.evaluate({ ...edit(), usage: { input_tokens: 4, cache_read_tokens: 3 } });
@@ -2094,5 +2106,21 @@ describe('Off mode, non-interfering per-rule silent observer, delivery callbacks
     assert.equal(JSON.stringify(replay1.decisions), JSON.stringify(replay2.decisions));
     assert.equal(JSON.stringify(replay1.records), JSON.stringify(replay2.records));
     assert.ok(replay1.records.every((r) => r.mode === 'replay' && r.delivery.injected_bytes === 0));
+  });
+
+  it('marks trace.replayable=false when merging missing_observations or redacted incomplete reasons', () => {
+    const missingTrace = { incomplete: false, redacted: false, replayable: true };
+    mergeTraceIncompleteReasons(missingTrace, ['missing_observations']);
+    assert.equal(missingTrace.incomplete, true);
+    assert.equal(missingTrace.redacted, false);
+    assert.equal(missingTrace.replayable, false);
+
+    const redactedTrace = { incomplete: false, redacted: false, replayable: true };
+    mergeTraceIncompleteReasons(redactedTrace, ['redacted']);
+    assert.equal(redactedTrace.incomplete, true);
+    assert.equal(redactedTrace.redacted, true);
+    assert.equal(redactedTrace.replayable, false);
+    assert.deepEqual(buildTraceForEvent({ redacted: true }), redactedTrace);
+    assert.deepEqual(buildTraceForEvent({}, ['redacted']), redactedTrace);
   });
 });

@@ -77,6 +77,7 @@ export function createSessionState(sessionId) {
       tokens: null,
       hasElapsed: false,
       hasSpend: false,
+      missingSpend: false,
       elapsedMs: 0,
       spendUsd: 0,
       reviewSessions: 0,
@@ -125,6 +126,10 @@ function accumulateUsage(cost, usage, addElapsedDirectly) {
   if (typeof usage.spend_usd === 'number') {
     cost.hasSpend = true;
     cost.spendUsd += usage.spend_usd;
+  } else if (usage.spend_usd === null) {
+    // Keep charging measured amounts against the budget even when a turn
+    // explicitly reports unknown spend and the total cannot be published.
+    cost.missingSpend = true;
   }
   if (typeof usage.elapsed_ms === 'number') {
     cost.hasElapsed = true;
@@ -369,6 +374,7 @@ export function buildTraceForEvent(event, extraReasons = []) {
   if (event.cancelled === true || event.finish_status === 'cancelled') addReason('cancelled');
   if (event.timed_out === true || event.finish_status === 'timeout') addReason('timeout');
   if (event.truncated === true) addReason('truncated_output');
+  if (event.redacted === true) addReason('redacted');
   if (Array.isArray(event.observations?.missing_observations) && event.observations.missing_observations.length > 0) {
     addReason('missing_observations');
   }
@@ -379,17 +385,12 @@ export function buildTraceForEvent(event, extraReasons = []) {
     addReason('replay_gap');
   }
 
-  const incomplete = reasons.length > 0;
-  const redacted = Boolean(event.redacted);
-  const replayable = !redacted && !reasons.includes('missing_observations');
-
-  return {
-    incomplete,
-    ...(incomplete ? { incomplete_reasons: reasons } : {}),
-    redacted,
-    replayable,
+  return mergeTraceIncompleteReasons({
+    incomplete: false,
+    redacted: false,
+    replayable: true,
     ...(event.timestamp ? { timestamp: event.timestamp } : {}),
-  };
+  }, reasons);
 }
 
 /**
@@ -403,7 +404,10 @@ export function mergeTraceIncompleteReasons(trace, reasons) {
   if (merged.length > 0) {
     trace.incomplete = true;
     trace.incomplete_reasons = merged;
-    if (merged.includes('missing_observations')) {
+    if (merged.includes('redacted')) {
+      trace.redacted = true;
+    }
+    if (merged.includes('missing_observations') || trace.redacted) {
       trace.replayable = false;
     }
   }
@@ -449,7 +453,7 @@ export function buildTotalCostSnapshot(session) {
   if (c.hasElapsed) {
     total.elapsed_ms = c.elapsedMs;
   }
-  if (c.hasSpend) {
+  if (c.hasSpend && !c.missingSpend) {
     total.spend_usd = Number(c.spendUsd.toFixed(8));
   }
   total.review_sessions = c.reviewSessions;

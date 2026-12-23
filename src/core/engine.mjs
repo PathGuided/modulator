@@ -400,6 +400,21 @@ export function createEngine({
     session.latestObserverIds = [];
   }
 
+  function snapshotRecords(source) {
+    const snapshot = structuredClone([...source.values()]);
+    if (pinnedMode !== 'replay') return snapshot;
+
+    // An offline stream can end without a terminal event. Include usage since
+    // the last match without closing obligations or writing to the record sink.
+    for (const record of snapshot) {
+      const session = sessions.get(record.session_id);
+      if (session.latestActiveIds.includes(record.record_id) || session.latestObserverIds.includes(record.record_id)) {
+        record.cost.total = buildTotalCostSnapshot(session);
+      }
+    }
+    return snapshot;
+  }
+
   function buildRecord({
     recordId,
     session,
@@ -1045,11 +1060,11 @@ export function createEngine({
     },
 
     getRecords() {
-      return structuredClone([...records.values()]);
+      return snapshotRecords(records);
     },
 
     getObserverRecords() {
-      return structuredClone([...observerRecords.values()]);
+      return snapshotRecords(observerRecords);
     },
 
     getOpenObligations(sessionId) {
