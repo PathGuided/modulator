@@ -3,35 +3,97 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>pi-modulator — Interactive Proof Reports</title>
-  <meta http-equiv="refresh" content="0; url=./pg17-sysver/">
+  <title>Modulator (@pathguided/modulator) — Proof Reports &amp; Research</title>
   <style>
+    /* Follow the repository editorial rule: bordered elements use border-radius: 0. */
     body {
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-      background: #0d1117;
-      color: #e6edf3;
+      background: #f6f7f9;
+      color: #111827;
       display: flex;
       align-items: center;
       justify-content: center;
       min-height: 100vh;
       margin: 0;
+      padding: 1.5rem;
+      box-sizing: border-box;
     }
     main {
-      max-width: 560px;
+      max-width: 640px;
+      width: 100%;
       padding: 2rem;
-      border: 1px solid #30363d;
-      border-radius: 12px;
-      background: #161b22;
+      border: 1px solid #d0d7de;
+      border-radius: 0;
+      background: #ffffff;
     }
-    a { color: #58a6ff; }
+    .eyebrow {
+      font-size: 0.78rem;
+      font-weight: 600;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: #4b5563;
+      margin: 0 0 0.5rem;
+    }
+    h1 {
+      font-size: 1.5rem;
+      margin: 0 0 0.75rem;
+      line-height: 1.25;
+    }
+    p {
+      margin: 0 0 1.25rem;
+      line-height: 1.55;
+      color: #374151;
+    }
+    ul {
+      list-style: none;
+      padding: 0;
+      margin: 0;
+      border-top: 1px solid #e5e7eb;
+    }
+    li {
+      padding: 0.9rem 0;
+      border-bottom: 1px solid #e5e7eb;
+    }
+    a {
+      color: #0969da;
+      text-decoration: none;
+      font-weight: 600;
+    }
+    a:hover {
+      text-decoration: underline;
+    }
+    .desc {
+      display: block;
+      font-size: 0.9rem;
+      color: #4b5563;
+      margin-top: 0.2rem;
+      font-weight: 400;
+    }
   </style>
 </head>
 <body>
   <main>
-    <h1>pi-modulator Interactive Proof Reports</h1>
-    <p>Redirecting to the PostgreSQL 17 System-Versioned Temporal Tables A/B report&hellip;</p>
-    <p><a href="./pg17-sysver/">Open PostgreSQL 17 System-Versioned Temporal Tables Report</a></p>
+    <p class="eyebrow">PathGuided · @pathguided/modulator</p>
+    <h1>Modulator Interactive Proof Reports</h1>
+    <p>Event-driven runtime rules, completion gates, and isolated review for coding agents across Pi, DeepSeek Harness (<code>dsh</code>), and OpenCode.</p>
+    <ul>
+      <li>
+        <a href="./pg17-sysver/">PostgreSQL 17 System-Versioned Temporal Tables — A/B Report</a>
+        <span class="desc">28-check matrix, turn-by-turn modulator intervention timeline, and unified C diffs.</span>
+      </li>
+      <li>
+        <a href="https://pathguided.com/reports/workhorses">Workhorses Research Study (pathguided.com)</a>
+        <span class="desc">Multi-model evaluation across 28 production software engineering tasks.</span>
+      </li>
+      <li>
+        <a href="https://github.com/PathGuided/modulator">GitHub Repository (PathGuided/modulator)</a>
+        <span class="desc">Source code, rule packs, harness adapters, and $0 offline replay tools.</span>
+      </li>
+      <li>
+        <a href="https://pathguided.com">PathGuided</a>
+        <span class="desc">Platform overview and engineering research from PathGuided.</span>
+      </li>
+    </ul>
   </main>
-  <script>window.location.replace("./pg17-sysver/");</script>
 </body>
 </html>

@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Self-contained single-file HTML report generator for @pathguided/pi-modulator A/B runs.
+// Self-contained single-file HTML report generator for @pathguided/modulator A/B runs.
 //
 //   node scripts/visualize-ab.mjs <out-dir> [--out <report.html>]
 //
@@ -1009,7 +1009,7 @@ const STUDY_LABELS = Object.freeze({
   'timing-hypothesis': 'Step 5 Claim 1 · Timing Hypothesis',
   'product-vs-frontier': 'Step 5 Claim 2 · Product vs. Frontier',
   'single-rule-ab': 'Step 4 · Paired Single-Rule A/B',
-  'v2-mixed': 'Pi Modulator v2 Evaluation',
+  'v2-mixed': 'Modulator Evaluation',
 });
 
 function renderStep5StudySummaryHtml(data) {
@@ -1380,7 +1380,7 @@ export function renderAbReportHtml(data) {
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>@pathguided/pi-modulator — A/B Proof Report</title>
+<title>@pathguided/modulator — A/B Proof Report</title>
 <style>
   /* Editorial high-contrast light surface system.
      Strict geometry rule: NEVER combine border and border-radius > 0.
@@ -2328,7 +2328,7 @@ export function renderAbReportHtml(data) {
 <header class="topbar">
   <div class="topbar-inner">
     <div class="brand">
-      <h1>@pathguided/pi-modulator</h1>
+      <h1>@pathguided/modulator</h1>
       <span class="brand-sub">A/B Behavioral Modulation Proof Report</span>
     </div>
     <nav class="nav-links" aria-label="Report sections">

@@ -1,24 +1,33 @@
 # PostgreSQL 17 Example: SQL:2011 System-Versioned Temporal Tables (`pg-sysver-full`)
 
-- Interactive report: [View the Vanilla vs. Profiled report](https://pathguided.github.io/pi-modulator/pg17-sysver/) (arm comparison, 28-check matrix, turn-by-turn modulator timeline, and unified diffs).
-- Transcript archives ([GitHub Release `proof-pg17-sysver-v1`](https://github.com/PathGuided/pi-modulator/releases/tag/proof-pg17-sysver-v1)):
-  - [`pg17-sysver-vanilla-transcript.zip`](https://github.com/PathGuided/pi-modulator/releases/download/proof-pg17-sysver-v1/pg17-sysver-vanilla-transcript.zip) (4.76 MiB: `events.jsonl`, `result.json`, `check-report.json`, `check.log`, `candidate.patch`)
-  - [`pg17-sysver-profiled-transcript.zip`](https://github.com/PathGuided/pi-modulator/releases/download/proof-pg17-sysver-v1/pg17-sysver-profiled-transcript.zip) (13.61 MiB: Build, Review, and Repair `events.jsonl` logs, `result.json`, `check-report.json`, `check.log`, `candidate.patch`)
-  - [`pg17-sysver-proof-bundle.zip`](https://github.com/PathGuided/pi-modulator/releases/download/proof-pg17-sysver-v1/pg17-sysver-proof-bundle.zip) (18.95 MiB: offline `report.html`, `summary.json`, and both arms)
+- Interactive report: [View the Vanilla vs. Profiled report](https://pathguided.github.io/modulator/pg17-sysver/) (arm comparison, 28-check matrix, turn-by-turn modulator timeline, and unified diffs).
+- Transcript archives ([GitHub Release `proof-pg17-sysver-v1`](https://github.com/PathGuided/modulator/releases/tag/proof-pg17-sysver-v1)):
+  - [`pg17-sysver-vanilla-transcript.zip`](https://github.com/PathGuided/modulator/releases/download/proof-pg17-sysver-v1/pg17-sysver-vanilla-transcript.zip) (4.76 MiB: `events.jsonl`, `result.json`, `check-report.json`, `check.log`, `candidate.patch`)
+  - [`pg17-sysver-profiled-transcript.zip`](https://github.com/PathGuided/modulator/releases/download/proof-pg17-sysver-v1/pg17-sysver-profiled-transcript.zip) (13.61 MiB: Build, Review, and Repair `events.jsonl` logs, `result.json`, `check-report.json`, `check.log`, `candidate.patch`)
+  - [`pg17-sysver-proof-bundle.zip`](https://github.com/PathGuided/modulator/releases/download/proof-pg17-sysver-v1/pg17-sysver-proof-bundle.zip) (18.95 MiB: offline `report.html`, `summary.json`, and both arms)
+
+**Contents**
+- [Run Summary](#run-summary)
+- [Test Setup and Isolation](#test-setup-and-isolation)
+- [Verified Defects](#verified-defects)
+- [How the Profile Acted During the Run](#how-the-profile-acted-during-the-run)
+- [Full 28-Check Verification Matrix](#full-28-check-verification-matrix)
+- [Reproduce Locally in 3 Commands](#reproduce-locally-in-3-commands)
+- [Files in This Directory](#files-in-this-directory)
 
 This directory contains the specification, C patches, external grader, and check reports from running `deepseek/deepseek-flash` (`--thinking max`) on PostgreSQL 17.12 (`REL_17_STABLE`, commit [`74523aec0df9fa0bbe53d421fa5d56ea7fda0cf7`](https://github.com/postgres/postgres/commit/74523aec0df9fa0bbe53d421fa5d56ea7fda0cf7), ~1.7M lines of C). The task implements SQL:2011 system-versioned temporal tables across PostgreSQL's Bison parser, lexers (`backend` and `ecpg`), system catalogs (`pg_class`, `pg_attribute`), parse analysis, executor (`ModifyTable`, `EvalPlanQual`, TOAST, `COPY`), Row-Level Security, view deparsing (`ruleutils.c`), lockstep `ALTER TABLE`, and `psql \d`.
 
-This historical comparison has one attempt per condition (`n=1`). The [release](https://github.com/PathGuided/pi-modulator/releases/tag/proof-pg17-sysver-v1) preserves the original transcripts, patches and report for offline replay. For multi-run, multi-model results across 28 production scenarios, see the [PathGuided Workhorses report](https://pathguided.com/reports/workhorses).
+This historical comparison ran Modulator's [archived v0.1 profile engine](../../docs/v1-compatibility.md) with one attempt per condition (`n=1`). The [release](https://github.com/PathGuided/modulator/releases/tag/proof-pg17-sysver-v1) preserves the original transcripts, patches, and report for [deterministic v2 offline replay](../../docs/replay/pg17-v2-replay.md). For multi-run, multi-model results across 28 production scenarios at [PathGuided](https://pathguided.com), see the [Workhorses research study](https://pathguided.com/reports/workhorses).
 
 > **The runs had different time budgets and stages.** Stock Pi stopped mid-command at **45.0 minutes** (exit 143) while rerunning `sysver` on turn 368, after the C edits and 367 completed turns. The guided build alone took **49.5 minutes**. Build, Review and Repair together took **78.6 minutes**. The release bundle records these timings in each run's `result.json`. This comparison cannot isolate the effect of guidance.
 
-The [archived v0.1 profile](https://github.com/PathGuided/pi-modulator/blob/proof-pg17-sysver-v1/profiles/deepseek-official-v2.profile.json) contains no C- or PostgreSQL-specific rules. Two review prompts, `audit_caller_and_producer_seams` and `verify_review_with_live_probe`, contain detailed checklists drawn from development tasks, including asynchronous callbacks, symlink swaps and SQLite transaction locking. We disclose changes to prompts or rules before testing on held-out tasks.
+The [archived v0.1 profile](https://github.com/PathGuided/modulator/blob/proof-pg17-sysver-v1/profiles/deepseek-official-v2.profile.json) contains no C- or PostgreSQL-specific rules. Two review prompts, `audit_caller_and_producer_seams` and `verify_review_with_live_probe`, contain detailed checklists drawn from development tasks, including asynchronous callbacks, symlink swaps and SQLite transaction locking. We disclose changes to prompts or rules before testing on held-out tasks.
 
 ---
 
 ## Run Summary
 
-Both arms started from the same PostgreSQL 17.12 checkout, the 15 KB [`spec.md`](spec.md), and `deepseek/deepseek-flash` (`--thinking max`). Vanilla ran stock Pi. Profiled used `@pathguided/pi-modulator` with `deepseek-official-v2` and a fresh context for each phase.
+Both arms started from the same PostgreSQL 17.12 checkout, the 15 KB [`spec.md`](spec.md), and `deepseek/deepseek-flash` (`--thinking max`). Vanilla ran stock Pi. Profiled used Modulator (`@pathguided/modulator`, originally `@pathguided/pi-modulator`) with `deepseek-official-v2` and a fresh context for each phase.
 
 | Metric | Vanilla (Stock Pi) | Profiled (`deepseek-official-v2`) |
 | --- | --- | --- |
@@ -174,7 +183,7 @@ In Build and Repair, `structured_junior_protocol` required a Requirements-to-Tes
 
 ### How the report counts actions and bytes
 
-The [archived summary](artifacts/summary.json) reports `totalInjectedBytes: 0`. The [original summary writer](https://github.com/PathGuided/pi-modulator/blob/proof-pg17-sysver-v1/scripts/ab.mjs#L716-L728) passed results to `computeArmSummary()` without parsing `events.jsonl`, so missing timeline totals defaulted to zero. The [report parser](https://github.com/PathGuided/pi-modulator/blob/proof-pg17-sysver-v1/scripts/visualize-ab.mjs#L136-L376) read the event log. The report now includes disclosures and corrected labels. Its embedded run data and the files in `artifacts/` are unchanged.
+The [archived summary](artifacts/summary.json) reports `totalInjectedBytes: 0`. The [original summary writer](https://github.com/PathGuided/modulator/blob/proof-pg17-sysver-v1/scripts/ab.mjs#L716-L728) passed results to `computeArmSummary()` without parsing `events.jsonl`, so missing timeline totals defaulted to zero. The [report parser](https://github.com/PathGuided/modulator/blob/proof-pg17-sysver-v1/scripts/visualize-ab.mjs#L136-L376) read the event log. The report now includes disclosures and corrected labels. Its embedded run data and the files in `artifacts/` are unchanged.
 
 The guided timeline records **21,109 UTF-8 bytes** (20.6 KiB, shown as `20.6 KB` in the report) in **28 interventions**. Vanilla recorded zero. The timeline excludes Turn-0 text because the event log has no intervention entries for the initial `core_build_contract` system prompt section or the skill and review instructions.
 
@@ -260,7 +269,7 @@ The 12 timeline labels include the built-in `broad_traversal_guard`. The parser 
 Requires Node.js `>= 22.19`, `git`, and standard PostgreSQL 17 build tools (`cc`, `make`, `bison`, `flex`, `perl`, and `readline`/`zlib` headers).
 
 ```sh
-# 1. Clone PostgreSQL 17 at the pinned REL_17_STABLE commit (run from the pi-modulator repo root)
+# 1. Clone PostgreSQL 17 at the pinned REL_17_STABLE commit (run from the modulator repo root)
 MODULATOR="$PWD" && git clone --filter=blob:none --no-checkout https://github.com/postgres/postgres.git /tmp/pg17-sysver-repro \
   && git -C /tmp/pg17-sysver-repro checkout 74523aec0df9fa0bbe53d421fa5d56ea7fda0cf7
 

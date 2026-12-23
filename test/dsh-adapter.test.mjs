@@ -1170,7 +1170,7 @@ function writeLiveDshPatch({ patchPath, baseURL, includePlugin = true }) {
   ];
   if (includePlugin) {
     lines.push('- insert:');
-    lines.push('    - id: pi-modulator');
+    lines.push('    - id: modulator');
     lines.push(`      name: ${JSON.stringify(PLUGIN_MODULE_PATH)}`);
   }
   writeFileSync(patchPath, `${lines.join('\n')}\n`, 'utf8');

@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://pathguided.ai/schemas/modulator-rule-pack/v2.json",
-  "title": "PathGuided Pi Modulator Declarative Rule Pack (v2)",
+  "title": "PathGuided Modulator Declarative Rule Pack (v2)",
   "description": "Versioned, strictly declarative rule pack (universal, stack, or team). Packs contain data only; detectors and transforms live in a trusted registry. Unknown keys and incompatible event/action pairings fail closed.",
   "type": "object",
   "additionalProperties": false,

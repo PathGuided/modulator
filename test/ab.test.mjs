@@ -2794,6 +2794,7 @@ test('ab.mjs private-pack E2E: brand-new private team rule runs with isolated tr
   });
 
   // Global user trust store MUST remain completely untouched!
+  assert.equal(existsSync(join(fakeXdgState, 'modulator', 'trust-store.json')), false);
   assert.equal(existsSync(join(fakeXdgState, 'pi-modulator', 'trust-store.json')), false);
 
   const calls = readFileSync(piLog, 'utf8').trim().split('\n').map(l => JSON.parse(l));

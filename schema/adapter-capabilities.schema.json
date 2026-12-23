@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://pathguided.ai/schemas/modulator-adapter-capabilities/v2.json",
-  "title": "PathGuided Pi Modulator Adapter Capabilities & Budgets (v2)",
+  "title": "PathGuided Modulator Adapter Capabilities & Budgets (v2)",
   "description": "Declares which delivery and observation hooks an adapter supports, non-overridable start/mid-session/retry/parent-task budgets, and deterministic conflict-resolution defaults.",
   "type": "object",
   "additionalProperties": false,

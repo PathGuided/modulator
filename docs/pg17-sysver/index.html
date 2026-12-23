@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>@pathguided/pi-modulator — A/B Proof Report</title>
+<title>Modulator (@pathguided/modulator) — PostgreSQL 17 A/B Proof Report</title>
 <style>
   /* Editorial high-contrast light surface system.
      Strict geometry rule: NEVER combine border and border-radius > 0.
@@ -948,13 +948,16 @@
 <header class="topbar">
   <div class="topbar-inner">
     <div class="brand">
-      <h1>@pathguided/pi-modulator</h1>
-      <span class="brand-sub">A/B Behavioral Modulation Proof Report</span>
+      <h1>Modulator</h1>
+      <span class="brand-sub">@pathguided/modulator · PostgreSQL 17 A/B Proof Report</span>
     </div>
     <nav class="nav-links" aria-label="Report sections">
       <a href="#scoreboard">Executive Summary</a>
       <a href="#matrix">Check Matrix</a>
       <a href="#inspector">Run Inspector</a>
+      <a href="https://pathguided.com/reports/workhorses">Workhorses Study</a>
+      <a href="https://github.com/PathGuided/modulator">GitHub</a>
+      <a href="https://pathguided.com">PathGuided</a>
     </nav>
   </div>
 </header>
@@ -982,9 +985,9 @@
   <section class="disclosure-panel" aria-labelledby="run-limits">
     <h2 id="run-limits">How to read this comparison</h2>
     <ul>
-      <li><strong>One attempt per condition (n=1), with unequal time and stages.</strong> Stock Pi passed 26/28 checks. It stopped mid-command at <strong>45.0 minutes</strong> (exit 143) while rerunning <code>sysver</code> after the C edits. The guided build alone took <strong>49.5 minutes</strong>. Build, Review and Repair together took <strong>78.6 minutes</strong> (28/28 checks). These runs cannot isolate the effect of guidance. The <a href="https://github.com/PathGuided/pi-modulator/releases/tag/proof-pg17-sysver-v1">release bundle</a> preserves the phase timings and original report for offline replay. The embedded run data remains unchanged.</li>
+      <li><strong>One attempt per condition (n=1), with unequal time and stages.</strong> Stock Pi passed 26/28 checks. It stopped mid-command at <strong>45.0 minutes</strong> (exit 143) while rerunning <code>sysver</code> after the C edits. The guided build alone took <strong>49.5 minutes</strong>. Build, Review and Repair together took <strong>78.6 minutes</strong> (28/28 checks). These runs cannot isolate the effect of guidance. The <a href="https://github.com/PathGuided/modulator/releases/tag/proof-pg17-sysver-v1">release bundle</a> preserves the phase timings and original report for offline replay. For multi-model results across 28 scenarios, see the <a href="https://pathguided.com/reports/workhorses">PathGuided Workhorses study</a>. The embedded run data remains unchanged.</li>
       <li><strong>Stock Pi completed 367 turns.</strong> The interrupted call on turn 368 counts toward the 560 calls and 266 single-call messages in the archive. Of the 367 completed turns, 265 had one call (72%).</li>
-      <li><strong>The review prompts include development checklists.</strong> The <a href="https://github.com/PathGuided/pi-modulator/blob/proof-pg17-sysver-v1/profiles/deepseek-official-v2.profile.json">archived v0.1 profile</a> has no C- or PostgreSQL-specific rules. Its <code>audit_caller_and_producer_seams</code> and <code>verify_review_with_live_probe</code> prompts cover cases such as symlink swaps and SQLite locking. We disclose tuning before testing on held-out tasks.</li>
+      <li><strong>The review prompts include development checklists.</strong> The <a href="https://github.com/PathGuided/modulator/blob/proof-pg17-sysver-v1/profiles/deepseek-official-v2.profile.json">archived v0.1 profile</a> has no C- or PostgreSQL-specific rules. Its <code>audit_caller_and_producer_seams</code> and <code>verify_review_with_live_probe</code> prompts cover cases such as symlink swaps and SQLite locking. We disclose tuning before testing on held-out tasks.</li>
       <li><strong>34 actions include 28 interventions and six artifact submissions.</strong> The timeline groups the interventions under 12 labels. The six <code>modulator_artifact</code> records (five accepted, one invalid) add zero injected bytes.</li>
       <li><strong>The timeline counts 21,109 injected bytes.</strong> Phase-opening <code>env_fact_sheet</code> messages contributed 679 bytes, tool-result nudges 19,194, one block 174 and completion refusals 1,062. This excludes Turn-0 text such as <code>core_build_contract</code> and skill or review instructions. The archived <code>summary.json</code> reports <code>totalInjectedBytes: 0</code> because its writer skipped the <code>events.jsonl</code> timeline.</li>
     </ul>

@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://pathguided.ai/schemas/modulator-record/v2.json",
-  "title": "PathGuided Pi Modulator Intervention Record (v2)",
+  "title": "PathGuided Modulator Intervention Record (v2)",
   "description": "Links a rule opportunity to selection or suppression (with reason), delivery outcome (proposed vs delivered vs failed), observed response state, direct and total cost metrics, and explicit incomplete-trace markers.",
   "type": "object",
   "additionalProperties": false,

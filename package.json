@@ -1,14 +1,18 @@
 {
-  "name": "@pathguided/pi-modulator",
+  "name": "@pathguided/modulator",
   "version": "0.1.0",
-  "description": "Model-specific runtime guards and spec, build, and review skills for Pi",
+  "description": "Event-driven runtime rules, completion gates, and isolated review for coding agents",
+  "homepage": "https://pathguided.com",
   "type": "module",
   "license": "Apache-2.0",
   "keywords": [
-    "pi-package",
-    "pi",
+    "modulator",
     "coding-agent",
     "agent-harness",
+    "pi-package",
+    "pi",
+    "deepseek-harness",
+    "opencode",
     "llm"
   ],
   "files": [
@@ -26,6 +30,7 @@
     "CHANGELOG.md"
   ],
   "bin": {
+    "modulator": "./src/cli/modulator.mjs",
     "pi-modulator": "./src/cli/modulator.mjs"
   },
   "exports": {
@@ -80,6 +85,6 @@
   },
   "repository": {
     "type": "git",
-    "url": "https://github.com/PathGuided/pi-modulator.git"
+    "url": "https://github.com/PathGuided/modulator.git"
   }
 }

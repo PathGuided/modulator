@@ -28,4 +28,4 @@ export {
   sha256Prefixed,
 } from './observations.mjs';
 
-export { PiModulatorPlugin } from './plugin.mjs';
+export { PiModulatorPlugin, PiModulatorPlugin as ModulatorPlugin } from './plugin.mjs';

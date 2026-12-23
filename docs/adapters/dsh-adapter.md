@@ -1,6 +1,6 @@
-# DeepSeek Harness (`dsh`) v2 adapter
+# DeepSeek Harness (`dsh`) Adapter
 
-The DeepSeek Harness adapter ([`src/adapters/dsh/`](../../src/adapters/dsh/index.mjs)) integrates Pi Modulator v2 with `@deepseek-ai/dsh@0.3.0-rc.4` in headless mode through a zero-dependency Cordis plugin ([`src/adapters/dsh/plugin.mjs`](../../src/adapters/dsh/plugin.mjs)).
+The DeepSeek Harness adapter ([`src/adapters/dsh/`](../../src/adapters/dsh/index.mjs)) integrates Modulator with `@deepseek-ai/dsh@0.3.0-rc.4` in headless mode through a zero-dependency Cordis plugin ([`src/adapters/dsh/plugin.mjs`](../../src/adapters/dsh/plugin.mjs)).
 
 ## Capability manifest and fail-closed activation
 
@@ -8,7 +8,7 @@ The DeepSeek Harness adapter ([`src/adapters/dsh/`](../../src/adapters/dsh/index
 
 | Flag | Value | `dsh` 0.3.0-rc.4 headless mechanism |
 | --- | --- | --- |
-| `tell` | `true` | Stable start prefix via `ctx.systemPrompt.section({ interpolate: false })`; turn-tail `additionalContexts` with producer-owned `source.kind` (`pi-modulator`) on allowed calls and tool results (including `isError: true`) |
+| `tell` | `true` | Stable start prefix via `ctx.systemPrompt.section({ interpolate: false })`; turn-tail `additionalContexts` with producer-owned `source.kind` (`modulator`) on allowed calls and tool results (including `isError: true`) |
 | `change_input` | `false` | Excluded upstream: `dsh` logs and freezes tool arguments before `tools/pre-execute` |
 | `change_output` | `true` | `tools/post-execute` applies `compact_output` or `store_and_reference`, preserving `isError` and writing offloaded artifacts strictly outside the repository checkout |
 | `refuse_call` | `true` | `tools/pre-execute` (`{ kind: 'deny' }`) plus monotonic `ctx.tools.guard()` across parent and spawned `subagent` sessions |
@@ -16,7 +16,7 @@ The DeepSeek Harness adapter ([`src/adapters/dsh/`](../../src/adapters/dsh/index
 | `isolated_review` | `false` | Unverified snapshot isolation, child cancellation, and parent usage accounting |
 | `cancel_observation` | `false` | Standalone plugin receives identical `aborted/disposed` events for `SIGINT` (`exit 130`) and `SIGTERM` (`exit 0`) |
 
-Under Guarantee 2, activation fails closed if any enabled rule requires an unsupported capability:
+Activation fails closed if any enabled rule requires an unsupported capability:
 
 - The bundled [universal pack](../../packs/universal/pack.json) fails activation by default because `fresh-self-review` requires `isolated_review`.
 - Any pack containing a `change_input` rule (such as `widen_small_read`) fails activation.
@@ -28,36 +28,35 @@ Disable `fresh-self-review` explicitly rather than downgrading enforcement. The 
 
 ### Patch overlay for `dsh --patch`
 
-Create a Cordis patch overlay pointing at the plugin module (replace `/path/to/pi-modulator` with the path to this repository):
+Create a Cordis patch overlay pointing at the plugin module (replace `/path/to/modulator` with the path to your checkout):
 
 ```yaml
 - insert:
-    - id: pi-modulator
-      name: "/path/to/pi-modulator/src/adapters/dsh/plugin.mjs"
+    - id: modulator
+      name: "/path/to/modulator/src/adapters/dsh/plugin.mjs"
 ```
 
-Run `dsh` in headless mode with the overlay and environment configuration:
+Run `dsh` in headless mode with the overlay and environment configuration (either shared `MODULATOR_*` variables or `DSH_MODULATOR_*` per-harness overrides):
 
 ```sh
-DSH_MODULATOR_ROLE=build \
-DSH_MODULATOR_MODE=active \
-DSH_MODULATOR_STACK=typescript-node \
-DSH_MODULATOR_DISABLE_RULES=fresh-self-review \
-DSH_MODULATOR_STATE_DIR="$HOME/.local/state/pi-modulator" \
+MODULATOR_ROLE=build \
+MODULATOR_MODE=active \
+MODULATOR_STACK=typescript-node \
+MODULATOR_DISABLE_RULES=fresh-self-review \
 dsh --profile headless --patch ./modulator-patch.yml "Implement and verify the change"
 ```
 
 ### Environment variables and YAML config
 
-Options can be set either under `config:` on the inserted Cordis plugin entry or through environment variables (explicit plugin config takes precedence over environment variables):
+Options can be set under `config:` on the inserted Cordis plugin entry, through `DSH_MODULATOR_*` overrides, or through shared `MODULATOR_*` environment variables (`config:` > `DSH_MODULATOR_*` > `MODULATOR_*`):
 
-| Environment variable | Plugin config key | Values / default | Behavior |
+| Environment variable (`DSH_` override / shared) | Plugin config key | Values / default | Behavior |
 | --- | --- | --- | --- |
-| `DSH_MODULATOR_ROLE` | `role` | `chat` (default), `build`, `review` | Controls role-gated rules. In `chat`, ordinary replies settle without running `build` or `review` finish gates unless an obligation is open. |
-| `DSH_MODULATOR_MODE` | `mode` | `active` (default), `silent`, `off` | `silent` records opportunities locally (`delivery.status = "proposed"`, `injected_bytes = 0`) without registering system prompt sections, modifying outputs, denying calls, or steering finishes. `off` registers no hooks. |
-| `DSH_MODULATOR_STACK` | `stacks` | Comma-separated stack names (e.g. `typescript-node,elixir`) | Loads bundled stack packs from `packs/stack/<name>/`. |
-| `DSH_MODULATOR_DISABLE_RULES` | `disabled_rules` | Comma-separated rule IDs (e.g. `fresh-self-review`) | Explicitly disables named rules. Programmatic callers can import `DSH_COMPATIBLE_DISABLED_RULES`. |
-| `DSH_MODULATOR_STATE_DIR` | `state_dir` | Default: `$XDG_STATE_HOME/pi-modulator` or `$HOME/.local/state/pi-modulator` | Out-of-repo directory for `trust-store.json`, local JSONL `records/`, and offloaded `scratch/` artifacts. Activation fails closed if the scratch path resolves inside the repository checkout. |
+| `DSH_MODULATOR_ROLE` / `MODULATOR_ROLE` | `role` | `chat` (default), `build`, `review` | Controls role-gated rules. In `chat`, ordinary replies settle without running `build` or `review` finish gates unless an obligation is open. |
+| `DSH_MODULATOR_MODE` / `MODULATOR_MODE` | `mode` | `active` (default), `silent`, `off` | `silent` records opportunities locally (`delivery.status = "proposed"`, `injected_bytes = 0`) without registering system prompt sections, modifying outputs, denying calls, or steering finishes. `off` registers no hooks. |
+| `DSH_MODULATOR_STACK` / `MODULATOR_STACK` | `stacks` | Comma-separated stack names (e.g. `typescript-node,elixir`) | Loads bundled stack packs from `packs/stack/<name>/`. |
+| `DSH_MODULATOR_DISABLE_RULES` / `MODULATOR_DISABLE_RULES` | `disabled_rules` | Comma-separated rule IDs (e.g. `fresh-self-review`) | Explicitly disables named rules. Programmatic callers can import `DSH_COMPATIBLE_DISABLED_RULES`. |
+| `DSH_MODULATOR_STATE_DIR` / `MODULATOR_STATE_DIR` | `state_dir` | Default: `$XDG_STATE_HOME/modulator` or `$HOME/.local/state/modulator` *(reuses existing `pi-modulator`)* | Out-of-repo directory for `trust-store.json`, local JSONL `records/`, and offloaded `scratch/` artifacts. Activation fails closed if the scratch path resolves inside the repository checkout. |
 
 Alternatively, a repository can disable `fresh-self-review` in `.modulator/config.json`:
 
@@ -79,7 +78,7 @@ Repository-local packs in `.modulator/pack.json` and `.modulator/rules.json` are
 
 - Unapproved team packs are skipped fail-closed with a warning and an `unapproved_pack` audit record written to `<state_dir>/records/`.
 - Tampered packs (declared digest mismatch) fail activation closed after recording the audit entry.
-- Approve or revoke repository packs with `pi-modulator trust approve` / `pi-modulator trust revoke` (using the same `state_dir`).
+- Approve or revoke repository packs with `modulator trust approve` / `modulator trust revoke` (using the same `state_dir`).
 
 Intervention records are written as local JSONL files under `<state_dir>/records/` outside the repository checkout. Offloaded `store_and_reference` tool outputs are written with `0600` permissions under `<state_dir>/scratch/artifacts/`.
 
