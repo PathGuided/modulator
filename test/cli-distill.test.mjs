@@ -1,6 +1,4 @@
-// End-to-end tests for Wave 3B Track 3B-1:
-// `./distill` package export + user-facing rule authoring & local distillation CLI commands
-// proving the full Plan "Done when" #2 journey strictly through `pi-modulator`.
+// CLI integration tests for private rule authoring and local distillation.
 
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
@@ -10,6 +8,7 @@ import {
   mkdtempSync,
   readFileSync,
   rmSync,
+  statSync,
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -30,7 +29,13 @@ function runCliProcess(args, { cwd = REPO_ROOT, env = {} } = {}) {
   const res = spawnSync(process.execPath, [CLI_PATH, ...args], {
     cwd,
     encoding: 'utf8',
-    env: { ...process.env, ...env },
+    env: {
+      ...process.env,
+      PI_MODULATOR_TRUST_STORE: '',
+      PI_MODULATOR_STATE_DIR: '',
+      PI_MODULATOR_RECORDS_DIR: '',
+      ...env,
+    },
   });
   return {
     code: res.status,
@@ -282,7 +287,7 @@ test('package.json exports ./distill cleanly alongside intact package metadata',
   assert.equal(pkg.exports['./cli'], './src/cli/modulator.mjs');
   assert.equal(pkg.exports['.'], './extensions/modulator.ts');
 
-  const resolvedDistill = await import(join(REPO_ROOT, pkg.exports['./distill']));
+  const resolvedDistill = await import('@pathguided/pi-modulator/distill');
   for (const fnName of [
     'mineTranscriptFiles',
     'mineFailures',
@@ -504,8 +509,8 @@ test('rule init, rule digest, and rule validate enforce overwrite protection and
   assert.ok(diag2.errors.some((e) => e.includes('allow_tools')));
 });
 
-test('Full "Done when" #2 journey strictly through pi-modulator CLI: vocabulary -> rule -> trust -> explain -> distill mine/draft/trial/decide', (t) => {
-  const ws = makeTempWorkspace('pi-modulator-done-when-2-');
+test('CLI drafts a rule, audits silent trials and decides from screened paired results', (t) => {
+  const ws = makeTempWorkspace('pi-modulator-authoring-');
   t.after(ws.cleanup);
 
   const stateArgs = ['--state-dir', ws.stateDir];
@@ -521,6 +526,8 @@ test('Full "Done when" #2 journey strictly through pi-modulator CLI: vocabulary 
 
   // Customize rule text, re-stamp digest, validate
   const packData = JSON.parse(readFileSync(repoPackPath, 'utf8'));
+  assert.equal(packData.rules[0].expect.detector, 'executed');
+  assert.equal(packData.rules[0].if_ignored, undefined);
   packData.rules[0].do.tell = 'Verify down-migration rollback in a disposable test DB before finishing.';
   writeFileSync(repoPackPath, JSON.stringify(packData, null, 2));
 
@@ -646,7 +653,11 @@ test('Full "Done when" #2 journey strictly through pi-modulator CLI: vocabulary 
   const runnerPath = join(ws.outer, 'custom-model-runner.mjs');
   writeFileSync(
     runnerPath,
-    `export default async function draftModel({ cluster }) {
+    `export default async function draftModel({ cluster, allowedDetectors, allowedExpectDetectors, allowedFacts }) {
+  if (!allowedDetectors.includes('edit_applied') || !allowedExpectDetectors.includes('rollback_verified') ||
+      allowedExpectDetectors.includes('always') || !allowedFacts.includes('current')) {
+    throw new Error('Missing or invalid trusted vocabulary');
+  }
   return {
     rule: {
       id: 'custom-migration-rollback',
@@ -758,6 +769,7 @@ test('Full "Done when" #2 journey strictly through pi-modulator CLI: vocabulary 
   assert.equal(trialJson.rule_id, 'migration-needs-rollback');
   assert.equal(trialJson.metrics.total_sessions, 3);
   assert.equal(trialJson.metrics.opportunities, 3);
+  assert.equal(trialJson.observer_records[0].opportunity.pack_digest, draftJson.draft.pack.digest);
   assert.equal(trialJson.metrics.within_window, 1);
   assert.equal(trialJson.metrics.misses, 2);
   assert.ok(trialJson.proposed_actions_count >= 3);
@@ -839,6 +851,11 @@ test('Full "Done when" #2 journey strictly through pi-modulator CLI: vocabulary 
   assert.equal(trialAdvanceJson.metrics.false_positive_rate, 0);
   assert.ok(existsSync(recordsOutPath));
   assert.ok(existsSync(eventsOutPath));
+  if (process.platform !== 'win32') {
+    for (const file of [eventsOutPath, recordsOutPath, auditedSilentPath, draftedDossierPath, minedOutPath]) {
+      assert.equal(statSync(file).mode & 0o077, 0, 'evidence must stay private');
+    }
+  }
 
   // Verify --events-out and --records-out hand off directly to scripts/screen-checkpoints.mjs --dry-run
   const screenDryRun = spawnSync(
@@ -996,6 +1013,9 @@ test('Full "Done when" #2 journey strictly through pi-modulator CLI: vocabulary 
     }),
   );
 
+  const skippedScreen = runCliProcess(['distill', 'decide', '--silent', auditedSilentPath, '--paired', pairedKeepPath, '--json']);
+  assert.equal(skippedScreen.code, 1);
+  assert.match(JSON.parse(skippedScreen.stdout).error, /requires --screen/);
   const decideKeepRes = runCliProcess([
     'distill',
     'decide',
@@ -1026,6 +1046,12 @@ test('Full "Done when" #2 journey strictly through pi-modulator CLI: vocabulary 
   assert.equal(decideDropRes.code, 0, decideDropRes.stderr);
   assert.match(decideDropRes.stdout, /recommendation: drop/);
   assert.match(decideDropRes.stdout, /stage_reached:\s+paired_full_runs/);
+  writeFileSync(screenPassPath, JSON.stringify({ verdict: 'pass', passed: true, new_tool_errors: 0, conversion_lift: 0.4 }));
+  const unboundScreen = runCliProcess([
+    'distill', 'decide', '--silent', auditedSilentPath, '--screen', screenPassPath, '--paired', pairedKeepPath, '--json',
+  ]);
+  assert.equal(unboundScreen.code, 1);
+  assert.match(JSON.parse(unboundScreen.stdout).error, /same rule/);
 });
 
 test('new CLI commands reject invalid flags, missing required arguments, and input clobbering', async (t) => {
@@ -1071,4 +1097,94 @@ test('new CLI commands reject invalid flags, missing required arguments, and inp
   for (const needle of ['detectors', 'transforms', 'facts', 'rule <init|validate|digest>', 'distill <mine|draft|trial|decide>']) {
     assert.ok(helpOut.includes(needle), `expected --help to document "${needle}"`);
   }
+});
+
+// node --test --test-name-pattern='distill output' test/cli-distill.test.mjs
+test('distill output conflicts leave existing files intact, even before a runner import', async t => {
+  const ws = makeTempWorkspace();
+  t.after(ws.cleanup);
+  const input = join(ws.outer, 'events.json');
+  const output = join(ws.outer, 'result.json');
+  const rule = join(REPO_ROOT, 'test/fixtures/pack.team.valid.json');
+  const runner = join(ws.outer, 'runner.mjs');
+  const marker = join(ws.outer, 'loaded');
+  writeFileSync(runner, `import { writeFileSync } from 'node:fs'; writeFileSync(${JSON.stringify(marker)}, 'loaded')`);
+  writeFileSync(input, JSON.stringify(makeMigrationSessionEvents({
+    sessionId: 'trial', taskId: 'migration', migrationPath: 'db/migrations/add.sql',
+  })));
+  writeFileSync(output, 'preserve');
+  const trial = ['trial', '--rule', rule, '--events', input];
+  const draft = ['draft', input, '--min-occurrences', '1', '--model-runner', runner];
+  for (const args of [
+    [...trial, '--records-out', output, '--events-out', output],
+    [...trial, '--events-out', output, '--out', input],
+    [...trial, '--trust-store', output, '--out', output],
+    [...draft, '--pack-out', output, '--dossier-out', output],
+    [...draft, '--pack-out', runner],
+  ]) {
+    let message = '';
+    const status = await runCli(['distill', ...args, '--state-dir', ws.stateDir], {
+      stdout: assert.fail, stderr: text => { message += text; },
+    });
+    assert.equal(status, 1, args.join(' '));
+    assert.match(message, /Refusing to overwrite/);
+    assert.equal(readFileSync(output, 'utf8'), 'preserve');
+    assert.equal(existsSync(marker), false);
+  }
+});
+
+// node --test --test-name-pattern='invalid sibling' test/cli-distill.test.mjs
+test('repository checks reject an invalid sibling and drafting preserves a rejected pack', async t => {
+  const ws = makeTempWorkspace();
+  t.after(ws.cleanup);
+  const invoke = (...args) => runCli([...args, '--repo', ws.repo, '--state-dir', ws.stateDir], {
+    stdout() {}, stderr() {},
+  });
+  assert.equal(await invoke('rule', 'init'), 0);
+  const pack = join(ws.repo, '.modulator/pack.json');
+  const sibling = join(ws.repo, '.modulator/rules.json');
+  writeFileSync(sibling, '{"rules":"invalid"}');
+  assert.equal(await invoke('rule', 'validate', pack), 1);
+  rmSync(sibling);
+  const input = join(ws.outer, 'events.json');
+  writeFileSync(input, JSON.stringify(makeMigrationSessionEvents({
+    sessionId: 'draft', taskId: 'migration', migrationPath: 'db/migrations/add.sql',
+  })));
+  const draft = join(ws.outer, 'candidate.json');
+  writeFileSync(pack, '{}');
+  assert.equal(await invoke('distill', 'draft', input, '--min-occurrences', '1', '--pack-out', draft), 1);
+  assert.equal(existsSync(draft), false);
+  assert.equal(readFileSync(pack, 'utf8'), '{}');
+});
+
+// node --test --test-name-pattern='trial baseline' test/cli-distill.test.mjs
+test('trial baseline respects repository disablements and observes only the candidate copy', async t => {
+  const ws = makeTempWorkspace();
+  t.after(ws.cleanup);
+  const state = ['--repo', ws.repo, '--state-dir', ws.stateDir];
+  const store = ['--trust-store', join(ws.stateDir, 'trust.json')];
+  const invoke = async (...args) => {
+    let output = '';
+    assert.equal(await runCli([...args, ...state, '--json'], { stdout: s => { output += s; }, stderr: assert.fail }), 0, output);
+    return JSON.parse(output);
+  };
+  const { pack_path, config_path } = await invoke('rule', 'init', '--id', 'test-private');
+  const pack = JSON.parse(readFileSync(pack_path, 'utf8'));
+  pack.rules.push({ ...pack.rules[0], id: 'second-reminder' });
+  pack.digest = computePackDigest(pack);
+  writeFileSync(pack_path, JSON.stringify(pack));
+  await invoke('trust', 'approve', '--pack-id', pack.pack_id, ...store);
+  const input = join(ws.outer, 'events.json');
+  writeFileSync(input, JSON.stringify(makeMigrationSessionEvents({
+    sessionId: 'trial', taskId: 'migration', migrationPath: 'db/migrations/add.sql',
+  })));
+  const trial = async disabled_rules => {
+    writeFileSync(config_path, JSON.stringify({ schema_version: 'pathguided-modulator-config/v2', use_universal: false, disabled_rules }));
+    return invoke('distill', 'trial', '--rule', pack_path, '--rule-id', pack.rules[0].id, '--events', input, ...store);
+  };
+  assert.ok((await trial([])).non_interference.control_record_count > 0);
+  const result = await trial(['second-reminder']);
+  assert.equal(result.non_interference.control_record_count, 0);
+  assert.equal(result.metrics.opportunities, 1);
+  assert.equal(result.non_interference.ok, true);
 });

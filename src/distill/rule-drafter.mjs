@@ -581,16 +581,9 @@ export function buildDeterministicRuleDraft(cluster, options = {}) {
  */
 export function buildDraftPrompt({ cluster, registry, feedback = [] }) {
   ({ cluster, feedback } = modelEvidence(cluster, feedback));
-  const detectors = registry.listDetectors();
-  const triggerDetectors = detectors.map((d) => ({
-    name: d.name,
-    events: d.events ?? ['start', 'tool_call', 'tool_result', 'finish'],
-    description: d.description ?? '',
-  }));
-  const expectDetectors = detectors
-    .filter((d) => d.supportsExpect === true)
-    .map((d) => ({ name: d.name, description: d.description ?? '' }));
-  const allowedFacts = registry.listFacts().map((f) => f.name);
+  const allowedDetectors = registry.listDetectors();
+  const allowedExpectDetectors = allowedDetectors.filter(name => registry.getDetector(name).supportsExpect);
+  const allowedFacts = registry.listFacts();
 
   const systemPrompt = [
     'You draft concise, reusable Pi Modulator v2 team rules in JSON.',
@@ -606,8 +599,8 @@ export function buildDraftPrompt({ cluster, registry, feedback = [] }) {
     `Observed event=${cluster.event_type}, role=${cluster.role}, tools=${JSON.stringify(cluster.tools ?? [])}, path_pattern=${JSON.stringify(cluster.path_pattern ?? null)}`,
     `Observed detector=${JSON.stringify(cluster.detector ?? null)}, recommended_expect_detector=${JSON.stringify(cluster.recommended_expect_detector ?? null)}`,
     `Sample citations (redacted): ${JSON.stringify(cluster.citations, null, 2)}`,
-    `Allowed trigger detectors: ${triggerDetectors.map((d) => d.name).join(', ')}`,
-    `Allowed expect detectors: ${expectDetectors.map((d) => d.name).join(', ')}`,
+    `Allowed trigger detectors: ${allowedDetectors.join(', ')}`,
+    `Allowed expect detectors: ${allowedExpectDetectors.join(', ')}`,
     `Allowed fact placeholders: ${allowedFacts.join(', ')}`,
   ];
 
@@ -621,8 +614,8 @@ export function buildDraftPrompt({ cluster, registry, feedback = [] }) {
     cluster,
     feedback,
     prompt: lines.join('\n'),
-    allowedDetectors: triggerDetectors.map((d) => d.name),
-    allowedExpectDetectors: expectDetectors.map((d) => d.name),
+    allowedDetectors,
+    allowedExpectDetectors,
     allowedFacts,
   };
 }

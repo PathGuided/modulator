@@ -135,33 +135,41 @@ pi-modulator distill trial --rule "$WORK/.modulator/pack.json" --rule-id "$RULE_
 
 Check `non_interference.ok`, zero injected bytes from the candidate, unchanged active decisions, opportunity frequency and responses (`within_window`, `late_pass`, `miss`, `incomplete`, `unknown`, `unmeasured`). Live `--modulator-mode silent`, `/modulator silent` and `PI_MODULATOR_MODE=silent` silence the whole active pack. Inspect those records with `pi-modulator scorecard`. Silent observation cannot prove causal benefit or cost savings.
 
-**Stop on `audit_required`.** Review the `observer_records` for every `audit_sample_ids` entry against its event. Label each record ID `true` for a false positive or `false` for a genuine opportunity. Never default missing labels. Rerun with the same inputs and the real labels. Use this module path for both passes when the CLI lacks an audit option.
+**Stop on `audit_required`.** Review the `observer_records` for every `audit_sample_ids` entry against its event. Label each record ID `true` for a false positive or `false` for a genuine opportunity. Never default missing labels. Save the JSON map in `$WORK/labels.json`. Rerun with the same rule, events, order and baseline. Record IDs can repeat in other trials, so never reuse labels from different inputs.
+
+```sh
+pi-modulator distill trial --rule "$WORK/.modulator/pack.json" --rule-id "$RULE_ID" \
+  --events "$EVENTS" --repo "$REPO" --labels "$WORK/labels.json" \
+  --out "$WORK/silent.json" --events-out "$WORK/events.jsonl" --records-out "$WORK/records.jsonl"
+```
+
+Keep the normalized events private. They can include raw tool data. Proceed only on `passed: true` and `verdict: "advance"`. If the CLI lacks an audit option, use the module path for both passes.
 
 ```js
 import { runSilentTrial } from './src/distill/index.mjs'
 
 const trial = runSilentTrial({
-  events, candidateRule, activePacks, approvedTeamDigests, capabilities,
+  events, candidateRule, activePacks, approvedTeamDigests, disabledRules, capabilities,
   falsePositiveClassifier: record => labels[record.record_id]
 })
 ```
 
-Use ordered v2 event objects (`ingestTranscripts([{ path }]).events.map(item => item.event)` from the distill module). Reject incomplete input. Select exactly one `candidateRule` by ID. Supply Pi capabilities and the trusted baseline **without** the candidate ID. Use `discoverPacks`, `resolvePacks` with the repository trust store, and `enginePackOptions` from `./src/packs/index.mjs` for the baseline packs and approved digests. If the baseline cannot be reproduced, report the gap. Use an empty label map on the first pass. Save the audited result as `$WORK/silent.json`. Proceed only on `passed: true` and `verdict: "advance"`.
+Use ordered v2 event objects (`ingestTranscripts([{ path }]).events.map(item => item.event)` from the distill module). Reject incomplete input. Select exactly one `candidateRule` by ID. Supply Pi capabilities and include the candidate ID alongside the repository exclusions in `disabledRules`. Use `discoverPacks`, `resolvePacks` with the repository trust store, and `enginePackOptions` from `./src/packs/index.mjs` for the baseline packs and approved digests. If the baseline cannot be reproduced, report the gap. Use an empty label map on the first pass. Save the audited result as `$WORK/silent.json` and export the same v2 events and observer records as JSONL.
 
 ### One-turn screening
 
-Write the audited `observer_records` as one JSON object per line in `$WORK/records.jsonl`. Use the same v2 events. Confirm the dry run selects real baseline misses with intact prefix digests. A saved `--checkpoints` file can replace the events and records.
+Use the paired exports from the audited trial. Confirm the dry run selects real baseline misses with intact prefix digests. A saved `--checkpoints` file can replace the events and records.
 
 ```sh
 node scripts/screen-checkpoints.mjs --rule-id "$RULE_ID" \
-  --events "$EVENTS" --records "$WORK/records.jsonl" --dry-run
+  --events "$WORK/events.jsonl" --records "$WORK/records.jsonl" --dry-run
 ```
 
 For an authorized model and dollar cap, run paired continuations. Keep any checkpoint data sent to the provider within the approved scope.
 
 ```sh
 node scripts/screen-checkpoints.mjs --rule-id "$RULE_ID" \
-  --events "$EVENTS" --records "$WORK/records.jsonl" \
+  --events "$WORK/events.jsonl" --records "$WORK/records.jsonl" \
   --rule-file "$WORK/.modulator/pack.json" --runner pi --model "$MODEL" \
   --concurrency 4 --max-spend-usd "$CAP" --randomize-order --out-json "$WORK/screen.json"
 ```

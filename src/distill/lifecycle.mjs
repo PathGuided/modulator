@@ -110,6 +110,7 @@ function buildSimulatedDeliveryOutcomes(actions) {
  *   candidateRule: import('../contracts/types.mjs').RuleDefinition | object,
  *   activePacks?: import('../contracts/types.mjs').RulePack[],
  *   approvedTeamDigests?: string[],
+ *   disabledRules?: string[],
  *   registry?: import('../contracts/types.mjs').RegistryInterface,
  *   capabilities?: import('../contracts/types.mjs').AdapterCapabilities | Record<string, boolean>,
  *   simulateActiveDeliveries?: boolean,
@@ -131,6 +132,7 @@ export function runSilentTrial({
   candidateRule,
   activePacks = [],
   approvedTeamDigests = [],
+  disabledRules = [],
   registry = createDefaultRegistry(),
   capabilities = DEFAULT_CAPABILITIES,
   simulateActiveDeliveries = true,
@@ -175,6 +177,7 @@ export function runSilentTrial({
   const controlEngine = createEngine({
     packs: activePacks,
     approvedTeamDigests,
+    disabledRules,
     registry,
     capabilities: adapterCapabilities,
     mode: 'active',
@@ -183,6 +186,7 @@ export function runSilentTrial({
   const observerEngine = createEngine({
     packs: activePacks,
     approvedTeamDigests,
+    disabledRules,
     registry,
     capabilities: adapterCapabilities,
     mode: 'active',
@@ -429,6 +433,7 @@ export function runSilentTrial({
     reasons,
     non_interference: {
       ok: nonInterferenceOk,
+      control_record_count: controlFinalRecords.length,
       mismatches: interferenceMismatches,
     },
     metrics: {

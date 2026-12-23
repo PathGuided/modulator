@@ -12,20 +12,15 @@
 //   scorecard  — Compute per-rule funnel & cost scorecard from local JSONL/JSON records.
 //   records    — Privacy data-flow disclosure, explicit retention pruning, and opt-in redacted export.
 
-import { randomUUID } from 'node:crypto';
 import {
   existsSync,
   lstatSync,
-  mkdirSync,
   readdirSync,
   readFileSync,
   realpathSync,
-  renameSync,
   statSync,
-  unlinkSync,
-  writeFileSync,
 } from 'node:fs';
-import { basename, dirname, join, resolve } from 'node:path';
+import { basename, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
 import { canonicalizeRepoPath, checkStoreFile, isPathInsideDir, writeFileAtomic } from '../packs/local-files.mjs';
@@ -41,6 +36,7 @@ import {
 import { createEngine } from '../core/index.mjs';
 import { createDefaultRegistry } from '../detectors/index.mjs';
 import {
+  SILENT_TRIAL_VERDICTS,
   buildReviewDossier,
   decideRuleLifecycle,
   draftRule,
@@ -50,6 +46,7 @@ import {
   runSilentTrial,
 } from '../distill/index.mjs';
 import {
+  PAIRED_VERDICTS,
   computeScorecard,
   renderScorecardMarkdown,
   renderScorecardText,
@@ -70,7 +67,6 @@ import {
   loadPackFile,
   loadRepoModulatorDir,
   resolvePacks,
-  validateRepoConfig,
 } from '../packs/index.mjs';
 import {
   importPg17Report,
@@ -141,7 +137,7 @@ Commands:
         --run <label|index>    Select a specific run from a multi-run PG17 report (distill trial)
         --silent <json>        Silent trial JSON report for distill decide (required)
         --screen <json>        Optional Stage 2 checkpoint screen JSON report for distill decide
-        --paired <json>        Optional Stage 3 paired full-run JSON report for distill decide
+        --paired <json>        Stage 3 paired full-run JSON report (requires --screen)
         --out <path>           Write JSON report to local file (distill mine / distill trial)
         --stack <a,b>          Comma-separated stack packs for distill trial (repeatable)
         --pack <path>          Explicit extra rule pack JSON path for distill trial (repeatable)
@@ -1088,20 +1084,9 @@ function slugifyRepoPackId(repoPath) {
   return RE_SLUG.test(candidate) ? candidate : 'repo-team';
 }
 
-function writeRepoFileAtomic(filePath, content) {
-  checkStoreFile(filePath);
-  const dir = dirname(filePath);
-  mkdirSync(dir, { recursive: true });
-  const tmp = join(dir, `.${randomUUID()}.tmp`);
-  try {
-    writeFileSync(tmp, content, { mode: 0o644, flag: 'wx' });
-    renameSync(tmp, filePath);
-  } catch (err) {
-    if (err.code !== 'EEXIST') {
-      try { unlinkSync(tmp); } catch { /* Preserve the write failure. */ }
-    }
-    throw err;
-  }
+function writePrivateFile(path, content) {
+  checkStoreFile(path);
+  writeFileAtomic(path, content);
 }
 
 function stampPackDigest(pack, digest) {
@@ -1162,17 +1147,29 @@ function readJsonFileStrict(filePath, label = 'JSON file') {
   }
 }
 
-function assertSafeOutputDestination(outPath, flags, forbiddenInputs = []) {
-  checkStoreFile(outPath);
-  const canonicalOut = canonicalizeRepoPath(outPath);
-  for (const input of forbiddenInputs) {
-    if (input && canonicalOut === canonicalizeRepoPath(input)) {
-      throw new Error(`Refusing to overwrite input file: ${outPath}`);
+// Validate the entire set before invoking a runner or replacing even the first file.
+function checkDistillOutputs(flags, names, inputs, discovery = null) {
+  const reserved = [
+    ...inputs, makeTrustStore(flags).storePath, discovery?.config_path,
+    ...(discovery?.packs ?? []).map(item => item.source_path),
+  ].filter(Boolean).map(canonicalizeRepoPath);
+  const recordsDir = resolveRecordsDir(flags, resolveStateDir(flags));
+  const outputs = {};
+  for (const name of names) {
+    if (!flags[name]) continue;
+    const path = resolve(flags[name]);
+    checkStoreFile(path);
+    const canonical = canonicalizeRepoPath(path);
+    if (reserved.includes(canonical)) {
+      throw new Error(`Refusing to overwrite an input, store or another output: ${path}`);
     }
+    if (isPathInsideDir(path, recordsDir)) {
+      throw new Error('Choose an output destination separate from the live record store.');
+    }
+    outputs[name] = path;
+    reserved.push(canonical);
   }
-  if (isPathInsideDir(outPath, resolveRecordsDir(flags, resolveStateDir(flags)))) {
-    throw new Error('Choose an output destination separate from the live record store.');
-  }
+  return outputs;
 }
 
 function cmdDetectors(flags, io) {
@@ -1282,13 +1279,13 @@ function buildStarterTeamPack(packId) {
     version: '0.1.0',
     owner: 'team',
     description:
-      'Repository-local team rule pack scaffolded by pi-modulator rule init. Customize rules, stamp digest with `pi-modulator rule digest .modulator/pack.json --write`, validate, and approve with `pi-modulator trust approve`.',
+      'Repository-local example. Review and measure the rules before approving this pack by ID.',
     rules: [
       {
         id: 'migration-needs-rollback',
         pack: 'team',
         description:
-          'Require a verified rollback check in a disposable test database after editing database migrations.',
+          'Remind the team to check rollback. A follow-up command alone cannot prove rollback passed.',
         when: {
           event: 'tool_result',
           role: 'build',
@@ -1300,11 +1297,8 @@ function buildStarterTeamPack(packId) {
           tell: 'Verify rollback for this migration in a disposable test database before finishing.',
         },
         expect: {
-          detector: 'rollback_verified',
-          within_turns: 10,
-        },
-        if_ignored: {
-          refuse: 'Provide a passing rollback check for the current migration or report what blocked verification.',
+          detector: 'executed',
+          within_turns: 3,
         },
         limit: {
           per_session: 1,
@@ -1354,7 +1348,7 @@ function cmdRuleInit(flags, io) {
   }
 
   const pack = buildStarterTeamPack(packId);
-  writeRepoFileAtomic(packPath, `${JSON.stringify(pack, null, 2)}\n`);
+  writePrivateFile(packPath, `${JSON.stringify(pack, null, 2)}\n`);
 
   let configCreated = false;
   const existingConfigStat = lstatSync(configPath, { throwIfNoEntry: false });
@@ -1364,7 +1358,7 @@ function cmdRuleInit(flags, io) {
       stacks: [],
       disabled_rules: [],
     };
-    writeRepoFileAtomic(configPath, `${JSON.stringify(starterConfig, null, 2)}\n`);
+    writePrivateFile(configPath, `${JSON.stringify(starterConfig, null, 2)}\n`);
     configCreated = true;
   }
 
@@ -1393,7 +1387,8 @@ function cmdRuleInit(flags, io) {
       io.stdout(`Kept existing ${configPath}\n`);
     }
     io.stdout(
-      'Next steps: edit rules -> `pi-modulator rule digest .modulator/pack.json --write` -> `pi-modulator rule validate .modulator/pack.json` -> `pi-modulator trust approve` -> `pi-modulator explain`.\n',
+      `Review and measure the pack in ${repoPath}. After editing, run rule digest --write and rule validate on ${packPath}.\n` +
+      `After reviewing the digest, use pi-modulator trust approve --pack-id ${packId} with --repo set to the repository path above.\n`,
     );
   }
   return 0;
@@ -1495,18 +1490,9 @@ function cmdRuleValidate(positionals, flags, seenFlags, io) {
   const repoErrors = [];
   const repoIssues = [];
   if (repoPath) {
-    const configPath = join(repoPath, MODULATOR_DIR_NAME, MODULATOR_CONFIG_FILE);
-    if (existsSync(configPath)) {
-      const cfgRaw = readJsonFileStrict(configPath, '.modulator/config.json');
-      const cfgRes = validateRepoConfig(cfgRaw.value);
-      if (!cfgRes.ok) {
-        for (const iss of cfgRes.issues) {
-          repoIssues.push(iss);
-          repoErrors.push(iss.message);
-        }
-      }
-    }
-    const repoMod = loadRepoModulatorDir(repoPath, { registry, includeFailedTeamPacks: false });
+    const repoMod = loadRepoModulatorDir(repoPath, { registry });
+    repoErrors.push(...repoMod.errors);
+    repoIssues.push(...repoMod.issues);
     const canonicalValidated = canonicalizeRepoPath(packPath);
     const packRuleIds = new Set(
       rulesList.filter((r) => isPlainObject(r) && typeof r.id === 'string').map((r) => r.id),
@@ -1619,7 +1605,7 @@ function cmdRuleDigest(positionals, flags, seenFlags, io) {
 
   if (flags.write) {
     const updated = stampPackDigest(pack, digest);
-    writeRepoFileAtomic(packPath, `${JSON.stringify(updated, null, 2)}\n`);
+    writePrivateFile(packPath, `${JSON.stringify(updated, null, 2)}\n`);
     written = true;
   }
 
@@ -1679,11 +1665,9 @@ function cmdDistillMine(transcriptArgs, flags, io) {
 
   const result = mineTranscriptFiles(filePaths, { minOccurrences });
 
-  let outPath = null;
-  if (typeof flags.out === 'string' && flags.out.trim()) {
-    outPath = resolve(flags.out.trim());
-    assertSafeOutputDestination(outPath, flags, filePaths);
-    writeRepoFileAtomic(outPath, `${JSON.stringify(result, null, 2)}\n`);
+  const { out: outPath } = checkDistillOutputs(flags, ['out'], filePaths);
+  if (outPath) {
+    writePrivateFile(outPath, `${JSON.stringify(result, null, 2)}\n`);
   }
 
   if (flags.json) {
@@ -1801,29 +1785,17 @@ async function cmdDistillDraft(transcriptArgs, flags, seenFlags, io) {
   }
 
   const { index: selectedIndex, cluster } = selectMinedCluster(mined.clusters, flags.cluster);
-  const modelCallback = flags['model-runner'] ? await loadModelRunnerCallback(flags['model-runner']) : null;
-
   const repoPath = seenFlags.has('repo') ? resolve(flags.repo) : null;
-  let existingPack = null;
-  let existingPacks = [];
+  const discovered = discoverPacks({ repoPath, registry });
+  if (!discovered.ok) throw new Error(`Pack discovery failed:\n- ${discovered.errors.join('\n- ')}`);
+  const existingPacks = discovered.packs.map(p => p.pack);
+  const existingPack = discovered.packs.find(p =>
+    p.source_kind === 'repo_team' && basename(p.source_path) === MODULATOR_PACK_FILE)?.pack ?? null;
 
-  const discovered = discoverPacks({
-    packsDir: DEFAULT_BUNDLED_PACKS_DIR,
-    repoPath,
-    registry,
-    includeFailedTeamPacks: false,
-  });
-  existingPacks = discovered.packs.map((p) => p.pack);
-
-  if (repoPath) {
-    const repoPackPath = join(repoPath, MODULATOR_DIR_NAME, MODULATOR_PACK_FILE);
-    if (existsSync(repoPackPath)) {
-      const loadedExisting = readJsonFileStrict(repoPackPath, '.modulator/pack.json');
-      if (isPlainObject(loadedExisting.value) && Array.isArray(loadedExisting.value.rules)) {
-        existingPack = loadedExisting.value;
-      }
-    }
-  }
+  const outputs = checkDistillOutputs(flags, ['pack-out', 'dossier-out'], [...filePaths, flags['model-runner']], discovered);
+  const packOutPath = outputs['pack-out'] ?? null;
+  const dossierOutPath = outputs['dossier-out'] ?? null;
+  const modelCallback = flags['model-runner'] ? await loadModelRunnerCallback(flags['model-runner']) : null;
 
   const packMeta = {};
   if (flags['pack-id']) {
@@ -1852,22 +1824,11 @@ async function cmdDistillDraft(transcriptArgs, flags, seenFlags, io) {
     : null;
   const dossierMarkdown = dossier ? renderReviewDossierMarkdown(dossier) : null;
 
-  let packOutPath = null;
-  if (typeof flags['pack-out'] === 'string' && flags['pack-out'].trim()) {
-    packOutPath = resolve(flags['pack-out'].trim());
-    assertSafeOutputDestination(packOutPath, flags, filePaths);
-    if (draft.ok && draft.pack) {
-      writeRepoFileAtomic(packOutPath, `${JSON.stringify(draft.pack, null, 2)}\n`);
-    }
+  if (packOutPath && draft.ok && draft.pack) {
+    writePrivateFile(packOutPath, `${JSON.stringify(draft.pack, null, 2)}\n`);
   }
-
-  let dossierOutPath = null;
-  if (typeof flags['dossier-out'] === 'string' && flags['dossier-out'].trim()) {
-    dossierOutPath = resolve(flags['dossier-out'].trim());
-    assertSafeOutputDestination(dossierOutPath, flags, filePaths);
-    if (dossierMarkdown) {
-      writeRepoFileAtomic(dossierOutPath, `${dossierMarkdown}\n`);
-    }
+  if (dossierOutPath && dossierMarkdown) {
+    writePrivateFile(dossierOutPath, `${dossierMarkdown}\n`);
   }
 
   if (flags.json) {
@@ -1958,6 +1919,7 @@ function loadCandidateRuleForTrial(ruleFilePath, ruleIdFlag, registry, capabilit
         pack_id: parsed.pack_id,
         pack_version: parsed.version,
         pack_layer: parsed.layer,
+        pack_digest: computePackDigest(parsed),
       },
       sourcePath: absPath,
     };
@@ -1984,28 +1946,6 @@ function loadCandidateRuleForTrial(ruleFilePath, ruleIdFlag, registry, capabilit
   }
 
   throw new Error(`Unrecognized rule file format in ${absPath}: expected v2 RulePack or RuleDefinition JSON.`);
-}
-
-function stripCandidateRuleFromActivePacks(packs, approvedTeamDigests, candidateRuleId) {
-  const nextPacks = [];
-  const nextDigests = new Set(approvedTeamDigests ?? []);
-
-  for (const pack of packs) {
-    if (!Array.isArray(pack.rules) || !pack.rules.some((r) => r.id === candidateRuleId)) {
-      nextPacks.push(pack);
-      continue;
-    }
-    const copy = structuredClone(pack);
-    copy.rules = copy.rules.filter((r) => r.id !== candidateRuleId);
-    if (copy.digest || copy.layer === 'team') {
-      const newDigest = computePackDigest(copy);
-      copy.digest = newDigest;
-      if (copy.layer === 'team') nextDigests.add(newDigest);
-    }
-    nextPacks.push(copy);
-  }
-
-  return { packs: nextPacks, approvedTeamDigests: [...nextDigests] };
 }
 
 function loadFalsePositiveLabels(labelsPath) {
@@ -2084,12 +2024,6 @@ function cmdDistillTrial(flags, seenFlags, io) {
     budgets: resolution.effectiveBudgets.effective,
   };
   const packOptions = enginePackOptions(discovered, resolution);
-  const stripped = stripCandidateRuleFromActivePacks(
-    packOptions.packs,
-    packOptions.approvedTeamDigests,
-    candidate.ruleId,
-  );
-
   const loadedInput = loadReplayEventsFromFile(flags.events, flags);
   if (flags.run !== undefined && loadedInput.sourceFormat !== 'pg17-report') {
     throw new Error('--run requires a PG17 report.');
@@ -2102,8 +2036,9 @@ function cmdDistillTrial(flags, seenFlags, io) {
   const trial = runSilentTrial({
     events,
     candidateRule: candidate.candidateRule,
-    activePacks: stripped.packs,
-    approvedTeamDigests: stripped.approvedTeamDigests,
+    activePacks: packOptions.packs,
+    approvedTeamDigests: packOptions.approvedTeamDigests,
+    disabledRules: [...new Set([...packOptions.disabledRules, candidate.ruleId])],
     registry,
     capabilities: effectiveCaps,
     ...(loadedLabels ? { falsePositiveClassifier: loadedLabels.classifier } : {}),
@@ -2117,31 +2052,25 @@ function cmdDistillTrial(flags, seenFlags, io) {
     ...trial,
   };
 
-  const forbiddenInputs = [candidate.sourcePath, flags.events, loadedLabels?.path].filter(Boolean);
-
-  let recordsOutPath = null;
-  if (typeof flags['records-out'] === 'string' && flags['records-out'].trim()) {
-    recordsOutPath = resolve(flags['records-out'].trim());
-    assertSafeOutputDestination(recordsOutPath, flags, forbiddenInputs);
+  const outputs = checkDistillOutputs(flags, ['records-out', 'events-out', 'out'],
+    [candidate.sourcePath, flags.events, loadedLabels?.path], discovered);
+  const recordsOutPath = outputs['records-out'];
+  const eventsOutPath = outputs['events-out'];
+  const outPath = outputs.out;
+  if (recordsOutPath) {
     const body = trial.observer_records.map((r) => JSON.stringify(r)).join('\n') + (trial.observer_records.length ? '\n' : '');
-    writeRepoFileAtomic(recordsOutPath, body);
+    writePrivateFile(recordsOutPath, body);
     report.records_out = recordsOutPath;
   }
 
-  let eventsOutPath = null;
-  if (typeof flags['events-out'] === 'string' && flags['events-out'].trim()) {
-    eventsOutPath = resolve(flags['events-out'].trim());
-    assertSafeOutputDestination(eventsOutPath, flags, [...forbiddenInputs, recordsOutPath].filter(Boolean));
+  if (eventsOutPath) {
     const body = events.map((e) => JSON.stringify(e)).join('\n') + (events.length ? '\n' : '');
-    writeRepoFileAtomic(eventsOutPath, body);
+    writePrivateFile(eventsOutPath, body);
     report.events_out = eventsOutPath;
   }
 
-  let outPath = null;
-  if (typeof flags.out === 'string' && flags.out.trim()) {
-    outPath = resolve(flags.out.trim());
-    assertSafeOutputDestination(outPath, flags, [...forbiddenInputs, recordsOutPath, eventsOutPath].filter(Boolean));
-    writeRepoFileAtomic(outPath, `${JSON.stringify(report, null, 2)}\n`);
+  if (outPath) {
+    writePrivateFile(outPath, `${JSON.stringify(report, null, 2)}\n`);
     report.out = outPath;
   }
 
@@ -2189,16 +2118,27 @@ function cmdDistillDecide(flags, io) {
 
   const silentRaw = readJsonFileStrict(flags.silent, 'Silent trial JSON').value;
   const silentTrial = isPlainObject(silentRaw?.silent_trial) ? silentRaw.silent_trial : silentRaw;
-  if (!isPlainObject(silentTrial)) {
-    throw new Error('Expected a JSON object in --silent file.');
+  if (!isPlainObject(silentTrial) || typeof silentTrial.rule_id !== 'string' || !RE_SLUG.test(silentTrial.rule_id) ||
+      !Object.values(SILENT_TRIAL_VERDICTS).includes(silentTrial.verdict) ||
+      silentTrial.passed !== (silentTrial.verdict === SILENT_TRIAL_VERDICTS.ADVANCE)) {
+    throw new Error('Expected a silent trial report with a rule ID, verdict and matching passed flag.');
   }
+  if (silentTrial.passed && (silentTrial.non_interference?.ok !== true ||
+      ['non_interference', 'false_positive', 'observability', 'headroom'].some(key => silentTrial.gates?.[key] !== true))) {
+    throw new Error('Advancing requires a complete silent trial with all gates passed.');
+  }
+  if (flags.paired && !flags.screen) throw new Error('--paired requires --screen for the same rule.');
 
   let checkpointScreen = null;
   if (flags.screen) {
     const screenRaw = readJsonFileStrict(flags.screen, 'Checkpoint screen JSON').value;
     checkpointScreen = isPlainObject(screenRaw?.checkpoint_screen) ? screenRaw.checkpoint_screen : screenRaw;
-    if (!isPlainObject(checkpointScreen)) {
-      throw new Error('Expected a JSON object in --screen file.');
+    if (!isPlainObject(checkpointScreen) || checkpointScreen.rule_id !== silentTrial.rule_id ||
+        !['pass', 'fail', 'inconclusive'].includes(checkpointScreen.verdict) ||
+        checkpointScreen.passed !== (checkpointScreen.verdict === 'pass') ||
+        (checkpointScreen.passed && (checkpointScreen.new_tool_errors !== 0 ||
+          !Number.isFinite(checkpointScreen.conversion_lift) || checkpointScreen.conversion_lift <= 0))) {
+      throw new Error('Expected a checkpoint screen with a consistent outcome for the same rule.');
     }
   }
 
@@ -2210,8 +2150,9 @@ function cmdDistillDecide(flags, io) {
       : isPlainObject(pairedRaw?.paired_analysis)
         ? pairedRaw.paired_analysis
         : pairedRaw;
-    if (!isPlainObject(pairedAnalysis)) {
-      throw new Error('Expected a JSON object in --paired file.');
+    if (!isPlainObject(pairedAnalysis) || pairedAnalysis.candidate_rule_id !== silentTrial.rule_id ||
+        !Object.values(PAIRED_VERDICTS).includes(pairedAnalysis.verdict)) {
+      throw new Error('Expected a paired analysis with a verdict for the same rule.');
     }
   }
 
