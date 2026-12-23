@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { loadHostPi } from '../demo/run-demo.mjs';
-import { parseAbArgs, validateRunOptions } from '../scripts/ab.mjs';
+import { parseAbArgs, preflightV2Runs, validateRunOptions } from '../scripts/ab.mjs';
 import { parseCliArgs as parseScreenArgs } from '../scripts/screen-checkpoints.mjs';
 import { buildPiAdapterCapabilities } from '../src/adapters/pi/index.mjs';
 import { runCli } from '../src/cli/modulator.mjs';
@@ -137,7 +137,7 @@ test('screening and paired examples parse with real runner options and cost limi
   const pack = JSON.parse(extractCodeBlocks(skillBody, 'json')[0]);
   mkdirSync(join(work, '.modulator'));
   writeFileSync(join(work, '.modulator/pack.json'), JSON.stringify(pack));
-  const vars = { WORK: work, CANDIDATE_DIGEST: computePackDigest(pack), EVENTS: 'events.jsonl', RULE_ID: 'sample-rule', MODEL: 'provider/model',
+  const vars = { WORK: work, CANDIDATE_DIGEST: computePackDigest(pack), EVENTS: 'events.jsonl', RULE_ID: pack.rules[0].id, MODEL: 'provider/model',
     CAP: '2.00', TASKS: 'tasks.json', MAX_CPP_RATIO: '1.05' };
   const [dryRun, screen] = exampleArgs('node scripts/screen-checkpoints.mjs', vars)
     .map(args => parseScreenArgs(args).options);
@@ -159,6 +159,10 @@ test('screening and paired examples parse with real runner options and cost limi
   assert.equal(run.values.interleave, true);
   assert.equal(run.values.seed, '42');
   const options = validateRunOptions(run.values);
+  const taskRepo = join(work, 'task');
+  mkdirSync(taskRepo);
+  const { candidatePack } = preflightV2Runs({ opts: options, tasks: [{ repo: taskRepo, role: 'build' }] });
+  assert.equal(candidatePack.digest, vars.CANDIDATE_DIGEST);
   assert.equal(options.engine, 'v2');
   assert.deepEqual(options.arms, ['rule-disabled', 'rule-enabled']);
   assert.deepEqual(options.disableRules, [vars.RULE_ID]);

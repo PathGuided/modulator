@@ -193,7 +193,7 @@ node scripts/ab.mjs analyze "$WORK/ab" --candidate-rule "$RULE_ID" \
   --max-cpp-ratio "$MAX_CPP_RATIO" --format json --out "$WORK/paired.json"
 ```
 
-When integrating results from a separate team runner instead of `scripts/ab.mjs analyze`, call `analyzePairedRuns({ runs, candidateRuleId: ruleId, config: { maxCppRatio } })` from `./src/eval/index.mjs`. Supply per-assignment `task_id`, `repeat`, `arm` (`enabled` or `disabled`), `active_rule_ids`, `pass`, `spend_usd` and any failures, and save the analysis as `$WORK/paired.json`.
+For a separate team runner, compare every assignment with the planned tasks, repeats and arms, including failures. For a private pack, verify the reviewed digest in both arms and confirm only the enabled arm activates the candidate. Stop if evidence is missing or inconsistent. Then call `analyzePairedRuns({ runs, candidateRuleId: ruleId, config: { maxCppRatio } })` from `./src/eval/index.mjs`. Supply per-assignment `task_id`, `repeat`, `arm` (`enabled` or `disabled`), `active_rule_ids`, `pass`, `spend_usd` and any failures, and save the analysis as `$WORK/paired.json`.
 
 ### Decide
 
