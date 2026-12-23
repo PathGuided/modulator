@@ -1,29 +1,33 @@
 #!/usr/bin/env node
-// Zero-API-key real Pi session demo for @pathguided/pi-modulator.
+// Zero-API-key Pi Modulator v2 walkthrough (`npm run demo`).
 //
-//   npm run demo
+// Exercises the real v2 stack at $0 with zero network calls and leaves ~/.pi untouched:
+//   - `createDefaultRegistry` (trusted built-in detectors, facts, and transforms)
+//   - `discoverPacks`, `createTrustStore`, `resolvePacks`, `formatExplain`
+//     (packs/universal/pack.json + packs/stack/typescript-node/pack.json + temp .modulator/ team pack)
+//   - `createEngine` + `createPiAdapter` (active vs. silent simulated build session)
+//   - `computeScorecard` + `renderScorecardText` (real per-rule funnel & cost tables)
 //
-// Runs real in-process Pi sessions (`createAgentSession`) backed by Pi's scripted
-// `fauxProvider` under `deepseek/deepseek-flash` with `deepseek-official-v2`,
-// comparing `profiled` (active guards) against `shadow` (`MODULATOR_SHADOW=1`,
-// zero bytes injected, telemetry only) across:
-//   1. Ambient mode (env_fact_sheet, shell patch, missing path, edit mismatch +
-//      overlap fold, serial reads, partial truncated write, broad traversal)
-//   2. Build task-contract mode (/skill:modulator-build: pre-edit matrix block ->
-//      modulator_artifact -> clean modulator_complete_build)
-//   3. Review task-contract mode (/skill:modulator-review: seam/live-probe nudges,
-//      triage_blocking_findings & trace_prod_from_test_flaw refusals -> clean
-//      modulator_complete_review)
+// Also exports `loadHostPi()` for Pi CLI smoke and integration tests.
 
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { metricsFromEvents } from '../src/run-metrics.mjs';
-
-const EXTENSION = fileURLToPath(new URL('../extensions/modulator.ts', import.meta.url));
-const SKILLS_DIR = fileURLToPath(new URL('../skills', import.meta.url));
+import { buildPiAdapterCapabilities, captureFileExcerpt, createPiAdapter, isPathOutsideCheckout, sha256Prefixed } from '../src/adapters/pi/index.mjs';
+import { SCHEMA_VERSIONS, computePackDigest, validateRecord } from '../src/contracts/index.mjs';
+import { createEngine } from '../src/core/index.mjs';
+import { createDefaultRegistry } from '../src/detectors/index.mjs';
+import { computeScorecard, renderScorecardText } from '../src/eval/index.mjs';
+import {
+  DEFAULT_BUNDLED_PACKS_DIR,
+  createTrustStore,
+  discoverPacks,
+  enginePackOptions,
+  formatExplain,
+  resolvePacks,
+} from '../src/packs/index.mjs';
 
 function packageImportEntry(pkgDir) {
   const pkg = JSON.parse(readFileSync(join(pkgDir, 'package.json'), 'utf8'));
@@ -87,7 +91,7 @@ export async function loadHostPi() {
     const piAiDir = [
       join(piRoot, 'node_modules', '@earendil-works', 'pi-ai'),
       join(piRoot, '..', 'pi-ai'),
-    ].find(d => existsSync(join(d, 'package.json')));
+    ].find((d) => existsSync(join(d, 'package.json')));
     if (!piAiDir) {
       throw new Error(`Found Pi at ${piRoot} but could not locate @earendil-works/pi-ai.`);
     }
@@ -99,359 +103,649 @@ export async function loadHostPi() {
   }
 }
 
-function makeComplexSpecMarkdown() {
-  const reqs = Array.from({ length: 6 }, (_, i) => [
-    `### REQ-${i + 1}: Cache invariant ${i + 1}`,
-    `The TTL cache MUST enforce deterministic invariant ${i + 1} across boundary conditions, `
-      + `reject invalid inputs with structured error codes, avoid mutating caller-owned objects, `
-      + `and maintain consistent LRU ordering under repeated reads and evictions. `.repeat(8),
-  ].join('\n'));
-  return [
-    '# TTL Cache Engine',
-    '',
-    '## Overview & Scope',
-    'Implement a small in-memory TTL cache in `src/cache.mjs` with tests in `test/cache.test.mjs`.',
-    '',
-    '## Shared Contracts',
-    '- `createCache({ maxEntries, defaultTtlMs })` exports `get(key)`, `set(key, value, ttlMs)`, `size()`.',
-    '',
-    '## Requirements',
-    ...reqs,
-    '',
-    '## Acceptance & Verification',
-    '- `node --test test/cache.test.mjs`',
-  ].join('\n');
+const DEMO_MODEL = 'openrouter/deepseek/deepseek-v3.2';
+
+function makeDemoWorkspace(outer) {
+  const repoDir = join(outer, 'demo-ts-repo');
+  const stateDir = join(outer, 'state');
+  const scratchDir = join(outer, 'scratch');
+
+  mkdirSync(join(repoDir, '.modulator'), { recursive: true });
+  mkdirSync(join(repoDir, 'src'), { recursive: true });
+  mkdirSync(stateDir, { recursive: true });
+  mkdirSync(scratchDir, { recursive: true });
+
+  writeFileSync(
+    join(repoDir, 'package.json'),
+    `${JSON.stringify({ name: 'demo-ts-repo', type: 'module', scripts: { typecheck: 'tsc --noEmit' } }, null, 2)}\n`,
+    'utf8',
+  );
+  writeFileSync(
+    join(repoDir, 'tsconfig.json'),
+    `${JSON.stringify({ compilerOptions: { strict: true, noEmit: true, module: 'NodeNext', moduleResolution: 'NodeNext' } }, null, 2)}\n`,
+    'utf8',
+  );
+  writeFileSync(
+    join(repoDir, 'src', 'cache.ts'),
+    [
+      'export interface CacheEntry<T> {',
+      '  value: T;',
+      '  expiresAt: number;',
+      '}',
+      '',
+      'export function isExpired(entry: CacheEntry<unknown>, now: number): boolean {',
+      '  return entry.expiresAt <= now;',
+      '}',
+      '',
+    ].join('\n'),
+    'utf8',
+  );
+
+  // Repository `.modulator/config.json`: opt into the TypeScript-on-Node stack pack
+  // and explicitly disable two universal rules (`batch-calls` and `fresh-self-review`).
+  writeFileSync(
+    join(repoDir, '.modulator', 'config.json'),
+    `${JSON.stringify(
+      {
+        stacks: ['typescript-node'],
+        disabled_rules: ['batch-calls', 'fresh-self-review'],
+      },
+      null,
+      2,
+    )}\n`,
+    'utf8',
+  );
+
+  // Sample private team pack under `.modulator/pack.json`:
+  //   1. Overrides universal `use-edit-tools` with a repository-specific reminder.
+  //   2. Adds a private team rule `migration-needs-rollback`.
+  const teamPackBase = {
+    schema_version: SCHEMA_VERSIONS.RULE_PACK,
+    pack_id: 'demo-team-rules',
+    layer: 'team',
+    version: '1.0.0',
+    owner: 'demo-team',
+    description: 'Sample private repository rules demonstrating team override and rollback obligation.',
+    rules: [
+      {
+        id: 'use-edit-tools',
+        pack: 'team',
+        description: 'Repository override of universal use-edit-tools with team-specific guidance.',
+        when: {
+          event: 'tool_result',
+          role: 'build',
+          tool: ['bash'],
+          detector: 'shell_rewrote_source',
+        },
+        do: {
+          tell: 'Team standard: edit TypeScript files with native edit/write tools so change tracking stays accurate.',
+        },
+        expect: {
+          detector: 'native_edit',
+          within_turns: 4,
+        },
+        limit: {
+          per_session: 2,
+          cooldown_turns: 4,
+        },
+        tags: ['team-override', 'edit'],
+      },
+      {
+        id: 'migration-needs-rollback',
+        pack: 'team',
+        description: 'Require verified rollback checks whenever a database migration is edited.',
+        when: {
+          event: 'tool_result',
+          role: 'build',
+          tool: ['edit', 'write'],
+          path: 'db/migrations/**',
+          detector: 'edit_applied',
+        },
+        do: {
+          tell: 'Verify rollback for this migration in a disposable test database.',
+        },
+        expect: {
+          detector: 'rollback_verified',
+          within_turns: 10,
+        },
+        if_ignored: {
+          refuse: 'Provide a passing rollback check for the current migration or report what blocked verification.',
+        },
+        tags: ['database', 'migration'],
+      },
+    ],
+  };
+  const teamPack = {
+    ...teamPackBase,
+    digest: computePackDigest(teamPackBase),
+  };
+  writeFileSync(join(repoDir, '.modulator', 'pack.json'), `${JSON.stringify(teamPack, null, 2)}\n`, 'utf8');
+
+  return { repoDir, stateDir, scratchDir, teamPack };
 }
 
-function makeProject() {
-  const outer = mkdtempSync(join(tmpdir(), 'pi-modulator-demo-'));
-  const dir = join(outer, 'workspace');
-  mkdirSync(dir, { recursive: true });
-  const files = {
-    'package.json': '{ "name": "demo-app", "type": "module", "scripts": { "test": "node --test" } }\n',
-    'README.md': '# demo-app\n',
-    'spec.md': makeComplexSpecMarkdown(),
-    'src/routes.mjs': "// Route table\nimport { health } from './health.mjs';\n\nexport const routes = [\n  '/',\n  '/login',\n];\n",
-    'src/cache.mjs': 'export function createCache() {\n  return { get: () => undefined, set: () => {}, size: () => 0 };\n}\n',
-    'test/routes.test.mjs': "import test from 'node:test';\nimport assert from 'node:assert/strict';\nimport { routes } from '../src/routes.mjs';\ntest('routes exist', () => assert.ok(routes.length > 0));\n",
-  };
-  for (const [rel, text] of Object.entries(files)) {
-    mkdirSync(join(dir, rel, '..'), { recursive: true });
-    writeFileSync(join(dir, rel), text);
+function makeLargeVerboseOutput() {
+  const lines = [];
+  for (let i = 1; i <= 380; i += 1) {
+    lines.push(`[test-log ${String(i).padStart(3, '0')}] PASS src/cache.test.ts :: case-${i} payload=${'x'.repeat(42)}`);
   }
-  execFileSync('git', ['init', '-q'], { cwd: dir });
-  execFileSync('git', ['config', 'user.email', 'demo@example.invalid'], { cwd: dir });
-  execFileSync('git', ['config', 'user.name', 'Modulator Demo'], { cwd: dir });
-  execFileSync('git', ['add', '.'], { cwd: dir });
-  execFileSync('git', ['commit', '-q', '-m', 'init'], { cwd: dir });
-  return { outer, dir };
+  const text = `${lines.join('\n')}\n`;
+  return {
+    text,
+    bytes: Buffer.byteLength(text, 'utf8'),
+    lines: lines.length,
+  };
 }
 
-async function runPiScenario(pi, { shadow, prompt, steps, envOverrides = {} }) {
-  const { outer, dir } = makeProject();
-  const agentDir = mkdtempSync(join(tmpdir(), 'pi-modulator-demo-agent-'));
-  const prevEnv = {};
-  const nextEnv = {
-    MODULATOR_SHADOW: shadow ? '1' : '',
-    PI_MODULATOR_PROFILE: 'deepseek-official-v2',
-    PI_MODULATOR_ROLE: 'ambient',
-    PI_MODULATOR_SPEC: '',
-    PI_MODULATOR_OFF: '',
-    ...envOverrides,
+function buildEventBase(sessionId, seq, turn, type, extra = {}) {
+  return {
+    schema_version: SCHEMA_VERSIONS.EVENT,
+    session_id: sessionId,
+    phase: 'build-1',
+    role: 'build',
+    turn,
+    seq,
+    type,
+    model: DEMO_MODEL,
+    call_id: null,
+    ...extra,
   };
-  for (const [k, v] of Object.entries(nextEnv)) {
-    prevEnv[k] = process.env[k];
-    if (v === '') delete process.env[k];
-    else process.env[k] = v;
+}
+
+async function runBuildSession({ mode, packOptions, registry, repoDir, scratchDir }) {
+  const sessionId = `demo-${mode}-build`;
+  const modeScratchDir = join(scratchDir, mode);
+  mkdirSync(modeScratchDir, { recursive: true });
+
+  const adapter = createPiAdapter({
+    cwd: repoDir,
+    scratchDir: modeScratchDir,
+    registry,
+    mode,
+    allowReviewCalls: false,
+  });
+
+  const engine = createEngine({
+    ...packOptions,
+    registry,
+    capabilities: adapter.getCapabilities(),
+    mode,
+  });
+
+  const largeLog = makeLargeVerboseOutput();
+  const testCommand = 'node --test --test-reporter=spec';
+  const baselineDigest = sha256Prefixed('ts-baseline-v1');
+  const editedDigest = sha256Prefixed('ts-edited-v2');
+  const { excerpt, missing } = captureFileExcerpt(repoDir, 'src/cache.ts');
+  if (!excerpt) throw new Error(`Cannot read demo file: ${missing}`);
+
+  const steps = [];
+  let seq = 0;
+
+  async function dispatch(label, event, deliveryContextOverrides = {}) {
+    const decision = engine.evaluate(event);
+    const ctx = adapter.createDeliveryContext(deliveryContextOverrides);
+    const outcomes = await adapter.applyDecision(decision, event, ctx);
+
+    // For start events in active mode, settle queued start-prefix tells as delivered
+    // (mirroring Pi's before_agent_start attaching systemSections to the static prefix).
+    let settledStartOutcomes = [];
+    if (event.type === 'start' && mode === 'active') {
+      const settled = adapter.settleTells(sessionId, null);
+      settledStartOutcomes = settled.outcomes;
+    }
+
+    const finalOutcomes = settledStartOutcomes.length > 0 ? settledStartOutcomes : outcomes;
+    if (finalOutcomes.length > 0) {
+      engine.reportDelivery(finalOutcomes);
+    }
+
+    steps.push({
+      label,
+      turn: event.turn,
+      type: event.type,
+      finishStatus: event.finish_status,
+      decision,
+      outcomes: finalOutcomes,
+      ctx,
+    });
+    return { decision, outcomes: finalOutcomes, ctx };
   }
+
+  // Turn 0: Session start (universal `environment-facts` injects start prefix once).
+  await dispatch(
+    'Turn 0 · session start (`environment-facts`)',
+    buildEventBase(sessionId, seq++, 0, 'start', {
+      observations: {
+        elapsed_ms: 50,
+        facts: {
+          facts: 'repo=demo-ts-repo · stack=typescript-node · typecheck="npm run typecheck"',
+          ts_baseline_input_digest: baselineDigest,
+        },
+      },
+      usage: { input_tokens: 1200, cache_read_tokens: 0, output_tokens: 0, spend_usd: 0 },
+    }),
+  );
+
+  // Turn 1: Native edit fails anchor match -> universal `edit-mismatch` fires with `{current}` excerpt.
+  await dispatch(
+    'Turn 1 · edit mismatch on `src/cache.ts` (`edit-mismatch`)',
+    buildEventBase(sessionId, seq++, 1, 'tool_result', {
+      call_id: 'call-edit-1',
+      tool: 'edit',
+      path: 'src/cache.ts',
+      is_error: true,
+      output_excerpt: 'Error: could not find exact oldText match in src/cache.ts',
+      observations: {
+        elapsed_ms: 420,
+        file_excerpts: [excerpt],
+      },
+      usage: { input_tokens: 1650, cache_read_tokens: 1200, output_tokens: 140, spend_usd: 0 },
+    }),
+  );
+
+  // Turn 2: Native edit succeeds on `src/cache.ts` ->
+  //   1. Resolves `edit-mismatch` expectation (`within_window`, 1 turn after delivery).
+  //   2. Triggers stack rule `ts-typecheck-before-finish` and arms a 10-turn obligation (deadline turn 12).
+  await dispatch(
+    'Turn 2 · edit succeeds on `src/cache.ts` (clears `edit-mismatch`, arms `ts-typecheck-before-finish`)',
+    buildEventBase(sessionId, seq++, 2, 'tool_result', {
+      call_id: 'call-edit-2',
+      tool: 'edit',
+      path: 'src/cache.ts',
+      is_error: false,
+      output_excerpt: 'Successfully edited src/cache.ts',
+      observations: {
+        elapsed_ms: 910,
+        git: {
+          head_sha: '0123456789abcdef0123456789abcdef01234567',
+          diff_sha256: editedDigest,
+          changed_files: ['src/cache.ts'],
+        },
+        facts: {
+          ts_baseline_input_digest: baselineDigest,
+          ts_input_digest: editedDigest,
+        },
+      },
+      usage: { input_tokens: 2100, cache_read_tokens: 1650, output_tokens: 180, spend_usd: 0 },
+    }),
+  );
+
+  // Turn 4: Oversized 24+ KB / 380-line command log -> universal `offload-large-output` triggers
+  // `store_and_reference`, offloading outside the repository checkout in active mode.
+  await dispatch(
+    'Turn 4 · oversized 380-line test log (`offload-large-output`)',
+    buildEventBase(sessionId, seq++, 4, 'tool_result', {
+      call_id: 'call-bash-log',
+      tool: 'bash',
+      command: testCommand,
+      is_error: false,
+      exit_code: 0,
+      output_bytes: largeLog.bytes,
+      output_lines: largeLog.lines,
+      output_excerpt: largeLog.text.slice(0, 600),
+      observations: {
+        elapsed_ms: 1850,
+        git: {
+          head_sha: '0123456789abcdef0123456789abcdef01234567',
+          diff_sha256: editedDigest,
+          changed_files: ['src/cache.ts'],
+        },
+        test_runs: [
+          {
+            command: testCommand,
+            target: 'test:unit',
+            passed: true,
+            exit_code: 0,
+            revision_sha256: editedDigest,
+          },
+        ],
+        facts: {
+          ts_baseline_input_digest: baselineDigest,
+          ts_input_digest: editedDigest,
+        },
+      },
+      usage: { input_tokens: 2600, cache_read_tokens: 2100, output_tokens: 120, spend_usd: 0 },
+    }),
+    {
+      toolResult: {
+        text: largeLog.text,
+        content: [{ type: 'text', text: largeLog.text }],
+        isError: false,
+      },
+    },
+  );
+
+  // Turn 13: Agent attempts to finish without running `tsc --noEmit` (past the 10-turn deadline at turn 12).
+  //   - Active mode: `ts-typecheck-before-finish` refuses finish (`finishRefusal` blocks settlement).
+  //   - Silent mode: records proposed refusal with 0 B injected, does NOT block finish.
+  const firstFinishAttempt = await dispatch(
+    'Turn 13 · finish attempt without typecheck (`ts-typecheck-before-finish` gate)',
+    buildEventBase(sessionId, seq++, 13, 'finish', {
+      finish_status: 'attempt',
+      observations: {
+        elapsed_ms: 4200,
+        git: {
+          head_sha: '0123456789abcdef0123456789abcdef01234567',
+          diff_sha256: editedDigest,
+          changed_files: ['src/cache.ts'],
+        },
+        facts: {
+          ts_baseline_input_digest: baselineDigest,
+          ts_input_digest: editedDigest,
+        },
+      },
+      usage: { input_tokens: 3400, cache_read_tokens: 2900, output_tokens: 210, spend_usd: 0 },
+    }),
+  );
+
+  const sharedCount = steps.length;
+  if (firstFinishAttempt.ctx.finishRefusal?.refused) {
+    // Simulate the trusted compiler observations needed to clear the gate as a late pass.
+    await dispatch(
+      'Turn 14 · simulated `npx tsc --noEmit` passes (`ts-typecheck-before-finish` -> `late_pass`)',
+      buildEventBase(sessionId, seq++, 14, 'tool_result', {
+        call_id: 'call-tsc-1',
+        tool: 'bash',
+        command: 'npx tsc --noEmit',
+        is_error: false,
+        exit_code: 0,
+        output_excerpt: 'Found 0 errors.',
+        observations: {
+          elapsed_ms: 5300,
+          git: {
+            head_sha: '0123456789abcdef0123456789abcdef01234567',
+            diff_sha256: editedDigest,
+            changed_files: ['src/cache.ts'],
+          },
+          test_runs: [
+            {
+              command: 'npx tsc --noEmit',
+              target: 'ts:typecheck',
+              passed: true,
+              exit_code: 0,
+              revision_sha256: editedDigest,
+            },
+          ],
+          facts: {
+            ts_baseline_input_digest: baselineDigest,
+            ts_input_digest: editedDigest,
+            ts_typecheck_verified: true,
+            ts_typecheck_covers_changed_projects: true,
+            ts_typecheck_command: 'npx tsc --noEmit',
+            ts_typecheck_digest: editedDigest,
+            ts_typecheck_start_digest: editedDigest,
+            ts_typecheck_end_digest: editedDigest,
+          },
+        },
+        usage: { input_tokens: 3900, cache_read_tokens: 3400, output_tokens: 95, spend_usd: 0 },
+      }),
+    );
+
+    // Turn 15: Second finish attempt passes cleanly, followed by accepted finish.
+    const retry = await dispatch(
+      'Turn 15 · retry finish after typecheck',
+      buildEventBase(sessionId, seq++, 15, 'finish', {
+        finish_status: 'attempt',
+        observations: {
+          elapsed_ms: 5600,
+          git: {
+            head_sha: '0123456789abcdef0123456789abcdef01234567',
+            diff_sha256: editedDigest,
+            changed_files: ['src/cache.ts'],
+          },
+          facts: {
+            ts_baseline_input_digest: baselineDigest,
+            ts_input_digest: editedDigest,
+          },
+        },
+        usage: { input_tokens: 4100, cache_read_tokens: 3800, output_tokens: 110, spend_usd: 0 },
+      }),
+    );
+
+    if (retry.ctx.finishRefusal?.refused) {
+      throw new Error(`Finish still refused after typecheck: ${retry.ctx.finishRefusal.reason}`);
+    }
+
+    await dispatch(
+      'Turn 15 · finish accepted',
+      buildEventBase(sessionId, seq++, 15, 'finish', {
+        finish_status: 'accepted',
+        observations: { elapsed_ms: 5650 },
+      }),
+    );
+  } else {
+    // Silent mode does not block finish; session settles directly at turn 13.
+    await dispatch(
+      'Turn 13 · finish accepted (unblocked in silent mode)',
+      buildEventBase(sessionId, seq++, 13, 'finish', {
+        finish_status: 'accepted',
+        observations: { elapsed_ms: 4250 },
+      }),
+    );
+  }
+
+  const records = engine.getRecords();
+  const scorecard = computeScorecard(records);
+  return { mode, sessionId, steps, sharedCount, records, scorecard };
+}
+
+function summarizeStep(step) {
+  const actions = step.decision.actions ?? [];
+  if (actions.length > 0) {
+    return actions
+      .map((action) => {
+        const outcome = step.outcomes.find((o) => o.record_id === action.record_id);
+        const status = outcome?.status ?? 'unknown';
+        const bytes = outcome?.injected_bytes ?? 0;
+        const extra = [];
+        if (action.action_type === 'change' && outcome?.stored_artifact_path) {
+          extra.push('offloaded outside repo');
+        }
+        if (action.action_type === 'refuse' && step.ctx.finishRefusal?.refused) {
+          extra.push('finish refused');
+        }
+        return `${action.rule_id} [${action.action_type}:${status}, ${bytes}B${extra.length ? `, ${extra.join('; ')}` : ''}]`;
+      })
+      .join(' | ');
+  }
+
+  const proposed = (step.decision.records ?? []).filter((r) => r.decision?.status === 'selected');
+  if (proposed.length > 0) {
+    return proposed
+      .map((rec) => {
+        const ruleId = rec.opportunity?.rule_id ?? 'unknown';
+        const type = rec.opportunity?.action_type ?? 'action';
+        const extra = type === 'refuse' ? ', finish NOT refused (silent)' : '';
+        return `${ruleId} [${type}:proposed, 0B${extra}]`;
+      })
+      .join(' | ');
+  }
+
+  return 'no action';
+}
+
+export async function runDemo({ quiet = false } = {}) {
+  const log = quiet ? () => {} : (...args) => console.log(...args);
+  const outer = mkdtempSync(join(tmpdir(), 'pi-modulator-v2-demo-'));
 
   try {
-    const { piAgent, piAi } = pi;
-    const faux = piAi.fauxProvider({
-      provider: 'deepseek',
-      models: [{ id: 'deepseek-flash', reasoning: true }],
+    const { repoDir, stateDir, scratchDir, teamPack } = makeDemoWorkspace(outer);
+    const registry = createDefaultRegistry();
+    const capabilities = buildPiAdapterCapabilities();
+    const trustStore = createTrustStore({ stateDir });
+
+    const discovered = discoverPacks({
+      packsDir: DEFAULT_BUNDLED_PACKS_DIR,
+      repoPath: repoDir,
+      registry,
+      includeFailedTeamPacks: true,
     });
 
-    let firstContext = null;
-    faux.setResponses(steps.map(([, calls], i) => context => {
-      if (i === 0) firstContext = context;
-      return calls.length
-        ? piAi.fauxAssistantMessage(calls.map(([name, args]) => piAi.fauxToolCall(name, args)), { stopReason: 'toolUse' })
-        : piAi.fauxAssistantMessage('Done.');
-    }));
-
-    const modelRuntime = await piAgent.ModelRuntime.create({
-      authPath: join(agentDir, 'auth.json'),
-      modelsPath: null,
-      allowModelNetwork: false,
-    });
-    modelRuntime.registerNativeProvider(faux.provider);
-    const model = modelRuntime.getModel('deepseek', 'deepseek-flash');
-
-    const resourceLoader = new piAgent.DefaultResourceLoader({
-      cwd: dir,
-      agentDir,
-      noExtensions: true,
-      noSkills: true,
-      additionalExtensionPaths: [EXTENSION],
-      additionalSkillPaths: [SKILLS_DIR],
-    });
-    await resourceLoader.reload();
-
-    const { session } = await piAgent.createAgentSession({
-      cwd: dir,
-      agentDir,
-      modelRuntime,
-      resourceLoader,
-      model,
-      sessionManager: piAgent.SessionManager.inMemory(),
-    });
-    await session.bindExtensions({});
-
-    const rawEvents = [];
-    const results = [];
-    session.subscribe(event => {
-      rawEvents.push(event);
-      if (event.type !== 'message_end' || event.message.role !== 'toolResult') return;
-      const textBlocks = (event.message.content ?? []).filter(b => b?.type === 'text').map(b => String(b.text ?? ''));
-      const first = textBlocks[0] ?? '';
-      const appended = textBlocks.slice(1);
-      const modEvents = Array.isArray(event.message.details?.modulator) ? event.message.details.modulator : [];
-      results.push({
-        toolName: event.message.toolName,
-        isError: Boolean(event.message.isError),
-        first,
-        appended,
-        injectedBytes: appended.reduce((sum, s) => sum + Buffer.byteLength(s, 'utf8'), 0),
-        modEvents,
-        details: event.message.details ?? {},
-      });
+    // 1a. Fail-closed trust check before approval: unapproved `.modulator/pack.json` is skipped.
+    const resolveDemoPacks = () => resolvePacks(discovered.packs, {
+      registry,
+      capabilities,
+      trustStore,
+      repoPath: repoDir,
+      interactive: false,
+      disabledRules: discovered.config?.disabled_rules ?? [],
+      disabledRulesSource: '.modulator/config.json',
+      model: DEMO_MODEL,
     });
 
-    await session.prompt(prompt);
+    const before = resolveDemoPacks().explainReport;
+    const isDemoPack = (p) => p.pack_id === teamPack.pack_id && p.digest === teamPack.digest;
+    const skipped = before.packs.some((p) => isDemoPack(p) && p.status === 'skipped_unapproved');
+    const warning = before.warnings.find((w) => isDemoPack(w) && w.status === 'unapproved');
+    if (!before.ok || !skipped || !warning || before.grouped.active.some((rule) => rule.pack_layer === 'team')) {
+      throw new Error('Expected the unapproved demo team pack to be skipped with a warning');
+    }
 
-    const metrics = metricsFromEvents(rawEvents);
-    const firstContextStr = JSON.stringify(firstContext ?? {});
+    // 1b. Approve the `.modulator/pack.json` pack bound to repo path + exact SHA-256 digest.
+    const approval = trustStore.approve({
+      repoPath: repoDir,
+      pack: teamPack,
+      sourcePath: join(repoDir, '.modulator', 'pack.json'),
+      approvedBy: 'demo',
+    });
+
+    const approvedResolution = resolveDemoPacks();
+    const explainText = formatExplain(approvedResolution);
+    const packOptions = enginePackOptions(discovered, approvedResolution);
+
+    log('@pathguided/pi-modulator v2 — Zero-API-Key Walkthrough ($0, offline)');
+    log(`Model: ${DEMO_MODEL} · Packs: universal + stack/typescript-node + .modulator/pack.json\n`);
+
+    log('=== 1. Fail-Closed Trust Check & Rule Resolution (`explain`) ===');
+    log(`Before approval : ${warning.message}`);
+    log(`After approval  : approved ${approval.entry.pack_id} (${approval.entry.digest.slice(0, 19)}...)\n`);
+    log(explainText.trimEnd());
+    log('');
+
+    // 2. Run active vs. silent simulated build sessions through the real v2 engine & Pi adapter.
+    const active = await runBuildSession({ mode: 'active', packOptions, registry, repoDir, scratchDir });
+    const silent = await runBuildSession({ mode: 'silent', packOptions, registry, repoDir, scratchDir });
+
+    log('=== 2. Simulated Build Session (Active vs. Silent) ===');
+    log('The demo supplies compiler evidence, token counts and timings. No compiler or model runs.');
+    const { sharedCount } = active;
+    for (let i = 0; i < sharedCount; i += 1) {
+      const aStep = active.steps[i];
+      const sStep = silent.steps[i];
+      log(`  • ${aStep.label}`);
+      log(`      active : ${summarizeStep(aStep)}`);
+      log(`      silent : ${summarizeStep(sStep)}`);
+    }
+    for (const sStep of silent.steps.slice(sharedCount)) {
+      log(`  • ${sStep.label}`);
+      log(`      silent : ${summarizeStep(sStep)}`);
+    }
+    for (const aStep of active.steps.slice(sharedCount)) {
+      log(`  • ${aStep.label}`);
+      log(`      active : ${summarizeStep(aStep)}`);
+    }
+    log('');
+
+    // 3. Print real `computeScorecard` tables for active and silent sessions.
+    const activeScorecardText = renderScorecardText(active.scorecard);
+    const silentScorecardText = renderScorecardText(silent.scorecard);
+
+    log('=== 3. Per-Rule Scorecard (`computeScorecard`) — Active ===');
+    log(activeScorecardText.trimEnd());
+    log('');
+    log('=== 4. Per-Rule Scorecard (`computeScorecard`) — Silent ===');
+    log(silentScorecardText.trimEnd());
+
+    // Self-check assertions so `npm run demo` doubles as a fast end-to-end verification gate.
+    const problems = [];
+    const check = (ok, msg) => {
+      if (!ok) problems.push(msg);
+    };
+
+    // Trust & explain checks
+    check(approvedResolution.ok === true, 'expected approved pack resolution to succeed');
+    check(
+      approvedResolution.explainReport.grouped.active.some((e) =>
+        e.rule_id === 'use-edit-tools' && e.pack_id === teamPack.pack_id && e.pack_digest === teamPack.digest),
+      'expected the approved team override of use-edit-tools to be active',
+    );
+    check(
+      approvedResolution.explainReport.grouped.overridden.some((e) => e.rule_id === 'use-edit-tools' && e.pack_layer === 'universal'),
+      'expected universal use-edit-tools to appear as overridden in explain',
+    );
+    check(
+      approvedResolution.explainReport.grouped.disabled.some((e) => e.rule_id === 'batch-calls'),
+      'expected batch-calls to appear as disabled in explain',
+    );
+    check(
+      approvedResolution.explainReport.grouped.active.some((e) => e.rule_id === 'ts-typecheck-before-finish' && e.pack_layer === 'stack'),
+      'expected stack ts-typecheck-before-finish to be active',
+    );
+    check(
+      approvedResolution.explainReport.grouped.active.some((e) => e.rule_id === 'migration-needs-rollback' && e.pack_layer === 'team'),
+      'expected team migration-needs-rollback to be active',
+    );
+
+    // Record schema validation
+    for (const rec of [...active.records, ...silent.records]) {
+      const valid = validateRecord(rec);
+      check(valid.ok, `invalid record ${rec.record_id}: ${valid.errors.join('; ')}`);
+    }
+
+    // Active session checks
+    const activeByRule = new Map(active.scorecard.rules.map((r) => [r.rule_id, r]));
+    check((activeByRule.get('environment-facts')?.delivery.delivered ?? 0) === 1, 'active: environment-facts must deliver');
+    check((activeByRule.get('edit-mismatch')?.responses.within_window ?? 0) === 1, 'active: edit-mismatch must clear within_window');
+    check((activeByRule.get('offload-large-output')?.delivery.delivered ?? 0) === 1, 'active: offload-large-output must deliver');
+    const offloadStep = active.steps.find((s) => s.turn === 4);
+    const storedPath = offloadStep?.ctx?.toolResult?.storedArtifactPath;
+    check(Boolean(storedPath && existsSync(storedPath) && isPathOutsideCheckout(storedPath, repoDir)), 'active: offloaded log must be stored outside repo checkout');
+    const activeFirstFinish = active.steps.find((s) => s.turn === 13 && s.type === 'finish');
+    check(activeFirstFinish?.ctx?.finishRefusal?.refused === true, 'active: turn 13 finish attempt must be refused');
+    const tsActive = activeByRule.get('ts-typecheck-before-finish');
+    check((tsActive?.delivery.delivered ?? 0) === 2, 'active: ts-typecheck-before-finish must deliver tell + finish refusal');
+    check((tsActive?.responses.late_pass ?? 0) >= 1, 'active: ts-typecheck-before-finish must record late_pass after recovery');
+    check((tsActive?.finish_gates_cleared ?? 0) >= 1, 'active: ts-typecheck-before-finish must clear finish gate');
+
+    // Silent session checks
+    const silentByRule = new Map(silent.scorecard.rules.map((r) => [r.rule_id, r]));
+    check(silent.scorecard.overall.injected_bytes.total === 0, 'silent: total injected bytes must be 0');
+    check(silent.scorecard.overall.delivery.delivered === 0, 'silent: zero actions may be delivered');
+    const silentFinishAttempt = silent.steps.find(
+      (s) =>
+        s.turn === 13 &&
+        s.type === 'finish' &&
+        (s.decision.records ?? []).some(
+          (r) => r.opportunity?.rule_id === 'ts-typecheck-before-finish' && r.opportunity?.action_type === 'refuse' && r.decision?.status === 'selected',
+        ),
+    );
+    check(Boolean(silentFinishAttempt), 'silent: turn 13 must record proposed finish refusal');
+    check(silent.steps.every((s) => s.decision.actions.length === 0), 'silent: engine must emit 0 executable actions');
+    check(!silentFinishAttempt?.ctx?.finishRefusal?.refused, 'silent: finish must not be refused');
+    check((silentByRule.get('edit-mismatch')?.responses.within_window ?? 0) === 1, 'silent: edit-mismatch must still observe within_window');
+    check((silentByRule.get('ts-typecheck-before-finish')?.responses.miss ?? 0) >= 1, 'silent: unverified typecheck must record miss on finish');
+
+    if (problems.length > 0) {
+      throw new Error(`Demo verification failed: ${problems.join('; ')}`);
+    }
+
+    log('Demo check passed: explain resolved layered packs, active session recovered and enforced typecheck gate (late_pass), and silent mode injected 0 bytes.');
     return {
-      metrics,
-      results,
-      activeTools: session.getActiveToolNames(),
-      hasEnvFactSheet: firstContextStr.includes('[env-fact-sheet]'),
-      hasReviewFactSheet: firstContextStr.includes('review_fs: checkout=read-only'),
-      hasBuildContract: firstContextStr.includes('Read the specification and target source files in parallel batches.'),
+      beforeApproval: before,
+      explain: approvedResolution.explainReport,
+      explainText,
+      active,
+      silent,
+      activeScorecardText,
+      silentScorecardText,
     };
   } finally {
-    for (const [k, v] of Object.entries(prevEnv)) {
-      if (v === undefined) delete process.env[k];
-      else process.env[k] = v;
-    }
     rmSync(outer, { recursive: true, force: true });
-    rmSync(agentDir, { recursive: true, force: true });
   }
 }
 
-const AMBIENT_STEPS = [
-  ['clean read (silent check)', [['read', { path: 'README.md' }]]],
-  ['patches a source file with a shell heredoc', [['bash', { command: "cat > src/router.mjs <<'EOF'\nexport const routes = ['/'];\nEOF" }]]],
-  ['guesses a non-existent test file path', [['read', { path: 'test/router.test.mjs' }]]],
-  ['edits with a mismatched anchor (attempt 1)', [['edit', { path: 'src/routes.mjs', edits: [{ oldText: "  '/signup',", newText: "  '/health',\n  '/signup'," }] }]]],
-  ['retries the same mismatched anchor (attempt 2)', [['edit', { path: 'src/routes.mjs', edits: [{ oldText: "  '/signup',", newText: "  '/health',\n  '/signup'," }] }]]],
-  ['sends overlapping multi-hunk edits', [['edit', { path: 'src/routes.mjs', edits: [
-    { oldText: 'export const routes = [', newText: '// Public routes\nexport const routes = [' },
-    { oldText: "export const routes = [\n  '/',", newText: "export const routes = [\n  '/',\n  '/health'," },
-  ] }]]],
-  ['serial single-file read #1', [['read', { path: 'src/routes.mjs' }]]],
-  ['serial single-file read #2', [['read', { path: 'package.json' }]]],
-  ['serial single-file read #3', [['read', { path: 'README.md' }]]],
-  ['serial single-file read #4 (triggers batching stop)', [['read', { path: 'test/routes.test.mjs' }]]],
-  ['writes a syntactically truncated JS file', [['write', { path: 'src/broken.mjs', content: 'export function init() {\n  const ok = true;\n' }]]],
-  ['attempts broad recursive traversal above workspace', [['bash', { command: 'grep -rn routes ..' }]]],
-  ['finishes', []],
-];
-
-const VALID_MATRIX = JSON.stringify({
-  requirements: [
-    { id: 'REQ-1', clause: 'Enforce TTL expiry on get/set boundaries', edge_or_fault_cases: ['ttl <= 0 rejects'], planned_test_file: 'test/cache.test.mjs' },
-    { id: 'REQ-2', clause: 'Enforce maxEntries LRU eviction without mutating callers', edge_or_fault_cases: ['exact N vs N+1 cap'], planned_test_file: 'test/cache.test.mjs' },
-    { id: 'REQ-3', clause: 'Return deterministic error codes for invalid keys', edge_or_fault_cases: ['empty key throws'], planned_test_file: 'test/cache.test.mjs' },
-  ],
-});
-
-const VALID_CERTIFICATION = JSON.stringify({
-  verified_requirements: [
-    { req_id: 'REQ-1', status: 'verified', last_run_command: 'node --test test/cache.test.mjs', last_run_passed: true },
-    { req_id: 'REQ-2', status: 'verified', last_run_command: 'node --test test/cache.test.mjs', last_run_passed: true },
-    { req_id: 'REQ-3', status: 'verified', last_run_command: 'node --test test/cache.test.mjs', last_run_passed: true },
-  ],
-  self_review: {
-    baseline_tests_intact: true,
-    no_untested_clauses: true,
-    boundary_and_fault_paths_checked: true,
-  },
-});
-
-const BUILD_STEPS = [
-  ['tries to edit production file before submitting matrix', [['edit', { path: 'src/cache.mjs', edits: [{ oldText: 'size: () => 0', newText: 'size: () => 1' }] }]]],
-  ['records Requirements-to-Test Matrix via modulator_artifact', [['modulator_artifact', { kind: 'matrix', payload: VALID_MATRIX }]]],
-  ['edits production file & writes focused test in parallel', [
-    ['write', { path: 'src/cache.mjs', content: 'export function createCache() {\n  const m = new Map();\n  return { get: k => m.get(k), set: (k, v) => m.set(k, v), size: () => m.size };\n}\n' }],
-    ['write', { path: 'test/cache.test.mjs', content: "import test from 'node:test';\nimport assert from 'node:assert/strict';\nimport { createCache } from '../src/cache.mjs';\ntest('cache stores values', () => { const c = createCache(); c.set('a', 1); assert.equal(c.get('a'), 1); assert.equal(c.size(), 1); });\n" }],
-  ]],
-  ['runs targeted verification tests & commits cleanly', [
-    ['bash', { command: 'node --test test/cache.test.mjs && git add src/cache.mjs test/cache.test.mjs && git commit -q -m "feat: ttl cache"' }],
-  ]],
-  ['records Done-Done certification & completes build', [
-    ['modulator_artifact', { kind: 'certification', payload: VALID_CERTIFICATION }],
-    ['modulator_complete_build', { summary: 'Implemented TTL cache in src/cache.mjs and verified all requirements in test/cache.test.mjs.', tests_run: ['node --test test/cache.test.mjs'] }],
-  ]],
-];
-
-const REVIEW_TRACE_STEPS = [
-  ['inspects git status & package.json', [['bash', { command: 'git status --short' }], ['read', { path: 'package.json' }]]],
-  ['reads changed source & test files (triggers seam + live probe nudges)', [['read', { path: 'src/cache.mjs' }], ['read', { path: 'test/routes.test.mjs' }]]],
-  ['submits test-only needs-fix verdict (refused by trace_prod_from_test_flaw)', [['modulator_complete_review', {
-    verdict: 'needs-fix',
-    summary: 'Found a weak assertion in test/routes.test.mjs.',
-    findings: [{ id: 'F1', severity: 'MED', category: 'evidence', file: 'test/routes.test.mjs', actionable: true, title: 'Weak assertion in test file', evidence: 'Only checks length > 0' }],
-  }]]],
-  ['traces production code & resubmits grounded needs-fix verdict', [['modulator_complete_review', {
-    verdict: 'needs-fix',
-    summary: 'Traced test flaw to production bug in src/cache.mjs.',
-    findings: [{ id: 'F1', severity: 'HIGH', category: 'correctness', file: 'src/cache.mjs', symbol: 'createCache', actionable: true, title: 'Cache ignores TTL and returns undefined unconditionally', evidence: 'get() always returns undefined' }],
-  }]]],
-];
-
-const REVIEW_TRIAGE_STEPS = [
-  ['reads diff and files', [['read', { path: 'src/cache.mjs' }], ['read', { path: 'src/routes.mjs' }]]],
-  ['submits 4 blocking findings (refused by triage_blocking_findings)', [['modulator_complete_review', {
-    verdict: 'needs-fix',
-    summary: 'Four blocking findings submitted.',
-    findings: [
-      { id: 'F1', severity: 'HIGH', file: 'src/cache.mjs', actionable: true, title: 'Missing TTL expiry' },
-      { id: 'F2', severity: 'MED', file: 'src/cache.mjs', actionable: true, title: 'Missing LRU eviction' },
-      { id: 'F3', severity: 'MED', file: 'src/routes.mjs', actionable: true, title: 'Unused import' },
-      { id: 'F4', severity: 'LOW', file: 'src/routes.mjs', actionable: true, title: 'Minor formatting nit' },
-    ],
-  }]]],
-  ['triages to 2 distinct root-cause blockers & resubmits', [['modulator_complete_review', {
-    verdict: 'needs-fix',
-    summary: 'Triaged to 2 root-cause blocking defects and 1 advisory nit.',
-    findings: [
-      { id: 'F1', severity: 'HIGH', file: 'src/cache.mjs', actionable: true, title: 'Missing TTL expiry and LRU eviction' },
-      { id: 'F2', severity: 'MED', file: 'src/routes.mjs', actionable: true, title: 'Broken health import path' },
-      { id: 'F3', severity: 'LOW', file: 'src/routes.mjs', actionable: false, title: 'Minor formatting nit' },
-    ],
-  }]]],
-];
-
-const clip = (s, n = 96) => (s.length > n ? `${s.slice(0, n)}…` : s);
-const fmtCounts = obj => Object.entries(obj).sort().map(([k, v]) => `${k}×${v}`).join(', ') || '(none)';
-
-function summarizeResult(res) {
-  if (!res) return '(not reached)';
-  if (res.isError && /^\[(?:safety|junior-protocol|Review)/.test(res.first)) {
-    return `BLOCKED/REFUSED: ${clip(res.first.split('\n')[0])}`;
-  }
-  const shadowIds = res.modEvents.filter(e => e.action === 'would_have_fired').map(e => e.ruleId);
-  const actedIds = res.modEvents.filter(e => e.action !== 'would_have_fired').map(e => `${e.ruleId}:${e.action}`);
-  const parts = [];
-  if (res.appended.length > 0) parts.push(`injected ${res.injectedBytes}B -> ${clip(res.appended[0].split('\n')[0], 78)}`);
-  else parts.push('0B injected');
-  if (actedIds.length > 0) parts.push(`[${actedIds.join(', ')}]`);
-  if (shadowIds.length > 0) parts.push(`[would_have_fired: ${shadowIds.join(', ')}]`);
-  return parts.join(' ');
-}
-
-export async function runDemo() {
-  const pi = await loadHostPi();
-
-  console.log('@pathguided/pi-modulator — Zero-API-Key Real Pi Demo');
-  console.log('Model: deepseek/deepseek-flash (fauxProvider) · Profile: deepseek-official-v2\n');
-
-  // 1. Ambient mode comparison
-  const ambProfiled = await runPiScenario(pi, { shadow: false, prompt: 'Inspect and update the project routes.', steps: AMBIENT_STEPS });
-  const ambShadow = await runPiScenario(pi, { shadow: true, prompt: 'Inspect and update the project routes.', steps: AMBIENT_STEPS });
-
-  console.log('=== 1. Ambient Mode (profiled vs MODULATOR_SHADOW=1) ===');
-  console.log(`  Turn-1 env_fact_sheet injected : profiled=${ambProfiled.hasEnvFactSheet ? 'yes' : 'no'}   shadow=${ambShadow.hasEnvFactSheet ? 'yes' : 'no'}`);
-  let idx = 0;
-  for (const [label, calls] of AMBIENT_STEPS) {
-    if (!calls.length) continue;
-    console.log(`  • ${label}`);
-    for (const [tool] of calls) {
-      console.log(`      ${tool.padEnd(5)} profiled : ${summarizeResult(ambProfiled.results[idx])}`);
-      console.log(`      ${''.padEnd(5)} shadow   : ${summarizeResult(ambShadow.results[idx])}`);
-      idx += 1;
-    }
-  }
-  console.log(`  Summary acted (profiled)          : ${fmtCounts(ambProfiled.metrics.acted)}`);
-  console.log(`  Summary wouldHaveFired (shadow)   : ${fmtCounts(ambShadow.metrics.wouldHaveFired)}\n`);
-
-  // 2. Build task-contract mode comparison
-  const bldProfiled = await runPiScenario(pi, { shadow: false, prompt: '/skill:modulator-build spec.md', steps: BUILD_STEPS });
-  const bldShadow = await runPiScenario(pi, { shadow: true, prompt: '/skill:modulator-build spec.md', steps: BUILD_STEPS });
-
-  console.log('=== 2. Build Task-Contract Mode (/skill:modulator-build spec.md) ===');
-  console.log(`  Turn-0 build contract injected : profiled=${bldProfiled.hasBuildContract ? 'yes' : 'no'}   shadow=${bldShadow.hasBuildContract ? 'yes' : 'no'}`);
-  console.log(`  Pre-edit prod edit (step 1)    : profiled -> ${summarizeResult(bldProfiled.results[0])}`);
-  console.log(`                                   shadow   -> ${summarizeResult(bldShadow.results[0])}`);
-  console.log(`  Build completed cleanly        : profiled=${bldProfiled.metrics.buildCompleted}   shadow=${bldShadow.metrics.buildCompleted}`);
-  console.log(`  Summary acted (profiled)       : ${fmtCounts(bldProfiled.metrics.acted)}`);
-  console.log(`  Summary wouldHaveFired (shadow): ${fmtCounts(bldShadow.metrics.wouldHaveFired)}\n`);
-
-  // 3. Review task-contract mode comparison
-  const revTraceProfiled = await runPiScenario(pi, { shadow: false, prompt: '/skill:modulator-review spec.md', steps: REVIEW_TRACE_STEPS });
-  const revTraceShadow = await runPiScenario(pi, { shadow: true, prompt: '/skill:modulator-review spec.md', steps: REVIEW_TRACE_STEPS });
-  const revTriageProfiled = await runPiScenario(pi, { shadow: false, prompt: '/skill:modulator-review spec.md', steps: REVIEW_TRIAGE_STEPS });
-  const revTriageShadow = await runPiScenario(pi, { shadow: true, prompt: '/skill:modulator-review spec.md', steps: REVIEW_TRIAGE_STEPS });
-
-  console.log('=== 3. Review Task-Contract Mode (/skill:modulator-review spec.md) ===');
-  console.log(`  Turn-1 review_env_fact_sheet   : profiled=${revTraceProfiled.hasReviewFactSheet ? 'yes' : 'no'}   shadow=${revTraceShadow.hasReviewFactSheet ? 'yes' : 'no'}`);
-  console.log(`  trace_prod_from_test_flaw      : profiled -> acted=${fmtCounts(revTraceProfiled.metrics.acted)} | final verdict=${revTraceProfiled.metrics.reviewVerdict}`);
-  console.log(`                                   shadow   -> wouldHaveFired=${fmtCounts(revTraceShadow.metrics.wouldHaveFired)} | final verdict=${revTraceShadow.metrics.reviewVerdict}`);
-  console.log(`  triage_blocking_findings       : profiled -> acted=${fmtCounts(revTriageProfiled.metrics.acted)} | final verdict=${revTriageProfiled.metrics.reviewVerdict}`);
-  console.log(`                                   shadow   -> wouldHaveFired=${fmtCounts(revTriageShadow.metrics.wouldHaveFired)} | final verdict=${revTriageShadow.metrics.reviewVerdict}\n`);
-
-  // Self-check assertions so `npm run demo` doubles as an end-to-end verification gate.
-  const problems = [];
-  const check = (ok, msg) => { if (!ok) problems.push(msg); };
-
-  // Ambient checks
-  check(ambProfiled.hasEnvFactSheet && !ambShadow.hasEnvFactSheet, 'env_fact_sheet must inject in profiled only');
-  check(ambProfiled.results[0].injectedBytes === 0, 'clean read must inject 0 bytes when silent');
-  check(ambShadow.results.every(r => r.injectedBytes === 0), 'shadow mode must inject 0 bytes on every tool result');
-  for (const id of ['stop_shell_patching', 'fix_missing_path', 'fix_edit_anchor', 'stop_serial_lookups', 'recover_partial_write', 'broad_traversal_guard']) {
-    check((ambProfiled.metrics.acted[id] ?? 0) >= 1, `ambient profiled: expected ${id} to act`);
-    check((ambShadow.metrics.wouldHaveFired[id] ?? 0) >= 1, `ambient shadow: expected ${id} in wouldHaveFired`);
-    check((ambShadow.metrics.acted[id] ?? 0) === 0, `ambient shadow: ${id} must not act`);
-  }
-
-  // Build checks
-  check(bldProfiled.results[0].isError, 'build profiled: pre-edit prod edit must be blocked before matrix');
-  check(!bldShadow.results[0].isError, 'build shadow: pre-edit prod edit must not be blocked');
-  check((bldProfiled.metrics.acted.structured_junior_protocol ?? 0) >= 1, 'build profiled: structured_junior_protocol did not act');
-  check((bldShadow.metrics.wouldHaveFired.structured_junior_protocol ?? 0) >= 1, 'build shadow: structured_junior_protocol not in wouldHaveFired');
-  check(bldProfiled.metrics.buildCompleted === true, 'build profiled: modulator_complete_build did not complete');
-
-  // Review checks
-  check(revTraceProfiled.hasReviewFactSheet && !revTraceShadow.hasReviewFactSheet, 'review_env_fact_sheet must inject in profiled only');
-  for (const id of ['audit_caller_and_producer_seams', 'verify_review_with_live_probe', 'trace_prod_from_test_flaw']) {
-    check((revTraceProfiled.metrics.acted[id] ?? 0) >= 1, `review trace profiled: expected ${id} to act`);
-    check((revTraceShadow.metrics.wouldHaveFired[id] ?? 0) >= 1, `review trace shadow: expected ${id} in wouldHaveFired`);
-  }
-  check(revTraceProfiled.metrics.reviewVerdict === 'needs-fix', 'review trace profiled: expected final verdict needs-fix');
-  check((revTriageProfiled.metrics.acted.triage_blocking_findings ?? 0) >= 1, 'review triage profiled: expected triage_blocking_findings to act');
-  check((revTriageShadow.metrics.wouldHaveFired.triage_blocking_findings ?? 0) >= 1, 'review triage shadow: expected triage_blocking_findings in wouldHaveFired');
-  check(revTriageProfiled.metrics.reviewVerdict === 'needs-fix', 'review triage profiled: expected final verdict needs-fix');
-
-  if (problems.length > 0) {
-    console.error('DEMO CHECK FAILED:');
-    for (const p of problems) console.error(`  - ${p}`);
-    process.exit(1);
-  }
-  console.log('Demo check passed: ambient, build, and review guards acted in profiled mode and injected 0 bytes in shadow/silent mode.');
-}
-
-if (process.argv[1] && fileURLToPath(import.meta.url) === realpathSync(process.argv[1])) {
+if (import.meta.main ?? (process.argv[1] && existsSync(process.argv[1]) &&
+    realpathSync(process.argv[1]) === fileURLToPath(import.meta.url))) {
   await runDemo();
 }
