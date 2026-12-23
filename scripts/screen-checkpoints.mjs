@@ -15,10 +15,12 @@ import { mkdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
+import { canonicalJson, validateRule } from '../src/contracts/index.mjs';
 import { prepareCheckpoints } from '../src/distill/lifecycle.mjs';
 import { redactEvidence } from '../src/distill/evidence.mjs';
 import { ingestTranscripts, runParallelCheckpointScreen } from '../src/distill/index.mjs';
 import {
+  buildCheckpointPromptMessages,
   createOpenAICompatCheckpointRunner,
   createPiCliCheckpointRunner,
   extractCheckpoints,
@@ -50,15 +52,19 @@ Execution Options:
   --dry-run                    Validate checkpoints and emit execution plan without invoking a provider runner
   --runner openai-compat|pi    Built-in live 1-turn continuation runner mode
   --base-url URL               OpenAI-compatible base URL (required for --runner openai-compat)
-  --api-key-env NAME           Env var holding API key (default: OPENAI_API_KEY; required unless localhost)
+  --api-key-env NAME           API key variable (default OPENAI_API_KEY for remote endpoints)
+                               Loopback requests send a key only with an explicit --api-key-env.
   --model MODEL                Model ID for --runner openai-compat or --runner pi
-  --input-price-per-1m USD     USD per 1M uncached input tokens (for spend accounting)
-  --output-price-per-1m USD    USD per 1M output tokens (for spend accounting)
+  --input-price-per-1m USD     USD per 1M uncached input tokens and cache writes
+  --output-price-per-1m USD    USD per 1M output tokens
+                               Capped HTTP runs require both rates. Pi can use its model catalog.
+                               HTTP reserves for request bytes plus framing and the output limit.
+                               Pi reserves for the full input window and the output limit.
   --cached-price-per-1m USD    USD per 1M cached input tokens (defaults to --input-price-per-1m)
   --timeout-ms MS              Per-request/invocation timeout in ms for --runner modes (default: 60000 openai-compat, 120000 pi)
   --max-retries N              Bounded HTTP 429/5xx retries for --runner openai-compat (default: 3)
-  --temperature FLOAT          Sampling temperature for --runner openai-compat (default: 0)
-  --max-tokens N               Max completion tokens for --runner openai-compat (default: 1024)
+  --temperature FLOAT          Sampling temperature for live runners (default: 0)
+  --max-tokens N               Max completion tokens for live runners (default: 1024)
   --pi-path PATH               Path to pi executable for --runner pi (default: pi)
   --rule-file PATH             JSON file containing a candidate RuleDefinition or RulePack
   --rule-message TEXT          Explicit treatment message override for live runners
@@ -90,7 +96,7 @@ function parsePositiveInt(raw, flagName) {
 function parseNonNegativeNumber(raw, flagName) {
   if (raw === undefined) return undefined;
   const n = Number(raw);
-  if (!Number.isFinite(n) || n < 0) {
+  if (!raw.trim() || !Number.isFinite(n) || n < 0) {
     throw new RangeError(`${flagName} must be a finite number >= 0 (got ${JSON.stringify(raw)})`);
   }
   return n;
@@ -253,17 +259,24 @@ export function parseCliArgs(argv = process.argv.slice(2), { env = process.env }
     baseUrl = values['base-url'].trim();
     resolveChatCompletionsUrl(baseUrl);
     apiKeyEnv = values['api-key-env'] !== undefined ? values['api-key-env'].trim() : 'OPENAI_API_KEY';
-    if (!apiKeyEnv || /\s/.test(apiKeyEnv)) {
+    if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(apiKeyEnv)) {
       throw new RangeError(`--api-key-env must be a valid environment variable name (got ${JSON.stringify(values['api-key-env'])})`);
     }
+    if (isLocalhostUrl(baseUrl) && values['api-key-env'] === undefined) apiKeyEnv = null;
     if (!dryRun && !isLocalhostUrl(baseUrl)) {
       const keyVal = typeof env?.[apiKeyEnv] === 'string' ? env[apiKeyEnv].trim() : '';
       if (!keyVal) {
         throw new Error(
-          `Refusing live --runner openai-compat against non-local URL (${sanitizeSecrets(baseUrl)}): environment variable ${apiKeyEnv} is missing or empty`,
+          `Refusing live --runner openai-compat against non-local URL because environment variable ${apiKeyEnv} is missing or empty`,
         );
       }
     }
+  }
+
+  const anyPrice = [inputPricePer1M, outputPricePer1M, cachedPricePer1M].some(rate => rate != null);
+  if ((anyPrice || (!dryRun && runner === 'openai-compat' && maxSpendUsd > 0)) &&
+      (inputPricePer1M == null || outputPricePer1M == null)) {
+    throw new Error('Supply both --input-price-per-1m and --output-price-per-1m for token pricing or capped HTTP runs');
   }
 
   const piPath = values['pi-path'] ? values['pi-path'].trim() : 'pi';
@@ -643,11 +656,9 @@ function loadRuleForLiveRunner({ ruleId, ruleFile, ruleMessage, checkpoints }) {
   if (ruleFile) {
     const raw = JSON.parse(readFileSync(ruleFile, 'utf8'));
     if (raw && typeof raw === 'object' && Array.isArray(raw.rules)) {
-      const found = raw.rules.find((r) => r?.id === ruleId);
-      if (!found) {
-        throw new Error(`Rule "${ruleId}" not found in rule pack ${ruleFile}`);
-      }
-      return found;
+      const matches = raw.rules.filter(r => r?.id === ruleId);
+      if (matches.length !== 1) throw new Error(`Expected one rule "${ruleId}" in rule pack ${ruleFile}`);
+      return matches[0];
     }
     if (raw && typeof raw === 'object' && typeof raw.id === 'string') {
       if (raw.id !== ruleId) {
@@ -658,7 +669,14 @@ function loadRuleForLiveRunner({ ruleId, ruleFile, ruleMessage, checkpoints }) {
     throw new Error(`Invalid --rule-file ${ruleFile}: expected a RuleDefinition or RulePack JSON object`);
   }
 
-  const embedded = checkpoints.find((cp) => cp?.rule && typeof cp.rule === 'object')?.rule ?? null;
+  let embedded = null;
+  for (const cp of checkpoints) {
+    if (cp?.rule == null) continue;
+    if (cp.rule.id !== ruleId || (embedded && canonicalJson(embedded) !== canonicalJson(cp.rule))) {
+      throw new Error(`Checkpoint "${cp.checkpoint_id}" has an inconsistent embedded rule for "${ruleId}"`);
+    }
+    embedded = cp.rule;
+  }
   if (embedded) return embedded;
 
   const bundled = resolveRuleFromBundledPacks(ruleId);
@@ -671,21 +689,6 @@ function loadRuleForLiveRunner({ ruleId, ruleFile, ruleMessage, checkpoints }) {
   throw new Error(
     `Cannot resolve rule definition for "${ruleId}". Pass --rule-file PATH or --rule-message TEXT, or use a bundled rule ID.`,
   );
-}
-
-function buildPricingFromOptions(opts) {
-  if (
-    opts.inputPricePer1M == null &&
-    opts.outputPricePer1M == null &&
-    opts.cachedPricePer1M == null
-  ) {
-    return null;
-  }
-  return {
-    inputPer1M: opts.inputPricePer1M ?? 0,
-    outputPer1M: opts.outputPricePer1M ?? 0,
-    cachedPer1M: opts.cachedPricePer1M ?? opts.inputPricePer1M ?? 0,
-  };
 }
 
 function evaluateLiveContinuationOutcome({ continuation }) {
@@ -732,44 +735,49 @@ export async function runCli(argv = process.argv.slice(2), { env = process.env }
     let evaluateBehavior = null;
     const secrets = [];
 
-    if (opts.runner === 'openai-compat') {
-      const apiKey = typeof env?.[opts.apiKeyEnv] === 'string' ? env[opts.apiKeyEnv].trim() : '';
-      if (apiKey) secrets.push(apiKey);
+    if (opts.runner) {
       const rule = loadRuleForLiveRunner({
         ruleId: loaded.ruleId,
         ruleFile: opts.ruleFile,
         ruleMessage: opts.ruleMessage,
         checkpoints: loaded.checkpoints,
       });
-      runner = createOpenAICompatCheckpointRunner({
-        baseUrl: opts.baseUrl,
-        apiKey,
+      if (rule) {
+        const check = validateRule(rule);
+        if (!check.ok) throw new Error(`Invalid candidate rule: ${check.errors.join(', ')}`);
+      }
+      // A bad treatment or digest anywhere in the selection must fail before
+      // even a randomized control arm can make a paid call.
+      for (const checkpoint of loaded.checkpoints) {
+        buildCheckpointPromptMessages({
+          checkpoint, enabled: true, rule, ruleMessage: opts.ruleMessage, promptFormat: opts.runner,
+        });
+      }
+      const common = {
         model: opts.model,
         temperature: opts.temperature,
         maxTokens: opts.maxTokens,
-        timeoutMs: opts.timeoutMs ?? 60_000,
-        maxRetries: opts.maxRetries,
-        pricing: buildPricingFromOptions(opts),
+        timeoutMs: opts.timeoutMs ?? undefined,
+        pricing: opts.inputPricePer1M == null ? null : {
+          inputPer1M: opts.inputPricePer1M,
+          outputPer1M: opts.outputPricePer1M,
+          cachedPer1M: opts.cachedPricePer1M ?? opts.inputPricePer1M,
+        },
         rule,
         ruleMessage: opts.ruleMessage,
-      });
-      evaluateBehavior = evaluateLiveContinuationOutcome;
-    } else if (opts.runner === 'pi') {
-      const rule = loadRuleForLiveRunner({
-        ruleId: loaded.ruleId,
-        ruleFile: opts.ruleFile,
-        ruleMessage: opts.ruleMessage,
-        checkpoints: loaded.checkpoints,
-      });
-      runner = createPiCliCheckpointRunner({
-        piPath: opts.piPath,
-        model: opts.model,
-        timeoutMs: opts.timeoutMs ?? 120_000,
-        env,
-        pricing: buildPricingFromOptions(opts),
-        rule,
-        ruleMessage: opts.ruleMessage,
-      });
+      };
+      if (opts.runner === 'openai-compat') {
+        const apiKey = opts.apiKeyEnv && typeof env?.[opts.apiKeyEnv] === 'string' ? env[opts.apiKeyEnv].trim() : '';
+        if (apiKey) secrets.push(apiKey);
+        runner = createOpenAICompatCheckpointRunner({
+          ...common, baseUrl: opts.baseUrl, apiKey, maxRetries: opts.maxRetries,
+        });
+      } else {
+        for (const [key, value] of Object.entries(env)) {
+          if (value && /(?:KEY|TOKEN|SECRET|PASSWORD|CREDENTIALS?)$/i.test(key)) secrets.push(value);
+        }
+        runner = createPiCliCheckpointRunner({ ...common, piPath: opts.piPath, env });
+      }
       evaluateBehavior = evaluateLiveContinuationOutcome;
     } else if (opts.runnerModule) {
       runner = await loadModuleRunner(opts.runnerModule);
@@ -795,7 +803,14 @@ export async function runCli(argv = process.argv.slice(2), { env = process.env }
     if (loaded.extraction) {
       report.extraction = loaded.extraction;
     }
+    if (opts.runner) {
+      report.rule_id = sanitizeSecrets(report.rule_id, secrets);
+      report.execution.skipped_checkpoint_ids = report.execution.skipped_checkpoint_ids.map(id => sanitizeSecrets(id, secrets));
+    }
     for (const pair of report.checkpoints) {
+      if (opts.runner) {
+        for (const key of ['checkpoint_id', 'session_id', 'task_id']) pair[key] = sanitizeSecrets(pair[key], secrets);
+      }
       for (const outcome of [pair.enabled, pair.disabled]) {
         outcome.detail = sanitizeSecrets(redactEvidence(outcome.detail), secrets);
       }

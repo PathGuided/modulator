@@ -20,7 +20,7 @@ import {
   isLocalhostUrl,
   resolveChatCompletionsUrl,
 } from '../src/eval/index.mjs';
-import { parseCliArgs } from '../scripts/screen-checkpoints.mjs';
+import { parseCliArgs, runCli } from '../scripts/screen-checkpoints.mjs';
 
 const REPO_ROOT = resolve(fileURLToPath(new URL('..', import.meta.url)));
 const SCREEN_CLI = join(REPO_ROOT, 'scripts', 'screen-checkpoints.mjs');
@@ -282,7 +282,7 @@ function makeFakePiShim(
     logFile,
     behavior = 'convert_on_rule',
     delayMs = 0,
-    emitSecondTurn = false,
+    cacheWrite = 0,
     stopReason = null,
     errorMessage = null,
     filename = 'fake-pi.mjs',
@@ -293,72 +293,70 @@ function makeFakePiShim(
 import { appendFileSync } from 'node:fs';
 
 const argv = process.argv.slice(2);
-const pIdx = argv.indexOf('-p');
-const prompt = pIdx >= 0 ? argv[pIdx + 1] : '';
+const { default: extension } = await import(argv[argv.indexOf('-e') + 1]);
+let start;
+extension({ on(name, handler) { if (name === 'session_start') start = handler; } });
 const modelIdx = argv.indexOf('--model');
 const model = modelIdx >= 0 ? argv[modelIdx + 1] : 'fake-pi-model';
 
-const logEntry = {
-  cwd: process.cwd(),
-  argv,
-  hasGitDirEnv: Object.keys(process.env).some((k) => k.startsWith('GIT_')),
-  hasModulatorEnv: Object.keys(process.env).some((k) => k.startsWith('PI_MODULATOR_') || k === 'MODULATOR_SHADOW'),
-  prompt,
-};
-appendFileSync(${JSON.stringify(logFile)}, JSON.stringify(logEntry) + '\\n');
-
-if (${delayMs} > 0) {
-  await new Promise((r) => setTimeout(r, ${delayMs}));
-}
-
-const isTreatment = prompt.includes('Batch independent reads') || prompt.includes('npm run db:test-rollback');
-const customStopReason = ${JSON.stringify(stopReason)};
-const customErrorMessage = ${JSON.stringify(errorMessage)};
-let content;
-if (customStopReason === 'error' || customStopReason === 'aborted') {
-  content = [];
-} else if (${JSON.stringify(behavior)} === 'convert_on_rule') {
-  if (isTreatment) {
-    content = [
-      { type: 'text', text: 'Batching independent file reads now.' },
-      { type: 'toolCall', id: 'pi-tc-1', name: 'read', arguments: { path: 'src/a.mjs' } },
-      { type: 'toolCall', id: 'pi-tc-2', name: 'read', arguments: { path: 'src/b.mjs' } },
-    ];
-  } else {
-    content = [
-      { type: 'text', text: 'Reading one file.' },
-      { type: 'toolCall', id: 'pi-tc-1', name: 'read', arguments: { path: 'src/a.mjs' } },
-    ];
+let calls = 0;
+async function complete(_model, context) {
+  if (++calls > 1 || !argv.includes('--no-tools') || argv.includes('-p') ||
+      !context.tools.some(t => t.name === 'bash') || context.tools.some(t => t.execute)) {
+    throw new Error('Expected a single completion with schema-only tools');
   }
-} else {
-  content = [{ type: 'text', text: 'No tool calls.' }];
-}
+  const prompt = context.messages[0].content;
+  const logEntry = {
+    cwd: process.cwd(),
+    argv,
+    hasGitDirEnv: Object.keys(process.env).some((k) => k.startsWith('GIT_')),
+    hasModulatorEnv: Object.keys(process.env).some((k) => k.startsWith('PI_MODULATOR_') || k === 'MODULATOR_SHADOW'),
+    prompt,
+  };
+  appendFileSync(${JSON.stringify(logFile)}, JSON.stringify(logEntry) + '\\n');
 
-process.stdout.write(JSON.stringify({
-  type: 'message_end',
-  message: {
+  if (${delayMs} > 0) {
+    await new Promise((r) => setTimeout(r, ${delayMs}));
+  }
+
+  const isTreatment = prompt.includes('Batch independent reads') || prompt.includes('npm run db:test-rollback');
+  const customStopReason = ${JSON.stringify(stopReason)};
+  const customErrorMessage = ${JSON.stringify(errorMessage)};
+  let content;
+  if (customStopReason === 'error' || customStopReason === 'aborted') {
+    content = [];
+  } else if (${JSON.stringify(behavior)} === 'convert_on_rule') {
+    if (isTreatment) {
+      content = [
+        { type: 'text', text: 'Batching independent file reads now.' },
+        { type: 'toolCall', id: 'pi-tc-1', name: 'read', arguments: { path: 'src/a.mjs' } },
+        { type: 'toolCall', id: 'pi-tc-2', name: 'read', arguments: { path: 'src/b.mjs' } },
+      ];
+    } else {
+      content = [
+        { type: 'text', text: 'Reading one file.' },
+        { type: 'toolCall', id: 'pi-tc-1', name: 'read', arguments: { path: 'src/a.mjs' } },
+      ];
+    }
+  } else {
+    content = [{ type: 'text', text: 'No tool calls.' }];
+  }
+
+  return {
     role: 'assistant',
     model,
     stopReason: customStopReason ?? 'toolUse',
     ...(customErrorMessage ? { errorMessage: customErrorMessage } : {}),
     content,
-    usage: { input: 1000, output: 100, cacheRead: 800, cacheWrite: 0, cost: { total: 0.002 } },
-  },
-}) + '\\n');
-
-if (${emitSecondTurn}) {
-  process.stdout.write(JSON.stringify({
-    type: 'message_end',
-    message: {
-      role: 'assistant',
-      model,
-      stopReason: 'stop',
-      content: [{ type: 'text', text: 'Second turn should be cut off.' }],
-      usage: { input: 2000, output: 50, cacheRead: 1000, cacheWrite: 0, cost: { total: 0.005 } },
-    },
-  }) + '\\n');
-  await new Promise((r) => setTimeout(r, 2000));
+    usage: { input: 1000, output: 100, cacheRead: 800, cacheWrite: ${cacheWrite}, cost: { total: 0.002 } },
+  };
 }
+const ctx = {
+  model: { contextWindow: 4096, cost: { input: 1, output: 2, cacheRead: 0.1, cacheWrite: 1 } },
+  modelRegistry: { complete },
+};
+await start({}, ctx);
+await start({ reason: 'reload' }, ctx);
 `;
   writeFileSync(shimPath, script, 'utf8');
   chmodSync(shimPath, 0o755);
@@ -443,6 +441,78 @@ describe('Prompt-Prefix Identity, URL/Pricing Helpers & Continuation Evaluator',
     assert.equal(assistantBeforeUser.role, 'assistant');
     assert.equal(assistantBeforeUser.tool_calls, undefined);
     assert.match(assistantBeforeUser.content, /find/);
+  });
+
+  // node --test --test-name-pattern='prompt digest' test/checkpoint-runner.test.mjs
+  it('checks the actual prompt digest and rejects messages that replace recorded events', async () => {
+    const [checkpoint] = makeBatchCallsCheckpoints(1);
+    const { promptPrefixSha256 } = buildCheckpointPromptMessages({ checkpoint });
+    const messages = [{ role: 'user', content: 'unrelated prompt' }];
+    assert.throws(() => buildCheckpointPromptMessages({ checkpoint: { ...checkpoint, messages } }), /either recorded/);
+    let calls = 0;
+    const runner = createOpenAICompatCheckpointRunner({
+      baseUrl: 'http://localhost',
+      fetchImpl: async () => { calls++; return Response.json({}); },
+    });
+    const result = await runner({ checkpoint: {
+      ...checkpoint, prompt_prefix_sha256: promptPrefixSha256,
+      trigger_event: { ...checkpoint.trigger_event, output_excerpt: 'changed after extraction' },
+    } });
+    assert.match(result.error, /prompt_prefix_sha256 mismatch/);
+    assert.equal(calls, 0);
+    const screen = await runParallelCheckpointScreen({
+      ruleId: 'batch-calls', checkpoints: [checkpoint], config: { minCheckpoints: 1 },
+      runner: ({ enabled }) => ({ converted: enabled, prompt_prefix_sha256: enabled ? promptPrefixSha256 : 'different' }),
+    });
+    assert.equal(screen.checkpoints[0].enabled.prompt_prefix_sha256, promptPrefixSha256);
+    assert.equal(screen.valid_checkpoints, 0);
+    assert.equal(screen.verdict, 'inconclusive');
+  });
+
+  // node --test --test-name-pattern='stale diff' test/checkpoint-runner.test.mjs
+  it('ignores stale diff observations after a write', () => {
+    const [checkpoint] = makeMigrationCheckpoints(1);
+    const prefix_events = [...checkpoint.prefix_events, checkpoint.trigger_event];
+    const trigger_event = { seq: 3, type: 'tool_result', tool: 'write', path: 'added.mjs', is_error: false };
+    const result = evaluateContinuationResponse({ prefix_events, trigger_event }, {
+      tool_calls: [{ name: 'read', arguments: { path: 'added.mjs' } }],
+    }, { rule: { expect: { detector: 'read_outside_diff' } } });
+    assert.equal(result.outcome, 'unknown');
+  });
+
+  // node --test --test-name-pattern='partial batch' test/checkpoint-runner.test.mjs
+  it('keeps a partial batch valid when the trigger precedes the last tool result', () => {
+    const [cp] = makeBatchCallsCheckpoints(1);
+    const sibling = { ...cp.prefix_events.at(-1), call_id: 'pending', input: { path: 'pending.mjs' } };
+    const checkpoint = { ...cp, prefix_events: [...cp.prefix_events, sibling], prefix_sha256: undefined };
+    const { messages } = buildCheckpointPromptMessages({ checkpoint });
+    assert.deepEqual(messages.at(-4).tool_calls.map(call => call.id), [cp.trigger_event.call_id]);
+    assert.equal(messages.at(-3).tool_call_id, cp.trigger_event.call_id);
+    assert.match(messages.at(-2).content, /pending\.mjs/);
+    assert.equal(messages.at(-1).role, 'user');
+    const treatment = buildCheckpointPromptMessages({ checkpoint, enabled: true });
+    assert.deepEqual(treatment.messages.slice(0, -1), messages);
+  });
+
+  // node --test --test-name-pattern='incomplete evidence' test/checkpoint-runner.test.mjs
+  it('excludes incomplete evidence from both conversions and misses', () => {
+    const rule = { expect: { command: 'npm test' } };
+    const command = 'npm test';
+    for (const response of [
+      { finish_reason: 'length' },
+      { finish_reason: 'content_filter', tool_calls: [{ name: 'bash', arguments: { command } }] },
+      { tool_results: [{ command, timed_out: true, exit_code: 0 }] },
+      { tool_results: [{ command }] },
+    ]) {
+      const result = evaluateContinuationResponse({}, response, { rule });
+      assert.equal(result.status, 'unknown');
+      assert.equal(result.converted, null);
+    }
+    const result = evaluateContinuationResponse({}, { tool_results: [{ tool: 'edit' }] },
+      { rule: { expect: { detector: 'native_edit' } } });
+    assert.equal(result.status, 'unknown');
+    assert.equal(evaluateContinuationResponse({}, { tool_results: [{ command, exit_code: 0 }] }, { rule }).status, 'pass');
+    assert.equal(evaluateContinuationResponse({}, { tool_results: [{ command, exit_code: 1 }] }, { rule }).status, 'miss');
   });
 
   it('interpolates trigger detector facts cleanly into treatment message (e.g. edit-mismatch)', () => {
@@ -750,6 +820,7 @@ describe('OpenAI-Compatible Live Checkpoint Runner (local 127.0.0.1 mock HTTP se
     assert.equal(ctrl.prompt_prefix_sha256, treat.prompt_prefix_sha256);
     assert.equal(ctrl.outcome, 'miss');
     assert.equal(ctrl.converted, false);
+    assert.equal(ctrl.usage.input_tokens, 200);
     assert.equal(ctrl.usage.cache_read_tokens, 800);
     // ctrl: 200 uncached ($0.0002) + 800 cached ($0.00008) + 100 output ($0.0002) = $0.00048
     assert.equal(ctrl.spend_usd, 0.00048);
@@ -838,7 +909,7 @@ describe('OpenAI-Compatible Live Checkpoint Runner (local 127.0.0.1 mock HTTP se
     assert.equal(failCalls, 3);
     assert.equal(failed.status, 'error');
     assert.match(failed.error, /HTTP 502/);
-    assert.equal(failed.spend_usd, 0);
+    assert.equal(failed.spend_usd, null, 'a failed gateway cannot confirm the charge');
 
     // Non-retryable 400 fails immediately on attempt 1
     let badReqCalls = 0;
@@ -882,7 +953,7 @@ describe('OpenAI-Compatible Live Checkpoint Runner (local 127.0.0.1 mock HTTP se
     assert.equal(timedOut.timed_out, true);
     assert.equal(timedOut.outcome, 'unknown');
     assert.equal(timedOut.converted, null);
-    assert.equal(timedOut.spend_usd, 0);
+    assert.equal(timedOut.spend_usd, null, 'a timeout cannot confirm the charge');
     assert.match(timedOut.detail, /timed out/i);
 
     // 2. Echoing secret server (401 error + 200 text)
@@ -897,15 +968,20 @@ describe('OpenAI-Compatible Live Checkpoint Runner (local 127.0.0.1 mock HTTP se
       res.writeHead(200, { 'content-type': 'application/json' });
       res.end(
         JSON.stringify({
-          model: 'mock-model',
+          model: customSecret,
           choices: [
             {
               index: 0,
-              finish_reason: 'stop',
+              finish_reason: 'tool_calls',
               message: {
                 role: 'assistant',
                 content: `Echoed ${customSecret} and ${skSecret}`,
-                tool_calls: [],
+                tool_calls: [{
+                  id: customSecret,
+                  function: { name: 'bash', arguments: JSON.stringify({
+                    command: customSecret, nested: [{ password: 'opaque-value', echo: skSecret }],
+                  }) },
+                }],
               },
             },
           ],
@@ -930,6 +1006,7 @@ describe('OpenAI-Compatible Live Checkpoint Runner (local 127.0.0.1 mock HTTP se
     const okOut = await secretRunner({ checkpoint: cp, ruleId: 'batch-calls', enabled: false });
     const serializedOk = JSON.stringify(okOut);
     assert.ok(!serializedOk.includes(customSecret), 'custom API key must never leak into assistant output');
+    assert.ok(!serializedOk.includes('opaque-value'));
     assert.ok(!serializedOk.includes(skSecret), 'sk- API key must never leak into assistant output');
 
     // 3. Refuses remote URL without API key fail-closed
@@ -964,8 +1041,8 @@ describe('OpenAI-Compatible Live Checkpoint Runner (local 127.0.0.1 mock HTTP se
               },
             },
           ],
-          // 1000 uncached input * $10/1M = $0.01 per arm -> $0.02 per checkpoint pair
-          usage: { prompt_tokens: 1000, completion_tokens: 0 },
+          // A known ceiling of 100 output tokens at $100/1M costs $0.01 per arm.
+          usage: { prompt_tokens: 1000, completion_tokens: 100 },
         }),
       );
     });
@@ -974,7 +1051,8 @@ describe('OpenAI-Compatible Live Checkpoint Runner (local 127.0.0.1 mock HTTP se
     const runner = createOpenAICompatCheckpointRunner({
       baseUrl: v1BaseUrl,
       model: 'mock-model',
-      pricing: { inputPer1M: 10, outputPer1M: 20, cachedPer1M: 10 },
+      maxTokens: 100,
+      pricing: { inputPer1M: 0, outputPer1M: 100 },
     });
 
     // Budget $0.05 with $0.01/arm allows exactly 2 checkpoint pairs ($0.04) and halts the remaining 4!
@@ -1013,6 +1091,94 @@ describe('OpenAI-Compatible Live Checkpoint Runner (local 127.0.0.1 mock HTTP se
     assert.equal(refused.spend_usd, 0);
   });
 
+  // node --test --test-name-pattern='reserves enough' test/checkpoint-runner.test.mjs
+  it('reserves enough for uncached input, treatment, tools and completion before dispatch', async () => {
+    let hits = 0;
+    const [checkpoint] = makeBatchCallsCheckpoints(1);
+    const options = {
+      baseUrl: 'http://localhost', maxTokens: 100, ruleMessage: 'a'.repeat(8000),
+      pricing: { inputPer1M: 1, outputPer1M: 100, cachedPer1M: 0 },
+      fetchImpl: async () => {
+        hits++;
+        return Response.json({ choices: [{ message: { content: 'done' } }],
+          usage: { prompt_tokens: 1000, completion_tokens: 100 } });
+      },
+    };
+    const runner = createOpenAICompatCheckpointRunner(options);
+    for (const [enabled, maxSpendUsd] of [[false, 0.000001], [false, 0.012], [true, 0.018]]) {
+      const result = await runner({ checkpoint, enabled, maxSpendUsd });
+      assert.equal(result.spend_cap_reached, true);
+    }
+    const unpriced = createOpenAICompatCheckpointRunner({ ...options, pricing: null });
+    assert.equal((await unpriced({ checkpoint, maxSpendUsd: 1 })).spend_cap_reached, true);
+    assert.equal(hits, 0);
+    const capped = createOpenAICompatCheckpointRunner({ ...options, maxSpendUsd: 0.02 });
+    const [first, concurrent] = await Promise.all([capped({ checkpoint }), capped({ checkpoint })]);
+    assert.equal(first.spend_usd, 0.011);
+    assert.equal(concurrent.spend_cap_reached, true);
+    assert.equal((await capped({ checkpoint })).spend_cap_reached, true);
+    assert.equal(hits, 1);
+  });
+
+  // node --test --test-name-pattern='cap refusal' test/checkpoint-runner.test.mjs
+  it('reports a cap refusal without paying for the other arm or claiming more pairs', async () => {
+    let hits = 0;
+    const runner = createOpenAICompatCheckpointRunner({
+      baseUrl: 'http://localhost', maxTokens: 10, ruleMessage: 'a'.repeat(10000),
+      pricing: { inputPer1M: 1, outputPer1M: 1 },
+      fetchImpl: async () => { hits++; return Response.json({}); },
+    });
+    const checkpoints = makeBatchCallsCheckpoints(2);
+    const report = await runParallelCheckpointScreen({
+      ruleId: 'batch-calls', checkpoints, runner, concurrency: 1, maxSpendUsd: 0.02,
+    });
+    assert.equal(hits, 0);
+    assert.equal(report.execution.spend_cap_reached, true);
+    assert.equal(report.execution.executed_checkpoints, 0);
+    assert.deepEqual(report.execution.skipped_checkpoint_ids, checkpoints.map(cp => cp.checkpoint_id));
+    assert.equal(report.verdict, 'inconclusive');
+  });
+
+  // node --test --test-name-pattern='malformed success' test/checkpoint-runner.test.mjs
+  it('charges a malformed success once and stops capped pairs on missing usage', async () => {
+    const checkpoints = makeBatchCallsCheckpoints(2);
+    let hits = 0;
+    const runner = createOpenAICompatCheckpointRunner({
+      baseUrl: 'http://localhost', retryBaseDelayMs: 0, pricing: { inputPer1M: 1, outputPer1M: 2 },
+      fetchImpl: async () => {
+        hits++;
+        return hits === 1
+          ? Response.json({ choices: [], usage: { cost: 0.02 } })
+          : Response.json({ choices: [{ message: { content: 'done' } }] });
+      },
+    });
+    const malformed = await runner({ checkpoint: checkpoints[0] });
+    assert.equal(malformed.status, 'error');
+    assert.equal(malformed.spend_usd, 0.02);
+    assert.equal(hits, 1);
+    const report = await runParallelCheckpointScreen({
+      ruleId: 'batch-calls', checkpoints, runner, concurrency: 1, maxSpendUsd: 1,
+    });
+    assert.equal(hits, 2);
+    assert.equal(report.execution.cumulative_spend_usd, null);
+    assert.match(report.execution.spend_error, /spend_usd/);
+    assert.equal(report.verdict, 'inconclusive');
+  });
+
+  // node --test --test-name-pattern='redirects' test/checkpoint-runner.test.mjs
+  it('refuses redirects without forwarding checkpoint data', async () => {
+    let forwarded = false;
+    const destination = await startMockServer(({ res }) => { forwarded = true; res.end(); });
+    const { baseUrl } = await startMockServer(({ res }) => {
+      res.writeHead(307, { location: destination.baseUrl });
+      res.end();
+    });
+    const [checkpoint] = makeBatchCallsCheckpoints(1);
+    const result = await createOpenAICompatCheckpointRunner({ baseUrl })({ checkpoint });
+    assert.equal(result.status, 'error');
+    assert.equal(forwarded, false);
+  });
+
   it('flags malformed tool-call JSON arguments as tool_errors', async () => {
     const { v1BaseUrl } = await startMockServer(({ res }) => {
       res.writeHead(200, { 'content-type': 'application/json' });
@@ -1046,10 +1212,27 @@ describe('OpenAI-Compatible Live Checkpoint Runner (local 127.0.0.1 mock HTTP se
 });
 
 describe('Isolated Pi CLI Checkpoint Runner (fake Pi shim)', () => {
+  // node --test --test-name-pattern='Pi cache' test/checkpoint-runner.test.mjs
+  it('accounts for Pi cache reads and writes separately and declines unaffordable completions', async () => {
+    const dir = makeTempDir();
+    const logFile = join(dir, 'calls.jsonl');
+    const [checkpoint] = makeBatchCallsCheckpoints(1);
+    const runner = createPiCliCheckpointRunner({
+      piPath: makeFakePiShim(dir, { logFile, cacheWrite: 50 }),
+      pricing: { inputPer1M: 1, outputPer1M: 2, cachedPer1M: 0.1 },
+    });
+    const refused = await runner({ checkpoint, maxSpendUsd: 0.000001 });
+    assert.equal(refused.spend_cap_reached, true);
+    assert.equal(existsSync(logFile), false);
+    const result = await runner({ checkpoint, maxSpendUsd: 0.01 });
+    assert.equal(result.usage.total_tokens, 1950);
+    assert.equal(result.spend_usd, 0.00133);
+  });
+
   it('runs in a disposable temp dir with --no-extensions --no-skills, scrubs env, preserves prefix, and enforces single-turn & timeout', async () => {
     const dir = makeTempDir('modulator-fake-pi-');
     const logFile = join(dir, 'pi-calls.jsonl');
-    const shimPath = makeFakePiShim(dir, { logFile, behavior: 'convert_on_rule', emitSecondTurn: true });
+    const shimPath = makeFakePiShim(dir, { logFile, behavior: 'convert_on_rule' });
 
     const [cp] = makeBatchCallsCheckpoints(1);
     const runner = createPiCliCheckpointRunner({
@@ -1114,7 +1297,7 @@ describe('Isolated Pi CLI Checkpoint Runner (fake Pi shim)', () => {
     const timedOut = await slowRunner({ checkpoint: cp, ruleId: 'batch-calls', enabled: false });
     assert.equal(timedOut.timed_out, true);
     assert.equal(timedOut.outcome, 'unknown');
-    assert.equal(timedOut.spend_usd, 0);
+    assert.equal(timedOut.spend_usd, null, 'Pi may have already sent a request');
 
     // Zero-exit Pi API error (stopReason: 'error') must report status:'error', NOT a valid 'miss'
     const errLog = join(dir, 'pi-err.jsonl');
@@ -1149,6 +1332,22 @@ describe('Isolated Pi CLI Checkpoint Runner (fake Pi shim)', () => {
 });
 
 describe('CLI Integration (node scripts/screen-checkpoints.mjs --runner openai-compat|pi)', () => {
+  // node --test --test-name-pattern='inconsistent embedded' test/checkpoint-runner.test.mjs
+  it('rejects inconsistent embedded rules before launching either arm', async () => {
+    const dir = makeTempDir();
+    const cpFile = join(dir, 'cp.json');
+    const logFile = join(dir, 'calls.jsonl');
+    const args = ['--checkpoints', cpFile, '--runner', 'pi', '--pi-path', makeFakePiShim(dir, { logFile })];
+    const checkpoints = makeMigrationCheckpoints(2);
+    checkpoints[0].rule = ROLLBACK_COMMAND_RULE;
+    for (const rule of [ROLLBACK_DETECTOR_RULE, { ...ROLLBACK_COMMAND_RULE, expect: { command: '*' } }]) {
+      checkpoints[1].rule = rule;
+      writeFileSync(cpFile, JSON.stringify(checkpoints));
+      await assert.rejects(runCli(args), /inconsistent embedded rule/);
+    }
+    assert.equal(existsSync(logFile), false);
+  });
+
   it('enforces fail-closed API key validation for remote --base-url while allowing localhost without key', () => {
     const dir = makeTempDir('modulator-cli-val-');
     const cpFile = join(dir, 'cp.json');
@@ -1289,6 +1488,10 @@ describe('CLI Integration (node scripts/screen-checkpoints.mjs --runner openai-c
     assert.equal(report.valid_checkpoints, 5);
     assert.equal(report.conversion_lift, 1);
     assert.equal(report.enabled_conversions, 5);
+    for (const pair of report.checkpoints) {
+      assert.match(pair.enabled.prompt_prefix_sha256, /^sha256:[a-f0-9]{64}$/);
+      assert.equal(pair.enabled.prompt_prefix_sha256, pair.disabled.prompt_prefix_sha256);
+    }
     assert.equal(report.disabled_conversions, 0);
     // 10 arms * $0.00048 = $0.0048
     assert.equal(report.execution.cumulative_spend_usd, 0.0048);
@@ -1306,18 +1509,20 @@ describe('CLI Integration (node scripts/screen-checkpoints.mjs --runner openai-c
         '--runner', 'openai-compat',
         '--base-url', v1BaseUrl,
         '--model', 'deepseek/deepseek-v3.2',
-        '--input-price-per-1m', '1.0',
-        '--output-price-per-1m', '2.0',
-        '--cached-price-per-1m', '0.1',
+        '--input-price-per-1m', '0',
+        '--output-price-per-1m', '5',
+        '--max-tokens', '100',
         '--concurrency', '1',
         '--max-spend-usd', '0.0025',
         '--max-arm-spend-usd', '0.0005',
         '--format', 'json',
       ],
+      { env: { ...process.env, OPENAI_API_KEY: secretVal } },
     );
     assert.equal(capRes.status, 0, capRes.stderr);
     const capReport = JSON.parse(capRes.stdout);
     assert.equal(capReport.execution.spend_cap_reached, true);
+    assert.ok(requestsByPair.slice(beforeCapHits).every(r => r.auth === undefined));
     assert.equal(capReport.execution.executed_checkpoints, 2);
     assert.equal(capReport.execution.skipped_by_spend_cap, 3);
     assert.ok(capReport.execution.cumulative_spend_usd <= 0.0025);

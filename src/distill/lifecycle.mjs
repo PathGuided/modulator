@@ -589,11 +589,13 @@ export async function runParallelCheckpointScreen({
     throw new RangeError('maxArmSpendUsd requires a total cap and a per-arm limit of at least 0.000001');
   }
   let spendError = null;
+  let capRefusal = null;
+  const refusedBeforeStart = new Set();
   let spent = 0;
   let spendKnown = true;
 
   async function worker() {
-    while (nextIdx < prepared.length && !spendError) {
+    while (nextIdx < prepared.length && !spendError && !capRefusal) {
       let allowance = null;
       if (available !== null) {
         const slots = Math.min(workerCount - activeWorkers, prepared.length - nextIdx);
@@ -610,7 +612,7 @@ export async function runParallelCheckpointScreen({
       maxObservedConcurrency = Math.max(maxObservedConcurrency, activeWorkers);
       let charged = 0;
       for (const enabled of item.arms) {
-        if (spendError) break;
+        if (spendError || capRefusal) break;
         const arm = enabled ? 'enabled' : 'disabled';
         try {
           pair[arm] = await runner({
@@ -626,6 +628,10 @@ export async function runParallelCheckpointScreen({
           pair[arm] = { error: err instanceof Error ? err.message : String(err) };
         }
         const cost = pair[arm]?.spend_usd;
+        if (pair[arm]?.spend_cap_reached === true) {
+          capRefusal ??= pair[arm].error || 'Runner reached its spend cap';
+          if (cost === 0 && enabled === item.arms[0]) refusedBeforeStart.add(item.checkpoint.checkpoint_id);
+        }
         if (!Number.isFinite(cost) || cost < 0) {
           spendKnown = false;
           if (allowance !== null) spendError ??= 'Runner did not report valid spend_usd';
@@ -643,23 +649,28 @@ export async function runParallelCheckpointScreen({
   }
 
   await Promise.all(Array.from({ length: workerCount }, worker));
-  const executedCheckpoints = prepared.slice(0, nextIdx).map((item) => item.checkpoint);
-  const skippedCheckpointIds = prepared.slice(nextIdx).map((item) => item.checkpoint.checkpoint_id);
-  const spendCapReached = available !== null && prepared.length > 0 &&
-    (available <= 0 || (!spendError && skippedCheckpointIds.length > 0));
+  const attempted = prepared.slice(0, nextIdx).map((item) => item.checkpoint);
+  const skippedCheckpointIds = prepared.filter(({ checkpoint }, i) =>
+    i >= nextIdx || refusedBeforeStart.has(checkpoint.checkpoint_id)).map(({ checkpoint }) => checkpoint.checkpoint_id);
+  const spendCapReached = Boolean(capRefusal) || (available !== null && prepared.length > 0 &&
+    (available <= 0 || (!spendError && skippedCheckpointIds.length > 0)));
 
   // Workers claim a contiguous prefix, so the seeded scorer reproduces the arm order.
   const screened = await screenRuleCheckpoints({
     ruleId,
-    checkpoints: executedCheckpoints,
-    runner: ({ checkpoint, arm }) => results.get(checkpoint.checkpoint_id)[arm],
+    checkpoints: attempted,
+    runner: ({ checkpoint, arm }) => {
+      const pair = results.get(checkpoint.checkpoint_id);
+      return Object.hasOwn(pair, arm) ? pair[arm] :
+        { error: 'Arm skipped after spend limit or accounting failure', spend_usd: 0 };
+    },
     evaluateBehavior,
     config,
   });
-  if (spendError || skippedCheckpointIds.length) {
+  if (spendError || capRefusal || skippedCheckpointIds.length) {
     screened.verdict = 'inconclusive';
     screened.passed = false;
-    screened.reason = spendError ?? `Spend cap prevented ${skippedCheckpointIds.length} selected checkpoint(s) from running`;
+    screened.reason = spendError ?? capRefusal ?? `Spend cap prevented ${skippedCheckpointIds.length} selected checkpoint(s) from running`;
   }
 
   const elapsedMs = Date.now() - startedAt;
@@ -674,7 +685,7 @@ export async function runParallelCheckpointScreen({
       spend_error: spendError,
       spend_cap_reached: spendCapReached,
       total_checkpoints: prepared.length,
-      executed_checkpoints: executedCheckpoints.length,
+      executed_checkpoints: attempted.length - refusedBeforeStart.size,
       skipped_by_spend_cap: spendError ? 0 : skippedCheckpointIds.length,
       skipped_by_spend_error: spendError ? skippedCheckpointIds.length : 0,
       skipped_checkpoint_ids: skippedCheckpointIds,

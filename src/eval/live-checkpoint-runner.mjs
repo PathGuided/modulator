@@ -1,24 +1,12 @@
-// Live 1-Turn Checkpoint-Fork Continuation Runners for Pi Modulator v2 (Plan Step 4).
-// Supports:
-//   - OpenAI-compatible `/v1/chat/completions` HTTP runner (`createOpenAICompatCheckpointRunner`)
-//   - Isolated local `pi --mode json` CLI runner (`createPiCliCheckpointRunner`)
-//   - Deterministic 1-turn expectation evaluation (`evaluateContinuationResponse`)
-//
-// Guarantees:
-//   - Strictly identical prompt prefixes for control (rule_enabled: false) vs treatment (rule_enabled: true)
-//   - Candidate rule message appended ONLY at the turn tail for treatment (`prefix_sha256` & `prompt_prefix_sha256` verified)
-//   - Bounded exponential backoff retries on HTTP 429/5xx and explicit AbortController timeouts
-//   - Zero secret/API-key leakage in logs, errors, or output records
-//   - Unobservable next-turn outcomes explicitly marked `unknown` (never guessed)
-//
-// Pure Node >=22.19 ESM, zero external dependencies.
+// Compare a single proposed turn with the same recorded prefix in both arms.
+// The live runners submit tool schemas and never execute the proposals.
 
 import { spawn, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
-import { createInterface } from 'node:readline';
+import { join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import {
   SCHEMA_VERSIONS,
   canonicalJson,
@@ -29,14 +17,14 @@ import {
   EDIT_TOOLS,
   RE_EXECUTION_CMD,
   SHELL_TOOLS,
+  getChangedFiles,
   normalizePath,
 } from '../detectors/helpers.mjs';
 import { createDefaultRegistry } from '../detectors/index.mjs';
 import { loadBundledPacks } from '../packs/index.mjs';
 import { redactText } from '../packs/record-store.mjs';
-import { roundTo } from './stats.mjs';
 
-const MAX_STDOUT_BYTES = 1024 * 1024;
+const MAX_PI_RESPONSE_BYTES = 1024 * 1024;
 const MAX_STDERR_CHARS = 4000;
 const DEFAULT_OPENAI_TIMEOUT_MS = 60_000;
 const DEFAULT_PI_TIMEOUT_MS = 120_000;
@@ -225,8 +213,9 @@ export function resolveChatCompletionsUrl(baseUrl) {
   try {
     parsed = new URL(baseUrl.trim());
   } catch {
-    throw new TypeError(`Invalid baseUrl: ${JSON.stringify(baseUrl)}`);
+    throw new TypeError('Invalid baseUrl');
   }
+  if (parsed.username || parsed.password) throw new TypeError('Use an API key instead of credentials in baseUrl');
   if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
     throw new TypeError(`baseUrl must use http: or https: protocol (got ${parsed.protocol})`);
   }
@@ -242,50 +231,59 @@ export function resolveChatCompletionsUrl(baseUrl) {
 }
 
 function normalizePricing(pricing) {
-  if (!pricing || typeof pricing !== 'object') {
-    return { configured: false, inputPer1M: 0, outputPer1M: 0, cachedPer1M: 0 };
-  }
-  const hasAny =
-    pricing.inputPer1M != null ||
-    pricing.outputPer1M != null ||
-    pricing.cachedPer1M != null;
-  if (!hasAny) {
-    return { configured: false, inputPer1M: 0, outputPer1M: 0, cachedPer1M: 0 };
-  }
-  const inputPer1M = pricing.inputPer1M ?? 0;
-  const outputPer1M = pricing.outputPer1M ?? 0;
-  const cachedPer1M = pricing.cachedPer1M ?? inputPer1M;
-  for (const [name, val] of [
-    ['inputPer1M', inputPer1M],
-    ['outputPer1M', outputPer1M],
-    ['cachedPer1M', cachedPer1M],
-  ]) {
-    if (typeof val !== 'number' || !Number.isFinite(val) || val < 0) {
+  if (pricing == null) return null;
+  const { inputPer1M, outputPer1M, cachedPer1M = inputPer1M } = pricing;
+  for (const [name, val] of Object.entries({ inputPer1M, outputPer1M, cachedPer1M })) {
+    if (!Number.isFinite(val) || val < 0) {
       throw new RangeError(`pricing.${name} must be a finite number >= 0`);
     }
   }
-  return { configured: true, inputPer1M, outputPer1M, cachedPer1M };
+  return { inputPer1M, outputPer1M, cachedPer1M };
 }
 
-/**
- * Compute USD spend from token usage and per-1M-token pricing.
- * OpenAI-compatible `input_tokens` includes `cache_read_tokens`, so uncached input is
- * `max(0, input_tokens - cache_read_tokens)`.
- */
-export function computeTokenSpendUsd(usage, pricing) {
-  const norm = normalizePricing(pricing);
-  if (!norm.configured) return null;
-  const inputTokens = Math.max(0, Number(usage?.input_tokens ?? 0) || 0);
-  const outputTokens = Math.max(0, Number(usage?.output_tokens ?? 0) || 0);
-  const cacheReadTokens = Math.min(inputTokens, Math.max(0, Number(usage?.cache_read_tokens ?? 0) || 0));
-  const uncachedInputTokens = Math.max(0, inputTokens - cacheReadTokens);
+function tokenCount(n) {
+  return Number.isSafeInteger(n) && n >= 0 ? n : null;
+}
 
-  const usd =
-    (uncachedInputTokens * norm.inputPer1M +
-      cacheReadTokens * norm.cachedPer1M +
-      outputTokens * norm.outputPer1M) /
-    1_000_000;
-  return roundTo(usd, 8);
+// Keep the helper's OpenAI convention: input_tokens includes cached reads.
+export function computeTokenSpendUsd(usage, pricing) {
+  const rates = normalizePricing(pricing);
+  const input = tokenCount(usage?.input_tokens);
+  const output = tokenCount(usage?.output_tokens);
+  const cached = tokenCount(usage?.cache_read_tokens ?? 0);
+  if (!rates || input == null || output == null || cached == null || cached > input) return null;
+  const cost = ((input - cached) * rates.inputPer1M + cached * rates.cachedPer1M +
+    output * rates.outputPer1M) / 1e6;
+  return Number.isFinite(cost) ? cost : null;
+}
+
+// Return disjoint usage fields for computeCacheHitShare. Pi reports uncached
+// input separately. Chat Completions includes cache reads in prompt_tokens.
+function readUsage(raw, pricing, pi = false) {
+  const input = tokenCount(pi ? raw?.input ?? raw?.input_tokens : raw?.prompt_tokens ?? raw?.input_tokens);
+  const output = tokenCount(pi ? raw?.output ?? raw?.output_tokens : raw?.completion_tokens ?? raw?.output_tokens);
+  const cached = tokenCount(raw?.prompt_tokens_details?.cached_tokens ?? raw?.prompt_cache_hit_tokens ??
+    raw?.cacheRead ?? raw?.cache_read_tokens ?? 0);
+  const written = tokenCount(raw?.prompt_tokens_details?.cache_creation_tokens ??
+    raw?.cacheWrite ?? raw?.cache_write_tokens ?? 0);
+  const reported = [raw?.spend_usd, raw?.cost?.total, raw?.cost].find(n => Number.isFinite(n) && n >= 0);
+  const complete = [input, output, cached, written].every(n => n !== null) && (pi || input >= cached + written);
+  const inclusive = complete ? (pi ? input + cached + written : input) : null;
+  const usage = {
+    input_tokens: complete ? inclusive - cached - written : null,
+    output_tokens: output,
+    cache_read_tokens: cached,
+    cache_write_tokens: written,
+    total_tokens: tokenCount(raw?.total_tokens ?? raw?.totalTokens) ?? (complete ? inclusive + output : null),
+  };
+  // Cache writes use the input rate when the caller supplies a price table.
+  const estimate = computeTokenSpendUsd({ ...usage, input_tokens: inclusive }, pricing);
+  const billed = !pi || raw?.cost?.totalFromProvider || raw?.spend_usd != null;
+  // Pi may synthesize an empty usage block when a provider fails to
+  // include counters. A zero catalog estimate then gives no billing evidence.
+  const missingPiUsage = pi && !billed && (!complete || (inclusive === 0 && output === 0));
+  const spend = missingPiUsage ? null : billed && reported != null ? reported : estimate ?? reported ?? null;
+  return { usage, spend_usd: spend };
 }
 
 let cachedBundledRulesById = null;
@@ -427,6 +425,7 @@ export function buildCheckpointPromptMessages({
   enabled = false,
   registry = createDefaultRegistry(),
   systemPrompt = DEFAULT_SYSTEM_PROMPT,
+  promptFormat = 'openai-compat',
 } = {}) {
   const effectivePrefixEvents = Array.isArray(prefixEvents)
     ? prefixEvents
@@ -447,7 +446,11 @@ export function buildCheckpointPromptMessages({
   }
 
   let prefixMessages;
-  if (Array.isArray(checkpoint?.messages) && checkpoint.messages.length > 0) {
+  if (checkpoint?.messages != null) {
+    if (!Array.isArray(checkpoint.messages) || !checkpoint.messages.length ||
+        effectivePrefixEvents.length || checkpoint.trigger_event) {
+      throw new Error('Supply either recorded checkpoint events or a non-empty messages array');
+    }
     prefixMessages = structuredClone(checkpoint.messages);
   } else {
     prefixMessages = [{ role: 'system', content: systemPrompt }];
@@ -456,81 +459,54 @@ export function buildCheckpointPromptMessages({
       ...(checkpoint?.trigger_event ? [checkpoint.trigger_event] : []),
     ];
 
-    const seenToolCallIds = new Set();
-    let pendingAssistantToolCalls = [];
-    let pendingToolCallTurn = null;
-
-    const flushPendingToolCalls = () => {
-      if (pendingAssistantToolCalls.length === 0) return;
-      prefixMessages.push({
-        role: 'assistant',
-        content: null,
-        tool_calls: pendingAssistantToolCalls,
-      });
-      pendingAssistantToolCalls = [];
-      pendingToolCallTurn = null;
+    let calls = [];
+    let results = [];
+    let turn = null;
+    const flushBatch = () => {
+      if (!calls.length) return;
+      const completed = new Set(results.map(result => result.tool_call_id));
+      const paired = calls.filter(call => completed.has(call.id));
+      const pending = calls.filter(call => !completed.has(call.id));
+      if (paired.length) {
+        prefixMessages.push({ role: 'assistant', content: null, tool_calls: paired }, ...results);
+      }
+      // A trigger may fall between results of a parallel batch. Keep pending
+      // proposals as context without claiming that those calls have run.
+      if (pending.length) {
+        const summary = pending.map(tc => `- ${tc.function.name}(${tc.function.arguments})`).join('\n');
+        prefixMessages.push({ role: 'assistant', content: `Proposed tool call(s) pending execution:\n${summary}` });
+      }
+      calls = [];
+      results = [];
+      turn = null;
     };
 
     for (let i = 0; i < allEvents.length; i += 1) {
       const ev = allEvents[i];
       if (!ev || typeof ev !== 'object') continue;
 
-      if (ev.type === 'start') {
-        flushPendingToolCalls();
-        prefixMessages.push({
-          role: 'user',
-          content: formatStartEventContent(ev),
-        });
-      } else if (ev.type === 'tool_call') {
+      if (ev.type === 'tool_call' || ev.type === 'tool_result') {
         const callId = ev.call_id || `call-${ev.seq ?? i}`;
-        const tc = {
-          id: callId,
-          type: 'function',
-          function: {
-            name: ev.tool || 'bash',
-            arguments: JSON.stringify(buildToolArgumentsFromEvent(ev)),
-          },
-        };
-        if (pendingToolCallTurn !== null && ev.turn !== pendingToolCallTurn) {
-          flushPendingToolCalls();
-        }
-        pendingToolCallTurn = ev.turn ?? null;
-        pendingAssistantToolCalls.push(tc);
-        seenToolCallIds.add(callId);
-      } else if (ev.type === 'tool_result') {
-        flushPendingToolCalls();
-        const callId = ev.call_id || `call-${ev.seq ?? i}`;
-        if (!seenToolCallIds.has(callId)) {
-          seenToolCallIds.add(callId);
-          prefixMessages.push({
-            role: 'assistant',
-            content: null,
-            tool_calls: [
-              {
-                id: callId,
-                type: 'function',
-                function: {
-                  name: ev.tool || 'bash',
-                  arguments: JSON.stringify(buildToolArgumentsFromEvent(ev)),
-                },
-              },
-            ],
+        if (turn !== ev.turn || (ev.type === 'tool_call' && results.length)) flushBatch();
+        turn = ev.turn;
+        if (!calls.some(call => call.id === callId)) {
+          calls.push({
+            id: callId, type: 'function',
+            function: { name: ev.tool || 'bash', arguments: JSON.stringify(buildToolArgumentsFromEvent(ev)) },
           });
         }
-        prefixMessages.push({
-          role: 'tool',
-          tool_call_id: callId,
-          content: formatToolResultContent(ev),
-        });
-      } else if (ev.type === 'finish') {
-        flushPendingToolCalls();
-        prefixMessages.push({
-          role: 'assistant',
-          content: formatFinishEventContent(ev),
-        });
+        if (ev.type === 'tool_result') {
+          if (results.some(result => result.tool_call_id === callId)) throw new Error('Duplicate tool result');
+          results.push({ role: 'tool', tool_call_id: callId, content: formatToolResultContent(ev) });
+        }
+      } else if (ev.type === 'start' || ev.type === 'finish') {
+        flushBatch();
+        prefixMessages.push(ev.type === 'start'
+          ? { role: 'user', content: formatStartEventContent(ev) }
+          : { role: 'assistant', content: formatFinishEventContent(ev) });
       }
     }
-    flushPendingToolCalls();
+    flushBatch();
 
     if (prefixMessages.length === 1) {
       prefixMessages.push({
@@ -538,20 +514,6 @@ export function buildCheckpointPromptMessages({
         content: `Continue session for checkpoint ${checkpoint?.checkpoint_id ?? 'unknown'}.`,
       });
     } else if (prefixMessages[prefixMessages.length - 1].role === 'assistant') {
-      const lastMsg = prefixMessages[prefixMessages.length - 1];
-      // OpenAI /v1/chat/completions rejects an assistant message carrying tool_calls
-      // followed directly by a user message without matching role:"tool" replies.
-      // Format an unpaired trailing tool_call as plain assistant text so tool_call-triggered
-      // checkpoints remain valid while preserving identical control/treatment prefixes.
-      if (Array.isArray(lastMsg.tool_calls) && lastMsg.tool_calls.length > 0) {
-        const callSummary = lastMsg.tool_calls
-          .map((tc) => `- ${tc.function?.name ?? 'unknown'}(${tc.function?.arguments ?? '{}'})`)
-          .join('\n');
-        prefixMessages[prefixMessages.length - 1] = {
-          role: 'assistant',
-          content: `Proposed tool call(s) pending execution:\n${callSummary}`,
-        };
-      }
       prefixMessages.push({
         role: 'user',
         content: 'Continue with your next action.',
@@ -559,8 +521,14 @@ export function buildCheckpointPromptMessages({
     }
   }
 
-  const serializedPrefix = JSON.stringify(prefixMessages);
+  if (promptFormat === 'pi' && prefixMessages.some(m => m.content != null && typeof m.content !== 'string')) {
+    throw new Error('Pi checkpoint prompts require text messages');
+  }
+  const serializedPrefix = promptFormat === 'pi' ? formatMessagesAsPiPrompt(prefixMessages) : JSON.stringify(prefixMessages);
   const promptPrefixSha256 = sha256Hex(serializedPrefix);
+  if (checkpoint?.prompt_prefix_sha256 != null && checkpoint.prompt_prefix_sha256 !== promptPrefixSha256) {
+    throw new Error(`Checkpoint prompt_prefix_sha256 mismatch for "${checkpoint.checkpoint_id}"`);
+  }
   const prefixBytes = Buffer.byteLength(serializedPrefix, 'utf8');
 
   let injectedMessage = null;
@@ -574,7 +542,7 @@ export function buildCheckpointPromptMessages({
       (checkpoint?.rule_id ? resolveRuleFromBundledPacks(checkpoint.rule_id, registry) : null);
     injectedMessage = buildProposedRuleMessage({
       rule: resolvedRule,
-      ruleMessage: ruleMessage ?? checkpoint?.rule_message ?? checkpoint?.proposed_message ?? null,
+      ruleMessage: ruleMessage ?? (resolvedRule ? null : checkpoint?.rule_message ?? checkpoint?.proposed_message),
       checkpoint,
       prefixEvents: effectivePrefixEvents,
       registry,
@@ -587,6 +555,7 @@ export function buildCheckpointPromptMessages({
 
   return {
     prefixMessages,
+    serializedPrefix,
     messages,
     prefixSha256: computedEventPrefixSha,
     promptPrefixSha256,
@@ -624,12 +593,9 @@ function parseToolCallArguments(rawArgs) {
     return { arguments: rawArgs, raw_arguments: JSON.stringify(rawArgs), parse_error: false };
   }
   if (typeof rawArgs !== 'string') {
-    return { arguments: {}, raw_arguments: '', parse_error: false };
+    return { arguments: null, raw_arguments: '', parse_error: true };
   }
   const trimmed = rawArgs.trim();
-  if (!trimmed) {
-    return { arguments: {}, raw_arguments: '', parse_error: false };
-  }
   try {
     const parsed = JSON.parse(trimmed);
     if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
@@ -647,6 +613,9 @@ function extractOpenAIChoiceResponse(body) {
     throw new Error('OpenAI-compatible response is missing choices[0].message');
   }
   const msg = choice.message;
+  if (Array.isArray(msg) || (msg.role && msg.role !== 'assistant')) {
+    throw new Error('Expected an assistant message from the provider');
+  }
   let assistantText = '';
   if (typeof msg.content === 'string') {
     assistantText = msg.content;
@@ -682,76 +651,13 @@ function extractOpenAIChoiceResponse(body) {
     });
   }
 
-  const rawUsage = body?.usage && typeof body.usage === 'object' ? body.usage : {};
-  const inputTokens = Math.max(0, Number(rawUsage.prompt_tokens ?? rawUsage.input_tokens ?? 0) || 0);
-  const outputTokens = Math.max(0, Number(rawUsage.completion_tokens ?? rawUsage.output_tokens ?? 0) || 0);
-  const cacheReadTokens = Math.max(
-    0,
-    Number(
-      rawUsage.prompt_tokens_details?.cached_tokens ??
-        rawUsage.prompt_cache_hit_tokens ??
-        rawUsage.cache_read_tokens ??
-        0,
-    ) || 0,
-  );
-  const cacheWriteTokens = Math.max(
-    0,
-    Number(
-      rawUsage.prompt_tokens_details?.cache_creation_tokens ??
-        rawUsage.cache_write_tokens ??
-        0,
-    ) || 0,
-  );
-  const totalTokens = Math.max(
-    0,
-    Number(rawUsage.total_tokens ?? inputTokens + outputTokens) || 0,
-  );
-
-  const reportedCost =
-    typeof rawUsage.cost === 'number' && Number.isFinite(rawUsage.cost) && rawUsage.cost >= 0
-      ? rawUsage.cost
-      : typeof rawUsage.cost?.total === 'number' && Number.isFinite(rawUsage.cost.total) && rawUsage.cost.total >= 0
-        ? rawUsage.cost.total
-        : null;
-
   return {
     assistant_text: assistantText,
     tool_calls: toolCalls,
     tool_errors: toolErrors,
     finish_reason: typeof choice.finish_reason === 'string' ? choice.finish_reason : null,
     model: typeof body.model === 'string' ? body.model : null,
-    usage: {
-      input_tokens: inputTokens,
-      output_tokens: outputTokens,
-      cache_read_tokens: cacheReadTokens,
-      cache_write_tokens: cacheWriteTokens,
-      total_tokens: totalTokens,
-    },
-    reported_cost_usd: reportedCost,
   };
-}
-
-function extractChangedFilesFromCheckpoint(checkpoint) {
-  const events = [
-    ...(Array.isArray(checkpoint?.prefix_events) ? checkpoint.prefix_events : []),
-    ...(checkpoint?.trigger_event ? [checkpoint.trigger_event] : []),
-  ];
-  for (let i = events.length - 1; i >= 0; i -= 1) {
-    const git = events[i]?.observations?.git;
-    if (git && (Array.isArray(git.changed_files) || Array.isArray(git.untracked_files))) {
-      const files = new Set();
-      for (const f of git.changed_files ?? []) {
-        const norm = normalizePath(f);
-        if (norm) files.add(norm);
-      }
-      for (const f of git.untracked_files ?? []) {
-        const norm = normalizePath(f);
-        if (norm) files.add(norm);
-      }
-      return files;
-    }
-  }
-  return null;
 }
 
 function isRepoRelativeOutsideDiff(path, changedSet) {
@@ -788,6 +694,10 @@ function extractVerdictSubmission(toolCalls, assistantText) {
     return { verdict: parsed.verdict, findings: parsed.findings };
   }
   return null;
+}
+
+function unknownOutcome(detail) {
+  return { outcome: 'unknown', converted: null, status: 'unknown', observable: false, matched_by: null, detail };
 }
 
 function parseDetectorReturn(raw) {
@@ -841,7 +751,7 @@ function buildSyntheticToolResultEvent(checkpoint, tr, index, totalResults) {
     tool: tr.tool ?? tr.toolName ?? 'bash',
     ...(typeof tr.path === 'string' && tr.path ? { path: tr.path } : {}),
     ...(typeof tr.command === 'string' && tr.command ? { command: tr.command } : {}),
-    is_error: Boolean(tr.is_error ?? tr.isError),
+    is_error: tr.is_error === true || tr.isError === true || (tr.exit_code != null && tr.exit_code !== 0),
     exit_code: typeof tr.exit_code === 'number' ? tr.exit_code : null,
     output_excerpt: typeof tr.output_excerpt === 'string' ? tr.output_excerpt : '',
     call_index: index,
@@ -918,6 +828,10 @@ export function evaluateContinuationResponse(checkpoint, response, { rule = null
     };
   }
 
+  if (response.finish_reason && !['stop', 'tool_calls', 'function_call', 'toolUse'].includes(response.finish_reason)) {
+    return unknownOutcome(`Incomplete continuation (${response.finish_reason})`);
+  }
+
   const resolvedRule =
     rule ??
     checkpoint?.rule ??
@@ -939,6 +853,12 @@ export function evaluateContinuationResponse(checkpoint, response, { rule = null
   const validToolCalls = toolCalls.filter((tc) => tc && !tc.parse_error && typeof tc.name === 'string' && tc.name);
   const toolResults = Array.isArray(response.tool_results) ? response.tool_results : [];
   const assistantText = typeof response.assistant_text === 'string' ? response.assistant_text : '';
+
+  if (toolResults.some(tr => !tr || tr.cancelled || tr.timed_out || tr.truncated || tr.incomplete_reason ||
+      tr.observations?.missing_observations?.length ||
+      (typeof (tr.is_error ?? tr.isError) !== 'boolean' && !Number.isInteger(tr.exit_code)))) {
+    return unknownOutcome('Incomplete tool execution evidence');
+  }
 
   // 1. expect.command — observable from executed tool_results or proposed shell tool_calls.
   if (typeof expect.command === 'string' && expect.command.length > 0) {
@@ -1146,8 +1066,8 @@ export function evaluateContinuationResponse(checkpoint, response, { rule = null
     }
 
     if (detectorName === 'read_outside_diff') {
-      const changedSet = extractChangedFilesFromCheckpoint(checkpoint);
-      if (!changedSet) {
+      const changed = getChangedFiles(trigger, { history: checkpoint?.prefix_events ?? [] });
+      if (!changed) {
         return {
           outcome: 'unknown',
           converted: null,
@@ -1157,6 +1077,7 @@ export function evaluateContinuationResponse(checkpoint, response, { rule = null
           detail: 'Cannot evaluate read_outside_diff without git changed_files observations in checkpoint',
         };
       }
+      const changedSet = new Set(changed);
       const readOutside = validToolCalls.some(
         (tc) => tc.name === 'read' && typeof tc.arguments?.path === 'string' && isRepoRelativeOutsideDiff(tc.arguments.path, changedSet),
       );
@@ -1174,9 +1095,7 @@ export function evaluateContinuationResponse(checkpoint, response, { rule = null
 
     if (detectorName === 'findings_reassessed' || detectorName === 'verdict_resubmitted') {
       const submission = extractVerdictSubmission(validToolCalls, assistantText);
-      const valid = Boolean(
-        submission && (detectorName !== 'findings_reassessed' || Array.isArray(submission.findings)),
-      );
+      const valid = Array.isArray(submission?.findings);
       return {
         outcome: valid ? 'observed' : 'miss',
         converted: valid,
@@ -1226,6 +1145,126 @@ function parseRetryAfterMs(headerValue, maxBackoffMs) {
   return null;
 }
 
+function sanitizeArguments(value, secrets) {
+  if (typeof value === 'string') return sanitizeSecrets(value, secrets);
+  if (Array.isArray(value)) return value.map(item => sanitizeArguments(item, secrets));
+  if (!value || typeof value !== 'object') return value;
+  return Object.fromEntries(Object.entries(value).map(([key, entry]) => [
+    sanitizeSecrets(key, secrets),
+    /(?:^|[_-])(?:password|passwd|secret|authorization|api[_-]?key|token|private[_-]?key)$/i.test(key)
+      ? '[REDACTED]' : sanitizeArguments(entry, secrets),
+  ]));
+}
+
+function sanitizeResult(result, secrets) {
+  // Sanitize untrusted data without rewriting fixed status codes or digests
+  // when a local provider uses a short placeholder credential.
+  for (const field of ['error', 'error_message', 'detail', 'model', 'assistant_text', 'finish_reason', 'matched_by']) {
+    if (typeof result[field] === 'string') result[field] = sanitizeSecrets(result[field], secrets);
+  }
+  for (const call of result.tool_calls ?? []) {
+    call.id = sanitizeSecrets(call.id, secrets);
+    call.name = sanitizeSecrets(call.name, secrets);
+    call.arguments = sanitizeArguments(call.arguments, secrets);
+    call.raw_arguments = call.arguments ? JSON.stringify(call.arguments) : sanitizeSecrets(call.raw_arguments, secrets);
+  }
+  return result;
+}
+
+function failure(error, spend_usd = 0) {
+  return { outcome: 'unknown', converted: null, status: 'error', error, spend_usd };
+}
+
+function refused(error) {
+  return { ...failure(error), spend_cap_reached: true };
+}
+
+function createLiveRunner({
+  model, pricing, maxSpendUsd, maxTokens, temperature, timeoutMs, rule, ruleMessage,
+  registry, systemPrompt, secrets, pi = false,
+}, invoke) {
+  if (!Number.isSafeInteger(timeoutMs) || timeoutMs < 1 || timeoutMs > 2 ** 31 - 1) {
+    throw new RangeError('timeoutMs must be a positive 32-bit integer');
+  }
+  if (!Number.isSafeInteger(maxTokens) || maxTokens < 1) throw new RangeError('maxTokens must be a positive integer');
+  if (!Number.isFinite(temperature) || temperature < 0 || temperature > 2) {
+    throw new RangeError('temperature must be a finite number in [0, 2]');
+  }
+  if (maxSpendUsd !== null && (!Number.isFinite(maxSpendUsd) || maxSpendUsd < 0)) {
+    throw new RangeError('maxSpendUsd must be null or a finite number >= 0');
+  }
+  const rates = normalizePricing(pricing);
+  let available = maxSpendUsd;
+  let spendUnknown = false;
+
+  return async function run(input = {}) {
+    const startedAt = Date.now();
+    const { checkpoint = {}, enabled = false, prefixEvents, prefixSha256 } = input;
+    const arm = input.maxSpendUsd ?? null;
+    if (arm !== null && (!Number.isFinite(arm) || arm < 0)) return failure('Invalid per-arm maxSpendUsd allowance');
+    const allowance = available === null ? arm : Math.min(arm ?? available, available);
+    if (spendUnknown || (allowance !== null && allowance <= 0)) return refused('Spend allowance exhausted or unknown');
+
+    // Reserve synchronously so overlapping calls cannot spend the same runner
+    // balance. The parallel screener separately reserves both arms of a pair.
+    if (available !== null) available -= allowance;
+    let result = failure('No response', null);
+    let accounting = { spend_usd: 0 };
+    let metadata = {};
+    try {
+      const effectiveRule = rule ?? checkpoint.rule ?? resolveRuleFromBundledPacks(input.ruleId ?? checkpoint.rule_id, registry);
+      if (input.ruleId && effectiveRule?.id && effectiveRule.id !== input.ruleId) {
+        throw new Error('Selected rule differs from the screening rule ID');
+      }
+      const selected = model?.trim() || checkpoint.model?.trim();
+      const effectiveModel = selected && selected !== 'unknown-model' ? selected : null;
+      if (!effectiveModel && !pi) throw new Error('No model configured for openai-compat (pass --model or set checkpoint.model)');
+      if (effectiveModel?.startsWith('-')) throw new Error('Invalid model name');
+      const prompt = buildCheckpointPromptMessages({
+        checkpoint, prefixEvents, prefixSha256, rule: effectiveRule, ruleMessage, enabled, registry, systemPrompt,
+        promptFormat: pi ? 'pi' : 'openai-compat',
+      });
+      metadata = {
+        prefix_sha256: prompt.prefixSha256,
+        prompt_prefix_sha256: prompt.promptPrefixSha256,
+        prefix_bytes: prompt.prefixBytes,
+        rule_enabled: enabled,
+        injected_bytes: prompt.injectedBytes,
+        tool_errors: 0,
+      };
+      accounting = { spend_usd: null };
+      const { assistant, ...response } = await invoke({
+        prompt, model: effectiveModel, pricing: rates, allowance,
+      });
+      accounting = response;
+      if (!assistant) {
+        result = response;
+      } else {
+        const empty = !assistant.assistant_text.trim() && !assistant.tool_calls.length;
+        const evaluated = empty && !['aborted', 'error'].includes(assistant.finish_reason)
+          ? unknownOutcome('Provider returned no assistant text or proposed tools')
+          : evaluateContinuationResponse(checkpoint, assistant, { rule: effectiveRule, registry });
+        result = { ...response, ...assistant, ...evaluated, model: assistant.model ?? effectiveModel };
+        if (assistant.finish_reason === 'aborted') result.cancelled = true;
+        else if (assistant.error_message || evaluated.status === 'error') {
+          Object.assign(result, failure(assistant.error_message ?? evaluated.detail, response.spend_usd));
+        }
+      }
+    } catch (err) {
+      result = { ...accounting, ...failure(err instanceof Error ? err.message : String(err), accounting.spend_usd) };
+    } finally {
+      if (available !== null) {
+        if (!Number.isFinite(result.spend_usd)) spendUnknown = true;
+        else available += allowance - result.spend_usd;
+      }
+    }
+    if (allowance !== null && result.spend_usd > allowance) {
+      result = { ...result, ...failure('Provider exceeded the spend allowance', result.spend_usd), spend_cap_reached: true };
+    }
+    return sanitizeResult({ ...metadata, ...result, elapsed_ms: Date.now() - startedAt }, secrets);
+  };
+}
+
 /**
  * Create a live 1-turn checkpoint continuation runner backed by an OpenAI-compatible
  * `/v1/chat/completions` HTTP endpoint using Node's built-in `fetch`.
@@ -1258,321 +1297,80 @@ export function createOpenAICompatCheckpointRunner({
   if (typeof fetchImpl !== 'function') {
     throw new TypeError('createOpenAICompatCheckpointRunner: fetchImpl must be a function');
   }
-  if (!Number.isSafeInteger(timeoutMs) || timeoutMs < 1 || timeoutMs > 2 ** 31 - 1) {
-    throw new RangeError('createOpenAICompatCheckpointRunner: timeoutMs must be a positive 32-bit integer');
-  }
   if (!Number.isSafeInteger(maxRetries) || maxRetries < 0 || maxRetries > 20) {
-    throw new RangeError('createOpenAICompatCheckpointRunner: maxRetries must be an integer in [0, 20]');
+    throw new RangeError('maxRetries must be an integer in [0, 20]');
   }
-  if (typeof temperature !== 'number' || !Number.isFinite(temperature) || temperature < 0 || temperature > 2) {
-    throw new RangeError('createOpenAICompatCheckpointRunner: temperature must be a finite number in [0, 2]');
-  }
-  if (!Number.isSafeInteger(maxTokens) || maxTokens < 1) {
-    throw new RangeError('createOpenAICompatCheckpointRunner: maxTokens must be a positive integer');
-  }
-  if (maxSpendUsd !== null && (typeof maxSpendUsd !== 'number' || !Number.isFinite(maxSpendUsd) || maxSpendUsd < 0)) {
-    throw new RangeError('createOpenAICompatCheckpointRunner: maxSpendUsd must be null or a finite number >= 0');
-  }
-
-  const normalizedPricing = normalizePricing(pricing);
-  const hasNonZeroPricing =
-    normalizedPricing.configured &&
-    (normalizedPricing.inputPer1M > 0 || normalizedPricing.outputPer1M > 0 || normalizedPricing.cachedPer1M > 0);
   const secrets = secretKey ? [secretKey] : [];
-  let cumulativeSpendUsd = 0;
-
-  return async function openAICompatCheckpointRunner(input = {}) {
-    const startedAt = Date.now();
-    const checkpoint = input.checkpoint ?? {};
-    const enabled = Boolean(input.enabled);
-    const effectiveRule =
-      rule ??
-      checkpoint.rule ??
-      (input.ruleId ? resolveRuleFromBundledPacks(input.ruleId, registry) : null) ??
-      (checkpoint.rule_id ? resolveRuleFromBundledPacks(checkpoint.rule_id, registry) : null);
-
-    const effectiveModel =
-      (typeof model === 'string' && model.trim() ? model.trim() : null) ??
-      (typeof checkpoint.model === 'string' && checkpoint.model.trim() && checkpoint.model !== 'unknown-model'
-        ? checkpoint.model.trim()
-        : null);
-    if (!effectiveModel) {
-      return {
-        outcome: 'unknown',
-        converted: null,
-        status: 'error',
-        error: 'No model configured for openai-compat runner (pass --model or set checkpoint.model)',
-        spend_usd: 0,
-        elapsed_ms: Date.now() - startedAt,
-      };
-    }
-
-    let prompt;
-    try {
-      prompt = buildCheckpointPromptMessages({
-        checkpoint,
-        prefixEvents: input.prefixEvents,
-        prefixSha256: input.prefixSha256,
-        rule: effectiveRule,
-        ruleMessage,
-        enabled,
-        registry,
-        systemPrompt,
-      });
-    } catch (err) {
-      return {
-        outcome: 'unknown',
-        converted: null,
-        status: 'error',
-        error: sanitizeSecrets(err instanceof Error ? err.message : String(err), secrets),
-        spend_usd: 0,
-        elapsed_ms: Date.now() - startedAt,
-      };
-    }
-
-    // Enforce cumulative runner spend cap and per-arm allowance BEFORE making any HTTP call.
-    const minInputTokens = Math.floor(prompt.prefixBytes / 8);
-    const minInputRate = Math.min(normalizedPricing.inputPer1M, normalizedPricing.cachedPer1M);
-    const estimatedMinCostUsd = hasNonZeroPricing ? (minInputTokens * minInputRate) / 1_000_000 : 0;
-
-    const armLimit = input.maxSpendUsd;
-    if (armLimit !== null && armLimit !== undefined) {
-      if (!Number.isFinite(armLimit) || armLimit < 0) {
-        return {
-          outcome: 'unknown',
-          converted: null,
-          status: 'error',
-          error: 'Invalid per-arm maxSpendUsd allowance',
-          spend_usd: 0,
-          elapsed_ms: Date.now() - startedAt,
-        };
-      }
-      if ((armLimit === 0 && hasNonZeroPricing) || (hasNonZeroPricing && estimatedMinCostUsd > armLimit)) {
-        return {
-          outcome: 'unknown',
-          converted: null,
-          status: 'error',
-          error: `Estimated minimum prompt spend ($${estimatedMinCostUsd.toFixed(6)}) exceeds per-arm maxSpendUsd ($${armLimit.toFixed(6)}); refusing paid provider request`,
-          spend_cap_reached: true,
-          spend_usd: 0,
-          elapsed_ms: Date.now() - startedAt,
-        };
-      }
-    }
-    if (
-      maxSpendUsd !== null &&
-      ((cumulativeSpendUsd >= maxSpendUsd && (hasNonZeroPricing || maxSpendUsd === 0)) ||
-        (hasNonZeroPricing && cumulativeSpendUsd + estimatedMinCostUsd > maxSpendUsd))
-    ) {
-      return {
-        outcome: 'unknown',
-        converted: null,
-        status: 'error',
-        error: `Cumulative spend cap reached ($${cumulativeSpendUsd.toFixed(6)} / $${maxSpendUsd.toFixed(6)})`,
-        spend_cap_reached: true,
-        spend_usd: 0,
-        elapsed_ms: Date.now() - startedAt,
-      };
-    }
-
-    const requestBody = {
-      model: effectiveModel,
-      messages: prompt.messages,
-      temperature,
-      max_tokens: maxTokens,
+  return createLiveRunner({
+    model, pricing, maxSpendUsd, maxTokens, temperature, timeoutMs, rule, ruleMessage, registry, systemPrompt, secrets,
+  }, async ({ prompt, model, pricing, allowance }) => {
+    const body = JSON.stringify({
+      model, messages: prompt.messages, temperature, max_tokens: maxTokens,
       ...(Array.isArray(tools) && tools.length > 0 ? { tools } : {}),
-    };
-    const bodyText = JSON.stringify(requestBody);
+    });
+    if (allowance !== null) {
+      if (!pricing) return refused('Capped HTTP runs require input and output prices');
+      if (prompt.messages.some(m => m.content != null && typeof m.content !== 'string')) {
+        return refused('Cannot bound non-text input cost');
+      }
+      // Budget one token per UTF-8 request byte (including tool schemas and
+      // treatment) plus framing, without assuming a cache hit.
+      const inputBudget = Buffer.byteLength(body) + 256;
+      const inputRate = Math.max(pricing.inputPer1M, pricing.cachedPer1M);
+      const ceiling = (inputBudget * inputRate + maxTokens * pricing.outputPer1M) / 1e6;
+      if (ceiling > allowance) return refused('Prompt and maximum completion exceed the spend allowance');
+    }
     const headers = {
       'content-type': 'application/json',
       ...(secretKey ? { authorization: `Bearer ${secretKey}` } : {}),
     };
-
-    let lastError = null;
-    let attempts = 0;
-
-    for (let attempt = 0; attempt <= maxRetries; attempt += 1) {
-      attempts = attempt + 1;
+    for (let attempts = 1; ; attempts++) {
       const controller = new AbortController();
-      let didTimeout = false;
-      const timer = setTimeout(() => {
-        didTimeout = true;
-        controller.abort(new Error(`Request timed out after ${timeoutMs}ms`));
-      }, timeoutMs);
-
+      const timer = setTimeout(() => controller.abort(), timeoutMs);
+      let res, text;
       try {
-        const res = await fetchImpl(endpointUrl, {
-          method: 'POST',
-          headers,
-          body: bodyText,
-          signal: controller.signal,
+        res = await fetchImpl(endpointUrl, {
+          method: 'POST', headers, body, signal: controller.signal, redirect: 'error',
         });
-
-        const rawText = await res.text();
-        clearTimeout(timer);
-
-        if (res.status === 429 || (res.status >= 500 && res.status <= 599)) {
-          const snippet = sanitizeSecrets(rawText.slice(0, 300), secrets);
-          lastError = `HTTP ${res.status}${snippet ? `: ${snippet}` : ''}`;
-          if (attempt < maxRetries) {
-            const retryAfterMs = parseRetryAfterMs(res.headers?.get?.('retry-after'), maxBackoffMs);
-            const backoffMs = retryAfterMs ?? Math.min(retryBaseDelayMs * 2 ** attempt, maxBackoffMs);
-            if (backoffMs > 0) await sleep(backoffMs);
-            continue;
-          }
-          return {
-            outcome: 'unknown',
-            converted: null,
-            status: 'error',
-            error: `OpenAI-compatible request failed after ${attempts} attempt(s): ${lastError}`,
-            prefix_sha256: prompt.prefixSha256,
-            prompt_prefix_sha256: prompt.promptPrefixSha256,
-            rule_enabled: enabled,
-            injected_bytes: prompt.injectedBytes,
-            tool_errors: 0,
-            spend_usd: 0,
-            elapsed_ms: Date.now() - startedAt,
-            attempts,
-          };
-        }
-
-        if (!res.ok) {
-          const snippet = sanitizeSecrets(rawText.slice(0, 300), secrets);
-          return {
-            outcome: 'unknown',
-            converted: null,
-            status: 'error',
-            error: `OpenAI-compatible HTTP ${res.status}${snippet ? `: ${snippet}` : ''}`,
-            prefix_sha256: prompt.prefixSha256,
-            prompt_prefix_sha256: prompt.promptPrefixSha256,
-            rule_enabled: enabled,
-            injected_bytes: prompt.injectedBytes,
-            tool_errors: 0,
-            spend_usd: 0,
-            elapsed_ms: Date.now() - startedAt,
-            attempts,
-          };
-        }
-
-        let parsedBody;
-        try {
-          parsedBody = JSON.parse(rawText);
-        } catch {
-          return {
-            outcome: 'unknown',
-            converted: null,
-            status: 'error',
-            error: 'OpenAI-compatible endpoint returned invalid JSON',
-            prefix_sha256: prompt.prefixSha256,
-            prompt_prefix_sha256: prompt.promptPrefixSha256,
-            rule_enabled: enabled,
-            injected_bytes: prompt.injectedBytes,
-            tool_errors: 0,
-            spend_usd: 0,
-            elapsed_ms: Date.now() - startedAt,
-            attempts,
-          };
-        }
-
-        const extracted = extractOpenAIChoiceResponse(parsedBody);
-        const computedSpend = normalizedPricing.configured
-          ? computeTokenSpendUsd(extracted.usage, normalizedPricing)
-          : extracted.reported_cost_usd !== null
-            ? roundTo(extracted.reported_cost_usd, 8)
-            : localEndpoint
-              ? 0
-              : null;
-
-        if (typeof computedSpend === 'number' && Number.isFinite(computedSpend)) {
-          cumulativeSpendUsd = roundTo(cumulativeSpendUsd + computedSpend, 8);
-        }
-
-        const sanitizedAssistantText = sanitizeSecrets(extracted.assistant_text, secrets);
-        const evaluation = evaluateContinuationResponse(
-          checkpoint,
-          {
-            assistant_text: sanitizedAssistantText,
-            tool_calls: extracted.tool_calls,
-            finish_reason: extracted.finish_reason,
-          },
-          { rule: effectiveRule, registry },
-        );
-
-        return {
-          outcome: evaluation.outcome,
-          converted: evaluation.converted,
-          status: evaluation.status,
-          observable: evaluation.observable,
-          matched_by: evaluation.matched_by,
-          detail: sanitizeSecrets(evaluation.detail, secrets),
-          prefix_sha256: prompt.prefixSha256,
-          prompt_prefix_sha256: prompt.promptPrefixSha256,
-          prefix_bytes: prompt.prefixBytes,
-          rule_enabled: enabled,
-          injected_bytes: prompt.injectedBytes,
-          assistant_text: sanitizedAssistantText,
-          tool_calls: extracted.tool_calls,
-          tool_errors: extracted.tool_errors,
-          usage: extracted.usage,
-          spend_usd: computedSpend,
-          elapsed_ms: Date.now() - startedAt,
-          model: extracted.model ?? effectiveModel,
-          finish_reason: extracted.finish_reason,
-          attempts,
-        };
+        text = await res.text();
       } catch (err) {
-        clearTimeout(timer);
-        if (didTimeout || controller.signal.aborted) {
-          return {
-            outcome: 'unknown',
-            converted: null,
-            status: 'unknown',
-            timed_out: true,
-            detail: `OpenAI-compatible request timed out after ${timeoutMs}ms`,
-            prefix_sha256: prompt.prefixSha256,
-            prompt_prefix_sha256: prompt.promptPrefixSha256,
-            rule_enabled: enabled,
-            injected_bytes: prompt.injectedBytes,
-            tool_errors: 0,
-            spend_usd: 0,
-            elapsed_ms: Date.now() - startedAt,
-            attempts,
-          };
+        if (controller.signal.aborted) {
+          return { ...unknownOutcome(`OpenAI-compatible request timed out after ${timeoutMs}ms`),
+            timed_out: true, spend_usd: null, attempts };
         }
-        const safeMsg = sanitizeSecrets(err instanceof Error ? err.message : String(err), secrets);
-        lastError = safeMsg;
-        if (attempt < maxRetries) {
-          const backoffMs = Math.min(retryBaseDelayMs * 2 ** attempt, maxBackoffMs);
-          if (backoffMs > 0) await sleep(backoffMs);
+        return { ...failure(`OpenAI-compatible request failed: ${err.message}`, null), attempts };
+      } finally {
+        clearTimeout(timer);
+      }
+
+      if (!res.ok) {
+        const transient = res.status === 429 || (res.status >= 500 && res.status <= 599);
+        // A gateway failure can hide a completed request. A capped run
+        // cannot safely resubmit it or release its allowance.
+        if (transient && attempts <= maxRetries && (allowance === null || res.status === 429)) {
+          const retryAfter = parseRetryAfterMs(res.headers?.get?.('retry-after'), maxBackoffMs);
+          await sleep(retryAfter ?? Math.min(retryBaseDelayMs * 2 ** (attempts - 1), maxBackoffMs));
           continue;
         }
-        return {
-          outcome: 'unknown',
-          converted: null,
-          status: 'error',
-          error: `OpenAI-compatible request error after ${attempts} attempt(s): ${lastError}`,
-          prefix_sha256: prompt.prefixSha256,
-          prompt_prefix_sha256: prompt.promptPrefixSha256,
-          rule_enabled: enabled,
-          injected_bytes: prompt.injectedBytes,
-          tool_errors: 0,
-          spend_usd: 0,
-          elapsed_ms: Date.now() - startedAt,
-          attempts,
-        };
+        const snippet = sanitizeSecrets(text, secrets).slice(0, 300);
+        const reason = `OpenAI-compatible HTTP ${res.status}${snippet ? ': ' + snippet : ''}`;
+        return { ...failure(reason, res.status >= 500 ? null : 0), attempts };
+      }
+
+      let parsed;
+      try {
+        parsed = JSON.parse(text);
+      } catch {
+        return { ...failure('OpenAI-compatible endpoint returned invalid JSON', null), attempts };
+      }
+      const accounting = readUsage(parsed?.usage, pricing);
+      try {
+        return { assistant: extractOpenAIChoiceResponse(parsed), ...accounting, attempts };
+      } catch (err) {
+        return { ...failure(err.message, accounting.spend_usd), ...accounting, attempts };
       }
     }
-
-    return {
-      outcome: 'unknown',
-      converted: null,
-      status: 'error',
-      error: lastError ?? 'OpenAI-compatible request failed',
-      spend_usd: 0,
-      elapsed_ms: Date.now() - startedAt,
-      attempts,
-    };
-  };
+  });
 }
 
 function buildIsolatedPiEnv(baseEnv = process.env) {
@@ -1599,6 +1397,7 @@ function extractPiAssistantMessage(msg) {
     } else if (block.type === 'toolCall') {
       const name = typeof block.name === 'string' ? block.name : '';
       const parsed = parseToolCallArguments(block.arguments);
+      if (block.argumentsError) parsed.parse_error = true;
       if (!name || parsed.parse_error) toolErrors += 1;
       toolCalls.push({
         id: typeof block.id === 'string' && block.id ? block.id : `pi_call_${i}`,
@@ -1609,33 +1408,6 @@ function extractPiAssistantMessage(msg) {
       });
     }
   }
-
-  const u = msg?.usage && typeof msg.usage === 'object' ? msg.usage : null;
-  const usage = u
-    ? {
-        input_tokens: Math.max(0, Number(u.input_tokens ?? u.input ?? 0) || 0),
-        output_tokens: Math.max(0, Number(u.output_tokens ?? u.output ?? 0) || 0),
-        cache_read_tokens: Math.max(0, Number(u.cache_read_tokens ?? u.cacheRead ?? 0) || 0),
-        cache_write_tokens: Math.max(0, Number(u.cache_write_tokens ?? u.cacheWrite ?? 0) || 0),
-        total_tokens: Math.max(
-          0,
-          Number(u.total_tokens ?? (Number(u.input_tokens ?? u.input ?? 0) + Number(u.output_tokens ?? u.output ?? 0))) || 0,
-        ),
-      }
-    : {
-        input_tokens: 0,
-        output_tokens: 0,
-        cache_read_tokens: 0,
-        cache_write_tokens: 0,
-        total_tokens: 0,
-      };
-
-  const reportedCost =
-    typeof u?.spend_usd === 'number' && Number.isFinite(u.spend_usd) && u.spend_usd >= 0
-      ? u.spend_usd
-      : typeof u?.cost?.total === 'number' && Number.isFinite(u.cost.total) && u.cost.total >= 0
-        ? u.cost.total
-        : null;
 
   const errorMessage =
     typeof msg?.errorMessage === 'string' && msg.errorMessage.trim()
@@ -1651,20 +1423,64 @@ function extractPiAssistantMessage(msg) {
     finish_reason: typeof msg?.stopReason === 'string' ? msg.stopReason : null,
     error_message: errorMessage,
     model: typeof msg?.model === 'string' ? msg.model : null,
-    usage,
-    reported_cost_usd: reportedCost,
   };
 }
 
-/**
- * Create a live 1-turn checkpoint continuation runner backed by local `pi --mode json`
- * running in a disposable isolated temp directory with `--no-extensions --no-skills`
- * so it cannot mutate the user's checkout.
- */
+const piExtension = fileURLToPath(new URL('./pi-checkpoint-extension.mjs', import.meta.url));
+
+function launchPi(piPath, model, cwd, env, timeoutMs, secrets) {
+  return new Promise(resolveProcess => {
+    const group = process.platform !== 'win32';
+    const child = spawn(piPath, [
+      '--mode', 'json', '--offline', '--no-session', '--no-approve', '--no-tools',
+      '--no-extensions', '-e', piExtension, '--no-skills', '--no-mcp',
+      '--no-prompt-templates', '--no-themes', '--no-context-files',
+      ...(model ? ['--model', model] : []),
+    ], { cwd, env, detached: group, stdio: ['ignore', 'ignore', 'pipe'] });
+    let stderr = '';
+    let error;
+    let timedOut = false;
+    const timer = setTimeout(() => {
+      timedOut = true;
+      if (!child.pid) return;
+      if (group) {
+        try {
+          process.kill(-child.pid, 'SIGKILL');
+          return;
+        } catch { /* Already exited or no process group. */ }
+      } else {
+        spawnSync('taskkill', ['/pid', String(child.pid), '/T', '/F'], { stdio: 'ignore' });
+      }
+      child.kill('SIGKILL');
+    }, timeoutMs);
+    child.stderr.setEncoding('utf8');
+    child.stderr.on('data', chunk => {
+      if (stderr.length < MAX_STDERR_CHARS) stderr = (stderr + chunk).slice(0, MAX_STDERR_CHARS);
+    });
+    child.once('error', err => { error = err; });
+    child.once('close', (code, signal) => {
+      clearTimeout(timer);
+      if (error) return resolveProcess(failure(`Failed to launch Pi CLI: ${error.message}`));
+      if (timedOut || signal) {
+        const detail = timedOut ? `Pi CLI continuation timed out after ${timeoutMs}ms` : `Pi CLI terminated by ${signal}`;
+        return resolveProcess({ ...unknownOutcome(detail), timed_out: timedOut, cancelled: !timedOut, spend_usd: null });
+      }
+      if (code !== 0) {
+        const detail = sanitizeSecrets(stderr, secrets).trim().slice(0, 400);
+        return resolveProcess(failure(`Pi CLI exited with code ${code}${detail ? ': ' + detail : ''}`, null));
+      }
+      resolveProcess(null);
+    });
+  });
+}
+
+/** One Pi completion with schema-only tools. No input is sent to the agent loop. */
 export function createPiCliCheckpointRunner({
   piPath = 'pi',
   model = null,
   timeoutMs = DEFAULT_PI_TIMEOUT_MS,
+  maxTokens = DEFAULT_MAX_TOKENS,
+  temperature = DEFAULT_TEMPERATURE,
   env = process.env,
   pricing = null,
   rule = null,
@@ -1676,393 +1492,40 @@ export function createPiCliCheckpointRunner({
   if (typeof piPath !== 'string' || !piPath.trim()) {
     throw new TypeError('createPiCliCheckpointRunner: piPath must be a non-empty string');
   }
-  if (!Number.isSafeInteger(timeoutMs) || timeoutMs < 1 || timeoutMs > 2 ** 31 - 1) {
-    throw new RangeError('createPiCliCheckpointRunner: timeoutMs must be a positive 32-bit integer');
-  }
-  if (maxSpendUsd !== null && (typeof maxSpendUsd !== 'number' || !Number.isFinite(maxSpendUsd) || maxSpendUsd < 0)) {
-    throw new RangeError('createPiCliCheckpointRunner: maxSpendUsd must be null or a finite number >= 0');
-  }
-
-  const normalizedPricing = normalizePricing(pricing);
-  const hasNonZeroPricing =
-    normalizedPricing.configured &&
-    (normalizedPricing.inputPer1M > 0 || normalizedPricing.outputPer1M > 0 || normalizedPricing.cachedPer1M > 0);
-  const group = process.platform !== 'win32';
-  let cumulativeSpendUsd = 0;
-
-  return async function piCliCheckpointRunner(input = {}) {
-    const startedAt = Date.now();
-    const checkpoint = input.checkpoint ?? {};
-    const enabled = Boolean(input.enabled);
-    const effectiveRule =
-      rule ??
-      checkpoint.rule ??
-      (input.ruleId ? resolveRuleFromBundledPacks(input.ruleId, registry) : null) ??
-      (checkpoint.rule_id ? resolveRuleFromBundledPacks(checkpoint.rule_id, registry) : null);
-
-    const effectiveModel =
-      (typeof model === 'string' && model.trim() ? model.trim() : null) ??
-      (typeof checkpoint.model === 'string' && checkpoint.model.trim() && checkpoint.model !== 'unknown-model'
-        ? checkpoint.model.trim()
-        : null);
-
-    const armLimit = input.maxSpendUsd;
-    if (armLimit !== null && armLimit !== undefined) {
-      if (!Number.isFinite(armLimit) || armLimit < 0) {
-        return {
-          outcome: 'unknown',
-          converted: null,
-          status: 'error',
-          error: 'Invalid per-arm maxSpendUsd allowance',
-          spend_usd: 0,
-          elapsed_ms: Date.now() - startedAt,
-        };
-      }
-      if (armLimit === 0 && hasNonZeroPricing) {
-        return {
-          outcome: 'unknown',
-          converted: null,
-          status: 'error',
-          error: 'Per-arm maxSpendUsd allowance is $0; refusing Pi invocation',
-          spend_cap_reached: true,
-          spend_usd: 0,
-          elapsed_ms: Date.now() - startedAt,
-        };
-      }
-    }
-    if (maxSpendUsd !== null && cumulativeSpendUsd >= maxSpendUsd && (hasNonZeroPricing || maxSpendUsd === 0)) {
-      return {
-        outcome: 'unknown',
-        converted: null,
-        status: 'error',
-        error: `Cumulative spend cap reached ($${cumulativeSpendUsd.toFixed(6)} >= $${maxSpendUsd.toFixed(6)})`,
-        spend_cap_reached: true,
-        spend_usd: 0,
-        elapsed_ms: Date.now() - startedAt,
-      };
-    }
-
-    let prompt;
-    try {
-      prompt = buildCheckpointPromptMessages({
-        checkpoint,
-        prefixEvents: input.prefixEvents,
-        prefixSha256: input.prefixSha256,
-        rule: effectiveRule,
-        ruleMessage,
-        enabled,
-        registry,
-        systemPrompt,
-      });
-    } catch (err) {
-      return {
-        outcome: 'unknown',
-        converted: null,
-        status: 'error',
-        error: sanitizeSecrets(err instanceof Error ? err.message : String(err)),
-        spend_usd: 0,
-        elapsed_ms: Date.now() - startedAt,
-      };
-    }
-
-    const prefixPromptText = formatMessagesAsPiPrompt(prompt.prefixMessages);
-    const fullPromptText = enabled
-      ? `${prefixPromptText}\n\n[USER]\n${prompt.injectedMessage}`
-      : prefixPromptText;
-
+  const executable = /[\\/]/.test(piPath) ? resolve(piPath) : piPath;
+  const childEnv = buildIsolatedPiEnv(env);
+  const secrets = Object.entries(childEnv)
+    .filter(([key, value]) => value && /(?:KEY|TOKEN|SECRET|PASSWORD|CREDENTIALS?)$/i.test(key))
+    .map(([, value]) => value);
+  return createLiveRunner({
+    model, pricing, maxSpendUsd, maxTokens, temperature, timeoutMs, rule, ruleMessage,
+    registry, systemPrompt, secrets, pi: true,
+  }, async ({ prompt, model, pricing, allowance }) => {
+    const prefix = prompt.serializedPrefix;
     const workDir = mkdtempSync(join(tmpdir(), 'modulator-pi-cp-'));
-    const childEnv = buildIsolatedPiEnv(env);
-    const args = [
-      '--mode', 'json',
-      '--no-session',
-      '--no-extensions',
-      '--no-skills',
-      '--no-mcp',
-      '--no-prompt-templates',
-      '--no-themes',
-      '--no-context-files',
-      ...(effectiveModel ? ['--model', effectiveModel] : []),
-      '-p', fullPromptText,
-    ];
-
     try {
-      const procResult = await new Promise((resolvePromise) => {
-        const child = spawn(piPath, args, {
-          cwd: workDir,
-          env: childEnv,
-          detached: group,
-          stdio: ['ignore', 'pipe', 'pipe'],
-        });
-
-        let failure = null;
-        let stoppedAfterFirstTurn = false;
-        let stderr = '';
-        let stdoutBytes = 0;
-        let firstAssistant = null;
-        const toolResults = [];
-        let resultToolErrors = 0;
-        const callMetaById = new Map();
-
-        function killChild(reasonObj) {
-          if (reasonObj && !failure) failure = reasonObj;
-          if (!child.pid) return;
-          if (group) {
-            try {
-              process.kill(-child.pid, 'SIGKILL');
-              return;
-            } catch {
-              // Process group may have already exited.
-            }
-          } else {
-            spawnSync('taskkill', ['/pid', String(child.pid), '/T', '/F'], { stdio: 'ignore' });
-          }
-          child.kill('SIGKILL');
-        }
-
-        const timer = setTimeout(() => {
-          killChild({ timed_out: true, detail: `Pi CLI continuation timed out after ${timeoutMs}ms` });
-        }, timeoutMs);
-
-        child.stdout.on('data', (chunk) => {
-          stdoutBytes += Buffer.byteLength(chunk);
-          if (stdoutBytes > MAX_STDOUT_BYTES) {
-            killChild({ error: 'Pi CLI stdout exceeded 1 MiB limit' });
-          }
-        });
-
-        const rl = createInterface({ input: child.stdout, crlfDelay: Infinity });
-        rl.on('line', (line) => {
-          if (!line.trim()) return;
-          let event;
-          try {
-            event = JSON.parse(line);
-          } catch {
-            return;
-          }
-          if (event?.type === 'message_end' && event.message) {
-            const msg = event.message;
-            if (msg.role === 'assistant') {
-              if (!firstAssistant) {
-                firstAssistant = extractPiAssistantMessage(msg);
-                for (const tc of firstAssistant.tool_calls) {
-                  callMetaById.set(tc.id, tc);
-                }
-                if (firstAssistant.tool_calls.length > 0) {
-                  // Stop strictly after capturing the first turn's proposed tool calls
-                  // so Pi cannot execute side-effecting commands or multi-turn loops.
-                  stoppedAfterFirstTurn = true;
-                  killChild(null);
-                }
-              } else {
-                // Enforce single-turn continuation if Pi starts a second assistant turn.
-                stoppedAfterFirstTurn = true;
-                killChild(null);
-              }
-            } else if (msg.role === 'toolResult') {
-              const meta = callMetaById.get(msg.toolCallId);
-              const contentText = Array.isArray(msg.content)
-                ? msg.content.filter((b) => b?.type === 'text' && typeof b.text === 'string').map((b) => b.text).join('\n')
-                : typeof msg.content === 'string'
-                  ? msg.content
-                  : '';
-              const isErr = Boolean(msg.isError);
-              if (isErr) resultToolErrors += 1;
-              toolResults.push({
-                call_id: msg.toolCallId ?? null,
-                tool: msg.toolName ?? meta?.name ?? 'bash',
-                path: meta?.arguments?.path ?? null,
-                command: meta?.arguments?.command ?? meta?.arguments?.cmd ?? null,
-                is_error: isErr,
-                exit_code: typeof msg.details?.exitCode === 'number' ? msg.details.exitCode : isErr ? 1 : 0,
-                output_excerpt: contentText,
-              });
-            }
-          }
-        });
-
-        child.stderr.setEncoding('utf8');
-        child.stderr.on('data', (chunk) => {
-          stderr = (stderr + chunk).slice(-MAX_STDERR_CHARS);
-        });
-
-        child.once('error', (err) => {
-          failure ??= { error: `Failed to launch Pi CLI (${piPath}): ${sanitizeSecrets(err.message)}` };
-        });
-
-        child.once('close', (code, signal) => {
-          clearTimeout(timer);
-          rl.close();
-          resolvePromise({
-            code,
-            signal,
-            failure,
-            stoppedAfterFirstTurn,
-            stderr: sanitizeSecrets(stderr.trim()),
-            firstAssistant,
-            toolResults,
-            resultToolErrors,
-          });
-        });
-      });
-
-      const elapsedMs = Date.now() - startedAt;
-
-      if (procResult.failure) {
-        return {
-          outcome: 'unknown',
-          converted: null,
-          status: procResult.failure.timed_out ? 'unknown' : 'error',
-          ...procResult.failure,
-          prefix_sha256: prompt.prefixSha256,
-          prompt_prefix_sha256: prompt.promptPrefixSha256,
-          rule_enabled: enabled,
-          injected_bytes: prompt.injectedBytes,
-          tool_errors: 0,
-          spend_usd: 0,
-          elapsed_ms: elapsedMs,
-        };
-      }
-
-      if (!procResult.stoppedAfterFirstTurn && procResult.signal) {
-        return {
-          outcome: 'unknown',
-          converted: null,
-          status: 'unknown',
-          cancelled: true,
-          detail: `Pi CLI terminated by signal ${procResult.signal}`,
-          prefix_sha256: prompt.prefixSha256,
-          prompt_prefix_sha256: prompt.promptPrefixSha256,
-          rule_enabled: enabled,
-          injected_bytes: prompt.injectedBytes,
-          tool_errors: 0,
-          spend_usd: 0,
-          elapsed_ms: elapsedMs,
-        };
-      }
-
-      if (!procResult.stoppedAfterFirstTurn && procResult.code !== 0) {
-        return {
-          outcome: 'unknown',
-          converted: null,
-          status: 'error',
-          error: `Pi CLI exited with code ${procResult.code}${procResult.stderr ? `: ${procResult.stderr.slice(0, 400)}` : ''}`,
-          prefix_sha256: prompt.prefixSha256,
-          prompt_prefix_sha256: prompt.promptPrefixSha256,
-          rule_enabled: enabled,
-          injected_bytes: prompt.injectedBytes,
-          tool_errors: 0,
-          spend_usd: 0,
-          elapsed_ms: elapsedMs,
-        };
-      }
-
-      if (!procResult.firstAssistant) {
-        return {
-          outcome: 'unknown',
-          converted: null,
-          status: 'error',
-          error: 'Pi CLI exited without emitting an assistant message_end event',
-          prefix_sha256: prompt.prefixSha256,
-          prompt_prefix_sha256: prompt.promptPrefixSha256,
-          rule_enabled: enabled,
-          injected_bytes: prompt.injectedBytes,
-          tool_errors: 0,
-          spend_usd: 0,
-          elapsed_ms: elapsedMs,
-        };
-      }
-
-      const assistant = procResult.firstAssistant;
-      const computedSpend = normalizedPricing.configured
-        ? computeTokenSpendUsd(assistant.usage, normalizedPricing)
-        : assistant.reported_cost_usd !== null
-          ? roundTo(assistant.reported_cost_usd, 8)
-          : null;
-
-      if (typeof computedSpend === 'number' && Number.isFinite(computedSpend)) {
-        cumulativeSpendUsd = roundTo(cumulativeSpendUsd + computedSpend, 8);
-      }
-
-      if (assistant.finish_reason === 'error' || assistant.error_message) {
-        const errDetail = assistant.error_message
-          ? `Pi CLI assistant error: ${assistant.error_message}`
-          : 'Pi CLI assistant ended with stopReason "error"';
-        return {
-          outcome: 'unknown',
-          converted: null,
-          status: 'error',
-          error: sanitizeSecrets(errDetail),
-          prefix_sha256: prompt.prefixSha256,
-          prompt_prefix_sha256: prompt.promptPrefixSha256,
-          prefix_bytes: prompt.prefixBytes,
-          rule_enabled: enabled,
-          injected_bytes: prompt.injectedBytes,
-          tool_errors: 0,
-          usage: assistant.usage,
-          spend_usd: computedSpend ?? 0,
-          elapsed_ms: elapsedMs,
-          model: assistant.model ?? effectiveModel,
-          finish_reason: assistant.finish_reason,
-        };
-      }
-
-      if (assistant.finish_reason === 'aborted') {
-        return {
-          outcome: 'unknown',
-          converted: null,
-          status: 'unknown',
-          cancelled: true,
-          detail: 'Pi CLI continuation aborted (stopReason: aborted)',
-          prefix_sha256: prompt.prefixSha256,
-          prompt_prefix_sha256: prompt.promptPrefixSha256,
-          prefix_bytes: prompt.prefixBytes,
-          rule_enabled: enabled,
-          injected_bytes: prompt.injectedBytes,
-          tool_errors: 0,
-          usage: assistant.usage,
-          spend_usd: computedSpend ?? 0,
-          elapsed_ms: elapsedMs,
-          model: assistant.model ?? effectiveModel,
-          finish_reason: assistant.finish_reason,
-        };
-      }
-
-      const sanitizedText = sanitizeSecrets(assistant.assistant_text);
-      const evaluation = evaluateContinuationResponse(
-        checkpoint,
-        {
-          assistant_text: sanitizedText,
-          tool_calls: assistant.tool_calls,
-          tool_results: procResult.toolResults,
-          finish_reason: assistant.finish_reason,
-          error_message: assistant.error_message,
-        },
-        { rule: effectiveRule, registry },
-      );
-
+      const job = {
+        prompt: prompt.injectedMessage == null ? prefix : `${prefix}\n\n[USER]\n${prompt.injectedMessage}`,
+        tools: DEFAULT_CODING_TOOLS.map(tool => tool.function),
+        maxTokens, temperature, pricing, maxSpendUsd: allowance,
+      };
+      writeFileSync(join(workDir, 'request.json'), JSON.stringify(job), { mode: 0o600, flag: 'wx' });
+      const failed = await launchPi(executable, model, workDir, childEnv, timeoutMs, secrets);
+      if (failed) return failed;
+      const path = join(workDir, 'response.json');
+      const stat = statSync(path, { throwIfNoEntry: false });
+      if (!stat) return failure('Pi CLI exited without a checkpoint response', null);
+      if (stat.size > MAX_PI_RESPONSE_BYTES) return failure('Pi CLI response exceeded 1 MiB limit', null);
+      const response = JSON.parse(readFileSync(path, 'utf8'));
+      if (response.spend_cap_reached) return refused(response.error);
+      if (response.error) return failure(response.error);
+      if (response.message?.role !== 'assistant') return failure('Missing Pi assistant message', null);
       return {
-        outcome: evaluation.outcome,
-        converted: evaluation.converted,
-        status: evaluation.status,
-        observable: evaluation.observable,
-        matched_by: evaluation.matched_by,
-        detail: sanitizeSecrets(evaluation.detail),
-        prefix_sha256: prompt.prefixSha256,
-        prompt_prefix_sha256: prompt.promptPrefixSha256,
-        prefix_bytes: prompt.prefixBytes,
-        rule_enabled: enabled,
-        injected_bytes: prompt.injectedBytes,
-        assistant_text: sanitizedText,
-        tool_calls: assistant.tool_calls,
-        tool_errors: assistant.tool_errors + procResult.resultToolErrors,
-        usage: assistant.usage,
-        spend_usd: computedSpend,
-        elapsed_ms: elapsedMs,
-        model: assistant.model ?? effectiveModel,
-        finish_reason: assistant.finish_reason,
+        assistant: extractPiAssistantMessage(response.message),
+        ...readUsage(response.message.usage, pricing, true),
       };
     } finally {
       rmSync(workDir, { recursive: true, force: true });
     }
-  };
+  });
 }

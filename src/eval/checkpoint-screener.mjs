@@ -322,15 +322,21 @@ export async function screenRuleCheckpoints({
 
       outcomes[arm] = {
         ...evaluated,
+        ...(continuation?.prompt_prefix_sha256 != null ? { prompt_prefix_sha256: continuation.prompt_prefix_sha256 } : {}),
         tool_errors: toolErrors,
         spend_usd: spend,
         elapsed_ms: typeof continuation?.elapsed_ms === 'number' ? continuation.elapsed_ms : null,
       };
     }
 
-    const validPair =
-      (outcomes.enabled.status === 'pass' || outcomes.enabled.status === 'miss') &&
-      (outcomes.disabled.status === 'pass' || outcomes.disabled.status === 'miss');
+    const complete = Object.values(outcomes).every(outcome => ['pass', 'miss'].includes(outcome.status));
+    const samePrompt = outcomes.enabled.prompt_prefix_sha256 === outcomes.disabled.prompt_prefix_sha256;
+    if (complete && !samePrompt) {
+      for (const outcome of Object.values(outcomes)) {
+        Object.assign(outcome, { status: 'error', converted: false, detail: 'Continuation prompt prefixes differ' });
+      }
+    }
+    const validPair = complete && samePrompt;
 
     if (validPair) {
       validCount += 1;
