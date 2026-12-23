@@ -69,7 +69,7 @@ pass "installed cleanly, listed by pi list, and registered CLI flags globally in
 
 step "3. Non-interactive load check for the extension and all 4 bundled skills"
 (cd "$REPO_DIR" && node --input-type=module -e '
-import { readdirSync } from "node:fs";
+import { readdirSync, realpathSync } from "node:fs";
 import { loadHostPi } from "./demo/run-demo.mjs";
 
 const cwd = process.argv[1];
@@ -84,7 +84,8 @@ if (extResult.errors.length > 0) {
   console.error("Extension load errors:", extResult.errors);
   process.exit(1);
 }
-const hasModulatorExt = extResult.extensions.some(e => e.path.endsWith("extensions/modulator.ts"));
+const expectedExtension = realpathSync("./extensions/modulator.ts");
+const hasModulatorExt = extResult.extensions.some(e => realpathSync(e.path) === expectedExtension);
 if (!hasModulatorExt) {
   console.error("extensions/modulator.ts was not loaded from installed package. Loaded:", extResult.extensions.map(e => e.path));
   process.exit(1);
@@ -113,7 +114,7 @@ for (const name of expectedSkills) {
     console.error(`Missing expected skill ${name}. Loaded:`, [...loadedByName.keys()]);
     process.exit(1);
   }
-  if (!skill.filePath.replaceAll("\\", "/").endsWith(`skills/${name}/SKILL.md`)) {
+  if (realpathSync(skill.filePath) !== realpathSync(`./skills/${name}/SKILL.md`)) {
     console.error(`Unexpected filePath for skill ${name}: ${skill.filePath}`);
     process.exit(1);
   }

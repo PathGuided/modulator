@@ -135,24 +135,42 @@ node src/cli/modulator.mjs rule validate .modulator/pack.json --repo .
 
 ### Distill and evaluate candidate rules locally
 
-Mine recurring failures and misses from local Pi JSONL transcripts or v2 event/record files, draft a validated team pack and plain-English Markdown dossier, run a zero-interference silent trial, and compute a keep/revise/drop decision. Keep staging packs, transcripts, labels, and exported events in a private directory outside the repository:
+Keep transcripts, labels and outputs in a fresh private directory outside the repository. Set `WORK` to that directory and `SESSION` to a local Pi JSONL transcript or v2 event stream. Run the examples from the Pi Modulator checkout. Set `REPO` to the target repository.
 
 ```sh
-node src/cli/modulator.mjs distill mine ../modulator-work/session.jsonl --min-occurrences 2 --out ../modulator-work/clusters.json
-node src/cli/modulator.mjs distill draft ../modulator-work/session.jsonl --cluster 0 --repo . \
-  --pack-out ../modulator-work/pack.json --dossier-out ../modulator-work/review.md
-node src/cli/modulator.mjs distill trial \
-  --rule ../modulator-work/pack.json --rule-id my-rule \
-  --events ../modulator-work/events.jsonl --repo . \
-  --labels ../modulator-work/labels.json --out ../modulator-work/silent.json \
-  --records-out ../modulator-work/records.jsonl --events-out ../modulator-work/normalized-events.jsonl
-node src/cli/modulator.mjs distill decide \
-  --silent ../modulator-work/silent.json --screen ../modulator-work/screen.json --paired ../modulator-work/paired.json --json
+node src/cli/modulator.mjs distill mine "$SESSION" --min-occurrences 2 --out "$WORK/clusters.json"
 ```
 
-- `distill draft` uses deterministic templates by default. Pass `--model-runner <module>` only for a reviewed ESM callback.
-- `distill trial` replays recorded events with the candidate rule silenced, verifying zero injected bytes and unchanged baseline decisions. When a first pass reports `audit_required`, label the sampled trigger IDs (`true` for false positive, `false` for valid opportunity) in a JSON map and rerun with `--labels`. Pass `--records-out` and `--events-out` to export the observer records and normalized v2 events used by one-turn checkpoint screening.
-- `distill decide` returns `keep`, `revise`, `drop`, or `not_enough_runs`. Omit `--screen` or `--paired` for earlier stages; `--paired` requires `--screen` for the same rule.
+Inspect the clusters and set `CLUSTER` to a selected index or key. Review the generated pack and dossier. Drafting is deterministic by default. Use `--model-runner` only with a reviewed ESM callback.
+
+```sh
+node src/cli/modulator.mjs distill draft "$SESSION" --cluster "$CLUSTER" --repo "$REPO" \
+  --pack-out "$WORK/pack.json" --dossier-out "$WORK/review.md"
+```
+
+Set `RULE_ID` to the ID printed by the draft command. Set `EVENTS` to the development event stream or Pi transcript to replay. The first pass records opportunities and checks whether silencing the candidate left baseline decisions unchanged.
+
+```sh
+node src/cli/modulator.mjs distill trial --rule "$WORK/pack.json" --rule-id "$RULE_ID" \
+  --events "$EVENTS" --repo "$REPO" --out "$WORK/trial.json"
+```
+
+If the verdict is `audit_required`, review the triggers in `audit_sample_ids`. Save a JSON object in `$WORK/labels.json` mapping each sampled ID to `true` for a false positive or `false` for a valid opportunity. Rerun with these labels to export the normalized events and observer records.
+
+```sh
+node src/cli/modulator.mjs distill trial --rule "$WORK/pack.json" --rule-id "$RULE_ID" \
+  --events "$EVENTS" --repo "$REPO" --labels "$WORK/labels.json" --out "$WORK/silent.json" \
+  --records-out "$WORK/records.jsonl" --events-out "$WORK/normalized-events.jsonl"
+```
+
+Only advance a passing candidate. Follow the [measurement guide](skills/modulator-rule/SKILL.md#5-measure-before-activation) to create `screen.json` and `paired.json`. For private paired runs, pass `--candidate-pack "$WORK/pack.json"` and `--candidate-digest "$CANDIDATE_DIGEST"` to `scripts/ab.mjs run` using the digest you reviewed. Live runs may incur charges.
+
+```sh
+node src/cli/modulator.mjs distill decide --silent "$WORK/silent.json" \
+  --screen "$WORK/screen.json" --paired "$WORK/paired.json" --json
+```
+
+The decision can be `keep`, `revise`, `drop` or `not_enough_runs`. For an earlier decision, supply the available silent report and omit unavailable stages. Paired evidence requires a screen for the same rule.
 
 ### Manage pack approvals
 
