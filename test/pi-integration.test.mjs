@@ -75,6 +75,7 @@ async function runInProcessPi({
     PI_MODULATOR_ROLE: 'ambient',
     PI_MODULATOR_SPEC: '',
     PI_MODULATOR_OFF: '',
+    PI_MODULATOR_PRESERVE_TOOLS: '',
     ...env,
   };
   const prevEnv = {};
@@ -369,4 +370,17 @@ test('Pi integration: agent_before_settle forces one continuation turn when mode
   assert.ok(JSON.stringify(run.contexts[1]).includes('modulator_complete_review'));
   assert.equal(run.metrics.acted.before_settle_contract, 1);
   assert.equal(run.metrics.reviewVerdict, 'pass');
+});
+
+// node --test --test-name-pattern='harness tool' test/pi-integration.test.mjs
+test('Pi integration: the harness tool selection survives activation of review contract tools', async () => {
+  const result = await runInProcessPi({
+    prompt: 'Review the change.',
+    env: { PI_MODULATOR_ROLE: 'review', PI_MODULATOR_PRESERVE_TOOLS: '1' },
+    responses: [() => piAi.fauxAssistantMessage([piAi.fauxToolCall('modulator_complete_review', {
+      verdict: 'pass', findings: [], summary: 'Reviewed.',
+    })], { stopReason: 'toolUse' })],
+  });
+  assert.ok(result.activeTools.includes('modulator_complete_review'));
+  for (const name of ['grep', 'find', 'ls']) assert.ok(!result.activeTools.includes(name));
 });

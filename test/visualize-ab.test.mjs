@@ -6,7 +6,8 @@ import { join } from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import vm from 'node:vm';
-import { createProofBundle } from '../scripts/ab.mjs';
+import { buildSummaryData, createProofBundle } from '../scripts/ab.mjs';
+import { metricsFromJsonl } from '../src/run-metrics.mjs';
 import {
   escapeHtml,
   extractTurnTimeline,
@@ -305,6 +306,41 @@ test('visualize-ab: extractTurnTimeline captures exact interventions, injected b
   assert.equal(shadowTl.totalInterventions, 0);
   assert.equal(shadowTl.totalShadowInterventions, 1);
   assert.equal(shadowTl.totalInjectedBytes, 0);
+
+  // Exact byte-for-byte reconciliation between extractTurnTimeline and metricsFromJsonl,
+  // including start vs mid-session bytes and artifact records separated from interventions!
+  const withArtifactJsonl = [
+    makeSampleEventsJsonl({ profiled: true }),
+    JSON.stringify({
+      type: 'message_end',
+      message: {
+        role: 'toolResult',
+        toolName: 'modulator_artifact',
+        isError: false,
+        content: [{ type: 'text', text: 'Recorded matrix artifact at /tmp/matrix.json' }],
+        details: {
+          ok: true,
+          modulator: [
+            { ruleId: 'modulator_artifact', primitive: 'junior_protocol_gate', action: 'artifact_recorded', kind: 'matrix' },
+          ],
+        },
+      },
+    }),
+    JSON.stringify({ type: 'turn_end' }),
+  ].join('\n');
+
+  const tlArt = extractTurnTimeline(withArtifactJsonl);
+  const mArt = metricsFromJsonl(withArtifactJsonl);
+  assert.equal(tlArt.totalInjectedBytes, mArt.injectedBytes);
+  assert.equal(tlArt.startInjectedBytes, mArt.startInjectedBytes);
+  assert.equal(tlArt.midSessionInjectedBytes, mArt.midSessionInjectedBytes);
+  assert.equal(tlArt.startInjectedBytes + tlArt.midSessionInjectedBytes, tlArt.totalInjectedBytes);
+  assert.equal(tlArt.totalInterventions, 6);
+  assert.equal(tlArt.totalInterventions, mArt.interventionCount);
+  assert.equal(tlArt.totalArtifactRecords, 1);
+  assert.equal(tlArt.totalArtifactRecords, mArt.artifactRecordCount);
+  assert.ok(tlArt.startInjectedBytes > 0);
+  assert.ok(tlArt.midSessionInjectedBytes > 0);
 });
 
 test('visualize-ab: generates self-contained HTML with zero external URLs, strict escaping, KPIs, REQ matrix, and timeline', () => {
@@ -390,7 +426,7 @@ test('visualize-ab: generates self-contained HTML with zero external URLs, stric
   }
 });
 
-test('ab.mjs bundle: writes summary.json + report.html and creates clean portable .zip (both system zip & pure-Node fallback) excluding work/ & secrets', () => {
+test('ab.mjs bundle: writes summary.json + report.html and creates clean portable .zip (both system zip & pure-Node fallback) excluding work/ & .env files', () => {
   const outDir = createFixtureAbDir();
   try {
     const cliZip = join(outDir, 'cli-proof.zip');
@@ -400,12 +436,21 @@ test('ab.mjs bundle: writes summary.json + report.html and creates clean portabl
     assert.equal(existsSync(join(outDir, 'report.html')), true);
     assert.equal(existsSync(cliZip), true);
 
-    // Verify summary.json is valid and contains zero env secrets
+    // Verify summary.json is valid, excludes the fixture .env value, and reconciles non-zero injectedBytes with timeline!
     const summaryText = readFileSync(join(outDir, 'summary.json'), 'utf8');
     const summaryObj = JSON.parse(summaryText);
+    const loadedVis = loadAbRunData(outDir);
     assert.equal(summaryObj.totalRuns, 2);
     assert.equal(summaryObj.arms.length, 2);
     assert.ok(!summaryText.includes('sk-secret-must-not-leak'));
+    assert.ok(summaryObj.metricsDefinition);
+    const profArmSummary = summaryObj.arms.find(a => a.arm === 'profiled');
+    const profArmVis = loadedVis.summary.find(a => a.arm === 'profiled');
+    assert.ok(profArmSummary.totalInjectedBytes > 0, 'summary.json must not report 0 injected bytes when timeline recorded injections');
+    assert.equal(profArmSummary.totalInjectedBytes, profArmVis.totalInjectedBytes);
+    assert.equal(profArmSummary.totalStartInjectedBytes, profArmVis.totalStartInjectedBytes);
+    assert.equal(profArmSummary.totalMidSessionInjectedBytes, profArmVis.totalMidSessionInjectedBytes);
+    assert.equal(profArmSummary.cacheHitShare, profArmVis.cacheHitShare);
 
     // Also test pure-Node ZIP builder directly
     const nodeZip = join(outDir, 'node-proof.zip');
@@ -439,4 +484,144 @@ test('ab.mjs bundle: writes summary.json + report.html and creates clean portabl
   } finally {
     rmSync(outDir, { recursive: true, force: true });
   }
+});
+
+test('visualize-ab: preserves timeouts, stage timings, cache hit share and legacy artifacts across reports', () => {
+  const outDir = createFixtureAbDir();
+  try {
+    // Augment vanilla-1 with a budget timeout and profiled-1 with multi-stage phases & artifact records
+    const vanillaResultPath = join(outDir, 'event-queue-ledger', 'vanilla-1', 'result.json');
+    const vanillaResult = JSON.parse(readFileSync(vanillaResultPath, 'utf8'));
+    vanillaResult.budgetMs = 2_700_000;
+    vanillaResult.wallMs = 2_700_067;
+    vanillaResult.timedOut = true;
+    vanillaResult.pass = true; // stale pass from an older runner
+    vanillaResult.infraErrorMessage = 'sensitive transport detail';
+    vanillaResult.cutoffStage = 'build';
+    vanillaResult.cutoffReason = 'timeout';
+    vanillaResult.exitReason = 'timeout';
+    vanillaResult.phases = {
+      build: { wallMs: 2_700_067, turns: 11, costUsd: 0.0412, timedOut: true, exitReason: 'timeout', skipped: false },
+      review: { wallMs: 0, turns: 0, costUsd: 0, timedOut: false, exitReason: 'skipped', skipped: true, skippedReason: 'budget_exhausted' },
+    };
+    vanillaResult.phases.build.lastErrorMessage = 'sensitive transport detail';
+    writeFileSync(vanillaResultPath, JSON.stringify(vanillaResult, null, 2));
+
+    const profiledResultPath = join(outDir, 'event-queue-ledger', 'profiled-1', 'result.json');
+    const profiledResult = JSON.parse(readFileSync(profiledResultPath, 'utf8'));
+    profiledResult.injectedBytes = 99999;
+    profiledResult.acted.before_settle_contract = 2;
+    delete profiledResult.acted.env_fact_sheet;
+    profiledResult.acted.modulator_artifact = 6; // Simulate legacy v0.1 lumped artifact count
+    profiledResult.phases = {
+      build: { wallMs: 18_000, turns: 4, costUsd: 0.02, timedOut: false, exitReason: 'completed', skipped: false },
+      review: { wallMs: 4_000, turns: 1, costUsd: 0.004, timedOut: false, exitReason: 'completed', skipped: false },
+      repair: { wallMs: 6_000, turns: 1, costUsd: 0.0055, timedOut: false, exitReason: 'completed', skipped: false },
+    };
+    writeFileSync(profiledResultPath, JSON.stringify(profiledResult, null, 2));
+
+    const { html, data } = generateAbHtmlReport(outDir, join(outDir, 'rich-report.html'));
+    const summary = buildSummaryData(outDir);
+
+    // Reconciliation check between loadAbRunData and buildSummaryData
+    const vSum = summary.arms.find(a => a.arm === 'vanilla');
+    const pSum = summary.arms.find(a => a.arm === 'profiled');
+    const vVis = data.summary.find(a => a.arm === 'vanilla');
+    const pVis = data.summary.find(a => a.arm === 'profiled');
+
+    assert.equal(vSum.timedOutCount, 1);
+    assert.equal(vVis.timedOutCount, 1);
+    assert.equal(pSum.totalArtifactRecordCount, 6);
+    assert.equal(pVis.totalArtifactRecordCount, 6);
+    assert.equal(pSum.totalActedCount, 6);
+    assert.equal(pVis.totalActedCount, 6);
+    assert.equal(pSum.totalInjectedBytes, pVis.totalInjectedBytes);
+    assert.ok(pSum.totalInjectedBytes > 200);
+
+    const vanilla = data.runs.find(r => r.arm === 'vanilla');
+    assert.equal(vanilla.pass, false);
+    assert.equal(vSum.passedCount, 0);
+    assert.ok(!JSON.stringify(summary).includes('sensitive transport detail'));
+    assert.equal(vanilla.cutoffStage, 'build');
+    assert.equal(vanilla.phases.review.skippedReason, 'budget_exhausted');
+    assert.equal(vanilla.budgetMs, 2_700_000);
+    assert.equal(vanilla.phases.build.timedOut, true);
+    assert.equal(vVis.stageWallMs.review, undefined);
+    assert.equal(pVis.stageWallMs.repair.medianWallMs, 6000);
+    assert.equal(pVis.stageWallMs.review.totalWallMs, 4000);
+    assert.equal(pVis.cacheHitShare, 0.3659);
+    assert.equal(pSum.acted.before_settle_contract, 1);
+    assert.equal(pSum.acted.env_fact_sheet, 1);
+    assert.equal(pSum.totalInjectedBytes, data.runs.find(r => r.arm === 'profiled').timeline.totalInjectedBytes);
+    assert.ok(!/https?:\/\//i.test(html));
+
+    // Embedded inline JS compiles cleanly
+    const inlineScripts = [...html.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/g)]
+      .filter(m => !m[0].includes('application/json'));
+    assert.equal(inlineScripts.length, 1);
+    assert.doesNotThrow(() => new vm.Script(inlineScripts[0][1]));
+  } finally {
+    rmSync(outDir, { recursive: true, force: true });
+  }
+});
+
+// node --test --test-name-pattern='scored runs' test/visualize-ab.test.mjs
+test('visualize-ab: scored runs include timeouts and exclude infrastructure failures in every summary', t => {
+  const root = mkdtempSync(join(tmpdir(), 'pi-ab-scores-'));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const attempts = [
+    { arm: 'vanilla', pass: true, wallMs: 10, checksPassed: 2, costUsd: 0.5, injectedBytes: 12 },
+    { arm: 'vanilla', timedOut: true, piExitCode: null, piSignal: 'SIGKILL', wallMs: 30, checksPassed: 1, costUsd: 1 },
+    { arm: 'vanilla', infraError: true, wallMs: 999, checksPassed: 0, costUsd: 7 },
+    { arm: 'profiled', infraError: true, wallMs: 100, checksPassed: 0 },
+  ];
+  for (const [index, run] of attempts.entries()) {
+    const dir = join(root, 'task', run.arm + '-' + (index + 1));
+    mkdirSync(dir, { recursive: true });
+    writeFileSync(join(dir, 'result.json'), JSON.stringify({ task: 'task', checksTotal: 2, ...run }));
+  }
+  const summary = buildSummaryData(root);
+  const report = loadAbRunData(root);
+  assert.equal(summary.totalRuns, 4);
+  assert.equal(report.runs.length, 4);
+  assert.equal(summary.table[0].passed, '1/2 (+1 infra)');
+  assert.equal(summary.table[0].checks, '3/4');
+  assert.deepEqual(summary.arms, report.summary);
+  const [vanilla, profiled] = summary.arms;
+  assert.equal(vanilla.timedOutCount, 1);
+  assert.equal(vanilla.infraErrorCount, 1);
+  assert.equal(vanilla.passRatePct, 50);
+  assert.equal(vanilla.medianWallMs, 20);
+  assert.equal(vanilla.attempts, 3);
+  assert.equal(vanilla.totalCostUsd, 8.5);
+  assert.equal(vanilla.totalWallMs, 1039);
+  assert.equal(vanilla.medianCostUsd, 0.75);
+  assert.equal(vanilla.totalInjectedBytes, 12);
+  assert.equal(summary.runs.find(r => r.timedOut).piExitCode, null);
+  assert.equal(report.runs.find(r => r.timedOut).piExitCode, null);
+  assert.equal(profiled.runs, 0);
+  assert.equal(profiled.passRatePct, null);
+});
+
+// node --test --test-name-pattern='native tool output' test/visualize-ab.test.mjs
+test('run-metrics: native tool output stays separate from appended guidance and multi-block refusals', () => {
+  const event = (toolName, texts, actions) => JSON.stringify({
+    type: 'message_end',
+    message: {
+      role: 'toolResult', toolName, isError: toolName === 'modulator_complete_review',
+      content: texts.map(text => ({ type: 'text', text })),
+      details: { modulator: actions.map(action => ({ action, ruleId: action })) },
+    },
+  });
+  const log = [
+    event('read', ['file', 'more output'], ['widen_small_reads']),
+    event('edit', ['ok', 'extra output', 'é'], ['normalize_overlapping_edits', 'nudge']),
+    event('modulator_complete_review', ['review', 'refused'], ['refuse_completion']),
+  ].join('\n');
+  const timeline = extractTurnTimeline(log);
+  const metrics = metricsFromJsonl(log);
+  assert.deepEqual(timeline.turns[0].interventions.map(i => i.text), ['', '', 'é', 'review\n\nrefused']);
+  assert.equal(metrics.injectedMessages, 2);
+  assert.equal(metrics.injectedBytes, 17);
+  assert.equal(timeline.totalInjectedBytes, 17);
 });

@@ -7,7 +7,7 @@
 //   node scripts/ab.mjs bundle <out dir> [--out <proof-bundle.zip>]
 //
 // Arms:
-//   vanilla    stock Pi (--no-extensions --no-skills)
+//   vanilla    stock Pi (--no-extensions --no-skills) with matched discovery tools
 //   profiled   Pi with extensions/modulator.ts + --skill <skills> + --modulator-profile <profile>
 //   shadow     same as profiled with MODULATOR_SHADOW=1 (zero injected bytes, telemetry only)
 //
@@ -16,19 +16,22 @@
 //     - Runs in a fresh clone/copy of `repo`.
 //     - If `spec` is set, passes `--modulator-role build --modulator-spec <absSpecPath>` on non-vanilla arms.
 //     - Grades via `check` command (executed in working copy with AB_TASK_DIR, AB_RUN_DIR,
-//       AB_RESULT_FILE, and AB_CHECK_REPORT set; exit 0 = pass).
+//       AB_RESULT_FILE, and AB_CHECK_REPORT set). A pass also requires successful stage completion.
 //   role: "review"
 //     - Applies optional `patch` file onto the fresh clone before running Pi.
 //     - Passes `--modulator-role review` (and `--modulator-spec <absSpecPath>` if set) on non-vanilla arms.
 //     - Grades via `check` command or `expected_verdict` matched against `reviewVerdict`.
 
 import { spawn, spawnSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import {
+  closeSync,
   cpSync,
-  createWriteStream,
   existsSync,
+  lstatSync,
   mkdirSync,
   mkdtempSync,
+  openSync,
   readdirSync,
   readFileSync,
   realpathSync,
@@ -41,12 +44,24 @@ import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { deflateRawSync } from 'node:zlib';
-import { metricsFromJsonl } from '../src/run-metrics.mjs';
+import {
+  classifyExitReason,
+  computeCacheHitShare,
+  INJECTED_BYTES_DEFINITION,
+  metricsFromJsonl,
+  normalizePhases,
+  parseJsonl,
+  reconcileRunMetrics,
+  splitActedAndArtifacts,
+  textBlocks,
+} from '../src/run-metrics.mjs';
 import { computeArmSummary, generateAbHtmlReport } from './visualize-ab.mjs';
 
 export const EXTENSION_PATH = fileURLToPath(new URL('../extensions/modulator.ts', import.meta.url));
 export const SKILLS_PATH = fileURLToPath(new URL('../skills', import.meta.url));
 export const VALID_ARMS = Object.freeze(['vanilla', 'shadow', 'profiled']);
+export const PARITY_DISCOVERY_TOOLS = Object.freeze(['grep', 'find', 'ls']);
+export const DEFAULT_PARITY_TOOLS = '+grep,+find,+ls';
 
 export const BUNDLE_RUN_FILES = Object.freeze([
   'result.json',
@@ -54,6 +69,8 @@ export const BUNDLE_RUN_FILES = Object.freeze([
   'check.log',
   'candidate.patch',
   'events.jsonl',
+  'review-events.jsonl',
+  'repair-events.jsonl',
 ]);
 
 export const USAGE = `Usage:
@@ -68,14 +85,18 @@ Options:
   --profile ID|PATH|URL     Modulator profile (default: deepseek-official-v2)
   --sha256 HEX              Optional SHA-256 hex pin for profile
   --arms LIST               Comma-separated arms: vanilla,profiled[,shadow] (default: vanilla,profiled)
+  --tools LIST              Pi --tools flag applied to all arms for tool parity (default: +grep,+find,+ls; use "default" to omit)
   --role ROLE               Default role override for tasks without explicit role (build|review)
   --spec PATH               Default spec.md path for tasks without explicit spec
   --repeats N               Runs per task and arm (default: 1)
+  --interleave              Interleave tasks across repeats with counterbalanced/randomized arm order
+  --seed VALUE              Deterministic PRNG seed for paired randomized arm (and interleaved task) ordering
   --thinking LEVEL          Starting thinking level passed to pi
   --out PATH                Output directory (run) or destination file (visualize/bundle)
-  --timeout-min N           Per-run timeout in minutes (default: 30)
+  --timeout-min N           Combined per-run wall-clock budget in minutes across all stages (default: 30; 0 disables)
   --pi PATH                 Path to pi executable (default: pi)
-  --review-repair           Run fresh-context review + bounded repair pass on profiled build arms
+  --review-repair           Run fresh-context review + bounded repair pass across all build arms under the combined budget
+  --review-repair-arms LIST Optional comma-separated arm subset for --review-repair ablations (default: all --arms)
   --keep                    Keep working copies after grading
   -h, --help                Show this help text`;
 
@@ -90,6 +111,20 @@ export function normalizeArmName(raw) {
   return name;
 }
 
+export function normalizeToolsOption(raw) {
+  if (raw === undefined) return DEFAULT_PARITY_TOOLS;
+  if (raw === null || raw === false) return null;
+  if (Array.isArray(raw)) {
+    const cleaned = raw.map(s => String(s ?? '').trim()).filter(Boolean);
+    return cleaned.length > 0 ? cleaned.join(',') : null;
+  }
+  const str = String(raw).trim();
+  if (!str) return null;
+  const lower = str.toLowerCase();
+  if (lower === 'default' || lower === 'none' || lower === 'off') return null;
+  return str;
+}
+
 export function parseAbArgs(argv = process.argv.slice(2)) {
   const { values, positionals } = parseArgs({
     args: argv,
@@ -100,14 +135,18 @@ export function parseAbArgs(argv = process.argv.slice(2)) {
       profile: { type: 'string' },
       sha256: { type: 'string' },
       arms: { type: 'string' },
+      tools: { type: 'string' },
       role: { type: 'string' },
       spec: { type: 'string' },
       repeats: { type: 'string' },
+      interleave: { type: 'boolean' },
+      seed: { type: 'string' },
       thinking: { type: 'string' },
       out: { type: 'string' },
       'timeout-min': { type: 'string' },
       pi: { type: 'string' },
       'review-repair': { type: 'boolean' },
+      'review-repair-arms': { type: 'string' },
       keep: { type: 'boolean' },
       help: { type: 'boolean', short: 'h' },
     },
@@ -129,6 +168,30 @@ export function validateRunOptions(values) {
       throw new Error(`Unknown arm ${JSON.stringify(arm)}; expected one of ${VALID_ARMS.join(', ')}`);
     }
   }
+
+  if (new Set(arms).size !== arms.length) {
+    throw new Error('Duplicate --arms entries would overwrite run output');
+  }
+
+  const reviewRepair = Boolean(values['review-repair']);
+  let reviewRepairArms = [...arms];
+  if (values['review-repair-arms'] !== undefined) {
+    reviewRepairArms = values['review-repair-arms']
+      .split(',')
+      .map(normalizeArmName)
+      .filter(Boolean);
+    if (reviewRepairArms.length === 0) {
+      throw new Error('At least one arm must be specified via --review-repair-arms');
+    }
+    for (const arm of reviewRepairArms) {
+      if (!VALID_ARMS.includes(arm)) {
+        throw new Error(`Unknown arm ${JSON.stringify(arm)} in --review-repair-arms; expected one of ${VALID_ARMS.join(', ')}`);
+      }
+      if (!arms.includes(arm)) throw new Error(`Arm ${arm} in --review-repair-arms is not enabled by --arms`);
+    }
+    if (!reviewRepair) throw new Error('--review-repair-arms requires --review-repair');
+  }
+
   const repeats = Number(values.repeats ?? 1);
   if (!Number.isInteger(repeats) || repeats < 1) {
     throw new Error(`Invalid --repeats ${JSON.stringify(values.repeats)}; expected positive integer`);
@@ -137,23 +200,163 @@ export function validateRunOptions(values) {
   if (!Number.isFinite(timeoutMin) || timeoutMin < 0) {
     throw new Error(`Invalid --timeout-min ${JSON.stringify(values['timeout-min'])}; expected non-negative number (0 disables timeout)`);
   }
+  const timeoutMs = timeoutMin > 0 ? Math.max(1, Math.round(timeoutMin * 60_000)) : 0;
+  if (timeoutMs > 2_147_483_647) throw new Error('--timeout-min exceeds the supported timer range');
+  const tools = normalizeToolsOption(values.tools);
+  const seed = values.seed !== undefined && String(values.seed).trim() !== ''
+    ? String(values.seed).trim()
+    : null;
+
   return {
     tasksFile: resolve(values.tasks),
     model: values.model,
     profile: values.profile ?? 'deepseek-official-v2',
     sha256: values.sha256 ?? null,
     arms,
+    tools,
     defaultRole: values.role ?? null,
     defaultSpec: values.spec ?? null,
     repeats,
+    interleave: Boolean(values.interleave),
+    seed,
     thinking: values.thinking ?? null,
     outDir: resolve(values.out ?? 'modulator-ab'),
-    timeoutMs: timeoutMin * 60_000,
+    timeoutMs,
     pi: values.pi ?? 'pi',
-    reviewRepair: Boolean(values['review-repair']),
+    reviewRepair,
+    reviewRepairArms,
     keep: Boolean(values.keep),
   };
 }
+
+/**
+ * Deterministic Mulberry32 PRNG seeded from SHA-256 of `seed`.
+ */
+export function createSeededRng(seed) {
+  const digest = createHash('sha256').update(String(seed)).digest();
+  let state = digest.readUInt32LE(0) >>> 0;
+  return () => {
+    state = (state + 0x6d2b79f5) >>> 0;
+    let t = Math.imul(state ^ (state >>> 15), 1 | state);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+function shuffleWithRng(items, rng) {
+  const copy = [...items];
+  for (let i = copy.length - 1; i > 0; i -= 1) {
+    const j = Math.floor(rng() * (i + 1));
+    const tmp = copy[i];
+    copy[i] = copy[j];
+    copy[j] = tmp;
+  }
+  return copy;
+}
+
+function rotateArray(items, shift) {
+  if (items.length <= 1) return [...items];
+  const s = ((shift % items.length) + items.length) % items.length;
+  return [...items.slice(s), ...items.slice(0, s)];
+}
+
+/**
+ * Build the ordered run schedule across `(repeats, tasks, arms)`:
+ * - `interleave: false, seed: null`: backward-compatible fixed order.
+ * - `interleave: true, seed: null`: counterbalanced rotation of tasks across repeats and arms across pairs.
+ * - `seed != null`: deterministic seeded Fisher-Yates paired arm randomization (plus task shuffling per repeat when `interleave` is true).
+ */
+export function buildRunSchedule({
+  tasks,
+  arms,
+  repeats = 1,
+  interleave = false,
+  seed = null,
+}) {
+  if (!Array.isArray(tasks) || tasks.length === 0) {
+    throw new Error('buildRunSchedule requires a non-empty tasks array');
+  }
+  if (!Array.isArray(arms) || arms.length === 0) {
+    throw new Error('buildRunSchedule requires a non-empty arms array');
+  }
+  if (!Number.isInteger(repeats) || repeats < 1) {
+    throw new Error(`Invalid repeats ${JSON.stringify(repeats)}; expected positive integer`);
+  }
+
+  const rng = seed != null ? createSeededRng(seed) : null;
+  const schedule = [];
+  let sequenceIndex = 0;
+
+  for (let repeat = 1; repeat <= repeats; repeat += 1) {
+    let roundTasks;
+    if (rng && interleave) {
+      roundTasks = shuffleWithRng(tasks, rng);
+    } else if (interleave) {
+      roundTasks = rotateArray(tasks, repeat - 1);
+    } else {
+      roundTasks = [...tasks];
+    }
+
+    for (let taskIdx = 0; taskIdx < roundTasks.length; taskIdx += 1) {
+      const task = roundTasks[taskIdx];
+      let roundArms;
+      if (rng) {
+        roundArms = shuffleWithRng(arms, rng);
+      } else if (interleave) {
+        // Rotate each task's starting arm independently of its position in this round.
+        const originalIndex = (taskIdx + repeat - 1) % tasks.length;
+        roundArms = rotateArray(arms, originalIndex + repeat - 1);
+      } else {
+        roundArms = [...arms];
+      }
+
+      for (const arm of roundArms) {
+        sequenceIndex += 1;
+        schedule.push({
+          sequenceIndex,
+          repeat,
+          task,
+          arm,
+          pairId: `${task.name ?? task}#${repeat}`,
+        });
+      }
+    }
+  }
+
+  return schedule;
+}
+
+/**
+ * Compute remaining wall-clock budget for the next stage of a multi-stage run.
+ */
+export function computeStageBudget({ totalBudgetMs, elapsedMs = 0, stageCapMs = 0 }) {
+  if (!Number.isFinite(totalBudgetMs) || totalBudgetMs <= 0) {
+    return {
+      allowed: true,
+      timeoutMs: stageCapMs > 0 ? Math.round(stageCapMs) : 0,
+      remainingMs: Infinity,
+      exhausted: false,
+    };
+  }
+  const remainingMs = Math.max(0, Math.round(totalBudgetMs - Math.max(0, Number(elapsedMs) || 0)));
+  if (remainingMs <= 0) {
+    return {
+      allowed: false,
+      timeoutMs: 0,
+      remainingMs: 0,
+      exhausted: true,
+    };
+  }
+  const timeoutMs = stageCapMs > 0 ? Math.min(remainingMs, Math.round(stageCapMs)) : remainingMs;
+  return {
+    allowed: true,
+    timeoutMs,
+    remainingMs,
+    exhausted: false,
+  };
+}
+
+export { classifyExitReason };
 
 export function mergeCounterMaps(maps) {
   const merged = {};
@@ -170,6 +373,11 @@ export function mergeCounterMaps(maps) {
 }
 
 export function detectInfraError(metrics, piRun = {}) {
+  // Explicit wall-clock budget cutoffs are tracked via timedOut/cutoffReason rather than
+  // dropped from the denominator as transient infrastructure errors.
+  if (piRun?.timedOut === true) {
+    return { infraError: false, infraErrorMessage: null };
+  }
   const stop = metrics?.lastStopReason ?? null;
   const msg = String(metrics?.lastErrorMessage ?? '');
   if (piRun?.signal === 'SIGTERM' || piRun?.signal === 'SIGKILL') {
@@ -185,10 +393,26 @@ export function detectInfraError(metrics, piRun = {}) {
 }
 
 export function mergePhaseMetrics(phases) {
-  const valid = phases.filter(Boolean);
+  const valid = phases.filter(p => p && !p.skipped);
   const sum = field => valid.reduce((acc, p) => acc + (Number(p[field]) || 0), 0);
   const lastReview = [...valid].reverse().find(p => p.reviewVerdict != null);
   const lastPhase = valid[valid.length - 1] ?? null;
+
+  const inputTokens = sum('inputTokens');
+  const outputTokens = sum('outputTokens');
+  const cacheReadTokens = sum('cacheReadTokens');
+  const cacheWriteTokens = sum('cacheWriteTokens');
+  const actedRaw = mergeCounterMaps(valid.map(p => p.acted));
+  const artifactsRaw = mergeCounterMaps(valid.map(p => p.artifactRecords));
+  const split = splitActedAndArtifacts(actedRaw, artifactsRaw);
+
+  const startInjectedBytes = sum('startInjectedBytes');
+  const midSessionInjectedBytes = sum('midSessionInjectedBytes');
+  const injectedBytes = valid.reduce((total, phase) => {
+    const parts = (Number(phase.startInjectedBytes) || 0) + (Number(phase.midSessionInjectedBytes) || 0);
+    return total + (Number(phase.injectedBytes) || parts);
+  }, 0);
+
   return {
     wallMs: sum('wallMs'),
     turns: sum('turns'),
@@ -197,42 +421,152 @@ export function mergePhaseMetrics(phases) {
     errors: sum('errors'),
     lastStopReason: lastPhase?.lastStopReason ?? null,
     lastErrorMessage: lastPhase?.lastErrorMessage ?? null,
-    inputTokens: sum('inputTokens'),
-    outputTokens: sum('outputTokens'),
-    cacheReadTokens: sum('cacheReadTokens'),
-    cacheWriteTokens: sum('cacheWriteTokens'),
+    inputTokens,
+    outputTokens,
+    cacheReadTokens,
+    cacheWriteTokens,
+    cacheHitShare: computeCacheHitShare({ inputTokens, cacheReadTokens, cacheWriteTokens }),
     costUsd: Number(sum('costUsd').toFixed(6)),
-    acted: mergeCounterMaps(valid.map(p => p.acted)),
+    acted: split.acted,
+    interventionCount: split.interventionCount,
+    artifactRecords: split.artifactRecords,
+    artifactRecordCount: split.artifactRecordCount,
     wouldHaveFired: mergeCounterMaps(valid.map(p => p.wouldHaveFired)),
+    injectedBytes,
+    startInjectedBytes,
+    midSessionInjectedBytes,
+    injectedMessages: sum('injectedMessages'),
+    startMessages: sum('startMessages'),
+    midSessionMessages: sum('midSessionMessages'),
     reviewVerdict: lastReview?.reviewVerdict ?? null,
     reviewFindingsCount: lastReview?.reviewFindingsCount ?? 0,
     buildCompleted: valid.some(p => Boolean(p.buildCompleted)),
   };
 }
 
-export function extractReviewFindingsForRepair(jsonlText) {
-  let latest = null;
-  for (const rawLine of String(jsonlText ?? '').split(/\r?\n/)) {
-    const line = rawLine.trim();
-    if (!line) continue;
-    let ev;
+function parseJsonVerdictObject(raw) {
+  if (!raw || typeof raw !== 'object') return null;
+  const verdict = typeof raw.verdict === 'string' ? raw.verdict.trim().toLowerCase() : null;
+  if (verdict !== 'pass' && verdict !== 'needs-fix') return null;
+  const findings = Array.isArray(raw.findings) ? raw.findings : [];
+  const summary = typeof raw.summary === 'string' ? raw.summary : null;
+  return { verdict, summary, findings };
+}
+
+function extractVerdictFromAssistantText(text) {
+  const str = String(text ?? '');
+  if (!str.trim()) return null;
+
+  // 1. Check fenced ```json ... ``` or ``` ... ``` blocks (prefer the last valid verdict block).
+  const fencedMatches = [...str.matchAll(/```(?:json)?\s*([\s\S]*?)```/gi)];
+  for (let i = fencedMatches.length - 1; i >= 0; i -= 1) {
     try {
-      ev = JSON.parse(line);
+      const parsed = JSON.parse(fencedMatches[i][1].trim());
+      const verdictObj = parseJsonVerdictObject(parsed);
+      if (verdictObj) return verdictObj;
     } catch {
-      continue;
-    }
-    if (ev.type === 'tool_execution_end' && ev.toolName === 'modulator_complete_review' && !ev.isError) {
-      const details = ev.result?.details;
-      if (details && typeof details === 'object' && details.verdict) {
-        latest = details;
-      }
+      // Ignore non-JSON fenced blocks.
     }
   }
-  return latest;
+
+  // 2. Try parsing whole text as JSON.
+  try {
+    const parsed = JSON.parse(str.trim());
+    const verdictObj = parseJsonVerdictObject(parsed);
+    if (verdictObj) return verdictObj;
+  } catch {
+    // Ignore non-JSON prose.
+  }
+
+  // 3. Fallback: explicit VERDICT: pass | needs-fix line.
+  const lineMatch = [...str.matchAll(/^[ \t]*(?:final[ \t]+)?verdict[ \t]*[:=][ \t]*["'`]?(needs-fix|pass)["'`]?[ \t]*[.!]?[ \t]*$/gim)].at(-1);
+  if (lineMatch) {
+    return {
+      verdict: lineMatch[1].toLowerCase(),
+      summary: str.trim().slice(-1500),
+      findings: [],
+    };
+  }
+  return null;
+}
+
+export function extractReviewFindingsForRepair(jsonlText, { arm } = {}) {
+  let latestToolVerdict = null;
+  let finalText = '';
+  for (const ev of parseJsonl(jsonlText)) {
+    const msg = ev?.type === 'message_end' ? ev.message : null;
+    if (msg?.role === 'assistant') {
+      // Only the final answer can supply a text verdict. Ignore intermediate tool calls.
+      finalText = msg.stopReason === 'toolUse' || msg.stopReason === 'error'
+        ? '' : textBlocks(msg.content).join('\n').trim();
+    }
+    const tool = ev?.type === 'tool_execution_end' ? ev : msg?.role === 'toolResult' ? msg : null;
+    if (tool?.toolName !== 'modulator_complete_review' || tool.isError) continue;
+    const details = tool.result?.details ?? tool.details;
+    if (details?.ok === false || (arm && details?.ok !== true)) continue;
+    const parsed = parseJsonVerdictObject(details);
+    if (parsed) latestToolVerdict = { ...details, ...parsed };
+  }
+
+  if (arm === 'vanilla') return extractVerdictFromAssistantText(finalText);
+  if (arm) return latestToolVerdict;
+  return latestToolVerdict ?? extractVerdictFromAssistantText(finalText);
+}
+
+export function hasActionableProductionFinding(reviewPayload) {
+  const findings = reviewPayload?.findings;
+  // A summary-only needs-fix verdict can still describe an actionable defect.
+  if (!Array.isArray(findings) || !findings.length) return true;
+  return findings.some(f => {
+    if (!f || f.actionable === false) return false;
+    const p = String(f.file ?? f.path ?? '').trim().replaceAll('\\', '/');
+    return !/(?:^|\/)(?:test|tests|__tests__|spec|docs?)\/|(?:\.test\.|\.spec\.|_test\.|\.md$|\.out$)/i.test(p);
+  });
+}
+
+const VANILLA_VERDICT_INSTRUCTION =
+  'End your final response with a fenced ```json block of the exact shape ' +
+  '`{"verdict":"pass"|"needs-fix","summary":"...","findings":[{"severity":"HIGH"|"MED"|"LOW","file":"path","summary":"...","actionable":true}]}`.';
+
+export function buildReviewPrompt({ arm, baseSha, specPath = null, taskPrompt = '', diffStatText = '' }) {
+  const normalizedArm = normalizeArmName(arm);
+  const seamContextBlock = diffStatText
+    ? `\n\nChanged files summary (\`git diff --stat ${baseSha}\`):\n\`\`\`\n${diffStatText.slice(0, 3000)}\n\`\`\``
+    : '';
+  const target = specPath ? 'the specification at ' + specPath : 'the original task';
+  const taskContext = !specPath && taskPrompt ? '\n\nOriginal task:\n' + taskPrompt : '';
+  const verdict = normalizedArm === 'vanilla'
+    ? VANILLA_VERDICT_INSTRUCTION
+    : 'Submit your verdict via modulator_complete_review.';
+  return (
+    `Perform a fresh-context code review of all changes since ${baseSha} (\`git diff ${baseSha}\` and any untracked files) against ${target}. ` +
+    'Inspect callers/producers outside the diff and run independent live verification probes against untested edge/fault clauses. ' +
+    verdict + taskContext + seamContextBlock
+  );
+}
+
+export function buildRepairPrompt({ arm, reviewPayload, baseSha, diffStatText = '' }) {
+  const normalizedArm = normalizeArmName(arm);
+  const seamContextBlock = diffStatText
+    ? `\n\nChanged files summary (\`git diff --stat ${baseSha}\`):\n\`\`\`\n${diffStatText.slice(0, 3000)}\n\`\`\``
+    : '';
+  const findingsBlock = JSON.stringify(reviewPayload?.findings ?? [], null, 2);
+  const closingInstruction = normalizedArm === 'vanilla'
+    ? 'Fix every valid production defect cleanly without regressing existing tests, re-run verification, and commit your edits.'
+    : 'Fix every valid production defect cleanly without regressing existing tests, re-run verification, commit your edits, and call modulator_complete_build.';
+
+  return (
+    'A fresh-context review of your implementation returned needs-fix.\n\n' +
+    `Summary: ${reviewPayload?.summary ?? 'Actionable defects found.'}\n\n` +
+    `Findings:\n${findingsBlock}${seamContextBlock}\n\n` +
+    closingInstruction
+  );
 }
 
 /**
  * Builds the exact Pi CLI arguments and environment overrides for a single arm run.
+ * Applies `--tools` uniformly across all arms (defaulting to `+grep,+find,+ls`) for tool parity
+ * unless explicitly overridden with `tools: null` or `tools: 'default'`.
  */
 export function buildArmPiInvocation({
   arm,
@@ -240,6 +574,7 @@ export function buildArmPiInvocation({
   profile = 'deepseek-official-v2',
   sha256 = null,
   thinking = null,
+  tools = DEFAULT_PARITY_TOOLS,
   role = 'build',
   specPath = null,
   prompt,
@@ -247,8 +582,13 @@ export function buildArmPiInvocation({
   skillsPath = SKILLS_PATH,
 }) {
   const normalizedArm = normalizeArmName(arm);
+  const toolsFlag = normalizeToolsOption(tools);
   const args = ['--mode', 'json', '--no-session', '--no-extensions'];
   const env = {};
+
+  if (toolsFlag) {
+    args.push('--tools', toolsFlag);
+  }
 
   if (normalizedArm === 'vanilla') {
     args.push('--no-skills');
@@ -267,6 +607,8 @@ export function buildArmPiInvocation({
       args.push('--modulator-role', 'build');
     }
 
+    // Keep the CLI tool selection intact when the extension activates its contract tools.
+    if (toolsFlag) env.PI_MODULATOR_PRESERVE_TOOLS = '1';
     if (normalizedArm === 'shadow') {
       env.MODULATOR_SHADOW = '1';
     }
@@ -279,26 +621,72 @@ export function buildArmPiInvocation({
 }
 
 function runPi({ pi, cwd, args, env, outFile, timeoutMs }) {
-  return new Promise(resolvePromise => {
-    const started = Date.now();
-    const childEnv = { ...process.env, ...env, GIT_TERMINAL_PROMPT: '0' };
-    delete childEnv.GH_TOKEN;
-    delete childEnv.GITHUB_TOKEN;
-    const child = spawn(pi, args, {
-      cwd,
-      env: childEnv,
-      stdio: ['ignore', 'pipe', 'pipe'],
-    });
-    const out = createWriteStream(outFile);
+  const childEnv = { ...process.env, GIT_TERMINAL_PROMPT: '0' };
+  for (const name of [
+    'GH_TOKEN', 'GITHUB_TOKEN', 'MODULATOR_SHADOW', 'PI_MODULATOR_OFF',
+    'PI_MODULATOR_SPEC', 'PI_MODULATOR_PRESERVE_TOOLS',
+  ]) delete childEnv[name];
+  Object.assign(childEnv, env);
+
+  // Write stdout directly to disk. A descendant holding a pipe open must not
+  // keep the harness waiting after Pi exits.
+  const group = process.platform !== 'win32';
+  const started = performance.now();
+  const fd = openSync(outFile, 'w');
+  let child;
+  try {
+    child = spawn(pi, args, { cwd, env: childEnv, detached: group, stdio: ['ignore', fd, 'pipe'] });
+  } finally {
+    closeSync(fd);
+  }
+
+  return new Promise((resolvePromise, reject) => {
     let stderr = '';
-    child.stdout.pipe(out);
+    let timedOut = false;
     child.stderr.on('data', d => {
       stderr = (stderr + d).slice(-4000);
     });
-    const timer = timeoutMs > 0 ? setTimeout(() => child.kill('SIGTERM'), timeoutMs) : null;
-    child.on('close', (code, signal) => {
-      if (timer) clearTimeout(timer);
-      out.end(() => resolvePromise({ code, signal, stderr, wallMs: Date.now() - started }));
+    function terminate() {
+      // A hard deadline applies to the tool subprocesses as well as Pi.
+      if (group && child.pid) {
+        try {
+          process.kill(-child.pid, 'SIGKILL');
+          return;
+        } catch {
+          // The group may already have exited.
+        }
+      }
+      child.kill('SIGKILL');
+    }
+
+    const timer = timeoutMs > 0 ? setTimeout(() => {
+      timedOut = true;
+      terminate();
+    }, Math.max(1, timeoutMs - (performance.now() - started))) : null;
+
+    // Pi runs in a separate process group. Forward cancellation instead of
+    // leaving it running when the operator interrupts the harness.
+    let cancelled = false;
+    function cancel() {
+      cancelled = true;
+      terminate();
+    }
+    process.once('SIGINT', cancel);
+    process.once('SIGTERM', cancel);
+    function cleanup() {
+      clearTimeout(timer);
+      process.off('SIGINT', cancel);
+      process.off('SIGTERM', cancel);
+      child.stderr.destroy();
+    }
+    child.once('error', error => {
+      cleanup();
+      reject(error);
+    });
+    child.once('exit', (code, signal) => {
+      cleanup();
+      if (cancelled) return reject(new Error('A/B run cancelled'));
+      resolvePromise({ code, signal, timedOut, stderr, wallMs: Math.round(performance.now() - started) });
     });
   });
 }
@@ -319,7 +707,7 @@ function copyRepository(repo, work) {
         input: archive.stdout,
         encoding: 'utf8',
       });
-      if (untar.status !== 0) fail(`tar extract failed for ${repo}: ${untar.stderr}`);
+      if (untar.status !== 0) throw new Error(`tar extract failed for ${repo}: ${untar.stderr}`);
     } else {
       cpSync(repo, work, {
         recursive: true,
@@ -339,13 +727,13 @@ function copyRepository(repo, work) {
     '-c', 'user.email=modulator-ab@example.invalid',
     'commit', '--quiet', '-m', 'task start',
   );
-  if (commit.status !== 0) fail(`could not commit copy of ${repo}: ${commit.stderr}`);
+  if (commit.status !== 0) throw new Error(`could not commit copy of ${repo}: ${commit.stderr}`);
 }
 
 function applyReviewPatch(work, patchPath) {
   const apply = spawnSync('git', ['apply', '--whitespace=nowarn', patchPath], { cwd: work, encoding: 'utf8' });
   if (apply.status !== 0) {
-    fail(`git apply failed for patch ${patchPath}: ${apply.stderr || apply.stdout}`);
+    throw new Error(`git apply failed for patch ${patchPath}: ${apply.stderr || apply.stdout}`);
   }
 }
 
@@ -497,6 +885,9 @@ function validateTask(task, tasksDir, defaultRole, defaultSpec) {
   for (const key of ['name', 'repo', 'prompt']) {
     if (!task[key]) throw new Error(`Task ${JSON.stringify(task.name ?? task)} is missing "${key}"`);
   }
+  if (typeof task.name !== 'string' || !task.name.trim() || /[/\\\0]/.test(task.name) || ['.', '..'].includes(task.name)) {
+    throw new Error('Task name must be a single directory name: ' + JSON.stringify(task.name));
+  }
   if (role === 'build' && !task.check) {
     throw new Error(`Build task ${JSON.stringify(task.name)} is missing "check"`);
   }
@@ -519,12 +910,6 @@ function validateTask(task, tasksDir, defaultRole, defaultSpec) {
   };
 }
 
-const median = xs => {
-  if (!xs.length) return 0;
-  const s = [...xs].sort((a, b) => a - b);
-  return s.length % 2 ? s[(s.length - 1) / 2] : (s[s.length / 2 - 1] + s[s.length / 2]) / 2;
-};
-
 export function collectResults(outDir) {
   const results = [];
   if (!existsSync(outDir)) return results;
@@ -536,7 +921,11 @@ export function collectResults(outDir) {
       if (!statSync(runDir).isDirectory()) continue;
       const file = join(runDir, 'result.json');
       if (existsSync(file)) {
-        const result = JSON.parse(readFileSync(file, 'utf8'));
+        const raw = JSON.parse(readFileSync(file, 'utf8'));
+        const log = join(runDir, 'events.jsonl');
+        const events = existsSync(log) ? metricsFromJsonl(readFileSync(log, 'utf8')) : null;
+        const result = reconcileRunMetrics(raw, events);
+        result.arm = normalizeArmName(result.arm ?? runEntry.replace(/-\d+$/, ''));
         // Backfill check-report.json if present on disk and not yet embedded in result.json
         if (result.checksTotal == null) {
           const report = readCheckReport(join(runDir, 'check-report.json'));
@@ -553,43 +942,29 @@ export function collectResults(outDir) {
   return results;
 }
 
-export function summarizeResults(results) {
-  const armOrder = a => {
-    const idx = VALID_ARMS.indexOf(normalizeArmName(a));
-    return idx === -1 ? 99 : idx;
-  };
-  const arms = [...new Set(results.map(r => r.arm))].sort((a, b) => armOrder(a) - armOrder(b));
-  return arms.map(arm => {
-    const rs = results.filter(r => r.arm === arm);
-    const validRs = rs.filter(r => !r.infraError);
-    const infraCount = rs.length - validRs.length;
-    const acted = {};
-    const shadow = {};
-    for (const r of validRs) {
-      for (const [id, n] of Object.entries(r.acted ?? {})) acted[id] = (acted[id] ?? 0) + n;
-      for (const [id, n] of Object.entries(r.wouldHaveFired ?? {})) shadow[id] = (shadow[id] ?? 0) + n;
-    }
-    const totalTurns = validRs.reduce((a, r) => a + (r.turns ?? 0), 0);
-    const totalSingle = validRs.reduce((a, r) => a + (r.singleCallTurns ?? 0), 0);
-    const withChecks = validRs.filter(r => Number(r.checksTotal ?? 0) > 0);
-    const checksPassedSum = withChecks.reduce((a, r) => a + Number(r.checksPassed ?? 0), 0);
-    const checksTotalSum = withChecks.reduce((a, r) => a + Number(r.checksTotal ?? 0), 0);
+function formatCounters(map) {
+  return Object.entries(map).sort().map(([id, n]) => id + '×' + n).join(' ') || '—';
+}
 
-    return {
-      arm,
-      runs: validRs.length,
-      passed: infraCount > 0
-        ? `${validRs.filter(r => r.pass).length}/${validRs.length} (+${infraCount} infra)`
-        : `${validRs.filter(r => r.pass).length}/${validRs.length}`,
-      checks: checksTotalSum > 0 ? `${checksPassedSum}/${checksTotalSum}` : '—',
-      'median wall s': (median(validRs.map(r => r.wallMs ?? 0)) / 1000).toFixed(0),
-      'median turns': median(validRs.map(r => r.turns ?? 0)),
-      'single-call turns': `${Math.round((100 * totalSingle) / Math.max(1, totalTurns))}%`,
-      'median cost $': median(validRs.map(r => r.costUsd ?? 0)).toFixed(4),
-      acted: Object.entries(acted).sort().map(([id, n]) => `${id}×${n}`).join(' ') || '—',
-      'would have fired': Object.entries(shadow).sort().map(([id, n]) => `${id}×${n}`).join(' ') || '—',
-    };
-  });
+export function summarizeResults(results) {
+  return computeArmSummary(results).map(s => ({
+    arm: s.arm,
+    runs: s.runs,
+    passed: s.passedCount + '/' + s.runs + (s.infraErrorCount ? ' (+' + s.infraErrorCount + ' infra)' : ''),
+    timeouts: s.timedOutCount,
+    checks: s.sumChecksTotal ? s.sumChecksPassed + '/' + s.sumChecksTotal : '—',
+    'median wall s': s.runs ? (s.medianWallMs / 1000).toFixed(0) : '—',
+    'median turns': s.runs ? s.medianTurns : '—',
+    'single-call turns': s.runs ? s.singleCallPct + '%' : '—',
+    'cache hit': s.cacheHitShare == null ? '—' : (s.cacheHitShare * 100).toFixed(1) + '%',
+    'median cost $': s.runs ? s.medianCostUsd.toFixed(4) : '—',
+    'total cost $': s.totalCostUsd.toFixed(4),
+    tokens: s.totalInputTokens + s.totalOutputTokens + s.totalCacheReadTokens + s.totalCacheWriteTokens,
+    'injected B': s.totalInjectedBytes,
+    acted: formatCounters(s.acted),
+    artifacts: formatCounters(s.artifactRecords),
+    'would have fired': formatCounters(s.wouldHaveFired),
+  }));
 }
 
 export function printSummary(outDir) {
@@ -713,7 +1088,9 @@ export function createZipArchive(baseDir, relFiles, outZipPath, { preferNode = f
 }
 
 /**
- * Build a portable, secret-free summary object for `summary.json`.
+ * Build a summary object for `summary.json`,
+ * reconciling timeline injection bytes, artifact records vs intervention actions,
+ * cache hit share, token counts, spend, per-stage elapsed times, and cutoff/timeout status.
  */
 export function buildSummaryData(outDir) {
   const results = collectResults(outDir);
@@ -722,38 +1099,76 @@ export function buildSummaryData(outDir) {
   }
   return {
     generatedAt: new Date().toISOString(),
+    metricsDefinition: INJECTED_BYTES_DEFINITION,
     totalRuns: results.length,
     arms: computeArmSummary(results),
     table: summarizeResults(results),
-    runs: results.map(r => ({
-      task: r.task,
-      role: r.role ?? 'build',
-      arm: r.arm,
-      repeat: r.repeat ?? 1,
-      model: r.model ?? null,
-      profile: r.profile ?? null,
-      thinking: r.thinking ?? null,
-      pass: Boolean(r.pass),
-      gradedBy: r.gradedBy ?? 'check',
-      checksPassed: r.checksPassed ?? null,
-      checksTotal: r.checksTotal ?? null,
-      wallMs: r.wallMs ?? 0,
-      turns: r.turns ?? 0,
-      singleCallTurns: r.singleCallTurns ?? 0,
-      toolCalls: r.toolCalls ?? 0,
-      errors: r.errors ?? 0,
-      costUsd: r.costUsd ?? 0,
-      acted: r.acted ?? {},
-      wouldHaveFired: r.wouldHaveFired ?? {},
-      buildCompleted: Boolean(r.buildCompleted),
-      reviewVerdict: r.reviewVerdict ?? null,
-    })),
+    runs: results.map(r => {
+      const split = splitActedAndArtifacts(r.acted, r.artifactRecords);
+      const inputTokens = Number(r.inputTokens ?? 0);
+      const outputTokens = Number(r.outputTokens ?? 0);
+      const cacheReadTokens = Number(r.cacheReadTokens ?? 0);
+      const cacheWriteTokens = Number(r.cacheWriteTokens ?? 0);
+      return {
+        task: r.task,
+        role: r.role ?? 'build',
+        arm: r.arm,
+        repeat: r.repeat ?? 1,
+        executionOrder: r.executionOrder ?? null,
+        seed: r.seed ?? null,
+        interleave: r.interleave ?? null,
+        model: r.model ?? null,
+        profile: r.profile ?? null,
+        thinking: r.thinking ?? null,
+        tools: r.tools ?? null,
+        pass: Boolean(r.pass),
+        graderPassed: r.graderPassed ?? null,
+        gradedBy: r.gradedBy ?? 'check',
+        checksPassed: r.checksPassed ?? null,
+        checksTotal: r.checksTotal ?? null,
+        budgetMs: r.budgetMs ?? null,
+        wallMs: r.wallMs ?? 0,
+        timedOut: Boolean(r.timedOut),
+        exitReason: r.exitReason ?? 'completed',
+        cutoffStage: r.cutoffStage ?? null,
+        cutoffReason: r.cutoffReason ?? null,
+        piExitCode: r.piExitCode === undefined ? 0 : r.piExitCode,
+        piSignal: r.piSignal ?? null,
+        infraError: Boolean(r.infraError),
+        turns: r.turns ?? 0,
+        singleCallTurns: r.singleCallTurns ?? 0,
+        toolCalls: r.toolCalls ?? 0,
+        errors: r.errors ?? 0,
+        inputTokens,
+        outputTokens,
+        cacheReadTokens,
+        cacheWriteTokens,
+        cacheHitShare: r.cacheHitShare !== undefined
+          ? r.cacheHitShare
+          : computeCacheHitShare({ inputTokens, cacheReadTokens, cacheWriteTokens }),
+        costUsd: r.costUsd ?? 0,
+        injectedBytes: Number(r.injectedBytes ?? 0),
+        startInjectedBytes: Number(r.startInjectedBytes ?? 0),
+        midSessionInjectedBytes: Number(r.midSessionInjectedBytes ?? 0),
+        injectedMessages: Number(r.injectedMessages ?? 0),
+        startMessages: Number(r.startMessages ?? 0),
+        midSessionMessages: Number(r.midSessionMessages ?? 0),
+        acted: split.acted,
+        interventionCount: split.interventionCount,
+        artifactRecords: split.artifactRecords,
+        artifactRecordCount: split.artifactRecordCount,
+        wouldHaveFired: r.wouldHaveFired ?? {},
+        buildCompleted: Boolean(r.buildCompleted),
+        reviewVerdict: r.reviewVerdict ?? null,
+        reviewFindingsCount: Number(r.reviewFindingsCount ?? 0),
+        ...(r.phases ? { phases: normalizePhases(r.phases) } : {}),
+      };
+    }),
   };
 }
 
 /**
- * Generate `summary.json`, `report.html`, and a clean portable `.zip` proof bundle
- * excluding any `work/` checkouts or environment secrets.
+ * Bundle selected run artifacts without working trees. Logs and patches are unredacted.
  */
 export function createProofBundle(outDir, zipPath = join(resolve(outDir), 'proof-bundle.zip'), options = {}) {
   const absOutDir = resolve(outDir);
@@ -791,6 +1206,165 @@ export function createProofBundle(outDir, zipPath = join(resolve(outDir), 'proof
   };
 }
 
+function skippedStage(reason, budgetMs = 0) {
+  return {
+    skipped: true,
+    skippedReason: reason,
+    wallMs: 0,
+    budgetMs,
+    turns: 0,
+    singleCallTurns: 0,
+    toolCalls: 0,
+    errors: 0,
+    inputTokens: 0,
+    outputTokens: 0,
+    cacheReadTokens: 0,
+    cacheWriteTokens: 0,
+    cacheHitShare: null,
+    costUsd: 0,
+    acted: {},
+    interventionCount: 0,
+    artifactRecords: {},
+    artifactRecordCount: 0,
+    wouldHaveFired: {},
+    injectedBytes: 0,
+    startInjectedBytes: 0,
+    midSessionInjectedBytes: 0,
+    injectedMessages: 0,
+    startMessages: 0,
+    midSessionMessages: 0,
+    exitCode: null,
+    signal: null,
+    timedOut: false,
+    exitReason: 'skipped',
+  };
+}
+
+function validateTaskOutput(outDir, name) {
+  const taskDir = join(outDir, name);
+  const info = lstatSync(taskDir, { throwIfNoEntry: false });
+  if (info && !info.isDirectory()) {
+    throw new Error('Expected a real directory for task output: ' + taskDir);
+  }
+}
+
+async function runStages({ opts, task, arm, work, dir, baseSha, specPath }) {
+  const totalBudgetMs = opts.timeoutMs;
+  const phases = {};
+  const logs = [];
+  let lastRun = { code: null, signal: null };
+  let reviewPayload;
+  let cutoffStage = null;
+  let cutoffReason = null;
+  let exitReason = 'completed';
+  let stderr = '';
+  const started = performance.now();
+  const elapsed = () => Math.round(performance.now() - started);
+  const remaining = () => computeStageBudget({ totalBudgetMs, elapsedMs: elapsed() });
+
+  function exhaustBudget(stage) {
+    phases[stage] = skippedStage('budget_exhausted');
+    cutoffStage = stage;
+    cutoffReason = 'budget_exhausted';
+    exitReason = 'timeout';
+  }
+
+  async function execute(stage, prompt) {
+    const primary = stage === task.role;
+    const role = stage === 'review' ? 'review' : 'build';
+    if (arm === 'vanilla' && specPath && (primary || stage === 'repair')) {
+      prompt += '\n\nRead the specification at ' + specPath + '.';
+    }
+    if (primary && role === 'review' && arm === 'vanilla' && task.expected_verdict) {
+      prompt += '\n\n' + VANILLA_VERDICT_INSTRUCTION;
+    }
+    const { args, env } = buildArmPiInvocation({
+      arm, role, prompt, specPath,
+      model: opts.model, profile: opts.profile, sha256: opts.sha256,
+      thinking: opts.thinking, tools: opts.tools,
+    });
+    const outFile = join(dir, primary ? 'events.jsonl' : stage + '-events.jsonl');
+    const budget = remaining();
+    if (!budget.allowed) return exhaustBudget(stage);
+
+    lastRun = await runPi({ pi: opts.pi, cwd: work, args, env, outFile, timeoutMs: budget.timeoutMs });
+    if (lastRun.stderr) stderr = (stderr + '\n[' + stage + '] ' + lastRun.stderr).slice(-4000);
+    const log = readFileSync(outFile, 'utf8');
+    logs.push(log.trimEnd());
+    const metrics = metricsFromJsonl(log);
+    exitReason = classifyExitReason({ ...lastRun, lastStopReason: metrics.lastStopReason });
+    if (role === 'review') {
+      reviewPayload = extractReviewFindingsForRepair(log, { arm });
+      metrics.reviewVerdict = reviewPayload?.verdict ?? null;
+      metrics.reviewFindingsCount = reviewPayload?.findings.length ?? 0;
+      if (!reviewPayload && exitReason === 'completed' && (!primary || task.expected_verdict)) {
+        exitReason = 'missing_verdict';
+      }
+    }
+    if (exitReason !== 'completed') {
+      cutoffStage = stage;
+      cutoffReason = exitReason;
+    }
+    phases[stage] = {
+      ...metrics,
+      wallMs: lastRun.wallMs,
+      budgetMs: budget.timeoutMs,
+      exitCode: lastRun.code,
+      signal: lastRun.signal,
+      timedOut: lastRun.timedOut,
+      exitReason,
+      skipped: false,
+      skippedReason: null,
+    };
+  }
+
+  await execute(task.role, task.prompt);
+  if (opts.reviewRepair && task.role === 'build' && opts.reviewRepairArms.includes(arm)) {
+    let diffStatText = '';
+    if (exitReason !== 'completed') {
+      phases.review = skippedStage(exitReason === 'timeout' ? 'budget_exhausted' : 'build_failed');
+    } else {
+      const budget = remaining();
+      if (!budget.allowed) {
+        exhaustBudget('review');
+      } else {
+        const diff = spawnSync('git', ['diff', '--stat', baseSha], {
+          cwd: work, encoding: 'utf8', timeout: budget.timeoutMs, killSignal: 'SIGKILL',
+        });
+        if (diff.error?.code === 'ETIMEDOUT') {
+          exhaustBudget('review');
+        } else {
+          if (diff.status === 0) diffStatText = diff.stdout.trim();
+          await execute('review', buildReviewPrompt({ arm, baseSha, specPath, taskPrompt: task.prompt, diffStatText }));
+        }
+      }
+    }
+
+    if (exitReason !== 'completed') {
+      phases.repair = skippedStage(phases.review.skippedReason ??
+        (exitReason === 'timeout' ? 'budget_exhausted' : 'review_failed'));
+    } else if (reviewPayload.verdict === 'pass') {
+      phases.repair = skippedStage('review_passed');
+    } else if (!hasActionableProductionFinding(reviewPayload)) {
+      phases.repair = skippedStage('no_actionable_findings');
+    } else {
+      await execute('repair', buildRepairPrompt({ arm, reviewPayload, baseSha, diffStatText }));
+    }
+  }
+
+  const metrics = mergePhaseMetrics(Object.values(phases));
+  // Include work between Pi launches in the wall clock, excluding grading and bundling.
+  metrics.wallMs = elapsed();
+  if (logs.length > 1) {
+    writeFileSync(join(dir, 'events.jsonl'), logs.filter(Boolean).join('\n') + '\n', 'utf8');
+  }
+  const timedOut = exitReason === 'timeout';
+  return {
+    metrics, phases, lastRun, stderr, timedOut, exitReason, cutoffStage, cutoffReason,
+    infra: detectInfraError(metrics, { ...lastRun, timedOut }),
+  };
+}
+
 async function runAb(values) {
   let opts;
   try {
@@ -807,206 +1381,124 @@ async function runAb(values) {
   let tasks;
   try {
     tasks = parsed.tasks.map(t => validateTask(t, tasksDir, opts.defaultRole, opts.defaultSpec));
+    const names = new Set();
+    for (const { name } of tasks) {
+      const key = name.normalize('NFC').toLowerCase();
+      if (names.has(key)) throw new Error('Duplicate task name would overwrite run output: ' + name);
+      names.add(key);
+      validateTaskOutput(opts.outDir, name);
+    }
   } catch (err) {
     fail(err.message);
   }
 
-  // Interleave arms inside each repeat so provider variance affects all arms equally.
-  for (let n = 1; n <= opts.repeats; n += 1) {
-    for (const task of tasks) {
-      for (const arm of opts.arms) {
-        const dir = join(opts.outDir, task.name, `${arm}-${n}`);
-        rmSync(dir, { recursive: true, force: true });
-        mkdirSync(dir, { recursive: true });
-        // Isolate working copy in a fresh temp dir outside outDir so sibling arms/repeats
-        // and prior check logs or candidate patches are never reachable via relative paths.
-        const isolatedParent = opts.keep ? dir : mkdtempSync(join(realpathSync(tmpdir()), 'modulator-ab-work-'));
-        const work = join(isolatedParent, 'work');
-        copyRepository(task.repo, work);
-        if (task.role === 'review' && task.patch) {
-          applyReviewPatch(work, task.patch);
-        }
-        const baseSha = getHeadSha(work);
+  const schedule = buildRunSchedule({
+    tasks,
+    arms: opts.arms,
+    repeats: opts.repeats,
+    interleave: opts.interleave,
+    seed: opts.seed,
+  });
 
-        const specPath = resolveTaskSpec(task.spec, tasksDir, work);
-        const { args, env } = buildArmPiInvocation({
-          arm,
-          model: opts.model,
-          profile: opts.profile,
-          sha256: opts.sha256,
-          thinking: opts.thinking,
-          role: task.role,
-          specPath,
-          prompt: task.prompt,
-        });
-
-        process.stdout.write(`${task.name} [${task.role}] · ${arm} · run ${n}: `);
-        const eventsFile = join(dir, 'events.jsonl');
-        const piRun = await runPi({
-          pi: opts.pi,
-          cwd: work,
-          args,
-          env,
-          outFile: eventsFile,
-          timeoutMs: opts.timeoutMs,
-        });
-
-        const buildEventsText = readFileSync(eventsFile, 'utf8');
-        const buildMetrics = metricsFromJsonl(buildEventsText);
-        let combinedMetrics = { ...buildMetrics, wallMs: piRun.wallMs };
-        let phases = null;
-
-        if (opts.reviewRepair && task.role === 'build' && arm === 'profiled' && piRun.code === 0) {
-          const reviewEventsFile = join(dir, 'review-events.jsonl');
-          const diffStatRes = spawnSync('git', ['diff', '--stat', baseSha], { cwd: work, encoding: 'utf8' });
-          const diffStatText = diffStatRes.status === 0 ? diffStatRes.stdout.trim() : '';
-          const seamContextBlock = diffStatText
-            ? `\n\nChanged files summary (\`git diff --stat ${baseSha}\`):\n\`\`\`\n${diffStatText.slice(0, 3000)}\n\`\`\``
-            : '';
-          const reviewPrompt =
-            `Perform a fresh-context code review of all changes since ${baseSha} (\`git diff ${baseSha}\` and any untracked files) against the specification (${specPath ? 'attached spec.md' : 'spec.md'}). ` +
-            'Inspect callers/producers outside the diff, run independent live verification probes against untested edge/fault clauses, and submit your verdict via modulator_complete_review.' +
-            seamContextBlock;
-          const reviewInv = buildArmPiInvocation({
-            arm: 'profiled',
-            model: opts.model,
-            profile: opts.profile,
-            sha256: opts.sha256,
-            thinking: opts.thinking,
-            role: 'review',
-            specPath,
-            prompt: reviewPrompt,
-          });
-          const reviewRun = await runPi({
-            pi: opts.pi,
-            cwd: work,
-            args: reviewInv.args,
-            env: reviewInv.env,
-            outFile: reviewEventsFile,
-            timeoutMs: opts.timeoutMs > 0 ? Math.min(opts.timeoutMs, 15 * 60_000) : 0,
-          });
-          const reviewEventsText = readFileSync(reviewEventsFile, 'utf8');
-          const reviewMetrics = metricsFromJsonl(reviewEventsText);
-          const reviewPayload = extractReviewFindingsForRepair(reviewEventsText);
-
-          let repairPhase = null;
-          let repairEventsText = '';
-          const actionableFindings = Array.isArray(reviewPayload?.findings)
-            ? reviewPayload.findings.filter(f => f && f.actionable !== false)
-            : [];
-          const hasNonEvidenceFinding = actionableFindings.length === 0
-            || actionableFindings.some(f => {
-              const p = String(f.file ?? f.path ?? '').trim();
-              if (!p) return true;
-              return !/(?:^|\/)(?:test|tests|__tests__|spec|docs?)\/|(?:\.test\.|\.spec\.|_test\.|\.md$|\.out$)/i.test(p);
-            });
-          if (reviewMetrics.reviewVerdict === 'needs-fix' && hasNonEvidenceFinding) {
-            const repairEventsFile = join(dir, 'repair-events.jsonl');
-            const findingsBlock = JSON.stringify(reviewPayload?.findings ?? [], null, 2);
-            const repairPrompt =
-              `A fresh-context review of your implementation returned needs-fix.\n\n` +
-              `Summary: ${reviewPayload?.summary ?? 'Actionable defects found.'}\n\n` +
-              `Findings:\n${findingsBlock}${seamContextBlock}\n\n` +
-              `Fix every valid production defect cleanly without regressing existing tests, re-run verification, commit your edits, and call modulator_complete_build.`;
-            const repairInv = buildArmPiInvocation({
-              arm: 'profiled',
-              model: opts.model,
-              profile: opts.profile,
-              sha256: opts.sha256,
-              thinking: opts.thinking,
-              role: 'build',
-              specPath,
-              prompt: repairPrompt,
-            });
-            const repairRun = await runPi({
-              pi: opts.pi,
-              cwd: work,
-              args: repairInv.args,
-              env: repairInv.env,
-              outFile: repairEventsFile,
-              timeoutMs: opts.timeoutMs > 0 ? Math.min(opts.timeoutMs, 15 * 60_000) : 0,
-            });
-            repairEventsText = readFileSync(repairEventsFile, 'utf8');
-            const repairMetrics = metricsFromJsonl(repairEventsText);
-            repairPhase = { ...repairMetrics, wallMs: repairRun.wallMs, exitCode: repairRun.code };
-          }
-
-          const reviewPhase = { ...reviewMetrics, wallMs: reviewRun.wallMs, exitCode: reviewRun.code };
-          const buildPhase = { ...buildMetrics, wallMs: piRun.wallMs, exitCode: piRun.code };
-          phases = { build: buildPhase, review: reviewPhase, ...(repairPhase ? { repair: repairPhase } : {}) };
-          combinedMetrics = mergePhaseMetrics([buildPhase, reviewPhase, repairPhase]);
-
-          // Append phase JSONL streams into events.jsonl so visualize-ab renders the complete build+review+repair trace.
-          const mergedLog = [buildEventsText.trimEnd(), reviewEventsText.trimEnd(), repairEventsText.trimEnd()]
-            .filter(Boolean)
-            .join('\n') + '\n';
-          writeFileSync(eventsFile, mergedLog, 'utf8');
-        }
-
-        // Capture candidate.patch before check runs or work/ is deleted.
-        captureCandidatePatch(work, join(dir, 'candidate.patch'), baseSha);
-
-        const metrics = combinedMetrics;
-        const infra = detectInfraError(metrics, piRun);
-        const resultFile = join(dir, 'result.json');
-        const checkReportFile = join(dir, 'check-report.json');
-        const baseResult = {
-          task: task.name,
-          role: task.role,
-          arm,
-          repeat: n,
-          model: opts.model,
-          profile: arm === 'vanilla' ? null : opts.profile,
-          thinking: opts.thinking,
-          piExitCode: piRun.code,
-          piSignal: piRun.signal,
-          ...metrics,
-          infraError: infra.infraError,
-          infraErrorMessage: infra.infraErrorMessage,
-          ...(phases ? { phases } : {}),
-        };
-        // Write preliminary result.json before check so review check scripts can read AB_RESULT_FILE.
-        writeFileSync(resultFile, `${JSON.stringify(baseResult, null, 2)}\n`);
-
-        const grade = gradeRun({
-          task,
-          workDir: work,
-          tasksDir,
-          runDir: dir,
-          resultFile,
-          checkReportFile,
-          metrics,
-        });
-        const finalResult = {
-          ...baseResult,
-          pass: infra.infraError ? false : grade.pass,
-          gradedBy: grade.gradedBy,
-          ...(grade.checkReport
-            ? {
-                checksPassed: grade.checkReport.passed,
-                checksTotal: grade.checkReport.total,
-                checks: grade.checkReport.checks,
-              }
-            : {}),
-        };
-        writeFileSync(resultFile, `${JSON.stringify(finalResult, null, 2)}\n`);
-        writeFileSync(join(dir, 'check.log'), grade.checkLog);
-        if (piRun.code !== 0) writeFileSync(join(dir, 'pi-stderr.log'), piRun.stderr);
-        if (!opts.keep) rmSync(isolatedParent, { recursive: true, force: true });
-
-        const verdictTag = task.role === 'review' ? `, verdict=${finalResult.reviewVerdict ?? 'none'}` : '';
-        const checksTag = finalResult.checksTotal > 0 ? ` (${finalResult.checksPassed}/${finalResult.checksTotal} checks)` : '';
-        const statusLabel = finalResult.infraError
-          ? `INFRA (${finalResult.infraErrorMessage})`
-          : finalResult.pass ? 'pass' : 'FAIL';
-        console.log(
-          `${statusLabel}${checksTag} in ${(finalResult.wallMs / 1000).toFixed(0)}s, ${finalResult.turns} turns${verdictTag}, $${finalResult.costUsd.toFixed(4)}`,
-        );
-      }
+  for (const entry of schedule) {
+    const { repeat: n, task, arm } = entry;
+    const dir = join(opts.outDir, task.name, `${arm}-${n}`);
+    validateTaskOutput(opts.outDir, task.name);
+    rmSync(dir, { recursive: true, force: true });
+    mkdirSync(dir, { recursive: true });
+    // Keep the working copy separate from sibling outputs by default. This is not a sandbox.
+    const isolatedParent = opts.keep ? dir : mkdtempSync(join(realpathSync(tmpdir()), 'modulator-ab-work-'));
+    const work = join(isolatedParent, 'work');
+    try {
+      await runEntry({ opts, entry, work, dir, tasksDir, scheduleLength: schedule.length });
+    } finally {
+      if (!opts.keep) rmSync(isolatedParent, { recursive: true, force: true });
     }
   }
 
   printSummary(opts.outDir);
+}
+
+async function runEntry({ opts, entry, work, dir, tasksDir, scheduleLength }) {
+  const { sequenceIndex, repeat: n, task, arm } = entry;
+  copyRepository(task.repo, work);
+  if (task.role === 'review' && task.patch) {
+    applyReviewPatch(work, task.patch);
+  }
+  const baseSha = getHeadSha(work);
+
+  const specPath = resolveTaskSpec(task.spec, tasksDir, work);
+  process.stdout.write(`[${sequenceIndex}/${scheduleLength}] ${task.name} [${task.role}] · ${arm} · run ${n}: `);
+  const { metrics, phases, lastRun, stderr, timedOut, exitReason, cutoffStage, cutoffReason, infra } =
+    await runStages({ opts, task, arm, work, dir, baseSha, specPath });
+
+  // Capture candidate.patch before check runs or work/ is deleted.
+  captureCandidatePatch(work, join(dir, 'candidate.patch'), baseSha);
+
+  const resultFile = join(dir, 'result.json');
+  const checkReportFile = join(dir, 'check-report.json');
+  const baseResult = {
+    task: task.name,
+    role: task.role,
+    arm,
+    repeat: n,
+    executionOrder: sequenceIndex,
+    seed: opts.seed,
+    interleave: opts.interleave,
+    model: opts.model,
+    profile: arm === 'vanilla' ? null : opts.profile,
+    thinking: opts.thinking,
+    tools: opts.tools,
+    budgetMs: opts.timeoutMs,
+    piExitCode: lastRun.code,
+    piSignal: lastRun.signal,
+    timedOut,
+    exitReason,
+    cutoffStage,
+    cutoffReason,
+    ...metrics,
+    infraError: infra.infraError,
+    infraErrorMessage: infra.infraErrorMessage,
+    phases,
+  };
+  // Write preliminary result.json before check so review check scripts can read AB_RESULT_FILE.
+  writeFileSync(resultFile, `${JSON.stringify(baseResult, null, 2)}\n`);
+
+  const grade = gradeRun({
+    task,
+    workDir: work,
+    tasksDir,
+    runDir: dir,
+    resultFile,
+    checkReportFile,
+    metrics,
+  });
+  const finalResult = {
+    ...baseResult,
+    graderPassed: grade.pass,
+    pass: grade.pass && !infra.infraError && exitReason === 'completed',
+    gradedBy: grade.gradedBy,
+    ...(grade.checkReport
+      ? {
+          checksPassed: grade.checkReport.passed,
+          checksTotal: grade.checkReport.total,
+          checks: grade.checkReport.checks,
+        }
+      : {}),
+  };
+  writeFileSync(resultFile, `${JSON.stringify(finalResult, null, 2)}\n`);
+  writeFileSync(join(dir, 'check.log'), grade.checkLog);
+  if (exitReason !== 'completed') writeFileSync(join(dir, 'pi-stderr.log'), stderr);
+  const verdictTag = task.role === 'review' ? `, verdict=${finalResult.reviewVerdict ?? 'none'}` : '';
+  const checksTag = finalResult.checksTotal > 0 ? ` (${finalResult.checksPassed}/${finalResult.checksTotal} checks)` : '';
+  const statusLabel = finalResult.infraError
+    ? `INFRA (${finalResult.infraErrorMessage})`
+    : exitReason !== 'completed'
+      ? `FAIL (${exitReason} during ${cutoffStage})`
+      : finalResult.pass ? 'pass' : 'FAIL';
+  console.log(
+    `${statusLabel}${checksTag} in ${(finalResult.wallMs / 1000).toFixed(0)}s, ${finalResult.turns} turns${verdictTag}, $${finalResult.costUsd.toFixed(4)}`,
+  );
 }
 
 async function main() {
