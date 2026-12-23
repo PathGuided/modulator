@@ -1,58 +1,65 @@
 # Getting Started with Pi Modulator
 
-This walkthrough verifies Pi Modulator offline at `$0`, scaffolds and approves a `.modulator/` team rule pack in a disposable sandbox, runs the local distillation pipeline, and exercises the Pi, DeepSeek Harness (`dsh`), and OpenCode adapters.
-
-Every command runs from your Pi Modulator checkout root (`$MODULATOR_ROOT`) and writes generated files to temporary directories under `/tmp` so your checkout and default user state remain clean.
+Start with a disposable repository. You can try the CLI, approve a sample migration rule and replay a recorded session without a provider key. The optional host sections separate local tests from prompts that can incur model charges.
 
 ## 1. Prerequisites and disposable sandbox
 
-Required for offline CLI and test verification:
+Use the full [source checkout](../README.md#install) with Node.js `>= 22.19.0`, npm, Git and Bash. Start at the checkout root. The guide uses test fixtures and archived reports that are outside the npm package.
 
-- Node.js `>= 22.19.0`
-- `git`
+Optional host checks need the following tools.
 
-Optional for live harness checks:
+- [Pi](https://www.npmjs.com/package/@earendil-works/pi-coding-agent) `>= 1.9` for the integration tests, smoke test and Pi sessions. The tests need the Pi agent and Pi AI packages. A global Pi installation supplies them.
+- [DeepSeek Harness](#6-trying-deepseek-harness-dsh-47-capabilities) `0.3.0-rc.4` for the headless plugin. Section 6 installs it in the sandbox and lists its stricter Node.js requirement.
+- [OpenCode](#7-trying-opencode-27-capabilities) on `PATH` for the headless plugin. The tested version is `1.18.31`.
 
-- [Pi](https://www.npmjs.com/package/@earendil-works/pi-coding-agent) `>= 1.9` on `PATH` (also required for `npm run smoke`)
-- `@deepseek-ai/dsh@0.3.0-rc.4` (installed in a disposable `/tmp` folder in [Section 6](#6-trying-deepseek-harness-dsh-47-capabilities))
-- `opencode` on `PATH` (headless verification tested on OpenCode `1.18.31`; see [Section 7](#7-trying-opencode-27-capabilities))
+Start a separate Bash shell. Use it for all remaining commands. It will discard the temporary files when you exit.
 
-From the root of your Pi Modulator checkout, create a disposable Git repository (`SANDBOX`), an out-of-repo state directory (`STATE`) for the trust store and local records, and a scratch folder (`WORK`) for distillation outputs:
+```sh
+bash --noprofile --norc
+```
+
+Create the workspace in that shell. The setup clears inherited Modulator overrides so the examples use their own trust store and records. Live hosts still use their own credentials and may save configuration, caches or history outside the workspace.
 
 ```sh
 MODULATOR_ROOT="$PWD"
-SANDBOX="$(mktemp -d /tmp/modulator-sandbox.XXXXXX)"
-STATE="$(mktemp -d /tmp/modulator-state.XXXXXX)"
-WORK="$(mktemp -d /tmp/modulator-work.XXXXXX)"
-
+MODULATOR_LAB="$(mktemp -d /tmp/pi-modulator.XXXXXXXX)" || exit 1
+readonly MODULATOR_LAB
+trap 'rm -rf -- "$MODULATOR_LAB"' EXIT
+SANDBOX="$MODULATOR_LAB/repo"
+STATE="$MODULATOR_LAB/state"
+WORK="$MODULATOR_LAB/work"
+mkdir -p "$SANDBOX" "$STATE" "$WORK" || exit 1
+unset "${!PI_MODULATOR_@}" "${!DSH_MODULATOR_@}" "${!OPENCODE_MODULATOR_@}"
+unset MODULATOR_SHADOW DSH_LIVE_ADAPTER OPENCODE_LIVE_ADAPTER
+export PI_MODULATOR_STATE_DIR="$STATE"
 git -C "$SANDBOX" init -q
 git -C "$SANDBOX" config user.email "dev@example.com"
 git -C "$SANDBOX" config user.name "Developer"
 mkdir -p "$SANDBOX/db/migrations"
 printf 'CREATE TABLE items (id INT);\n' > "$SANDBOX/db/migrations/001_init.sql"
 git -C "$SANDBOX" add .
-git -C "$SANDBOX" commit -q -m "Initial commit"
+git -C "$SANDBOX" commit -q -m "Add a sample migration"
 ```
 
-Keep these shell variables set in the same terminal for the remaining sections.
+Run the snippets from `$MODULATOR_ROOT` unless they change directories themselves. Stop if setup fails.
 
 ## 2. Zero-cost offline verification (`$0`)
 
-Run the test suite, zero-API-key demo, Pi install smoke test, and deterministic PostgreSQL 17 offline replay from `$MODULATOR_ROOT`:
+Run the simulated TypeScript demo and [PostgreSQL 17 replay](./replay/pg17-v2-replay.md) without Pi or provider calls. The demo compares active and silent builds. The replay checks that repeated runs produce the same digest.
 
 ```sh
-npm test
 npm run demo
-npm run smoke
 node scripts/pg17-replay.mjs
 ```
 
-- `npm test` runs unit, contract, pack, adapter, replay, distillation, and end-to-end tests with zero network requests.
-- `npm run demo` compares active and silent `build` sessions on a simulated TypeScript workspace without calling Pi or a model provider.
-- `npm run smoke` installs this checkout into a temporary `PI_CODING_AGENT_DIR` and checks that Pi loads `extensions/modulator.ts`, all 8 CLI flags, and all 4 bundled skills without touching your real Pi configuration. Skip `npm run smoke` if `pi` is not installed yet.
-- `node scripts/pg17-replay.mjs` replays the archived PostgreSQL 17 previews against the universal pack and verifies digest determinism (see [`docs/replay/pg17-v2-replay.md`](./replay/pg17-v2-replay.md)).
+If Pi is installed and available on `PATH`, you can also run the repository tests and installation smoke check. Some tests use loopback servers. The smoke check uses a temporary Pi agent directory and checks the extension, eight flags and four skills.
 
-Inspect the trusted built-in vocabulary before writing or reviewing rules (pass `--json` to any of these for structured output):
+```sh
+npm test
+npm run smoke
+```
+
+List the built-in detectors, transforms and facts before writing a rule. Add `--json` to any command for structured output.
 
 ```sh
 node src/cli/modulator.mjs detectors
@@ -60,23 +67,30 @@ node src/cli/modulator.mjs transforms
 node src/cli/modulator.mjs facts
 ```
 
-Inspect resolved rules and adapter capability checks across all three v2 adapters (`pi`, `dsh`, and `opencode`):
+Compare the three adapter profiles. Pi should load the universal and TypeScript packs. The other two adapters should reject unsupported rules. The helper checks the exit code and diagnostic, and prints the output so you can inspect the affected rules. Stop on an unexpected result.
 
 ```sh
-# Pi (7/7 target capabilities): exits 0
+expect_modulator_rejection() {
+  local expected="$1" output status=0
+  shift
+  output="$(node src/cli/modulator.mjs "$@" 2>&1)" || status=$?
+  printf '%s\n' "$output"
+  if [[ $status != 1 || $output != *"$expected"* ]]; then
+    echo "Expected exit 1 with $expected" >&2
+    return 1
+  fi
+}
+
 node src/cli/modulator.mjs explain --adapter pi --stack typescript-node \
   --repo "$SANDBOX" --state-dir "$STATE"
 
-# dsh (4/7 headless capabilities): exits 1 because fresh-self-review requires isolated_review
-node src/cli/modulator.mjs explain --adapter dsh --stack typescript-node \
-  --repo "$SANDBOX" --state-dir "$STATE" || true
-
-# OpenCode (2/7 headless capabilities): exits 1 listing rules requiring change_output, refuse_finish, or isolated_review
-node src/cli/modulator.mjs explain --adapter opencode --stack typescript-node \
-  --repo "$SANDBOX" --state-dir "$STATE" || true
+for adapter in dsh opencode; do
+  expect_modulator_rejection UNSUPPORTED_CAPABILITY explain --adapter "$adapter" \
+    --stack typescript-node --repo "$SANDBOX" --state-dir "$STATE" || break
+done
 ```
 
-Inspect the local storage and model-provider data-flow boundaries:
+Check where records are stored and which data the model provider can receive.
 
 ```sh
 node src/cli/modulator.mjs records data-flow --repo "$SANDBOX" --state-dir "$STATE"
@@ -84,7 +98,7 @@ node src/cli/modulator.mjs records data-flow --repo "$SANDBOX" --state-dir "$STA
 
 ## 3. Authoring and trusting your first `.modulator/` team pack
 
-Scaffold a starter team pack (`.modulator/pack.json` and `.modulator/config.json`) in `$SANDBOX`, stamp its canonical SHA-256 digest after any edits, and validate it against every adapter capability profile:
+Create a starter pack and config in `$SANDBOX/.modulator/`. Stamp the digest and check the pack against each adapter profile.
 
 ```sh
 node src/cli/modulator.mjs rule init --repo "$SANDBOX" --id sandbox-team
@@ -97,37 +111,33 @@ node src/cli/modulator.mjs rule validate "$SANDBOX/.modulator/pack.json" --repo 
 
 The starter rule (`migration-needs-rollback`) uses `do.tell` on `tool_result`, so it requires only `tell` and passes validation for `pi`, `dsh`, and `opencode`.
 
-Team packs fail closed until their SHA-256 digest is explicitly approved for the canonical repository path in the out-of-repo trust store (`$STATE/trust-store.json`):
+A valid, unapproved pack is skipped. Inspect both files before you approve the generated example. The config can select stacks or disable rules independently of pack approval.
 
 ```sh
-# Unapproved pack: exits 1
-node src/cli/modulator.mjs trust check --repo "$SANDBOX" --state-dir "$STATE"
-echo "exit=$?"
+expect_modulator_rejection '[unapproved] sandbox-team' trust check \
+  --repo "$SANDBOX" --state-dir "$STATE"
+cat "$SANDBOX/.modulator/pack.json" "$SANDBOX/.modulator/config.json"
+```
 
-# Inspect $SANDBOX/.modulator/pack.json, then approve by pack ID
+If the example matches what you intend to enable, approve it in the temporary trust store. Verify that the check now succeeds, list the approval and revoke it.
+
+```sh
 node src/cli/modulator.mjs trust approve --pack-id sandbox-team \
   --repo "$SANDBOX" --state-dir "$STATE"
-
-# Approved pack: exits 0
 node src/cli/modulator.mjs trust check --repo "$SANDBOX" --state-dir "$STATE"
-echo "exit=$?"
-
-# List stored approvals for this repository
 node src/cli/modulator.mjs trust list --repo "$SANDBOX" --state-dir "$STATE"
-
-# Revoke approval (subsequent trust check exits 1 again)
 node src/cli/modulator.mjs trust revoke sandbox-team \
   --repo "$SANDBOX" --state-dir "$STATE"
 ```
 
-Any edit to `.modulator/pack.json` changes its canonical digest and requires a fresh `rule digest --write` and `trust approve`. See [`packs/README.md`](../packs/README.md) for pack layering and `.modulator/config.json` details.
+Approval binds the canonical repository path and the pack's SHA-256 digest. After a content change, restamp the digest, validate the pack and review it before approving again. Formatting alone leaves the canonical digest unchanged. See the [pack guide](../packs/README.md).
 
 ## 4. Local distillation (`distill`)
 
 The distillation commands mine recurring failures from local Pi JSONL transcripts or v2 event streams, draft a validated team pack and plain-English review dossier, run a Stage 1 zero-interference silent trial, and compute a lifecycle decision. All commands below run offline at `$0` using the sample v2 session fixture in `test/fixtures/events.session.valid.json`.
 
 ```sh
-# 1. Mine failure clusters (--min-occurrences 1 for the small single-session fixture; default is 2)
+# Use one occurrence for this small fixture. The default is two.
 node src/cli/modulator.mjs distill mine test/fixtures/events.session.valid.json \
   --min-occurrences 1 \
   --out "$WORK/clusters.json"
@@ -145,7 +155,7 @@ node src/cli/modulator.mjs distill draft test/fixtures/events.session.valid.json
 cat "$WORK/review.md"
 ```
 
-Capture the newly drafted rule ID (the last rule added to `$WORK/draft-pack.json`), run the Stage 1 silent trial while exporting observer records and normalized events for checkpoint screening, and compute the Stage 1 lifecycle decision:
+Read the new rule ID from the end of the draft pack. Export the observer records and normalized events together, then inspect the lifecycle decision.
 
 ```sh
 RULE_ID="$(node -e "const p = JSON.parse(require('node:fs').readFileSync(process.argv[1], 'utf8')); console.log(p.rules.at(-1).id)" "$WORK/draft-pack.json")"
@@ -163,7 +173,9 @@ node src/cli/modulator.mjs distill trial \
 node src/cli/modulator.mjs distill decide --silent "$WORK/trial.json"
 ```
 
-On the sample fixture, `distill trial` reports `non_interference: PASS` and `verdict: audit_required` because sampled opportunities have not yet been labeled for false positives, so `distill decide` returns `recommendation: not_enough_runs`. In a real workflow, classify each ID in `audit_sample_ids` in a JSON file (`{ "<record_id>": false }`), rerun `distill trial --labels "$WORK/labels.json"`, and proceed to checkpoint screening only if the silent trial passes. See [`skills/modulator-rule/SKILL.md`](../skills/modulator-rule/SKILL.md) for the full promotion gates.
+The sample produces one recovery within the allowed window and zero misses. Expect `non_interference: PASS`, `verdict: audit_required` and a lifecycle recommendation of `not_enough_runs`. The [dry run](#8-optional-1-turn-checkpoint-screener) uses this sample to check the command wiring only.
+
+For your own data, inspect each entry in `audit_sample_ids` against the recorded event. In `$WORK/labels.json`, map each record ID to `true` for a false positive or `false` for a genuine opportunity. Never fill missing labels with a default. Rerun the complete trial command with the same inputs, adding `--labels "$WORK/labels.json"` and choosing fresh output paths. Only advance after the [silent trial gates](../skills/modulator-rule/SKILL.md#silent-trial) pass. Keep the resulting events and records private.
 
 ## 5. Trying Pi (`7/7` capabilities)
 
@@ -171,14 +183,14 @@ The Pi extension ([`extensions/modulator.ts`](../extensions/modulator.ts)) targe
 
 ### Interactive `chat` mode
 
-Load the extension for one session without modifying your installed Pi packages:
+Launch Pi inside the sandbox with the extension and skills for one session. The team pack is still revoked after Section 3, so expect the trust check to report it as unapproved. Pi can send prompts and tool results to the configured provider.
 
 ```sh
-# From $MODULATOR_ROOT (or pass -e "$MODULATOR_ROOT/extensions/modulator.ts" from $SANDBOX)
-PI_MODULATOR_STATE_DIR="$STATE" pi -e ./extensions/modulator.ts
+(cd "$SANDBOX" && pi --no-session --no-extensions \
+  -e "$MODULATOR_ROOT/extensions/modulator.ts" --skill "$MODULATOR_ROOT/skills")
 ```
 
-Inside the Pi session, inspect and control modulation with `/modulator`:
+Try these commands inside Pi to inspect and control modulation.
 
 ```text
 /modulator status
@@ -191,7 +203,7 @@ Inside the Pi session, inspect and control modulation with `/modulator`:
 /modulator review-on
 ```
 
-To use the bundled rule-authoring skill (`/skill:modulator-rule`), either install the package (`pi install "$MODULATOR_ROOT"`) or load the skills directory alongside the extension for one session (`pi -e "$MODULATOR_ROOT/extensions/modulator.ts" --skill "$MODULATOR_ROOT/skills"`):
+An optional prompt for the bundled rule-authoring skill can incur charges and change files in the sandbox.
 
 ```text
 /skill:modulator-rule "Remind us to check database migrations after edits"
@@ -199,12 +211,12 @@ To use the bundled rule-authoring skill (`/skill:modulator-rule`), either instal
 
 ### Headless `build` mode
 
-Run a single non-interactive build prompt in `$SANDBOX` with the TypeScript stack pack enabled and automatic post-build review disabled (so no extra isolated review session is launched):
+After leaving interactive Pi, try a single build prompt with the TypeScript stack enabled. The example disables automatic review to avoid a second model session.
 
 ```sh
 (cd "$SANDBOX" && \
   PI_MODULATOR_STATE_DIR="$STATE" \
-  pi -p -e "$MODULATOR_ROOT/extensions/modulator.ts" \
+  pi -p --no-session --no-extensions -e "$MODULATOR_ROOT/extensions/modulator.ts" \
     --modulator-role build \
     --modulator-stack typescript-node \
     --modulator-no-review \
@@ -215,46 +227,43 @@ Remove `--modulator-no-review` when you want eligible models to run an isolated 
 
 ## 6. Trying DeepSeek Harness `dsh` (`4/7` capabilities)
 
-The `dsh` Cordis plugin ([`src/adapters/dsh/plugin.mjs`](../src/adapters/dsh/plugin.mjs)) verifies `tell`, `change_output`, `refuse_call`, and `refuse_finish` in headless mode; `change_input`, `isolated_review`, and standalone plugin `cancel_observation` remain `false`. See [`docs/adapters/dsh-adapter.md`](./adapters/dsh-adapter.md) for full details.
+The `dsh` Cordis plugin ([`src/adapters/dsh/plugin.mjs`](../src/adapters/dsh/plugin.mjs)) verifies `tell`, `change_output`, `refuse_call`, and `refuse_finish` in headless mode. `change_input`, `isolated_review`, and standalone plugin `cancel_observation` remain `false`. See [`docs/adapters/dsh-adapter.md`](./adapters/dsh-adapter.md) for full details.
 
-**Verified vs. unverified surfaces:** Headless `dsh --profile headless` with native tools on `@deepseek-ai/dsh@0.3.0-rc.4` is verified. Interactive TUI, Web, SDK, and programmatic tool calling (`tool-registry-ptc`) remain unverified.
+The headless tests used native tools on `@deepseek-ai/dsh@0.3.0-rc.4`. Interactive TUI, Web, SDK and programmatic tool calling (`tool-registry-ptc`) remain unverified.
 
 ### Disposable `@deepseek-ai/dsh@0.3.0-rc.4` install and Cordis patch
 
-Install `@deepseek-ai/dsh@0.3.0-rc.4` outside this checkout so repository dependencies stay empty (note that the preview package declares `engines.node: "^24.22.3 || >=26.13.1"`):
+The preview requires Node.js `^24.22.3 || >=26.13.1`. The install contacts the npm registry and keeps dependencies outside the checkout.
 
 ```sh
-DSH_DIR="$(mktemp -d /tmp/dsh-preview.XXXXXX)"
+DSH_DIR="$MODULATOR_LAB/dsh"
+mkdir -p "$DSH_DIR"
 printf '{"name":"dsh-preview","private":true,"type":"module"}\n' > "$DSH_DIR/package.json"
 npm --prefix "$DSH_DIR" install --ignore-scripts --no-audit --no-fund @deepseek-ai/dsh@0.3.0-rc.4
 DSH_BIN="$DSH_DIR/node_modules/.bin/dsh"
 ```
 
-Create a Cordis patch overlay pointing at this checkout's plugin module:
+For the optional provider example, create a Cordis patch that loads the plugin from this checkout.
 
 ```sh
-cat > "$WORK/modulator-patch.yml" <<EOF
-- insert:
-    - id: pi-modulator
-      name: "$MODULATOR_ROOT/src/adapters/dsh/plugin.mjs"
-EOF
+node -e '
+  const name = process.argv[1]
+  console.log("- insert:\n    - id: pi-modulator\n      name: " + JSON.stringify(name))
+' "$MODULATOR_ROOT/src/adapters/dsh/plugin.mjs" > "$WORK/modulator-patch.yml"
 ```
 
-### Guarantee 2 fail-closed check (`$0`)
+### Verify rejection with a local mock
 
-Running without disabling `fresh-self-review` fails closed before any model request is sent, printing the capability rejection to `stderr` and halting via fail-closed Cordis barriers:
+The following test runs the real binary against a loopback server. With `fresh-self-review` enabled, it checks that the plugin stops the session before a model request. It also exercises the compatible rules. A regular `dsh` prompt uses the configured provider and can cost money if the patch is missing or fails to load.
 
 ```sh
-(cd "$SANDBOX" && \
-  DSH_MODULATOR_ROLE=build \
-  DSH_MODULATOR_MODE=active \
-  DSH_MODULATOR_STATE_DIR="$STATE" \
-  "$DSH_BIN" --profile headless --patch "$WORK/modulator-patch.yml" "Reply with ok.")
+DSH_LIVE_ADAPTER=1 DSH_LIVE_DIR="$DSH_DIR" \
+  node --test --test-name-pattern='live .*local-mock end-to-end' test/dsh-adapter.test.mjs
 ```
 
 ### Headless compatible subset (live provider)
 
-Disable `fresh-self-review` explicitly so the remaining 18 universal rules and optional stack packs activate cleanly (requires a configured provider in `dsh` and can incur charges):
+This command uses your configured provider and can incur charges. It disables `fresh-self-review` so the remaining 18 universal rules and the TypeScript stack can activate.
 
 ```sh
 (cd "$SANDBOX" && \
@@ -266,49 +275,35 @@ Disable `fresh-self-review` explicitly so the remaining 18 universal rules and o
   "$DSH_BIN" --profile headless --patch "$WORK/modulator-patch.yml" "Inspect the repository and summarize its layout.")
 ```
 
-### `$0` local-mock live adapter test
-
-Exercise the real `dsh` binary end-to-end against a local `127.0.0.1` mock OpenAI SSE server with zero paid API calls:
-
-```sh
-DSH_LIVE_ADAPTER=1 DSH_LIVE_DIR="$DSH_DIR" node --test test/dsh-adapter.test.mjs
-```
-
-Omit `DSH_LIVE_DIR` to let the test install a temporary disposable copy of `@deepseek-ai/dsh@0.3.0-rc.4` automatically.
-
 ## 7. Trying OpenCode (`2/7` capabilities)
 
 The OpenCode plugin ([`src/adapters/opencode/plugin.mjs`](../src/adapters/opencode/plugin.mjs)) verifies `tell` (via OpenCode's experimental transform hooks) and `refuse_call` in headless `opencode run`. `change_input`, `change_output`, `refuse_finish`, `isolated_review`, and standalone plugin `cancel_observation` remain `false`. See [`docs/adapters/opencode-adapter.md`](./adapters/opencode-adapter.md) for the rule-by-rule compatibility table.
 
-**Verified vs. unverified surfaces:** Headless `opencode run` (1.18.31) is verified. The interactive TUI (including TUI abort handling) remains unverified.
+Tests covered headless `opencode run` on version `1.18.31`. The interactive TUI and its abort handling remain unverified.
 
 ### Plugin configuration
 
-Add a `file://` plugin entry in `$SANDBOX/opencode.json` pointing to your checkout:
+For the optional provider example, write a plugin URL that works even when the checkout path contains spaces.
 
 ```sh
-cat > "$SANDBOX/opencode.json" <<EOF
-{
-  "plugin": ["file://$MODULATOR_ROOT/src/adapters/opencode/plugin.mjs"]
-}
-EOF
+node -e '
+  const url = require("node:url").pathToFileURL(process.argv[1]).href
+  console.log(JSON.stringify({plugin: [url]}))
+' "$MODULATOR_ROOT/src/adapters/opencode/plugin.mjs" > "$SANDBOX/opencode.json"
 ```
 
-### Guarantee 2 fail-closed barrier check (`$0`)
+### Verify rejection with a local mock
 
-Running without disabling unsupported rules writes `UNSUPPORTED_CAPABILITY` to `stderr`, installs fail-closed barrier hooks, and exits nonzero with zero model requests:
+Run the headless integration tests with a temporary configuration and loopback server. The rejection test verifies a nonzero exit and zero model requests when unsupported rules are enabled. An ordinary `opencode run` can use the configured provider if the plugin fails to load.
 
 ```sh
-(cd "$SANDBOX" && \
-  OPENCODE_MODULATOR_ROLE=build \
-  OPENCODE_MODULATOR_MODE=active \
-  OPENCODE_MODULATOR_STATE_DIR="$STATE" \
-  opencode run "Reply with ok.")
+OPENCODE_LIVE_ADAPTER=1 OPENCODE_BIN="$(command -v opencode)" \
+  node --test --test-name-pattern='Opt-in Live .*Local-Mock' test/opencode-adapter.test.mjs
 ```
 
 ### Headless compatible subset (live provider)
 
-Explicitly disable the 9 universal rules that require `change_output`, `refuse_finish`, or `isolated_review` (requires a configured provider in OpenCode and can incur charges):
+This command uses your configured provider and can incur charges. It disables the nine universal rules that require `change_output`, `refuse_finish` or `isolated_review`.
 
 ```sh
 (cd "$SANDBOX" && \
@@ -321,21 +316,13 @@ Explicitly disable the 9 universal rules that require `change_output`, `refuse_f
 
 If you also enable `OPENCODE_MODULATOR_STACK=typescript-node` or `elixir`, disable `ts-typecheck-before-finish` or `elixir-compile-and-test-before-finish` as well (or replace them in an approved `.modulator/pack.json` with `tool_result` rules using only `do.tell`).
 
-### `$0` local-mock live adapter test
-
-Exercise `opencode run` end-to-end against a local `127.0.0.1` mock OpenAI SSE server with zero paid API calls:
-
-```sh
-OPENCODE_LIVE_ADAPTER=1 OPENCODE_BIN="$(command -v opencode)" node --test test/opencode-adapter.test.mjs
-```
-
 ## 8. Optional 1-turn checkpoint screener
 
 `scripts/screen-checkpoints.mjs` compares a single continuation turn with a candidate rule enabled vs. disabled from the same pre-trigger event prefix.
 
 ### `$0` dry run
 
-Validate the checkpoint extraction and execution plan produced in [Section 4](#4-local-distillation-distill) without invoking any model provider:
+Validate the execution plan for the [sample trial](#4-local-distillation-distill) without invoking a provider.
 
 ```sh
 node scripts/screen-checkpoints.mjs \
@@ -347,42 +334,46 @@ node scripts/screen-checkpoints.mjs \
   --dry-run
 ```
 
-`--include-all-opportunities` is passed here because the sample fixture recovered on its first attempt (`within_window=1`, `miss=0`); on real transcripts, omit it to screen baseline misses only.
+The sample recovered on its first attempt (`within_window=1`, `miss=0`). With `--include-all-opportunities`, expect one checkpoint and two planned calls at zero spend.
 
 ### Optional live OpenAI-compatible run
 
-Live screening sends reconstructed prefixes to the configured endpoint and can incur charges. Capped HTTP runs (`--max-spend-usd`) require both `--input-price-per-1m` and `--output-price-per-1m`:
+**Skip this step for the sample.** Its single recovered opportunity cannot meet the default minimum of five valid checkpoints. For a real study use a candidate that passed an audited silent trial. Select baseline misses by omitting `--include-all-opportunities`. Check the dry run first.
+
+The live runner sends reconstructed conversation prefixes and tool context to the provider and can incur charges. Confirm that you may share the data. Supply a key for that specific endpoint through a credential manager as `SCREEN_API_KEY`. Keep it out of commands and shell history. Set the variables below for your audited rule, approved endpoint, model, input and output rates per million tokens, and authorized dollar limit. The runner estimates spend using those rates. Incorrect rates can understate actual charges.
 
 ```sh
-export OPENAI_API_KEY=...
 node scripts/screen-checkpoints.mjs \
-  --rule-id "$RULE_ID" \
-  --events "$WORK/events.jsonl" \
-  --records "$WORK/records.jsonl" \
-  --rule-file "$WORK/draft-pack.json" \
-  --include-all-opportunities \
+  --rule-id "${AUDITED_RULE_ID:?set the reviewed rule ID}" \
+  --events "${AUDITED_EVENTS:?set the audited events path}" \
+  --records "${AUDITED_RECORDS:?set the matching observer records path}" \
+  --rule-file "${AUDITED_PACK:?set the reviewed pack path}" \
   --runner openai-compat \
-  --base-url "https://api.openai.com/v1" \
-  --model "<provider-model-id>" \
-  --input-price-per-1m 0.50 \
-  --output-price-per-1m 1.50 \
-  --max-spend-usd 0.25 \
+  --api-key-env SCREEN_API_KEY \
+  --base-url "${PROVIDER_URL:?set the approved API base URL}" \
+  --model "${MODEL_ID:?set the provider model ID}" \
+  --input-price-per-1m "${INPUT_RATE:?set the model input rate}" \
+  --output-price-per-1m "${OUTPUT_RATE:?set the model output rate}" \
+  --max-spend-usd "${SPEND_CAP:?set the approved limit}" \
   --out-json "$WORK/screen.json" \
-  --out-md "$WORK/screen.md"
+  --out-md "$WORK/screen.md" \
+  --dry-run
 ```
+
+Remove `--dry-run` and the preceding line continuation only after inspecting the plan. A proposed next action does not establish that a command actually ran.
 
 Pass `--api-key-env <ENV_VAR>` to read credentials from another environment variable, or `--runner pi --model <provider/model>` to screen through Pi. Run `node scripts/screen-checkpoints.mjs --help` for all options.
 
 ## 9. Inspecting local records and cleanup
 
-View the scorecard for local out-of-repo records stored under `$STATE` (populated by live Pi, `dsh`, or OpenCode sessions), or score the silent-trial records generated in Section 4:
+Compare the scorecard for the local store under `$STATE` with the observer records from Section 4.
 
 ```sh
 node src/cli/modulator.mjs scorecard --state-dir "$STATE"
 node src/cli/modulator.mjs scorecard "$WORK/records.jsonl" --markdown
 ```
 
-Export local records explicitly with `--opt-in` (default redaction strips secrets and file excerpts; inspect the output before sharing):
+The temporary store can be empty if you skipped the live sections. Export covers all projects in that store. Default redaction removes file excerpts and masks recognized secret patterns. Inspect the output before sharing. Raw event logs and the trial files under `$WORK` are separate.
 
 ```sh
 node src/cli/modulator.mjs records export \
@@ -392,15 +383,15 @@ node src/cli/modulator.mjs records export \
   --out "$WORK/exported-records.jsonl"
 ```
 
-Remove the disposable directories when finished:
+Save any reports you intend to keep before leaving the Bash shell started in Section 1. Its exit trap removes only the temporary workspace, including the optional `dsh` installation. Host settings, history and caches outside this workspace are unaffected by cleanup.
 
 ```sh
-rm -rf "$SANDBOX" "$STATE" "$WORK" "${DSH_DIR:-}"
+exit
 ```
 
 ## Next steps
 
-- Pack format, precedence, and `.modulator/config.json`: [`packs/README.md`](../packs/README.md)
-- Adapter capability matrix and Guarantee 2 fail-closed rules: [`docs/adapters/README.md`](./adapters/README.md)
-- Evaluation protocol (timing hypothesis and product vs. frontier): [`docs/evaluation/README.md`](./evaluation/README.md) and [`docs/evaluation/timing-and-frontier-protocol.md`](./evaluation/timing-and-frontier-protocol.md)
-- Full CLI and Pi command reference: [`README.md`](../README.md)
+- Review the [pack format, precedence and configuration](../packs/README.md).
+- Check the [adapter capabilities and activation rules](./adapters/README.md).
+- Compare the [evaluation plan](./evaluation/README.md) with the [timing and frontier protocol](./evaluation/timing-and-frontier-protocol.md).
+- See the [CLI and Pi command reference](../README.md).
