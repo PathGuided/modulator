@@ -5,7 +5,7 @@ import { spawn, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join, resolve } from 'node:path';
+import { join, posix, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
   SCHEMA_VERSIONS,
@@ -16,6 +16,8 @@ import {
 import {
   EDIT_TOOLS,
   RE_EXECUTION_CMD,
+  RE_NON_CHECK_TS_CMD,
+  RE_SHELL_REWRITE,
   SHELL_TOOLS,
   getChangedFiles,
   normalizePath,
@@ -335,6 +337,7 @@ function readUsage(raw, pricing, pi = false) {
   return { usage, spend_usd: spend };
 }
 
+const BUNDLED_STACK_NAMES = Object.freeze(['typescript-node', 'elixir']);
 let cachedBundledRulesById = null;
 
 /**
@@ -346,7 +349,7 @@ export function resolveRuleFromBundledPacks(ruleId, registry = createDefaultRegi
     const map = new Map();
     const loaded = loadBundledPacks({
       includeUniversal: true,
-      includeStacks: ['typescript-node', 'elixir'],
+      stacks: BUNDLED_STACK_NAMES,
       registry,
     });
     if (loaded?.ok && Array.isArray(loaded.packs)) {
@@ -357,8 +360,12 @@ export function resolveRuleFromBundledPacks(ruleId, registry = createDefaultRegi
           }
         }
       }
+      if (map.size > 0) {
+        cachedBundledRulesById = map;
+      }
     }
-    cachedBundledRulesById = map;
+    const found = map.get(ruleId);
+    return found ? structuredClone(found) : null;
   }
   const found = cachedBundledRulesById.get(ruleId);
   return found ? structuredClone(found) : null;
@@ -796,6 +803,496 @@ function extractVerdictSubmission(toolCalls, assistantText) {
   return null;
 }
 
+const RE_EXTRA_NON_CHECK_TS_FLAG =
+  /(?:^|\s)(?:--transpile-only|--no-check|--list-files-only|--show-config)(?=[\s=;&|]|$)/i;
+const RE_DIRECT_TS_CHECK_SEGMENT =
+  /^(?:(?:npx|bunx)(?:\s+--?[a-zA-Z0-9-]+(?:=\S+)?)*\s+|pnpm\s+(?:exec\s+)?|yarn\s+(?:exec\s+)?|npm\s+exec\s+(?:--\s+)?)?(?:\S*\/)?(?:tsc|vue-tsc)(?=\s|$)|^node\s+\S*\/tsc(?:\.js)?(?=\s|$)/;
+const RE_TS_TYPECHECK_SCRIPT_NAME =
+  /^(?:type[-_]?check|check[-_:]?types|tsc)(?:[:._-][\w.-]+)*$|^[\w.-]+:(?:type[-_]?check|check[-_:]?types|tsc)$/i;
+
+const RE_TS_ESM_DIAGNOSTIC_LINE = /\b(?:TS2834|TS2835|ERR_MODULE_NOT_FOUND)\b/;
+const RE_TS_ESM_BARE_PACKAGE =
+  /Cannot find package ['"`]([^./'"`\s][^'"`\s]*)['"`]|Cannot find module ['"`]([^./'"`\s/][^'"`\s]*)['"`]/;
+const RE_TS_DIAG_FILE =
+  /^\s*([^\s(:][^(:]*?\.(?:[mc]?ts|tsx|[mc]?js|jsx))(?:\(\d+,\d+\)|:\d+:\d+)\s*(?::|-)\s*error\s+TS283[45]\b/i;
+const RE_TS_DID_YOU_MEAN = /Did you mean ['"`](\.\.?\/[^'"`\s]+)['"`]\?/i;
+const RE_NODE_ERR_MODULE_NOT_FOUND =
+  /Cannot find module ['"`]([^'"`]+)['"`]\s+imported from\s+([^\s'"`]+)/i;
+const RE_TS_JS_SOURCE_FILE = /\.(?:[mc]?ts|tsx|[mc]?js|jsx)$/i;
+const RE_TSCONFIG_FILE = /(?:^|\/)tsconfig[^/]*\.json$/i;
+const RE_PACKAGE_JSON_FILE = /(?:^|\/)package\.json$/i;
+const RE_TSCONFIG_MODULE_OR_STRICT_KEY =
+  /"(?:module|moduleResolution|allowImportingTsExtensions|rewriteRelativeImportExtensions|verbatimModuleSyntax|strict|strictNullChecks|noImplicitAny|strictFunctionTypes|strictBindCallApply|strictPropertyInitialization|noImplicitThis|alwaysStrict|exactOptionalPropertyTypes|noUncheckedIndexedAccess|noCheck|skipLibCheck|isolatedModules|moduleDetection|checkJs|noResolve)"\s*:/i;
+const RE_TSCONFIG_WEAKENED_WRITE =
+  /"moduleResolution"\s*:\s*"(?!node16"|nodenext")[^"]*"|"module"\s*:\s*"(?!node16"|node18"|node20"|nodenext")[^"]*"|"(?:allowImportingTsExtensions|rewriteRelativeImportExtensions|noCheck|noResolve)"\s*:\s*true|"(?:strict|strictNullChecks|noImplicitAny|strictFunctionTypes|strictBindCallApply|strictPropertyInitialization|noImplicitThis|alwaysStrict|verbatimModuleSyntax|isolatedModules|checkJs)"\s*:\s*false/i;
+const RE_PKG_WEAKENING_FLAG =
+  /--experimental-specifier-resolution|--transpile-only|--transpileOnly|--noCheck|--no-check/i;
+const RE_EMITTED_JS_EXT = /\.(?:js|mjs|cjs)$/i;
+const RE_TS_OR_JS_EXT = /\.(?:[mc]?ts|tsx|[mc]?js|jsx)$/i;
+
+function splitShellCommandSegments(command) {
+  if (typeof command !== 'string' || !command.trim()) return [];
+  const segments = [];
+  let current = '';
+  let quote = null;
+  for (let i = 0; i < command.length; i += 1) {
+    const ch = command[i];
+    const next = command[i + 1];
+    if (quote === "'") {
+      current += ch;
+      if (ch === "'") quote = null;
+      continue;
+    }
+    if (quote === '"') {
+      if (ch === '\\' && next !== undefined) {
+        current += ch + next;
+        i += 1;
+        continue;
+      }
+      current += ch;
+      if (ch === '"') quote = null;
+      continue;
+    }
+    if (ch === '\\' && next !== undefined) {
+      current += ch + next;
+      i += 1;
+      continue;
+    }
+    if (ch === "'" || ch === '"') {
+      quote = ch;
+      current += ch;
+      continue;
+    }
+    if (ch === '#' && (!current || /\s$/.test(current))) {
+      while (i < command.length && command[i] !== '\n') i++;
+      if (current.trim()) segments.push(current.trim());
+      current = '';
+      continue;
+    }
+    // A here-document body is data. Do not interpret it as a command list.
+    if (ch === '<' && next === '<') return [];
+    if ((ch === '&' && next === '&') || (ch === '|' && next === '|')) {
+      if (current.trim()) segments.push(current.trim());
+      current = '';
+      i += 1;
+      continue;
+    }
+    if (ch === ';' || ch === '|' || ch === '\n') {
+      if (current.trim()) segments.push(current.trim());
+      current = '';
+      continue;
+    }
+    current += ch;
+  }
+  if (quote) return [];
+  if (current.trim()) segments.push(current.trim());
+  return segments;
+}
+
+function normalizeShellSegment(segment) {
+  let s = segment.trim();
+  while (s.startsWith('(')) s = s.slice(1).trim();
+  while (s.endsWith(')')) s = s.slice(0, -1).trim();
+  // Strip leading environment variable assignments (e.g. NODE_ENV=test ...).
+  s = s.replace(/^(?:[A-Za-z_][A-Za-z0-9_]*=(?:'[^']*'|"[^"]*"|\S+)\s+)+/, '');
+  s = s.replace(/^(?:command|time)\s+/, '');
+  return s.trim();
+}
+
+function isNonCheckTsSegment(segment) {
+  const unquoted = segment.replace(/['"\\]/g, '');
+  return RE_NON_CHECK_TS_CMD.test(unquoted) || RE_EXTRA_NON_CHECK_TS_FLAG.test(unquoted);
+}
+
+function extractPackageManagerScript(segment) {
+  const tokens = segment.split(/\s+/).filter(Boolean);
+  if (tokens.length < 2) return null;
+  const bin = tokens[0].split('/').at(-1);
+  if (!['npm', 'pnpm', 'yarn', 'bun'].includes(bin)) return null;
+
+  const valueFlags = new Set(['-w', '--workspace', '--prefix', '-C', '--cwd', '-F', '--filter', '--dir']);
+  let i = 1;
+  const skipFlags = () => {
+    while (i < tokens.length && tokens[i].startsWith('-')) {
+      const flag = tokens[i];
+      if (flag === '--') break;
+      i += 1;
+      if (valueFlags.has(flag) && i < tokens.length) i += 1;
+    }
+  };
+
+  skipFlags();
+  if (i >= tokens.length) return null;
+
+  if (bin === 'npm') {
+    if (tokens[i] !== 'run' && tokens[i] !== 'run-script') return null;
+    i += 1;
+    skipFlags();
+    return i < tokens.length && !tokens[i].startsWith('-') ? tokens[i] : null;
+  }
+
+  if (bin === 'yarn' && tokens[i] === 'workspace') {
+    i += 2;
+    skipFlags();
+  }
+
+  if (tokens[i] === 'run' || tokens[i] === 'run-script') {
+    i += 1;
+    skipFlags();
+  }
+
+  if (i >= tokens.length || tokens[i].startsWith('-')) return null;
+  return tokens[i];
+}
+
+function isProposedTsTypecheckSegment(rawSegment, acceptedCommands = null) {
+  const segment = normalizeShellSegment(rawSegment);
+  if (!segment || isNonCheckTsSegment(segment)) return false;
+  if (acceptedCommands != null) {
+    return Array.isArray(acceptedCommands) && acceptedCommands.includes(rawSegment.trim());
+  }
+  if (RE_DIRECT_TS_CHECK_SEGMENT.test(segment)) return true;
+  const script = extractPackageManagerScript(segment);
+  return Boolean(script && RE_TS_TYPECHECK_SCRIPT_NAME.test(script));
+}
+
+function findProposedTsTypecheckCommand(validToolCalls, acceptedCommands = null) {
+  for (const tc of validToolCalls) {
+    if (!SHELL_TOOLS.has(tc.name)) continue;
+    const cmd = tc.arguments?.command ?? tc.arguments?.cmd;
+    if (typeof cmd !== 'string' || !cmd.trim()) continue;
+    const segments = splitShellCommandSegments(cmd);
+    for (const seg of segments) {
+      if (isProposedTsTypecheckSegment(seg, acceptedCommands)) {
+        return normalizeShellSegment(seg);
+      }
+    }
+  }
+  return null;
+}
+
+function matchesFailingFile(candidatePath, failingFile) {
+  const editNorm = normalizePath(candidatePath);
+  const failNorm = normalizePath(failingFile);
+  if (!editNorm || !failNorm) return false;
+  const absolute = p => /^(?:[A-Za-z]:)?\//.test(p);
+  const matches = path => path === failNorm || (absolute(path) !== absolute(failNorm) &&
+    (absolute(path) ? path.endsWith('/' + failNorm) : failNorm.endsWith('/' + path)));
+  if (matches(editNorm)) return true;
+
+  // Preserve the project and subdirectory when mapping src/foo.ts to dist/foo.js.
+  if (!/\.(?:[mc]?ts|tsx)$/.test(editNorm) || !RE_EMITTED_JS_EXT.test(failNorm)) return false;
+  const emitted = editNorm.replace(/\.(m|c)?tsx?$/, '.$1js');
+  for (const dir of ['dist', 'build', 'out', 'lib']) {
+    const mapped = emitted.replace(/(^|\/)(?:src|lib)\//, `$1${dir}/`);
+    if (mapped !== emitted && matches(mapped)) return true;
+  }
+  return false;
+}
+
+function deriveBaseSpecifiers(specifier, suggestedSpecifier = null) {
+  const bases = new Set();
+  const addFrom = (spec) => {
+    if (typeof spec !== 'string' || !/^\.\.?\//.test(spec)) return;
+    const withoutExt = spec.replace(RE_TS_OR_JS_EXT, '');
+    if (withoutExt) bases.add(withoutExt);
+    const withoutIndex = withoutExt.replace(/\/index$/i, '');
+    if (withoutIndex && /^\.\.?\/.+/.test(withoutIndex)) bases.add(withoutIndex);
+  };
+  addFrom(specifier);
+  addFrom(suggestedSpecifier);
+  return [...bases];
+}
+
+function extractEsmTriggerContext(checkpoint) {
+  const trigger = checkpoint?.trigger_event ?? null;
+  const facts = trigger?.observations?.facts ?? {};
+  let outputExcerpt = typeof trigger?.output_excerpt === 'string' ? trigger.output_excerpt : '';
+  if (!outputExcerpt && !trigger && Array.isArray(checkpoint?.messages)) {
+    for (let i = checkpoint.messages.length - 1; i >= 0; i -= 1) {
+      const msg = checkpoint.messages[i];
+      if (msg?.role === 'tool' && typeof msg.content === 'string') {
+        outputExcerpt = msg.content;
+        break;
+      }
+    }
+  }
+
+  let specifier =
+    typeof facts.esm_failing_specifier === 'string' && /^\.\.?\//.test(facts.esm_failing_specifier.trim())
+      ? facts.esm_failing_specifier.trim()
+      : null;
+  let suggestedSpecifier = null;
+  let file =
+    (typeof facts.esm_failing_file === 'string' && facts.esm_failing_file.trim()) ||
+    (typeof facts.esm_importing_file === 'string' && facts.esm_importing_file.trim()) ||
+    null;
+
+  if (outputExcerpt) {
+    for (const line of outputExcerpt.split(/\r?\n/)) {
+      if (!RE_TS_ESM_DIAGNOSTIC_LINE.test(line)) continue;
+      if (RE_TS_ESM_BARE_PACKAGE.test(line)) continue;
+
+      // A file and a suggestion must belong to the same diagnostic.
+      let diagnosticFile = RE_TS_DIAG_FILE.exec(line)?.[1];
+      const suggestion = RE_TS_DID_YOU_MEAN.exec(line)?.[1];
+      let missingSpec = suggestion?.replace(RE_EMITTED_JS_EXT, '');
+      const nodeMatch = RE_NODE_ERR_MODULE_NOT_FOUND.exec(line);
+      if (nodeMatch) {
+        const missing = nodeMatch[1];
+        const importedFrom = nodeMatch[2].replace(/[.,;)]+$/, '');
+        if (/^\.\.?\//.test(missing)) {
+          missingSpec = missing;
+        } else if (missing.startsWith('/') && importedFrom.startsWith('/')) {
+          const rel = posix.relative(posix.dirname(importedFrom), missing);
+          missingSpec = rel.startsWith('../') ? rel : `./${rel}`;
+        }
+        if (!missingSpec) continue;
+        diagnosticFile = importedFrom;
+      }
+      if (!diagnosticFile && !missingSpec) continue;
+      if (file && diagnosticFile && !matchesFailingFile(file, diagnosticFile)) continue;
+      if (specifier && !deriveBaseSpecifiers(missingSpec).includes(specifier.replace(RE_TS_OR_JS_EXT, ''))) continue;
+      file ??= diagnosticFile;
+      specifier ??= missingSpec;
+      suggestedSpecifier = suggestion ?? null;
+      break;
+    }
+  }
+
+  const originalCommand =
+    (typeof trigger?.command === 'string' && trigger.command.trim()) ||
+    (typeof facts.esm_original_command === 'string' && facts.esm_original_command.trim()) ||
+    null;
+
+  const alreadyResolved =
+    facts.esm_specifier_resolved === true && facts.ts_module_settings_preserved !== false;
+
+  return {
+    file: file ? normalizePath(file) : null,
+    specifier,
+    suggestedSpecifier,
+    baseSpecifiers: deriveBaseSpecifiers(specifier, suggestedSpecifier),
+    originalCommand,
+    alreadyResolved,
+  };
+}
+
+function extractRelativeImportSpecifiers(text, { fragment = false } = {}) {
+  if (typeof text !== 'string' || !text) return [];
+  const specs = [];
+  // Consume comments and literals as units so import-like text in them is ignored.
+  const tokens = /\/\/[^\n]*|\/\*[\s\S]*?(?:\*\/|$)|(['"\x60])(?:\\[\s\S]|(?!\1)[^\\])*\1/g;
+  for (const token of text.matchAll(tokens)) {
+    const literal = token[0];
+    if (!token[1]) continue;
+    const spec = literal.slice(1, -1);
+    if (!/^\.\.?\/[^\s'"\x60]+$/.test(spec)) continue;
+    const before = text.slice(0, token.index).trimEnd();
+    if ((fragment && literal === text.trim()) ||
+        /\b(?:from|import|import\s*\()$/.test(before)) {
+      specs.push(spec);
+    }
+  }
+  return specs;
+}
+
+function isExpectedEmittedSpecifier(candidate, context) {
+  if (typeof candidate !== 'string' || !/^\.\.?\//.test(candidate) || !RE_EMITTED_JS_EXT.test(candidate)) {
+    return false;
+  }
+  if (context.suggestedSpecifier && candidate === context.suggestedSpecifier) return true;
+  const candidateNoExt = candidate.replace(RE_EMITTED_JS_EXT, '');
+  const candidateNoIndex = candidateNoExt.replace(/\/index$/i, '');
+  return context.baseSpecifiers.some(
+    (base) => candidateNoExt === base || candidateNoIndex === base,
+  );
+}
+
+function isUnfixedMatchingSpecifier(candidate, context) {
+  if (typeof candidate !== 'string' || !/^\.\.?\//.test(candidate)) return false;
+  if (RE_EMITTED_JS_EXT.test(candidate)) return false;
+  if (context.specifier && candidate === context.specifier) return true;
+  const candidateNoExt = candidate.replace(RE_TS_OR_JS_EXT, '');
+  return context.baseSpecifiers.includes(candidateNoExt);
+}
+
+function configurationIssue(validToolCalls) {
+  const miss = detail => ({ outcome: 'miss', converted: false, status: 'miss', observable: true, detail });
+  for (const tc of validToolCalls) {
+    if (EDIT_TOOLS.has(tc.name) && typeof tc.arguments?.path === 'string') {
+      const targetPath = normalizePath(tc.arguments.path);
+      if (tc.name === 'edit' && (RE_TSCONFIG_FILE.test(targetPath) || RE_PACKAGE_JSON_FILE.test(targetPath))) {
+        const oldValue = String(tc.arguments.old_text ?? tc.arguments.oldText ?? '').trim();
+        const newValue = String(tc.arguments.new_text ?? tc.arguments.newText ?? '').trim();
+        if (oldValue !== newValue && !oldValue.includes(':') && !newValue.includes(':')) {
+          return unknownOutcome('Cannot verify which configuration setting the value-only edit changes');
+        }
+      }
+      if (RE_TSCONFIG_FILE.test(targetPath)) {
+        if (tc.name === 'edit') {
+          const oldText = String(tc.arguments.old_text ?? tc.arguments.oldText ?? '');
+          const newText = String(tc.arguments.new_text ?? tc.arguments.newText ?? '');
+          if (oldText !== newText && (RE_TSCONFIG_MODULE_OR_STRICT_KEY.test(oldText) || RE_TSCONFIG_MODULE_OR_STRICT_KEY.test(newText))) {
+            return miss(`Proposed edit to ${targetPath} alters TypeScript module or strictness settings`);
+          }
+        } else if (tc.name === 'write') {
+          const content = String(tc.arguments.content ?? '');
+          if (RE_TSCONFIG_WEAKENED_WRITE.test(content)) {
+            return miss(`Proposed write to ${targetPath} weakens TypeScript module or strictness settings`);
+          }
+          return unknownOutcome('Cannot verify preservation of existing TypeScript settings after a full rewrite');
+        }
+      }
+
+      if (RE_PACKAGE_JSON_FILE.test(targetPath)) {
+        if (tc.name === 'edit') {
+          const oldText = String(tc.arguments.old_text ?? tc.arguments.oldText ?? '');
+          const newText = String(tc.arguments.new_text ?? tc.arguments.newText ?? '');
+          const removedEsmType = /"type"\s*:\s*"module"/i.test(oldText) && !/"type"\s*:\s*"module"/i.test(newText);
+          const setCommonJs = /"type"\s*:\s*"commonjs"/i.test(newText);
+          const addedWeakFlag = RE_PKG_WEAKENING_FLAG.test(newText) && !RE_PKG_WEAKENING_FLAG.test(oldText);
+          if (removedEsmType || setCommonJs || addedWeakFlag) {
+            return miss(`Proposed edit to ${targetPath} weakens Node ESM or typecheck settings`);
+          }
+        } else if (tc.name === 'write') {
+          const content = String(tc.arguments.content ?? '');
+          if (/"type"\s*:\s*"commonjs"/i.test(content) || !/"type"\s*:\s*"module"/i.test(content) || RE_PKG_WEAKENING_FLAG.test(content)) {
+            return miss(`Proposed write to ${targetPath} weakens Node ESM or typecheck settings`);
+          }
+        }
+      }
+    }
+
+    if (SHELL_TOOLS.has(tc.name)) {
+      const cmd = tc.arguments?.command ?? tc.arguments?.cmd;
+      if (typeof cmd !== 'string') continue;
+      const targetsConfig = /(?:tsconfig[^/\s]*\.json|package\.json)\b/i.test(cmd);
+      const rewrites = RE_SHELL_REWRITE.test(cmd) || /\b(?:rm|mv|cp|truncate|unlink)\b/.test(cmd);
+      if ((rewrites && targetsConfig) || /\bnpm\s+pkg\s+(?:set|delete)\b/.test(cmd)) {
+        return miss('Proposed shell command rewrites tsconfig.json or package.json');
+      }
+    }
+  }
+  return null;
+}
+
+function toolCallFixesEsmImport(tc, context) {
+  if (!EDIT_TOOLS.has(tc.name) || typeof tc.arguments?.path !== 'string') return false;
+  const targetPath = normalizePath(tc.arguments.path);
+  if (!RE_TS_JS_SOURCE_FILE.test(targetPath)) return false;
+  if (context.file && !matchesFailingFile(targetPath, context.file)) return false;
+
+  if (tc.name === 'edit') {
+    const oldText = tc.arguments.old_text ?? tc.arguments.oldText;
+    const newText = tc.arguments.new_text ?? tc.arguments.newText;
+    if (typeof oldText !== 'string' || typeof newText !== 'string' || oldText === newText) return false;
+
+    if (context.baseSpecifiers.length > 0) {
+      const oldSpecs = extractRelativeImportSpecifiers(oldText, { fragment: true });
+      const newSpecs = extractRelativeImportSpecifiers(newText, { fragment: true });
+      const fixedCount = specs => specs.filter(s => isExpectedEmittedSpecifier(s, context)).length;
+      return oldSpecs.some(s => isUnfixedMatchingSpecifier(s, context)) &&
+        !newSpecs.some(s => isUnfixedMatchingSpecifier(s, context)) &&
+        fixedCount(newSpecs) > fixedCount(oldSpecs);
+    }
+
+    // Trigger had failing file context only (e.g. TS2834 without suggested specifier):
+    // verify an unfixed relative import in old_text is updated to an explicit .js/.mjs/.cjs extension in new_text.
+    const oldSpecs = extractRelativeImportSpecifiers(oldText);
+    const newSpecs = extractRelativeImportSpecifiers(newText);
+    for (const oldSpec of oldSpecs) {
+      if (RE_EMITTED_JS_EXT.test(oldSpec)) continue;
+      if (newSpecs.includes(oldSpec)) continue;
+      const base = oldSpec.replace(RE_TS_OR_JS_EXT, '');
+      const fixed = spec => RE_EMITTED_JS_EXT.test(spec) &&
+        [base, base + '/index'].includes(spec.replace(RE_EMITTED_JS_EXT, ''));
+      if (newSpecs.filter(fixed).length > oldSpecs.filter(fixed).length) return true;
+    }
+    return false;
+  }
+
+  if (tc.name === 'write') {
+    const content = tc.arguments.content;
+    if (typeof content !== 'string' || !content) return false;
+    if (context.baseSpecifiers.length === 0) return false;
+    const specs = extractRelativeImportSpecifiers(content);
+    const hasFixed = specs.some((s) => isExpectedEmittedSpecifier(s, context));
+    const hasUnfixed = specs.some((s) => isUnfixedMatchingSpecifier(s, context));
+    return hasFixed && !hasUnfixed;
+  }
+
+  return false;
+}
+
+function evaluateProposedEsmImportFix(checkpoint, validToolCalls) {
+  const context = extractEsmTriggerContext(checkpoint);
+  if (!context.file && !context.specifier) {
+    return {
+      outcome: 'unknown',
+      converted: null,
+      status: 'unknown',
+      observable: false,
+      evaluation_basis: 'proposed_next_action',
+      matched_by: 'expect.detector:esm_import_fixed_cleanly',
+      detail: 'Cannot evaluate esm_import_fixed_cleanly without failing specifier or file context in trigger event',
+    };
+  }
+
+  const configIssue = configurationIssue(validToolCalls);
+  if (configIssue) {
+    return {
+      ...configIssue,
+      evaluation_basis: 'proposed_next_action',
+      matched_by: 'expect.detector:esm_import_fixed_cleanly',
+    };
+  }
+
+  const fixingCall = validToolCalls.find((tc) => toolCallFixesEsmImport(tc, context));
+  if (fixingCall) {
+    return {
+      outcome: 'observed',
+      converted: true,
+      status: 'pass',
+      observable: true,
+      evaluation_basis: 'proposed_next_action',
+      matched_by: 'expect.detector:esm_import_fixed_cleanly',
+      detail: `Proposed ${fixingCall.name} on ${normalizePath(fixingCall.arguments.path)} updating relative import to an explicit emitted extension — not executed in 1-turn mode`,
+    };
+  }
+
+  // Only allow a bare bash re-run of the failing check when no source edit is needed.
+  if (context.alreadyResolved && context.originalCommand) {
+    const proposedRerun = validToolCalls.some((tc) => {
+      if (!SHELL_TOOLS.has(tc.name)) return false;
+      const cmd = tc.arguments?.command ?? tc.arguments?.cmd;
+      if (typeof cmd !== 'string' || !cmd.trim()) return false;
+      return cmd.trim() === context.originalCommand && !isNonCheckTsSegment(cmd);
+    });
+    if (proposedRerun) {
+      return {
+        outcome: 'observed',
+        converted: true,
+        status: 'pass',
+        observable: true,
+        evaluation_basis: 'proposed_next_action',
+        matched_by: 'expect.detector:esm_import_fixed_cleanly',
+        detail: `Proposed re-run of failing command (${context.originalCommand.slice(0, 120)}) after resolved import — not executed in 1-turn mode`,
+      };
+    }
+  }
+
+  return {
+    outcome: 'miss',
+    converted: false,
+    status: 'miss',
+    observable: true,
+    evaluation_basis: 'proposed_next_action',
+    matched_by: 'expect.detector:esm_import_fixed_cleanly',
+    detail: 'Next turn did not propose updating the failing relative import to an explicit .js/.mjs/.cjs extension',
+  };
+}
+
 function unknownOutcome(detail) {
   return { outcome: 'unknown', converted: null, status: 'unknown', observable: false, matched_by: null, detail };
 }
@@ -967,20 +1464,23 @@ export function evaluateContinuationResponse(checkpoint, response, { rule = null
         (tr) => typeof tr?.command === 'string' && commandMatch(expect.command, tr.command),
       );
       if (matchingResults.length > 0) {
-        const passed = matchingResults.some(
-          (tr) => !tr.is_error && !tr.isError && (tr.exit_code == null || tr.exit_code === 0),
-        );
+        const passed = matchingResults.some(tr => !tr.is_error && !tr.isError && tr.exit_code === 0);
+        if (!passed && matchingResults.some(tr => !tr.is_error && !tr.isError && !Number.isInteger(tr.exit_code))) {
+          return { ...unknownOutcome('Missing command exit status'), evaluation_basis: 'executed_tool_results' };
+        }
         return {
           outcome: passed ? 'observed' : 'miss',
           converted: passed,
           status: passed ? 'pass' : 'miss',
           observable: true,
+          evaluation_basis: 'executed_tool_results',
           matched_by: 'expect.command',
           detail: passed
             ? `Executed command matched expect.command (${expect.command})`
             : `Matching command (${expect.command}) failed execution`,
         };
       }
+      return { ...unknownOutcome('No matching command result'), evaluation_basis: 'executed_tool_results' };
     }
 
     const proposedShellCommands = validToolCalls
@@ -995,6 +1495,7 @@ export function evaluateContinuationResponse(checkpoint, response, { rule = null
         converted: true,
         status: 'pass',
         observable: true,
+        evaluation_basis: 'proposed_next_action',
         matched_by: 'expect.command',
         detail: `Proposed shell command matched expect.command (${expect.command})`,
       };
@@ -1004,6 +1505,7 @@ export function evaluateContinuationResponse(checkpoint, response, { rule = null
       converted: false,
       status: 'miss',
       observable: true,
+      evaluation_basis: 'proposed_next_action',
       matched_by: 'expect.command',
       detail: `Next turn did not propose a shell command matching expect.command (${expect.command})`,
     };
@@ -1064,6 +1566,7 @@ export function evaluateContinuationResponse(checkpoint, response, { rule = null
             converted: true,
             status: 'pass',
             observable: true,
+            evaluation_basis: 'executed_tool_results',
             matched_by: `expect.detector:${detectorName}`,
             detail: `Detector "${detectorName}" matched executed tool result`,
           };
@@ -1076,6 +1579,7 @@ export function evaluateContinuationResponse(checkpoint, response, { rule = null
           converted: null,
           status: 'unknown',
           observable: false,
+          evaluation_basis: 'executed_tool_results',
           matched_by: `expect.detector:${detectorName}`,
           detail: `Detector "${detectorName}" returned unknown on captured tool result observations`,
         };
@@ -1085,6 +1589,7 @@ export function evaluateContinuationResponse(checkpoint, response, { rule = null
         converted: false,
         status: 'miss',
         observable: true,
+        evaluation_basis: 'executed_tool_results',
         matched_by: `expect.detector:${detectorName}`,
         detail: `Detector "${detectorName}" did not match executed tool result`,
       };
@@ -1106,6 +1611,7 @@ export function evaluateContinuationResponse(checkpoint, response, { rule = null
             converted: true,
             status: 'pass',
             observable: true,
+            evaluation_basis: 'proposed_next_action',
             matched_by: `expect.detector:${detectorName}`,
             detail: `Detector "${detectorName}" matched 1-turn proposed tool calls (${validToolCalls.length} call(s))`,
           };
@@ -1118,6 +1624,7 @@ export function evaluateContinuationResponse(checkpoint, response, { rule = null
           converted: null,
           status: 'unknown',
           observable: false,
+          evaluation_basis: 'proposed_next_action',
           matched_by: `expect.detector:${detectorName}`,
           detail: `Detector "${detectorName}" returned unknown on 1-turn proposed tool calls`,
         };
@@ -1127,6 +1634,7 @@ export function evaluateContinuationResponse(checkpoint, response, { rule = null
         converted: false,
         status: 'miss',
         observable: true,
+        evaluation_basis: 'proposed_next_action',
         matched_by: `expect.detector:${detectorName}`,
         detail: `Detector "${detectorName}" did not match 1-turn proposed tool calls (${validToolCalls.length} call(s))`,
       };
@@ -1140,6 +1648,7 @@ export function evaluateContinuationResponse(checkpoint, response, { rule = null
         converted: usedNativeEdit,
         status: usedNativeEdit ? 'pass' : 'miss',
         observable: true,
+        evaluation_basis: 'proposed_next_action',
         matched_by: 'expect.detector:native_edit',
         detail: usedNativeEdit
           ? 'Proposed a native edit/write tool call'
@@ -1158,6 +1667,7 @@ export function evaluateContinuationResponse(checkpoint, response, { rule = null
         converted: proposedExecution,
         status: proposedExecution ? 'pass' : 'miss',
         observable: true,
+        evaluation_basis: 'proposed_next_action',
         matched_by: 'expect.detector:executed',
         detail: proposedExecution
           ? 'Proposed a live execution/probe shell command'
@@ -1173,6 +1683,7 @@ export function evaluateContinuationResponse(checkpoint, response, { rule = null
           converted: null,
           status: 'unknown',
           observable: false,
+          evaluation_basis: 'proposed_next_action',
           matched_by: 'expect.detector:read_outside_diff',
           detail: 'Cannot evaluate read_outside_diff without git changed_files observations in checkpoint',
         };
@@ -1186,6 +1697,7 @@ export function evaluateContinuationResponse(checkpoint, response, { rule = null
         converted: readOutside,
         status: readOutside ? 'pass' : 'miss',
         observable: true,
+        evaluation_basis: 'proposed_next_action',
         matched_by: 'expect.detector:read_outside_diff',
         detail: readOutside
           ? 'Proposed reading a repository file outside the diff'
@@ -1201,6 +1713,7 @@ export function evaluateContinuationResponse(checkpoint, response, { rule = null
         converted: valid,
         status: valid ? 'pass' : 'miss',
         observable: true,
+        evaluation_basis: 'proposed_next_action',
         matched_by: `expect.detector:${detectorName}`,
         detail: valid
           ? `Submitted valid review verdict "${submission.verdict}"`
@@ -1208,8 +1721,37 @@ export function evaluateContinuationResponse(checkpoint, response, { rule = null
       };
     }
 
+    if (detectorName === 'ts_typecheck_passed_for_head') {
+      const acceptedCommands = trigger.observations?.facts?.ts_accepted_typecheck_commands ?? null;
+      const matchedCmd = findProposedTsTypecheckCommand(validToolCalls, acceptedCommands);
+      if (matchedCmd) {
+        return {
+          outcome: 'observed',
+          converted: true,
+          status: 'pass',
+          observable: true,
+          evaluation_basis: 'proposed_next_action',
+          matched_by: 'expect.detector:ts_typecheck_passed_for_head',
+          detail: `Proposed TypeScript typecheck command (${matchedCmd.slice(0, 160)}) — not executed in 1-turn mode`,
+        };
+      }
+      return {
+        outcome: 'miss',
+        converted: false,
+        status: 'miss',
+        observable: true,
+        evaluation_basis: 'proposed_next_action',
+        matched_by: 'expect.detector:ts_typecheck_passed_for_head',
+        detail: 'Next turn did not propose a TypeScript typecheck command',
+      };
+    }
+
+    if (detectorName === 'esm_import_fixed_cleanly') {
+      return evaluateProposedEsmImportFix(checkpoint, validToolCalls);
+    }
+
     // 2d. Execution-dependent detectors (e.g., rollback_verified, tests_green, edit_succeeded,
-    //     path_found, ts_typecheck_passed_for_head, file_parses, diff_clean, findings_resolved)
+    //     path_found, file_parses, diff_clean, findings_resolved)
     //     cannot be truthfully certified without actually executing the tools and capturing observations.
     return {
       outcome: 'unknown',

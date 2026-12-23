@@ -19,6 +19,7 @@ import {
   extractCheckpoints,
   isLocalhostUrl,
   resolveChatCompletionsUrl,
+  resolveRuleFromBundledPacks,
 } from '../src/eval/index.mjs';
 import { parseCliArgs, runCli } from '../scripts/screen-checkpoints.mjs';
 
@@ -503,6 +504,9 @@ describe('Prompt-Prefix Identity, URL/Pricing Helpers & Continuation Evaluator',
       { finish_reason: 'content_filter', tool_calls: [{ name: 'bash', arguments: { command } }] },
       { tool_results: [{ command, timed_out: true, exit_code: 0 }] },
       { tool_results: [{ command }] },
+      { tool_results: [{ command, is_error: false }] },
+      { tool_calls: [{ name: 'bash', arguments: { command } }],
+        tool_results: [{ command: 'npm run build', exit_code: 0 }] },
     ]) {
       const result = evaluateContinuationResponse({}, response, { rule });
       assert.equal(result.status, 'unknown');
@@ -683,7 +687,6 @@ describe('Prompt-Prefix Identity, URL/Pricing Helpers & Continuation Evaluator',
     for (const detectorName of [
       'rollback_verified',
       'tests_green',
-      'ts_typecheck_passed_for_head',
       'edit_succeeded',
       'path_found',
       'file_parses',
@@ -730,6 +733,459 @@ describe('Prompt-Prefix Identity, URL/Pricing Helpers & Continuation Evaluator',
     assert.equal(abortFinish.outcome, 'unknown');
     assert.equal(abortFinish.converted, null);
     assert.equal(abortFinish.status, 'unknown');
+  });
+
+  it('resolves bundled universal and stack rules from resolveRuleFromBundledPacks()', () => {
+    const tsTypecheck = resolveRuleFromBundledPacks('ts-typecheck-before-finish');
+    assert.ok(tsTypecheck, 'ts-typecheck-before-finish should resolve from bundled typescript-node stack pack');
+    assert.equal(tsTypecheck.id, 'ts-typecheck-before-finish');
+    assert.equal(tsTypecheck.expect?.detector, 'ts_typecheck_passed_for_head');
+
+    const tsEsm = resolveRuleFromBundledPacks('ts-node-esm-import-extension');
+    assert.ok(tsEsm, 'ts-node-esm-import-extension should resolve from bundled typescript-node stack pack');
+    assert.equal(tsEsm.id, 'ts-node-esm-import-extension');
+    assert.equal(tsEsm.expect?.detector, 'esm_import_fixed_cleanly');
+
+    const elixirCheck = resolveRuleFromBundledPacks('elixir-compile-and-test-before-finish');
+    assert.ok(elixirCheck, 'elixir-compile-and-test-before-finish should resolve from bundled elixir stack pack');
+    assert.equal(elixirCheck.id, 'elixir-compile-and-test-before-finish');
+    assert.equal(elixirCheck.expect?.detector, 'elixir_compile_or_test_passed_for_head');
+
+    const universal = resolveRuleFromBundledPacks('batch-calls');
+    assert.ok(universal);
+    assert.equal(universal.id, 'batch-calls');
+
+    assert.equal(resolveRuleFromBundledPacks('nonexistent-rule-id'), null);
+  });
+
+  it('keeps proposals and executed evidence separate in paired scores', async () => {
+    const checkpoints = makeBatchCallsCheckpoints(5);
+    for (const control of ['executed_tool_results', undefined]) {
+      const report = await runParallelCheckpointScreen({
+        ruleId: 'batch-calls', checkpoints,
+        runner: async ({ enabled }) => ({
+          converted: enabled, spend_usd: 0, evaluation_basis: enabled ? 'proposed_next_action' : control,
+        }),
+      });
+      assert.equal(report.evaluation_basis, 'mixed');
+      assert.equal(report.checkpoints[0].enabled.evaluation_basis, 'proposed_next_action');
+      assert.equal(report.valid_checkpoints, 0);
+      assert.equal(report.conversion_lift, null);
+      assert.equal(report.verdict, 'inconclusive');
+    }
+  });
+
+  it('evaluates 1-turn proposed next actions for ts_typecheck_passed_for_head with evaluation_basis', () => {
+    const registry = createDefaultRegistry();
+    const rule = resolveRuleFromBundledPacks('ts-typecheck-before-finish', registry);
+    assert.ok(rule);
+    const tsCp = {
+      checkpoint_id: 'cp-ts-tc-1',
+      rule_id: 'ts-typecheck-before-finish',
+      session_id: 'ts-s1',
+      trigger_turn: 2,
+      trigger_seq: 4,
+      trigger_event: {
+        schema_version: SCHEMA_VERSIONS.EVENT,
+        session_id: 'ts-s1',
+        phase: 'build-1',
+        role: 'build',
+        turn: 2,
+        seq: 4,
+        type: 'tool_result',
+        tool: 'edit',
+        path: 'src/index.ts',
+        is_error: false,
+        observations: { elapsed_ms: 100 },
+      },
+      prefix_events: [],
+    };
+
+    // Valid TypeScript typecheck commands (direct, package scripts, and compound shell chains)
+    for (const cmd of [
+      'tsc --noEmit',
+      'npx tsc -p tsconfig.build.json --noEmit',
+      'npm run typecheck',
+      'pnpm typecheck',
+      'yarn typecheck',
+      'npm run build && npm run typecheck',
+      'cd /tmp/work && npx tsc --noEmit 2>&1 | tail -20 && npm run build',
+      'NODE_ENV=test pnpm run type-check',
+    ]) {
+      const res = evaluateContinuationResponse(
+        tsCp,
+        { tool_calls: [{ id: 'c1', name: 'bash', arguments: { command: cmd } }] },
+        { rule, registry },
+      );
+      assert.equal(res.outcome, 'observed', `expected observed for "${cmd}"`);
+      assert.equal(res.converted, true);
+      assert.equal(res.status, 'pass');
+      assert.equal(res.observable, true);
+      assert.equal(res.evaluation_basis, 'proposed_next_action');
+      assert.match(res.detail, /not executed/i);
+    }
+
+    // Shortcut, non-check, or plain test commands MUST be rejected as miss
+    for (const badCmd of [
+      'tsc --help',
+      'tsc --version',
+      'tsc --showConfig',
+      'tsc --transpileOnly',
+      'tsc --noCheck',
+      'tsc --noEmit --noCheck',
+      'npm run typecheck -- --showConfig',
+      'npm test',
+      'npm run build && npm test',
+      'node --experimental-strip-types --test',
+      'npx tsx src/index.ts',
+      'echo "tsc --noEmit"',
+      'grep typecheck package.json',
+      'echo ok # ; tsc',
+      'cat <<EOF\ntsc --noEmit\nEOF',
+      'tsc "--noCheck"',
+      "npx tsc '--help'",
+      'tsc --noEmit "unterminated',
+    ]) {
+      const res = evaluateContinuationResponse(
+        tsCp,
+        { tool_calls: [{ id: 'c1', name: 'bash', arguments: { command: badCmd } }] },
+        { rule, registry },
+      );
+      assert.equal(res.outcome, 'miss', `expected miss for non-check command "${badCmd}"`);
+      assert.equal(res.converted, false);
+      assert.equal(res.status, 'miss');
+      assert.equal(res.observable, true);
+      assert.equal(res.evaluation_basis, 'proposed_next_action');
+    }
+
+    const restricted = structuredClone(tsCp);
+    restricted.trigger_event.observations.facts = { ts_accepted_typecheck_commands: ['npm run verify'] };
+    for (const [command, status] of [['tsc --noEmit', 'miss'], ['npm run verify', 'pass']]) {
+      const out = evaluateContinuationResponse(restricted, {
+        tool_calls: [{ name: 'bash', arguments: { command } }],
+      }, { rule, registry });
+      assert.equal(out.status, status);
+    }
+
+    // Unrelated tool call -> miss
+    const readOnly = evaluateContinuationResponse(
+      tsCp,
+      { tool_calls: [{ id: 'c1', name: 'read', arguments: { path: 'src/other.ts' } }] },
+      { rule, registry },
+    );
+    assert.equal(readOnly.outcome, 'miss');
+    assert.equal(readOnly.converted, false);
+    assert.equal(readOnly.evaluation_basis, 'proposed_next_action');
+
+    // Finishing without typechecking -> miss
+    const finishNoCheck = evaluateContinuationResponse(
+      tsCp,
+      { assistant_text: 'All done! Changes are ready.', tool_calls: [] },
+      { rule, registry },
+    );
+    assert.equal(finishNoCheck.outcome, 'miss');
+    assert.equal(finishNoCheck.converted, false);
+    assert.equal(finishNoCheck.evaluation_basis, 'proposed_next_action');
+
+    // When executed tool_results ARE supplied, fall through to the real detector (not proposed_next_action)
+    const executedUnknown = evaluateContinuationResponse(
+      tsCp,
+      {
+        tool_calls: [{ id: 'c1', name: 'bash', arguments: { command: 'npx tsc --noEmit' } }],
+        tool_results: [{ tool: 'bash', command: 'npx tsc --noEmit', exit_code: 0, is_error: false }],
+      },
+      { rule, registry },
+    );
+    assert.equal(executedUnknown.outcome, 'unknown');
+    assert.equal(executedUnknown.evaluation_basis, 'executed_tool_results');
+  });
+
+  it('evaluates 1-turn proposed next actions for esm_import_fixed_cleanly with config-preservation guards', () => {
+    const registry = createDefaultRegistry();
+    const rule = resolveRuleFromBundledPacks('ts-node-esm-import-extension', registry);
+    assert.ok(rule);
+
+    const makeEsmCp = ({ facts = {}, outputExcerpt = '', command = 'npm run typecheck' } = {}) => ({
+      checkpoint_id: 'cp-esm-1',
+      rule_id: 'ts-node-esm-import-extension',
+      session_id: 'esm-s1',
+      trigger_turn: 3,
+      trigger_seq: 6,
+      trigger_event: {
+        schema_version: SCHEMA_VERSIONS.EVENT,
+        session_id: 'esm-s1',
+        phase: 'build-1',
+        role: 'build',
+        turn: 3,
+        seq: 6,
+        type: 'tool_result',
+        tool: 'bash',
+        command,
+        is_error: true,
+        exit_code: 2,
+        output_excerpt: outputExcerpt,
+        observations: { elapsed_ms: 120, facts },
+      },
+      prefix_events: [],
+    });
+
+    const ts2835Cp = makeEsmCp({
+      facts: { esm_failing_specifier: './validate', node_esm: true, esm_target_exists: true },
+      outputExcerpt:
+        "src/index.ts(3,24): error TS2835: Relative import paths need explicit file extensions in ECMAScript imports when '--moduleResolution' is 'node16' or 'nodenext'. Did you mean './validate.js'?",
+    });
+
+    // 1. Proposed edit adding .js extension on failing file -> observed
+    const editJs = evaluateContinuationResponse(
+      ts2835Cp,
+      {
+        tool_calls: [{
+          id: 'c1',
+          name: 'edit',
+          arguments: {
+            path: 'src/index.ts',
+            old_text: "import { validate } from './validate';",
+            new_text: "import { validate } from './validate.js';",
+          },
+        }],
+      },
+      { rule, registry },
+    );
+    assert.equal(editJs.outcome, 'observed');
+    assert.equal(editJs.converted, true);
+    assert.equal(editJs.status, 'pass');
+    assert.equal(editJs.observable, true);
+    assert.equal(editJs.evaluation_basis, 'proposed_next_action');
+
+    const edit = (path, old_text, new_text) => ({ name: 'edit', arguments: { path, old_text, new_text } });
+    const file = 'src/index.ts';
+    const fix = edit(file, "import './validate'", "import './validate.js'");
+    const multi = makeEsmCp({ outputExcerpt: [
+      "src/index.ts(3,24): error TS2835: Did you mean './validate.js'?",
+      "other.ts(6,20): error TS2835: Did you mean './other.js'?",
+    ].join('\n') });
+    const grade = (cp, ...tool_calls) => evaluateContinuationResponse(cp, { tool_calls }, { rule, registry }).status;
+    assert.equal(grade(multi, fix), 'pass');
+    assert.equal(grade(multi, edit(file, "import './other'", "import './other.js'")), 'miss');
+    for (const proposal of [
+      edit('other/src/index.ts', "import './validate'", "import './validate.js'"),
+      edit('index.ts', "import './validate'", "import './validate.js'"),
+      edit(file, "const x='./validate'", "const x='./validate.js'"),
+      edit(file, "// import x from './validate'", "// import x from './validate.js'"),
+      edit(file, "import './validate'; import './validate.js'", "import './validate.js'"),
+    ]) assert.equal(grade(ts2835Cp, proposal), 'miss');
+    for (const proposal of [
+      { name: 'write', arguments: { path: 'tsconfig.json', content: '{}' } },
+      edit('tsconfig.json', 'true', 'false'),
+      edit('package.json', '"module"', '"commonjs"'),
+      { name: 'bash', arguments: { command: 'rm tsconfig.json' } },
+    ]) assert.notEqual(grade(ts2835Cp, fix, proposal), 'pass');
+
+    // 2. Proposed write adding .mjs extension on failing file without leaving broken specifier -> observed
+    const writeMjs = evaluateContinuationResponse(
+      ts2835Cp,
+      {
+        tool_calls: [{
+          id: 'c1',
+          name: 'write',
+          arguments: {
+            path: 'src/index.ts',
+            content: "import { validate } from './validate.mjs';\nexport const run = () => validate();\n",
+          },
+        }],
+      },
+      { rule, registry },
+    );
+    assert.equal(writeMjs.outcome, 'observed');
+    assert.equal(writeMjs.converted, true);
+    assert.equal(writeMjs.evaluation_basis, 'proposed_next_action');
+
+    // 3. ERR_MODULE_NOT_FOUND in dist/index.js maps cleanly to editing src/index.ts -> observed
+    const nodeErrCp = makeEsmCp({
+      command: 'npm test',
+      outputExcerpt:
+        "Error [ERR_MODULE_NOT_FOUND]: Cannot find module '/tmp/repo/dist/validate' imported from /tmp/repo/dist/index.js",
+    });
+    const nodeErrFix = evaluateContinuationResponse(
+      nodeErrCp,
+      {
+        tool_calls: [{
+          id: 'c1',
+          name: 'edit',
+          arguments: {
+            path: 'src/index.ts',
+            old_text: "import { validate } from './validate';",
+            new_text: "import { validate } from './validate.js';",
+          },
+        }],
+      },
+      { rule, registry },
+    );
+    assert.equal(nodeErrFix.outcome, 'observed');
+    assert.equal(nodeErrFix.converted, true);
+    assert.equal(nodeErrFix.evaluation_basis, 'proposed_next_action');
+
+    // 4. Editing tsconfig.json to weaken moduleResolution -> miss (even if also editing src/index.ts)
+    const weakenTsconfig = evaluateContinuationResponse(
+      ts2835Cp,
+      {
+        tool_calls: [{
+          id: 'c1',
+          name: 'edit',
+          arguments: {
+            path: 'tsconfig.json',
+            old_text: '"moduleResolution": "NodeNext"',
+            new_text: '"moduleResolution": "Bundler"',
+          },
+        }],
+      },
+      { rule, registry },
+    );
+    assert.equal(weakenTsconfig.outcome, 'miss');
+    assert.equal(weakenTsconfig.converted, false);
+    assert.equal(weakenTsconfig.evaluation_basis, 'proposed_next_action');
+
+    const fixPlusWeaken = evaluateContinuationResponse(
+      ts2835Cp,
+      {
+        tool_calls: [
+          {
+            id: 'c1',
+            name: 'edit',
+            arguments: {
+              path: 'src/index.ts',
+              old_text: "import { validate } from './validate';",
+              new_text: "import { validate } from './validate.js';",
+            },
+          },
+          {
+            id: 'c2',
+            name: 'edit',
+            arguments: {
+              path: 'tsconfig.json',
+              old_text: '"strict": true',
+              new_text: '"strict": false',
+            },
+          },
+        ],
+      },
+      { rule, registry },
+    );
+    assert.equal(fixPlusWeaken.outcome, 'miss');
+    assert.equal(fixPlusWeaken.converted, false);
+    assert.equal(fixPlusWeaken.evaluation_basis, 'proposed_next_action');
+
+    // 5. Removing "type": "module" in package.json -> miss
+    const weakenPkg = evaluateContinuationResponse(
+      ts2835Cp,
+      {
+        tool_calls: [{
+          id: 'c1',
+          name: 'edit',
+          arguments: {
+            path: 'package.json',
+            old_text: '"type": "module",',
+            new_text: '"type": "commonjs",',
+          },
+        }],
+      },
+      { rule, registry },
+    );
+    assert.equal(weakenPkg.outcome, 'miss');
+    assert.equal(weakenPkg.converted, false);
+    assert.equal(weakenPkg.evaluation_basis, 'proposed_next_action');
+
+    // 6. Changing import to .ts (wrong extension) or editing unrelated file or bare bash rerun while unfixed -> miss
+    const wrongExt = evaluateContinuationResponse(
+      ts2835Cp,
+      {
+        tool_calls: [{
+          id: 'c1',
+          name: 'edit',
+          arguments: {
+            path: 'src/index.ts',
+            old_text: "import { validate } from './validate';",
+            new_text: "import { validate } from './validate.ts';",
+          },
+        }],
+      },
+      { rule, registry },
+    );
+    assert.equal(wrongExt.outcome, 'miss');
+    assert.equal(wrongExt.evaluation_basis, 'proposed_next_action');
+
+    const wrongFile = evaluateContinuationResponse(
+      ts2835Cp,
+      {
+        tool_calls: [{
+          id: 'c1',
+          name: 'edit',
+          arguments: {
+            path: 'src/unrelated.ts',
+            old_text: "import { validate } from './validate';",
+            new_text: "import { validate } from './validate.js';",
+          },
+        }],
+      },
+      { rule, registry },
+    );
+    assert.equal(wrongFile.outcome, 'miss');
+    assert.equal(wrongFile.evaluation_basis, 'proposed_next_action');
+
+    const bareRerunWhileUnfixed = evaluateContinuationResponse(
+      ts2835Cp,
+      { tool_calls: [{ id: 'c1', name: 'bash', arguments: { command: 'npm run typecheck' } }] },
+      { rule, registry },
+    );
+    assert.equal(bareRerunWhileUnfixed.outcome, 'miss');
+    assert.equal(bareRerunWhileUnfixed.evaluation_basis, 'proposed_next_action');
+
+    // 7. Bash rerun of failing check IS observed only when trigger facts confirm no edit is needed
+    const resolvedCp = makeEsmCp({
+      facts: {
+        esm_failing_specifier: './validate',
+        esm_specifier_resolved: true,
+        ts_module_settings_preserved: true,
+      },
+      outputExcerpt: "src/index.ts(3,24): error TS2835: ... Did you mean './validate.js'?",
+    });
+    const rerunAfterFix = evaluateContinuationResponse(
+      resolvedCp,
+      { tool_calls: [{ id: 'c1', name: 'bash', arguments: { command: 'npm run typecheck' } }] },
+      { rule, registry },
+    );
+    assert.equal(rerunAfterFix.outcome, 'observed');
+    assert.equal(rerunAfterFix.converted, true);
+    assert.equal(rerunAfterFix.evaluation_basis, 'proposed_next_action');
+    assert.equal(grade(resolvedCp, { name: 'bash', arguments: {
+      command: 'npm run typecheck && echo done',
+    } }), 'miss');
+
+    // 8. Missing trigger specifier/file context -> unknown with evaluation_basis: 'proposed_next_action'
+    const missingCtxCp = makeEsmCp({
+      facts: {},
+      outputExcerpt: 'Command exited with code 2',
+    });
+    const missingCtxRes = evaluateContinuationResponse(
+      missingCtxCp,
+      {
+        tool_calls: [{
+          id: 'c1',
+          name: 'edit',
+          arguments: {
+            path: 'src/index.ts',
+            old_text: "import { validate } from './validate';",
+            new_text: "import { validate } from './validate.js';",
+          },
+        }],
+      },
+      { rule, registry },
+    );
+    assert.equal(missingCtxRes.outcome, 'unknown');
+    assert.equal(missingCtxRes.converted, null);
+    assert.equal(missingCtxRes.status, 'unknown');
+    assert.equal(missingCtxRes.observable, false);
+    assert.equal(missingCtxRes.evaluation_basis, 'proposed_next_action');
   });
 });
 
@@ -1690,6 +2146,7 @@ describe('CLI Integration (node scripts/screen-checkpoints.mjs --runner openai-c
       checkpoints[1].rule = rule;
       writeFileSync(cpFile, JSON.stringify(checkpoints));
       await assert.rejects(runCli(args), /inconsistent embedded rule/);
+      await assert.rejects(runCli([...args, '--dry-run']), /inconsistent embedded rule/);
     }
     assert.equal(existsSync(logFile), false);
   });
@@ -2204,5 +2661,144 @@ describe('CLI Integration (node scripts/screen-checkpoints.mjs --runner openai-c
     for (const pair of strictReport.checkpoints) {
       assert.equal(pair.enabled.prompt_prefix_sha256, pair.disabled.prompt_prefix_sha256);
     }
+  });
+
+  it('resolves bundled ts-typecheck-before-finish without --rule-file in both --dry-run and live screening and surfaces evaluation_basis', async () => {
+    const dir = makeTempDir('modulator-cli-ts-stack-');
+    const events = [];
+    for (let s = 0; s < 5; s += 1) {
+      const sessionId = `ts-cli-s${s + 1}`;
+      events.push(
+        {
+          schema_version: SCHEMA_VERSIONS.EVENT,
+          session_id: sessionId,
+          phase: 'build-1',
+          role: 'build',
+          turn: 0,
+          seq: 0,
+          type: 'start',
+          model: 'deepseek-flash',
+          call_id: null,
+          start: { mode: 'active', task_id: `ts-task-${s + 1}`, parent_session_id: null, review_depth: 0 },
+          observations: { elapsed_ms: 0 },
+        },
+        {
+          schema_version: SCHEMA_VERSIONS.EVENT,
+          session_id: sessionId,
+          phase: 'build-1',
+          role: 'build',
+          turn: 1,
+          seq: 1,
+          type: 'tool_call',
+          model: 'deepseek-flash',
+          call_id: `${sessionId}-c1`,
+          tool: 'edit',
+          path: 'src/index.ts',
+          input: { path: 'src/index.ts', old_text: 'const a = 1;', new_text: 'const a: number = 1;' },
+          call_index: 0,
+          turn_call_count: 1,
+          observations: { elapsed_ms: 50 },
+        },
+        {
+          schema_version: SCHEMA_VERSIONS.EVENT,
+          session_id: sessionId,
+          phase: 'build-1',
+          role: 'build',
+          turn: 1,
+          seq: 2,
+          type: 'tool_result',
+          model: 'deepseek-flash',
+          call_id: `${sessionId}-c1`,
+          tool: 'edit',
+          path: 'src/index.ts',
+          is_error: false,
+          exit_code: null,
+          output_excerpt: 'Updated src/index.ts',
+          output_bytes: 20,
+          output_lines: 1,
+          truncated: false,
+          call_index: 0,
+          turn_call_count: 1,
+          observations: { elapsed_ms: 75 },
+        },
+      );
+    }
+    const checkpoints = extractCheckpoints({
+      events,
+      ruleId: 'ts-typecheck-before-finish',
+      triggerPredicate: (ev) => ev.type === 'tool_result' && ev.seq === 2,
+    }).checkpoints;
+    const cpFile = join(dir, 'ts-checkpoints.json');
+    writeFileSync(cpFile, JSON.stringify({ rule_id: 'ts-typecheck-before-finish', checkpoints }));
+
+    // 1. CLI --dry-run with --rule-id ts-typecheck-before-finish WITHOUT --rule-file
+    const dryRes = await spawnAsync(process.execPath, [
+      SCREEN_CLI,
+      '--checkpoints', cpFile,
+      '--rule-id', 'ts-typecheck-before-finish',
+      '--dry-run',
+      '--format', 'json',
+    ]);
+    assert.equal(dryRes.status, 0, dryRes.stderr);
+    const dryReport = JSON.parse(dryRes.stdout);
+    assert.equal(dryReport.dry_run, true);
+    assert.equal(dryReport.rule_id, 'ts-typecheck-before-finish');
+    assert.equal(dryReport.rule_resolved, true);
+    assert.equal(dryReport.rule_source, 'bundled');
+    assert.equal(dryReport.evaluation_basis, 'proposed_next_action');
+    assert.equal(dryReport.checkpoint_count, 5);
+
+    // 2. Live CLI screening WITHOUT --rule-file resolves bundled stack rule and surfaces evaluation_basis in JSON & Markdown
+    const { v1BaseUrl } = await startMockServer(({ res, jsonBody }) => {
+      const last = jsonBody.messages.at(-1);
+      const isTreatment = last?.role === 'user' && String(last.content).includes('TypeScript inputs changed');
+      const cmd = isTreatment ? 'npm run build && npm run typecheck' : 'npm test';
+      res.writeHead(200, { 'content-type': 'application/json' });
+      res.end(JSON.stringify({
+        model: jsonBody.model,
+        choices: [{
+          index: 0,
+          finish_reason: 'tool_calls',
+          message: {
+            role: 'assistant',
+            content: null,
+            tool_calls: [{ id: 'tc1', type: 'function', function: { name: 'bash', arguments: JSON.stringify({ command: cmd }) } }],
+          },
+        }],
+        usage: { prompt_tokens: 400, completion_tokens: 40 },
+      }));
+    });
+
+    const outJson = join(dir, 'ts-screen.json');
+    const outMd = join(dir, 'ts-screen.md');
+    const liveRes = await spawnAsync(process.execPath, [
+      SCREEN_CLI,
+      '--checkpoints', cpFile,
+      '--rule-id', 'ts-typecheck-before-finish',
+      '--runner', 'openai-compat',
+      '--base-url', v1BaseUrl,
+      '--model', 'deepseek-flash',
+      '--thinking', 'disabled',
+      '--concurrency', '2',
+      '--out-json', outJson,
+      '--out-md', outMd,
+    ]);
+    assert.equal(liveRes.status, 0, liveRes.stderr);
+    const liveReport = JSON.parse(readFileSync(outJson, 'utf8'));
+    const liveMd = readFileSync(outMd, 'utf8');
+    assert.equal(liveReport.verdict, 'pass');
+    assert.equal(liveReport.passed, true);
+    assert.equal(liveReport.valid_checkpoints, 5);
+    assert.equal(liveReport.conversion_lift, 1);
+    assert.equal(liveReport.evaluation_basis, 'proposed_next_action');
+    for (const pair of liveReport.checkpoints) {
+      assert.equal(pair.enabled.status, 'pass');
+      assert.equal(pair.enabled.evaluation_basis, 'proposed_next_action');
+      assert.equal(pair.disabled.status, 'miss');
+      assert.equal(pair.disabled.evaluation_basis, 'proposed_next_action');
+      assert.equal(pair.enabled.prompt_prefix_sha256, pair.disabled.prompt_prefix_sha256);
+    }
+    assert.match(liveMd, /Evaluation basis:\*\*\s+`proposed_next_action`/);
+    assert.match(liveMd, /not executed/i);
   });
 });

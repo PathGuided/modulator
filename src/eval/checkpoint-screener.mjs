@@ -255,6 +255,7 @@ export async function screenRuleCheckpoints({
   const rng = createSeededRng(config.seed ?? 20260401);
 
   const perCheckpoint = [];
+  const bases = new Set();
   let validCount = 0;
   let erroredCount = 0;
   let newToolErrors = 0;
@@ -320,8 +321,12 @@ export async function screenRuleCheckpoints({
         disabledSpend += spend;
       }
 
+      const basis = ['proposed_next_action', 'executed_tool_results'].includes(continuation?.evaluation_basis)
+        ? continuation.evaluation_basis : null;
+      bases.add(basis);
       outcomes[arm] = {
         ...evaluated,
+        ...(basis ? { evaluation_basis: basis } : {}),
         ...(continuation?.prompt_prefix_sha256 != null ? { prompt_prefix_sha256: continuation.prompt_prefix_sha256 } : {}),
         tool_errors: toolErrors,
         spend_usd: spend,
@@ -331,12 +336,14 @@ export async function screenRuleCheckpoints({
 
     const complete = Object.values(outcomes).every(outcome => ['pass', 'miss'].includes(outcome.status));
     const samePrompt = outcomes.enabled.prompt_prefix_sha256 === outcomes.disabled.prompt_prefix_sha256;
-    if (complete && !samePrompt) {
+    const sameBasis = outcomes.enabled.evaluation_basis === outcomes.disabled.evaluation_basis;
+    if (complete && (!samePrompt || !sameBasis)) {
       for (const outcome of Object.values(outcomes)) {
-        Object.assign(outcome, { status: 'error', converted: false, detail: 'Continuation prompt prefixes differ' });
+        const detail = samePrompt ? 'Continuation evaluation bases differ' : 'Continuation prompt prefixes differ';
+        Object.assign(outcome, { status: 'error', converted: false, detail });
       }
     }
-    const validPair = complete && samePrompt;
+    const validPair = complete && samePrompt && sameBasis;
 
     if (validPair) {
       validCount += 1;
@@ -376,7 +383,11 @@ export async function screenRuleCheckpoints({
   let passed = false;
   let reason;
 
-  if (validCount < minCheckpoints) {
+  const evaluationBasis = bases.size > 1 ? 'mixed' : [...bases][0];
+  if (evaluationBasis === 'mixed') {
+    verdict = 'inconclusive';
+    reason = 'All arms must measure the same behavior to compare conversion rates';
+  } else if (validCount < minCheckpoints) {
     verdict = 'inconclusive';
     passed = false;
     reason = `Only ${validCount} valid checkpoint(s) evaluated (minimum ${minCheckpoints} required for screening)`;
@@ -405,6 +416,7 @@ export async function screenRuleCheckpoints({
   return {
     rule_id: ruleId,
     checkpoint_count: checkpoints.length,
+    ...(evaluationBasis ? { evaluation_basis: evaluationBasis } : {}),
     valid_checkpoints: validCount,
     errored_checkpoints: erroredCount,
     new_tool_errors: newToolErrors,
