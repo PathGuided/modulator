@@ -115,6 +115,63 @@ The replay command accepts a v2 event trace, Pi JSONL transcript or PostgreSQL 1
 node src/cli/modulator.mjs replay docs/pg17-sysver/index.html --run vanilla-1 --verify-determinism --scorecard
 ```
 
+### Author and validate rule packs
+
+List the built-in detectors, transformations, and `{fact}` template placeholders before drafting rules. Pass `--json` to any of these commands for structured output.
+
+```sh
+node src/cli/modulator.mjs detectors --json
+node src/cli/modulator.mjs transforms --json
+node src/cli/modulator.mjs facts --json
+```
+
+Scaffold a starter team pack, stamp its canonical SHA-256 digest after editing, and validate it against the schema, trusted registry, privilege boundary, generalizability lint, digest, and optional repository-level collisions (`--repo`). `rule init` creates `.modulator/pack.json` and `.modulator/config.json` (if absent) and refuses to overwrite an existing pack unless `--force` is passed.
+
+```sh
+node src/cli/modulator.mjs rule init --repo . --id my-team
+node src/cli/modulator.mjs rule digest .modulator/pack.json --write
+node src/cli/modulator.mjs rule validate .modulator/pack.json --repo .
+```
+
+### Distill and evaluate candidate rules locally
+
+Keep transcripts, labels and outputs in a fresh private directory outside the repository. Set `WORK` to that directory and `SESSION` to a local Pi JSONL transcript or v2 event stream. Run the examples from the Pi Modulator checkout. Set `REPO` to the target repository.
+
+```sh
+node src/cli/modulator.mjs distill mine "$SESSION" --min-occurrences 2 --out "$WORK/clusters.json"
+```
+
+Inspect the clusters and set `CLUSTER` to a selected index or key. Review the generated pack and dossier. Drafting is deterministic by default. Use `--model-runner` only with a reviewed ESM callback.
+
+```sh
+node src/cli/modulator.mjs distill draft "$SESSION" --cluster "$CLUSTER" --repo "$REPO" \
+  --pack-out "$WORK/pack.json" --dossier-out "$WORK/review.md"
+```
+
+Set `RULE_ID` to the ID printed by the draft command. Set `EVENTS` to the development event stream or Pi transcript to replay. The first pass records opportunities and checks whether silencing the candidate left baseline decisions unchanged.
+
+```sh
+node src/cli/modulator.mjs distill trial --rule "$WORK/pack.json" --rule-id "$RULE_ID" \
+  --events "$EVENTS" --repo "$REPO" --out "$WORK/trial.json"
+```
+
+If the verdict is `audit_required`, review the triggers in `audit_sample_ids`. Save a JSON object in `$WORK/labels.json` mapping each sampled ID to `true` for a false positive or `false` for a valid opportunity. Rerun with these labels to export the normalized events and observer records.
+
+```sh
+node src/cli/modulator.mjs distill trial --rule "$WORK/pack.json" --rule-id "$RULE_ID" \
+  --events "$EVENTS" --repo "$REPO" --labels "$WORK/labels.json" --out "$WORK/silent.json" \
+  --records-out "$WORK/records.jsonl" --events-out "$WORK/normalized-events.jsonl"
+```
+
+Only advance a passing candidate. Follow the [measurement guide](skills/modulator-rule/SKILL.md#5-measure-before-activation) to create `screen.json` and `paired.json`. For private paired runs, pass `--candidate-pack "$WORK/pack.json"` and `--candidate-digest "$CANDIDATE_DIGEST"` to `scripts/ab.mjs run` using the digest you reviewed. Live runs may incur charges.
+
+```sh
+node src/cli/modulator.mjs distill decide --silent "$WORK/silent.json" \
+  --screen "$WORK/screen.json" --paired "$WORK/paired.json" --json
+```
+
+The decision can be `keep`, `revise`, `drop` or `not_enough_runs`. For an earlier decision, supply the available silent report and omit unavailable stages. Paired evidence requires a screen for the same rule.
+
 ### Manage pack approvals
 
 `trust check` exits with status 1 for an unapproved pack. After reviewing the rules, replace `my-team` with the pack ID from that check. Omitting the target approves **all discovered team packs**. Set `--repo` to the target checkout if it differs from the current directory.
@@ -191,26 +248,26 @@ Invoke the bundled skills explicitly (`disable-model-invocation: true`). In this
 /skill:modulator-rule   "Remind us to check database migrations after edits"
 ```
 
-- `/skill:modulator-spec <goal> [--out path/to/spec.md]` inspects the repository in parallel batches and writes `spec.md` (default `.modulator/specs/<slug>/spec.md`) with the four sections parsed by `src/spec-parser.mjs`: `## Overview & Scope`, `## Shared Contracts`, `## Requirements`, and `## Acceptance & Verification`.
-- `/skill:modulator-build [path/to/spec.md]` switches to the `build` role, attaches `spec.md`, and enables `modulator_artifact` and `modulator_complete_build`.
-- `/skill:modulator-review [path/to/spec.md] [git-range]` switches to the `review` role, attaches `spec.md`, and enables `modulator_artifact` and `modulator_complete_review`.
-- [`/skill:modulator-rule [goal or transcript]`](skills/modulator-rule/SKILL.md) guides private rule drafting, validation and evaluation before you approve a repository pack.
+- [`/skill:modulator-spec <goal> [--out path/to/spec.md]`](skills/modulator-spec/SKILL.md) inspects the repository in parallel batches and writes `spec.md` (default `.modulator/specs/<slug>/spec.md`) with the four sections parsed by `src/spec-parser.mjs`: `## Overview & Scope`, `## Shared Contracts`, `## Requirements`, and `## Acceptance & Verification`.
+- [`/skill:modulator-build [path/to/spec.md]`](skills/modulator-build/SKILL.md) switches to the `build` role, attaches `spec.md`, and enables `modulator_artifact` and `modulator_complete_build`.
+- [`/skill:modulator-review [path/to/spec.md] [git-range]`](skills/modulator-review/SKILL.md) switches to the `review` role, attaches `spec.md`, and enables `modulator_artifact` and `modulator_complete_review`.
+- [`/skill:modulator-rule [goal or transcript]`](skills/modulator-rule/SKILL.md) guides drafting, validating, auditing silent trials, checkpoint screening, paired evaluation, and trust approval of private `.modulator/pack.json` rules without editing Pi Modulator source.
 
 ## Local Distillation, Measurement & Adapter Compatibility
 
 ### Draft a team rule locally
 
-Use the [distillation tools](src/distill/index.mjs) to find recurring failures in local v2 records or Pi transcripts (`mineTranscriptFiles`). `draftRule` can produce a candidate deterministically or with a model you supply. Check it for task-specific details with `lintRuleGeneralizability` and inspect the changes with `buildReviewDossier`. Use `runSilentTrial` and `decideRuleLifecycle` to decide whether to keep, revise or retire the rule.
+Use `/skill:modulator-rule` or the [`pi-modulator` authoring and distillation commands](#distill-and-evaluate-candidate-rules-locally) to mine recurring failures, draft a candidate rule and review dossier, run an audited silent trial, and compute a lifecycle decision. The same workflow is exposed programmatically in [`src/distill/index.mjs`](src/distill/index.mjs) (`mineTranscriptFiles`, `draftRule`, `lintRuleGeneralizability`, `buildReviewDossier`, `runSilentTrial`, `decideRuleLifecycle`).
 
 ### Screen a rule on one turn
 
-`scripts/screen-checkpoints.mjs` compares one continuation turn with the rule enabled and disabled. A dry run validates saved checkpoints without calling a provider.
+`scripts/screen-checkpoints.mjs` compares one continuation turn with the rule enabled and disabled from the same pre-trigger prefix. A dry run validates saved checkpoints or paired `distill trial` exports without calling a provider.
 
 ```sh
 node scripts/screen-checkpoints.mjs --checkpoints ./checkpoints.json --dry-run
 ```
 
-To extract checkpoints from recorded events and interventions, supply a runner module. The runner can incur charges. It must enforce the spend allowance in `input.maxSpendUsd` before spending and return `spend_usd`.
+Live runs accept built-in `--runner pi` or `--runner openai-compat`, or a custom `--runner-module` or `--runner-cmd`, and can incur model charges. `--max-spend-usd` reserves spend before dispatch; custom runners must enforce `input.maxSpendUsd` before spending and return `spend_usd`.
 
 ```sh
 node scripts/screen-checkpoints.mjs \
@@ -234,9 +291,11 @@ The [evaluation protocol](docs/evaluation/README.md) separates two studies. One 
 
 ### Adapter support
 
-Pi is the only shipping integration. If an enabled rule needs a capability the adapter lacks, activation fails. The [capability matrix](docs/adapters/README.md) covers messages, input and output changes, call and finish refusals, isolated review and cancellation.
+Pi is the only shipping integration. If an enabled rule needs a capability the adapter lacks, activation fails closed rather than downgrading a refusal to advice. The [capability matrix](docs/adapters/README.md) tracks seven flags: `tell`, `change_input`, `change_output`, `refuse_call`, `refuse_finish`, `isolated_review`, and `cancel_observation`.
 
-The [OpenCode investigation](docs/adapters/opencode-spike.md) and [headless probe results](docs/adapters/opencode-probe-results.md) support only `tell` through experimental hooks and `refuse_call` in parent and task sessions. The TUI remains unverified.
+- **Pi:** Ships in [`extensions/modulator.ts`](extensions/modulator.ts) with the [Pi adapter](src/adapters/pi/index.mjs).
+- **OpenCode 1.18.31 (headless):** The [feasibility review](docs/adapters/opencode-spike.md) and [headless probe results](docs/adapters/opencode-probe-results.md) verified `tell` (via experimental hooks) and `refuse_call` in parent and `task` sessions. Standalone plugin `cancel_observation` failed, the other flags remain unsupported or unverified, and the TUI is unverified. Shipping an adapter is deferred.
+- **DeepSeek Harness (`dsh` 0.3.0-rc.4, headless):** The [feasibility review](docs/adapters/dsh-spike.md) and [headless probe results](docs/adapters/dsh-probe-results.md) verified `tell`, `change_output`, `refuse_call` (parent and `subagent` sessions), `refuse_finish`, and byte-identical silent mode in native headless runs. Standalone plugin `cancel_observation` failed (`SIGINT` and `SIGTERM` emit identical `aborted/disposed` events and `SIGTERM` exits `0`), `change_input` and `isolated_review` remain `false`, and TUI, Web, SDK, and PTC modes are unverified. Full parity is unsupported and shipping an adapter is deferred.
 
 ## Archived v0.1 Profiles (Compatibility Mode)
 
@@ -318,7 +377,7 @@ npm run ab -- bundle ./modulator-ab --out ./modulator-ab/proof-bundle.zip
 
 The harness enables `grep`, `find`, and `ls` across every arm by default (`--tools +grep,+find,+ls`; pass `--tools default` to keep each arm's defaults). With `--review-repair`, each build gets a fresh review and, when needed, a repair pass under one combined `--timeout-min` budget (`--review-repair-arms` limits extra stages to a subset for ablations). Use `--interleave` and `--seed` for counterbalanced, reproducible ordering.
 
-A timeout or failed stage fails the run even when the checker passes (`graderPassed` preserves the checker result). Development summaries exclude infrastructure errors from pass rates while keeping all attempts in spend, token, and elapsed-time totals. See [`docs/evaluation/README.md`](docs/evaluation/README.md) for official Step 5 scoring, blinding, and isolation controls.
+A timeout or failed stage fails the run even when the checker passes (`graderPassed` preserves the checker result). Development summaries exclude infrastructure errors from pass rates while keeping all attempts in spend, token, and elapsed-time totals. For v2 comparisons, `scripts/ab.mjs` also supports product-vs-frontier (`p0-stock`..`p3-frontier`), guidance-timing (`t0-none`..`t4-yoked-reminder`), and single-rule (`rule-enabled`, `rule-disabled`, `rule-silent`) arms, plus `blind-export`, `blind-import`, and `analyze`. See [`docs/evaluation/README.md`](docs/evaluation/README.md) for study scoring, blinding, and isolation controls.
 
 `visualize` renders a self-contained `report.html`. `bundle` packages the report, summary, results, check reports, logs, patches, and event streams (skipping working trees). **Review the ZIP before sharing it:** logs, prompts, and patches can contain private data and the A/B harness does no redaction. Run `node scripts/ab.mjs --help` for all options.
 
