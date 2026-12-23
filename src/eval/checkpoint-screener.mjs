@@ -5,6 +5,7 @@
 
 import { createHash } from 'node:crypto';
 import { validateEvent } from '../contracts/index.mjs';
+import { latestRecords } from './records.mjs';
 import { createSeededRng, roundTo } from './stats.mjs';
 
 function canonicalJson(value) {
@@ -25,8 +26,9 @@ function sha256Canonical(value) {
  * Extract pre-trigger checkpoint specs from recorded v2 session events.
  *
  * Trigger points can be identified via:
- *  - `records` matching `ruleId` (linked by `session_id` + `opportunity.seq`), OR
+ *  - baseline misses for `ruleId` in `records` (set config.includeAllOpportunities for all matches), OR
  *  - a `triggerPredicate(event, prefixEvents)` callback.
+ * The prefix stops immediately before trigger_event. Replay that event once per arm.
  *
  * @param {object} params
  * @param {import('../contracts/types.mjs').ModulatorEvent[]} params.events
@@ -82,8 +84,9 @@ export function extractCheckpoints({
   // Index record matches if records were provided.
   const matchedKeys = new Map();
   if (Array.isArray(records)) {
-    for (const rec of records) {
+    for (const rec of latestRecords(records)) {
       if (rec?.opportunity?.rule_id !== ruleId) continue;
+      if (!config.includeAllOpportunities && rec.response?.status !== 'miss') continue;
       const key = `${rec.session_id}#${rec.opportunity.seq}`;
       if (!matchedKeys.has(key)) {
         matchedKeys.set(key, rec);
@@ -98,12 +101,13 @@ export function extractCheckpoints({
 
   for (const sessionId of [...bySession.keys()].sort()) {
     const sessEvents = bySession.get(sessionId);
-    const startEv = sessEvents.find((e) => e.type === 'start');
-    const taskId = startEv?.start?.task_id ?? null;
-    const model = startEv?.model ?? sessEvents.find((e) => e.model)?.model ?? 'unknown-model';
+    let taskId = null;
+    let model = 'unknown-model';
 
     for (let i = 0; i < sessEvents.length; i += 1) {
       const ev = sessEvents[i];
+      if (ev.type === 'start') taskId = ev.start?.task_id ?? null;
+      if (ev.model) model = ev.model;
       const key = `${sessionId}#${ev.seq}`;
       const matchedRec = matchedKeys.get(key) ?? null;
 
@@ -111,7 +115,7 @@ export function extractCheckpoints({
       if (matchedRec) {
         isTrigger = true;
       } else if (typeof triggerPredicate === 'function') {
-        const prefixView = sessEvents.slice(0, i + 1);
+        const prefixView = sessEvents.slice(0, i);
         isTrigger = Boolean(triggerPredicate(ev, prefixView));
       }
 
@@ -122,15 +126,17 @@ export function extractCheckpoints({
       }
       seenKeys.add(key);
 
-      const prefixEvents = structuredClone(sessEvents.slice(0, i + 1));
-      const redacted = prefixEvents.some((e) => e.redacted === true) || matchedRec?.trace?.redacted === true;
+      const prefixEvents = structuredClone(sessEvents.slice(0, i));
+      const redacted = ev.redacted === true || prefixEvents.some((e) => e.redacted === true) ||
+        matchedRec?.trace?.redacted === true;
       if (redacted && !includeRedacted) {
         skippedRedacted += 1;
         continue;
       }
 
       const incomplete =
-        prefixEvents.some((e) => Boolean(e.incomplete_reason || e.truncated || e.cancelled || e.timed_out)) ||
+        [...prefixEvents, ev].some((e) => e.incomplete_reason || e.truncated || e.cancelled ||
+          e.timed_out || e.observations?.missing_observations?.length) ||
         matchedRec?.trace?.incomplete === true;
 
       const prefixSha = sha256Canonical(prefixEvents);
@@ -158,6 +164,7 @@ export function extractCheckpoints({
 
   return {
     rule_id: ruleId,
+    selection: triggerPredicate ? 'custom' : config.includeAllOpportunities ? 'all' : 'baseline_misses',
     checkpoints,
     skipped_redacted: skippedRedacted,
     skipped_duplicate: skippedDuplicate,
@@ -184,10 +191,13 @@ function resolveBehaviorResult(continuation, checkpoint, arm, enabled, evaluateB
       return { status: out ? 'pass' : 'miss', converted: out, detail: null };
     }
     if (out && typeof out === 'object') {
-      const converted = Boolean(out.converted);
+      const converted = out.converted;
       const status = out.status ?? (converted ? 'pass' : 'miss');
       if (status === 'unknown' || status === 'error') {
         return { status, converted: false, detail: out.detail ?? null };
+      }
+      if (typeof converted !== 'boolean' || status !== (converted ? 'pass' : 'miss')) {
+        return { status: 'error', converted: false, detail: 'Invalid conversion outcome' };
       }
       return { status, converted, detail: out.detail ?? null };
     }
@@ -208,6 +218,8 @@ function resolveBehaviorResult(continuation, checkpoint, arm, enabled, evaluateB
 /**
  * Run a cheap 1-turn checkpoint-fork screen comparing `ruleId` enabled vs disabled
  * from identical saved pre-trigger prefixes.
+ * The runner reports new errors via tool_errors (count) or tool_error (boolean).
+ * Omission means no tool errors. Report unknown outcomes as errors or timeouts.
  *
  * @param {object} params
  * @param {string} params.ruleId
@@ -238,13 +250,14 @@ export async function screenRuleCheckpoints({
     : 5;
   const minConversionLift = typeof config.minConversionLift === 'number' && Number.isFinite(config.minConversionLift)
     ? config.minConversionLift
-    : 0.10;
+    : 0.20;
   const randomizeOrder = config.randomizeOrder === true;
   const rng = createSeededRng(config.seed ?? 20260401);
 
   const perCheckpoint = [];
   let validCount = 0;
   let erroredCount = 0;
+  let newToolErrors = 0;
   let enabledConversions = 0;
   let disabledConversions = 0;
   let gained = 0;
@@ -291,7 +304,11 @@ export async function screenRuleCheckpoints({
         continuation = { error: err instanceof Error ? err.message : String(err) };
       }
 
-      const evaluated = resolveBehaviorResult(continuation, cp, arm, enabled, evaluateBehavior);
+      const evaluated = resolveBehaviorResult(continuation, structuredClone(cp), arm, enabled, evaluateBehavior);
+      const toolErrors = continuation?.tool_errors ?? (continuation?.tool_error ? 1 : 0);
+      if (!Number.isSafeInteger(toolErrors) || toolErrors < 0) {
+        throw new TypeError('screenRuleCheckpoints: tool_errors must be a nonnegative integer');
+      }
       const spend = typeof continuation?.spend_usd === 'number' && Number.isFinite(continuation.spend_usd) && continuation.spend_usd >= 0
         ? continuation.spend_usd
         : null;
@@ -305,6 +322,7 @@ export async function screenRuleCheckpoints({
 
       outcomes[arm] = {
         ...evaluated,
+        tool_errors: toolErrors,
         spend_usd: spend,
         elapsed_ms: typeof continuation?.elapsed_ms === 'number' ? continuation.elapsed_ms : null,
       };
@@ -316,6 +334,7 @@ export async function screenRuleCheckpoints({
 
     if (validPair) {
       validCount += 1;
+      newToolErrors += Math.max(0, outcomes.enabled.tool_errors - outcomes.disabled.tool_errors);
       const eConv = outcomes.enabled.converted;
       const dConv = outcomes.disabled.converted;
       if (eConv) enabledConversions += 1;
@@ -344,10 +363,8 @@ export async function screenRuleCheckpoints({
 
   const enabledRate = validCount > 0 ? roundTo(enabledConversions / validCount, 6) : null;
   const disabledRate = validCount > 0 ? roundTo(disabledConversions / validCount, 6) : null;
-  const conversionLift = enabledRate != null && disabledRate != null
-    ? roundTo(enabledRate - disabledRate, 6)
-    : null;
   const netConversions = gained - lost;
+  const conversionLift = validCount > 0 ? roundTo(netConversions / validCount, 6) : null;
 
   let verdict;
   let passed = false;
@@ -357,7 +374,13 @@ export async function screenRuleCheckpoints({
     verdict = 'inconclusive';
     passed = false;
     reason = `Only ${validCount} valid checkpoint(s) evaluated (minimum ${minCheckpoints} required for screening)`;
-  } else if (conversionLift >= minConversionLift && netConversions > 0) {
+  } else if (erroredCount > 0) {
+    verdict = 'inconclusive';
+    reason = `${erroredCount} checkpoint(s) lack paired outcomes`;
+  } else if (newToolErrors > 0) {
+    verdict = 'fail';
+    reason = `Enabling the rule introduced ${newToolErrors} new tool error(s)`;
+  } else if (netConversions / validCount >= minConversionLift && netConversions > 0) {
     verdict = 'pass';
     passed = true;
     reason = `Next-turn behavioral conversion improved by +${(conversionLift * 100).toFixed(1)} pp (${gained} gained, ${lost} lost; threshold >= +${(minConversionLift * 100).toFixed(1)} pp)`;
@@ -378,6 +401,7 @@ export async function screenRuleCheckpoints({
     checkpoint_count: checkpoints.length,
     valid_checkpoints: validCount,
     errored_checkpoints: erroredCount,
+    new_tool_errors: newToolErrors,
     enabled_conversions: enabledConversions,
     disabled_conversions: disabledConversions,
     enabled_rate: enabledRate,

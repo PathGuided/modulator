@@ -15,6 +15,7 @@ import {
   extractAbReportData,
   importPg17Report,
   importPg17ReportFile,
+  importPg17Run,
   importPiJsonl,
   replayTrace,
   verifyReplayDeterminism,
@@ -55,6 +56,29 @@ function makeEngineFactory() {
 }
 
 describe('Offline Deterministic Replay Engine (src/replay/replay-engine.mjs)', () => {
+  it('rejects a populated engine before prior records can enter another replay', () => {
+    const engine = makeEngineFactory()();
+    const events = loadJsonFixture('events.session.valid.json');
+    replayTrace({ events, engine });
+    assert.throws(() => replayTrace({ events: [], engine }), /fresh engine/);
+  });
+
+  it('withdraws a pass when a later observation in the session is missing', () => {
+    const events = loadJsonFixture('events.session.valid.json').slice(0, 3);
+    const [record] = loadJsonFixture('records.valid.json');
+    const engine = createStubEngine();
+    engine.evaluate = (ev) => ({ records: ev.seq === record.opportunity.seq ? [record] : [] });
+    events.push({
+      schema_version: SCHEMA_VERSIONS.EVENT, session_id: record.session_id,
+      phase: record.phase, role: record.role, seq: 3, turn: 2, type: 'finish',
+      finish_status: 'accepted', observations: { missing_observations: ['test_runs'] },
+    });
+    const [replayed] = replayTrace({ engine, events }).records;
+    assert.ok(replayed.trace.incomplete_reasons.includes('missing_observations'));
+    assert.equal(replayed.response.status, 'unknown');
+    assert.equal(replayed.response.cleared_finish_gate, false);
+  });
+
   it('replays valid session events deterministically through createStubEngine without side effects', () => {
     const events = loadJsonFixture('events.session.valid.json');
     const originalCopy = structuredClone(events);
@@ -305,6 +329,76 @@ describe('Offline Deterministic Replay Engine (src/replay/replay-engine.mjs)', (
 });
 
 describe('PG17 & Pi JSONL Trace Importer (src/replay/pg17-importer.mjs)', () => {
+  const message = (message) => ({ type: 'message_end', message });
+  const calls = (...ids) => message({
+    role: 'assistant', stopReason: 'toolUse',
+    content: ids.map((id, i) => ({ type: 'toolCall', id, name: 'read', arguments: { path: `file-${i}` } })),
+  });
+  const result = (toolCallId) => message({ role: 'toolResult', toolName: 'read', toolCallId });
+
+  it('keeps mismatched or ambiguous results separate from pending calls', () => {
+    const imported = importPiJsonl([calls('first'), result('other')]);
+    const unmatched = imported.events.at(-1);
+    assert.equal(unmatched.call_id, 'other');
+    assert.equal(unmatched.path, undefined);
+    const { trace } = replayTrace({ events: imported.events, engine: makeEngineFactory()() });
+    assert.equal(trace.unclosed_tool_calls[0].call_id, 'first');
+    assert.ok(trace.replay_gaps.some((gap) => gap.reason === 'missing_tool_call'));
+    assert.equal(importPiJsonl([calls('a', 'b'), result()]).metadata.unclosed_tool_calls, 2);
+    assert.equal(importPiJsonl([calls('a'), result()]).events.at(-1).call_id, 'a');
+
+    const prefix = 'x'.repeat(128);
+    const a = prefix + 'a';
+    const b = prefix + 'b';
+    const reversed = importPiJsonl([calls(a, b), result(b), result(a)]);
+    const results = reversed.events.filter((e) => e.type === 'tool_result');
+    assert.deepEqual(results.map((e) => e.path), ['file-1', 'file-0']);
+    assert.notEqual(results[0].call_id, results[1].call_id);
+    assert.equal(reversed.metadata.unclosed_tool_calls, 0);
+  });
+
+  it('requires a confirmed Pi finish and keeps it in the phase that completed', () => {
+    for (const input of [[], [calls('open')], [calls('read'), result('read')]]) {
+      const run = importPiJsonl(input);
+      assert.ok(run.events.at(-1).incomplete_reason);
+      assert.ok(!run.events.some((e) => e.finish_status === 'accepted'));
+    }
+    const failed = importPiJsonl([message({ role: 'assistant', stopReason: 'error' })]);
+    assert.equal(failed.events.at(-1).finish_status, 'cancelled');
+    const end = { type: 'turn_end' };
+    const completion = [
+      message({ role: 'assistant', stopReason: 'toolUse',
+        content: [{ type: 'toolCall', id: 'done', name: 'modulator_complete_build' }] }),
+      message({ role: 'toolResult', toolCallId: 'done', toolName: 'modulator_complete_build', details: { ok: true } }),
+      end,
+    ];
+    const finish = importPiJsonl(completion).events.at(-1);
+    assert.equal(finish.finish_status, 'accepted');
+    assert.equal(finish.phase, 'build-1');
+    assert.equal(finish.turn, 1);
+    const reviewed = importPiJsonl([...completion, message({ role: 'assistant', stopReason: 'stop' }), end]);
+    assert.equal(reviewed.events.at(-1).phase, 'review-1');
+    assert.equal(reviewed.events.at(-1).turn, 2);
+    assert.equal(reviewed.events.at(-1).finish_kind, 'reply');
+  });
+
+  it('distinguishes missing usage from reported zeros and adds sub-cent costs before rounding', () => {
+    const assistant = (usage) => message({ role: 'assistant', stopReason: 'stop', usage });
+    const known = assistant({ input: 5, cacheRead: 0, cost: { total: 0.0000004 } });
+    const unknown = assistant({ input: 2 });
+    const mixed = importPiJsonl([known, unknown]).events.at(-1).usage;
+    assert.equal(mixed.spend_usd, null);
+    assert.equal(mixed.cache_read_tokens, null);
+    assert.equal(mixed.input_tokens, 7);
+    const complete = importPiJsonl([known, known]).metadata.usage;
+    assert.equal(complete.spend_usd, 0.0000008);
+    assert.equal(complete.cache_read_tokens, 0);
+    const historical = importPg17Run({ timeline: { turns: [] }, cacheWriteTokens: 0 });
+    assert.equal(historical.metadata.cost_usd, null);
+    assert.equal(historical.events.at(-1).usage.cache_write_tokens, 0);
+    assert.equal(historical.events.at(-1).usage.input_tokens, null);
+  });
+
   it('imports docs/pg17-sysver/index.html into valid v2 events and replays deterministically for $0', () => {
     const imported = importPg17ReportFile(PG17_HTML_URL);
     assert.equal(imported.runs.length, 2);
@@ -492,6 +586,26 @@ describe('PG17 & Pi JSONL Trace Importer (src/replay/pg17-importer.mjs)', () => 
 });
 
 describe('Per-Rule Measurement Scorecard (src/eval/scorecard.mjs)', () => {
+  it('uses the final record snapshot and shares the latest session total across rules and packs', () => {
+    const [first, second] = loadJsonFixture('records.valid.json');
+    const pending = structuredClone(first);
+    pending.response = { status: 'incomplete' };
+    const final = structuredClone(second);
+    final.cost.total = { spend_usd: 1, cache_read_tokens: 50 };
+    const score = computeScorecard([pending, final, first]);
+    const rule = score.by_rule[first.opportunity.rule_id];
+    assert.equal(score.overall.opportunities, 2);
+    assert.equal(score.overall.injected_bytes.total, first.delivery.injected_bytes);
+    assert.equal(rule.responses.incomplete, 0);
+    assert.equal(rule.responses.within_window, 1);
+    assert.equal(rule.cost.total.spend_usd, 1);
+    assert.equal(score.by_pack[first.opportunity.pack_id].cost.total.spend_usd, 1);
+    assert.equal(score.overall.cost.total.spend_usd, 1);
+    assert.equal(score.overall.cost.total.cache_hit_share, null);
+    assert.equal(computeCacheHitShare({ cache_read_tokens: 50 }), null);
+    assert.equal(computeCacheHitShare({ input_tokens: 20, cache_read_tokens: 0, cache_write_tokens: 0 }), 0);
+  });
+
   it('computes funnel, exact suppression breakdown, start/mid bytes, cache hit share, and deduplicated session spend', () => {
     const fixtureRecords = loadJsonFixture('records.valid.json');
 
@@ -592,6 +706,8 @@ describe('Per-Rule Measurement Scorecard (src/eval/scorecard.mjs)', () => {
     assert.equal(sc.overall.cost.direct.spend_usd, 0.00005);
     // Deduplicated total session spend for sess-build-001 takes seq=2 snapshot (0.0042), NOT 0.001 + 0.0042!
     assert.equal(sc.overall.cost.total.spend_usd, 0.0042);
+    assert.equal(sc.overall.cost.total.spend_complete, false);
+    assert.equal(sc.overall.cost.total.cache_usage_complete, false);
     assert.equal(sc.overall.cost.total.sessions_with_total_cost, 3);
     // Cache hit share formula: 9600 / (12400 + 9600 + 400) = 9600 / 22400 = 0.428571
     assert.equal(
@@ -694,6 +810,52 @@ describe('Cheap 1-Turn Checkpoint-Fork Screener (src/eval/checkpoint-screener.mj
     }
     return { events, records };
   }
+
+  it('selects final baseline misses and keeps the triggering event outside the saved prefix', () => {
+    const { events, records } = makeSyntheticSessions(2);
+    const ruleId = 'edit-mismatch';
+    const resolved = { ...records[0], response: { status: 'within_window' } };
+    const { checkpoints } = extractCheckpoints({ events, ruleId, records: [...records, resolved] });
+    assert.equal(checkpoints.length, 1);
+    assert.equal(checkpoints[0].task_id, 'task-2');
+    assert.deepEqual(checkpoints[0].prefix_events, [events[2]]);
+    assert.deepEqual(checkpoints[0].trigger_event, events[3]);
+    const custom = extractCheckpoints({
+      events, ruleId, triggerPredicate(event, prefix) {
+        assert.ok(prefix.every((prior) => prior.seq < event.seq));
+        return event.type === 'tool_result';
+      },
+    });
+    assert.equal(custom.checkpoints[1].prefix_sha256, checkpoints[0].prefix_sha256);
+    events[1].redacted = true;
+    assert.equal(extractCheckpoints({ events, ruleId, records }).skipped_redacted, 1);
+  });
+
+  it('requires 20 pp by default, no new paired tool errors and complete outcomes', async () => {
+    const ruleId = 'edit-mismatch';
+    const { checkpoints } = extractCheckpoints({ ...makeSyntheticSessions(10), ruleId });
+    const screen = (runner) => screenRuleCheckpoints({ ruleId, checkpoints, runner });
+    const below = await screen(({ checkpoint, enabled }) => ({
+      converted: enabled && checkpoint.task_id === 'task-1',
+    }));
+    assert.equal(below.verdict, 'fail');
+    const boundary = await screen(({ checkpoint, enabled }) => ({
+      converted: enabled && ['task-1', 'task-2'].includes(checkpoint.task_id),
+      tool_errors: 1,
+    }));
+    assert.equal(boundary.verdict, 'pass');
+    const errors = await screen(({ checkpoint, enabled }) => ({
+      converted: enabled, tool_error: enabled ? checkpoint.task_id === 'task-1' : checkpoint.task_id === 'task-2',
+    }));
+    assert.equal(errors.new_tool_errors, 1);
+    assert.equal(errors.verdict, 'fail');
+    const partial = await screen(({ checkpoint, enabled }) => {
+      if (enabled && checkpoint.task_id === 'task-1') throw new Error('Runner failed');
+      return { converted: enabled };
+    });
+    assert.equal(partial.valid_checkpoints, 9);
+    assert.equal(partial.verdict, 'inconclusive');
+  });
 
   it('extracts checkpoints skipping redacted prefixes, passes identical prefixes to enabled vs disabled arms, and computes pass/fail/inconclusive verdicts', async () => {
     const { events, records } = makeSyntheticSessions(7, { redactIndex: 6 });
@@ -861,12 +1023,12 @@ describe('Paired Full-Run Analyzer (src/eval/paired-analyzer.mjs)', () => {
     const a1 = analyzePairedRuns({
       runs,
       candidateRuleId: 'edit-mismatch',
-      config: { resamples: 2000, seed: 1337 },
+      config: { resamples: 2000, seed: 1337, maxCppRatio: 1.2 },
     });
     const a2 = analyzePairedRuns({
       runs,
       candidateRuleId: 'edit-mismatch',
-      config: { resamples: 2000, seed: 1337 },
+      config: { resamples: 2000, seed: 1337, maxCppRatio: 1.2 },
     });
 
     // Exact seeded determinism
@@ -900,6 +1062,70 @@ describe('Paired Full-Run Analyzer (src/eval/paired-analyzer.mjs)', () => {
     assert.ok(md.includes('`benefit`'));
     assert.ok(md.includes('Budget Substitution'));
     assert.ok(md.includes('batch-calls'));
+  });
+
+  it('compares both confidence bounds against the non-inferiority margin', () => {
+    const compare = (misses) => {
+      const specs = Array.from({ length: 10 }, (_, i) => ({
+        a: Array.from({ length: 20 }, (_, r) => r >= misses(i)), b: true,
+      }));
+      const runs = makePairedRuns(specs, { repeats: 20 });
+      for (const run of runs) delete run.active_rule_ids;
+      return analyzePairedRuns({ runs, config: { nonInferiorityMargin: 0.05, resamples: 500 } });
+    };
+    assert.equal(compare(() => 0).verdict, PAIRED_VERDICTS.BENEFIT);
+    assert.equal(compare(() => 1).verdict, PAIRED_VERDICTS.BENEFIT);
+    assert.equal(compare(() => 2).verdict, PAIRED_VERDICTS.HARM);
+    assert.equal(compare((i) => i % 2 ? 0 : 2).verdict, PAIRED_VERDICTS.NOT_ENOUGH_RUNS);
+  });
+
+  it('requires a registered cost ceiling for a candidate and applies the cost harm boundary first', () => {
+    const candidateRuleId = 'edit-mismatch';
+    const specs = Array.from({ length: 10 }, () => ({ a: true, b: [1, 0] }));
+    const compare = (spendA, maxCppRatio) => analyzePairedRuns({
+      runs: makePairedRuns(specs, { spendA, spendB: 1, repeats: 2 }),
+      candidateRuleId, config: { resamples: 100, maxCppRatio },
+    });
+    assert.equal(compare(1).verdict, PAIRED_VERDICTS.NOT_ENOUGH_RUNS);
+    assert.equal(compare(1, 0.5).verdict, PAIRED_VERDICTS.BENEFIT);
+    assert.equal(compare(1, 0.49).verdict, PAIRED_VERDICTS.NOT_ENOUGH_RUNS);
+    assert.equal(compare(5, 1).verdict, PAIRED_VERDICTS.HARM);
+  });
+
+  it('withholds a verdict for a missing toggle, unmatched rules or missing paired repeats', () => {
+    const runs = makePairedRuns(Array.from({ length: 10 }, () => ({ a: true, b: [1, 0] })), { repeats: 2 });
+    const check = (input, repeats) => analyzePairedRuns({
+      runs: input, candidateRuleId: 'edit-mismatch', config: { resamples: 100, maxCppRatio: 1, repeats },
+    });
+    assert.equal(check(runs).verdict, PAIRED_VERDICTS.BENEFIT);
+    for (const [index, ids] of [[0, runs[1].active_rule_ids], [1, runs[0].active_rule_ids], [1, undefined]]) {
+      const changed = structuredClone(runs);
+      changed[index].active_rule_ids = ids;
+      assert.equal(check(changed).integrity.other_rules_mismatches, 1);
+    }
+    assert.equal(check(runs.slice(0, -2)).verdict_order, 1);
+    assert.equal(check(runs, 3).verdict_order, 1);
+    assert.throws(() => analyzePairedRuns({ pairs: [{ task_id: 'empty' }] }), /neither arm/);
+    assert.equal(check([...runs, ...runs.slice(0, 2).map((r) => ({ ...r, repeat: '1' }))]).verdict_order, 1);
+  });
+
+  it('separates replay selections from deliveries and confines substitutions to a phase', () => {
+    const candidateRuleId = 'edit-mismatch';
+    const make = (ruleId, fields) => makeSubRecord({ sessionId: 'test', ruleId, turn: 3, ...fields });
+    const candidate = make(candidateRuleId, { status: 'selected', delivered: true });
+    const replay = { ...make(candidateRuleId, { status: 'selected' }), mode: 'replay' };
+    const suppression = make('other', { status: 'suppressed', suppressionReason: 'turn_budget_exhausted' });
+    const delivered = make('other', { status: 'selected', delivered: true });
+    const analysis = analyzePairedRuns({
+      candidateRuleId, config: { resamples: 100 },
+      runs: makePairedRuns([
+        { a: 1, b: 1, recordsA: [replay, suppression], recordsB: [delivered] },
+        { a: 1, b: 1, recordsA: [candidate, candidate, suppression], recordsB: [{ ...delivered, phase: 'review-1' }] },
+      ], { repeats: 1 }),
+    });
+    assert.equal(analysis.budget_substitution.candidate_selected_armA, 2);
+    assert.equal(analysis.budget_substitution.candidate_deliveries_armA, 1);
+    assert.equal(analysis.budget_substitution.total_same_turn_substitutions, 0);
   });
 
   it('classifies harm, retire_no_practical_benefit, and not_enough_runs accurately', () => {
@@ -980,6 +1206,23 @@ describe('Paired Full-Run Analyzer (src/eval/paired-analyzer.mjs)', () => {
     assert.ok(noisyRes.precision_guidance.estimated_tasks_for_target_width > 10);
   });
 
+  it('scores the final retry, retains all spend and drops only unrecovered pairs from sensitivity', () => {
+    const runs = makePairedRuns(Array.from({ length: 10 }, () => ({ a: true, b: true })), { repeats: 1 });
+    Object.assign(runs[0], { infra_error: true, unrecovered_infra_error: false, spend_usd: 1.5 });
+    runs[2].unrecovered_infra_error = true;
+    runs[4].within_budget = false;
+    runs[6].workflow_complete = false;
+    const analysis = analyzePairedRuns({ runs, candidateRuleId: 'edit-mismatch', config: { resamples: 100 } });
+    const faults = analysis.integrity.infra_errors.enabled;
+    assert.equal(faults.raw_count, 2);
+    assert.equal(faults.count, 1);
+    assert.equal(analysis.primary.arms.enabled.total_passes, 7);
+    assert.equal(analysis.primary.arms.enabled.total_spend_usd, 6);
+    assert.equal(analysis.infra_sensitivity.runs_per_arm, 9);
+    assert.equal(analysis.infra_sensitivity.arms.enabled.total_passes, 7);
+    assert.equal(analysis.infra_sensitivity.arms.enabled.total_spend_usd, 5.5);
+  });
+
   it('handles zero-pass CPP, missing spend, other-rules mismatch, and infra-error guards fail-closed', () => {
     // Zero-pass disabled arm => Infinity CPP and unavailable CPP ratio CI
     const zeroPassSpecs = Array.from({ length: 10 }, () => ({ a: [1, 1, 1], b: [0, 0, 0] }));
@@ -989,6 +1232,7 @@ describe('Paired Full-Run Analyzer (src/eval/paired-analyzer.mjs)', () => {
       config: { resamples: 500, seed: 99 },
     });
     assert.equal(zpRes.primary.arms.disabled.cpp_usd, Infinity);
+    assert.equal(zpRes.verdict, PAIRED_VERDICTS.NOT_ENOUGH_RUNS);
     assert.equal(zpRes.primary.cost_comparison.cpp_ratio, null);
     assert.equal(zpRes.primary.cost_comparison.cpp_ratio_ci95.available, false);
     assert.equal(zpRes.primary.cost_comparison.cpp_ratio_ci95.unavailable_resamples, 500);

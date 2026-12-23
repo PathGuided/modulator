@@ -8,6 +8,7 @@
 //   - 'retire_no_practical_benefit'
 //   - 'not_enough_runs'
 
+import { latestRecords } from './records.mjs';
 import {
   createSeededRng,
   mean,
@@ -40,6 +41,9 @@ function normalizeRunsInput({ runs, pairs, armA, armB }) {
     const flat = [];
     for (let i = 0; i < pairs.length; i += 1) {
       const p = pairs[i];
+      if (!p?.armA && !p?.armB) {
+        throw new TypeError(`analyzePairedRuns: pair ${i} has neither arm`);
+      }
       const taskId = p.task_id ?? `task-${i + 1}`;
       const repeat = p.repeat ?? 1;
       if (p.armA) flat.push({ ...p.armA, task_id: taskId, repeat, arm: armA });
@@ -50,9 +54,21 @@ function normalizeRunsInput({ runs, pairs, armA, armB }) {
   throw new TypeError('analyzePairedRuns: expected "runs" array or "pairs" array');
 }
 
+function hasUnrecoveredFault(run) {
+  // A legacy infra_error alone denotes a final failure. An explicit false
+  // allows a recovered retry to keep its final grade and all attempts' spend.
+  const unrecovered = run.unrecovered_infra_error ?? run.unrecoveredInfraError;
+  return unrecovered ?? run.infra_error ?? run.infraError ?? false;
+}
+
+function hasRawFault(run) {
+  return run.infra_error === true || run.infraError === true || hasUnrecoveredFault(run);
+}
+
 function parsePassIndicator(run) {
-  if (run.timed_out === true || run.cancelled === true || run.infra_error === true) {
-    // Protocol Section 3: timeouts, cancellations, and unrecovered infra faults score 0.
+  if (run.timed_out === true || run.timedOut === true || run.cancelled === true || hasUnrecoveredFault(run) ||
+      run.workflow_complete === false || run.workflowComplete === false ||
+      run.within_budget === false || run.withinBudget === false) {
     return 0;
   }
   if (run.pass === true || run.pass === 1) return 1;
@@ -74,17 +90,24 @@ function parseWallMs(run) {
   return raw;
 }
 
-function otherRulesKey(run, candidateRuleId) {
-  if (typeof run.other_rules_signature === 'string' && run.other_rules_signature.trim()) {
-    return run.other_rules_signature.trim();
+function rulesMatch(a, b, candidateRuleId) {
+  const sigA = a.other_rules_signature;
+  const sigB = b.other_rules_signature;
+  if (sigA != null || sigB != null) {
+    if (typeof sigA !== 'string' || typeof sigB !== 'string' || !sigA.trim() || sigA.trim() !== sigB.trim()) return false;
   }
-  if (Array.isArray(run.active_rule_ids)) {
-    const filtered = run.active_rule_ids
-      .filter((id) => typeof id === 'string' && id !== candidateRuleId)
-      .sort();
-    return filtered.join(',');
-  }
-  return null;
+  const idsA = a.active_rule_ids;
+  const idsB = b.active_rule_ids;
+  if (idsA == null && idsB == null) return !candidateRuleId || sigA != null;
+  const valid = (ids) => Array.isArray(ids) && ids.every((id) => typeof id === 'string' && id.trim());
+  if (!valid(idsA) || !valid(idsB)) return false;
+  if (candidateRuleId && (!idsA.includes(candidateRuleId) || idsB.includes(candidateRuleId))) return false;
+  const key = (ids) => JSON.stringify(ids.filter((id) => id !== candidateRuleId).sort());
+  return key(idsA) === key(idsB);
+}
+
+function turnKey(record) {
+  return `${record.phase}#${record.opportunity.turn}`;
 }
 
 function summarizeBudgetSubstitution(pairedCells, candidateRuleId) {
@@ -122,12 +145,12 @@ function summarizeBudgetSubstitution(pairedCells, candidateRuleId) {
   }
 
   for (const cell of pairedCells) {
-    const recsA = Array.isArray(cell.a.records) ? cell.a.records : [];
-    const recsB = Array.isArray(cell.b.records) ? cell.b.records : [];
+    const recsA = Array.isArray(cell.a.records) ? latestRecords(cell.a.records) : [];
+    const recsB = Array.isArray(cell.b.records) ? latestRecords(cell.b.records) : [];
     if (recsA.length > 0 || recsB.length > 0) pairsWithRecords += 1;
 
     const candidateTurnsA = new Set();
-    const budgetSuppressedTurnsA = new Map(); // rule_id -> Set(turn)
+    const budgetSuppressedTurnsA = new Map(); // rule_id -> Set(phase and turn)
 
     for (const r of recsA) {
       const ruleId = r?.opportunity?.rule_id;
@@ -140,9 +163,9 @@ function summarizeBudgetSubstitution(pairedCells, candidateRuleId) {
 
       if (candidateRuleId && ruleId === candidateRuleId) {
         if (selected) candidateSelectedA += 1;
-        if (delivered || (r.mode === 'replay' && selected)) {
+        if (delivered) {
           candidateDeliveriesA += 1;
-          candidateTurnsA.add(r.opportunity.turn);
+          candidateTurnsA.add(turnKey(r));
         }
         continue;
       }
@@ -160,7 +183,7 @@ function summarizeBudgetSubstitution(pairedCells, candidateRuleId) {
           turns = new Set();
           budgetSuppressedTurnsA.set(ruleId, turns);
         }
-        turns.add(r.opportunity.turn);
+        if (r.decision.suppression_reason === 'turn_budget_exhausted') turns.add(turnKey(r));
 
         if (candidateRuleId && r.decision?.budget_slot_consumer_rule_id === candidateRuleId) {
           entry.direct_slot_displacements += 1;
@@ -181,7 +204,7 @@ function summarizeBudgetSubstitution(pairedCells, candidateRuleId) {
 
       if (candidateRuleId && ruleId === candidateRuleId) {
         if (selected) candidateSelectedB += 1;
-        if (delivered || (r.mode === 'replay' && selected)) candidateDeliveriesB += 1;
+        if (delivered) candidateDeliveriesB += 1;
         continue;
       }
 
@@ -195,7 +218,7 @@ function summarizeBudgetSubstitution(pairedCells, candidateRuleId) {
           turns = new Set();
           deliveredTurnsB.set(ruleId, turns);
         }
-        turns.add(r.opportunity.turn);
+        turns.add(turnKey(r));
       }
       if (isBudgetSupp) {
         entry.budget_suppressed_armB += 1;
@@ -203,13 +226,13 @@ function summarizeBudgetSubstitution(pairedCells, candidateRuleId) {
     }
 
     // Detect turns where candidateRuleId consumed a slot in armA, rule X was budget-suppressed
-    // on that turn in armA, and rule X got delivered on that turn (or more often) in armB.
+    // on that turn in armA, and rule X got delivered in the same phase and turn in armB.
     for (const [ruleId, suppTurns] of budgetSuppressedTurnsA.entries()) {
       const delivB = deliveredTurnsB.get(ruleId);
       if (!delivB) continue;
       const entry = ensureRule(ruleId);
       for (const t of suppTurns) {
-        if (delivB.has(t) && (!candidateRuleId || candidateTurnsA.has(t))) {
+        if (delivB.has(t) && candidateTurnsA.has(t)) {
           entry.same_turn_substitutions += 1;
           totalTurnSlotSubstitutions += 1;
         }
@@ -529,6 +552,9 @@ function computeCoreMetrics(tasks, armA, armB, resamples, seed) {
 /**
  * Analyze paired randomized full runs comparing `armA` (e.g. candidate rule enabled)
  * against `armB` (e.g. candidate rule disabled), holding other rules fixed.
+ * Each assignment supplies its final pass and cumulative spend across attempts.
+ * Set infra_error for a fault and unrecovered_infra_error=false for a successful retry.
+ * Explicit workflow_complete=false or within_budget=false overrides a positive grade.
  *
  * @param {object} params
  * @param {object[]} [params.runs]
@@ -537,6 +563,9 @@ function computeCoreMetrics(tasks, armA, armB, resamples, seed) {
  * @param {string} [params.armB='disabled']
  * @param {string | null} [params.candidateRuleId=null]
  * @param {object} [params.config]
+ * @param {number} [params.config.repeats] Registered repeats per task, numbered from 1.
+ * @param {number} [params.config.maxCppRatio] Required for a single-rule benefit verdict.
+ * @param {number} [params.config.nonInferiorityMargin] Use a non-inferiority comparison.
  */
 export function analyzePairedRuns({
   runs,
@@ -569,19 +598,27 @@ export function analyzePairedRuns({
   const scheduleComplete = config.scheduleComplete !== false;
   const stopReason = config.stopReason ?? null;
   const interimHarmStopped = config.interimHarmStopped === true;
-  const maxCppRatio = typeof config.maxCppRatio === 'number' && Number.isFinite(config.maxCppRatio)
-    ? config.maxCppRatio
-    : null;
-  const enforceCostHarmGate = config.enforceCostHarmGate === true;
-  const nonInferiorityMargin = typeof config.nonInferiorityMargin === 'number' && Number.isFinite(config.nonInferiorityMargin)
-    ? config.nonInferiorityMargin
-    : null;
+  const maxCppRatio = config.maxCppRatio ?? null;
+  const enforceCostHarmGate = maxCppRatio !== null || config.enforceCostHarmGate === true;
+  const nonInferiorityMargin = config.nonInferiorityMargin ?? null;
   const targetHalfWidth = typeof config.targetHalfWidth === 'number' && config.targetHalfWidth > 0
     ? config.targetHalfWidth
     : 0.05;
 
   const integrityIssues = [];
+  if (config.repeats != null && (!Number.isSafeInteger(config.repeats) || config.repeats < 1)) {
+    throw new RangeError('analyzePairedRuns: repeats must be a positive integer');
+  }
+  if (maxCppRatio !== null && (!Number.isFinite(maxCppRatio) || maxCppRatio < 0)) {
+    throw new RangeError('analyzePairedRuns: maxCppRatio must be finite and nonnegative');
+  }
+  if (nonInferiorityMargin !== null && (!Number.isFinite(nonInferiorityMargin) ||
+    nonInferiorityMargin < 0 || nonInferiorityMargin > 1)) {
+    throw new RangeError('analyzePairedRuns: nonInferiorityMargin must be between 0 and 1');
+  }
   const taskMap = new Map();
+  let rawFaultsA = 0;
+  let rawFaultsB = 0;
   let infraErrorsA = 0;
   let infraErrorsB = 0;
   let countA = 0;
@@ -599,6 +636,10 @@ export function analyzePairedRuns({
       continue;
     }
     const repeat = run.repeat ?? 1;
+    if (!Number.isSafeInteger(repeat) || repeat < 1) {
+      integrityIssues.push(`Invalid repeat for ${run.task_id} at index ${i}`);
+      continue;
+    }
     let taskEntry = taskMap.get(run.task_id);
     if (!taskEntry) {
       taskEntry = new Map();
@@ -616,7 +657,8 @@ export function analyzePairedRuns({
       } else {
         cell.a = run;
         countA += 1;
-        if (run.infra_error === true) infraErrorsA += 1;
+        if (hasRawFault(run)) rawFaultsA += 1;
+        if (hasUnrecoveredFault(run)) infraErrorsA += 1;
       }
     } else {
       if (cell.b) {
@@ -624,7 +666,8 @@ export function analyzePairedRuns({
       } else {
         cell.b = run;
         countB += 1;
-        if (run.infra_error === true) infraErrorsB += 1;
+        if (hasRawFault(run)) rawFaultsB += 1;
+        if (hasUnrecoveredFault(run)) infraErrorsB += 1;
       }
     }
   }
@@ -635,9 +678,16 @@ export function analyzePairedRuns({
   let missingSpendCount = 0;
   let unpairedCells = 0;
   let otherRulesMismatches = 0;
+  const expectedRepeats = config.repeats ??
+    [...taskMap.values()].reduce((max, repeats) => Math.max(max, repeats.size), 0);
 
   for (const taskId of [...taskMap.keys()].sort()) {
     const repeatMap = taskMap.get(taskId);
+    // Both arms may be missing from a repeat, leaving no unpaired cell to detect.
+    if (scheduleComplete && !interimHarmStopped &&
+        (repeatMap.size !== expectedRepeats || [...repeatMap.keys()].some((r) => r > expectedRepeats))) {
+      integrityIssues.push(`Expected repeats 1 through ${expectedRepeats} for ${taskId}`);
+    }
     const cells = [];
     const cleanCells = [];
 
@@ -663,12 +713,10 @@ export function analyzePairedRuns({
         integrityIssues.push(`Missing or invalid spend_usd for (${taskId}, repeat=${repeat})`);
       }
 
-      const sigA = otherRulesKey(cell.a, candidateRuleId);
-      const sigB = otherRulesKey(cell.b, candidateRuleId);
-      if (sigA !== null && sigB !== null && sigA !== sigB) {
+      if (!rulesMatch(cell.a, cell.b, candidateRuleId)) {
         otherRulesMismatches += 1;
         integrityIssues.push(
-          `Other active rules differed between ${armA} and ${armB} on (${taskId}, repeat=${repeat})`,
+          `Inconsistent or missing rule assignments for ${armA} and ${armB} on (${taskId}, repeat=${repeat})`,
         );
       }
 
@@ -683,7 +731,7 @@ export function analyzePairedRuns({
         spendB,
         wallA: parseWallMs(cell.a),
         wallB: parseWallMs(cell.b),
-        hasInfraError: cell.a.infra_error === true || cell.b.infra_error === true,
+        hasInfraError: hasUnrecoveredFault(cell.a) || hasUnrecoveredFault(cell.b),
       };
       cells.push(normalizedCell);
       allPairedCells.push(normalizedCell);
@@ -756,69 +804,48 @@ export function analyzePairedRuns({
     const { point_estimate: delta, ci95 } = primary.pass_difference;
     const ratioCi = primary.cost_comparison.cpp_ratio_ci95;
 
-    const superiorityHarm = ci95.high < 0;
-    const nonInferiorityHarm = nonInferiorityMargin !== null && ci95.high < -nonInferiorityMargin;
-    const costHarm =
-      enforceCostHarmGate &&
-      ratioCi.available &&
-      ratioCi.low > 1.0;
+    const isNonInferiority = nonInferiorityMargin !== null;
+    const harmBoundary = isNonInferiority ? -nonInferiorityMargin : 0;
+    const passHarm = ci95.high < harmBoundary;
+    const costHarm = enforceCostHarmGate && ratioCi.available && ratioCi.low > 1;
+    const passGateCleared = isNonInferiority
+      ? ci95.low >= harmBoundary
+      : delta >= practicalBenefitMargin && ci95.low > 0;
+    const costGateRequired = candidateRuleId !== null || maxCppRatio !== null;
+    const costGateCleared = !costGateRequired ||
+      (maxCppRatio !== null && ratioCi.available && ratioCi.high <= maxCppRatio);
+    const interval = `95% pass difference interval [${fmtPp(ci95.low)}, ${fmtPp(ci95.high)}]`;
 
-    if (superiorityHarm || nonInferiorityHarm || costHarm) {
+    if (passHarm || costHarm) {
       verdict = PAIRED_VERDICTS.HARM;
       ruleOrderTriggered = 4;
-      if (superiorityHarm) {
-        verdictReasons.push(
-          `95% task-clustered CI upper bound (${(ci95.high * 100).toFixed(1)} pp) is strictly below 0`,
-        );
+      if (passHarm) verdictReasons.push(`${interval} lies below ${fmtPp(harmBoundary)}`);
+      if (costHarm) verdictReasons.push(`95% CPP ratio lower bound (${ratioCi.low.toFixed(3)}) exceeds 1.0`);
+    } else if (passGateCleared && costGateCleared) {
+      verdict = PAIRED_VERDICTS.BENEFIT;
+      ruleOrderTriggered = 5;
+      verdictReasons.push(isNonInferiority
+        ? `${interval} meets the non-inferiority boundary of ${fmtPp(harmBoundary)}`
+        : `Pass difference ${fmtPp(delta)} meets the ${fmtPp(practicalBenefitMargin)} threshold and the ${interval} excludes zero`);
+      if (costGateRequired) {
+        verdictReasons.push(`95% CPP ratio upper bound (${ratioCi.high.toFixed(3)}) is within the ceiling of ${maxCppRatio}`);
       }
-      if (nonInferiorityHarm) {
-        verdictReasons.push(
-          `95% CI upper bound (${(ci95.high * 100).toFixed(1)} pp) is below -${(nonInferiorityMargin * 100).toFixed(1)} pp non-inferiority margin`,
-        );
-      }
-      if (costHarm) {
-        verdictReasons.push(
-          `95% CPP ratio CI lower bound (${ratioCi.low.toFixed(3)}) exceeds 1.0`,
-        );
-      }
+    } else if (!isNonInferiority && ci95.width <= maxWidthForRetire && ci95.high < practicalBenefitMargin) {
+      verdict = PAIRED_VERDICTS.RETIRE_NO_PRACTICAL_BENEFIT;
+      ruleOrderTriggered = 6;
+      verdictReasons.push(`${interval} rules out a gain of ${fmtPp(practicalBenefitMargin)}`);
     } else {
-      const passGateCleared = delta >= practicalBenefitMargin && ci95.low > 0;
-      const costGateRequired = maxCppRatio !== null;
-      const costGateCleared =
-        !costGateRequired || (ratioCi.available && ratioCi.high <= maxCppRatio);
-
-      if (passGateCleared && costGateCleared) {
-        verdict = PAIRED_VERDICTS.BENEFIT;
-        ruleOrderTriggered = 5;
-        verdictReasons.push(
-          `Pass difference +${(delta * 100).toFixed(1)} pp clears +${(practicalBenefitMargin * 100).toFixed(1)} pp margin with 95% CI [+${(ci95.low * 100).toFixed(1)}, +${(ci95.high * 100).toFixed(1)}] pp > 0`,
-        );
-        if (costGateRequired) {
-          verdictReasons.push(
-            `95% CPP ratio CI upper bound (${ratioCi.high.toFixed(3)}) <= ${maxCppRatio.toFixed(2)}`,
-          );
-        }
-      } else if (ci95.width <= maxWidthForRetire && ci95.high < practicalBenefitMargin) {
-        verdict = PAIRED_VERDICTS.RETIRE_NO_PRACTICAL_BENEFIT;
-        ruleOrderTriggered = 6;
-        verdictReasons.push(
-          `95% CI width (${(ci95.width * 100).toFixed(1)} pp <= ${(maxWidthForRetire * 100).toFixed(1)} pp) and upper bound (${(ci95.high * 100).toFixed(1)} pp < +${(practicalBenefitMargin * 100).toFixed(1)} pp) rule out practical benefit`,
-        );
-      } else {
-        verdict = PAIRED_VERDICTS.NOT_ENOUGH_RUNS;
-        ruleOrderTriggered = 7;
-        verdictReasons.push(
-          `95% CI [${(ci95.low * 100).toFixed(1)}, ${(ci95.high * 100).toFixed(1)}] pp (width ${(ci95.width * 100).toFixed(1)} pp) cannot distinguish useful benefit (+${(practicalBenefitMargin * 100).toFixed(1)} pp) from harm or practical equivalence`,
-        );
-        if (costGateRequired && !ratioCi.available) {
-          verdictReasons.push(
-            `Required CPP ratio CI unavailable (${ratioCi.unavailable_resamples}/${resamples} resamples had zero-pass/infinite CPP)`,
-          );
-        } else if (costGateRequired && ratioCi.high > maxCppRatio) {
-          verdictReasons.push(
-            `95% CPP ratio CI upper bound (${ratioCi.high.toFixed(3)}) exceeds maximum threshold (${maxCppRatio.toFixed(2)})`,
-          );
-        }
+      if (!passGateCleared) {
+        verdictReasons.push(isNonInferiority
+          ? `${interval} crosses the non-inferiority boundary of ${fmtPp(harmBoundary)}`
+          : `Pass difference ${fmtPp(delta)} with ${interval} does not establish a practical gain of ${fmtPp(practicalBenefitMargin)}`);
+      }
+      if (costGateRequired && maxCppRatio === null) {
+        verdictReasons.push('Single-rule promotion requires a registered CPP ratio ceiling');
+      } else if (costGateRequired && !ratioCi.available) {
+        verdictReasons.push(`Required CPP ratio unavailable in ${ratioCi.unavailable_resamples} of ${resamples} resamples`);
+      } else if (costGateRequired && ratioCi.high > maxCppRatio) {
+        verdictReasons.push(`95% CPP ratio upper bound (${ratioCi.high.toFixed(3)}) exceeds the ceiling of ${maxCppRatio}`);
       }
     }
   }
@@ -846,6 +873,8 @@ export function analyzePairedRuns({
       max_infra_error_rate: maxInfraErrorRate,
       max_infra_error_gap: maxInfraErrorGap,
       max_cpp_ratio: maxCppRatio,
+      non_inferiority_margin: nonInferiorityMargin,
+      repeats: expectedRepeats,
     },
     integrity: {
       ok: !hasInvalidData && !infraDegraded,
@@ -854,8 +883,8 @@ export function analyzePairedRuns({
       missing_spend_count: missingSpendCount,
       other_rules_mismatches: otherRulesMismatches,
       infra_errors: {
-        [armA]: { count: infraErrorsA, rate: infraRateA },
-        [armB]: { count: infraErrorsB, rate: infraRateB },
+        [armA]: { raw_count: rawFaultsA, count: infraErrorsA, rate: infraRateA },
+        [armB]: { raw_count: rawFaultsB, count: infraErrorsB, rate: infraRateB },
         gap: infraGap,
         degraded: infraDegraded,
       },

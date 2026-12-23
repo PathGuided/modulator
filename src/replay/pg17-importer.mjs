@@ -5,6 +5,7 @@
 // into schema-valid v2 Event streams with explicit `incomplete_reason`, `truncated`,
 // and `observations.missing_observations` markers where historical logs lack v2 facts.
 
+import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { SCHEMA_VERSIONS, validateEvent } from '../contracts/index.mjs';
 
@@ -40,7 +41,7 @@ function sanitizeSessionId(raw, fallback = 'imported-session') {
 
 function sanitizeCallId(raw, fallback) {
   const s = typeof raw === 'string' && raw.trim().length > 0 ? raw.trim() : fallback;
-  return s.slice(0, 128);
+  return s.length <= 128 ? s : `call-${createHash('sha256').update(s).digest('hex')}`;
 }
 
 function boundString(raw, maxLen) {
@@ -55,15 +56,11 @@ function countLines(text) {
 }
 
 function toNonNegativeInt(val) {
-  const n = Number(val);
-  if (!Number.isFinite(n) || n < 0) return 0;
-  return Math.round(n);
+  return Number.isSafeInteger(val) && val >= 0 ? val : null;
 }
 
 function toNonNegativeNumber(val) {
-  const n = Number(val);
-  if (!Number.isFinite(n) || n < 0) return 0;
-  return Math.round(n * 1e6) / 1e6;
+  return Number.isFinite(val) && val >= 0 ? val : null;
 }
 
 function extractPathFromPreview(toolName, argsPreview) {
@@ -400,7 +397,7 @@ export function importPg17Run(run, options = {}) {
     finish_kind: terminalKind,
     ...(terminalReason ? { reason: terminalReason } : {}),
     observations: {
-      elapsed_ms: elapsedMs,
+      ...(elapsedMs !== null ? { elapsed_ms: elapsedMs } : {}),
       missing_observations: [...PG17_REPORT_MISSING_OBS],
     },
     usage: {
@@ -540,26 +537,29 @@ export function importPiJsonl(jsonlOrEvents, options = {}) {
   const warnings = [];
   let seq = 0;
   let turn = 1;
-  let lastElapsedMs = 0;
+  let lastElapsedMs = null;
+  let lastActivityTurn = 0;
+  let completionKind = null;
   let truncatedCount = 0;
   let lastStopReason = null;
   const pendingCalls = new Map();
   let currentTurnCallCount = 1;
   let currentTurnCallIdx = 0;
   let currentTurnUsage = null;
-  let totalUsage = {
-    input_tokens: 0,
-    output_tokens: 0,
-    cache_read_tokens: 0,
-    cache_write_tokens: 0,
-    spend_usd: 0,
+  const totalUsage = {
+    input_tokens: null,
+    output_tokens: null,
+    cache_read_tokens: null,
+    cache_write_tokens: null,
+    spend_usd: null,
   };
+  let sawAssistant = false;
 
   function elapsedFrom(item) {
     const ms = parseTimestampMs(item?.timestamp ?? item?.message?.timestamp);
     if (ms === null || firstTimestampMs === null) return undefined;
     const rel = Math.max(0, Math.round(ms - firstTimestampMs));
-    if (rel > lastElapsedMs) lastElapsedMs = rel;
+    if (lastElapsedMs === null || rel > lastElapsedMs) lastElapsedMs = rel;
     return rel;
   }
 
@@ -596,17 +596,6 @@ export function importPiJsonl(jsonlOrEvents, options = {}) {
 
   for (const item of rawItems) {
     if (item.type === 'turn_end') {
-      if (pendingRoleTransition) {
-        role = pendingRoleTransition;
-        if (role === 'review') {
-          reviewCount += 1;
-          phase = `review-${reviewCount}`;
-        } else {
-          repairCount += 1;
-          phase = `repair-${repairCount}`;
-        }
-        pendingRoleTransition = null;
-      }
       turn += 1;
       currentTurnCallCount = 1;
       currentTurnCallIdx = 0;
@@ -620,9 +609,14 @@ export function importPiJsonl(jsonlOrEvents, options = {}) {
     const tsIso = toRfc3339(item.timestamp ?? msg.timestamp);
 
     if (msg.role === 'assistant') {
-      if (typeof msg.stopReason === 'string' && msg.stopReason) {
-        lastStopReason = msg.stopReason;
+      // A final turn_end does not establish that the next phase ever ran.
+      if (pendingRoleTransition && turn > lastActivityTurn) {
+        role = pendingRoleTransition;
+        phase = role === 'review' ? `review-${++reviewCount}` : `repair-${++repairCount}`;
+        pendingRoleTransition = null;
       }
+      lastActivityTurn = turn;
+      lastStopReason = msg.stopReason ?? null;
       const u = msg.usage ?? {};
       const usageObj = {
         input_tokens: toNonNegativeInt(u.input),
@@ -632,15 +626,16 @@ export function importPiJsonl(jsonlOrEvents, options = {}) {
         ...(relMs !== undefined ? { elapsed_ms: relMs } : {}),
         spend_usd: toNonNegativeNumber(u.cost?.total),
       };
-      totalUsage.input_tokens += usageObj.input_tokens;
-      totalUsage.output_tokens += usageObj.output_tokens;
-      totalUsage.cache_read_tokens += usageObj.cache_read_tokens;
-      totalUsage.cache_write_tokens += usageObj.cache_write_tokens;
-      totalUsage.spend_usd = toNonNegativeNumber(totalUsage.spend_usd + usageObj.spend_usd);
+      for (const key of Object.keys(totalUsage)) {
+        const previous = sawAssistant ? totalUsage[key] : 0;
+        totalUsage[key] = previous == null || usageObj[key] == null ? null : previous + usageObj[key];
+      }
+      sawAssistant = true;
       currentTurnUsage = usageObj;
 
       const content = Array.isArray(msg.content) ? msg.content : [];
       const calls = content.filter((b) => b && b.type === 'toolCall');
+      completionKind = lastStopReason === 'stop' && calls.length === 0 ? 'reply' : null;
       currentTurnCallCount = Math.max(1, calls.length);
       currentTurnCallIdx = 0;
 
@@ -692,22 +687,19 @@ export function importPiJsonl(jsonlOrEvents, options = {}) {
     }
 
     if (msg.role === 'toolResult') {
+      lastActivityTurn = turn;
       const toolName = String(msg.toolName ?? 'tool').slice(0, 128);
       const rawCallId = typeof msg.toolCallId === 'string' && msg.toolCallId.trim()
         ? msg.toolCallId.trim()
         : null;
-      let meta = rawCallId ? pendingCalls.get(rawCallId) : null;
-      if (!meta) {
-        for (const [cid, entry] of pendingCalls.entries()) {
-          if (entry.tool === toolName) {
-            meta = entry;
-            pendingCalls.delete(cid);
-            break;
-          }
-        }
+      let meta;
+      if (rawCallId) {
+        meta = pendingCalls.get(sanitizeCallId(rawCallId));
       } else {
-        pendingCalls.delete(rawCallId);
+        const candidates = [...pendingCalls.values()].filter((entry) => entry.tool === toolName);
+        if (candidates.length === 1) meta = candidates[0];
       }
+      if (meta) pendingCalls.delete(meta.call_id);
 
       const callId = meta?.call_id ?? sanitizeCallId(rawCallId, `${sessionId}-t${turn}-r${currentTurnCallIdx}`);
       const callIndex = meta?.call_index ?? currentTurnCallIdx;
@@ -798,6 +790,7 @@ export function importPiJsonl(jsonlOrEvents, options = {}) {
         });
 
         if (!msg.isError && msg.details?.ok === true) {
+          completionKind = isReview ? 'review_verdict' : 'completion_tool';
           if (toolName === 'modulator_complete_build') pendingRoleTransition = 'review';
           if (toolName === 'modulator_complete_review') pendingRoleTransition = 'build';
         }
@@ -808,10 +801,11 @@ export function importPiJsonl(jsonlOrEvents, options = {}) {
   const unclosedCount = pendingCalls.size;
   const elapsedMs = options.wallMs != null ? toNonNegativeInt(options.wallMs) : lastElapsedMs;
   const isTimeout = Boolean(options.timedOut) || options.exitCode === 143 || options.exitCode === 137;
-  const isCancelled = Boolean(options.cancelled) || lastStopReason === 'aborted' || (options.exitCode != null && options.exitCode !== 0 && !isTimeout);
+  const failedStop = ['aborted', 'error', 'length'].includes(lastStopReason);
+  const isCancelled = Boolean(options.cancelled) || failedStop || (options.exitCode != null && options.exitCode !== 0 && !isTimeout);
 
-  let terminalStatus = 'accepted';
-  let terminalKind = role === 'chat' ? 'reply' : 'completion_tool';
+  let terminalStatus = completionKind && !unclosedCount ? 'accepted' : null;
+  let terminalKind = completionKind;
   let terminalReason;
   const incompleteNotes = [];
 
@@ -823,11 +817,11 @@ export function importPiJsonl(jsonlOrEvents, options = {}) {
   } else if (isCancelled) {
     terminalStatus = 'cancelled';
     terminalKind = 'stop';
-    terminalReason = lastStopReason === 'aborted'
-      ? 'Session aborted before completion'
-      : `Session ended with exit code ${options.exitCode}`;
+    terminalReason = failedStop ? `Assistant stopped before completion (${lastStopReason})` :
+      options.cancelled ? 'Session cancelled' : `Session ended with exit code ${options.exitCode}`;
     incompleteNotes.push(terminalReason);
   }
+  if (!terminalStatus) incompleteNotes.push('Pi transcript ended without a confirmed finish');
   if (unclosedCount > 0) {
     incompleteNotes.push(`${unclosedCount} unclosed tool call(s) at end of transcript`);
   }
@@ -838,29 +832,34 @@ export function importPiJsonl(jsonlOrEvents, options = {}) {
     warnings.push(...incompleteNotes);
   }
 
-  events.push({
-    schema_version: SCHEMA_VERSIONS.EVENT,
-    session_id: sessionId,
-    phase,
-    role,
-    turn: Math.max(0, turn - (events.at(-1)?.turn === turn ? 0 : 1)),
-    seq: seq++,
-    type: 'finish',
-    model,
-    call_id: null,
-    finish_status: terminalStatus,
-    finish_kind: terminalKind,
-    ...(terminalReason ? { reason: terminalReason } : {}),
-    observations: {
-      elapsed_ms: elapsedMs,
-      missing_observations: [...PI_JSONL_MISSING_OBS],
-    },
-    usage: {
-      ...totalUsage,
-      elapsed_ms: elapsedMs,
-    },
-    ...(incompleteNotes.length > 0 ? { incomplete_reason: incompleteNotes.join('; ').slice(0, 500) } : {}),
-  });
+  if (!terminalStatus) {
+    const last = events.at(-1);
+    last.incomplete_reason = [last.incomplete_reason, ...incompleteNotes].filter(Boolean).join('; ').slice(0, 500);
+  } else {
+    events.push({
+      schema_version: SCHEMA_VERSIONS.EVENT,
+      session_id: sessionId,
+      phase,
+      role,
+      turn: lastActivityTurn,
+      seq: seq++,
+      type: 'finish',
+      model,
+      call_id: null,
+      finish_status: terminalStatus,
+      finish_kind: terminalKind,
+      ...(terminalReason ? { reason: terminalReason } : {}),
+      observations: {
+        ...(elapsedMs !== null ? { elapsed_ms: elapsedMs } : {}),
+        missing_observations: [...PI_JSONL_MISSING_OBS],
+      },
+      usage: {
+        ...totalUsage,
+        elapsed_ms: elapsedMs,
+      },
+      ...(incompleteNotes.length > 0 ? { incomplete_reason: incompleteNotes.join('; ').slice(0, 500) } : {}),
+    });
+  }
 
   assertValidEvents(events, `importPiJsonl(${sessionId})`);
 

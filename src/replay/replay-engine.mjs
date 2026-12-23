@@ -267,7 +267,7 @@ function normalizeReplayRecord(record, streamAnalysis) {
   if (sessSummary) {
     for (const r of sessSummary.incomplete_reasons) {
       // Propagate session-level interruption / unclosed / gap / redaction flags so evaluators never overstate confidence.
-      if (r === 'cancelled' || r === 'timeout' || r === 'unclosed_tool_call' || r === 'replay_gap' || r === 'redacted') {
+      if (INTERRUPTED_REASONS.has(r) || r === 'unclosed_tool_call' || r === 'replay_gap' || r === 'redacted') {
         mergedReasons.add(r);
       }
     }
@@ -292,7 +292,7 @@ function normalizeReplayRecord(record, streamAnalysis) {
     const armed = next.opportunity?.obligation_armed === true;
     const allowed = armed ? ['unknown', 'incomplete'] : ['unknown', 'incomplete', 'none', 'unmeasured'];
     if (!allowed.includes(next.response.status)) {
-      next.response.status = next.response.status === 'incomplete' ? 'incomplete' : 'unknown';
+      next.response.status = 'unknown';
     }
     if (next.response.cleared_finish_gate === true) {
       next.response.cleared_finish_gate = false;
@@ -310,6 +310,7 @@ function normalizeReplayRecord(record, streamAnalysis) {
  * Deterministically replay ordered v2 events and adapter-captured observations
  * through any EngineInterface-compatible instance without executing tools,
  * consulting live files/clocks, or inferring hypothetical agent responses.
+ * Use a fresh engine per replay so earlier records cannot affect the result.
  *
  * @param {object} params
  * @param {import('../contracts/types.mjs').ModulatorEvent[]} params.events
@@ -337,6 +338,9 @@ export function replayTrace({ events, engine, config = {} } = {}) {
   });
 
   const streamAnalysis = analyzeEventStream(clonedEvents);
+  if (engine.getRecords().length > 0) {
+    throw new Error('replayTrace: expected a fresh engine with no previous records');
+  }
   const decisions = [];
   const decisionRecordFallback = [];
 

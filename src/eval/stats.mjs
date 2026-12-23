@@ -159,14 +159,8 @@ export function pairedTInterval95(taskDiffs) {
  */
 export function computeCacheHitShare(tokens) {
   if (!tokens || typeof tokens !== 'object') return null;
-  const hasAny =
-    tokens.input_tokens != null ||
-    tokens.cache_read_tokens != null ||
-    tokens.cache_write_tokens != null;
-  if (!hasAny) return null;
-  const input = Math.max(0, Number(tokens.input_tokens ?? 0));
-  const cacheRead = Math.max(0, Number(tokens.cache_read_tokens ?? 0));
-  const cacheWrite = Math.max(0, Number(tokens.cache_write_tokens ?? 0));
+  const { input_tokens: input, cache_read_tokens: cacheRead, cache_write_tokens: cacheWrite } = tokens;
+  if (![input, cacheRead, cacheWrite].every((v) => Number.isFinite(v) && v >= 0)) return null;
   const denom = input + cacheRead + cacheWrite;
   if (!Number.isFinite(denom) || denom <= 0) return null;
   return roundTo(cacheRead / denom, 6);

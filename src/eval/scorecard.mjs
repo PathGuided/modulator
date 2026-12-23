@@ -14,6 +14,7 @@ import {
   validateRecord,
 } from '../contracts/index.mjs';
 import { computeCacheHitShare, roundTo } from './stats.mjs';
+import { latestRecords } from './records.mjs';
 
 function makeSuppressionMap() {
   const map = Object.create(null);
@@ -72,19 +73,8 @@ function createBucketAccumulator(meta = {}) {
       proposed_start: 0,
       proposed_mid_session: 0,
     },
-    direct: {
-      input_tokens: 0,
-      output_tokens: 0,
-      cache_read_tokens: 0,
-      cache_write_tokens: 0,
-      has_tokens: false,
-      elapsed_ms: 0,
-      has_elapsed: false,
-      spend_usd: 0,
-      has_spend: false,
-    },
+    direct: [],
     sessions_seen: new Set(),
-    session_totals: new Map(),
     modes: makeModeMap(),
     action_types: new Set(),
     trace: {
@@ -102,7 +92,7 @@ function shouldReplaceSessionTotal(prev, seq, totalBlock) {
   if (seq < prev.seq) return false;
   const prevSpend = prev.total.spend_usd ?? -1;
   const nextSpend = totalBlock.spend_usd ?? -1;
-  if (nextSpend > prevSpend) return true;
+  if (nextSpend !== prevSpend) return nextSpend > prevSpend;
   const prevElapsed = prev.total.elapsed_ms ?? -1;
   const nextElapsed = totalBlock.elapsed_ms ?? -1;
   return nextElapsed > prevElapsed;
@@ -162,39 +152,7 @@ function addRecordToBucket(acc, record) {
     acc.turns_after_delivery_count += 1;
   }
 
-  const direct = record.cost?.direct;
-  if (direct) {
-    if (
-      direct.input_tokens != null ||
-      direct.output_tokens != null ||
-      direct.cache_read_tokens != null ||
-      direct.cache_write_tokens != null
-    ) {
-      acc.direct.has_tokens = true;
-      acc.direct.input_tokens += Number(direct.input_tokens ?? 0);
-      acc.direct.output_tokens += Number(direct.output_tokens ?? 0);
-      acc.direct.cache_read_tokens += Number(direct.cache_read_tokens ?? 0);
-      acc.direct.cache_write_tokens += Number(direct.cache_write_tokens ?? 0);
-    }
-    if (direct.elapsed_ms != null) {
-      acc.direct.has_elapsed = true;
-      acc.direct.elapsed_ms += Number(direct.elapsed_ms);
-    }
-    if (direct.spend_usd != null) {
-      acc.direct.has_spend = true;
-      acc.direct.spend_usd += Number(direct.spend_usd);
-    }
-  }
-
-  const total = record.cost?.total;
-  if (total && typeof total === 'object') {
-    const prev = acc.session_totals.get(record.session_id);
-    const seq = record.opportunity?.seq ?? 0;
-    if (shouldReplaceSessionTotal(prev, seq, total)) {
-      acc.session_totals.set(record.session_id, { seq, total });
-    }
-  }
-
+  if (record.cost?.direct) acc.direct.push(record.cost.direct);
   if (record.trace?.incomplete) {
     acc.trace.incomplete_records += 1;
     for (const reason of record.trace.incomplete_reasons ?? []) {
@@ -211,78 +169,42 @@ function addRecordToBucket(acc, record) {
   }
 }
 
-function finalizeBucket(acc) {
+const TOKEN_FIELDS = ['input_tokens', 'output_tokens', 'cache_read_tokens', 'cache_write_tokens'];
+
+// Retain measured subtotals and expose their coverage. A partial token report
+// cannot supply the missing terms of the cache denominator.
+function summarizeCosts(blocks, expected) {
+  const tokens = blocks.filter((b) => TOKEN_FIELDS.some((field) => b[field] != null));
+  const usage = {};
+  for (const field of TOKEN_FIELDS) {
+    usage[field] = tokens.length && tokens.every((b) => b[field] != null)
+      ? tokens.reduce((sum, b) => sum + b[field], 0)
+      : null;
+  }
+  const spend = blocks.filter((b) => b.spend_usd != null);
+  const elapsed = blocks.filter((b) => b.elapsed_ms != null);
+  return {
+    ...usage,
+    cache_hit_share: computeCacheHitShare(usage),
+    cache_usage_complete: tokens.length === expected && expected > 0 &&
+      usage.input_tokens != null && usage.cache_read_tokens != null && usage.cache_write_tokens != null,
+    elapsed_ms: elapsed.length ? elapsed.reduce((sum, b) => sum + b.elapsed_ms, 0) : null,
+    spend_usd: spend.length ? roundTo(spend.reduce((sum, b) => sum + b.spend_usd, 0), 6) : null,
+    spend_complete: spend.length === expected && expected > 0,
+  };
+}
+
+function finalizeBucket(acc, sessionTotals) {
   const resolvedExpectations =
     acc.responses.within_window + acc.responses.late_pass + acc.responses.miss;
   const totalWithExpectation =
     resolvedExpectations + acc.responses.incomplete + acc.responses.unknown;
 
-  // Aggregate deduplicated per-session total costs.
-  let totalInput = 0;
-  let totalOutput = 0;
-  let totalCacheRead = 0;
-  let totalCacheWrite = 0;
-  let totalHasTokens = false;
-  let totalElapsed = 0;
-  let totalHasElapsed = false;
-  let totalSpend = 0;
-  let totalHasSpend = false;
-  let totalReviews = 0;
-  let totalRetries = 0;
-
-  for (const { total } of acc.session_totals.values()) {
-    if (
-      total.input_tokens != null ||
-      total.output_tokens != null ||
-      total.cache_read_tokens != null ||
-      total.cache_write_tokens != null
-    ) {
-      totalHasTokens = true;
-      totalInput += Number(total.input_tokens ?? 0);
-      totalOutput += Number(total.output_tokens ?? 0);
-      totalCacheRead += Number(total.cache_read_tokens ?? 0);
-      totalCacheWrite += Number(total.cache_write_tokens ?? 0);
-    }
-    if (total.elapsed_ms != null) {
-      totalHasElapsed = true;
-      totalElapsed += Number(total.elapsed_ms);
-    }
-    if (total.spend_usd != null) {
-      totalHasSpend = true;
-      totalSpend += Number(total.spend_usd);
-    }
-    if (total.review_sessions != null) totalReviews += Number(total.review_sessions);
-    if (total.retry_count != null) totalRetries += Number(total.retry_count);
+  const totals = [];
+  for (const sessionId of acc.sessions_seen) {
+    const snapshot = sessionTotals.get(sessionId);
+    if (snapshot) totals.push(snapshot.total);
   }
-
-  const directTokens = acc.direct.has_tokens
-    ? {
-        input_tokens: acc.direct.input_tokens,
-        output_tokens: acc.direct.output_tokens,
-        cache_read_tokens: acc.direct.cache_read_tokens,
-        cache_write_tokens: acc.direct.cache_write_tokens,
-      }
-    : {
-        input_tokens: null,
-        output_tokens: null,
-        cache_read_tokens: null,
-        cache_write_tokens: null,
-      };
-
-  const totalTokens = totalHasTokens
-    ? {
-        input_tokens: totalInput,
-        output_tokens: totalOutput,
-        cache_read_tokens: totalCacheRead,
-        cache_write_tokens: totalCacheWrite,
-      }
-    : {
-        input_tokens: null,
-        output_tokens: null,
-        cache_read_tokens: null,
-        cache_write_tokens: null,
-      };
-
   return {
     ...acc.meta,
     sessions_count: acc.sessions_seen.size,
@@ -322,19 +244,13 @@ function finalizeBucket(acc) {
     cost: {
       direct: {
         injected_bytes: acc.injected_bytes.total,
-        ...directTokens,
-        cache_hit_share: computeCacheHitShare(directTokens),
-        elapsed_ms: acc.direct.has_elapsed ? acc.direct.elapsed_ms : null,
-        spend_usd: acc.direct.has_spend ? roundTo(acc.direct.spend_usd, 6) : null,
+        ...summarizeCosts(acc.direct, acc.opportunities),
       },
       total: {
-        sessions_with_total_cost: acc.session_totals.size,
-        ...totalTokens,
-        cache_hit_share: computeCacheHitShare(totalTokens),
-        elapsed_ms: totalHasElapsed ? totalElapsed : null,
-        spend_usd: totalHasSpend ? roundTo(totalSpend, 6) : null,
-        review_sessions: totalReviews,
-        retry_count: totalRetries,
+        sessions_with_total_cost: totals.length,
+        ...summarizeCosts(totals, acc.sessions_seen.size),
+        review_sessions: totals.reduce((sum, t) => sum + (t.review_sessions ?? 0), 0),
+        retry_count: totals.reduce((sum, t) => sum + (t.retry_count ?? 0), 0),
       },
     },
     trace: {
@@ -361,14 +277,26 @@ export function computeScorecard(records, options = {}) {
   const overallAcc = createBucketAccumulator({ scope: 'overall' });
   const packAccs = new Map();
   const ruleAccs = new Map();
+  const sessionTotals = new Map();
 
-  let index = 0;
-  for (const record of records) {
-    if (validate) {
-      const check = validateRecord(record);
-      if (!check.ok) {
-        throw new Error(`computeScorecard: invalid record at index ${index}:\n- ${check.errors.join('\n- ')}`);
+  function* checkedRecords() {
+    let index = 0;
+    for (const record of records) {
+      if (validate) {
+        const check = validateRecord(record);
+        if (!check.ok) {
+          throw new Error(`computeScorecard: invalid record at index ${index}:\n- ${check.errors.join('\n- ')}`);
+        }
       }
+      yield record;
+      index += 1;
+    }
+  }
+  for (const record of latestRecords(checkedRecords())) {
+    const total = record.cost?.total;
+    const seq = record.opportunity.seq;
+    if (total && shouldReplaceSessionTotal(sessionTotals.get(record.session_id), seq, total)) {
+      sessionTotals.set(record.session_id, { seq, total });
     }
     addRecordToBucket(overallAcc, record);
 
@@ -396,21 +324,20 @@ export function computeScorecard(records, options = {}) {
       ruleAccs.set(ruleId, ruleAcc);
     }
     addRecordToBucket(ruleAcc, record);
-    index += 1;
   }
 
   const byPack = {};
   for (const packId of [...packAccs.keys()].sort()) {
-    byPack[packId] = finalizeBucket(packAccs.get(packId));
+    byPack[packId] = finalizeBucket(packAccs.get(packId), sessionTotals);
   }
 
   const byRule = {};
   for (const ruleId of [...ruleAccs.keys()].sort()) {
-    byRule[ruleId] = finalizeBucket(ruleAccs.get(ruleId));
+    byRule[ruleId] = finalizeBucket(ruleAccs.get(ruleId), sessionTotals);
   }
 
   return {
-    overall: finalizeBucket(overallAcc),
+    overall: finalizeBucket(overallAcc, sessionTotals),
     by_pack: byPack,
     by_rule: byRule,
     rules: Object.values(byRule),
@@ -418,14 +345,14 @@ export function computeScorecard(records, options = {}) {
   };
 }
 
-function fmtUsd(val) {
+function fmtSpend({ spend_usd: val, spend_complete: complete }) {
   if (val == null || !Number.isFinite(val)) return 'n/a';
-  return `$${val.toFixed(val < 0.01 && val > 0 ? 5 : 4)}`;
+  return `$${val.toFixed(val < 0.01 && val > 0 ? 5 : 4)}${complete ? '' : ' (partial)'}`;
 }
 
-function fmtPct(val) {
+function fmtCache({ cache_hit_share: val, cache_usage_complete: complete }) {
   if (val == null || !Number.isFinite(val)) return 'n/a';
-  return `${(val * 100).toFixed(1)}%`;
+  return `${(val * 100).toFixed(1)}%${complete ? '' : ' (partial)'}`;
 }
 
 function fmtMs(val) {
@@ -435,13 +362,8 @@ function fmtMs(val) {
 }
 
 function fmtTokens(costBlock) {
-  if (costBlock.input_tokens == null && costBlock.output_tokens == null) return 'n/a';
-  const total =
-    (costBlock.input_tokens ?? 0) +
-    (costBlock.output_tokens ?? 0) +
-    (costBlock.cache_read_tokens ?? 0) +
-    (costBlock.cache_write_tokens ?? 0);
-  return String(total);
+  if (TOKEN_FIELDS.some((field) => costBlock[field] == null)) return 'n/a';
+  return String(TOKEN_FIELDS.reduce((sum, field) => sum + costBlock[field], 0));
 }
 
 function renderTable(headers, rows, markdown = true) {
@@ -472,7 +394,7 @@ function buildScorecardReport(scorecard, { markdown = true, showZeroSuppressions
       `Sessions: **${o.sessions_count}** | Opportunities: **${o.opportunities}** | Selected: **${o.selected}** | Suppressed: **${o.suppressed}** | Delivered: **${o.delivery.delivered}** | Proposed: **${o.delivery.proposed}** | Failed: **${o.delivery.failed}**`,
     );
     lines.push(
-      `Injected bytes: **${o.injected_bytes.total}** (start: ${o.injected_bytes.start}, mid-session: ${o.injected_bytes.mid_session}) | Direct spend: **${fmtUsd(o.cost.direct.spend_usd)}** | Total session spend: **${fmtUsd(o.cost.total.spend_usd)}** | Session cache hit share: **${fmtPct(o.cost.total.cache_hit_share ?? o.cost.direct.cache_hit_share)}**`,
+      `Injected bytes: **${o.injected_bytes.total}** (start: ${o.injected_bytes.start}, mid-session: ${o.injected_bytes.mid_session}) | Direct spend: **${fmtSpend(o.cost.direct)}** | Total session spend: **${fmtSpend(o.cost.total)}** | Session cache hit share: **${fmtCache(o.cost.total)}**`,
     );
     lines.push('');
     lines.push('## Per-Rule Funnel & Responses');
@@ -483,7 +405,7 @@ function buildScorecardReport(scorecard, { markdown = true, showZeroSuppressions
       `Sessions: ${o.sessions_count} | Opps: ${o.opportunities} | Sel: ${o.selected} | Supp: ${o.suppressed} | Deliv: ${o.delivery.delivered} | Prop: ${o.delivery.proposed} | Fail: ${o.delivery.failed}`,
     );
     lines.push(
-      `Injected bytes: ${o.injected_bytes.total} (start=${o.injected_bytes.start}, mid=${o.injected_bytes.mid_session}) | Direct spend: ${fmtUsd(o.cost.direct.spend_usd)} | Total spend: ${fmtUsd(o.cost.total.spend_usd)} | Cache hit: ${fmtPct(o.cost.total.cache_hit_share ?? o.cost.direct.cache_hit_share)}`,
+      `Injected bytes: ${o.injected_bytes.total} (start=${o.injected_bytes.start}, mid=${o.injected_bytes.mid_session}) | Direct spend: ${fmtSpend(o.cost.direct)} | Total spend: ${fmtSpend(o.cost.total)} | Cache hit: ${fmtCache(o.cost.total)}`,
     );
     lines.push('');
   }
@@ -524,7 +446,7 @@ function buildScorecardReport(scorecard, { markdown = true, showZeroSuppressions
     String(r.responses.unmeasured),
     String(r.responses.none),
     `${r.injected_bytes.total} (${r.injected_bytes.start}/${r.injected_bytes.mid_session})`,
-    fmtUsd(r.cost.direct.spend_usd),
+    fmtSpend(r.cost.direct),
   ]);
   lines.push(renderTable(ruleHeaders, ruleRows, markdown));
 
@@ -553,9 +475,9 @@ function buildScorecardReport(scorecard, { markdown = true, showZeroSuppressions
       String(p.suppressed),
       `${p.injected_bytes.total} (${p.injected_bytes.start}/${p.injected_bytes.mid_session})`,
       fmtTokens(p.cost.direct),
-      fmtUsd(p.cost.direct.spend_usd),
-      fmtUsd(p.cost.total.spend_usd),
-      fmtPct(p.cost.total.cache_hit_share ?? p.cost.direct.cache_hit_share),
+      fmtSpend(p.cost.direct),
+      fmtSpend(p.cost.total),
+      fmtCache(p.cost.total),
       fmtMs(p.cost.total.elapsed_ms ?? p.cost.direct.elapsed_ms),
     ]);
     lines.push(renderTable(packHeaders, packRows, markdown));
