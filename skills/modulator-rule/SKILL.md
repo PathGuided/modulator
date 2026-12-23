@@ -180,14 +180,15 @@ A proposed command cannot prove a test passed. Execution-dependent detectors nee
 
 Use randomized pairs on fresh tasks held out from mining and screening. Hold all other rules, models, tools and budgets fixed. Agree on a maximum cost-per-pass ratio (`MAX_CPP_RATIO`) in advance. Include failed attempts in spend.
 
-**Private packs.** The stock A/B script copies tasks and does not inherit the source repository's trust. Its inventory cannot activate a private pack. Never substitute a bundled rule with the same ID. Use a team harness that verifies the exact pack digest and effective rules in each isolated checkout with the operator's approval. Confirm only the enabled arm has the candidate. If unavailable, report `not_enough_runs` and stop.
+Set `CANDIDATE_DIGEST` to the exact digest reviewed with the operator. The A/B runner stages that pack in each isolated task and records a run-local approval. Check the pack digest in both arms and confirm only the enabled arm activates the rule. Stop on a conflict or missing evidence. Use a fresh output directory for each candidate.
 
 For team results use `analyzePairedRuns({ runs, candidateRuleId: ruleId, config: { maxCppRatio } })` from `./src/eval/index.mjs`. Supply per-assignment `task_id`, `repeat`, `arm` (`enabled` or `disabled`), `active_rule_ids`, `pass`, `spend_usd` and any failures. Save the analysis as `$WORK/paired.json`.
 
-**Bundled rules only.** For a candidate already available in every task, the equivalent commands are below. Review task scripts and enforce the authorized budget externally. Use `blind-export` and `blind-import` before analysis for blind grading.
+For a bundled rule, omit both candidate flags. Review task scripts and enforce the authorized budget externally. Use `blind-export` and `blind-import` before analysis for blind grading.
 
 ```sh
 node scripts/ab.mjs run --tasks "$TASKS" --model "$MODEL" \
+  --candidate-pack "$WORK/.modulator/pack.json" --candidate-digest "$CANDIDATE_DIGEST" \
   --arms rule-disabled,rule-enabled --disable-rule "$RULE_ID" \
   --interleave --seed 42 --out "$WORK/ab"
 node scripts/ab.mjs analyze "$WORK/ab" --candidate-rule "$RULE_ID" \

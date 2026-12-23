@@ -45,6 +45,7 @@ import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { deflateRawSync } from 'node:zlib';
 import { buildPiAdapterCapabilities } from '../src/adapters/pi/index.mjs';
+import { computePackDigest, validateRulePack } from '../src/contracts/index.mjs';
 import { timingRules } from '../src/core/timing.mjs';
 import { createDefaultRegistry } from '../src/detectors/index.mjs';
 import {
@@ -55,7 +56,13 @@ import {
   renderScorecardMarkdown,
   renderScorecardText,
 } from '../src/eval/index.mjs';
-import { discoverPacks, resolvePacks } from '../src/packs/index.mjs';
+import {
+  assertPackNoPrivilegeExpansion,
+  createTrustStore,
+  discoverPacks,
+  loadPackFile,
+  resolvePacks,
+} from '../src/packs/index.mjs';
 import {
   classifyExitReason,
   computeCacheHitShare,
@@ -138,6 +145,8 @@ Options:
   --stack LIST                  Comma-separated v2 stack packs (e.g. typescript-node,elixir)
   --disable-rule LIST           Comma-separated v2 rule IDs to disable (or target for rule-disabled arm)
   --silent-rule LIST            Comma-separated v2 rule IDs for silent evaluation (or rule-silent arm)
+  --candidate-pack PATH         Verified private team pack JSON to stage and approve per run in isolated task copies
+  --candidate-digest DIGEST     Optional SHA-256 digest pin (sha256:<64-hex> or <64-hex>) for --candidate-pack
   --no-review                   Disable extra isolated same-model Review calls in v2
   --frontier-model PROV/MODEL   Frontier reference model selector for p3-frontier arm
   --upfront-guidance PATH       Fixed-text guidance file staged into AGENTS.md for t1-upfront / t3-upfront-trigger
@@ -242,6 +251,8 @@ export function parseAbArgs(argv = process.argv.slice(2)) {
       stack: { type: 'string' },
       'disable-rule': { type: 'string' },
       'silent-rule': { type: 'string' },
+      'candidate-pack': { type: 'string' },
+      'candidate-digest': { type: 'string' },
       'no-review': { type: 'boolean' },
       'frontier-model': { type: 'string' },
       'upfront-guidance': { type: 'string' },
@@ -298,6 +309,16 @@ function parseYokedSeedOption(raw, fallbackSeed = null) {
   return 0;
 }
 
+export function normalizeCandidateDigest(raw) {
+  if (raw == null) return null;
+  const str = String(raw).trim().toLowerCase();
+  const match = /^(?:sha256:)?([0-9a-f]{64})$/.exec(str);
+  if (!match) {
+    throw new Error(`Invalid --candidate-digest ${JSON.stringify(raw)}; expected sha256:<64-hex> or <64-hex>`);
+  }
+  return `sha256:${match[1]}`;
+}
+
 export function validateRunOptions(values) {
   if (!values.tasks || !values.model) {
     throw new Error('Missing required flags: --tasks <tasks.json> and --model <provider/model>');
@@ -322,6 +343,17 @@ export function validateRunOptions(values) {
     }
   }
 
+  const candidatePackRaw = values['candidate-pack'] ? String(values['candidate-pack']).trim() : null;
+  if (values['candidate-pack'] != null && !candidatePackRaw) throw new Error('--candidate-pack requires a nonempty path');
+  const candidatePack = candidatePackRaw ? resolve(candidatePackRaw) : null;
+  const candidateDigest = normalizeCandidateDigest(values['candidate-digest']);
+  if (candidateDigest && !candidatePack) {
+    throw new Error('--candidate-digest requires --candidate-pack <path>');
+  }
+  if (candidatePack && !existsSync(candidatePack)) {
+    throw new Error(`--candidate-pack file does not exist: ${candidatePack}`);
+  }
+
   const noReview = Boolean(values['no-review']);
   const frontierModel = values['frontier-model'] ? String(values['frontier-model']).trim() : null;
   const upfrontGuidanceRaw = values['upfront-guidance'] ? String(values['upfront-guidance']).trim() : null;
@@ -334,6 +366,8 @@ export function validateRunOptions(values) {
     stacks.length > 0
     || disableRules.length > 0
     || silentRules.length > 0
+    || Boolean(candidatePack)
+    || Boolean(candidateDigest)
     || noReview
     || Boolean(frontierModel)
     || Boolean(upfrontGuidance)
@@ -376,7 +410,7 @@ export function validateRunOptions(values) {
       throw new Error(`v2 arms cannot be used with --engine v1: ${explicitArms.filter(isV2Arm).join(', ')}`);
     }
     if (hasV2Flag) {
-      throw new Error('v2 flags (--stack, --disable-rule, --silent-rule, --no-review, --frontier-model, --upfront-guidance, --yoked-seed) require --engine v2');
+      throw new Error('v2 flags (--stack, --disable-rule, --silent-rule, --candidate-pack, --candidate-digest, --no-review, --frontier-model, --upfront-guidance, --yoked-seed) require --engine v2');
     }
   } else {
     if (explicitProfile) {
@@ -468,6 +502,8 @@ export function validateRunOptions(values) {
     stacks,
     disableRules,
     silentRules,
+    candidatePack,
+    candidateDigest,
     noReview,
     upfrontGuidance,
     yokedSeed,
@@ -1058,30 +1094,34 @@ function runPi({ pi, cwd, args, env, outFile, timeoutMs }) {
   });
 }
 
+// Only non-Git tasks and unborn branches use the working tree. Never silently
+// switch a committed task to untracked files when an archive fails.
+function exportTaskHead(repo, dest, modulatorOnly = false) {
+  if (!existsSync(join(repo, '.git'))) return false;
+  const git = (...args) => spawnSync('git', args, { cwd: repo, maxBuffer: 512 * 1024 * 1024 });
+  const head = git('rev-parse', '--verify', '--quiet', 'HEAD');
+  if (head.status === 1) return false;
+  if (head.status !== 0) throw new Error(`Cannot resolve HEAD in ${repo}: ${head.error ?? head.stderr}`);
+  const revision = head.stdout.toString().trim();
+  const paths = modulatorOnly ? ['--', '.modulator'] : [];
+  if (modulatorOnly) {
+    const listing = git('ls-tree', '--name-only', revision, ...paths);
+    if (listing.status !== 0) throw new Error(`Cannot inspect ${repo}: ${listing.error ?? listing.stderr}`);
+    if (!listing.stdout.length) return true;
+  }
+  const archive = git('archive', '--format=tar', revision, ...paths);
+  if (archive.status !== 0 || !archive.stdout?.length) {
+    throw new Error(`Cannot archive ${repo}: ${archive.error ?? archive.stderr}`);
+  }
+  const untar = spawnSync('tar', ['-xf', '-'], { cwd: dest, input: archive.stdout, encoding: 'utf8' });
+  if (untar.status !== 0) throw new Error(`tar extract failed for ${repo}: ${untar.error ?? untar.stderr}`);
+  return true;
+}
+
 function copyRepository(repo, work) {
   const git = (...args) => spawnSync('git', args, { cwd: work, encoding: 'utf8' });
   mkdirSync(work, { recursive: true });
-  if (existsSync(join(repo, '.git'))) {
-    // Export HEAD cleanly via `git archive` so zero dangling objects, stashes,
-    // remotes, or upstream history can leak into the working copy.
-    const archive = spawnSync('git', ['archive', '--format=tar', 'HEAD'], {
-      cwd: repo,
-      maxBuffer: 512 * 1024 * 1024,
-    });
-    if (archive.status === 0 && archive.stdout?.length) {
-      const untar = spawnSync('tar', ['-xf', '-'], {
-        cwd: work,
-        input: archive.stdout,
-        encoding: 'utf8',
-      });
-      if (untar.status !== 0) throw new Error(`tar extract failed for ${repo}: ${untar.stderr}`);
-    } else {
-      cpSync(repo, work, {
-        recursive: true,
-        filter: src => !src.endsWith('/.git') && !src.includes('/.git/'),
-      });
-    }
-  } else {
+  if (!exportTaskHead(repo, work)) {
     cpSync(repo, work, {
       recursive: true,
       filter: src => !src.endsWith('/.git') && !src.includes('/.git/'),
@@ -1239,6 +1279,173 @@ export function stageRepoDisabledRules(workDir, disabledRules = []) {
 }
 
 /**
+ * Load and verify a private team candidate pack JSON fail-closed before launching any runs.
+ * Enforces schema, trusted registry detector/transform implementations, privilege boundaries,
+ * team layer membership, embedded digest match, and optional `--candidate-digest` pin.
+ */
+export function loadVerifiedCandidatePack(packPath, {
+  expectedDigest = null,
+  registry = createDefaultRegistry(),
+} = {}) {
+  const absPath = resolve(packPath);
+  if (!existsSync(absPath)) {
+    throw new Error(`Candidate pack file does not exist: ${absPath}`);
+  }
+
+  const loaded = loadPackFile(absPath, {
+    expectedLayer: 'team',
+    sourceKind: 'explicit',
+    verifyDigest: true,
+    validateSchema: true,
+    registry,
+  });
+  if (!loaded.ok || !loaded.loaded) {
+    throw new Error(
+      `Invalid --candidate-pack ${absPath}: ${loaded.errors.join('; ') || 'pack validation failed'}`,
+    );
+  }
+
+  const pack = structuredClone(loaded.loaded.pack);
+  const privCheck = assertPackNoPrivilegeExpansion(pack);
+  if (!privCheck.ok) {
+    throw new Error(`Candidate pack ${absPath} failed privilege check: ${privCheck.errors.join('; ')}`);
+  }
+
+  const valCheck = validateRulePack(pack, {
+    registry,
+    requireDetectorImpl: true,
+    requireTransformImpl: true,
+    verifyDigest: true,
+  });
+  if (!valCheck.ok) {
+    throw new Error(`Candidate pack ${absPath} failed schema/registry validation: ${valCheck.errors.join('; ')}`);
+  }
+
+  if (pack.layer !== 'team') {
+    throw new Error(`Candidate pack ${absPath} must have layer "team" (found "${pack.layer}")`);
+  }
+  if (!Array.isArray(pack.rules) || pack.rules.length === 0) {
+    throw new Error(`Candidate pack ${absPath} must define at least one rule`);
+  }
+
+  const computedDigest = computePackDigest(pack);
+  if (Object.hasOwn(pack, 'digest') && pack.digest !== computedDigest) {
+    throw new Error(
+      `Candidate pack ${absPath} digest mismatch (embedded ${pack.digest}, computed ${computedDigest})`,
+    );
+  }
+
+  const pinnedDigest = normalizeCandidateDigest(expectedDigest);
+  if (pinnedDigest && computedDigest !== pinnedDigest) {
+    throw new Error(
+      `Candidate pack digest mismatch for ${absPath}: expected ${pinnedDigest}, computed ${computedDigest}`,
+    );
+  }
+
+  return {
+    pack,
+    packId: pack.pack_id,
+    version: pack.version,
+    layer: pack.layer,
+    digest: computedDigest,
+    declaredDigest: typeof pack.digest === 'string' ? pack.digest : null,
+    sourcePath: absPath,
+    ruleIds: pack.rules.map(r => r.id),
+  };
+}
+
+/**
+ * Stage a verified private candidate pack into `<workDir>/.modulator/pack.json` and approve
+ * ONLY that exact `(canonicalWorkDir, packId, exactSha256Digest)` in an isolated per-run
+ * trust store (never mutating the user's global trust store).
+ * Fails closed on symlinks, `.modulator/rules.json`, malformed existing packs, unrelated
+ * existing `.modulator/pack.json` pack IDs, or candidates that drop existing repo rules.
+ */
+export function stageCandidatePack(workDir, candidatePack, {
+  trustStore = null,
+  stateDir = null,
+} = {}) {
+  if (!candidatePack || typeof candidatePack !== 'object' || !candidatePack.pack || !candidatePack.packId || !candidatePack.digest) {
+    throw new Error('stageCandidatePack requires a verified candidate pack descriptor');
+  }
+  const store = trustStore ?? (stateDir ? createTrustStore({ stateDir }) : null);
+  if (!store) {
+    throw new Error('stageCandidatePack requires an isolated trustStore or stateDir');
+  }
+
+  const modDir = join(workDir, '.modulator');
+  const packPath = join(modDir, 'pack.json');
+  const rulesPath = join(modDir, 'rules.json');
+  const modDirExists = requireRegularPath(modDir, true);
+
+  if (lstatSync(rulesPath, { throwIfNoEntry: false })) {
+    throw new Error(
+      `Task repository contains .modulator/rules.json which conflicts with --candidate-pack "${candidatePack.packId}". Consolidate repository team rules into the candidate pack before running A/B.`,
+    );
+  }
+
+  if (requireRegularPath(packPath)) {
+    const existing = loadPackFile(packPath, { expectedLayer: 'team', registry: createDefaultRegistry() });
+    if (!existing.ok) {
+      throw new Error(`Task repository contains invalid .modulator/pack.json: ${existing.errors.join('; ')}`);
+    }
+    const { pack: existingPack, digest: existingDigest } = existing.loaded;
+    if (existingPack.pack_id !== candidatePack.packId) {
+      throw new Error(
+        `Task repository already has an unrelated .modulator/pack.json (pack_id="${existingPack.pack_id}", digest=${existingDigest}) that conflicts with --candidate-pack "${candidatePack.packId}" (${candidatePack.digest}). Merge the candidate into the repository pack so the verified digest covers all team rules.`,
+      );
+    }
+    if (existingDigest !== candidatePack.digest) {
+      const candidateRuleIdSet = new Set(candidatePack.ruleIds ?? []);
+      const existingRuleIds = existingPack.rules.map(r => r.id);
+      const omittedRules = existingRuleIds.filter(id => !candidateRuleIdSet.has(id));
+      if (omittedRules.length > 0) {
+        throw new Error(
+          `--candidate-pack "${candidatePack.packId}" (${candidatePack.digest}) omits existing rule(s) from task repository .modulator/pack.json: ${omittedRules.join(', ')}. Preserve existing repository team rules in the candidate pack before running A/B.`,
+        );
+      }
+    }
+  } else if (!modDirExists) {
+    mkdirSync(modDir);
+  }
+
+  const packToWrite = Object.hasOwn(candidatePack.pack, 'digest')
+    ? structuredClone(candidatePack.pack)
+    : { ...structuredClone(candidatePack.pack), digest: candidatePack.digest };
+  const writtenDigest = computePackDigest(packToWrite);
+  if (writtenDigest !== candidatePack.digest) {
+    throw new Error(
+      `Candidate pack digest verification failed during staging (expected ${candidatePack.digest}, got ${writtenDigest})`,
+    );
+  }
+
+  writeFileSync(packPath, `${JSON.stringify(packToWrite, null, 2)}\n`, 'utf8');
+
+  const approval = store.approve({
+    repoPath: workDir,
+    pack: packToWrite,
+    sourcePath: packPath,
+    approvedBy: 'ab-candidate-pack',
+  });
+  if (approval.entry.pack_id !== candidatePack.packId || approval.entry.digest !== candidatePack.digest) {
+    throw new Error(
+      `Isolated trust store approval mismatch for ${candidatePack.packId} (${candidatePack.digest})`,
+    );
+  }
+
+  return {
+    packPath,
+    packId: candidatePack.packId,
+    version: candidatePack.version,
+    layer: candidatePack.layer,
+    digest: candidatePack.digest,
+    sourcePath: candidatePack.sourcePath,
+    trustStorePath: store.storePath,
+    repoPath: approval.entry.repo_path,
+  };
+}
+
+/**
  * Compute deterministic active rule IDs and `other_rules_signature` for v2 runs so
  * `analyzePairedRuns` can validate paired rule-toggle integrity automatically.
  */
@@ -1251,6 +1458,8 @@ export function computeArmRuleInventory({
   model = null,
   candidateRuleIds = [],
   role = 'build',
+  trustStore = null,
+  candidatePack = null,
 } = {}) {
   const normalizedArm = normalizeArmName(arm);
   if (isStockArm(normalizedArm) || isV1Arm(normalizedArm)) {
@@ -1262,7 +1471,6 @@ export function computeArmRuleInventory({
   const discovered = discoverPacks({
     repoPath: workDir,
     stacks: parseCommaList(stacks),
-    includeUniversal: true,
     includeFailedTeamPacks: true,
     registry,
   });
@@ -1275,6 +1483,7 @@ export function computeArmRuleInventory({
   const resolution = resolvePacks(discovered.packs, {
     registry,
     capabilities,
+    ...(trustStore ? { trustStore } : {}),
     repoPath: workDir,
     interactive: false,
     disabledRules: mergedDisabled,
@@ -1283,21 +1492,212 @@ export function computeArmRuleInventory({
   if (!discovered.ok || !resolution.ok) {
     throw new Error([...discovered.errors, ...resolution.errors].join('; ') || 'Pack activation failed');
   }
+
+  const candidateSet = new Set(parseCommaList(candidateRuleIds));
+  const targetRuleIds = new Set([
+    ...candidateSet,
+    ...parseCommaList(disableRules),
+    ...parseCommaList(silentRules),
+  ]);
+
+  // Fail closed when a repository team pack defining a targeted rule was skipped as unapproved,
+  // preventing silent fallback to a same-ID bundled universal or stack rule.
+  const unapprovedMatch = resolution.explain.find(
+    entry => entry.status === 'rejected'
+      && String(entry.reason ?? '').startsWith('unapproved_pack:')
+      && targetRuleIds.has(entry.rule_id),
+  );
+  if (unapprovedMatch) {
+    throw new Error(
+      `Refused to evaluate rule "${unapprovedMatch.rule_id}": repository pack "${unapprovedMatch.pack_id}" (${unapprovedMatch.pack_digest}) defines "${unapprovedMatch.rule_id}" but was skipped as unapproved_pack in the isolated working copy. Pass --candidate-pack <path> (and optionally --candidate-digest ${unapprovedMatch.pack_digest}) to verify and stage this private team pack explicitly instead of falling back to bundled rules.`,
+    );
+  }
+
+  if (candidatePack) {
+    const loadedCandidate = resolution.packs.find(
+      p => p.status === 'loaded'
+        && p.layer === 'team'
+        && p.pack_id === candidatePack.packId
+        && p.digest === candidatePack.digest,
+    );
+    if (!loadedCandidate) {
+      throw new Error(
+        `Candidate pack "${candidatePack.packId}" (${candidatePack.digest}) did not load in isolated checkout`,
+      );
+    }
+  }
+
   const studyRules = timingRules(resolution.activeRules).filter(({ rule }) =>
     !overrides.silentRules.includes(rule.id) && (!rule.when.role || [rule.when.role].flat().includes(role)));
   const rules = isTimingArm(normalizedArm) ? studyRules : resolution.activeRules;
   const activeRuleIds = rules.map(r => r.rule.id).filter(id => !overrides.silentRules.includes(id)).sort();
-  const candidateSet = new Set(parseCommaList(candidateRuleIds));
   const otherRulesSignature = sha256Hex(JSON.stringify({
     stacks: parseCommaList(stacks).sort(),
     other_rule_ids: activeRuleIds.filter(id => !candidateSet.has(id)),
   })).slice(0, 16);
-  if (SINGLE_RULE_ARMS.includes(normalizedArm) && normalizedArm !== 'rule-disabled') {
-    for (const id of candidateSet) {
-      if (!rules.some(r => r.rule.id === id)) throw new Error('Candidate rule is inactive or unknown: ' + id);
+
+  const candidateRuleProvenance = {};
+  if (SINGLE_RULE_ARMS.includes(normalizedArm)) {
+    if (candidatePack) {
+      for (const id of candidateSet) {
+        if (!candidatePack.ruleIds.includes(id)) {
+          throw new Error(
+            `Candidate pack "${candidatePack.packId}" (${candidatePack.digest}) does not define target rule "${id}"`,
+          );
+        }
+      }
+    }
+
+    if (normalizedArm !== 'rule-disabled') {
+      for (const id of candidateSet) {
+        const resolvedRule = rules.find(r => r.rule.id === id);
+        if (!resolvedRule) {
+          const explainEntry = resolution.explain.find(e => e.rule_id === id && e.pack_id === candidatePack?.packId)
+            ?? resolution.explain.find(e => e.rule_id === id);
+          const detail = explainEntry?.reason ? ` (${explainEntry.reason})` : '';
+          throw new Error('Candidate rule is inactive or unknown: ' + id + detail);
+        }
+        if (
+          candidatePack
+          && (
+            resolvedRule.pack_layer !== 'team'
+            || resolvedRule.pack_id !== candidatePack.packId
+            || resolvedRule.pack_digest !== candidatePack.digest
+          )
+        ) {
+          throw new Error(
+            `Candidate rule "${id}" resolved to ${resolvedRule.pack_layer} pack "${resolvedRule.pack_id}" (${resolvedRule.pack_digest}) instead of verified team candidate pack "${candidatePack.packId}" (${candidatePack.digest})`,
+          );
+        }
+        candidateRuleProvenance[id] = {
+          status: normalizedArm === 'rule-silent' ? 'silent' : 'active',
+          packId: resolvedRule.pack_id,
+          packLayer: resolvedRule.pack_layer,
+          packVersion: resolvedRule.pack_version,
+          packDigest: resolvedRule.pack_digest,
+        };
+      }
+    } else {
+      for (const id of candidateSet) {
+        if (activeRuleIds.includes(id)) {
+          throw new Error(`Candidate rule "${id}" remained active in rule-disabled arm`);
+        }
+        if (candidatePack) {
+          const disabledEntry = resolution.explain.find(
+            e => e.rule_id === id
+              && e.status === 'disabled'
+              && e.pack_layer === 'team'
+              && e.pack_id === candidatePack.packId
+              && e.pack_digest === candidatePack.digest,
+          );
+          if (!disabledEntry) {
+            throw new Error(
+              `Candidate rule "${id}" did not resolve to verified team candidate pack "${candidatePack.packId}" (${candidatePack.digest}) in rule-disabled arm`,
+            );
+          }
+          candidateRuleProvenance[id] = {
+            status: 'disabled',
+            packId: disabledEntry.pack_id,
+            packLayer: disabledEntry.pack_layer,
+            packVersion: disabledEntry.pack_version,
+            packDigest: disabledEntry.pack_digest,
+          };
+        }
+      }
     }
   }
-  return { activeRuleIds, otherRulesSignature, studyRules };
+
+  return {
+    activeRuleIds,
+    otherRulesSignature,
+    studyRules,
+    ...(Object.keys(candidateRuleProvenance).length > 0 ? { candidateRuleProvenance } : {}),
+  };
+}
+
+function copyTaskModulatorDir(repo, destWork) {
+  mkdirSync(destWork, { recursive: true });
+  if (exportTaskHead(repo, destWork, true)) return;
+  const srcMod = join(repo, '.modulator');
+  if (lstatSync(srcMod, { throwIfNoEntry: false })) {
+    cpSync(srcMod, join(destWork, '.modulator'), { recursive: true, verbatimSymlinks: true });
+  }
+}
+
+/**
+ * Verify candidate pack provenance and rule inventory across all tasks and non-stock arms
+ * before clearing output directories or launching any paid model runs.
+ */
+export function preflightV2Runs({ opts, tasks, candidatePack = null }) {
+  if (opts.engine !== 'v2') {
+    return { candidatePack: null };
+  }
+
+  const verifiedCandidatePack = candidatePack
+    ?? (opts.candidatePack
+      ? loadVerifiedCandidatePack(opts.candidatePack, { expectedDigest: opts.candidateDigest })
+      : null);
+
+  const candidateRuleIds = [...new Set([...opts.disableRules, ...opts.silentRules])];
+  if (verifiedCandidatePack && opts.arms.some(a => SINGLE_RULE_ARMS.includes(a))) {
+    for (const id of candidateRuleIds) {
+      if (!verifiedCandidatePack.ruleIds.includes(id)) {
+        throw new Error(
+          `Candidate pack "${verifiedCandidatePack.packId}" (${verifiedCandidatePack.digest}) does not define target rule "${id}"`,
+        );
+      }
+    }
+  }
+
+  const nonStockArms = opts.arms.filter(a => !isStockArm(a));
+  if (nonStockArms.length === 0) {
+    return { candidatePack: verifiedCandidatePack };
+  }
+
+  const preflightRoot = mkdtempSync(join(realpathSync(tmpdir()), 'modulator-ab-preflight-'));
+  try {
+    for (let taskIdx = 0; taskIdx < tasks.length; taskIdx += 1) {
+      const task = tasks[taskIdx];
+      for (const arm of nonStockArms) {
+        const slotDir = join(preflightRoot, `t${taskIdx}-${arm}`);
+        const workDir = join(slotDir, 'work');
+        const stateDir = join(slotDir, 'state');
+        copyTaskModulatorDir(task.repo, workDir);
+
+        let trustStore = null;
+        if (verifiedCandidatePack) {
+          trustStore = createTrustStore({ stateDir });
+          stageCandidatePack(workDir, verifiedCandidatePack, { trustStore });
+        }
+
+        const overrides = resolveArmRuleOverrides({
+          arm,
+          disableRules: opts.disableRules,
+          silentRules: opts.silentRules,
+        });
+        if (overrides.disabledRules.length > 0) {
+          stageRepoDisabledRules(workDir, overrides.disabledRules);
+        }
+
+        computeArmRuleInventory({
+          arm,
+          workDir,
+          stacks: opts.stacks,
+          disableRules: opts.disableRules,
+          silentRules: opts.silentRules,
+          model: opts.model,
+          role: task.role,
+          candidateRuleIds,
+          trustStore,
+          candidatePack: verifiedCandidatePack,
+        });
+      }
+    }
+  } finally {
+    rmSync(preflightRoot, { recursive: true, force: true });
+  }
+
+  return { candidatePack: verifiedCandidatePack };
 }
 
 function stageObservations(runDir, stage) {
@@ -1856,6 +2256,7 @@ export function buildSummaryData(outDir) {
         ...(Array.isArray(r.stacks) && r.stacks.length > 0 ? { stacks: r.stacks } : {}),
         ...(Array.isArray(r.disabledRules) && r.disabledRules.length > 0 ? { disabledRules: r.disabledRules } : {}),
         ...(Array.isArray(r.silentRules) && r.silentRules.length > 0 ? { silentRules: r.silentRules } : {}),
+        ...(r.candidatePack ? { candidatePack: r.candidatePack } : {}),
         ...(r.noReview ? { noReview: true } : {}),
         ...(r.upfrontGuidanceBytes ? { upfrontGuidanceBytes: r.upfrontGuidanceBytes } : {}),
         ...(r.yokedSchedule ? { yokedSchedule: r.yokedSchedule } : {}),
@@ -2203,6 +2604,16 @@ async function runAb(values) {
     fail(err.message);
   }
 
+  let verifiedCandidatePack = null;
+  if (opts.engine === 'v2') {
+    try {
+      const preflight = preflightV2Runs({ opts, tasks });
+      verifiedCandidatePack = preflight.candidatePack;
+    } catch (err) {
+      fail(err.message);
+    }
+  }
+
   const schedule = buildRunSchedule({
     tasks,
     arms: opts.arms,
@@ -2221,7 +2632,7 @@ async function runAb(values) {
     const isolatedParent = opts.keep ? dir : mkdtempSync(join(realpathSync(tmpdir()), 'modulator-ab-work-'));
     const work = join(isolatedParent, 'work');
     try {
-      await runEntry({ opts, entry, work, dir, tasksDir, scheduleLength: schedule.length });
+      await runEntry({ opts, entry, work, dir, tasksDir, scheduleLength: schedule.length, verifiedCandidatePack });
     } finally {
       if (!opts.keep) rmSync(isolatedParent, { recursive: true, force: true });
     }
@@ -2230,20 +2641,22 @@ async function runAb(values) {
   printSummary(opts.outDir);
 }
 
-async function runEntry({ opts, entry, work, dir, tasksDir, scheduleLength }) {
+async function runEntry({ opts, entry, work, dir, tasksDir, scheduleLength, verifiedCandidatePack = null }) {
   const { sequenceIndex, repeat: n, task, arm } = entry;
   copyRepository(task.repo, work);
 
-  // Stage v2 study inputs (upfront AGENTS.md and/or .modulator/config.json disabled_rules)
-  // into the synthetic task-start commit BEFORE computing baseSha so git status is clean
-  // and study inputs never leak into candidate.patch!
+  // Stage v2 study inputs (upfront AGENTS.md, verified candidate .modulator/pack.json,
+  // and/or .modulator/config.json disabled_rules) into the synthetic task-start commit
+  // BEFORE computing baseSha so git status is clean and study inputs never leak into candidate.patch!
   let stagedUpfront = null;
   let stagedUpfrontSourcePath = null;
+  let stagedCandidatePack = null;
   let stagedRuleOverrides = { disabledRules: [], silentRules: [] };
   let yokedScheduleSummary = null;
   let yokedSchedulePath = null;
   let recordsDir = null;
   let stateDir = null;
+  let trustStore = null;
   let ruleInventory = { activeRuleIds: null, otherRulesSignature: null };
 
   if (opts.engine === 'v2') {
@@ -2252,6 +2665,11 @@ async function runEntry({ opts, entry, work, dir, tasksDir, scheduleLength }) {
       stateDir = join(dir, 'v2-state');
       mkdirSync(recordsDir, { recursive: true });
       mkdirSync(stateDir, { recursive: true });
+      trustStore = createTrustStore({ stateDir });
+
+      if (verifiedCandidatePack) {
+        stagedCandidatePack = stageCandidatePack(work, verifiedCandidatePack, { trustStore });
+      }
 
       stagedRuleOverrides = resolveArmRuleOverrides({
         arm,
@@ -2272,6 +2690,8 @@ async function runEntry({ opts, entry, work, dir, tasksDir, scheduleLength }) {
       model: opts.model,
       role: task.role,
       candidateRuleIds: [...opts.disableRules, ...opts.silentRules],
+      trustStore,
+      candidatePack: verifiedCandidatePack,
     });
 
     if (isUpfrontArm(arm)) {
@@ -2286,7 +2706,7 @@ async function runEntry({ opts, entry, work, dir, tasksDir, scheduleLength }) {
       stagedUpfrontSourcePath = guidance.sourcePath ?? stagedUpfront.path;
     }
 
-    if (stagedUpfront || stagedRuleOverrides.disabledRules.length > 0) {
+    if (stagedUpfront || stagedRuleOverrides.disabledRules.length > 0 || stagedCandidatePack) {
       amendSyntheticBaseCommit(work);
     }
 
@@ -2393,6 +2813,15 @@ async function runEntry({ opts, entry, work, dir, tasksDir, scheduleLength }) {
         upfrontGuidanceSha256: stagedUpfront.sha256,
       } : {}),
       ...(yokedScheduleSummary ? { yokedSchedule: yokedScheduleSummary } : {}),
+      ...(stagedCandidatePack ? {
+        candidatePack: {
+          packId: stagedCandidatePack.packId,
+          packVersion: stagedCandidatePack.version,
+          packLayer: stagedCandidatePack.layer,
+          packDigest: stagedCandidatePack.digest,
+        },
+      } : {}),
+      ...(ruleInventory.candidateRuleProvenance ? { candidateRuleProvenance: ruleInventory.candidateRuleProvenance } : {}),
       ...(ruleInventory.activeRuleIds ? { activeRuleIds: ruleInventory.activeRuleIds } : {}),
       ...(ruleInventory.otherRulesSignature ? { otherRulesSignature: ruleInventory.otherRulesSignature } : {}),
     } : {}),
@@ -2588,7 +3017,8 @@ function blindArtifact(item, submissionId) {
 function assertBlindContent(text, runs) {
   const tokens = new Set([
     UPFRONT_GUIDANCE_MARKER, '--modulator-', 'PI_MODULATOR_', '.modulator/', 'yoked-schedule.json',
-    '--frontier-model', '--disable-rule', '--silent-rule', '--upfront-guidance', '--yoked-seed',
+    '--frontier-model', '--disable-rule', '--silent-rule', '--candidate-pack', '--candidate-digest',
+    '--upfront-guidance', '--yoked-seed',
   ]);
   for (const { result, arm, runDir } of runs) {
     for (const value of [arm, result.model, result.model?.split('/').at(-1), result.profile, runDir]) {
@@ -3220,6 +3650,13 @@ export function analyzeAbResults(outDir, {
   const entries = collectRunRecordsByPath(absOutDir);
   if (entries.length === 0) {
     throw new Error(`No result.json files under ${absOutDir}`);
+  }
+
+  const studyArms = entries.filter(({ run }) => !isStockArm(run.arm));
+  const candidatePacks = new Set(studyArms.map(({ run }) =>
+    run.candidatePack ? JSON.stringify([run.candidatePack.packId, run.candidatePack.packDigest]) : null));
+  if (candidatePacks.size > 1) {
+    throw new Error('Mixed candidate packs or digests in A/B results. Use a fresh output directory for each candidate.');
   }
 
   const allV2Records = entries.flatMap(e => e.v2Records);

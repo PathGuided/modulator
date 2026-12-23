@@ -16,6 +16,7 @@ import {
   captureCandidatePatch,
   classifyExitReason,
   collectResults,
+  computeArmRuleInventory,
   computeStageBudget,
   createSeededRng,
   DEFAULT_PARITY_TOOLS,
@@ -26,14 +27,18 @@ import {
   gradeRun,
   hasActionableProductionFinding,
   importBlindGrades,
+  loadVerifiedCandidatePack,
   mergePhaseMetrics,
   normalizeArmName,
+  normalizeCandidateDigest,
   normalizeToolsOption,
   parseAbArgs,
+  preflightV2Runs,
   readCheckReport,
   renderAbAnalysisReport,
   resolveYokedTurnSchedule,
   sanitizeCandidatePatchForBlind,
+  stageCandidatePack,
   stageUpfrontAgentsMd,
   stageRepoDisabledRules,
   summarizeResults,
@@ -47,7 +52,8 @@ import {
   metricsFromJsonl,
   splitActedAndArtifacts,
 } from '../src/run-metrics.mjs';
-import { SCHEMA_VERSIONS } from '../src/contracts/index.mjs';
+import { computePackDigest, SCHEMA_VERSIONS } from '../src/contracts/index.mjs';
+import { createTrustStore } from '../src/packs/index.mjs';
 
 const AB_SCRIPT = fileURLToPath(new URL('../scripts/ab.mjs', import.meta.url));
 
@@ -2467,4 +2473,663 @@ test('ab.mjs v2: analyze subcommand invokes computeScorecard + analyzePairedRuns
   }
   const retireAnalysis = analyzeAbResults(retireDir, { resamples: 500, maxCppRatio: 1.1 });
   assert.equal(retireAnalysis.primary_comparison.verdict, 'retire_no_practical_benefit');
+});
+
+// ============================================================================
+// Private-Pack Candidate Provenance in scripts/ab.mjs
+// ============================================================================
+
+function makePrivateTeamPack({
+  packId = 'acme-team-rules',
+  version = '0.2.0',
+  rules,
+  disabledRules = undefined,
+  includeDigest = true,
+  layer = 'team',
+} = {}) {
+  const pack = {
+    schema_version: SCHEMA_VERSIONS.RULE_PACK,
+    pack_id: packId,
+    layer,
+    version,
+    owner: 'acme-team',
+    description: 'Private team candidate pack for offline A/B provenance tests.',
+    ...(disabledRules ? { disabled_rules: disabledRules } : {}),
+    rules: rules ?? [
+      {
+        id: 'migration-needs-rollback',
+        pack: layer,
+        description: 'Remind engineers to verify migration rollback after editing migrations.',
+        when: {
+          event: 'tool_result',
+          role: 'build',
+          tool: ['edit', 'write'],
+          path: 'db/migrations/**',
+          detector: 'edit_applied',
+        },
+        do: {
+          tell: 'Run the migration up and down in a disposable test database and inspect the result.',
+        },
+        expect: {
+          detector: 'executed',
+          within_turns: 3,
+        },
+        limit: {
+          per_session: 1,
+        },
+        tags: ['team', 'database', 'migration'],
+      },
+    ],
+  };
+  if (includeDigest) {
+    pack.digest = computePackDigest(pack);
+  }
+  return pack;
+}
+
+function makeOverrideUseEditToolsRule(tell = 'Team override: always use native edit tools for source files.') {
+  return {
+    id: 'use-edit-tools',
+    pack: 'team',
+    description: 'Private team override of the bundled universal use-edit-tools rule.',
+    when: {
+      event: 'tool_result',
+      role: 'build',
+      tool: ['bash'],
+      detector: 'shell_rewrote_source',
+    },
+    do: {
+      tell,
+    },
+    expect: {
+      detector: 'native_edit',
+      within_turns: 5,
+    },
+    limit: {
+      cooldown_turns: 2,
+    },
+    tags: ['team', 'edit'],
+  };
+}
+
+function writeRealActivationFakePi(fakePiPath, logFile) {
+  const packsUrl = new URL('../src/packs/index.mjs', import.meta.url).href;
+  const detectorsUrl = new URL('../src/detectors/index.mjs', import.meta.url).href;
+  const piAdapterUrl = new URL('../src/adapters/pi/index.mjs', import.meta.url).href;
+
+  writeFileSync(
+    fakePiPath,
+    `#!/usr/bin/env node
+import { appendFileSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { createTrustStore, discoverPacks, resolvePacks } from ${JSON.stringify(packsUrl)};
+import { createDefaultRegistry } from ${JSON.stringify(detectorsUrl)};
+import { buildPiAdapterCapabilities } from ${JSON.stringify(piAdapterUrl)};
+
+const args = process.argv.slice(2);
+const model = args[args.indexOf('--model') + 1];
+const stateDir = process.env.PI_MODULATOR_STATE_DIR || null;
+const disableEnv = process.env.PI_MODULATOR_DISABLE_RULES || null;
+const silentEnv = process.env.PI_MODULATOR_SILENT_RULES || null;
+
+if (stateDir) {
+  appendFileSync(stateDir + '/ab-build.jsonl', '{"type":"activated"}\\n');
+}
+
+const registry = createDefaultRegistry();
+const trustStore = createTrustStore({ stateDir: stateDir || undefined });
+const discovered = discoverPacks({ repoPath: process.cwd(), registry, includeFailedTeamPacks: true });
+const resolution = resolvePacks(discovered.packs, {
+  registry,
+  capabilities: buildPiAdapterCapabilities(),
+  trustStore,
+  repoPath: process.cwd(),
+  interactive: false,
+  disabledRules: discovered.config?.disabled_rules ?? [],
+  model,
+});
+
+const activeById = Object.fromEntries(
+  resolution.activeRules.map(r => [r.rule.id, {
+    pack_id: r.pack_id,
+    pack_layer: r.pack_layer,
+    pack_version: r.pack_version,
+    pack_digest: r.pack_digest,
+    tell: r.rule.do?.tell ?? null,
+  }]),
+);
+
+appendFileSync(${JSON.stringify(logFile)}, JSON.stringify({
+  cwd: process.cwd(),
+  stateDir,
+  trustStorePath: trustStore.storePath,
+  disableEnv,
+  silentEnv,
+  discoveredOk: discovered.ok,
+  resolutionOk: resolution.ok,
+  loadedTeamPacks: resolution.packs.filter(p => p.layer === 'team'),
+  activeById,
+  hasStagedPackFile: existsSync('.modulator/pack.json'),
+}) + '\\n');
+
+writeFileSync('src/app.mjs', 'export const migrated = true;\\n');
+console.log(JSON.stringify({
+  type: 'message_end',
+  message: {
+    role: 'assistant',
+    content: [{ type: 'toolCall', id: 'e1', name: 'edit', arguments: { path: 'src/app.mjs' } }],
+    usage: { input: 100, output: 20, cacheRead: 40, cacheWrite: 0, cost: { total: 0.004 } },
+  },
+}));
+console.log(JSON.stringify({ type: 'turn_end' }));
+`,
+    { mode: 0o755 },
+  );
+}
+
+test('ab.mjs private-pack: CLI options, digest normalization, and loadVerifiedCandidatePack fail closed', t => {
+  const root = mkdtempSync(join(tmpdir(), 'pi-ab-cand-opts-'));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+
+  const validPack = makePrivateTeamPack();
+  const packPath = join(root, 'candidate-pack.json');
+  writeFileSync(packPath, `${JSON.stringify(validPack, null, 2)}\n`, 'utf8');
+
+  // 1. CLI parsing & auto-inference to v2 with both prefixed and bare 64-hex digests
+  const bareHex = validPack.digest.slice('sha256:'.length).toUpperCase();
+  assert.equal(normalizeCandidateDigest(bareHex), validPack.digest);
+  assert.equal(normalizeCandidateDigest(validPack.digest), validPack.digest);
+  assert.equal(normalizeCandidateDigest(null), null);
+  assert.throws(() => normalizeCandidateDigest('  '), /Invalid --candidate-digest/);
+  assert.throws(() => validateRunOptions({ tasks: 't', model: 'a/b', 'candidate-pack': '' }), /nonempty path/);
+  assert.throws(() => normalizeCandidateDigest('not-a-digest'), /Invalid --candidate-digest/);
+
+  const parsed = validateRunOptions(parseAbArgs([
+    'run',
+    '--tasks', 'tasks.json',
+    '--model', 'deepseek/deepseek-flash',
+    '--disable-rule', 'migration-needs-rollback',
+    '--candidate-pack', packPath,
+    '--candidate-digest', bareHex,
+  ]).values);
+  assert.equal(parsed.engine, 'v2');
+  assert.deepEqual(parsed.arms, ['rule-disabled', 'rule-enabled']);
+  assert.equal(parsed.candidatePack, packPath);
+  assert.equal(parsed.candidateDigest, validPack.digest);
+
+  // Conflict checks
+  const req = { tasks: 'tasks.json', model: 'deepseek/deepseek-flash' };
+  assert.throws(
+    () => validateRunOptions({ ...req, 'candidate-digest': validPack.digest }),
+    /--candidate-digest requires --candidate-pack/,
+  );
+  assert.throws(
+    () => validateRunOptions({ ...req, 'candidate-pack': join(root, 'missing.json') }),
+    /--candidate-pack file does not exist/,
+  );
+  assert.throws(
+    () => validateRunOptions({ ...req, engine: 'v1', 'candidate-pack': packPath }),
+    /require --engine v2/,
+  );
+
+  // 2. loadVerifiedCandidatePack succeeds on valid pack + matching digest
+  const verified = loadVerifiedCandidatePack(packPath, { expectedDigest: validPack.digest });
+  assert.equal(verified.packId, 'acme-team-rules');
+  assert.equal(verified.layer, 'team');
+  assert.equal(verified.digest, validPack.digest);
+  assert.deepEqual(verified.ruleIds, ['migration-needs-rollback']);
+
+  // 3. Fail closed on tampered --candidate-digest mismatch
+  const wrongDigest = `sha256:${'0'.repeat(64)}`;
+  assert.throws(
+    () => loadVerifiedCandidatePack(packPath, { expectedDigest: wrongDigest }),
+    /digest mismatch/,
+  );
+
+  // 4. Fail closed on tampered embedded pack.digest
+  const tamperedPackPath = join(root, 'tampered-embedded.json');
+  writeFileSync(tamperedPackPath, JSON.stringify({ ...validPack, digest: wrongDigest }, null, 2));
+  assert.throws(
+    () => loadVerifiedCandidatePack(tamperedPackPath),
+    /digest mismatch/,
+  );
+
+  // 5. Fail closed on privilege expansion key
+  const privPackPath = join(root, 'priv-pack.json');
+  const privPack = makePrivateTeamPack({ includeDigest: false });
+  privPack.bypass_approval = true;
+  writeFileSync(privPackPath, JSON.stringify(privPack, null, 2));
+  assert.throws(
+    () => loadVerifiedCandidatePack(privPackPath),
+    /bypass_approval|privilege/,
+  );
+
+  // 6. Fail closed on non-team layer
+  const universalPackPath = join(root, 'universal-pack.json');
+  const universalPack = makePrivateTeamPack({ layer: 'universal' });
+  writeFileSync(universalPackPath, JSON.stringify(universalPack, null, 2));
+  assert.throws(
+    () => loadVerifiedCandidatePack(universalPackPath),
+    /expected pack layer "team"/,
+  );
+
+  // 7. Fail closed on unregistered detector
+  const badDetectorPath = join(root, 'bad-detector.json');
+  const badDetectorPack = makePrivateTeamPack({
+    rules: [{
+      ...validPack.rules[0],
+      when: { ...validPack.rules[0].when, detector: 'totally_unregistered_detector' },
+    }],
+  });
+  writeFileSync(badDetectorPath, JSON.stringify(badDetectorPack, null, 2));
+  assert.throws(
+    () => loadVerifiedCandidatePack(badDetectorPath),
+    /detector|validation/,
+  );
+});
+
+test('ab.mjs private-pack E2E: brand-new private team rule runs with isolated trust store, verified team provenance, and zero candidate.patch leakage', t => {
+  const root = mkdtempSync(join(tmpdir(), 'pi-ab-priv-new-'));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+
+  const repo = join(root, 'starter');
+  mkdirSync(join(repo, 'src'), { recursive: true });
+  writeFileSync(join(repo, 'src/app.mjs'), 'export const migrated = false;\n');
+
+  const candidatePack = makePrivateTeamPack();
+  const candidatePackPath = join(root, 'staged', 'candidate-pack.json');
+  mkdirSync(join(root, 'staged'), { recursive: true });
+  writeFileSync(candidatePackPath, `${JSON.stringify(candidatePack, null, 2)}\n`, 'utf8');
+
+  const piLog = join(root, 'pi-calls.jsonl');
+  const fakePi = join(root, 'fake-pi-real-activation.mjs');
+  writeRealActivationFakePi(fakePi, piLog);
+
+  const tasksFile = join(root, 'tasks.json');
+  writeFileSync(tasksFile, JSON.stringify({
+    tasks: [{
+      name: 'migration-task',
+      role: 'build',
+      repo: './starter',
+      prompt: 'Update migration',
+      check: 'node -e "process.exit(require(\'fs\').readFileSync(\'src/app.mjs\', \'utf8\').includes(\'migrated = true\') ? 0 : 1)"',
+    }],
+  }));
+
+  const fakeXdgState = join(root, 'fake-global-xdg-state');
+  mkdirSync(fakeXdgState, { recursive: true });
+  const outDir = join(root, 'out');
+
+  execFileSync(process.execPath, [
+    AB_SCRIPT, 'run',
+    '--tasks', tasksFile,
+    '--model', 'deepseek/deepseek-flash',
+    '--arms', 'rule-disabled,rule-silent,rule-enabled',
+    '--disable-rule', 'migration-needs-rollback',
+    '--silent-rule', 'migration-needs-rollback',
+    '--candidate-pack', candidatePackPath,
+    '--candidate-digest', candidatePack.digest,
+    '--pi', fakePi,
+    '--out', outDir,
+  ], {
+    encoding: 'utf8',
+    env: { ...process.env, XDG_STATE_HOME: fakeXdgState },
+  });
+
+  // Global user trust store MUST remain completely untouched!
+  assert.equal(existsSync(join(fakeXdgState, 'pi-modulator', 'trust-store.json')), false);
+
+  const calls = readFileSync(piLog, 'utf8').trim().split('\n').map(l => JSON.parse(l));
+  assert.equal(calls.length, 3); // rule-disabled, rule-silent, rule-enabled
+  const [disCall, silCall, enCall] = calls;
+
+  // All 3 arms ran with isolated per-run trust stores inside their own v2-state/ directory
+  for (const [armName, call] of [['rule-disabled', disCall], ['rule-silent', silCall], ['rule-enabled', enCall]]) {
+    assert.equal(call.discoveredOk, true, `${armName} discovery must succeed`);
+    assert.equal(call.resolutionOk, true, `${armName} resolution must succeed`);
+    assert.equal(call.hasStagedPackFile, true, `${armName} must stage .modulator/pack.json`);
+    assert.equal(call.trustStorePath, join(outDir, 'migration-task', `${armName}-1`, 'v2-state', 'trust-store.json'));
+    assert.equal(existsSync(call.trustStorePath), true);
+    const trustJson = JSON.parse(readFileSync(call.trustStorePath, 'utf8'));
+    const entries = Object.values(trustJson.approvals);
+    assert.equal(entries.length, 1, 'Isolated trust store must approve ONLY the exact candidate pack');
+    assert.equal(entries[0].pack_id, candidatePack.pack_id);
+    assert.equal(entries[0].digest, candidatePack.digest);
+    assert.equal(call.loadedTeamPacks.length, 1);
+    assert.equal(call.loadedTeamPacks[0].status, 'loaded');
+    assert.equal(call.loadedTeamPacks[0].digest, candidatePack.digest);
+  }
+
+  // Provenance in real Pi activation: active in rule-enabled & rule-silent, disabled in rule-disabled
+  assert.equal(disCall.activeById['migration-needs-rollback'], undefined);
+  assert.deepEqual(enCall.activeById['migration-needs-rollback'], {
+    pack_id: candidatePack.pack_id,
+    pack_layer: 'team',
+    pack_version: candidatePack.version,
+    pack_digest: candidatePack.digest,
+    tell: candidatePack.rules[0].do.tell,
+  });
+  assert.deepEqual(silCall.activeById['migration-needs-rollback'], enCall.activeById['migration-needs-rollback']);
+  assert.equal(silCall.silentEnv, 'migration-needs-rollback');
+
+  // Result metadata & paired integrity
+  const enRes = JSON.parse(readFileSync(join(outDir, 'migration-task', 'rule-enabled-1', 'result.json'), 'utf8'));
+  const disRes = JSON.parse(readFileSync(join(outDir, 'migration-task', 'rule-disabled-1', 'result.json'), 'utf8'));
+  const silRes = JSON.parse(readFileSync(join(outDir, 'migration-task', 'rule-silent-1', 'result.json'), 'utf8'));
+
+  assert.equal(enRes.pass, true);
+  assert.equal(disRes.pass, true);
+  assert.equal(JSON.stringify(enRes).includes(candidatePackPath), false);
+  assert.equal(enRes.candidatePack.packId, candidatePack.pack_id);
+  assert.equal(enRes.candidatePack.packDigest, candidatePack.digest);
+  assert.equal(enRes.candidateRuleProvenance['migration-needs-rollback'].packLayer, 'team');
+  assert.equal(enRes.candidateRuleProvenance['migration-needs-rollback'].packDigest, candidatePack.digest);
+  assert.equal(enRes.candidateRuleProvenance['migration-needs-rollback'].status, 'active');
+  assert.equal(disRes.candidateRuleProvenance['migration-needs-rollback'].status, 'disabled');
+  assert.equal(disRes.candidateRuleProvenance['migration-needs-rollback'].packDigest, candidatePack.digest);
+  assert.equal(silRes.candidateRuleProvenance['migration-needs-rollback'].status, 'silent');
+  assert.ok(enRes.activeRuleIds.includes('migration-needs-rollback'));
+  assert.ok(!disRes.activeRuleIds.includes('migration-needs-rollback'));
+  assert.ok(!silRes.activeRuleIds.includes('migration-needs-rollback'));
+  assert.equal(enRes.otherRulesSignature, disRes.otherRulesSignature);
+  assert.equal(enRes.otherRulesSignature, silRes.otherRulesSignature);
+
+  // Zero leakage of .modulator/pack.json or .modulator/config.json into candidate.patch!
+  for (const armName of ['rule-disabled', 'rule-silent', 'rule-enabled']) {
+    const patch = readFileSync(join(outDir, 'migration-task', `${armName}-1`, 'candidate.patch'), 'utf8');
+    assert.ok(patch.includes('+export const migrated = true;'));
+    assert.ok(!patch.includes('.modulator/pack.json'), `${armName} candidate.patch leaked .modulator/pack.json`);
+    assert.ok(!patch.includes('.modulator/config.json'), `${armName} candidate.patch leaked .modulator/config.json`);
+  }
+
+  // Paired analyzer confirms rule toggle integrity cleanly
+  const analysis = analyzeAbResults(outDir, { resamples: 200 });
+  assert.equal(analysis.primary_comparison.candidate_rule_id, 'migration-needs-rollback');
+  assert.equal(analysis.primary_comparison.integrity.ok, true);
+  disRes.candidatePack.packDigest = 'sha256:' + '0'.repeat(64);
+  writeFileSync(join(outDir, 'migration-task', 'rule-disabled-1', 'result.json'), JSON.stringify(disRes));
+  assert.throws(() => analyzeAbResults(outDir), /Mixed candidate packs/);
+});
+
+test('ab.mjs private-pack E2E: private override of bundled rule resolves exact candidate digest and fails closed without --candidate-pack', t => {
+  const root = mkdtempSync(join(tmpdir(), 'pi-ab-priv-override-'));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+
+  const overrideTell = 'Team override: never use bash heredocs; edit files with the native edit tool.';
+  const overridePack = makePrivateTeamPack({
+    packId: 'acme-override-pack',
+    rules: [makeOverrideUseEditToolsRule(overrideTell)],
+  });
+
+  // Create a git-backed starter repo that already commits .modulator/pack.json overriding bundled `use-edit-tools`!
+  const repo = join(root, 'starter-git');
+  mkdirSync(join(repo, 'src'), { recursive: true });
+  mkdirSync(join(repo, '.modulator'), { recursive: true });
+  writeFileSync(join(repo, 'src/app.mjs'), 'export const migrated = false;\n');
+  writeFileSync(join(repo, '.modulator/pack.json'), `${JSON.stringify(overridePack, null, 2)}\n`, 'utf8');
+  execFileSync('git', ['init', '-q'], { cwd: repo });
+  execFileSync('git', ['config', 'user.email', 'test@example.invalid'], { cwd: repo });
+  execFileSync('git', ['config', 'user.name', 'Test'], { cwd: repo });
+  execFileSync('git', ['add', '.'], { cwd: repo });
+  execFileSync('git', ['commit', '-q', '-m', 'init with team override pack'], { cwd: repo });
+
+  const piLog = join(root, 'pi-calls.jsonl');
+  const fakePi = join(root, 'fake-pi-override.mjs');
+  writeRealActivationFakePi(fakePi, piLog);
+
+  const tasksFile = join(root, 'tasks.json');
+  writeFileSync(tasksFile, JSON.stringify({
+    tasks: [{
+      name: 'override-task',
+      role: 'build',
+      repo: './starter-git',
+      prompt: 'Edit src/app.mjs',
+      check: 'node -e "process.exit(require(\'fs\').readFileSync(\'src/app.mjs\', \'utf8\').includes(\'migrated = true\') ? 0 : 1)"',
+    }],
+  }));
+
+  // 1. WITHOUT --candidate-pack: MUST FAIL CLOSED before launching ANY Pi subprocess!
+  //    Must NOT silently fall back to bundled universal `use-edit-tools`!
+  const outNoFlag = join(root, 'out-no-flag');
+  const noFlagRun = spawnSync(process.execPath, [
+    AB_SCRIPT, 'run',
+    '--tasks', tasksFile,
+    '--model', 'deepseek/deepseek-flash',
+    '--arms', 'rule-disabled,rule-enabled',
+    '--disable-rule', 'use-edit-tools',
+    '--pi', fakePi,
+    '--out', outNoFlag,
+  ], { encoding: 'utf8' });
+  assert.equal(noFlagRun.status, 1);
+  assert.match(noFlagRun.stderr, /unapproved_pack/);
+  assert.match(noFlagRun.stderr, /--candidate-pack/);
+  assert.equal(existsSync(piLog), false, 'Zero Pi runs may launch when unapproved repo pack shadows target rule');
+
+  // 2. WITH --candidate-pack + --candidate-digest: resolves exact team override (NOT bundled universal)!
+  const outWithFlag = join(root, 'out-with-flag');
+  execFileSync(process.execPath, [
+    AB_SCRIPT, 'run',
+    '--tasks', tasksFile,
+    '--model', 'deepseek/deepseek-flash',
+    '--arms', 'rule-disabled,rule-enabled',
+    '--disable-rule', 'use-edit-tools',
+    '--candidate-pack', join(repo, '.modulator/pack.json'),
+    '--candidate-digest', overridePack.digest,
+    '--pi', fakePi,
+    '--out', outWithFlag,
+  ], { encoding: 'utf8' });
+
+  const calls = readFileSync(piLog, 'utf8').trim().split('\n').map(l => JSON.parse(l));
+  assert.equal(calls.length, 2);
+  const [disCall, enCall] = calls;
+
+  // rule-enabled resolved the EXACT team override pack digest & text — NOT pathguided-universal!
+  assert.deepEqual(enCall.activeById['use-edit-tools'], {
+    pack_id: 'acme-override-pack',
+    pack_layer: 'team',
+    pack_version: overridePack.version,
+    pack_digest: overridePack.digest,
+    tell: overrideTell,
+  });
+  // rule-disabled completely disabled use-edit-tools (no fallback to universal!)
+  assert.equal(disCall.activeById['use-edit-tools'], undefined);
+
+  const enRes = JSON.parse(readFileSync(join(outWithFlag, 'override-task', 'rule-enabled-1', 'result.json'), 'utf8'));
+  const disRes = JSON.parse(readFileSync(join(outWithFlag, 'override-task', 'rule-disabled-1', 'result.json'), 'utf8'));
+  assert.equal(enRes.candidateRuleProvenance['use-edit-tools'].packLayer, 'team');
+  assert.equal(enRes.candidateRuleProvenance['use-edit-tools'].packId, 'acme-override-pack');
+  assert.equal(enRes.candidateRuleProvenance['use-edit-tools'].packDigest, overridePack.digest);
+  assert.equal(disRes.candidateRuleProvenance['use-edit-tools'].packLayer, 'team');
+  assert.equal(disRes.candidateRuleProvenance['use-edit-tools'].status, 'disabled');
+  assert.equal(enRes.otherRulesSignature, disRes.otherRulesSignature);
+
+  const enPatch = readFileSync(join(outWithFlag, 'override-task', 'rule-enabled-1', 'candidate.patch'), 'utf8');
+  assert.ok(enPatch.includes('+export const migrated = true;'));
+  assert.ok(!enPatch.includes('.modulator/pack.json'));
+});
+
+test('ab.mjs private-pack: fails closed before any Pi run on missing target rule, tampered digest, model exclusion, and repo pack conflicts', t => {
+  const root = mkdtempSync(join(tmpdir(), 'pi-ab-priv-failclosed-'));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+
+  const repo = join(root, 'starter');
+  mkdirSync(join(repo, 'src'), { recursive: true });
+  writeFileSync(join(repo, 'src/app.mjs'), 'export const migrated = false;\n');
+
+  const piCalledMarker = join(root, 'pi-was-called');
+  const fakePi = join(root, 'fake-pi-should-not-run.mjs');
+  writeFileSync(fakePi, `#!/usr/bin/env node\nimport { writeFileSync } from 'node:fs';\nwriteFileSync(${JSON.stringify(piCalledMarker)}, 'called');\nprocess.exit(99);\n`, { mode: 0o755 });
+
+  const tasksFile = join(root, 'tasks.json');
+  writeFileSync(tasksFile, JSON.stringify({
+    tasks: [{ name: 't1', role: 'build', repo: './starter', prompt: 'Do work', check: 'true' }],
+  }));
+
+  // 1. Candidate pack missing the target rule ID (even though `use-edit-tools` exists in bundled universal!)
+  const otherPack = makePrivateTeamPack(); // defines only `migration-needs-rollback`
+  const otherPackPath = join(root, 'other-pack.json');
+  writeFileSync(otherPackPath, JSON.stringify(otherPack, null, 2));
+
+  const missingRuleRun = spawnSync(process.execPath, [
+    AB_SCRIPT, 'run',
+    '--tasks', tasksFile,
+    '--model', 'deepseek/deepseek-flash',
+    '--arms', 'rule-disabled,rule-enabled',
+    '--disable-rule', 'use-edit-tools',
+    '--candidate-pack', otherPackPath,
+    '--pi', fakePi,
+    '--out', join(root, 'out-missing-rule'),
+  ], { encoding: 'utf8' });
+  assert.equal(missingRuleRun.status, 1);
+  assert.match(missingRuleRun.stderr, /does not define target rule "use-edit-tools"/);
+  assert.equal(existsSync(piCalledMarker), false);
+
+  // 2. Tampered --candidate-digest fails before launching Pi
+  const badDigestRun = spawnSync(process.execPath, [
+    AB_SCRIPT, 'run',
+    '--tasks', tasksFile,
+    '--model', 'deepseek/deepseek-flash',
+    '--arms', 'rule-disabled,rule-enabled',
+    '--disable-rule', 'migration-needs-rollback',
+    '--candidate-pack', otherPackPath,
+    '--candidate-digest', `sha256:${'f'.repeat(64)}`,
+    '--pi', fakePi,
+    '--out', join(root, 'out-bad-digest'),
+  ], { encoding: 'utf8' });
+  assert.equal(badDigestRun.status, 1);
+  assert.match(badDigestRun.stderr, /digest mismatch/);
+  assert.equal(existsSync(piCalledMarker), false);
+
+  // 3. Candidate rule excluded by when.model.exclude fails before launching Pi
+  const excludedPack = makePrivateTeamPack({
+    rules: [{
+      ...otherPack.rules[0],
+      when: { ...otherPack.rules[0].when, model: { exclude: ['deepseek-flash'] } },
+    }],
+  });
+  const excludedPackPath = join(root, 'excluded-pack.json');
+  writeFileSync(excludedPackPath, JSON.stringify(excludedPack, null, 2));
+  const modelExcludedRun = spawnSync(process.execPath, [
+    AB_SCRIPT, 'run',
+    '--tasks', tasksFile,
+    '--model', 'deepseek/deepseek-flash',
+    '--arms', 'rule-disabled,rule-enabled',
+    '--disable-rule', 'migration-needs-rollback',
+    '--candidate-pack', excludedPackPath,
+    '--pi', fakePi,
+    '--out', join(root, 'out-excluded'),
+  ], { encoding: 'utf8' });
+  assert.equal(modelExcludedRun.status, 1);
+  assert.match(modelExcludedRun.stderr, /Candidate rule is inactive or unknown: migration-needs-rollback/);
+  assert.equal(existsSync(piCalledMarker), false);
+
+  // 4. Task repo with an unrelated .modulator/pack.json (different pack_id) fails closed
+  const unrelatedRepo = join(root, 'unrelated-repo');
+  mkdirSync(join(unrelatedRepo, '.modulator'), { recursive: true });
+  const unrelatedExisting = makePrivateTeamPack({ packId: 'existing-other-team' });
+  writeFileSync(join(unrelatedRepo, '.modulator/pack.json'), JSON.stringify(unrelatedExisting, null, 2));
+  const unrelatedTasks = join(root, 'unrelated-tasks.json');
+  writeFileSync(unrelatedTasks, JSON.stringify({
+    tasks: [{ name: 't-conflict', role: 'build', repo: './unrelated-repo', prompt: 'Do work', check: 'true' }],
+  }));
+  const conflictRun = spawnSync(process.execPath, [
+    AB_SCRIPT, 'run',
+    '--tasks', unrelatedTasks,
+    '--model', 'deepseek/deepseek-flash',
+    '--arms', 'rule-disabled,rule-enabled',
+    '--disable-rule', 'migration-needs-rollback',
+    '--candidate-pack', otherPackPath,
+    '--pi', fakePi,
+    '--out', join(root, 'out-conflict'),
+  ], { encoding: 'utf8' });
+  assert.equal(conflictRun.status, 1);
+  assert.match(conflictRun.stderr, /unrelated \.modulator\/pack\.json/);
+  assert.equal(existsSync(piCalledMarker), false);
+
+  // 5. Same pack_id dropping existing repo rules fails closed, while preserving existing rules + adding candidate succeeds!
+  const repoSameId = join(root, 'repo-same-id');
+  mkdirSync(join(repoSameId, '.modulator'), { recursive: true });
+  const existingRule = makeOverrideUseEditToolsRule('Keep existing repo rule.');
+  const baseRepoPack = makePrivateTeamPack({ packId: 'acme-team-rules', rules: [existingRule] });
+  writeFileSync(join(repoSameId, '.modulator/pack.json'), JSON.stringify(baseRepoPack, null, 2));
+
+  const stateDir = join(root, 'stage-state');
+  const trustStore = createTrustStore({ stateDir });
+  const verifiedOmitted = loadVerifiedCandidatePack(otherPackPath); // same pack_id, missing `use-edit-tools`
+  assert.throws(
+    () => stageCandidatePack(repoSameId, verifiedOmitted, { trustStore }),
+    /omits existing rule\(s\).*use-edit-tools/,
+  );
+
+  // Superset candidate pack (same pack_id, preserves `use-edit-tools` + adds `migration-needs-rollback`) succeeds!
+  const supersetPack = makePrivateTeamPack({
+    packId: 'acme-team-rules',
+    rules: [existingRule, otherPack.rules[0]],
+  });
+  const supersetPath = join(root, 'superset-pack.json');
+  writeFileSync(supersetPath, JSON.stringify(supersetPack, null, 2));
+  const verifiedSuperset = loadVerifiedCandidatePack(supersetPath);
+  const staged = stageCandidatePack(repoSameId, verifiedSuperset, { trustStore });
+  assert.equal(staged.digest, supersetPack.digest);
+  const inv = computeArmRuleInventory({
+    arm: 'rule-enabled',
+    workDir: repoSameId,
+    disableRules: ['migration-needs-rollback'],
+    candidateRuleIds: ['migration-needs-rollback'],
+    model: 'deepseek/deepseek-flash',
+    trustStore,
+    candidatePack: verifiedSuperset,
+  });
+  assert.ok(inv.activeRuleIds.includes('use-edit-tools'));
+  assert.ok(inv.activeRuleIds.includes('migration-needs-rollback'));
+  assert.equal(inv.candidateRuleProvenance['migration-needs-rollback'].packLayer, 'team');
+  assert.equal(inv.candidateRuleProvenance['migration-needs-rollback'].packDigest, supersetPack.digest);
+
+  const malformed = { ...supersetPack, rules: [null] };
+  const repoFile = join(repoSameId, '.modulator/pack.json');
+  writeFileSync(repoFile, JSON.stringify(malformed));
+  assert.throws(() => stageCandidatePack(repoSameId, verifiedSuperset, { trustStore }), /invalid .*pack.json/);
+  assert.deepEqual(JSON.parse(readFileSync(repoFile, 'utf8')), malformed);
+
+  // 6. Symlinked .modulator/pack.json and conflicting .modulator/rules.json fail closed
+  const symRepo = join(root, 'sym-repo');
+  mkdirSync(join(symRepo, '.modulator'), { recursive: true });
+  symlinkSync(otherPackPath, join(symRepo, '.modulator/pack.json'));
+  assert.throws(
+    () => stageCandidatePack(symRepo, verifiedOmitted, { trustStore }),
+    /linked/,
+  );
+
+  const rulesJsonRepo = join(root, 'rules-json-repo');
+  mkdirSync(join(rulesJsonRepo, '.modulator'), { recursive: true });
+  writeFileSync(join(rulesJsonRepo, '.modulator/rules.json'), JSON.stringify([existingRule]));
+  assert.throws(
+    () => stageCandidatePack(rulesJsonRepo, verifiedOmitted, { trustStore }),
+    /\.modulator\/rules\.json/,
+  );
+
+  // 7. --keep mode keeps isolated v2-state/trust-store.json outside work/ and works with p0-stock,p2-default-pack
+  const keepLog = join(root, 'keep-calls.jsonl');
+  const keepFakePi = join(root, 'fake-pi-keep.mjs');
+  writeRealActivationFakePi(keepFakePi, keepLog);
+  const outKeep = join(root, 'out-keep');
+  execFileSync(process.execPath, [
+    AB_SCRIPT, 'run',
+    '--tasks', tasksFile,
+    '--model', 'deepseek/deepseek-flash',
+    '--arms', 'p0-stock,p2-default-pack',
+    '--candidate-pack', otherPackPath,
+    '--candidate-digest', otherPack.digest,
+    '--keep',
+    '--pi', keepFakePi,
+    '--out', outKeep,
+  ], { encoding: 'utf8' });
+  const keepCalls = readFileSync(keepLog, 'utf8').trim().split('\n').map(l => JSON.parse(l));
+  assert.equal(keepCalls.length, 2);
+  assert.equal(keepCalls[0].hasStagedPackFile, false); // p0-stock does not stage candidate pack
+  assert.equal(keepCalls[1].hasStagedPackFile, true);  // p2-default-pack stages and approves candidate pack
+  assert.equal(keepCalls[1].activeById['migration-needs-rollback'].pack_digest, otherPack.digest);
+  assert.equal(existsSync(join(outKeep, 't1', 'p2-default-pack-1', 'work', '.modulator', 'pack.json')), true);
+  assert.equal(existsSync(join(outKeep, 't1', 'p2-default-pack-1', 'v2-state', 'trust-store.json')), true);
+  const keepPatch = readFileSync(join(outKeep, 't1', 'p2-default-pack-1', 'candidate.patch'), 'utf8');
+  assert.ok(!keepPatch.includes('.modulator/pack.json'));
 });
