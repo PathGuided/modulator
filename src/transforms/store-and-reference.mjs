@@ -34,6 +34,10 @@ function normalizePosixPath(p) {
   return isAbs ? `/${joined}` : joined;
 }
 
+function isAbsolutePosixOrWinPath(p) {
+  return p.startsWith('/') || /^[A-Za-z]:[/\\]/.test(p);
+}
+
 function isPathInsideOrEqual(candidate, root) {
   const normCandidate = normalizePosixPath(candidate);
   const normRoot = normalizePosixPath(root);
@@ -89,7 +93,17 @@ export function storeAndReference(payload = {}, params = {}, context = {}) {
 
   let suggestedExternalPath = null;
   if (typeof context?.externalArtifactDir === 'string' && context.externalArtifactDir.trim().length > 0) {
-    const extDir = normalizePosixPath(context.externalArtifactDir.trim());
+    const rawExtDir = context.externalArtifactDir.trim();
+    const repoRootLabel =
+      typeof context?.repoRoot === 'string' && context.repoRoot.trim().length > 0
+        ? ` outside repoRoot "${normalizePosixPath(context.repoRoot.trim())}"`
+        : ' outside the repository checkout';
+    if (!isAbsolutePosixOrWinPath(rawExtDir)) {
+      throw new Error(
+        `store_and_reference refused: externalArtifactDir "${rawExtDir}" must be an absolute path${repoRootLabel}`,
+      );
+    }
+    const extDir = normalizePosixPath(rawExtDir);
     if (typeof context?.repoRoot === 'string' && context.repoRoot.trim().length > 0) {
       const repoRoot = normalizePosixPath(context.repoRoot.trim());
       if (isPathInsideOrEqual(extDir, repoRoot)) {

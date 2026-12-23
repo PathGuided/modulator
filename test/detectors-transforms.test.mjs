@@ -606,6 +606,36 @@ describe('Universal Review & Finish Detectors', () => {
       matched: false,
       unknown: true,
     });
+
+    // On finish, a build-1 read outside the diff must NOT satisfy review-1
+    const buildReadOutside = makeToolResult({
+      role: 'build',
+      phase: 'build-1',
+      seq: 1,
+      tool: 'read',
+      path: 'src/caller.mjs',
+      is_error: false,
+    });
+    const reviewFinish = makeFinish({
+      role: 'review',
+      phase: 'review-1',
+      seq: 5,
+      observations: { git: { changed_files: ['src/changed.mjs'] } },
+    });
+    assert.deepEqual(run('read_outside_diff', reviewFinish, { history: [buildReadOutside] }), { matched: false });
+
+    const reviewReadOutside = makeToolResult({
+      role: 'review',
+      phase: 'review-1',
+      seq: 3,
+      tool: 'read',
+      path: 'src/caller.mjs',
+      is_error: false,
+    });
+    assert.deepEqual(
+      run('read_outside_diff', reviewFinish, { history: [buildReadOutside, reviewReadOutside] }),
+      { matched: true },
+    );
   });
 
   it('nothing_executed & executed distinguish live probes from read-only lookups', () => {
@@ -869,6 +899,41 @@ describe('Stack TypeScript-on-Node Detectors (typescript-node-stack-eval.md cont
 
     // 7. Missing digest or missing compiler evidence -> UNKNOWN
     assert.deepEqual(run('ts_typecheck_passed_for_head', makeFinish({})), { matched: false, unknown: true });
+
+    // 8. Later failed re-run OR second TS project failure on same digest supersedes earlier pass -> FALSE
+    const tsPassProjectA = makeToolResult({
+      seq: 10,
+      observations: {
+        git: { diff_sha256: SHA_A },
+        test_runs: [{ command: 'npx tsc -p tsconfig.a.json --noEmit', target: 'ts:typecheck:a', passed: true, exit_code: 0, revision_sha256: SHA_A }],
+      },
+    });
+    const tsFailRerunA = makeToolResult({
+      seq: 11,
+      observations: {
+        git: { diff_sha256: SHA_A },
+        test_runs: [{ command: 'npx tsc -p tsconfig.a.json --noEmit', target: 'ts:typecheck:a', passed: false, exit_code: 2, revision_sha256: SHA_A }],
+      },
+    });
+    assert.deepEqual(
+      run('ts_typecheck_passed_for_head', makeFinish({ seq: 12, observations: { git: { diff_sha256: SHA_A } } }), {
+        history: [tsPassProjectA, tsFailRerunA],
+      }),
+      { matched: false },
+    );
+    const tsFailProjectB = makeToolResult({
+      seq: 11,
+      observations: {
+        git: { diff_sha256: SHA_A },
+        test_runs: [{ command: 'npx tsc -p tsconfig.b.json --noEmit', target: 'ts:typecheck:b', passed: false, exit_code: 2, revision_sha256: SHA_A }],
+      },
+    });
+    assert.deepEqual(
+      run('ts_typecheck_passed_for_head', makeFinish({ seq: 12, observations: { git: { diff_sha256: SHA_A } } }), {
+        history: [tsPassProjectA, tsFailProjectB],
+      }),
+      { matched: false },
+    );
   });
 
   it('node_esm_ts_import_error & esm_import_fixed_cleanly enforce strict ESM correlation', () => {
@@ -954,6 +1019,50 @@ describe('Stack TypeScript-on-Node Detectors (typescript-node-stack-eval.md cont
       ),
       { matched: false, unknown: true },
     );
+
+    // Pre-origin pass (seq <= origin.seq) must NOT satisfy recovery when currentDigest is absent
+    const preOriginPass = makeToolResult({
+      seq: 2,
+      turn: 1,
+      tool: 'bash',
+      command: 'npx tsc --noEmit',
+      is_error: false,
+      observations: {
+        test_runs: [{ command: 'npx tsc --noEmit', passed: true, exit_code: 0 }],
+      },
+    });
+    const finishWithoutRerun = makeFinish({
+      seq: 8,
+      turn: 4,
+      observations: {
+        facts: { esm_specifier_resolved: true, ts_module_settings_preserved: true },
+      },
+    });
+    assert.deepEqual(
+      run('esm_import_fixed_cleanly', finishWithoutRerun, {
+        history: [preOriginPass],
+        origin: { command: 'npx tsc --noEmit', seq: 5, turn: 2 },
+      }),
+      { matched: false, unknown: true },
+    );
+    // Post-origin pass (seq > origin.seq) DOES satisfy recovery
+    const postOriginPass = makeToolResult({
+      seq: 7,
+      turn: 3,
+      tool: 'bash',
+      command: 'npx tsc --noEmit',
+      is_error: false,
+      observations: {
+        test_runs: [{ command: 'npx tsc --noEmit', passed: true, exit_code: 0 }],
+      },
+    });
+    assert.deepEqual(
+      run('esm_import_fixed_cleanly', finishWithoutRerun, {
+        history: [preOriginPass, postOriginPass],
+        origin: { command: 'npx tsc --noEmit', seq: 5, turn: 2 },
+      }),
+      { matched: true },
+    );
   });
 });
 
@@ -1003,6 +1112,28 @@ describe('Stack Elixir Detectors', () => {
 
     // Missing observations -> UNKNOWN
     assert.deepEqual(run('elixir_compile_or_test_passed_for_head', makeFinish({})), { matched: false, unknown: true });
+
+    // Later failed mix test on same digest supersedes earlier passing mix compile/test -> FALSE
+    const mixCompilePass = makeToolResult({
+      seq: 1,
+      observations: {
+        git: { diff_sha256: SHA_A },
+        test_runs: [{ command: 'mix compile', target: 'elixir:compile', passed: true, exit_code: 0, revision_sha256: SHA_A }],
+      },
+    });
+    const mixTestFail = makeToolResult({
+      seq: 2,
+      observations: {
+        git: { diff_sha256: SHA_A },
+        test_runs: [{ command: 'mix test', target: 'elixir:test', passed: false, exit_code: 1, revision_sha256: SHA_A }],
+      },
+    });
+    assert.deepEqual(
+      run('elixir_compile_or_test_passed_for_head', makeFinish({ seq: 3, observations: { git: { diff_sha256: SHA_A } } }), {
+        history: [mixCompilePass, mixTestFail],
+      }),
+      { matched: false },
+    );
   });
 });
 
@@ -1125,6 +1256,47 @@ describe('Team Example Detector: rollback_verified', () => {
       ),
       { matched: false, unknown: true },
     );
+
+    // Later failed rollback re-run on same migration & revision supersedes earlier pass -> FALSE
+    const earlierPass = makeToolResult({
+      seq: 1,
+      observations: {
+        git: { diff_sha256: SHA_A },
+        test_runs: [
+          {
+            command: 'npm run db:test-rollback',
+            target: 'db/migrations/001_init.sql',
+            revision_sha256: SHA_A,
+            passed: true,
+            exit_code: 0,
+            passed_cases: ['up', 'down'],
+          },
+        ],
+      },
+    });
+    const laterFail = makeToolResult({
+      seq: 2,
+      observations: {
+        git: { diff_sha256: SHA_A },
+        test_runs: [
+          {
+            command: 'npm run db:test-rollback',
+            target: 'db/migrations/001_init.sql',
+            revision_sha256: SHA_A,
+            passed: false,
+            exit_code: 1,
+            failed_cases: ['down'],
+          },
+        ],
+      },
+    });
+    assert.deepEqual(
+      run(makeFinish({ seq: 3, observations: { git: { diff_sha256: SHA_A } } }), {
+        history: [earlierPass, laterFail],
+        origin,
+      }),
+      { matched: false },
+    );
   });
 });
 
@@ -1202,6 +1374,25 @@ describe('Built-In Transformations (compact_output, store_and_reference, normali
           { externalArtifactDir: '/workspace/other/../my-repo/artifacts', repoRoot: '/workspace/my-repo' },
         ),
       /outside repoRoot/,
+    );
+    // Must refuse relative externalArtifactDir (with or without repoRoot) because it can land inside the checkout
+    assert.throws(
+      () =>
+        storeAndReference(
+          { text: raw },
+          {},
+          { externalArtifactDir: '.modulator/tmp', repoRoot: '/workspace/my-repo' },
+        ),
+      /must be an absolute path/,
+    );
+    assert.throws(
+      () =>
+        storeAndReference(
+          { text: raw },
+          {},
+          { externalArtifactDir: 'artifacts/tmp' },
+        ),
+      /must be an absolute path/,
     );
   });
 

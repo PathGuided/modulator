@@ -57,8 +57,11 @@ export const UNIVERSAL_REVIEW_DETECTORS = Object.freeze([
       const changedSet = new Set(changedFiles);
 
       // Grep alone cannot prove caller tracing; require concrete file reads or captured file_excerpts.
+      // Scope finish-time history scan to the current phase so prior build reads cannot satisfy review.
       const eventsToCheck =
-        event?.type === 'finish' ? getEventsIncludingCurrent(event, state) : [event];
+        event?.type === 'finish'
+          ? getEventsIncludingCurrent(event, state).filter((ev) => ev && (!event.phase || ev.phase === event.phase))
+          : [event];
 
       for (const ev of eventsToCheck) {
         if (!ev || isCancelledOrTimedOut(ev)) continue;

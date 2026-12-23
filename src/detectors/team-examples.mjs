@@ -71,10 +71,10 @@ export const TEAM_EXAMPLE_DETECTORS = Object.freeze([
       }
 
       const facts = event?.observations?.facts ?? {};
+      const latestByKey = new Map();
       let sawIncompleteEvidence = false;
 
-      for (let i = runs.length - 1; i >= 0; i--) {
-        const { run } = runs[i];
+      for (const { run } of runs) {
         if (!run || typeof run !== 'object') continue;
 
         // Require explicit target field matching the edited migration (not command-string guessing).
@@ -82,7 +82,8 @@ export const TEAM_EXAMPLE_DETECTORS = Object.freeze([
           sawIncompleteEvidence = true;
           continue;
         }
-        if (normalizePath(run.target) !== targetMigration) {
+        const normTarget = normalizePath(run.target);
+        if (normTarget !== targetMigration) {
           continue;
         }
 
@@ -95,12 +96,15 @@ export const TEAM_EXAMPLE_DETECTORS = Object.freeze([
           continue;
         }
 
-        // Require passing run with exit_code 0 (if present) and zero failed cases.
+        const key = `${normTarget}|${typeof run.command === 'string' ? run.command.trim().toLowerCase() : ''}`;
+
+        // A failing run on this migration & revision supersedes any earlier pass.
         if (
           run.passed !== true ||
           (run.exit_code !== undefined && run.exit_code !== null && run.exit_code !== 0) ||
           (Array.isArray(run.failed_cases) && run.failed_cases.length > 0)
         ) {
+          latestByKey.set(key, 'fail');
           continue;
         }
 
@@ -110,9 +114,14 @@ export const TEAM_EXAMPLE_DETECTORS = Object.freeze([
         const adapterVerified = facts.rollback_check_verified === true;
 
         if (hasRollbackCase || adapterVerified) {
-          return detectorResult(true);
+          latestByKey.set(key, 'pass');
+        } else {
+          sawIncompleteEvidence = true;
         }
-        sawIncompleteEvidence = true;
+      }
+
+      if (latestByKey.size > 0) {
+        return detectorResult([...latestByKey.values()].every((status) => status === 'pass'));
       }
 
       return sawIncompleteEvidence ? unknownResult() : detectorResult(false);

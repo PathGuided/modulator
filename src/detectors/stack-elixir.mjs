@@ -24,10 +24,10 @@ function getCurrentElixirDigest(event, state) {
   return getLatestDiffSha256(event, state);
 }
 
-function isTrustedElixirRun(run, currentDigest) {
-  if (!run || typeof run !== 'object') return { matched: false, unknown: false };
-  if (typeof run.command !== 'string' || !run.command.trim()) return { matched: false, unknown: false };
-  if (RE_ELIXIR_NON_CHECK_CMD.test(run.command)) return { matched: false, unknown: false };
+function classifyElixirRun(run, currentDigest) {
+  if (!run || typeof run !== 'object') return { status: 'ignore' };
+  if (typeof run.command !== 'string' || !run.command.trim()) return { status: 'ignore' };
+  if (RE_ELIXIR_NON_CHECK_CMD.test(run.command)) return { status: 'ignore' };
 
   const target = typeof run.target === 'string' ? run.target.trim().toLowerCase() : '';
   const hasTrustedTarget =
@@ -37,24 +37,23 @@ function isTrustedElixirRun(run, currentDigest) {
     target.startsWith('mix:test');
 
   if (!hasTrustedTarget && !RE_ELIXIR_CHECK_CMD.test(run.command)) {
-    return { matched: false, unknown: false };
-  }
-
-  if (run.passed !== true || (run.exit_code !== undefined && run.exit_code !== null && run.exit_code !== 0)) {
-    return { matched: false, unknown: false };
-  }
-  if (Array.isArray(run.failed_cases) && run.failed_cases.length > 0) {
-    return { matched: false, unknown: false };
+    return { status: 'ignore' };
   }
 
   if (typeof run.revision_sha256 !== 'string' || !run.revision_sha256) {
-    return { matched: false, unknown: true };
+    return { status: 'unknown' };
   }
   if (run.revision_sha256 !== currentDigest) {
-    return { matched: false, unknown: false };
+    return { status: 'ignore' };
   }
 
-  return { matched: true, unknown: false };
+  const key = target || run.command.trim().toLowerCase();
+  const passed =
+    run.passed === true &&
+    (run.exit_code === undefined || run.exit_code === null || run.exit_code === 0) &&
+    (!Array.isArray(run.failed_cases) || run.failed_cases.length === 0);
+
+  return { status: passed ? 'pass' : 'fail', key };
 }
 
 export const STACK_ELIXIR_DETECTORS = Object.freeze([
@@ -127,11 +126,19 @@ export const STACK_ELIXIR_DETECTORS = Object.freeze([
       const runs = collectTestRuns(event, state);
       if (runs.length === 0) return unknownResult();
 
+      const latestByKey = new Map();
       let sawUnknown = false;
-      for (let i = runs.length - 1; i >= 0; i--) {
-        const res = isTrustedElixirRun(runs[i].run, currentDigest);
-        if (res.matched) return detectorResult(true);
-        if (res.unknown) sawUnknown = true;
+      for (const { run } of runs) {
+        const res = classifyElixirRun(run, currentDigest);
+        if (res.status === 'pass' || res.status === 'fail') {
+          latestByKey.set(res.key, res.status);
+        } else if (res.status === 'unknown') {
+          sawUnknown = true;
+        }
+      }
+
+      if (latestByKey.size > 0) {
+        return detectorResult([...latestByKey.values()].every((status) => status === 'pass'));
       }
 
       return sawUnknown ? unknownResult() : detectorResult(false);

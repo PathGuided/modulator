@@ -24,13 +24,13 @@ const RE_RELATIVE_SPECIFIER = /['"`](\.\.?\/[^'"`\s]+)['"`]/;
 const RE_BARE_PACKAGE_ERR =
   /Cannot find package ['"`]([^./'"`\s][^'"`\s]*)['"`]|Cannot find module ['"`]([^./'"`\s/][^'"`\s]*)['"`]/;
 
-function isTrustedTsTypecheckRun(run, currentDigest, acceptedCommands) {
-  if (!run || typeof run !== 'object') return { matched: false, unknown: false };
-  if (typeof run.command !== 'string' || !run.command.trim()) return { matched: false, unknown: false };
+function classifyTsTypecheckRun(run, currentDigest, acceptedCommands) {
+  if (!run || typeof run !== 'object') return { status: 'ignore' };
+  if (typeof run.command !== 'string' || !run.command.trim()) return { status: 'ignore' };
 
   // Explicitly exclude help, version, config dumps, and emit-only / strip-types shortcuts.
   if (RE_NON_CHECK_TS_CMD.test(run.command)) {
-    return { matched: false, unknown: false };
+    return { status: 'ignore' };
   }
 
   const hasAcceptedList = Array.isArray(acceptedCommands) && acceptedCommands.length > 0;
@@ -45,28 +45,26 @@ function isTrustedTsTypecheckRun(run, currentDigest, acceptedCommands) {
   // unless it matches a frozen accepted command OR carries trusted adapter compiler target evidence.
   if (!inAcceptedList && !hasTrustedTarget) {
     if (RE_TS_COMPILER_CMD.test(run.command) || /\btypecheck\b/i.test(run.command)) {
-      return { matched: false, unknown: true };
+      return { status: 'unknown' };
     }
-    return { matched: false, unknown: false };
-  }
-
-  // Must pass with zero exit code and zero failed cases.
-  if (run.passed !== true || (run.exit_code !== undefined && run.exit_code !== null && run.exit_code !== 0)) {
-    return { matched: false, unknown: false };
-  }
-  if (Array.isArray(run.failed_cases) && run.failed_cases.length > 0) {
-    return { matched: false, unknown: false };
+    return { status: 'ignore' };
   }
 
   // Revision digest must be present and equal to the current input digest.
   if (typeof run.revision_sha256 !== 'string' || !run.revision_sha256) {
-    return { matched: false, unknown: true };
+    return { status: 'unknown' };
   }
   if (run.revision_sha256 !== currentDigest) {
-    return { matched: false, unknown: false };
+    return { status: 'ignore' };
   }
 
-  return { matched: true, unknown: false };
+  const key = targetStr || run.command.trim().toLowerCase();
+  const passed =
+    run.passed === true &&
+    (run.exit_code === undefined || run.exit_code === null || run.exit_code === 0) &&
+    (!Array.isArray(run.failed_cases) || run.failed_cases.length === 0);
+
+  return { status: passed ? 'pass' : 'fail', key };
 }
 
 function getCurrentTsDigest(event, state) {
@@ -178,11 +176,20 @@ export const STACK_TYPESCRIPT_DETECTORS = Object.freeze([
       const allRuns = collectTestRuns(event, state);
       if (allRuns.length === 0) return unknownResult();
 
+      const latestByKey = new Map();
       let sawUnknown = false;
-      for (let i = allRuns.length - 1; i >= 0; i--) {
-        const check = isTrustedTsTypecheckRun(allRuns[i].run, currentDigest, acceptedCommands);
-        if (check.matched) return detectorResult(true);
-        if (check.unknown) sawUnknown = true;
+      for (const { run } of allRuns) {
+        const res = classifyTsTypecheckRun(run, currentDigest, acceptedCommands);
+        if (res.status === 'pass' || res.status === 'fail') {
+          latestByKey.set(res.key, res.status);
+        } else if (res.status === 'unknown') {
+          sawUnknown = true;
+        }
+      }
+
+      if (latestByKey.size > 0) {
+        const allLatestPassed = [...latestByKey.values()].every((status) => status === 'pass');
+        return detectorResult(allLatestPassed);
       }
 
       return sawUnknown ? unknownResult() : detectorResult(false);
@@ -296,7 +303,15 @@ export const STACK_TYPESCRIPT_DETECTORS = Object.freeze([
       if (!expectedCmd) return unknownResult();
 
       const currentDigest = getCurrentTsDigest(event, state);
-      const runs = collectTestRuns(event, state);
+      const runs = collectTestRuns(event, state).filter(({ event: ev }) => {
+        if (origin && typeof origin.seq === 'number') {
+          return typeof ev?.seq === 'number' && ev.seq > origin.seq;
+        }
+        if (origin && typeof origin.turn === 'number') {
+          return typeof ev?.turn === 'number' && ev.turn > origin.turn;
+        }
+        return true;
+      });
       const matchingRuns = runs.filter(({ run }) => run.command.trim() === expectedCmd);
       if (matchingRuns.length === 0) return unknownResult();
 
