@@ -8,16 +8,15 @@
 //
 // Pure Node >=22.19 ESM, zero external dependencies.
 
-import { spawn } from 'node:child_process';
-import { createHash } from 'node:crypto';
+import { spawn, spawnSync } from 'node:child_process';
 import { mkdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
-import { canonicalJson } from '../src/contracts/index.mjs';
+import { prepareCheckpoints } from '../src/distill/lifecycle.mjs';
+import { redactEvidence } from '../src/distill/evidence.mjs';
 import { ingestTranscripts, runParallelCheckpointScreen } from '../src/distill/index.mjs';
 import {
-  createSeededRng,
   extractCheckpoints,
   renderCheckpointScreenMarkdown,
 } from '../src/eval/index.mjs';
@@ -29,14 +28,17 @@ export const USAGE = `Usage:
 Input Options:
   --rule-id ID                 Candidate rule ID (required when extracting from events/records)
   --checkpoints PATH           JSON file of extracted checkpoints (array or { rule_id, checkpoints })
-  --events PATH                Recorded v2 events (JSON/JSONL) or Pi JSONL transcript
+  --events PATH                Complete recorded v2 events (JSON/JSONL)
   --records PATH               Recorded v2 intervention records (JSON/JSONL) for trigger extraction
   --include-all-opportunities  Extract all opportunities for rule-id instead of baseline misses only
   --max-checkpoints N          Maximum number of checkpoints to screen
 
 Execution Options:
   --concurrency N              Max checkpoints evaluated concurrently (default: 4)
-  --max-spend-usd AMOUNT       Hard cumulative spend cap in USD; stops launching new checkpoints when reached
+  --max-spend-usd AMOUNT       Reserve USD across concurrent pairs. Runners must enforce
+                               input.maxSpendUsd before spending and return spend_usd.
+  --max-arm-spend-usd AMOUNT   Reserve this much per arm when the price is known.
+                               Otherwise divide remaining funds among free workers.
   --dry-run                    Validate checkpoints and emit execution plan without invoking a provider runner
   --runner-module PATH         ESM module exporting default or \`runCheckpoint\` async function
   --runner-cmd COMMAND         Shell command invoked per (checkpoint, arm) with JSON payload on stdin
@@ -53,10 +55,6 @@ Output Options:
   --out-md PATH                Write Markdown report to PATH
   --format md|json|both        Stdout format (default: md)
   -h, --help                   Show this help text`;
-
-function sha256Canonical(value) {
-  return `sha256:${createHash('sha256').update(canonicalJson(value)).digest('hex')}`;
-}
 
 function parsePositiveInt(raw, flagName) {
   if (raw === undefined) return undefined;
@@ -102,6 +100,7 @@ export function parseCliArgs(argv = process.argv.slice(2)) {
       'max-checkpoints': { type: 'string' },
       concurrency: { type: 'string', default: '4' },
       'max-spend-usd': { type: 'string' },
+      'max-arm-spend-usd': { type: 'string' },
       'dry-run': { type: 'boolean', default: false },
       'runner-module': { type: 'string' },
       'runner-cmd': { type: 'string' },
@@ -125,6 +124,10 @@ export function parseCliArgs(argv = process.argv.slice(2)) {
   const maxSpendUsd = values['max-spend-usd'] !== undefined
     ? parseNonNegativeNumber(values['max-spend-usd'], '--max-spend-usd')
     : null;
+  const maxArmSpendUsd = parseNonNegativeNumber(values['max-arm-spend-usd'], '--max-arm-spend-usd') ?? null;
+  if (maxArmSpendUsd != null && (maxArmSpendUsd < 0.000001 || maxSpendUsd == null)) {
+    throw new RangeError('--max-arm-spend-usd requires --max-spend-usd and a per-arm limit of at least 0.000001');
+  }
   const maxCheckpoints = parsePositiveInt(values['max-checkpoints'], '--max-checkpoints');
   const minCheckpoints = parsePositiveInt(values['min-checkpoints'], '--min-checkpoints');
   const minLift = Number(values['min-lift']);
@@ -133,6 +136,7 @@ export function parseCliArgs(argv = process.argv.slice(2)) {
   }
   const seed = parseInteger(values.seed, '--seed');
   const runnerTimeoutMs = parsePositiveInt(values['runner-timeout-ms'], '--runner-timeout-ms');
+  if (runnerTimeoutMs > 2 ** 31 - 1) throw new RangeError('--runner-timeout-ms exceeds the timer limit');
 
   const format = values.format;
   if (!['md', 'json', 'both'].includes(format)) {
@@ -173,6 +177,7 @@ export function parseCliArgs(argv = process.argv.slice(2)) {
       maxCheckpoints: maxCheckpoints ?? null,
       concurrency,
       maxSpendUsd,
+      maxArmSpendUsd,
       dryRun,
       runnerModule: values['runner-module'] ? resolve(values['runner-module']) : null,
       runnerCmd: values['runner-cmd'] ?? null,
@@ -202,6 +207,9 @@ export function loadCheckpointsInput(opts) {
       checkpoints = raw;
     } else if (raw && typeof raw === 'object' && Array.isArray(raw.checkpoints)) {
       checkpoints = raw.checkpoints;
+      if (inferredRuleId && raw.rule_id != null && inferredRuleId !== raw.rule_id) {
+        throw new Error('Checkpoint file rule_id differs from --rule-id');
+      }
       if (!inferredRuleId && typeof raw.rule_id === 'string' && raw.rule_id.trim()) {
         inferredRuleId = raw.rule_id.trim();
       }
@@ -228,6 +236,13 @@ export function loadCheckpointsInput(opts) {
 
   const ingestedEvents = ingestTranscripts([{ path: opts.eventsPath }]);
   const ingestedRecords = ingestTranscripts([{ path: opts.recordsPath }]);
+  if (ingestedEvents.warnings.length || ingestedRecords.warnings.length) {
+    throw new Error('Incomplete checkpoint input: ' + [...ingestedEvents.warnings, ...ingestedRecords.warnings].join('; '));
+  }
+  if (!ingestedEvents.events.length || ingestedEvents.events.some((item) => item.source_format !== 'v2_event')) {
+    throw new Error('Checkpoint extraction requires complete v2 events with replay observations');
+  }
+  if (ingestedRecords.events.length) throw new Error('Expected only v2 records in --records');
   const extracted = extractCheckpoints({
     events: ingestedEvents.events.map((e) => e.event),
     records: ingestedRecords.records.map((r) => r.record),
@@ -268,7 +283,7 @@ export async function loadModuleRunner(modulePath) {
 
 /**
  * Create a pluggable provider runner backed by a shell command (`--runner-cmd`).
- * Sends `{ checkpoint, ruleId, enabled, arm, prefixEvents, prefixSha256 }` as JSON on stdin
+ * Sends `{ checkpoint, ruleId, enabled, arm, prefixEvents, prefixSha256, maxSpendUsd }` as JSON on stdin
  * and parses a single JSON response object from stdout.
  */
 export function createCommandRunner(command, { timeoutMs = 120_000 } = {}) {
@@ -276,11 +291,22 @@ export function createCommandRunner(command, { timeoutMs = 120_000 } = {}) {
     throw new TypeError('createCommandRunner: expected non-empty command string');
   }
 
+  const group = process.platform !== 'win32';
+  const active = new Set();
+  let cancelled = false;
+  function cancel() {
+    cancelled = true;
+    for (const stop of active) stop({ cancelled: true });
+  }
+
   return async function commandRunner(input) {
+    if (cancelled) return { cancelled: true, spend_usd: 0 };
+    const payload = JSON.stringify(input);
     const started = Date.now();
     return new Promise((resolvePromise) => {
       const child = spawn(command, {
         shell: true,
+        detached: group,
         stdio: ['pipe', 'pipe', 'pipe'],
         env: {
           ...process.env,
@@ -294,43 +320,61 @@ export function createCommandRunner(command, { timeoutMs = 120_000 } = {}) {
 
       let stdout = '';
       let stderr = '';
-      let settled = false;
+      let failure = null;
+      function stop(result) {
+        if (failure) return;
+        failure = result;
+        if (!child.pid) return;
+        if (group) {
+          try {
+            process.kill(-child.pid, 'SIGKILL');
+            return;
+          } catch {
+            // The group may have already exited.
+          }
+        } else {
+          spawnSync('taskkill', ['/pid', String(child.pid), '/T', '/F'], { stdio: 'ignore' });
+        }
+        child.kill('SIGKILL');
+      }
 
+      if (!active.size) {
+        process.once('SIGINT', cancel);
+        process.once('SIGTERM', cancel);
+      }
+      active.add(stop);
       const timer = setTimeout(() => {
-        if (settled) return;
-        settled = true;
-        child.kill('SIGTERM');
-        resolvePromise({
-          timed_out: true,
-          elapsed_ms: Date.now() - started,
-          detail: `Runner command timed out after ${timeoutMs}ms`,
-        });
+        stop({ timed_out: true, detail: `Runner command timed out after ${timeoutMs}ms` });
       }, timeoutMs);
 
+      let bytes = 0;
       child.stdout.setEncoding('utf8');
       child.stderr.setEncoding('utf8');
       child.stdout.on('data', (chunk) => {
-        stdout += chunk;
+        bytes += Buffer.byteLength(chunk);
+        if (bytes > 1024 * 1024) stop({ error: 'Runner response exceeded 1 MiB' });
+        else stdout += chunk;
       });
       child.stderr.on('data', (chunk) => {
-        stderr += chunk;
+        stderr = (stderr + chunk).slice(-4000);
       });
 
       child.on('error', (err) => {
-        if (settled) return;
-        settled = true;
-        clearTimeout(timer);
-        resolvePromise({
-          error: `Runner command failed to launch: ${err.message}`,
-          elapsed_ms: Date.now() - started,
-        });
+        failure ??= { error: `Runner command failed to launch: ${err.message}` };
       });
 
       child.on('close', (code, signal) => {
-        if (settled) return;
-        settled = true;
         clearTimeout(timer);
+        active.delete(stop);
+        if (!active.size) {
+          process.off('SIGINT', cancel);
+          process.off('SIGTERM', cancel);
+        }
         const elapsedMs = Date.now() - started;
+        if (failure) {
+          resolvePromise({ ...failure, elapsed_ms: elapsedMs });
+          return;
+        }
 
         if (signal) {
           resolvePromise({
@@ -343,7 +387,7 @@ export function createCommandRunner(command, { timeoutMs = 120_000 } = {}) {
 
         if (code !== 0) {
           resolvePromise({
-            error: `Runner command exited with code ${code}${stderr.trim() ? `: ${stderr.trim().slice(0, 400)}` : ''}`,
+            error: `Runner command exited with code ${code}${stderr.trim() ? `: ${redactEvidence(stderr.trim()).slice(0, 400)}` : ''}`,
             elapsed_ms: elapsedMs,
           });
           return;
@@ -362,9 +406,9 @@ export function createCommandRunner(command, { timeoutMs = 120_000 } = {}) {
             elapsed_ms: elapsedMs,
             ...parsed,
           });
-        } catch (err) {
+        } catch {
           resolvePromise({
-            error: `Runner command emitted invalid JSON: ${err.message}`,
+            error: 'Runner command emitted invalid JSON',
             elapsed_ms: elapsedMs,
           });
         }
@@ -373,7 +417,7 @@ export function createCommandRunner(command, { timeoutMs = 120_000 } = {}) {
       child.stdin.on('error', () => {
         // Ignore EPIPE if child closed stdin early; exit status handles errors.
       });
-      child.stdin.end(`${JSON.stringify(input)}\n`, 'utf8');
+      child.stdin.end(`${payload}\n`, 'utf8');
     });
   };
 }
@@ -382,51 +426,29 @@ export function createCommandRunner(command, { timeoutMs = 120_000 } = {}) {
  * Build a validated zero-spend dry-run plan for `--dry-run`.
  */
 export function buildDryRunReport({ ruleId, checkpoints, opts, extraction = null }) {
-  const rng = createSeededRng(opts.seed);
-  const seenIds = new Set();
-  const planned = checkpoints.map((cp, index) => {
-    if (!cp || typeof cp !== 'object' || typeof cp.checkpoint_id !== 'string' || !cp.checkpoint_id.trim()) {
-      throw new TypeError(`Dry-run checkpoint at index ${index} is missing a valid "checkpoint_id"`);
-    }
-    if (seenIds.has(cp.checkpoint_id)) {
-      throw new Error(`Dry-run duplicate checkpoint_id "${cp.checkpoint_id}"`);
-    }
-    seenIds.add(cp.checkpoint_id);
-    const prefixEvents = Array.isArray(cp.prefix_events) ? cp.prefix_events : [];
-    const computedSha = sha256Canonical(prefixEvents);
-    if (cp.prefix_sha256 && cp.prefix_sha256 !== computedSha) {
-      throw new Error(
-        `Dry-run prefix digest mismatch on checkpoint "${cp.checkpoint_id}" (expected ${cp.prefix_sha256}, computed ${computedSha})`,
-      );
-    }
-    const arms = opts.randomizeOrder && rng() >= 0.5 ? ['disabled', 'enabled'] : ['enabled', 'disabled'];
-    return {
-      checkpoint_id: cp.checkpoint_id,
-      session_id: cp.session_id,
-      task_id: cp.task_id ?? null,
-      trigger_turn: cp.trigger_turn,
-      trigger_seq: cp.trigger_seq,
-      prefix_length: prefixEvents.length,
-      prefix_sha256: computedSha,
-      arm_order: arms,
-      incomplete: Boolean(cp.incomplete),
-      redacted: Boolean(cp.redacted),
-    };
-  });
+  const planned = prepareCheckpoints(ruleId, checkpoints, opts).map(({ checkpoint: cp, prefixSha256, arms }) => ({
+    checkpoint_id: cp.checkpoint_id,
+    session_id: cp.session_id,
+    task_id: cp.task_id ?? null,
+    trigger_turn: cp.trigger_turn,
+    trigger_seq: cp.trigger_seq,
+    prefix_length: cp.prefix_events?.length ?? 0,
+    prefix_sha256: prefixSha256,
+    arm_order: arms.map((enabled) => enabled ? 'enabled' : 'disabled'),
+    incomplete: false,
+    redacted: false,
+  }));
 
   return {
     dry_run: true,
     rule_id: ruleId,
     checkpoint_count: planned.length,
     planned_invocations: planned.length * 2,
-    runner_configured: opts.runnerModule
-      ? `module:${opts.runnerModule}`
-      : opts.runnerCmd
-        ? `cmd:${opts.runnerCmd}`
-        : 'none (dry-run)',
+    runner_configured: opts.runnerModule ? 'module' : opts.runnerCmd ? 'command' : 'none (dry-run)',
     execution: {
       concurrency: opts.concurrency,
       max_spend_usd: opts.maxSpendUsd,
+      max_arm_spend_usd: opts.maxArmSpendUsd,
       spend_cap_reached: false,
       cumulative_spend_usd: 0,
       total_checkpoints: planned.length,
@@ -477,10 +499,11 @@ export function renderCliMarkdownReport(report) {
   const base = renderCheckpointScreenMarkdown(report).trimEnd();
   const ex = report.execution;
   if (!ex) return `${base}\n`;
+  const capStatus = ex.spend_error ?? (ex.spend_cap_reached ? 'REACHED' : 'within cap');
 
   const extra = [
     `- **Execution:** concurrency=${ex.concurrency} (peak ${ex.max_observed_concurrency}), executed=${ex.executed_checkpoints}/${ex.total_checkpoints} checkpoint(s), skipped_by_spend_cap=${ex.skipped_by_spend_cap}, elapsed=${ex.elapsed_ms}ms`,
-    `- **Spend cap:** ${ex.max_spend_usd != null ? `$${ex.max_spend_usd.toFixed(4)} (${ex.spend_cap_reached ? 'REACHED' : 'within cap'})` : 'unlimited'}`,
+    `- **Spend cap:** ${ex.max_spend_usd != null ? `$${ex.max_spend_usd.toFixed(4)} (${capStatus})` : 'unlimited'}`,
     '',
   ];
   return `${base}\n${extra.join('\n')}`;
@@ -528,6 +551,7 @@ export async function runCli(argv = process.argv.slice(2)) {
       concurrency: opts.concurrency,
       maxSpendUsd: opts.maxSpendUsd,
       config: {
+        maxArmSpendUsd: opts.maxArmSpendUsd,
         minCheckpoints: opts.minCheckpoints,
         minConversionLift: opts.minLift,
         randomizeOrder: opts.randomizeOrder,
@@ -536,6 +560,11 @@ export async function runCli(argv = process.argv.slice(2)) {
     });
     if (loaded.extraction) {
       report.extraction = loaded.extraction;
+    }
+    for (const pair of report.checkpoints) {
+      for (const outcome of [pair.enabled, pair.disabled]) {
+        outcome.detail = redactEvidence(outcome.detail);
+      }
     }
   }
 
@@ -570,11 +599,11 @@ async function main() {
   try {
     const res = await runCli(process.argv.slice(2));
     if (res.stdout) process.stdout.write(res.stdout);
-    process.exit(res.exitCode);
+    process.exitCode = res.exitCode;
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err);
     console.error(`Error: ${msg}`);
-    process.exit(1);
+    process.exitCode = 1;
   }
 }
 

@@ -30,9 +30,11 @@ import {
   runDistillationLifecycle,
   runParallelCheckpointScreen,
   runSilentTrial,
+  validateDraftPack,
 } from '../src/distill/index.mjs';
 import { extractCheckpoints } from '../src/eval/index.mjs';
 import { loadBundledPacks } from '../src/packs/index.mjs';
+import { buildDryRunReport, createCommandRunner, loadCheckpointsInput } from '../scripts/screen-checkpoints.mjs';
 
 const REPO_ROOT = resolve(fileURLToPath(new URL('..', import.meta.url)));
 const SCREEN_CLI = join(REPO_ROOT, 'scripts', 'screen-checkpoints.mjs');
@@ -340,6 +342,7 @@ describe('Failure Miner (src/distill/failure-miner.mjs)', () => {
       '**/*.ts',
     );
     assert.equal(derivePathPattern([]), null);
+    assert.equal(derivePathPattern(['C:\\work\\repo\\src\\app.ts']), '**/*.ts');
 
     const sig1 = normalizeErrorSignature('Error: ENOENT /Users/alice/repo/src/a.ts:42:10 commit abcdef123456', 'read');
     const sig2 = normalizeErrorSignature('Error: ENOENT /home/bob/work/lib/b.ts:99:1 commit 9876543210ff', 'read');
@@ -516,6 +519,45 @@ describe('Failure Miner (src/distill/failure-miner.mjs)', () => {
     assert.ok(missCluster, 'expected record_miss cluster for batch-calls');
     assert.equal(missCluster.occurrence_count, 2);
     assert.equal(missCluster.session_count, 2);
+  });
+
+  // node --test --test-name-pattern='final rollback evidence' test/distill.test.mjs
+  it('uses final rollback evidence per migration and excludes unknown or interrupted windows', () => {
+    const session = (verified) => makeMigrationSessionEvents({
+      sessionId: 'migration', taskId: 'db', migrationPath: 'db/migrations/b.sql', verified,
+    });
+    const misses = (events) => mineFailures([events], { includeSingletons: true }).clusters
+      .filter((c) => c.kind === 'unverified_change').flatMap((c) => c.citations.map((item) => item.path));
+
+    const unknown = session(false);
+    delete unknown[3].observations.test_runs;
+    assert.deepEqual(misses(unknown), []);
+    const interrupted = session(false);
+    interrupted[3].timed_out = true;
+    assert.deepEqual(misses(interrupted), []);
+
+    const superseded = session(true);
+    superseded.at(-1).observations.git.diff_sha256 = 'sha256:' + '3'.repeat(64);
+    assert.deepEqual(misses(superseded), ['db/migrations/b.sql']);
+
+    const twoMigrations = session(true);
+    const first = { ...twoMigrations[2], path: 'db/migrations/a.sql', call_id: 'first' };
+    twoMigrations.splice(2, 0, first);
+    twoMigrations.forEach((event, index) => { event.seq = index; });
+    assert.deepEqual(misses(twoMigrations), ['db/migrations/a.sql']);
+  });
+
+  // node --test --test-name-pattern='fourth single call' test/distill.test.mjs
+  it('cites the fourth single call and resets the counter on phase change', () => {
+    const [start, , result] = makeMigrationSessionEvents({
+      sessionId: 'streak', taskId: 'lookup', migrationPath: 'src/main.js',
+    });
+    const events = [start, ...[1, 2, 3, 4, 5].map((turn) => ({
+      ...result, tool: 'read', seq: turn, turn, call_id: 'read-' + turn,
+      phase: turn === 5 ? 'build-2' : start.phase,
+    }))];
+    const { clusters } = mineFailures([events], { includeSingletons: true, signalDetectors: ['single_call_streak'] });
+    assert.deepEqual(clusters.flatMap((c) => c.citations.map((item) => item.turn)), [4]);
   });
 
   it('reads local JSONL files via mineTranscriptFiles', () => {
@@ -748,6 +790,46 @@ describe('Rule Drafter & Anti-Contamination Lint (src/distill/rule-drafter.mjs)'
     assert.ok(failedDraft.errors.length >= 5);
   });
 
+  // node --test --test-name-pattern='packed candidate' test/distill.test.mjs
+  it('checks tags and nested fields on the packed candidate', async () => {
+    const draft = await draftRule({
+      cluster: sampleCluster, model: () => ({ ...MIGRATION_RULE, tags: ['pg17'] }),
+    });
+    assert.equal(draft.ok, false);
+    assert.equal(draft.lint.issues[0].field, 'tags[0]');
+    const substituted = validateDraftPack({ pack: draft.pack, rule: MIGRATION_RULE });
+    assert.equal(substituted.ok, false);
+    const lint = lintRuleGeneralizability({
+      ...MIGRATION_RULE,
+      when: { ...MIGRATION_RULE.when, model: { include: ['holdout/model'] }, path: 'C:/repo/src/**/*.ts' },
+    }, { holdoutRepos: ['holdout'] });
+    assert.deepEqual(new Set(lint.issues.map((issue) => issue.field)), new Set(['when.path', 'when.model.include[0]']));
+  });
+
+  // node --test --test-name-pattern='local credentials' test/distill.test.mjs
+  it('withholds local credentials from model retries and shared review evidence', async () => {
+    const credential = 'password=example-credential';
+    const cluster = {
+      ...sampleCluster,
+      summary: credential,
+      citations: [{ ...sampleCluster.citations[0], command: 'run --private-argument',
+        excerpt: credential + ' sess-mig-alpha task-db-101 /work/private/file.sql' }],
+    };
+    const inputs = [];
+    const draft = await draftRule({ cluster, model(input) {
+      inputs.push(input);
+      if (input.attempt === 1) throw new Error(credential);
+      return { rule: MIGRATION_RULE, rationale: credential };
+    } });
+    assert.equal(draft.ok, true);
+    assert.equal(inputs.length, 2);
+    assert.doesNotMatch(JSON.stringify(inputs), /example-credential|sess-mig-alpha|task-db-101|private-argument|private\/file|001_init/);
+    const dossier = buildReviewDossier({ cluster, draft });
+    assert.doesNotMatch(JSON.stringify(dossier), /example-credential|private-argument|private\/file/);
+    assert.equal(dossier.evidence_turns[0].turn, 1);
+    assert.equal(cluster.summary, credential);
+  });
+
   it('rejects privilege expansion attempts and overly broad always tool triggers', async () => {
     const privDraft = await draftRule({
       cluster: sampleCluster,
@@ -858,6 +940,51 @@ describe('Review Dossier Generator (src/distill/review-dossier.mjs)', () => {
 });
 
 describe('Local Distillation Lifecycle (src/distill/lifecycle.mjs)', () => {
+  // node --test --test-name-pattern='unaudited trial' test/distill.test.mjs
+  it('holds an unaudited trial and preserves failed gates during diagnostic runs', async () => {
+    const events = makeMigrationSessionEvents({
+      sessionId: 'audit', taskId: 'migration-audit', migrationPath: 'db/migrations/app.sql',
+    });
+    for (const falsePositiveClassifier of [null, () => undefined]) {
+      const trial = runSilentTrial({ events, candidateRule: MIGRATION_RULE, falsePositiveClassifier });
+      assert.equal(trial.verdict, SILENT_TRIAL_VERDICTS.AUDIT_REQUIRED);
+      assert.equal(trial.gates.false_positive, false);
+      assert.equal(trial.metrics.audited_sample_count, 0);
+      assert.equal(trial.audit_sample_ids.length, 1);
+    }
+    const options = {
+      candidateRule: MIGRATION_RULE,
+      pairedRuns: makePairedRuns({ ruleId: MIGRATION_RULE.id, taskCount: 16,
+        passA: () => true, passB: (i) => i < 10, spendA: 0.20, spendB: 0.19 }),
+      pairedConfig: { maxCppRatio: 1.05, resamples: 500, seed: 7 },
+      checkpointRunner: ({ enabled }) => ({ converted: enabled, spend_usd: 0 }),
+      screenConfig: { minCheckpoints: 1 },
+    };
+    const diagnostic = await runDistillationLifecycle({
+      ...options, runAllStages: true, silentEvents: events, silentConfig: { falsePositiveClassifier: () => true },
+    });
+    assert.equal(diagnostic.stages.paired_analysis.verdict, 'benefit');
+    assert.equal(diagnostic.recommendation, 'revise');
+    assert.equal(diagnostic.stage_reached, 'silent_trial');
+    const missing = await runDistillationLifecycle(options);
+    assert.equal(missing.recommendation, 'not_enough_runs');
+    assert.equal(missing.stages.paired_analysis, null);
+    assert.throws(() => decideRuleLifecycle({ ruleId: 'other', pairedAnalysis: diagnostic.stages.paired_analysis }),
+      /different rule/);
+  });
+
+  // node --test --test-name-pattern='non-inferiority' test/distill.test.mjs
+  it('requires a positive gain even when the paired non-inferiority comparison passes', async () => {
+    const result = await runDistillationLifecycle({
+      candidateRule: MIGRATION_RULE,
+      pairedRuns: makePairedRuns({ ruleId: MIGRATION_RULE.id, taskCount: 12,
+        passA: () => true, passB: () => true, spendA: 0.2, spendB: 0.2 }),
+      pairedConfig: { maxCppRatio: 1.05, nonInferiorityMargin: 0.05, resamples: 100 },
+    });
+    assert.equal(result.stages.paired_analysis.verdict, 'benefit');
+    assert.equal(result.recommendation, 'not_enough_runs');
+  });
+
   it('runs Stage 1 silent trial via silentObserverRules with verified zero interference on active universal pack', () => {
     const registry = createDefaultRegistry();
     const bundled = loadBundledPacks({ includeUniversal: true, registry });
@@ -878,6 +1005,7 @@ describe('Local Distillation Lifecycle (src/distill/lifecycle.mjs)', () => {
       activePacks: universalPacks,
       registry,
       capabilities: DEFAULT_CAPABILITIES,
+      falsePositiveClassifier: () => false,
     });
 
     assert.equal(trial.non_interference.ok, true);
@@ -902,6 +1030,7 @@ describe('Local Distillation Lifecycle (src/distill/lifecycle.mjs)', () => {
     ).flat();
     const highBase = runSilentTrial({
       events: allPassEvents,
+      falsePositiveClassifier: () => false,
       candidateRule: MIGRATION_RULE,
       activePacks: universalPacks,
       registry,
@@ -919,6 +1048,70 @@ describe('Local Distillation Lifecycle (src/distill/lifecycle.mjs)', () => {
     });
     assert.equal(fpTrial.verdict, SILENT_TRIAL_VERDICTS.REVISE_FALSE_POSITIVES);
     assert.equal(decideRuleLifecycle({ silentTrial: fpTrial }).recommendation, DISTILL_RECOMMENDATIONS.REVISE);
+  });
+
+  // node --test --test-name-pattern='checkpoint preflight' test/distill.test.mjs
+  it('shares checkpoint preflight and rejects mismatched or incomplete evidence before any calls', async () => {
+    const events = makeMigrationSessionEvents({
+      sessionId: 'preflight', taskId: 'preflight-task', migrationPath: 'db/migrations/a.sql',
+    });
+    const ruleId = MIGRATION_RULE.id;
+    const [cp] = extractCheckpoints({ events, ruleId, triggerPredicate: (ev) => ev.seq === 2 }).checkpoints;
+    let calls = 0;
+    for (const invalid of [
+      { rule_id: 'wrong' }, { incomplete: true }, { redacted: true }, { prefix_sha256: 'wrong' },
+      { trigger_event: { ...cp.trigger_event, redacted: true } }, { prefix_events: 'bad' },
+    ]) {
+      const checkpoints = [cp, { ...cp, checkpoint_id: 'second', ...invalid }];
+      assert.throws(() => buildDryRunReport({ ruleId, checkpoints, opts: {} }));
+      await assert.rejects(runParallelCheckpointScreen({ ruleId, checkpoints, runner: () => { calls++; } }));
+    }
+    assert.equal(calls, 0);
+  });
+
+  // node --test --test-name-pattern='reserves concurrent' test/distill.test.mjs
+  it('reserves concurrent calls within the cap and never passes a partial sample', async () => {
+    const allowances = [];
+    const result = await runParallelCheckpointScreen({
+      ruleId: 'candidate',
+      checkpoints: Array.from({ length: 9 }, (_, i) => ({ checkpoint_id: 'pair-' + i })),
+      concurrency: 4,
+      maxSpendUsd: 0.01,
+      config: { minCheckpoints: 1 },
+      runner({ enabled, maxSpendUsd }) {
+        allowances.push(maxSpendUsd);
+        return { converted: enabled, spend_usd: maxSpendUsd };
+      },
+    });
+    assert.deepEqual(allowances, Array(8).fill(0.00125));
+    assert.equal(result.execution.cumulative_spend_usd, 0.01);
+    assert.equal(result.execution.skipped_by_spend_cap, 5);
+    assert.equal(result.valid_checkpoints, 4);
+    assert.equal(result.verdict, 'inconclusive');
+    assert.equal(result.passed, false);
+  });
+
+  // node --test --test-name-pattern='unaccounted' test/distill.test.mjs
+  it('stops before the next arm on unaccounted or excessive spend', async () => {
+    for (const spend_usd of [undefined, -1, NaN, 0.02]) {
+      const calls = [];
+      const result = await runParallelCheckpointScreen({
+        ruleId: 'candidate',
+        checkpoints: [{ checkpoint_id: 'one' }, { checkpoint_id: 'two' }],
+        concurrency: 1,
+        maxSpendUsd: 0.01,
+        config: { minCheckpoints: 1 },
+        runner({ arm }) {
+          calls.push(arm);
+          return { converted: true, spend_usd };
+        },
+      });
+      assert.deepEqual(calls, ['enabled']);
+      assert.equal(result.execution.cumulative_spend_usd, spend_usd > 0 ? 0.02 : null);
+      assert.ok(result.execution.spend_error);
+      assert.equal(result.execution.skipped_by_spend_error, 1);
+      assert.equal(result.passed, false);
+    }
   });
 
   it('runs concurrent 1-turn checkpoint screening with bounded concurrency and hard spend cap', async () => {
@@ -972,8 +1165,8 @@ describe('Local Distillation Lifecycle (src/distill/lifecycle.mjs)', () => {
       ruleId: MIGRATION_RULE.id,
       checkpoints: extracted.checkpoints,
       concurrency: 1,
-      maxSpendUsd: 0.05, // Each checkpoint costs $0.02 (2 arms * $0.01) -> stops after 3 checkpoints ($0.06 >= $0.05)
-      config: { minCheckpoints: 5, minConversionLift: 0.20 },
+      maxSpendUsd: 0.05,
+      config: { maxArmSpendUsd: 0.01, minCheckpoints: 5, minConversionLift: 0.20 },
       runner: async ({ enabled }) => ({
         converted: enabled,
         tool_errors: 0,
@@ -982,13 +1175,24 @@ describe('Local Distillation Lifecycle (src/distill/lifecycle.mjs)', () => {
     });
 
     assert.equal(cappedScreen.execution.spend_cap_reached, true);
-    assert.equal(cappedScreen.execution.executed_checkpoints, 3);
-    assert.equal(cappedScreen.execution.skipped_by_spend_cap, 5);
+    assert.equal(cappedScreen.execution.executed_checkpoints, 2);
+    assert.equal(cappedScreen.execution.cumulative_spend_usd, 0.04);
+    assert.equal(cappedScreen.execution.skipped_by_spend_cap, 6);
     assert.equal(cappedScreen.verdict, 'inconclusive');
     assert.equal(
       decideRuleLifecycle({ checkpointScreen: cappedScreen }).recommendation,
       DISTILL_RECOMMENDATIONS.NOT_ENOUGH_RUNS,
     );
+
+    const zeroCap = await runParallelCheckpointScreen({
+      ruleId: MIGRATION_RULE.id,
+      checkpoints: extracted.checkpoints,
+      maxSpendUsd: 0,
+      runner: () => ({ spend_usd: 0 }),
+    });
+    assert.equal(zeroCap.execution.executed_checkpoints, 0);
+    assert.equal(zeroCap.execution.cumulative_spend_usd, 0);
+    assert.equal(zeroCap.execution.skipped_by_spend_cap, 8);
   });
 
   it('orchestrates full keep, drop, revise, and not_enough_runs lifecycle decisions', async () => {
@@ -1013,6 +1217,7 @@ describe('Local Distillation Lifecycle (src/distill/lifecycle.mjs)', () => {
     const keepResult = await runDistillationLifecycle({
       candidateRule: MIGRATION_RULE,
       silentEvents: events,
+      silentConfig: { falsePositiveClassifier: () => false },
       checkpointRunner: async ({ enabled }) => ({ converted: enabled, tool_errors: 0, spend_usd: 0.005 }),
       concurrency: 3,
       screenConfig: { minCheckpoints: 5, minConversionLift: 0.20 },
@@ -1082,6 +1287,7 @@ describe('Local Distillation Lifecycle (src/distill/lifecycle.mjs)', () => {
     const weakScreen = await runDistillationLifecycle({
       candidateRule: MIGRATION_RULE,
       silentEvents: events,
+      silentConfig: { falsePositiveClassifier: () => false },
       checkpointRunner: async ({ enabled, checkpoint }) => ({
         converted: enabled && checkpoint.session_id === 'lc-s1', // only +16.7 pp < 20 pp
         tool_errors: 0,
@@ -1127,6 +1333,7 @@ describe('Local Distillation Lifecycle (src/distill/lifecycle.mjs)', () => {
     const fromDraft = await runDistillationLifecycle({
       draft: validDraft,
       silentEvents: events,
+      silentConfig: { falsePositiveClassifier: () => false },
       checkpointRunner: async ({ enabled }) => ({ converted: enabled, tool_errors: 0, spend_usd: 0.005 }),
       screenConfig: { minCheckpoints: 5, minConversionLift: 0.20 },
     });
@@ -1181,6 +1388,7 @@ describe('Local Distillation Lifecycle (src/distill/lifecycle.mjs)', () => {
     const blockedNull = await runDistillationLifecycle({
       draft: nullRuleDraft,
       silentEvents: events,
+      runAllStages: true,
     });
     assert.equal(blockedNull.recommendation, DISTILL_RECOMMENDATIONS.REVISE);
     assert.equal(blockedNull.stage_reached, 'draft');
@@ -1189,6 +1397,21 @@ describe('Local Distillation Lifecycle (src/distill/lifecycle.mjs)', () => {
 });
 
 describe('Parallel Checkpoint Screening CLI (scripts/screen-checkpoints.mjs)', () => {
+  // node --test --test-name-pattern='runner descendants' test/distill.test.mjs
+  it('terminates runner descendants on timeout and limits response size', { skip: process.platform === 'win32' }, async () => {
+    // A surviving descendant holds the pipes open even after the promise resolves.
+    // Wait for natural process exit to catch that leak.
+    const testRunner = spawnSync(process.execPath, ['--input-type=module', '--eval', `
+      import { createCommandRunner } from './scripts/screen-checkpoints.mjs';
+      const timed = createCommandRunner('sleep 4 & wait', { timeoutMs: 100 });
+      process.stdout.write(JSON.stringify(await timed({})));
+    `], { cwd: REPO_ROOT, encoding: 'utf8', timeout: 3000 });
+    assert.equal(testRunner.status, 0, testRunner.error?.message ?? testRunner.stderr);
+    assert.equal(JSON.parse(testRunner.stdout).timed_out, true);
+    const noisy = createCommandRunner(`"${process.execPath}" -e "process.stdout.write('x'.repeat(1048577))"`);
+    assert.match((await noisy({})).error, /exceeded/);
+  });
+
   it('supports --dry-run from checkpoints file and from events+records with $0 spend and JSON/MD output', () => {
     const dir = mkdtempSync(join(tmpdir(), 'modulator-screen-cli-'));
     try {
@@ -1217,6 +1440,7 @@ describe('Parallel Checkpoint Screening CLI (scripts/screen-checkpoints.mjs)', (
       writeFileSync(cpFile, JSON.stringify(extracted, null, 2));
       writeFileSync(eventsFile, events.map((e) => JSON.stringify(e)).join('\n') + '\n');
       writeFileSync(recordsFile, trial.observer_records.map((r) => JSON.stringify(r)).join('\n') + '\n');
+      assert.throws(() => loadCheckpointsInput({ checkpointsPath: cpFile, ruleId: 'another-rule' }), /rule_id/);
 
       // Dry run from checkpoints file
       const res1 = spawnSync(
@@ -1226,6 +1450,7 @@ describe('Parallel Checkpoint Screening CLI (scripts/screen-checkpoints.mjs)', (
           '--checkpoints', cpFile,
           '--concurrency', '3',
           '--max-spend-usd', '0.50',
+          '--runner-cmd', 'example --private-argument',
           '--randomize-order',
           '--seed', '123',
           '--dry-run',
@@ -1240,6 +1465,7 @@ describe('Parallel Checkpoint Screening CLI (scripts/screen-checkpoints.mjs)', (
       const jsonReport = JSON.parse(readFileSync(outJson, 'utf8'));
       const mdReport = readFileSync(outMd, 'utf8');
       assert.equal(jsonReport.dry_run, true);
+      assert.doesNotMatch(JSON.stringify(jsonReport) + mdReport, /private-argument/);
       assert.equal(jsonReport.rule_id, MIGRATION_RULE.id);
       assert.equal(jsonReport.checkpoint_count, 5);
       assert.equal(jsonReport.planned_invocations, 10);
@@ -1265,6 +1491,10 @@ describe('Parallel Checkpoint Screening CLI (scripts/screen-checkpoints.mjs)', (
       const extractedReport = JSON.parse(res2.stdout);
       assert.equal(extractedReport.checkpoint_count, 5);
       assert.equal(extractedReport.extraction.selection, 'baseline_misses');
+      writeFileSync(eventsFile, '{broken\n', { flag: 'a' });
+      assert.throws(() => loadCheckpointsInput({
+        ruleId: MIGRATION_RULE.id, eventsPath: eventsFile, recordsPath: recordsFile,
+      }), /malformed/);
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
@@ -1296,7 +1526,7 @@ describe('Parallel Checkpoint Screening CLI (scripts/screen-checkpoints.mjs)', (
         modRunnerPath,
         `export async function runCheckpoint({ enabled }) {
           await new Promise((r) => setTimeout(r, 5));
-          return { converted: Boolean(enabled), tool_errors: 0, spend_usd: 0.01, elapsed_ms: 5 };
+          return { converted: Boolean(enabled), tool_errors: 0, spend_usd: 0.01, elapsed_ms: 5, detail: 'password=example-credential' };
         }\n`,
       );
 
@@ -1305,7 +1535,7 @@ describe('Parallel Checkpoint Screening CLI (scripts/screen-checkpoints.mjs)', (
         cmdRunnerPath,
         `import { readFileSync } from 'node:fs';
         const input = JSON.parse(readFileSync(0, 'utf8'));
-        const ok = process.env.MODULATOR_ARM === input.arm && process.env.MODULATOR_RULE_ID === input.ruleId;
+        const ok = process.env.MODULATOR_ARM === input.arm && process.env.MODULATOR_RULE_ID === input.ruleId && input.maxSpendUsd === 0.01;
         process.stdout.write(JSON.stringify({ converted: ok && input.enabled, tool_errors: 0, spend_usd: 0.01 }));\n`,
       );
 
@@ -1327,8 +1557,9 @@ describe('Parallel Checkpoint Screening CLI (scripts/screen-checkpoints.mjs)', (
       assert.equal(modReport.verdict, 'pass');
       assert.equal(modReport.valid_checkpoints, 6);
       assert.equal(modReport.execution.spend_cap_reached, false);
+      assert.doesNotMatch(modRes.stdout, /example-credential/);
 
-      // 2. Command runner with tight spend cap ($0.03 stops after 2 checkpoints = $0.04)
+      // 2. The remaining cent cannot fund another pair.
       const cmdRes = spawnSync(
         process.execPath,
         [
@@ -1337,6 +1568,7 @@ describe('Parallel Checkpoint Screening CLI (scripts/screen-checkpoints.mjs)', (
           '--runner-cmd', `${JSON.stringify(process.execPath)} ${JSON.stringify(cmdRunnerPath)}`,
           '--concurrency', '1',
           '--max-spend-usd', '0.03',
+          '--max-arm-spend-usd', '0.01',
           '--format', 'json',
         ],
         { encoding: 'utf8' },
@@ -1344,9 +1576,10 @@ describe('Parallel Checkpoint Screening CLI (scripts/screen-checkpoints.mjs)', (
       assert.equal(cmdRes.status, 0, cmdRes.stderr);
       const cmdReport = JSON.parse(cmdRes.stdout);
       assert.equal(cmdReport.execution.spend_cap_reached, true);
-      assert.equal(cmdReport.execution.executed_checkpoints, 2);
-      assert.equal(cmdReport.execution.skipped_by_spend_cap, 4);
-      assert.equal(cmdReport.enabled_conversions, 2);
+      assert.equal(cmdReport.execution.executed_checkpoints, 1);
+      assert.equal(cmdReport.execution.cumulative_spend_usd, 0.02);
+      assert.equal(cmdReport.execution.skipped_by_spend_cap, 5);
+      assert.equal(cmdReport.enabled_conversions, 1);
       assert.equal(cmdReport.disabled_conversions, 0);
 
       // 3. Missing runner without --dry-run fails closed

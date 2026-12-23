@@ -9,6 +9,7 @@ import {
   requiredCapabilitiesForRule,
 } from '../contracts/index.mjs';
 import { createDefaultRegistry } from '../detectors/index.mjs';
+import { redactEvidence } from './evidence.mjs';
 
 function escapeCell(raw) {
   return String(raw ?? '')
@@ -120,7 +121,8 @@ export function buildReviewDossier({
     throw new TypeError('buildReviewDossier: expected "draft" object containing a drafted rule');
   }
 
-  const rule = draft.rule;
+  cluster = redactEvidence(cluster);
+  const rule = redactEvidence(draft.rule);
   const pack = draft.pack;
   const triggerDetectorName = rule.when?.detector ?? null;
   const expectDetectorName = rule.expect?.detector ?? null;
@@ -145,7 +147,7 @@ export function buildReviewDossier({
       }
     : findOverriddenRule(rule.id, existingPacks);
 
-  const beforeJson = overrideTarget ? JSON.stringify(overrideTarget.rule, null, 2) : '';
+  const beforeJson = overrideTarget ? JSON.stringify(redactEvidence(overrideTarget.rule), null, 2) : '';
   const afterJson = JSON.stringify(rule, null, 2);
   const ruleDiff = buildUnifiedLineDiff(beforeJson, afterJson, {
     beforeLabel: overrideTarget
@@ -164,7 +166,7 @@ export function buildReviewDossier({
     min_baseline_miss_rate: silentTrialConfig.minBaselineMissRate ?? 0.25,
     max_baseline_compliance: silentTrialConfig.maxBaselineCompliance ?? 0.90,
     min_checkpoint_lift: silentTrialConfig.minCheckpointLift ?? 0.20,
-    screen_command: `node scripts/screen-checkpoints.mjs --rule-id ${rule.id} --events <silent-events.jsonl> --records <observer-records.jsonl> --concurrency 4 --max-spend-usd 1.00 --dry-run`,
+    screen_command: `node scripts/screen-checkpoints.mjs --rule-id ${rule.id} --events silent-events.jsonl --records observer-records.jsonl --concurrency 4 --max-spend-usd 1.00 --dry-run`,
   };
 
   const rollbackCriteria = [
@@ -203,19 +205,19 @@ export function buildReviewDossier({
     pack_path_hint: draft.pack_path_hint ?? '.modulator/pack.json',
     draft_source: draft.source ?? 'unknown',
     ready_for_silent_trial: Boolean(draft.ok),
-    rationale: draft.rationale ?? cluster.summary ?? '',
+    rationale: redactEvidence(draft.rationale ?? cluster.summary ?? ''),
     validation: {
       ok: Boolean(draft.validation?.ok),
-      errors: [...(draft.validation?.errors ?? [])],
+      errors: redactEvidence(draft.validation?.errors ?? []),
     },
     security: {
       ok: draft.security ? Boolean(draft.security.ok) : true,
-      errors: [...(draft.security?.errors ?? [])],
+      errors: redactEvidence(draft.security?.errors ?? []),
     },
     lint: {
       ok: draft.lint ? Boolean(draft.lint.ok) : true,
-      errors: [...(draft.lint?.errors ?? [])],
-      warnings: [...(draft.lint?.warnings ?? [])],
+      errors: redactEvidence(draft.lint?.errors ?? []),
+      warnings: redactEvidence(draft.lint?.warnings ?? []),
     },
     cluster_summary: {
       cluster_id: cluster.cluster_id ?? null,
@@ -228,7 +230,7 @@ export function buildReviewDossier({
       tools: [...(cluster.tools ?? [])],
       truncated_citations_count: cluster.truncated_citations_count ?? 0,
     },
-    evidence_turns: structuredClone(cluster.citations ?? []),
+    evidence_turns: (cluster.citations ?? []).map(({ command, ...citation }) => citation),
     layering: {
       precedence: [...PACK_PRECEDENCE],
       action: overrideTarget

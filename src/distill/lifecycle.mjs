@@ -43,6 +43,7 @@ export const SILENT_TRIAL_VERDICTS = Object.freeze({
   REVISE_FALSE_POSITIVES: 'revise_false_positives',
   LOW_HEADROOM: 'low_headroom',
   INSUFFICIENT_OPPORTUNITIES: 'insufficient_opportunities',
+  AUDIT_REQUIRED: 'audit_required',
   INTERFERENCE_DETECTED: 'interference_detected',
 });
 
@@ -101,7 +102,8 @@ function buildSimulatedDeliveryOutcomes(actions) {
  * Replays recorded events through BOTH a control engine (active packs only) and an observer engine
  * (active packs + silentObserverRules: [candidateRule]) to prove zero interference on active actions,
  * injected bytes, turn budgets, and finish decisions, then evaluates observability, false-positive,
- * and headroom gates.
+ * and headroom gates. Without a complete boolean audit, use audit_sample_ids
+ * to locate the observer records to label before rerunning this trial.
  *
  * @param {{
  *   events: import('../contracts/types.mjs').ModulatorEvent[],
@@ -330,24 +332,29 @@ export function runSilentTrial({
     : null;
 
   // Deterministic false-positive audit sample (up to auditSampleSize).
-  const auditedRecords = deterministicSample(primaryOpportunities, auditSampleSize, auditSeed);
+  if (!Number.isSafeInteger(auditSampleSize) || auditSampleSize < 1) {
+    throw new RangeError('auditSampleSize must be a positive integer');
+  }
+  const sample = deterministicSample(primaryOpportunities, auditSampleSize, auditSeed);
+  let auditedCount = 0;
   let falsePositiveCount = null;
   let falsePositiveRate = null;
-  let falsePositiveGateOk = true;
 
   if (typeof falsePositiveClassifier === 'function') {
     falsePositiveCount = 0;
-    for (const rec of auditedRecords) {
+    for (const rec of sample) {
       const ev = eventBySessionSeq.get(`${rec.session_id}#${rec.opportunity.seq}`) ?? null;
-      if (falsePositiveClassifier(structuredClone(rec), ev ? structuredClone(ev) : null) === true) {
-        falsePositiveCount += 1;
-      }
+      const classification = falsePositiveClassifier(structuredClone(rec), ev ? structuredClone(ev) : null);
+      if (typeof classification !== 'boolean') continue;
+      auditedCount += 1;
+      if (classification) falsePositiveCount += 1;
     }
-    falsePositiveRate = auditedRecords.length > 0
-      ? roundTo(falsePositiveCount / auditedRecords.length, 6)
-      : 0;
-    falsePositiveGateOk = falsePositiveRate < maxFalsePositiveRate;
+    falsePositiveRate = auditedCount > 0
+      ? roundTo(falsePositiveCount / auditedCount, 6)
+      : null;
   }
+  const auditComplete = sample.length > 0 && auditedCount === sample.length;
+  const falsePositiveGateOk = auditComplete && falsePositiveCount / sample.length < maxFalsePositiveRate;
 
   const hasExpectation = Boolean(ruleObj.expect);
   const nonInterferenceOk = interferenceMismatches.length === 0;
@@ -375,16 +382,22 @@ export function runSilentTrial({
     if (totalSessions < minSessions) {
       reasons.push(`Only ${totalSessions} session(s) observed (minimum ${minSessions} required)`);
     }
+  } else if (!auditComplete) {
+    verdict = SILENT_TRIAL_VERDICTS.AUDIT_REQUIRED;
+    reasons.push(`Only ${auditedCount} of ${sample.length} sampled opportunities have a boolean false-positive assessment.`);
   } else if (!falsePositiveGateOk) {
     verdict = SILENT_TRIAL_VERDICTS.REVISE_FALSE_POSITIVES;
     reasons.push(
-      `False-positive rate ${(falsePositiveRate * 100).toFixed(1)}% (${falsePositiveCount}/${auditedRecords.length}) meets or exceeds ${(maxFalsePositiveRate * 100).toFixed(1)}% gate`,
+      `False-positive rate ${(falsePositiveRate * 100).toFixed(1)}% (${falsePositiveCount}/${auditedCount}) meets or exceeds ${(maxFalsePositiveRate * 100).toFixed(1)}% gate`,
     );
   } else if (!observabilityGateOk) {
     verdict = SILENT_TRIAL_VERDICTS.REVISE_OBSERVABILITY;
     reasons.push(
       `Unknown/unmeasured rate ${(unknownOrUnmeasuredRate * 100).toFixed(1)}% (${unknownOrUnmeasured}/${opportunities}) meets or exceeds ${(maxUnknownRate * 100).toFixed(1)}% observability gate`,
     );
+  } else if (hasExpectation && resolvedExpectations === 0) {
+    verdict = SILENT_TRIAL_VERDICTS.INSUFFICIENT_OPPORTUNITIES;
+    reasons.push('No complete expectation outcomes are available to measure headroom.');
   } else if (highBaselineRetire) {
     verdict = SILENT_TRIAL_VERDICTS.RETIRE_HIGH_BASELINE;
     reasons.push(
@@ -434,7 +447,7 @@ export function runSilentTrial({
       unknown_or_unmeasured_rate: unknownOrUnmeasuredRate,
       baseline_compliance_rate: baselineComplianceRate,
       baseline_miss_rate: baselineMissRate,
-      audited_sample_count: auditedRecords.length,
+      audited_sample_count: auditedCount,
       false_positive_count: falsePositiveCount,
       false_positive_rate: falsePositiveRate,
     },
@@ -453,20 +466,86 @@ export function runSilentTrial({
       min_sessions: minSessions,
     },
     scorecard,
+    audit_sample_ids: sample.map((rec) => rec.record_id),
     rule_scorecard: ruleBucket,
     observer_records: observerRecords,
   };
 }
 
+/** Validate the complete selection before any continuation is launched. */
+export function prepareCheckpoints(ruleId, checkpoints, config = {}) {
+  if (typeof ruleId !== 'string' || !ruleId.trim()) throw new TypeError('Expected a non-empty ruleId');
+  if (!Array.isArray(checkpoints)) throw new TypeError('Expected a checkpoints array');
+  const randomizeOrder = config.randomizeOrder === true;
+  const rng = createSeededRng(config.seed ?? 20260401);
+
+  // Verify unique checkpoint_ids, verify prefix digests up front, and pre-compute deterministic arm orders.
+  const seenCheckpointIds = new Set();
+  return checkpoints.map((cp, index) => {
+    if (!cp || typeof cp !== 'object' || typeof cp.checkpoint_id !== 'string' || !cp.checkpoint_id.trim()) {
+      throw new TypeError(`runParallelCheckpointScreen: checkpoint at index ${index} is missing a valid "checkpoint_id"`);
+    }
+    if (seenCheckpointIds.has(cp.checkpoint_id)) {
+      throw new Error(`runParallelCheckpointScreen: duplicate checkpoint_id "${cp.checkpoint_id}"`);
+    }
+    seenCheckpointIds.add(cp.checkpoint_id);
+    if (cp.rule_id != null && cp.rule_id !== ruleId) {
+      throw new Error(`Checkpoint "${cp.checkpoint_id}" belongs to a different rule`);
+    }
+    const prefixEvents = cp.prefix_events === undefined ? [] : cp.prefix_events;
+    if (!Array.isArray(prefixEvents) || (cp.prefix_length != null && cp.prefix_length !== prefixEvents.length)) {
+      throw new Error(`Invalid prefix for checkpoint "${cp.checkpoint_id}"`);
+    }
+    if (cp.redacted || cp.incomplete || cp.replayable === false) {
+      throw new Error(`Checkpoint "${cp.checkpoint_id}" is incomplete or redacted`);
+    }
+    // Opaque runner-owned handles may have no event data. Recorded v2
+    // checkpoints must contain a contiguous prefix and its matching trigger.
+    if (prefixEvents.length || cp.trigger_event || cp.trigger_seq != null) {
+      const events = [...prefixEvents, cp.trigger_event];
+      const trigger = cp.trigger_event;
+      if (!trigger || events[0]?.type !== 'start' ||
+          (cp.trigger_seq != null && cp.trigger_seq !== trigger.seq) ||
+          (cp.trigger_turn != null && cp.trigger_turn !== trigger.turn)) {
+        throw new Error(`Invalid trigger for checkpoint "${cp.checkpoint_id}"`);
+      }
+      for (const [i, event] of events.entries()) {
+        if (!validateEvent(event).ok || event.session_id !== (cp.session_id ?? trigger.session_id) ||
+            (i && event.seq !== events[i - 1].seq + 1) || event.redacted || event.incomplete_reason ||
+            event.cancelled || event.timed_out || event.truncated || event.observations?.missing_observations?.length ||
+            ['timeout', 'cancelled'].includes(event.finish_status)) {
+          throw new Error(`Invalid or incomplete replay event at index ${i} for checkpoint "${cp.checkpoint_id}"`);
+        }
+      }
+    }
+    const computedSha = sha256Canonical(prefixEvents);
+    if (cp.prefix_sha256 != null && cp.prefix_sha256 !== computedSha) {
+      throw new Error(
+        `runParallelCheckpointScreen: prefix digest mismatch on checkpoint "${cp.checkpoint_id}" (expected ${cp.prefix_sha256}, computed ${computedSha})`,
+      );
+    }
+    const arms = randomizeOrder && rng() >= 0.5 ? [false, true] : [true, false];
+    return {
+      checkpoint: structuredClone(cp),
+      prefixSha256: computedSha,
+      arms,
+    };
+  });
+}
+
 /**
  * Run 1-turn checkpoint-fork screening in parallel with a bounded worker pool and a
- * hard cumulative spend cap, delegating all conversion/error/verdict scoring to
+ * shared spend budget. A capped runner must enforce its maxSpendUsd allowance
+ * before provider work and return actual spend_usd (including zero). The host
+ * cannot undo a charge by a runner that violates this contract. Set
+ * config.maxArmSpendUsd to reserve a known per-call price for both arms.
+ * Delegate conversion/error/verdict scoring to
  * `screenRuleCheckpoints` from `src/eval/checkpoint-screener.mjs`.
  *
  * @param {{
  *   ruleId: string,
  *   checkpoints: object[],
- *   runner: (input: { checkpoint: object, ruleId: string, enabled: boolean, arm: 'enabled'|'disabled', prefixEvents: object[], prefixSha256: string }) => Promise<object> | object,
+ *   runner: (input: { checkpoint: object, ruleId: string, enabled: boolean, arm: 'enabled'|'disabled', prefixEvents: object[], prefixSha256: string, maxSpendUsd: number | null }) => Promise<object> | object,
  *   evaluateBehavior?: (input: { checkpoint: object, arm: 'enabled'|'disabled', enabled: boolean, continuation: object }) => boolean | { converted: boolean, status?: string, detail?: string },
  *   concurrency?: number,
  *   maxSpendUsd?: number | null,
@@ -482,12 +561,6 @@ export async function runParallelCheckpointScreen({
   maxSpendUsd = null,
   config = {},
 } = {}) {
-  if (typeof ruleId !== 'string' || !ruleId.trim()) {
-    throw new TypeError('runParallelCheckpointScreen: expected non-empty "ruleId"');
-  }
-  if (!Array.isArray(checkpoints)) {
-    throw new TypeError('runParallelCheckpointScreen: expected "checkpoints" array');
-  }
   if (typeof runner !== 'function') {
     throw new TypeError('runParallelCheckpointScreen: expected "runner" function');
   }
@@ -499,129 +572,94 @@ export async function runParallelCheckpointScreen({
   }
 
   const startedAt = Date.now();
-  const randomizeOrder = config.randomizeOrder === true;
-  const seed = Number.isSafeInteger(config.seed) ? config.seed : 20260401;
-  const rng = createSeededRng(seed);
-
-  // Verify unique checkpoint_ids, verify prefix digests up front, and pre-compute deterministic arm orders.
-  const seenCheckpointIds = new Set();
-  const prepared = checkpoints.map((cp, index) => {
-    if (!cp || typeof cp !== 'object' || typeof cp.checkpoint_id !== 'string' || !cp.checkpoint_id.trim()) {
-      throw new TypeError(`runParallelCheckpointScreen: checkpoint at index ${index} is missing a valid "checkpoint_id"`);
-    }
-    if (seenCheckpointIds.has(cp.checkpoint_id)) {
-      throw new Error(`runParallelCheckpointScreen: duplicate checkpoint_id "${cp.checkpoint_id}"`);
-    }
-    seenCheckpointIds.add(cp.checkpoint_id);
-    const prefixEvents = structuredClone(cp.prefix_events ?? []);
-    const computedSha = sha256Canonical(prefixEvents);
-    if (cp.prefix_sha256 && cp.prefix_sha256 !== computedSha) {
-      throw new Error(
-        `runParallelCheckpointScreen: prefix digest mismatch on checkpoint "${cp.checkpoint_id}" (expected ${cp.prefix_sha256}, computed ${computedSha})`,
-      );
-    }
-    const arms = randomizeOrder && rng() >= 0.5 ? [false, true] : [true, false];
-    return {
-      index,
-      checkpoint: structuredClone(cp),
-      prefixEvents,
-      prefixSha256: computedSha,
-      arms,
-    };
-  });
-
-  const resultCache = new Map(); // `${index}:${arm}` -> continuation object
-  const executedFlags = new Array(prepared.length).fill(false);
-  const skippedCheckpointIds = [];
-  let cumulativeSpendUsd = 0;
-  let spendCapReached = false;
+  const prepared = prepareCheckpoints(ruleId, checkpoints, config);
+  const workerCount = Math.min(concurrency, prepared.length);
+  const results = new Map();
   let nextIdx = 0;
   let activeWorkers = 0;
   let maxObservedConcurrency = 0;
 
+  // Reserve both arms synchronously in integer microdollars. Round available
+  // funds down and charged amounts up so fractional costs cannot buy extra work.
+  const scale = 1e6;
+  let available = maxSpendUsd === null ? null : Math.floor(maxSpendUsd * scale);
+  const fixed = config.maxArmSpendUsd;
+  if (available !== null && !Number.isSafeInteger(available)) throw new RangeError('maxSpendUsd is too large');
+  if (fixed != null && (!Number.isFinite(fixed) || fixed < 1 / scale || available === null)) {
+    throw new RangeError('maxArmSpendUsd requires a total cap and a per-arm limit of at least 0.000001');
+  }
+  let spendError = null;
+  let spent = 0;
+  let spendKnown = true;
+
   async function worker() {
-    while (true) {
-      if (maxSpendUsd !== null && cumulativeSpendUsd >= maxSpendUsd) {
-        spendCapReached = true;
-        return;
+    while (nextIdx < prepared.length && !spendError) {
+      let allowance = null;
+      if (available !== null) {
+        const slots = Math.min(workerCount - activeWorkers, prepared.length - nextIdx);
+        allowance = fixed == null ? Math.max(1, Math.floor(available / (2 * slots))) : Math.ceil(fixed * scale);
+        if (allowance < 1 || 2 * allowance > available) return;
+        available -= 2 * allowance;
       }
-      const idx = nextIdx;
-      if (idx >= prepared.length) return;
-      nextIdx += 1;
 
-      const item = prepared[idx];
+      const item = prepared[nextIdx++];
+      const armLimitUsd = allowance === null ? null : (fixed ?? allowance / scale);
+      const pair = {};
+      results.set(item.checkpoint.checkpoint_id, pair);
       activeWorkers += 1;
-      if (activeWorkers > maxObservedConcurrency) {
-        maxObservedConcurrency = activeWorkers;
-      }
-
-      try {
-        for (const enabled of item.arms) {
-          const arm = enabled ? 'enabled' : 'disabled';
-          let continuation;
-          try {
-            continuation = await runner({
-              checkpoint: structuredClone(item.checkpoint),
-              ruleId,
-              enabled,
-              arm,
-              prefixEvents: structuredClone(item.prefixEvents),
-              prefixSha256: item.prefixSha256,
-            });
-          } catch (err) {
-            continuation = { error: err instanceof Error ? err.message : String(err) };
-          }
-          if (typeof continuation?.spend_usd === 'number' && Number.isFinite(continuation.spend_usd) && continuation.spend_usd >= 0) {
-            cumulativeSpendUsd += continuation.spend_usd;
-          }
-          resultCache.set(`${idx}:${arm}`, continuation);
+      maxObservedConcurrency = Math.max(maxObservedConcurrency, activeWorkers);
+      let charged = 0;
+      for (const enabled of item.arms) {
+        if (spendError) break;
+        const arm = enabled ? 'enabled' : 'disabled';
+        try {
+          pair[arm] = await runner({
+            checkpoint: structuredClone(item.checkpoint),
+            ruleId,
+            enabled,
+            arm,
+            prefixEvents: structuredClone(item.checkpoint.prefix_events ?? []),
+            prefixSha256: item.prefixSha256,
+            maxSpendUsd: armLimitUsd,
+          });
+        } catch (err) {
+          pair[arm] = { error: err instanceof Error ? err.message : String(err) };
         }
-        executedFlags[idx] = true;
-        if (maxSpendUsd !== null && cumulativeSpendUsd >= maxSpendUsd) {
-          spendCapReached = true;
+        const cost = pair[arm]?.spend_usd;
+        if (!Number.isFinite(cost) || cost < 0) {
+          spendKnown = false;
+          if (allowance !== null) spendError ??= 'Runner did not report valid spend_usd';
+        } else {
+          spent += cost;
+          charged += Math.ceil(cost * scale);
+          if (armLimitUsd !== null && cost > armLimitUsd) {
+            spendError ??= 'Runner exceeded its per-arm spend allowance';
+          }
         }
-      } finally {
-        activeWorkers -= 1;
       }
+      if (allowance !== null) available += 2 * allowance - charged;
+      activeWorkers -= 1;
     }
   }
 
-  const workerCount = Math.min(concurrency, Math.max(1, prepared.length));
-  if (maxSpendUsd === 0 && prepared.length > 0) {
-    spendCapReached = true;
-  } else {
-    await Promise.all(Array.from({ length: workerCount }, () => worker()));
-  }
+  await Promise.all(Array.from({ length: workerCount }, worker));
+  const executedCheckpoints = prepared.slice(0, nextIdx).map((item) => item.checkpoint);
+  const skippedCheckpointIds = prepared.slice(nextIdx).map((item) => item.checkpoint.checkpoint_id);
+  const spendCapReached = available !== null && prepared.length > 0 &&
+    (available <= 0 || (!spendError && skippedCheckpointIds.length > 0));
 
-  const executedCheckpoints = [];
-  const checkpointOriginalIndex = new Map();
-  for (let i = 0; i < prepared.length; i += 1) {
-    if (executedFlags[i]) {
-      checkpointOriginalIndex.set(prepared[i].checkpoint.checkpoint_id, i);
-      executedCheckpoints.push(prepared[i].checkpoint);
-    } else {
-      skippedCheckpointIds.push(prepared[i].checkpoint.checkpoint_id);
-    }
-  }
-
-  // Delegate scoring & verdict computation to Wave 1 `screenRuleCheckpoints`.
+  // Workers claim a contiguous prefix, so the seeded scorer reproduces the arm order.
   const screened = await screenRuleCheckpoints({
     ruleId,
     checkpoints: executedCheckpoints,
-    runner: async ({ checkpoint, arm }) => {
-      const origIdx = checkpointOriginalIndex.get(checkpoint.checkpoint_id);
-      return resultCache.get(`${origIdx}:${arm}`);
-    },
+    runner: ({ checkpoint, arm }) => results.get(checkpoint.checkpoint_id)[arm],
     evaluateBehavior,
     config,
   });
-
-  // Preserve the exact arm order executed by the parallel worker pool for every checkpoint.
-  for (const cpOutcome of screened.checkpoints) {
-    const origIdx = checkpointOriginalIndex.get(cpOutcome.checkpoint_id);
-    if (origIdx !== undefined) {
-      cpOutcome.arm_order = prepared[origIdx].arms.map((e) => (e ? 'enabled' : 'disabled'));
-    }
+  if (spendError || skippedCheckpointIds.length) {
+    screened.verdict = 'inconclusive';
+    screened.passed = false;
+    screened.reason = spendError ?? `Spend cap prevented ${skippedCheckpointIds.length} selected checkpoint(s) from running`;
   }
 
   const elapsedMs = Date.now() - startedAt;
@@ -631,11 +669,14 @@ export async function runParallelCheckpointScreen({
       concurrency,
       max_observed_concurrency: maxObservedConcurrency,
       max_spend_usd: maxSpendUsd,
-      cumulative_spend_usd: roundTo(cumulativeSpendUsd, 6),
+      max_arm_spend_usd: fixed ?? null,
+      cumulative_spend_usd: spendKnown ? roundTo(spent, 6) : null,
+      spend_error: spendError,
       spend_cap_reached: spendCapReached,
       total_checkpoints: prepared.length,
       executed_checkpoints: executedCheckpoints.length,
-      skipped_by_spend_cap: skippedCheckpointIds.length,
+      skipped_by_spend_cap: spendError ? 0 : skippedCheckpointIds.length,
+      skipped_by_spend_error: spendError ? skippedCheckpointIds.length : 0,
       skipped_checkpoint_ids: skippedCheckpointIds,
       elapsed_ms: elapsedMs,
     },
@@ -690,13 +731,27 @@ export function decideRuleLifecycle({
     };
   }
 
-  // 2. Paired full-run evidence takes highest precedence when present.
-  if (pairedAnalysis) {
+  for (const id of [draft?.rule?.id, silentTrial?.rule_id, checkpointScreen?.rule_id, pairedAnalysis?.candidate_rule_id]) {
+    if (id != null && id !== resolvedRuleId) throw new Error('Lifecycle evidence refers to a different rule');
+  }
+
+  // Running later stages for diagnostics never overrides a failed prerequisite.
+  const trialPassed = !silentTrial || (silentTrial.passed !== false && silentTrial.verdict === SILENT_TRIAL_VERDICTS.ADVANCE);
+  const screenPassed = !checkpointScreen || (checkpointScreen.passed !== false && checkpointScreen.verdict === 'pass');
+  if (pairedAnalysis && trialPassed && screenPassed) {
     stageReached = 'paired_full_runs';
     const v = pairedAnalysis.verdict;
     reasons.push(...(pairedAnalysis.verdict_reasons ?? []));
 
-    if (v === PAIRED_VERDICTS.BENEFIT) {
+    const p = pairedAnalysis.primary;
+    const th = pairedAnalysis.thresholds ?? {};
+    const passGainEstablished =
+      pairedAnalysis.integrity?.ok === true &&
+      p?.pass_difference?.point_estimate >= (th.practical_benefit_margin ?? 0.05) &&
+      p?.pass_difference?.ci95?.low > 0;
+    const ratio = p?.cost_comparison?.cpp_ratio_ci95;
+    const costAvailable = th.max_cpp_ratio != null && ratio?.available === true && Number.isFinite(ratio.high);
+    if (v === PAIRED_VERDICTS.BENEFIT && passGainEstablished && costAvailable && ratio.high <= th.max_cpp_ratio) {
       recommendation = DISTILL_RECOMMENDATIONS.KEEP;
       nextActions.push('Approve the `.modulator/pack.json` SHA-256 digest in the trust store and keep the rule active.');
     } else if (v === PAIRED_VERDICTS.HARM) {
@@ -706,23 +761,15 @@ export function decideRuleLifecycle({
       recommendation = DISTILL_RECOMMENDATIONS.DROP;
       nextActions.push('Retire the rule — narrow 95% confidence interval rules out practical benefit.');
     } else {
-      // Check if pass gain was established cleanly but cost ratio exceeded the ceiling -> revise.
-      const p = pairedAnalysis.primary;
-      const th = pairedAnalysis.thresholds ?? {};
-      const passGainEstablished =
-        pairedAnalysis.integrity?.ok === true &&
-        p?.pass_difference?.point_estimate >= (th.practical_benefit_margin ?? 0.05) &&
-        p?.pass_difference?.ci95?.low > 0;
-      const costTooHigh =
-        th.max_cpp_ratio != null &&
-        p?.cost_comparison?.cpp_ratio_ci95?.available === true &&
-        p.cost_comparison.cpp_ratio_ci95.high > th.max_cpp_ratio;
-
-      if (passGainEstablished && costTooHigh) {
+      // Only the analyzer's final inconclusive verdict has cleared the data and schedule gates.
+      if (pairedAnalysis.verdict_order === 7 && passGainEstablished && costAvailable && ratio.high > th.max_cpp_ratio) {
         recommendation = DISTILL_RECOMMENDATIONS.REVISE;
         nextActions.push('Pass rate improved, but cost-per-pass exceeded ceiling. Tighten triggers, cooldowns, or message length and re-test.');
       } else {
         recommendation = DISTILL_RECOMMENDATIONS.NOT_ENOUGH_RUNS;
+        if (v === PAIRED_VERDICTS.BENEFIT) {
+          reasons.push('Promotion requires a positive gain meeting the registered minimum and a cost interval within the ceiling.');
+        }
         const needed = pairedAnalysis.precision_guidance?.additional_tasks_needed;
         if (typeof needed === 'number' && needed > 0) {
           nextActions.push(`Run approximately ${needed} additional paired fresh task(s) to reach target CI precision.`);
@@ -741,8 +788,7 @@ export function decideRuleLifecycle({
     };
   }
 
-  // 3. 1-Turn Checkpoint Screening decision when no paired full runs exist yet.
-  if (checkpointScreen) {
+  if (checkpointScreen && trialPassed) {
     stageReached = 'checkpoint_screen';
     if (checkpointScreen.reason) reasons.push(checkpointScreen.reason);
 
@@ -775,12 +821,14 @@ export function decideRuleLifecycle({
     };
   }
 
-  // 4. Silent trial decision when neither screening nor paired runs exist yet.
   if (silentTrial) {
     stageReached = 'silent_trial';
     reasons.push(...(silentTrial.reasons ?? []));
 
     switch (silentTrial.verdict) {
+      case SILENT_TRIAL_VERDICTS.AUDIT_REQUIRED:
+        nextActions.push('Classify each sampled opportunity and rerun the silent trial with falsePositiveClassifier.');
+        break;
       case SILENT_TRIAL_VERDICTS.ADVANCE:
         recommendation = DISTILL_RECOMMENDATIONS.NOT_ENOUGH_RUNS;
         nextActions.push('Silent trial passed all gates; advance to 1-turn checkpoint screening on saved baseline misses.');
@@ -882,11 +930,14 @@ export async function runDistillationLifecycle({
   const ruleObj = effectiveCandidateRule && Object.hasOwn(effectiveCandidateRule, 'rule')
     ? effectiveCandidateRule.rule
     : effectiveCandidateRule;
-  const draftBlocked = Boolean(draft && !draft.ok && !runAllStages);
+  const draftBlocked = Boolean(draft && !draft.ok);
   const ruleId = ruleObj?.id ?? (draftBlocked ? (draft?.cluster_id ?? 'invalid-draft') : null);
 
   if (!ruleId) {
     throw new TypeError('runDistillationLifecycle: expected "candidateRule" (or "draft.rule") with a valid string "id"');
+  }
+  if (draft?.ok && draft.rule && canonicalJson(ruleObj) !== canonicalJson(draft.rule)) {
+    throw new Error('Candidate rule differs from the validated draft');
   }
 
   let silentTrial = null;
@@ -897,13 +948,13 @@ export async function runDistillationLifecycle({
   // Stage 1: Silent trial
   if (Array.isArray(silentEvents) && !draftBlocked) {
     silentTrial = runSilentTrial({
+      ...silentConfig,
       events: silentEvents,
       candidateRule: effectiveCandidateRule,
       activePacks,
       approvedTeamDigests,
       registry,
       capabilities,
-      ...silentConfig,
     });
   }
 
@@ -933,17 +984,15 @@ export async function runDistillationLifecycle({
       }
     }
 
-    if (Array.isArray(cpList)) {
-      checkpointScreen = await runParallelCheckpointScreen({
-        ruleId,
-        checkpoints: cpList,
-        runner: checkpointRunner,
-        evaluateBehavior,
-        concurrency,
-        maxSpendUsd,
-        config: screenConfig,
-      });
-    }
+    checkpointScreen = await runParallelCheckpointScreen({
+      ruleId,
+      checkpoints: cpList ?? [],
+      runner: checkpointRunner,
+      evaluateBehavior,
+      concurrency,
+      maxSpendUsd,
+      config: screenConfig,
+    });
   }
 
   const screenBlocked = checkpointScreen && !checkpointScreen.passed && !runAllStages;
@@ -1020,8 +1069,11 @@ export function renderLifecycleSummaryMarkdown(result) {
       `- Verdict: \`${cs.verdict}\` | Valid: ${cs.valid_checkpoints}/${cs.checkpoint_count} | Conversion lift: ${cs.conversion_lift == null ? 'n/a' : `${cs.conversion_lift >= 0 ? '+' : ''}${(cs.conversion_lift * 100).toFixed(1)} pp`} | New tool errors: ${cs.new_tool_errors}`,
     );
     if (cs.execution) {
+      const spent = cs.execution.cumulative_spend_usd;
+      const amount = spent == null ? 'unknown' : '$' + spent.toFixed(4);
+      const cap = cs.execution.max_spend_usd;
       lines.push(
-        `- Execution: concurrency=${cs.execution.concurrency}, spent=$${cs.execution.cumulative_spend_usd.toFixed(4)}${cs.execution.max_spend_usd != null ? ` / cap $${cs.execution.max_spend_usd.toFixed(4)}` : ''}${cs.execution.spend_cap_reached ? ' (SPEND CAP REACHED)' : ''}`,
+        `- Execution: concurrency=${cs.execution.concurrency}, spent=${amount}${cap != null ? ' / cap $' + cap.toFixed(4) : ''}${cs.execution.spend_cap_reached ? ' (SPEND CAP REACHED)' : ''}`,
       );
     }
     lines.push('');

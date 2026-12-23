@@ -13,6 +13,9 @@ import {
   validateEvent,
   validateRecord,
 } from '../contracts/index.mjs';
+import { createDetectorStateView, createSessionState, updateSessionFromEvent } from '../core/state.mjs';
+import { hasMissingObservation, isCancelledOrTimedOut, TS_INPUT_GLOBS, ELIXIR_INPUT_GLOBS } from '../detectors/helpers.mjs';
+import { redactText } from '../packs/record-store.mjs';
 import { createDefaultRegistry } from '../detectors/index.mjs';
 import { latestRecords } from '../eval/records.mjs';
 import { importPiJsonl } from '../replay/index.mjs';
@@ -85,7 +88,7 @@ const UNVERIFIED_CHANGE_PATTERNS = Object.freeze([
     id: 'unverified-ts-typecheck',
     trigger_detector: 'ts_source_edited',
     expect_detector: 'ts_typecheck_passed_for_head',
-    path_globs: ['**/*.ts', '**/*.mts', '**/*.cts', '**/tsconfig*.json'],
+    path_globs: TS_INPUT_GLOBS,
     required_observations: ['test_runs', 'git', 'git_state', 'ts_typecheck', 'ts_input_digest'],
     within_turns: 10,
     summary: 'TypeScript source or tsconfig edited without a head-verified typecheck before finish',
@@ -94,7 +97,7 @@ const UNVERIFIED_CHANGE_PATTERNS = Object.freeze([
     id: 'unverified-elixir-check',
     trigger_detector: 'elixir_source_edited',
     expect_detector: 'elixir_compile_or_test_passed_for_head',
-    path_globs: ['**/*.ex', '**/*.exs', '**/mix.exs'],
+    path_globs: ELIXIR_INPUT_GLOBS,
     required_observations: ['test_runs', 'git', 'git_state', 'elixir_check', 'elixir_input_digest'],
     within_turns: 10,
     summary: 'Elixir source or Mix config edited without a head-verified compile/test check before finish',
@@ -115,7 +118,7 @@ function normalizePath(raw) {
 }
 
 function boundExcerpt(raw, maxChars = MAX_EXCERPT_CHARS) {
-  const cleaned = String(raw ?? '').replace(/\0/g, '').replace(/\s+/g, ' ').trim();
+  const cleaned = redactText(String(raw ?? '')).text.replace(/\0/g, '').replace(/\s+/g, ' ').trim();
   if (cleaned.length <= maxChars) return cleaned;
   return `${cleaned.slice(0, Math.max(0, maxChars - 14))}... [truncated]`;
 }
@@ -132,7 +135,7 @@ function slugify(raw, maxLen = 32) {
  * Normalize an error message into a stable, repo-agnostic signature for clustering.
  */
 export function normalizeErrorSignature(text, tool = null) {
-  const raw = String(text ?? '').trim();
+  const raw = redactText(String(text ?? '')).text.trim();
   if (!raw) return tool ? `${tool}_error` : 'tool_error';
 
   // Pick the most informative error line if multiline.
@@ -194,10 +197,9 @@ export function derivePathPattern(paths) {
     }
   }
 
-  // Filter out empty or overly generic leading segments like root/home/tmp.
-  const safeDir = commonDir.filter((seg) => seg && seg !== '.' && seg !== '..');
-  if (safeDir.length > 0 && !normalized[0].startsWith('/')) {
-    const prefix = safeDir.join('/');
+  // Only reuse a repository-relative directory. Drive letters survive slash normalization.
+  if (commonDir.length && !/^(?:[A-Za-z]:|\/|~\/)/.test(normalized[0]) && !commonDir.includes('..')) {
+    const prefix = commonDir.join('/');
     return commonExt ? `${prefix}/**/*${commonExt}` : `${prefix}/**`;
   }
 
@@ -443,75 +445,8 @@ export function ingestTranscripts(sources, options = {}) {
   };
 }
 
-function createMiningSessionState() {
-  return {
-    history: [],
-    singleCallStreak: 0,
-    singleLookupStreak: 0,
-    totalCalls: 0,
-    lastToolResultTurn: null,
-    changedFiles: new Set(),
-    lastDiffSha256: null,
-    hasEdits: false,
-    executed: false,
-    passedTestCases: new Set(),
-    passedTestCommands: new Set(),
-  };
-}
-
-function updateMiningState(state, event) {
-  if (event.observations?.git) {
-    const g = event.observations.git;
-    if (Array.isArray(g.changed_files)) {
-      state.changedFiles = new Set(g.changed_files.map(normalizePath));
-    }
-    if (typeof g.diff_sha256 === 'string' && g.diff_sha256) {
-      state.lastDiffSha256 = g.diff_sha256;
-    }
-  }
-  if (Array.isArray(event.observations?.test_runs)) {
-    for (const run of event.observations.test_runs) {
-      if (run.passed === true) {
-        state.passedTestCommands.add(run.command);
-        state.executed = true;
-      }
-      for (const c of run.passed_cases ?? []) state.passedTestCases.add(c);
-    }
-  }
-  if (event.type === 'tool_result') {
-    state.totalCalls += 1;
-    if ((event.tool === 'edit' || event.tool === 'write') && event.is_error === false) {
-      state.hasEdits = true;
-      if (event.path) state.changedFiles.add(normalizePath(event.path));
-    }
-    const isLookup = ['read', 'grep', 'find', 'ls'].includes(event.tool);
-    if (event.tool === 'bash' && event.command && !/^\s*(?:ls|cat|head|tail|grep|rg|find|git\s+(?:status|diff|log|show))\b/.test(event.command)) {
-      state.executed = true;
-    }
-    if (event.turn !== state.lastToolResultTurn) {
-      const single = (event.turn_call_count ?? 1) === 1;
-      state.singleCallStreak = single ? state.singleCallStreak + 1 : 0;
-      state.singleLookupStreak = single && isLookup ? state.singleLookupStreak + 1 : 0;
-      state.lastToolResultTurn = event.turn;
-    }
-  }
-  state.history.push(event);
-}
-
-function toDetectorStateView(state) {
-  return {
-    history: state.history,
-    recentEvents: state.history,
-    singleCallStreak: state.singleCallStreak,
-    singleLookupStreak: state.singleLookupStreak,
-    totalCalls: state.totalCalls,
-    changedFiles: [...state.changedFiles],
-    lastDiffSha256: state.lastDiffSha256,
-    hasEdits: state.hasEdits,
-    executed: state.executed,
-    passedTestCases: [...state.passedTestCases],
-    passedTestCommands: [...state.passedTestCommands],
-  };
+function hasTraceGap(event) {
+  return isCancelledOrTimedOut(event) || event.redacted || event.incomplete_reason || event.truncated;
 }
 
 function makeClusterId(clusterKey, labelSlug) {
@@ -543,7 +478,7 @@ function buildExcerptForEvent(event) {
     return boundExcerpt(sample.map((f) => `[${f.severity}] ${f.summary}`).join(' | '));
   }
   if (event.reason) return boundExcerpt(event.reason);
-  if (event.command) return boundExcerpt(`${event.tool}: ${event.command}`);
+  if (event.command) return boundExcerpt(`${event.tool} command at turn ${event.turn}`);
   if (event.path) return boundExcerpt(`${event.tool}: ${event.path}`);
   return boundExcerpt(`${event.type} (${event.role}, turn ${event.turn})`);
 }
@@ -626,6 +561,8 @@ export function mineFailures(sources, options = {}) {
 
     const matchedEvItem = eventBySessionSeq.get(`${rec.session_id}#${rec.opportunity.seq}`) ?? null;
     const ev = matchedEvItem?.event ?? null;
+    if (!isDeliveryFail && (rec.trace?.incomplete || rec.trace?.redacted || rec.trace?.replayable === false ||
+        (ev && (hasTraceGap(ev) || hasMissingObservation(ev))))) continue;
     const kind = isDeliveryFail ? 'delivery_failure' : isLate ? 'record_late_pass' : 'record_miss';
     const tool = ev?.tool ?? null;
     const path = ev?.path ?? null;
@@ -678,11 +615,11 @@ export function mineFailures(sources, options = {}) {
   // 2. Mine detector signals, unverified change gaps, and raw tool/review failures from v2 Events.
   for (const sessionId of [...eventsBySession.keys()].sort()) {
     const items = eventsBySession.get(sessionId);
-    const state = createMiningSessionState();
+    const state = createSessionState(sessionId);
     let taskId = null;
 
     // Track unverified edit patterns per session.
-    const unverifiedEdits = new Map(); // pattern.id -> { pattern, editEvent, sourceFormat, sourceLabel, verified }
+    const unverifiedEdits = new Map();
 
     for (const item of items) {
       const ev = item.event;
@@ -690,7 +627,8 @@ export function mineFailures(sources, options = {}) {
         taskId = ev.start.task_id;
       }
 
-      const stateView = toDetectorStateView(state);
+      updateSessionFromEvent(state, ev);
+      const stateView = createDetectorStateView(state, ev);
       let matchedAnyDetector = false;
 
       // 2a. Check registered failure-signal detectors.
@@ -748,40 +686,17 @@ export function mineFailures(sources, options = {}) {
         });
       }
 
-      // 2b. Track unverified sensitive edits (e.g., migrations without rollback, TS without typecheck).
-      for (const pat of UNVERIFIED_CHANGE_PATTERNS) {
-        const trigDet = registry.getDetector(pat.trigger_detector);
-        const expDet = registry.getDetector(pat.expect_detector);
-
-        if (
-          ev.type === 'tool_result' &&
-          ev.role === 'build' &&
-          trigDet &&
-          typeof trigDet.run === 'function' &&
-          (!ev.path || pat.path_globs.some((g) => globMatch(g, normalizePath(ev.path))))
-        ) {
-          const trigOut = trigDet.run(ev, stateView, undefined);
-          if (trigOut === true || trigOut?.matched === true) {
-            unverifiedEdits.set(pat.id, {
-              pattern: pat,
-              editItem: item,
-              verified: false,
-            });
-          }
-        }
-
-        const tracked = unverifiedEdits.get(pat.id);
-        if (tracked && !tracked.verified && expDet && typeof expDet.run === 'function') {
-          if (!Array.isArray(expDet.events) || expDet.events.includes(ev.type)) {
-            const origin = {
-              seq: tracked.editItem.event.seq,
-              turn: tracked.editItem.event.turn,
-              path: tracked.editItem.event.path,
-            };
-            const expOut = expDet.run(ev, { ...stateView, origin }, origin);
-            if (expOut === true || expOut?.matched === true) {
-              tracked.verified = true;
-            }
+      // Migration checks are file-specific. Compiler checks cover an entire revision.
+      if (ev.type === 'tool_result' && ev.role === 'build') {
+        const path = normalizePath(ev.path);
+        for (const pattern of UNVERIFIED_CHANGE_PATTERNS) {
+          if (path && !pattern.path_globs.some((g) => globMatch(g, path))) continue;
+          const migration = pattern.expect_detector === 'rollback_verified';
+          if (migration && !path) continue;
+          const trigger = registry.getDetector(pattern.trigger_detector)?.run?.(ev, stateView);
+          if (trigger === true || trigger?.matched === true) {
+            const key = migration ? pattern.id + ':' + path : pattern.id;
+            unverifiedEdits.set(key, { pattern, editItem: item });
           }
         }
       }
@@ -875,36 +790,31 @@ export function mineFailures(sources, options = {}) {
           });
         }
       }
-
-      updateMiningState(state, ev);
     }
 
-    // Emit unverified change signals only for non-interrupted finishes (`accepted` or `attempt`)
-    // where v2 verification observations were actually captured (never on cancelled/timeout runs,
-    // Pi JSONL imports lacking v2 observations, redacted traces, or missing_observations).
-    const finishItem = [...items].reverse().find((it) => it.event.type === 'finish') ?? null;
-    const finishAllowed =
-      finishItem !== null &&
-      (finishItem.event.finish_status === 'accepted' || finishItem.event.finish_status === 'attempt') &&
-      finishItem.source_format !== 'pi_jsonl' &&
-      finishItem.event.redacted !== true &&
-      isPlainObject(finishItem.event.observations);
+    // A previous finish attempt cannot close a later edit. Re-evaluate at the
+    // final revision so a superseded pass cannot mask a later failure.
+    const finishItem = items.at(-1);
+    const finish = finishItem.event;
+    if (finish.type !== 'finish' || !['accepted', 'attempt'].includes(finish.finish_status) ||
+        finishItem.source_format === 'pi_jsonl' || !isPlainObject(finish.observations)) continue;
 
     for (const tracked of unverifiedEdits.values()) {
-      if (tracked.verified) continue;
-      if (!finishAllowed) continue;
-      if (tracked.editItem.source_format === 'pi_jsonl' || tracked.editItem.event.redacted === true) continue;
-
       const editEv = tracked.editItem.event;
       const pat = tracked.pattern;
-      const requiredObs = pat.required_observations ?? [];
-      const missingInWindow = items
-        .filter((it) => it.event.seq >= editEv.seq && it.event.seq <= finishItem.event.seq)
-        .some((it) => {
-          const missing = it.event.observations?.missing_observations;
-          return Array.isArray(missing) && missing.some((m) => requiredObs.includes(m));
-        });
-      if (missingInWindow) continue;
+      if (tracked.editItem.source_format === 'pi_jsonl') continue;
+      const incomplete = items.some(({ event }, index) => event.seq >= editEv.seq && (
+        hasTraceGap(event) || hasMissingObservation(event, pat.required_observations) ||
+        (event.seq > editEv.seq && event.seq !== items[index - 1].event.seq + 1)
+      ));
+      if (incomplete) continue;
+
+      const origin = { seq: editEv.seq, turn: editEv.turn, path: editEv.path };
+      const view = createDetectorStateView(state, finish, { origin });
+      const outcome = registry.getDetector(pat.expect_detector)?.run?.(finish, view, origin);
+      const missed = outcome === false || (outcome?.matched === false && !outcome.unknown &&
+        !outcome.unmeasured && !['unknown', 'unmeasured'].includes(outcome.status));
+      if (!missed) continue;
 
       rawSignals.push({
         kind: 'unverified_change',
@@ -939,7 +849,7 @@ export function mineFailures(sources, options = {}) {
           record_id: null,
           response_status: 'miss',
           excerpt: boundExcerpt(
-            `${pat.summary} (edited ${editEv.path ?? 'file'} at turn ${editEv.turn}, reached ${finishItem.event.finish_status} finish at turn ${finishItem.event.turn})`,
+            `${pat.summary} (edited ${editEv.path ?? 'file'} at turn ${editEv.turn}, reached ${finish.finish_status} finish at turn ${finish.turn})`,
           ),
         },
       });
