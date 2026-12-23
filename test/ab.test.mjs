@@ -2639,6 +2639,8 @@ test('ab.mjs private-pack: CLI options, digest normalization, and loadVerifiedCa
   assert.equal(normalizeCandidateDigest(bareHex), validPack.digest);
   assert.equal(normalizeCandidateDigest(validPack.digest), validPack.digest);
   assert.equal(normalizeCandidateDigest(null), null);
+  assert.throws(() => normalizeCandidateDigest('  '), /Invalid --candidate-digest/);
+  assert.throws(() => validateRunOptions({ tasks: 't', model: 'a/b', 'candidate-pack': '' }), /nonempty path/);
   assert.throws(() => normalizeCandidateDigest('not-a-digest'), /Invalid --candidate-digest/);
 
   const parsed = validateRunOptions(parseAbArgs([
@@ -2816,6 +2818,7 @@ test('ab.mjs private-pack E2E: brand-new private team rule runs with isolated tr
 
   assert.equal(enRes.pass, true);
   assert.equal(disRes.pass, true);
+  assert.equal(JSON.stringify(enRes).includes(candidatePackPath), false);
   assert.equal(enRes.candidatePack.packId, candidatePack.pack_id);
   assert.equal(enRes.candidatePack.packDigest, candidatePack.digest);
   assert.equal(enRes.candidateRuleProvenance['migration-needs-rollback'].packLayer, 'team');
@@ -2842,6 +2845,9 @@ test('ab.mjs private-pack E2E: brand-new private team rule runs with isolated tr
   const analysis = analyzeAbResults(outDir, { resamples: 200 });
   assert.equal(analysis.primary_comparison.candidate_rule_id, 'migration-needs-rollback');
   assert.equal(analysis.primary_comparison.integrity.ok, true);
+  disRes.candidatePack.packDigest = 'sha256:' + '0'.repeat(64);
+  writeFileSync(join(outDir, 'migration-task', 'rule-disabled-1', 'result.json'), JSON.stringify(disRes));
+  assert.throws(() => analyzeAbResults(outDir), /Mixed candidate packs/);
 });
 
 test('ab.mjs private-pack E2E: private override of bundled rule resolves exact candidate digest and fails closed without --candidate-pack', t => {
@@ -3077,6 +3083,12 @@ test('ab.mjs private-pack: fails closed before any Pi run on missing target rule
   assert.ok(inv.activeRuleIds.includes('migration-needs-rollback'));
   assert.equal(inv.candidateRuleProvenance['migration-needs-rollback'].packLayer, 'team');
   assert.equal(inv.candidateRuleProvenance['migration-needs-rollback'].packDigest, supersetPack.digest);
+
+  const malformed = { ...supersetPack, rules: [null] };
+  const repoFile = join(repoSameId, '.modulator/pack.json');
+  writeFileSync(repoFile, JSON.stringify(malformed));
+  assert.throws(() => stageCandidatePack(repoSameId, verifiedSuperset, { trustStore }), /invalid .*pack.json/);
+  assert.deepEqual(JSON.parse(readFileSync(repoFile, 'utf8')), malformed);
 
   // 6. Symlinked .modulator/pack.json and conflicting .modulator/rules.json fail closed
   const symRepo = join(root, 'sym-repo');

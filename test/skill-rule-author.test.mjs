@@ -129,8 +129,13 @@ test('modulator-rule documents the CLI workflow and module alternatives', () => 
 });
 
 // node --test --test-name-pattern='screening and paired' test/skill-rule-author.test.mjs
-test('screening and paired examples parse with real runner options and cost limits', () => {
-  const vars = { WORK: '.', EVENTS: 'events.jsonl', RULE_ID: 'sample-rule', MODEL: 'provider/model',
+test('screening and paired examples parse with real runner options and cost limits', t => {
+  const work = mkdtempSync(join(tmpdir(), 'pi-ab-example-'));
+  t.after(() => rmSync(work, { recursive: true, force: true }));
+  const pack = JSON.parse(extractCodeBlocks(skillBody, 'json')[0]);
+  mkdirSync(join(work, '.modulator'));
+  writeFileSync(join(work, '.modulator/pack.json'), JSON.stringify(pack));
+  const vars = { WORK: work, CANDIDATE_DIGEST: computePackDigest(pack), EVENTS: 'events.jsonl', RULE_ID: 'sample-rule', MODEL: 'provider/model',
     CAP: '2.00', TASKS: 'tasks.json', MAX_CPP_RATIO: '1.05' };
   const [dryRun, screen] = exampleArgs('node scripts/screen-checkpoints.mjs', vars)
     .map(args => parseScreenArgs(args).options);
@@ -146,6 +151,8 @@ test('screening and paired examples parse with real runner options and cost limi
   const options = validateRunOptions(run.values);
   assert.deepEqual(options.arms, ['rule-disabled', 'rule-enabled']);
   assert.deepEqual(options.disableRules, [vars.RULE_ID]);
+  assert.equal(options.candidateDigest, vars.CANDIDATE_DIGEST);
+  assert.equal(options.candidatePack, join(work, '.modulator/pack.json'));
   assert.deepEqual(analyze.positionals, ['analyze', run.values.out]);
   assert.equal(analyze.values['candidate-rule'], vars.RULE_ID);
   assert.equal(analyze.values['max-cpp-ratio'], vars.MAX_CPP_RATIO);

@@ -310,7 +310,7 @@ function parseYokedSeedOption(raw, fallbackSeed = null) {
 }
 
 export function normalizeCandidateDigest(raw) {
-  if (raw == null || String(raw).trim() === '') return null;
+  if (raw == null) return null;
   const str = String(raw).trim().toLowerCase();
   const match = /^(?:sha256:)?([0-9a-f]{64})$/.exec(str);
   if (!match) {
@@ -344,6 +344,7 @@ export function validateRunOptions(values) {
   }
 
   const candidatePackRaw = values['candidate-pack'] ? String(values['candidate-pack']).trim() : null;
+  if (values['candidate-pack'] != null && !candidatePackRaw) throw new Error('--candidate-pack requires a nonempty path');
   const candidatePack = candidatePackRaw ? resolve(candidatePackRaw) : null;
   const candidateDigest = normalizeCandidateDigest(values['candidate-digest']);
   if (candidateDigest && !candidatePack) {
@@ -1093,30 +1094,34 @@ function runPi({ pi, cwd, args, env, outFile, timeoutMs }) {
   });
 }
 
+// Only non-Git tasks and unborn branches use the working tree. Never silently
+// switch a committed task to untracked files when an archive fails.
+function exportTaskHead(repo, dest, modulatorOnly = false) {
+  if (!existsSync(join(repo, '.git'))) return false;
+  const git = (...args) => spawnSync('git', args, { cwd: repo, maxBuffer: 512 * 1024 * 1024 });
+  const head = git('rev-parse', '--verify', '--quiet', 'HEAD');
+  if (head.status === 1) return false;
+  if (head.status !== 0) throw new Error(`Cannot resolve HEAD in ${repo}: ${head.error ?? head.stderr}`);
+  const revision = head.stdout.toString().trim();
+  const paths = modulatorOnly ? ['--', '.modulator'] : [];
+  if (modulatorOnly) {
+    const listing = git('ls-tree', '--name-only', revision, ...paths);
+    if (listing.status !== 0) throw new Error(`Cannot inspect ${repo}: ${listing.error ?? listing.stderr}`);
+    if (!listing.stdout.length) return true;
+  }
+  const archive = git('archive', '--format=tar', revision, ...paths);
+  if (archive.status !== 0 || !archive.stdout?.length) {
+    throw new Error(`Cannot archive ${repo}: ${archive.error ?? archive.stderr}`);
+  }
+  const untar = spawnSync('tar', ['-xf', '-'], { cwd: dest, input: archive.stdout, encoding: 'utf8' });
+  if (untar.status !== 0) throw new Error(`tar extract failed for ${repo}: ${untar.error ?? untar.stderr}`);
+  return true;
+}
+
 function copyRepository(repo, work) {
   const git = (...args) => spawnSync('git', args, { cwd: work, encoding: 'utf8' });
   mkdirSync(work, { recursive: true });
-  if (existsSync(join(repo, '.git'))) {
-    // Export HEAD cleanly via `git archive` so zero dangling objects, stashes,
-    // remotes, or upstream history can leak into the working copy.
-    const archive = spawnSync('git', ['archive', '--format=tar', 'HEAD'], {
-      cwd: repo,
-      maxBuffer: 512 * 1024 * 1024,
-    });
-    if (archive.status === 0 && archive.stdout?.length) {
-      const untar = spawnSync('tar', ['-xf', '-'], {
-        cwd: work,
-        input: archive.stdout,
-        encoding: 'utf8',
-      });
-      if (untar.status !== 0) throw new Error(`tar extract failed for ${repo}: ${untar.stderr}`);
-    } else {
-      cpSync(repo, work, {
-        recursive: true,
-        filter: src => !src.endsWith('/.git') && !src.includes('/.git/'),
-      });
-    }
-  } else {
+  if (!exportTaskHead(repo, work)) {
     cpSync(repo, work, {
       recursive: true,
       filter: src => !src.endsWith('/.git') && !src.includes('/.git/'),
@@ -1380,23 +1385,11 @@ export function stageCandidatePack(workDir, candidatePack, {
   }
 
   if (requireRegularPath(packPath)) {
-    let existingPack;
-    try {
-      existingPack = JSON.parse(readFileSync(packPath, 'utf8'));
-    } catch (err) {
-      throw new Error(`Task repository contains malformed .modulator/pack.json at ${packPath}: ${err.message}`);
+    const existing = loadPackFile(packPath, { expectedLayer: 'team', registry: createDefaultRegistry() });
+    if (!existing.ok) {
+      throw new Error(`Task repository contains invalid .modulator/pack.json: ${existing.errors.join('; ')}`);
     }
-    if (
-      !existingPack
-      || typeof existingPack !== 'object'
-      || Array.isArray(existingPack)
-      || typeof existingPack.pack_id !== 'string'
-      || existingPack.layer !== 'team'
-      || !Array.isArray(existingPack.rules)
-    ) {
-      throw new Error(`Task repository contains invalid .modulator/pack.json at ${packPath}`);
-    }
-    const existingDigest = computePackDigest(existingPack);
+    const { pack: existingPack, digest: existingDigest } = existing.loaded;
     if (existingPack.pack_id !== candidatePack.packId) {
       throw new Error(
         `Task repository already has an unrelated .modulator/pack.json (pack_id="${existingPack.pack_id}", digest=${existingDigest}) that conflicts with --candidate-pack "${candidatePack.packId}" (${candidatePack.digest}). Merge the candidate into the repository pack so the verified digest covers all team rules.`,
@@ -1404,9 +1397,7 @@ export function stageCandidatePack(workDir, candidatePack, {
     }
     if (existingDigest !== candidatePack.digest) {
       const candidateRuleIdSet = new Set(candidatePack.ruleIds ?? []);
-      const existingRuleIds = Array.isArray(existingPack.rules)
-        ? existingPack.rules.map(r => r?.id).filter(id => typeof id === 'string')
-        : [];
+      const existingRuleIds = existingPack.rules.map(r => r.id);
       const omittedRules = existingRuleIds.filter(id => !candidateRuleIdSet.has(id));
       if (omittedRules.length > 0) {
         throw new Error(
@@ -1626,24 +1617,7 @@ export function computeArmRuleInventory({
 
 function copyTaskModulatorDir(repo, destWork) {
   mkdirSync(destWork, { recursive: true });
-  if (existsSync(join(repo, '.git'))) {
-    const hasHead = spawnSync('git', ['rev-parse', '--verify', 'HEAD'], { cwd: repo, encoding: 'utf8' });
-    if (hasHead.status === 0) {
-      const archive = spawnSync('git', ['archive', '--format=tar', 'HEAD', '--', '.modulator'], {
-        cwd: repo,
-        maxBuffer: 16 * 1024 * 1024,
-      });
-      if (archive.status === 0 && archive.stdout?.length) {
-        const untar = spawnSync('tar', ['-xf', '-'], {
-          cwd: destWork,
-          input: archive.stdout,
-          encoding: 'utf8',
-        });
-        if (untar.status !== 0) throw new Error(`tar extract failed for ${repo}/.modulator: ${untar.stderr}`);
-      }
-      return;
-    }
-  }
+  if (exportTaskHead(repo, destWork, true)) return;
   const srcMod = join(repo, '.modulator');
   if (lstatSync(srcMod, { throwIfNoEntry: false })) {
     cpSync(srcMod, join(destWork, '.modulator'), { recursive: true, verbatimSymlinks: true });
@@ -2845,7 +2819,6 @@ async function runEntry({ opts, entry, work, dir, tasksDir, scheduleLength, veri
           packVersion: stagedCandidatePack.version,
           packLayer: stagedCandidatePack.layer,
           packDigest: stagedCandidatePack.digest,
-          sourcePath: stagedCandidatePack.sourcePath,
         },
       } : {}),
       ...(ruleInventory.candidateRuleProvenance ? { candidateRuleProvenance: ruleInventory.candidateRuleProvenance } : {}),
@@ -3677,6 +3650,13 @@ export function analyzeAbResults(outDir, {
   const entries = collectRunRecordsByPath(absOutDir);
   if (entries.length === 0) {
     throw new Error(`No result.json files under ${absOutDir}`);
+  }
+
+  const studyArms = entries.filter(({ run }) => !isStockArm(run.arm));
+  const candidatePacks = new Set(studyArms.map(({ run }) =>
+    run.candidatePack ? JSON.stringify([run.candidatePack.packId, run.candidatePack.packDigest]) : null));
+  if (candidatePacks.size > 1) {
+    throw new Error('Mixed candidate packs or digests in A/B results. Use a fresh output directory for each candidate.');
   }
 
   const allV2Records = entries.flatMap(e => e.v2Records);
