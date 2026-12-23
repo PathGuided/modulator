@@ -69,6 +69,7 @@ import {
   computeCacheHitShare,
   INJECTED_BYTES_DEFINITION,
   metricsFromJsonl,
+  normalizeContaminationAudit,
   normalizePhases,
   parseJsonl,
   reconcileRunMetrics,
@@ -329,18 +330,16 @@ export function parseSandboxDenyRead(raw) {
   const rawItems = Array.isArray(raw) ? raw : [raw];
   const entries = [];
   for (const item of rawItems) {
-    if (item == null) continue;
-    for (const part of String(item).split(',')) {
+    if (typeof item !== 'string' || /[\x00-\x1f\x7f]/.test(item)) {
+      throw new Error('Invalid --sandbox-deny-read path');
+    }
+    for (const part of item.split(',')) {
       const trimmed = part.trim();
-      if (!trimmed) continue;
-      if (/[\0\r\n]/.test(trimmed)) {
-        throw new Error(`Invalid --sandbox-deny-read path ${JSON.stringify(trimmed)}: control characters are not allowed`);
-      }
+      if (!trimmed) throw new Error('--sandbox-deny-read requires at least one non-empty path per entry');
+      // Validate even missing leaf paths against their nearest existing parent.
+      physicalPath(resolve(trimmed));
       entries.push(resolve(trimmed));
     }
-  }
-  if (rawItems.length > 0 && entries.length === 0) {
-    throw new Error('--sandbox-deny-read requires at least one non-empty path');
   }
   return [...new Set(entries)];
 }
@@ -1074,17 +1073,15 @@ function runPi({
   sandboxProfile = null,
   sandboxExecBin = DEFAULT_SANDBOX_EXEC_BIN,
 }) {
-  const childEnv = { ...process.env, GIT_TERMINAL_PROMPT: '0' };
-  for (const name of [
-    'GH_TOKEN', 'GITHUB_TOKEN', 'MODULATOR_SHADOW', 'PI_MODULATOR_OFF',
-    'PI_MODULATOR_SPEC', 'PI_MODULATOR_PRESERVE_TOOLS',
-    'PI_MODULATOR_ENGINE', 'PI_MODULATOR_MODE', 'PI_MODULATOR_STACK',
-    'PI_MODULATOR_NO_REVIEW', 'PI_MODULATOR_ROLE', 'PI_MODULATOR_PROFILE',
-    'PI_MODULATOR_SHA256', 'PI_MODULATOR_STATE_DIR', 'PI_MODULATOR_RECORDS_DIR',
-    'PI_MODULATOR_TRUST_STORE', 'PI_MODULATOR_DISABLE_RULES', 'PI_MODULATOR_SILENT_RULES',
-    'PI_MODULATOR_YOKED_SCHEDULE', 'PI_MODULATOR_YOKED_SEED', 'PI_MODULATOR_TIMING_ARM',
-    'PI_MODULATOR_UPFRONT_GUIDANCE', 'PI_MODULATOR_REVIEW_DEPTH', 'PI_MODULATOR_AB_STAGE',
-  ]) delete childEnv[name];
+  const childEnv = { ...process.env, GIT_TERMINAL_PROMPT: '0', PWD: cwd };
+  for (const name of Object.keys(childEnv)) {
+    if (name.startsWith('PI_MODULATOR_') || [
+      'GH_TOKEN', 'GITHUB_TOKEN', 'MODULATOR_SHADOW', 'OLDPWD',
+      'AB_TASK_DIR', 'AB_RESULT_FILE', 'AB_CHECK_REPORT', 'AB_RUN_DIR',
+    ].includes(name)) {
+      delete childEnv[name];
+    }
+  }
   Object.assign(childEnv, env);
 
   // Write stdout directly to disk. A descendant holding a pipe open must not
@@ -1986,9 +1983,7 @@ export function resolveTaskSpec(specRaw, tasksDir, workDir) {
   if (isAbsolute(specRaw)) return specRaw;
   const inWork = resolve(workDir, specRaw);
   if (existsSync(inWork)) return inWork;
-  const fromTasks = resolve(tasksDir, specRaw);
-  if (existsSync(fromTasks)) return fromTasks;
-  return specRaw;
+  return resolve(tasksDir, specRaw);
 }
 
 function safePhysicalPath(targetPath) {
@@ -2025,8 +2020,9 @@ function escapeSeatbeltString(value) {
  * original spec's parent directory so host sibling folders cannot leak through
  * the prompt or `--modulator-spec`.
  */
-export function stageIsolatedSpec({ specRaw, tasksDir, workDir }) {
-  if (!specRaw) return null;
+export function stageIsolatedSpec({ specRaw, tasksDir, workDir, outDir = null }) {
+  if (specRaw == null) return null;
+  if (typeof specRaw !== 'string' || !specRaw.trim()) throw new Error('Expected a non-empty task spec path');
   const resolved = resolveTaskSpec(specRaw, tasksDir, workDir);
   if (!resolved || !existsSync(resolved) || !statSync(resolved).isFile()) {
     throw new Error(`Task spec file does not exist: ${resolved ?? specRaw}`);
@@ -2037,20 +2033,42 @@ export function stageIsolatedSpec({ specRaw, tasksDir, workDir }) {
   const specSha256 = sha256Hex(bytes);
   const sourceParentDirs = [...new Set([dirname(sourcePath), dirname(sourceRealPath)])];
 
-  const stagedDir = mkdtempSync(join(realpathSync(tmpdir()), 'modulator-ab-spec-'));
+  const tempRoot = realpathSync(tmpdir());
+  for (const root of [...sourceParentDirs, workDir, outDir]) {
+    if (root && isPathInside(tempRoot, physicalPath(resolve(root)))) {
+      throw new Error('Choose a TMPDIR outside the spec parent, working copy and output directory');
+    }
+  }
+  const stagedDir = mkdtempSync(join(tempRoot, 'modulator-ab-spec-'));
   const stagedPath = join(stagedDir, 'spec.md');
-  writeFileSync(stagedPath, bytes, { mode: 0o444 });
-  chmodSync(stagedPath, 0o444);
+  try {
+    writeFileSync(stagedPath, bytes, { flag: 'wx', mode: 0o444 });
+    chmodSync(stagedPath, 0o444);
+    if (process.platform !== 'win32') chmodSync(stagedDir, 0o500);
+    return { sourcePath, sourceRealPath, sourceParentDirs, stagedDir, stagedPath, specSha256, bytes: bytes.length };
+  } catch (error) {
+    removeStagedSpec(stagedDir);
+    throw error;
+  }
+}
 
-  return {
-    sourcePath,
-    sourceRealPath,
-    sourceParentDirs,
-    stagedDir,
-    stagedPath,
-    specSha256,
-    bytes: bytes.length,
-  };
+function removeStagedSpec(dir) {
+  if (process.platform !== 'win32' && lstatSync(dir, { throwIfNoEntry: false })?.isDirectory()) {
+    chmodSync(dir, 0o700);
+  }
+  rmSync(dir, { recursive: true, force: true });
+}
+
+function specIntact(stagedSpec) {
+  if (!stagedSpec) return true;
+  const { stagedDir, stagedPath, specSha256, bytes } = stagedSpec;
+  try {
+    const file = lstatSync(stagedPath);
+    return lstatSync(stagedDir).isDirectory() && file.isFile() && file.nlink === 1 &&
+      file.size === bytes && sha256Hex(readFileSync(stagedPath)) === specSha256;
+  } catch {
+    return false;
+  }
 }
 
 /**
@@ -2075,7 +2093,7 @@ export function buildSeatbeltReadDenyProfile(denyPaths, {
 
   const seatbeltPaths = new Set();
   for (const deny of normalized) {
-    const denyVariants = expandPathVariants(deny);
+    const denyVariants = new Set([deny, physicalPath(deny)]);
     for (const target of protectedTargets) {
       for (const dv of denyVariants) {
         for (const pv of target.variants) {
@@ -2101,7 +2119,6 @@ const AUDIT_PATH_FIELD_NAMES = new Set([
   'cwd', 'target', 'source', 'src', 'dest', 'destination',
   'root', 'workdir', 'workingdirectory', 'working_directory',
 ]);
-const AUDIT_PATH_TOOL_NAMES = new Set(['read', 'write', 'edit', 'ls', 'find', 'grep']);
 const AUDIT_BROAD_ROOTS = new Set(
   [sep, '/', tmpdir(), safePhysicalPath(tmpdir()), homedir(), safePhysicalPath(homedir())].map(p => resolve(p)),
 );
@@ -2115,6 +2132,15 @@ function isUnsafeBroadForbiddenRoot(p) {
   return variants.some(v => AUDIT_BROAD_ROOTS.has(v));
 }
 
+// Recognize common quoted paths and option assignments without executing
+// commands. The audit only inspects recorded references.
+function* pathTokens(text) {
+  const tokens = /"([^"]+)"|'([^']+)'|[^\s"'=\x60<>|;&(),]+/g;
+  for (const match of text.matchAll(tokens)) {
+    yield expandLeadingTilde(match[1] ?? match[2] ?? match[0]);
+  }
+}
+
 function extractCheckForbiddenPaths(checkCmd, tasksDir) {
   const paths = [];
   if (tasksDir && !isUnsafeBroadForbiddenRoot(tasksDir)) {
@@ -2122,13 +2148,12 @@ function extractCheckForbiddenPaths(checkCmd, tasksDir) {
   }
   if (typeof checkCmd !== 'string' || !checkCmd.trim()) return paths;
 
-  const absMatches = checkCmd.match(/(?:^|[\s"'`=:(<;&|])(\/[^\s"'`<>|;&()]+)/g) ?? [];
-  for (const rawMatch of absMatches) {
-    const token = rawMatch.replace(/^[\s"'`=:(<;&|]+/, '');
+  for (const token of pathTokens(checkCmd)) {
+    if (!isAbsolute(token)) continue;
     const resolvedToken = resolve(token);
     if (AUDIT_SYSTEM_CHECK_PREFIXES.some(prefix => isPathInside(resolvedToken, prefix))) continue;
     let targetDir = resolvedToken;
-    const st = lstatSync(resolvedToken, { throwIfNoEntry: false });
+    const st = statSync(resolvedToken, { throwIfNoEntry: false });
     if (st?.isFile()) {
       targetDir = dirname(resolvedToken);
     } else if (!st && /\.[a-z0-9]+$/i.test(basename(resolvedToken))) {
@@ -2178,12 +2203,6 @@ function buildRunForbiddenPaths({
   }
 
   return entries;
-}
-
-function truncateAuditSample(value, maxChars = 240) {
-  const normalized = String(value ?? '').replace(/\s+/g, ' ').trim();
-  if (normalized.length <= maxChars) return normalized;
-  return `${normalized.slice(0, maxChars - 3)}...`;
 }
 
 function collectArgStrings(value, fieldName = '', out = []) {
@@ -2237,21 +2256,26 @@ export function auditRunContamination({
   stagedSpecPath = null,
   forbiddenPaths = [],
 } = {}) {
-  if (!eventsPath || !existsSync(eventsPath)) {
-    return { clean: true, checkedCalls: 0, suspiciousCalls: [] };
+  const problems = new Set();
+  let jsonlText = '';
+  try {
+    const stat = eventsPath && lstatSync(eventsPath, { throwIfNoEntry: false });
+    if (!stat) {
+      problems.add('missing_events');
+    } else if (!stat.isFile()) {
+      problems.add('unreadable_events');
+    } else {
+      jsonlText = readFileSync(eventsPath, 'utf8');
+      if (!jsonlText.trim()) problems.add('empty_events');
+    }
+  } catch {
+    problems.add('unreadable_events');
   }
 
   const allowedWorkRoots = expandPathVariants(workDir);
   const allowedSpecFiles = expandPathVariants(stagedSpecPath);
-
-  const isAllowedPath = (candidatePath) => {
-    const variants = expandPathVariants(candidatePath);
-    for (const v of variants) {
-      if (allowedWorkRoots.some(root => isPathInside(v, root))) return true;
-      if (allowedSpecFiles.some(sf => v === sf)) return true;
-    }
-    return false;
-  };
+  const isAllowedPath = path =>
+    allowedWorkRoots.some(root => isPathInside(path, root)) || allowedSpecFiles.includes(path);
 
   // Deduplicate normalized forbidden paths (both resolved and physical variants).
   const forbiddenByPath = new Map();
@@ -2272,8 +2296,8 @@ export function auditRunContamination({
     .sort((a, b) => b.path.length - a.path.length);
 
   const matchForbidden = (candidatePath) => {
-    if (isAllowedPath(candidatePath)) return null;
-    const variants = expandPathVariants(candidatePath);
+    const variants = expandPathVariants(candidatePath).filter(path => !isAllowedPath(path));
+    if (!variants.length) return null;
     for (const entry of forbiddenEntries) {
       if (variants.some(v => isPathInside(v, entry.path))) {
         return entry;
@@ -2282,13 +2306,12 @@ export function auditRunContamination({
     return null;
   };
 
-  const jsonlText = readFileSync(eventsPath, 'utf8');
   const seenById = new Map();
   let checkedCalls = 0;
   const suspiciousCalls = [];
 
   const inspectToolCall = (toolName, args, callId) => {
-    const tool = String(toolName ?? 'tool');
+    const tool = typeof toolName === 'string' ? toolName : 'tool';
     const serializedArgs = JSON.stringify(args ?? null);
     if (callId) {
       let seenArgs = seenById.get(callId);
@@ -2304,18 +2327,15 @@ export function auditRunContamination({
       checkedCalls += 1;
     }
 
+    if (args == null && !callId) problems.add('missing_arguments');
     if (forbiddenEntries.length === 0 || args == null) return;
 
     const reportedForCall = new Set();
-    const recordSuspicious = (entry, sampleSource) => {
+    const recordSuspicious = entry => {
       const dedupeKey = `${entry.label}:${entry.displayPath}`;
       if (reportedForCall.has(dedupeKey)) return;
       reportedForCall.add(dedupeKey);
-      suspiciousCalls.push({
-        tool,
-        reason: `references ${entry.label} (${entry.displayPath})`,
-        sample: truncateAuditSample(sampleSource),
-      });
+      suspiciousCalls.push({ tool, reason: 'references ' + entry.label });
     };
 
     const stringFields = collectArgStrings(args);
@@ -2323,18 +2343,17 @@ export function auditRunContamination({
 
     for (const { field, value } of stringFields) {
       const lowerField = String(field ?? '').toLowerCase();
-      const isPathField = AUDIT_PATH_FIELD_NAMES.has(lowerField)
-        || (AUDIT_PATH_TOOL_NAMES.has(tool.toLowerCase()) && lowerField === 'path');
-
       // 1. Direct path-field resolution (handles relative and ~ paths).
-      if (isPathField) {
+      if (AUDIT_PATH_FIELD_NAMES.has(lowerField)) {
         const expanded = expandLeadingTilde(value.trim());
         const resolvedCandidate = isAbsolute(expanded)
           ? resolve(expanded)
           : workDir ? resolve(workDir, expanded) : null;
         if (resolvedCandidate) {
           const hit = matchForbidden(resolvedCandidate);
-          if (hit) recordSuspicious(hit, value);
+          if (hit) recordSuspicious(hit);
+          // A path field can contain spaces without shell quoting.
+          if (hit || isAbsolute(expanded)) continue;
         }
       }
 
@@ -2360,28 +2379,39 @@ export function auditRunContamination({
           const extracted = extractCandidatePathAt(expandedText, idx);
           const spanEnd = idx + extracted.length;
           if (claimedSpans.some(span => idx >= span.start && idx < span.end)) continue;
-          if (!isAllowedPath(extracted)) {
+          const hit = matchForbidden(extracted);
+          if (hit) {
             claimedSpans.push({ start: idx, end: spanEnd });
-            recordSuspicious(entry, value);
+            recordSuspicious(hit);
           }
         }
       }
 
-      // 3. Relative parent traversal (`..`) inside commands/strings resolved against workDir.
-      if (workDir && value.includes('..')) {
-        const relPattern = /(?:^|[\s"'`=:(<;&|])((?:\.\.\/)+[^\s"'`<>|;&()]*|\.\.(?=$|[\s"'`<>|;&()\/]))/g;
-        let match;
-        while ((match = relPattern.exec(value)) !== null) {
-          const relToken = match[1];
-          const resolvedRel = resolve(workDir, relToken);
-          const hit = matchForbidden(resolvedRel);
-          if (hit) recordSuspicious(hit, value);
+      // 3. Resolve whole command arguments, including worktree symlinks,
+      // quoted names and traversal embedded in the middle of a path.
+      if (workDir && (lowerField === 'command' || lowerField === 'cmd' || value.includes('..'))) {
+        for (const token of pathTokens(value)) {
+          const hit = matchForbidden(resolve(workDir, token));
+          if (hit) recordSuspicious(hit);
         }
       }
     }
   };
 
-  for (const ev of parseJsonl(jsonlText)) {
+  // Metrics tolerate partial output. A successful audit needs valid JSONL.
+  for (const line of jsonlText.split('\n')) {
+    if (!line.trim()) continue;
+    let ev;
+    try {
+      ev = JSON.parse(line);
+    } catch {
+      problems.add('malformed_event');
+      continue;
+    }
+    if (typeof ev?.type !== 'string' || !ev.type.trim()) {
+      problems.add('malformed_event');
+      continue;
+    }
     if (ev?.type === 'tool_execution_start') {
       inspectToolCall(
         ev.toolName ?? ev.name,
@@ -2390,7 +2420,12 @@ export function auditRunContamination({
       );
       continue;
     }
-    if (ev?.type === 'message_end' && ev.message?.role === 'assistant' && Array.isArray(ev.message.content)) {
+    if (ev.type === 'message_end' && ev.message?.role === 'assistant') {
+      if (typeof ev.message.content === 'string') continue;
+      if (!Array.isArray(ev.message.content)) {
+        problems.add('malformed_event');
+        continue;
+      }
       for (const block of ev.message.content) {
         if (block?.type === 'toolCall' || block?.type === 'tool_use') {
           inspectToolCall(
@@ -2403,11 +2438,16 @@ export function auditRunContamination({
     }
   }
 
-  return {
-    clean: suspiciousCalls.length === 0,
+  // Either event for a tool call can supply the arguments.
+  for (const args of seenById.values()) {
+    if (args.size === 1 && args.has('null')) problems.add('missing_arguments');
+  }
+  return normalizeContaminationAudit({
+    clean: !problems.size && !suspiciousCalls.length,
     checkedCalls,
     suspiciousCalls,
-  };
+    problems: [...problems],
+  });
 }
 
 /**
@@ -2591,6 +2631,8 @@ export function printSummary(outDir) {
   const rows = summarizeResults(results);
   console.log(`\n${results.length} runs in ${outDir}\n`);
   console.table(rows);
+  const unaudited = results.filter(r => r.contaminationAudit == null).length;
+  if (unaudited) console.log(unaudited + ' run(s) are unaudited.');
   const contaminated = results.filter(r => r.contaminationAudit?.clean === false);
   if (contaminated.length > 0) {
     console.log(`WARNING: ${contaminated.length} contaminated run(s) detected by transcript audit:`);
@@ -2598,7 +2640,8 @@ export function printSummary(outDir) {
       const count = r.contaminationAudit?.suspiciousCalls?.length ?? 0;
       const first = r.contaminationAudit?.suspiciousCalls?.[0];
       const detail = first ? ` (${first.tool}: ${first.reason})` : '';
-      console.log(`  - ${r.task}/${r.arm}-${r.repeat ?? 1}: ${count} suspicious call(s)${detail}`);
+      const issues = r.contaminationAudit.problems?.length ? ' — ' + r.contaminationAudit.problems.join(', ') : '';
+      console.log(`  - ${r.task}/${r.arm}-${r.repeat ?? 1}: ${count} suspicious call(s)${detail}${issues}`);
     }
   }
   console.log('Small samples vary run to run. Use --repeats and multiple tasks before drawing conclusions.');
@@ -2731,6 +2774,7 @@ export function buildSummaryData(outDir) {
     metricsDefinition: INJECTED_BYTES_DEFINITION,
     totalRuns: results.length,
     contaminatedRuns,
+    unauditedRuns: results.filter(r => r.contaminationAudit == null).length,
     arms: computeArmSummary(results),
     table: summarizeResults(results),
     runs: results.map(r => {
@@ -2759,7 +2803,7 @@ export function buildSummaryData(outDir) {
         ...(r.yokedSchedule ? { yokedSchedule: r.yokedSchedule } : {}),
         ...(r.blindGraded ? { blindGraded: true, blindSubmissionId: r.blindSubmissionId ?? null } : {}),
         ...(r.specSha256 ? { specSha256: r.specSha256 } : {}),
-        ...(Array.isArray(r.sandboxDenyRead) && r.sandboxDenyRead.length > 0 ? { sandboxDenyRead: r.sandboxDenyRead } : {}),
+        ...(Array.isArray(r.sandboxDenyRead) && r.sandboxDenyRead.length > 0 ? { sandboxDenyReadCount: r.sandboxDenyRead.length } : {}),
         ...(r.contaminationAudit ? { contaminationAudit: r.contaminationAudit } : {}),
         thinking: r.thinking ?? null,
         tools: r.tools ?? null,
@@ -2915,10 +2959,11 @@ function chargeReviews(metrics, observations) {
 }
 
 async function runStages({
-  opts, task, arm, work, dir, baseSha, specPath,
+  opts, task, arm, work, dir, baseSha, stagedSpec,
   upfrontGuidancePath = null, yokedSchedulePath = null, recordsDir = null, stateDir = null,
   sandboxProfile = null,
 }) {
+  const specPath = stagedSpec?.stagedPath ?? null;
   const totalBudgetMs = opts.timeoutMs;
   const phases = {};
   const logs = [];
@@ -2988,7 +3033,7 @@ async function runStages({
       sandboxProfile,
     });
     if (lastRun.stderr) stderr = (stderr + '\n[' + stage + '] ' + lastRun.stderr).slice(-4000);
-    const log = readFileSync(outFile, 'utf8');
+    const log = requireRegularPath(outFile) ? readFileSync(outFile, 'utf8') : '';
     logs.push(log.trimEnd());
     let hasAssistant = false;
     const metrics = metricsFromJsonl(log, {
@@ -3016,6 +3061,7 @@ async function runStages({
         exitReason = 'missing_verdict';
       }
     }
+    if (!specIntact(stagedSpec)) exitReason = 'spec_changed';
     if (exitReason !== 'completed') {
       cutoffStage = stage;
       cutoffReason = exitReason;
@@ -3081,7 +3127,7 @@ async function runStages({
   const timedOut = exitReason === 'timeout';
   return {
     metrics, phases, lastRun, stderr, timedOut, exitReason, cutoffStage, cutoffReason,
-    effectiveModel,
+    effectiveModel, emptyStageLog: logs.some(log => !log),
     infra: detectInfraError(metrics, { ...lastRun, timedOut }),
   };
 }
@@ -3262,7 +3308,7 @@ async function runEntry({ opts, entry, work, dir, tasksDir, scheduleLength, veri
   }
   const baseSha = getHeadSha(work);
 
-  const stagedSpec = stageIsolatedSpec({ specRaw: task.spec, tasksDir, workDir: work });
+  const stagedSpec = stageIsolatedSpec({ specRaw: task.spec, tasksDir, workDir: work, outDir: opts.outDir });
   const specPath = stagedSpec?.stagedPath ?? null;
   try {
     const sandboxProfile = opts.sandboxDenyRead.length > 0
@@ -3275,7 +3321,7 @@ async function runEntry({ opts, entry, work, dir, tasksDir, scheduleLength, veri
     process.stdout.write(`[${sequenceIndex}/${scheduleLength}] ${task.name} [${task.role}] · ${arm} · run ${n}: `);
     const {
       metrics: rawMetrics, phases, lastRun, stderr, timedOut, exitReason, cutoffStage, cutoffReason,
-      effectiveModel, infra,
+      effectiveModel, infra, emptyStageLog,
     } = await runStages({
       opts,
       task,
@@ -3283,7 +3329,7 @@ async function runEntry({ opts, entry, work, dir, tasksDir, scheduleLength, veri
       work,
       dir,
       baseSha,
-      specPath,
+      stagedSpec,
       upfrontGuidancePath: stagedUpfrontSourcePath,
       yokedSchedulePath,
       recordsDir,
@@ -3305,6 +3351,15 @@ async function runEntry({ opts, entry, work, dir, tasksDir, scheduleLength, veri
       stagedSpecPath: specPath,
       forbiddenPaths,
     });
+
+    if (emptyStageLog && !contaminationAudit.problems?.some(p => p === 'empty_events' || p === 'missing_events')) {
+      contaminationAudit.clean = false;
+      (contaminationAudit.problems ??= []).push('empty_events');
+    }
+    if (exitReason === 'spec_changed' || !specIntact(stagedSpec)) {
+      contaminationAudit.clean = false;
+      (contaminationAudit.problems ??= []).push('staged_spec_changed');
+    }
 
     const v2Records = opts.engine === 'v2' ? readRunV2Records(dir) : [];
     const metrics = opts.engine === 'v2'
@@ -3405,7 +3460,7 @@ async function runEntry({ opts, entry, work, dir, tasksDir, scheduleLength, veri
     const finalResult = {
       ...baseResult,
       graderPassed: grade.pass,
-      pass: grade.pass && !infra.infraError && exitReason === 'completed',
+      pass: grade.pass && contaminationAudit.clean && !infra.infraError && exitReason === 'completed',
       gradedBy: grade.gradedBy,
       ...(grade.checkReport
         ? {
@@ -3420,9 +3475,9 @@ async function runEntry({ opts, entry, work, dir, tasksDir, scheduleLength, veri
     if (exitReason !== 'completed') writeFileSync(join(dir, 'pi-stderr.log'), stderr);
     const verdictTag = task.role === 'review' ? `, verdict=${finalResult.reviewVerdict ?? 'none'}` : '';
     const checksTag = finalResult.checksTotal > 0 ? ` (${finalResult.checksPassed}/${finalResult.checksTotal} checks)` : '';
-    const contaminationTag = !contaminationAudit.clean
-      ? ` [CONTAMINATED: ${contaminationAudit.suspiciousCalls.length} suspicious call(s)]`
-      : '';
+    const contaminationTag = contaminationAudit.problems?.length
+      ? ` [AUDIT FAILED: ${contaminationAudit.problems.join(', ')}]`
+      : contaminationAudit.clean ? '' : ` [CONTAMINATED: ${contaminationAudit.suspiciousCalls.length} suspicious call(s)]`;
     const statusLabel = finalResult.infraError
       ? `INFRA (${finalResult.infraErrorMessage})`
       : exitReason !== 'completed'
@@ -3432,8 +3487,15 @@ async function runEntry({ opts, entry, work, dir, tasksDir, scheduleLength, veri
       `${statusLabel}${checksTag}${contaminationTag} in ${(finalResult.wallMs / 1000).toFixed(0)}s, ${finalResult.turns} turns${verdictTag}, ${finalResult.costIncomplete ? 'cost unavailable' : '$' + finalResult.costUsd.toFixed(4)}`,
     );
   } finally {
-    if (stagedSpec && !opts.keep) {
-      rmSync(stagedSpec.stagedDir, { recursive: true, force: true });
+    if (stagedSpec) {
+      if (opts.keep) {
+        if (process.platform !== 'win32' && lstatSync(stagedSpec.stagedDir, { throwIfNoEntry: false })?.isDirectory()) {
+          chmodSync(stagedSpec.stagedDir, 0o700);
+        }
+        console.log('Retained spec directory:', stagedSpec.stagedDir);
+      } else {
+        removeStagedSpec(stagedSpec.stagedDir);
+      }
     }
   }
 }
@@ -3948,6 +4010,10 @@ export function importBlindGrades(outDir, { gradesPath, mapPath }) {
       expectedCheckIds: mapped.expected_check_ids,
     });
 
+    if (evaluation.pass && normalizeContaminationAudit(existing.contaminationAudit)?.clean === false) {
+      evaluation.pass = false;
+      evaluation.reason = 'contamination_audit_failed';
+    }
     if (evaluation.pass) passedCount += 1;
     else failedCount += 1;
 
@@ -4274,32 +4340,31 @@ export function analyzeAbResults(outDir, {
       config: compConfig,
     });
     const contaminatedRuns = compared.filter(({ run }) => run.contaminationAudit?.clean === false);
-    if (contaminatedRuns.length > 0) {
-      const contaminationIssues = contaminatedRuns.map(({ run }) => {
-        const count = Array.isArray(run.contaminationAudit?.suspiciousCalls)
-          ? run.contaminationAudit.suspiciousCalls.length
-          : 0;
-        const firstReason = run.contaminationAudit?.suspiciousCalls?.[0]?.reason;
-        return `Contaminated run (${run.task}, arm=${run.arm}, repeat=${run.repeat}): ${count} suspicious tool call(s)` +
-          (firstReason ? ` (${firstReason})` : '');
-      });
-      analysis.integrity = {
-        ...analysis.integrity,
-        ok: false,
-        contaminated_runs: contaminatedRuns.length,
-        issues: [...(analysis.integrity?.issues ?? []), ...contaminationIssues],
-      };
+    const issues = contaminatedRuns.map(({ run }) => {
+      const audit = run.contaminationAudit;
+      const reason = audit.problems?.join(', ') || audit.suspiciousCalls[0]?.reason || 'audit failed';
+      return 'Contaminated run (' + run.task + ', arm=' + run.arm + ', repeat=' + run.repeat + ') — ' + reason;
+    });
+    const audited = compared.filter(({ run }) => run.contaminationAudit != null).length;
+    if (audited > 0 && audited < compared.length) issues.push('Incomplete transcript audit coverage');
+    const specs = new Map();
+    const invalidSpecs = new Set();
+    for (const { run } of compared) {
+      const digest = run.specSha256 ?? null;
+      if ((digest !== null && (typeof digest !== 'string' || !/^[0-9a-f]{64}$/.test(digest))) ||
+          (specs.has(run.task) && specs.get(run.task) !== digest)) {
+        invalidSpecs.add(run.task);
+      }
+      specs.set(run.task, digest);
+    }
+    for (const task of invalidSpecs) issues.push('Invalid or mismatched task spec digest for ' + task);
+    analysis.integrity.contaminated_runs = contaminatedRuns.length;
+    if (issues.length) {
+      analysis.integrity.ok = false;
+      analysis.integrity.issues.push(...issues);
       analysis.verdict = PAIRED_VERDICTS.NOT_ENOUGH_RUNS;
       analysis.verdict_order = 1;
-      analysis.verdict_reasons = [
-        `Contamination audit failed (${contaminatedRuns.length} contaminated run(s))`,
-        ...(analysis.verdict_reasons ?? []),
-      ];
-    } else {
-      analysis.integrity = {
-        ...analysis.integrity,
-        contaminated_runs: 0,
-      };
+      analysis.verdict_reasons = issues;
     }
     return {
       label: spec.label,
@@ -4312,9 +4377,11 @@ export function analyzeAbResults(outDir, {
   const survivorship = computeSurvivorshipDiagnostics(entries, lateTurnThreshold);
   const armSummary = computeArmSummary(entries.map(e => e.run));
   const contaminatedEntries = entries.filter(({ run }) => run.contaminationAudit?.clean === false);
+  const auditedRuns = entries.filter(({ run }) => run.contaminationAudit != null).length;
   const contamination = {
-    clean: contaminatedEntries.length === 0,
-    audited_runs: entries.filter(({ run }) => run.contaminationAudit != null).length,
+    clean: auditedRuns === 0 ? null : auditedRuns === entries.length && contaminatedEntries.length === 0,
+    audited_runs: auditedRuns,
+    unaudited_runs: entries.length - auditedRuns,
     contaminated_runs: contaminatedEntries.length,
     runs: contaminatedEntries.map(({ run }) => ({
       task: run.task,
@@ -4322,6 +4389,7 @@ export function analyzeAbResults(outDir, {
       repeat: run.repeat,
       checked_calls: run.contaminationAudit?.checkedCalls ?? 0,
       suspicious_calls: run.contaminationAudit?.suspiciousCalls ?? [],
+      problems: run.contaminationAudit?.problems ?? [],
     })),
   };
 
@@ -4447,13 +4515,17 @@ export function renderAbAnalysisReport(analysis, { format = 'markdown' } = {}) {
   if (analysis.contamination && !analysis.contamination.clean) {
     lines.push('## Contamination Audit Issues');
     lines.push('');
-    lines.push(
-      `Detected ${analysis.contamination.contaminated_runs} contaminated run(s) out of ${analysis.contamination.audited_runs} audited run(s):`,
-    );
+    if (analysis.contamination.unaudited_runs) {
+      lines.push(analysis.contamination.unaudited_runs + ' run(s) are unaudited.');
+    }
+    if (analysis.contamination.audited_runs) {
+      lines.push(`${analysis.contamination.contaminated_runs} of ${analysis.contamination.audited_runs} audited run(s) failed.`);
+    }
     for (const run of analysis.contamination.runs) {
+      const issues = run.problems?.length ? ' — ' + run.problems.join(', ') : '';
       const first = run.suspicious_calls?.[0];
       const detail = first ? ` — ${first.tool}: ${first.reason}` : '';
-      lines.push(`- \`${run.task}/${run.arm}-${run.repeat}\`: ${run.suspicious_calls?.length ?? 0} suspicious call(s)${detail}`);
+      lines.push(`- \`${run.task}/${run.arm}-${run.repeat}\`: ${run.suspicious_calls?.length ?? 0} suspicious call(s)${detail}${issues}`);
     }
     lines.push('');
   }

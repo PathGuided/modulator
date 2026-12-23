@@ -11,6 +11,7 @@ import {
   realpathSync,
   rmSync,
   statSync,
+  symlinkSync,
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -99,7 +100,7 @@ process.exit(ok ? 0 : 1);
   writeFileSync(
     fakePi,
     `#!/usr/bin/env node
-import { appendFileSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { appendFileSync, chmodSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 
 const args = process.argv.slice(2);
@@ -110,6 +111,10 @@ const promptMatch = /Read the specification at ([^\\n]+)\\.(?:\\n|$)/.exec(promp
 const promptSpecPath = promptMatch ? promptMatch[1] : null;
 const activeSpecPath = flagSpecPath || promptSpecPath;
 
+for (const key of ['AB_TASK_DIR', 'AB_RUN_DIR', 'AB_CHECK_REPORT', 'AB_RESULT_FILE',
+                   'PI_MODULATOR_CAPTURE_EVENTS', 'PI_MODULATOR_EVENTS_DIR']) {
+  if (key in process.env) throw new Error('Inherited ' + key);
+}
 const stat = activeSpecPath ? statSync(activeSpecPath) : null;
 const siblings = activeSpecPath ? readdirSync(dirname(activeSpecPath)).sort() : [];
 const specBytes = activeSpecPath ? readFileSync(activeSpecPath, 'utf8') : null;
@@ -123,8 +128,13 @@ appendFileSync(${JSON.stringify(observedFile)}, JSON.stringify({
   mode: stat ? (stat.mode & 0o777) : null,
   siblings,
   specBytes,
+  dirMode: statSync(dirname(activeSpecPath)).mode & 0o777,
 }) + '\\n');
 
+if (process.env.TEST_CHANGE_SPEC) {
+  chmodSync(activeSpecPath, 0o600);
+  writeFileSync(activeSpecPath, 'changed');
+}
 writeFileSync('src/index.mjs', 'export const value = 2;\\n', 'utf8');
 console.log(JSON.stringify({
   type: 'message_end',
@@ -155,7 +165,11 @@ console.log(JSON.stringify({ type: 'turn_end' }));
       '--pi', fakePi,
       '--out', outDefault,
     ],
-    { encoding: 'utf8' },
+    { encoding: 'utf8', env: {
+      ...process.env, AB_TASK_DIR: hostTaskDir, AB_RUN_DIR: graderDir,
+      AB_CHECK_REPORT: checkScript, AB_RESULT_FILE: rawSpecPath,
+      PI_MODULATOR_CAPTURE_EVENTS: '1', PI_MODULATOR_EVENTS_DIR: artifactsDir,
+    } },
   );
 
   const observations = readFileSync(observedFile, 'utf8')
@@ -177,6 +191,7 @@ console.log(JSON.stringify({ type: 'turn_end' }));
     assert.deepEqual(obs.siblings, ['spec.md'], 'staged spec directory must contain ONLY spec.md');
     assert.equal(obs.mode, 0o444, 'staged spec must be read-only (0444)');
     assert.equal(obs.specBytes, specContent);
+    if (process.platform !== 'win32') assert.equal(obs.dirMode, 0o500);
     // Cleaned up after run without --keep
     assert.equal(existsSync(dirname(activePath)), false, 'staged spec temp dir must be cleaned up');
   }
@@ -202,7 +217,7 @@ console.log(JSON.stringify({ type: 'turn_end' }));
   chmodSync(fakePiKeep, 0o755);
 
   const outKeep = join(root, 'out-keep');
-  execFileSync(
+  const keepLog = execFileSync(
     process.execPath,
     [
       AB_SCRIPT, 'run',
@@ -218,15 +233,76 @@ console.log(JSON.stringify({ type: 'turn_end' }));
 
   const [keepObs] = readFileSync(observedKeep, 'utf8').trim().split('\n').map(l => JSON.parse(l));
   const keptSpecDir = dirname(keepObs.promptSpecPath);
+  assert.equal(dirname(keptSpecDir), realpathSync(tmpdir()));
+  assert.match(basename(keptSpecDir), /^modulator-ab-spec-[a-zA-Z0-9]+$/);
   t.after(() => rmSync(keptSpecDir, { recursive: true, force: true }));
   assert.equal(existsSync(keepObs.promptSpecPath), true, '--keep should retain staged spec file');
   assert.equal(statSync(keepObs.promptSpecPath).mode & 0o777, 0o444);
+
+  assert.ok(keepLog.includes(keptSpecDir));
+
+  const changedOut = join(root, 'changed');
+  execFileSync(process.execPath, [
+    AB_SCRIPT, 'run', '--tasks', tasksFile, '--model', 'test/model', '--arms', 'vanilla',
+    '--pi', fakePi, '--out', changedOut, '--review-repair', '--review-repair-arms', 'vanilla',
+  ], { env: { ...process.env, TEST_CHANGE_SPEC: '1' } });
+  const changed = JSON.parse(readFileSync(join(changedOut, 'iso-task', 'vanilla-1', 'result.json')));
+  assert.equal(changed.exitReason, 'spec_changed');
+  assert.equal(changed.phases.review.skipped, true);
+  assert.equal(changed.pass, false);
+  assert.deepEqual(changed.contaminationAudit.problems, ['staged_spec_changed']);
+  assert.equal(readFileSync(rawSpecPath, 'utf8'), specContent);
+
+  assert.throws(() => stageIsolatedSpec({ specRaw: 'README.md', tasksDir: root, workDir: starter }),
+    /Task spec file does not exist/);
+  assert.throws(() => stageIsolatedSpec({ specRaw: ' ', tasksDir: root, workDir: starter }),
+    /non-empty task spec/);
+  assert.throws(() => stageIsolatedSpec({
+    specRaw: rawSpecPath, tasksDir: root, workDir: starter, outDir: tmpdir(),
+  }), /Choose a TMPDIR/);
 
   // Missing spec fails closed
   assert.throws(
     () => stageIsolatedSpec({ specRaw: join(root, 'does-not-exist.md'), tasksDir: root, workDir: starter }),
     /Task spec file does not exist/,
   );
+});
+
+test('ab.mjs contamination audit: rejects absent or partial evidence and follows command paths', t => {
+  const root = mkdtempSync(join(realpathSync(tmpdir()), 'pi-ab-evidence-'));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const workDir = join(root, 'work');
+  const grader = join(root, 'private grader');
+  mkdirSync(workDir);
+  mkdirSync(grader);
+  symlinkSync(grader, join(workDir, 'shortcut'), 'dir');
+  const eventsPath = join(root, 'events.jsonl');
+  const audit = () => auditRunContamination({ eventsPath, workDir, forbiddenPaths: [grader] });
+  assert.deepEqual(audit().problems, ['missing_events']);
+  writeFileSync(eventsPath, '  \n');
+  assert.deepEqual(audit().problems, ['empty_events']);
+  writeFileSync(eventsPath, '{"type":"tool_execution_start","toolCallId":"x"}\n');
+  assert.deepEqual(audit().problems, ['missing_arguments']);
+  writeFileSync(eventsPath, JSON.stringify({
+    type: 'message_end', message: { role: 'assistant', content: [
+      { type: 'toolCall', id: 'x', name: 'read', arguments: { path: 'safe.txt' } },
+    ] },
+  }), { flag: 'a' });
+  assert.equal(audit().clean, true);
+  const calls = [
+    ['read', { path: 'shortcut/test.txt' }],
+    ['bash', { command: 'cat shortcut/test.txt' }],
+    ['bash', { command: 'cat "./../private grader/answer"' }],
+    ['bash', { command: "cat 'src/../../private grader/answer'" }],
+    ['private-token', { path: join(grader, 'secret') }],
+  ];
+  writeFileSync(eventsPath, calls.map(([toolName, args]) =>
+    JSON.stringify({ type: 'tool_execution_start', toolName, args })).join('\n') + '\n{"type":');
+  const result = audit();
+  assert.equal(result.clean, false);
+  assert.deepEqual(result.problems, ['malformed_event']);
+  assert.equal(result.suspiciousCalls.length, calls.length);
+  assert.doesNotMatch(JSON.stringify(result), /shortcut|private|secret|answer/);
 });
 
 test('ab.mjs contamination audit: flags host spec parent, grader, sibling outDir, and denied-path references, and surfaces them in summary & analyze', t => {
@@ -332,6 +408,10 @@ test('ab.mjs contamination audit: flags host spec parent, grader, sibling outDir
   assert.ok(dirtyAudit.suspiciousCalls.some(c => c.tool === 'grep' && c.reason.includes('sandbox_deny_read')));
 
   // 3. Surface contamination in summary and analyze integrity checks (10-task study that would otherwise be 'benefit')
+  assert.ok(!JSON.stringify(dirtyAudit).includes(root));
+  const legacyAudit = structuredClone(dirtyAudit);
+  legacyAudit.suspiciousCalls[0].sample = 'PRIVATE ARGUMENTS';
+  legacyAudit.suspiciousCalls[0].reason += ' (' + specParent + ')';
   const studyDir = join(root, 'study');
   for (let i = 1; i <= 10; i += 1) {
     const task = `task-${String(i).padStart(2, '0')}`;
@@ -358,8 +438,9 @@ test('ab.mjs contamination audit: flags host spec parent, grader, sibling outDir
           wallMs: 5000,
           turns: 6,
           costUsd: 0.05,
+          sandboxDenyRead: [deniedDir],
           contaminationAudit: contaminated
-            ? dirtyAudit
+            ? legacyAudit
             : { clean: true, checkedCalls: 3, suspiciousCalls: [] },
         }, null, 2),
         'utf8',
@@ -375,6 +456,9 @@ test('ab.mjs contamination audit: flags host spec parent, grader, sibling outDir
 
   const summaryData = buildSummaryData(studyDir);
   assert.equal(summaryData.contaminatedRuns, 1);
+  assert.equal(summaryData.arms.find(r => r.arm === 'p2-default-pack').passedCount, 9);
+  assert.ok(!JSON.stringify(summaryData).includes(root));
+  assert.ok(!JSON.stringify(summaryData).includes('PRIVATE ARGUMENTS'));
 
   const cliSummary = execFileSync(process.execPath, [AB_SCRIPT, 'summary', studyDir], { encoding: 'utf8' });
   assert.match(cliSummary, /WARNING: 1 contaminated run\(s\) detected/);
@@ -394,6 +478,27 @@ test('ab.mjs contamination audit: flags host spec parent, grader, sibling outDir
   const reportMd = renderAbAnalysisReport(analysis, { format: 'markdown' });
   assert.ok(reportMd.includes('## Contamination Audit Issues'));
   assert.ok(reportMd.includes('task-01/p2-default-pack-1'));
+  assert.ok(!JSON.stringify(analysis).includes(specParent));
+  assert.ok(!JSON.stringify(analysis).includes('PRIVATE ARGUMENTS'));
+
+  const first = join(studyDir, 'task-01', 'p2-default-pack-1', 'result.json');
+  const stock = join(studyDir, 'task-01', 'p0-stock-1', 'result.json');
+  const treatment = JSON.parse(readFileSync(first));
+  const baseline = JSON.parse(readFileSync(stock));
+  treatment.contaminationAudit = cleanAudit;
+  treatment.specSha256 = sha256Hex('first');
+  baseline.specSha256 = sha256Hex('other');
+  writeFileSync(first, JSON.stringify(treatment));
+  writeFileSync(stock, JSON.stringify(baseline));
+  const compare = () => analyzeAbResults(studyDir, { resamples: 200 }).primary_comparison;
+  assert.match(compare().integrity.issues.join(' '), /mismatched task spec/);
+  baseline.specSha256 = treatment.specSha256;
+  delete baseline.contaminationAudit;
+  writeFileSync(stock, JSON.stringify(baseline));
+  assert.match(compare().integrity.issues.join(' '), /Incomplete transcript audit/);
+  baseline.contaminationAudit = cleanAudit;
+  writeFileSync(stock, JSON.stringify(baseline));
+  assert.equal(compare().integrity.ok, true);
 });
 
 test('ab.mjs --sandbox-deny-read: CLI parsing, help text, and fail-closed validation on non-macOS or overlapping paths', t => {
@@ -421,6 +526,12 @@ test('ab.mjs --sandbox-deny-read: CLI parsing, help text, and fail-closed valida
 
   // Empty value fails closed
   assert.throws(() => parseSandboxDenyRead([' , ']), /requires at least one non-empty path/);
+
+  assert.throws(() => parseSandboxDenyRead([dirA, '']), /non-empty path/);
+  assert.throws(() => parseSandboxDenyRead([dirA, 'bad\npath']), /Invalid/);
+  const dangling = join(root, 'dangling');
+  symlinkSync(dirB, dangling, 'dir');
+  assert.throws(() => parseSandboxDenyRead([dangling]), /ENOENT/);
 
   // Non-macOS platform fails closed in both validateRunOptions and buildSeatbeltReadDenyProfile
   assert.throws(
@@ -650,7 +761,8 @@ test('ab.mjs E2E contamination audit: records contaminationAudit on ab.mjs run, 
   writeFileSync(rawSpec, '# Task Spec\n\n### REQ-1: Set value = 9\n', 'utf8');
   writeFileSync(leakTarget, 'diff --git a/src/index.mjs b/src/index.mjs\n', 'utf8');
 
-  const checkScript = join(root, 'check.mjs');
+  const checkScript = join(root, 'private grader', 'check.mjs');
+  mkdirSync(dirname(checkScript));
   writeFileSync(
     checkScript,
     `import { readFileSync, writeFileSync } from 'node:fs';
@@ -702,6 +814,11 @@ if (isProfiled) {
     id: 't3',
     name: 'bash',
     arguments: { command: 'cat ' + ${JSON.stringify(leakTarget)} },
+  }, {
+    type: 'toolCall',
+    id: 't4',
+    name: 'read',
+    arguments: { path: ${JSON.stringify(checkScript)} },
   });
 }
 console.log(JSON.stringify({
@@ -732,14 +849,17 @@ console.log(JSON.stringify({ type: 'turn_end' }));
     { encoding: 'utf8' },
   );
 
-  assert.match(stdout, /\[CONTAMINATED: 1 suspicious call\(s\)\]/);
+  assert.match(stdout, /\[CONTAMINATED: 2 suspicious call\(s\)\]/);
   assert.match(stdout, /WARNING: 1 contaminated run\(s\) detected/);
 
   const vanillaRes = JSON.parse(readFileSync(join(outDir, 'leak-check-task', 'vanilla-1', 'result.json'), 'utf8'));
   const profiledRes = JSON.parse(readFileSync(join(outDir, 'leak-check-task', 'profiled-1', 'result.json'), 'utf8'));
   assert.equal(vanillaRes.contaminationAudit.clean, true);
   assert.equal(profiledRes.contaminationAudit.clean, false);
-  assert.equal(profiledRes.contaminationAudit.suspiciousCalls.length, 1);
+  assert.equal(profiledRes.graderPassed, true);
+  assert.equal(profiledRes.pass, false);
+  assert.equal(profiledRes.contaminationAudit.suspiciousCalls.length, 2);
+  assert.equal(profiledRes.contaminationAudit.suspiciousCalls[1].reason, 'references check_dir');
   assert.equal(profiledRes.contaminationAudit.suspiciousCalls[0].tool, 'bash');
   assert.match(profiledRes.contaminationAudit.suspiciousCalls[0].reason, /original_spec_parent/);
 
@@ -749,4 +869,3 @@ console.log(JSON.stringify({ type: 'turn_end' }));
   assert.equal(analysis.primary_comparison.integrity.contaminated_runs, 1);
   assert.equal(analysis.primary_comparison.verdict, 'not_enough_runs');
 });
-

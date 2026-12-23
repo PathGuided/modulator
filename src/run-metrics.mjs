@@ -472,6 +472,41 @@ export function classifyExitReason({
   return 'completed';
 }
 
+// Historical records included raw command excerpts and host paths. Project
+// only known categories into summaries, even when an input record is untrusted.
+const AUDIT_TOOLS = new Set(['read', 'write', 'edit', 'bash', 'ls', 'find', 'grep']);
+const AUDIT_REASONS = new Set([
+  'original_spec_parent', 'check_dir', 'task_dir', 'out_dir', 'sandbox_deny_read', 'forbidden_path',
+]);
+const AUDIT_PROBLEMS = new Set([
+  'missing_events', 'unreadable_events', 'empty_events', 'malformed_event', 'missing_arguments', 'staged_spec_changed',
+]);
+
+export function normalizeContaminationAudit(audit) {
+  if (audit == null) return null;
+  const suspiciousCalls = Array.isArray(audit.suspiciousCalls) ? audit.suspiciousCalls.map(call => {
+    const reason = typeof call?.reason === 'string' && /^references (\w+)(?: |$)/.exec(call.reason)?.[1];
+    return {
+      tool: AUDIT_TOOLS.has(call?.tool) ? call.tool : 'tool',
+      reason: 'references ' + (AUDIT_REASONS.has(reason) ? reason : 'forbidden_path'),
+    };
+  }) : [];
+  const problems = Array.isArray(audit.problems)
+    ? audit.problems.map(p => AUDIT_PROBLEMS.has(p) ? p : 'invalid_audit')
+    : [];
+  const validCount = Number.isSafeInteger(audit.checkedCalls) && audit.checkedCalls >= 0;
+  if (!validCount || !Array.isArray(audit.suspiciousCalls) ||
+      (audit.problems != null && !Array.isArray(audit.problems)) || typeof audit.clean !== 'boolean') {
+    problems.push('invalid_audit');
+  }
+  return {
+    clean: audit.clean === true && !problems.length && !suspiciousCalls.length,
+    checkedCalls: validCount ? audit.checkedCalls : 0,
+    suspiciousCalls,
+    ...(problems.length ? { problems: [...new Set(problems)] } : {}),
+  };
+}
+
 // Both the summary and the timeline must use the same source of truth. Older
 // runs may have no log, or may record artifacts only in the legacy acted map.
 export function reconcileRunMetrics(result, events, v2Records = null) {
@@ -522,6 +557,10 @@ export function reconcileRunMetrics(result, events, v2Records = null) {
     code: result.piExitCode, signal: result.piSignal,
     timedOut: normalized.timedOut, lastStopReason: result.lastStopReason,
   });
+  if (result.contaminationAudit != null) {
+    normalized.contaminationAudit = normalizeContaminationAudit(result.contaminationAudit);
+    if (!normalized.contaminationAudit.clean) normalized.pass = false;
+  }
   if (normalized.timedOut || normalized.infraError || normalized.exitReason !== 'completed' || result.workflowComplete === false || result.withinBudget === false) {
     normalized.pass = false;
   }

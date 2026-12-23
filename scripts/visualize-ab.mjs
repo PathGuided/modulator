@@ -367,7 +367,7 @@ export function computeArmSummary(runs) {
     const study = attempts.some(r => r.engine === 'v2') || /^(?:[pt][0-9]|rule)-/.test(arm);
     const rs = study ? attempts : attempts.filter(r => !r.infraError || r.timedOut);
     const costIncomplete = study && attempts.some(r => r.costIncomplete || !Number.isFinite(r.costUsd) || r.costUsd < 0);
-    const passedCount = rs.filter(r => r.pass === true && !r.timedOut && !r.infraError).length;
+    const passedCount = rs.filter(r => r.pass === true && !r.timedOut && !r.infraError && r.contaminationAudit?.clean !== false).length;
     const timedOutCount = rs.filter(r => Boolean(r.timedOut)).length;
     const infraErrorCount = attempts.filter(r => r.infraError && !r.timedOut).length;
     const totalTurns = rs.reduce((acc, r) => acc + (r.turns ?? 0), 0);

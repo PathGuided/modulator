@@ -2230,6 +2230,16 @@ test('ab.mjs v2: blind-export strips arm labels/flags with zero leakage and blin
   assert.equal(p3After.graderPassed, true);
   assert.equal(p3After.pass, false);
 
+  const treatmentFile = join(outDir, 'task-01', 'p2-default-pack-1', 'result.json');
+  p2After.contaminationAudit = { clean: false, checkedCalls: 0, suspiciousCalls: [], problems: ['empty_events'] };
+  writeFileSync(treatmentFile, JSON.stringify(p2After));
+  const regraded = importBlindGrades(outDir, { gradesPath: gradesFile, mapPath });
+  assert.equal(regraded.passed, 0);
+  assert.ok(regraded.submissions.some(s => s.reason === 'contamination_audit_failed'));
+  const audited = JSON.parse(readFileSync(treatmentFile));
+  assert.equal(audited.graderPassed, true);
+  assert.equal(audited.pass, false);
+
   // A missing grade must not retain a previous report or pass.
   writeFileSync(gradesFile, '[]');
   const missing = importBlindGrades(outDir, { gradesPath: gradesFile, mapPath });
@@ -2360,6 +2370,8 @@ test('ab.mjs v2: analyze subcommand invokes computeScorecard + analyzePairedRuns
 
   const analysis = analyzeAbResults(pvfDir, { resamples: 1000, seed: 20260401 });
   assert.equal(analysis.study_kind, 'product-vs-frontier');
+  assert.equal(analysis.contamination.clean, null);
+  assert.equal(analysis.contamination.unaudited_runs, 48);
   assert.equal(analysis.scorecard.overall.opportunities, 12);
   assert.equal(analysis.scorecard.overall.delivery.delivered, 12);
   assert.equal(analysis.scorecard.by_rule['use-edit-tools'].responses.within_window, 12);
