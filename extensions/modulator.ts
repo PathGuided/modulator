@@ -490,11 +490,11 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 			return defaultRecordsDir(stateDir);
 		};
 
-		const getEventsDir = (stateDir: string): string => {
+		const getEventsDir = (stateDir: string): string | null => {
 			if (options.eventsDir) return resolve(options.eventsDir);
 			const envDir = process.env.PI_MODULATOR_EVENTS_DIR?.trim();
 			if (envDir) return resolve(envDir);
-			return defaultEventsDir(stateDir);
+			return process.env.PI_MODULATOR_CAPTURE_EVENTS === "1" ? defaultEventsDir(stateDir) : null;
 		};
 
 		// ---------------- Status & Tool Synchronization ----------------
@@ -713,19 +713,18 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 				}
 			}
 
-			try {
-				v2EventStore = createPiEventStore({
-					stateDir,
-					eventsDir,
-					repoPath: ctx.cwd,
-				});
-			} catch (err) {
+			const warnEventCapture = (err: unknown) => {
 				v2EventStore = null;
-				if (ctx.hasUI) {
-					ctx.ui.notify(
-						`modulator: local event store unavailable (${(err as Error).message})`,
-						"warning",
-					);
+				const message = `modulator: local event store unavailable (${(err as Error).message})`;
+				if (ctx.hasUI) ctx.ui.notify(message, "warning");
+				else process.stderr.write(message + "\n");
+			};
+			v2EventStore = null;
+			if (eventsDir && v2Mode !== "off") {
+				try {
+					v2EventStore = createPiEventStore({ stateDir, eventsDir, repoPath: ctx.cwd });
+				} catch (err) {
+					warnEventCapture(err);
 				}
 			}
 
@@ -798,6 +797,11 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 				mode: v2Mode,
 				reviewDepth: v2ReviewDepth,
 				eventSink: v2EventStore,
+				onEventError: warnEventCapture,
+				retainEvents: false,
+				observeTypeScript: Boolean(v2EventStore) || resolution.activeRules.some(({ rule }: any) =>
+					["ts_source_edited", "node_esm_ts_import_error"].includes(rule.when?.detector) ||
+					["ts_typecheck_passed_for_head", "esm_import_fixed_cleanly"].includes(rule.expect?.detector)),
 				initialSeq: v2SessionNextSeq.get(sessionId) ?? 0,
 				...(options.clock ? { clock: options.clock } : {}),
 			});
@@ -961,7 +965,7 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 					`packs: ${packsSummary || "none"}`,
 					`active_rules: ${v2Resolution?.activeRules?.length ?? 0}`,
 					`records_dir: ${v2RecordStore?.recordsDir ?? "unavailable"}`,
-					`events_dir: ${v2EventStore?.eventsDir ?? "unavailable"}`,
+					`events_dir: ${v2EventStore?.eventsDir ?? "disabled or unavailable"}`,
 					`trust_store: ${v2TrustStore?.storePath ?? "unavailable"}`,
 					...(v2Resolution?.warnings?.length
 						? [`warnings: ${v2Resolution.warnings.join(" | ")}`]

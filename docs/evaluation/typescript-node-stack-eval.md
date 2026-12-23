@@ -36,7 +36,9 @@ Keep task prompts and grader inputs behind the [holdout firewall](grader-and-hol
 
 These two rules are bundled in [`packs/stack/typescript-node/pack.json`](../../packs/stack/typescript-node/pack.json) and backed by registered v2 detectors (they cannot be loaded as v1 profiles). The product candidate may refuse a finish, but the timing study uses a separately frozen, reminder-only variant with `if_ignored` disabled.
 
-The detector requirements below define what the study must observe. The Pi observer does not supply the TypeScript input digest (`ts_input_digest`). To count a verified typecheck, use a trusted observer that supplies that digest and the compiler evidence described below. Record missing evidence as `unknown`.
+The [Pi observer](../../src/adapters/pi/observations.mjs) collects `ts_input_digest` when TypeScript rules or [raw event capture](../../README.md#local-storage-and-privacy) are enabled. It hashes TypeScript sources, project configs, local relative config dependencies and package manifests, excluding untracked TypeScript outputs under configured emit directories. The digest is unavailable when the snapshot exceeds 4,000 input files or 16 MiB of content.
+
+Use a trusted toolchain. Pi infers compiler execution from the shell command, local package scripts and project configuration. It cannot authenticate the executable. Require a confirmed zero exit, matching start and end digests and evidence of coverage for changed projects. A solution config's references count only in build mode. Record missing evidence as `unknown`. Treat rule proposals as screening results and verify outcomes against the study grader.
 
 ### Candidate Rule 1: `ts-typecheck-before-finish`
 

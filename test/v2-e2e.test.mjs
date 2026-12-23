@@ -119,6 +119,7 @@ async function runV2PiSession({
     PI_MODULATOR_TRUST_STORE: '',
     PI_MODULATOR_RECORDS_DIR: '',
     PI_MODULATOR_EVENTS_DIR: '',
+    PI_MODULATOR_CAPTURE_EVENTS: '',
     ...env,
   };
 
@@ -1303,6 +1304,13 @@ process.exit(0);
     return { absFile, events };
   }
 
+  for (const env of [{}, { PI_MODULATOR_MODE: 'off', PI_MODULATOR_CAPTURE_EVENTS: '1' }]) {
+    const workspace = makeTempGitRepo();
+    t.after(workspace.cleanup);
+    await runV2PiSession({ workspace, env });
+    assert.equal(existsSync(join(workspace.stateDir, 'events')), false);
+  }
+
   // 1. Silent-mode session: TS edit + passing compound `cd ... && npm run build && npm run typecheck && npm test`
   const wsPass = makeLiveTsWorkspace(
     "import { isValid } from './validate.js';\nexport function report(v: string): boolean {\n  return isValid(v);\n}\n",
@@ -1326,6 +1334,7 @@ process.exit(0);
       PI_MODULATOR_ROLE: 'build',
       PI_MODULATOR_MODE: 'silent',
       PI_MODULATOR_NO_REVIEW: '1',
+      PI_MODULATOR_CAPTURE_EVENTS: '1',
     },
   });
 
@@ -1367,6 +1376,7 @@ process.exit(0);
       PI_MODULATOR_ROLE: 'build',
       PI_MODULATOR_MODE: 'active',
       PI_MODULATOR_NO_REVIEW: '1',
+      PI_MODULATOR_CAPTURE_EVENTS: '1',
     },
   });
 
@@ -1410,6 +1420,7 @@ process.exit(0);
       PI_MODULATOR_ROLE: 'build',
       PI_MODULATOR_MODE: 'silent',
       PI_MODULATOR_NO_REVIEW: '1',
+      PI_MODULATOR_CAPTURE_EVENTS: '1',
     },
   });
 

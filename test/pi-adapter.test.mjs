@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, linkSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -2079,6 +2079,76 @@ function makeTempTsEsmGitRepo(extraFiles = {}) {
   };
 }
 
+test('Compiler evidence requires a stable snapshot, process status and project coverage', t => {
+  const env = makeTempTsEsmGitRepo({
+    'solution.json': JSON.stringify({ files: [], references: [{ path: './packages/other' }] }),
+  });
+  t.after(env.cleanup);
+  const cwd = env.repoDir;
+  writeFileSync(join(cwd, 'packages/other/src/other.ts'), 'export const changed = 1;');
+  const check = (command, overrides = {}) => captureObservationsForEvent({
+    cwd, command, tool: 'bash', eventType: 'tool_result', role: 'build',
+    tsContext: { startDigest: computeTsInputDigest(cwd).digest }, exitCode: 0, ...overrides,
+  });
+  const command = 'tsc -p packages/other';
+  assert.equal(check(command).facts.ts_typecheck_verified, true);
+  for (const overrides of [{ tsContext: {} }, { exitCode: null }, { tsContext: { startDigest: 'old' } }]) {
+    const obs = check(command, overrides);
+    assert.notEqual(obs.facts.ts_typecheck_verified, true);
+    if (overrides.tsContext && !overrides.tsContext.startDigest) assert.equal(obs.facts.ts_typecheck_start_digest, undefined);
+  }
+  assert.equal(extractTestRunObservation({ command: 'npm test', isError: false }), null);
+  assert.equal(check('tsc -p solution.json').facts.ts_typecheck_verified, false);
+  assert.equal(check('tsc -b solution.json').facts.ts_typecheck_verified, true);
+  writeFileSync(join(cwd, 'packages/other/tsconfig.json'), JSON.stringify({ compilerOptions: { noCheck: true } }));
+  assert.equal(check(command).facts.ts_typecheck_verified, false);
+  for (const masked of [
+    'echo ok # && tsc', 'exit 0 && tsc', 'set -o pipefail && set +o pipefail && tsc | tail',
+    'npm --if-present run typecheck', 'npm run typecheck --prefix ../elsewhere',
+  ]) assert.notEqual(check(masked).facts.ts_typecheck_verified, true, masked);
+  symlinkSync(join(env.outer, 'private.ts'), join(cwd, 'src/linked.ts'));
+  assert.equal(computeTsInputDigest(cwd).digest, null);
+  const deep = join(env.outer, 'deep');
+  mkdirSync(join(deep, ...Array(22).fill('nested')), { recursive: true });
+  writeFileSync(join(deep, 'app.ts'), 'export {};');
+  assert.equal(computeTsInputDigest(deep).missing, 'ts_input_digest_incomplete');
+});
+
+test('TypeScript observation requires compatible emitted extensions, live imports and preserved settings', t => {
+  const env = makeTempTsEsmGitRepo({
+    'src/report.ts': "import './validate';",
+    'src/package.json': '{"type":"module"}',
+  });
+  t.after(env.cleanup);
+  let pendingEsmError;
+  const observe = input => captureObservationsForEvent({
+    cwd: env.repoDir, eventType: 'tool_result', role: 'build',
+    tsContext: { pendingEsmError, onTsState: state => {
+      if (state.pendingEsmError) pendingEsmError = state.pendingEsmError;
+    } }, ...input,
+  }).facts;
+  const trigger = observe({
+    tool: 'bash', command: 'npm run typecheck', isError: true, exitCode: 2,
+    outputExcerpt: "src/report.ts(1,8): error TS2835: Did you mean './validate.js'?",
+  });
+  assert.equal(trigger.esm_failing_file, 'src/report.ts');
+  const edit = text => {
+    writeFileSync(join(env.repoDir, 'src/report.ts'), text);
+    return observe({ tool: 'edit', path: 'src/report.ts' });
+  };
+  assert.equal(edit("import './validate.mjs';").esm_specifier_resolved, false);
+  assert.equal(edit("// import './validate.js';").esm_specifier_resolved, false);
+  assert.equal(edit("import './validate.js';").esm_specifier_resolved, true);
+  assert.equal(observe({ tool: 'bash', command: 'npm run typecheck', exitCode: 0 }).ts_module_settings_preserved, true);
+  assert.ok(pendingEsmError);
+  writeFileSync(join(env.repoDir, 'src/package.json'), '{"type":"commonjs"}');
+  assert.equal(observe({ tool: 'edit' }).ts_module_settings_preserved, false);
+  writeFileSync(join(env.repoDir, 'src/package.json'), '{"type":"module"}');
+  writeFileSync(join(env.repoDir, 'configs/base.json'),
+    '{"compilerOptions":{"target":"ES2022","strict":true,"skipLibCheck":true}}');
+  assert.equal(observe({ tool: 'edit' }).ts_module_settings_preserved, false);
+});
+
 test('TypeScript-on-Node observations: ts_input_digest, compound typecheck chains, invalidation, and shortcut rejection', async (t) => {
   const plainEnv = makeTempGitRepo();
   const env = makeTempTsEsmGitRepo();
@@ -2577,6 +2647,25 @@ test('Live v2 event store rejects paths inside checkout fail-closed, refuses sym
   const filePath = store.filePathForSession('sess-Event:Persist');
   assert.equal(isPathOutsideCheckout(filePath, env.repoDir), true);
 
+  const resumed = createPiEventStore({ stateDir, repoPath: env.repoDir });
+  const next = createPiHookController({
+    adapter, engine, cwd: env.repoDir, eventSink: resumed, role: 'build', mode: 'silent',
+  });
+  await next.onSessionStart({ session_id: 'sess-Event:Persist' });
+  assert.equal(next.getEmittedEvents()[0].seq, persisted.at(-1).seq + 1);
+  assert.throws(() => store.write(persisted.at(-1)), /Stale event sequence/);
+  linkSync(filePath, join(env.outer, 'alias'));
+  assert.throws(() => resumed.readSession('sess-Event:Persist'), /hard links/);
+  const linked = join(env.outer, 'events-link');
+  symlinkSync(store.eventsDir, linked);
+  assert.throws(() => createPiEventStore({ eventsDir: linked, repoPath: env.repoDir }), /private events directory/);
+  if (process.getuid) {
+    const shared = join(env.outer, 'shared');
+    mkdirSync(shared);
+    chmodSync(shared, 0o755);
+    assert.throws(() => createPiEventStore({ eventsDir: shared, repoPath: env.repoDir }), /private events directory/);
+  }
+
   // Pre-existing symlink at target event file path is refused fail-closed
   const decoy = join(env.outer, 'decoy.jsonl');
   writeFileSync(decoy, '');
@@ -2586,4 +2675,25 @@ test('Live v2 event store rejects paths inside checkout fail-closed, refuses sym
     () => store.write({ ...persisted[0], session_id: 'sym-session' }),
     /regular event file|ELOOP/i,
   );
+});
+
+test('Pi event storage failure warns once without interrupting policy evaluation', async t => {
+  const env = makeTempTsEsmGitRepo();
+  t.after(env.cleanup);
+  const evaluated = [];
+  const warnings = [];
+  const controller = createPiHookController({
+    cwd: env.repoDir,
+    adapter: createPiAdapter({ cwd: env.repoDir, scratchDir: env.scratchDir }),
+    engine: createStatefulMockEngine({ onEvaluate: event => { evaluated.push(event); return []; } }),
+    retainEvents: false, observeTypeScript: false,
+    eventSink: { write() { throw new Error('Disk full'); } },
+    onEventError: error => warnings.push(error.message),
+  });
+  await controller.onSessionStart({ session_id: 'logging', mode: 'active' });
+  await controller.onToolCall({ toolName: 'read', input: { path: 'src/report.ts' } });
+  assert.deepEqual(warnings, ['Disk full']);
+  assert.deepEqual(evaluated.map(e => e.type), ['start', 'tool_call']);
+  assert.equal(evaluated[0].observations.facts.ts_input_digest, undefined);
+  assert.deepEqual(controller.getEmittedEvents(), []);
 });

@@ -20,6 +20,7 @@ import {
   readFileSync,
 } from 'node:fs';
 import { join, resolve } from 'node:path';
+import { canonicalizeRepoPath, withStoreLock } from '../../packs/local-files.mjs';
 import {
   ROLE_SET,
   RUN_MODE_SET,
@@ -70,7 +71,7 @@ function assertEventsDirOutsideCheckout(eventsDir, repoPath) {
 
 function checkPrivateRegularFile(targetPath) {
   const stat = lstatSync(targetPath, { throwIfNoEntry: false });
-  if (stat && (!stat.isFile() || stat.nlink !== 1)) {
+  if (stat && (!stat.isFile() || stat.nlink !== 1 || (process.getuid && stat.uid !== process.getuid()))) {
     throw new Error(`Expected a regular event file without symlinks or additional hard links at ${targetPath}`);
   }
   return stat;
@@ -91,7 +92,15 @@ export function createPiEventStore({ stateDir, eventsDir = null, repoPath = proc
     throw new TypeError('createPiEventStore requires stateDir or eventsDir');
   }
   const resolvedStateDir = stateDir ? resolve(stateDir) : resolve(resolvedEventsDir, '..');
-  const checkLocation = () => assertEventsDirOutsideCheckout(resolvedEventsDir, repoPath);
+  assertEventsDirOutsideCheckout(resolvedEventsDir, repoPath);
+  const location = canonicalizeRepoPath(resolvedEventsDir);
+  const checkLocation = () => {
+    const stat = lstatSync(resolvedEventsDir, { throwIfNoEntry: false });
+    if (canonicalizeRepoPath(resolvedEventsDir) !== location ||
+        (stat && (!stat.isDirectory() || (process.getuid && (stat.uid !== process.getuid() || (stat.mode & 0o077)))))) {
+      throw new Error('Expected a private events directory without symlinks (mode 0700)');
+    }
+  };
   checkLocation();
 
   function filePathForSession(sessionId) {
@@ -102,7 +111,18 @@ export function createPiEventStore({ stateDir, eventsDir = null, repoPath = proc
     checkLocation();
     const stat = checkPrivateRegularFile(filePath);
     if (!stat) return [];
-    const raw = readFileSync(filePath, 'utf8');
+    const fd = openSync(filePath, constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0));
+    let raw;
+    try {
+      const opened = fstatSync(fd);
+      if (opened.dev !== stat.dev || opened.ino !== stat.ino || opened.nlink !== 1 || !opened.isFile()) {
+        throw new Error('Event file changed while opening');
+      }
+      raw = readFileSync(fd, 'utf8');
+    } finally {
+      closeSync(fd);
+    }
+    if (raw && !raw.endsWith('\n')) throw new Error('Incomplete event log');
     const out = [];
     for (const [idx, line] of raw.split('\n').entries()) {
       if (!line.trim()) continue;
@@ -119,15 +139,31 @@ export function createPiEventStore({ stateDir, eventsDir = null, repoPath = proc
       if (expectedSessionId !== null && parsed.session_id !== expectedSessionId) {
         throw new Error(`Session mismatch in event log ${filePath} line ${idx + 1}`);
       }
+      if (filePathForSession(parsed.session_id) !== filePath || (out.length && parsed.seq <= out.at(-1).seq)) {
+        throw new Error('Invalid event session or sequence');
+      }
       out.push(parsed);
     }
     return out;
+  }
+
+  const cursors = new Map();
+  function nextSequence(sessionId) {
+    checkLocation();
+    const path = filePathForSession(sessionId);
+    const stat = checkPrivateRegularFile(path);
+    const cached = cursors.get(sessionId);
+    if (stat && cached && stat.dev === cached.dev && stat.ino === cached.ino && stat.size === cached.size) {
+      return cached.next;
+    }
+    return (readFileEvents(path, sessionId).at(-1)?.seq ?? -1) + 1;
   }
 
   return {
     stateDir: resolvedStateDir,
     eventsDir: resolvedEventsDir,
     filePathForSession,
+    nextSequence,
 
     write(event) {
       checkLocation();
@@ -138,20 +174,27 @@ export function createPiEventStore({ stateDir, eventsDir = null, repoPath = proc
       mkdirSync(resolvedEventsDir, { recursive: true, mode: 0o700 });
       checkLocation();
       const target = filePathForSession(event.session_id);
-      checkPrivateRegularFile(target);
-      const flags = constants.O_WRONLY | constants.O_CREAT | constants.O_APPEND | (constants.O_NOFOLLOW ?? 0);
-      const fd = openSync(target, flags, 0o600);
-      try {
-        const stat = fstatSync(fd);
-        if (!stat.isFile() || stat.nlink !== 1) {
-          throw new Error(`Unsafe event file at ${target}`);
+      return withStoreLock(target + '.lock', () => {
+        if (event.seq < nextSequence(event.session_id)) throw new Error('Stale event sequence');
+        const flags = constants.O_WRONLY | constants.O_CREAT | constants.O_APPEND | (constants.O_NOFOLLOW ?? 0);
+        const fd = openSync(target, flags, 0o600);
+        try {
+          const stat = fstatSync(fd);
+          const current = checkPrivateRegularFile(target);
+          if (!stat.isFile() || stat.nlink !== 1 || current?.dev !== stat.dev || current.ino !== stat.ino) {
+            throw new Error(`Unsafe event file at ${target}`);
+          }
+          if (stat.mode & 0o077) fchmodSync(fd, 0o600);
+          const line = JSON.stringify(event) + '\n';
+          appendFileSync(fd, line);
+          cursors.set(event.session_id, {
+            next: event.seq + 1, dev: stat.dev, ino: stat.ino, size: stat.size + Buffer.byteLength(line),
+          });
+        } finally {
+          closeSync(fd);
         }
-        if (stat.mode & 0o077) fchmodSync(fd, 0o600);
-        appendFileSync(fd, `${JSON.stringify(event)}\n`);
-      } finally {
-        closeSync(fd);
-      }
-      return target;
+        return target;
+      });
     },
 
     readSession(sessionId) {
@@ -167,7 +210,7 @@ export function createPiEventStore({ stateDir, eventsDir = null, repoPath = proc
         .map((f) => join(resolvedEventsDir, f));
       const all = [];
       for (const file of files) {
-        all.push(...readFileEvents(file));
+        for (const event of readFileEvents(file)) all.push(event);
       }
       return all;
     },
@@ -310,6 +353,9 @@ export function createPiHookController({
   reviewDepth = 0,
   clock = () => Date.now(),
   eventSink = null,
+  onEventError = null,
+  retainEvents = true,
+  observeTypeScript = true,
   initialSeq = 0,
   onEvent = null,
   onDelivery = null,
@@ -354,6 +400,12 @@ export function createPiHookController({
   const nextSessionSeq = new Map();
   const openCalls = new Map();
   const emittedEvents = [];
+
+  function stopCapture(error) {
+    eventSink = null;
+    if (!onEventError) throw error;
+    onEventError(error);
+  }
 
   function makeTsContext(startDigest = null) {
     return {
@@ -414,10 +466,13 @@ export function createPiHookController({
     if (!check.ok) {
       throw new Error(`Pi adapter built invalid v2 event (${event?.type}):\n- ${check.errors.join('\n- ')}`);
     }
-    const snapshot = structuredClone(event);
-    emittedEvents.push(snapshot);
-    if (eventSink && typeof eventSink.write === 'function') {
-      eventSink.write(snapshot);
+    if (retainEvents) emittedEvents.push(structuredClone(event));
+    if (eventSink?.write) {
+      try {
+        eventSink.write(structuredClone(event));
+      } catch (error) {
+        stopCapture(error);
+      }
     }
     if (typeof onEvent === 'function') onEvent(event);
     return event;
@@ -521,6 +576,13 @@ export function createPiHookController({
   // The v2 event contract carries mode only on start. Re-entering a mode
   // keeps the session ID, sequence, accounting and original review depth.
   async function emitStart(currentMode, ctx, facts = null) {
+    if (eventSink?.nextSequence) {
+      try {
+        seq = Math.max(seq, eventSink.nextSequence(sessionId));
+      } catch (error) {
+        stopCapture(error);
+      }
+    }
     const observations = captureObservationsForEvent({
       cwd: sessionCwd,
       eventType: 'start',
@@ -528,7 +590,7 @@ export function createPiHookController({
       elapsedMs: elapsedMs(),
       maxElapsedMs,
       extraFacts: facts,
-      tsContext: makeTsContext(),
+      tsContext: observeTypeScript ? makeTsContext() : null,
     });
 
     const startEvent = recordAndValidateEvent({
@@ -734,6 +796,7 @@ export function createPiHookController({
     const commandVal = extractCommandFromInput(toolName, inputObj);
 
     const tsStartDigest =
+      observeTypeScript &&
       toolName === 'bash' &&
       commandVal &&
       sessionCwd &&
@@ -870,7 +933,7 @@ export function createPiHookController({
       maxElapsedMs,
       diffReadSha: lastDiffReadSha,
       diffOutput: event.details?.truncation?.truncated ? null : rawText,
-      tsContext: makeTsContext(tracked?.tsStartDigest ?? null),
+      tsContext: observeTypeScript ? makeTsContext(tracked?.tsStartDigest ?? null) : null,
     });
 
     if (observations.git) {
@@ -1010,7 +1073,7 @@ export function createPiHookController({
       maxElapsedMs,
       diffReadSha: lastDiffReadSha,
       extraFacts: event.review_brief ? { review_brief: event.review_brief } : null,
-      tsContext: makeTsContext(),
+      tsContext: observeTypeScript ? makeTsContext() : null,
     });
 
     const attemptEvent = recordAndValidateEvent({

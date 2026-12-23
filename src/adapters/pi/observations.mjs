@@ -8,8 +8,8 @@ import { existsSync, lstatSync, readdirSync, readFileSync, readlinkSync, realpat
 import { homedir } from 'node:os';
 import { basename, dirname, isAbsolute, join, posix, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { globMatch } from '../../contracts/patterns.mjs';
-import { RE_NON_CHECK_TS_CMD, RE_SHELL_REWRITE } from '../../detectors/helpers.mjs';
+import { canonicalJson, globMatch } from '../../contracts/patterns.mjs';
+import { RE_NON_CHECK_TS_CMD } from '../../detectors/helpers.mjs';
 
 const DEFAULT_MAX_FILE_EXCERPT_CHARS = 8192;
 const MAX_SCHEMA_FILE_EXCERPT_CHARS = 32768;
@@ -43,8 +43,6 @@ const RE_TSC_DIAG_PAREN = /^\s*([^\s:(][^(:\r\n]*)\((\d+),(\d+)\):\s*error\s+(TS
 const RE_TSC_DIAG_COLON = /^\s*([^\s:(][^:\r\n]*):(\d+):(\d+)\s*-\s*error\s+(TS2834|TS2835):\s*(.*)$/;
 const RE_NODE_MODULE_NOT_FOUND = /Cannot find module ['"]([^'"]+)['"] imported from (\/.+)$/;
 const RE_RELATIVE_QUOTED = /['"`](\.\.?\/[^'"`\s]+)['"`]/;
-const RE_IMPORT_SPECIFIER =
-  /(?:(?:import|export)\s+(?:type\s+)?(?:[\s\S]*?\s+from\s+)?|import\s*\(\s*)['"`]([^'"`\r\n]+)['"`]/g;
 const RE_TS_NON_CHECK_FLAG =
   /^(?:--help|-h|--version|-v|--showConfig|--listFilesOnly|--transpileOnly|--noCheck|--init|--dry|--clean)(?:=.*)?$/i;
 
@@ -541,9 +539,9 @@ function loadTsconfigChain(root, tsconfigPath, visited = new Set(), depth = 0) {
 
   for (const extSpec of extList) {
     const target = resolveRelativeTsconfigExtends(root, file.absPath, extSpec);
-    if (!target) continue;
+    if (!target) return null;
     const parent = loadTsconfigChain(root, target.absPath, visited, depth + 1);
-    if (!parent) continue;
+    if (!parent) return null;
     extendedFiles.push(...parent.chainFiles);
     mergedOptions = { ...mergedOptions, ...parent.compilerOptions };
     if (mergedInclude === null && parent.include !== null) mergedInclude = parent.include;
@@ -616,9 +614,11 @@ function findNearestTsconfig(root, startDirAbs) {
 }
 
 function listWorkspaceFilesBounded(root, timeoutMs = DEFAULT_GIT_TIMEOUT_MS) {
+  let gitCheckout = false;
   try {
     const inside = runGit(root, ['rev-parse', '--is-inside-work-tree'], timeoutMs).trim();
     if (inside === 'true') {
+      gitCheckout = true;
       const top = runGit(root, ['rev-parse', '--show-toplevel'], timeoutMs).replace(/\n$/, '');
       const trackedRaw = runGit(top, ['ls-files', '-z', '--cached'], timeoutMs);
       const untrackedRaw = runGit(top, ['ls-files', '-z', '--others', '--exclude-standard'], timeoutMs);
@@ -630,7 +630,7 @@ function listWorkspaceFilesBounded(root, timeoutMs = DEFAULT_GIT_TIMEOUT_MS) {
       return { root: top, files: [...all], tracked, fromGit: true };
     }
   } catch {
-    // Non-git directory fallback
+    if (gitCheckout) return null;
   }
 
   const realRoot = existsSync(root) ? realpathSync.native(resolve(root)) : resolve(root);
@@ -638,14 +638,15 @@ function listWorkspaceFilesBounded(root, timeoutMs = DEFAULT_GIT_TIMEOUT_MS) {
   const queue = [{ dir: realRoot, depth: 0 }];
   while (queue.length > 0 && files.length < MAX_TS_INPUT_FILES * 2) {
     const { dir, depth } = queue.shift();
-    if (depth > 20) continue;
+    if (depth > 20) return null;
     let dirents;
     try {
       dirents = readdirSync(dir, { withFileTypes: true });
     } catch {
-      continue;
+      return null;
     }
     for (const d of dirents) {
+      if (files.length + queue.length >= MAX_TS_INPUT_FILES * 2) return null;
       if (d.name === '.git' || d.name === 'node_modules') continue;
       const abs = join(dir, d.name);
       const rel = toPosixRel(realRoot, abs);
@@ -656,7 +657,7 @@ function listWorkspaceFilesBounded(root, timeoutMs = DEFAULT_GIT_TIMEOUT_MS) {
       }
     }
   }
-  return { root: realRoot, files, tracked: new Set(), fromGit: false };
+  return queue.length ? null : { root: realRoot, files, tracked: new Set(), fromGit: false };
 }
 
 function collectEmitOutputDirs(root, tsconfigRelPaths) {
@@ -704,6 +705,7 @@ export function computeTsInputDigest(cwd, options = {}) {
 
   const timeoutMs = options.timeoutMs ?? DEFAULT_GIT_TIMEOUT_MS;
   const listed = listWorkspaceFilesBounded(cwd, timeoutMs);
+  if (!listed) return { ...empty, missing: 'ts_input_digest_incomplete' };
   const root = canonicalPath(listed.root);
 
   const tsconfigSet = new Set();
@@ -725,6 +727,9 @@ export function computeTsInputDigest(cwd, options = {}) {
 
   const hasTsInputs = tsconfigSet.size > 0 || tsSourceSet.size > 0;
   if (!hasTsInputs && !options.force) return empty;
+  if (tsconfigSet.size + packageJsonSet.size > MAX_TS_INPUT_FILES) {
+    return { ...empty, hasTsInputs, missing: 'ts_input_digest_too_many_files' };
+  }
 
   // Resolve extended tsconfig files (may have arbitrary *.json names inside checkout)
   const extendedSet = new Set();
@@ -763,7 +768,7 @@ export function computeTsInputDigest(cwd, options = {}) {
 
   for (const rel of sorted) {
     const inside = resolveInsideCheckout(root, join(root, rel));
-    if (!inside.ok) continue;
+    if (!inside.ok) return { ...empty, hasTsInputs, missing: 'ts_input_digest_unreadable' };
     let stat;
     try {
       stat = lstatSync(inside.absPath, { throwIfNoEntry: false });
@@ -862,7 +867,7 @@ function parseSafeShellChain(rawCommand) {
       buf += ch;
       continue;
     }
-    if (ch === ';' || ch === '`' || ch === '(' || ch === ')') return null;
+    if (ch === '#' || ch === ';' || ch === '`' || ch === '(' || ch === ')') return null;
     if (ch === '$' && next === '(') return null;
     if (ch === '|' && next === '|') return null; // `||` masks failures
     if (ch === '&' && next === '&') {
@@ -903,13 +908,11 @@ function parseSafeShellChain(rawCommand) {
     const tokens = tokenizeShellSegment(headRaw);
     if (!tokens || tokens.length === 0) return null;
 
-    // Detect `set -o pipefail` / `set -eo pipefail` / `set -euo pipefail`.
-    if (tokens[0] === 'set') {
-      for (let t = 1; t < tokens.length; t += 1) {
-        if (tokens[t] === 'pipefail' && /^-[a-zA-Z]*o$/.test(tokens[t - 1] ?? '')) {
-          hasPipefail = true;
-        }
-      }
+    const head = tokens.find(t => !RE_ENV_ASSIGN.test(t));
+    if (['exit', 'exec', 'return', 'source', '.', 'eval', 'alias', 'trap'].includes(head)) return null;
+    if (head === 'set') {
+      if (tokens.length !== 3 || !/^-[eu]*o$/.test(tokens[1]) || tokens[2] !== 'pipefail' || pipeParts.length !== 1) return null;
+      hasPipefail = true;
     }
 
     parsed.push({
@@ -1077,8 +1080,13 @@ function classifyDirectCommandTokens(tokens, segCwd, repoRoot, rawText, depth = 
 
   const head = rest[0];
   const headBase = basename(head).toLowerCase();
+  if (['npm', 'pnpm', 'yarn', 'npx', 'bun', 'bunx'].includes(headBase) &&
+      rest.some(arg => /^(?:--if-present|--dry-run|--help|-h|--version|--workspaces?|-w|--filter)(?:=|$)/.test(arg))) {
+    return { kind: 'other', raw: rawText };
+  }
 
   if (head === 'cd') {
+    if (rest.length !== 2 || /^[-~$]/.test(rest[1])) return { kind: 'escaped', raw: rawText };
     return { kind: 'cd', targetDir: rest[1] ?? null, raw: rawText };
   }
   if (head === 'set') {
@@ -1173,6 +1181,7 @@ function classifyDirectCommandTokens(tokens, segCwd, repoRoot, rawText, depth = 
     }
 
     if (!scriptName) return { kind: 'other', raw: rawText };
+    if (extraArgs.some(arg => /^(?:--prefix|--cwd|-C)(?:=|$)/.test(arg))) return { kind: 'escaped', raw: rawText };
     const cleanExtra = extraArgs.filter((a) => a !== '--');
     const extraHasNonCheckFlag = cleanExtra.some((a) => RE_TS_NON_CHECK_FLAG.test(a));
 
@@ -1321,15 +1330,18 @@ function matchTsconfigPattern(baseDirRel, pattern, fileRel) {
 }
 
 function collectReferencedTsconfigs(root, tcInfo, out = [], visited = new Set(), depth = 0) {
-  if (!tcInfo || depth > 8 || visited.has(tcInfo.absPath)) return out;
+  if (!tcInfo || depth > 8 || visited.size >= MAX_TS_INPUT_FILES) return null;
+  if (visited.has(tcInfo.absPath)) return out;
   visited.add(tcInfo.absPath);
   out.push(tcInfo);
   for (const refPath of tcInfo.references ?? []) {
-    const absTarget = resolve(tcInfo.dirAbs, refPath);
+    const target = resolveInsideCheckout(root, resolve(tcInfo.dirAbs, refPath));
+    if (!target.ok) return null;
+    const absTarget = target.absPath;
     const stat = lstatSync(absTarget, { throwIfNoEntry: false });
     const tsconfigFile = stat?.isDirectory() ? join(absTarget, 'tsconfig.json') : absTarget;
     const child = loadTsconfigChain(root, tsconfigFile);
-    if (child) collectReferencedTsconfigs(root, child, out, visited, depth + 1);
+    if (!collectReferencedTsconfigs(root, child, out, visited, depth + 1)) return null;
   }
   return out;
 }
@@ -1389,15 +1401,16 @@ function evaluateTsTypecheckCoverage(root, typecheckSegments, changedFiles) {
       const tsconfigAbs = stat?.isDirectory() ? join(inside.absPath, 'tsconfig.json') : inside.absPath;
       const info = loadTsconfigChain(root, tsconfigAbs);
       if (!info) return { covers: false, targetLabel: null };
-      if (seg.buildMode || info.references.length > 0) {
-        collectReferencedTsconfigs(root, info, checkedConfigs);
+      if (seg.buildMode) {
+        if (!collectReferencedTsconfigs(root, info, checkedConfigs)) return { covers: false, targetLabel: null };
       } else {
         checkedConfigs.push(info);
       }
     }
   }
 
-  if (checkedConfigs.length === 0 && explicitFileSet.size === 0) {
+  if (checkedConfigs.some(tc => tc.compilerOptions.noCheck === true) ||
+      (checkedConfigs.length === 0 && explicitFileSet.size === 0)) {
     return { covers: false, targetLabel: null };
   }
 
@@ -1452,8 +1465,8 @@ export function extractTestRunObservation({
     }
   }
 
-  const cleanExit = exitCode === null || exitCode === undefined ? !isError : exitCode === 0;
-  const passed = !isError && cleanExit && !cancelled && !timedOut;
+  if (!Number.isSafeInteger(exitCode) && !isError && !cancelled && !timedOut) return null;
+  const passed = !isError && exitCode === 0 && !cancelled && !timedOut;
   const obs = {
     command: trimmed.slice(0, 4096),
     passed,
@@ -1492,36 +1505,29 @@ function snapshotTsModuleSettings(root, importerDirAbs) {
   const co = tc?.compilerOptions ?? {};
   const norm = (val) => (typeof val === 'string' ? val.trim().toLowerCase() : val ?? null);
   return {
+    importerDir: toPosixRel(root, importerDirAbs),
+    settingsDigest: sha256Prefixed(canonicalJson({
+      compilerOptions: co,
+      include: tc?.include ?? null,
+      exclude: tc?.exclude ?? null,
+      files: tc?.files ?? null,
+      scripts: pkg?.parsed?.scripts ?? null,
+    })),
     pkgRelPath: pkg?.relPath ?? null,
     pkgType: norm(pkg?.parsed?.type),
     tsconfigRelPath: tc?.relPath ?? null,
     module: norm(co.module),
     moduleResolution: norm(co.moduleResolution),
-    allowImportingTsExtensions: Boolean(co.allowImportingTsExtensions),
-    strict: co.strict ?? null,
-    noEmit: co.noEmit ?? null,
-    noCheck: Boolean(co.noCheck),
-    skipLibCheck: co.skipLibCheck ?? null,
-    verbatimModuleSyntax: co.verbatimModuleSyntax ?? null,
   };
 }
 
 function areTsModuleSettingsPreserved(root, baselineSnapshot) {
   if (!baselineSnapshot) return null;
-  const startDir = baselineSnapshot.tsconfigRelPath
-    ? dirname(join(root, baselineSnapshot.tsconfigRelPath))
-    : baselineSnapshot.pkgRelPath
-      ? dirname(join(root, baselineSnapshot.pkgRelPath))
-      : root;
-  const current = snapshotTsModuleSettings(root, startDir);
-  return (
+  const current = snapshotTsModuleSettings(root, join(root, baselineSnapshot.importerDir));
+  return current.pkgRelPath === baselineSnapshot.pkgRelPath &&
     current.pkgType === baselineSnapshot.pkgType &&
-    current.module === baselineSnapshot.module &&
-    current.moduleResolution === baselineSnapshot.moduleResolution &&
-    current.allowImportingTsExtensions === baselineSnapshot.allowImportingTsExtensions &&
-    current.strict === baselineSnapshot.strict &&
-    current.noCheck === baselineSnapshot.noCheck
-  );
+    current.tsconfigRelPath === baselineSnapshot.tsconfigRelPath &&
+    current.settingsDigest === baselineSnapshot.settingsDigest;
 }
 
 function determineNodeEsmProject(settings, fileRelPath) {
@@ -1627,6 +1633,12 @@ function localModuleTargetExists(root, baseDirAbs, specifier, tcInfo) {
   }
 
   for (const cand of probePaths) {
+    if (/\.[mc]?js$/.test(specifier)) {
+      const expected = specifier.endsWith('.mjs') ? ['.mjs', '.mts']
+        : specifier.endsWith('.cjs') ? ['.cjs', '.cts'] : ['.js', '.ts', '.tsx'];
+      if (!expected.includes(posix.extname(cand))) continue;
+      if (cand.startsWith(join(stripped, 'index.'))) continue;
+    }
     const inside = resolveInsideCheckout(root, cand);
     if (!inside.ok) continue;
     const stat = lstatSync(inside.absPath, { throwIfNoEntry: false });
@@ -1637,10 +1649,12 @@ function localModuleTargetExists(root, baseDirAbs, specifier, tcInfo) {
 
 function extractRelativeSpecifiersFromText(text) {
   const specs = [];
-  RE_IMPORT_SPECIFIER.lastIndex = 0;
-  let m;
-  while ((m = RE_IMPORT_SPECIFIER.exec(text)) !== null) {
-    if (m[1]) specs.push(m[1]);
+  // Skip comment bodies and unrelated string literals.
+  const tokens = /\/\/[^\n]*|\/\*[\s\S]*?(?:\*\/|$)|(['"\x60])(?:\\[\s\S]|(?!\1)[^\\])*\1/g;
+  for (const token of text.matchAll(tokens)) {
+    if (!token[1] || !/\b(?:from|import|import\s*\()$/.test(text.slice(0, token.index).trimEnd())) continue;
+    const value = token[0].slice(1, -1);
+    if (/^\.\.?\//.test(value)) specs.push(value);
   }
   return specs;
 }
@@ -1701,6 +1715,7 @@ function captureNodeEsmErrorObservation(root, command, outputExcerpt, effectiveC
       const facts = {
         node_esm: nodeEsm,
         accepts_extensionless_relative_import: acceptsExtensionless,
+        esm_failing_file: fileInside.relPath,
         esm_failing_specifier: failingSpec,
         esm_target_exists: targetExists,
         esm_wrong_extension: wrongExt,
@@ -1753,6 +1768,7 @@ function captureNodeEsmErrorObservation(root, command, outputExcerpt, effectiveC
         node_esm: nodeEsm,
         // Runtime ERR_MODULE_NOT_FOUND in Node ESM proves extensionless relative imports are not accepted.
         accepts_extensionless_relative_import: false,
+        esm_failing_file: trackedImporterRel,
         esm_failing_specifier: relSpec,
         esm_target_exists: targetExists,
         esm_wrong_extension: wrongExt,
@@ -1880,7 +1896,7 @@ export function captureObservationsForEvent({
   extraMissing = null,
   previousTestRuns = null,
   gitTimeoutMs = DEFAULT_GIT_TIMEOUT_MS,
-  tsContext = null,
+  tsContext,
 }) {
   const safeElapsed = Math.max(0, Math.floor(Number.isFinite(elapsedMs) ? elapsedMs : 0));
   const observations = {
@@ -1923,7 +1939,7 @@ export function captureObservationsForEvent({
       timeoutMs: gitTimeoutMs,
       diffReadSha: diffReadSha ?? undefined,
       diffOutput: tool === 'bash' && isGitDiffCommand(command) && !isError && !cancelled && !timedOut &&
-        (exitCode === null || exitCode === 0) ? diffOutput : null,
+        exitCode === 0 ? diffOutput : null,
     });
     if (gitRes.git) {
       gitObs = gitRes.git;
@@ -1937,7 +1953,8 @@ export function captureObservationsForEvent({
   }
 
   const needsTsDigest =
-    Boolean(cwd) &&
+    // The installed controller explicitly opts out with null when no TS rules need observations.
+    Boolean(cwd) && tsContext !== null &&
     (eventType === 'start' ||
       (eventType === 'tool_result' && (['edit', 'write', 'bash'].includes(tool) || Boolean(tsContext?.pendingEsmError))) ||
       (eventType === 'finish' && finishStatus === 'attempt'));
@@ -2016,7 +2033,9 @@ export function captureObservationsForEvent({
         const changedFiles = gitObs
           ? [...(gitObs.changed_files ?? []), ...(gitObs.untracked_files ?? [])]
           : [];
-        const coverage = evaluateTsTypecheckCoverage(repoRoot, cmdAnalysis.tsTypecheckSegments, changedFiles);
+        const coverage = gitObs
+          ? evaluateTsTypecheckCoverage(repoRoot, cmdAnalysis.tsTypecheckSegments, changedFiles)
+          : { covers: false, targetLabel: null };
         typecheckTarget = coverage.targetLabel;
 
         // If a compound chain included a verified `&&` typecheck segment alongside a
@@ -2027,9 +2046,9 @@ export function captureObservationsForEvent({
           ? cmdAnalysis.tsTypecheckSegments[0].raw
           : runCommandForObs;
 
-        const cleanExit = exitCode === null || exitCode === undefined ? !isError : exitCode === 0;
-        const passed = !isError && cleanExit && !cancelled && !timedOut;
-        const startDigest = tsContext?.startDigest ?? (!RE_SHELL_REWRITE.test(command) ? tsDigest : null);
+        const passed = !isError && exitCode === 0 && !cancelled && !timedOut;
+        const startDigest = tsContext?.startDigest;
+        if (!startDigest || !Number.isSafeInteger(exitCode)) missing.push('ts_typecheck_incomplete');
         const endDigest = tsDigest;
         const verified = Boolean(
           passed &&
@@ -2072,6 +2091,10 @@ export function captureObservationsForEvent({
         allowExactCommand: isPendingEsmRerun,
       });
       if (tr) {
+        if (isPendingEsmRerun && (!tsDigest || tsContext.startDigest !== tsDigest)) {
+          tr.passed = false;
+          missing.push('esm_import_unstable_inputs');
+        }
         if (cmdAnalysis?.isTypecheck && !tr.passed) {
           facts.ts_typecheck_verified = false;
           tsContext?.onTsState?.({ type: 'typecheck_failed', digest: tsDigest });

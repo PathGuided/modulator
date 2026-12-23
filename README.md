@@ -71,7 +71,7 @@ For workspace facts at session start, select the initial role with `--modulator-
 
 Use `--modulator-stack typescript-node,elixir` at startup or `/modulator stack typescript-node` in Pi.
 
-- [TypeScript on Node](packs/stack/typescript-node/pack.json) can remind the builder to typecheck after a source or configuration edit and refuse a finish attempt without verified results. **A successful shell command alone leaves verification unknown.** The [detector](src/detectors/stack-typescript.mjs) needs matching input digests and evidence that the compiler covered the changed projects. The [Pi hooks](src/adapters/pi/observations.mjs) currently lack those facts and the import resolution facts needed for the Node ESM recovery rule. The offline demo supplies simulated typecheck evidence.
+- [TypeScript on Node](packs/stack/typescript-node/pack.json) can remind the builder to typecheck after a source or configuration edit and refuse a finish attempt without verified results. The [Pi hooks](src/adapters/pi/observations.mjs) recognize `tsc` and supported package scripts, including checks in `&&` chains. The [detector](src/detectors/stack-typescript.mjs) requires a successful exit, matching input digests and coverage of changed projects. After a Node ESM import error, fix the import without weakening compiler settings and rerun the original command. See the [observation limits](docs/evaluation/typescript-node-stack-eval.md#2-candidate-typescript-on-node-stack-rules).
 - [Elixir](packs/stack/elixir/pack.json) adds Mix and ExUnit guidance and checks for a passing compilation or test run on the current revision after an Elixir edit.
 
 ### Team rules and trust
@@ -186,6 +186,10 @@ To withdraw that approval, run `node src/cli/modulator.mjs trust revoke my-team 
 
 The extension and CLI share a local records directory outside the checkout. Use `records data-flow` to inspect its location and what can reach your provider during inference. **Pruning and export cover all repositories sharing that directory.** For these commands, `--repo` checks the storage location only.
 
+**Raw Pi replay logs are off by default.** Set `PI_MODULATOR_CAPTURE_EVENTS=1` to save v2 events in `<stateDir>/events/<safeSessionId>.events.jsonl`. Setting `PI_MODULATOR_EVENTS_DIR` also enables capture and selects a custom directory. Use a private directory outside the checkout without symlinks (mode `0700` for the directory and `0600` for files on Unix). Capture applies in active and silent modes. Off mode writes no events.
+
+These logs can contain commands, tool inputs, file excerpts, output and credentials. The records export, redaction and pruning commands leave them untouched. Inspect logs before sharing and delete them manually when you finish replaying a session.
+
 Export requires `--opt-in`. To export a single session, replace `session-123` with its ID and choose a new file outside the checkout and the live records directory. Default redaction marks each record with `trace.redacted: true` and `trace.replayable: false`. Inspect the file for sensitive data before sharing it.
 
 ```sh
@@ -234,6 +238,8 @@ node src/cli/modulator.mjs records prune --max-age-days 30 --max-records 5000
 | *(env only)* | `PI_MODULATOR_STATE_DIR` | *(platform state dir)* | Override out-of-repo directory for trust store and records. |
 | *(env only)* | `PI_MODULATOR_TRUST_STORE` | `<stateDir>/trust-store.json` | Override trust store file path. |
 | *(env only)* | `PI_MODULATOR_RECORDS_DIR` | `<stateDir>/records` | Override local intervention records directory (shared by extension and CLI). |
+| *(env only)* | `PI_MODULATOR_CAPTURE_EVENTS=1` | `0` | Save [raw v2 replay logs](#local-storage-and-privacy) under `<stateDir>/events`. |
+| *(env only)* | `PI_MODULATOR_EVENTS_DIR` | *(unset)* | Enable capture in a private directory outside the checkout. |
 | *(env only)* | `MODULATOR_SHADOW=1` | `0` | Record proposed actions without injecting notes or blocking calls (`silent` in v2 / `shadow` in v1). |
 | *(env only)* | `PI_OFFLINE=1` | `0` | Load archived v1 remote profiles only from the local cache. Any supplied digest must still match. |
 
