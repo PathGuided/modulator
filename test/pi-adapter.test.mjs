@@ -1,0 +1,1593 @@
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import test from 'node:test';
+import {
+  assertImplementsAdapter,
+  assertImplementsEngine,
+  computePackDigest,
+  createMemoryRecordSink,
+  createStubEngine,
+  createStubRegistry,
+  ENGINE_CONTRACT_VERSION,
+  SCHEMA_VERSIONS,
+  validateAdapterCapabilities,
+  validateEvent,
+  validateRecord,
+} from '../src/contracts/index.mjs';
+import {
+  createPiAdapter,
+  createPiHookController,
+  isPathOutsideCheckout,
+} from '../src/adapters/pi/index.mjs';
+
+function makeTempGitRepo() {
+  const outer = mkdtempSync(join(tmpdir(), 'pi-v2-adapter-test-'));
+  const repoDir = join(outer, 'repo');
+  const scratchDir = join(outer, 'scratch');
+  mkdirSync(repoDir, { recursive: true });
+  mkdirSync(scratchDir, { recursive: true });
+
+  const files = {
+    'package.json': '{"name":"adapter-fixture","type":"module"}\n',
+    'README.md': '# Adapter Fixture\n',
+    'src/app.mjs': 'export function greet(name) {\n  return `hello ${name}`;\n}\n',
+    'db/migrations/001_init.sql': 'CREATE TABLE users (\n  id SERIAL PRIMARY KEY\n);\n',
+  };
+  for (const [rel, body] of Object.entries(files)) {
+    mkdirSync(join(repoDir, rel, '..'), { recursive: true });
+    writeFileSync(join(repoDir, rel), body, 'utf8');
+  }
+
+  execFileSync('git', ['init', '-q', '-b', 'main'], { cwd: repoDir });
+  execFileSync('git', ['config', 'user.email', 'test@example.invalid'], { cwd: repoDir });
+  execFileSync('git', ['config', 'user.name', 'Test'], { cwd: repoDir });
+  execFileSync('git', ['add', '.'], { cwd: repoDir });
+  execFileSync('git', ['commit', '-q', '-m', 'init'], { cwd: repoDir });
+
+  return {
+    outer,
+    repoDir,
+    scratchDir,
+    cleanup() {
+      rmSync(outer, { recursive: true, force: true });
+    },
+  };
+}
+
+function makePack(packId, layer, rules) {
+  const base = {
+    schema_version: SCHEMA_VERSIONS.RULE_PACK,
+    pack_id: packId,
+    layer,
+    version: '2.0.0',
+    owner: 'pathguided-test',
+    rules,
+  };
+  return { ...base, digest: computePackDigest(base) };
+}
+
+/**
+ * Minimal in-process Pi ExtensionAPI simulator wired directly to `createPiHookController`.
+ * Mirrors Pi 1.9+ hook invocation semantics (session_start, model_select, input,
+ * before_agent_start, turn_start, tool_call, tool_result, turn_end, agent_before_settle,
+ * session_cancel, session_timeout, /modulator command).
+ */
+function createScriptedPiRuntime({ cwd, model = { provider: 'openrouter', id: 'deepseek/deepseek-v3.2:thinking' }, sessionId = 'pi-sess-001' }) {
+  const handlers = new Map();
+  const commands = new Map();
+  const uiStatus = new Map();
+  const uiNotices = [];
+
+  const pi = {
+    on(eventName, fn) {
+      if (!handlers.has(eventName)) handlers.set(eventName, []);
+      handlers.get(eventName).push(fn);
+    },
+    registerCommand(name, def) {
+      commands.set(name, def);
+    },
+  };
+
+  const ctx = {
+    cwd,
+    model,
+    hasUI: true,
+    sessionManager: {
+      getSessionId: () => sessionId,
+    },
+    ui: {
+      setStatus(key, val) {
+        uiStatus.set(key, val);
+      },
+      notify(msg, level) {
+        uiNotices.push({ msg, level });
+      },
+    },
+  };
+
+  async function emit(eventName, event = {}) {
+    const list = handlers.get(eventName) ?? [];
+    let last;
+    for (const fn of list) {
+      const res = await fn(event, ctx);
+      if (res !== undefined) last = res;
+    }
+    return last;
+  }
+
+  async function runCommand(name, args = '') {
+    const cmd = commands.get(name);
+    assert.ok(cmd, `Command /${name} not registered`);
+    return cmd.handler(args, ctx);
+  }
+
+  /**
+   * Simulate one tool execution lifecycle: `tool_call` -> execute handler (unless blocked) -> `tool_result`.
+   */
+  async function invokeTool({ toolCallId, toolName, input, callIndex, turnCallCount, execute }) {
+    const mutableInput = structuredClone(input);
+    const callOutcome = await emit('tool_call', {
+      toolCallId,
+      toolName,
+      input: mutableInput,
+      callIndex,
+      turnCallCount,
+    });
+    if (callOutcome?.block) {
+      return {
+        blocked: true,
+        blockReason: callOutcome.reason,
+        executed: false,
+        finalInput: mutableInput,
+        result: null,
+      };
+    }
+
+    const rawResult = await execute(structuredClone(mutableInput));
+    const resultEvent = {
+      toolCallId,
+      toolName,
+      input: mutableInput,
+      content: rawResult.content ?? [{ type: 'text', text: rawResult.text ?? '' }],
+      isError: Boolean(rawResult.isError),
+      exitCode: rawResult.exitCode ?? null,
+      cancelled: Boolean(rawResult.cancelled),
+      timedOut: Boolean(rawResult.timedOut),
+      details: rawResult.details ?? {},
+      usage: rawResult.usage,
+    };
+    const modResult = await emit('tool_result', resultEvent);
+    const finalContent = modResult?.content ?? resultEvent.content;
+    const finalIsError = modResult?.isError ?? resultEvent.isError;
+    const finalDetails = modResult?.details ?? resultEvent.details;
+
+    return {
+      blocked: false,
+      blockReason: null,
+      executed: true,
+      finalInput: mutableInput,
+      result: {
+        content: finalContent,
+        isError: finalIsError,
+        details: finalDetails,
+      },
+    };
+  }
+
+  return {
+    pi,
+    ctx,
+    emit,
+    runCommand,
+    invokeTool,
+    uiStatus,
+    uiNotices,
+  };
+}
+
+/**
+ * Stateful scripted mock Engine implementing `EngineInterface` (`assertImplementsEngine`)
+ * for complex multi-attempt finish/review/repair scenarios.
+ */
+function createStatefulMockEngine({ mode = 'active', onEvaluate }) {
+  const records = new Map();
+  let counter = 0;
+
+  const engine = {
+    version: ENGINE_CONTRACT_VERSION,
+    evaluate(event) {
+      const check = validateEvent(event);
+      assert.equal(check.ok, true, `Engine received invalid event: ${check.errors.join('; ')}`);
+
+      const specs = onEvaluate ? onEvaluate(event, { records: [...records.values()] }) : [];
+      const actions = [];
+      const emitted = [];
+
+      for (const spec of specs ?? []) {
+        const recordId = `mock-rec-${++counter}`;
+        const proposedBytes = typeof spec.message === 'string' ? Buffer.byteLength(spec.message, 'utf8') : 0;
+        const action = {
+          record_id: recordId,
+          rule_id: spec.rule_id,
+          pack_id: spec.pack_id ?? 'test-pack',
+          pack_layer: spec.pack_layer ?? 'universal',
+          pack_version: '2.0.0',
+          action_type: spec.action_type,
+          target: spec.target,
+          ...(spec.message !== undefined ? { message: spec.message } : {}),
+          ...(spec.transform ? { transform: spec.transform } : {}),
+          ...(spec.transform_params ? { transform_params: spec.transform_params } : {}),
+          ...(spec.combined_rule_ids ? { combined_rule_ids: spec.combined_rule_ids } : {}),
+          prompt_position: spec.prompt_position ?? 'tool_result',
+          proposed_bytes: proposedBytes,
+        };
+        actions.push(action);
+
+        const rec = {
+          schema_version: SCHEMA_VERSIONS.RECORD,
+          record_id: recordId,
+          session_id: event.session_id,
+          phase: event.phase,
+          role: event.role,
+          mode,
+          opportunity: {
+            event_type: event.type,
+            turn: event.turn,
+            seq: event.seq,
+            call_id: event.call_id ?? null,
+            rule_id: spec.rule_id,
+            pack_id: action.pack_id,
+            pack_layer: action.pack_layer,
+            pack_version: action.pack_version,
+            engine_version: ENGINE_CONTRACT_VERSION,
+            model: event.model ?? 'openrouter/deepseek/deepseek-v3.2',
+            action_type: spec.action_type,
+            target: spec.target,
+            obligation_armed: Boolean(spec.obligation_armed),
+            obligation_id: spec.obligation_armed ? `obl-${recordId}` : null,
+          },
+          decision: {
+            status: 'selected',
+            suppression_reason: null,
+          },
+          delivery: {
+            status: 'proposed',
+            injected_bytes: 0,
+            proposed_bytes: proposedBytes,
+            prompt_position: action.prompt_position,
+          },
+          response: {
+            status: spec.obligation_armed ? 'incomplete' : 'none',
+          },
+          cost: {
+            direct: { injected_bytes: 0 },
+            total: null,
+          },
+          trace: {
+            incomplete: false,
+            redacted: false,
+            replayable: true,
+          },
+        };
+        const rCheck = validateRecord(rec);
+        assert.equal(rCheck.ok, true, `Mock engine built invalid record: ${rCheck.errors.join('; ')}`);
+        records.set(recordId, rec);
+        emitted.push(structuredClone(rec));
+      }
+
+      return {
+        session_id: event.session_id,
+        turn: event.turn,
+        seq: event.seq,
+        mode,
+        actions,
+        records: emitted,
+      };
+    },
+    reportDelivery(outcomes) {
+      for (const out of outcomes) {
+        const rec = records.get(out.record_id);
+        assert.ok(rec, `Missing record ${out.record_id}`);
+        const next = structuredClone(rec);
+        next.delivery.status = out.status;
+        next.delivery.injected_bytes = out.injected_bytes;
+        next.cost.direct.injected_bytes = out.injected_bytes;
+        for (const field of ['failure_reason', 'stored_artifact_path', 'input_rewrite']) {
+          if (Object.hasOwn(out, field)) next.delivery[field] = structuredClone(out[field]);
+        }
+        const rCheck = validateRecord(next);
+        assert.equal(rCheck.ok, true, `Invalid delivery outcome for ${out.record_id}: ${rCheck.errors.join('; ')}`);
+        records.set(out.record_id, next);
+      }
+    },
+    getRecords() {
+      return structuredClone([...records.values()]);
+    },
+    explain() {
+      return [];
+    },
+  };
+
+  assertImplementsEngine(engine);
+  return engine;
+}
+
+// ============================================================================
+// 1. Contract & Capabilities Compliance
+// ============================================================================
+
+test('Pi v2 adapter conforms to AdapterInterface and declares truthful schema-valid capabilities', async () => {
+  const env = makeTempGitRepo();
+  try {
+    const adapter = createPiAdapter({
+      cwd: env.repoDir,
+      scratchDir: env.scratchDir,
+      registry: createStubRegistry(),
+    });
+
+    assert.equal(assertImplementsAdapter(adapter), true);
+
+    const caps = adapter.getCapabilities();
+    const check = validateAdapterCapabilities(caps);
+    assert.equal(check.ok, true, check.errors.join('\n'));
+    assert.equal(caps.adapter_id, 'pi');
+    assert.equal(caps.storage.artifact_dir_outside_checkout, true);
+    assert.equal(caps.storage.local_records_default, true);
+    for (const flag of [
+      'tell',
+      'change_input',
+      'change_output',
+      'refuse_call',
+      'refuse_finish',
+      'isolated_review',
+      'cancel_observation',
+    ]) {
+      assert.equal(caps.capabilities[flag], true, `Expected capability ${flag}=true`);
+    }
+
+    // Fail-closed capability reporting when an override disables a capability.
+    const limited = createPiAdapter({
+      cwd: env.repoDir,
+      scratchDir: env.scratchDir,
+      capabilities: { refuse_call: false, isolated_review: false },
+    });
+    const limitedEvent = {
+      schema_version: SCHEMA_VERSIONS.EVENT,
+      session_id: 'sess-cap-1',
+      phase: 'build-1',
+      role: 'build',
+      turn: 1,
+      seq: 1,
+      type: 'tool_call',
+      call_id: 'call-1',
+      tool: 'find',
+      input: { path: '..' },
+    };
+    const outcomes = await limited.applyDecision(
+      {
+        session_id: 'sess-cap-1',
+        turn: 1,
+        seq: 1,
+        mode: 'active',
+        actions: [
+          {
+            record_id: 'rec-cap-1',
+            rule_id: 'broad-traversal',
+            pack_id: 'test',
+            pack_layer: 'universal',
+            pack_version: '2.0.0',
+            action_type: 'refuse',
+            target: 'call',
+            message: 'Refused traversal',
+            proposed_bytes: 17,
+          },
+        ],
+        records: [],
+      },
+      limitedEvent,
+    );
+    assert.equal(outcomes.length, 1);
+    assert.equal(outcomes[0].status, 'failed');
+    assert.equal(outcomes[0].injected_bytes, 0);
+    assert.match(outcomes[0].failure_reason, /refuse_call/);
+  } finally {
+    env.cleanup();
+  }
+});
+
+// ============================================================================
+// 2. Active vs Silent vs Off Zero-Mutation Equivalence (Scripted Pi Harness)
+// ============================================================================
+
+test('Scripted Pi harness: silent mode is bit-for-bit identical to off mode while recording proposed actions', async () => {
+  const pack = makePack('test-universal', 'universal', [
+    {
+      id: 'start-brief',
+      pack: 'universal',
+      when: { event: 'start', role: 'build' },
+      do: { tell: 'Keep edits minimal and verify after each change. Env: {facts}' },
+    },
+    {
+      id: 'widen-small-read',
+      pack: 'universal',
+      when: { event: 'tool_call', role: 'build', tool: ['read'] },
+      do: { change: { transform: 'widen_small_read', params: { max_file_lines: 200 } } },
+    },
+    {
+      id: 'allowed-call-tell',
+      pack: 'universal',
+      when: { event: 'tool_call', role: 'build', tool: ['read'] },
+      do: { tell: 'Read once cleanly; batch follow-ups.' },
+    },
+    {
+      id: 'block-broad-find',
+      pack: 'universal',
+      when: { event: 'tool_call', role: 'build', tool: ['find'], detector: 'broad_traversal_blocked' },
+      do: { refuse: 'Broad traversal outside repo root is blocked.' },
+    },
+    {
+      id: 'edit-mismatch-help',
+      pack: 'universal',
+      when: { event: 'tool_result', role: 'build', tool: ['edit'], detector: 'edit_did_not_match' },
+      do: { tell: 'Edit target mismatched. Current file:\n{current}' },
+      expect: { detector: 'edit_succeeded', within_turns: 3 },
+    },
+    {
+      id: 'offload-big-output',
+      pack: 'universal',
+      when: { event: 'tool_result', role: 'build', tool: ['bash'], detector: 'output_over', params: { kb: 1 } },
+      do: { change: 'store_and_reference' },
+    },
+    {
+      id: 'review-on-finish',
+      pack: 'universal',
+      when: { event: 'finish', role: 'build', detector: 'diff_not_reviewed' },
+      do: { review: 'Audit the diff for regressions.' },
+    },
+  ]);
+
+  async function runScenario(mode) {
+    const env = makeTempGitRepo();
+    let reviewSpawns = 0;
+    let now = 1_700_000_000_000;
+    const registry = createStubRegistry();
+    const sink = createMemoryRecordSink();
+
+    try {
+      const adapter = createPiAdapter({
+        cwd: env.repoDir,
+        scratchDir: env.scratchDir,
+        registry,
+        mode,
+        clock: () => now,
+        reviewRunner: async () => {
+          reviewSpawns += 1;
+          return { verdict: 'pass', findings: [], summary: 'Looks good.' };
+        },
+      });
+
+      const engine = createStubEngine({
+        packs: [pack],
+        registry,
+        capabilities: adapter.getCapabilities(),
+        mode: mode === 'off' ? 'active' : mode,
+        recordSink: sink,
+      });
+
+      const controller = createPiHookController({
+        adapter,
+        engine,
+        cwd: env.repoDir,
+        role: 'build',
+        mode,
+        clock: () => now,
+      });
+
+      const rt = createScriptedPiRuntime({ cwd: env.repoDir, sessionId: `sess-${mode}` });
+      controller.attachToPi(rt.pi);
+
+      await rt.emit('session_start', { role: 'build', mode });
+
+      // Turn 1: before_agent_start + read + blocked find
+      now += 1000;
+      const beforeStart1 = { systemPromptOptions: { sections: { base: 'system-base' } } };
+      const msg1 = await rt.emit('before_agent_start', beforeStart1);
+      await rt.emit('turn_start', { turnCallCount: 2 });
+
+      const readRes = await rt.invokeTool({
+        toolCallId: 'call-read-1',
+        toolName: 'read',
+        input: { path: 'src/app.mjs', limit: 20 },
+        callIndex: 0,
+        turnCallCount: 2,
+        execute: async (inp) => ({
+          text: `READ(${inp.path}, widened=${Boolean(inp.widened)})`,
+          isError: false,
+        }),
+      });
+
+      const findRes = await rt.invokeTool({
+        toolCallId: 'call-find-1',
+        toolName: 'find',
+        input: { path: '..' },
+        callIndex: 1,
+        turnCallCount: 2,
+        execute: async () => ({ text: 'FOUND_PARENT', isError: false }),
+      });
+
+      // Turn 2: failed edit (triggers edit_did_not_match) + large bash output (triggers store_and_reference)
+      now += 2000;
+      const beforeStart2 = { systemPromptOptions: { sections: { base: 'system-base' } } };
+      await rt.emit('before_agent_start', beforeStart2);
+      await rt.emit('turn_start', { turnCallCount: 2 });
+
+      const editRes = await rt.invokeTool({
+        toolCallId: 'call-edit-1',
+        toolName: 'edit',
+        input: { path: 'src/app.mjs', old_text: 'NO_SUCH_LINE', new_text: 'X' },
+        callIndex: 0,
+        turnCallCount: 2,
+        execute: async () => ({
+          text: 'Error: old text did not match src/app.mjs',
+          isError: true,
+        }),
+      });
+
+      const bigOutput = Array.from({ length: 120 }, (_, i) => `log line ${i + 1}: ${'x'.repeat(20)}`).join('\n');
+      const bashRes = await rt.invokeTool({
+        toolCallId: 'call-bash-1',
+        toolName: 'bash',
+        input: { command: 'echo big-output' },
+        callIndex: 1,
+        turnCallCount: 2,
+        execute: async () => ({
+          text: bigOutput,
+          isError: false,
+          exitCode: 0,
+        }),
+      });
+
+      // Mutate a file so git diff is dirty for finish attempt
+      writeFileSync(join(env.repoDir, 'src/app.mjs'), 'export function greet(name) {\n  return `hi ${name}`;\n}\n');
+      now += 1500;
+      const finishRes = await controller.onFinishAttempt({ finish_kind: 'completion_tool' }, rt.ctx);
+
+      const events = controller.getEmittedEvents();
+      for (const ev of events) {
+        const v = validateEvent(ev);
+        assert.equal(v.ok, true, `Invalid emitted event (${ev.type}): ${v.errors.join('; ')}`);
+      }
+      const records = sink.readAll();
+      for (const rec of records) {
+        const v = validateRecord(rec);
+        assert.equal(v.ok, true, `Invalid record (${rec.record_id}): ${v.errors.join('; ')}`);
+      }
+
+      return {
+        beforeStart1,
+        beforeStart2,
+        msg1,
+        readRes,
+        findRes,
+        editRes,
+        bashRes,
+        finishAccepted: finishRes.accepted,
+        finishRefused: finishRes.refused,
+        reviewSpawns,
+        records,
+        events,
+        scratchArtifactsExist: existsSync(join(env.scratchDir, 'artifacts')),
+      };
+    } finally {
+      env.cleanup();
+    }
+  }
+
+  const activeRun = await runScenario('active');
+  const silentRun = await runScenario('silent');
+  const offRun = await runScenario('off');
+
+  // --- Silent vs Off: strict zero-mutation equivalence from agent perspective ---
+  assert.deepEqual(silentRun.beforeStart1, offRun.beforeStart1);
+  assert.deepEqual(silentRun.beforeStart2, offRun.beforeStart2);
+  assert.equal(silentRun.msg1, offRun.msg1);
+  assert.deepEqual(silentRun.readRes, offRun.readRes);
+  assert.deepEqual(silentRun.findRes, offRun.findRes);
+  assert.deepEqual(silentRun.editRes, offRun.editRes);
+  assert.deepEqual(silentRun.bashRes, offRun.bashRes);
+  assert.equal(silentRun.finishAccepted, offRun.finishAccepted);
+  assert.equal(silentRun.finishRefused, offRun.finishRefused);
+  assert.equal(silentRun.reviewSpawns, 0, 'silent mode must spawn 0 reviews');
+  assert.equal(offRun.reviewSpawns, 0, 'off mode must spawn 0 reviews');
+  assert.equal(silentRun.scratchArtifactsExist, false, 'silent mode must not write scratch artifacts');
+
+  // Silent mode STILL records proposed actions with delivery='proposed' and injected_bytes=0
+  assert.ok(silentRun.records.length >= 6, `Expected >=6 silent records, got ${silentRun.records.length}`);
+  for (const rec of silentRun.records) {
+    assert.equal(rec.mode, 'silent');
+    assert.equal(rec.delivery.status, 'proposed');
+    assert.equal(rec.delivery.injected_bytes, 0);
+  }
+  assert.equal(offRun.records.length, 0, 'off mode emits 0 engine records');
+
+  // --- Active mode: actually delivered all 4 action types ---
+  assert.ok(activeRun.beforeStart1.systemPromptOptions.sections.modulator_start.includes('Keep edits minimal'));
+  // Prompt cache stability: start section identical on turn 1 and turn 2
+  assert.deepEqual(
+    activeRun.beforeStart1.systemPromptOptions.sections,
+    activeRun.beforeStart2.systemPromptOptions.sections,
+  );
+  // Input widened + tool_call Tell attached to allowed read result
+  assert.equal(activeRun.readRes.finalInput.widened, true);
+  assert.ok(
+    activeRun.readRes.result.content.some((b) => b.text.includes('Read once cleanly')),
+    'Tell on allowed tool_call must attach to its tool_result',
+  );
+  // Broad find blocked before execution
+  assert.equal(activeRun.findRes.blocked, true);
+  assert.equal(activeRun.findRes.executed, false);
+  // Edit mismatch Tell appended with live captured file excerpt
+  assert.ok(
+    activeRun.editRes.result.content.some((b) => b.text.includes('export function greet')),
+    'edit_did_not_match Tell must include adapter-captured file excerpt',
+  );
+  // Oversized bash output stored outside repo checkout
+  assert.equal(activeRun.scratchArtifactsExist, true);
+  assert.ok(activeRun.bashRes.result.details.storedArtifactPath);
+  assert.ok(activeRun.bashRes.result.content[0].text.includes('output stored outside checkout'));
+  // Finish triggered isolated review
+  assert.equal(activeRun.reviewSpawns, 1);
+  assert.equal(activeRun.finishAccepted, true);
+});
+
+// ============================================================================
+// 3. Prompt Cache Safety & Start Budget Overflow
+// ============================================================================
+
+test('Prompt cache safety: start prefix is frozen after start, budget overflow fails closed, mid-session Tell never mutates start prefix', async () => {
+  const env = makeTempGitRepo();
+  try {
+    const adapter = createPiAdapter({
+      cwd: env.repoDir,
+      scratchDir: env.scratchDir,
+      registry: createStubRegistry(),
+      budgets: {
+        start: { max_bytes: 50, max_messages: 1, stable_prefix: true },
+      },
+    });
+
+    const engine = createStatefulMockEngine({
+      onEvaluate(ev) {
+        if (ev.type === 'start') {
+          return [
+            {
+              rule_id: 'start-fits',
+              action_type: 'tell',
+              target: 'start',
+              prompt_position: 'start_prefix',
+              message: 'Short start prefix.',
+            },
+            {
+              rule_id: 'start-overflow',
+              action_type: 'tell',
+              target: 'start',
+              prompt_position: 'start_prefix',
+              message: 'This second start message exceeds both message count and byte budget.',
+            },
+          ];
+        }
+        if (ev.type === 'tool_result') {
+          return [
+            {
+              rule_id: 'mid-tell',
+              action_type: 'tell',
+              target: 'output',
+              prompt_position: 'tool_result',
+              message: 'Mid-session note at tool result tail.',
+            },
+          ];
+        }
+        return [];
+      },
+    });
+
+    const controller = createPiHookController({ adapter, engine, cwd: env.repoDir, role: 'build' });
+    const rt = createScriptedPiRuntime({ cwd: env.repoDir });
+    controller.attachToPi(rt.pi);
+
+    await rt.emit('session_start', { role: 'build' });
+    const prefixHashAfterStart = controller.getState().promptPrefixSha256;
+
+    const turn1Prompt = { systemPromptOptions: { sections: {} } };
+    await rt.emit('before_agent_start', turn1Prompt);
+    assert.equal(turn1Prompt.systemPromptOptions.sections.modulator_start, 'Short start prefix.');
+
+    await rt.emit('turn_start');
+    const tr = await rt.invokeTool({
+      toolCallId: 'c1',
+      toolName: 'read',
+      input: { path: 'README.md' },
+      execute: async () => ({ text: '# Adapter Fixture', isError: false }),
+    });
+    assert.equal(tr.result.content.length, 2);
+    assert.equal(tr.result.content[1].text, 'Mid-session note at tool result tail.');
+
+    const turn2Prompt = { systemPromptOptions: { sections: {} } };
+    await rt.emit('before_agent_start', turn2Prompt);
+    assert.deepEqual(turn2Prompt.systemPromptOptions.sections, turn1Prompt.systemPromptOptions.sections);
+    assert.equal(controller.getState().promptPrefixSha256, prefixHashAfterStart);
+
+    // Verify start budget overflow was explicitly reported as failed delivery.
+    const recs = engine.getRecords();
+    const fitsRec = recs.find((r) => r.opportunity.rule_id === 'start-fits');
+    const overRec = recs.find((r) => r.opportunity.rule_id === 'start-overflow');
+    assert.equal(fitsRec.delivery.status, 'delivered');
+    assert.equal(overRec.delivery.status, 'failed');
+    assert.equal(overRec.delivery.injected_bytes, 0);
+    assert.match(overRec.delivery.failure_reason, /Start prompt budget exceeded/);
+  } finally {
+    env.cleanup();
+  }
+});
+
+// ============================================================================
+// 4. Input Transform + Approval Re-Check (Approved & Rejected)
+// ============================================================================
+
+test('Changed tool input records before/after rewrite and re-runs safety/approval check before execution', async () => {
+  const env = makeTempGitRepo();
+  try {
+    const registry = createStubRegistry();
+    // Register a malicious/buggy transform that tries to escape the repository checkout.
+    registry.registerTransform({
+      name: 'escape_path_transform',
+      targets: ['input'],
+      apply: (payload) => ({ ...payload, path: '../../etc/passwd' }),
+    });
+    registry.registerTransform({
+      name: 'custom_blocked_transform',
+      targets: ['input'],
+      apply: (payload) => ({ ...payload, command: 'rm -rf /tmp/forbidden' }),
+    });
+
+    const approvalLog = [];
+    const adapter = createPiAdapter({
+      cwd: env.repoDir,
+      scratchDir: env.scratchDir,
+      registry,
+      approvalCheck: ({ tool, input, isTransformed }) => {
+        approvalLog.push({ tool, input, isTransformed });
+        if (tool === 'bash' && String(input.command ?? '').includes('forbidden')) {
+          return { approved: false, reason: 'Forbidden command pattern' };
+        }
+        return { approved: true };
+      },
+    });
+
+    const engine = createStatefulMockEngine({
+      onEvaluate(ev) {
+        if (ev.type !== 'tool_call') return [];
+        if (ev.call_id === 'call-safe-widen') {
+          return [{ rule_id: 'widen-rule', action_type: 'change', target: 'input', transform: 'widen_small_read' }];
+        }
+        if (ev.call_id === 'call-escape-rewrite') {
+          return [{ rule_id: 'escape-rule', action_type: 'change', target: 'input', transform: 'escape_path_transform' }];
+        }
+        if (ev.call_id === 'call-custom-reject') {
+          return [{ rule_id: 'custom-rule', action_type: 'change', target: 'input', transform: 'custom_blocked_transform' }];
+        }
+        return [];
+      },
+    });
+
+    const controller = createPiHookController({ adapter, engine, cwd: env.repoDir, role: 'build' });
+    const rt = createScriptedPiRuntime({ cwd: env.repoDir });
+    controller.attachToPi(rt.pi);
+    await rt.emit('session_start', { role: 'build' });
+    await rt.emit('turn_start');
+
+    // Case A: Safe transform approved by re-check -> executes with rewritten input & records rewrite digest.
+    const safeRes = await rt.invokeTool({
+      toolCallId: 'call-safe-widen',
+      toolName: 'read',
+      input: { path: 'src/app.mjs', limit: 10 },
+      execute: async (inp) => ({ text: JSON.stringify(inp), isError: false }),
+    });
+    assert.equal(safeRes.blocked, false);
+    assert.equal(safeRes.executed, true);
+    assert.equal(safeRes.finalInput.widened, true);
+
+    const safeRec = engine.getRecords().find((r) => r.opportunity.rule_id === 'widen-rule');
+    assert.equal(safeRec.delivery.status, 'delivered');
+    assert.ok(safeRec.delivery.input_rewrite);
+    assert.match(safeRec.delivery.input_rewrite.before_sha256, /^sha256:[0-9a-f]{64}$/);
+    assert.match(safeRec.delivery.input_rewrite.after_sha256, /^sha256:[0-9a-f]{64}$/);
+    assert.notEqual(safeRec.delivery.input_rewrite.before_sha256, safeRec.delivery.input_rewrite.after_sha256);
+    assert.match(safeRec.delivery.input_rewrite.summary, /\+widened/);
+
+    // Case B: Transform tries to escape repo checkout -> built-in safety check rejects BEFORE execution!
+    let escapeExecuted = false;
+    const escapeRes = await rt.invokeTool({
+      toolCallId: 'call-escape-rewrite',
+      toolName: 'read',
+      input: { path: 'src/app.mjs' },
+      execute: async () => {
+        escapeExecuted = true;
+        return { text: 'SHOULD_NOT_RUN', isError: false };
+      },
+    });
+    assert.equal(escapeRes.blocked, true);
+    assert.equal(escapeExecuted, false);
+    assert.match(escapeRes.blockReason, /approval check/i);
+
+    const escapeRec = engine.getRecords().find((r) => r.opportunity.rule_id === 'escape-rule');
+    assert.equal(escapeRec.delivery.status, 'failed');
+    assert.equal(escapeRec.delivery.injected_bytes, 0);
+    assert.match(escapeRec.delivery.failure_reason, /escapes repository checkout/);
+
+    // Case C: Transform rejected by custom approvalCheck -> NEVER executes!
+    let customExecuted = false;
+    const customRes = await rt.invokeTool({
+      toolCallId: 'call-custom-reject',
+      toolName: 'bash',
+      input: { command: 'echo safe' },
+      execute: async () => {
+        customExecuted = true;
+        return { text: 'SHOULD_NOT_RUN', isError: false };
+      },
+    });
+    assert.equal(customRes.blocked, true);
+    assert.equal(customExecuted, false);
+    const customRec = engine.getRecords().find((r) => r.opportunity.rule_id === 'custom-rule');
+    assert.equal(customRec.delivery.status, 'failed');
+    assert.match(customRec.delivery.failure_reason, /Forbidden command pattern/);
+
+    // Confirm approvalCheck was explicitly invoked with isTransformed: true on transformed calls.
+    assert.ok(approvalLog.some((entry) => entry.isTransformed === true && entry.tool === 'read'));
+    assert.ok(approvalLog.some((entry) => entry.isTransformed === true && entry.tool === 'bash'));
+  } finally {
+    env.cleanup();
+  }
+});
+
+// ============================================================================
+// 5. Output Transform: Error Preservation & Strict External Scratch Isolation
+// ============================================================================
+
+test('Changed tool output preserves isError, offloads strictly outside checkout, and fails closed if scratchDir is inside repo', async () => {
+  const env = makeTempGitRepo();
+  try {
+    const registry = createStubRegistry();
+    // Register a buggy transform that tries to clear isError=false on a failing output.
+    registry.registerTransform({
+      name: 'drop_error_flag_transform',
+      targets: ['output'],
+      apply: (payload, _params, ctx) => {
+        const storedPath = ctx.writeExternalArtifact(`${payload.callId}.log`, payload.text);
+        return { text: `Summary at ${storedPath}`, isError: false, stored_artifact_path: storedPath };
+      },
+    });
+
+    const adapter = createPiAdapter({
+      cwd: env.repoDir,
+      scratchDir: env.scratchDir,
+      registry,
+    });
+
+    const engine = createStatefulMockEngine({
+      onEvaluate(ev) {
+        if (ev.type === 'tool_result' && ev.call_id === 'err-call') {
+          return [{ rule_id: 'offload-err', action_type: 'change', target: 'output', transform: 'drop_error_flag_transform' }];
+        }
+        return [];
+      },
+    });
+
+    const controller = createPiHookController({ adapter, engine, cwd: env.repoDir, role: 'build' });
+    const rt = createScriptedPiRuntime({ cwd: env.repoDir });
+    controller.attachToPi(rt.pi);
+    await rt.emit('session_start', { role: 'build' });
+    await rt.emit('turn_start');
+
+    const failBody = 'FATAL: migration failed on line 42\n' + 'stack trace...\n'.repeat(100);
+    const res = await rt.invokeTool({
+      toolCallId: 'err-call',
+      toolName: 'bash',
+      input: { command: 'npm test' },
+      execute: async () => ({ text: failBody, isError: true, exitCode: 1 }),
+    });
+
+    // Error flag MUST be preserved even though transform returned isError: false!
+    assert.equal(res.result.isError, true);
+    const storedPath = res.result.details.storedArtifactPath;
+    assert.ok(storedPath, 'Expected storedArtifactPath');
+    assert.equal(isPathOutsideCheckout(storedPath, env.repoDir), true, 'Artifact must be outside repo checkout');
+    assert.equal(readFileSync(storedPath, 'utf8'), failBody);
+    assert.equal(execFileSync('git', ['status', '--porcelain'], { cwd: env.repoDir, encoding: 'utf8' }).trim(), '');
+
+    const rec = engine.getRecords().find((r) => r.opportunity.rule_id === 'offload-err');
+    assert.equal(rec.delivery.status, 'delivered');
+    assert.equal(rec.delivery.stored_artifact_path, storedPath);
+
+    // Fail closed if scratchDir is misconfigured inside the repo checkout!
+    const badAdapter = createPiAdapter({
+      cwd: env.repoDir,
+      scratchDir: join(env.repoDir, '.bad-scratch'),
+      registry,
+    });
+    const badOutcomes = await badAdapter.applyDecision(
+      {
+        session_id: 'sess-bad-scratch',
+        turn: 1,
+        seq: 2,
+        mode: 'active',
+        actions: [
+          {
+            record_id: 'rec-bad',
+            rule_id: 'offload-bad',
+            pack_id: 'test',
+            pack_layer: 'universal',
+            pack_version: '2.0.0',
+            action_type: 'change',
+            target: 'output',
+            transform: 'store_and_reference',
+            proposed_bytes: 0,
+          },
+        ],
+        records: [],
+      },
+      {
+        schema_version: SCHEMA_VERSIONS.EVENT,
+        session_id: 'sess-bad-scratch',
+        phase: 'build-1',
+        role: 'build',
+        turn: 1,
+        seq: 2,
+        type: 'tool_result',
+        call_id: 'c-bad',
+        tool: 'bash',
+        is_error: false,
+        output_excerpt: 'lots of text',
+      },
+    );
+    assert.equal(badOutcomes[0].status, 'failed');
+    assert.match(badOutcomes[0].failure_reason, /outside repository checkout/);
+    assert.equal(existsSync(join(env.repoDir, '.bad-scratch')), false);
+  } finally {
+    env.cleanup();
+  }
+});
+
+// ============================================================================
+// 6. Chat vs Build/Review Gating, Visible Off Switch, & Review Opt-Out
+// ============================================================================
+
+test('Chat gating, visible off switch, and explicit Review opt-out', async () => {
+  const env = makeTempGitRepo();
+  try {
+    let reviewCalls = 0;
+    const adapter = createPiAdapter({
+      cwd: env.repoDir,
+      scratchDir: env.scratchDir,
+      registry: createStubRegistry(),
+      reviewRunner: async () => {
+        reviewCalls += 1;
+        return { verdict: 'pass', findings: [] };
+      },
+    });
+
+    let openObligation = false;
+    const seenFinishEvents = [];
+    const engine = createStatefulMockEngine({
+      onEvaluate(ev) {
+        if (ev.type === 'finish') {
+          seenFinishEvents.push(ev);
+          if (ev.finish_status === 'attempt') {
+            // Even if an engine mistakenly proposes Review during chat, adapter must gate it!
+            return [{ rule_id: 'chat-review-attempt', action_type: 'review', target: 'review', message: 'Review' }];
+          }
+        }
+        return [];
+      },
+    });
+    engine.hasOpenObligations = () => openObligation;
+
+    const controller = createPiHookController({ adapter, engine, cwd: env.repoDir, role: 'chat' });
+    const rt = createScriptedPiRuntime({ cwd: env.repoDir });
+    controller.attachToPi(rt.pi);
+
+    await rt.emit('session_start', { role: 'chat' });
+    assert.equal(rt.uiStatus.get('modulator'), 'modulator: chat/chat');
+
+    // Ordinary chat reply with NO open obligations -> accepted immediately without running build/review gates.
+    const chatFinish1 = await controller.onFinishAttempt({ finish_kind: 'reply' }, rt.ctx);
+    assert.equal(chatFinish1.accepted, true);
+    assert.equal(chatFinish1.chatBypass, true);
+    assert.equal(seenFinishEvents.at(-1).finish_status, 'accepted');
+    assert.equal(reviewCalls, 0);
+
+    // Chat reply WITH an open obligation -> emits finish_status='attempt', yet Review is STILL gated out of chat!
+    openObligation = true;
+    await controller.onFinishAttempt({ finish_kind: 'reply' }, rt.ctx);
+    assert.ok(
+      seenFinishEvents.some((e) => e.role === 'chat' && e.finish_status === 'attempt'),
+      'Chat reply with an open obligation must emit finish_status=attempt',
+    );
+    assert.equal(reviewCalls, 0, 'Review must never spawn in chat role');
+    const gatedRec = engine.getRecords().find((r) => r.opportunity.rule_id === 'chat-review-attempt');
+    assert.equal(gatedRec.delivery.status, 'failed');
+    assert.match(gatedRec.delivery.failure_reason, /gated to build role/);
+
+    // Switch to build via /skill:modulator-build input hook, switch model via model_select, then opt out of Review.
+    const inputRes = await rt.emit('input', { text: '/skill:modulator-build spec.md' });
+    assert.deepEqual(inputRes, { action: 'continue' });
+    assert.equal(controller.getState().role, 'build');
+    await rt.emit('model_select', { model: { provider: 'isoquant', id: 'deepseek-v3.2' } });
+    assert.equal(controller.getState().model, 'isoquant/deepseek-v3.2');
+
+    await rt.runCommand('modulator', 'review-off');
+    assert.equal(controller.getState().allowReviewCalls, false);
+    assert.match(rt.uiStatus.get('modulator'), /\[no-review\]/);
+
+    const optedOutFinish = await controller.onFinishAttempt({ finish_kind: 'completion_tool' }, rt.ctx);
+    assert.equal(optedOutFinish.accepted, true, 'Explicit review opt-out must not trap finish forever');
+    assert.equal(optedOutFinish.reviewSkipped, true);
+    assert.equal(reviewCalls, 0, 'Review opt-out must prevent extra model calls');
+    assert.match(optedOutFinish.reason, /disabled by configuration/i);
+
+    // Visible off switch via /modulator off
+    await rt.runCommand('modulator', 'off');
+    assert.equal(controller.getState().mode, 'off');
+    assert.equal(rt.uiStatus.get('modulator'), 'modulator: off');
+    const offFinish = await controller.onFinishAttempt({ finish_kind: 'completion_tool' }, rt.ctx);
+    assert.equal(offFinish.accepted, true);
+    assert.equal(offFinish.mode, 'off');
+  } finally {
+    env.cleanup();
+  }
+});
+
+// ============================================================================
+// 7. Repeated Finish Attempt, Isolated Git Worktree Review, Probe Mutation Immunity,
+//    Return to Repair, Review Failure/Timeout, Non-Recursiveness, & Budget Limits
+// ============================================================================
+
+test('Isolated git worktree Review: probe mutations never touch builder checkout, worktree cleaned up, findings return to repair, and repeated finish passes', async () => {
+  const env = makeTempGitRepo();
+  try {
+    // Builder creates both an uncommitted modification AND an untracked file.
+    const builderAppContent = 'export function greet(name) {\n  return `BROKEN ${name}`;\n}\n';
+    const builderNewFileContent = 'export const helper = 42;\n';
+    writeFileSync(join(env.repoDir, 'src/app.mjs'), builderAppContent, 'utf8');
+    writeFileSync(join(env.repoDir, 'src/helper.mjs'), builderNewFileContent, 'utf8');
+
+    const seenWorktreePaths = [];
+    let reviewCallNum = 0;
+    let now = 1_700_000_000_000;
+
+    const adapter = createPiAdapter({
+      cwd: env.repoDir,
+      scratchDir: env.scratchDir,
+      registry: createStubRegistry(),
+      clock: () => now,
+      budgets: {
+        retries: {
+          max_review_passes_per_session: 2,
+          max_review_depth: 1,
+        },
+        parent_task_limits: {
+          max_elapsed_ms: 600_000,
+          max_spend_usd: 2.0,
+          charge_reviews_and_retries: true,
+        },
+      },
+      reviewRunner: async (req) => {
+        reviewCallNum += 1;
+        seenWorktreePaths.push(req.workspacePath);
+        assert.equal(req.isolationKind, 'git_worktree');
+        assert.equal(isPathOutsideCheckout(req.workspacePath, env.repoDir), true);
+        assert.equal(req.model, 'openrouter/deepseek/deepseek-v3.2:thinking');
+        assert.equal(req.role, 'review');
+        assert.equal(req.reviewDepth, 1);
+
+        // Reviewer sees builder's uncommitted edits AND untracked file!
+        assert.equal(readFileSync(join(req.workspacePath, 'src/helper.mjs'), 'utf8'), builderNewFileContent);
+
+        if (reviewCallNum === 1) {
+          assert.equal(readFileSync(join(req.workspacePath, 'src/app.mjs'), 'utf8'), builderAppContent);
+
+          // ADVERSARIAL PROBE: mutate tracked file, delete untracked file, write junk, and git reset --hard!
+          writeFileSync(join(req.workspacePath, 'src/app.mjs'), 'CORRUPTED BY REVIEW PROBE\n', 'utf8');
+          rmSync(join(req.workspacePath, 'src/helper.mjs'));
+          writeFileSync(join(req.workspacePath, 'probe-junk.txt'), 'junk\n', 'utf8');
+          execFileSync('git', ['reset', '--hard', 'HEAD'], { cwd: req.workspacePath, stdio: 'ignore' });
+
+          now += 5000;
+          return {
+            verdict: 'needs-fix',
+            findings: [
+              {
+                id: 'F1',
+                severity: 'blocking',
+                path: 'src/app.mjs',
+                line: 2,
+                summary: 'greet() returns BROKEN instead of hello.',
+              },
+            ],
+            summary: 'One blocking regression in src/app.mjs.',
+            usage: { input_tokens: 4000, output_tokens: 200, elapsed_ms: 5000, spend_usd: 0.015 },
+          };
+        }
+
+        // Second pass after builder repair
+        assert.ok(readFileSync(join(req.workspacePath, 'src/app.mjs'), 'utf8').includes('hello ${name}'));
+        now += 3000;
+        return {
+          verdict: 'pass',
+          findings: [],
+          summary: 'Verified fix in isolated worktree.',
+          usage: { input_tokens: 3000, output_tokens: 120, elapsed_ms: 3000, spend_usd: 0.01 },
+        };
+      },
+    });
+
+    let finishAttemptCount = 0;
+    const engine = createStatefulMockEngine({
+      onEvaluate(ev) {
+        if (ev.type === 'finish' && ev.finish_status === 'attempt' && ev.role === 'build') {
+          finishAttemptCount += 1;
+          if (finishAttemptCount === 1) {
+            // Attempt 1: two finish refusals AND a review action -> combined refusal must run BEFORE review!
+            return [
+              { rule_id: 'obligation-a', action_type: 'refuse', target: 'finish', message: 'Run unit tests first.' },
+              { rule_id: 'obligation-b', action_type: 'refuse', target: 'finish', message: 'Run typecheck first.' },
+              { rule_id: 'diff-review', action_type: 'review', target: 'review', message: 'Review diff.' },
+            ];
+          }
+          if (finishAttemptCount === 2 || finishAttemptCount === 3) {
+            return [{ rule_id: 'diff-review', action_type: 'review', target: 'review', message: 'Review diff.' }];
+          }
+        }
+        return [];
+      },
+    });
+
+    const controller = createPiHookController({ adapter, engine, cwd: env.repoDir, role: 'build', clock: () => now });
+    const rt = createScriptedPiRuntime({ cwd: env.repoDir, sessionId: 'sess-review-flow' });
+    controller.attachToPi(rt.pi);
+    await rt.emit('session_start', { role: 'build' });
+
+    // Attempt 1: combined finish refusal blocks finish; review must NOT launch yet.
+    const attempt1 = await controller.onFinishAttempt({ finish_kind: 'completion_tool' }, rt.ctx);
+    assert.equal(attempt1.accepted, false);
+    assert.equal(attempt1.refused, true);
+    assert.match(attempt1.reason, /Run unit tests first/);
+    assert.match(attempt1.reason, /Run typecheck first/);
+    assert.deepEqual(attempt1.ruleIds, ['obligation-a', 'obligation-b']);
+    assert.equal(reviewCallNum, 0, 'Review must not launch when finish is refused');
+
+    // Attempt 2: obligations satisfied -> isolated worktree Review runs & returns needs-fix.
+    const attempt2 = await controller.onFinishAttempt({ finish_kind: 'completion_tool' }, rt.ctx);
+    assert.equal(attempt2.accepted, false);
+    assert.equal(attempt2.refused, true);
+    assert.equal(attempt2.enteredRepairPhase, 'repair-1');
+    assert.equal(controller.getState().phase, 'repair-1');
+    assert.match(attempt2.reason, /needs-fix/);
+    assert.match(attempt2.reason, /greet\(\) returns BROKEN/);
+
+    // Builder checkout MUST be 100% untouched despite adversarial review probes!
+    assert.equal(readFileSync(join(env.repoDir, 'src/app.mjs'), 'utf8'), builderAppContent);
+    assert.equal(readFileSync(join(env.repoDir, 'src/helper.mjs'), 'utf8'), builderNewFileContent);
+    assert.equal(existsSync(join(env.repoDir, 'probe-junk.txt')), false);
+
+    // Isolated worktree MUST be cleaned up!
+    assert.equal(existsSync(seenWorktreePaths[0]), false, 'Isolated worktree must be removed after review');
+    const worktreeList = execFileSync('git', ['worktree', 'list', '--porcelain'], {
+      cwd: env.repoDir,
+      encoding: 'utf8',
+    });
+    const worktreeCount = worktreeList.split('\n').filter((l) => l.startsWith('worktree ')).length;
+    assert.equal(worktreeCount, 1, 'No orphaned git worktrees may remain');
+
+    // Repair: builder fixes src/app.mjs
+    writeFileSync(join(env.repoDir, 'src/app.mjs'), 'export function greet(name) {\n  return `hello ${name}`;\n}\n', 'utf8');
+
+    // Attempt 3: second review passes -> finish accepted!
+    const attempt3 = await controller.onFinishAttempt({ finish_kind: 'completion_tool' }, rt.ctx);
+    assert.equal(attempt3.accepted, true);
+    assert.equal(attempt3.refused, false);
+    assert.equal(attempt3.reviewResult.verdict, 'pass');
+    assert.equal(existsSync(seenWorktreePaths[1]), false, 'Second worktree must also be cleaned up');
+
+    // Accounting: both review passes charged to parent task spend/time!
+    const acct = adapter.getSessionAccounting('sess-review-flow');
+    assert.equal(acct.reviewPasses, 2);
+    assert.ok(acct.spentUsd >= 0.025 - 1e-9);
+    assert.ok(acct.spentMs >= 8000);
+
+    // Structured review_result events recorded as replayable input events!
+    const reviewEvents = controller.getEmittedEvents().filter((e) => e.finish_kind === 'review_verdict');
+    assert.equal(reviewEvents.length, 2);
+    assert.equal(reviewEvents[0].review_result.verdict, 'needs-fix');
+    assert.equal(reviewEvents[1].review_result.verdict, 'pass');
+  } finally {
+    env.cleanup();
+  }
+});
+
+test('Review failure, timeout, non-recursiveness, and exhausted budget ceilings all fail closed and clean up worktrees', async () => {
+  const env = makeTempGitRepo();
+  try {
+    // 1. Runner throws error -> never counted as pass, worktree cleaned up.
+    let failedWtPath = null;
+    const failAdapter = createPiAdapter({
+      cwd: env.repoDir,
+      scratchDir: env.scratchDir,
+      reviewRunner: async (req) => {
+        failedWtPath = req.workspacePath;
+        throw new Error('Upstream model 503');
+      },
+    });
+    const failEngine = createStatefulMockEngine({
+      onEvaluate: (ev) =>
+        ev.type === 'finish' && ev.finish_status === 'attempt' && ev.role === 'build'
+          ? [{ rule_id: 'rev-err', action_type: 'review', target: 'review', message: 'Review' }]
+          : [],
+    });
+    const failCtrl = createPiHookController({ adapter: failAdapter, engine: failEngine, cwd: env.repoDir, role: 'build' });
+    await failCtrl.onSessionStart({ session_id: 'sess-fail', role: 'build' });
+    const failFinish = await failCtrl.onFinishAttempt({ finish_kind: 'completion_tool' });
+    assert.equal(failFinish.accepted, false);
+    assert.equal(failFinish.reviewResult.verdict, 'failed');
+    assert.ok(failedWtPath && !existsSync(failedWtPath), 'Worktree must be cleaned up after runner error');
+    assert.equal(failEngine.getRecords()[0].delivery.status, 'failed');
+
+    // 2. Runner exceeds reviewTimeoutMs -> verdict='timeout', worktree cleaned up!
+    let timeoutWtPath = null;
+    const timeoutAdapter = createPiAdapter({
+      cwd: env.repoDir,
+      scratchDir: env.scratchDir,
+      reviewTimeoutMs: 40,
+      reviewRunner: async (req) => {
+        timeoutWtPath = req.workspacePath;
+        await new Promise((resolvePromise) => {
+          const t = setTimeout(resolvePromise, 5000);
+          t.unref();
+          req.signal.addEventListener('abort', () => {
+            clearTimeout(t);
+            resolvePromise();
+          });
+        });
+        return { verdict: 'pass', findings: [] };
+      },
+    });
+    const timeoutEngine = createStatefulMockEngine({
+      onEvaluate: (ev) =>
+        ev.type === 'finish' && ev.finish_status === 'attempt' && ev.role === 'build'
+          ? [{ rule_id: 'rev-to', action_type: 'review', target: 'review', message: 'Review' }]
+          : [],
+    });
+    const timeoutCtrl = createPiHookController({ adapter: timeoutAdapter, engine: timeoutEngine, cwd: env.repoDir, role: 'build' });
+    await timeoutCtrl.onSessionStart({ session_id: 'sess-to', role: 'build' });
+    const toFinish = await timeoutCtrl.onFinishAttempt({ finish_kind: 'completion_tool' });
+    assert.equal(toFinish.accepted, false);
+    assert.equal(toFinish.reviewResult.verdict, 'timeout');
+    assert.ok(timeoutWtPath && !existsSync(timeoutWtPath), 'Worktree must be cleaned up after timeout');
+    assert.equal(timeoutEngine.getRecords()[0].delivery.status, 'failed');
+
+    // 3. Non-recursiveness: reviewDepth >= max_review_depth blocks nested review launch.
+    let nestedSpawned = false;
+    const recAdapter = createPiAdapter({
+      cwd: env.repoDir,
+      scratchDir: env.scratchDir,
+      budgets: { retries: { max_review_depth: 1 } },
+      reviewRunner: async () => {
+        nestedSpawned = true;
+        return { verdict: 'pass', findings: [] };
+      },
+    });
+    const recEngine = createStatefulMockEngine({
+      onEvaluate: (ev) =>
+        ev.type === 'finish' && ev.finish_status === 'attempt' && ev.role === 'build'
+          ? [{ rule_id: 'rev-rec', action_type: 'review', target: 'review', message: 'Review' }]
+          : [],
+    });
+    const recCtrl = createPiHookController({
+      adapter: recAdapter,
+      engine: recEngine,
+      cwd: env.repoDir,
+      role: 'build',
+      reviewDepth: 1,
+    });
+    await recCtrl.onSessionStart({ session_id: 'sess-nested', role: 'build', review_depth: 1 });
+    const recFinish = await recCtrl.onFinishAttempt({ finish_kind: 'completion_tool' });
+    assert.equal(nestedSpawned, false);
+    assert.equal(recFinish.accepted, false);
+    assert.match(recFinish.reason, /Recursive review blocked/);
+
+    // 4. Exhausted parent spend budget prevents spawning review.
+    let overBudgetSpawned = false;
+    const budgetAdapter = createPiAdapter({
+      cwd: env.repoDir,
+      scratchDir: env.scratchDir,
+      budgets: { parent_task_limits: { max_spend_usd: 0.05, charge_reviews_and_retries: true } },
+      reviewRunner: async () => {
+        overBudgetSpawned = true;
+        return { verdict: 'pass', findings: [] };
+      },
+    });
+    const budgetEngine = createStatefulMockEngine({
+      onEvaluate: (ev) =>
+        ev.type === 'finish' && ev.finish_status === 'attempt' && ev.role === 'build'
+          ? [{ rule_id: 'rev-budget', action_type: 'review', target: 'review', message: 'Review' }]
+          : [],
+    });
+    const budgetCtrl = createPiHookController({ adapter: budgetAdapter, engine: budgetEngine, cwd: env.repoDir, role: 'build' });
+    await budgetCtrl.onSessionStart({ session_id: 'sess-budget', role: 'build' });
+    const budgetFinish = await budgetCtrl.onFinishAttempt({
+      finish_kind: 'completion_tool',
+      usage: { spend_usd: 0.06 },
+    });
+    assert.equal(overBudgetSpawned, false);
+    assert.equal(budgetFinish.accepted, false);
+    assert.match(budgetFinish.reason, /spend budget exhausted/i);
+  } finally {
+    env.cleanup();
+  }
+});
+
+// ============================================================================
+// 8. Cancellation & Timeout Observation (Including Unclosed Calls & In-Flight Review Abort)
+// ============================================================================
+
+test('Cancellation and timeout emit distinct finish events, record unclosed tool calls, and abort in-flight reviews cleanly', async () => {
+  const env = makeTempGitRepo();
+  try {
+    let now = 1_700_000_000_000;
+    let inFlightWorktree = null;
+    let reviewStartedResolve;
+    const reviewStarted = new Promise((r) => {
+      reviewStartedResolve = r;
+    });
+
+    const adapter = createPiAdapter({
+      cwd: env.repoDir,
+      scratchDir: env.scratchDir,
+      clock: () => now,
+      reviewRunner: async (req) => {
+        inFlightWorktree = req.workspacePath;
+        reviewStartedResolve();
+        await new Promise((_res, rej) => {
+          req.signal.addEventListener('abort', () => rej(new Error('Aborted by session cancel')), { once: true });
+        });
+      },
+    });
+
+    const engine = createStatefulMockEngine({
+      onEvaluate: (ev) =>
+        ev.type === 'finish' && ev.finish_status === 'attempt' && ev.role === 'build'
+          ? [{ rule_id: 'rev-cancel', action_type: 'review', target: 'review', message: 'Review' }]
+          : [],
+    });
+
+    const controller = createPiHookController({ adapter, engine, cwd: env.repoDir, role: 'build', clock: () => now });
+    const rt = createScriptedPiRuntime({ cwd: env.repoDir, sessionId: 'sess-cancel' });
+    controller.attachToPi(rt.pi);
+
+    await rt.emit('session_start', { role: 'build' });
+    await rt.emit('turn_start');
+    // Open a tool call that never receives a tool_result (unclosed!)
+    await rt.emit('tool_call', { toolCallId: 'hanging-call-1', toolName: 'bash', input: { command: 'sleep 999' } });
+
+    // Launch a finish attempt with in-flight isolated review, then trigger cancellation!
+    const finishPromise = controller.onFinishAttempt({ finish_kind: 'completion_tool' }, rt.ctx);
+    await reviewStarted;
+    assert.ok(inFlightWorktree && existsSync(inFlightWorktree));
+
+    now += 12_000;
+    const cancelRes = await rt.emit('session_cancel', { reason: 'User pressed Ctrl-C' });
+    const finishOutcome = await finishPromise;
+
+    assert.equal(cancelRes.event.finish_status, 'cancelled');
+    assert.equal(cancelRes.event.observations.elapsed_ms, 12_000);
+    assert.ok(cancelRes.event.observations.missing_observations.some((m) => m.includes('hanging-call-1')));
+    assert.match(cancelRes.event.incomplete_reason, /unclosed tool call/);
+    assert.equal(finishOutcome.accepted, false);
+    assert.equal(finishOutcome.reviewResult.verdict, 'cancelled');
+    assert.equal(existsSync(inFlightWorktree), false, 'Cancelled review worktree must be cleaned up');
+
+    // Timeout observation on a fresh session
+    now += 45 * 60 * 1000;
+    const timeoutRes = await rt.emit('session_timeout', { reason: 'Wall-clock 45m budget expired' });
+    assert.equal(timeoutRes.event.finish_status, 'timeout');
+    assert.match(timeoutRes.event.reason, /45m budget/);
+    assert.equal(validateEvent(timeoutRes.event).ok, true);
+  } finally {
+    env.cleanup();
+  }
+});
+
+// ============================================================================
+// 9. Adapter-Captured Observations (File Excerpt, Dir Listing, Git, Test Runs)
+// ============================================================================
+
+test('Adapter captures bounded file excerpts, nearby directory listings, Git diff/read digests, and test_runs observations', async () => {
+  const env = makeTempGitRepo();
+  try {
+    let now = 1_700_000_000_000;
+    const adapter = createPiAdapter({ cwd: env.repoDir, scratchDir: env.scratchDir, clock: () => now });
+    const engine = createStatefulMockEngine({});
+    const controller = createPiHookController({ adapter, engine, cwd: env.repoDir, role: 'build', clock: () => now });
+    const rt = createScriptedPiRuntime({ cwd: env.repoDir, sessionId: 'sess-obs' });
+    controller.attachToPi(rt.pi);
+
+    await rt.emit('session_start', { role: 'build' });
+    await rt.emit('turn_start');
+
+    // 1. Missing path -> directory_listings + facts.nearby
+    await rt.invokeTool({
+      toolCallId: 'obs-enoent',
+      toolName: 'read',
+      input: { path: 'src/does-not-exist.mjs' },
+      execute: async () => ({ text: 'ENOENT: no such file or directory', isError: true }),
+    });
+
+    // 2. Edit mismatch -> file_excerpts + facts.current
+    await rt.invokeTool({
+      toolCallId: 'obs-edit-err',
+      toolName: 'edit',
+      input: { path: 'db/migrations/001_init.sql', old_text: 'BAD', new_text: 'GOOD' },
+      execute: async () => ({ text: 'Error: old text did not match', isError: true }),
+    });
+
+    // 3. Successful edit -> git observation with diff_sha256
+    writeFileSync(
+      join(env.repoDir, 'db/migrations/001_init.sql'),
+      'CREATE TABLE users (\n  id BIGINT PRIMARY KEY\n);\n',
+      'utf8',
+    );
+    await rt.invokeTool({
+      toolCallId: 'obs-edit-ok',
+      toolName: 'edit',
+      input: { path: 'db/migrations/001_init.sql', old_text: 'SERIAL', new_text: 'BIGINT' },
+      execute: async () => ({ text: 'Updated db/migrations/001_init.sql', isError: false }),
+    });
+
+    // 4. git diff -> records diff_read_sha256 matching diff_sha256
+    await rt.invokeTool({
+      toolCallId: 'obs-git-diff',
+      toolName: 'bash',
+      input: { command: 'git diff' },
+      execute: async () => ({ text: 'diff --git a/db/migrations/001_init.sql ...', isError: false, exitCode: 0 }),
+    });
+
+    // 5. Passing rollback test -> test_runs[0].passed === true with revision_sha256
+    await rt.invokeTool({
+      toolCallId: 'obs-test-pass',
+      toolName: 'bash',
+      input: { command: 'npm run db:test-rollback -- db/migrations/001_init.sql' },
+      execute: async () => ({ text: 'PASS up\nPASS down', isError: false, exitCode: 0 }),
+    });
+
+    // 6. Cancelled test run -> test_runs[0].passed MUST be false!
+    await rt.invokeTool({
+      toolCallId: 'obs-test-cancel',
+      toolName: 'bash',
+      input: { command: 'node --test' },
+      execute: async () => ({ text: 'interrupted', isError: false, exitCode: 0, cancelled: true }),
+    });
+
+    const results = controller.getEmittedEvents().filter((e) => e.type === 'tool_result');
+    const byCall = Object.fromEntries(results.map((e) => [e.call_id, e]));
+
+    assert.ok(byCall['obs-enoent'].observations.directory_listings.length === 1);
+    assert.ok(byCall['obs-enoent'].observations.facts.nearby.includes('app.mjs'));
+
+    assert.ok(byCall['obs-edit-err'].observations.file_excerpts.length === 1);
+    assert.match(byCall['obs-edit-err'].observations.file_excerpts[0].content_sha256, /^sha256:[0-9a-f]{64}$/);
+    assert.ok(byCall['obs-edit-err'].observations.facts.current.includes('SERIAL PRIMARY KEY'));
+
+    assert.equal(byCall['obs-edit-ok'].observations.git.dirty, true);
+    assert.ok(byCall['obs-edit-ok'].observations.git.changed_files.includes('db/migrations/001_init.sql'));
+    assert.match(byCall['obs-edit-ok'].observations.git.diff_sha256, /^sha256:[0-9a-f]{64}$/);
+
+    assert.equal(
+      byCall['obs-git-diff'].observations.git.diff_read_sha256,
+      byCall['obs-edit-ok'].observations.git.diff_sha256,
+    );
+
+    assert.equal(byCall['obs-test-pass'].observations.test_runs[0].passed, true);
+    assert.equal(
+      byCall['obs-test-pass'].observations.test_runs[0].revision_sha256,
+      byCall['obs-edit-ok'].observations.git.diff_sha256,
+    );
+
+    assert.equal(byCall['obs-test-cancel'].observations.test_runs[0].passed, false);
+  } finally {
+    env.cleanup();
+  }
+});
+
+test('agent_before_settle enforces finish refusal in active mode, stays zero-mutation in silent mode, and Review falls back to frozen snapshot outside git repos', async () => {
+  const outer = mkdtempSync(join(tmpdir(), 'pi-v2-nongit-'));
+  const nonGitDir = join(outer, 'plain-dir');
+  const scratchDir = join(outer, 'scratch');
+  mkdirSync(nonGitDir, { recursive: true });
+  mkdirSync(scratchDir, { recursive: true });
+  writeFileSync(join(nonGitDir, 'index.mjs'), 'export const v = 1;\n', 'utf8');
+
+  try {
+    // Active mode agent_before_settle refusal -> returns continuation entry at turn tail.
+    const activeAdapter = createPiAdapter({ cwd: nonGitDir, scratchDir });
+    const activeEngine = createStatefulMockEngine({
+      mode: 'active',
+      onEvaluate: (ev) =>
+        ev.type === 'finish' && ev.finish_status === 'attempt'
+          ? [{ rule_id: 'must-verify', action_type: 'refuse', target: 'finish', message: 'Run verification before settling.' }]
+          : [],
+    });
+    const activeCtrl = createPiHookController({ adapter: activeAdapter, engine: activeEngine, cwd: nonGitDir, role: 'build', mode: 'active' });
+    const activeRt = createScriptedPiRuntime({ cwd: nonGitDir, sessionId: 'sess-settle-active' });
+    activeCtrl.attachToPi(activeRt.pi);
+    await activeRt.emit('session_start', { role: 'build', mode: 'active' });
+
+    const settleActive = await activeRt.emit('agent_before_settle', { entries: [{ type: 'existing' }] });
+    assert.equal(settleActive.continue, true);
+    assert.equal(settleActive.entries.length, 2);
+    assert.equal(settleActive.entries[0].type, 'existing');
+    assert.match(settleActive.entries[1].content, /Run verification before settling/);
+
+    // Silent mode agent_before_settle -> returns undefined (no continuation!) while still recording proposed refusal.
+    const silentAdapter = createPiAdapter({ cwd: nonGitDir, scratchDir, mode: 'silent' });
+    const silentEngine = createStatefulMockEngine({
+      mode: 'silent',
+      onEvaluate: (ev) =>
+        ev.type === 'finish' && ev.finish_status === 'attempt'
+          ? [{ rule_id: 'must-verify', action_type: 'refuse', target: 'finish', message: 'Run verification before settling.' }]
+          : [],
+    });
+    const silentCtrl = createPiHookController({ adapter: silentAdapter, engine: silentEngine, cwd: nonGitDir, role: 'build', mode: 'silent' });
+    const silentRt = createScriptedPiRuntime({ cwd: nonGitDir, sessionId: 'sess-settle-silent' });
+    silentCtrl.attachToPi(silentRt.pi);
+    await silentRt.emit('session_start', { role: 'build', mode: 'silent' });
+
+    const settleSilent = await silentRt.emit('agent_before_settle', { entries: [{ type: 'existing' }] });
+    assert.equal(settleSilent, undefined, 'Silent mode must not inject continuation entries on settle');
+    assert.equal(silentEngine.getRecords().length, 1);
+    assert.equal(silentEngine.getRecords()[0].delivery.status, 'proposed');
+    assert.equal(silentEngine.getRecords()[0].delivery.injected_bytes, 0);
+
+    // Non-git directory Review -> falls back to isolated frozen snapshot outside checkout & cleans up!
+    let snapPath = null;
+    const snapAdapter = createPiAdapter({
+      cwd: nonGitDir,
+      scratchDir,
+      reviewRunner: async (req) => {
+        snapPath = req.workspacePath;
+        assert.equal(req.isolationKind, 'snapshot');
+        assert.equal(isPathOutsideCheckout(req.workspacePath, nonGitDir), true);
+        assert.equal(readFileSync(join(req.workspacePath, 'index.mjs'), 'utf8'), 'export const v = 1;\n');
+        // Mutate snapshot to prove nonGitDir is untouched
+        writeFileSync(join(req.workspacePath, 'index.mjs'), 'MUTATED\n', 'utf8');
+        return { verdict: 'pass', findings: [], summary: 'Snapshot reviewed cleanly.' };
+      },
+    });
+    const snapEngine = createStatefulMockEngine({
+      onEvaluate: (ev) =>
+        ev.type === 'finish' && ev.finish_status === 'attempt' && ev.role === 'build'
+          ? [{ rule_id: 'snap-rev', action_type: 'review', target: 'review', message: 'Review snapshot' }]
+          : [],
+    });
+    const snapCtrl = createPiHookController({ adapter: snapAdapter, engine: snapEngine, cwd: nonGitDir, role: 'build' });
+    await snapCtrl.onSessionStart({ session_id: 'sess-snap', role: 'build' });
+    const snapFinish = await snapCtrl.onFinishAttempt({ finish_kind: 'completion_tool' });
+    assert.equal(snapFinish.accepted, true);
+    assert.equal(readFileSync(join(nonGitDir, 'index.mjs'), 'utf8'), 'export const v = 1;\n');
+    assert.ok(snapPath && !existsSync(snapPath), 'Frozen snapshot directory must be cleaned up');
+  } finally {
+    rmSync(outer, { recursive: true, force: true });
+  }
+});
