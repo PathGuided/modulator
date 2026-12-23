@@ -1039,16 +1039,41 @@ export function createPiHookController({
     if (turn === 0) turn = 1;
 
     const finishKind = event.finish_kind ?? (role === 'chat' ? 'reply' : role === 'review' ? 'review_verdict' : 'completion_tool');
-    function recordAccepted(reason) {
+    // Review verdicts and acceptance both evaluate pending obligations. Reuse the
+    // attempt snapshot without forwarding the review brief or inventing a chat snapshot.
+    function finishEvidence(attempt) {
+      if (!attempt) return {};
+      const facts = {};
+      for (const key of [
+        'ts_input_digest',
+        'ts_baseline_input_digest',
+        'ts_last_verified_input_digest',
+        'ts_typecheck_verified',
+        'esm_specifier_resolved',
+        'ts_module_settings_preserved',
+        'esm_original_command',
+      ]) {
+        if (Object.hasOwn(attempt.facts ?? {}, key)) facts[key] = attempt.facts[key];
+      }
+      return {
+        ...(Object.keys(facts).length ? { facts } : {}),
+        ...(attempt.missing_observations ? { missing_observations: [...attempt.missing_observations] } : {}),
+      };
+    }
+
+    function recordAccepted(attempt, reason) {
       const accepted = recordAndValidateEvent({
         schema_version: SCHEMA_VERSIONS.EVENT,
         session_id: sessionId, phase, role, turn, seq: nextSeq(),
         type: 'finish', call_id: null, finish_status: 'accepted', finish_kind: finishKind,
         ...(reason ? { reason } : {}),
-        observations: captureObservationsForEvent({
-          cwd: sessionCwd, eventType: 'finish', role, finishStatus: 'accepted',
-          elapsedMs: elapsedMs(), maxElapsedMs,
-        }),
+        observations: {
+          ...captureObservationsForEvent({
+            cwd: sessionCwd, eventType: 'finish', role, finishStatus: 'accepted',
+            elapsedMs: elapsedMs(), maxElapsedMs,
+          }),
+          ...finishEvidence(attempt),
+        },
         timestamp: makeTimestamp(),
       });
       engine.evaluate(accepted);
@@ -1060,7 +1085,7 @@ export function createPiHookController({
     // Ordinary `chat` replies never trigger `Review` or heavy `build` finish gates
     // unless an open obligation exists.
     if (role === 'chat' && finishKind === 'reply' && !openObligations) {
-      const acceptedEvent = recordAccepted('Ordinary chat reply completed with no open obligations');
+      const acceptedEvent = recordAccepted(null, 'Ordinary chat reply completed with no open obligations');
       return { accepted: true, refused: false, chatBypass: true, event: acceptedEvent };
     }
 
@@ -1106,7 +1131,7 @@ export function createPiHookController({
 
     // Silent mode records the same terminal event without blocking completion.
     if (currentMode === 'silent') {
-      recordAccepted();
+      recordAccepted(observations);
       return {
         accepted: true,
         refused: false,
@@ -1157,6 +1182,7 @@ export function createPiHookController({
           observations: {
             elapsed_ms: elapsedMs(),
             ...(observations.git ? { git: observations.git } : {}),
+            ...finishEvidence(observations),
           },
           timestamp: makeTimestamp(),
         });
@@ -1164,7 +1190,7 @@ export function createPiHookController({
         await evaluateAndDeliver(reviewEvent, verdictCtx);
 
         if (!verdictCtx.finishRefusal && !reviewOut.needsRepair && rr.verdict === 'pass') {
-          recordAccepted();
+          recordAccepted(observations);
           return {
             accepted: true,
             refused: false,
@@ -1195,7 +1221,7 @@ export function createPiHookController({
 
       // Explicit user opt-out for extra Review calls: record failed delivery, do not trap finish.
       if (reviewOut.optOut) {
-        recordAccepted(reviewOut.failure_reason);
+        recordAccepted(observations, reviewOut.failure_reason);
         return {
           accepted: true,
           refused: false,
@@ -1223,7 +1249,7 @@ export function createPiHookController({
       pendingTurnTailMessages.push(...deliveryCtx.turnTailMessages);
     }
 
-    recordAccepted();
+    recordAccepted(observations);
     return {
       accepted: true,
       refused: false,

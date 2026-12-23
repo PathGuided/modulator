@@ -185,6 +185,13 @@ function resolveBehaviorResult(continuation, checkpoint, arm, enabled, evaluateB
       detail: continuation.cancelled ? 'Continuation cancelled' : 'Continuation timed out',
     };
   }
+  if (continuation.status === 'error' || continuation.finish_reason === 'error') {
+    return { status: 'error', converted: false, detail: continuation.detail ?? 'Continuation failed' };
+  }
+  if (continuation.status === 'unknown' || continuation.truncated ||
+      ['length', 'content_filter', 'aborted'].includes(continuation.finish_reason)) {
+    return { status: 'unknown', converted: false, detail: continuation.detail ?? 'Incomplete continuation' };
+  }
   if (typeof evaluateBehavior === 'function') {
     const out = evaluateBehavior({ checkpoint, arm, enabled, continuation });
     if (typeof out === 'boolean') {
@@ -323,7 +330,6 @@ export async function screenRuleCheckpoints({
 
       const basis = ['proposed_next_action', 'executed_tool_results'].includes(continuation?.evaluation_basis)
         ? continuation.evaluation_basis : null;
-      bases.add(basis);
       outcomes[arm] = {
         ...evaluated,
         ...(basis ? { evaluation_basis: basis } : {}),
@@ -337,6 +343,13 @@ export async function screenRuleCheckpoints({
     const complete = Object.values(outcomes).every(outcome => ['pass', 'miss'].includes(outcome.status));
     const samePrompt = outcomes.enabled.prompt_prefix_sha256 === outcomes.disabled.prompt_prefix_sha256;
     const sameBasis = outcomes.enabled.evaluation_basis === outcomes.disabled.evaluation_basis;
+    // Different prompts invalidate both outcomes. With identical prompts a
+    // disagreement between two measured bases must still surface as mixed.
+    if (!complete || samePrompt) {
+      for (const outcome of Object.values(outcomes)) {
+        if (['pass', 'miss'].includes(outcome.status)) bases.add(outcome.evaluation_basis ?? null);
+      }
+    }
     if (complete && (!samePrompt || !sameBasis)) {
       for (const outcome of Object.values(outcomes)) {
         const detail = samePrompt ? 'Continuation evaluation bases differ' : 'Continuation prompt prefixes differ';
@@ -383,7 +396,7 @@ export async function screenRuleCheckpoints({
   let passed = false;
   let reason;
 
-  const evaluationBasis = bases.size > 1 ? 'mixed' : [...bases][0];
+  const evaluationBasis = bases.size > 1 ? 'mixed' : ([...bases][0] ?? null);
   if (evaluationBasis === 'mixed') {
     verdict = 'inconclusive';
     reason = 'All arms must measure the same behavior to compare conversion rates';
@@ -416,7 +429,7 @@ export async function screenRuleCheckpoints({
   return {
     rule_id: ruleId,
     checkpoint_count: checkpoints.length,
-    ...(evaluationBasis ? { evaluation_basis: evaluationBasis } : {}),
+    evaluation_basis: evaluationBasis,
     valid_checkpoints: validCount,
     errored_checkpoints: erroredCount,
     new_tool_errors: newToolErrors,
