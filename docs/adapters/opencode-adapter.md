@@ -44,7 +44,7 @@ Invalid values for `OPENCODE_MODULATOR_ROLE` or `OPENCODE_MODULATOR_MODE` fail c
 
 Under Guarantee 2 ([adapter capabilities](./README.md#how-activation-fails-closed)), activation fails closed if any enabled rule requires an unsupported flag. A refusal, transform, or review rule never silently downgrades to advice.
 
-The bundled universal pack ([packs/universal/pack.json](../../packs/universal/pack.json)) includes rules that require `change_output`, `refuse_finish`, or `isolated_review`, so loading it without explicit exclusions fails with an `UNSUPPORTED_CAPABILITY` error listing the required `OPENCODE_MODULATOR_DISABLE_RULES` value.
+The bundled universal pack ([packs/universal/pack.json](../../packs/universal/pack.json)) includes rules that require `change_output`, `refuse_finish`, or `isolated_review`, so loading it without explicit exclusions fails with an `UNSUPPORTED_CAPABILITY` error listing the required `OPENCODE_MODULATOR_DISABLE_RULES` value. Because OpenCode `1.18.31` catches and swallows exceptions thrown during plugin initialization, `PiModulatorPlugin` writes the activation failure to `stderr` and registers fail-closed barrier hooks (`chat.message`, `chat.params`, `chat.headers`, `command.execute.before`, `experimental.chat.system.transform`, `experimental.chat.messages.transform`, and `tool.execute.before`) so `opencode run` exits nonzero with zero model requests instead of continuing unmodulated. Programmatic callers of `createOpenCodePluginRuntime()` receive the thrown error directly.
 
 Use `computeOpenCodeCompatibleDisables(packs)` to inspect any combination of universal, stack, and team packs:
 
@@ -101,4 +101,4 @@ Run the opt-in live `$0` local-mock suite against the installed OpenCode binary 
 OPENCODE_LIVE_ADAPTER=1 node --test test/opencode-adapter.test.mjs
 ```
 
-The live suite loads `src/adapters/opencode/plugin.mjs` directly inside headless `opencode run` against a `127.0.0.1` mock OpenAI SSE server, verifying start-prefix stability, turn-tail `tell` delivery on both returned and thrown tool results, `refuse_call` side-effect prevention across parent and `task` child sessions, local JSONL persistence, and byte-identical silent-mode requests compared to `opencode run --pure`.
+The live suite loads `src/adapters/opencode/plugin.mjs` directly inside headless `opencode run` against a `127.0.0.1` mock OpenAI SSE server, verifying fail-closed rejection (nonzero exit, `stderr` diagnostic, and zero model requests when unsupported rules remain enabled), start-prefix stability, turn-tail `tell` delivery on both returned and thrown tool results, `refuse_call` side-effect prevention across parent and `task` child sessions, local JSONL persistence, and byte-identical silent-mode requests compared to `opencode run --pure`.

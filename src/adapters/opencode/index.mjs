@@ -5,6 +5,10 @@ export {
   buildOpenCodeAdapterCapabilities,
   computeOpenCodeCompatibleDisables,
   createOpenCodeAdapter,
+  createOpenCodeFailClosedBarrierHooks,
+  createOpenCodeHookController,
+  createOpenCodePluginRuntime,
+  resolveOpenCodePluginConfig,
 } from './adapter.mjs';
 
 export {
@@ -24,9 +28,4 @@ export {
   sha256Prefixed,
 } from './observations.mjs';
 
-export {
-  PiModulatorPlugin,
-  createOpenCodeHookController,
-  createOpenCodePluginRuntime,
-  resolveOpenCodePluginConfig,
-} from './plugin.mjs';
+export { PiModulatorPlugin } from './plugin.mjs';

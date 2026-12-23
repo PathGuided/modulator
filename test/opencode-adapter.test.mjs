@@ -19,9 +19,7 @@ import {
   createTrustStore,
   loadBundledPacks,
 } from '../src/packs/index.mjs';
-import defaultPluginExport, {
-  PiModulatorPlugin as namedPluginExport,
-} from '../src/adapters/opencode/plugin.mjs';
+import * as pluginModule from '../src/adapters/opencode/plugin.mjs';
 import {
   OPENCODE_VERIFIED_CAPABILITIES,
   PiModulatorPlugin,
@@ -275,6 +273,38 @@ describe('OpenCode v2 Adapter — Contracts, Capabilities & Fail-Closed Activati
       /OpenCode modulator activation failed closed[\s\S]*OPENCODE_MODULATOR_DISABLE_RULES=/,
     );
 
+    // Host plugin entrypoint catches init errors (which OpenCode 1.18.31 otherwise swallows),
+    // reports diagnostics, and returns fail-closed barrier hooks that throw before any request/tool call.
+    const capturedDiagnostics = [];
+    const barrierHooks = await PiModulatorPlugin(
+      { directory: dir },
+      {
+        stateDir,
+        stacks: ['typescript-node', 'elixir'],
+        onActivationError: (msg) => capturedDiagnostics.push(msg),
+      },
+    );
+    assert.equal(capturedDiagnostics.length, 1);
+    assert.match(
+      capturedDiagnostics[0],
+      /OpenCode modulator activation failed closed[\s\S]*OPENCODE_MODULATOR_DISABLE_RULES=/,
+    );
+    for (const hookName of [
+      'chat.message',
+      'chat.params',
+      'chat.headers',
+      'command.execute.before',
+      'experimental.chat.system.transform',
+      'experimental.chat.messages.transform',
+      'tool.execute.before',
+    ]) {
+      assert.equal(typeof barrierHooks[hookName], 'function', `Expected barrier hook "${hookName}"`);
+      await assert.rejects(
+        () => barrierHooks[hookName]({}, {}),
+        /OpenCode modulator activation failed closed[\s\S]*OPENCODE_MODULATOR_DISABLE_RULES=/,
+      );
+    }
+
     // With explicit compatible disables, runtime activates cleanly.
     const runtime = await createOpenCodePluginRuntime(
       { directory: dir },
@@ -290,9 +320,11 @@ describe('OpenCode v2 Adapter — Contracts, Capabilities & Fail-Closed Activati
     assert.equal(runtime.resolution.ok, true);
     assert.equal(runtime.resolution.activeRules.length, compat.compatible.length);
 
-    // Named and default plugin exports refer to the same function (preventing duplicate init in OpenCode).
-    assert.equal(defaultPluginExport, namedPluginExport);
-    assert.equal(PiModulatorPlugin, namedPluginExport);
+    // plugin.mjs must export ONLY PiModulatorPlugin and default (pointing to the same function)
+    // because OpenCode invokes every exported function in a plugin module at startup.
+    assert.deepEqual(Object.keys(pluginModule).sort(), ['PiModulatorPlugin', 'default']);
+    assert.equal(pluginModule.default, pluginModule.PiModulatorPlugin);
+    assert.equal(PiModulatorPlugin, pluginModule.PiModulatorPlugin);
     const pluginHooks = await PiModulatorPlugin(
       { directory: dir },
       {
@@ -1006,6 +1038,40 @@ describe(
   'OpenCode v2 Plugin — Opt-in Live $0 Local-Mock End-to-End Verification (OPENCODE_LIVE_ADAPTER=1)',
   { skip: process.env.OPENCODE_LIVE_ADAPTER !== '1' },
   () => {
+    it('fails closed in real opencode run with exit 1, stderr diagnostic, and 0 model requests when unsupported rules are not disabled', async (t) => {
+      const dir = makeTempDir('oc-live-fail-closed-');
+      t.after(() => rmSync(dir, { recursive: true, force: true }));
+
+      const proj = join(dir, 'proj');
+      const stateDir = join(dir, 'modulator-state');
+      initGitRepo(proj, { 'sample.txt': 'line one\n' });
+
+      const mock = await createMockOpenAiServer(({ res }) =>
+        writeSseTextResponse(res, 'SHOULD_NEVER_EXECUTE'),
+      );
+
+      try {
+        const cfgPath = writeLiveOpenCodeConfig(proj, mock.baseURL, true);
+        const env = makeLiveEnv(dir, cfgPath, {
+          OPENCODE_MODULATOR_ROLE: 'build',
+          OPENCODE_MODULATOR_MODE: 'active',
+          OPENCODE_MODULATOR_STATE_DIR: stateDir,
+        });
+
+        const proc = await runLiveOpenCode({ proj, env, prompt: 'Must fail closed before model call' });
+        assert.notEqual(proc.code, 0, `Expected non-zero exit when unsupported rules are active; stdout=${proc.stdout}`);
+        assert.equal(proc.watchdogExpired, false);
+        assert.match(
+          proc.stderr,
+          /OpenCode modulator activation failed closed[\s\S]*OPENCODE_MODULATOR_DISABLE_RULES=/,
+        );
+        assert.equal(mock.mainRequests.length, 0, 'Must send 0 main model requests when activation fails closed');
+        assert.equal(mock.requests.length, 0, 'Must send 0 total HTTP requests when activation fails closed');
+      } finally {
+        await mock.close();
+      }
+    });
+
     it('loads src/adapters/opencode/plugin.mjs in real opencode run and delivers tell (start+success+error) and refuse_call', async (t) => {
       const dir = makeTempDir('oc-live-active-');
       t.after(() => rmSync(dir, { recursive: true, force: true }));
