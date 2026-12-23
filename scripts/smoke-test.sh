@@ -120,14 +120,19 @@ console.log(`Loaded extension (${ext.tools.size} tools, ${ext.flags.size} flags,
 ' "$PROJECT_DIR" "$PI_CODING_AGENT_DIR")
 pass "extension, tools, flags, /modulator command, and all 3 skills loaded with 0 errors"
 
-step "4. v2 CLI (pi-modulator) explain & records data-flow run cleanly in isolated stateDir"
+step "4. v2 CLI (pi-modulator) explain, detectors, rule init/validate & records data-flow run cleanly in isolated stateDir"
 CLI_STATE="$WORK/state"
 ln -s "$REPO_DIR/src/cli/modulator.mjs" "$WORK/pi-modulator"
 EXPLAIN_OUT="$("$WORK/pi-modulator" explain --repo "$PROJECT_DIR" --state-dir "$CLI_STATE" 2>&1)"
 printf '%s\n' "$EXPLAIN_OUT" | grep -q "pathguided-universal" || { printf '%s\n' "$EXPLAIN_OUT"; fail "CLI explain missing universal pack"; }
+DETECTORS_OUT="$("$WORK/pi-modulator" detectors --json 2>&1)"
+printf '%s\n' "$DETECTORS_OUT" | grep -q '"rollback_verified"' || { printf '%s\n' "$DETECTORS_OUT"; fail "CLI detectors missing rollback_verified"; }
+"$WORK/pi-modulator" rule init --repo "$PROJECT_DIR" --id smoke-team > "$WORK/rule-init.log" 2>&1 || { cat "$WORK/rule-init.log"; fail "CLI rule init"; }
+VALIDATE_OUT="$("$WORK/pi-modulator" rule validate "$PROJECT_DIR/.modulator/pack.json" --repo "$PROJECT_DIR" 2>&1)"
+printf '%s\n' "$VALIDATE_OUT" | grep -q "VALID:" || { printf '%s\n' "$VALIDATE_OUT"; fail "CLI rule validate failed"; }
 DATAFLOW_OUT="$("$WORK/pi-modulator" records data-flow --repo "$PROJECT_DIR" --state-dir "$CLI_STATE" 2>&1)"
 printf '%s\n' "$DATAFLOW_OUT" | grep -q "Model Provider Inference" || { printf '%s\n' "$DATAFLOW_OUT"; fail "CLI records data-flow missing inference boundary"; }
-pass "v2 CLI explain and records data-flow succeeded"
+pass "v2 CLI explain, detectors, rule init/validate, and records data-flow succeeded"
 
 step "5. pi remove cleans up cleanly"
 pi remove "$REPO_DIR" > "$WORK/remove.log" 2>&1 || { cat "$WORK/remove.log"; fail "pi remove $REPO_DIR"; }
