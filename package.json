@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "description": "Model-specific runtime guards and spec, build, and review skills for Pi",
   "type": "module",
-  "license": "GPL-3.0-only",
+  "license": "Apache-2.0",
   "keywords": [
     "pi-package",
     "pi",
@@ -21,6 +21,7 @@
     "scripts",
     "README.md",
     "LICENSE",
+    "NOTICE",
     "CHANGELOG.md"
   ],
   "exports": {

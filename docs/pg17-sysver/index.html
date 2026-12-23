@@ -898,6 +898,40 @@
     font-size: 13.5px;
   }
 
+  .disclosure-panel {
+    background: var(--warn-soft);
+    border: 1px solid var(--warn-border);
+    border-left: 3px solid var(--warn-accent);
+    border-radius: 0;
+    padding: 14px 18px;
+    margin-bottom: 24px;
+  }
+  .disclosure-panel h2 {
+    margin: 0 0 8px;
+    font-size: 14.5px;
+    font-weight: 700;
+    color: var(--warn-fg);
+  }
+  .disclosure-panel ul {
+    margin: 0;
+    padding-left: 18px;
+    color: var(--ink-2);
+    font-size: 13.5px;
+  }
+  .disclosure-panel li {
+    margin: 4px 0;
+  }
+  .disclosure-panel a {
+    color: var(--mod-fg);
+    font-weight: 600;
+  }
+  .disclosure-panel code {
+    font-family: var(--mono);
+    font-size: 12.5px;
+    background: rgba(255, 255, 255, 0.7);
+    padding: 1px 4px;
+  }
+
   @media (max-width: 760px) {
     .topbar-inner { padding: 12px 16px; }
     .container { padding: 18px 16px 56px; }
@@ -942,6 +976,15 @@
       <div class="meta-label">Generated</div>
       <div class="meta-value">2026-12-21 08:29:45 UTC</div>
     </div>
+  </section>
+
+  <section class="disclosure-panel" aria-label="Historical run disclosures and measurement reconciliation">
+    <h2>Historical Run Disclosures &amp; Measurement Reconciliation</h2>
+    <ul>
+      <li><strong>Cutoff &amp; unequal stages:</strong> The <code>vanilla</code> baseline ended mid-command at <strong>45.0 minutes</strong> (<code>exit 143</code>, 26/28) on turn 368 (after 367 completed turns) while re-running its own <code>sysver</code> test suite after finishing C edits. The guided (<code>profiled</code>) build alone took <strong>49.5 minutes</strong>, and full Build &rarr; Review &rarr; Repair took <strong>78.6 minutes</strong> (28/28) (see phase timings in the <a href="https://github.com/PathGuided/pi-modulator/releases/tag/proof-pg17-sysver-v1">PG17 release bundle</a>). One attempt per condition (<code>n=1</code>) with unequal wall-clock time and stages cannot isolate the effect of guidance. All embedded run data below is preserved unmodified for reproduction and offline replay.</li>
+      <li><strong>v0.1 review prompt scope:</strong> <code>deepseek-official-v2</code> contains no C- or PostgreSQL-specific rules, but its archived v0.1 review prompts (<code>audit_caller_and_producer_seams</code>, <code>verify_review_with_live_probe</code>) embed detailed checklists drawn from development (distinct from a rule naming PostgreSQL). Original profiles are archived with their results, and tuning is disclosed before testing transfer.</li>
+      <li><strong>Injected-byte reconciliation &amp; action counts:</strong> This report's parsed timeline totals <strong>21,109 injected bytes</strong> (<code>20.6 KB</code>) across recorded Turn-1 <code>env_fact_sheet</code> messages (<code>679 B</code>), mid-session tool-result nudges (<code>19,194 B</code>), tool blocks (<code>174 B</code>), and completion refusals (<code>1,062 B</code>). Turn-0 start text (<code>core_build_contract</code> system prompt sections and skill/review framing) is <strong>not</strong> captured in <code>events.jsonl</code> intervention entries and is excluded from the 21,109-byte total. <code>examples/pg17-sysver/artifacts/summary.json</code> reports <code>totalInjectedBytes: 0</code> because <code>summary.json</code> omits <code>events.jsonl</code> timeline parsing. The <strong>34</strong> recorded actions below comprise <strong>28 rule interventions</strong> across 12 rules (<code>21,109 B</code>) plus <strong>6 <code>modulator_artifact</code> records</strong> (<code>5</code> recorded, <code>1</code> invalid; <code>0 B</code> injected).</li>
+    </ul>
   </section>
 
   <div class="section-head" id="scoreboard">

@@ -6,9 +6,10 @@
 
 - Write-up, defect reproductions, and 3-command local replay: [`pg17-sysver/README.md`](pg17-sysver/README.md)
 - Interactive report: [https://pathguided.github.io/pi-modulator/pg17-sysver/](https://pathguided.github.io/pi-modulator/pg17-sysver/)
-- Outcome:
-  - `vanilla` (stock Pi): 26/28 checks passed ($1.82). Fails on >8 KB TOAST updates (`54000`) and `LATERAL` outer-column references (`XX000`), with 7 additional defects confirmed in review (including writable history rows through an auto-updatable view).
-  - `profiled` (`deepseek-official-v2`, Build -> Review -> Repair): 28/28 checks passed ($2.67), with 0 failures on Vanilla's passing probes and 3 additional C bugs caught and fixed during Review -> Repair.
+- Outcome and caveats:
+  - `vanilla` (stock Pi): 26/28 checks passed ($1.82). Ended mid-command at **45.0 minutes** (`exit 143`) on turn 368 (after 367 completed turns) while re-running its own `sysver` test suite after finishing C edits. Fails on >8 KB TOAST updates (`54000`) and `LATERAL` outer-column references (`XX000`), with 7 additional defects confirmed in review (including writable history rows through an auto-updatable view).
+  - `profiled` (`deepseek-official-v2`, Build -> Review -> Repair): 28/28 checks passed ($2.67). Guided build alone took **49.5 minutes**; full Build -> Review -> Repair took **78.6 minutes** (see phase timings in the [PG17 release bundle](https://github.com/PathGuided/pi-modulator/releases/tag/proof-pg17-sysver-v1)). Recorded 34 actions: 28 rule interventions across 12 rules (21,109 injected bytes in the parsed timeline, excluding Turn-0 start text) plus 6 `modulator_artifact` records (0 injected bytes). Note that `artifacts/summary.json` reports `totalInjectedBytes: 0` because `summary.json` omits `events.jsonl` timeline parsing.
+  - One attempt per condition (`n=1`) with unequal wall-clock time and extra stages (Review + Repair) cannot isolate the effect of guidance. Original runs and artifacts are preserved unmodified for reproduction and offline replay.
 - Included files:
   - [`pg17-sysver/spec.md`](pg17-sysver/spec.md): 15 KB specification given to both arms.
   - [`pg17-sysver/grader/check.mjs`](pg17-sysver/grader/check.mjs) and [`pg17-sysver/grader/hidden.sql`](pg17-sysver/grader/hidden.sql): external 28-check `--enable-cassert` grader.
