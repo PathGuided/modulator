@@ -11,7 +11,7 @@ import { buildPiAdapterCapabilities } from '../src/adapters/pi/index.mjs';
 import { runCli } from '../src/cli/modulator.mjs';
 import { computePackDigest, validateRulePack } from '../src/contracts/index.mjs';
 import { createDefaultRegistry } from '../src/detectors/index.mjs';
-import { decideRuleLifecycle, lintRuleGeneralizability, runSilentTrial } from '../src/distill/index.mjs';
+import { decideRuleLifecycle, lintRuleGeneralizability } from '../src/distill/index.mjs';
 import { assertPackNoPrivilegeExpansion } from '../src/packs/trust-store.mjs';
 
 const SKILLS_DIR = fileURLToPath(new URL('../skills', import.meta.url));
@@ -183,23 +183,47 @@ test('trust examples activate the reviewed pack and digest in the target reposit
 });
 
 // node --test --test-name-pattern='silent audit' test/skill-rule-author.test.mjs
-test('silent audit observes the example on a native migration edit without requiring a test target', () => {
+test('silent audit examples produce screening inputs without requiring a test target', async t => {
+  const dir = mkdtempSync(join(tmpdir(), 'pi-rule-audit-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
   const pack = JSON.parse(extractCodeBlocks(skillBody, 'json')[0]);
   const events = JSON.parse(readFileSync(new URL('./fixtures/events.session.valid.json', import.meta.url)));
   for (const event of events) {
     for (const testRun of event.observations?.test_runs ?? []) delete testRun.target;
   }
-  const input = { events, candidateRule: pack.rules[0], capabilities: buildPiAdapterCapabilities() };
-  const trial = runSilentTrial(input);
+  const vars = { EVENTS: join(dir, 'source.json'), RULE_ID: pack.rules[0].id,
+    REPO: join(dir, 'repo'), WORK: join(dir, 'staging') };
+  mkdirSync(vars.REPO);
+  mkdirSync(join(vars.WORK, '.modulator'), { recursive: true });
+  writeFileSync(join(vars.WORK, '.modulator/pack.json'), JSON.stringify(pack));
+  writeFileSync(vars.EVENTS, JSON.stringify(events));
+
+  const invoke = async args => {
+    let output = '';
+    const code = await runCli([...args, '--state-dir', join(dir, 'state'), '--json'], {
+      stdout: s => { output += s; }, stderr: assert.fail,
+    });
+    assert.equal(code, 0, output);
+    return JSON.parse(output);
+  };
+  const [digest, validate] = exampleArgs('pi-modulator rule', vars).filter(args => args[0] !== 'init');
+  await invoke(['rule', ...digest]);
+  assert.equal((await invoke(['rule', ...validate])).digest.matched, true);
+  const [first, second] = exampleArgs('pi-modulator distill trial', vars);
+  const trial = await invoke(['distill', 'trial', ...first]);
   assert.equal(trial.non_interference.ok, true);
   assert.equal(trial.verdict, 'audit_required');
   assert.equal(decideRuleLifecycle({ silentTrial: trial }).recommendation, 'not_enough_runs');
   assert.equal(trial.audit_sample_ids.length, 1);
-  const labels = { [trial.audit_sample_ids[0]]: false };
-  const audited = runSilentTrial({ ...input, falsePositiveClassifier: record => labels[record.record_id] });
+  writeFileSync(join(vars.WORK, 'labels.json'), JSON.stringify({ [trial.audit_sample_ids[0]]: false }));
+  const audited = await invoke(['distill', 'trial', ...second]);
   assert.equal(audited.metrics.within_window, 1);
   assert.equal(audited.verdict, 'retire_high_baseline');
   assert.equal(decideRuleLifecycle({ silentTrial: audited }).recommendation, 'drop');
+  const [dryRun] = exampleArgs('node scripts/screen-checkpoints.mjs', { ...vars, MODEL: 'provider/model', CAP: '2' });
+  const { options } = parseScreenArgs(dryRun);
+  assert.equal(options.eventsPath, audited.events_out);
+  assert.equal(options.recordsPath, audited.records_out);
 });
 
 test('modulator-rule SKILL.md embedded JSON pack example passes v2 schema, registry, security, and lint checks', () => {

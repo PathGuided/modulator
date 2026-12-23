@@ -38,6 +38,7 @@
     "./adapters/pi": "./src/adapters/pi/index.mjs",
     "./replay": "./src/replay/index.mjs",
     "./eval": "./src/eval/index.mjs",
+    "./distill": "./src/distill/index.mjs",
     "./cli": "./src/cli/modulator.mjs",
     "./packs/universal": "./packs/universal/pack.json",
     "./packs/stack/typescript-node": "./packs/stack/typescript-node/pack.json",
