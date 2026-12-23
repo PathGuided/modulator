@@ -1329,10 +1329,16 @@ function runFixture(t, tasks, arms = 'vanilla') {
   })) }));
   const pi = join(root, 'fake-pi.mjs');
   writeFileSync(pi, `#!/usr/bin/env node
+import { readFileSync } from 'node:fs';
 const prompt = process.argv.at(-1);
 const review = prompt.includes('fresh-context code review');
 if (process.env.PI_MODULATOR_OFF || process.env.MODULATOR_SHADOW || process.env.PI_MODULATOR_SPEC) process.exit(7);
-if (!process.argv.includes('--modulator-role') && !prompt.includes(process.env.TEST_SPEC)) process.exit(8);
+if (!process.argv.includes('--modulator-role')) {
+  if (prompt.includes(process.env.TEST_SPEC)) process.exit(8);
+  const match = /Read the specification at ([^\\n]+)\\.(?:\\n|$)/.exec(prompt);
+  if (!match || match[1] === process.env.TEST_SPEC) process.exit(8);
+  if (readFileSync(match[1], 'utf8') !== readFileSync(process.env.TEST_SPEC, 'utf8')) process.exit(9);
+}
 const error = prompt.startsWith('build-error') || review;
 console.log(JSON.stringify({ type: 'message_end', message: {
   role: 'assistant', stopReason: error ? 'error' : 'stop',
@@ -2224,6 +2230,16 @@ test('ab.mjs v2: blind-export strips arm labels/flags with zero leakage and blin
   assert.equal(p3After.graderPassed, true);
   assert.equal(p3After.pass, false);
 
+  const treatmentFile = join(outDir, 'task-01', 'p2-default-pack-1', 'result.json');
+  p2After.contaminationAudit = { clean: false, checkedCalls: 0, suspiciousCalls: [], problems: ['empty_events'] };
+  writeFileSync(treatmentFile, JSON.stringify(p2After));
+  const regraded = importBlindGrades(outDir, { gradesPath: gradesFile, mapPath });
+  assert.equal(regraded.passed, 0);
+  assert.ok(regraded.submissions.some(s => s.reason === 'contamination_audit_failed'));
+  const audited = JSON.parse(readFileSync(treatmentFile));
+  assert.equal(audited.graderPassed, true);
+  assert.equal(audited.pass, false);
+
   // A missing grade must not retain a previous report or pass.
   writeFileSync(gradesFile, '[]');
   const missing = importBlindGrades(outDir, { gradesPath: gradesFile, mapPath });
@@ -2354,6 +2370,8 @@ test('ab.mjs v2: analyze subcommand invokes computeScorecard + analyzePairedRuns
 
   const analysis = analyzeAbResults(pvfDir, { resamples: 1000, seed: 20260401 });
   assert.equal(analysis.study_kind, 'product-vs-frontier');
+  assert.equal(analysis.contamination.clean, null);
+  assert.equal(analysis.contamination.unaudited_runs, 48);
   assert.equal(analysis.scorecard.overall.opportunities, 12);
   assert.equal(analysis.scorecard.overall.delivery.delivered, 12);
   assert.equal(analysis.scorecard.by_rule['use-edit-tools'].responses.within_window, 12);
