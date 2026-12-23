@@ -1209,6 +1209,315 @@ describe('OpenAI-Compatible Live Checkpoint Runner (local 127.0.0.1 mock HTTP se
     assert.equal(out.tool_calls[0].parse_error, true);
     assert.equal(out.outcome, 'miss');
   });
+
+  it('satisfies DeepSeek thinking-mode reasoning_content validation on both arms with identical prompt_prefix_sha256', async () => {
+    const requests = [];
+    const { v1BaseUrl } = await startMockServer(({ res, jsonBody }) => {
+      requests.push(jsonBody);
+      const msgs = Array.isArray(jsonBody?.messages) ? jsonBody.messages : [];
+      const thinkingDisabled = jsonBody?.thinking?.type === 'disabled';
+
+      // Enforce DeepSeek's exact HTTP 400 rule: when thinking mode is active and the request
+      // continues inside the same user turn (ending in role === 'tool'), every prior assistant
+      // tool_calls message since the last user turn must carry string reasoning_content.
+      if (!thinkingDisabled && msgs.at(-1)?.role === 'tool') {
+        let lastUserIdx = -1;
+        for (let i = msgs.length - 1; i >= 0; i -= 1) {
+          if (msgs[i]?.role === 'user') {
+            lastUserIdx = i;
+            break;
+          }
+        }
+        const currentTurnAssistantToolCalls = msgs
+          .slice(lastUserIdx + 1)
+          .filter((m) => m?.role === 'assistant' && Array.isArray(m.tool_calls) && m.tool_calls.length > 0);
+        if (currentTurnAssistantToolCalls.some((m) => typeof m.reasoning_content !== 'string')) {
+          res.writeHead(400, { 'content-type': 'application/json' });
+          res.end(JSON.stringify({
+            error: {
+              message: 'The `reasoning_content` in the thinking mode must be passed back to the API.',
+              type: 'invalid_request_error',
+              param: null,
+              code: 'invalid_request_error',
+            },
+          }));
+          return;
+        }
+      }
+
+      const isTreatment = msgs.at(-1)?.role === 'user' && String(msgs.at(-1)?.content ?? '').includes('Batch independent reads');
+      const toolCalls = isTreatment
+        ? [
+            { id: 'c1', type: 'function', function: { name: 'read', arguments: '{"path":"src/a.mjs"}' } },
+            { id: 'c2', type: 'function', function: { name: 'read', arguments: '{"path":"src/b.mjs"}' } },
+          ]
+        : [{ id: 'c1', type: 'function', function: { name: 'read', arguments: '{"path":"src/a.mjs"}' } }];
+
+      res.writeHead(200, { 'content-type': 'application/json' });
+      res.end(JSON.stringify({
+        model: jsonBody.model,
+        choices: [{
+          index: 0,
+          finish_reason: 'tool_calls',
+          message: {
+            role: 'assistant',
+            content: null,
+            ...(thinkingDisabled ? {} : { reasoning_content: 'Deciding which files to read next.' }),
+            tool_calls: toolCalls,
+          },
+        }],
+        usage: { prompt_tokens: 350, completion_tokens: 40 },
+      }));
+    });
+
+    const [cp] = makeBatchCallsCheckpoints(1);
+
+    // 1. Default auto mode with DeepSeek model: injects reasoning_content: '' on both arms, preserves thinking default
+    const autoRunner = createOpenAICompatCheckpointRunner({
+      baseUrl: v1BaseUrl,
+      model: 'deepseek-flash',
+      pricing: { inputPer1M: 0.28, outputPer1M: 0.42, cachedPer1M: 0.028 },
+    });
+    const autoCtrl = await autoRunner({ checkpoint: cp, ruleId: 'batch-calls', enabled: false, arm: 'disabled' });
+    const autoTreat = await autoRunner({ checkpoint: cp, ruleId: 'batch-calls', enabled: true, arm: 'enabled' });
+
+    assert.equal(autoCtrl.status, 'miss');
+    assert.equal(autoCtrl.converted, false);
+    assert.equal(autoTreat.status, 'pass');
+    assert.equal(autoTreat.converted, true);
+    assert.equal(autoCtrl.prompt_prefix_sha256, autoTreat.prompt_prefix_sha256);
+
+    const [autoCtrlReq, autoTreatReq] = requests.slice(0, 2);
+    assert.equal(autoCtrlReq.thinking, undefined);
+    assert.equal(autoTreatReq.thinking, undefined);
+    assert.equal(autoCtrlReq.messages.at(-1).role, 'tool');
+    assert.equal(autoTreatReq.messages.at(-1).role, 'user');
+    assert.equal(
+      JSON.stringify(autoTreatReq.messages.slice(0, autoCtrlReq.messages.length)),
+      JSON.stringify(autoCtrlReq.messages),
+    );
+    const assistantToolMsgs = autoCtrlReq.messages.filter((m) => m.role === 'assistant' && Array.isArray(m.tool_calls));
+    assert.equal(assistantToolMsgs.length, 4);
+    assert.ok(assistantToolMsgs.every((m) => m.reasoning_content === ''));
+
+    // 2. Explicit thinking: 'disabled' sends thinking: { type: 'disabled' } on both arms and omits reasoning_content
+    const disabledRunner = createOpenAICompatCheckpointRunner({
+      baseUrl: v1BaseUrl,
+      model: 'deepseek-flash',
+      thinking: 'disabled',
+    });
+    const disCtrl = await disabledRunner({ checkpoint: cp, ruleId: 'batch-calls', enabled: false, arm: 'disabled' });
+    const disTreat = await disabledRunner({ checkpoint: cp, ruleId: 'batch-calls', enabled: true, arm: 'enabled' });
+
+    assert.equal(disCtrl.status, 'miss');
+    assert.equal(disTreat.status, 'pass');
+    assert.equal(disCtrl.prompt_prefix_sha256, disTreat.prompt_prefix_sha256);
+
+    const [disCtrlReq, disTreatReq] = requests.slice(2, 4);
+    assert.deepEqual(disCtrlReq.thinking, { type: 'disabled' });
+    assert.deepEqual(disTreatReq.thinking, { type: 'disabled' });
+    assert.ok(disCtrlReq.messages.every((m) => !Object.hasOwn(m, 'reasoning_content')));
+    assert.ok(disTreatReq.messages.every((m) => !Object.hasOwn(m, 'reasoning_content')));
+    assert.equal(
+      JSON.stringify(disTreatReq.messages.slice(0, disCtrlReq.messages.length)),
+      JSON.stringify(disCtrlReq.messages),
+    );
+
+    // 2b. Explicit thinking: 'enabled' sends thinking: { type: 'enabled' } and includes reasoning_content on both arms
+    const enabledRunner = createOpenAICompatCheckpointRunner({
+      baseUrl: v1BaseUrl,
+      model: 'custom-non-deepseek-model',
+      thinking: 'enabled',
+    });
+    const enCtrl = await enabledRunner({ checkpoint: cp, ruleId: 'batch-calls', enabled: false, arm: 'disabled' });
+    const enTreat = await enabledRunner({ checkpoint: cp, ruleId: 'batch-calls', enabled: true, arm: 'enabled' });
+
+    assert.equal(enCtrl.status, 'miss');
+    assert.equal(enTreat.status, 'pass');
+    assert.equal(enCtrl.prompt_prefix_sha256, enTreat.prompt_prefix_sha256);
+
+    const [enCtrlReq, enTreatReq] = requests.slice(4, 6);
+    assert.deepEqual(enCtrlReq.thinking, { type: 'enabled' });
+    assert.deepEqual(enTreatReq.thinking, { type: 'enabled' });
+    assert.ok(enCtrlReq.messages.filter((m) => m.role === 'assistant' && m.tool_calls).every((m) => m.reasoning_content === ''));
+    assert.equal(
+      JSON.stringify(enTreatReq.messages.slice(0, enCtrlReq.messages.length)),
+      JSON.stringify(enCtrlReq.messages),
+    );
+
+    // 3. Explicit reasoningContentCompat: 'never' reproduces the DeepSeek HTTP 400 on the control arm
+    const neverRunner = createOpenAICompatCheckpointRunner({
+      baseUrl: v1BaseUrl,
+      model: 'deepseek-flash',
+      reasoningContentCompat: 'never',
+      maxRetries: 0,
+    });
+    const neverCtrl = await neverRunner({ checkpoint: cp, ruleId: 'batch-calls', enabled: false, arm: 'disabled' });
+    const neverTreat = await neverRunner({ checkpoint: cp, ruleId: 'batch-calls', enabled: true, arm: 'enabled' });
+    assert.equal(neverCtrl.status, 'error');
+    assert.match(neverCtrl.error, /HTTP 400.*reasoning_content/);
+    assert.equal(neverTreat.status, 'pass');
+    assert.equal(neverCtrl.prompt_prefix_sha256, neverTreat.prompt_prefix_sha256);
+
+    // 4. DeepSeek hostname detection (https://api.deepseek.com) works even when model name lacks "deepseek"
+    const fetchedBodies = [];
+    const hostRunner = createOpenAICompatCheckpointRunner({
+      baseUrl: 'https://api.deepseek.com',
+      apiKey: 'sk-test-deepseek-key-1234567890',
+      model: 'v4-custom-endpoint-model',
+      fetchImpl: async (_url, init) => {
+        const parsed = JSON.parse(init.body);
+        fetchedBodies.push(parsed);
+        return Response.json({
+          model: parsed.model,
+          choices: [{ index: 0, finish_reason: 'tool_calls', message: { role: 'assistant', content: null, tool_calls: [
+            { id: 'c1', type: 'function', function: { name: 'read', arguments: '{"path":"a.mjs"}' } },
+            { id: 'c2', type: 'function', function: { name: 'read', arguments: '{"path":"b.mjs"}' } },
+          ] } }],
+          usage: { prompt_tokens: 200, completion_tokens: 20 },
+        });
+      },
+    });
+    const hostCtrl = await hostRunner({ checkpoint: cp, ruleId: 'batch-calls', enabled: false });
+    const hostTreat = await hostRunner({ checkpoint: cp, ruleId: 'batch-calls', enabled: true });
+    assert.equal(hostCtrl.prompt_prefix_sha256, hostTreat.prompt_prefix_sha256);
+    assert.equal(fetchedBodies.length, 2);
+    assert.ok(fetchedBodies[0].messages.filter((m) => m.role === 'assistant' && m.tool_calls).every((m) => m.reasoning_content === ''));
+    assert.equal(JSON.stringify(fetchedBodies[1].messages.slice(0, fetchedBodies[0].messages.length)), JSON.stringify(fetchedBodies[0].messages));
+
+    // 5. Recorded reasoning_content on checkpoint events & checkpoint.messages is preserved when compat is active
+    const cpWithReasoning = structuredClone(cp);
+    cpWithReasoning.prefix_sha256 = undefined;
+    cpWithReasoning.prefix_events[1].reasoning_content = 'Inspecting mod0_1 first.';
+    cpWithReasoning.prefix_events[4].observations = {
+      ...cpWithReasoning.prefix_events[4].observations,
+      reasoning_content: 'Inspecting mod0_2 next.',
+    };
+    const withRecCtrl = buildCheckpointPromptMessages({
+      checkpoint: cpWithReasoning,
+      enabled: false,
+      reasoningContentCompat: 'auto',
+      baseUrl: 'https://api.deepseek.com',
+      model: 'deepseek-flash',
+    });
+    const withRecTreat = buildCheckpointPromptMessages({
+      checkpoint: cpWithReasoning,
+      enabled: true,
+      reasoningContentCompat: 'auto',
+      baseUrl: 'https://api.deepseek.com',
+      model: 'deepseek-flash',
+    });
+    assert.equal(withRecCtrl.promptPrefixSha256, withRecTreat.promptPrefixSha256);
+    const recAssistantMsgs = withRecCtrl.prefixMessages.filter((m) => m.role === 'assistant' && m.tool_calls);
+    assert.equal(recAssistantMsgs[0].reasoning_content, 'Inspecting mod0_1 first.');
+    assert.equal(recAssistantMsgs[1].reasoning_content, 'Inspecting mod0_2 next.');
+    assert.equal(recAssistantMsgs[2].reasoning_content, '');
+    assert.equal(recAssistantMsgs[3].reasoning_content, '');
+
+    // When compat is inactive (non-DeepSeek), recorded reasoning_content is omitted cleanly
+    const withoutRecCtrl = buildCheckpointPromptMessages({
+      checkpoint: cpWithReasoning,
+      enabled: false,
+      reasoningContentCompat: 'auto',
+      baseUrl: 'https://api.openai.com/v1',
+      model: 'gpt-4o-mini',
+    });
+    assert.ok(withoutRecCtrl.prefixMessages.every((m) => !Object.hasOwn(m, 'reasoning_content')));
+
+    // Pre-supplied checkpoint.messages gets missing reasoning_content filled while preserving existing text
+    const rawMsgCp = {
+      checkpoint_id: 'cp-raw-msgs',
+      rule_id: 'batch-calls',
+      messages: [
+        { role: 'system', content: 'System' },
+        { role: 'user', content: 'Start' },
+        { role: 'assistant', content: null, reasoning_content: 'Existing trace', tool_calls: [{ id: 'a1', type: 'function', function: { name: 'read', arguments: '{"path":"a.mjs"}' } }] },
+        { role: 'tool', tool_call_id: 'a1', content: 'ok' },
+        { role: 'assistant', content: null, tool_calls: [{ id: 'a2', type: 'function', function: { name: 'read', arguments: '{"path":"b.mjs"}' } }] },
+        { role: 'tool', tool_call_id: 'a2', content: 'ok' },
+      ],
+    };
+    const rawCtrl = buildCheckpointPromptMessages({ checkpoint: rawMsgCp, enabled: false, includeReasoningContent: true });
+    const rawTreat = buildCheckpointPromptMessages({ checkpoint: rawMsgCp, enabled: true, includeReasoningContent: true });
+    assert.equal(rawCtrl.promptPrefixSha256, rawTreat.promptPrefixSha256);
+    assert.equal(rawCtrl.prefixMessages[2].reasoning_content, 'Existing trace');
+    assert.equal(rawCtrl.prefixMessages[4].reasoning_content, '');
+  });
+
+  it('omits DeepSeek-only fields by default against strict non-DeepSeek OpenAI endpoints', async () => {
+    const received = [];
+    const { v1BaseUrl } = await startMockServer(({ res, jsonBody }) => {
+      received.push(jsonBody);
+      if (Object.hasOwn(jsonBody, 'thinking')) {
+        res.writeHead(400, { 'content-type': 'application/json' });
+        res.end(JSON.stringify({ error: { message: 'Unknown parameter: thinking' } }));
+        return;
+      }
+      if ((jsonBody.messages ?? []).some((m) => Object.hasOwn(m, 'reasoning_content'))) {
+        res.writeHead(400, { 'content-type': 'application/json' });
+        res.end(JSON.stringify({ error: { message: 'Unknown message property: reasoning_content' } }));
+        return;
+      }
+      const isTreatment = jsonBody.messages.at(-1)?.role === 'user' && String(jsonBody.messages.at(-1).content).includes('Batch independent reads');
+      res.writeHead(200, { 'content-type': 'application/json' });
+      res.end(JSON.stringify({
+        model: jsonBody.model,
+        choices: [{
+          index: 0,
+          finish_reason: 'tool_calls',
+          message: {
+            role: 'assistant',
+            content: null,
+            tool_calls: isTreatment
+              ? [
+                  { id: 'c1', type: 'function', function: { name: 'read', arguments: '{"path":"src/a.mjs"}' } },
+                  { id: 'c2', type: 'function', function: { name: 'read', arguments: '{"path":"src/b.mjs"}' } },
+                ]
+              : [{ id: 'c1', type: 'function', function: { name: 'read', arguments: '{"path":"src/a.mjs"}' } }],
+          },
+        }],
+        usage: { prompt_tokens: 300, completion_tokens: 30 },
+      }));
+    });
+
+    // Note: checkpoint.model is 'deepseek/deepseek-v3.2', but explicit runner model is 'gpt-4o-mini'
+    const [cp] = makeBatchCallsCheckpoints(1);
+    const runner = createOpenAICompatCheckpointRunner({
+      baseUrl: v1BaseUrl,
+      model: 'gpt-4o-mini',
+    });
+    const ctrl = await runner({ checkpoint: cp, ruleId: 'batch-calls', enabled: false, arm: 'disabled' });
+    const treat = await runner({ checkpoint: cp, ruleId: 'batch-calls', enabled: true, arm: 'enabled' });
+
+    assert.equal(ctrl.status, 'miss');
+    assert.equal(treat.status, 'pass');
+    assert.equal(ctrl.prompt_prefix_sha256, treat.prompt_prefix_sha256);
+    assert.equal(received.length, 2);
+    for (const reqBody of received) {
+      assert.equal(Object.hasOwn(reqBody, 'thinking'), false);
+      assert.ok(reqBody.messages.every((m) => !Object.hasOwn(m, 'reasoning_content')));
+    }
+
+    // Lookalike hostname (notdeepseek.com) must NOT be treated as deepseek.com
+    const lookalikePrompt = buildCheckpointPromptMessages({
+      checkpoint: cp,
+      enabled: false,
+      reasoningContentCompat: 'auto',
+      baseUrl: 'https://api.notdeepseek.com/v1',
+      model: 'gpt-4o-mini',
+    });
+    assert.ok(lookalikePrompt.prefixMessages.every((m) => !Object.hasOwn(m, 'reasoning_content')));
+
+    // Invalid option values fail eagerly at construction time
+    assert.throws(
+      () => createOpenAICompatCheckpointRunner({ baseUrl: v1BaseUrl, model: 'gpt-4o-mini', thinking: 'bogus' }),
+      /thinking must be/,
+    );
+    assert.throws(
+      () => createOpenAICompatCheckpointRunner({ baseUrl: v1BaseUrl, model: 'gpt-4o-mini', reasoningContentCompat: 'bogus' }),
+      /reasoningContentCompat must be/,
+    );
+  });
 });
 
 describe('Isolated Pi CLI Checkpoint Runner (fake Pi shim)', () => {
@@ -1630,5 +1939,233 @@ describe('CLI Integration (node scripts/screen-checkpoints.mjs --runner openai-c
     const calls = readFileSync(logFile, 'utf8').trim().split('\n').map((l) => JSON.parse(l));
     assert.equal(calls.length, 10);
     assert.ok(calls.every((c) => c.cwd !== REPO_ROOT && !existsSync(c.cwd)));
+  });
+
+  it('supports --thinking and --reasoning-content-compat CLI flags with fail-closed validation and end-to-end mock servers', async () => {
+    const dir = makeTempDir('modulator-cli-thinking-');
+    const cpFile = join(dir, 'batch-cp.json');
+    writeFileSync(cpFile, JSON.stringify({ rule_id: 'batch-calls', checkpoints: makeBatchCallsCheckpoints(2) }));
+
+    // 1. CLI arg parsing defaults & validation
+    const defaults = parseCliArgs([
+      '--checkpoints', cpFile,
+      '--runner', 'openai-compat',
+      '--base-url', 'http://127.0.0.1:8080/v1',
+      '--model', 'deepseek-flash',
+    ], { env: {} });
+    assert.equal(defaults.options.thinking, 'auto');
+    assert.equal(defaults.options.reasoningContentCompat, 'auto');
+
+    const explicit = parseCliArgs([
+      '--checkpoints', cpFile,
+      '--runner', 'openai-compat',
+      '--base-url', 'http://127.0.0.1:8080/v1',
+      '--model', 'deepseek-flash',
+      '--thinking', 'disabled',
+      '--reasoning-content-compat', 'always',
+    ], { env: {} });
+    assert.equal(explicit.options.thinking, 'disabled');
+    assert.equal(explicit.options.reasoningContentCompat, 'always');
+
+    assert.throws(
+      () => parseCliArgs([
+        '--checkpoints', cpFile,
+        '--runner', 'openai-compat',
+        '--base-url', 'http://127.0.0.1:8080/v1',
+        '--thinking', 'invalid-mode',
+      ], { env: {} }),
+      /--thinking must be auto, disabled, or enabled/,
+    );
+    assert.throws(
+      () => parseCliArgs([
+        '--checkpoints', cpFile,
+        '--runner', 'openai-compat',
+        '--base-url', 'http://127.0.0.1:8080/v1',
+        '--reasoning-content-compat', 'invalid-mode',
+      ], { env: {} }),
+      /--reasoning-content-compat must be auto, always, or never/,
+    );
+    assert.throws(
+      () => parseCliArgs([
+        '--checkpoints', cpFile,
+        '--runner', 'pi',
+        '--thinking', 'disabled',
+      ], { env: {} }),
+      /only valid with --runner openai-compat/,
+    );
+    assert.throws(
+      () => parseCliArgs([
+        '--checkpoints', cpFile,
+        '--runner', 'pi',
+        '--reasoning-content-compat', 'always',
+      ], { env: {} }),
+      /only valid with --runner openai-compat/,
+    );
+
+    // 2. End-to-end CLI against DeepSeek-enforcing mock server
+    const deepSeekRequests = [];
+    const deepSeekSrv = await startMockServer(({ res, jsonBody }) => {
+      deepSeekRequests.push(jsonBody);
+      const msgs = jsonBody.messages ?? [];
+      const thinkingDisabled = jsonBody.thinking?.type === 'disabled';
+      if (!thinkingDisabled && msgs.at(-1)?.role === 'tool') {
+        let lastUserIdx = -1;
+        for (let i = msgs.length - 1; i >= 0; i -= 1) {
+          if (msgs[i]?.role === 'user') { lastUserIdx = i; break; }
+        }
+        const missing = msgs
+          .slice(lastUserIdx + 1)
+          .some((m) => m?.role === 'assistant' && Array.isArray(m.tool_calls) && typeof m.reasoning_content !== 'string');
+        if (missing) {
+          res.writeHead(400, { 'content-type': 'application/json' });
+          res.end(JSON.stringify({
+            error: {
+              message: 'The `reasoning_content` in the thinking mode must be passed back to the API.',
+              type: 'invalid_request_error',
+            },
+          }));
+          return;
+        }
+      }
+      const isTreatment = msgs.at(-1)?.role === 'user' && String(msgs.at(-1).content).includes('Batch independent reads');
+      res.writeHead(200, { 'content-type': 'application/json' });
+      res.end(JSON.stringify({
+        model: jsonBody.model,
+        choices: [{
+          index: 0,
+          finish_reason: 'tool_calls',
+          message: {
+            role: 'assistant',
+            content: null,
+            tool_calls: isTreatment
+              ? [
+                  { id: 'c1', type: 'function', function: { name: 'read', arguments: '{"path":"a.mjs"}' } },
+                  { id: 'c2', type: 'function', function: { name: 'read', arguments: '{"path":"b.mjs"}' } },
+                ]
+              : [{ id: 'c1', type: 'function', function: { name: 'read', arguments: '{"path":"a.mjs"}' } }],
+          },
+        }],
+        usage: { prompt_tokens: 300, completion_tokens: 30 },
+      }));
+    });
+
+    // 2a. --thinking disabled succeeds on both arms and sends thinking.type === 'disabled' identically
+    const disabledCli = await spawnAsync(process.execPath, [
+      SCREEN_CLI,
+      '--checkpoints', cpFile,
+      '--runner', 'openai-compat',
+      '--base-url', deepSeekSrv.v1BaseUrl,
+      '--model', 'deepseek-flash',
+      '--thinking', 'disabled',
+      '--min-checkpoints', '2',
+      '--concurrency', '2',
+      '--format', 'json',
+    ]);
+    assert.equal(disabledCli.status, 0, disabledCli.stderr);
+    const disabledReport = JSON.parse(disabledCli.stdout);
+    assert.equal(disabledReport.verdict, 'pass');
+    assert.equal(disabledReport.valid_checkpoints, 2);
+    assert.equal(disabledReport.errored_checkpoints, 0);
+    for (const pair of disabledReport.checkpoints) {
+      assert.equal(pair.enabled.prompt_prefix_sha256, pair.disabled.prompt_prefix_sha256);
+    }
+    assert.equal(deepSeekRequests.length, 4);
+    assert.ok(deepSeekRequests.every((r) => r.thinking?.type === 'disabled'));
+    assert.ok(deepSeekRequests.every((r) => r.messages.every((m) => !Object.hasOwn(m, 'reasoning_content'))));
+
+    // 2b. --reasoning-content-compat always works even for a non-DeepSeek model name
+    const beforeAlways = deepSeekRequests.length;
+    const alwaysCli = await spawnAsync(process.execPath, [
+      SCREEN_CLI,
+      '--checkpoints', cpFile,
+      '--runner', 'openai-compat',
+      '--base-url', deepSeekSrv.v1BaseUrl,
+      '--model', 'custom-thinking-model',
+      '--reasoning-content-compat', 'always',
+      '--min-checkpoints', '2',
+      '--concurrency', '2',
+      '--format', 'json',
+    ]);
+    assert.equal(alwaysCli.status, 0, alwaysCli.stderr);
+    const alwaysReport = JSON.parse(alwaysCli.stdout);
+    assert.equal(alwaysReport.verdict, 'pass');
+    assert.equal(alwaysReport.valid_checkpoints, 2);
+    for (const pair of alwaysReport.checkpoints) {
+      assert.equal(pair.enabled.prompt_prefix_sha256, pair.disabled.prompt_prefix_sha256);
+    }
+    const alwaysReqs = deepSeekRequests.slice(beforeAlways);
+    assert.equal(alwaysReqs.length, 4);
+    assert.ok(alwaysReqs.every((r) => r.thinking === undefined));
+    assert.ok(alwaysReqs.every((r) => r.messages.filter((m) => m.role === 'assistant' && m.tool_calls).every((m) => m.reasoning_content === '')));
+
+    // 2c. --reasoning-content-compat never omits reasoning_content (triggering DeepSeek HTTP 400 on control arms)
+    const neverCli = await spawnAsync(process.execPath, [
+      SCREEN_CLI,
+      '--checkpoints', cpFile,
+      '--runner', 'openai-compat',
+      '--base-url', deepSeekSrv.v1BaseUrl,
+      '--model', 'deepseek-flash',
+      '--reasoning-content-compat', 'never',
+      '--max-retries', '0',
+      '--min-checkpoints', '2',
+      '--concurrency', '2',
+      '--format', 'json',
+    ]);
+    assert.equal(neverCli.status, 0, neverCli.stderr);
+    const neverReport = JSON.parse(neverCli.stdout);
+    assert.equal(neverReport.verdict, 'inconclusive');
+    assert.equal(neverReport.valid_checkpoints, 0);
+    assert.equal(neverReport.errored_checkpoints, 2);
+    assert.ok(neverReport.checkpoints.every((p) => p.disabled.status === 'error' && p.enabled.status === 'pass'));
+    for (const pair of neverReport.checkpoints) {
+      assert.equal(pair.enabled.prompt_prefix_sha256, pair.disabled.prompt_prefix_sha256);
+    }
+
+    // 3. End-to-end CLI against strict non-DeepSeek OpenAI server with default auto mode
+    const strictSrv = await startMockServer(({ res, jsonBody }) => {
+      if (Object.hasOwn(jsonBody, 'thinking') || (jsonBody.messages ?? []).some((m) => Object.hasOwn(m, 'reasoning_content'))) {
+        res.writeHead(400, { 'content-type': 'application/json' });
+        res.end(JSON.stringify({ error: { message: 'Unexpected DeepSeek-only field' } }));
+        return;
+      }
+      const isTreatment = jsonBody.messages.at(-1)?.role === 'user' && String(jsonBody.messages.at(-1).content).includes('Batch independent reads');
+      res.writeHead(200, { 'content-type': 'application/json' });
+      res.end(JSON.stringify({
+        model: jsonBody.model,
+        choices: [{
+          index: 0,
+          finish_reason: 'tool_calls',
+          message: {
+            role: 'assistant',
+            content: null,
+            tool_calls: isTreatment
+              ? [
+                  { id: 'c1', type: 'function', function: { name: 'read', arguments: '{"path":"a.mjs"}' } },
+                  { id: 'c2', type: 'function', function: { name: 'read', arguments: '{"path":"b.mjs"}' } },
+                ]
+              : [{ id: 'c1', type: 'function', function: { name: 'read', arguments: '{"path":"a.mjs"}' } }],
+          },
+        }],
+        usage: { prompt_tokens: 300, completion_tokens: 30 },
+      }));
+    });
+    const strictCli = await spawnAsync(process.execPath, [
+      SCREEN_CLI,
+      '--checkpoints', cpFile,
+      '--runner', 'openai-compat',
+      '--base-url', strictSrv.v1BaseUrl,
+      '--model', 'gpt-4o-mini',
+      '--min-checkpoints', '2',
+      '--concurrency', '2',
+      '--format', 'json',
+    ]);
+    assert.equal(strictCli.status, 0, strictCli.stderr);
+    const strictReport = JSON.parse(strictCli.stdout);
+    assert.equal(strictReport.verdict, 'pass');
+    assert.equal(strictReport.valid_checkpoints, 2);
+    assert.equal(strictReport.errored_checkpoints, 0);
+    for (const pair of strictReport.checkpoints) {
+      assert.equal(pair.enabled.prompt_prefix_sha256, pair.disabled.prompt_prefix_sha256);
+    }
   });
 });
