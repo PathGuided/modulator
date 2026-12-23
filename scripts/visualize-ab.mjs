@@ -102,6 +102,7 @@ function pickScoreboardContrast(armSummaries) {
     ['t0-none', 't2-trigger', 'T2-Trigger − T0-None'],
     ['t1-upfront', 't2-trigger', 'T2-Trigger − T1-Upfront'],
     ['rule-disabled', 'rule-enabled', 'Rule-Enabled − Rule-Disabled'],
+    ['rule-silent', 'rule-enabled', 'Rule-Enabled − Rule-Silent'],
   ];
   for (const [baseName, treatName, label] of pairs) {
     const base = find(baseName);
@@ -363,10 +364,12 @@ export function computeArmSummary(runs) {
   const arms = [...new Set(runs.map(r => r.arm))].sort((a, b) => armRank(a) - armRank(b));
   return arms.map(arm => {
     const attempts = runs.filter(r => r.arm === arm);
-    const rs = attempts.filter(r => !r.infraError || r.timedOut);
-    const passedCount = rs.filter(r => r.pass && !r.timedOut).length;
+    const study = attempts.some(r => r.engine === 'v2') || /^(?:[pt][0-9]|rule)-/.test(arm);
+    const rs = study ? attempts : attempts.filter(r => !r.infraError || r.timedOut);
+    const costIncomplete = study && attempts.some(r => r.costIncomplete || !Number.isFinite(r.costUsd) || r.costUsd < 0);
+    const passedCount = rs.filter(r => r.pass === true && !r.timedOut && !r.infraError).length;
     const timedOutCount = rs.filter(r => Boolean(r.timedOut)).length;
-    const infraErrorCount = attempts.length - rs.length;
+    const infraErrorCount = attempts.filter(r => r.infraError && !r.timedOut).length;
     const totalTurns = rs.reduce((acc, r) => acc + (r.turns ?? 0), 0);
     const totalSingle = rs.reduce((acc, r) => acc + (r.singleCallTurns ?? 0), 0);
     // All attempts incur cost, including transport errors excluded from scoring.
@@ -466,7 +469,7 @@ export function computeArmSummary(runs) {
       }
     }
 
-    const cppUsd = passedCount > 0 ? Number((totalCostUsd / passedCount).toFixed(6)) : null;
+    const cppUsd = !costIncomplete && passedCount > 0 ? Number((totalCostUsd / passedCount).toFixed(6)) : null;
 
     return {
       arm,
@@ -486,9 +489,10 @@ export function computeArmSummary(runs) {
       medianTurns: median(rs.map(r => r.turns ?? 0)),
       runsReachingLate,
       singleCallPct: Math.round((100 * totalSingle) / Math.max(1, totalTurns)),
-      medianCostUsd: median(rs.map(r => r.costUsd ?? 0)),
-      totalCostUsd,
+      medianCostUsd: costIncomplete ? null : median(rs.map(r => r.costUsd ?? 0)),
+      totalCostUsd: costIncomplete ? null : totalCostUsd,
       cppUsd,
+      costIncomplete,
       totalInputTokens,
       totalOutputTokens,
       totalCacheReadTokens,
@@ -606,6 +610,7 @@ export function loadAbRunData(outDir) {
         cacheWriteTokens,
         cacheHitShare,
         costUsd: Number(result.costUsd ?? 0),
+        costIncomplete: result.costIncomplete === true || (result.engine === 'v2' && !Number.isFinite(result.costUsd)),
         injectedBytes: result.injectedBytes,
         startInjectedBytes: result.startInjectedBytes,
         midSessionInjectedBytes: result.midSessionInjectedBytes,
@@ -816,6 +821,7 @@ function renderScoreboardHtml(data) {
   };
 
   const deltaCost = () => {
+    if (profiled.costIncomplete || vanilla.costIncomplete) return '—';
     const diff = profiled.medianCostUsd - vanilla.medianCostUsd;
     if (Math.abs(diff) < 0.00005) return renderDeltaPill('$0.0000', 'neutral');
     const pct = vanilla.medianCostUsd > 0 ? Math.round((1000 * diff) / vanilla.medianCostUsd) / 10 : null;
@@ -906,6 +912,7 @@ function renderScoreboardHtml(data) {
       hint: 'Median per scored run. Totals include all attempts.',
       includeUnscored: true,
       cells: arms.map(s => {
+        if (s.costIncomplete) return 'Unavailable';
         const median = s.runs ? '$' + s.medianCostUsd.toFixed(4) : '—';
         const tokens = s.totalInputTokens + s.totalOutputTokens + s.totalCacheReadTokens + s.totalCacheWriteTokens;
         return `<strong>${median}</strong> <span class="cell-sub">(Σ $${s.totalCostUsd.toFixed(4)} · ${escapeHtml(formatNum(tokens))} tok)</span>`;
@@ -930,7 +937,7 @@ function renderScoreboardHtml(data) {
     <th class="num-col">
       <div class="arm-col-head">
         <span class="pill pill-arm pill-arm-${escapeHtml(s.arm)}">${escapeHtml(s.arm.toUpperCase())}</span>
-        <span class="arm-col-runs">${s.runs} run${s.runs === 1 ? '' : 's'}${s.infraErrorCount ? ' · ' + s.infraErrorCount + ' infra excluded' : ''}</span>
+        <span class="arm-col-runs">${s.runs} run${s.runs === 1 ? '' : 's'}${s.infraErrorCount ? ' · ' + s.infraErrorCount + (s.runs === s.attempts ? ' infra' : ' infra excluded') : ''}</span>
       </div>
     </th>
   `).join('');
@@ -1012,7 +1019,7 @@ function renderStep5StudySummaryHtml(data) {
   if (!hasV2) return '';
 
   const rows = (data.summary ?? []).map(s => {
-    const cppLabel = s.cppUsd != null ? `$${s.cppUsd.toFixed(4)}` : '∞ (0 passes)';
+    const cppLabel = s.costIncomplete ? 'Unavailable' : s.cppUsd != null ? `$${s.cppUsd.toFixed(4)}` : '∞ (0 passes)';
     const latePct = s.runs > 0 ? `${s.runsReachingLate}/${s.runs} (${Math.round((100 * s.runsReachingLate) / s.runs)}%)` : '—';
     const v2 = s.v2Metrics;
     const v2Cell = v2
@@ -1209,7 +1216,7 @@ function renderRunInspectorInitialHtml(run) {
           <span><span class="stat-k">Tool Calls</span> <strong>${run.toolCalls}</strong></span>
           <span><span class="stat-k">Cache Hit</span> <strong>${escapeHtml(formatPct(run.cacheHitShare))}</strong></span>
           <span><span class="stat-k">Tokens</span> <strong>${escapeHtml(formatNum(run.inputTokens))} in / ${escapeHtml(formatNum(run.cacheReadTokens))} cr / ${escapeHtml(formatNum(run.outputTokens))} out</strong></span>
-          <span><span class="stat-k">Cost</span> <strong>$${run.costUsd.toFixed(4)}</strong></span>
+          <span><span class="stat-k">Cost</span> <strong>${run.costIncomplete ? 'Unavailable' : '$' + run.costUsd.toFixed(4)}</strong></span>
           <span><span class="stat-k">Injected</span> <strong>${escapeHtml(formatBytes(runInjected))}</strong>${runInjected > 0 ? ` <span class="cell-sub">(${escapeHtml(formatBytes(runStartInjected))} start · ${escapeHtml(formatBytes(runMidInjected))} mid)</span>` : ''}</span>
         </div>
       </div>
@@ -2583,7 +2590,7 @@ export function renderAbReportHtml(data) {
       + '<span><span class="stat-k">Tool Calls</span> <strong>' + run.toolCalls + '</strong></span>'
       + '<span><span class="stat-k">Cache Hit</span> <strong>' + esc(fmtPct(run.cacheHitShare)) + '</strong></span>'
       + '<span><span class="stat-k">Tokens</span> <strong>' + esc(fmtNum(run.inputTokens)) + ' in / ' + esc(fmtNum(run.cacheReadTokens)) + ' cr / ' + esc(fmtNum(run.outputTokens)) + ' out</strong></span>'
-      + '<span><span class="stat-k">Cost</span> <strong>$' + Number(run.costUsd || 0).toFixed(4) + '</strong></span>'
+      + '<span><span class="stat-k">Cost</span> <strong>' + (run.costIncomplete ? 'Unavailable' : '$' + Number(run.costUsd || 0).toFixed(4)) + '</strong></span>'
       + '<span><span class="stat-k">Injected</span> <strong>' + esc(fmtBytes(runInjected)) + '</strong>' + (runInjected > 0 ? ' <span class="cell-sub">(' + esc(fmtBytes(runStartInjected)) + ' start &middot; ' + esc(fmtBytes(runMidInjected)) + ' mid)</span>' : '') + '</span>'
       + '</div>'
       + '</div>'

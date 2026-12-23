@@ -7,7 +7,7 @@ export const INJECTED_BYTES_DEFINITION = Object.freeze({
   summary:
     'UTF-8 byte length of modulator guidance text captured in Pi JSONL events (and/or v2 InterventionRecord streams), split into startInjectedBytes and midSessionInjectedBytes.',
   startInjectedBytes:
-    'Session-start custom messages recorded in JSONL (modulator-env-facts, modulator-start-text, modulator-turn0) or v2 start_prefix deliveries. Static systemPromptOptions.sections not emitted into Pi JSONL are not included unless logged in JSONL or v2 InterventionRecords.',
+    'Staged upfront guidance, session-start custom messages recorded in JSONL (modulator-env-facts, modulator-start-text, modulator-turn0) or v2 start_prefix deliveries. Static systemPromptOptions.sections not emitted into Pi JSONL are not included unless logged in JSONL or v2 InterventionRecords.',
   midSessionInjectedBytes:
     'Mid-session messages delivered during turns: appended tool-result notes, blocked tool_call refusal messages, completion-gate refusal messages, modulator-turn-tail messages, and deduplicated modulator-settle nudges.',
   excludedFromInjectedBytes:
@@ -291,7 +291,8 @@ export function metricsFromEvents(events, { onEvent, onIntervention } = {}) {
       m.outputTokens += Number(u.output ?? 0);
       m.cacheReadTokens += Number(u.cacheRead ?? 0);
       m.cacheWriteTokens += Number(u.cacheWrite ?? 0);
-      m.costUsd += Number(u.cost?.total ?? 0);
+      if (!Number.isFinite(u.cost?.total) || u.cost.total < 0) m.costIncomplete = true;
+      else m.costUsd += u.cost.total;
       continue;
     }
 
@@ -484,13 +485,20 @@ export function reconcileRunMetrics(result, events, v2Records = null) {
     events?.artifactRecordCount ? events.artifactRecords : legacy.artifactRecords,
   );
   const normalized = { ...result, ...split };
-  const useV2Bytes = Boolean(v2 && v2.injectedBytes > 0 && !(events?.injectedBytes > 0));
+  // Pi can emit only a subset of the actions (e.g. a completion refusal).
+  // The record stream covers the entire activation, including prefix delivery.
+  const source = v2 ?? events;
+  const upfront = Number(result.upfrontGuidanceBytes ?? 0);
   for (const field of [
     'injectedBytes', 'startInjectedBytes', 'midSessionInjectedBytes',
     'injectedMessages', 'startMessages', 'midSessionMessages',
   ]) {
-    normalized[field] = Number((useV2Bytes ? v2[field] : events?.[field]) ?? result[field] ?? 0);
+    normalized[field] = Number(source?.[field] ?? result[field] ?? 0);
+    if (upfront > 0 && !field.startsWith('midSession') && (source || !result.upfrontIncluded)) {
+      normalized[field] += field.endsWith('Bytes') ? upfront : 1;
+    }
   }
+  if (upfront > 0) normalized.upfrontIncluded = true;
   const hasV2Shadow = Boolean(v2 && sumCounterMap(v2.wouldHaveFired) > 0);
   normalized.wouldHaveFired = hasV2Shadow
     ? v2.wouldHaveFired
@@ -509,12 +517,12 @@ export function reconcileRunMetrics(result, events, v2Records = null) {
     };
   }
   normalized.timedOut = Boolean(result.timedOut);
-  normalized.infraError = !normalized.timedOut && Boolean(result.infraError);
+  normalized.infraError = !normalized.timedOut && Boolean(result.unrecoveredInfraError ?? result.infraError);
   normalized.exitReason = result.exitReason ?? classifyExitReason({
     code: result.piExitCode, signal: result.piSignal,
     timedOut: normalized.timedOut, lastStopReason: result.lastStopReason,
   });
-  if (normalized.timedOut || normalized.infraError || normalized.exitReason !== 'completed') {
+  if (normalized.timedOut || normalized.infraError || normalized.exitReason !== 'completed' || result.workflowComplete === false || result.withinBudget === false) {
     normalized.pass = false;
   }
   if (result.cacheHitShare === undefined) normalized.cacheHitShare = computeCacheHitShare(result);

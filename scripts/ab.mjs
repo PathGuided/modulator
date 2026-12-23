@@ -39,12 +39,13 @@ import {
   statSync,
   writeFileSync,
 } from 'node:fs';
-import { basename, dirname, isAbsolute, join, relative, resolve } from 'node:path';
+import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { deflateRawSync } from 'node:zlib';
 import { buildPiAdapterCapabilities } from '../src/adapters/pi/index.mjs';
+import { timingRules } from '../src/core/timing.mjs';
 import { createDefaultRegistry } from '../src/detectors/index.mjs';
 import {
   analyzePairedRuns,
@@ -140,7 +141,7 @@ Options:
   --no-review                   Disable extra isolated same-model Review calls in v2
   --frontier-model PROV/MODEL   Frontier reference model selector for p3-frontier arm
   --upfront-guidance PATH       Fixed-text guidance file staged into AGENTS.md for t1-upfront / t3-upfront-trigger
-  --yoked-seed INT              Deterministic integer seed for t4-yoked-reminder scheduling
+  --yoked-seed INT              Record the study seed for deterministic t4-yoked-reminder schedules
   --arms LIST                   Comma-separated arms:
                                   v1: vanilla,profiled,shadow
                                   Step 5 Timing: t0-none,t1-upfront,t2-trigger,t3-upfront-trigger,t4-yoked-reminder[,t2-live-facts]
@@ -161,6 +162,7 @@ Options:
   --keep                        Keep working copies after grading
   --map PATH                    Path to blind-map.json (blind-export / blind-import; kept outside blind-dir)
   --grades PATH                 Path to blind grades.json (blind-import)
+                                Set expected_check_ids on each task before running for blind grading
   --baseline ARM                Baseline arm for analyze (optional; auto-detected by study kind)
   --treatment ARM               Treatment arm for analyze (optional; auto-detected by study kind)
   --candidate-rule ID           Candidate rule ID for Step 4 paired analysis
@@ -203,9 +205,8 @@ export function isStockArm(arm) {
   return n === 'vanilla' || n === 'p0-stock' || n === 'p3-frontier';
 }
 
-export function isSilentV2Arm(arm) {
-  const n = normalizeArmName(arm);
-  return n === 't0-none' || n === 't1-upfront' || n === 't4-yoked-reminder' || n === 'rule-silent';
+function supportsExtraReview(arm) {
+  return isV1Arm(arm) || SINGLE_RULE_ARMS.includes(arm);
 }
 
 function parseCommaList(raw) {
@@ -413,7 +414,16 @@ export function validateRunOptions(values) {
   }
 
   const reviewRepair = Boolean(values['review-repair']);
-  let reviewRepairArms = arms.filter(a => a !== 'p1-rules-only' && !isTimingArm(a));
+  if (arms.includes('rule-silent') && !silentRules.length) {
+    throw new Error('Arm "rule-silent" requires --silent-rule');
+  }
+  if (arms.some(a => SINGLE_RULE_ARMS.includes(a)) && new Set([...disableRules, ...silentRules]).size !== 1) {
+    throw new Error('Single-rule comparisons require exactly one candidate rule');
+  }
+  if (arms.includes('t4-yoked-reminder') && !arms.includes('t2-trigger')) {
+    throw new Error('Arm "t4-yoked-reminder" requires a paired t2-trigger run');
+  }
+  let reviewRepairArms = arms.filter(supportsExtraReview);
   if (values['review-repair-arms'] !== undefined) {
     reviewRepairArms = values['review-repair-arms']
       .split(',')
@@ -426,6 +436,7 @@ export function validateRunOptions(values) {
       if (!VALID_ARMS.includes(arm)) {
         throw new Error(`Unknown arm ${JSON.stringify(arm)} in --review-repair-arms; expected one of ${VALID_ARMS.join(', ')}`);
       }
+      if (!supportsExtraReview(arm)) throw new Error('Extra review is unavailable for ' + arm);
       if (!arms.includes(arm)) throw new Error(`Arm ${arm} in --review-repair-arms is not enabled by --arms`);
     }
     if (!reviewRepair) throw new Error('--review-repair-arms requires --review-repair');
@@ -684,6 +695,7 @@ export function mergePhaseMetrics(phases) {
     cacheWriteTokens,
     cacheHitShare: computeCacheHitShare({ inputTokens, cacheReadTokens, cacheWriteTokens }),
     costUsd: Number(sum('costUsd').toFixed(6)),
+    ...(valid.some(p => p.costIncomplete) ? { costIncomplete: true } : {}),
     acted: split.acted,
     interventionCount: split.interventionCount,
     artifactRecords: split.artifactRecords,
@@ -918,14 +930,14 @@ export function buildArmPiInvocation({
     }
   } else {
     // v2 modulator-enabled arm (Timing, Product-vs-Frontier p1/p2, or Step 4 single-rule A/B)
-    const v2Mode = isSilentV2Arm(normalizedArm) ? 'silent' : 'active';
+    // Passive study rules run as observers. Keep adapter safety identical in every arm.
     const effectiveStacks = parseCommaList(stacks);
     const effectiveNoReview = Boolean(noReview) || normalizedArm === 'p1-rules-only' || isTimingArm(normalizedArm);
     const overrides = resolveArmRuleOverrides({ arm: normalizedArm, disableRules, silentRules });
 
     args.push('-e', extensionPath, '--no-skills');
     args.push('--modulator-engine', 'v2');
-    args.push('--modulator-mode', v2Mode);
+    args.push('--modulator-mode', 'active');
     if (effectiveStacks.length > 0) {
       args.push('--modulator-stack', effectiveStacks.join(','));
     }
@@ -941,7 +953,10 @@ export function buildArmPiInvocation({
 
     if (toolsFlag) env.PI_MODULATOR_PRESERVE_TOOLS = '1';
     if (recordsDir) env.PI_MODULATOR_RECORDS_DIR = recordsDir;
-    if (stateDir) env.PI_MODULATOR_STATE_DIR = stateDir;
+    if (stateDir) {
+      env.PI_MODULATOR_STATE_DIR = stateDir;
+      env.PI_MODULATOR_AB_STAGE = role;
+    }
     if (overrides.disabledRules.length > 0) {
       env.PI_MODULATOR_DISABLE_RULES = overrides.disabledRules.join(',');
     }
@@ -976,7 +991,7 @@ function runPi({ pi, cwd, args, env, outFile, timeoutMs }) {
     'PI_MODULATOR_SHA256', 'PI_MODULATOR_STATE_DIR', 'PI_MODULATOR_RECORDS_DIR',
     'PI_MODULATOR_TRUST_STORE', 'PI_MODULATOR_DISABLE_RULES', 'PI_MODULATOR_SILENT_RULES',
     'PI_MODULATOR_YOKED_SCHEDULE', 'PI_MODULATOR_YOKED_SEED', 'PI_MODULATOR_TIMING_ARM',
-    'PI_MODULATOR_UPFRONT_GUIDANCE', 'PI_MODULATOR_REVIEW_DEPTH',
+    'PI_MODULATOR_UPFRONT_GUIDANCE', 'PI_MODULATOR_REVIEW_DEPTH', 'PI_MODULATOR_AB_STAGE',
   ]) delete childEnv[name];
   Object.assign(childEnv, env);
 
@@ -1098,6 +1113,15 @@ function sha256Hex(content) {
   return createHash('sha256').update(content).digest('hex');
 }
 
+// A copied repository can contain links to the original checkout or host files.
+function requireRegularPath(path, directory = false) {
+  const stat = lstatSync(path, { throwIfNoEntry: false });
+  if (stat && !(directory ? stat.isDirectory() : stat.isFile() && stat.nlink === 1)) {
+    throw new Error('Refusing linked or unexpected file type at ' + path);
+  }
+  return Boolean(stat);
+}
+
 function amendSyntheticBaseCommit(work) {
   const git = (...args) => spawnSync('git', args, { cwd: work, encoding: 'utf8' });
   git('add', '-A');
@@ -1116,14 +1140,13 @@ function amendSyntheticBaseCommit(work) {
 /**
  * Load fixed-text upfront guidance for Timing Hypothesis upfront arms (`t1-upfront`,
  * `t3-upfront-trigger`). Uses explicit `--upfront-guidance <path>` or `task.upfront_guidance`
- * when supplied, otherwise deterministically synthesizes fixed-text guidance from static
- * `tell` rules (excluding rules with live `{...}` runtime placeholders).
+ * when supplied, otherwise use the same fixed variants as the trigger arm.
  */
 export function loadUpfrontGuidanceText({
   upfrontGuidancePath = null,
   task = null,
   tasksDir = null,
-  stacks = [],
+  studyRules = [],
 } = {}) {
   let sourcePath = upfrontGuidancePath ? resolve(upfrontGuidancePath) : null;
   if (!sourcePath && task?.upfront_guidance) {
@@ -1142,26 +1165,8 @@ export function loadUpfrontGuidanceText({
     };
   }
 
-  const discovered = discoverPacks({ stacks: parseCommaList(stacks), includeUniversal: true });
-  const lines = [
-    '# Working Guidelines',
-    '',
-    'Follow these static engineering guidelines throughout the task:',
-    '',
-  ];
-  const staticRules = [];
-  for (const loaded of discovered.packs) {
-    for (const rule of loaded.pack?.rules ?? []) {
-      const tell = typeof rule?.do?.tell === 'string' ? rule.do.tell.trim() : null;
-      if (!tell || /\{[^}]+\}/.test(tell)) continue;
-      if (rule.when?.event === 'start') continue;
-      staticRules.push({ id: rule.id, tell });
-    }
-  }
-  staticRules.sort((a, b) => a.id.localeCompare(b.id));
-  for (const r of staticRules) {
-    lines.push(`- ${r.tell}`);
-  }
+  const lines = ['# Working Guidelines', ''];
+  for (const { rule } of studyRules) lines.push('- ' + rule.do.tell);
   return {
     sourcePath: null,
     text: `${lines.join('\n')}\n`,
@@ -1179,7 +1184,7 @@ export function stageUpfrontAgentsMd(workDir, guidanceText) {
   const block = `${UPFRONT_GUIDANCE_MARKER}\n${trimmed}\n`;
   let appendedToExisting = false;
 
-  if (existsSync(agentsPath)) {
+  if (requireRegularPath(agentsPath)) {
     const existing = readFileSync(agentsPath, 'utf8');
     const sep = existing.endsWith('\n') ? '\n' : '\n\n';
     writeFileSync(agentsPath, `${existing}${sep}${block}`, 'utf8');
@@ -1207,17 +1212,14 @@ export function stageRepoDisabledRules(workDir, disabledRules = []) {
 
   const modDir = join(workDir, '.modulator');
   const configPath = join(modDir, 'config.json');
-  mkdirSync(modDir, { recursive: true });
+  if (!requireRegularPath(modDir, true)) mkdirSync(modDir);
 
   let existing = {};
-  if (existsSync(configPath)) {
-    try {
-      const parsed = JSON.parse(readFileSync(configPath, 'utf8'));
-      if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
-        existing = parsed;
-      }
-    } catch {
-      existing = {};
+  if (requireRegularPath(configPath)) {
+    existing = JSON.parse(readFileSync(configPath, 'utf8'));
+    if (!existing || typeof existing !== 'object' || Array.isArray(existing)
+        || (Object.hasOwn(existing, 'disabled_rules') && !Array.isArray(existing.disabled_rules))) {
+      throw new Error('Invalid repository config at ' + configPath);
     }
   }
 
@@ -1248,89 +1250,73 @@ export function computeArmRuleInventory({
   silentRules = [],
   model = null,
   candidateRuleIds = [],
+  role = 'build',
 } = {}) {
   const normalizedArm = normalizeArmName(arm);
   if (isStockArm(normalizedArm) || isV1Arm(normalizedArm)) {
     return { activeRuleIds: null, otherRulesSignature: null };
   }
   const overrides = resolveArmRuleOverrides({ arm: normalizedArm, disableRules, silentRules });
-  try {
-    const registry = createDefaultRegistry();
-    const capabilities = buildPiAdapterCapabilities();
-    const discovered = discoverPacks({
-      repoPath: workDir,
-      stacks: parseCommaList(stacks),
-      includeUniversal: true,
-      includeFailedTeamPacks: true,
-      registry,
-    });
-    const mergedDisabled = [
-      ...new Set([
-        ...(Array.isArray(discovered.config?.disabled_rules) ? discovered.config.disabled_rules : []),
-        ...overrides.disabledRules,
-      ]),
-    ];
-    const resolution = resolvePacks(discovered.packs, {
-      registry,
-      capabilities,
-      repoPath: workDir,
-      interactive: false,
-      disabledRules: mergedDisabled,
-      model: model ?? undefined,
-    });
-    const activeRuleIds = (resolution.activeRules ?? [])
-      .map(r => r.rule_id ?? r.rule?.id)
-      .filter(Boolean)
-      .sort();
-    const candidateSet = new Set(parseCommaList(candidateRuleIds));
-    const otherIds = activeRuleIds.filter(id => !candidateSet.has(id));
-    const otherRulesSignature = sha256Hex(JSON.stringify({
-      stacks: parseCommaList(stacks).sort(),
-      other_rule_ids: otherIds,
-    })).slice(0, 16);
-    return { activeRuleIds, otherRulesSignature };
-  } catch {
-    return { activeRuleIds: null, otherRulesSignature: null };
+  const registry = createDefaultRegistry();
+  const capabilities = buildPiAdapterCapabilities();
+  const discovered = discoverPacks({
+    repoPath: workDir,
+    stacks: parseCommaList(stacks),
+    includeUniversal: true,
+    includeFailedTeamPacks: true,
+    registry,
+  });
+  const mergedDisabled = [
+    ...new Set([
+      ...(Array.isArray(discovered.config?.disabled_rules) ? discovered.config.disabled_rules : []),
+      ...overrides.disabledRules,
+    ]),
+  ];
+  const resolution = resolvePacks(discovered.packs, {
+    registry,
+    capabilities,
+    repoPath: workDir,
+    interactive: false,
+    disabledRules: mergedDisabled,
+    model: model ?? undefined,
+  });
+  if (!discovered.ok || !resolution.ok) {
+    throw new Error([...discovered.errors, ...resolution.errors].join('; ') || 'Pack activation failed');
   }
+  const studyRules = timingRules(resolution.activeRules).filter(({ rule }) =>
+    !overrides.silentRules.includes(rule.id) && (!rule.when.role || [rule.when.role].flat().includes(role)));
+  const rules = isTimingArm(normalizedArm) ? studyRules : resolution.activeRules;
+  const activeRuleIds = rules.map(r => r.rule.id).filter(id => !overrides.silentRules.includes(id)).sort();
+  const candidateSet = new Set(parseCommaList(candidateRuleIds));
+  const otherRulesSignature = sha256Hex(JSON.stringify({
+    stacks: parseCommaList(stacks).sort(),
+    other_rule_ids: activeRuleIds.filter(id => !candidateSet.has(id)),
+  })).slice(0, 16);
+  if (SINGLE_RULE_ARMS.includes(normalizedArm) && normalizedArm !== 'rule-disabled') {
+    for (const id of candidateSet) {
+      if (!rules.some(r => r.rule.id === id)) throw new Error('Candidate rule is inactive or unknown: ' + id);
+    }
+  }
+  return { activeRuleIds, otherRulesSignature, studyRules };
+}
+
+function stageObservations(runDir, stage) {
+  const path = join(runDir, 'v2-state', 'ab-' + stage + '.jsonl');
+  return requireRegularPath(path) ? [...parseJsonl(readFileSync(path, 'utf8'))] : [];
 }
 
 /**
  * Extract ordered delivered mid-session messages from a completed run directory
- * (preferring v2 InterventionRecords, falling back to Pi JSONL timeline events).
+ * (preferring private study observations, falling back to Pi JSONL timeline events).
  */
 export function extractDeliveredMessagesFromRun(runDir) {
   if (!runDir || !existsSync(runDir)) return [];
   const messages = [];
 
-  const v2Records = readRunV2Records(runDir);
-  if (v2Records.length > 0) {
-    const delivered = v2Records
-      .filter(r =>
-        r.mode === 'active'
-        && r.delivery?.status === 'delivered'
-        && r.delivery?.prompt_position !== 'start_prefix'
-        && r.opportunity?.event_type !== 'start',
-      )
-      .sort((a, b) =>
-        (a.opportunity?.turn ?? 0) - (b.opportunity?.turn ?? 0)
-        || (a.opportunity?.seq ?? 0) - (b.opportunity?.seq ?? 0),
-      );
-    for (let i = 0; i < delivered.length; i += 1) {
-      const rec = delivered[i];
-      const text = typeof rec.delivery?.message_text === 'string'
-        ? rec.delivery.message_text
-        : `[${rec.opportunity.rule_id}]`;
-      const bytes = Number(rec.delivery?.injected_bytes ?? Buffer.byteLength(text, 'utf8'));
-      messages.push({
-        rule_id: rec.opportunity.rule_id,
-        text,
-        bytes,
-        source_turn: Number(rec.opportunity?.turn ?? 1),
-        source_seq: Number(rec.opportunity?.seq ?? i + 1),
-      });
-    }
-    if (messages.length > 0) return messages;
-  }
+  // The general record schema stores byte counts, never the delivered text.
+  const observed = ['build', 'review'].flatMap(stage => stageObservations(runDir, stage));
+  const tells = observed.filter(row => row.type === 'tell' && row.status === 'delivered');
+  if (tells.length) return tells;
 
   const eventsFile = join(runDir, 'events.jsonl');
   if (existsSync(eventsFile)) {
@@ -1338,7 +1324,7 @@ export function extractDeliveredMessagesFromRun(runDir) {
     let seq = 0;
     for (const t of timeline.turns ?? []) {
       for (const iv of t.interventions ?? []) {
-        if (iv.shadow || iv.isArtifact || iv.phase === 'start') continue;
+        if (iv.shadow || iv.isArtifact || !['tell', 'nudge'].includes(iv.action)) continue;
         if (!iv.bytes || !iv.text) continue;
         seq += 1;
         messages.push({
@@ -1350,6 +1336,11 @@ export function extractDeliveredMessagesFromRun(runDir) {
         });
       }
     }
+  }
+  const delivered = readRunV2Records(runDir).filter(r =>
+    r.opportunity.action_type === 'tell' && r.delivery.status === 'delivered');
+  if (delivered.length && delivered.length !== messages.length) {
+    throw new Error('Missing exact delivery text for paired trigger run');
   }
   return messages;
 }
@@ -1368,14 +1359,10 @@ export function buildYokedSchedule({
   maxMessagesPerTurn = 2,
   maxBytesPerTurn = 4096,
 } = {}) {
-  const rng = createSeededRng(`yoked:${seed}:${task}:${repeat}`);
   const queue = (Array.isArray(sourceMessages) ? sourceMessages : []).map((msg, index) => {
     const text = String(msg.text ?? '');
     const bytes = Number.isFinite(Number(msg.bytes)) ? Number(msg.bytes) : Buffer.byteLength(text, 'utf8');
     const sourceTurn = Math.max(1, Number(msg.source_turn ?? msg.turn ?? 1));
-    // Deterministic non-zero tie-break jitter for non-trigger scheduling diagnostics,
-    // while `due_turn` strictly matches the paired T2 delivery turn per Protocol Section 2.
-    const offsetTurns = 1 + Math.floor(rng() * 3);
     return {
       index,
       rule_id: String(msg.rule_id ?? msg.ruleId ?? `rule-${index + 1}`),
@@ -1384,8 +1371,6 @@ export function buildYokedSchedule({
       source_turn: sourceTurn,
       source_seq: Number(msg.source_seq ?? index + 1),
       due_turn: sourceTurn,
-      non_trigger_offset_turns: offsetTurns,
-      nominal_non_trigger_turn: sourceTurn + offsetTurns,
     };
   });
 
@@ -1395,7 +1380,7 @@ export function buildYokedSchedule({
     seed: Number(seed),
     task,
     repeat,
-    source_arm: sourceMessages.length > 0 ? sourceArm : null,
+    source_arm: sourceArm,
     source_run_dir: sourceRunDir,
     empty_queue: queue.length === 0,
     policy: {
@@ -1698,15 +1683,15 @@ export function summarizeResults(results) {
   return computeArmSummary(results).map(s => ({
     arm: s.arm,
     runs: s.runs,
-    passed: s.passedCount + '/' + s.runs + (s.infraErrorCount ? ' (+' + s.infraErrorCount + ' infra)' : ''),
+    passed: s.passedCount + '/' + s.runs + (s.infraErrorCount ? (s.attempts === s.runs ? ' (' : ' (+') + s.infraErrorCount + ' infra)' : ''),
     timeouts: s.timedOutCount,
     checks: s.sumChecksTotal ? s.sumChecksPassed + '/' + s.sumChecksTotal : '—',
     'median wall s': s.runs ? (s.medianWallMs / 1000).toFixed(0) : '—',
     'median turns': s.runs ? s.medianTurns : '—',
     'single-call turns': s.runs ? s.singleCallPct + '%' : '—',
     'cache hit': s.cacheHitShare == null ? '—' : (s.cacheHitShare * 100).toFixed(1) + '%',
-    'median cost $': s.runs ? s.medianCostUsd.toFixed(4) : '—',
-    'total cost $': s.totalCostUsd.toFixed(4),
+    'median cost $': s.runs && !s.costIncomplete ? s.medianCostUsd.toFixed(4) : '—',
+    'total cost $': s.costIncomplete ? '—' : s.totalCostUsd.toFixed(4),
     tokens: s.totalInputTokens + s.totalOutputTokens + s.totalCacheReadTokens + s.totalCacheWriteTokens,
     'injected B': s.totalInjectedBytes,
     acted: formatCounters(s.acted),
@@ -1902,7 +1887,7 @@ export function buildSummaryData(outDir) {
         cacheHitShare: r.cacheHitShare !== undefined
           ? r.cacheHitShare
           : computeCacheHitShare({ inputTokens, cacheReadTokens, cacheWriteTokens }),
-        costUsd: r.costUsd ?? 0,
+        costUsd: r.costIncomplete ? null : r.costUsd ?? 0,
         injectedBytes: Number(r.injectedBytes ?? 0),
         startInjectedBytes: Number(r.startInjectedBytes ?? 0),
         midSessionInjectedBytes: Number(r.midSessionInjectedBytes ?? 0),
@@ -2010,6 +1995,24 @@ function validateTaskOutput(outDir, name) {
   }
 }
 
+// Parent Pi JSONL excludes the child session. Both completion-tool and
+// ordinary settle reviews emit the same review_result event in the extension.
+function chargeReviews(metrics, observations) {
+  const seen = new Set();
+  for (const row of observations) {
+    if (row.type !== 'review' || seen.has(row.reviewer_session_id)) continue;
+    seen.add(row.reviewer_session_id);
+    const usage = row.usage ?? {};
+    if (Number.isFinite(usage.spend_usd) && usage.spend_usd >= 0) metrics.costUsd += usage.spend_usd;
+    else metrics.costIncomplete = true;
+    metrics.inputTokens += usage.input_tokens ?? 0;
+    metrics.outputTokens += usage.output_tokens ?? 0;
+    metrics.cacheReadTokens += usage.cache_read_tokens ?? 0;
+    metrics.cacheWriteTokens += usage.cache_write_tokens ?? 0;
+  }
+  metrics.cacheHitShare = computeCacheHitShare(metrics);
+}
+
 async function runStages({
   opts, task, arm, work, dir, baseSha, specPath,
   upfrontGuidancePath = null, yokedSchedulePath = null, recordsDir = null, stateDir = null,
@@ -2038,7 +2041,7 @@ async function runStages({
   async function execute(stage, prompt) {
     const primary = stage === task.role;
     const role = stage === 'review' ? 'review' : 'build';
-    if (isStockArm(arm) && specPath && (primary || stage === 'repair')) {
+    if ((isStockArm(arm) || opts.engine === 'v2') && specPath && (primary || stage === 'repair')) {
       prompt += '\n\nRead the specification at ' + specPath + '.';
     }
     if (primary && role === 'review' && isStockArm(arm) && task.expected_verdict) {
@@ -2068,6 +2071,7 @@ async function runStages({
     });
     effectiveModel = invocation.model;
     const { args, env } = invocation;
+    if (stateDir) env.PI_MODULATOR_AB_STAGE = stage;
     const outFile = join(dir, primary ? 'events.jsonl' : stage + '-events.jsonl');
     const budget = remaining();
     if (!budget.allowed) return exhaustBudget(stage);
@@ -2076,8 +2080,24 @@ async function runStages({
     if (lastRun.stderr) stderr = (stderr + '\n[' + stage + '] ' + lastRun.stderr).slice(-4000);
     const log = readFileSync(outFile, 'utf8');
     logs.push(log.trimEnd());
-    const metrics = metricsFromJsonl(log);
+    let hasAssistant = false;
+    const metrics = metricsFromJsonl(log, {
+      onEvent(event) {
+        if (event.type === 'message_end' && event.message?.role === 'assistant') hasAssistant = true;
+      },
+    });
     exitReason = classifyExitReason({ ...lastRun, lastStopReason: metrics.lastStopReason });
+    if (opts.engine === 'v2') {
+      const rows = stateDir ? stageObservations(dir, stage) : [];
+      if (stateDir && !rows.some(row => row.type === 'activated') && exitReason === 'completed') {
+        exitReason = 'activation_failed';
+      }
+      chargeReviews(metrics, rows);
+      if (!hasAssistant || (stateDir && exitReason !== 'completed')) metrics.costIncomplete = true;
+      if (!hasAssistant && exitReason === 'completed') exitReason = 'missing_response';
+      if (exitReason === 'completed' && rows.some(row => row.type === 'review'
+          && !['pass', 'needs-fix'].includes(row.verdict))) exitReason = 'review_failed';
+    }
     if (role === 'review') {
       reviewPayload = extractReviewFindingsForRepair(log, { arm });
       metrics.reviewVerdict = reviewPayload?.verdict ?? null;
@@ -2108,8 +2128,7 @@ async function runStages({
     opts.reviewRepair
     && task.role === 'build'
     && opts.reviewRepairArms.includes(arm)
-    && arm !== 'p1-rules-only'
-    && !isTimingArm(arm)
+    && supportsExtraReview(arm)
   ) {
     let diffStatText = '';
     if (exitReason !== 'completed') {
@@ -2244,14 +2263,26 @@ async function runEntry({ opts, entry, work, dir, tasksDir, scheduleLength }) {
       }
     }
 
+    ruleInventory = computeArmRuleInventory({
+      arm,
+      workDir: work,
+      stacks: opts.stacks,
+      disableRules: opts.disableRules,
+      silentRules: opts.silentRules,
+      model: opts.model,
+      role: task.role,
+      candidateRuleIds: [...opts.disableRules, ...opts.silentRules],
+    });
+
     if (isUpfrontArm(arm)) {
       const guidance = loadUpfrontGuidanceText({
         upfrontGuidancePath: opts.upfrontGuidance,
         task,
         tasksDir,
-        stacks: opts.stacks,
+        studyRules: ruleInventory.studyRules,
       });
       stagedUpfront = stageUpfrontAgentsMd(work, guidance.text);
+      stagedUpfront.matchesRules = ruleInventory.studyRules.every(({ rule }) => guidance.text.includes(rule.do.tell));
       stagedUpfrontSourcePath = guidance.sourcePath ?? stagedUpfront.path;
     }
 
@@ -2268,7 +2299,7 @@ async function runEntry({ opts, entry, work, dir, tasksDir, scheduleLength }) {
         repeat: n,
         seed: opts.yokedSeed,
         sourceArm: 't2-trigger',
-        sourceRunDir: existsSync(pairedT2Dir) ? pairedT2Dir : null,
+        sourceRunDir: relative(dir, pairedT2Dir),
       });
       yokedSchedulePath = join(dir, 'yoked-schedule.json');
       writeFileSync(yokedSchedulePath, `${JSON.stringify(yoked, null, 2)}\n`, 'utf8');
@@ -2281,17 +2312,6 @@ async function runEntry({ opts, entry, work, dir, tasksDir, scheduleLength }) {
         scheduleFile: 'yoked-schedule.json',
       };
     }
-
-    const effectiveModelForInventory = arm === 'p3-frontier' ? opts.frontierModel : opts.model;
-    ruleInventory = computeArmRuleInventory({
-      arm,
-      workDir: work,
-      stacks: opts.stacks,
-      disableRules: opts.disableRules,
-      silentRules: opts.silentRules,
-      model: effectiveModelForInventory,
-      candidateRuleIds: [...opts.disableRules, ...opts.silentRules],
-    });
   }
 
   if (task.role === 'review' && task.patch) {
@@ -2319,9 +2339,25 @@ async function runEntry({ opts, entry, work, dir, tasksDir, scheduleLength }) {
   });
 
   const v2Records = opts.engine === 'v2' ? readRunV2Records(dir) : [];
-  const metrics = v2Records.length > 0
-    ? reconcileRunMetrics(rawMetrics, null, v2Records)
+  const metrics = opts.engine === 'v2'
+    ? reconcileRunMetrics({ ...rawMetrics, upfrontGuidanceBytes: stagedUpfront?.bytes ?? 0, exitReason, timedOut }, null, v2Records)
     : rawMetrics;
+  if (yokedScheduleSummary) {
+    const schedule = JSON.parse(readFileSync(yokedSchedulePath, 'utf8'));
+    const attempts = stageObservations(dir, task.role).filter(row => row.type === 'tell');
+    schedule.outcomes = schedule.queue.map(item => {
+      const index = attempts.findIndex(row => row.rule_id === item.rule_id && row.text === item.text);
+      const actual = index < 0 ? null : attempts.splice(index, 1)[0];
+      return {
+        index: item.index, rule_id: item.rule_id, status: actual?.status ?? 'undelivered',
+        bytes: actual?.bytes ?? 0, turn: actual?.source_turn ?? null,
+        offset_turns: actual ? actual.source_turn - item.due_turn : null,
+        deferrals: Math.max(0, (actual?.source_turn ?? metrics.turns + 1) - item.due_turn),
+      };
+    });
+    writeFileSync(yokedSchedulePath, JSON.stringify(schedule, null, 2) + '\n');
+    yokedScheduleSummary.outcomes = schedule.outcomes;
+  }
 
   // Capture candidate.patch before check runs or work/ is deleted.
   captureCandidatePatch(work, join(dir, 'candidate.patch'), baseSha);
@@ -2329,12 +2365,13 @@ async function runEntry({ opts, entry, work, dir, tasksDir, scheduleLength }) {
   const resultFile = join(dir, 'result.json');
   const checkReportFile = join(dir, 'check-report.json');
   const effectiveNoReview = opts.engine === 'v2'
-    ? (Boolean(opts.noReview) || arm === 'p1-rules-only' || isTimingArm(arm))
+    ? (isStockArm(arm) || Boolean(opts.noReview) || arm === 'p1-rules-only' || isTimingArm(arm))
     : false;
 
   const baseResult = {
     task: task.name,
     role: task.role,
+    ...(task.expected_check_ids ? { expectedCheckIds: task.expected_check_ids } : {}),
     arm,
     engine: opts.engine,
     repeat: n,
@@ -2344,12 +2381,14 @@ async function runEntry({ opts, entry, work, dir, tasksDir, scheduleLength }) {
     model: effectiveModel,
     profile: opts.engine === 'v1' ? (arm === 'vanilla' ? null : opts.profile) : null,
     ...(opts.engine === 'v2' ? {
+      plannedRuns: scheduleLength,
       stacks: opts.stacks,
       disabledRules: stagedRuleOverrides.disabledRules,
       silentRules: stagedRuleOverrides.silentRules,
       noReview: effectiveNoReview,
       ...(stagedUpfront ? {
         upfrontGuidanceStaged: true,
+        upfrontMatchesRules: stagedUpfront.matchesRules,
         upfrontGuidanceBytes: stagedUpfront.bytes,
         upfrontGuidanceSha256: stagedUpfront.sha256,
       } : {}),
@@ -2407,7 +2446,7 @@ async function runEntry({ opts, entry, work, dir, tasksDir, scheduleLength }) {
       ? `FAIL (${exitReason} during ${cutoffStage})`
       : finalResult.pass ? 'pass' : 'FAIL';
   console.log(
-    `${statusLabel}${checksTag} in ${(finalResult.wallMs / 1000).toFixed(0)}s, ${finalResult.turns} turns${verdictTag}, $${finalResult.costUsd.toFixed(4)}`,
+    `${statusLabel}${checksTag} in ${(finalResult.wallMs / 1000).toFixed(0)}s, ${finalResult.turns} turns${verdictTag}, ${finalResult.costIncomplete ? 'cost unavailable' : '$' + finalResult.costUsd.toFixed(4)}`,
   );
 }
 
@@ -2417,34 +2456,24 @@ async function runEntry({ opts, entry, work, dir, tasksDir, scheduleLength }) {
 
 function isPathInside(childPath, parentPath) {
   const rel = relative(resolve(parentPath), resolve(childPath));
-  return rel === '' || (!rel.startsWith('..') && !isAbsolute(rel));
+  return rel !== '..' && !rel.startsWith('..' + sep) && !isAbsolute(rel);
 }
 
 const BLIND_EXCLUDED_DIFF_PATHS = [
-  /^\.modulator\/(?:config|pack|rules)\.json$/i,
+  /^\.modulator\//i,
   /^yoked-schedule\.json$/i,
 ];
 
 /**
  * Strip harness preambles, arm/flag comment headers, and staged `.modulator/` or
- * upfront-guidance diff blocks from a candidate patch while preserving genuine source hunks.
+ * schedule diff blocks. Reject upfront guidance in an otherwise genuine source hunk.
  */
 export function sanitizeCandidatePatchForBlind(patchText) {
   const raw = String(patchText ?? '');
   if (!raw.trim()) return '';
 
   const diffStart = raw.search(/^diff --git /m);
-  if (diffStart === -1) {
-    // No standard git diff headers; strip any leading harness metadata comments.
-    const cleanedLines = raw.split('\n').filter(line => {
-      const trimmed = line.trim();
-      if (/^#\s*(?:arm|condition|profile|flags?|model|engine|modulator)\b/i.test(trimmed)) return false;
-      if (/--modulator-[a-z-]+/i.test(trimmed)) return false;
-      return true;
-    });
-    const text = cleanedLines.join('\n').trim();
-    return text ? `${text}\n` : '';
-  }
+  if (diffStart === -1) throw new Error('Expected a Git diff for blind grading');
 
   // Drop anything before the first `diff --git ` header (e.g. commit/arm metadata preambles).
   const body = raw.slice(diffStart);
@@ -2457,7 +2486,9 @@ export function sanitizeCandidatePatchForBlind(patchText) {
     const pathB = headerMatch ? headerMatch[2].replace(/^"|"$/g, '') : '';
     const excludedPath = BLIND_EXCLUDED_DIFF_PATHS.some(re => re.test(pathA) || re.test(pathB));
     if (excludedPath) continue;
-    if (section.includes(UPFRONT_GUIDANCE_MARKER)) continue;
+    if (section.includes(UPFRONT_GUIDANCE_MARKER)) {
+      throw new Error('Candidate includes staged upfront guidance');
+    }
     kept.push(section);
   }
 
@@ -2497,9 +2528,82 @@ function shuffleCryptoOrRng(items, rng) {
   return copy;
 }
 
+// Resolve the nearest existing parent, including aliases of a not-yet-created output.
+function physicalPath(path) {
+  if (lstatSync(path, { throwIfNoEntry: false })) return realpathSync(path);
+  return join(physicalPath(dirname(path)), basename(path));
+}
+
+function blindArtifact(item, submissionId) {
+  let artifactType;
+  let artifactFile;
+  let contents;
+  let validSubmission = false;
+
+  if (item.role === 'review') {
+    artifactType = 'review';
+    artifactFile = 'review-submission.json';
+    const eventsPath = join(item.runDir, 'events.jsonl');
+    let reviewObj = null;
+    if (requireRegularPath(eventsPath)) {
+      reviewObj = extractReviewFindingsForRepair(readFileSync(eventsPath, 'utf8'), { arm: item.arm });
+    }
+    const verdict = reviewObj?.verdict ?? null;
+    const findings = Array.isArray(reviewObj?.findings)
+      ? reviewObj.findings.map(f => ({
+          ...(f.id ? { id: f.id } : {}),
+          ...(f.severity ? { severity: f.severity } : {}),
+          ...(f.category ? { category: f.category } : {}),
+          ...(f.file ? { file: f.file } : f.path ? { file: f.path } : {}),
+          ...(f.line != null ? { line: f.line } : {}),
+          ...(f.actionable !== undefined ? { actionable: Boolean(f.actionable) } : {}),
+          ...(f.title ? { title: f.title } : {}),
+          ...(f.summary ? { summary: f.summary } : {}),
+          ...(f.detail ? { detail: f.detail } : {}),
+          ...(f.evidence ? { evidence: f.evidence } : {}),
+          ...(f.correction ? { correction: f.correction } : {}),
+        }))
+      : [];
+    const payload = {
+      submission_id: submissionId,
+      task: item.task,
+      verdict,
+      findings,
+      ...(typeof reviewObj?.summary === 'string' ? { summary: reviewObj.summary } : {}),
+    };
+    contents = `${JSON.stringify(payload, null, 2)}\n`;
+    validSubmission = verdict === 'pass' || verdict === 'needs-fix';
+  } else {
+    artifactType = 'patch';
+    artifactFile = 'candidate.patch';
+    const rawPatchPath = join(item.runDir, 'candidate.patch');
+    const rawPatch = requireRegularPath(rawPatchPath) ? readFileSync(rawPatchPath, 'utf8') : '';
+    contents = sanitizeCandidatePatchForBlind(rawPatch);
+    validSubmission = contents.trim().length > 0;
+  }
+
+  return { artifactType, artifactFile, contents, validSubmission, artifactSha256: sha256Hex(contents) };
+}
+
+function assertBlindContent(text, runs) {
+  const tokens = new Set([
+    UPFRONT_GUIDANCE_MARKER, '--modulator-', 'PI_MODULATOR_', '.modulator/', 'yoked-schedule.json',
+    '--frontier-model', '--disable-rule', '--silent-rule', '--upfront-guidance', '--yoked-seed',
+  ]);
+  for (const { result, arm, runDir } of runs) {
+    for (const value of [arm, result.model, result.model?.split('/').at(-1), result.profile, runDir]) {
+      if (value && value.length >= 3) tokens.add(value);
+    }
+  }
+  const lower = text.toLowerCase();
+  for (const token of tokens) {
+    if (lower.includes(token.toLowerCase())) throw new Error('Identity leak in blind submission. Review candidate and metadata before export.');
+  }
+}
+
 /**
  * Export a detached blind-grading bundle from `<outDir>` into `<blindDir>`:
- * - Strips all arm labels, CLI flags, model names, and original run paths from staged submissions.
+ * - Rejects known identity markers that remain after removing harness metadata.
  * - Assigns unique opaque randomized submission IDs and randomizes grading order.
  * - Writes `blind-map.json` strictly OUTSIDE `<blindDir>` (fail-closed if `--map` points inside).
  */
@@ -2514,39 +2618,40 @@ export function exportBlindBundle(outDir, blindDir, {
     throw new Error(`Output directory does not exist: ${absOutDir}`);
   }
   const absBlindDir = resolve(blindDir);
-  let absMapPath;
-  if (mapPath) {
-    absMapPath = resolve(mapPath);
-  } else if (!isPathInside(absOutDir, absBlindDir)) {
-    absMapPath = join(absOutDir, 'blind-map.json');
-  } else {
-    absMapPath = join(dirname(absBlindDir), `${basename(absBlindDir)}-blind-map.json`);
+  const absMapPath = resolve(mapPath ?? join(absOutDir, 'blind-map.json'));
+  const target = physicalPath(absBlindDir);
+  const source = realpathSync(absOutDir);
+  const mapTarget = physicalPath(absMapPath);
+  if (isPathInside(source, target) || isPathInside(target, source)) {
+    throw new Error('Refused blind directory that equals or contains the run output, or is inside it');
   }
-
-  if (isPathInside(absOutDir, absBlindDir)) {
-    throw new Error(
-      `Refused to export blind bundle into a directory that equals or contains <out-dir> (${absBlindDir})`,
-    );
+  if (isPathInside(mapTarget, target) || isPathInside(target, mapTarget)) {
+    throw new Error('Refused to write blind-map.json inside the blind grader bundle directory');
   }
-  if (isPathInside(absMapPath, absBlindDir)) {
-    throw new Error(
-      `Refused to write blind-map.json inside the blind grader bundle directory (${absBlindDir}); pass --map <outside-path>`,
-    );
+  if (requireRegularPath(absBlindDir, true) && readdirSync(absBlindDir).length) {
+    throw new Error('Blind export needs a new or empty directory');
   }
+  if (requireRegularPath(absMapPath)) throw new Error('Blind map already exists. Choose a new map path.');
 
   const discoveredRuns = [];
   for (const taskEntry of readdirSync(absOutDir).sort()) {
     const taskDir = join(absOutDir, taskEntry);
-    if (!statSync(taskDir).isDirectory()) continue;
+    if (!lstatSync(taskDir).isDirectory()) continue;
     for (const runEntry of readdirSync(taskDir).sort()) {
       const runDir = join(taskDir, runEntry);
-      if (!statSync(runDir).isDirectory()) continue;
+      if (!lstatSync(runDir).isDirectory()) continue;
       const resultFile = join(runDir, 'result.json');
-      if (!existsSync(resultFile)) continue;
+      if (!requireRegularPath(resultFile)) continue;
       const result = JSON.parse(readFileSync(resultFile, 'utf8'));
       const arm = normalizeArmName(result.arm ?? runEntry.replace(/-\d+$/, ''));
       const repeatMatch = /-(\d+)$/.exec(runEntry);
       const repeat = Number(result.repeat ?? (repeatMatch ? repeatMatch[1] : 1));
+      if (result.task !== taskEntry || result.repeat !== repeat || !Number.isSafeInteger(repeat)
+          || repeat < 1 || normalizeArmName(runEntry.replace(/-\d+$/, '')) !== arm
+          || Number(repeatMatch?.[1]) !== repeat || !VALID_ARMS.includes(arm)
+          || !['build', 'review'].includes(result.role ?? 'build')) {
+        throw new Error('Invalid blind assignment in ' + resultFile);
+      }
       discoveredRuns.push({
         taskEntry,
         runEntry,
@@ -2569,67 +2674,36 @@ export function exportBlindBundle(outDir, blindDir, {
   const randomized = shuffleCryptoOrRng(discoveredRuns, rng);
   const usedIds = new Set();
 
-  rmSync(absBlindDir, { recursive: true, force: true });
-  mkdirSync(join(absBlindDir, 'submissions'), { recursive: true });
+  // Validate the entire handoff before exposing any of it to the grader.
+  const prepared = randomized.map(item => {
+    const submissionId = generateOpaqueSubmissionId(usedIds, rng);
+    const artifact = blindArtifact(item, submissionId);
+    assertBlindContent(artifact.contents, discoveredRuns);
+    const ids = item.result.expectedCheckIds;
+    if (artifact.validSubmission && (!Array.isArray(ids) || !ids.length || ids.length !== new Set(ids).size
+        || ids.some(id => typeof id !== 'string' || !id.trim()))) {
+      throw new Error('Blind grading requires frozen expected_check_ids on task ' + item.task);
+    }
+    return { item, submissionId, artifact };
+  });
+  assertBlindContent(JSON.stringify([suiteId, ...discoveredRuns.map(item => item.task)]), discoveredRuns);
+  mkdirSync(absBlindDir, { recursive: true });
+  mkdirSync(dirname(absMapPath), { recursive: true });
+  // Check again after creation for aliases on case-insensitive filesystems.
+  if (isPathInside(physicalPath(absMapPath), realpathSync(absBlindDir))) {
+    throw new Error('Refused to write blind-map.json inside the blind grader bundle directory');
+  }
+  mkdirSync(join(absBlindDir, 'submissions'));
 
   const graderManifestSubmissions = [];
   const sealedMapSubmissions = [];
 
-  for (const item of randomized) {
-    const submissionId = generateOpaqueSubmissionId(usedIds, rng);
+  for (const { item, submissionId, artifact } of prepared) {
     const subDir = join(absBlindDir, 'submissions', submissionId);
     mkdirSync(subDir, { recursive: true });
 
-    let artifactType;
-    let artifactFile;
-    let artifactSha256 = null;
-    let validSubmission = false;
-
-    if (item.role === 'review') {
-      artifactType = 'review';
-      artifactFile = 'review-submission.json';
-      const eventsPath = join(item.runDir, 'events.jsonl');
-      let reviewObj = null;
-      if (existsSync(eventsPath)) {
-        reviewObj = extractReviewFindingsForRepair(readFileSync(eventsPath, 'utf8'), { arm: item.arm });
-      }
-      const verdict = reviewObj?.verdict ?? item.result.reviewVerdict ?? null;
-      const findings = Array.isArray(reviewObj?.findings)
-        ? reviewObj.findings.map(f => ({
-            ...(f.id ? { id: f.id } : {}),
-            ...(f.severity ? { severity: f.severity } : {}),
-            ...(f.category ? { category: f.category } : {}),
-            ...(f.file ? { file: f.file } : f.path ? { file: f.path } : {}),
-            ...(f.line != null ? { line: f.line } : {}),
-            ...(f.actionable !== undefined ? { actionable: Boolean(f.actionable) } : {}),
-            ...(f.title ? { title: f.title } : {}),
-            ...(f.summary ? { summary: f.summary } : {}),
-            ...(f.detail ? { detail: f.detail } : {}),
-            ...(f.evidence ? { evidence: f.evidence } : {}),
-            ...(f.correction ? { correction: f.correction } : {}),
-          }))
-        : [];
-      const payload = {
-        submission_id: submissionId,
-        task: item.task,
-        verdict,
-        findings,
-        ...(typeof reviewObj?.summary === 'string' ? { summary: reviewObj.summary } : {}),
-      };
-      const payloadBytes = `${JSON.stringify(payload, null, 2)}\n`;
-      writeFileSync(join(subDir, artifactFile), payloadBytes, 'utf8');
-      artifactSha256 = sha256Hex(payloadBytes);
-      validSubmission = verdict === 'pass' || verdict === 'needs-fix';
-    } else {
-      artifactType = 'patch';
-      artifactFile = 'candidate.patch';
-      const rawPatchPath = join(item.runDir, 'candidate.patch');
-      const rawPatch = existsSync(rawPatchPath) ? readFileSync(rawPatchPath, 'utf8') : '';
-      const cleanPatch = sanitizeCandidatePatchForBlind(rawPatch);
-      writeFileSync(join(subDir, artifactFile), cleanPatch, 'utf8');
-      artifactSha256 = sha256Hex(cleanPatch);
-      validSubmission = cleanPatch.trim().length > 0;
-    }
+    const { artifactType, artifactFile, artifactSha256, validSubmission, contents } = artifact;
+    writeFileSync(join(subDir, artifactFile), contents, { flag: 'wx' });
 
     const submissionMeta = {
       submission_id: submissionId,
@@ -2659,6 +2733,8 @@ export function exportBlindBundle(outDir, blindDir, {
       arm: item.arm,
       repeat: item.repeat,
       run_entry: item.runEntry,
+      expected_check_ids: item.result.expectedCheckIds ?? null,
+      model: item.result.model ?? null,
       result_file: `${item.taskEntry}/${item.runEntry}/result.json`,
       artifact_type: artifactType,
       valid_submission: validSubmission,
@@ -2688,8 +2764,7 @@ export function exportBlindBundle(outDir, blindDir, {
     created_at: new Date().toISOString(),
     submissions: sealedMapSubmissions,
   };
-  mkdirSync(dirname(absMapPath), { recursive: true });
-  writeFileSync(absMapPath, `${JSON.stringify(blindMap, null, 2)}\n`, 'utf8');
+  writeFileSync(absMapPath, `${JSON.stringify(blindMap, null, 2)}\n`, { flag: 'wx', mode: 0o600 });
 
   return {
     blindDir: absBlindDir,
@@ -2706,71 +2781,33 @@ export function exportBlindBundle(outDir, blindDir, {
  * `docs/evaluation/grader-and-holdout-contract.md` Section 5.2.
  */
 export function evaluateFailClosedBlindGrade(gradeEntry, {
-  workflowComplete = true,
-  withinBudget = true,
-  unrecoveredInfraError = false,
-  mappedValidSubmission = true,
+  workflowComplete,
+  withinBudget,
+  unrecoveredInfraError,
+  mappedValidSubmission,
+  expectedCheckIds,
 } = {}) {
   if (!gradeEntry || typeof gradeEntry !== 'object') {
     return { graderPassed: false, pass: false, checkReport: null, reason: 'missing_grade' };
   }
 
-  const entryValidSubmission = gradeEntry.validSubmission ?? gradeEntry.valid_submission ?? true;
-  const validSubmission = mappedValidSubmission === true && entryValidSubmission === true;
-  const graderExitCode = gradeEntry.graderExitCode ?? gradeEntry.grader_exit_code ?? 0;
-  const report = gradeEntry.report ?? gradeEntry.check_report ?? null;
-  const expectedCheckIds = gradeEntry.expectedCheckIds ?? gradeEntry.expected_check_ids ?? null;
-
-  let graderPassed = false;
-  let normalizedReport = null;
-
-  if (report !== null && report !== undefined) {
-    if (
-      validSubmission === true
-      && graderExitCode === 0
-      && typeof report === 'object'
-      && Number.isSafeInteger(report.total)
-      && Number.isSafeInteger(report.passed)
-      && Array.isArray(report.checks)
-      && report.total > 0
-      && report.passed === report.total
-      && report.checks.length === report.total
-    ) {
-      if (Array.isArray(expectedCheckIds)) {
-        const remaining = new Set(expectedCheckIds);
-        if (remaining.size > 0 && remaining.size === expectedCheckIds.length && report.total === remaining.size) {
-          let allOk = true;
-          for (const check of report.checks) {
-            if (check?.ok !== true || typeof check.id !== 'string' || !check.id || !remaining.delete(check.id)) {
-              allOk = false;
-              break;
-            }
-          }
-          graderPassed = allOk && remaining.size === 0;
-        }
-      } else {
-        const seen = new Set();
-        let allOk = true;
-        for (const check of report.checks) {
-          if (check?.ok !== true || typeof check.id !== 'string' || !check.id || seen.has(check.id)) {
-            allOk = false;
-            break;
-          }
-          seen.add(check.id);
-        }
-        graderPassed = allOk;
-      }
-    }
-    if (report && typeof report === 'object' && Array.isArray(report.checks)) {
-      normalizedReport = {
-        passed: Number.isSafeInteger(report.passed) ? report.passed : report.checks.filter(c => c?.ok === true).length,
-        total: Number.isSafeInteger(report.total) ? report.total : report.checks.length,
-        checks: report.checks,
-      };
-    }
-  } else {
-    graderPassed = validSubmission === true && graderExitCode === 0 && gradeEntry.pass === true;
-  }
+  const validSubmission = mappedValidSubmission === true
+    && (gradeEntry.validSubmission ?? gradeEntry.valid_submission) === true;
+  const graderExitCode = gradeEntry.graderExitCode ?? gradeEntry.grader_exit_code;
+  const report = gradeEntry.report ?? gradeEntry.check_report;
+  const ids = Array.isArray(expectedCheckIds) ? expectedCheckIds : [];
+  const remaining = new Set(ids);
+  const normalizedReport = Array.isArray(report?.checks)
+    && Number.isSafeInteger(report.total) && report.total > 0
+    && report.total === report.checks.length
+    && report.checks.every(c => typeof c?.ok === 'boolean' && typeof c.id === 'string' && c.id.trim())
+    && report.passed === report.checks.filter(c => c.ok).length
+    ? { passed: report.passed, total: report.total, checks: report.checks }
+    : null;
+  const graderPassed = validSubmission && graderExitCode === 0 && normalizedReport !== null
+    && remaining.size === ids.length && report.total === remaining.size
+    && report.passed === report.total
+    && report.checks.every(c => c.ok === true && remaining.delete(c.id));
 
   const pass = Boolean(
     graderPassed
@@ -2852,11 +2889,11 @@ export function importBlindGrades(outDir, { gradesPath, mapPath }) {
       throw new Error(`Duplicate grade entry for submission_id ${JSON.stringify(id)}`);
     }
     const mapped = mapById.get(id);
-    const suppliedDigest = g.artifact_sha256 ?? g.candidate_patch_sha256 ?? g.review_submission_sha256 ?? null;
-    if (suppliedDigest && mapped.artifact_sha256 && suppliedDigest !== mapped.artifact_sha256) {
-      throw new Error(
-        `Digest mismatch for ${id}: grades.json reported ${suppliedDigest}, blind-map.json sealed ${mapped.artifact_sha256}`,
-      );
+    const digests = [g.artifact_sha256, g.candidate_patch_sha256, g.review_submission_sha256]
+      .filter(value => value !== undefined);
+    if ((mapped.valid_submission === true && !digests.length)
+        || digests.some(value => value !== mapped.artifact_sha256)) {
+      throw new Error('Digest mismatch or missing digest for ' + id);
     }
     gradesById.set(id, g);
   }
@@ -2867,30 +2904,59 @@ export function importBlindGrades(outDir, { gradesPath, mapPath }) {
   let failedCount = 0;
   let missingCount = 0;
 
-  for (const mapped of blindMap.submissions) {
-    const relResult = mapped.result_file ?? `${mapped.task}/${mapped.run_entry ?? `${mapped.arm}-${mapped.repeat}`}/result.json`;
+  // Preflight the whole block so a stale map cannot partially overwrite a newer study.
+  const seenResults = new Set();
+  const prepared = blindMap.submissions.map(mapped => {
+    const relResult = mapped.result_file;
+    if (typeof relResult !== 'string' || !/^[^/\\]+\/[^/\\]+\/result\.json$/.test(relResult)
+        || relResult.split('/').some(component => component === '.' || component === '..')) {
+      throw new Error('Refused mapped result path ' + relResult);
+    }
     const resultFile = resolve(absOutDir, relResult);
-    if (!isPathInside(resultFile, absOutDir)) {
-      throw new Error(`Refused mapped result path outside ${absOutDir}: ${relResult}`);
-    }
-    if (!existsSync(resultFile)) {
-      throw new Error(`Mapped result.json not found for ${mapped.submission_id}: ${resultFile}`);
-    }
-
+    const runDir = dirname(resultFile);
+    requireRegularPath(dirname(runDir), true);
+    requireRegularPath(runDir, true);
+    requireRegularPath(resultFile);
+    requireRegularPath(join(runDir, 'check-report.json'));
+    requireRegularPath(join(runDir, 'check.log'));
+    const real = realpathSync(resultFile);
+    if (seenResults.has(real)) throw new Error('Duplicate mapped result ' + relResult);
+    seenResults.add(real);
     const existing = JSON.parse(readFileSync(resultFile, 'utf8'));
+    if (relResult !== `${mapped.task}/${mapped.run_entry}/result.json`
+        || mapped.task !== existing.task || mapped.arm !== normalizeArmName(existing.arm)
+        || mapped.repeat !== existing.repeat || mapped.role !== (existing.role ?? 'build')
+        || mapped.model !== (existing.model ?? null)
+        || JSON.stringify(mapped.expected_check_ids) !== JSON.stringify(existing.expectedCheckIds ?? null)) {
+      throw new Error('Assignment mismatch for ' + mapped.submission_id);
+    }
+    const artifact = blindArtifact({ ...mapped, runDir }, mapped.submission_id);
+    if (mapped.artifact_sha256 !== artifact.artifactSha256 || mapped.valid_submission !== artifact.validSubmission
+        || mapped.artifact_type !== artifact.artifactType) {
+      throw new Error('Digest mismatch or invalid artifact for ' + mapped.submission_id);
+    }
+    return { mapped, resultFile, existing };
+  });
+  const summaryPath = join(absOutDir, 'blind-import-summary.json');
+  requireRegularPath(summaryPath);
+  for (const { mapped, resultFile, existing } of prepared) {
     const gradeEntry = gradesById.get(mapped.submission_id) ?? null;
     const isMissing = gradeEntry === null;
     if (isMissing) missingCount += 1;
 
-    const workflowComplete = (existing.exitReason ?? 'completed') === 'completed';
-    const withinBudget = !Boolean(existing.timedOut);
-    const unrecoveredInfraError = Boolean(existing.infraError);
+    const workflowComplete = existing.exitReason === 'completed' && existing.workflowComplete !== false
+      && !existing.cutoffStage && !existing.cutoffReason
+      && (existing.piExitCode === undefined || existing.piExitCode === 0) && !existing.piSignal;
+    const withinBudget = existing.timedOut === false && existing.withinBudget !== false
+      && (!(existing.budgetMs > 0) || (Number.isFinite(existing.wallMs) && existing.wallMs <= existing.budgetMs));
+    const unrecoveredInfraError = existing.unrecoveredInfraError ?? existing.infraError;
 
     const evaluation = evaluateFailClosedBlindGrade(gradeEntry, {
       workflowComplete,
       withinBudget,
       unrecoveredInfraError,
-      mappedValidSubmission: mapped.valid_submission !== false,
+      mappedValidSubmission: mapped.valid_submission,
+      expectedCheckIds: mapped.expected_check_ids,
     });
 
     if (evaluation.pass) passedCount += 1;
@@ -2905,11 +2971,9 @@ export function importBlindGrades(outDir, { gradesPath, mapPath }) {
       blindGradeMissing: isMissing,
       blindSubmissionId: mapped.submission_id,
       blindGradedAt: gradedAt,
-      ...(evaluation.checkReport ? {
-        checksPassed: evaluation.checkReport.passed,
-        checksTotal: evaluation.checkReport.total,
-        checks: evaluation.checkReport.checks,
-      } : {}),
+      checksPassed: evaluation.checkReport?.passed ?? 0,
+      checksTotal: evaluation.checkReport?.total ?? 0,
+      checks: evaluation.checkReport?.checks ?? [],
     };
     writeFileSync(resultFile, `${JSON.stringify(updated, null, 2)}\n`, 'utf8');
 
@@ -2919,10 +2983,9 @@ export function importBlindGrades(outDir, { gradesPath, mapPath }) {
         `${JSON.stringify(evaluation.checkReport, null, 2)}\n`,
         'utf8',
       );
-    }
-    if (typeof gradeEntry?.checkLog === 'string' || typeof gradeEntry?.check_log === 'string') {
-      writeFileSync(join(dirname(resultFile), 'check.log'), gradeEntry.checkLog ?? gradeEntry.check_log, 'utf8');
-    }
+    } else rmSync(join(dirname(resultFile), 'check-report.json'), { force: true });
+    const checkLog = gradeEntry?.checkLog ?? gradeEntry?.check_log;
+    writeFileSync(join(dirname(resultFile), 'check.log'), typeof checkLog === 'string' ? checkLog : '', 'utf8');
 
     imported.push({
       submission_id: mapped.submission_id,
@@ -2947,7 +3010,6 @@ export function importBlindGrades(outDir, { gradesPath, mapPath }) {
     missing: missingCount,
     submissions: imported,
   };
-  const summaryPath = join(absOutDir, 'blind-import-summary.json');
   writeFileSync(summaryPath, `${JSON.stringify(summary, null, 2)}\n`, 'utf8');
   return { ...summary, summaryPath };
 }
@@ -2994,14 +3056,14 @@ function toPairedAnalyzerRuns(entries, { includeRuleSignatures = false } = {}) {
     task_id: run.task,
     repeat: Number(run.repeat ?? 1),
     arm: run.arm,
-    pass: Boolean(run.pass),
-    spend_usd: typeof run.costUsd === 'number' && Number.isFinite(run.costUsd) ? run.costUsd : null,
+    pass: run.pass,
+    spend_usd: !run.costIncomplete && typeof run.costUsd === 'number' && Number.isFinite(run.costUsd) ? run.costUsd : null,
     wall_ms: typeof run.wallMs === 'number' && Number.isFinite(run.wallMs) ? run.wallMs : null,
     timed_out: Boolean(run.timedOut),
     infra_error: Boolean(run.infraError),
     unrecovered_infra_error: Boolean(run.infraError),
-    workflow_complete: (run.exitReason ?? 'completed') === 'completed',
-    within_budget: !Boolean(run.timedOut),
+    workflow_complete: run.workflowComplete !== false && run.exitReason === 'completed',
+    within_budget: run.withinBudget !== false && !run.timedOut,
     ...(includeRuleSignatures && typeof run.otherRulesSignature === 'string' && run.otherRulesSignature
       ? { other_rules_signature: run.otherRulesSignature }
       : {}),
@@ -3061,10 +3123,11 @@ function inferDefaultContrasts(armsPresent, explicitBaseline, explicitTreatment)
   }
 
   // Step 4 Single-Rule paired A/B
-  if (set.has('rule-enabled') && set.has('rule-disabled')) {
+  if (set.has('rule-enabled') && (set.has('rule-disabled') || set.has('rule-silent'))) {
+    const control = set.has('rule-disabled') ? 'rule-disabled' : 'rule-silent';
     return {
       studyKind: 'single-rule-ab',
-      primary: { label: 'rule-enabled vs rule-disabled', armA: 'rule-enabled', armB: 'rule-disabled' },
+      primary: { label: 'rule-enabled vs ' + control, armA: 'rule-enabled', armB: control },
       secondary: [],
     };
   }
@@ -3171,39 +3234,41 @@ export function analyzeAbResults(outDir, {
     }
   }
 
-  // Infer single candidate rule ID when analyzing rule-enabled vs rule-disabled
+  // Single-rule comparisons must agree on the candidate across every control.
   let effectiveCandidateRule = candidateRuleId ?? null;
-  if (!effectiveCandidateRule && armsPresent.includes('rule-disabled')) {
-    const disabledSets = entries
-      .filter(e => e.run.arm === 'rule-disabled' && Array.isArray(e.run.disabledRules) && e.run.disabledRules.length === 1)
-      .map(e => e.run.disabledRules[0]);
-    if (disabledSets.length > 0 && new Set(disabledSets).size === 1) {
-      effectiveCandidateRule = disabledSets[0];
+  const contrasts = inferDefaultContrasts(armsPresent, baseline, treatment);
+  if (contrasts.primary?.armA === 'rule-enabled' && ['rule-silent', 'rule-disabled'].includes(contrasts.primary.armB)) {
+    const control = contrasts.primary.armB;
+    const key = control === 'rule-silent' ? 'silentRules' : 'disabledRules';
+    const controls = entries.filter(e => e.run.arm === control).map(e => e.run[key]);
+    effectiveCandidateRule ??= controls[0]?.[0];
+    if (!effectiveCandidateRule || controls.some(ids => !Array.isArray(ids) || ids.length !== 1 || ids[0] !== effectiveCandidateRule)) {
+      throw new Error('Expected the same single candidate for every control');
     }
   }
-
-  const contrasts = inferDefaultContrasts(armsPresent, baseline, treatment);
   const runsWithoutSignatures = toPairedAnalyzerRuns(entries, { includeRuleSignatures: false });
   const runsWithSignatures = toPairedAnalyzerRuns(entries, { includeRuleSignatures: true });
 
+  const complete = entries.every(({ run }) => run.plannedRuns == null || run.plannedRuns === entries.length);
   const runComparison = (spec) => {
     if (!spec) return null;
-    const isSingleRule = (spec.armA === 'rule-enabled' && spec.armB === 'rule-disabled');
+    const isSingleRule = (spec.armA === 'rule-enabled' && ['rule-silent', 'rule-disabled'].includes(spec.armB));
     const activeCandidateRule = isSingleRule ? effectiveCandidateRule : candidateRuleId;
+    const registered = ['product-vs-frontier', 'timing-hypothesis'].includes(contrasts.studyKind);
+    const compared = entries.filter(({ run }) => run.arm === spec.armA || run.arm === spec.armB);
+    const blind = compared.every(({ run }) => run.blindGraded === true && run.gradedBy === 'blind');
+    const stopReason = !complete ? 'Assignment count differs from the planned schedule'
+      : registered && !blind ? 'Detached grading required'
+      : registered && compared.some(({ run }) => run.upfrontMatchesRules === false) ? 'Upfront text differs from trigger rules'
+      : compared.some(({ run }) => run.exitReason === 'activation_failed') ? 'Pi extension failed to activate'
+      : null;
     const compConfig = {
       resamples,
       seed,
-      minTasks,
-      ...(maxCppRatio != null
-        ? { maxCppRatio }
-        : spec.maxCppRatio != null
-          ? { maxCppRatio: spec.maxCppRatio }
-          : {}),
-      ...(nonInferiorityMargin != null
-        ? { nonInferiorityMargin }
-        : spec.nonInferiorityMargin != null
-          ? { nonInferiorityMargin: spec.nonInferiorityMargin }
-          : {}),
+      minTasks: registered ? Math.max(10, minTasks) : minTasks,
+      maxCppRatio: registered ? spec.maxCppRatio ?? null : maxCppRatio,
+      nonInferiorityMargin: registered ? spec.nonInferiorityMargin ?? null : nonInferiorityMargin,
+      ...(stopReason ? { scheduleComplete: false, stopReason } : {}),
     };
     const analysis = analyzePairedRuns({
       runs: activeCandidateRule ? runsWithSignatures : runsWithoutSignatures,
@@ -3240,20 +3305,44 @@ export function analyzeAbResults(outDir, {
         gate1_beats_stock: stockComp ? { verdict: stockComp.verdict, verdict_order: stockComp.verdict_order } : null,
       };
     } else if (stockComp && frontierComp) {
+      const ablations = secondaryComparisons.filter(c => [c.arm_a, c.arm_b].includes('p1-rules-only'));
+      const productRuns = entries.map(e => e.run).filter(run => PRODUCT_FRONTIER_ARMS.includes(run.arm));
+      const configurations = new Set(productRuns.map(run =>
+        JSON.stringify([run.tools, run.budgetMs, run.thinking])));
+      const models = new Set(productRuns.filter(r => r.arm !== 'p3-frontier').map(r => r.model));
+      const issues = [];
+      if (ablations.length !== 2 || ablations.some(c => !c.integrity.ok || c.verdict_order === 3)) {
+        issues.push('Missing or incomplete rules-only ablation');
+      }
+      if (!productRuns.every(run => run.blindGraded === true && run.gradedBy === 'blind')) {
+        issues.push('Detached grading required for every assignment');
+      }
+      const frontiers = new Set(productRuns.filter(r => r.arm === 'p3-frontier').map(r => r.model));
+      const packs = new Set(productRuns.filter(r => !isStockArm(r.arm)).map(r =>
+        JSON.stringify([r.stacks, r.disabledRules, r.silentRules])));
+      if (configurations.size !== 1 || packs.size !== 1 || models.size !== 1 || frontiers.size !== 1 || productRuns.some(run =>
+        !run.model || (run.arm === 'p3-frontier' && models.has(run.model))
+        || (run.arm === 'p2-default-pack' && run.noReview !== false)
+        || (run.arm === 'p1-rules-only' && run.noReview !== true))) {
+        issues.push('Inconsistent product models, tools, budgets or review settings');
+      }
+      if (!stockComp.integrity.ok || !frontierComp.integrity.ok) issues.push('Invalid paired data');
       const g1 = stockComp.verdict === PAIRED_VERDICTS.BENEFIT;
       const niLow = frontierComp.primary?.pass_difference?.ci95?.low ?? null;
       const g2 = niLow != null && niLow >= -0.05;
       const ratioCi = frontierComp.primary?.cost_comparison?.cpp_ratio_ci95 ?? null;
       const g3 = Boolean(ratioCi?.available && ratioCi.high <= 0.70);
+      const passed = !issues.length && g1 && g2 && g3 && frontierComp.verdict === PAIRED_VERDICTS.BENEFIT;
       frontierGates = {
         frontier_reference_present: true,
+        issues,
         gate1_beats_stock: g1,
         gate2_within_frontier_margin: g2,
         gate3_lower_cpp: g3,
-        all_gates_passed: g1 && g2 && g3 && frontierComp.verdict === PAIRED_VERDICTS.BENEFIT,
-        verdict: (g1 && g2 && g3 && frontierComp.verdict === PAIRED_VERDICTS.BENEFIT)
+        all_gates_passed: passed,
+        verdict: passed
           ? PAIRED_VERDICTS.BENEFIT
-          : (stockComp.verdict === PAIRED_VERDICTS.HARM || frontierComp.verdict === PAIRED_VERDICTS.HARM)
+          : !issues.length && (stockComp.verdict === PAIRED_VERDICTS.HARM || frontierComp.verdict === PAIRED_VERDICTS.HARM)
             ? PAIRED_VERDICTS.HARM
             : PAIRED_VERDICTS.NOT_ENOUGH_RUNS,
       };
@@ -3263,8 +3352,14 @@ export function analyzeAbResults(outDir, {
   let yokedDiagnostics = null;
   if (armsPresent.includes('t4-yoked-reminder')) {
     const t4Runs = entries.filter(e => e.run.arm === 't4-yoked-reminder').map(e => e.run);
+    const outcomes = t4Runs.flatMap(r => r.yokedSchedule?.outcomes ?? []);
     yokedDiagnostics = {
       runs: t4Runs.length,
+      delivered: outcomes.filter(o => o.status === 'delivered').length,
+      failed: outcomes.filter(o => o.status === 'failed').length,
+      undelivered: outcomes.filter(o => o.status === 'undelivered').length,
+      delivered_bytes: outcomes.reduce((n, o) => n + o.bytes, 0),
+      outcomes,
       empty_queues: t4Runs.filter(r => r.yokedSchedule?.emptyQueue === true).length,
       total_scheduled_messages: t4Runs.reduce((acc, r) => acc + Number(r.yokedSchedule?.totalScheduled ?? 0), 0),
       total_scheduled_bytes: t4Runs.reduce((acc, r) => acc + Number(r.yokedSchedule?.totalScheduledBytes ?? 0), 0),
@@ -3328,6 +3423,7 @@ export function renderAbAnalysisReport(analysis, { format = 'markdown' } = {}) {
     if (!analysis.frontier_gates.frontier_reference_present) {
       lines.push(`> ${analysis.frontier_gates.claim_limit}`);
     } else {
+      for (const issue of analysis.frontier_gates.issues) lines.push('- ' + issue);
       lines.push(`- Gate 1 (Beats stock): ${analysis.frontier_gates.gate1_beats_stock ? 'PASS' : 'FAIL'}`);
       lines.push(`- Gate 2 (Within 5 pp frontier margin): ${analysis.frontier_gates.gate2_within_frontier_margin ? 'PASS' : 'FAIL'}`);
       lines.push(`- Gate 3 (CPP ratio <= 0.70): ${analysis.frontier_gates.gate3_lower_cpp ? 'PASS' : 'FAIL'}`);
@@ -3355,6 +3451,8 @@ export function renderAbAnalysisReport(analysis, { format = 'markdown' } = {}) {
     lines.push(
       `Scheduled messages: ${analysis.yoked_diagnostics.total_scheduled_messages} (${analysis.yoked_diagnostics.total_scheduled_bytes} B) across ${analysis.yoked_diagnostics.runs} T4 run(s) (${analysis.yoked_diagnostics.empty_queues} empty queue(s)).`,
     );
+    const { delivered, failed, undelivered, delivered_bytes } = analysis.yoked_diagnostics;
+    lines.push(`Delivered ${delivered} (${delivered_bytes} B), failed ${failed}, undelivered ${undelivered}.`);
     lines.push(`> ${analysis.yoked_diagnostics.order_limitation}`);
     lines.push('');
   }

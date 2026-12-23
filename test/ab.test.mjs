@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { chmodSync, existsSync, mkdtempSync, mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdtempSync, mkdirSync, readFileSync, rmSync, symlinkSync, unlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
@@ -34,6 +34,8 @@ import {
   renderAbAnalysisReport,
   resolveYokedTurnSchedule,
   sanitizeCandidatePatchForBlind,
+  stageUpfrontAgentsMd,
+  stageRepoDisabledRules,
   summarizeResults,
   UPFRONT_GUIDANCE_MARKER,
   validateRunOptions,
@@ -1592,8 +1594,7 @@ test('ab.mjs v2: buildArmPiInvocation emits exact v2 CLI flags & env across Timi
     });
     assert.ok(inv.args.includes('--modulator-no-review'), `${timingArm} must hold Review=OFF`);
     assert.equal(inv.args[inv.args.indexOf('--tools') + 1], DEFAULT_PARITY_TOOLS);
-    const expectedMode = (timingArm === 't2-trigger' || timingArm === 't3-upfront-trigger') ? 'active' : 'silent';
-    assert.equal(inv.args[inv.args.indexOf('--modulator-mode') + 1], expectedMode);
+    assert.equal(inv.args[inv.args.indexOf('--modulator-mode') + 1], 'active');
     assert.equal(inv.env.PI_MODULATOR_TIMING_ARM, timingArm);
     if (timingArm === 't4-yoked-reminder') {
       assert.equal(inv.env.PI_MODULATOR_YOKED_SCHEDULE, '/tmp/yoked.json');
@@ -1607,7 +1608,7 @@ test('ab.mjs v2: buildArmPiInvocation emits exact v2 CLI flags & env across Timi
   const rSil = buildArmPiInvocation({ arm: 'rule-silent', model: 'm', silentRules: ['use-edit-tools'], prompt: 'p' });
   assert.equal(rEn.env.PI_MODULATOR_DISABLE_RULES, undefined);
   assert.equal(rDis.env.PI_MODULATOR_DISABLE_RULES, 'use-edit-tools');
-  assert.equal(rSil.args[rSil.args.indexOf('--modulator-mode') + 1], 'silent');
+  assert.equal(rSil.args[rSil.args.indexOf('--modulator-mode') + 1], 'active');
   assert.equal(rSil.env.PI_MODULATOR_SILENT_RULES, 'use-edit-tools');
 });
 
@@ -1679,6 +1680,7 @@ test('ab.mjs v2 E2E: Timing arms stage upfront AGENTS.md (excluded from patch) a
 import { appendFileSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
 const args = process.argv.slice(2);
 const timingArm = process.env.PI_MODULATOR_TIMING_ARM || 'unknown';
+appendFileSync(process.env.PI_MODULATOR_STATE_DIR + '/ab-build.jsonl', '{"type":"activated"}\\n');
 const hasNoReview = args.includes('--modulator-no-review');
 const mode = args[args.indexOf('--modulator-mode') + 1];
 const tools = args[args.indexOf('--tools') + 1];
@@ -1788,6 +1790,11 @@ console.log(JSON.stringify({ type: 'turn_end' }));
   assert.equal(yokedFile.seed, 42);
   assert.equal(yokedFile.queue.length, 1);
   assert.equal(yokedFile.queue[0].rule_id, 'use-edit-tools');
+  assert.equal(yokedFile.outcomes[0].status, 'undelivered');
+  const t1 = JSON.parse(readFileSync(join(outDir, 'timing-task', 't1-upfront-1', 'result.json')));
+  assert.equal(t1.pass, true);
+  assert.equal(t1.startInjectedBytes, t1.upfrontGuidanceBytes);
+  assert.equal(collectResults(outDir).find(r => r.arm === 't1-upfront').injectedBytes, t1.upfrontGuidanceBytes);
 });
 
 test('ab.mjs v2 E2E: Product-vs-Frontier (--frontier-model, p1-rules-only --modulator-no-review) & Step 4 single-rule staging', t => {
@@ -1808,6 +1815,14 @@ const args = process.argv.slice(2);
 const model = args[args.indexOf('--model') + 1];
 const hasExt = args.includes('-e');
 const noReview = args.includes('--modulator-no-review');
+if (hasExt) {
+  const receipt = process.env.PI_MODULATOR_STATE_DIR + '/ab-build.jsonl';
+  appendFileSync(receipt, '{"type":"activated"}\\n');
+  if (!noReview) {
+    const row = JSON.stringify({ type: 'review', reviewer_session_id: 'review1', verdict: 'needs-fix', usage: { spend_usd: 0.1, input_tokens: 27 } });
+    appendFileSync(receipt, row + '\\n' + row + '\\n');
+  }
+}
 const mode = args.includes('--modulator-mode') ? args[args.indexOf('--modulator-mode') + 1] : null;
 const stack = args.includes('--modulator-stack') ? args[args.indexOf('--modulator-stack') + 1] : null;
 const repoConfig = existsSync('.modulator/config.json') ? JSON.parse(readFileSync('.modulator/config.json', 'utf8')) : null;
@@ -1873,6 +1888,10 @@ console.log(JSON.stringify({ type: 'turn_end' }));
   assert.equal(p3Res.engine, 'v2');
   const p1Res = JSON.parse(readFileSync(join(outPvf, 'pvf-task', 'p1-rules-only-1', 'result.json'), 'utf8'));
   assert.equal(p1Res.noReview, true);
+  const p2Res = JSON.parse(readFileSync(join(outPvf, 'pvf-task', 'p2-default-pack-1', 'result.json')));
+  assert.equal(p2Res.costUsd, 0.105);
+  assert.equal(p2Res.inputTokens, 127);
+  assert.equal(p1Res.costUsd, 0.005);
 
   // 2. Step 4 single-rule A/B run: rule-disabled stages .modulator/config.json without leaking into candidate.patch
   writeFileSync(logFile, '');
@@ -1891,7 +1910,7 @@ console.log(JSON.stringify({ type: 'turn_end' }));
   assert.equal(ruleCalls.length, 3); // rule-disabled, rule-silent, rule-enabled
   assert.deepEqual(ruleCalls[0].repoDisabledRules, ['use-edit-tools']);
   assert.equal(ruleCalls[0].disableEnv, 'use-edit-tools');
-  assert.equal(ruleCalls[1].mode, 'silent');
+  assert.equal(ruleCalls[1].mode, 'active');
   assert.equal(ruleCalls[1].silentEnv, 'use-edit-tools');
   assert.equal(ruleCalls[1].repoDisabledRules, null);
   assert.equal(ruleCalls[2].mode, 'active');
@@ -1904,6 +1923,90 @@ console.log(JSON.stringify({ type: 'turn_end' }));
   assert.equal(enRes.otherRulesSignature, disRes.otherRulesSignature);
   assert.ok(enRes.activeRuleIds.includes('use-edit-tools'));
   assert.ok(!disRes.activeRuleIds.includes('use-edit-tools'));
+  const silent = JSON.parse(readFileSync(join(outRule, 'pvf-task', 'rule-silent-1', 'result.json')));
+  assert.deepEqual(silent.activeRuleIds, disRes.activeRuleIds);
+  rmSync(join(outRule, 'pvf-task', 'rule-disabled-1', 'result.json'));
+  const pair = analyzeAbResults(outRule, { resamples: 200 }).primary_comparison;
+  assert.equal(pair.arm_a, 'rule-enabled');
+  assert.equal(pair.arm_b, 'rule-silent');
+  assert.equal(pair.candidate_rule_id, 'use-edit-tools');
+  assert.equal(pair.integrity.ok, true);
+});
+
+// node --test --test-name-pattern='study staging|blind export protects|blind grade evidence' test/ab.test.mjs
+test('study staging refuses links and preserves malformed repository config', t => {
+  const root = mkdtempSync(join(tmpdir(), 'ab-staging-'));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const target = join(root, 'original');
+  writeFileSync(target, 'original');
+  symlinkSync(target, join(root, 'AGENTS.md'));
+  assert.throws(() => stageUpfrontAgentsMd(root, 'extra'), /linked/);
+  const dir = join(root, '.modulator');
+  symlinkSync(root, dir);
+  assert.throws(() => stageRepoDisabledRules(root, ['batch-calls']), /linked/);
+  unlinkSync(dir);
+  mkdirSync(dir);
+  const config = join(dir, 'config.json');
+  symlinkSync(target, config);
+  assert.throws(() => stageRepoDisabledRules(root, ['batch-calls']), /linked/);
+  assert.equal(readFileSync(target, 'utf8'), 'original');
+  rmSync(config);
+  writeFileSync(config, 'invalid');
+  assert.throws(() => stageRepoDisabledRules(root, ['batch-calls']), SyntaxError);
+  assert.equal(readFileSync(config, 'utf8'), 'invalid');
+});
+
+test('blind export protects existing files and rejects identity leaks and map aliases', t => {
+  const root = mkdtempSync(join(tmpdir(), 'ab-export-'));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const out = join(root, 'out');
+  const run = join(out, 'build', 'p0-stock-1');
+  mkdirSync(run, { recursive: true });
+  writeFileSync(join(run, 'result.json'), JSON.stringify({ arm: 'p0-stock', task: 'build', repeat: 1 }));
+  const patch = join(run, 'candidate.patch');
+  writeFileSync(patch, 'diff --git a/file b/file\n+p0-stock\n');
+  const blind = join(root, 'blind');
+  mkdirSync(blind);
+  const alias = join(root, 'alias');
+  symlinkSync(blind, alias);
+  assert.throws(() => exportBlindBundle(out, blind, { mapPath: join(alias, '..private', 'map.json') }), /inside/);
+  assert.throws(() => exportBlindBundle(out, run), /inside/);
+  assert.throws(() => exportBlindBundle(out, blind), /Identity leak/);
+  assert.equal(existsSync(join(blind, 'submissions')), false);
+  writeFileSync(patch, 'diff --git a/file b/file\n+ordinary change\n');
+  assert.throws(() => exportBlindBundle(out, blind), /expected_check_ids/);
+  writeFileSync(join(run, 'result.json'), JSON.stringify({
+    arm: 'p0-stock', task: 'build', role: 'review', repeat: 1, expectedCheckIds: ['check'],
+  }));
+  writeFileSync(join(run, 'events.jsonl'), JSON.stringify({
+    type: 'message_end', message: { role: 'assistant', content: JSON.stringify({
+      verdict: 'needs-fix', findings: [{ summary: 'Observed on p0-stock' }],
+    }) },
+  }));
+  assert.throws(() => exportBlindBundle(out, blind), /Identity leak/);
+  const keep = join(blind, 'keep');
+  writeFileSync(keep, 'keep');
+  assert.throws(() => exportBlindBundle(out, blind), /empty directory/);
+  assert.equal(readFileSync(keep, 'utf8'), 'keep');
+});
+
+test('blind grade evidence must include a report matching the sealed checks and explicit success', () => {
+  const status = {
+    expectedCheckIds: ['frozen'], workflowComplete: true, withinBudget: true,
+    unrecoveredInfraError: false, mappedValidSubmission: true,
+  };
+  const good = {
+    valid_submission: true, grader_exit_code: 0,
+    report: { passed: 1, total: 1, checks: [{ id: 'frozen', ok: true }] },
+  };
+  assert.equal(evaluateFailClosedBlindGrade(good, status).pass, true);
+  for (const change of [{ pass: true, report: undefined }, { grader_exit_code: undefined }, { valid_submission: undefined }]) {
+    assert.equal(evaluateFailClosedBlindGrade({ ...good, ...change }, status).pass, false);
+  }
+  for (const change of [{ expectedCheckIds: null }, { expectedCheckIds: ['unrelated'] }, { withinBudget: undefined },
+    { unrecoveredInfraError: undefined }, { workflowComplete: false }, { mappedValidSubmission: undefined }]) {
+    assert.equal(evaluateFailClosedBlindGrade(good, { ...status, ...change }).pass, false);
+  }
 });
 
 test('ab.mjs v2: blind-export strips arm labels/flags with zero leakage and blind-import unblinds fail-closed', t => {
@@ -1964,6 +2067,7 @@ test('ab.mjs v2: blind-export strips arm labels/flags with zero leakage and blin
       repeat: r.repeat,
       model: r.model,
       pass: false,
+      expectedCheckIds: ['c1', 'c2'],
       timedOut: r.timedOut,
       exitReason: r.timedOut ? 'timeout' : 'completed',
       infraError: false,
@@ -2076,6 +2180,17 @@ test('ab.mjs v2: blind-export strips arm labels/flags with zero leakage and blin
   }]));
   assert.throws(() => importBlindGrades(outDir, { gradesPath: badGradesFile, mapPath }), /Digest mismatch/);
 
+  writeFileSync(badGradesFile, JSON.stringify([{ ...grades[0], candidate_patch_sha256: undefined }]));
+  assert.throws(() => importBlindGrades(outDir, { gradesPath: badGradesFile, mapPath }), /missing digest/);
+  const lastRun = blindMap.submissions.at(-1);
+  const changed = join(outDir, lastRun.task, lastRun.run_entry, 'candidate.patch');
+  const original = readFileSync(changed);
+  writeFileSync(changed, 'diff --git a/src/a.mjs b/src/a.mjs\n+changed\n');
+  writeFileSync(badGradesFile, JSON.stringify(grades));
+  assert.throws(() => importBlindGrades(outDir, { gradesPath: badGradesFile, mapPath }), /Digest mismatch/);
+  assert.equal(JSON.parse(readFileSync(join(outDir, blindMap.submissions[0].result_file))).blindGraded, undefined);
+  writeFileSync(changed, original);
+
   // CLI blind-import roundtrip
   const gradesFile = join(root, 'grades.json');
   writeFileSync(gradesFile, JSON.stringify({ grades }, null, 2));
@@ -2103,13 +2218,23 @@ test('ab.mjs v2: blind-export strips arm labels/flags with zero leakage and blin
   assert.equal(p3After.graderPassed, true);
   assert.equal(p3After.pass, false);
 
+  // A missing grade must not retain a previous report or pass.
+  writeFileSync(gradesFile, '[]');
+  const missing = importBlindGrades(outDir, { gradesPath: gradesFile, mapPath });
+  assert.equal(missing.missing, 3);
+  const ungraded = JSON.parse(readFileSync(join(outDir, 'task-01', 'p2-default-pack-1', 'result.json')));
+  assert.equal(ungraded.pass, false);
+  assert.equal(ungraded.checksTotal, 0);
+  assert.equal(existsSync(join(outDir, 'task-01', 'p2-default-pack-1', 'check-report.json')), false);
+
   // Verify Section 5.2 fail-closed check rejects missing expected check IDs
   const missingCheckEval = evaluateFailClosedBlindGrade({
     valid_submission: true,
     grader_exit_code: 0,
-    expected_check_ids: ['c1', 'c2'],
+    expected_check_ids: ['c1'],
     report: { passed: 1, total: 1, checks: [{ id: 'c1', ok: true }] },
-  });
+  }, { expectedCheckIds: ['c1', 'c2'], mappedValidSubmission: true,
+    workflowComplete: true, withinBudget: true, unrecoveredInfraError: false });
   assert.equal(missingCheckEval.pass, false);
 
   // Regression: empty candidate.patch sealed as valid_submission=false in blind-map.json MUST fail closed
@@ -2195,6 +2320,9 @@ test('ab.mjs v2: analyze subcommand invokes computeScorecard + analyzePairedRuns
         engine: 'v2',
         repeat: 1,
         model: c.model,
+        noReview: c.arm !== 'p2-default-pack',
+        gradedBy: 'blind',
+        blindGraded: true,
         pass: c.pass,
         timedOut: false,
         exitReason: 'completed',
@@ -2259,6 +2387,24 @@ test('ab.mjs v2: analyze subcommand invokes computeScorecard + analyzePairedRuns
   assert.ok(mdReport.includes('Survivorship & Late-Turn Reach'));
   assert.ok(mdReport.includes('Rule Measurement Scorecard'));
   assert.ok(mdReport.includes('Product vs. Frontier Gates'));
+
+  const firstP1 = join(pvfDir, 'task-01', 'p1-rules-only-1', 'result.json');
+  const rulesOnly = JSON.parse(readFileSync(firstP1));
+  writeFileSync(firstP1, JSON.stringify({ ...rulesOnly, gradedBy: 'check', blindGraded: false }));
+  const unblinded = analyzeAbResults(pvfDir, { resamples: 200 });
+  assert.equal(unblinded.frontier_gates.all_gates_passed, false);
+  assert.match(unblinded.frontier_gates.issues.join(' '), /Detached grading/);
+  rmSync(firstP1);
+  const partial = analyzeAbResults(pvfDir, { resamples: 200 });
+  assert.equal(partial.frontier_gates.all_gates_passed, false);
+  assert.equal(partial.frontier_gates.verdict, 'not_enough_runs');
+  assert.match(partial.frontier_gates.issues.join(' '), /ablation/);
+  for (let i = 1; i <= 12; i++) {
+    const stock = join(pvfDir, 'task-' + String(i).padStart(2, '0'), 'p0-stock-1', 'result.json');
+    writeFileSync(stock, JSON.stringify({ ...JSON.parse(readFileSync(stock)), pass: i <= 11 }));
+  }
+  const tied = analyzeAbResults(pvfDir, { resamples: 200, nonInferiorityMargin: 0.5 });
+  assert.equal(tied.frontier_gates.gate1_beats_stock, false);
 
   // 2. Verify harm, retire_no_practical_benefit, and not_enough_runs verdicts via analyzeAbResults
   const smallDir = join(root, 'too-small');

@@ -102,6 +102,7 @@ The private manifest extends the development runner's task format. Paths here ar
       "prompt": "Add a trimKeys option to parse and stringify. When enabled, trim surrounding whitespace from every key and reject duplicate normalized keys with TypeError. Preserve default behavior and update both public option types.",
       "check": "node \"$AB_TASK_DIR/graders/task-01/check.mjs\"",
       "grader_sha256": "<64-hex-sha256>",
+      "expected_check_ids": ["build-typecheck", "req-1-duplicate-keys"],
       "timeout_min": 30,
       "budget_usd": 3.0
     }
@@ -178,6 +179,23 @@ function passes({ validSubmission, graderExitCode, report, expectedCheckIds,
 ```
 
 The development runner's `readCheckReport` can infer missing counts and `gradeRun` can accept exit zero without a report. Recompute the official result using the raw report and the sealed records.
+
+#### Rehearse detached grading with development data
+
+Before running a task for blind grading, set its `expected_check_ids` to the unique IDs of the frozen checks. The runner records those IDs in the private results. The grader cannot change the required set by returning a shorter list.
+
+Run these commands from the repository root. Here `runs/` contains development results and `private/` belongs to the coordinator.
+
+```sh
+node scripts/ab.mjs blind-export runs --out handoff --map private/blind-map.json
+# Give the grader only handoff/ and the approved grading fixtures.
+node scripts/ab.mjs blind-import runs --map private/blind-map.json --grades private/grades.json
+node scripts/ab.mjs analyze runs
+```
+
+Use a new or empty handoff directory outside the run tree and a new map filename. Inspect the staged submissions for identity leaks before sharing. The exporter checks known study markers and model names. It cannot guarantee anonymity in free-form text. Keep the run tree intact until import.
+
+The grader returns a JSON array with one entry per submission. Each entry includes `submission_id`, `artifact_sha256` calculated from the graded bytes, boolean `valid_submission`, integer `grader_exit_code` and the raw `report` above. Missing grades score zero. A digest or assignment mismatch stops import before any results change. Only the coordinator can validate the full schedule, isolation, spending and retry limits for a registered study.
 
 ### 5.3 Sealed Blind Map & Public Proof Bundles
 

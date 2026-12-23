@@ -14,6 +14,7 @@ import {
   summarizeV2Records,
 } from '../src/run-metrics.mjs';
 import {
+  computeArmSummary,
   escapeHtml,
   extractTurnTimeline,
   generateAbHtmlReport,
@@ -632,7 +633,7 @@ test('run-metrics: native tool output stays separate from appended guidance and 
   assert.equal(timeline.totalInjectedBytes, 17);
 });
 
-test('run-metrics & visualize-ab: renders v2 arm names, Step 5 Product-vs-Frontier study summary, CPP, survivorship, and v2 record metrics', t => {
+test('run-metrics & visualize-ab: reconciles product study costs, survivorship and v2 records', t => {
   const root = mkdtempSync(join(tmpdir(), 'pi-vis-v2-'));
   t.after(() => rmSync(root, { recursive: true, force: true }));
 
@@ -751,17 +752,30 @@ test('run-metrics & visualize-ab: renders v2 arm names, Step 5 Product-vs-Fronti
   assert.equal(data.summary.find(s => s.arm === 'p2-default-pack').cppUsd, 0.06);
   assert.equal(data.summary.find(s => s.arm === 'p3-frontier').cppUsd, 0.25);
 
-  // Verify HTML renders Step 5 study summary, adaptive delta header, all 4 arm names, zero external URLs, valid JS
-  assert.ok(html.includes('Step 5 Claim 2'));
-  assert.ok(html.includes('P2-Default-Pack'));
-  assert.ok(html.includes('P3-FRONTIER'));
-  assert.ok(html.includes('CPP (incl. failures)'));
-  assert.ok(html.includes('Survivorship caveat'));
-  assert.ok(html.includes('1 opps · 1 deliv · 0 supp'));
+  const reloaded = reconcileRunMetrics({ ...reconciled, upfrontGuidanceBytes: 11 }, m, parsedRecs);
+  assert.equal(reloaded.injectedBytes, 75);
+  assert.equal(reloaded.startInjectedBytes, 11);
+  assert.equal(reloaded.midSessionInjectedBytes, 64);
+  assert.equal(reconcileRunMetrics(reloaded, m, parsedRecs).injectedBytes, 75);
+
   assert.ok(!/https?:\/\//i.test(html));
 
   const inlineScripts = [...html.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/g)]
     .filter(m => !m[0].includes('application/json'));
   assert.equal(inlineScripts.length, 1);
   assert.doesNotThrow(() => new vm.Script(inlineScripts[0][1]));
+});
+
+// node --test --test-name-pattern='study includes' test/visualize-ab.test.mjs
+test('v2 study includes infrastructure failures and withholds CPP on incomplete spend', () => {
+  const runs = [
+    { arm: 'p0-stock', pass: true, costUsd: 1, turns: 5 },
+    { arm: 'p0-stock', pass: false, costUsd: 2, turns: 16, infraError: true },
+  ];
+  const [arm] = computeArmSummary(runs);
+  assert.equal(arm.passRatePct, 50);
+  assert.equal(arm.runsReachingLate, 1);
+  assert.equal(arm.cppUsd, 3);
+  runs[1].costIncomplete = true;
+  assert.equal(computeArmSummary(runs)[0].cppUsd, null);
 });

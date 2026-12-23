@@ -126,14 +126,16 @@ export function runPiSubsessionReview(params) {
       try { event = JSON.parse(line); } catch { return; }
       if (event?.type !== 'message_end') return;
       const msg = event.message;
-      if (msg?.role === 'assistant' && msg.usage) {
-        const u = msg.usage;
+      if (msg?.role === 'assistant') {
+        const u = msg.usage ?? {};
         usage ??= { input_tokens: 0, output_tokens: 0, cache_read_tokens: 0, cache_write_tokens: 0, spend_usd: 0 };
         usage.input_tokens += Number(u.input_tokens ?? u.input) || 0;
         usage.output_tokens += Number(u.output_tokens ?? u.output) || 0;
         usage.cache_read_tokens += Number(u.cache_read_tokens ?? u.cacheRead) || 0;
         usage.cache_write_tokens += Number(u.cache_write_tokens ?? u.cacheWrite) || 0;
-        usage.spend_usd += Number(u.spend_usd ?? u.cost?.total) || 0;
+        const spend = u.spend_usd ?? u.cost?.total;
+        if (usage.spend_usd !== null && Number.isFinite(spend) && spend >= 0) usage.spend_usd += spend;
+        else usage.spend_usd = null;
       }
       if (msg?.role === 'toolResult' && msg.toolName === 'modulator_complete_review') usedTool = true;
       // After a refused completion, only a successful resubmission may pass.

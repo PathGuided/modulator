@@ -20,6 +20,7 @@ import {
   validateRulePack,
   validateRulePacksForActivation,
 } from '../contracts/index.mjs';
+import { timingRules, resolveYokedMessages } from './timing.mjs';
 import {
   resolveFinishCandidates,
   resolveStartCandidates,
@@ -290,6 +291,7 @@ function normalizeSilentObserverRules({
  *   silentObserverRules?: Array<import('../contracts/types.mjs').RuleDefinition | Partial<import('../contracts/types.mjs').ResolvedRule>>,
  *   silentObserverPacks?: import('../contracts/types.mjs').RulePack[],
  *   silentRuleIds?: string[],
+ *   timingStudy?: {arm: string, queue: object[]},
  *   recordSink?: import('../contracts/types.mjs').RecordSinkInterface | null,
  * }} options
  */
@@ -304,6 +306,7 @@ export function createEngine({
   silentObserverRules = [],
   silentObserverPacks = [],
   silentRuleIds = [],
+  timingStudy = null,
   recordSink = null,
 } = {}) {
   if (mode !== undefined && !VALID_ENGINE_MODES.has(mode)) {
@@ -332,11 +335,17 @@ export function createEngine({
     throw new Error(`Engine activation failed:\n- ${activation.errors.join('\n- ')}`);
   }
 
+  const rules = timingStudy
+    ? timingRules(activation.activeRules, timingStudy.arm === 't2-live-facts')
+    : activation.activeRules;
+  const observeOnly = ['t0-none', 't1-upfront', 't4-yoked-reminder'].includes(timingStudy?.arm);
+  const yokedRules = timingStudy?.arm === 't4-yoked-reminder'
+    ? new Map(rules.map(r => [r.rule.id, r])) : null;
   const { activeRules, observerRules } = normalizeSilentObserverRules({
     silentObserverRules,
     silentObserverPacks,
-    silentRuleIds,
-    activeRules: activation.activeRules,
+    silentRuleIds: observeOnly ? rules.map(r => r.rule.id) : silentRuleIds,
+    activeRules: rules,
     registry,
     approvedTeamDigests,
     skipUnapprovedTeamPacks,
@@ -780,6 +789,7 @@ export function createEngine({
 
       // 5. Resolve conflicts & budgets by event type.
       let resolvedOutcomes = [];
+      let observerEmitted;
       let remainingGaps = [];
 
       if (event.type === 'start') {
@@ -797,6 +807,12 @@ export function createEngine({
           event,
           budgets,
           conflictResolution,
+        });
+      } else if (event.type === 'tool_result' && yokedRules) {
+        observerEmitted = evaluateSilentObservers(session, event);
+        resolvedOutcomes = resolveYokedMessages({
+          event, session, observations: observerEmitted, queue: timingStudy.queue,
+          rules: yokedRules, budgets, conflictResolution,
         });
       } else if (event.type === 'tool_result') {
         resolvedOutcomes = resolveToolResultCandidates({
@@ -949,7 +965,7 @@ export function createEngine({
 
       // 7. Run isolated per-rule silent observers (zero interference on active budgets/decisions).
       if (emittedRecords.length) session.latestActiveIds = emittedRecords.map((rec) => rec.record_id);
-      const observerEmitted = evaluateSilentObservers(session, event);
+      observerEmitted ??= evaluateSilentObservers(session, event);
       if (observerEmitted.length > 0) {
         emittedRecords.push(...observerEmitted);
       }
