@@ -1329,10 +1329,16 @@ function runFixture(t, tasks, arms = 'vanilla') {
   })) }));
   const pi = join(root, 'fake-pi.mjs');
   writeFileSync(pi, `#!/usr/bin/env node
+import { readFileSync } from 'node:fs';
 const prompt = process.argv.at(-1);
 const review = prompt.includes('fresh-context code review');
 if (process.env.PI_MODULATOR_OFF || process.env.MODULATOR_SHADOW || process.env.PI_MODULATOR_SPEC) process.exit(7);
-if (!process.argv.includes('--modulator-role') && !prompt.includes(process.env.TEST_SPEC)) process.exit(8);
+if (!process.argv.includes('--modulator-role')) {
+  if (prompt.includes(process.env.TEST_SPEC)) process.exit(8);
+  const match = /Read the specification at ([^\\n]+)\\.(?:\\n|$)/.exec(prompt);
+  if (!match || match[1] === process.env.TEST_SPEC) process.exit(8);
+  if (readFileSync(match[1], 'utf8') !== readFileSync(process.env.TEST_SPEC, 'utf8')) process.exit(9);
+}
 const error = prompt.startsWith('build-error') || review;
 console.log(JSON.stringify({ type: 'message_end', message: {
   role: 'assistant', stopReason: error ? 'error' : 'stop',
