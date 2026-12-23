@@ -20,7 +20,7 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join, resolve } from 'node:path';
+import { delimiter, join, resolve } from 'node:path';
 import test from 'node:test';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { loadHostPi } from '../demo/run-demo.mjs';
@@ -735,7 +735,7 @@ process.stdout.write(JSON.stringify(ev1) + '\\n' + JSON.stringify(ev2) + '\\n');
       ],
       env: {
         PI_MODULATOR_ROLE: 'build',
-        PATH: `${mockBinDir}:${process.env.PATH}`,
+        PATH: `${mockBinDir}${delimiter}${process.env.PATH}`,
         E2E_MOCK_REVIEW_VERDICT: 'needs-fix',
         PI_MODULATOR_AB_STAGE: 'build',
       },
@@ -1079,7 +1079,7 @@ test('v2 CLI protects replay inputs and refuses missing packs or unrecognized tr
   const success = await replay(input, '--out', out);
   assert.equal(success.code, 0);
   assert.equal(success.result.source_format, 'pi-events-jsonl');
-  assert.equal(statSync(out).mode & 0o077, 0);
+  if (process.platform !== 'win32') assert.equal(statSync(out).mode & 0o077, 0);
 });
 
 // node --test --test-name-pattern='v2 activation' test/v2-e2e.test.mjs
@@ -1196,7 +1196,7 @@ setTimeout(() => process.exit(1), 4000);
   });
   t.after(() => watcher.close());
   const originalPath = process.env.PATH;
-  process.env.PATH = ws.outer + ':' + originalPath;
+  process.env.PATH = ws.outer + delimiter + originalPath;
   try {
     const result = await runPiSubsessionReview({
       workspacePath: ws.dir, stateDir: ws.stateDir, model: 'fixture/model', reviewDepth: 1, signal: controller.signal,
@@ -1224,7 +1224,7 @@ test('v2 artifacts use separate private files outside the checkout', async t => 
   });
   const paths = run.toolResults.map(r => r.details.path);
   assert.deepEqual(paths.map(path => readFileSync(path, 'utf8').trim()), ['one', 'two']);
-  assert.ok(paths.every(path => (statSync(path).mode & 0o077) === 0));
+  if (process.platform !== 'win32') assert.ok(paths.every(path => (statSync(path).mode & 0o077) === 0));
   assert.equal(run.gitStatus, '');
 });
 
@@ -1278,7 +1278,10 @@ process.exit(0);
     const binDir = join(ws.dir, 'node_modules', '.bin');
     mkdirSync(binDir, { recursive: true });
     const tscBin = join(binDir, 'tsc');
+    const tscMjs = join(binDir, 'tsc.mjs');
     writeFileSync(tscBin, fakeTscScript, 'utf8');
+    writeFileSync(tscMjs, fakeTscScript, 'utf8');
+    writeFileSync(join(binDir, 'tsc.cmd'), `@"${process.execPath}" "%~dp0\\tsc.mjs" %*\r\n`, 'utf8');
     chmodSync(tscBin, 0o755);
     return ws;
   }
@@ -1290,7 +1293,9 @@ process.exit(0);
     const files = readdirSync(eventsDir).filter((f) => f.endsWith('.events.jsonl'));
     assert.equal(files.length, 1, `expected 1 persisted events.jsonl file, got ${files.length}`);
     const absFile = join(eventsDir, files[0]);
-    assert.equal(statSync(absFile).mode & 0o077, 0, 'events.jsonl must be private (0o600)');
+    if (process.platform !== 'win32') {
+      assert.equal(statSync(absFile).mode & 0o077, 0, 'events.jsonl must be private (0o600)');
+    }
     const events = readFileSync(absFile, 'utf8')
       .trim()
       .split('\n')

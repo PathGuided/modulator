@@ -846,7 +846,7 @@ function parseSafeShellChain(rawCommand) {
       continue;
     }
     if (quote === '"') {
-      if (ch === '\\') {
+      if (ch === '\\' && (next === '"' || next === '\\' || next === '$' || next === '`')) {
         buf += ch;
         escaped = true;
         continue;
@@ -944,7 +944,7 @@ function splitOutsideQuotes(str, delimiter) {
       continue;
     }
     if (quote === '"') {
-      if (ch === '\\') escaped = true;
+      if (ch === '\\' && (str[i + 1] === '"' || str[i + 1] === '\\' || str[i + 1] === '$' || str[i + 1] === '`')) escaped = true;
       else if (ch === '"') quote = null;
       buf += ch;
       continue;
@@ -993,7 +993,7 @@ function tokenizeShellSegment(seg) {
       continue;
     }
     if (quote === '"') {
-      if (ch === '\\') escaped = true;
+      if (ch === '\\' && (seg[i + 1] === '"' || seg[i + 1] === '\\' || seg[i + 1] === '$' || seg[i + 1] === '`')) escaped = true;
       else if (ch === '"') quote = null;
       else cur += ch;
       inToken = true;

@@ -26,7 +26,7 @@ import {
 const RE_TS_ESM_CODE = /\b(?:TS2834|TS2835|ERR_MODULE_NOT_FOUND)\b/;
 const RE_RELATIVE_SPECIFIER = /['"`](\.\.?\/[^'"`\s]+)['"`]/;
 const RE_BARE_PACKAGE_ERR =
-  /Cannot find package ['"`]([^./'"`\s][^'"`\s]*)['"`]|Cannot find module ['"`]([^./'"`\s/][^'"`\s]*)['"`]/;
+  /Cannot find package ['"`]([^./'"`\s][^'"`\s]*)['"`]|Cannot find module ['"`](?![A-Za-z]:[\\/]|\\\\|file:\/\/)([^./\\'"`\s][^'"`\s]*)['"`]/;
 
 const RE_COMPILER_TARGET = /^(?:(?:ts|typescript):typecheck(?::.+)?|tsconfig(?:[.:/].+)?)$/i;
 
@@ -65,8 +65,11 @@ function matchesImport(diagnostic, specifier) {
     return quoted === specifier || quoted.replace(/\.[mc]?js$/, '') === specifier;
   }
   // Node reports the absolute resolved filename instead of the import text.
-  const missing = diagnostic.match(/Cannot find module ['"]([^'"]+)['"] imported from (\/.+)$/);
-  return Boolean(missing && posix.join(posix.dirname(missing[2]), specifier) === missing[1]);
+  const missing = diagnostic.match(/Cannot find module ['"]([^'"]+)['"] imported from ((?:\/|[A-Za-z]:[\\/]|\\\\).+)$/);
+  if (!missing) return false;
+  const target = missing[1].replace(/\\/g, '/');
+  const importer = missing[2].trim().replace(/\\/g, '/');
+  return posix.join(posix.dirname(importer), specifier) === target;
 }
 
 function getCurrentTsDigest(event, state) {
