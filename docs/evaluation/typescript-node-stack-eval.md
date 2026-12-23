@@ -36,6 +36,8 @@ Keep task prompts and grader inputs behind the [holdout firewall](grader-and-hol
 
 These two rules are bundled in [`packs/stack/typescript-node/pack.json`](../../packs/stack/typescript-node/pack.json) and backed by registered v2 detectors (they cannot be loaded as v1 profiles). The product candidate may refuse a finish, but the timing study uses a separately frozen, reminder-only variant with `if_ignored` disabled.
 
+The detector requirements below define what the study must observe. The Pi observer does not supply the TypeScript input digest (`ts_input_digest`). To count a verified typecheck, use a trusted observer that supplies that digest and the compiler evidence described below. Record missing evidence as `unknown`.
+
 ### Candidate Rule 1: `ts-typecheck-before-finish`
 
 **Failure to detect.** Tests can run after stripping TypeScript annotations while the edited project still has compiler errors. A passing test command alone cannot establish a successful typecheck.
@@ -114,7 +116,16 @@ Keep all screening and tuning on fresh development tasks. Use holdouts only afte
 
 ### Stage 1. Observe one candidate on development tasks
 
-Run 10–15 tasks with the affordable model and frozen universal pack active. Observe one candidate without acting on its decisions. Global silent mode (`PI_MODULATOR_MODE=silent` / `MODULATOR_SHADOW=1`) silences the whole pack. Use single-candidate offline trials (`pi-modulator distill trial`) on recorded v2 event streams, or a live observer that cannot affect the active pack; if live single-candidate observation is unavailable, defer live trials.
+Run 10–15 development tasks with the affordable model and frozen universal pack active. Observe one candidate without acting on its decisions. Global silent mode silences the entire pack.
+
+For an offline trial, set `EVENTS` to the recorded v2 event stream. From the repository root, select one rule from the bundled stack and keep the default universal baseline. Omit `--stack` so the sibling rule stays out of the trial.
+
+```sh
+node src/cli/modulator.mjs distill trial --rule packs/stack/typescript-node/pack.json \
+  --rule-id ts-typecheck-before-finish --events "$EVENTS" --json
+```
+
+To screen the import rule separately, change the ID to `ts-node-esm-import-extension`. Defer live trials until you can isolate the candidate and verify that observing it leaves the active pack unchanged.
 
 1. **Verify noninterference.** Replay identical inputs with the observer present and absent. Require identical model-visible bytes, tool permissions, budget consumption and finish decisions. The universal pack may still act. The candidate must contribute zero mutations.
 2. **Audit detector quality**

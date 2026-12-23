@@ -82,7 +82,8 @@ Four headless runs executed `read` on `note.txt` (or held an open SSE stream for
 - **Verified surface:** Headless `dsh --profile headless` with native tools only (`@deepseek-ai/dsh@0.3.0-rc.4`). Interactive TUI, Web, SDK, and programmatic tool calling (`tool-registry-ptc`) remain **unverified**.
 - **Engine warning:** `@deepseek-ai/dsh@0.3.0-rc.4` declares `engines.node: "^24.22.3 || >=26.13.1"` and is a release candidate in developer preview; npm emits `EBADENGINE` on older Node 24 builds (e.g., Node 24.9.0), though the headless probes passed.
 - **Unverified / unsupported flags:** `change_input` (excluded upstream), `isolated_review` (requires a separate snapshot/isolation/accounting probe), and `cancel_observation` (standalone plugin cannot distinguish `SIGINT` from `SIGTERM`) remain `false`.
-- **Compatible rule subset:** The four verified headless capabilities cover 8/10 fixture definitions and 18/19 bundled universal rules when `widen-narrow-read` and `fresh-self-review` are disabled.
+- Eight of the ten fixture definitions pass individual capability checks. Disabling `widen-narrow-read` and `fresh-self-review` leaves six active rules after overrides and existing disablements. The [fixture comparison](./dsh-spike.md#reproduce-the-comparison) reproduces both counts.
+- The bundled universal pack has 19 rules. Only `fresh-self-review` requires an unsupported capability.
 - **Release status:** Keep Pi as the sole shipping adapter and keep the flat repository layout while `dsh` remains in preview and non-headless surfaces remain unverified.
 
 ## Reproduce the probes
