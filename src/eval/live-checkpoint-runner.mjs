@@ -219,7 +219,7 @@ function isDeepSeekUrl(baseUrl) {
 }
 
 function isDeepSeekModel(model) {
-  return typeof model === 'string' && model.toLowerCase().includes('deepseek');
+  return typeof model === 'string' && /(?:^|[/:._-])deepseek(?:$|[/:._-])/i.test(model);
 }
 
 function shouldIncludeReasoningContent({
@@ -476,7 +476,7 @@ export function buildCheckpointPromptMessages({
   systemPrompt = DEFAULT_SYSTEM_PROMPT,
   promptFormat = 'openai-compat',
   includeReasoningContent = null,
-  reasoningContentCompat = null,
+  reasoningContentCompat = 'auto',
   thinking = 'auto',
   baseUrl = null,
   model = null,
@@ -485,25 +485,18 @@ export function buildCheckpointPromptMessages({
     throw new TypeError('includeReasoningContent must be a boolean or null');
   }
   const thinkingMode = normalizeThinkingMode(thinking);
-  const compatMode = reasoningContentCompat != null
-    ? normalizeReasoningContentCompat(reasoningContentCompat)
-    : null;
+  const compatMode = normalizeReasoningContentCompat(reasoningContentCompat ?? 'auto');
   const selectedModel = (typeof model === 'string' && model.trim())
     || (typeof checkpoint?.model === 'string' && checkpoint.model.trim())
     || null;
   const effectiveModel = selectedModel && selectedModel !== 'unknown-model' ? selectedModel : null;
-  const effectiveIncludeReasoningContent = promptFormat === 'pi'
-    ? false
-    : typeof includeReasoningContent === 'boolean'
-      ? includeReasoningContent
-      : compatMode != null
-        ? shouldIncludeReasoningContent({
-            reasoningContentCompat: compatMode,
-            thinking: thinkingMode,
-            baseUrl,
-            model: effectiveModel,
-          })
-        : false;
+  const effectiveIncludeReasoningContent = promptFormat !== 'pi' && compatMode !== 'never' &&
+    (includeReasoningContent ?? shouldIncludeReasoningContent({
+      reasoningContentCompat: compatMode,
+      thinking: thinkingMode,
+      baseUrl,
+      model: effectiveModel,
+    }));
 
   const effectivePrefixEvents = Array.isArray(prefixEvents)
     ? prefixEvents
@@ -530,12 +523,13 @@ export function buildCheckpointPromptMessages({
       throw new Error('Supply either recorded checkpoint events or a non-empty messages array');
     }
     prefixMessages = structuredClone(checkpoint.messages);
-    if (effectiveIncludeReasoningContent) {
-      for (const msg of prefixMessages) {
-        if (msg && msg.role === 'assistant' && Array.isArray(msg.tool_calls) && msg.tool_calls.length > 0 &&
-            typeof msg.reasoning_content !== 'string') {
-          msg.reasoning_content = '';
-        }
+    for (const msg of prefixMessages) {
+      if (!msg || typeof msg !== 'object') continue;
+      if (!effectiveIncludeReasoningContent) {
+        delete msg.reasoning_content;
+      } else if (msg.role === 'assistant' && Array.isArray(msg.tool_calls) && msg.tool_calls.length &&
+          typeof msg.reasoning_content !== 'string') {
+        msg.reasoning_content = '';
       }
     }
   } else {

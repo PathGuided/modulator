@@ -1444,6 +1444,43 @@ describe('OpenAI-Compatible Live Checkpoint Runner (local 127.0.0.1 mock HTTP se
     assert.equal(rawCtrl.prefixMessages[4].reasoning_content, '');
   });
 
+  it('applies reasoning settings to supplied messages without changing the recorded trace', () => {
+    const checkpoint = {
+      rule_id: 'batch-calls',
+      messages: [
+        { role: 'assistant', content: null, reasoning_content: 'recorded', tool_calls: [{ id: 'a' }] },
+        { role: 'tool', tool_call_id: 'a', content: 'ok' },
+        { role: 'assistant', content: null, tool_calls: [{ id: 'b' }] },
+        { role: 'tool', tool_call_id: 'b', content: 'ok' },
+      ],
+    };
+    const build = options => buildCheckpointPromptMessages({ checkpoint, ...options });
+    for (const options of [
+      { model: 'deepseek-flash', reasoningContentCompat: 'never' },
+      { model: 'deepseek-flash', thinking: 'disabled' },
+      { model: 'notdeepseek-chat' },
+      { model: 'gpt-4o-mini' },
+      { promptFormat: 'pi', model: 'deepseek-flash' },
+    ]) {
+      const control = build(options);
+      assert.equal(control.serializedPrefix.includes('recorded'), false);
+      assert.ok(control.messages.every(m => !Object.hasOwn(m, 'reasoning_content')));
+      assert.equal(build({ ...options, enabled: true }).promptPrefixSha256, control.promptPrefixSha256);
+    }
+    for (const options of [
+      { model: 'gateway/deepseek/deepseek-v3' },
+      { thinking: 'enabled' },
+      { baseUrl: 'https://api.deepseek.com' },
+    ]) {
+      const control = build(options);
+      assert.equal(control.messages[0].reasoning_content, 'recorded');
+      assert.equal(control.messages[2].reasoning_content, '');
+      assert.equal(control.promptPrefixSha256, build({ ...options, reasoningContentCompat: 'auto' }).promptPrefixSha256);
+    }
+    assert.equal(checkpoint.messages[0].reasoning_content, 'recorded');
+    assert.ok(!Object.hasOwn(checkpoint.messages[2], 'reasoning_content'));
+  });
+
   it('omits DeepSeek-only fields by default against strict non-DeepSeek OpenAI endpoints', async () => {
     const received = [];
     const { v1BaseUrl } = await startMockServer(({ res, jsonBody }) => {
