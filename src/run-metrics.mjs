@@ -5,13 +5,13 @@
 
 export const INJECTED_BYTES_DEFINITION = Object.freeze({
   summary:
-    'UTF-8 byte length of modulator guidance text captured in Pi JSONL events, split into startInjectedBytes and midSessionInjectedBytes.',
+    'UTF-8 byte length of modulator guidance text captured in Pi JSONL events (and/or v2 InterventionRecord streams), split into startInjectedBytes and midSessionInjectedBytes.',
   startInjectedBytes:
-    'Session-start custom messages recorded in JSONL (modulator-env-facts, modulator-start-text, modulator-turn0). Static systemPromptOptions.sections not emitted into Pi JSONL are not included unless explicitly logged as a start-text event.',
+    'Session-start custom messages recorded in JSONL (modulator-env-facts, modulator-start-text, modulator-turn0) or v2 start_prefix deliveries. Static systemPromptOptions.sections not emitted into Pi JSONL are not included unless logged in JSONL or v2 InterventionRecords.',
   midSessionInjectedBytes:
-    'Mid-session messages delivered during turns: appended tool-result notes, blocked tool_call refusal messages, completion-gate refusal messages, and deduplicated modulator-settle nudges.',
+    'Mid-session messages delivered during turns: appended tool-result notes, blocked tool_call refusal messages, completion-gate refusal messages, modulator-turn-tail messages, and deduplicated modulator-settle nudges.',
   excludedFromInjectedBytes:
-    'Shadow would_have_fired telemetry, zero-byte input rewrites and checkpoints, and artifact records (modulator_artifact / artifact_recorded / artifact_invalid / record_artifact).',
+    'Shadow/silent would_have_fired telemetry, zero-byte input rewrites and checkpoints, and artifact records (modulator_artifact / artifact_recorded / artifact_invalid / record_artifact).',
   interventionActionsVsArtifacts:
     'acted / interventionCount counts only behavioral interventions and gates; artifactRecords / artifactRecordCount counts modulator_artifact storage events separately.',
   cacheHitShare:
@@ -135,6 +135,20 @@ function toolInterventions(msg) {
   const toolName = String(msg.toolName ?? 'tool');
   const events = msg.details?.modulator;
   if (!Array.isArray(events) || !events.length) {
+    // v2 completion-tool refusal details: { ok: false, refused: true, ruleIds: [...] }
+    if (msg.isError && msg.details?.refused === true && Array.isArray(msg.details?.ruleIds) && msg.details.ruleIds.length > 0) {
+      const fullText = textBlocks(msg.content).join('\n\n');
+      return msg.details.ruleIds
+        .filter(id => typeof id === 'string' && id.trim())
+        .map((ruleId, idx) => ({
+          ruleId,
+          primitive: ruleId,
+          action: 'refuse_completion',
+          toolName,
+          // Attribute refusal text bytes once on the first rule to avoid double-counting combined refusals.
+          text: idx === 0 ? fullText : '',
+        }));
+    }
     if (!msg.isError) return [];
     const text = textBlocks(msg.content)[0] ?? '';
     const ruleId = inferBlockedRuleId(text);
@@ -245,6 +259,14 @@ export function metricsFromEvents(events, { onEvent, onIntervention } = {}) {
         record({ ruleId: 'before_settle_contract', action: 'settle_nudge', text });
       }
     }
+    if (custom?.customType === 'modulator-turn-tail') {
+      const text = textBlocks(custom.content).join('\n\n');
+      const key = `turn-tail:${text}`;
+      if (text && !seenSettleTextsInTurn.has(key)) {
+        seenSettleTextsInTurn.add(key);
+        record({ ruleId: 'turn_tail_message', action: 'tell', text });
+      }
+    }
     if (!msg) continue;
     if (msg.role === 'custom' && START_RULES.has(msg.customType)) {
       record({ ruleId: START_RULES.get(msg.customType), action: 'inject', text: textBlocks(msg.content).join('\n\n') }, true);
@@ -312,6 +334,127 @@ export function metricsFromJsonl(jsonl, options) {
   return metricsFromEvents(parseJsonl(jsonl), options);
 }
 
+/**
+ * Deduplicate v2 InterventionRecord snapshots so only the latest snapshot per
+ * `(session_id, record_id)` is counted.
+ */
+export function latestV2Records(records) {
+  const byKey = new Map();
+  let seq = 0;
+  for (const record of records ?? []) {
+    if (!record || typeof record !== 'object' || !record.opportunity?.rule_id) continue;
+    const key = `${record.session_id ?? ''}\0${record.record_id ?? `idx-${seq++}`}`;
+    byKey.set(key, record);
+  }
+  return [...byKey.values()];
+}
+
+/**
+ * Parse v2 InterventionRecord JSONL text into deduplicated record objects.
+ */
+export function parseV2RecordsJsonl(jsonl) {
+  const out = [];
+  for (const item of parseJsonl(jsonl)) {
+    if (item && typeof item === 'object' && item.schema_version === 'pathguided-modulator-record/v2') {
+      out.push(item);
+    }
+  }
+  return latestV2Records(out);
+}
+
+/**
+ * Summarize an iterable of v2 InterventionRecord objects into run-level metrics
+ * (opportunities, selected, suppressed, delivered/proposed/failed, acted vs silent
+ * wouldHaveFired maps, start vs mid-session injected bytes, and response breakdown).
+ */
+export function summarizeV2Records(records) {
+  const latest = latestV2Records(records);
+  const acted = {};
+  const wouldHaveFired = {};
+  const suppressionsByReason = {};
+  const responses = {};
+  let opportunities = 0;
+  let selected = 0;
+  let suppressed = 0;
+  let proposed = 0;
+  let delivered = 0;
+  let failed = 0;
+  let notAttempted = 0;
+  let injectedBytes = 0;
+  let startInjectedBytes = 0;
+  let midSessionInjectedBytes = 0;
+  let injectedMessages = 0;
+  let startMessages = 0;
+  let midSessionMessages = 0;
+
+  for (const rec of latest) {
+    opportunities += 1;
+    const ruleId = rec.opportunity?.rule_id;
+    const decisionStatus = rec.decision?.status;
+    if (decisionStatus === 'selected') {
+      selected += 1;
+    } else if (decisionStatus === 'suppressed') {
+      suppressed += 1;
+      const reason = rec.decision?.suppression_reason;
+      if (reason) suppressionsByReason[reason] = (suppressionsByReason[reason] ?? 0) + 1;
+    }
+
+    const deliveryStatus = rec.delivery?.status;
+    if (deliveryStatus === 'proposed') proposed += 1;
+    else if (deliveryStatus === 'delivered') delivered += 1;
+    else if (deliveryStatus === 'failed') failed += 1;
+    else if (deliveryStatus === 'not_attempted') notAttempted += 1;
+
+    const respStatus = rec.response?.status;
+    if (respStatus) responses[respStatus] = (responses[respStatus] ?? 0) + 1;
+
+    if (ruleId) {
+      if (rec.mode === 'silent' && decisionStatus === 'selected') {
+        wouldHaveFired[ruleId] = (wouldHaveFired[ruleId] ?? 0) + 1;
+      } else if (rec.mode === 'active' && deliveryStatus === 'delivered') {
+        acted[ruleId] = (acted[ruleId] ?? 0) + 1;
+      }
+    }
+
+    const bytes = Number(rec.delivery?.injected_bytes ?? 0);
+    if (bytes > 0) {
+      const isStart = rec.delivery?.prompt_position === 'start_prefix'
+        || (rec.delivery?.prompt_position == null && rec.opportunity?.event_type === 'start');
+      injectedBytes += bytes;
+      injectedMessages += 1;
+      if (isStart) {
+        startInjectedBytes += bytes;
+        startMessages += 1;
+      } else {
+        midSessionInjectedBytes += bytes;
+        midSessionMessages += 1;
+      }
+    }
+  }
+
+  return {
+    recordCount: latest.length,
+    opportunities,
+    selected,
+    suppressed,
+    proposed,
+    delivered,
+    failed,
+    notAttempted,
+    suppressionsByReason,
+    responses,
+    acted,
+    interventionCount: sumCounterMap(acted),
+    wouldHaveFired,
+    injectedBytes,
+    startInjectedBytes,
+    midSessionInjectedBytes,
+    injectedMessages,
+    startMessages,
+    midSessionMessages,
+  };
+}
+
 export function classifyExitReason({
   code = 0,
   signal = null,
@@ -330,20 +473,41 @@ export function classifyExitReason({
 
 // Both the summary and the timeline must use the same source of truth. Older
 // runs may have no log, or may record artifacts only in the legacy acted map.
-export function reconcileRunMetrics(result, events) {
+export function reconcileRunMetrics(result, events, v2Records = null) {
+  const v2 = Array.isArray(v2Records) && v2Records.length > 0 ? summarizeV2Records(v2Records) : null;
   const legacy = splitActedAndArtifacts(result.acted, result.artifactRecords);
+  const rawActedSource = v2 && sumCounterMap(v2.acted) > 0
+    ? v2.acted
+    : (events?.acted ?? legacy.acted);
   const split = splitActedAndArtifacts(
-    events?.acted ?? legacy.acted,
+    rawActedSource,
     events?.artifactRecordCount ? events.artifactRecords : legacy.artifactRecords,
   );
   const normalized = { ...result, ...split };
+  const useV2Bytes = Boolean(v2 && v2.injectedBytes > 0 && !(events?.injectedBytes > 0));
   for (const field of [
     'injectedBytes', 'startInjectedBytes', 'midSessionInjectedBytes',
     'injectedMessages', 'startMessages', 'midSessionMessages',
   ]) {
-    normalized[field] = Number(events?.[field] ?? result[field] ?? 0);
+    normalized[field] = Number((useV2Bytes ? v2[field] : events?.[field]) ?? result[field] ?? 0);
   }
-  normalized.wouldHaveFired = events?.wouldHaveFired ?? result.wouldHaveFired ?? {};
+  const hasV2Shadow = Boolean(v2 && sumCounterMap(v2.wouldHaveFired) > 0);
+  normalized.wouldHaveFired = hasV2Shadow
+    ? v2.wouldHaveFired
+    : (events?.wouldHaveFired ?? result.wouldHaveFired ?? {});
+  if (v2) {
+    normalized.v2Summary = {
+      recordCount: v2.recordCount,
+      opportunities: v2.opportunities,
+      selected: v2.selected,
+      suppressed: v2.suppressed,
+      proposed: v2.proposed,
+      delivered: v2.delivered,
+      failed: v2.failed,
+      suppressionsByReason: v2.suppressionsByReason,
+      responses: v2.responses,
+    };
+  }
   normalized.timedOut = Boolean(result.timedOut);
   normalized.infraError = !normalized.timedOut && Boolean(result.infraError);
   normalized.exitReason = result.exitReason ?? classifyExitReason({

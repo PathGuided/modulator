@@ -23,7 +23,7 @@
 //     - Grades via `check` command or `expected_verdict` matched against `reviewVerdict`.
 
 import { spawn, spawnSync } from 'node:child_process';
-import { createHash } from 'node:crypto';
+import { createHash, randomBytes, randomInt } from 'node:crypto';
 import {
   closeSync,
   cpSync,
@@ -39,11 +39,22 @@ import {
   statSync,
   writeFileSync,
 } from 'node:fs';
-import { dirname, isAbsolute, join, resolve } from 'node:path';
+import { basename, dirname, isAbsolute, join, relative, resolve } from 'node:path';
 import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { deflateRawSync } from 'node:zlib';
+import { buildPiAdapterCapabilities } from '../src/adapters/pi/index.mjs';
+import { createDefaultRegistry } from '../src/detectors/index.mjs';
+import {
+  analyzePairedRuns,
+  computeScorecard,
+  PAIRED_VERDICTS,
+  renderPairedAnalysisMarkdown,
+  renderScorecardMarkdown,
+  renderScorecardText,
+} from '../src/eval/index.mjs';
+import { discoverPacks, resolvePacks } from '../src/packs/index.mjs';
 import {
   classifyExitReason,
   computeCacheHitShare,
@@ -55,13 +66,47 @@ import {
   splitActedAndArtifacts,
   textBlocks,
 } from '../src/run-metrics.mjs';
-import { computeArmSummary, generateAbHtmlReport } from './visualize-ab.mjs';
+import {
+  computeArmSummary,
+  extractTurnTimeline,
+  generateAbHtmlReport,
+  readRunV2Records,
+} from './visualize-ab.mjs';
 
 export const EXTENSION_PATH = fileURLToPath(new URL('../extensions/modulator.ts', import.meta.url));
 export const SKILLS_PATH = fileURLToPath(new URL('../skills', import.meta.url));
-export const VALID_ARMS = Object.freeze(['vanilla', 'shadow', 'profiled']);
+export const V1_ARMS = Object.freeze(['vanilla', 'shadow', 'profiled']);
+export const TIMING_ARMS = Object.freeze([
+  't0-none',
+  't1-upfront',
+  't2-trigger',
+  't3-upfront-trigger',
+  't4-yoked-reminder',
+  't2-live-facts',
+]);
+export const PRODUCT_FRONTIER_ARMS = Object.freeze([
+  'p0-stock',
+  'p1-rules-only',
+  'p2-default-pack',
+  'p3-frontier',
+]);
+export const SINGLE_RULE_ARMS = Object.freeze([
+  'rule-enabled',
+  'rule-disabled',
+  'rule-silent',
+]);
+export const V2_ARMS = Object.freeze([
+  ...TIMING_ARMS,
+  ...PRODUCT_FRONTIER_ARMS,
+  ...SINGLE_RULE_ARMS,
+]);
+export const VALID_ARMS = Object.freeze([...V1_ARMS, ...V2_ARMS]);
 export const PARITY_DISCOVERY_TOOLS = Object.freeze(['grep', 'find', 'ls']);
 export const DEFAULT_PARITY_TOOLS = '+grep,+find,+ls';
+export const UPFRONT_GUIDANCE_MARKER = '<!-- pi-modulator:upfront-guidance -->';
+
+const RE_SLUG = /^[a-z0-9][a-z0-9._-]{1,63}$/;
+const RE_STACK_NAME = /^[a-z0-9][a-z0-9._-]{0,63}$/;
 
 export const BUNDLE_RUN_FILES = Object.freeze([
   'result.json',
@@ -71,6 +116,7 @@ export const BUNDLE_RUN_FILES = Object.freeze([
   'events.jsonl',
   'review-events.jsonl',
   'repair-events.jsonl',
+  'yoked-schedule.json',
 ]);
 
 export const USAGE = `Usage:
@@ -78,27 +124,48 @@ export const USAGE = `Usage:
   node scripts/ab.mjs summary [out-dir]
   node scripts/ab.mjs visualize <out-dir> [--out <report.html>]
   node scripts/ab.mjs bundle <out-dir> [--out <proof-bundle.zip>]
+  node scripts/ab.mjs blind-export <out-dir> --out <blind-dir> [--map <blind-map.json>] [--seed <value>]
+  node scripts/ab.mjs blind-import <out-dir> --grades <grades.json> --map <blind-map.json>
+  node scripts/ab.mjs analyze <out-dir> [--baseline <arm>] [--treatment <arm>] [options]
 
 Options:
-  --tasks PATH              Path to tasks.json (required for run)
-  --model PROVIDER/MODEL    Model selector passed to pi (required for run)
-  --profile ID|PATH|URL     Modulator profile (default: deepseek-official-v2)
-  --sha256 HEX              Optional SHA-256 hex pin for profile
-  --arms LIST               Comma-separated arms: vanilla,profiled[,shadow] (default: vanilla,profiled)
-  --tools LIST              Pi --tools flag applied to all arms for tool parity (default: +grep,+find,+ls; use "default" to omit)
-  --role ROLE               Default role override for tasks without explicit role (build|review)
-  --spec PATH               Default spec.md path for tasks without explicit spec
-  --repeats N               Runs per task and arm (default: 1)
-  --interleave              Interleave tasks across repeats with counterbalanced/randomized arm order
-  --seed VALUE              Deterministic PRNG seed for paired randomized arm (and interleaved task) ordering
-  --thinking LEVEL          Starting thinking level passed to pi
-  --out PATH                Output directory (run) or destination file (visualize/bundle)
-  --timeout-min N           Combined per-run wall-clock budget in minutes across all stages (default: 30; 0 disables)
-  --pi PATH                 Path to pi executable (default: pi)
-  --review-repair           Run fresh-context review + bounded repair pass across all build arms under the combined budget
-  --review-repair-arms LIST Optional comma-separated arm subset for --review-repair ablations (default: all --arms)
-  --keep                    Keep working copies after grading
-  -h, --help                Show this help text`;
+  --tasks PATH                  Path to tasks.json (required for run)
+  --model PROVIDER/MODEL        Model selector passed to pi (required for run)
+  --engine v2|v1                Engine version (auto-inferred from arms/flags; default v1 for v1 arms/profile)
+  --profile ID|PATH|URL         Archived v1 modulator profile (default in v1: deepseek-official-v2)
+  --sha256 HEX                  Optional SHA-256 hex pin for archived v1 profile
+  --stack LIST                  Comma-separated v2 stack packs (e.g. typescript-node,elixir)
+  --disable-rule LIST           Comma-separated v2 rule IDs to disable (or target for rule-disabled arm)
+  --silent-rule LIST            Comma-separated v2 rule IDs for silent evaluation (or rule-silent arm)
+  --no-review                   Disable extra isolated same-model Review calls in v2
+  --frontier-model PROV/MODEL   Frontier reference model selector for p3-frontier arm
+  --upfront-guidance PATH       Fixed-text guidance file staged into AGENTS.md for t1-upfront / t3-upfront-trigger
+  --yoked-seed INT              Deterministic integer seed for t4-yoked-reminder scheduling
+  --arms LIST                   Comma-separated arms:
+                                  v1: vanilla,profiled,shadow
+                                  Step 5 Timing: t0-none,t1-upfront,t2-trigger,t3-upfront-trigger,t4-yoked-reminder[,t2-live-facts]
+                                  Step 5 Product vs Frontier: p0-stock,p1-rules-only,p2-default-pack,p3-frontier
+                                  Step 4 Single-Rule: rule-enabled,rule-disabled,rule-silent
+  --tools LIST                  Pi --tools flag applied to all arms for tool parity (default: +grep,+find,+ls; "default" omits)
+  --role ROLE                   Default role override for tasks without explicit role (build|review)
+  --spec PATH                   Default spec.md path for tasks without explicit spec
+  --repeats N                   Runs per task and arm (default: 1)
+  --interleave                  Interleave tasks across repeats with counterbalanced/randomized arm order
+  --seed VALUE                  Deterministic PRNG seed for paired randomized arm (and interleaved task) ordering
+  --thinking LEVEL              Starting thinking level passed to pi
+  --out PATH                    Output directory (run/blind-export) or destination file (visualize/bundle/analyze)
+  --timeout-min N               Combined per-run wall-clock budget in minutes across all stages (default: 30; 0 disables)
+  --pi PATH                     Path to pi executable (default: pi)
+  --review-repair               Run fresh-context review + bounded repair pass across eligible build arms under combined budget
+  --review-repair-arms LIST     Optional comma-separated arm subset for --review-repair ablations
+  --keep                        Keep working copies after grading
+  --map PATH                    Path to blind-map.json (blind-export / blind-import; kept outside blind-dir)
+  --grades PATH                 Path to blind grades.json (blind-import)
+  --baseline ARM                Baseline arm for analyze (optional; auto-detected by study kind)
+  --treatment ARM               Treatment arm for analyze (optional; auto-detected by study kind)
+  --candidate-rule ID           Candidate rule ID for Step 4 paired analysis
+  --format text|markdown|json   Output format for analyze (default: markdown)
+  -h, --help                    Show this help text`;
 
 function fail(message) {
   console.error(message);
@@ -108,7 +175,43 @@ function fail(message) {
 export function normalizeArmName(raw) {
   const name = String(raw ?? '').trim().toLowerCase();
   if (name === 'modulated') return 'profiled';
+  if (name === 't3-upfront-plus-trigger') return 't3-upfront-trigger';
+  if (name === 'p2-default-product') return 'p2-default-pack';
+  if (name === 'p3-frontier-ref') return 'p3-frontier';
   return name;
+}
+
+export function isV1Arm(arm) {
+  return V1_ARMS.includes(normalizeArmName(arm));
+}
+
+export function isV2Arm(arm) {
+  return V2_ARMS.includes(normalizeArmName(arm));
+}
+
+export function isTimingArm(arm) {
+  return TIMING_ARMS.includes(normalizeArmName(arm));
+}
+
+export function isUpfrontArm(arm) {
+  const n = normalizeArmName(arm);
+  return n === 't1-upfront' || n === 't3-upfront-trigger';
+}
+
+export function isStockArm(arm) {
+  const n = normalizeArmName(arm);
+  return n === 'vanilla' || n === 'p0-stock' || n === 'p3-frontier';
+}
+
+export function isSilentV2Arm(arm) {
+  const n = normalizeArmName(arm);
+  return n === 't0-none' || n === 't1-upfront' || n === 't4-yoked-reminder' || n === 'rule-silent';
+}
+
+function parseCommaList(raw) {
+  if (raw == null || raw === '') return [];
+  const items = Array.isArray(raw) ? raw : String(raw).split(',');
+  return [...new Set(items.map(s => String(s ?? '').trim()).filter(Boolean))];
 }
 
 export function normalizeToolsOption(raw) {
@@ -132,8 +235,16 @@ export function parseAbArgs(argv = process.argv.slice(2)) {
     options: {
       tasks: { type: 'string' },
       model: { type: 'string' },
+      engine: { type: 'string' },
       profile: { type: 'string' },
       sha256: { type: 'string' },
+      stack: { type: 'string' },
+      'disable-rule': { type: 'string' },
+      'silent-rule': { type: 'string' },
+      'no-review': { type: 'boolean' },
+      'frontier-model': { type: 'string' },
+      'upfront-guidance': { type: 'string' },
+      'yoked-seed': { type: 'string' },
       arms: { type: 'string' },
       tools: { type: 'string' },
       role: { type: 'string' },
@@ -148,33 +259,161 @@ export function parseAbArgs(argv = process.argv.slice(2)) {
       'review-repair': { type: 'boolean' },
       'review-repair-arms': { type: 'string' },
       keep: { type: 'boolean' },
+      map: { type: 'string' },
+      grades: { type: 'string' },
+      'suite-id': { type: 'string' },
+      'bundle-sha256': { type: 'string' },
+      baseline: { type: 'string' },
+      treatment: { type: 'string' },
+      'candidate-rule': { type: 'string' },
+      resamples: { type: 'string' },
+      'min-tasks': { type: 'string' },
+      'max-cpp-ratio': { type: 'string' },
+      'non-inferiority-margin': { type: 'string' },
+      'late-turn-threshold': { type: 'string' },
+      format: { type: 'string' },
       help: { type: 'boolean', short: 'h' },
     },
   });
   return { values, positionals };
 }
 
+function parseYokedSeedOption(raw, fallbackSeed = null) {
+  if (raw !== undefined && String(raw).trim() !== '') {
+    const str = String(raw).trim();
+    if (!/^-?\d+$/.test(str)) {
+      throw new Error(`Invalid --yoked-seed ${JSON.stringify(raw)}; expected an integer`);
+    }
+    const parsed = Number.parseInt(str, 10);
+    if (!Number.isSafeInteger(parsed)) {
+      throw new Error(`Invalid --yoked-seed ${JSON.stringify(raw)}; integer out of safe range`);
+    }
+    return parsed;
+  }
+  if (fallbackSeed != null && String(fallbackSeed).trim() !== '') {
+    const digest = createHash('sha256').update(String(fallbackSeed)).digest();
+    return digest.readUInt32LE(0);
+  }
+  return 0;
+}
+
 export function validateRunOptions(values) {
   if (!values.tasks || !values.model) {
     throw new Error('Missing required flags: --tasks <tasks.json> and --model <provider/model>');
   }
-  const arms = (values.arms ?? 'vanilla,profiled')
-    .split(',')
-    .map(normalizeArmName)
-    .filter(Boolean);
-  if (arms.length === 0) throw new Error('At least one arm must be specified via --arms');
-  for (const arm of arms) {
-    if (!VALID_ARMS.includes(arm)) {
-      throw new Error(`Unknown arm ${JSON.stringify(arm)}; expected one of ${VALID_ARMS.join(', ')}`);
+
+  const stacks = parseCommaList(values.stack);
+  for (const s of stacks) {
+    if (!RE_STACK_NAME.test(s)) {
+      throw new Error(`Invalid --stack entry ${JSON.stringify(s)}; expected lowercase stack slug`);
+    }
+  }
+  const disableRules = parseCommaList(values['disable-rule']);
+  for (const id of disableRules) {
+    if (!RE_SLUG.test(id)) {
+      throw new Error(`Invalid --disable-rule ID ${JSON.stringify(id)}; expected lowercase rule slug`);
+    }
+  }
+  const silentRules = parseCommaList(values['silent-rule']);
+  for (const id of silentRules) {
+    if (!RE_SLUG.test(id)) {
+      throw new Error(`Invalid --silent-rule ID ${JSON.stringify(id)}; expected lowercase rule slug`);
     }
   }
 
-  if (new Set(arms).size !== arms.length) {
-    throw new Error('Duplicate --arms entries would overwrite run output');
+  const noReview = Boolean(values['no-review']);
+  const frontierModel = values['frontier-model'] ? String(values['frontier-model']).trim() : null;
+  const upfrontGuidanceRaw = values['upfront-guidance'] ? String(values['upfront-guidance']).trim() : null;
+  const upfrontGuidance = upfrontGuidanceRaw ? resolve(upfrontGuidanceRaw) : null;
+  if (upfrontGuidance && !existsSync(upfrontGuidance)) {
+    throw new Error(`--upfront-guidance file does not exist: ${upfrontGuidance}`);
+  }
+  const hasYokedSeedFlag = values['yoked-seed'] !== undefined && String(values['yoked-seed']).trim() !== '';
+  const hasV2Flag =
+    stacks.length > 0
+    || disableRules.length > 0
+    || silentRules.length > 0
+    || noReview
+    || Boolean(frontierModel)
+    || Boolean(upfrontGuidance)
+    || hasYokedSeedFlag;
+
+  const explicitArms = values.arms !== undefined
+    ? values.arms.split(',').map(normalizeArmName).filter(Boolean)
+    : null;
+  if (explicitArms !== null) {
+    if (explicitArms.length === 0) throw new Error('At least one arm must be specified via --arms');
+    for (const arm of explicitArms) {
+      if (!VALID_ARMS.includes(arm)) {
+        throw new Error(`Unknown arm ${JSON.stringify(arm)}; expected one of ${VALID_ARMS.join(', ')}`);
+      }
+    }
+    if (new Set(explicitArms).size !== explicitArms.length) {
+      throw new Error('Duplicate --arms entries would overwrite run output');
+    }
+  }
+
+  const hasExplicitV2Arm = Boolean(explicitArms?.some(isV2Arm));
+  const hasExplicitV1OnlyArm = Boolean(explicitArms?.some(a => a === 'profiled' || a === 'shadow'));
+  const explicitProfile = values.profile !== undefined && String(values.profile).trim() !== '';
+
+  let engine;
+  if (values.engine !== undefined && String(values.engine).trim() !== '') {
+    const rawEngine = String(values.engine).trim().toLowerCase();
+    if (rawEngine !== 'v1' && rawEngine !== 'v2') {
+      throw new Error(`Invalid --engine ${JSON.stringify(values.engine)}; expected "v2" or "v1"`);
+    }
+    engine = rawEngine;
+  } else if (hasExplicitV2Arm || hasV2Flag) {
+    engine = 'v2';
+  } else {
+    engine = 'v1';
+  }
+
+  if (engine === 'v1') {
+    if (hasExplicitV2Arm) {
+      throw new Error(`v2 arms cannot be used with --engine v1: ${explicitArms.filter(isV2Arm).join(', ')}`);
+    }
+    if (hasV2Flag) {
+      throw new Error('v2 flags (--stack, --disable-rule, --silent-rule, --no-review, --frontier-model, --upfront-guidance, --yoked-seed) require --engine v2');
+    }
+  } else {
+    if (explicitProfile) {
+      throw new Error('--profile is only supported with --engine v1; omit --profile or pass --engine v1');
+    }
+    if (hasExplicitV1OnlyArm) {
+      throw new Error('v1 arms (profiled, shadow) require --engine v1; use v2 arms such as p2-default-pack or rule-silent');
+    }
+  }
+
+  let arms;
+  if (explicitArms !== null) {
+    arms = explicitArms;
+  } else if (engine === 'v1') {
+    arms = ['vanilla', 'profiled'];
+  } else if (frontierModel) {
+    arms = ['p0-stock', 'p1-rules-only', 'p2-default-pack', 'p3-frontier'];
+  } else if (upfrontGuidance || hasYokedSeedFlag) {
+    arms = ['t0-none', 't1-upfront', 't2-trigger', 't3-upfront-trigger', 't4-yoked-reminder'];
+  } else if (disableRules.length > 0 && silentRules.length > 0) {
+    arms = ['rule-disabled', 'rule-silent', 'rule-enabled'];
+  } else if (disableRules.length > 0) {
+    arms = ['rule-disabled', 'rule-enabled'];
+  } else if (silentRules.length > 0) {
+    arms = ['rule-silent', 'rule-enabled'];
+  } else {
+    arms = ['p0-stock', 'p2-default-pack'];
+  }
+
+  if (arms.includes('p3-frontier') && !frontierModel) {
+    throw new Error('Arm "p3-frontier" requires --frontier-model <provider/model>');
+  }
+  if (arms.includes('rule-disabled') && disableRules.length === 0) {
+    throw new Error('Arm "rule-disabled" requires --disable-rule <rule-id[,...]>');
   }
 
   const reviewRepair = Boolean(values['review-repair']);
-  let reviewRepairArms = [...arms];
+  let reviewRepairArms = arms.filter(a => a !== 'p1-rules-only' && !isTimingArm(a));
   if (values['review-repair-arms'] !== undefined) {
     reviewRepairArms = values['review-repair-arms']
       .split(',')
@@ -206,12 +445,21 @@ export function validateRunOptions(values) {
   const seed = values.seed !== undefined && String(values.seed).trim() !== ''
     ? String(values.seed).trim()
     : null;
+  const yokedSeed = parseYokedSeedOption(values['yoked-seed'], seed);
 
   return {
+    engine,
     tasksFile: resolve(values.tasks),
     model: values.model,
-    profile: values.profile ?? 'deepseek-official-v2',
-    sha256: values.sha256 ?? null,
+    frontierModel,
+    profile: engine === 'v1' ? (values.profile ?? 'deepseek-official-v2') : null,
+    sha256: engine === 'v1' ? (values.sha256 ?? null) : null,
+    stacks,
+    disableRules,
+    silentRules,
+    noReview,
+    upfrontGuidance,
+    yokedSeed,
     arms,
     tools,
     defaultRole: values.role ?? null,
@@ -308,6 +556,15 @@ export function buildRunSchedule({
         roundArms = rotateArray(arms, originalIndex + repeat - 1);
       } else {
         roundArms = [...arms];
+      }
+
+      // Protocol Section 4.2: in the timing study, ensure t2-trigger always precedes
+      // t4-yoked-reminder within each (task, repeat) block by swapping their slots if needed.
+      const idxT2 = roundArms.indexOf('t2-trigger');
+      const idxT4 = roundArms.indexOf('t4-yoked-reminder');
+      if (idxT2 !== -1 && idxT4 !== -1 && idxT4 < idxT2) {
+        roundArms[idxT4] = 't2-trigger';
+        roundArms[idxT2] = 't4-yoked-reminder';
       }
 
       for (const arm of roundArms) {
@@ -508,7 +765,7 @@ export function extractReviewFindingsForRepair(jsonlText, { arm } = {}) {
     if (parsed) latestToolVerdict = { ...details, ...parsed };
   }
 
-  if (arm === 'vanilla') return extractVerdictFromAssistantText(finalText);
+  if (arm && isStockArm(arm)) return extractVerdictFromAssistantText(finalText);
   if (arm) return latestToolVerdict;
   return latestToolVerdict ?? extractVerdictFromAssistantText(finalText);
 }
@@ -535,7 +792,7 @@ export function buildReviewPrompt({ arm, baseSha, specPath = null, taskPrompt = 
     : '';
   const target = specPath ? 'the specification at ' + specPath : 'the original task';
   const taskContext = !specPath && taskPrompt ? '\n\nOriginal task:\n' + taskPrompt : '';
-  const verdict = normalizedArm === 'vanilla'
+  const verdict = isStockArm(normalizedArm)
     ? VANILLA_VERDICT_INSTRUCTION
     : 'Submit your verdict via modulator_complete_review.';
   return (
@@ -551,7 +808,7 @@ export function buildRepairPrompt({ arm, reviewPayload, baseSha, diffStatText = 
     ? `\n\nChanged files summary (\`git diff --stat ${baseSha}\`):\n\`\`\`\n${diffStatText.slice(0, 3000)}\n\`\`\``
     : '';
   const findingsBlock = JSON.stringify(reviewPayload?.findings ?? [], null, 2);
-  const closingInstruction = normalizedArm === 'vanilla'
+  const closingInstruction = isStockArm(normalizedArm)
     ? 'Fix every valid production defect cleanly without regressing existing tests, re-run verification, and commit your edits.'
     : 'Fix every valid production defect cleanly without regressing existing tests, re-run verification, commit your edits, and call modulator_complete_build.';
 
@@ -564,15 +821,53 @@ export function buildRepairPrompt({ arm, reviewPayload, baseSha, diffStatText = 
 }
 
 /**
+ * Resolve effective disabled and silent rule lists for a specific v2 arm.
+ */
+export function resolveArmRuleOverrides({
+  arm,
+  disableRules = [],
+  silentRules = [],
+} = {}) {
+  const normalizedArm = normalizeArmName(arm);
+  const baseDisable = parseCommaList(disableRules);
+  const baseSilent = parseCommaList(silentRules);
+
+  if (normalizedArm === 'rule-enabled') {
+    // Hold all other rules fixed; candidate rule(s) stay enabled.
+    return { disabledRules: [], silentRules: [] };
+  }
+  if (normalizedArm === 'rule-disabled') {
+    return { disabledRules: baseDisable, silentRules: [] };
+  }
+  if (normalizedArm === 'rule-silent') {
+    return { disabledRules: [], silentRules: baseSilent };
+  }
+  return { disabledRules: baseDisable, silentRules: baseSilent };
+}
+
+/**
  * Builds the exact Pi CLI arguments and environment overrides for a single arm run.
+ * Preserves 100% backward compatibility with v1 arms (`vanilla`, `profiled`, `shadow`)
+ * and adds first-class v2 engine, Step 4 single-rule, and Step 5 Timing / Product-vs-Frontier arms.
  * Applies `--tools` uniformly across all arms (defaulting to `+grep,+find,+ls`) for tool parity
  * unless explicitly overridden with `tools: null` or `tools: 'default'`.
  */
 export function buildArmPiInvocation({
   arm,
+  engine = null,
   model,
+  frontierModel = null,
   profile = 'deepseek-official-v2',
   sha256 = null,
+  stacks = [],
+  disableRules = [],
+  silentRules = [],
+  noReview = false,
+  upfrontGuidancePath = null,
+  yokedSchedulePath = null,
+  yokedSeed = 0,
+  recordsDir = null,
+  stateDir = null,
   thinking = null,
   tools = DEFAULT_PARITY_TOOLS,
   role = 'build',
@@ -582,6 +877,7 @@ export function buildArmPiInvocation({
   skillsPath = SKILLS_PATH,
 }) {
   const normalizedArm = normalizeArmName(arm);
+  const effectiveEngine = engine ?? (isV2Arm(normalizedArm) ? 'v2' : 'v1');
   const toolsFlag = normalizeToolsOption(tools);
   const args = ['--mode', 'json', '--no-session', '--no-extensions'];
   const env = {};
@@ -590,9 +886,17 @@ export function buildArmPiInvocation({
     args.push('--tools', toolsFlag);
   }
 
-  if (normalizedArm === 'vanilla') {
+  let effectiveModel = model;
+
+  if (normalizedArm === 'vanilla' || normalizedArm === 'p0-stock') {
     args.push('--no-skills');
-  } else if (normalizedArm === 'profiled' || normalizedArm === 'shadow') {
+  } else if (normalizedArm === 'p3-frontier') {
+    if (!frontierModel) {
+      throw new Error('buildArmPiInvocation: arm "p3-frontier" requires frontierModel');
+    }
+    effectiveModel = frontierModel;
+    args.push('--no-skills');
+  } else if (effectiveEngine === 'v1' && (normalizedArm === 'profiled' || normalizedArm === 'shadow')) {
     args.push('-e', extensionPath, '--no-skills');
     if (skillsPath) args.push('--skill', skillsPath);
     args.push('--modulator-profile', profile);
@@ -612,12 +916,54 @@ export function buildArmPiInvocation({
     if (normalizedArm === 'shadow') {
       env.MODULATOR_SHADOW = '1';
     }
+  } else {
+    // v2 modulator-enabled arm (Timing, Product-vs-Frontier p1/p2, or Step 4 single-rule A/B)
+    const v2Mode = isSilentV2Arm(normalizedArm) ? 'silent' : 'active';
+    const effectiveStacks = parseCommaList(stacks);
+    const effectiveNoReview = Boolean(noReview) || normalizedArm === 'p1-rules-only' || isTimingArm(normalizedArm);
+    const overrides = resolveArmRuleOverrides({ arm: normalizedArm, disableRules, silentRules });
+
+    args.push('-e', extensionPath, '--no-skills');
+    args.push('--modulator-engine', 'v2');
+    args.push('--modulator-mode', v2Mode);
+    if (effectiveStacks.length > 0) {
+      args.push('--modulator-stack', effectiveStacks.join(','));
+    }
+    if (effectiveNoReview) {
+      args.push('--modulator-no-review');
+    }
+
+    const effectiveRole = role === 'review' ? 'review' : role === 'chat' ? 'chat' : 'build';
+    args.push('--modulator-role', effectiveRole);
+    if (specPath) {
+      args.push('--modulator-spec', specPath);
+    }
+
+    if (toolsFlag) env.PI_MODULATOR_PRESERVE_TOOLS = '1';
+    if (recordsDir) env.PI_MODULATOR_RECORDS_DIR = recordsDir;
+    if (stateDir) env.PI_MODULATOR_STATE_DIR = stateDir;
+    if (overrides.disabledRules.length > 0) {
+      env.PI_MODULATOR_DISABLE_RULES = overrides.disabledRules.join(',');
+    }
+    if (overrides.silentRules.length > 0) {
+      env.PI_MODULATOR_SILENT_RULES = overrides.silentRules.join(',');
+    }
+    if (isTimingArm(normalizedArm)) {
+      env.PI_MODULATOR_TIMING_ARM = normalizedArm;
+    }
+    if (upfrontGuidancePath && isUpfrontArm(normalizedArm)) {
+      env.PI_MODULATOR_UPFRONT_GUIDANCE = upfrontGuidancePath;
+    }
+    if (normalizedArm === 't4-yoked-reminder') {
+      if (yokedSchedulePath) env.PI_MODULATOR_YOKED_SCHEDULE = yokedSchedulePath;
+      env.PI_MODULATOR_YOKED_SEED = String(yokedSeed ?? 0);
+    }
   }
 
-  args.push('--model', model);
+  args.push('--model', effectiveModel);
   if (thinking) args.push('--thinking', thinking);
   args.push(prompt);
-  return { args, env };
+  return { args, env, model: effectiveModel };
 }
 
 function runPi({ pi, cwd, args, env, outFile, timeoutMs }) {
@@ -625,6 +971,12 @@ function runPi({ pi, cwd, args, env, outFile, timeoutMs }) {
   for (const name of [
     'GH_TOKEN', 'GITHUB_TOKEN', 'MODULATOR_SHADOW', 'PI_MODULATOR_OFF',
     'PI_MODULATOR_SPEC', 'PI_MODULATOR_PRESERVE_TOOLS',
+    'PI_MODULATOR_ENGINE', 'PI_MODULATOR_MODE', 'PI_MODULATOR_STACK',
+    'PI_MODULATOR_NO_REVIEW', 'PI_MODULATOR_ROLE', 'PI_MODULATOR_PROFILE',
+    'PI_MODULATOR_SHA256', 'PI_MODULATOR_STATE_DIR', 'PI_MODULATOR_RECORDS_DIR',
+    'PI_MODULATOR_TRUST_STORE', 'PI_MODULATOR_DISABLE_RULES', 'PI_MODULATOR_SILENT_RULES',
+    'PI_MODULATOR_YOKED_SCHEDULE', 'PI_MODULATOR_YOKED_SEED', 'PI_MODULATOR_TIMING_ARM',
+    'PI_MODULATOR_UPFRONT_GUIDANCE', 'PI_MODULATOR_REVIEW_DEPTH',
   ]) delete childEnv[name];
   Object.assign(childEnv, env);
 
@@ -740,6 +1092,401 @@ function applyReviewPatch(work, patchPath) {
 function getHeadSha(work) {
   const res = spawnSync('git', ['rev-parse', 'HEAD'], { cwd: work, encoding: 'utf8' });
   return res.status === 0 ? res.stdout.trim() : 'HEAD';
+}
+
+function sha256Hex(content) {
+  return createHash('sha256').update(content).digest('hex');
+}
+
+function amendSyntheticBaseCommit(work) {
+  const git = (...args) => spawnSync('git', args, { cwd: work, encoding: 'utf8' });
+  git('add', '-A');
+  const status = git('status', '--porcelain');
+  if (!status.stdout?.trim()) return;
+  const commit = git(
+    '-c', 'user.name=modulator-ab',
+    '-c', 'user.email=modulator-ab@example.invalid',
+    'commit', '--amend', '--no-edit', '--quiet',
+  );
+  if (commit.status !== 0) {
+    throw new Error(`could not amend synthetic task start commit: ${commit.stderr}`);
+  }
+}
+
+/**
+ * Load fixed-text upfront guidance for Timing Hypothesis upfront arms (`t1-upfront`,
+ * `t3-upfront-trigger`). Uses explicit `--upfront-guidance <path>` or `task.upfront_guidance`
+ * when supplied, otherwise deterministically synthesizes fixed-text guidance from static
+ * `tell` rules (excluding rules with live `{...}` runtime placeholders).
+ */
+export function loadUpfrontGuidanceText({
+  upfrontGuidancePath = null,
+  task = null,
+  tasksDir = null,
+  stacks = [],
+} = {}) {
+  let sourcePath = upfrontGuidancePath ? resolve(upfrontGuidancePath) : null;
+  if (!sourcePath && task?.upfront_guidance) {
+    sourcePath = isAbsolute(task.upfront_guidance)
+      ? task.upfront_guidance
+      : resolve(tasksDir ?? process.cwd(), task.upfront_guidance);
+  }
+  if (sourcePath) {
+    if (!existsSync(sourcePath)) {
+      throw new Error(`Upfront guidance file does not exist: ${sourcePath}`);
+    }
+    return {
+      sourcePath,
+      text: readFileSync(sourcePath, 'utf8'),
+      synthesized: false,
+    };
+  }
+
+  const discovered = discoverPacks({ stacks: parseCommaList(stacks), includeUniversal: true });
+  const lines = [
+    '# Working Guidelines',
+    '',
+    'Follow these static engineering guidelines throughout the task:',
+    '',
+  ];
+  const staticRules = [];
+  for (const loaded of discovered.packs) {
+    for (const rule of loaded.pack?.rules ?? []) {
+      const tell = typeof rule?.do?.tell === 'string' ? rule.do.tell.trim() : null;
+      if (!tell || /\{[^}]+\}/.test(tell)) continue;
+      if (rule.when?.event === 'start') continue;
+      staticRules.push({ id: rule.id, tell });
+    }
+  }
+  staticRules.sort((a, b) => a.id.localeCompare(b.id));
+  for (const r of staticRules) {
+    lines.push(`- ${r.tell}`);
+  }
+  return {
+    sourcePath: null,
+    text: `${lines.join('\n')}\n`,
+    synthesized: true,
+  };
+}
+
+/**
+ * Stage fixed-text upfront guidance into `<workDir>/AGENTS.md`, preserving any
+ * repository-owned `AGENTS.md` content verbatim before appending the study section.
+ */
+export function stageUpfrontAgentsMd(workDir, guidanceText) {
+  const agentsPath = join(workDir, 'AGENTS.md');
+  const trimmed = String(guidanceText ?? '').trimEnd();
+  const block = `${UPFRONT_GUIDANCE_MARKER}\n${trimmed}\n`;
+  let appendedToExisting = false;
+
+  if (existsSync(agentsPath)) {
+    const existing = readFileSync(agentsPath, 'utf8');
+    const sep = existing.endsWith('\n') ? '\n' : '\n\n';
+    writeFileSync(agentsPath, `${existing}${sep}${block}`, 'utf8');
+    appendedToExisting = true;
+  } else {
+    writeFileSync(agentsPath, block, 'utf8');
+  }
+
+  return {
+    path: agentsPath,
+    bytes: Buffer.byteLength(trimmed, 'utf8'),
+    sha256: sha256Hex(trimmed),
+    appendedToExisting,
+  };
+}
+
+/**
+ * Stage `disabled_rules` into `<workDir>/.modulator/config.json` (merging cleanly with
+ * any existing valid repo config) so v2 `discoverPacks` / `resolvePacks` enforces the
+ * rule disablement natively inside Pi.
+ */
+export function stageRepoDisabledRules(workDir, disabledRules = []) {
+  const cleaned = parseCommaList(disabledRules);
+  if (cleaned.length === 0) return null;
+
+  const modDir = join(workDir, '.modulator');
+  const configPath = join(modDir, 'config.json');
+  mkdirSync(modDir, { recursive: true });
+
+  let existing = {};
+  if (existsSync(configPath)) {
+    try {
+      const parsed = JSON.parse(readFileSync(configPath, 'utf8'));
+      if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+        existing = parsed;
+      }
+    } catch {
+      existing = {};
+    }
+  }
+
+  const mergedDisabled = [
+    ...new Set([
+      ...(Array.isArray(existing.disabled_rules) ? existing.disabled_rules : []),
+      ...cleaned,
+    ]),
+  ];
+  const nextConfig = {
+    schema_version: 'pathguided-modulator-config/v2',
+    ...existing,
+    disabled_rules: mergedDisabled,
+  };
+  writeFileSync(configPath, `${JSON.stringify(nextConfig, null, 2)}\n`, 'utf8');
+  return { configPath, disabledRules: mergedDisabled };
+}
+
+/**
+ * Compute deterministic active rule IDs and `other_rules_signature` for v2 runs so
+ * `analyzePairedRuns` can validate paired rule-toggle integrity automatically.
+ */
+export function computeArmRuleInventory({
+  arm,
+  workDir = null,
+  stacks = [],
+  disableRules = [],
+  silentRules = [],
+  model = null,
+  candidateRuleIds = [],
+} = {}) {
+  const normalizedArm = normalizeArmName(arm);
+  if (isStockArm(normalizedArm) || isV1Arm(normalizedArm)) {
+    return { activeRuleIds: null, otherRulesSignature: null };
+  }
+  const overrides = resolveArmRuleOverrides({ arm: normalizedArm, disableRules, silentRules });
+  try {
+    const registry = createDefaultRegistry();
+    const capabilities = buildPiAdapterCapabilities();
+    const discovered = discoverPacks({
+      repoPath: workDir,
+      stacks: parseCommaList(stacks),
+      includeUniversal: true,
+      includeFailedTeamPacks: true,
+      registry,
+    });
+    const mergedDisabled = [
+      ...new Set([
+        ...(Array.isArray(discovered.config?.disabled_rules) ? discovered.config.disabled_rules : []),
+        ...overrides.disabledRules,
+      ]),
+    ];
+    const resolution = resolvePacks(discovered.packs, {
+      registry,
+      capabilities,
+      repoPath: workDir,
+      interactive: false,
+      disabledRules: mergedDisabled,
+      model: model ?? undefined,
+    });
+    const activeRuleIds = (resolution.activeRules ?? [])
+      .map(r => r.rule_id ?? r.rule?.id)
+      .filter(Boolean)
+      .sort();
+    const candidateSet = new Set(parseCommaList(candidateRuleIds));
+    const otherIds = activeRuleIds.filter(id => !candidateSet.has(id));
+    const otherRulesSignature = sha256Hex(JSON.stringify({
+      stacks: parseCommaList(stacks).sort(),
+      other_rule_ids: otherIds,
+    })).slice(0, 16);
+    return { activeRuleIds, otherRulesSignature };
+  } catch {
+    return { activeRuleIds: null, otherRulesSignature: null };
+  }
+}
+
+/**
+ * Extract ordered delivered mid-session messages from a completed run directory
+ * (preferring v2 InterventionRecords, falling back to Pi JSONL timeline events).
+ */
+export function extractDeliveredMessagesFromRun(runDir) {
+  if (!runDir || !existsSync(runDir)) return [];
+  const messages = [];
+
+  const v2Records = readRunV2Records(runDir);
+  if (v2Records.length > 0) {
+    const delivered = v2Records
+      .filter(r =>
+        r.mode === 'active'
+        && r.delivery?.status === 'delivered'
+        && r.delivery?.prompt_position !== 'start_prefix'
+        && r.opportunity?.event_type !== 'start',
+      )
+      .sort((a, b) =>
+        (a.opportunity?.turn ?? 0) - (b.opportunity?.turn ?? 0)
+        || (a.opportunity?.seq ?? 0) - (b.opportunity?.seq ?? 0),
+      );
+    for (let i = 0; i < delivered.length; i += 1) {
+      const rec = delivered[i];
+      const text = typeof rec.delivery?.message_text === 'string'
+        ? rec.delivery.message_text
+        : `[${rec.opportunity.rule_id}]`;
+      const bytes = Number(rec.delivery?.injected_bytes ?? Buffer.byteLength(text, 'utf8'));
+      messages.push({
+        rule_id: rec.opportunity.rule_id,
+        text,
+        bytes,
+        source_turn: Number(rec.opportunity?.turn ?? 1),
+        source_seq: Number(rec.opportunity?.seq ?? i + 1),
+      });
+    }
+    if (messages.length > 0) return messages;
+  }
+
+  const eventsFile = join(runDir, 'events.jsonl');
+  if (existsSync(eventsFile)) {
+    const timeline = extractTurnTimeline(readFileSync(eventsFile, 'utf8'));
+    let seq = 0;
+    for (const t of timeline.turns ?? []) {
+      for (const iv of t.interventions ?? []) {
+        if (iv.shadow || iv.isArtifact || iv.phase === 'start') continue;
+        if (!iv.bytes || !iv.text) continue;
+        seq += 1;
+        messages.push({
+          rule_id: iv.ruleId,
+          text: iv.text,
+          bytes: iv.bytes,
+          source_turn: Number(t.turn ?? 1),
+          source_seq: seq,
+        });
+      }
+    }
+  }
+  return messages;
+}
+
+/**
+ * Build a deterministic yoked-reminder schedule for `t4-yoked-reminder` from a
+ * paired `t2-trigger` run's delivered messages and `--yoked-seed`.
+ */
+export function buildYokedSchedule({
+  sourceMessages = [],
+  task = 'task',
+  repeat = 1,
+  seed = 0,
+  sourceArm = 't2-trigger',
+  sourceRunDir = null,
+  maxMessagesPerTurn = 2,
+  maxBytesPerTurn = 4096,
+} = {}) {
+  const rng = createSeededRng(`yoked:${seed}:${task}:${repeat}`);
+  const queue = (Array.isArray(sourceMessages) ? sourceMessages : []).map((msg, index) => {
+    const text = String(msg.text ?? '');
+    const bytes = Number.isFinite(Number(msg.bytes)) ? Number(msg.bytes) : Buffer.byteLength(text, 'utf8');
+    const sourceTurn = Math.max(1, Number(msg.source_turn ?? msg.turn ?? 1));
+    // Deterministic non-zero tie-break jitter for non-trigger scheduling diagnostics,
+    // while `due_turn` strictly matches the paired T2 delivery turn per Protocol Section 2.
+    const offsetTurns = 1 + Math.floor(rng() * 3);
+    return {
+      index,
+      rule_id: String(msg.rule_id ?? msg.ruleId ?? `rule-${index + 1}`),
+      text,
+      bytes,
+      source_turn: sourceTurn,
+      source_seq: Number(msg.source_seq ?? index + 1),
+      due_turn: sourceTurn,
+      non_trigger_offset_turns: offsetTurns,
+      nominal_non_trigger_turn: sourceTurn + offsetTurns,
+    };
+  });
+
+  const totalScheduledBytes = queue.reduce((acc, q) => acc + q.bytes, 0);
+  return {
+    schema_version: 'pathguided-modulator-yoked-schedule/v1',
+    seed: Number(seed),
+    task,
+    repeat,
+    source_arm: sourceMessages.length > 0 ? sourceArm : null,
+    source_run_dir: sourceRunDir,
+    empty_queue: queue.length === 0,
+    policy: {
+      one_sided_exclusion: true,
+      exclude_current_turn_match: true,
+      exclude_preceding_turn_match: true,
+      defer_to_next_eligible_turn: true,
+      max_messages_per_turn: maxMessagesPerTurn,
+      max_bytes_per_turn: maxBytesPerTurn,
+    },
+    queue,
+    total_scheduled: queue.length,
+    total_scheduled_bytes: totalScheduledBytes,
+  };
+}
+
+/**
+ * Evaluate the Protocol Section 2 deterministic one-sided yoked delivery policy over
+ * a turn sequence:
+ * - A queued message becomes due at `due_turn` (its recorded T2 turn).
+ * - On turn `t`, deliver due messages in queue order whose rule matched on neither
+ *   turn `t` nor turn `t - 1` and whose bytes fit the remaining turn caps.
+ * - Defer ineligible or cap-blocked messages to subsequent turns.
+ */
+export function resolveYokedTurnSchedule({
+  queue = [],
+  matchedTurnsByRule = {},
+  maxTurn = null,
+  maxMessagesPerTurn = 2,
+  maxBytesPerTurn = 4096,
+} = {}) {
+  const pending = queue.map((item, idx) => ({ ...item, _idx: idx, deferrals: 0 }));
+  const matchedSets = new Map();
+  for (const [ruleId, turns] of Object.entries(matchedTurnsByRule ?? {})) {
+    matchedSets.set(ruleId, new Set(Array.isArray(turns) ? turns.map(Number) : [...turns].map(Number)));
+  }
+
+  const inferredMaxTurn = Math.max(
+    1,
+    ...pending.map(p => Number(p.due_turn ?? 1) + 4),
+    ...[...matchedSets.values()].flatMap(s => [...s].map(t => t + 2)),
+  );
+  const lastTurn = maxTurn != null ? Math.max(1, Number(maxTurn)) : inferredMaxTurn;
+  const deliveries = [];
+  let totalDeferrals = 0;
+
+  for (let turn = 1; turn <= lastTurn && pending.length > 0; turn += 1) {
+    let turnCount = 0;
+    let turnBytes = 0;
+    const stillPending = [];
+
+    for (const item of pending) {
+      if (item.due_turn > turn) {
+        stillPending.push(item);
+        continue;
+      }
+      const ruleMatches = matchedSets.get(item.rule_id);
+      const matchedCurrentOrPrev = Boolean(
+        ruleMatches && (ruleMatches.has(turn) || ruleMatches.has(turn - 1)),
+      );
+      const fitsCap = turnCount < maxMessagesPerTurn && (turnBytes + item.bytes) <= maxBytesPerTurn;
+
+      if (!matchedCurrentOrPrev && fitsCap) {
+        turnCount += 1;
+        turnBytes += item.bytes;
+        deliveries.push({
+          index: item.index ?? item._idx,
+          rule_id: item.rule_id,
+          text: item.text,
+          bytes: item.bytes,
+          due_turn: item.due_turn,
+          delivered_turn: turn,
+          offset_turns: turn - item.due_turn,
+          deferrals: item.deferrals,
+        });
+      } else {
+        item.deferrals += 1;
+        totalDeferrals += 1;
+        stillPending.push(item);
+      }
+    }
+
+    pending.length = 0;
+    pending.push(...stillPending);
+  }
+
+  return {
+    deliveries,
+    undelivered: pending.map(({ _idx, ...rest }) => rest),
+    total_deferrals: totalDeferrals,
+  };
 }
 
 function isExcludedPatchPath(relPath) {
@@ -924,7 +1671,8 @@ export function collectResults(outDir) {
         const raw = JSON.parse(readFileSync(file, 'utf8'));
         const log = join(runDir, 'events.jsonl');
         const events = existsSync(log) ? metricsFromJsonl(readFileSync(log, 'utf8')) : null;
-        const result = reconcileRunMetrics(raw, events);
+        const v2Records = readRunV2Records(runDir);
+        const result = reconcileRunMetrics(raw, events, v2Records);
         result.arm = normalizeArmName(result.arm ?? runEntry.replace(/-\d+$/, ''));
         // Backfill check-report.json if present on disk and not yet embedded in result.json
         if (result.checksTotal == null) {
@@ -1118,7 +1866,15 @@ export function buildSummaryData(outDir) {
         seed: r.seed ?? null,
         interleave: r.interleave ?? null,
         model: r.model ?? null,
+        engine: r.engine ?? 'v1',
         profile: r.profile ?? null,
+        ...(Array.isArray(r.stacks) && r.stacks.length > 0 ? { stacks: r.stacks } : {}),
+        ...(Array.isArray(r.disabledRules) && r.disabledRules.length > 0 ? { disabledRules: r.disabledRules } : {}),
+        ...(Array.isArray(r.silentRules) && r.silentRules.length > 0 ? { silentRules: r.silentRules } : {}),
+        ...(r.noReview ? { noReview: true } : {}),
+        ...(r.upfrontGuidanceBytes ? { upfrontGuidanceBytes: r.upfrontGuidanceBytes } : {}),
+        ...(r.yokedSchedule ? { yokedSchedule: r.yokedSchedule } : {}),
+        ...(r.blindGraded ? { blindGraded: true, blindSubmissionId: r.blindSubmissionId ?? null } : {}),
         thinking: r.thinking ?? null,
         tools: r.tools ?? null,
         pass: Boolean(r.pass),
@@ -1194,6 +1950,12 @@ export function createProofBundle(outDir, zipPath = join(resolve(outDir), 'proof
           relFiles.push(`${taskEntry}/${runEntry}/${fileName}`);
         }
       }
+      const v2RecordsDir = join(runDir, 'v2-records');
+      if (existsSync(v2RecordsDir) && statSync(v2RecordsDir).isDirectory()) {
+        for (const recFile of readdirSync(v2RecordsDir).filter(f => f.endsWith('.jsonl')).sort()) {
+          relFiles.push(`${taskEntry}/${runEntry}/v2-records/${recFile}`);
+        }
+      }
     }
   }
 
@@ -1248,7 +2010,10 @@ function validateTaskOutput(outDir, name) {
   }
 }
 
-async function runStages({ opts, task, arm, work, dir, baseSha, specPath }) {
+async function runStages({
+  opts, task, arm, work, dir, baseSha, specPath,
+  upfrontGuidancePath = null, yokedSchedulePath = null, recordsDir = null, stateDir = null,
+}) {
   const totalBudgetMs = opts.timeoutMs;
   const phases = {};
   const logs = [];
@@ -1258,6 +2023,7 @@ async function runStages({ opts, task, arm, work, dir, baseSha, specPath }) {
   let cutoffReason = null;
   let exitReason = 'completed';
   let stderr = '';
+  let effectiveModel = arm === 'p3-frontier' ? opts.frontierModel : opts.model;
   const started = performance.now();
   const elapsed = () => Math.round(performance.now() - started);
   const remaining = () => computeStageBudget({ totalBudgetMs, elapsedMs: elapsed() });
@@ -1272,17 +2038,36 @@ async function runStages({ opts, task, arm, work, dir, baseSha, specPath }) {
   async function execute(stage, prompt) {
     const primary = stage === task.role;
     const role = stage === 'review' ? 'review' : 'build';
-    if (arm === 'vanilla' && specPath && (primary || stage === 'repair')) {
+    if (isStockArm(arm) && specPath && (primary || stage === 'repair')) {
       prompt += '\n\nRead the specification at ' + specPath + '.';
     }
-    if (primary && role === 'review' && arm === 'vanilla' && task.expected_verdict) {
+    if (primary && role === 'review' && isStockArm(arm) && task.expected_verdict) {
       prompt += '\n\n' + VANILLA_VERDICT_INSTRUCTION;
     }
-    const { args, env } = buildArmPiInvocation({
-      arm, role, prompt, specPath,
-      model: opts.model, profile: opts.profile, sha256: opts.sha256,
-      thinking: opts.thinking, tools: opts.tools,
+    const invocation = buildArmPiInvocation({
+      arm,
+      engine: opts.engine,
+      role,
+      prompt,
+      specPath,
+      model: opts.model,
+      frontierModel: opts.frontierModel,
+      profile: opts.profile,
+      sha256: opts.sha256,
+      stacks: opts.stacks,
+      disableRules: opts.disableRules,
+      silentRules: opts.silentRules,
+      noReview: opts.noReview,
+      upfrontGuidancePath,
+      yokedSchedulePath,
+      yokedSeed: opts.yokedSeed,
+      recordsDir,
+      stateDir,
+      thinking: opts.thinking,
+      tools: opts.tools,
     });
+    effectiveModel = invocation.model;
+    const { args, env } = invocation;
     const outFile = join(dir, primary ? 'events.jsonl' : stage + '-events.jsonl');
     const budget = remaining();
     if (!budget.allowed) return exhaustBudget(stage);
@@ -1319,7 +2104,13 @@ async function runStages({ opts, task, arm, work, dir, baseSha, specPath }) {
   }
 
   await execute(task.role, task.prompt);
-  if (opts.reviewRepair && task.role === 'build' && opts.reviewRepairArms.includes(arm)) {
+  if (
+    opts.reviewRepair
+    && task.role === 'build'
+    && opts.reviewRepairArms.includes(arm)
+    && arm !== 'p1-rules-only'
+    && !isTimingArm(arm)
+  ) {
     let diffStatText = '';
     if (exitReason !== 'completed') {
       phases.review = skippedStage(exitReason === 'timeout' ? 'budget_exhausted' : 'build_failed');
@@ -1361,6 +2152,7 @@ async function runStages({ opts, task, arm, work, dir, baseSha, specPath }) {
   const timedOut = exitReason === 'timeout';
   return {
     metrics, phases, lastRun, stderr, timedOut, exitReason, cutoffStage, cutoffReason,
+    effectiveModel,
     infra: detectInfraError(metrics, { ...lastRun, timedOut }),
   };
 }
@@ -1422,6 +2214,86 @@ async function runAb(values) {
 async function runEntry({ opts, entry, work, dir, tasksDir, scheduleLength }) {
   const { sequenceIndex, repeat: n, task, arm } = entry;
   copyRepository(task.repo, work);
+
+  // Stage v2 study inputs (upfront AGENTS.md and/or .modulator/config.json disabled_rules)
+  // into the synthetic task-start commit BEFORE computing baseSha so git status is clean
+  // and study inputs never leak into candidate.patch!
+  let stagedUpfront = null;
+  let stagedUpfrontSourcePath = null;
+  let stagedRuleOverrides = { disabledRules: [], silentRules: [] };
+  let yokedScheduleSummary = null;
+  let yokedSchedulePath = null;
+  let recordsDir = null;
+  let stateDir = null;
+  let ruleInventory = { activeRuleIds: null, otherRulesSignature: null };
+
+  if (opts.engine === 'v2') {
+    if (!isStockArm(arm)) {
+      recordsDir = join(dir, 'v2-records');
+      stateDir = join(dir, 'v2-state');
+      mkdirSync(recordsDir, { recursive: true });
+      mkdirSync(stateDir, { recursive: true });
+
+      stagedRuleOverrides = resolveArmRuleOverrides({
+        arm,
+        disableRules: opts.disableRules,
+        silentRules: opts.silentRules,
+      });
+      if (stagedRuleOverrides.disabledRules.length > 0) {
+        stageRepoDisabledRules(work, stagedRuleOverrides.disabledRules);
+      }
+    }
+
+    if (isUpfrontArm(arm)) {
+      const guidance = loadUpfrontGuidanceText({
+        upfrontGuidancePath: opts.upfrontGuidance,
+        task,
+        tasksDir,
+        stacks: opts.stacks,
+      });
+      stagedUpfront = stageUpfrontAgentsMd(work, guidance.text);
+      stagedUpfrontSourcePath = guidance.sourcePath ?? stagedUpfront.path;
+    }
+
+    if (stagedUpfront || stagedRuleOverrides.disabledRules.length > 0) {
+      amendSyntheticBaseCommit(work);
+    }
+
+    if (arm === 't4-yoked-reminder') {
+      const pairedT2Dir = join(opts.outDir, task.name, `t2-trigger-${n}`);
+      const sourceMessages = extractDeliveredMessagesFromRun(pairedT2Dir);
+      const yoked = buildYokedSchedule({
+        sourceMessages,
+        task: task.name,
+        repeat: n,
+        seed: opts.yokedSeed,
+        sourceArm: 't2-trigger',
+        sourceRunDir: existsSync(pairedT2Dir) ? pairedT2Dir : null,
+      });
+      yokedSchedulePath = join(dir, 'yoked-schedule.json');
+      writeFileSync(yokedSchedulePath, `${JSON.stringify(yoked, null, 2)}\n`, 'utf8');
+      yokedScheduleSummary = {
+        seed: yoked.seed,
+        sourceArm: yoked.source_arm,
+        emptyQueue: yoked.empty_queue,
+        totalScheduled: yoked.total_scheduled,
+        totalScheduledBytes: yoked.total_scheduled_bytes,
+        scheduleFile: 'yoked-schedule.json',
+      };
+    }
+
+    const effectiveModelForInventory = arm === 'p3-frontier' ? opts.frontierModel : opts.model;
+    ruleInventory = computeArmRuleInventory({
+      arm,
+      workDir: work,
+      stacks: opts.stacks,
+      disableRules: opts.disableRules,
+      silentRules: opts.silentRules,
+      model: effectiveModelForInventory,
+      candidateRuleIds: [...opts.disableRules, ...opts.silentRules],
+    });
+  }
+
   if (task.role === 'review' && task.patch) {
     applyReviewPatch(work, task.patch);
   }
@@ -1429,24 +2301,62 @@ async function runEntry({ opts, entry, work, dir, tasksDir, scheduleLength }) {
 
   const specPath = resolveTaskSpec(task.spec, tasksDir, work);
   process.stdout.write(`[${sequenceIndex}/${scheduleLength}] ${task.name} [${task.role}] · ${arm} · run ${n}: `);
-  const { metrics, phases, lastRun, stderr, timedOut, exitReason, cutoffStage, cutoffReason, infra } =
-    await runStages({ opts, task, arm, work, dir, baseSha, specPath });
+  const {
+    metrics: rawMetrics, phases, lastRun, stderr, timedOut, exitReason, cutoffStage, cutoffReason,
+    effectiveModel, infra,
+  } = await runStages({
+    opts,
+    task,
+    arm,
+    work,
+    dir,
+    baseSha,
+    specPath,
+    upfrontGuidancePath: stagedUpfrontSourcePath,
+    yokedSchedulePath,
+    recordsDir,
+    stateDir,
+  });
+
+  const v2Records = opts.engine === 'v2' ? readRunV2Records(dir) : [];
+  const metrics = v2Records.length > 0
+    ? reconcileRunMetrics(rawMetrics, null, v2Records)
+    : rawMetrics;
 
   // Capture candidate.patch before check runs or work/ is deleted.
   captureCandidatePatch(work, join(dir, 'candidate.patch'), baseSha);
 
   const resultFile = join(dir, 'result.json');
   const checkReportFile = join(dir, 'check-report.json');
+  const effectiveNoReview = opts.engine === 'v2'
+    ? (Boolean(opts.noReview) || arm === 'p1-rules-only' || isTimingArm(arm))
+    : false;
+
   const baseResult = {
     task: task.name,
     role: task.role,
     arm,
+    engine: opts.engine,
     repeat: n,
     executionOrder: sequenceIndex,
     seed: opts.seed,
     interleave: opts.interleave,
-    model: opts.model,
-    profile: arm === 'vanilla' ? null : opts.profile,
+    model: effectiveModel,
+    profile: opts.engine === 'v1' ? (arm === 'vanilla' ? null : opts.profile) : null,
+    ...(opts.engine === 'v2' ? {
+      stacks: opts.stacks,
+      disabledRules: stagedRuleOverrides.disabledRules,
+      silentRules: stagedRuleOverrides.silentRules,
+      noReview: effectiveNoReview,
+      ...(stagedUpfront ? {
+        upfrontGuidanceStaged: true,
+        upfrontGuidanceBytes: stagedUpfront.bytes,
+        upfrontGuidanceSha256: stagedUpfront.sha256,
+      } : {}),
+      ...(yokedScheduleSummary ? { yokedSchedule: yokedScheduleSummary } : {}),
+      ...(ruleInventory.activeRuleIds ? { activeRuleIds: ruleInventory.activeRuleIds } : {}),
+      ...(ruleInventory.otherRulesSignature ? { otherRulesSignature: ruleInventory.otherRulesSignature } : {}),
+    } : {}),
     thinking: opts.thinking,
     tools: opts.tools,
     budgetMs: opts.timeoutMs,
@@ -1501,6 +2411,966 @@ async function runEntry({ opts, entry, work, dir, tasksDir, scheduleLength }) {
   );
 }
 
+// ============================================================================
+// Detached Blind-Grading Export & Import (Contract Sections 4 & 5.2–5.3)
+// ============================================================================
+
+function isPathInside(childPath, parentPath) {
+  const rel = relative(resolve(parentPath), resolve(childPath));
+  return rel === '' || (!rel.startsWith('..') && !isAbsolute(rel));
+}
+
+const BLIND_EXCLUDED_DIFF_PATHS = [
+  /^\.modulator\/(?:config|pack|rules)\.json$/i,
+  /^yoked-schedule\.json$/i,
+];
+
+/**
+ * Strip harness preambles, arm/flag comment headers, and staged `.modulator/` or
+ * upfront-guidance diff blocks from a candidate patch while preserving genuine source hunks.
+ */
+export function sanitizeCandidatePatchForBlind(patchText) {
+  const raw = String(patchText ?? '');
+  if (!raw.trim()) return '';
+
+  const diffStart = raw.search(/^diff --git /m);
+  if (diffStart === -1) {
+    // No standard git diff headers; strip any leading harness metadata comments.
+    const cleanedLines = raw.split('\n').filter(line => {
+      const trimmed = line.trim();
+      if (/^#\s*(?:arm|condition|profile|flags?|model|engine|modulator)\b/i.test(trimmed)) return false;
+      if (/--modulator-[a-z-]+/i.test(trimmed)) return false;
+      return true;
+    });
+    const text = cleanedLines.join('\n').trim();
+    return text ? `${text}\n` : '';
+  }
+
+  // Drop anything before the first `diff --git ` header (e.g. commit/arm metadata preambles).
+  const body = raw.slice(diffStart);
+  const sections = body.split(/(?=^diff --git )/m).filter(Boolean);
+  const kept = [];
+
+  for (const section of sections) {
+    const headerMatch = /^diff --git a\/(.+?) b\/(.+?)\r?\n/.exec(section);
+    const pathA = headerMatch ? headerMatch[1].replace(/^"|"$/g, '') : '';
+    const pathB = headerMatch ? headerMatch[2].replace(/^"|"$/g, '') : '';
+    const excludedPath = BLIND_EXCLUDED_DIFF_PATHS.some(re => re.test(pathA) || re.test(pathB));
+    if (excludedPath) continue;
+    if (section.includes(UPFRONT_GUIDANCE_MARKER)) continue;
+    kept.push(section);
+  }
+
+  return kept.join('');
+}
+
+function generateOpaqueSubmissionId(usedIds, rng) {
+  for (let attempt = 0; attempt < 1000; attempt += 1) {
+    let hex;
+    if (rng) {
+      let s = '';
+      for (let i = 0; i < 12; i += 1) {
+        s += Math.floor(rng() * 16).toString(16);
+      }
+      hex = s;
+    } else {
+      hex = randomBytes(6).toString('hex');
+    }
+    const id = `sub_${hex}`;
+    if (!usedIds.has(id)) {
+      usedIds.add(id);
+      return id;
+    }
+  }
+  throw new Error('Failed to generate unique blind submission ID');
+}
+
+function shuffleCryptoOrRng(items, rng) {
+  if (rng) return shuffleWithRng(items, rng);
+  const copy = [...items];
+  for (let i = copy.length - 1; i > 0; i -= 1) {
+    const j = randomInt(0, i + 1);
+    const tmp = copy[i];
+    copy[i] = copy[j];
+    copy[j] = tmp;
+  }
+  return copy;
+}
+
+/**
+ * Export a detached blind-grading bundle from `<outDir>` into `<blindDir>`:
+ * - Strips all arm labels, CLI flags, model names, and original run paths from staged submissions.
+ * - Assigns unique opaque randomized submission IDs and randomizes grading order.
+ * - Writes `blind-map.json` strictly OUTSIDE `<blindDir>` (fail-closed if `--map` points inside).
+ */
+export function exportBlindBundle(outDir, blindDir, {
+  mapPath = null,
+  seed = null,
+  suiteId = null,
+  bundleSha256 = null,
+} = {}) {
+  const absOutDir = resolve(outDir);
+  if (!existsSync(absOutDir)) {
+    throw new Error(`Output directory does not exist: ${absOutDir}`);
+  }
+  const absBlindDir = resolve(blindDir);
+  let absMapPath;
+  if (mapPath) {
+    absMapPath = resolve(mapPath);
+  } else if (!isPathInside(absOutDir, absBlindDir)) {
+    absMapPath = join(absOutDir, 'blind-map.json');
+  } else {
+    absMapPath = join(dirname(absBlindDir), `${basename(absBlindDir)}-blind-map.json`);
+  }
+
+  if (isPathInside(absOutDir, absBlindDir)) {
+    throw new Error(
+      `Refused to export blind bundle into a directory that equals or contains <out-dir> (${absBlindDir})`,
+    );
+  }
+  if (isPathInside(absMapPath, absBlindDir)) {
+    throw new Error(
+      `Refused to write blind-map.json inside the blind grader bundle directory (${absBlindDir}); pass --map <outside-path>`,
+    );
+  }
+
+  const discoveredRuns = [];
+  for (const taskEntry of readdirSync(absOutDir).sort()) {
+    const taskDir = join(absOutDir, taskEntry);
+    if (!statSync(taskDir).isDirectory()) continue;
+    for (const runEntry of readdirSync(taskDir).sort()) {
+      const runDir = join(taskDir, runEntry);
+      if (!statSync(runDir).isDirectory()) continue;
+      const resultFile = join(runDir, 'result.json');
+      if (!existsSync(resultFile)) continue;
+      const result = JSON.parse(readFileSync(resultFile, 'utf8'));
+      const arm = normalizeArmName(result.arm ?? runEntry.replace(/-\d+$/, ''));
+      const repeatMatch = /-(\d+)$/.exec(runEntry);
+      const repeat = Number(result.repeat ?? (repeatMatch ? repeatMatch[1] : 1));
+      discoveredRuns.push({
+        taskEntry,
+        runEntry,
+        runDir,
+        resultFile,
+        result,
+        task: String(result.task ?? taskEntry),
+        role: String(result.role ?? 'build'),
+        arm,
+        repeat,
+      });
+    }
+  }
+
+  if (discoveredRuns.length === 0) {
+    throw new Error(`No result.json files under ${absOutDir}`);
+  }
+
+  const rng = seed != null ? createSeededRng(`blind-export:${seed}`) : null;
+  const randomized = shuffleCryptoOrRng(discoveredRuns, rng);
+  const usedIds = new Set();
+
+  rmSync(absBlindDir, { recursive: true, force: true });
+  mkdirSync(join(absBlindDir, 'submissions'), { recursive: true });
+
+  const graderManifestSubmissions = [];
+  const sealedMapSubmissions = [];
+
+  for (const item of randomized) {
+    const submissionId = generateOpaqueSubmissionId(usedIds, rng);
+    const subDir = join(absBlindDir, 'submissions', submissionId);
+    mkdirSync(subDir, { recursive: true });
+
+    let artifactType;
+    let artifactFile;
+    let artifactSha256 = null;
+    let validSubmission = false;
+
+    if (item.role === 'review') {
+      artifactType = 'review';
+      artifactFile = 'review-submission.json';
+      const eventsPath = join(item.runDir, 'events.jsonl');
+      let reviewObj = null;
+      if (existsSync(eventsPath)) {
+        reviewObj = extractReviewFindingsForRepair(readFileSync(eventsPath, 'utf8'), { arm: item.arm });
+      }
+      const verdict = reviewObj?.verdict ?? item.result.reviewVerdict ?? null;
+      const findings = Array.isArray(reviewObj?.findings)
+        ? reviewObj.findings.map(f => ({
+            ...(f.id ? { id: f.id } : {}),
+            ...(f.severity ? { severity: f.severity } : {}),
+            ...(f.category ? { category: f.category } : {}),
+            ...(f.file ? { file: f.file } : f.path ? { file: f.path } : {}),
+            ...(f.line != null ? { line: f.line } : {}),
+            ...(f.actionable !== undefined ? { actionable: Boolean(f.actionable) } : {}),
+            ...(f.title ? { title: f.title } : {}),
+            ...(f.summary ? { summary: f.summary } : {}),
+            ...(f.detail ? { detail: f.detail } : {}),
+            ...(f.evidence ? { evidence: f.evidence } : {}),
+            ...(f.correction ? { correction: f.correction } : {}),
+          }))
+        : [];
+      const payload = {
+        submission_id: submissionId,
+        task: item.task,
+        verdict,
+        findings,
+        ...(typeof reviewObj?.summary === 'string' ? { summary: reviewObj.summary } : {}),
+      };
+      const payloadBytes = `${JSON.stringify(payload, null, 2)}\n`;
+      writeFileSync(join(subDir, artifactFile), payloadBytes, 'utf8');
+      artifactSha256 = sha256Hex(payloadBytes);
+      validSubmission = verdict === 'pass' || verdict === 'needs-fix';
+    } else {
+      artifactType = 'patch';
+      artifactFile = 'candidate.patch';
+      const rawPatchPath = join(item.runDir, 'candidate.patch');
+      const rawPatch = existsSync(rawPatchPath) ? readFileSync(rawPatchPath, 'utf8') : '';
+      const cleanPatch = sanitizeCandidatePatchForBlind(rawPatch);
+      writeFileSync(join(subDir, artifactFile), cleanPatch, 'utf8');
+      artifactSha256 = sha256Hex(cleanPatch);
+      validSubmission = cleanPatch.trim().length > 0;
+    }
+
+    const submissionMeta = {
+      submission_id: submissionId,
+      task: item.task,
+      role: item.role,
+      artifact_type: artifactType,
+      artifact_file: artifactFile,
+      artifact_sha256: artifactSha256,
+      valid_submission: validSubmission,
+    };
+    writeFileSync(join(subDir, 'submission.json'), `${JSON.stringify(submissionMeta, null, 2)}\n`, 'utf8');
+
+    graderManifestSubmissions.push({
+      submission_id: submissionId,
+      task: item.task,
+      role: item.role,
+      artifact_type: artifactType,
+      artifact_path: `submissions/${submissionId}/${artifactFile}`,
+      artifact_sha256: artifactSha256,
+      valid_submission: validSubmission,
+    });
+
+    sealedMapSubmissions.push({
+      submission_id: submissionId,
+      task: item.task,
+      role: item.role,
+      arm: item.arm,
+      repeat: item.repeat,
+      run_entry: item.runEntry,
+      result_file: `${item.taskEntry}/${item.runEntry}/result.json`,
+      artifact_type: artifactType,
+      valid_submission: validSubmission,
+      artifact_sha256: artifactSha256,
+      ...(artifactType === 'patch'
+        ? { candidate_patch_sha256: artifactSha256 }
+        : { review_submission_sha256: artifactSha256 }),
+    });
+  }
+
+  const manifest = {
+    schema_version: 'pathguided-modulator-blind-bundle/v1',
+    suite_id: suiteId ?? null,
+    bundle_sha256: bundleSha256 ?? null,
+    submission_count: graderManifestSubmissions.length,
+    submissions: graderManifestSubmissions,
+  };
+  const manifestPath = join(absBlindDir, 'manifest.json');
+  writeFileSync(manifestPath, `${JSON.stringify(manifest, null, 2)}\n`, 'utf8');
+
+  const blindMap = {
+    schema_version: 'pathguided-modulator-blind-map/v1',
+    suite_id: suiteId ?? null,
+    bundle_sha256: bundleSha256 ?? null,
+    out_dir: absOutDir,
+    blind_dir: absBlindDir,
+    created_at: new Date().toISOString(),
+    submissions: sealedMapSubmissions,
+  };
+  mkdirSync(dirname(absMapPath), { recursive: true });
+  writeFileSync(absMapPath, `${JSON.stringify(blindMap, null, 2)}\n`, 'utf8');
+
+  return {
+    blindDir: absBlindDir,
+    manifestPath,
+    mapPath: absMapPath,
+    submissionCount: sealedMapSubmissions.length,
+    manifest,
+    blindMap,
+  };
+}
+
+/**
+ * Evaluate a single blind grade entry using the fail-closed formula from
+ * `docs/evaluation/grader-and-holdout-contract.md` Section 5.2.
+ */
+export function evaluateFailClosedBlindGrade(gradeEntry, {
+  workflowComplete = true,
+  withinBudget = true,
+  unrecoveredInfraError = false,
+  mappedValidSubmission = true,
+} = {}) {
+  if (!gradeEntry || typeof gradeEntry !== 'object') {
+    return { graderPassed: false, pass: false, checkReport: null, reason: 'missing_grade' };
+  }
+
+  const entryValidSubmission = gradeEntry.validSubmission ?? gradeEntry.valid_submission ?? true;
+  const validSubmission = mappedValidSubmission === true && entryValidSubmission === true;
+  const graderExitCode = gradeEntry.graderExitCode ?? gradeEntry.grader_exit_code ?? 0;
+  const report = gradeEntry.report ?? gradeEntry.check_report ?? null;
+  const expectedCheckIds = gradeEntry.expectedCheckIds ?? gradeEntry.expected_check_ids ?? null;
+
+  let graderPassed = false;
+  let normalizedReport = null;
+
+  if (report !== null && report !== undefined) {
+    if (
+      validSubmission === true
+      && graderExitCode === 0
+      && typeof report === 'object'
+      && Number.isSafeInteger(report.total)
+      && Number.isSafeInteger(report.passed)
+      && Array.isArray(report.checks)
+      && report.total > 0
+      && report.passed === report.total
+      && report.checks.length === report.total
+    ) {
+      if (Array.isArray(expectedCheckIds)) {
+        const remaining = new Set(expectedCheckIds);
+        if (remaining.size > 0 && remaining.size === expectedCheckIds.length && report.total === remaining.size) {
+          let allOk = true;
+          for (const check of report.checks) {
+            if (check?.ok !== true || typeof check.id !== 'string' || !check.id || !remaining.delete(check.id)) {
+              allOk = false;
+              break;
+            }
+          }
+          graderPassed = allOk && remaining.size === 0;
+        }
+      } else {
+        const seen = new Set();
+        let allOk = true;
+        for (const check of report.checks) {
+          if (check?.ok !== true || typeof check.id !== 'string' || !check.id || seen.has(check.id)) {
+            allOk = false;
+            break;
+          }
+          seen.add(check.id);
+        }
+        graderPassed = allOk;
+      }
+    }
+    if (report && typeof report === 'object' && Array.isArray(report.checks)) {
+      normalizedReport = {
+        passed: Number.isSafeInteger(report.passed) ? report.passed : report.checks.filter(c => c?.ok === true).length,
+        total: Number.isSafeInteger(report.total) ? report.total : report.checks.length,
+        checks: report.checks,
+      };
+    }
+  } else {
+    graderPassed = validSubmission === true && graderExitCode === 0 && gradeEntry.pass === true;
+  }
+
+  const pass = Boolean(
+    graderPassed
+    && workflowComplete === true
+    && withinBudget === true
+    && unrecoveredInfraError === false,
+  );
+  return {
+    graderPassed,
+    pass,
+    checkReport: normalizedReport,
+    reason: pass
+      ? 'passed'
+      : !validSubmission
+        ? 'invalid_submission'
+        : !graderPassed
+          ? 'grader_failed'
+          : 'workflow_or_budget_failed',
+  };
+}
+
+function normalizeGradesInput(raw) {
+  if (Array.isArray(raw)) return raw;
+  if (raw && typeof raw === 'object') {
+    if (Array.isArray(raw.grades)) return raw.grades;
+    if (Array.isArray(raw.submissions)) return raw.submissions;
+    const entries = [];
+    for (const [id, val] of Object.entries(raw)) {
+      if (val && typeof val === 'object') {
+        entries.push({ submission_id: id, ...val });
+      }
+    }
+    return entries;
+  }
+  throw new Error('grades.json must be an array, { grades: [...] }, { submissions: [...] }, or { [submission_id]: {...} }');
+}
+
+/**
+ * Unblind sealed grader outputs (`grades.json`) using `blind-map.json` and update
+ * run `result.json` files fail-closed under `<outDir>`.
+ */
+export function importBlindGrades(outDir, { gradesPath, mapPath }) {
+  const absOutDir = resolve(outDir);
+  if (!gradesPath) throw new Error('blind-import requires --grades <grades.json>');
+  if (!mapPath) throw new Error('blind-import requires --map <blind-map.json>');
+
+  const absGradesPath = resolve(gradesPath);
+  const absMapPath = resolve(mapPath);
+  if (!existsSync(absGradesPath)) throw new Error(`Grades file does not exist: ${absGradesPath}`);
+  if (!existsSync(absMapPath)) throw new Error(`Blind map file does not exist: ${absMapPath}`);
+
+  const blindMap = JSON.parse(readFileSync(absMapPath, 'utf8'));
+  if (!Array.isArray(blindMap?.submissions) || blindMap.submissions.length === 0) {
+    throw new Error(`Invalid blind-map.json: missing non-empty "submissions" array in ${absMapPath}`);
+  }
+
+  const mapById = new Map();
+  for (const entry of blindMap.submissions) {
+    if (!entry?.submission_id || typeof entry.submission_id !== 'string') {
+      throw new Error('Invalid blind-map.json entry: missing submission_id');
+    }
+    if (mapById.has(entry.submission_id)) {
+      throw new Error(`Duplicate submission_id ${entry.submission_id} in blind-map.json`);
+    }
+    mapById.set(entry.submission_id, entry);
+  }
+
+  const gradeEntries = normalizeGradesInput(JSON.parse(readFileSync(absGradesPath, 'utf8')));
+  const gradesById = new Map();
+  for (const g of gradeEntries) {
+    const id = g?.submission_id ?? g?.submissionId;
+    if (!id || typeof id !== 'string') {
+      throw new Error('Invalid grade entry: missing submission_id');
+    }
+    if (!mapById.has(id)) {
+      throw new Error(`Unknown submission_id ${JSON.stringify(id)} in grades.json (not present in blind-map.json)`);
+    }
+    if (gradesById.has(id)) {
+      throw new Error(`Duplicate grade entry for submission_id ${JSON.stringify(id)}`);
+    }
+    const mapped = mapById.get(id);
+    const suppliedDigest = g.artifact_sha256 ?? g.candidate_patch_sha256 ?? g.review_submission_sha256 ?? null;
+    if (suppliedDigest && mapped.artifact_sha256 && suppliedDigest !== mapped.artifact_sha256) {
+      throw new Error(
+        `Digest mismatch for ${id}: grades.json reported ${suppliedDigest}, blind-map.json sealed ${mapped.artifact_sha256}`,
+      );
+    }
+    gradesById.set(id, g);
+  }
+
+  const gradedAt = new Date().toISOString();
+  const imported = [];
+  let passedCount = 0;
+  let failedCount = 0;
+  let missingCount = 0;
+
+  for (const mapped of blindMap.submissions) {
+    const relResult = mapped.result_file ?? `${mapped.task}/${mapped.run_entry ?? `${mapped.arm}-${mapped.repeat}`}/result.json`;
+    const resultFile = resolve(absOutDir, relResult);
+    if (!isPathInside(resultFile, absOutDir)) {
+      throw new Error(`Refused mapped result path outside ${absOutDir}: ${relResult}`);
+    }
+    if (!existsSync(resultFile)) {
+      throw new Error(`Mapped result.json not found for ${mapped.submission_id}: ${resultFile}`);
+    }
+
+    const existing = JSON.parse(readFileSync(resultFile, 'utf8'));
+    const gradeEntry = gradesById.get(mapped.submission_id) ?? null;
+    const isMissing = gradeEntry === null;
+    if (isMissing) missingCount += 1;
+
+    const workflowComplete = (existing.exitReason ?? 'completed') === 'completed';
+    const withinBudget = !Boolean(existing.timedOut);
+    const unrecoveredInfraError = Boolean(existing.infraError);
+
+    const evaluation = evaluateFailClosedBlindGrade(gradeEntry, {
+      workflowComplete,
+      withinBudget,
+      unrecoveredInfraError,
+      mappedValidSubmission: mapped.valid_submission !== false,
+    });
+
+    if (evaluation.pass) passedCount += 1;
+    else failedCount += 1;
+
+    const updated = {
+      ...existing,
+      graderPassed: evaluation.graderPassed,
+      pass: evaluation.pass,
+      gradedBy: 'blind',
+      blindGraded: true,
+      blindGradeMissing: isMissing,
+      blindSubmissionId: mapped.submission_id,
+      blindGradedAt: gradedAt,
+      ...(evaluation.checkReport ? {
+        checksPassed: evaluation.checkReport.passed,
+        checksTotal: evaluation.checkReport.total,
+        checks: evaluation.checkReport.checks,
+      } : {}),
+    };
+    writeFileSync(resultFile, `${JSON.stringify(updated, null, 2)}\n`, 'utf8');
+
+    if (evaluation.checkReport) {
+      writeFileSync(
+        join(dirname(resultFile), 'check-report.json'),
+        `${JSON.stringify(evaluation.checkReport, null, 2)}\n`,
+        'utf8',
+      );
+    }
+    if (typeof gradeEntry?.checkLog === 'string' || typeof gradeEntry?.check_log === 'string') {
+      writeFileSync(join(dirname(resultFile), 'check.log'), gradeEntry.checkLog ?? gradeEntry.check_log, 'utf8');
+    }
+
+    imported.push({
+      submission_id: mapped.submission_id,
+      task: mapped.task,
+      arm: mapped.arm,
+      repeat: mapped.repeat,
+      graderPassed: evaluation.graderPassed,
+      pass: evaluation.pass,
+      missing: isMissing,
+      reason: evaluation.reason,
+    });
+  }
+
+  const summary = {
+    imported_at: gradedAt,
+    out_dir: absOutDir,
+    map_path: absMapPath,
+    grades_path: absGradesPath,
+    total_submissions: imported.length,
+    passed: passedCount,
+    failed: failedCount,
+    missing: missingCount,
+    submissions: imported,
+  };
+  const summaryPath = join(absOutDir, 'blind-import-summary.json');
+  writeFileSync(summaryPath, `${JSON.stringify(summary, null, 2)}\n`, 'utf8');
+  return { ...summary, summaryPath };
+}
+
+// ============================================================================
+// Step 4 / Step 5 Statistical Analyzer (`analyze` subcommand)
+// ============================================================================
+
+function medianNumbers(values) {
+  if (!values.length) return null;
+  const sorted = [...values].sort((a, b) => a - b);
+  const mid = Math.floor(sorted.length / 2);
+  return sorted.length % 2 === 1 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
+}
+
+function collectRunRecordsByPath(outDir) {
+  const runs = [];
+  if (!existsSync(outDir)) return runs;
+  for (const taskEntry of readdirSync(outDir).sort()) {
+    const taskDir = join(outDir, taskEntry);
+    if (!statSync(taskDir).isDirectory()) continue;
+    for (const runEntry of readdirSync(taskDir).sort()) {
+      const runDir = join(taskDir, runEntry);
+      if (!statSync(runDir).isDirectory()) continue;
+      const resultFile = join(runDir, 'result.json');
+      if (!existsSync(resultFile)) continue;
+      const raw = JSON.parse(readFileSync(resultFile, 'utf8'));
+      const log = join(runDir, 'events.jsonl');
+      const events = existsSync(log) ? metricsFromJsonl(readFileSync(log, 'utf8')) : null;
+      const v2Records = readRunV2Records(runDir);
+      const reconciled = reconcileRunMetrics(raw, events, v2Records);
+      reconciled.arm = normalizeArmName(reconciled.arm ?? runEntry.replace(/-\d+$/, ''));
+      const repeatMatch = /-(\d+)$/.exec(runEntry);
+      reconciled.repeat = Number(reconciled.repeat ?? (repeatMatch ? repeatMatch[1] : 1));
+      reconciled.task = String(reconciled.task ?? taskEntry);
+      runs.push({ run: reconciled, v2Records, runDir });
+    }
+  }
+  return runs;
+}
+
+function toPairedAnalyzerRuns(entries, { includeRuleSignatures = false } = {}) {
+  return entries.map(({ run, v2Records }) => ({
+    task_id: run.task,
+    repeat: Number(run.repeat ?? 1),
+    arm: run.arm,
+    pass: Boolean(run.pass),
+    spend_usd: typeof run.costUsd === 'number' && Number.isFinite(run.costUsd) ? run.costUsd : null,
+    wall_ms: typeof run.wallMs === 'number' && Number.isFinite(run.wallMs) ? run.wallMs : null,
+    timed_out: Boolean(run.timedOut),
+    infra_error: Boolean(run.infraError),
+    unrecovered_infra_error: Boolean(run.infraError),
+    workflow_complete: (run.exitReason ?? 'completed') === 'completed',
+    within_budget: !Boolean(run.timedOut),
+    ...(includeRuleSignatures && typeof run.otherRulesSignature === 'string' && run.otherRulesSignature
+      ? { other_rules_signature: run.otherRulesSignature }
+      : {}),
+    ...(includeRuleSignatures && Array.isArray(run.activeRuleIds)
+      ? { active_rule_ids: run.activeRuleIds }
+      : {}),
+    ...(v2Records.length > 0 ? { records: v2Records } : {}),
+  }));
+}
+
+function computeSurvivorshipDiagnostics(entries, lateTurnThreshold = 15) {
+  const byArm = {};
+  const arms = [...new Set(entries.map(e => e.run.arm))];
+  for (const arm of arms) {
+    const armRuns = entries.filter(e => e.run.arm === arm).map(e => e.run);
+    const lateRuns = armRuns.filter(r => Number(r.turns ?? 0) > lateTurnThreshold);
+    const earlyRuns = armRuns.filter(r => Number(r.turns ?? 0) <= lateTurnThreshold);
+    const n = armRuns.length;
+    byArm[arm] = {
+      total_assigned_runs: n,
+      runs_reaching_late: lateRuns.length,
+      runs_finishing_early: earlyRuns.length,
+      late_reach_rate: n > 0 ? Math.round((lateRuns.length / n) * 10000) / 10000 : 0,
+      median_turns_all: medianNumbers(armRuns.map(r => Number(r.turns ?? 0))),
+      median_turns_reaching_late: medianNumbers(lateRuns.map(r => Number(r.turns ?? 0))),
+      median_turns_finishing_early: medianNumbers(earlyRuns.map(r => Number(r.turns ?? 0))),
+    };
+  }
+  return {
+    late_turn_threshold: lateTurnThreshold,
+    caveat: `Comparisons conditioned on reaching late turns (turn > ${lateTurnThreshold}) are descriptive only due to post-treatment selection bias (interventions can cause easier or well-guided runs to finish earlier). All assigned runs remain in the primary intention-to-treat comparison.`,
+    by_arm: byArm,
+  };
+}
+
+function inferDefaultContrasts(armsPresent, explicitBaseline, explicitTreatment) {
+  const set = new Set(armsPresent);
+  if (explicitBaseline || explicitTreatment) {
+    const baseline = explicitBaseline ? normalizeArmName(explicitBaseline) : null;
+    const treatment = explicitTreatment ? normalizeArmName(explicitTreatment) : null;
+    if (baseline && !set.has(baseline)) {
+      throw new Error(`--baseline arm ${JSON.stringify(baseline)} not found in results (available: ${armsPresent.join(', ')})`);
+    }
+    if (treatment && !set.has(treatment)) {
+      throw new Error(`--treatment arm ${JSON.stringify(treatment)} not found in results (available: ${armsPresent.join(', ')})`);
+    }
+    const resolvedBase = baseline ?? armsPresent.find(a => a !== treatment);
+    const resolvedTreat = treatment ?? armsPresent.find(a => a !== resolvedBase);
+    if (!resolvedBase || !resolvedTreat || resolvedBase === resolvedTreat) {
+      throw new Error(`Need two distinct arms for paired analysis (available: ${armsPresent.join(', ')})`);
+    }
+    return {
+      studyKind: 'custom',
+      primary: { label: `${resolvedTreat} vs ${resolvedBase}`, armA: resolvedTreat, armB: resolvedBase },
+      secondary: [],
+    };
+  }
+
+  // Step 4 Single-Rule paired A/B
+  if (set.has('rule-enabled') && set.has('rule-disabled')) {
+    return {
+      studyKind: 'single-rule-ab',
+      primary: { label: 'rule-enabled vs rule-disabled', armA: 'rule-enabled', armB: 'rule-disabled' },
+      secondary: [],
+    };
+  }
+
+  // Step 5 Timing Hypothesis (Claim 1)
+  if (['t0-none', 't1-upfront', 't2-trigger', 't3-upfront-trigger', 't4-yoked-reminder'].some(a => set.has(a))) {
+    const primary = set.has('t2-trigger') && set.has('t4-yoked-reminder')
+      ? { label: 'Timing Primary: t2-trigger vs t4-yoked-reminder', armA: 't2-trigger', armB: 't4-yoked-reminder' }
+      : set.has('t2-trigger') && set.has('t1-upfront')
+        ? { label: 'Timing: t2-trigger vs t1-upfront', armA: 't2-trigger', armB: 't1-upfront' }
+        : set.has('t2-trigger') && set.has('t0-none')
+          ? { label: 'Timing: t2-trigger vs t0-none', armA: 't2-trigger', armB: 't0-none' }
+          : null;
+    const secondaryCandidates = [
+      { label: 'Timing vs Upfront: t2-trigger vs t1-upfront', armA: 't2-trigger', armB: 't1-upfront' },
+      { label: 'Timing vs Baseline: t2-trigger vs t0-none', armA: 't2-trigger', armB: 't0-none' },
+      { label: 'Combined vs Upfront: t3-upfront-trigger vs t1-upfront', armA: 't3-upfront-trigger', armB: 't1-upfront' },
+      { label: 'Upfront vs Baseline: t1-upfront vs t0-none', armA: 't1-upfront', armB: 't0-none' },
+      { label: 'Live Facts vs Static Trigger: t2-live-facts vs t2-trigger', armA: 't2-live-facts', armB: 't2-trigger' },
+    ];
+    const secondary = secondaryCandidates.filter(c =>
+      set.has(c.armA) && set.has(c.armB)
+      && (!primary || c.armA !== primary.armA || c.armB !== primary.armB),
+    );
+    return { studyKind: 'timing-hypothesis', primary, secondary };
+  }
+
+  // Step 5 Product vs Frontier (Claim 2)
+  if (['p0-stock', 'p1-rules-only', 'p2-default-pack', 'p3-frontier'].some(a => set.has(a))) {
+    const primary = set.has('p2-default-pack') && set.has('p0-stock')
+      ? { label: 'Gate 1 (Beats Stock): p2-default-pack vs p0-stock', armA: 'p2-default-pack', armB: 'p0-stock' }
+      : set.has('p1-rules-only') && set.has('p0-stock')
+        ? { label: 'Rules-Only vs Stock: p1-rules-only vs p0-stock', armA: 'p1-rules-only', armB: 'p0-stock' }
+        : null;
+    const secondary = [];
+    if (set.has('p2-default-pack') && set.has('p3-frontier')) {
+      secondary.push({
+        label: 'Gate 2 & 3 (Frontier NI & Cost): p2-default-pack vs p3-frontier',
+        armA: 'p2-default-pack',
+        armB: 'p3-frontier',
+        nonInferiorityMargin: 0.05,
+        maxCppRatio: 0.70,
+      });
+    }
+    if (set.has('p1-rules-only') && set.has('p0-stock') && (!primary || primary.armA !== 'p1-rules-only')) {
+      secondary.push({ label: 'Ablation: p1-rules-only vs p0-stock', armA: 'p1-rules-only', armB: 'p0-stock' });
+    }
+    if (set.has('p2-default-pack') && set.has('p1-rules-only')) {
+      secondary.push({ label: 'Review Lift: p2-default-pack vs p1-rules-only', armA: 'p2-default-pack', armB: 'p1-rules-only' });
+    }
+    return { studyKind: 'product-vs-frontier', primary, secondary };
+  }
+
+  // v1 or generic 2-arm fallback
+  if (set.has('vanilla') && set.has('profiled')) {
+    return {
+      studyKind: 'v1-ab',
+      primary: { label: 'profiled vs vanilla', armA: 'profiled', armB: 'vanilla' },
+      secondary: [],
+    };
+  }
+  if (armsPresent.length >= 2) {
+    return {
+      studyKind: 'custom',
+      primary: { label: `${armsPresent[1]} vs ${armsPresent[0]}`, armA: armsPresent[1], armB: armsPresent[0] },
+      secondary: [],
+    };
+  }
+  return { studyKind: 'single-arm', primary: null, secondary: [] };
+}
+
+/**
+ * Analyze an `ab.mjs` output directory using Pi Modulator v2's `computeScorecard`
+ * (`src/eval/scorecard.mjs`) and `analyzePairedRuns` (`src/eval/paired-analyzer.mjs`),
+ * reporting passes gained/lost, task-clustered bootstrap CIs, CPP including failed
+ * attempts, survivorship caveats, and Protocol Section 4.6 verdicts.
+ */
+export function analyzeAbResults(outDir, {
+  baseline = null,
+  treatment = null,
+  candidateRuleId = null,
+  resamples = 10_000,
+  seed = 20260401,
+  minTasks = 10,
+  maxCppRatio = null,
+  nonInferiorityMargin = null,
+  lateTurnThreshold = 15,
+} = {}) {
+  const absOutDir = resolve(outDir);
+  const entries = collectRunRecordsByPath(absOutDir);
+  if (entries.length === 0) {
+    throw new Error(`No result.json files under ${absOutDir}`);
+  }
+
+  const allV2Records = entries.flatMap(e => e.v2Records);
+  const scorecard = computeScorecard(allV2Records);
+  const armsPresent = [...new Set(entries.map(e => e.run.arm))];
+
+  const scorecardByArm = {};
+  for (const arm of armsPresent) {
+    const armRecs = entries.filter(e => e.run.arm === arm).flatMap(e => e.v2Records);
+    if (armRecs.length > 0) {
+      scorecardByArm[arm] = computeScorecard(armRecs);
+    }
+  }
+
+  // Infer single candidate rule ID when analyzing rule-enabled vs rule-disabled
+  let effectiveCandidateRule = candidateRuleId ?? null;
+  if (!effectiveCandidateRule && armsPresent.includes('rule-disabled')) {
+    const disabledSets = entries
+      .filter(e => e.run.arm === 'rule-disabled' && Array.isArray(e.run.disabledRules) && e.run.disabledRules.length === 1)
+      .map(e => e.run.disabledRules[0]);
+    if (disabledSets.length > 0 && new Set(disabledSets).size === 1) {
+      effectiveCandidateRule = disabledSets[0];
+    }
+  }
+
+  const contrasts = inferDefaultContrasts(armsPresent, baseline, treatment);
+  const runsWithoutSignatures = toPairedAnalyzerRuns(entries, { includeRuleSignatures: false });
+  const runsWithSignatures = toPairedAnalyzerRuns(entries, { includeRuleSignatures: true });
+
+  const runComparison = (spec) => {
+    if (!spec) return null;
+    const isSingleRule = (spec.armA === 'rule-enabled' && spec.armB === 'rule-disabled');
+    const activeCandidateRule = isSingleRule ? effectiveCandidateRule : candidateRuleId;
+    const compConfig = {
+      resamples,
+      seed,
+      minTasks,
+      ...(maxCppRatio != null
+        ? { maxCppRatio }
+        : spec.maxCppRatio != null
+          ? { maxCppRatio: spec.maxCppRatio }
+          : {}),
+      ...(nonInferiorityMargin != null
+        ? { nonInferiorityMargin }
+        : spec.nonInferiorityMargin != null
+          ? { nonInferiorityMargin: spec.nonInferiorityMargin }
+          : {}),
+    };
+    const analysis = analyzePairedRuns({
+      runs: activeCandidateRule ? runsWithSignatures : runsWithoutSignatures,
+      armA: spec.armA,
+      armB: spec.armB,
+      candidateRuleId: activeCandidateRule,
+      config: compConfig,
+    });
+    return {
+      label: spec.label,
+      ...analysis,
+    };
+  };
+
+  const primaryComparison = runComparison(contrasts.primary);
+  const secondaryComparisons = contrasts.secondary.map(runComparison).filter(Boolean);
+  const survivorship = computeSurvivorshipDiagnostics(entries, lateTurnThreshold);
+  const armSummary = computeArmSummary(entries.map(e => e.run));
+
+  let frontierGates = null;
+  if (contrasts.studyKind === 'product-vs-frontier') {
+    const hasFrontier = armsPresent.includes('p3-frontier');
+    const stockComp = primaryComparison?.arm_a === 'p2-default-pack' && primaryComparison?.arm_b === 'p0-stock'
+      ? primaryComparison
+      : null;
+    const frontierComp = secondaryComparisons.find(
+      c => c.arm_a === 'p2-default-pack' && c.arm_b === 'p3-frontier',
+    ) ?? null;
+
+    if (!hasFrontier) {
+      frontierGates = {
+        frontier_reference_present: false,
+        claim_limit: 'No p3-frontier arm present; limit claims to improvement over stock (no frontier quality or cost claim permitted).',
+        gate1_beats_stock: stockComp ? { verdict: stockComp.verdict, verdict_order: stockComp.verdict_order } : null,
+      };
+    } else if (stockComp && frontierComp) {
+      const g1 = stockComp.verdict === PAIRED_VERDICTS.BENEFIT;
+      const niLow = frontierComp.primary?.pass_difference?.ci95?.low ?? null;
+      const g2 = niLow != null && niLow >= -0.05;
+      const ratioCi = frontierComp.primary?.cost_comparison?.cpp_ratio_ci95 ?? null;
+      const g3 = Boolean(ratioCi?.available && ratioCi.high <= 0.70);
+      frontierGates = {
+        frontier_reference_present: true,
+        gate1_beats_stock: g1,
+        gate2_within_frontier_margin: g2,
+        gate3_lower_cpp: g3,
+        all_gates_passed: g1 && g2 && g3 && frontierComp.verdict === PAIRED_VERDICTS.BENEFIT,
+        verdict: (g1 && g2 && g3 && frontierComp.verdict === PAIRED_VERDICTS.BENEFIT)
+          ? PAIRED_VERDICTS.BENEFIT
+          : (stockComp.verdict === PAIRED_VERDICTS.HARM || frontierComp.verdict === PAIRED_VERDICTS.HARM)
+            ? PAIRED_VERDICTS.HARM
+            : PAIRED_VERDICTS.NOT_ENOUGH_RUNS,
+      };
+    }
+  }
+
+  let yokedDiagnostics = null;
+  if (armsPresent.includes('t4-yoked-reminder')) {
+    const t4Runs = entries.filter(e => e.run.arm === 't4-yoked-reminder').map(e => e.run);
+    yokedDiagnostics = {
+      runs: t4Runs.length,
+      empty_queues: t4Runs.filter(r => r.yokedSchedule?.emptyQueue === true).length,
+      total_scheduled_messages: t4Runs.reduce((acc, r) => acc + Number(r.yokedSchedule?.totalScheduled ?? 0), 0),
+      total_scheduled_bytes: t4Runs.reduce((acc, r) => acc + Number(r.yokedSchedule?.totalScheduledBytes ?? 0), 0),
+      order_limitation: 't2-trigger precedes t4-yoked-reminder within each paired block so T4 can yoke against realized T2 messages; disclose order and exposure limitations per Protocol Section 2.',
+    };
+  }
+
+  return {
+    generated_at: new Date().toISOString(),
+    out_dir: absOutDir,
+    study_kind: contrasts.studyKind,
+    total_runs: entries.length,
+    arms_present: armsPresent,
+    arm_summary: armSummary,
+    primary_comparison: primaryComparison,
+    secondary_comparisons: secondaryComparisons,
+    frontier_gates: frontierGates,
+    survivorship,
+    yoked_diagnostics: yokedDiagnostics,
+    scorecard,
+    scorecard_by_arm: scorecardByArm,
+  };
+}
+
+/**
+ * Render `analyzeAbResults` output as Markdown, plain text, or JSON.
+ */
+export function renderAbAnalysisReport(analysis, { format = 'markdown' } = {}) {
+  if (format === 'json') {
+    return `${JSON.stringify(analysis, null, 2)}\n`;
+  }
+
+  const lines = [];
+  if (analysis.primary_comparison) {
+    lines.push(renderPairedAnalysisMarkdown(analysis.primary_comparison).trimEnd());
+    lines.push('');
+  } else {
+    lines.push(`# A/B Analysis (${analysis.study_kind})`);
+    lines.push('');
+    lines.push(`Total runs: ${analysis.total_runs} across arm(s): ${analysis.arms_present.join(', ')}`);
+    lines.push('');
+  }
+
+  if (analysis.secondary_comparisons?.length > 0) {
+    lines.push('## Secondary Contrasts');
+    lines.push('');
+    for (const comp of analysis.secondary_comparisons) {
+      const pd = comp.primary?.pass_difference;
+      const ci = pd?.ci95;
+      const diffStr = pd
+        ? `${pd.point_estimate >= 0 ? '+' : ''}${(pd.point_estimate * 100).toFixed(1)} pp (95% CI [${(ci.low * 100).toFixed(1)}, ${(ci.high * 100).toFixed(1)}] pp)`
+        : 'n/a';
+      lines.push(`- **${comp.label}**: verdict=\`${comp.verdict}\` (Section 4.6 rule #${comp.verdict_order}) · Δpass=${diffStr}`);
+    }
+    lines.push('');
+  }
+
+  if (analysis.frontier_gates) {
+    lines.push('## Product vs. Frontier Gates');
+    lines.push('');
+    if (!analysis.frontier_gates.frontier_reference_present) {
+      lines.push(`> ${analysis.frontier_gates.claim_limit}`);
+    } else {
+      lines.push(`- Gate 1 (Beats stock): ${analysis.frontier_gates.gate1_beats_stock ? 'PASS' : 'FAIL'}`);
+      lines.push(`- Gate 2 (Within 5 pp frontier margin): ${analysis.frontier_gates.gate2_within_frontier_margin ? 'PASS' : 'FAIL'}`);
+      lines.push(`- Gate 3 (CPP ratio <= 0.70): ${analysis.frontier_gates.gate3_lower_cpp ? 'PASS' : 'FAIL'}`);
+      lines.push(`- Overall frontier verdict: \`${analysis.frontier_gates.verdict}\``);
+    }
+    lines.push('');
+  }
+
+  lines.push('## Survivorship & Late-Turn Reach');
+  lines.push('');
+  lines.push(`> ${analysis.survivorship.caveat}`);
+  lines.push('');
+  lines.push(`| Arm | Reached Turn > ${analysis.survivorship.late_turn_threshold} | Rate | Median Turns (All) | Median Turns (Late) | Median Turns (Early) |`);
+  lines.push('| --- | --- | --- | --- | --- | --- |');
+  for (const [arm, s] of Object.entries(analysis.survivorship.by_arm)) {
+    lines.push(
+      `| ${arm} | ${s.runs_reaching_late}/${s.total_assigned_runs} | ${(s.late_reach_rate * 100).toFixed(1)}% | ${s.median_turns_all ?? 'n/a'} | ${s.median_turns_reaching_late ?? 'n/a'} | ${s.median_turns_finishing_early ?? 'n/a'} |`,
+    );
+  }
+  lines.push('');
+
+  if (analysis.yoked_diagnostics) {
+    lines.push('## Yoked Reminder Diagnostics');
+    lines.push('');
+    lines.push(
+      `Scheduled messages: ${analysis.yoked_diagnostics.total_scheduled_messages} (${analysis.yoked_diagnostics.total_scheduled_bytes} B) across ${analysis.yoked_diagnostics.runs} T4 run(s) (${analysis.yoked_diagnostics.empty_queues} empty queue(s)).`,
+    );
+    lines.push(`> ${analysis.yoked_diagnostics.order_limitation}`);
+    lines.push('');
+  }
+
+  if (analysis.scorecard?.overall?.opportunities > 0) {
+    lines.push(
+      format === 'text'
+        ? renderScorecardText(analysis.scorecard).trimEnd()
+        : renderScorecardMarkdown(analysis.scorecard).trimEnd(),
+    );
+    lines.push('');
+  }
+
+  return `${lines.join('\n')}\n`;
+}
+
 async function main() {
   let parsed;
   try {
@@ -1533,6 +3403,65 @@ async function main() {
     try {
       const result = createProofBundle(abDir, zipPath);
       console.log(`Wrote proof bundle (${result.fileCount} files via ${result.engine}) to ${result.zipPath}`);
+    } catch (err) {
+      fail(err.message);
+    }
+  } else if (command === 'blind-export') {
+    const abDir = resolve(dir ?? 'modulator-ab');
+    if (!values.out) fail('blind-export requires --out <blind-dir>');
+    try {
+      const res = exportBlindBundle(abDir, resolve(values.out), {
+        mapPath: values.map ? resolve(values.map) : null,
+        seed: values.seed ?? null,
+        suiteId: values['suite-id'] ?? null,
+        bundleSha256: values['bundle-sha256'] ?? null,
+      });
+      console.log(`Exported ${res.submissionCount} blind submissions to ${res.blindDir}`);
+      console.log(`Sealed blind map written outside bundle at ${res.mapPath}`);
+    } catch (err) {
+      fail(err.message);
+    }
+  } else if (command === 'blind-import') {
+    const abDir = resolve(dir ?? 'modulator-ab');
+    try {
+      const res = importBlindGrades(abDir, {
+        gradesPath: values.grades ? resolve(values.grades) : null,
+        mapPath: values.map ? resolve(values.map) : null,
+      });
+      console.log(
+        `Imported ${res.total_submissions} blind grades into ${abDir}: ${res.passed} passed, ${res.failed} failed` +
+        (res.missing ? ` (${res.missing} missing)` : ''),
+      );
+    } catch (err) {
+      fail(err.message);
+    }
+  } else if (command === 'analyze') {
+    const abDir = resolve(dir ?? 'modulator-ab');
+    const format = String(values.format ?? 'markdown').trim().toLowerCase();
+    if (!['markdown', 'text', 'json'].includes(format)) {
+      fail(`Invalid --format ${JSON.stringify(values.format)}; expected markdown, text, or json`);
+    }
+    try {
+      const analysis = analyzeAbResults(abDir, {
+        baseline: values.baseline ?? null,
+        treatment: values.treatment ?? null,
+        candidateRuleId: values['candidate-rule'] ?? null,
+        ...(values.resamples ? { resamples: Number(values.resamples) } : {}),
+        ...(values.seed ? { seed: parseYokedSeedOption(values.seed) } : {}),
+        ...(values['min-tasks'] ? { minTasks: Number(values['min-tasks']) } : {}),
+        ...(values['max-cpp-ratio'] ? { maxCppRatio: Number(values['max-cpp-ratio']) } : {}),
+        ...(values['non-inferiority-margin'] ? { nonInferiorityMargin: Number(values['non-inferiority-margin']) } : {}),
+        ...(values['late-turn-threshold'] ? { lateTurnThreshold: Number(values['late-turn-threshold']) } : {}),
+      });
+      const rendered = renderAbAnalysisReport(analysis, { format });
+      if (values.out) {
+        const outPath = resolve(values.out);
+        mkdirSync(dirname(outPath), { recursive: true });
+        writeFileSync(outPath, rendered, 'utf8');
+        console.log(`Wrote analysis report (${format}) to ${outPath}`);
+      } else {
+        process.stdout.write(rendered);
+      }
     } catch (err) {
       fail(err.message);
     }

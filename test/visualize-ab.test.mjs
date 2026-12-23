@@ -7,7 +7,12 @@ import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import vm from 'node:vm';
 import { buildSummaryData, createProofBundle } from '../scripts/ab.mjs';
-import { metricsFromJsonl } from '../src/run-metrics.mjs';
+import {
+  metricsFromJsonl,
+  parseV2RecordsJsonl,
+  reconcileRunMetrics,
+  summarizeV2Records,
+} from '../src/run-metrics.mjs';
 import {
   escapeHtml,
   extractTurnTimeline,
@@ -15,6 +20,7 @@ import {
   loadAbRunData,
   safeJsonForScript,
 } from '../scripts/visualize-ab.mjs';
+import { SCHEMA_VERSIONS } from '../src/contracts/index.mjs';
 
 const AB_SCRIPT = fileURLToPath(new URL('../scripts/ab.mjs', import.meta.url));
 const VIS_SCRIPT = fileURLToPath(new URL('../scripts/visualize-ab.mjs', import.meta.url));
@@ -624,4 +630,138 @@ test('run-metrics: native tool output stays separate from appended guidance and 
   assert.equal(metrics.injectedMessages, 2);
   assert.equal(metrics.injectedBytes, 17);
   assert.equal(timeline.totalInjectedBytes, 17);
+});
+
+test('run-metrics & visualize-ab: renders v2 arm names, Step 5 Product-vs-Frontier study summary, CPP, survivorship, and v2 record metrics', t => {
+  const root = mkdtempSync(join(tmpdir(), 'pi-vis-v2-'));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+
+  // 1. Unit check: v2 turn-tail custom message and v2 refused completion details
+  const v2Events = [
+    JSON.stringify({
+      type: 'entry_appended',
+      entry: { type: 'custom_message', customType: 'modulator-turn-tail', content: '[use-edit-tools] Prefer edit.' },
+    }),
+    JSON.stringify({
+      type: 'message_end',
+      message: {
+        role: 'toolResult',
+        toolName: 'modulator_complete_build',
+        isError: true,
+        content: [{ type: 'text', text: 'Inspect your diff before finishing.' }],
+        details: { ok: false, refused: true, ruleIds: ['inspect-diff', 'green-checkpoint'] },
+      },
+    }),
+    JSON.stringify({ type: 'turn_end' }),
+  ].join('\n');
+  const m = metricsFromJsonl(v2Events);
+  assert.equal(m.acted.turn_tail_message, 1);
+  assert.equal(m.acted['inspect-diff'], 1);
+  assert.equal(m.acted['green-checkpoint'], 1);
+  assert.equal(m.midSessionMessages, 2);
+  assert.equal(
+    m.midSessionInjectedBytes,
+    Buffer.byteLength('[use-edit-tools] Prefer edit.', 'utf8') + Buffer.byteLength('Inspect your diff before finishing.', 'utf8'),
+  );
+
+  // 2. Unit check: parseV2RecordsJsonl & summarizeV2Records deduplicate snapshots and separate active vs silent
+  const recBase = {
+    schema_version: SCHEMA_VERSIONS.RECORD,
+    record_id: 'r1',
+    session_id: 's1',
+    phase: 'build-1',
+    role: 'build',
+    mode: 'active',
+    opportunity: {
+      event_type: 'tool_result', turn: 3, seq: 1, call_id: 'c1',
+      model: 'deepseek/deepseek-flash', normalized_model: 'deepseek-flash',
+      rule_id: 'use-edit-tools', pack_id: 'pathguided-universal', pack_layer: 'universal',
+      pack_version: '2.0.0', pack_digest: 'sha256:' + 'b'.repeat(64), engine_version: '2.0.0', action_type: 'tell',
+      obligation_armed: false, obligation_id: null,
+    },
+    decision: { status: 'selected', suppression_reason: null, superseded_by_rule_id: null, budget_slot_consumer_rule_id: null, combined_with_rule_ids: [] },
+    delivery: { status: 'delivered', prompt_position: 'tool_result', proposed_bytes: 64, injected_bytes: 64, failure_reason: null, stored_artifact_path: null, input_rewrite: null },
+    response: { status: 'within_window', turns_after_delivery: 1, cleared_finish_gate: false, detail: null },
+    cost: { direct: { injected_bytes: 64, input_tokens: 50, output_tokens: 10, cache_read_tokens: 0, cache_write_tokens: 0, elapsed_ms: 50, spend_usd: 0.0001 }, total: null },
+    trace: { replayable: true, redacted: false, incomplete: false, incomplete_reasons: [], timestamp: '2026-12-23T00:00:00.000Z' },
+  };
+  const parsedRecs = parseV2RecordsJsonl([
+    JSON.stringify({ ...recBase, response: { ...recBase.response, status: 'unknown' } }),
+    JSON.stringify(recBase), // later snapshot supersedes earlier one
+  ].join('\n'));
+  assert.equal(parsedRecs.length, 1);
+  assert.equal(parsedRecs[0].response.status, 'within_window');
+  const v2Sum = summarizeV2Records(parsedRecs);
+  assert.equal(v2Sum.delivered, 1);
+  assert.equal(v2Sum.acted['use-edit-tools'], 1);
+  assert.equal(v2Sum.midSessionInjectedBytes, 64);
+
+  const reconciled = reconcileRunMetrics({ arm: 'p2-default-pack', pass: true, costUsd: 0.04 }, null, parsedRecs);
+  assert.equal(reconciled.injectedBytes, 64);
+  assert.equal(reconciled.v2Summary.delivered, 1);
+
+  // 3. Full Step 5 Product-vs-Frontier HTML visualization + summary.json reconciliation
+  const armRuns = [
+    { arm: 'p0-stock', model: 'deepseek/deepseek-flash', pass: false, turns: 18, costUsd: 0.05 },
+    { arm: 'p1-rules-only', model: 'deepseek/deepseek-flash', pass: true, turns: 12, costUsd: 0.055, noReview: true },
+    { arm: 'p2-default-pack', model: 'deepseek/deepseek-flash', pass: true, turns: 10, costUsd: 0.06, hasV2Rec: true },
+    { arm: 'p3-frontier', model: 'anthropic/claude-opus-4-6', pass: true, turns: 9, costUsd: 0.25 },
+  ];
+  for (const r of armRuns) {
+    const dir = join(root, 'ts-holdout-01', `${r.arm}-1`);
+    mkdirSync(dir, { recursive: true });
+    writeFileSync(join(dir, 'result.json'), JSON.stringify({
+      task: 'ts-holdout-01',
+      role: 'build',
+      arm: r.arm,
+      engine: 'v2',
+      stacks: r.arm === 'p1-rules-only' || r.arm === 'p2-default-pack' ? ['typescript-node'] : [],
+      noReview: Boolean(r.noReview),
+      repeat: 1,
+      model: r.model,
+      pass: r.pass,
+      wallMs: 15_000,
+      turns: r.turns,
+      singleCallTurns: 2,
+      toolCalls: 10,
+      costUsd: r.costUsd,
+      checksPassed: r.pass ? 2 : 1,
+      checksTotal: 2,
+      checks: [
+        { id: 'c1', req: 'REQ-1', ok: true, detail: 'ok' },
+        { id: 'c2', req: 'REQ-2', ok: r.pass, detail: r.pass ? 'ok' : 'fail' },
+      ],
+    }, null, 2));
+    if (r.hasV2Rec) {
+      const recDir = join(dir, 'v2-records');
+      mkdirSync(recDir, { recursive: true });
+      writeFileSync(join(recDir, 's1.jsonl'), `${JSON.stringify(recBase)}\n`);
+    }
+  }
+
+  const reportPath = join(root, 'v2-report.html');
+  const { html, data } = generateAbHtmlReport(root, reportPath);
+  const summary = buildSummaryData(root);
+
+  assert.equal(data.studyKind, 'product-vs-frontier');
+  assert.deepEqual(data.summary.map(s => s.arm), ['p0-stock', 'p1-rules-only', 'p2-default-pack', 'p3-frontier']);
+  assert.deepEqual(summary.arms, data.summary);
+  assert.equal(data.summary.find(s => s.arm === 'p2-default-pack').v2Metrics.delivered, 1);
+  assert.equal(data.summary.find(s => s.arm === 'p0-stock').cppUsd, null);
+  assert.equal(data.summary.find(s => s.arm === 'p2-default-pack').cppUsd, 0.06);
+  assert.equal(data.summary.find(s => s.arm === 'p3-frontier').cppUsd, 0.25);
+
+  // Verify HTML renders Step 5 study summary, adaptive delta header, all 4 arm names, zero external URLs, valid JS
+  assert.ok(html.includes('Step 5 Claim 2'));
+  assert.ok(html.includes('P2-Default-Pack'));
+  assert.ok(html.includes('P3-FRONTIER'));
+  assert.ok(html.includes('CPP (incl. failures)'));
+  assert.ok(html.includes('Survivorship caveat'));
+  assert.ok(html.includes('1 opps · 1 deliv · 0 supp'));
+  assert.ok(!/https?:\/\//i.test(html));
+
+  const inlineScripts = [...html.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/g)]
+    .filter(m => !m[0].includes('application/json'));
+  assert.equal(inlineScripts.length, 1);
+  assert.doesNotThrow(() => new vm.Script(inlineScripts[0][1]));
 });
