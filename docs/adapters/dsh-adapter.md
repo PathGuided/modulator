@@ -69,6 +69,10 @@ Alternatively, a repository can disable `fresh-self-review` in `.modulator/confi
 }
 ```
 
+An invalid explicit mode or role stops activation. In a Git subdirectory, the plugin uses the checkout root for pack discovery, approvals and storage boundaries. A blocked downstream result is never transformed or copied into observations. Only a completed `turn/end` confirms an accepted finish.
+
+Programmatic callers can inspect events via `onEvent`. Setting `captureEvents: true` also keeps a debug copy until disposal. Tool inputs and outputs can contain private data, so capture is off by default.
+
 ## Repository trust and local records
 
 Repository-local packs in `.modulator/pack.json` and `.modulator/rules.json` are verified against the SHA-256 trust store (`<state_dir>/trust-store.json`) bound to the canonical repository path and exact pack digest:

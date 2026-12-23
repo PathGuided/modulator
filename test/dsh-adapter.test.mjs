@@ -46,6 +46,8 @@ import {
 } from '../src/adapters/dsh/index.mjs';
 import {
   checkPrefixStability,
+  classifyDshSupervisedOutcome,
+  PINNED_DSH_VERSION,
   createMockOpenAiServer,
   extractMessageText,
   installDisposableDsh,
@@ -473,6 +475,57 @@ describe('DeepSeek Harness (dsh) v2 Adapter & Cordis Plugin (offline)', () => {
       false,
     );
     activated.dispose();
+  });
+
+  it('installs barriers on invalid settings and rejects in-checkout stores from a nested directory', async (t) => {
+    const ws = makeTempWorkspace();
+    t.after(() => ws.cleanup());
+    const cwd = join(ws.repoDir, 'src');
+    const options = { cwd, stateDir: ws.stateDir, env: {}, disabledRules: DSH_COMPATIBLE_DISABLED_RULES };
+    const cordis = createCordisMock({ cwd });
+    const failed = applyCordisPlugin(cordis.ctx, { ...options, mode: 'silnet' });
+    assert.equal(failed.ok, false);
+    assert.equal((await cordis.preStep(cordis.makeAgent('bad-config'))).kind, 'reject');
+    assert.match(cordis.guards[0]({}), /DSH_MODULATOR_MODE/);
+    assert.throws(() => resolveDshPluginConfig({ role: 'bulid' }, {}), /DSH_MODULATOR_ROLE/);
+    for (const key of ['recordsDir', 'trustStorePath', 'scratchDir']) {
+      assert.throws(() => attachDshModulator(createCordisMock({ cwd }).ctx, {
+        ...options, [key]: join(ws.repoDir, 'sibling', key),
+      }), /outside repository checkout/);
+    }
+  });
+
+  it('records only confirmed completed turns and respects downstream output blocks', async (t) => {
+    const ws = makeTempWorkspace();
+    t.after(() => ws.cleanup());
+    const cordis = createCordisMock({ cwd: ws.repoDir });
+    const handle = attachDshModulator(cordis.ctx, {
+      cwd: ws.repoDir, stateDir: ws.stateDir, role: 'chat', captureEvents: true,
+      disabledRules: DSH_COMPATIBLE_DISABLED_RULES, env: {},
+    });
+    const agent = cordis.makeAgent('host-outcome');
+    await cordis.preStep(agent);
+    const blocked = { kind: 'block', reason: 'redacted by host policy' };
+    cordis.ctx.on('tools/post-execute', async () => blocked);
+    const output = await cordis.invokeTool({
+      agent, callId: 'hidden', name: 'read', args: { file_path: 'sample.txt' },
+      execute: async () => ({ content: [{ type: 'text', text: 'private output' }], isError: false }),
+    });
+    assert.deepEqual(output.postDecision, blocked);
+    assert.ok(!JSON.stringify(handle.getEmittedEvents()).includes('private output'));
+
+    const accepted = () => handle.getEmittedEvents().filter(e => e.finish_status === 'accepted').length;
+    for (const kind of ['max-tokens', 'aborted', 'completed']) {
+      await cordis.preStep(agent);
+      await cordis.turnStopping(agent);
+      assert.equal(accepted(), 0);
+      const terminal = { type: 'turn/end', data: { reason: { kind } } };
+      cordis.emitSessionEvent(agent, terminal);
+      cordis.emitSessionEvent(agent, terminal);
+      assert.equal(accepted(), kind === 'completed' ? 1 : 0);
+    }
+    handle.dispose();
+    assert.deepEqual(handle.getEmittedEvents(), []);
   });
 
   it('enforces active vs silent zero-mutation equivalence and visible off mode', async (t) => {
@@ -947,6 +1000,7 @@ describe('DeepSeek Harness (dsh) v2 Adapter & Cordis Plugin (offline)', () => {
       auditRecords.some((r) => r.decision.suppression_reason === 'unapproved_pack'),
       'Expected unapproved_pack audit record in local JSONL store',
     );
+    assert.deepEqual(unapprovedHandle.getEmittedEvents(), []);
     unapprovedHandle.dispose();
 
     // 2. Approve exact SHA-256 digest -> team rule activates and delivers!
@@ -960,7 +1014,7 @@ describe('DeepSeek Harness (dsh) v2 Adapter & Cordis Plugin (offline)', () => {
 
     const cordis2 = createCordisMock({ cwd: ws.repoDir });
     const approvedHandle = attachDshModulator(cordis2.ctx, {
-      cwd: ws.repoDir,
+      cwd: join(ws.repoDir, 'src'),
       stateDir: ws.stateDir,
       role: 'build',
       mode: 'active',
@@ -1063,6 +1117,7 @@ describe('DeepSeek Harness (dsh) v2 Adapter & Cordis Plugin (offline)', () => {
     assert.equal(gitClean.missing, null);
     assert.equal(gitClean.git.dirty, false);
 
+    assert.equal(extractTestRunObservation({ command: 'npm test', isError: false }), null);
     // Non-zero exit or cancelled test run NEVER counts as passed.
     const failedRun = extractTestRunObservation({
       command: 'npx tsc --noEmit',
@@ -1172,6 +1227,12 @@ test(
       ? { ...resolveDshInstall(process.env.DSH_LIVE_DIR), cleanup: () => {} }
       : installDisposableDsh();
     t.after(() => installed.cleanup());
+    const versionDir = makeTempWorkspace('dsh-version-');
+    t.after(() => versionDir.cleanup());
+    assert.equal(execFileSync(installed.dshBin, ['--version'], {
+      encoding: 'utf8', cwd: versionDir.outer, timeout: 10000,
+      env: { PATH: process.env.PATH, HOME: versionDir.outer, TMPDIR: versionDir.outer },
+    }).trim(), PINNED_DSH_VERSION);
 
     // ------------------------------------------------------------------
     // Case 1: Fail-closed activation when `fresh-self-review` is NOT disabled
@@ -1207,7 +1268,7 @@ test(
       assert.equal(proc.timedOut, false);
       assert.notEqual(proc.code, 0, `Expected fail-closed non-zero exit, got 0. stdout=${proc.stdout}`);
       assert.match(proc.stdout + proc.stderr, /fresh-self-review|isolated_review/);
-      assert.equal(mock.mainRequests.length, 0, 'Fail-closed activation must happen before any model request');
+      assert.equal(mock.requests.length, 0, 'Fail-closed activation must happen before any model request');
     }
 
     // ------------------------------------------------------------------
@@ -1417,6 +1478,10 @@ test(
       });
       assert.equal(proc.timedOut, false);
       assert.equal(proc.code, 0, `stderr=${proc.stderr}`);
+      assert.equal(classifyDshSupervisedOutcome({
+        code: proc.code, signal: proc.signal, stdoutEvents: parseJsonLines(proc.stdout),
+      }).finish_status, 'accepted');
+      assert.ok(mock.mainRequests.length >= 2);
       const realOuter = existsSync(ws.outer) ? realpathSync(ws.outer) : ws.outer;
       return {
         ws,

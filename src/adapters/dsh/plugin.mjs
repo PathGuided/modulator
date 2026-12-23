@@ -54,13 +54,17 @@ const RE_PHASE = /^[a-z0-9][a-z0-9._:-]{0,63}$/;
 function parseRole(raw, fallback = 'chat') {
   const value = String(raw ?? '').trim().toLowerCase();
   if (value === 'ambient') return 'chat';
-  return ROLE_SET.has(value) ? value : fallback;
+  if (raw == null) return fallback;
+  if (!ROLE_SET.has(value)) throw new Error(`Invalid DSH_MODULATOR_ROLE "${raw}"`);
+  return value;
 }
 
 function parseMode(raw, fallback = null) {
   const value = String(raw ?? '').trim().toLowerCase();
   if (value === 'shadow') return 'silent';
-  return RUN_MODE_SET.has(value) ? value : fallback;
+  if (raw == null) return fallback;
+  if (!RUN_MODE_SET.has(value)) throw new Error(`Invalid DSH_MODULATOR_MODE "${raw}"`);
+  return value;
 }
 
 function parseCsvList(raw) {
@@ -217,9 +221,11 @@ export function attachDshModulator(ctx, options = {}) {
 
   // Enforce out-of-repo scratch directory before activating.
   const repoRoot = checkoutRoot(cfg.cwd);
-  if (!isPathOutsideCheckout(cfg.scratchDir, repoRoot)) {
+  const storage = [cfg.stateDir, cfg.scratchDir, cfg.recordsDir, cfg.trustStorePath ?? join(cfg.stateDir, 'trust-store.json')];
+  const invalidPath = storage.find(path => !isPathOutsideCheckout(path, repoRoot));
+  if (invalidPath) {
     const err = new Error(
-      `DSH_MODULATOR_STATE_DIR scratch path (${cfg.scratchDir}) must be strictly outside repository checkout (${repoRoot})`,
+      `DSH_MODULATOR_STATE_DIR and storage paths must be strictly outside repository checkout (${repoRoot}): ${invalidPath}`,
     );
     if (strictActivation) throw err;
     return { ok: false, active: false, errors: [err.message], issues: [], dispose() {} };
@@ -231,7 +237,7 @@ export function attachDshModulator(ctx, options = {}) {
 
   const discovered = discoverPacks({
     ...(options.packsDir ? { packsDir: options.packsDir } : {}),
-    repoPath: cfg.cwd,
+    repoPath: repoRoot,
     stacks: cfg.stacks,
     ...(options.includeUniversal !== undefined ? { includeUniversal: options.includeUniversal } : {}),
     ...(Array.isArray(options.extraPackPaths) ? { extraPackPaths: options.extraPackPaths } : {}),
@@ -287,7 +293,7 @@ export function attachDshModulator(ctx, options = {}) {
     registry,
     capabilities: probeCaps,
     trustStore,
-    repoPath: cfg.cwd,
+    repoPath: repoRoot,
     interactive: false,
     disabledRules: mergedDisabledRules,
     disabledRulesSource,
@@ -300,7 +306,7 @@ export function attachDshModulator(ctx, options = {}) {
     createRecordStore({
       stateDir: cfg.stateDir,
       recordsDir: cfg.recordsDir,
-      repoPath: cfg.cwd,
+      repoPath: repoRoot,
       localOnly: Boolean(discovered.config?.local_only),
       mode: effectiveMode,
     });
@@ -459,7 +465,7 @@ export function attachDshModulator(ctx, options = {}) {
     if (!check.ok) {
       throw new Error(`dsh adapter built invalid v2 event (${event?.type}):\n- ${check.errors.join('\n- ')}`);
     }
-    emittedEvents.push(structuredClone(event));
+    if (options.captureEvents === true) emittedEvents.push(structuredClone(event));
     options.onEvent?.(event);
     return event;
   }
@@ -628,6 +634,7 @@ export function attachDshModulator(ctx, options = {}) {
       });
       ensureStarted(st);
       st.turn += 1;
+      st.pendingFinish = null;
       st.turnCallIndex = 0;
       return next();
     });
@@ -712,6 +719,10 @@ export function attachDshModulator(ctx, options = {}) {
 
       // Delegate downstream first so `dsh-spill-policy` (prepend) observes our final rewrite.
       const downstream = await next();
+      if (downstream?.kind === 'block') {
+        settleSessionTells(st.id, callId, 'Tool output blocked by downstream policy');
+        return downstream;
+      }
 
       const inputObj = tracked?.input ?? (exec.arguments && typeof exec.arguments === 'object' ? exec.arguments : {});
       const pathVal = tracked?.path ?? extractPathFromInput(inputObj, st.cwd);
@@ -835,36 +846,11 @@ export function attachDshModulator(ctx, options = {}) {
 
       const finishKind = st.role === 'chat' ? 'reply' : st.role === 'review' ? 'review_verdict' : 'stop';
 
-      function recordAccepted(reason = null) {
-        const accepted = recordEvent({
-          schema_version: SCHEMA_VERSIONS.EVENT,
-          session_id: st.id,
-          phase: st.phase,
-          role: st.role,
-          turn: st.turn,
-          seq: nextSeq(st),
-          type: 'finish',
-          model: st.model,
-          call_id: null,
-          finish_status: 'accepted',
-          finish_kind: finishKind,
-          ...(reason ? { reason } : {}),
-          observations: captureObservationsForEvent({
-            cwd: st.cwd,
-            eventType: 'finish',
-            role: st.role,
-            finishStatus: 'accepted',
-            elapsedMs: elapsedMs(st),
-            maxElapsedMs,
-          }),
-          timestamp: makeTimestamp(),
-        });
-        engine.evaluate(accepted);
-      }
+      // The host can still steer, cancel or truncate after this hook.
+      st.pendingFinish = finishKind;
 
       // Ordinary `chat` replies settle immediately unless an active obligation is open.
       if (st.role === 'chat' && !detectOpenObligations(engine, st.id)) {
-        recordAccepted('Ordinary chat reply completed with no open obligations');
         return;
       }
 
@@ -899,11 +885,11 @@ export function attachDshModulator(ctx, options = {}) {
 
       // Silent mode never steers or blocks completion.
       if (effectiveMode === 'silent') {
-        recordAccepted();
         return;
       }
 
       if (deliveryCtx.finishRefusal?.refused) {
+        st.pendingFinish = null;
         if (typeof agent?.steer === 'function') {
           agent.steer(
             createDshUserMessage(deliveryCtx.finishRefusal.reason, {
@@ -913,10 +899,7 @@ export function attachDshModulator(ctx, options = {}) {
             }),
           );
         }
-        return;
       }
-
-      recordAccepted();
     });
     if (typeof dTurnStopping === 'function') disposers.push(dTurnStopping);
 
@@ -924,6 +907,34 @@ export function attachDshModulator(ctx, options = {}) {
     const dSessionEvent = ctx.on('session/event', (session, event) => {
       if (event?.type === 'turn/end' && session?.id) {
         const sid = sanitizeSessionId(session.id);
+        for (const [token, call] of callByToken) {
+          if (call.sessionId !== sid) continue;
+          callByToken.delete(token);
+          executedTokens.delete(token);
+        }
+        const st = sessionStates.get(sid);
+        const finishKind = st?.pendingFinish;
+        if (st) st.pendingFinish = null;
+        if (finishKind && event.data?.reason?.kind === 'completed') {
+          engine.evaluate(recordEvent({
+            schema_version: SCHEMA_VERSIONS.EVENT,
+            session_id: sid,
+            phase: st.phase,
+            role: st.role,
+            turn: st.turn,
+            seq: nextSeq(st),
+            type: 'finish',
+            model: st.model,
+            call_id: null,
+            finish_status: 'accepted',
+            finish_kind: finishKind,
+            observations: captureObservationsForEvent({
+              cwd: st.cwd, eventType: 'finish', role: st.role, finishStatus: 'accepted',
+              elapsedMs: elapsedMs(st), maxElapsedMs,
+            }),
+            timestamp: makeTimestamp(),
+          }));
+        }
         const outcomes = adapter.failPendingTells(sid, 'Turn ended before pending tell delivery');
         if (outcomes.length > 0) engine.reportDelivery(outcomes);
       }
@@ -961,6 +972,10 @@ export function attachDshModulator(ctx, options = {}) {
       return structuredClone(emittedEvents);
     },
     dispose() {
+      emittedEvents.length = 0;
+      callByToken.clear();
+      executedTokens.clear();
+      sessionStates.clear();
       for (const fn of disposers.splice(0)) {
         try {
           fn();
@@ -979,10 +994,14 @@ export function attachDshModulator(ctx, options = {}) {
  * and `ctx.tools.guard()` so Guarantee 2 halts the session before any model call.
  */
 export function apply(ctx, config = {}) {
-  const result = attachDshModulator(ctx, { ...config, strictActivation: false });
+  let result;
+  try {
+    result = attachDshModulator(ctx, { ...config, strictActivation: false });
+  } catch (error) {
+    result = { ok: false, active: false, errors: [error instanceof Error ? error.message : String(error)], dispose() {} };
+  }
   if (!result.ok) {
     const message = `Pi Modulator dsh activation failed (fail-closed): ${(result.errors ?? []).join('; ')}`;
-    process.stderr.write(`${message}\n`);
     if (typeof ctx?.on === 'function') {
       ctx.on('agent/created', () => {
         throw new Error(message);
@@ -992,6 +1011,7 @@ export function apply(ctx, config = {}) {
     if (typeof ctx?.tools?.guard === 'function') {
       ctx.tools.guard(() => message);
     }
+    process.stderr.write(`${message}\n`);
   }
   return result;
 }
