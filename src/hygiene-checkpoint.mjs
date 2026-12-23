@@ -218,6 +218,9 @@ export function inspectPreCommitHygiene({
 
   // 1. JS syntax check on changed/untracked JS files
   if (checkSyntax) {
+    const nodeBin = /^node(?:\.exe)?$/i.test(basename(process.execPath))
+      ? process.execPath : 'node';
+    const env = process.env.PATH ? { PATH: process.env.PATH } : {};
     let checked = 0;
     for (const rel of candidateFiles) {
       if (checked >= 20) break;
@@ -230,7 +233,7 @@ export function inspectPreCommitHygiene({
         continue;
       }
       checked += 1;
-      const res = runSyncSafe(process.execPath, ['--check', abs], { cwd, timeoutMs: 1200, env: {} });
+      const res = runSyncSafe(nodeBin, ['--check', abs], { cwd, timeoutMs: 1200, env });
       if (!res.ok) {
         issues.push({
           kind: 'syntax_error',
