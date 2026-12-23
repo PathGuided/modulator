@@ -1,6 +1,6 @@
 # Pi Modulator Evaluation Protocol & Blinding Standards
 
-Use these documents to design and register an evaluation before paying for runs. Step 3 defines the grading contract, Step 4 screens individual rules, and Step 5 tests the two product claims. Freeze the protocol version and the completed study manifest together.
+Use these documents to design and register an evaluation before paying for runs. The [holdout contract](grader-and-holdout-contract.md) defines blind grading, the [TypeScript plan](typescript-node-stack-eval.md) screens individual rules, and the [timing and frontier protocol](timing-and-frontier-protocol.md) tests the two product claims. Freeze the protocol version and the completed study manifest together.
 
 **Implementation status.** [The A/B runner](../../scripts/ab.mjs) supports development trials. Official runs require additional controls for isolation, identical inputs, treatment assignment, shared budgets and detached grading. Verify those controls in a rehearsal before using a holdout.
 
@@ -8,9 +8,9 @@ Use these documents to design and register an evaluation before paying for runs.
 
 | Document | Purpose |
 | --- | --- |
-| [`timing-and-frontier-protocol.md`](timing-and-frontier-protocol.md) | Pre-registered Step 5 experimental designs testing the **timing hypothesis** (5 fixed-text arms + separate live-facts test) and **product vs. frontier** value (4 arms including a rules-only ablation), with formulas, task-clustered uncertainty, margins, stopping rules, and `"not enough runs"` verdict criteria. |
+| [`timing-and-frontier-protocol.md`](timing-and-frontier-protocol.md) | Pre-registered experimental designs testing the **timing hypothesis** (5 fixed-text arms + separate live-facts test) and **product vs. frontier** value (4 arms including a rules-only ablation), with formulas, task-clustered uncertainty, margins, stopping rules, and `"not enough runs"` verdict criteria. |
 | [Grader and holdout contract](grader-and-holdout-contract.md) | Repository selection, isolation, blind grading, grader qualification and the parts of the file formats shared with the A/B runner. |
-| [TypeScript on Node](typescript-node-stack-eval.md) | Independent repository selection, two proposed rules and how to screen them without exposing holdouts. |
+| [TypeScript on Node](typescript-node-stack-eval.md) | Independent repository selection, two bundled stack rules and how to screen them without exposing holdouts. |
 
 ## Evidence Hierarchy: What Each Method Can and Cannot Establish
 
@@ -21,17 +21,17 @@ Different evaluation methods answer different questions. Do not promote a weaker
 | **Offline replay** (e.g., frozen PG17 traces) | Deterministic rule matching, conflict resolution, budget enforcement, and detector coverage at zero API cost. | Whether a rule changes agent behavior, improves task quality, or lowers cost. |
 | **Silent trial of one candidate** | Opportunity frequency, detector errors and self-recovery with the rest of the pack active. Global `MODULATOR_SHADOW=1` observes the whole profile and answers a different question. | Causal effect of delivering the rule or end-to-end cost change. |
 | **Pre-trigger 1-turn continuation screening** | Cheap check of whether enabling a single rule moves next-turn behavior from identical saved pre-trigger checkpoints. | Downstream task pass rate, side effects on later turns, or total workflow cost. |
-| **Single-rule paired A/B (Step 4)** | Marginal effect of one rule (enabled vs. disabled, holding the rest of the pack fixed) on fresh tasks, including budget substitution. | Whether timing specifically drove the gain, or whether the full product matches a frontier model. |
-| **Step 5 timing study** | Pass rates under triggered and scheduled reminders, with upfront guidance as a separate comparison. | A pure timing effect when delivery counts or execution order differ, or frontier-level quality. |
-| **Pre-registered Step 5 Product vs. Frontier study** | End-to-end pass rate and total cost per passing task (including failures, review, repair, retries, and timeouts) relative to stock and a named frontier model. | Mechanism of individual rules (except the explicit in-session rules vs. `Review` ablation). |
+| **Single-rule paired A/B** | Marginal effect of one rule (enabled vs. disabled, holding the rest of the pack fixed) on fresh tasks, including budget substitution. | Whether timing specifically drove the gain, or whether the full product matches a frontier model. |
+| **Timing study** | Pass rates under triggered and scheduled reminders, with upfront guidance as a separate comparison. | A pure timing effect when delivery counts or execution order differ, or frontier-level quality. |
+| **Pre-registered Product vs. Frontier study** | End-to-end pass rate and total cost per passing task (including failures, review, repair, retries, and timeouts) relative to stock and a named frontier model. | Mechanism of individual rules (except the explicit in-session rules vs. `Review` ablation). |
 
 ## Blinding & Information Firewall
 
 Keep the people tuning the pack separate from the people running and grading the study. Limit access for their tools and subprocesses in the same way.
 
-| Role / Boundary | Allowed Access | Strictly Prohibited |
+| Role / Boundary | Allowed Access | Prohibited |
 | --- | --- | --- |
-| **Pack Authors & Rule Tuners** | Universal/stack/team rule code, public detectors, development/tuning repositories, silent-trial logs from dev repos, aggregate Step 5 scorecards after a frozen run completes. | Reading active task prompts, hidden checks, reference patches or individual run transcripts. |
+| **Pack Authors & Rule Tuners** | Universal/stack/team rule code, public detectors, development/tuning repositories, silent-trial logs from dev repos, aggregate held-out scorecards after a frozen run completes. | Reading active task prompts, hidden checks, reference patches or individual run transcripts. |
 | **Evaluation coordinator** | Private suite, arm assignments, run outputs, execution harness and the sealed `blind-map.json`. | Tuning the pack, showing assignments to graders, or using interim results to stop for a win. |
 | **Blind graders and adjudicators** | Pinned task base, frozen grading material and submissions identified by opaque IDs. | Accessing the map, arm or model labels, run directories, telemetry or execution order. |
 | **Public repository** | Protocols, harness, aggregate results and reviewed exports from retired suites. | Publishing active task inputs, hidden tests, reference solutions, private paths or secrets. |
@@ -49,4 +49,4 @@ Retirement is permanent. Keep the suite private until its contents are cleared f
 
 ## Publication Commitment
 
-For every registered Step 5 study, publish the frozen protocol and manifest hashes, pack digests, model identifiers, aggregate results with task-clustered intervals, cost per pass including failed attempts, and the verdict. Include stopped studies, null results, regressions and “Not enough runs”. Keep task-level data private while the suite is active.
+For every registered held-out study, publish the frozen protocol and manifest hashes, pack digests, model identifiers, aggregate results with task-clustered intervals, cost per pass including failed attempts, and the verdict. Include stopped studies, null results, regressions and “Not enough runs”. Keep task-level data private while the suite is active.

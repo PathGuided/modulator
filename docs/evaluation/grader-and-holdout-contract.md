@@ -8,10 +8,10 @@ Freeze the tasks, isolate each run and grade its output without revealing which 
 
 Hold out **entire repositories** from rule development and tuning. Splitting tasks inside one repository into "tuning" and "held-out" subsets leaks repo-specific build scripts, naming conventions, error formats, and directory layouts into rule design.
 
-| Tier | Purpose | Visibility to Pack Authors | Reusable for Step 5 Claims? |
+| Tier | Purpose | Visibility to Pack Authors | Reusable for Held-Out Claims? |
 | --- | --- | --- | --- |
 | `dev` (Tuning) | Rule drafting, detector debugging, silent trials, 1-turn continuation screening. | Full access (prompts, tests, failure logs). | **No** — never cite `dev` scores as generalization evidence. |
-| `holdout` (Active) | Frozen final evaluations. Reserve distinct repositories if Step 4 results will guide tuning before Step 5. | Aggregate scorecards only. | **Yes**, while unexposed and reserved for the registered study. |
+| `holdout` (Active) | Frozen final evaluations. Reserve distinct repositories if single-rule screening results will guide tuning before a held-out study. | Aggregate scorecards only. | **Yes**, while unexposed and reserved for the registered study. |
 | `retired` | Reproducible walkthroughs and proof bundles after clearance. | Only cleared artifacts. | **No** — retirement is permanent. |
 
 ### Task Eligibility Checklist
@@ -81,7 +81,7 @@ Before paid runs, archive a receipt for each task. For build tasks, run the chec
 | **Determinism (3×/3×)** | Three runs of each input agree **within that input** on counts and status by check ID. | Eliminate flakes before freezing. |
 | **Offline check** | Both base-fail and oracle-pass succeed with outbound network disabled. | Vendor/cache dependencies or disqualify the task. |
 
-## 5. Shared file formats and additional Step 5 requirements
+## 5. Shared file formats and held-out study requirements
 
 ### 5.1 Task Manifest (`tasks.json`)
 
@@ -112,7 +112,7 @@ The private manifest extends the development runner's task format. Paths here ar
 
 - **Development runner.** `validateTask` requires `name`, `repo` and `prompt`. Builds require `check`. Reviews require `check` or `expected_verdict`. The optional `role` defaults to `build` without a CLI override. A review may include `patch`. For a task with `spec`, the runner includes the resolved path in the stock Pi prompt and passes `--modulator-spec` to profiled and shadow invocations. Make the file readable by every arm.
 - **Coordinator.** Verify the suite, tier, bundle, base and grader digests, including `spec_sha256` if a separate spec supplies prompt text. Enforce `timeout_min` and `budget_usd` across all phases and retries. The runner does not enforce these manifest fields.
-- **Holdout use.** Keep the real manifest private. Direct `run` invokes `check` immediately in the working tree. For Step 5, separate capture from grading and launch the pinned grader in the detached environment. Never point a direct run at the active holdout manifest.
+- **Holdout use.** Keep the real manifest private. Direct `run` invokes `check` immediately in the working tree. For held-out studies, separate capture from grading and launch the pinned grader in the detached environment. Never point a direct run at the active holdout manifest.
 
 ### 5.2 Grader Execution Environment & `check-report.json`
 
