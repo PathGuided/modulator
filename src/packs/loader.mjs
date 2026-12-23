@@ -2,8 +2,8 @@
 // Loads bundled universal/stack packs and agent-neutral repository `.modulator/` packs & config.
 // Pure Node >=22.19 ESM, zero external dependencies.
 
-import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
-import { basename, dirname, isAbsolute, join, relative, resolve } from 'node:path';
+import { lstatSync, readdirSync, readFileSync, statSync } from 'node:fs';
+import { basename, dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
   CONTRACT_ERROR_CODES,
@@ -11,13 +11,14 @@ import {
   RUN_MODE_SET,
   SCHEMA_VERSIONS,
   computePackDigest,
+  loadSchema,
   validateRulePack,
 } from '../contracts/index.mjs';
 import {
   FORBIDDEN_PRIVILEGE_KEYS,
   assertPackNoPrivilegeExpansion,
-  canonicalizeRepoPath,
 } from './trust-store.mjs';
+import { canonicalizeRepoPath, isPathInsideDir } from './local-files.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 export const DEFAULT_BUNDLED_PACKS_DIR = resolve(HERE, '..', '..', 'packs');
@@ -29,7 +30,7 @@ export const MODULATOR_RULES_FILE = 'rules.json';
 
 const RE_SLUG = /^[a-z0-9][a-z0-9._-]{1,63}$/;
 const RE_STACK_NAME = /^[a-z0-9][a-z0-9._-]{0,63}$/;
-const RE_SEMVER = /^[0-9]+\.[0-9]+\.[0-9]+([+-][0-9A-Za-z.-]+)?$/;
+const budgetDefinitions = loadSchema('adapterCapabilities').$defs;
 
 const CONFIG_ALLOWED_KEYS = new Set([
   'schema_version',
@@ -63,9 +64,13 @@ function isPlainObject(val) {
   return proto === Object.prototype || proto === null;
 }
 
-function isInsideRoot(targetPath, rootDir) {
-  const rel = relative(resolve(rootDir), resolve(targetPath));
-  return rel !== '' && !rel.startsWith('..') && !isAbsolute(rel);
+function checkedPath(path, root) {
+  if (!lstatSync(path, { throwIfNoEntry: false })) return null;
+  const target = canonicalizeRepoPath(path);
+  if (root && !isPathInsideDir(target, root)) {
+    throw new Error(`Refused path outside ${root}: ${path}`);
+  }
+  return target;
 }
 
 function slugifyRepoName(repoPath, suffix = 'team') {
@@ -78,10 +83,13 @@ function slugifyRepoName(repoPath, suffix = 'team') {
   return RE_SLUG.test(candidate) ? candidate : `repo-${suffix}`;
 }
 
-function readJsonFile(filePath) {
+function readJsonFile(filePath, root) {
   let text;
   try {
-    text = readFileSync(filePath, 'utf8');
+    const target = checkedPath(filePath, root);
+    if (!target) return { ok: false, code: 'ENOENT', error: `File not found: ${filePath}` };
+    if (!statSync(target).isFile()) throw new Error('Expected a regular file');
+    text = readFileSync(target, 'utf8');
   } catch (err) {
     return {
       ok: false,
@@ -276,6 +284,15 @@ export function validateRepoConfig(config) {
             path: 'config.redaction.extra_patterns',
             message: 'config.redaction.extra_patterns: expected array of <= 64 non-empty pattern strings',
           });
+        } else {
+          red.extra_patterns.forEach((pattern, i) => {
+            try {
+              new RegExp(pattern, 'g');
+            } catch {
+              const path = `config.redaction.extra_patterns[${i}]`;
+              issues.push({ code: CONTRACT_ERROR_CODES.INVALID_FORMAT, path, message: `${path}: invalid regular expression` });
+            }
+          });
         }
       }
     }
@@ -290,18 +307,7 @@ export function validateRepoConfig(config) {
         message: 'config.budgets: expected plain object (strictly clamped to user/adapter ceilings)',
       });
     } else {
-      const budgetSections = {
-        start: new Set(['max_bytes', 'max_tokens', 'max_messages', 'stable_prefix']),
-        mid_session: new Set(['max_messages_per_turn', 'max_bytes_per_turn', 'default_cooldown_turns', 'append_at_turn_tail']),
-        retries: new Set([
-          'max_tool_refusals_per_session',
-          'max_finish_refusals_per_session',
-          'max_refusals_per_unresolved_state',
-          'max_review_passes_per_session',
-          'max_review_depth',
-        ]),
-        parent_task_limits: new Set(['max_elapsed_ms', 'max_spend_usd', 'charge_reviews_and_retries']),
-      };
+      const budgetSections = budgetDefinitions.budgets.properties;
       for (const [sec, secVal] of Object.entries(b)) {
         if (!Object.hasOwn(budgetSections, sec)) {
           issues.push({
@@ -319,13 +325,24 @@ export function validateRepoConfig(config) {
           });
           continue;
         }
-        for (const k of Object.keys(secVal)) {
-          if (!budgetSections[sec].has(k)) {
-            issues.push({
-              code: CONTRACT_ERROR_CODES.UNKNOWN_KEY,
-              path: `config.budgets.${sec}.${k}`,
-              message: `config.budgets.${sec}.${k}: unknown property "${k}"`,
-            });
+        // Repo budgets are partial overrides of the adapter contract.
+        const definition = budgetSections[sec].$ref.split('/').at(-1);
+        const fields = budgetDefinitions[definition].properties;
+        for (const [k, value] of Object.entries(secVal)) {
+          const path = `config.budgets.${sec}.${k}`;
+          if (!Object.hasOwn(fields, k)) {
+            issues.push({ code: CONTRACT_ERROR_CODES.UNKNOWN_KEY, path, message: `${path}: unknown property "${k}"` });
+            continue;
+          }
+          const { type, minimum, maximum } = fields[k];
+          const types = Array.isArray(type) ? type : [type];
+          if (value === null && types.includes('null')) continue;
+          const valid = types.includes('boolean') ? typeof value === 'boolean'
+            : types.includes('integer') ? Number.isSafeInteger(value) : Number.isFinite(value);
+          if (!valid) {
+            issues.push({ code: CONTRACT_ERROR_CODES.INVALID_TYPE, path, message: `${path}: expected ${types.join(' or ')}` });
+          } else if (value < minimum || value > maximum) {
+            issues.push({ code: CONTRACT_ERROR_CODES.INVALID_RANGE, path, message: `${path}: outside adapter budget range` });
           }
         }
       }
@@ -345,7 +362,8 @@ export function validateRepoConfig(config) {
 export function loadRepoConfig(repoPath) {
   const canonicalRepo = canonicalizeRepoPath(repoPath);
   const configPath = join(canonicalRepo, MODULATOR_DIR_NAME, MODULATOR_CONFIG_FILE);
-  if (!existsSync(configPath)) {
+  const parsed = readJsonFile(configPath, canonicalRepo);
+  if (parsed.code === 'ENOENT') {
     return {
       ok: true,
       exists: false,
@@ -357,7 +375,6 @@ export function loadRepoConfig(repoPath) {
     };
   }
 
-  const parsed = readJsonFile(configPath);
   if (!parsed.ok) {
     return {
       ok: false,
@@ -415,23 +432,14 @@ function normalizeShorthandRulesPayload(raw, repoPath) {
     }
   }
 
-  const packId = typeof raw.pack_id === 'string' && RE_SLUG.test(raw.pack_id)
-    ? raw.pack_id
-    : slugifyRepoName(repoPath, 'rules');
-  const version = typeof raw.version === 'string' && RE_SEMVER.test(raw.version)
-    ? raw.version
-    : '0.1.0';
-
   const wrapped = {
     schema_version: SCHEMA_VERSIONS.RULE_PACK,
-    pack_id: packId,
     layer: 'team',
-    version,
-    owner: typeof raw.owner === 'string' && raw.owner.trim() ? raw.owner.trim() : 'repository',
-    ...(raw.description !== undefined ? { description: raw.description } : {}),
-    ...(raw.digest !== undefined ? { digest: raw.digest } : {}),
-    ...(raw.disabled_rules !== undefined ? { disabled_rules: raw.disabled_rules } : {}),
-    rules: raw.rules ?? [],
+    pack_id: slugifyRepoName(repoPath, 'rules'),
+    version: '0.1.0',
+    owner: 'repository',
+    rules: [],
+    ...raw,
   };
   return { ok: true, pack: wrapped };
 }
@@ -453,7 +461,7 @@ function normalizeShorthandRulesPayload(raw, repoPath) {
  */
 export function loadPackFile(filePath, options = {}) {
   const absPath = resolve(filePath);
-  const parsed = readJsonFile(absPath);
+  const parsed = readJsonFile(absPath, options.sourceKind === 'repo_team' ? options.repoPath : null);
   if (!parsed.ok) {
     return {
       ok: false,
@@ -544,37 +552,23 @@ export function loadPackFile(filePath, options = {}) {
   };
 }
 
-function findPackFilesInTarget(targetBasePath, rootDir) {
+function findPackFilesInTarget(base, rootDir) {
   const candidates = [];
-
-  const asJsonFile = `${targetBasePath}.json`;
-  if (existsSync(asJsonFile) && statSync(asJsonFile).isFile()) {
-    if (!isInsideRoot(asJsonFile, rootDir)) {
-      throw new Error(`Refused path escape outside packs directory: ${asJsonFile}`);
-    }
-    candidates.push(resolve(asJsonFile));
+  function addFile(path) {
+    const target = checkedPath(path, rootDir);
+    if (!target) return false;
+    if (!statSync(target).isFile()) throw new Error(`Expected a regular pack file at ${path}`);
+    candidates.push(target);
+    return true;
   }
 
-  if (existsSync(targetBasePath) && statSync(targetBasePath).isDirectory()) {
-    if (!isInsideRoot(targetBasePath, rootDir)) {
-      throw new Error(`Refused path escape outside packs directory: ${targetBasePath}`);
-    }
-    const packJson = join(targetBasePath, 'pack.json');
-    if (existsSync(packJson) && statSync(packJson).isFile()) {
-      candidates.push(resolve(packJson));
-    } else {
-      const entries = readdirSync(targetBasePath)
-        .filter((f) => f.endsWith('.json'))
-        .sort();
-      for (const file of entries) {
-        const full = resolve(targetBasePath, file);
-        if (statSync(full).isFile() && isInsideRoot(full, rootDir)) {
-          candidates.push(full);
-        }
-      }
+  addFile(`${base}.json`);
+  const dir = checkedPath(base, rootDir);
+  if (dir && statSync(dir).isDirectory() && !addFile(join(dir, 'pack.json'))) {
+    for (const file of readdirSync(dir).filter((f) => f.endsWith('.json')).sort()) {
+      addFile(join(dir, file));
     }
   }
-
   return candidates;
 }
 
@@ -594,9 +588,19 @@ export function loadBundledPacks({
   const errors = [];
   const issues = [];
 
-  if (includeUniversal) {
+  function findFiles(base) {
+    try {
+      return findPackFilesInTarget(base, rootDir);
+    } catch (err) {
+      errors.push(err.message);
+      issues.push({ code: 'READ_ERROR', path: base, message: err.message });
+      return [];
+    }
+  }
+
+  if (includeUniversal || requireUniversal) {
     const universalBase = resolve(rootDir, 'universal');
-    const files = findPackFilesInTarget(universalBase, rootDir);
+    const files = findFiles(universalBase);
     if (files.length === 0 && requireUniversal) {
       const msg = `Universal pack not found under ${universalBase}`;
       errors.push(msg);
@@ -627,14 +631,7 @@ export function loadBundledPacks({
     }
 
     const stackBase = resolve(rootDir, 'stack', stackName);
-    if (!isInsideRoot(stackBase, rootDir)) {
-      const msg = `Stack pack name "${stackName}" escapes bundled packs directory`;
-      errors.push(msg);
-      issues.push({ code: CONTRACT_ERROR_CODES.INVALID_FORMAT, path: `stacks.${stackName}`, message: msg });
-      continue;
-    }
-
-    const files = findPackFilesInTarget(stackBase, rootDir);
+    const files = findFiles(stackBase);
     if (files.length === 0) {
       const msg = `Stack pack "${stackName}" not found under ${stackBase}`;
       errors.push(msg);
@@ -683,48 +680,23 @@ export function loadRepoModulatorDir(repoPath, options = {}) {
   const errors = [...configResult.errors];
   const issues = [...configResult.issues];
 
-  const packPath = join(modDir, MODULATOR_PACK_FILE);
-  if (existsSync(packPath) && statSync(packPath).isFile()) {
-    const res = loadPackFile(packPath, {
+  for (const file of [MODULATOR_PACK_FILE, MODULATOR_RULES_FILE]) {
+    const res = loadPackFile(join(modDir, file), {
       expectedLayer: 'team',
       sourceKind: 'repo_team',
       repoPath: canonicalRepo,
+      allowShorthandRules: file === MODULATOR_RULES_FILE,
       verifyDigest: options.verifyDigest !== false,
       validateSchema: options.validateSchema !== false,
       registry: options.registry,
     });
-    if (res.loaded) {
-      // Preserve loaded descriptor even on digest mismatch if caller wants resolver/trust-store to audit it
-      if (res.ok || options.includeFailedTeamPacks) {
-        packs.push({ ...res.loaded, load_errors: res.errors, load_issues: res.issues });
-      }
+    if (res.issues[0]?.code === 'ENOENT') continue;
+    // Preserve failed descriptors for auditing. The resolver enforces their source layer.
+    if (res.loaded && (res.ok || options.includeFailedTeamPacks)) {
+      packs.push({ ...res.loaded, load_errors: res.errors, load_issues: res.issues });
     }
-    if (!res.ok) {
-      errors.push(...res.errors);
-      issues.push(...res.issues);
-    }
-  }
-
-  const rulesPath = join(modDir, MODULATOR_RULES_FILE);
-  if (existsSync(rulesPath) && statSync(rulesPath).isFile()) {
-    const res = loadPackFile(rulesPath, {
-      expectedLayer: 'team',
-      sourceKind: 'repo_team',
-      repoPath: canonicalRepo,
-      allowShorthandRules: true,
-      verifyDigest: options.verifyDigest !== false,
-      validateSchema: options.validateSchema !== false,
-      registry: options.registry,
-    });
-    if (res.loaded) {
-      if (res.ok || options.includeFailedTeamPacks) {
-        packs.push({ ...res.loaded, load_errors: res.errors, load_issues: res.issues });
-      }
-    }
-    if (!res.ok) {
-      errors.push(...res.errors);
-      issues.push(...res.issues);
-    }
+    errors.push(...res.errors);
+    issues.push(...res.issues);
   }
 
   return {

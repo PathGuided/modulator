@@ -135,6 +135,48 @@ describe('Pack discovery, `.modulator/` loading, and digest verification (loader
     assert.equal(discovered.config.local_only, true);
   });
 
+  // node --test --test-name-pattern="linked pack" test/packs.test.mjs
+  it('rejects linked pack and config files outside the discovery roots', () => {
+    const root = makeTempDir();
+    const packsDir = join(root, 'packs');
+    const repoPath = join(root, 'repo');
+    const outside = join(root, 'outside');
+    writeJson(join(outside, 'pack.json'), makePack());
+    writeJson(join(outside, 'config.json'), { use_universal: false });
+    mkdirSync(join(packsDir, 'universal'), { recursive: true });
+    mkdirSync(repoPath);
+    symlinkSync(join(outside, 'pack.json'), join(packsDir, 'universal', 'pack.json'));
+    symlinkSync(outside, join(repoPath, '.modulator'));
+
+    const result = discoverPacks({ packsDir, repoPath, registry, includeFailedTeamPacks: true });
+    assert.equal(result.ok, false);
+    assert.equal(result.config, null);
+    assert.deepEqual(result.packs, []);
+    assert.equal(result.issues.filter((issue) => issue.code === 'READ_ERROR').length, 3);
+  });
+
+  // node --test --test-name-pattern="malformed configuration" test/packs.test.mjs
+  it('rejects malformed configuration and explicitly invalid shorthand metadata', () => {
+    const repo = makeTempDir();
+    writeJson(join(repo, '.modulator', 'rules.json'), { pack_id: '', version: 2, rules: null });
+    assert.equal(loadRepoModulatorDir(repo, { registry }).ok, false);
+
+    const config = validateRepoConfig({
+      budgets: {
+        start: { stable_prefix: 'false' },
+        retries: { max_review_depth: 0.5, max_refusals_per_unresolved_state: 0 },
+        parent_task_limits: { max_spend_usd: 0.25, max_elapsed_ms: null },
+      },
+      redaction: { extra_patterns: ['['] },
+    });
+    assert.deepEqual(config.issues.map((issue) => issue.path).sort(), [
+      'config.budgets.retries.max_refusals_per_unresolved_state',
+      'config.budgets.retries.max_review_depth',
+      'config.budgets.start.stable_prefix',
+      'config.redaction.extra_patterns[0]',
+    ]);
+  });
+
   it('supports shorthand .modulator/rules.json alongside .modulator/config.json', () => {
     const repoDir = makeTempDir('repo-shorthand-');
     writeJson(join(repoDir, '.modulator', 'rules.json'), {
@@ -549,10 +591,38 @@ describe('Layer resolution, collision rejection, safety ceilings, model matching
     assert.equal(filterRulesForModel(resolvedAll.activeRules, 'openrouter/deepseek/deepseek-r1-0528').matched.length, 0);
   });
 
+  // node --test --test-name-pattern="adapter budgets" test/packs.test.mjs
+  it('intersects adapter budgets with user and repository limits before activation', () => {
+    const res = resolvePacks([], {
+      capabilities: limitedCaps,
+      userCeilings: { start: { max_bytes: 512 }, retries: { max_review_depth: 2 } },
+      repoBudgets: {
+        start: { max_bytes: 2048, stable_prefix: false },
+        mid_session: { default_cooldown_turns: 0 },
+        retries: { max_tool_refusals_per_session: 3 },
+        parent_task_limits: { max_spend_usd: 0.5 },
+      },
+    });
+    assert.equal(res.ok, true);
+    const { effective } = res.effectiveBudgets;
+    assert.equal(effective.start.max_bytes, 512);
+    assert.equal(effective.start.stable_prefix, true);
+    assert.equal(effective.mid_session.default_cooldown_turns, 5);
+    assert.equal(effective.retries.max_review_depth, 0);
+    assert.equal(effective.retries.max_tool_refusals_per_session, 0);
+    assert.equal(effective.parent_task_limits.max_spend_usd, 0.5);
+    assert.equal(resolvePacks([], { repoBudgets: { start: { max_bytes: -1 } } }).ok, false);
+  });
+
   it('fails closed on unsupported adapter capabilities without downgrading refusals', () => {
     const universal = loadFixture('pack.universal.valid.json');
     const rejected = resolvePacks([universal], { registry, capabilities: limitedCaps });
     assert.equal(rejected.ok, false);
+    assert.equal(rejected.explainReport.summary.active, 0);
+    const invalid = resolvePacks([{ ...universal, version: '1.1.0' }], { registry });
+    assert.equal(invalid.ok, false);
+    assert.equal(invalid.explainReport.summary.rejected, universal.rules.length);
+    assert.ok(invalid.explain.every((entry) => entry.pack_id === universal.pack_id && /digest/.test(entry.reason)));
     assert.ok(rejected.issues.some((i) => i.code === CONTRACT_ERROR_CODES.UNSUPPORTED_CAPABILITY));
     assert.ok(
       rejected.explainReport.grouped.rejected.some(
@@ -565,6 +635,51 @@ describe('Layer resolution, collision rejection, safety ceilings, model matching
 describe('Repository-pack trust store & fail-closed unapproved/tampered handling (trust-store.mjs)', () => {
   const registry = createStubRegistry();
   const fullCaps = createStubAdapterCapabilities();
+
+  // node --test --test-name-pattern="repository approval" test/packs.test.mjs
+  it('keeps repository approval scoped to the source layer, checkout and pack identity', () => {
+    const root = makeTempDir();
+    const repoPath = join(root, 'repo');
+    const other = join(root, 'other');
+    const file = join(repoPath, '.modulator', 'pack.json');
+    const trustStore = createTrustStore({ stateDir: join(root, 'state') });
+    const options = { registry, repoPath, trustStore };
+    writeJson(file, makePack({ layer: 'stack' }));
+    const failed = loadRepoModulatorDir(repoPath, { registry, includeFailedTeamPacks: true });
+    assert.equal(failed.ok, false);
+    const wrongLayer = resolvePacks(failed.packs, options);
+    assert.ok(wrongLayer.issues.some((issue) => issue.code === CONTRACT_ERROR_CODES.LAYER_MISMATCH));
+    assert.deepEqual(wrongLayer.activeRules, []);
+
+    const pack = loadFixture('pack.team.valid.json');
+    writeJson(file, pack);
+    const { packs } = loadRepoModulatorDir(repoPath, { registry });
+    assert.throws(() => trustStore.approve({ repoPath, pack, packId: 'different-id' }), /packId/);
+    trustStore.approve({ repoPath, pack });
+    assert.deepEqual(resolvePacks(packs, { ...options, repoPath: other }).activeRules, []);
+    const unscoped = resolvePacks(packs, { registry, approvedTeamDigests: [pack.digest] });
+    assert.deepEqual(unscoped.activeRules, []);
+    assert.equal(unscoped.auditRecords[0].decision.suppression_reason, 'unapproved_pack');
+    assert.equal(resolvePacks([{ ...pack, pack_id: null }], options).ok, false);
+  });
+
+  // node --test --test-name-pattern="checkout-controlled" test/packs.test.mjs
+  it('refuses checkout-controlled approval files and concurrent trust mutations', () => {
+    const root = makeTempDir();
+    const repoPath = join(root, 'repo');
+    const alias = join(root, 'alias');
+    mkdirSync(repoPath);
+    symlinkSync(repoPath, alias);
+    const pack = loadFixture('pack.team.valid.json');
+    const unsafe = createTrustStore({ stateDir: join(alias, '..private') });
+    assert.throws(() => unsafe.approve({ repoPath, pack }), /inside repository/);
+    assert.throws(() => unsafe.check({ repoPath, pack }), /inside repository/);
+    const store = createTrustStore({ stateDir: join(root, 'state') });
+    store.approve({ repoPath, pack });
+    mkdirSync(`${store.storePath}.lock`);
+    assert.throws(() => store.revoke({ repoPath, packId: pack.pack_id }), /busy/);
+    assert.equal(store.check({ repoPath, pack }).approved, true);
+  });
 
   it('binds approval strictly to (canonicalRepoPath, packId, exactSha256Digest), renews on change, and supports revoke/list', () => {
     const root = makeTempDir();
@@ -784,6 +899,97 @@ describe('Local record store, retention pruning, opt-in export, redaction & data
 
     // Rejects invalid record fail-closed
     assert.throws(() => store.write({ invalid: true }), /Refused invalid record/);
+  });
+
+  // node --test --test-name-pattern="session boundaries" test/packs.test.mjs
+  it('respects session boundaries in storage, export and pruning', () => {
+    const root = makeTempDir();
+    const repoPath = join(root, 'repo');
+    mkdirSync(repoPath);
+    assert.throws(() => createRecordStore({ repoPath, recordsDir: join(repoPath, '..private') }), /inside repository/);
+    const store = createRecordStore({ repoPath, stateDir: root });
+    const [record] = loadFixture('records.valid.json');
+    store.write(record);
+    store.write({ ...record, session_id: 'other_session' });
+    assert.throws(() => store.exportRecords({ optIn: true, sessionId: '' }), /sessionId/);
+    assert.throws(() => store.readSession('other/session'), /sessionId/);
+    assert.equal(store.prune({ maxRecords: 2 }).retained_count, 2);
+    const exported = store.exportRecords({ optIn: true, sessionId: 'other_session' });
+    assert.deepEqual(exported.records.map((r) => r.session_id), ['other_session']);
+    store.write({ ...record, session_id: 'Other_Session' });
+    assert.deepEqual(store.listSessions(), ['Other_Session', 'other_session', record.session_id]);
+    assert.deepEqual(store.readSession('Other_Session').map((r) => r.session_id), ['Other_Session']);
+
+    const outputPath = join(store.recordsDir, 'other_session.jsonl');
+    assert.throws(() => store.exportRecords({ optIn: true, outputPath }), /live records/);
+    writeFileSync(outputPath, JSON.stringify(record));
+    assert.throws(() => store.exportRecords({ optIn: true, sessionId: 'other_session' }), /session mismatch/);
+    writeFileSync(outputPath, '{"session_id":"other_session"}');
+    assert.throws(() => store.prune({ maxRecords: 0 }), /Invalid record/);
+    assert.deepEqual(store.readSession(record.session_id), [record]);
+  });
+
+  // node --test --test-name-pattern="linked session" test/packs.test.mjs
+  it('rejects linked session files and contending record writers without changing stored data', () => {
+    const root = makeTempDir();
+    const store = createRecordStore({ stateDir: root });
+    const [record] = loadFixture('records.valid.json');
+    store.write(record);
+    const file = join(store.recordsDir, `${record.session_id}.jsonl`);
+    const link = join(store.recordsDir, 'linked.jsonl');
+    symlinkSync(file, link);
+    assert.throws(() => store.write({ ...record, session_id: 'linked' }), /regular storage file/);
+    assert.throws(() => store.readAll(), /regular storage file/);
+    rmSync(link);
+    mkdirSync(join(store.recordsDir, '.write.lock'));
+    assert.throws(() => store.write({ ...record, record_id: 'another' }), /busy/);
+    assert.throws(() => store.prune({ maxRecords: 0 }), /busy/);
+    assert.deepEqual(store.readAll(), [record]);
+  });
+
+  // node --test --test-name-pattern="retention age" test/packs.test.mjs
+  it('keeps retention age stable through appends and pruning when timestamps are absent', () => {
+    let now = new Date('2026-11-01T00:00:00Z');
+    const store = createRecordStore({ stateDir: makeTempDir(), now: () => now });
+    const [, record] = loadFixture('records.valid.json');
+    store.write(record);
+    now = new Date('2026-11-20T00:00:00Z');
+    store.write({ ...record, record_id: 'newer' });
+    store.prune({ maxAgeDays: 30 });
+    now = new Date('2026-12-10T00:00:00Z');
+    assert.deepEqual(store.prune({ maxAgeDays: 30 }).removed_record_ids, [record.record_id]);
+    assert.deepEqual(store.readAll().map((r) => r.record_id), ['newer']);
+    assert.equal(record.trace.timestamp, undefined);
+  });
+
+  // node --test --test-name-pattern="structured credentials" test/packs.test.mjs
+  it('redacts structured credentials, test commands, review errors and record metadata', () => {
+    const events = loadFixture('events.session.valid.json');
+    const call = events.find((event) => event.type === 'tool_call');
+    call.input = { headers: { Authorization: 'fixture-only' }, password: 'fixture-only' };
+    call.observations = { test_runs: [{ command: 'test DB_PASSWORD=fixture-only', passed: true }] };
+    const finish = events.find((event) => event.review_result);
+    finish.review_result.error = 'token=fixture-only';
+    assert.doesNotMatch(redactText('password="fixture-only truncated').text, /fixture-only/);
+    for (const event of [call, finish]) {
+      const result = redactEvent(event);
+      assert.equal(result.replayable, false);
+      assert.doesNotMatch(JSON.stringify(result.event), /fixture-only/);
+      assert.equal(validateEvent(result.event).ok, true);
+    }
+
+    const [record] = loadFixture('records.valid.json');
+    record.session_id = 'ghp_1234567890abcdef1234567890abcdef';
+    call.session_id = record.session_id;
+    record.opportunity.call_id = 'api_key=fixture-only';
+    record.response.detail = JSON.stringify({ password: 'two words fixture-only' });
+    const store = createRecordStore({ stateDir: makeTempDir() });
+    store.write(record);
+    const result = store.exportRecords({ optIn: true });
+    assert.doesNotMatch(JSON.stringify(result.records), /fixture-only|two words|ghp_/);
+    assert.equal(result.records[0].session_id, redactEvent(call).event.session_id);
+    assert.equal(result.records[0].trace.replayable, false);
+    assert.deepEqual(store.readAll(), [record]);
   });
 
   it('prunes records explicitly by age (maxAgeDays) and count (maxRecords)', () => {

@@ -127,6 +127,11 @@ export function formatExplain(input, options = {}) {
     }
   }
 
+  if (report.errors?.length) {
+    lines.push('', 'Errors:');
+    for (const error of report.errors) lines.push(`  ! ${error}`);
+  }
+
   if (report.warnings.length > 0) {
     lines.push('');
     lines.push('Warnings:');

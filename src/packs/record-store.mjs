@@ -3,21 +3,18 @@
 // Implements RecordSinkInterface (`write`, `readAll`) from `src/contracts/`.
 // Pure Node >=22.19 ESM, zero external dependencies.
 
+import { createHash } from 'node:crypto';
 import {
-  appendFileSync,
-  chmodSync,
-  existsSync,
-  mkdirSync,
-  readdirSync,
-  readFileSync,
-  renameSync,
-  statSync,
-  unlinkSync,
-  writeFileSync,
+  appendFileSync, closeSync, constants, existsSync, fchmodSync, fstatSync, openSync,
+  readdirSync, readFileSync, unlinkSync,
 } from 'node:fs';
-import { dirname, isAbsolute, join, relative, resolve } from 'node:path';
+import { basename, join, resolve } from 'node:path';
 import { validateEvent, validateRecord } from '../contracts/index.mjs';
-import { canonicalizeRepoPath, defaultStateDir } from './trust-store.mjs';
+import { defaultStateDir } from './trust-store.mjs';
+import {
+  assertOutsideRepo, checkStoreFile, isPathInsideDir, withStoreLock, writeFileAtomic,
+} from './local-files.mjs';
+export { isPathInsideDir } from './local-files.mjs';
 
 const RE_URL_SCHEME = /^[a-zA-Z][a-zA-Z0-9+.-]*:\/\//;
 
@@ -76,8 +73,8 @@ export const DEFAULT_REDACTION_PATTERNS = Object.freeze([
   }),
   Object.freeze({
     label: 'secret_assignment',
-    regex: /(\b(?:password|passwd|secret|api[_-]?key|access[_-]?token|auth[_-]?token|private[_-]?key)\s*[:=]\s*["']?)([^\s"',;}{]{6,})(["']?)/gi,
-    replacement: '$1[REDACTED]$3',
+    regex: /((?:\b|_)(?:password|passwd|secret|api[_-]?key|(?:access[_-]?|auth[_-]?|refresh[_-]?)?token|private[_-]?key)["']?\s*[:=]\s*)(?:"(?:\\.|[^"\\])*"?|'(?:\\.|[^'\\])*'?|[^\s"',;}{]+)/gi,
+    replacement: '$1[REDACTED]',
   }),
 ]);
 
@@ -86,16 +83,6 @@ export const DEFAULT_REDACTION_PATTERNS = Object.freeze([
  */
 export function defaultRecordsDir(stateDir = defaultStateDir()) {
   return join(resolve(stateDir), 'records');
-}
-
-/**
- * Check whether `candidatePath` is equal to or nested inside `parentDir`.
- */
-export function isPathInsideDir(candidatePath, parentDir) {
-  const canonParent = canonicalizeRepoPath(parentDir);
-  const canonCandidate = canonicalizeRepoPath(candidatePath);
-  const rel = relative(canonParent, canonCandidate);
-  return rel === '' || (!rel.startsWith('..') && !isAbsolute(rel));
 }
 
 function compileExtraPatterns(extraPatterns = []) {
@@ -137,7 +124,7 @@ export function redactText(text, options = {}) {
       matchCount++;
       foundInPattern = true;
       if (typeof pat.replacement === 'string') {
-        // Support simple capture group templates ($1, $3)
+        // Support simple capture group templates.
         return pat.replacement.replace(/\$(\d+)/g, (_, idx) => args[Number(idx)] ?? '');
       }
       return replacement;
@@ -153,35 +140,41 @@ export function redactText(text, options = {}) {
   };
 }
 
-function redactUnknownValue(value, options) {
-  if (typeof value === 'string') {
-    const res = redactText(value, options);
-    return { value: res.text, changed: res.redacted, labels: res.matchedLabels };
-  }
-  if (Array.isArray(value)) {
-    let changed = false;
-    const labels = new Set();
-    const mapped = value.map((item) => {
-      const r = redactUnknownValue(item, options);
-      if (r.changed) changed = true;
-      r.labels.forEach((l) => labels.add(l));
-      return r.value;
-    });
-    return { value: mapped, changed, labels: [...labels] };
-  }
-  if (value && typeof value === 'object') {
-    let changed = false;
-    const labels = new Set();
-    const out = {};
-    for (const [k, v] of Object.entries(value)) {
-      const r = redactUnknownValue(v, options);
-      if (r.changed) changed = true;
-      r.labels.forEach((l) => labels.add(l));
-      out[k] = r.value;
+const SENSITIVE_KEY = /(?:^|[_-])(?:password|passwd|secret|authorization|api[_-]?key|(?:access[_-]?|auth[_-]?|refresh[_-]?)?token|private[_-]?key)$/i;
+const ID_FIELDS = new Set([
+  'session_id', 'record_id', 'phase', 'start.parent_session_id', 'review_result.reviewer_session_id',
+  'opportunity.rule_id', 'opportunity.pack_id', 'decision.superseded_by_rule_id',
+  'decision.budget_slot_consumer_rule_id', 'decision.combined_with_rule_ids',
+]);
+
+function identifierDigest(value) {
+  return createHash('sha256').update(value).digest('hex');
+}
+
+// Walk only free-text payloads. Keep contract enums, counters and digests intact.
+function redactFields(object, keys, prefix, options, fieldsModified, labels) {
+  if (!object) return;
+  for (const key of keys) {
+    const value = object[key];
+    if (value == null) continue;
+    const path = Array.isArray(object) ? `${prefix}[${key}]` : prefix ? `${prefix}.${key}` : key;
+    if (SENSITIVE_KEY.test(key)) {
+      object[key] = '[REDACTED]';
+      fieldsModified.push(path);
+      labels.add('credential_field');
+    } else if (typeof value === 'string') {
+      const result = redactText(value, options);
+      if (!result.redacted) continue;
+      // Stable aliases preserve joins across records without breaking slug constraints.
+      object[key] = ID_FIELDS.has(Array.isArray(object) ? prefix : path)
+        ? `redacted-${identifierDigest(value).slice(0, 32)}`
+        : result.text.trim() ? result.text : '[REDACTED]';
+      fieldsModified.push(path);
+      result.matchedLabels.forEach((label) => labels.add(label));
+    } else if (typeof value === 'object') {
+      redactFields(value, Object.keys(value), path, options, fieldsModified, labels);
     }
-    return { value: out, changed, labels: [...labels] };
   }
-  return { value, changed: false, labels: [] };
 }
 
 /**
@@ -205,53 +198,25 @@ export function redactRecord(record, options = {}) {
   const fieldsModified = [];
   const matchedLabels = new Set();
 
-  if (typeof clone.delivery?.failure_reason === 'string') {
-    const r = redactText(clone.delivery.failure_reason, options);
-    if (r.redacted) {
-      clone.delivery.failure_reason = r.text.trim().length > 0 ? r.text : '[REDACTED]';
-      fieldsModified.push('delivery.failure_reason');
-      r.matchedLabels.forEach((l) => matchedLabels.add(l));
-    }
+  const redact = (object, keys, prefix) => redactFields(object, keys, prefix, options, fieldsModified, matchedLabels);
+  if (typeof clone.delivery?.stored_artifact_path === 'string' && (stripFileExcerpts || minimize)) {
+    clone.delivery.stored_artifact_path = null;
+    fieldsModified.push('delivery.stored_artifact_path');
+    matchedLabels.add('artifact_path_minimized');
   }
-
-  if (typeof clone.delivery?.stored_artifact_path === 'string') {
-    if (stripFileExcerpts || minimize) {
-      clone.delivery.stored_artifact_path = null;
-      fieldsModified.push('delivery.stored_artifact_path');
-      matchedLabels.add('artifact_path_minimized');
-    } else {
-      const r = redactText(clone.delivery.stored_artifact_path, options);
-      if (r.redacted) {
-        clone.delivery.stored_artifact_path = r.text;
-        fieldsModified.push('delivery.stored_artifact_path');
-        r.matchedLabels.forEach((l) => matchedLabels.add(l));
-      }
-    }
+  const rewrite = clone.delivery?.input_rewrite;
+  if (stripFileExcerpts && typeof rewrite?.summary === 'string') {
+    rewrite.summary = '[REDACTED_INPUT_REWRITE]';
+    fieldsModified.push('delivery.input_rewrite.summary');
+    matchedLabels.add('input_rewrite_minimized');
+  } else {
+    redact(rewrite, ['summary'], 'delivery.input_rewrite');
   }
-
-  if (clone.delivery?.input_rewrite && typeof clone.delivery.input_rewrite.summary === 'string') {
-    if (stripFileExcerpts && /excerpt|content|secret|token|key/i.test(clone.delivery.input_rewrite.summary)) {
-      clone.delivery.input_rewrite.summary = '[REDACTED_INPUT_REWRITE]';
-      fieldsModified.push('delivery.input_rewrite.summary');
-      matchedLabels.add('input_rewrite_minimized');
-    } else {
-      const r = redactText(clone.delivery.input_rewrite.summary, options);
-      if (r.redacted) {
-        clone.delivery.input_rewrite.summary = r.text.trim().length > 0 ? r.text : '[REDACTED]';
-        fieldsModified.push('delivery.input_rewrite.summary');
-        r.matchedLabels.forEach((l) => matchedLabels.add(l));
-      }
-    }
-  }
-
-  if (typeof clone.response?.detail === 'string') {
-    const r = redactText(clone.response.detail, options);
-    if (r.redacted) {
-      clone.response.detail = r.text;
-      fieldsModified.push('response.detail');
-      r.matchedLabels.forEach((l) => matchedLabels.add(l));
-    }
-  }
+  redact(clone, ['session_id', 'record_id', 'phase']);
+  redact(clone.delivery, ['failure_reason', 'stored_artifact_path'], 'delivery');
+  redact(clone.response, ['detail'], 'response');
+  redact(clone.opportunity, ['call_id', 'model', 'normalized_model', 'obligation_id', 'pack_id', 'rule_id'], 'opportunity');
+  redact(clone.decision, ['superseded_by_rule_id', 'budget_slot_consumer_rule_id', 'combined_with_rule_ids'], 'decision');
 
   const wasRedacted =
     fieldsModified.length > 0 || options.forceRedactedMarker === true || clone.trace?.redacted === true;
@@ -289,100 +254,38 @@ export function redactEvent(event, options = {}) {
   const fieldsModified = [];
   const matchedLabels = new Set();
 
-  if (typeof clone.output_excerpt === 'string') {
-    if (stripFileExcerpts) {
-      clone.output_excerpt = '[REDACTED_OUTPUT_EXCERPT]';
-      fieldsModified.push('output_excerpt');
-      matchedLabels.add('output_excerpt_stripped');
+  const redact = (object, keys, prefix) => redactFields(object, keys, prefix, options, fieldsModified, matchedLabels);
+  if (stripFileExcerpts && typeof clone.output_excerpt === 'string') {
+    clone.output_excerpt = '[REDACTED_OUTPUT_EXCERPT]';
+    fieldsModified.push('output_excerpt');
+    matchedLabels.add('output_excerpt_stripped');
+  } else {
+    redact(clone, ['output_excerpt']);
+  }
+  redact(clone, ['session_id', 'phase', 'command', 'reason', 'input', 'path', 'tool', 'call_id', 'model', 'incomplete_reason']);
+  redact(clone.start, ['task_id', 'parent_session_id'], 'start');
+  const obs = clone.observations;
+  redact(obs, ['facts', 'directory_listings', 'missing_observations'], 'observations');
+  redact(obs?.git, ['branch', 'problems', 'changed_files', 'untracked_files'], 'observations.git');
+  obs?.test_runs?.forEach((run, i) => {
+    redact(run, ['command', 'target', 'failed_cases', 'passed_cases'], `observations.test_runs[${i}]`);
+  });
+  obs?.file_excerpts?.forEach((excerpt, i) => {
+    const path = `observations.file_excerpts[${i}]`;
+    redact(excerpt, ['path', 'parse_error'], path);
+    if (stripFileExcerpts && typeof excerpt.content === 'string') {
+      excerpt.content = '[REDACTED_FILE_EXCERPT]';
+      excerpt.truncated = true;
+      fieldsModified.push(`${path}.content`);
+      matchedLabels.add('file_excerpt_stripped');
     } else {
-      const r = redactText(clone.output_excerpt, options);
-      if (r.redacted) {
-        clone.output_excerpt = r.text;
-        fieldsModified.push('output_excerpt');
-        r.matchedLabels.forEach((l) => matchedLabels.add(l));
-      }
+      redact(excerpt, ['content'], path);
     }
-  }
-
-  for (const field of ['command', 'reason']) {
-    if (typeof clone[field] === 'string') {
-      const r = redactText(clone[field], options);
-      if (r.redacted) {
-        clone[field] = r.text;
-        fieldsModified.push(field);
-        r.matchedLabels.forEach((l) => matchedLabels.add(l));
-      }
-    }
-  }
-
-  if (clone.input && typeof clone.input === 'object') {
-    const r = redactUnknownValue(clone.input, options);
-    if (r.changed) {
-      clone.input = r.value;
-      fieldsModified.push('input');
-      r.labels.forEach((l) => matchedLabels.add(l));
-    }
-  }
-
-  if (clone.observations && typeof clone.observations === 'object') {
-    if (Array.isArray(clone.observations.file_excerpts)) {
-      clone.observations.file_excerpts = clone.observations.file_excerpts.map((ex, idx) => {
-        if (stripFileExcerpts && typeof ex.content === 'string') {
-          fieldsModified.push(`observations.file_excerpts[${idx}].content`);
-          matchedLabels.add('file_excerpt_stripped');
-          return { ...ex, content: '[REDACTED_FILE_EXCERPT]', truncated: true };
-        }
-        const r = redactText(ex.content ?? '', options);
-        if (r.redacted) {
-          fieldsModified.push(`observations.file_excerpts[${idx}].content`);
-          r.matchedLabels.forEach((l) => matchedLabels.add(l));
-          return { ...ex, content: r.text };
-        }
-        return ex;
-      });
-    }
-
-    if (clone.observations.facts && typeof clone.observations.facts === 'object') {
-      const r = redactUnknownValue(clone.observations.facts, options);
-      if (r.changed) {
-        clone.observations.facts = r.value;
-        fieldsModified.push('observations.facts');
-        r.labels.forEach((l) => matchedLabels.add(l));
-      }
-    }
-
-    if (Array.isArray(clone.observations.git?.problems)) {
-      const r = redactUnknownValue(clone.observations.git.problems, options);
-      if (r.changed) {
-        clone.observations.git.problems = r.value;
-        fieldsModified.push('observations.git.problems');
-        r.labels.forEach((l) => matchedLabels.add(l));
-      }
-    }
-  }
-
-  if (clone.review_result && typeof clone.review_result === 'object') {
-    if (typeof clone.review_result.summary === 'string') {
-      const r = redactText(clone.review_result.summary, options);
-      if (r.redacted) {
-        clone.review_result.summary = r.text;
-        fieldsModified.push('review_result.summary');
-        r.matchedLabels.forEach((l) => matchedLabels.add(l));
-      }
-    }
-    if (Array.isArray(clone.review_result.findings)) {
-      clone.review_result.findings = clone.review_result.findings.map((f, idx) => {
-        if (typeof f.summary !== 'string') return f;
-        const r = redactText(f.summary, options);
-        if (r.redacted) {
-          fieldsModified.push(`review_result.findings[${idx}].summary`);
-          r.matchedLabels.forEach((l) => matchedLabels.add(l));
-          return { ...f, summary: r.text };
-        }
-        return f;
-      });
-    }
-  }
+  });
+  redact(clone.review_result, ['summary', 'error', 'reviewer_session_id'], 'review_result');
+  clone.review_result?.findings?.forEach((finding, i) => {
+    redact(finding, ['id', 'summary', 'path'], `review_result.findings[${i}]`);
+  });
 
   const wasRedacted = fieldsModified.length > 0 || clone.redacted === true;
   if (wasRedacted) {
@@ -400,7 +303,7 @@ export function redactEvent(event, options = {}) {
   return {
     event: clone,
     redacted: wasRedacted,
-    replayable: !wasRedacted,
+    replayable: !wasRedacted && !clone.incomplete_reason && !obs?.missing_observations?.length,
     fieldsModified,
     matchedLabels: [...matchedLabels],
   };
@@ -417,6 +320,7 @@ export function describeDataFlow({
   mode = 'active',
   stateDir = defaultStateDir(),
   recordsDir = defaultRecordsDir(stateDir),
+  repoPath = process.cwd(),
   includeFileExcerpts = true,
   includeReviewInputs = true,
   exportOptIn = false,
@@ -435,7 +339,7 @@ export function describeDataFlow({
     local_storage: {
       state_dir: resolve(stateDir),
       records_dir: resolve(recordsDir),
-      outside_repo_checkout: true,
+      outside_repo_checkout: !isPathInsideDir(recordsDir, repoPath),
       format: 'jsonl',
       network_telemetry: false,
       automatic_upload: false,
@@ -446,7 +350,7 @@ export function describeDataFlow({
       provider: provider ?? (localOnly ? 'local-only (no external provider)' : 'configured-model-provider'),
       model: model ?? null,
       sends_to_configured_provider: remoteInferencePossible,
-      content_reaching_provider: mode === 'active' ? disclosedItems : [],
+      content_reaching_provider: remoteInferencePossible ? disclosedItems : [],
       note: localOnly
         ? 'Local-only mode is enabled: records remain on disk and external provider/network export is disabled.'
         : mode === 'active'
@@ -463,21 +367,13 @@ export function describeDataFlow({
 }
 
 function safeSessionFileName(sessionId) {
-  const sanitized = String(sessionId).replace(/[^A-Za-z0-9._:-]/g, '_');
-  return `${sanitized}.jsonl`;
-}
-
-function writeFileAtomic(filePath, content) {
-  const dir = dirname(filePath);
-  mkdirSync(dir, { recursive: true, mode: 0o700 });
-  const tmpPath = `${filePath}.${process.pid}.${Date.now()}.tmp`;
-  writeFileSync(tmpPath, content, { encoding: 'utf8', mode: 0o600 });
-  try {
-    chmodSync(tmpPath, 0o600);
-  } catch {
-    // Best-effort
+  if (typeof sessionId !== 'string' || !/^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/.test(sessionId)) {
+    throw new TypeError('Invalid sessionId');
   }
-  renameSync(tmpPath, filePath);
+  // Avoid case folding, Windows device names and alternate data streams.
+  // The marker cannot occur in a valid literal session ID.
+  const encode = /[A-Z:]/.test(sessionId) || /^(con|prn|aux|nul|com[1-9]|lpt[1-9])(\.|$)/.test(sessionId);
+  return `${encode ? `~${identifierDigest(sessionId)}` : sessionId}.jsonl`;
 }
 
 function parseRecordTimestampMs(record, fallbackMs) {
@@ -512,16 +408,15 @@ export function createRecordStore(options = {}) {
   const localOnly = Boolean(options.localOnly);
   const nowFn = typeof options.now === 'function' ? options.now : () => new Date();
 
-  if (options.repoPath && options.allowInsideRepo !== true) {
-    if (isPathInsideDir(recordsDir, options.repoPath)) {
-      throw new Error(
-        `Refused to place local record store (${recordsDir}) inside repository checkout (${canonicalizeRepoPath(options.repoPath)}). Store records outside the repository checkout.`,
-      );
-    }
+  const repoPath = options.repoPath ?? process.cwd();
+  function checkLocation() {
+    if (options.allowInsideRepo !== true) assertOutsideRepo(recordsDir, repoPath);
   }
+  checkLocation();
 
-  function ensureDir() {
-    mkdirSync(recordsDir, { recursive: true, mode: 0o700 });
+  function mutate(operation) {
+    checkLocation();
+    return withStoreLock(join(recordsDir, '.write.lock'), operation);
   }
 
   function listSessionFiles() {
@@ -533,30 +428,33 @@ export function createRecordStore(options = {}) {
   }
 
   function readEntriesWithMeta(sessionId = null) {
-    const files = sessionId
-      ? [join(recordsDir, safeSessionFileName(sessionId))].filter((p) => existsSync(p))
-      : listSessionFiles();
+    checkLocation();
+    const files = sessionId === null ? listSessionFiles() : [join(recordsDir, safeSessionFileName(sessionId))];
 
-    // Deduplicate by record_id (last write wins, supporting RecordSinkInterface snapshot replacement)
+    // Snapshots replace earlier versions within the same session only.
     const byId = new Map();
     let seqOrder = 0;
 
     for (const file of files) {
-      let mtimeMs = 0;
-      try {
-        mtimeMs = statSync(file).mtimeMs;
-      } catch {
-        mtimeMs = nowFn().getTime();
-      }
+      const stat = checkStoreFile(file);
+      if (!stat) continue;
       const raw = readFileSync(file, 'utf8');
-      for (const line of raw.split('\n')) {
-        const trimmed = line.trim();
-        if (!trimmed) continue;
-        const parsed = JSON.parse(trimmed);
-        byId.set(parsed.record_id, {
+      for (const [index, line] of raw.split('\n').entries()) {
+        if (!line.trim()) continue;
+        let parsed;
+        try {
+          parsed = JSON.parse(line);
+        } catch {
+          throw new Error(`Invalid JSON at ${file} line ${index + 1}`);
+        }
+        if (!validateRecord(parsed).ok || safeSessionFileName(parsed.session_id) !== basename(file) ||
+            (sessionId !== null && parsed.session_id !== sessionId)) {
+          throw new Error(`Invalid record or session mismatch at ${file} line ${index + 1}`);
+        }
+        byId.set(`${parsed.session_id}\0${parsed.record_id}`, {
           record: parsed,
           file,
-          timestampMs: parseRecordTimestampMs(parsed, mtimeMs),
+          timestampMs: parseRecordTimestampMs(parsed, stat.mtimeMs),
           order: ++seqOrder,
         });
       }
@@ -579,18 +477,33 @@ export function createRecordStore(options = {}) {
       if (!check.ok) {
         throw new Error(`Refused invalid record:\n- ${check.errors.join('\n- ')}`);
       }
-      ensureDir();
-      const targetFile = join(recordsDir, safeSessionFileName(record.session_id));
-      const line = `${JSON.stringify(record)}\n`;
-      appendFileSync(targetFile, line, { encoding: 'utf8', mode: 0o600 });
+      // Keep the retention clock independent of later appends and compaction.
+      const snapshot = record.trace.timestamp ? record : {
+        ...record, trace: { ...record.trace, timestamp: nowFn().toISOString() },
+      };
+      const target = join(recordsDir, safeSessionFileName(record.session_id));
+      const line = `${JSON.stringify(snapshot)}\n`;
+      mutate(() => {
+        checkStoreFile(target);
+        const flags = constants.O_WRONLY | constants.O_CREAT | constants.O_APPEND | (constants.O_NOFOLLOW ?? 0);
+        const fd = openSync(target, flags, 0o600);
+        try {
+          const stat = fstatSync(fd);
+          if (!stat.isFile() || stat.nlink !== 1) throw new Error(`Unsafe record file at ${target}`);
+          if (stat.mode & 0o077) fchmodSync(fd, 0o600);
+          appendFileSync(fd, line);
+        } finally {
+          closeSync(fd);
+        }
+      });
     },
 
     /**
-     * Read all stored InterventionRecords (latest snapshot per record_id).
+     * Read the latest snapshot of each record in each session.
      * Implements `RecordSinkInterface.readAll`.
      */
     readAll(filter = {}) {
-      const sessionId = typeof filter?.sessionId === 'string' ? filter.sessionId : null;
+      const sessionId = filter?.sessionId ?? null;
       return readEntriesWithMeta(sessionId).map((e) => structuredClone(e.record));
     },
 
@@ -635,61 +548,62 @@ export function createRecordStore(options = {}) {
 
       const currentMs = (typeof now === 'function' ? now() : now).getTime();
       const cutoffMs = maxAgeDays !== null ? currentMs - maxAgeDays * 86_400_000 : null;
-      const entries = readEntriesWithMeta();
+      const cutoffTimestamp = cutoffMs !== null ? new Date(cutoffMs).toISOString() : null;
+      return mutate(() => {
+        const entries = readEntriesWithMeta();
 
-      const removedIds = [];
-      let surviving = [];
+        const removedIds = [];
+        let surviving = [];
 
-      for (const entry of entries) {
-        if (cutoffMs !== null && entry.timestampMs < cutoffMs) {
-          removedIds.push(entry.record.record_id);
-        } else {
-          surviving.push(entry);
+        for (const entry of entries) {
+          if (cutoffMs !== null && entry.timestampMs < cutoffMs) {
+            removedIds.push(entry.record.record_id);
+          } else {
+            surviving.push(entry);
+          }
         }
-      }
 
-      if (maxRecords !== null && surviving.length > maxRecords) {
-        // Keep newest records by timestampMs (tie-break by latest insertion order)
-        surviving.sort((a, b) => {
-          const tDiff = b.timestampMs - a.timestampMs;
-          if (tDiff !== 0) return tDiff;
-          return b.order - a.order;
-        });
-        const kept = surviving.slice(0, maxRecords);
-        const dropped = surviving.slice(maxRecords);
-        for (const d of dropped) {
-          removedIds.push(d.record.record_id);
+        if (maxRecords !== null && surviving.length > maxRecords) {
+          // Keep newest records by timestampMs (tie-break by latest insertion order)
+          surviving.sort((a, b) => {
+            const tDiff = b.timestampMs - a.timestampMs;
+            if (tDiff !== 0) return tDiff;
+            return b.order - a.order;
+          });
+          const kept = surviving.slice(0, maxRecords);
+          const dropped = surviving.slice(maxRecords);
+          for (const d of dropped) {
+            removedIds.push(d.record.record_id);
+          }
+          // Restore deterministic chronological / insertion order
+          surviving = kept.sort((a, b) => a.order - b.order);
         }
-        // Restore deterministic chronological / insertion order
-        surviving = kept.sort((a, b) => a.order - b.order);
-      }
 
-      // Rewrite affected session files atomically and remove emptied files
-      const byFile = new Map();
-      for (const existingFile of listSessionFiles()) {
-        byFile.set(existingFile, []);
-      }
-      for (const entry of surviving) {
-        const list = byFile.get(entry.file) ?? [];
-        list.push(entry.record);
-        byFile.set(entry.file, list);
-      }
-
-      for (const [file, recs] of byFile.entries()) {
-        if (recs.length === 0) {
-          if (existsSync(file)) unlinkSync(file);
-        } else {
-          const content = recs.map((r) => JSON.stringify(r)).join('\n') + '\n';
-          writeFileAtomic(file, content);
+        // Rewrite affected session files atomically and remove emptied files
+        const byFile = new Map();
+        for (const { file } of entries) byFile.set(file, []);
+        for (const { file, record, timestampMs } of surviving) {
+          // Preserve the original fallback for older, timestamp-free logs.
+          record.trace.timestamp ??= new Date(timestampMs).toISOString();
+          byFile.get(file).push(record);
         }
-      }
 
-      return {
-        removed_count: removedIds.length,
-        retained_count: surviving.length,
-        removed_record_ids: removedIds,
-        cutoff_timestamp: cutoffMs !== null ? new Date(cutoffMs).toISOString() : null,
-      };
+        for (const [file, recs] of byFile.entries()) {
+          if (recs.length === 0) {
+            if (existsSync(file)) unlinkSync(file);
+          } else {
+            const content = recs.map((r) => JSON.stringify(r)).join('\n') + '\n';
+            writeFileAtomic(file, content);
+          }
+        }
+
+        return {
+          removed_count: removedIds.length,
+          retained_count: surviving.length,
+          removed_record_ids: removedIds,
+          cutoff_timestamp: cutoffTimestamp,
+        };
+      });
     },
 
     /**
@@ -723,6 +637,10 @@ export function createRecordStore(options = {}) {
         if (RE_URL_SCHEME.test(outputPath.trim())) {
           throw new Error('Remote URL exports are forbidden; exportRecords writes to local files only.');
         }
+        if (isPathInsideDir(outputPath, recordsDir)) {
+          throw new Error('Export outside the live records directory to avoid overwriting session data.');
+        }
+        checkStoreFile(outputPath);
       }
 
       const rawRecords = readEntriesWithMeta(sessionId).map((e) => e.record);
@@ -790,6 +708,7 @@ export function createRecordStore(options = {}) {
         mode: options.mode ?? 'active',
         stateDir,
         recordsDir,
+        repoPath,
         ...overrides,
       });
     },

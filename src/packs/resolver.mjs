@@ -15,6 +15,7 @@ import {
   validateRulePack,
 } from '../contracts/index.mjs';
 import { buildExplainReport } from './explain.mjs';
+import { validateRepoConfig } from './loader.mjs';
 import {
   assertPackNoPrivilegeExpansion,
   canonicalizeRepoPath,
@@ -46,6 +47,10 @@ export const RESERVED_SAFETY_RULE_IDS = Object.freeze([
   'tool-permission-guard',
   'recursive-review-guard',
   'approval-gate',
+]);
+
+const SOURCE_LAYERS = new Map([
+  ['repo_team', 'team'], ['bundled_universal', 'universal'], ['bundled_stack', 'stack'],
 ]);
 
 const RESERVED_SAFETY_ID_SET = new Set(RESERVED_SAFETY_RULE_IDS);
@@ -335,6 +340,8 @@ function makeOrigin(pack, digest, sourcePath) {
  * Validate, verify trust, resolve layer precedence (`team > stack > universal`),
  * enforce safety ceilings and same-level collision rejection, apply explicit disablement
  * and optional model filtering, and emit a complete `explain` report.
+ * Digest allowlists only apply to inputs without repository provenance.
+ * Discovered team packs require a repository-bound trust store.
  *
  * @param {Array<object>} packInputs Raw RulePack objects or LoadedPack descriptors from `loader.mjs`
  * @param {{
@@ -365,6 +372,18 @@ export function resolvePacks(packInputs, options = {}) {
   const packSummaries = [];
   const nowFn = typeof options.now === 'function' ? options.now : () => new Date();
 
+  const adapterBudgets = options.capabilities?.budgets;
+  const limits = adapterBudgets
+    ? enforceBudgetCeilings(adapterBudgets, options.userCeilings)
+    : enforceBudgetCeilings(options.userCeilings);
+  const repoCheck = options.repoBudgets == null ? null : validateRepoConfig({ budgets: options.repoBudgets });
+  if (repoCheck && !repoCheck.ok) issues.push(...repoCheck.issues);
+  const budgetCheck = enforceBudgetCeilings(limits.effective, repoCheck?.ok ? options.repoBudgets : null);
+  if (limits.wasClamped) {
+    budgetCheck.clamped.unshift(...limits.clamped);
+    budgetCheck.wasClamped = true;
+  }
+
   if (!Array.isArray(packInputs)) {
     issues.push({
       code: CONTRACT_ERROR_CODES.INVALID_TYPE,
@@ -380,7 +399,7 @@ export function resolvePacks(packInputs, options = {}) {
       structuredWarnings,
       auditEntries,
       auditRecords,
-      effectiveBudgets: enforceBudgetCeilings(options.userCeilings, options.repoBudgets),
+      effectiveBudgets: budgetCheck,
       model: options.model ?? null,
       errors: issues.map((i) => i.message),
       issues,
@@ -393,7 +412,6 @@ export function resolvePacks(packInputs, options = {}) {
   const approvedDigestSet = new Set(options.approvedTeamDigests ?? []);
   const interactive = options.interactive === true;
   const strictUnapprovedError = options.strictUnapprovedError === true;
-  const budgetCheck = enforceBudgetCeilings(options.userCeilings, options.repoBudgets);
 
   if (budgetCheck.wasClamped) {
     for (const c of budgetCheck.clamped) {
@@ -425,11 +443,9 @@ export function resolvePacks(packInputs, options = {}) {
     const digest = computePackDigest(pack);
     const origin = makeOrigin(pack, digest, sourcePath);
 
-    // 1. Privilege expansion guard (no pack can expand tool permissions or authorize spending)
-    const privCheck = assertPackNoPrivilegeExpansion(pack);
-    if (!privCheck.ok) {
-      for (const iss of privCheck.issues) {
-        issues.push({ ...iss, path: `packs[${i}].${iss.path}` });
+    function rejectPack(status, failures) {
+      for (const issue of failures) {
+        issues.push({ ...issue, path: `packs[${i}].${issue.path}` });
       }
       packSummaries.push({
         pack_id: origin.pack_id,
@@ -437,91 +453,89 @@ export function resolvePacks(packInputs, options = {}) {
         version: origin.pack_version,
         digest,
         source_path: sourcePath,
-        status: 'rejected_privilege_violation',
+        status,
       });
-      if (Array.isArray(pack.rules)) {
-        for (const r of pack.rules) {
-          explain.push({
-            rule_id: typeof r?.id === 'string' ? r.id : '<unknown>',
-            status: 'rejected',
-            ...origin,
-            reason: privCheck.errors[0],
-          });
-        }
+      const rules = Array.isArray(pack.rules) && pack.rules.length ? pack.rules : [{ id: '<pack>' }];
+      for (const [idx, rule] of rules.entries()) {
+        const path = `pack.rules[${idx}]`;
+        const issue = failures.find((f) => f.path === path || f.path.startsWith(`${path}.`));
+        explain.push({
+          rule_id: typeof rule?.id === 'string' ? rule.id : '<unknown>',
+          status: 'rejected',
+          ...origin,
+          reason: (issue ?? failures[0]).message,
+        });
       }
+    }
+
+    // A failed discovery descriptor can be passed on for auditing. Its source
+    // determines the required layer even if its payload declares another one.
+    const sourceLayer = SOURCE_LAYERS.get(normalized.source_kind);
+    if (sourceLayer && sourceLayer !== pack.layer) {
+      rejectPack('rejected_invalid', [{
+        code: CONTRACT_ERROR_CODES.LAYER_MISMATCH,
+        path: 'pack.layer',
+        message: `Expected ${sourceLayer} layer for ${normalized.source_kind} pack "${origin.pack_id}"`,
+      }]);
       continue;
     }
 
-    // 2. Repository team-pack trust verification (fail closed when unapproved or changed)
+    const privCheck = assertPackNoPrivilegeExpansion(pack);
+    if (!privCheck.ok) {
+      rejectPack('rejected_privilege_violation', privCheck.issues);
+      continue;
+    }
+
     if (pack.layer === 'team') {
-      const repoPathRaw = normalized.repo_path ?? options.repoPath ?? null;
+      if (typeof pack.pack_id !== 'string' || !/^[a-z0-9][a-z0-9._-]{1,63}$/.test(pack.pack_id)) {
+        rejectPack('rejected_invalid', [{
+          code: CONTRACT_ERROR_CODES.INVALID_FORMAT, path: 'pack.pack_id', message: 'Invalid team pack ID',
+        }]);
+        continue;
+      }
+      const repoPathRaw = options.repoPath ?? normalized.repo_path;
+      if (options.repoPath != null && normalized.repo_path != null &&
+          canonicalizeRepoPath(options.repoPath) !== canonicalizeRepoPath(normalized.repo_path)) {
+        rejectPack('rejected_invalid', [{
+          code: CONTRACT_ERROR_CODES.UNAPPROVED_PACK,
+          path: 'repo_path',
+          message: `Pack "${origin.pack_id}" was discovered in a different repository`,
+        }]);
+        continue;
+      }
       let approved = false;
       let trustFailure = null;
 
-      if (options.trustStore) {
-        if (!repoPathRaw) {
-          const ts = nowFn().toISOString();
-          const reason = `Repository pack "${origin.pack_id}" (${digest}) cannot be verified without a canonical repoPath; failing closed.`;
-          trustFailure = {
-            reason,
-            warning: {
-              code: CONTRACT_ERROR_CODES.UNAPPROVED_PACK,
-              status: 'missing_repo_path',
-              repo_path: null,
-              pack_id: origin.pack_id,
-              digest,
-              source_path: sourcePath,
-              message: reason,
-            },
-            audit_entry: createTrustAuditEntry({
-              event: 'missing_repo_path',
-              repoPath: null,
-              packId: origin.pack_id,
-              digest,
-              sourcePath,
-              reason,
-              interactive,
-              timestamp: ts,
-            }),
-            audit_record: createUnapprovedPackAuditRecord({
-              sessionId: options.sessionId,
-              model: options.model ?? 'unknown-model',
-              packId: origin.pack_id,
-              packVersion: origin.pack_version,
-              packDigest: digest,
-              reason,
-              timestamp: ts,
-            }),
-          };
-        } else {
-          const check = options.trustStore.check({
-            repoPath: repoPathRaw,
-            pack,
-            sourcePath,
-            interactive,
-            sessionId: options.sessionId,
-            model: options.model ?? 'unknown-model',
-          });
-          approved = check.approved;
-          if (!approved) {
-            trustFailure = check;
-          }
-        }
+      if (options.trustStore && repoPathRaw) {
+        const check = options.trustStore.check({
+          repoPath: repoPathRaw,
+          pack,
+          sourcePath,
+          interactive,
+          sessionId: options.sessionId,
+          model: options.model ?? 'unknown-model',
+        });
+        approved = check.approved;
+        if (!approved) trustFailure = check;
       } else {
-        const declaredMismatch = typeof pack.digest === 'string' && pack.digest !== digest;
-        if (!declaredMismatch && approvedDigestSet.has(digest)) {
-          approved = true;
-        } else {
+        const declaredMismatch = Object.hasOwn(pack, 'digest') && pack.digest !== digest;
+        const scoped = normalized.source_kind === 'repo_team' || repoPathRaw != null;
+        approved = !scoped && !options.trustStore && !declaredMismatch && approvedDigestSet.has(digest);
+        if (!approved) {
           const ts = nowFn().toISOString();
           const canonicalRepo = repoPathRaw ? canonicalizeRepoPath(repoPathRaw) : null;
+          const missingPath = options.trustStore && !repoPathRaw;
+          const status = declaredMismatch ? 'digest_mismatch' : missingPath ? 'missing_repo_path' : 'unapproved';
           const reason = declaredMismatch
-            ? `Repository pack "${origin.pack_id}" digest mismatch (declared ${pack.digest}, computed ${digest}); skipping fail-closed.`
-            : `Repository pack "${origin.pack_id}" (${digest}) is not approved; skipping fail-closed.`;
+            ? `Repository pack "${origin.pack_id}" digest mismatch (computed ${digest}).`
+            : missingPath
+              ? `Repository pack "${origin.pack_id}" cannot be verified without a canonical repoPath.`
+              : `Repository pack "${origin.pack_id}" (${digest}) is not approved for this repository.`;
           trustFailure = {
             reason,
             warning: {
               code: declaredMismatch ? CONTRACT_ERROR_CODES.INVALID_DIGEST : CONTRACT_ERROR_CODES.UNAPPROVED_PACK,
-              status: declaredMismatch ? 'digest_mismatch' : 'unapproved',
+              status,
               repo_path: canonicalRepo,
               pack_id: origin.pack_id,
               digest,
@@ -529,14 +543,8 @@ export function resolvePacks(packInputs, options = {}) {
               message: reason,
             },
             audit_entry: createTrustAuditEntry({
-              event: declaredMismatch ? 'digest_mismatch' : 'unapproved',
-              repoPath: canonicalRepo,
-              packId: origin.pack_id,
-              digest,
-              sourcePath,
-              reason,
-              interactive,
-              timestamp: ts,
+              event: status, repoPath: canonicalRepo, packId: origin.pack_id, digest,
+              sourcePath, reason, interactive, timestamp: ts,
             }),
             audit_record: createUnapprovedPackAuditRecord({
               sessionId: options.sessionId,
@@ -604,31 +612,7 @@ export function resolvePacks(packInputs, options = {}) {
     });
 
     if (!valRes.ok) {
-      for (const iss of valRes.issues) {
-        issues.push({ ...iss, path: `packs[${i}].${iss.path}` });
-      }
-      packSummaries.push({
-        pack_id: origin.pack_id,
-        layer: origin.pack_layer,
-        version: origin.pack_version,
-        digest,
-        source_path: sourcePath,
-        status: 'rejected_invalid',
-      });
-      if (Array.isArray(pack.rules)) {
-        for (const [idx, r] of pack.rules.entries()) {
-          const rulePath = `pack.rules[${idx}]`;
-          const issue = valRes.issues.find((iss) => iss.path === rulePath || iss.path.startsWith(`${rulePath}.`));
-          if (issue) {
-            explain.push({
-              rule_id: typeof r?.id === 'string' ? r.id : '<unknown>',
-              status: 'rejected',
-              ...origin,
-              reason: issue.message,
-            });
-          }
-        }
-      }
+      rejectPack('rejected_invalid', valRes.issues);
       continue;
     }
 
@@ -931,6 +915,11 @@ export function resolvePacks(packInputs, options = {}) {
   }
 
   if (issues.length > 0) {
+    for (const entry of explain) {
+      if (entry.status !== 'active') continue;
+      entry.status = 'rejected';
+      entry.reason = 'Activation stopped because the adapter does not support all required capabilities.';
+    }
     const res = {
       ok: false,
       activeRules: [],

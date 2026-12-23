@@ -5,17 +5,13 @@
 // Pure Node >=22.19 ESM, zero external dependencies.
 
 import { createHash } from 'node:crypto';
-import {
-  chmodSync,
-  existsSync,
-  mkdirSync,
-  readFileSync,
-  realpathSync,
-  renameSync,
-  writeFileSync,
-} from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { homedir } from 'node:os';
-import { dirname, join, resolve } from 'node:path';
+import { isAbsolute, join, resolve } from 'node:path';
+import {
+  assertOutsideRepo, canonicalizeRepoPath, checkStoreFile, withStoreLock, writeFileAtomic,
+} from './local-files.mjs';
+export { canonicalizeRepoPath } from './local-files.mjs';
 import {
   ACTION_TYPE_SET,
   CONTRACT_ERROR_CODES,
@@ -68,8 +64,8 @@ function isPlainObject(val) {
  */
 export function defaultStateDir() {
   const xdg = process.env.XDG_STATE_HOME;
-  if (typeof xdg === 'string' && xdg.trim().length > 0) {
-    return resolve(xdg.trim(), 'pi-modulator');
+  if (typeof xdg === 'string' && isAbsolute(xdg)) {
+    return resolve(xdg, 'pi-modulator');
   }
   return resolve(homedir(), '.local', 'state', 'pi-modulator');
 }
@@ -79,37 +75,6 @@ export function defaultStateDir() {
  */
 export function defaultTrustStorePath(stateDir = defaultStateDir()) {
   return join(resolve(stateDir), 'trust-store.json');
-}
-
-/**
- * Canonicalize a repository or filesystem path for strict approval and containment checks.
- * Resolves symlinks on the deepest existing ancestor via realpathSync so non-existent
- * subdirectories under symlinked roots (e.g. macOS `/var` -> `/private/var`) match cleanly.
- */
-export function canonicalizeRepoPath(repoPath) {
-  if (typeof repoPath !== 'string' || repoPath.trim().length === 0) {
-    throw new TypeError('repoPath must be a non-empty string');
-  }
-  const resolved = resolve(repoPath.trim());
-  try {
-    return realpathSync(resolved);
-  } catch {
-    const trailing = [];
-    let current = resolved;
-    while (true) {
-      const parent = dirname(current);
-      if (parent === current) {
-        return resolved;
-      }
-      trailing.unshift(current.slice(parent.length).replace(/^[/\\]+/, ''));
-      current = parent;
-      try {
-        return join(realpathSync(current), ...trailing);
-      } catch {
-        // Continue walking up to deepest existing ancestor.
-      }
-    }
-  }
 }
 
 function scanForPrivilegeExpansion(value, pathPrefix, findings) {
@@ -243,7 +208,7 @@ export function createUnapprovedPackAuditRecord({
 
   const record = {
     schema_version: SCHEMA_VERSIONS.RECORD,
-    record_id: boundedId('audit-unapproved', sessionId, safePackId, safeRuleId, String(seq)),
+    record_id: boundedId('audit-unapproved', sessionId, safePackId, safeRuleId, safeDigest, timestamp, String(seq)),
     session_id: sessionId,
     phase,
     role,
@@ -309,7 +274,7 @@ function emptyStoreData() {
 }
 
 function readStoreFile(storePath) {
-  if (!existsSync(storePath)) {
+  if (!checkStoreFile(storePath)) {
     return emptyStoreData();
   }
   let raw;
@@ -334,19 +299,6 @@ function readStoreFile(storePath) {
   return parsed;
 }
 
-function writeStoreFileAtomic(storePath, data) {
-  const dir = dirname(storePath);
-  mkdirSync(dir, { recursive: true, mode: 0o700 });
-  const tmpPath = `${storePath}.${process.pid}.${Date.now()}.tmp`;
-  writeFileSync(tmpPath, `${JSON.stringify(data, null, 2)}\n`, { encoding: 'utf8', mode: 0o600 });
-  try {
-    chmodSync(tmpPath, 0o600);
-  } catch {
-    // Best-effort on platforms where chmod is restricted.
-  }
-  renameSync(tmpPath, storePath);
-}
-
 /**
  * Create a persistent repository-pack trust & approval store.
  *
@@ -363,6 +315,23 @@ export function createTrustStore(options = {}) {
     : defaultTrustStorePath(options.stateDir ?? defaultStateDir());
   const nowFn = typeof options.now === 'function' ? options.now : () => new Date();
 
+  function checkLocation(repoPath) {
+    assertOutsideRepo(storePath, repoPath);
+    checkStoreFile(storePath);
+  }
+
+  function updateStore(canonicalRepo, update) {
+    checkLocation(canonicalRepo);
+    return withStoreLock(`${storePath}.lock`, () => {
+      const data = readStoreFile(storePath);
+      const result = update(data);
+      if (result.approved || result.revoked) {
+        writeFileAtomic(storePath, `${JSON.stringify(data, null, 2)}\n`);
+      }
+      return result;
+    });
+  }
+
   function resolveInputs({ repoPath, packId, digest, pack }) {
     const canonicalRepo = canonicalizeRepoPath(repoPath);
     let resolvedPackId = packId;
@@ -373,14 +342,15 @@ export function createTrustStore(options = {}) {
       if (!isPlainObject(pack)) {
         throw new TypeError('pack must be a plain rule pack object');
       }
-      if (!resolvedPackId && typeof pack.pack_id === 'string') {
-        resolvedPackId = pack.pack_id;
+      if (packId !== undefined && packId !== pack.pack_id) {
+        throw new Error('Provided packId does not match pack.pack_id');
       }
+      resolvedPackId = pack.pack_id;
       const computed = computePackDigest(pack);
-      if (typeof pack.digest === 'string' && pack.digest !== computed) {
+      if (Object.hasOwn(pack, 'digest') && pack.digest !== computed) {
         declaredMismatch = true;
       }
-      if (resolvedDigest && resolvedDigest !== computed) {
+      if (resolvedDigest !== undefined && resolvedDigest !== computed) {
         throw new Error(
           `Provided digest (${resolvedDigest}) does not match computed pack digest (${computed})`,
         );
@@ -420,8 +390,8 @@ export function createTrustStore(options = {}) {
       approvedBy = 'operator',
     }) {
       if (pack !== undefined) {
-        if (pack.layer && pack.layer !== 'team') {
-          throw new Error(`Only team repository packs require/accept trust approval (got layer "${pack.layer}")`);
+        if (pack?.layer !== 'team') {
+          throw new Error(`Only team repository packs require/accept trust approval (got layer "${pack?.layer}")`);
         }
         const sec = assertPackNoPrivilegeExpansion(pack);
         if (!sec.ok) {
@@ -438,55 +408,55 @@ export function createTrustStore(options = {}) {
         );
       }
 
-      const data = readStoreFile(storePath);
-      const key = makeBindingKey(canonicalRepo, resolvedId);
-      const existing = data.approvals[key];
-      const ts = nowFn().toISOString();
+      return updateStore(canonicalRepo, (data) => {
+        const key = makeBindingKey(canonicalRepo, resolvedId);
+        const existing = data.approvals[key];
+        const ts = nowFn().toISOString();
 
-      const history = Array.isArray(existing?.history) ? [...existing.history] : [];
-      const renewed = Boolean(existing && (existing.digest !== resolvedDigest || existing.status === 'revoked'));
-      const previousDigest = existing?.digest ?? null;
+        const history = Array.isArray(existing?.history) ? [...existing.history] : [];
+        const renewed = Boolean(existing && (existing.digest !== resolvedDigest || existing.status === 'revoked'));
+        const previousDigest = existing?.digest ?? null;
 
-      if (existing) {
-        history.push({
-          action: existing.status === 'revoked' ? 'reapproved_after_revoke' : 'renewed',
-          previous_digest: existing.digest,
-          new_digest: resolvedDigest,
-          timestamp: ts,
-          by: approvedBy,
-        });
-      } else {
-        history.push({
-          action: 'approved',
-          new_digest: resolvedDigest,
-          timestamp: ts,
-          by: approvedBy,
-        });
-      }
+        if (existing) {
+          history.push({
+            action: existing.status === 'revoked' ? 'reapproved_after_revoke' : 'renewed',
+            previous_digest: existing.digest,
+            new_digest: resolvedDigest,
+            timestamp: ts,
+            by: approvedBy,
+          });
+        } else {
+          history.push({
+            action: 'approved',
+            new_digest: resolvedDigest,
+            timestamp: ts,
+            by: approvedBy,
+          });
+        }
 
-      const entry = {
-        repo_path: canonicalRepo,
-        pack_id: resolvedId,
-        digest: resolvedDigest,
-        pack_version: packVersion ?? pack?.version ?? existing?.pack_version ?? null,
-        source_path: sourcePath ? resolve(sourcePath) : (existing?.source_path ?? null),
-        status: 'approved',
-        approved_at: ts,
-        approved_by: approvedBy,
-        revoked_at: null,
-        revoke_reason: null,
-        history,
-      };
+        const entry = {
+          repo_path: canonicalRepo,
+          pack_id: resolvedId,
+          digest: resolvedDigest,
+          pack_version: packVersion ?? pack?.version ?? existing?.pack_version ?? null,
+          source_path: sourcePath ? resolve(sourcePath) : (existing?.source_path ?? null),
+          status: 'approved',
+          approved_at: ts,
+          approved_by: approvedBy,
+          revoked_at: null,
+          revoke_reason: null,
+          history,
+        };
 
-      data.approvals[key] = entry;
-      writeStoreFileAtomic(storePath, data);
+        data.approvals[key] = entry;
 
-      return {
-        approved: true,
-        renewed,
-        previous_digest: previousDigest,
-        entry: structuredClone(entry),
-      };
+        return {
+          approved: true,
+          renewed,
+          previous_digest: previousDigest,
+          entry: structuredClone(entry),
+        };
+      });
     },
 
     /**
@@ -556,6 +526,7 @@ export function createTrustStore(options = {}) {
       const { canonicalRepo, packId: resolvedId, digest: resolvedDigest, declaredMismatch } =
         resolveInputs({ repoPath, packId, digest, pack });
 
+      checkLocation(canonicalRepo);
       const data = readStoreFile(storePath);
       const key = makeBindingKey(canonicalRepo, resolvedId);
       const existing = data.approvals[key];
@@ -603,7 +574,8 @@ export function createTrustStore(options = {}) {
         };
       }
 
-      if (existing && existing.status === 'approved' && existing.digest === resolvedDigest) {
+      if (existing?.status === 'approved' && existing.repo_path === canonicalRepo &&
+          existing.pack_id === resolvedId && existing.digest === resolvedDigest) {
         return {
           approved: true,
           status: 'approved',
@@ -681,37 +653,38 @@ export function createTrustStore(options = {}) {
       if (typeof packId !== 'string' || !RE_SLUG.test(packId)) {
         throw new Error(`Invalid packId "${packId}"`);
       }
-      const data = readStoreFile(storePath);
-      const key = makeBindingKey(canonicalRepo, packId);
-      const existing = data.approvals[key];
-      if (!existing) {
-        return { revoked: false, entry: null };
-      }
-      const ts = nowFn().toISOString();
-      const history = Array.isArray(existing.history) ? [...existing.history] : [];
-      history.push({
-        action: 'revoked',
-        previous_digest: existing.digest,
-        reason,
-        timestamp: ts,
-        by: revokedBy,
+      return updateStore(canonicalRepo, (data) => {
+        const key = makeBindingKey(canonicalRepo, packId);
+        const existing = data.approvals[key];
+        if (!existing) {
+          return { revoked: false, entry: null };
+        }
+        const ts = nowFn().toISOString();
+        const history = Array.isArray(existing.history) ? [...existing.history] : [];
+        history.push({
+          action: 'revoked',
+          previous_digest: existing.digest,
+          reason,
+          timestamp: ts,
+          by: revokedBy,
+        });
+        const updated = {
+          ...existing,
+          status: 'revoked',
+          revoked_at: ts,
+          revoke_reason: reason,
+          history,
+        };
+        data.approvals[key] = updated;
+        return { revoked: true, entry: structuredClone(updated) };
       });
-      const updated = {
-        ...existing,
-        status: 'revoked',
-        revoked_at: ts,
-        revoke_reason: reason,
-        history,
-      };
-      data.approvals[key] = updated;
-      writeStoreFileAtomic(storePath, data);
-      return { revoked: true, entry: structuredClone(updated) };
     },
 
     /**
      * List trust store entries, optionally filtered by repository path.
      */
     list({ repoPath, includeRevoked = false } = {}) {
+      checkLocation(repoPath ?? process.cwd());
       const data = readStoreFile(storePath);
       const filterRepo = repoPath ? canonicalizeRepoPath(repoPath) : null;
       return Object.values(data.approvals)
