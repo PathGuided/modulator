@@ -5,10 +5,9 @@
 // `src/adapters/pi/`, and bundled `packs/universal/pack.json`).
 //
 // Archived v1 profile mode: preserved when `--modulator-profile <id|path|url>` (or
-// `PI_MODULATOR_PROFILE`) or `--modulator-engine v1` is explicitly requested so published
-// v0.1 reproduction and existing integration tests stay 100% compatible.
+// `PI_MODULATOR_PROFILE`) or `--modulator-engine v1` is explicitly requested.
 
-import { spawn } from "node:child_process";
+import { randomUUID } from "node:crypto";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -22,14 +21,18 @@ import {
 import { Type } from "typebox";
 import {
 	buildPiAdapterCapabilities,
+	checkoutRoot,
 	createPiAdapter,
 	createPiHookController,
 	isPathOutsideCheckout,
+	sha256Prefixed,
 } from "../src/adapters/pi/index.mjs";
 import {
-	SCHEMA_VERSIONS,
-	computePackDigest,
-} from "../src/contracts/index.mjs";
+	REVIEW_TOOLS,
+	mapCompletionFindingsToV2,
+	reviewDiff,
+	runPiSubsessionReview,
+} from "../src/adapters/pi/spawn-review.mjs";
 import { createEngine } from "../src/core/index.mjs";
 import { createDefaultRegistry } from "../src/detectors/index.mjs";
 import { createModulatorSession } from "../src/engine.mjs";
@@ -39,6 +42,7 @@ import {
 	defaultRecordsDir,
 	defaultStateDir,
 	discoverPacks,
+	enginePackOptions,
 	formatExplain,
 	loadRepoModulatorDir,
 	resolvePacks,
@@ -246,35 +250,6 @@ function formatModelLabel(model: { provider?: string; id?: string } | undefined 
 	return id || "unknown-model";
 }
 
-function mapReviewFindingSeverity(finding: any): "blocking" | "minor" | "advisory" {
-	if (finding?.actionable === false) return "advisory";
-	const raw = String(finding?.severity ?? "").toUpperCase();
-	if (raw === "HIGH" || raw === "BLOCKING" || finding?.actionable === true) return "blocking";
-	if (raw === "MED" || raw === "MEDIUM" || raw === "MINOR") return "minor";
-	return "advisory";
-}
-
-function mapCompletionFindingsToV2(findings: any[]): Array<{
-	id?: string;
-	severity: "blocking" | "minor" | "advisory";
-	summary: string;
-	path?: string;
-	line?: number;
-}> {
-	return (Array.isArray(findings) ? findings : []).map((f, idx) => {
-		const summary = String(
-			f?.summary ?? f?.title ?? f?.detail ?? f?.description ?? `Finding ${idx + 1}`,
-		).trim().slice(0, 4000) || `Finding ${idx + 1}`;
-		return {
-			...(typeof f?.id === "string" && f.id.trim() ? { id: f.id.trim().slice(0, 128) } : {}),
-			severity: mapReviewFindingSeverity(f),
-			summary,
-			...(typeof f?.file === "string" && f.file.trim() ? { path: f.file.trim().slice(0, 4096) } : {}),
-			...(typeof f?.line === "number" && Number.isSafeInteger(f.line) && f.line >= 1 ? { line: f.line } : {}),
-		};
-	});
-}
-
 function buildReviewBriefFromBuildParams(
 	params: { summary?: string; tests_run?: string[]; notes?: string },
 	spec: ReturnType<typeof parseSpecMarkdown> | null,
@@ -287,303 +262,6 @@ function buildReviewBriefFromBuildParams(
 	}
 	if (params.notes) parts.push(`Notes: ${params.notes}`);
 	return parts.join("\n").slice(0, 4000);
-}
-
-function buildEnginePacksFromResolution(
-	discoveredPacks: any[],
-	resolution: any,
-	disabledRules: string[] = [],
-): { enginePacks: any[]; approvedTeamDigests: string[] } {
-	const loadedByKey = new Set<string>();
-	for (const p of resolution.packs ?? []) {
-		if (p.status === "loaded") {
-			loadedByKey.add(`${p.pack_id}\0${p.layer}\0${p.digest}`);
-		}
-	}
-
-	const enginePacks: any[] = [];
-	const approvedTeamDigests: string[] = [];
-	const teamRuleIds = new Set<string>();
-
-	for (const item of discoveredPacks) {
-		const packObj = item?.pack ?? item;
-		if (!packObj || typeof packObj !== "object") continue;
-		const digest = item?.digest ?? computePackDigest(packObj);
-		const key = `${packObj.pack_id}\0${packObj.layer}\0${digest}`;
-		if (!loadedByKey.has(key)) continue;
-
-		if (packObj.layer === "team") {
-			for (const r of packObj.rules ?? []) {
-				if (r?.id) teamRuleIds.add(r.id);
-			}
-			const teamDisables = disabledRules.filter((id) =>
-				(packObj.rules ?? []).some((r: any) => r?.id === id),
-			);
-			if (teamDisables.length > 0) {
-				const clone = structuredClone(packObj);
-				clone.disabled_rules = [...new Set([...(clone.disabled_rules ?? []), ...teamDisables])];
-				delete clone.digest;
-				const nextDigest = computePackDigest(clone);
-				clone.digest = nextDigest;
-				enginePacks.push(clone);
-				approvedTeamDigests.push(nextDigest);
-			} else {
-				enginePacks.push(packObj);
-				approvedTeamDigests.push(digest);
-			}
-		} else {
-			enginePacks.push(packObj);
-		}
-	}
-
-	const nonTeamDisables = disabledRules.filter((id) => !teamRuleIds.has(id));
-	if (nonTeamDisables.length > 0) {
-		const synth: any = {
-			schema_version: SCHEMA_VERSIONS.RULE_PACK,
-			pack_id: "repo-config-disablements",
-			layer: "team",
-			version: "0.0.0",
-			owner: "repository-config",
-			disabled_rules: nonTeamDisables,
-			rules: [],
-		};
-		const synthDigest = computePackDigest(synth);
-		synth.digest = synthDigest;
-		enginePacks.push(synth);
-		approvedTeamDigests.push(synthDigest);
-	}
-
-	return { enginePacks, approvedTeamDigests };
-}
-
-function parseJsonVerdictFromText(text: string): {
-	verdict: "pass" | "needs-fix";
-	findings: any[];
-	summary?: string;
-} | null {
-	const raw = String(text ?? "").trim();
-	if (!raw) return null;
-
-	const candidates: string[] = [];
-	for (const m of raw.matchAll(/```(?:json)?\s*([\s\S]*?)```/gi)) {
-		if (m[1]) candidates.push(m[1].trim());
-	}
-	candidates.push(raw);
-
-	for (const candidate of candidates) {
-		try {
-			const obj = JSON.parse(candidate);
-			if (
-				obj &&
-				typeof obj === "object" &&
-				(obj.verdict === "pass" || obj.verdict === "needs-fix") &&
-				Array.isArray(obj.findings)
-			) {
-				return {
-					verdict: obj.verdict,
-					findings: obj.findings,
-					...(typeof obj.summary === "string" ? { summary: obj.summary } : {}),
-				};
-			}
-		} catch {
-			// continue
-		}
-	}
-	return null;
-}
-
-/**
- * Default isolated same-model Review runner that spawns a fresh read-only Pi subsession
- * inside the adapter-created isolated worktree/snapshot strictly outside the builder checkout.
- */
-function createPiSpawnReviewRunner() {
-	return async function runPiSubsessionReview(params: {
-		reviewerSessionId: string;
-		parentSessionId: string;
-		model: string;
-		role: string;
-		reviewDepth: number;
-		workspacePath: string;
-		isolationKind: string;
-		headSha: string | null;
-		diffSha256: string | null;
-		prompt: string;
-		reviewBrief: string | null;
-		maxElapsedMs: number | null;
-		maxSpendUsd: number | null;
-		signal: AbortSignal;
-	}) {
-		const promptLines = [
-			"Perform an independent code review of the current working-tree diff in this isolated workspace.",
-			"Inspect the diff and callers, verify changed behavior with read-only probes, and submit your structured verdict via `modulator_complete_review` (or a final JSON object `{ verdict: 'pass' | 'needs-fix', findings: [...], summary: '...' }`).",
-			...(params.reviewBrief ? ["", "Review brief:", params.reviewBrief] : []),
-			...(params.prompt && params.prompt !== params.reviewBrief ? ["", params.prompt] : []),
-		];
-
-		const args = [
-			"--mode",
-			"json",
-			"--no-session",
-			"--tools",
-			"read,grep,find,ls,bash",
-			"--modulator-role",
-			"review",
-			"--modulator-no-review",
-		];
-		if (params.model && params.model !== "unknown-model") {
-			args.push("--model", params.model);
-		}
-		args.push("-p", promptLines.join("\n"));
-
-		return await new Promise((resolvePromise) => {
-			let stdout = "";
-			let stderr = "";
-			let settled = false;
-			let killTimer: ReturnType<typeof setTimeout> | null = null;
-
-			const child = spawn("pi", args, {
-				cwd: params.workspacePath,
-				env: {
-					...process.env,
-					PI_MODULATOR_ENGINE: "v2",
-					PI_MODULATOR_ROLE: "review",
-					PI_MODULATOR_NO_REVIEW: "1",
-					PI_MODULATOR_REVIEW_DEPTH: String(params.reviewDepth),
-				},
-				stdio: ["ignore", "pipe", "pipe"],
-			});
-
-			const finish = (result: any) => {
-				if (settled) return;
-				settled = true;
-				if (killTimer) clearTimeout(killTimer);
-				params.signal?.removeEventListener("abort", onAbort);
-				resolvePromise(result);
-			};
-
-			const onAbort = () => {
-				try {
-					child.kill("SIGTERM");
-				} catch {
-					// ignore
-				}
-				killTimer = setTimeout(() => {
-					try {
-						child.kill("SIGKILL");
-					} catch {
-						// ignore
-					}
-				}, 2000);
-				killTimer.unref?.();
-				finish({
-					verdict: "cancelled",
-					findings: [],
-					error: "Isolated review aborted by signal",
-				});
-			};
-
-			if (params.signal?.aborted) {
-				onAbort();
-				return;
-			}
-			params.signal?.addEventListener("abort", onAbort, { once: true });
-
-			child.stdout.setEncoding("utf8");
-			child.stdout.on("data", (chunk: string) => {
-				stdout += chunk;
-			});
-			child.stderr.setEncoding("utf8");
-			child.stderr.on("data", (chunk: string) => {
-				stderr += chunk;
-			});
-
-			child.on("error", (err: Error) => {
-				finish({
-					verdict: "failed",
-					findings: [],
-					error: `Failed to spawn isolated Pi review subsession: ${err.message}`,
-				});
-			});
-
-			child.on("close", (code: number | null, signalName: string | null) => {
-				let acceptedVerdict: { verdict: "pass" | "needs-fix"; findings: any[]; summary?: string } | null = null;
-				let lastAssistantText = "";
-				let inputTokens = 0;
-				let outputTokens = 0;
-				let cacheReadTokens = 0;
-				let cacheWriteTokens = 0;
-				let spendUsd = 0;
-				let sawUsage = false;
-
-				for (const line of stdout.split(/\r?\n/)) {
-					if (!line.trim()) continue;
-					let ev: any;
-					try {
-						ev = JSON.parse(line);
-					} catch {
-						continue;
-					}
-					if (ev?.type === "message_end" && ev?.message?.role === "assistant") {
-						const usage = ev.message.usage;
-						if (usage && typeof usage === "object") {
-							sawUsage = true;
-							inputTokens += Number(usage.input_tokens ?? usage.input ?? 0) || 0;
-							outputTokens += Number(usage.output_tokens ?? usage.output ?? 0) || 0;
-							cacheReadTokens += Number(usage.cache_read_tokens ?? usage.cacheRead ?? 0) || 0;
-							cacheWriteTokens += Number(usage.cache_write_tokens ?? usage.cacheWrite ?? 0) || 0;
-							spendUsd += Number(usage.spend_usd ?? usage.cost?.total ?? 0) || 0;
-						}
-						const texts = (ev.message.content ?? [])
-							.filter((b: any) => b?.type === "text" && typeof b.text === "string")
-							.map((b: any) => b.text);
-						if (texts.length > 0) lastAssistantText = texts.join("\n");
-					}
-					if (
-						ev?.type === "message_end" &&
-						ev?.message?.role === "toolResult" &&
-						ev?.message?.toolName === "modulator_complete_review" &&
-						!ev?.message?.isError &&
-						ev?.message?.details?.ok === true &&
-						(ev.message.details.verdict === "pass" || ev.message.details.verdict === "needs-fix")
-					) {
-						acceptedVerdict = {
-							verdict: ev.message.details.verdict,
-							findings: mapCompletionFindingsToV2(ev.message.details.findings ?? []),
-							summary: typeof ev.message.details.summary === "string" ? ev.message.details.summary : "",
-						};
-					}
-				}
-
-				const parsed = acceptedVerdict ?? parseJsonVerdictFromText(lastAssistantText);
-				const usageOut = sawUsage
-					? {
-							input_tokens: inputTokens,
-							output_tokens: outputTokens,
-							cache_read_tokens: cacheReadTokens,
-							cache_write_tokens: cacheWriteTokens,
-							spend_usd: spendUsd,
-						}
-					: undefined;
-
-				if (parsed && code === 0) {
-					finish({
-						verdict: parsed.verdict,
-						findings: parsed.findings,
-						summary: parsed.summary ?? "",
-						...(usageOut ? { usage: usageOut } : {}),
-					});
-					return;
-				}
-
-				finish({
-					verdict: "failed",
-					findings: [],
-					error: `Isolated review subsession exited (${code ?? signalName ?? "unknown"})${stderr.trim() ? `: ${stderr.trim().slice(0, 500)}` : ""}`,
-					...(usageOut ? { usage: usageOut } : {}),
-				});
-			});
-		});
-	};
 }
 
 const artifactParameters = Type.Object({
@@ -738,6 +416,7 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 		let v2Discovery: any = null;
 		let v2ActivationError: string | null = null;
 		let v2FinishAccepted = false;
+		let previousReviewPasses = 0;
 
 		// v1 archived profile runtime state
 		let v1Role: V1Role = "ambient";
@@ -855,6 +534,10 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 		};
 
 		const syncActiveTools = () => {
+			if (engineKind === "v2" && v2ReviewDepth > 0) {
+				pi.setActiveTools(v2Controller && v2Mode === "active" ? [...REVIEW_TOOLS] : []);
+				return;
+			}
 			const allToolNames = new Set(pi.getAllTools().map((tool) => tool.name));
 			const current = pi
 				.getActiveTools()
@@ -865,7 +548,7 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 
 			const effectiveRole =
 				engineKind === "v2"
-					? (v2Mode === "off" ? "off" : v2Role)
+					? (v2Mode === "off" || !v2Controller ? "off" : v2Role)
 					: v1Role;
 
 			if (
@@ -927,7 +610,20 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 
 		// ---------------- V2 Engine Initialization & Rebuild ----------------
 
-		const initializeV2 = async (
+		const stopV2 = () => {
+			if (v2Adapter && v2Controller) {
+				const sid = v2Controller.getState().sessionId;
+				previousReviewPasses += v2Adapter.getSessionAccounting(sid).reviewPasses;
+				v2Adapter.abortInFlightReviews(sid, new Error("Session ended or packs changed"));
+				const outcomes = v2Adapter.failPendingTells(sid, "Session ended or packs changed before delivery");
+				if (outcomes.length) v2Engine?.reportDelivery(outcomes);
+			}
+			v2Controller = null;
+			v2Engine = null;
+			v2Adapter = null;
+		};
+
+		const configureV2 = async (
 			ctx: ExtensionContext,
 			{ explicitMode = null }: { explicitMode?: V2Mode | null } = {},
 		) => {
@@ -961,14 +657,9 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 				v2Mode = discovered.config.mode as V2Mode;
 			}
 
-			const reviewRunner = options.reviewRunner ?? createPiSpawnReviewRunner();
-			const probeCaps = buildPiAdapterCapabilities({
-				capabilities: {
-					isolated_review: true,
-					change_input: true,
-					change_output: true,
-				},
-			});
+			const reviewRunner = options.reviewRunner ?? ((params: any) =>
+				runPiSubsessionReview({ ...params, stateDir, recordsDir }));
+			const probeCaps = buildPiAdapterCapabilities();
 
 			const resolution = resolvePacks(discovered.packs, {
 				registry: v2Registry,
@@ -1005,10 +696,10 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 			}
 
 			// Persist any fail-closed trust audit records (e.g. skipped unapproved team pack).
-			if (v2RecordStore && Array.isArray(resolution.auditRecords)) {
+			if (v2Mode !== "off" && v2RecordStore && Array.isArray(resolution.auditRecords)) {
 				for (const auditRec of resolution.auditRecords) {
 					try {
-						v2RecordStore.write(auditRec);
+						v2RecordStore.write({ ...auditRec, mode: v2Mode, role: v2Role });
 					} catch {
 						// best-effort audit write
 					}
@@ -1022,27 +713,15 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 				}
 			}
 
-			const extraDiscoveryErrors = (discovered.errors ?? []).filter(
-				(e: string) => !(resolution.errors ?? []).includes(e),
-			);
-			const allErrors = [...extraDiscoveryErrors, ...(resolution.errors ?? [])];
-
-			if (!resolution.ok || extraDiscoveryErrors.length > 0) {
-				v2ActivationError = allErrors.join("; ") || "Pack activation failed";
-				v2Adapter = null;
-				v2Engine = null;
-				v2Controller = null;
-				if (ctx.hasUI) {
-					ctx.ui.notify(
-						`modulator: pack activation failed (run /modulator explain): ${v2ActivationError}`,
-						"error",
-					);
-				}
-				syncActiveTools();
-				showStatus(ctx);
-				return;
+			if (!discovered.ok || !resolution.ok) {
+				const allErrors = [...new Set([...discovered.errors, ...resolution.errors])];
+				throw new Error(allErrors.join("; ") || "Pack activation failed");
 			}
 
+			const budgets = structuredClone(resolution.effectiveBudgets.effective);
+			budgets.retries.max_review_passes_per_session = Math.max(
+				0, budgets.retries.max_review_passes_per_session - previousReviewPasses,
+			);
 			v2Adapter = createPiAdapter({
 				cwd: ctx.cwd,
 				scratchDir,
@@ -1050,23 +729,28 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 				mode: v2Mode,
 				allowReviewCalls: v2AllowReviewCalls,
 				reviewRunner,
-				budgets: resolution.effectiveBudgets.effective,
+				budgets,
 				...(options.clock ? { clock: options.clock } : {}),
 			});
 
-			const { enginePacks, approvedTeamDigests } = buildEnginePacksFromResolution(
-				discovered.packs,
-				resolution,
-				discovered.config?.disabled_rules ?? [],
-			);
-
+			// Engine IDs restart on every activation. Scope persisted snapshots to
+			// that activation while retaining the Pi session ID for export.
+			const activation = randomUUID();
+			const store = v2RecordStore;
 			v2Engine = createEngine({
-				packs: enginePacks,
-				approvedTeamDigests,
-				skipUnapprovedTeamPacks: true,
+				...enginePackOptions(discovered, resolution),
 				registry: v2Registry,
 				capabilities: v2Adapter.getCapabilities(),
-				recordSink: v2RecordStore,
+				recordSink: store && {
+					readAll: store.readAll,
+					write(record: any) {
+						record.record_id = sha256Prefixed(activation + record.record_id);
+						if (record.opportunity.obligation_id) {
+							record.opportunity.obligation_id = sha256Prefixed(activation + record.opportunity.obligation_id);
+						}
+						store.write(record);
+					},
+				},
 			});
 
 			v2Controller = createPiHookController({
@@ -1090,7 +774,20 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 				},
 				ctx,
 			);
+		};
 
+		const initializeV2 = async (ctx: ExtensionContext, settings: { explicitMode: V2Mode | null }) => {
+			stopV2();
+			v2Resolution = null;
+			try {
+				await configureV2(ctx, settings);
+			} catch (err) {
+				stopV2();
+				v2ActivationError = (err as Error).message;
+				const message = `modulator: pack activation failed: ${v2ActivationError}`;
+				if (ctx.hasUI) ctx.ui.notify(message, "error");
+				else console.error(message);
+			}
 			syncActiveTools();
 			showStatus(ctx);
 		};
@@ -1270,6 +967,19 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 
 		// --- Custom task-contract tools (inactive by default; activated for build/review roles) ---
 
+		if (Number(process.env.PI_MODULATOR_REVIEW_DEPTH) > 0) {
+			pi.registerTool({
+				name: "modulator_review_diff",
+				label: "Review Diff",
+				description: "Show working tree status and tracked changes against HEAD in the isolated copy.",
+				defaultActive: false,
+				parameters: Type.Object({}),
+				async execute(_toolCallId, _params, _signal, _onUpdate, ctx) {
+					return { content: [{ type: "text", text: reviewDiff(ctx.cwd) }], details: {} };
+				},
+			});
+		}
+
 		pi.registerTool({
 			name: "modulator_artifact",
 			label: "Modulator Artifact",
@@ -1298,9 +1008,12 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 					}
 					const scratch = getScratchDir(lastCtx, "modulator-v2-scratch");
 					const artDir = join(scratch, "task-artifacts");
-					mkdirSync(artDir, { recursive: true });
-					const outPath = join(artDir, `${params.kind}-${Date.now()}.json`);
-					writeFileSync(outPath, `${params.payload}\n`, "utf8");
+					const outPath = join(artDir, `${params.kind}-${randomUUID()}.json`);
+					if (!isPathOutsideCheckout(outPath, checkoutRoot(lastCtx.cwd))) {
+						throw new Error("Task artifacts must be outside the repository checkout");
+					}
+					mkdirSync(artDir, { recursive: true, mode: 0o700 });
+					writeFileSync(outPath, `${params.payload}\n`, { flag: "wx", mode: 0o600 });
 					return {
 						content: [
 							{
@@ -1360,19 +1073,13 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 			],
 			defaultActive: false,
 			parameters: completeBuildParameters,
-			async execute(_toolCallId, params) {
+			async execute(_toolCallId, params, signal) {
 				if (engineKind === "v2") {
 					if (!v2Controller || v2Mode === "off") {
-						v2FinishAccepted = true;
 						return {
-							content: [{ type: "text", text: "Build completion accepted." }],
-							details: {
-								ok: true,
-								summary: params.summary,
-								tests_run: params.tests_run ?? [],
-								notes: params.notes,
-							},
-							terminate: true,
+							content: [{ type: "text", text: v2ActivationError ?? "Modulator is inactive." }],
+							details: { ok: false },
+							isError: true,
 						};
 					}
 
@@ -1380,6 +1087,7 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 					const result = await v2Controller.onFinishAttempt(
 						{
 							finish_kind: "completion_tool",
+							signal,
 							review_brief: reviewBrief,
 						},
 						lastCtx ?? {},
@@ -1478,22 +1186,10 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 			async execute(_toolCallId, params) {
 				if (engineKind === "v2") {
 					if (!v2Controller || v2Mode === "off") {
-						v2FinishAccepted = true;
 						return {
-							content: [
-								{
-									type: "text",
-									text: `Review completion accepted (verdict: ${params.verdict}).`,
-								},
-							],
-							details: {
-								ok: true,
-								verdict: params.verdict,
-								findings: params.findings,
-								limitations: params.limitations ?? [],
-								summary: params.summary ?? "",
-							},
-							terminate: true,
+							content: [{ type: "text", text: v2ActivationError ?? "Modulator is inactive." }],
+							details: { ok: false },
+							isError: true,
 						};
 					}
 
@@ -1616,6 +1312,8 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 		// --- Pi 1.9+ Lifecycle Hooks ---
 
 		pi.on("session_start", async (_event, ctx) => {
+			stopV2();
+			previousReviewPasses = 0;
 			lastCtx = ctx;
 			const offByEnv = isTruthyEnv(process.env.PI_MODULATOR_OFF);
 			const shadowByEnv = isTruthyEnv(process.env.MODULATOR_SHADOW);
@@ -1710,11 +1408,8 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 			}
 
 			// Archived v1 profile compatibility path
-			v2Controller = null;
-			v2Engine = null;
-			v2Adapter = null;
 			v1ShadowMode = shadowByEnv || parseV2Mode(rawMode) === "silent";
-			v1Role = offByEnv ? "off" : parseV1Role(rawRole, "ambient");
+			v1Role = offByEnv || parseV2Mode(rawMode) === "off" ? "off" : parseV1Role(rawRole, "ambient");
 			const effectiveProfile = rawProfile || "deepseek-official-v2";
 
 			if (effectiveProfile.toLowerCase() === "off") {
@@ -1730,12 +1425,7 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 		});
 
 		pi.on("session_shutdown", async () => {
-			if (engineKind === "v2" && v2Adapter && v2Controller) {
-				const sid = v2Controller.getState().sessionId;
-				const outcomes = v2Adapter.failPendingTells(sid, "Session ended before delivery");
-				if (outcomes.length > 0) v2Engine?.reportDelivery(outcomes);
-				v2Adapter.abortInFlightReviews(sid, new Error("Session ended"));
-			}
+			stopV2();
 		});
 
 		pi.on("model_select", async (event, ctx) => {
@@ -1843,6 +1533,9 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 
 		pi.on("tool_call", async (event) => {
 			if (engineKind === "v2") {
+				if (v2ReviewDepth > 0 && (!v2Controller || v2Mode !== "active" || !REVIEW_TOOLS.includes(event.toolName))) {
+					return { block: true, reason: "Tool unavailable in isolated review." };
+				}
 				if (!v2Controller) return;
 				if ((ALL_MODULATOR_TOOLS as readonly string[]).includes(event.toolName)) {
 					return;
@@ -2005,6 +1698,7 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 						if (!v2Resolution) {
 							await initializeV2(ctx, { explicitMode: v2Mode });
 						}
+						if (v2ActivationError) ctx.ui.notify(v2ActivationError, "error");
 						if (v2Resolution) {
 							ctx.ui.notify(formatExplain(v2Resolution).trimEnd(), "info");
 						} else {
@@ -2177,15 +1871,22 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 						);
 						return;
 					}
-					engineKind = "v1";
+					const previous = { v1ProfileSource, v1ExpectedSha256, v1Loaded, v1ProfileError };
 					const ok = await loadV1Profile(ctx, nextSource, nextSha ?? null);
-					if (ok) {
-						if (v1Role === "off" && nextSource.toLowerCase() !== "off") {
-							v1Role = "ambient";
-						}
-						rebuildV1Session(ctx);
-						ctx.ui.notify(`modulator: loaded v1 profile ${describeV1Profile()}`, "info");
+					if (!ok) {
+						({ v1ProfileSource, v1ExpectedSha256, v1Loaded, v1ProfileError } = previous);
+						return;
 					}
+					if (engineKind === "v2") {
+						stopV2();
+						v1Role = v2Role === "chat" ? "ambient" : v2Role;
+						v1ShadowMode = v2Mode === "silent";
+					}
+					engineKind = "v1";
+					if (nextSource.toLowerCase() === "off") v1Role = "off";
+					else if (v1Role === "off") v1Role = "ambient";
+					rebuildV1Session(ctx);
+					ctx.ui.notify(`modulator: loaded v1 profile ${describeV1Profile()}`, "info");
 					return;
 				}
 

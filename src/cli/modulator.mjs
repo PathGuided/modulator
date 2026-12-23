@@ -7,13 +7,14 @@
 //   scorecard — Compute per-rule funnel & cost scorecard from local JSONL/JSON records.
 //   records   — Privacy data-flow disclosure, explicit retention pruning, and opt-in redacted export.
 
-import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
-import { dirname, join, resolve } from 'node:path';
+import { existsSync, readdirSync, readFileSync, realpathSync, statSync } from 'node:fs';
+import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { parseArgs } from 'node:util';
+import { canonicalizeRepoPath, checkStoreFile, isPathInsideDir, writeFileAtomic } from '../packs/local-files.mjs';
 import { buildPiAdapterCapabilities } from '../adapters/pi/index.mjs';
 import {
   SCHEMA_VERSIONS,
-  computePackDigest,
   validateEvent,
   validateRecord,
 } from '../contracts/index.mjs';
@@ -31,14 +32,15 @@ import {
   defaultRecordsDir,
   defaultStateDir,
   discoverPacks,
+  enginePackOptions,
   formatExplain,
   loadPackFile,
   loadRepoModulatorDir,
   resolvePacks,
 } from '../packs/index.mjs';
 import {
-  importPg17ReportFile,
-  importPiJsonlFile,
+  importPg17Report,
+  importPiJsonl,
   replayTrace,
   verifyReplayDeterminism,
 } from '../replay/index.mjs';
@@ -111,6 +113,8 @@ Commands:
 
   records <data-flow|prune|export> [options]
       Inspect local storage vs provider inference boundaries, prune records, or export with opt-in.
+      Prune and export operate on the whole records directory across repositories.
+      --repo checks the storage location only. Use --session to narrow an export.
       Subcommands:
         data-flow              Show local storage vs model-provider inference boundary disclosure
         prune                  Explicitly prune stored records (--max-age-days and/or --max-records)
@@ -118,7 +122,7 @@ Commands:
       Options:
         --repo <path>          Repository path (default: cwd)
         --state-dir <path>     Override out-of-repo state directory
-        --records-dir <path>   Override local records directory
+        --records-dir <path>   Override PI_MODULATOR_RECORDS_DIR or the default records directory
         --local-only           Report local-only mode in data-flow
         --provider <name>      Configured model provider name for data-flow
         --model <id>           Configured model ID for data-flow
@@ -135,74 +139,56 @@ Commands:
 `;
 
 const BOOLEAN_FLAGS = new Set([
-  'help',
-  'h',
-  'json',
-  'no-universal',
-  'full-digest',
-  'include-revoked',
-  'all',
-  'verify-determinism',
-  'scorecard',
-  'markdown',
-  'show-zero-suppressions',
-  'local-only',
-  'opt-in',
-  'no-redact',
-  'keep-file-excerpts',
+  'help', 'json', 'no-universal', 'full-digest', 'include-revoked', 'all', 'verify-determinism',
+  'scorecard', 'markdown', 'show-zero-suppressions', 'local-only', 'opt-in', 'no-redact', 'keep-file-excerpts',
 ]);
 
-const REPEATABLE_FLAGS = new Set(['stack', 'pack']);
+// A typo in a filter must never broaden approval, export or deletion.
+const packFlags = ['stack', 'pack', 'no-universal', 'packs-dir', 'trust-store'];
+const recordFlags = ['records-dir', 'local-only', 'provider', 'model', 'mode'];
+const commands = {
+  explain: [1, ...packFlags, 'full-digest', 'model'],
+  replay: [2, ...packFlags, 'run', 'verify-determinism', 'scorecard', 'out'],
+  scorecard: [2, 'records-dir', 'markdown', 'show-zero-suppressions'],
+  'trust approve': [3, 'trust-store', 'pack', 'pack-id', 'approved-by'],
+  'trust check': [3, 'trust-store', 'pack', 'pack-id'],
+  'trust revoke': [3, 'trust-store', 'pack-id', 'reason', 'approved-by', 'all'],
+  'trust list': [2, 'trust-store', 'include-revoked'],
+  'records data-flow': [2, ...recordFlags, 'opt-in'],
+  'records prune': [2, 'records-dir', 'max-age-days', 'max-records'],
+  'records export': [2, ...recordFlags, 'opt-in', 'out', 'session', 'format', 'no-redact', 'keep-file-excerpts'],
+};
+const commonFlags = ['help', 'json', 'repo', 'state-dir'];
+const options = Object.fromEntries([...commonFlags, ...Object.values(commands).flatMap(([, ...names]) => names)]
+  .map(name => [name, {
+    type: BOOLEAN_FLAGS.has(name) ? 'boolean' : 'string',
+    multiple: name === 'stack' || name === 'pack',
+    ...(name === 'help' ? { short: 'h' } : {}),
+  }]));
 
-function parseArgs(argv) {
-  const positionals = [];
-  const flags = {};
+function parseCliArgs(argv) {
+  const { positionals, values: flags, tokens } = parseArgs({ args: argv, options, allowPositionals: true, tokens: true });
   const seenFlags = new Set();
+  const [command, sub, target] = positionals;
+  const key = ['trust', 'records'].includes(command) ? `${command} ${sub}` : command;
+  if (flags.help || !Object.hasOwn(commands, key)) return { positionals, flags, seenFlags };
 
-  for (let i = 0; i < argv.length; i += 1) {
-    const token = argv[i];
-    if (token === '--') {
-      positionals.push(...argv.slice(i + 1));
-      break;
-    }
-    if (token === '-h') {
-      flags.help = true;
-      seenFlags.add('help');
-      continue;
-    }
-    if (!token.startsWith('--')) {
-      positionals.push(token);
-      continue;
-    }
-
-    const eqIdx = token.indexOf('=');
-    const name = eqIdx === -1 ? token.slice(2) : token.slice(2, eqIdx);
-    const inlineVal = eqIdx === -1 ? undefined : token.slice(eqIdx + 1);
+  const [count, ...allowed] = commands[key];
+  if (positionals.length > count) throw new Error(`Unexpected argument for ${key}: ${positionals[count]}`);
+  for (const { kind, name, value } of tokens) {
+    if (kind !== 'option') continue;
+    if (!commonFlags.includes(name) && !allowed.includes(name)) throw new Error(`Invalid option for ${key}: --${name}`);
+    if (!options[name].multiple && seenFlags.has(name)) throw new Error(`Duplicate option --${name}`);
+    if (typeof value === 'string' && !value.trim()) throw new Error(`Flag --${name} requires a non-empty value`);
     seenFlags.add(name);
-
-    if (BOOLEAN_FLAGS.has(name) && inlineVal === undefined) {
-      flags[name] = true;
-      continue;
-    }
-
-    let value = inlineVal;
-    if (value === undefined) {
-      if (i + 1 >= argv.length) {
-        throw new Error(`Flag --${name} requires a value`);
-      }
-      value = argv[++i];
-    }
-
-    if (REPEATABLE_FLAGS.has(name)) {
-      if (!Array.isArray(flags[name])) flags[name] = [];
-      flags[name].push(value);
-    } else if (BOOLEAN_FLAGS.has(name)) {
-      flags[name] = value === 'true' || value === '1';
-    } else {
-      flags[name] = value;
-    }
   }
 
+  if (command === 'trust' && [target, flags.pack, flags['pack-id'], flags.all].filter(Boolean).length > 1) {
+    throw new Error('Choose one trust target by ID, path or --all');
+  }
+  if (command === 'trust' && target !== undefined && !target.trim()) throw new Error('Empty trust target');
+  if (flags.format && !['json', 'jsonl'].includes(flags.format)) throw new Error('Expected --format json or jsonl');
+  if (flags.mode && !['active', 'silent', 'off'].includes(flags.mode)) throw new Error('Invalid --mode');
   return { positionals, flags, seenFlags };
 }
 
@@ -228,7 +214,7 @@ function resolveStateDir(flags) {
   return defaultStateDir();
 }
 
-function resolveTrustStorePath(flags, stateDir) {
+function resolveTrustStorePath(flags) {
   if (typeof flags['trust-store'] === 'string' && flags['trust-store'].trim()) {
     return resolve(flags['trust-store'].trim());
   }
@@ -240,16 +226,18 @@ function resolveTrustStorePath(flags, stateDir) {
 
 function makeTrustStore(flags) {
   const stateDir = resolveStateDir(flags);
-  const storePath = resolveTrustStorePath(flags, stateDir);
+  const storePath = resolveTrustStorePath(flags);
   return createTrustStore({ storePath, stateDir });
+}
+
+function resolveRecordsDir(flags, stateDir) {
+  const dir = flags['records-dir'] ?? process.env.PI_MODULATOR_RECORDS_DIR?.trim();
+  return dir ? resolve(dir) : defaultRecordsDir(stateDir);
 }
 
 function makeRecordStore(flags, repoPath) {
   const stateDir = resolveStateDir(flags);
-  const recordsDir =
-    typeof flags['records-dir'] === 'string' && flags['records-dir'].trim()
-      ? resolve(flags['records-dir'].trim())
-      : defaultRecordsDir(stateDir);
+  const recordsDir = resolveRecordsDir(flags, stateDir);
   return createRecordStore({
     stateDir,
     recordsDir,
@@ -259,66 +247,6 @@ function makeRecordStore(flags, repoPath) {
     model: typeof flags.model === 'string' ? flags.model : null,
     mode: typeof flags.mode === 'string' ? flags.mode : 'active',
   });
-}
-
-function buildEnginePacksFromResolution(discoveredPacks, resolution, disabledRules = []) {
-  const loadedByKey = new Map();
-  for (const p of resolution.packs) {
-    if (p.status !== 'loaded') continue;
-    loadedByKey.set(`${p.pack_id}\0${p.layer}\0${p.digest}`, true);
-  }
-
-  const enginePacks = [];
-  const approvedTeamDigests = [];
-  const teamRuleIds = new Set();
-
-  for (const item of discoveredPacks) {
-    const packObj = item?.pack ?? item;
-    if (!packObj || typeof packObj !== 'object') continue;
-    const digest = item?.digest ?? computePackDigest(packObj);
-    const key = `${packObj.pack_id}\0${packObj.layer}\0${digest}`;
-    if (!loadedByKey.has(key)) continue;
-
-    if (packObj.layer === 'team') {
-      for (const r of packObj.rules ?? []) {
-        if (r?.id) teamRuleIds.add(r.id);
-      }
-      const teamDisables = disabledRules.filter((id) => (packObj.rules ?? []).some((r) => r?.id === id));
-      if (teamDisables.length > 0) {
-        const clone = structuredClone(packObj);
-        clone.disabled_rules = [...new Set([...(clone.disabled_rules ?? []), ...teamDisables])];
-        delete clone.digest;
-        const nextDigest = computePackDigest(clone);
-        clone.digest = nextDigest;
-        enginePacks.push(clone);
-        approvedTeamDigests.push(nextDigest);
-      } else {
-        enginePacks.push(packObj);
-        approvedTeamDigests.push(digest);
-      }
-    } else {
-      enginePacks.push(packObj);
-    }
-  }
-
-  const nonTeamDisables = disabledRules.filter((id) => !teamRuleIds.has(id));
-  if (nonTeamDisables.length > 0) {
-    const synth = {
-      schema_version: SCHEMA_VERSIONS.RULE_PACK,
-      pack_id: 'repo-config-disablements',
-      layer: 'team',
-      version: '0.0.0',
-      owner: 'repository-config',
-      disabled_rules: nonTeamDisables,
-      rules: [],
-    };
-    const synthDigest = computePackDigest(synth);
-    synth.digest = synthDigest;
-    enginePacks.push(synth);
-    approvedTeamDigests.push(synthDigest);
-  }
-
-  return { enginePacks, approvedTeamDigests };
 }
 
 function cmdExplain(flags, io) {
@@ -494,6 +422,7 @@ function cmdTrust(positionals, flags, seenFlags, io) {
     const filterId = flags['pack-id'] ?? targetArg;
     if (filterId) {
       candidates = candidates.filter((c) => c.pack_id === filterId);
+      if (!candidates.length) loadErrors.push(`No team pack with ID "${filterId}" in ${repoPath}.`);
     }
   }
 
@@ -617,8 +546,8 @@ function loadReplayEventsFromFile(inputPath, flags) {
   const trimmed = raw.trim();
 
   // 1. HTML PG17 report
-  if (absPath.endsWith('.html') || trimmed.startsWith('<!') || trimmed.startsWith('<html') || trimmed.includes('ab-report-data')) {
-    return selectPg17Runs(importPg17ReportFile(absPath), flags);
+  if (absPath.endsWith('.html') || trimmed.startsWith('<')) {
+    return selectPg17Runs(importPg17Report(raw), flags);
   }
 
   // 2. JSON array of v2 events, { events: [...] }, or raw PG17 JSON report
@@ -643,7 +572,7 @@ function loadReplayEventsFromFile(inputPath, flags) {
         };
       }
       if (Array.isArray(parsed.runs)) {
-        return selectPg17Runs(importPg17ReportFile(absPath), flags);
+        return selectPg17Runs(importPg17Report(parsed), flags);
       }
     }
   }
@@ -673,7 +602,18 @@ function loadReplayEventsFromFile(inputPath, flags) {
     }
   }
 
-  const imported = importPiJsonlFile(absPath);
+  // Preserve incomplete Pi transcripts, but don't turn arbitrary text or
+  // records from another schema into a synthetic successful replay.
+  const hasPiEvent = nonEmptyLines.some(line => {
+    try {
+      const item = JSON.parse(line);
+      return item?.type === 'message_end' && typeof item.message?.role === 'string';
+    } catch {
+      return false;
+    }
+  });
+  if (!hasPiEvent) throw new Error('Unrecognized replay input. Expected v2 events, Pi JSONL or a PG17 report.');
+  const imported = importPiJsonl(raw);
   return {
     sourceFormat: 'pi-events-jsonl',
     runs: [
@@ -723,11 +663,12 @@ function cmdReplay(positionals, flags, seenFlags, io) {
     repoBudgets: discovered.config?.budgets ?? null,
   });
 
-  if (!resolution.ok) {
+  if (!discovered.ok || !resolution.ok) {
+    const errors = [...new Set([...discovered.errors, ...resolution.errors])];
     if (flags.json) {
-      io.stdout(`${JSON.stringify({ ok: false, errors: resolution.errors, warnings: resolution.warnings }, null, 2)}\n`);
+      io.stdout(`${JSON.stringify({ ok: false, errors, warnings: resolution.warnings }, null, 2)}\n`);
     } else {
-      io.stderr(`Pack resolution failed:\n- ${resolution.errors.join('\n- ')}\n`);
+      io.stderr(`Pack resolution failed:\n- ${errors.join('\n- ')}\n`);
     }
     return 1;
   }
@@ -736,22 +677,22 @@ function cmdReplay(positionals, flags, seenFlags, io) {
     ...capabilities,
     budgets: resolution.effectiveBudgets.effective,
   };
-  const { enginePacks, approvedTeamDigests } = buildEnginePacksFromResolution(
-    discovered.packs,
-    resolution,
-    discovered.config?.disabled_rules ?? [],
-  );
+  const packOptions = enginePackOptions(discovered, resolution);
 
   const loadedInput = loadReplayEventsFromFile(inputPath, flags);
+  if (!loadedInput.runs.length || loadedInput.runs.some(run => !run.events.length)) {
+    throw new Error('Replay requires at least one event per run.');
+  }
+  if (flags.run !== undefined && loadedInput.sourceFormat !== 'pg17-report') {
+    throw new Error('--run requires a PG17 report.');
+  }
   const runResults = [];
   const allRecords = [];
 
   for (const run of loadedInput.runs) {
     const makeFreshEngine = () =>
       createEngine({
-        packs: enginePacks,
-        approvedTeamDigests,
-        skipUnapprovedTeamPacks: true,
+        ...packOptions,
         registry,
         capabilities: effectiveCaps,
         mode: 'replay',
@@ -796,9 +737,13 @@ function cmdReplay(positionals, flags, seenFlags, io) {
 
   if (typeof flags.out === 'string' && flags.out.trim()) {
     const outPath = resolve(flags.out.trim());
-    mkdirSync(dirname(outPath), { recursive: true });
+    checkStoreFile(outPath);
+    if (canonicalizeRepoPath(outPath) === canonicalizeRepoPath(inputPath) ||
+        isPathInsideDir(outPath, resolveRecordsDir(flags, resolveStateDir(flags)))) {
+      throw new Error('Choose a replay destination separate from the input and the live record store.');
+    }
     const body = allRecords.map((r) => JSON.stringify(r)).join('\n') + (allRecords.length ? '\n' : '');
-    writeFileSync(outPath, body, 'utf8');
+    writeFileAtomic(outPath, body);
   }
 
   if (flags.json) {
@@ -885,8 +830,6 @@ function cmdScorecard(positionals, flags, io) {
   let records;
   if (positionals[0]) {
     records = readRecordsFromPath(positionals[0]);
-  } else if (typeof flags['records-dir'] === 'string' && flags['records-dir'].trim()) {
-    records = readRecordsFromPath(flags['records-dir'].trim());
   } else {
     const repoPath = resolve(flags.repo ?? process.cwd());
     const store = makeRecordStore(flags, repoPath);
@@ -976,7 +919,7 @@ function cmdRecords(positionals, flags, io) {
 
   // sub === 'export'
   const optIn = Boolean(flags['opt-in']);
-  const outputPath = typeof flags.out === 'string' && flags.out.trim() ? resolve(flags.out.trim()) : null;
+  const outputPath = flags.out ?? null;
   const sessionId = typeof flags.session === 'string' && flags.session.trim() ? flags.session.trim() : null;
   const redact = !flags['no-redact'];
   const stripFileExcerpts = !flags['keep-file-excerpts'];
@@ -1019,7 +962,7 @@ export async function runCli(argv = process.argv.slice(2), io = {}) {
 
   let parsed;
   try {
-    parsed = parseArgs(argv);
+    parsed = parseCliArgs(argv);
   } catch (err) {
     out.stderr(`Error: ${err.message}\n`);
     return 2;
@@ -1052,8 +995,9 @@ export async function runCli(argv = process.argv.slice(2), io = {}) {
   }
 }
 
-const isMain = process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url);
-if (isMain) {
+// Some Node 23 and early 24 releases predate import.meta.main.
+if (import.meta.main ?? (process.argv[1] && existsSync(process.argv[1]) &&
+    realpathSync(process.argv[1]) === fileURLToPath(import.meta.url))) {
   const code = await runCli(process.argv.slice(2));
   process.exitCode = code;
 }

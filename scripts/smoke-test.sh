@@ -122,9 +122,10 @@ pass "extension, tools, flags, /modulator command, and all 3 skills loaded with 
 
 step "4. v2 CLI (pi-modulator) explain & records data-flow run cleanly in isolated stateDir"
 CLI_STATE="$WORK/state"
-EXPLAIN_OUT="$(node "$REPO_DIR/src/cli/modulator.mjs" explain --repo "$PROJECT_DIR" --state-dir "$CLI_STATE" 2>&1)"
+ln -s "$REPO_DIR/src/cli/modulator.mjs" "$WORK/pi-modulator"
+EXPLAIN_OUT="$("$WORK/pi-modulator" explain --repo "$PROJECT_DIR" --state-dir "$CLI_STATE" 2>&1)"
 printf '%s\n' "$EXPLAIN_OUT" | grep -q "pathguided-universal" || { printf '%s\n' "$EXPLAIN_OUT"; fail "CLI explain missing universal pack"; }
-DATAFLOW_OUT="$(node "$REPO_DIR/src/cli/modulator.mjs" records data-flow --repo "$PROJECT_DIR" --state-dir "$CLI_STATE" 2>&1)"
+DATAFLOW_OUT="$("$WORK/pi-modulator" records data-flow --repo "$PROJECT_DIR" --state-dir "$CLI_STATE" 2>&1)"
 printf '%s\n' "$DATAFLOW_OUT" | grep -q "Model Provider Inference" || { printf '%s\n' "$DATAFLOW_OUT"; fail "CLI records data-flow missing inference boundary"; }
 pass "v2 CLI explain and records data-flow succeeded"
 

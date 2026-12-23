@@ -337,6 +337,21 @@ function makeOrigin(pack, digest, sourcePath) {
 }
 
 /**
+ * Pass only the original, successfully resolved packs to the engine. Config
+ * exclusions apply after layering and never alter the approved pack digest.
+ */
+export function enginePackOptions(discovery, resolution) {
+  if (!discovery.ok || !resolution.ok) throw new Error('Pack activation failed');
+  const loaded = new Set(resolution.packs.filter(p => p.status === 'loaded').map(p => p.digest));
+  const selected = discovery.packs.filter(p => loaded.has(p.digest));
+  return {
+    packs: selected.map(p => p.pack),
+    approvedTeamDigests: selected.filter(p => p.layer === 'team').map(p => p.digest),
+    disabledRules: discovery.config?.disabled_rules ?? [],
+  };
+}
+
+/**
  * Validate, verify trust, resolve layer precedence (`team > stack > universal`),
  * enforce safety ceilings and same-level collision rejection, apply explicit disablement
  * and optional model filtering, and emit a complete `explain` report.

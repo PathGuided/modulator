@@ -19,6 +19,7 @@ export {
   captureGitObservation,
   captureObservationsForEvent,
   captureOutputSummary,
+  checkoutRoot,
   extractTestRunObservation,
   isGitDiffCommand,
   isPathOutsideCheckout,

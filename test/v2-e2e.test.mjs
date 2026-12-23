@@ -13,6 +13,9 @@ import {
   mkdtempSync,
   readFileSync,
   rmSync,
+  statSync,
+  symlinkSync,
+  watch,
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -20,6 +23,8 @@ import { join, resolve } from 'node:path';
 import test from 'node:test';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { loadHostPi } from '../demo/run-demo.mjs';
+import { runCli } from '../src/cli/modulator.mjs';
+import { parseReviewVerdict, runPiSubsessionReview } from '../src/adapters/pi/spawn-review.mjs';
 import { SCHEMA_VERSIONS, computePackDigest } from '../src/contracts/index.mjs';
 import { createRecordStore, createTrustStore } from '../src/packs/index.mjs';
 
@@ -94,6 +99,7 @@ async function runV2PiSession({
 
   // Clean env so default first-install v2 runs without any v1 profile override.
   const envPatch = {
+    PI_CODING_AGENT_DIR: agentDir,
     PI_MODULATOR_ENGINE: '',
     PI_MODULATOR_PROFILE: '',
     PI_MODULATOR_SHA256: '',
@@ -240,7 +246,7 @@ function runCliProcess(args, { cwd = REPO_ROOT, env = {} } = {}) {
   try {
     const stdout = execFileSync(process.execPath, [CLI_PATH, ...args], {
       cwd,
-      env: { ...process.env, ...env },
+      env: { ...process.env, PI_MODULATOR_TRUST_STORE: '', PI_MODULATOR_RECORDS_DIR: '', ...env },
       encoding: 'utf8',
       stdio: ['ignore', 'pipe', 'pipe'],
     });
@@ -753,6 +759,10 @@ process.stdout.write(JSON.stringify(ev1) + '\\n' + JSON.stringify(ev2) + '\\n');
     assert.equal(invocations[0].noReview, '1', 'review subsession must disable recursive reviews');
     assert.ok(invocations[0].args.includes('--modulator-role'));
     assert.ok(invocations[0].args.includes('review'));
+    const argv = invocations[0].args;
+    assert.equal(argv[argv.indexOf('-e') + 1], EXTENSION);
+    assert.ok(argv.includes('--no-extensions') && argv.includes('--no-mcp'));
+    assert.ok(!argv[argv.indexOf('--tools') + 1].split(',').includes('bash'));
     // Isolated worktree must have been cleaned up after review finished!
     assert.equal(existsSync(invocations[0].cwd), false, 'isolated worktree must be cleaned up after review');
 
@@ -766,7 +776,7 @@ process.stdout.write(JSON.stringify(ev1) + '\\n' + JSON.stringify(ev2) + '\\n');
     try {
       const passRun = await runV2PiSession({
         workspace: wsPass,
-        prompts: ['Update routes cleanly'],
+        prompts: ['Update routes cleanly', '/modulator stack elixir', 'Make another small edit'],
         responses: [
           () =>
             piAi.fauxAssistantMessage(
@@ -778,6 +788,12 @@ process.stdout.write(JSON.stringify(ev1) + '\\n' + JSON.stringify(ev2) + '\\n');
               [piAi.fauxToolCall('modulator_complete_build', { summary: 'Added /status route', tests_run: [] })],
               { stopReason: 'toolUse' },
             ),
+          () => piAi.fauxAssistantMessage([piAi.fauxToolCall('write', {
+            path: 'README.md', content: 'Second change after a stack reload',
+          })], { stopReason: 'toolUse' }),
+          () => piAi.fauxAssistantMessage([piAi.fauxToolCall('modulator_complete_build', {
+            summary: 'Updated README',
+          })], { stopReason: 'toolUse' }),
         ],
         env: {
           PI_MODULATOR_ROLE: 'build',
@@ -790,6 +806,9 @@ process.stdout.write(JSON.stringify(ev1) + '\\n' + JSON.stringify(ev2) + '\\n');
       assert.equal(comp.toolName, 'modulator_complete_build');
       assert.equal(comp.isError, false, 'passing isolated review must accept build completion');
       assert.equal(comp.details.reviewResult.verdict, 'pass');
+      assert.equal(passRun.toolResults[3].details.ok, true);
+      assert.equal(readFileSync(reviewLogPath, 'utf8').trim().split('\n').length, 2,
+        'each of the two sessions can run one review, including after a stack reload');
       assert.equal(existsSync(join(wsPass.dir, 'REVIEW_WORKTREE_PROBE.tmp')), false);
     } finally {
       wsPass.cleanup();
@@ -984,4 +1003,218 @@ test('v2 CLI integration: explain, trust approve/check/list/revoke, replay, scor
   } finally {
     ws.cleanup();
   }
+});
+
+// node --test --test-name-pattern='v2 CLI rejects' test/v2-e2e.test.mjs
+test('v2 CLI rejects ambiguous trust, retention and export requests before writing', async t => {
+  const ws = makeTempGitRepo({ '.modulator/pack.json': JSON.stringify(makeSignedTeamPack({ rules: [] })) });
+  t.after(ws.cleanup);
+  const out = join(ws.outer, 'export.jsonl');
+  const common = ['--repo', ws.dir, '--state-dir', ws.stateDir, '--json'];
+  const store = createRecordStore({ stateDir: ws.stateDir, repoPath: ws.dir });
+  const [record] = JSON.parse(readFileSync(join(REPO_ROOT, 'test/fixtures/records.valid.json'), 'utf8'));
+  store.write(record);
+  for (const args of [
+    ['trust', 'approve', '--pack-idd', 'missing'],
+    ['trust', 'approve', '--pack-id='],
+    ['records', 'export', '--opt-in', 'false', '--out', out],
+    ['records', 'prune', '--max-records='],
+    ['records', 'prune', '--max-age-days', ' '],
+    ['records', 'prune', '--max-records', '0', '--session', record.session_id],
+  ]) {
+    const storage = args[0] === 'records' ? ['--records-dir', store.recordsDir] : ['--trust-store', join(ws.stateDir, 'trust-store.json')];
+    assert.equal(await runCli([...args, ...common, ...storage], { stderr() {} }), 2, args.join(' '));
+  }
+  assert.equal(store.readAll().length, 1);
+  assert.equal(existsSync(out), false);
+  assert.deepEqual(createTrustStore({ stateDir: ws.stateDir }).list(), []);
+  const check = runCliProcess(['trust', 'check', '--pack-id', 'missing', ...common]);
+  assert.equal(check.code, 1);
+  assert.equal(JSON.parse(check.stdout).ok, false);
+  const recordsDir = join(ws.outer, 'configured');
+  const prune = runCliProcess(['records', 'prune', '--max-records', '0', ...common], {
+    env: { PI_MODULATOR_RECORDS_DIR: recordsDir },
+  });
+  assert.equal(prune.code, 0, prune.stderr);
+  assert.equal(JSON.parse(prune.stdout).removed_count, 0);
+  assert.equal(store.readAll().length, 1);
+});
+
+// node --test --test-name-pattern='v2 CLI protects' test/v2-e2e.test.mjs
+test('v2 CLI protects replay inputs and refuses missing packs or unrecognized traces', async t => {
+  const ws = makeTempGitRepo();
+  t.after(ws.cleanup);
+  const input = join(ws.outer, 'events.jsonl');
+  const out = join(ws.outer, 'result.jsonl');
+  const link = join(ws.outer, 'link.jsonl');
+  const transcript = JSON.stringify({
+    type: 'message_end',
+    message: { role: 'assistant', stopReason: 'stop', content: [{ type: 'text', text: 'ab-report-data' }] },
+  });
+  writeFileSync(input, transcript);
+  symlinkSync(input, link);
+  async function replay(path, ...args) {
+    let output = '';
+    const code = await runCli(['replay', path, '--state-dir', ws.stateDir, '--json', ...args],
+      { stdout: s => { output += s; } });
+    return { code, result: JSON.parse(output) };
+  }
+  assert.equal((await replay(input, '--pack', join(ws.dir, 'missing.json'), '--out', out)).code, 1);
+  assert.equal((await replay(input, '--stack', 'missing')).code, 1);
+  assert.equal((await replay(join(ws.dir, 'README.md'))).code, 1);
+  assert.equal(existsSync(out), false);
+  for (const path of [input, link, join(ws.stateDir, 'records', 'live.jsonl')]) {
+    assert.equal((await replay(input, '--out', path)).code, 1);
+  }
+  assert.equal(readFileSync(input, 'utf8'), transcript);
+  const success = await replay(input, '--out', out);
+  assert.equal(success.code, 0);
+  assert.equal(success.result.source_format, 'pi-events-jsonl');
+  assert.equal(statSync(out).mode & 0o077, 0);
+});
+
+// node --test --test-name-pattern='v2 activation' test/v2-e2e.test.mjs
+test('v2 activation errors disable completion and failed profile loads keep active guards', async t => {
+  const ws = makeTempGitRepo();
+  t.after(ws.cleanup);
+  for (const role of ['build', 'review']) {
+    const failed = await runV2PiSession({
+      workspace: ws, env: { PI_MODULATOR_ROLE: role, PI_MODULATOR_STACK: 'missing' },
+    });
+    assert.ok(!failed.activeTools.includes('modulator_complete_' + role));
+  }
+  const run = await runV2PiSession({
+    workspace: ws,
+    prompts: ['/modulator load ./missing.json', 'Read a missing file'],
+    responses: [
+      () => piAi.fauxAssistantMessage([piAi.fauxToolCall('read', { path: 'src/missing.mjs' })], { stopReason: 'toolUse' }),
+      () => piAi.fauxAssistantMessage('Done.'),
+    ],
+  });
+  assert.ok(run.records.some(r => r.opportunity.rule_id === 'missing-path' && r.delivery.status === 'delivered'));
+  const off = await runV2PiSession({
+    workspace: ws, env: { PI_MODULATOR_PROFILE: 'deepseek-official-v2', PI_MODULATOR_ROLE: 'build', PI_MODULATOR_MODE: 'off' },
+  });
+  assert.ok(!off.activeTools.includes('modulator_complete_build'));
+});
+
+// node --test --test-name-pattern='v2 audit' test/v2-e2e.test.mjs
+test('v2 audit honors mode and retains the approved digest and earlier records across pack reloads', async t => {
+  const pack = makeSignedTeamPack({ rules: ['first-rule', 'second-rule'].map(id => ({
+    id, pack: 'team', when: { event: 'tool_result', role: 'chat', detector: 'path_not_found' },
+    do: { tell: 'Check the file path.' },
+  })) });
+  const ws = makeTempGitRepo({
+    '.modulator/pack.json': JSON.stringify(pack),
+    '.modulator/config.json': JSON.stringify({ disabled_rules: ['second-rule'] }),
+  });
+  t.after(ws.cleanup);
+  const off = await runV2PiSession({ workspace: ws, env: { PI_MODULATOR_OFF: '1' } });
+  assert.deepEqual(off.records, []);
+  const silent = await runV2PiSession({ workspace: ws, env: { MODULATOR_SHADOW: '1' } });
+  const audit = silent.records.find(r => r.decision.suppression_reason === 'unapproved_pack');
+  assert.equal(audit.mode, 'silent');
+  assert.equal(audit.role, 'chat');
+  const read = () => piAi.fauxAssistantMessage([piAi.fauxToolCall('read', { path: 'bad.txt' })], { stopReason: 'toolUse' });
+  const done = () => piAi.fauxAssistantMessage('Done.');
+  const run = await runV2PiSession({
+    workspace: ws,
+    prompts: ['/modulator trust approve', 'Read file', '/modulator stack elixir', 'Read file again'],
+    responses: [read, done, read, done],
+  });
+  const team = run.records.filter(r => r.opportunity.rule_id === 'first-rule');
+  assert.equal(team.length, 2);
+  assert.equal(team[0].session_id, team[1].session_id);
+  assert.notEqual(team[0].record_id, team[1].record_id);
+  assert.ok(team.every(r => r.opportunity.pack_digest === pack.digest));
+  assert.ok(!run.records.some(r => r.opportunity.rule_id === 'second-rule'));
+});
+
+// node --test --test-name-pattern='v2 child' test/v2-e2e.test.mjs
+test('v2 child review can inspect the diff and cannot read outside the copy or use a shell', async t => {
+  const ws = makeTempGitRepo();
+  t.after(ws.cleanup);
+  writeFileSync(join(ws.dir, 'README.md'), 'Isolated diff marker\n');
+  const run = await runV2PiSession({
+    workspace: ws,
+    env: { PI_MODULATOR_ROLE: 'review', PI_MODULATOR_REVIEW_DEPTH: '1', PI_MODULATOR_NO_REVIEW: '1' },
+    prompts: ['Review the change'],
+    responses: [
+      () => piAi.fauxAssistantMessage([piAi.fauxToolCall('modulator_review_diff', {})], { stopReason: 'toolUse' }),
+      () => piAi.fauxAssistantMessage([piAi.fauxToolCall('read', { path: CLI_PATH })], { stopReason: 'toolUse' }),
+      () => piAi.fauxAssistantMessage([piAi.fauxToolCall('modulator_complete_review', { verdict: 'pass', findings: [] })], { stopReason: 'toolUse' }),
+    ],
+  });
+  assert.deepEqual(run.activeTools.sort(), ['find', 'grep', 'ls', 'modulator_complete_review', 'modulator_review_diff', 'read']);
+  assert.ok(run.toolResults[0].firstText.includes('+Isolated diff marker'));
+  assert.equal(run.toolResults[1].isError, true);
+  assert.equal(run.toolResults[2].details.ok, true);
+});
+
+// node --test --test-name-pattern='review verdict' test/v2-e2e.test.mjs
+test('review verdict requires a final answer or a successful tool and preserves actionable findings', () => {
+  const result = { verdict: 'pass', findings: [{ severity: 'MED', actionable: true, file: 'src/app.ts' }] };
+  const text = JSON.stringify(result);
+  const assistant = (stopReason, value) => ({ role: 'assistant', stopReason, content: [{ type: 'text', text: value }] });
+  for (const reason of ['toolUse', 'length', 'error', 'aborted']) {
+    assert.equal(parseReviewVerdict(assistant(reason, text)), null);
+  }
+  assert.equal(parseReviewVerdict(assistant('stop', 'Example:\n```json\n' + text + '\n```')), null);
+  const tool = { role: 'toolResult', toolName: 'modulator_complete_review', details: { ...result, ok: true } };
+  assert.equal(parseReviewVerdict({ ...tool, isError: true }), null);
+  const parsed = parseReviewVerdict(assistant('stop', text));
+  assert.deepEqual(parsed, parseReviewVerdict(tool));
+  assert.equal(parsed.findings[0].severity, 'blocking');
+  assert.equal(parsed.findings[0].path, 'src/app.ts');
+});
+
+// node --test --test-name-pattern='review cancellation' test/v2-e2e.test.mjs
+test('review cancellation stops a running child even when it ignores SIGTERM', { timeout: 5000 }, async t => {
+  const ws = makeTempGitRepo();
+  t.after(ws.cleanup);
+  const executable = join(ws.outer, 'pi');
+  const ready = join(ws.dir, 'ready');
+  writeFileSync(executable, `#!/usr/bin/env node
+const fs = require('node:fs');
+process.on('SIGTERM', () => {});
+fs.writeFileSync('pid', String(process.pid));
+fs.renameSync('pid', 'ready');
+setTimeout(() => process.exit(1), 4000);
+`, { mode: 0o755 });
+  const controller = new AbortController();
+  const watcher = watch(ws.dir, () => {
+    if (existsSync(ready)) controller.abort();
+  });
+  t.after(() => watcher.close());
+  const originalPath = process.env.PATH;
+  process.env.PATH = ws.outer + ':' + originalPath;
+  try {
+    const result = await runPiSubsessionReview({
+      workspacePath: ws.dir, stateDir: ws.stateDir, model: 'fixture/model', reviewDepth: 1, signal: controller.signal,
+    });
+    assert.equal(result.verdict, 'cancelled');
+    const pid = Number(readFileSync(ready, 'utf8'));
+    assert.throws(() => process.kill(pid, 0), { code: 'ESRCH' });
+  } finally {
+    process.env.PATH = originalPath;
+  }
+});
+
+// node --test --test-name-pattern='v2 artifacts' test/v2-e2e.test.mjs
+test('v2 artifacts use separate private files outside the checkout', async t => {
+  const ws = makeTempGitRepo();
+  t.after(ws.cleanup);
+  const run = await runV2PiSession({
+    workspace: ws, env: { PI_MODULATOR_ROLE: 'build', PI_MODULATOR_NO_REVIEW: '1' },
+    prompts: ['Record two plans'],
+    responses: [
+      () => piAi.fauxAssistantMessage(['one', 'two'].map(payload =>
+        piAi.fauxToolCall('modulator_artifact', { kind: 'plan', payload })), { stopReason: 'toolUse' }),
+      () => piAi.fauxAssistantMessage('Done.'),
+    ],
+  });
+  const paths = run.toolResults.map(r => r.details.path);
+  assert.deepEqual(paths.map(path => readFileSync(path, 'utf8').trim()), ['one', 'two']);
+  assert.ok(paths.every(path => (statSync(path).mode & 0o077) === 0));
+  assert.equal(run.gitStatus, '');
 });
