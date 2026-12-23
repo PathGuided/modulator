@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { loadHostPi } from '../demo/run-demo.mjs';
-import { parseAbArgs, validateRunOptions } from '../scripts/ab.mjs';
+import { parseAbArgs, preflightV2Runs, validateRunOptions } from '../scripts/ab.mjs';
 import { parseCliArgs as parseScreenArgs } from '../scripts/screen-checkpoints.mjs';
 import { buildPiAdapterCapabilities } from '../src/adapters/pi/index.mjs';
 import { runCli } from '../src/cli/modulator.mjs';
@@ -116,6 +116,8 @@ test('modulator-rule documents the CLI workflow and module alternatives', () => 
     'scripts/ab.mjs',
     '--arms rule-disabled,rule-enabled',
     '--disable-rule',
+    '--candidate-pack',
+    '--candidate-digest',
     'pi-modulator distill decide',
     '--silent',
     '--screen',
@@ -135,7 +137,7 @@ test('screening and paired examples parse with real runner options and cost limi
   const pack = JSON.parse(extractCodeBlocks(skillBody, 'json')[0]);
   mkdirSync(join(work, '.modulator'));
   writeFileSync(join(work, '.modulator/pack.json'), JSON.stringify(pack));
-  const vars = { WORK: work, CANDIDATE_DIGEST: computePackDigest(pack), EVENTS: 'events.jsonl', RULE_ID: 'sample-rule', MODEL: 'provider/model',
+  const vars = { WORK: work, CANDIDATE_DIGEST: computePackDigest(pack), EVENTS: 'events.jsonl', RULE_ID: pack.rules[0].id, MODEL: 'provider/model',
     CAP: '2.00', TASKS: 'tasks.json', MAX_CPP_RATIO: '1.05' };
   const [dryRun, screen] = exampleArgs('node scripts/screen-checkpoints.mjs', vars)
     .map(args => parseScreenArgs(args).options);
@@ -146,16 +148,51 @@ test('screening and paired examples parse with real runner options and cost limi
   assert.equal(screen.recordsPath, dryRun.recordsPath);
   assert.equal(screen.maxSpendUsd, 2);
   assert.ok(screen.ruleFile);
-  const [run, analyze] = exampleArgs('node scripts/ab.mjs', vars).map(args => parseAbArgs(args));
+  const abCommands = exampleArgs('node scripts/ab.mjs', vars);
+  assert.equal(abCommands.length, 2, 'SKILL.md should document both ab.mjs run and analyze examples');
+  const [run, analyze] = abCommands.map(args => parseAbArgs(args));
   assert.deepEqual(run.positionals, ['run']);
+  assert.equal(run.values['candidate-pack'], join(work, '.modulator/pack.json'));
+  assert.equal(run.values['candidate-digest'], vars.CANDIDATE_DIGEST);
+  assert.equal(run.values.arms, 'rule-disabled,rule-enabled');
+  assert.equal(run.values['disable-rule'], vars.RULE_ID);
+  assert.equal(run.values.interleave, true);
+  assert.equal(run.values.seed, '42');
   const options = validateRunOptions(run.values);
+  const taskRepo = join(work, 'task');
+  mkdirSync(taskRepo);
+  const { candidatePack } = preflightV2Runs({ opts: options, tasks: [{ repo: taskRepo, role: 'build' }] });
+  assert.equal(candidatePack.digest, vars.CANDIDATE_DIGEST);
+  assert.equal(options.engine, 'v2');
   assert.deepEqual(options.arms, ['rule-disabled', 'rule-enabled']);
   assert.deepEqual(options.disableRules, [vars.RULE_ID]);
   assert.equal(options.candidateDigest, vars.CANDIDATE_DIGEST);
   assert.equal(options.candidatePack, join(work, '.modulator/pack.json'));
+  assert.equal(options.interleave, true);
+  assert.equal(options.seed, '42');
   assert.deepEqual(analyze.positionals, ['analyze', run.values.out]);
   assert.equal(analyze.values['candidate-rule'], vars.RULE_ID);
   assert.equal(analyze.values['max-cpp-ratio'], vars.MAX_CPP_RATIO);
+
+  // Bundled-rule variant (omitting both candidate flags) also parses cleanly,
+  // while pinning --candidate-digest without --candidate-pack fails closed.
+  const bundledArgs = abCommands[0].filter((token, idx, arr) => {
+    const prev = arr[idx - 1];
+    return token !== '--candidate-pack' && prev !== '--candidate-pack'
+      && token !== '--candidate-digest' && prev !== '--candidate-digest';
+  });
+  const bundledOpts = validateRunOptions(parseAbArgs(bundledArgs).values);
+  assert.equal(bundledOpts.engine, 'v2');
+  assert.equal(bundledOpts.candidatePack, null);
+  assert.equal(bundledOpts.candidateDigest, null);
+  assert.deepEqual(bundledOpts.arms, ['rule-disabled', 'rule-enabled']);
+
+  const digestOnlyArgs = abCommands[0].filter((token, idx, arr) =>
+    token !== '--candidate-pack' && arr[idx - 1] !== '--candidate-pack');
+  assert.throws(
+    () => validateRunOptions(parseAbArgs(digestOnlyArgs).values),
+    /--candidate-digest requires --candidate-pack/,
+  );
 });
 
 // node --test --test-name-pattern='trust examples' test/skill-rule-author.test.mjs
@@ -301,6 +338,13 @@ test('modulator-rule SKILL.md enforces Guarantees 1-2, anti-contamination checkl
     assert.ok(skillBody.includes(verdict), `SKILL.md must explain verdict ${verdict}`);
   }
   assert.match(lower, /cannot prove.*causal|causal effect/);
+
+  // Stage 3 paired A/B safety invariants: operator authorization before paid runs,
+  // candidate staged outside $REPO/.modulator/pack.json, and trusted package root invocation.
+  const pairedSection = skillBody.slice(skillBody.indexOf('### Paired full runs on fresh tasks'));
+  assert.match(pairedSection, /operator authorization/i);
+  assert.match(pairedSection, /outside `\$REPO\/\.modulator\/pack\.json`/);
+  assert.match(pairedSection, /trusted Pi Modulator package root/);
 });
 
 test('Pi DefaultResourceLoader discovers modulator-rule cleanly alongside the other bundled skills', async () => {
