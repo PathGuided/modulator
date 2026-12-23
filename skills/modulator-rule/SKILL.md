@@ -180,20 +180,20 @@ A proposed command cannot prove a test passed. Execution-dependent detectors nee
 
 Use randomized pairs on fresh tasks held out from mining and screening. Hold all other rules, models, tools and budgets fixed. Agree on a maximum cost-per-pass ratio (`MAX_CPP_RATIO`) in advance. Include failed attempts in spend.
 
-Set `CANDIDATE_DIGEST` to the exact digest reviewed with the operator. The A/B runner stages that pack in each isolated task and records a run-local approval. Check the pack digest in both arms and confirm only the enabled arm activates the rule. Stop on a conflict or missing evidence. Use a fresh output directory for each candidate.
+Get explicit operator authorization for the provider, data sent, spend limit and exact reviewed `CANDIDATE_DIGEST` before starting paid A/B runs. Keep the candidate staged outside `$REPO/.modulator/pack.json` (at `$WORK/.modulator/pack.json`) and invoke `node scripts/ab.mjs` from the trusted Pi Modulator package root.
 
-For team results use `analyzePairedRuns({ runs, candidateRuleId: ruleId, config: { maxCppRatio } })` from `./src/eval/index.mjs`. Supply per-assignment `task_id`, `repeat`, `arm` (`enabled` or `disabled`), `active_rule_ids`, `pass`, `spend_usd` and any failures. Save the analysis as `$WORK/paired.json`.
-
-For a bundled rule, omit both candidate flags. Review task scripts and enforce the authorized budget externally. Use `blind-export` and `blind-import` before analysis for blind grading.
+`scripts/ab.mjs run` validates `--candidate-pack` against `--candidate-digest`, stages that pack in each isolated task copy with a run-local approval, and checks candidate rule provenance across arms so only `rule-enabled` activates `$RULE_ID`. Stop on a digest mismatch, conflict or missing evidence. Use a fresh `--out` directory for each candidate. Review task scripts and enforce the authorized budget externally. Use `blind-export` and `blind-import` before analysis for blind grading. For a bundled rule, omit both candidate flags.
 
 ```sh
 node scripts/ab.mjs run --tasks "$TASKS" --model "$MODEL" \
-  --candidate-pack "$WORK/.modulator/pack.json" --candidate-digest "$CANDIDATE_DIGEST" \
   --arms rule-disabled,rule-enabled --disable-rule "$RULE_ID" \
+  --candidate-pack "$WORK/.modulator/pack.json" --candidate-digest "$CANDIDATE_DIGEST" \
   --interleave --seed 42 --out "$WORK/ab"
 node scripts/ab.mjs analyze "$WORK/ab" --candidate-rule "$RULE_ID" \
   --max-cpp-ratio "$MAX_CPP_RATIO" --format json --out "$WORK/paired.json"
 ```
+
+When integrating results from a separate team runner instead of `scripts/ab.mjs analyze`, call `analyzePairedRuns({ runs, candidateRuleId: ruleId, config: { maxCppRatio } })` from `./src/eval/index.mjs`. Supply per-assignment `task_id`, `repeat`, `arm` (`enabled` or `disabled`), `active_rule_ids`, `pass`, `spend_usd` and any failures, and save the analysis as `$WORK/paired.json`.
 
 ### Decide
 
