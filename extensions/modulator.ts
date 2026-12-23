@@ -33,6 +33,7 @@ import {
 	reviewDiff,
 	runPiSubsessionReview,
 } from "../src/adapters/pi/spawn-review.mjs";
+import { piStudyOptions } from "../src/adapters/pi/study.mjs";
 import { createEngine } from "../src/core/index.mjs";
 import { createDefaultRegistry } from "../src/detectors/index.mjs";
 import { createModulatorSession } from "../src/engine.mjs";
@@ -737,8 +738,10 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 			// that activation while retaining the Pi session ID for export.
 			const activation = randomUUID();
 			const store = v2RecordStore;
+			const study = piStudyOptions({ stateDir, cwd: ctx.cwd });
 			v2Engine = createEngine({
 				...enginePackOptions(discovered, resolution),
+				...study?.engine,
 				registry: v2Registry,
 				capabilities: v2Adapter.getCapabilities(),
 				recordSink: store && {
@@ -754,6 +757,7 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 			});
 
 			v2Controller = createPiHookController({
+				...study?.hooks,
 				adapter: v2Adapter,
 				engine: v2Engine,
 				cwd: ctx.cwd,
@@ -774,6 +778,7 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 				},
 				ctx,
 			);
+			study?.activated();
 		};
 
 		const initializeV2 = async (ctx: ExtensionContext, settings: { explicitMode: V2Mode | null }) => {

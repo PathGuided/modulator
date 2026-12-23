@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
@@ -66,10 +66,17 @@ async function runInProcessPi({
   prompt,
   responses,
   env = {},
+  queue,
 }) {
   const { outer, dir } = makeWorkspace();
   const agentDir = mkdtempSync(join(tmpdir(), 'pi-mod-int-agent-'));
+  const studyLog = join(agentDir, 'ab-build.jsonl');
+  const schedule = join(agentDir, 'schedule.json');
+  if (queue) writeFileSync(schedule, JSON.stringify({ queue }));
   const envPatch = {
+    PI_MODULATOR_YOKED_SCHEDULE: queue ? schedule : '',
+    PI_MODULATOR_STATE_DIR: agentDir,
+    PI_MODULATOR_RECORDS_DIR: join(agentDir, 'records'),
     MODULATOR_SHADOW: '',
     PI_MODULATOR_PROFILE: 'deepseek-official-v2',
     PI_MODULATOR_ROLE: 'ambient',
@@ -147,6 +154,7 @@ async function runInProcessPi({
       cwd: dir,
       agentDir,
       contexts,
+      observations: existsSync(studyLog) ? readFileSync(studyLog, 'utf8').trim().split('\n').map(JSON.parse) : [],
       events,
       toolResults,
       metrics: metricsFromEvents(events),
@@ -383,4 +391,49 @@ test('Pi integration: the harness tool selection survives activation of review c
   });
   assert.ok(result.activeTools.includes('modulator_complete_review'));
   for (const name of ['grep', 'find', 'ls']) assert.ok(!result.activeTools.includes(name));
+});
+
+// node --test --test-name-pattern='Pi integration: study' test/pi-integration.test.mjs
+test('Pi integration: study replays exact trigger text after the current and previous match clear', async () => {
+  const read = path => () => piAi.fauxAssistantMessage(
+    [piAi.fauxToolCall('read', { path })], { stopReason: 'toolUse' });
+  const responses = [read('missing.mjs'), read('README.md'), read('README.md'), () => piAi.fauxAssistantMessage('Done')];
+  const run = (arm, queue) => runInProcessPi({
+    responses, prompt: 'Read files.', queue,
+    env: {
+      PI_MODULATOR_ENGINE: 'v2', PI_MODULATOR_PROFILE: '', PI_MODULATOR_ROLE: 'build',
+      PI_MODULATOR_NO_REVIEW: '1', PI_MODULATOR_AB_STAGE: 'build', PI_MODULATOR_TIMING_ARM: arm,
+    },
+  });
+  const trigger = await run('t2-trigger');
+  const msg = trigger.observations.find(row => row.rule_id === 'missing-path');
+  assert.equal(msg?.status, 'delivered');
+  assert.equal(msg.text, 'That path does not exist.');
+  assert.deepEqual(trigger.toolResults[0].appendedTexts, [msg.text]);
+  const replay = await run('t4-yoked-reminder', [{ ...msg, due_turn: msg.source_turn }]);
+  assert.deepEqual(replay.toolResults.map(r => r.appendedTexts), [[], [], [msg.text]]);
+  assert.equal(replay.observations.find(row => row.rule_id === 'missing-path').source_turn, 3);
+  const live = await run('t2-live-facts');
+  assert.match(live.toolResults[0].appendedTexts[0], /Nearby entries/);
+  const passive = await run('t0-none');
+  assert.deepEqual(passive.toolResults.map(r => r.appendedTexts), [[], [], []]);
+  assert.deepEqual(trigger.activeTools, passive.activeTools);
+});
+
+test('Pi integration: study silences only the chosen rule', async () => {
+  const result = await runInProcessPi({
+    prompt: 'Update a file.',
+    env: {
+      PI_MODULATOR_ENGINE: 'v2', PI_MODULATOR_PROFILE: '', PI_MODULATOR_ROLE: 'build',
+      PI_MODULATOR_NO_REVIEW: '1', PI_MODULATOR_AB_STAGE: 'build', PI_MODULATOR_SILENT_RULES: 'use-edit-tools',
+    },
+    responses: [
+      () => piAi.fauxAssistantMessage([piAi.fauxToolCall('bash', { command: "cat > src/tmp.mjs <<'EOF'\nexport const x = 1;\nEOF" })], { stopReason: 'toolUse' }),
+      () => piAi.fauxAssistantMessage([piAi.fauxToolCall('read', { path: 'missing.mjs' })], { stopReason: 'toolUse' }),
+      () => piAi.fauxAssistantMessage('Done'),
+      () => piAi.fauxAssistantMessage('Done'),
+    ],
+  });
+  assert.deepEqual(result.toolResults[0].appendedTexts, []);
+  assert.match(result.toolResults[1].appendedTexts[0], /Nearby entries/);
 });

@@ -1,16 +1,18 @@
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { chmodSync, existsSync, mkdtempSync, mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdtempSync, mkdirSync, readFileSync, rmSync, symlinkSync, unlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import {
+  analyzeAbResults,
   buildArmPiInvocation,
   buildRepairPrompt,
   buildReviewPrompt,
   buildRunSchedule,
   buildSummaryData,
+  buildYokedSchedule,
   captureCandidatePatch,
   classifyExitReason,
   collectResults,
@@ -18,14 +20,24 @@ import {
   createSeededRng,
   DEFAULT_PARITY_TOOLS,
   detectInfraError,
+  evaluateFailClosedBlindGrade,
+  exportBlindBundle,
   extractReviewFindingsForRepair,
   gradeRun,
   hasActionableProductionFinding,
+  importBlindGrades,
   mergePhaseMetrics,
+  normalizeArmName,
   normalizeToolsOption,
   parseAbArgs,
   readCheckReport,
+  renderAbAnalysisReport,
+  resolveYokedTurnSchedule,
+  sanitizeCandidatePatchForBlind,
+  stageUpfrontAgentsMd,
+  stageRepoDisabledRules,
   summarizeResults,
+  UPFRONT_GUIDANCE_MARKER,
   validateRunOptions,
 } from '../scripts/ab.mjs';
 import {
@@ -35,6 +47,7 @@ import {
   metricsFromJsonl,
   splitActedAndArtifacts,
 } from '../src/run-metrics.mjs';
+import { SCHEMA_VERSIONS } from '../src/contracts/index.mjs';
 
 const AB_SCRIPT = fileURLToPath(new URL('../scripts/ab.mjs', import.meta.url));
 
@@ -1359,4 +1372,1099 @@ test('ab.mjs: zero-exit API failures stop later stages and preserve the responsi
     assert.equal(result.pass, false);
     assert.equal(result.phases.repair.skipped, true);
   }
+});
+
+// ============================================================================
+// Wave 3A: Pi Modulator v2 Engine, Step 4/5 Arms, Blind Export/Import, Analyze
+// ============================================================================
+
+function makeValidV2Record({
+  sessionId = 'sess-1',
+  recordId = 'rec-1',
+  ruleId = 'use-edit-tools',
+  packId = 'pathguided-universal',
+  packLayer = 'universal',
+  packVersion = '2.0.0',
+  mode = 'active',
+  turn = 3,
+  seq = 1,
+  decisionStatus = 'selected',
+  suppressionReason = null,
+  deliveryStatus = 'delivered',
+  promptPosition = 'tool_result',
+  injectedBytes = 90,
+  responseStatus = 'within_window',
+  spendUsd = 0.01,
+} = {}) {
+  return {
+    schema_version: SCHEMA_VERSIONS.RECORD,
+    record_id: recordId,
+    session_id: sessionId,
+    phase: 'build-1',
+    role: 'build',
+    mode,
+    opportunity: {
+      event_type: 'tool_result',
+      turn,
+      seq,
+      call_id: `call-${seq}`,
+      model: 'deepseek/deepseek-flash',
+      normalized_model: 'deepseek-flash',
+      rule_id: ruleId,
+      pack_id: packId,
+      pack_layer: packLayer,
+      pack_version: packVersion,
+      pack_digest: 'sha256:' + 'a'.repeat(64),
+      engine_version: '2.0.0',
+      action_type: 'tell',
+      obligation_armed: false,
+      obligation_id: null,
+    },
+    decision: {
+      status: decisionStatus,
+      suppression_reason: suppressionReason,
+      superseded_by_rule_id: null,
+      budget_slot_consumer_rule_id: null,
+      combined_with_rule_ids: [],
+    },
+    delivery: {
+      status: deliveryStatus,
+      prompt_position: promptPosition,
+      proposed_bytes: injectedBytes,
+      injected_bytes: deliveryStatus === 'delivered' ? injectedBytes : 0,
+      failure_reason: null,
+      stored_artifact_path: null,
+      input_rewrite: null,
+    },
+    response: {
+      status: responseStatus,
+      turns_after_delivery: responseStatus === 'within_window' ? 1 : null,
+      cleared_finish_gate: false,
+      detail: null,
+    },
+    cost: {
+      direct: {
+        injected_bytes: deliveryStatus === 'delivered' ? injectedBytes : 0,
+        input_tokens: 100,
+        output_tokens: 20,
+        cache_read_tokens: 50,
+        cache_write_tokens: 0,
+        elapsed_ms: 150,
+        spend_usd: 0.0005,
+      },
+      total: {
+        input_tokens: 1000,
+        output_tokens: 200,
+        cache_read_tokens: 500,
+        cache_write_tokens: 50,
+        elapsed_ms: 5000,
+        spend_usd: spendUsd,
+        review_sessions: 0,
+        retry_count: 0,
+      },
+    },
+    trace: {
+      replayable: true,
+      redacted: false,
+      incomplete: false,
+      incomplete_reasons: [],
+      timestamp: '2026-12-23T00:00:00.000Z',
+    },
+  };
+}
+
+test('ab.mjs v2: CLI parsing, engine auto-inference, arm aliases, and conflict validation', t => {
+  const root = mkdtempSync(join(tmpdir(), 'pi-ab-v2-opts-'));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const guidanceFile = join(root, 'upfront.md');
+  writeFileSync(guidanceFile, '# Fixed Guidance\n- Use native edit tools.\n');
+
+  // 1. Default invocation with no v2 flags stays on v1 for 100% backward compatibility
+  const v1Default = validateRunOptions(parseAbArgs([
+    'run', '--tasks', 't.json', '--model', 'deepseek/deepseek-flash',
+  ]).values);
+  assert.equal(v1Default.engine, 'v1');
+  assert.deepEqual(v1Default.arms, ['vanilla', 'profiled']);
+  assert.equal(v1Default.profile, 'deepseek-official-v2');
+
+  // 2. Auto-infers v2 from v2 arms and normalizes canonical protocol aliases
+  const productOpts = validateRunOptions(parseAbArgs([
+    'run', '--tasks', 't.json', '--model', 'deepseek/deepseek-flash',
+    '--arms', 'p0-stock,p1-rules-only,p2-default-product,p3-frontier-ref',
+    '--frontier-model', 'anthropic/claude-opus-4-6',
+    '--stack', 'typescript-node,elixir',
+  ]).values);
+  assert.equal(productOpts.engine, 'v2');
+  assert.deepEqual(productOpts.arms, ['p0-stock', 'p1-rules-only', 'p2-default-pack', 'p3-frontier']);
+  assert.equal(productOpts.frontierModel, 'anthropic/claude-opus-4-6');
+  assert.deepEqual(productOpts.stacks, ['typescript-node', 'elixir']);
+  assert.equal(productOpts.profile, null);
+
+  // 3. Auto-infers v2 from --upfront-guidance / --yoked-seed and defaults to 5 Timing arms
+  const timingOpts = validateRunOptions(parseAbArgs([
+    'run', '--tasks', 't.json', '--model', 'deepseek/deepseek-flash',
+    '--upfront-guidance', guidanceFile,
+    '--yoked-seed', '42',
+  ]).values);
+  assert.equal(timingOpts.engine, 'v2');
+  assert.deepEqual(timingOpts.arms, ['t0-none', 't1-upfront', 't2-trigger', 't3-upfront-trigger', 't4-yoked-reminder']);
+  assert.equal(timingOpts.yokedSeed, 42);
+  assert.equal(timingOpts.upfrontGuidance, guidanceFile);
+  assert.equal(normalizeArmName('T3-upfront-plus-trigger'), 't3-upfront-trigger');
+
+  // 4. Auto-infers v2 from --disable-rule / --silent-rule for Step 4 single-rule A/B
+  const singleRuleOpts = validateRunOptions(parseAbArgs([
+    'run', '--tasks', 't.json', '--model', 'deepseek/deepseek-flash',
+    '--disable-rule', 'use-edit-tools',
+    '--silent-rule', 'use-edit-tools',
+    '--no-review',
+  ]).values);
+  assert.equal(singleRuleOpts.engine, 'v2');
+  assert.deepEqual(singleRuleOpts.arms, ['rule-disabled', 'rule-silent', 'rule-enabled']);
+  assert.deepEqual(singleRuleOpts.disableRules, ['use-edit-tools']);
+  assert.deepEqual(singleRuleOpts.silentRules, ['use-edit-tools']);
+  assert.equal(singleRuleOpts.noReview, true);
+
+  // 5. Conflict and missing-prerequisite checks fail closed
+  const req = { tasks: 't.json', model: 'deepseek/deepseek-flash' };
+  assert.throws(() => validateRunOptions({ ...req, engine: 'v3' }), /Invalid --engine/);
+  assert.throws(() => validateRunOptions({ ...req, engine: 'v1', arms: 'p0-stock,p2-default-pack' }), /cannot be used with --engine v1/);
+  assert.throws(() => validateRunOptions({ ...req, engine: 'v1', stack: 'typescript-node' }), /require --engine v2/);
+  assert.throws(() => validateRunOptions({ ...req, engine: 'v2', profile: 'deepseek-official-v2' }), /--profile is only supported with --engine v1/);
+  assert.throws(() => validateRunOptions({ ...req, engine: 'v2', arms: 'profiled' }), /require --engine v1/);
+  assert.throws(() => validateRunOptions({ ...req, arms: 'p0-stock,p3-frontier' }), /requires --frontier-model/);
+  assert.throws(() => validateRunOptions({ ...req, arms: 'rule-enabled,rule-disabled' }), /requires --disable-rule/);
+  assert.throws(() => validateRunOptions({ ...req, 'yoked-seed': 'not-an-int' }), /Invalid --yoked-seed/);
+  assert.throws(() => validateRunOptions({ ...req, 'upfront-guidance': join(root, 'missing.md') }), /does not exist/);
+});
+
+test('ab.mjs v2: buildArmPiInvocation emits exact v2 CLI flags & env across Timing, Product-vs-Frontier, and Single-Rule arms', () => {
+  // Product vs Frontier
+  const p0 = buildArmPiInvocation({ arm: 'p0-stock', model: 'deepseek/deepseek-flash', prompt: 'Do work' });
+  assert.ok(!p0.args.includes('-e'));
+  assert.ok(!p0.args.includes('--modulator-engine'));
+  assert.equal(p0.args[p0.args.indexOf('--model') + 1], 'deepseek/deepseek-flash');
+  assert.equal(p0.args[p0.args.indexOf('--tools') + 1], DEFAULT_PARITY_TOOLS);
+
+  const p1 = buildArmPiInvocation({
+    arm: 'p1-rules-only',
+    model: 'deepseek/deepseek-flash',
+    stacks: ['typescript-node'],
+    prompt: 'Do work',
+    extensionPath: '/ext/modulator.ts',
+  });
+  assert.ok(p1.args.includes('--modulator-engine'));
+  assert.equal(p1.args[p1.args.indexOf('--modulator-engine') + 1], 'v2');
+  assert.equal(p1.args[p1.args.indexOf('--modulator-mode') + 1], 'active');
+  assert.equal(p1.args[p1.args.indexOf('--modulator-stack') + 1], 'typescript-node');
+  assert.ok(p1.args.includes('--modulator-no-review'), 'p1-rules-only must always pass --modulator-no-review');
+  assert.equal(p1.env.PI_MODULATOR_PRESERVE_TOOLS, '1');
+
+  const p2 = buildArmPiInvocation({
+    arm: 'p2-default-pack',
+    model: 'deepseek/deepseek-flash',
+    stacks: ['typescript-node'],
+    prompt: 'Do work',
+    extensionPath: '/ext/modulator.ts',
+  });
+  assert.equal(p2.args[p2.args.indexOf('--modulator-engine') + 1], 'v2');
+  assert.equal(p2.args[p2.args.indexOf('--modulator-mode') + 1], 'active');
+  assert.ok(!p2.args.includes('--modulator-no-review'), 'p2-default-pack enables review unless --no-review is set');
+
+  const p3 = buildArmPiInvocation({
+    arm: 'p3-frontier',
+    model: 'deepseek/deepseek-flash',
+    frontierModel: 'anthropic/claude-opus-4-6',
+    prompt: 'Do work',
+  });
+  assert.ok(!p3.args.includes('-e'));
+  assert.equal(p3.args[p3.args.indexOf('--model') + 1], 'anthropic/claude-opus-4-6');
+  assert.equal(p3.model, 'anthropic/claude-opus-4-6');
+
+  // Timing arms: all enforce --modulator-no-review and matched --tools
+  for (const timingArm of ['t0-none', 't1-upfront', 't2-trigger', 't3-upfront-trigger', 't4-yoked-reminder']) {
+    const inv = buildArmPiInvocation({
+      arm: timingArm,
+      model: 'deepseek/deepseek-flash',
+      upfrontGuidancePath: '/tmp/upfront.md',
+      yokedSchedulePath: '/tmp/yoked.json',
+      yokedSeed: 99,
+      prompt: 'Do work',
+      extensionPath: '/ext/modulator.ts',
+    });
+    assert.ok(inv.args.includes('--modulator-no-review'), `${timingArm} must hold Review=OFF`);
+    assert.equal(inv.args[inv.args.indexOf('--tools') + 1], DEFAULT_PARITY_TOOLS);
+    assert.equal(inv.args[inv.args.indexOf('--modulator-mode') + 1], 'active');
+    assert.equal(inv.env.PI_MODULATOR_TIMING_ARM, timingArm);
+    if (timingArm === 't4-yoked-reminder') {
+      assert.equal(inv.env.PI_MODULATOR_YOKED_SCHEDULE, '/tmp/yoked.json');
+      assert.equal(inv.env.PI_MODULATOR_YOKED_SEED, '99');
+    }
+  }
+
+  // Step 4 single-rule arms
+  const rEn = buildArmPiInvocation({ arm: 'rule-enabled', model: 'm', disableRules: ['use-edit-tools'], prompt: 'p' });
+  const rDis = buildArmPiInvocation({ arm: 'rule-disabled', model: 'm', disableRules: ['use-edit-tools'], prompt: 'p' });
+  const rSil = buildArmPiInvocation({ arm: 'rule-silent', model: 'm', silentRules: ['use-edit-tools'], prompt: 'p' });
+  assert.equal(rEn.env.PI_MODULATOR_DISABLE_RULES, undefined);
+  assert.equal(rDis.env.PI_MODULATOR_DISABLE_RULES, 'use-edit-tools');
+  assert.equal(rSil.args[rSil.args.indexOf('--modulator-mode') + 1], 'active');
+  assert.equal(rSil.env.PI_MODULATOR_SILENT_RULES, 'use-edit-tools');
+});
+
+test('ab.mjs v2: deterministic yoking enforces T2-before-T4 order and Protocol Section 2 one-sided deferral', () => {
+  // 1. buildRunSchedule guarantees t2-trigger precedes t4-yoked-reminder in every block across seeds
+  const arms = ['t0-none', 't1-upfront', 't2-trigger', 't3-upfront-trigger', 't4-yoked-reminder'];
+  const tasks = [{ name: 'task-a' }, { name: 'task-b' }];
+  for (const seed of ['s1', 's2', 's3', 's4', 's5']) {
+    const sched = buildRunSchedule({ tasks, arms, repeats: 3, interleave: true, seed });
+    const byBlock = new Map();
+    for (const entry of sched) {
+      if (!byBlock.has(entry.pairId)) byBlock.set(entry.pairId, []);
+      byBlock.get(entry.pairId).push(entry.arm);
+    }
+    for (const [pairId, blockArms] of byBlock.entries()) {
+      assert.ok(
+        blockArms.indexOf('t2-trigger') < blockArms.indexOf('t4-yoked-reminder'),
+        `Expected t2-trigger before t4-yoked-reminder in ${pairId} (seed=${seed}), got ${blockArms.join(',')}`,
+      );
+    }
+  }
+
+  // 2. buildYokedSchedule is deterministic for the same seed and preserves exact T2 text/counts
+  const sourceMessages = [
+    { rule_id: 'use-edit-tools', text: 'Use native edit.', bytes: 16, source_turn: 5, source_seq: 1 },
+    { rule_id: 'batch-calls', text: 'Batch reads.', bytes: 12, source_turn: 5, source_seq: 2 },
+  ];
+  const y1 = buildYokedSchedule({ sourceMessages, task: 't1', repeat: 1, seed: 77 });
+  const y2 = buildYokedSchedule({ sourceMessages, task: 't1', repeat: 1, seed: 77 });
+  assert.deepEqual(y1, y2);
+  assert.equal(y1.total_scheduled, 2);
+  assert.equal(y1.total_scheduled_bytes, 28);
+  assert.equal(y1.empty_queue, false);
+
+  // 3. Protocol Section 2 example: message due on turn 5 with a T4 match on turn 5 waits until turn 7!
+  const resolved = resolveYokedTurnSchedule({
+    queue: y1.queue,
+    matchedTurnsByRule: {
+      'use-edit-tools': [5], // matched on turn 5 -> ineligible on turns 5 & 6 -> delivered on turn 7!
+      'batch-calls': [4],    // matched on turn 4 -> ineligible on turn 5 -> delivered on turn 6!
+    },
+    maxTurn: 10,
+    maxMessagesPerTurn: 2,
+    maxBytesPerTurn: 4096,
+  });
+  assert.equal(resolved.undelivered.length, 0);
+  const byRule = Object.fromEntries(resolved.deliveries.map(d => [d.rule_id, d]));
+  assert.equal(byRule['use-edit-tools'].delivered_turn, 7);
+  assert.equal(byRule['batch-calls'].delivered_turn, 6);
+});
+
+test('ab.mjs v2 E2E: Timing arms stage upfront AGENTS.md (excluded from patch) and generate deterministic yoked-schedule.json', t => {
+  const root = mkdtempSync(join(tmpdir(), 'pi-ab-timing-e2e-'));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+
+  const repo = join(root, 'starter');
+  mkdirSync(join(repo, 'src'), { recursive: true });
+  writeFileSync(join(repo, 'AGENTS.md'), '# Repo Rules\nKeep tests green.\n');
+  writeFileSync(join(repo, 'src/app.mjs'), 'export const val = 0;\n');
+
+  const upfrontPath = join(root, 'upfront-guidance.md');
+  writeFileSync(upfrontPath, '# Study Guidance\nPrefer native edit tools and batch reads.\n');
+
+  const observationsLog = join(root, 'obs.jsonl');
+  const fakePi = join(root, 'fake-pi-timing.mjs');
+  writeFileSync(
+    fakePi,
+    `#!/usr/bin/env node
+import { appendFileSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
+const args = process.argv.slice(2);
+const timingArm = process.env.PI_MODULATOR_TIMING_ARM || 'unknown';
+appendFileSync(process.env.PI_MODULATOR_STATE_DIR + '/ab-build.jsonl', '{"type":"activated"}\\n');
+const hasNoReview = args.includes('--modulator-no-review');
+const mode = args[args.indexOf('--modulator-mode') + 1];
+const tools = args[args.indexOf('--tools') + 1];
+const agentsText = existsSync('AGENTS.md') ? readFileSync('AGENTS.md', 'utf8') : '';
+const yokedPath = process.env.PI_MODULATOR_YOKED_SCHEDULE || null;
+const yokedSchedule = yokedPath && existsSync(yokedPath) ? JSON.parse(readFileSync(yokedPath, 'utf8')) : null;
+
+appendFileSync(${JSON.stringify(observationsLog)}, JSON.stringify({
+  arm: timingArm,
+  mode,
+  hasNoReview,
+  tools,
+  hasRepoAgents: agentsText.includes('Keep tests green.'),
+  hasStudyGuidance: agentsText.includes('Prefer native edit tools and batch reads.'),
+  yokedSeed: process.env.PI_MODULATOR_YOKED_SEED || null,
+  yokedScheduledCount: yokedSchedule ? yokedSchedule.total_scheduled : null,
+  yokedQueueRule: yokedSchedule?.queue?.[0]?.rule_id ?? null,
+}) + '\\n');
+
+writeFileSync('src/app.mjs', 'export const val = 1;\\n');
+// Emit a mid-session trigger message on t2-trigger so t4-yoked-reminder yokes against it
+if (timingArm === 't2-trigger') {
+  console.log(JSON.stringify({
+    type: 'message_end',
+    message: {
+      role: 'toolResult',
+      toolCallId: 'c1',
+      toolName: 'bash',
+      isError: false,
+      content: [
+        { type: 'text', text: 'ok' },
+        { type: 'text', text: 'Use native edit tools instead of shell commands.' },
+      ],
+      details: {
+        modulator: [{ ruleId: 'use-edit-tools', action: 'nudge' }],
+      },
+    },
+  }));
+}
+console.log(JSON.stringify({
+  type: 'message_end',
+  message: {
+    role: 'assistant',
+    content: [{ type: 'toolCall', id: 'e1', name: 'edit', arguments: { path: 'src/app.mjs' } }],
+    usage: { input: 200, output: 30, cacheRead: 100, cacheWrite: 0, cost: { total: 0.002 } },
+  },
+}));
+console.log(JSON.stringify({ type: 'turn_end' }));
+`,
+    { mode: 0o755 },
+  );
+
+  const tasksFile = join(root, 'tasks.json');
+  writeFileSync(tasksFile, JSON.stringify({
+    tasks: [{
+      name: 'timing-task',
+      role: 'build',
+      repo: './starter',
+      prompt: 'Set val = 1',
+      check: 'node -e "const s = require(\'fs\').readFileSync(\'src/app.mjs\', \'utf8\'); process.exit(s.includes(\'val = 1\') ? 0 : 1)"',
+    }],
+  }));
+
+  const outDir = join(root, 'out-timing');
+  execFileSync(process.execPath, [
+    AB_SCRIPT, 'run',
+    '--tasks', tasksFile,
+    '--model', 'deepseek/deepseek-flash',
+    '--upfront-guidance', upfrontPath,
+    '--yoked-seed', '42',
+    '--seed', 'timing-seed-9',
+    '--pi', fakePi,
+    '--out', outDir,
+  ], { encoding: 'utf8' });
+
+  const obs = readFileSync(observationsLog, 'utf8').trim().split('\n').map(l => JSON.parse(l));
+  assert.equal(obs.length, 5);
+  const byArm = Object.fromEntries(obs.map(o => [o.arm, o]));
+
+  // T2 ran before T4
+  assert.ok(obs.findIndex(o => o.arm === 't2-trigger') < obs.findIndex(o => o.arm === 't4-yoked-reminder'));
+
+  // All 5 arms have identical tools & review=OFF
+  for (const o of obs) {
+    assert.equal(o.hasNoReview, true);
+    assert.equal(o.tools, DEFAULT_PARITY_TOOLS);
+    assert.equal(o.hasRepoAgents, true, 'Repo AGENTS.md must be preserved');
+  }
+
+  // Upfront guidance staged ONLY on t1-upfront & t3-upfront-trigger, and NEVER leaks into candidate.patch!
+  assert.equal(byArm['t0-none'].hasStudyGuidance, false);
+  assert.equal(byArm['t1-upfront'].hasStudyGuidance, true);
+  assert.equal(byArm['t2-trigger'].hasStudyGuidance, false);
+  assert.equal(byArm['t3-upfront-trigger'].hasStudyGuidance, true);
+  assert.equal(byArm['t4-yoked-reminder'].hasStudyGuidance, false);
+
+  const t1Patch = readFileSync(join(outDir, 'timing-task', 't1-upfront-1', 'candidate.patch'), 'utf8');
+  assert.ok(t1Patch.includes('+export const val = 1;'));
+  assert.ok(!t1Patch.includes('AGENTS.md'), 'Staged upfront AGENTS.md must stay outside candidate.patch');
+  assert.ok(!t1Patch.includes(UPFRONT_GUIDANCE_MARKER));
+
+  // T4 yoked schedule received exact T2 message with deterministic seed 42
+  assert.equal(byArm['t4-yoked-reminder'].yokedSeed, '42');
+  assert.equal(byArm['t4-yoked-reminder'].yokedScheduledCount, 1);
+  assert.equal(byArm['t4-yoked-reminder'].yokedQueueRule, 'use-edit-tools');
+  const yokedFile = JSON.parse(readFileSync(join(outDir, 'timing-task', 't4-yoked-reminder-1', 'yoked-schedule.json'), 'utf8'));
+  assert.equal(yokedFile.seed, 42);
+  assert.equal(yokedFile.queue.length, 1);
+  assert.equal(yokedFile.queue[0].rule_id, 'use-edit-tools');
+  assert.equal(yokedFile.outcomes[0].status, 'undelivered');
+  const t1 = JSON.parse(readFileSync(join(outDir, 'timing-task', 't1-upfront-1', 'result.json')));
+  assert.equal(t1.pass, true);
+  assert.equal(t1.startInjectedBytes, t1.upfrontGuidanceBytes);
+  assert.equal(collectResults(outDir).find(r => r.arm === 't1-upfront').injectedBytes, t1.upfrontGuidanceBytes);
+});
+
+test('ab.mjs v2 E2E: Product-vs-Frontier (--frontier-model, p1-rules-only --modulator-no-review) & Step 4 single-rule staging', t => {
+  const root = mkdtempSync(join(tmpdir(), 'pi-ab-pvf-e2e-'));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+
+  const repo = join(root, 'starter');
+  mkdirSync(join(repo, 'src'), { recursive: true });
+  writeFileSync(join(repo, 'src/app.mjs'), 'export const x = 0;\n');
+
+  const logFile = join(root, 'calls.jsonl');
+  const fakePi = join(root, 'fake-pi-pvf.mjs');
+  writeFileSync(
+    fakePi,
+    `#!/usr/bin/env node
+import { appendFileSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
+const args = process.argv.slice(2);
+const model = args[args.indexOf('--model') + 1];
+const hasExt = args.includes('-e');
+const noReview = args.includes('--modulator-no-review');
+if (hasExt) {
+  const receipt = process.env.PI_MODULATOR_STATE_DIR + '/ab-build.jsonl';
+  appendFileSync(receipt, '{"type":"activated"}\\n');
+  if (!noReview) {
+    const row = JSON.stringify({ type: 'review', reviewer_session_id: 'review1', verdict: 'needs-fix', usage: { spend_usd: 0.1, input_tokens: 27 } });
+    appendFileSync(receipt, row + '\\n' + row + '\\n');
+  }
+}
+const mode = args.includes('--modulator-mode') ? args[args.indexOf('--modulator-mode') + 1] : null;
+const stack = args.includes('--modulator-stack') ? args[args.indexOf('--modulator-stack') + 1] : null;
+const repoConfig = existsSync('.modulator/config.json') ? JSON.parse(readFileSync('.modulator/config.json', 'utf8')) : null;
+appendFileSync(${JSON.stringify(logFile)}, JSON.stringify({
+  model, hasExt, noReview, mode, stack,
+  disableEnv: process.env.PI_MODULATOR_DISABLE_RULES || null,
+  silentEnv: process.env.PI_MODULATOR_SILENT_RULES || null,
+  repoDisabledRules: repoConfig?.disabled_rules ?? null,
+}) + '\\n');
+writeFileSync('src/app.mjs', 'export const x = 1;\\n');
+console.log(JSON.stringify({
+  type: 'message_end',
+  message: {
+    role: 'assistant',
+    content: [{ type: 'toolCall', id: 'e1', name: 'edit', arguments: { path: 'src/app.mjs' } }],
+    usage: { input: 100, output: 20, cacheRead: 40, cacheWrite: 0, cost: { total: model.includes('opus') ? 0.05 : 0.005 } },
+  },
+}));
+console.log(JSON.stringify({ type: 'turn_end' }));
+`,
+    { mode: 0o755 },
+  );
+
+  const tasksFile = join(root, 'tasks.json');
+  writeFileSync(tasksFile, JSON.stringify({
+    tasks: [{
+      name: 'pvf-task',
+      role: 'build',
+      repo: './starter',
+      prompt: 'Set x = 1',
+      check: 'node -e "process.exit(require(\'fs\').readFileSync(\'src/app.mjs\', \'utf8\').includes(\'x = 1\') ? 0 : 1)"',
+    }],
+  }));
+
+  // 1. Product vs Frontier 4-arm run
+  const outPvf = join(root, 'out-pvf');
+  execFileSync(process.execPath, [
+    AB_SCRIPT, 'run',
+    '--tasks', tasksFile,
+    '--model', 'deepseek/deepseek-flash',
+    '--frontier-model', 'anthropic/claude-opus-4-6',
+    '--stack', 'typescript-node',
+    '--pi', fakePi,
+    '--out', outPvf,
+  ], { encoding: 'utf8' });
+
+  const pvfCalls = readFileSync(logFile, 'utf8').trim().split('\n').map(l => JSON.parse(l));
+  assert.equal(pvfCalls.length, 4);
+  // Order: p0-stock, p1-rules-only, p2-default-pack, p3-frontier
+  assert.equal(pvfCalls[0].hasExt, false);
+  assert.equal(pvfCalls[0].model, 'deepseek/deepseek-flash');
+  assert.equal(pvfCalls[1].hasExt, true);
+  assert.equal(pvfCalls[1].noReview, true);
+  assert.equal(pvfCalls[1].stack, 'typescript-node');
+  assert.equal(pvfCalls[2].hasExt, true);
+  assert.equal(pvfCalls[2].noReview, false);
+  assert.equal(pvfCalls[2].stack, 'typescript-node');
+  assert.equal(pvfCalls[3].hasExt, false);
+  assert.equal(pvfCalls[3].model, 'anthropic/claude-opus-4-6');
+
+  const p3Res = JSON.parse(readFileSync(join(outPvf, 'pvf-task', 'p3-frontier-1', 'result.json'), 'utf8'));
+  assert.equal(p3Res.model, 'anthropic/claude-opus-4-6');
+  assert.equal(p3Res.engine, 'v2');
+  const p1Res = JSON.parse(readFileSync(join(outPvf, 'pvf-task', 'p1-rules-only-1', 'result.json'), 'utf8'));
+  assert.equal(p1Res.noReview, true);
+  const p2Res = JSON.parse(readFileSync(join(outPvf, 'pvf-task', 'p2-default-pack-1', 'result.json')));
+  assert.equal(p2Res.costUsd, 0.105);
+  assert.equal(p2Res.inputTokens, 127);
+  assert.equal(p1Res.costUsd, 0.005);
+
+  // 2. Step 4 single-rule A/B run: rule-disabled stages .modulator/config.json without leaking into candidate.patch
+  writeFileSync(logFile, '');
+  const outRule = join(root, 'out-rule');
+  execFileSync(process.execPath, [
+    AB_SCRIPT, 'run',
+    '--tasks', tasksFile,
+    '--model', 'deepseek/deepseek-flash',
+    '--disable-rule', 'use-edit-tools',
+    '--silent-rule', 'use-edit-tools',
+    '--pi', fakePi,
+    '--out', outRule,
+  ], { encoding: 'utf8' });
+
+  const ruleCalls = readFileSync(logFile, 'utf8').trim().split('\n').map(l => JSON.parse(l));
+  assert.equal(ruleCalls.length, 3); // rule-disabled, rule-silent, rule-enabled
+  assert.deepEqual(ruleCalls[0].repoDisabledRules, ['use-edit-tools']);
+  assert.equal(ruleCalls[0].disableEnv, 'use-edit-tools');
+  assert.equal(ruleCalls[1].mode, 'active');
+  assert.equal(ruleCalls[1].silentEnv, 'use-edit-tools');
+  assert.equal(ruleCalls[1].repoDisabledRules, null);
+  assert.equal(ruleCalls[2].mode, 'active');
+  assert.equal(ruleCalls[2].repoDisabledRules, null);
+
+  const disPatch = readFileSync(join(outRule, 'pvf-task', 'rule-disabled-1', 'candidate.patch'), 'utf8');
+  assert.ok(!disPatch.includes('.modulator/config.json'), 'Staged .modulator/config.json must not leak into candidate.patch');
+  const enRes = JSON.parse(readFileSync(join(outRule, 'pvf-task', 'rule-enabled-1', 'result.json'), 'utf8'));
+  const disRes = JSON.parse(readFileSync(join(outRule, 'pvf-task', 'rule-disabled-1', 'result.json'), 'utf8'));
+  assert.equal(enRes.otherRulesSignature, disRes.otherRulesSignature);
+  assert.ok(enRes.activeRuleIds.includes('use-edit-tools'));
+  assert.ok(!disRes.activeRuleIds.includes('use-edit-tools'));
+  const silent = JSON.parse(readFileSync(join(outRule, 'pvf-task', 'rule-silent-1', 'result.json')));
+  assert.deepEqual(silent.activeRuleIds, disRes.activeRuleIds);
+  rmSync(join(outRule, 'pvf-task', 'rule-disabled-1', 'result.json'));
+  const pair = analyzeAbResults(outRule, { resamples: 200 }).primary_comparison;
+  assert.equal(pair.arm_a, 'rule-enabled');
+  assert.equal(pair.arm_b, 'rule-silent');
+  assert.equal(pair.candidate_rule_id, 'use-edit-tools');
+  assert.equal(pair.integrity.ok, true);
+});
+
+// node --test --test-name-pattern='study staging|blind export protects|blind grade evidence' test/ab.test.mjs
+test('study staging refuses links and preserves malformed repository config', t => {
+  const root = mkdtempSync(join(tmpdir(), 'ab-staging-'));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const target = join(root, 'original');
+  writeFileSync(target, 'original');
+  symlinkSync(target, join(root, 'AGENTS.md'));
+  assert.throws(() => stageUpfrontAgentsMd(root, 'extra'), /linked/);
+  const dir = join(root, '.modulator');
+  symlinkSync(root, dir);
+  assert.throws(() => stageRepoDisabledRules(root, ['batch-calls']), /linked/);
+  unlinkSync(dir);
+  mkdirSync(dir);
+  const config = join(dir, 'config.json');
+  symlinkSync(target, config);
+  assert.throws(() => stageRepoDisabledRules(root, ['batch-calls']), /linked/);
+  assert.equal(readFileSync(target, 'utf8'), 'original');
+  rmSync(config);
+  writeFileSync(config, 'invalid');
+  assert.throws(() => stageRepoDisabledRules(root, ['batch-calls']), SyntaxError);
+  assert.equal(readFileSync(config, 'utf8'), 'invalid');
+});
+
+test('blind export protects existing files and rejects identity leaks and map aliases', t => {
+  const root = mkdtempSync(join(tmpdir(), 'ab-export-'));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const out = join(root, 'out');
+  const run = join(out, 'build', 'p0-stock-1');
+  mkdirSync(run, { recursive: true });
+  writeFileSync(join(run, 'result.json'), JSON.stringify({ arm: 'p0-stock', task: 'build', repeat: 1 }));
+  const patch = join(run, 'candidate.patch');
+  writeFileSync(patch, 'diff --git a/file b/file\n+p0-stock\n');
+  const blind = join(root, 'blind');
+  mkdirSync(blind);
+  const alias = join(root, 'alias');
+  symlinkSync(blind, alias);
+  assert.throws(() => exportBlindBundle(out, blind, { mapPath: join(alias, '..private', 'map.json') }), /inside/);
+  assert.throws(() => exportBlindBundle(out, run), /inside/);
+  assert.throws(() => exportBlindBundle(out, blind), /Identity leak/);
+  assert.equal(existsSync(join(blind, 'submissions')), false);
+  writeFileSync(patch, 'diff --git a/file b/file\n+ordinary change\n');
+  assert.throws(() => exportBlindBundle(out, blind), /expected_check_ids/);
+  writeFileSync(join(run, 'result.json'), JSON.stringify({
+    arm: 'p0-stock', task: 'build', role: 'review', repeat: 1, expectedCheckIds: ['check'],
+  }));
+  writeFileSync(join(run, 'events.jsonl'), JSON.stringify({
+    type: 'message_end', message: { role: 'assistant', content: JSON.stringify({
+      verdict: 'needs-fix', findings: [{ summary: 'Observed on p0-stock' }],
+    }) },
+  }));
+  assert.throws(() => exportBlindBundle(out, blind), /Identity leak/);
+  const keep = join(blind, 'keep');
+  writeFileSync(keep, 'keep');
+  assert.throws(() => exportBlindBundle(out, blind), /empty directory/);
+  assert.equal(readFileSync(keep, 'utf8'), 'keep');
+});
+
+test('blind grade evidence must include a report matching the sealed checks and explicit success', () => {
+  const status = {
+    expectedCheckIds: ['frozen'], workflowComplete: true, withinBudget: true,
+    unrecoveredInfraError: false, mappedValidSubmission: true,
+  };
+  const good = {
+    valid_submission: true, grader_exit_code: 0,
+    report: { passed: 1, total: 1, checks: [{ id: 'frozen', ok: true }] },
+  };
+  assert.equal(evaluateFailClosedBlindGrade(good, status).pass, true);
+  for (const change of [{ pass: true, report: undefined }, { grader_exit_code: undefined }, { valid_submission: undefined }]) {
+    assert.equal(evaluateFailClosedBlindGrade({ ...good, ...change }, status).pass, false);
+  }
+  for (const change of [{ expectedCheckIds: null }, { expectedCheckIds: ['unrelated'] }, { withinBudget: undefined },
+    { unrecoveredInfraError: undefined }, { workflowComplete: false }, { mappedValidSubmission: undefined }]) {
+    assert.equal(evaluateFailClosedBlindGrade(good, { ...status, ...change }).pass, false);
+  }
+});
+
+test('ab.mjs v2: blind-export strips arm labels/flags with zero leakage and blind-import unblinds fail-closed', t => {
+  const root = mkdtempSync(join(tmpdir(), 'pi-ab-blind-'));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+
+  const outDir = join(root, 'out');
+  const runs = [
+    {
+      task: 'task-01', arm: 'p0-stock', repeat: 1, model: 'deepseek/deepseek-flash',
+      patch: [
+        '# arm=p0-stock --modulator-engine v2',
+        'diff --git a/src/a.mjs b/src/a.mjs',
+        '--- a/src/a.mjs',
+        '+++ b/src/a.mjs',
+        '@@ -1 +1 @@',
+        '-export const a = 0;',
+        '+export const a = 1;',
+        '',
+      ].join('\n'),
+      timedOut: false,
+    },
+    {
+      task: 'task-01', arm: 'p2-default-pack', repeat: 1, model: 'deepseek/deepseek-flash',
+      patch: [
+        'diff --git a/.modulator/config.json b/.modulator/config.json',
+        'new file mode 100644',
+        '--- /dev/null',
+        '+++ b/.modulator/config.json',
+        '@@ -0,0 +1 @@',
+        '+{"disabled_rules":[]}',
+        'diff --git a/src/a.mjs b/src/a.mjs',
+        '--- a/src/a.mjs',
+        '+++ b/src/a.mjs',
+        '@@ -1 +1 @@',
+        '-export const a = 0;',
+        '+export const a = 2;',
+        '',
+      ].join('\n'),
+      timedOut: false,
+    },
+    {
+      task: 'task-01', arm: 'p3-frontier', repeat: 1, model: 'anthropic/claude-opus-4-6',
+      patch: 'diff --git a/src/a.mjs b/src/a.mjs\n--- a/src/a.mjs\n+++ b/src/a.mjs\n@@ -1 +1 @@\n-export const a = 0;\n+export const a = 3;\n',
+      timedOut: true, // Timed out run MUST fail closed even if blind grader passes its patch!
+    },
+  ];
+
+  for (const r of runs) {
+    const runDir = join(outDir, r.task, `${r.arm}-${r.repeat}`);
+    mkdirSync(runDir, { recursive: true });
+    writeFileSync(join(runDir, 'candidate.patch'), r.patch, 'utf8');
+    writeFileSync(join(runDir, 'result.json'), JSON.stringify({
+      task: r.task,
+      role: 'build',
+      arm: r.arm,
+      engine: 'v2',
+      repeat: r.repeat,
+      model: r.model,
+      pass: false,
+      expectedCheckIds: ['c1', 'c2'],
+      timedOut: r.timedOut,
+      exitReason: r.timedOut ? 'timeout' : 'completed',
+      infraError: false,
+      wallMs: 10_000,
+      turns: 5,
+      costUsd: 0.02,
+    }, null, 2));
+  }
+
+  const blindDir = join(root, 'blind-bundle');
+  const mapPath = join(root, 'private', 'blind-map.json');
+
+  // Refuse writing blind-map.json inside blindDir or overwriting outDir
+  assert.throws(
+    () => exportBlindBundle(outDir, blindDir, { mapPath: join(blindDir, 'blind-map.json') }),
+    /inside the blind grader bundle/,
+  );
+  assert.throws(
+    () => exportBlindBundle(outDir, outDir),
+    /equals or contains/,
+  );
+
+  // CLI blind-export roundtrip
+  execFileSync(process.execPath, [
+    AB_SCRIPT, 'blind-export', outDir,
+    '--out', blindDir,
+    '--map', mapPath,
+    '--seed', 'blind-seed-1',
+    '--suite-id', 'ts-holdout-v1',
+  ], { encoding: 'utf8' });
+
+  assert.equal(existsSync(mapPath), true);
+  assert.equal(existsSync(join(blindDir, 'blind-map.json')), false);
+
+  // Recursively scan EVERY file and filename in blindDir for ZERO arm/flag/model leakage!
+  const forbiddenTokens = [
+    'p0-stock', 'p1-rules-only', 'p2-default-pack', 'p3-frontier',
+    'vanilla', 'profiled', 't0-none', 't2-trigger',
+    '--modulator-', 'deepseek-flash', 'claude-opus-4-6', '.modulator/config.json',
+  ];
+  const walkFiles = (dir) => {
+    const out = [];
+    for (const entry of execFileSync('find', [dir, '-type', 'f'], { encoding: 'utf8' }).trim().split('\n')) {
+      if (entry) out.push(entry);
+    }
+    return out;
+  };
+  const blindFiles = walkFiles(blindDir);
+  assert.ok(blindFiles.length >= 7); // manifest + 3*(submission.json + candidate.patch)
+  for (const file of blindFiles) {
+    const content = readFileSync(file, 'utf8');
+    for (const token of forbiddenTokens) {
+      assert.ok(!file.includes(token), `Forbidden token ${token} leaked in blind path: ${file}`);
+      assert.ok(!content.includes(token), `Forbidden token ${token} leaked in ${file}`);
+    }
+  }
+
+  // Verify sanitizeCandidatePatchForBlind directly
+  assert.equal(
+    sanitizeCandidatePatchForBlind('# arm=p2-default-pack\ndiff --git a/x.js b/x.js\n+1\n'),
+    'diff --git a/x.js b/x.js\n+1\n',
+  );
+
+  // Construct blind grades (p2 passes all checks, p0 fails a check, p3 passes checks BUT timedOut=true!)
+  const blindMap = JSON.parse(readFileSync(mapPath, 'utf8'));
+  assert.equal(blindMap.submissions.length, 3);
+  const grades = blindMap.submissions.map(s => {
+    if (s.arm === 'p2-default-pack' || s.arm === 'p3-frontier') {
+      return {
+        submission_id: s.submission_id,
+        candidate_patch_sha256: s.candidate_patch_sha256,
+        valid_submission: true,
+        grader_exit_code: 0,
+        expected_check_ids: ['c1', 'c2'],
+        report: {
+          passed: 2,
+          total: 2,
+          checks: [
+            { id: 'c1', ok: true, detail: 'ok' },
+            { id: 'c2', ok: true, detail: 'ok' },
+          ],
+        },
+      };
+    }
+    return {
+      submission_id: s.submission_id,
+      candidate_patch_sha256: s.candidate_patch_sha256,
+      valid_submission: true,
+      grader_exit_code: 1,
+      expected_check_ids: ['c1', 'c2'],
+      report: {
+        passed: 1,
+        total: 2,
+        checks: [
+          { id: 'c1', ok: true, detail: 'ok' },
+          { id: 'c2', ok: false, detail: 'failed' },
+        ],
+      },
+    };
+  });
+
+  // Fail closed on digest mismatch or unknown submission_id
+  const badGradesFile = join(root, 'bad-grades.json');
+  writeFileSync(badGradesFile, JSON.stringify([{ submission_id: 'sub_doesnotexist', pass: true }]));
+  assert.throws(() => importBlindGrades(outDir, { gradesPath: badGradesFile, mapPath }), /Unknown submission_id/);
+
+  writeFileSync(badGradesFile, JSON.stringify([{
+    ...grades[0],
+    candidate_patch_sha256: '0'.repeat(64),
+  }]));
+  assert.throws(() => importBlindGrades(outDir, { gradesPath: badGradesFile, mapPath }), /Digest mismatch/);
+
+  writeFileSync(badGradesFile, JSON.stringify([{ ...grades[0], candidate_patch_sha256: undefined }]));
+  assert.throws(() => importBlindGrades(outDir, { gradesPath: badGradesFile, mapPath }), /missing digest/);
+  const lastRun = blindMap.submissions.at(-1);
+  const changed = join(outDir, lastRun.task, lastRun.run_entry, 'candidate.patch');
+  const original = readFileSync(changed);
+  writeFileSync(changed, 'diff --git a/src/a.mjs b/src/a.mjs\n+changed\n');
+  writeFileSync(badGradesFile, JSON.stringify(grades));
+  assert.throws(() => importBlindGrades(outDir, { gradesPath: badGradesFile, mapPath }), /Digest mismatch/);
+  assert.equal(JSON.parse(readFileSync(join(outDir, blindMap.submissions[0].result_file))).blindGraded, undefined);
+  writeFileSync(changed, original);
+
+  // CLI blind-import roundtrip
+  const gradesFile = join(root, 'grades.json');
+  writeFileSync(gradesFile, JSON.stringify({ grades }, null, 2));
+  execFileSync(process.execPath, [
+    AB_SCRIPT, 'blind-import', outDir,
+    '--grades', gradesFile,
+    '--map', mapPath,
+  ], { encoding: 'utf8' });
+
+  const p0After = JSON.parse(readFileSync(join(outDir, 'task-01', 'p0-stock-1', 'result.json'), 'utf8'));
+  const p2After = JSON.parse(readFileSync(join(outDir, 'task-01', 'p2-default-pack-1', 'result.json'), 'utf8'));
+  const p3After = JSON.parse(readFileSync(join(outDir, 'task-01', 'p3-frontier-1', 'result.json'), 'utf8'));
+
+  assert.equal(p0After.gradedBy, 'blind');
+  assert.equal(p0After.pass, false);
+  assert.equal(p0After.checksPassed, 1);
+
+  assert.equal(p2After.gradedBy, 'blind');
+  assert.equal(p2After.pass, true);
+  assert.equal(p2After.graderPassed, true);
+  assert.equal(p2After.checksPassed, 2);
+
+  // p3 timed out -> MUST remain pass=false even though blind grader returned 2/2!
+  assert.equal(p3After.gradedBy, 'blind');
+  assert.equal(p3After.graderPassed, true);
+  assert.equal(p3After.pass, false);
+
+  // A missing grade must not retain a previous report or pass.
+  writeFileSync(gradesFile, '[]');
+  const missing = importBlindGrades(outDir, { gradesPath: gradesFile, mapPath });
+  assert.equal(missing.missing, 3);
+  const ungraded = JSON.parse(readFileSync(join(outDir, 'task-01', 'p2-default-pack-1', 'result.json')));
+  assert.equal(ungraded.pass, false);
+  assert.equal(ungraded.checksTotal, 0);
+  assert.equal(existsSync(join(outDir, 'task-01', 'p2-default-pack-1', 'check-report.json')), false);
+
+  // Verify Section 5.2 fail-closed check rejects missing expected check IDs
+  const missingCheckEval = evaluateFailClosedBlindGrade({
+    valid_submission: true,
+    grader_exit_code: 0,
+    expected_check_ids: ['c1'],
+    report: { passed: 1, total: 1, checks: [{ id: 'c1', ok: true }] },
+  }, { expectedCheckIds: ['c1', 'c2'], mappedValidSubmission: true,
+    workflowComplete: true, withinBudget: true, unrecoveredInfraError: false });
+  assert.equal(missingCheckEval.pass, false);
+
+  // Regression: empty candidate.patch sealed as valid_submission=false in blind-map.json MUST fail closed
+  // even if grades.json omits valid_submission and reports pass: true (or a passing report).
+  const emptyOutDir = join(root, 'empty-patch-out');
+  for (const [arm, patch] of [['p0-stock', ''], ['p1-rules-only', '   \n']]) {
+    const runDir = join(emptyOutDir, 'task-empty', `${arm}-1`);
+    mkdirSync(runDir, { recursive: true });
+    writeFileSync(join(runDir, 'candidate.patch'), patch, 'utf8');
+    writeFileSync(join(runDir, 'result.json'), JSON.stringify({
+      task: 'task-empty',
+      role: 'build',
+      arm,
+      engine: 'v2',
+      repeat: 1,
+      model: 'deepseek/deepseek-flash',
+      pass: false,
+      timedOut: false,
+      exitReason: 'completed',
+      infraError: false,
+      wallMs: 5000,
+      turns: 2,
+      costUsd: 0.01,
+    }, null, 2));
+  }
+  const emptyBlindDir = join(root, 'empty-blind');
+  const emptyMapPath = join(root, 'empty-blind-map.json');
+  const exportedEmpty = exportBlindBundle(emptyOutDir, emptyBlindDir, { mapPath: emptyMapPath, seed: 'empty-1' });
+  assert.equal(exportedEmpty.blindMap.submissions.length, 2);
+  for (const s of exportedEmpty.blindMap.submissions) {
+    assert.equal(s.valid_submission, false);
+  }
+  const emptyGradesPath = join(root, 'empty-grades.json');
+  writeFileSync(emptyGradesPath, JSON.stringify({
+    grades: exportedEmpty.blindMap.submissions.map((s, idx) => idx === 0
+      ? { submission_id: s.submission_id, pass: true }
+      : {
+          submission_id: s.submission_id,
+          grader_exit_code: 0,
+          report: { passed: 1, total: 1, checks: [{ id: 'c1', ok: true }] },
+        }),
+  }, null, 2));
+  const emptyImported = importBlindGrades(emptyOutDir, { gradesPath: emptyGradesPath, mapPath: emptyMapPath });
+  assert.equal(emptyImported.passed, 0);
+  assert.equal(emptyImported.failed, 2);
+  for (const s of emptyImported.submissions) {
+    assert.equal(s.graderPassed, false);
+    assert.equal(s.pass, false);
+    assert.equal(s.reason, 'invalid_submission');
+  }
+  for (const arm of ['p0-stock', 'p1-rules-only']) {
+    const res = JSON.parse(readFileSync(join(emptyOutDir, 'task-empty', `${arm}-1`, 'result.json'), 'utf8'));
+    assert.equal(res.pass, false);
+    assert.equal(res.graderPassed, false);
+    assert.equal(res.gradedBy, 'blind');
+  }
+});
+
+test('ab.mjs v2: analyze subcommand invokes computeScorecard + analyzePairedRuns with CIs, CPP, survivorship, and Section 4.6 verdicts', t => {
+  const root = mkdtempSync(join(tmpdir(), 'pi-ab-analyze-'));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+
+  // 1. Step 5 Product-vs-Frontier across 12 paired tasks:
+  //    p0-stock: 4/12 pass, $0.05/run
+  //    p2-default-pack: 11/12 pass, $0.06/run (beats stock, within frontier margin, <0.70x frontier CPP!)
+  //    p3-frontier: 11/12 pass, $0.25/run
+  const pvfDir = join(root, 'pvf-study');
+  for (let i = 1; i <= 12; i += 1) {
+    const task = `task-${String(i).padStart(2, '0')}`;
+    const configs = [
+      { arm: 'p0-stock', pass: i <= 4, costUsd: 0.05, turns: i <= 4 ? 10 : 20, model: 'deepseek/deepseek-flash' },
+      { arm: 'p1-rules-only', pass: i <= 8, costUsd: 0.055, turns: i <= 8 ? 12 : 19, model: 'deepseek/deepseek-flash' },
+      { arm: 'p2-default-pack', pass: i <= 11, costUsd: 0.06, turns: i <= 11 ? 14 : 22, model: 'deepseek/deepseek-flash' },
+      { arm: 'p3-frontier', pass: i <= 11, costUsd: 0.25, turns: i <= 11 ? 11 : 18, model: 'anthropic/claude-opus-4-6' },
+    ];
+    for (const c of configs) {
+      const runDir = join(pvfDir, task, `${c.arm}-1`);
+      mkdirSync(runDir, { recursive: true });
+      writeFileSync(join(runDir, 'result.json'), JSON.stringify({
+        task,
+        role: 'build',
+        arm: c.arm,
+        engine: 'v2',
+        repeat: 1,
+        model: c.model,
+        noReview: c.arm !== 'p2-default-pack',
+        gradedBy: 'blind',
+        blindGraded: true,
+        pass: c.pass,
+        timedOut: false,
+        exitReason: 'completed',
+        infraError: false,
+        wallMs: 12_000,
+        turns: c.turns,
+        costUsd: c.costUsd,
+      }, null, 2));
+
+      if (c.arm === 'p2-default-pack') {
+        const recDir = join(runDir, 'v2-records');
+        mkdirSync(recDir, { recursive: true });
+        const rec = makeValidV2Record({
+          sessionId: `sess-${task}`,
+          recordId: `rec-${task}-1`,
+          ruleId: 'use-edit-tools',
+          spendUsd: c.costUsd,
+        });
+        writeFileSync(join(recDir, `sess-${task}.jsonl`), `${JSON.stringify(rec)}\n`, 'utf8');
+      }
+    }
+  }
+
+  const analysis = analyzeAbResults(pvfDir, { resamples: 1000, seed: 20260401 });
+  assert.equal(analysis.study_kind, 'product-vs-frontier');
+  assert.equal(analysis.scorecard.overall.opportunities, 12);
+  assert.equal(analysis.scorecard.overall.delivery.delivered, 12);
+  assert.equal(analysis.scorecard.by_rule['use-edit-tools'].responses.within_window, 12);
+
+  // Gate 1 (p2 vs p0): benefit
+  assert.equal(analysis.primary_comparison.verdict, 'benefit');
+  assert.equal(analysis.primary_comparison.primary.pass_difference.tasks_gained, 7);
+  assert.equal(analysis.primary_comparison.primary.pass_difference.tasks_lost, 0);
+  assert.ok(analysis.primary_comparison.primary.pass_difference.ci95.low > 0);
+
+  // CPP including failed attempts: p2 total spend = 12*0.06 = 0.72 / 11 passes; p3 = 12*0.25 = 3.0 / 11 passes -> ratio = 0.24 <= 0.70!
+  assert.equal(analysis.frontier_gates.frontier_reference_present, true);
+  assert.equal(analysis.frontier_gates.gate1_beats_stock, true);
+  assert.equal(analysis.frontier_gates.gate2_within_frontier_margin, true);
+  assert.equal(analysis.frontier_gates.gate3_lower_cpp, true);
+  assert.equal(analysis.frontier_gates.all_gates_passed, true);
+  assert.equal(analysis.frontier_gates.verdict, 'benefit');
+
+  // Survivorship diagnostics present with mandatory caveat
+  assert.ok(analysis.survivorship.caveat.includes('post-treatment selection bias'));
+  assert.equal(analysis.survivorship.by_arm['p0-stock'].runs_reaching_late, 8);
+  assert.equal(analysis.survivorship.by_arm['p2-default-pack'].runs_reaching_late, 1);
+
+  // CLI analyze --format json and --format markdown
+  const jsonOut = execFileSync(process.execPath, [
+    AB_SCRIPT, 'analyze', pvfDir,
+    '--baseline', 'p0-stock',
+    '--treatment', 'p2-default-pack',
+    '--resamples', '500',
+    '--format', 'json',
+  ], { encoding: 'utf8' });
+  const cliParsed = JSON.parse(jsonOut);
+  assert.equal(cliParsed.primary_comparison.verdict, 'benefit');
+  assert.equal(cliParsed.scorecard.overall.opportunities, 12);
+
+  const mdReport = renderAbAnalysisReport(analysis, { format: 'markdown' });
+  assert.ok(mdReport.includes('Survivorship & Late-Turn Reach'));
+  assert.ok(mdReport.includes('Rule Measurement Scorecard'));
+  assert.ok(mdReport.includes('Product vs. Frontier Gates'));
+
+  const firstP1 = join(pvfDir, 'task-01', 'p1-rules-only-1', 'result.json');
+  const rulesOnly = JSON.parse(readFileSync(firstP1));
+  writeFileSync(firstP1, JSON.stringify({ ...rulesOnly, gradedBy: 'check', blindGraded: false }));
+  const unblinded = analyzeAbResults(pvfDir, { resamples: 200 });
+  assert.equal(unblinded.frontier_gates.all_gates_passed, false);
+  assert.match(unblinded.frontier_gates.issues.join(' '), /Detached grading/);
+  rmSync(firstP1);
+  const partial = analyzeAbResults(pvfDir, { resamples: 200 });
+  assert.equal(partial.frontier_gates.all_gates_passed, false);
+  assert.equal(partial.frontier_gates.verdict, 'not_enough_runs');
+  assert.match(partial.frontier_gates.issues.join(' '), /ablation/);
+  for (let i = 1; i <= 12; i++) {
+    const stock = join(pvfDir, 'task-' + String(i).padStart(2, '0'), 'p0-stock-1', 'result.json');
+    writeFileSync(stock, JSON.stringify({ ...JSON.parse(readFileSync(stock)), pass: i <= 11 }));
+  }
+  const tied = analyzeAbResults(pvfDir, { resamples: 200, nonInferiorityMargin: 0.5 });
+  assert.equal(tied.frontier_gates.gate1_beats_stock, false);
+
+  // 2. Verify harm, retire_no_practical_benefit, and not_enough_runs verdicts via analyzeAbResults
+  const smallDir = join(root, 'too-small');
+  for (let i = 1; i <= 5; i += 1) {
+    for (const arm of ['rule-disabled', 'rule-enabled']) {
+      const runDir = join(smallDir, `t${i}`, `${arm}-1`);
+      mkdirSync(runDir, { recursive: true });
+      writeFileSync(join(runDir, 'result.json'), JSON.stringify({
+        task: `t${i}`, arm, repeat: 1, pass: arm === 'rule-enabled', costUsd: 0.05, turns: 8, exitReason: 'completed',
+        disabledRules: arm === 'rule-disabled' ? ['use-edit-tools'] : [],
+        activeRuleIds: arm === 'rule-enabled' ? ['edit-mismatch', 'use-edit-tools'] : ['edit-mismatch'],
+        otherRulesSignature: 'sig-1',
+      }));
+    }
+  }
+  const smallAnalysis = analyzeAbResults(smallDir, { resamples: 200, maxCppRatio: 1.1 });
+  assert.equal(smallAnalysis.primary_comparison.verdict, 'not_enough_runs');
+  assert.equal(smallAnalysis.primary_comparison.verdict_order, 1);
+
+  const harmDir = join(root, 'harm-study');
+  for (let i = 1; i <= 12; i += 1) {
+    for (const arm of ['rule-disabled', 'rule-enabled']) {
+      const runDir = join(harmDir, `t${String(i).padStart(2, '0')}`, `${arm}-1`);
+      mkdirSync(runDir, { recursive: true });
+      writeFileSync(join(runDir, 'result.json'), JSON.stringify({
+        task: `t${String(i).padStart(2, '0')}`,
+        arm,
+        repeat: 1,
+        pass: arm === 'rule-disabled' ? i <= 10 : i <= 2,
+        costUsd: 0.05,
+        turns: 10,
+        exitReason: 'completed',
+        disabledRules: arm === 'rule-disabled' ? ['bad-rule'] : [],
+        activeRuleIds: arm === 'rule-enabled' ? ['edit-mismatch', 'bad-rule'] : ['edit-mismatch'],
+        otherRulesSignature: 'sig-harm',
+      }));
+    }
+  }
+  const harmAnalysis = analyzeAbResults(harmDir, { resamples: 500, maxCppRatio: 1.1 });
+  assert.equal(harmAnalysis.primary_comparison.verdict, 'harm');
+
+  const retireDir = join(root, 'retire-study');
+  for (let i = 1; i <= 12; i += 1) {
+    for (const arm of ['rule-disabled', 'rule-enabled']) {
+      const runDir = join(retireDir, `t${String(i).padStart(2, '0')}`, `${arm}-1`);
+      mkdirSync(runDir, { recursive: true });
+      writeFileSync(join(runDir, 'result.json'), JSON.stringify({
+        task: `t${String(i).padStart(2, '0')}`,
+        arm,
+        repeat: 1,
+        pass: i <= 8, // identical passes in every task -> 0 pp diff, width 0 <= 10 pp -> retire!
+        costUsd: 0.05,
+        turns: 10,
+        exitReason: 'completed',
+        disabledRules: arm === 'rule-disabled' ? ['noop-rule'] : [],
+        activeRuleIds: arm === 'rule-enabled' ? ['edit-mismatch', 'noop-rule'] : ['edit-mismatch'],
+        otherRulesSignature: 'sig-retire',
+      }));
+    }
+  }
+  const retireAnalysis = analyzeAbResults(retireDir, { resamples: 500, maxCppRatio: 1.1 });
+  assert.equal(retireAnalysis.primary_comparison.verdict, 'retire_no_practical_benefit');
 });

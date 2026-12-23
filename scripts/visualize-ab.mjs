@@ -20,18 +20,38 @@ import { parseArgs } from 'node:util';
 import {
   computeCacheHitShare,
   INJECTED_BYTES_DEFINITION,
+  latestV2Records,
   metricsFromJsonl,
   normalizePhases,
+  parseV2RecordsJsonl,
   reconcileRunMetrics,
   sumCounterMap,
   splitActedAndArtifacts,
   textBlocks,
 } from '../src/run-metrics.mjs';
 
-const ARM_ORDER = ['vanilla', 'shadow', 'profiled'];
+const ARM_ORDER = [
+  'vanilla',
+  'shadow',
+  'profiled',
+  't0-none',
+  't1-upfront',
+  't2-trigger',
+  't3-upfront-trigger',
+  't4-yoked-reminder',
+  't2-live-facts',
+  'p0-stock',
+  'p1-rules-only',
+  'p2-default-pack',
+  'p3-frontier',
+  'rule-disabled',
+  'rule-silent',
+  'rule-enabled',
+];
 const MAX_PATCH_CHARS = 1_500_000;
 const MAX_LOG_CHARS = 500_000;
 const MAX_PREVIEW_CHARS = 320;
+const LATE_TURN_THRESHOLD = 15;
 
 export function escapeHtml(value) {
   return String(value ?? '')
@@ -53,7 +73,75 @@ export function safeJsonForScript(data) {
 
 function normalizeArm(raw) {
   const s = String(raw ?? '').trim().toLowerCase();
-  return s === 'modulated' ? 'profiled' : s;
+  if (s === 'modulated') return 'profiled';
+  if (s === 't3-upfront-plus-trigger') return 't3-upfront-trigger';
+  if (s === 'p2-default-product') return 'p2-default-pack';
+  if (s === 'p3-frontier-ref') return 'p3-frontier';
+  return s;
+}
+
+function classifyStudyKind(arms) {
+  const set = new Set(arms.map(normalizeArm));
+  const hasTiming = ['t0-none', 't1-upfront', 't2-trigger', 't3-upfront-trigger', 't4-yoked-reminder', 't2-live-facts'].some(a => set.has(a));
+  const hasProduct = ['p0-stock', 'p1-rules-only', 'p2-default-pack', 'p3-frontier'].some(a => set.has(a));
+  const hasSingleRule = ['rule-enabled', 'rule-disabled', 'rule-silent'].some(a => set.has(a));
+  if (hasTiming && !hasProduct && !hasSingleRule) return 'timing-hypothesis';
+  if (hasProduct && !hasTiming && !hasSingleRule) return 'product-vs-frontier';
+  if (hasSingleRule && !hasTiming && !hasProduct) return 'single-rule-ab';
+  if (hasTiming || hasProduct || hasSingleRule) return 'v2-mixed';
+  return 'v1-ab';
+}
+
+function pickScoreboardContrast(armSummaries) {
+  const find = name => armSummaries.find(a => a.arm === name && a.runs > 0) ?? null;
+  const pairs = [
+    ['vanilla', 'profiled', 'Profiled − Vanilla'],
+    ['p0-stock', 'p2-default-pack', 'P2-Default-Pack − P0-Stock'],
+    ['p0-stock', 'p1-rules-only', 'P1-Rules-Only − P0-Stock'],
+    ['t4-yoked-reminder', 't2-trigger', 'T2-Trigger − T4-Yoked'],
+    ['t0-none', 't2-trigger', 'T2-Trigger − T0-None'],
+    ['t1-upfront', 't2-trigger', 'T2-Trigger − T1-Upfront'],
+    ['rule-disabled', 'rule-enabled', 'Rule-Enabled − Rule-Disabled'],
+    ['rule-silent', 'rule-enabled', 'Rule-Enabled − Rule-Silent'],
+  ];
+  for (const [baseName, treatName, label] of pairs) {
+    const base = find(baseName);
+    const treat = find(treatName);
+    if (base && treat) return { baseline: base, treatment: treat, label };
+  }
+  return null;
+}
+
+/**
+ * Load all v2 InterventionRecord objects persisted inside a run directory
+ * (`<runDir>/v2-records/*.jsonl` and/or `<runDir>/records.jsonl`).
+ */
+export function readRunV2Records(runDir) {
+  const all = [];
+  const recordsDir = join(runDir, 'v2-records');
+  if (existsSync(recordsDir)) {
+    try {
+      for (const file of readdirSync(recordsDir).filter(f => f.endsWith('.jsonl')).sort()) {
+        const full = join(recordsDir, file);
+        if (statSync(full).isFile()) {
+          all.push(...parseV2RecordsJsonl(readFileSync(full, 'utf8')));
+        }
+      }
+    } catch {
+      // Ignore unreadable records directory
+    }
+  }
+  const singleFile = join(runDir, 'records.jsonl');
+  if (existsSync(singleFile)) {
+    try {
+      if (statSync(singleFile).isFile()) {
+        all.push(...parseV2RecordsJsonl(readFileSync(singleFile, 'utf8')));
+      }
+    } catch {
+      // Ignore unreadable records file
+    }
+  }
+  return latestV2Records(all);
 }
 
 function armRank(arm) {
@@ -276,10 +364,12 @@ export function computeArmSummary(runs) {
   const arms = [...new Set(runs.map(r => r.arm))].sort((a, b) => armRank(a) - armRank(b));
   return arms.map(arm => {
     const attempts = runs.filter(r => r.arm === arm);
-    const rs = attempts.filter(r => !r.infraError || r.timedOut);
-    const passedCount = rs.filter(r => r.pass && !r.timedOut).length;
+    const study = attempts.some(r => r.engine === 'v2') || /^(?:[pt][0-9]|rule)-/.test(arm);
+    const rs = study ? attempts : attempts.filter(r => !r.infraError || r.timedOut);
+    const costIncomplete = study && attempts.some(r => r.costIncomplete || !Number.isFinite(r.costUsd) || r.costUsd < 0);
+    const passedCount = rs.filter(r => r.pass === true && !r.timedOut && !r.infraError).length;
     const timedOutCount = rs.filter(r => Boolean(r.timedOut)).length;
-    const infraErrorCount = attempts.length - rs.length;
+    const infraErrorCount = attempts.filter(r => r.infraError && !r.timedOut).length;
     const totalTurns = rs.reduce((acc, r) => acc + (r.turns ?? 0), 0);
     const totalSingle = rs.reduce((acc, r) => acc + (r.singleCallTurns ?? 0), 0);
     // All attempts incur cost, including transport errors excluded from scoring.
@@ -311,8 +401,28 @@ export function computeArmSummary(runs) {
     let totalMidSessionInjectedBytes = 0;
 
     const stageWallBuckets = { build: [], review: [], repair: [] };
+    let v2Opportunities = 0;
+    let v2Selected = 0;
+    let v2Suppressed = 0;
+    let v2Delivered = 0;
+    let v2Proposed = 0;
+    let v2Failed = 0;
+    let hasV2Metrics = false;
+    let runsReachingLate = 0;
 
     for (const r of rs) {
+      if ((Number(r.turns ?? 0)) > LATE_TURN_THRESHOLD) {
+        runsReachingLate += 1;
+      }
+      if (r.v2Summary && typeof r.v2Summary === 'object') {
+        hasV2Metrics = true;
+        v2Opportunities += Number(r.v2Summary.opportunities ?? 0);
+        v2Selected += Number(r.v2Summary.selected ?? 0);
+        v2Suppressed += Number(r.v2Summary.suppressed ?? 0);
+        v2Delivered += Number(r.v2Summary.delivered ?? 0);
+        v2Proposed += Number(r.v2Summary.proposed ?? 0);
+        v2Failed += Number(r.v2Summary.failed ?? 0);
+      }
       const split = splitActedAndArtifacts(r.acted, r.artifactRecords);
       for (const [id, n] of Object.entries(split.acted)) {
         acted[id] = (acted[id] ?? 0) + Number(n);
@@ -359,6 +469,8 @@ export function computeArmSummary(runs) {
       }
     }
 
+    const cppUsd = !costIncomplete && passedCount > 0 ? Number((totalCostUsd / passedCount).toFixed(6)) : null;
+
     return {
       arm,
       attempts: attempts.length,
@@ -375,9 +487,12 @@ export function computeArmSummary(runs) {
       medianWallMs: median(rs.map(r => r.wallMs ?? 0)),
       totalWallMs,
       medianTurns: median(rs.map(r => r.turns ?? 0)),
+      runsReachingLate,
       singleCallPct: Math.round((100 * totalSingle) / Math.max(1, totalTurns)),
-      medianCostUsd: median(rs.map(r => r.costUsd ?? 0)),
-      totalCostUsd,
+      medianCostUsd: costIncomplete ? null : median(rs.map(r => r.costUsd ?? 0)),
+      totalCostUsd: costIncomplete ? null : totalCostUsd,
+      cppUsd,
+      costIncomplete,
       totalInputTokens,
       totalOutputTokens,
       totalCacheReadTokens,
@@ -394,6 +509,16 @@ export function computeArmSummary(runs) {
       acted,
       artifactRecords,
       wouldHaveFired,
+      ...(hasV2Metrics ? {
+        v2Metrics: {
+          opportunities: v2Opportunities,
+          selected: v2Selected,
+          suppressed: v2Suppressed,
+          delivered: v2Delivered,
+          proposed: v2Proposed,
+          failed: v2Failed,
+        },
+      } : {}),
       ...(Object.keys(stageWallMs).length > 0 ? { stageWallMs } : {}),
     };
   });
@@ -424,7 +549,8 @@ export function loadAbRunData(outDir) {
       const eventsPath = join(runDir, 'events.jsonl');
       const hasEvents = existsSync(eventsPath);
       const { timeline, metrics } = parseTimeline(hasEvents ? readFileSync(eventsPath, 'utf8') : '');
-      const result = reconcileRunMetrics(raw, hasEvents ? metrics : null);
+      const v2Records = readRunV2Records(runDir);
+      const result = reconcileRunMetrics(raw, hasEvents ? metrics : null, v2Records);
       const checkReport = readOptionalJson(join(runDir, 'check-report.json'));
       const { checks, checksPassed, checksTotal } = normalizeChecks(result, checkReport);
       const checkLog = readOptionalText(join(runDir, 'check.log'), MAX_LOG_CHARS);
@@ -451,7 +577,15 @@ export function loadAbRunData(outDir) {
         seed: result.seed ?? null,
         interleave: result.interleave ?? null,
         model: String(result.model ?? 'unknown'),
+        engine: result.engine ?? 'v1',
         profile: result.profile ?? null,
+        stacks: Array.isArray(result.stacks) ? result.stacks : [],
+        disabledRules: Array.isArray(result.disabledRules) ? result.disabledRules : [],
+        silentRules: Array.isArray(result.silentRules) ? result.silentRules : [],
+        noReview: Boolean(result.noReview),
+        upfrontGuidanceBytes: Number(result.upfrontGuidanceBytes ?? 0),
+        yokedSchedule: result.yokedSchedule ?? null,
+        blindGraded: Boolean(result.blindGraded),
         thinking: result.thinking ?? null,
         tools: result.tools ?? null,
         pass: Boolean(result.pass),
@@ -476,6 +610,7 @@ export function loadAbRunData(outDir) {
         cacheWriteTokens,
         cacheHitShare,
         costUsd: Number(result.costUsd ?? 0),
+        costIncomplete: result.costIncomplete === true || (result.engine === 'v2' && !Number.isFinite(result.costUsd)),
         injectedBytes: result.injectedBytes,
         startInjectedBytes: result.startInjectedBytes,
         midSessionInjectedBytes: result.midSessionInjectedBytes,
@@ -487,6 +622,7 @@ export function loadAbRunData(outDir) {
         reviewVerdict: result.reviewVerdict ?? null,
         reviewFindingsCount: Number(result.reviewFindingsCount ?? 0),
         buildCompleted: Boolean(result.buildCompleted),
+        ...(result.v2Summary ? { v2Summary: result.v2Summary } : {}),
         phases: normalizePhases(result.phases),
         checks,
         checksPassed,
@@ -508,11 +644,17 @@ export function loadAbRunData(outDir) {
   const tasks = [...new Set(runs.map(r => r.task))];
   const models = [...new Set(runs.map(r => r.model).filter(Boolean))];
   const profiles = [...new Set(runs.map(r => r.profile).filter(Boolean))];
+  const engines = [...new Set(runs.map(r => r.engine).filter(Boolean))];
+  const stacks = [...new Set(runs.flatMap(r => r.stacks ?? []).filter(Boolean))];
   const summary = computeArmSummary(runs);
+  const studyKind = classifyStudyKind(summary.map(s => s.arm));
 
   return {
     generatedAt: new Date().toISOString(),
     metricsDefinition: INJECTED_BYTES_DEFINITION,
+    studyKind,
+    engines,
+    stacks,
     tasks,
     models,
     profiles,
@@ -622,9 +764,11 @@ function renderDeltaPill(text, tone = 'neutral') {
 
 function renderScoreboardHtml(data) {
   const arms = data.summary ?? [];
-  const vanilla = arms.find(a => a.arm === 'vanilla') ?? null;
-  const profiled = arms.find(a => a.arm === 'profiled') ?? null;
+  const contrast = pickScoreboardContrast(arms);
+  const vanilla = contrast?.baseline ?? null;
+  const profiled = contrast?.treatment ?? null;
   const hasDelta = Boolean(vanilla?.runs && profiled?.runs);
+  const deltaHeaderLabel = contrast?.label ?? 'Profiled − Vanilla';
 
   const deltaPassRate = () => {
     const diff = profiled.passRatePct - vanilla.passRatePct;
@@ -677,6 +821,7 @@ function renderScoreboardHtml(data) {
   };
 
   const deltaCost = () => {
+    if (profiled.costIncomplete || vanilla.costIncomplete) return '—';
     const diff = profiled.medianCostUsd - vanilla.medianCostUsd;
     if (Math.abs(diff) < 0.00005) return renderDeltaPill('$0.0000', 'neutral');
     const pct = vanilla.medianCostUsd > 0 ? Math.round((1000 * diff) / vanilla.medianCostUsd) / 10 : null;
@@ -767,6 +912,7 @@ function renderScoreboardHtml(data) {
       hint: 'Median per scored run. Totals include all attempts.',
       includeUnscored: true,
       cells: arms.map(s => {
+        if (s.costIncomplete) return 'Unavailable';
         const median = s.runs ? '$' + s.medianCostUsd.toFixed(4) : '—';
         const tokens = s.totalInputTokens + s.totalOutputTokens + s.totalCacheReadTokens + s.totalCacheWriteTokens;
         return `<strong>${median}</strong> <span class="cell-sub">(Σ $${s.totalCostUsd.toFixed(4)} · ${escapeHtml(formatNum(tokens))} tok)</span>`;
@@ -790,8 +936,8 @@ function renderScoreboardHtml(data) {
   const armHeaders = arms.map(s => `
     <th class="num-col">
       <div class="arm-col-head">
-        <span class="pill pill-arm-${escapeHtml(s.arm)}">${escapeHtml(s.arm.toUpperCase())}</span>
-        <span class="arm-col-runs">${s.runs} run${s.runs === 1 ? '' : 's'}${s.infraErrorCount ? ' · ' + s.infraErrorCount + ' infra excluded' : ''}</span>
+        <span class="pill pill-arm pill-arm-${escapeHtml(s.arm)}">${escapeHtml(s.arm.toUpperCase())}</span>
+        <span class="arm-col-runs">${s.runs} run${s.runs === 1 ? '' : 's'}${s.infraErrorCount ? ' · ' + s.infraErrorCount + (s.runs === s.attempts ? ' infra' : ' infra excluded') : ''}</span>
       </div>
     </th>
   `).join('');
@@ -826,7 +972,7 @@ function renderScoreboardHtml(data) {
     return `
       <div class="activity-row">
         <div class="activity-arm">
-          <span class="pill pill-arm-${escapeHtml(s.arm)}">${escapeHtml(s.arm.toUpperCase())}</span>
+          <span class="pill pill-arm pill-arm-${escapeHtml(s.arm)}">${escapeHtml(s.arm.toUpperCase())}</span>
           <span class="activity-meta">${escapeHtml(byteDetail)}</span>
         </div>
         <div class="activity-badges">
@@ -844,7 +990,7 @@ function renderScoreboardHtml(data) {
             <tr>
               <th>Metric</th>
               ${armHeaders}
-              ${hasDelta ? '<th class="num-col">Delta <span class="th-sub">(Profiled − Vanilla)</span></th>' : ''}
+              ${hasDelta ? `<th class="num-col">Delta <span class="th-sub">(${escapeHtml(deltaHeaderLabel)})</span></th>` : ''}
             </tr>
           </thead>
           <tbody>${bodyRows}</tbody>
@@ -853,6 +999,65 @@ function renderScoreboardHtml(data) {
       <div class="activity-footer">
         <div class="activity-title">Modulator Activity by Arm</div>
         <div class="activity-list">${armActivityHtml}</div>
+      </div>
+    </section>
+  `;
+}
+
+const STUDY_LABELS = Object.freeze({
+  'v1-ab': 'v1 Profile A/B',
+  'timing-hypothesis': 'Step 5 Claim 1 · Timing Hypothesis',
+  'product-vs-frontier': 'Step 5 Claim 2 · Product vs. Frontier',
+  'single-rule-ab': 'Step 4 · Paired Single-Rule A/B',
+  'v2-mixed': 'Pi Modulator v2 Evaluation',
+});
+
+function renderStep5StudySummaryHtml(data) {
+  const hasV2 = data.studyKind !== 'v1-ab'
+    || (data.engines ?? []).includes('v2')
+    || (data.summary ?? []).some(s => s.v2Metrics);
+  if (!hasV2) return '';
+
+  const rows = (data.summary ?? []).map(s => {
+    const cppLabel = s.costIncomplete ? 'Unavailable' : s.cppUsd != null ? `$${s.cppUsd.toFixed(4)}` : '∞ (0 passes)';
+    const latePct = s.runs > 0 ? `${s.runsReachingLate}/${s.runs} (${Math.round((100 * s.runsReachingLate) / s.runs)}%)` : '—';
+    const v2 = s.v2Metrics;
+    const v2Cell = v2
+      ? `${v2.opportunities} opps · ${v2.delivered} deliv · ${v2.suppressed} supp${v2.proposed ? ` · ${v2.proposed} silent` : ''}`
+      : '—';
+    return `
+      <tr>
+        <td><span class="pill pill-arm pill-arm-${escapeHtml(s.arm)}">${escapeHtml(s.arm.toUpperCase())}</span></td>
+        <td class="num-col mono-val">${s.passedCount}/${s.runs}</td>
+        <td class="num-col mono-val">${escapeHtml(cppLabel)}</td>
+        <td class="num-col mono-val">${escapeHtml(latePct)}</td>
+        <td class="mono-val">${escapeHtml(v2Cell)}</td>
+      </tr>
+    `;
+  }).join('');
+
+  return `
+    <div class="section-head" id="study-summary">
+      <h2>${escapeHtml(STUDY_LABELS[data.studyKind] ?? 'v2 Study Summary')}</h2>
+      <span class="section-note">Cost per passing task includes all failed attempts · late-turn reach (turn &gt; ${LATE_TURN_THRESHOLD}) is descriptive only</span>
+    </div>
+    <section class="panel" aria-label="Step 4 and Step 5 study summary">
+      <div class="table-scroll">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Arm</th>
+              <th class="num-col">Passes / Runs</th>
+              <th class="num-col">CPP (incl. failures)</th>
+              <th class="num-col">Reached Turn &gt; ${LATE_TURN_THRESHOLD}</th>
+              <th>v2 Record Funnel</th>
+            </tr>
+          </thead>
+          <tbody>${rows}</tbody>
+        </table>
+      </div>
+      <div class="activity-footer">
+        <span class="muted-note">Survivorship caveat: interventions can change which runs finish early; primary pass-rate comparisons retain all assigned runs (intention-to-treat). Run <code>node scripts/ab.mjs analyze &lt;out-dir&gt;</code> for task-clustered bootstrap CIs and Section 4.6 verdicts.</span>
       </div>
     </section>
   `;
@@ -1002,7 +1207,7 @@ function renderRunInspectorInitialHtml(run) {
           <span class="pill ${run.pass ? 'pill-pass' : 'pill-fail'}">${run.pass ? 'PASS' : 'FAIL'}</span>
           ${statusTag ? `<span class="pill pill-timeout">${escapeHtml(statusTag)}</span>` : ''}
           <strong class="run-meta-name">${escapeHtml(run.task)} / ${escapeHtml(run.label)}</strong>
-          <span class="pill pill-arm-${escapeHtml(run.arm)}">${escapeHtml(run.arm)}</span>
+          <span class="pill pill-arm pill-arm-${escapeHtml(run.arm)}">${escapeHtml(run.arm)}</span>
           ${run.checksTotal > 0 ? `<span class="pill pill-muted">${run.checksPassed}/${run.checksTotal} checks</span>` : ''}
         </div>
         <div class="run-meta-stats">
@@ -1011,7 +1216,7 @@ function renderRunInspectorInitialHtml(run) {
           <span><span class="stat-k">Tool Calls</span> <strong>${run.toolCalls}</strong></span>
           <span><span class="stat-k">Cache Hit</span> <strong>${escapeHtml(formatPct(run.cacheHitShare))}</strong></span>
           <span><span class="stat-k">Tokens</span> <strong>${escapeHtml(formatNum(run.inputTokens))} in / ${escapeHtml(formatNum(run.cacheReadTokens))} cr / ${escapeHtml(formatNum(run.outputTokens))} out</strong></span>
-          <span><span class="stat-k">Cost</span> <strong>$${run.costUsd.toFixed(4)}</strong></span>
+          <span><span class="stat-k">Cost</span> <strong>${run.costIncomplete ? 'Unavailable' : '$' + run.costUsd.toFixed(4)}</strong></span>
           <span><span class="stat-k">Injected</span> <strong>${escapeHtml(formatBytes(runInjected))}</strong>${runInjected > 0 ? ` <span class="cell-sub">(${escapeHtml(formatBytes(runStartInjected))} start · ${escapeHtml(formatBytes(runMidInjected))} mid)</span>` : ''}</span>
         </div>
       </div>
@@ -1080,7 +1285,7 @@ function renderCheckMatricesHtml(data) {
     }
 
     const headCols = taskRuns
-      .map(r => `<th class="matrix-col-head"><span class="pill pill-arm-${escapeHtml(r.arm)}">${escapeHtml(r.label)}</span></th>`)
+      .map(r => `<th class="matrix-col-head"><span class="pill pill-arm pill-arm-${escapeHtml(r.arm)}">${escapeHtml(r.label)}</span></th>`)
       .join('');
 
     const bodyRows = checkKeys.map(ck => {
@@ -1139,7 +1344,13 @@ function renderCheckMatricesHtml(data) {
  * Render a complete, self-contained single-file HTML report string from loaded A/B data.
  */
 export function renderAbReportHtml(data) {
-  const defaultRun = data.runs.find(r => r.arm === 'profiled') ?? data.runs[0] ?? null;
+  const defaultRun =
+    data.runs.find(r => r.arm === 'profiled')
+    ?? data.runs.find(r => r.arm === 'p2-default-pack')
+    ?? data.runs.find(r => r.arm === 't2-trigger')
+    ?? data.runs.find(r => r.arm === 'rule-enabled')
+    ?? data.runs[0]
+    ?? null;
 
   const runButtonsHtml = data.runs.map(r => {
     const isActive = defaultRun && r.runId === defaultRun.runId;
@@ -1157,7 +1368,11 @@ export function renderAbReportHtml(data) {
   });
 
   const modelLabel = data.models.length ? data.models.join(', ') : 'unknown';
-  const profileLabel = data.profiles.length ? data.profiles.join(', ') : 'none (vanilla only)';
+  const isV2 = (data.engines ?? []).includes('v2') || data.studyKind !== 'v1-ab';
+  const profileLabel = isV2
+    ? `v2 (${data.stacks?.length ? `universal + ${data.stacks.join(', ')}` : 'universal'})`
+    : (data.profiles.length ? data.profiles.join(', ') : 'none (vanilla only)');
+  const profileMetaTitle = isV2 ? 'Engine / Packs' : 'Profile';
   const timestampUtc = `${data.generatedAt.slice(0, 19).replace('T', ' ')} UTC`;
 
   return `<!DOCTYPE html>
@@ -1409,9 +1624,13 @@ export function renderAbReportHtml(data) {
   .pill-mod { background: var(--mod-bg); color: var(--mod-fg); }
   .pill-bytes { background: var(--bytes-bg); color: var(--bytes-fg); font-family: var(--mono); }
   .pill-req { background: var(--neutral-bg); color: var(--ink); font-family: var(--mono); }
-  .pill-arm-vanilla { background: var(--neutral-bg); color: var(--ink-2); letter-spacing: 0.03em; }
-  .pill-arm-profiled { background: var(--mod-bg); color: var(--mod-fg); letter-spacing: 0.03em; }
-  .pill-arm-shadow { background: var(--warn-bg); color: var(--warn-fg); letter-spacing: 0.03em; }
+  .pill-arm { background: var(--neutral-bg); color: var(--ink-2); letter-spacing: 0.03em; }
+  .pill-arm-vanilla, .pill-arm-p0-stock, .pill-arm-t0-none, .pill-arm-rule-disabled { background: var(--neutral-bg); color: var(--ink-2); letter-spacing: 0.03em; }
+  .pill-arm-profiled, .pill-arm-p2-default-pack, .pill-arm-t2-trigger, .pill-arm-rule-enabled { background: var(--mod-bg); color: var(--mod-fg); letter-spacing: 0.03em; }
+  .pill-arm-shadow, .pill-arm-t4-yoked-reminder, .pill-arm-rule-silent { background: var(--warn-bg); color: var(--warn-fg); letter-spacing: 0.03em; }
+  .pill-arm-t1-upfront, .pill-arm-p1-rules-only { background: var(--info-bg); color: var(--info-fg); letter-spacing: 0.03em; }
+  .pill-arm-t3-upfront-trigger, .pill-arm-t2-live-facts { background: var(--bytes-bg); color: var(--bytes-fg); letter-spacing: 0.03em; }
+  .pill-arm-p3-frontier { background: var(--pass-bg); color: var(--pass-fg); letter-spacing: 0.03em; }
 
   .delta-pill {
     display: inline-flex;
@@ -2127,7 +2346,7 @@ export function renderAbReportHtml(data) {
       <div class="meta-value">${escapeHtml(modelLabel)}</div>
     </div>
     <div class="meta-cell">
-      <div class="meta-label">Profile</div>
+      <div class="meta-label">${escapeHtml(profileMetaTitle)}</div>
       <div class="meta-value">${escapeHtml(profileLabel)}</div>
     </div>
     <div class="meta-cell">
@@ -2145,6 +2364,7 @@ export function renderAbReportHtml(data) {
     <span class="section-note">Per-arm medians &amp; totals · green deltas indicate improvement</span>
   </div>
   ${renderScoreboardHtml(data)}
+  ${renderStep5StudySummaryHtml(data)}
 
   <div class="section-head" id="matrix">
     <h2>Per-Requirement Check Matrix</h2>
@@ -2361,7 +2581,7 @@ export function renderAbReportHtml(data) {
       + '<span class="pill ' + (run.pass ? 'pill-pass' : 'pill-fail') + '">' + (run.pass ? 'PASS' : 'FAIL') + '</span>'
       + (statusTag ? '<span class="pill pill-timeout">' + esc(statusTag) + '</span>' : '')
       + '<strong class="run-meta-name">' + esc(run.task) + ' / ' + esc(run.label) + '</strong>'
-      + '<span class="pill pill-arm-' + esc(run.arm) + '">' + esc(run.arm) + '</span>'
+      + '<span class="pill pill-arm pill-arm-' + esc(run.arm) + '">' + esc(run.arm) + '</span>'
       + (run.checksTotal > 0 ? '<span class="pill pill-muted">' + run.checksPassed + '/' + run.checksTotal + ' checks</span>' : '')
       + '</div>'
       + '<div class="run-meta-stats">'
@@ -2370,7 +2590,7 @@ export function renderAbReportHtml(data) {
       + '<span><span class="stat-k">Tool Calls</span> <strong>' + run.toolCalls + '</strong></span>'
       + '<span><span class="stat-k">Cache Hit</span> <strong>' + esc(fmtPct(run.cacheHitShare)) + '</strong></span>'
       + '<span><span class="stat-k">Tokens</span> <strong>' + esc(fmtNum(run.inputTokens)) + ' in / ' + esc(fmtNum(run.cacheReadTokens)) + ' cr / ' + esc(fmtNum(run.outputTokens)) + ' out</strong></span>'
-      + '<span><span class="stat-k">Cost</span> <strong>$' + Number(run.costUsd || 0).toFixed(4) + '</strong></span>'
+      + '<span><span class="stat-k">Cost</span> <strong>' + (run.costIncomplete ? 'Unavailable' : '$' + Number(run.costUsd || 0).toFixed(4)) + '</strong></span>'
       + '<span><span class="stat-k">Injected</span> <strong>' + esc(fmtBytes(runInjected)) + '</strong>' + (runInjected > 0 ? ' <span class="cell-sub">(' + esc(fmtBytes(runStartInjected)) + ' start &middot; ' + esc(fmtBytes(runMidInjected)) + ' mid)</span>' : '') + '</span>'
       + '</div>'
       + '</div>'

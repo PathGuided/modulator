@@ -156,6 +156,7 @@ export function createPiHookController({
   reviewDepth = 0,
   clock = () => Date.now(),
   onEvent = null,
+  onDelivery = null,
 } = {}) {
   if (!adapter || typeof adapter.getCapabilities !== 'function' || typeof adapter.applyDecision !== 'function') {
     throw new TypeError('createPiHookController requires a valid Pi adapter');
@@ -233,6 +234,7 @@ export function createPiHookController({
     const outcomes = await adapter.applyDecision(decision, event, deliveryCtx);
     if (outcomes.length > 0) {
       engine.reportDelivery(outcomes);
+      onDelivery?.(event, decision.actions, outcomes);
     }
     return { decision, outcomes };
   }

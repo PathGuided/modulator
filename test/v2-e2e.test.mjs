@@ -732,9 +732,13 @@ process.stdout.write(JSON.stringify(ev1) + '\\n' + JSON.stringify(ev2) + '\\n');
         PI_MODULATOR_ROLE: 'build',
         PATH: `${mockBinDir}:${process.env.PATH}`,
         E2E_MOCK_REVIEW_VERDICT: 'needs-fix',
+        PI_MODULATOR_AB_STAGE: 'build',
       },
     });
 
+    const observations = readFileSync(join(ws.stateDir, 'ab-build.jsonl'), 'utf8').trim().split('\n').map(JSON.parse);
+    const reviews = observations.filter(row => row.type === 'review');
+    assert.deepEqual(reviews.map(r => r.usage.spend_usd), [0.001]);
     const firstComplete = needsFixRun.toolResults[1];
     assert.equal(firstComplete.toolName, 'modulator_complete_build');
     assert.equal(firstComplete.isError, true, 'needs-fix isolated review must return findings to builder');
