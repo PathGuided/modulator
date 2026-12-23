@@ -4,7 +4,7 @@
   "layer": "universal",
   "version": "2.0.0",
   "owner": "pathguided",
-  "digest": "sha256:0ae14dcfadf9a1bd6298d67dea10d83b4b9a079a6cd23599e59d977b3a54a500",
+  "digest": "sha256:e6f0a17315e703e1502604810618e6a45454c8f1760cfa0d1bb211a720eb5159",
   "description": "Clean, hint-free universal defaults for chat, build, and review sessions. Provides low-cost recovery and output hygiene in chat, workhorse habit reminders with frontier model exclusions, and verification and gated isolated self-review in build and review.",
   "rules": [
     {
@@ -47,7 +47,7 @@
     {
       "id": "block-root-traversal",
       "pack": "universal",
-      "description": "Prevent broad filesystem traversal outside the workspace root before execution.",
+      "description": "Refuse broad find, ls, and grep calls that target the filesystem root, home, or parent directories.",
       "when": {
         "event": "tool_call",
         "role": [
@@ -56,12 +56,14 @@
           "review"
         ],
         "tool": [
-          "find"
+          "find",
+          "ls",
+          "grep"
         ],
         "detector": "broad_traversal_blocked"
       },
       "do": {
-        "refuse": "Do not traverse outside the repository root; scope find to a directory inside the workspace."
+        "refuse": "Scope this lookup to a directory inside the repository."
       },
       "tags": [
         "safety",
@@ -200,15 +202,16 @@
         ],
         "detector": "long_shell_output",
         "params": {
-          "min_lines": 120,
-          "min_bytes": 8192
+          "min_lines": 121,
+          "min_bytes": 8193
         }
       },
       "do": {
         "change": {
           "transform": "compact_output",
           "params": {
-            "max_lines": 120
+            "max_lines": 120,
+            "max_bytes": 8192
           }
         }
       },
@@ -313,7 +316,7 @@
         "detector": "tests_green"
       },
       "if_ignored": {
-        "refuse": "Checks that passed earlier in this session are still failing: {regressed}. Fix the regression or report what blocks recovery before finishing."
+        "refuse": "Fix and rerun the checks that passed earlier and then failed. If a check is blocked, report what prevents a rerun."
       },
       "limit": {
         "per_session": 1
@@ -339,7 +342,7 @@
         "detector": "diff_clean"
       },
       "if_ignored": {
-        "refuse": "Working-tree hygiene issues remain unresolved: {problems}. Clean them up before finishing."
+        "refuse": "Inspect the current diff and resolve the reported working-tree issues before finishing."
       },
       "limit": {
         "per_session": 1

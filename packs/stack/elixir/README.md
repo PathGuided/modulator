@@ -5,7 +5,7 @@ Conservative starter stack pack for Elixir projects using Mix and ExUnit (`packs
 ## Rules
 
 1. **`elixir-mix-exunit-guidance`** (`start`, `role: "build"`, frontier models excluded)
-   - Supplies a brief Mix and ExUnit workflow note at session start: iterate with targeted `mix test <file_test.exs>` runs, leave `_build/` and `deps/` untouched, and verify compilation warnings and ExUnit tests before finishing.
+   - Recommends targeted `mix test <file_test.exs>` runs during development. Leave `_build/` and `deps/` untouched and verify the final changes with a Mix compile or the relevant ExUnit tests.
 
 2. **`elixir-compile-and-test-before-finish`** (`tool_result`, `role: "build"`)
    - **Trigger:** `edit` or `write` matching `**/*.ex`, `**/*.exs`, or `**/mix.exs` verified by `elixir_source_edited`.

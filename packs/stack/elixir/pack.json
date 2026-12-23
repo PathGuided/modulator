@@ -4,7 +4,7 @@
   "layer": "stack",
   "version": "1.0.0",
   "owner": "pathguided",
-  "digest": "sha256:c7b14fd14cd4cddcb5dbef581557bd29ceae65df4b61cd3c73a06cd69f634cd3",
+  "digest": "sha256:6201178132a1d11b312364f7d547deacb3f2727d3aa193d4fa0269b6d9e58b82",
   "description": "Conservative starter stack pack for Elixir projects using Mix and ExUnit.",
   "rules": [
     {
@@ -27,7 +27,7 @@
         "detector": "always"
       },
       "do": {
-        "tell": "Elixir / Mix workflow: iterate with targeted `mix test <file_test.exs>` runs, avoid editing generated `_build/` or `deps/` files, and verify compilation warnings and ExUnit tests before finishing."
+        "tell": "Iterate with targeted `mix test <file_test.exs>` runs. Leave generated `_build/` and `deps/` files untouched. Verify the final changes with Mix compilation or the relevant ExUnit tests."
       },
       "tags": [
         "elixir",
@@ -62,7 +62,7 @@
         "within_turns": 10
       },
       "if_ignored": {
-        "refuse": "Elixir files changed since the last passing Mix compile or ExUnit test check. Run the project's Mix compilation and ExUnit checks and resolve failures before finishing."
+        "refuse": "The current Elixir changes need a passing check. Run `mix compile --warnings-as-errors` or the relevant `mix test` suite and resolve failures before finishing."
       },
       "limit": {
         "per_session": 1

@@ -5,12 +5,12 @@ Clean, hint-free default rule pack for Pi Modulator v2 (`packs/universal/pack.js
 ## Rule Overview
 
 ### Chat-Safe Ergonomics & Safety
-- `block-root-traversal` (`tool_call`, `chat`/`build`/`review`) — refuses `find` calls that traverse outside the repository root.
+- `block-root-traversal` (`tool_call`, `chat`/`build`/`review`) — refuses broad `find`, `ls`, and `grep` lookups such as `/`, `~`, or `..`. The adapter enforces checkout boundaries independently.
 - `edit-mismatch` (`tool_result`, `chat`/`build`) — supplies a bounded current file excerpt (`{current}`) when an `edit` fails to match.
 - `missing-path` (`tool_result`, `chat`/`build`/`review`) — supplies nearby directory entries (`{nearby}`) when a path is missing.
 - `recover-truncated-write` (`tool_result`, `chat`/`build`) — flags syntactically incomplete or truncated `write` outputs (`{file}`, `{parse_error}`).
-- `offload-large-output` (`tool_result`, `chat`/`build`/`review`) — offloads outputs exceeding 16 KB or 300 lines outside the checkout via `store_and_reference`, preserving errors.
-- `shell-output-compact` (`tool_result`, `chat`/`build`/`review`) — compacts moderately long `bash` outputs via `compact_output` while preserving error lines and exit codes. (Because `offload-large-output` sorts before `shell-output-compact`, very large outputs offload cleanly under single-change-per-target conflict resolution.)
+- `offload-large-output` (`tool_result`, `chat`/`build`/`review`) — requests external storage via `store_and_reference` when output reaches 16 KiB or 300 lines. The adapter must save the full output before replacing it with a reference.
+- `shell-output-compact` (`tool_result`, `chat`/`build`/`review`) — compacts `bash` output over 8 KiB or 120 lines via `compact_output`, prioritizing diagnostics and the exit code. If both output rules match, offload takes precedence.
 
 ### Build & Review Context and Verification
 - `environment-facts` (`start`, `build`/`review`) — injects adapter-captured `{facts}` into the static start prefix.

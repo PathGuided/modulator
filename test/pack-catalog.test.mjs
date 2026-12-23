@@ -1,7 +1,8 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { readdirSync, readFileSync, statSync } from 'node:fs';
-import { dirname, relative, resolve } from 'node:path';
+import { execSync } from 'node:child_process';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { dirname, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import {
@@ -11,6 +12,7 @@ import {
   createRegistry,
   createStubAdapterCapabilities,
   extractTemplatePlaceholders,
+  interpolateFacts,
   loadSchema,
   matchesModelCondition,
   requiredCapabilitiesForRule,
@@ -22,7 +24,7 @@ const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT = resolve(HERE, '..');
 const PACKS_DIR = resolve(ROOT, 'packs');
 
-const PACK_FILES = [
+const REQUIRED_PACKS = [
   'packs/universal/pack.json',
   'packs/stack/typescript-node/pack.json',
   'packs/stack/elixir/pack.json',
@@ -32,19 +34,12 @@ function loadJson(relPath) {
   return JSON.parse(readFileSync(resolve(ROOT, relPath), 'utf8'));
 }
 
-function collectFilesRecursive(dir) {
-  const out = [];
-  for (const entry of readdirSync(dir)) {
-    const full = resolve(dir, entry);
-    const st = statSync(full);
-    if (st.isDirectory()) {
-      out.push(...collectFilesRecursive(full));
-    } else if (st.isFile()) {
-      out.push(full);
-    }
-  }
-  return out.sort();
-}
+const catalogFiles = readdirSync(PACKS_DIR, { recursive: true, withFileTypes: true })
+  .filter((entry) => entry.isFile())
+  .map((entry) => relative(ROOT, resolve(entry.parentPath, entry.name)).split(sep).join('/'))
+  .sort();
+const PACK_FILES = catalogFiles.filter((path) => path.endsWith('.json'));
+const packs = PACK_FILES.map(loadJson);
 
 function ruleMatchesRole(rule, role) {
   const r = rule.when?.role;
@@ -52,198 +47,92 @@ function ruleMatchesRole(rule, role) {
   return Array.isArray(r) ? r.includes(role) : r === role;
 }
 
-/**
- * Trusted registry mirroring the canonical Track 1B detector, transform, and fact catalog.
- */
-function createCatalogRegistry() {
-  const noopRun = () => ({ matched: false });
-  const noopApply = (payload) => payload;
+// The contracts can be tested before the runtime registry lands. This fixture
+// only describes the catalog's dependencies and cannot simulate rule execution.
+function createCatalogFixture() {
+  const unavailable = () => assert.fail('Catalog fixture only supports validation');
+  const integer = (min, max) => ({ type: 'integer', min, max });
+  const result = ['tool_result'];
+  const finish = ['finish'];
+  const both = ['tool_result', 'finish'];
+  const trigger = (name, events, params) => ({ name, events, params, supportsExpect: false, run: unavailable });
+  const expectation = (name, events) => ({ name, events, supportsExpect: true, run: unavailable });
 
   return createRegistry({
-    facts: [
-      'facts',
-      'nearby',
-      'current',
-      'regressed',
-      'problems',
-      'file',
-      'parse_error',
-      'share',
-      'review_brief',
-    ],
+    facts: ['facts', 'nearby', 'current', 'regressed', 'problems', 'file', 'parse_error', 'review_brief'],
     detectors: [
-      // Universal build/chat/review detectors
-      { name: 'always', supportsExpect: false, run: () => ({ matched: true }) },
-      { name: 'path_not_found', events: ['tool_result'], providesFacts: ['nearby'], run: noopRun },
-      { name: 'path_found', events: ['tool_result'], run: noopRun },
-      { name: 'edit_did_not_match', events: ['tool_result'], providesFacts: ['current'], run: noopRun },
-      { name: 'edit_succeeded', events: ['tool_result'], run: noopRun },
-      { name: 'edit_applied', events: ['tool_result'], run: noopRun },
-      {
-        name: 'single_call_streak',
-        events: ['tool_result'],
-        supportsExpect: false,
-        params: { min: { type: 'integer', min: 2, max: 50 } },
-        run: noopRun,
-      },
-      {
-        name: 'single_lookup_streak',
-        events: ['tool_result'],
-        supportsExpect: false,
-        params: { min: { type: 'integer', min: 2, max: 50 } },
-        run: noopRun,
-      },
-      {
-        name: 'batched_turn',
-        events: ['tool_call', 'tool_result'],
-        params: { min_calls: { type: 'integer', min: 2, max: 50 } },
-        run: noopRun,
-      },
-      { name: 'shell_rewrote_source', events: ['tool_call', 'tool_result'], supportsExpect: false, run: noopRun },
-      { name: 'native_edit', events: ['tool_result'], run: noopRun },
-      {
-        name: 'long_shell_output',
-        events: ['tool_result'],
-        supportsExpect: false,
-        params: {
-          min_lines: { type: 'integer', min: 1, max: 100000 },
-          min_bytes: { type: 'integer', min: 1, max: 10485760 },
-        },
-        run: noopRun,
-      },
-      {
-        name: 'output_over',
-        events: ['tool_result'],
-        supportsExpect: false,
-        params: {
-          kb: { type: 'integer', min: 1, max: 10240 },
-          lines: { type: 'integer', min: 1, max: 100000 },
-        },
-        run: noopRun,
-      },
-      { name: 'file_incomplete', events: ['tool_result'], providesFacts: ['file', 'parse_error'], run: noopRun },
-      { name: 'file_parses', events: ['tool_result', 'finish'], run: noopRun },
-      {
-        name: 'tests_regressed_twice',
-        events: ['tool_result'],
-        providesFacts: ['regressed'],
-        params: { min_regressions: { type: 'integer', min: 1, max: 20 } },
-        run: noopRun,
-      },
-      { name: 'tests_green', events: ['tool_result', 'finish'], run: noopRun },
-      { name: 'diff_unclean', events: ['tool_result', 'finish'], providesFacts: ['problems'], run: noopRun },
-      { name: 'diff_clean', events: ['tool_result', 'finish'], run: noopRun },
-      {
-        name: 'tests_passed_diff_unread',
-        events: ['tool_result'],
-        supportsExpect: false,
-        params: { min_lines: { type: 'integer', min: 1, max: 100000 } },
-        run: noopRun,
-      },
-      { name: 'diff_read', events: ['tool_result', 'finish'], run: noopRun },
-      { name: 'diff_not_reviewed', events: ['finish'], supportsExpect: false, run: noopRun },
-      { name: 'findings_resolved', events: ['finish'], run: noopRun },
-      {
-        name: 'budget_ahead_of_progress',
-        events: ['tool_result'],
-        providesFacts: ['share'],
-        params: { share: { type: 'number', min: 0.1, max: 0.99 } },
-        run: noopRun,
-      },
-      { name: 'broad_traversal_blocked', events: ['tool_call'], supportsExpect: false, run: noopRun },
-      // Review/finish detectors
-      {
-        name: 'calls_made',
-        events: ['tool_result'],
-        supportsExpect: false,
-        params: { min: { type: 'integer', min: 1, max: 1000 } },
-        run: noopRun,
-      },
-      { name: 'read_outside_diff', events: ['tool_result', 'finish'], run: noopRun },
-      {
-        name: 'nothing_executed',
-        events: ['tool_result'],
-        supportsExpect: false,
-        params: { min: { type: 'integer', min: 1, max: 1000 } },
-        run: noopRun,
-      },
-      { name: 'executed', events: ['tool_result', 'finish'], run: noopRun },
-      {
-        name: 'blocking_findings_over',
-        events: ['finish'],
-        supportsExpect: false,
-        params: { max: { type: 'integer', min: 1, max: 100 } },
-        run: noopRun,
-      },
-      { name: 'findings_reassessed', events: ['finish'], run: noopRun },
-      { name: 'only_test_findings', events: ['finish'], supportsExpect: false, run: noopRun },
-      { name: 'defect_marked_advisory', events: ['finish'], supportsExpect: false, run: noopRun },
-      { name: 'verdict_resubmitted', events: ['finish'], run: noopRun },
-      // Stack TypeScript-on-Node detectors
-      { name: 'ts_source_edited', events: ['tool_result', 'finish'], run: noopRun },
-      { name: 'ts_typecheck_passed_for_head', events: ['tool_result', 'finish'], run: noopRun },
-      { name: 'node_esm_ts_import_error', events: ['tool_result'], supportsExpect: false, run: noopRun },
-      { name: 'esm_import_fixed_cleanly', events: ['tool_result', 'finish'], run: noopRun },
-      // Stack Elixir detectors
-      { name: 'elixir_source_edited', events: ['tool_result', 'finish'], run: noopRun },
-      { name: 'elixir_compile_or_test_passed_for_head', events: ['tool_result', 'finish'], run: noopRun },
-      // Team example detector
-      { name: 'rollback_verified', events: ['tool_result', 'finish'], run: noopRun },
+      trigger('always'),
+      trigger('broad_traversal_blocked', ['tool_call']),
+      trigger('path_not_found', result),
+      trigger('edit_did_not_match', result),
+      trigger('file_incomplete', result),
+      trigger('output_over', result, { kb: integer(1, 10240), lines: integer(1, 100000) }),
+      trigger('long_shell_output', result, { min_lines: integer(1, 100000), min_bytes: integer(1, 10485760) }),
+      trigger('shell_rewrote_source', ['tool_call', 'tool_result']),
+      trigger('single_call_streak', result, { min: integer(2, 50) }),
+      trigger('tests_regressed_twice', result),
+      trigger('diff_unclean', both),
+      trigger('tests_passed_diff_unread', result, { min_lines: integer(1, 100000) }),
+      trigger('calls_made', result, { min: integer(1, 1000) }),
+      trigger('nothing_executed', result, { min: integer(1, 1000) }),
+      trigger('blocking_findings_over', finish, { max: integer(1, 100) }),
+      trigger('only_test_findings', finish),
+      trigger('defect_marked_advisory', finish),
+      trigger('diff_not_reviewed', finish),
+      trigger('ts_source_edited', both),
+      trigger('node_esm_ts_import_error', result),
+      trigger('elixir_source_edited', both),
+      expectation('path_found', result),
+      expectation('edit_succeeded', result),
+      expectation('file_parses', both),
+      expectation('native_edit', result),
+      expectation('batched_turn', ['tool_call', 'tool_result']),
+      expectation('tests_green', both),
+      expectation('diff_clean', both),
+      expectation('diff_read', both),
+      expectation('read_outside_diff', both),
+      expectation('executed', both),
+      expectation('findings_reassessed', finish),
+      expectation('verdict_resubmitted', finish),
+      expectation('findings_resolved', finish),
+      expectation('ts_typecheck_passed_for_head', both),
+      expectation('esm_import_fixed_cleanly', both),
+      expectation('elixir_compile_or_test_passed_for_head', both),
     ],
     transforms: [
       {
         name: 'compact_output',
         targets: ['output'],
-        params: {
-          max_lines: { type: 'integer', min: 10, max: 10000 },
-          max_bytes: { type: 'integer', min: 256, max: 1048576 },
-          head_lines: { type: 'integer', min: 1, max: 5000 },
-          tail_lines: { type: 'integer', min: 1, max: 5000 },
-        },
-        apply: noopApply,
+        params: { max_lines: integer(10, 10000), max_bytes: integer(512, 1048576) },
+        apply: unavailable,
       },
-      {
-        name: 'store_and_reference',
-        targets: ['output'],
-        params: {
-          preview_head_lines: { type: 'integer', min: 1, max: 1000 },
-          preview_tail_lines: { type: 'integer', min: 1, max: 1000 },
-          max_preview_bytes: { type: 'integer', min: 128, max: 65536 },
-          namespace: { type: 'string', maxLength: 128 },
-        },
-        apply: noopApply,
-      },
-      {
-        name: 'normalize_tool_input',
-        targets: ['input'],
-        params: {
-          trim_whitespace: { type: 'boolean' },
-          normalize_slashes: { type: 'boolean' },
-          strip_leading_dot_slash: { type: 'boolean' },
-          collapse_duplicate_slashes: { type: 'boolean' },
-          reject_parent_traversal: { type: 'boolean' },
-          max_read_limit: { type: 'integer', min: 1, max: 100000 },
-        },
-        apply: noopApply,
-      },
-      {
-        name: 'widen_small_read',
-        targets: ['input'],
-        params: {
-          max_file_lines: { type: 'integer', min: 50, max: 10000 },
-        },
-        apply: noopApply,
-      },
+      { name: 'store_and_reference', targets: ['output'], apply: unavailable },
     ],
   });
 }
 
+const registry = existsSync(new URL('../src/detectors/', import.meta.url))
+  ? (await import('../src/detectors/index.mjs')).createDefaultRegistry()
+  : createCatalogFixture();
+
 describe('Bundled pack catalog schema, digest, and activation validation', () => {
   const schema = loadSchema('rulePack');
-  const registry = createCatalogRegistry();
   const fullCaps = createStubAdapterCapabilities();
 
+  // node --test --test-name-pattern='npm archive' test/pack-catalog.test.mjs
+  it('includes the bundled rules in the npm archive', () => {
+    const [archive] = JSON.parse(execSync('npm pack --dry-run --ignore-scripts --offline --json', {
+      cwd: ROOT,
+      encoding: 'utf8',
+    }));
+    const published = new Set(archive.files.map((file) => file.path));
+    for (const path of PACK_FILES) assert.ok(published.has(path), path);
+  });
+
   it('validates every bundled pack against schema/rule-pack.schema.json and validateRulePack()', () => {
+    for (const required of REQUIRED_PACKS) {
+      assert.ok(PACK_FILES.includes(required), 'Missing bundled pack ' + required);
+    }
     const allowedRootKeys = new Set(Object.keys(schema.properties));
     const allowedRuleKeys = new Set(Object.keys(schema.$defs.rule.properties));
     const allowedWhenKeys = new Set(Object.keys(schema.$defs.when.properties));
@@ -286,7 +175,7 @@ describe('Bundled pack catalog schema, digest, and activation validation', () =>
         assert.ok(allowedDoKeys.has(doKeys[0]), `${relPath} rule "${rule.id}": unknown do action "${doKeys[0]}"`);
       }
 
-      // Full fail-closed contract + registry + capability validation
+      // Check registry signatures and adapter capabilities.
       const res = validateRulePack(pack, {
         registry,
         capabilities: fullCaps,
@@ -319,20 +208,10 @@ describe('Bundled pack catalog schema, digest, and activation validation', () =>
     }
   });
 
-  it('activates universal + typescript-node + elixir packs together without collisions and supports team disablement', () => {
-    const universal = loadJson('packs/universal/pack.json');
-    const tsNode = loadJson('packs/stack/typescript-node/pack.json');
-    const elixir = loadJson('packs/stack/elixir/pack.json');
-
-    const combined = validateRulePacksForActivation([universal, tsNode, elixir], {
-      registry,
-      capabilities: fullCaps,
-    });
-    assert.equal(combined.ok, true, `Combined activation failed: ${combined.errors.join('; ')}`);
-    assert.equal(
-      combined.activeRules.length,
-      universal.rules.length + tsNode.rules.length + elixir.rules.length,
-    );
+  it('activates all bundled packs together without collisions and supports team disablement', () => {
+    const combined = validateRulePacksForActivation(packs, { registry, capabilities: fullCaps });
+    assert.equal(combined.ok, true, combined.errors.join('; '));
+    assert.equal(combined.activeRules.length, packs.flatMap((pack) => pack.rules).length);
 
     // Deterministic ordering: stack rules precede universal rules, then stable rule ID
     const layers = combined.activeRules.map((r) => r.pack_layer);
@@ -347,12 +226,6 @@ describe('Bundled pack catalog schema, digest, and activation validation', () =>
       'All rules after first universal must be universal layer',
     );
 
-    // Confirm conflict tie-break: offload-large-output sorts ahead of shell-output-compact
-    assert.ok(
-      'offload-large-output' < 'shell-output-compact',
-      'offload-large-output must deterministically precede shell-output-compact on huge shell outputs',
-    );
-
     // Verify a team pack can cleanly disable isolated Review (`fresh-self-review`)
     const teamDisableReview = {
       schema_version: SCHEMA_VERSIONS.RULE_PACK,
@@ -364,7 +237,7 @@ describe('Bundled pack catalog schema, digest, and activation validation', () =>
       rules: [],
     };
     const teamDigest = computePackDigest(teamDisableReview);
-    const withTeam = validateRulePacksForActivation([universal, tsNode, { ...teamDisableReview, digest: teamDigest }], {
+    const withTeam = validateRulePacksForActivation([...packs, { ...teamDisableReview, digest: teamDigest }], {
       registry,
       capabilities: fullCaps,
       approvedTeamDigests: [teamDigest],
@@ -378,6 +251,31 @@ describe('Bundled pack catalog schema, digest, and activation validation', () =>
     assert.ok(
       withTeam.explain.some((e) => e.rule_id === 'fresh-self-review' && e.status === 'disabled'),
     );
+  });
+
+  // node --test --test-name-pattern='offload before compaction' test/pack-catalog.test.mjs
+  it('activates offload before compaction and only requests compaction above its limits', () => {
+    const combined = validateRulePacksForActivation(packs, { registry, capabilities: fullCaps });
+    assert.ok(combined.ok, combined.errors.join('; '));
+    const outputRules = combined.activeRules
+      .map(({ rule }) => rule)
+      .filter(({ when, do: action }) =>
+        when.event === 'tool_result' && action.change && (!when.tool || when.tool.includes('bash')),
+      );
+    assert.deepEqual(
+      outputRules.map(({ id, when, do: { change } }) => [id, when.detector, change.transform ?? change]),
+      [
+        ['offload-large-output', 'output_over', 'store_and_reference'],
+        ['shell-output-compact', 'long_shell_output', 'compact_output'],
+      ],
+    );
+
+    const [offload, compact] = outputRules;
+    const { max_bytes, max_lines } = compact.do.change.params;
+    assert.equal(compact.when.params.min_bytes, max_bytes + 1);
+    assert.equal(compact.when.params.min_lines, max_lines + 1);
+    assert.ok(compact.when.params.min_bytes < offload.when.params.kb * 1024);
+    assert.ok(compact.when.params.min_lines < offload.when.params.lines);
   });
 
   it('uses only valid registered template placeholders with zero malformed braces', () => {
@@ -394,12 +292,27 @@ describe('Bundled pack catalog schema, digest, and activation validation', () =>
             assert.ok(registry.hasFact(fact), `${relPath} rule "${rule.id}": unregistered fact "{${fact}}"`);
           }
         }
+        if (rule.if_ignored) {
+          // Finish events may have none of the facts from the original tool result.
+          assert.deepEqual(interpolateFacts(rule.if_ignored.refuse, {}).missingFacts, [], rule.id);
+        }
       }
     }
   });
 });
 
-describe('Role gating: chat has low-cost defaults and ZERO heavy finish or review gates', () => {
+describe('Role gating for chat, build, and review', () => {
+  // node --test --test-name-pattern='broad lookups' test/pack-catalog.test.mjs
+  it('refuses broad lookups for every supported lookup tool across roles', () => {
+    const universal = loadJson('packs/universal/pack.json');
+    const guard = universal.rules.find((rule) => rule.id === 'block-root-traversal');
+    assert.equal(guard.when.event, 'tool_call');
+    assert.equal(guard.when.detector, 'broad_traversal_blocked');
+    assert.ok(guard.do.refuse);
+    for (const role of ['chat', 'build', 'review']) assert.ok(ruleMatchesRole(guard, role), role);
+    for (const tool of ['find', 'ls', 'grep']) assert.ok(guard.when.tool.includes(tool), tool);
+  });
+
   it('provides useful chat recovery and output hygiene without start bloat, finish gates, or Review', () => {
     const universal = loadJson('packs/universal/pack.json');
     const chatRules = universal.rules.filter((r) => ruleMatchesRole(r, 'chat'));
@@ -479,23 +392,20 @@ describe('Model exclusions protect frontier/high-cost models from workhorse habi
     'openai/gpt-4o-mini',
   ];
 
+  const byId = new Map(packs.flatMap((pack) => pack.rules.map((rule) => [rule.id, rule])));
+  const workhorseHabitRuleIds = [
+    'use-edit-tools',
+    'batch-calls',
+    'inspect-diff',
+    'trace-callers',
+    'review-live-probe',
+    'triage-findings',
+    'trace-test-flaw',
+    'fresh-self-review',
+    'elixir-mix-exunit-guidance',
+  ];
+
   it('excludes frontier/high-cost models from workhorse habit rules while keeping affordable models active', () => {
-    const universal = loadJson('packs/universal/pack.json');
-    const elixir = loadJson('packs/stack/elixir/pack.json');
-    const byId = new Map([...universal.rules, ...elixir.rules].map((r) => [r.id, r]));
-
-    const workhorseHabitRuleIds = [
-      'use-edit-tools',
-      'batch-calls',
-      'inspect-diff',
-      'trace-callers',
-      'review-live-probe',
-      'triage-findings',
-      'trace-test-flaw',
-      'fresh-self-review',
-      'elixir-mix-exunit-guidance',
-    ];
-
     for (const id of workhorseHabitRuleIds) {
       const rule = byId.get(id);
       assert.ok(rule, `Missing expected workhorse habit rule "${id}"`);
@@ -519,11 +429,6 @@ describe('Model exclusions protect frontier/high-cost models from workhorse habi
   });
 
   it('keeps universal safety, recovery, output hygiene, regression, and compiler obligations active across all models', () => {
-    const universal = loadJson('packs/universal/pack.json');
-    const tsNode = loadJson('packs/stack/typescript-node/pack.json');
-    const elixir = loadJson('packs/stack/elixir/pack.json');
-    const byId = new Map([...universal.rules, ...tsNode.rules, ...elixir.rules].map((r) => [r.id, r]));
-
     const allModelRuleIds = [
       'environment-facts',
       'review-brief',
@@ -541,12 +446,10 @@ describe('Model exclusions protect frontier/high-cost models from workhorse habi
       'elixir-compile-and-test-before-finish',
     ];
 
-    // Ensure every bundled rule is explicitly categorized (either frontier-excluded or all-model)
-    const excludedRules = [...byId.values()].filter((r) => Array.isArray(r.when.model?.exclude));
-    assert.equal(
-      allModelRuleIds.length + excludedRules.length,
-      byId.size,
-      'Every bundled rule must be covered by either the frontier-excluded or all-model check',
+    assert.deepEqual(
+      [...byId.keys()].sort(),
+      [...workhorseHabitRuleIds, ...allModelRuleIds].sort(),
+      'Each bundled rule must have an explicit model policy',
     );
 
     for (const id of allModelRuleIds) {
@@ -624,19 +527,19 @@ describe('Anti-contamination lint across packs/', () => {
   const FORBIDDEN_PATTERNS = [
     {
       label: 'PostgreSQL / PG17 / sysver hint',
-      re: /\b(pg17|postgres(?:ql)?|pg_catalog|pg_class|pg_attribute|pg_regress|psql|initdb|sysver|system_time|for\s+system_time|temporal\s+table)\b/i,
+      re: /(?<![a-z0-9])(pg17|postgres(?:ql)?|pg_catalog|pg_class|pg_attribute|pg_regress|psql|initdb|sysver|system_time|for\s+system_time|temporal\s+table)(?![a-z0-9])/i,
     },
     {
       label: 'SQLite hint',
-      re: /\b(sqlite3?|libsqlite|\.sqlite)\b/i,
+      re: /(?<![a-z0-9])(sqlite3?|libsqlite)(?![a-z0-9])/i,
     },
     {
       label: 'Benchmark / holdout / evaluation repo reference',
-      re: /\b(spec[\s_-]?gym|benchmark|holdout|grader|sindresorhus|honojs|ajv-validator|\bgot\b|\bhono\b|\bajv\b)\b/i,
+      re: /(?<![a-z0-9])(spec[\s_-]?gym|benchmark|holdout|grader|sindresorhus|honojs|ajv-validator|got|hono|ajv)(?![a-z0-9])/i,
     },
     {
       label: 'v0.1 spec harness or model-profile benchmark hint',
-      re: /\b(junior_protocol|modulator_complete_build|modulator_complete_review|candidate\.patch|req-\d+|deepseek-official-v2|deepseek-isoquant-v2|gpt-6-luna|lenient-reviewer|disposable\s+copies|mutant)\b/i,
+      re: /(?<![a-z0-9])(junior_protocol|modulator_complete_build|modulator_complete_review|candidate\.patch|req-\d+|deepseek-official-v2|deepseek-isoquant-v2|gpt-6-luna|lenient-reviewer|disposable\s+copies|mutant)(?![a-z0-9])/i,
     },
     {
       label: 'Hardcoded machine/user path or external repository URL',
@@ -644,20 +547,37 @@ describe('Anti-contamination lint across packs/', () => {
     },
   ];
 
-  it('contains zero benchmark, scenario, PG17, SQLite, or eval-repo hint strings anywhere in packs/', () => {
-    const files = collectFilesRecursive(PACKS_DIR);
-    assert.ok(files.length >= PACK_FILES.length, 'Expected bundled pack files under packs/');
-
+  function findHints(path, raw) {
+    const parts = [raw];
+    if (path.endsWith('.json')) {
+      JSON.parse(raw, (key, value) => {
+        parts.push(key);
+        if (typeof value === 'string') parts.push(value);
+        return value;
+      });
+    }
+    const text = parts.join('\n');
     const violations = [];
-    for (const fullPath of files) {
-      const rel = relative(ROOT, fullPath);
-      const text = readFileSync(fullPath, 'utf8');
-      for (const { label, re } of FORBIDDEN_PATTERNS) {
-        const match = text.match(re);
-        if (match) {
-          violations.push(`${rel}: matched forbidden ${label} (${JSON.stringify(match[0])})`);
-        }
-      }
+    for (const { label, re } of FORBIDDEN_PATTERNS) {
+      const match = text.match(re);
+      if (match) violations.push(label + ' (' + JSON.stringify(match[0]) + ')');
+    }
+    return violations;
+  }
+
+  // node --test --test-name-pattern='decoded JSON' test/pack-catalog.test.mjs
+  it('detects hints in identifiers and decoded JSON without matching unrelated substrings', () => {
+    for (const raw of ['"pg17_fixture"', '"sqlite_master"', '"postgre\\u0073ql"']) {
+      assert.ok(findHints('pack.json', raw).length > 0, raw);
+    }
+    assert.deepEqual(findHints('pack.json', '"forgotten"'), []);
+  });
+
+  it('contains zero benchmark, scenario, PG17, SQLite, or eval-repo hint strings anywhere in packs/', () => {
+    const violations = [];
+    for (const rel of catalogFiles) {
+      const text = readFileSync(resolve(ROOT, rel), 'utf8');
+      for (const hint of findHints(rel, text)) violations.push(rel + ' matched forbidden ' + hint);
     }
 
     assert.deepEqual(violations, [], `Anti-contamination lint violations:\n- ${violations.join('\n- ')}`);
