@@ -223,4 +223,4 @@ npm run smoke # End-to-end Pi CLI install and extension smoke test in an isolate
 
 ## License
 
-Apache-2.0. See [LICENSE](LICENSE) and [NOTICE](NOTICE).
+Pi Modulator and its bundled skills use [Apache-2.0](LICENSE). The PostgreSQL source excerpts in the example patches and report retain the [PostgreSQL License](NOTICE).

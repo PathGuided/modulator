@@ -8,7 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Changed
-- Relicensed the repository from `GPL-3.0-only` to `Apache-2.0` (`LICENSE`, `package.json`, `README.md`) and added `NOTICE` attributing PostgreSQL 17 context hunks in `examples/pg17-sysver/artifacts/vanilla.patch`, `examples/pg17-sysver/artifacts/profiled.patch`, and `docs/pg17-sysver/index.html`.
+- Relicensed Pi Modulator and its three bundled skills from `GPL-3.0-only` to `Apache-2.0`. The package includes `LICENSE` and `NOTICE`. The offline report also includes the PostgreSQL license for its source excerpts.
 - Verified install commands in a clean environment and updated `README.md` to remove the unpublished `npm:` install command while documenting verified GitHub, local checkout, and single-session extension commands.
 - Narrowed `README.md` and PostgreSQL 17 example descriptions of the archived v0.1 profiles to disclose detailed development checklists inside the public v0.1 review prompts (`audit_caller_and_producer_seams`, `verify_review_with_live_probe`), distinct from rules naming PostgreSQL.
 

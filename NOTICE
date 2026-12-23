@@ -8,17 +8,15 @@ This product includes software developed at PathGuided
 Third-Party Notices
 ------------------------------------------------------------------------
 
-This repository includes bundled PostgreSQL 17 evaluation patch and
-report artifacts that contain unified diff context hunks derived from
-PostgreSQL 17.12 (REL_17_STABLE, commit
-74523aec0df9fa0bbe53d421fa5d56ea7fda0cf7):
+The following evaluation artifacts in the source repository contain
+patch context and source excerpts from PostgreSQL 17.12 (REL_17_STABLE,
+commit 74523aec0df9fa0bbe53d421fa5d56ea7fda0cf7).
 
   - examples/pg17-sysver/artifacts/vanilla.patch
   - examples/pg17-sysver/artifacts/profiled.patch
-  - docs/pg17-sysver/index.html (embedded diff views and JSON payload)
+  - docs/pg17-sysver/index.html (diffs, tool output and JSON payload)
 
-Those context hunks are derived from PostgreSQL, which is distributed
-under the PostgreSQL License:
+The PostgreSQL License applies to those excerpts.
 
   PostgreSQL Database Management System
   (also known as Postgres, formerly known as Postgres95)
