@@ -186,6 +186,55 @@ export function sanitizeSecrets(text, secrets = []) {
   return redactText(out).text;
 }
 
+const THINKING_MODES = new Set(['auto', 'disabled', 'enabled']);
+const REASONING_CONTENT_COMPAT_MODES = new Set(['auto', 'always', 'never']);
+
+function normalizeThinkingMode(value = 'auto') {
+  const mode = typeof value === 'string' ? value.trim() : value;
+  if (!THINKING_MODES.has(mode)) {
+    throw new RangeError(`thinking must be "auto", "disabled", or "enabled" (got ${JSON.stringify(value)})`);
+  }
+  return mode;
+}
+
+function normalizeReasoningContentCompat(value = 'auto') {
+  const mode = typeof value === 'string' ? value.trim() : value;
+  if (!REASONING_CONTENT_COMPAT_MODES.has(mode)) {
+    throw new RangeError(`reasoningContentCompat must be "auto", "always", or "never" (got ${JSON.stringify(value)})`);
+  }
+  return mode;
+}
+
+function isDeepSeekUrl(baseUrl) {
+  if (typeof baseUrl !== 'string' || !baseUrl.trim()) return false;
+  let parsed;
+  try {
+    parsed = new URL(baseUrl.trim());
+  } catch {
+    return false;
+  }
+  if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return false;
+  const host = parsed.hostname.toLowerCase();
+  return host === 'deepseek.com' || host.endsWith('.deepseek.com');
+}
+
+function isDeepSeekModel(model) {
+  return typeof model === 'string' && /(?:^|[/:._-])deepseek(?:$|[/:._-])/i.test(model);
+}
+
+function shouldIncludeReasoningContent({
+  reasoningContentCompat = 'auto',
+  thinking = 'auto',
+  baseUrl = null,
+  model = null,
+} = {}) {
+  if (reasoningContentCompat === 'always') return true;
+  if (reasoningContentCompat === 'never') return false;
+  if (thinking === 'disabled') return false;
+  if (thinking === 'enabled') return true;
+  return isDeepSeekUrl(baseUrl) || isDeepSeekModel(model);
+}
+
 /**
  * Return true if `urlString` points to loopback (`127.0.0.1`, `localhost`, or `::1`).
  */
@@ -426,7 +475,29 @@ export function buildCheckpointPromptMessages({
   registry = createDefaultRegistry(),
   systemPrompt = DEFAULT_SYSTEM_PROMPT,
   promptFormat = 'openai-compat',
+  includeReasoningContent = null,
+  reasoningContentCompat = 'auto',
+  thinking = 'auto',
+  baseUrl = null,
+  model = null,
 } = {}) {
+  if (includeReasoningContent != null && typeof includeReasoningContent !== 'boolean') {
+    throw new TypeError('includeReasoningContent must be a boolean or null');
+  }
+  const thinkingMode = normalizeThinkingMode(thinking);
+  const compatMode = normalizeReasoningContentCompat(reasoningContentCompat ?? 'auto');
+  const selectedModel = (typeof model === 'string' && model.trim())
+    || (typeof checkpoint?.model === 'string' && checkpoint.model.trim())
+    || null;
+  const effectiveModel = selectedModel && selectedModel !== 'unknown-model' ? selectedModel : null;
+  const effectiveIncludeReasoningContent = promptFormat !== 'pi' && compatMode !== 'never' &&
+    (includeReasoningContent ?? shouldIncludeReasoningContent({
+      reasoningContentCompat: compatMode,
+      thinking: thinkingMode,
+      baseUrl,
+      model: effectiveModel,
+    }));
+
   const effectivePrefixEvents = Array.isArray(prefixEvents)
     ? prefixEvents
     : Array.isArray(checkpoint?.prefix_events)
@@ -452,6 +523,15 @@ export function buildCheckpointPromptMessages({
       throw new Error('Supply either recorded checkpoint events or a non-empty messages array');
     }
     prefixMessages = structuredClone(checkpoint.messages);
+    for (const msg of prefixMessages) {
+      if (!msg || typeof msg !== 'object') continue;
+      if (!effectiveIncludeReasoningContent) {
+        delete msg.reasoning_content;
+      } else if (msg.role === 'assistant' && Array.isArray(msg.tool_calls) && msg.tool_calls.length &&
+          typeof msg.reasoning_content !== 'string') {
+        msg.reasoning_content = '';
+      }
+    }
   } else {
     prefixMessages = [{ role: 'system', content: systemPrompt }];
     const allEvents = [
@@ -462,13 +542,28 @@ export function buildCheckpointPromptMessages({
     let calls = [];
     let results = [];
     let turn = null;
+    let reasoningContent = null;
+    const extractReasoningContent = (ev) => {
+      if (typeof ev.reasoning_content === 'string') return ev.reasoning_content;
+      if (typeof ev.observations?.reasoning_content === 'string') return ev.observations.reasoning_content;
+      if (typeof ev.observations?.facts?.reasoning_content === 'string') return ev.observations.facts.reasoning_content;
+      return null;
+    };
     const flushBatch = () => {
       if (!calls.length) return;
       const completed = new Set(results.map(result => result.tool_call_id));
       const paired = calls.filter(call => completed.has(call.id));
       const pending = calls.filter(call => !completed.has(call.id));
       if (paired.length) {
-        prefixMessages.push({ role: 'assistant', content: null, tool_calls: paired }, ...results);
+        prefixMessages.push(
+          {
+            role: 'assistant',
+            content: null,
+            ...(effectiveIncludeReasoningContent ? { reasoning_content: reasoningContent ?? '' } : {}),
+            tool_calls: paired,
+          },
+          ...results,
+        );
       }
       // A trigger may fall between results of a parallel batch. Keep pending
       // proposals as context without claiming that those calls have run.
@@ -479,6 +574,7 @@ export function buildCheckpointPromptMessages({
       calls = [];
       results = [];
       turn = null;
+      reasoningContent = null;
     };
 
     for (let i = 0; i < allEvents.length; i += 1) {
@@ -489,6 +585,10 @@ export function buildCheckpointPromptMessages({
         const callId = ev.call_id || `call-${ev.seq ?? i}`;
         if (turn !== ev.turn || (ev.type === 'tool_call' && results.length)) flushBatch();
         turn = ev.turn;
+        const evReasoning = extractReasoningContent(ev);
+        if (evReasoning !== null && (reasoningContent === null || (reasoningContent === '' && evReasoning !== ''))) {
+          reasoningContent = evReasoning;
+        }
         if (!calls.some(call => call.id === callId)) {
           calls.push({
             id: callId, type: 'function',
@@ -1182,6 +1282,7 @@ function refused(error) {
 function createLiveRunner({
   model, pricing, maxSpendUsd, maxTokens, temperature, timeoutMs, rule, ruleMessage,
   registry, systemPrompt, secrets, pi = false,
+  baseUrl = null, thinking = 'auto', reasoningContentCompat = null,
 }, invoke) {
   if (!Number.isSafeInteger(timeoutMs) || timeoutMs < 1 || timeoutMs > 2 ** 31 - 1) {
     throw new RangeError('timeoutMs must be a positive 32-bit integer');
@@ -1223,6 +1324,10 @@ function createLiveRunner({
       const prompt = buildCheckpointPromptMessages({
         checkpoint, prefixEvents, prefixSha256, rule: effectiveRule, ruleMessage, enabled, registry, systemPrompt,
         promptFormat: pi ? 'pi' : 'openai-compat',
+        baseUrl,
+        model: effectiveModel,
+        thinking,
+        reasoningContentCompat,
       });
       metadata = {
         prefix_sha256: prompt.prefixSha256,
@@ -1287,6 +1392,8 @@ export function createOpenAICompatCheckpointRunner({
   retryBaseDelayMs = DEFAULT_RETRY_BASE_DELAY_MS,
   maxBackoffMs = DEFAULT_MAX_BACKOFF_MS,
   maxSpendUsd = null,
+  thinking = 'auto',
+  reasoningContentCompat = 'auto',
 } = {}) {
   const endpointUrl = resolveChatCompletionsUrl(baseUrl);
   const localEndpoint = isLocalhostUrl(baseUrl);
@@ -1300,13 +1407,17 @@ export function createOpenAICompatCheckpointRunner({
   if (!Number.isSafeInteger(maxRetries) || maxRetries < 0 || maxRetries > 20) {
     throw new RangeError('maxRetries must be an integer in [0, 20]');
   }
+  const thinkingMode = normalizeThinkingMode(thinking);
+  const compatMode = normalizeReasoningContentCompat(reasoningContentCompat);
   const secrets = secretKey ? [secretKey] : [];
   return createLiveRunner({
     model, pricing, maxSpendUsd, maxTokens, temperature, timeoutMs, rule, ruleMessage, registry, systemPrompt, secrets,
+    baseUrl, thinking: thinkingMode, reasoningContentCompat: compatMode,
   }, async ({ prompt, model, pricing, allowance }) => {
     const body = JSON.stringify({
       model, messages: prompt.messages, temperature, max_tokens: maxTokens,
       ...(Array.isArray(tools) && tools.length > 0 ? { tools } : {}),
+      ...(thinkingMode !== 'auto' ? { thinking: { type: thinkingMode } } : {}),
     });
     if (allowance !== null) {
       if (!pricing) return refused('Capped HTTP runs require input and output prices');

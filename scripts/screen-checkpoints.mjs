@@ -65,6 +65,10 @@ Execution Options:
   --max-retries N              Bounded HTTP 429/5xx retries for --runner openai-compat (default: 3)
   --temperature FLOAT          Sampling temperature for live runners (default: 0)
   --max-tokens N               Max completion tokens for live runners (default: 1024)
+  --thinking MODE              Thinking mode for --runner openai-compat: auto|disabled|enabled (default: auto)
+  --reasoning-content-compat MODE
+                               Include reasoning_content on reconstructed assistant tool turns for
+                               --runner openai-compat: auto|always|never (default: auto)
   --pi-path PATH               Path to pi executable for --runner pi (default: pi)
   --rule-file PATH             JSON file containing a candidate RuleDefinition or RulePack
   --rule-message TEXT          Explicit treatment message override for live runners
@@ -150,6 +154,8 @@ export function parseCliArgs(argv = process.argv.slice(2), { env = process.env }
       'max-retries': { type: 'string', default: '3' },
       temperature: { type: 'string', default: '0' },
       'max-tokens': { type: 'string', default: '1024' },
+      thinking: { type: 'string' },
+      'reasoning-content-compat': { type: 'string' },
       'pi-path': { type: 'string', default: 'pi' },
       'rule-file': { type: 'string' },
       'rule-message': { type: 'string' },
@@ -246,8 +252,28 @@ export function parseCliArgs(argv = process.argv.slice(2), { env = process.env }
     );
   }
 
-  if (runner !== 'openai-compat' && (values['base-url'] !== undefined || values['api-key-env'] !== undefined)) {
-    throw new Error('--base-url and --api-key-env are only valid with --runner openai-compat');
+  if (runner !== 'openai-compat' && (
+    values['base-url'] !== undefined ||
+    values['api-key-env'] !== undefined ||
+    values.thinking !== undefined ||
+    values['reasoning-content-compat'] !== undefined
+  )) {
+    throw new Error(
+      '--base-url, --api-key-env, --thinking, and --reasoning-content-compat are only valid with --runner openai-compat',
+    );
+  }
+
+  const thinking = values.thinking !== undefined ? values.thinking.trim() : 'auto';
+  if (!['auto', 'disabled', 'enabled'].includes(thinking)) {
+    throw new RangeError(`--thinking must be auto, disabled, or enabled (got ${JSON.stringify(values.thinking)})`);
+  }
+  const reasoningContentCompat = values['reasoning-content-compat'] !== undefined
+    ? values['reasoning-content-compat'].trim()
+    : 'auto';
+  if (!['auto', 'always', 'never'].includes(reasoningContentCompat)) {
+    throw new RangeError(
+      `--reasoning-content-compat must be auto, always, or never (got ${JSON.stringify(values['reasoning-content-compat'])})`,
+    );
   }
 
   let baseUrl = null;
@@ -308,6 +334,8 @@ export function parseCliArgs(argv = process.argv.slice(2), { env = process.env }
       maxRetries,
       temperature,
       maxTokens,
+      thinking,
+      reasoningContentCompat,
       piPath,
       ruleFile: values['rule-file'] ? resolve(values['rule-file']) : null,
       ruleMessage: values['rule-message'] ?? null,
@@ -750,7 +778,19 @@ export async function runCli(argv = process.argv.slice(2), { env = process.env }
       // even a randomized control arm can make a paid call.
       for (const checkpoint of loaded.checkpoints) {
         buildCheckpointPromptMessages({
-          checkpoint, enabled: true, rule, ruleMessage: opts.ruleMessage, promptFormat: opts.runner,
+          checkpoint,
+          enabled: true,
+          rule,
+          ruleMessage: opts.ruleMessage,
+          promptFormat: opts.runner,
+          ...(opts.runner === 'openai-compat'
+            ? {
+                baseUrl: opts.baseUrl,
+                model: opts.model,
+                thinking: opts.thinking,
+                reasoningContentCompat: opts.reasoningContentCompat,
+              }
+            : {}),
         });
       }
       const common = {
@@ -770,7 +810,12 @@ export async function runCli(argv = process.argv.slice(2), { env = process.env }
         const apiKey = opts.apiKeyEnv && typeof env?.[opts.apiKeyEnv] === 'string' ? env[opts.apiKeyEnv].trim() : '';
         if (apiKey) secrets.push(apiKey);
         runner = createOpenAICompatCheckpointRunner({
-          ...common, baseUrl: opts.baseUrl, apiKey, maxRetries: opts.maxRetries,
+          ...common,
+          baseUrl: opts.baseUrl,
+          apiKey,
+          maxRetries: opts.maxRetries,
+          thinking: opts.thinking,
+          reasoningContentCompat: opts.reasoningContentCompat,
         });
       } else {
         for (const [key, value] of Object.entries(env)) {
