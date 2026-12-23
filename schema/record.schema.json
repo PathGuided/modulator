@@ -111,6 +111,36 @@
           }
         }
       }
+    },
+    {
+      "if": {
+        "properties": {
+          "trace": {
+            "required": ["incomplete_reasons"],
+            "properties": {
+              "incomplete_reasons": { "contains": { "enum": ["cancelled", "timeout", "missing_observations"] } }
+            }
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "response": {
+            "properties": {
+              "status": { "enum": ["unknown", "incomplete", "unmeasured", "none"] },
+              "cleared_finish_gate": { "const": false }
+            }
+          }
+        },
+        "if": {
+          "properties": {
+            "opportunity": { "required": ["obligation_armed"], "properties": { "obligation_armed": { "const": true } } }
+          }
+        },
+        "then": {
+          "properties": { "response": { "properties": { "status": { "enum": ["unknown", "incomplete"] } } } }
+        }
+      }
     }
   ],
   "$defs": {
@@ -384,6 +414,9 @@
             "properties": {
               "incomplete_reasons": { "minItems": 1 }
             }
+          },
+          "else": {
+            "properties": { "incomplete_reasons": { "maxItems": 0 } }
           }
         }
       ]

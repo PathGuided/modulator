@@ -194,6 +194,17 @@
     }
   },
   {
+    "name": "expect-command-with-detector-params",
+    "expected_code": "INVALID_EXPECT_CHECK",
+    "rule": {
+      "id": "command-params",
+      "pack": "team",
+      "when": { "event": "tool_result" },
+      "do": { "tell": "Check it." },
+      "expect": { "command": "npm test", "params": { "min": 2 } }
+    }
+  },
+  {
     "name": "empty-model-condition",
     "expected_code": "MISSING_REQUIRED",
     "rule": {

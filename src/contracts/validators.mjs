@@ -28,6 +28,7 @@ import {
   SUPPRESSION_REASON_SET,
 } from './constants.mjs';
 import { computePackDigest, extractTemplatePlaceholders } from './patterns.mjs';
+import { createRegistry } from './registry.mjs';
 
 const RE_SLUG = /^[a-z0-9][a-z0-9._-]{1,63}$/;
 const RE_SESSION_ID = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/;
@@ -394,10 +395,10 @@ function validateObservations(obs, path, issues) {
       if (Object.hasOwn(g, 'dirty') && typeof g.dirty !== 'boolean') {
         addIssue(issues, CONTRACT_ERROR_CODES.INVALID_TYPE, `${gp}.dirty`, `${gp}.dirty: expected boolean`);
       }
-      for (const arrField of ['changed_files', 'untracked_files', 'problems']) {
+      for (const [arrField, maxLen] of [['changed_files', 4096], ['untracked_files', 4096], ['problems', 1000]]) {
         if (Object.hasOwn(g, arrField)) {
-          if (!Array.isArray(g[arrField]) || !g[arrField].every((s) => typeof s === 'string' && s.length > 0)) {
-            addIssue(issues, CONTRACT_ERROR_CODES.INVALID_TYPE, `${gp}.${arrField}`, `${gp}.${arrField}: expected array of non-empty strings`);
+          if (!Array.isArray(g[arrField]) || !g[arrField].every((s) => typeof s === 'string' && s.length > 0 && s.length <= maxLen)) {
+            addIssue(issues, CONTRACT_ERROR_CODES.INVALID_TYPE, `${gp}.${arrField}`, `${gp}.${arrField}: expected array of non-empty strings up to ${maxLen} characters`);
           }
         }
       }
@@ -605,9 +606,6 @@ export function validateEvent(event) {
       if (Object.hasOwn(event, 'verdict') && !REVIEW_VERDICT_SET.has(event.verdict)) {
         addIssue(issues, CONTRACT_ERROR_CODES.INVALID_ENUM, 'event.verdict', 'event.verdict: expected pass or needs-fix');
       }
-      if (Object.hasOwn(event, 'reason') && (typeof event.reason !== 'string' || event.reason.length > 4000)) {
-        addIssue(issues, CONTRACT_ERROR_CODES.INVALID_TYPE, 'event.reason', 'event.reason: expected string <= 4000 chars');
-      }
       if (Object.hasOwn(event, 'review_result')) {
         const rr = event.review_result;
         const rp = 'event.review_result';
@@ -656,6 +654,9 @@ export function validateEvent(event) {
     }
   }
 
+  if (Object.hasOwn(event, 'reason') && (typeof event.reason !== 'string' || event.reason.length > 4000)) {
+    addIssue(issues, CONTRACT_ERROR_CODES.INVALID_TYPE, 'event.reason', 'event.reason: expected string <= 4000 chars');
+  }
   if (Object.hasOwn(event, 'observations')) {
     validateObservations(event.observations, 'event.observations', issues);
   }
@@ -727,7 +728,7 @@ export function checkRuleCapabilities(rule, adapterCapabilities) {
   const ruleId = typeof rule?.id === 'string' ? rule.id : undefined;
 
   for (const cap of required) {
-    if (!caps || caps[cap] !== true) {
+    if (!isPlainObject(caps) || !Object.hasOwn(caps, cap) || caps[cap] !== true) {
       missing.push(cap);
       addIssue(
         issues,
@@ -806,6 +807,7 @@ function validateStringOrStringArray(val, maxLen, maxItems, path, issues, ruleId
  *   requirePackField?: boolean,
  *   registry?: import('./types.mjs').RegistryInterface,
  *   requireDetectorImpl?: boolean,
+ *   requireTransformImpl?: boolean,
  *   capabilities?: import('./types.mjs').AdapterCapabilities | Record<string, boolean>,
  * }} [options]
  */
@@ -1075,6 +1077,10 @@ export function validateRule(rule, options = {}) {
                 ruleId,
               );
             } else {
+              if (options.requireTransformImpl && typeof tr.apply !== 'function') {
+                addIssue(issues, CONTRACT_ERROR_CODES.UNKNOWN_TRANSFORM, `${dp}.change`,
+                  `${dp}.change: transform "${transformName}" has no executable implementation`, ruleId);
+              }
               const target = eventType === 'tool_call' ? 'input' : eventType === 'tool_result' ? 'output' : null;
               if (target && !tr.targets.includes(target)) {
                 addIssue(
@@ -1325,9 +1331,10 @@ export function validateRulePack(pack, options = {}) {
  * Validate and resolve multiple rule packs for activation:
  * - Validates every pack fail-closed against schema, registry, and adapter capabilities.
  * - Rejects same-layer rule ID collisions even if masked by a higher layer (Step 3).
- * - Checks repository team-pack digest approval when `approvedTeamDigests` is supplied.
+ * - Requires explicit approval for team packs. An omitted allowlist approves none.
  * - Resolves whole-rule overrides (team > stack > universal), explicit disablement,
  *   and produces an `explain` table plus deterministically sorted `activeRules`.
+ * Use validateRulePack for structural checks without a registry or adapter.
  */
 export function validateRulePacksForActivation(packs, options = {}) {
   const issues = [];
@@ -1339,9 +1346,8 @@ export function validateRulePacksForActivation(packs, options = {}) {
     return { ok: false, activeRules: [], explain, warnings, errors: issues.map((i) => i.message), issues };
   }
 
-  const approvedSet = options.approvedTeamDigests
-    ? new Set(options.approvedTeamDigests)
-    : null;
+  const approvedSet = new Set(options.approvedTeamDigests ?? []);
+  const registry = options.registry ?? createRegistry();
   const skipUnapproved = options.skipUnapprovedTeamPacks === true;
 
   const validatedPacks = [];
@@ -1350,7 +1356,7 @@ export function validateRulePacksForActivation(packs, options = {}) {
     const packLabel = isPlainObject(pack) && typeof pack.pack_id === 'string' ? pack.pack_id : `packs[${i}]`;
 
     // Check repository team pack approval before activating
-    if (isPlainObject(pack) && pack.layer === 'team' && approvedSet !== null) {
+    if (isPlainObject(pack) && pack.layer === 'team') {
       const digest = computePackDigest(pack);
       if (!approvedSet.has(digest)) {
         if (skipUnapproved) {
@@ -1379,22 +1385,23 @@ export function validateRulePacksForActivation(packs, options = {}) {
       }
     }
 
-    const res = validateRulePack(pack, { ...options, capabilities: undefined });
+    const res = validateRulePack(pack, { registry, requireDetectorImpl: true, requireTransformImpl: true });
     if (!res.ok) {
       for (const iss of res.issues) {
         issues.push({ ...iss, path: `packs[${i}].${iss.path}` });
       }
       if (isPlainObject(pack) && Array.isArray(pack.rules)) {
-        for (const r of pack.rules) {
-          const ruleIssues = res.issues.filter((iss) => iss.rule_id === r?.id);
-          if (ruleIssues.length > 0) {
+        for (const [idx, r] of pack.rules.entries()) {
+          const path = `pack.rules[${idx}]`;
+          const issue = res.issues.find((iss) => iss.path === path || iss.path.startsWith(`${path}.`));
+          if (issue) {
             explain.push({
-              rule_id: r.id,
+              rule_id: typeof r?.id === 'string' ? r.id : '<unknown>',
               status: 'rejected',
               pack_id: packLabel,
               pack_layer: pack.layer,
               pack_version: pack.version,
-              reason: ruleIssues[0].message,
+              reason: issue.message,
             });
           }
         }
@@ -1464,7 +1471,7 @@ export function validateRulePacksForActivation(packs, options = {}) {
           overridden_by_pack_id: pack.pack_id,
         });
       }
-      const normalizedRule = { ...rule, pack: pack.layer };
+      const normalizedRule = { ...structuredClone(rule), pack: pack.layer };
       const entry = {
         resolved: {
           rule: normalizedRule,
@@ -1480,7 +1487,10 @@ export function validateRulePacksForActivation(packs, options = {}) {
     }
 
     if (Array.isArray(pack.disabled_rules)) {
+      const ownIds = new Set(pack.rules.map((rule) => rule.id));
       for (const targetId of pack.disabled_rules) {
+        // Peer definitions are outside this pack's scope, regardless of sort order.
+        if (seenByLayer[pack.layer].has(targetId) && !ownIds.has(targetId)) continue;
         const existing = resolvedById.get(targetId);
         if (existing) {
           existing.disabled = true;
@@ -1511,20 +1521,18 @@ export function validateRulePacksForActivation(packs, options = {}) {
         reason: `disabled by ${entry.disabledBy}`,
       });
     } else {
-      if (options.capabilities) {
-        const capCheck = checkRuleCapabilities(entry.resolved.rule, options.capabilities);
-        if (!capCheck.ok) {
-          issues.push(...capCheck.issues);
-          explain.push({
-            rule_id: ruleId,
-            status: 'rejected',
-            pack_id: entry.resolved.pack_id,
-            pack_layer: entry.resolved.pack_layer,
-            pack_version: entry.resolved.pack_version,
-            reason: capCheck.issues[0].message,
-          });
-          continue;
-        }
+      const capCheck = checkRuleCapabilities(entry.resolved.rule, options.capabilities);
+      if (!capCheck.ok) {
+        issues.push(...capCheck.issues);
+        explain.push({
+          rule_id: ruleId,
+          status: 'rejected',
+          pack_id: entry.resolved.pack_id,
+          pack_layer: entry.resolved.pack_layer,
+          pack_version: entry.resolved.pack_version,
+          reason: capCheck.issues[0].message,
+        });
+        continue;
       }
       activeRules.push(entry.resolved);
       explain.push({
@@ -1883,6 +1891,23 @@ export function validateRecord(record) {
       }
       if (t.incomplete === true && (!Array.isArray(t.incomplete_reasons) || t.incomplete_reasons.length === 0)) {
         addIssue(issues, CONTRACT_ERROR_CODES.INVALID_RECORD_INVARIANT, `${tp}.incomplete_reasons`, `${tp}: incomplete trace must list at least one incomplete_reason`);
+      }
+      if (Array.isArray(t.incomplete_reasons) && t.incomplete_reasons.length) {
+        if (t.incomplete === false) {
+          addIssue(issues, CONTRACT_ERROR_CODES.INVALID_RECORD_INVARIANT, `${tp}.incomplete`, 'record.trace: a complete trace cannot list incomplete reasons');
+        }
+        const interrupted = t.incomplete_reasons.some((reason) => ['cancelled', 'timeout', 'missing_observations'].includes(reason));
+        if (interrupted && isPlainObject(record.response)) {
+          const allowed = record.opportunity?.obligation_armed
+            ? ['unknown', 'incomplete']
+            : ['unknown', 'incomplete', 'none', 'unmeasured'];
+          if (!allowed.includes(record.response.status)) {
+            addIssue(issues, CONTRACT_ERROR_CODES.INVALID_RECORD_INVARIANT, 'record.response.status', `record.response.status: interrupted trace requires one of ${allowed.join(', ')}`);
+          }
+          if (record.response.cleared_finish_gate === true) {
+            addIssue(issues, CONTRACT_ERROR_CODES.INVALID_RECORD_INVARIANT, 'record.response.cleared_finish_gate', 'record.response: interrupted trace cannot clear the finish gate');
+          }
+        }
       }
       if (Object.hasOwn(t, 'timestamp')) {
         checkPatternString(t.timestamp, RE_RFC3339, 'RFC 3339 timestamp', `${tp}.timestamp`, issues);

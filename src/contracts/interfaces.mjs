@@ -1,6 +1,7 @@
 // Minimal contract-compliant stub/mock helpers and interface assertion utilities.
 // Lets Wave 1 tracks (1A–1F) build and test independently against `src/contracts/` + `schema/`.
 
+import { createHash } from 'node:crypto';
 import {
   DEFAULT_BUDGETS,
   DEFAULT_CAPABILITIES,
@@ -284,18 +285,39 @@ export function createStubRegistry() {
  * @returns {import('./types.mjs').RecordSinkInterface}
  */
 export function createMemoryRecordSink() {
-  const items = [];
+  const items = new Map();
   return {
     write(record) {
       const check = validateRecord(record);
       if (!check.ok) {
         throw new Error(`Refused invalid record:\n- ${check.errors.join('\n- ')}`);
       }
-      items.push(structuredClone(record));
+      items.set(record.record_id, structuredClone(record));
     },
     readAll() {
-      return structuredClone(items);
+      return structuredClone([...items.values()]);
     },
+  };
+}
+
+function boundedId(prefix, ...parts) {
+  const id = [prefix, ...parts].join('-');
+  if (id.length <= 128) return id;
+  return `${prefix}-${createHash('sha256').update(JSON.stringify(parts)).digest('hex')}`;
+}
+
+function traceForEvent(event) {
+  const reasons = [];
+  if (event.cancelled || event.finish_status === 'cancelled') reasons.push('cancelled');
+  if (event.timed_out || event.finish_status === 'timeout') reasons.push('timeout');
+  if (event.truncated) reasons.push('truncated_output');
+  if (event.observations?.missing_observations?.length) reasons.push('missing_observations');
+  if (event.incomplete_reason && !reasons.length) reasons.push('replay_gap');
+  return {
+    incomplete: reasons.length > 0,
+    ...(reasons.length ? { incomplete_reasons: reasons } : {}),
+    redacted: Boolean(event.redacted),
+    replayable: !event.redacted,
   };
 }
 
@@ -338,9 +360,11 @@ function actionInfoForRule(rule) {
 /**
  * Minimal contract-compliant Engine stub for Wave 1 adapter/reporter tests.
  * Validates packs and events fail-closed and produces schema-valid decisions and records.
+ * For asynchronous sinks, await flushRecords() before reading the sink or ending the session.
  */
 export function createStubEngine({
   packs = [],
+  approvedTeamDigests = [],
   registry = createStubRegistry(),
   capabilities = createStubAdapterCapabilities(),
   mode = 'active',
@@ -349,24 +373,44 @@ export function createStubEngine({
   const activation = validateRulePacksForActivation(packs, {
     registry,
     capabilities,
-    requireDetectorImpl: true,
+    approvedTeamDigests,
   });
   if (!activation.ok) {
     throw new Error(`Engine activation failed:\n- ${activation.errors.join('\n- ')}`);
   }
 
-  const records = [];
+  const records = new Map();
+  const sessionModels = new Map();
   let recordCounter = 0;
-  let sessionModel = 'unknown-model';
+  let pendingWrite;
+  let sinkError;
 
-  function matchesRule(rule, event) {
+  function saveRecord(record) {
+    if (sinkError) throw sinkError;
+    if (recordSink) {
+      // Keep synchronous sinks immediate and serialize asynchronous snapshots in emission order.
+      const write = () => {
+        if (!sinkError) return recordSink.write(structuredClone(record));
+      };
+      const result = pendingWrite ? pendingWrite.then(write) : write();
+      if (result) {
+        pendingWrite = Promise.resolve(result).catch((error) => {
+          sinkError = error instanceof Error ? error : new Error('Record sink failed', { cause: error });
+        });
+      }
+    }
+    records.set(record.record_id, record);
+  }
+
+  function matchesRule(rule, event, model) {
     const w = rule.when;
     if (w.event !== event.type) return false;
+    if (event.type === 'finish' && event.finish_status !== 'attempt') return false;
     if (w.role) {
       const roles = Array.isArray(w.role) ? w.role : [w.role];
       if (!roles.includes(event.role)) return false;
     }
-    if (w.model && !matchesModelCondition(w.model, event.model ?? sessionModel)) return false;
+    if (w.model && !matchesModelCondition(w.model, model)) return false;
     if (w.tool && !w.tool.includes(event.tool)) return false;
     if (w.path) {
       const pats = Array.isArray(w.path) ? w.path : [w.path];
@@ -396,21 +440,25 @@ export function createStubEngine({
       if (!evCheck.ok) {
         throw new Error(`Invalid event:\n- ${evCheck.errors.join('\n- ')}`);
       }
-      if (event.model) sessionModel = event.model;
+      if (event.model) sessionModels.set(event.session_id, event.model);
+      const model = sessionModels.get(event.session_id) ?? 'unknown-model';
+      const normalizedModel = normalizeModelId(model);
 
       const actions = [];
       const emittedRecords = [];
 
       for (const resolved of activation.activeRules) {
         const { rule } = resolved;
-        if (!matchesRule(rule, event)) continue;
+        if (!matchesRule(rule, event, model)) continue;
 
         const info = actionInfoForRule(rule);
         const rendered = info.template
           ? interpolateFacts(info.template, event.observations?.facts ?? {})
           : { text: undefined, bytes: 0 };
 
+        const recordId = boundedId('rec', event.session_id, ++recordCounter);
         const action = {
+          record_id: recordId,
           rule_id: rule.id,
           pack_id: resolved.pack_id,
           pack_layer: resolved.pack_layer,
@@ -419,16 +467,15 @@ export function createStubEngine({
           target: info.target,
           ...(rendered.text !== undefined ? { message: rendered.text } : {}),
           ...(info.transform ? { transform: info.transform } : {}),
-          ...(info.transform_params ? { transform_params: info.transform_params } : {}),
+          ...(info.transform_params ? { transform_params: structuredClone(info.transform_params) } : {}),
           prompt_position: info.prompt_position,
           proposed_bytes: rendered.bytes,
         };
         actions.push(action);
 
-        recordCounter++;
         const rec = {
           schema_version: SCHEMA_VERSIONS.RECORD,
-          record_id: `rec-${event.session_id}-${recordCounter}`,
+          record_id: recordId,
           session_id: event.session_id,
           phase: event.phase,
           role: event.role,
@@ -444,12 +491,12 @@ export function createStubEngine({
             pack_version: resolved.pack_version,
             pack_digest: resolved.pack_digest,
             engine_version: ENGINE_CONTRACT_VERSION,
-            model: event.model ?? sessionModel,
-            normalized_model: normalizeModelId(event.model ?? sessionModel) || undefined,
+            model,
+            ...(normalizedModel ? { normalized_model: normalizedModel } : {}),
             action_type: info.action_type,
             target: info.target,
             obligation_armed: Boolean(rule.expect),
-            obligation_id: rule.expect ? `obl-${event.session_id}-${rule.id}-${event.seq}` : null,
+            obligation_id: rule.expect ? boundedId('obl', event.session_id, rule.id, event.seq) : null,
           },
           decision: {
             status: 'selected',
@@ -472,20 +519,14 @@ export function createStubEngine({
             },
             total: null,
           },
-          trace: {
-            incomplete: Boolean(event.incomplete_reason),
-            ...(event.incomplete_reason ? { incomplete_reasons: ['replay_gap'] } : {}),
-            redacted: Boolean(event.redacted),
-            replayable: !event.redacted,
-          },
+          trace: traceForEvent(event),
         };
         const recCheck = validateRecord(rec);
         if (!recCheck.ok) {
           throw new Error(`Stub engine built invalid record:\n- ${recCheck.errors.join('\n- ')}`);
         }
-        records.push(rec);
-        emittedRecords.push(rec);
-        if (recordSink) recordSink.write(rec);
+        saveRecord(rec);
+        emittedRecords.push(structuredClone(rec));
       }
 
       return {
@@ -499,21 +540,41 @@ export function createStubEngine({
     },
 
     reportDelivery(outcomes) {
-      if (!Array.isArray(outcomes)) return;
+      if (!Array.isArray(outcomes)) throw new TypeError('Expected an array of delivery outcomes');
+      const updates = new Map();
       for (const out of outcomes) {
-        const rec = [...records].reverse().find((r) => r.opportunity.rule_id === out.rule_id);
-        if (!rec) continue;
-        rec.delivery.status = out.status;
-        rec.delivery.injected_bytes = out.status === 'delivered' ? out.injected_bytes : 0;
-        if (out.failure_reason) rec.delivery.failure_reason = out.failure_reason;
-        if (out.stored_artifact_path) rec.delivery.stored_artifact_path = out.stored_artifact_path;
-        if (out.input_rewrite) rec.delivery.input_rewrite = out.input_rewrite;
-        rec.cost.direct.injected_bytes = rec.delivery.injected_bytes;
+        let recordId = out.record_id;
+        if (recordId === undefined) {
+          const pending = [...records.values()].filter((r) =>
+            r.opportunity.rule_id === out.rule_id && r.delivery.status === 'proposed');
+          if (pending.length !== 1) throw new Error(`Expected a unique pending record for "${out.rule_id}", supply record_id`);
+          recordId = pending[0].record_id;
+        }
+        const rec = records.get(recordId);
+        if (!rec || rec.opportunity.rule_id !== out.rule_id || rec.delivery.status !== 'proposed' || updates.has(recordId)) {
+          throw new Error(`No matching pending delivery for record "${recordId}"`);
+        }
+        const next = structuredClone(rec);
+        next.delivery.status = out.status;
+        next.delivery.injected_bytes = out.injected_bytes;
+        next.cost.direct.injected_bytes = out.injected_bytes;
+        for (const field of ['failure_reason', 'stored_artifact_path', 'input_rewrite']) {
+          if (Object.hasOwn(out, field)) next.delivery[field] = structuredClone(out[field]);
+        }
+        const check = validateRecord(next);
+        if (!check.ok) throw new Error(`Invalid delivery for "${recordId}": ${check.errors.join(', ')}`);
+        updates.set(recordId, next);
       }
+      for (const next of updates.values()) saveRecord(next);
+    },
+
+    async flushRecords() {
+      await pendingWrite;
+      if (sinkError) throw sinkError;
     },
 
     getRecords() {
-      return structuredClone(records);
+      return structuredClone([...records.values()]);
     },
 
     explain() {
@@ -545,9 +606,10 @@ export function createStubAdapter({
     applyDecision(decision, event) {
       const outcomes = [];
       for (const action of decision.actions ?? []) {
+        const identity = { record_id: action.record_id, rule_id: action.rule_id };
         if (decision.mode === 'silent' || decision.mode === 'replay') {
           outcomes.push({
-            rule_id: action.rule_id,
+            ...identity,
             status: 'proposed',
             injected_bytes: 0,
           });
@@ -562,7 +624,7 @@ export function createStubAdapter({
         const check = checkRuleCapabilities(synthRule, capabilities);
         if (!check.ok) {
           outcomes.push({
-            rule_id: action.rule_id,
+            ...identity,
             status: 'failed',
             injected_bytes: 0,
             failure_reason: `Unsupported adapter capability: ${check.missing.join(', ')}`,
@@ -572,7 +634,7 @@ export function createStubAdapter({
 
         if (failSet.has(action.rule_id)) {
           outcomes.push({
-            rule_id: action.rule_id,
+            ...identity,
             status: 'failed',
             injected_bytes: 0,
             failure_reason: 'Simulated delivery failure',
@@ -583,7 +645,7 @@ export function createStubAdapter({
         const bytes = action.proposed_bytes ?? 0;
         deliveredLog.push({ turn: event.turn, seq: event.seq, action });
         outcomes.push({
-          rule_id: action.rule_id,
+          ...identity,
           status: 'delivered',
           injected_bytes: bytes,
         });

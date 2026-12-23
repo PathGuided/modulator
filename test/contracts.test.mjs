@@ -108,6 +108,18 @@ describe('JSON Schema files in schema/', () => {
 });
 
 describe('Event format & validateEvent()', () => {
+  // node --test --test-name-pattern='event schema limits' test/contracts.test.mjs
+  it('enforces event schema limits on start reasons and Git observations', () => {
+    const [start] = loadFixture('events.session.valid.json');
+    assert.equal(validateEvent({ ...start, reason: 123 }).ok, false);
+    for (const [field, limit] of [['changed_files', 4096], ['untracked_files', 4096], ['problems', 1000]]) {
+      const event = { ...start, observations: { git: { [field]: ['x'.repeat(limit)] } } };
+      assert.equal(validateEvent(event).ok, true, field);
+      event.observations.git[field][0] += 'x';
+      assert.equal(validateEvent(event).issues[0].path, `event.observations.git.${field}`);
+    }
+  });
+
   it('validates all golden session events (start, tool_call, tool_result, finish attempt/accepted/cancelled/timeout, chat)', () => {
     const events = loadFixture('events.session.valid.json');
     assert.ok(events.length >= 10);
@@ -298,6 +310,60 @@ describe('Rule packs, fail-closed validation, capability checks, and activation 
   const fullCaps = loadFixture('adapter-capabilities.valid.json');
   const limitedCaps = loadFixture('adapter-capabilities.limited.json');
 
+  // node --test --test-name-pattern='requires executable' test/contracts.test.mjs
+  it('requires executable references and adapter support at activation', () => {
+    const preview = createStubRegistry();
+    preview.registerTransform({ name: 'preview', targets: ['input'] });
+    const pack = loadFixture('pack.universal.valid.json');
+    delete pack.digest;
+    const cases = [
+      [{ when: { event: 'tool_result', detector: 'unimplemented_preview_detector' }, do: { tell: 'Hello' } }, 'UNKNOWN_DETECTOR'],
+      [{ when: { event: 'start' }, do: { tell: 'Hello' }, expect: { detector: 'unimplemented_preview_detector' } }, 'UNKNOWN_DETECTOR'],
+      [{ when: { event: 'tool_call' }, do: { change: 'preview' } }, 'UNKNOWN_TRANSFORM'],
+    ];
+    for (const [rule, code] of cases) {
+      pack.rules = [{ id: 'preview-rule', ...rule }];
+      assert.equal(validateRulePack(pack, { registry: preview }).ok, true);
+      const result = validateRulePacksForActivation([pack], { registry: preview, capabilities: fullCaps });
+      assert.deepEqual(result.activeRules, []);
+      assert.equal(result.issues[0].code, code);
+    }
+    pack.rules = [{ id: 'requires-tell', when: { event: 'start', detector: 'always' }, do: { tell: 'Hello' } }];
+    assert.equal(validateRulePacksForActivation([pack], { capabilities: fullCaps }).issues[0].code, 'UNKNOWN_DETECTOR');
+    assert.equal(validateRulePacksForActivation([pack], { registry }).issues[0].code, 'UNSUPPORTED_CAPABILITY');
+  });
+
+  // node --test --test-name-pattern='malformed rule entries' test/contracts.test.mjs
+  it('attributes malformed rule entries to their index without throwing', () => {
+    const pack = loadFixture('pack.universal.valid.json');
+    delete pack.digest;
+    pack.rules = [pack.rules[0], null];
+    const result = validateRulePacksForActivation([pack], { registry, capabilities: fullCaps });
+    assert.equal(result.ok, false);
+    assert.deepEqual(result.activeRules, []);
+    assert.match(result.issues[0].path, /rules\[1\]$/);
+    assert.deepEqual(result.explain.map((entry) => entry.status), ['rejected']);
+  });
+
+  // node --test --test-name-pattern='peer pack' test/contracts.test.mjs
+  it('keeps peer pack disablement independent of pack names', () => {
+    const pack = loadFixture('pack.universal.valid.json');
+    const rule = pack.rules[0];
+    delete pack.digest;
+    pack.rules = [rule];
+    for (const pack_id of ['aaa', 'zzz']) {
+      const peer = { ...pack, pack_id, rules: [], disabled_rules: [rule.id] };
+      const result = validateRulePacksForActivation([peer, pack], { registry, capabilities: fullCaps });
+      assert.deepEqual(result.activeRules.map((entry) => entry.rule.id), [rule.id]);
+      assert.deepEqual(result.explain.map((entry) => entry.status), ['active']);
+    }
+    pack.disabled_rules = [rule.id];
+    const disabled = validateRulePacksForActivation([pack], { registry, capabilities: fullCaps });
+    assert.equal(disabled.ok, true);
+    assert.deepEqual(disabled.activeRules, []);
+    assert.equal(disabled.explain[0].status, 'disabled');
+  });
+
   it('validates all three golden valid packs (universal, stack, team) with registry and full capabilities', () => {
     for (const file of ['pack.universal.valid.json', 'pack.stack.valid.json', 'pack.team.valid.json']) {
       const pack = loadFixture(file);
@@ -445,6 +511,7 @@ describe('Rule packs, fail-closed validation, capability checks, and activation 
     const res = validateRulePacksForActivation([universalA, universalB, team], {
       registry,
       capabilities: fullCaps,
+      approvedTeamDigests: [team.digest],
       requireDetectorImpl: true,
     });
     assert.equal(res.ok, false);
@@ -454,6 +521,18 @@ describe('Rule packs, fail-closed validation, capability checks, and activation 
   it('enforces repository team-pack digest approval fail-closed (reject or skip with warning)', () => {
     const universal = loadFixture('pack.universal.valid.json');
     const team = loadFixture('pack.team.valid.json');
+
+    const implicit = validateRulePacksForActivation([team], { registry, capabilities: fullCaps });
+    assert.equal(implicit.issues[0].code, CONTRACT_ERROR_CODES.UNAPPROVED_PACK);
+
+    const approved = validateRulePacksForActivation([team], {
+      registry, capabilities: fullCaps, approvedTeamDigests: [team.digest],
+    });
+    const message = team.rules[0].do.tell;
+    team.rules[0].do.tell = 'Changed after approval';
+    assert.equal(approved.activeRules[0].rule.do.tell, message);
+    assert.equal(approved.activeRules[0].pack_digest, team.digest);
+    team.rules[0].do.tell = message;
 
     // Strict rejection when digest is not approved
     const strict = validateRulePacksForActivation([universal, team], {
@@ -506,6 +585,7 @@ describe('Rule packs, fail-closed validation, capability checks, and activation 
     const allowed = validateRulePacksForActivation([universal, disableUnsupported], {
       registry,
       capabilities: limitedCaps,
+      approvedTeamDigests: [computePackDigest(disableUnsupported)],
       requireDetectorImpl: true,
     });
     assert.equal(allowed.ok, true, allowed.errors.join('; '));
@@ -517,6 +597,24 @@ describe('Rule packs, fail-closed validation, capability checks, and activation 
 });
 
 describe('Intervention Record format & validateRecord()', () => {
+  // node --test --test-name-pattern='interrupted obligations' test/contracts.test.mjs
+  it('rejects passing responses and cleared finish gates for interrupted obligations', () => {
+    const [rec] = loadFixture('records.valid.json');
+    for (const reason of ['cancelled', 'timeout', 'missing_observations']) {
+      rec.trace = { ...rec.trace, incomplete: true, incomplete_reasons: [reason] };
+      for (const status of ['within_window', 'late_pass', 'miss']) {
+        rec.response = { status, cleared_finish_gate: false };
+        assert.equal(validateRecord(rec).ok, false, `${reason} / ${status}`);
+      }
+      rec.response = { status: 'unknown', cleared_finish_gate: true };
+      assert.equal(validateRecord(rec).ok, false);
+      rec.response.cleared_finish_gate = false;
+      assert.equal(validateRecord(rec).ok, true);
+      rec.trace.incomplete = false;
+      assert.equal(validateRecord(rec).ok, false);
+    }
+  });
+
   it('validates all golden records covering all 7 response states, all 4 delivery states, costs, and incomplete markers', () => {
     const records = loadFixture('records.valid.json');
     const responses = new Set();
@@ -645,13 +743,126 @@ describe('Adapter Capabilities, Budgets & Conflict Resolution defaults', () => {
 });
 
 describe('Wave 1 contract stubs, interfaces, and golden scenario fixtures', () => {
+  // node --test --test-name-pattern='asynchronous sink' test/contracts.test.mjs
+  it('orders asynchronous sink writes and surfaces failures when flushed', async () => {
+    const [start] = loadFixture('events.session.valid.json');
+    const packs = [loadFixture('pack.universal.valid.json')];
+    const sink = createMemoryRecordSink();
+    const pause = Promise.withResolvers();
+    const recordSink = {
+      ...sink,
+      async write(rec) {
+        if (rec.delivery.status === 'proposed') await pause.promise;
+        sink.write(rec);
+      },
+    };
+    const engine = createStubEngine({ packs, recordSink });
+    const decision = engine.evaluate(start);
+    engine.reportDelivery(createStubAdapter().applyDecision(decision, start));
+    pause.resolve();
+    await engine.flushRecords();
+    assert.equal(sink.readAll()[0].delivery.status, 'delivered');
+
+    const failing = createStubEngine({
+      packs,
+      recordSink: { ...sink, async write() { throw new Error('Storage full'); } },
+    });
+    failing.evaluate(start);
+    await assert.rejects(failing.flushRecords(), /Storage full/);
+  });
+
+  // node --test --test-name-pattern='partial tool results' test/contracts.test.mjs
+  it('marks partial tool results incomplete without requiring free text', () => {
+    const [, , result] = loadFixture('events.session.valid.json');
+    const engine = createStubEngine({ packs: [loadFixture('pack.universal.valid.json')] });
+    const cases = [
+      [{ cancelled: true }, ['cancelled']],
+      [{ timed_out: true, truncated: true }, ['timeout', 'truncated_output']],
+      [{ observations: { missing_observations: ['file_content'] } }, ['missing_observations']],
+    ];
+    for (const [fields, reasons] of cases) {
+      const [record] = engine.evaluate({ ...result, ...fields }).records;
+      assert.equal(record.trace.incomplete, true);
+      assert.deepEqual(record.trace.incomplete_reasons, reasons);
+      assert.equal(record.response.status, 'incomplete');
+    }
+  });
+
+  // node --test --test-name-pattern='out-of-order' test/contracts.test.mjs
+  it('links out-of-order deliveries to the correct records and rejects ambiguous outcomes', () => {
+    const [start] = loadFixture('events.session.valid.json');
+    const another = { ...start, session_id: 'second' };
+    const sink = createMemoryRecordSink();
+    const engine = createStubEngine({ packs: [loadFixture('pack.universal.valid.json')], recordSink: sink });
+    const first = engine.evaluate(start);
+    const second = engine.evaluate(another);
+    const delivered = createStubAdapter().applyDecision(first, start);
+    const failed = createStubAdapter({ failOnRuleIds: ['environment-facts'] }).applyDecision(second, another);
+    assert.throws(() => engine.reportDelivery([{ rule_id: 'environment-facts', status: 'delivered', injected_bytes: 2 }]), /record_id/);
+    assert.throws(() => engine.reportDelivery([delivered[0], { ...failed[0], failure_reason: null }]), /failure_reason/);
+    assert.deepEqual(engine.getRecords().map((rec) => rec.delivery.status), ['proposed', 'proposed']);
+    engine.reportDelivery(failed);
+    engine.reportDelivery(delivered);
+    const records = engine.getRecords();
+    assert.deepEqual(records.map((rec) => [rec.session_id, rec.delivery.status]), [
+      [start.session_id, 'delivered'], ['second', 'failed'],
+    ]);
+    assert.equal(records[0].cost.direct.injected_bytes, first.actions[0].proposed_bytes);
+    assert.equal(records[1].cost.direct.injected_bytes, 0);
+    assert.deepEqual(sink.readAll(), records);
+  });
+
+  // node --test --test-name-pattern='invalid replay' test/contracts.test.mjs
+  it('rejects invalid replay delivery without mutating the proposal', () => {
+    const [start] = loadFixture('events.session.valid.json');
+    const engine = createStubEngine({ packs: [loadFixture('pack.universal.valid.json')], mode: 'replay' });
+    const proposal = engine.evaluate(start);
+    const rule_id = proposal.actions[0].rule_id;
+    assert.throws(() => engine.reportDelivery([{ rule_id, status: 'delivered', injected_bytes: 1 }]), /replay/);
+    assert.deepEqual(engine.getRecords(), proposal.records);
+  });
+
+  // node --test --test-name-pattern='interleaved sessions' test/contracts.test.mjs
+  it('isolates models in interleaved sessions and bounds IDs for long session names', () => {
+    const [start, , result] = loadFixture('events.session.valid.json');
+    const pack = loadFixture('pack.universal.valid.json');
+    delete pack.digest;
+    pack.rules = [pack.rules.find((rule) => rule.id === 'edit-mismatch')];
+    pack.rules[0].when.model = 'deepseek-*';
+    const engine = createStubEngine({ packs: [pack] });
+    const session_id = 's'.repeat(128);
+    engine.evaluate({ ...start, session_id });
+    engine.evaluate({ ...start, session_id: 'second', model: 'example/other' });
+    assert.deepEqual(engine.evaluate({ ...result, session_id: 'second' }).actions, []);
+    const [record] = engine.evaluate({ ...result, session_id }).records;
+    assert.equal(record.opportunity.model, start.model);
+    assert.ok(record.record_id.length <= 128);
+    assert.ok(record.opportunity.obligation_id.length <= 128);
+    assert.equal(validateRecord(record).ok, true);
+  });
+
+  // node --test --test-name-pattern='finish attempts' test/contracts.test.mjs
+  it('only intervenes on finish attempts, even without a detector', () => {
+    const events = loadFixture('events.session.valid.json');
+    const pack = loadFixture('pack.universal.valid.json');
+    delete pack.digest;
+    pack.rules = [{ id: 'review-build', when: { event: 'finish', role: 'build' }, do: { review: 'Review' } }];
+    const engine = createStubEngine({ packs: [pack] });
+    const finish = events.find((ev) => ev.finish_status === 'attempt');
+    assert.equal(engine.evaluate(finish).actions[0].action_type, 'review');
+    for (const finish_status of ['accepted', 'cancelled', 'timeout']) {
+      assert.deepEqual(engine.evaluate({ ...finish, finish_status }).actions, [], finish_status);
+    }
+    assert.equal(engine.getRecords().length, 1);
+  });
+
   it('enforces Registry, Engine, Adapter, and RecordSink interface contracts', () => {
     const registry = createStubRegistry();
     const capabilities = createStubAdapterCapabilities();
     const sink = createMemoryRecordSink();
     const packs = [loadFixture('pack.universal.valid.json'), loadFixture('pack.team.valid.json')];
 
-    const engine = createStubEngine({ packs, registry, capabilities, mode: 'active', recordSink: sink });
+    const engine = createStubEngine({ packs, approvedTeamDigests: [packs[1].digest], registry, capabilities, mode: 'active', recordSink: sink });
     const adapter = createStubAdapter({ capabilities });
 
     assert.equal(assertImplementsRegistry(registry), true);
@@ -672,13 +883,14 @@ describe('Wave 1 contract stubs, interfaces, and golden scenario fixtures', () =
 
     const runTrace = (mode, failOnRuleIds = []) => {
       const sink = createMemoryRecordSink();
-      const engine = createStubEngine({ packs, capabilities, mode, recordSink: sink });
+      const engine = createStubEngine({ packs, approvedTeamDigests: [packs[1].digest], capabilities, mode, recordSink: sink });
       const adapter = createStubAdapter({ capabilities, failOnRuleIds });
       for (const ev of events) {
         const decision = engine.evaluate(ev);
         const outcomes = adapter.applyDecision(decision, ev);
         engine.reportDelivery(outcomes);
       }
+      assert.deepEqual(sink.readAll(), engine.getRecords());
       return { records: engine.getRecords(), delivered: adapter.getDeliveredLog(), sinkCount: sink.readAll().length };
     };
 

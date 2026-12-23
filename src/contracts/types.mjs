@@ -243,6 +243,7 @@
 
 /**
  * @typedef {object} EngineAction
+ * @property {string} record_id
  * @property {string} rule_id
  * @property {string} pack_id
  * @property {PackLayer} pack_layer
@@ -269,6 +270,7 @@
 
 /**
  * @typedef {object} AdapterDeliveryOutcome
+ * @property {string} [record_id] Required when multiple deliveries of the same rule are pending.
  * @property {string} rule_id
  * @property {DeliveryStatus} status
  * @property {number} injected_bytes
@@ -282,6 +284,7 @@
  * @property {string} version
  * @property {(event: ModulatorEvent) => EngineDecision} evaluate
  * @property {(outcomes: AdapterDeliveryOutcome[]) => void} reportDelivery
+ * @property {() => Promise<void>} [flushRecords] Await queued asynchronous sink writes and propagate failures.
  * @property {() => InterventionRecord[]} getRecords
  * @property {() => PackExplainEntry[]} explain
  */
@@ -294,7 +297,7 @@
 
 /**
  * @typedef {object} RecordSinkInterface
- * @property {(record: InterventionRecord) => void | Promise<void>} write
+ * @property {(record: InterventionRecord) => void | Promise<void>} write Insert or replace the snapshot for record_id.
  * @property {() => InterventionRecord[]} readAll
  */
 
