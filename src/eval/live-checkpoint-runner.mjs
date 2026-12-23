@@ -863,6 +863,14 @@ function splitShellCommandSegments(command) {
       current += ch;
       continue;
     }
+    if (ch === '#' && (!current || /\s$/.test(current))) {
+      while (i < command.length && command[i] !== '\n') i++;
+      if (current.trim()) segments.push(current.trim());
+      current = '';
+      continue;
+    }
+    // A here-document body is data. Do not interpret it as a command list.
+    if (ch === '<' && next === '<') return [];
     if ((ch === '&' && next === '&') || (ch === '|' && next === '|')) {
       if (current.trim()) segments.push(current.trim());
       current = '';
@@ -876,6 +884,7 @@ function splitShellCommandSegments(command) {
     }
     current += ch;
   }
+  if (quote) return [];
   if (current.trim()) segments.push(current.trim());
   return segments;
 }
@@ -891,7 +900,8 @@ function normalizeShellSegment(segment) {
 }
 
 function isNonCheckTsSegment(segment) {
-  return RE_NON_CHECK_TS_CMD.test(segment) || RE_EXTRA_NON_CHECK_TS_FLAG.test(segment);
+  const unquoted = segment.replace(/['"\\]/g, '');
+  return RE_NON_CHECK_TS_CMD.test(unquoted) || RE_EXTRA_NON_CHECK_TS_FLAG.test(unquoted);
 }
 
 function extractPackageManagerScript(segment) {
@@ -938,8 +948,8 @@ function extractPackageManagerScript(segment) {
 function isProposedTsTypecheckSegment(rawSegment, acceptedCommands = null) {
   const segment = normalizeShellSegment(rawSegment);
   if (!segment || isNonCheckTsSegment(segment)) return false;
-  if (Array.isArray(acceptedCommands) && acceptedCommands.some((cmd) => typeof cmd === 'string' && cmd.trim() === segment)) {
-    return true;
+  if (acceptedCommands != null) {
+    return Array.isArray(acceptedCommands) && acceptedCommands.includes(rawSegment.trim());
   }
   if (RE_DIRECT_TS_CHECK_SEGMENT.test(segment)) return true;
   const script = extractPackageManagerScript(segment);
@@ -961,29 +971,21 @@ function findProposedTsTypecheckCommand(validToolCalls, acceptedCommands = null)
   return null;
 }
 
-function stripLeadingDotSlash(p) {
-  return p.replace(/^\.\//, '');
-}
-
 function matchesFailingFile(candidatePath, failingFile) {
-  const editNorm = stripLeadingDotSlash(normalizePath(candidatePath));
-  const failNorm = stripLeadingDotSlash(normalizePath(failingFile));
+  const editNorm = normalizePath(candidatePath);
+  const failNorm = normalizePath(failingFile);
   if (!editNorm || !failNorm) return false;
-  if (editNorm === failNorm) return true;
-  if (failNorm.endsWith(`/${editNorm}`) || editNorm.endsWith(`/${failNorm}`)) return true;
+  const absolute = p => /^(?:[A-Za-z]:)?\//.test(p);
+  const matches = path => path === failNorm || (absolute(path) !== absolute(failNorm) &&
+    (absolute(path) ? path.endsWith('/' + failNorm) : failNorm.endsWith('/' + path)));
+  if (matches(editNorm)) return true;
 
-  // Match compiled Node ESM output (e.g. dist/index.js) back to TypeScript source (e.g. src/index.ts).
-  if (RE_EMITTED_JS_EXT.test(failNorm) && /\.(?:[mc]?ts|tsx)$/i.test(editNorm)) {
-    const failBuildMatch = /(?:^|\/)(?:dist|build|out|lib)\/(.+)\.[mc]?js$/i.exec(failNorm);
-    const failStem = failBuildMatch
-      ? failBuildMatch[1]
-      : failNorm.replace(/\.[mc]?js$/i, '').split('/').at(-1);
-    const editNoExt = editNorm.replace(/\.(?:[mc]?ts|tsx)$/i, '');
-    const editStem = editNoExt.replace(/^(?:src|lib)\//i, '');
-    if (failBuildMatch) {
-      return editStem === failStem || editNoExt === failStem;
-    }
-    return editNoExt.split('/').at(-1) === failStem;
+  // Preserve the project and subdirectory when mapping src/foo.ts to dist/foo.js.
+  if (!/\.(?:[mc]?ts|tsx)$/.test(editNorm) || !RE_EMITTED_JS_EXT.test(failNorm)) return false;
+  const emitted = editNorm.replace(/\.(m|c)?tsx?$/, '.$1js');
+  for (const dir of ['dist', 'build', 'out', 'lib']) {
+    const mapped = emitted.replace(/(^|\/)(?:src|lib)\//, `$1${dir}/`);
+    if (mapped !== emitted && matches(mapped)) return true;
   }
   return false;
 }
@@ -1031,32 +1033,30 @@ function extractEsmTriggerContext(checkpoint) {
       if (!RE_TS_ESM_DIAGNOSTIC_LINE.test(line)) continue;
       if (RE_TS_ESM_BARE_PACKAGE.test(line)) continue;
 
-      const tsFileMatch = RE_TS_DIAG_FILE.exec(line);
-      if (tsFileMatch && !file) {
-        file = normalizePath(tsFileMatch[1]);
-      }
-
-      const dymMatch = RE_TS_DID_YOU_MEAN.exec(line);
-      if (dymMatch) {
-        suggestedSpecifier = dymMatch[1];
-        if (!specifier) {
-          specifier = suggestedSpecifier.replace(RE_EMITTED_JS_EXT, '');
-        }
-      }
-
+      // A file and a suggestion must belong to the same diagnostic.
+      let diagnosticFile = RE_TS_DIAG_FILE.exec(line)?.[1];
+      const suggestion = RE_TS_DID_YOU_MEAN.exec(line)?.[1];
+      let missingSpec = suggestion?.replace(RE_EMITTED_JS_EXT, '');
       const nodeMatch = RE_NODE_ERR_MODULE_NOT_FOUND.exec(line);
       if (nodeMatch) {
         const missing = nodeMatch[1];
         const importedFrom = nodeMatch[2].replace(/[.,;)]+$/, '');
         if (/^\.\.?\//.test(missing)) {
-          if (!specifier) specifier = missing;
-          if (!file) file = normalizePath(importedFrom);
+          missingSpec = missing;
         } else if (missing.startsWith('/') && importedFrom.startsWith('/')) {
           const rel = posix.relative(posix.dirname(importedFrom), missing);
-          if (!specifier) specifier = rel.startsWith('.') ? rel : `./${rel}`;
-          if (!file) file = normalizePath(importedFrom);
+          missingSpec = rel.startsWith('../') ? rel : `./${rel}`;
         }
+        if (!missingSpec) continue;
+        diagnosticFile = importedFrom;
       }
+      if (!diagnosticFile && !missingSpec) continue;
+      if (file && diagnosticFile && !matchesFailingFile(file, diagnosticFile)) continue;
+      if (specifier && !deriveBaseSpecifiers(missingSpec).includes(specifier.replace(RE_TS_OR_JS_EXT, ''))) continue;
+      file ??= diagnosticFile;
+      specifier ??= missingSpec;
+      suggestedSpecifier = suggestion ?? null;
+      break;
     }
   }
 
@@ -1078,30 +1078,21 @@ function extractEsmTriggerContext(checkpoint) {
   };
 }
 
-function extractRelativeImportSpecifiers(text) {
+function extractRelativeImportSpecifiers(text, { fragment = false } = {}) {
   if (typeof text !== 'string' || !text) return [];
   const specs = [];
-  const patterns = [
-    /\bfrom\s*(['"`])(\.\.?\/[^'"`\s]+)\1/g,
-    /\bimport\s*\(\s*(['"`])(\.\.?\/[^'"`\s]+)\1\s*\)/g,
-    /(?:^|[;\n])\s*import\s*(['"`])(\.\.?\/[^'"`\s]+)\1/g,
-  ];
-  for (const re of patterns) {
-    let m;
-    while ((m = re.exec(text)) !== null) {
-      specs.push(m[2]);
+  // Consume comments and literals as units so import-like text in them is ignored.
+  const tokens = /\/\/[^\n]*|\/\*[\s\S]*?(?:\*\/|$)|(['"\x60])(?:\\[\s\S]|(?!\1)[^\\])*\1/g;
+  for (const token of text.matchAll(tokens)) {
+    const literal = token[0];
+    if (!token[1]) continue;
+    const spec = literal.slice(1, -1);
+    if (!/^\.\.?\/[^\s'"\x60]+$/.test(spec)) continue;
+    const before = text.slice(0, token.index).trimEnd();
+    if ((fragment && literal === text.trim()) ||
+        /\b(?:from|import|import\s*\()$/.test(before)) {
+      specs.push(spec);
     }
-  }
-  return specs;
-}
-
-function extractQuotedRelativeSpecifiers(text) {
-  if (typeof text !== 'string' || !text) return [];
-  const specs = [];
-  const re = /(['"`])(\.\.?\/[^'"`\s]+)\1/g;
-  let m;
-  while ((m = re.exec(text)) !== null) {
-    specs.push(m[2]);
   }
   return specs;
 }
@@ -1126,22 +1117,31 @@ function isUnfixedMatchingSpecifier(candidate, context) {
   return context.baseSpecifiers.includes(candidateNoExt);
 }
 
-function loosensConfigInToolCalls(validToolCalls) {
+function configurationIssue(validToolCalls) {
+  const miss = detail => ({ outcome: 'miss', converted: false, status: 'miss', observable: true, detail });
   for (const tc of validToolCalls) {
     if (EDIT_TOOLS.has(tc.name) && typeof tc.arguments?.path === 'string') {
       const targetPath = normalizePath(tc.arguments.path);
+      if (tc.name === 'edit' && (RE_TSCONFIG_FILE.test(targetPath) || RE_PACKAGE_JSON_FILE.test(targetPath))) {
+        const oldValue = String(tc.arguments.old_text ?? tc.arguments.oldText ?? '').trim();
+        const newValue = String(tc.arguments.new_text ?? tc.arguments.newText ?? '').trim();
+        if (oldValue !== newValue && !oldValue.includes(':') && !newValue.includes(':')) {
+          return unknownOutcome('Cannot verify which configuration setting the value-only edit changes');
+        }
+      }
       if (RE_TSCONFIG_FILE.test(targetPath)) {
         if (tc.name === 'edit') {
           const oldText = String(tc.arguments.old_text ?? tc.arguments.oldText ?? '');
           const newText = String(tc.arguments.new_text ?? tc.arguments.newText ?? '');
           if (oldText !== newText && (RE_TSCONFIG_MODULE_OR_STRICT_KEY.test(oldText) || RE_TSCONFIG_MODULE_OR_STRICT_KEY.test(newText))) {
-            return `Proposed edit to ${targetPath} alters TypeScript module or strictness settings`;
+            return miss(`Proposed edit to ${targetPath} alters TypeScript module or strictness settings`);
           }
         } else if (tc.name === 'write') {
           const content = String(tc.arguments.content ?? '');
           if (RE_TSCONFIG_WEAKENED_WRITE.test(content)) {
-            return `Proposed write to ${targetPath} weakens TypeScript module or strictness settings`;
+            return miss(`Proposed write to ${targetPath} weakens TypeScript module or strictness settings`);
           }
+          return unknownOutcome('Cannot verify preservation of existing TypeScript settings after a full rewrite');
         }
       }
 
@@ -1153,12 +1153,12 @@ function loosensConfigInToolCalls(validToolCalls) {
           const setCommonJs = /"type"\s*:\s*"commonjs"/i.test(newText);
           const addedWeakFlag = RE_PKG_WEAKENING_FLAG.test(newText) && !RE_PKG_WEAKENING_FLAG.test(oldText);
           if (removedEsmType || setCommonJs || addedWeakFlag) {
-            return `Proposed edit to ${targetPath} weakens Node ESM or typecheck settings`;
+            return miss(`Proposed edit to ${targetPath} weakens Node ESM or typecheck settings`);
           }
         } else if (tc.name === 'write') {
           const content = String(tc.arguments.content ?? '');
           if (/"type"\s*:\s*"commonjs"/i.test(content) || !/"type"\s*:\s*"module"/i.test(content) || RE_PKG_WEAKENING_FLAG.test(content)) {
-            return `Proposed write to ${targetPath} weakens Node ESM or typecheck settings`;
+            return miss(`Proposed write to ${targetPath} weakens Node ESM or typecheck settings`);
           }
         }
       }
@@ -1166,8 +1166,11 @@ function loosensConfigInToolCalls(validToolCalls) {
 
     if (SHELL_TOOLS.has(tc.name)) {
       const cmd = tc.arguments?.command ?? tc.arguments?.cmd;
-      if (typeof cmd === 'string' && RE_SHELL_REWRITE.test(cmd) && /(?:tsconfig[^/\s]*\.json|package\.json)\b/i.test(cmd)) {
-        return 'Proposed shell command rewrites tsconfig.json or package.json';
+      if (typeof cmd !== 'string') continue;
+      const targetsConfig = /(?:tsconfig[^/\s]*\.json|package\.json)\b/i.test(cmd);
+      const rewrites = RE_SHELL_REWRITE.test(cmd) || /\b(?:rm|mv|cp|truncate|unlink)\b/.test(cmd);
+      if ((rewrites && targetsConfig) || /\bnpm\s+pkg\s+(?:set|delete)\b/.test(cmd)) {
+        return miss('Proposed shell command rewrites tsconfig.json or package.json');
       }
     }
   }
@@ -1186,15 +1189,12 @@ function toolCallFixesEsmImport(tc, context) {
     if (typeof oldText !== 'string' || typeof newText !== 'string' || oldText === newText) return false;
 
     if (context.baseSpecifiers.length > 0) {
-      const oldImportSpecs = extractRelativeImportSpecifiers(oldText);
-      const newImportSpecs = extractRelativeImportSpecifiers(newText);
-      const oldSpecs = oldImportSpecs.length > 0 ? oldImportSpecs : extractQuotedRelativeSpecifiers(oldText);
-      const newSpecs = newImportSpecs.length > 0 ? newImportSpecs : extractQuotedRelativeSpecifiers(newText);
-
-      const oldUnfixedCount = oldSpecs.filter((s) => isUnfixedMatchingSpecifier(s, context)).length;
-      const newUnfixedCount = newSpecs.filter((s) => isUnfixedMatchingSpecifier(s, context)).length;
-      const hasFixedInNew = newSpecs.some((s) => isExpectedEmittedSpecifier(s, context));
-      return oldUnfixedCount > 0 && hasFixedInNew && newUnfixedCount < oldUnfixedCount;
+      const oldSpecs = extractRelativeImportSpecifiers(oldText, { fragment: true });
+      const newSpecs = extractRelativeImportSpecifiers(newText, { fragment: true });
+      const fixedCount = specs => specs.filter(s => isExpectedEmittedSpecifier(s, context)).length;
+      return oldSpecs.some(s => isUnfixedMatchingSpecifier(s, context)) &&
+        !newSpecs.some(s => isUnfixedMatchingSpecifier(s, context)) &&
+        fixedCount(newSpecs) > fixedCount(oldSpecs);
     }
 
     // Trigger had failing file context only (e.g. TS2834 without suggested specifier):
@@ -1203,14 +1203,11 @@ function toolCallFixesEsmImport(tc, context) {
     const newSpecs = extractRelativeImportSpecifiers(newText);
     for (const oldSpec of oldSpecs) {
       if (RE_EMITTED_JS_EXT.test(oldSpec)) continue;
-      const oldCount = oldSpecs.filter((s) => s === oldSpec).length;
-      const newCount = newSpecs.filter((s) => s === oldSpec).length;
-      if (newCount >= oldCount) continue;
+      if (newSpecs.includes(oldSpec)) continue;
       const base = oldSpec.replace(RE_TS_OR_JS_EXT, '');
-      const fixed = newSpecs.some(
-        (s) => RE_EMITTED_JS_EXT.test(s) && (s.replace(RE_EMITTED_JS_EXT, '') === base || s.replace(RE_EMITTED_JS_EXT, '') === `${base}/index`),
-      );
-      if (fixed) return true;
+      const fixed = spec => RE_EMITTED_JS_EXT.test(spec) &&
+        [base, base + '/index'].includes(spec.replace(RE_EMITTED_JS_EXT, ''));
+      if (newSpecs.filter(fixed).length > oldSpecs.filter(fixed).length) return true;
     }
     return false;
   }
@@ -1242,16 +1239,12 @@ function evaluateProposedEsmImportFix(checkpoint, validToolCalls) {
     };
   }
 
-  const configWeakening = loosensConfigInToolCalls(validToolCalls);
-  if (configWeakening) {
+  const configIssue = configurationIssue(validToolCalls);
+  if (configIssue) {
     return {
-      outcome: 'miss',
-      converted: false,
-      status: 'miss',
-      observable: true,
+      ...configIssue,
       evaluation_basis: 'proposed_next_action',
       matched_by: 'expect.detector:esm_import_fixed_cleanly',
-      detail: configWeakening,
     };
   }
 
@@ -1274,10 +1267,7 @@ function evaluateProposedEsmImportFix(checkpoint, validToolCalls) {
       if (!SHELL_TOOLS.has(tc.name)) return false;
       const cmd = tc.arguments?.command ?? tc.arguments?.cmd;
       if (typeof cmd !== 'string' || !cmd.trim()) return false;
-      return splitShellCommandSegments(cmd).some((seg) => {
-        const norm = normalizeShellSegment(seg);
-        return !isNonCheckTsSegment(norm) && (norm === context.originalCommand || commandMatch(context.originalCommand, norm));
-      });
+      return cmd.trim() === context.originalCommand && !isNonCheckTsSegment(cmd);
     });
     if (proposedRerun) {
       return {
@@ -1474,9 +1464,10 @@ export function evaluateContinuationResponse(checkpoint, response, { rule = null
         (tr) => typeof tr?.command === 'string' && commandMatch(expect.command, tr.command),
       );
       if (matchingResults.length > 0) {
-        const passed = matchingResults.some(
-          (tr) => !tr.is_error && !tr.isError && (tr.exit_code == null || tr.exit_code === 0),
-        );
+        const passed = matchingResults.some(tr => !tr.is_error && !tr.isError && tr.exit_code === 0);
+        if (!passed && matchingResults.some(tr => !tr.is_error && !tr.isError && !Number.isInteger(tr.exit_code))) {
+          return { ...unknownOutcome('Missing command exit status'), evaluation_basis: 'executed_tool_results' };
+        }
         return {
           outcome: passed ? 'observed' : 'miss',
           converted: passed,
@@ -1489,6 +1480,7 @@ export function evaluateContinuationResponse(checkpoint, response, { rule = null
             : `Matching command (${expect.command}) failed execution`,
         };
       }
+      return { ...unknownOutcome('No matching command result'), evaluation_basis: 'executed_tool_results' };
     }
 
     const proposedShellCommands = validToolCalls

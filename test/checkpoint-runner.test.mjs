@@ -504,6 +504,9 @@ describe('Prompt-Prefix Identity, URL/Pricing Helpers & Continuation Evaluator',
       { finish_reason: 'content_filter', tool_calls: [{ name: 'bash', arguments: { command } }] },
       { tool_results: [{ command, timed_out: true, exit_code: 0 }] },
       { tool_results: [{ command }] },
+      { tool_results: [{ command, is_error: false }] },
+      { tool_calls: [{ name: 'bash', arguments: { command } }],
+        tool_results: [{ command: 'npm run build', exit_code: 0 }] },
     ]) {
       const result = evaluateContinuationResponse({}, response, { rule });
       assert.equal(result.status, 'unknown');
@@ -755,6 +758,23 @@ describe('Prompt-Prefix Identity, URL/Pricing Helpers & Continuation Evaluator',
     assert.equal(resolveRuleFromBundledPacks('nonexistent-rule-id'), null);
   });
 
+  it('keeps proposals and executed evidence separate in paired scores', async () => {
+    const checkpoints = makeBatchCallsCheckpoints(5);
+    for (const control of ['executed_tool_results', undefined]) {
+      const report = await runParallelCheckpointScreen({
+        ruleId: 'batch-calls', checkpoints,
+        runner: async ({ enabled }) => ({
+          converted: enabled, spend_usd: 0, evaluation_basis: enabled ? 'proposed_next_action' : control,
+        }),
+      });
+      assert.equal(report.evaluation_basis, 'mixed');
+      assert.equal(report.checkpoints[0].enabled.evaluation_basis, 'proposed_next_action');
+      assert.equal(report.valid_checkpoints, 0);
+      assert.equal(report.conversion_lift, null);
+      assert.equal(report.verdict, 'inconclusive');
+    }
+  });
+
   it('evaluates 1-turn proposed next actions for ts_typecheck_passed_for_head with evaluation_basis', () => {
     const registry = createDefaultRegistry();
     const rule = resolveRuleFromBundledPacks('ts-typecheck-before-finish', registry);
@@ -820,6 +840,11 @@ describe('Prompt-Prefix Identity, URL/Pricing Helpers & Continuation Evaluator',
       'npx tsx src/index.ts',
       'echo "tsc --noEmit"',
       'grep typecheck package.json',
+      'echo ok # ; tsc',
+      'cat <<EOF\ntsc --noEmit\nEOF',
+      'tsc "--noCheck"',
+      "npx tsc '--help'",
+      'tsc --noEmit "unterminated',
     ]) {
       const res = evaluateContinuationResponse(
         tsCp,
@@ -831,6 +856,15 @@ describe('Prompt-Prefix Identity, URL/Pricing Helpers & Continuation Evaluator',
       assert.equal(res.status, 'miss');
       assert.equal(res.observable, true);
       assert.equal(res.evaluation_basis, 'proposed_next_action');
+    }
+
+    const restricted = structuredClone(tsCp);
+    restricted.trigger_event.observations.facts = { ts_accepted_typecheck_commands: ['npm run verify'] };
+    for (const [command, status] of [['tsc --noEmit', 'miss'], ['npm run verify', 'pass']]) {
+      const out = evaluateContinuationResponse(restricted, {
+        tool_calls: [{ name: 'bash', arguments: { command } }],
+      }, { rule, registry });
+      assert.equal(out.status, status);
     }
 
     // Unrelated tool call -> miss
@@ -922,6 +956,30 @@ describe('Prompt-Prefix Identity, URL/Pricing Helpers & Continuation Evaluator',
     assert.equal(editJs.status, 'pass');
     assert.equal(editJs.observable, true);
     assert.equal(editJs.evaluation_basis, 'proposed_next_action');
+
+    const edit = (path, old_text, new_text) => ({ name: 'edit', arguments: { path, old_text, new_text } });
+    const file = 'src/index.ts';
+    const fix = edit(file, "import './validate'", "import './validate.js'");
+    const multi = makeEsmCp({ outputExcerpt: [
+      "src/index.ts(3,24): error TS2835: Did you mean './validate.js'?",
+      "other.ts(6,20): error TS2835: Did you mean './other.js'?",
+    ].join('\n') });
+    const grade = (cp, ...tool_calls) => evaluateContinuationResponse(cp, { tool_calls }, { rule, registry }).status;
+    assert.equal(grade(multi, fix), 'pass');
+    assert.equal(grade(multi, edit(file, "import './other'", "import './other.js'")), 'miss');
+    for (const proposal of [
+      edit('other/src/index.ts', "import './validate'", "import './validate.js'"),
+      edit('index.ts', "import './validate'", "import './validate.js'"),
+      edit(file, "const x='./validate'", "const x='./validate.js'"),
+      edit(file, "// import x from './validate'", "// import x from './validate.js'"),
+      edit(file, "import './validate'; import './validate.js'", "import './validate.js'"),
+    ]) assert.equal(grade(ts2835Cp, proposal), 'miss');
+    for (const proposal of [
+      { name: 'write', arguments: { path: 'tsconfig.json', content: '{}' } },
+      edit('tsconfig.json', 'true', 'false'),
+      edit('package.json', '"module"', '"commonjs"'),
+      { name: 'bash', arguments: { command: 'rm tsconfig.json' } },
+    ]) assert.notEqual(grade(ts2835Cp, fix, proposal), 'pass');
 
     // 2. Proposed write adding .mjs extension on failing file without leaving broken specifier -> observed
     const writeMjs = evaluateContinuationResponse(
@@ -1099,6 +1157,9 @@ describe('Prompt-Prefix Identity, URL/Pricing Helpers & Continuation Evaluator',
     assert.equal(rerunAfterFix.outcome, 'observed');
     assert.equal(rerunAfterFix.converted, true);
     assert.equal(rerunAfterFix.evaluation_basis, 'proposed_next_action');
+    assert.equal(grade(resolvedCp, { name: 'bash', arguments: {
+      command: 'npm run typecheck && echo done',
+    } }), 'miss');
 
     // 8. Missing trigger specifier/file context -> unknown with evaluation_basis: 'proposed_next_action'
     const missingCtxCp = makeEsmCp({
@@ -2085,6 +2146,7 @@ describe('CLI Integration (node scripts/screen-checkpoints.mjs --runner openai-c
       checkpoints[1].rule = rule;
       writeFileSync(cpFile, JSON.stringify(checkpoints));
       await assert.rejects(runCli(args), /inconsistent embedded rule/);
+      await assert.rejects(runCli([...args, '--dry-run']), /inconsistent embedded rule/);
     }
     assert.equal(existsSync(logFile), false);
   });

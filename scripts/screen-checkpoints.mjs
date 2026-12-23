@@ -604,28 +604,6 @@ function inferRuleEvaluationBasis(rule) {
   return null;
 }
 
-const KNOWN_EVALUATION_BASES = new Set([
-  'proposed_next_action',
-  'executed_tool_results',
-]);
-
-function tryResolveRuleMetadata({ ruleId, ruleFile, checkpoints }) {
-  if (ruleFile) {
-    const rule = loadRuleForLiveRunner({ ruleId, ruleFile, ruleMessage: null, checkpoints });
-    return { rule, source: 'rule_file' };
-  }
-  for (const cp of checkpoints) {
-    if (cp?.rule && typeof cp.rule === 'object' && cp.rule.id === ruleId) {
-      return { rule: cp.rule, source: 'checkpoint' };
-    }
-  }
-  const bundled = resolveRuleFromBundledPacks(ruleId);
-  if (bundled) {
-    return { rule: bundled, source: 'bundled' };
-  }
-  return { rule: null, source: null };
-}
-
 /**
  * Build a validated zero-spend dry-run plan for `--dry-run`.
  */
@@ -642,7 +620,8 @@ export function buildDryRunReport({ ruleId, checkpoints, opts, extraction = null
     incomplete: false,
     redacted: false,
   }));
-  const resolved = tryResolveRuleMetadata({
+  const resolved = resolveScreenRule({
+    allowUnresolved: true,
     ruleId,
     ruleFile: opts?.ruleFile ?? null,
     checkpoints,
@@ -743,19 +722,24 @@ function writeFileWithDirs(filePath, content) {
   writeFileSync(filePath, content, 'utf8');
 }
 
-function loadRuleForLiveRunner({ ruleId, ruleFile, ruleMessage, checkpoints }) {
+function resolveScreenRule({ ruleId, ruleFile, checkpoints, allowUnresolved = false }) {
+  function resolved(rule, source) {
+    const check = validateRule(rule);
+    if (!check.ok) throw new Error(`Invalid candidate rule: ${check.errors.join(', ')}`);
+    return { rule, source };
+  }
   if (ruleFile) {
     const raw = JSON.parse(readFileSync(ruleFile, 'utf8'));
     if (raw && typeof raw === 'object' && Array.isArray(raw.rules)) {
       const matches = raw.rules.filter(r => r?.id === ruleId);
       if (matches.length !== 1) throw new Error(`Expected one rule "${ruleId}" in rule pack ${ruleFile}`);
-      return matches[0];
+      return resolved(matches[0], 'rule_file');
     }
     if (raw && typeof raw === 'object' && typeof raw.id === 'string') {
       if (raw.id !== ruleId) {
         throw new Error(`Rule file ${ruleFile} defines rule "${raw.id}", which differs from --rule-id "${ruleId}"`);
       }
-      return raw;
+      return resolved(raw, 'rule_file');
     }
     throw new Error(`Invalid --rule-file ${ruleFile}: expected a RuleDefinition or RulePack JSON object`);
   }
@@ -768,14 +752,12 @@ function loadRuleForLiveRunner({ ruleId, ruleFile, ruleMessage, checkpoints }) {
     }
     embedded = cp.rule;
   }
-  if (embedded) return embedded;
+  if (embedded) return resolved(embedded, 'checkpoint');
 
   const bundled = resolveRuleFromBundledPacks(ruleId);
-  if (bundled) return bundled;
+  if (bundled) return resolved(bundled, 'bundled');
 
-  if (typeof ruleMessage === 'string' && ruleMessage.trim()) {
-    return null;
-  }
+  if (allowUnresolved) return { rule: null, source: null };
 
   throw new Error(
     `Cannot resolve rule definition for "${ruleId}". Pass --rule-file PATH or --rule-message TEXT, or use a bundled rule ID.`,
@@ -827,16 +809,12 @@ export async function runCli(argv = process.argv.slice(2), { env = process.env }
     const secrets = [];
 
     if (opts.runner) {
-      const rule = loadRuleForLiveRunner({
+      const { rule } = resolveScreenRule({
         ruleId: loaded.ruleId,
         ruleFile: opts.ruleFile,
-        ruleMessage: opts.ruleMessage,
+        allowUnresolved: Boolean(opts.ruleMessage?.trim()),
         checkpoints: loaded.checkpoints,
       });
-      if (rule) {
-        const check = validateRule(rule);
-        if (!check.ok) throw new Error(`Invalid candidate rule: ${check.errors.join(', ')}`);
-      }
       // A bad treatment or digest anywhere in the selection must fail before
       // even a randomized control arm can make a paid call.
       for (const checkpoint of loaded.checkpoints) {
@@ -893,19 +871,10 @@ export async function runCli(argv = process.argv.slice(2), { env = process.env }
       runner = createCommandRunner(opts.runnerCmd, { timeoutMs: opts.runnerTimeoutMs });
     }
 
-    const armEvaluationBasis = new Map();
-    const trackedRunner = async (input) => {
-      const out = await runner(input);
-      if (out && typeof out === 'object' && KNOWN_EVALUATION_BASES.has(out.evaluation_basis)) {
-        armEvaluationBasis.set(`${input.checkpoint?.checkpoint_id ?? ''}::${input.arm ?? ''}`, out.evaluation_basis);
-      }
-      return out;
-    };
-
     report = await runParallelCheckpointScreen({
       ruleId: loaded.ruleId,
       checkpoints: loaded.checkpoints,
-      runner: trackedRunner,
+      runner,
       evaluateBehavior,
       concurrency: opts.concurrency,
       maxSpendUsd: opts.maxSpendUsd,
@@ -917,23 +886,7 @@ export async function runCli(argv = process.argv.slice(2), { env = process.env }
         seed: opts.seed,
       },
     });
-    const observedBases = new Set();
-    for (const pair of report.checkpoints) {
-      for (const arm of ['enabled', 'disabled']) {
-        const basis = armEvaluationBasis.get(`${pair.checkpoint_id}::${arm}`) ?? null;
-        if (basis) {
-          pair[arm].evaluation_basis = basis;
-          observedBases.add(basis);
-        }
-      }
-    }
-    if (observedBases.size === 1) {
-      report.evaluation_basis = [...observedBases][0];
-    } else if (observedBases.size > 1) {
-      report.evaluation_basis = 'mixed';
-    } else if (opts.runner) {
-      report.evaluation_basis = null;
-    }
+    if (opts.runner) report.evaluation_basis ??= null;
     if (loaded.extraction) {
       report.extraction = loaded.extraction;
     }
