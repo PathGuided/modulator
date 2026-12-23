@@ -45,6 +45,10 @@ import {
   resolveDshPluginConfig,
 } from '../src/adapters/dsh/index.mjs';
 import {
+  normalizeWindowsStoredPathInMessage,
+  storeAndReference,
+} from '../src/transforms/store-and-reference.mjs';
+import {
   checkPrefixStability,
   classifyDshSupervisedOutcome,
   PINNED_DSH_VERSION,
@@ -1133,6 +1137,243 @@ describe('DeepSeek Harness (dsh) v2 Adapter & Cordis Plugin (offline)', () => {
       cancelled: true,
     });
     assert.equal(cancelledRun.passed, false);
+  });
+
+  it('normalizes Windows PowerShell tool names to bash for shell-output-compact and green-checkpoint without over-matching', async (t) => {
+    // Direct unit checks on normalizeDshToolName
+    for (const name of ['pwsh', 'PWSH', '  pwsh  ', 'pwsh.exe', 'PWSH.EXE', 'powershell', 'PowerShell.EXE']) {
+      assert.equal(normalizeDshToolName(name), 'bash', `Expected ${name} to normalize to bash`);
+    }
+    assert.equal(normalizeDshToolName('bash'), 'bash');
+    assert.equal(normalizeDshToolName('shell'), 'shell');
+    for (const unmapped of ['start_process', 'pwsh_help', 'job_output', 'read', 'edit']) {
+      assert.equal(normalizeDshToolName(unmapped), unmapped, `Expected ${unmapped} to remain unchanged`);
+    }
+
+    // Helper: run a synthetic session triggering shell-output-compact (200-line failing build)
+    const buildOutput = Array.from({ length: 200 }, (_, i) =>
+      i === 100 ? 'Foo.cs(12,5): error CS1002: ; expected' : `build step ${i}: ${'x'.repeat(50)}`,
+    ).join('\n');
+
+    async function runCompactScenario(toolName, { mode = 'active', command = 'dotnet build', args = null } = {}) {
+      const ws = makeTempWorkspace('dsh-pwsh-compact-');
+      t.after(() => ws.cleanup());
+      const cordis = createCordisMock({ cwd: ws.repoDir });
+      const handle = attachDshModulator(cordis.ctx, {
+        cwd: ws.repoDir,
+        stateDir: ws.stateDir,
+        role: 'build',
+        mode,
+        disabledRules: [...DSH_COMPATIBLE_DISABLED_RULES, 'offload-large-output'],
+        env: {},
+      });
+      t.after(() => handle.dispose());
+      const agent = cordis.makeAgent(`sess-compact-${toolName}-${mode}`);
+      await cordis.emitSerial('agent/created', { agent });
+      await cordis.preStep(agent);
+      const res = await cordis.invokeTool({
+        agent,
+        callId: 'c-build',
+        name: toolName,
+        args: args ?? { command },
+        execute: async () => ({
+          content: [{ type: 'text', text: buildOutput }],
+          isError: false,
+          value: { kind: 'exited', exitCode: 1 },
+        }),
+      });
+      const rules = [...new Set(handle.engine.getRecords().map((r) => r.opportunity.rule_id))];
+      return { res, rules, text: extractMessageText(res.finalContent) };
+    }
+
+    // PowerShell variants and bash trigger shell-output-compact identically and preserve error line + exit code
+    for (const name of ['bash', 'pwsh', 'PWSH', 'pwsh.exe', 'powershell', 'PowerShell.EXE']) {
+      const out = await runCompactScenario(name, { mode: 'active' });
+      assert.ok(out.rules.includes('shell-output-compact'), `${name}: expected shell-output-compact to trigger`);
+      assert.ok(out.text.length < buildOutput.length, `${name}: expected output to be compacted`);
+      assert.ok(out.text.includes('error CS1002'), `${name}: expected error line preserved`);
+      assert.match(out.text, /exit_code=1\b/, `${name}: expected exit_code=1 preserved`);
+    }
+
+    // Silent mode under pwsh records shell-output-compact but leaves output completely unchanged
+    const silentPwsh = await runCompactScenario('pwsh', { mode: 'silent' });
+    assert.ok(silentPwsh.rules.includes('shell-output-compact'));
+    assert.equal(silentPwsh.text, buildOutput);
+
+    // Non-matching tool names and a non-shell tool whose input mentions PowerShell must NOT match shell-output-compact
+    for (const unmapped of ['start_process', 'pwsh_help', 'job_output']) {
+      const out = await runCompactScenario(unmapped, { mode: 'active' });
+      assert.equal(out.rules.includes('shell-output-compact'), false, `${unmapped} must not trigger shell-output-compact`);
+      assert.equal(out.text, buildOutput);
+    }
+    const nonShellWithPwshInput = await runCompactScenario('read', {
+      mode: 'active',
+      args: { file_path: 'sample.txt', command: 'pwsh -Command "npm test"' },
+    });
+    assert.equal(nonShellWithPwshInput.rules.includes('shell-output-compact'), false);
+    assert.equal(nonShellWithPwshInput.text, buildOutput);
+
+    // Helper: run a synthetic session triggering green-checkpoint (pass -> edit -> 2x fail)
+    async function runGreenCheckpointScenario(toolName) {
+      const ws = makeTempWorkspace('dsh-pwsh-green-');
+      t.after(() => ws.cleanup());
+      const cordis = createCordisMock({ cwd: ws.repoDir });
+      const handle = attachDshModulator(cordis.ctx, {
+        cwd: ws.repoDir,
+        stateDir: ws.stateDir,
+        role: 'build',
+        mode: 'active',
+        disabledRules: DSH_COMPATIBLE_DISABLED_RULES,
+        env: {},
+      });
+      t.after(() => handle.dispose());
+      const agent = cordis.makeAgent(`sess-green-${toolName}`);
+      await cordis.emitSerial('agent/created', { agent });
+
+      await cordis.preStep(agent);
+      await cordis.invokeTool({
+        agent,
+        callId: 'c-pass',
+        name: toolName,
+        args: { command: 'npm test' },
+        execute: async () => ({
+          content: [{ type: 'text', text: 'All tests passed' }],
+          isError: false,
+          value: { kind: 'exited', exitCode: 0 },
+        }),
+      });
+
+      await cordis.preStep(agent);
+      await cordis.invokeTool({
+        agent,
+        callId: 'c-edit',
+        name: 'edit',
+        args: { file_path: join(ws.repoDir, 'src/app.ts'), old_string: 'hello', new_string: 'hi' },
+        execute: async () => ({ content: [{ type: 'text', text: 'edited' }], isError: false }),
+      });
+
+      let lastRes;
+      for (const id of ['c-fail-1', 'c-fail-2']) {
+        await cordis.preStep(agent);
+        lastRes = await cordis.invokeTool({
+          agent,
+          callId: id,
+          name: toolName,
+          args: { command: 'npm test' },
+          execute: async () => ({
+            content: [{ type: 'text', text: 'AssertionError: expected hello' }],
+            isError: false,
+            value: { kind: 'exited', exitCode: 1 },
+          }),
+        });
+      }
+      const rules = [...new Set(handle.engine.getRecords().map((r) => r.opportunity.rule_id))];
+      return { rules, lastRes };
+    }
+
+    for (const name of ['bash', 'pwsh', 'PWSH', 'pwsh.exe', 'powershell', 'PowerShell.EXE']) {
+      const out = await runGreenCheckpointScenario(name);
+      assert.ok(out.rules.includes('green-checkpoint'), `${name}: expected green-checkpoint to trigger`);
+      assert.ok(
+        out.lastRes.additionalContexts.some((m) => /passed earlier.*failing/i.test(extractMessageText(m.content))),
+        `${name}: expected green-checkpoint reminder to be delivered`,
+      );
+    }
+
+    for (const unmapped of ['start_process', 'pwsh_help', 'job_output']) {
+      const out = await runGreenCheckpointScenario(unmapped);
+      assert.equal(out.rules.includes('green-checkpoint'), false, `${unmapped} must not trigger green-checkpoint`);
+    }
+  });
+
+  it('offload-large-output preserves error CS1002, exit_code=1, and stored file across isError true/false, silent mode, and win32 path separators', async (t) => {
+    const failingDotnet = Array.from({ length: 900 }, (_, i) =>
+      i === 450 ? 'Foo.cs(12,5): error CS1002: ; expected' : `build step ${i}`,
+    ).join('\n');
+
+    for (const isError of [false, true]) {
+      const ws = makeTempWorkspace(`dsh-offload-err-${isError}-`);
+      t.after(() => ws.cleanup());
+      const cordis = createCordisMock({ cwd: ws.repoDir });
+      const handle = attachDshModulator(cordis.ctx, {
+        cwd: ws.repoDir,
+        stateDir: ws.stateDir,
+        role: 'build',
+        mode: 'active',
+        disabledRules: DSH_COMPATIBLE_DISABLED_RULES,
+        env: {},
+      });
+      t.after(() => handle.dispose());
+
+      const agent = cordis.makeAgent(`sess-offload-${isError}`);
+      await cordis.emitSerial('agent/created', { agent });
+      await cordis.preStep(agent);
+      const res = await cordis.invokeTool({
+        agent,
+        callId: 'c-dotnet',
+        name: 'pwsh',
+        args: { command: 'dotnet build' },
+        execute: async () => ({
+          content: [{ type: 'text', text: failingDotnet }],
+          isError,
+          value: { kind: 'exited', exitCode: 1 },
+        }),
+      });
+      assert.equal(res.finalIsError, isError);
+      const seen = extractMessageText(res.finalContent);
+      assert.ok(seen.includes('error CS1002'), `dsh isError=${isError}: expected error CS1002 kept in: ${seen}`);
+      assert.match(seen, /exit_code=1\b/, `dsh isError=${isError}: expected exit_code=1 kept in: ${seen}`);
+      const match = seen.match(/checkout at (.+?) \(/);
+      assert.ok(match, `dsh isError=${isError}: expected stored path in: ${seen}`);
+      const storedPath = match[1];
+      assert.equal(isPathOutsideCheckout(storedPath, ws.repoDir), true);
+      assert.equal(readFileSync(storedPath, 'utf8'), failingDotnet);
+    }
+
+    // Silent mode leaves the 900-line failing output completely unchanged
+    const wsSilent = makeTempWorkspace('dsh-offload-silent-');
+    t.after(() => wsSilent.cleanup());
+    const cordisSilent = createCordisMock({ cwd: wsSilent.repoDir });
+    const silentHandle = attachDshModulator(cordisSilent.ctx, {
+      cwd: wsSilent.repoDir,
+      stateDir: wsSilent.stateDir,
+      role: 'build',
+      mode: 'silent',
+      disabledRules: DSH_COMPATIBLE_DISABLED_RULES,
+      env: {},
+    });
+    t.after(() => silentHandle.dispose());
+    const silentAgent = cordisSilent.makeAgent('sess-offload-silent');
+    await cordisSilent.emitSerial('agent/created', { agent: silentAgent });
+    await cordisSilent.preStep(silentAgent);
+    const silentRes = await cordisSilent.invokeTool({
+      agent: silentAgent,
+      callId: 'c-dotnet-silent',
+      name: 'pwsh',
+      args: { command: 'dotnet build' },
+      execute: async () => ({
+        content: [{ type: 'text', text: failingDotnet }],
+        isError: false,
+        value: { kind: 'exited', exitCode: 1 },
+      }),
+    });
+    assert.equal(extractMessageText(silentRes.finalContent), failingDotnet);
+
+    // Explicit platform: 'win32' / simulated backslash storedPath verification (/, \, mixed, >260 chars, POSIX untouched)
+    const longDir = 'C:\\Users\\dev\\' + Array.from({ length: 16 }, (_, i) => `segment_${String(i).padStart(2, '0')}_dir`).join('\\');
+    const winRes = storeAndReference(
+      { text: failingDotnet, is_error: false, exit_code: 1, session_id: 's', call_id: 'c' },
+      {},
+      { repoRoot: 'C:\\Users\\dev\\repo', externalArtifactDir: longDir },
+    );
+    const winStoredPath = winRes.storage_instruction.suggested_external_path.replace(/\//g, '\\');
+    assert.ok(winStoredPath.length > 260);
+    assert.equal(winRes.text.includes(winStoredPath), false);
+    const normalizedWin = normalizeWindowsStoredPathInMessage(winRes.text, winStoredPath, 'win32');
+    assert.equal(normalizedWin.includes(winStoredPath), true);
+    assert.equal(normalizedWin.includes('error CS1002'), true);
+    assert.match(normalizedWin, /exit_code=1\b/);
+    assert.equal(normalizeWindowsStoredPathInMessage(winRes.text, winStoredPath, 'linux'), winRes.text);
   });
 });
 

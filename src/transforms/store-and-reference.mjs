@@ -52,6 +52,37 @@ function countLines(text) {
 }
 
 /**
+ * On Windows (`platform === 'win32'`), rewrite occurrences of `storedPath` inside `message`
+ * spelled with `/` or mixed `/` and `\` separators to the exact `storedPath`.
+ * Leaves POSIX hosts untouched because `\` is a valid filename character on POSIX.
+ *
+ * @param {string} message
+ * @param {string} storedPath
+ * @param {string} [platform=process.platform]
+ * @returns {string}
+ */
+export function normalizeWindowsStoredPathInMessage(message, storedPath, platform = process.platform) {
+  if (platform !== 'win32' || typeof message !== 'string' || typeof storedPath !== 'string' || !storedPath) {
+    return message;
+  }
+  const canonicalStored = storedPath.replace(/\\/g, '/');
+  const canonicalMessage = message.replace(/\\/g, '/');
+  let idx = canonicalMessage.indexOf(canonicalStored);
+  if (idx === -1) return message;
+
+  let out = '';
+  let cursor = 0;
+  const len = canonicalStored.length;
+  while (idx !== -1) {
+    out += message.slice(cursor, idx) + storedPath;
+    cursor = idx + len;
+    idx = canonicalMessage.indexOf(canonicalStored, cursor);
+  }
+  out += message.slice(cursor);
+  return out;
+}
+
+/**
  * Prepare an external-scratch storage instruction and bounded pointer text for oversized output.
  * Pure: performs lexical path checks only. The adapter owns storage and filesystem checks.
  *

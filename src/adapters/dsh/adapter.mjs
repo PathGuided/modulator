@@ -20,6 +20,7 @@ import {
   isPathOutsideCheckout,
   sha256Prefixed,
 } from './observations.mjs';
+import { normalizeWindowsStoredPathInMessage } from '../../transforms/store-and-reference.mjs';
 
 export const DSH_ADAPTER_ID = 'dsh';
 export const DSH_ADAPTER_VERSION = '0.3.0-rc.4';
@@ -207,6 +208,9 @@ function transformOutput({ action, transformDef, cwd, scratchDir, event, origina
   }
 
   let finalText = typeof transformed === 'string' ? transformed : transformed?.text;
+  if (store && storedPath) {
+    finalText = normalizeWindowsStoredPathInMessage(finalText, storedPath);
+  }
   if (store && !finalText?.includes(storedPath)) {
     finalText = defaultStoreReferenceText(originalText, storedPath, originalIsError);
   } else if (transformed?.compacted && finalText === originalText) {
