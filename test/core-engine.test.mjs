@@ -1539,6 +1539,140 @@ describe('Off mode, non-interfering per-rule silent observer, delivery callbacks
     assert.equal(splitEngine.getObserverRecords().length, 1);
     assert.equal(splitEngine.getObserverRecords()[0].opportunity.rule_id, 'migration-needs-rollback');
     assertAllRecordsValid(splitEngine);
+
+    // Also test silentObserverPacks activation + reportDelivery without record_id when observer shares rule_id
+    const packObsEngine = createEngine({
+      packs: [universal],
+      silentObserverPacks: [team],
+      approvedTeamDigests: [team.digest],
+      registry,
+      capabilities,
+      mode: 'active',
+    });
+    packObsEngine.evaluate(events[0]);
+    const obsEdit = packObsEngine.evaluate(events[1]);
+    assert.equal(obsEdit.actions.length, 0);
+    assert.equal(packObsEngine.getObserverRecords().length, 1);
+    assert.equal(packObsEngine.getObserverRecords()[0].opportunity.rule_id, 'migration-needs-rollback');
+    assertAllRecordsValid(packObsEngine);
+
+    // Same rule_id in both active pack and silentObserverRules: reportDelivery omitting record_id must resolve active record cleanly
+    const sameIdObserverEngine = createEngine({
+      packs: [universal],
+      silentObserverRules: [universal.rules.find((r) => r.id === 'edit-mismatch')],
+      registry,
+      capabilities,
+      mode: 'active',
+    });
+    sameIdObserverEngine.evaluate(events[0]);
+    const mismatchDecision = sameIdObserverEngine.evaluate(events[2]);
+    assert.equal(mismatchDecision.actions.length, 1);
+    assert.equal(sameIdObserverEngine.getObserverRecords().length, 1);
+    // Omitting record_id must NOT collide with the silent observer's proposed record for 'edit-mismatch'
+    sameIdObserverEngine.reportDelivery([
+      {
+        rule_id: 'edit-mismatch',
+        status: 'delivered',
+        injected_bytes: mismatchDecision.actions[0].proposed_bytes,
+      },
+    ]);
+    const deliveredActive = sameIdObserverEngine
+      .getRecords()
+      .find((r) => r.mode === 'active' && r.opportunity.rule_id === 'edit-mismatch');
+    const stillProposedObserver = sameIdObserverEngine.getObserverRecords()[0];
+    assert.equal(deliveredActive.delivery.status, 'delivered');
+    assert.equal(stillProposedObserver.delivery.status, 'proposed');
+    assert.equal(stillProposedObserver.delivery.injected_bytes, 0);
+    assertAllRecordsValid(sameIdObserverEngine);
+  });
+
+  it('rejects stale revision test runs when a newer edit omits git.diff_sha256', () => {
+    const registry = createStubRegistry();
+    const capabilities = createStubAdapterCapabilities();
+    const team = loadFixture('pack.team.valid.json');
+    const engine = createEngine({
+      packs: [team],
+      approvedTeamDigests: [team.digest],
+      registry,
+      capabilities,
+    });
+
+    const rev1 = 'sha256:' + 'a'.repeat(64);
+    const rev2 = 'sha256:' + 'b'.repeat(64);
+
+    engine.evaluate(makeEvent({ turn: 0, seq: 0, type: 'start' }));
+
+    // Edit 1 with git.diff_sha256 = rev1 -> verified for rev1
+    engine.evaluate(makeEvent({
+      turn: 1,
+      seq: 1,
+      type: 'tool_result',
+      call_id: 'c1',
+      tool: 'edit',
+      path: 'db/migrations/001.sql',
+      is_error: false,
+      observations: { git: { diff_sha256: rev1 } },
+    }));
+    engine.evaluate(makeEvent({
+      turn: 2,
+      seq: 2,
+      type: 'tool_result',
+      call_id: 'c2',
+      tool: 'bash',
+      is_error: false,
+      observations: { test_runs: [{ command: 'npm run db:test-rollback', passed: true, revision_sha256: rev1 }] },
+    }));
+    assert.equal(engine.getOpenObligations('sess-test-1').length, 0);
+
+    // Edit 2 OMITS observations.git.diff_sha256 -> must invalidate cached rev1 and supersede rev1!
+    engine.evaluate(makeEvent({
+      turn: 3,
+      seq: 3,
+      type: 'tool_result',
+      call_id: 'c3',
+      tool: 'edit',
+      path: 'db/migrations/001.sql',
+      is_error: false,
+    }));
+    const openAfterEdit2 = engine.getOpenObligations('sess-test-1');
+    assert.equal(openAfterEdit2.length, 1);
+    assert.equal(openAfterEdit2[0].origin.diff_sha256, null);
+
+    // Stale test run carrying superseded rev1 MUST NOT clear Edit 2's obligation!
+    engine.evaluate(makeEvent({
+      turn: 4,
+      seq: 4,
+      type: 'tool_result',
+      call_id: 'c4',
+      tool: 'bash',
+      is_error: false,
+      observations: { test_runs: [{ command: 'npm run db:test-rollback', passed: true, revision_sha256: rev1 }] },
+    }));
+    assert.equal(engine.getOpenObligations('sess-test-1').length, 1);
+
+    // Finish attempt MUST still refuse
+    const finBlocked = engine.evaluate(makeEvent({
+      turn: 5,
+      seq: 5,
+      type: 'finish',
+      finish_status: 'attempt',
+      finish_kind: 'completion_tool',
+    }));
+    assert.equal(finBlocked.actions.length, 1);
+    assert.equal(finBlocked.actions[0].action_type, 'refuse');
+
+    // Fresh test run carrying rev2 clears Edit 2's obligation
+    engine.evaluate(makeEvent({
+      turn: 6,
+      seq: 6,
+      type: 'tool_result',
+      call_id: 'c5',
+      tool: 'bash',
+      is_error: false,
+      observations: { test_runs: [{ command: 'npm run db:test-rollback', passed: true, revision_sha256: rev2 }] },
+    }));
+    assert.equal(engine.getOpenObligations('sess-test-1').length, 0);
+    assertAllRecordsValid(engine);
   });
 
   it('handles reportDelivery outcomes (delivered, failed, input_rewrite, stored_artifact_path) and async RecordSink flushRecords()', async () => {

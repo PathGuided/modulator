@@ -204,8 +204,14 @@ export function updateSessionFromEvent(session, event, { chargeReviewsAndRetries
       session.singleCallStreak = 0;
     }
 
-    if (['edit', 'write'].includes(event.tool) && event.is_error === false && event.path) {
-      session.editedPaths.add(event.path);
+    if (['edit', 'write'].includes(event.tool) && event.is_error === false) {
+      if (event.path) {
+        session.editedPaths.add(event.path);
+      }
+      // Invalidate any stale pre-edit diff hash when the edit event omits a fresh git.diff_sha256.
+      if (!event.observations?.git?.diff_sha256) {
+        session.lastDiffSha256 = null;
+      }
     }
   }
 

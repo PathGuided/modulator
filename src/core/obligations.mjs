@@ -120,6 +120,13 @@ export function armOrResetObligation({
   const prefix = isObserver ? 'obs-obl' : 'obl';
   const obligationId = boundedId(prefix, session.sessionId, rule.id, event.seq);
 
+  const supSet = supersededRevisionsMap.get(rule.id);
+  const eventDiff = event.observations?.git?.diff_sha256 ?? null;
+  const fallbackDiff = session.lastDiffSha256 && !supSet?.has(session.lastDiffSha256) ? session.lastDiffSha256 : null;
+  const originDiff = eventDiff ?? fallbackDiff;
+  const excerptSha = event.observations?.file_excerpts?.[0]?.content_sha256 ?? null;
+  const originRevision = excerptSha ?? originDiff;
+
   const origin = {
     turn: event.turn,
     seq: event.seq,
@@ -127,11 +134,8 @@ export function armOrResetObligation({
     tool: event.tool ?? null,
     path: event.path ?? null,
     command: event.command ?? null,
-    diff_sha256: event.observations?.git?.diff_sha256 ?? session.lastDiffSha256 ?? null,
-    revision_sha256:
-      event.observations?.file_excerpts?.[0]?.content_sha256 ??
-      event.observations?.git?.diff_sha256 ??
-      null,
+    diff_sha256: originDiff,
+    revision_sha256: originRevision,
   };
 
   const obligation = {

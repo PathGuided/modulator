@@ -4,6 +4,7 @@
 
 import {
   DEFAULT_BUDGETS,
+  DEFAULT_CAPABILITIES,
   DEFAULT_CONFLICT_RESOLUTION,
   ENGINE_CONTRACT_VERSION,
   SCHEMA_VERSIONS,
@@ -244,7 +245,7 @@ function normalizeSilentObserverRules({
   if (silentObserverPacks.length > 0) {
     const obsAct = validateRulePacksForActivation(silentObserverPacks, {
       registry,
-      capabilities: null,
+      capabilities: DEFAULT_CAPABILITIES,
       approvedTeamDigests,
       skipUnapprovedTeamPacks,
     });
@@ -926,7 +927,10 @@ export function createEngine({
         let recordId = out.record_id;
         if (recordId === undefined) {
           const pending = [...records.values()].filter(
-            (r) => r.opportunity.rule_id === out.rule_id && r.delivery.status === 'proposed',
+            (r) =>
+              !observerRecords.has(r.record_id) &&
+              r.opportunity.rule_id === out.rule_id &&
+              r.delivery.status === 'proposed',
           );
           if (pending.length !== 1) {
             throw new Error(
