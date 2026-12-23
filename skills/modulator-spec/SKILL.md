@@ -2,7 +2,7 @@
 name: modulator-spec
 description: Write a self-contained spec.md from repository code, with shared contracts, numbered REQ-* requirements, and runnable verification commands. Invoke via /skill:modulator-spec.
 disable-model-invocation: true
-license: GPL-3.0-only
+license: Apache-2.0
 ---
 
 # Modulator Spec

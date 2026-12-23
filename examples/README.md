@@ -6,9 +6,10 @@
 
 - Write-up, defect reproductions, and 3-command local replay: [`pg17-sysver/README.md`](pg17-sysver/README.md)
 - Interactive report: [https://pathguided.github.io/pi-modulator/pg17-sysver/](https://pathguided.github.io/pi-modulator/pg17-sysver/)
-- Outcome:
-  - `vanilla` (stock Pi): 26/28 checks passed ($1.82). Fails on >8 KB TOAST updates (`54000`) and `LATERAL` outer-column references (`XX000`), with 7 additional defects confirmed in review (including writable history rows through an auto-updatable view).
-  - `profiled` (`deepseek-official-v2`, Build -> Review -> Repair): 28/28 checks passed ($2.67), with 0 failures on Vanilla's passing probes and 3 additional C bugs caught and fixed during Review -> Repair.
+- **Stock Pi** passed 26/28 checks ($1.82). It stopped mid-command at **45.0 minutes** (exit 143) while rerunning `sysver` on turn 368, after the C edits and 367 completed turns. The failures involved a TOAST update (`54000`) and a `LATERAL` outer-column reference (`XX000`). Review confirmed seven more defects, including writable history through a view.
+- **Guided Pi** (`deepseek-official-v2`) passed 28/28 checks ($2.67). Build alone took **49.5 minutes**. Build, Review and Repair together took **78.6 minutes**. The [release bundle](https://github.com/PathGuided/pi-modulator/releases/tag/proof-pg17-sysver-v1) preserves the phase timings and original artifacts for offline replay.
+- **Limits of the comparison** — One attempt per condition with unequal time and stages cannot isolate the effect of guidance.
+- **Counting actions** — The [timeline](pg17-sysver/README.md#how-the-report-counts-actions-and-bytes) groups 28 interventions under 12 labels (21,109 injected bytes, excluding Turn-0 text). Six `modulator_artifact` records bring the total to 34 actions and add zero bytes. The archived `summary.json` shows `totalInjectedBytes: 0` because its writer skipped the event log.
 - Included files:
   - [`pg17-sysver/spec.md`](pg17-sysver/spec.md): 15 KB specification given to both arms.
   - [`pg17-sysver/grader/check.mjs`](pg17-sysver/grader/check.mjs) and [`pg17-sysver/grader/hidden.sql`](pg17-sysver/grader/hidden.sql): external 28-check `--enable-cassert` grader.

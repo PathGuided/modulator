@@ -5,6 +5,17 @@ All notable changes to `@pathguided/pi-modulator` will be documented in this fil
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Changed
+- Relicensed Pi Modulator and its three bundled skills from `GPL-3.0-only` to `Apache-2.0`. The package includes `LICENSE` and `NOTICE`. The offline report also includes the PostgreSQL license for its source excerpts.
+- Replaced the unpublished npm install command with separate GitHub, HTTPS and local install instructions. The single-session example loads just the extension.
+
+### Documentation
+- Documented the PostgreSQL 17 cutoff at 45.0 minutes on turn 368 (exit 143, 26/28 checks). The guided build took 49.5 minutes and the full run took 78.6 minutes (28/28). One attempt per condition with unequal stages and time budgets cannot isolate the effect of guidance.
+- Described the development checklists in the archived v0.1 review prompts and how the report counts completed turns and tool calls.
+- Explained why the archived summary shows zero injected bytes. The timeline counts 21,109 bytes across 28 interventions, excluding Turn-0 text. Six artifact records bring the total to 34 actions. The original run data remains unchanged.
+
 ## [0.1.0] - 2026-12-20
 
 ### Added
