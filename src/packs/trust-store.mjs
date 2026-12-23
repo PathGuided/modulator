@@ -1,11 +1,11 @@
-// Repository-pack trust & approval store for Pi Modulator v2.
+// Repository-pack trust & approval store for PathGuided Modulator.
 // Binds repository pack approval strictly to (canonicalRepoPath, packId, exactSha256Digest).
 // Fails closed on unapproved or changed packs in non-interactive runs and prevents any
 // pack from expanding tool permissions or authorizing spending.
 // Pure Node >=22.19 ESM, zero external dependencies.
 
 import { createHash } from 'node:crypto';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { isAbsolute, join, resolve } from 'node:path';
 import {
@@ -64,10 +64,13 @@ function isPlainObject(val) {
  */
 export function defaultStateDir() {
   const xdg = process.env.XDG_STATE_HOME;
-  if (typeof xdg === 'string' && isAbsolute(xdg)) {
-    return resolve(xdg, 'pi-modulator');
+  const base = typeof xdg === 'string' && isAbsolute(xdg) ? xdg : resolve(homedir(), '.local', 'state');
+  const nextDir = resolve(base, 'modulator');
+  const legacyDir = resolve(base, 'pi-modulator');
+  if (!existsSync(nextDir) && existsSync(legacyDir)) {
+    return legacyDir;
   }
-  return resolve(homedir(), '.local', 'state', 'pi-modulator');
+  return nextDir;
 }
 
 /**

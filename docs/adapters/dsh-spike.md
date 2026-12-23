@@ -1,8 +1,18 @@
-# DeepSeek Harness (`dsh`) adapter feasibility
+# DeepSeek Harness (`dsh`) adapter feasibility (historical spike)
 
-**2026-12-23 · Source review and live headless probes of `@deepseek-ai/dsh@0.3.0-rc.4`**
+**2026-12-23 · Pre-implementation source review and headless probes of `@deepseek-ai/dsh@0.3.0-rc.4`**
 
-**Conditional-Go for narrow headless evaluation; Defer shipping the adapter.** Local `$0`-API-cost [headless probes](./dsh-probe-results.md) against `@deepseek-ai/dsh@0.3.0-rc.4` verified `tell`, `change_output`, `refuse_call`, and `refuse_finish`, plus byte-identical silent non-interference, matching the 4-flag headless manifest below. Standalone plugin `cancel_observation` failed (`SIGINT` and `SIGTERM` produced identical `aborted/disposed` plugin events, and `SIGTERM` exited with code `0`).
+> **Historical record:** This spike evaluated `@deepseek-ai/dsh@0.3.0-rc.4` prior to shipping the headless plugin. Following the 4-capability headless verification below, the zero-dependency Cordis plugin shipped in [`src/adapters/dsh/plugin.mjs`](../../src/adapters/dsh/plugin.mjs) while preserving the flat repository layout—see **[`dsh-adapter.md`](./dsh-adapter.md)** for current usage. Full 7/7 parity and TUI/Web/SDK/PTC surfaces remain deferred as documented below.
+
+**Contents**
+- [Evidence and limits](#evidence-and-limits)
+- [Capability assessment](#capability-assessment)
+- [Comparing Pi, OpenCode, and `dsh`](#comparing-pi-v2-opencode-and-dsh)
+- [Candidate manifest](#candidate-manifest)
+- [Fixture results](#fixture-results)
+- [Recommendation and promotion criteria](#recommendation-and-promotion-criteria)
+
+**Original spike verdict — Conditional-Go for narrow headless evaluation.** Local `$0`-API-cost [headless probes](./dsh-probe-results.md) against `@deepseek-ai/dsh@0.3.0-rc.4` verified `tell`, `change_output`, `refuse_call`, and `refuse_finish`, plus byte-identical silent non-interference, matching the 4-flag headless manifest below. Standalone plugin `cancel_observation` failed (`SIGINT` and `SIGTERM` produced identical `aborted/disposed` plugin events, and `SIGTERM` exited with code `0`).
 
 Keep `change_input`, `isolated_review`, and `cancel_observation` `false`. Full parity remains **No-Go**, interactive TUI/web/SDK and PTC modes remain unverified, and shipping a `dsh` adapter (and splitting npm workspaces) remains **deferred** while `dsh` is in developer preview.
 
@@ -30,7 +40,7 @@ The [CLI](https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.3.0-rc.4/a
 
 ## Capability assessment
 
-[Guarantee 2](./README.md#how-activation-fails-closed) rejects the entire activation if any enabled rule needs an unsupported capability. The [candidate manifest](#candidate-manifest) reflects what activates under the four headless capabilities verified by the [live probes](#live-probe-status-and-remaining-gates).
+[Fail-closed activation](./README.md#how-activation-fails-closed) rejects the entire activation if any enabled rule needs an unsupported capability. The [candidate manifest](#candidate-manifest) reflects what activates under the four headless capabilities verified by the [live probes](#live-probe-status-and-remaining-gates).
 
 ### `tell` — Messages at start, tool call, and tool result
 
@@ -62,7 +72,7 @@ The built-in [spill policy](https://github.com/deepseek-ai/deepseek-harness/blob
 
 The [agent loop](https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.3.0-rc.4/packages/core/agent-loop/src/agent.ts#L375-L383) awaits [`agent/turn-stopping`](https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.3.0-rc.4/packages/core/agent/src/runtime-types.ts#L401-L418) when the turn would end with an empty next-step inbox. Calling `agent.steer(...)` queues a message and lets the loop continue. The [Stop hook](https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.3.0-rc.4/packages/experimental/hooks-claude-code/src/index.ts#L281-L291) uses this mechanism and leaves retry limits to the caller.
 
-Combine unresolved obligations into one message and enforce both `max_finish_refusals_per_session` and `max_refusals_per_unresolved_state`. Map the session to a Pi Modulator role before applying build rules. [A token limit persists across later steps](https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.3.0-rc.4/packages/core/agent-loop/src/agent.ts#L355-L360), and [Probe 4](./dsh-probe-results.md#probe-4--refuse_finish-max-tokens-silent-non-interference-and-aborttimeout) verified that a steered continuation after `max-tokens` still closes with `final.reason.kind === 'max-tokens'` (exit `1`).
+Combine unresolved obligations into one message and enforce both `max_finish_refusals_per_session` and `max_refusals_per_unresolved_state`. Map the session to a Modulator role before applying build rules. [A token limit persists across later steps](https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.3.0-rc.4/packages/core/agent-loop/src/agent.ts#L355-L360), and [Probe 4](./dsh-probe-results.md#probe-4--refuse_finish-max-tokens-silent-non-interference-and-aborttimeout) verified that a steered continuation after `max-tokens` still closes with `final.reason.kind === 'max-tokens'` (exit `1`).
 
 ### `isolated_review` — Same-model review on a frozen snapshot without mutating the builder checkout
 
@@ -236,7 +246,7 @@ NODE
 
 ## Recommendation and promotion criteria
 
-**Conditional-Go for narrow headless evaluation; Defer shipping the adapter.** The 4-flag headless manifest supports compatible rule subsets (8/10 fixture definitions; 18/19 bundled universal rules with `fresh-self-review` disabled). Keep Pi as the shipping adapter and follow the [repository layout guidance](./README.md#repository-layout) (flat root package, no npm workspace split) until `dsh` exits developer preview, non-headless surfaces are verified, and a second adapter qualifies for release with dependencies of its own.
+**Historical decision at spike completion:** The 4-flag headless manifest supports compatible rule subsets (8/10 fixture definitions; 18/19 bundled universal rules with `fresh-self-review` disabled), which subsequently shipped as the zero-dependency headless plugin documented in [`dsh-adapter.md`](./dsh-adapter.md). Follow the [repository layout guidance](./README.md#repository-layout) (flat root package, no npm workspace split) until `dsh` exits developer preview, non-headless surfaces are verified, and an adapter requires external runtime npm dependencies of its own.
 
 ### What full parity would require
 

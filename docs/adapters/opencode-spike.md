@@ -1,8 +1,17 @@
-# OpenCode adapter feasibility
+# OpenCode adapter feasibility (historical spike)
 
-**2026-12-23 · Headless probe results**
+**2026-12-23 · Pre-implementation review and headless probe evaluation**
 
-Defer the OpenCode adapter and keep the flat repository layout. In [local runs with OpenCode 1.18.31](./opencode-probe-results.md), the plugin delivered messages and refused tool calls in headless `opencode run`. The supervisor could distinguish an abort from a deadline. The plugin logged no terminal event in either case. The TUI remains untested.
+> **Historical record:** This spike evaluated OpenCode `1.18.31` prior to shipping the headless plugin. Following the 2-capability headless verification below (`tell` and `refuse_call`), the zero-dependency headless plugin shipped in [`src/adapters/opencode/plugin.mjs`](../../src/adapters/opencode/plugin.mjs) with the flat package layout preserved—see **[`opencode-adapter.md`](./opencode-adapter.md)** for current usage. Interactive TUI and the other five flags remain `false`.
+
+**Contents**
+- [Evidence and limits](#evidence-and-limits)
+- [Capability assessment](#capability-assessment)
+- [Candidate manifest](#candidate-manifest)
+- [Fixture results](#fixture-results)
+- [Release decision](#release-decision)
+
+In [local runs with OpenCode 1.18.31](./opencode-probe-results.md), the plugin delivered messages and refused tool calls in headless `opencode run`. Because the standalone plugin logs no terminal event on `SIGINT` or `SIGTERM`, only an external supervisor could distinguish an abort from a deadline, and the TUI remains untested.
 
 ## Evidence and limits
 
@@ -173,6 +182,6 @@ NODE
 
 **No-go for full parity.** Finish refusal and automatic review need a synchronous way to hold a finish open. Evaluate input and output transforms independently against the checks above.
 
-**Defer the narrow adapter.** The [headless probes](./opencode-probe-results.md) verified `tell` and `refuse_call`, including the failed-edit and child-session cases. A supervisor distinguished normal completion, `SIGINT` and an external `SIGTERM` deadline. The plugin alone did not. Require TUI verification and a supervised lifecycle integration or equivalent upstream hooks before release.
+**Shipped headless subset (`tell` + `refuse_call`).** The [headless probes](./opencode-probe-results.md) verified `tell` and `refuse_call`, including failed-edit recovery and `task` child sessions, which now ship in [`src/adapters/opencode/plugin.mjs`](../../src/adapters/opencode/plugin.mjs) ([guide](./opencode-adapter.md)) with fail-closed rejection on the other five flags. Require TUI verification and a supervised lifecycle integration or equivalent upstream hooks before enabling broader surface claims.
 
 Keep the repository flat until a second adapter clears those checks and brings its own dependencies. At that point split the core, packs and adapters into npm workspaces while retaining the root `pi install` entry point and shared `.modulator/` conventions.

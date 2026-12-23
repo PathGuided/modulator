@@ -1,8 +1,18 @@
-# PG17 Offline Replay Report (Pi Modulator v2)
+# PG17 Offline Replay Report (Modulator Engine)
 
-The v2 engine proposed **5 actions for vanilla and 11 for profiled** when replaying the PostgreSQL 17 traces embedded in the HTML report. The [full transcripts](#full-transcript-results) yielded **274 and 370**. The HTML previews omit most of the content of long tool results, which limits what the detectors can see. Both sources agree on historical spend.
+Offline replay runs Modulator's deterministic v2 rule engine against recorded session traces at `$0` API cost to verify rule selection, suppression budgets, and detector precision across repeated passes.
 
-Replay runs offline at zero API cost. It evaluates the recorded events twice, compares the decisions and records, and counts proposals and suppressions. It never executes the recorded commands or sends proposals to a model. These results cannot tell us how an agent would have responded to the proposals.
+When replaying the truncated tool-result previews embedded in [`docs/pg17-sysver/index.html`](../pg17-sysver/index.html), the engine proposed **5 actions for vanilla and 11 for profiled**; replaying the [full release transcripts](#full-transcript-results) yielded **274 and 370**. Because offline replay never executes commands or sends proposals to a model, it verifies engine determinism rather than how an agent would have responded.
+
+**Contents**
+- [Provenance & Source Disclosure](#provenance--source-disclosure)
+- [HTML Preview Results](#html-preview-results)
+- [Rule-by-Rule Results for the HTML Previews](#rule-by-rule-results-for-the-html-previews)
+- [Explicit Gaps, Incomplete Traces, and Unmeasured/Unknown Markers](#explicit-gaps-incomplete-traces-and-unmeasuredunknown-markers)
+- [Full Transcript Results](#full-transcript-results)
+- [Comparing the HTML Previews with Earlier Runs](#comparing-the-html-previews-with-earlier-runs)
+- [How Replay Accounts for Incomplete Data](#how-replay-accounts-for-incomplete-data)
+- [Reproduce the Results](#reproduce-the-results)
 
 ## Provenance & Source Disclosure
 
@@ -16,7 +26,7 @@ Replay runs offline at zero API cost. It evaluates the recorded events twice, co
 | Importer | `src/replay/pg17-importer.mjs` (`importPg17ReportFile`) |
 | Scorecard | `src/eval/scorecard.mjs` (`computeScorecard`) |
 | Source Replayed | `docs/pg17-sysver/index.html` (embedded `ab-report-data`, 3,045 imported v2 events across 2 runs) |
-| Full Pi JSONL Transcripts | The [PG17 release](https://github.com/PathGuided/pi-modulator/releases/tag/proof-pg17-sysver-v1) provides separate vanilla and profiled transcript archives. The default replay uses the HTML file in the repository. |
+| Full Pi JSONL Transcripts | The [PG17 release](https://github.com/PathGuided/modulator/releases/tag/proof-pg17-sysver-v1) provides separate vanilla and profiled transcript archives. The default replay uses the HTML file in the repository. |
 | API / Inference Cost | `$0.00` (zero network calls, zero model calls, zero live tool execution, zero injected bytes) |
 
 ## HTML preview results
@@ -159,7 +169,7 @@ diff -u <(node scripts/pg17-replay.mjs --json) <(node scripts/pg17-replay.mjs --
 node --test test/pg17-replay.test.mjs
 ```
 
-For the full replay, unpack the two transcript archives from the [release](https://github.com/PathGuided/pi-modulator/releases/tag/proof-pg17-sysver-v1) and set `TRANSCRIPTS` to the directory containing `vanilla-1` and `profiled-1`. The profiled `events.jsonl` already includes review and repair. Each set of metadata flags applies to the preceding file. Session IDs must be unique after normalization.
+For the full replay, unpack the two transcript archives from the [release](https://github.com/PathGuided/modulator/releases/tag/proof-pg17-sysver-v1) and set `TRANSCRIPTS` to the directory containing `vanilla-1` and `profiled-1`. The profiled `events.jsonl` already includes review and repair. Each set of metadata flags applies to the preceding file. Session IDs must be unique after normalization.
 
 ```bash
 node scripts/pg17-replay.mjs \

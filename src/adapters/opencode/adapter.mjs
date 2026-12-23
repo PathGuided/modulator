@@ -664,32 +664,36 @@ function normalizeUsage(usage) {
 export function resolveOpenCodePluginConfig(ctx = {}, options = {}, env = process.env) {
   const cwd = resolve(options.cwd ?? ctx?.directory ?? ctx?.worktree ?? process.cwd());
 
-  const rawRole = options.role ?? env.OPENCODE_MODULATOR_ROLE ?? 'chat';
+  const pickEnv = (primary, fallback) =>
+    env && Object.hasOwn(env, primary) ? env[primary] : env?.[fallback];
+
+  const rawRole = options.role ?? pickEnv('OPENCODE_MODULATOR_ROLE', 'MODULATOR_ROLE') ?? 'chat';
   if (!ROLE_SET.has(rawRole)) {
     throw new Error(
       `Invalid OPENCODE_MODULATOR_ROLE "${rawRole}": expected chat, build, or review`,
     );
   }
 
-  const rawMode = options.mode ?? env.OPENCODE_MODULATOR_MODE ?? null;
+  const rawMode = options.mode ?? pickEnv('OPENCODE_MODULATOR_MODE', 'MODULATOR_MODE') ?? null;
   if (rawMode !== null && !RUN_MODE_SET.has(rawMode)) {
     throw new Error(
       `Invalid OPENCODE_MODULATOR_MODE "${rawMode}": expected active, silent, or off`,
     );
   }
 
-  const envStacks = parseCsvEnv(env.OPENCODE_MODULATOR_STACK);
+  const envStacks = parseCsvEnv(pickEnv('OPENCODE_MODULATOR_STACK', 'MODULATOR_STACK'));
   const optStacks = Array.isArray(options.stacks) ? options.stacks : [];
   const stacks = [...new Set([...optStacks, ...envStacks])];
 
-  const envDisabled = parseCsvEnv(env.OPENCODE_MODULATOR_DISABLE_RULES);
+  const envDisabled = parseCsvEnv(pickEnv('OPENCODE_MODULATOR_DISABLE_RULES', 'MODULATOR_DISABLE_RULES'));
   const optDisabled = Array.isArray(options.disabledRules) ? options.disabledRules : [];
   const disabledRules = [...new Set([...optDisabled, ...envDisabled])];
 
+  const rawStateEnv = pickEnv('OPENCODE_MODULATOR_STATE_DIR', 'MODULATOR_STATE_DIR');
   const stateDir = resolve(
     options.stateDir ??
-      (typeof env.OPENCODE_MODULATOR_STATE_DIR === 'string' && env.OPENCODE_MODULATOR_STATE_DIR.trim()
-        ? env.OPENCODE_MODULATOR_STATE_DIR.trim()
+      (typeof rawStateEnv === 'string' && rawStateEnv.trim()
+        ? rawStateEnv.trim()
         : defaultStateDir()),
   );
 

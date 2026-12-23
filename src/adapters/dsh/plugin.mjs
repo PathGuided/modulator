@@ -1,4 +1,4 @@
-// DeepSeek Harness (`dsh` 0.3.0-rc.4) Cordis plugin entrypoint for Pi Modulator v2.
+// DeepSeek Harness (`dsh` 0.3.0-rc.4) Cordis plugin entrypoint for Modulator.
 // Loadable via `dsh --patch <overlay.yml>` pointing at this module, or attached
 // directly to a Cordis context via `attachDshModulator(ctx, options)`.
 // Pure Node >=22.19 ESM, zero external dependencies.
@@ -43,7 +43,7 @@ import {
   sha256Prefixed,
 } from './observations.mjs';
 
-export const name = 'pi-modulator';
+export const name = 'modulator';
 export const inject = ['systemPrompt', 'tools'];
 
 export { DSH_COMPATIBLE_DISABLED_RULES };
@@ -152,21 +152,31 @@ function detectOpenObligations(engine, sessionId) {
   return false;
 }
 
+function pickEnvValue(env, primary, fallback) {
+  if (env && Object.hasOwn(env, primary)) return env[primary];
+  return env ? env[fallback] : undefined;
+}
+
 /**
- * Resolve plugin configuration from explicit options and `DSH_MODULATOR_*` env vars.
+ * Resolve plugin configuration from explicit options and `DSH_MODULATOR_*` / `MODULATOR_*` env vars.
  */
 export function resolveDshPluginConfig(options = {}, env = process.env) {
   const cwd = resolve(options.cwd ?? process.cwd());
-  const role = parseRole(options.role ?? env.DSH_MODULATOR_ROLE, 'chat');
-  const explicitMode = parseMode(options.mode ?? env.DSH_MODULATOR_MODE, null);
-  const stacks = parseCsvList(options.stacks ?? options.stack ?? env.DSH_MODULATOR_STACK);
-  const disabledRules = parseCsvList(
-    options.disabledRules ?? options.disabled_rules ?? env.DSH_MODULATOR_DISABLE_RULES,
+  const role = parseRole(options.role ?? pickEnvValue(env, 'DSH_MODULATOR_ROLE', 'MODULATOR_ROLE'), 'chat');
+  const explicitMode = parseMode(options.mode ?? pickEnvValue(env, 'DSH_MODULATOR_MODE', 'MODULATOR_MODE'), null);
+  const stacks = parseCsvList(
+    options.stacks ?? options.stack ?? pickEnvValue(env, 'DSH_MODULATOR_STACK', 'MODULATOR_STACK'),
   );
+  const disabledRules = parseCsvList(
+    options.disabledRules ??
+      options.disabled_rules ??
+      pickEnvValue(env, 'DSH_MODULATOR_DISABLE_RULES', 'MODULATOR_DISABLE_RULES'),
+  );
+  const rawStateEnv = pickEnvValue(env, 'DSH_MODULATOR_STATE_DIR', 'MODULATOR_STATE_DIR');
   const stateDir = resolve(
     options.stateDir ??
       options.state_dir ??
-      (env.DSH_MODULATOR_STATE_DIR?.trim() ? env.DSH_MODULATOR_STATE_DIR.trim() : defaultStateDir()),
+      (rawStateEnv?.trim() ? rawStateEnv.trim() : defaultStateDir()),
   );
   const recordsDir = resolve(options.recordsDir ?? defaultRecordsDir(stateDir));
   const scratchDir = resolve(options.scratchDir ?? join(stateDir, 'scratch'));
@@ -324,7 +334,7 @@ export function attachDshModulator(ctx, options = {}) {
 
   if (!discovered.ok || !resolution.ok) {
     const allErrors = [...new Set([...discovered.errors, ...resolution.errors])];
-    const message = `Pi Modulator dsh activation failed (fail-closed): ${allErrors.join('; ')}`;
+    const message = `Modulator dsh activation failed (fail-closed): ${allErrors.join('; ')}`;
     options.onActivationError?.({ errors: allErrors, issues: resolution.issues, explain: resolution.explain });
     if (strictActivation) {
       const err = new Error(message);
@@ -895,7 +905,7 @@ export function attachDshModulator(ctx, options = {}) {
             createDshUserMessage(deliveryCtx.finishRefusal.reason, {
               kind: DSH_MESSAGE_SOURCE_KIND,
               form: 'notice',
-              summary: 'Finish refused by Pi Modulator',
+              summary: 'Finish refused by Modulator',
             }),
           );
         }
@@ -1001,7 +1011,7 @@ export function apply(ctx, config = {}) {
     result = { ok: false, active: false, errors: [error instanceof Error ? error.message : String(error)], dispose() {} };
   }
   if (!result.ok) {
-    const message = `Pi Modulator dsh activation failed (fail-closed): ${(result.errors ?? []).join('; ')}`;
+    const message = `Modulator dsh activation failed (fail-closed): ${(result.errors ?? []).join('; ')}`;
     if (typeof ctx?.on === 'function') {
       ctx.on('agent/created', () => {
         throw new Error(message);

@@ -81,33 +81,33 @@ function exampleArgs(prefix, variables) {
 
 test('modulator-rule documents the CLI workflow and module alternatives', () => {
   const requiredSnippets = [
-    'pi-modulator --help',
+    'modulator --help',
     'createDefaultRegistry',
     'validateDraftPack',
     'runSilentTrial',
     'falsePositiveClassifier',
     'decideRuleLifecycle',
-    'pi-modulator detectors',
-    'pi-modulator transforms',
-    'pi-modulator facts',
-    'pi-modulator distill mine',
+    'modulator detectors',
+    'modulator transforms',
+    'modulator facts',
+    'modulator distill mine',
     '--min-occurrences',
-    'pi-modulator distill draft',
+    'modulator distill draft',
     '--cluster',
     '--pack-id',
     '--pack-out',
     '--dossier-out',
     '--model-runner',
-    'pi-modulator rule init',
+    'modulator rule init',
     '--force',
-    'pi-modulator rule digest',
+    'modulator rule digest',
     '--write',
-    'pi-modulator rule validate',
-    'pi-modulator trust check',
-    'pi-modulator trust approve',
-    'pi-modulator trust revoke',
-    'pi-modulator explain',
-    'pi-modulator distill trial',
+    'modulator rule validate',
+    'modulator trust check',
+    'modulator trust approve',
+    'modulator trust revoke',
+    'modulator explain',
+    'modulator distill trial',
     '--rule',
     '--events',
     '--modulator-mode silent',
@@ -118,7 +118,7 @@ test('modulator-rule documents the CLI workflow and module alternatives', () => 
     '--disable-rule',
     '--candidate-pack',
     '--candidate-digest',
-    'pi-modulator distill decide',
+    'modulator distill decide',
     '--silent',
     '--screen',
     '--paired',
@@ -215,8 +215,8 @@ test('trust examples activate the reviewed pack and digest in the target reposit
     return JSON.parse(output);
   };
 
-  const [before, approve, after] = exampleArgs('pi-modulator trust', vars);
-  const [explain] = exampleArgs('pi-modulator explain', vars);
+  const [before, approve, after] = exampleArgs('modulator trust', vars);
+  const [explain] = exampleArgs('modulator explain', vars);
   assert.equal((await invoke(['trust', ...before], 1)).checks[0].approved, false);
   assert.equal(approve[approve.indexOf('--pack-id') + 1], pack.pack_id);
   await invoke(['trust', ...approve], 0);
@@ -250,10 +250,10 @@ test('silent audit examples produce screening inputs without requiring a test ta
     assert.equal(code, 0, output);
     return JSON.parse(output);
   };
-  const [digest, validate] = exampleArgs('pi-modulator rule', vars).filter(args => args[0] !== 'init');
+  const [digest, validate] = exampleArgs('modulator rule', vars).filter(args => args[0] !== 'init');
   await invoke(['rule', ...digest]);
   assert.equal((await invoke(['rule', ...validate])).digest.matched, true);
-  const [first, second] = exampleArgs('pi-modulator distill trial', vars);
+  const [first, second] = exampleArgs('modulator distill trial', vars);
   const trial = await invoke(['distill', 'trial', ...first]);
   assert.equal(trial.non_interference.ok, true);
   assert.equal(trial.verdict, 'audit_required');
@@ -344,7 +344,7 @@ test('modulator-rule SKILL.md enforces Guarantees 1-2, anti-contamination checkl
   const pairedSection = skillBody.slice(skillBody.indexOf('### Paired full runs on fresh tasks'));
   assert.match(pairedSection, /operator authorization/i);
   assert.match(pairedSection, /outside `\$REPO\/\.modulator\/pack\.json`/);
-  assert.match(pairedSection, /trusted Pi Modulator package root/);
+  assert.match(pairedSection, /trusted Modulator package root/);
 });
 
 test('Pi DefaultResourceLoader discovers modulator-rule cleanly alongside the other bundled skills', async () => {

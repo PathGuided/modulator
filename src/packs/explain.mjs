@@ -1,4 +1,4 @@
-// Structured `explain` report builder and clean human-readable formatter for Pi Modulator v2.
+// Structured `explain` report builder and clean human-readable formatter for Modulator.
 // Shows active, overridden, disabled, and rejected rules with exact origins
 // (pack ID, layer, version, digest, file path, and reason).
 // Pure Node >=22.19 ESM, zero external dependencies.
@@ -105,7 +105,7 @@ export function formatExplain(input, options = {}) {
   const showPacks = options.showPacks !== false;
   const lines = [];
 
-  lines.push('Pi Modulator Rule Resolution (`explain`)');
+  lines.push('Modulator Rule Resolution (`explain`)');
   lines.push(
     `Summary: ${report.summary.active} active, ${report.summary.overridden} overridden, ${report.summary.disabled} disabled, ${report.summary.rejected} rejected (${report.summary.total} total)`,
   );

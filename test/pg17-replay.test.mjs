@@ -145,7 +145,7 @@ describe('Real v2 PG17 Offline Replay (scripts/pg17-replay.mjs)', () => {
     assert.ok(txt.includes(vanilla.determinism.digest));
     assert.ok(txt.includes(profiled.determinism.digest));
     assert.ok(txt.includes('docs/pg17-sysver/index.html'));
-    assert.ok(md.includes('# Pi Modulator v2 Offline Replay Summary'));
+    assert.ok(md.includes('# Modulator Offline Replay Summary'));
   });
 
   it('validates the historical events and replays them without calling fetch', () => {

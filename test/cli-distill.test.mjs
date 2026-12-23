@@ -277,7 +277,9 @@ function makeMigrationSessionEvents({
 
 test('package.json exports ./distill cleanly alongside intact package metadata', async () => {
   const pkg = JSON.parse(readFileSync(join(REPO_ROOT, 'package.json'), 'utf8'));
+  assert.equal(pkg.name, '@pathguided/modulator');
   assert.equal(pkg.license, 'Apache-2.0');
+  assert.equal(pkg.bin.modulator, './src/cli/modulator.mjs');
   assert.equal(pkg.bin['pi-modulator'], './src/cli/modulator.mjs');
   assert.deepEqual(pkg.pi, {
     extensions: ['./extensions/modulator.ts'],
@@ -287,7 +289,7 @@ test('package.json exports ./distill cleanly alongside intact package metadata',
   assert.equal(pkg.exports['./cli'], './src/cli/modulator.mjs');
   assert.equal(pkg.exports['.'], './extensions/modulator.ts');
 
-  const resolvedDistill = await import('@pathguided/pi-modulator/distill');
+  const resolvedDistill = await import('@pathguided/modulator/distill');
   for (const fnName of [
     'mineTranscriptFiles',
     'mineFailures',

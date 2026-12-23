@@ -1,6 +1,12 @@
 # Pre-Registered Protocol: Timing Hypothesis and Product vs. Frontier
 
-Register two separate claims. A timing comparison cannot establish frontier quality. A full workflow comparison cannot identify which rule helped. Before launch, complete the manifest below and rehearse the [holdout and grading controls](grader-and-holdout-contract.md). The arm IDs identify study conditions and require an external coordinator.
+Register two separate claims: a timing comparison cannot establish frontier quality, and a full workflow comparison cannot identify which individual rule helped. Complete the manifest below and rehearse the [holdout and grading controls](grader-and-holdout-contract.md) before launch.
+
+**Contents**
+- [1. Pre-Registration Freeze Checklist](#1-pre-registration-freeze-checklist)
+- [2. Claim 1: Timing Hypothesis ("Does timing matter?")](#2-claim-1-timing-hypothesis-does-timing-matter)
+- [3. Claim 2: Product vs. Frontier ("Does the product deliver frontier-quality work for less?")](#3-claim-2-product-vs-frontier-does-the-product-deliver-frontier-quality-work-for-less)
+- [4. Statistical Definitions, Uncertainty, Sample Size, and Stopping Rules](#4-statistical-definitions-uncertainty-sample-size-and-stopping-rules)
 
 ## 1. Pre-Registration Freeze Checklist
 
@@ -92,7 +98,7 @@ Keep early completions, timeouts and failures in the primary comparison. For eac
 
 ### Hypothesis
 
-An affordable model running Pi Modulator's default pack delivers task quality within a prespecified non-inferiority margin of a named frontier model while costing meaningfully less per passing task (including failed attempts, review, repair, and retries).
+An affordable model running Modulator's default pack delivers task quality within a prespecified non-inferiority margin of a named frontier model while costing meaningfully less per passing task (including failed attempts, review, repair, and retries).
 
 ### Experimental Design (4 Arms)
 

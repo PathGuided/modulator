@@ -1,6 +1,13 @@
 # Blind Grader and Holdout Contract
 
-Freeze the tasks, isolate each run and grade its output without revealing which model or treatment produced it. Section 5 describes the data shared with [the A/B runner](../../scripts/ab.mjs). The coordinator must enforce the additional controls below before a paid holdout run.
+Freeze the tasks, isolate each run, and grade its output without revealing which model or treatment produced it. Section 5 describes the file formats shared with [the A/B runner](../../scripts/ab.mjs); an official held-out run requires the coordinator controls in Sections 1–4 as well.
+
+**Contents**
+- [1. Held-Out Repository & Task Selection](#1-held-out-repository--task-selection)
+- [2. Freezing & Immutable Bundle Digest](#2-freezing--immutable-bundle-digest)
+- [3. Anti-Contamination & Execution Isolation](#3-anti-contamination--execution-isolation)
+- [4. Blind Grading Contract](#4-blind-grading-contract)
+- [5. Shared File Formats and Held-Out Study Requirements](#5-shared-file-formats-and-held-out-study-requirements)
 
 ## 1. Held-Out Repository & Task Selection
 

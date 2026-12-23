@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Zero-API-key Pi Modulator v2 walkthrough (`npm run demo`).
+// Zero-API-key PathGuided Modulator walkthrough (`npm run demo`).
 //
 // Exercises the real v2 stack at $0 with zero network calls and leaves ~/.pi untouched:
 //   - `createDefaultRegistry` (trusted built-in detectors, facts, and transforms)
@@ -614,7 +614,7 @@ export async function runDemo({ quiet = false } = {}) {
     const explainText = formatExplain(approvedResolution);
     const packOptions = enginePackOptions(discovered, approvedResolution);
 
-    log('@pathguided/pi-modulator v2 — Zero-API-Key Walkthrough ($0, offline)');
+    log('@pathguided/modulator — Zero-API-Key Walkthrough ($0, offline)');
     log(`Model: ${DEMO_MODEL} · Packs: universal + stack/typescript-node + .modulator/pack.json\n`);
 
     log('=== 1. Fail-Closed Trust Check & Rule Resolution (`explain`) ===');

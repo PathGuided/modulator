@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Standalone, reproducible A/B evaluation harness for @pathguided/pi-modulator.
+// Standalone, reproducible A/B evaluation harness for @pathguided/modulator.
 //
 //   node scripts/ab.mjs run --tasks tasks.json --model deepseek/deepseek-flash [options]
 //   node scripts/ab.mjs summary <out dir>
@@ -1075,10 +1075,16 @@ function runPi({
 }) {
   const childEnv = { ...process.env, GIT_TERMINAL_PROMPT: '0', PWD: cwd };
   for (const name of Object.keys(childEnv)) {
-    if (name.startsWith('PI_MODULATOR_') || [
-      'GH_TOKEN', 'GITHUB_TOKEN', 'MODULATOR_SHADOW', 'OLDPWD',
-      'AB_TASK_DIR', 'AB_RESULT_FILE', 'AB_CHECK_REPORT', 'AB_RUN_DIR',
-    ].includes(name)) {
+    if (
+      name.startsWith('PI_MODULATOR_') ||
+      name.startsWith('MODULATOR_') ||
+      name.startsWith('DSH_MODULATOR_') ||
+      name.startsWith('OPENCODE_MODULATOR_') ||
+      [
+        'GH_TOKEN', 'GITHUB_TOKEN', 'OLDPWD',
+        'AB_TASK_DIR', 'AB_RESULT_FILE', 'AB_CHECK_REPORT', 'AB_RUN_DIR',
+      ].includes(name)
+    ) {
       delete childEnv[name];
     }
   }
@@ -3637,7 +3643,7 @@ function blindArtifact(item, submissionId) {
 
 function assertBlindContent(text, runs) {
   const tokens = new Set([
-    UPFRONT_GUIDANCE_MARKER, '--modulator-', 'PI_MODULATOR_', '.modulator/', 'yoked-schedule.json',
+    UPFRONT_GUIDANCE_MARKER, '--modulator-', 'PI_MODULATOR_', 'MODULATOR_', 'DSH_MODULATOR_', 'OPENCODE_MODULATOR_', '.modulator/', 'yoked-schedule.json',
     '--frontier-model', '--disable-rule', '--silent-rule', '--candidate-pack', '--candidate-digest',
     '--upfront-guidance', '--yoked-seed',
   ]);
