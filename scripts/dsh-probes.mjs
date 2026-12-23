@@ -1582,7 +1582,7 @@ export function formatProbeReportText(report) {
   const { probe1, probe2, probe3, probe4 } = report.probes;
   const lc = probe4.lifecycle;
   const lines = [
-    'DEEPSEEK HARNESS (DSH) RUNTIME PROBES (WAVE 3B-4 — $0 LOCAL MOCK OPENAI SERVER)',
+    'DEEPSEEK HARNESS (DSH) RUNTIME PROBES ($0 LOCAL MOCK OPENAI SERVER)',
     `Package: ${report.dsh_package} (reported: ${report.dsh_version}) | Surface: ${report.surface_tested} | API cost: $0.00`,
     '',
     `Probe 1 (tell + prefix stability + error-path post-execute): ${probe1.passed ? 'PASS' : 'FAIL'}`,
