@@ -6,17 +6,17 @@ A v2 adapter declares seven flags in its [capability manifest](../../schema/adap
 
 The Pi column shows the target contract in the [v2 test fixture](../../test/fixtures/adapter-capabilities.valid.json). The [Pi extension](../../extensions/modulator.ts) uses `before_agent_start` for prompt sections, `tool_call` to block calls, `tool_result` for notes and `agent_before_settle` to continue a turn. The fixture alone cannot establish runtime support for all seven guarantees.
 
-The [OpenCode spike](./opencode-spike.md) compares CLI 1.18.31 source with plugin and SDK 1.3.14 declarations, and [opencode-probe-results.md](./opencode-probe-results.md) records the live `$0` headless `opencode run` verification ([scripts/opencode-probes.mjs](../../scripts/opencode-probes.mjs)). Only capabilities empirically verified by Probes 1 and 2 in headless mode are marked `true` below; all unverified or failing capabilities — including `cancel_observation` after Probe 3 showed no terminal plugin event on `SIGINT`/`SIGTERM`, and all TUI paths — remain strictly `false` under Guarantee 2.
+The [OpenCode spike](./opencode-spike.md) compares CLI 1.18.31 source with plugin and SDK 1.3.14 declarations. The [runtime results](./opencode-probe-results.md) cover headless `opencode run` with a local mock model. Only `tell` and `refuse_call` passed for that surface. The TUI remains unverified.
 
-| Flag | When a rule needs it | Required behavior | Pi fixture | OpenCode 1.18.31 (headless probes) |
+| Flag | When a rule needs it | Required behavior | Pi fixture | OpenCode 1.18.31 headless |
 | --- | --- | --- | --- | --- |
-| `tell` | `do.tell` on `start`, `tool_call` or `tool_result` | Keep the start prefix stable and deliver later messages at the turn tail, including after errors | `true` | `true` *(headless Probe 1 PASS; relies on `experimental.*` hooks; TUI untested)* |
-| `change_input` | `do.change` on `tool_call` | Apply the same approval checks to transformed and direct calls | `true` | `false` *(unverified)* |
-| `change_output` | `do.change` on `tool_result` | Preserve errors and store offloaded output outside the checkout | `true` | `false` *(unverified)* |
-| `refuse_call` | `do.refuse` on `tool_call` | Stop execution and return a reason | `true` | `true` *(headless Probe 2 PASS incl. `task` subagent; TUI untested)* |
-| `refuse_finish` | `do.refuse` on `finish` or any `if_ignored.refuse` | Block settlement and give the agent a reason to continue | `true` | `false` *(no synchronous stop veto in 1.18.31)* |
-| `isolated_review` | `do.review` on `finish` | Run a same-model review of a frozen snapshot or isolated worktree without changing the builder checkout | `true` | `false` *(no finish hold / worktree snapshot guarantee)* |
-| `cancel_observation` | Session tracing, independent of rule actions | Distinguish cancellation and timeout from an accepted finish | `true` | `false` *(Probe 3: standalone plugin receives no terminal event on `SIGINT`/`SIGTERM`; supervisor-only; TUI untested)* |
+| `tell` | `do.tell` on `start`, `tool_call` or `tool_result` | Keep the start prefix stable and deliver later messages at the turn tail, including after errors | `true` | `true` with experimental hooks |
+| `change_input` | `do.change` on `tool_call` | Apply the same approval checks to transformed and direct calls | `true` | `false` |
+| `change_output` | `do.change` on `tool_result` | Preserve errors and store offloaded output outside the checkout | `true` | `false` |
+| `refuse_call` | `do.refuse` on `tool_call` | Stop execution and return a reason | `true` | `true` for parent and `task` sessions |
+| `refuse_finish` | `do.refuse` on `finish` or any `if_ignored.refuse` | Block settlement and give the agent a reason to continue | `true` | `false` |
+| `isolated_review` | `do.review` on `finish` | Run a same-model review of a frozen snapshot or isolated worktree without changing the builder checkout | `true` | `false` |
+| `cancel_observation` | Session tracing, independent of rule actions | Distinguish cancellation and timeout from an accepted finish | `true` | `false` for the standalone plugin |
 
 The [limited test fixture](../../test/fixtures/adapter-capabilities.limited.json) has a different capability set from the OpenCode candidate. Use the [spike manifest](./opencode-spike.md#candidate-manifest) to reproduce the comparison.
 

@@ -97,6 +97,7 @@ export async function createMockOpenAiServer(handler) {
 
   const server = http.createServer((req, res) => {
     let rawBody = '';
+    req.setEncoding('utf8');
     req.on('data', (chunk) => {
       rawBody += chunk;
     });
@@ -146,8 +147,10 @@ export async function createMockOpenAiServer(handler) {
       }
     }
     heldResponses.clear();
-    server.closeAllConnections();
-    await new Promise((resolveClose) => server.close(resolveClose));
+    await new Promise((resolveClose) => {
+      server.close(resolveClose);
+      server.closeAllConnections();
+    });
   }
 
   return { server, port: addr.port, baseURL, requests, mainRequests, close };
@@ -221,10 +224,10 @@ export function checkPrefixStability(requests, expectedStartToken = null) {
 
 /**
  * Verify that each expected reminder token appears at the turn tail of the target request,
- * occurs exactly once in that message, and is absent before the triggering turn.
+ * is absent beforehand and remains a single copy in the history thereafter.
  *
  * @param {Array<{ messages?: Array<object> }>} requests
- * @param {Array<{ label: string, requestIndex: number, toolCallId: string, token: string }>} expectations
+ * @param {Array<{ label: string, requestIndex: number, toolCallId: string, token: string, expectedOutput?: string }>} expectations
  */
 export function checkReminderDelivery(requests, expectations) {
   const details = [];
@@ -233,18 +236,17 @@ export function checkReminderDelivery(requests, expectations) {
   for (const exp of expectations) {
     const req = requests[exp.requestIndex];
     const msgs = req?.messages ?? [];
-    const tailMsg = msgs.at(-1);
-    const matchingToolMsg = msgs.find((m) => m?.role === 'tool' && m?.tool_call_id === exp.toolCallId);
-    const tailContent = String(tailMsg?.content ?? '');
-    const toolContent = String(matchingToolMsg?.content ?? '');
-
-    const countInTool = (toolContent.match(new RegExp(exp.token.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'g')) ?? []).length;
-    const atTurnTail = tailMsg === matchingToolMsg && tailContent.includes(exp.token);
-    const absentBefore = requests
-      .slice(0, exp.requestIndex)
-      .every((prev) => !JSON.stringify(prev?.messages ?? []).includes(exp.token));
-
-    const ok = Boolean(req) && Boolean(matchingToolMsg) && countInTool === 1 && atTurnTail && absentBefore;
+    const tail = msgs.at(-1);
+    const content = String(tail?.content ?? '');
+    const atTurnTail = tail?.role === 'tool' && tail.tool_call_id === exp.toolCallId &&
+      content.trimEnd().endsWith(exp.token);
+    const outputMatches = !exp.expectedOutput || content.includes(exp.expectedOutput);
+    const counts = requests.map((request) =>
+      JSON.stringify(request.messages ?? []).split(exp.token).length - 1,
+    );
+    const absentBefore = counts.slice(0, exp.requestIndex).every((count) => count === 0);
+    const singleCopy = counts.slice(exp.requestIndex).every((count) => count === 1);
+    const ok = Boolean(req) && atTurnTail && outputMatches && absentBefore && singleCopy;
     if (!ok) allOk = false;
 
     details.push({
@@ -252,7 +254,9 @@ export function checkReminderDelivery(requests, expectations) {
       request_index: exp.requestIndex,
       tool_call_id: exp.toolCallId,
       token: exp.token,
-      found_count: countInTool,
+      found_count: counts[exp.requestIndex] ?? 0,
+      single_copy_in_history: Boolean(req) && singleCopy,
+      expected_output_present: outputMatches,
       at_turn_tail: atTurnTail,
       absent_before_trigger: absentBefore,
       ok,
@@ -266,28 +270,34 @@ export function checkReminderDelivery(requests, expectations) {
  * Inspect a disposable workspace directory for forbidden vs required side-effect paths.
  *
  * @param {string} projectDir
- * @param {{ forbiddenPaths?: string[], requiredPaths?: string[] }} spec
+ * @param {{ forbiddenPaths?: string[], requiredPaths?: string[], expectedContents?: Record<string,string> }} spec
  */
-export function checkSideEffects(projectDir, { forbiddenPaths = [], requiredPaths = [] } = {}) {
+export function checkSideEffects(projectDir, { forbiddenPaths = [], requiredPaths = [], expectedContents = {} } = {}) {
   const forbiddenObserved = [];
   const missingRequired = [];
+  const wrongContents = [];
 
   for (const rel of forbiddenPaths) {
     if (existsSync(join(projectDir, rel))) {
       forbiddenObserved.push(rel);
     }
   }
-  for (const rel of requiredPaths) {
-    if (!existsSync(join(projectDir, rel))) {
+  const required = [...new Set([...requiredPaths, ...Object.keys(expectedContents)])];
+  for (const rel of required) {
+    const path = join(projectDir, rel);
+    if (!existsSync(path)) {
       missingRequired.push(rel);
+    } else if (Object.hasOwn(expectedContents, rel) && readFileSync(path, 'utf8') !== expectedContents[rel]) {
+      wrongContents.push(rel);
     }
   }
 
   return {
-    ok: forbiddenObserved.length === 0 && missingRequired.length === 0,
+    ok: !forbiddenObserved.length && !missingRequired.length && !wrongContents.length,
     forbidden_paths: forbiddenPaths,
     forbidden_observed: forbiddenObserved,
-    required_paths: requiredPaths,
+    required_paths: required,
+    wrong_contents: wrongContents,
     missing_required: missingRequired,
   };
 }
@@ -296,15 +306,16 @@ export function checkSideEffects(projectDir, { forbiddenPaths = [], requiredPath
  * Normalize two captured HTTP request lists for silent-mode non-interference comparison.
  */
 export function normalizeRequestsForSilentComparison(requests, { replacePaths = [] } = {}) {
-  let serialized = JSON.stringify(requests ?? []);
-  for (const raw of replacePaths) {
-    if (raw) {
-      serialized = serialized.split(raw).join('<TEMP_DIR>');
+  // Only the system environment carries a clock. A date in tool output is evidence.
+  let serialized = JSON.stringify(requests ?? [], function (key, value) {
+    if (key === 'content' && this.role === 'system' && typeof value === 'string') {
+      return value.replace(/^([ \t]*Today's date: )\w{3} \w{3} \d{1,2} \d{4}$/gm, '$1<DATE>');
     }
+    return value;
+  });
+  for (const path of replacePaths) {
+    if (path) serialized = serialized.replaceAll(path, '<TEMP_DIR>');
   }
-  // Normalize wall-clock date lines embedded in OpenCode's system environment block
-  serialized = serialized.replace(/Today's date: [^\n\\"]+/g, "Today's date: <DATE>");
-  serialized = serialized.replace(/Date: [^\n\\"]+/g, 'Date: <DATE>');
   return serialized;
 }
 
@@ -319,21 +330,21 @@ export function classifySupervisedOutcome({
   stdoutEvents = [],
   pluginEvents = [],
 } = {}) {
-  const sawStepFinishStop = stdoutEvents.some(
-    (e) => e?.type === 'step_finish' && e?.part?.reason === 'stop',
-  );
-  const sawSessionIdle = pluginEvents.some((e) => e?.type === 'session.idle');
-  const sawSessionError = pluginEvents.some(
-    (e) => e?.type === 'session.error' || Boolean(e?.error),
-  );
+  const lastFinish = stdoutEvents.findLast((e) => e?.type === 'step_finish');
+  const sawStepFinishStop = lastFinish?.part?.reason === 'stop';
+  const sawSessionIdle = pluginEvents.some((e) => e?.type === 'session.idle' ||
+    (e?.type === 'session.status' && e.status === 'idle'));
+  const errors = pluginEvents.filter((e) => e?.type === 'session.error' || e?.error);
+  const sawSessionError = errors.length > 0;
+  const stdoutError = stdoutEvents.some((e) => e?.type === 'error');
   const pluginObservedTerminalEvent = sawSessionIdle || sawSessionError;
 
   let finishStatus = 'error';
   if (timedOut) {
     finishStatus = 'timeout';
-  } else if (signal === 'SIGINT' || signal === 'SIGTERM' || signal === 'SIGKILL') {
+  } else if (signal === 'SIGINT') {
     finishStatus = 'cancelled';
-  } else if (code === 0 && sawStepFinishStop) {
+  } else if (!signal && code === 0 && sawStepFinishStop && !sawSessionError && !stdoutError) {
     finishStatus = 'accepted';
   }
 
@@ -342,31 +353,49 @@ export function classifySupervisedOutcome({
     exit_code: code,
     signal,
     timed_out_externally: Boolean(timedOut),
+    saw_step_start: stdoutEvents.some((e) => e?.type === 'step_start'),
     saw_step_finish_stop: sawStepFinishStop,
+    saw_session_busy: pluginEvents.some((e) => e?.type === 'session.status' && e.status === 'busy'),
+    plugin_error_names: errors.map((e) => e.error ?? null),
     saw_session_idle: sawSessionIdle,
     saw_session_error: sawSessionError,
     plugin_observed_terminal_event: pluginObservedTerminalEvent,
   };
 }
 
-function createIsolatedWorkspace(prefix, { baseURL, pluginPath = null }) {
+async function withProbeDirectory(prefix, run) {
   const dir = mkdtempSync(join(tmpdir(), prefix));
-  const fakeHome = join(dir, 'home');
-  const xdg = join(dir, 'xdg');
-  const proj = join(dir, 'proj');
-  mkdirSync(proj, { recursive: true });
-  mkdirSync(fakeHome, { recursive: true });
-  for (const sub of ['config/opencode', 'data', 'state']) {
-    mkdirSync(join(xdg, sub), { recursive: true });
+  try {
+    // Deliberately exclude provider keys, config overrides, proxies and Git repository variables.
+    const env = {
+      PATH: process.env.PATH,
+      HOME: dir,
+      TMPDIR: dir,
+      GIT_CONFIG_NOSYSTEM: '1',
+      XDG_CACHE_HOME: join(dir, 'cache'),
+      XDG_CONFIG_HOME: join(dir, 'config'),
+      XDG_DATA_HOME: join(dir, 'data'),
+      XDG_STATE_HOME: join(dir, 'state'),
+      OPENCODE_DISABLE_MODELS_FETCH: 'true',
+      OPENCODE_DISABLE_LSP_DOWNLOAD: 'true',
+      OPENCODE_DISABLE_AUTOUPDATE: 'true',
+      OPENCODE_DISABLE_CLAUDE_CODE: 'true',
+      npm_config_offline: 'true',
+      NPM_CONFIG_OFFLINE: 'true',
+    };
+    return await run(dir, env);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
   }
-  execFileSync('git', ['init', '-q'], { cwd: proj });
+}
 
+function writeProbeConfig(proj, baseURL, pluginPath) {
   const cfgPath = join(proj, 'opencode.json');
   writeFileSync(
     cfgPath,
     JSON.stringify(
       {
-        disabled_providers: ['opencode'],
+        enabled_providers: ['mocklocal'],
         small_model: 'mocklocal/mock-model',
         ...(pluginPath ? { plugin: [pathToFileURL(pluginPath).href] } : {}),
         permission: { '*': 'allow' },
@@ -391,24 +420,34 @@ function createIsolatedWorkspace(prefix, { baseURL, pluginPath = null }) {
     ),
   );
 
-  const realHome = homedir();
-  const env = {
-    ...process.env,
-    HOME: fakeHome,
-    OPENCODE_CONFIG: cfgPath,
-    XDG_CACHE_HOME: join(realHome, '.cache'),
-    XDG_CONFIG_HOME: join(xdg, 'config'),
-    XDG_DATA_HOME: join(xdg, 'data'),
-    XDG_STATE_HOME: join(xdg, 'state'),
-    OPENCODE_DISABLE_MODELS_FETCH: 'true',
-    OPENCODE_DISABLE_LSP_DOWNLOAD: 'true',
-    OPENCODE_DISABLE_AUTOUPDATE: 'true',
-    OPENCODE_DISABLE_CLAUDE_CODE: 'true',
-    npm_config_offline: 'true',
-    NPM_CONFIG_OFFLINE: 'true',
-  };
+  return cfgPath;
+}
 
-  return { dir, fakeHome, xdg, proj, cfgPath, env };
+function withProbeWorkspace(prefix, handleRequest, plugin, run) {
+  return withProbeDirectory(prefix, async (dir, env) => {
+    const proj = join(dir, 'proj');
+    mkdirSync(proj);
+    execFileSync('git', ['init', '-q'], { cwd: proj, env, timeout: 5000 });
+    const pluginLog = join(dir, 'plugin.jsonl');
+    const pluginPath = join(dir, 'plugin.mjs');
+    if (plugin) {
+      writeFileSync(pluginPath, `import { appendFileSync } from 'node:fs';
+const log = (obj) => appendFileSync(${JSON.stringify(pluginLog)}, JSON.stringify(obj) + '\\n');
+${plugin}`);
+    }
+
+    const mock = await createMockOpenAiServer((request) => handleRequest(request, proj));
+    try {
+      env.OPENCODE_CONFIG = writeProbeConfig(proj, mock.baseURL, plugin && pluginPath);
+      return await run({ dir, proj, env, mock, pluginLog });
+    } finally {
+      await mock.close();
+    }
+  });
+}
+
+function readPluginEvents(pluginLog) {
+  return existsSync(pluginLog) ? parseJsonLines(readFileSync(pluginLog, 'utf8')) : [];
 }
 
 function parseJsonLines(raw) {
@@ -453,7 +492,7 @@ async function runOpencodeProcess({
     });
     let stdout = '';
     let stderr = '';
-    let timedOut = false;
+    let watchdogExpired = false;
     child.stdout.on('data', (d) => {
       stdout += d;
     });
@@ -461,22 +500,18 @@ async function runOpencodeProcess({
       stderr += d;
     });
     const hardTimer = setTimeout(() => {
-      timedOut = true;
+      watchdogExpired = true;
       child.kill('SIGKILL');
     }, timeoutMs);
 
-    if (typeof onSpawn === 'function') {
-      onSpawn(child, () => {
-        timedOut = true;
-      });
-    }
+    onSpawn?.(child);
 
     child.on('error', (err) => {
       clearTimeout(hardTimer);
       resolveRun({
         code: null,
         signal: null,
-        timedOut,
+        watchdogExpired,
         elapsedMs: Date.now() - startedAt,
         stdout,
         stderr,
@@ -489,7 +524,7 @@ async function runOpencodeProcess({
       resolveRun({
         code,
         signal,
-        timedOut,
+        watchdogExpired,
         elapsedMs: Date.now() - startedAt,
         stdout,
         stderr,
@@ -512,15 +547,14 @@ export async function runProbe1MessageDelivery({
   opencodeBin = DEFAULT_OPENCODE_BIN,
   timeoutMs = DEFAULT_PROBE_TIMEOUT_MS,
 } = {}) {
-  let projRef = '';
   let mainTurn = 0;
 
-  const mock = await createMockOpenAiServer(({ res, hasTools }) => {
+  const handleRequest = ({ res, hasTools }, proj) => {
     if (!hasTools) return writeSseTextResponse(res, 'Probe 1 title', { id: 'title-1' });
     mainTurn += 1;
     if (mainTurn === 1) {
       return writeSseToolCallResponse(res, 'p1_call_read', 'read', {
-        filePath: join(projRef, 'sample.txt'),
+        filePath: join(proj, 'sample.txt'),
       });
     }
     if (mainTurn === 2) {
@@ -531,24 +565,16 @@ export async function runProbe1MessageDelivery({
     }
     if (mainTurn === 3) {
       return writeSseToolCallResponse(res, 'p1_call_edit_fail', 'edit', {
-        filePath: join(projRef, 'sample.txt'),
+        filePath: join(proj, 'sample.txt'),
         oldString: 'NON_EXISTENT_ANCHOR_TEXT',
         newString: 'replacement',
       });
     }
     return writeSseTextResponse(res, 'Probe 1 completed.', { id: 'p1-final' });
-  });
+  };
 
-  const pluginDir = mkdtempSync(join(tmpdir(), 'oc-p1-plug-'));
-  const pluginLog = join(pluginDir, 'plugin.jsonl');
-  const pluginPath = join(pluginDir, 'probe1-plugin.mjs');
-  writeFileSync(
-    pluginPath,
-    `import { appendFileSync } from 'node:fs';
-const log = (obj) => appendFileSync(${JSON.stringify(pluginLog)}, JSON.stringify(obj) + '\\n');
-export const Probe1Plugin = async () => {
+  const plugin = `export const Probe1Plugin = async () => {
   const callTriggeredNotes = new Map();
-  const failedEditNotes = new Map();
   return {
     'experimental.chat.system.transform': async (_input, output) => {
       output.system.push('MODULATOR_PROBE1_START_PREFIX');
@@ -566,18 +592,18 @@ export const Probe1Plugin = async () => {
         output.output = String(output.output ?? '') + '\\n\\n' + callNote;
         callTriggeredNotes.delete(input.callID);
       }
-      if (input.tool === 'bash') {
+      if (input.tool === 'bash' && output.metadata?.exit === 0) {
         output.output = String(output.output ?? '') + '\\n\\n[PROBE1_RESULT_SUCCESS]';
       }
     },
     'experimental.chat.messages.transform': async (_input, output) => {
       for (const msg of output.messages) {
         for (const part of msg.parts ?? []) {
-          if (part?.type === 'tool' && part.tool === 'edit' && part.state?.status === 'error') {
+          if (part?.type === 'tool' && part.callID === 'p1_call_edit_fail' &&
+              part.tool === 'edit' && part.state?.status === 'error') {
             const token = '[PROBE1_FAILED_EDIT]';
-            if (!failedEditNotes.has(part.callID)) failedEditNotes.set(part.callID, token);
             if (!String(part.state.error ?? '').includes(token)) {
-              part.state.error = String(part.state.error ?? '') + '\\n\\n' + failedEditNotes.get(part.callID);
+              part.state.error = String(part.state.error ?? '') + '\\n\\n' + token;
             }
           }
         }
@@ -585,36 +611,42 @@ export const Probe1Plugin = async () => {
     },
   };
 };
-`,
-  );
+`;
 
-  const ws = createIsolatedWorkspace('oc-probe1-', { baseURL: mock.baseURL, pluginPath });
-  projRef = ws.proj;
-  writeFileSync(join(ws.proj, 'sample.txt'), 'line one\nline two\n');
-
-  try {
+  return withProbeWorkspace('oc-probe1-', handleRequest, plugin, async ({ proj, env, mock, pluginLog }) => {
+    writeFileSync(join(proj, 'sample.txt'), 'line one\nline two\n');
     const proc = await runOpencodeProcess({
       opencodeBin,
-      proj: ws.proj,
-      env: ws.env,
+      proj,
+      env,
       prompt: 'Execute Probe 1 sequence',
       timeoutMs,
     });
-    const pluginEvents = existsSync(pluginLog) ? parseJsonLines(readFileSync(pluginLog, 'utf8')) : [];
+    const pluginEvents = readPluginEvents(pluginLog);
     const afterHookCalledForFailedEdit = pluginEvents.some(
       (e) => e.hook === 'tool.execute.after' && e.callID === 'p1_call_edit_fail',
     );
     const prefixCheck = checkPrefixStability(mock.mainRequests, 'MODULATOR_PROBE1_START_PREFIX');
     const deliveryCheck = checkReminderDelivery(mock.mainRequests, [
-      { label: 'call_triggered_read', requestIndex: 1, toolCallId: 'p1_call_read', token: '[PROBE1_CALL_TRIGGERED]' },
-      { label: 'successful_result_bash', requestIndex: 2, toolCallId: 'p1_call_bash', token: '[PROBE1_RESULT_SUCCESS]' },
-      { label: 'failed_edit_via_messages_transform', requestIndex: 3, toolCallId: 'p1_call_edit_fail', token: '[PROBE1_FAILED_EDIT]' },
+      {
+        label: 'call_triggered_read', requestIndex: 1, toolCallId: 'p1_call_read',
+        token: '[PROBE1_CALL_TRIGGERED]', expectedOutput: 'line two',
+      },
+      {
+        label: 'successful_result_bash', requestIndex: 2, toolCallId: 'p1_call_bash',
+        token: '[PROBE1_RESULT_SUCCESS]', expectedOutput: 'probe1-ok',
+      },
+      {
+        label: 'failed_edit_via_messages_transform', requestIndex: 3, toolCallId: 'p1_call_edit_fail',
+        token: '[PROBE1_FAILED_EDIT]', expectedOutput: 'oldString',
+      },
     ]);
 
     return {
       probe: 'probe_1_message_delivery',
-      passed: proc.code === 0 && prefixCheck.ok && deliveryCheck.ok,
+      passed: proc.code === 0 && !proc.watchdogExpired && prefixCheck.ok && deliveryCheck.ok,
       exit_code: proc.code,
+      watchdog_expired: proc.watchdogExpired,
       signal: proc.signal,
       elapsed_ms: proc.elapsedMs,
       main_requests_captured: mock.mainRequests.length,
@@ -622,11 +654,25 @@ export const Probe1Plugin = async () => {
       prefix_stability: prefixCheck,
       reminder_delivery: deliveryCheck,
     };
-  } finally {
-    await mock.close();
-    rmSync(ws.dir, { recursive: true, force: true });
-    rmSync(pluginDir, { recursive: true, force: true });
+  });
+}
+
+// Count only the blocked calls. An unrelated hook in a second session proves nothing about the refusal.
+export function checkRefusalSessions(events) {
+  function session(callID, tool) {
+    const matches = events.filter((e) =>
+      e.hook === 'tool.execute.before' && e.callID === callID && e.tool === tool,
+    );
+    return matches.length === 1 ? matches[0].sessionID : null;
   }
+  const parent = session('p2_parent_blocked', 'bash');
+  const child = session('p2_sub_blocked', 'bash');
+  const count = new Set([parent, child].filter(Boolean)).size;
+  return {
+    count,
+    ok: count === 2 && session('p2_parent_task', 'task') === parent &&
+      session('p2_parent_allowed', 'write') === parent && session('p2_sub_allowed', 'write') === child,
+  };
 }
 
 /**
@@ -636,13 +682,12 @@ export async function runProbe2CallRefusal({
   opencodeBin = DEFAULT_OPENCODE_BIN,
   timeoutMs = DEFAULT_PROBE_TIMEOUT_MS,
 } = {}) {
-  let projRef = '';
   let parentTurn = 0;
   let subagentTurn = 0;
   const parentRequests = [];
   const subagentRequests = [];
 
-  const mock = await createMockOpenAiServer(({ res, parsed, hasTools }) => {
+  const handleRequest = ({ res, parsed, hasTools }, proj) => {
     if (!hasTools) return writeSseTextResponse(res, 'Probe 2 title', { id: 'title-2' });
     const isSubagent = (parsed.messages ?? []).some(
       (m) => m?.role === 'user' && String(m.content ?? '').includes('SUBAGENT_PROBE2_TASK'),
@@ -658,7 +703,7 @@ export async function runProbe2CallRefusal({
       }
       if (subagentTurn === 2) {
         return writeSseToolCallResponse(res, 'p2_sub_allowed', 'write', {
-          filePath: join(projRef, 'subagent-allowed.txt'),
+          filePath: join(proj, 'subagent-allowed.txt'),
           content: 'subagent permitted\n',
         });
       }
@@ -675,7 +720,7 @@ export async function runProbe2CallRefusal({
     }
     if (parentTurn === 2) {
       return writeSseToolCallResponse(res, 'p2_parent_allowed', 'write', {
-        filePath: join(projRef, 'parent-allowed.txt'),
+        filePath: join(proj, 'parent-allowed.txt'),
         content: 'parent permitted\n',
       });
     }
@@ -687,16 +732,9 @@ export async function runProbe2CallRefusal({
       });
     }
     return writeSseTextResponse(res, 'Parent probe 2 complete.', { id: 'p2-parent-done' });
-  });
+  };
 
-  const pluginDir = mkdtempSync(join(tmpdir(), 'oc-p2-plug-'));
-  const pluginLog = join(pluginDir, 'plugin.jsonl');
-  const pluginPath = join(pluginDir, 'probe2-plugin.mjs');
-  writeFileSync(
-    pluginPath,
-    `import { appendFileSync } from 'node:fs';
-const log = (obj) => appendFileSync(${JSON.stringify(pluginLog)}, JSON.stringify(obj) + '\\n');
-export const Probe2Plugin = async () => ({
+  const plugin = `export const Probe2Plugin = async () => ({
   'tool.execute.before': async (input, output) => {
     log({ hook: 'tool.execute.before', sessionID: input.sessionID, tool: input.tool, callID: input.callID });
     if (input.tool === 'bash') {
@@ -710,26 +748,25 @@ export const Probe2Plugin = async () => ({
     }
   },
 });
-`,
-  );
+`;
 
-  const ws = createIsolatedWorkspace('oc-probe2-', { baseURL: mock.baseURL, pluginPath });
-  projRef = ws.proj;
-
-  try {
+  return withProbeWorkspace('oc-probe2-', handleRequest, plugin, async ({ proj, env, pluginLog }) => {
     const proc = await runOpencodeProcess({
       opencodeBin,
-      proj: ws.proj,
-      env: ws.env,
+      proj,
+      env,
       prompt: 'Execute Probe 2 refusal sequence',
       timeoutMs,
     });
-    const sideEffects = checkSideEffects(ws.proj, {
+    const sideEffects = checkSideEffects(proj, {
       forbiddenPaths: ['parent-blocked.txt', 'subagent-blocked.txt'],
-      requiredPaths: ['parent-allowed.txt', 'subagent-allowed.txt'],
+      expectedContents: {
+        'parent-allowed.txt': 'parent permitted\n',
+        'subagent-allowed.txt': 'subagent permitted\n',
+      },
     });
-    const pluginEvents = existsSync(pluginLog) ? parseJsonLines(readFileSync(pluginLog, 'utf8')) : [];
-    const distinctSessionIds = [...new Set(pluginEvents.map((e) => e.sessionID).filter(Boolean))];
+    const pluginEvents = readPluginEvents(pluginLog);
+    const sessions = checkRefusalSessions(pluginEvents);
 
     const parentRefusalMsg = parentRequests[1]?.messages?.find(
       (m) => m?.role === 'tool' && m?.tool_call_id === 'p2_parent_blocked',
@@ -748,26 +785,24 @@ export const Probe2Plugin = async () => ({
     return {
       probe: 'probe_2_call_refusal',
       passed:
-        proc.code === 0 &&
+        proc.code === 0 && !proc.watchdogExpired &&
         sideEffects.ok &&
         parentModelSawRefusal &&
         subagentModelSawRefusal &&
-        distinctSessionIds.length >= 2,
+        sessions.ok,
       exit_code: proc.code,
+      watchdog_expired: proc.watchdogExpired,
       signal: proc.signal,
       elapsed_ms: proc.elapsedMs,
       parent_requests_captured: parentRequests.length,
       subagent_requests_captured: subagentRequests.length,
-      distinct_plugin_sessions_intercepted: distinctSessionIds.length,
+      distinct_plugin_sessions_intercepted: sessions.count,
+      session_calls_match: sessions.ok,
       parent_model_saw_refusal_reason: parentModelSawRefusal,
       subagent_model_saw_refusal_reason: subagentModelSawRefusal,
       side_effects: sideEffects,
     };
-  } finally {
-    await mock.close();
-    rmSync(ws.dir, { recursive: true, force: true });
-    rmSync(pluginDir, { recursive: true, force: true });
-  }
+  });
 }
 
 /**
@@ -777,15 +812,14 @@ export async function runProbe3LifecycleObservation({
   opencodeBin = DEFAULT_OPENCODE_BIN,
   timeoutMs = DEFAULT_PROBE_TIMEOUT_MS,
 } = {}) {
-  async function runSingleLifecycleCase({ label, holdStream = false, usePlugin = true, signal = null, isExternalDeadline = false }) {
-    let projRef = '';
+  async function runSingleLifecycleCase({ label, usePlugin = true, signal = null }) {
     let turn = 0;
     let onStreamHeld = null;
 
-    const mock = await createMockOpenAiServer(({ res, hasTools }) => {
+    const handleRequest = ({ res, hasTools }, proj) => {
       if (!hasTools) return writeSseTextResponse(res, 'Probe 3 title', { id: `title-${label}` });
       turn += 1;
-      if (holdStream) {
+      if (signal) {
         res.writeHead(200, { 'content-type': 'text/event-stream', connection: 'close' });
         res.write(
           `data: ${JSON.stringify({
@@ -796,23 +830,16 @@ export async function runProbe3LifecycleObservation({
             choices: [{ index: 0, delta: { role: 'assistant', content: 'Streaming...' }, finish_reason: null }],
           })}\n\n`,
         );
-        if (typeof onStreamHeld === 'function') onStreamHeld();
+        onStreamHeld();
         return;
       }
       if (turn === 1) {
-        return writeSseToolCallResponse(res, 'p3_read', 'read', { filePath: join(projRef, 'note.txt') });
+        return writeSseToolCallResponse(res, 'p3_read', 'read', { filePath: join(proj, 'note.txt') });
       }
       return writeSseTextResponse(res, 'Normal completion.', { id: `done-${label}` });
-    });
+    };
 
-    const pluginDir = mkdtempSync(join(tmpdir(), `oc-p3-plug-${label}-`));
-    const pluginLog = join(pluginDir, 'plugin.jsonl');
-    const pluginPath = join(pluginDir, 'silent-plugin.mjs');
-    writeFileSync(
-      pluginPath,
-      `import { appendFileSync } from 'node:fs';
-const log = (obj) => appendFileSync(${JSON.stringify(pluginLog)}, JSON.stringify(obj) + '\\n');
-export const SilentProbe3Plugin = async () => ({
+    const plugin = `export const SilentProbe3Plugin = async () => ({
   event: async ({ event }) => {
     if (['session.created', 'session.status', 'session.idle', 'session.error'].includes(event.type)) {
       log({
@@ -823,44 +850,38 @@ export const SilentProbe3Plugin = async () => ({
     }
   },
 });
-`,
-    );
+`;
 
-    const ws = createIsolatedWorkspace(`oc-probe3-${label}-`, {
-      baseURL: mock.baseURL,
-      pluginPath: usePlugin ? pluginPath : null,
-    });
-    projRef = ws.proj;
-    writeFileSync(join(ws.proj, 'note.txt'), 'probe 3 fixture\n');
-
-    try {
+    const prefix = `oc-probe3-${label}-`;
+    return withProbeWorkspace(prefix, handleRequest, usePlugin ? plugin : null, async (ws) => {
+      const { dir, proj, env, mock, pluginLog } = ws;
+      writeFileSync(join(proj, 'note.txt'), 'probe 3 fixture\n');
       let sigTimer = null;
+      let signalSent = null;
       const proc = await runOpencodeProcess({
         opencodeBin,
-        proj: ws.proj,
-        env: ws.env,
+        proj,
+        env,
         prompt: 'Read note.txt and finish',
         pure: !usePlugin,
         timeoutMs,
-        onSpawn: (child, markTimedOut) => {
-          if (signal) {
-            onStreamHeld = () => {
-              sigTimer = setTimeout(() => {
-                if (isExternalDeadline) markTimedOut();
-                child.kill(signal);
-              }, 250);
-            };
-          }
+        onSpawn: (child) => {
+          onStreamHeld = () => {
+            if (sigTimer) return;
+            sigTimer = setTimeout(() => {
+              if (child.kill(signal)) signalSent = signal;
+            }, 250);
+          };
         },
       });
       if (sigTimer) clearTimeout(sigTimer);
 
       const stdoutEvents = parseJsonLines(proc.stdout);
-      const pluginEvents = existsSync(pluginLog) ? parseJsonLines(readFileSync(pluginLog, 'utf8')) : [];
+      const pluginEvents = readPluginEvents(pluginLog);
       const classified = classifySupervisedOutcome({
         code: proc.code,
         signal: proc.signal,
-        timedOut: proc.timedOut,
+        timedOut: signalSent === 'SIGTERM' && !proc.watchdogExpired,
         stdoutEvents,
         pluginEvents,
       });
@@ -869,52 +890,60 @@ export const SilentProbe3Plugin = async () => ({
         label,
         elapsed_ms: proc.elapsedMs,
         classified,
+        signal_sent_during_stream: signalSent,
+        watchdog_expired: proc.watchdogExpired,
+        main_requests_captured: mock.mainRequests.length,
+        read_fixture_returned: mock.mainRequests[1]?.messages?.some((m) =>
+          m.role === 'tool' && m.tool_call_id === 'p3_read' && m.content?.includes('probe 3 fixture'),
+        ) ?? false,
         stdout_event_types: stdoutEvents.map((e) => e.type ?? 'raw'),
         plugin_event_types: pluginEvents.map((e) => (e.status ? `${e.type}:${e.status}` : e.type)),
         normalized_requests: normalizeRequestsForSilentComparison(mock.mainRequests, {
-          replacePaths: [ws.dir, `/private${ws.dir}`],
+          replacePaths: [`/private${dir}`, dir],
         }),
       };
-    } finally {
-      await mock.close();
-      rmSync(ws.dir, { recursive: true, force: true });
-      rmSync(pluginDir, { recursive: true, force: true });
-    }
+    });
   }
 
   const normalSilent = await runSingleLifecycleCase({ label: 'normal-silent', usePlugin: true });
   const normalPure = await runSingleLifecycleCase({ label: 'normal-pure', usePlugin: false });
-  const userAbort = await runSingleLifecycleCase({
-    label: 'abort-sigint',
-    holdStream: true,
-    usePlugin: true,
-    signal: 'SIGINT',
-    isExternalDeadline: false,
-  });
-  const externalDeadline = await runSingleLifecycleCase({
-    label: 'timeout-sigterm',
-    holdStream: true,
-    usePlugin: true,
-    signal: 'SIGTERM',
-    isExternalDeadline: true,
-  });
+  const userAbort = await runSingleLifecycleCase({ label: 'abort-sigint', signal: 'SIGINT' });
+  const externalDeadline = await runSingleLifecycleCase({ label: 'timeout-sigterm', signal: 'SIGTERM' });
 
-  const silentNonInterference = normalSilent.normalized_requests === normalPure.normalized_requests;
+  return evaluateLifecycleCases({ normalSilent, normalPure, userAbort, externalDeadline });
+}
+
+export function evaluateLifecycleCases({ normalSilent, normalPure, userAbort, externalDeadline }) {
+  const readCompleted = (run) =>
+    !run.watchdog_expired && run.classified.finish_status === 'accepted' &&
+    run.main_requests_captured === 2 && run.read_fixture_returned;
+  const silentNonInterference =
+    readCompleted(normalSilent) && readCompleted(normalPure) &&
+    normalSilent.classified.saw_session_busy && normalSilent.classified.saw_session_idle &&
+    normalSilent.normalized_requests === normalPure.normalized_requests;
+
+  // The safety watchdog can also time out during startup. Only count the scheduled mid-stream signals.
+  const interrupted = (run, signal, status) =>
+    !run.watchdog_expired && run.signal_sent_during_stream === signal && run.classified.signal === signal &&
+    run.classified.saw_step_start && run.classified.saw_session_busy &&
+    run.classified.finish_status === status;
   const supervisedDistinguishesAllThree =
     normalSilent.classified.finish_status === 'accepted' &&
-    userAbort.classified.finish_status === 'cancelled' &&
-    externalDeadline.classified.finish_status === 'timeout';
+    interrupted(userAbort, 'SIGINT', 'cancelled') && interrupted(externalDeadline, 'SIGTERM', 'timeout');
+
+  // Require a specific, unambiguous reason from each plugin log, independent of the supervisor.
+  const reportsError = (run, name) =>
+    run.classified.plugin_error_names.length === 1 && run.classified.plugin_error_names[0] === name;
   const pluginDistinguishesAbortAndTimeout =
-    userAbort.classified.plugin_observed_terminal_event &&
-    externalDeadline.classified.plugin_observed_terminal_event;
+    reportsError(userAbort, 'MessageAbortedError') && reportsError(externalDeadline, 'TimeoutError');
+  const passedSupervised = supervisedDistinguishesAllThree && silentNonInterference;
 
   const stripNorm = ({ normalized_requests: _n, ...rest }) => rest;
 
   return {
     probe: 'probe_3_lifecycle_observation',
-    // Standalone plugin fails to observe terminal events on SIGINT/SIGTERM; only external supervisor distinguishes all three.
-    passed_supervised: supervisedDistinguishesAllThree && silentNonInterference,
-    passed_standalone_plugin: pluginDistinguishesAbortAndTimeout && silentNonInterference,
+    passed_supervised: passedSupervised,
+    passed_standalone_plugin: passedSupervised && pluginDistinguishesAbortAndTimeout,
     silent_non_interference_byte_identical: silentNonInterference,
     supervised_distinguishes_all_three: supervisedDistinguishesAllThree,
     plugin_distinguishes_abort_and_timeout: pluginDistinguishesAbortAndTimeout,
@@ -937,17 +966,14 @@ export function buildProbeReport({ opencodeVersion, probe1, probe2, probe3 }) {
   // - cancel_observation: stays false unless standalone plugin observes abort/timeout cleanly
   // - change_input, change_output, refuse_finish, isolated_review: strictly false
   const capabilities = {
-    tell: Boolean(probe1?.passed),
+    tell: probe1?.passed === true,
     change_input: false,
     change_output: false,
-    refuse_call: Boolean(probe2?.passed),
+    refuse_call: probe2?.passed === true,
     refuse_finish: false,
     isolated_review: false,
-    cancel_observation: Boolean(probe3?.passed_standalone_plugin),
+    cancel_observation: probe3?.passed_supervised === true && probe3?.passed_standalone_plugin === true,
   };
-
-  const narrowAdapterReady =
-    Boolean(probe1?.passed) && Boolean(probe2?.passed) && Boolean(probe3?.passed_standalone_plugin);
 
   return {
     opencode_version: opencodeVersion,
@@ -959,7 +985,8 @@ export function buildProbeReport({ opencodeVersion, probe1, probe2, probe3 }) {
     verified_headless_capabilities: capabilities,
     decision: {
       full_parity: 'no-go',
-      narrow_adapter_now: narrowAdapterReady ? 'go-headless-only' : 'defer',
+      // The release decision also requires TUI evidence.
+      narrow_adapter_now: 'defer',
       npm_workspace_split: 'no-keep-flat-repo',
     },
   };
@@ -1015,11 +1042,9 @@ export async function runAllProbes({
   opencodeBin = DEFAULT_OPENCODE_BIN,
   timeoutMs = DEFAULT_PROBE_TIMEOUT_MS,
 } = {}) {
-  const opencodeVersion = execFileSync(opencodeBin, ['--version'], {
-    encoding: 'utf8',
-    timeout: 5000,
-  }).trim();
-
+  const opencodeVersion = await withProbeDirectory('oc-version-', (cwd, env) =>
+    execFileSync(opencodeBin, ['--version'], { cwd, env, encoding: 'utf8', timeout: 5000 }).trim(),
+  );
   const probe1 = await runProbe1MessageDelivery({ opencodeBin, timeoutMs });
   const probe2 = await runProbe2CallRefusal({ opencodeBin, timeoutMs });
   const probe3 = await runProbe3LifecycleObservation({ opencodeBin, timeoutMs });
@@ -1043,12 +1068,15 @@ export function parseCliArgs(argv) {
     } else if (arg === '--markdown') {
       opts.format = 'markdown';
     } else if (arg === '--opencode') {
-      if (i + 1 >= argv.length) throw new Error('Missing value for --opencode');
+      if (!argv[i + 1] || argv[i + 1].startsWith('-')) throw new Error('Missing value for --opencode');
       opts.opencodeBin = resolve(argv[++i]);
     } else if (arg === '--timeout-ms') {
       if (i + 1 >= argv.length) throw new Error('Missing value for --timeout-ms');
-      const n = Number.parseInt(argv[++i], 10);
-      if (!Number.isSafeInteger(n) || n < 1000) throw new Error('--timeout-ms must be an integer >= 1000');
+      const value = argv[++i];
+      const n = Number(value);
+      if (!/^\d+$/.test(value) || n < 1000 || n > 2_147_483_647) {
+        throw new Error('--timeout-ms must be an integer >= 1000 and <= 2147483647');
+      }
       opts.timeoutMs = n;
     } else {
       throw new Error(`Unknown CLI argument: ${arg}`);
@@ -1064,7 +1092,7 @@ Runs OpenCode Probes 1–3 against a local OpenCode binary using a $0-API-cost
 
 Options:
   --opencode <path>     Path to opencode binary (default: $OPENCODE_BIN or ~/.local/bin/opencode)
-  --timeout-ms <ms>     Per-probe hard timeout in ms (default: 15000)
+  --timeout-ms <ms>     Per-process timeout in ms (1000–2147483647, default: 15000)
   --json                Emit machine-readable JSON output
   --markdown            Emit Markdown summary table
   -h, --help            Show this help message
@@ -1096,6 +1124,9 @@ async function main(argv) {
   } else {
     process.stdout.write(formatProbeReportText(report));
   }
+
+  const { probe1, probe2, probe3 } = report.probes;
+  if (!probe1.passed || !probe2.passed || !probe3.passed_supervised) process.exitCode = 1;
 }
 
 const isMain = process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url);

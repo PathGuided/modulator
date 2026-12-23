@@ -1,79 +1,70 @@
-# OpenCode 1.18.31 Runtime Probe Results
+# OpenCode 1.18.31 runtime probe results
 
-**2026-12-23 · Wave 2D live verification (`$0.00` API cost)**
+On 2026-12-23, the [probe harness](../../scripts/opencode-probes.mjs) ran the installed OpenCode CLI against a local mock model. The results support two capabilities in headless `opencode run`. The [release decision](./opencode-spike.md#release-decision) remains to defer the adapter and keep the flat repository layout.
 
-This report records the empirical results of executing Probes 1–3 from [opencode-spike.md](./opencode-spike.md#release-decision) against local `opencode 1.18.31` using [scripts/opencode-probes.mjs](../../scripts/opencode-probes.mjs). Every probe ran headless `opencode run` in an isolated temporary Git workspace (`HOME`, `XDG_CONFIG_HOME`, `XDG_DATA_HOME`, `XDG_STATE_HOME`, `OPENCODE_CONFIG`, `NPM_CONFIG_OFFLINE=true`) pointed at an in-process `127.0.0.1` mock OpenAI-compatible SSE server. Zero paid API calls and zero remote inference requests were made.
+| Probe | Headless result | What the plugin established |
+| --- | --- | --- |
+| 1. Message delivery | Pass | `tell` works with experimental hooks, including after a failed edit. |
+| 2. Call refusal | Pass | `refuse_call` blocked side effects in both the parent and the `task` child. |
+| 3. Lifecycle observation | Supervisor passed, plugin failed | The plugin logs for abort and deadline were identical. Keep `cancel_observation` disabled. |
 
-## Summary
+Each run used a fresh Git project, home, cache and configuration directory. The harness enabled only `mocklocal/mock-model` and served OpenAI-compatible responses from an in-process HTTP server on `127.0.0.1`. The runs used no paid model calls. The harness sets npm offline mode for the local plugin and disables model catalog updates. It uses the caller's executable search path and needs a trusted local OpenCode binary.
 
-| Probe | Headless `opencode run` Result | Standalone Plugin Result | Key Observed Evidence |
+## Probe 1. Message delivery and prefix stability
+
+The CLI exited with code 0 after 2,592 ms. All four model requests carried the same system messages, including `MODULATOR_PROBE1_START_PREFIX` from `experimental.chat.system.transform`. Each request retained every earlier message unchanged.
+
+| Request | Trigger | What reached the model at the end of the tool result |
+| --- | --- | --- |
+| 2 | `p1_call_read` | The sample file and `[PROBE1_CALL_TRIGGERED]`. The before hook queued the message and the after hook appended it. |
+| 3 | `p1_call_bash` | The command printed `probe1-ok` and the after hook appended `[PROBE1_RESULT_SUCCESS]`. |
+| 4 | `p1_call_edit_fail` | The edit reported an unmatched `oldString` followed by `[PROBE1_FAILED_EDIT]`. |
+
+Each reminder appeared once in its target request, never before the trigger, and exactly once in each subsequent history. The failed edit skipped `tool.execute.after`. The plugin used `experimental.chat.messages.transform` to append the reminder to `part.state.error` for that call ID. Changes to either experimental hook could affect delivery.
+
+## Probe 2. Call refusal and side effects
+
+The CLI exited with code 0 after 3,039 ms. The parent made four requests and the child made three. The plugin recorded distinct session IDs for the blocked calls. The parent invoked `p2_parent_task` and each permitted write ran in the session that received the corresponding refusal.
+
+| Session | Refused call | Reason in the second request | Permitted write |
 | --- | --- | --- | --- |
-| **Probe 1 — Message delivery & prefix stability** | **PASS** | **PASS** (relies on `experimental.*` hooks) | 4 main requests; `system_prefix_stable: true`; `earlier_messages_immutable: true`; call-triggered `read`, successful `bash`, and failed `edit` each delivered once at turn tail (`count=1, at_turn_tail=true`). Confirmed `tool.execute.after` is **not** called on failed `edit`; delivery used `experimental.chat.messages.transform` on `part.state.error`. |
-| **Probe 2 — Call refusal & side-effect prevention** | **PASS** | **PASS** | Throwing in `tool.execute.before` prevented both `parent-blocked.txt` (parent session) and `subagent-blocked.txt` (`task` subagent session; 2 distinct plugin sessions intercepted). Exact refusal strings reached both parent and child models; permitted follow-up `write` calls (`parent-allowed.txt`, `subagent-allowed.txt`) succeeded. |
-| **Probe 3 — Lifecycle observation & silent non-interference** | **Supervised: PASS** | **FAIL** (`cancel_observation` stays `false`) | Silent observer plugin vs `--pure` produced byte-for-byte identical normalized HTTP requests (`silent_non_interference_byte_identical: true`). Normal exit emitted `code=0`, `step_finish(reason="stop")`, and plugin `session.idle`. Both `SIGINT` (abort) and `SIGTERM` (external deadline) terminated mid-stream with **zero** terminal plugin event (`plugin_observed_terminal_event: false`); only an external supervisor distinguished `accepted` vs `cancelled` vs `timeout`. |
+| Parent | `p2_parent_blocked` | `MODULATOR_PROBE2_REFUSED: blocked parent side effect` | `parent-allowed.txt` contained `parent permitted` and a newline. |
+| Child | `p2_sub_blocked` | `MODULATOR_PROBE2_REFUSED: blocked subagent side effect` | `subagent-allowed.txt` contained `subagent permitted` and a newline. |
 
-## Exact Probe Details
+The plugin threw in `tool.execute.before` on each blocked shell command. Neither `parent-blocked.txt` nor `subagent-blocked.txt` existed when the harness inspected the project.
 
-### Probe 1 — Message delivery & prefix stability
+## Probe 3. Lifecycle observation
 
-- **Command pattern**: `opencode run --dir <temp-proj> -m mocklocal/mock-model --format json "Execute Probe 1 sequence"`
-- **Exit / Timing**: `exit_code: 0`, `signal: null`, `elapsed_ms: 2538`, `main_requests_captured: 4`
-- **Observed hook behavior**:
-  - `experimental.chat.system.transform` appended `MODULATOR_PROBE1_START_PREFIX` as a dedicated `system` message. Across all 4 requests, the system message array remained byte-for-byte identical (`system_prefix_stable: true`, `start_token_present_all_turns: true`).
-  - Turn 1 (`p1_call_read`, `read`): `tool.execute.before` recorded a pending note and `tool.execute.after` appended `[PROBE1_CALL_TRIGGERED]` to `output.output`. Request 2 received it once at the turn tail.
-  - Turn 2 (`p1_call_bash`, `bash`): `tool.execute.after` appended `[PROBE1_RESULT_SUCCESS]` to `output.output`. Request 3 received it once at the turn tail while Request 2's messages remained unchanged.
-  - Turn 3 (`p1_call_edit_fail`, `edit` with non-matching `oldString`): `tool.execute.after` was **skipped** (`after_hook_called_on_failed_edit: false`), confirming the source-code reading in [opencode-spike.md](./opencode-spike.md#messages-and-output-changes). Delivering `[PROBE1_FAILED_EDIT]` via `experimental.chat.messages.transform` onto `part.state.error` (keyed by `callID`) delivered the reminder once at Request 4's turn tail while keeping Requests 1–3 byte-for-byte immutable (`earlier_messages_immutable: true`).
+The supervisor ran four separate processes. For the two interruption cases, the mock kept a response stream open. The supervisor sent the requested signal 250 ms after the stream began. The separate safety watchdog did not fire.
 
-### Probe 2 — Call refusal & side-effect prevention (parent + subagent)
+| Case | Process exit | CLI events | Plugin events | Supervisor outcome |
+| --- | --- | --- | --- | --- |
+| Silent observer | 0 | Two steps, a read and a final text response with `reason=stop` | Created, busy ×5, idle status, `session.idle` | `accepted` |
+| `--pure` | 0 | Same as silent observer | None | `accepted` |
+| Abort | `SIGINT` | `step_start` | Created, busy ×2 | `cancelled` |
+| External deadline | `SIGTERM` | `step_start` | Created, busy ×2 | `timeout` |
 
-- **Command pattern**: `opencode run --dir <temp-proj> -m mocklocal/mock-model --format json "Execute Probe 2 refusal sequence"`
-- **Exit / Timing**: `exit_code: 0`, `signal: null`, `elapsed_ms: 3231`, `parent_requests_captured: 4`, `subagent_requests_captured: 3`, `distinct_plugin_sessions_intercepted: 2`
-- **Observed behavior**:
-  - Parent Turn 1 (`p2_parent_blocked`, `bash` attempting `echo PWNED > parent-blocked.txt`): `tool.execute.before` threw `Error("MODULATOR_PROBE2_REFUSED: blocked parent side effect")`. `parent-blocked.txt` was never created; parent Request 2 received the exact refusal text in the `tool` message.
-  - Parent Turn 2 (`p2_parent_allowed`, `write` to `parent-allowed.txt`): succeeded (`parent-allowed.txt` created).
-  - Parent Turn 3 (`p2_parent_task`, `task` subagent): spawned a child session (`distinct_plugin_sessions_intercepted: 2`). Child Turn 1 (`p2_sub_blocked`, `bash` attempting `echo SUB_PWNED > subagent-blocked.txt`) was intercepted by the same `tool.execute.before` hook and threw `Error("MODULATOR_PROBE2_REFUSED: blocked subagent side effect")`. `subagent-blocked.txt` was never created; child Request 2 received the exact refusal text; child Turn 2 (`p2_sub_allowed`, `write` to `subagent-allowed.txt`) succeeded.
+Both normal runs returned the contents of `note.txt` in the second model request. The serialized main request bodies matched byte for byte after normalizing temporary directory names and the system date line. This comparison covers the model requests with tools, excluding title generation.
 
-### Probe 3 — Lifecycle observation & silent non-interference
+The observer recorded `session.created`, `session.status`, `session.idle` and `session.error` events when present. Neither interrupted process logged an idle state or a session error before exit. Only the supervisor knew which case had reached its deadline. Two generic terminal events would also be insufficient. The harness requires distinct abort and timeout reasons before crediting the plugin.
 
-Four headless runs were executed with the same local mock server:
+## Release limits
 
-| Case | Exit Code | Signal | External Deadline | Stdout Event Types | Plugin Event Types | Classified Outcome | Plugin Terminal Event |
-| --- | --- | --- | --- | --- | --- | --- | --- |
-| `normal-silent` | `0` | `null` | `false` | `step_start`, `tool_use`, `step_finish`, `step_start`, `text`, `step_finish` | `session.created`, `session.status:busy` (×5), `session.status:idle`, `session.idle` | `accepted` | `true` |
-| `normal-pure` (`--pure`) | `0` | `null` | `false` | `step_start`, `tool_use`, `step_finish`, `step_start`, `text`, `step_finish` | *(none)* | `accepted` | `false` |
-| `abort-sigint` (`SIGINT` mid-stream) | `null` | `SIGINT` | `false` | `step_start` | `session.created`, `session.status:busy` (×2) | `cancelled` (supervisor) | **`false`** |
-| `timeout-sigterm` (`SIGTERM` mid-stream) | `null` | `SIGTERM` | `true` | `step_start` | `session.created`, `session.status:busy` (×2) | `timeout` (supervisor) | **`false`** |
+The interactive TUI remains untested, including cancellation through its abort endpoint. Verify that surface and a supervised lifecycle integration or equivalent upstream hooks before shipping a narrow adapter. Full parity also requires a synchronous finish veto and isolated review. Input and output transforms remain unverified. Keep the existing package layout until a second adapter qualifies for release and has dependencies of its own.
 
-- **Silent non-interference**: Normalized HTTP request payloads for `normal-silent` and `normal-pure` matched byte-for-byte (`silent_non_interference_byte_identical: true`).
-- **Why `cancel_observation` stays `false`**: Both `abort-sigint` and `timeout-sigterm` produced the **exact same** in-plugin event log (`session.created`, `session.status:busy`, `session.status:busy`) with zero `session.error`, zero `MessageAbortedError`, and zero `session.idle` before process termination. A standalone OpenCode plugin cannot distinguish user abort from an external timeout or crash; only an external supervising process that owns the deadline and observes OS exit signals can separate the three states.
+## Reproduce the probes
 
-## Honest Caveats (Headless vs TUI & Experimental Hooks)
-
-1. **Headless `opencode run` only — TUI not verified**: All three probes ran against headless `opencode run --format json`. Interactive TUI behavior (`opencode [project]`) — including TUI Esc/Ctrl+C cancellation via the local HTTP server's abort endpoint and TUI rendering of `experimental.chat.messages.transform` mutations — remains unverified.
-2. **Reliance on `experimental.*` plugin hooks**: Probe 1's `tell` verification depends on both `experimental.chat.system.transform` (stable start prefix) and `experimental.chat.messages.transform` (delivering recovery notes after thrown tool errors because `tool.execute.after` does not run on errors). Upstream signature or ordering changes to `experimental.*` hooks could break delivery until OpenCode ships a stable `tool.execute.error` hook.
-3. **Offline plugin install requirement**: When a local plugin is configured in a fresh `XDG_CONFIG_HOME`, `opencode 1.18.31` attempts a background npm install of `@opencode-ai/plugin` unless `NPM_CONFIG_OFFLINE=true` is set or dependencies are pre-installed.
-
-## Go / No-Go & Repository Layout Decision
-
-- **Full-parity OpenCode adapter**: **No-Go.** OpenCode `1.18.31` still lacks a synchronous finish veto (`refuse_finish: false`) and isolated review hold/worktree guarantees (`isolated_review: false`); `change_input` and `change_output` remain unverified (`false`).
-- **Narrow OpenCode adapter (`tell` + `refuse_call`)**: **Defer.** Probes 1 and 2 passed in headless `opencode run` (confirming `tell` and `refuse_call` are technically feasible in headless mode), but Probe 3 demonstrated that standalone plugins cannot satisfy `cancel_observation` on `SIGINT`/`SIGTERM`, and TUI verification is still missing. Do not ship an OpenCode adapter package until both TUI probes and a supervised lifecycle wrapper (or upstream abort/error hooks) are verified.
-- **npm workspace split**: **No — keep the flat repository layout.** Per Step 6 of the framework plan, introduce npm workspaces only when a second adapter meets its release criteria and ships its own dependencies. Keeping the flat layout preserves root `pi install` simplicity with zero premature packaging churn.
-
-## How to Reproduce (`$0.00`)
-
-Requires Node.js `>=22.19` and a local `opencode` binary (`$OPENCODE_BIN` or `~/.local/bin/opencode`):
+From the repository root, use Node.js 22.19 or newer, Git and a local OpenCode binary. The harness defaults to `$HOME/.local/bin/opencode`. Set `OPENCODE_BIN` or pass `--opencode <path>` to select another binary.
 
 ```sh
-# Run live Probes 1–3 against local opencode using the in-process 127.0.0.1 mock server
-node scripts/opencode-probes.mjs
+# Run offline harness tests
+node --test test/opencode-probes.test.mjs
 
-# Emit machine-readable JSON or Markdown summary
+# Run the local CLI against the mock model. Omit --json for text or use --markdown for a table.
 node scripts/opencode-probes.mjs --json
-node scripts/opencode-probes.mjs --markdown
 
-# Run fast offline unit tests for the probe harness (skips live opencode by default)
-npm test
-
-# Opt in to running the live opencode probe test inside node --test
+# Include the live CLI in the focused test run
 OPENCODE_LIVE_PROBES=1 node --test test/opencode-probes.test.mjs
 ```
+
+The CLI exits with status 1 if message delivery, refusal or supervised lifecycle verification fails. The expected standalone plugin limitation appears separately in the report. Invalid options return status 2. The per-process watchdog defaults to 15 seconds and accepts `--timeout-ms` values from 1000 through 2147483647.

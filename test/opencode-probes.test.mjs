@@ -1,15 +1,19 @@
 import assert from 'node:assert/strict';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, it } from 'node:test';
+import { fileURLToPath } from 'node:url';
 import {
   buildProbeReport,
   checkPrefixStability,
   checkReminderDelivery,
+  checkRefusalSessions,
   checkSideEffects,
   classifySupervisedOutcome,
   createMockOpenAiServer,
+  evaluateLifecycleCases,
   formatProbeReportMarkdown,
   formatProbeReportText,
   normalizeRequestsForSilentComparison,
@@ -130,6 +134,15 @@ describe('OpenCode Runtime Probe Harness (scripts/opencode-probes.mjs)', () => {
     ]);
     assert.equal(failDup.ok, false);
     assert.equal(failDup.details[0].found_count, 2);
+
+    const repeated = structuredClone(stableRequests);
+    repeated[2].messages.at(-1).content += ' [NOTE_1]';
+    const expected = [{ requestIndex: 1, toolCallId: 'c1', token: '[NOTE_1]', expectedOutput: 'ok' }];
+    assert.equal(checkReminderDelivery(repeated, expected).ok, false);
+    repeated[1].messages.at(-1).content = '[NOTE_1] ok';
+    assert.equal(checkReminderDelivery(repeated.slice(0, 2), expected).ok, false);
+    repeated[1].messages.at(-1).content = 'error [NOTE_1]';
+    assert.equal(checkReminderDelivery(repeated.slice(0, 2), expected).ok, false);
   });
 
   it('detects forbidden vs required workspace side effects cleanly', () => {
@@ -143,6 +156,9 @@ describe('OpenCode Runtime Probe Harness (scripts/opencode-probes.mjs)', () => {
       assert.equal(pass.ok, true);
       assert.deepEqual(pass.forbidden_observed, []);
       assert.deepEqual(pass.missing_required, []);
+      const partial = checkSideEffects(dir, { expectedContents: { 'allowed.txt': 'incomplete' } });
+      assert.equal(partial.ok, false);
+      assert.deepEqual(partial.wrong_contents, ['allowed.txt']);
 
       writeFileSync(join(dir, 'blocked.txt'), 'leaked\n');
       const fail = checkSideEffects(dir, {
@@ -198,6 +214,8 @@ describe('OpenCode Runtime Probe Harness (scripts/opencode-probes.mjs)', () => {
       { replacePaths: ['/tmp/oc-2'] },
     );
     assert.equal(a, b);
+    const output = (content) => normalizeRequestsForSilentComparison([{ messages: [{ role: 'tool', content }] }]);
+    assert.notEqual(output('Date: first'), output('Date: second'));
 
     // Report builder keeps cancel_observation=false when standalone plugin fails Probe 3
     const report = buildProbeReport({
@@ -256,6 +274,124 @@ describe('OpenCode Runtime Probe Harness (scripts/opencode-probes.mjs)', () => {
     assert.equal(parsed.timeoutMs, 5000);
     assert.throws(() => parseCliArgs(['--timeout-ms', '50']), /integer >= 1000/);
     assert.throws(() => parseCliArgs(['--bogus']), /Unknown CLI argument/);
+    assert.throws(() => parseCliArgs(['--opencode', '--json']), /Missing value/);
+    for (const invalid of ['5000oops', '1000.5', '2147483648']) {
+      assert.throws(() => parseCliArgs(['--timeout-ms', invalid]), /integer/);
+    }
+  });
+
+  // node --test --test-name-pattern='refusal sessions' test/opencode-probes.test.mjs
+  it('ties refusal sessions to the two blocked calls and their permitted writes', () => {
+    const hook = (sessionID, tool, callID) => ({ hook: 'tool.execute.before', sessionID, tool, callID });
+    const events = [
+      hook('parent', 'bash', 'p2_parent_blocked'),
+      hook('parent', 'write', 'p2_parent_allowed'),
+      hook('parent', 'task', 'p2_parent_task'),
+      hook('child', 'bash', 'p2_sub_blocked'),
+      hook('child', 'write', 'p2_sub_allowed'),
+    ];
+    assert.equal(checkRefusalSessions(events).ok, true);
+    events[4].sessionID = 'parent';
+    assert.equal(checkRefusalSessions(events).ok, false);
+    events[3].sessionID = 'parent';
+    events.push(hook('other', 'read', 'extra'));
+    assert.equal(checkRefusalSessions(events).count, 1);
+    assert.equal(checkRefusalSessions(events).ok, false);
+  });
+
+  // node --test --test-name-pattern='lifecycle evidence' test/opencode-probes.test.mjs
+  it('rejects incomplete lifecycle evidence and indistinguishable plugin outcomes', () => {
+    const busy = { type: 'session.status', status: 'busy' };
+    const idle = { type: 'session.idle' };
+    const stop = { type: 'step_finish', part: { reason: 'stop' } };
+    const normal = (pluginEvents) => ({
+      classified: classifySupervisedOutcome({ code: 0, stdoutEvents: [stop], pluginEvents }),
+      normalized_requests: 'same',
+      main_requests_captured: 2,
+      read_fixture_returned: true,
+    });
+    const interrupted = (signal, terminal) => ({
+      signal_sent_during_stream: signal,
+      classified: classifySupervisedOutcome({
+        signal, timedOut: signal === 'SIGTERM',
+        stdoutEvents: [{ type: 'step_start' }], pluginEvents: [busy, terminal],
+      }),
+    });
+    const runs = {
+      normalSilent: normal([busy, idle]),
+      normalPure: normal([]),
+      userAbort: interrupted('SIGINT', idle),
+      externalDeadline: interrupted('SIGTERM', idle),
+    };
+    const sameIdle = evaluateLifecycleCases(runs);
+    assert.equal(sameIdle.passed_supervised, true);
+    assert.equal(sameIdle.passed_standalone_plugin, false);
+
+    const aborted = { type: 'session.error', error: 'MessageAbortedError' };
+    runs.userAbort = interrupted('SIGINT', aborted);
+    runs.externalDeadline = interrupted('SIGTERM', aborted);
+    assert.equal(evaluateLifecycleCases(runs).passed_standalone_plugin, false);
+    runs.externalDeadline = interrupted('SIGTERM', { type: 'session.error', error: 'TimeoutError' });
+    const distinct = evaluateLifecycleCases(runs);
+    assert.equal(distinct.passed_standalone_plugin, true);
+    const report = buildProbeReport({ probe1: { passed: true }, probe2: { passed: true }, probe3: distinct });
+    assert.equal(report.decision.narrow_adapter_now, 'defer');
+
+    assert.equal(normal([busy, aborted, idle]).classified.finish_status, 'error');
+    const failed = { classified: classifySupervisedOutcome({ code: 1 }) };
+    const watchdog = { classified: classifySupervisedOutcome({ signal: 'SIGKILL', timedOut: true }) };
+    for (const invalid of [
+      { normalPure: { ...runs.normalPure, ...failed } },
+      { normalSilent: normal([]) },
+      { normalPure: { ...runs.normalPure, watchdog_expired: true } },
+      { normalPure: { ...runs.normalPure, read_fixture_returned: false } },
+      { externalDeadline: watchdog },
+      { userAbort: { ...runs.userAbort, signal_sent_during_stream: null } },
+    ]) {
+      const result = evaluateLifecycleCases({ ...runs, ...invalid });
+      assert.equal(result.passed_supervised, false);
+      assert.equal(result.passed_standalone_plugin, false);
+    }
+  });
+
+  // node --test --test-name-pattern='empty probe runs' test/opencode-probes.test.mjs
+  it('isolates child settings, cleans up and exits nonzero for empty probe runs', { skip: process.platform === 'win32' }, (t) => {
+    const dir = mkdtempSync(join(tmpdir(), 'oc-empty-'));
+    t.after(() => rmSync(dir, { recursive: true, force: true }));
+    const bin = join(dir, 'opencode');
+    writeFileSync(bin, `#!/bin/sh
+if [ -n "$OPENCODE_CONFIG_CONTENT$OPENAI_API_KEY$GIT_DIR" ]; then exit 9; fi
+case "$XDG_CACHE_HOME" in "$HOME"/*) ;; *) exit 8 ;; esac
+if [ "$1" = --version ]; then echo fixture; fi
+`, { mode: 0o700 });
+    const script = fileURLToPath(new URL('../scripts/opencode-probes.mjs', import.meta.url));
+    const result = spawnSync(process.execPath, [script, '--opencode', bin, '--json'], {
+      env: {
+        PATH: process.env.PATH, TMPDIR: dir, HOME: dir, GIT_DIR: join(dir, 'unexpected'),
+        OPENCODE_CONFIG_CONTENT: '{}', OPENAI_API_KEY: 'fixture',
+      },
+      timeout: 5000, encoding: 'utf8',
+    });
+    assert.equal(result.status, 1, result.stderr);
+    const report = JSON.parse(result.stdout);
+    assert.equal(report.opencode_version, 'fixture');
+    assert.equal(report.probes.probe1.exit_code, 0);
+    assert.equal(report.probes.probe3.silent_non_interference_byte_identical, false);
+    assert.deepEqual(readdirSync(dir), ['opencode']);
+  });
+
+  // node --test --test-name-pattern='Git setup fails' test/opencode-probes.test.mjs
+  it('releases temporary state when Git setup fails', (t) => {
+    const dir = mkdtempSync(join(tmpdir(), 'oc-no-git-'));
+    t.after(() => rmSync(dir, { recursive: true, force: true }));
+    const script = new URL('../scripts/opencode-probes.mjs', import.meta.url);
+    const result = spawnSync(process.execPath, ['--input-type=module', '-e', `
+      import { runProbe1MessageDelivery } from ${JSON.stringify(script.href)};
+      try { await runProbe1MessageDelivery() } catch (error) { console.log(error.code) }
+    `], { env: { PATH: dir, TMPDIR: dir, TEMP: dir, HOME: dir }, timeout: 3000, encoding: 'utf8' });
+    assert.equal(result.status, 0, result.stderr);
+    assert.equal(result.stdout.trim(), 'ENOENT');
+    assert.deepEqual(readdirSync(dir), []);
   });
 
   it('executes live OpenCode Probes 1-3 when OPENCODE_LIVE_PROBES=1 is set', { skip: process.env.OPENCODE_LIVE_PROBES !== '1' }, async () => {
