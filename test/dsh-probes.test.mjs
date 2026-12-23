@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, it } from 'node:test';
+import { setTimeout as delay } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 import {
   PINNED_DSH_PACKAGE,
@@ -24,6 +25,7 @@ import {
   parseCliArgs,
   resolveDshInstall,
   runAllProbes,
+  runProbe1Tell,
   writeSseTextResponse,
   writeSseToolCallResponse,
 } from '../scripts/dsh-probes.mjs';
@@ -171,6 +173,7 @@ describe('DeepSeek Harness (dsh) Runtime Probe Harness (scripts/dsh-probes.mjs)'
     assert.equal(isPathOutsideCheckout(proj, largeArtifact), true);
     assert.equal(isPathOutsideCheckout(proj, join(proj, 'inside.txt')), false);
     assert.equal(isPathOutsideCheckout(proj, proj), false);
+    assert.equal(isPathOutsideCheckout(proj, join(proj, '..cache', 'output')), false);
 
     const baseArgs = {
       projectDir: proj,
@@ -260,6 +263,28 @@ describe('DeepSeek Harness (dsh) Runtime Probe Harness (scripts/dsh-probes.mjs)'
     assert.equal(checkRefusalSessions(sameSession).ok, false);
   });
 
+  it('requires an explicit completed final event without errors or interruption', () => {
+    const final = { type: 'final', reason: { kind: 'completed' } };
+    const status = { type: 'status', phase: 'turn_end', reason: final.reason };
+    for (const stdoutEvents of [[status], [status, { type: 'final' }], [{ type: 'error' }, final], [final, { raw: '{' }]]) {
+      assert.equal(classifyDshSupervisedOutcome({ code: 0, stdoutEvents }).finish_status, 'error');
+    }
+    assert.equal(classifyDshSupervisedOutcome({
+      code: 0, stdoutEvents: [final], signalSent: 'SIGTERM',
+    }).finish_status, 'error');
+  });
+
+  it('compares every request in order and preserves differences in JSON whitespace', () => {
+    const capture = (rawBody) => ({ method: 'POST', url: '/v1/chat/completions', rawBody });
+    const example = capture('{"cwd":"/tmp/a/proj"}');
+    const normalize = (requests) => normalizeRequestsForSilentComparison(requests, { replacePaths: ['/tmp/a', '/tmp/b'] });
+    const baseline = normalize([example]);
+    assert.equal(baseline, normalize([capture('{"cwd":"/tmp/b/proj"}')]));
+    assert.notEqual(baseline, normalize([capture('{"cwd": "/tmp/a/proj"}')]));
+    assert.notEqual(baseline, normalize([example, capture('{}')]));
+    assert.notEqual(baseline, normalize([{ ...example, url: '/other' }]));
+  });
+
   it('classifies normal, SIGINT (code 130), SIGTERM (code 0), and max-tokens outcomes and enforces Guarantee 2 in reports', () => {
     const accepted = classifyDshSupervisedOutcome({
       code: 0,
@@ -294,16 +319,11 @@ describe('DeepSeek Harness (dsh) Runtime Probe Harness (scripts/dsh-probes.mjs)'
     });
     assert.equal(maxTok.finish_status, 'max-tokens');
 
-    // Silent comparison normalizes temp paths only
-    const normA = normalizeRequestsForSilentComparison([{ messages: [{ role: 'user', content: 'cwd=/tmp/a/proj' }] }], { replacePaths: ['/tmp/a'] });
-    const normB = normalizeRequestsForSilentComparison([{ messages: [{ role: 'user', content: 'cwd=/tmp/b/proj' }] }], { replacePaths: ['/tmp/b'] });
-    assert.equal(normA, normB);
-
     const normalRun = (classified) => ({
       watchdog_expired: false,
       main_requests_captured: 2,
       read_fixture_returned: true,
-      normalized_requests: normA,
+      normalized_requests: 'matching captures',
       classified,
     });
     const pureClassified = classifyDshSupervisedOutcome({
@@ -337,6 +357,18 @@ describe('DeepSeek Harness (dsh) Runtime Probe Harness (scripts/dsh-probes.mjs)'
       externalDeadline: { watchdog_expired: false, signal_sent_during_stream: 'SIGTERM', classified: distinctTimeout },
     });
     assert.equal(distinctLc.passed_standalone_plugin, true);
+    for (const reason of [null, { kind: 'timeout', details: 'SIGINT' }]) {
+      const ambiguous = evaluateProbe4Lifecycle({
+        normalSilent: normalRun(accepted),
+        normalPure: normalRun(pureClassified),
+        userAbort: {
+          watchdog_expired: false, signal_sent_during_stream: 'SIGINT',
+          classified: { ...sigint, plugin_turn_end_reason: reason },
+        },
+        externalDeadline: { watchdog_expired: false, signal_sent_during_stream: 'SIGTERM', classified: distinctTimeout },
+      });
+      assert.equal(ambiguous.passed_standalone_plugin, false);
+    }
 
     // Report enforces Guarantee 2 fail-closed flags
     const report = buildProbeReport({
@@ -392,6 +424,12 @@ describe('DeepSeek Harness (dsh) Runtime Probe Harness (scripts/dsh-probes.mjs)'
     });
     assert.equal(report.decision.full_parity, 'no-go');
     assert.equal(report.decision.narrow_headless_evaluation, 'conditional-go');
+    const failedLifecycle = buildProbeReport({
+      dshVersion: PINNED_DSH_VERSION,
+      ...report.probes,
+      probe4: { ...report.probes.probe4, passed_supervised_lifecycle: false },
+    });
+    assert.equal(failedLifecycle.decision.narrow_headless_evaluation, 'defer');
     assert.equal(report.decision.shipping_adapter_now, 'defer');
     assert.equal(report.decision.npm_workspace_split, 'no-keep-flat-repo');
 
@@ -419,7 +457,27 @@ describe('DeepSeek Harness (dsh) Runtime Probe Harness (scripts/dsh-probes.mjs)'
     assert.throws(() => resolveDshInstall(emptyDir), /dsh executable not found/);
   });
 
-  it('isolates child env, cleans up temp workspaces, and exits 1 on stubbed empty probe runs', { skip: process.platform === 'win32' }, (t) => {
+  it('stops a launcher worker holding the probe pipes open at the watchdog deadline', { skip: process.platform === 'win32' }, async (t) => {
+    const dir = mkdtempSync(join(tmpdir(), 'dsh-worker-'));
+    t.after(() => rmSync(dir, { recursive: true, force: true }));
+    const bin = join(dir, 'dsh');
+    writeFileSync(bin, `#!/bin/sh
+(
+  echo started > "$0.worker"
+  sleep 1
+  echo leaked > "$0.worker"
+) &
+exit 0
+`, { mode: 0o700 });
+    const result = await runProbe1Tell({ dshBin: bin, dshLlmUrl: 'file:///unused.js', timeoutMs: 500 });
+    assert.equal(result.watchdog_expired, true);
+    assert.equal(result.passed, false);
+    // A surviving worker would write again even after the launcher and pipes close.
+    await delay(1100);
+    assert.equal(readFileSync(`${bin}.worker`, 'utf8').trim(), 'started');
+  });
+
+  it('rejects version drift, isolates child env and cleans up empty probe runs', { skip: process.platform === 'win32' }, async (t) => {
     const dir = mkdtempSync(join(tmpdir(), 'dsh-stub-'));
     t.after(() => rmSync(dir, { recursive: true, force: true }));
     const fakeInstall = join(dir, 'install');
@@ -433,10 +491,13 @@ describe('DeepSeek Harness (dsh) Runtime Probe Harness (scripts/dsh-probes.mjs)'
       bin,
       `#!/bin/sh
 if [ -n "$OPENAI_API_KEY$DEEPSEEK_API_KEY$GIT_DIR" ]; then exit 9; fi
-if [ "$1" = --version ]; then echo 0.3.0-rc.4-stub; fi
+if [ "$1" = --version ]; then cat "$0.version"; fi
 `,
       { mode: 0o700 },
     );
+    writeFileSync(`${bin}.version`, '0.3.0-rc.4-stub');
+    await assert.rejects(runAllProbes({ dshDir: fakeInstall }), /Expected @deepseek-ai.*0.3.0-rc.4-stub/);
+    writeFileSync(`${bin}.version`, PINNED_DSH_VERSION);
     const workTmp = join(dir, 'tmp');
     mkdirSync(workTmp);
     const script = fileURLToPath(new URL('../scripts/dsh-probes.mjs', import.meta.url));
@@ -454,7 +515,7 @@ if [ "$1" = --version ]; then echo 0.3.0-rc.4-stub; fi
     });
     assert.equal(result.status, 1, result.stderr);
     const report = JSON.parse(result.stdout);
-    assert.equal(report.dsh_version, '0.3.0-rc.4-stub');
+    assert.equal(report.dsh_version, PINNED_DSH_VERSION);
     assert.equal(report.probes.probe1.passed, false);
     assert.equal(report.probes.probe2.passed, false);
     assert.equal(report.probes.probe3.passed, false);

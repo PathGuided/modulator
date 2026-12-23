@@ -71,7 +71,7 @@ Four headless runs executed `read` on `note.txt` (or held an open SSE stream for
 | Mid-stream `SIGINT` | `code=130`, `signal=null` | `session`, `turn_start`, `step_start`, `error` (`flush on a closed handle`) | `{"kind":"aborted","reason":{"kind":"disposed"}}` | `cancelled` |
 | Mid-stream `SIGTERM` | **`code=0`**, `signal=null` | `session`, `turn_start`, `step_start`, `error` (`flush on a closed handle`) | `{"kind":"aborted","reason":{"kind":"disposed"}}` | `timeout` |
 
-- **Silent non-interference:** After normalizing only the disposable temp directory path, the captured OpenAI HTTP requests for the silent observer and pure baseline matched **byte for byte**.
+- **Silent non-interference:** The harness compared every captured request in order, including auxiliary calls. The HTTP methods, request targets and raw UTF-8 bodies matched **byte for byte** after replacing the disposable directory path in each body. Headers were outside the comparison.
 - **Standalone plugin `cancel_observation` FAILS (expected):**
   1. Both `SIGINT` (user abort) and `SIGTERM` (external deadline) delivered the **exact same** plugin `turn/end` payload (`{"kind":"aborted","reason":{"kind":"disposed"}}`) and emitted `flush on a closed handle` to stdout/stderr.
   2. `dsh`'s launcher catches `SIGTERM` and exits with **`code=0`** (omitting `final`), so even an external wrapper must track its own deadline state and require a `final` event with `reason.kind === 'completed'` rather than trusting exit code `0`.
@@ -84,12 +84,14 @@ Four headless runs executed `read` on `note.txt` (or held an open SSE stream for
 - **Unverified / unsupported flags:** `change_input` remains `false` (excluded upstream), `isolated_review` remains `false` (requires a separate snapshot/isolation/accounting probe), and `cancel_observation` remains `false` (standalone plugin cannot distinguish `SIGINT` from `SIGTERM`).
 - **Decision:**
   - **Full parity:** **No-Go** (3 of 7 capabilities remain `false`).
-  - **Narrow headless evaluation:** **Conditional-Go** (4 verified capabilities — `tell`, `change_output`, `refuse_call`, `refuse_finish` — matching the 8/10 fixture and 18/19 bundled universal rule subset when `widen-narrow-read` and `fresh-self-review` are disabled, plus byte-identical silent mode).
+  - **Narrow headless evaluation:** **Conditional-Go** (4 verified capabilities — `tell`, `change_output`, `refuse_call`, `refuse_finish` — matching the 8/10 fixture and 18/19 bundled universal rule subset when `widen-narrow-read` and `fresh-self-review` are disabled, plus byte-identical silent mode and successful supervised lifecycle checks).
   - **Shipping adapter & repo layout:** **Defer** — keep Pi as the sole shipping adapter and keep the flat repository layout (no npm workspace split) while `dsh` is in preview, non-headless surfaces remain unverified, and `dsh` adapter work stays deferred under Step 6.
 
 ## Reproduce the probes
 
-From the repository root with Node.js 22.19+, Git, and npm (for the disposable temp install outside the repository):
+Run the commands from the repository root. The offline checks require Git and Node.js 22.19 or later. For the live probes, use a Node.js version in the pinned harness’s declared range (`^24.22.3 || >=26.13.1`).
+
+The default live run uses npm with a disposable home and dependency install scripts disabled. With `--dsh-dir`, the runner checks that the existing executable reports `0.3.0-rc.4` before starting the probes.
 
 ```sh
 # Offline deterministic unit tests (fast, no network, no dsh install)
@@ -101,7 +103,7 @@ node scripts/dsh-probes.mjs --json
 node scripts/dsh-probes.mjs --markdown
 
 # Reuse an existing disposable temp install (skips npm install)
-node scripts/dsh-probes.mjs --dsh-dir /path/to/temp-dsh-dir --json
+node scripts/dsh-probes.mjs --dsh-dir "$DSH_PROBE_DIR" --json
 
 # Include live Probes 1–4 in the Node test runner
 DSH_LIVE_PROBES=1 node --test test/dsh-probes.test.mjs

@@ -8,7 +8,7 @@ import http from 'node:http';
 import { execFileSync, spawn } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { dirname, isAbsolute, join, relative, resolve } from 'node:path';
+import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 export const PINNED_DSH_VERSION = '0.3.0-rc.4';
@@ -319,7 +319,7 @@ export function isPathOutsideCheckout(checkoutDir, targetPath) {
   const resolvedCheckout = canonicalizePath(checkoutDir);
   const resolvedTarget = canonicalizePath(targetPath);
   const rel = relative(resolvedCheckout, resolvedTarget);
-  return rel === '' ? false : rel.startsWith('..') || isAbsolute(rel);
+  return rel === '..' || rel.startsWith(`..${sep}`) || isAbsolute(rel);
 }
 
 /**
@@ -481,11 +481,13 @@ export function checkRefusalSessions(events) {
  * Normalize two captured HTTP request lists for silent-mode non-interference comparison.
  */
 export function normalizeRequestsForSilentComparison(requests, { replacePaths = [] } = {}) {
-  let serialized = JSON.stringify(requests ?? []);
-  for (const path of replacePaths) {
-    if (path) serialized = serialized.replaceAll(path, '<TEMP_DIR>');
-  }
-  return serialized;
+  return JSON.stringify(requests.map(({ method, url, rawBody }) => {
+    let body = rawBody;
+    for (const path of replacePaths) {
+      if (path) body = body.replaceAll(path, '<TEMP_DIR>');
+    }
+    return [method, url, body];
+  }));
 }
 
 /**
@@ -517,7 +519,6 @@ export function classifyDshSupervisedOutcome({
   pluginEvents = [],
 } = {}) {
   const finalEvent = stdoutEvents.findLast((e) => e?.type === 'final');
-  const turnEndStdout = stdoutEvents.findLast((e) => e?.type === 'status' && e.phase === 'turn_end');
   const stdoutErrors = stdoutEvents.filter((e) => e?.type === 'error');
   const pluginTurnEnds = pluginEvents.filter((e) => e?.type === 'turn/end');
   const lastPluginTurnEnd = pluginTurnEnds.at(-1) ?? null;
@@ -526,7 +527,7 @@ export function classifyDshSupervisedOutcome({
     stdoutEvents.some((e) => e?.type === 'status' && e.phase === 'turn_start') ||
     pluginEvents.some((e) => e?.type === 'turn/start');
   const sawStepStart = stdoutEvents.some((e) => e?.type === 'status' && e.phase === 'step_start');
-  const finalReasonKind = finalEvent?.reason?.kind ?? turnEndStdout?.reason?.kind ?? null;
+  const finalReasonKind = finalEvent?.reason?.kind ?? null;
 
   let finishStatus = 'error';
   if (timedOut) {
@@ -535,7 +536,8 @@ export function classifyDshSupervisedOutcome({
     finishStatus = 'cancelled';
   } else if (finalReasonKind === 'max-tokens') {
     finishStatus = 'max-tokens';
-  } else if (!signal && code === 0 && finalReasonKind === 'completed' && stdoutErrors.length === 0) {
+  } else if (!signal && !signalSent && code === 0 && finalReasonKind === 'completed' &&
+    stdoutErrors.length === 0 && stdoutEvents.every((event) => typeof event?.type === 'string')) {
     finishStatus = 'accepted';
   }
 
@@ -554,6 +556,11 @@ export function classifyDshSupervisedOutcome({
   };
 }
 
+function completedCleanly(proc, stdoutEvents = parseJsonLines(proc.stdout)) {
+  return !proc.watchdogExpired &&
+    classifyDshSupervisedOutcome({ code: proc.code, signal: proc.signal, stdoutEvents }).finish_status === 'accepted';
+}
+
 /**
  * Evaluate Probe 4 lifecycle & silent non-interference runs.
  */
@@ -568,6 +575,7 @@ export function evaluateProbe4Lifecycle({ normalSilent, normalPure, userAbort, e
     readCompleted(normalSilent) &&
     readCompleted(normalPure) &&
     normalSilent.classified.plugin_turn_end_reason?.kind === 'completed' &&
+    Boolean(normalSilent.normalized_requests) &&
     normalSilent.normalized_requests === normalPure.normalized_requests;
 
   const interrupted = (run, signal, expectedStatus) =>
@@ -584,12 +592,10 @@ export function evaluateProbe4Lifecycle({ normalSilent, normalPure, userAbort, e
 
   // Standalone plugin passes cancel_observation ONLY if it observes distinct, unambiguous
   // reasons for abort vs external deadline without relying on the external supervisor.
-  const abortReasonJson = JSON.stringify(userAbort.classified.plugin_turn_end_reason ?? null);
-  const timeoutReasonJson = JSON.stringify(externalDeadline.classified.plugin_turn_end_reason ?? null);
   const pluginDistinguishesAbortAndTimeout =
     userAbort.classified.plugin_observed_terminal_event &&
     externalDeadline.classified.plugin_observed_terminal_event &&
-    abortReasonJson !== timeoutReasonJson &&
+    userAbort.classified.plugin_turn_end_reason?.kind === 'aborted' &&
     externalDeadline.classified.plugin_turn_end_reason?.kind === 'timeout';
 
   const passedSupervised = supervisedDistinguishesAllThree && silentNonInterference;
@@ -648,13 +654,13 @@ export function installDisposableDsh({
     );
     const env = {
       PATH: process.env.PATH,
-      HOME: process.env.HOME,
+      HOME: dir,
       TMPDIR: dir,
       npm_config_audit: 'false',
       npm_config_fund: 'false',
       npm_config_update_notifier: 'false',
     };
-    execFileSync('npm', ['install', '--no-audit', '--no-fund', pkgSpec], {
+    execFileSync('npm', ['install', '--ignore-scripts', '--no-audit', '--no-fund', pkgSpec], {
       cwd: dir,
       env,
       stdio: ['ignore', 'pipe', 'pipe'],
@@ -789,8 +795,10 @@ async function runDshProcess({
   ];
   const startedAt = Date.now();
   return new Promise((resolveRun) => {
+    const useProcessGroup = process.platform !== 'win32';
     const child = spawn(dshBin, args, {
       cwd: proj,
+      detached: useProcessGroup,
       stdio: ['ignore', 'pipe', 'pipe'],
       env,
     });
@@ -805,7 +813,18 @@ async function runDshProcess({
     });
     const hardTimer = setTimeout(() => {
       watchdogExpired = true;
-      child.kill('SIGKILL');
+      // A launcher may exit while its worker still holds the output pipes open.
+      if (useProcessGroup && child.pid) {
+        try {
+          process.kill(-child.pid, 'SIGKILL');
+        } catch (error) {
+          if (error.code !== 'ESRCH') child.kill('SIGKILL');
+        }
+      } else {
+        child.kill('SIGKILL');
+      }
+      child.stdout.destroy();
+      child.stderr.destroy();
     }, timeoutMs);
 
     onSpawn?.(child);
@@ -980,8 +999,7 @@ export function apply(ctx) {
     return {
       probe: 'probe_1_tell',
       passed:
-        proc.code === 0 &&
-        !proc.watchdogExpired &&
+        completedCleanly(proc) &&
         prefixCheck.ok &&
         deliveryCheck.ok &&
         postExecuteCalledOnFailedEdit &&
@@ -1116,7 +1134,7 @@ export function apply(ctx) {
 
       return {
         probe: 'probe_2_change_output',
-        passed: proc.code === 0 && !proc.watchdogExpired && rewriteCheck.ok,
+        passed: completedCleanly(proc) && rewriteCheck.ok,
         exit_code: proc.code,
         watchdog_expired: proc.watchdogExpired,
         signal: proc.signal,
@@ -1268,8 +1286,7 @@ export function apply(ctx) {
     return {
       probe: 'probe_3_refuse_call',
       passed:
-        proc.code === 0 &&
-        !proc.watchdogExpired &&
+        completedCleanly(proc) &&
         sideEffects.ok &&
         parentSawPreRefusal &&
         parentSawGuardRefusal &&
@@ -1347,9 +1364,7 @@ export function apply(ctx) {
         extractMessageText(secondTail.content).includes('[MODULATOR_DSH_FINISH_REFUSED]');
       const prefixCheck = checkPrefixStability(mock.mainRequests);
       const settledCleanly =
-        proc.code === 0 &&
-        !proc.watchdogExpired &&
-        finalEvent?.reason?.kind === 'completed' &&
+        completedCleanly(proc, stdoutEvents) &&
         finalEvent?.text === 'Verified and ready to finish.';
 
       return {
@@ -1511,7 +1526,7 @@ export function apply(ctx) {
           ) ?? false,
         stdout_event_types: stdoutEvents.map((e) => (e.phase ? `${e.type}:${e.phase}` : e.type ?? 'raw')),
         plugin_event_types: pluginEvents.map((e) => e.type),
-        normalized_requests: normalizeRequestsForSilentComparison(mock.mainRequests, {
+        normalized_requests: normalizeRequestsForSilentComparison(mock.requests, {
           replacePaths: [realDir, `/private${dir}`, dir],
         }),
       };
@@ -1557,10 +1572,11 @@ export function buildProbeReport({ dshVersion, probe1, probe2, probe3, probe4 })
     capabilities.change_output &&
     capabilities.refuse_call &&
     capabilities.refuse_finish &&
+    probe4?.passed_supervised_lifecycle === true &&
     probe4?.lifecycle?.silent_non_interference_byte_identical === true;
 
   return {
-    dsh_package: PINNED_DSH_PACKAGE,
+    dsh_package: `@deepseek-ai/dsh@${dshVersion}`,
     dsh_version: dshVersion,
     api_cost_usd: 0,
     transport: 'local-127.0.0.1-mock-openai-sse',
@@ -1652,6 +1668,10 @@ export async function runAllProbes({
         timeout: 10_000,
       }).trim(),
     );
+
+    if (dshVersion !== PINNED_DSH_VERSION) {
+      throw new Error(`Expected ${PINNED_DSH_PACKAGE}, got dsh version ${JSON.stringify(dshVersion)}`);
+    }
 
     const probe1 = await runProbe1Tell({ dshBin, dshLlmUrl, timeoutMs });
     const probe2 = await runProbe2ChangeOutput({ dshBin, dshLlmUrl, timeoutMs });
@@ -1749,8 +1769,7 @@ async function main(argv) {
     process.stdout.write(formatProbeReportText(report));
   }
 
-  const { probe1, probe2, probe3, probe4 } = report.probes;
-  if (!probe1.passed || !probe2.passed || !probe3.passed || !probe4.passed_refuse_finish || !probe4.passed_supervised_lifecycle) {
+  if (report.decision.narrow_headless_evaluation !== 'conditional-go') {
     process.exitCode = 1;
   }
 }
