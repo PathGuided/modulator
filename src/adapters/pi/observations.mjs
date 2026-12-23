@@ -4,8 +4,10 @@
 
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { existsSync, lstatSync, readdirSync, readFileSync, realpathSync } from 'node:fs';
-import { dirname, isAbsolute, join, relative, resolve } from 'node:path';
+import { existsSync, lstatSync, readdirSync, readFileSync, readlinkSync, realpathSync } from 'node:fs';
+import { homedir } from 'node:os';
+import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 const DEFAULT_MAX_FILE_EXCERPT_CHARS = 8192;
 const MAX_SCHEMA_FILE_EXCERPT_CHARS = 32768;
@@ -16,12 +18,15 @@ const DEFAULT_MAX_OUTPUT_EXCERPT_CHARS = 16384;
 const MAX_SCHEMA_OUTPUT_EXCERPT_CHARS = 65536;
 const DEFAULT_GIT_TIMEOUT_MS = 5000;
 const DEFAULT_GIT_MAX_BUFFER = 4 * 1024 * 1024;
+const MAX_OBSERVATION_BYTES = 16 * 1024 * 1024;
 
 const RE_GIT_SHA = /^[0-9a-f]{7,40}$/;
 const RE_CONFLICT_MARKER = /^(<{7}|={7}|>{7})(?:\s|$)/m;
+// Only credit standalone verification commands. A shell pipeline or an echoed
+// command does not establish the test process's exit status.
 const RE_TEST_COMMAND =
-  /\b(?:npm\s+(?:run\s+)?(?:test|t|typecheck|check|lint|db:test-rollback|migrate)|pnpm\s+(?:test|typecheck|check)|yarn\s+(?:test|typecheck)|node\s+--test|npx\s+(?:tsc|vitest|jest|mocha|ava|tsx)|tsc\b|vitest\b|jest\b|mocha\b|pytest\b|go\s+test|cargo\s+test|mix\s+test|rspec\b|phpunit\b|rollback\b|migrate\b)/i;
-const RE_GIT_DIFF_CMD = /\bgit\s+(?:--no-pager\s+)?diff\b/;
+  /^(?:npm\s+(?:run\s+)?(?:test|t|typecheck|check|lint|db:test-rollback|migrate)|pnpm\s+(?:test|typecheck|check)|yarn\s+(?:test|typecheck)|node\s+--test|npx\s+(?:tsc|vitest|jest|mocha|ava)|tsc|vitest|jest|mocha|pytest|go\s+test|cargo\s+test|mix\s+(?:compile|test)|rspec|phpunit|rollback|migrate)(?:[ \t]+[a-zA-Z0-9_./:@%+=,-]+)*$/;
+const RE_GIT_DIFF_CMD = /^git\s+(?:--no-pager\s+)?diff(?:\s+(?:--no-color|--binary|HEAD|--staged|--cached))*$/;
 const RE_EDIT_MISMATCH = /old\s?text|exact\s+text|did\s+not\s+match|could\s+not\s+find|no\s+match/i;
 const RE_PATH_NOT_FOUND = /ENOENT|No such file or directory|cannot find path|does not exist/i;
 
@@ -30,74 +35,57 @@ export function sha256Prefixed(data) {
   return `sha256:${hash}`;
 }
 
-/**
- * Safely resolve `candidatePath` relative to `cwd` and verify whether it stays within `cwd`.
- */
-export function resolveInsideCheckout(cwd, candidatePath) {
-  if (typeof cwd !== 'string' || !cwd || typeof candidatePath !== 'string' || !candidatePath.trim()) {
-    return { ok: false, reason: 'invalid_path', absPath: null, relPath: null };
+// Resolve the nearest existing component, including a dangling link. A link
+// that cannot be resolved must never be treated as an ordinary missing file.
+function canonicalPath(path) {
+  let current = resolve(path);
+  const tail = [];
+  while (!lstatSync(current, { throwIfNoEntry: false })) {
+    if (current === dirname(current)) throw new Error('Unresolvable path');
+    tail.push(basename(current));
+    current = dirname(current);
   }
-  const absCwd = resolve(cwd);
-  const realCwd = existsSync(absCwd) ? realpathSync(absCwd) : absCwd;
-  const rawAbs = isAbsolute(candidatePath) ? resolve(candidatePath) : resolve(realCwd, candidatePath);
-
-  let effectiveAbs = rawAbs;
-  if (existsSync(rawAbs)) {
-    effectiveAbs = realpathSync(rawAbs);
-  } else {
-    // Walk up to nearest existing ancestor to catch symlink escapes even for non-existent files.
-    let ancestor = dirname(rawAbs);
-    let tail = [rawAbs.slice(ancestor.length).replace(/^[/\\]+/, '')];
-    while (ancestor && ancestor !== dirname(ancestor) && !existsSync(ancestor)) {
-      const parent = dirname(ancestor);
-      tail.unshift(ancestor.slice(parent.length).replace(/^[/\\]+/, ''));
-      ancestor = parent;
-    }
-    if (existsSync(ancestor)) {
-      effectiveAbs = resolve(realpathSync(ancestor), ...tail);
-    }
-  }
-
-  const rel = relative(realCwd, effectiveAbs);
-  const escapes = rel === '..' || rel.startsWith(`..${join('a', 'b').slice(1, 2)}`) || rel.startsWith('../') || rel.startsWith('..\\') || isAbsolute(rel);
-  if (escapes) {
-    return { ok: false, reason: 'escapes_checkout', absPath: effectiveAbs, relPath: rel };
-  }
-  const normalizedRel = rel.replace(/\\/g, '/') || '.';
-  return { ok: true, reason: null, absPath: effectiveAbs, relPath: normalizedRel };
+  return resolve(realpathSync.native(current), ...tail.reverse());
 }
 
-/**
- * Verify that `targetPath` resolves strictly OUTSIDE `checkoutDir` (never equal to or inside it).
- */
+function outside(rel) {
+  return rel === '..' || rel.startsWith('..' + sep) || isAbsolute(rel);
+}
+
+// Match Pi's file tool expansion before checking the checkout boundary.
+function toolPath(path) {
+  const value = path.replace(/[\u00a0\u2000-\u200a\u202f\u205f\u3000]/g, ' ').replace(/^@/, '');
+  if (value === '~') return homedir();
+  if (value.startsWith('~/') || (sep === '\\' && value.startsWith('~\\'))) {
+    return join(homedir(), value.slice(2));
+  }
+  if (value.startsWith('file://')) return fileURLToPath(value);
+  return value;
+}
+
+export function resolveInsideCheckout(cwd, candidatePath) {
+  const invalid = { ok: false, reason: 'invalid_path', absPath: null, relPath: null };
+  if (typeof cwd !== 'string' || !cwd || typeof candidatePath !== 'string' || !candidatePath.trim()) {
+    return invalid;
+  }
+  try {
+    const path = toolPath(candidatePath);
+    const absPath = canonicalPath(resolve(cwd, path));
+    const rel = relative(canonicalPath(cwd), absPath);
+    if (outside(rel)) return { ok: false, reason: 'escapes_checkout', absPath, relPath: rel };
+    return { ok: true, reason: null, absPath, relPath: rel.split(sep).join('/') || '.' };
+  } catch {
+    return invalid;
+  }
+}
+
 export function isPathOutsideCheckout(targetPath, checkoutDir) {
-  if (typeof targetPath !== 'string' || !targetPath || typeof checkoutDir !== 'string' || !checkoutDir) {
+  if (!targetPath || !checkoutDir) return false;
+  try {
+    return outside(relative(canonicalPath(checkoutDir), canonicalPath(targetPath)));
+  } catch {
     return false;
   }
-  const absCheckout = resolve(checkoutDir);
-  const realCheckout = existsSync(absCheckout) ? realpathSync(absCheckout) : absCheckout;
-  const absTarget = resolve(targetPath);
-
-  let effectiveTarget = absTarget;
-  if (existsSync(absTarget)) {
-    effectiveTarget = realpathSync(absTarget);
-  } else {
-    let ancestor = dirname(absTarget);
-    const tail = [absTarget.slice(ancestor.length).replace(/^[/\\]+/, '')];
-    while (ancestor && ancestor !== dirname(ancestor) && !existsSync(ancestor)) {
-      const parent = dirname(ancestor);
-      tail.unshift(ancestor.slice(parent.length).replace(/^[/\\]+/, ''));
-      ancestor = parent;
-    }
-    if (existsSync(ancestor)) {
-      effectiveTarget = resolve(realpathSync(ancestor), ...tail);
-    }
-  }
-
-  const rel = relative(realCheckout, effectiveTarget);
-  if (rel === '' || rel === '.') return false;
-  if (isAbsolute(rel)) return true;
-  return rel === '..' || rel.startsWith('../') || rel.startsWith('..\\');
 }
 
 function clampString(str, maxChars) {
@@ -130,6 +118,8 @@ export function captureFileExcerpt(cwd, targetPath, options = {}) {
     if (!stat.isFile()) {
       return { excerpt: null, missing: 'file_excerpt_not_file' };
     }
+    // Hashing, JSON parsing and splitting must also be bounded.
+    if (stat.size > 1024 * 1024) return { excerpt: null, missing: 'file_excerpt_too_large' };
     const fullText = readFileSync(resolved.absPath, 'utf8');
     const contentSha = sha256Prefixed(fullText);
     const allLines = fullText.split(/\r?\n/);
@@ -231,9 +221,18 @@ function runGit(cwd, args, timeoutMs = DEFAULT_GIT_TIMEOUT_MS) {
     cwd,
     encoding: 'utf8',
     timeout: timeoutMs,
+    env: { ...process.env, GIT_OPTIONAL_LOCKS: '0' },
     maxBuffer: DEFAULT_GIT_MAX_BUFFER,
     stdio: ['ignore', 'pipe', 'pipe'],
   });
+}
+
+export function checkoutRoot(cwd) {
+  try {
+    return runGit(cwd, ['rev-parse', '--show-toplevel']).replace(/\n$/, '');
+  } catch {
+    return resolve(cwd);
+  }
 }
 
 /**
@@ -274,84 +273,82 @@ export function captureGitObservation(cwd, options = {}) {
     // Ignore detached/unborn branch errors.
   }
 
-  let statusRaw = '';
+  const changedFiles = [];
+  const untrackedFiles = [];
+  let root;
   try {
-    statusRaw = runGit(absCwd, ['status', '--porcelain=v1', '-uall'], timeoutMs);
+    root = runGit(absCwd, ['rev-parse', '--show-toplevel'], timeoutMs).replace(/\n$/, '');
+    const fields = runGit(root, ['status', '--porcelain=v1', '-z', '-uall'], timeoutMs).split('\0');
+    for (let i = 0; i < fields.length - 1; i++) {
+      const xy = fields[i].slice(0, 2);
+      const path = fields[i].slice(3);
+      if (!path || path.length > 4096 || path.includes('\uFFFD') ||
+          outside(relative(root, resolve(root, path)))) {
+        throw new Error('Invalid Git status path');
+      }
+      (xy === '??' ? untrackedFiles : changedFiles).push(path);
+      // With -z a rename/copy lists the destination first, then the source.
+      if (/[RC]/.test(xy)) i++;
+    }
   } catch {
     return { git: null, missing: 'git_status_failed' };
   }
 
-  const changedFiles = [];
-  const untrackedFiles = [];
-  for (const rawLine of statusRaw.split(/\r?\n/)) {
-    if (rawLine.length < 4) continue;
-    const xy = rawLine.slice(0, 2);
-    let filePath = rawLine.slice(3).trim();
-    if (filePath.includes(' -> ')) {
-      filePath = filePath.split(' -> ').pop().trim();
-    }
-    filePath = filePath.replace(/^"|"$/g, '');
-    if (!filePath || filePath.length > 4096) continue;
-    if (xy === '??') {
-      untrackedFiles.push(filePath);
-    } else {
-      changedFiles.push(filePath);
-    }
+  git.changed_files = changedFiles.sort();
+  git.untracked_files = untrackedFiles.sort();
+  git.dirty = Boolean(changedFiles.length || untrackedFiles.length);
+  if (!git.dirty) {
+    git.diff_lines = 0;
+    return { git, missing: null };
   }
 
-  changedFiles.sort();
-  untrackedFiles.sort();
-
-  const dirty = changedFiles.length > 0 || untrackedFiles.length > 0;
-  git.dirty = dirty;
-  git.changed_files = changedFiles;
-  git.untracked_files = untrackedFiles;
-
-  let trackedDiff = '';
-  try {
-    const diffArgs = git.head_sha ? ['diff', 'HEAD'] : ['diff'];
-    trackedDiff = runGit(absCwd, diffArgs, timeoutMs);
-  } catch {
-    trackedDiff = '';
-  }
-
-  let diffLines = trackedDiff ? trackedDiff.split(/\r?\n/).filter((l) => l.length > 0).length : 0;
-  const digestHash = createHash('sha256');
-  digestHash.update(trackedDiff, 'utf8');
-
+  // Never issue a revision digest for a partial diff. Include raw bytes,
+  // paths and modes so binary and untracked changes invalidate old evidence.
   const problems = [];
-  for (const relPath of [...changedFiles, ...untrackedFiles]) {
-    const full = resolve(absCwd, relPath);
-    if (!existsSync(full)) continue;
-    try {
-      const st = lstatSync(full);
-      if (!st.isFile() || st.size > 1024 * 1024) continue;
-      const body = readFileSync(full, 'utf8');
-      if (untrackedFiles.includes(relPath)) {
-        const lines = body.length === 0 ? 0 : body.split(/\r?\n/).length;
-        diffLines += lines;
-        digestHash.update(`\0untracked:${relPath}\0${body}`, 'utf8');
+  try {
+    if (!git.head_sha && changedFiles.length) throw new Error('Unborn HEAD');
+    const patch = git.head_sha ? runGit(root, [
+      'diff', '--no-ext-diff', '--no-textconv', '--no-color', '--binary', 'HEAD', '--',
+    ], timeoutMs) : '';
+    if (patch.includes('\uFFFD')) throw new Error('Non-UTF8 diff');
+    const hash = createHash('sha256').update(git.head_sha ?? '').update('\0').update(patch);
+    let lines = patch ? patch.split('\n').length - 1 : 0;
+    let remaining = MAX_OBSERVATION_BYTES;
+    const untracked = new Set(untrackedFiles);
+    for (const path of [...changedFiles, ...untrackedFiles]) {
+      const file = resolve(root, path);
+      const stat = lstatSync(file, { throwIfNoEntry: false });
+      if (!stat && !untracked.has(path)) continue; // tracked deletion
+      if (stat?.isSymbolicLink()) {
+        if (untracked.has(path)) hash.update(JSON.stringify([path, 'link', readlinkSync(file)]));
+        continue;
+      }
+      if (!stat?.isFile() || isPathOutsideCheckout(file, root) || stat.size > remaining) {
+        throw new Error('Incomplete file observation');
+      }
+      remaining -= stat.size;
+      const data = readFileSync(file);
+      const body = data.toString('utf8');
+      if (untracked.has(path)) {
+        hash.update(JSON.stringify([path, stat.mode, data.length])).update(data);
+        lines += body ? body.split(/\r?\n/).length : 0;
       }
       if (RE_CONFLICT_MARKER.test(body)) {
-        problems.push(`Merge conflict marker found in ${relPath}`.slice(0, 1000));
+        problems.push(('Merge conflict marker found in ' + path).slice(0, 1000));
       }
-    } catch {
-      // Non-fatal unreadable file during problem scan.
     }
-  }
 
-  git.diff_lines = diffLines;
-  if (dirty || trackedDiff.length > 0) {
-    git.diff_sha256 = `sha256:${digestHash.digest('hex')}`;
+    git.diff_lines = lines;
+    git.diff_sha256 = 'sha256:' + hash.digest('hex');
+    if (diffReadSha === git.diff_sha256) git.diff_read_sha256 = diffReadSha;
+    if (patch && !untrackedFiles.length && options.diffOutput?.trimEnd() === patch.trimEnd()) {
+      git.diff_read_sha256 = git.diff_sha256;
+    }
+    if (problems.length) git.problems = problems;
+    return { git, missing: null };
+  } catch {
+    return { git, missing: 'git_diff_incomplete' };
   }
-  if (diffReadSha !== undefined) {
-    git.diff_read_sha256 = diffReadSha;
-  }
-  if (problems.length > 0) {
-    git.problems = problems;
-  }
-
-  return { git, missing: null };
 }
 
 /**
@@ -368,7 +365,7 @@ export function extractTestRunObservation({
   outputText = '',
   revisionSha256 = null,
 }) {
-  if (typeof command !== 'string' || !command.trim() || !RE_TEST_COMMAND.test(command)) {
+  if (typeof command !== 'string' || command.length > 4096 || !RE_TEST_COMMAND.test(command.trim())) {
     return null;
   }
   const cleanExit = exitCode === null || exitCode === undefined ? !isError : exitCode === 0;
@@ -392,7 +389,10 @@ export function extractTestRunObservation({
         passedCases.push(trimmed);
       }
     }
-    if (failedCases.length > 0) obs.failed_cases = failedCases.slice(0, 50);
+    if (failedCases.length > 0) {
+      obs.failed_cases = failedCases.slice(0, 50);
+      obs.passed = false;
+    }
     if (passedCases.length > 0) obs.passed_cases = passedCases.slice(0, 50);
   }
 
@@ -420,7 +420,7 @@ export function captureOutputSummary(rawText, maxChars = DEFAULT_MAX_OUTPUT_EXCE
  * Determine if a shell command is reading `git diff`.
  */
 export function isGitDiffCommand(command) {
-  return typeof command === 'string' && RE_GIT_DIFF_CMD.test(command);
+  return typeof command === 'string' && RE_GIT_DIFF_CMD.test(command.trim());
 }
 
 /**
@@ -442,6 +442,7 @@ export function captureObservationsForEvent({
   elapsedMs = 0,
   maxElapsedMs = null,
   diffReadSha = null,
+  diffOutput = null,
   includeGit = false,
   extraFacts = null,
   extraMissing = null,
@@ -469,20 +470,23 @@ export function captureObservationsForEvent({
     eventType === 'start' ||
     (eventType === 'tool_result' &&
       ((['edit', 'write'].includes(tool) && !isError) ||
-        (tool === 'bash' && (isGitDiffCommand(command) || RE_TEST_COMMAND.test(command ?? ''))))) ||
+        (tool === 'bash' && (isGitDiffCommand(command) || RE_TEST_COMMAND.test(command?.trim() ?? ''))))) ||
     (eventType === 'finish' && finishStatus === 'attempt' && (role === 'build' || role === 'review'));
 
   if (needsGit && cwd) {
     const gitRes = captureGitObservation(cwd, {
       timeoutMs: gitTimeoutMs,
       diffReadSha: diffReadSha ?? undefined,
+      diffOutput: tool === 'bash' && isGitDiffCommand(command) && !isError && !cancelled && !timedOut &&
+        (exitCode === null || exitCode === 0) ? diffOutput : null,
     });
     if (gitRes.git) {
       gitObs = gitRes.git;
       if (gitObs.problems?.length) {
         facts.problems = gitObs.problems.join('; ').slice(0, 4000);
       }
-    } else if (gitRes.missing && eventType !== 'start') {
+    }
+    if (gitRes.missing && (gitRes.git || eventType !== 'start')) {
       missing.push(gitRes.missing);
     }
   }
@@ -520,7 +524,7 @@ export function captureObservationsForEvent({
     }
 
     if (tool === 'bash' && command) {
-      const revSha = gitObs?.diff_sha256 ?? (gitObs?.head_sha ? sha256Prefixed(gitObs.head_sha) : null);
+      const revSha = gitObs?.diff_sha256 ?? (!gitObs?.dirty && gitObs?.head_sha ? sha256Prefixed(gitObs.head_sha) : null);
       const tr = extractTestRunObservation({
         command,
         isError,

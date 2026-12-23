@@ -1,9 +1,13 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import test from 'node:test';
+import { replayTrace } from '../src/replay/index.mjs';
+import { createEngine } from '../src/core/index.mjs';
+import { createDefaultRegistry } from '../src/detectors/index.mjs';
 import {
   assertImplementsAdapter,
   assertImplementsEngine,
@@ -18,7 +22,11 @@ import {
   validateRecord,
 } from '../src/contracts/index.mjs';
 import {
+  captureGitObservation,
+  createIsolatedWorkspace,
   createPiAdapter,
+  extractTestRunObservation,
+  runIsolatedReview,
   createPiHookController,
   isPathOutsideCheckout,
 } from '../src/adapters/pi/index.mjs';
@@ -326,6 +334,7 @@ test('Pi v2 adapter conforms to AdapterInterface and declares truthful schema-va
       cwd: env.repoDir,
       scratchDir: env.scratchDir,
       registry: createStubRegistry(),
+      reviewRunner: async () => ({ verdict: 'pass', findings: [] }),
     });
 
     assert.equal(assertImplementsAdapter(adapter), true);
@@ -348,12 +357,19 @@ test('Pi v2 adapter conforms to AdapterInterface and declares truthful schema-va
       assert.equal(caps.capabilities[flag], true, `Expected capability ${flag}=true`);
     }
 
+    const unconfigured = createPiAdapter().getCapabilities();
+    assert.equal(unconfigured.capabilities.isolated_review, false);
+    assert.equal(unconfigured.capabilities.change_input, false);
+    assert.equal(unconfigured.capabilities.change_output, false);
+
     // Fail-closed capability reporting when an override disables a capability.
     const limited = createPiAdapter({
       cwd: env.repoDir,
       scratchDir: env.scratchDir,
+      reviewRunner: async () => ({ verdict: 'pass', findings: [] }),
       capabilities: { refuse_call: false, isolated_review: false },
     });
+    assert.equal(limited.getCapabilities().capabilities.isolated_review, false);
     const limitedEvent = {
       schema_version: SCHEMA_VERSIONS.EVENT,
       session_id: 'sess-cap-1',
@@ -699,6 +715,7 @@ test('Prompt cache safety: start prefix is frozen after start, budget overflow f
     controller.attachToPi(rt.pi);
 
     await rt.emit('session_start', { role: 'build' });
+    assert.equal(engine.getRecords()[0].delivery.status, 'proposed');
     const prefixHashAfterStart = controller.getState().promptPrefixSha256;
 
     const turn1Prompt = { systemPromptOptions: { sections: {} } };
@@ -1213,6 +1230,7 @@ test('Isolated git worktree Review: probe mutations never touch builder checkout
     assert.equal(reviewEvents.length, 2);
     assert.equal(reviewEvents[0].review_result.verdict, 'needs-fix');
     assert.equal(reviewEvents[1].review_result.verdict, 'pass');
+    assert.equal(controller.getEmittedEvents().filter(e => e.review_result?.usage).length, 2);
   } finally {
     env.cleanup();
   }
@@ -1461,7 +1479,10 @@ test('Adapter captures bounded file excerpts, nearby directory listings, Git dif
       toolCallId: 'obs-git-diff',
       toolName: 'bash',
       input: { command: 'git diff' },
-      execute: async () => ({ text: 'diff --git a/db/migrations/001_init.sql ...', isError: false, exitCode: 0 }),
+      execute: async () => ({
+        text: execFileSync('git', ['diff'], { cwd: env.repoDir, encoding: 'utf8' }),
+        isError: false, exitCode: 0,
+      }),
     });
 
     // 5. Passing rollback test -> test_runs[0].passed === true with revision_sha256
@@ -1590,4 +1611,392 @@ test('agent_before_settle enforces finish refusal in active mode, stays zero-mut
   } finally {
     rmSync(outer, { recursive: true, force: true });
   }
+});
+
+// node --test --test-name-pattern='Review copies' test/pi-adapter.test.mjs
+test('Review copies keep links and Git metadata local and clean up rejected workspaces', (t) => {
+  const { repoDir, scratchDir, cleanup } = makeTempGitRepo();
+  t.after(cleanup);
+  const name = 'notes -> café.txt';
+  writeFileSync(join(repoDir, name), 'first');
+  const first = captureGitObservation(repoDir).git;
+  assert.deepEqual(first.untracked_files, [name]);
+  writeFileSync(join(repoDir, name), 'second');
+  assert.notEqual(captureGitObservation(repoDir).git.diff_sha256, first.diff_sha256);
+  symlinkSync('README.md', join(repoDir, 'alias'));
+  const options = { cwd: repoDir, scratchDir };
+  for (const preferWorktree of [true, false]) {
+    const workspace = createIsolatedWorkspace({ ...options, preferWorktree });
+    try {
+      const cwd = workspace.workspacePath;
+      assert.equal(readFileSync(join(cwd, name), 'utf8'), 'second');
+      writeFileSync(join(cwd, 'alias'), 'probe');
+      assert.equal(readFileSync(join(cwd, 'README.md'), 'utf8'), 'probe');
+      assert.equal(readFileSync(join(repoDir, 'README.md'), 'utf8'), '# Adapter Fixture\n');
+      if (preferWorktree) {
+        execFileSync('git', ['branch', 'review-probe'], { cwd });
+        assert.equal(execFileSync('git', ['branch', '--list', 'review-probe'], { cwd: repoDir }).length, 0);
+      }
+    } finally {
+      workspace.cleanup();
+    }
+  }
+  symlinkSync(join(repoDir, 'README.md'), join(repoDir, 'external'));
+  execFileSync('git', ['add', 'external'], { cwd: repoDir });
+  for (const preferWorktree of [true, false]) {
+    assert.throws(() => createIsolatedWorkspace({ ...options, preferWorktree }), /symlink/);
+    assert.deepEqual(readdirSync(join(scratchDir, 'reviews')), []);
+  }
+});
+
+// node --test --test-name-pattern='Pi session paths' test/pi-adapter.test.mjs
+test('Pi session paths and transformed arguments are approved before execution', async (t) => {
+  const { repoDir, scratchDir, cleanup } = makeTempGitRepo();
+  t.after(cleanup);
+  symlinkSync(join(scratchDir, 'missing'), join(repoDir, 'dangling'));
+  const registry = createDefaultRegistry();
+  registry.registerTransform({
+    name: 'describe_read', targets: ['input'],
+    apply: input => ({ target: 'input', changed: true, before: input, after: { ...input, limit: 3 } }),
+  });
+  const approved = [];
+  const adapter = createPiAdapter({
+    cwd: scratchDir, registry,
+    approvalCheck: ({ input }) => { approved.push(input); return true; },
+  });
+  const engine = createStatefulMockEngine({
+    onEvaluate: e => e.type === 'tool_call' && e.tool === 'read'
+      ? [{
+          rule_id: 'rewrite', action_type: 'change', target: 'input',
+          transform: e.call_id === 'ok' ? 'widen_small_read' : 'describe_read',
+        }]
+      : [],
+  });
+  const controller = createPiHookController({ adapter, engine });
+  const rt = createScriptedPiRuntime({ cwd: repoDir });
+  controller.attachToPi(rt.pi);
+  await rt.emit('session_start');
+  for (const [i, path] of [
+    '~/other.txt', '@' + join(scratchDir, 'file'), pathToFileURL(scratchDir).href, 'dangling',
+  ].entries()) {
+    const result = await rt.invokeTool({
+      toolCallId: 'bad-' + i, toolName: i % 2 ? 'write' : 'read', input: { path },
+      execute: () => assert.fail('outside path must be blocked'),
+    });
+    assert.equal(result.blocked, true);
+  }
+  const result = await rt.invokeTool({
+    toolCallId: 'ok', toolName: 'read', input: { path: 'src/app.mjs', limit: 1 },
+    execute: async () => ({ text: 'ok' }),
+  });
+  assert.deepEqual(result.finalInput, { path: 'src/app.mjs', limit: 3 });
+  assert.deepEqual(approved, [result.finalInput]);
+});
+
+// node --test --test-name-pattern='Output descriptors' test/pi-adapter.test.mjs
+test('Output descriptors publish distinct recoverable files and preserve mixed output on failure', async (t) => {
+  const { repoDir, scratchDir, cleanup } = makeTempGitRepo();
+  t.after(cleanup);
+  const registry = createDefaultRegistry();
+  registry.registerTransform({
+    name: 'invalid_store', targets: ['output'],
+    apply(payload, params, ctx) {
+      return {
+        text: 'unsafe pointer',
+        storage_instruction: {
+          relative_artifact_path: '../escape', suggested_external_path: join(ctx.externalArtifactDir, '../escape'),
+          outside_repo_checkout: true, content: payload.text,
+        },
+      };
+    },
+  });
+  const adapter = createPiAdapter({ cwd: repoDir, scratchDir, registry });
+  const engine = createStatefulMockEngine({
+    onEvaluate: e => e.type === 'tool_result'
+      ? [{
+          rule_id: 'offload', action_type: 'change', target: 'output',
+          transform: e.call_id === 'bad' ? 'invalid_store' : 'store_and_reference',
+        }]
+      : [],
+  });
+  const controller = createPiHookController({ adapter, engine });
+  const image = { type: 'image', data: 'AA==', mimeType: 'image/png' };
+  const result = id => controller.onToolResult({
+    toolName: 'bash', toolCallId: id, isError: true, structuredContent: { exit_code: 3 },
+    content: [{ type: 'text', text: id }, image],
+  });
+  // The two IDs and bodies produce an identical sanitized filename.
+  const a = await result('a');
+  const b = await result('a');
+  assert.notEqual(a.details.storedArtifactPath, b.details.storedArtifactPath);
+  assert.equal(readFileSync(a.details.storedArtifactPath, 'utf8'), 'a');
+  assert.ok(a.content[0].text.includes(a.details.storedArtifactPath));
+  assert.match(a.content[0].text, /exit_code=3, is_error=true/);
+  assert.deepEqual(a.content[1], image);
+  assert.equal(a.isError, true);
+  assert.equal(await result('bad'), undefined);
+  assert.equal(engine.getRecords().at(-1).delivery.status, 'failed');
+  assert.equal(existsSync(join(scratchDir, 'artifacts', 'escape')), false);
+});
+
+// node --test --test-name-pattern='Pi settlement' test/pi-adapter.test.mjs
+test('Pi settlement handles aborted and failed runs without review or accepted finishes', async (t) => {
+  const { repoDir, cleanup } = makeTempGitRepo();
+  t.after(cleanup);
+  const adapter = createPiAdapter({ cwd: repoDir });
+  const engine = createStatefulMockEngine({});
+  const controller = createPiHookController({ adapter, engine, role: 'build' });
+  const rt = createScriptedPiRuntime({ cwd: repoDir });
+  controller.attachToPi(rt.pi);
+  await rt.emit('session_start');
+  for (let i = 0; i < 3; i++) {
+    await rt.emit('tool_call', { toolCallId: 'x'.repeat(128) + i, toolName: 'bash', input: {} });
+  }
+  await rt.emit('agent_settled', { aborted: true });
+  assert.equal(controller.getEmittedEvents().at(-1).observations.missing_observations.length, 3);
+  await rt.emit('before_agent_start');
+  assert.equal(await rt.emit('agent_before_settle', { outcome: 'aborted' }), undefined);
+  await rt.emit('agent_settled', { aborted: true });
+  await rt.emit('before_agent_start');
+  await rt.emit('agent_before_settle', { outcome: 'error' });
+  const finishes = controller.getEmittedEvents().filter(e => e.type === 'finish');
+  assert.deepEqual(finishes.map(e => e.finish_status), ['cancelled', 'cancelled', 'cancelled']);
+  assert.match(finishes.at(-1).reason, /error/);
+});
+
+// node --test --test-name-pattern='Pi usage' test/pi-adapter.test.mjs
+test('Pi usage and batch sizes reach the engine before a budgeted review can launch', async (t) => {
+  const { repoDir, scratchDir, cleanup } = makeTempGitRepo();
+  t.after(cleanup);
+  let launches = 0;
+  const adapter = createPiAdapter({
+    cwd: repoDir, scratchDir,
+    budgets: { parent_task_limits: { max_spend_usd: 1 } },
+    reviewRunner: async () => { launches++; return { verdict: 'pass', findings: [] }; },
+  });
+  const engine = reviewEngine();
+  const controller = createPiHookController({ adapter, engine, role: 'build' });
+  const rt = createScriptedPiRuntime({ cwd: repoDir });
+  controller.attachToPi(rt.pi);
+  await rt.emit('session_start');
+  await rt.emit('turn_start', { turnIndex: 0 });
+  const usage = { input: 10, output: 8, cacheRead: 2, cacheWrite: 1, totalTokens: 21, cost: { total: 0.5 } };
+  await rt.emit('message_end', {
+    message: { role: 'assistant', content: [{ type: 'toolCall' }, { type: 'toolCall' }], usage },
+  });
+  for (const id of ['first', 'second']) {
+    await rt.invokeTool({
+      toolCallId: id, toolName: 'bash', input: { command: 'pwd' },
+      execute: async () => ({ text: 'dir', usage: id === 'first' ? usage : undefined }),
+    });
+  }
+  const events = controller.getEmittedEvents().slice(1);
+  assert.deepEqual(events.map(e => e.turn_call_count), [2, 2, 2, 2]);
+  assert.deepEqual(events[1].usage, {
+    input_tokens: 10, output_tokens: 8, cache_read_tokens: 2, cache_write_tokens: 1, spend_usd: 0.5,
+  });
+  const finish = await controller.onFinishAttempt();
+  assert.equal(finish.accepted, false);
+  assert.match(finish.reason, /spend budget exhausted/);
+  assert.equal(launches, 0);
+  assert.equal(adapter.getSessionAccounting('pi-sess-001').spentUsd, 1);
+});
+
+function reviewEngine() {
+  return createStatefulMockEngine({
+    onEvaluate: e => e.role === 'build' && e.finish_status === 'attempt'
+      ? [{ rule_id: 'audit', action_type: 'review', target: 'review', message: 'Review' }]
+      : [],
+  });
+}
+
+// node --test --test-name-pattern='Review limits' test/pi-adapter.test.mjs
+test('Review limits include setup, reject overspend and prevent concurrent passes', async (t) => {
+  const { repoDir: cwd, scratchDir, cleanup } = makeTempGitRepo();
+  t.after(cleanup);
+  const opts = { cwd, scratchDir, parentSessionId: 'builder', preferWorktree: false };
+  let now = 0;
+  let launches = 0;
+  const reviewRunner = async () => {
+    launches++;
+    return { verdict: 'pass', findings: [], usage: { cost: { total: 1.1 } } };
+  };
+  const timeout = await runIsolatedReview({
+    ...opts, reviewRunner, clock: () => now++, budgetLimits: { max_elapsed_ms: 1 },
+  });
+  assert.equal(launches, 0);
+  assert.equal(timeout.review_result.verdict, 'timeout');
+  const overspend = await runIsolatedReview({ ...opts, reviewRunner, budgetLimits: { max_spend_usd: 1 } });
+  assert.equal(overspend.review_result.verdict, 'failed');
+  assert.equal(overspend.spend_usd, 1.1);
+  const started = Promise.withResolvers();
+  const done = Promise.withResolvers();
+  const adapter = createPiAdapter({
+    ...opts,
+    reviewRunner: () => { launches++; started.resolve(); return done.promise; },
+  });
+  const controller = createPiHookController({ adapter, engine: reviewEngine(), role: 'build' });
+  await controller.onSessionStart();
+  const first = controller.onFinishAttempt();
+  await started.promise;
+  const second = await controller.onFinishAttempt();
+  done.resolve({ verdict: 'pass', findings: [] });
+  assert.equal((await first).accepted, true);
+  assert.equal(second.accepted, false);
+  assert.equal(launches, 2); // one overspend and one concurrent pair
+  assert.deepEqual(readdirSync(join(scratchDir, 'reviews')), []);
+});
+
+// node --test --test-name-pattern='Verification records' test/pi-adapter.test.mjs
+test('Verification records exclude echoed tests, partial diffs and stale untracked revisions', async (t) => {
+  const { repoDir: cwd, cleanup } = makeTempGitRepo();
+  t.after(cleanup);
+  for (const command of ['echo npm test', 'npm test || true', 'node --test | head', 'npm token']) {
+    assert.equal(extractTestRunObservation({ command, exitCode: 0 }), null);
+  }
+  assert.equal(extractTestRunObservation({
+    command: 'npm test', exitCode: 0, outputText: 'not ok 1 - failed assertion',
+  }).passed, false);
+  const controller = createPiHookController({
+    adapter: createPiAdapter({ cwd }), engine: createStatefulMockEngine({}), role: 'build',
+  });
+  writeFileSync(join(cwd, 'README.md'), 'changed\n');
+  const patch = execFileSync('git', ['diff'], { cwd, encoding: 'utf8' });
+  const observe = async (command, text, extra = {}) => {
+    await controller.onToolResult({
+      toolName: 'bash', input: { command }, content: [{ type: 'text', text }], ...extra,
+    });
+    return controller.getEmittedEvents().at(-1).observations.git?.diff_read_sha256;
+  };
+  assert.equal(await observe('git diff --stat', patch), undefined);
+  assert.equal(await observe('git diff', patch, { exitCode: 1 }), undefined);
+  assert.equal(await observe('git diff', patch, { cancelled: true }), undefined);
+  assert.equal(await observe('git diff', patch.slice(0, 10)), undefined);
+  writeFileSync(join(cwd, 'large.log'), 'x'.repeat(1024 * 1024 + 1));
+  const first = captureGitObservation(cwd).git.diff_sha256;
+  assert.ok(first);
+  writeFileSync(join(cwd, 'large.log'), 'y'.repeat(1024 * 1024 + 1));
+  assert.notEqual(captureGitObservation(cwd).git.diff_sha256, first);
+  assert.equal(await observe('git diff', patch), undefined);
+});
+
+// node --test --test-name-pattern='Deferred notes' test/pi-adapter.test.mjs
+test('Deferred notes charge actual bytes on delivery and fail on rejection, cancellation or disable', async (t) => {
+  const { repoDir: cwd, cleanup } = makeTempGitRepo();
+  t.after(cleanup);
+  const adapter = createPiAdapter({ cwd, budgets: { start: { max_bytes: 5 } } });
+  const engine = createStatefulMockEngine({
+    onEvaluate: e => {
+      if (e.type === 'start') return ['aa', 'bb'].map(message => ({
+        rule_id: message, message, action_type: 'tell', target: 'start',
+      }));
+      if (e.type === 'tool_call') return [
+        { rule_id: 'hint', message: 'hé', action_type: 'tell', target: 'output' },
+      ];
+      return [];
+    },
+  });
+  const controller = createPiHookController({ adapter, engine });
+  await controller.onSessionStart();
+  const prompt = {};
+  await controller.onBeforeAgentStart(prompt);
+  assert.equal(prompt.systemPromptOptions.sections.modulator_start, 'aa');
+  assert.equal(engine.getRecords()[1].delivery.status, 'failed');
+  const call = (id, path = 'README.md') =>
+    controller.onToolCall({ toolCallId: id, toolName: 'read', input: { path } });
+  const latest = () => engine.getRecords().at(-1).delivery;
+  await call('ok');
+  assert.equal(latest().status, 'proposed');
+  const result = await controller.onToolResult({ toolCallId: 'ok', structuredContent: { n: 1 } });
+  assert.deepEqual(result.structuredContent, { n: 1 });
+  assert.equal(result.content.at(-1).text, 'hé');
+  assert.equal(latest().status, 'delivered');
+  assert.equal(latest().injected_bytes, 3);
+  assert.equal((await call('outside', '..')).block, true);
+  assert.equal(latest().status, 'failed');
+  await call('abandoned');
+  await controller.onCancelOrTimeout();
+  assert.equal(latest().status, 'failed');
+  await call('disabled');
+  await controller.handleCommand('off');
+  assert.equal(latest().status, 'failed');
+  assert.equal(latest().injected_bytes, 0);
+  await controller.handleCommand('active');
+  assert.equal(await controller.onToolResult({ toolName: 'read', toolCallId: 'disabled' }), undefined);
+});
+
+// node --test --test-name-pattern='Refused or stale' test/pi-adapter.test.mjs
+test('Refused or stale passing verdicts cannot settle a build', async (t) => {
+  const { repoDir: cwd, scratchDir, cleanup } = makeTempGitRepo();
+  t.after(cleanup);
+  let changed = false;
+  const adapter = createPiAdapter({
+    cwd, scratchDir, budgets: { retries: { max_review_passes_per_session: 2 } },
+    reviewRunner: async () => {
+      if (changed) writeFileSync(join(cwd, 'during-review.txt'), 'new builder work');
+      return { verdict: 'pass', findings: [] };
+    },
+  });
+  const engine = createStatefulMockEngine({
+    onEvaluate(e) {
+      if (e.finish_status !== 'attempt') return [];
+      if (e.role === 'build') return [{ rule_id: 'audit', action_type: 'review', target: 'review' }];
+      if (e.verdict === 'pass') return [{
+        rule_id: 'gate', action_type: 'refuse', target: 'finish', message: 'Unresolved defect',
+      }];
+      return [];
+    },
+  });
+  const controller = createPiHookController({ adapter, engine, role: 'build' });
+  const refused = await controller.onFinishAttempt();
+  assert.equal(refused.accepted, false);
+  assert.match(refused.reason, /Unresolved defect/);
+  assert.equal(engine.getRecords().find(r => r.opportunity.rule_id === 'gate').delivery.status, 'delivered');
+  changed = true;
+  const stale = await controller.onFinishAttempt();
+  assert.equal(stale.accepted, false);
+  assert.equal(stale.reviewResult.verdict, 'failed');
+  assert.match(stale.reason, /revision changed/);
+  assert.equal(controller.getEmittedEvents().some(e => e.finish_status === 'accepted'), false);
+});
+
+// node --test --test-name-pattern='Mode changes' test/pi-adapter.test.mjs
+test('Mode changes reach the v2 engine without resetting the prefix or review depth', async (t) => {
+  const { repoDir: cwd, cleanup } = makeTempGitRepo();
+  t.after(cleanup);
+  const registry = createDefaultRegistry();
+  const adapter = createPiAdapter({ cwd, registry, mode: 'silent' });
+  const pack = makePack('mode-check', 'universal', [
+    { id: 'prefix', pack: 'universal', when: { event: 'start' }, do: { tell: 'Session brief' } },
+    {
+      id: 'block-read', pack: 'universal',
+      when: { event: 'tool_call', role: 'build', tool: ['read'] }, do: { refuse: 'Stop' },
+    },
+  ]);
+  const engine = createEngine({ registry, capabilities: adapter.getCapabilities(), packs: [pack] });
+  const controller = createPiHookController({ adapter, engine, role: 'build' });
+  const rt = createScriptedPiRuntime({ cwd });
+  controller.attachToPi(rt.pi);
+  await rt.emit('session_start', { review_depth: 1 });
+  await rt.emit('before_agent_start', {});
+  await rt.emit('turn_start');
+  const hash = controller.getState().promptPrefixSha256;
+  await rt.runCommand('modulator', 'active');
+  const read = id => rt.emit('tool_call', { toolName: 'read', toolCallId: id, input: { path: 'README.md' } });
+  assert.equal((await read('active')).block, true);
+  assert.equal(engine.getRecords().at(-1).delivery.status, 'delivered');
+  await rt.runCommand('modulator', 'silent');
+  assert.equal(await read('silent'), undefined);
+  assert.equal(engine.getRecords().at(-1).mode, 'silent');
+  await rt.emit('tool_result', { toolName: 'read', toolCallId: 'silent', isError: false });
+  await rt.emit('agent_before_settle', { outcome: 'completed' });
+  const events = controller.getEmittedEvents();
+  assert.equal(events.at(-1).finish_status, 'accepted');
+  const replay = replayTrace({
+    events,
+    engine: createEngine({ registry, capabilities: adapter.getCapabilities(), packs: [pack], mode: 'replay' }),
+  });
+  assert.deepEqual(replay.trace.replay_gaps, []);
+  assert.equal(controller.getState().promptPrefixSha256, hash);
+  assert.equal(adapter.getSessionAccounting('pi-sess-001').reviewDepth, 1);
 });

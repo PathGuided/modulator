@@ -4,9 +4,10 @@
 // input transforms, error-preserving external-scratch output transforms,
 // tool/finish Refusals, isolated-worktree same-model Reviews, and strict silent/off modes.
 
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { randomUUID } from 'node:crypto';
+import { lstatSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join, resolve } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import {
   canonicalJson,
   DEFAULT_BUDGETS,
@@ -21,6 +22,7 @@ import {
   runIsolatedReview,
 } from './isolated-review.mjs';
 import {
+  checkoutRoot,
   isPathOutsideCheckout,
   resolveInsideCheckout,
   sha256Prefixed,
@@ -37,6 +39,19 @@ function isPlainObject(val) {
 function sanitizeFileSegment(raw, fallback = 'artifact') {
   const cleaned = String(raw ?? '').replace(/[^A-Za-z0-9._-]/g, '_');
   return cleaned.length > 0 ? cleaned.slice(0, 80) : fallback;
+}
+
+function smallFileLines(cwd, path) {
+  const resolved = resolveInsideCheckout(cwd, path);
+  if (!resolved.ok) return null;
+  try {
+    const stat = lstatSync(resolved.absPath);
+    if (!stat.isFile() || stat.size > 1024 * 1024) return null;
+    const text = readFileSync(resolved.absPath, 'utf8');
+    return text ? text.split('\n').length - Number(text.endsWith('\n')) : 0;
+  } catch {
+    return null;
+  }
 }
 
 function summarizeInputDiff(beforeObj, afterObj) {
@@ -91,6 +106,79 @@ function defaultStoreReferenceText(originalText, artifactPath, isError) {
     sections.push('[error summary]\n' + errorTail.join('\n'));
   }
   return sections.join('\n');
+}
+
+// The transform describes the output. Only this writer may publish its
+// artifact. Each result has a private namespace, even if call IDs collide.
+function transformOutput({ action, transformDef, cwd, scratchDir, event, originalText, originalIsError, content }) {
+  const repoRoot = checkoutRoot(cwd);
+  const dir = join(scratchDir, 'artifacts', sanitizeFileSegment(event.session_id) + '-' + randomUUID());
+  let storedPath = null;
+  function writeArtifact(relativePath, data) {
+    if (!isPathOutsideCheckout(scratchDir, repoRoot) || !isPathOutsideCheckout(dir, repoRoot)) {
+      throw new Error('Artifact scratch directory must be strictly outside repository checkout');
+    }
+    if (typeof relativePath !== 'string' || relativePath.split('/').some(
+      part => !/^[a-zA-Z0-9._-]+$/.test(part) || part === '.' || part === '..',
+    )) throw new Error('Invalid artifact path');
+    const path = join(dir, relativePath);
+    if (path.length > 4096 || !isPathOutsideCheckout(path, repoRoot)) {
+      throw new Error('Unsafe artifact location');
+    }
+    mkdirSync(dirname(path), { recursive: true, mode: 0o700 });
+    writeFileSync(path, data, { encoding: 'utf8', flag: 'wx', mode: 0o600 });
+    storedPath = path;
+    return path;
+  }
+
+  const transformed = transformDef.apply(
+    {
+      text: originalText,
+      content: structuredClone(content ?? [{ type: 'text', text: originalText }]),
+      is_error: originalIsError,
+      exit_code: event.exit_code ?? null,
+      session_id: event.session_id,
+      call_id: event.call_id,
+      tool: event.tool,
+      isError: originalIsError,
+      exitCode: event.exit_code ?? null,
+      callId: event.call_id,
+      outputBytes: event.output_bytes ?? Buffer.byteLength(originalText),
+      outputLines: event.output_lines ?? (originalText ? originalText.split(/\r?\n/).length : 0),
+    },
+    action.transform_params,
+    {
+      event, cwd, repoRoot, scratchDir: dir, externalArtifactDir: dir,
+      writeExternalArtifact: (name, data) => writeArtifact(sanitizeFileSegment(name, 'output.txt'), String(data ?? '')),
+    },
+  );
+  if (transformed?.changed === false) throw new Error('Output unchanged');
+
+  const instruction = transformed?.storage_instruction;
+  if (instruction) {
+    const { relative_artifact_path: path, suggested_external_path: suggested } = instruction;
+    if (instruction.outside_repo_checkout !== true || instruction.content !== originalText ||
+        (instruction.content_sha256 && instruction.content_sha256 !== sha256Prefixed(originalText)) ||
+        typeof path !== 'string' || typeof suggested !== 'string' || resolve(suggested) !== join(dir, path)) {
+      throw new Error('Invalid external storage instruction');
+    }
+    writeArtifact(path, originalText);
+  }
+  const reported = transformed?.stored_artifact_path ?? transformed?.storedArtifactPath;
+  if (reported && reported !== storedPath) throw new Error('Unverified artifact path');
+
+  const store = action.transform === 'store_and_reference' || transformed?.stored === true;
+  if (store && !storedPath) {
+    writeArtifact(sanitizeFileSegment(event.call_id, 'call') + '.txt', originalText);
+  }
+  let finalText = typeof transformed === 'string' ? transformed : transformed?.text;
+  if (store && !finalText?.includes(storedPath)) {
+    finalText = defaultStoreReferenceText(originalText, storedPath, originalIsError);
+  } else if (transformed?.compacted && finalText === originalText) {
+    finalText = defaultCompactOutput(originalText, originalIsError, action.transform_params?.max_lines);
+  }
+  if (typeof finalText !== 'string' || finalText === originalText) throw new Error('No output change');
+  return { finalText, storedPath };
 }
 
 /**
@@ -168,7 +256,7 @@ export function buildPiAdapterCapabilities(overrides = {}) {
  * Create the Pi Modulator v2 Adapter conforming to `assertImplementsAdapter`.
  */
 export function createPiAdapter(options = {}) {
-  const cwd = resolve(options.cwd ?? process.cwd());
+  const defaultCwd = resolve(options.cwd ?? process.cwd());
   const scratchDir = options.scratchDir
     ? resolve(options.scratchDir)
     : join(tmpdir(), 'pi-modulator-v2-scratch');
@@ -183,11 +271,20 @@ export function createPiAdapter(options = {}) {
   let mode = RUN_MODE_SET.has(options.mode) ? options.mode : 'active';
   let allowReviewCalls = options.allowReviewCalls !== false;
 
+  const supportsTransform = (target) => registry?.listTransforms?.().some((name) => {
+    const def = registry.getTransform(name);
+    return typeof def?.apply === 'function' && def.targets.includes(target);
+  }) ?? false;
   const adapterCapabilities = buildPiAdapterCapabilities({
     adapter_id: options.adapter_id,
     adapter_version: options.adapter_version,
     display_name: options.display_name,
-    capabilities: options.capabilities,
+    capabilities: {
+      ...options.capabilities,
+      isolated_review: Boolean(reviewRunner) && options.capabilities?.isolated_review !== false,
+      change_input: supportsTransform('input') && options.capabilities?.change_input !== false,
+      change_output: supportsTransform('output') && options.capabilities?.change_output !== false,
+    },
     storage: options.storage,
     budgets: options.budgets,
     conflict_resolution: options.conflict_resolution,
@@ -201,12 +298,14 @@ export function createPiAdapter(options = {}) {
     const key = sessionId || 'default';
     if (!sessions.has(key)) {
       sessions.set(key, {
+        cwd: defaultCwd,
         startSections: {},
+        startTokens: 0,
         startFrozen: false,
         startBytes: 0,
         startMessages: 0,
         promptPrefixSha256: sha256Prefixed('{}'),
-        pendingCallTells: new Map(),
+        pendingTells: new Map(),
         spentMs: 0,
         spentUsd: 0,
         reviewPasses: 0,
@@ -221,24 +320,30 @@ export function createPiAdapter(options = {}) {
 
   async function runApprovalCheck({ tool, input, originalInput = null, isTransformed = false, transform = null, event = null }) {
     const sessionState = ensureSessionState(event?.session_id);
+    const { cwd } = sessionState;
     const builtIn = defaultSafetyApprovalCheck({ tool, input, cwd, enforceCheckoutBoundary });
     let result = builtIn;
     if (builtIn.approved && customApprovalCheck) {
-      const custom = await customApprovalCheck({
-        tool,
-        input: structuredClone(input),
-        originalInput: originalInput ? structuredClone(originalInput) : null,
-        isTransformed,
-        transform,
-        event,
-        cwd,
-      });
+      let custom;
+      try {
+        custom = await customApprovalCheck({
+          tool,
+          input: structuredClone(input),
+          originalInput: originalInput ? structuredClone(originalInput) : null,
+          isTransformed,
+          transform,
+          event,
+          cwd,
+        });
+      } catch {
+        custom = { approved: false, reason: 'Adapter approval check failed' };
+      }
       if (typeof custom === 'boolean') {
         result = { approved: custom, reason: custom ? null : 'Rejected by adapter approval check' };
       } else if (custom && typeof custom === 'object') {
         result = {
-          approved: Boolean(custom.approved),
-          reason: custom.approved ? null : String(custom.reason ?? 'Rejected by adapter approval check'),
+          approved: custom.approved === true,
+          reason: custom.approved === true ? null : String(custom.reason ?? 'Rejected by adapter approval check'),
         };
       } else {
         result = { approved: false, reason: 'Invalid approval check result (fail-closed)' };
@@ -255,24 +360,27 @@ export function createPiAdapter(options = {}) {
     return result;
   }
 
-  function ensureExternalSessionScratchDir(sessionId) {
-    if (!isPathOutsideCheckout(scratchDir, cwd)) {
-      return {
-        ok: false,
-        dir: null,
-        reason: `Artifact scratch directory "${scratchDir}" must be strictly outside repository checkout "${cwd}"`,
-      };
+  function queueTell(state, callId, id, message, bytes) {
+    const list = state.pendingTells.get(callId) ?? [];
+    list.push({ id, message, bytes });
+    state.pendingTells.set(callId, list);
+    return { ...id, status: 'proposed', injected_bytes: 0 };
+  }
+
+  function settleTells(sessionId, callId, reason = null) {
+    const state = ensureSessionState(sessionId);
+    const pending = state.pendingTells.get(callId) ?? [];
+    state.pendingTells.delete(callId);
+    if (reason && callId === null && pending.length) {
+      state.startSections = {};
+      state.promptPrefixSha256 = sha256Prefixed('{}');
     }
-    const dir = join(scratchDir, 'artifacts', sanitizeFileSegment(sessionId, 'session'));
-    if (!isPathOutsideCheckout(dir, cwd)) {
-      return {
-        ok: false,
-        dir: null,
-        reason: `Session artifact directory "${dir}" resolved inside repository checkout`,
-      };
-    }
-    mkdirSync(dir, { recursive: true });
-    return { ok: true, dir, reason: null };
+    return {
+      messages: pending.map(item => item.message),
+      outcomes: pending.map(({ id, bytes }) => reason
+        ? { ...id, status: 'failed', injected_bytes: 0, failure_reason: reason.slice(0, 1000) }
+        : { ...id, status: 'delivered', injected_bytes: bytes }),
+    };
   }
 
   function createEmptyDeliveryContext(overrides = {}) {
@@ -296,6 +404,7 @@ export function createPiAdapter(options = {}) {
     const actions = Array.isArray(decision?.actions) ? decision.actions : [];
     const sessionState = ensureSessionState(event?.session_id ?? decision?.session_id);
 
+    const { cwd } = sessionState;
     if (event?.model) sessionState.model = event.model;
     if (event?.type === 'start' && typeof event.start?.review_depth === 'number') {
       sessionState.reviewDepth = event.start.review_depth;
@@ -450,7 +559,7 @@ export function createPiAdapter(options = {}) {
         const bytes = Buffer.byteLength(message, 'utf8');
 
         if (event?.type === 'start') {
-          if (sessionState.startFrozen) {
+          if (sessionState.startFrozen || event.turn > 0) {
             outcomes.push({
               ...id,
               status: 'failed',
@@ -459,33 +568,32 @@ export function createPiAdapter(options = {}) {
             });
             continue;
           }
+          const separator = sessionState.startMessages ? '\n\n' : '';
+          const addedBytes = bytes + separator.length;
+          const tokens = Math.ceil(addedBytes / 4);
           const maxBytes = budgets.start.max_bytes;
           const maxMessages = budgets.start.max_messages ?? Infinity;
           if (
-            sessionState.startBytes + bytes > maxBytes ||
+            sessionState.startBytes + addedBytes > maxBytes ||
+            sessionState.startTokens + tokens > (budgets.start.max_tokens ?? Infinity) ||
             sessionState.startMessages + 1 > maxMessages
           ) {
             outcomes.push({
               ...id,
               status: 'failed',
               injected_bytes: 0,
-              failure_reason: `Start prompt budget exceeded (used ${sessionState.startBytes}+${bytes}/${maxBytes} bytes, ${sessionState.startMessages + 1}/${maxMessages} messages)`,
+              failure_reason: `Start prompt budget exceeded (used ${sessionState.startBytes}+${addedBytes}/${maxBytes} bytes, ${sessionState.startMessages + 1}/${maxMessages} messages)`,
             });
             continue;
           }
-          const existing = sessionState.startSections.modulator_start;
-          sessionState.startSections.modulator_start = existing
-            ? `${existing}\n\n${message}`
-            : message;
-          sessionState.startBytes += bytes;
+          sessionState.startSections.modulator_start =
+            (sessionState.startSections.modulator_start ?? '') + separator + message;
+          sessionState.startBytes += addedBytes;
+          sessionState.startTokens += tokens;
           sessionState.startMessages += 1;
           sessionState.promptPrefixSha256 = sha256Prefixed(canonicalJson(sessionState.startSections));
           ctx.systemSections = { ...sessionState.startSections };
-          outcomes.push({
-            ...id,
-            status: 'delivered',
-            injected_bytes: bytes,
-          });
+          outcomes.push(queueTell(sessionState, null, id, message, addedBytes));
           continue;
         }
 
@@ -500,15 +608,7 @@ export function createPiAdapter(options = {}) {
             continue;
           }
           // Attach to allowed tool call's result (preserving prompt cache).
-          const callId = event.call_id;
-          const list = sessionState.pendingCallTells.get(callId) ?? [];
-          list.push(message);
-          sessionState.pendingCallTells.set(callId, list);
-          outcomes.push({
-            ...id,
-            status: 'delivered',
-            injected_bytes: bytes,
-          });
+          outcomes.push(queueTell(sessionState, event.call_id, id, message, bytes));
           continue;
         }
 
@@ -534,7 +634,7 @@ export function createPiAdapter(options = {}) {
 
       // ---------------- CHANGE ----------------
       if (action.action_type === 'change') {
-        if (action.target === 'input' || event?.type === 'tool_call') {
+        if (action.target === 'input' && event?.type === 'tool_call') {
           if (!caps.change_input) {
             outcomes.push({
               ...id,
@@ -589,9 +689,26 @@ export function createPiAdapter(options = {}) {
             transformed = transformDef.apply(
               structuredClone(originalInput),
               action.transform_params,
-              { event, cwd, scratchDir },
+              {
+                event, cwd, scratchDir,
+                ...(action.transform === 'widen_small_read' && event.tool === 'read'
+                  ? { file_lines: smallFileLines(cwd, originalInput.path) }
+                  : {}),
+              },
             );
+            // A descriptor carries the proposed arguments in after. The
+            // built-in registry wrappers return the arguments directly.
+            if (transformed?.target === 'input' && Object.hasOwn(transformed, 'changed')) {
+              if (transformed.rejected_fields?.length) {
+                const reason = 'Input transform rejected unsafe tool arguments';
+                ctx.block = { block: true, reason, ruleIds: [action.rule_id] };
+                outcomes.push({ ...id, status: 'failed', injected_bytes: 0, failure_reason: reason });
+                continue;
+              }
+              transformed = transformed.changed === true ? transformed.after : originalInput;
+            }
           } catch (err) {
+            ctx.block = { block: true, reason: 'Input transform failed', ruleIds: [action.rule_id] };
             outcomes.push({
               ...id,
               status: 'failed',
@@ -602,6 +719,7 @@ export function createPiAdapter(options = {}) {
           }
 
           if (!isPlainObject(transformed)) {
+            ctx.block = { block: true, reason: 'Invalid transformed input', ruleIds: [action.rule_id] };
             outcomes.push({
               ...id,
               status: 'failed',
@@ -611,6 +729,11 @@ export function createPiAdapter(options = {}) {
             continue;
           }
 
+          const afterSha = sha256Prefixed(canonicalJson(transformed));
+          if (beforeSha === afterSha) {
+            outcomes.push({ ...id, status: 'failed', injected_bytes: 0, failure_reason: 'Input unchanged' });
+            continue;
+          }
           // Re-run adapter safety/approval check on the transformed input BEFORE execution.
           const approval = await runApprovalCheck({
             tool: event.tool,
@@ -632,7 +755,6 @@ export function createPiAdapter(options = {}) {
             continue;
           }
 
-          const afterSha = sha256Prefixed(canonicalJson(transformed));
           const summary = summarizeInputDiff(originalInput, transformed);
           inputChanged = true;
           ctx.toolInput = transformed;
@@ -654,7 +776,7 @@ export function createPiAdapter(options = {}) {
           continue;
         }
 
-        if (action.target === 'output' || event?.type === 'tool_result') {
+        if (action.target === 'output' && event?.type === 'tool_result') {
           if (!caps.change_output) {
             outcomes.push({
               ...id,
@@ -688,17 +810,6 @@ export function createPiAdapter(options = {}) {
             continue;
           }
 
-          const scratchCheck = ensureExternalSessionScratchDir(event?.session_id);
-          if (!scratchCheck.ok) {
-            outcomes.push({
-              ...id,
-              status: 'failed',
-              injected_bytes: 0,
-              failure_reason: scratchCheck.reason.slice(0, 1000),
-            });
-            continue;
-          }
-
           const originalText =
             typeof ctx.toolResult?.text === 'string'
               ? ctx.toolResult.text
@@ -707,84 +818,19 @@ export function createPiAdapter(options = {}) {
                 : '';
           const originalIsError = Boolean(ctx.toolResult?.isError ?? event?.is_error);
 
-          let writtenArtifactPath = null;
-          const writeExternalArtifact = (filename, data) => {
-            const safeName = sanitizeFileSegment(filename, 'output.txt');
-            const targetFile = join(scratchCheck.dir, safeName);
-            if (!isPathOutsideCheckout(targetFile, cwd)) {
-              throw new Error(`Refused to write artifact inside repository checkout: ${targetFile}`);
-            }
-            writeFileSync(targetFile, String(data ?? ''), 'utf8');
-            writtenArtifactPath = targetFile;
-            return targetFile;
-          };
-
-          let transformed;
+          let finalText;
+          let storedPath;
           try {
-            transformed = transformDef.apply(
-              {
-                text: originalText,
-                content: ctx.toolResult?.content ?? [{ type: 'text', text: originalText }],
-                isError: originalIsError,
-                exitCode: event?.exit_code ?? null,
-                tool: event?.tool,
-                callId: event?.call_id,
-                outputBytes: event?.output_bytes ?? Buffer.byteLength(originalText, 'utf8'),
-                outputLines: event?.output_lines ?? (originalText ? originalText.split(/\r?\n/).length : 0),
-              },
-              action.transform_params,
-              {
-                event,
-                cwd,
-                scratchDir: scratchCheck.dir,
-                writeExternalArtifact,
-              },
-            );
+            ({ finalText, storedPath } = transformOutput({
+              action, transformDef, cwd, scratchDir, event,
+              originalText, originalIsError, content: ctx.toolResult?.content,
+            }));
           } catch (err) {
             outcomes.push({
               ...id,
               status: 'failed',
               injected_bytes: 0,
-              failure_reason: `Output transform "${action.transform}" threw: ${String(err?.message ?? err)}`.slice(0, 1000),
-            });
-            continue;
-          }
-
-          let finalText = originalText;
-          let storedPath =
-            transformed?.stored_artifact_path ??
-            transformed?.storedArtifactPath ??
-            writtenArtifactPath ??
-            null;
-
-          if (typeof transformed === 'string') {
-            finalText = transformed;
-          } else if (transformed && typeof transformed === 'object') {
-            if (typeof transformed.text === 'string' && transformed.text !== originalText) {
-              finalText = transformed.text;
-            } else if (action.transform === 'store_and_reference' || transformed.stored === true) {
-              if (!storedPath) {
-                storedPath = writeExternalArtifact(`${sanitizeFileSegment(event?.call_id, 'call')}.txt`, originalText);
-              }
-              finalText =
-                typeof transformed.reference_text === 'string'
-                  ? transformed.reference_text
-                  : defaultStoreReferenceText(originalText, storedPath, originalIsError);
-            } else if (action.transform === 'compact_output' || transformed.compacted === true) {
-              const maxLines = action.transform_params?.max_lines ?? 80;
-              finalText = defaultCompactOutput(originalText, originalIsError, maxLines);
-            } else if (typeof transformed.text === 'string') {
-              finalText = transformed.text;
-            }
-          }
-
-          // Fail closed if a custom transform returned an artifact path inside the repo checkout.
-          if (storedPath && !isPathOutsideCheckout(storedPath, cwd)) {
-            outcomes.push({
-              ...id,
-              status: 'failed',
-              injected_bytes: 0,
-              failure_reason: `Output transform attempted to store artifact inside checkout: ${storedPath}`.slice(0, 1000),
+              failure_reason: ('Output transform failed: ' + String(err?.message ?? err)).slice(0, 1000),
             });
             continue;
           }
@@ -793,7 +839,10 @@ export function createPiAdapter(options = {}) {
           // CRITICAL INVARIANT: preserve original isError regardless of transform output.
           ctx.toolResult = {
             text: finalText,
-            content: [{ type: 'text', text: finalText }],
+            content: [
+              { type: 'text', text: finalText },
+              ...(ctx.toolResult?.content ?? []).filter(block => block.type !== 'text'),
+            ],
             isError: originalIsError,
             storedArtifactPath: storedPath,
             transformed: true,
@@ -812,7 +861,10 @@ export function createPiAdapter(options = {}) {
 
       // ---------------- REVIEW ----------------
       if (action.action_type === 'review') {
-        if (!caps.isolated_review) {
+        if (!caps.isolated_review && allowReviewCalls) {
+          if (event?.role === 'build' && event.type === 'finish') {
+            ctx.reviewOutcome = { failure_reason: 'Isolated review is unavailable on this adapter' };
+          }
           outcomes.push({
             ...id,
             status: 'failed',
@@ -840,6 +892,13 @@ export function createPiAdapter(options = {}) {
           continue;
         }
 
+        if (event.type !== 'finish' || event.finish_status !== 'attempt' ||
+            ctx.reviewOutcome || sessionState.activeReviewControllers.size > 0) {
+          const reason = 'Review requires an independent build finish attempt';
+          if (event.type === 'finish') ctx.reviewOutcome ??= { failure_reason: reason };
+          outcomes.push({ ...id, status: 'failed', injected_bytes: 0, failure_reason: reason });
+          continue;
+        }
         const reviewController = new AbortController();
         const onExternalAbort = () => reviewController.abort(ctx.signal?.reason);
         if (ctx.signal) {
@@ -966,11 +1025,19 @@ export function createPiAdapter(options = {}) {
       return ensureSessionState(sessionId).promptPrefixSha256;
     },
 
-    consumePendingCallTells(sessionId, callId) {
+    getCwd() {
+      return defaultCwd;
+    },
+
+    settleTells,
+
+    failPendingTells(sessionId, reason) {
       const state = ensureSessionState(sessionId);
-      const list = state.pendingCallTells.get(callId) ?? [];
-      state.pendingCallTells.delete(callId);
-      return list;
+      return [...state.pendingTells.keys()].flatMap(id => settleTells(sessionId, id, reason).outcomes);
+    },
+
+    consumePendingCallTells(sessionId, callId) {
+      return settleTells(sessionId, callId).messages;
     },
 
     runApprovalCheck,
@@ -996,9 +1063,11 @@ export function createPiAdapter(options = {}) {
       }
     },
 
-    resetSession(sessionId) {
-      if (sessionId) sessions.delete(sessionId);
-      else sessions.clear();
+    resetSession(sessionId, cwd = defaultCwd) {
+      if (sessionId) {
+        sessions.delete(sessionId);
+        ensureSessionState(sessionId).cwd = resolve(cwd);
+      } else sessions.clear();
     },
 
     getLastEffects() {

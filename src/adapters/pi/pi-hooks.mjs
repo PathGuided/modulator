@@ -14,11 +14,34 @@ import {
 import {
   captureObservationsForEvent,
   captureOutputSummary,
-  isGitDiffCommand,
+  sha256Prefixed,
 } from './observations.mjs';
 
 const RE_SESSION_ID = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/;
 const RE_PHASE = /^[a-z0-9][a-z0-9._:-]{0,63}$/;
+
+// A shared prefix must not merge two long provider call IDs.
+function boundedCallId(id) {
+  const value = String(id);
+  return value.length > 128 ? sha256Prefixed(value) : value;
+}
+
+function normalizeUsage(usage) {
+  const result = {};
+  if (!usage) return result;
+  const fields = {
+    input_tokens: usage.input_tokens ?? usage.input,
+    output_tokens: usage.output_tokens ?? usage.output,
+    cache_read_tokens: usage.cache_read_tokens ?? usage.cacheRead,
+    cache_write_tokens: usage.cache_write_tokens ?? usage.cacheWrite,
+    spend_usd: usage.spend_usd ?? usage.cost?.total,
+    elapsed_ms: usage.elapsed_ms,
+  };
+  for (const [key, value] of Object.entries(fields)) {
+    if (Number.isFinite(value) && value >= 0) result[key] = key === 'spend_usd' ? value : Math.floor(value);
+  }
+  return result;
+}
 
 function sanitizeSessionId(raw, fallback = 'pi-session') {
   const cleaned = String(raw ?? '').replace(/[^A-Za-z0-9._:-]/g, '-').replace(/^[^A-Za-z0-9]+/, '');
@@ -95,6 +118,9 @@ function detectOpenObligations(engine, sessionId) {
   if (typeof engine?.hasOpenObligations === 'function') {
     return Boolean(engine.hasOpenObligations(sessionId));
   }
+  if (typeof engine?.getOpenObligations === 'function') {
+    return engine.getOpenObligations(sessionId).length > 0;
+  }
   if (typeof engine?.getRecords !== 'function') return false;
   const records = engine.getRecords();
   const latestByObligation = new Map();
@@ -122,7 +148,7 @@ function detectOpenObligations(engine, sessionId) {
 export function createPiHookController({
   adapter,
   engine,
-  cwd = process.cwd(),
+  cwd = adapter?.getCwd?.() ?? process.cwd(),
   role: initialRole = 'chat',
   mode: initialMode = null,
   taskId = null,
@@ -160,6 +186,11 @@ export function createPiHookController({
   let turnCallIndex = 0;
   let plannedTurnCallCount = 1;
   let pendingTurnTailMessages = [];
+  let pendingUsage = {};
+  let startMetadata = {};
+  let engineMode = null;
+  let cancellationRecorded = false;
+  const nextSessionSeq = new Map();
   const openCalls = new Map();
   const emittedEvents = [];
 
@@ -168,6 +199,7 @@ export function createPiHookController({
   }
 
   function nextSeq() {
+    nextSessionSeq.set(sessionId, seq + 1);
     return seq++;
   }
 
@@ -175,7 +207,18 @@ export function createPiHookController({
     return new Date(clock()).toISOString();
   }
 
+  function addUsage(usage) {
+    for (const [key, value] of Object.entries(normalizeUsage(usage))) {
+      pendingUsage[key] = (pendingUsage[key] ?? 0) + value;
+    }
+  }
+
   function recordAndValidateEvent(event) {
+    // Attach assistant usage to the next engine event exactly once.
+    addUsage(event.usage);
+    if (Object.keys(pendingUsage).length) event.usage = pendingUsage;
+    else delete event.usage;
+    pendingUsage = {};
     const check = validateEvent(event);
     if (!check.ok) {
       throw new Error(`Pi adapter built invalid v2 event (${event?.type}):\n- ${check.errors.join('\n- ')}`);
@@ -192,6 +235,19 @@ export function createPiHookController({
       engine.reportDelivery(outcomes);
     }
     return { decision, outcomes };
+  }
+
+  function settleTells(callId, reason) {
+    const { messages, outcomes } = adapter.settleTells(sessionId, callId, reason);
+    if (outcomes.length) engine.reportDelivery(outcomes);
+    return messages;
+  }
+
+  function abandonPending(reason) {
+    const outcomes = adapter.failPendingTells(sessionId, reason);
+    if (outcomes.length) engine.reportDelivery(outcomes);
+    pendingTurnTailMessages = [];
+    adapter.abortInFlightReviews(sessionId, new Error(reason));
   }
 
   function formatStatusLine() {
@@ -211,7 +267,8 @@ export function createPiHookController({
   // ---------------- Lifecycle Handlers ----------------
 
   async function onSessionStart(event = {}, ctx = {}) {
-    if (ctx.cwd) sessionCwd = ctx.cwd;
+    if (started) abandonPending('Session changed before delivery');
+    sessionCwd = ctx.cwd ?? cwd;
     const rawSessionId =
       event.session_id ??
       ctx.sessionManager?.getSessionId?.() ??
@@ -233,7 +290,9 @@ export function createPiHookController({
     model = formatModelLabel(event.model ?? ctx.model ?? model);
     startedAtMs = clock();
     turn = 0;
-    seq = 0;
+    seq = nextSessionSeq.get(sessionId) ?? 0;
+    pendingUsage = {};
+    cancellationRecorded = false;
     repairRound = 0;
     reviewRound = 0;
     lastDiffReadSha = null;
@@ -241,8 +300,14 @@ export function createPiHookController({
     plannedTurnCallCount = 1;
     pendingTurnTailMessages = [];
     openCalls.clear();
-    adapter.resetSession(sessionId);
+    adapter.resetSession(sessionId, sessionCwd);
     started = true;
+    engineMode = null;
+    startMetadata = {
+      ...(taskId || event.task_id ? { task_id: String(taskId ?? event.task_id).slice(0, 128) } : {}),
+      parent_session_id: parentSessionId ?? event.parent_session_id ?? null,
+      review_depth: event.review_depth ?? reviewDepth,
+    };
 
     const currentMode = adapter.getMode();
     if (currentMode === 'off') {
@@ -250,13 +315,19 @@ export function createPiHookController({
       return { started: true, mode: 'off', event: null, decision: null, outcomes: [] };
     }
 
+    return emitStart(currentMode, ctx, event.facts);
+  }
+
+  // The v2 event contract carries mode only on start. Re-entering a mode
+  // keeps the session ID, sequence, accounting and original review depth.
+  async function emitStart(currentMode, ctx, facts = null) {
     const observations = captureObservationsForEvent({
       cwd: sessionCwd,
       eventType: 'start',
       role,
-      elapsedMs: 0,
+      elapsedMs: elapsedMs(),
       maxElapsedMs,
-      extraFacts: event.facts ?? null,
+      extraFacts: facts,
     });
 
     const startEvent = recordAndValidateEvent({
@@ -264,16 +335,14 @@ export function createPiHookController({
       session_id: sessionId,
       phase,
       role,
-      turn: 0,
+      turn,
       seq: nextSeq(),
       type: 'start',
       model,
       call_id: null,
       start: {
         mode: currentMode,
-        ...(taskId || event.task_id ? { task_id: String(taskId ?? event.task_id).slice(0, 128) } : {}),
-        parent_session_id: parentSessionId ?? event.parent_session_id ?? null,
-        review_depth: event.review_depth ?? reviewDepth,
+        ...startMetadata,
         prompt_prefix_sha256: adapter.getPromptPrefixSha256(sessionId),
       },
       observations,
@@ -282,6 +351,7 @@ export function createPiHookController({
 
     const deliveryCtx = adapter.createDeliveryContext();
     const { decision, outcomes } = await evaluateAndDeliver(startEvent, deliveryCtx);
+    engineMode = currentMode;
     updateUiStatus(ctx);
     return { started: true, mode: currentMode, event: startEvent, decision, outcomes };
   }
@@ -312,7 +382,14 @@ export function createPiHookController({
   async function handleCommand(args = '', ctx = {}) {
     const [verb = 'status'] = String(args).trim().split(/\s+/).filter(Boolean);
     if (verb === 'off' || verb === 'silent' || verb === 'active') {
+      if (verb !== 'active') {
+        abandonPending('Adapter disabled before delivery');
+        if (verb === 'off') openCalls.clear();
+      }
       adapter.setMode(verb);
+      if (started && verb !== 'off' && engineMode !== verb) {
+        await emitStart(verb, ctx);
+      }
       updateUiStatus(ctx);
       ctx?.ui?.notify?.(`modulator: mode set to ${verb}`, 'info');
       return { ok: true, status: formatStatusLine() };
@@ -348,6 +425,7 @@ export function createPiHookController({
   }
 
   async function onBeforeAgentStart(event = {}) {
+    cancellationRecorded = false;
     const currentMode = adapter.getMode();
     // Silent and off modes MUST NEVER mutate prompts or inject messages.
     if (currentMode === 'off' || currentMode === 'silent') {
@@ -363,6 +441,7 @@ export function createPiHookController({
         ...(event.systemPromptOptions.sections ?? {}),
         ...startSections,
       };
+      settleTells(null);
     }
 
     if (pendingTurnTailMessages.length > 0) {
@@ -389,12 +468,46 @@ export function createPiHookController({
         : 1;
   }
 
-  async function onTurnEnd(event = {}) {
-    const content = Array.isArray(event?.message?.content) ? event.message.content : [];
-    const callCount = content.filter((b) => b?.type === 'toolCall').length;
-    if (callCount > 0) {
-      plannedTurnCallCount = callCount;
+  function onMessageEnd({ message } = {}) {
+    if (message?.role !== 'assistant' || adapter.getMode() === 'off') return;
+    // Pi sends the completed assistant message before the tool batch. The
+    // turn_end boundary is too late to annotate calls or budget their cost.
+    addUsage(message.usage);
+    const content = Array.isArray(message.content) ? message.content : [];
+    const count = content.filter(block => block?.type === 'toolCall').length;
+    if (count) plannedTurnCallCount = count;
+  }
+
+  function onTurnEnd() {
+    plannedTurnCallCount = 1;
+  }
+
+  // Pi returns a blocked call as an immediate error and skips tool_result.
+  // Close the event pair for replay without treating it as tool execution.
+  function blockCall(call, reason) {
+    const { call_id, tool, call_index, turn_call_count } = call;
+    settleTells(call_id, 'Tool call blocked before delivery');
+    openCalls.delete(call_id);
+    const denied = recordAndValidateEvent({
+      schema_version: SCHEMA_VERSIONS.EVENT,
+      session_id: call.session_id, phase: call.phase, role: call.role, turn: call.turn,
+      seq: nextSeq(), type: 'tool_result', model: call.model,
+      call_id, tool, call_index, turn_call_count,
+      ...(call.path ? { path: call.path } : {}),
+      ...(call.command ? { command: call.command } : {}),
+      is_error: true, exit_code: null,
+      ...captureOutputSummary(reason),
+      observations: { elapsed_ms: elapsedMs(), facts: { tool_blocked: true } },
+      timestamp: makeTimestamp(),
+    });
+    const decision = engine.evaluate(denied);
+    if (decision.mode === 'active' && decision.actions.length) {
+      engine.reportDelivery(decision.actions.map(({ record_id, rule_id }) => ({
+        record_id, rule_id, status: 'failed', injected_bytes: 0,
+        failure_reason: 'Blocked calls have no executable tool result',
+      })));
     }
+    return { block: true, reason };
   }
 
   async function onToolCall(event = {}) {
@@ -406,7 +519,7 @@ export function createPiHookController({
     }
     if (turn === 0) turn = 1;
 
-    const callId = String(event.toolCallId ?? `call-${seq + 1}`).slice(0, 128);
+    const callId = boundedCallId(event.toolCallId ?? `call-${seq + 1}`);
     const toolName = String(event.toolName ?? 'unknown').slice(0, 128);
     const inputObj = event.input && typeof event.input === 'object' && !Array.isArray(event.input)
       ? event.input
@@ -469,11 +582,7 @@ export function createPiHookController({
     }
 
     if (deliveryCtx.block?.block) {
-      openCalls.delete(callId);
-      return {
-        block: true,
-        reason: deliveryCtx.block.reason,
-      };
+      return blockCall(v2Event, deliveryCtx.block.reason);
     }
 
     if (deliveryCtx.inputRewrite && deliveryCtx.toolInput) {
@@ -496,11 +605,7 @@ export function createPiHookController({
       event: v2Event,
     });
     if (!directApproval.approved) {
-      openCalls.delete(callId);
-      return {
-        block: true,
-        reason: directApproval.reason ?? 'Tool call rejected by adapter safety check',
-      };
+      return blockCall(v2Event, directApproval.reason || 'Tool call rejected by adapter safety check');
     }
 
     return undefined;
@@ -508,14 +613,21 @@ export function createPiHookController({
 
   async function onToolResult(event = {}) {
     const currentMode = adapter.getMode();
-    if (currentMode === 'off') return undefined;
+    if (currentMode === 'off') {
+      if (event.toolCallId) {
+        const id = boundedCallId(event.toolCallId);
+        openCalls.delete(id);
+        settleTells(id, 'Adapter disabled before delivery');
+      }
+      return undefined;
+    }
 
     if (!started) {
       await onSessionStart({}, {});
     }
     if (turn === 0) turn = 1;
 
-    const callId = String(event.toolCallId ?? `call-${seq + 1}`).slice(0, 128);
+    const callId = boundedCallId(event.toolCallId ?? `call-${seq + 1}`);
     const tracked = openCalls.get(callId) ?? null;
     openCalls.delete(callId);
 
@@ -525,11 +637,8 @@ export function createPiHookController({
     const commandVal = extractCommandFromInput(toolName, inputObj) ?? tracked?.command;
     const rawText = extractTextFromContent(event.content);
     const isError = Boolean(event.isError);
-    const exitCode = typeof event.exitCode === 'number'
-      ? event.exitCode
-      : typeof event.details?.exitCode === 'number'
-        ? event.details.exitCode
-        : null;
+    const rawExit = event.exitCode ?? event.details?.exitCode ?? event.structuredContent?.exit_code;
+    const exitCode = Number.isSafeInteger(rawExit) ? rawExit : null;
     const cancelled = Boolean(event.cancelled);
     const timedOut = Boolean(event.timedOut);
     const outputSummary = captureOutputSummary(rawText);
@@ -549,11 +658,13 @@ export function createPiHookController({
       elapsedMs: elapsedMs(),
       maxElapsedMs,
       diffReadSha: lastDiffReadSha,
+      diffOutput: event.details?.truncation?.truncated ? null : rawText,
     });
 
-    if (toolName === 'bash' && !isError && isGitDiffCommand(commandVal) && observations.git?.diff_sha256) {
-      lastDiffReadSha = observations.git.diff_sha256;
-      observations.git.diff_read_sha256 = lastDiffReadSha;
+    if (observations.git) {
+      lastDiffReadSha = observations.git.diff_read_sha256 === observations.git.diff_sha256
+        ? observations.git.diff_sha256 ?? null
+        : null;
     }
 
     const v2Event = recordAndValidateEvent({
@@ -564,6 +675,7 @@ export function createPiHookController({
       turn,
       seq: nextSeq(),
       type: 'tool_result',
+      model,
       call_id: callId,
       tool: toolName,
       ...(pathVal ? { path: pathVal } : {}),
@@ -599,11 +711,11 @@ export function createPiHookController({
 
     // Silent mode: strictly zero mutations to tool result content, isError, or details.
     if (currentMode === 'silent') {
-      adapter.consumePendingCallTells(sessionId, callId);
+      settleTells(callId, 'Adapter disabled before delivery');
       return undefined;
     }
 
-    const pendingCallNotes = adapter.consumePendingCallTells(sessionId, callId);
+    const pendingCallNotes = settleTells(callId);
     const allNotes = [...pendingCallNotes, ...deliveryCtx.appendedToolNotes];
     const wasTransformed = Boolean(deliveryCtx.toolResult?.transformed);
 
@@ -630,6 +742,8 @@ export function createPiHookController({
       content: finalContent,
       isError, // Strictly preserved!
       details: existingDetails,
+      ...(!wasTransformed && event.structuredContent !== undefined
+        ? { structuredContent: event.structuredContent } : {}),
     };
   }
 
@@ -650,34 +764,28 @@ export function createPiHookController({
     if (turn === 0) turn = 1;
 
     const finishKind = event.finish_kind ?? (role === 'chat' ? 'reply' : role === 'review' ? 'review_verdict' : 'completion_tool');
-    const openObligations = detectOpenObligations(engine, sessionId);
+    function recordAccepted(reason) {
+      const accepted = recordAndValidateEvent({
+        schema_version: SCHEMA_VERSIONS.EVENT,
+        session_id: sessionId, phase, role, turn, seq: nextSeq(),
+        type: 'finish', call_id: null, finish_status: 'accepted', finish_kind: finishKind,
+        ...(reason ? { reason } : {}),
+        observations: captureObservationsForEvent({
+          cwd: sessionCwd, eventType: 'finish', role, finishStatus: 'accepted',
+          elapsedMs: elapsedMs(), maxElapsedMs,
+        }),
+        timestamp: makeTimestamp(),
+      });
+      engine.evaluate(accepted);
+      return accepted;
+    }
+
+    const openObligations = role === 'chat' && detectOpenObligations(engine, sessionId);
 
     // Ordinary `chat` replies never trigger `Review` or heavy `build` finish gates
     // unless an open obligation exists.
     if (role === 'chat' && finishKind === 'reply' && !openObligations) {
-      const acceptedEvent = recordAndValidateEvent({
-        schema_version: SCHEMA_VERSIONS.EVENT,
-        session_id: sessionId,
-        phase,
-        role: 'chat',
-        turn,
-        seq: nextSeq(),
-        type: 'finish',
-        call_id: null,
-        finish_status: 'accepted',
-        finish_kind: 'reply',
-        reason: 'Ordinary chat reply completed with no open obligations',
-        observations: captureObservationsForEvent({
-          cwd: sessionCwd,
-          eventType: 'finish',
-          role: 'chat',
-          finishStatus: 'accepted',
-          elapsedMs: elapsedMs(),
-          maxElapsedMs,
-        }),
-        timestamp: makeTimestamp(),
-      });
-      engine.evaluate(acceptedEvent);
+      const acceptedEvent = recordAccepted('Ordinary chat reply completed with no open obligations');
       return { accepted: true, refused: false, chatBypass: true, event: acceptedEvent };
     }
 
@@ -712,11 +820,17 @@ export function createPiHookController({
       timestamp: makeTimestamp(),
     });
 
-    const deliveryCtx = adapter.createDeliveryContext({ signal: event.signal ?? null });
+    const attemptSession = sessionId;
+    const deliveryCtx = adapter.createDeliveryContext({ signal: event.signal ?? ctx.signal ?? null });
     const { decision, outcomes } = await evaluateAndDeliver(attemptEvent, deliveryCtx);
 
-    // Silent mode: NEVER blocks completion or spawns reviews.
+    if (sessionId !== attemptSession) {
+      return { accepted: false, refused: true, reason: 'Session changed during review' };
+    }
+
+    // Silent mode records the same terminal event without blocking completion.
     if (currentMode === 'silent') {
+      recordAccepted();
       return {
         accepted: true,
         refused: false,
@@ -766,30 +880,15 @@ export function createPiHookController({
           ...(!isTerminalVerdict ? { incomplete_reason: `Isolated review ended with verdict "${rr.verdict}"` } : {}),
           observations: {
             elapsed_ms: elapsedMs(),
+            ...(observations.git ? { git: observations.git } : {}),
           },
           timestamp: makeTimestamp(),
         });
-        engine.evaluate(reviewEvent);
+        const verdictCtx = adapter.createDeliveryContext();
+        await evaluateAndDeliver(reviewEvent, verdictCtx);
 
-        if (!reviewOut.needsRepair && rr.verdict === 'pass') {
-          const acceptedEvent = recordAndValidateEvent({
-            schema_version: SCHEMA_VERSIONS.EVENT,
-            session_id: sessionId,
-            phase,
-            role,
-            turn,
-            seq: nextSeq(),
-            type: 'finish',
-            call_id: null,
-            finish_status: 'accepted',
-            finish_kind: finishKind,
-            review_result: rr,
-            observations: {
-              elapsed_ms: elapsedMs(),
-            },
-            timestamp: makeTimestamp(),
-          });
-          engine.evaluate(acceptedEvent);
+        if (!verdictCtx.finishRefusal && !reviewOut.needsRepair && rr.verdict === 'pass') {
+          recordAccepted();
           return {
             accepted: true,
             refused: false,
@@ -800,13 +899,17 @@ export function createPiHookController({
         }
 
         // Return to builder for repair (needs-fix, failed, timeout, cancelled NEVER count as pass).
+        if (rr.verdict === 'cancelled' && (cancellationRecorded || deliveryCtx.signal?.aborted)) {
+          return { accepted: false, refused: true, reviewResult: rr, decision, outcomes };
+        }
         repairRound += 1;
         phase = sanitizePhase(`repair-${repairRound}`);
         updateUiStatus(ctx);
         return {
           accepted: false,
           refused: true,
-          reason: reviewOut.repairPrompt || reviewOut.failure_reason || 'Isolated review did not pass.',
+          reason: [verdictCtx.finishRefusal?.reason, reviewOut.repairPrompt].filter(Boolean).join('\n') ||
+            reviewOut.failure_reason || 'Isolated review did not pass.',
           reviewResult: rr,
           enteredRepairPhase: phase,
           decision,
@@ -816,24 +919,7 @@ export function createPiHookController({
 
       // Explicit user opt-out for extra Review calls: record failed delivery, do not trap finish.
       if (reviewOut.optOut) {
-        const acceptedEvent = recordAndValidateEvent({
-          schema_version: SCHEMA_VERSIONS.EVENT,
-          session_id: sessionId,
-          phase,
-          role,
-          turn,
-          seq: nextSeq(),
-          type: 'finish',
-          call_id: null,
-          finish_status: 'accepted',
-          finish_kind: finishKind,
-          reason: reviewOut.failure_reason,
-          observations: {
-            elapsed_ms: elapsedMs(),
-          },
-          timestamp: makeTimestamp(),
-        });
-        engine.evaluate(acceptedEvent);
+        recordAccepted(reviewOut.failure_reason);
         return {
           accepted: true,
           refused: false,
@@ -861,23 +947,7 @@ export function createPiHookController({
       pendingTurnTailMessages.push(...deliveryCtx.turnTailMessages);
     }
 
-    const acceptedEvent = recordAndValidateEvent({
-      schema_version: SCHEMA_VERSIONS.EVENT,
-      session_id: sessionId,
-      phase,
-      role,
-      turn,
-      seq: nextSeq(),
-      type: 'finish',
-      call_id: null,
-      finish_status: 'accepted',
-      finish_kind: finishKind,
-      observations: {
-        elapsed_ms: elapsedMs(),
-      },
-      timestamp: makeTimestamp(),
-    });
-    engine.evaluate(acceptedEvent);
+    recordAccepted();
     return {
       accepted: true,
       refused: false,
@@ -893,9 +963,19 @@ export function createPiHookController({
     const currentMode = adapter.getMode();
     if (currentMode === 'off') return undefined;
 
+    if (event.outcome === 'aborted' || event.outcome === 'error' || ctx.signal?.aborted) {
+      if (!cancellationRecorded) {
+        await onCancelOrTimeout({
+          kind: ctx.signal?.reason?.name === 'TimeoutError' ? 'timeout' : 'cancelled',
+          reason: event.outcome === 'error' ? 'Agent ended with an error' : 'Agent aborted',
+        });
+      }
+      return undefined;
+    }
     const finishKind = role === 'chat' ? 'reply' : 'stop';
     const result = await onFinishAttempt({ finish_kind: finishKind }, ctx);
-    if (currentMode === 'silent' || result.accepted) return undefined;
+    if (currentMode === 'silent' || adapter.getMode() !== 'active' || cancellationRecorded ||
+        ctx.signal?.aborted || result.accepted) return undefined;
 
     const entries = Array.isArray(event.entries) ? event.entries : [];
     return {
@@ -924,8 +1004,8 @@ export function createPiHookController({
   } = {}) {
     const currentMode = adapter.getMode();
     const finishStatus = kind === 'timeout' ? 'timeout' : 'cancelled';
-    const abortErr = new Error(reason ?? `Session ${finishStatus}`);
-    adapter.abortInFlightReviews(sessionId, abortErr);
+    cancellationRecorded = true;
+    abandonPending(reason || ('Session ' + finishStatus));
 
     if (currentMode === 'off') {
       openCalls.clear();
@@ -935,9 +1015,9 @@ export function createPiHookController({
     const unclosed = [...openCalls.keys()];
     openCalls.clear();
 
-    const missing = [...missingObservations];
+    const missing = missingObservations.filter(Boolean).map(item => String(item).slice(0, 256));
     if (unclosed.length > 0) {
-      missing.push(`unclosed_tool_calls:${unclosed.join(',')}`);
+      for (const id of unclosed) missing.push('unclosed_tool_calls:' + id);
     }
 
     const ev = recordAndValidateEvent({
@@ -975,10 +1055,19 @@ export function createPiHookController({
    */
   function attachToPi(pi) {
     pi.on('session_start', (event, ctx) => onSessionStart(event, ctx));
+    pi.on('session_shutdown', () => {
+      abandonPending('Session ended before delivery');
+      openCalls.clear();
+      started = false;
+    });
     pi.on('model_select', (event, ctx) => onModelSelect(event, ctx));
     pi.on('input', (event, ctx) => onInput(event, ctx));
     pi.on('before_agent_start', (event) => onBeforeAgentStart(event));
     pi.on('turn_start', (event) => onTurnStart(event));
+    pi.on('message_end', onMessageEnd);
+    pi.on('agent_settled', async (event) => {
+      if (event.aborted && !cancellationRecorded) await onCancelOrTimeout({ reason: 'Agent aborted' });
+    });
     pi.on('turn_end', (event) => onTurnEnd(event));
     pi.on('tool_call', (event) => onToolCall(event));
     pi.on('tool_result', (event) => onToolResult(event));
@@ -1009,6 +1098,7 @@ export function createPiHookController({
     onBeforeAgentStart,
     onTurnStart,
     onTurnEnd,
+    onMessageEnd,
     onToolCall,
     onToolResult,
     onFinishAttempt,

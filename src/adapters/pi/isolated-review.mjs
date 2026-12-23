@@ -1,20 +1,23 @@
 // Isolated same-model Review execution for Pi Modulator v2.
 // Materializes a real isolated git worktree (or frozen snapshot) strictly outside
-// the builder's repository checkout so review probes can NEVER mutate builder state.
+// the builder checkout. The runner must confine its tools to the supplied
+// workspace and honor the abort signal. This is not an OS sandbox.
 // Enforces non-recursiveness, review pass caps, parent-task time/spend ceilings,
 // explicit opt-out, cancellation, and guaranteed worktree cleanup.
 
 import { execFileSync } from 'node:child_process';
 import {
   cpSync,
-  existsSync,
   lstatSync,
   mkdirSync,
   mkdtempSync,
+  readdirSync,
+  readlinkSync,
+  realpathSync,
   rmSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { dirname, join, resolve } from 'node:path';
+import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import {
   FINDING_SEVERITY_SET,
   REVIEW_OUTCOME_VERDICT_SET,
@@ -30,7 +33,7 @@ const DEFAULT_GIT_MAX_BUFFER = 8 * 1024 * 1024;
 function runGit(cwd, args, options = {}) {
   return execFileSync('git', args, {
     cwd,
-    encoding: 'utf8',
+    encoding: options.binary ? 'buffer' : 'utf8',
     timeout: options.timeoutMs ?? DEFAULT_GIT_TIMEOUT_MS,
     maxBuffer: options.maxBuffer ?? DEFAULT_GIT_MAX_BUFFER,
     input: options.input,
@@ -59,12 +62,22 @@ export function resolveExternalBaseDir(scratchDir, checkoutDir, label = 'review'
   return candidate;
 }
 
-/**
- * Materialize an isolated workspace matching the builder's current working tree
- * (committed + staged + unstaged + untracked changes) strictly outside `cwd`.
- * Prefers a real `git worktree add --detach` when `cwd` is a git repo with a valid HEAD,
- * falling back to a frozen file snapshot otherwise.
- */
+// Keep relative links local to the copy. Reject dangling links as well as
+// links to the builder or other external files before any probes can run.
+function validateWorkspaceLinks(root, dir = root) {
+  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    const path = join(dir, entry.name);
+    if (entry.isDirectory()) {
+      validateWorkspaceLinks(root, path);
+    } else if (entry.isSymbolicLink()) {
+      const target = readlinkSync(path);
+      if (isAbsolute(target) || isPathOutsideCheckout(realpathSync.native(path), root)) {
+        throw new Error('Review symlink leaves isolated workspace: ' + relative(root, path));
+      }
+    }
+  }
+}
+
 export function createIsolatedWorkspace({
   cwd,
   scratchDir = null,
@@ -72,121 +85,71 @@ export function createIsolatedWorkspace({
   preferWorktree = true,
   timeoutMs = DEFAULT_GIT_TIMEOUT_MS,
 }) {
-  const absCwd = resolve(cwd);
-  const baseDir = resolveExternalBaseDir(scratchDir, absCwd, 'reviews');
-  const workspacePath = mkdtempSync(join(baseDir, `${sanitizeSegment(sessionId)}-`));
-
-  if (!isPathOutsideCheckout(workspacePath, absCwd)) {
-    rmSync(workspacePath, { recursive: true, force: true });
-    throw new Error('Isolated review workspace resolved inside builder checkout');
+  const absCwd = realpathSync.native(cwd);
+  const observation = captureGitObservation(absCwd, { timeoutMs });
+  const git = observation.git;
+  if (!git && observation.missing === 'git_status_failed') {
+    throw new Error('Cannot enumerate builder changes');
   }
-
-  const gitObsRes = captureGitObservation(absCwd, { timeoutMs });
-  const gitObs = gitObsRes.git;
-
-  if (preferWorktree && gitObs?.head_sha) {
-    // git worktree add expects either a non-existent or empty target directory;
-    // remove the empty temp dir created by mkdtempSync and let git create it cleanly.
-    const worktreeDir = join(workspacePath, 'worktree');
-    let worktreeCreated = false;
-    try {
-      runGit(absCwd, ['worktree', 'add', '--detach', '--force', worktreeDir, gitObs.head_sha], {
-        timeoutMs,
-      });
-      worktreeCreated = true;
-
-      // Mirror staged + unstaged tracked modifications onto the detached worktree.
-      const trackedDiff = runGit(absCwd, ['diff', 'HEAD', '--binary'], { timeoutMs });
-      if (trackedDiff.length > 0) {
-        runGit(worktreeDir, ['apply', '--whitespace=nowarn'], {
-          timeoutMs,
-          input: trackedDiff,
-        });
+  const root = git
+    ? runGit(absCwd, ['rev-parse', '--show-toplevel'], { timeoutMs }).replace(/\n$/, '')
+    : absCwd;
+  const baseDir = resolveExternalBaseDir(scratchDir, root, 'reviews');
+  const containerPath = mkdtempSync(join(baseDir, sanitizeSegment(sessionId) + '-'));
+  const cleanup = () => rmSync(containerPath, { recursive: true, force: true });
+  try {
+    const useGit = Boolean(preferWorktree && git?.head_sha);
+    const workspace = join(containerPath, useGit ? 'worktree' : 'snapshot');
+    if (useGit) {
+      // A linked worktree on the builder shares refs, hooks and config. Fetch
+      // just the base commit into a private repository owned by this review.
+      const repo = join(containerPath, 'repo.git');
+      runGit(containerPath, ['init', '--bare', '--template=', repo], { timeoutMs });
+      runGit(repo, ['fetch', '--no-tags', '--depth=1', root, git.head_sha], { timeoutMs });
+      runGit(repo, ['worktree', 'add', '--detach', workspace, git.head_sha], { timeoutMs });
+      const patch = runGit(root, [
+        'diff', '--no-ext-diff', '--no-textconv', '--binary', git.head_sha, '--',
+      ], { timeoutMs, binary: true });
+      if (patch.length) {
+        runGit(workspace, ['apply', '--whitespace=nowarn'], { timeoutMs, input: patch });
       }
 
-      // Mirror untracked files so the reviewer sees newly created source/test files too.
-      for (const relPath of gitObs.untracked_files ?? []) {
-        const src = resolve(absCwd, relPath);
-        const dest = resolve(worktreeDir, relPath);
-        if (!existsSync(src)) continue;
-        if (!isPathOutsideCheckout(dest, absCwd)) continue;
+      for (const path of git.untracked_files) {
+        const src = resolve(root, path);
+        const dest = resolve(workspace, path);
+        const stat = lstatSync(src);
+        if ((!stat.isFile() && !stat.isSymbolicLink()) || !isPathOutsideCheckout(dest, root) ||
+            isPathOutsideCheckout(dirname(dest), workspace)) {
+          throw new Error('Cannot safely mirror untracked path: ' + path);
+        }
         mkdirSync(dirname(dest), { recursive: true });
-        cpSync(src, dest, { recursive: true, dereference: false });
+        cpSync(src, dest, { verbatimSymlinks: true, force: false, errorOnExist: true });
       }
-
-      let cleaned = false;
-      const cleanup = () => {
-        if (cleaned) return;
-        cleaned = true;
-        try {
-          runGit(absCwd, ['worktree', 'remove', '--force', worktreeDir], { timeoutMs });
-        } catch {
-          // Best-effort git cleanup; filesystem removal follows.
-        }
-        try {
-          runGit(absCwd, ['worktree', 'prune'], { timeoutMs });
-        } catch {
-          // Ignore prune failures.
-        }
-        rmSync(workspacePath, { recursive: true, force: true });
-      };
-
-      return {
-        kind: 'git_worktree',
-        workspacePath: worktreeDir,
-        containerPath: workspacePath,
-        headSha: gitObs.head_sha,
-        diffSha256: gitObs.diff_sha256 ?? null,
-        cleanup,
-      };
-    } catch {
-      if (worktreeCreated) {
-        try {
-          runGit(absCwd, ['worktree', 'remove', '--force', worktreeDir], { timeoutMs });
-          runGit(absCwd, ['worktree', 'prune'], { timeoutMs });
-        } catch {
-          // Ignore cleanup errors before snapshot fallback.
-        }
-      }
-      rmSync(worktreeDir, { recursive: true, force: true });
+    } else {
+      cpSync(root, workspace, {
+        recursive: true,
+        verbatimSymlinks: true,
+        filter(src) {
+          if (relative(root, src).split(sep).includes('.git')) return false;
+          const stat = lstatSync(src);
+          return stat.isDirectory() || stat.isFile() || stat.isSymbolicLink();
+        },
+      });
     }
+    validateWorkspaceLinks(workspace);
+    return {
+      kind: useGit ? 'git_worktree' : 'snapshot',
+      workspacePath: join(workspace, relative(root, absCwd)),
+      containerPath,
+      gitDirty: git?.dirty,
+      headSha: git?.head_sha ?? null,
+      diffSha256: git?.diff_sha256 ?? null,
+      cleanup,
+    };
+  } catch (err) {
+    cleanup();
+    throw err;
   }
-
-  // Fallback: frozen filesystem snapshot (excluding .git).
-  const snapshotDir = join(workspacePath, 'snapshot');
-  mkdirSync(snapshotDir, { recursive: true });
-  cpSync(absCwd, snapshotDir, {
-    recursive: true,
-    dereference: false,
-    filter: (src) => {
-      if (src === absCwd) return true;
-      const rel = src.slice(absCwd.length).replace(/^[/\\]+/, '');
-      if (rel === '.git' || rel.startsWith('.git/') || rel.startsWith('.git\\')) return false;
-      try {
-        // Avoid copying broken symlinks or sockets.
-        const st = lstatSync(src);
-        return st.isFile() || st.isDirectory() || st.isSymbolicLink();
-      } catch {
-        return false;
-      }
-    },
-  });
-
-  let cleaned = false;
-  const cleanup = () => {
-    if (cleaned) return;
-    cleaned = true;
-    rmSync(workspacePath, { recursive: true, force: true });
-  };
-
-  return {
-    kind: 'snapshot',
-    workspacePath: snapshotDir,
-    containerPath: workspacePath,
-    headSha: gitObs?.head_sha ?? null,
-    diffSha256: gitObs?.diff_sha256 ?? null,
-    cleanup,
-  };
 }
 
 function normalizeUsage(usage, fallbackElapsedMs) {
@@ -196,6 +159,14 @@ function normalizeUsage(usage, fallbackElapsedMs) {
     };
   }
   const out = {};
+  usage = {
+    input_tokens: usage.input,
+    output_tokens: usage.output,
+    cache_read_tokens: usage.cacheRead,
+    cache_write_tokens: usage.cacheWrite,
+    spend_usd: usage.cost?.total,
+    ...usage,
+  };
   for (const field of ['input_tokens', 'output_tokens', 'cache_read_tokens', 'cache_write_tokens', 'elapsed_ms']) {
     if (Object.hasOwn(usage, field)) {
       const val = usage[field];
@@ -414,6 +385,8 @@ export async function runIsolatedReview({
     };
   }
 
+  const startedAt = clock();
+  const elapsed = () => Math.max(0, Math.floor(clock() - startedAt));
   let workspace;
   try {
     workspace = createIsolatedWorkspace({
@@ -423,6 +396,7 @@ export async function runIsolatedReview({
       preferWorktree,
     });
   } catch (err) {
+    const setupMs = elapsed();
     return {
       ok: false,
       delivered: false,
@@ -433,18 +407,18 @@ export async function runIsolatedReview({
         findings: [],
         summary: 'Isolated review workspace setup failed.',
         error: String(err?.message ?? err).slice(0, 2000),
-        usage: { elapsed_ms: 0 },
+        usage: { elapsed_ms: setupMs },
       },
-      elapsed_ms: 0,
+      elapsed_ms: setupMs,
       spend_usd: 0,
       isolationKind: null,
       workspacePath: null,
     };
   }
 
-  const startedAt = clock();
-  const effectiveTimeoutMs = [remainingBudgetMs, reviewTimeoutMs]
-    .filter((v) => typeof v === 'number' && Number.isFinite(v) && v > 0)
+  const setupMs = elapsed();
+  const effectiveTimeoutMs = [remainingBudgetMs === null ? null : Math.max(0, remainingBudgetMs - setupMs), reviewTimeoutMs]
+    .filter((v) => typeof v === 'number' && Number.isFinite(v) && v >= 0)
     .reduce((acc, v) => (acc === null ? v : Math.min(acc, v)), null);
 
   const controller = new AbortController();
@@ -469,7 +443,6 @@ export async function runIsolatedReview({
         controller.abort(err);
         reject(err);
       }, effectiveTimeoutMs);
-      if (typeof timer.unref === 'function') timer.unref();
     }
   });
 
@@ -487,6 +460,10 @@ export async function runIsolatedReview({
   });
 
   try {
+    if (effectiveTimeoutMs === 0) {
+      timedOut = true;
+      throw new Error('Review time budget exhausted during workspace setup');
+    }
     const runnerPromise = Promise.resolve().then(() =>
       reviewRunner({
         reviewerSessionId,
@@ -512,25 +489,41 @@ export async function runIsolatedReview({
     runnerPromise.catch(() => {});
 
     const rawResult = await Promise.race([runnerPromise, timeoutPromise, abortPromise]);
-    const elapsedMs = Math.max(0, Math.floor(clock() - startedAt));
-    const usage = normalizeUsage(rawResult?.usage, elapsedMs);
+    const elapsedMs = elapsed();
+    const usage = normalizeUsage(rawResult?.usage, elapsedMs - setupMs);
+    usage.elapsed_ms = Math.max(elapsedMs, setupMs + (usage.elapsed_ms ?? 0));
     const spendUsd = typeof usage.spend_usd === 'number' ? usage.spend_usd : 0;
 
-    if (!rawResult || typeof rawResult !== 'object' || !REVIEW_OUTCOME_VERDICT_SET.has(rawResult.verdict)) {
-      const reviewResult = {
-        reviewer_session_id: reviewerSessionId,
-        verdict: 'failed',
-        findings: [],
-        summary: 'Reviewer returned an invalid or missing verdict.',
-        error: 'Invalid review_result from runner',
-        usage,
-      };
+    let failure;
+    let verdict = 'failed';
+    if (effectiveTimeoutMs !== null && usage.elapsed_ms - setupMs > effectiveTimeoutMs) {
+      verdict = 'timeout';
+      failure = 'Review exceeded the time budget';
+    } else if (maxSpendUsd !== null && spentUsd + spendUsd > maxSpendUsd) {
+      failure = 'Review exceeded the parent spend budget';
+    } else if (!REVIEW_OUTCOME_VERDICT_SET.has(rawResult?.verdict) ||
+               (rawResult.verdict === 'pass' && (!Array.isArray(rawResult.findings) || rawResult.error))) {
+      failure = 'Reviewer returned an invalid or missing verdict';
+    }
+    if (!failure && rawResult.verdict === 'pass' && workspace.gitDirty !== undefined) {
+      const current = captureGitObservation(cwd);
+      if (!current.git || current.missing || current.git.head_sha !== (workspace.headSha ?? undefined) ||
+          current.git.dirty !== workspace.gitDirty || (current.git.diff_sha256 ?? null) !== workspace.diffSha256) {
+        failure = 'Builder revision changed or could not be verified during review';
+      }
+    }
+    usage.elapsed_ms = Math.max(usage.elapsed_ms, elapsed());
+    if (remainingBudgetMs !== null && usage.elapsed_ms > remainingBudgetMs) {
+      verdict = 'timeout';
+      failure = 'Review exceeded the parent time budget';
+    }
+    if (failure) {
       return {
         ok: false,
         delivered: false,
-        failure_reason: 'Reviewer returned an invalid or missing verdict',
-        review_result: reviewResult,
-        elapsed_ms: usage.elapsed_ms ?? elapsedMs,
+        failure_reason: failure,
+        review_result: { reviewer_session_id: reviewerSessionId, verdict, findings: [], error: failure, usage },
+        elapsed_ms: usage.elapsed_ms,
         spend_usd: spendUsd,
         isolationKind: workspace.kind,
         workspacePath: workspace.workspacePath,
@@ -546,6 +539,9 @@ export async function runIsolatedReview({
       usage,
     };
 
+    if (reviewResult.verdict === 'pass' && reviewResult.findings.some(f => f.severity === 'blocking')) {
+      reviewResult.verdict = 'needs-fix';
+    }
     const succeeded = reviewResult.verdict === 'pass' || reviewResult.verdict === 'needs-fix';
     return {
       ok: succeeded,
