@@ -1,8 +1,8 @@
 # OpenCode adapter feasibility
 
-**2026-12-23 · Wave 2D recommendation**
+**2026-12-23 · Wave 2D recommendation (updated with live headless probe results)**
 
-Defer shipping an OpenCode adapter until the [runtime probes](#release-decision) verify message delivery, call refusal and session outcomes. The inspected interfaces offer no way to veto a final text reply before settlement. That rules out finish gates and automatic review for now.
+Defer shipping an OpenCode adapter and keep the flat repository layout. Live `$0` headless probes on `opencode 1.18.31` ([opencode-probe-results.md](./opencode-probe-results.md), [scripts/opencode-probes.mjs](../../scripts/opencode-probes.mjs)) verified **Probe 1 (`tell`)** and **Probe 2 (`refuse_call`, including `task` subagent sessions)** in headless `opencode run`, while **Probe 3** proved that standalone plugins receive zero terminal events on `SIGINT`/`SIGTERM` (`cancel_observation` stays `false`) and TUI verification remains open. The inspected interfaces still offer no way to veto a final text reply before settlement, ruling out finish gates and automatic review.
 
 ## Evidence and limits
 
@@ -67,7 +67,7 @@ In the [1.18.31 dispatcher](https://github.com/anomalyco/opencode/blob/v1.18.31/
 
 ## Candidate manifest
 
-Before live verification all seven OpenCode flags remain `false`. This example models **only** the result of passing probes 1 and 2. The budgets and storage settings are proposed adapter settings. A schema-valid example does not certify the integration.
+Headless `opencode run` probes on `1.18.31` ([opencode-probe-results.md](./opencode-probe-results.md)) empirically verified `tell` (Probe 1, via `experimental.chat.system.transform`, `tool.execute.after`, and `experimental.chat.messages.transform` for thrown tool errors) and `refuse_call` (Probe 2, via throwing in `tool.execute.before`, including child `task` subagents). The other five flags — including `cancel_observation` (Probe 3 showed no terminal plugin event on `SIGINT`/`SIGTERM`) — remain strictly `false` under Guarantee 2, and TUI verification is still pending. The budgets and storage settings below remain proposed adapter settings.
 
 ```json
 {
@@ -173,10 +173,10 @@ NODE
 
 **No-go for full parity.** Finish refusal and automatic review need a synchronous way to hold a finish open. Evaluate input and output transforms independently against the checks above.
 
-**Conditional go for a narrow Wave 2D adapter.** Run the following checks against a pinned integration in both the TUI and headless `opencode run`.
+**Defer narrow adapter & keep flat layout (updated after Wave 2D headless probes).** See [opencode-probe-results.md](./opencode-probe-results.md) for the full `$0` local-mock probe output on `opencode 1.18.31`:
 
-1. **Probe 1 — message delivery.** Inspect actual model requests across turns. Verify a stable start prefix and exactly one reminder at the turn tail for each test case. Include a call-triggered message, a successful result and a failed edit. Earlier messages must remain unchanged.
-2. **Probe 2 — call refusal.** Attempt a blocked call with an observable side effect in a disposable project. Verify the effect never happens, the model receives the reason and a permitted follow-up succeeds. Repeat for any supported subagent path.
-3. **Probe 3 — lifecycle observation.** Compare normal completion, user abort and a deadline enforced outside the process. Verify the three distinct outcomes survive process exit. Only then enable `cancel_observation` for the supervised integration. Check that silent observation records outcomes without changing model input, tool results or execution.
+1. **Probe 1 — message delivery: PASS (headless `opencode run`).** Verified stable start prefix and single turn-tail delivery for call-triggered `read`, successful `bash`, and failed `edit` with byte-for-byte immutable earlier messages. Confirmed `tool.execute.after` is skipped on thrown errors; failed-edit delivery relies on `experimental.chat.messages.transform`. TUI untested.
+2. **Probe 2 — call refusal: PASS (headless `opencode run`, parent + `task` subagent).** Verified throwing in `tool.execute.before` prevents observable side effects, delivers the exact refusal reason to the model, and lets permitted follow-up calls succeed across both parent and child subagent sessions. TUI untested.
+3. **Probe 3 — lifecycle observation: Supervised PASS / Standalone plugin FAIL.** Verified byte-for-byte silent non-interference vs `--pure`, and verified an external supervisor can separate normal (`code=0`, `session.idle`), abort (`SIGINT`), and external deadline (`SIGTERM`). However, the standalone plugin receives **no** terminal event on `SIGINT` or `SIGTERM` before exit, so `cancel_observation` remains `false`.
 
-The candidate manifest above illustrates the intermediate state after the first two probes. Require all three before shipping the narrow adapter. Keep the repository flat until that release introduces real OpenCode dependencies. At that point split the core, packs and adapters into npm workspaces in the same repository, retaining the root `pi install` entry point and shared `.modulator/` conventions.
+Do not split into npm workspaces yet. Keep the repository flat, retaining the root `pi install` entry point and shared `.modulator/` conventions, until a narrow adapter clears TUI verification and supervised lifecycle handling and ships real OpenCode dependencies.
