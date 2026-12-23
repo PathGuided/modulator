@@ -38,28 +38,51 @@ function packageImportEntry(pkgDir) {
 
 function findHostPiRoot() {
   const candidates = [];
+  const pushPiDir = (dir) => {
+    if (!dir) return;
+    candidates.push(dir, join(dir, 'node_modules', '@earendil-works', 'pi-coding-agent'));
+  };
   try {
     const cmd = process.platform === 'win32' ? 'where' : 'which';
-    const piBin = execFileSync(cmd, ['pi'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] })
+    const piBins = execFileSync(cmd, ['pi'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] })
       .trim()
-      .split(/\r?\n/)[0];
-    if (piBin) {
-      let dir = dirname(realpathSync(piBin));
+      .split(/\r?\n/)
+      .map((line) => line.trim())
+      .filter(Boolean);
+    for (const piBin of piBins) {
+      let dir;
+      try {
+        dir = dirname(realpathSync(piBin));
+      } catch {
+        dir = dirname(piBin);
+      }
       for (let i = 0; i < 6; i += 1) {
-        candidates.push(dir);
+        pushPiDir(dir);
         const parent = dirname(dir);
         if (parent === dir) break;
         dir = parent;
       }
     }
   } catch {
-    // pi not on PATH; fall back to npm root -g
+    // pi not on PATH; fall back to npm root -g and standard global npm prefixes
   }
   try {
-    const globalRoot = execFileSync('npm', ['root', '-g'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
+    const globalRoot = (
+      process.platform === 'win32'
+        ? execFileSync('npm.cmd', ['root', '-g'], { encoding: 'utf8', shell: true, stdio: ['ignore', 'pipe', 'ignore'] })
+        : execFileSync('npm', ['root', '-g'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] })
+    ).trim();
     if (globalRoot) candidates.push(join(globalRoot, '@earendil-works', 'pi-coding-agent'));
   } catch {
     // npm unavailable
+  }
+  if (process.platform === 'win32') {
+    if (process.env.NPM_CONFIG_PREFIX) {
+      pushPiDir(process.env.NPM_CONFIG_PREFIX);
+    }
+    if (process.env.APPDATA) {
+      pushPiDir(join(process.env.APPDATA, 'npm'));
+    }
   }
   for (const dir of candidates) {
     const pkgPath = join(dir, 'package.json');

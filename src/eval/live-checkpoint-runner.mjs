@@ -2084,12 +2084,23 @@ const piExtension = fileURLToPath(new URL('./pi-checkpoint-extension.mjs', impor
 function launchPi(piPath, model, cwd, env, timeoutMs, secrets) {
   return new Promise(resolveProcess => {
     const group = process.platform !== 'win32';
-    const child = spawn(piPath, [
+    const baseArgs = [
       '--mode', 'json', '--offline', '--no-session', '--no-approve', '--no-tools',
       '--no-extensions', '-e', piExtension, '--no-skills', '--no-mcp',
       '--no-prompt-templates', '--no-themes', '--no-context-files',
       ...(model ? ['--model', model] : []),
-    ], { cwd, env, detached: group, stdio: ['ignore', 'ignore', 'pipe'] });
+    ];
+    const isWinJs = process.platform === 'win32' && /\.(?:mjs|cjs|js)$/i.test(piPath);
+    const isWinCmd = process.platform === 'win32' && /\.(?:cmd|bat)$/i.test(piPath);
+    const spawnCmd = isWinJs ? process.execPath : piPath;
+    const spawnArgs = isWinJs ? [piPath, ...baseArgs] : baseArgs;
+    const child = spawn(spawnCmd, spawnArgs, {
+      cwd,
+      env,
+      detached: group,
+      shell: isWinCmd,
+      stdio: ['ignore', 'ignore', 'pipe'],
+    });
     let stderr = '';
     let error;
     let timedOut = false;

@@ -105,6 +105,7 @@ export function createIsolatedWorkspace({
       // just the base commit into a private repository owned by this review.
       const repo = join(containerPath, 'repo.git');
       runGit(containerPath, ['init', '--bare', '--template=', repo], { timeoutMs });
+      runGit(repo, ['config', 'core.autocrlf', 'false'], { timeoutMs });
       runGit(repo, ['fetch', '--no-tags', '--depth=1', root, git.head_sha], { timeoutMs });
       runGit(repo, ['worktree', 'add', '--detach', workspace, git.head_sha], { timeoutMs });
       const patch = runGit(root, [

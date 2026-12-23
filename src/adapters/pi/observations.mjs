@@ -38,10 +38,10 @@ const RE_ENV_ASSIGN = /^[A-Za-z_][A-Za-z0-9_]*=/;
 const RE_SAFE_TOKEN = /^[a-zA-Z0-9_./:@%+=,-]+$/;
 const RE_TS_ESM_CODE = /\b(?:TS2834|TS2835|ERR_MODULE_NOT_FOUND)\b/;
 const RE_BARE_PACKAGE_ERR =
-  /Cannot find package ['"`]([^./'"`\s][^'"`\s]*)['"`]|Cannot find module ['"`]([^./'"`\s/][^'"`\s]*)['"`]/;
+  /Cannot find package ['"`]([^./'"`\s][^'"`\s]*)['"`]|Cannot find module ['"`](?![A-Za-z]:[\\/]|\\\\|file:\/\/)([^./\\'"`\s][^'"`\s]*)['"`]/;
 const RE_TSC_DIAG_PAREN = /^\s*([^\s:(][^(:\r\n]*)\((\d+),(\d+)\):\s*error\s+(TS2834|TS2835):\s*(.*)$/;
 const RE_TSC_DIAG_COLON = /^\s*([^\s:(][^:\r\n]*):(\d+):(\d+)\s*-\s*error\s+(TS2834|TS2835):\s*(.*)$/;
-const RE_NODE_MODULE_NOT_FOUND = /Cannot find module ['"]([^'"]+)['"] imported from (\/.+)$/;
+const RE_NODE_MODULE_NOT_FOUND = /Cannot find module ['"]([^'"]+)['"] imported from ((?:\/|[A-Za-z]:[\\/]|\\\\).+)$/;
 const RE_RELATIVE_QUOTED = /['"`](\.\.?\/[^'"`\s]+)['"`]/;
 const RE_TS_NON_CHECK_FLAG =
   /^(?:--help|-h|--version|-v|--showConfig|--listFilesOnly|--transpileOnly|--noCheck|--init|--dry|--clean)(?:=.*)?$/i;
@@ -206,7 +206,7 @@ export function captureDirectoryListing(cwd, targetPath, options = {}) {
     MAX_SCHEMA_DIR_ENTRIES,
   );
   const absCwd = resolve(cwd);
-  const realCwd = existsSync(absCwd) ? realpathSync(absCwd) : absCwd;
+  const realCwd = existsSync(absCwd) ? realpathSync.native(absCwd) : absCwd;
   const resolved = resolveInsideCheckout(realCwd, targetPath || '.');
   if (!resolved.ok) {
     return { listing: null, missing: `dir_listing_${resolved.reason}` };
@@ -1740,7 +1740,7 @@ function captureNodeEsmErrorObservation(root, command, outputExcerpt, effectiveC
       const importerInside = resolveInsideCheckout(root, importerRaw);
       if (!missingInside.ok || !importerInside.ok) continue;
 
-      let relSpec = posix.relative(posix.dirname(importerRaw), missingRaw);
+      let relSpec = posix.relative(posix.dirname(importerInside.relPath), missingInside.relPath);
       if (!relSpec.startsWith('.')) relSpec = `./${relSpec}`;
       if (!/^\.\.?\//.test(relSpec)) continue;
 

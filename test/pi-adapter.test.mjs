@@ -59,6 +59,7 @@ function makeTempGitRepo() {
   }
 
   execFileSync('git', ['init', '-q', '-b', 'main'], { cwd: repoDir });
+  execFileSync('git', ['config', 'core.autocrlf', 'false'], { cwd: repoDir });
   execFileSync('git', ['config', 'user.email', 'test@example.invalid'], { cwd: repoDir });
   execFileSync('git', ['config', 'user.name', 'Test'], { cwd: repoDir });
   execFileSync('git', ['add', '.'], { cwd: repoDir });
@@ -1626,7 +1627,7 @@ test('agent_before_settle enforces finish refusal in active mode, stays zero-mut
 test('Review copies keep links and Git metadata local and clean up rejected workspaces', (t) => {
   const { repoDir, scratchDir, cleanup } = makeTempGitRepo();
   t.after(cleanup);
-  const name = 'notes -> café.txt';
+  const name = process.platform === 'win32' ? 'notes - café.txt' : 'notes -> café.txt';
   writeFileSync(join(repoDir, name), 'first');
   const first = captureGitObservation(repoDir).git;
   assert.deepEqual(first.untracked_files, [name]);
@@ -2068,6 +2069,7 @@ function makeTempTsEsmGitRepo(extraFiles = {}) {
   }
 
   execFileSync('git', ['init', '-q', '-b', 'main'], { cwd: repoDir });
+  execFileSync('git', ['config', 'core.autocrlf', 'false'], { cwd: repoDir });
   execFileSync('git', ['config', 'user.email', 'test@example.invalid'], { cwd: repoDir });
   execFileSync('git', ['config', 'user.name', 'Test'], { cwd: repoDir });
   execFileSync('git', ['add', '.'], { cwd: repoDir });

@@ -1063,6 +1063,18 @@ export function buildArmPiInvocation({
   return { args, env, model: effectiveModel };
 }
 
+function resolveSpawnInvocation(bin, args) {
+  if (process.platform === 'win32') {
+    if (/\.(?:mjs|cjs|js)$/i.test(bin)) {
+      return { command: process.execPath, args: [bin, ...args], shell: false };
+    }
+    if (/\.(?:cmd|bat)$/i.test(bin)) {
+      return { command: bin, args, shell: true };
+    }
+  }
+  return { command: bin, args, shell: false };
+}
+
 function runPi({
   pi,
   cwd,
@@ -1089,11 +1101,18 @@ function runPi({
   const group = process.platform !== 'win32';
   const started = performance.now();
   const fd = openSync(outFile, 'w');
-  const execBin = sandboxProfile ? sandboxExecBin : pi;
-  const execArgs = sandboxProfile ? ['-p', sandboxProfile, pi, ...args] : args;
+  const spawnSpec = sandboxProfile
+    ? { command: sandboxExecBin, args: ['-p', sandboxProfile, pi, ...args], shell: false }
+    : resolveSpawnInvocation(pi, args);
   let child;
   try {
-    child = spawn(execBin, execArgs, { cwd, env: childEnv, detached: group, stdio: ['ignore', fd, 'pipe'] });
+    child = spawn(spawnSpec.command, spawnSpec.args, {
+      cwd,
+      env: childEnv,
+      detached: group,
+      shell: spawnSpec.shell,
+      stdio: ['ignore', fd, 'pipe'],
+    });
   } finally {
     closeSync(fd);
   }
@@ -1113,6 +1132,8 @@ function runPi({
         } catch {
           // The group may already have exited.
         }
+      } else if (child.pid) {
+        spawnSync('taskkill', ['/pid', String(child.pid), '/T', '/F'], { stdio: 'ignore' });
       }
       child.kill('SIGKILL');
     }
@@ -2055,6 +2076,14 @@ export function stageIsolatedSpec({ specRaw, tasksDir, workDir, outDir = null })
 function removeStagedSpec(dir) {
   if (process.platform !== 'win32' && lstatSync(dir, { throwIfNoEntry: false })?.isDirectory()) {
     chmodSync(dir, 0o700);
+  }
+  const specFile = join(dir, 'spec.md');
+  if (lstatSync(specFile, { throwIfNoEntry: false })?.isFile()) {
+    try {
+      chmodSync(specFile, 0o600);
+    } catch {
+      // Best-effort writable bit restoration before removal.
+    }
   }
   rmSync(dir, { recursive: true, force: true });
 }

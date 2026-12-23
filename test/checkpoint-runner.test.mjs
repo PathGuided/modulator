@@ -292,9 +292,10 @@ function makeFakePiShim(
   const shimPath = join(dir, filename);
   const script = `#!/usr/bin/env node
 import { appendFileSync } from 'node:fs';
+import { pathToFileURL } from 'node:url';
 
 const argv = process.argv.slice(2);
-const { default: extension } = await import(argv[argv.indexOf('-e') + 1]);
+const { default: extension } = await import(pathToFileURL(argv[argv.indexOf('-e') + 1]).href);
 let start;
 extension({ on(name, handler) { if (name === 'session_start') start = handler; } });
 const modelIdx = argv.indexOf('--model');

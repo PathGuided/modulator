@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { chmodSync, existsSync, mkdtempSync, mkdirSync, readFileSync, rmSync, symlinkSync, unlinkSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdtempSync, mkdirSync, readdirSync, readFileSync, rmSync, symlinkSync, unlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
@@ -2122,8 +2122,10 @@ test('ab.mjs v2: blind-export strips arm labels/flags with zero leakage and blin
   ];
   const walkFiles = (dir) => {
     const out = [];
-    for (const entry of execFileSync('find', [dir, '-type', 'f'], { encoding: 'utf8' }).trim().split('\n')) {
-      if (entry) out.push(entry);
+    for (const entry of readdirSync(dir, { withFileTypes: true })) {
+      const full = join(dir, entry.name);
+      if (entry.isDirectory()) out.push(...walkFiles(full));
+      else if (entry.isFile()) out.push(full);
     }
     return out;
   };

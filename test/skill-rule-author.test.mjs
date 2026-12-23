@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { loadHostPi } from '../demo/run-demo.mjs';
@@ -152,7 +152,7 @@ test('screening and paired examples parse with real runner options and cost limi
   assert.equal(abCommands.length, 2, 'SKILL.md should document both ab.mjs run and analyze examples');
   const [run, analyze] = abCommands.map(args => parseAbArgs(args));
   assert.deepEqual(run.positionals, ['run']);
-  assert.equal(run.values['candidate-pack'], join(work, '.modulator/pack.json'));
+  assert.equal(resolve(run.values['candidate-pack']), join(work, '.modulator/pack.json'));
   assert.equal(run.values['candidate-digest'], vars.CANDIDATE_DIGEST);
   assert.equal(run.values.arms, 'rule-disabled,rule-enabled');
   assert.equal(run.values['disable-rule'], vars.RULE_ID);

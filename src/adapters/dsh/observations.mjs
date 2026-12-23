@@ -272,7 +272,7 @@ export function captureDirectoryListing(cwd, targetPath, options = {}) {
     MAX_SCHEMA_DIR_ENTRIES,
   );
   const absCwd = resolve(cwd);
-  const realCwd = existsSync(absCwd) ? realpathSync(absCwd) : absCwd;
+  const realCwd = existsSync(absCwd) ? realpathSync.native(absCwd) : absCwd;
   const resolved = resolveInsideCheckout(realCwd, targetPath || '.');
   if (!resolved.ok) {
     return { listing: null, missing: `dir_listing_${resolved.reason}` };
