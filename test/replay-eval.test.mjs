@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { describe, it } from 'node:test';
 import {
   computePackDigest,
+  createStubAdapterCapabilities,
   createStubEngine,
   createStubRegistry,
   RESPONSE_STATUSES,
@@ -11,6 +12,7 @@ import {
   validateEvent,
   validateRecord,
 } from '../src/contracts/index.mjs';
+import { createEngine } from '../src/core/index.mjs';
 import {
   extractAbReportData,
   importPg17Report,
@@ -582,6 +584,124 @@ describe('PG17 & Pi JSONL Trace Importer (src/replay/pg17-importer.mjs)', () => 
     assert.ok(replayed.records.some((r) => r.opportunity.rule_id === 'edit-mismatch'));
     assert.ok(replayed.records.some((r) => r.opportunity.rule_id === 'offload-large-output'));
     assert.equal(replayed.trace.unclosed_tool_calls[0].call_id, 'c-hanging');
+  });
+
+  it('does not double-count per-turn and terminal finish usage and aligns trace.replayable across trace and records', () => {
+    const universalPack = loadJsonFixture('pack.universal.valid.json');
+    const registry = createStubRegistry();
+    const capabilities = createStubAdapterCapabilities();
+
+    // 1. PG17 importer: 1 completed turn + 1 trailing unclosed turn (like vanilla exit 143)
+    const pg17Run = importPg17Run({
+      arm: 'vanilla',
+      label: 'vanilla-usage-check',
+      runId: 'usage-1',
+      model: 'deepseek/deepseek-flash',
+      turns: 1,
+      piExitCode: 143,
+      timedOut: true,
+      wallMs: 60000,
+      inputTokens: 150,
+      outputTokens: 30,
+      cacheReadTokens: 900,
+      cacheWriteTokens: 0,
+      costUsd: 0.003,
+      timeline: {
+        turns: [
+          {
+            turn: 1,
+            toolCalls: [{ id: 'c1', name: 'read', argsPreview: 'a.c', resultPreview: 'ok', isError: false }],
+            usage: { input: 100, output: 20, cacheRead: 600, cacheWrite: 0, costUsd: 0.002 },
+          },
+          {
+            turn: 2,
+            toolCalls: [{ id: 'c2', name: 'bash', argsPreview: 'make check', resultPreview: '', isError: false }],
+            usage: { input: 50, output: 10, cacheRead: 300, cacheWrite: 0, costUsd: 0.001 },
+          },
+        ],
+      },
+    });
+    const pg17Replay = replayTrace({
+      events: pg17Run.events,
+      engine: createEngine({ packs: [universalPack], registry, capabilities, mode: 'replay' }),
+    });
+    const pg17Score = computeScorecard(pg17Replay.records);
+    assert.equal(pg17Score.overall.cost.total.spend_usd, 0.003);
+    assert.equal(pg17Score.overall.cost.total.input_tokens, 150);
+    assert.equal(pg17Score.overall.cost.total.output_tokens, 30);
+    assert.equal(pg17Score.overall.cost.total.cache_read_tokens, 900);
+    assert.equal(pg17Score.overall.cost.total.elapsed_ms, 60000);
+    // trace.replayable and record.trace.replayable agree (false because missing_observations is present)
+    assert.equal(pg17Replay.trace.replayable, false);
+    assert.equal(pg17Replay.trace.sessions[pg17Run.session_id].replayable, false);
+    assert.ok(pg17Replay.records.every((r) => r.trace.replayable === false));
+
+    // 2. Pi JSONL importer: 1 closed tool turn + 1 final text reply turn -> exact sum, no doubling
+    const piImported = importPiJsonl([
+      message({
+        role: 'assistant',
+        model: 'deepseek/deepseek-flash',
+        stopReason: 'toolUse',
+        content: [{ type: 'toolCall', id: 'p1', name: 'read', arguments: { path: 'a.c' } }],
+        usage: { input: 200, output: 40, cacheRead: 800, cacheWrite: 0, cost: { total: 0.004 } },
+      }),
+      message({ role: 'toolResult', toolCallId: 'p1', toolName: 'read', isError: false, content: [{ type: 'text', text: 'ok' }] }),
+      { type: 'turn_end' },
+      message({
+        role: 'assistant',
+        model: 'deepseek/deepseek-flash',
+        stopReason: 'stop',
+        content: [{ type: 'text', text: 'Done.' }],
+        usage: { input: 100, output: 10, cacheRead: 900, cacheWrite: 0, cost: { total: 0.001 } },
+      }),
+      { type: 'turn_end' },
+    ], { sessionId: 'pi-usage-check' });
+    const piReplay = replayTrace({
+      events: piImported.events,
+      engine: createEngine({ packs: [universalPack], registry, capabilities, mode: 'replay' }),
+    });
+    const piScore = computeScorecard(piReplay.records);
+    assert.equal(piScore.overall.cost.total.spend_usd, 0.005);
+    assert.equal(piScore.overall.cost.total.input_tokens, 300);
+    assert.equal(piScore.overall.cost.total.output_tokens, 50);
+    assert.equal(piScore.overall.cost.total.cache_read_tokens, 1700);
+    assert.equal(piReplay.trace.replayable, false);
+    assert.ok(piReplay.records.every((r) => r.trace.replayable === false));
+
+    // 3. Complete non-redacted trace with timeout only (no missing_observations) stays replayable=true everywhere
+    const completeTimeoutEvents = [
+      {
+        schema_version: SCHEMA_VERSIONS.EVENT,
+        session_id: 'sess-replayable-timeout',
+        phase: 'build-1',
+        role: 'build',
+        turn: 0,
+        seq: 0,
+        type: 'start',
+        model: 'deepseek/deepseek-v3.2',
+        call_id: null,
+        observations: { facts: { facts: 'Node v22' } },
+      },
+      {
+        schema_version: SCHEMA_VERSIONS.EVENT,
+        session_id: 'sess-replayable-timeout',
+        phase: 'build-1',
+        role: 'build',
+        turn: 1,
+        seq: 1,
+        type: 'finish',
+        finish_status: 'timeout',
+        finish_kind: 'stop',
+      },
+    ];
+    const cleanReplay = replayTrace({
+      events: completeTimeoutEvents,
+      engine: createEngine({ packs: [universalPack], registry, capabilities, mode: 'replay' }),
+    });
+    assert.equal(cleanReplay.trace.incomplete, true);
+    assert.equal(cleanReplay.trace.replayable, true);
+    assert.equal(cleanReplay.trace.sessions['sess-replayable-timeout'].replayable, true);
+    assert.ok(cleanReplay.records.every((r) => r.trace.replayable === true));
   });
 });
 

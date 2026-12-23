@@ -21,6 +21,7 @@ import {
   ENGINE_VERSION,
   Engine,
   createEngine,
+  mergeTraceIncompleteReasons,
 } from '../src/core/index.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -2094,5 +2095,19 @@ describe('Off mode, non-interfering per-rule silent observer, delivery callbacks
     assert.equal(JSON.stringify(replay1.decisions), JSON.stringify(replay2.decisions));
     assert.equal(JSON.stringify(replay1.records), JSON.stringify(replay2.records));
     assert.ok(replay1.records.every((r) => r.mode === 'replay' && r.delivery.injected_bytes === 0));
+  });
+
+  it('marks trace.replayable=false when merging missing_observations or redacted incomplete reasons', () => {
+    const missingTrace = { incomplete: false, redacted: false, replayable: true };
+    mergeTraceIncompleteReasons(missingTrace, ['missing_observations']);
+    assert.equal(missingTrace.incomplete, true);
+    assert.equal(missingTrace.redacted, false);
+    assert.equal(missingTrace.replayable, false);
+
+    const redactedTrace = { incomplete: false, redacted: false, replayable: true };
+    mergeTraceIncompleteReasons(redactedTrace, ['redacted']);
+    assert.equal(redactedTrace.incomplete, true);
+    assert.equal(redactedTrace.redacted, true);
+    assert.equal(redactedTrace.replayable, false);
   });
 });

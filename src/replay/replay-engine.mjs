@@ -216,7 +216,7 @@ function analyzeEventStream(events) {
       incomplete: reasons.length > 0,
       incomplete_reasons: reasons,
       redacted: sess.redacted,
-      replayable: !sess.redacted,
+      replayable: !sess.redacted && !reasons.includes('missing_observations'),
     };
   }
 
@@ -229,7 +229,7 @@ function analyzeEventStream(events) {
       incomplete: sortedGlobalReasons.length > 0,
       incomplete_reasons: sortedGlobalReasons,
       redacted: globalRedacted,
-      replayable: !globalRedacted,
+      replayable: !globalRedacted && !sortedGlobalReasons.includes('missing_observations'),
       replay_gaps: replayGaps,
       unclosed_tool_calls: unclosedToolCalls,
       sessions: sessionSummaries,
@@ -276,7 +276,8 @@ function normalizeReplayRecord(record, streamAnalysis) {
   const redacted = Boolean(next.trace?.redacted || evFlags?.redacted || sessSummary?.redacted);
   const sortedReasons = sortIncompleteReasons(mergedReasons);
   const incomplete = sortedReasons.length > 0;
-  const replayable = !redacted && next.trace?.replayable !== false;
+  const replayable =
+    !redacted && !sortedReasons.includes('missing_observations') && next.trace?.replayable !== false;
 
   next.trace = {
     incomplete,

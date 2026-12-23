@@ -403,7 +403,10 @@ export function mergeTraceIncompleteReasons(trace, reasons) {
   if (merged.length > 0) {
     trace.incomplete = true;
     trace.incomplete_reasons = merged;
-    if (merged.includes('missing_observations')) {
+    if (merged.includes('redacted')) {
+      trace.redacted = true;
+    }
+    if (merged.includes('missing_observations') || merged.includes('redacted')) {
       trace.replayable = false;
     }
   }

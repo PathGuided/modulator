@@ -30,6 +30,36 @@ const PI_JSONL_MISSING_OBS = Object.freeze([
   'test_runs',
 ]);
 
+const USAGE_COUNTER_KEYS = Object.freeze([
+  'input_tokens',
+  'output_tokens',
+  'cache_read_tokens',
+  'cache_write_tokens',
+  'spend_usd',
+]);
+
+function makeUsageAccumulator() {
+  return {
+    seen: false,
+    values: {
+      input_tokens: null,
+      output_tokens: null,
+      cache_read_tokens: null,
+      cache_write_tokens: null,
+      spend_usd: null,
+    },
+  };
+}
+
+function addUsageDelta(acc, delta) {
+  if (!delta || typeof delta !== 'object') return;
+  for (const key of USAGE_COUNTER_KEYS) {
+    const previous = acc.seen ? acc.values[key] : 0;
+    acc.values[key] = previous == null || delta[key] == null ? null : previous + delta[key];
+  }
+  acc.seen = true;
+}
+
 function sanitizeSessionId(raw, fallback = 'imported-session') {
   const cleaned = String(raw ?? '')
     .trim()
@@ -187,6 +217,8 @@ export function importPg17Run(run, options = {}) {
   let repairCount = 0;
   let truncatedCount = 0;
   let unclosedCount = 0;
+  let emittedAnyTurnUsage = false;
+  const unemittedTurnUsage = makeUsageAccumulator();
 
   // Turn 0 start event
   events.push({
@@ -223,6 +255,16 @@ export function importPg17Run(run, options = {}) {
 
     let nextRole = null;
     const turnCallCount = Math.max(1, calls.length);
+    const rawTurnUsage = t.usage
+      ? {
+          input_tokens: toNonNegativeInt(t.usage.input),
+          output_tokens: toNonNegativeInt(t.usage.output),
+          cache_read_tokens: toNonNegativeInt(t.usage.cacheRead),
+          cache_write_tokens: toNonNegativeInt(t.usage.cacheWrite),
+          spend_usd: toNonNegativeNumber(t.usage.costUsd),
+        }
+      : null;
+    let turnUsageEmitted = false;
 
     for (let callIdx = 0; callIdx < calls.length; callIdx += 1) {
       const c = calls[callIdx];
@@ -279,15 +321,11 @@ export function importPg17Run(run, options = {}) {
       ];
 
       const isLastCallInTurn = callIdx === calls.length - 1;
-      const turnUsage = isLastCallInTurn && t.usage
-        ? {
-            input_tokens: toNonNegativeInt(t.usage.input),
-            output_tokens: toNonNegativeInt(t.usage.output),
-            cache_read_tokens: toNonNegativeInt(t.usage.cacheRead),
-            cache_write_tokens: toNonNegativeInt(t.usage.cacheWrite),
-            spend_usd: toNonNegativeNumber(t.usage.costUsd),
-          }
-        : undefined;
+      const turnUsage = isLastCallInTurn && rawTurnUsage ? rawTurnUsage : undefined;
+      if (turnUsage) {
+        turnUsageEmitted = true;
+        emittedAnyTurnUsage = true;
+      }
 
       const resultEvent = {
         schema_version: SCHEMA_VERSIONS.EVENT,
@@ -347,6 +385,10 @@ export function importPg17Run(run, options = {}) {
       }
     }
 
+    if (rawTurnUsage && !turnUsageEmitted) {
+      addUsageDelta(unemittedTurnUsage, rawTurnUsage);
+    }
+
     if (nextRole && i + 1 < completedTurns) {
       role = nextRole;
       if (role === 'review') {
@@ -383,6 +425,29 @@ export function importPg17Run(run, options = {}) {
     warnings.push(terminalIncompleteReason);
   }
 
+  // Avoid double-counting: per-turn usage deltas are already attached to each completed turn's
+  // last tool_result. On terminal finish, emit only unemitted turn usage (e.g. a trailing unclosed
+  // turn or zero-call turn) plus elapsed_ms, or fall back to run-level totals when no turn usage
+  // was emitted at all.
+  let terminalUsage;
+  if (!emittedAnyTurnUsage) {
+    terminalUsage = {
+      input_tokens: toNonNegativeInt(run.inputTokens),
+      output_tokens: toNonNegativeInt(run.outputTokens),
+      cache_read_tokens: toNonNegativeInt(run.cacheReadTokens),
+      cache_write_tokens: toNonNegativeInt(run.cacheWriteTokens),
+      elapsed_ms: elapsedMs,
+      spend_usd: toNonNegativeNumber(run.costUsd),
+    };
+  } else if (unemittedTurnUsage.seen) {
+    terminalUsage = {
+      ...unemittedTurnUsage.values,
+      ...(elapsedMs !== null ? { elapsed_ms: elapsedMs } : {}),
+    };
+  } else if (elapsedMs !== null) {
+    terminalUsage = { elapsed_ms: elapsedMs };
+  }
+
   events.push({
     schema_version: SCHEMA_VERSIONS.EVENT,
     session_id: sessionId,
@@ -400,14 +465,7 @@ export function importPg17Run(run, options = {}) {
       ...(elapsedMs !== null ? { elapsed_ms: elapsedMs } : {}),
       missing_observations: [...PG17_REPORT_MISSING_OBS],
     },
-    usage: {
-      input_tokens: toNonNegativeInt(run.inputTokens),
-      output_tokens: toNonNegativeInt(run.outputTokens),
-      cache_read_tokens: toNonNegativeInt(run.cacheReadTokens),
-      cache_write_tokens: toNonNegativeInt(run.cacheWriteTokens),
-      elapsed_ms: elapsedMs,
-      spend_usd: toNonNegativeNumber(run.costUsd),
-    },
+    ...(terminalUsage ? { usage: terminalUsage } : {}),
     ...(terminalIncompleteReason ? { incomplete_reason: terminalIncompleteReason } : {}),
   });
 
@@ -546,14 +604,15 @@ export function importPiJsonl(jsonlOrEvents, options = {}) {
   let currentTurnCallCount = 1;
   let currentTurnCallIdx = 0;
   let currentTurnUsage = null;
-  const totalUsage = {
-    input_tokens: null,
-    output_tokens: null,
-    cache_read_tokens: null,
-    cache_write_tokens: null,
-    spend_usd: null,
-  };
-  let sawAssistant = false;
+  const totalUsageAcc = makeUsageAccumulator();
+  const unemittedUsageAcc = makeUsageAccumulator();
+
+  function flushPendingTurnUsage() {
+    if (currentTurnUsage) {
+      addUsageDelta(unemittedUsageAcc, currentTurnUsage);
+      currentTurnUsage = null;
+    }
+  }
 
   function elapsedFrom(item) {
     const ms = parseTimestampMs(item?.timestamp ?? item?.message?.timestamp);
@@ -596,10 +655,10 @@ export function importPiJsonl(jsonlOrEvents, options = {}) {
 
   for (const item of rawItems) {
     if (item.type === 'turn_end') {
+      flushPendingTurnUsage();
       turn += 1;
       currentTurnCallCount = 1;
       currentTurnCallIdx = 0;
-      currentTurnUsage = null;
       continue;
     }
 
@@ -609,6 +668,7 @@ export function importPiJsonl(jsonlOrEvents, options = {}) {
     const tsIso = toRfc3339(item.timestamp ?? msg.timestamp);
 
     if (msg.role === 'assistant') {
+      flushPendingTurnUsage();
       // A final turn_end does not establish that the next phase ever ran.
       if (pendingRoleTransition && turn > lastActivityTurn) {
         role = pendingRoleTransition;
@@ -626,11 +686,7 @@ export function importPiJsonl(jsonlOrEvents, options = {}) {
         ...(relMs !== undefined ? { elapsed_ms: relMs } : {}),
         spend_usd: toNonNegativeNumber(u.cost?.total),
       };
-      for (const key of Object.keys(totalUsage)) {
-        const previous = sawAssistant ? totalUsage[key] : 0;
-        totalUsage[key] = previous == null || usageObj[key] == null ? null : previous + usageObj[key];
-      }
-      sawAssistant = true;
+      addUsageDelta(totalUsageAcc, usageObj);
       currentTurnUsage = usageObj;
 
       const content = Array.isArray(msg.content) ? msg.content : [];
@@ -716,6 +772,11 @@ export function importPiJsonl(jsonlOrEvents, options = {}) {
 
       const exitCode = Number.isSafeInteger(msg.details?.exitCode) ? msg.details.exitCode : null;
 
+      const attachedTurnUsage = currentTurnUsage && pendingCalls.size === 0 ? currentTurnUsage : undefined;
+      if (attachedTurnUsage) {
+        currentTurnUsage = null;
+      }
+
       events.push({
         schema_version: SCHEMA_VERSIONS.EVENT,
         session_id: sessionId,
@@ -741,7 +802,7 @@ export function importPiJsonl(jsonlOrEvents, options = {}) {
           ...(relMs !== undefined ? { elapsed_ms: relMs } : {}),
           missing_observations: missingObs,
         },
-        ...(currentTurnUsage && pendingCalls.size === 0 ? { usage: currentTurnUsage } : {}),
+        ...(attachedTurnUsage ? { usage: attachedTurnUsage } : {}),
         ...(tsIso ? { timestamp: tsIso } : {}),
         ...(bounded.truncated ? { incomplete_reason: 'Tool output exceeded 65536 char excerpt limit and was truncated' } : {}),
       });
@@ -798,6 +859,9 @@ export function importPiJsonl(jsonlOrEvents, options = {}) {
     }
   }
 
+  flushPendingTurnUsage();
+
+  const totalUsage = { ...totalUsageAcc.values };
   const unclosedCount = pendingCalls.size;
   const elapsedMs = options.wallMs != null ? toNonNegativeInt(options.wallMs) : lastElapsedMs;
   const isTimeout = Boolean(options.timedOut) || options.exitCode === 143 || options.exitCode === 137;
@@ -836,6 +900,11 @@ export function importPiJsonl(jsonlOrEvents, options = {}) {
     const last = events.at(-1);
     last.incomplete_reason = [last.incomplete_reason, ...incompleteNotes].filter(Boolean).join('; ').slice(0, 500);
   } else {
+    const terminalUsage = unemittedUsageAcc.seen
+      ? { ...unemittedUsageAcc.values, elapsed_ms: elapsedMs }
+      : elapsedMs !== null
+        ? { elapsed_ms: elapsedMs }
+        : undefined;
     events.push({
       schema_version: SCHEMA_VERSIONS.EVENT,
       session_id: sessionId,
@@ -853,10 +922,7 @@ export function importPiJsonl(jsonlOrEvents, options = {}) {
         ...(elapsedMs !== null ? { elapsed_ms: elapsedMs } : {}),
         missing_observations: [...PI_JSONL_MISSING_OBS],
       },
-      usage: {
-        ...totalUsage,
-        elapsed_ms: elapsedMs,
-      },
+      ...(terminalUsage ? { usage: terminalUsage } : {}),
       ...(incompleteNotes.length > 0 ? { incomplete_reason: incompleteNotes.join('; ').slice(0, 500) } : {}),
     });
   }
