@@ -1,0 +1,254 @@
+# DeepSeek Harness (`dsh`) adapter feasibility
+
+**2026-12-23 · Source review of `@deepseek-ai/dsh@0.3.0-rc.4`**
+
+**Defer the adapter.** Cordis exposes hooks worth testing for `tell`, `change_output`, `refuse_call` and `refuse_finish`. This review used source and local contract checks only. Keep all seven flags off until live `dsh` probes verify the corresponding behavior.
+
+This release explicitly excludes input rewriting. The review and cancellation APIs also leave the adapter responsible for isolating uncommitted edits, accounting for child work and distinguishing an external deadline from other interruptions.
+
+## Evidence and limits
+
+- [The npm package](https://www.npmjs.com/package/%40deepseek-ai/dsh?activeTab=versions) was published on 2026-12-17 under MIT. `npm view @deepseek-ai/dsh@0.3.0-rc.4 --json` lists the `dsh` executable, Node `^24.22.3 || >=26.13.1` and `@deepseek-ai/cordis` `~4.2.1`.
+- The upstream tag [`dsh-v0.3.0-rc.4`](https://github.com/deepseek-ai/deepseek-harness/tree/dsh-v0.3.0-rc.4) points to [`22a53e17f6b4c38096bfa655da76c46f2f9887b3`](https://github.com/deepseek-ai/deepseek-harness/commit/22a53e17f6b4c38096bfa655da76c46f2f9887b3). Its [README](https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.3.0-rc.4/README.md#L11-L15) warns of breaking changes during developer preview.
+- The [local checks](#reproduce-the-comparison) exercise the [v2 manifest](../../schema/adapter-capabilities.schema.json) and [activation validators](../../src/contracts/validators.mjs). They use no live harness or model.
+
+### Cordis hooks and services
+
+The [CLI](https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.3.0-rc.4/apps/cli/src/args.ts#L101-L109) loads a profile with `dsh --profile <name>`. Use `dsh plugin --profile <name> add <pkg>` to install a dependency and `--patch <path>` to apply a configuration overlay. A native Cordis plugin could use the following APIs directly.
+
+1. [`ctx.systemPrompt.section(section)`](https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.3.0-rc.4/packages/core/system-prompt/src/index.ts#L550-L568) and the [`system-prompt/assemble` waterfall](https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.3.0-rc.4/packages/core/system-prompt/src/index.ts#L42)
+2. Serial [`agent/created`](https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.3.0-rc.4/packages/core/agent/src/runtime-types.ts#L291) and the [`agent/pre-step` waterfall](https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.3.0-rc.4/packages/core/agent/src/runtime-types.ts#L351)
+3. [`tools/pre-execute`](https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.3.0-rc.4/packages/core/tools/src/events.ts#L8-L18) with [`allow`, `deny`, `cancel` or `ask`](https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.3.0-rc.4/packages/core/tools/src/contracts.ts#L481-L485)
+4. [`ctx.tools.guard(guard)`](https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.3.0-rc.4/packages/core/tools/src/index.ts#L578-L599) for a denial after [policy and approval](https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.3.0-rc.4/packages/core/tools/src/pipeline.ts#L312-L344)
+5. [`tools/execute`](https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.3.0-rc.4/packages/core/tools/src/events.ts#L20-L29) wraps dispatch and may change only `exec.signal` on the call.
+6. [`tools/post-execute`](https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.3.0-rc.4/packages/core/tools/src/events.ts#L31-L41) returns a [`PostToolDecision`](https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.3.0-rc.4/packages/core/tools/src/contracts.ts#L492-L495). An `accept` can replace either `content` or `value`. Both `accept` and `block` can supply `additionalContexts`.
+7. [`tools/result`](https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.3.0-rc.4/packages/core/tools/src/events.ts#L42-L49) for observing the frozen final result
+8. Serial [`agent/turn-stopping`](https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.3.0-rc.4/packages/core/agent/src/runtime-types.ts#L401-L418) before settlement, with `agent.steer(...)` for continuation
+9. [`ctx.subagents.startActivation(spec)`](https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.3.0-rc.4/packages/subagent/subagent/src/types.ts#L36-L74) with the [`spawn` provider](https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.3.0-rc.4/packages/subagent/subagent-spawn-in-process/src/index.ts#L28-L43) and [`ctx.tools.restrict(filter)`](https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.3.0-rc.4/packages/core/tools/src/index.ts#L262-L296) for inherited tools
+10. Durable [`turn/end` reasons](https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.3.0-rc.4/packages/core/session/src/types.ts#L189-L237)
+
+## Capability assessment
+
+[Guarantee 2](./README.md#how-activation-fails-closed) rejects the entire activation if any enabled rule needs an unsupported capability. The [candidate manifest](#candidate-manifest) models what could activate if the first four [probes](#required-live-probes) pass.
+
+### `tell` — Messages at start, tool call, and tool result
+
+**Start.** Register a static section with `ctx.systemPrompt.section()`. [Prompt admission](https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.3.0-rc.4/packages/core/system-prompt/src/admission.ts#L87-L118) skips writes when the assembled sections are unchanged and no rebuild or change in completeness is pending. One static section cannot guarantee a stable system prefix across requests.
+
+**Calls and results.** [Approval and guards](https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.3.0-rc.4/packages/core/tools/src/pipeline.ts#L312-L346) can still deny a call after a pre-execute listener sees it. Denials, successes and [tool-body errors](https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.3.0-rc.4/packages/core/tools/src/pipeline.ts#L394-L419) can all reach `tools/post-execute`. Correlate by `exec.token` and confirm the call passed policy at `tools/execute` before attaching an allowed-call reminder. Source rejections, non-JSON inputs and some wrapper exceptions [bypass post-execute](https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.3.0-rc.4/packages/core/tools/src/pipeline.ts#L471-L497).
+
+For a result reminder, [delegate to downstream listeners](https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.3.0-rc.4/packages/guard/repeat-tool-reminder/src/index.ts#L227-L236) and preserve their decision when adding `additionalContexts`. The [agent loop](https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.3.0-rc.4/packages/core/agent-loop/src/agent.ts#L572-L584) queues those messages for the next step.
+
+**Nested calls.** In programmatic tool calling (PTC), [`run_code` forwards nested contexts](https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.3.0-rc.4/packages/core/tool-registry-ptc/src/ptc.ts#L658-L688) to its outer result [in submission order](https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.3.0-rc.4/packages/core/tool-registry-ptc/tests/ptc.spec.ts#L1406-L1409). An [outer block](https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.3.0-rc.4/packages/core/tools/src/pipeline.ts#L611-L635) drops deferred contexts and retains only those it supplies. Probe 1 must detect dropped or duplicate reminders before enabling `tell`.
+
+### `change_input` — Transform proposed tool arguments
+
+In the logged agent loop, [the batch scheduler](https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.3.0-rc.4/packages/core/tools/src/batch.ts#L154-L159) records [`tool/call` with the original arguments](https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.3.0-rc.4/packages/core/tools/src/batch.ts#L243-L250) before preparation. The [pipeline](https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.3.0-rc.4/packages/core/tools/src/pipeline.ts#L208-L217) snapshots and freezes those arguments before `tools/pre-execute`. [`PreToolDecision`](https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.3.0-rc.4/packages/core/tools/src/contracts.ts#L472-L485) explicitly excludes rewriting, and [`tools/execute`](https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.3.0-rc.4/packages/core/tools/src/events.ts#L20-L29) permits changing only the signal on the call. The experimental [command-hook bridge](https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.3.0-rc.4/packages/experimental/hooks-claude-code/src/index.ts#L184-L186) warns and ignores `updatedInput`.
+
+Keep `change_input` off even in the candidate. A supported transform would have to run before logging and approval so direct and transformed calls undergo the same checks.
+
+### `change_output` — Transform tool results outside the checkout
+
+For native calls, [`tools/post-execute`](https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.3.0-rc.4/packages/core/tools/src/pipeline.ts#L637-L659) can replace `content` while retaining `isError`, `error` and `meta`. The [tool finalizer](https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.3.0-rc.4/packages/core/tools/src/pipeline.ts#L509-L531) can still change the content. Check the actual request for both the error details and the reference. For [PTC sub-calls](https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.3.0-rc.4/packages/core/tool-registry-ptc/src/ptc.ts#L589-L609), replacing text leaves the typed value available to the program. A smaller dispatch log alone cannot establish a change to the outer model request.
+
+The built-in [spill policy](https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.3.0-rc.4/packages/spill/spill-policy/src/index.ts#L134-L156) awaits downstream listeners, skips `read` and handles text-only PTC sub-calls separately in the log. [LocalSpillStore](https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.3.0-rc.4/packages/spill/spill-local/src/index.ts#L31-L89) defaults to a private temporary directory but accepts a configured root. Neither permissions nor a temporary directory guarantee placement outside the checkout. Probe 3 must verify the resolved destination, retrieval and a single transformation per target before enabling `change_output`.
+
+### `refuse_call` — Block a proposed tool call before execution
+
+[`tools/pre-execute`](https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.3.0-rc.4/packages/core/tools/src/pipeline.ts#L312-L344) can deny a call with a reason. For a rule that must veto dispatch regardless of listener order, [`ctx.tools.guard()`](https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.3.0-rc.4/packages/core/tools/src/index.ts#L578-L599) runs after policy and any approval. A denial skips the tool body and produces an error. A [nested PTC denial](https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.3.0-rc.4/packages/core/tool-registry-ptc/src/ptc.ts#L589-L596) reaches the program as a failure it can handle. Probe 2 must show that the reason also reaches the model.
+
+### `refuse_finish` — Block a finish attempt and return a continuation reason
+
+The [agent loop](https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.3.0-rc.4/packages/core/agent-loop/src/agent.ts#L375-L383) awaits [`agent/turn-stopping`](https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.3.0-rc.4/packages/core/agent/src/runtime-types.ts#L401-L418) when the turn would end with an empty next-step inbox. Calling `agent.steer(...)` queues a message and lets the loop continue. The [Stop hook](https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.3.0-rc.4/packages/experimental/hooks-claude-code/src/index.ts#L281-L291) uses this mechanism and leaves retry limits to the caller.
+
+Combine unresolved obligations into one message and enforce both `max_finish_refusals_per_session` and `max_refusals_per_unresolved_state`. Map the session to a Pi Modulator role before applying build rules. [A token limit persists across later steps](https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.3.0-rc.4/packages/core/agent-loop/src/agent.ts#L355-L360), so Probe 4 must check that a continuation after `max-tokens` cannot turn a truncated result into an accepted finish.
+
+### `isolated_review` — Same-model review on a frozen snapshot without mutating the builder checkout
+
+The experimental [auto-review plugin](https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.3.0-rc.4/packages/experimental/auto-review/src/index.ts#L1-L7) authorizes tool calls. For a finish-time diff review, a listener could hold settlement open and use [`spawn`](https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.3.0-rc.4/packages/subagent/subagent-spawn-in-process/src/index.ts#L28-L43) to start a child with a fresh conversation. The [start options](https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.3.0-rc.4/packages/subagent/subagent/src/types.ts#L152-L199) allow a directory, model overrides and a depth limit. Keep `isolated_review` off until a separate probe verifies all of the following.
+
+- **Snapshot.** [`WorktreeService.create()`](https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.3.0-rc.4/packages/experimental/worktree/src/index.ts#L164-L181) checks out a commit and changes the caller’s directory. The reviewer needs a frozen, read-only copy of staged, unstaged and untracked changes. Verify the builder’s files and working directory stay unchanged.
+- **Access.** [`ctx.tools.restrict()`](https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.3.0-rc.4/packages/core/tools/src/index.ts#L262-L301) filters inherited tools. The child’s own registrations and inclusions remain visible, and the filter cannot name `run_code`. Verify the effective tools, including nested calls, cannot modify the builder checkout or snapshot. Confirm the reviewer uses the builder’s provider and model.
+- **Cancellation.** The [activation signal](https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.3.0-rc.4/packages/subagent/subagent/src/types.ts#L36-L74) covers startup until publication. On parent abort or deadline after publication, call and await `activation.dispose()`. Verify the child stops and a partial review cannot count as success.
+- **Accounting.** [`SubagentResult`](https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.3.0-rc.4/packages/subagent/subagent/src/types.ts#L232-L259) lacks aggregate usage, cost and elapsed time. Measure elapsed time and charge child work and retries to the parent. [Message usage is optional](https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.3.0-rc.4/packages/core/agent-loop/src/agent.ts#L556-L565), so missing usage must remain unknown.
+
+### `cancel_observation` — Distinguish cancellation and timeout from accepted finish
+
+[`TurnEndReasonMap`](https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.3.0-rc.4/packages/core/session/src/types.ts#L188-L233) distinguishes `completed`, `aborted`, `blocked`, `error`, `max-tokens`, `interrupted` and `forked`. A live abort can identify a user, parent, hook or disposal. The [timeout policy](https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.3.0-rc.4/packages/guard/timeout-policy/src/index.ts#L25-L62) reports a tool-level `TOOL_TIMEOUT`. Neither API identifies a session deadline.
+
+A hard kill can prevent `turn/end` from being written. On resume, `interrupted` identifies an unfinished turn without establishing the cause. A native timeout reason could help cooperative shutdown. For hard deadlines a supervisor must independently record which run it stopped and why. Keep `cancel_observation` off for the standalone plugin. Credit Probe 5 only to the integration that records the outcome.
+
+## Comparing Pi v2, OpenCode and `dsh`
+
+Pi shows the [target fixture](../../test/fixtures/adapter-capabilities.valid.json). [OpenCode 1.18.31 headless probes](./opencode-probe-results.md) verified `tell` via experimental hooks and `refuse_call` for parent and `task` sessions. Its TUI remains unverified. The two `dsh` columns separate the current conservative baseline from a hypothetical result after probes 1–4.
+
+| Flag | Pi v2 target | OpenCode headless | `dsh` baseline | `dsh` candidate | Relevant `dsh` behavior |
+| --- | --- | --- | --- | --- | --- |
+| `tell` | `true` | `true` | `false` | `true` | `systemPrompt.section()` + `tools/post-execute` (`additionalContexts` / `content`), including `isError: true` |
+| `change_input` | `true` | `false` | `false` | `false` | Arguments are already logged and frozen before `tools/pre-execute` |
+| `change_output` | `true` | `false` | `false` | `true` | `tools/post-execute` `{ kind: 'accept', content }` (must coordinate with `dsh-spill-policy` & `finalizeContent`) |
+| `refuse_call` | `true` | `true` | `false` | `true` | `tools/pre-execute` `{ kind: 'deny' }` and monotonic `ctx.tools.guard()` |
+| `refuse_finish` | `true` | `false` | `false` | `true` | Awaited serial `agent/turn-stopping` + `agent.steer(...)` (needs retry cap, role mapping, `max-tokens` guard) |
+| `isolated_review` | `true` | `false` | `false` | `false` | Fresh child context leaves snapshot isolation, cancellation and usage accounting to the adapter |
+| `cancel_observation` | `true` | `false` | `false` | `false` | Durable `aborted`/`interrupted`, but no native turn/session `timeout` cause in `TurnEndReasonMap` |
+| **Fixture definitions passing individually** | **10 / 10** | **5 / 10** | **0 / 10** | **8 / 10** | Both `dsh` scenarios activate zero rules with the unmodified fixtures |
+
+## Candidate manifest
+
+This hypothetical manifest enables four flags for the comparison. The storage policy and budgets are proposals. Schema validation establishes only that the example meets the contract’s format.
+
+```json
+{
+  "schema_version": "pathguided-modulator-adapter-capabilities/v2",
+  "adapter_id": "dsh-spike",
+  "adapter_version": "0.1.0",
+  "display_name": "DeepSeek Harness (dsh 0.3.0-rc.4) candidate after probes 1-4",
+  "capabilities": {
+    "tell": true,
+    "change_input": false,
+    "change_output": true,
+    "refuse_call": true,
+    "refuse_finish": true,
+    "isolated_review": false,
+    "cancel_observation": false
+  },
+  "storage": {
+    "artifact_dir_outside_checkout": true,
+    "local_records_default": true
+  },
+  "budgets": {
+    "start": { "max_bytes": 4096, "max_tokens": 1000, "max_messages": 4, "stable_prefix": true },
+    "mid_session": { "max_messages_per_turn": 2, "max_bytes_per_turn": 2048, "default_cooldown_turns": 5, "append_at_turn_tail": true },
+    "retries": {
+      "max_tool_refusals_per_session": 5,
+      "max_finish_refusals_per_session": 3,
+      "max_refusals_per_unresolved_state": 1,
+      "max_review_passes_per_session": 0,
+      "max_review_depth": 0
+    },
+    "parent_task_limits": { "max_elapsed_ms": null, "max_spend_usd": null, "charge_reviews_and_retries": true }
+  },
+  "conflict_resolution": {
+    "action_precedence": ["refuse", "change", "review", "tell"],
+    "combine_finish_refusals": true,
+    "finish_refusals_before_review": true,
+    "max_changes_per_target": 1,
+    "pack_precedence": ["team", "stack", "universal"],
+    "tie_breaker": "stable_rule_id",
+    "message_cap_exempts_refusal": true,
+    "message_cap_exempts_obligation_arming": true,
+    "fail_closed_on_missing_capability": true
+  }
+}
+```
+
+## Fixture results
+
+The [universal](../../test/fixtures/pack.universal.valid.json), [stack](../../test/fixtures/pack.stack.valid.json) and [team](../../test/fixtures/pack.team.valid.json) test fixtures contain ten definitions for nine IDs. The stack overrides `batch-calls` and the team disables it. Eight enabled rules remain for combined validation.
+
+- With all flags off, **0 of 10** definitions pass individually. Combined validation rejects eight rules with ten `UNSUPPORTED_CAPABILITY` issues. The typecheck and migration rules each lack both `tell` and `refuse_finish`.
+- With the candidate, **8 of 10** definitions pass individually. Combined validation rejects `widen-narrow-read` and `fresh-self-review`. Both scenarios return `ok: false` and `activeRules: []`. The `active` rows below are diagnostics from `explain`.
+
+| Layer | Rule | Trigger and action | Required flags | Individual check (candidate) | `explain` (candidate) |
+| --- | --- | --- | --- | --- | --- |
+| Universal | `environment-facts` | Start message | `tell` | Pass | `active` |
+| Universal | `edit-mismatch` | Edit recovery message | `tell` | Pass | `active` |
+| Universal | `batch-calls` | Tool result reminder | `tell` | Pass | `overridden` |
+| Universal | `block-root-traversal` | Refuse a tool call | `refuse_call` | Pass | `active` |
+| Universal | `offload-large-output` | Store a result and return a reference | `change_output` | Pass | `active` |
+| Universal | `widen-narrow-read` | Change read arguments | `change_input` | Missing `change_input` | `rejected` (`UNSUPPORTED_CAPABILITY`) |
+| Universal | `fresh-self-review` | Review at finish | `isolated_review` | Missing `isolated_review` | `rejected` (`UNSUPPORTED_CAPABILITY`) |
+| Stack | `batch-calls` | Replace the universal reminder | `tell` | Pass | `disabled` |
+| Stack | `ts-typecheck-after-edit` | Remind after edits and refuse finish if ignored | `tell`, `refuse_finish` | Pass | `active` |
+| Team | `migration-needs-rollback` | Remind after edits and refuse finish if ignored | `tell`, `refuse_finish` | Pass | `active` |
+
+Explicitly disabling both rejected IDs in the fixture comparison leaves six active rules and removes read widening and isolated review. The example passes `disabledRules` in memory. If editing the team fixture instead, retain its existing `batch-calls` disablement, recalculate its digest and approve the updated pack. See [choosing a compatible subset](./README.md#choosing-a-compatible-subset).
+
+**Shipped rules.** The [bundled universal pack](../../packs/universal/pack.json) contains 19 definitions. It omits `widen-narrow-read`. Only `fresh-self-review` fails the candidate’s individual capability check. The missing `change_input` flag still blocks any pack that requires input transforms.
+
+### Reproduce the comparison
+
+Run from the repository root with Node.js 22.19 or later. The script uses the stub registry and approves only the committed team fixture digest for this in-memory check. It checks both `dsh` scenarios and exits with an error on a mismatch.
+
+```sh
+node --input-type=module <<'NODE'
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import {
+  checkRuleCapabilities, createStubRegistry,
+  validateAdapterCapabilities, validateRulePacksForActivation
+} from './src/contracts/index.mjs'
+
+const readJSON = path => JSON.parse(readFileSync(path, 'utf8'))
+const doc = readFileSync('docs/adapters/dsh-spike.md', 'utf8')
+const candidate = JSON.parse(doc.match(/^`{3}json\n([\s\S]*?)^`{3}$/m)[1])
+const baseline = {
+  ...candidate,
+  capabilities: Object.fromEntries(Object.keys(candidate.capabilities).map(k => [k, false]))
+}
+const packs = ['universal', 'stack', 'team'].map(layer =>
+  readJSON(`test/fixtures/pack.${layer}.valid.json`)
+)
+const rules = packs.flatMap(pack => pack.rules)
+assert.equal(rules.length, 10)
+const activate = (capabilities, disabledRules = []) =>
+  validateRulePacksForActivation(packs, {
+    registry: createStubRegistry(), capabilities, disabledRules,
+    approvedTeamDigests: [packs[2].digest]
+  })
+
+const incompatible = ['fresh-self-review', 'widen-narrow-read']
+const enabled = [
+  'block-root-traversal', 'edit-mismatch', 'environment-facts', 'fresh-self-review',
+  'migration-needs-rollback', 'offload-large-output', 'ts-typecheck-after-edit', 'widen-narrow-read'
+]
+for (const [name, manifest, expectedPasses, expectedIssues, expectedIDs] of [
+  ['baseline', baseline, 0, 10, enabled],
+  ['candidate', candidate, 8, 2, incompatible]
+]) {
+  const validation = validateAdapterCapabilities(manifest)
+  assert.ok(validation.ok, validation.errors.join('\n'))
+  const passes = rules.filter(rule => checkRuleCapabilities(rule, manifest).ok)
+  assert.equal(passes.length, expectedPasses)
+  const result = activate(manifest)
+  assert.equal(result.ok, false)
+  assert.deepEqual(result.activeRules, [])
+  assert.equal(result.issues.length, expectedIssues)
+  assert.ok(result.issues.every(issue => issue.code === 'UNSUPPORTED_CAPABILITY'))
+  const rejected = [...new Set(result.issues.map(issue => issue.rule_id))].sort()
+  assert.deepEqual(rejected, expectedIDs)
+  console.log(name, { individual: passes.length, rejected, active: result.activeRules.length })
+  console.table(result.explain, ['pack_layer', 'rule_id', 'status'])
+}
+
+const subset = activate(candidate, incompatible)
+assert.ok(subset.ok, subset.errors.join('\n'))
+assert.equal(subset.activeRules.length, 6)
+const bundled = readJSON('packs/universal/pack.json').rules
+assert.equal(bundled.length, 19)
+const unsupported = bundled.filter(rule => !checkRuleCapabilities(rule, candidate).ok)
+assert.deepEqual(unsupported.map(rule => rule.id), ['fresh-self-review'])
+console.log('Active in fixture subset', subset.activeRules.map(entry => entry.rule.id))
+console.log('Unsupported in bundled pack', unsupported.map(rule => rule.id))
+NODE
+```
+
+## Recommendation and promotion criteria
+
+Defer implementation while the APIs are in preview and the runtime guarantees remain untested. Keep Pi as the shipping adapter and continue evaluating [OpenCode](./opencode-spike.md#release-decision) first. Follow the [repository layout guidance](./README.md#repository-layout) until a second adapter qualifies for release and brings its own dependencies.
+
+### What full parity would require
+
+- Add an upstream input transform before logging and approval. Record the original and final digests and verify identical approval and guard behavior for direct and transformed calls.
+- Provide an isolated snapshot, child cancellation and parent usage accounting through the adapter or upstream APIs. Verify them separately before enabling `isolated_review`.
+- Supply reliable cancellation and deadline evidence, including supervisor records for hard kills. A stable role tag would also simplify the mapping of finish rules to sessions.
+
+### Required live probes
+
+For a narrower adapter, run all five probes against a pinned version in each supported mode, including headless, SDK and interactive sessions. Record results separately by mode. Passing the first four would justify evaluating the candidate with compatible packs. Release also requires the lifecycle and silent-mode checks.
+
+1. **Message delivery (`tell`).** Compare the system prefix across turns. Check that an allowed call, a successful result and a failed edit each produce one reminder at the next request’s tail without changing earlier history. Denied calls must never receive an allowed-call reminder. Exercise nested calls with both accepted and blocked outer results. Any missing required reminder keeps the flag off.
+2. **Call refusal (`refuse_call`).** Block a write and allow a control write in native, nested PTC and child sessions. Verify only the control write occurs and the model sees the refusal reason, including when a program catches a nested failure.
+3. **Output changes (`change_output`).** Inspect the final model request after native and PTC execution. Check that error status and details survive, that the reference retrieves the original output and that built-in spilling and finalization cause no second rewrite. Point the spill root inside the checkout and verify no artifact lands there.
+4. **Finish refusal (`refuse_finish`).** Veto a natural final reply with one combined reason. Check retry limits, the `max-tokens` outcome and the distinction between chat and build sessions.
+5. **Lifecycle (`cancel_observation`) and silent mode.** After exit, check the recorded outcomes for normal completion, user or parent cancellation, a cooperative deadline and a hard kill at the deadline. Withhold the final event and confirm that only a supervisor record can identify the hard deadline. Missing evidence must never count as success. In silent mode, compare prompts, tool inputs, results and finish behavior with a run without the plugin.
