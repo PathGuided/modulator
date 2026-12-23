@@ -67,7 +67,7 @@ HELP_INSTALLED="$(cd "$PROJECT_DIR" && pi --offline --help 2>&1)"
 check_flags "$HELP_INSTALLED"
 pass "installed cleanly, listed by pi list, and registered CLI flags globally in isolated agentDir"
 
-step "3. Non-interactive load check: extension + all 3 skills load with 0 errors"
+step "3. Non-interactive load check for the extension and bundled skills"
 (cd "$REPO_DIR" && node --input-type=module -e '
 import { loadHostPi } from "./demo/run-demo.mjs";
 
@@ -96,7 +96,7 @@ if (skillErrors.length > 0) {
   process.exit(1);
 }
 const loadedSkills = new Set(skillResult.skills.map(s => s.name));
-const expectedSkills = ["modulator-spec", "modulator-build", "modulator-review"];
+const expectedSkills = ["modulator-spec", "modulator-build", "modulator-review", "modulator-rule"];
 for (const name of expectedSkills) {
   if (!loadedSkills.has(name)) {
     console.error(`Missing expected skill ${name}. Loaded:`, [...loadedSkills]);
@@ -118,7 +118,7 @@ if (!ext.commands.has("modulator")) {
 }
 console.log(`Loaded extension (${ext.tools.size} tools, ${ext.flags.size} flags, /modulator) + skills: ${expectedSkills.join(", ")}`);
 ' "$PROJECT_DIR" "$PI_CODING_AGENT_DIR")
-pass "extension, tools, flags, /modulator command, and all 3 skills loaded with 0 errors"
+pass "extension, tools, flags, /modulator command, and all bundled skills loaded with 0 errors"
 
 step "4. v2 CLI (pi-modulator) explain, detectors, rule init/validate & records data-flow run cleanly in isolated stateDir"
 CLI_STATE="$WORK/state"

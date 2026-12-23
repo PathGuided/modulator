@@ -1,6 +1,6 @@
 # @pathguided/pi-modulator
 
-Declarative runtime rules, measurement, and spec/build/review skills for [Pi](https://www.npmjs.com/package/@earendil-works/pi-coding-agent) (v1.9+).
+Declarative runtime rules, measurement, and skills for planning, building, reviewing and authoring rules in [Pi](https://www.npmjs.com/package/@earendil-works/pi-coding-agent) (v1.9+).
 
 Pi Modulator watches for events such as a failed edit or an attempt to finish a build. It applies rules and records what reached the model, what happened next, and any usage the provider reported.
 
@@ -14,7 +14,7 @@ Use `/modulator silent` to record what the rules would do without injecting mess
 
 Requires Node.js `>= 22.19.0` and Pi `>= 1.9`.
 
-The package is not published on the public npm registry. Choose **one** install method to load the extension and all three bundled skills.
+The package is not published on the public npm registry. Choose **one** install method to load the extension and all four bundled skills.
 
 **From GitHub**
 
@@ -180,7 +180,7 @@ node src/cli/modulator.mjs records prune --max-age-days 30 --max-records 5000
 | *(env only)* | `MODULATOR_SHADOW=1` | `0` | Record proposed actions without injecting notes or blocking calls (`silent` in v2 / `shadow` in v1). |
 | *(env only)* | `PI_OFFLINE=1` | `0` | Load archived v1 remote profiles only from the local cache. Any supplied digest must still match. |
 
-## Bundled Skills (`spec`, `build`, `review`)
+## Bundled Skills (`spec`, `build`, `review`, `rule`)
 
 Invoke the bundled skills explicitly (`disable-model-invocation: true`). In this example the build and review share the same spec.
 
@@ -188,11 +188,13 @@ Invoke the bundled skills explicitly (`disable-model-invocation: true`). In this
 /skill:modulator-spec   "Add rate-limit headers to /api/search"
 /skill:modulator-build  .modulator/specs/add-rate-limit-headers/spec.md
 /skill:modulator-review .modulator/specs/add-rate-limit-headers/spec.md HEAD~1..HEAD
+/skill:modulator-rule   "Remind us to check database migrations after edits"
 ```
 
 - `/skill:modulator-spec <goal> [--out path/to/spec.md]` inspects the repository in parallel batches and writes `spec.md` (default `.modulator/specs/<slug>/spec.md`) with the four sections parsed by `src/spec-parser.mjs`: `## Overview & Scope`, `## Shared Contracts`, `## Requirements`, and `## Acceptance & Verification`.
 - `/skill:modulator-build [path/to/spec.md]` switches to the `build` role, attaches `spec.md`, and enables `modulator_artifact` and `modulator_complete_build`.
 - `/skill:modulator-review [path/to/spec.md] [git-range]` switches to the `review` role, attaches `spec.md`, and enables `modulator_artifact` and `modulator_complete_review`.
+- [`/skill:modulator-rule [goal or transcript]`](skills/modulator-rule/SKILL.md) guides private rule drafting, validation and evaluation before you approve a repository pack.
 
 ## Local Distillation, Measurement & Adapter Compatibility
 
