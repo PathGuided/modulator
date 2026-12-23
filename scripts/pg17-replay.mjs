@@ -1,17 +1,14 @@
 #!/usr/bin/env node
-// Free ($0 API cost), strictly offline, deterministic PG17 & Pi JSONL replay CLI.
-// Replays docs/pg17-sysver/index.html and/or full Pi `--mode json` JSONL transcripts
-// through the REAL v2 engine, REAL trusted detector registry, REAL universal pack,
-// replayTrace / verifyReplayDeterminism, and computeScorecard.
+// Replay the PG17 HTML previews or full Pi transcripts offline with the v2 engine.
 
-import { resolve, relative, posix, sep } from 'node:path';
+import { basename, isAbsolute, resolve, relative, posix, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
   DEFAULT_BUDGETS,
   DEFAULT_CAPABILITIES,
   DEFAULT_CONFLICT_RESOLUTION,
+  ROLE_SET,
   SCHEMA_VERSIONS,
-  validateRecord,
 } from '../src/contracts/index.mjs';
 import { ENGINE_VERSION, createEngine } from '../src/core/index.mjs';
 import { createDefaultRegistry } from '../src/detectors/index.mjs';
@@ -35,10 +32,8 @@ export const DEFAULT_UNIVERSAL_PACK_PATH = resolve(REPO_ROOT, 'packs/universal/p
 function toPortablePath(filePath) {
   const abs = resolve(filePath);
   const rel = relative(REPO_ROOT, abs);
-  if (rel && !rel.startsWith('..') && !rel.includes(`..${sep}`)) {
-    return rel.split(sep).join(posix.sep);
-  }
-  return abs;
+  if (isAbsolute(rel) || rel === '..' || rel.startsWith(`..${sep}`)) return basename(abs);
+  return rel.split(sep).join(posix.sep);
 }
 
 /**
@@ -102,19 +97,17 @@ function summarizeReplayGaps(replayGaps) {
   return Object.fromEntries(Object.entries(counts).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)));
 }
 
-function classifyZeroOpportunityRule(rule, events, missingObsSet) {
+function classifyZeroOpportunityRule(rule, run, missingObsSet) {
+  const { events } = run;
   const w = rule.when;
   const roles = w.role ? (Array.isArray(w.role) ? w.role : [w.role]) : ['chat', 'build', 'review'];
-  const eventRolesPresent = new Set(events.filter((e) => e.type === w.event).map((e) => e.role));
+  const matchingEvents = events.filter((e) => e.type === w.event && roles.includes(e.role));
 
-  if (w.event === 'start' && !roles.some((r) => eventRolesPresent.has(r))) {
-    return `No "${w.event}" event with role ${roles.join('/')} in imported trace`;
-  }
-  if (w.event === 'tool_result' && !roles.some((r) => eventRolesPresent.has(r))) {
-    return `No "${w.event}" event with role ${roles.join('/')} in imported trace`;
-  }
-  if (w.event === 'finish' && !events.some((e) => e.type === 'finish' && e.finish_status === 'attempt' && roles.includes(e.role))) {
+  if (w.event === 'finish' && !matchingEvents.some((e) => e.finish_status === 'attempt')) {
     return `No finish attempt with role ${roles.join('/')} in imported trace`;
+  }
+  if (!matchingEvents.length) {
+    return `No "${w.event}" event with role ${roles.join('/')} in imported trace`;
   }
   if (['diff_unclean', 'tests_passed_diff_unread', 'diff_not_reviewed'].includes(w.detector) && missingObsSet.has('git_state')) {
     return 'Requires adapter-captured git_state observations (missing in historical log)';
@@ -126,26 +119,22 @@ function classifyZeroOpportunityRule(rule, events, missingObsSet) {
     return 'Requires adapter-captured file_excerpts parse checks (missing in historical log)';
   }
   if (['blocking_findings_over', 'only_test_findings', 'defect_marked_advisory'].includes(w.detector)) {
-    const hasStructuredFindings = events.some(
-      (e) => e.type === 'finish' && Array.isArray(e.review_result?.findings),
-    );
+    const hasStructuredFindings = matchingEvents.some((e) => Array.isArray(e.review_result?.findings));
     if (!hasStructuredFindings) {
       return 'Requires structured finish.review_result.findings (not present in preview/trace)';
     }
   }
-  if (['output_over', 'long_shell_output'].includes(w.detector)) {
-    const allShort = events
-      .filter((e) => e.type === 'tool_result')
-      .every((e) => (e.output_bytes ?? 0) < 8193 && (e.output_lines ?? 0) < 121);
-    if (allShort) {
-      return 'No recorded tool_result exceeded byte/line threshold (preview results are truncated to ~320 chars)';
+  if (run.metadata?.source_format === 'pg17-ab-report-data' && ['output_over', 'long_shell_output'].includes(w.detector)) {
+    const tools = Array.isArray(w.tool) ? w.tool : [w.tool];
+    if (matchingEvents.some((e) => e.truncated && (!w.tool || tools.includes(e.tool)))) {
+      return 'Some matching tool results have truncated previews. Their full output sizes are unknown.';
     }
   }
   return 'Condition did not match any event in trace';
 }
 
 /**
- * Deterministically replay one imported run through the REAL v2 engine and score it.
+ * Compare fresh engine passes over one imported run and score the validated records.
  */
 export function replayImportedRun({
   run,
@@ -181,13 +170,6 @@ export function replayImportedRun({
     );
   }
 
-  for (const rec of det.result.records) {
-    const check = validateRecord(rec);
-    if (!check.ok) {
-      throw new Error(`Invalid replay record "${rec.record_id}": ${check.errors.join('; ')}`);
-    }
-  }
-
   const scorecard = computeScorecard(det.result.records);
   const missingObsSet = new Set(run.metadata?.missing_observations ?? []);
 
@@ -215,7 +197,7 @@ export function replayImportedRun({
       rule_id: rule.id,
       event: rule.when.event,
       detector: rule.when.detector ?? null,
-      reason: classifyZeroOpportunityRule(rule, run.events, missingObsSet),
+      reason: classifyZeroOpportunityRule(rule, run, missingObsSet),
     }));
 
   return {
@@ -282,27 +264,34 @@ export function runPg17Replay(options = {}) {
 
   const sources = [];
   const replayedRuns = [];
+  const sessionIds = new Set();
+
+  function addRun(run, sourcePath) {
+    // Scorecards deduplicate snapshots by session and record ID. Check IDs after normalization.
+    if (sessionIds.has(run.session_id)) {
+      throw new Error(`Duplicate session ID "${run.session_id}" after import. Give each run a distinct session ID.`);
+    }
+    sessionIds.add(run.session_id);
+    replayedRuns.push(replayImportedRun({
+      run,
+      pack: loadedPack.pack,
+      registry,
+      capabilities,
+      runs,
+      config: { source_path: sourcePath },
+    }));
+  }
 
   if (reportPath) {
     const importedReport = importPg17ReportFile(reportPath);
+    const portable = toPortablePath(reportPath);
     sources.push({
       kind: 'pg17-ab-report-data',
-      path: toPortablePath(reportPath),
+      path: portable,
       runs_count: importedReport.runs.length,
       total_events: importedReport.total_events,
     });
-    for (const run of importedReport.runs) {
-      replayedRuns.push(
-        replayImportedRun({
-          run,
-          pack: loadedPack.pack,
-          registry,
-          capabilities,
-          runs,
-          config: { source_path: toPortablePath(reportPath) },
-        }),
-      );
-    }
+    for (const run of importedReport.runs) addRun(run, portable);
   }
 
   for (let i = 0; i < jsonlInputs.length; i += 1) {
@@ -317,6 +306,9 @@ export function runPg17Replay(options = {}) {
       timedOut: item.timedOut,
       wallMs: item.wallMs,
     });
+    if (imported.metadata.activity_messages === 0) {
+      throw new Error(`No Pi assistant or tool result messages found in "${portable}"`);
+    }
     const run = {
       ...imported,
       arm: item.label ?? 'jsonl',
@@ -326,19 +318,11 @@ export function runPg17Replay(options = {}) {
     sources.push({
       kind: 'pi-events-jsonl',
       path: portable,
+      session_id: imported.session_id,
       runs_count: 1,
       total_events: imported.events.length,
     });
-    replayedRuns.push(
-      replayImportedRun({
-        run,
-        pack: loadedPack.pack,
-        registry,
-        capabilities,
-        runs,
-        config: { source_path: portable },
-      }),
-    );
+    addRun(run, portable);
   }
 
   const allRecords = replayedRuns.flatMap((r) => r.records);
@@ -471,16 +455,27 @@ export function parseCliArgs(argv) {
     runs: 2,
     format: 'text',
     help: false,
-    jsonlMeta: {},
   };
 
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i];
     const nextVal = () => {
-      if (i + 1 >= argv.length) {
+      if (!argv[i + 1] || argv[i + 1].startsWith('--') || argv[i + 1] === '-h') {
         throw new Error(`Missing value for option "${arg}"`);
       }
       return argv[++i];
+    };
+    const transcript = () => {
+      const input = opts.jsonlInputs.at(-1);
+      if (!input) throw new Error(`${arg} requires a preceding --jsonl input`);
+      return input;
+    };
+    const integer = () => {
+      const value = nextVal();
+      if (!/^-?\d+$/.test(value) || !Number.isSafeInteger(Number(value))) {
+        throw new Error(`${arg} must be an integer`);
+      }
+      return Number(value);
     };
 
     if (arg === '--help' || arg === '-h') {
@@ -492,25 +487,25 @@ export function parseCliArgs(argv) {
     } else if (arg === '--pack') {
       opts.packPath = resolve(nextVal());
     } else if (arg === '--runs') {
-      const parsed = Number.parseInt(nextVal(), 10);
-      if (!Number.isSafeInteger(parsed) || parsed < 2) {
+      const parsed = integer();
+      if (parsed < 2) {
         throw new Error(`--runs must be an integer >= 2`);
       }
       opts.runs = parsed;
     } else if (arg === '--label') {
-      opts.jsonlMeta.label = nextVal();
+      transcript().label = nextVal();
     } else if (arg === '--session-id') {
-      opts.jsonlMeta.sessionId = nextVal();
+      transcript().sessionId = nextVal();
     } else if (arg === '--task-id') {
-      opts.jsonlMeta.taskId = nextVal();
+      transcript().taskId = nextVal();
     } else if (arg === '--role') {
-      opts.jsonlMeta.role = nextVal();
+      const role = nextVal();
+      if (!ROLE_SET.has(role)) throw new Error('--role must be build, review or chat');
+      transcript().role = role;
     } else if (arg === '--exit-code') {
-      const code = Number.parseInt(nextVal(), 10);
-      if (!Number.isSafeInteger(code)) throw new Error('--exit-code must be an integer');
-      opts.jsonlMeta.exitCode = code;
+      transcript().exitCode = integer();
     } else if (arg === '--timed-out') {
-      opts.jsonlMeta.timedOut = true;
+      transcript().timedOut = true;
     } else if (arg === '--json') {
       opts.format = 'json';
     } else if (arg === '--markdown') {
@@ -520,21 +515,17 @@ export function parseCliArgs(argv) {
     }
   }
 
-  if (opts.jsonlInputs.length > 0 && Object.keys(opts.jsonlMeta).length > 0) {
-    const last = opts.jsonlInputs.at(-1);
-    Object.assign(last, opts.jsonlMeta);
-  }
   return opts;
 }
 
 const USAGE = `Usage: node scripts/pg17-replay.mjs [options]
 
-Replays frozen PG17 report traces and/or full Pi JSONL transcripts through the
-REAL v2 engine, REAL detector registry, and REAL universal pack at $0 API cost.
+Replay PG17 report traces or Pi JSONL transcripts offline with the v2 engine.
+Use --report with --jsonl to include both sources.
 
 Options:
   --report <path>       PG17 ab-report-data HTML/JSON path (default: docs/pg17-sysver/index.html)
-  --jsonl <path>        Full Pi --mode json JSONL transcript to replay (repeatable)
+  --jsonl <path>        Full Pi --mode json transcript (repeatable, metadata follows each path)
   --label <name>        Optional label for the preceding/last --jsonl input
   --session-id <id>     Optional session ID for the preceding/last --jsonl input
   --task-id <id>        Optional task ID for the preceding/last --jsonl input
@@ -582,5 +573,10 @@ function main(argv) {
 
 const isMain = process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url);
 if (isMain) {
-  main(process.argv.slice(2));
+  try {
+    main(process.argv.slice(2));
+  } catch (err) {
+    process.stderr.write(`Error: ${err.message}\n`);
+    process.exitCode = 1;
+  }
 }

@@ -148,7 +148,7 @@ describe('Real v2 PG17 Offline Replay (scripts/pg17-replay.mjs)', () => {
     assert.ok(md.includes('# Pi Modulator v2 Offline Replay Summary'));
   });
 
-  it('performs zero live network or filesystem I/O inside replayTrace when replaying imported events', () => {
+  it('validates the historical events and replays them without calling fetch', () => {
     const imported = importPg17ReportFile(DEFAULT_PG17_REPORT_PATH);
     for (const run of imported.runs) {
       for (const ev of run.events) {
@@ -267,6 +267,7 @@ describe('Real v2 PG17 Offline Replay (scripts/pg17-replay.mjs)', () => {
       assert.equal(jsonlOut1, jsonlOut2);
 
       const jsonlParsed = JSON.parse(jsonlOut1);
+      assert.equal(jsonlParsed.sources[0].path, 'events.jsonl');
       assert.equal(jsonlParsed.runs.length, 1);
       const run = jsonlParsed.runs[0];
       assert.equal(run.label, 'sample-jsonl');
@@ -281,6 +282,7 @@ describe('Real v2 PG17 Offline Replay (scripts/pg17-replay.mjs)', () => {
       assert.equal(run.scorecard.overall.cost.total.spend_usd, 0.004);
       assert.equal(run.scorecard.overall.cost.total.input_tokens, 1500);
       assert.ok(run.selected_records.some((r) => r.rule_id === 'edit-mismatch'));
+      assert.doesNotMatch(run.zero_opportunity_rules.find((r) => r.rule_id === 'offload-large-output').reason, /preview/);
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
@@ -294,6 +296,47 @@ describe('Real v2 PG17 Offline Replay (scripts/pg17-replay.mjs)', () => {
     assert.equal(parsed.jsonlInputs[0].label, 'run-a');
 
     assert.throws(() => parseCliArgs(['--runs', '1']), /--runs must be an integer >= 2/);
+    assert.throws(() => parseCliArgs(['--runs', '2.5']), /--runs must be an integer/);
+    assert.throws(() => parseCliArgs(['--jsonl', 'a', '--exit-code', '0x']), /--exit-code must be an integer/);
+    assert.throws(() => parseCliArgs(['--jsonl', 'a', '--role', 'typo']), /--role/);
+    assert.throws(() => parseCliArgs(['--label', 'a']), /preceding --jsonl/);
+    assert.throws(() => parseCliArgs(['--jsonl', '--json']), /Missing value/);
     assert.throws(() => parseCliArgs(['--unknown-flag']), /Unknown CLI argument/);
+  });
+
+  // node --test --test-name-pattern='separates transcript' test/pg17-replay.test.mjs
+  it('separates transcript metadata and rejects session collisions after normalization', (t) => {
+    const dir = mkdtempSync(join(tmpdir(), 'pg17-sessions-'));
+    t.after(() => rmSync(dir, { recursive: true, force: true }));
+    const path = join(dir, 'events.jsonl');
+    writeFileSync(path, JSON.stringify({
+      type: 'message_end', message: { role: 'assistant', stopReason: 'stop', usage: { cost: { total: 0.01 } } },
+    }));
+    const options = parseCliArgs([
+      '--jsonl', path, '--label', 'A', '--session-id', 'first', '--task-id', 'task-a', '--timed-out',
+      '--jsonl', path, '--label', 'B', '--session-id', 'second', '--role', 'review', '--exit-code', '0',
+    ]);
+    const report = runPg17Replay(options);
+    assert.deepEqual(report.runs.map((r) =>
+      [r.label, r.session_id, r.task_id, r.phases[0].role, r.trace.incomplete_reasons.includes('timeout')]), [
+      ['A', 'first', 'task-a', 'build', true],
+      ['B', 'second', null, 'review', false],
+    ]);
+    assert.equal(report.combined_scorecard.overall.sessions_count, 2);
+    assert.equal(report.combined_scorecard.overall.cost.total.spend_usd, 0.02);
+    assert.throws(() => runPg17Replay({ jsonlInputs: [
+      { path, sessionId: 'a b' }, { path, sessionId: 'a-b' },
+    ] }), /Duplicate session ID/);
+  });
+
+  // node --test --test-name-pattern='synthetic start' test/pg17-replay.test.mjs
+  it('refuses to score a synthetic start without Pi messages', (t) => {
+    const dir = mkdtempSync(join(tmpdir(), 'pg17-inactive-'));
+    t.after(() => rmSync(dir, { recursive: true, force: true }));
+    const path = join(dir, 'events.jsonl');
+    for (const content of ['', '{"unrelated":true}\n{partial']) {
+      writeFileSync(path, content);
+      assert.throws(() => runPg17Replay({ jsonlInputs: [path] }), /No Pi assistant or tool result/);
+    }
   });
 });

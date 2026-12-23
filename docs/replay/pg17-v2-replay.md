@@ -1,8 +1,8 @@
 # PG17 Offline Replay Report (Pi Modulator v2)
 
-This report documents the free (`$0.00` API cost), strictly offline, byte-for-byte deterministic replay of the frozen PostgreSQL 17 system-versioned temporal tables (`pg17-sysver`) traces through the **real** Pi Modulator v2 decision engine, trusted detector registry, and clean universal rule pack.
+The v2 engine proposed **5 actions for vanilla and 11 for profiled** when replaying the PostgreSQL 17 traces embedded in the HTML report. The [full transcripts](#full-transcript-results) yielded **274 and 370**. The HTML previews omit most of the content of long tool results, which limits what the detectors can see. Both sources agree on historical spend.
 
-Per the framework plan (Guarantee 3, Step 2, and Settled Decision #1), this replay validates engine wiring, rule matching, suppression accounting, incomplete-trace handling, and cost reporting before spending on paid interleaved evaluations. It does **not** rerun v0.1, execute tools, infer counterfactual agent behavior, or estimate a treatment effect.
+Replay runs offline at zero API cost. It evaluates the recorded events twice, compares the decisions and records, and counts proposals and suppressions. It never executes the recorded commands or sends proposals to a model. These results cannot tell us how an agent would have responded to the proposals.
 
 ## Provenance & Source Disclosure
 
@@ -16,10 +16,10 @@ Per the framework plan (Guarantee 3, Step 2, and Settled Decision #1), this repl
 | Importer | `src/replay/pg17-importer.mjs` (`importPg17ReportFile`) |
 | Scorecard | `src/eval/scorecard.mjs` (`computeScorecard`) |
 | Source Replayed | `docs/pg17-sysver/index.html` (embedded `ab-report-data`, 3,045 imported v2 events across 2 runs) |
-| Full Pi JSONL Transcripts | Not committed in this repository and not present locally; `scripts/pg17-replay.mjs --jsonl <path>` supports full `events.jsonl` transcripts directly when downloaded from the `proof-pg17-sysver-v1` release bundle |
+| Full Pi JSONL Transcripts | The [PG17 release](https://github.com/PathGuided/pi-modulator/releases/tag/proof-pg17-sysver-v1) provides separate vanilla and profiled transcript archives. The default replay uses the HTML file in the repository. |
 | API / Inference Cost | `$0.00` (zero network calls, zero model calls, zero live tool execution, zero injected bytes) |
 
-## Determinism & Summary Results
+## HTML preview results
 
 Both frozen PG17 runs were replayed twice through fresh `createEngine` instances and verified byte-for-byte identical.
 
@@ -43,7 +43,7 @@ Both frozen PG17 runs were replayed twice through fresh `createEngine` instances
 | Trace redacted / Exact-input replayable | `false` / `false` (`236` records) | `false` / `false` (`221` records) |
 | Unclosed tool calls | `1` (`turn 368`, `seq 1119`, `bash`, `call_00_HalWSfHzO2Ls8PovTOuy8204`) | `0` |
 
-## Rule-by-Rule Funnel Breakdown
+## Rule-by-rule results for the HTML previews
 
 ### `vanilla-1` (`build-1`, turns `0–368`, 1,121 events)
 
@@ -111,12 +111,30 @@ Selected opportunities in `profiled-1`:
 4. **Why armed expectations are `unknown` (not `within_window` / `miss`)**: Under `schema/record.schema.json`, any record whose trace carries `cancelled`, `timeout`, or `missing_observations` is forbidden from claiming `within_window`, `late_pass`, `miss`, or `cleared_finish_gate: true`. The real v2 engine and replay normalizer therefore record all `235` vanilla and `220` profiled armed expectation opportunities as `unknown`, and only `environment-facts` (which has no `expect` clause) as `none`.
 5. **Deterministic execution vs `trace.replayable: false`**: Offline replay execution on the imported stream is 100% byte-for-byte deterministic (identical SHA-256 across fresh engine runs). At the same time, both `result.trace.replayable` and every `record.trace.replayable` are explicitly `false` (with `redacted: false`) because `missing_observations` prevents exact reproduction of the full v2 adapter input set.
 
-## Comparison vs Earlier Throwaway Prototype & Historical v0.1 Run
+## Full transcript results
+
+The release transcripts contain 383,020 vanilla and 791,179 profiled Pi events. The importer converts them into the same number of v2 events as the previews. It retains the original output sizes, so the engine can detect large results. Both transcripts still lack v2 adapter observations. Vanilla ends with one open call and a timeout.
+
+| Metric | Vanilla | Profiled |
+| --- | ---: | ---: |
+| Imported v2 events | 1,121 | 1,924 |
+| Opportunities | 649 | 686 |
+| Selected | 274 | 370 |
+| Suppressed | 375 | 316 |
+| Injected bytes | 0 | 0 |
+| Historical spend | `$1.817892` | `$2.671992` |
+| SHA-256 across two passes | `3f12fc62bf3078faf1834ba0773f121f8d065bd04d22645d05231f873b95fc58` | `1c8ce9292b47d78e99d1ce573d9f4dd3c36e560e746ec0b2c722687a6d456dd5` |
+
+The digests include the session IDs used in the reproduction command below. The historical dollar amounts measure the original runs. Replay itself cost `$0`.
+
+## Comparing the HTML previews with earlier runs
+
+The prototype figures below are historical. The repository does not include the prototype implementation, so the replay command reproduces only the v2 results.
 
 | System | Pack / Ruleset | Vanilla Selected | Profiled Selected | Distinct Selected Rules | Response Accounting | Notes |
 | --- | --- | ---: | ---: | ---: | --- | --- |
 | **Historical v0.1 run** (`docs/pg17-sysver/index.html`) | `deepseek-official-v2` (18-rule profile) | `0` (vanilla arm) | `34` recorded actions (`6` artifacts + `28` messages; `21,109 B` in timeline; `summary.json` reported `0 B`) | 13 action IDs | Live run (not offline replay) | Unequal time (`45.0m` vs `78.6m`) and stages (no review/repair in vanilla); cannot isolate guidance effect |
-| **Throwaway format prototype** (`pi-modulator-rule-format/replay.mjs`) | 30-rule study sketch (13 preview triggers active; 17 skipped) | `25` | `27` | `12` | `1` observed / `12` miss / `1` inc / `9` unm / `2` none (vanilla); `4` obs / `7` miss / `0` inc / `10` unm / `6` none (profiled) | Custom preview-only regex detectors; separate simulated sessions per phase; no v2 schema/missing-observation invariants |
+| **Earlier format prototype** | 30 rules (13 preview triggers active, 17 skipped) | `25` | `27` | `12` | Vanilla had 1 observed, 12 missed, 1 incomplete, 9 unmeasured and 2 without expectations. Profiled had 4 observed, 7 missed, 10 unmeasured and 6 without expectations. | Custom preview-only regex detectors and separate simulated sessions per phase |
 | **Real v2 engine** (`scripts/pg17-replay.mjs`) | `pathguided-universal@2.0.0` (19 clean rules, all executable in registry) | `5` (`236` opps) | `11` (`221` opps) | `7` | `235` unknown / `1` none (vanilla); `220` unknown / `1` none (profiled) | Strict v2 contracts, fail-closed `missing_observations` guard, real `is_error` gating, verified SHA-256 determinism |
 
 Key reasons the real v2 counts differ from the throwaway prototype:
@@ -125,27 +143,26 @@ Key reasons the real v2 counts differ from the throwaway prototype:
 - **`use-edit-tools` (`2` vanilla, `0` profiled vs prototype `10` vanilla, `0` profiled)**: Real `packs/universal/pack.json` caps `use-edit-tools` at `per_session: 2` (`cooldown_turns: 5`), so vanilla selects 2 of 13 opportunities (2 suppressed by `cooldown`, 9 by `session_limit`). In `profiled-1`, the 9 preview-visible `RE_SHELL_REWRITE` matches occur during `review-1` (turns `387–393`), where `use-edit-tools` (`role: "build"`) does not apply, and the 4 historical build-phase Python patch commands had their write calls truncated past 320 chars in `argsPreview`.
 - **Per-phase `start` events & study-only rules**: The prototype opened fresh simulated sessions for `review-1` and `repair-1` (firing `environment-facts`, `edge-case-reminder`, and `review-brief` multiple times) and included study rules not in the clean universal pack (`edge-case-reminder`, `batch-lookups`, `batch-calls-review`). Real v2 `importPg17Run` preserves one session ID per run with one turn-0 `start` event.
 
-## Wave 1 Bugs Caught & Fixed by This Replay
+## How replay accounts for incomplete data
 
-Running the real v2 engine against `docs/pg17-sysver/index.html` immediately uncovered two Wave 1 accounting/trace bugs before any paid runs:
+The engine adds usage across events. For a complete timeline the importer attaches usage to the last result of each turn and carries any remaining usage to the finish. If a PG17 turn omits a counter that the run summary supplies, the importer emits one reconciled total at the end. It uses the sum of turns for each complete counter and the reported total for each missing counter. A counter missing from both sources stays unknown.
 
-1. **Double-counted session spend and tokens (`src/replay/pg17-importer.mjs`)**: Both `importPg17Run` and `importPiJsonl` emitted per-turn `usage` deltas on each turn's last `tool_result` *and* cumulative run totals on the terminal `finish` event. Because `src/core/state.mjs` sums `event.usage` additively, the scorecard initially reported `$3.6320` for vanilla (vs actual `$1.8179`) and `$5.3440` for profiled (vs actual `$2.6720`), with ~2x tokens. Fixed so terminal `finish.usage` emits only unemitted turn deltas (such as vanilla's unclosed turn 368) plus `elapsed_ms`, restoring exact token and spend totals (`$1.817892` vanilla, `$2.671992` profiled).
-2. **`trace.replayable` mismatch (`src/replay/replay-engine.mjs` vs `src/core/state.mjs`)**: `replay-engine.mjs` computed `result.trace.replayable = !redacted` (`true` for PG17) while `src/core/state.mjs` computed `record.trace.replayable = !redacted && !reasons.includes('missing_observations')` (`false`), causing trace-level and record-level replayability flags to disagree. Aligned `replay-engine.mjs` (and `mergeTraceIncompleteReasons` in `src/core/state.mjs`) so both consistently report `replayable: false` when `redacted` or `missing_observations` is present.
+If a Pi transcript ends without a confirmed finish, replay includes usage through the last observed event and leaves the session open. Missing spend on any assistant turn makes the session spend unknown. A reported zero counts as measured. Missing observations or redaction prevent exact replay of the original adapter inputs.
 
-## How to Reproduce at `$0`
+## Reproduce the results
 
-Requires Node.js `>=22.19`. Zero installation, zero API keys, zero network access:
+Run these commands from the repository root with Node.js 22.19 or later and Bash or Zsh. The HTML preview requires no downloads or API keys.
 
-```sh
-# 1. Run the real v2 offline PG17 replay (includes 2x determinism verification)
+```bash
 node scripts/pg17-replay.mjs
-
-# 2. Verify byte-for-byte identical JSON output across consecutive invocations
 diff -u <(node scripts/pg17-replay.mjs --json) <(node scripts/pg17-replay.mjs --json)
+node --test test/pg17-replay.test.mjs
+```
 
-# 3. Replay a full Pi --mode json JSONL transcript when available locally
-node scripts/pg17-replay.mjs --jsonl /path/to/events.jsonl --label pg17-vanilla-full --exit-code 143 --timed-out
+For the full replay, unpack the two transcript archives from the [release](https://github.com/PathGuided/pi-modulator/releases/tag/proof-pg17-sysver-v1) and set `TRANSCRIPTS` to the directory containing `vanilla-1` and `profiled-1`. The profiled `events.jsonl` already includes review and repair. Each set of metadata flags applies to the preceding file. Session IDs must be unique after normalization.
 
-# 4. Run the automated replay & determinism test suite
-npm test
+```bash
+node scripts/pg17-replay.mjs \
+  --jsonl "$TRANSCRIPTS/vanilla-1/events.jsonl" --label vanilla --session-id vanilla --exit-code 143 --timed-out \
+  --jsonl "$TRANSCRIPTS/profiled-1/events.jsonl" --label profiled --session-id profiled --exit-code 0 --json
 ```

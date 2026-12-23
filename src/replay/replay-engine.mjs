@@ -273,7 +273,7 @@ function normalizeReplayRecord(record, streamAnalysis) {
     }
   }
 
-  const redacted = Boolean(next.trace?.redacted || evFlags?.redacted || sessSummary?.redacted);
+  const redacted = Boolean(next.trace?.redacted || mergedReasons.has('redacted'));
   const sortedReasons = sortIncompleteReasons(mergedReasons);
   const incomplete = sortedReasons.length > 0;
   const replayable =

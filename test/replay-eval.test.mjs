@@ -586,6 +586,73 @@ describe('PG17 & Pi JSONL Trace Importer (src/replay/pg17-importer.mjs)', () => 
     assert.equal(replayed.trace.unclosed_tool_calls[0].call_id, 'c-hanging');
   });
 
+  function replayUsage(run) {
+    const engine = createEngine({
+      packs: [loadJsonFixture('pack.universal.valid.json')],
+      registry: createStubRegistry(),
+      capabilities: createStubAdapterCapabilities(),
+      mode: 'replay',
+    });
+    const replay = replayTrace({ events: run.events, engine });
+    return { trace: replay.trace, total: computeScorecard(replay.records).overall.cost.total };
+  }
+
+  // node --test --test-name-pattern='reconciles PG17' test/replay-eval.test.mjs
+  it('reconciles PG17 text-only turns and incomplete counters with run totals', () => {
+    const usage = { input: 30, output: 5, costUsd: 0.45, cacheRead: 10, cacheWrite: 0 };
+    const text = replayUsage(importPg17Run({ timeline: { turns: [{ usage }] } }));
+    assert.equal(text.total.input_tokens, 30);
+    assert.equal(text.total.spend_usd, 0.45);
+
+    const timeline = { turns: [
+      { usage, toolCalls: [{ name: 'read', resultPreview: 'ok' }] },
+      { usage: { output: 2, cacheWrite: 0 } },
+    ] };
+    const mixed = replayUsage(importPg17Run({ timeline, inputTokens: 45, costUsd: 0.50 }));
+    assert.equal(mixed.total.input_tokens, 45);
+    assert.equal(mixed.total.output_tokens, 7);
+    assert.equal(mixed.total.cache_read_tokens, null);
+    assert.equal(mixed.total.cache_write_tokens, 0);
+    assert.equal(mixed.total.spend_usd, 0.50);
+
+    const partial = replayUsage(importPg17Run({ timeline: { turns: [timeline.turns[0], {}] } }));
+    assert.equal(partial.total.input_tokens, null);
+    assert.equal(partial.total.spend_complete, false);
+  });
+
+  // node --test --test-name-pattern='unfinished JSONL' test/replay-eval.test.mjs
+  it('includes usage after the last match in unfinished JSONL without inferring a finish', () => {
+    const read = calls('read');
+    read.message.usage = { input: 30, cost: { total: 0.45 } };
+    const open = calls('open');
+    open.message.usage = { input: 15, cost: { total: 0.05 } };
+    const run = importPiJsonl([read, result('read'), { type: 'turn_end' }, open], { wallMs: 1234 });
+    const { total, trace } = replayUsage(run);
+    assert.equal(total.input_tokens, 45);
+    assert.equal(total.spend_usd, 0.50);
+    assert.equal(total.elapsed_ms, 1234);
+    assert.equal(trace.sessions[run.session_id].finish_status, null);
+    assert.equal(trace.unclosed_tool_calls[0].call_id, 'open');
+    assert.ok(trace.replay_gaps.some((gap) => gap.reason === 'missing_terminal_finish'));
+  });
+
+  // node --test --test-name-pattern='unknown JSONL' test/replay-eval.test.mjs
+  it('distinguishes unknown JSONL spend from a free reply after a paid tool turn', () => {
+    const read = calls('read');
+    read.message.usage = { input: 30, cost: { total: 0.45 } };
+    const withReply = (cost) => replayUsage(importPiJsonl([
+      read, result('read'), { type: 'turn_end' },
+      message({ role: 'assistant', stopReason: 'stop', usage: { input: 3, cost } }),
+    ])).total;
+    const unknown = withReply(undefined);
+    assert.equal(unknown.input_tokens, 33);
+    assert.equal(unknown.spend_usd, null);
+    assert.equal(unknown.spend_complete, false);
+    const free = withReply({ total: 0 });
+    assert.equal(free.spend_usd, 0.45);
+    assert.equal(free.spend_complete, true);
+  });
+
   it('does not double-count per-turn and terminal finish usage and aligns trace.replayable across trace and records', () => {
     const universalPack = loadJsonFixture('pack.universal.valid.json');
     const registry = createStubRegistry();
