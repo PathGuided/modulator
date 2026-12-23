@@ -1,0 +1,1446 @@
+import assert from 'node:assert/strict';
+import { execFileSync, spawn } from 'node:child_process';
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+import test, { describe, it } from 'node:test';
+import { fileURLToPath } from 'node:url';
+import {
+  CONTRACT_ERROR_CODES,
+  SCHEMA_VERSIONS,
+  assertImplementsAdapter,
+  computePackDigest,
+  createMemoryRecordSink,
+  validateAdapterCapabilities,
+  validateRecord,
+  validateRulePacksForActivation,
+} from '../src/contracts/index.mjs';
+import { createEngine } from '../src/core/index.mjs';
+import { createDefaultRegistry } from '../src/detectors/index.mjs';
+import { createTrustStore } from '../src/packs/index.mjs';
+import {
+  DSH_COMPATIBLE_DISABLED_RULES,
+  DSH_MESSAGE_SOURCE_KIND,
+  DSH_VERIFIED_HEADLESS_CAPABILITIES,
+  apply as applyCordisPlugin,
+  attachDshModulator,
+  buildDshAdapterCapabilities,
+  captureDirectoryListing,
+  captureFileExcerpt,
+  captureGitObservation,
+  createDshAdapter,
+  createDshUserMessage,
+  extractTestRunObservation,
+  isPathOutsideCheckout,
+  normalizeDshToolName,
+  resolveDshPluginConfig,
+} from '../src/adapters/dsh/index.mjs';
+import {
+  checkPrefixStability,
+  createMockOpenAiServer,
+  extractMessageText,
+  installDisposableDsh,
+  normalizeRequestsForSilentComparison,
+  parseJsonLines,
+  resolveDshInstall,
+  writeSseTextResponse,
+  writeSseToolCallResponse,
+} from '../scripts/dsh-probes.mjs';
+
+const REPO_ROOT = resolve(fileURLToPath(new URL('..', import.meta.url)));
+const PLUGIN_MODULE_PATH = resolve(REPO_ROOT, 'src/adapters/dsh/plugin.mjs');
+
+function makeTempWorkspace(prefix = 'dsh-adapter-test-') {
+  const outer = mkdtempSync(join(tmpdir(), prefix));
+  const repoDir = join(outer, 'repo');
+  const stateDir = join(outer, 'state');
+  const scratchDir = join(outer, 'scratch');
+  mkdirSync(repoDir, { recursive: true });
+  mkdirSync(stateDir, { recursive: true });
+  mkdirSync(scratchDir, { recursive: true });
+
+  const files = {
+    'package.json': '{"name":"dsh-fixture","type":"module"}\n',
+    'src/app.ts': 'export function greet(name: string): string {\n  return `hello ${name}`;\n}\n',
+    'sample.txt': 'line one\nline two\nline three\n',
+  };
+  for (const [rel, body] of Object.entries(files)) {
+    mkdirSync(join(repoDir, rel, '..'), { recursive: true });
+    writeFileSync(join(repoDir, rel), body, 'utf8');
+  }
+
+  execFileSync('git', ['init', '-q', '-b', 'main'], { cwd: repoDir });
+  execFileSync('git', ['config', 'user.email', 'test@example.invalid'], { cwd: repoDir });
+  execFileSync('git', ['config', 'user.name', 'Test'], { cwd: repoDir });
+  execFileSync('git', ['add', '.'], { cwd: repoDir });
+  execFileSync('git', ['commit', '-q', '-m', 'init'], { cwd: repoDir });
+
+  return {
+    outer,
+    repoDir,
+    stateDir,
+    scratchDir,
+    cleanup() {
+      rmSync(outer, { recursive: true, force: true });
+    },
+  };
+}
+
+function makePack(packId, layer, rules, extra = {}) {
+  const base = {
+    schema_version: SCHEMA_VERSIONS.RULE_PACK,
+    pack_id: packId,
+    layer,
+    version: '2.0.0',
+    owner: 'pathguided-test',
+    ...extra,
+    rules,
+  };
+  return { ...base, digest: computePackDigest(base) };
+}
+
+/**
+ * In-process Cordis runtime mock mirroring DeepSeek Harness (`dsh` 0.3.0-rc.4) hooks:
+ * `ctx.systemPrompt.section()`, `ctx.tools.guard()`, `agent/created`, `agent/pre-step`,
+ * `tools/pre-execute`, `tools/execute`, `tools/post-execute`, `agent/turn-stopping`,
+ * and `session/event`.
+ */
+function createCordisMock({ cwd, defaultModel = { provider: 'mocklocal', model: 'mock-model' } }) {
+  const sections = [];
+  const guards = [];
+  const listeners = new Map();
+
+  function addListener(eventName, fn) {
+    if (!listeners.has(eventName)) listeners.set(eventName, []);
+    listeners.get(eventName).push(fn);
+    return () => {
+      const list = listeners.get(eventName) ?? [];
+      const idx = list.indexOf(fn);
+      if (idx >= 0) list.splice(idx, 1);
+    };
+  }
+
+  const ctx = {
+    systemPrompt: {
+      section(def) {
+        sections.push(def);
+        return () => {
+          const idx = sections.indexOf(def);
+          if (idx >= 0) sections.splice(idx, 1);
+        };
+      },
+    },
+    tools: {
+      guard(fn) {
+        guards.push(fn);
+        return () => {
+          const idx = guards.indexOf(fn);
+          if (idx >= 0) guards.splice(idx, 1);
+        };
+      },
+    },
+    workingDirectory: {
+      of: (session) => session?.header?.cwd ?? cwd,
+    },
+    on: addListener,
+  };
+
+  function makeAgent(sessionId = 'sess-parent-1', agentCwd = cwd) {
+    const steered = [];
+    return {
+      id: sessionId,
+      options: { ...defaultModel },
+      session: { id: sessionId, header: { cwd: agentCwd } },
+      steered,
+      steer(msg) {
+        steered.push(msg);
+      },
+    };
+  }
+
+  async function emitSerial(eventName, payload) {
+    for (const fn of [...(listeners.get(eventName) ?? [])]) {
+      await fn(payload);
+    }
+  }
+
+  async function runChain(eventName, args, terminal) {
+    const chain = [...(listeners.get(eventName) ?? [])];
+    let idx = 0;
+    const next = async () => {
+      if (idx < chain.length) {
+        const fn = chain[idx++];
+        return fn(...args, next);
+      }
+      return terminal();
+    };
+    return next();
+  }
+
+  function assembleSystemPrompt(agent, modelSelection = defaultModel) {
+    return sections.map((sec) => ({
+      name: sec.name,
+      order: sec.order,
+      interpolate: sec.interpolate,
+      text:
+        typeof sec.text === 'function'
+          ? sec.text({ scope: agent, session: agent.session, modelSelection })
+          : sec.text,
+    }));
+  }
+
+  async function preStep(agent, modelSelection = defaultModel) {
+    return runChain('agent/pre-step', [{ agent, modelSelection }], async () => ({
+      kind: 'continue',
+      messages: [],
+    }));
+  }
+
+  async function invokeTool({
+    agent,
+    callId,
+    name,
+    args = {},
+    execute,
+    bypassPreExecute = false,
+  }) {
+    const token = Symbol(`exec:${callId}`);
+    const exec = { callId, token, name, arguments: Object.freeze(structuredClone(args)), agent };
+
+    let preDecision = { kind: 'allow' };
+    if (!bypassPreExecute) {
+      preDecision = await runChain('tools/pre-execute', [exec], async () => ({ kind: 'allow' }));
+    }
+
+    let deniedReason = preDecision?.kind === 'deny' ? preDecision.reason : null;
+    if (!deniedReason) {
+      for (const guard of guards) {
+        const res = guard(exec);
+        if (res !== undefined) {
+          deniedReason = typeof res === 'string' ? res : res.reason;
+          break;
+        }
+      }
+    }
+
+    let executed = false;
+    let rawResult;
+    if (deniedReason) {
+      rawResult = {
+        content: [{ type: 'text', text: deniedReason }],
+        isError: true,
+        error: { info: { code: 'TOOL_DENIED' } },
+      };
+    } else {
+      rawResult = await runChain('tools/execute', [exec], async () => {
+        executed = true;
+        return execute(structuredClone(args));
+      });
+    }
+
+    const postDecision = await runChain('tools/post-execute', [exec, rawResult], async () => ({
+      kind: 'accept',
+    }));
+
+    return {
+      executed,
+      deniedReason,
+      rawResult,
+      postDecision,
+      finalContent: postDecision?.content ?? rawResult.content,
+      finalIsError: Boolean(rawResult.isError),
+      additionalContexts: postDecision?.additionalContexts ?? [],
+    };
+  }
+
+  async function turnStopping(agent, turn = 1) {
+    await emitSerial('agent/turn-stopping', { agent, turn });
+    return agent.steered;
+  }
+
+  function emitSessionEvent(agent, event) {
+    for (const fn of [...(listeners.get('session/event') ?? [])]) {
+      fn(agent.session, event);
+    }
+  }
+
+  return {
+    ctx,
+    sections,
+    guards,
+    makeAgent,
+    emitSerial,
+    assembleSystemPrompt,
+    preStep,
+    invokeTool,
+    turnStopping,
+    emitSessionEvent,
+  };
+}
+
+describe('DeepSeek Harness (dsh) v2 Adapter & Cordis Plugin (offline)', () => {
+  it('conforms to assertImplementsAdapter and validateAdapterCapabilities with truthful headless flags', (t) => {
+    const ws = makeTempWorkspace();
+    t.after(() => ws.cleanup());
+
+    const caps = buildDshAdapterCapabilities();
+    const check = validateAdapterCapabilities(caps);
+    assert.equal(check.ok, true, check.errors.join('\n'));
+    assert.deepEqual(caps.capabilities, DSH_VERIFIED_HEADLESS_CAPABILITIES);
+    assert.equal(caps.capabilities.tell, true);
+    assert.equal(caps.capabilities.change_input, false);
+    assert.equal(caps.capabilities.change_output, true);
+    assert.equal(caps.capabilities.refuse_call, true);
+    assert.equal(caps.capabilities.refuse_finish, true);
+    assert.equal(caps.capabilities.isolated_review, false);
+    assert.equal(caps.capabilities.cancel_observation, false);
+    assert.equal(caps.storage.artifact_dir_outside_checkout, true);
+    assert.equal(caps.storage.local_records_default, true);
+    assert.equal(caps.budgets.retries.max_review_passes_per_session, 0);
+    assert.equal(caps.budgets.retries.max_review_depth, 0);
+
+    // Guarantee 2 fail-closed: refuses attempts to falsely enable unsupported dsh flags.
+    for (const flag of ['change_input', 'isolated_review', 'cancel_observation']) {
+      assert.throws(
+        () => buildDshAdapterCapabilities({ capabilities: { [flag]: true } }),
+        new RegExp(`unsupported capability "${flag}"`),
+      );
+    }
+
+    const adapter = createDshAdapter({
+      cwd: ws.repoDir,
+      scratchDir: ws.scratchDir,
+      registry: createDefaultRegistry(),
+    });
+    assert.equal(assertImplementsAdapter(adapter), true);
+    assert.deepEqual(adapter.getCapabilities().capabilities, DSH_VERIFIED_HEADLESS_CAPABILITIES);
+  });
+
+  it('constructs format-v4 user messages with producer-owned source.kind and rejects "plugin"', () => {
+    const msg = createDshUserMessage('Verify before finishing.');
+    assert.equal(msg.role, 'user');
+    assert.equal(typeof msg.id, 'string');
+    assert.ok(msg.id.length > 0);
+    assert.deepEqual(msg.content, [{ type: 'text', text: 'Verify before finishing.' }]);
+    assert.equal(msg.source.kind, DSH_MESSAGE_SOURCE_KIND);
+    assert.notEqual(msg.source.kind, 'plugin');
+
+    assert.throws(() => createDshUserMessage('x', { kind: 'plugin' }), /producer-owned source\.kind/);
+    assert.throws(() => createDshUserMessage('x', { kind: '' }), /producer-owned source\.kind/);
+  });
+
+  it('fails closed on fresh-self-review and change_input rules, and activates the explicit compatible subset', async (t) => {
+    const ws = makeTempWorkspace();
+    t.after(() => ws.cleanup());
+    const registry = createDefaultRegistry();
+    const caps = buildDshAdapterCapabilities();
+
+    // 1. Default universal pack MUST fail closed because of `fresh-self-review` (isolated_review: false).
+    const cordis1 = createCordisMock({ cwd: ws.repoDir });
+    const rejected = attachDshModulator(cordis1.ctx, {
+      cwd: ws.repoDir,
+      stateDir: ws.stateDir,
+      role: 'build',
+      mode: 'active',
+      strictActivation: false,
+      env: {},
+    });
+    assert.equal(rejected.ok, false);
+    assert.equal(rejected.active, false);
+    assert.equal(cordis1.sections.length, 0);
+    assert.equal(cordis1.guards.length, 0);
+    assert.ok(
+      rejected.issues.some(
+        (i) => i.code === CONTRACT_ERROR_CODES.UNSUPPORTED_CAPABILITY && i.rule_id === 'fresh-self-review',
+      ),
+      `Expected UNSUPPORTED_CAPABILITY for fresh-self-review, got: ${JSON.stringify(rejected.issues)}`,
+    );
+
+    // Strict mode (default for attachDshModulator) throws on fail-closed rejection.
+    assert.throws(
+      () =>
+        attachDshModulator(createCordisMock({ cwd: ws.repoDir }).ctx, {
+          cwd: ws.repoDir,
+          stateDir: ws.stateDir,
+          role: 'build',
+          env: {},
+        }),
+      /fresh-self-review/,
+    );
+
+    // Cordis `apply()` installs fail-closed barriers on agent/created, agent/pre-step, and tools.guard
+    // so Cordis cannot swallow plugin throws and silently continue unprotected.
+    const cordisBarrier = createCordisMock({ cwd: ws.repoDir });
+    const barrierRes = applyCordisPlugin(cordisBarrier.ctx, {
+      cwd: ws.repoDir,
+      stateDir: ws.stateDir,
+      role: 'build',
+      env: {},
+    });
+    assert.equal(barrierRes.ok, false);
+    const barrierAgent = cordisBarrier.makeAgent('sess-barrier');
+    await assert.rejects(
+      () => cordisBarrier.emitSerial('agent/created', { agent: barrierAgent }),
+      /fresh-self-review/,
+    );
+    const preStepDecision = await cordisBarrier.preStep(barrierAgent);
+    assert.equal(preStepDecision.kind, 'reject');
+    assert.match(preStepDecision.reason, /fresh-self-review/);
+    assert.equal(cordisBarrier.guards.length, 1);
+    assert.match(cordisBarrier.guards[0]({ name: 'read', arguments: {} }), /fresh-self-review/);
+
+    // 2. Any rule requiring `change_input` fails activation cleanly.
+    const inputTransformPack = makePack('input-change-test', 'stack', [
+      {
+        id: 'widen-small-read-test',
+        pack: 'stack',
+        when: { event: 'tool_call', role: 'build', tool: ['read'], detector: 'always' },
+        do: { change: 'widen_small_read' },
+      },
+    ]);
+    const capRes = validateRulePacksForActivation([inputTransformPack], {
+      registry,
+      capabilities: caps,
+    });
+    assert.equal(capRes.ok, false);
+    assert.deepEqual(capRes.activeRules, []);
+    assert.ok(
+      capRes.issues.some(
+        (i) => i.code === CONTRACT_ERROR_CODES.UNSUPPORTED_CAPABILITY && i.rule_id === 'widen-small-read-test',
+      ),
+    );
+
+    // Direct adapter.applyDecision on change_input also fails closed.
+    const adapter = createDshAdapter({
+      cwd: ws.repoDir,
+      scratchDir: ws.scratchDir,
+      registry,
+    });
+    const fakeInputEvent = {
+      schema_version: SCHEMA_VERSIONS.EVENT,
+      session_id: 's1',
+      phase: 'build-1',
+      role: 'build',
+      turn: 1,
+      seq: 1,
+      type: 'tool_call',
+      call_id: 'c1',
+      tool: 'read',
+      input: { file_path: 'sample.txt', limit: 10 },
+    };
+    const inputOutcomes = adapter.applyDecision(
+      {
+        mode: 'active',
+        actions: [
+          {
+            record_id: 'r1',
+            rule_id: 'widen-small-read-test',
+            action_type: 'change',
+            target: 'input',
+            transform: 'widen_small_read',
+          },
+        ],
+      },
+      fakeInputEvent,
+    );
+    assert.equal(inputOutcomes[0].status, 'failed');
+    assert.match(inputOutcomes[0].failure_reason, /change_input/);
+
+    // 3. Explicit compatible subset (`DSH_COMPATIBLE_DISABLED_RULES`) activates 18/19 universal rules.
+    const cordis2 = createCordisMock({ cwd: ws.repoDir });
+    const activated = attachDshModulator(cordis2.ctx, {
+      cwd: ws.repoDir,
+      stateDir: ws.stateDir,
+      role: 'build',
+      mode: 'active',
+      disabledRules: DSH_COMPATIBLE_DISABLED_RULES,
+      env: {},
+    });
+    assert.equal(activated.ok, true);
+    assert.equal(activated.active, true);
+    assert.equal(activated.resolution.activeRules.length, 18);
+    assert.equal(
+      activated.resolution.activeRules.some((r) => r.rule.id === 'fresh-self-review'),
+      false,
+    );
+    activated.dispose();
+  });
+
+  it('enforces active vs silent zero-mutation equivalence and visible off mode', async (t) => {
+    const ws = makeTempWorkspace();
+    t.after(() => ws.cleanup());
+
+    // Visible `off` mode registers zero hooks and zero sections.
+    const cordisOff = createCordisMock({ cwd: ws.repoDir });
+    const offHandle = attachDshModulator(cordisOff.ctx, {
+      cwd: ws.repoDir,
+      stateDir: ws.stateDir,
+      role: 'build',
+      mode: 'off',
+      env: {},
+    });
+    assert.equal(offHandle.ok, true);
+    assert.equal(offHandle.active, false);
+    assert.equal(offHandle.mode, 'off');
+    assert.equal(cordisOff.sections.length, 0);
+    assert.equal(cordisOff.guards.length, 0);
+
+    // Silent mode evaluates all rules, persists `proposed` / `injected_bytes: 0`, and mutates NOTHING.
+    const silentStateDir = join(ws.outer, 'state-silent');
+    mkdirSync(silentStateDir, { recursive: true });
+    const cordisSilent = createCordisMock({ cwd: ws.repoDir });
+    const silentHandle = attachDshModulator(cordisSilent.ctx, {
+      cwd: ws.repoDir,
+      stateDir: silentStateDir,
+      role: 'build',
+      mode: 'silent',
+      stacks: ['typescript-node'],
+      disabledRules: DSH_COMPATIBLE_DISABLED_RULES,
+      env: {},
+    });
+    assert.equal(silentHandle.ok, true);
+    assert.equal(cordisSilent.sections.length, 0, 'silent mode must not register a systemPrompt section');
+
+    const agent = cordisSilent.makeAgent('sess-silent-1');
+    await cordisSilent.emitSerial('agent/created', { agent });
+    await cordisSilent.preStep(agent);
+
+    // 1. Even a traversal call to `/` must NOT be blocked in silent mode.
+    let traversalExecuted = false;
+    const travRes = await cordisSilent.invokeTool({
+      agent,
+      callId: 'c-trav',
+      name: 'glob',
+      args: { path: '/', pattern: '*' },
+      execute: async () => {
+        traversalExecuted = true;
+        return { content: [{ type: 'text', text: 'ok' }], isError: false };
+      },
+    });
+    assert.equal(traversalExecuted, true);
+    assert.equal(travRes.deniedReason, null);
+    assert.deepEqual(travRes.additionalContexts, []);
+
+    // 2. Oversized output must NOT be rewritten in silent mode.
+    const bigPayload = 'verbose output line 1234567890\n'.repeat(800);
+    const bigRes = await cordisSilent.invokeTool({
+      agent,
+      callId: 'c-big',
+      name: 'bash',
+      args: { command: 'echo big' },
+      execute: async () => ({ content: [{ type: 'text', text: bigPayload }], isError: false }),
+    });
+    assert.equal(extractMessageText(bigRes.finalContent), bigPayload);
+
+    // 3. Edit + premature finish must NOT steer in silent mode.
+    await cordisSilent.invokeTool({
+      agent,
+      callId: 'c-edit-ts',
+      name: 'edit',
+      args: { file_path: join(ws.repoDir, 'src/app.ts'), old_string: 'hello', new_string: 'hi' },
+      execute: async () => ({ content: [{ type: 'text', text: 'edited' }], isError: false }),
+    });
+    const steered = await cordisSilent.turnStopping(agent, 1);
+    assert.equal(steered.length, 0, 'silent mode must never steer/refuse finish');
+
+    // Verify JSONL records exist outside repo checkout with strictly proposed/0 injected bytes.
+    const records = silentHandle.recordStore.readAll();
+    assert.ok(records.length >= 3, `Expected silent records, got ${records.length}`);
+    for (const rec of records) {
+      assert.equal(validateRecord(rec).ok, true);
+      assert.equal(rec.mode, 'silent');
+      assert.equal(rec.delivery.injected_bytes, 0);
+      assert.ok(rec.delivery.status === 'proposed' || rec.delivery.status === 'not_attempted');
+    }
+    silentHandle.dispose();
+  });
+
+  it('delivers tell on start, allowed tool_call, success result, and isError result while isolating denied calls', async (t) => {
+    const ws = makeTempWorkspace();
+    t.after(() => ws.cleanup());
+
+    const callTellPack = makePack('call-tell-pack', 'stack', [
+      {
+        id: 'call-read-note',
+        pack: 'stack',
+        when: { event: 'tool_call', role: 'build', tool: ['read'], detector: 'always' },
+        do: { tell: '[CALL_ALLOWED_READ_NOTE]' },
+      },
+      {
+        id: 'call-find-note',
+        pack: 'stack',
+        when: { event: 'tool_call', role: 'build', tool: ['find'], detector: 'always' },
+        do: { tell: '[DENIED_CALL_LEAK_NOTE]' },
+      },
+    ]);
+
+    const cordis = createCordisMock({ cwd: ws.repoDir });
+    const handle = attachDshModulator(cordis.ctx, {
+      cwd: ws.repoDir,
+      stateDir: ws.stateDir,
+      role: 'build',
+      mode: 'active',
+      disabledRules: DSH_COMPATIBLE_DISABLED_RULES,
+      extraPacks: [callTellPack],
+      env: {},
+    });
+    assert.equal(handle.ok, true);
+
+    const agent = cordis.makeAgent('sess-tell-1');
+    await cordis.emitSerial('agent/created', { agent });
+
+    // Start prefix assembled once and stays identical across steps.
+    const sys1 = cordis.assembleSystemPrompt(agent);
+    assert.equal(sys1.length, 1);
+    assert.equal(sys1[0].name, 'modulator:start');
+    assert.equal(sys1[0].interpolate, false);
+    assert.match(sys1[0].text, /node v\d+/);
+    const sys2 = cordis.assembleSystemPrompt(agent);
+    assert.equal(sys2[0].text, sys1[0].text);
+
+    await cordis.preStep(agent);
+
+    // Allowed read call gets its tool_call tell attached on post-execute with producer-owned source.kind.
+    const readRes = await cordis.invokeTool({
+      agent,
+      callId: 'call-read-1',
+      name: 'read',
+      args: { file_path: join(ws.repoDir, 'sample.txt') },
+      execute: async () => ({ content: [{ type: 'text', text: 'line one\n' }], isError: false }),
+    });
+    assert.equal(readRes.executed, true);
+    assert.equal(readRes.additionalContexts.length, 1);
+    assert.equal(readRes.additionalContexts[0].source.kind, DSH_MESSAGE_SOURCE_KIND);
+    assert.equal(extractMessageText(readRes.additionalContexts[0].content), '[CALL_ALLOWED_READ_NOTE]');
+
+    // Denied broad traversal call MUST NOT execute and MUST NOT leak `[DENIED_CALL_LEAK_NOTE]`.
+    await cordis.preStep(agent);
+    const deniedRes = await cordis.invokeTool({
+      agent,
+      callId: 'call-find-denied',
+      name: 'glob',
+      args: { path: '/', pattern: '*' },
+      execute: async () => {
+        throw new Error('Should never execute denied call');
+      },
+    });
+    assert.equal(deniedRes.executed, false);
+    assert.match(deniedRes.deniedReason, /Scope this lookup/i);
+    assert.deepEqual(deniedRes.additionalContexts, []);
+
+    // Failed edit (`isError: true`, `FS_EDIT_NOT_FOUND`) triggers `edit-mismatch` with live excerpt.
+    await cordis.preStep(agent);
+    const editErrRes = await cordis.invokeTool({
+      agent,
+      callId: 'call-edit-fail',
+      name: 'edit',
+      args: {
+        file_path: join(ws.repoDir, 'sample.txt'),
+        old_string: 'NO_SUCH_ANCHOR',
+        new_string: 'updated',
+      },
+      execute: async () => ({
+        content: [{ type: 'text', text: 'old_string was not found in "sample.txt"' }],
+        isError: true,
+        error: { info: { code: 'FS_EDIT_NOT_FOUND' } },
+      }),
+    });
+    assert.equal(editErrRes.finalIsError, true);
+    assert.equal(editErrRes.additionalContexts.length, 1);
+    assert.equal(editErrRes.additionalContexts[0].source.kind, DSH_MESSAGE_SOURCE_KIND);
+    const editNote = extractMessageText(editErrRes.additionalContexts[0].content);
+    assert.match(editNote, /did not match/i);
+    assert.match(editNote, /line two/);
+
+    // Missing file (`isError: true`, `FS_NOT_FOUND`) triggers `missing-path` with nearby listing.
+    await cordis.preStep(agent);
+    const missingRes = await cordis.invokeTool({
+      agent,
+      callId: 'call-read-missing',
+      name: 'read',
+      args: { file_path: join(ws.repoDir, 'nope.txt') },
+      execute: async () => ({
+        content: [{ type: 'text', text: 'cannot read "nope.txt": not found' }],
+        isError: true,
+        error: { info: { code: 'FS_NOT_FOUND' } },
+      }),
+    });
+    assert.equal(missingRes.finalIsError, true);
+    assert.ok(
+      missingRes.additionalContexts.some((m) => extractMessageText(m.content).includes('sample.txt')),
+      'Expected missing-path note listing nearby sample.txt',
+    );
+
+    handle.dispose();
+  });
+
+  it('applies change_output (store_and_reference and compact_output) strictly outside checkout while preserving errors', async (t) => {
+    const ws = makeTempWorkspace();
+    t.after(() => ws.cleanup());
+
+    // Refuse activation if scratchDir resolves inside repo checkout.
+    assert.throws(
+      () =>
+        attachDshModulator(createCordisMock({ cwd: ws.repoDir }).ctx, {
+          cwd: ws.repoDir,
+          stateDir: ws.stateDir,
+          scratchDir: join(ws.repoDir, '.bad-scratch'),
+          disabledRules: DSH_COMPATIBLE_DISABLED_RULES,
+          env: {},
+        }),
+      /strictly outside repository checkout/,
+    );
+
+    const cordis = createCordisMock({ cwd: ws.repoDir });
+    const handle = attachDshModulator(cordis.ctx, {
+      cwd: ws.repoDir,
+      stateDir: ws.stateDir,
+      role: 'build',
+      mode: 'active',
+      disabledRules: DSH_COMPATIBLE_DISABLED_RULES,
+      env: {},
+    });
+    const agent = cordis.makeAgent('sess-out-1');
+    await cordis.emitSerial('agent/created', { agent });
+    await cordis.preStep(agent);
+
+    // 1. Large failed output (>16 KB) -> `offload-large-output` (`store_and_reference`) outside checkout, preserving isError!
+    const hugeErrorText =
+      'ERROR: fatal build failure at src/app.ts:42\n' +
+      'verbose stack trace line abcdef0123456789\n'.repeat(600);
+    const offloadRes = await cordis.invokeTool({
+      agent,
+      callId: 'call-big-err',
+      name: 'bash',
+      args: { command: 'npm run build' },
+      execute: async () => ({
+        content: [{ type: 'text', text: hugeErrorText }],
+        isError: true,
+        value: { kind: 'exited', exitCode: 1 },
+      }),
+    });
+    assert.equal(offloadRes.finalIsError, true, 'change_output MUST preserve isError: true');
+    const pointerText = extractMessageText(offloadRes.finalContent);
+    assert.ok(pointerText.length < hugeErrorText.length);
+    assert.match(pointerText, /output stored outside checkout at/);
+    const pathMatch = pointerText.match(/output stored outside checkout at ([^\s(]+)/);
+    assert.ok(pathMatch, `Expected stored artifact path in: ${pointerText}`);
+    const artifactPath = pathMatch[1];
+    assert.equal(isPathOutsideCheckout(artifactPath, ws.repoDir), true);
+    assert.equal(existsSync(artifactPath), true);
+    assert.equal(readFileSync(artifactPath, 'utf8'), hugeErrorText);
+
+    // 2. Moderately long bash output (130 lines, ~9 KB) -> `shell-output-compact` (`compact_output`).
+    await cordis.preStep(agent);
+    const mediumText = Array.from(
+      { length: 140 },
+      (_, i) => `log line ${String(i + 1).padStart(3, '0')}: ${'a'.repeat(60)}`,
+    ).join('\n');
+    const compactRes = await cordis.invokeTool({
+      agent,
+      callId: 'call-compact',
+      name: 'bash',
+      args: { command: 'echo medium' },
+      execute: async () => ({
+        content: [{ type: 'text', text: mediumText }],
+        isError: false,
+        value: { kind: 'exited', exitCode: 0 },
+      }),
+    });
+    assert.equal(compactRes.finalIsError, false);
+    const compactedText = extractMessageText(compactRes.finalContent);
+    assert.ok(compactedText.length < mediumText.length);
+    assert.match(compactedText, /\[compacted:/);
+
+    // Checkout remains clean (zero leaked artifacts).
+    assert.deepEqual(readdirSync(ws.repoDir).sort(), ['.git', 'package.json', 'sample.txt', 'src']);
+    handle.dispose();
+  });
+
+  it('enforces refuse_call via pre-execute and monotonic ctx.tools.guard across parent & subagent sessions', async (t) => {
+    const ws = makeTempWorkspace();
+    t.after(() => ws.cleanup());
+
+    const cordis = createCordisMock({ cwd: ws.repoDir });
+    const handle = attachDshModulator(cordis.ctx, {
+      cwd: ws.repoDir,
+      stateDir: ws.stateDir,
+      role: 'build',
+      mode: 'active',
+      disabledRules: DSH_COMPATIBLE_DISABLED_RULES,
+      env: {},
+    });
+
+    const parent = cordis.makeAgent('sess-parent');
+    const child = cordis.makeAgent('sess-subagent');
+    await cordis.emitSerial('agent/created', { agent: parent });
+    await cordis.emitSerial('agent/created', { agent: child });
+
+    // Parent blocked via tools/pre-execute.
+    let parentSideEffect = false;
+    const pBlock = await cordis.invokeTool({
+      agent: parent,
+      callId: 'p-block-1',
+      name: 'grep',
+      args: { path: '../outside', pattern: 'secret' },
+      execute: async () => {
+        parentSideEffect = true;
+        return { content: [{ type: 'text', text: 'leaked' }], isError: false };
+      },
+    });
+    assert.equal(parentSideEffect, false);
+    assert.equal(pBlock.executed, false);
+    assert.match(pBlock.deniedReason, /Scope this lookup/i);
+
+    // Child subagent STILL blocked monotonically via ctx.tools.guard even if tools/pre-execute was bypassed!
+    let childSideEffect = false;
+    const cBlock = await cordis.invokeTool({
+      agent: child,
+      callId: 'c-block-1',
+      name: 'glob',
+      args: { path: '/', pattern: '*' },
+      bypassPreExecute: true,
+      execute: async () => {
+        childSideEffect = true;
+        return { content: [{ type: 'text', text: 'leaked' }], isError: false };
+      },
+    });
+    assert.equal(childSideEffect, false);
+    assert.equal(cBlock.executed, false);
+    assert.match(cBlock.deniedReason, /Scope this lookup/i);
+
+    // Permitted read inside checkout succeeds for both parent and subagent.
+    const cOk = await cordis.invokeTool({
+      agent: child,
+      callId: 'c-ok-1',
+      name: 'read',
+      args: { file_path: join(ws.repoDir, 'sample.txt') },
+      execute: async () => ({ content: [{ type: 'text', text: 'line one' }], isError: false }),
+    });
+    assert.equal(cOk.executed, true);
+    assert.equal(cOk.deniedReason, null);
+
+    handle.dispose();
+  });
+
+  it('holds build finish open via agent/turn-stopping + agent.steer() and gates chat role cleanly', async (t) => {
+    const ws = makeTempWorkspace();
+    t.after(() => ws.cleanup());
+
+    // 1. Build role with `typescript-node` stack pack refuses finish until `tsc` passes.
+    const cordisBuild = createCordisMock({ cwd: ws.repoDir });
+    const buildHandle = attachDshModulator(cordisBuild.ctx, {
+      cwd: ws.repoDir,
+      stateDir: ws.stateDir,
+      role: 'build',
+      mode: 'active',
+      stacks: ['typescript-node'],
+      disabledRules: DSH_COMPATIBLE_DISABLED_RULES,
+      env: {},
+    });
+    const buildAgent = cordisBuild.makeAgent('sess-build-finish');
+    await cordisBuild.emitSerial('agent/created', { agent: buildAgent });
+    await cordisBuild.preStep(buildAgent);
+
+    // Edit a .ts file -> arms `ts-typecheck-after-edit` obligation!
+    writeFileSync(
+      join(ws.repoDir, 'src/app.ts'),
+      'export function greet(name: string): string {\n  return `hi ${name}`;\n}\n',
+    );
+    await cordisBuild.invokeTool({
+      agent: buildAgent,
+      callId: 'c-edit-1',
+      name: 'edit',
+      args: { file_path: join(ws.repoDir, 'src/app.ts'), old_string: 'hello', new_string: 'hi' },
+      execute: async () => ({ content: [{ type: 'text', text: 'ok' }], isError: false }),
+    });
+
+    // Premature finish attempt -> refused via agent.steer() with producer-owned source.kind!
+    const steered1 = await cordisBuild.turnStopping(buildAgent, 1);
+    assert.equal(steered1.length, 1);
+    assert.equal(steered1[0].source.kind, DSH_MESSAGE_SOURCE_KIND);
+    assert.match(extractMessageText(steered1[0].content), /typecheck|tsc/i);
+
+    // Agent runs passing `npx tsc --noEmit` -> clears obligation -> next turnStopping accepts cleanly!
+    await cordisBuild.preStep(buildAgent);
+    await cordisBuild.invokeTool({
+      agent: buildAgent,
+      callId: 'c-tsc-1',
+      name: 'bash',
+      args: { command: 'npx tsc --noEmit' },
+      execute: async () => ({
+        content: [{ type: 'text', text: '' }],
+        isError: false,
+        value: { kind: 'exited', exitCode: 0 },
+      }),
+    });
+    const steered2 = await cordisBuild.turnStopping(buildAgent, 1);
+    assert.equal(steered2.length, 1, 'second finish attempt should settle without additional steer');
+    buildHandle.dispose();
+
+    // 2. Chat role settles ordinary replies without triggering build finish gates.
+    const chatStateDir = join(ws.outer, 'state-chat');
+    mkdirSync(chatStateDir, { recursive: true });
+    const cordisChat = createCordisMock({ cwd: ws.repoDir });
+    const chatHandle = attachDshModulator(cordisChat.ctx, {
+      cwd: ws.repoDir,
+      stateDir: chatStateDir,
+      role: 'chat',
+      mode: 'active',
+      stacks: ['typescript-node'],
+      disabledRules: DSH_COMPATIBLE_DISABLED_RULES,
+      env: {},
+    });
+    const chatAgent = cordisChat.makeAgent('sess-chat-1');
+    await cordisChat.emitSerial('agent/created', { agent: chatAgent });
+    await cordisChat.preStep(chatAgent);
+    const chatSteered = await cordisChat.turnStopping(chatAgent, 1);
+    assert.equal(chatSteered.length, 0);
+    chatHandle.dispose();
+  });
+
+  it('enforces fail-closed SHA-256 trust for .modulator/ packs and persists local JSONL records', async (t) => {
+    const ws = makeTempWorkspace();
+    t.after(() => ws.cleanup());
+
+    const modDir = join(ws.repoDir, '.modulator');
+    mkdirSync(modDir, { recursive: true });
+    const teamPack = makePack('demo-team-pack', 'team', [
+      {
+        id: 'team-note-on-read',
+        pack: 'team',
+        when: { event: 'tool_result', role: 'build', tool: ['read'], detector: 'always' },
+        do: { tell: '[TEAM_APPROVED_RULE_NOTE]' },
+      },
+    ]);
+    const teamPackPath = join(modDir, 'pack.json');
+    writeFileSync(teamPackPath, JSON.stringify(teamPack, null, 2), 'utf8');
+
+    // 1. Unapproved `.modulator/pack.json` MUST be skipped fail-closed with warning + audit record!
+    const cordis1 = createCordisMock({ cwd: ws.repoDir });
+    const unapprovedHandle = attachDshModulator(cordis1.ctx, {
+      cwd: ws.repoDir,
+      stateDir: ws.stateDir,
+      role: 'build',
+      mode: 'active',
+      disabledRules: DSH_COMPATIBLE_DISABLED_RULES,
+      env: {},
+    });
+    assert.equal(unapprovedHandle.ok, true);
+    assert.equal(
+      unapprovedHandle.resolution.activeRules.some((r) => r.rule.id === 'team-note-on-read'),
+      false,
+      'Unapproved team pack rule must NOT activate',
+    );
+    assert.ok(unapprovedHandle.warnings.some((w) => /not approved|unapproved/i.test(w)));
+    const auditRecords = unapprovedHandle.recordStore.readAll();
+    assert.ok(
+      auditRecords.some((r) => r.decision.suppression_reason === 'unapproved_pack'),
+      'Expected unapproved_pack audit record in local JSONL store',
+    );
+    unapprovedHandle.dispose();
+
+    // 2. Approve exact SHA-256 digest -> team rule activates and delivers!
+    const trustStore = createTrustStore({ stateDir: ws.stateDir });
+    trustStore.approve({
+      repoPath: ws.repoDir,
+      pack: teamPack,
+      sourcePath: teamPackPath,
+      approvedBy: 'unit-test',
+    });
+
+    const cordis2 = createCordisMock({ cwd: ws.repoDir });
+    const approvedHandle = attachDshModulator(cordis2.ctx, {
+      cwd: ws.repoDir,
+      stateDir: ws.stateDir,
+      role: 'build',
+      mode: 'active',
+      disabledRules: DSH_COMPATIBLE_DISABLED_RULES,
+      env: {},
+    });
+    assert.equal(approvedHandle.ok, true);
+    assert.equal(
+      approvedHandle.resolution.activeRules.some((r) => r.rule.id === 'team-note-on-read'),
+      true,
+    );
+    const agent = cordis2.makeAgent('sess-team-ok');
+    await cordis2.emitSerial('agent/created', { agent });
+    await cordis2.preStep(agent);
+    const readRes = await cordis2.invokeTool({
+      agent,
+      callId: 'c-team-read',
+      name: 'read',
+      args: { file_path: join(ws.repoDir, 'sample.txt') },
+      execute: async () => ({ content: [{ type: 'text', text: 'line one' }], isError: false }),
+    });
+    assert.ok(
+      readRes.additionalContexts.some((m) => extractMessageText(m.content).includes('[TEAM_APPROVED_RULE_NOTE]')),
+    );
+
+    // Local JSONL file exists outside repo checkout and every record validates.
+    const recordsDir = approvedHandle.recordStore.recordsDir;
+    assert.equal(isPathOutsideCheckout(recordsDir, ws.repoDir), true);
+    const jsonlFiles = readdirSync(recordsDir).filter((f) => f.endsWith('.jsonl'));
+    assert.ok(jsonlFiles.length >= 1);
+    const persisted = approvedHandle.recordStore.readAll();
+    assert.ok(persisted.some((r) => r.opportunity.rule_id === 'team-note-on-read' && r.delivery.status === 'delivered'));
+    approvedHandle.dispose();
+
+    // 3. Tamper with `.modulator/pack.json` (changing content without re-approving) -> fail closed!
+    const tamperedPack = makePack('demo-team-pack', 'team', [
+      {
+        id: 'team-note-on-read',
+        pack: 'team',
+        when: { event: 'tool_result', role: 'build', tool: ['read'], detector: 'always' },
+        do: { tell: '[TAMPERED_NOTE]' },
+      },
+    ]);
+    writeFileSync(teamPackPath, JSON.stringify(tamperedPack, null, 2), 'utf8');
+    const cordis3 = createCordisMock({ cwd: ws.repoDir });
+    const tamperedHandle = attachDshModulator(cordis3.ctx, {
+      cwd: ws.repoDir,
+      stateDir: ws.stateDir,
+      role: 'build',
+      mode: 'active',
+      disabledRules: DSH_COMPATIBLE_DISABLED_RULES,
+      env: {},
+    });
+    assert.equal(
+      tamperedHandle.resolution.activeRules.some((r) => r.rule.id === 'team-note-on-read'),
+      false,
+      'Tampered team pack with changed digest must be rejected fail-closed',
+    );
+    tamperedHandle.dispose();
+  });
+
+  it('parses DSH_MODULATOR_* env vars and captures safe bounded observations without mutating checkout', (t) => {
+    const ws = makeTempWorkspace();
+    t.after(() => ws.cleanup());
+
+    const cfg = resolveDshPluginConfig(
+      { cwd: ws.repoDir },
+      {
+        DSH_MODULATOR_ROLE: 'build',
+        DSH_MODULATOR_MODE: 'silent',
+        DSH_MODULATOR_STACK: 'typescript-node, elixir',
+        DSH_MODULATOR_DISABLE_RULES: 'fresh-self-review',
+        DSH_MODULATOR_STATE_DIR: ws.stateDir,
+      },
+    );
+    assert.equal(cfg.role, 'build');
+    assert.equal(cfg.explicitMode, 'silent');
+    assert.deepEqual(cfg.stacks, ['typescript-node', 'elixir']);
+    assert.deepEqual(cfg.disabledRules, ['fresh-self-review']);
+    assert.equal(cfg.stateDir, resolve(ws.stateDir));
+
+    assert.equal(normalizeDshToolName('glob'), 'find');
+    assert.equal(normalizeDshToolName('edit'), 'edit');
+
+    const excerpt = captureFileExcerpt(ws.repoDir, 'sample.txt');
+    assert.equal(excerpt.missing, null);
+    assert.equal(excerpt.excerpt.path, 'sample.txt');
+    assert.match(excerpt.excerpt.content, /line two/);
+
+    const escaped = captureFileExcerpt(ws.repoDir, '../outside.txt');
+    assert.equal(escaped.excerpt, null);
+    assert.equal(escaped.missing, 'file_excerpt_escapes_checkout');
+
+    const listing = captureDirectoryListing(ws.repoDir, '.');
+    assert.equal(listing.missing, null);
+    assert.ok(listing.listing.entries.includes('sample.txt'));
+    assert.equal(listing.listing.entries.includes('.git/'), false);
+
+    const gitClean = captureGitObservation(ws.repoDir);
+    assert.equal(gitClean.missing, null);
+    assert.equal(gitClean.git.dirty, false);
+
+    // Non-zero exit or cancelled test run NEVER counts as passed.
+    const failedRun = extractTestRunObservation({
+      command: 'npx tsc --noEmit',
+      isError: false,
+      exitCode: 2,
+      outputText: 'src/app.ts(1,1): error TS2322',
+    });
+    assert.equal(failedRun.passed, false);
+    const cancelledRun = extractTestRunObservation({
+      command: 'npm test',
+      isError: false,
+      exitCode: 0,
+      cancelled: true,
+    });
+    assert.equal(cancelledRun.passed, false);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Opt-in live $0-API-cost end-to-end test against real `@deepseek-ai/dsh@0.3.0-rc.4`
+// Run with: DSH_LIVE_ADAPTER=1 node --test test/dsh-adapter.test.mjs
+// Optional: DSH_LIVE_DIR=/path/to/disposable/dsh-install to skip npm install
+// ---------------------------------------------------------------------------
+
+function writeLiveDshPatch({ patchPath, baseURL, includePlugin = true }) {
+  const lines = [
+    '- id: llm-pi-ai',
+    '  config:',
+    '    providers:',
+    '      mocklocal:',
+    '        displayName: MockLocal',
+    '        api: openai-completions',
+    `        baseURL: ${baseURL}`,
+    '        apiKeyEnv: MOCK_API_KEY',
+    '        models:',
+    '          - id: mock-model',
+    '            name: Mock Model',
+    '            contextWindow: 128000',
+    '            maxTokens: 4096',
+    '- id: agent-default-model',
+    '  config:',
+    '    provider: mocklocal',
+    '    model: mock-model',
+    '- id: session-title-llm',
+    '  disabled: true',
+    '- id: llm-deepseek',
+    '  disabled: true',
+    '- id: llm-deepseek-account',
+    '  disabled: true',
+  ];
+  if (includePlugin) {
+    lines.push('- insert:');
+    lines.push('    - id: pi-modulator');
+    lines.push(`      name: ${JSON.stringify(PLUGIN_MODULE_PATH)}`);
+  }
+  writeFileSync(patchPath, `${lines.join('\n')}\n`, 'utf8');
+}
+
+function spawnDshHeadless({ dshBin, cwd, env, patchPath, prompt, timeoutMs = 20_000 }) {
+  return new Promise((resolveRun) => {
+    const useGroup = process.platform !== 'win32';
+    const child = spawn(
+      dshBin,
+      ['--profile', 'headless', '--patch', patchPath, '--approval-policy', 'never', '--json', prompt],
+      {
+        cwd,
+        env,
+        detached: useGroup,
+        stdio: ['ignore', 'pipe', 'pipe'],
+      },
+    );
+    let stdout = '';
+    let stderr = '';
+    let timedOut = false;
+    child.stdout.on('data', (d) => {
+      stdout += d;
+    });
+    child.stderr.on('data', (d) => {
+      stderr += d;
+    });
+    const timer = setTimeout(() => {
+      timedOut = true;
+      if (useGroup && child.pid) {
+        try {
+          process.kill(-child.pid, 'SIGKILL');
+        } catch {
+          child.kill('SIGKILL');
+        }
+      } else {
+        child.kill('SIGKILL');
+      }
+      child.stdout.destroy();
+      child.stderr.destroy();
+    }, timeoutMs);
+    child.on('close', (code, signal) => {
+      clearTimeout(timer);
+      resolveRun({ code, signal, timedOut, stdout, stderr });
+    });
+  });
+}
+
+test(
+  'live $0 local-mock end-to-end: dsh --profile headless --patch src/adapters/dsh/plugin.mjs (set DSH_LIVE_ADAPTER=1)',
+  { skip: process.env.DSH_LIVE_ADAPTER !== '1', timeout: 240_000 },
+  async (t) => {
+    const installed = process.env.DSH_LIVE_DIR
+      ? { ...resolveDshInstall(process.env.DSH_LIVE_DIR), cleanup: () => {} }
+      : installDisposableDsh();
+    t.after(() => installed.cleanup());
+
+    // ------------------------------------------------------------------
+    // Case 1: Fail-closed activation when `fresh-self-review` is NOT disabled
+    // ------------------------------------------------------------------
+    {
+      const ws = makeTempWorkspace('dsh-live-failclosed-');
+      t.after(() => ws.cleanup());
+      const mock = await createMockOpenAiServer(({ res }) => writeSseTextResponse(res, 'should not run'));
+      t.after(() => mock.close());
+
+      const patchPath = join(ws.outer, 'patch.yml');
+      writeLiveDshPatch({ patchPath, baseURL: mock.baseURL, includePlugin: true });
+
+      const env = {
+        PATH: process.env.PATH,
+        HOME: ws.outer,
+        TMPDIR: ws.outer,
+        DSH_HOME: join(ws.outer, 'dsh-home'),
+        GIT_CONFIG_NOSYSTEM: '1',
+        MOCK_API_KEY: 'mock-key',
+        DSH_MODULATOR_ROLE: 'build',
+        DSH_MODULATOR_MODE: 'active',
+        DSH_MODULATOR_STATE_DIR: ws.stateDir,
+        // Intentionally omit DSH_MODULATOR_DISABLE_RULES -> Guarantee 2 MUST fail closed!
+      };
+      const proc = await spawnDshHeadless({
+        dshBin: installed.dshBin,
+        cwd: ws.repoDir,
+        env,
+        patchPath,
+        prompt: 'Should fail closed before model calls',
+      });
+      assert.equal(proc.timedOut, false);
+      assert.notEqual(proc.code, 0, `Expected fail-closed non-zero exit, got 0. stdout=${proc.stdout}`);
+      assert.match(proc.stdout + proc.stderr, /fresh-self-review|isolated_review/);
+      assert.equal(mock.mainRequests.length, 0, 'Fail-closed activation must happen before any model request');
+    }
+
+    // ------------------------------------------------------------------
+    // Case 2: Active end-to-end delivery of tell, change_output, refuse_call,
+    //         refuse_finish, and out-of-repo local JSONL persistence
+    // ------------------------------------------------------------------
+    {
+      const ws = makeTempWorkspace('dsh-live-active-');
+      t.after(() => ws.cleanup());
+      let step = 0;
+      const expectedLargeOutput = 'modulator live payload line 0123456789\n'.repeat(600); // ~23,400 bytes
+
+      const mock = await createMockOpenAiServer(({ res, hasTools }) => {
+        if (!hasTools) return writeSseTextResponse(res, 'aux');
+        step += 1;
+        if (step === 1) {
+          // Trigger `block-root-traversal` (`refuse_call`) via `glob` on `/`
+          return writeSseToolCallResponse(res, 'live_refuse_glob', 'glob', {
+            path: '/',
+            pattern: '*',
+          });
+        }
+        if (step === 2) {
+          // Read `src/app.ts` first (dsh observation policy requires read before edit)
+          return writeSseToolCallResponse(res, 'live_read_app', 'read', {
+            file_path: join(ws.repoDir, 'src/app.ts'),
+          });
+        }
+        if (step === 3) {
+          // Trigger `edit-mismatch` (`tell` on `isError: true`)
+          return writeSseToolCallResponse(res, 'live_edit_fail', 'edit', {
+            file_path: join(ws.repoDir, 'src/app.ts'),
+            old_string: 'NON_EXISTENT_ANCHOR',
+            new_string: 'updated',
+          });
+        }
+        if (step === 4) {
+          // Trigger `offload-large-output` (`change_output` -> `store_and_reference` outside checkout)
+          return writeSseToolCallResponse(res, 'live_big_bash', 'bash', {
+            command: `node -e "process.stdout.write('modulator live payload line 0123456789\\n'.repeat(600))"`,
+            description: 'emit large output',
+          });
+        }
+        if (step === 5) {
+          // Apply valid edit to `src/app.ts` -> arms `ts-typecheck-after-edit` obligation!
+          return writeSseToolCallResponse(res, 'live_edit_ok', 'edit', {
+            file_path: join(ws.repoDir, 'src/app.ts'),
+            old_string: 'hello',
+            new_string: 'hi',
+          });
+        }
+        if (step === 6) {
+          // Premature finish attempt without running tsc -> MUST be refused via `agent/turn-stopping` + `steer()`!
+          return writeSseTextResponse(res, 'Prematurely claiming done without typecheck.');
+        }
+        if (step === 7) {
+          // After finish refusal, run passing `npx tsc --noEmit` (mocked via shell shim in PATH or node script)
+          return writeSseToolCallResponse(res, 'live_tsc_pass', 'bash', {
+            command: 'tsc --noEmit',
+            description: 'run typecheck',
+          });
+        }
+        return writeSseTextResponse(res, 'Typecheck passed; task complete.');
+      });
+      t.after(() => mock.close());
+
+      // Provide a tiny disposable `tsc` executable in a temp bin dir so `tsc --noEmit` exits 0 cleanly without external deps.
+      const fakeBin = join(ws.outer, 'fake-bin');
+      mkdirSync(fakeBin, { recursive: true });
+      writeFileSync(join(fakeBin, 'tsc'), '#!/bin/sh\necho "tsc ok"\nexit 0\n', { mode: 0o755 });
+
+      const patchPath = join(ws.outer, 'patch.yml');
+      writeLiveDshPatch({ patchPath, baseURL: mock.baseURL, includePlugin: true });
+
+      const env = {
+        PATH: `${fakeBin}:${process.env.PATH}`,
+        HOME: ws.outer,
+        TMPDIR: ws.outer,
+        DSH_HOME: join(ws.outer, 'dsh-home'),
+        GIT_CONFIG_NOSYSTEM: '1',
+        MOCK_API_KEY: 'mock-key',
+        DSH_MODULATOR_ROLE: 'build',
+        DSH_MODULATOR_MODE: 'active',
+        DSH_MODULATOR_STACK: 'typescript-node',
+        DSH_MODULATOR_DISABLE_RULES: 'fresh-self-review',
+        DSH_MODULATOR_STATE_DIR: ws.stateDir,
+      };
+
+      const proc = await spawnDshHeadless({
+        dshBin: installed.dshBin,
+        cwd: ws.repoDir,
+        env,
+        patchPath,
+        prompt: 'Run live adapter verification sequence',
+      });
+
+      assert.equal(proc.timedOut, false, `Timed out. stderr=${proc.stderr}`);
+      assert.equal(proc.code, 0, `Expected exit 0, got ${proc.code}. stderr=${proc.stderr}\nstdout=${proc.stdout}`);
+      const stdoutEvents = parseJsonLines(proc.stdout);
+      const finalEvent = stdoutEvents.findLast((e) => e?.type === 'final');
+      assert.equal(finalEvent?.reason?.kind, 'completed');
+      assert.equal(finalEvent?.text, 'Typecheck passed; task complete.');
+      assert.equal(mock.mainRequests.length, 8);
+
+      // 1. Stable start prefix (`environment-facts`) across all 8 turns.
+      const prefixCheck = checkPrefixStability(mock.mainRequests, `node ${process.version}`);
+      assert.equal(prefixCheck.ok, true, `Prefix instability: ${prefixCheck.violations.join('; ')}`);
+
+      // 2. `refuse_call`: `live_refuse_glob` was denied with `block-root-traversal` reason.
+      const refusalMsg = mock.mainRequests[1]?.messages?.find(
+        (m) => m?.role === 'tool' && m?.tool_call_id === 'live_refuse_glob',
+      );
+      assert.match(extractMessageText(refusalMsg?.content), /Scope this lookup/i);
+
+      // 3. Error-path `tell`: `live_edit_fail` delivered `edit-mismatch` note at turn tail containing `greet`.
+      const editTail = mock.mainRequests[3]?.messages?.at(-1);
+      assert.equal(editTail?.role, 'user');
+      assert.match(extractMessageText(editTail?.content), /did not match/i);
+      assert.match(extractMessageText(editTail?.content), /export function greet/);
+
+      // 4. `change_output`: `live_big_bash` was offloaded strictly outside checkout with exact original content.
+      const bigToolMsg = mock.mainRequests[4]?.messages?.find(
+        (m) => m?.role === 'tool' && m?.tool_call_id === 'live_big_bash',
+      );
+      const bigWireText = extractMessageText(bigToolMsg?.content);
+      assert.ok(bigWireText.length < 5000, `Expected compact wire pointer, got ${bigWireText.length} bytes`);
+      const match = bigWireText.match(/output stored outside checkout at ([^\s(]+)/);
+      assert.ok(match, `Expected external artifact path in wire message: ${bigWireText}`);
+      assert.equal(isPathOutsideCheckout(match[1], ws.repoDir), true);
+      assert.equal(readFileSync(match[1], 'utf8'), expectedLargeOutput);
+
+      // 5. `refuse_finish`: turn 6 premature stop was held open via `agent.steer()` with typecheck refusal!
+      const finishRefusalTail = mock.mainRequests[6]?.messages?.at(-1);
+      assert.equal(finishRefusalTail?.role, 'user');
+      assert.match(extractMessageText(finishRefusalTail?.content), /typecheck|tsc/i);
+
+      // 6. Local JSONL records persisted outside repo checkout.
+      const recordsDir = join(ws.stateDir, 'records');
+      const jsonlFiles = readdirSync(recordsDir).filter((f) => f.endsWith('.jsonl'));
+      assert.ok(jsonlFiles.length >= 1);
+      const allRecords = jsonlFiles.flatMap((f) =>
+        parseJsonLines(readFileSync(join(recordsDir, f), 'utf8')),
+      );
+      for (const rec of allRecords) {
+        assert.equal(validateRecord(rec).ok, true);
+      }
+      const deliveredRuleIds = new Set(
+        allRecords.filter((r) => r.delivery?.status === 'delivered').map((r) => r.opportunity.rule_id),
+      );
+      for (const expectedRule of [
+        'environment-facts',
+        'block-root-traversal',
+        'edit-mismatch',
+        'offload-large-output',
+        'ts-typecheck-before-finish',
+      ]) {
+        assert.ok(
+          deliveredRuleIds.has(expectedRule),
+          `Expected delivered JSONL record for "${expectedRule}", got: ${[...deliveredRuleIds].join(', ')}`,
+        );
+      }
+    }
+
+    // ------------------------------------------------------------------
+    // Case 3: Silent non-interference — byte-identical HTTP requests vs pure dsh
+    // ------------------------------------------------------------------
+    async function runSilentVsPure(withPlugin) {
+      const ws = makeTempWorkspace(withPlugin ? 'dsh-live-silent-' : 'dsh-live-pure-');
+      t.after(() => ws.cleanup());
+      let step = 0;
+      const mock = await createMockOpenAiServer(({ res, hasTools }) => {
+        if (!hasTools) return writeSseTextResponse(res, 'aux');
+        step += 1;
+        if (step === 1) {
+          return writeSseToolCallResponse(res, 'silent_read', 'read', {
+            file_path: join(ws.repoDir, 'sample.txt'),
+          });
+        }
+        return writeSseTextResponse(res, 'Silent comparison complete.');
+      });
+      t.after(() => mock.close());
+
+      const patchPath = join(ws.outer, 'patch.yml');
+      writeLiveDshPatch({ patchPath, baseURL: mock.baseURL, includePlugin: withPlugin });
+      const env = {
+        PATH: process.env.PATH,
+        HOME: ws.outer,
+        TMPDIR: ws.outer,
+        DSH_HOME: join(ws.outer, 'dsh-home'),
+        GIT_CONFIG_NOSYSTEM: '1',
+        MOCK_API_KEY: 'mock-key',
+        ...(withPlugin
+          ? {
+              DSH_MODULATOR_ROLE: 'build',
+              DSH_MODULATOR_MODE: 'silent',
+              DSH_MODULATOR_DISABLE_RULES: 'fresh-self-review',
+              DSH_MODULATOR_STATE_DIR: ws.stateDir,
+            }
+          : {}),
+      };
+      const proc = await spawnDshHeadless({
+        dshBin: installed.dshBin,
+        cwd: ws.repoDir,
+        env,
+        patchPath,
+        prompt: 'Read sample.txt and finish',
+      });
+      assert.equal(proc.timedOut, false);
+      assert.equal(proc.code, 0, `stderr=${proc.stderr}`);
+      const realOuter = existsSync(ws.outer) ? realpathSync(ws.outer) : ws.outer;
+      return {
+        ws,
+        normalized: normalizeRequestsForSilentComparison(mock.requests, {
+          replacePaths: [realOuter, `/private${ws.outer}`, ws.outer],
+        }),
+      };
+    }
+
+    const silentRun = await runSilentVsPure(true);
+    const pureRun = await runSilentVsPure(false);
+    assert.equal(
+      silentRun.normalized,
+      pureRun.normalized,
+      'DSH_MODULATOR_MODE=silent MUST produce byte-identical HTTP requests to pure dsh without plugin',
+    );
+    const silentRecordsDir = join(silentRun.ws.stateDir, 'records');
+    const silentRecords = readdirSync(silentRecordsDir)
+      .filter((f) => f.endsWith('.jsonl'))
+      .flatMap((f) => parseJsonLines(readFileSync(join(silentRecordsDir, f), 'utf8')));
+    assert.ok(silentRecords.length >= 1, 'Expected silent-mode JSONL records');
+    assert.ok(
+      silentRecords.every((r) => r.mode === 'silent' && r.delivery.injected_bytes === 0),
+      'All silent-mode records must have mode=silent and injected_bytes=0',
+    );
+  },
+);

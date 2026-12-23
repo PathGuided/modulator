@@ -1,0 +1,108 @@
+# DeepSeek Harness (`dsh`) v2 adapter
+
+The DeepSeek Harness adapter ([`src/adapters/dsh/`](../../src/adapters/dsh/index.mjs)) integrates Pi Modulator v2 with `@deepseek-ai/dsh@0.3.0-rc.4` in headless mode through a zero-dependency Cordis plugin ([`src/adapters/dsh/plugin.mjs`](../../src/adapters/dsh/plugin.mjs)).
+
+## Capability manifest and fail-closed activation
+
+`buildDshAdapterCapabilities()` declares the four capabilities verified by the [headless runtime probes](./dsh-probe-results.md) and keeps the three unsupported capabilities strictly `false`:
+
+| Flag | Value | `dsh` 0.3.0-rc.4 headless mechanism |
+| --- | --- | --- |
+| `tell` | `true` | Stable start prefix via `ctx.systemPrompt.section({ interpolate: false })`; turn-tail `additionalContexts` with producer-owned `source.kind` (`pi-modulator`) on allowed calls and tool results (including `isError: true`) |
+| `change_input` | `false` | Excluded upstream: `dsh` logs and freezes tool arguments before `tools/pre-execute` |
+| `change_output` | `true` | `tools/post-execute` applies `compact_output` or `store_and_reference`, preserving `isError` and writing offloaded artifacts strictly outside the repository checkout |
+| `refuse_call` | `true` | `tools/pre-execute` (`{ kind: 'deny' }`) plus monotonic `ctx.tools.guard()` across parent and spawned `subagent` sessions |
+| `refuse_finish` | `true` | Awaited serial `agent/turn-stopping` calls `agent.steer()` with combined unresolved finish refusals |
+| `isolated_review` | `false` | Unverified snapshot isolation, child cancellation, and parent usage accounting |
+| `cancel_observation` | `false` | Standalone plugin receives identical `aborted/disposed` events for `SIGINT` (`exit 130`) and `SIGTERM` (`exit 0`) |
+
+Under Guarantee 2, activation fails closed if any enabled rule requires an unsupported capability:
+
+- The bundled [universal pack](../../packs/universal/pack.json) fails activation by default because `fresh-self-review` requires `isolated_review`.
+- Any pack containing a `change_input` rule (such as `widen_small_read`) fails activation.
+- Because Cordis catches synchronous throws inside `apply()` and continues booting, [`src/adapters/dsh/plugin.mjs`](../../src/adapters/dsh/plugin.mjs) writes the rejection to `stderr` and installs fail-closed barriers on `agent/created`, `agent/pre-step`, and `ctx.tools.guard()` so the session halts before any model request is sent.
+
+## Compatible subset and configuration
+
+Disable `fresh-self-review` explicitly rather than downgrading enforcement. The remaining 18 of 19 bundled universal rules—and stack packs such as `typescript-node` and `elixir`—activate cleanly on `dsh` headless.
+
+### Patch overlay for `dsh --patch`
+
+Create a Cordis patch overlay pointing at the plugin module (replace `/path/to/pi-modulator` with the path to this repository):
+
+```yaml
+- insert:
+    - id: pi-modulator
+      name: "/path/to/pi-modulator/src/adapters/dsh/plugin.mjs"
+```
+
+Run `dsh` in headless mode with the overlay and environment configuration:
+
+```sh
+DSH_MODULATOR_ROLE=build \
+DSH_MODULATOR_MODE=active \
+DSH_MODULATOR_STACK=typescript-node \
+DSH_MODULATOR_DISABLE_RULES=fresh-self-review \
+DSH_MODULATOR_STATE_DIR="$HOME/.local/state/pi-modulator" \
+dsh --profile headless --patch ./modulator-patch.yml "Implement and verify the change"
+```
+
+### Environment variables and YAML config
+
+Options can be set either under `config:` on the inserted Cordis plugin entry or through environment variables (explicit plugin config takes precedence over environment variables):
+
+| Environment variable | Plugin config key | Values / default | Behavior |
+| --- | --- | --- | --- |
+| `DSH_MODULATOR_ROLE` | `role` | `chat` (default), `build`, `review` | Controls role-gated rules. In `chat`, ordinary replies settle without running `build` or `review` finish gates unless an obligation is open. |
+| `DSH_MODULATOR_MODE` | `mode` | `active` (default), `silent`, `off` | `silent` records opportunities locally (`delivery.status = "proposed"`, `injected_bytes = 0`) without registering system prompt sections, modifying outputs, denying calls, or steering finishes. `off` registers no hooks. |
+| `DSH_MODULATOR_STACK` | `stacks` | Comma-separated stack names (e.g. `typescript-node,elixir`) | Loads bundled stack packs from `packs/stack/<name>/`. |
+| `DSH_MODULATOR_DISABLE_RULES` | `disabled_rules` | Comma-separated rule IDs (e.g. `fresh-self-review`) | Explicitly disables named rules. Programmatic callers can import `DSH_COMPATIBLE_DISABLED_RULES`. |
+| `DSH_MODULATOR_STATE_DIR` | `state_dir` | Default: `$XDG_STATE_HOME/pi-modulator` or `$HOME/.local/state/pi-modulator` | Out-of-repo directory for `trust-store.json`, local JSONL `records/`, and offloaded `scratch/` artifacts. Activation fails closed if the scratch path resolves inside the repository checkout. |
+
+Alternatively, a repository can disable `fresh-self-review` in `.modulator/config.json`:
+
+```json
+{
+  "schema_version": "pathguided-modulator-config/v2",
+  "stacks": ["typescript-node"],
+  "disabled_rules": ["fresh-self-review"]
+}
+```
+
+## Repository trust and local records
+
+Repository-local packs in `.modulator/pack.json` and `.modulator/rules.json` are verified against the SHA-256 trust store (`<state_dir>/trust-store.json`) bound to the canonical repository path and exact pack digest:
+
+- Unapproved team packs are skipped fail-closed with a warning and an `unapproved_pack` audit record written to `<state_dir>/records/`.
+- Tampered packs (declared digest mismatch) fail activation closed after recording the audit entry.
+- Approve or revoke repository packs with `pi-modulator trust approve` / `pi-modulator trust revoke` (using the same `state_dir`).
+
+Intervention records are written as local JSONL files under `<state_dir>/records/` outside the repository checkout. Offloaded `store_and_reference` tool outputs are written with `0600` permissions under `<state_dir>/scratch/artifacts/`.
+
+## Tool mapping and observation caveats
+
+- `dsh`'s file-finder tool `glob` is normalized to `find` on Modulator events so universal lookup and `block-root-traversal` rules apply without changing core detectors.
+- Structured `dsh` filesystem errors (`FS_EDIT_NOT_FOUND`, `FS_NOT_FOUND`) are annotated on the event-only `output_excerpt` so `edit-mismatch` and `missing-path` fire while leaving the tool output returned to the model unchanged.
+- `dsh-tool-bash` enforces a 64 KiB stdout capture buffer before `tools/post-execute` runs and reports non-zero shell exit codes with `isError: false`. The adapter reads `result.value.exitCode` so failing verification commands never count as passing test runs.
+
+## Verification
+
+Run from the repository root with Node.js 22.19 or later:
+
+```sh
+# Offline unit and Cordis-mock tests (included in npm test)
+node --test test/dsh-adapter.test.mjs
+
+# Live $0-API-cost end-to-end test using a disposable @deepseek-ai/dsh@0.3.0-rc.4 install
+# and a local 127.0.0.1 mock OpenAI SSE server
+DSH_LIVE_ADAPTER=1 node --test test/dsh-adapter.test.mjs
+
+# Reuse an existing disposable dsh install directory outside the repository
+DSH_LIVE_ADAPTER=1 DSH_LIVE_DIR="$DSH_PROBE_DIR" node --test test/dsh-adapter.test.mjs
+```
+
+## Known limits
+
+- **Verified surface:** Headless `dsh --profile headless` with native tools on `@deepseek-ai/dsh@0.3.0-rc.4`. Interactive TUI, Web, SDK, and programmatic tool calling (`tool-registry-ptc`) remain unverified.
+- **Unsupported capabilities:** `change_input`, `isolated_review`, and `cancel_observation` remain `false`. External supervisors that enforce run deadlines must track their own timeout state and require a `final` JSON event with `reason.kind === "completed"` rather than relying on process exit code `0` after `SIGTERM`.
+- **Developer preview:** `@deepseek-ai/dsh@0.3.0-rc.4` is a release candidate that declares `engines.node: "^24.22.3 || >=26.13.1"`. Keep the flat root package layout without adding `@deepseek-ai/dsh` to repository dependencies.
