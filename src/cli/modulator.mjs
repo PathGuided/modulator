@@ -588,18 +588,22 @@ function selectPg17Runs(imported, flags) {
       (r, idx) =>
         String(idx) === target ||
         r.session_id === target ||
+        r.arm === target ||
+        r.label === target ||
         r.metadata?.arm === target ||
         r.metadata?.label === target,
     );
     if (selectedRuns.length === 0) {
-      const available = imported.runs.map((r, i) => `${i}:${r.session_id}`).join(', ');
+      const available = imported.runs
+        .map((r, i) => `${i}:${r.label ?? r.arm ?? r.session_id}`)
+        .join(', ');
       throw new Error(`No PG17 run matched --run "${target}". Available: ${available}`);
     }
   }
   return {
     sourceFormat: 'pg17-report',
     runs: selectedRuns.map((r) => ({
-      label: r.session_id,
+      label: r.label ?? r.session_id,
       events: r.events,
       warnings: r.warnings ?? [],
       metadata: r.metadata ?? {},
@@ -779,7 +783,7 @@ function cmdReplay(positionals, flags, seenFlags, io) {
       event_count: replayResult.event_count,
       session_ids: replayResult.session_ids,
       decisions_count: replayResult.decisions.length,
-      selected_actions_count: replayResult.decisions.reduce((sum, d) => sum + d.actions.length, 0),
+      selected_actions_count: replayResult.records.filter((r) => r.decision?.status === 'selected').length,
       records_count: replayResult.records.length,
       digest: replayResult.digest,
       deterministic,

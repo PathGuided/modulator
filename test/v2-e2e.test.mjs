@@ -886,13 +886,13 @@ test('v2 CLI integration: explain, trust approve/check/list/revoke, replay, scor
     assert.equal(checkRevoked.code, 1);
     assert.equal(JSON.parse(checkRevoked.stdout).checks[0].status, 'revoked');
 
-    // 7. replay PG17 report through real v2 engine with --verify-determinism + --out + --scorecard
+    // 7. replay PG17 report through real v2 engine with --run vanilla-1, --verify-determinism + --out + --scorecard
     const replayRecordsPath = join(ws.outer, 'replayed-records.jsonl');
     const replayRes = runCliProcess([
       'replay',
       PG17_REPORT,
       '--run',
-      '0',
+      'vanilla-1',
       '--state-dir',
       ws.stateDir,
       '--verify-determinism',
@@ -906,9 +906,23 @@ test('v2 CLI integration: explain, trust approve/check/list/revoke, replay, scor
     assert.equal(replayJson.ok, true);
     assert.equal(replayJson.source_format, 'pg17-report');
     assert.equal(replayJson.runs.length, 1);
+    assert.equal(replayJson.runs[0].label, 'vanilla-1');
     assert.equal(replayJson.runs[0].deterministic, true);
     assert.ok(replayJson.runs[0].event_count > 10);
     assert.ok(existsSync(replayRecordsPath));
+
+    // Also verify --run by arm name (`vanilla`) matches cleanly
+    const replayByArm = runCliProcess([
+      'replay',
+      PG17_REPORT,
+      '--run',
+      'vanilla',
+      '--state-dir',
+      ws.stateDir,
+      '--json',
+    ]);
+    assert.equal(replayByArm.code, 0, replayByArm.stderr);
+    assert.equal(JSON.parse(replayByArm.stdout).runs.length, 1);
 
     // 8. scorecard on the replayed records JSONL (text + markdown + json)
     const scJsonRes = runCliProcess(['scorecard', replayRecordsPath, '--json']);
