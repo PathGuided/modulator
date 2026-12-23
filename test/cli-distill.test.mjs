@@ -732,7 +732,7 @@ test('Full "Done when" #2 journey strictly through pi-modulator CLI: vocabulary 
   assert.equal(JSON.parse(badDraftRes.stdout).ok, false);
   assert.equal(existsSync(rejectedPackOut), false);
 
-  // Step F: distill trial -> Stage 1 zero-interference silent trial against v2 events
+  // Step F: distill trial -> Stage 1 zero-interference silent trial against v2 events (Pass 1: unlabelled -> audit_required)
   const silentOutPath = join(ws.outer, 'silent-trial.json');
   const trialRes = runCliProcess([
     'distill',
@@ -762,7 +762,126 @@ test('Full "Done when" #2 journey strictly through pi-modulator CLI: vocabulary 
   assert.equal(trialJson.metrics.misses, 2);
   assert.ok(trialJson.proposed_actions_count >= 3);
   assert.equal(trialJson.verdict, 'audit_required');
+  assert.equal(trialJson.passed, false);
+  assert.equal(trialJson.audit_sample_ids.length, 3);
   assert.ok(existsSync(silentOutPath));
+
+  // Step F2: Two-pass audit with --labels (rejects non-boolean, keeps audit_required if incomplete, advances when complete)
+  const badLabelsPath = join(ws.outer, 'bad-labels.json');
+  writeFileSync(badLabelsPath, JSON.stringify({ [trialJson.audit_sample_ids[0]]: 'false' }));
+  const badLabelsRes = runCliProcess([
+    'distill',
+    'trial',
+    '--rule',
+    draftedPackPath,
+    '--events',
+    trialEventsPath,
+    '--labels',
+    badLabelsPath,
+    ...stateArgs,
+    '--json',
+  ]);
+  assert.equal(badLabelsRes.code, 1);
+  assert.equal(JSON.parse(badLabelsRes.stdout).ok, false);
+
+  const partialLabelsPath = join(ws.outer, 'partial-labels.json');
+  writeFileSync(partialLabelsPath, JSON.stringify({ [trialJson.audit_sample_ids[0]]: false }));
+  const partialRes = runCliProcess([
+    'distill',
+    'trial',
+    '--rule',
+    draftedPackPath,
+    '--events',
+    trialEventsPath,
+    '--labels',
+    partialLabelsPath,
+    ...stateArgs,
+    '--json',
+  ]);
+  assert.equal(partialRes.code, 0, partialRes.stderr);
+  assert.equal(JSON.parse(partialRes.stdout).verdict, 'audit_required');
+
+  // Complete false-positive audit transitions audit_required -> advance AND writes JSONL for Stage 2 screening
+  const completeLabelsPath = join(ws.outer, 'complete-labels.json');
+  const completeLabels = Object.fromEntries(trialJson.audit_sample_ids.map((id) => [id, false]));
+  writeFileSync(completeLabelsPath, JSON.stringify({ labels: completeLabels }, null, 2));
+
+  const auditedSilentPath = join(ws.outer, 'silent-advance.json');
+  const recordsOutPath = join(ws.outer, 'observer-records.jsonl');
+  const eventsOutPath = join(ws.outer, 'silent-events.jsonl');
+  const trialAdvanceRes = runCliProcess([
+    'distill',
+    'trial',
+    '--rule',
+    draftedPackPath,
+    '--rule-id',
+    'migration-needs-rollback',
+    '--events',
+    trialEventsPath,
+    '--labels',
+    completeLabelsPath,
+    '--repo',
+    ws.repo,
+    ...stateArgs,
+    '--out',
+    auditedSilentPath,
+    '--records-out',
+    recordsOutPath,
+    '--events-out',
+    eventsOutPath,
+    '--json',
+  ]);
+  assert.equal(trialAdvanceRes.code, 0, trialAdvanceRes.stderr);
+  const trialAdvanceJson = JSON.parse(trialAdvanceRes.stdout);
+  assert.equal(trialAdvanceJson.verdict, 'advance');
+  assert.equal(trialAdvanceJson.passed, true);
+  assert.equal(trialAdvanceJson.metrics.audited_sample_count, 3);
+  assert.equal(trialAdvanceJson.metrics.false_positive_rate, 0);
+  assert.ok(existsSync(recordsOutPath));
+  assert.ok(existsSync(eventsOutPath));
+
+  // Verify --events-out and --records-out hand off directly to scripts/screen-checkpoints.mjs --dry-run
+  const screenDryRun = spawnSync(
+    process.execPath,
+    [
+      join(REPO_ROOT, 'scripts', 'screen-checkpoints.mjs'),
+      '--rule-id',
+      'migration-needs-rollback',
+      '--events',
+      eventsOutPath,
+      '--records',
+      recordsOutPath,
+      '--dry-run',
+      '--format',
+      'json',
+    ],
+    { cwd: REPO_ROOT, encoding: 'utf8' },
+  );
+  assert.equal(screenDryRun.status, 0, screenDryRun.stderr);
+  const dryRunJson = JSON.parse(screenDryRun.stdout);
+  assert.equal(dryRunJson.rule_id, 'migration-needs-rollback');
+  assert.equal(dryRunJson.checkpoint_count, 2, 'should extract the 2 baseline-miss opportunities for Stage 2 screening');
+
+  // High false-positive labels fail the false-positive gate -> revise_false_positives
+  const fpLabelsPath = join(ws.outer, 'fp-labels.json');
+  writeFileSync(
+    fpLabelsPath,
+    JSON.stringify(Object.fromEntries(trialJson.audit_sample_ids.map((id) => [id, true]))),
+  );
+  const fpTrialRes = runCliProcess([
+    'distill',
+    'trial',
+    '--rule',
+    draftedPackPath,
+    '--events',
+    trialEventsPath,
+    '--labels',
+    fpLabelsPath,
+    ...stateArgs,
+    '--json',
+  ]);
+  assert.equal(fpTrialRes.code, 0, fpTrialRes.stderr);
+  assert.equal(JSON.parse(fpTrialRes.stdout).verdict, 'revise_false_positives');
 
   // Verify distill trial also works cleanly on Pi JSONL and a PG17 HTML report
   const piJsonlPath = join(ws.outer, 'pi-transcript.jsonl');
@@ -824,7 +943,7 @@ test('Full "Done when" #2 journey strictly through pi-modulator CLI: vocabulary 
   assert.match(pg17TrialRes.stdout, /non_interference: PASS/);
 
   // Step G: distill decide -> structured verdicts across silent-only, screen, and paired stages
-  // G1. Direct silent-trial JSON (audit_required -> not_enough_runs)
+  // G1. Direct unlabelled silent-trial JSON (audit_required -> not_enough_runs)
   const decideSilentRes = runCliProcess(['distill', 'decide', '--silent', silentOutPath, '--json']);
   assert.equal(decideSilentRes.code, 0, decideSilentRes.stderr);
   const decideSilentJson = JSON.parse(decideSilentRes.stdout);
@@ -833,21 +952,11 @@ test('Full "Done when" #2 journey strictly through pi-modulator CLI: vocabulary 
   assert.equal(decideSilentJson.recommendation, 'not_enough_runs');
   assert.equal(decideSilentJson.stage_reached, 'silent_trial');
 
-  // G2. Audited advancing silent trial + passing screen + beneficial paired analysis -> keep
-  const auditedSilentPath = join(ws.outer, 'silent-advance.json');
+  // G2. Audited advancing silent trial (produced by real --labels pass above) + passing screen + paired analysis -> keep / drop
   const screenPassPath = join(ws.outer, 'screen-pass.json');
   const pairedKeepPath = join(ws.outer, 'paired-keep.json');
   const pairedDropPath = join(ws.outer, 'paired-drop.json');
 
-  writeFileSync(
-    auditedSilentPath,
-    JSON.stringify({
-      rule_id: 'migration-needs-rollback',
-      verdict: 'advance',
-      passed: true,
-      reasons: ['Zero interference verified; FP rate 0%'],
-    }),
-  );
   writeFileSync(
     screenPassPath,
     JSON.stringify({

@@ -135,6 +135,9 @@ Commands:
         --rule <pack.json>     Candidate rule pack (or rule JSON) path for distill trial
         --rule-id <id>         Rule ID to select when --rule pack contains multiple rules
         --events <path>        v2 events JSON/JSONL, Pi JSONL, or PG17 report for distill trial
+        --labels <json>        Per-record false-positive boolean map ({ "<record_id>": true|false })
+        --records-out <path>   Write silent observer InterventionRecords JSONL for checkpoint screening
+        --events-out <path>    Write normalized v2 ModulatorEvents JSONL for checkpoint screening
         --run <label|index>    Select a specific run from a multi-run PG17 report (distill trial)
         --silent <json>        Silent trial JSON report for distill decide (required)
         --screen <json>        Optional Stage 2 checkpoint screen JSON report for distill decide
@@ -263,7 +266,7 @@ const commands = {
   'rule digest': [3, 'write'],
   'distill mine': [Infinity, 'min-occurrences', 'out'],
   'distill draft': [Infinity, 'cluster', 'pack-id', 'pack-out', 'dossier-out', 'model-runner', 'min-occurrences'],
-  'distill trial': [2, 'rule', 'rule-id', 'events', 'out', 'run', ...packFlags],
+  'distill trial': [2, 'rule', 'rule-id', 'events', 'labels', 'out', 'records-out', 'events-out', 'run', ...packFlags],
   'distill decide': [2, 'silent', 'screen', 'paired'],
 };
 const commonFlags = ['help', 'json', 'repo', 'state-dir'];
@@ -2005,10 +2008,37 @@ function stripCandidateRuleFromActivePacks(packs, approvedTeamDigests, candidate
   return { packs: nextPacks, approvedTeamDigests: [...nextDigests] };
 }
 
+function loadFalsePositiveLabels(labelsPath) {
+  const { path: absPath, value: raw } = readJsonFileStrict(labelsPath, 'Audit labels JSON');
+  if (!isPlainObject(raw)) {
+    throw new Error(`Expected a JSON object mapping record_id -> boolean in ${absPath}`);
+  }
+  const mapObj = Object.hasOwn(raw, 'labels') ? raw.labels : raw;
+  if (!isPlainObject(mapObj)) {
+    throw new Error(`Expected "labels" to be a plain JSON object mapping record_id -> boolean in ${absPath}`);
+  }
+  const normalized = Object.create(null);
+  for (const [recordId, verdict] of Object.entries(mapObj)) {
+    if (!recordId.trim()) {
+      throw new Error(`Invalid empty record_id key in ${absPath}`);
+    }
+    if (typeof verdict !== 'boolean') {
+      throw new Error(
+        `Invalid false-positive classification for "${recordId}" in ${absPath}: expected boolean (true = false positive, false = valid trigger), got ${typeof verdict}`,
+      );
+    }
+    normalized[recordId] = verdict;
+  }
+  return {
+    path: absPath,
+    classifier: (record) => (Object.hasOwn(normalized, record.record_id) ? normalized[record.record_id] : undefined),
+  };
+}
+
 function cmdDistillTrial(flags, seenFlags, io) {
   if (!flags.rule || !flags.events) {
     io.stderr(
-      'Usage: pi-modulator distill trial --rule <pack.json> [--rule-id <id>] --events <path> [--repo <path>] [--out <path>] [--json]\n',
+      'Usage: pi-modulator distill trial --rule <pack.json> [--rule-id <id>] --events <path> [--labels <json>] [--repo <path>] [--out <path>] [--records-out <path>] [--events-out <path>] [--json]\n',
     );
     return 2;
   }
@@ -2018,6 +2048,7 @@ function cmdDistillTrial(flags, seenFlags, io) {
   const trustStore = makeTrustStore(flags);
 
   const candidate = loadCandidateRuleForTrial(flags.rule, flags['rule-id'], registry, capabilities);
+  const loadedLabels = flags.labels ? loadFalsePositiveLabels(flags.labels) : null;
 
   const repoPath = seenFlags.has('repo') ? resolve(flags.repo) : null;
   const stacks = parseStacks(flags.stack);
@@ -2075,6 +2106,7 @@ function cmdDistillTrial(flags, seenFlags, io) {
     approvedTeamDigests: stripped.approvedTeamDigests,
     registry,
     capabilities: effectiveCaps,
+    ...(loadedLabels ? { falsePositiveClassifier: loadedLabels.classifier } : {}),
   });
 
   const proposedActionsCount = trial.observer_records.filter((r) => r.decision?.status === 'selected').length;
@@ -2085,10 +2117,30 @@ function cmdDistillTrial(flags, seenFlags, io) {
     ...trial,
   };
 
+  const forbiddenInputs = [candidate.sourcePath, flags.events, loadedLabels?.path].filter(Boolean);
+
+  let recordsOutPath = null;
+  if (typeof flags['records-out'] === 'string' && flags['records-out'].trim()) {
+    recordsOutPath = resolve(flags['records-out'].trim());
+    assertSafeOutputDestination(recordsOutPath, flags, forbiddenInputs);
+    const body = trial.observer_records.map((r) => JSON.stringify(r)).join('\n') + (trial.observer_records.length ? '\n' : '');
+    writeRepoFileAtomic(recordsOutPath, body);
+    report.records_out = recordsOutPath;
+  }
+
+  let eventsOutPath = null;
+  if (typeof flags['events-out'] === 'string' && flags['events-out'].trim()) {
+    eventsOutPath = resolve(flags['events-out'].trim());
+    assertSafeOutputDestination(eventsOutPath, flags, [...forbiddenInputs, recordsOutPath].filter(Boolean));
+    const body = events.map((e) => JSON.stringify(e)).join('\n') + (events.length ? '\n' : '');
+    writeRepoFileAtomic(eventsOutPath, body);
+    report.events_out = eventsOutPath;
+  }
+
   let outPath = null;
   if (typeof flags.out === 'string' && flags.out.trim()) {
     outPath = resolve(flags.out.trim());
-    assertSafeOutputDestination(outPath, flags, [candidate.sourcePath, flags.events]);
+    assertSafeOutputDestination(outPath, flags, [...forbiddenInputs, recordsOutPath, eventsOutPath].filter(Boolean));
     writeRepoFileAtomic(outPath, `${JSON.stringify(report, null, 2)}\n`);
     report.out = outPath;
   }
@@ -2105,11 +2157,22 @@ function cmdDistillTrial(flags, seenFlags, io) {
     io.stdout(
       `  responses:        within_window=${m.within_window}, late_pass=${m.late_pass}, miss=${m.misses}, incomplete=${m.incomplete}, unknown=${m.unknown}, unmeasured=${m.unmeasured}, none=${m.none}\n`,
     );
+    if (m.audited_sample_count > 0 || trial.audit_sample_ids.length > 0) {
+      io.stdout(
+        `  audit:            ${m.audited_sample_count}/${trial.audit_sample_ids.length} classified${m.false_positive_rate != null ? ` (false_positive_rate=${(m.false_positive_rate * 100).toFixed(1)}%)` : ''}\n`,
+      );
+    }
     if (trial.reasons.length > 0) {
       io.stdout(`  reasons:\n${trial.reasons.map((r) => `    - ${r}`).join('\n')}\n`);
     }
     if (outPath) {
       io.stdout(`Wrote silent trial JSON to ${outPath}\n`);
+    }
+    if (recordsOutPath) {
+      io.stdout(`Wrote observer records JSONL to ${recordsOutPath}\n`);
+    }
+    if (eventsOutPath) {
+      io.stdout(`Wrote normalized events JSONL to ${eventsOutPath}\n`);
     }
   }
 
