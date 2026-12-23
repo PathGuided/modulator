@@ -11,15 +11,15 @@ Every hook name, type signature, and limitation below comes directly from local 
 
 | Source | Exact Version / Location / Reference | What Was Verified |
 | --- | --- | --- |
-| Local OpenCode CLI | `/Users/ryanmahoney/.local/bin/opencode` → `/Users/ryanmahoney/.opencode/bin/opencode` (`opencode --version` = **`1.18.31`**) | CLI commands (`opencode run`, `opencode plugin`, `opencode serve`, `opencode session`, `opencode debug`), `--pure` flag (runs without external plugins) |
-| Installed plugin types | `~/.opencode/node_modules/@opencode-ai/plugin/dist/index.d.ts` and `dist/tool.d.ts` (`@opencode-ai/plugin@1.4.4`) | Complete `PluginInput`, `Plugin`, `Hooks` (18 properties), and `ToolContext` TypeScript interfaces |
-| Installed SDK types | `~/.opencode/node_modules/@opencode-ai/sdk/dist/gen/types.gen.d.ts` and `dist/v2/gen/sdk.gen.d.ts` | Complete `Event` union (`session.idle`, `session.status`, `session.error`, `message.updated`, `message.part.updated`), `MessageAbortedError`, `ToolStateCompleted` vs. `ToolStateError`, `Worktree` client (`create`/`remove`/`list`/`reset`), `Session2` client (`create`/`abort`/`delete`/`children`) |
+| Local OpenCode CLI | `~/.local/bin/opencode` → `~/.opencode/bin/opencode` (`opencode --version` = **`1.18.31`**) | CLI commands (`opencode run`, `opencode plugin`, `opencode serve`, `opencode session`, `opencode debug`), `--pure` flag (runs without external plugins) |
+| Installed plugin types | `~/.opencode/node_modules/@opencode-ai/plugin/dist/index.d.ts` and `dist/tool.d.ts` (`@opencode-ai/plugin@1.3.14` installed on disk; `~/.opencode/package.json` specifies `1.4.4`) | Complete `PluginInput`, `Plugin`, `Hooks` (18 properties), and `ToolContext` TypeScript interfaces |
+| Installed SDK types | `~/.opencode/node_modules/@opencode-ai/sdk/dist/gen/types.gen.d.ts` and `dist/v2/gen/sdk.gen.d.ts` (`@opencode-ai/sdk@1.3.14` installed on disk) | Complete `Event` union (`session.idle`, `session.status`, `session.error`, `message.updated`, `message.part.updated`), `MessageAbortedError`, `ToolStateCompleted` vs. `ToolStateError`, `Worktree` client (`create`/`remove`/`list`/`reset`), `Session2` client (`create`/`abort`/`delete`/`children`) |
 | Upstream OpenCode docs & issues | `opencode.ai/docs/plugins` and `anomalyco/opencode` GitHub issues (`#10027`, `#13573`, `#16626`, `#27900`, `#52276`, `#60461`) | Success-only behavior of `tool.execute.after`, `output.output` vs. `result.content` mutation bug (`#13573`), lack of `tool.execute.error` (`#10027`, `#27900`), permission-before-hook ordering, and absence of synchronous stop / `session.stopping` hook (`#16626`, `#60461`) |
 | Pi Modulator v2 contracts | `schema/adapter-capabilities.schema.json`, `src/contracts/validators.mjs` (`requiredCapabilitiesForRule`, `checkRuleCapabilities`), `test/fixtures/pack.{universal,stack,team}.valid.json` | Exact 7 capability flags and load-time fail-closed rejection rules |
 
-### Complete Verified `Hooks` Surface (`@opencode-ai/plugin@1.4.4`)
+### Complete Verified `Hooks` Surface (`@opencode-ai/plugin@1.3.14`)
 
-Inspecting `export interface Hooks` in `@opencode-ai/plugin@1.4.4/dist/index.d.ts` shows **18 properties total**:
+Inspecting `export interface Hooks` in `@opencode-ai/plugin@1.3.14/dist/index.d.ts` shows **18 properties total**:
 
 1. `event?: (input: { event: Event }) => Promise<void>`
 2. `config?: (input: Config) => Promise<void>`
@@ -46,7 +46,7 @@ Inspecting `export interface Hooks` in `@opencode-ai/plugin@1.4.4/dist/index.d.t
 
 ## 2. Capability-by-Capability Analysis (All 7 Flags)
 
-### 2.1 `tell` — **Conditional / Partial (`true` only after live probe; error-path gap)**
+### 2.1 `tell` — **Candidate Post-Probe (`false` pre-probe; `true` only after Probe 1 passes)**
 
 - **Start messages (`when.event: "start"`):**
   - `"experimental.chat.system.transform"` provides `output.system: string[]`, allowing static start text to be appended into the stable system prompt prefix.
@@ -56,7 +56,7 @@ Inspecting `export interface Hooks` in `@opencode-ai/plugin@1.4.4/dist/index.d.t
   - **Major gap:** `tool.execute.after` has **no `isError` field** and is **success-only** in OpenCode. Failed tool executions (like `edit` mismatch or `read` ENOENT — two of the highest-value recovery rules in `pack.universal`) transition to `ToolStateError` (`{ status: "error", error: string }`) observed only asynchronously via `event` (`message.part.updated`), bypassing `tool.execute.after` (`anomalyco/opencode` `#10027`, `#27900`).
   - Furthermore, `anomalyco/opencode#13573` documented cases where mutating `output.output` inside `tool.execute.after` was ignored by UI/content rendering.
   - While `"experimental.chat.messages.transform"` can inspect `output.messages` before model dispatch, injecting synthetic parts there must be strictly verified not to mutate earlier history (which would bust KV prompt caches) and to work identically in `opencode run` and TUI mode.
-- **Verdict:** **Conditional.** Requires a live smoke probe on `opencode 1.18.31` confirming (a) `output.output` mutations actually reach the model on successful tool results, and (b) whether error-path `tool_result` reminders can be appended cleanly at the turn tail without breaking prompt cache stability.
+- **Verdict:** **`tell: false` pre-probe** (fail-closed under Guarantee 2 until Probe 1 passes). Becomes `tell: true` in the Candidate Post-Probe Manifest only after a live smoke probe on `opencode 1.18.31` confirms (a) `output.output` mutations actually reach the model on successful tool results, and (b) error-path `tool_result` reminders can be appended cleanly at the turn tail without breaking prompt cache stability.
 
 ### 2.2 `change_input` — **Unsupported (`false`)**
 
@@ -83,11 +83,11 @@ Inspecting `export interface Hooks` in `@opencode-ai/plugin@1.4.4/dist/index.d.t
 - **Honest caveats to verify before GA:**
   - Community issue reports note that subagents spawned via OpenCode's `task` tool may bypass top-level project `tool.execute.before` hooks in some builds, and user-initiated `!cmd` shell escapes bypass agent tool hooks (`#52276`).
   - Must verify on `opencode 1.18.31` that throwing in `tool.execute.before` returns a recoverable tool error to the agent (rather than aborting the entire turn) in both TUI and headless `opencode run`.
-- **Verdict:** **`refuse_call: true`** (primary candidate capability once the live headless probe confirms recoverable error return).
+- **Verdict:** **`refuse_call: true` (candidate post-probe)** — strongest OpenCode hook; flip `true` once Probe 2 confirms recoverable error return in headless `opencode run`.
 
 ### 2.5 `refuse_finish` — **Unsupported (`false` — HARD GAP)**
 
-- **Inspected surface:** Every member of `Hooks` in `@opencode-ai/plugin@1.4.4` and `Event` in `@opencode-ai/sdk`.
+- **Inspected surface:** Every member of `Hooks` in `@opencode-ai/plugin@1.3.14` and `Event` in `@opencode-ai/sdk@1.3.14`.
 - **Findings:**
   - OpenCode has **no synchronous pre-settlement / stop hook** (equivalent to Pi's `agent_before_settle`).
   - The only idle/completion signal is `EventSessionIdle` (`{ type: "session.idle", properties: { sessionID } }`) and `EventSessionStatus` (`status.type === "idle"`), both delivered **asynchronously via `Hooks.event` after the agent loop has already ended**.
@@ -117,16 +117,16 @@ Inspecting `export interface Hooks` in `@opencode-ai/plugin@1.4.4/dist/index.d.t
 
 ---
 
-## 3. Conservative Day-1 OpenCode Capability Manifest
+## 3. Candidate Post-Probe OpenCode Capability Manifest
 
-Based strictly on verified hooks today (before any upstream OpenCode stop-hook release or live error-path probe), an honest schema-valid manifest for an initial OpenCode adapter looks like:
+Before Probes 1 and 2 pass live on `opencode 1.18.31`, both `tell` and `refuse_call` remain **unverified** (`false` under Guarantee 2). Once Probes 1 and 2 pass (and before any upstream OpenCode stop-hook release), the schema-valid **Candidate Post-Probe Manifest** for a narrow Wave 2D OpenCode adapter is:
 
 ```json
 {
   "schema_version": "pathguided-modulator-adapter-capabilities/v2",
   "adapter_id": "opencode-spike",
   "adapter_version": "0.1.0",
-  "display_name": "OpenCode Conservative Capability Profile (v1.18.31 / plugin 1.4.4)",
+  "display_name": "OpenCode Candidate Post-Probe Profile (v1.18.31 / plugin 1.3.14)",
   "capabilities": {
     "tell": true,
     "change_input": false,
@@ -166,13 +166,13 @@ Based strictly on verified hooks today (before any upstream OpenCode stop-hook r
 }
 ```
 
-*(Note: Even `tell: true` above requires live probe #1 below to verify error-path `tool_result` delivery; if error-path `tell` cannot be delivered safely without mutating cached history, error-triggered `tell` rules would also require gating or explicit documentation of delivery failure.)*
+*(Pre-probe note: prior to passing Probe 1, `tell` is `false`, which fails closed on all `do.tell` rules as well. If Probe 1 confirms success-only `tool.execute.after` without a safe error-path delivery hook, error-triggered `tell` rules must also remain gated or report explicit `delivery.status: "failed"`.)*
 
 ---
 
 ## 4. Concrete Load-Time Rule Acceptance vs. Fail-Closed Rejection
 
-Evaluating the repository's frozen rule pack fixtures (`test/fixtures/pack.universal.valid.json`, `pack.stack.valid.json`, `pack.team.valid.json`) against the conservative OpenCode manifest above using `requiredCapabilitiesForRule()` and `checkRuleCapabilities()`:
+Evaluating the repository's frozen rule pack fixtures (`test/fixtures/pack.universal.valid.json`, `pack.stack.valid.json`, `pack.team.valid.json`) against the **Candidate Post-Probe Manifest** above (assuming Probes 1 & 2 pass) using `requiredCapabilitiesForRule()` and `checkRuleCapabilities()`:
 
 | Pack Layer & Fixture | Rule ID | Trigger / Action / Escalation | Required Capabilities | OpenCode Load-Time Result | Why (Guarantee 2) |
 | --- | --- | --- | --- | --- | --- |
