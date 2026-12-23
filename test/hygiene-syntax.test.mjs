@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { delimiter, dirname, join } from 'node:path';
 
 import { inspectPreCommitHygiene } from '../src/hygiene-checkpoint.mjs';
 
@@ -69,4 +69,31 @@ test('inspectPreCommitHygiene reports a missing node checker as a checker failur
     rmSync(dir, { recursive: true, force: true });
     rmSync(emptyBin, { recursive: true, force: true });
   }
+});
+
+test('compiled hosts skip checkout executables and distinguish a failed Node shim', {
+  skip: process.platform === 'win32',
+}, (t) => {
+  const dir = mkdtempSync(join(tmpdir(), 'modulator-compiled-'));
+  const bin = mkdtempSync(join(tmpdir(), 'modulator-shim-'));
+  const originalNode = process.execPath;
+  const originalPath = process.env.PATH;
+  t.after(() => {
+    process.execPath = originalNode;
+    if (originalPath === undefined) delete process.env.PATH;
+    else process.env.PATH = originalPath;
+    rmSync(dir, { recursive: true, force: true });
+    rmSync(bin, { recursive: true, force: true });
+  });
+
+  writeFileSync(join(dir, 'valid.js'), 'let answer = 42;');
+  writeFileSync(join(dir, 'node'), '#!/bin/sh\nexit 1\n', { mode: 0o755 });
+  process.execPath = join(bin, 'pi-bolt');
+  process.env.PATH = ['.', '', dir, dirname(originalNode)].join(delimiter);
+  const inspect = () => inspectPreCommitHygiene({ cwd: dir, changedFiles: ['valid.js'] });
+  assert.equal(inspect().ok, true);
+
+  writeFileSync(join(bin, 'node'), '#!/bin/sh\necho "runtime unavailable" >&2\nexit 1\n', { mode: 0o755 });
+  process.env.PATH = bin;
+  assert.deepEqual(inspect().issues.map(i => i.kind), ['syntax_checker_failure']);
 });

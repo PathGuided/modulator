@@ -465,6 +465,13 @@ describe('namespaced model IDs', () => {
     assert.equal(matchesModel(namespaced, 'opengateway', 'deepseek/deepseek-v4.1-flash-eco:max'), true);
     assert.equal(matchesModel(namespaced, 'opengateway', 'deepseek/deepseek-v4.1-flash-ultrafast'), false);
     assert.equal(matchesModel(namespaced, 'deepseek', 'deepseek-flash'), false);
+    assert.equal(matchesModel(namespaced, 'opengateway', namespaced.match.selector), true);
+    namespaced.match.selector = 'gateway/gateway/model';
+    namespaced.match.provider = 'gateway';
+    namespaced.match.model_id = 'gateway/model';
+    assert.equal(validateProfile(namespaced).ok, true);
+    assert.equal(matchesModel(namespaced, 'gateway', 'gateway/model:max'), true);
+    assert.equal(matchesModel(namespaced, 'gateway', 'model'), false);
   });
 
   it('still rejects empty or doubled slash segments in selectors and model IDs', async () => {

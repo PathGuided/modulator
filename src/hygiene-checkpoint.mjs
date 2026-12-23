@@ -5,6 +5,8 @@
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import {
+  accessSync,
+  constants,
   copyFileSync,
   existsSync,
   lstatSync,
@@ -16,7 +18,7 @@ import {
   statSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { basename, dirname, isAbsolute, join, relative, resolve } from 'node:path';
+import { basename, delimiter, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import {
   isBlackboxVerificationCommand,
   isGitDiffInspectionCommand,
@@ -161,9 +163,27 @@ function detectStrayUntrackedArtifacts(cwd, untrackedFiles) {
   return issues;
 }
 
+function findSyntaxChecker(cwd) {
+  if (/^node(?:\.exe)?$/i.test(basename(process.execPath))) return process.execPath;
+  const name = process.platform === 'win32' ? 'node.exe' : 'node';
+  const root = realpathSync(cwd);
+  for (const dir of (process.env.PATH ?? '').split(delimiter)) {
+    if (!isAbsolute(dir)) continue;
+    try {
+      const file = realpathSync(join(dir, name));
+      const rel = relative(root, file);
+      if (!isAbsolute(rel) && !rel.startsWith('..' + sep)) continue;
+      accessSync(file, constants.X_OK);
+      if (statSync(file).isFile()) return file;
+    } catch {
+      // Missing or inaccessible PATH entry.
+    }
+  }
+  return null;
+}
+
 function isSyntaxCheckerFailure(res) {
-  if (res.status === null) return true;
-  return ['ENOENT', 'EACCES', 'EPERM', 'ETIMEDOUT'].includes(res.code);
+  return res.status !== 1 || !/^SyntaxError:/m.test(res.stderr);
 }
 
 function describeCheckerFailure(res) {
@@ -230,8 +250,7 @@ export function inspectPreCommitHygiene({
 
   // 1. JS syntax check on changed/untracked JS files
   if (checkSyntax) {
-    const nodeBin = /^node(?:\.exe)?$/i.test(basename(process.execPath))
-      ? process.execPath : 'node';
+    const nodeBin = findSyntaxChecker(cwd);
     const env = process.env.PATH ? { PATH: process.env.PATH } : {};
     let checked = 0;
     for (const rel of candidateFiles) {
@@ -245,7 +264,9 @@ export function inspectPreCommitHygiene({
         continue;
       }
       checked += 1;
-      const res = runSyncSafe(nodeBin, ['--check', abs], { cwd, timeoutMs: 1200, env });
+      const res = nodeBin
+        ? runSyncSafe(nodeBin, ['--check', abs], { cwd, timeoutMs: 1200, env })
+        : { ok: false, status: null, code: 'ENOENT' };
       if (!res.ok) {
         if (isSyntaxCheckerFailure(res)) {
           issues.push({
