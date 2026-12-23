@@ -25,8 +25,11 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
 import { canonicalizeRepoPath, checkStoreFile, isPathInsideDir, writeFileAtomic } from '../packs/local-files.mjs';
 import { buildPiAdapterCapabilities } from '../adapters/pi/index.mjs';
+import { buildDshAdapterCapabilities, checkoutRoot } from '../adapters/dsh/index.mjs';
+import { buildOpenCodeAdapterCapabilities } from '../adapters/opencode/index.mjs';
 import {
   SCHEMA_VERSIONS,
+  checkRuleCapabilities,
   computePackDigest,
   validateEvent,
   validateRecord,
@@ -102,10 +105,12 @@ Commands:
       Subcommands:
         init                   Scaffold .modulator/pack.json (with canonical SHA-256 digest)
                                and .modulator/config.json if absent
-        validate <path>        Validate a pack against schema, trusted registry, privilege boundary,
-                               generalizability lint, and canonical SHA-256 digest
+        validate <path>        Validate a pack against schema, trusted registry, adapter
+                               capabilities, privilege boundary, generalizability lint, and
+                               canonical SHA-256 digest
         digest <path>          Compute canonical SHA-256 digest (use --write to stamp into file)
       Options:
+        --adapter <pi|dsh|opencode> Target adapter capability profile for rule validate (default: pi)
         --repo <path>          Repository path (default: cwd for init; optional context for validate)
         --id <pack-id>         Pack ID slug for rule init
         --force                Allow rule init to overwrite existing .modulator/pack.json
@@ -150,8 +155,9 @@ Commands:
   explain [options]
       Show resolved active, overridden, disabled, and rejected rules with pack origins.
       Options:
-        --repo <path>          Repository path (default: cwd)
-        --model <id>           Model ID for model-condition matching
+        --adapter <pi|dsh|opencode> Target adapter capability profile (default: pi)
+        --repo <path>          Repository path (default: cwd for Pi, Git root for headless adapters)
+        --model <id>           Filter by model after headless adapter activation checks
         --stack <a,b>          Comma-separated stack packs (repeatable)
         --pack <path>          Explicit extra rule pack JSON path (repeatable)
         --no-universal         Exclude bundled universal pack
@@ -240,6 +246,33 @@ const BOOLEAN_FLAGS = new Set([
   'force', 'write',
 ]);
 
+const ADAPTER_CAPABILITY_BUILDERS = Object.freeze({
+  pi: buildPiAdapterCapabilities,
+  dsh: buildDshAdapterCapabilities,
+  opencode: buildOpenCodeAdapterCapabilities,
+});
+const SUPPORTED_ADAPTERS = Object.freeze(Object.keys(ADAPTER_CAPABILITY_BUILDERS));
+
+function resolveAdapterCapabilities(adapterName = 'pi') {
+  const capabilities = ADAPTER_CAPABILITY_BUILDERS[adapterName]();
+  return {
+    id: adapterName,
+    adapter_id: capabilities.adapter_id,
+    display_name: capabilities.display_name,
+    capabilities,
+  };
+}
+
+function formatAdapterSummaryLines(adapter) {
+  const capEntries = Object.entries(adapter.capabilities.capabilities);
+  const supported = capEntries.filter(([, enabled]) => enabled === true).map(([name]) => name);
+  const unsupported = capEntries.filter(([, enabled]) => enabled !== true).map(([name]) => name);
+  return [
+    `Adapter: ${adapter.id} (${adapter.display_name})`,
+    `Capabilities: supported=[${supported.join(', ') || 'none'}] unsupported=[${unsupported.join(', ') || 'none'}]`,
+  ];
+}
+
 // A typo in a filter must never broaden approval, export or deletion.
 const packFlags = ['stack', 'pack', 'no-universal', 'packs-dir', 'trust-store'];
 const recordFlags = ['records-dir', 'local-only', 'provider', 'model', 'mode'];
@@ -247,7 +280,7 @@ const commands = {
   detectors: [1],
   transforms: [1],
   facts: [1],
-  explain: [1, ...packFlags, 'full-digest', 'model'],
+  explain: [1, ...packFlags, 'full-digest', 'model', 'adapter'],
   replay: [2, ...packFlags, 'run', 'verify-determinism', 'scorecard', 'out'],
   scorecard: [2, 'records-dir', 'markdown', 'show-zero-suppressions'],
   'trust approve': [3, 'trust-store', 'pack', 'pack-id', 'approved-by'],
@@ -258,7 +291,7 @@ const commands = {
   'records prune': [2, 'records-dir', 'max-age-days', 'max-records'],
   'records export': [2, ...recordFlags, 'opt-in', 'out', 'session', 'format', 'no-redact', 'keep-file-excerpts'],
   'rule init': [2, 'id', 'force'],
-  'rule validate': [3],
+  'rule validate': [3, 'adapter'],
   'rule digest': [3, 'write'],
   'distill mine': [Infinity, 'min-occurrences', 'out'],
   'distill draft': [Infinity, 'cluster', 'pack-id', 'pack-out', 'dossier-out', 'model-runner', 'min-occurrences'],
@@ -296,6 +329,11 @@ function parseCliArgs(argv) {
   if (command === 'trust' && target !== undefined && !target.trim()) throw new Error('Empty trust target');
   if (flags.format && !['json', 'jsonl'].includes(flags.format)) throw new Error('Expected --format json or jsonl');
   if (flags.mode && !['active', 'silent', 'off'].includes(flags.mode)) throw new Error('Invalid --mode');
+  if (flags.adapter !== undefined && !Object.hasOwn(ADAPTER_CAPABILITY_BUILDERS, flags.adapter)) {
+    throw new Error(
+      `Unknown --adapter "${flags.adapter}". Expected one of: ${SUPPORTED_ADAPTERS.join(', ')}`,
+    );
+  }
   return { positionals, flags, seenFlags };
 }
 
@@ -357,7 +395,9 @@ function makeRecordStore(flags, repoPath) {
 }
 
 function cmdExplain(flags, io) {
-  const repoPath = resolve(flags.repo ?? process.cwd());
+  const adapter = resolveAdapterCapabilities(flags.adapter);
+  const headless = adapter.id !== 'pi';
+  const repoPath = flags.repo ? resolve(flags.repo) : headless ? checkoutRoot(process.cwd()) : process.cwd();
   const stacks = parseStacks(flags.stack);
   const extraPackPaths = (flags.pack ?? []).map((p) => resolve(p));
   const includeUniversal = flags['no-universal'] ? false : undefined;
@@ -366,7 +406,7 @@ function cmdExplain(flags, io) {
 
   const registry = createDefaultRegistry();
   const trustStore = makeTrustStore(flags);
-  const capabilities = buildPiAdapterCapabilities();
+  const capabilities = adapter.capabilities;
 
   const discovered = discoverPacks({
     packsDir,
@@ -387,10 +427,20 @@ function cmdExplain(flags, io) {
     disabledRules: discovered.config?.disabled_rules ?? [],
     disabledRulesSource: discovered.config_path ? '.modulator/config.json' : 'config',
     model,
+    // Both headless plugins check enabled rules at startup before the model is known.
+    checkCapabilitiesBeforeModel: headless,
     repoBudgets: discovered.config?.budgets ?? null,
   });
 
   const combinedErrors = [...discovered.errors, ...resolution.errors.filter((e) => !discovered.errors.includes(e))];
+  const seenIssueKeys = new Set();
+  const combinedIssues = [];
+  for (const iss of [...(discovered.issues ?? []), ...(resolution.issues ?? [])]) {
+    const key = `${iss?.code ?? ''}\0${iss?.path ?? ''}\0${iss?.rule_id ?? ''}\0${iss?.message ?? ''}`;
+    if (seenIssueKeys.has(key)) continue;
+    seenIssueKeys.add(key);
+    combinedIssues.push(iss);
+  }
   const ok = discovered.ok && resolution.ok;
 
   if (flags.json) {
@@ -398,18 +448,39 @@ function cmdExplain(flags, io) {
       `${JSON.stringify(
         {
           ok,
+          adapter: {
+            id: adapter.id,
+            adapter_id: adapter.adapter_id,
+            display_name: adapter.display_name,
+            capabilities: adapter.capabilities.capabilities,
+          },
           repo_path: discovered.repo_path,
           config_path: discovered.config_path,
           explain: resolution.explainReport,
           warnings: resolution.structuredWarnings,
           errors: combinedErrors,
+          issues: combinedIssues,
         },
         null,
         2,
       )}\n`,
     );
   } else {
-    io.stdout(formatExplain(resolution, { fullDigest: Boolean(flags['full-digest']) }));
+    const report = resolution.explainReport;
+    const reasons = new Set(report.grouped.rejected.map(r => r.reason));
+    const formatted = formatExplain({
+      ...report, errors: report.errors.filter(error => !reasons.has(error)),
+    }, { fullDigest: Boolean(flags['full-digest']) });
+    const adapterLines = formatAdapterSummaryLines(adapter);
+    const capIssues = combinedIssues.filter(i => i.code === 'UNSUPPORTED_CAPABILITY');
+    if (capIssues.length) {
+      adapterLines.push(`Capability Rejections (UNSUPPORTED_CAPABILITY, ${capIssues.length}): see Rejected Rules`);
+    }
+    const firstNewline = formatted.indexOf('\n');
+    const withAdapter = firstNewline >= 0
+      ? `${formatted.slice(0, firstNewline + 1)}${adapterLines.join('\n')}\n${formatted.slice(firstNewline + 1)}`
+      : `${adapterLines.join('\n')}\n${formatted}`;
+    io.stdout(withAdapter);
     if (discovered.errors.length > 0) {
       io.stderr(`Discovery errors:\n- ${discovered.errors.join('\n- ')}\n`);
     }
@@ -1397,21 +1468,21 @@ function cmdRuleInit(flags, io) {
 function cmdRuleValidate(positionals, flags, seenFlags, io) {
   const targetPath = positionals[0];
   if (!targetPath) {
-    io.stderr('Usage: pi-modulator rule validate <path> [--repo <path>] [--json]\n');
+    io.stderr('Usage: pi-modulator rule validate <path> [--adapter <pi|dsh|opencode>] [--repo <path>] [--json]\n');
     return 2;
   }
 
+  const adapter = resolveAdapterCapabilities(flags.adapter);
   const repoPath = seenFlags.has('repo') ? resolve(flags.repo) : null;
   const packPath = repoPath ? resolve(repoPath, targetPath) : resolve(targetPath);
 
   const { value: pack } = readJsonFileStrict(packPath, 'Rule pack file');
   const registry = createDefaultRegistry();
-  const capabilities = buildPiAdapterCapabilities();
+  const capabilities = adapter.capabilities;
 
   const security = assertPackNoPrivilegeExpansion(pack);
   const schemaAndRegistry = validateRulePack(pack, {
     registry,
-    capabilities,
     requireDetectorImpl: true,
     requireTransformImpl: true,
     verifyDigest: true,
@@ -1429,18 +1500,39 @@ function cmdRuleValidate(positionals, flags, seenFlags, io) {
   }
   const digestMatched = Boolean(computedDigest && declaredDigest === computedDigest);
 
-  // Per-rule generalizability lint + exact rule-level diagnostic aggregation.
+  // Per-rule adapter capability check, generalizability lint, and exact rule-level diagnostics.
   const ruleDiagnostics = [];
+  const capabilityErrors = [];
+  const capabilityIssues = [];
   const lintErrors = [];
   const lintWarnings = [];
   const lintIssues = [];
   const rulesList = isPlainObject(pack) && Array.isArray(pack.rules) ? pack.rules : [];
+  const packDisabledSet = isPlainObject(pack) && Array.isArray(pack.disabled_rules)
+    ? new Set(pack.disabled_rules)
+    : new Set();
 
   for (let idx = 0; idx < rulesList.length; idx += 1) {
     const rule = rulesList[idx];
     const ruleId = isPlainObject(rule) && typeof rule.id === 'string' && rule.id.trim()
       ? rule.id
       : `<rules[${idx}]>`;
+    const ruleDisabled =
+      isPlainObject(rule) &&
+      (rule.enabled === false || (typeof rule.id === 'string' && packDisabledSet.has(rule.id)));
+    const capCheck = checkRuleCapabilities(rule, capabilities);
+    const mappedCapIssues = ruleDisabled ? [] : capCheck.issues.map((iss, capIdx) => ({
+      ...iss,
+      severity: 'error',
+      adapter: adapter.id,
+      capability: capCheck.missing[capIdx],
+      rule_id: ruleId,
+    }));
+    for (const ci of mappedCapIssues) {
+      capabilityIssues.push(ci);
+      capabilityErrors.push(ci.message);
+    }
+
     const lint = lintRuleGeneralizability(rule);
     const rulePrefix = `pack.rules[${idx}]`;
 
@@ -1468,6 +1560,7 @@ function cmdRuleValidate(positionals, flags, seenFlags, io) {
     const rErrors = [
       ...relatedSecurityIssues.map((i) => i.message),
       ...relatedSchemaIssues.map((i) => i.message),
+      ...mappedCapIssues.map((i) => i.message),
       ...mappedLintIssues.filter((i) => i.severity === 'error').map((i) => i.message),
     ];
     const rWarnings = mappedLintIssues.filter((i) => i.severity === 'warning').map((i) => i.message);
@@ -1476,11 +1569,15 @@ function cmdRuleValidate(positionals, flags, seenFlags, io) {
       rule_id: ruleId,
       index: idx,
       ok: rErrors.length === 0,
+      disabled: ruleDisabled,
+      required_capabilities: capCheck.required,
+      missing_capabilities: capCheck.missing,
       errors: rErrors,
       warnings: rWarnings,
       issues: [
         ...relatedSecurityIssues.map((i) => ({ ...i, severity: 'error', rule_id: ruleId })),
         ...relatedSchemaIssues.map((i) => ({ ...i, severity: 'error', rule_id: ruleId })),
+        ...mappedCapIssues,
         ...mappedLintIssues,
       ],
     });
@@ -1514,6 +1611,7 @@ function cmdRuleValidate(positionals, flags, seenFlags, io) {
   const allErrors = [
     ...security.errors,
     ...schemaAndRegistry.errors,
+    ...capabilityErrors,
     ...digestIssues.map((i) => i.message),
     ...lintErrors,
     ...repoErrors,
@@ -1521,19 +1619,27 @@ function cmdRuleValidate(positionals, flags, seenFlags, io) {
   const allIssues = [
     ...security.issues,
     ...schemaAndRegistry.issues,
+    ...capabilityIssues,
     ...digestIssues,
     ...lintIssues,
     ...repoIssues,
   ];
+  const capabilitiesOk = capabilityIssues.length === 0;
   const lintAllOk = lintErrors.length === 0;
   const repoContextOk = repoErrors.length === 0;
-  const ok = security.ok && schemaAndRegistry.ok && digestMatched && lintAllOk && repoContextOk;
+  const ok = security.ok && schemaAndRegistry.ok && capabilitiesOk && digestMatched && lintAllOk && repoContextOk;
 
   if (flags.json) {
     io.stdout(
       `${JSON.stringify(
         {
           ok,
+          adapter: {
+            id: adapter.id,
+            adapter_id: adapter.adapter_id,
+            display_name: adapter.display_name,
+            capabilities: adapter.capabilities.capabilities,
+          },
           path: packPath,
           pack_id: isPlainObject(pack) ? (pack.pack_id ?? null) : null,
           layer: isPlainObject(pack) ? (pack.layer ?? null) : null,
@@ -1546,6 +1652,7 @@ function cmdRuleValidate(positionals, flags, seenFlags, io) {
           },
           checks: {
             schema_and_registry: schemaAndRegistry.ok,
+            adapter_capabilities: capabilitiesOk,
             privilege_boundary: security.ok,
             generalizability_lint: lintAllOk,
             digest: digestMatched,
@@ -1566,6 +1673,7 @@ function cmdRuleValidate(positionals, flags, seenFlags, io) {
       ? `${pack.pack_id}@${pack.version ?? '?'} [${pack.layer ?? '?'}]`
       : packPath;
     io.stdout(`${statusLabel}: ${header} (${rulesList.length} rule(s))\n`);
+    io.stdout(`  adapter: ${adapter.id} (${adapter.display_name})\n`);
     io.stdout(`  digest: ${digestMatched ? `OK (${computedDigest})` : `MISMATCH/MISSING (declared=${declaredDigest ?? 'none'}, computed=${computedDigest ?? 'n/a'})`}\n`);
     if (allErrors.length > 0) {
       io.stderr(`Validation errors (${allErrors.length}):\n`);
