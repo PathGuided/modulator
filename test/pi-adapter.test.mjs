@@ -33,6 +33,7 @@ import {
 } from '../src/adapters/pi/index.mjs';
 import { computeTsInputDigest } from '../src/adapters/pi/observations.mjs';
 import { createPiEventStore } from '../src/adapters/pi/pi-hooks.mjs';
+import { runSilentTrial } from '../src/distill/index.mjs';
 import { loadBundledPacks } from '../src/packs/index.mjs';
 
 function makeTempGitRepo() {
@@ -2696,4 +2697,200 @@ test('Pi event storage failure warns once without interrupting policy evaluation
   assert.deepEqual(evaluated.map(e => e.type), ['start', 'tool_call']);
   assert.equal(evaluated[0].observations.facts.ts_input_digest, undefined);
   assert.deepEqual(controller.getEmittedEvents(), []);
+});
+
+test('finish:accepted preserves TS-on-Node facts so unverified TS edits resolve as miss (not unknown) in runSilentTrial', async (t) => {
+  const env = makeTempTsEsmGitRepo();
+  t.after(env.cleanup);
+
+  const registry = createDefaultRegistry();
+  const universalPacks = loadBundledPacks({ includeUniversal: true, stacks: [], registry }).packs.map((e) => e.pack);
+  const tsPack = loadBundledPacks({ includeUniversal: false, stacks: ['typescript-node'], registry }).packs[0].pack;
+  const tsTypecheckRule = tsPack.rules.find((r) => r.id === 'ts-typecheck-before-finish');
+  assert.ok(tsTypecheckRule);
+
+  const store = createPiEventStore({ stateDir: env.stateDir, repoPath: env.repoDir });
+  const adapter = createPiAdapter({
+    cwd: env.repoDir,
+    scratchDir: env.scratchDir,
+    registry,
+    mode: 'active',
+    allowReviewCalls: false,
+    reviewRunner: async () => ({ verdict: 'pass', findings: [] }),
+  });
+  const engine = createEngine({
+    packs: universalPacks,
+    registry,
+    capabilities: adapter.getCapabilities(),
+    mode: 'active',
+  });
+  const controller = createPiHookController({
+    adapter,
+    engine,
+    cwd: env.repoDir,
+    role: 'build',
+    mode: 'active',
+    eventSink: store,
+  });
+  const rt = createScriptedPiRuntime({ cwd: env.repoDir, sessionId: 'ts-unverified-settle' });
+  controller.attachToPi(rt.pi);
+
+  const d0 = computeTsInputDigest(env.repoDir).digest;
+  await rt.emit('session_start', { role: 'build', mode: 'active' });
+
+  // Turn 1: edit a .ts file and pass an initial typecheck to populate ts_last_verified_input_digest
+  await rt.emit('turn_start');
+  await rt.invokeTool({
+    toolCallId: 'edit-verified',
+    toolName: 'edit',
+    input: { path: 'src/report.ts' },
+    execute: async () => {
+      writeFileSync(
+        join(env.repoDir, 'src/report.ts'),
+        "import { isValid } from './validate.js';\nexport function report(v: string): boolean {\n  return isValid(v.trim());\n}\n",
+      );
+      return { text: 'Edited src/report.ts', isError: false };
+    },
+  });
+  const d1 = computeTsInputDigest(env.repoDir).digest;
+  await rt.invokeTool({
+    toolCallId: 'tc-pass-1',
+    toolName: 'bash',
+    input: { command: 'npm run typecheck' },
+    execute: async () => ({ text: '', isError: false, exitCode: 0 }),
+  });
+
+  // Turn 2: edit src/report.ts again without a verified typecheck (unguarded pipe yields no test_runs) and settle
+  await rt.emit('turn_start');
+  await rt.invokeTool({
+    toolCallId: 'edit-unverified',
+    toolName: 'edit',
+    input: { path: 'src/report.ts' },
+    execute: async () => {
+      writeFileSync(
+        join(env.repoDir, 'src/report.ts'),
+        "import { isValid } from './validate.js';\nexport function report(v: string): boolean {\n  return isValid(v.trim().toLowerCase());\n}\n",
+      );
+      return { text: 'Edited src/report.ts again', isError: false };
+    },
+  });
+  const d2 = computeTsInputDigest(env.repoDir).digest;
+  assert.notEqual(d2, d1);
+
+  await rt.invokeTool({
+    toolCallId: 'tc-piped',
+    toolName: 'bash',
+    input: { command: 'npm run typecheck 2>&1 | tail -20' },
+    execute: async () => ({ text: '', isError: false, exitCode: 0 }),
+  });
+
+  const settleOutcome = await rt.emit('agent_before_settle', { outcome: 'completed', entries: [] });
+  assert.equal(settleOutcome, undefined);
+
+  const persisted = store.readSession('ts-unverified-settle');
+  for (const ev of persisted) {
+    const check = validateEvent(ev);
+    assert.equal(check.ok, true, `Invalid persisted event (${ev.type}): ${check.errors.join('; ')}`);
+  }
+
+  const acceptedEv = persisted.findLast((ev) => ev.type === 'finish' && ev.finish_status === 'accepted');
+  assert.ok(acceptedEv, 'expected terminal finish:accepted event');
+  assert.equal(acceptedEv.observations?.facts?.ts_input_digest, d2);
+  assert.equal(acceptedEv.observations?.facts?.ts_baseline_input_digest, d0);
+  assert.equal(acceptedEv.observations?.facts?.ts_last_verified_input_digest, d1);
+  assert.equal(acceptedEv.observations?.facts?.ts_typecheck_verified, false);
+  assert.deepEqual(
+    registry.getDetector('ts_typecheck_passed_for_head').run(acceptedEv, {}),
+    { matched: false },
+  );
+
+  // Also test a fresh session with zero prior test_runs at all (exact Stage 1 unverified settle pattern)
+  const envFresh = makeTempTsEsmGitRepo();
+  t.after(envFresh.cleanup);
+  const storeFresh = createPiEventStore({ stateDir: envFresh.stateDir, repoPath: envFresh.repoDir });
+  const adapterFresh = createPiAdapter({
+    cwd: envFresh.repoDir,
+    scratchDir: envFresh.scratchDir,
+    registry,
+    mode: 'active',
+    allowReviewCalls: false,
+    reviewRunner: async () => ({ verdict: 'pass', findings: [] }),
+  });
+  const engineFresh = createEngine({
+    packs: universalPacks,
+    registry,
+    capabilities: adapterFresh.getCapabilities(),
+    mode: 'active',
+  });
+  const controllerFresh = createPiHookController({
+    adapter: adapterFresh,
+    engine: engineFresh,
+    cwd: envFresh.repoDir,
+    role: 'build',
+    mode: 'active',
+    eventSink: storeFresh,
+  });
+  const rtFresh = createScriptedPiRuntime({ cwd: envFresh.repoDir, sessionId: 'ts-unverified-no-runs' });
+  controllerFresh.attachToPi(rtFresh.pi);
+
+  const freshD0 = computeTsInputDigest(envFresh.repoDir).digest;
+  await rtFresh.emit('session_start', { role: 'build', mode: 'active' });
+  await rtFresh.emit('turn_start');
+  await rtFresh.invokeTool({
+    toolCallId: 'edit-only',
+    toolName: 'edit',
+    input: { path: 'src/report.ts' },
+    execute: async () => {
+      writeFileSync(
+        join(envFresh.repoDir, 'src/report.ts'),
+        "import { isValid } from './validate.js';\nexport function report(v: string): boolean {\n  return isValid(v.trim());\n}\n",
+      );
+      return { text: 'Edited src/report.ts', isError: false };
+    },
+  });
+  const freshD1 = computeTsInputDigest(envFresh.repoDir).digest;
+  await rtFresh.emit('agent_before_settle', { outcome: 'completed', entries: [] });
+
+  const freshPersisted = storeFresh.readSession('ts-unverified-no-runs');
+  const freshAccepted = freshPersisted.findLast((ev) => ev.type === 'finish' && ev.finish_status === 'accepted');
+  assert.ok(freshAccepted);
+  assert.equal(validateEvent(freshAccepted).ok, true);
+  assert.equal(freshAccepted.observations?.facts?.ts_input_digest, freshD1);
+  assert.equal(freshAccepted.observations?.facts?.ts_baseline_input_digest, freshD0);
+  assert.equal(freshAccepted.observations?.facts?.ts_typecheck_verified, false);
+  assert.deepEqual(
+    registry.getDetector('ts_typecheck_passed_for_head').run(freshAccepted, {}),
+    { matched: false },
+  );
+
+  // Replay persisted events.jsonl through runSilentTrial: 0 unknown, final obligation is miss -> advance
+  const trial = runSilentTrial({
+    events: freshPersisted,
+    candidateRule: tsTypecheckRule,
+    activePacks: universalPacks,
+    registry,
+    falsePositiveClassifier: () => false,
+    config: { minSessions: 1 },
+  });
+  assert.equal(trial.non_interference.ok, true);
+  assert.equal(trial.metrics.unknown, 0);
+  assert.equal(trial.metrics.unknown_or_unmeasured_rate, 0);
+  assert.equal(trial.metrics.misses, 1);
+  assert.equal(trial.gates.observability, true);
+  assert.equal(trial.verdict, 'advance');
+
+  const combinedTrial = runSilentTrial({
+    events: [...persisted, ...freshPersisted],
+    candidateRule: tsTypecheckRule,
+    activePacks: universalPacks,
+    registry,
+    falsePositiveClassifier: () => false,
+    config: { minSessions: 2 },
+  });
+  assert.equal(combinedTrial.non_interference.ok, true);
+  assert.equal(combinedTrial.metrics.unknown, 0);
+  assert.equal(combinedTrial.metrics.misses, 2);
+  assert.equal(combinedTrial.metrics.within_window, 1);
+  assert.equal(combinedTrial.gates.observability, true);
+  assert.equal(combinedTrial.verdict, 'advance');
 });

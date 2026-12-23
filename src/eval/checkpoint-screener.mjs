@@ -323,7 +323,9 @@ export async function screenRuleCheckpoints({
 
       const basis = ['proposed_next_action', 'executed_tool_results'].includes(continuation?.evaluation_basis)
         ? continuation.evaluation_basis : null;
-      bases.add(basis);
+      if (['pass', 'miss'].includes(evaluated.status)) {
+        bases.add(basis);
+      }
       outcomes[arm] = {
         ...evaluated,
         ...(basis ? { evaluation_basis: basis } : {}),
@@ -383,7 +385,7 @@ export async function screenRuleCheckpoints({
   let passed = false;
   let reason;
 
-  const evaluationBasis = bases.size > 1 ? 'mixed' : [...bases][0];
+  const evaluationBasis = bases.size > 1 ? 'mixed' : ([...bases][0] ?? null);
   if (evaluationBasis === 'mixed') {
     verdict = 'inconclusive';
     reason = 'All arms must measure the same behavior to compare conversion rates';
@@ -416,7 +418,7 @@ export async function screenRuleCheckpoints({
   return {
     rule_id: ruleId,
     checkpoint_count: checkpoints.length,
-    ...(evaluationBasis ? { evaluation_basis: evaluationBasis } : {}),
+    evaluation_basis: evaluationBasis,
     valid_checkpoints: validCount,
     errored_checkpoints: erroredCount,
     new_tool_errors: newToolErrors,

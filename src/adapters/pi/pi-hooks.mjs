@@ -1039,7 +1039,32 @@ export function createPiHookController({
     if (turn === 0) turn = 1;
 
     const finishKind = event.finish_kind ?? (role === 'chat' ? 'reply' : role === 'review' ? 'review_verdict' : 'completion_tool');
-    function recordAccepted(reason) {
+    function buildAcceptedTsFacts(attemptObservations = null) {
+      if (!observeTypeScript) return null;
+      const tsFacts = {};
+      if (attemptObservations) {
+        const source = attemptObservations.facts ?? {};
+        for (const key of [
+          'ts_input_digest',
+          'ts_baseline_input_digest',
+          'ts_last_verified_input_digest',
+          'ts_typecheck_verified',
+          'esm_specifier_resolved',
+          'ts_module_settings_preserved',
+          'esm_original_command',
+        ]) {
+          if (Object.hasOwn(source, key)) tsFacts[key] = source[key];
+        }
+      } else if (tsLastInputDigest) {
+        tsFacts.ts_input_digest = tsLastInputDigest;
+        if (tsBaselineInputDigest) tsFacts.ts_baseline_input_digest = tsBaselineInputDigest;
+        if (tsLastVerifiedInputDigest) tsFacts.ts_last_verified_input_digest = tsLastVerifiedInputDigest;
+        if (tsLastVerifiedInputDigest !== tsLastInputDigest) tsFacts.ts_typecheck_verified = false;
+      }
+      return Object.keys(tsFacts).length > 0 ? tsFacts : null;
+    }
+
+    function recordAccepted(reason, attemptObservations = null) {
       const accepted = recordAndValidateEvent({
         schema_version: SCHEMA_VERSIONS.EVENT,
         session_id: sessionId, phase, role, turn, seq: nextSeq(),
@@ -1048,6 +1073,8 @@ export function createPiHookController({
         observations: captureObservationsForEvent({
           cwd: sessionCwd, eventType: 'finish', role, finishStatus: 'accepted',
           elapsedMs: elapsedMs(), maxElapsedMs,
+          extraFacts: buildAcceptedTsFacts(attemptObservations),
+          tsContext: observeTypeScript ? makeTsContext() : null,
         }),
         timestamp: makeTimestamp(),
       });
@@ -1106,7 +1133,7 @@ export function createPiHookController({
 
     // Silent mode records the same terminal event without blocking completion.
     if (currentMode === 'silent') {
-      recordAccepted();
+      recordAccepted(undefined, observations);
       return {
         accepted: true,
         refused: false,
@@ -1164,7 +1191,7 @@ export function createPiHookController({
         await evaluateAndDeliver(reviewEvent, verdictCtx);
 
         if (!verdictCtx.finishRefusal && !reviewOut.needsRepair && rr.verdict === 'pass') {
-          recordAccepted();
+          recordAccepted(undefined, observations);
           return {
             accepted: true,
             refused: false,
@@ -1195,7 +1222,7 @@ export function createPiHookController({
 
       // Explicit user opt-out for extra Review calls: record failed delivery, do not trap finish.
       if (reviewOut.optOut) {
-        recordAccepted(reviewOut.failure_reason);
+        recordAccepted(reviewOut.failure_reason, observations);
         return {
           accepted: true,
           refused: false,
@@ -1223,7 +1250,7 @@ export function createPiHookController({
       pendingTurnTailMessages.push(...deliveryCtx.turnTailMessages);
     }
 
-    recordAccepted();
+    recordAccepted(undefined, observations);
     return {
       accepted: true,
       refused: false,

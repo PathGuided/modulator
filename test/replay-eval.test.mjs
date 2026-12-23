@@ -1104,6 +1104,55 @@ describe('Cheap 1-Turn Checkpoint-Fork Screener (src/eval/checkpoint-screener.mj
     assert.equal(incResult.errored_checkpoints, 3);
     assert.equal(incResult.enabled_conversions, 0);
   });
+
+  it('aggregates evaluation_basis across valid evaluated arms without downgrading on invalid or truncated null-basis arms', async () => {
+    const { events, records } = makeSyntheticSessions(5);
+    const { checkpoints } = extractCheckpoints({ events, records, ruleId: 'edit-mismatch' });
+    assert.equal(checkpoints.length, 5);
+
+    // 4 valid proposed_next_action checkpoints + 1 checkpoint with a length-truncated arm (evaluation_basis: null)
+    const truncatedScreen = await screenRuleCheckpoints({
+      ruleId: 'edit-mismatch',
+      checkpoints,
+      config: { minCheckpoints: 5 },
+      runner: ({ checkpoint, enabled }) => {
+        if (checkpoint.task_id === 'task-5' && !enabled) {
+          return { status: 'unknown', converted: null, evaluation_basis: null, detail: 'Incomplete continuation (length)' };
+        }
+        return { converted: enabled, evaluation_basis: 'proposed_next_action', spend_usd: 0.001 };
+      },
+    });
+    assert.equal(truncatedScreen.valid_checkpoints, 4);
+    assert.equal(truncatedScreen.errored_checkpoints, 1);
+    assert.equal(truncatedScreen.evaluation_basis, 'proposed_next_action');
+    assert.equal(truncatedScreen.verdict, 'inconclusive');
+    assert.doesNotMatch(truncatedScreen.reason, /same behavior/i);
+
+    // Genuinely mixed valid bases (proposed_next_action + executed_tool_results) still report 'mixed'
+    const mixedScreen = await screenRuleCheckpoints({
+      ruleId: 'edit-mismatch',
+      checkpoints,
+      config: { minCheckpoints: 5 },
+      runner: ({ checkpoint, enabled }) => ({
+        converted: enabled,
+        evaluation_basis: checkpoint.task_id === 'task-5' ? 'executed_tool_results' : 'proposed_next_action',
+        spend_usd: 0.001,
+      }),
+    });
+    assert.equal(mixedScreen.evaluation_basis, 'mixed');
+    assert.equal(mixedScreen.verdict, 'inconclusive');
+    assert.match(mixedScreen.reason, /same behavior/i);
+
+    // Zero valid evaluated bases report null
+    const allInvalidScreen = await screenRuleCheckpoints({
+      ruleId: 'edit-mismatch',
+      checkpoints: checkpoints.slice(0, 2),
+      config: { minCheckpoints: 2 },
+      runner: () => ({ status: 'unknown', converted: null, evaluation_basis: null, detail: 'Incomplete continuation (length)' }),
+    });
+    assert.equal(allInvalidScreen.valid_checkpoints, 0);
+    assert.equal(allInvalidScreen.evaluation_basis, null);
+  });
 });
 
 describe('Paired Full-Run Analyzer (src/eval/paired-analyzer.mjs)', () => {
