@@ -39,7 +39,7 @@ Instead of prompt prose or custom plugin code per model, each profile is a JSON 
 }
 ```
 
-Until `edit` fails twice in a row on the same file, `fix_edit_anchor` injects nothing and leaves the provider's KV prompt cache intact. Keeping rules in SHA-256-pinned JSON also lets teams adjust or swap profiles when model weights change without editing the extension.
+When `edit` cannot match the text to replace, `fix_edit_anchor` can send a short reminder to check the exact text. After two consecutive edit failures on the same file, it can include a numbered excerpt from the file. Keeping rules in SHA-256-pinned JSON also lets teams adjust or swap profiles when model weights change without editing the extension.
 
 For quick questions or small scripts, these guards rarely fire. They matter most on multi-file changes in large existing codebases where single-pass edits tend to miss caller contracts, catalog invariants, or edge-case refusals. You can inspect a reproducible [PostgreSQL 17 temporal tables run](#postgresql-17-example-system-versioned-temporal-tables) in this repository, or read the 28-scenario multi-model evaluation in the [PathGuided Workhorses report](https://pathguided.com/reports/workhorses).
 
@@ -47,33 +47,45 @@ For quick questions or small scripts, these guards rarely fire. They matter most
 
 Requires Node.js `>= 22.19.0` and Pi `>= 1.9`.
 
-`@pathguided/pi-modulator` is not yet published to the npm registry (install from GitHub or a local checkout):
+The package is unavailable on the public npm registry. Choose **one** install method to load the extension and all three skills.
+
+**From GitHub**
 
 ```sh
-# From GitHub
 pi install git:github.com/PathGuided/pi-modulator
+```
 
-# Or via HTTPS URL
+**From GitHub using an HTTPS URL**
+
+```sh
 pi install https://github.com/PathGuided/pi-modulator
+```
 
-# Or from a local checkout
+**From a local checkout**
+
+If you already have the repository, skip the clone. Pi loads files directly from the checkout, so keep it in place.
+
+```sh
 git clone https://github.com/PathGuided/pi-modulator
+```
+
+Run this from the parent directory of the checkout.
+
+```sh
 pi install ./pi-modulator
 ```
 
-To try the extension for one session from a local checkout without installing the package globally (loads `extensions/modulator.ts` only, without the bundled `/skill:modulator-*` skills):
+To try just the extension for one session, run the following from the repository root. This skips the bundled `/skill:modulator-*` skills and leaves your installed packages unchanged.
 
 ```sh
-pi -e /path/to/pi-modulator/extensions/modulator.ts
+pi -e ./extensions/modulator.ts
 ```
 
 ## Quick Demo (No API Key)
 
-Run an in-process Pi session against Pi's scripted test provider. It makes no network calls, needs no API key, and leaves `~/.pi` untouched:
+From the root of a [local checkout](#install), run the demo with Pi's scripted test provider. It makes no network calls, needs no API key, and leaves `~/.pi` untouched.
 
 ```sh
-git clone https://github.com/PathGuided/pi-modulator
-cd pi-modulator
 npm run demo
 ```
 
@@ -81,14 +93,14 @@ The script replays common failure modes (truncated writes, shell heredoc patchin
 
 ## Bundled Profiles
 
-Both archived v0.1 profiles validate against `pathguided-modulator-profile/v1` and define 18 rules (11 build, 7 review) with no C- or PostgreSQL-specific rules:
+Both archived v0.1 profiles validate against `pathguided-modulator-profile/v1` and define 18 rules (11 build, 7 review) with no C- or PostgreSQL-specific rules.
 
 | Profile ID | Target `provider/model` | Hosting / Data Policy | Notes | SHA-256 |
 | --- | --- | --- | --- | --- |
 | `deepseek-official-v2` *(default)* | `deepseek/deepseek-flash` | DeepSeek Official API | Uses `native_tool_contract` (`apply_patch`) and `assistant_prefill` pathways alongside tool-result nudges and completion gates. | `e6cfa2b67b4c8e88ee6c5b8d37cdbc97e82631df2e3607909d3fa1fbfd109031` |
 | `deepseek-isoquant-v2` | `isoquant/deepseek-v4.1-flash` | US-hosted Zero Data Retention (ZDR) | US inference via Isoquant. Uses tool-result nudges and completion gates while keeping the caller's thinking level. | `4e571cc7f94a982382435bff10a384b428eb13c2983fecda3504d25954125e12` |
 
-**Scope of v0.1 review prompts:** Although these v0.1 profiles do not name C or PostgreSQL, their public review prompts (`audit_caller_and_producer_seams` and `verify_review_with_live_probe`) are not minimal generic reminders—they include detailed failure checklists drawn from development (such as async modal/overlay lifecycles, TOCTOU symlink swaps, CAS/stash conflict handling, WAL crash consistency, and SQLite deferred-transaction locking). Distinguish that development-tuned review checklist from a rule naming PostgreSQL. These original v0.1 profiles are kept archived alongside their published results for reproduction, and any rule or prompt tuning is disclosed before testing transfer to held-out tasks.
+The review prompts `audit_caller_and_producer_seams` and `verify_review_with_live_probe` include checklists developed from earlier tasks. They cover issues such as stale overlay updates, symlink swaps, conflicting edits, crash consistency and SQLite locking. The [archived profiles](https://github.com/PathGuided/pi-modulator/tree/proof-pg17-sysver-v1/profiles) preserve that wording. We disclose changes to rules or prompts before testing on held-out tasks.
 
 Select the Isoquant ZDR profile with `--modulator-profile deepseek-isoquant-v2` at startup or `/modulator load deepseek-isoquant-v2` inside Pi.
 
@@ -175,16 +187,18 @@ Remote URLs must use `https://` (plain `http://` is allowed only for `localhost`
 
 [`examples/pg17-sysver/`](examples/pg17-sysver/README.md) captures a single historical A/B run (`n=1`, `deepseek/deepseek-flash`, `--thinking max`) implementing SQL:2011 system-versioned temporal tables in PostgreSQL 17.12 (`REL_17_STABLE`, commit `74523aec0df9fa0bbe53d421fa5d56ea7fda0cf7`, ~1.7M LOC C). Both arms started from the same 15 KB specification ([`spec.md`](examples/pg17-sysver/spec.md)) and were graded by an external 28-check `--enable-cassert` test suite covering two-session `EvalPlanQual` concurrency, TOAST, Row-Level Security, `CREATE VIEW` / `pg_get_viewdef()`, lockstep `ALTER TABLE ... TYPE USING`, `ecpg`, and `psql \d`.
 
-> **Cutoff & scope caveat:** Baseline (`vanilla`) ended mid-command at **45.0 minutes** (`exit 143`, 26/28) on turn 368 (after 367 completed turns) while re-running its own `sysver` test suite after finishing C edits. The guided (`profiled`) build alone took **49.5 minutes**, and full Build -> Review -> Repair took **78.6 minutes** (28/28) (see the phase timings in the [PG17 release bundle](https://github.com/PathGuided/pi-modulator/releases/tag/proof-pg17-sysver-v1)). One attempt per condition (`n=1`) with unequal wall-clock time and stages cannot isolate the effect of guidance. The original runs and artifacts are preserved unmodified for reproduction and offline replay.
+> **The runs had different time budgets and stages.** Stock Pi stopped at **45.0 minutes** (exit 143) during a `sysver` rerun on turn 368, after the C edits and 367 completed turns. The guided build alone took **49.5 minutes**. Build, Review and Repair together took **78.6 minutes**. With one attempt per condition, these results cannot isolate the effect of guidance. The [release bundle](https://github.com/PathGuided/pi-modulator/releases/tag/proof-pg17-sysver-v1) preserves the phase timings, transcripts and original report for offline replay.
 
-| Arm | 28-Check Grader | Wall Time | Verified Defects (Head-to-Head) | Patch Size | Turns / Single-Call % | Native File Edits | API Cost |
+| Arm | 28-Check Grader | Wall Time | Verified Defects (Head-to-Head) | Patch Size | Single-Call / Completed Turns | Native File Edits | API Cost |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| `vanilla` (stock Pi) | 26/28 (FAIL) | 45.0 min (`exit 143` cutoff) | 9 (2 grader failures + 7 found in review) | 31 files (`+3,240/-50`) | 367 completed (cut off turn 368) / 72% | `0` edit, `0` write (`559` `bash`) | $1.82 |
-| `profiled` (`deepseek-official-v2`, Build -> Review -> Repair) | 28/28 (PASS) | 78.6 min (49.5 min build alone) | 0 where Vanilla passes | 35 files (`+4,356/-50`) | 527 / 35% | `95` edit, `3` write | $2.67 (`+$0.85`) |
+| `vanilla` (stock Pi) | 26/28 (FAIL) | 45.0 min (`exit 143` cutoff) | 9 (2 grader failures + 7 found in review) | 31 files (`+3,240/-50`) | 265/367 (72%) | `0` edit, `0` write | $1.82 |
+| `profiled` (`deepseek-official-v2`, Build -> Review -> Repair) | 28/28 (PASS) | 78.6 min (49.5 min build alone) | 0 where Vanilla passes | 35 files (`+4,356/-50`) | 185/527 (35%) | `95` edit, `3` write | $2.67 (`+$0.85`) |
 
-The two grader failures in `vanilla.patch` are C runtime errors: updating any row larger than 8 KB fails with `ERROR 54000: row is too big` because the companion history table has no TOAST table (`NewRelationCreateToastTable()`), and referencing an outer column in `LATERAL (... FOR SYSTEM_TIME AS OF o.ts)` hits internal planner error `XX000` instead of returning `42P10`. Running one fresh-context review pass ($0.41) against `vanilla.patch` found 7 more defects confirmed with `psql`, including an immutability bypass where an auto-updatable view over the history table lets callers insert, update, and delete archived rows.
+The grader found two runtime errors in `vanilla.patch`. Updating a row with a 16 KiB incompressible payload fails with `ERROR 54000: row is too big` because the companion history table has no TOAST table (`NewRelationCreateToastTable()`). Referencing an outer column in `LATERAL (... FOR SYSTEM_TIME AS OF o.ts)` hits internal planner error `XX000` instead of returning `42P10`. Running one fresh-context review pass ($0.41) against `vanilla.patch` found 7 more defects confirmed with `psql`, including an immutability bypass where an auto-updatable view over the history table lets callers insert, update, and delete archived rows.
 
-`deepseek-official-v2` contains no C- or PostgreSQL-specific rules, though its archived v0.1 review prompts (`audit_caller_and_producer_seams`, `verify_review_with_live_probe`) embed detailed checklists from development (distinct from naming PostgreSQL). During the profiled run, **34 recorded actions** were logged: **28 rule interventions** across 12 rules (**21,109 injected bytes** in the parsed report timeline) plus **6 `modulator_artifact` records** (`0` injected bytes). `examples/pg17-sysver/artifacts/summary.json` reports `totalInjectedBytes: 0` because `summary.json` omits `events.jsonl` timeline parsing; the timeline's 21,109 bytes count Turn-1 `env_fact_sheet` messages, mid-session tool nudges, blocks, and completion refusals, and exclude Turn-0 start text (`core_build_contract` and skill/review framing). During the profiled run's own review pass, live `psql` probes caught 3 C bugs outside the 28-check grader (view deparsing after table/column renames in `ruleutils.c`, synthetic `SELECT *` breaking column-level `GRANT SELECT(col)` and unrelated `ALTER`/`DROP` in `parse_clause.c`, and nested `FROM ... TO` lexer state in `parser.c` and `ecpg`), which the repair pass fixed. Anyone can apply and grade both patches locally in three commands using [`examples/pg17-sysver/README.md`](examples/pg17-sysver/README.md#reproduce-locally-in-3-commands). For multi-model results across 28 production scenarios, see the [PathGuided Workhorses report](https://pathguided.com/reports/workhorses).
+The guided run recorded **34 actions**. The timeline groups **28 interventions** under 12 labels and counts **21,109 injected bytes** from environment messages, nudges, a block and completion refusals. The six `modulator_artifact` records add zero bytes. The total excludes the initial system contract and skill or review prompts. The archived [summary](examples/pg17-sysver/artifacts/summary.json) reports `totalInjectedBytes: 0` because its writer skipped the event log. See the [counting details](examples/pg17-sysver/README.md#how-the-report-counts-actions-and-bytes) for the breakdown.
+
+During the profiled run's own review pass, live `psql` probes caught 3 C bugs outside the 28-check grader (view deparsing after table/column renames in `ruleutils.c`, synthetic `SELECT *` breaking column-level `GRANT SELECT(col)` and unrelated `ALTER`/`DROP` in `parse_clause.c`, and nested `FROM ... TO` lexer state in `parser.c` and `ecpg`), which the repair pass fixed. Anyone can apply and grade both patches locally in three commands using [`examples/pg17-sysver/README.md`](examples/pg17-sysver/README.md#reproduce-locally-in-3-commands). For multi-model results across 28 production scenarios, see the [PathGuided Workhorses report](https://pathguided.com/reports/workhorses).
 
 ## Running Local A/B Comparisons
 

@@ -8,32 +8,32 @@
 
 This directory contains the specification, C patches, external grader, and check reports from running `deepseek/deepseek-flash` (`--thinking max`) on PostgreSQL 17.12 (`REL_17_STABLE`, commit [`74523aec0df9fa0bbe53d421fa5d56ea7fda0cf7`](https://github.com/postgres/postgres/commit/74523aec0df9fa0bbe53d421fa5d56ea7fda0cf7), ~1.7M lines of C). The task implements SQL:2011 system-versioned temporal tables across PostgreSQL's Bison parser, lexers (`backend` and `ecpg`), system catalogs (`pg_class`, `pg_attribute`), parse analysis, executor (`ModifyTable`, `EvalPlanQual`, TOAST, `COPY`), Row-Level Security, view deparsing (`ruleutils.c`), lockstep `ALTER TABLE`, and `psql \d`.
 
-This is a single (`n=1`) historical run published with all artifacts unmodified so you can inspect the C diffs, rerun the grader locally, and run offline replays. For multi-run, multi-model results across 28 scenarios on production repositories, see the [PathGuided Workhorses report](https://pathguided.com/reports/workhorses).
+This historical comparison has one attempt per condition (`n=1`). The [release](https://github.com/PathGuided/pi-modulator/releases/tag/proof-pg17-sysver-v1) preserves the original transcripts, patches and report for offline replay. For multi-run, multi-model results across 28 production scenarios, see the [PathGuided Workhorses report](https://pathguided.com/reports/workhorses).
 
-> **Important methodological caveats (cutoff, unequal stages, and profile disclosure):**
-> - **Baseline cutoff vs. guided runtime:** The `vanilla` baseline ended mid-command at **45.0 minutes** (`2,700 s`, `exit 143`, 26/28) on turn 368 (after 367 completed turns) while re-running its own `sysver` test suite after finishing C edits. The guided (`profiled`) build alone took **49.5 minutes**, and the full Build -> Review -> Repair pass took **78.6 minutes** (`4,713 s`, 28/28) (see the phase timings in the [PG17 release bundle](https://github.com/PathGuided/pi-modulator/releases/tag/proof-pg17-sysver-v1)).
-> - **No causal isolation:** One attempt per condition (`n=1`) with unequal wall-clock time and additional stages (Review + Repair) cannot isolate the effect of guidance. The original run artifacts (`artifacts/*` and release transcripts) are preserved unmodified for reproduction and offline replay.
-> - **v0.1 review prompt scope:** While [`deepseek-official-v2`](../../profiles/deepseek-official-v2.profile.json) contains no C- or PostgreSQL-specific rules, its public v0.1 review prompts (`audit_caller_and_producer_seams`, `verify_review_with_live_probe`) embed detailed checklists drawn from development (distinct from naming PostgreSQL). The original v0.1 profiles are kept archived with their results, and rule/prompt tuning is disclosed before testing transfer.
+> **The runs had different time budgets and stages.** Stock Pi stopped mid-command at **45.0 minutes** (exit 143) while rerunning `sysver` on turn 368, after the C edits and 367 completed turns. The guided build alone took **49.5 minutes**. Build, Review and Repair together took **78.6 minutes**. The release bundle records these timings in each run's `result.json`. This comparison cannot isolate the effect of guidance.
+
+The [archived v0.1 profile](https://github.com/PathGuided/pi-modulator/blob/proof-pg17-sysver-v1/profiles/deepseek-official-v2.profile.json) contains no C- or PostgreSQL-specific rules. Two review prompts, `audit_caller_and_producer_seams` and `verify_review_with_live_probe`, contain detailed checklists drawn from development tasks, including asynchronous callbacks, symlink swaps and SQLite transaction locking. We disclose changes to prompts or rules before testing on held-out tasks.
 
 ---
 
 ## Run Summary
 
-Both arms started from the same PostgreSQL 17.12 checkout, the 15 KB [`spec.md`](spec.md), and `deepseek/deepseek-flash` (`--thinking max`). The Vanilla arm ran stock Pi (terminating at the 45.0-minute cutoff, `exit 143`). The Profiled arm ran `@pathguided/pi-modulator` with [`deepseek-official-v2`](../../profiles/deepseek-official-v2.profile.json) through a fresh-context Build -> Review -> Repair pass.
+Both arms started from the same PostgreSQL 17.12 checkout, the 15 KB [`spec.md`](spec.md), and `deepseek/deepseek-flash` (`--thinking max`). Vanilla ran stock Pi. Profiled used `@pathguided/pi-modulator` with `deepseek-official-v2` and a fresh context for each phase.
 
 | Metric | Vanilla (Stock Pi) | Profiled (`deepseek-official-v2`) |
 | --- | --- | --- |
 | External 28-check grader | 26/28 (FAIL) | 28/28 (PASS) |
-| Wall-clock time | 45.0 min (`2,700 s`; timed out mid-command, `exit 143`) | 78.6 min (`4,713 s`; 49.5 min Build alone + Review + Repair) |
+| Wall-clock time | 45.0 min (`2,700 s`, exit 143) | 78.6 min (`4,713 s`, including 49.5 min for Build) |
 | Verified defects (head-to-head) | 9 (2 grader failures + 7 found in review) | 0 where Vanilla passes (2 shared view-expansion limits noted below) |
 | Patch size | 31 files, `+3,240 / -50` LOC ([`vanilla.patch`](artifacts/vanilla.patch)) | 35 files, `+4,356 / -50` LOC ([`profiled.patch`](artifacts/profiled.patch)) |
-| Turns / tool calls | 367 completed turns (cut off mid-command on turn 368) / 560 tool calls | 527 turns / 958 tool calls (Build 365 + Review 56 + Repair 106) |
-| Single-call turns | 72% (`266/367`) | 35% (`185/527`) |
-| Native file edits (`edit` / `write`) | `0` edit, `0` write (`559` `bash`, `1` `read`) | `95` edit, `3` write (`80` edit + `3` write in Build; `15` edit in Repair) |
-| Modulator actions recorded | — | 34 recorded actions: 28 rule interventions across 12 rules (`21,109` timeline bytes) + 6 `modulator_artifact` records (`0` bytes) |
+| Completed turns | 367 | 527 (Build 365 + Review 56 + Repair 106) |
+| Single-call turns among completed turns | 72% (`265/367`) | 35% (`185/527`) |
+| Tool calls issued | 560 (559 in completed turns + 1 interrupted) | 958 |
+| Native file edits (`edit` / `write`) | `0` edit, `0` write (`559` `bash`, `1` `read`) | `95` edit, `3` write (`80` edit + `3` write in Build, `15` edit in Repair) |
+| Modulator actions | — | 34 actions (28 interventions and 6 artifact records) |
 | API cost | $1.82 (`$1.8179`) | $2.67 (`$2.6720`: Build `$1.91` + Review `$0.39` + Repair `$0.38`; `+$0.85`) |
 
-Missing two checks on this task leaves `vanilla.patch` with runtime failures on >8 KB row updates and `LATERAL` queries, and a follow-up review pass found seven more bugs including writable audit history through a view. The sections below cover the test setup, each verified defect with SQL reproductions, and how the profile's rules behaved during the run.
+The [archived summary](artifacts/summary.json) counts calls when an assistant message ends (`message_end`) and completed turns when `turn_end` arrives. Vanilla issued one `bash` call on turn 368 before the cutoff. That call appears in the 560 calls and 266 single-call messages, but the turn never ended. Counting only completed turns gives 265 single-call turns out of 367. Both the archived ratio (`266/367`) and the completed-turn ratio round to 72%.
 
 ---
 
@@ -166,48 +166,50 @@ In the Profiled run, the fresh-context review pass (`role: review`, 56 turns, $0
 
 ## How the Profile Acted During the Run
 
-In the unmodulated run, DeepSeek made every file edit through `bash` scripts and heredocs (`559` `bash` calls, `0` `edit`, `0` `write`) and issued a single tool call on 72% of its completed turns before hitting the 45.0-minute cutoff on turn 368. Under `deepseek-official-v2`, **34 recorded actions** were logged across Build, Review, and Repair: **28 rule interventions** across 12 rules plus **6 `modulator_artifact` records**. `stop_shell_patching` redirected four `bash` file-patching attempts back to Pi's `edit` and `write` tools, while `fix_edit_anchor` and `fix_missing_path` supplied live file excerpts or nearby paths on five failed lookups so the model stayed on native edits (`95` `edit`, `3` `write`). `stop_serial_lookups`, `parallelize_midrun_tools`, and `parallelize_review_tools` fired ten times in total, cutting single-call turns to 35% (`1.82` tool calls per turn across 958 calls). Note that because the profiled opening contract (`core_build_contract`) also mentioned native edits and other conditions differed (time budget, enabled discovery tools, and Review/Repair stages), these behavioral differences are descriptive of the historical run rather than a controlled isolation of individual rules.
+Vanilla used `bash` for file changes. Profiled issued 95 `edit` and 3 `write` calls. Its opening contract (`core_build_contract`) already asked for native edits. Four times, `stop_shell_patching` appended reminders to results of shell commands that had already run. Two edit mismatches drew short reminders, and a third drew a source excerpt. Two missing-path errors drew file listings.
 
-On the task-contract side, `structured_junior_protocol` required a Requirements-to-Test Matrix via `modulator_artifact` and requirement-by-requirement verification records before closing Build and Repair. During Review, `audit_caller_and_producer_seams`, `verify_review_with_live_probe`, and `triage_blocking_findings` each fired once (as noted above, the v0.1 review prompts contain detailed development checklists rather than minimal generic reminders, though none mention C or PostgreSQL), prompting the reviewer to inspect `ruleutils.c`, `parse_clause.c`, and `ecpg` outside the main executor paths, test hypotheses against a live `psql` instance, and merge the two `SELECT *` symptoms into one root-cause finding.
+The three batching rules sent ten nudges. Single-call turns accounted for 72% of completed turns in Vanilla and 35% in Profiled. The runs also differed in available discovery tools, time and review stages, so the comparison cannot show how much any individual rule contributed.
 
-### Measurement Reconciliation (`summary.json` vs. Report Timeline)
+In Build and Repair, `structured_junior_protocol` required a Requirements-to-Test Matrix and verification records before completion. In Review, the two checklist prompts requested caller checks and live probes. The reviewer tested changes with `psql` and grouped two `SELECT *` symptoms under one root cause after a request to triage findings.
 
-The archived `artifacts/summary.json` and the interactive HTML report (`docs/pg17-sysver/index.html`) are both preserved unmodified for reproduction, and differ on injected bytes because they read different inputs:
+### How the report counts actions and bytes
 
-- **`summary.json` (`totalInjectedBytes: 0`) vs. timeline (`21,109` bytes / `20.6 KB`):** `scripts/ab.mjs` builds `summary.json` by passing `result.json` records directly to `computeArmSummary()` without parsing `events.jsonl`, so `r.timeline?.totalInjectedBytes` is omitted and sums to `0`. `scripts/visualize-ab.mjs` parses `events.jsonl` when rendering `docs/pg17-sysver/index.html`, totaling **21,109 UTF-8 bytes** (`20.6 KB`) for `profiled` (`0` bytes for `vanilla`).
-- **What the 21,109 bytes count (start text excluded):** The timeline total counts exact UTF-8 bytes of recorded in-session intervention text parsed from `events.jsonl`:
-  - `3` Turn-1 `env_fact_sheet` custom messages (`modulator-env-facts`): `679` B
-  - `21` tool-result nudges across 8 rules: `19,194` B
-  - `1` tool block (`broad_traversal_guard`): `174` B
-  - `3` completion refusals (`structured_junior_protocol` ×2, `triage_blocking_findings` ×1): `1,062` B
-  - **Start text is not captured:** Turn-0 system prompt sections (`core_build_contract`, injected via `systemPromptOptions.sections`) and skill/review prompt framing are not emitted as `message_end` intervention payloads in `events.jsonl` and are therefore **excluded** from the 21,109-byte total.
-- **Separating 6 artifact records from 34 recorded actions:** `summary.json` (`totalActedCount: 34`) and the report timeline (`34` interventions) group **28 rule interventions** across 12 rules (`21,109` bytes) together with **6 `modulator_artifact` records** (`5` `artifact_recorded` + `1` `artifact_invalid`, `0` injected bytes). The 6 artifact entries record agent-submitted matrix/certification payloads rather than modulator prompt messages.
+The [archived summary](artifacts/summary.json) reports `totalInjectedBytes: 0`. The [original summary writer](https://github.com/PathGuided/pi-modulator/blob/proof-pg17-sysver-v1/scripts/ab.mjs#L716-L728) passed results to `computeArmSummary()` without parsing `events.jsonl`, so missing timeline totals defaulted to zero. The [report parser](https://github.com/PathGuided/pi-modulator/blob/proof-pg17-sysver-v1/scripts/visualize-ab.mjs#L136-L376) read the event log. The report now includes disclosures and corrected labels. Its embedded run data and the files in `artifacts/` are unchanged.
+
+The guided timeline records **21,109 UTF-8 bytes** (20.6 KiB, shown as `20.6 KB` in the report) in **28 interventions**. Vanilla recorded zero. The timeline excludes Turn-0 text because the event log has no intervention entries for the initial `core_build_contract` system prompt section or the skill and review instructions.
+
+- Three `modulator-env-facts` messages, one at the start of each phase, contributed 679 bytes.
+- Twenty-one tool-result nudges across eight rules contributed 19,194 bytes.
+- One `broad_traversal_guard` block contributed 174 bytes.
+- Three completion refusals contributed 1,062 bytes, two from `structured_junior_protocol` and one from `triage_blocking_findings`.
+
+The 12 timeline labels include the built-in `broad_traversal_guard`. The parser groups both `env_fact_sheet` and `review_env_fact_sheet` under `env_fact_sheet`. The summary's `totalActedCount` and the timeline's `totalInterventions` also include six `modulator_artifact` records. Those submissions add zero injected bytes and bring the total to **34 actions**.
 
 <details>
-<summary>Breakdown of all 34 recorded actions: 28 rule interventions (21,109 B) + 6 artifact records (0 B)</summary>
+<summary>Breakdown of 28 interventions and 6 artifact records</summary>
 
-#### Rule interventions (28 events across 12 rules, 21,109 injected bytes)
+#### Interventions (28 events under 12 timeline labels, 21,109 injected bytes)
 
-| Rule | Phase(s) | Count | Injected Bytes | Effect |
+| Timeline label | Phase(s) | Count | Injected Bytes | What the modulator did |
 | --- | --- | ---: | ---: | --- |
 | `env_fact_sheet` | Build, Review, Repair | `3` | `679` | Turn-1 host, toolchain, and Git summary (`inject`) |
-| `stop_shell_patching` | Build, Repair | `4` | `700` | Redirected shell heredoc patching to `edit`/`write` (`nudge`) |
+| `stop_shell_patching` | Build, Repair | `4` | `700` | Suggested `edit`/`write` after shell commands (`nudge`) |
 | `parallelize_midrun_tools` | Build, Repair | `4` | `748` | Nudged batching of independent reads, edits, and checks (`nudge`) |
-| `stop_serial_lookups` | Build, Repair | `4` | `4,672` | Interrupted streaks of 1-file-per-turn reads (`nudge`) |
-| `fix_edit_anchor` | Build | `3` | `2,351` | Returned edit-anchor guidance and live file excerpt after mismatches (`nudge`) |
+| `stop_serial_lookups` | Build, Repair | `4` | `4,672` | Suggested batching after serial reads (`nudge`) |
+| `fix_edit_anchor` | Build | `3` | `2,351` | Sent two reminders and one file excerpt (`nudge`) |
 | `fix_missing_path` | Build, Repair | `2` | `5,109` | Listed nearby checkout-relative files after missing-path errors (`nudge`) |
 | `structured_junior_protocol` | Build, Repair | `2` | `752` | Refused completion until matrix certification & test checks passed (`refuse_completion`) |
 | `parallelize_review_tools` | Review | `2` | `346` | Nudged parallel read batches during review (`nudge`) |
 | `broad_traversal_guard` | Build | `1` | `174` | Blocked unfiltered recursive traversal across the 1.7M LOC tree (`block`) |
-| `audit_caller_and_producer_seams` | Review | `1` | `1,525` | Prompted caller and wrapper checks (`ruleutils`, `parse_clause`, `ecpg`) (`nudge`) |
-| `verify_review_with_live_probe` | Review | `1` | `3,743` | Prompted live `psql` reproduction probes against the compiled server (`nudge`) |
-| `triage_blocking_findings` | Review | `1` | `310` | Merged duplicate `SELECT *` symptoms and marked `F4` advisory (`refuse_completion`) |
+| `audit_caller_and_producer_seams` | Review | `1` | `1,525` | Requested caller and wrapper checks (`nudge`) |
+| `verify_review_with_live_probe` | Review | `1` | `3,743` | Requested independent live probes (`nudge`) |
+| `triage_blocking_findings` | Review | `1` | `310` | Asked the reviewer to merge duplicate findings (`refuse_completion`) |
 
 #### Agent-submitted artifact records (6 events, 0 injected bytes)
 
 | Hook | Phase(s) | Count | Injected Bytes | Effect |
 | --- | --- | ---: | ---: | --- |
-| `modulator_artifact` | Build, Repair | `6` | `0` | `5` `artifact_recorded` + `1` `artifact_invalid` (Requirements-to-Test Matrix and certification records; not injected prompt text) |
+| `modulator_artifact` | Build, Repair | `6` | `0` | `5` `artifact_recorded` + `1` `artifact_invalid` (Requirements-to-Test Matrix and certification submissions) |
 
 </details>
 

@@ -928,6 +928,7 @@
   .disclosure-panel code {
     font-family: var(--mono);
     font-size: 12.5px;
+    overflow-wrap: anywhere;
     background: rgba(255, 255, 255, 0.7);
     padding: 1px 4px;
   }
@@ -978,18 +979,20 @@
     </div>
   </section>
 
-  <section class="disclosure-panel" aria-label="Historical run disclosures and measurement reconciliation">
-    <h2>Historical Run Disclosures &amp; Measurement Reconciliation</h2>
+  <section class="disclosure-panel" aria-labelledby="run-limits">
+    <h2 id="run-limits">How to read this comparison</h2>
     <ul>
-      <li><strong>Cutoff &amp; unequal stages:</strong> The <code>vanilla</code> baseline ended mid-command at <strong>45.0 minutes</strong> (<code>exit 143</code>, 26/28) on turn 368 (after 367 completed turns) while re-running its own <code>sysver</code> test suite after finishing C edits. The guided (<code>profiled</code>) build alone took <strong>49.5 minutes</strong>, and full Build &rarr; Review &rarr; Repair took <strong>78.6 minutes</strong> (28/28) (see phase timings in the <a href="https://github.com/PathGuided/pi-modulator/releases/tag/proof-pg17-sysver-v1">PG17 release bundle</a>). One attempt per condition (<code>n=1</code>) with unequal wall-clock time and stages cannot isolate the effect of guidance. All embedded run data below is preserved unmodified for reproduction and offline replay.</li>
-      <li><strong>v0.1 review prompt scope:</strong> <code>deepseek-official-v2</code> contains no C- or PostgreSQL-specific rules, but its archived v0.1 review prompts (<code>audit_caller_and_producer_seams</code>, <code>verify_review_with_live_probe</code>) embed detailed checklists drawn from development (distinct from a rule naming PostgreSQL). Original profiles are archived with their results, and tuning is disclosed before testing transfer.</li>
-      <li><strong>Injected-byte reconciliation &amp; action counts:</strong> This report's parsed timeline totals <strong>21,109 injected bytes</strong> (<code>20.6 KB</code>) across recorded Turn-1 <code>env_fact_sheet</code> messages (<code>679 B</code>), mid-session tool-result nudges (<code>19,194 B</code>), tool blocks (<code>174 B</code>), and completion refusals (<code>1,062 B</code>). Turn-0 start text (<code>core_build_contract</code> system prompt sections and skill/review framing) is <strong>not</strong> captured in <code>events.jsonl</code> intervention entries and is excluded from the 21,109-byte total. <code>examples/pg17-sysver/artifacts/summary.json</code> reports <code>totalInjectedBytes: 0</code> because <code>summary.json</code> omits <code>events.jsonl</code> timeline parsing. The <strong>34</strong> recorded actions below comprise <strong>28 rule interventions</strong> across 12 rules (<code>21,109 B</code>) plus <strong>6 <code>modulator_artifact</code> records</strong> (<code>5</code> recorded, <code>1</code> invalid; <code>0 B</code> injected).</li>
+      <li><strong>One attempt per condition (n=1), with unequal time and stages.</strong> Stock Pi passed 26/28 checks. It stopped mid-command at <strong>45.0 minutes</strong> (exit 143) while rerunning <code>sysver</code> after the C edits. The guided build alone took <strong>49.5 minutes</strong>. Build, Review and Repair together took <strong>78.6 minutes</strong> (28/28 checks). These runs cannot isolate the effect of guidance. The <a href="https://github.com/PathGuided/pi-modulator/releases/tag/proof-pg17-sysver-v1">release bundle</a> preserves the phase timings and original report for offline replay. The embedded run data remains unchanged.</li>
+      <li><strong>Stock Pi completed 367 turns.</strong> The interrupted call on turn 368 counts toward the 560 calls and 266 single-call messages in the archive. Of the 367 completed turns, 265 had one call (72%).</li>
+      <li><strong>The review prompts include development checklists.</strong> The <a href="https://github.com/PathGuided/pi-modulator/blob/proof-pg17-sysver-v1/profiles/deepseek-official-v2.profile.json">archived v0.1 profile</a> has no C- or PostgreSQL-specific rules. Its <code>audit_caller_and_producer_seams</code> and <code>verify_review_with_live_probe</code> prompts cover cases such as symlink swaps and SQLite locking. We disclose tuning before testing on held-out tasks.</li>
+      <li><strong>34 actions include 28 interventions and six artifact submissions.</strong> The timeline groups the interventions under 12 labels. The six <code>modulator_artifact</code> records (five accepted, one invalid) add zero injected bytes.</li>
+      <li><strong>The timeline counts 21,109 injected bytes.</strong> Phase-opening <code>env_fact_sheet</code> messages contributed 679 bytes, tool-result nudges 19,194, one block 174 and completion refusals 1,062. This excludes Turn-0 text such as <code>core_build_contract</code> and skill or review instructions. The archived <code>summary.json</code> reports <code>totalInjectedBytes: 0</code> because its writer skipped the <code>events.jsonl</code> timeline.</li>
     </ul>
   </section>
 
   <div class="section-head" id="scoreboard">
     <h2>Executive Summary</h2>
-    <span class="section-note">Per-arm medians &amp; totals · green deltas indicate improvement</span>
+    <span class="section-note">One run per arm · differences are descriptive</span>
   </div>
   
     <section class="panel scoreboard-panel" aria-label="A/B comparison scoreboard">
@@ -1038,7 +1041,7 @@
     <tr>
       <th scope="row">
         <div class="metric-name">Median Wall Time</div>
-        <div class="metric-hint">End-to-end duration (lower is faster)</div>
+        <div class="metric-hint">Stock Pi stopped at the cutoff</div>
       </th>
       <td class="num-col mono-val"><strong>45m 0s</strong></td><td class="num-col mono-val"><strong>78m 33s</strong></td>
       <td class="num-col delta-col"><span class="delta-pill delta-bad">+33m 33s (+74.6%)</span></td>
@@ -1047,7 +1050,7 @@
     <tr>
       <th scope="row">
         <div class="metric-name">Median Turns</div>
-        <div class="metric-hint">Agent turns per run (lower is leaner)</div>
+        <div class="metric-hint">Completed turns per run</div>
       </th>
       <td class="num-col mono-val"><strong>367</strong></td><td class="num-col mono-val"><strong>527</strong></td>
       <td class="num-col delta-col"><span class="delta-pill delta-bad">+160 (+44%)</span></td>
@@ -1056,7 +1059,7 @@
     <tr>
       <th scope="row">
         <div class="metric-name">Single-Call Turns</div>
-        <div class="metric-hint">Share of turns with 1 tool call (lower = more parallel)</div>
+        <div class="metric-hint">Share of completed turns with one tool call</div>
       </th>
       <td class="num-col mono-val"><strong>72%</strong></td><td class="num-col mono-val"><strong>35%</strong></td>
       <td class="num-col delta-col"><span class="delta-pill delta-good">−37 pp</span></td>
@@ -1073,11 +1076,11 @@
   
     <tr>
       <th scope="row">
-        <div class="metric-name">Interventions Acted</div>
-        <div class="metric-hint">Modulator interventions fired (payload size in delta)</div>
+        <div class="metric-name">Recorded Actions</div>
+        <div class="metric-hint">28 interventions and 6 artifact records</div>
       </th>
       <td class="num-col mono-val"><strong>0</strong></td><td class="num-col mono-val"><strong>34</strong></td>
-      <td class="num-col delta-col"><span class="delta-pill delta-info">+34 acted · 20.6 KB</span></td>
+      <td class="num-col delta-col"><span class="delta-pill delta-info">+34 actions · 20.6 KB</span></td>
     </tr>
   </tbody>
         </table>
@@ -1642,7 +1645,7 @@
     
 
   <div class="section-head" id="inspector">
-    <h2>Run Inspector &amp; Intervention Timeline</h2>
+    <h2>Run Inspector &amp; Action Timeline</h2>
     <span class="section-note">Select a run to inspect turns, modulator injections, check logs, and unified diffs</span>
   </div>
   <div class="run-selector" id="run-selector">
@@ -1687,7 +1690,7 @@
       <div class="timeline-controls" id="timeline-controls">
         <label class="filter-toggle">
           <input type="checkbox" id="filter-interventions-only" />
-          <span>Interventions only</span>
+          <span>Turns with actions</span>
         </label>
         <label class="filter-toggle">
           <input type="checkbox" id="toggle-expand-tools" />
@@ -5852,7 +5855,7 @@ git: head=78a890d3 dirty=0</pre></details>
                 <span class="turn-num">Turn 89</span>
                 <span class="pill pill-muted">1 tool call</span>
                 <span class="pill pill-warn">single-call</span>
-                <span class="pill pill-mod">1 intervention · 0 B</span>
+                <span class="pill pill-mod">1 artifact record · 0 B</span>
               </div>
               <div class="turn-usage">in 4,968 · out 1,709 · $0.0069</div>
             </header>
@@ -17315,7 +17318,7 @@ Target files: (none declared)
                 <span class="turn-num">Turn 363</span>
                 <span class="pill pill-muted">1 tool call</span>
                 <span class="pill pill-warn">single-call</span>
-                <span class="pill pill-mod">1 intervention · 0 B</span>
+                <span class="pill pill-mod">1 artifact record · 0 B</span>
               </div>
               <div class="turn-usage">in 234 · out 1,283 · $0.0037</div>
             </header>
@@ -17353,7 +17356,7 @@ Target files: (none declared)
                 <span class="turn-num">Turn 364</span>
                 <span class="pill pill-muted">1 tool call</span>
                 <span class="pill pill-warn">single-call</span>
-                <span class="pill pill-mod">1 intervention · 0 B</span>
+                <span class="pill pill-mod">1 artifact record · 0 B</span>
               </div>
               <div class="turn-usage">in 181 · out 559 · $0.0028</div>
             </header>
@@ -23227,7 +23230,7 @@ Target files: (none declared)
                 <span class="turn-num">Turn 482</span>
                 <span class="pill pill-muted">1 tool call</span>
                 <span class="pill pill-warn">single-call</span>
-                <span class="pill pill-mod">1 intervention · 0 B</span>
+                <span class="pill pill-mod">1 artifact record · 0 B</span>
               </div>
               <div class="turn-usage">in 1,521 · out 1,767 · $0.0042</div>
             </header>
@@ -25122,7 +25125,7 @@ Target files: (none declared)
                 <span class="turn-num">Turn 522</span>
                 <span class="pill pill-muted">1 tool call</span>
                 <span class="pill pill-warn">single-call</span>
-                <span class="pill pill-mod">1 intervention · 0 B</span>
+                <span class="pill pill-mod">1 artifact record · 0 B</span>
               </div>
               <div class="turn-usage">in 187 · out 502 · $0.0029</div>
             </header>
@@ -25161,7 +25164,7 @@ Target files: (none declared)
                 <span class="turn-num">Turn 523</span>
                 <span class="pill pill-muted">1 tool call</span>
                 <span class="pill pill-warn">single-call</span>
-                <span class="pill pill-mod">1 intervention · 0 B</span>
+                <span class="pill pill-mod">1 artifact record · 0 B</span>
               </div>
               <div class="turn-usage">in 172 · out 366 · $0.0027</div>
             </header>
@@ -25661,9 +25664,11 @@ PROVIDE MAINTENANCE, SUPPORT, UPDATES, ENHANCEMENTS, OR MODIFICATIONS.
       : turns;
 
     var turnsHtml = filteredTurns.length === 0
-      ? '<div style="padding:18px"><div class="empty-state">' + (state.interventionsOnly ? 'No modulator interventions fired in this run.' : 'No JSONL events captured for this run.') + '</div></div>'
+      ? '<div style="padding:18px"><div class="empty-state">' + (state.interventionsOnly ? 'No actions recorded in this run.' : 'No JSONL events captured for this run.') + '</div></div>'
       : '<div class="turn-list">' + filteredTurns.map(function (t) {
           var hasMod = t.interventions && t.interventions.length > 0;
+          var actionLabel = hasMod && t.interventions.every(function (iv) { return iv.ruleId === 'modulator_artifact'; })
+            ? ' artifact record' : ' intervention';
           var modHtml = !hasMod ? '' : '<div class="mod-list">' + t.interventions.map(function (iv) {
             var isRefusal = iv.action === 'block' || iv.action === 'refuse_completion';
             var cardCls = iv.shadow ? 'mod-shadow' : (isRefusal ? 'mod-refusal' : 'mod-active');
@@ -25706,7 +25711,7 @@ PROVIDE MAINTENANCE, SUPPORT, UPDATES, ENHANCEMENTS, OR MODIFICATIONS.
             + '<div class="turn-title"><span class="turn-num">Turn ' + t.turn + '</span>'
             + '<span class="pill pill-muted">' + t.toolCalls.length + ' tool call' + (t.toolCalls.length === 1 ? '' : 's') + '</span>'
             + (t.singleCall ? '<span class="pill pill-warn">single-call</span>' : (t.toolCalls.length >= 2 ? '<span class="pill pill-info">parallel</span>' : ''))
-            + (hasMod ? '<span class="pill pill-mod">' + t.interventions.length + ' intervention' + (t.interventions.length === 1 ? '' : 's') + ' &middot; ' + esc(fmtBytes(t.injectedBytes)) + '</span>' : '')
+            + (hasMod ? '<span class="pill pill-mod">' + t.interventions.length + actionLabel + (t.interventions.length === 1 ? '' : 's') + ' &middot; ' + esc(fmtBytes(t.injectedBytes)) + '</span>' : '')
             + '</div>'
             + '<div class="turn-usage">in ' + esc(fmtNum(t.usage.input)) + ' &middot; out ' + esc(fmtNum(t.usage.output)) + (t.usage.costUsd ? ' &middot; $' + Number(t.usage.costUsd).toFixed(4) : '') + '</div>'
             + '</header>'
@@ -25750,7 +25755,7 @@ PROVIDE MAINTENANCE, SUPPORT, UPDATES, ENHANCEMENTS, OR MODIFICATIONS.
       + '<button type="button" class="subtab' + (state.subtab === 'patch' ? ' active' : '') + '" role="tab" aria-selected="' + (state.subtab === 'patch' ? 'true' : 'false') + '" data-subtab="patch">Diff Patch</button>'
       + '</div>'
       + '<div class="timeline-controls" id="timeline-controls"' + (state.subtab !== 'timeline' ? ' hidden' : '') + '>'
-      + '<label class="filter-toggle"><input type="checkbox" id="filter-interventions-only"' + (state.interventionsOnly ? ' checked' : '') + ' /><span>Interventions only</span></label>'
+      + '<label class="filter-toggle"><input type="checkbox" id="filter-interventions-only"' + (state.interventionsOnly ? ' checked' : '') + ' /><span>Turns with actions</span></label>'
       + '<label class="filter-toggle"><input type="checkbox" id="toggle-expand-tools"' + (state.expandTools ? ' checked' : '') + ' /><span>Expand tool details</span></label>'
       + '</div>'
       + '</div>'
