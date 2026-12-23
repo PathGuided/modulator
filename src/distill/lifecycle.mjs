@@ -878,10 +878,12 @@ export async function runDistillationLifecycle({
   pairedConfig = {},
   runAllStages = false,
 } = {}) {
-  const ruleObj = candidateRule && Object.hasOwn(candidateRule, 'rule')
-    ? candidateRule.rule
-    : candidateRule ?? draft?.rule ?? null;
-  const ruleId = ruleObj?.id ?? null;
+  const effectiveCandidateRule = candidateRule ?? draft?.rule ?? null;
+  const ruleObj = effectiveCandidateRule && Object.hasOwn(effectiveCandidateRule, 'rule')
+    ? effectiveCandidateRule.rule
+    : effectiveCandidateRule;
+  const draftBlocked = Boolean(draft && !draft.ok && !runAllStages);
+  const ruleId = ruleObj?.id ?? (draftBlocked ? (draft?.cluster_id ?? 'invalid-draft') : null);
 
   if (!ruleId) {
     throw new TypeError('runDistillationLifecycle: expected "candidateRule" (or "draft.rule") with a valid string "id"');
@@ -893,10 +895,10 @@ export async function runDistillationLifecycle({
   let pairedAnalysis = null;
 
   // Stage 1: Silent trial
-  if (Array.isArray(silentEvents)) {
+  if (Array.isArray(silentEvents) && !draftBlocked) {
     silentTrial = runSilentTrial({
       events: silentEvents,
-      candidateRule,
+      candidateRule: effectiveCandidateRule,
       activePacks,
       approvedTeamDigests,
       registry,
@@ -908,7 +910,7 @@ export async function runDistillationLifecycle({
   const silentBlocked = silentTrial && !silentTrial.passed && !runAllStages;
 
   // Stage 2: 1-turn checkpoint screening
-  if (typeof checkpointRunner === 'function' && !silentBlocked) {
+  if (typeof checkpointRunner === 'function' && !draftBlocked && !silentBlocked) {
     let cpList = Array.isArray(checkpoints) ? checkpoints : null;
     if (!cpList) {
       const sourceEvents = Array.isArray(checkpointEvents)
@@ -947,7 +949,7 @@ export async function runDistillationLifecycle({
   const screenBlocked = checkpointScreen && !checkpointScreen.passed && !runAllStages;
 
   // Stage 3: Paired full runs
-  if ((Array.isArray(pairedRuns) || Array.isArray(pairedPairs)) && !silentBlocked && !screenBlocked) {
+  if ((Array.isArray(pairedRuns) || Array.isArray(pairedPairs)) && !draftBlocked && !silentBlocked && !screenBlocked) {
     pairedAnalysis = analyzePairedRuns({
       runs: pairedRuns ?? undefined,
       pairs: pairedPairs ?? undefined,

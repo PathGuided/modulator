@@ -533,6 +533,81 @@ describe('Failure Miner (src/distill/failure-miner.mjs)', () => {
       rmSync(dir, { recursive: true, force: true });
     }
   });
+
+  it('does not emit false unverified_change misses on cancelled/timeout runs, missing_observations, or Pi JSONL edits', () => {
+    // 1. Interrupted (cancelled / timeout) migration sessions must never count as misses
+    const cancelledEvs = makeMigrationSessionEvents({
+      sessionId: 'cancel-mig-1',
+      taskId: 't-cancel',
+      migrationPath: 'db/migrations/010_cancel.sql',
+      verified: false,
+    });
+    cancelledEvs[cancelledEvs.length - 1].finish_status = 'cancelled';
+
+    const timeoutEvs = makeMigrationSessionEvents({
+      sessionId: 'timeout-mig-2',
+      taskId: 't-timeout',
+      migrationPath: 'db/migrations/011_timeout.sql',
+      verified: false,
+    });
+    timeoutEvs[timeoutEvs.length - 1].finish_status = 'timeout';
+
+    // 2. Session with missing_observations for test_runs must not count as a miss
+    const missingObsEvs = makeMigrationSessionEvents({
+      sessionId: 'missing-obs-3',
+      taskId: 't-missing',
+      migrationPath: 'db/migrations/012_missing.sql',
+      verified: false,
+    });
+    missingObsEvs[missingObsEvs.length - 1].observations.missing_observations = ['test_runs'];
+
+    // 3. Raw Pi JSONL editing a .ts file successfully lacks v2 verification observations
+    const piTsEdit = [
+      {
+        type: 'message_end',
+        timestamp: '2026-12-23T01:00:00Z',
+        message: {
+          role: 'assistant',
+          model: 'deepseek/deepseek-v3.2',
+          content: [{ type: 'toolCall', id: 'c1', name: 'edit', arguments: { path: 'src/app.ts' } }],
+        },
+      },
+      {
+        type: 'message_end',
+        timestamp: '2026-12-23T01:00:01Z',
+        message: {
+          role: 'toolResult',
+          toolName: 'edit',
+          toolCallId: 'c1',
+          isError: false,
+          content: [{ type: 'text', text: 'Updated src/app.ts' }],
+        },
+      },
+      { type: 'turn_end', timestamp: '2026-12-23T01:00:02Z' },
+      {
+        type: 'message_end',
+        timestamp: '2026-12-23T01:00:03Z',
+        message: {
+          role: 'assistant',
+          model: 'deepseek/deepseek-v3.2',
+          stopReason: 'stop',
+          content: [{ type: 'text', text: 'Done.' }],
+        },
+      },
+    ].map((x) => JSON.stringify(x)).join('\n');
+
+    const mined = mineFailures(
+      [
+        { events: [...cancelledEvs, ...timeoutEvs, ...missingObsEvs] },
+        { label: 'pi-ts-1.jsonl', content: piTsEdit, format: 'pi_jsonl', sessionId: 'pi-ts-1' },
+        { label: 'pi-ts-2.jsonl', content: piTsEdit, format: 'pi_jsonl', sessionId: 'pi-ts-2' },
+      ],
+      { includeSingletons: true },
+    );
+
+    const unverifiedClusters = mined.clusters.filter((c) => c.kind === 'unverified_change');
+    assert.equal(unverifiedClusters.length, 0);
+  });
 });
 
 describe('Rule Drafter & Anti-Contamination Lint (src/distill/rule-drafter.mjs)', () => {
@@ -1031,6 +1106,85 @@ describe('Local Distillation Lifecycle (src/distill/lifecycle.mjs)', () => {
       pairedConfig: { minTasks: 10, maxCppRatio: 1.05, resamples: 500, seed: 7 },
     });
     assert.equal(notEnough.recommendation, DISTILL_RECOMMENDATIONS.NOT_ENOUGH_RUNS);
+  });
+
+  it('uses draft.rule when candidateRule is omitted and blocks Stages 1-3 on failed drafts', async () => {
+    const events = Array.from({ length: 5 }, (_, idx) =>
+      makeMigrationSessionEvents({
+        sessionId: `dr-s${idx + 1}`,
+        taskId: `dr-t${idx + 1}`,
+        migrationPath: `db/migrations/40${idx}.sql`,
+        verified: false,
+      }),
+    ).flat();
+
+    // 1. Valid draft without explicit candidateRule -> passes draft.rule cleanly into Stage 1 & Stage 2
+    const validDraft = {
+      ok: true,
+      rule: MIGRATION_RULE,
+      errors: [],
+    };
+    const fromDraft = await runDistillationLifecycle({
+      draft: validDraft,
+      silentEvents: events,
+      checkpointRunner: async ({ enabled }) => ({ converted: enabled, tool_errors: 0, spend_usd: 0.005 }),
+      screenConfig: { minCheckpoints: 5, minConversionLift: 0.20 },
+    });
+    assert.equal(fromDraft.rule_id, MIGRATION_RULE.id);
+    assert.equal(fromDraft.stages.silent_trial.passed, true);
+    assert.equal(fromDraft.stages.checkpoint_screen.passed, true);
+    assert.equal(fromDraft.recommendation, DISTILL_RECOMMENDATIONS.NOT_ENOUGH_RUNS);
+
+    // 2. Failed draft -> short-circuits Stages 1-3 without crashing or calling checkpointRunner
+    let runnerCalls = 0;
+    const invalidDraft = {
+      ok: false,
+      cluster_id: 'cluster-bad-1',
+      rule: {
+        id: 'bad-rule',
+        pack: 'team',
+        when: { event: 'tool_result', role: 'build', detector: 'nonexistent_detector' },
+        do: { tell: 'Fix JIRA-1234' },
+      },
+      errors: ['unknown detector "nonexistent_detector"', 'ticket ID leak'],
+    };
+    const blockedResult = await runDistillationLifecycle({
+      draft: invalidDraft,
+      silentEvents: events,
+      checkpointRunner: async () => {
+        runnerCalls += 1;
+        return { converted: true, spend_usd: 0.01 };
+      },
+      pairedRuns: makePairedRuns({
+        ruleId: 'bad-rule',
+        taskCount: 12,
+        passA: () => true,
+        passB: () => false,
+        spendA: 0.2,
+        spendB: 0.2,
+      }),
+    });
+    assert.equal(blockedResult.recommendation, DISTILL_RECOMMENDATIONS.REVISE);
+    assert.equal(blockedResult.stage_reached, 'draft');
+    assert.equal(blockedResult.stages.silent_trial, null);
+    assert.equal(blockedResult.stages.checkpoint_screen, null);
+    assert.equal(blockedResult.stages.paired_analysis, null);
+    assert.equal(runnerCalls, 0);
+
+    // 3. Failed draft where model returned unparseable output (`rule: null`) also short-circuits cleanly
+    const nullRuleDraft = {
+      ok: false,
+      cluster_id: 'cluster-null-rule',
+      rule: null,
+      errors: ['Team model returned invalid JSON'],
+    };
+    const blockedNull = await runDistillationLifecycle({
+      draft: nullRuleDraft,
+      silentEvents: events,
+    });
+    assert.equal(blockedNull.recommendation, DISTILL_RECOMMENDATIONS.REVISE);
+    assert.equal(blockedNull.stage_reached, 'draft');
+    assert.equal(blockedNull.stages.silent_trial, null);
   });
 });
 

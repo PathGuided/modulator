@@ -77,6 +77,7 @@ const UNVERIFIED_CHANGE_PATTERNS = Object.freeze([
     trigger_detector: 'edit_applied',
     expect_detector: 'rollback_verified',
     path_globs: ['db/migrations/**', '**/migrations/**'],
+    required_observations: ['test_runs', 'git', 'git_state', 'rollback'],
     within_turns: 10,
     summary: 'Migration files edited without a verified rollback check before finish',
   }),
@@ -85,6 +86,7 @@ const UNVERIFIED_CHANGE_PATTERNS = Object.freeze([
     trigger_detector: 'ts_source_edited',
     expect_detector: 'ts_typecheck_passed_for_head',
     path_globs: ['**/*.ts', '**/*.mts', '**/*.cts', '**/tsconfig*.json'],
+    required_observations: ['test_runs', 'git', 'git_state', 'ts_typecheck', 'ts_input_digest'],
     within_turns: 10,
     summary: 'TypeScript source or tsconfig edited without a head-verified typecheck before finish',
   }),
@@ -93,6 +95,7 @@ const UNVERIFIED_CHANGE_PATTERNS = Object.freeze([
     trigger_detector: 'elixir_source_edited',
     expect_detector: 'elixir_compile_or_test_passed_for_head',
     path_globs: ['**/*.ex', '**/*.exs', '**/mix.exs'],
+    required_observations: ['test_runs', 'git', 'git_state', 'elixir_check', 'elixir_input_digest'],
     within_turns: 10,
     summary: 'Elixir source or Mix config edited without a head-verified compile/test check before finish',
   }),
@@ -876,13 +879,33 @@ export function mineFailures(sources, options = {}) {
       updateMiningState(state, ev);
     }
 
-    // Emit unverified change signals for any sensitive edits left unverified at session end.
+    // Emit unverified change signals only for non-interrupted finishes (`accepted` or `attempt`)
+    // where v2 verification observations were actually captured (never on cancelled/timeout runs,
+    // Pi JSONL imports lacking v2 observations, redacted traces, or missing_observations).
     const finishItem = [...items].reverse().find((it) => it.event.type === 'finish') ?? null;
+    const finishAllowed =
+      finishItem !== null &&
+      (finishItem.event.finish_status === 'accepted' || finishItem.event.finish_status === 'attempt') &&
+      finishItem.source_format !== 'pi_jsonl' &&
+      finishItem.event.redacted !== true &&
+      isPlainObject(finishItem.event.observations);
+
     for (const tracked of unverifiedEdits.values()) {
       if (tracked.verified) continue;
-      if (!finishItem) continue;
+      if (!finishAllowed) continue;
+      if (tracked.editItem.source_format === 'pi_jsonl' || tracked.editItem.event.redacted === true) continue;
+
       const editEv = tracked.editItem.event;
       const pat = tracked.pattern;
+      const requiredObs = pat.required_observations ?? [];
+      const missingInWindow = items
+        .filter((it) => it.event.seq >= editEv.seq && it.event.seq <= finishItem.event.seq)
+        .some((it) => {
+          const missing = it.event.observations?.missing_observations;
+          return Array.isArray(missing) && missing.some((m) => requiredObs.includes(m));
+        });
+      if (missingInWindow) continue;
+
       rawSignals.push({
         kind: 'unverified_change',
         cluster_discriminator: `unverified:${pat.id}:${pathBucketForCitation(editEv.path)}`,
