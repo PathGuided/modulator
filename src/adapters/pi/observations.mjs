@@ -1896,7 +1896,7 @@ function evaluateTsTypecheckCoverage(root, typecheckSegments, changedFiles) {
   const checkedConfigs = [];
   const explicitFileSet = new Set();
 
-  for (const seg of compilerInvocations(typecheckSegments)) {
+  invocation: for (const seg of compilerInvocations(typecheckSegments)) {
     const baseDir = seg.segCwd ?? root;
     if (seg.explicitFiles.length > 0 && seg.projectArgs.length === 0 && !seg.buildMode) {
       for (const f of seg.explicitFiles) {
@@ -1914,13 +1914,12 @@ function evaluateTsTypecheckCoverage(root, typecheckSegments, changedFiles) {
     for (const target of targets) {
       const absTarget = resolve(baseDir, target);
       const inside = resolveInsideCheckout(root, absTarget);
-      if (!inside.ok) return { covers: false, targetLabel: null };
+      if (!inside.ok) continue invocation;
       const stat = lstatSync(inside.absPath, { throwIfNoEntry: false });
       const tsconfigAbs = stat?.isDirectory() ? join(inside.absPath, 'tsconfig.json') : inside.absPath;
       const info = loadTsconfigChain(root, tsconfigAbs);
       if (!info || (seg.buildMode && !collectReferencedTsconfigs(root, info, projects))) {
-        projects.length = 0;
-        break;
+        continue invocation;
       }
       if (!seg.buildMode) projects.push(info);
     }

@@ -2515,6 +2515,7 @@ function makeTempTsEsmGitRepo(extraFiles = {}) {
         'check:child': 'npm exec -- tsc -p packages/other --noEmit',
         'check:both': 'npm run check:child && tsc --noEmit',
         'check:emit': 'tsc --noEmit && tsc -p tsconfig.emit.json',
+        'check:sibling': 'tsc --noEmit && tsc -p ../sibling',
         'check:subdir': 'tsc --noEmit && cd src && tsc --noEmit',
         'check:lint': 'tsc --noEmit && eslint',
         'check:outer': 'npm run check:lint',
@@ -2622,6 +2623,8 @@ test('Compiler evidence requires a stable snapshot, process status and project c
   assert.equal(check('npm run check:child').facts.ts_typecheck_verified, false);
   assert.equal(check('npm run check:both').facts.ts_typecheck_verified, true);
   assert.equal(check('npm run check:emit').facts.ts_typecheck_verified, true);
+  assert.equal(check('npm run check:sibling').facts.ts_typecheck_verified, true);
+  assert.equal(check('tsc -p ../sibling').facts.ts_typecheck_verified, false);
   assert.equal(check('npm run check:subdir').facts.ts_typecheck_verified, true);
   assert.equal(check('tsc -p tsconfig.emit.json').facts.ts_typecheck_verified, false);
   assert.equal(check('npm run check:lint -- src/*.ts').facts.ts_typecheck_verified, true);

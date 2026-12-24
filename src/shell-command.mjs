@@ -492,10 +492,12 @@ export function npmScriptArgs(args, { includeSubcommand = false } = {}) {
 
 // pnpm options that leave the package selection unchanged.
 export function pnpmLocalOptionWidth(flag, next) {
-  if (flag.includes('$') || (flag === '--store-dir' && next?.includes('$'))) return 0;
+  if (flag.includes('$')) return 0;
+  if (['--store-dir', '--registry', '--cache'].includes(flag)) {
+    return next && !next.startsWith('-') && !next.includes('$') ? 2 : 0;
+  }
   if (['-s', '--silent', '--verbose', '--offline', '--ignore-scripts', '--color', '--no-color'].includes(flag) ||
-      /^--(?:reporter|color|loglevel|log-level|store-dir|registry)=\S+$/.test(flag)) return 1;
-  if (flag === '--store-dir' && next && !next.startsWith('-')) return 2;
+      /^--(?:reporter|color|loglevel|log-level|store-dir|registry|cache)=\S+$/.test(flag)) return 1;
   if (['--reporter', '--loglevel', '--log-level'].includes(flag) && /^\w[\w-]*$/.test(next ?? '')) return 2;
   return 0;
 }
