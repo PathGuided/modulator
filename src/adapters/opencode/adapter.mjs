@@ -137,8 +137,8 @@ export function buildOpenCodeAdapterCapabilities(overrides = {}) {
 
 /**
  * Inspect one or more rule packs (raw RulePack objects or LoadedPack `{ pack }` descriptors)
- * and compute the exact sorted list of unsupported rule IDs an operator must disable (or replace)
- * to run a compatible subset on OpenCode under Guarantee 2.
+ * and compute the exact sorted list of rule IDs that OpenCode cannot run. The plugin leaves out those in
+ * the shipped universal pack and detected stack packs; an operator must disable or replace the others.
  *
  * @param {Array<object>} packInputs
  * @param {object} [capabilities]
@@ -957,6 +957,7 @@ export function createOpenCodeHookController({
       exitCode,
       outputExcerpt: outputSummary.output_excerpt,
       outputText: rawText,
+      toolInput: args,
       elapsedMs: elapsedMs(st),
       maxElapsedMs,
       diffReads: st.diffReads,
@@ -1412,22 +1413,13 @@ export async function createOpenCodePluginRuntime(ctx = {}, options = {}, env = 
   }
 
   if (!resolution.ok) {
-    const hasUnsupported = resolution.issues.some(
-      (i) => i.code === CONTRACT_ERROR_CODES.UNSUPPORTED_CAPABILITY,
-    );
-    let hint = '';
-    if (hasUnsupported) {
-      const loadedDigests = new Set(
-        resolution.packs.filter((p) => p.status === 'loaded').map((p) => p.digest),
-      );
-      const loadedPacks = discovery.packs.filter((p) => loadedDigests.has(p.digest) && !p.detected_from);
-      const compat = computeOpenCodeCompatibleDisables(loadedPacks, baseCapabilities);
-      if (compat.disabled_rules.length > 0) {
-        hint =
-          `\n\nTo run the compatible subset on OpenCode, explicitly disable or replace unsupported rules:\n` +
-          `  OPENCODE_MODULATOR_DISABLE_RULES=${compat.disabled_rules.join(',')}`;
-      }
-    }
+    const unsupported = resolution.issues
+      .filter((i) => i.code === CONTRACT_ERROR_CODES.UNSUPPORTED_CAPABILITY)
+      .map((i) => i.rule_id);
+    // The variable replaces the current list, so the suggestion keeps the rules that are already in it.
+    const hint = unsupported.length === 0 ? '' :
+      `\n\nTo run the other rules on OpenCode, disable or replace these rules:\n` +
+      `  OPENCODE_MODULATOR_DISABLE_RULES=${[...new Set([...config.disabledRules, ...unsupported])].sort().join(',')}`;
     throw new Error(
       `OpenCode modulator activation failed closed:\n- ${resolution.errors.join('\n- ')}${hint}`,
     );

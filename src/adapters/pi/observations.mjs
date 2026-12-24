@@ -8,6 +8,7 @@ import { accessSync, constants, existsSync, lstatSync, readdirSync, readFileSync
 import { homedir } from 'node:os';
 import { basename, dirname, isAbsolute, join, posix, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { describeEditTarget, noEditTarget } from '../../edit-target.mjs';
 import { canonicalJson, globMatch } from '../../contracts/patterns.mjs';
 import {
   ELIXIR_INPUT_GLOBS,
@@ -218,6 +219,21 @@ function clampString(str, maxChars) {
   return { text: str.slice(0, maxChars), truncated: true };
 }
 
+// Hashing, JSON parsing and splitting must also be bounded.
+function readExcerptFile(cwd, targetPath) {
+  const resolved = resolveInsideCheckout(cwd, targetPath);
+  if (!resolved.ok) return { missing: `file_excerpt_${resolved.reason}` };
+  if (!existsSync(resolved.absPath)) return { missing: 'file_excerpt_not_found' };
+  try {
+    const stat = lstatSync(resolved.absPath);
+    if (!stat.isFile()) return { missing: 'file_excerpt_not_file' };
+    if (stat.size > 1024 * 1024) return { missing: 'file_excerpt_too_large' };
+    return { relPath: resolved.relPath, text: readFileSync(resolved.absPath, 'utf8') };
+  } catch {
+    return { missing: 'file_excerpt_unreadable' };
+  }
+}
+
 /**
  * Capture a bounded file excerpt conforming to `event.schema.json#/$defs/fileExcerpt`.
  */
@@ -229,47 +245,52 @@ export function captureFileExcerpt(cwd, targetPath, options = {}) {
   const maxLines = Math.max(1, options.maxLines ?? DEFAULT_MAX_FILE_EXCERPT_LINES);
   const startLine = Math.max(1, options.startLine ?? 1);
 
-  const resolved = resolveInsideCheckout(cwd, targetPath);
-  if (!resolved.ok) {
-    return { excerpt: null, missing: `file_excerpt_${resolved.reason}` };
+  const { relPath, text: fullText, missing } = readExcerptFile(cwd, targetPath);
+  if (missing) return { excerpt: null, missing };
+
+  const allLines = fullText.split(/\r?\n/);
+  const sliceStart = Math.min(startLine - 1, Math.max(0, allLines.length - 1));
+  const sliceEndExclusive = Math.min(allLines.length, sliceStart + maxLines);
+  const selectedLines = allLines.slice(sliceStart, sliceEndExclusive);
+  const joined = selectedLines.join('\n');
+  const clamped = clampString(joined, maxChars);
+  const truncated = sliceEndExclusive < allLines.length || sliceStart > 0 || clamped.truncated;
+  const endLine = Math.max(sliceStart + 1, sliceStart + clamped.text.split('\n').length);
+
+  const excerpt = {
+    path: relPath.slice(0, 4096),
+    start_line: sliceStart + 1,
+    end_line: endLine,
+    content: clamped.text,
+    truncated,
+    content_sha256: sha256Prefixed(fullText),
+  };
+
+  if (relPath.endsWith('.json')) Object.assign(excerpt, checkJson(fullText));
+
+  return { excerpt, missing: null };
+}
+
+/**
+ * Capture the current text that a failed `edit` was aimed at: the `current` fact and the same lines
+ * as a file excerpt. `input` holds the arguments of the call, and `error` its error text.
+ */
+export function captureEditTarget(cwd, targetPath, input, error) {
+  const { relPath, text, missing } = readExcerptFile(cwd, targetPath);
+  if (missing) {
+    const current = missing === 'file_excerpt_too_large' ? noEditTarget('the file is larger than 1 MiB') : null;
+    return { excerpt: null, current, missing };
   }
-  if (!existsSync(resolved.absPath)) {
-    return { excerpt: null, missing: 'file_excerpt_not_found' };
-  }
-
-  try {
-    const stat = lstatSync(resolved.absPath);
-    if (!stat.isFile()) {
-      return { excerpt: null, missing: 'file_excerpt_not_file' };
-    }
-    // Hashing, JSON parsing and splitting must also be bounded.
-    if (stat.size > 1024 * 1024) return { excerpt: null, missing: 'file_excerpt_too_large' };
-    const fullText = readFileSync(resolved.absPath, 'utf8');
-    const contentSha = sha256Prefixed(fullText);
-    const allLines = fullText.split(/\r?\n/);
-    const sliceStart = Math.min(startLine - 1, Math.max(0, allLines.length - 1));
-    const sliceEndExclusive = Math.min(allLines.length, sliceStart + maxLines);
-    const selectedLines = allLines.slice(sliceStart, sliceEndExclusive);
-    const joined = selectedLines.join('\n');
-    const clamped = clampString(joined, maxChars);
-    const truncated = sliceEndExclusive < allLines.length || sliceStart > 0 || clamped.truncated;
-    const endLine = Math.max(sliceStart + 1, sliceStart + clamped.text.split('\n').length);
-
-    const excerpt = {
-      path: resolved.relPath.slice(0, 4096),
-      start_line: sliceStart + 1,
-      end_line: endLine,
-      content: clamped.text,
-      truncated,
-      content_sha256: contentSha,
-    };
-
-    if (resolved.relPath.endsWith('.json')) Object.assign(excerpt, checkJson(fullText));
-
-    return { excerpt, missing: null };
-  } catch {
-    return { excerpt: null, missing: 'file_excerpt_unreadable' };
-  }
+  const { current, start, end, content, whole } = describeEditTarget(text, input, error);
+  const excerpt = {
+    path: relPath.slice(0, 4096),
+    ...(start && { start_line: start, end_line: end }),
+    content,
+    truncated: !whole,
+    content_sha256: sha256Prefixed(text),
+  };
+  if (relPath.endsWith('.json')) Object.assign(excerpt, checkJson(text));
+  return { excerpt, current, missing: null };
 }
 
 /**
@@ -2670,6 +2691,7 @@ export function captureObservationsForEvent({
   exitCode = null,
   outputExcerpt = '',
   outputText = outputExcerpt,
+  toolInput = null,
   cancelled = false,
   timedOut = false,
   finishStatus = null,
@@ -2764,10 +2786,10 @@ export function captureObservationsForEvent({
 
   if (eventType === 'tool_result' && cwd) {
     if (tool === 'edit' && isError && path && RE_EDIT_MISMATCH.test(outputExcerpt)) {
-      const cap = captureFileExcerpt(cwd, path);
+      const cap = captureEditTarget(cwd, path, toolInput, outputExcerpt);
+      if (cap.current) facts.current = cap.current;
       if (cap.excerpt) {
         fileExcerpts.push(cap.excerpt);
-        facts.current = cap.excerpt.content.slice(0, 4096);
         facts.file = cap.excerpt.path;
       } else if (cap.missing) {
         missing.push(cap.missing);

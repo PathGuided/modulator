@@ -6,7 +6,7 @@ Event-driven runtime rules, completion gates, and isolated review for coding age
 
 | When this happens during a session... | Modulator can... |
 | --- | --- |
-| An `edit` call misses its target lines | Append the current file excerpt (`edit-mismatch`) so the next turn recovers cleanly. |
+| An `edit` call misses its target lines | Append the current lines around the place it was aimed at (`edit-mismatch`) so the next turn recovers cleanly. |
 | A tool dumps >16 KiB of console output | Store the full log outside the checkout and return a compact error-preserving reference (`offload-large-output`). |
 | TypeScript or Elixir files change in a `build` | Refuse completion until a compiler or test check passes on the current revision. |
 | A `build` finishes on a workhorse model | Run one fresh-context review session on an isolated copy of the workspace (`fresh-self-review`). |
@@ -172,13 +172,13 @@ To mine recurring failures from existing transcripts and test whether a candidat
 
 ## Harness Support and Extensibility
 
-Every adapter declares a 7-flag [capability manifest](schema/adapter-capabilities.schema.json). **Activation fails closed:** if an enabled rule requires a capability the host adapter lacks, activation stops before any model call rather than silently downgrading a refusal, transform, or isolated review into text advice. Check pack compatibility offline with `modulator explain --adapter <pi|dsh|opencode>` or `modulator rule validate <pack> --adapter <pi|dsh|opencode>`.
+Every adapter declares a 7-flag [capability manifest](schema/adapter-capabilities.schema.json). Rules of the bundled universal pack that a host cannot run are off, and the plugin names them when it starts. **Every rule you ask for fails closed:** if a team rule or a stack you name requires a capability the host adapter lacks, activation stops before any model call rather than silently downgrading a refusal, transform, or isolated review into text advice. Check pack compatibility offline with `modulator explain --adapter <pi|dsh|opencode>` or `modulator rule validate <pack> --adapter <pi|dsh|opencode>`.
 
 | Harness | Surface | Capabilities (`7`) | Default Universal Pack Compatibility |
 | --- | --- | --- | --- |
 | **[Pi](extensions/modulator.ts)** (`>= 1.9`) | Interactive + headless + 4 skills | **7 / 7** (`tell`, `change_input`, `change_output`, `refuse_call`, `refuse_finish`, `isolated_review`, `cancel_observation`) | 21/23 universal rules + TypeScript & Elixir stack packs activate out of the box; `inspect-diff` and `verify-after-edit` are off by default in every harness. |
-| **[DeepSeek Harness (`dsh`)](docs/adapters/dsh-adapter.md)** (`0.3.0-rc.4`) | Headless Cordis plugin | **4 / 7** (`tell`, `change_output`, `refuse_call`, `refuse_finish`) | 17/23 universal rules + TypeScript & Elixir stack packs activate when `fresh-self-review` is disabled. The three time-limit rules turn themselves off, because `dsh` already limits commands. |
-| **[OpenCode](docs/adapters/opencode-adapter.md)** (`1.18.31`) | Headless `opencode run` plugin | **2 / 7** (`tell`, `refuse_call`) | 10/23 universal rules activate when output-rewrite, finish-refusal, and review rules are disabled or replaced. The three time-limit rules turn themselves off, because OpenCode already limits commands. |
+| **[DeepSeek Harness (`dsh`)](docs/adapters/dsh-adapter.md)** (`0.3.0-rc.4`) | Headless Cordis plugin | **4 / 7** (`tell`, `change_output`, `refuse_call`, `refuse_finish`) | 17/23 universal rules + TypeScript & Elixir stack packs activate out of the box; `fresh-self-review` is off. The three time-limit rules turn themselves off, because `dsh` already limits commands. |
+| **[OpenCode](docs/adapters/opencode-adapter.md)** (`1.18.31`) | Headless `opencode run` plugin | **2 / 7** (`tell`, `refuse_call`) | 10/23 universal rules activate out of the box; output-rewrite, finish-refusal, and review rules are off. The three time-limit rules turn themselves off, because OpenCode already limits commands. |
 
 In local mock-server probes of both `dsh` and OpenCode, `silent` mode produced HTTP methods, URLs, and normalized request bodies byte-for-byte identical to the unmodulated host. See [`docs/adapters/README.md`](docs/adapters/README.md) for the capability matrix and instructions for **[adding a new harness adapter](docs/adapters/README.md#adding-a-new-harness-adapter)**.
 
