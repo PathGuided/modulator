@@ -84,6 +84,7 @@ export function createIsolatedWorkspace({
   cwd,
   scratchDir = null,
   sessionId = 'session',
+  baseSha = null,
   preferWorktree = true,
   timeoutMs = DEFAULT_GIT_TIMEOUT_MS,
 }) {
@@ -105,13 +106,17 @@ export function createIsolatedWorkspace({
     if (useGit) {
       // A linked worktree on the builder shares refs, hooks and config. Fetch
       // just the base commit into a private repository owned by this review.
+      // Everything the build changed since then, committed or not, is uncommitted
+      // in the copy, so `git diff HEAD` shows all of it.
+      const base = baseSha ?? git.head_sha;
       const repo = join(containerPath, 'repo.git');
       runGit(containerPath, ['init', '--bare', '--template=', repo], { timeoutMs });
       runGit(repo, ['config', 'core.autocrlf', 'false'], { timeoutMs });
-      runGit(repo, ['fetch', '--no-tags', '--depth=1', root, git.head_sha], { timeoutMs });
-      runGit(repo, ['worktree', 'add', '--detach', workspace, git.head_sha], { timeoutMs });
+      // Older protocols refuse a commit that no ref points to.
+      runGit(repo, ['-c', 'protocol.version=2', 'fetch', '--no-tags', '--depth=1', root, base], { timeoutMs });
+      runGit(repo, ['worktree', 'add', '--detach', workspace, base], { timeoutMs });
       const patch = runGit(root, [
-        'diff', '--no-ext-diff', '--no-textconv', '--binary', git.head_sha, '--',
+        'diff', '--no-ext-diff', '--no-textconv', '--binary', base, '--',
       ], { timeoutMs, binary: true });
       if (patch.length) {
         runGit(workspace, ['apply', '--whitespace=nowarn'], { timeoutMs, input: patch });
@@ -318,6 +323,7 @@ export async function runIsolatedReview({
   allowReviewCalls = true,
   prompt = '',
   reviewBrief = null,
+  baseSha = null,
   budgetLimits = {},
   spentMs = 0,
   spentUsd = 0,
@@ -442,6 +448,7 @@ export async function runIsolatedReview({
       cwd,
       scratchDir,
       sessionId: reviewerSessionId,
+      baseSha,
       preferWorktree,
     });
   } catch (err) {

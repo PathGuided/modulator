@@ -72,10 +72,8 @@ async function runInProcessPi({
 }) {
   const { outer, dir } = makeWorkspace();
   const agentDir = mkdtempSync(join(tmpdir(), 'pi-mod-int-agent-'));
-  setup?.({ dir, stateDir: agentDir });
   const studyLog = join(agentDir, 'ab-build.jsonl');
   const schedule = join(agentDir, 'schedule.json');
-  if (queue) writeFileSync(schedule, JSON.stringify({ queue }));
   const envPatch = {
     PI_MODULATOR_YOKED_SCHEDULE: queue ? schedule : '',
     PI_MODULATOR_STATE_DIR: agentDir,
@@ -98,6 +96,8 @@ async function runInProcessPi({
   }
 
   try {
+    setup?.({ dir, stateDir: agentDir });
+    if (queue) writeFileSync(schedule, JSON.stringify({ queue }));
     const faux = piAi.fauxProvider({
       provider,
       models: [{ id: modelId, reasoning: true }],

@@ -925,6 +925,7 @@ export function createPiAdapter(options = {}) {
             allowReviewCalls,
             prompt: action.message ?? '',
             reviewBrief: event.observations?.facts?.review_brief ?? null,
+            baseSha: event.observations?.git?.review_base_sha ?? null,
             budgetLimits: budgets.parent_task_limits,
             spentMs: sessionState.spentMs,
             spentUsd: sessionState.spentUsd,
