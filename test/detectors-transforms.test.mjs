@@ -467,6 +467,13 @@ describe('Universal Build & Chat Detectors', () => {
     });
     assert.deepEqual(run('tests_green', greenEv, { origin: { regressed_cases: ['auth_login'] } }), { matched: true });
 
+    assert.deepEqual(run('tests_green', greenEv, { origin: { regressed_cases: ['FAIL a.test.js'] } }),
+      { matched: false, unknown: true });
+
+    assert.deepEqual(run('tests_green', greenEv, {
+      origin: { command: 'node --test other.test.js', regressed_cases: ['✖ auth_login (2ms)'] },
+    }), { matched: false });
+
     // Stale revision does not satisfy tests_green
     const staleGreen = makeToolResult({
       turn: 5,

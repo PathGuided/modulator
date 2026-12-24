@@ -34,7 +34,7 @@ import {
   isPathOutsideCheckout,
   sha256Prefixed,
 } from './observations.mjs';
-import { citesSource, describeFinding, findingsToAnswer, quotesRequirement } from './isolated-review.mjs';
+import { citesSource, describeFinding, findingsToAnswer, quotesRequirement, REVIEW_OPT_OUT_REASON } from './isolated-review.mjs';
 import { createStackSession, finishStackEvidence } from '../stack-session.mjs';
 
 const RE_SESSION_ID = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/;
@@ -499,14 +499,14 @@ export function createPiHookController({
     }
   }
 
-  /**
-   * Explain why a finish was accepted without the review its rules called for.
-   * Returns null when no review was due or the user turned reviews off.
-   */
+  function isSuppressedReview(rec) {
+    return rec.mode === 'active' && rec.opportunity.action_type === 'review' && rec.decision.status === 'suppressed';
+  }
+
+  /** Explain why a build finished without a due review when automatic reviews were enabled. */
   function describeSkippedReview(decision) {
-    if (role !== 'build' || !adapter.getAllowReviewCalls()) return null;
-    const skipped = decision.records?.find(rec =>
-      rec.mode === 'active' && rec.opportunity.action_type === 'review' && rec.decision.status === 'suppressed');
+    if (role !== 'build') return null;
+    const skipped = decision.records?.find(isSuppressedReview);
     if (!skipped) {
       return decision.review_undetermined ? 'Git could not provide a complete diff of the changes' : null;
     }
@@ -1084,7 +1084,10 @@ export function createPiHookController({
       elapsedMs: elapsedMs(),
       maxElapsedMs,
       diffReads,
-      extraFacts: event.review_brief ? { review_brief: event.review_brief } : null,
+      extraFacts: {
+        ...(event.review_brief ? { review_brief: event.review_brief } : {}),
+        ...(adapter.getAllowReviewCalls() ? {} : { reviews_disabled: true }),
+      },
       ...stackSession.contexts(),
     });
 
@@ -1252,14 +1255,20 @@ export function createPiHookController({
       pendingTurnTailMessages.push(...deliveryCtx.turnTailMessages);
     }
 
+    // One rule may have hit its own limit while another was still eligible.
+    const reviewsDisabled = observations.facts?.reviews_disabled === true;
+    const optedOut = role === 'build' && reviewsDisabled && decision.records?.some(rec =>
+      isSuppressedReview(rec) && rec.decision.suppression_reason === 'rule_disabled');
     // The quoted requirements stay out of the event log, like the spec itself.
     recordAccepted(observations, answer?.rejectedFindings.length
-      ? `Builder rejected review findings: ${answer.rejectedFindings.map(r => r.number).join(', ')}` : undefined);
-    const reviewSkipReason = describeSkippedReview(decision);
+      ? `Builder rejected review findings: ${answer.rejectedFindings.map(r => r.number).join(', ')}`
+      : optedOut ? REVIEW_OPT_OUT_REASON : undefined);
+    const reviewSkipReason = reviewsDisabled ? null : describeSkippedReview(decision);
     if (reviewSkipReason) tellReviewSkipped(reviewSkipReason, ctx);
     return {
       accepted: true,
       refused: false,
+      ...(optedOut ? { reviewSkipped: true, reason: REVIEW_OPT_OUT_REASON, reviewResult: null } : {}),
       ...(reviewSkipReason ? { reviewSkipReason } : {}),
       ...answer,
       decision,

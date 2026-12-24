@@ -190,7 +190,7 @@ function parseV2Mode(raw: string | undefined): V2Mode | null {
 		: null;
 }
 
-function parseStacksList(raw: string | undefined): string[] {
+function parseCommaList(raw: string | undefined): string[] {
 	if (!raw) return [];
 	return [
 		...new Set(
@@ -200,6 +200,18 @@ function parseStacksList(raw: string | undefined): string[] {
 				.filter(Boolean),
 		),
 	];
+}
+
+// The Pi variable replaces the shared one. Either adds to the repository config.
+function disabledRuleOptions(config: { disabled_rules?: string[] } | null | undefined) {
+	const configured = config?.disabled_rules ?? [];
+	const envName = Object.hasOwn(process.env, "PI_MODULATOR_DISABLE_RULES")
+		? "PI_MODULATOR_DISABLE_RULES"
+		: "MODULATOR_DISABLE_RULES";
+	return {
+		disabledRules: [...new Set([...configured, ...parseCommaList(process.env[envName])])],
+		disabledRulesSource: (id: string) => configured.includes(id) ? ".modulator/config.json" : envName,
+	};
 }
 
 function lowerThinkingCeiling(
@@ -747,14 +759,14 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 				}));
 			const probeCaps = buildPiAdapterCapabilities();
 
+			const disabledOptions = disabledRuleOptions(discovered.config);
 			const resolution = resolvePacks(discovered.packs, {
 				registry: v2Registry,
 				capabilities: probeCaps,
 				trustStore: v2TrustStore,
 				repoPath: ctx.cwd,
 				interactive: Boolean(ctx.hasUI && process.stdin.isTTY),
-				disabledRules: discovered.config?.disabled_rules ?? [],
-				disabledRulesSource: discovered.config_path ? ".modulator/config.json" : "config",
+				...disabledOptions,
 				model: modelLabel,
 				repoBudgets: discovered.config?.budgets ?? null,
 				sessionId,
@@ -844,6 +856,7 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 			const study = piStudyOptions({ stateDir, cwd: ctx.cwd });
 			v2Engine = createEngine({
 				...enginePackOptions(discovered, resolution),
+				disabledRules: disabledOptions.disabledRules,
 				...study?.engine,
 				registry: v2Registry,
 				capabilities: v2Adapter.getCapabilities(),
@@ -918,8 +931,7 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 				trustStore: v2TrustStore,
 				repoPath: ctx.cwd,
 				interactive: Boolean(ctx.hasUI && process.stdin.isTTY),
-				disabledRules: v2Discovery.config?.disabled_rules ?? [],
-				disabledRulesSource: v2Discovery.config_path ? ".modulator/config.json" : "config",
+				...disabledRuleOptions(v2Discovery.config),
 				model: formatModelLabel(ctx.model),
 				repoBudgets: v2Discovery.config?.budgets ?? null,
 				sessionId: getSessionId(ctx),
@@ -1562,7 +1574,7 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 
 			if (engineKind === "v2") {
 				v1Session = null;
-				v2Stacks = parseStacksList(rawStack);
+				v2Stacks = parseCommaList(rawStack);
 				v2AllowReviewCalls = !noReview;
 				const parsedDepth = Number.parseInt(process.env.PI_MODULATOR_REVIEW_DEPTH ?? "0", 10);
 				v2ReviewDepth = Number.isSafeInteger(parsedDepth) && parsedDepth >= 0 ? parsedDepth : 0;
@@ -2028,7 +2040,7 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 
 				if (verb === "stack") {
 					const raw = rest.join(",");
-					v2Stacks = raw.toLowerCase() === "none" ? [] : parseStacksList(raw);
+					v2Stacks = raw.toLowerCase() === "none" ? [] : parseCommaList(raw);
 					if (engineKind === "v2") {
 						await initializeV2(ctx, { explicitMode: v2Mode });
 						ctx.ui.notify(
