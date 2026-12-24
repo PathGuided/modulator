@@ -89,6 +89,16 @@ modulator distill decide --silent "$WORK/silent.json" \
 
 Omit unavailable later stages for an early gate check; supplying `--paired` requires a matching `--screen` report for the same rule. The same functions are exported programmatically from [`@pathguided/modulator/distill`](../src/distill/index.mjs) (`mineTranscriptFiles`, `draftRule`, `lintRuleGeneralizability`, `buildReviewDossier`, `runSilentTrial`, `decideRuleLifecycle`).
 
+### Comparing how models work
+
+`distill habits` reads sessions saved by Claude Code, Codex, Antigravity or Pi and compares working habits by model: how many operations each response makes, whether look-ups run one at a time, and whether a check follows the last edit.
+
+```sh
+modulator distill habits ~/.codex/sessions/2026/12/*/*.jsonl ~/.claude/projects/my-project/*.jsonl
+```
+
+It runs locally and reports counts, never code, commands or file paths from a session. A shell command that runs three look-ups counts as three operations, so agents that work mainly through a shell compare fairly with agents that use separate tools. Sessions that changed no files or had fewer than 8 responses are left out (`--min-turns`). A difference between two models can also come from the agent or the tasks, so use it to find ideas for rules and then test them.
+
 ## Managing pack approvals
 
 `trust check` exits with status `1` when a discovered `.modulator/` team pack lacks a matching `(canonicalRepoPath, packId, sha256Digest)` approval. Review the pack contents first, then approve by explicit `--pack-id` (omitting `--pack-id` approves all discovered team packs in `--repo`):
