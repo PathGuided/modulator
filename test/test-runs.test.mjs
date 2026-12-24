@@ -370,6 +370,7 @@ test('commands without a limit get a time limit by kind of command', async (t) =
     // Some searches of the whole disk never finish.
     [{ command: 'find / -name "tsc" -type f 2>/dev/null | head -10' }, 120],
     [{ command: '2>/dev/null find / -name tsc | head' }, 120],
+    [{ command: 'find / -name tsc 2>/dev/null | tee tsc-paths.log | head -1' }, 120],
     [{ command: 'find / -name tsc > "$out"' }, 120],
     [{ command: 'find / -name tsc > "`timeout 900 ./choose-output-path`"' }, undefined],
     [{ command: 'p=$(find / -type f -name npm 2>"$log" | head -1)' }, 120],
