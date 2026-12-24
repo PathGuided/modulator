@@ -17,6 +17,7 @@ import {
 	type ExtensionAPI,
 	type ExtensionContext,
 	getAgentDir,
+	parseSkillBlock,
 } from "@earendil-works/pi-coding-agent";
 import { Type } from "typebox";
 import {
@@ -265,18 +266,48 @@ function formatModelLabel(model: { provider?: string; id?: string } | undefined 
 	return id || "unknown-model";
 }
 
+type AttachedSpec = ReturnType<typeof parseSpecMarkdown> & { markdown: string };
+
+// The brief becomes an event fact, so rule packs and opt-in event logs can hold
+// it. Keep the spec and the user's messages out of it; see buildReviewTask.
 function buildReviewBriefFromBuildParams(
 	params: { summary?: string; tests_run?: string[]; notes?: string },
-	spec: ReturnType<typeof parseSpecMarkdown> | null,
 ): string {
 	const parts: string[] = [];
-	if (spec?.title) parts.push(`Spec: ${spec.title} (${spec.requirementCount} requirements)`);
 	if (params.summary) parts.push(`Build summary: ${params.summary}`);
 	if (Array.isArray(params.tests_run) && params.tests_run.length > 0) {
-		parts.push(`Verification commands run: ${params.tests_run.join("; ")}`);
+		parts.push(`Verification commands the builder says passed: ${params.tests_run.join("; ")}`);
 	}
 	if (params.notes) parts.push(`Notes: ${params.notes}`);
-	return parts.join("\n").slice(0, 4000);
+	if (parts.length === 0) return "";
+	return ["The builder's own report, not verified:", ...parts].join("\n").slice(0, 4000);
+}
+
+function userMessageText(content: string | { type: string; text?: string }[]): string {
+	const text = typeof content === "string"
+		? content
+		: content.map((block) => block.type === "text" ? block.text : `[${block.type} not included]`).join("\n\n");
+	// Pi expands skill commands. The build skill's own steps are not the user's request.
+	const skill = parseSkillBlock(text);
+	return skill?.name.startsWith("modulator-")
+		? `/skill:${skill.name} ${skill.userMessage ?? ""}`.trim()
+		: text;
+}
+
+/** What the change was asked to do. Never shortened: a partial spec would read as the whole one. */
+function buildReviewTask(spec: AttachedSpec | null, ctx: ExtensionContext): string {
+	// The branch keeps messages from before a compaction or a resumed session.
+	const messages = ctx.sessionManager.getBranch().flatMap((entry) =>
+		entry.type === "message" && entry.message.role === "user"
+			? [userMessageText(entry.message.content)]
+			: []);
+	return [
+		spec && `The spec the user attached, in full:\n<spec>\n${spec.markdown}\n</spec>`,
+		messages.length > 0 && [
+			"The user's messages in this session, oldest first. Later messages can change earlier ones, and some can be about other work.",
+			...messages.map((text) => `<user_message>\n${text}\n</user_message>`),
+		].join("\n"),
+	].filter(Boolean).join("\n\n");
 }
 
 const artifactParameters = Type.Object({
@@ -412,7 +443,7 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 		// Shared state
 		let engineKind: EngineKind = "v2";
 		let lastCtx: ExtensionContext | null = null;
-		let activeSpec: ReturnType<typeof parseSpecMarkdown> | null = null;
+		let activeSpec: AttachedSpec | null = null;
 		let specError: string | null = null;
 
 		// v2 runtime state
@@ -620,7 +651,7 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 			const absPath = isAbsolute(cleaned) ? cleaned : resolve(ctx.cwd, cleaned);
 			try {
 				const markdown = await readFile(absPath, "utf8");
-				activeSpec = parseSpecMarkdown(markdown, absPath);
+				activeSpec = { ...parseSpecMarkdown(markdown, absPath), markdown };
 				specError = null;
 				return true;
 			} catch (error) {
@@ -686,7 +717,9 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 			}
 
 			const reviewRunner = options.reviewRunner ?? ((params: any) =>
-				runPiSubsessionReview({ ...params, stateDir, recordsDir }));
+				runPiSubsessionReview({
+					...params, stateDir, recordsDir, task: buildReviewTask(activeSpec, ctx),
+				}));
 			const probeCaps = buildPiAdapterCapabilities();
 
 			const resolution = resolvePacks(discovered.packs, {
@@ -1141,7 +1174,7 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 						};
 					}
 
-					const reviewBrief = buildReviewBriefFromBuildParams(params, activeSpec);
+					const reviewBrief = buildReviewBriefFromBuildParams(params);
 					const result = await v2Controller.onFinishAttempt(
 						{
 							finish_kind: "completion_tool",
