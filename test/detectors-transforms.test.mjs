@@ -19,6 +19,7 @@ import {
   registerBuiltinFacts,
   registerBuiltinTransforms,
 } from '../src/detectors/index.mjs';
+import { recordTestRun } from '../src/detectors/helpers.mjs';
 import { createRegistry } from '../src/contracts/registry.mjs';
 import {
   compactOutput,
@@ -645,6 +646,13 @@ describe('Universal Build & Chat Detectors', () => {
       { matched: false },
     );
     assert.deepEqual(run('budget_ahead_of_progress', makeToolResult({})), { matched: false, unknown: true });
+    // The engine keeps a passing check after its event leaves the recent history.
+    const testChecks = new Map();
+    recordTestRun(testChecks, { command: 'npm test', passed: true });
+    const lateWithEdits = makeToolResult({
+      tool: 'read', observations: { budget_elapsed_share: 0.72, git: { changed_files: ['a.js'] } },
+    });
+    assert.deepEqual(run('budget_ahead_of_progress', lateWithEdits, { history: [], testChecks }), { matched: false });
 
     const badFind = {
       schema_version: 'pathguided-modulator-event/v2',

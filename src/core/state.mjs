@@ -3,6 +3,7 @@
 
 import { createHash } from 'node:crypto';
 import { canonicalJson, normalizeModelId } from '../contracts/index.mjs';
+import { collectTestRuns, recordTestRun } from '../detectors/helpers.mjs';
 
 const RE_VALID_ID_CHARS = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/;
 const INTERRUPTING_REASONS = new Set(['cancelled', 'timeout', 'missing_observations']);
@@ -60,6 +61,7 @@ export function createSessionState(sessionId) {
     latestActiveIds: [],
     latestObserverIds: [],
     recentEvents: [],
+    testChecks: new Map(),
     startBudgetUsed: {
       bytes: 0,
       tokens: 0,
@@ -162,6 +164,10 @@ export function updateSessionFromEvent(session, event, { chargeReviewsAndRetries
       `Non-monotonic event seq for session "${session.sessionId}": got ${event.seq} after ${session.lastSeq}`,
     );
   }
+
+  // Test results must outlive the recent events. Add the previous event's runs now, because
+  // detectors receive the runs of the current event separately.
+  for (const { run } of collectTestRuns(session.recentEvents.at(-1))) recordTestRun(session.testChecks, run);
 
   session.lastSeq = event.seq;
   session.lastTurn = event.turn;
@@ -364,6 +370,8 @@ export function createDetectorStateView(session, event, options = {}) {
     openObligations: Object.freeze(open.map((obl) => obl.ruleId)),
     history: Object.freeze(history),
     recentEvents: Object.freeze(recent),
+    // Every check before the current event. Shared with the session, so detectors must not change it.
+    testChecks: session.testChecks,
     ...extra,
   });
 }
