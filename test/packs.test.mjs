@@ -1,6 +1,7 @@
 import { after, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
+import { once } from 'node:events';
 import {
   existsSync,
   mkdirSync,
@@ -1024,6 +1025,39 @@ describe('Local record store, retention pruning, opt-in export, redaction & data
 
     // Rejects invalid record fail-closed
     assert.throws(() => store.write({ invalid: true }), /Refused invalid record/);
+  });
+
+  // node --test --test-name-pattern="reports the first failed write" test/packs.test.mjs
+  it('reports the first failed write once, then skips later ones, and still throws for an invalid record', () => {
+    const root = makeTempDir();
+    // A file in place of the folder fails on every platform and for every user.
+    const recordsDir = join(root, 'records');
+    writeFileSync(recordsDir, '');
+    const [record] = loadFixture('records.valid.json');
+    const errors = [];
+    const store = createRecordStore({ stateDir: root, repoPath: join(root, 'repo'), onWriteError: err => errors.push(err) });
+    store.write(record);
+    rmSync(recordsDir);
+    store.write(record);
+    assert.equal(errors.length, 1);
+    assert.deepEqual(store.readAll(), []);
+    assert.throws(() => store.write({ invalid: true }), /Refused invalid record/);
+  });
+
+  // node --test --test-name-pattern="another session holds the lock" test/packs.test.mjs
+  it('waits to write while another session holds the lock for a moment', async () => {
+    const root = makeTempDir();
+    const [record] = loadFixture('records.valid.json');
+    const store = createRecordStore({ stateDir: root, repoPath: join(root, 'repo') });
+    const holder = spawn(process.execPath, ['-e', `
+      const fs = require('node:fs');
+      fs.mkdirSync(process.argv[1], { recursive: true });
+      process.stdout.write('held');
+      setTimeout(() => fs.rmdirSync(process.argv[1]), 50);
+    `, join(store.recordsDir, '.write.lock')], { stdio: ['ignore', 'pipe', 'inherit'] });
+    await once(holder.stdout, 'data');
+    store.write(record);
+    assert.equal(store.readAll().length, 1);
   });
 
   // node --test --test-name-pattern="session boundaries" test/packs.test.mjs

@@ -498,3 +498,25 @@ test('Pi integration: hanging commands are stopped at the limits a team pack set
   assert.equal(search.isError, true);
   assert.match(search.firstText, /^\/opt\/tsc\s+Command timed out after 1 seconds/);
 });
+
+// node --test --test-name-pattern='without a UI' test/pi-integration.test.mjs
+test('Pi integration: a session without a UI warns once on stderr when records cannot be saved', async t => {
+  const written = [];
+  let file;
+  t.mock.method(process.stderr, 'write', text => written.push(String(text)));
+  const run = await runInProcessPi({
+    prompt: 'Read a missing file',
+    env: { PI_MODULATOR_PROFILE: '', PI_MODULATOR_ROLE: 'build', PI_MODULATOR_NO_REVIEW: '1' },
+    // Replace the records folder with a file, which fails on every platform and for every user.
+    setup: ({ stateDir }) => writeFileSync(file = join(stateDir, 'records'), ''),
+    responses: [
+      () => piAi.fauxAssistantMessage([piAi.fauxToolCall('read', { path: 'missing.txt' })], { stopReason: 'toolUse' }),
+      () => piAi.fauxAssistantMessage('Done.'),
+    ],
+  });
+  t.mock.restoreAll();
+  assert.ok(run.toolResults[0].appendedTexts.some(text => text.includes('That path does not exist')));
+  const warnings = written.filter(text => text.includes('records are not being saved'));
+  assert.equal(warnings.length, 1);
+  assert.ok(warnings[0].includes(file));
+});
