@@ -20,7 +20,7 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { delimiter, join, resolve } from 'node:path';
+import { basename, delimiter, dirname, join, resolve } from 'node:path';
 import test from 'node:test';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { loadHostPi } from '../demo/run-demo.mjs';
@@ -784,6 +784,9 @@ process.stdout.write(JSON.stringify(ev1) + '\\n' + JSON.stringify(ev2) + '\\n');
     const secondComplete = needsFixRun.toolResults[3];
     assert.equal(secondComplete.toolName, 'modulator_complete_build');
     assert.equal(secondComplete.isError, false);
+    assert.match(secondComplete.details.reviewSkipReason, /limit on automatic reviews/);
+    assert.equal(needsFixRun.uiNotices.filter(n => /did not get a self-review/.test(n.message)).length, 1,
+      'the user learns once that the repaired changes were not reviewed again');
 
     // Run 2: Fresh workspace where isolated review returns `pass` -> immediate acceptance on first completion!
     const wsPass = makeTempGitRepo();
@@ -821,6 +824,8 @@ process.stdout.write(JSON.stringify(ev1) + '\\n' + JSON.stringify(ev2) + '\\n');
       assert.equal(comp.isError, false, 'passing isolated review must accept build completion');
       assert.equal(comp.details.reviewResult.verdict, 'pass');
       assert.equal(passRun.toolResults[3].details.ok, true);
+      assert.equal(passRun.uiNotices.filter(n => /did not get a self-review/.test(n.message)).length, 1,
+        'a stack reload keeps the used review pass and still reports the skip');
       assert.equal(readFileSync(reviewLogPath, 'utf8').trim().split('\n').length, 2,
         'each of the two sessions can run one review, including after a stack reload');
       assert.equal(existsSync(join(wsPass.dir, 'REVIEW_WORKTREE_PROBE.tmp')), false);
@@ -830,6 +835,29 @@ process.stdout.write(JSON.stringify(ev1) + '\\n' + JSON.stringify(ev2) + '\\n');
   } finally {
     ws.cleanup();
   }
+});
+
+// node --test --test-name-pattern='review limit of zero' test/v2-e2e.test.mjs
+test('v2 E2E: a configured review limit of zero turns reviews off without a skip notice', async t => {
+  const ws = makeTempGitRepo({
+    '.modulator/config.json': JSON.stringify({
+      schema_version: 'pathguided-modulator-config/v2', budgets: { retries: { max_review_passes_per_session: 0 } },
+    }),
+  });
+  t.after(ws.cleanup);
+  const call = (name, input) => () => piAi.fauxAssistantMessage([piAi.fauxToolCall(name, input)], { stopReason: 'toolUse' });
+  const run = await runV2PiSession({
+    workspace: ws,
+    prompts: ['Update the README'],
+    responses: [
+      call('write', { path: 'README.md', content: 'Changed\n' }),
+      call('modulator_complete_build', { summary: 'Updated README', tests_run: [] }),
+    ],
+    env: { PI_MODULATOR_ROLE: 'build' },
+  });
+  assert.equal(run.toolResults[1].details.ok, true, run.toolResults[1].firstText);
+  assert.equal(run.toolResults[1].details.reviewSkipReason, null);
+  assert.deepEqual(run.uiNotices.filter(n => /self-review/.test(n.message)), []);
 });
 
 test('v2 CLI integration: explain, trust approve/check/list/revoke, replay, scorecard, records data-flow/export/prune', async () => {
@@ -1373,6 +1401,53 @@ test('v2 artifacts use separate private files outside the checkout', async t => 
   assert.deepEqual(paths.map(path => readFileSync(path, 'utf8').trim()), ['one', 'two']);
   if (process.platform !== 'win32') assert.ok(paths.every(path => (statSync(path).mode & 0o077) === 0));
   assert.equal(run.gitStatus, '');
+});
+
+// node --test --test-name-pattern='v2 rejects an invalid matrix' test/v2-e2e.test.mjs
+test('v2 rejects an invalid matrix or certification without saving it', async t => {
+  const ws = makeTempGitRepo();
+  t.after(ws.cleanup);
+  const matrix = JSON.stringify({
+    requirements: ['REQ-1', 'REQ-2'].map(id => ({
+      id, clause: 'Reject an empty name', edge_or_fault_cases: ['empty string'], planned_test_file: 'test/name.test.mjs',
+    })),
+  });
+  const certification = (...ids) => JSON.stringify({
+    verified_requirements: ids.map(req_id => ({
+      req_id, status: 'verified', last_run_passed: true, last_run_command: 'npm test',
+    })),
+    self_review: { baseline_tests_intact: true, no_untested_clauses: true, boundary_and_fault_paths_checked: true },
+  });
+  const submit = (kind, payload) => () => piAi.fauxAssistantMessage(
+    [piAi.fauxToolCall('modulator_artifact', { kind, payload })], { stopReason: 'toolUse' });
+  const run = await runV2PiSession({
+    workspace: ws, env: { PI_MODULATOR_ROLE: 'build', PI_MODULATOR_NO_REVIEW: '1' },
+    prompts: ['First build', 'Second build', '/modulator build README.md', 'Replacement build'],
+    responses: [
+      submit('matrix', 'not json'),
+      submit('matrix', '```json\n' + matrix + '\n```'),
+      submit('certification', certification('REQ-1')),
+      submit('certification', certification('REQ-1', 'REQ-2')),
+      () => piAi.fauxAssistantMessage([piAi.fauxToolCall('modulator_complete_build', { summary: 'Done', tests_run: [] })],
+        { stopReason: 'toolUse' }),
+      // A finished build's matrix must not constrain the next one.
+      submit('certification', certification('REQ-9')),
+      submit('matrix', matrix),
+      () => piAi.fauxAssistantMessage('Paused.'),
+      // An explicit new build replaces a matrix even without a completion call.
+      submit('certification', certification('REQ-10')),
+      () => piAi.fauxAssistantMessage('Done.'),
+    ],
+  });
+  const [notJson, fenced, partial, full, , nextBuild, abandoned, replacement] = run.toolResults;
+  assert.deepEqual(run.toolResults.map(r => r.isError), [true, false, true, false, false, false, false, false]);
+  assert.match(notJson.firstText, /must be a JSON object.*Expected payload: \{"requirements"/);
+  assert.match(partial.firstText, /REQ-2 from matrix is missing/);
+  assert.deepEqual(JSON.parse(readFileSync(fenced.details.path, 'utf8')), JSON.parse(matrix));
+  assert.deepEqual(
+    readdirSync(dirname(fenced.details.path)).sort(),
+    [fenced, full, nextBuild, abandoned, replacement].map(r => basename(r.details.path)).sort(),
+  );
 });
 
 test('v2 E2E: live v2 events.jsonl persisted outside checkout and round-tripped through runSilentTrial with zero unknown', async (t) => {

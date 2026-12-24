@@ -83,9 +83,12 @@ test('the repository review cap stops a second paid review after repair', async 
   const repo = setup(t);
   configure(repo, { budgets: { retries: { max_review_passes_per_session: 1 } } });
   const script = scripted([fix('*'), text('Done.'), text(REJECT), fix('+'), text('Fixed.'), text(PASS)]);
-  const result = await build(repo, script.complete);
+  const warnings = [];
+  const result = await build(repo, script.complete, { onWarning: warning => warnings.push(warning) });
   assert.equal(result.outcome, 'blocked');
   assert.equal(script.steps.length, 1);
+  assert.match(result.reason, /limit on automatic reviews/);
+  assert.equal(warnings.filter(warning => /limit on automatic reviews/.test(warning)).length, 1);
 });
 
 test('a tighter repository spending limit stops the next model request', async t => {
@@ -217,6 +220,19 @@ test('a finish gate that is still open is blocked, not finished', async t => {
   const result = await build(setup(t), complete);
   assert.equal(result.outcome, 'blocked');
   assert.match(result.reason, /diff-hygiene/);
+});
+
+test('an unread diff is still reviewed but keeps the build blocked', async t => {
+  const pass = `printf '%s\\n' "import test from 'node:test'; test('ok', () => {});" > add.test.mjs`;
+  const { complete, steps } = scripted([
+    bash(`${pass} && for i in $(seq 50); do echo "// $i" >> add.test.mjs; done`), bash('node --test add.test.mjs'),
+    text('Done.'), text('Still done.'), text(PASS),
+  ]);
+  const result = await build(setup(t), complete);
+  assert.equal(steps.length, 0, 'the self-review ran');
+  assert.equal(result.outcome, 'blocked');
+  assert.match(result.reason, /inspect-diff/);
+  assert.doesNotMatch(result.reason, /skipped/);
 });
 
 test('the replay importer reads harness events and does not accept a blocked run', async t => {

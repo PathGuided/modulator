@@ -4,7 +4,7 @@
   "layer": "universal",
   "version": "2.0.0",
   "owner": "pathguided",
-  "digest": "sha256:e6f0a17315e703e1502604810618e6a45454c8f1760cfa0d1bb211a720eb5159",
+  "digest": "sha256:2736133226614478b098a554ed469bb28176f636e3a58de26bb5e172b8d625aa",
   "description": "Clean, hint-free universal defaults for chat, build, and review sessions. Provides low-cost recovery and output hygiene in chat, workhorse habit reminders with frontier model exclusions, and verification and gated isolated self-review in build and review.",
   "rules": [
     {
@@ -381,7 +381,8 @@
         "detector": "diff_read"
       },
       "if_ignored": {
-        "refuse": "Inspect your current diff against the task requirements before finishing."
+        "refuse": "Inspect your current diff against the task requirements before finishing.",
+        "blocks_review": false
       },
       "limit": {
         "per_session": 1

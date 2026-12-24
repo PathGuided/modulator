@@ -260,17 +260,20 @@ export async function runSession({
       if (attempt.stopped) return end('blocked', { reason: attempt.reason, findings: lastReview.findings });
       return refuse(attempt.ruleIds?.length ? `${attempt.reason}\n${CHECK_HINT}` : attempt.reason);
     }
+    const skipped = attempt.reviewSkipReason ? ` Self-review skipped: ${attempt.reviewSkipReason}.` : '';
     const gates = openGates();
-    if (gates.length) return end('blocked', { reason: `Finish checks still open: ${gates.join(', ')}` });
+    if (gates.length) {
+      return end('blocked', { reason: `Finish checks still open: ${gates.join(', ')}.${skipped}`, findings: lastReview?.findings });
+    }
     // Rejecting every open finding settles the review only for the code it covered.
     if (attempt.rejectedFindings?.length && !attempt.changedSinceReview) {
       return end('finished', { reviewed: false, findings: lastReview.findings, rejected_findings: attempt.rejectedFindings });
     }
     if (lastReview && lastReview.verdict !== 'pass') {
-      return end('blocked', { reason: 'The last self-review asked for fixes and no later review passed.', findings: lastReview.findings });
+      return end('blocked', { reason: `The last self-review asked for fixes and no later review passed.${skipped}`, findings: lastReview.findings });
     }
     if (reviewRequired && !attempt.reviewResult) {
-      return end('blocked', { reason: 'The current changes did not receive the required self-review.' });
+      return end('blocked', { reason: `The current changes did not receive the required self-review.${skipped}` });
     }
     return end('finished', { reviewed: lastReview?.verdict === 'pass', findings: lastReview?.findings ?? [] });
   }

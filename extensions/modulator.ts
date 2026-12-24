@@ -42,6 +42,7 @@ import { piStudyOptions } from "../src/adapters/pi/study.mjs";
 import { createEngine } from "../src/core/index.mjs";
 import { createDefaultRegistry } from "../src/detectors/index.mjs";
 import { createModulatorSession } from "../src/engine.mjs";
+import { checkProtocolArtifact } from "../src/junior-protocol.mjs";
 import {
 	createRecordStore,
 	createTrustStore,
@@ -321,7 +322,7 @@ const artifactParameters = Type.Object({
 	}),
 	payload: Type.String({
 		description:
-			"JSON string for 'matrix' ({ requirements: [{ id, clause, edge_or_fault_cases, planned_test_file, verification_command }] }) or 'certification' ({ verified_requirements: [{ req_id, status, last_run_passed, last_run_command }], self_review: { baseline_tests_intact, no_untested_clauses, boundary_and_fault_paths_checked } }), or JSON/text notes for 'plan'.",
+			"JSON string for 'matrix' ({ requirements: [{ id, clause, edge_or_fault_cases: [string], planned_test_file, verification_command }] }) or 'certification' ({ verified_requirements: [{ req_id, status: 'verified', last_run_passed: true, last_run_command }], self_review: { baseline_tests_intact, no_untested_clauses, boundary_and_fault_paths_checked } }), or JSON/text notes for 'plan'.",
 	}),
 });
 
@@ -481,6 +482,8 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 		let v2Discovery: any = null;
 		let v2ActivationError: string | null = null;
 		let v2FinishAccepted = false;
+		// Requirement IDs of the matrix recorded for the current build; a certification must cover them.
+		let v2MatrixIds: string[] = [];
 		let previousReviewPasses = 0;
 		const v2SessionNextSeq = new Map<string, number>();
 
@@ -814,6 +817,9 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 			}
 
 			const budgets = structuredClone(resolution.effectiveBudgets.effective);
+			// A configured limit of zero turns reviews off. Read it before subtracting used passes.
+			const allowReviewCalls = v2AllowReviewCalls &&
+				budgets.retries.max_review_passes_per_session > 0 && budgets.retries.max_review_depth > 0;
 			budgets.retries.max_review_passes_per_session = Math.max(
 				0, budgets.retries.max_review_passes_per_session - previousReviewPasses,
 			);
@@ -822,7 +828,7 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 				scratchDir,
 				registry: v2Registry,
 				mode: v2Mode,
-				allowReviewCalls: v2AllowReviewCalls,
+				allowReviewCalls,
 				reviewRunner,
 				budgets,
 				...(options.clock ? { clock: options.clock } : {}),
@@ -877,7 +883,7 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 					role: v2Role,
 					mode: v2Mode,
 					model: ctx.model,
-					allowReviewCalls: v2AllowReviewCalls,
+					allowReviewCalls,
 					review_depth: v2ReviewDepth,
 				},
 				ctx,
@@ -1113,7 +1119,7 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 			name: "modulator_artifact",
 			label: "Modulator Artifact",
 			description:
-				"Record a structured build or review artifact (Requirements-to-Test matrix, plan, or certification) outside the repository checkout.",
+				"Record a structured build or review artifact (Requirements-to-Test matrix, plan, or certification) outside the repository checkout. An invalid matrix or certification returns an error that says what to fix.",
 			promptSnippet:
 				"Record a structured Requirements-to-Test matrix, plan, or certification artifact",
 			promptGuidelines: [
@@ -1135,6 +1141,22 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 							isError: true,
 						};
 					}
+					let text = params.payload;
+					let rows = "";
+					let matrixIds = v2MatrixIds;
+					if (params.kind !== "plan") {
+						const check = checkProtocolArtifact(params.kind, params.payload, { matrixIds: v2MatrixIds });
+						if (!check.ok) {
+							return {
+								content: [{ type: "text", text: check.summary }],
+								details: { ok: false, kind: params.kind, issues: check.issues },
+								isError: true,
+							};
+						}
+						text = JSON.stringify(check.value, null, 2);
+						rows = ` (${check.requirementIds.length} requirements)`;
+						if (params.kind === "matrix") matrixIds = check.requirementIds;
+					}
 					const scratch = getScratchDir(lastCtx, "modulator-v2-scratch");
 					const artDir = join(scratch, "task-artifacts");
 					const outPath = join(artDir, `${params.kind}-${randomUUID()}.json`);
@@ -1142,12 +1164,13 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 						throw new Error("Task artifacts must be outside the repository checkout");
 					}
 					mkdirSync(artDir, { recursive: true, mode: 0o700 });
-					writeFileSync(outPath, `${params.payload}\n`, { flag: "wx", mode: 0o600 });
+					writeFileSync(outPath, `${text}\n`, { flag: "wx", mode: 0o600 });
+					v2MatrixIds = matrixIds;
 					return {
 						content: [
 							{
 								type: "text",
-								text: `Recorded ${params.kind} artifact at ${outPath}`,
+								text: `Recorded ${params.kind} artifact${rows} at ${outPath}`,
 							},
 						],
 						details: { ok: true, kind: params.kind, path: outPath },
@@ -1251,6 +1274,7 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 
 					v2FinishAccepted = true;
 					const rejected = result.rejectedFindings ?? [];
+					v2MatrixIds = [];
 					return {
 						content: [{
 							type: "text",
@@ -1265,6 +1289,7 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 							notes: params.notes,
 							reviewResult: result.reviewResult ?? null,
 							...(rejected.length ? { rejectedFindings: rejected } : {}),
+							reviewSkipReason: result.reviewSkipReason ?? null,
 						},
 						terminate: true,
 					};
@@ -1456,6 +1481,7 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 		pi.on("session_start", async (_event, ctx) => {
 			stopV2();
 			previousReviewPasses = 0;
+			v2MatrixIds = [];
 			lastCtx = ctx;
 			const offByEnv = isTruthyEnv(readEnvWithFallback("PI_MODULATOR_OFF", "MODULATOR_OFF"));
 			const shadowByEnv = isTruthyEnv(process.env.MODULATOR_SHADOW);
@@ -1606,6 +1632,7 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 				if (engineKind === "v2") {
 					v2Role = targetRole;
 					v2FinishAccepted = false;
+					v2MatrixIds = [];
 					await v2Controller?.onInput({ text }, ctx);
 					syncActiveTools();
 					showStatus(ctx);
@@ -2042,6 +2069,7 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 				if (verb === "spec") {
 					const rawSpecPath = rest.join(" ").trim();
 					if (!rawSpecPath) {
+						v2MatrixIds = [];
 						activeSpec = null;
 						specError = null;
 						if (engineKind === "v1") rebuildV1Session(ctx);
@@ -2051,6 +2079,7 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 					}
 					const ok = await loadSpecFile(ctx, rawSpecPath);
 					if (ok && activeSpec) {
+						v2MatrixIds = [];
 						if (engineKind === "v1") rebuildV1Session(ctx);
 						else showStatus(ctx);
 						const warnNote = activeSpec.warnings?.length
@@ -2071,7 +2100,9 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 					verb === "ambient"
 				) {
 					if ((verb === "build" || verb === "review") && rest.length > 0) {
-						await loadSpecFile(ctx, rest.join(" "));
+						if (await loadSpecFile(ctx, rest.join(" "))) v2MatrixIds = [];
+					} else if (verb === "build") {
+						v2MatrixIds = [];
 					}
 					if (engineKind === "v2") {
 						v2Role = verb === "ambient" ? "chat" : verb;

@@ -66,7 +66,7 @@ export async function startModulator({
   const gates = new Set(resolution.activeRules.filter(({ rule }) => rule.if_ignored?.refuse).map(({ rule }) => rule.id));
   let openGates = [];
   const controller = createPiHookController({
-    adapter, engine, cwd, role, mode, reviewDepth, onDelivery,
+    adapter, engine, cwd, role, mode, reviewDepth, onDelivery, onReviewSkipped: onWarning,
     retainEvents: false,
     rejectionHelp: 'write a line in your final reply with only this: Rejected <number>: "<exact words from the task>"',
     // Modulator refuses once per unresolved state, then accepts the finish and
