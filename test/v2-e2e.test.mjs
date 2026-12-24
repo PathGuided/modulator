@@ -1833,6 +1833,31 @@ console.log(JSON.stringify({ type: 'message_end', message: { role: 'assistant', 
   assert.deepEqual(await review({ cwd: 'src', folders: { PI_MODULATOR_RECORDS_DIR: 'records' } }), [false]);
 });
 
+// node --test --test-name-pattern='lists the review findings' test/v2-e2e.test.mjs
+test('v2 build lists the review findings it fixed before one edit can answer several', async t => {
+  const ws = makeTempGitRepo();
+  t.after(ws.cleanup);
+  const { PATH } = installPromptRecorder(ws, { verdict: 'needs-fix', findings: [
+    { severity: 'blocking', summary: 'The route has no handler' }, { severity: 'blocking', summary: 'The route has no test' },
+  ] });
+  const complete = args => () => piAi.fauxAssistantMessage([piAi.fauxToolCall('modulator_complete_build', { summary: 'Done', ...args })], { stopReason: 'toolUse' });
+  const run = await runV2PiSession({
+    workspace: ws,
+    env: { PI_MODULATOR_ROLE: 'build', PATH },
+    prompts: ['Add the route'],
+    responses: [addRoute, complete(), () => piAi.fauxAssistantMessage([piAi.fauxToolCall('edit', {
+      path: 'src/routes.mjs', edits: [{ oldText: "'/metrics',", newText: "'/metrics', // handled" }],
+    })], { stopReason: 'toolUse' }), complete({ fixed_findings: [1] }), complete({ fixed_findings: [2] })],
+  });
+  const [, review, , partial, done] = run.toolResults;
+  assert.match(review.firstText, /fixed_findings/);
+  assert.match(partial.firstText, /no test/);
+  assert.doesNotMatch(partial.firstText, /no handler/);
+  assert.equal(done.details.ok, true, done.firstText);
+  assert.deepEqual(done.details.reportedFixes, [1, 2]);
+  assert.match(done.firstText, /not reviewed again: 1, 2/);
+});
+
 // node --test --test-name-pattern='review receives' test/v2-e2e.test.mjs
 test('v2 review receives a whole spec larger than one argument without storing it in events or records', async t => {
   const ws = makeTempGitRepo();

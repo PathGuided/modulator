@@ -2610,13 +2610,14 @@ async function buildWithOpenFindings(t) {
   });
   const controller = createPiHookController({ adapter, engine, role: 'build' });
   const { ctx, uiNotices } = createScriptedPiRuntime({ cwd });
-  const finish = (...rejected) => controller.onFinishAttempt({
-    requirements: REVIEW_REQUEST,
+  const answer = (fixed, ...rejected) => controller.onFinishAttempt({
+    requirements: REVIEW_REQUEST, fixed_findings: fixed,
     rejected_findings: rejected.map(([finding, requirement]) => ({ finding, requirement })),
   }, ctx);
+  const finish = (...rejected) => answer([], ...rejected);
   const review = await finish();
   assert.match(review.reason, /check each finding against the spec/);
-  return { cwd, controller, ctx, uiNotices, edit, finish, reviewCount: () => reviews };
+  return { cwd, controller, ctx, uiNotices, edit, answer, finish, reviewCount: () => reviews };
 }
 
 // node --test --test-name-pattern='Git cannot resolve a review finding' test/pi-adapter.test.mjs
@@ -2703,14 +2704,33 @@ test('a factual rejection cannot bypass other findings or substitute for an inva
   assert.doesNotMatch(JSON.stringify(controller.getEmittedEvents()), /export const greet/);
 });
 
-test('A changed diff answers a review finding unless the builder said it was not applied', async t => {
+// node --test --test-name-pattern='several review findings' test/pi-adapter.test.mjs
+test('One change does not answer several review findings until the builder says which it fixed', async t => {
+  const { edit, answer, finish } = await buildWithOpenFindings(t);
+  assert.match((await answer([1, 3])).reason, /Say hello[^]*Handle null/, 'nothing changed, so nothing is fixed');
+
+  const { edit: repair, answer: reply, uiNotices } = await buildWithOpenFindings(t);
+  repair('export const greet = name => name && "bye";\n');
+  const partial = await reply([3]);
+  assert.match(partial.reason, /Say hello/);
+  assert.doesNotMatch(partial.reason, /Handle null/);
+  const accepted = await reply([1]);
+  assert.equal(accepted.accepted, true, 'the first answer is kept, and no further edit is needed');
+  assert.deepEqual(accepted.reportedFixes, [3, 1]);
+  assert.deepEqual(uiNotices, []);
+
+  edit('export const greet = name => name && "bye";\n');
+  assert.equal((await finish()).stopped, true, 'an edit without an answer leaves both open');
+});
+
+test('A changed diff answers the last open review finding unless the builder said it was not applied', async t => {
   const fixed = await buildWithOpenFindings(t);
   fixed.edit('export const greet = name => name && "bye";\n');
-  assert.equal((await fixed.finish()).accepted, true);
+  assert.equal((await fixed.finish([1, 'The greeting must be bye'])).accepted, true);
 
-  const { edit, finish } = await buildWithOpenFindings(t);
+  const { edit, answer, finish } = await buildWithOpenFindings(t);
   edit('export const greet = name => name && "bye";\n');
-  const refused = await finish([1, 'invented requirement']);
+  const refused = await answer([1, 3], [1, 'invented requirement']);
   assert.match(refused.reason, /Say hello/);
   assert.doesNotMatch(refused.reason, /Handle null/);
   assert.equal((await finish()).stopped, true, 'dropping the rejection does not hide the finding');
