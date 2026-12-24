@@ -613,17 +613,24 @@ function setNewest(map, key, value, limit) {
  * A name has an entry only after it passed in that check. Names are not compared across checks
  * because another test file can contain a new test with the same name.
  *
+ * `failing` tells that the latest run of a check that passed earlier failed, and `passedRevision`
+ * is the revision of its last pass. A failure that can only come from new tests does not count.
+ *
  * Above a limit, the least recently run check or case is dropped. It then looks as if it never
  * passed, so a regression can be missed but not invented.
  */
 export function recordTestRun(checks, run) {
   const key = testCheckKey(run.command);
-  // Detectors can hold a shallow copy of `checks`, so never change its cases in place.
-  const cases = new Map(checks.get(key)?.cases);
+  // Detectors can hold a shallow copy of `checks`, so never change its entries in place.
+  const previous = checks.get(key);
+  const cases = new Map(previous?.cases);
   const passedNames = caseNames(run.passed_cases);
   const failedNames = new Map((run.failed_cases ?? []).map((line) => [testCaseName(line), line]));
   failedNames.delete(null);
-  if (testRunPassed(run)) passedNames.add(null);
+  // Many runners do not name passing tests, and a file that cannot load names none of its tests.
+  const noneStillPass = cases.has(null) && ![...cases.keys()].some((name) => passedNames.has(name));
+  const passed = testRunPassed(run);
+  if (passed) passedNames.add(null);
   // A run that lists failed cases can contain only new tests that never passed.
   else if (run.passed === false && !run.failed_cases?.length) failedNames.set(null, undefined);
 
@@ -635,7 +642,17 @@ export function recordTestRun(checks, run) {
     if (passedNames.has(name)) cases.delete(name);
     else if (cases.has(name)) setNewest(cases, name, { count: cases.get(name).count + 1, line }, MAX_CASES_PER_CHECK);
   }
-  setNewest(checks, key, { cases }, MAX_TEST_CHECKS);
+  const failing = !passed && (noneStillPass || [...cases.values()].some(({ count }) => count > 0));
+  const passedRevision = passed ? run.revision_sha256 : previous?.passedRevision;
+  setNewest(checks, key, { command: run.command, cases, failing, passedRevision }, MAX_TEST_CHECKS);
+
+  if (!passed) return;
+  // A narrow run often fails, and then the whole suite passes. That settles the narrow check
+  // too if the suite names every test that the narrow check is known to contain.
+  for (const [other, entry] of checks) {
+    const names = entry.failing ? [...entry.cases.keys()].filter((name) => name !== null) : [];
+    if (names.length && names.every((name) => passedNames.has(name))) checks.set(other, { ...entry, failing: false });
+  }
 }
 
 /**
