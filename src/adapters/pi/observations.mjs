@@ -1654,7 +1654,7 @@ const RE_ROOT_SEARCH = new RegExp(
 // Commands that finish quickly or only read what a search prints.
 const RE_QUICK_COMMAND = new RegExp(
   String.raw`^\s*(?:(?:if|then|elif|else|while|until|do|!|time|env|exec|sudo|\w+=\S*|xargs(?:\s+-[\w{}]+(?:\s+(?:\{\}|\d+))?)*)(?:\s+|$))*(?:["\s]*$|` +
-  String.raw`(?:/\S*/)?(?:find|cd|pwd|echo|printf|ls|cat|head|tail|grep|egrep|rg|sort|uniq|wc|cut|tr|sed|awk|which|type|test|\[\[?|true|for|read|done|fi|export|set|stat|file|dirname|basename|realpath|readlink)(?=\s|$)|` +
+  String.raw`(?:/\S*/)?(?:find|cd|pwd|echo|printf|ls|cat|head|tail|grep|egrep|sort|uniq|wc|cut|tr|which|type|test|\[\[?|true|for|read|done|fi|export|set|stat|file|dirname|basename|realpath|readlink)(?=\s|$)|` +
   String.raw`command\s+-[vV]\s+|(?:node|npm|pnpm|yarn|tsc|vue-tsc)\s+(?:--version|-v)\s*$|npm\s+(?:bin|config\s+get|ls|list|prefix|root)(?=\s|$))`);
 
 // Heredoc bodies, quoted text and comments can contain anything, so leave only shell syntax.
@@ -1669,6 +1669,7 @@ function shellSyntax(command, keepSubstitutions = false) {
     })
     .replace(/'[^']*'|"(?:\\[\s\S]|[^"\\])*"|\\[\s\S]|(?<=^|\s)#[^\n]*/g, part => {
       if (part.startsWith('"') && expands(part)) return part;
+      if (part.startsWith('#')) return '';
       return 'x';
     });
   return normalizeToolNames([syntax, ...expansions].join('\n'));
@@ -1691,17 +1692,23 @@ function simplifyForTiming(command) {
 }
 
 /**
- * True when a command searches the whole disk and does nothing else that may need longer. The limit
- * stops the whole command, so tests or a build after the search must keep their own limit.
+ * A short limit stops the whole command. Return undefined to use normal timing
+ * for mixed commands, or null if a hidden command may need an exemption.
  */
-function isRootSearch(command) {
+function rootSearchLimit(command) {
+  if (!command.includes('find')) return;
   const shell = shellSyntax(command.replace(/(?<=[ \t])(["'])(\/+)\1(?=[\s;&|)]|$)/g, '$2'), true);
-  if (!RE_ROOT_SEARCH.test(shell) || RE_BACKGROUND_JOB.test(shell) || shell.includes('`')) return false;
+  if (!RE_ROOT_SEARCH.test(shell)) return;
+  // A quote inside "$(...)" can end the outer match early and hide a
+  // background job, a migration or a longer deadline from both timing passes.
+  if (/\$\([^)]*"/.test(shell)) return null;
+  if (RE_BACKGROUND_JOB.test(shell) || shell.includes('`')) return;
   // find actions can start arbitrary programs. Check the original spelling because
   // shellSyntax masks quoted arguments such as '-execdir'.
-  if (/(?:^|\s)["']?-(?:exec|ok)(?:dir)?\b/.test(command)) return false;
-  return shell.replace(/(?:&|\d)?>>?(?:&\d|[ \t]*[^\s;&|()]*)/g, '')
+  if (/(?:^|\s)["']?-(?:exec|ok)(?:dir)?\b/.test(command)) return;
+  const quick = shell.replace(/(?:&|\d)?>>?(?:&\d|[ \t]*[^\s;&|()]*)/g, '')
     .split(/[\n;&|()]/).every(part => RE_QUICK_COMMAND.test(part));
+  if (quick) return 'search';
 }
 
 /**
@@ -1718,7 +1725,8 @@ function missingTimeLimit(command, cwd) {
   // An escaped backslash is literal and does not continue the line.
   command = command.replace(/\\\\|\\\r?\n/g, part => part.endsWith('\n') ? '' : part);
   // Before the exemptions: `find / -name migrate` is not a migration.
-  if (isRootSearch(command)) return 'search';
+  const search = rootSearchLimit(command);
+  if (search !== undefined) return search;
   const timing = { exempt: false, unparsed: false, packageCommand: false, workspaceSelected: false };
   const analysis = analyzeVerificationCommand(command, { cwd, timing });
   if (timing.exempt) return null;

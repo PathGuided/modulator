@@ -213,7 +213,7 @@ test('pi-modulator explain --adapter pi|dsh|opencode reports capabilities and UN
   assert.equal(dshTextRes.stdout.match(/rule "fresh-self-review": requires/g)?.length, 1);
 
   // 3. Disabling fresh-self-review lets dsh activate all remaining universal rules cleanly,
-  // except the two time-limit rules, which the adapter turns off itself
+  // except the three time-limit rules, which the adapter turns off itself
   writeRepoConfig(ws.repo, { disabled_rules: ['fresh-self-review'] });
   const dshCompatibleRes = runCliProcess(['explain', '--adapter', 'dsh', ...baseArgs, '--json']);
   assert.equal(dshCompatibleRes.code, 0, dshCompatibleRes.stderr);
