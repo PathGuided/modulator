@@ -12,6 +12,7 @@ import { fileURLToPath } from 'node:url';
 import {
   analyzeVerificationCommand,
   captureGitObservation,
+  captureSourceEnd,
   captureStackObservations,
   checkJson,
   extractTestRunObservation,
@@ -386,6 +387,7 @@ export function captureObservationsForEvent({
   role,
   tool = null,
   path = null,
+  writtenContent = null,
   command = null,
   commandUnreadable = false,
   isError = false,
@@ -516,6 +518,9 @@ export function captureObservationsForEvent({
       } else if (cap.missing) {
         missing.push(cap.missing);
       }
+    } else if (['write', 'edit'].includes(tool) && !isError && path) {
+      const excerpt = captureSourceEnd(cwd, path, tool === 'write' ? writtenContent : undefined);
+      if (excerpt) fileExcerpts.push(excerpt);
     }
 
     const isMissingPath =

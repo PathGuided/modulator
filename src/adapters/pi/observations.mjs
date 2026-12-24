@@ -27,6 +27,7 @@ import {
   testCaseName, unwrapCommand, withoutToolExtension,
   exposeCommandSubstitutions, timingCommands,
 } from '../../shell-command.mjs';
+import { checkSourceEnd, sourceLanguage } from '../../source-end.mjs';
 
 const DEFAULT_MAX_FILE_EXCERPT_CHARS = 8192;
 const MAX_SCHEMA_FILE_EXCERPT_CHARS = 32768;
@@ -665,6 +666,22 @@ export function checkJson(text) {
       return { parse_ok: false, parse_error: String(err?.message ?? err).slice(0, 2000) };
     }
   }
+}
+
+/**
+ * File excerpt with only the parse fields for a source file after a successful `write` or `edit`,
+ * or null when there is no reliable answer. `written` is the content a `write` was given: the file
+ * can differ when a formatter or another process changed it since.
+ */
+export function captureSourceEnd(cwd, path, written) {
+  if (!sourceLanguage(path)) return null;
+  const resolved = resolveInsideCheckout(cwd, path);
+  // Detectors match an excerpt by the event's path. Skip a path that goes through a link.
+  if (!resolved.ok || toPosixRel(cwd, resolve(cwd, toolPath(path))) !== resolved.relPath) return null;
+  const file = readSmallFileInsideCheckout(cwd, resolved.relPath);
+  if (!file || (written !== undefined && file.text !== written)) return null;
+  const parsed = checkSourceEnd(path, file.text);
+  return parsed && { path, content: '', truncated: true, content_sha256: sha256Prefixed(file.text), ...parsed };
 }
 
 function resolveRelativeTsconfigExtends(root, fromTsconfigAbs, extSpec) {
@@ -2583,6 +2600,7 @@ export function captureObservationsForEvent({
   role,
   tool = null,
   path = null,
+  writtenContent = null,
   command = null,
   commandUnreadable = false,
   isError = false,
@@ -2701,6 +2719,9 @@ export function captureObservationsForEvent({
       if (excerpt && toPosixRel(cwd, resolve(cwd, toolPath(path))) === excerpt.path) {
         fileExcerpts.push({ ...excerpt, path });
       }
+    } else if (['write', 'edit'].includes(tool) && !isError && path) {
+      const excerpt = captureSourceEnd(cwd, path, tool === 'write' ? writtenContent : undefined);
+      if (excerpt) fileExcerpts.push(excerpt);
     }
 
     if (isError && path && RE_PATH_NOT_FOUND.test(outputExcerpt)) {

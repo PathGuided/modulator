@@ -929,6 +929,30 @@ describe('OpenCode v2 Adapter — Hook Delivery, Prefix Stability, Refusal, Sile
     assert.deepEqual(runtime.controller.getSessionIds(), []);
   });
 
+  it('reports a source file that was cut off, unless the file changed after the write', async (t) => {
+    const root = makeTempDir('oc-cut-write-');
+    t.after(() => rmSync(root, { recursive: true, force: true }));
+    const directory = join(root, 'repo');
+    initGitRepo(directory, { 'a.txt': 'a\n' });
+    const { hooks } = await createOpenCodePluginRuntime({ directory }, {
+      stateDir: join(root, 'state'), role: 'chat', mode: 'active',
+      disabledRules: computeOpenCodeCompatibleDisables(loadBundledPacks({ registry: createDefaultRegistry() }).packs).disabled_rules,
+    }, {});
+    const write = async (name, content, onDisk = content) => {
+      const args = { filePath: join(directory, name), content };
+      const call = { sessionID: 's', callID: name, tool: 'write' };
+      await hooks['tool.execute.before'](call, { args });
+      writeFileSync(args.filePath, onDisk);
+      const output = { output: 'Wrote file' };
+      await hooks['tool.execute.after']({ ...call, args }, output);
+      return output.output;
+    };
+    assert.equal(await write('formatted.ex', 'defmodule Demo do', 'defmodule Demo do # other text\n'), 'Wrote file');
+    assert.equal(await write('whole.ex', 'defmodule Demo do\nend\n'), 'Wrote file');
+    assert.match(await write('cut.ex', 'defmodule Demo do'), /cut\.ex appears truncated .*"do" on line 1/);
+    await hooks.dispose();
+  });
+
   // node --test --test-name-pattern='records the diff as read' test/opencode-adapter.test.mjs
   it('records the diff as read with a new file present, a long diff or output cut by the host', async (t) => {
     const root = makeTempDir('oc-diff-');
