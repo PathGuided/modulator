@@ -44,8 +44,10 @@ export function globMatch(pattern, targetPath) {
 export function commandMatch(pattern, command) {
   if (typeof pattern !== 'string' || typeof command !== 'string') return false;
   if (!pattern.length) return false;
-  const regexStr = '^' + escapeRegex(pattern).replace(/\*/g, '.*') + '$';
-  return new RegExp(regexStr, 's').test(command);
+  // Windows accepts both path separators, and the Pi adapter records PowerShell commands with `/`.
+  const slashes = (text) => text.replace(/\\/g, '/');
+  const regexStr = '^' + escapeRegex(slashes(pattern)).replace(/\*/g, '.*') + '$';
+  return new RegExp(regexStr, 's').test(slashes(command));
 }
 
 /**

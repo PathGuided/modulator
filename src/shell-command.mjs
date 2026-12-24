@@ -124,6 +124,29 @@ export function parseShellCommand(rawCommand) {
   return { segments };
 }
 
+// A quoted word is a string that PowerShell prints, not a command. The others are missing or do
+// something else in PowerShell, or change the directory or start a program out of the parser's sight.
+const RE_POWERSHELL_ONLY = new RegExp(`^(?:["']|\\w+=|(?:${[
+  '(?:set|push|pop|invoke|enter)-\\w+', 'start-(?!sleep\\b)\\w+', 'new-alias',
+  'set', 'sl', 'chdir', 'pushd', 'popd', 'start', 'saps', 'sajb', 'iex', 'icm', 'sal', 'nal',
+  'env', 'time', 'g?timeout',
+].join('|')})(?=\\s|$))`, 'i');
+
+/**
+ * Rewrite a PowerShell command as the POSIX command with the same effect, for `parseShellCommand`.
+ * Returns null unless both shells agree on where each command ends and what the exit code covers.
+ */
+export function powerShellToPosix(command) {
+  // Backticks, variables, script blocks, curly quotes and `--%` have no POSIX reading here.
+  if (/[`${}\u2018-\u201f]|--%/.test(command)) return null;
+  // A backslash is an ordinary character in PowerShell, even before a quote or a semicolon.
+  const posix = command.replace(/\\/g, '/').trim();
+  const segments = parseShellCommand(posix)?.segments;
+  // PowerShell ignores case and accepts `cd..`; only a plain `cd` is followed into its directory.
+  return segments?.every(({ raw }) =>
+    !RE_POWERSHELL_ONLY.test(raw) && (/^cd\s/.test(raw) || !/^cd(?=[\s./]|$)/i.test(raw))) ? posix : null;
+}
+
 // Remove wrappers that keep the exit code of the command they run.
 function unwrapCommand(words) {
   const env = [];

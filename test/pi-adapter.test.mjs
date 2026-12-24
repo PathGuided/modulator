@@ -2562,9 +2562,11 @@ test('TypeScript observation requires compatible emitted extensions, live import
 });
 
 // node --test --test-name-pattern='Pi bash gate' test/pi-adapter.test.mjs
-for (const [stack, ruleId, path, source, check] of [
-  ['typescript-node', 'ts-typecheck-before-finish', 'src/app.ts', 'export const value = 1;', 'tsc --noEmit src/app.ts'],
-  ['elixir', 'elixir-compile-and-test-before-finish', 'src/app.ex', 'defmodule App do end', 'mix compile --warnings-as-errors'],
+for (const [stack, ruleId, path, source, check, powerShellCheck] of [
+  ['typescript-node', 'ts-typecheck-before-finish', 'src/app.ts', 'export const value = 1;', 'tsc --noEmit src/app.ts',
+    '.\\node_modules\\.bin\\tsc --noEmit src\\app.ts'],
+  ['elixir', 'elixir-compile-and-test-before-finish', 'src/app.ex', 'defmodule App do end', 'mix compile --warnings-as-errors',
+    'mix test test\\app_test.exs'],
 ]) {
   async function startSession(t, initialSource) {
     const env = makeTempGitRepo();
@@ -2586,7 +2588,7 @@ for (const [stack, ruleId, path, source, check] of [
     let call = 0;
     const bash = (command, execute = () => ({
       text: execFileSync('bash', ['-c', command], { cwd, encoding: 'utf8' }), exitCode: 0,
-    })) => rt.invokeTool({ toolName: 'bash', toolCallId: `bash-${++call}`, input: { command }, execute });
+    }), toolName = 'bash') => rt.invokeTool({ toolName, toolCallId: `bash-${++call}`, input: { command }, execute });
     const triggers = () => engine.getRecords().filter(
       r => r.opportunity.rule_id === ruleId && r.opportunity.event_type === 'tool_result',
     );
@@ -2620,6 +2622,25 @@ for (const [stack, ruleId, path, source, check] of [
     assert.equal(triggers()[0].response.cleared_finish_gate, true);
     assert.equal(triggers()[0].response.status, 'within_window');
     await bash('echo more >> notes.txt');
+    assert.equal((await controller.onFinishAttempt()).accepted, true);
+  });
+
+  // node --test --test-name-pattern='Pi powershell gate' test/pi-adapter.test.mjs
+  test(`Pi powershell gate for ${stack} accepts a passing check and nothing it cannot read`, async (t) => {
+    const { cwd, controller, bash, triggers } = await startSession(t);
+    const powershell = (command, result = { text: '', exitCode: 0 }) => bash(command, () => result, 'powershell');
+    await bash('edit', () => {
+      writeFileSync(join(cwd, path), source);
+      return { exitCode: 0 };
+    }, 'powershell');
+    assert.equal(triggers().length, 1);
+    await powershell(powerShellCheck, { text: 'failed', exitCode: 1, isError: true });
+    await powershell(`Set-Location ..\\other && ${powerShellCheck}`);
+    await powershell(`${powerShellCheck}; if ($?) { exit 0 }`);
+    assert.deepEqual((await controller.onFinishAttempt()).ruleIds, [ruleId]);
+    assert.notEqual(triggers()[0].response.cleared_finish_gate, true);
+    await powershell(powerShellCheck);
+    assert.equal(triggers()[0].response.cleared_finish_gate, true);
     assert.equal((await controller.onFinishAttempt()).accepted, true);
   });
 
