@@ -2609,7 +2609,10 @@ test('Compiler evidence requires a stable snapshot, process status and project c
   const original = readFileSync(report, 'utf8');
   writeFileSync(report, original + '\n');
   assert.equal(check('CI=${CI:-1} npx tsc --noEmit').facts.ts_typecheck_verified, true);
+  assert.equal(check('npx tsc --noEmit && npx tsc --noEmit src/*.ts').facts.ts_typecheck_verified, true);
   assert.equal(check('npm exec -- tsc --noEmit --module NodeNext --target ES2022').facts.ts_typecheck_verified, true);
+  assert.equal(check('npx tsc --noEmit --customConditions development --moduleSuffixes .native, --ignoreDeprecations 5.0').facts.ts_typecheck_verified, true);
+  assert.notEqual(check('npm exec -- tsc --customConditions --version').facts.ts_typecheck_verified, true);
   for (const partial of [
     'pnpm vue-tsc --noEmit src/validate*', 'npm exec -- tsc --noEmit src/validate*',
     'npm exec -- tsc --noEmit src/validate', 'npm exec -- tsc --resolveJsonModule tsconfig.json',

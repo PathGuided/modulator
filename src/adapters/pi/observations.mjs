@@ -1062,7 +1062,7 @@ function parseTscInvocation(args, segCwd, rawText) {
     }
     if (RE_TS_VALUE_FLAG.test(tok)) {
       // A list ends before a following option, even when it has no entries.
-      const list = /^--?(?:types|typeRoots|excludeDirectories|excludeFiles)$/i.test(tok);
+      const list = /^--?(?:types|typeRoots|lib|moduleSuffixes|customConditions|excludeDirectories|excludeFiles)$/i.test(tok);
       if (!list || !args[i + 1]?.trimStart().startsWith('-')) i += 1;
       continue;
     }
@@ -1074,12 +1074,10 @@ function parseTscInvocation(args, segCwd, rawText) {
       buildMode = true;
       continue;
     }
-    // Consume scalar option values before treating remaining words as files.
+    // Boolean options can take an explicit value before any positional inputs.
     // TypeScript can resolve a positional input even without an extension.
     if (tok.startsWith('-')) {
-      const scalar = /^--?(?:m|module|moduleResolution|t|target|jsx|jsxFactory|jsxFragmentFactory|lib|newLine|sourceRoot|mapRoot|moduleDetection|importsNotUsedAsValues|reactNamespace|maxNodeModuleJsDepth)$/i.test(tok);
-      const next = args[i + 1];
-      if ((scalar && next && !next.startsWith('-')) || /^(?:true|false|null)$/.test(next)) i += 1;
+      if (/^(?:true|false|null)$/.test(args[i + 1])) i += 1;
       continue;
     }
     if (buildMode) projectArgs.push(tok);
@@ -1841,7 +1839,7 @@ function evaluateTsTypecheckCoverage(root, typecheckSegments, changedFiles) {
   const explicitFileSet = new Set();
 
   for (const seg of typecheckSegments) {
-    if (seg.unresolvedFiles) return { covers: false, targetLabel: null };
+    if (seg.unresolvedFiles) continue;
     const baseDir = seg.segCwd ?? root;
     if (seg.explicitFiles.length > 0 && seg.projectArgs.length === 0 && !seg.buildMode) {
       for (const f of seg.explicitFiles) {

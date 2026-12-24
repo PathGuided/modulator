@@ -30,7 +30,13 @@ export const RE_TS_NON_CHECK_FLAG = new RegExp('^' + TS_SKIP_CHECK.source + '(?:
 export const RE_TS_BUILD_FLAG = /^--?b(?:uild)?$/i;
 // A path or scoped package consumed by an option is neither a project operand
 // nor a response file. Include the value-taking build and watch options.
-const TS_VALUE_FLAG = /--?(?:p|project|types|typeRoots|jsxImportSource|baseUrl|outDir|outFile|rootDir|declarationDir|tsBuildInfoFile|generateTrace|generateCpuProfile|locale|watchFile|watchDirectory|fallbackPolling|excludeDirectories|excludeFiles)/i;
+const TS_VALUE_FLAG = new RegExp('--?(?:' + [
+  'p|project|types|typeRoots|baseUrl|outDir|outFile|rootDir|declarationDir|tsBuildInfoFile',
+  'm|module|moduleResolution|moduleDetection|moduleSuffixes|customConditions|importsNotUsedAsValues',
+  't|target|lib|jsx|jsxFactory|jsxFragmentFactory|jsxImportSource|reactNamespace|maxNodeModuleJsDepth',
+  'newLine|sourceRoot|mapRoot|out|charset|ignoreDeprecations|generateTrace|generateCpuProfile|locale',
+  'watchFile|watchDirectory|fallbackPolling|excludeDirectories|excludeFiles',
+].join('|') + ')', 'i');
 export const RE_TS_VALUE_FLAG = new RegExp('^' + TS_VALUE_FLAG.source + '$', 'i');
 export const RE_NON_CHECK_TS_CMD = new RegExp([
   String.raw`(?:^|\s)${TS_SKIP_CHECK.source}(?=[\s=;&|]|$)`,
