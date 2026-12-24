@@ -321,17 +321,25 @@ export function powerShellMixInfo(command) {
   let hidesFailure = false;
   const checks = [];
   let otherCommand = false;
-  let needsSummary = false;
-  for (const [index, { text }] of commands.entries()) {
+  // A nonzero status comes from a pipeline's last command in the final
+  // && chain. Earlier commands can still supply output.
+  const statusChecks = [];
+  let mixStatus = true;
+  for (const [index, { text, operator }] of commands.entries()) {
     const words = tokenizeShellSegment(text);
     if (!words?.length) return {};
     const { invocation } = unwrapCommand(words);
     const [executable, task] = invocation;
     const launcher = /(?:^|\/)mix(\.ps1|\.bat)?$/i.exec(executable);
+    const verifies = launcher && (task === 'test' || task === 'compile');
+    const masked = operator === '|' || index <= lastSeparator;
+    if (!masked) {
+      if (verifies) statusChecks.push(invocation);
+      else mixStatus = false;
+    }
     if (!launcher) {
       // A filter can fail independently. Require failed totals and avoid
       // attributing another test runner's output to Mix.
-      needsSummary = true;
       const filter = commands[index - 1]?.operator === '|' &&
         (filtersKeepEnd([words]) || /^(?:select(?:-object|-string)?|tee-object|out-(?:string|host))$/i.test(executable));
       const marker = /^echo\s+[\w.-]+$/i.test(text);
@@ -340,13 +348,10 @@ export function powerShellMixInfo(command) {
     }
     // A masked check can still supply totals. A separate task such as
     // "mix format; npm test" does not affect the final test result.
-    const verifies = task === 'test' || task === 'compile';
-    const masked = commands[index].operator === '|' || index <= lastSeparator;
     if (masked ? verifies : launcher[1]?.toLowerCase() !== '.bat') hidesFailure = true;
     if (verifies) checks.push(invocation);
-    else needsSummary = true;
   }
-  return { hidesFailure, checks: otherCommand ? [] : checks, needsSummary, otherCommand };
+  return { hidesFailure, checks: otherCommand ? [] : checks, statusChecks: mixStatus ? statusChecks : [], otherCommand };
 }
 
 // A log line that resembles another runner's failure is not an ExUnit total.
@@ -358,8 +363,9 @@ export function hasExUnitFailures(output) {
 
 export function readPowerShellResult(command, exitCode, output, isError = false) {
   if (!command || (exitCode != null && exitCode !== 0)) return { command, exitCode };
-  const { hidesFailure, otherCommand } = powerShellMixInfo(command);
-  if (!hidesFailure) return { command, exitCode };
+  const { hidesFailure, otherCommand, checks } = powerShellMixInfo(command);
+  const missingStatus = exitCode == null && checks?.length;
+  if (!hidesFailure && !missingStatus) return { command, exitCode };
   if (!otherCommand && hasExUnitFailures(output)) return { command, exitCode: 1 };
   // An extension can replace the output and drop the status of a host error.
   return { command: isError ? command : null, exitCode };

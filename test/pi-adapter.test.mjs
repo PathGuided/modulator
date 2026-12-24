@@ -2807,7 +2807,12 @@ for (const [stack, ruleId, path, source, check, ...powerShellChecks] of [
     assert.deepEqual((await controller.onFinishAttempt()).ruleIds, [ruleId]);
     await run('mix test', '', 'bash');
     assert.equal(result().observations.facts.elixir_check_verified, true);
-    await bash('mix.bat test "test/my suite_test.exs" 2>&1', () => ({ exitCode: 1, isError: true }), 'powershell');
+    const fail = command => bash(command, () => ({ exitCode: 1, isError: true }), 'powershell');
+    await fail('mix.bat test "test/my suite_test.exs" 2>&1');
+    assert.equal(isOpen(), true);
+    await run('mix.bat compile');
+    assert.equal(isOpen(), false);
+    await fail('echo start; mix.bat compile');
     assert.equal(isOpen(), true);
   });
 
