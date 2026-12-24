@@ -1220,6 +1220,25 @@ describe('Evidence and finish decisions across events', () => {
     assert.equal(second.remaining_gaps[0].reason, 'cost_budget_exhausted');
   });
 
+  // node --test --test-name-pattern='withholds a review' test/core-engine.test.mjs
+  it('withholds a review for unresolved checks unless every one opts out with blocks_review: false', () => {
+    const optional = {
+      ...check, id: 'read-diff', if_ignored: { refuse: 'Read the diff.', blocks_review: false },
+    };
+    for (const [rules, expected] of [
+      [[optional], 'review'],
+      [[check], undefined],
+      [[optional, check], undefined],
+    ]) {
+      const engine = create([...rules, review]);
+      engine.evaluate(edit());
+      assert.equal(engine.evaluate(finish(2)).actions[0].action_type, 'refuse');
+      const second = engine.evaluate(finish(3));
+      assert.equal(second.actions[0]?.action_type, expected, rules.map((r) => r.id).join());
+      assert.deepEqual(second.remaining_gaps.map((gap) => gap.rule_id).sort(), rules.map((r) => r.id).sort());
+    }
+  });
+
   it('persists terminal review usage and computes cache share from all prompt tokens', () => {
     const recordSink = createMemoryRecordSink();
     const engine = create([review], { recordSink, silentObserverRules: [review] });

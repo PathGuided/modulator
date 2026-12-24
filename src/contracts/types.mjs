@@ -127,7 +127,7 @@
  * @property {RuleWhen} when
  * @property {RuleDo} do
  * @property {RuleExpect} [expect]
- * @property {{ refuse: string }} [if_ignored]
+ * @property {{ refuse: string, blocks_review?: boolean }} [if_ignored]
  * @property {{ per_session?: number, cooldown_turns?: number }} [limit]
  * @property {string[]} [tags]
  */
@@ -265,6 +265,8 @@
  * @property {number} seq
  * @property {RecordMode} mode
  * @property {EngineAction[]} actions
+ * @property {{ rule_id: string, obligation_id: string | null, reason: string, message: string, blocks_review: boolean }[]} [remaining_gaps] Finish checks still unresolved when no further refusal is allowed.
+ * @property {boolean} [review_undetermined] There are changes, but a review rule could not tell whether they need a review.
  * @property {InterventionRecord[]} records
  */
 

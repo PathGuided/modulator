@@ -800,6 +800,9 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 			}
 
 			const budgets = structuredClone(resolution.effectiveBudgets.effective);
+			// A configured limit of zero turns reviews off. Read it before subtracting used passes.
+			const allowReviewCalls = v2AllowReviewCalls &&
+				budgets.retries.max_review_passes_per_session > 0 && budgets.retries.max_review_depth > 0;
 			budgets.retries.max_review_passes_per_session = Math.max(
 				0, budgets.retries.max_review_passes_per_session - previousReviewPasses,
 			);
@@ -808,7 +811,7 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 				scratchDir,
 				registry: v2Registry,
 				mode: v2Mode,
-				allowReviewCalls: v2AllowReviewCalls,
+				allowReviewCalls,
 				reviewRunner,
 				budgets,
 				...(options.clock ? { clock: options.clock } : {}),
@@ -863,7 +866,7 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 					role: v2Role,
 					mode: v2Mode,
 					model: ctx.model,
-					allowReviewCalls: v2AllowReviewCalls,
+					allowReviewCalls,
 					review_depth: v2ReviewDepth,
 				},
 				ctx,
@@ -1256,6 +1259,7 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 							tests_run: params.tests_run ?? [],
 							notes: params.notes,
 							reviewResult: result.reviewResult ?? null,
+							reviewSkipReason: result.reviewSkipReason ?? null,
 						},
 						terminate: true,
 					};

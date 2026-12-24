@@ -50,6 +50,7 @@ export function createSessionState(sessionId) {
     turnCallIds: new Map(),
     openToolCalls: new Set(),
     editedPaths: new Set(),
+    hasUncommittedChanges: false,
     lastDiffSha256: null,
     lastHeadSha: null,
     lastChangedFiles: null,
@@ -224,12 +225,15 @@ export function updateSessionFromEvent(session, event, { chargeReviewsAndRetries
       if (event.path) {
         session.editedPaths.add(event.path);
       }
+      session.hasUncommittedChanges = true;
       session.lastDiffSha256 = null;
       session.lastChangedFiles = null;
     }
   }
 
   const git = event.observations?.git;
+  // Git also sees shell edits and can confirm when the workspace is clean again.
+  if (typeof git?.dirty === 'boolean') session.hasUncommittedChanges = git.dirty;
   if (git?.head_sha && git.head_sha !== session.lastHeadSha) {
     if (session.lastHeadSha) {
       session.lastDiffSha256 = null;

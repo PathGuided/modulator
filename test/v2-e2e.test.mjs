@@ -784,6 +784,9 @@ process.stdout.write(JSON.stringify(ev1) + '\\n' + JSON.stringify(ev2) + '\\n');
     const secondComplete = needsFixRun.toolResults[3];
     assert.equal(secondComplete.toolName, 'modulator_complete_build');
     assert.equal(secondComplete.isError, false);
+    assert.match(secondComplete.details.reviewSkipReason, /limit on automatic reviews/);
+    assert.equal(needsFixRun.uiNotices.filter(n => /did not get a self-review/.test(n.message)).length, 1,
+      'the user learns once that the repaired changes were not reviewed again');
 
     // Run 2: Fresh workspace where isolated review returns `pass` -> immediate acceptance on first completion!
     const wsPass = makeTempGitRepo();
@@ -821,6 +824,8 @@ process.stdout.write(JSON.stringify(ev1) + '\\n' + JSON.stringify(ev2) + '\\n');
       assert.equal(comp.isError, false, 'passing isolated review must accept build completion');
       assert.equal(comp.details.reviewResult.verdict, 'pass');
       assert.equal(passRun.toolResults[3].details.ok, true);
+      assert.equal(passRun.uiNotices.filter(n => /did not get a self-review/.test(n.message)).length, 1,
+        'a stack reload keeps the used review pass and still reports the skip');
       assert.equal(readFileSync(reviewLogPath, 'utf8').trim().split('\n').length, 2,
         'each of the two sessions can run one review, including after a stack reload');
       assert.equal(existsSync(join(wsPass.dir, 'REVIEW_WORKTREE_PROBE.tmp')), false);
@@ -830,6 +835,29 @@ process.stdout.write(JSON.stringify(ev1) + '\\n' + JSON.stringify(ev2) + '\\n');
   } finally {
     ws.cleanup();
   }
+});
+
+// node --test --test-name-pattern='review limit of zero' test/v2-e2e.test.mjs
+test('v2 E2E: a configured review limit of zero turns reviews off without a skip notice', async t => {
+  const ws = makeTempGitRepo({
+    '.modulator/config.json': JSON.stringify({
+      schema_version: 'pathguided-modulator-config/v2', budgets: { retries: { max_review_passes_per_session: 0 } },
+    }),
+  });
+  t.after(ws.cleanup);
+  const call = (name, input) => () => piAi.fauxAssistantMessage([piAi.fauxToolCall(name, input)], { stopReason: 'toolUse' });
+  const run = await runV2PiSession({
+    workspace: ws,
+    prompts: ['Update the README'],
+    responses: [
+      call('write', { path: 'README.md', content: 'Changed\n' }),
+      call('modulator_complete_build', { summary: 'Updated README', tests_run: [] }),
+    ],
+    env: { PI_MODULATOR_ROLE: 'build' },
+  });
+  assert.equal(run.toolResults[1].details.ok, true, run.toolResults[1].firstText);
+  assert.equal(run.toolResults[1].details.reviewSkipReason, null);
+  assert.deepEqual(run.uiNotices.filter(n => /self-review/.test(n.message)), []);
 });
 
 test('v2 CLI integration: explain, trust approve/check/list/revoke, replay, scorecard, records data-flow/export/prune', async () => {

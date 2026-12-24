@@ -751,7 +751,7 @@ const WHEN_ALLOWED = new Set([
 const MODEL_COND_ALLOWED = new Set(['include', 'exclude']);
 const CHANGE_OBJ_ALLOWED = new Set(['transform', 'params']);
 const EXPECT_ALLOWED = new Set(['detector', 'params', 'command', 'within_turns']);
-const IF_IGNORED_ALLOWED = new Set(['refuse']);
+const IF_IGNORED_ALLOWED = new Set(['refuse', 'blocks_review']);
 const LIMIT_ALLOWED = new Set(['per_session', 'cooldown_turns']);
 
 function validateModelCondition(cond, path, issues, ruleId) {
@@ -1191,6 +1191,9 @@ export function validateRule(rule, options = {}) {
         if (checkNonEmptyString(rule.if_ignored.refuse, 4000, `${ip}.refuse`, issues, ruleId)) {
           checkTemplateFacts(rule.if_ignored.refuse, `${ip}.refuse`, registry, issues, ruleId);
         }
+      }
+      if (Object.hasOwn(rule.if_ignored, 'blocks_review') && typeof rule.if_ignored.blocks_review !== 'boolean') {
+        addIssue(issues, CONTRACT_ERROR_CODES.INVALID_TYPE, `${ip}.blocks_review`, `${ip}.blocks_review: expected boolean`, ruleId);
       }
     }
   }
