@@ -730,11 +730,16 @@ function loadTsconfigChain(root, tsconfigPath, visited = new Set(), depth = 0) {
   };
 }
 
-function readNearestPackageJson(root, startDirAbs, timing, checkWorkspaces = false) {
+function readNearestPackageJson(root, startDirAbs, timing, installManager = null) {
   let nearest = null;
   let current = resolveInsideCheckout(root, startDirAbs).absPath ?? root;
   const rootReal = canonicalPath(root);
   while (true) {
+    // pnpm installs across projects listed outside the package manifest.
+    if (installManager === 'pnpm' && existsSync(join(current, 'pnpm-workspace.yaml'))) {
+      timing.exempt = true;
+      return nearest;
+    }
     const pkgPath = join(current, 'package.json');
     const file = readSmallFileInsideCheckout(rootReal, pkgPath);
     if (file) {
@@ -742,7 +747,7 @@ function readNearestPackageJson(root, startDirAbs, timing, checkWorkspaces = fal
         const parsed = JSON.parse(file.text);
         if (parsed && typeof parsed === 'object') {
           nearest ??= { ...file, parsed };
-          if (!checkWorkspaces) return nearest;
+          if (!installManager) return nearest;
           // An install from a workspace can also run the root package's hooks.
           if (parsed.workspaces) {
             timing.exempt = true;
@@ -1070,6 +1075,11 @@ function isWrappedTestRunner(segments) {
     segments[0].tokens.some((t) => t === '--test' || DIRECT_TEST_RUNNERS.has(basename(t)));
 }
 
+// Recognize Windows launchers for timing without changing check evidence.
+function timingCommandName(token) {
+  return basename(token).toLowerCase().replace(/\.(?:cmd|bat|exe|ps1)$/, '');
+}
+
 function classifyDirectCommandTokens(tokens, segCwd, repoRoot, rawText, depth = 0, timing) {
   if (timing && tokens.some(token => /^npm_config_workspaces?=./i.test(token))) {
     timing.workspaceSelected = true;
@@ -1089,7 +1099,7 @@ function classifyDirectCommandTokens(tokens, segCwd, repoRoot, rawText, depth = 
   let rest = invocation;
 
   const head = rest[0];
-  const headBase = basename(head).toLowerCase();
+  const headBase = timing ? timingCommandName(head) : basename(head).toLowerCase();
   if (timing && headBase === 'corepack') {
     const manager = /^(npm|pnpm|yarn)(?:@.+)?$/.exec(rest[1])?.[1];
     if (manager) {
@@ -1137,7 +1147,7 @@ function classifyDirectCommandTokens(tokens, segCwd, repoRoot, rawText, depth = 
       // A test name such as "timeout" is data, even after a package separator.
       if (TEST_SELECTORS.has(invocation[i - 1]) &&
           (PACKAGE_RUNNERS.has(headBase) || DIRECT_TEST_RUNNERS.has(headBase) || headBase === 'node')) continue;
-      const bin = basename(invocation[i]);
+      const bin = timingCommandName(invocation[i]);
       if (/^g?timeout$/.test(bin) && invocation[i + 1]) {
         // A positive duration is recognizable even behind a custom launcher.
         const nested = unwrapCommand(invocation.slice(i));
@@ -1333,8 +1343,8 @@ function classifyDirectCommandTokens(tokens, segCwd, repoRoot, rawText, depth = 
 
     // Inspect package.json scripts when inside a checkout to verify real compiler invocation.
     if (repoRoot && effectiveSegCwd && depth < MAX_SCRIPT_RESOLVE_DEPTH) {
-      const install = hooks === INSTALL_HOOKS || hooks === INSTALL_TEST_HOOKS;
-      const pkg = readNearestPackageJson(repoRoot, effectiveSegCwd, timing, install);
+      const installManager = hooks === INSTALL_HOOKS || hooks === INSTALL_TEST_HOOKS ? headBase : null;
+      const pkg = readNearestPackageJson(repoRoot, effectiveSegCwd, timing, installManager);
       if (hooks) {
         for (const name of hooks) {
           const body = pkg?.parsed?.scripts?.[name];
@@ -1630,7 +1640,7 @@ function missingTimeLimit(command, cwd) {
       // parser cannot isolate them, keep potential hazards visible.
       const source = shellSyntax(command, true);
       if (RE_BACKGROUND_JOB.test(source) || /(?<![\w-])g?timeout\s/.test(source)) return null;
-      if (/\b(?:npm|npx|pnpm|yarn|bun(?!\s+(?:-|<))|(?:ba|da|z|k)?sh)\s/.test(source)) return null;
+      if (/\b(?:npm|npx|pnpm|yarn|bun(?!\s+(?:-|<))|(?:ba|da|z|k)?sh)(?:\.(?:cmd|bat|exe|ps1))?\s/i.test(source)) return null;
     }
   }
   return analysis?.isTestRun || RE_INLINE_SCRIPT.test(shell) || RE_PIPED_SCRIPT.test(shell) ? 'check' : 'other';

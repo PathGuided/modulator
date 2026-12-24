@@ -499,6 +499,12 @@ test('an uncertain package location or unreadable manifest cannot authorize a ti
   assert.equal(timed('cd app && npm run deploy'), true);
   assert.equal(timed('cd app || npm run deploy'), false);
   assert.equal(timed('cd app && npm install'), true);
+  assert.equal(timed('pnpm install'), true);
+  writeFileSync(join(dir, 'package.json'), JSON.stringify({ scripts: { postinstall: 'prisma migrate deploy' } }));
+  writeFileSync(join(cwd, 'pnpm-workspace.yaml'), 'packages: [app]\n');
+  assert.equal(timed('pnpm install'), false);
+  assert.equal(timed('corepack pnpm i'), false);
+  assert.equal(timed('npm install'), true);
   writeFileSync(join(cwd, 'package.json'), JSON.stringify({
     workspaces: ['app'], scripts: { postinstall: 'prisma migrate deploy', deploy: 'node deploy.mjs' },
   }));
@@ -578,7 +584,7 @@ test('a test run stopped at its time limit is neither a pass nor a regression', 
 
 // Runs Pi's own `powershell` tool with the shell process replaced, so results have Pi's real shape.
 async function powerShellFor(t) {
-  const cwd = repo(t, { test: 'node --test' });
+  const cwd = repo(t, { test: 'node --test', deploy: 'prisma migrate deploy', slow: 'timeout 3600 make' });
   const { piAgent } = await loadHostPi();
   const { engine, controller } = controllerFor(cwd);
   let call = 0;
@@ -650,6 +656,10 @@ test('shell rules apply to commands run through the powershell tool', async (t) 
   assert.equal(await timeoutFor('npm test'), 600);
   assert.equal(await timeoutFor('npm test', 1200), 1200);
   assert.equal(await timeoutFor('npm run build'), 1800);
+  assert.equal(await timeoutFor('npm.cmd run build'), 1800);
+  assert.equal(await timeoutFor('npm.cmd test'), 600);
+  assert.equal(await timeoutFor('npm.cmd run deploy'), undefined);
+  assert.equal(await timeoutFor('npm.cmd run slow'), undefined);
   for (const command of [
     String.raw`npx prisma migrate deploy; npm test`, 'npm test; Start-Process node server.js',
     'Start-Job { npm start }; npm test', 'npm test &',
