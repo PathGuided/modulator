@@ -299,3 +299,26 @@ test('Git differences count as patch reads while genuine errors do not', t => {
   assert.equal(review('git diff --exit-code', 128), false);
   assert.equal(review('git diff --quiet', 1), false);
 });
+
+// node --test --test-name-pattern='harness dispatch' test/session-habits.test.mjs
+test('harness dispatch excludes unsupported shell calls and a reply cancelled before execution', t => {
+  const call = (name, args) => ({ type: 'message_end', message: { role: 'assistant', stopReason: 'toolUse',
+    content: [{ type: 'toolCall', id: name, name, arguments: args }] } });
+  const session = load(t, [
+    { type: 'harness_start' },
+    call('shell', { command: 'npm test' }),
+    { type: 'turn_end', toolResults: [{ role: 'toolResult', toolCallId: 'shell', isError: true }] },
+    call('edit', { path: 'a' }),
+    { type: 'agent_settled', aborted: true },
+    { type: 'harness_end', result: { outcome: 'cancelled' } },
+  ]);
+  assert.deepEqual(session.turns.map(t => t.actions), [[], []]);
+  assert.deepEqual(kinds(toolActions('inspect', { command: 'npm test' })), ['other']);
+});
+
+// node --test --test-name-pattern='tee file' test/session-habits.test.mjs
+test('tee file arguments count as writes while discarded output stays read-only', () => {
+  assert.deepEqual(kinds(shellActions('cat template | tee generated')), ['lookup', 'script_edit']);
+  assert.deepEqual(kinds(shellActions("tee -a 'new file' <<EOF\ntext\nEOF")), ['script_edit']);
+  assert.deepEqual(kinds(shellActions('tee /dev/null')), ['shell']);
+});

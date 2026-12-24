@@ -4,6 +4,7 @@
 // that runs three look-ups counts as three actions. Nothing leaves this machine.
 import { readFileSync, statSync } from 'node:fs';
 import { isGitDiffCommand } from '../adapters/pi/observations.mjs';
+import { commandAndArgs, tokenizeShell } from '../habit-guards.mjs';
 import { timingCommands } from '../shell-command.mjs';
 
 const CHECK = /^(?:(?:npx|(?:npm|pnpm|yarn)\s+exec|bunx)\s+(?:--\s+)?)?(node\s+(--[\w=-]+\s+)*--test|(npm|pnpm|yarn|bun)\s+(run\s+)?(test|check|lint|typecheck|build)|vitest|jest|playwright\s+test|mix\s+(test|compile|credo|format)|cargo\s+(test|check|clippy|build)|go\s+(test|vet|build)|pytest|tsc|eslint|ruff|mypy|make\s+(test|check))(?=\s|$)/;
@@ -50,8 +51,11 @@ export function shellActions(command, ok = null) {
     const bare = line.replace(QUOTED_TEXT, q => 'Q'.repeat(q.length)).replace(/(?:^|\s)#.*$/, '');
     const text = bare.replace(/^(?:(?:if|then|elif|else|do|while)\s+)+/, '').replace(/^(\w+=\S+\s+)+/, '').replace(/^(timeout\s+\S+|time|sudo|command)\s+/, '');
     const redirect = outputRedirect(line, bare);
-    if (/^(cat|tee|echo|printf)\b/.test(text) && redirect.file) {
-      actions.push({ kind: 'script_edit', path: redirect.file, command: part, ok: result });
+    const teeTarget = /^tee(?:\s|$)/.test(text)
+      ? commandAndArgs(tokenizeShell(part))?.args.find(arg => !arg.startsWith('-') && arg !== '/dev/null' && !arg.startsWith('$'))
+      : null;
+    if (teeTarget || (/^(cat|tee|echo|printf)\b/.test(text) && redirect.file)) {
+      actions.push({ kind: 'script_edit', path: teeTarget || redirect.file, command: part, ok: result });
       continue;
     }
     if (!text || SKIP.test(text)) continue;
@@ -76,7 +80,7 @@ export function toolActions(name, args = {}, ok = null) {
   args = objectArgs(args);
   const path = args.path ?? args.file_path ?? args.AbsolutePath ?? args.TargetFile ?? args.notebook_path ?? null;
   const command = args.command ?? args.cmd ?? args.CommandLine;
-  if (typeof command === 'string') {
+  if (typeof command === 'string' && ['bash', 'exec_command', 'run_command', 'shell', 'shell_command'].includes(tool)) {
     // Antigravity saves the command as a JSON string inside the arguments.
     let text = command;
     if (/^"[\s\S]*"$/.test(command)) { try { text = JSON.parse(command); } catch { text = command.slice(1, -1); } }
@@ -248,6 +252,12 @@ const IMPORTERS = {
     const turns = [];
     let model = null, pending = null;
     for (const row of rows) {
+      if (harness && pending && row.type === 'agent_settled' && row.aborted === true) {
+        // The harness can stop after logging the reply but before starting its calls.
+        pending.calls = pending.calls.slice(0, pending.results.length);
+        pending = null;
+        continue;
+      }
       if (row.type === 'turn_end' && pending && Array.isArray(row.toolResults)) {
         // A cancellation can end the turn after executing only a prefix.
         pending.calls = pending.calls.slice(0, row.toolResults.length);
@@ -279,6 +289,7 @@ function piActions({ calls, results }, harness) {
     if (candidates.length === 1) matched.set(candidates[0], result);
   }
   return calls.flatMap(call => {
+    if (harness && !['bash', 'read', 'edit', 'write'].includes(call.name)) return [];
     const result = matched.get(call);
     const code = result?.details?.exitCode;
     // The harness supplies an exit code for executed Bash commands, including failures.
