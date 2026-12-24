@@ -51,8 +51,8 @@ const UNSUPPORTED_DSH_CAPABILITIES = Object.freeze([
  * Bundled universal rule IDs that require capabilities absent on `dsh` headless
  * (`fresh-self-review` requires `isolated_review`, the three time-limit rules
  * require `change_input`).
- * Operators pass this explicitly via `DSH_MODULATOR_DISABLE_RULES` or `.modulator/config.json` rather than bypassing
- * Guarantee 2 fail-closed validation.
+ * The plugin leaves these rules of the shipped pack out itself. Disable them explicitly only when loading
+ * the pack from another folder.
  */
 export const DSH_COMPATIBLE_DISABLED_RULES = Object.freeze([
   'fresh-self-review',

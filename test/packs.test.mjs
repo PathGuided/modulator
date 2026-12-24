@@ -740,6 +740,27 @@ describe('Layer resolution, collision rejection, safety ceilings, model matching
     assert.ok(result.issues.some((issue) => issue.code === CONTRACT_ERROR_CODES.UNSUPPORTED_CAPABILITY));
   });
 
+  // node --test --test-name-pattern='only the shipped universal pack' test/packs.test.mjs
+  it('leaves out unsupported rules only for the shipped universal pack', () => {
+    const real = createDefaultRegistry();
+    const capabilities = createStubAdapterCapabilities({ capabilities: { isolated_review: false } });
+    const resolve = (packs, options) => resolvePacks(packs, { registry: real, capabilities, ...options });
+    const shipped = loadBundledPacks({ registry: real }).packs;
+
+    const result = resolve(shipped);
+    assert.equal(result.ok, true, result.errors.join('; '));
+    assert.deepEqual(result.unsupportedRules, ['fresh-self-review']);
+    assert.deepEqual(resolve(shipped, { disabledRules: ['fresh-self-review'] }).unsupportedRules, []);
+
+    // The same rules in a folder the user chose are the user's own.
+    const packsDir = join(makeTempDir(), 'packs');
+    writeJson(join(packsDir, 'universal', 'pack.json'), shipped[0].pack);
+    const custom = resolve(loadBundledPacks({ packsDir, registry: real }).packs);
+    assert.equal(custom.ok, false);
+    assert.deepEqual(custom.issues.map((issue) => [issue.code, issue.rule_id]),
+      [[CONTRACT_ERROR_CODES.UNSUPPORTED_CAPABILITY, 'fresh-self-review']]);
+  });
+
   it('fails closed on unsupported adapter capabilities without downgrading refusals', () => {
     const universal = loadFixture('pack.universal.valid.json');
     const rejected = resolvePacks([universal], { registry, capabilities: limitedCaps });

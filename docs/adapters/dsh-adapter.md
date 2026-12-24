@@ -16,15 +16,14 @@ The DeepSeek Harness adapter ([`src/adapters/dsh/`](../../src/adapters/dsh/index
 | `isolated_review` | `false` | Unverified snapshot isolation, child cancellation, and parent usage accounting |
 | `cancel_observation` | `false` | Standalone plugin receives identical `aborted/disposed` events for `SIGINT` (`exit 130`) and `SIGTERM` (`exit 0`) |
 
-Activation fails closed if any enabled rule requires an unsupported capability:
+The bundled [universal pack](../../packs/universal/pack.json) activates without `fresh-self-review`, which requires `isolated_review`. Activation fails closed if a rule you asked for requires an unsupported capability:
 
-- The bundled [universal pack](../../packs/universal/pack.json) fails activation by default because `fresh-self-review` requires `isolated_review`.
-- Any pack containing a `change_input` rule (such as one using `widen_small_read`) fails activation. The exceptions are the bundled `limit-root-search-time`, `limit-test-time` and `limit-command-time`, including team overrides of them: the plugin turns them off, because `dsh` already limits foreground `bash` commands to 120 seconds by default.
+- Any other pack containing a `change_input` rule (such as one using `widen_small_read`) fails activation. The exceptions are the bundled `limit-root-search-time`, `limit-test-time` and `limit-command-time`, including team overrides of them: the plugin turns them off, because `dsh` already limits foreground `bash` commands to 120 seconds by default.
 - Because Cordis catches synchronous throws inside `apply()` and continues booting, [`src/adapters/dsh/plugin.mjs`](../../src/adapters/dsh/plugin.mjs) writes the rejection to `stderr` and installs fail-closed barriers on `agent/created`, `agent/pre-step`, and `ctx.tools.guard()` so the session halts before any model request is sent.
 
 ## Compatible subset and configuration
 
-Disable `fresh-self-review` explicitly rather than downgrading enforcement. 17 of the 22 bundled universal rules—and stack packs such as `typescript-node` and `elixir`—then activate cleanly on `dsh` headless. `inspect-diff`, which makes the model read its diff before it finishes, is off by default. Without isolated review, no other rule checks that the diff was read. If you want that check, [turn it on](../../packs/universal/README.md#turn-on-inspect-diff).
+17 of the 22 bundled universal rules, and stack packs such as `typescript-node` and `elixir`, activate on `dsh` headless. The plugin [turns `fresh-self-review` off and names it](./README.md#bundled-rules-the-host-cannot-run) when it starts, so no automatic review runs after a build. `inspect-diff`, which makes the model read its diff before it finishes, is off by default. Without isolated review, no other rule checks that the diff was read. If you want that check, [turn it on](../../packs/universal/README.md#turn-on-inspect-diff).
 
 ### Patch overlay for `dsh --patch`
 
@@ -42,7 +41,6 @@ Run `dsh` in headless mode with the overlay and environment configuration (eithe
 MODULATOR_ROLE=build \
 MODULATOR_MODE=active \
 MODULATOR_STACK=typescript-node \
-MODULATOR_DISABLE_RULES=fresh-self-review \
 dsh --profile headless --patch ./modulator-patch.yml "Implement and verify the change"
 ```
 
@@ -55,16 +53,16 @@ Options can be set under `config:` on the inserted Cordis plugin entry, through 
 | `DSH_MODULATOR_ROLE` / `MODULATOR_ROLE` | `role` | `chat` (default), `build`, `review` | Controls role-gated rules. In `chat`, ordinary replies settle without running `build` or `review` finish gates unless an obligation is open. |
 | `DSH_MODULATOR_MODE` / `MODULATOR_MODE` | `mode` | `active` (default), `silent`, `off` | `silent` records opportunities locally (`delivery.status = "proposed"`, `injected_bytes = 0`) without registering system prompt sections, modifying outputs, denying calls, or steering finishes. `off` registers no hooks. |
 | `DSH_MODULATOR_STACK` / `MODULATOR_STACK` | `stacks` | Comma-separated stack names (e.g. `typescript-node,elixir`), or `none`. Default: [detected](../cli-and-configuration.md#automatic-stack-packs) | Loads bundled stack packs from `packs/stack/<name>/`. |
-| `DSH_MODULATOR_DISABLE_RULES` / `MODULATOR_DISABLE_RULES` | `disabled_rules` | Comma-separated rule IDs (e.g. `fresh-self-review`) | Explicitly disables named rules. Programmatic callers can import `DSH_COMPATIBLE_DISABLED_RULES`. |
+| `DSH_MODULATOR_DISABLE_RULES` / `MODULATOR_DISABLE_RULES` | `disabled_rules` | Comma-separated rule IDs (e.g. `batch-calls`) | Explicitly disables named rules. |
 | `DSH_MODULATOR_STATE_DIR` / `MODULATOR_STATE_DIR` | `state_dir` | Default: `$XDG_STATE_HOME/modulator` or `$HOME/.local/state/modulator` *(reuses existing `pi-modulator`)* | Out-of-repo directory for `trust-store.json`, local JSONL `records/`, and offloaded `scratch/` artifacts. Activation fails closed if the scratch path resolves inside the repository checkout. |
 
-Alternatively, a repository can disable `fresh-self-review` in `.modulator/config.json`:
+A repository can set the same options in `.modulator/config.json`:
 
 ```json
 {
   "schema_version": "pathguided-modulator-config/v2",
   "stacks": ["typescript-node"],
-  "disabled_rules": ["fresh-self-review"]
+  "disabled_rules": ["batch-calls"]
 }
 ```
 
