@@ -463,6 +463,84 @@ test('a renamed test holds the finish only up to the retry limit', async (t) => 
   assert.equal((await finish()).accepted, true);
 });
 
+// node --test --test-name-pattern='two commands' test/test-runs.test.mjs
+test('regressions in two commands each hold the finish until that command recovers', () => {
+  const registry = createDefaultRegistry();
+  const packs = loadBundledPacks({ registry }).packs.map(({ pack }) => pack);
+  const capabilities = createPiAdapter({ registry, reviewRunner: async () => ({}) }).getCapabilities();
+  const git = { diff_sha256: `sha256:${'a'.repeat(64)}` };
+  for (const [first, last] of [['unit', 'api'], ['api', 'unit']]) {
+    const engine = createEngine({ packs, registry, capabilities, mode: 'active' });
+    let turn = 0;
+    const emit = (fields) => engine.evaluate({
+      schema_version: SCHEMA_VERSIONS.EVENT, session_id: 's', phase: 'build', role: 'build', turn: ++turn, seq: turn, ...fields,
+    });
+    const check = (name, exitCode) => {
+      const command = `node --test ${name}.test.js`;
+      const outputText = `${exitCode ? '✖' : '✔'} ${name} login (1ms)`;
+      emit({
+        type: 'tool_result', tool: 'bash', call_id: `c${turn}`, command, is_error: exitCode > 0, exit_code: exitCode,
+        observations: { git, test_runs: [
+          extractTestRunObservation({ command, outputText, exitCode, isError: exitCode > 0, revisionSha256: git.diff_sha256 }),
+        ] },
+      });
+    };
+    const finish = () => {
+      const decision = emit({ type: 'finish', finish_status: 'attempt', finish_kind: 'completion_tool', observations: { git } });
+      const refusal = decision.actions.find(({ action_type }) => action_type === 'refuse');
+      return { decision, refusal, named: ['unit', 'api'].filter((name) => refusal?.message.includes(`node --test ${name}.test.js`)) };
+    };
+    for (const name of ['unit', 'api']) for (const exitCode of [0, 1, 1]) check(name, exitCode);
+
+    const both = finish();
+    assert.deepEqual(both.named, ['unit', 'api']);
+    assert.match(both.refusal.message, /unit login[^]*api login/);
+    assert.equal(both.refusal.combined_rule_ids, undefined);
+    // The second regression does not allow another refusal of the same state.
+    const again = finish();
+    assert.equal(again.refusal, undefined);
+    assert.equal(again.decision.remaining_gaps.filter(({ rule_id }) => rule_id === 'green-checkpoint').length, 2);
+
+    check(first, 0);
+    assert.deepEqual(finish().named, [last]);
+    check(last, 0);
+    const closed = engine.getRecords().filter(({ opportunity }) =>
+      opportunity.rule_id === 'green-checkpoint' && opportunity.event_type === 'tool_result');
+    assert.deepEqual(closed.map(({ response }) => response.status), ['within_window', 'within_window']);
+  }
+});
+
+// node --test --test-name-pattern='batched checks' test/test-runs.test.mjs
+test('batched checks without an outer command recover independently', () => {
+  const registry = createDefaultRegistry();
+  const packs = loadBundledPacks({ registry }).packs.map(({ pack }) => pack);
+  const capabilities = createPiAdapter({ registry, reviewRunner: async () => ({}) }).getCapabilities();
+  const engine = createEngine({ packs, registry, capabilities, mode: 'active' });
+  const git = { diff_sha256: `sha256:${'a'.repeat(64)}` };
+  let seq = 0;
+  const emit = (fields) => engine.evaluate({
+    schema_version: SCHEMA_VERSIONS.EVENT, session_id: 's', phase: 'build', role: 'build', turn: ++seq, seq, ...fields,
+  });
+  const checks = (passed, ...commands) => emit({
+    type: 'tool_result', tool: 'bash', call_id: `c${seq}`, is_error: !passed,
+    observations: { git, test_runs: commands.map(command => ({ command, passed, revision_sha256: git.diff_sha256 })) },
+  });
+  const finish = () => emit({
+    type: 'finish', finish_status: 'attempt', finish_kind: 'completion_tool', observations: { git },
+  }).actions.find(action => action.action_type === 'refuse');
+
+  for (const passed of [true, false, false]) checks(passed, 'node --test api', 'node --test unit');
+  const open = engine.getOpenObligations('s').filter(o => o.rule_id === 'green-checkpoint');
+  assert.equal(new Set(open.map(o => o.obligation_id)).size, 2);
+  checks(true, 'node --test api');
+  const refusal = finish();
+  assert.match(refusal.message, /node --test unit/);
+  assert.doesNotMatch(refusal.message, /node --test api/);
+  checks(true, 'timeout 60 node --test unit');
+  assert.equal(finish(), undefined);
+  assert.equal(engine.getOpenObligations('s').some(o => o.rule_id === 'green-checkpoint'), false);
+});
+
 // node --test --test-name-pattern='every adapter marks' test/test-runs.test.mjs
 test('every adapter marks a passing run whose output was cut', (t) => {
   const cwd = repo(t, { test: 'node --test' });
