@@ -3,7 +3,7 @@
 
 import { posix } from 'node:path';
 import { globMatch } from '../contracts/patterns.mjs';
-import { isCurrentDirectoryTool, npmScriptArgs, npxCommandIndex, parseShellCommand, pnpmLocalOptionWidth } from '../shell-command.mjs';
+import { isCurrentDirectoryTool, npxCommandIndex, parseNpmArgs, parseShellCommand, pnpmLocalOptionWidth } from '../shell-command.mjs';
 
 export const LOOKUP_TOOLS = new Set(['read', 'grep', 'find', 'ls']);
 export const EDIT_TOOLS = new Set(['edit', 'write']);
@@ -85,7 +85,7 @@ export function isCompilerCommand(command) {
     if (i < 0) return false;
     const tool = posix.basename(tokens[i++]);
     if (tool === 'npm') {
-      const [sub, bin] = npmScriptArgs(tokens.slice(i), { includeSubcommand: true }) ?? [];
+      const [sub, bin] = parseNpmArgs(tokens.slice(i), { includeSubcommand: true })?.forwarded ?? [];
       return (sub === 'exec' || sub === 'x') && /^(?:vue-)?tsc$/.test(bin);
     }
     if (tool !== 'pnpm') return false;

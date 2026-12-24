@@ -22,8 +22,8 @@ import {
 } from '../../detectors/helpers.mjs';
 import { commandAndArgs, splitCommands, tokenizeShell } from '../../habit-guards.mjs';
 import {
-  filtersKeepEnd, hasExUnitFailures, normalizeToolNames, npmOptionWidth, npmPrefixOption, npmScriptArgs,
-  npxCommandIndex, parseShellCommand, pnpmLocalOptionWidth, readTestSummary,
+  filtersKeepEnd, hasExUnitFailures, normalizeToolNames, npmOptionWidth, npmPrefixOption,
+  npxCommandIndex, parseNpmArgs, parseShellCommand, pnpmLocalOptionWidth, readTestSummary,
   testCaseName, unwrapCommand, withoutToolExtension,
 } from '../../shell-command.mjs';
 
@@ -1251,7 +1251,8 @@ function classifyDirectCommandTokens(tokens, segCwd, repoRoot, rawText, depth = 
     // replace the command entirely, including when selected by env.exe.
     // npm accepts unique abbreviations of usage starting at -usa.
     const uncertainNpm = (headBase === 'npm' || headBase === 'npx') && (
-      tokens.slice(0, idx).some(arg => /^npm_config_(?:usage=(?!false$)|script[-_]shell=).+/i.test(arg)) ||
+      tokens.slice(0, idx).some(arg => /^npm_config_script[-_]shell=.+/i.test(arg) ||
+        (/^npm_config_usage=.+/i.test(arg) && arg.slice(arg.indexOf('=') + 1) !== 'false')) ||
       rest.slice(1, npmArgs).some(arg => /^-+(?:usa(?:ge?)?|versions|[vhH?]|help|script-shell|shell)(?:=|$)/.test(arg))
     );
     // npm splits attached values before parsing options. A value such as
@@ -1394,11 +1395,13 @@ function classifyDirectCommandTokens(tokens, segCwd, repoRoot, rawText, depth = 
     if (trustLocalScript && headBase !== 'bun' && (sub === 'exec' || (headBase === 'npm' && sub === 'x'))) {
       let execArgs = rest.slice(subIdx + 1);
       let execCwd = effectiveSegCwd;
+      let workspacesDisabled = false;
       if (headBase === 'npm') {
         // Parse the original argv, including the subcommand. A prefix directory
         // may itself be named exec, and timing normalization removes `--`.
-        const parsed = npmScriptArgs(invocation.slice(1), { includeSubcommand: true });
-        execArgs = parsed?.[0] === sub ? parsed.slice(1) : [];
+        const parsed = parseNpmArgs(invocation.slice(1), { includeSubcommand: true });
+        execArgs = parsed?.forwarded[0] === sub ? parsed.forwarded.slice(1) : [];
+        workspacesDisabled = parsed?.workspacesDisabled;
         execCwd = segCwd;
       }
       // npm can replace a package spec such as @scope/tsc with its manifest's binary.
@@ -1410,7 +1413,8 @@ function classifyDirectCommandTokens(tokens, segCwd, repoRoot, rawText, depth = 
           for (const dir of new Set([segCwd, effectiveSegCwd])) {
             const scan = { workspaceManifests: [] };
             const pkg = readNearestPackageJson(repoRoot, dir, scan, 'npm');
-            if (scan.exempt || (scan.workspaceManifests.length && (!pkg?.parsed || dirname(pkg.absPath) !== dir))) {
+            if (scan.exempt || (!workspacesDisabled && scan.workspaceManifests.length &&
+                (!pkg?.parsed || dirname(pkg.absPath) !== dir))) {
               return { kind: 'other', raw: rawText };
             }
             if (dir === effectiveSegCwd &&
@@ -1475,9 +1479,9 @@ function classifyDirectCommandTokens(tokens, segCwd, repoRoot, rawText, depth = 
     // A flag or shell expansion in the script position makes the target ambiguous.
     if (timing && scriptName && (scriptName.startsWith('-') || RE_DYNAMIC_TARGET.test(scriptName))) timing.exempt = true;
     if (hooks && (!repoRoot || !effectiveSegCwd)) timing.exempt = true;
-    const cleanExtra = headBase === 'npm' ? npmScriptArgs(extraArgs) : extraArgs.filter(a => a !== '--');
+    const cleanExtra = headBase === 'npm' ? parseNpmArgs(extraArgs)?.forwarded : extraArgs.filter(a => a !== '--');
 
-    if (cleanExtra === null) {
+    if (!cleanExtra) {
       if (timing) timing.exempt = true;
       return { kind: 'other', raw: rawText };
     }

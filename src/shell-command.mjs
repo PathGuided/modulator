@@ -466,8 +466,9 @@ export function npmPrefixOption(flag, next) {
 
 // Before --, npm consumes its own options. If the arity is unclear, a later
 // path cannot safely be assigned to the compiler.
-export function npmScriptArgs(args, { includeSubcommand = false } = {}) {
+export function parseNpmArgs(args, { includeSubcommand = false } = {}) {
   const forwarded = [];
+  let workspacesDisabled = false;
   for (let i = 0; i < args.length; i++) {
     const arg = args[i];
     if (includeSubcommand && !forwarded.length) {
@@ -478,16 +479,18 @@ export function npmScriptArgs(args, { includeSubcommand = false } = {}) {
         continue;
       }
     }
-    if (arg === '--') return forwarded.concat(args.slice(i + 1));
+    if (arg === '--') return { forwarded: forwarded.concat(args.slice(i + 1)), workspacesDisabled };
     if (!arg.startsWith('-')) {
       forwarded.push(arg);
       continue;
     }
     const width = npmOptionWidth(arg, args[i + 1]);
     if (!width || (width === 2 && /^-{2,}$/.test(args[i + 1]))) return null;
+    // Only the disabled forms of these selectors have a known option width.
+    if (/^(?:--(?:no-)?workspaces|-ws)(?:=|$)/.test(arg)) workspacesDisabled = true;
     i += width - 1;
   }
-  return forwarded;
+  return { forwarded, workspacesDisabled };
 }
 
 // pnpm options that leave the package selection unchanged.
