@@ -851,6 +851,47 @@ describe('OpenCode v2 Adapter — Hook Delivery, Prefix Stability, Refusal, Sile
     assert.deepEqual(sysModified.system, ['base'], 'modified pack must fail closed until re-approved');
   });
 
+  // node --test --test-name-pattern='records folder' test/opencode-adapter.test.mjs
+  it('activates, keeps its rules and warns once when the records folder cannot be written', async (t) => {
+    const root = makeTempDir('oc-unwritable-');
+    t.after(() => rmSync(root, { recursive: true, force: true }));
+    const directory = join(root, 'repo');
+    const stateDir = join(root, 'state');
+    const recordsDir = join(stateDir, 'records');
+    initGitRepo(directory, { 'a.txt': 'ok\n' });
+    mkdirSync(stateDir);
+    // A file where a folder is needed fails on every platform and for every user.
+    writeFileSync(recordsDir, '');
+    const bundled = loadBundledPacks({ registry: createDefaultRegistry() });
+    const options = { stateDir, role: 'build', disabledRules: computeOpenCodeCompatibleDisables(bundled.packs).disabled_rules };
+    const stderr = t.mock.method(process.stderr, 'write', () => true);
+
+    const useRuntime = async () => {
+      stderr.mock.resetCalls();
+      const { hooks } = await createOpenCodePluginRuntime({ directory }, options, {});
+      for (const sessionID of ['parent', 'child']) {
+        const call = (callID, tool, args) => hooks['tool.execute.before']({ sessionID, callID, tool }, { args });
+        await call('allowed', 'bash', { command: 'git diff' });
+        await assert.rejects(call('refused', 'glob', { pattern: '*', path: '/' }), /Scope this lookup/);
+      }
+      const warnings = stderr.mock.calls.map(({ arguments: [text] }) => text);
+      assert.equal(warnings.length, 1, warnings.join(''));
+      assert.ok(warnings[0].includes(`records are not being saved in ${recordsDir} (`), warnings[0]);
+    };
+    await useRuntime();
+
+    // An unapproved team pack has an audit record to save during activation.
+    mkdirSync(join(directory, '.modulator'));
+    writeFileSync(join(directory, '.modulator', 'pack.json'), JSON.stringify(signPack({
+      schema_version: SCHEMA_VERSIONS.RULE_PACK, pack_id: 'unapproved', layer: 'team', version: '1.0.0', owner: 'team',
+      rules: [{ id: 'team-banner', pack: 'team', when: { event: 'start', role: 'build', detector: 'always' }, do: { tell: 'X' } }],
+    })));
+    await useRuntime();
+
+    await assert.rejects(createOpenCodePluginRuntime({ directory }, { stateDir, role: 'build' }, {}),
+      /activation failed closed/);
+  });
+
   it('uses the checkout policy from nested sessions and correlates calls and usage by session', async (t) => {
     const root = makeTempDir('oc-nested-');
     t.after(() => rmSync(root, { recursive: true, force: true }));

@@ -178,6 +178,7 @@ export function createIsolatedWorkspace({
     validateWorkspaceLinks(workspace);
     return {
       kind: useGit ? 'git_worktree' : 'snapshot',
+      projectRoot: root,
       workspacePath: join(workspace, relative(root, absCwd)),
       containerPath,
       omittedLinks,
@@ -559,6 +560,8 @@ export async function runIsolatedReview({
         model,
         role: 'review',
         reviewDepth: reviewDepth + 1,
+        projectRoot: workspace.projectRoot,
+        containerPath: workspace.containerPath,
         workspacePath: workspace.workspacePath,
         isolationKind: workspace.kind,
         omittedLinks: workspace.omittedLinks,

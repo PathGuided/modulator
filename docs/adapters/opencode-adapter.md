@@ -91,6 +91,7 @@ Repository packs in `.modulator/pack.json` and `.modulator/rules.json` are check
 - Unapproved, revoked, or modified repository packs are skipped fail-closed and recorded in local JSONL storage with `decision.suppression_reason = "unapproved_pack"`.
 - Packs cannot expand tool permissions, authorize spending, or override reserved adapter safety/ceiling rule IDs.
 - Intervention records stay local in `OPENCODE_MODULATOR_STATE_DIR/records/` by default; messages, file excerpts, and refusal reasons delivered in `active` mode reach the configured model provider.
+- If a record cannot be saved, the plugin writes one warning to `stderr` and the rules keep running without saving more records. Activation still fails closed if the records folder is inside the checkout or if the plugin cannot check where the folder leads.
 
 When launched in a Git subdirectory, the plugin discovers packs and checks the state directory against the checkout root. Relative tool paths still use the session working directory. Historical errors are eligible for new observations only when the controller tracked the original call.
 
