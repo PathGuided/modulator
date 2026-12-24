@@ -13,7 +13,7 @@ import { createDefaultRegistry } from '../src/detectors/index.mjs';
 import { loadBundledPacks } from '../src/packs/index.mjs';
 
 /** A repository whose `main` has a commit, `before.txt`, that predates the build. */
-async function startBuild(t, { role = 'build', model = 'mock/workhorse', allowReviewCalls = true, verdict = 'pass' } = {}) {
+async function startBuild(t, { role = 'build', model = 'mock/workhorse', allowReviewCalls = true, verdict = 'pass', onVerdict } = {}) {
   const outer = mkdtempSync(join(tmpdir(), 'modulator-commits-'));
   t.after(() => rmSync(outer, { recursive: true, force: true }));
   const cwd = join(outer, 'repo');
@@ -52,6 +52,9 @@ async function startBuild(t, { role = 'build', model = 'mock/workhorse', allowRe
   pack.digest = computePackDigest(pack);
   const controller = createPiHookController({
     adapter, cwd, role,
+    onEvent(event) {
+      if (event.finish_kind === 'review_verdict') onVerdict?.(diffs.length, commit);
+    },
     engine: createEngine({ packs: [pack], registry, capabilities: adapter.getCapabilities() }),
   });
   const ctx = { hasUI: true, ui: { notify: message => notices.push(message), setStatus() {} } };
@@ -160,6 +163,19 @@ test('Committed build work: committing or rebasing reviewed changes needs no sec
   await build.finish();
   assert.deepEqual(build.diffs.map(files), [['app.txt', 'new.txt']]);
   assert.deepEqual(build.notices, []);
+});
+
+// node --test --test-name-pattern='commit during verdict delivery' test/session-commits.test.mjs
+test('Committed build work: a commit during verdict delivery remains due for the next review', async t => {
+  const build = await startBuild(t, {
+    onVerdict(round, commit) {
+      if (round === 1) commit('background.txt');
+    },
+  });
+  build.commit('first.txt');
+  await build.finish();
+  await build.finish();
+  assert.deepEqual(build.diffs.map(files), [['first.txt'], ['background.txt']]);
 });
 
 test('Committed build work: a later build reviews only its own commits', async t => {

@@ -1078,8 +1078,8 @@ export function createPiHookController({
       decision.records?.some(rec => rec.mode === 'active' && rec.opportunity.action_type === 'review'));
     const commitReason = scope.problem && reviewApplies ? scope.problem : null;
     if (commitReason) warnUser(`Commits made during this build did not get a self-review: ${commitReason}.`, ctx);
-    // The next build starts here, unless a later review can still cover this one.
-    if (scope.problem || (scope.clean && !result.reviewSkipReason)) buildStart = markHead(sessionCwd);
+    // A commit arriving during verdict delivery still needs a review.
+    if (scope.end && (scope.problem || !result.reviewSkipReason)) buildStart = scope.end;
     return commitReason ? { ...result, reviewSkipReason: result.reviewSkipReason ?? commitReason } : result;
   }
 
@@ -1157,7 +1157,10 @@ export function createPiHookController({
           reviewScope.commits = buildStart.interrupted.pending;
         }
         if (reviewedRevisions.has(reviewScope.commits)) reviewScope.problem = null;
-        reviewScope.clean = !git.dirty;
+        if (reviewScope.problem || !git.dirty) {
+          const end = markHead(sessionCwd);
+          if (end.head === git.head_sha && (!end.entry || end.entry.startsWith(end.head))) reviewScope.end = end;
+        }
         if (reviewScope.base) git.review_base_sha = reviewScope.base;
         if (reviewScope.revision) git.review_sha256 = reviewScope.revision;
         if (reviewScope.problem) git.unreviewable_commits = true;
