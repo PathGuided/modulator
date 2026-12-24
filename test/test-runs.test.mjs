@@ -191,10 +191,29 @@ test('limits only test commands that have no time limit', async (t) => {
     [{ command: 'npm run dev' }, undefined],
     [{ command: 'npm test &' }, undefined],
     [{ command: 'npm run db:test-rollback' }, undefined],
+    [{ command: 'npx prisma migrate deploy && npm test' }, undefined],
+    [{ command: 'mix ecto.migrate && mix test' }, undefined],
+    [{ command: 'npm test && npm run rollback' }, undefined],
   ]) {
     const event = { toolName: 'bash', toolCallId: 'call', input: { ...input } };
     await controller.onToolCall(event);
     assert.deepEqual(event.input, timeout === undefined ? input : { ...input, timeout }, input.command);
+  }
+});
+
+// node --test --test-name-pattern='package script limits' test/test-runs.test.mjs
+test('respects package script limits and migrations before timing the whole command', (t) => {
+  const cwd = repo(t, {
+    test: 'npm run suite', suite: 'timeout 1200 node --test',
+    check: 'npm run migrate && node --test',
+    prelint: 'npx prisma migrate deploy', lint: 'eslint .',
+    typecheck: 'tsc --noEmit',
+  });
+  for (const [command, expected] of [
+    ['npm test', false], ['npm run check', false], ['npm run lint', false], ['npm run typecheck', true],
+  ]) {
+    const { facts } = pi.captureObservationsForEvent({ cwd, tool: 'bash', eventType: 'tool_call', command });
+    assert.equal(facts.unlimited_test_run, expected, command);
   }
 });
 

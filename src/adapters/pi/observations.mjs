@@ -72,7 +72,7 @@ const DIRECT_TEST_RUNNERS = new Set([
 ]);
 
 // Counted as checks, but stopping one part-way can leave a database half changed.
-const MIGRATION_COMMANDS = new Set(['migrate', 'rollback', 'db:test-rollback']);
+const RE_MIGRATION = /\b(?:migrate|rollback)\b/i;
 const NPX_TEST_RUNNERS = new Set(['vitest', 'jest', 'mocha', 'ava']);
 const TS_COMPILER_BINS = new Set(['tsc', 'vue-tsc']);
 const NON_CHECK_TS_BINS = new Set(['tsx', 'esbuild', 'swc']);
@@ -973,7 +973,7 @@ function isWrappedTestRunner(segments) {
     segments[0].tokens.some((t) => t === '--test' || DIRECT_TEST_RUNNERS.has(basename(t)));
 }
 
-function classifyDirectCommandTokens(tokens, segCwd, repoRoot, rawText, depth = 0) {
+function classifyDirectCommandTokens(tokens, segCwd, repoRoot, rawText, depth = 0, inspectScript) {
   let idx = 0;
   while (idx < tokens.length && RE_ENV_ASSIGN.test(tokens[idx])) idx += 1;
   const rest = tokens.slice(idx);
@@ -1099,11 +1099,18 @@ function classifyDirectCommandTokens(tokens, segCwd, repoRoot, rawText, depth = 
       const pkg = readNearestPackageJson(repoRoot, effectiveSegCwd);
       const scriptBody = pkg?.parsed?.scripts?.[scriptName];
       if (typeof scriptBody === 'string' && scriptBody.trim()) {
+        if (inspectScript) {
+          const scripts = pkg.parsed.scripts;
+          inspectScript(scripts[`pre${scriptName}`]);
+          inspectScript(scriptBody);
+          inspectScript(scripts[`post${scriptName}`]);
+        }
         const pkgDir = dirname(pkg.absPath);
         const subAnalysis = analyzeVerificationCommand(scriptBody, {
           cwd: pkgDir,
           repoRoot,
           depth: depth + 1,
+          inspectScript,
         });
         // npm reports nothing when a command after the tests fails, so the runner's
         // totals describe the script only when the runner is the last thing it runs.
@@ -1195,7 +1202,7 @@ export function analyzeVerificationCommand(command, options = {}) {
 
   for (const seg of chain.segments) {
     const info = {
-      ...classifyDirectCommandTokens(seg.tokens, segCwd, repoRoot, seg.raw, depth),
+      ...classifyDirectCommandTokens(seg.tokens, segCwd, repoRoot, seg.raw, depth, options.inspectScript),
       seg,
     };
     // A package manager inherits its script's exit code, including a pipeline's final filter.
@@ -1278,10 +1285,17 @@ export function isVerificationCommand(command, cwd = null) {
 // The tool's own limit covers the whole command, so a limit on any check in it
 // is the model's choice and stands.
 function isUnlimitedTestRun(command, cwd) {
-  const analysis = analyzeVerificationCommand(command, { cwd });
-  return Boolean(analysis?.isTestRun) && !analysis.canTimeOut &&
-    ![...analysis.testRunSegments, ...analysis.tsTypecheckSegments].some(({ seg }) =>
-      seg.tokens.some((token) => MIGRATION_COMMANDS.has(basename(token))));
+  // A migration can be in a non-test segment or an npm lifecycle script.
+  if (RE_MIGRATION.test(command)) return false;
+  let exempt = false;
+  const analysis = analyzeVerificationCommand(command, {
+    cwd,
+    inspectScript(body) {
+      if (exempt || typeof body !== 'string') return;
+      exempt = RE_MIGRATION.test(body) || Boolean(parseShellCommand(body)?.segments.some((seg) => seg.timeLimited));
+    },
+  });
+  return Boolean(analysis?.isTestRun) && !analysis.canTimeOut && !exempt;
 }
 
 function matchTsconfigPattern(baseDirRel, pattern, fileRel) {

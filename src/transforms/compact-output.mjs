@@ -103,6 +103,8 @@ export function compactOutput(payload = {}, params = {}) {
     if (diagnostic) preservedErrors++;
   }
 
+  // A single long error can consume the whole preview before the final status.
+  if (lines.at(-1)?.startsWith('Command timed out after ')) keep(originalLines - 1, true);
   const diagnostics = [];
   for (let i = 0; i < originalLines; i++) {
     if (RE_ERROR_LINE.test(lines[i])) diagnostics.push(i);

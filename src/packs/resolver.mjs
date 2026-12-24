@@ -905,7 +905,10 @@ export function resolvePacks(packInputs, options = {}) {
     const modelExcluded = rawModel && !matchesModelCondition(entry.resolved.rule.when.model, rawModel);
     if (options.capabilities && (!modelExcluded || options.checkCapabilitiesBeforeModel)) {
       const capCheck = checkRuleCapabilities(entry.resolved.rule, options.capabilities);
-      if (!capCheck.ok && Object.hasOwn(options.builtInRules ?? {}, ruleId)) {
+      // A team pack can replace the entire rule, including the action, under the same ID.
+      if (capCheck.missing.length === 1 && capCheck.missing[0] === 'change_input' &&
+          entry.resolved.rule.do.change?.transform === 'limit_command_time' &&
+          Object.hasOwn(options.builtInRules ?? {}, ruleId)) {
         builtInRules.push(ruleId);
         explain.push({ ...baseEntry, status: 'disabled', disabled_by: 'adapter', reason: options.builtInRules[ruleId] });
         continue;
