@@ -397,3 +397,27 @@ test('logical shell lines retain continued arguments and hide multiline printed 
   actions.push(...shellActions('git diff "--output=patch.txt"; git diff \\\n  | wc -l'));
   assert.equal(sessionHabits({ turns: [{ actions }] }, { minTurns: 1 }).read_own_diff, false);
 });
+
+// node --test --test-name-pattern='Pi provider' test/session-habits.test.mjs
+test('Pi provider fields and equivalent harness labels identify the same model', t => {
+  const reply = provider => ({ type: 'message', message: { role: 'assistant', provider, model: 'm', content: [] } });
+  const header = { type: 'harness_start', run: { model: 'deepseek/m' } };
+  assert.equal(load(t, [header, reply()]).model, 'deepseek/m');
+  assert.equal(load(t, [reply('deepseek')]).model, 'deepseek/m');
+  assert.equal(load(t, [reply('local')]).model, 'local:m');
+  assert.equal(load(t, [reply('deepseek'), reply('google')]).model, 'mixed');
+});
+
+// node --test --test-name-pattern='unordered exit' test/session-habits.test.mjs
+test('unordered exit codes can agree on failed writes without proving a Git outcome', t => {
+  const batch = commands => load(t, [
+    { type: 'message', message: { role: 'assistant', content: commands.map(command => ({
+      type: 'toolCall', name: 'bash', arguments: { command },
+    })) } },
+    ...[1, 2].map(exitCode => ({ type: 'message', message: {
+      role: 'toolResult', toolName: 'bash', isError: true, details: { exitCode },
+    } })),
+  ]);
+  assert.equal(sessionHabits(batch(['cat a > b', 'cat a > c']), { minTurns: 1 }), null);
+  assert.deepEqual(batch(['cat a > b', 'git diff --exit-code']).turns[0].actions.map(a => a.ok), [false, null]);
+});

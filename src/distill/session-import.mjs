@@ -267,6 +267,7 @@ const IMPORTERS = {
   },
   pi(rows) {
     const harness = rows.find(r => r.type === 'harness_start');
+    const fallback = typeof harness?.run?.model === 'string' ? harness.run.model.trim() : null;
     const turns = [];
     let model = null, pending = null;
     for (const row of rows) {
@@ -288,16 +289,37 @@ const IMPORTERS = {
       const m = row.message;
       if (m?.role === 'toolResult' && pending) pending.results.push(m);
       if (m?.role !== 'assistant') continue;
-      model = sessionModel(model, m.model);
+      const id = typeof m.model === 'string' ? m.model.trim() : '';
+      const provider = typeof m.provider === 'string' ? m.provider.trim() : '';
+      let identity = id;
+      if (provider && id && !id.startsWith(provider + '/')) identity = provider + '/' + id;
+      else if (!provider && id && fallback?.endsWith('/' + id)) identity = fallback;
+      // Separate provider fields can also name local providers. Preserve
+      // simple identifiers without relaxing the path filter on raw labels.
+      if (provider && id && modelLabel(identity) === 'unknown'
+        && /^[a-zA-Z0-9][\w.-]*$/.test(provider) && /^[a-zA-Z0-9][\w.:-]*$/.test(id)) {
+        identity = provider + ':' + id;
+      }
+      model = sessionModel(model, identity);
       const skipped = ['error', 'aborted', 'length'].includes(m.stopReason);
       const calls = skipped ? [] : array(m.content).filter(b => b?.type === 'toolCall');
       pending = { calls, results: [] };
       turns.push(pending);
     }
-    const fallback = harness?.run?.model;
-    return { model: model ?? (typeof fallback === 'string' ? fallback.trim() : null), turns: turns.map(turn => piActions(turn, harness)) };
+    return { model: model ?? fallback, turns: turns.map(turn => piActions(turn, harness)) };
   },
 };
+
+function piOutcome(result, call, harness) {
+  if (!result) return null;
+  const code = result.details?.exitCode;
+  if (harness && call.name === 'bash' && result.isError && code === undefined) return 'blocked';
+  if (code === 1 && call.name === 'bash') {
+    const actions = toolActions(call.name, call.arguments, false);
+    if (actions.length === 1 && actions[0].diffExitOne) return true;
+  }
+  return !result.isError && (!Number.isSafeInteger(code) || code === 0);
+}
 
 function piActions({ calls, results, ordered }, harness) {
   const matched = new Map();
@@ -309,28 +331,42 @@ function piActions({ calls, results, ordered }, harness) {
   }
   const unnamed = results.filter(r => !r.toolCallId);
   const remaining = calls.filter(c => !matched.has(c));
-  const sameOutcome = group => group.every(r => Boolean(r.isError) === Boolean(group[0].isError)
-    && r.details?.exitCode === group[0].details?.exitCode);
-  if (remaining.length === unnamed.length && (ordered || sameOutcome(unnamed))) {
+  if (ordered && remaining.length === unnamed.length) {
     remaining.forEach((call, index) => matched.set(call, unnamed[index]));
-  }
-  const tools = new Set(unnamed.map(r => r.toolName));
-  for (const name of [...tools].sort((a, b) => Number(!a) - Number(!b))) {
-    const group = unnamed.filter(r => r.toolName === name);
-    const candidates = calls.filter(c => !matched.has(c) && (!name || name === c.name));
-    if (candidates.length !== group.length) continue;
-    // For unordered results, only infer a shared outcome if every result agrees.
-    if (!sameOutcome(group)) continue;
-    candidates.forEach((call, index) => matched.set(call, group[index]));
+  } else {
+    // With unordered results use only outcomes that hold for every possible
+    // match. Exit 1 and 2 can both mean failure for a write but differ for Git.
+    const names = new Set(unnamed.map(r => r.toolName).filter(Boolean));
+    let pool = unnamed;
+    const infer = (candidates, group) => {
+      // Only status 1 can change meaning depending on the command.
+      const statuses = new Map();
+      for (const result of group) {
+        const code = result.details?.exitCode;
+        const category = code === 1 ? 'one' : code === undefined ? 'missing' : code === 0 || !Number.isSafeInteger(code) ? 'zero' : 'other';
+        statuses.set(category + Boolean(result.isError), result);
+      }
+      const distinct = [...statuses.values()];
+      for (const call of candidates) {
+        const outcome = piOutcome(group[0], call, harness);
+        if (distinct.every(result => piOutcome(result, call, harness) === outcome)) matched.set(call, group[0]);
+      }
+    };
+    let unmatched = remaining;
+    for (const name of names) {
+      const group = pool.filter(r => r.toolName === name);
+      const candidates = unmatched.filter(c => c.name === name);
+      if (group.length !== candidates.length) continue;
+      infer(candidates, group);
+      pool = pool.filter(r => r.toolName !== name);
+      unmatched = unmatched.filter(c => c.name !== name);
+    }
+    if (pool.length === unmatched.length) infer(unmatched, pool);
   }
   return calls.flatMap(call => {
     if (harness && !['bash', 'read', 'edit', 'write'].includes(call.name)) return [];
-    const result = matched.get(call);
-    const code = result?.details?.exitCode;
-    // The harness supplies an exit code for executed Bash commands, including failures.
-    if (harness && call.name === 'bash' && result?.isError && code === undefined) return [];
-    const ok = result ? !result.isError && (!Number.isSafeInteger(code) || code === 0) : null;
-    return withExitCode(toolActions(call.name, call.arguments, ok), code);
+    const ok = piOutcome(matched.get(call), call, harness);
+    return ok === 'blocked' ? [] : toolActions(call.name, call.arguments, ok);
   });
 }
 
