@@ -4,7 +4,7 @@
   "layer": "universal",
   "version": "2.0.0",
   "owner": "pathguided",
-  "digest": "sha256:2736133226614478b098a554ed469bb28176f636e3a58de26bb5e172b8d625aa",
+  "digest": "sha256:4d6b8e65211d95d59c42e8566937496690c6f36af685657e94b93c4b088c410c",
   "description": "Clean, hint-free universal defaults for chat, build, and review sessions. Provides low-cost recovery and output hygiene in chat, workhorse habit reminders with frontier model exclusions, and verification and gated isolated self-review in build and review.",
   "rules": [
     {
@@ -235,10 +235,19 @@
           "exclude": [
             "claude-opus-*",
             "claude-sonnet-*",
+            "claude-fable-*",
+            "claude-mythos-*",
             "gpt-5*",
+            "gpt-6*",
+            "gpt-*-latest",
             "o3*",
+            "o4*",
             "gemini-2.5-pro*",
-            "gemini-3*-pro*"
+            "gemini-3*-pro*",
+            "gemini-pro-latest",
+            "gemini-*argon*",
+            "gemini-*carbon*",
+            "gemini-*neon*"
           ]
         },
         "detector": "shell_rewrote_source"
@@ -273,10 +282,19 @@
           "exclude": [
             "claude-opus-*",
             "claude-sonnet-*",
+            "claude-fable-*",
+            "claude-mythos-*",
             "gpt-5*",
+            "gpt-6*",
+            "gpt-*-latest",
             "o3*",
+            "o4*",
             "gemini-2.5-pro*",
-            "gemini-3*-pro*"
+            "gemini-3*-pro*",
+            "gemini-pro-latest",
+            "gemini-*argon*",
+            "gemini-*carbon*",
+            "gemini-*neon*"
           ]
         },
         "detector": "single_call_streak",
@@ -363,10 +381,19 @@
           "exclude": [
             "claude-opus-*",
             "claude-sonnet-*",
+            "claude-fable-*",
+            "claude-mythos-*",
             "gpt-5*",
+            "gpt-6*",
+            "gpt-*-latest",
             "o3*",
+            "o4*",
             "gemini-2.5-pro*",
-            "gemini-3*-pro*"
+            "gemini-3*-pro*",
+            "gemini-pro-latest",
+            "gemini-*argon*",
+            "gemini-*carbon*",
+            "gemini-*neon*"
           ]
         },
         "detector": "tests_passed_diff_unread",
@@ -404,10 +431,19 @@
           "exclude": [
             "claude-opus-*",
             "claude-sonnet-*",
+            "claude-fable-*",
+            "claude-mythos-*",
             "gpt-5*",
+            "gpt-6*",
+            "gpt-*-latest",
             "o3*",
+            "o4*",
             "gemini-2.5-pro*",
-            "gemini-3*-pro*"
+            "gemini-3*-pro*",
+            "gemini-pro-latest",
+            "gemini-*argon*",
+            "gemini-*carbon*",
+            "gemini-*neon*"
           ]
         },
         "detector": "calls_made",
@@ -441,10 +477,19 @@
           "exclude": [
             "claude-opus-*",
             "claude-sonnet-*",
+            "claude-fable-*",
+            "claude-mythos-*",
             "gpt-5*",
+            "gpt-6*",
+            "gpt-*-latest",
             "o3*",
+            "o4*",
             "gemini-2.5-pro*",
-            "gemini-3*-pro*"
+            "gemini-3*-pro*",
+            "gemini-pro-latest",
+            "gemini-*argon*",
+            "gemini-*carbon*",
+            "gemini-*neon*"
           ]
         },
         "detector": "nothing_executed",
@@ -480,10 +525,19 @@
           "exclude": [
             "claude-opus-*",
             "claude-sonnet-*",
+            "claude-fable-*",
+            "claude-mythos-*",
             "gpt-5*",
+            "gpt-6*",
+            "gpt-*-latest",
             "o3*",
+            "o4*",
             "gemini-2.5-pro*",
-            "gemini-3*-pro*"
+            "gemini-3*-pro*",
+            "gemini-pro-latest",
+            "gemini-*argon*",
+            "gemini-*carbon*",
+            "gemini-*neon*"
           ]
         },
         "detector": "blocking_findings_over",
@@ -518,10 +572,19 @@
           "exclude": [
             "claude-opus-*",
             "claude-sonnet-*",
+            "claude-fable-*",
+            "claude-mythos-*",
             "gpt-5*",
+            "gpt-6*",
+            "gpt-*-latest",
             "o3*",
+            "o4*",
             "gemini-2.5-pro*",
-            "gemini-3*-pro*"
+            "gemini-3*-pro*",
+            "gemini-pro-latest",
+            "gemini-*argon*",
+            "gemini-*carbon*",
+            "gemini-*neon*"
           ]
         },
         "detector": "only_test_findings"
@@ -575,10 +638,19 @@
           "exclude": [
             "claude-opus-*",
             "claude-sonnet-*",
+            "claude-fable-*",
+            "claude-mythos-*",
             "gpt-5*",
+            "gpt-6*",
+            "gpt-*-latest",
             "o3*",
+            "o4*",
             "gemini-2.5-pro*",
-            "gemini-3*-pro*"
+            "gemini-3*-pro*",
+            "gemini-pro-latest",
+            "gemini-*argon*",
+            "gemini-*carbon*",
+            "gemini-*neon*"
           ]
         },
         "detector": "diff_not_reviewed"

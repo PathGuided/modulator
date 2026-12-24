@@ -22,7 +22,7 @@ Each rule lists the roles it runs in. Sessions start in `chat`, so rules marked 
 - `escalate-advisory` (`finish`, `review`, `pass`) — refuses a passing verdict when a substantive defect is marked advisory.
 
 ### Workhorse Habit Rules (Frontier Models Excluded by Default)
-Excluded by default on `claude-opus-*`, `claude-sonnet-*`, `gpt-5*`, `o3*`, `gemini-2.5-pro*`, and `gemini-3*-pro*`:
+Excluded by default on `claude-opus-*`, `claude-sonnet-*`, `claude-fable-*`, `claude-mythos-*`, `gpt-5*`, `gpt-6*`, `gpt-*-latest`, `o3*`, `o4*`, `gemini-2.5-pro*`, `gemini-3*-pro*`, `gemini-pro-latest`, `gemini-*argon*`, `gemini-*carbon*`, and `gemini-*neon*`:
 - `use-edit-tools` (`tool_result`, `build`) — reminds to use native `edit`/`write` instead of shell rewrites.
 - `batch-calls` (`tool_result`, `build`/`review`) — reminds to batch independent calls after a 4-turn single-call streak.
 - `inspect-diff` (`tool_result`, `build`) — reminds to read diffs of 40+ lines after passing tests. A run piped into `tail`, `tee` or `cat` counts as passing only when the test runner's totals are visible; other filters, such as `grep` and `head`, leave a pass unknown. Any `git diff` command that prints patches counts, alone or combined with others, once every changed tracked file has been shown at its current content; `--stat` and `--name-only` do not. Git leaves untracked files out, so a diff read also covers the new files present at that moment. A later edit to any changed file needs another read. Ignoring the reminder does not prevent the self-review.
