@@ -616,16 +616,19 @@ export function createPiAdapter(options = {}) {
         const bytes = Buffer.byteLength(message, 'utf8');
 
         if (event?.type === 'start') {
-          if (sessionState.startFrozen || event.turn > 0) {
+          const alreadySent = ctx.sentStartRules?.has(action.rule_id);
+          if (alreadySent || (!ctx.startAsMessage && (sessionState.startFrozen || event.turn > 0))) {
             outcomes.push({
               ...id,
               status: 'failed',
               injected_bytes: 0,
-              failure_reason: 'Start prompt prefix is frozen to preserve KV prompt cache',
+              failure_reason: alreadySent
+                ? 'An earlier message in this conversation already has it'
+                : 'Start prompt prefix is frozen to preserve KV prompt cache',
             });
             continue;
           }
-          const separator = sessionState.startMessages ? '\n\n' : '';
+          const separator = (ctx.startAsMessage ? ctx.turnTailMessages.length : sessionState.startMessages) ? '\n\n' : '';
           const addedBytes = bytes + separator.length;
           const tokens = Math.ceil(addedBytes / 4);
           const maxBytes = budgets.start.max_bytes;
@@ -643,11 +646,16 @@ export function createPiAdapter(options = {}) {
             });
             continue;
           }
-          sessionState.startSections.modulator_start =
-            (sessionState.startSections.modulator_start ?? '') + separator + message;
           sessionState.startBytes += addedBytes;
           sessionState.startTokens += tokens;
           sessionState.startMessages += 1;
+          if (ctx.startAsMessage) {
+            ctx.turnTailMessages.push(message);
+            outcomes.push({ ...id, status: 'delivered', injected_bytes: addedBytes, prompt_position: 'turn_tail' });
+            continue;
+          }
+          sessionState.startSections.modulator_start =
+            (sessionState.startSections.modulator_start ?? '') + separator + message;
           sessionState.promptPrefixSha256 = sha256Prefixed(canonicalJson(sessionState.startSections));
           ctx.systemSections = { ...sessionState.startSections };
           outcomes.push(queueTell(sessionState, null, id, message, addedBytes));
