@@ -442,6 +442,7 @@ export function captureObservationsForEvent({
         cancelled,
         timedOut,
         outputText,
+        outputTruncated: diffTruncated,
         revisionSha256: revSha,
         cwd,
       });

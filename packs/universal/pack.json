@@ -4,7 +4,7 @@
   "layer": "universal",
   "version": "2.0.0",
   "owner": "pathguided",
-  "digest": "sha256:3320ea4e5f48415dd8b05e8d93a1a1a260a9846b5869829e1145c1aca42d62d2",
+  "digest": "sha256:fcf5510bd6113633010d0b6efdba330a21693fed88fb3530ade82ba801e1a14e",
   "description": "Clean, hint-free universal defaults for chat, build, and review sessions. Provides low-cost recovery and output hygiene in chat, workhorse habit reminders with frontier model exclusions, and verification and gated isolated self-review in build and review.",
   "rules": [
     {
@@ -446,6 +446,7 @@
     {
       "id": "inspect-diff",
       "pack": "universal",
+      "enabled": false,
       "description": "Prompt affordable models to read their current diff after passing tests when substantial changes remain unread.",
       "when": {
         "event": "tool_result",

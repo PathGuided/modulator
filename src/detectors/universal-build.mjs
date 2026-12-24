@@ -515,15 +515,17 @@ export const UNIVERSAL_BUILD_DETECTORS = Object.freeze([
       const minRegressions = extractParams(paramsOrOrigin).min_regressions ?? 2;
       const allRuns = collectTestRuns(event, state);
 
-      // Per check: failures of each case since it last passed, with null for the whole check.
-      // A name has an entry only after it passed in that check. Names are not compared across
-      // checks because another test file can contain a new test with the same name.
+      // Per check: failures of each case since it last passed, with null for the whole check,
+      // and the latest failing line. A name has an entry only after it passed in that check.
+      // Names are not compared across checks because another test file can contain a new test
+      // with the same name.
       const failsByCheck = new Map();
       for (const { run } of allRuns) {
         const check = testCheckKey(run.command);
         if (!failsByCheck.has(check)) failsByCheck.set(check, new Map());
         const fails = failsByCheck.get(check);
         const passedNames = caseNames(run.passed_cases);
+        const failedLines = new Map((run.failed_cases ?? []).map((line) => [testCaseName(line), line]));
         const failedNames = caseNames(run.failed_cases);
         if (testRunPassed(run)) passedNames.add(null);
         // A run that lists failed cases can contain only new tests that never passed.
@@ -532,33 +534,45 @@ export const UNIVERSAL_BUILD_DETECTORS = Object.freeze([
         for (const name of failedNames) {
           // Two tests share this name, so an earlier pass can belong to the other one.
           if (passedNames.has(name)) fails.delete(name);
-          else if (fails.has(name)) fails.set(name, fails.get(name) + 1);
+          else if (fails.has(name)) fails.set(name, { count: fails.get(name).count + 1, line: failedLines.get(name) });
         }
         for (const name of passedNames) {
-          if (!failedNames.has(name)) fails.set(name, 0);
+          if (!failedNames.has(name)) fails.set(name, { count: 0 });
         }
       }
 
       const regressed = new Set();
+      const unresolved = new Map();
+      // A partial pass resets the failure count, but the open check still needs every
+      // regressed case to pass together on the revision that clears it.
+      const previous = state?.previousOrigin;
+      if (previous?.regressed_cases && testCheckKey(previous.command) === testCheckKey(event.command)) {
+        for (const line of previous.regressed_cases) unresolved.set(testCaseName(line), line);
+      }
       for (const run of currentRuns) {
         if (run.passed === null) continue;
         const fails = failsByCheck.get(testCheckKey(run.command));
         const failedNames = run.failed_cases?.length ? caseNames(run.failed_cases) : [null];
         for (const name of failedNames) {
-          if ((fails.get(name) ?? 0) >= minRegressions) regressed.add(name ?? run.command);
+          if ((fails.get(name)?.count ?? 0) >= minRegressions) regressed.add(name ?? run.command);
+        }
+        // Include a case that regressed before this run and has not passed since. It can be missing here.
+        for (const [name, { count, line }] of fails) {
+          if (name !== null && count >= minRegressions) unresolved.set(name, line);
         }
       }
 
       if (regressed.size === 0) return detectorResult(false);
-      return detectorResult(true, {
-        facts: { regressed: [...regressed].sort().join(', ') },
-      });
+      return {
+        ...detectorResult(true, { facts: { regressed: [...regressed].sort().join(', ') } }),
+        ...(unresolved.size > 0 ? { origin: { regressed_cases: [...unresolved.values()] } } : {}),
+      };
     },
   }),
 
   Object.freeze({
     name: 'tests_green',
-    description: 'Expectation detector confirming trusted test runs are green for the current revision.',
+    description: 'Expectation detector confirming trusted test runs are green for the current revision and name each regressed test as passed.',
     events: ['tool_result', 'finish'],
     supportsExpect: true,
     run: (event, state, paramsOrOrigin) => {
@@ -595,8 +609,18 @@ export const UNIVERSAL_BUILD_DETECTORS = Object.freeze([
       if (Array.isArray(origin?.regressed_cases) && origin.regressed_cases.length > 0) {
         const passedCases = caseNames(relevant.flatMap(({ run }) => run.passed_cases ?? []));
         const required = origin.regressed_cases.map(testCaseName);
+        if (required.every((name) => passedCases.has(name))) return detectorResult(true);
+        // The same check passes, but its output cannot show whether these cases ran. A correct
+        // fix can look the same as a removed test, so stop waiting without reporting a pass.
+        if (relevant.some(({ run }) => run.cases_omitted)) {
+          return {
+            ...unknownResult(),
+            unverifiable: true,
+            detail: 'The check passed, but its output does not list every test that passed, so nothing confirms that the regressed tests passed.',
+          };
+        }
         if (passedCases.size === 0 || required.includes(null)) return unknownResult();
-        return detectorResult(required.every((name) => passedCases.has(name)));
+        return detectorResult(false);
       }
       return detectorResult(true);
     },

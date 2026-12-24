@@ -461,8 +461,9 @@ describe('DeepSeek Harness (dsh) v2 Adapter & Cordis Plugin (offline)', () => {
     assert.equal(inputOutcomes[0].status, 'failed');
     assert.match(inputOutcomes[0].failure_reason, /change_input/);
 
-    // 3. The documented list, `fresh-self-review` alone, activates 18/22 universal rules. The plugin
-    // turns off the time-limit rules itself because `dsh` already limits bash commands.
+    // 3. The documented list, `fresh-self-review` alone, activates 17/22 universal rules. The plugin
+    // turns off the time-limit rules itself because `dsh` already limits bash commands,
+    // and `inspect-diff` is off by default.
     const cordis2 = createCordisMock({ cwd: ws.repoDir });
     const activated = attachDshModulator(cordis2.ctx, {
       cwd: ws.repoDir,
@@ -474,7 +475,7 @@ describe('DeepSeek Harness (dsh) v2 Adapter & Cordis Plugin (offline)', () => {
     });
     assert.equal(activated.ok, true);
     assert.equal(activated.active, true);
-    assert.equal(activated.resolution.activeRules.length, 18);
+    assert.equal(activated.resolution.activeRules.length, 17);
     assert.equal(
       activated.resolution.activeRules.some((r) => r.rule.id === 'fresh-self-review'),
       false,
@@ -1082,6 +1083,14 @@ describe('DeepSeek Harness (dsh) v2 Adapter & Cordis Plugin (offline)', () => {
     const ws = makeTempWorkspace();
     t.after(ws.cleanup);
     const cwd = ws.repoDir;
+    // The rule is off by default. A team pack with the same rule turns it on.
+    const universal = JSON.parse(readFileSync(new URL('../packs/universal/pack.json', import.meta.url), 'utf8'));
+    const { enabled, ...rule } = universal.rules.find(({ id }) => id === 'inspect-diff');
+    assert.equal(enabled, false);
+    const teamPack = makePack('test-team', 'team', [{ ...rule, pack: 'team' }]);
+    mkdirSync(join(cwd, '.modulator'), { recursive: true });
+    writeFileSync(join(cwd, '.modulator', 'pack.json'), JSON.stringify(teamPack));
+    createTrustStore({ stateDir: ws.stateDir }).approve({ repoPath: cwd, pack: teamPack });
     const cordis = createCordisMock({ cwd });
     const handle = attachDshModulator(cordis.ctx, {
       cwd, stateDir: ws.stateDir, role: 'build', mode: 'active', env: {}, disabledRules: DSH_COMPATIBLE_DISABLED_RULES,
