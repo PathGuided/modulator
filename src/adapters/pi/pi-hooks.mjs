@@ -230,6 +230,15 @@ export function createPiEventStore({ stateDir, eventsDir = null, repoPath = proc
   };
 }
 
+const START_MESSAGE_TYPE = 'modulator-start';
+
+/** Details of the messages with start rules in a list of Pi session entries. */
+function startMessages(entries = []) {
+  return entries.flatMap(entry =>
+    entry.type === 'custom_message' && entry.customType === START_MESSAGE_TYPE && Array.isArray(entry.details?.rule_ids)
+      ? [entry.details] : []);
+}
+
 // A shared prefix must not merge two long provider call IDs.
 export function boundedCallId(id) {
   const value = String(id);
@@ -427,6 +436,8 @@ export function createPiHookController({
   let turnCallIndex = 0;
   let plannedTurnCallCount = 1;
   let pendingTurnTailMessages = [];
+  // Roles whose start rules this controller has already dealt with.
+  let startedRoles = new Set();
   let pendingUsage = {};
   let startMetadata = {};
   let engineMode = null;
@@ -701,6 +712,7 @@ export function createPiHookController({
     turnCallIndex = 0;
     plannedTurnCallCount = 1;
     pendingTurnTailMessages = [];
+    startedRoles = new Set(adapter.getMode() === 'active' ? [role] : []);
     openCalls.clear();
     adapter.resetSession(sessionId, sessionCwd);
     started = true;
@@ -717,12 +729,16 @@ export function createPiHookController({
       return { started: true, mode: 'off', event: null, decision: null, outcomes: [] };
     }
 
-    return emitStart(currentMode, ctx, event.facts);
+    // The start message of an earlier run or pack reload can still be in the conversation.
+    const sent = startMessages(ctx.sessionManager?.buildContextEntries?.()).filter(message => message.role === role);
+    return emitStart(currentMode, ctx, {
+      facts: event.facts, delivery: { sentStartRules: new Set(sent.flatMap(message => message.rule_ids)) },
+    });
   }
 
   // The v2 event contract carries mode only on start. Re-entering a mode
   // keeps the session ID, sequence, accounting and original review depth.
-  async function emitStart(currentMode, ctx, facts = null) {
+  async function emitStart(currentMode, ctx, { facts = null, delivery = {} } = {}) {
     trackCommits();
     if (eventSink?.nextSequence) {
       try {
@@ -738,7 +754,8 @@ export function createPiHookController({
       elapsedMs: elapsedMs(),
       maxElapsedMs,
       extraFacts: facts,
-      ...stackSession.contexts(),
+      // A role switch has already started watching the stack inputs.
+      ...(delivery.startAsMessage ? { tsContext: null, elixirContext: null } : stackSession.contexts()),
     });
 
     const startEvent = recordAndValidateEvent({
@@ -760,11 +777,32 @@ export function createPiHookController({
       timestamp: makeTimestamp(),
     });
 
-    const deliveryCtx = adapter.createDeliveryContext();
+    const deliveryCtx = adapter.createDeliveryContext(delivery);
     const { decision, outcomes } = await evaluateAndDeliver(startEvent, deliveryCtx);
     engineMode = currentMode;
     updateUiStatus(ctx);
-    return { started: true, mode: currentMode, event: startEvent, decision, outcomes };
+    return { started: true, mode: currentMode, event: startEvent, decision, outcomes, messages: deliveryCtx.turnTailMessages };
+  }
+
+  /**
+   * Start rules of a role the user switched to, once per role. They go in a message after the prompt:
+   * for providers that take one system prompt, a new section would change the cached start of the conversation.
+   */
+  async function startSwitchedRole(ctx) {
+    if (!started || role === 'chat' || startedRoles.has(role)) return null;
+    // Unlike the context, the branch keeps a message that a compaction summarized.
+    const branch = ctx.sessionManager?.getBranch?.();
+    if (startMessages(branch).some(message => message.role === role)) return null;
+    const { outcomes, messages } = await emitStart(adapter.getMode(), ctx, { delivery: { startAsMessage: true } });
+    // Pi saves the message only when the run starts, so with a branch an aborted run gets it again.
+    if (!messages.length || !branch) startedRoles.add(role);
+    if (!messages.length) return null;
+    return {
+      customType: START_MESSAGE_TYPE,
+      content: messages.join('\n\n'),
+      display: false,
+      details: { role, rule_ids: outcomes.filter(({ status }) => status === 'delivered').map(({ rule_id }) => rule_id) },
+    };
   }
 
   /**
@@ -909,7 +947,7 @@ export function createPiHookController({
     return { ok: false, status: formatStatusLine() };
   }
 
-  async function onBeforeAgentStart(event = {}) {
+  async function onBeforeAgentStart(event = {}, ctx = {}) {
     cancellationRecorded = false;
     settleContinued = false;
     const currentMode = adapter.getMode();
@@ -930,19 +968,15 @@ export function createPiHookController({
       settleTells(null);
     }
 
-    if (pendingTurnTailMessages.length > 0) {
-      const content = pendingTurnTailMessages.join('\n\n');
-      pendingTurnTailMessages = [];
-      return {
-        message: {
-          customType: 'modulator-turn-tail',
-          content,
-          display: false,
-        },
-      };
-    }
-
-    return undefined;
+    const start = await startSwitchedRole(ctx);
+    const tail = pendingTurnTailMessages.splice(0);
+    if (!start && !tail.length) return undefined;
+    return {
+      message: {
+        ...(start ?? { customType: 'modulator-turn-tail', display: false }),
+        content: [...(start ? [start.content] : []), ...tail].join('\n\n'),
+      },
+    };
   }
 
   async function onTurnStart(event = {}) {
@@ -1768,7 +1802,7 @@ export function createPiHookController({
     });
     pi.on('model_select', (event, ctx) => onModelSelect(event, ctx));
     pi.on('input', (event, ctx) => onInput(event, ctx));
-    pi.on('before_agent_start', (event) => onBeforeAgentStart(event));
+    pi.on('before_agent_start', (event, ctx) => onBeforeAgentStart(event, ctx));
     pi.on('turn_start', (event) => onTurnStart(event));
     pi.on('message_end', onMessageEnd);
     pi.on('agent_settled', async (event) => {

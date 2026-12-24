@@ -101,6 +101,7 @@ async function runV2PiSession({
   responses = [],
   env = {},
   ui = true,
+  sessionManager = piAgent.SessionManager.inMemory(),
 }) {
   const { dir, stateDir, agentDir } = workspace;
 
@@ -176,7 +177,7 @@ async function runV2PiSession({
       resourceLoader,
       model,
       thinkingLevel,
-      sessionManager: piAgent.SessionManager.inMemory(),
+      sessionManager,
     });
 
     const uiNotices = [];
@@ -2250,4 +2251,108 @@ process.exit(0);
     insideRun.uiNotices.some((n) => n.type === 'warning' && n.message.includes('local event store unavailable')),
     'expected warning when PI_MODULATOR_EVENTS_DIR is inside repo checkout',
   );
+});
+
+const reply = () => piAi.fauxAssistantMessage('ok');
+const sentText = (ctx) => JSON.stringify(ctx.messages.filter((message) => message.role === 'user'));
+const times = (text, part) => text.split(part).length - 1;
+const startEntries = (manager) => manager.getBranch().filter((entry) => entry.customType === 'modulator-start');
+
+// node --test --test-name-pattern='start rules' test/v2-e2e.test.mjs
+test('a role switch sends the start rules of build once, after the prompt, and leaves the system prompt alone', async () => {
+  const workspace = makeTempGitRepo({ 'mix.exs': 'defmodule Demo.MixProject do\nend\n' });
+  try {
+    const run = await runV2PiSession({
+      workspace,
+      prompts: ['one', '/modulator build', 'two', 'three', '/modulator chat', 'four', '/modulator build', 'five'],
+      responses: [reply, reply, reply, reply, reply],
+    });
+    const texts = run.contexts.map(sentText);
+    assert.deepEqual(texts.map((text) => times(text, 'node v')), [0, 1, 1, 1, 1]);
+    assert.deepEqual(texts.map((text) => times(text, 'Iterate with targeted `mix test')), [0, 1, 1, 1, 1]);
+    assert.equal(run.contexts[1].messages.at(-1).role, 'user', 'the message follows the prompt');
+    assert.ok(times(JSON.stringify(run.contexts[1].messages.at(-1)), 'node v'));
+    assert.equal(times(JSON.stringify(run.contexts.at(-1).messages.filter((m) => m.role === 'system')), 'modulator_start'), 0);
+    const delivered = run.records.filter((rec) => rec.opportunity.event_type === 'start' && rec.delivery.status === 'delivered');
+    assert.deepEqual(delivered.map((rec) => [rec.opportunity.rule_id, rec.delivery.prompt_position]).sort(), [
+      ['elixir-mix-exunit-guidance', 'turn_tail'], ['environment-facts', 'turn_tail'],
+    ]);
+  } finally {
+    workspace.cleanup();
+  }
+});
+
+test('start rules are not sent in silent or off mode, and arrive once the user activates the rules', async () => {
+  const workspace = makeTempGitRepo();
+  try {
+    const run = await runV2PiSession({
+      workspace,
+      prompts: ['/modulator silent', '/modulator build', 'one', '/modulator off', 'two', '/modulator active', 'three', 'four'],
+      responses: [reply, reply, reply, reply],
+    });
+    assert.deepEqual(run.contexts.map((ctx) => times(sentText(ctx), 'node v')), [0, 0, 1, 1]);
+  } finally {
+    workspace.cleanup();
+  }
+});
+
+test('start rules in the conversation are not repeated after a pack reload, compaction, resume or fork', async () => {
+  const workspace = makeTempGitRepo();
+  try {
+    const manager = piAgent.SessionManager.create(workspace.dir, join(workspace.outer, 'sessions'));
+    const system = (ctx) => times(JSON.stringify(ctx.messages.filter((m) => m.role === 'system')), 'node v');
+    const first = await runV2PiSession({
+      workspace, sessionManager: manager,
+      prompts: ['/modulator build', 'one', '/modulator stack typescript-node', 'two'],
+      responses: [reply, reply],
+    });
+    assert.deepEqual(first.contexts.map((ctx) => times(sentText(ctx), 'node v') + system(ctx)), [1, 1]);
+    assert.equal(startEntries(manager).length, 1);
+    const beforeSwitch = manager.getEntries()[0].id;
+
+    // A resume in build sets the start prefix again; one in chat can switch to build again.
+    for (const [env, prompts] of [[{ MODULATOR_ROLE: 'build' }, ['three']], [{}, ['/skill:modulator-build', 'four']]]) {
+      const resumed = await runV2PiSession({
+        workspace, env, prompts, sessionManager: piAgent.SessionManager.open(manager.getSessionFile()),
+        responses: prompts.map(() => reply),
+      });
+      for (const ctx of resumed.contexts) assert.equal(times(sentText(ctx), 'node v') + system(ctx), 1);
+    }
+
+    const compacted = piAgent.SessionManager.open(manager.getSessionFile());
+    compacted.appendCompaction('Summary of the work so far.', compacted.getLeafId(), 1000);
+    const after = await runV2PiSession({
+      workspace, sessionManager: compacted, prompts: ['/modulator build', 'five'], responses: [reply],
+    });
+    assert.equal(times(sentText(after.contexts[0]), 'node v'), 0);
+    assert.equal(startEntries(compacted).length, 1);
+
+    const fork = piAgent.SessionManager.open(compacted.createBranchedSession(compacted.getLeafId()));
+    await runV2PiSession({ workspace, sessionManager: fork, prompts: ['/modulator build', 'six'], responses: [reply] });
+    assert.equal(startEntries(fork).length, 1);
+
+    // A branch from before the switch does not have the message yet.
+    const earlier = piAgent.SessionManager.open(manager.getSessionFile());
+    earlier.branch(beforeSwitch);
+    const other = await runV2PiSession({
+      workspace, sessionManager: earlier, prompts: ['/modulator build', 'seven'], responses: [reply],
+    });
+    assert.equal(times(sentText(other.contexts[0]), 'node v'), 1);
+  } finally {
+    workspace.cleanup();
+  }
+});
+
+test('review gets its start rules once after a session that started in build', async () => {
+  const workspace = makeTempGitRepo();
+  try {
+    const run = await runV2PiSession({
+      workspace, env: { MODULATOR_ROLE: 'build' },
+      prompts: ['one', '/modulator review', 'two', '/modulator build', 'three', '/modulator review', 'four'],
+      responses: [reply, reply, reply, reply],
+    });
+    assert.deepEqual(run.contexts.map((ctx) => times(sentText(ctx), 'node v')), [0, 1, 1, 1]);
+  } finally {
+    workspace.cleanup();
+  }
 });
