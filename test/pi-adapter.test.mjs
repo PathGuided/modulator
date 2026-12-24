@@ -1961,9 +1961,10 @@ for (const [name, options, expected] of [
 test('Verification records exclude echoed tests, partial diffs and stale untracked revisions', async (t) => {
   const { repoDir: cwd, cleanup } = makeTempGitRepo();
   t.after(cleanup);
-  for (const command of ['echo npm test', 'npm test || true', 'node --test | head', 'npm token']) {
+  for (const command of ['echo npm test', 'npm test || true', 'npm token']) {
     assert.equal(extractTestRunObservation({ command, exitCode: 0 }), null);
   }
+  assert.equal(extractTestRunObservation({ command: 'node --test | head', exitCode: 0 }).passed, null);
   assert.equal(extractTestRunObservation({
     command: 'npm test', exitCode: 0, outputText: 'not ok 1 - failed assertion',
   }).passed, false);
@@ -2445,6 +2446,15 @@ test('Compiler evidence requires a stable snapshot, process status and project c
   });
   const command = 'tsc -p packages/other';
   assert.equal(check(command).facts.ts_typecheck_verified, true);
+  assert.equal(check(`timeout 60 ${command} 2>&1`).facts.ts_typecheck_verified, true);
+  for (const masked of [`${command} | tail`, `${command}; echo done`, 'cd packages/other; tsc']) {
+    assert.notEqual(check(masked, { outputExcerpt: 'ℹ fail 0' }).facts.ts_typecheck_verified, true, masked);
+  }
+  // A missing `timeout` binary says nothing about types, so it keeps earlier evidence.
+  const updates = [];
+  const tsContext = { startDigest: computeTsInputDigest(cwd).digest, onTsState: ({ type }) => updates.push(type) };
+  check(`timeout 60 ${command}`, { isError: true, exitCode: 127, tsContext });
+  assert.ok(!updates.includes('typecheck_failed'));
   for (const overrides of [{ tsContext: {} }, { exitCode: null }, { tsContext: { startDigest: 'old' } }]) {
     const obs = check(command, overrides);
     assert.notEqual(obs.facts.ts_typecheck_verified, true);
@@ -3248,7 +3258,7 @@ test('finish:accepted preserves unverified edits as misses with and without auto
     execute: async () => ({ text: '', isError: false, exitCode: 0 }),
   });
 
-  // Turn 2: edit src/report.ts again without a verified typecheck (unguarded pipe yields no test_runs) and settle
+  // Turn 2: edit src/report.ts again without a verified typecheck (an unguarded pipe leaves the result unknown) and settle
   await rt.emit('turn_start');
   await rt.invokeTool({
     toolCallId: 'edit-unverified',

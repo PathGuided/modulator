@@ -13,11 +13,12 @@ import {
   analyzeVerificationCommand,
   captureGitObservation,
   captureStackObservations,
+  extractTestRunObservation,
   isGitDiffCommand,
   isMixCheck,
 } from '../pi/observations.mjs';
 
-export { captureGitObservation, isGitDiffCommand };
+export { captureGitObservation, extractTestRunObservation, isGitDiffCommand };
 
 const DEFAULT_MAX_FILE_EXCERPT_CHARS = 8192;
 const MAX_SCHEMA_FILE_EXCERPT_CHARS = 32768;
@@ -29,9 +30,6 @@ const MAX_SCHEMA_OUTPUT_EXCERPT_CHARS = 65536;
 const DEFAULT_GIT_TIMEOUT_MS = 5000;
 const DEFAULT_GIT_MAX_BUFFER = 4 * 1024 * 1024;
 
-// Credit only standalone verification commands (not pipelines or echoed text).
-const RE_TEST_COMMAND =
-  /^(?:npm\s+(?:run\s+)?(?:test|t|typecheck|check|lint|db:test-rollback|migrate)|pnpm\s+(?:test|typecheck|check)|yarn\s+(?:test|typecheck)|node\s+--test|npx\s+(?:tsc|vitest|jest|mocha|ava)|tsc|vitest|jest|mocha|pytest|go\s+test|cargo\s+test|mix\s+(?:compile|test)|rspec|phpunit|rollback|migrate)(?:[ \t]+[a-zA-Z0-9_./:@%+=,-]+)*$/;
 const RE_EDIT_MISMATCH =
   /old\s?_?(?:text|string)|FS_EDIT_NOT_FOUND|exact\s+text|did\s+not\s+match|does\s+not\s+match|could\s+not\s+find|not\s+found\s+in|no\s+match/i;
 const RE_PATH_NOT_FOUND =
@@ -347,53 +345,6 @@ export function checkoutRoot(cwd) {
 }
 
 /**
- * Build a structured test-run observation from a shell tool result.
- * Never marks `passed: true` on error, non-zero exit, cancellation, timeout, or failed test lines.
- */
-export function extractTestRunObservation({
-  command,
-  isError,
-  exitCode = null,
-  cancelled = false,
-  timedOut = false,
-  outputText = '',
-  revisionSha256 = null,
-}) {
-  if (typeof command !== 'string' || command.length > 4096 || !RE_TEST_COMMAND.test(command.trim())) {
-    return null;
-  }
-  if (!Number.isSafeInteger(exitCode) && !isError && !cancelled && !timedOut) return null;
-  const passed = !isError && exitCode === 0 && !cancelled && !timedOut;
-  const obs = {
-    command: command.trim().slice(0, 4096),
-    passed,
-    ...(exitCode !== undefined ? { exit_code: exitCode } : {}),
-    ...(revisionSha256 ? { revision_sha256: revisionSha256 } : {}),
-  };
-
-  if (typeof outputText === 'string' && outputText.length > 0) {
-    const failedCases = [];
-    const passedCases = [];
-    for (const line of outputText.split(/\r?\n/).slice(0, 400)) {
-      const trimmed = line.trim();
-      if (!trimmed || trimmed.length > 512) continue;
-      if (/^(?:✖|FAIL\b|not ok\b|✗)/i.test(trimmed)) {
-        failedCases.push(trimmed);
-      } else if (/^(?:✔|PASS\b|ok \d+\b|✓)/i.test(trimmed)) {
-        passedCases.push(trimmed);
-      }
-    }
-    if (failedCases.length > 0) {
-      obs.failed_cases = failedCases.slice(0, 50);
-      obs.passed = false;
-    }
-    if (passedCases.length > 0) obs.passed_cases = passedCases.slice(0, 50);
-  }
-
-  return obs;
-}
-
-/**
  * Bound untrusted tool output to an excerpt and exact byte/line counts.
  */
 export function captureOutputSummary(rawText, maxChars = DEFAULT_MAX_OUTPUT_EXCERPT_CHARS) {
@@ -424,6 +375,7 @@ export function captureObservationsForEvent({
   exitCode = null,
   errorCode = null,
   outputExcerpt = '',
+  outputText = outputExcerpt,
   cancelled = false,
   timedOut = false,
   finishStatus = null,
@@ -458,7 +410,7 @@ export function captureObservationsForEvent({
   let gitObs = null;
 
   const shellResult = eventType === 'tool_result' && tool === 'bash' && Boolean(command);
-  const cmdAnalysis = tsContext && shellResult ? analyzeVerificationCommand(command, { cwd }) : null;
+  const cmdAnalysis = shellResult ? analyzeVerificationCommand(command, { cwd }) : null;
   const isPendingEsmRerun = Boolean(
     shellResult &&
       tsContext?.pendingEsmError?.originalCommand &&
@@ -473,7 +425,7 @@ export function captureObservationsForEvent({
       /\b(?:TS2834|TS2835|ERR_MODULE_NOT_FOUND)\b/.test(outputExcerpt),
   );
   // Keep dsh's existing test-run classification outside the active stack checks.
-  const stackCheck = cmdAnalysis?.tsTypecheckSegments.length > 0 ||
+  const stackCheck = (tsContext && cmdAnalysis?.tsTypecheckSegments.length > 0) ||
     isPendingEsmRerun ||
     (elixirContext && shellResult && isMixCheck(command));
 
@@ -483,7 +435,7 @@ export function captureObservationsForEvent({
     eventType === 'start' ||
     (eventType === 'tool_result' &&
       ((['edit', 'write'].includes(tool) && !isError) ||
-        (tool === 'bash' && (isGitDiffCommand(command) || RE_TEST_COMMAND.test(command?.trim() ?? ''))))) ||
+        (tool === 'bash' && (isGitDiffCommand(command) || Boolean(cmdAnalysis))))) ||
     (eventType === 'finish' && finishStatus === 'attempt' && (role === 'build' || role === 'review'));
 
   if (needsGit && cwd) {
@@ -571,8 +523,9 @@ export function captureObservationsForEvent({
         exitCode,
         cancelled,
         timedOut,
-        outputText: outputExcerpt,
+        outputText,
         revisionSha256: revSha,
+        cwd,
       });
       if (tr) {
         testRuns.push(tr);
@@ -583,8 +536,8 @@ export function captureObservationsForEvent({
   if (tsContext || elixirContext) {
     captureStackObservations({
       cwd, eventType, finishStatus, tool, command: (stackCheck || isEsmError) ? command : null,
-      isError, exitCode, cancelled, timedOut, outputExcerpt,
-      tsContext, elixirContext, elixirStartDigest, gitTimeoutMs, gitObs, cmdAnalysis, isPendingEsmRerun,
+      isError, exitCode, cancelled, timedOut, outputExcerpt, outputText,
+      tsContext, elixirContext, elixirStartDigest, gitTimeoutMs, gitObs, cmdAnalysis: tsContext ? cmdAnalysis : null, isPendingEsmRerun,
       captureTestRun: stackCheck,
       facts, missing, testRuns,
     });

@@ -782,6 +782,7 @@ export function attachDshModulator(ctx, options = {}) {
         exitCode,
         errorCode,
         outputExcerpt: annotatedExcerpt,
+        outputText: rawText,
         elapsedMs: elapsedMs(st),
         maxElapsedMs,
         diffReads: st.diffReads,

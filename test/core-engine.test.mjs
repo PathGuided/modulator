@@ -1119,6 +1119,14 @@ describe('Evidence and finish decisions across events', () => {
     assert.equal(engine.getRecords().find((r) => r.opportunity.seq === 5).response.status, 'within_window');
   });
 
+  it('keeps an expected command open while its result is unknown', () => {
+    const engine = create();
+    engine.evaluate(edit());
+    const unknown = { command: 'npm test', passed: null, exit_code: 0, revision_sha256: revision };
+    engine.evaluate(result(2, { command: 'npm test', exit_code: 0, observations: { test_runs: [unknown] } }));
+    assert.equal(engine.getOpenObligations('sess-test-1').length, 1);
+  });
+
   it('preserves interrupted evidence and releases the gate after a clean rerun', () => {
     const engine = create();
     engine.evaluate(edit());

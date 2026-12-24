@@ -954,6 +954,7 @@ export function createOpenCodeHookController({
       isError,
       exitCode,
       outputExcerpt: outputSummary.output_excerpt,
+      outputText: rawText,
       elapsedMs: elapsedMs(st),
       maxElapsedMs,
       diffReads: st.diffReads,

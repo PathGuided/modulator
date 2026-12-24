@@ -503,6 +503,28 @@ describe('Universal Build & Chat Detectors', () => {
     assert.deepEqual(run('tests_green', makeFinish({ observations: { git } }), { history: [green] }), { matched: true });
   });
 
+  // node --test --test-name-pattern="differently wrapped" test/detectors-transforms.test.mjs
+  it('compares differently wrapped runs of one check and ignores unknown results', () => {
+    const git = { diff_sha256: SHA_A };
+    const observe = (seq, command, passed) => makeToolResult({
+      seq, command, observations: { git, test_runs: [{ command, passed, exit_code: 0, revision_sha256: SHA_A }] },
+    });
+    const green = observe(1, 'npm test', true);
+    const failed = observe(2, 'npm test 2>&1 | tail -20', false);
+    const unknown = observe(3, 'npm test | head', null);
+    const failedAgain = observe(4, 'timeout 60 npm test', false);
+    const regressed = (event, history) => run('tests_regressed_twice', event, { history }).matched;
+    assert.equal(regressed(failedAgain, [green, failed, unknown]), true);
+    assert.equal(regressed(unknown, [green, failed]), false);
+    assert.equal(regressed(observe(4, 'npm test -- api', false), [green, failed]), false);
+
+    assert.equal(run('tests_green', unknown, { history: [green] }).matched, true);
+    assert.equal(run('tests_green', unknown, { history: [failed] }).matched, false);
+    assert.deepEqual(run('tests_green', unknown), { matched: false, unknown: true });
+    const origin = { seq: 2, command: failed.command };
+    assert.equal(run('tests_green', observe(5, 'npm test', true), { history: [failed], origin }).matched, true);
+  });
+
   // node --test --test-name-pattern="path aliases" test/detectors-transforms.test.mjs
   it('rejects root and parent path aliases and ignores unrelated file evidence', () => {
     for (const path of ['/.', '///', './..', 'src/..', 'src\\..', 'C:/']) {

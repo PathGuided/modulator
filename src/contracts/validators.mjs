@@ -422,8 +422,8 @@ function validateObservations(obs, path, issues) {
         checkRequiredKeys(tr, ['command', 'passed'], tp, issues);
         checkUnknownKeys(tr, TEST_RUN_ALLOWED, tp, issues);
         if (Object.hasOwn(tr, 'command')) checkNonEmptyString(tr.command, 4096, `${tp}.command`, issues);
-        if (Object.hasOwn(tr, 'passed') && typeof tr.passed !== 'boolean') {
-          addIssue(issues, CONTRACT_ERROR_CODES.INVALID_TYPE, `${tp}.passed`, `${tp}.passed: expected boolean`);
+        if (Object.hasOwn(tr, 'passed') && tr.passed !== null && typeof tr.passed !== 'boolean') {
+          addIssue(issues, CONTRACT_ERROR_CODES.INVALID_TYPE, `${tp}.passed`, `${tp}.passed: expected boolean or null`);
         }
         if (Object.hasOwn(tr, 'exit_code') && tr.exit_code !== null && !Number.isSafeInteger(tr.exit_code)) {
           addIssue(issues, CONTRACT_ERROR_CODES.INVALID_TYPE, `${tp}.exit_code`, `${tp}.exit_code: expected integer or null`);

@@ -17,7 +17,7 @@ Each rule lists the roles it runs in. Sessions start in `chat`, so rules marked 
 ### Build & Review Context and Verification
 - `environment-facts` (`start`, `build`/`review`) — injects adapter-captured `{facts}` into the static start prefix.
 - `review-brief` (`start`, `review`) — injects `{review_brief}` into the static start prefix of isolated review sessions.
-- `green-checkpoint` (`tool_result`, `build`) — guards against finishing with unresolved regressions (`{regressed}`) in checks that passed earlier.
+- `green-checkpoint` (`tool_result`, `build`) — guards against finishing with unresolved regressions (`{regressed}`) in checks that passed earlier. `timeout`, `time`, `env` and output pipes do not make a run a different check.
 - `diff-hygiene` (`tool_result`, `build`) — guards against finishing with unresolved working-tree hygiene issues (`{problems}`).
 - `escalate-advisory` (`finish`, `review`, `pass`) — refuses a passing verdict when a substantive defect is marked advisory.
 
@@ -25,7 +25,7 @@ Each rule lists the roles it runs in. Sessions start in `chat`, so rules marked 
 Excluded by default on `claude-opus-*`, `claude-sonnet-*`, `gpt-5*`, `o3*`, `gemini-2.5-pro*`, and `gemini-3*-pro*`:
 - `use-edit-tools` (`tool_result`, `build`) — reminds to use native `edit`/`write` instead of shell rewrites.
 - `batch-calls` (`tool_result`, `build`/`review`) — reminds to batch independent calls after a 4-turn single-call streak.
-- `inspect-diff` (`tool_result`, `build`) — reminds to read diffs of 40+ lines after passing tests. Any `git diff` command that prints patches counts, alone or combined with others, once every changed tracked file has been shown at its current content; `--stat` and `--name-only` do not. Git leaves untracked files out, so a diff read also covers the new files present at that moment. A later edit to any changed file needs another read. Ignoring the reminder does not prevent the self-review.
+- `inspect-diff` (`tool_result`, `build`) — reminds to read diffs of 40+ lines after passing tests. A run piped into `tail`, `tee` or `cat` counts as passing only when the test runner's totals are visible; other filters, such as `grep` and `head`, leave a pass unknown. Any `git diff` command that prints patches counts, alone or combined with others, once every changed tracked file has been shown at its current content; `--stat` and `--name-only` do not. Git leaves untracked files out, so a diff read also covers the new files present at that moment. A later edit to any changed file needs another read. Ignoring the reminder does not prevent the self-review.
 - `trace-callers` (`tool_result`, `review`) — prompts reviewers to inspect callers and producers outside the diff.
 - `review-live-probe` (`tool_result`, `review`) — prompts reviewers to run a live command or boundary probe.
 - `triage-findings` (`finish`, `review`, `needs-fix`) — asks reviewers to deduplicate large sets of blocking findings.

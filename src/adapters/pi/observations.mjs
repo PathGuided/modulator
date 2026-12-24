@@ -17,6 +17,7 @@ import {
   RE_NON_CHECK_TS_CMD,
 } from '../../detectors/helpers.mjs';
 import { commandAndArgs, splitCommands, tokenizeShell } from '../../habit-guards.mjs';
+import { filtersKeepEnd, parseShellCommand, readTestSummary } from '../../shell-command.mjs';
 
 const DEFAULT_MAX_FILE_EXCERPT_CHARS = 8192;
 const MAX_SCHEMA_FILE_EXCERPT_CHARS = 32768;
@@ -924,225 +925,7 @@ function hashInputFiles(root, candidateFiles, stack) {
   return { digest: `sha256:${hash.digest('hex')}`, files: existingFiles };
 }
 
-// ---------------- Safe Shell Chain Parser & Command Classification ----------------
-
-/**
- * Parse a shell command into `&&`-chained segments while preserving strict exit-status semantics.
- * Rejects `;`, `||`, background `&`, subshells, command substitution, file redirections (except
- * `2>&1`/`1>&2`), and unguarded pipes `|` (pipes are allowed only after an explicit `set -o pipefail`).
- */
-function parseSafeShellChain(rawCommand) {
-  if (typeof rawCommand !== 'string') return null;
-  const trimmed = rawCommand.trim();
-  if (!trimmed || trimmed.length > 4096 || /[\r\n]/.test(trimmed)) return null;
-
-  const rawSegments = [];
-  let buf = '';
-  let quote = null;
-  let escaped = false;
-
-  for (let i = 0; i < trimmed.length; i += 1) {
-    const ch = trimmed[i];
-    const next = trimmed[i + 1];
-
-    if (escaped) {
-      buf += ch;
-      escaped = false;
-      continue;
-    }
-    if (quote === "'") {
-      if (ch === "'") quote = null;
-      buf += ch;
-      continue;
-    }
-    if (quote === '"') {
-      if (ch === '\\' && (next === '"' || next === '\\' || next === '$' || next === '`')) {
-        buf += ch;
-        escaped = true;
-        continue;
-      }
-      if (ch === '`' || (ch === '$' && next === '(')) return null;
-      if (ch === '"') quote = null;
-      buf += ch;
-      continue;
-    }
-
-    if (ch === '\\') {
-      buf += ch;
-      escaped = true;
-      continue;
-    }
-    if (ch === "'" || ch === '"') {
-      quote = ch;
-      buf += ch;
-      continue;
-    }
-    if (ch === '#' || ch === ';' || ch === '`' || ch === '(' || ch === ')') return null;
-    if (ch === '$' && next === '(') return null;
-    if (ch === '|' && next === '|') return null; // `||` masks failures
-    if (ch === '&' && next === '&') {
-      rawSegments.push(buf.trim());
-      buf = '';
-      i += 1;
-      continue;
-    }
-    if (ch === '&') {
-      // Allow `2>&1` or `1>&2` fd redirection only.
-      const prev = trimmed[i - 1];
-      if (prev === '>' && (next === '1' || next === '2')) {
-        buf += ch;
-        continue;
-      }
-      return null;
-    }
-    buf += ch;
-  }
-
-  if (quote !== null || escaped) return null;
-  rawSegments.push(buf.trim());
-  if (rawSegments.some((s) => !s)) return null;
-
-  let hasPipefail = false;
-  const parsed = [];
-
-  for (const seg of rawSegments) {
-    // Check for single pipe `|` outside quotes.
-    const pipeParts = splitOutsideQuotes(seg, '|');
-    if (!pipeParts) return null;
-    if (pipeParts.length > 1 && !hasPipefail) {
-      // Without pipefail, a pipeline's exit status is masked by the rightmost command.
-      return null;
-    }
-
-    const headRaw = pipeParts[0].trim();
-    const tokens = tokenizeShellSegment(headRaw);
-    if (!tokens || tokens.length === 0) return null;
-
-    const head = tokens.find(t => !RE_ENV_ASSIGN.test(t));
-    if (['exit', 'exec', 'return', 'source', '.', 'eval', 'alias', 'trap'].includes(head)) return null;
-    if (head === 'set') {
-      if (tokens.length !== 3 || !/^-[eu]*o$/.test(tokens[1]) || tokens[2] !== 'pipefail' || pipeParts.length !== 1) return null;
-      hasPipefail = true;
-    }
-
-    parsed.push({
-      raw: headRaw,
-      fullSegment: seg,
-      tokens,
-      piped: pipeParts.length > 1,
-    });
-  }
-
-  return { segments: parsed, hasPipefail };
-}
-
-function splitOutsideQuotes(str, delimiter) {
-  const parts = [];
-  let buf = '';
-  let quote = null;
-  let escaped = false;
-  for (let i = 0; i < str.length; i += 1) {
-    const ch = str[i];
-    if (escaped) {
-      buf += ch;
-      escaped = false;
-      continue;
-    }
-    if (quote === "'") {
-      if (ch === "'") quote = null;
-      buf += ch;
-      continue;
-    }
-    if (quote === '"') {
-      if (ch === '\\' && (str[i + 1] === '"' || str[i + 1] === '\\' || str[i + 1] === '$' || str[i + 1] === '`')) escaped = true;
-      else if (ch === '"') quote = null;
-      buf += ch;
-      continue;
-    }
-    if (ch === '\\') {
-      escaped = true;
-      buf += ch;
-      continue;
-    }
-    if (ch === "'" || ch === '"') {
-      quote = ch;
-      buf += ch;
-      continue;
-    }
-    if (ch === delimiter) {
-      parts.push(buf);
-      buf = '';
-      continue;
-    }
-    buf += ch;
-  }
-  if (quote !== null || escaped) return null;
-  parts.push(buf);
-  return parts;
-}
-
-function tokenizeShellSegment(seg) {
-  const tokens = [];
-  let cur = '';
-  let inToken = false;
-  let quote = null;
-  let escaped = false;
-
-  for (let i = 0; i < seg.length; i += 1) {
-    const ch = seg[i];
-    if (escaped) {
-      cur += ch;
-      inToken = true;
-      escaped = false;
-      continue;
-    }
-    if (quote === "'") {
-      if (ch === "'") quote = null;
-      else cur += ch;
-      inToken = true;
-      continue;
-    }
-    if (quote === '"') {
-      if (ch === '\\' && (seg[i + 1] === '"' || seg[i + 1] === '\\' || seg[i + 1] === '$' || seg[i + 1] === '`')) escaped = true;
-      else if (ch === '"') quote = null;
-      else cur += ch;
-      inToken = true;
-      continue;
-    }
-    if (ch === '\\') {
-      escaped = true;
-      inToken = true;
-      continue;
-    }
-    if (ch === "'" || ch === '"') {
-      quote = ch;
-      inToken = true;
-      continue;
-    }
-    if (/\s/.test(ch)) {
-      if (inToken) {
-        tokens.push(cur);
-        cur = '';
-        inToken = false;
-      }
-      continue;
-    }
-    cur += ch;
-    inToken = true;
-  }
-
-  if (quote !== null || escaped) return null;
-  if (inToken) tokens.push(cur);
-
-  // Strip safe fd redirections (`2>&1`, `1>&2`) and reject any file redirections (`>`, `<`).
-  const cleaned = [];
-  for (const tok of tokens) {
-    if (tok === '2>&1' || tok === '1>&2') continue;
-    if (/[<>]/.test(tok)) return null;
-    cleaned.push(tok);
-  }
-  return cleaned;
-}
+// ---------------- Command Classification ----------------
 
 function parseTscInvocation(args, segCwd, rawText) {
   if (args.some((a) => RE_TS_NON_CHECK_FLAG.test(a))) {
@@ -1182,6 +965,12 @@ function parseTscInvocation(args, segCwd, rawText) {
   };
 }
 
+// Script bodies such as `c8 node --test` or `cross-env CI=1 jest`.
+function isWrappedTestRunner(segments) {
+  return segments?.length === 1 && filtersKeepEnd(segments[0].filters) &&
+    segments[0].tokens.some((t) => t === '--test' || DIRECT_TEST_RUNNERS.has(basename(t)));
+}
+
 function classifyDirectCommandTokens(tokens, segCwd, repoRoot, rawText, depth = 0) {
   let idx = 0;
   while (idx < tokens.length && RE_ENV_ASSIGN.test(tokens[idx])) idx += 1;
@@ -1190,9 +979,17 @@ function classifyDirectCommandTokens(tokens, segCwd, repoRoot, rawText, depth = 
 
   const head = rest[0];
   const headBase = basename(head).toLowerCase();
-  if (['npm', 'pnpm', 'yarn', 'npx', 'bun', 'bunx'].includes(headBase) &&
-      rest.some(arg => /^(?:--if-present|--dry-run|--help|-h|--version|--workspaces?|-w|--filter)(?:=|$)/.test(arg))) {
-    return { kind: 'other', raw: rawText };
+  if (['npm', 'pnpm', 'yarn', 'npx', 'bun', 'bunx'].includes(headBase)) {
+    if (rest.some(arg => /^(?:--if-present|--dry-run|--help|-h|--version)(?:=|$)/.test(arg))) {
+      return { kind: 'other', raw: rawText };
+    }
+    // Another package's script cannot be inspected here, so it proves only its exit code.
+    if (rest.some(arg => /^(?:--workspaces?|-ws?|--filter)(?:=|$)/.test(arg))) {
+      const scriptName = rest[1] === 'run' ? rest[2] : rest[1];
+      return KNOWN_VERIFY_SCRIPTS.has(scriptName)
+        ? { kind: 'test_run', raw: rawText, scriptName, summaryIsFinal: false }
+        : { kind: 'other', raw: rawText };
+    }
   }
 
   if (head === 'cd') {
@@ -1300,13 +1097,19 @@ function classifyDirectCommandTokens(tokens, segCwd, repoRoot, rawText, depth = 
       const pkg = readNearestPackageJson(repoRoot, effectiveSegCwd);
       const scriptBody = pkg?.parsed?.scripts?.[scriptName];
       if (typeof scriptBody === 'string' && scriptBody.trim()) {
+        const pkgDir = dirname(pkg.absPath);
+        const subAnalysis = analyzeVerificationCommand(scriptBody, {
+          cwd: pkgDir,
+          repoRoot,
+          depth: depth + 1,
+        });
+        // npm reports nothing when a command after the tests fails, so the runner's
+        // totals describe the script only when the runner is the last thing it runs.
+        const fallbackSegments = subAnalysis ? null : parseShellCommand(scriptBody)?.segments;
+        const scriptMasked = subAnalysis?.checksMasked ?? fallbackSegments?.some(seg => seg.masked);
+        const summaryIsFinal = !pkg.parsed.scripts[`post${scriptName}`] &&
+          (subAnalysis ? subAnalysis.endsWithSummary : isWrappedTestRunner(fallbackSegments));
         if (!extraHasNonCheckFlag) {
-          const pkgDir = dirname(pkg.absPath);
-          const subAnalysis = analyzeVerificationCommand(scriptBody, {
-            cwd: pkgDir,
-            repoRoot,
-            depth: depth + 1,
-          });
           if (subAnalysis && subAnalysis.tsTypecheckSegments.length > 0 && !subAnalysis.escapedCheckout) {
             const firstTc = subAnalysis.tsTypecheckSegments[0];
             // Merge any `-p`/`--project`/`-b` args forwarded via `-- -p ...`
@@ -1319,12 +1122,13 @@ function classifyDirectCommandTokens(tokens, segCwd, repoRoot, rawText, depth = 
               explicitFiles: [...firstTc.explicitFiles, ...(extraParsed.explicitFiles ?? [])],
               raw: rawText,
               scriptName,
+              summaryIsFinal,
             };
           }
         }
         // Script exists in package.json but does NOT invoke a clean TS compiler check.
         if (KNOWN_VERIFY_SCRIPTS.has(scriptName) || /^(?:test|check|lint|typecheck)[:_-]/.test(scriptName)) {
-          return { kind: 'test_run', raw: rawText, scriptName };
+          return { kind: 'test_run', raw: rawText, scriptName, summaryIsFinal, scriptMasked };
         }
         return { kind: 'other', raw: rawText };
       }
@@ -1333,7 +1137,7 @@ function classifyDirectCommandTokens(tokens, segCwd, repoRoot, rawText, depth = 
     // Without package.json proof, NEVER classify a package script as verified `ts_typecheck`,
     // only as a generic `test_run` if it is a known verification script name.
     if (KNOWN_VERIFY_SCRIPTS.has(scriptName)) {
-      return { kind: 'test_run', raw: rawText, scriptName };
+      return { kind: 'test_run', raw: rawText, scriptName, summaryIsFinal: depth < MAX_SCRIPT_RESOLVE_DEPTH };
     }
     return { kind: 'other', raw: rawText };
   }
@@ -1349,7 +1153,9 @@ function classifyDirectCommandTokens(tokens, segCwd, repoRoot, rawText, depth = 
   if (headBase === 'go' && rest[1] === 'test') return { kind: 'test_run', raw: rawText };
   if (headBase === 'cargo' && rest[1] === 'test') return { kind: 'test_run', raw: rawText };
   if (headBase === 'mix' && (rest[1] === 'compile' || rest[1] === 'test')) {
-    return { kind: 'test_run', raw: rawText };
+    // An umbrella project keeps testing after one app fails, and each app prints its own totals.
+    const umbrella = Boolean(segCwd && existsSync(join(segCwd, 'apps')));
+    return { kind: 'test_run', raw: rawText, summaryIsFinal: !umbrella };
   }
   if (DIRECT_TEST_RUNNERS.has(headBase)) {
     // Reject invalid tokens for legacy parity
@@ -1362,11 +1168,13 @@ function classifyDirectCommandTokens(tokens, segCwd, repoRoot, rawText, depth = 
 }
 
 /**
- * Analyze a shell command (standalone or `&&`-chained) to determine whether it executes
- * verification tests and/or trusted TypeScript compiler checks inside the checkout.
+ * Analyze a shell command to determine whether it executes verification tests and/or trusted
+ * TypeScript compiler checks inside the checkout. Returns null when it runs neither.
+ *
+ * `timeLimited` is true when `timeout` already bounds every check in the command.
  */
 export function analyzeVerificationCommand(command, options = {}) {
-  const chain = parseSafeShellChain(command);
+  const chain = parseShellCommand(command);
   if (!chain) return null;
 
   const cwd = typeof options.cwd === 'string' && options.cwd ? options.cwd : null;
@@ -1379,12 +1187,17 @@ export function analyzeVerificationCommand(command, options = {}) {
 
   let segCwd = cwd && existsSync(cwd) ? canonicalPath(cwd) : cwd;
   let escapedCheckout = false;
-  const tsTypecheckSegments = [];
-  const testRunSegments = [];
+  let tsTypecheckSegments = [];
+  let testRunSegments = [];
   let hasNonCheckTs = false;
 
   for (const seg of chain.segments) {
-    const info = classifyDirectCommandTokens(seg.tokens, segCwd, repoRoot, seg.raw, depth);
+    const info = {
+      ...classifyDirectCommandTokens(seg.tokens, segCwd, repoRoot, seg.raw, depth),
+      seg,
+    };
+    // A package manager inherits its script's exit code, including a pipeline's final filter.
+    if (info.scriptMasked) seg.masked = true;
     if (info.kind === 'cd') {
       if (repoRoot && segCwd && info.targetDir) {
         const nextResolved = resolveInsideCheckout(repoRoot, resolve(segCwd, info.targetDir));
@@ -1413,6 +1226,32 @@ export function analyzeVerificationCommand(command, options = {}) {
     return null;
   }
 
+  // Compiler evidence needs an exit code that covers the whole command.
+  if (chain.segments.some((seg) => seg.masked)) {
+    testRunSegments = [...testRunSegments, ...tsTypecheckSegments];
+    tsTypecheckSegments = [];
+  }
+  const checks = [...testRunSegments, ...tsTypecheckSegments];
+
+  // Totals printed by one of several runs say nothing about the others.
+  const suites = testRunSegments.filter((info) =>
+    (info.kind === 'test_run' || info.summaryIsFinal) && !['lint', 'typecheck'].includes(info.scriptName));
+  const [suite] = suites;
+  // A masked run shares its output with every command in the chain. A log
+  // reader before or after the run can supply unrelated passing totals.
+  const checksMasked = checks.some(info => info.seg.masked);
+  const isolatedOutput = !checksMasked || chain.segments.every(seg => {
+    if (seg === suite?.seg) return true;
+    if (seg.filters.length) return false;
+    return ['cd', 'set'].includes(seg.tokens[0]) || /^echo\s+[\w.-]+$/.test(seg.raw);
+  });
+  const summaryCheck = isolatedOutput && suites.length === 1 && !escapedCheckout && suite.summaryIsFinal !== false &&
+    filtersKeepEnd(suite.seg.filters) &&
+    checks.every((info) => info === suite || !info.seg.masked) &&
+    !suite.seg.tokens.some((t) => /^--no-(?:fail-fast|bail)$/.test(t))
+    ? suite
+    : null;
+
   return {
     command: command.trim(),
     escapedCheckout,
@@ -1420,7 +1259,13 @@ export function analyzeVerificationCommand(command, options = {}) {
     tsTypecheckSegments,
     testRunSegments,
     isTypecheck: tsTypecheckSegments.length > 0 && !escapedCheckout,
-    isTestRun: testRunSegments.length > 0 || tsTypecheckSegments.length > 0,
+    isTestRun: checks.length > 0,
+    timeLimited: checks.every((info) => info.seg.timeLimited),
+    canTimeOut: checks.some((info) => info.seg.timeLimited),
+    checksMasked,
+    filtersCanFail: chain.segments.some((seg) => !filtersKeepEnd(seg.filters)),
+    summaryCheck,
+    endsWithSummary: Boolean(summaryCheck && summaryCheck.seg === chain.segments.at(-1)),
   };
 }
 
@@ -1547,10 +1392,21 @@ function evaluateTsTypecheckCoverage(root, typecheckSegments, changedFiles) {
   return { covers, targetLabel };
 }
 
+// Whether the shell's exit code describes the checks. A failing `grep` can cause a non-zero
+// code, and `timeout` exits with 124 or more when it stops the command or cannot start it.
+function exitCodeDecides(analysis, succeeded, exitCode) {
+  if (!analysis) return true;
+  if (analysis.checksMasked) return false;
+  return succeeded || (!analysis.filtersCanFail && !(analysis.canTimeOut && exitCode >= 124));
+}
+
 /**
  * Build a structured test-run observation from a shell tool result when the command
- * looks like a verification/test/typecheck/migration check (including safe `&&` chains).
- * Never marks `passed: true` on error, non-zero exit, cancellation, or timeout.
+ * looks like a verification/test/typecheck/migration check.
+ *
+ * `passed` is null when neither the exit code nor the visible output settles the result:
+ * for example, `npm test | tail` exits with the status of `tail`. It is never true on
+ * error, non-zero exit, cancellation, or timeout.
  */
 export function extractTestRunObservation({
   command,
@@ -1570,41 +1426,51 @@ export function extractTestRunObservation({
   const trimmed = command.trim();
   const analysis = analyzeVerificationCommand(trimmed, { cwd });
   if (!analysis) {
-    if (!allowExactCommand || !parseSafeShellChain(trimmed)) {
-      return null;
-    }
+    const segments = allowExactCommand ? parseShellCommand(trimmed)?.segments : null;
+    if (!segments || segments.some((seg) => seg.masked)) return null;
   }
 
   if (!Number.isSafeInteger(exitCode) && !isError && !cancelled && !timedOut) return null;
-  const passed = !isError && exitCode === 0 && !cancelled && !timedOut;
-  const obs = {
+
+  const succeeded = !isError && exitCode === 0;
+  const conclusive = exitCodeDecides(analysis, succeeded, exitCode);
+
+  const text = typeof outputText === 'string' ? outputText : '';
+  const lines = conclusive
+    ? text.split(/\r?\n/).slice(0, 400)
+    : text.replace(/\x1b\[[0-9;]*m/g, '').split(/\r?\n/);
+  const failedCases = [];
+  const passedCases = [];
+  for (const line of lines) {
+    const trimmedLine = line.trim();
+    if (!trimmedLine || trimmedLine.length > 512) continue;
+    if (/^(?:✖|FAIL\b|not ok\b|✗)/i.test(trimmedLine)) {
+      failedCases.push(trimmedLine);
+    } else if (/^(?:✔|PASS\b|ok \d+\b|✓)/i.test(trimmedLine)) {
+      passedCases.push(trimmedLine);
+    }
+  }
+
+  let passed;
+  if (cancelled || timedOut || failedCases.length > 0) {
+    passed = false;
+  } else if (conclusive) {
+    passed = succeeded;
+  } else {
+    passed = readTestSummary(lines);
+    if (passed && !(succeeded && analysis.summaryCheck)) passed = null;
+  }
+
+  return {
     command: trimmed.slice(0, 4096),
     passed,
     ...(exitCode !== undefined ? { exit_code: exitCode } : {}),
     ...(target ? { target: String(target).slice(0, 4096) } : {}),
     ...(revisionSha256 ? { revision_sha256: revisionSha256 } : {}),
+    ...(failedCases.length > 0 ? { failed_cases: failedCases.slice(0, 50) } : {}),
+    // Passing lines from an unsettled run may be a selection of its output.
+    ...(passedCases.length > 0 && passed !== null ? { passed_cases: passedCases.slice(0, 50) } : {}),
   };
-
-  if (typeof outputText === 'string' && outputText.length > 0) {
-    const failedCases = [];
-    const passedCases = [];
-    for (const line of outputText.split(/\r?\n/).slice(0, 400)) {
-      const trimmedLine = line.trim();
-      if (!trimmedLine || trimmedLine.length > 512) continue;
-      if (/^(?:✖|FAIL\b|not ok\b|✗)/i.test(trimmedLine)) {
-        failedCases.push(trimmedLine);
-      } else if (/^(?:✔|PASS\b|ok \d+\b|✓)/i.test(trimmedLine)) {
-        passedCases.push(trimmedLine);
-      }
-    }
-    if (failedCases.length > 0) {
-      obs.failed_cases = failedCases.slice(0, 50);
-      obs.passed = false;
-    }
-    if (passedCases.length > 0) obs.passed_cases = passedCases.slice(0, 50);
-  }
-
-  return obs;
 }
 
 // ---------------- Node ESM Import-Error & Clean-Fix Observations ----------------
@@ -2007,6 +1873,7 @@ export function captureObservationsForEvent({
   isError = false,
   exitCode = null,
   outputExcerpt = '',
+  outputText = outputExcerpt,
   cancelled = false,
   timedOut = false,
   finishStatus = null,
@@ -2113,7 +1980,7 @@ export function captureObservationsForEvent({
   }
 
   captureStackObservations({
-    cwd, eventType, finishStatus, tool, command, isError, exitCode, cancelled, timedOut, outputExcerpt,
+    cwd, eventType, finishStatus, tool, command, isError, exitCode, cancelled, timedOut, outputExcerpt, outputText,
     tsContext, elixirContext, elixirStartDigest, gitTimeoutMs, gitObs, cmdAnalysis, isPendingEsmRerun,
     facts, missing, testRuns,
   });
@@ -2131,7 +1998,7 @@ export function captureObservationsForEvent({
 // Pi and dsh share input snapshots and verification evidence. Host-specific
 // error handling, Git observations and output capture stay in each adapter.
 export function captureStackObservations({
-  cwd, eventType, finishStatus, tool, command, isError, exitCode, cancelled, timedOut, outputExcerpt,
+  cwd, eventType, finishStatus, tool, command, isError, exitCode, cancelled, timedOut, outputExcerpt, outputText,
   tsContext, elixirContext, elixirStartDigest, gitTimeoutMs, gitObs, cmdAnalysis, isPendingEsmRerun,
   captureTestRun = true,
   facts, missing, testRuns,
@@ -2256,7 +2123,7 @@ export function captureStackObservations({
         if (verified) {
           facts.ts_last_verified_input_digest = endDigest;
           tsContext?.onTsState?.({ type: 'typecheck_passed', digest: endDigest });
-        } else if (!passed) {
+        } else if (!passed && exitCodeDecides(cmdAnalysis, false, exitCode)) {
           tsContext?.onTsState?.({ type: 'typecheck_failed', digest: endDigest });
         }
       } else if (cmdAnalysis?.escapedCheckout && cmdAnalysis.tsTypecheckSegments.length > 0 && tsDigest) {
@@ -2273,7 +2140,7 @@ export function captureStackObservations({
             exitCode,
             cancelled,
             timedOut,
-            outputText: outputExcerpt,
+            outputText,
             revisionSha256: mixCheck ? facts.elixir_input_digest : useTsRevision ? tsDigest : gitRevSha,
             cwd,
             target: typecheckTarget,
@@ -2303,7 +2170,7 @@ export function captureStackObservations({
           tr.passed = false;
           missing.push('esm_import_unstable_inputs');
         }
-        if (cmdAnalysis?.isTypecheck && !tr.passed) {
+        if (cmdAnalysis?.isTypecheck && tr.passed === false) {
           facts.ts_typecheck_verified = false;
           tsContext?.onTsState?.({ type: 'typecheck_failed', digest: tsDigest });
         }

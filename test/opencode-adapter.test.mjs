@@ -974,13 +974,13 @@ describe('OpenCode v2 Adapter — Hook Delivery, Prefix Stability, Refusal, Sile
     assert.ok(gitRes.git.problems.some((p) => p.includes('Merge conflict marker')));
 
     assert.equal(extractTestRunObservation({ command: 'npm test', isError: false }), null);
-    // Test-run extraction: standalone passes, pipeline ignored, cancelled/non-zero never passes.
+    // Test-run extraction: standalone passes, pipeline alone is unknown, cancelled/non-zero never passes.
     assert.equal(
       extractTestRunObservation({ command: 'npm test', isError: false, exitCode: 0 }).passed,
       true,
     );
     assert.equal(
-      extractTestRunObservation({ command: 'npm test | tee log.txt', isError: false, exitCode: 0 }),
+      extractTestRunObservation({ command: 'npm test | tee log.txt', isError: false, exitCode: 0 }).passed,
       null,
     );
     assert.equal(

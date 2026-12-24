@@ -396,7 +396,10 @@
       "required": ["command", "passed"],
       "properties": {
         "command": { "type": "string", "minLength": 1, "maxLength": 4096 },
-        "passed": { "type": "boolean" },
+        "passed": {
+          "type": ["boolean", "null"],
+          "description": "null when neither the exit code nor the visible output settles the result."
+        },
         "exit_code": { "type": ["integer", "null"] },
         "target": { "type": "string", "maxLength": 4096 },
         "revision_sha256": { "type": "string", "pattern": "^sha256:[0-9a-f]{64}$" },
