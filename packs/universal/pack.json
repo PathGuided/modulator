@@ -4,7 +4,7 @@
   "layer": "universal",
   "version": "2.0.0",
   "owner": "pathguided",
-  "digest": "sha256:2a44b3ee3f2be96a4bffd3c5311d267de129dee68c41f4c197b62903d4161d46",
+  "digest": "sha256:152accf86d0919f078ee7775d6f1a6f7359dc1ee8dbb39b29bb2878def29c312",
   "description": "Clean, hint-free universal defaults for chat, build, and review sessions. Provides low-cost recovery and output hygiene in chat, workhorse habit reminders with frontier model exclusions, and verification and gated isolated self-review in build and review.",
   "rules": [
     {
@@ -219,6 +219,30 @@
         "context-hygiene",
         "shell",
         "chat-safe"
+      ]
+    },
+    {
+      "id": "limit-root-search-time",
+      "pack": "universal",
+      "description": "Stop a search of the whole disk (`find /`) after 2 minutes when the model set no time limit, because some of these searches never finish.",
+      "when": {
+        "event": "tool_call",
+        "role": "build",
+        "tool": [
+          "bash"
+        ],
+        "detector": "root_search_unlimited"
+      },
+      "do": {
+        "change": {
+          "transform": "limit_command_time",
+          "params": {
+            "seconds": 120
+          }
+        }
+      },
+      "tags": [
+        "shell"
       ]
     },
     {

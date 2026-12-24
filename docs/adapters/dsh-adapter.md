@@ -19,12 +19,12 @@ The DeepSeek Harness adapter ([`src/adapters/dsh/`](../../src/adapters/dsh/index
 Activation fails closed if any enabled rule requires an unsupported capability:
 
 - The bundled [universal pack](../../packs/universal/pack.json) fails activation by default because `fresh-self-review` requires `isolated_review`.
-- Any pack containing a `change_input` rule (such as one using `widen_small_read`) fails activation. The exceptions are the bundled `limit-test-time` and `limit-command-time`, including team overrides of them: the plugin turns them off, because `dsh` already limits foreground `bash` commands to 120 seconds by default.
+- Any pack containing a `change_input` rule (such as one using `widen_small_read`) fails activation. The exceptions are the bundled `limit-root-search-time`, `limit-test-time` and `limit-command-time`, including team overrides of them: the plugin turns them off, because `dsh` already limits foreground `bash` commands to 120 seconds by default.
 - Because Cordis catches synchronous throws inside `apply()` and continues booting, [`src/adapters/dsh/plugin.mjs`](../../src/adapters/dsh/plugin.mjs) writes the rejection to `stderr` and installs fail-closed barriers on `agent/created`, `agent/pre-step`, and `ctx.tools.guard()` so the session halts before any model request is sent.
 
 ## Compatible subset and configuration
 
-Disable `fresh-self-review` explicitly rather than downgrading enforcement. 18 of the 21 bundled universal rules—and stack packs such as `typescript-node` and `elixir`—then activate cleanly on `dsh` headless.
+Disable `fresh-self-review` explicitly rather than downgrading enforcement. 18 of the 22 bundled universal rules—and stack packs such as `typescript-node` and `elixir`—then activate cleanly on `dsh` headless.
 
 ### Patch overlay for `dsh --patch`
 

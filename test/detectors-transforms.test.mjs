@@ -88,6 +88,7 @@ describe('Trusted Detector & Transform Registry Factory', () => {
       'batched_turn',
       'shell_rewrote_source',
       'native_edit',
+      'root_search_unlimited',
       'test_run_unlimited',
       'command_unlimited',
       'long_shell_output',

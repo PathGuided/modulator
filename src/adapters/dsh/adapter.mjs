@@ -49,14 +49,15 @@ const UNSUPPORTED_DSH_CAPABILITIES = Object.freeze([
 
 /**
  * Bundled universal rule IDs that require capabilities absent on `dsh` headless
- * (`fresh-self-review` requires `isolated_review`, `limit-test-time` and
- * `limit-command-time` require `change_input`).
+ * (`fresh-self-review` requires `isolated_review`, the three time-limit rules
+ * require `change_input`).
  * Operators pass this explicitly via `DSH_MODULATOR_DISABLE_RULES` or `.modulator/config.json` rather than bypassing
  * Guarantee 2 fail-closed validation.
  */
 export const DSH_COMPATIBLE_DISABLED_RULES = Object.freeze([
   'fresh-self-review',
   'limit-command-time',
+  'limit-root-search-time',
   'limit-test-time',
 ]);
 
@@ -64,6 +65,7 @@ const HAS_TIME_LIMIT = 'dsh already limits every foreground bash command to 120 
 /** Rules the plugin turns off itself because `dsh` already does their job. */
 export const DSH_BUILT_IN_RULES = Object.freeze({
   'limit-command-time': HAS_TIME_LIMIT,
+  'limit-root-search-time': HAS_TIME_LIMIT,
   'limit-test-time': HAS_TIME_LIMIT,
 });
 

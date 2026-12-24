@@ -85,7 +85,7 @@ Four headless runs executed `read` on `note.txt` (or held an open SSE stream for
 - **Engine warning:** `@deepseek-ai/dsh@0.3.0-rc.4` declares `engines.node: "^24.22.3 || >=26.13.1"` and is a release candidate in developer preview; npm emits `EBADENGINE` on older Node 24 builds (e.g., Node 24.9.0), though the headless probes passed.
 - **Unverified / unsupported flags:** `change_input` (excluded upstream), `isolated_review` (requires a separate snapshot/isolation/accounting probe), and `cancel_observation` (standalone plugin cannot distinguish `SIGINT` from `SIGTERM`) remain `false`.
 - Eight of the ten fixture definitions pass individual capability checks. Disabling `widen-narrow-read` and `fresh-self-review` leaves six active rules after overrides and existing disablements. The [fixture comparison](./dsh-spike.md#reproduce-the-comparison) reproduces both counts.
-- The bundled universal pack has 21 rules. `fresh-self-review`, `limit-test-time` and `limit-command-time` require an unsupported capability; the plugin turns off the two time-limit rules itself.
+- The bundled universal pack has 22 rules. `fresh-self-review`, `limit-root-search-time`, `limit-test-time` and `limit-command-time` require an unsupported capability; the plugin turns off the three time-limit rules itself.
 - **Shipped headless scope:** The headless plugin ([`dsh-adapter.md`](./dsh-adapter.md)) ships in the flat root repository without external dependencies while `dsh` remains in preview and non-headless surfaces remain unverified.
 
 ## Reproduce the probes

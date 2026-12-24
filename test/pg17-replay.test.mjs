@@ -37,7 +37,7 @@ describe('Real v2 PG17 Offline Replay (scripts/pg17-replay.mjs)', () => {
     assert.equal(first.offline_only, true);
     assert.equal(first.pack.pack_id, 'pathguided-universal');
     assert.equal(first.pack.version, '2.0.0');
-    assert.equal(first.pack.rule_count, 21);
+    assert.equal(first.pack.rule_count, 22);
     assert.equal(first.runs.length, 2);
 
     // Byte-for-byte determinism across independent runPg17Replay() invocations

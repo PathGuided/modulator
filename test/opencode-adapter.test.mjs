@@ -250,6 +250,7 @@ describe('OpenCode v2 Adapter — Contracts, Capabilities & Fail-Closed Activati
       'green-checkpoint',
       'inspect-diff',
       'limit-command-time',
+      'limit-root-search-time',
       'limit-test-time',
       'offload-large-output',
       'shell-output-compact',

@@ -19,6 +19,7 @@ On Windows, rules treat Pi's `powershell` tool and DeepSeek Harness's `pwsh` too
 ### Build & Review Context and Verification
 - `environment-facts` (`start`, `build`/`review`) — injects adapter-captured `{facts}` into the static start prefix.
 - `review-brief` (`start`, `review`) — injects `{review_brief}` into the static start prefix of isolated review sessions.
+- `limit-root-search-time` (`tool_call`, `build`) — stops a search of the whole disk (`find /`) after 2 minutes when the command has no time limit.
 - `limit-test-time` (`tool_call`, `build`) — stops tests, lint, type checks and inline scripts after 10 minutes when the command has no time limit. See [Time limits for commands](#time-limits-for-commands).
 - `limit-command-time` (`tool_call`, `build`) — stops other commands after 30 minutes when they have no time limit.
 - `green-checkpoint` (`tool_result`, `build`) — guards against finishing with unresolved regressions (`{regressed}`) in checks that passed earlier. `timeout`, `time`, `env` and output pipes do not make a run a different check.
@@ -38,14 +39,17 @@ Excluded by default on `claude-opus-*`, `claude-sonnet-*`, `claude-fable-*`, `cl
 
 ## Time limits for commands
 
-Pi's `bash` tool has no default time limit, so one command that never ends can block a session. In `build`, two rules set the tool's `timeout` when the model did not:
+Pi's `bash` tool has no default time limit, so one command that never ends can block a session. In `build`, three rules set the tool's `timeout` when the model did not:
 
 | Rule | Commands | Limit |
 | --- | --- | --- |
+| `limit-root-search-time` | `find` with `/` as a starting folder, also in a pipeline, after other quick commands, or in `$(...)` | 120 seconds |
 | `limit-test-time` | Tests, lint, type checks, and inline scripts: `node -e`, `python -c`, or code sent to an interpreter through a heredoc or pipe | 600 seconds |
 | `limit-command-time` | Everything else, such as installs, builds and servers in the foreground | 1800 seconds |
 
 At the limit, Pi stops the command and gives the model the output so far, followed by `Command timed out after 600 seconds`. A stopped test run counts as neither a pass nor a regression.
+
+A stopped search can lose matches. `find`, `head` and `grep` hold back short output until they have more or finish, and Pi cannot show what they had not written yet. After `find / -name tsc | head -10`, the model may therefore see only that the command timed out.
 
 These commands get no limit:
 
@@ -54,11 +58,11 @@ These commands get no limit:
 - **Database migrations and rollbacks,** because stopping one part-way can leave the database half changed. They are recognized by name in the command and in the package scripts it runs, for example `migrate`, `rollback`, `migration:run` or `alembic`. Pi cannot detect database changes inside arbitrary programs.
 - **Package scripts Pi cannot inspect,** because these could hide a migration or a longer limit. These include workspace selections, scripts outside the checkout, package commands inside `$(...)` or parentheses, nested scripts with unsupported shell syntax or too many levels of indirection, and commands started through `cmd /c` or PowerShell (`pwsh -Command`). `cd app; npm test`, or `cd app` on its own line before `npm test`, gets no limit either, because `npm` runs in a different folder if `cd` fails; `cd app && npm test` gets one.
 
-A limit covers the whole command: `npm run build && npm test` gets 10 minutes in total. A test command that the rules cannot read, for example one that writes its output to a file, gets 30 minutes.
+A limit covers the whole command: `npm run build && npm test` gets 10 minutes in total. A test command that the rules cannot read, for example one that writes its output to a file, gets 30 minutes. A command with `find /` gets 2 minutes only if the rest is known to be quick, such as `cd`, `head`, `grep` or `node --version`. In `find / -name tsc; npm test`, the tests keep their 10 minutes, and a build or an unknown program keeps its 30 minutes. Searches in other folders, such as `find /usr` or `find ~`, also get 30 minutes.
 
-Both rules are off in `dsh`, OpenCode and `modulator-harness`, which stop commands after 2 minutes by default.
+These rules are off in `dsh`, OpenCode and `modulator-harness`, which stop commands after 2 minutes by default.
 
-If your suite needs longer, replace the rule in `.modulator/pack.json`. For `limit-command-time`, use the same rule with that ID and the detector `command_unlimited`.
+If your suite needs longer, replace the rule in `.modulator/pack.json`. For `limit-command-time`, use the same rule with that ID and the detector `command_unlimited`; for `limit-root-search-time`, the detector is `root_search_unlimited`.
 
 ```json
 {
@@ -87,4 +91,4 @@ modulator trust approve --pack-id my-team --repo .
 modulator explain --repo .
 ```
 
-To turn a limit off, add `"limit-test-time"`, `"limit-command-time"` or both to `disabled_rules` in `.modulator/config.json`, or set `MODULATOR_DISABLE_RULES`.
+To turn a limit off, add its ID, for example `"limit-test-time"`, to `disabled_rules` in `.modulator/config.json`, or set `MODULATOR_DISABLE_RULES`.

@@ -7,7 +7,7 @@ import { createDefaultRegistry } from '../detectors/index.mjs';
 import { createTrustStore, discoverPacks, enginePackOptions, resolvePacks } from '../packs/index.mjs';
 
 // The harness's `bash` tool already stops every command after 120 seconds by default.
-const NOT_APPLICABLE = ['limit-test-time', 'limit-command-time'];
+const NOT_APPLICABLE = ['limit-root-search-time', 'limit-test-time', 'limit-command-time'];
 // Both rules advise on tools or batching that a bash-only loop does not have.
 const NEEDS_FILE_TOOLS = ['use-edit-tools', 'batch-calls'];
 // Detectors that need only the messages. After a session without saved events, the

@@ -111,9 +111,11 @@ export function parseShellCommand(rawCommand, cwd, forwardedArgs) {
  * `&`, `|`, a newline or null. `nested` is true when the command contains a
  * substitution, a subshell, a comment or an unusual redirection. Returns null when it cannot be split.
  */
-function splitShellCommand(command) {
+function splitShellCommand(command, onSubstitution) {
   const commands = [];
   const open = []; // Unclosed `"`, `(` and backticks.
+  const substitutionDepths = [];
+  let lastEscaped = -1;
   const heredocs = [];
   let nested = false;
   let start = 0;
@@ -136,8 +138,13 @@ function splitShellCommand(command) {
     if (ch === '\\' && (inside !== '"' || (next && '"\\$`'.includes(next)))) {
       if (next === undefined) return null;
       i += 1;
+      lastEscaped = i;
     } else if (ch === '`' || (ch === '$' && next === '(')) {
       nested = true;
+      if (onSubstitution && ch === '$') {
+        substitutionDepths.push(open.length + 1);
+        onSubstitution(i, true);
+      }
       if (ch === '$') i += 1;
       if (inside === ch) open.pop();
       else open.push(ch === '$' ? '(' : ch);
@@ -154,9 +161,13 @@ function splitShellCommand(command) {
       open.push(ch);
     } else if (ch === ')') {
       if (open.pop() !== '(') return null;
+      if (onSubstitution && substitutionDepths.at(-1) === open.length + 1) {
+        substitutionDepths.pop();
+        onSubstitution(i, false);
+      }
     } else if (ch === '#') {
       nested = true;
-      if (i > 0 && !/[\s;&|()]/.test(command[i - 1])) continue;
+      if (i > 0 && (lastEscaped === i - 1 || !/[\s;&|()]/.test(command[i - 1]))) continue;
       const end = command.indexOf('\n', i);
       i = end < 0 ? command.length : end - 1;
     } else if (ch === '<' && next === '<') {
@@ -195,6 +206,35 @@ function splitShellCommand(command) {
     else if (last?.operator !== '&') return null;
   }
   return { commands, nested };
+}
+
+// Timing only. Inspect each substitution as its own command. Leave a word
+// in its place so that arguments and quotes stay with the enclosing command.
+export function exposeCommandSubstitutions(command) {
+  const parents = [];
+  const nested = [];
+  let current = '';
+  let offset = 0;
+  const parsed = splitShellCommand(command, (index, opening) => {
+    current += command.slice(offset, index);
+    if (opening) {
+      parents.push(current + '$substitution');
+      current = '';
+      offset = index + 2;
+    } else {
+      nested.push(current);
+      current = parents.pop();
+      offset = index + 1;
+    }
+  });
+  // Newlines also separate commands that already end in a semicolon.
+  return parsed ? [current + command.slice(offset), ...nested].join('\n') : null;
+}
+
+// Inspect each command after exposing substitutions. Quoted semicolons and
+// redirects belong to the current command, unlike a pipe or a following &&.
+export function timingCommands(command) {
+  return splitShellCommand(command)?.commands.map(({ text }) => text);
 }
 
 /**

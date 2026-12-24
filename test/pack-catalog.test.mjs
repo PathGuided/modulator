@@ -455,6 +455,7 @@ describe('Model exclusions protect frontier/high-cost models from workhorse habi
       'green-checkpoint',
       'diff-hygiene',
       'escalate-advisory',
+      'limit-root-search-time',
       'limit-test-time',
       'limit-command-time',
       'ts-typecheck-before-finish',

@@ -20,7 +20,7 @@ Resolution rules:
 
 | Pack | Layer | Guide & Manifest | Purpose |
 | --- | --- | --- | --- |
-| `pathguided-universal` | `universal` | **[Guide](universal/README.md)** · [`pack.json`](universal/pack.json) | 21 cross-language defaults for `chat`, `build`, and `review`. |
+| `pathguided-universal` | `universal` | **[Guide](universal/README.md)** · [`pack.json`](universal/pack.json) | 22 cross-language defaults for `chat`, `build`, and `review`. |
 | `pathguided-stack-typescript-node` | `stack` | **[Guide](stack/typescript-node/README.md)** · [`pack.json`](stack/typescript-node/pack.json) | TypeScript on Node.js typecheck enforcement and native ESM relative import recovery. |
 | `pathguided-stack-elixir` | `stack` | **[Guide](stack/elixir/README.md)** · [`pack.json`](stack/elixir/pack.json) | Conservative starter pack for Elixir projects using Mix and ExUnit. |
 

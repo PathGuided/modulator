@@ -60,6 +60,7 @@ const HAS_TIME_LIMIT = 'OpenCode already limits every bash command to 120 second
 /** Rules the plugin turns off itself because OpenCode already does their job. */
 export const OPENCODE_BUILT_IN_RULES = Object.freeze({
   'limit-command-time': HAS_TIME_LIMIT,
+  'limit-root-search-time': HAS_TIME_LIMIT,
   'limit-test-time': HAS_TIME_LIMIT,
 });
 
