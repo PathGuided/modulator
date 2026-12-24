@@ -845,7 +845,11 @@ process.stdout.write(JSON.stringify(ev1) + '\\n' + JSON.stringify(ev2) + '\\n');
 
     const observations = readFileSync(join(ws.stateDir, 'ab-build.jsonl'), 'utf8').trim().split('\n').map(JSON.parse);
     const reviews = observations.filter(row => row.type === 'review');
-    assert.deepEqual(reviews.map(r => r.usage.spend_usd), [0.001]);
+    assert.deepEqual(reviews.map(r => [r.usage.spend_usd, r.findings]), [[0.001, 1]]);
+    assert.ok(Number.isFinite(Date.parse(reviews[0].at)));
+    const finishes = observations.filter(row => row.type === 'finish');
+    assert.deepEqual(finishes.map(row => row.accepted), [false, true]);
+    assert.match(finishes[1].skip_reason, /limit on automatic reviews/);
     const firstComplete = needsFixRun.toolResults[1];
     assert.equal(firstComplete.toolName, 'modulator_complete_build');
     assert.equal(firstComplete.isError, true, 'needs-fix isolated review must return findings to builder');

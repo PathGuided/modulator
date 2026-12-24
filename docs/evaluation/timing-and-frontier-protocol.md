@@ -133,7 +133,10 @@ To claim **"frontier-quality work for less"**, `P2-default-product` must satisfy
 #### Rules-only comparison
 
 - Report `P1-rules-only` vs. `P0-stock` and `P2-default-product` vs. `P1-rules-only` on both pass rate and cost per pass.
-- Before launch freeze a maximum acceptable P2/P1 cost-per-pass ratio. Recommend default-on review only if the P2 minus P1 pass-rate interval is strictly positive and the ratio's upper bound is at most that ceiling. A missing ceiling or inconclusive ratio cannot justify promotion.
+- Before launch freeze a maximum acceptable P2/P1 cost-per-pass ratio. Recommend default-on review only if the P2 minus P1 pass-rate interval is strictly positive and the ratio's upper bound is at most that ceiling. A missing ceiling or inconclusive ratio cannot justify promotion. Pass the ceiling to `ab.mjs analyze` as `--max-cpp-ratio`. It decides only this recommendation. The verdict in Section 4.6 does not use it.
+- P2 differs from P1 only when its builds can run a review. The model, a disabled or silent review rule, `--no-review` or a zero budget can prevent that. `ab.mjs run` checks this before it starts Pi and stops when P1 and P2 would be the same. With no P1 arm, or when only some tasks are affected, it prints a warning and continues.
+- For each arm report the assigned runs and how many could run a review, were reviewed, skipped the review, had a failed review, received findings and entered repair. Include the reasons and the review and repair cost. Report a value that was not recorded as unknown, not as zero.
+- Keep skipped and failed reviews in the comparison. When no P2 build was reviewed, make no claim about the effect of reviews. `ab.mjs analyze` then labels the comparison "Review effect not measured".
 
 ---
 
