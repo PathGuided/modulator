@@ -187,6 +187,8 @@ test('pi-modulator explain --adapter pi|dsh|opencode reports capabilities and th
   for (const [adapter, build, name, unsupported] of [
     ['dsh', dshIndexModule.buildDshAdapterCapabilities, /Adapter: dsh \(DeepSeek Harness/, ['fresh-self-review']],
     ['opencode', opencodeIndexModule.buildOpenCodeAdapterCapabilities, /Adapter: opencode \(OpenCode Adapter\)/, OPENCODE_INCOMPATIBLE_UNIVERSAL_RULES],
+    ['opencode2', opencodeIndexModule.buildOpenCode2AdapterCapabilities, /Adapter: opencode2 \(OpenCode 2 Adapter\)/,
+      OPENCODE_INCOMPATIBLE_UNIVERSAL_RULES.filter((id) => !['offload-large-output', 'shell-output-compact'].includes(id))],
   ]) {
     const explain = (disabled_rules) => {
       writeRepoConfig(ws.repo, { disabled_rules });
@@ -486,7 +488,7 @@ test('unknown --adapter value fails closed with nonzero exit and --help document
   // --help documents --adapter on both explain and rule validate
   const helpRes = runCliProcess(['--help']);
   assert.equal(helpRes.code, 0);
-  assert.match(helpRes.stdout, /--adapter <pi\|dsh\|opencode>/);
+  assert.match(helpRes.stdout, /--adapter <pi\|dsh\|opencode\|opencode2>/);
 });
 
 test('harness-neutral MODULATOR_* environment variables and defaultStateDir legacy fallback work across adapters and CLI', (t) => {
@@ -603,8 +605,8 @@ test('explain reads the variables of its adapter for stacks, disabled rules and 
     };
   };
 
-  for (const adapter of ['pi', 'dsh', 'opencode']) {
-    const own = `${adapter.toUpperCase()}_MODULATOR`;
+  for (const adapter of ['pi', 'dsh', 'opencode', 'opencode2']) {
+    const own = `${adapter === 'opencode2' ? 'OPENCODE' : adapter.toUpperCase()}_MODULATOR`;
     const shared = { MODULATOR_STACK: 'elixir', MODULATOR_DISABLE_RULES: 'missing-path', MODULATOR_STATE_DIR: stores.shared };
     const other = {
       ...(adapter === 'pi' ? {} : { PI_MODULATOR_STACK: 'typescript-node', PI_MODULATOR_STATE_DIR: stores.pi, PI_MODULATOR_TRUST_STORE: stores.pi }),

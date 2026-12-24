@@ -145,7 +145,7 @@ function defaultStoreReferenceText(originalText, artifactPath, isError) {
 }
 
 // Only this adapter-owned writer may publish offloaded artifacts, strictly outside the checkout.
-function transformOutput({ action, transformDef, cwd, scratchDir, event, originalText, originalIsError, content }) {
+export function transformOutput({ action, transformDef, cwd, scratchDir, event, originalText, originalIsError, content }) {
   const repoRoot = checkoutRoot(cwd);
   const dir = join(scratchDir, 'artifacts', sanitizeFileSegment(event.session_id) + '-' + randomUUID());
   let storedPath = null;
