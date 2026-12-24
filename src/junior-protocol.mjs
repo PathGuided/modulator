@@ -271,11 +271,12 @@ const MAX_REPORTED_ISSUES = 10;
 
 /**
  * Checks a `matrix` or `certification` payload for the v2 engine without writing anything.
- * The caller decides what to store. v2 differs from `writeProtocolArtifact` in three ways:
+ * The caller decides what to store. v2 differs from `writeProtocolArtifact` in these ways:
  *   - a matrix needs one row, because v1's size-based minimum rejects a complete matrix for a small spec;
  *   - the matrix is optional, so a certification is checked against its own entries plus
  *     `matrixIds`, the requirement IDs of the matrix recorded for this build, if any;
- *   - one surrounding markdown code fence is removed.
+ *   - one surrounding markdown code fence is removed;
+ *   - normalize single edge cases and passing status aliases before storage.
  */
 export function checkProtocolArtifact(kind, payload, { matrixIds = [] } = {}) {
   const fenced = /^```[^\n]*\n([\s\S]*)\n[ \t]*```$/.exec(payload.trim());
@@ -285,14 +286,27 @@ export function checkProtocolArtifact(kind, payload, { matrixIds = [] } = {}) {
   if (!parsed.ok) {
     issues = [parsed.error];
   } else if (kind === 'matrix') {
+    const rows = Array.isArray(parsed.value.requirements) ? parsed.value.requirements : [];
+    for (const row of rows) {
+      if (typeof row?.edge_or_fault_cases === 'string') row.edge_or_fault_cases = [row.edge_or_fault_cases];
+    }
     ({ issues, requirementIds } = validateRequirementsTestMatrix(parsed.value, { minRows: 1 }));
+    rows.forEach((row, i) => {
+      const cases = row?.edge_or_fault_cases;
+      if (Array.isArray(cases) && cases.some(c => typeof c !== 'string' || !c.trim())) {
+        issues.push(`row[${i}] edge_or_fault_cases must contain non-empty strings`);
+      }
+    });
   } else {
     const entries = Array.isArray(parsed.value.verified_requirements) ? parsed.value.verified_requirements : [];
     if (entries.length === 0) issues.push('verified_requirements must list at least one requirement');
     entries.forEach((entry, i) => {
-      if (!entry?.req_id) issues.push(`verified_requirements[${i}] missing req_id`);
+      if (typeof entry?.req_id !== 'string' || !entry.req_id.trim()) {
+        issues.push(`verified_requirements[${i}] missing req_id (expected a non-empty string)`);
+      }
+      if (entry?.status === 'pass' || entry?.status === 'passed') entry.status = 'verified';
     });
-    requirementIds = [...new Set([...matrixIds, ...entries.map(entry => entry?.req_id).filter(Boolean)])];
+    requirementIds = [...new Set([...matrixIds, ...entries.map(entry => entry?.req_id).filter(id => typeof id === 'string' && id.trim())])];
     issues.push(...validateDoneCertification(parsed.value, { requirementIds }).issues);
   }
   if (issues.length === 0) return { ok: true, value: parsed.value, requirementIds, issues };

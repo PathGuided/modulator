@@ -287,7 +287,7 @@ const artifactParameters = Type.Object({
 	}),
 	payload: Type.String({
 		description:
-			"JSON string for 'matrix' ({ requirements: [{ id, clause, edge_or_fault_cases, planned_test_file, verification_command }] }) or 'certification' ({ verified_requirements: [{ req_id, status, last_run_passed, last_run_command }], self_review: { baseline_tests_intact, no_untested_clauses, boundary_and_fault_paths_checked } }), or JSON/text notes for 'plan'.",
+			"JSON string for 'matrix' ({ requirements: [{ id, clause, edge_or_fault_cases: [string], planned_test_file, verification_command }] }) or 'certification' ({ verified_requirements: [{ req_id, status: 'verified', last_run_passed: true, last_run_command }], self_review: { baseline_tests_intact, no_untested_clauses, boundary_and_fault_paths_checked } }), or JSON/text notes for 'plan'.",
 	}),
 });
 
@@ -1980,6 +1980,7 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 				if (verb === "spec") {
 					const rawSpecPath = rest.join(" ").trim();
 					if (!rawSpecPath) {
+						v2MatrixIds = [];
 						activeSpec = null;
 						specError = null;
 						if (engineKind === "v1") rebuildV1Session(ctx);
@@ -1989,6 +1990,7 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 					}
 					const ok = await loadSpecFile(ctx, rawSpecPath);
 					if (ok && activeSpec) {
+						v2MatrixIds = [];
 						if (engineKind === "v1") rebuildV1Session(ctx);
 						else showStatus(ctx);
 						const warnNote = activeSpec.warnings?.length
@@ -2009,7 +2011,9 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 					verb === "ambient"
 				) {
 					if ((verb === "build" || verb === "review") && rest.length > 0) {
-						await loadSpecFile(ctx, rest.join(" "));
+						if (await loadSpecFile(ctx, rest.join(" "))) v2MatrixIds = [];
+					} else if (verb === "build") {
+						v2MatrixIds = [];
 					}
 					if (engineKind === "v2") {
 						v2Role = verb === "ambient" ? "chat" : verb;

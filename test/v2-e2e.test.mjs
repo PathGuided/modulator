@@ -1249,7 +1249,7 @@ test('v2 rejects an invalid matrix or certification without saving it', async t 
     [piAi.fauxToolCall('modulator_artifact', { kind, payload })], { stopReason: 'toolUse' });
   const run = await runV2PiSession({
     workspace: ws, env: { PI_MODULATOR_ROLE: 'build', PI_MODULATOR_NO_REVIEW: '1' },
-    prompts: ['First build', 'Second build'],
+    prompts: ['First build', 'Second build', '/modulator build README.md', 'Replacement build'],
     responses: [
       submit('matrix', 'not json'),
       submit('matrix', '```json\n' + matrix + '\n```'),
@@ -1259,17 +1259,21 @@ test('v2 rejects an invalid matrix or certification without saving it', async t 
         { stopReason: 'toolUse' }),
       // A finished build's matrix must not constrain the next one.
       submit('certification', certification('REQ-9')),
+      submit('matrix', matrix),
+      () => piAi.fauxAssistantMessage('Paused.'),
+      // An explicit new build replaces a matrix even without a completion call.
+      submit('certification', certification('REQ-10')),
       () => piAi.fauxAssistantMessage('Done.'),
     ],
   });
-  const [notJson, fenced, partial, full, , nextBuild] = run.toolResults;
-  assert.deepEqual(run.toolResults.map(r => r.isError), [true, false, true, false, false, false]);
+  const [notJson, fenced, partial, full, , nextBuild, abandoned, replacement] = run.toolResults;
+  assert.deepEqual(run.toolResults.map(r => r.isError), [true, false, true, false, false, false, false, false]);
   assert.match(notJson.firstText, /must be a JSON object.*Expected payload: \{"requirements"/);
   assert.match(partial.firstText, /REQ-2 from matrix is missing/);
   assert.deepEqual(JSON.parse(readFileSync(fenced.details.path, 'utf8')), JSON.parse(matrix));
   assert.deepEqual(
     readdirSync(dirname(fenced.details.path)).sort(),
-    [fenced, full, nextBuild].map(r => basename(r.details.path)).sort(),
+    [fenced, full, nextBuild, abandoned, replacement].map(r => basename(r.details.path)).sort(),
   );
 });
 
