@@ -192,6 +192,14 @@ test('a finding rejected with the words of the task finishes the build and is re
   assert.match(result.rejected_findings[0].requirement, /Make add\(\) add/);
 });
 
+// node --test --test-name-pattern='summary-only' test/harness.test.mjs
+test('a rejected summary-only review points to the reported finding', async t => {
+  const { complete } = scripted([fix('+'), text('Done.'), text({ ...REJECT, findings: [] }), REJECTION]);
+  const result = await build(setup(t), complete);
+  assert.equal(result.outcome, 'finished', result.reason);
+  assert.equal(result.findings[result.rejected_findings[0].number - 1].summary, REJECT.summary);
+});
+
 test('rejecting a finding does not excuse a later change that no review covered', async t => {
   const repo = setup(t);
   configure(repo, { budgets: { retries: { max_review_passes_per_session: 1 } } });

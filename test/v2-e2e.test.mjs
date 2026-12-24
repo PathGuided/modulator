@@ -1296,6 +1296,9 @@ test('v2 build can reject a finding with the user words, and otherwise ends unac
   assert.equal(rejected.toolResults.at(-1).details.rejectedFindings[0].requirement, 'Add a /metrics route');
   assert.match(rejected.uiNotices.at(-1).message, /Remove the \/metrics route/);
 
+  const wrapper = await run(complete([{ finding: 1, requirement: 'oldest first' }]), complete());
+  assert.equal(wrapper.toolResults.at(-1).isError, true, 'prompt framing cannot justify a rejection');
+
   const ignored = await run(complete(), complete());
   assert.equal(ignored.toolResults.at(-1).isError, true);
   assert.equal(ignored.contexts.length, 4, 'the run ends at the second unanswered finish');

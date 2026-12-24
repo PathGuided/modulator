@@ -1198,7 +1198,7 @@ export function createPiHookController({
     }
 
     const answer = openReview && role === 'build'
-      ? answerOpenReview(event, observations.git?.diff_sha256, ctx)
+      ? answerOpenReview(event, observations.git, ctx)
       : null;
     if (answer?.refused) return { ...answer, decision, outcomes };
 
@@ -1224,9 +1224,11 @@ export function createPiHookController({
    * reject. Refuses once, then stops without accepting: a builder that cannot
    * answer must not loop, and must not finish either.
    */
-  function answerOpenReview({ rejected_findings: rejections = [], requirements = '' }, diffSha256, ctx) {
+  function answerOpenReview({ rejected_findings: rejections = [], requirements = '' }, git, ctx) {
     const review = openReview;
-    const changed = diffSha256 !== review.lastDiff;
+    // A clean checkout has no diff. Missing or incomplete Git data cannot prove a repair.
+    const diffSha256 = git?.dirty === false ? null : git?.diff_sha256;
+    const changed = diffSha256 !== undefined && diffSha256 !== review.lastDiff;
     const isRejected = number => review.rejected.some(r => r.number === number);
     const problems = [];
     for (const { finding: number, requirement } of rejections) {
@@ -1251,7 +1253,7 @@ export function createPiHookController({
 
     // A later attempt must answer what is still open, not repeat this change.
     review.open = open;
-    review.lastDiff = diffSha256;
+    if (changed) review.lastDiff = diffSha256;
     const list = open.map(number => describeFinding(review.result, number)).join('\n');
     if (!review.refused) {
       review.refused = true;

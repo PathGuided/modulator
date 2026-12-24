@@ -221,7 +221,7 @@ function normalizeFindings(rawFindings) {
 }
 
 // A `needs-fix` verdict without findings still leaves its summary to answer.
-function listFindings(reviewResult) {
+export function listFindings(reviewResult) {
   return reviewResult.findings?.length
     ? reviewResult.findings
     : [{ severity: 'blocking', summary: reviewResult.summary || 'No detail given.' }];
@@ -254,7 +254,8 @@ function plainText(text) {
 export function quotesRequirement(quote, requirements) {
   // Builders write "REQ-1: ..." although the spec has the ID in a heading.
   const text = plainText(quote).replace(/^req-[\w.-]+\W*/, '').replace(/[\s.,;:…]+$/, '');
-  return text.length >= MIN_QUOTE_LENGTH && plainText(requirements).includes(text);
+  const sources = Array.isArray(requirements) ? requirements : [requirements];
+  return text.length >= MIN_QUOTE_LENGTH && sources.some(source => plainText(source).includes(text));
 }
 
 /**

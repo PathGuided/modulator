@@ -283,24 +283,27 @@ function buildReviewBriefFromBuildParams(
 	return ["The builder's own report, not verified:", ...parts].join("\n").slice(0, 4000);
 }
 
-function userMessageText(content: string | { type: string; text?: string }[]): string {
+function userMessageText(content: string | { type: string; text?: string }[], forQuote: boolean): string {
 	const text = typeof content === "string"
 		? content
-		: content.map((block) => block.type === "text" ? block.text : `[${block.type} not included]`).join("\n\n");
+		: content.map((block) => block.type === "text" ? block.text : forQuote ? "" : `[${block.type} not included]`).join("\n\n");
 	// Pi expands skill commands. The build skill's own steps are not the user's request.
 	const skill = parseSkillBlock(text);
-	return skill?.name.startsWith("modulator-")
-		? `/skill:${skill.name} ${skill.userMessage ?? ""}`.trim()
-		: text;
+	if (!skill?.name.startsWith("modulator-")) return text;
+	return forQuote ? skill.userMessage ?? "" : `/skill:${skill.name} ${skill.userMessage ?? ""}`.trim();
+}
+
+function userMessages(ctx: ExtensionContext, forQuote: boolean): string[] {
+	// The branch keeps messages from before a compaction or a resumed session.
+	return ctx.sessionManager.getBranch().flatMap((entry) =>
+		entry.type === "message" && entry.message.role === "user"
+			? [userMessageText(entry.message.content, forQuote)]
+			: []);
 }
 
 /** What the change was asked to do. Never shortened: a partial spec would read as the whole one. */
 function buildReviewTask(spec: AttachedSpec | null, ctx: ExtensionContext): string {
-	// The branch keeps messages from before a compaction or a resumed session.
-	const messages = ctx.sessionManager.getBranch().flatMap((entry) =>
-		entry.type === "message" && entry.message.role === "user"
-			? [userMessageText(entry.message.content)]
-			: []);
+	const messages = userMessages(ctx, false);
 	return [
 		spec && `The spec the user attached, in full:\n<spec>\n${spec.markdown}\n</spec>`,
 		messages.length > 0 && [
@@ -1195,7 +1198,10 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 							signal,
 							review_brief: reviewBrief,
 							rejected_findings: params.rejected_findings,
-							requirements: lastCtx ? buildReviewTask(activeSpec, lastCtx) : "",
+							// Prompt framing and generated labels are not user requirements.
+							requirements: params.rejected_findings?.length
+								? [activeSpec?.markdown, ...(lastCtx ? userMessages(lastCtx, true) : [])]
+								: [],
 						},
 						lastCtx ?? {},
 					);

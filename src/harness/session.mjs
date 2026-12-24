@@ -4,6 +4,7 @@ import { execFileSync } from 'node:child_process';
 import { appendFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { basename, join } from 'node:path';
 import { isPathOutsideCheckout } from '../adapters/pi/index.mjs';
+import { listFindings } from '../adapters/pi/isolated-review.mjs';
 import { parseReviewVerdict } from '../adapters/pi/spawn-review.mjs';
 import { BASH_TOOL, killGroups, runBash } from './bash.mjs';
 import { startModulator } from './modulator.mjs';
@@ -57,8 +58,14 @@ function git(cwd, ...args) {
 }
 
 // The builder has no completion tool here, so it rejects findings in its reply.
-const rejectionsIn = report => [...report.matchAll(/^[\s*-]*Rejected (\d+)\W*?:(.+)$/gim)]
-  .map(([, finding, requirement]) => ({ finding: Number(finding), requirement: requirement.trim() }));
+function splitReport(report) {
+  const rejections = [];
+  const brief = report.replace(/^[ \t*-]*Rejected (\d+)[ \t*-]*:(.+)$/gim, (_, finding, requirement) => {
+    rejections.push({ finding: Number(finding), requirement: requirement.trim() });
+    return '';
+  });
+  return { brief: brief.trim().slice(0, 4000), rejections };
+}
 
 const textOf = message => message.content.filter(block => block.type === 'text').map(block => block.text).join('\n').trim();
 
@@ -235,11 +242,15 @@ export async function runSession({
     }
     if (!git(cwd, 'status', '--porcelain')) return end('blocked', { reason: 'The model finished without changing anything.' });
 
+    const { brief, rejections } = splitReport(report);
     const attempt = await controller.onFinishAttempt({
-      finish_kind: 'stop', signal, review_brief: report.slice(0, 4000),
-      rejected_findings: rejectionsIn(report), requirements: task,
+      finish_kind: 'stop', signal, review_brief: brief,
+      rejected_findings: rejections, requirements: task,
     });
-    if (attempt.reviewResult) lastReview = attempt.reviewResult;
+    if (attempt.reviewResult) {
+      const review = attempt.reviewResult;
+      lastReview = review.verdict === 'needs-fix' ? { ...review, findings: listFindings(review) } : review;
+    }
     if (signal.aborted) return null;
     if (attempt.refused) {
       if (spend.usd >= spend.limit) return null;

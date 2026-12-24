@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { chmodSync, existsSync, linkSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, linkSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -2003,8 +2003,21 @@ async function buildWithOpenFindings(t) {
   }, ctx);
   const review = await finish();
   assert.match(review.reason, /check each finding against the spec/);
-  return { controller, ctx, uiNotices, edit, finish, reviewCount: () => reviews };
+  return { cwd, controller, ctx, uiNotices, edit, finish, reviewCount: () => reviews };
 }
+
+// node --test --test-name-pattern='Git cannot resolve a review finding' test/pi-adapter.test.mjs
+test('Missing Git cannot resolve a review finding or invalidate the last observed revision', async t => {
+  const { cwd, finish } = await buildWithOpenFindings(t);
+  const git = join(cwd, '.git');
+  renameSync(git, git + '.hidden');
+  try {
+    assert.equal((await finish()).accepted, false);
+  } finally {
+    renameSync(git + '.hidden', git);
+  }
+  assert.equal((await finish()).stopped, true);
+});
 
 test('An unanswered review finding is refused once, then stops the build without accepting it', async t => {
   const { controller, ctx, uiNotices, finish, reviewCount } = await buildWithOpenFindings(t);
