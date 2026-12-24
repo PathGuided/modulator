@@ -60,14 +60,64 @@ test('reads an Antigravity command saved as a JSON string', () => {
 test('distill habits prints counts without session content and reports files it cannot read', async t => {
   const dir = mkdtempSync(join(tmpdir(), 'habits-')); t.after(() => rmSync(dir, { recursive: true, force: true }));
   const good = join(dir, 'good.jsonl'), bad = join(dir, 'bad.jsonl');
-  const call = (name, args) => JSON.stringify({ type: 'message', message: { role: 'assistant', model: 'm', content: [{ type: 'toolCall', id: 'x', name, arguments: args }] } });
-  writeFileSync(good, [call('bash', { command: 'cat secret-file' }), call('edit', { path: 'secret-file' }), call('bash', { command: 'npm test' })].join('\n'));
+  const call = (name, args) => JSON.stringify({ type: 'message', message: { role: 'assistant', model: '/secret-file/\u001b', content: [{ type: 'toolCall', id: 'x', name, arguments: args }] } });
+  writeFileSync(good, [call('bash', { command: 'cat secret-file' }), call('edit', { path: 'secret-file' }), call('bash', { command: 'npm test' })].join('\n').replaceAll('"type":', '"type": '));
   writeFileSync(bad, '{"hello":1}\n');
   let stdout = '';
-  const code = await runCli(['distill', 'habits', good, bad, '--min-turns', '1', '--json'], { stdout: s => { stdout += s; }, stderr: () => {} });
+  const code = await runCli(['distill', 'habits', good, bad, dir, '--min-turns', '1', '--json'], { stdout: s => { stdout += s; }, stderr: () => {} });
   assert.equal(code, 0);
   const report = JSON.parse(stdout);
-  assert.deepEqual([report.compared, report.unrecognized, report.left_out], [1, 1, 0]);
+  assert.deepEqual([report.compared, report.unrecognized, report.left_out], [1, 2, 0]);
   assert.equal(report.groups[0].check_after_last_edit, 1);
   assert.ok(!stdout.includes('secret-file'));
+  assert.equal(report.groups[0].group, 'unknown (pi)');
+});
+
+// node --test --test-name-pattern='ordered operations' test/session-habits.test.mjs
+test('ordered operations separate executed commands from quoted data and patch text', () => {
+  assert.deepEqual(kinds(shellActions("rg 'cat > a'; cat a > b; npm test; git diff")),
+    ['lookup', 'script_edit', 'check', 'diff']);
+  assert.deepEqual(kinds(shellActions("cat > 'src/a b' <<EOF\ncat > x\nEOF\nnpm test")), ['script_edit', 'check']);
+  const script = 'await tools.exec_command({cmd:"cat a"}); await tools.apply_patch("*** Begin Patch\\n*** Update File: a\\n+{cmd:\'npm test\'}\\n*** End Patch"); await tools.exec_command({cmd:"git diff"})';
+  assert.deepEqual(kinds(codexScriptActions(script)), ['lookup', 'edit', 'diff']);
+});
+
+// node --test --test-name-pattern='shell classification' test/session-habits.test.mjs
+test('shell classification uses the command in a branch or loop and ignores tool names in arguments', () => {
+  assert.deepEqual(kinds(shellActions('cat vitest.config.ts; grep plugin eslint.config.js; git add vitest.config.ts; npm install -D eslint')),
+    ['lookup', 'lookup', 'shell', 'shell']);
+  assert.deepEqual(kinds(shellActions('echo hi > a; printf x >> b; if npm test; then git diff; fi; for f in a b; do cat $f; done')),
+    ['script_edit', 'script_edit', 'check', 'diff', 'lookup']);
+});
+
+// node --test --test-name-pattern='rejected edits' test/session-habits.test.mjs
+test('rejected edits and process polling cannot establish or move the last edit', () => {
+  const rejected = { actions: [...toolActions('edit', { path: 'a' }, false), ...toolActions('write_stdin', { session_id: 1 })] };
+  assert.equal(sessionHabits({ turns: [rejected] }, { minTurns: 1 }), null);
+  const turns = [{ actions: shellActions('cat a > b; npm test') }, rejected];
+  assert.equal(sessionHabits({ turns }, { minTurns: 1 }).checked_last_edit, true);
+});
+
+// node --test --test-name-pattern='quoted arguments' test/session-habits.test.mjs
+test('retries distinguish quoted arguments and stop after success, and lookup batches break a streak', () => {
+  const run = (cmd, ok) => ({ actions: shellActions(cmd, ok) });
+  const turns = [run('echo hi > a'), run("rg 'x'", false), run("rg 'y'", true),
+    run('cat a; cat b'), run('cat c; cat d'), run("rg 'x'", true), run("rg 'x'", true)];
+  const stats = sessionHabits({ turns }, { minTurns: 1 });
+  assert.equal(stats.blind_retries, 1);
+  assert.equal(stats.serial_lookups, 2);
+});
+
+// node --test --test-name-pattern='text-only response' test/session-habits.test.mjs
+test('a text-only response counts toward the threshold and preserves mixed model attribution', t => {
+  const session = load(t, [
+    null, { type: 'turn_context', payload: { model: 'one' } },
+    { type: 'response_item', payload: { type: 'custom_tool_call', name: 'apply_patch', input: '*** Update File: a' } },
+    { type: 'event_msg', payload: { type: 'token_count' } },
+    { type: 'turn_context', payload: { model: 'two' } },
+    { type: 'response_item', payload: { type: 'message', role: 'assistant', content: [] } },
+  ]);
+  const [group] = compareHabits([session], { minTurns: 2 });
+  assert.equal(group.group, 'mixed (codex)');
+  assert.equal(group.actions_per_turn, 0.5);
 });

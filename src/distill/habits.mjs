@@ -1,21 +1,25 @@
 // Compares working habits across imported sessions. Reports counts only: no code, commands or paths.
 const median = v => { const s = [...v].sort((a, b) => a - b); return s.length ? (s[(s.length - 1) >> 1] + s[s.length >> 1]) / 2 : null; };
 const share = (n, d) => (d ? n / d : null);
-const EDIT = new Set(['edit', 'script_edit']);
+const isEdit = a => a.ok !== false && (a.kind === 'edit' || a.kind === 'script_edit');
+const singleLookup = t => t.actions.length === 1 && t.actions[0].kind === 'lookup';
 
 /** Habits of one session, or null if it changed no files or was very short. */
 export function sessionHabits({ turns }, { minTurns = 8 } = {}) {
-  const flat = turns.flatMap((t, turn) => t.actions.map(a => ({ ...a, turn })));
-  const edits = flat.filter(a => EDIT.has(a.kind));
+  const flat = turns.flatMap(t => t.actions);
+  const edits = flat.filter(isEdit);
   if (turns.length < minTurns || !edits.length) return null;
-  const first = flat.findIndex(a => EDIT.has(a.kind)), last = flat.findLastIndex(a => EDIT.has(a.kind));
+  const first = flat.findIndex(isEdit), last = flat.findLastIndex(isEdit);
   const after = flat.slice(last + 1);
-  let lookupTurns = 0, serial = 0;
-  turns.forEach((t, i) => { if (t.actions.every(a => a.kind === 'lookup')) { lookupTurns += 1; if (i && turns[i - 1].actions.every(a => a.kind === 'lookup')) serial += 1; } });
-  let blind = 0; const failed = new Set();
+  const serial = turns.filter((t, i) => i > 0 && singleLookup(t) && singleLookup(turns[i - 1])).length;
+  let blind = 0;
+  const failed = new Set();
   for (const a of flat) {
-    if (EDIT.has(a.kind)) failed.clear();
-    else if (a.command) { if (failed.has(a.command)) blind += 1; if (a.ok === false) failed.add(a.command); }
+    if (isEdit(a)) failed.clear();
+    else if (a.command) {
+      if (failed.delete(a.command)) blind += 1;
+      if (a.ok === false) failed.add(a.command);
+    }
   }
   return {
     turns: turns.length, actions: flat.length,
