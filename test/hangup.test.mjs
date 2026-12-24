@@ -225,7 +225,7 @@ process.exitCode = await main(['review', 'HEAD~1..HEAD', '--mode', 'off'], {
 });
 
 // Without a spend cap, only the cancellation can keep the next arm from starting.
-function startScreen(t, runner, terminal, timeoutMs) {
+function startScreen(t, runner, terminal, timeoutMs, options = {}) {
   const fixture = setup(t);
   const { root } = fixture;
   writeFileSync(join(root, 'checkpoints.json'), JSON.stringify({ rule_id: 'batch-calls', checkpoints: [{ checkpoint_id: 'one' }] }));
@@ -236,7 +236,7 @@ function startScreen(t, runner, terminal, timeoutMs) {
     ...(runner === 'pi'
       ? ['--runner', 'pi', '--pi-path', command, '--timeout-ms', timeoutMs]
       : ['--runner-cmd', command, '--runner-timeout-ms', timeoutMs]),
-  ]);
+  ], options);
   return {
     ...fixture, ...run,
     launched: () => readFileSync(join(root, 'commands'), 'utf8').trim().split('\n').map(Number),
@@ -245,6 +245,17 @@ function startScreen(t, runner, terminal, timeoutMs) {
 }
 
 // node --test --test-name-pattern='checkpoint screening' test/hangup.test.mjs
+test('checkpoint screening preserves cancellation when stdout closes', posixOnly, async t => {
+  const { root, pids, child, exited, report } = startScreen(t, 'command', true, '20000', {
+    stdio: ['ignore', 'pipe', 'ignore'],
+  });
+  pids.push(await pidFrom(join(root, 'commands'), child));
+  child.stdout.destroy();
+  process.kill(-child.pid, 'SIGHUP');
+  assert.deepEqual(await exited, [130, null]);
+  assert.equal(report().execution.cancelled, true);
+});
+
 for (const runner of ['pi', 'command']) {
   for (const signal of ['SIGINT', 'SIGHUP']) {
     test(`${signal} cancels checkpoint screening with the ${runner} runner`, posixOnly, async t => {

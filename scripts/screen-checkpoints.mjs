@@ -941,6 +941,12 @@ export async function runCli(argv = process.argv.slice(2), { env = process.env }
 async function main() {
   try {
     const res = await runCli(process.argv.slice(2));
+    if (res.report?.execution?.cancelled) {
+      // A hangup can close the terminal before the report reaches stdout.
+      process.stdout.once('error', error => {
+        if (error.code !== 'EIO' && error.code !== 'EPIPE') throw error;
+      });
+    }
     if (res.stdout) process.stdout.write(res.stdout);
     process.exitCode = res.exitCode;
   } catch (err) {
