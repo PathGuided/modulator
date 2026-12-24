@@ -2681,8 +2681,8 @@ export function captureStackObservations({
           facts.elixir_check_digest = digest;
           facts.elixir_last_verified_input_digest = digest;
           elixirContext.lastVerifiedDigest = digest;
-        } else if (!cancelled && !timedOut && tr?.passed === false && digest === elixirContext.lastVerifiedDigest) {
-          if (stable) facts.elixir_check_invalidated = true;
+        } else if (stable && !cancelled && !timedOut && tr?.passed === false && digest === elixirContext.lastVerifiedDigest) {
+          facts.elixir_check_invalidated = true;
           elixirContext.lastVerifiedDigest = null;
           delete facts.elixir_last_verified_input_digest;
         }

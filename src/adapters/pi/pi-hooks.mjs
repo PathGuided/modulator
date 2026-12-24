@@ -1123,7 +1123,7 @@ export function createPiHookController({
       extraFacts: getActiveTools && {
         has_shell: getActiveTools().some((name) => SHELL_TOOLS.has(shellToolName(name))),
       },
-      ...stackSession.contexts(tracked?.startDigests),
+      ...stackSession.contexts(tracked?.startDigests, checked.exitCode !== exitCode),
     });
 
     const v2Event = recordAndValidateEvent({

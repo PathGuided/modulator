@@ -315,10 +315,16 @@ function isOutputMarker(words) {
     words.length === 2 && /^[\w .-]+$/.test(words[1]);
 }
 
+const RE_MIX_LAUNCHER = /(?:^|\/)mix(\.ps1|\.bat)?$/i;
+
+function isMixTask([tool, task], cwd) {
+  return RE_MIX_LAUNCHER.test(tool) && (task === 'test' || task === 'compile') && !isCurrentDirectoryTool(tool, cwd);
+}
+
 // PowerShell resolves plain Mix to mix.ps1, which can exit successfully after
 // a failure. Inspect the executable before stripping launcher suffixes. Keep
 // arguments as tokens so quoted selectors never need to be parsed a second time.
-export function powerShellMixInfo(command) {
+export function powerShellMixInfo(command, cwd) {
   if (!command || !/mix/i.test(command)) return {};
   const commands = splitShellCommand(command)?.commands;
   if (!commands) return {};
@@ -333,10 +339,11 @@ export function powerShellMixInfo(command) {
   for (const [index, { text, operator }] of commands.entries()) {
     const words = tokenizeShellSegment(text);
     if (!words?.length) return {};
-    const { invocation } = unwrapCommand(words);
+    const { invocation } = unwrapCommand(words, cwd);
     const [executable, task] = invocation;
-    const launcher = /(?:^|\/)mix(\.ps1|\.bat)?$/i.exec(executable);
-    const verifies = launcher && (task === 'test' || task === 'compile');
+    if (cwd && executable === 'cd' && task) cwd = resolve(cwd, task);
+    const launcher = RE_MIX_LAUNCHER.exec(executable);
+    const verifies = isMixTask(invocation, cwd);
     const masked = operator === '|' || index <= lastSeparator;
     if (!masked) {
       if (verifies) statusChecks.push(invocation);
@@ -596,8 +603,17 @@ export function filtersKeepEnd(filters) {
  */
 export function testCheckKey(command) {
   const checks = parseShellCommand(command)?.segments
-    .filter(({ tokens }) => !['set', 'echo', 'printf'].includes(tokens[0]) && !isOutputMarker(tokens))
-    .map(({ tokens }) => {
+    .map(({ tokens, filters }) => {
+      // Input piped to Mix belongs to the Mix run. Ignore output-only filters.
+      for (const words of filters.toReversed()) {
+        if (!words?.length) continue;
+        const stage = unwrapCommand(words);
+        if (isMixTask(stage.invocation)) return stage.tokens;
+      }
+      return tokens;
+    })
+    .filter(tokens => !['set', 'echo', 'printf'].includes(tokens[0]) && !isOutputMarker(tokens))
+    .map(tokens => {
       // A failed PowerShell script and its batch rerun share history.
       // Keep this equivalence out of the parser that grants pass evidence.
       const index = tokens.findIndex(token => !RE_ENV_ASSIGN.test(token));

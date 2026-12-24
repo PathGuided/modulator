@@ -7,7 +7,7 @@ import {
   sha256Prefixed,
 } from './pi/observations.mjs';
 import { ELIXIR_INPUT_GLOBS, matchesAnyGlob, RE_ELIXIR_NON_CHECK_CMD, RE_MIX_NO_RESULT, TS_INPUT_GLOBS } from '../detectors/helpers.mjs';
-import { isCurrentDirectoryTool, powerShellMixInfo } from '../shell-command.mjs';
+import { powerShellMixInfo } from '../shell-command.mjs';
 
 // Differs from every real input digest, so inputs compared with it count as changed.
 // It is also the baseline of a checkout that had no TypeScript inputs.
@@ -135,20 +135,26 @@ export function createStackSession({ observeTypeScript, observeElixir }) {
       if (!cwd || tool !== 'bash' || !command) return null;
       const digests = {};
       if (powerShell) {
-        const { checks, statusChecks } = powerShellMixInfo(command);
-        const eligible = check => {
-          // --no-compile can report a regression but cannot verify edits.
-          const skip = check[1] === 'test' ? RE_MIX_NO_RESULT : RE_ELIXIR_NON_CHECK_CMD;
-          return !isCurrentDirectoryTool(check[0], cwd) && !skip.test(check.join(' '));
+        const { checks, statusChecks } = powerShellMixInfo(command, cwd);
+        // A real exit code covers only the final chain. Inferred failures can
+        // come from earlier tests, including ones against a previous build.
+        const evidence = (candidates, needsSummary) => {
+          if (!candidates?.length) return null;
+          let verifiesInputs = true;
+          for (const check of candidates) {
+            const args = check.join(' ');
+            const skip = check[1] === 'test' ? RE_MIX_NO_RESULT : RE_ELIXIR_NON_CHECK_CMD;
+            if (skip.test(args)) return null;
+            if (RE_ELIXIR_NON_CHECK_CMD.test(args)) verifiesInputs = false;
+          }
+          return { command, needsSummary, verifiesInputs };
         };
-        const mixStatus = statusChecks?.length > 0 && statusChecks.every(eligible);
-        const candidates = mixStatus ? statusChecks : checks?.filter(eligible);
-        if (candidates?.length) {
-          const verifiesInputs = candidates.every(check => !RE_ELIXIR_NON_CHECK_CMD.test(check.join(' ')));
-          digests.powerShellMix = { command, needsSummary: !mixStatus, verifiesInputs };
-        }
+        const status = evidence(statusChecks, false);
+        const summary = evidence(checks, true);
+        if (status || summary) digests.powerShellMix = { status, summary };
       }
-      if (elixir && (digests.powerShellMix?.verifiesInputs || isMixCheck(command, cwd))) {
+      const mix = digests.powerShellMix;
+      if (elixir && (mix?.status?.verifiesInputs || mix?.summary?.verifiesInputs || isMixCheck(command, cwd))) {
         digests.elixir = computeElixirInputDigest(cwd).digest;
       }
       if (ts && (isVerificationCommand(command, cwd) || command.trim() === ts.pendingEsmError?.originalCommand)) {
@@ -156,12 +162,13 @@ export function createStackSession({ observeTypeScript, observeElixir }) {
       }
       return Object.keys(digests).length > 0 ? digests : null;
     },
-    contexts(start) {
+    contexts(start, inferredFailure = false) {
+      const mix = start?.powerShellMix;
       return {
         tsContext: ts && { ...ts, startDigest: start?.ts },
         elixirContext: elixir,
         elixirStartDigest: start?.elixir,
-        powerShellMix: start?.powerShellMix,
+        powerShellMix: inferredFailure ? mix?.summary : mix?.status ?? mix?.summary,
       };
     },
   };

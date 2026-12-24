@@ -990,6 +990,12 @@ describe('DeepSeek Harness (dsh) v2 Adapter & Cordis Plugin (offline)', () => {
     assert.deepEqual(open(), [elixir]);
     await pwsh(String.raw`mix.bat test test\app_test.exs`);
     assert.deepEqual(open(), []);
+    // Only the final compile owns the exit code. The failed tests used an older build.
+    await pwsh('mix.bat test --no-compile; mix.bat compile', null, '2 tests, 1 failure');
+    assert.deepEqual(open(), []);
+    await pwsh('mix.bat test --no-compile; mix.bat compile', null, '', 1);
+    assert.deepEqual(open(), [elixir]);
+    await pwsh('mix.bat compile');
     await pwsh('mix.bat test', null, '', null);
     assert.deepEqual(open(), []);
     await pwsh('mix.bat test', null, '2 tests, 1 failure', null);

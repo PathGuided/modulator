@@ -2812,7 +2812,23 @@ for (const [stack, ruleId, path, source, check, ...powerShellChecks] of [
     assert.equal(isOpen(), true);
     await run('mix.bat compile');
     assert.equal(isOpen(), false);
+    await fail(`cd src; ${join(cwd, 'src', 'mix.bat')} test`);
+    assert.equal(isOpen(), false);
     await fail('echo start; mix.bat compile');
+    assert.equal(isOpen(), true);
+  });
+
+  // node --test --test-name-pattern='Pi powershell gate.*late' test/pi-adapter.test.mjs
+  if (stack === 'elixir') test('Pi powershell gate preserves newer verification when an old check finishes late', async t => {
+    const { cwd, controller, bash, isOpen } = await startSession(t, source);
+    const old = { toolName: 'powershell', toolCallId: 'old', input: { command: 'mix.bat test' } };
+    await controller.onToolCall(old);
+    writeFileSync(join(cwd, path), source + '\n');
+    await bash('edit', () => ({ text: '', exitCode: 0 }));
+    await bash('mix.bat compile', () => ({ text: '', exitCode: 0 }), 'powershell');
+    await controller.onToolResult({ ...old, exitCode: 0, isError: false, content: [] });
+    assert.equal(isOpen(), false);
+    await bash('mix.ps1 test', () => ({ text: '2 tests, 1 failure', exitCode: 0 }), 'powershell');
     assert.equal(isOpen(), true);
   });
 

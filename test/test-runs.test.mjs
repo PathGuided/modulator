@@ -352,7 +352,7 @@ for (const elixir of [true, false]) {
     await run('edit');
     const batch = elixir ? 'mix.bat test' : 'mix.bat test --no-compile';
     await run(batch);
-    const command = elixir ? 'mix test' : 'mix.ps1 test --no-compile; Write-Host done';
+    const command = elixir ? 'mix test' : 'echo y | mix.ps1 test --no-compile; Write-Host done';
     await run(command, '2 tests, 1 failure');
     await run(command, '2 tests, 1 failure');
     assert.equal(open(), true);

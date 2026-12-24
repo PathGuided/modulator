@@ -773,7 +773,7 @@ export function attachDshModulator(ctx, options = {}) {
       const observations = captureObservationsForEvent({
         cwd: st.cwd,
         eventType: 'tool_result',
-        ...st.stackSession.contexts(tracked?.startDigests),
+        ...st.stackSession.contexts(tracked?.startDigests, checked.exitCode !== exitCode),
         role: st.role,
         tool: toolName,
         path: pathVal ?? null,
