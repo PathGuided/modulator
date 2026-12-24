@@ -2176,7 +2176,9 @@ for (const [stack, ruleId, path, source, check] of [
     const bash = (command, execute = () => ({
       text: execFileSync('bash', ['-c', command], { cwd, encoding: 'utf8' }), exitCode: 0,
     })) => rt.invokeTool({ toolName: 'bash', toolCallId: `bash-${++call}`, input: { command }, execute });
-    const triggers = () => engine.getRecords().filter(r => r.opportunity.rule_id === ruleId);
+    const triggers = () => engine.getRecords().filter(
+      r => r.opportunity.rule_id === ruleId && r.opportunity.event_type === 'tool_result',
+    );
     return { cwd, controller, rt, bash, triggers };
   }
 
@@ -2213,7 +2215,7 @@ for (const [stack, ruleId, path, source, check] of [
   // node --test --test-name-pattern='Pi bash gate.*interrupted' test/pi-adapter.test.mjs
   for (const interruption of ['timedOut', 'cancelled']) {
     test(`Pi bash gate for ${stack} requires a fresh check after an interrupted edit (${interruption})`, async (t) => {
-      const { cwd, controller, bash, triggers } = await startSession(t, source);
+      const { cwd, controller, rt, bash, triggers } = await startSession(t, source);
       const stopped = { [interruption]: true, isError: true, exitCode: null };
       await bash('slow-read', () => stopped);
       assert.equal(triggers().length, 0);
@@ -2222,8 +2224,33 @@ for (const [stack, ruleId, path, source, check] of [
         return stopped;
       });
       assert.equal(triggers().length, 1);
+      // Immediate finish attempt after the interrupted edit must be refused.
+      assert.deepEqual((await controller.onFinishAttempt()).ruleIds, [ruleId]);
       await bash('ls');
       assert.equal(triggers().length, 1, 'reading files must not restart verification');
+
+      // A second interrupted edit re-arms the gate; an interrupted check still cannot satisfy it.
+      await bash('slow-edit-2', () => {
+        writeFileSync(join(cwd, path), `${source}\n\n`);
+        return stopped;
+      });
+      assert.equal(triggers().length, 2);
+      await bash(check, () => ({ [interruption]: true, isError: false, exitCode: 0 }));
+      assert.deepEqual((await controller.onFinishAttempt()).ruleIds, [ruleId]);
+      await bash(check, () => ({ exitCode: 0 }));
+      assert.equal((await controller.onFinishAttempt()).accepted, true);
+
+      // An interrupted write tool that still mutated the file on disk must also arm the gate.
+      await rt.invokeTool({
+        toolName: 'write',
+        toolCallId: `write-stopped-${interruption}`,
+        input: { path },
+        execute: () => {
+          writeFileSync(join(cwd, path), `${source}\n\n\n`);
+          return stopped;
+        },
+      });
+      assert.equal(triggers().length, 3);
       assert.deepEqual((await controller.onFinishAttempt()).ruleIds, [ruleId]);
       await bash(check, () => ({ exitCode: 0 }));
       assert.equal((await controller.onFinishAttempt()).accepted, true);

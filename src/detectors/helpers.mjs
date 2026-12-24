@@ -147,6 +147,46 @@ export function isCancelledOrTimedOut(event) {
   );
 }
 
+function isNonEmptyString(value) {
+  return typeof value === 'string' && value.length > 0;
+}
+
+/**
+ * Evaluate whether a `tool_result` left stack inputs changed and unverified.
+ * Interrupted shell/edit calls still report confirmed on-disk digest changes
+ * (or confirmed no-ops), while returning `unknown` if the digest or a
+ * conclusive comparison reference is missing.
+ */
+export function evaluateInputDigestChange(
+  event,
+  { current, previous, baseline, verified, missingKey },
+) {
+  const interrupted = isCancelledOrTimedOut(event);
+  const hasCurrent = isNonEmptyString(current) && !(missingKey && hasMissingObservation(event, [missingKey]));
+  const hasPrevious = isNonEmptyString(previous);
+  const hasBaseline = isNonEmptyString(baseline);
+  const hasVerified = isNonEmptyString(verified);
+
+  if (interrupted) {
+    const canCompare =
+      event?.type === 'tool_result' &&
+      (SHELL_TOOLS.has(event.tool) || EDIT_TOOLS.has(event.tool)) &&
+      hasCurrent;
+    if (!canCompare) return unknownResult();
+    if (hasPrevious && current === previous) return detectorResult(false);
+    if (hasVerified) return detectorResult(current !== verified);
+    if (hasBaseline) return detectorResult(current !== baseline);
+    return unknownResult();
+  }
+
+  if (!hasCurrent) return detectorResult(false);
+  // An unchanged command must not restart the verification window.
+  if (hasPrevious && current === previous) return detectorResult(false);
+  if (hasVerified) return detectorResult(current !== verified);
+  if (hasBaseline) return detectorResult(current !== baseline);
+  return detectorResult(false);
+}
+
 /**
  * Check whether adapter explicitly recorded one or more missing observations.
  * @param {object} event

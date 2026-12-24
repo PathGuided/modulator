@@ -842,28 +842,101 @@ describe('Stack TypeScript-on-Node Detectors (typescript-node-stack-eval.md cont
       { matched: false },
     );
     assert.deepEqual(run('ts_source_edited', makeFinish({})), { matched: false, unknown: true });
+
+    // Interrupted tool results evaluate confirmed digest snapshots and stay unknown when comparison is incomplete
+    for (const flag of ['timed_out', 'cancelled']) {
+      for (const tool of ['bash', 'shell', 'edit', 'write']) {
+        assert.deepEqual(
+          run('ts_source_edited', makeToolResult({
+            tool,
+            [flag]: true,
+            observations: {
+              facts: { ts_input_digest: SHA_B, ts_previous_input_digest: SHA_A, ts_baseline_input_digest: SHA_A },
+            },
+          })),
+          { matched: true },
+        );
+        assert.deepEqual(
+          run('ts_source_edited', makeToolResult({
+            tool,
+            path: 'src/client.ts',
+            is_error: false,
+            [flag]: true,
+            observations: {
+              facts: { ts_input_digest: SHA_A, ts_previous_input_digest: SHA_A, ts_baseline_input_digest: SHA_A },
+            },
+          })),
+          { matched: false },
+        );
+        assert.deepEqual(
+          run('ts_source_edited', makeToolResult({
+            tool,
+            path: 'src/client.ts',
+            is_error: false,
+            [flag]: true,
+            observations: { facts: {} },
+          })),
+          { matched: false, unknown: true },
+        );
+      }
+      assert.deepEqual(
+        run('ts_source_edited', makeToolResult({
+          tool: 'bash',
+          [flag]: true,
+          observations: { facts: { ts_input_digest: SHA_B } },
+        })),
+        { matched: false, unknown: true },
+      );
+      assert.deepEqual(
+        run('ts_source_edited', makeToolResult({
+          tool: 'bash',
+          [flag]: true,
+          observations: {
+            missing_observations: ['ts_input_digest'],
+            facts: { ts_input_digest: SHA_B, ts_baseline_input_digest: SHA_A },
+          },
+        })),
+        { matched: false, unknown: true },
+      );
+      assert.deepEqual(
+        run('ts_source_edited', makeToolResult({
+          tool: 'bash',
+          [flag]: true,
+          observations: { facts: { ts_input_digest: true, ts_baseline_input_digest: SHA_A } },
+        })),
+        { matched: false, unknown: true },
+      );
+      assert.deepEqual(
+        run('ts_source_edited', makeFinish({
+          finish_status: flag === 'timed_out' ? 'timeout' : 'cancelled',
+          observations: { facts: { ts_input_digest: SHA_B, ts_baseline_input_digest: SHA_A } },
+        })),
+        { matched: false, unknown: true },
+      );
+    }
   });
 
   it('ts_typecheck_passed_for_head rejects naive command prefixes, shortcuts, stale digests, and missing evidence', () => {
     // 1. Trusted adapter-verified compiler facts with matching start/end/decision digest -> PASS
+    const verifiedTsFacts = {
+      ts_input_digest: SHA_A,
+      ts_typecheck_verified: true,
+      ts_typecheck_digest: SHA_A,
+      ts_typecheck_start_digest: SHA_A,
+      ts_typecheck_end_digest: SHA_A,
+      ts_typecheck_covers_changed_projects: true,
+    };
     assert.deepEqual(
-      run(
-        'ts_typecheck_passed_for_head',
-        makeFinish({
-          observations: {
-            facts: {
-              ts_input_digest: SHA_A,
-              ts_typecheck_verified: true,
-              ts_typecheck_digest: SHA_A,
-              ts_typecheck_start_digest: SHA_A,
-              ts_typecheck_end_digest: SHA_A,
-              ts_typecheck_covers_changed_projects: true,
-            },
-          },
-        }),
-      ),
+      run('ts_typecheck_passed_for_head', makeFinish({ observations: { facts: verifiedTsFacts } })),
       { matched: true },
     );
+    // Interrupted checks can never satisfy verification
+    for (const flag of ['timed_out', 'cancelled']) {
+      assert.deepEqual(
+        run('ts_typecheck_passed_for_head', makeToolResult({ [flag]: true, observations: { facts: verifiedTsFacts } })),
+        { matched: false, unknown: true },
+      );
+    }
 
     // 2. A trusted compiler target and evidence covering the same project inputs -> PASS
     assert.deepEqual(
@@ -1177,6 +1250,63 @@ describe('Stack Elixir Detectors', () => {
     );
     assert.deepEqual(run('elixir_source_edited', makeFinish({})), { matched: false, unknown: true });
 
+    // Interrupted tool results evaluate confirmed digest snapshots and stay unknown when comparison is incomplete
+    for (const flag of ['timed_out', 'cancelled']) {
+      for (const tool of ['bash', 'shell', 'edit', 'write']) {
+        assert.deepEqual(
+          run('elixir_source_edited', makeToolResult({
+            tool,
+            [flag]: true,
+            observations: {
+              facts: { elixir_input_digest: SHA_B, elixir_previous_input_digest: SHA_A, elixir_baseline_input_digest: SHA_A },
+            },
+          })),
+          { matched: true },
+        );
+        assert.deepEqual(
+          run('elixir_source_edited', makeToolResult({
+            tool,
+            path: 'lib/my_app/router.ex',
+            is_error: false,
+            [flag]: true,
+            observations: {
+              facts: { elixir_input_digest: SHA_A, elixir_previous_input_digest: SHA_A, elixir_baseline_input_digest: SHA_A },
+            },
+          })),
+          { matched: false },
+        );
+        assert.deepEqual(
+          run('elixir_source_edited', makeToolResult({
+            tool,
+            path: 'lib/my_app/router.ex',
+            is_error: false,
+            [flag]: true,
+            observations: { facts: {} },
+          })),
+          { matched: false, unknown: true },
+        );
+      }
+      assert.deepEqual(
+        run('elixir_source_edited', makeToolResult({
+          tool: 'bash',
+          [flag]: true,
+          observations: { facts: { elixir_input_digest: SHA_B } },
+        })),
+        { matched: false, unknown: true },
+      );
+      assert.deepEqual(
+        run('elixir_source_edited', makeToolResult({
+          tool: 'bash',
+          [flag]: true,
+          observations: {
+            missing_observations: ['elixir_input_digest'],
+            facts: { elixir_input_digest: SHA_B, elixir_baseline_input_digest: SHA_A },
+          },
+        })),
+        { matched: false, unknown: true },
+      );
+    }
+
     const greenMix = makeToolResult({
       observations: {
         git: { diff_sha256: SHA_A },
@@ -1184,6 +1314,12 @@ describe('Stack Elixir Detectors', () => {
       },
     });
     assert.deepEqual(run('elixir_compile_or_test_passed_for_head', greenMix), { matched: true });
+    for (const flag of ['timed_out', 'cancelled']) {
+      assert.deepEqual(
+        run('elixir_compile_or_test_passed_for_head', { ...greenMix, [flag]: true }),
+        { matched: false, unknown: true },
+      );
+    }
 
     // Stale digest -> FALSE
     assert.deepEqual(

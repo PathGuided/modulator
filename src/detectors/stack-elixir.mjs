@@ -8,6 +8,7 @@ import {
   RE_ELIXIR_NON_CHECK_CMD,
   collectTestRuns,
   detectorResult,
+  evaluateInputDigestChange,
   getChangedFiles,
   getLatestDiffSha256,
   hasMissingObservation,
@@ -43,28 +44,25 @@ export const STACK_ELIXIR_DETECTORS = Object.freeze([
     run: (event, state) => {
       const facts = event?.observations?.facts ?? {};
       const currentDigest = facts.elixir_input_digest;
-      // A stopped shell command can leave a verifiable edit even though it cannot pass a check.
-      const hasShellSnapshot = event?.type === 'tool_result' && event.tool === 'bash' && currentDigest;
-      if (isCancelledOrTimedOut(event) && !hasShellSnapshot) return unknownResult();
-
       const baselineDigest = facts.elixir_baseline_input_digest ?? state?.elixirBaselineInputDigest;
       const verifiedDigest = facts.elixir_last_verified_input_digest ?? state?.elixirLastVerifiedInputDigest;
 
       if (event?.type === 'tool_result') {
-        if (EDIT_TOOLS.has(event.tool) && event.is_error === false) {
+        if (!isCancelledOrTimedOut(event) && EDIT_TOOLS.has(event.tool) && event.is_error === false) {
           if (matchesAnyGlob(event.path ?? '', ELIXIR_INPUT_GLOBS)) {
             return detectorResult(true);
           }
         }
-        // An unchanged command must not restart the verification window.
-        if (currentDigest && currentDigest === facts.elixir_previous_input_digest) return detectorResult(false);
-        if (typeof currentDigest === 'string' && currentDigest.length > 0) {
-          if (verifiedDigest && currentDigest !== verifiedDigest) return detectorResult(true);
-          if (!verifiedDigest && baselineDigest && currentDigest !== baselineDigest) return detectorResult(true);
-        }
-        return detectorResult(false);
+        return evaluateInputDigestChange(event, {
+          current: currentDigest,
+          previous: facts.elixir_previous_input_digest,
+          baseline: baselineDigest,
+          verified: verifiedDigest,
+          missingKey: 'elixir_input_digest',
+        });
       }
 
+      if (isCancelledOrTimedOut(event)) return unknownResult();
       if (hasMissingObservation(event, ['elixir_input_digest', 'git'])) return unknownResult();
       if (typeof currentDigest === 'string' && currentDigest.length > 0) {
         if (typeof verifiedDigest === 'string' && verifiedDigest.length > 0) {
