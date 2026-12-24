@@ -2613,6 +2613,14 @@ test('Compiler evidence requires a stable snapshot, process status and project c
   }
   assert.notEqual(check('npm.cmd run typecheck -- --all').facts.ts_typecheck_verified, true);
   assert.notEqual(check('npm exec -- tsc --all').facts.ts_typecheck_verified, true);
+  for (const command of [
+    'export NPM_CONFIG_WORKSPACE=app && npm exec -- tsc --noEmit',
+    'export NPM_CONFIG_USAGE=true && npm run -s typecheck',
+    'npm --userconfig ./opts.npmrc exec -- tsc --noEmit',
+    'npm x --globalconfig=./opts.npmrc -- tsc --noEmit',
+    'env NPM_CONFIG_USERCONFIG=opts.npmrc npm run -s typecheck',
+  ]) assert.notEqual(check(command).facts.ts_typecheck_verified, true, command);
+  assert.equal(check('export CI=true && npm exec -- tsc --noEmit').facts.ts_typecheck_verified, true);
   const report = join(cwd, 'src/report.ts');
   const original = readFileSync(report, 'utf8');
   writeFileSync(report, original + '\n');

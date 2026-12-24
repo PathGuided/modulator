@@ -1621,6 +1621,7 @@ export function analyzeVerificationCommand(command, options = {}) {
   let tsTypecheckSegments = [];
   let testRunSegments = [];
   let hasNonCheckTs = false;
+  let exportedNpmConfig = false;
 
   for (const seg of chain.segments) {
     if (options.forwardedSyntax && seg === chain.segments.at(-1) && !seg.filters.length) {
@@ -1632,6 +1633,25 @@ export function analyzeVerificationCommand(command, options = {}) {
       ...classifyDirectCommandTokens(seg.tokens, segCwd, repoRoot, seg.raw, depth, timing, seg),
       seg,
     };
+    // A previous export can change npm's workspace or make it print usage.
+    // Alternate config files can do the same. Do not read them or use a
+    // successful exit as proof, but retain the timer and failure history.
+    const toolIndex = seg.tokens.findIndex(token => !RE_ENV_ASSIGN.test(token));
+    const tool = basename(seg.tokens[toolIndex] ?? '').toLowerCase();
+    if (['export', 'declare', 'typeset', 'readonly'].includes(tool) &&
+        seg.tokens.slice(toolIndex + 1).some(arg =>
+          /^npm_config_(?:workspaces?|usage|script[-_]shell|userconfig|globalconfig)(?:=|$)/i.test(arg))) {
+      exportedNpmConfig = true;
+    }
+    if (info.kind === 'ts_typecheck' && (tool === 'npm' || tool === 'npx')) {
+      const argv = seg.tokens.slice(toolIndex);
+      const end = tool === 'npx' ? npxCommandIndex(argv) : argv.indexOf('--');
+      if (exportedNpmConfig ||
+          seg.tokens.slice(0, toolIndex).some(arg => /^npm_config_(?:userconfig|globalconfig)=/i.test(arg)) ||
+          argv.slice(1, end < 0 ? undefined : end).some(arg => /^--(?:userconfig|globalconfig)(?:=|$)/.test(arg))) {
+        info.unresolvedFiles = true;
+      }
+    }
     // Shell expansion can change the directory, introduce --version, or
     // turn an apparent project check into a check of individual files.
     if ((seg.expands || seg.dynamicPath) && info.kind === 'cd') info.kind = 'escaped';
@@ -1646,8 +1666,7 @@ export function analyzeVerificationCommand(command, options = {}) {
     if (timing) {
       // Test arguments can name files or selectors such as `pytest -k rollback`.
       // For other segments include subcommands such as `prisma migrate deploy`.
-      const executable = seg.tokens.find((token) => !RE_ENV_ASSIGN.test(token));
-      const subject = info.scriptName ?? (info.kind === 'test_run' ? basename(executable) : seg.raw);
+      const subject = info.scriptName ?? (info.kind === 'test_run' ? basename(seg.tokens[toolIndex]) : seg.raw);
       timing.exempt ||= RE_MIGRATION.test(subject) ||
         seg.filters.some((filter) => filter?.some((token) => RE_MIGRATION.test(token))) ||
         seg.timeLimited;
