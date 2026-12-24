@@ -2049,7 +2049,9 @@ for (const [name, options, expected] of [
       },
     });
     const { pack } = loadBundledPacks({ includeUniversal: true, stacks: [], registry }).packs[0];
-    const engine = createEngine({ packs: [pack], registry, capabilities: adapter.getCapabilities() });
+    // `inspect-diff` is off by default. When a team turns it on, it must not prevent the review.
+    const rules = pack.rules.map(rule => rule.id === 'inspect-diff' ? { ...rule, enabled: true } : rule);
+    const engine = createEngine({ packs: [makePack('test', 'universal', rules)], registry, capabilities: adapter.getCapabilities() });
     const printed = [];
     const controller = createPiHookController({
       adapter, engine, cwd, role: 'build', onReviewSkipped: message => printed.push(message),
@@ -2302,7 +2304,7 @@ test('inspect-diff refuses a finish only when the change with a new file was not
   for (const [command, refused] of [['git diff --stat', true], ['git diff', false]]) {
     const adapter = createPiAdapter({ cwd, scratchDir, registry });
     const engine = createEngine({
-      registry, capabilities: adapter.getCapabilities(), packs: [makePack('inspect', 'universal', [rule])],
+      registry, capabilities: adapter.getCapabilities(), packs: [makePack('inspect', 'universal', [{ ...rule, enabled: true }])], // off by default
     });
     const controller = createPiHookController({ adapter, engine, cwd, role: 'build' });
     await controller.onSessionStart({ model: 'deepseek/deepseek-v3.2' });

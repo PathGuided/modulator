@@ -11,6 +11,7 @@ import { killGroups, runBash } from '../src/harness/bash.mjs';
 import { openPiFileTools } from '../src/harness/pi-model.mjs';
 import { readSession } from '../src/harness/saved-session.mjs';
 import { runSession, transcriptProblem } from '../src/harness/session.mjs';
+import { createTrustStore } from '../src/packs/index.mjs';
 import { importPiJsonl } from '../src/replay/index.mjs';
 
 const git = (cwd, ...args) => execFileSync('git', args, { cwd, encoding: 'utf8' }).trim();
@@ -62,6 +63,19 @@ function configure(repo, config) {
   writeFileSync(join(repo.cwd, '.modulator', 'config.json'), JSON.stringify(config));
   git(repo.cwd, 'add', '.modulator');
   git(repo.cwd, 'commit', '-qm', 'Configure Modulator');
+}
+
+// `inspect-diff` is off by default. A team pack with the same rule turns it on.
+function turnOnInspectDiff(repo) {
+  const universal = JSON.parse(readFileSync(new URL('../packs/universal/pack.json', import.meta.url), 'utf8'));
+  const { enabled, ...rule } = universal.rules.find(({ id }) => id === 'inspect-diff');
+  assert.equal(enabled, false);
+  const { digest, ...pack } = { ...universal, pack_id: 'test-team', layer: 'team', rules: [{ ...rule, pack: 'team' }] };
+  mkdirSync(join(repo.cwd, '.modulator'));
+  writeFileSync(join(repo.cwd, '.modulator', 'pack.json'), JSON.stringify(pack));
+  git(repo.cwd, 'add', '.modulator');
+  git(repo.cwd, 'commit', '-qm', 'Turn on inspect-diff');
+  createTrustStore({ stateDir: join(repo.outer, 'state') }).approve({ repoPath: repo.cwd, pack });
 }
 
 test('a missing diff digest cannot skip an active self-review', async t => {
@@ -260,7 +274,9 @@ test('an unread diff is still reviewed but keeps the build blocked', async t => 
     bash(`${pass} && for i in $(seq 50); do echo "// $i" >> add.test.mjs; done`), bash('node --test add.test.mjs'),
     text('Done.'), text('Still done.'), text(PASS),
   ]);
-  const result = await build(setup(t), complete);
+  const repo = setup(t);
+  turnOnInspectDiff(repo);
+  const result = await build(repo, complete);
   assert.equal(steps.length, 0, 'the self-review ran');
   assert.equal(result.outcome, 'blocked');
   assert.match(result.reason, /inspect-diff/);
@@ -571,6 +587,7 @@ const read = messages => messages.map(({ role, content }) => ({ role, content })
 
 test('a session continued twice keeps its open checks and does not repeat a reminder', async t => {
   const repo = setup(t);
+  turnOnInspectDiff(repo);
   const first = scripted([manyTests, runTests()]);
   const stopped = await build(repo, first.complete, { maxTurns: 2 });
   assert.deepEqual([stopped.outcome, stopped.turns], ['turn-limit', 2]);
@@ -593,6 +610,7 @@ test('a session continued twice keeps its open checks and does not repeat a remi
 
 test('a check that passed after the point where the conversation was cut does not count', async t => {
   const repo = setup(t);
+  turnOnInspectDiff(repo);
   await build(repo, scripted([manyTests, runTests(), bash('git diff HEAD')]).complete, { maxTurns: 3 });
   const finish = () => scripted([text('Done.'), text('Still done.'), text(PASS)]).complete;
   const cut = await resume(repo, finish(), { change: saved => ({ ...saved, messages: saved.messages.slice(0, 5) }) });
@@ -620,6 +638,7 @@ test('a hand-written session starts the same in every mode and its earlier chang
   const starts = [];
   for (const mode of ['active', 'off']) {
     const repo = setup(t);
+    turnOnInspectDiff(repo);
     byHand(repo, messages);
     writeFileSync(join(repo.cwd, 'add.mjs'), 'export const add = (a, b) => a + b;\n');
     const { complete, contexts } = scripted([
