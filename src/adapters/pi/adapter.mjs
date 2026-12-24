@@ -416,6 +416,7 @@ export function createPiAdapter(options = {}) {
       appendedToolNotes: [],
       turnTailMessages: [],
       finishRefusal: null,
+      finishEnds: false, // The run ends whatever the decision is, so a refusal cannot reach the model.
       reviewOutcome: null,
       signal: overrides.signal ?? null,
       ...overrides,
@@ -479,7 +480,7 @@ export function createPiAdapter(options = {}) {
 
     // Pre-combine finish refusals when multiple finish refusals are present.
     let combinedFinishReason = null;
-    if (hasFinishRefusal && caps.refuse_finish) {
+    if (hasFinishRefusal && caps.refuse_finish && !ctx.finishEnds) {
       const parts = [];
       const ruleIds = [];
       for (const a of finishRefusalActions) {
@@ -546,6 +547,15 @@ export function createPiAdapter(options = {}) {
               status: 'failed',
               injected_bytes: 0,
               failure_reason: 'Unsupported adapter capability: refuse_finish',
+            });
+            continue;
+          }
+          if (ctx.finishEnds) {
+            outcomes.push({
+              ...id,
+              status: 'failed',
+              injected_bytes: 0,
+              failure_reason: 'The run ended before the refusal could be delivered',
             });
             continue;
           }

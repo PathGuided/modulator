@@ -1,12 +1,14 @@
 import assert from 'node:assert/strict';
-import { spawnSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { analyzeAbResults, computeArmRuleInventory } from '../scripts/ab.mjs';
-import { readSelfReview, reviewActivityRows, summarizeReviewActivity } from '../scripts/ab-reviews.mjs';
+import {
+  analyzeAbResults, collectResults, computeArmRuleInventory, exportBlindBundle, readReviewSubmission,
+} from '../scripts/ab.mjs';
+import { readSelfReview, reviewActivityRows, summarizeReviewActivity, summarizeReviewVerdicts } from '../scripts/ab-reviews.mjs';
 
 const AB_SCRIPT = fileURLToPath(new URL('../scripts/ab.mjs', import.meta.url));
 const REVIEWED_MODEL = 'deepseek/deepseek-flash';
@@ -208,4 +210,96 @@ test('analysis withholds the review effect when no build was or could be reviewe
   const [, rulesOnly, withReview] = reviewActivityRows(older.review_activity);
   assert.deepEqual([rulesOnly.Reviewed, withReview.Reviewed, withReview['Review cost']], ['0', 'unknown', 'unknown']);
   assert.equal(summarizeReviewActivity([{ arm: 'vanilla', engine: 'v1' }]), null);
+});
+
+const FINDING = { severity: 'HIGH', file: 'src/a.mjs', summary: 'Returns undefined', actionable: true };
+const answer = (verdict, findings = []) => JSON.stringify({ verdict, summary: 'Reviewed.', findings });
+const reply = text => ({ type: 'message_end', message: { role: 'assistant', stopReason: 'stop', content: [{ type: 'text', text }] } });
+const toolResult = (details, isError = false) =>
+  ({ type: 'message_end', message: { role: 'toolResult', toolName: 'modulator_complete_review', isError, details } });
+const toJsonl = events => events.map(event => JSON.stringify(event)).join('\n') + '\n';
+
+// node --test --test-name-pattern='review submission' test/ab-reviews.test.mjs
+test('a review submission is read from the channel each arm has, and never from under a refusal', () => {
+  const read = (arm, ...events) => {
+    const { payload, problem } = readReviewSubmission(toJsonl(events), { arm });
+    return payload?.verdict ?? problem;
+  };
+  const json = reply(answer('needs-fix', [FINDING]));
+  const refused = toolResult({ ok: false, refused: true }, true);
+  assert.equal(read('p1-rules-only', json), 'needs-fix');
+  assert.equal(read('p1-rules-only', refused, json), 'invalid_verdict');
+  assert.equal(read('p1-rules-only', refused, toolResult({ ok: true, verdict: 'pass', findings: [] }), json), 'pass');
+  assert.equal(read('p1-rules-only', toolResult({}, true), reply('Done.')), 'invalid_verdict');
+  // Stock Pi was asked for a block at the end of its report. Modulator does not read a verdict from one.
+  const report = reply('Report.\n```json\n' + answer('pass') + '\n```');
+  assert.equal(read('p0-stock', report), 'pass');
+  assert.equal(read('p1-rules-only', report), 'invalid_verdict');
+  for (const arm of ['p0-stock', 'p1-rules-only']) {
+    assert.equal(read(arm, reply('{"verdict":"needs-fix","findings":[')), 'invalid_verdict');
+    assert.equal(read(arm, reply('The change looks correct.')), 'missing_verdict');
+  }
+});
+
+// node --test --test-name-pattern='counts unusable verdicts' test/ab-reviews.test.mjs
+test('a review comparison asks both arms for the same verdict and counts unusable verdicts apart from wrong ones', t => {
+  const root = tempDir(t);
+  mkdirSync(join(root, 'starter'));
+  writeFileSync(join(root, 'starter', 'readme'), 'starter');
+  const outcomes = { correct: 'needs-fix', wrong: 'pass', invalid: 'maybe', missing: null };
+  writeFileSync(join(root, 'tasks.json'), JSON.stringify({
+    tasks: Object.keys(outcomes).map(name => ({ name, role: 'review', repo: 'starter', prompt: `Task ${name}.`, expected_verdict: 'needs-fix' })),
+  }));
+  const pi = join(root, 'pi.mjs');
+  writeFileSync(pi, `#!/usr/bin/env node
+import { appendFileSync } from 'node:fs';
+const prompt = process.argv.at(-1);
+const guided = process.argv.includes('--modulator-role');
+appendFileSync(${JSON.stringify(join(root, 'prompts.jsonl'))}, JSON.stringify({ guided, prompt }) + '\\n');
+const verdict = ${JSON.stringify(outcomes)}[/Task (\\w+)/.exec(prompt)[1]];
+const message = (role, rest) => console.log(JSON.stringify({ type: 'message_end', message: { role, ...rest } }));
+if (guided && verdict) message('toolResult', { toolName: 'modulator_complete_review', isError: verdict === 'maybe',
+  details: verdict === 'maybe' ? {} : { ok: true, verdict, findings: [] } });
+message('assistant', { stopReason: 'stop', content: guided || !verdict ? 'Done.' : JSON.stringify({ verdict, findings: [] }) });
+`, { mode: 0o755 });
+  const out = join(root, 'out');
+  execFileSync(process.execPath, [
+    AB_SCRIPT, 'run', '--tasks', join(root, 'tasks.json'), '--model', 'test', '--arms', 'vanilla,profiled', '--pi', pi, '--out', out,
+  ]);
+
+  const prompts = readFileSync(join(root, 'prompts.jsonl'), 'utf8').trim().split('\n').map(line => JSON.parse(line));
+  const shape = /\{"verdict".*\}`/;
+  for (const { guided, prompt } of prompts) {
+    assert.equal(shape.exec(prompt)[0], shape.exec(prompts[0].prompt)[0]);
+    assert.equal(prompt.includes('modulator_complete_review'), guided);
+  }
+  const counts = { assigned: 4, correct: 1, wrong: 1, invalid: 1, missing: 1, unfinished: 0 };
+  assert.deepEqual(summarizeReviewVerdicts(collectResults(out)), { vanilla: counts, profiled: counts });
+  const analysis = analyzeAbResults(out, { resamples: 100 });
+  assert.deepEqual(analysis.review_verdicts, { vanilla: counts, profiled: counts });
+  for (const arm of ['vanilla', 'profiled']) {
+    assert.equal(analysis.primary_comparison.primary.arms[arm].total_runs, 4);
+    assert.equal(analysis.primary_comparison.primary.arms[arm].total_passes, 1);
+  }
+});
+
+// node --test --test-name-pattern='older review results' test/ab-reviews.test.mjs
+test('older review results keep their verdict and their blind submission', t => {
+  const root = tempDir(t);
+  const older = { task: 'audit', role: 'review', engine: 'v2', repeat: 1, model: REVIEWED_MODEL, gradedBy: 'expected_verdict' };
+  const write = (name, arm, result) => {
+    const dir = join(root, name, 'audit', `${arm}-1`);
+    mkdirSync(dir, { recursive: true });
+    writeFileSync(join(dir, 'events.jsonl'), toJsonl([reply(answer('pass'))]));
+    writeFileSync(join(dir, 'result.json'), JSON.stringify({ ...older, arm, ...result }));
+  };
+  write('out', 'p0-stock', { pass: true, reviewVerdict: 'pass' });
+  write('out', 'p1-rules-only', { pass: false, reviewVerdict: null }); // Saved without an exit reason.
+  assert.deepEqual(Object.values(summarizeReviewVerdicts(collectResults(join(root, 'out')))).map(c => [c.correct, c.missing]), [[1, 0], [0, 1]]);
+  assert.equal(summarizeReviewVerdicts([{ ...older, arm: 'vanilla', gradedBy: 'check' }]), null);
+
+  // This run was saved when a verdict in the reply did not count, so its submission had none.
+  write('blind', 'p1-rules-only', { pass: false, reviewVerdict: null, exitReason: 'missing_verdict' });
+  const { blindMap } = exportBlindBundle(join(root, 'blind'), join(root, 'bundle'), { mapPath: join(root, 'map.json') });
+  assert.deepEqual(blindMap.submissions.map(s => s.valid_submission), [false]);
 });

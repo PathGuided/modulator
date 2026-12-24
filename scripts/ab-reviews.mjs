@@ -1,6 +1,7 @@
 // What the pack's own review did in each A/B build: whether the arm could run one, whether it ran,
 // what came of it and what it cost. This covers the review inside a build session. The extra
-// sessions of --review-repair are reported as run phases.
+// sessions of --review-repair are reported as run phases. The verdicts of review tasks are counted
+// at the end of this file.
 import { metricsFromEvents, parseJsonl } from '../src/run-metrics.mjs';
 
 const RULES_ONLY = 'p1-rules-only';
@@ -220,4 +221,39 @@ export function reviewReasonLines(activity) {
   return Object.entries(activity).flatMap(([arm, counts]) => [
     ['not eligible', counts.ineligible_reasons], ['review failed', counts.failed_reasons], ['skipped', counts.skipped_reasons],
   ].filter(([, reasons]) => Object.keys(reasons).length).map(([label, reasons]) => `${arm}, ${label}: ${listReasons(reasons)}`));
+}
+
+const VERDICT_COLUMNS = [
+  ['Correct', 'correct'], ['Wrong', 'wrong'], ['Invalid verdict', 'invalid'], ['No verdict', 'missing'], ['Did not finish', 'unfinished'],
+];
+
+/** Tell a wrong judgment from a review that gave no usable verdict. */
+function verdictOutcome(run) {
+  if (run.exitReason === 'invalid_verdict') return 'invalid';
+  if (run.exitReason === 'missing_verdict') return 'missing';
+  if ((run.exitReason ?? 'completed') !== 'completed') return 'unfinished';
+  if (run.reviewVerdict == null) return 'missing'; // Saved before runs recorded a missing verdict.
+  return run.graderPassed ?? run.pass ? 'correct' : 'wrong';
+}
+
+/**
+ * Count the verdicts of review tasks per arm over every assigned run. Null when no task was
+ * graded on its verdict: a task with its own check can ask for something else.
+ */
+export function summarizeReviewVerdicts(runs) {
+  const graded = runs.filter(run => run.role === 'review' && ['expected_verdict', 'blind'].includes(run.gradedBy));
+  if (!graded.length) return null;
+  const byArm = {};
+  for (const run of graded) {
+    byArm[run.arm] ??= { assigned: 0, ...Object.fromEntries(VERDICT_COLUMNS.map(([, key]) => [key, 0])) };
+    byArm[run.arm].assigned += 1;
+    byArm[run.arm][verdictOutcome(run)] += 1;
+  }
+  return byArm;
+}
+
+export function reviewVerdictRows(verdicts) {
+  return Object.entries(verdicts).map(([arm, counts]) => ({
+    Arm: arm, Assigned: counts.assigned, ...Object.fromEntries(VERDICT_COLUMNS.map(([title, key]) => [title, counts[key]])),
+  }));
 }
