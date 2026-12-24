@@ -3,13 +3,15 @@
 // One turn is one model response. One action is one operation, so a shell command
 // that runs three look-ups counts as three actions. Nothing leaves this machine.
 import { readFileSync, statSync } from 'node:fs';
+import { isGitDiffCommand } from '../adapters/pi/observations.mjs';
 import { timingCommands } from '../shell-command.mjs';
 
 const CHECK = /^(?:(?:npx|(?:npm|pnpm|yarn)\s+exec|bunx)\s+(?:--\s+)?)?(node\s+(--[\w=-]+\s+)*--test|(npm|pnpm|yarn|bun)\s+(run\s+)?(test|check|lint|typecheck|build)|vitest|jest|playwright\s+test|mix\s+(test|compile|credo|format)|cargo\s+(test|check|clippy|build)|go\s+(test|vet|build)|pytest|tsc|eslint|ruff|mypy|make\s+(test|check))(?=\s|$)/;
 const DIFF = /^git\s+(-C\s+\S+\s+)?(diff|show|status)\b/;
 const LOOKUP = /^(cat|head|tail|sed\s+-n|less|ls|tree|find|fd|rg|grep|git\s+grep|wc|jq|awk|stat|file|git\s+(log|blame|ls-files|rev-parse|branch|remote))\b/;
 const SKIP = /^(cd|echo|printf|set|export|sleep|true|false|exit|do|done|then|fi|else|if|for|while|wait|\w+=\S*$)\b|^[({})\\]*$/;
-const SCRIPT_WRITE = /\bsed\s+-i|\bperl\s+-\w*i|write_text\(|writeFile(Sync)?\(|open\([^)\n]*,\s*['"][wa]/;
+const IN_PLACE = /^(?:sed|perl)\s+-\w*i/;
+const SCRIPT_WRITE = /write_text\(|writeFile(Sync)?\(|open\([^)\n]*,\s*['"][wa]/;
 const SCRATCH = /(^|\/)(tmp|temp|scratchpad|scratch|\.claude|\.codex|\.gemini)(\/|$)/;
 
 const clean = cmd => cmd.replace(/\d?>>?\s*\/dev\/null|\d>&\d|&>\s*\/dev\/null/g, '');
@@ -37,8 +39,10 @@ export function shellActions(command, ok = null) {
     }
     if (!text || SKIP.test(text)) continue;
     const kind = CHECK.test(text) ? 'check' : DIFF.test(text) ? 'diff' : LOOKUP.test(text) ? 'lookup' : 'shell';
-    actions.push({ kind, command: part, ok: result });
-    if (/^(sed|perl|python[\d.]*|node|bun|deno|ruby)\b/.test(text) && SCRIPT_WRITE.test(part)) {
+    const action = { kind, command: part, ok: result };
+    if (kind === 'diff') action.showsPatch = isGitDiffCommand(line);
+    actions.push(action);
+    if (IN_PLACE.test(text) || (/^(python[\d.]*|node|bun|deno|ruby)\b/.test(text) && SCRIPT_WRITE.test(part))) {
       actions.push({ kind: 'script_edit', path: null, ok: result });
     }
   }
@@ -80,9 +84,12 @@ export function codexScriptActions(script, ok = null) {
   for (const pattern of [LOADED_SHELL, CMD_ARGUMENT]) {
     for (const m of scriptOnly.matchAll(pattern)) calls.push({ index: m.index, shell: unescape(m[2]) });
   }
+  // Patch file headers can describe one patch. Its status is ambiguous only
+  // when a separate shell call could have produced the result.
+  const patchStatus = calls.some(c => c.shell !== undefined) ? null : ok;
   const actions = calls.sort((a, b) => a.index - b.index).flatMap(call => {
     if (call.shell !== undefined) return shellActions(call.shell, calls.length === 1 ? ok : null);
-    return SCRATCH.test(call.path) ? [] : [{ kind: 'edit', path: call.path, ok }];
+    return SCRATCH.test(call.path) ? [] : [{ kind: 'edit', path: call.path, ok: patchStatus }];
   });
   return actions.length ? actions : [{ kind: 'other', ok }];
 }
@@ -96,12 +103,29 @@ function objectArgs(value) {
 }
 
 function sessionModel(previous, value) {
-  if (value == null) return previous;
-  const id = typeof value === 'string' && /^[a-zA-Z0-9][\w.:-]{0,127}$/.test(value) ? value : 'unknown';
-  return previous && previous !== id ? 'mixed' : id;
+  if (typeof value !== 'string' || !value) return previous;
+  return previous && previous !== value ? 'mixed' : value;
 }
 
-const exitOk = text => { const m = /exit(?:ed with)?[_ ]code["\s:]+(\d+)/i.exec(String(text ?? '')); return m ? m[1] === '0' : null; };
+function modelLabel(value) {
+  // Accept familiar provider prefixes without passing arbitrary paths to reports.
+  if (!value || value.length > 128) return 'unknown';
+  const id = value.replace(/^(?:(?:gateway|openrouter)\/)?(?:deepseek|anthropic|openai|google|bedrock|mistral|x-ai|qwen|meta-llama)\//, '');
+  return /^[a-zA-Z0-9][\w.:-]*$/.test(id) ? value : 'unknown';
+}
+
+function exitOk(output) {
+  if (typeof output === 'string') {
+    try { output = JSON.parse(output); }
+    catch {
+      // Recognize the process header, not status-like text printed by the program.
+      const header = /^(?:Process exited with code|Exit code:)\s*(-?\d+)\s*$/im.exec(output.split(/^Output:\s*$/im, 1)[0]);
+      return header ? Number(header[1]) === 0 : null;
+    }
+  }
+  const code = output?.metadata?.exit_code ?? output?.exit_code;
+  return Number.isSafeInteger(code) ? code === 0 : null;
+}
 
 const IMPORTERS = {
   claude(rows) {
@@ -119,7 +143,11 @@ const IMPORTERS = {
   },
   codex(rows) {
     const results = new Map(), turns = []; let model = null, current = null, open = null;
-    for (const { payload: p } of rows) if (/tool_call_output|function_call_output/.test(p?.type)) results.set(p.call_id, exitOk(typeof p.output === 'string' ? p.output : JSON.stringify(p.output)?.replace(/\\"/g, '"')));
+    for (const { payload: p } of rows) {
+      if (p?.type === 'custom_tool_call_output' || p?.type === 'function_call_output') {
+        results.set(p.call_id, exitOk(p.output));
+      }
+    }
     for (const r of rows) {
       const p = r.payload ?? {};
       if (r.type === 'turn_context') { current = p.model ?? current; open = null; }
@@ -148,7 +176,11 @@ const IMPORTERS = {
   pi(rows) {
     const results = new Map(), turns = []; let model = null;
     const messages = rows.filter(r => (r.type === 'message' || r.type === 'message_end') && r.message).map(r => r.message);
-    for (const m of messages) if (m.role === 'toolResult') results.set(m.toolCallId, !m.isError);
+    for (const m of messages) {
+      if (m.role !== 'toolResult') continue;
+      const code = m.details?.exitCode;
+      results.set(m.toolCallId, !m.isError && (!Number.isSafeInteger(code) || code === 0));
+    }
     for (const m of messages) {
       if (m.role !== 'assistant') continue;
       model = sessionModel(model, m.model);
@@ -190,5 +222,5 @@ export function importSession(file) {
   const source = sourceOf(rows);
   if (!source) return null;
   const { model, turns } = IMPORTERS[source](rows);
-  return { source, model: model ?? 'unknown', turns: turns.map(actions => ({ actions })) };
+  return { source, model: modelLabel(model), turns: turns.map(actions => ({ actions })) };
 }

@@ -121,3 +121,41 @@ test('a text-only response counts toward the threshold and preserves mixed model
   assert.equal(group.group, 'mixed (codex)');
   assert.equal(group.actions_per_turn, 0.5);
 });
+
+// node --test --test-name-pattern='recorded exit' test/session-habits.test.mjs
+test('recorded exit status wins over printed text and cannot invalidate a separate patch', t => {
+  const item = payload => ({ type: 'response_item', payload });
+  const session = load(t, [
+    item({ type: 'custom_tool_call', call_id: 'a', name: 'exec',
+      input: 'await tools.apply_patch("*** Begin Patch\\n*** Update File: a\\n*** End Patch"); await tools.exec_command({cmd:"npm test"})' }),
+    item({ type: 'custom_tool_call_output', call_id: 'a', output: 'Process exited with code 1' }),
+    item({ type: 'function_call', call_id: 'b', name: 'exec_command', arguments: { cmd: 'npm test' } }),
+    item({ type: 'function_call_output', call_id: 'b', output: '{"output":"exit code 0","metadata":{"exit_code":1}}' }),
+  ]);
+  assert.deepEqual(session.turns[0].actions.map(a => a.ok), [null, null, false]);
+  assert.equal(sessionHabits(session, { minTurns: 1 }).edits, 1);
+});
+
+// node --test --test-name-pattern='patch review' test/session-habits.test.mjs
+test('a read-only search preserves the last edit and a patch review excludes summaries and failures', () => {
+  const actions = [...toolActions('edit'), ...shellActions("npm test; sed -n '/writeFile(/p' a; git status; git diff --stat; git show HEAD:a"),
+    ...shellActions('git diff', false)];
+  const stats = () => sessionHabits({ turns: [{ actions }] }, { minTurns: 1 });
+  assert.equal(stats().edits, 1);
+  assert.equal(stats().checked_last_edit, true);
+  assert.equal(stats().read_own_diff, false);
+  actions.push(...shellActions('git diff -- a', true));
+  assert.equal(stats().read_own_diff, true);
+});
+
+// node --test --test-name-pattern='Pi model' test/session-habits.test.mjs
+test('Pi model switches retain provider identity and nonzero exits fail without an error flag', t => {
+  const edit = { type: 'message', message: { role: 'assistant', model: 'deepseek/deepseek-v3.2',
+    content: [{ type: 'toolCall', id: 'x', name: 'edit', arguments: { path: 'a' } }] } };
+  const failed = { type: 'message', message: { role: 'toolResult', toolCallId: 'x', details: { exitCode: 1 } } };
+  const session = load(t, [edit, failed]);
+  assert.equal(session.model, 'deepseek/deepseek-v3.2');
+  assert.equal(sessionHabits(session, { minTurns: 1 }), null);
+  const reply = { type: 'message', message: { role: 'assistant', model: 'deepseek/deepseek-flash', content: [] } };
+  assert.equal(load(t, [edit, reply]).model, 'mixed');
+});

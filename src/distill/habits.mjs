@@ -27,7 +27,7 @@ export function sessionHabits({ turns }, { minTurns = 8 } = {}) {
     serial_lookups: serial, lookups_before_edit: flat.slice(0, first).filter(a => a.kind === 'lookup').length,
     edits: edits.length, script_edits: edits.filter(a => a.kind === 'script_edit').length,
     checks: flat.filter(a => a.kind === 'check').length, blind_retries: blind,
-    checked_last_edit: after.some(a => a.kind === 'check'), read_own_diff: after.some(a => a.kind === 'diff'),
+    checked_last_edit: after.some(a => a.kind === 'check'), read_own_diff: after.some(a => a.kind === 'diff' && a.ok !== false && a.showsPatch !== false),
   };
 }
 
