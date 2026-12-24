@@ -174,12 +174,25 @@ function evaluateRuleTrigger(resolvedRule, event, session, registry, obligations
     if (out && typeof out === 'object') {
       const matched = out.matched === true;
       const detectorFacts = out.facts && typeof out.facts === 'object' && !Array.isArray(out.facts) ? out.facts : null;
-      return { matched, unknown: out.unknown === true, detectorFacts, detectorOrigin: out.origin };
+      return { matched, unknown: out.unknown === true, detectorFacts, detectorOrigin: out.origin, additionalMatches: out.additionalMatches };
     }
     return { matched: false };
   }
 
   return { matched: true, detectorFacts: null };
+}
+
+// Give each check in a batched result its own record and expectation. All still share the rule's limits.
+function* evaluateRuleTriggers(rules, event, session, registry, obligationsMap) {
+  for (const resolvedRule of rules) {
+    const trig = evaluateRuleTrigger(resolvedRule, event, session, registry, obligationsMap);
+    yield { resolvedRule, trig };
+    if (trig.matched && Array.isArray(trig.additionalMatches)) {
+      for (const { origin, facts } of trig.additionalMatches) {
+        yield { resolvedRule, trig: { matched: true, detectorOrigin: origin, detectorFacts: facts } };
+      }
+    }
+  }
 }
 
 function renderTemplateForEvent(template, event, detectorFacts) {
@@ -598,11 +611,10 @@ export function createEngine({
       (event.finish_kind === 'reply' || event.finish_kind === undefined);
 
     // Each observer tracks its own cooldown and session limit.
-    for (const resolvedRule of observerRules) {
-      const { rule } = resolvedRule;
-      if (ordinaryReply || pending.some((obl) => obl.ruleId === rule.id)) continue;
-      const trig = evaluateRuleTrigger(resolvedRule, event, session, registry, session.observerObligations);
+    const eligible = ordinaryReply ? [] : observerRules.filter(({ rule }) => !pending.some(obl => obl.ruleId === rule.id));
+    for (const { resolvedRule, trig } of evaluateRuleTriggers(eligible, event, session, registry, session.observerObligations)) {
       if (!trig.matched) continue;
+      const { rule } = resolvedRule;
 
       const info = describeActionForRule(rule, budgets);
       const rendered = renderTemplateForEvent(info.template, event, trig.detectorFacts);
@@ -791,8 +803,7 @@ export function createEngine({
       const matchedCandidates = [];
       let reviewUndetermined = false;
       if (!isOrdinaryChatReply) {
-        for (const resolvedRule of activeRules) {
-          const trig = evaluateRuleTrigger(resolvedRule, event, session, registry);
+        for (const { resolvedRule, trig } of evaluateRuleTriggers(activeRules, event, session, registry)) {
           if (!trig.matched) {
             // There are changes, but not enough evidence to tell whether they need a review.
             if (trig.unknown && Object.hasOwn(resolvedRule.rule.do, 'review')) {

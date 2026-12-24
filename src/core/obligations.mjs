@@ -105,7 +105,7 @@ export function armOrResetObligation({
   const anchorTurn = event.turn;
   const deadlineTurn = withinTurns !== null ? anchorTurn + withinTurns : null;
   const prefix = isObserver ? 'obs-obl' : 'obl';
-  const obligationId = boundedId(prefix, session.sessionId, rule.id, event.seq);
+  const obligationId = boundedId(prefix, session.sessionId, key, event.seq);
 
   const supSet = supersededRevisionsMap.get(key);
   const eventDiff = event.observations?.git?.diff_sha256 ?? null;
@@ -120,7 +120,7 @@ export function armOrResetObligation({
     call_id: event.call_id ?? null,
     tool: event.tool ?? null,
     path: event.path ?? null,
-    command: event.command ?? null,
+    command: detectorOrigin?.command ?? event.command ?? null,
     diff_sha256: originDiff,
     revision_sha256: originRevision,
   };
