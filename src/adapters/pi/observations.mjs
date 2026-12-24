@@ -1657,7 +1657,7 @@ const RE_QUICK_COMMAND = new RegExp(
   // Only skip xargs options whose operands are known. An arbitrary replacement
   // word after -I could itself look like a quick program.
   String.raw`^\s*(?:(?:if|then|elif|else|while|until|do|!|time|env|exec|sudo|\w+=\S*|xargs(?:\s+-(?:0|r|I\s*\{\}|[nP]\s*\d+))*)(?:\s+|$))*(?:["\s]*$|` +
-  String.raw`(?:/(?:usr/)?bin/)?(?:find|cd|pwd|echo|printf|ls|cat|head|tail|grep|egrep|sort|uniq|wc|cut|tr|which|type|test|\[\[?|true|for|read|done|fi|export|set|stat|file|dirname|basename|realpath|readlink)(?=\s|$)|` +
+  String.raw`(?:/(?:usr/)?bin/)?(?:find|cd|pwd|echo|printf|ls|cat|head|tail|grep|egrep|sort|uniq|wc|cut|tr|which|type|test|\[\[?|true|false|:|for|read|done|fi|export|set|stat|file|dirname|basename|realpath|readlink)(?=\s|$)|` +
   String.raw`(?:exit|return)(?:\s+\d+)?\s*$|command\s+-[vV]\s+|(?:node|npm|pnpm|yarn|tsc|vue-tsc)\s+(?:--version|-v)\s*$|npm\s+(?:bin|config\s+get|ls|list|prefix|root)(?=\s|$))`);
 
 // Heredoc bodies, quoted text and comments can contain anything, so leave only shell syntax.
@@ -1705,9 +1705,14 @@ function rootSearchSyntax(command) {
 // A short limit stops the whole command. Use normal timing for mixed commands.
 function isQuickSearch(shell, command) {
   if (RE_BACKGROUND_JOB.test(shell) || shell.includes('`')) return false;
-  // find actions can start arbitrary programs. Check the original spelling because
-  // shellSyntax masks quoted arguments such as '-execdir'.
-  if (/(?:^|\s)["']?-(?:exec|ok)(?:dir)?\b/.test(command)) return false;
+  // Bash ANSI-C quotes can hide later commands from the simple quote matcher.
+  if (command.includes("$'")) return false;
+  // A find action can start any program. Allow for quoted or escaped action
+  // names and leave unresolved find arguments to normal command analysis.
+  // A single quoted variable after -name or -path is always its operand.
+  const args = command.replace(/\s-i?(?:name|path)\s+"\$\w+"/g, ' x');
+  if (/(?:^|\s)-(?:exec|ok)(?:dir)?\b/.test(args.replace(/['"\\]/g, '')) ||
+      /\bfind\b[^\n;)&|]*\$/.test(args)) return false;
   return shell.replace(/(?:&|\d)?>>?(?:&\d|[ \t]*[^\s;&|()]*)/g, '')
     .split(/[\n;&|()]/).every(part => RE_QUICK_COMMAND.test(part));
 }
@@ -1730,7 +1735,7 @@ function missingTimeLimit(command, cwd) {
     ? exposeCommandSubstitutions(command) : command;
   // Before the exemptions: `find / -name migrate` is not a migration.
   const search = rootSearchSyntax(exposed);
-  if (search && isQuickSearch(search, exposed)) return 'search';
+  if (search && isQuickSearch(search, command)) return 'search';
   const timing = { exempt: false, unparsed: false, packageCommand: false, workspaceSelected: false };
   const analysis = analyzeVerificationCommand(command, { cwd, timing });
   if (timing.exempt) return null;
