@@ -2122,12 +2122,12 @@ export function captureObservationsForEvent({
 // A missing observation leaves every open check unresolved, also those of other rules. So report
 // inputs that this project never lets us track as a fact that only the stack's own rules read.
 // After one successful read, a failure can be temporary and stays a missing observation.
-function reportInputProblem(stack, problem, context, facts, missing) {
+function reportInputProblem(stack, problem, context, facts, missing, hasInputs) {
   const limit = INPUT_LIMITS[problem.replace(`${stack}_input_digest_`, '')];
   if (limit || !(context.baselineDigest || context.lastDigest)) {
     facts[`${stack}_inputs_untracked`] = limit ?? 'input files that cannot be listed or read';
     // Below the limit again, compare with the last verified inputs, so an unchecked edit still counts.
-    if (stack === 'ts') context.onTsState?.({ type: 'untracked' });
+    if (stack === 'ts') context.onTsState?.({ type: 'untracked', hasInputs });
     else context.lastDigest = null;
   } else {
     missing.push(problem);
@@ -2161,7 +2161,8 @@ export function captureStackObservations({
     if (problem) {
       reportInputProblem('elixir', problem, elixirContext, facts, missing);
     } else if (digest) {
-      if (eventType === 'start') elixirContext.baselineDigest ??= digest;
+      // If the initial scan failed, the first readable sources are still unchecked.
+      elixirContext.baselineDigest ??= eventType === 'start' ? digest : sha256Prefixed('');
       facts.elixir_input_digest = digest;
       if (elixirContext.baselineDigest) facts.elixir_baseline_input_digest = elixirContext.baselineDigest;
       if (elixirContext.lastVerifiedDigest) facts.elixir_last_verified_input_digest = elixirContext.lastVerifiedDigest;
@@ -2181,9 +2182,9 @@ export function captureStackObservations({
 
   let tsDigestInfo = null;
   if (needsTsDigest) {
-    tsDigestInfo = digestTsInputs(listed, Boolean(tsContext?.lastDigest));
+    tsDigestInfo = digestTsInputs(listed, Boolean(tsContext?.lastDigest || tsContext?.hadInputs));
     if (tsDigestInfo.missing) {
-      reportInputProblem('ts', tsDigestInfo.missing, tsContext ?? {}, facts, missing);
+      reportInputProblem('ts', tsDigestInfo.missing, tsContext ?? {}, facts, missing, tsDigestInfo.hasTsInputs);
     } else if (!tsDigestInfo.hasTsInputs && eventType === 'start') {
       // Remember an empty baseline so creation of the first TS file is observable.
       tsContext?.onTsState?.({ type: 'baseline', digest: sha256Prefixed('') });
@@ -2192,16 +2193,13 @@ export function captureStackObservations({
         facts.ts_previous_input_digest = tsContext.lastDigest;
       }
       facts.ts_input_digest = tsDigestInfo.digest;
-      const baseline = eventType === 'start'
-        ? tsDigestInfo.digest
-        : tsContext?.baselineDigest ?? null;
-      if (baseline) facts.ts_baseline_input_digest = baseline;
+      // A late first scan cannot establish that the sources are unchanged.
+      const baseline = tsContext?.baselineDigest ?? (eventType === 'start' ? tsDigestInfo.digest : sha256Prefixed(''));
+      facts.ts_baseline_input_digest = baseline;
       if (tsContext?.lastVerifiedDigest) {
         facts.ts_last_verified_input_digest = tsContext.lastVerifiedDigest;
       }
-      if (eventType === 'start') {
-        tsContext?.onTsState?.({ type: 'baseline', digest: tsDigestInfo.digest });
-      }
+      if (!tsContext?.baselineDigest) tsContext?.onTsState?.({ type: 'baseline', digest: baseline });
       tsContext?.onTsState?.({ type: 'digest', digest: tsDigestInfo.digest });
     }
   } else if (eventType === 'tool_result' && tsContext?.lastDigest) {

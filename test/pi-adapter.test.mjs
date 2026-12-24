@@ -32,6 +32,7 @@ import {
   isPathOutsideCheckout,
 } from '../src/adapters/pi/index.mjs';
 import { checkJson, computeElixirInputDigest, computeTsInputDigest } from '../src/adapters/pi/observations.mjs';
+import { createStackSession } from '../src/adapters/stack-session.mjs';
 import { reviewDiff } from '../src/adapters/pi/spawn-review.mjs';
 import { createPiEventStore } from '../src/adapters/pi/pi-hooks.mjs';
 import { runSilentTrial } from '../src/distill/index.mjs';
@@ -3448,6 +3449,39 @@ test('a stack too large to track neither holds a finish nor blocks its review or
   await session.bash('./clean', () => added.forEach(path => rmSync(path)));
   assert.equal((await session.finish()).refused, true, 'the unchecked edit counts again below the limit');
   assert.deepEqual(session.controller.getState().untrackedStacks, {});
+});
+
+// node --test --test-name-pattern='start over the limit' test/pi-adapter.test.mjs
+test('shell edits reopen checks when both stacks start over the limit', t => {
+  const env = makeTempGitRepo();
+  t.after(env.cleanup);
+  const cwd = env.repoDir;
+  const files = ['src/app.ts', 'src/app.ex'].map(name => join(cwd, name));
+  for (const file of files) {
+    writeFileSync(file, '');
+    truncateSync(file, 17 * 1024 * 1024);
+  }
+  const session = createStackSession({ observeTypeScript: true, observeElixir: true });
+  const observe = eventType => captureObservationsForEvent({
+    cwd, eventType, role: 'build', tool: 'bash', command: './generate', exitCode: 0, ...session.contexts(),
+  });
+  const start = observe('start').facts;
+  assert.ok(start.ts_inputs_untracked && start.elixir_inputs_untracked);
+  for (const file of files) writeFileSync(file, '1');
+  const registry = createDefaultRegistry();
+  const event = { type: 'tool_result', tool: 'bash', observations: observe('tool_result') };
+  for (const stack of ['ts', 'elixir']) {
+    const detector = registry.getDetector(`${stack}_source_edited`);
+    assert.equal(detector.run(event, {}).matched, true, stack);
+  }
+
+  // A second oversize interval ends with deletion of the only TypeScript input.
+  truncateSync(files[0], 17 * 1024 * 1024);
+  assert.ok(observe('tool_result').facts.ts_inputs_untracked);
+  rmSync(files[0]);
+  const after = observe('tool_result').facts;
+  assert.ok(after.ts_input_digest);
+  assert.equal(after.ts_inputs_untracked, undefined);
 });
 
 // node --test --test-name-pattern='never readable' test/pi-adapter.test.mjs

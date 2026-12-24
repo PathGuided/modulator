@@ -62,6 +62,7 @@ export function createStackSession({ observeTypeScript, observeElixir }) {
     lastDigest: null,
     lastVerifiedDigest: null,
     pendingEsmError: null,
+    hadInputs: false,
     onTsState(update) {
       if (!update || typeof update !== 'object') return;
       switch (update.type) {
@@ -72,6 +73,8 @@ export function createStackSession({ observeTypeScript, observeElixir }) {
           if (update.digest) ts.lastDigest = update.digest;
           break;
         case 'untracked':
+          // Keep scanning even if the last TypeScript file disappears during the gap.
+          ts.hadInputs ||= Boolean(ts.lastDigest || update.hasInputs);
           ts.lastDigest = null;
           break;
         case 'typecheck_passed':
@@ -130,7 +133,7 @@ export function createStackSession({ observeTypeScript, observeElixir }) {
         digests.elixir = computeElixirInputDigest(cwd).digest;
       }
       if (ts && (isVerificationCommand(command, cwd) || command.trim() === ts.pendingEsmError?.originalCommand)) {
-        digests.ts = computeTsInputDigest(cwd, { force: Boolean(ts.lastDigest) }).digest;
+        digests.ts = computeTsInputDigest(cwd, { force: Boolean(ts.lastDigest || ts.hadInputs) }).digest;
       }
       return Object.keys(digests).length > 0 ? digests : null;
     },
