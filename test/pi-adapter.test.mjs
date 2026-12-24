@@ -2022,7 +2022,9 @@ for (const [name, options, expected] of [
   ['names the unresolved check that prevented it', { conflict: true }, {
     reviews: 0, notice: /unresolved.*diff-hygiene/s, unresolved: ['diff-hygiene'],
   }],
-  ['reports a spent budget', { budgets: { parent_task_limits: { max_spend_usd: 0 } } }, { reviews: 0, notice: /spending limit/ }],
+  ['reports a spent budget through the original callback', {
+    hasUI: false, legacyCallback: true, budgets: { parent_task_limits: { max_spend_usd: 0 } },
+  }, { reviews: 0, notice: /spending limit/ }],
   ['names the unresolved check after a spent budget', { conflict: true, budgets: { parent_task_limits: { max_spend_usd: 0 } } }, {
     reviews: 0, notice: /spending limit/, unresolved: ['diff-hygiene'],
   }],
@@ -2061,7 +2063,8 @@ for (const [name, options, expected] of [
     const engine = createEngine({ packs: [makePack('test', 'universal', rules)], registry, capabilities: adapter.getCapabilities() });
     const printed = [];
     const controller = createPiHookController({
-      adapter, engine, cwd, role: 'build', onWarning: message => printed.push(message),
+      adapter, engine, cwd, role: 'build',
+      [options.legacyCallback ? 'onReviewSkipped' : 'onWarning']: message => printed.push(message),
     });
     const rt = createScriptedPiRuntime({
       cwd, model: { provider: 'mock', id: options.model ?? 'workhorse' },

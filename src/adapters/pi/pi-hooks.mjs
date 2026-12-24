@@ -387,7 +387,8 @@ export function createPiHookController({
   onDelivery = null,
   onFinishResult = null,
   rejectionHelp = 'Call modulator_complete_build with rejected_findings. For a requirement conflict, use { "finding": <number>, "requirement": "<exact words from the spec or the user>" }. For a factual error, use { "finding": <number>, "evidence": "<path>:<line>: <exact source text, 8+ characters>" }. The user must verify your interpretation.',
-  onWarning = (message) => process.stderr.write(`modulator: ${message}\n`),
+  onReviewSkipped = (message) => process.stderr.write(`modulator: ${message}\n`),
+  onWarning = onReviewSkipped,
 } = {}) {
   if (!adapter || typeof adapter.getCapabilities !== 'function' || typeof adapter.applyDecision !== 'function') {
     throw new TypeError('createPiHookController requires a valid Pi adapter');
