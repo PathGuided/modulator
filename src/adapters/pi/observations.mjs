@@ -24,7 +24,7 @@ import { commandAndArgs, splitCommands, tokenizeShell } from '../../habit-guards
 import {
   filtersKeepEnd, normalizeToolNames, npmOptionWidth, npxCommandIndex, parseShellCommand, readTestSummary,
   testCaseName, unwrapCommand, withoutToolExtension,
-  exposeQuotedSubstitutions,
+  exposeCommandSubstitutions,
 } from '../../shell-command.mjs';
 
 const DEFAULT_MAX_FILE_EXCERPT_CHARS = 8192;
@@ -1657,7 +1657,7 @@ const RE_QUICK_COMMAND = new RegExp(
   // Only skip xargs options whose operands are known. An arbitrary replacement
   // word after -I could itself look like a quick program.
   String.raw`^\s*(?:(?:if|then|elif|else|while|until|do|!|time|env|exec|sudo|\w+=\S*|xargs(?:\s+-(?:0|r|I\s*\{\}|[nP]\s*\d+))*)(?:\s+|$))*(?:["\s]*$|` +
-  String.raw`(?:/\S*/)?(?:find|cd|pwd|echo|printf|ls|cat|head|tail|grep|egrep|sort|uniq|wc|cut|tr|which|type|test|\[\[?|true|for|read|done|fi|export|set|stat|file|dirname|basename|realpath|readlink)(?=\s|$)|` +
+  String.raw`(?:/(?:usr/)?bin/)?(?:find|cd|pwd|echo|printf|ls|cat|head|tail|grep|egrep|sort|uniq|wc|cut|tr|which|type|test|\[\[?|true|for|read|done|fi|export|set|stat|file|dirname|basename|realpath|readlink)(?=\s|$)|` +
   String.raw`command\s+-[vV]\s+|(?:node|npm|pnpm|yarn|tsc|vue-tsc)\s+(?:--version|-v)\s*$|npm\s+(?:bin|config\s+get|ls|list|prefix|root)(?=\s|$))`);
 
 // Heredoc bodies, quoted text and comments can contain anything, so leave only shell syntax.
@@ -1707,8 +1707,6 @@ function isRootSearch(command) {
   // shellSyntax masks quoted arguments such as '-execdir'.
   if (/(?:^|\s)["']?-(?:exec|ok)(?:dir)?\b/.test(command)) return false;
   return shell.replace(/(?:&|\d)?>>?(?:&\d|[ \t]*[^\s;&|()]*)/g, '')
-    // A closing test bracket after a substitution is part of the condition.
-    .replace(/\)[ \t]+\]\]?(?=[ \t]*(?:[\n;&|]|$))/g, ')')
     .split(/[\n;&|()]/).every(part => RE_QUICK_COMMAND.test(part));
 }
 
@@ -1726,8 +1724,8 @@ function missingTimeLimit(command, cwd) {
   // An escaped backslash is literal and does not continue the line.
   command = command.replace(/\\\\|\\\r?\n/g, part => part.endsWith('\n') ? '' : part);
   // Keep nested commands visible to both the search and exemption checks.
-  const exposed = command.includes('find') && command.includes('$(') && command.includes('"')
-    ? exposeQuotedSubstitutions(command) : command;
+  const exposed = command.includes('find') && command.includes('$(')
+    ? exposeCommandSubstitutions(command) : command;
   // Before the exemptions: `find / -name migrate` is not a migration.
   if (exposed && isRootSearch(exposed)) return 'search';
   const timing = { exempt: false, unparsed: false, packageCommand: false, workspaceSelected: false };

@@ -111,11 +111,10 @@ export function parseShellCommand(rawCommand, cwd, forwardedArgs) {
  * `&`, `|`, a newline or null. `nested` is true when the command contains a
  * substitution, a subshell, a comment or an unusual redirection. Returns null when it cannot be split.
  */
-function splitShellCommand(command, skipLiteral) {
+function splitShellCommand(command, onSubstitution) {
   const commands = [];
   const open = []; // Unclosed `"`, `(` and backticks.
-  let literalStart;
-  let afterSubstitution = false;
+  const substitutionDepths = [];
   const heredocs = [];
   let nested = false;
   let start = 0;
@@ -140,22 +139,16 @@ function splitShellCommand(command, skipLiteral) {
       i += 1;
     } else if (ch === '`' || (ch === '$' && next === '(')) {
       nested = true;
-      if (skipLiteral && inside === '"') {
-        if (ch !== '$') return null;
-        skipLiteral(literalStart, i);
+      if (onSubstitution && ch === '$') {
+        substitutionDepths.push(open.length + 1);
+        onSubstitution(i, true);
       }
       if (ch === '$') i += 1;
       if (inside === ch) open.pop();
       else open.push(ch === '$' ? '(' : ch);
     } else if (ch === '"') {
-      if (inside === ch) {
-        if (afterSubstitution) skipLiteral?.(literalStart, i + 1);
-        open.pop();
-      } else {
-        literalStart = i;
-        afterSubstitution = false;
-        open.push(ch);
-      }
+      if (inside === ch) open.pop();
+      else open.push(ch);
     } else if (inside === '"') {
       continue;
     } else if (ch === "'") {
@@ -166,9 +159,9 @@ function splitShellCommand(command, skipLiteral) {
       open.push(ch);
     } else if (ch === ')') {
       if (open.pop() !== '(') return null;
-      if (open.at(-1) === '"') {
-        literalStart = i + 1;
-        afterSubstitution = true;
+      if (onSubstitution && substitutionDepths.at(-1) === open.length + 1) {
+        substitutionDepths.pop();
+        onSubstitution(i, false);
       }
     } else if (ch === '#') {
       nested = true;
@@ -213,16 +206,26 @@ function splitShellCommand(command, skipLiteral) {
   return { commands, nested };
 }
 
-// Timing only. Keep the commands inside "$(...)" visible without exposing
-// any literal shell operators before or after a substitution.
-export function exposeQuotedSubstitutions(command) {
-  let visible = '';
+// Timing only. Inspect each substitution as its own command. Leave a word
+// in its place so that arguments and quotes stay with the enclosing command.
+export function exposeCommandSubstitutions(command) {
+  const parents = [];
+  const nested = [];
+  let current = '';
   let offset = 0;
-  const parsed = splitShellCommand(command, (start, end) => {
-    visible += command.slice(offset, start);
-    offset = end;
+  const parsed = splitShellCommand(command, (index, opening) => {
+    current += command.slice(offset, index);
+    if (opening) {
+      parents.push(current + 'x');
+      current = '';
+      offset = index + 2;
+    } else {
+      nested.push(current);
+      current = parents.pop();
+      offset = index + 1;
+    }
   });
-  return parsed ? visible + command.slice(offset) : null;
+  return parsed ? [current + command.slice(offset), ...nested].join('\n') : null;
 }
 
 /**
