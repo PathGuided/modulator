@@ -30,6 +30,10 @@ Resolution rules:
 - **`build`** adds workspace facts, regression and diff-hygiene obligations, workhorse coding habits, stack verification checks, and gated isolated `Review` on finish.
 - **`review`** runs in an isolated snapshot or worktree with review-focused start facts, caller tracing, live-probe nudges, and verdict consistency checks.
 
+## Unresolved Checks and Self-Review
+
+A rule with `if_ignored.refuse` holds a finish open. When the refusal limit is reached, the finish is accepted with the check still unresolved. By default an unresolved check also skips the automatic self-review, because the code may be broken or unverified. Set `"blocks_review": false` beside `refuse` when the check does not say that. Of the bundled rules, only `inspect-diff` does this: an unread diff is a reason to review.
+
 ## Model Exclusions
 
 Rules tuned specifically for affordable workhorse habits (such as serial-call batching, shell-edit reminders, unread-diff prompts, review inspection nudges, and default isolated self-review) exclude high-cost frontier model families via `when.model.exclude` after router/provider prefix normalization. Universal ergonomics, safety, regression guards, and compiler/typecheck obligations apply across all models. Teams can override any rule's `when.model` condition at the `team` layer.

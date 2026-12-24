@@ -23,9 +23,9 @@ Default cross-language rule pack for Modulator ([`packs/universal/pack.json`](pa
 Excluded by default on `claude-opus-*`, `claude-sonnet-*`, `gpt-5*`, `o3*`, `gemini-2.5-pro*`, and `gemini-3*-pro*`:
 - `use-edit-tools` (`tool_result`, `build`) — reminds to use native `edit`/`write` instead of shell rewrites.
 - `batch-calls` (`tool_result`, `build`/`review`) — reminds to batch independent calls after a 4-turn single-call streak.
-- `inspect-diff` (`tool_result`, `build`) — reminds to read diffs of 40+ lines after passing tests.
+- `inspect-diff` (`tool_result`, `build`) — reminds to read diffs of 40+ lines after passing tests. Ignoring it does not prevent the self-review.
 - `trace-callers` (`tool_result`, `review`) — prompts reviewers to inspect callers and producers outside the diff.
 - `review-live-probe` (`tool_result`, `review`) — prompts reviewers to run a live command or boundary probe.
 - `triage-findings` (`finish`, `review`, `needs-fix`) — asks reviewers to deduplicate large sets of blocking findings.
 - `trace-test-flaw` (`finish`, `review`, `needs-fix`) — requires tracing production code when findings cite only test files.
-- `fresh-self-review` (`finish`, `build`) — launches an isolated same-model `Review` pass when the current diff has not been reviewed.
+- `fresh-self-review` (`finish`, `build`) — launches an isolated same-model `Review` pass when the current diff has not been reviewed. An unresolved `green-checkpoint`, `diff-hygiene` or stack check prevents it. Pi tells you when a due review was skipped and why, unless you turned reviews off.
