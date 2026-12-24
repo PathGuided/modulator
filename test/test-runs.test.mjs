@@ -110,6 +110,8 @@ test('lint totals fail a run only when they count errors', () => {
     ['npm run lint', 0, warnings, true],
     ['npm run lint', 1, tooMany, false],
     ['npm run check', 0, tooMany, false], // a wrapper can hide the lint exit code
+    ['npm run check', 0, 'warning\n'.repeat(396) + tooMany, false],
+    ['npm run check', 0, 'warning\n'.repeat(410) + errors, false],
     ['npm run lint', 1, errors, false],
     ['npm run lint | tail', 0, warnings, null],
     ['npm run lint | tail', 0, tooMany, false],

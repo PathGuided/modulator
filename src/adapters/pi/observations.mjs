@@ -1443,13 +1443,11 @@ export function extractTestRunObservation({
   const conclusive = exitCodeDecides(analysis, succeeded, exitCode);
 
   const text = typeof outputText === 'string' ? outputText : '';
-  const lines = conclusive
-    ? text.split(/\r?\n/).slice(0, 400)
-    : text.replace(/\x1b\[[0-9;]*m/g, '').split(/\r?\n/);
+  const lines = text.replace(/\x1b\[[0-9;]*m/g, '').split(/\r?\n/);
   const failedCases = [];
   const passedCases = [];
   let lintErrors = false;
-  for (const line of lines) {
+  for (const [index, line] of lines.entries()) {
     const trimmedLine = line.trim();
     if (!trimmedLine || trimmedLine.length > 512 || RE_NODE_TODO_FAILURE.test(trimmedLine)) continue;
     const lintTotals = RE_LINT_TOTALS.exec(trimmedLine);
@@ -1457,6 +1455,9 @@ export function extractTestRunObservation({
       lintErrors = true;
     } else if (lintTotals) {
       lintErrors ||= lintTotals[1] !== '0';
+    } else if (conclusive && index >= 400) {
+      // The test case window must not hide lint diagnostics at the end of a long run.
+      continue;
     } else if (/^(?:✖|FAIL\b|not ok\b|✗)/i.test(trimmedLine)) {
       failedCases.push(trimmedLine);
     } else if (/^(?:✔|PASS\b|ok \d+\b|✓)/i.test(trimmedLine)) {
