@@ -72,6 +72,8 @@ An invalid explicit mode or role stops activation. In a Git subdirectory, the pl
 
 Programmatic callers can inspect events via `onEvent`. Setting `captureEvents: true` also keeps a debug copy until disposal. Tool inputs and outputs can contain private data, so capture is off by default.
 
+The plugin does not ask the model to continue a reply that was cut off at the output limit, as Modulator does in Pi. `dsh` 0.3.0-rc.4 ends such a turn as `max-tokens` with exit code 1, even if a later reply completes the work.
+
 ### Structured reviews
 
 In the `review` role, `escalate-advisory`, `trace-test-flaw` and `triage-findings` check the verdict and findings of the final answer. They run only if that answer is one JSON object, optionally in a single code fence, so ask for this format in your prompt:

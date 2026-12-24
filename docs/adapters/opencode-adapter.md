@@ -18,6 +18,8 @@ Capability flags come from headless runtime verification on OpenCode `1.18.31` (
 
 **Headless vs TUI:** End-to-end tests exercise headless `opencode run` against a local `127.0.0.1` mock OpenAI SSE server. The interactive TUI (including TUI abort handling) remains unverified. Because `tell` relies on OpenCode's experimental transform hooks (`experimental.chat.system.transform` and `experimental.chat.messages.transform`), upstream hook changes can affect message delivery.
 
+**Replies cut off at the output limit:** OpenCode ends the run when a reply reaches the output limit before it calls a tool. The plugin cannot ask the model to continue, as Modulator does in Pi, because no hook can hold the run open.
+
 ## Setup
 
 Load [`src/adapters/opencode/plugin.mjs`](../../src/adapters/opencode/plugin.mjs) in `opencode.json` using a `file://` URL pointing to your checkout, or re-export `PiModulatorPlugin` (also exported as `ModulatorPlugin` from `@pathguided/modulator/adapters/opencode`) from `.opencode/plugins/` inside the target project:

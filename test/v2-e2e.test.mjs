@@ -1734,6 +1734,57 @@ test('v2 review receives every user request when no spec is attached and the bui
   assert.doesNotMatch(prompt, /Batched Parallel Discovery/, 'the build skill is not the user request');
 });
 
+// node --test --test-name-pattern='v2 reply cut off' test/v2-e2e.test.mjs
+const cutOffReply = () => piAi.fauxAssistantMessage([piAi.fauxThinking('Considering the options.')], { stopReason: 'length' });
+
+test('v2 reply cut off at the output limit is continued, and only the real finish is reviewed', async t => {
+  const ws = makeTempGitRepo();
+  t.after(ws.cleanup);
+  const { PATH, readPrompt } = installPromptRecorder(ws);
+  let reviewedEarly;
+  const run = await runV2PiSession({
+    workspace: ws, env: { PI_MODULATOR_ROLE: 'build', PATH }, prompts: ['Add a /metrics route'],
+    responses: [addRoute, cutOffReply, () => {
+      reviewedEarly = existsSync(join(ws.outer, 'review-prompt.txt'));
+      return finishReply();
+    }],
+  });
+  assert.equal(run.contexts.length, 3);
+  assert.match(JSON.stringify(run.contexts[2].messages.at(-1)), /reached the output limit/);
+  assert.equal(reviewedEarly, false, 'the cut-off reply must not start a review');
+  assert.ok(readPrompt());
+  assert.deepEqual(run.uiNotices, []);
+});
+
+test('v2 reply cut off again and again is continued twice per session, also after the rule packs reload', async t => {
+  const ws = makeTempGitRepo();
+  t.after(ws.cleanup);
+  const { PATH } = installPromptRecorder(ws);
+  const run = await runV2PiSession({
+    workspace: ws, env: { PI_MODULATOR_ROLE: 'build', PATH },
+    prompts: ['Add a /metrics route', '/modulator stack none', 'Continue'],
+    responses: [addRoute, ...Array(6).fill(cutOffReply)],
+  });
+  assert.equal(run.contexts.length, 5, 'edit, cut-off reply, two continuations, then one reply to the second prompt');
+  assert.equal(run.uiNotices.filter(n => /stopped before it finished/.test(n.message)).length, 2);
+  assert.equal(existsSync(join(ws.outer, 'review-prompt.txt')), false, 'unfinished work is not reviewed');
+});
+
+for (const [name, env, budgets] of [
+  ['in chat', { PI_MODULATOR_ROLE: 'chat' }],
+  ['in silent mode', { PI_MODULATOR_ROLE: 'build', PI_MODULATOR_MODE: 'silent' }],
+  ['after the spending limit', { PI_MODULATOR_ROLE: 'build' }, { parent_task_limits: { max_spend_usd: 0 } }],
+]) {
+  test(`v2 reply cut off ${name} starts no extra request`, async t => {
+    const ws = makeTempGitRepo({
+      '.modulator/config.json': JSON.stringify({ schema_version: 'pathguided-modulator-config/v2', ...(budgets && { budgets }) }),
+    });
+    t.after(ws.cleanup);
+    const run = await runV2PiSession({ workspace: ws, env, prompts: ['Look around'], responses: [cutOffReply, finishReply] });
+    assert.equal(run.contexts.length, 1);
+  });
+}
+
 // node --test --test-name-pattern='v2 build can reject' test/v2-e2e.test.mjs
 test('v2 build can reject a finding with the user words, and otherwise ends unaccepted', async t => {
   const review = { verdict: 'needs-fix', findings: [{ severity: 'HIGH', summary: 'Remove the /metrics route' }] };

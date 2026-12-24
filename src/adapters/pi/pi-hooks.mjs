@@ -46,6 +46,8 @@ import { powerShellToPosix, readPowerShellResult } from '../../shell-command.mjs
 const RE_SESSION_ID = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/;
 const RE_PHASE = /^[a-z0-9][a-z0-9._:-]{0,63}$/;
 // Pi reports a stopped command only as the last line of an error without an exit code.
+const CUT_OFF_ENTRY = 'modulator-cut-off-reply';
+const MAX_CUT_OFF_CONTINUATIONS = 2; // Per session. Each one is an extra paid request.
 const RE_COMMAND_TIMED_OUT = /(?:^|\n)Command timed out after [\d.]+ seconds(?:\. The shell exited with code [^\n]*)?$/;
 
 /**
@@ -423,6 +425,7 @@ export function createPiHookController({
   let pendingTurnTailMessages = [];
   let pendingUsage = {};
   let startMetadata = {};
+  let lastReply = null;
   let engineMode = null;
   let cancellationRecorded = false;
   // The review whose findings the builder has not answered yet.
@@ -649,6 +652,7 @@ export function createPiHookController({
     reviewRound = 0;
     openReview = null;
     lastReviewFailure = null;
+    lastReply = null;
     reviewSkipsTold.clear();
     lastObservedRevision = null;
     diffReads = new Map();
@@ -912,7 +916,9 @@ export function createPiHookController({
   }
 
   function onMessageEnd({ message } = {}) {
-    if (message?.role !== 'assistant' || adapter.getMode() === 'off') return;
+    if (message?.role !== 'assistant') return;
+    lastReply = message;
+    if (adapter.getMode() === 'off') return;
     // Pi sends the completed assistant message before the tool batch. The
     // turn_end boundary is too late to annotate calls or budget their cost.
     addUsage(message.usage);
@@ -1588,6 +1594,35 @@ export function createPiHookController({
   }
 
   /**
+   * Ask for one more reply after the output limit cut one off. Pi has already retried where it
+   * can. The agent did not choose to stop, so this is not a finish attempt: finish checks and
+   * a paid self-review would judge unfinished work.
+   */
+  function continueCutOffReply(event, ctx) {
+    if (adapter.getMode() !== 'active') return undefined;
+    const limits = caps.budgets?.parent_task_limits;
+    const spentUsd = adapter.getSessionAccounting(sessionId).spentUsd + (pendingUsage.spend_usd ?? 0);
+    // Counted in the session's own entries, so reloading or resuming it does not reset the limit.
+    const used = ctx.sessionManager.getEntries().filter(entry => entry.customType === CUT_OFF_ENTRY).length;
+    // Without any output the context is full, and another request cannot help.
+    const noOutput = !lastReply.content?.length && !lastReply.usage?.output;
+    if (used >= MAX_CUT_OFF_CONTINUATIONS || noOutput || spentUsd >= (limits?.max_spend_usd ?? Infinity) ||
+        elapsedMs() >= (maxElapsedMs ?? Infinity)) {
+      warnUser(`The ${role} stopped before it finished, because the last reply reached the model's output limit.`, ctx);
+      return undefined;
+    }
+    return {
+      entries: [...(Array.isArray(event.entries) ? event.entries : []), {
+        type: 'custom_message',
+        customType: CUT_OFF_ENTRY,
+        content: 'Your last reply reached the output limit before it called a tool or finished. Keep your reasoning short. Make the next tool call now, or give your final answer if the work is done.',
+        display: false,
+      }],
+      continue: true,
+    };
+  }
+
+  /**
    * Pi `agent_before_settle` hook: translates an agent settle into a finish attempt.
    */
   async function onAgentBeforeSettle(event = {}, ctx = {}) {
@@ -1603,6 +1638,8 @@ export function createPiHookController({
       }
       return undefined;
     }
+    if (role !== 'chat' && lastReply?.stopReason === 'length') return continueCutOffReply(event, ctx);
+
     const finishKind = role === 'chat' ? 'reply' : 'stop';
     const result = await onFinishAttempt({ finish_kind: finishKind }, ctx);
     if (currentMode === 'silent' || adapter.getMode() !== 'active' || cancellationRecorded ||
