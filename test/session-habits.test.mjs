@@ -176,6 +176,7 @@ test('output routing distinguishes discarded patches, diagnostics and retried fi
   assert.equal(stats().read_own_diff, false);
   run('git diff 2>/dev/null');
   assert.equal(stats().read_own_diff, true);
+  assert.deepEqual(kinds(shellActions("sed 's/a/b/' input > output")), ['script_edit']);
   assert.deepEqual(kinds(shellActions('cat template 2>/dev/null > generated')), ['script_edit']);
   assert.deepEqual(kinds(codexScriptActions('*** Update File: /tmp/project/.codex/config.toml')), ['edit']);
 });
@@ -321,4 +322,20 @@ test('tee file arguments count as writes while discarded output stays read-only'
   assert.deepEqual(kinds(shellActions('cat template | tee generated')), ['lookup', 'script_edit']);
   assert.deepEqual(kinds(shellActions("tee -a 'new file' <<EOF\ntext\nEOF")), ['script_edit']);
   assert.deepEqual(kinds(shellActions('tee /dev/null')), ['shell']);
+});
+
+// node --test --test-name-pattern='unnamed Pi results' test/session-habits.test.mjs
+test('unnamed Pi results preserve harness order and unanimous failures without a harness', t => {
+  const calls = { type: 'message_end', message: { role: 'assistant', content: [
+    { type: 'toolCall', name: 'edit', id: 'a' }, { type: 'toolCall', name: 'edit', id: 'b' },
+  ] } };
+  const result = isError => ({ role: 'toolResult', toolName: 'edit', isError });
+  const ordered = load(t, [
+    { type: 'harness_start', run: { model: 'mock/reviewer' } }, calls,
+    { type: 'turn_end', toolResults: [result(true), result(false)] },
+  ]);
+  assert.equal(ordered.model, 'mock/reviewer');
+  assert.deepEqual(ordered.turns[0].actions.map(a => a.ok), [false, true]);
+  const failed = { type: 'message_end', message: result(true) };
+  assert.equal(sessionHabits(load(t, [calls, failed, failed]), { minTurns: 1 }), null);
 });

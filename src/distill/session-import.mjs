@@ -54,7 +54,7 @@ export function shellActions(command, ok = null) {
     const teeTarget = /^tee(?:\s|$)/.test(text)
       ? commandAndArgs(tokenizeShell(part))?.args.find(arg => !arg.startsWith('-') && arg !== '/dev/null' && !arg.startsWith('$'))
       : null;
-    if (teeTarget || (/^(cat|tee|echo|printf)\b/.test(text) && redirect.file)) {
+    if (teeTarget || (/^(cat|tee|echo|printf|sed|awk)\b/.test(text) && redirect.file)) {
       actions.push({ kind: 'script_edit', path: teeTarget || redirect.file, command: part, ok: result });
       continue;
     }
@@ -149,7 +149,7 @@ function sessionModel(previous, value) {
 function modelLabel(value) {
   // Accept familiar provider prefixes without passing arbitrary paths to reports.
   if (!value || value.length > 128) return 'unknown';
-  const id = value.replace(/^(?:(?:gateway|openrouter)\/)?(?:deepseek|anthropic|openai|google|bedrock|mistral|x-ai|qwen|meta-llama)\//, '');
+  const id = value.replace(/^(?:(?:gateway|openrouter)\/)?(?:deepseek|anthropic|openai|google|bedrock|mistral|x-ai|qwen|meta-llama|mock)\//, '');
   return /^[a-zA-Z0-9][\w.:-]*$/.test(id) ? value : 'unknown';
 }
 
@@ -248,7 +248,7 @@ const IMPORTERS = {
     return { model, turns };
   },
   pi(rows) {
-    const harness = rows.some(r => r.type === 'harness_start');
+    const harness = rows.find(r => r.type === 'harness_start');
     const turns = [];
     let model = null, pending = null;
     for (const row of rows) {
@@ -262,6 +262,7 @@ const IMPORTERS = {
         // A cancellation can end the turn after executing only a prefix.
         pending.calls = pending.calls.slice(0, row.toolResults.length);
         pending.results = row.toolResults.filter(Boolean);
+        pending.ordered = Boolean(harness) && pending.results.length === pending.calls.length;
         pending = null;
         continue;
       }
@@ -275,18 +276,29 @@ const IMPORTERS = {
       pending = { calls, results: [] };
       turns.push(pending);
     }
-    return { model, turns: turns.map(turn => piActions(turn, harness)) };
+    const fallback = harness?.run?.model;
+    return { model: model ?? (typeof fallback === 'string' ? fallback.trim() : null), turns: turns.map(turn => piActions(turn, harness)) };
   },
 };
 
-function piActions({ calls, results }, harness) {
+function piActions({ calls, results, ordered }, harness) {
   const matched = new Map();
-  // Resolve explicit IDs before relying on the remaining tool names.
-  const priority = r => r.toolCallId ? 0 : r.toolName ? 1 : 2;
-  for (const result of results.toSorted((a, b) => priority(a) - priority(b))) {
-    const candidates = calls.filter(call => !matched.has(call) && (result.toolCallId
-      ? result.toolCallId === call.id : !result.toolName || result.toolName === call.name));
-    if (candidates.length === 1) matched.set(candidates[0], result);
+  // Settle explicit IDs first. Harness batches preserve dispatch order.
+  for (const result of results) {
+    if (!result.toolCallId) continue;
+    const call = calls.find(c => c.id === result.toolCallId);
+    if (call) matched.set(call, result);
+  }
+  const unnamed = results.filter(r => !r.toolCallId);
+  const tools = new Set(unnamed.map(r => r.toolName));
+  for (const name of [...tools].sort((a, b) => Number(!a) - Number(!b))) {
+    const group = unnamed.filter(r => r.toolName === name);
+    const candidates = calls.filter(c => !matched.has(c) && (!name || name === c.name));
+    if (candidates.length !== group.length) continue;
+    // For unordered results, only infer a shared outcome if every result agrees.
+    if (!ordered && !group.every(r => Boolean(r.isError) === Boolean(group[0].isError)
+      && r.details?.exitCode === group[0].details?.exitCode)) continue;
+    candidates.forEach((call, index) => matched.set(call, group[index]));
   }
   return calls.flatMap(call => {
     if (harness && !['bash', 'read', 'edit', 'write'].includes(call.name)) return [];
