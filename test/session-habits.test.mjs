@@ -179,3 +179,22 @@ test('output routing distinguishes discarded patches, diagnostics and retried fi
   assert.deepEqual(kinds(shellActions('cat template 2>/dev/null > generated')), ['script_edit']);
   assert.deepEqual(kinds(codexScriptActions('*** Update File: /tmp/project/.codex/config.toml')), ['edit']);
 });
+
+// node --test --test-name-pattern='interrupted Pi' test/session-habits.test.mjs
+test('interrupted Pi replies count as responses without executing their proposed edits or checks', t => {
+  const rows = ['error', 'aborted', 'length'].map(stopReason => ({
+    type: 'message_end', message: { role: 'assistant', stopReason, content: [
+      { type: 'toolCall', name: 'edit', arguments: { path: 'a' } },
+      { type: 'toolCall', name: 'bash', arguments: { command: 'npm test' } },
+    ] },
+  }));
+  const session = load(t, rows);
+  assert.deepEqual(session.turns.map(t => t.actions), [[], [], []]);
+  assert.equal(sessionHabits(session, { minTurns: 1 }), null);
+});
+
+// node --test --test-name-pattern='patch header search' test/session-habits.test.mjs
+test('a patch header search is read-only and a quoted command key still identifies a check', () => {
+  const script = 'await tools.exec_command({cmd:"rg -F \'*** Update File: a\' src"}); await tools.exec_command({"cmd":"npm test"})';
+  assert.deepEqual(kinds(codexScriptActions(script)), ['lookup', 'check']);
+});

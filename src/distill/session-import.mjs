@@ -80,27 +80,33 @@ export function toolActions(name, args = {}, ok = null) {
 }
 
 const QUOTED = String.raw`(?:String\.raw)?(["'\`])((?:\\.|(?!\1)[^\\])*)\1`;
-const LOADED_SHELL = new RegExp(String.raw`eval\(load\([^)]*\)\)\(\s*(?:load\([^)]*\)\s*\+\s*)?${QUOTED}`, 'g');
-const CMD_ARGUMENT = new RegExp(String.raw`\bcmd\s*:\s*${QUOTED}`, 'g');
+const JS_LITERAL = new RegExp(QUOTED, 'g');
+const LOADED_SHELL = /eval\(load\([^)]*\)\)\(\s*(?:load\([^)]*\)\s*\+\s*)?$/;
+const CMD_ARGUMENT = /\bexec_command\s*\(\s*\{[^{}]*?(?:\bcmd|"cmd"|'cmd')\s*:\s*$/;
+const PATCH_ARGUMENT = /\bapply_patch\s*\(\s*$/;
 const unescape = text => text.replace(/\\(n|["'`])/g, (_, c) => (c === 'n' ? '\n' : c));
 
 /** Codex can run a small script per call. Take the shell commands and patches out of it. */
 export function codexScriptActions(script, ok = null) {
   const text = String(script ?? '');
-  // A patch can be a template literal, with real line breaks, or a quoted string, with escaped ones.
-  const patches = [...text.matchAll(/(?:^|\\n|["'`])\*\*\* (?:Add|Update|Delete) File: (.+?)(?=\\n|$)/gm)];
-  const calls = patches.map(m => ({ index: m.index, path: m[1].trim() }));
-  // Preserve offsets for calls that follow a patch, ignoring code inside the patch.
-  const scriptOnly = text.replace(/\*\*\* Begin Patch[\s\S]*?(?:\*\*\* End Patch|$)/g, patch => ' '.repeat(patch.length));
-  for (const pattern of [LOADED_SHELL, CMD_ARGUMENT]) {
-    for (const m of scriptOnly.matchAll(pattern)) calls.push({ index: m.index, shell: unescape(m[2]) });
+  const calls = [];
+  if (/^\s*\*\*\* (?:Begin Patch|(?:Add|Update|Delete) File:)/.test(text)) {
+    calls.push({ patch: text.trimStart() });
+  } else {
+    // Match each complete literal once. Commands and patches can contain examples
+    // of one another, so inspect the call site before interpreting the contents.
+    for (const match of text.matchAll(JS_LITERAL)) {
+      const prefix = text.slice(Math.max(0, match.index - 1024), match.index);
+      const value = match[0].startsWith('String.raw') ? match[2] : unescape(match[2]);
+      if (PATCH_ARGUMENT.test(prefix)) calls.push({ patch: value });
+      else if (LOADED_SHELL.test(prefix) || CMD_ARGUMENT.test(prefix)) calls.push({ shell: value });
+    }
   }
-  // Patch file headers can describe one patch. Its status is ambiguous only
-  // when a separate shell call could have produced the result.
-  const patchStatus = calls.some(c => c.shell !== undefined) ? null : ok;
-  const actions = calls.sort((a, b) => a.index - b.index).flatMap(call => {
-    if (call.shell !== undefined) return shellActions(call.shell, calls.length === 1 ? ok : null);
-    return [{ kind: 'edit', path: call.path, ok: patchStatus }];
+  const result = calls.length === 1 ? ok : null;
+  const actions = calls.flatMap(({ patch, shell }) => {
+    if (shell !== undefined) return shellActions(shell, result);
+    return [...patch.matchAll(/^\*\*\* (?:Add|Update|Delete) File: (.+)$/gm)]
+      .map(m => ({ kind: 'edit', path: m[1].trim(), ok: result }));
   });
   return actions.length ? actions : [{ kind: 'other', ok }];
 }
@@ -195,7 +201,10 @@ const IMPORTERS = {
     for (const m of messages) {
       if (m.role !== 'assistant') continue;
       model = sessionModel(model, m.model);
-      turns.push(array(m.content).filter(b => b?.type === 'toolCall').flatMap(b => toolActions(b.name, b.arguments, results.get(b.id) ?? null)));
+      // Pi records interrupted replies even when the harness skips their calls.
+      const skipped = m.stopReason === 'error' || m.stopReason === 'aborted' || m.stopReason === 'length';
+      const calls = skipped ? [] : array(m.content).filter(b => b?.type === 'toolCall');
+      turns.push(calls.flatMap(b => toolActions(b.name, b.arguments, results.get(b.id) ?? null)));
     }
     return { model, turns };
   },
