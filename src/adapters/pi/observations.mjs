@@ -1234,7 +1234,15 @@ export function analyzeVerificationCommand(command, options = {}) {
   const suites = testRunSegments.filter((info) =>
     (info.kind === 'test_run' || info.summaryIsFinal) && !['lint', 'typecheck'].includes(info.scriptName));
   const [suite] = suites;
-  const summaryCheck = suites.length === 1 && !escapedCheckout && suite.summaryIsFinal !== false &&
+  // A masked run shares its output with every command in the chain. A log
+  // reader before or after the run can supply unrelated passing totals.
+  const checksMasked = checks.some(info => info.seg.masked);
+  const isolatedOutput = !checksMasked || chain.segments.every(seg => {
+    if (seg === suite?.seg) return true;
+    if (seg.filters.length) return false;
+    return ['cd', 'set'].includes(seg.tokens[0]) || /^echo\s+[\w.-]+$/.test(seg.raw);
+  });
+  const summaryCheck = isolatedOutput && suites.length === 1 && !escapedCheckout && suite.summaryIsFinal !== false &&
     filtersKeepEnd(suite.seg.filters) &&
     checks.every((info) => info === suite || !info.seg.masked) &&
     !suite.seg.tokens.some((t) => /^--no-(?:fail-fast|bail)$/.test(t))
@@ -1251,7 +1259,7 @@ export function analyzeVerificationCommand(command, options = {}) {
     isTestRun: checks.length > 0,
     timeLimited: checks.every((info) => info.seg.timeLimited),
     canTimeOut: checks.some((info) => info.seg.timeLimited),
-    checksMasked: checks.some((info) => info.seg.masked),
+    checksMasked,
     filtersCanFail: chain.segments.some((seg) => !filtersKeepEnd(seg.filters)),
     summaryCheck,
     endsWithSummary: Boolean(summaryCheck && summaryCheck.seg === chain.segments.at(-1)),

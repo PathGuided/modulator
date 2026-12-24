@@ -46,6 +46,7 @@ test('every adapter recognizes test commands inside common wrappers', (t) => {
     assert.match(run.revision_sha256, /^sha256:/, name);
     for (const command of [
       'echo "npm test"', 'echo npm test | tail', 'timeout 5 echo npm test', 'npm test || true', 'npm test &',
+      'timeout --help 60 tsc', 'timeout --version 60 npm test', 'gtimeout --invalid 60 npm test',
       'git commit -m "npm test"', 'cat <<EOF npm test', 'npm test > out.txt', '(npm test)', 'timeout npm test',
     ]) {
       assert.equal(adapter.extractTestRunObservation({ command, exitCode: 0, outputText: PASSED }), null, `${name}: ${command}`);
@@ -65,6 +66,12 @@ test('a masked exit code needs runner totals at the end of the output', () => {
     ['npm test | grep pass', PASSED, null], // may hide failures
     ['npm test | head', PASSED, null],
     ['npm test | grep -i fail', 'not ok 1 - a', false],
+    ['node --test >/dev/null; cat old.log', PASSED, null],
+    ['cat old.log && node --test | tail', PASSED, null],
+    ['node --test | cat 123', PASSED, null],
+    ['node --test | tail 123', PASSED, null],
+    ['node --test | tail -n 20 123', PASSED, null],
+    ['node --test | cat -', PASSED, true],
     ['npm test | tail -5 old.log', PASSED, null],
     ['npm test | tail; npm run check | tail', PASSED, null], // totals of one run only
     ['npx jest | tail', 'Test Suites: 2 passed, 2 total\nTests:       5 passed, 5 total', true],

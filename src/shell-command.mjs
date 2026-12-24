@@ -139,8 +139,14 @@ function unwrapCommand(words) {
     if (name === 'time') {
       while (/^-[plv]+$/.test(rest[next] ?? '')) next += 1;
     } else if (name === 'timeout' || name === 'gtimeout') {
+      // Informational flags such as --help exit successfully without running the command.
       while (rest[next]?.startsWith('-')) {
-        next += /^(?:-k|-s|--kill-after|--signal)$/.test(rest[next]) ? 2 : 1;
+        const option = rest[next++];
+        if (option === '--') break;
+        if (/^(?:-k|-s|--kill-after|--signal)$/.test(option)) next += 1;
+        else if (!/^(?:-v|--verbose|--foreground|--preserve-status|(?:--kill-after=|--signal=|-[ks]).+)$/.test(option)) {
+          return { tokens: [...env, ...rest], timeLimited };
+        }
       }
       if (!RE_DURATION.test(rest[next] ?? '')) break;
       timeLimited ||= Number.parseFloat(rest[next]) > 0;
@@ -272,9 +278,14 @@ function tokenizeShellSegment(seg) {
 export function filtersKeepEnd(filters) {
   return filters.every((filter) => {
     const [name, ...args] = filter ?? [];
-    if (name === 'tee') return true;
-    // A file operand would replace the piped output.
-    return (name === 'tail' || name === 'cat') && args.every((arg) => /^(?:[-+].*|\d+)$/.test(arg));
+    if (name === 'tee') return !args.some(arg => arg === '--help' || arg === '--version');
+    // A bare number is a filename, except as the argument to a count option.
+    if (name === 'cat') return args.length === 0 || (args.length === 1 && args[0] === '-');
+    if (name !== 'tail') return false;
+    if (args.at(-1) === '-') args.pop();
+    return args.length === 0 ||
+      (args.length === 1 && /^(?:-\d+|(?:-[nc]|--(?:lines|bytes)=)[+-]?\d+)$/.test(args[0])) ||
+      (args.length === 2 && /^(?:-[nc]|--lines|--bytes)$/.test(args[0]) && /^[+-]?\d+$/.test(args[1]));
   });
 }
 
