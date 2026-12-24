@@ -11,6 +11,7 @@ import {
   SCHEMA_VERSIONS,
   validateEvent,
 } from '../../contracts/index.mjs';
+import { pickEnv } from '../env.mjs';
 import { createStackSession, finishStackEvidence } from '../stack-session.mjs';
 import { createEngine } from '../../core/index.mjs';
 import { createDefaultRegistry } from '../../detectors/index.mjs';
@@ -156,27 +157,22 @@ function detectOpenObligations(engine, sessionId) {
   return false;
 }
 
-function pickEnvValue(env, primary, fallback) {
-  if (env && Object.hasOwn(env, primary)) return env[primary];
-  return env ? env[fallback] : undefined;
-}
-
 /**
  * Resolve plugin configuration from explicit options and `DSH_MODULATOR_*` / `MODULATOR_*` env vars.
  */
 export function resolveDshPluginConfig(options = {}, env = process.env) {
   const cwd = resolve(options.cwd ?? process.cwd());
-  const role = parseRole(options.role ?? pickEnvValue(env, 'DSH_MODULATOR_ROLE', 'MODULATOR_ROLE'), 'chat');
-  const explicitMode = parseMode(options.mode ?? pickEnvValue(env, 'DSH_MODULATOR_MODE', 'MODULATOR_MODE'), null);
+  const role = parseRole(options.role ?? pickEnv(env, 'DSH_MODULATOR_ROLE', 'MODULATOR_ROLE'), 'chat');
+  const explicitMode = parseMode(options.mode ?? pickEnv(env, 'DSH_MODULATOR_MODE', 'MODULATOR_MODE'), null);
   const stacks = parseCsvList(
-    options.stacks ?? options.stack ?? pickEnvValue(env, 'DSH_MODULATOR_STACK', 'MODULATOR_STACK'),
+    options.stacks ?? options.stack ?? pickEnv(env, 'DSH_MODULATOR_STACK', 'MODULATOR_STACK'),
   );
   const disabledRules = parseCsvList(
     options.disabledRules ??
       options.disabled_rules ??
-      pickEnvValue(env, 'DSH_MODULATOR_DISABLE_RULES', 'MODULATOR_DISABLE_RULES'),
+      pickEnv(env, 'DSH_MODULATOR_DISABLE_RULES', 'MODULATOR_DISABLE_RULES'),
   );
-  const rawStateEnv = pickEnvValue(env, 'DSH_MODULATOR_STATE_DIR', 'MODULATOR_STATE_DIR');
+  const rawStateEnv = pickEnv(env, 'DSH_MODULATOR_STATE_DIR', 'MODULATOR_STATE_DIR');
   const stateDir = resolve(
     options.stateDir ??
       options.state_dir ??

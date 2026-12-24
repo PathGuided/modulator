@@ -115,7 +115,9 @@ Use `modulator explain --repo . --adapter <pi|dsh|opencode>` (or `/modulator exp
 
 ## Environment variables and CLI flags
 
-Shared `MODULATOR_*` environment variables work across the `modulator` CLI, Pi, DeepSeek Harness (`dsh`), and OpenCode. Harness-prefixed variables (`PI_MODULATOR_*`, `DSH_MODULATOR_*`, `OPENCODE_MODULATOR_*`) override the shared variables when you want different settings per host.
+Shared `MODULATOR_*` environment variables work across the `modulator` CLI, Pi, DeepSeek Harness (`dsh`), and OpenCode. Harness-prefixed variables (`PI_MODULATOR_*`, `DSH_MODULATOR_*`, `OPENCODE_MODULATOR_*`) override the shared variables when you want different settings per host. A prefixed variable that is set to an empty value also replaces the shared one.
+
+In a shell, `modulator explain --adapter <pi|dsh|opencode>` reads the stack, disabled-rule and storage variables that the named adapter reads. `--stack` replaces the stack variable; both add to `stacks` in `.modulator/config.json`. The `trust`, `records` and `scorecard` commands have no adapter option, so they use the same storage variables as Pi: when `PI_MODULATOR_STATE_DIR` and `MODULATOR_STATE_DIR` are both set, they use the Pi folder. Pass `--state-dir` to manage approvals or records in another folder, such as one set with `DSH_MODULATOR_STATE_DIR` or `OPENCODE_MODULATOR_STATE_DIR`.
 
 ### Cross-harness settings
 
@@ -124,7 +126,7 @@ Shared `MODULATOR_*` environment variables work across the `modulator` CLI, Pi, 
 | `MODULATOR_ROLE` | `PI_MODULATOR_ROLE`, `DSH_MODULATOR_ROLE`, `OPENCODE_MODULATOR_ROLE` | `--modulator-role <chat\|build\|review\|ambient\|off>` | `chat` (`ambient` in v1) | Select the active role at session start. Finish checks, stack rules, and self-review need `build`. |
 | `MODULATOR_MODE` | `PI_MODULATOR_MODE`, `DSH_MODULATOR_MODE`, `OPENCODE_MODULATOR_MODE` | `--modulator-mode <active\|silent\|off>` | `active` | Deliver rules, observe silently (`0` injected bytes), or disable hooks. |
 | `MODULATOR_STACK` | `PI_MODULATOR_STACK`, `DSH_MODULATOR_STACK`, `OPENCODE_MODULATOR_STACK` | `--modulator-stack <names>` | *(none)* | Enable comma-separated bundled stack packs (e.g. `typescript-node,elixir`). |
-| `MODULATOR_DISABLE_RULES` | `PI_MODULATOR_DISABLE_RULES`, `DSH_MODULATOR_DISABLE_RULES`, `OPENCODE_MODULATOR_DISABLE_RULES` | *(config / env)* | *(none)* | Disable comma-separated rule IDs after pack resolution, in addition to `disabled_rules` in `.modulator/config.json`. `modulator explain` in a shell does not read this variable; use `/modulator explain` in Pi. |
+| `MODULATOR_DISABLE_RULES` | `PI_MODULATOR_DISABLE_RULES`, `DSH_MODULATOR_DISABLE_RULES`, `OPENCODE_MODULATOR_DISABLE_RULES` | *(config / env)* | *(none)* | Disable comma-separated rule IDs after pack resolution, in addition to `disabled_rules` in `.modulator/config.json`. |
 | `MODULATOR_STATE_DIR` | `PI_MODULATOR_STATE_DIR`, `DSH_MODULATOR_STATE_DIR`, `OPENCODE_MODULATOR_STATE_DIR` | `--state-dir` *(CLI)* | `$XDG_STATE_HOME/modulator` or `~/.local/state/modulator` *(falls back to existing `pi-modulator`)* | Out-of-repo directory for `trust-store.json`, `records/`, and `scratch/`. |
 | `MODULATOR_SHADOW=1` | — | — | `0` | Observe proposed actions without injecting messages or blocking calls (`silent` in v2, `shadow` in v1). |
 
