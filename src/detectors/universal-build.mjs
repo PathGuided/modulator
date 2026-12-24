@@ -517,7 +517,8 @@ export const UNIVERSAL_BUILD_DETECTORS = Object.freeze([
       }
       for (const run of currentRuns) {
         if (run.passed === null) continue;
-        const { cases } = checks.get(testCheckKey(run.command));
+        const cases = checks.get(testCheckKey(run.command))?.cases;
+        if (!cases) continue; // Later runs in this batch evicted the check.
         const failedNames = run.failed_cases?.length ? caseNames(run.failed_cases) : [null];
         for (const name of failedNames) {
           if ((cases.get(name)?.count ?? 0) >= minRegressions) regressed.add(name ?? run.command);

@@ -422,6 +422,15 @@ describe('Universal Build & Chat Detectors', () => {
     );
   });
 
+  // node --test --test-name-pattern='oversized batch' test/detectors-transforms.test.mjs
+  it('detects a retained regression after an oversized batch evicts its first check', () => {
+    const runs = Array.from({ length: 201 }, (_, i) => ({ command: `node --test suite-${i}`, passed: true }));
+    const failure = { ...runs.at(-1), passed: false };
+    const event = makeToolResult({ observations: { test_runs: [...runs, failure, failure] } });
+    const result = run('tests_regressed_twice', event);
+    assert.equal(result.facts.regressed, failure.command);
+  });
+
   it('tests_regressed_twice & tests_green track green checkpoints and current revision', () => {
     const passEv = makeToolResult({
       turn: 1,
