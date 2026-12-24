@@ -866,6 +866,7 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 					["ts_source_edited", "node_esm_ts_import_error"].includes(rule.when?.detector) ||
 					["ts_typecheck_passed_for_head", "esm_import_fixed_cleanly"].includes(rule.expect?.detector)),
 				initialSeq: v2SessionNextSeq.get(sessionId) ?? 0,
+				getActiveTools: () => pi.getActiveTools(),
 				...(options.clock ? { clock: options.clock } : {}),
 			});
 

@@ -1350,6 +1350,28 @@ test('v2 session can read an output it stored, also after the rule packs reload'
   assert.equal(run.toolResults[1].firstText, body);
 });
 
+// node --test --test-name-pattern='told to run a command' test/v2-e2e.test.mjs
+test('v2 review is told to run a command only when it has a shell', async t => {
+  const ws = makeTempGitRepo();
+  t.after(ws.cleanup);
+  const probeNotes = async env => {
+    const run = await runV2PiSession({
+      workspace: ws,
+      env: { PI_MODULATOR_ROLE: 'review', PI_MODULATOR_NO_REVIEW: '1', ...env },
+      prompts: ['Review the change'],
+      responses: [
+        ...Array.from({ length: 5 }, () => () =>
+          piAi.fauxAssistantMessage([piAi.fauxToolCall('read', { path: 'README.md' })], { stopReason: 'toolUse' })),
+        () => piAi.fauxAssistantMessage([piAi.fauxToolCall('modulator_complete_review', { verdict: 'pass', findings: [] })], { stopReason: 'toolUse' }),
+      ],
+    });
+    assert.equal(run.toolResults.length, 6);
+    return run.toolResults.flatMap(r => r.appendedTexts).filter(text => text.includes('live command')).length;
+  };
+  assert.equal(await probeNotes({ PI_MODULATOR_REVIEW_DEPTH: '1' }), 0, 'the isolated reviewer has no shell');
+  assert.equal(await probeNotes({}), 1, 'a review session the user starts has one');
+});
+
 // node --test --test-name-pattern='review verdict' test/v2-e2e.test.mjs
 test('review verdict requires a final answer or a successful tool and preserves actionable findings', () => {
   const result = { verdict: 'pass', findings: [{ severity: 'MED', actionable: true, file: 'src/app.ts' }] };
