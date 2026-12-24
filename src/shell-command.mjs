@@ -143,17 +143,22 @@ export function powerShellToPosix(command) {
   // A backslash is an ordinary character in PowerShell, even before a quote or a semicolon.
   const posix = command.replace(/\\/g, '/').trim();
   const segments = parseShellCommand(posix)?.segments;
-  // PowerShell ignores case and accepts `cd..`; only a plain `cd` is followed into its directory.
+  // Only follow a simple relative path. PowerShell also accepts named
+  // parameters, wildcards, provider paths and history selectors for cd.
+  function simpleCd(raw) {
+    const match = /^cd[ \t]+([^\s]+)$/.exec(raw);
+    if (!match || match[1].startsWith('-')) return false;
+    return match[1].split('/').every(part => part === '.' || /^[\w][\w.-]*$/.test(part));
+  }
   function supported(head) {
     if (!head || /^[^/]+:$/.test(head) || /^cd(?=[./]|$)/i.test(head)) return false;
-    // Module-qualified cmdlets such as Microsoft.PowerShell.Management\Set-Location
-    // have the same effects as their short names.
+    // Module-qualified cmdlets have the same effects as their short names.
     const name = head.slice(head.lastIndexOf('/') + 1);
     return !RE_POWERSHELL_ONLY.test(name) && !/^cd(?=[.]|$)/i.test(name);
   }
   return segments?.every(({ raw, tokens, filters }) =>
     !RE_POWERSHELL_ONLY.test(raw) &&
-    (/^cd\s/.test(raw) || supported(tokens[0])) &&
+    (simpleCd(raw) || supported(tokens[0])) &&
     filters.every(words => supported(words?.[0]))) ? posix : null;
 }
 

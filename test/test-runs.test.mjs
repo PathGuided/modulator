@@ -454,6 +454,8 @@ test('a PowerShell command counts as a passing check only when its result is cer
     'npm test | Select-Object -Last 3', 'npm test | Out-Null', 'npm test; Write-Host done',
     String.raw`npm test -- C:\; echo done`, String.raw`npm test -- "src\"; echo "done"`, 'npm test -- "a”; echo "b"',
     'Exit 0; npm test', 'RETURN; npm test', 'Break; npm test', 'Continue; npm test',
+    'cd -Path ..; npm test', 'cd -LiteralPath ..; npx tsc --noEmit', 'cd ..; npm test',
+    'cd src*; npm test', 'cd -; npm test', 'cd C:/other; npm test', 'cd src/../../other; npm test',
     'D:; npm test', 'HKLM:; npm test', 'cd../src; npm test', String.raw`Microsoft.PowerShell.Management\Set-Location ..; npm test`,
     String.raw`Get-Item . | Microsoft.PowerShell.Management\Set-Location; npm test`,
     'Get-Item . | Set-Location; npm test', 'Get-Item . | cd; npm test',
