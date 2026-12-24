@@ -1907,6 +1907,9 @@ function evaluateTsTypecheckCoverage(root, typecheckSegments, changedFiles) {
       continue;
     }
 
+    // A complete invocation can establish coverage independently of a
+    // later emit-only or unresolved one. Keep each build's references together.
+    const projects = [];
     const targets = seg.projectArgs.length > 0 ? seg.projectArgs : ['.'];
     for (const target of targets) {
       const absTarget = resolve(baseDir, target);
@@ -1915,17 +1918,16 @@ function evaluateTsTypecheckCoverage(root, typecheckSegments, changedFiles) {
       const stat = lstatSync(inside.absPath, { throwIfNoEntry: false });
       const tsconfigAbs = stat?.isDirectory() ? join(inside.absPath, 'tsconfig.json') : inside.absPath;
       const info = loadTsconfigChain(root, tsconfigAbs);
-      if (!info) return { covers: false, targetLabel: null };
-      if (seg.buildMode) {
-        if (!collectReferencedTsconfigs(root, info, checkedConfigs)) return { covers: false, targetLabel: null };
-      } else {
-        checkedConfigs.push(info);
+      if (!info || (seg.buildMode && !collectReferencedTsconfigs(root, info, projects))) {
+        projects.length = 0;
+        break;
       }
+      if (!seg.buildMode) projects.push(info);
     }
+    if (!projects.some(tc => tc.compilerOptions.noCheck === true)) checkedConfigs.push(...projects);
   }
 
-  if (checkedConfigs.some(tc => tc.compilerOptions.noCheck === true) ||
-      (checkedConfigs.length === 0 && explicitFileSet.size === 0)) {
+  if (checkedConfigs.length === 0 && explicitFileSet.size === 0) {
     return { covers: false, targetLabel: null };
   }
 

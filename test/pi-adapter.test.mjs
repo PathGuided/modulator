@@ -2514,6 +2514,8 @@ function makeTempTsEsmGitRepo(extraFiles = {}) {
         test: 'node --experimental-strip-types --test',
         'check:child': 'npm exec -- tsc -p packages/other --noEmit',
         'check:both': 'npm run check:child && tsc --noEmit',
+        'check:emit': 'tsc --noEmit && tsc -p tsconfig.emit.json',
+        'check:subdir': 'tsc --noEmit && cd src && tsc --noEmit',
         'check:lint': 'tsc --noEmit && eslint',
         'check:outer': 'npm run check:lint',
         'fake-check': 'echo ok',
@@ -2591,6 +2593,7 @@ test('an implicit npm workspace cannot verify a nested project from the package 
 test('Compiler evidence requires a stable snapshot, process status and project coverage', t => {
   const env = makeTempTsEsmGitRepo({
     'solution.json': JSON.stringify({ files: [], references: [{ path: './packages/other' }] }),
+    'tsconfig.emit.json': JSON.stringify({ compilerOptions: { noCheck: true } }),
   });
   t.after(env.cleanup);
   const cwd = env.repoDir;
@@ -2618,6 +2621,9 @@ test('Compiler evidence requires a stable snapshot, process status and project c
   assert.equal(check('CI=1 NODE_DEBUG=* npm run -s typecheck').facts.ts_typecheck_verified, true);
   assert.equal(check('npm run check:child').facts.ts_typecheck_verified, false);
   assert.equal(check('npm run check:both').facts.ts_typecheck_verified, true);
+  assert.equal(check('npm run check:emit').facts.ts_typecheck_verified, true);
+  assert.equal(check('npm run check:subdir').facts.ts_typecheck_verified, true);
+  assert.equal(check('tsc -p tsconfig.emit.json').facts.ts_typecheck_verified, false);
   assert.equal(check('npm run check:lint -- src/*.ts').facts.ts_typecheck_verified, true);
   assert.equal(check('npm run check:lint -- "$PWD/src/file.ts"').facts.ts_typecheck_verified, true);
   assert.equal(check('DEBUG=* npm run check:lint -- src/*.ts').facts.ts_typecheck_verified, true);
