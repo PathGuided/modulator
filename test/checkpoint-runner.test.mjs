@@ -518,6 +518,8 @@ describe('Prompt-Prefix Identity, URL/Pricing Helpers & Continuation Evaluator',
     assert.equal(result.status, 'unknown');
     assert.equal(evaluateContinuationResponse({}, { tool_results: [{ command, exit_code: 0 }] }, { rule }).status, 'pass');
     assert.equal(evaluateContinuationResponse({}, { tool_results: [{ command, exit_code: 1 }] }, { rule }).status, 'miss');
+    assert.equal(evaluateContinuationResponse({}, { tool_results: [{ command: 'npm test || true', exit_code: 0 }] },
+      { rule: { expect: { command: 'npm test*' } } }).status, 'miss');
   });
 
   it('interpolates trigger detector facts cleanly into treatment message (e.g. edit-mismatch)', () => {

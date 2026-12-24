@@ -1134,6 +1134,18 @@ describe('Evidence and finish decisions across events', () => {
     assert.equal(engine.getOpenObligations('sess-test-1').length, 1);
   });
 
+  // node --test --test-name-pattern='expected command succeeded' test/core-engine.test.mjs
+  it('accepts only an exit code that shows the expected command succeeded', () => {
+    const engine = create([{ ...check, expect: { command: 'npm test*' } }]);
+    engine.evaluate(edit());
+    engine.evaluate(result(2, { command: 'npm test || true', exit_code: 0 }));
+    // OpenCode reports a command stopped at its time limit without an exit code or an error.
+    engine.evaluate(result(3, { command: 'npm test', exit_code: null }));
+    assert.equal(engine.evaluate(finish(4)).actions[0]?.action_type, 'refuse');
+    engine.evaluate(result(5, { command: 'npm test', exit_code: 0 }));
+    assert.deepEqual(engine.getOpenObligations('sess-test-1'), []);
+  });
+
   it('preserves interrupted evidence and releases the gate after a clean rerun', () => {
     const engine = create();
     engine.evaluate(edit());

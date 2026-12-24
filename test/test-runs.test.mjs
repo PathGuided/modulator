@@ -12,7 +12,7 @@ import { createEngine } from '../src/core/index.mjs';
 import { createDefaultRegistry } from '../src/detectors/index.mjs';
 import { loadBundledPacks } from '../src/packs/index.mjs';
 import { loadHostPi } from '../src/adapters/pi/host-pi.mjs';
-import { powerShellToPosix } from '../src/shell-command.mjs';
+import { exitCodeProves, powerShellToPosix } from '../src/shell-command.mjs';
 
 const { analyzeVerificationCommand, extractTestRunObservation } = pi;
 const PASSED = '✔ a (1ms)\nℹ pass 1\nℹ fail 0\nℹ cancelled 0';
@@ -501,4 +501,35 @@ test('shell rules apply to commands run through the powershell tool', async (t) 
   await run(command, { output: '✔ login (1ms)' });
   assert.equal((await refusedBy()).includes('green-checkpoint'), false);
   assert.ok(engine.getRecords().some(({ opportunity }) => opportunity.rule_id === 'shell-output-compact'));
+});
+
+// node --test --test-name-pattern='belongs to the expected command' test/test-runs.test.mjs
+test('exit code 0 counts only when it belongs to the expected command', () => {
+  for (const [pattern, command] of [
+    ['make docs', 'make docs'], ['CI=1 npm test', 'CI=1 npm test'], ['cd app && npm test', 'cd app && npm test'],
+    ['npm test*', 'npm test && echo ok'], ['*npm test', 'cd app; npm test'], ['make docs*', 'make docs;'],
+    ['*npm test*', 'npm ci || exit 1; npm test'], ['*make docs*', 'server & make docs'],
+    ['*make docs*', 'set -o pipefail; make docs | tee log'],
+    // The pattern itself contains the operator.
+    ['make a && make b*', 'make a && make b -j4'], ['make docs | tee *', 'make docs | tee log'],
+    ['npm test || true', 'npm test || true'], ['make a\nmake b', 'make a\nmake b'],
+    // Operators inside a quoted text, heredoc or substitution do not end the command.
+    ['psql *', 'psql <<SQL\nSELECT 1; SELECT 2;\nSQL'], ['make docs*', 'make docs > out.log 2>&1'],
+    ['git commit*', 'git commit -m "$(cat <<\'EOF\'\nfix: a; b | c (it\'s)\nEOF\n)"'],
+    ['*make docs*', 'cd "$(git rev-parse --show-toplevel || pwd)" && make docs'],
+    ['make docs*', 'make docs # all; of them'],
+  ]) assert.equal(exitCodeProves(pattern, command), true, command);
+
+  for (const [pattern, command] of [
+    ['npm test*', 'npm test || true'], ['npm test*', 'npm test & wait'], ['npm test*', 'npm test &'],
+    ['npm test*', 'npm test; true'], ['npm test*', 'npm test\necho done'], ['npm test*', 'npm test | tail -3'],
+    ['npm test*', 'npm test > log 2>&1; tail log'], ['npm test*', 'npm test && echo ok || echo failed'],
+    ['*npm test*', 'true || npm test'], ['npm run lint*npm test*', 'npm run lint; npm test'],
+    ['cd app && npm test*', 'cd app && npm test || true'], ['make a && make b*', 'make a && make b || true'],
+    ['make docs | tee *', 'make docs | tee log; true'],
+    ['*npm test*', 'cd "$(git rev-parse --show-toplevel)" && npm test; true'],
+    ['*npm test*', '(cd app && npm test) || true'], ['npm test*', 'npm test $(flags) || true'],
+    ['psql *', 'psql <<SQL || true\nSELECT 1;\nSQL'], ['psql *', 'psql <<SQL\nSELECT 1;\nSQL\necho done'],
+    ['*npm test*', `npm test${'; echo x'.repeat(4000)}`],
+  ]) assert.equal(exitCodeProves(pattern, command), false, command.slice(0, 80));
 });

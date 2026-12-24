@@ -1,6 +1,8 @@
 // Pure shell-command reading shared by adapters and detectors: what a command
 // runs, whether its exit code describes each part, and what test output proves.
 
+import { commandMatch } from './contracts/patterns.mjs';
+
 const RE_ENV_ASSIGN = /^[A-Za-z_][A-Za-z0-9_]*=/;
 const RE_DURATION = /^(?:\d+\.?\d*|\.\d+)[smhd]?$/;
 const RE_NULL_REDIRECT = /^(?:[12&]?>>?|<)\/dev\/null$/;
@@ -23,85 +25,26 @@ export function parseShellCommand(rawCommand) {
   const trimmed = rawCommand.trim();
   if (!trimmed || trimmed.length > 4096 || /[\r\n]/.test(trimmed)) return null;
 
+  const list = splitShellCommand(trimmed);
+  if (!list || list.nested || list.commands.some(({ operator }) => ['||', '&'].includes(operator))) return null;
+
+  // Join each pipeline again: `;` and `&&` separate segments.
   const parts = [];
-  let buf = '';
-  let quote = null;
-  let escaped = false;
-
-  for (let i = 0; i < trimmed.length; i += 1) {
-    const ch = trimmed[i];
-    const next = trimmed[i + 1];
-
-    if (escaped) {
-      buf += ch;
-      escaped = false;
-      continue;
-    }
-    if (quote === "'") {
-      if (ch === "'") quote = null;
-      buf += ch;
-      continue;
-    }
-    if (quote === '"') {
-      if (ch === '\\' && (next === '"' || next === '\\' || next === '$' || next === '`')) {
-        buf += ch;
-        escaped = true;
-        continue;
-      }
-      if (ch === '`' || (ch === '$' && next === '(')) return null;
-      if (ch === '"') quote = null;
-      buf += ch;
-      continue;
-    }
-
-    if (ch === '\\') {
-      buf += ch;
-      escaped = true;
-      continue;
-    }
-    if (ch === "'" || ch === '"') {
-      quote = ch;
-      buf += ch;
-      continue;
-    }
-    if (ch === '#' || ch === '`' || ch === '(' || ch === ')') return null;
-    if (ch === '$' && next === '(') return null;
-    if (ch === '|' && next === '|') return null; // `||` masks failures
-    if (ch === '|' && next === '&') { // `|&` is `2>&1 |`
-      buf += ch;
-      i += 1;
-      continue;
-    }
-    if (ch === ';' || (ch === '&' && next === '&')) {
-      parts.push({ text: buf.trim(), separator: ch === ';' ? ';' : '&&' });
-      buf = '';
-      if (ch === '&') i += 1;
-      continue;
-    }
-    if (ch === '&') {
-      // Only `2>&1`, `1>&2` and `&>` are redirections; a bare `&` is a background job.
-      const duplicatesFd = trimmed[i - 1] === '>' && (next === '1' || next === '2');
-      if (!duplicatesFd && next !== '>') return null;
-    }
-    buf += ch;
+  let pipeline = [];
+  for (const { text, operator } of list.commands) {
+    pipeline.push(text);
+    if (operator === '|') continue;
+    parts.push({ pipeline, separator: operator });
+    pipeline = [];
   }
-
-  if (quote !== null || escaped) return null;
-  if (buf.trim() || parts.at(-1)?.separator !== ';') parts.push({ text: buf.trim(), separator: null });
-  else parts.at(-1).separator = null;
-  if (parts.some((part) => !part.text)) return null;
 
   let hasPipefail = false;
   const segments = [];
-  for (const [index, { text }] of parts.entries()) {
-    const pipeParts = splitOutsideQuotes(text, '|');
-    if (!pipeParts || pipeParts.some((part) => !part.trim())) return null;
-
-    const raw = pipeParts[0].trim();
+  for (const [index, { pipeline: [raw, ...piped] }] of parts.entries()) {
     const words = tokenizeShellSegment(raw);
     if (!words?.length) return null;
     const { tokens, timeLimited } = unwrapCommand(words);
-    const filters = pipeParts.slice(1).map(tokenizeShellSegment);
+    const filters = piped.map(tokenizeShellSegment);
 
     const head = tokens.find((t) => !RE_ENV_ASSIGN.test(t));
     if (['exit', 'exec', 'return', 'source', '.', 'eval', 'alias', 'trap'].includes(head)) return null;
@@ -122,6 +65,128 @@ export function parseShellCommand(rawCommand) {
     });
   }
   return { segments };
+}
+
+/**
+ * Split a command at the operators outside quotes, substitutions and subshells. Each command has
+ * its `text`, its `start` and `end` in the input, and the `operator` after it: `&&`, `||`, `;`,
+ * `&`, `|`, a newline or null. `nested` is true when the command contains a
+ * substitution, a subshell, a comment or an unusual redirection. Returns null when it cannot be split.
+ */
+function splitShellCommand(command) {
+  const commands = [];
+  const open = []; // Unclosed `"`, `(` and backticks.
+  const heredocs = [];
+  let nested = false;
+  let start = 0;
+
+  const add = (operator, end) => {
+    const raw = command.slice(start, end);
+    const text = raw.trim();
+    if (text) {
+      const offset = start + raw.indexOf(text);
+      commands.push({ text, start: offset, end: offset + text.length, operator });
+    }
+    return Boolean(text);
+  };
+
+  for (let i = 0; i < command.length; i += 1) {
+    const ch = command[i];
+    const next = command[i + 1];
+    const inside = open.at(-1);
+
+    if (ch === '\\' && (inside !== '"' || (next && '"\\$`'.includes(next)))) {
+      if (next === undefined) return null;
+      i += 1;
+    } else if (ch === '`' || (ch === '$' && next === '(')) {
+      nested = true;
+      if (ch === '$') i += 1;
+      if (inside === ch) open.pop();
+      else open.push(ch === '$' ? '(' : ch);
+    } else if (ch === '"') {
+      if (inside === ch) open.pop();
+      else open.push(ch);
+    } else if (inside === '"') {
+      continue;
+    } else if (ch === "'") {
+      i = command.indexOf("'", i + 1);
+      if (i < 0) return null;
+    } else if (ch === '(') {
+      nested = true;
+      open.push(ch);
+    } else if (ch === ')') {
+      if (open.pop() !== '(') return null;
+    } else if (ch === '#') {
+      nested = true;
+      if (i > 0 && !/[\s;&|()]/.test(command[i - 1])) continue;
+      const end = command.indexOf('\n', i);
+      i = end < 0 ? command.length : end - 1;
+    } else if (ch === '<' && next === '<') {
+      const [operator, , delimiter] = /^<<(?:<|-?\s*(["']?)([\w.-]*)\1)/.exec(command.slice(i));
+      if (delimiter) heredocs.push(delimiter);
+      i += operator.length - 1;
+    } else if (ch === '\n' && heredocs.length) {
+      const lines = command.slice(i + 1).split('\n');
+      let length = 0;
+      while (heredocs.length) {
+        if (!lines.length) return null;
+        const line = lines.shift();
+        length += line.length + 1;
+        if (line.trim() === heredocs[0]) heredocs.shift();
+      }
+      i += length - 1; // Read the newline after the last delimiter next.
+    } else if (open.length) {
+      continue;
+    } else if (ch === '&' && next !== '&' && (next === '>' || /[<>]/.test(command[i - 1] ?? ''))) {
+      // `2>&1`, `1>&2` and `&>` are redirections; a bare `&` is a background job.
+      if (next !== '>' && !(command[i - 1] === '>' && (next === '1' || next === '2'))) nested = true;
+    } else if (';&|\n'.includes(ch)) {
+      const double = next === ch && (ch === '&' || ch === '|');
+      const operator = double ? ch + ch : ch;
+      // A line can end after an operator.
+      if (!add(operator, i) && ch !== '\n') return null;
+      if (double || (ch === '|' && next === '&')) i += 1; // `|&` is `2>&1 |`
+      start = i + 1;
+    }
+  }
+
+  if (open.length) return null;
+  const last = commands.at(-1);
+  if (!add(null, command.length)) {
+    if (last?.operator === ';' || last?.operator === '\n') last.operator = null;
+    else if (last?.operator !== '&') return null;
+  }
+  return { commands, nested };
+}
+
+/**
+ * True when exit code 0 shows that the command which `pattern` names succeeded. A `*` in the
+ * pattern can also match other commands in the list, such as the `true` in `npm test || true`.
+ * The pattern names the shortest part of the list that matches it.
+ */
+export function exitCodeProves(pattern, command) {
+  if (!commandMatch(pattern, command)) return false;
+  const commands = splitShellCommand(command)?.commands;
+  // The shell cannot run most of these. The exit code is all there is for the rest.
+  if (!commands?.length) return true;
+
+  // In a long script the exit code belongs to the last commands only.
+  if (commands.length > 100) return false;
+
+  const pipefail = commands.findIndex(({ text }) => /^set\s+-\w*o\s+pipefail$/.test(text));
+  const failureEndsList = ({ operator }, index) => operator === null || operator === '&&' ||
+    (operator === '|' && pipefail >= 0 && pipefail < index);
+
+  // For each first command, the last command of the shortest matching part, or -1.
+  const lasts = commands.map(({ start }, first) => commands.findIndex(({ end }, last) =>
+    last >= first && commandMatch(pattern, command.slice(start, end))));
+  const named = commands.map((_, first) => first).filter((first) => lasts[first] >= 0 &&
+    !lasts.some((last, other) => other > first && last >= 0 && last <= lasts[first]));
+
+  return named.length === 0 || named.some((first) =>
+    commands[first - 1]?.operator !== '||' && // Otherwise it may not have run.
+    commands.every((item, index) => index < first || failureEndsList(item, index) ||
+      (index < lasts[first] && pattern.includes(item.operator)))); // The pattern contains this operator.
 }
 
 // A quoted word is a string that PowerShell prints, not a command. The others are missing or do
@@ -197,51 +262,6 @@ function unwrapCommand(words) {
     rest = rest.slice(next);
   }
   return { tokens: [...env, ...rest], timeLimited };
-}
-
-function splitOutsideQuotes(str, delimiter) {
-  const parts = [];
-  let buf = '';
-  let quote = null;
-  let escaped = false;
-  for (let i = 0; i < str.length; i += 1) {
-    const ch = str[i];
-    if (escaped) {
-      buf += ch;
-      escaped = false;
-      continue;
-    }
-    if (quote === "'") {
-      if (ch === "'") quote = null;
-      buf += ch;
-      continue;
-    }
-    if (quote === '"') {
-      if (ch === '\\' && (str[i + 1] === '"' || str[i + 1] === '\\' || str[i + 1] === '$' || str[i + 1] === '`')) escaped = true;
-      else if (ch === '"') quote = null;
-      buf += ch;
-      continue;
-    }
-    if (ch === '\\') {
-      escaped = true;
-      buf += ch;
-      continue;
-    }
-    if (ch === "'" || ch === '"') {
-      quote = ch;
-      buf += ch;
-      continue;
-    }
-    if (ch === delimiter) {
-      parts.push(buf);
-      buf = '';
-      continue;
-    }
-    buf += ch;
-  }
-  if (quote !== null || escaped) return null;
-  parts.push(buf);
-  return parts;
 }
 
 function tokenizeShellSegment(seg) {
