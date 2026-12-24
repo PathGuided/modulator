@@ -1150,6 +1150,7 @@ function classifyDirectCommandTokens(tokens, segCwd, repoRoot, rawText, depth = 
   if (!invocation.length) return { kind: 'other', raw: rawText };
   let rest = invocation;
   let firstExpansion = syntax?.expansionTail ? invocation.length - syntax.expansionTail : Infinity;
+  let firstWordExpansion = syntax?.wordExpansionTail ? invocation.length - syntax.wordExpansionTail : Infinity;
 
   const head = rest[0];
   const headBase = basename(head).toLowerCase();
@@ -1167,10 +1168,11 @@ function classifyDirectCommandTokens(tokens, segCwd, repoRoot, rawText, depth = 
     const args = (separator < 0 ? rest : rest.slice(0, separator)).filter(keep);
     // Keep the expansion index aligned when timing strips flags and the
     // separator. Forwarded words cannot change an earlier directory.
-    if (firstExpansion > 0 && firstExpansion < Infinity) {
-      firstExpansion = invocation.slice(0, firstExpansion)
-        .filter((arg, i) => separator >= 0 && i >= separator ? i > separator : keep(arg)).length;
-    }
+    const adjustedIndex = index => index > 0 && Number.isFinite(index)
+      ? invocation.slice(0, index).filter((arg, i) => separator >= 0 && i >= separator ? i > separator : keep(arg)).length
+      : index;
+    firstExpansion = adjustedIndex(firstExpansion);
+    firstWordExpansion = adjustedIndex(firstWordExpansion);
     rest = args;
     if (separator >= 0) {
       const run = args.findIndex(arg => ['run', 'run-script', 'rum', 'urn'].includes(arg));
@@ -1339,7 +1341,7 @@ function classifyDirectCommandTokens(tokens, segCwd, repoRoot, rawText, depth = 
       // pnpm flags can select other packages. Keep the exit status of a known
       // suite even when the local manifest cannot identify the compiler.
       if (headBase === 'pnpm' && flag !== '-C') {
-        const literalWords = !syntax ? 0 : syntax.expands ? firstExpansion - subIdx : Infinity;
+        const literalWords = syntax ? firstWordExpansion - subIdx : 0;
         const width = pnpmLocalOptionWidth(flag, rest[subIdx + 1], literalWords);
         if (!width) {
           trustLocalScript = false;
@@ -1643,6 +1645,7 @@ export function analyzeVerificationCommand(command, options = {}) {
       seg.expands ||= options.forwardedSyntax.expands;
       seg.dynamicPath ||= options.forwardedSyntax.dynamicPath;
       seg.expansionTail ||= options.forwardedSyntax.expansionTail;
+      seg.wordExpansionTail ||= options.forwardedSyntax.wordExpansionTail;
     }
     const info = {
       ...classifyDirectCommandTokens(seg.tokens, segCwd, repoRoot, seg.raw, depth, timing, seg),

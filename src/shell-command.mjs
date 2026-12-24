@@ -47,6 +47,7 @@ export function normalizeToolNames(text) {
  * - `raw`: the command text before any pipe
  * - `expands` and `dynamicPath`: shell expansion can change the invocation or its file selection
  * - `expansionTail`: number of arguments from the first expansion through the end
+ * - `wordExpansionTail`: same count starting at the first possible change to command arguments
  * - `filters`: tokens of each command it is piped into (`null` when unreadable)
  * - `masked`: true when overall exit code 0 does not prove this segment succeeded
  * - `timeLimited`: true when `timeout` bounds it
@@ -83,6 +84,7 @@ export function parseShellCommand(rawCommand, cwd, forwardedArgs) {
     // arguments as literal tokens before identifying the nested executable.
     if (forwardedArgs?.length && index === parts.length - 1 && !piped.length) {
       if (syntax.expansionTail) syntax.expansionTail += forwardedArgs.length;
+      if (syntax.wordExpansionTail) syntax.wordExpansionTail += forwardedArgs.length;
       words.push(...forwardedArgs);
     }
     const { tokens, timeLimited } = unwrapCommand(words, cwd);
@@ -599,6 +601,7 @@ export function unwrapCommand(words, cwd) {
 function tokenizeShellSegment(seg, syntax) {
   const tokens = [];
   let firstExpansion = -1;
+  let firstWordExpansion = -1;
   let cur = '';
   const inAssignment = () => RE_ENV_ASSIGN.test(cur) && tokens.every(t => RE_ENV_ASSIGN.test(t));
   let inToken = false;
@@ -640,6 +643,7 @@ function tokenizeShellSegment(seg, syntax) {
       if (!inAssignment()) syntax.dynamicPath = true;
     }
     if (firstExpansion < 0 && (syntax?.expands || syntax?.dynamicPath)) firstExpansion = tokens.length;
+    if (firstWordExpansion < 0 && syntax?.expands) firstWordExpansion = tokens.length;
     if (quote === '"') {
       if (ch === '\\' && (seg[i + 1] === '"' || seg[i + 1] === '\\' || seg[i + 1] === '$' || seg[i + 1] === '`')) escaped = true;
       else if (ch === '"') quote = null;
@@ -683,9 +687,11 @@ function tokenizeShellSegment(seg, syntax) {
     }
     if (/[<>]/.test(tok)) return null;
     if (firstExpansion === i) firstExpansion = cleaned.length;
+    if (firstWordExpansion === i) firstWordExpansion = cleaned.length;
     cleaned.push(tok);
   }
   if (syntax && firstExpansion >= 0) syntax.expansionTail = cleaned.length - firstExpansion;
+  if (syntax && firstWordExpansion >= 0) syntax.wordExpansionTail = cleaned.length - firstWordExpansion;
   return cleaned;
 }
 
