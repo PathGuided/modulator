@@ -670,6 +670,9 @@ test('a wrapped Mix launcher needs an unmasked exit status', () => {
   assert.equal(pi.isMixCheck('timeout --help 60 mix.bat test'), false);
   assert.equal(pi.isMixCheck('mix.bat test | tail'), false);
   assert.equal(pi.isMixCheck('mix.ps1 test'), false);
+  const command = 'mix.bat test --no-compile';
+  assert.equal(pi.isMixCheck(command), false);
+  assert.equal(extractTestRunObservation({ command, exitCode: 1 })?.passed, false);
   assert.equal(pi.isMixCheck('./mix test'), false);
   assert.equal(pi.isMixCheck('./env mix.bat test'), false);
   assert.equal(pi.isMixCheck('./src/../timeout 60 mix test'), false);
@@ -687,10 +690,12 @@ test('a wrapped Mix launcher needs an unmasked exit status', () => {
 test('Windows compiler help, dry runs and unread response files cannot verify a project', (t) => {
   const cwd = repo(t, { typecheck: 'tsc.cmd -b' });
   for (const command of [
-    'npx.cmd tsc --all', 'tsc.cmd -?', 'tsc.cmd -help', 'tsc.cmd @args.txt',
+    'npx.cmd tsc --all', 'tsc.cmd -?', 'tsc.cmd -help', 'tsc.cmd @args.txt', 'tsc --types @scope/test @args.txt',
     'tsc.cmd -b -d', 'npm.cmd run typecheck -- -d',
   ]) assert.notEqual(analyzeVerificationCommand(command, { cwd })?.isTypecheck, true, command);
   assert.equal(analyzeVerificationCommand('tsc.cmd -d', { cwd })?.isTypecheck, true);
+  assert.equal(analyzeVerificationCommand('tsc --types @playwright/test', { cwd })?.isTypecheck, true);
+  assert.equal(analyzeVerificationCommand('tsc -p @scope/app', { cwd })?.isTypecheck, true);
 });
 
 // node --test --test-name-pattern='Windows package options' test/test-runs.test.mjs
@@ -701,7 +706,7 @@ test('Windows package options cannot give compiler credit for an unexecuted root
   }
   const selected = powerShellToPosix('env.exe NPM_CONFIG_WORKSPACE=app npm.cmd run typecheck');
   assert.equal(analyzeVerificationCommand(selected, { cwd })?.isTypecheck, false);
-  const forwarded = analyzeVerificationCommand('npm.cmd run typecheck -- packages/other', { cwd });
+  const forwarded = analyzeVerificationCommand('npm.cmd run typecheck -- --locale en packages/other --generateTrace .', { cwd });
   assert.deepEqual(forwarded.tsTypecheckSegments[0].projectArgs, ['packages/other']);
 });
 
@@ -727,6 +732,7 @@ test('Windows file names of known tools read like the plain names', (t) => {
     ['timeout.exe 60 npm.cmd test', null, null],
     ['timeout 60 npm.cmd test', 'test', null],
     ['mix.bat test', 'test', 600],
+    ['mix test --no-compile', 'test', 600],
     ['pytest.exe', 'test', 600],
     ['node.exe -e "run()"', null, 600],
     ['npm.cmd run build', null, 1800],

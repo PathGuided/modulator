@@ -14,9 +14,11 @@ import {
   matchesAnyGlob,
   mixCheckCommand,
   RE_ELIXIR_NON_CHECK_CMD,
+  RE_MIX_NO_RESULT,
   RE_NON_CHECK_TS_CMD,
   RE_TS_BUILD_FLAG,
   RE_TS_NON_CHECK_FLAG,
+  RE_TS_VALUE_FLAG,
 } from '../../detectors/helpers.mjs';
 import { commandAndArgs, splitCommands, tokenizeShell } from '../../habit-guards.mjs';
 import {
@@ -1038,17 +1040,7 @@ function hashInputFiles(root, candidateFiles, stack) {
 
 // ---------------- Command Classification ----------------
 
-function skipsTypecheck(args, build = false) {
-  const buildMode = build || args.some(arg => RE_TS_BUILD_FLAG.test(arg));
-  // Response files can supply any option, including help and dry-run flags.
-  return args.some(arg => arg.startsWith('@') || RE_TS_NON_CHECK_FLAG.test(arg) ||
-    (buildMode && /^--?d$/i.test(arg)));
-}
-
 function parseTscInvocation(args, segCwd, rawText, buildMode = false) {
-  if (skipsTypecheck(args, buildMode)) {
-    return { kind: 'non_check_ts', raw: rawText };
-  }
   const projectArgs = [];
   const explicitFiles = [];
   for (let i = 0; i < args.length; i += 1) {
@@ -1061,13 +1053,21 @@ function parseTscInvocation(args, segCwd, rawText, buildMode = false) {
       projectArgs.push(tok.slice('--project='.length));
       continue;
     }
+    if (RE_TS_VALUE_FLAG.test(tok)) {
+      i += 1;
+      continue;
+    }
+    // Unconsumed @arguments are response files. Their options are unknown.
+    if (tok.startsWith('@') || RE_TS_NON_CHECK_FLAG.test(tok) || (buildMode && /^--?d$/i.test(tok))) {
+      return { kind: 'non_check_ts', raw: rawText };
+    }
     if (RE_TS_BUILD_FLAG.test(tok)) {
       buildMode = true;
       continue;
     }
     // Build targets can follow options, including arguments forwarded by a package script.
     if (tok.startsWith('-')) {
-      if (buildMode && /^(?:true|false)$/.test(args[i + 1])) i += 1;
+      if (buildMode && /^(?:true|false|null)$/.test(args[i + 1])) i += 1;
       continue;
     }
     if (buildMode) projectArgs.push(tok);
@@ -1440,7 +1440,8 @@ function classifyDirectCommandTokens(tokens, segCwd, repoRoot, rawText, depth = 
   if (headBase === 'go' && rest[1] === 'test') return { kind: 'test_run', raw: rawText };
   if (headBase === 'cargo' && rest[1] === 'test') return { kind: 'test_run', raw: rawText };
   if (headBase === 'mix' && (rest[1] === 'compile' || rest[1] === 'test')) {
-    if (RE_ELIXIR_NON_CHECK_CMD.test(rest.join(' '))) return { kind: 'other', raw: rawText };
+    const skip = rest[1] === 'test' ? RE_MIX_NO_RESULT : RE_ELIXIR_NON_CHECK_CMD;
+    if (skip.test(rest.join(' '))) return { kind: 'other', raw: rawText };
     // An umbrella project keeps testing after one app fails, and each app prints its own totals.
     const umbrella = Boolean(segCwd && existsSync(join(segCwd, 'apps')));
     return { kind: 'test_run', raw: rawText, summaryIsFinal: !umbrella };

@@ -2942,6 +2942,7 @@ test('TypeScript-on-Node observations: ts_input_digest, compound typecheck chain
     ['sc-other', 'npx tsc -p packages/other/tsconfig.json --noEmit'],
     ['sc-other-windows', 'tsc.cmd -P packages/other --noEmit'],
     ['sc-other-build', 'tsc.cmd -b --force packages/other'],
+    ['sc-other-trace', 'tsc -b packages/other --generateTrace .'],
     ['sc-fail', `cd "${env.repoDir}" && npm run build && npm run typecheck`],
   ]) {
     const isFail = id === 'sc-fail';

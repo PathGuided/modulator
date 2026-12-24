@@ -28,19 +28,26 @@ export const RE_TEST_FILE =
 const TS_SKIP_CHECK = /--?(?:help|h|\?|all|version|v|showConfig|listFilesOnly|transpileOnly|noCheck|init|dry|clean)/i;
 export const RE_TS_NON_CHECK_FLAG = new RegExp('^' + TS_SKIP_CHECK.source + '(?:=.*)?$', 'i');
 export const RE_TS_BUILD_FLAG = /^--?b(?:uild)?$/i;
+// A path or scoped package consumed by an option is neither a project operand
+// nor a response file. Include the value-taking build and watch options.
+const TS_VALUE_FLAG = /--?(?:p|project|types|typeRoots|jsxImportSource|baseUrl|outDir|outFile|rootDir|declarationDir|tsBuildInfoFile|generateTrace|generateCpuProfile|locale|watchFile|watchDirectory|fallbackPolling|excludeDirectories|excludeFiles)/i;
+export const RE_TS_VALUE_FLAG = new RegExp('^' + TS_VALUE_FLAG.source + '$', 'i');
 export const RE_NON_CHECK_TS_CMD = new RegExp([
   String.raw`(?:^|\s)${TS_SKIP_CHECK.source}(?=[\s=;&|]|$)`,
   // In build mode -d means dry run. Otherwise it requests declarations.
   String.raw`(?:^|\s)--?b(?:uild)?\s+(?:[^\s;&|]+\s+)*--?d(?=[\s;&|]|$)`,
-  String.raw`\b(?:vue-)?tsc(?:\.(?:cmd|ps1|exe))?\s+(?:[^\s;&|]+\s+)*@\S`,
+  String.raw`\b(?:vue-)?tsc(?:\.(?:cmd|ps1|exe))?\s+(?:[^\s;&|]+\s+)*(?<!\s${TS_VALUE_FLAG.source}\s+)@\S`,
   String.raw`\b(?:tsx|esbuild|swc)\b|\bts-node\b[^\n]*--transpile-only\b|\bnode\b[^\n]*--experimental-strip-types\b`,
 ].join('|'), 'i');
 
 export const RE_TS_COMPILER_CMD =
   /(?:^|[;&|]\s*)(?:npx\s+|pnpm\s+(?:exec\s+)?|yarn\s+|bunx\s+|(?:\S*\/)?)?(?:tsc|vue-tsc)\b/;
 
-export const RE_ELIXIR_NON_CHECK_CMD =
-  /(?:^|\s)(?:--help|-h|--version|-v|--list|--no-compile|--return-errors|--dry-run|--profile-require)(?=[=\s]|$)|(?:^|\s)--exit-status(?:=|\s+)0+(?:\s|$)|\bmix\s+help\b/;
+export const RE_MIX_NO_RESULT =
+  /(?:^|\s)(?:--help|-h|--version|-v|--list|--return-errors|--dry-run|--profile-require)(?=[=\s]|$)|(?:^|\s)--exit-status(?:=|\s+)0+(?:\s|$)|\bmix\s+help\b/;
+
+// Tests against an existing build still report regressions, but cannot verify edited source.
+export const RE_ELIXIR_NON_CHECK_CMD = new RegExp(RE_MIX_NO_RESULT.source + String.raw`|(?:^|\s)--no-compile(?=[=\s]|$)`);
 
 // Accept only a single simple Mix invocation. The shell parser removes wrappers
 // that preserve its exit status and normalizes the executable, leaving arguments intact.
