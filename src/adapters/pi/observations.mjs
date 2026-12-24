@@ -1648,6 +1648,15 @@ const RE_INLINE_SCRIPT = new RegExp(
 const RE_PIPED_SCRIPT = /\|[ \t]*(?:\S*\/)?(?:node|bun|python[\d.]*|ruby|perl|php)(?:[ \t]+-[\w-]*(?:=\S*)?)*[ \t]*(?=$|[\n;&|)])/;
 const RE_BACKGROUND_JOB = /(?<![&<>|])&(?![&>])/;
 
+// `find` with `/` among its paths. Paths end at the first test, such as `-name`.
+const RE_ROOT_SEARCH = new RegExp(
+  String.raw`${RE_COMMAND_START}find(?:[ \t]+-(?:[HLPEXdsx]+|O\d|D[ \t]+\w+))*(?:[ \t]+[^\s;&|()<>!-][^\s;&|()<>]*)*[ \t]+/+(?=[\s;&|)<>]|$)`);
+// Commands that finish quickly or only read what a search prints.
+const RE_QUICK_COMMAND = new RegExp(
+  String.raw`^\s*(?:(?:if|then|elif|else|while|until|do|!|time|env|exec|sudo|\w+=\S*|xargs(?:\s+-[\w{}]+(?:\s+(?:\{\}|\d+))?)*)(?:\s+|$))*(?:["\s]*$|` +
+  String.raw`(?:/\S*/)?(?:find|cd|pwd|echo|printf|ls|cat|head|tail|grep|egrep|rg|sort|uniq|wc|cut|tr|sed|awk|which|type|command|test|\[\[?|true|for|read|done|fi|export|set|stat|file|dirname|basename|realpath|readlink)(?=\s|$)|` +
+  String.raw`\S+\s+(?:--version|-[vV])\s*$|npm\s+(?:bin|config|ls|list|prefix|root)(?=\s|$))`);
+
 // Heredoc bodies, quoted text and comments can contain anything, so leave only shell syntax.
 function shellSyntax(command, keepSubstitutions = false) {
   const expands = part => keepSubstitutions && /(?<!\\)(?:\$\(|\x60)/.test(part);
@@ -1682,8 +1691,20 @@ function simplifyForTiming(command) {
 }
 
 /**
- * Which time limit a command needs: `check` for tests, lint, type checks and inline scripts,
- * `other` for the rest, or null when it must run without one because it, or a package script it runs,
+ * True when a command searches the whole disk and does nothing else that may need longer. The limit
+ * stops the whole command, so tests or a build after the search must keep their own limit.
+ */
+function isRootSearch(command) {
+  const shell = shellSyntax(command.replace(/(?<=[ \t])(["'])(\/+)\1(?=[\s;&|)]|$)/g, '$2'), true);
+  return RE_ROOT_SEARCH.test(shell) && !RE_BACKGROUND_JOB.test(shell) &&
+    shell.replace(/(?:&|\d)?>>?(?:&\d|[ \t]*[^\s;&|()]*)/g, '')
+      .split(/[\n;&|()]/).every(part => RE_QUICK_COMMAND.test(part));
+}
+
+/**
+ * Which time limit a command needs: `search` for a search of the whole disk, `check` for tests,
+ * lint, type checks and inline scripts, `other` for the rest, or null when it must run without one
+ * because it, or a package script it runs,
  * - sets its own limit, which is the model's choice,
  * - runs a migration, or
  * - starts a background process. Pi stops the whole process group at the limit, including a
@@ -1693,6 +1714,8 @@ function missingTimeLimit(command, cwd) {
   // Join continued lines before interpreting newlines as shell separators.
   // An escaped backslash is literal and does not continue the line.
   command = command.replace(/\\\\|\\\r?\n/g, part => part.endsWith('\n') ? '' : part);
+  // Before the exemptions: `find / -name migrate` is not a migration.
+  if (isRootSearch(command)) return 'search';
   const timing = { exempt: false, unparsed: false, packageCommand: false, workspaceSelected: false };
   const analysis = analyzeVerificationCommand(command, { cwd, timing });
   if (timing.exempt) return null;
@@ -2431,6 +2454,7 @@ export function captureObservationsForEvent({
 
   if (eventType === 'tool_call' && tool === 'bash' && command) {
     const missing = missingTimeLimit(command, cwd);
+    facts.unlimited_root_search = missing === 'search';
     facts.unlimited_test_run = missing === 'check';
     facts.unlimited_command = missing === 'other';
   }

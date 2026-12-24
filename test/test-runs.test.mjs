@@ -367,6 +367,24 @@ test('commands without a limit get a time limit by kind of command', async (t) =
     [{ command: 'curl "http://localhost/?a=1&b=2" # a & b' }, 1800],
     [{ command: 'npm run build', timeout: 5 }, 5],
     [{ command: 'cd app\ntimeout 1h make' }, undefined],
+    // Some searches of the whole disk never finish.
+    [{ command: 'find / -name "tsc" -type f 2>/dev/null | head -10' }, 120],
+    [{ command: 'cd app && find -L "/" -name tsc' }, 120],
+    [{ command: 'which tsc || time sudo find /usr / -name tsc' }, 120],
+    [{ command: 'P="$(find / -name tsc | head -1)"; echo "$P"' }, 120],
+    [{ command: 'tsc --version\nfind / -name tsc | xargs -I {} ls -l {}' }, 120],
+    [{ command: 'find / -name migrate -type d' }, 120],
+    [{ command: 'find / -name tsc', timeout: 900 }, 900],
+    [{ command: 'timeout 900 find / -name tsc' }, undefined],
+    [{ command: 'find / -name tsc > found.txt &' }, undefined],
+    // The rest of the command may need longer than the search.
+    [{ command: 'find / -name tsc; npm test' }, 600],
+    [{ command: 'find / -name tsc && ./build.sh' }, 1800],
+    [{ command: 'find / -name tsc; npx prisma migrate deploy' }, undefined],
+    // These do not start at the root.
+    [{ command: 'find /usr -name tsc' }, 1800],
+    [{ command: 'find . -path "/" -prune' }, 1800],
+    [{ command: 'echo "find / -name tsc"; grep -r "find / " .' }, 1800],
     // At a limit Pi also stops background processes, which the model may want to keep.
     [{ command: 'npm test &' }, undefined],
     [{ command: 'npm run dev > dev.log 2>&1 &\nsleep 5; curl localhost' }, undefined],

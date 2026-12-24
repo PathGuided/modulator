@@ -176,9 +176,9 @@ Every adapter declares a 7-flag [capability manifest](schema/adapter-capabilitie
 
 | Harness | Surface | Capabilities (`7`) | Default Universal Pack Compatibility |
 | --- | --- | --- | --- |
-| **[Pi](extensions/modulator.ts)** (`>= 1.9`) | Interactive + headless + 4 skills | **7 / 7** (`tell`, `change_input`, `change_output`, `refuse_call`, `refuse_finish`, `isolated_review`, `cancel_observation`) | All 21 universal rules + TypeScript & Elixir stack packs activate out of the box. |
-| **[DeepSeek Harness (`dsh`)](docs/adapters/dsh-adapter.md)** (`0.3.0-rc.4`) | Headless Cordis plugin | **4 / 7** (`tell`, `change_output`, `refuse_call`, `refuse_finish`) | 18/21 universal rules + TypeScript & Elixir stack packs activate when `fresh-self-review` is disabled. The two time-limit rules turn themselves off, because `dsh` already limits commands. |
-| **[OpenCode](docs/adapters/opencode-adapter.md)** (`1.18.31`) | Headless `opencode run` plugin | **2 / 7** (`tell`, `refuse_call`) | 10/21 universal rules activate when output-rewrite, finish-refusal, and review rules are disabled or replaced. The two time-limit rules turn themselves off, because OpenCode already limits commands. |
+| **[Pi](extensions/modulator.ts)** (`>= 1.9`) | Interactive + headless + 4 skills | **7 / 7** (`tell`, `change_input`, `change_output`, `refuse_call`, `refuse_finish`, `isolated_review`, `cancel_observation`) | All 22 universal rules + TypeScript & Elixir stack packs activate out of the box. |
+| **[DeepSeek Harness (`dsh`)](docs/adapters/dsh-adapter.md)** (`0.3.0-rc.4`) | Headless Cordis plugin | **4 / 7** (`tell`, `change_output`, `refuse_call`, `refuse_finish`) | 18/22 universal rules + TypeScript & Elixir stack packs activate when `fresh-self-review` is disabled. The three time-limit rules turn themselves off, because `dsh` already limits commands. |
+| **[OpenCode](docs/adapters/opencode-adapter.md)** (`1.18.31`) | Headless `opencode run` plugin | **2 / 7** (`tell`, `refuse_call`) | 10/22 universal rules activate when output-rewrite, finish-refusal, and review rules are disabled or replaced. The three time-limit rules turn themselves off, because OpenCode already limits commands. |
 
 In local mock-server probes of both `dsh` and OpenCode, `silent` mode produced HTTP methods, URLs, and normalized request bodies byte-for-byte identical to the unmodulated host. See [`docs/adapters/README.md`](docs/adapters/README.md) for the capability matrix and instructions for **[adding a new harness adapter](docs/adapters/README.md#adding-a-new-harness-adapter)**.
 

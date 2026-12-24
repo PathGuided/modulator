@@ -461,10 +461,10 @@ test('Pi integration: hanging commands are stopped at the limits a team pack set
     // Raise or lower the limit the documented way: override the bundled rules by ID, then approve the pack.
     setup: ({ dir, stateDir }) => {
       const universal = JSON.parse(readFileSync(new URL('../packs/universal/pack.json', import.meta.url), 'utf8'));
-      const rules = universal.rules.filter(({ id }) => ['limit-test-time', 'limit-command-time'].includes(id));
+      const rules = universal.rules.filter(({ id }) => ['limit-root-search-time', 'limit-test-time', 'limit-command-time'].includes(id));
       for (const rule of rules) {
         rule.pack = 'team';
-        rule.do.change.params.seconds = 2;
+        rule.do.change.params.seconds = rule.id === 'limit-root-search-time' ? 1 : 2;
       }
       const packPath = join(dir, '.modulator', 'pack.json');
       mkdirSync(join(dir, '.modulator'));
@@ -478,17 +478,23 @@ test('Pi integration: hanging commands are stopped at the limits a team pack set
         setTimeout(() => {}, 20000);
       `);
       writeFileSync(join(dir, 'server.mjs'), "console.log('listening'); setTimeout(() => {}, 20000);\n");
+      // Stands in for a search of the whole disk that finds one file and then hangs.
+      mkdirSync(join(dir, 'bin'));
+      writeFileSync(join(dir, 'bin/find'), '#!/bin/sh\necho /opt/tsc\nsleep 20\n', { mode: 0o755 });
     },
     responses: [
       () => piAi.fauxAssistantMessage([piAi.fauxToolCall('bash', { command: 'npm test' })], { stopReason: 'toolUse' }),
       () => piAi.fauxAssistantMessage([piAi.fauxToolCall('bash', { command: 'node server.mjs' })], { stopReason: 'toolUse' }),
+      () => piAi.fauxAssistantMessage([piAi.fauxToolCall('bash', { command: 'PATH="$PWD/bin:$PATH" find / -name tsc' })], { stopReason: 'toolUse' }),
       ...Array.from({ length: 3 }, () => () => piAi.fauxAssistantMessage('Done')),
     ],
   });
-  const [tests, server] = result.toolResults;
+  const [tests, server, search] = result.toolResults;
   assert.equal(tests.isError, true);
   // The noisy output is shortened, but the model must still learn why the command ended.
   assert.match(tests.firstText, /Command timed out after 2 seconds/);
   assert.equal(server.isError, true);
   assert.match(server.firstText, /^listening\s+Command timed out after 2 seconds/);
+  assert.equal(search.isError, true);
+  assert.match(search.firstText, /^\/opt\/tsc\s+Command timed out after 1 seconds/);
 });

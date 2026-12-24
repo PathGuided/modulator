@@ -345,6 +345,15 @@ export const UNIVERSAL_BUILD_DETECTORS = Object.freeze([
   }),
 
   Object.freeze({
+    name: 'root_search_unlimited',
+    description:
+      'Matches a shell call that searches the whole disk with `find /` and has no time limit. Commands that also run something which may need longer match another detector.',
+    events: ['tool_call'],
+    supportsExpect: false,
+    run: (event) => lacksTimeLimit(event, 'unlimited_root_search'),
+  }),
+
+  Object.freeze({
     name: 'test_run_unlimited',
     description:
       'Matches a shell call that runs tests, lint, type checks or an inline script without a time limit, set through the tool or with `timeout`.',
