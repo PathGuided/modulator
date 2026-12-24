@@ -33,6 +33,8 @@ import {
   isPathOutsideCheckout,
 } from '../src/adapters/pi/index.mjs';
 import { checkJson, computeElixirInputDigest, computeTsInputDigest } from '../src/adapters/pi/observations.mjs';
+import { captureObservationsForEvent as captureDshObservations } from '../src/adapters/dsh/observations.mjs';
+import { captureObservationsForEvent as captureOpenCodeObservations } from '../src/adapters/opencode/observations.mjs';
 import { createStackSession } from '../src/adapters/stack-session.mjs';
 import { reviewDiff } from '../src/adapters/pi/spawn-review.mjs';
 import { createPiEventStore } from '../src/adapters/pi/pi-hooks.mjs';
@@ -51,6 +53,48 @@ test('JSON write checks distinguish incomplete data from complete config syntax'
   }
   assert.deepEqual(checkJson('{\r// note\r"x": [1,],\r}'), {});
   assert.deepEqual(checkJson('{"x":"/*"}'), { parse_ok: true });
+});
+
+// node --test --test-name-pattern='diff hygiene' test/pi-adapter.test.mjs
+test('diff hygiene reports added lines and new leftovers, never what was there before', t => {
+  const { repoDir, cleanup } = makeTempGitRepo();
+  t.after(cleanup);
+  const git = (...args) => execFileSync('git', args, { cwd: repoDir });
+  const put = (path, text) => {
+    mkdirSync(dirname(join(repoDir, path)), { recursive: true });
+    writeFileSync(join(repoDir, path), text);
+  };
+  const problems = (sessionStartMs = 0) => captureGitObservation(repoDir, { sessionStartMs }).git.problems;
+  const old = "<<<<<<< HEAD\nit.only('old', () => {});\n";
+  put('test/old file.test.js', old);
+  put('src/a.js', 'one\n');
+  git('add', '.');
+  git('commit', '-qm', 'test files');
+  assert.deepEqual(problems(), []);
+
+  put('test/old file.test.js', old + [
+    '// it.only(\'x\')', "const text = 'it.only(';", 'model.fit(data);', "it.skip('x', () => {});", 'Install', '=======', '',
+  ].join('\n'));
+  put('src/lib.js', "it.only('not a test file', () => {});\n");
+  put('notes.bak', 'no original beside it\n');
+  assert.deepEqual(problems(), []);
+
+  put('test/old file.test.js', old + "  describe.only('new', () => {});\n>>>>>>> other\n");
+  put('test/new.test.ts', "test.only.each([1])('new', () => {});\n");
+  put('src/a.js.orig', 'one\n');
+  const conflict = 'Merge conflict marker found in test/old file.test.js';
+  assert.deepEqual(problems(), [
+    conflict,
+    'Focused test that keeps the other tests from running in test/old file.test.js',
+    'Leftover copy or rejected patch src/a.js.orig',
+    'Focused test that keeps the other tests from running in test/new.test.ts',
+  ]);
+  // Files last changed before the session can be the user's own.
+  assert.deepEqual(problems(Date.now() + 60_000), [conflict]);
+  for (const capture of [captureObservationsForEvent, captureDshObservations, captureOpenCodeObservations]) {
+    const event = { cwd: repoDir, eventType: 'tool_result', role: 'build', tool: 'write', path: 'src/lib.js' };
+    assert.equal(capture({ ...event, elapsedMs: 60_000 }).git.problems.length, 4);
+  }
 });
 
 function makeTempGitRepo() {
