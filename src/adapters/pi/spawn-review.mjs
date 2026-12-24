@@ -118,6 +118,8 @@ export function runPiSubsessionReview(params) {
     'Review the changes in this isolated workspace. Use modulator_review_diff for status and diff, then inspect files and callers.',
     task && 'Judge whether the change does what the user asked, given below, and what it breaks. Do not ask for a change that contradicts it.',
     'Submit modulator_complete_review or return only JSON with verdict (pass or needs-fix), findings (array), and summary.',
+    params.omittedLinks?.length &&
+      `These untracked links lead outside the project or to a missing target, so this copy leaves them out: ${params.omittedLinks.map(path => JSON.stringify(path)).join(', ')}`,
     task, reviewBrief, prompt !== reviewBrief ? prompt : null,
   ].filter(Boolean).join('\n\n');
   const env = { ...process.env };
