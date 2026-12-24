@@ -1448,7 +1448,9 @@ export function extractTestRunObservation({
     const trimmedLine = line.trim();
     if (!trimmedLine || trimmedLine.length > 512) continue;
     const lintTotals = RE_LINT_TOTALS.exec(trimmedLine);
-    if (lintTotals) {
+    if (trimmedLine.startsWith('ESLint found too many warnings')) {
+      lintErrors = true;
+    } else if (lintTotals) {
       lintErrors ||= lintTotals[1] !== '0';
     } else if (/^(?:✖|FAIL\b|not ok\b|✗)/i.test(trimmedLine)) {
       failedCases.push(trimmedLine);
