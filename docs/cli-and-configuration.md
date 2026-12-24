@@ -265,6 +265,7 @@ All adapters and the `modulator` CLI write local records outside your repository
 - **Folder that cannot be written:** A records folder that is read-only, full or left locked does not stop the rules. You get one warning with the folder and the reason, and no more records are saved.
   - **Pi** warns once per session, on stderr in `--print` runs. Saving starts again when you reload the rule packs, for example with `/modulator stack`. `/modulator status` shows whether records are being saved. Set `MODULATOR_RECORDS_DIR` to a writable folder outside the checkout to keep them.
   - **DSH and OpenCode** warn on stderr once each time the plugin loads, also when it serves several sessions or subagents. To keep records, set `MODULATOR_STATE_DIR` to a writable folder outside the checkout and restart.
+- **Folder inside the project:** Pi does not save records or events in a folder inside the project. The build shows a warning and continues, and its isolated review saves nothing there either.
 - **Scope of prune and export:** All repositories sharing a `stateDir` share its `records/` store. For `records prune` and `records export`, `--repo` verifies that storage lies outside that checkout; pruning and export still operate across the shared store unless filtered by `--session`.
 - **Opt-in redacted export:** Exporting records requires `--opt-in`, strips file excerpts by default, masks recognized secret patterns, and marks records `trace.redacted: true` and `trace.replayable: false`. Always inspect exported files before sharing:
   ```sh
