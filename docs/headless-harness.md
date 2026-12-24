@@ -132,6 +132,8 @@ If the model rejects every blocking finding and the reviewed code is unchanged, 
 
 By default, an active build needs a passing self-review of its current changes, or a rejection of each blocking finding. If the diff cannot be observed or the review limit prevents another pass after repairs, the build returns `blocked`, and `reason` says why the review was skipped. Use `--review-model` to choose a different reviewer.
 
+The builder gets what the reviewer reported for each finding: the summary and, when given, the evidence, the harm, the suggested correction and further detail. Long text is cut and marked, and every finding keeps its number.
+
 ## Results
 
 The report, any findings and the cost are in one JSON object. This example is shortened:
@@ -148,6 +150,8 @@ The report, any findings and the cost are in one JSON object. This example is sh
   "run_dir": "/path/to/state/runs/2026-12-24T02-02-38-560Z-4075d8ba"
 }
 ```
+
+A finding can also have `evidence`, `harm`, `correction` and `detail`. These are the reviewer's words, can quote source or command output, and are not in the saved Modulator events.
 
 The result is printed as JSON and saved as `result.json` in `runs/` under the Modulator state folder (`MODULATOR_STATE_DIR`). Old runs are not deleted.
 
