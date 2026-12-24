@@ -14,10 +14,12 @@ const UNKNOWN_INPUTS = sha256Prefixed('');
 
 const FINISH_STACK_FACT_KEYS = Object.freeze([
   'ts_input_digest',
+  'ts_inputs_untracked',
   'ts_baseline_input_digest',
   'ts_last_verified_input_digest',
   'ts_typecheck_verified',
   'elixir_input_digest',
+  'elixir_inputs_untracked',
   'elixir_baseline_input_digest',
   'elixir_last_verified_input_digest',
   'elixir_check_verified',
@@ -60,6 +62,7 @@ export function createStackSession({ observeTypeScript, observeElixir }) {
     lastDigest: null,
     lastVerifiedDigest: null,
     pendingEsmError: null,
+    hadInputs: false,
     onTsState(update) {
       if (!update || typeof update !== 'object') return;
       switch (update.type) {
@@ -68,6 +71,11 @@ export function createStackSession({ observeTypeScript, observeElixir }) {
           break;
         case 'digest':
           if (update.digest) ts.lastDigest = update.digest;
+          break;
+        case 'untracked':
+          // Keep scanning even if the last TypeScript file disappears during the gap.
+          ts.hadInputs ||= Boolean(ts.lastDigest || update.hasInputs);
+          ts.lastDigest = null;
           break;
         case 'typecheck_passed':
           if (update.digest) ts.lastVerifiedDigest = update.digest;
@@ -107,7 +115,11 @@ export function createStackSession({ observeTypeScript, observeElixir }) {
           const last = recorded.at(-1) ?? start;
           const failed = last[`${stack}_${stack === 'ts' ? 'typecheck' : 'check'}_verified`] === false && last[verified] === last[input];
           state.lastVerifiedDigest = failed ? null : last[verified] ?? null;
-          if (last[input] === current) continue;
+          // A later untracked interval closed the old check. Re-evaluate the
+          // recovered inputs even when they match the last readable snapshot.
+          const untracked = `${stack}_inputs_untracked`;
+          const latest = later.findLast(facts => facts[input] || facts[untracked]);
+          if (last[input] === current && !latest?.[untracked]) continue;
         } else {
           if (!changedFiles.some(path => matchesAnyGlob(path, globs))) continue;
           state.baselineDigest = UNKNOWN_INPUTS;
@@ -125,7 +137,7 @@ export function createStackSession({ observeTypeScript, observeElixir }) {
         digests.elixir = computeElixirInputDigest(cwd).digest;
       }
       if (ts && (isVerificationCommand(command, cwd) || command.trim() === ts.pendingEsmError?.originalCommand)) {
-        digests.ts = computeTsInputDigest(cwd, { force: Boolean(ts.lastDigest) }).digest;
+        digests.ts = computeTsInputDigest(cwd, { force: Boolean(ts.lastDigest || ts.hadInputs) }).digest;
       }
       return Object.keys(digests).length > 0 ? digests : null;
     },

@@ -126,7 +126,7 @@ When nobody has chosen stacks, Pi, DSH, OpenCode and `modulator explain` load th
 - For each filename above, detection checks the starting folder first, then up to 200 matching tracked paths in subfolders, ordered by depth and then by path. If your project falls outside that range, set `MODULATOR_STACK` explicitly or use `modulator explain --stack typescript-node` to inspect a specific stack.
 - **When the rules apply:** only in `build`. Changes are tracked from the moment the session enters `build`.
 - **Cost:** in `build`, Modulator hashes the project's TypeScript or Elixir files after each edit and shell command. In a test project with 2,000 TypeScript files this added about 0.3 seconds each time.
-- **Large projects:** Modulator cannot verify a check when a stack has more than 4,000 files or 16 MiB of input. It can then refuse a finish once, even after a passing check. Turn the pack off in such a project.
+- **Large projects:** Modulator cannot verify a stack's finish check when the stack has more than 4,000 files or 16 MiB of input, or when its files could not be listed or read since the session started. It then turns that check off, also for a stack that you named. The finish is not refused for it, self-review and the other rules still run, and the check is never recorded as passed. In Pi, `/modulator status` and `/modulator explain` give the reason. If the project drops below the limit during the session, the check applies again.
 - **See what was loaded:** `modulator explain`, `/modulator explain` and `/modulator status` name the file that caused each pack to load.
 - **Turn it off:** set `"stacks": []` in `.modulator/config.json`, or use `none` as the value of `MODULATOR_STACK`, `--modulator-stack` or `/modulator stack`.
 

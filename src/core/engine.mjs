@@ -156,6 +156,12 @@ function evaluateRuleTrigger(resolvedRule, event, session, registry, obligations
     if (!det || typeof det.run !== 'function') return { matched: false };
     const stateView = createDetectorStateView(session, event, { obligationsMap });
     const out = det.run(event, stateView, w.params);
+    if (event.type === 'tool_result' && rule.expect && det.events?.includes('finish')) {
+      const deferred = obligationsMap === session.observerObligations
+        ? session.deferredObserverTriggers : session.deferredTriggers;
+      if (out?.unverifiable) deferred.add(resolvedRule);
+      else deferred.delete(resolvedRule);
+    }
     if (typeof out === 'boolean') {
       return { matched: out, detectorFacts: null };
     }

@@ -212,7 +212,7 @@
  * @property {boolean} [supportsExpect]
  * @property {Record<string, ParamSpec>} [params]
  * @property {readonly string[]} [providesFacts]
- * @property {(event: ModulatorEvent, state: object, paramsOrOrigin?: object) => boolean | { matched: boolean, facts?: Record<string, string|number|boolean|string[]> }} [run]
+ * @property {(event: ModulatorEvent, state: object, paramsOrOrigin?: object) => boolean | { matched: boolean, unverifiable?: boolean, facts?: Record<string, string|number|boolean|string[]> }} [run]
  */
 
 /**

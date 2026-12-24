@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFileSync, execSync } from 'node:child_process';
-import { chmodSync, existsSync, linkSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, linkSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, symlinkSync, truncateSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, dirname, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -32,6 +32,7 @@ import {
   isPathOutsideCheckout,
 } from '../src/adapters/pi/index.mjs';
 import { checkJson, computeElixirInputDigest, computeTsInputDigest } from '../src/adapters/pi/observations.mjs';
+import { createStackSession } from '../src/adapters/stack-session.mjs';
 import { reviewDiff } from '../src/adapters/pi/spawn-review.mjs';
 import { createPiEventStore } from '../src/adapters/pi/pi-hooks.mjs';
 import { runSilentTrial } from '../src/distill/index.mjs';
@@ -2677,6 +2678,27 @@ for (const [stack, ruleId, path, source, check, powerShellCheck] of [
     return { cwd, controller, rt, bash, triggers };
   }
 
+  // node --test --test-name-pattern='recovers at finish' test/pi-adapter.test.mjs
+  test(`Pi ${stack} recovers at finish when a background generator removes an oversized file`, async t => {
+    const { cwd, controller, bash, triggers } = await startSession(t);
+    await bash('edit', () => {
+      writeFileSync(join(cwd, path), source);
+      return { text: '', exitCode: 0 };
+    });
+    const generated = join(cwd, path.replace('app.', 'generated.'));
+    await bash('./generate', () => {
+      writeFileSync(generated, '');
+      truncateSync(generated, 17 * 1024 * 1024);
+      return { text: '', exitCode: 0 };
+    });
+    assert.equal(triggers()[0].response.status, 'unknown');
+    rmSync(generated);
+    assert.deepEqual((await controller.onFinishAttempt()).ruleIds, [ruleId]);
+    await bash(check, () => ({ text: '', exitCode: 0 }));
+    assert.equal((await controller.onFinishAttempt()).accepted, true);
+    assert.equal(triggers()[0].response.status, 'unknown');
+  });
+
   test(`Pi bash gate for ${stack} requires a passing check on the changed inputs`, async (t) => {
     const { controller, rt, bash, triggers } = await startSession(t);
     await bash('cat README.md && echo note > notes.txt && mkdir -p _build && touch _build/generated.ex');
@@ -3385,6 +3407,118 @@ test('stack digests are taken only from the first role that needs them', async t
   // A check that runs after the build can still answer an obligation from it.
   await controller.handleCommand('chat');
   assert.equal((await shell()).ts_input_digest, changed.ts_input_digest);
+});
+
+// node --test --test-name-pattern='too large to track' test/pi-adapter.test.mjs
+test('a stack too large to track neither holds a finish nor blocks its review or other checks', async t => {
+  // Committed entries without files on disk, as in a sparse checkout, count toward the 4,000-file limit.
+  function largeRepo(count) {
+    const env = makeTempTsEsmGitRepo({ 'mix.exs': '', 'lib/app.ex': '1' });
+    t.after(env.cleanup);
+    const git = (args, input) => execFileSync('git', args, { cwd: env.repoDir, encoding: 'utf8', input });
+    const blob = git(['hash-object', '-w', '--stdin'], '').trim();
+    const paths = Array.from({ length: count }, (_, i) => `src/gen/f${i}.ts`);
+    git(['update-index', '--index-info'], paths.map(path => `100644 ${blob}\t${path}\n`).join(''));
+    git(['-c', 'user.name=T', '-c', 'user.email=t@example.com', 'commit', '-qm', 'generated']);
+    git(['update-index', '--skip-worktree', '--stdin'], paths.join('\n'));
+    return env;
+  }
+  async function build(env) {
+    const registry = createDefaultRegistry();
+    const reviews = [];
+    const adapter = createPiAdapter({
+      cwd: env.repoDir, scratchDir: env.scratchDir, registry,
+      reviewRunner: async () => { reviews.push('pass'); return { verdict: 'pass', findings: [] }; },
+    });
+    const { packs } = loadBundledPacks({ stacks: ['typescript-node', 'elixir'], registry });
+    const engine = createEngine({ packs: packs.map(e => e.pack), registry, capabilities: adapter.getCapabilities(), mode: 'active' });
+    const controller = createPiHookController({ adapter, engine, cwd: env.repoDir, role: 'build', mode: 'active' });
+    await controller.onSessionStart({ session_id: 'large', role: 'build' });
+    let id = 0;
+    const call = async (toolName, input, change) => {
+      await controller.onTurnStart();
+      const event = { toolName, toolCallId: `c${++id}`, input };
+      await controller.onToolCall(event);
+      change?.();
+      await controller.onToolResult({ ...event, content: [{ type: 'text', text: '' }], details: { exitCode: 0 }, isError: false });
+    };
+    return {
+      controller, reviews,
+      edit: (path, text) => call('edit', { path, edits: [] }, () => writeFileSync(join(env.repoDir, path), text)),
+      bash: (command, change) => call('bash', { command }, change),
+      finish: () => controller.onFinishAttempt({ finish_kind: 'completion_tool' }),
+      statuses: id => engine.getRecords().filter(r => r.opportunity.rule_id === id).map(r => r.response.status),
+    };
+  }
+
+  // The project grows past the limit after an edit opened the TypeScript check.
+  const env = largeRepo(3990);
+  const added = Array.from({ length: 20 }, (_, i) => join(env.repoDir, `src/new${i}.ts`));
+  const session = await build(env);
+  await session.edit('src/report.ts', 'export const changed = 1;\n');
+  await session.bash('./generate', () => added.forEach(path => writeFileSync(path, '')));
+  await session.edit('src/report.ts', 'export const changed = 1;\n');
+  await session.edit('lib/app.ex', '2');
+  assert.equal((await session.finish()).refused, true, 'the Elixir check still applies');
+  await session.bash('mix test');
+  assert.equal((await session.finish()).accepted, true);
+  assert.deepEqual(session.reviews, ['pass']);
+  assert.ok(session.statuses('elixir-compile-and-test-before-finish').includes('within_window'));
+  assert.deepEqual(session.statuses('ts-typecheck-before-finish'), ['unknown']);
+  assert.deepEqual(session.controller.getState().untrackedStacks, { TypeScript: 'more than 4,000 input files' });
+
+  await session.bash('./clean', () => added.forEach(path => rmSync(path)));
+  assert.equal((await session.finish()).refused, true, 'the unchecked edit counts again below the limit');
+  assert.deepEqual(session.controller.getState().untrackedStacks, {});
+});
+
+// node --test --test-name-pattern='start over the limit' test/pi-adapter.test.mjs
+test('shell edits reopen checks when both stacks start over the limit', t => {
+  const env = makeTempGitRepo();
+  t.after(env.cleanup);
+  const cwd = env.repoDir;
+  const files = ['src/app.ts', 'src/app.ex'].map(name => join(cwd, name));
+  for (const file of files) {
+    writeFileSync(file, '');
+    truncateSync(file, 17 * 1024 * 1024);
+  }
+  const session = createStackSession({ observeTypeScript: true, observeElixir: true });
+  const observe = eventType => captureObservationsForEvent({
+    cwd, eventType, role: 'build', tool: 'bash', command: './generate', exitCode: 0, ...session.contexts(),
+  });
+  const start = observe('start').facts;
+  assert.ok(start.ts_inputs_untracked && start.elixir_inputs_untracked);
+  for (const file of files) writeFileSync(file, '1');
+  const registry = createDefaultRegistry();
+  const event = { type: 'tool_result', tool: 'bash', observations: observe('tool_result') };
+  for (const stack of ['ts', 'elixir']) {
+    const detector = registry.getDetector(`${stack}_source_edited`);
+    assert.equal(detector.run(event, {}).matched, true, stack);
+  }
+
+  // A second oversize interval ends with deletion of the only TypeScript input.
+  truncateSync(files[0], 17 * 1024 * 1024);
+  assert.ok(observe('tool_result').facts.ts_inputs_untracked);
+  rmSync(files[0]);
+  const after = observe('tool_result').facts;
+  assert.ok(after.ts_input_digest);
+  assert.equal(after.ts_inputs_untracked, undefined);
+});
+
+// node --test --test-name-pattern='never readable' test/pi-adapter.test.mjs
+test('stack inputs that are too big or never readable are reported as untracked, not as missing', t => {
+  const env = makeTempTsEsmGitRepo({ 'src/big.ts': '' });
+  t.after(env.cleanup);
+  const observe = (tsContext = {}) => captureObservationsForEvent({ cwd: env.repoDir, eventType: 'start', role: 'build', tsContext });
+  truncateSync(join(env.repoDir, 'src/big.ts'), 17 * 1024 * 1024);
+  const big = observe({ baselineDigest: 'sha256:earlier' });
+  assert.equal(big.facts.ts_inputs_untracked, 'more than 16 MiB of input files');
+  assert.ok(!big.missing_observations?.some(name => name.startsWith('ts_')));
+
+  rmSync(join(env.repoDir, 'src/big.ts'));
+  symlinkSync(join(env.outer, 'missing.ts'), join(env.repoDir, 'src/outside.ts'));
+  assert.equal(observe().facts.ts_inputs_untracked, 'input files that cannot be listed or read');
+  assert.ok(observe({ baselineDigest: 'sha256:earlier' }).missing_observations.includes('ts_input_digest_unreadable'));
 });
 
 // node --test --test-name-pattern='finish:accepted preserves' test/pi-adapter.test.mjs

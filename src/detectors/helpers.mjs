@@ -132,6 +132,15 @@ export function unknownResult(facts) {
 }
 
 /**
+ * Report a check that nothing in this project can verify. A trigger opens no obligation for it,
+ * and the engine closes an open one as unknown.
+ * @param {string} reason
+ */
+export function unverifiableResult(reason) {
+  return { matched: false, unknown: true, unverifiable: true, detail: `This project has ${reason}, so the check cannot be verified.` };
+}
+
+/**
  * Check if an event represents a cancelled or timed-out action/finish.
  * Cancelled or timed-out events must never count as a passing check.
  * @param {object} event

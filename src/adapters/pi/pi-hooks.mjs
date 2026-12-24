@@ -416,6 +416,7 @@ export function createPiHookController({
   const reviewedRevisions = new Set();
   let stackSession;
   let watchingStacks = false;
+  const untrackedStacks = new Map(); // Stack name to the reason its checks are off.
   let turnCallIndex = 0;
   let plannedTurnCallCount = 1;
   let pendingTurnTailMessages = [];
@@ -475,6 +476,7 @@ export function createPiHookController({
     else if (git?.diff_sha256) lastObservedRevision = git.diff_sha256;
     else if (event.type === 'tool_result' && ['edit', 'write'].includes(event.tool) &&
         !event.is_error && !event.timed_out && !event.cancelled) lastObservedRevision = event.seq;
+    noteUntrackedStacks(event.observations?.facts);
     if (retainEvents) emittedEvents.push(structuredClone(event));
     if (eventSink?.write) {
       try {
@@ -567,8 +569,17 @@ export function createPiHookController({
   // A role that needs no digest does not pay for it. Once a role does, keep watching: a check
   // that runs in a later role still answers an open obligation.
   function watchStacks() {
+    untrackedStacks.clear();
     watchingStacks = !stackRoles || stackRoles.has(role);
     stackSession = createStackSession(watchingStacks ? { observeTypeScript, observeElixir } : {});
+  }
+
+  function noteUntrackedStacks(facts = {}) {
+    for (const [stack, prefix] of [['TypeScript', 'ts'], ['Elixir', 'elixir']]) {
+      const reason = facts[`${prefix}_inputs_untracked`];
+      if (reason) untrackedStacks.set(stack, reason);
+      else if (facts[`${prefix}_input_digest`]) untrackedStacks.delete(stack);
+    }
   }
 
   function switchRole(next) {
@@ -595,9 +606,11 @@ export function createPiHookController({
     trackCommits();
     if (started && !watchingStacks) {
       watchStacks();
+      const facts = {};
       captureStackObservations({
-        cwd: sessionCwd, eventType: 'start', ...stackSession.contexts(), facts: {}, missing: [], testRuns: [],
+        cwd: sessionCwd, eventType: 'start', ...stackSession.contexts(), facts, missing: [], testRuns: [],
       });
+      noteUntrackedStacks(facts);
     }
   }
 
@@ -724,6 +737,7 @@ export function createPiHookController({
     const unrecorded = stackSession.restore(events, [...(current?.changed_files ?? []), ...(current?.untracked_files ?? [])]);
     const lastChange = events.findLast(event => event.type === 'tool_result' && ['bash', 'edit', 'write'].includes(event.tool));
     const history = events.filter(event => event.type !== 'start');
+    const lastChangeIndex = history.lastIndexOf(lastChange);
     const diffs = [];
     let readCurrentDiff = false;
     for (const [index, saved] of history.entries()) {
@@ -732,8 +746,14 @@ export function createPiHookController({
       if (event.observations) delete event.observations.elapsed_ms;
       if (event.review_result) delete event.review_result.usage;
       if (event.model) event.model = model;
-      if (saved === lastChange && Object.keys(unrecorded).length) {
-        event.observations = { ...event.observations, facts: { ...event.observations?.facts, ...unrecorded } };
+      if (lastChangeIndex >= 0 && index >= lastChangeIndex && Object.keys(unrecorded).length) {
+        if (saved === lastChange) {
+          event.observations = { ...event.observations, facts: { ...event.observations?.facts, ...unrecorded } };
+        }
+        // A saved result or finish must not disable a check restored from readable inputs.
+        for (const stack of ['ts', 'elixir']) {
+          if (unrecorded[`${stack}_input_digest`]) delete event.observations?.facts?.[`${stack}_inputs_untracked`];
+        }
       }
       event.session_id = sessionId;
       event.seq = nextSeq();
@@ -1712,6 +1732,7 @@ export function createPiHookController({
         mode: adapter.getMode(),
         allowReviewCalls: adapter.getAllowReviewCalls(),
         statusLine: formatStatusLine(),
+        untrackedStacks: Object.fromEntries(untrackedStacks),
         openCalls: [...openCalls.keys()],
         promptPrefixSha256: adapter.getPromptPrefixSha256(sessionId),
       };

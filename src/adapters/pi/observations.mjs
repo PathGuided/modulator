@@ -30,6 +30,11 @@ const DEFAULT_GIT_TIMEOUT_MS = 5000;
 const DEFAULT_GIT_MAX_BUFFER = 4 * 1024 * 1024;
 const MAX_OBSERVATION_BYTES = 16 * 1024 * 1024;
 const MAX_INPUT_FILES = 4000;
+// Limits that a project does not leave by retrying. Keyed by the end of the digest problem.
+const INPUT_LIMITS = {
+  too_many_files: `more than ${MAX_INPUT_FILES.toLocaleString('en-US')} input files`,
+  too_large: `more than ${MAX_OBSERVATION_BYTES / 1024 / 1024} MiB of input files`,
+};
 const MAX_SMALL_CONFIG_BYTES = 1024 * 1024;
 const MAX_TSCONFIG_EXTENDS_DEPTH = 10;
 const MAX_SCRIPT_RESOLVE_DEPTH = 3;
@@ -1014,7 +1019,7 @@ function hashInputFiles(root, candidateFiles, stack) {
     }
     if (!stat.isFile()) continue;
     if (stat.size > remaining) {
-      return { missing: `${stack}_input_digest_incomplete` };
+      return { missing: `${stack}_input_digest_too_large` };
     }
     remaining -= stat.size;
     try {
@@ -2426,6 +2431,21 @@ export function captureObservationsForEvent({
   return observations;
 }
 
+// A missing observation leaves every open check unresolved, also those of other rules. So report
+// inputs that this project never lets us track as a fact that only the stack's own rules read.
+// After one successful read, a failure can be temporary and stays a missing observation.
+function reportInputProblem(stack, problem, context, facts, missing, hasInputs) {
+  const limit = INPUT_LIMITS[problem.replace(`${stack}_input_digest_`, '')];
+  if (limit || !(context.baselineDigest || context.lastDigest)) {
+    facts[`${stack}_inputs_untracked`] = limit ?? 'input files that cannot be listed or read';
+    // Below the limit again, compare with the last verified inputs, so an unchecked edit still counts.
+    if (stack === 'ts') context.onTsState?.({ type: 'untracked', hasInputs });
+    else context.lastDigest = null;
+  } else {
+    missing.push(problem);
+  }
+}
+
 // Pi and dsh share input snapshots and verification evidence. Host-specific
 // error handling, Git observations and output capture stay in each adapter.
 export function captureStackObservations({
@@ -2451,9 +2471,10 @@ export function captureStackObservations({
   if (elixirContext && observeInputs) {
     const { digest, missing: problem } = digestElixirInputs(listed);
     if (problem) {
-      missing.push(problem);
+      reportInputProblem('elixir', problem, elixirContext, facts, missing);
     } else if (digest) {
-      if (eventType === 'start') elixirContext.baselineDigest ??= digest;
+      // If the initial scan failed, the first readable sources are still unchecked.
+      elixirContext.baselineDigest ??= eventType === 'start' ? digest : sha256Prefixed('');
       facts.elixir_input_digest = digest;
       if (elixirContext.baselineDigest) facts.elixir_baseline_input_digest = elixirContext.baselineDigest;
       if (elixirContext.lastVerifiedDigest) facts.elixir_last_verified_input_digest = elixirContext.lastVerifiedDigest;
@@ -2473,9 +2494,9 @@ export function captureStackObservations({
 
   let tsDigestInfo = null;
   if (needsTsDigest) {
-    tsDigestInfo = digestTsInputs(listed, Boolean(tsContext?.lastDigest));
+    tsDigestInfo = digestTsInputs(listed, Boolean(tsContext?.lastDigest || tsContext?.hadInputs));
     if (tsDigestInfo.missing) {
-      missing.push(tsDigestInfo.missing);
+      reportInputProblem('ts', tsDigestInfo.missing, tsContext ?? {}, facts, missing, tsDigestInfo.hasTsInputs);
     } else if (!tsDigestInfo.hasTsInputs && eventType === 'start') {
       // Remember an empty baseline so creation of the first TS file is observable.
       tsContext?.onTsState?.({ type: 'baseline', digest: sha256Prefixed('') });
@@ -2484,16 +2505,13 @@ export function captureStackObservations({
         facts.ts_previous_input_digest = tsContext.lastDigest;
       }
       facts.ts_input_digest = tsDigestInfo.digest;
-      const baseline = eventType === 'start'
-        ? tsDigestInfo.digest
-        : tsContext?.baselineDigest ?? null;
-      if (baseline) facts.ts_baseline_input_digest = baseline;
+      // A late first scan cannot establish that the sources are unchanged.
+      const baseline = tsContext?.baselineDigest ?? (eventType === 'start' ? tsDigestInfo.digest : sha256Prefixed(''));
+      facts.ts_baseline_input_digest = baseline;
       if (tsContext?.lastVerifiedDigest) {
         facts.ts_last_verified_input_digest = tsContext.lastVerifiedDigest;
       }
-      if (eventType === 'start') {
-        tsContext?.onTsState?.({ type: 'baseline', digest: tsDigestInfo.digest });
-      }
+      if (!tsContext?.baselineDigest) tsContext?.onTsState?.({ type: 'baseline', digest: baseline });
       tsContext?.onTsState?.({ type: 'digest', digest: tsDigestInfo.digest });
     }
   } else if (eventType === 'tool_result' && tsContext?.lastDigest) {
@@ -2597,7 +2615,7 @@ export function captureStackObservations({
         }
       }
       if (tr) {
-        if (isPendingEsmRerun && (!tsDigest || tsContext.startDigest !== tsDigest)) {
+        if (isPendingEsmRerun && !facts.ts_inputs_untracked && (!tsDigest || tsContext.startDigest !== tsDigest)) {
           tr.passed = false;
           missing.push('esm_import_unstable_inputs');
         }
