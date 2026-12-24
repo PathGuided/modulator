@@ -2514,6 +2514,7 @@ function makeTempTsEsmGitRepo(extraFiles = {}) {
         test: 'node --experimental-strip-types --test',
         'check:child': 'npm exec -- tsc -p packages/other --noEmit',
         'check:both': 'npm run check:child && tsc --noEmit',
+        'check:lint': 'tsc --noEmit && eslint',
         'fake-check': 'echo ok',
       },
     }, null, 2) + '\n',
@@ -2615,6 +2616,9 @@ test('Compiler evidence requires a stable snapshot, process status and project c
   assert.equal(check('CI=1 NODE_DEBUG=* npm run -s typecheck').facts.ts_typecheck_verified, true);
   assert.equal(check('npm run check:child').facts.ts_typecheck_verified, false);
   assert.equal(check('npm run check:both').facts.ts_typecheck_verified, true);
+  assert.equal(check('npm run check:lint -- src/*.ts').facts.ts_typecheck_verified, true);
+  assert.equal(check('npm run check:lint -- "$PWD/src/file.ts"').facts.ts_typecheck_verified, true);
+  assert.equal(check('npm run typecheck -- src/validate*').facts.ts_typecheck_verified, false);
   assert.equal(check('npx tsc --noEmit && npx tsc --noEmit src/*.ts').facts.ts_typecheck_verified, true);
   assert.equal(check('npm exec -- tsc --noEmit --module NodeNext --target ES2022').facts.ts_typecheck_verified, true);
   assert.equal(check('npx tsc --noEmit --customConditions development --moduleSuffixes .native, --ignoreDeprecations 5.0').facts.ts_typecheck_verified, true);

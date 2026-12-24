@@ -765,9 +765,14 @@ function readNearestPackageJson(root, startDirAbs, timing, installManager = null
           if (!installManager) return nearest;
           // An install from a workspace can also run the root package's hooks.
           if (parsed.workspaces) {
-            timing.workspaceManifest = parsed;
-            timing.exempt = true;
-            return nearest;
+            if (timing.workspaceManifests) {
+              // A package can itself declare workspaces and still belong to
+              // another workspace that provides the requested executable.
+              timing.workspaceManifests.push(parsed);
+            } else {
+              timing.exempt = true;
+              return nearest;
+            }
           }
         } else if (timing) {
           timing.exempt = true;
@@ -1123,7 +1128,7 @@ function declaresBin(pkg, name) {
     posix.basename(posix.normalize(key.replace(/[\\:]/g, '/'))) === name);
 }
 
-function classifyDirectCommandTokens(tokens, segCwd, repoRoot, rawText, depth = 0, timing) {
+function classifyDirectCommandTokens(tokens, segCwd, repoRoot, rawText, depth = 0, timing, syntax) {
   let idx = 0;
   while (idx < tokens.length && RE_ENV_ASSIGN.test(tokens[idx])) idx += 1;
   // The singular setting names a workspace, even if its name is "false".
@@ -1403,13 +1408,13 @@ function classifyDirectCommandTokens(tokens, segCwd, repoRoot, rawText, depth = 
           // npm exec normally uses the caller's directory, but an implicit workspace
           // can move it to the package root. A nested tsconfig would then be wrong.
           for (const dir of new Set([segCwd, effectiveSegCwd])) {
-            const scan = {};
+            const scan = { workspaceManifests: [] };
             const pkg = readNearestPackageJson(repoRoot, dir, scan, 'npm');
-            if (scan.exempt && (!pkg?.parsed || dirname(pkg.absPath) !== dir)) {
+            if (scan.exempt || (scan.workspaceManifests.length && (!pkg?.parsed || dirname(pkg.absPath) !== dir))) {
               return { kind: 'other', raw: rawText };
             }
             if (dir === effectiveSegCwd &&
-                (declaresBin(pkg?.parsed, bin) || declaresBin(scan.workspaceManifest, bin))) {
+                (declaresBin(pkg?.parsed, bin) || scan.workspaceManifests.some(manifest => declaresBin(manifest, bin)))) {
               return { kind: 'other', raw: rawText };
             }
           }
@@ -1508,7 +1513,13 @@ function classifyDirectCommandTokens(tokens, segCwd, repoRoot, rawText, depth = 
             if (typeof hook === 'string' && hook.trim()) analyzeVerificationCommand(hook, nested);
           }
         }
-        const subAnalysis = analyzeVerificationCommand(scriptBody, { ...nested, forwardedArgs: cleanExtra });
+        // Package arguments apply only to the last command of a script.
+        // Keep any uncertainty in the launcher itself on the whole invocation.
+        const forwardExpansion = cleanExtra.length > 0 && (syntax?.expands || syntax?.dynamicPath) &&
+          !tokens.slice(0, -cleanExtra.length).some(arg => RE_DYNAMIC_TARGET.test(arg));
+        const subAnalysis = analyzeVerificationCommand(scriptBody, {
+          ...nested, forwardedArgs: cleanExtra, forwardedSyntax: forwardExpansion ? syntax : null,
+        });
         // npm reports nothing when a command after the tests fails, so the runner's
         // totals describe the script only when the runner is the last thing it runs.
         const fallbackSegments = subAnalysis ? null : parseShellCommand(scriptBody)?.segments;
@@ -1525,6 +1536,7 @@ function classifyDirectCommandTokens(tokens, segCwd, repoRoot, rawText, depth = 
             explicitFiles: firstTc.explicitFiles,
             variableOption: firstTc.variableOption,
             scriptChecks: subAnalysis.tsTypecheckSegments,
+            forwardExpansion,
             raw: rawText,
             scriptName,
             summaryIsFinal,
@@ -1608,14 +1620,18 @@ export function analyzeVerificationCommand(command, options = {}) {
   let hasNonCheckTs = false;
 
   for (const seg of chain.segments) {
+    if (options.forwardedSyntax && seg === chain.segments.at(-1) && !seg.filters.length) {
+      seg.expands ||= options.forwardedSyntax.expands;
+      seg.dynamicPath ||= options.forwardedSyntax.dynamicPath;
+    }
     const info = {
-      ...classifyDirectCommandTokens(seg.tokens, segCwd, repoRoot, seg.raw, depth, timing),
+      ...classifyDirectCommandTokens(seg.tokens, segCwd, repoRoot, seg.raw, depth, timing, seg),
       seg,
     };
     // Shell expansion can change the directory, introduce --version, or
     // turn an apparent project check into a check of individual files.
     if ((seg.expands || seg.dynamicPath) && info.kind === 'cd') info.kind = 'escaped';
-    if (info.kind === 'ts_typecheck') {
+    if (info.kind === 'ts_typecheck' && !info.forwardExpansion) {
       // Preserve the compiler's timer and failure history for positional
       // source and build paths. An arbitrary variable can instead be a flag.
       const pathOperand = info.variableOption || info.projectArgs.some(arg => arg.includes('$')) ||
