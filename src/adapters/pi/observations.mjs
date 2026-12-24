@@ -1081,7 +1081,9 @@ function classifyDirectCommandTokens(tokens, segCwd, repoRoot, rawText, depth = 
   if (headBase === 'go' && rest[1] === 'test') return { kind: 'test_run', raw: rawText };
   if (headBase === 'cargo' && rest[1] === 'test') return { kind: 'test_run', raw: rawText };
   if (headBase === 'mix' && (rest[1] === 'compile' || rest[1] === 'test')) {
-    return { kind: 'test_run', raw: rawText };
+    // An umbrella project keeps testing after one app fails, and each app prints its own totals.
+    const umbrella = Boolean(segCwd && existsSync(join(segCwd, 'apps')));
+    return { kind: 'test_run', raw: rawText, summaryIsFinal: !umbrella };
   }
   if (DIRECT_TEST_RUNNERS.has(headBase)) {
     // Reject invalid tokens for legacy parity

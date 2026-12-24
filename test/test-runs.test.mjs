@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
@@ -109,6 +109,17 @@ test('totals from a package script count only when the runner is the last thing 
     assert.equal(observe(`npm run ${script} | tail`), expected, script);
     assert.equal(observe(`npm run ${script}`), true, script);
   }
+});
+
+// node --test --test-name-pattern='umbrella' test/test-runs.test.mjs
+test('the last totals of an Elixir umbrella project do not prove a pass', (t) => {
+  const cwd = repo(t, {});
+  const observe = () => extractTestRunObservation({
+    command: 'mix test | tail', cwd, exitCode: 0, outputText: '2 tests, 0 failures',
+  }).passed;
+  assert.equal(observe(), true);
+  mkdirSync(join(cwd, 'apps'));
+  assert.equal(observe(), null);
 });
 
 // node --test --test-name-pattern='time limit' test/test-runs.test.mjs
