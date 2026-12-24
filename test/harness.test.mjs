@@ -179,6 +179,23 @@ test('a rejected build is repaired and reviewed again before it finishes', async
   assert.match(contexts[6].messages.at(-1).content[0].text, /a \+ b/, 'the second reviewer sees the repaired copy');
 });
 
+// node --test --test-name-pattern='evidence from a JSON review' test/harness.test.mjs
+test('evidence from a JSON review reaches the builder and the result, but not the saved events', async t => {
+  const repo = setup(t);
+  const evidence = 'add(2, 3) returned 6';
+  const finding = { ...REJECT.findings[0], evidence, correction: 'Use +' };
+  const { complete, contexts } = scripted([
+    fix('*'), text('Done.'), text({ ...REJECT, findings: [finding] }), text('I disagree.'), text('Still no.'),
+  ]);
+  const result = await build(repo, complete);
+  const repair = contexts[3].messages.at(-1).content;
+  assert.ok(repair.includes(evidence) && repair.includes('Use +'), repair);
+  assert.equal(result.findings[0].evidence, evidence);
+  const { events } = JSON.parse(readFileSync(join(repo.outer, 'run', 'session.json'), 'utf8'));
+  const saved = events.find(event => event.review_result).review_result.findings;
+  assert.deepEqual(saved, [{ severity: 'blocking', summary: 'multiplies', path: 'add.mjs', line: 1 }]);
+});
+
 test('a build that ignores the review is blocked', async t => {
   const { complete } = scripted([fix('*'), text('Done.'), text(REJECT), text('I disagree.'), text('Still no.')]);
   const result = await build(setup(t), complete);

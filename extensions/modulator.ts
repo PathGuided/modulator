@@ -773,7 +773,7 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 				v2RecordStore = createRecordStore({
 					stateDir,
 					recordsDir,
-					repoPath: ctx.cwd,
+					repoPath: checkoutRoot(ctx.cwd),
 					localOnly: Boolean(discovered.config?.local_only),
 					provider: ctx.model?.provider ?? null,
 					model: modelLabel,
