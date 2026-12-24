@@ -1,24 +1,85 @@
-# Headless harness
+# Headless harness (experimental)
 
-`modulator-harness` runs one task without supervision. It has no interface and takes no input while it runs. You can cancel it with Ctrl+C.
+`modulator-harness` runs one build or review without supervision. Give it a spec or a change, and it returns a JSON result. It has no interface and takes no input while it runs. You can cancel it with Ctrl+C.
+
+> **Experimental.** Commands, options and output formats can change without notice. Live use so far covers a few small tasks. Check every result yourself, set a low `--budget`, and use a container for specs or pull requests you do not trust. The harness runs commands with your permissions.
+
+## Set up
+
+You need:
+
+- Node.js `>= 22.19.0`, Git and `bash`
+- [Pi](https://www.npmjs.com/package/@earendil-works/pi-coding-agent), with at least one provider configured. `pi --list-models` shows the models you can use.
+- The GitHub CLI (`gh`), signed in, if you want to review pull requests
+
+Then add the command from a checkout of this repository:
 
 ```sh
-modulator-harness build spec.md --model deepseek/deepseek-flash --budget 2
-modulator-harness build spec.md --model openrouter-meta/meta/muse-ember-1.1 --review-model deepseek/deepseek-flash
-modulator-harness review 41
-modulator-harness review main..my-branch
+git clone https://github.com/PathGuided/modulator.git
+cd modulator
+npm link
+modulator-harness --help
 ```
 
-From a checkout of this repository, use `node src/cli/harness.mjs`.
+`npm link` points to the checkout, so keep it in place. Without it, use `node /path/to/modulator/src/cli/harness.mjs`.
 
-- **`build`** needs a clean Git checkout and leaves its changes there, uncommitted.
-- **`review`** clones the change to a temporary folder, so your checkout does not change. Pull requests need the GitHub CLI (`gh`) and an `origin` remote that has the pull request.
+## Try it in a disposable repository
 
-Run the harness from the checkout with Git path overrides such as `GIT_DIR`, `GIT_WORK_TREE` and `GIT_INDEX_FILE` unset. Keep `MODULATOR_STATE_DIR` outside the checkout. The time limit includes preparing the review clone.
+This makes a few paid requests to your default Pi model, up to about $0.10.
+
+```sh
+cd "$(mktemp -d)"
+cat > spec.md <<'EOF'
+# Add a slugify function
+
+- Export `slugify(text)` from `slugify.mjs`.
+- Lowercase the text, replace each run of other characters than a-z and 0-9 with one `-`, and remove `-` from both ends.
+- Throw a `TypeError` when `text` is not a string.
+- Cover this in `slugify.test.mjs`. Run the tests with `node --test`.
+EOF
+git init -q repo && cd repo
+git commit -q --allow-empty -m "Start"
+modulator-harness build ../spec.md --budget 0.10 --minutes 5
+```
+
+It prints the folder that holds the run's files, then nothing until the result. Look at the work with `git status` and run `node --test`.
+
+## Build from a spec
+
+```sh
+modulator-harness build ../spec.md --model openrouter/deepseek/deepseek-v4.1-flash --budget 2
+```
+
+- Run it inside the Git checkout to change. The checkout must have a commit and no uncommitted or untracked files. Commit the spec or keep it outside the checkout.
+- Install dependencies first, so that the model can run your checks.
+- State the required behavior and the commands that check it. Nobody can answer questions during the run.
+- For TypeScript or Elixir projects, add `--stack typescript-node` or `--stack elixir`. The build then needs a passing compiler or test check.
+
+Changes stay in the checkout, uncommitted. Review and commit them yourself. A run that did not finish also leaves its partial changes.
+
+## Review a change
+
+```sh
+modulator-harness review 41                # a pull request, by number or URL
+modulator-harness review main..my-branch   # a local range
+```
+
+The review works in a temporary clone, so your checkout does not change. The clone has no installed dependencies. Pull requests need an `origin` remote that has the pull request. Nothing is posted to GitHub.
+
+## Options
+
+| Option | Default | Use |
+| --- | --- | --- |
+| `--model <provider/model[:thinking]>` | Pi's default model | Model for the build or review. |
+| `--review-model <provider/model>` | Same as `--model` | Different model for a build's self-reviews. |
+| `--budget <usd>` | `5` | Spending limit, self-reviews included. |
+| `--minutes <n>` | `60` | Time limit. |
+| `--stack <name>` | None | Add a stack pack. You can repeat it. |
+| `--mode <active\|silent\|off>` | `MODULATOR_MODE` or `active` | `silent` and `off` turn off gates and self-review. |
 
 ## Models and credentials
 
-The harness loads the installed Pi as a library (tested with Pi 1.10) and reads `auth.json`, `models.json` and `settings.json` from Pi's agent folder. Any provider in those files works, including OAuth logins. Without `--model`, it uses Pi's default model. Providers that a Pi extension registers are not available, because extensions are not loaded.
+The harness loads the installed Pi as a library (tested with Pi 1.10) and reads `auth.json`, `models.json` and `settings.json` from Pi's agent folder. API-key providers in those files work. OAuth logins use the same Pi code but have not been tested. Without `--model`, it uses Pi's default model. Providers that a Pi extension registers are not available, because extensions are not loaded.
 
 ## How it works
 
@@ -29,6 +90,21 @@ A reply without a tool call is an attempt to finish. Modulator's finish gates ru
 By default, an active build needs a passing self-review of its current changes. If the diff cannot be observed or the review limit prevents another pass after repairs, the build returns `blocked`. Use `--review-model` to choose a different reviewer.
 
 ## Results
+
+The report, any findings and the cost are in one JSON object. This example is shortened:
+
+```json
+{
+  "outcome": "finished",
+  "reason": null,
+  "report": "Implemented parseDuration ... node --test passes: 23 tests, 0 failures.",
+  "turns": 3,
+  "reviewed": true,
+  "findings": [{ "severity": "advisory", "summary": "...", "path": "duration.mjs", "line": 13 }],
+  "cost_usd": 0.00905406,
+  "run_dir": "/path/to/state/runs/2026-12-24T02-02-38-560Z-4075d8ba"
+}
+```
 
 The result is printed as JSON and saved as `result.json` in `runs/` under the Modulator state folder (`MODULATOR_STATE_DIR`). Old runs are not deleted.
 
@@ -48,6 +124,20 @@ Each run also has an `events.jsonl` file in the format of `pi --mode json`, so `
 | `cancelled` | 130 | You stopped the run. |
 
 The spending limit is checked before each request, including retries and self-reviews, so the last request can go over it. Tighter spending, time and review limits in `.modulator/config.json` apply. Requests to a model without a price in Pi do not count toward the spending limit, so set a time limit for those.
+
+## Common problems
+
+| Message or outcome | What to do |
+| --- | --- |
+| `The checkout has uncommitted changes` | Commit them, or run the harness in a new worktree. An untracked spec counts. |
+| `Pi has no default model` or `Pi has no credentials` | Configure the provider in Pi, or pass `--model`. |
+| `Pi has no price for ...` | The spending limit does not apply to that model. Set `--minutes`. |
+| `Unset GIT_DIR before running the harness` | A Git hook or script set it. Unset it, so that Git uses the intended checkout. |
+| `MODULATOR_STATE_DIR must be outside the checkout` | Set it to a folder outside the repository. |
+| `blocked` | Read `reason` and `findings`. Fix the rest yourself, or commit the partial work and run again with a clearer spec. |
+| `out-of-budget` | Look at the partial changes before you run it again with a higher limit. |
+
+`events.jsonl` in the run folder shows each command, reply and rule action.
 
 ## Modulator rules
 

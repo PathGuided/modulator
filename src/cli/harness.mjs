@@ -12,7 +12,7 @@ import { openPiModel } from '../harness/pi-model.mjs';
 import { runSession } from '../harness/session.mjs';
 import { defaultStateDir } from '../packs/index.mjs';
 
-const HELP = `modulator-harness: run one unattended build or review
+const HELP = `modulator-harness: run one unattended build or review (experimental)
 
 Usage:
   modulator-harness build <spec.md> [options]

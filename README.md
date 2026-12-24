@@ -72,13 +72,15 @@ Both headless plugins live in this repository with zero runtime npm dependencies
 - **[OpenCode adapter guide](docs/adapters/opencode-adapter.md)** (`2/7` capabilities)
 - **[Getting Started walkthrough](docs/getting-started.md)** (2-minute harness quickstarts + `$0` disposable sandbox lab)
 
-### 4. Run one unattended build or review
+### 4. Run one unattended build or review (experimental)
 
-`modulator-harness` needs no interface: give it a spec or a pull request and it returns a JSON result. It uses the models and credentials you configured for Pi. See the **[headless harness guide](docs/headless-harness.md)**.
+`modulator-harness` is experimental, and its options and output can change. It needs no interface: give it a spec or a pull request and it returns a JSON result. It uses the models and credentials you configured for Pi. See the **[headless harness guide](docs/headless-harness.md)**.
 
 ```sh
-node src/cli/harness.mjs build spec.md --budget 2
-node src/cli/harness.mjs review 41
+npm link                                        # once, from this checkout
+cd /path/to/your-project                        # a clean Git checkout
+modulator-harness build ../spec.md --budget 2
+modulator-harness review 41
 ```
 
 ---
@@ -186,6 +188,7 @@ In local mock-server probes of both `dsh` and OpenCode, `silent` mode produced H
 | **[Getting Started](docs/getting-started.md)** | 2-minute harness quickstarts (Pi, `dsh`, OpenCode) and a `$0` disposable `/tmp` sandbox walkthrough. |
 | **[CLI, Configuration & Privacy](docs/cli-and-configuration.md)** | `modulator` CLI commands, `MODULATOR_*` env vars, `/modulator` slash commands, `npm run ab`, and local storage/redaction. |
 | **[Rule Packs Catalog](packs/README.md)** | Precedence, zero-hint policy, and rule-by-rule guides for [Universal](packs/universal/README.md), [TypeScript on Node](packs/stack/typescript-node/README.md), and [Elixir](packs/stack/elixir/README.md). |
+| **[Headless Harness (experimental)](docs/headless-harness.md)** | Set up `modulator-harness`, build from a spec or review a pull request unattended, and read the results. |
 | **[Harness Adapters & Extensibility](docs/adapters/README.md)** | 7-capability matrix, fail-closed activation, [`dsh` guide](docs/adapters/dsh-adapter.md), [OpenCode guide](docs/adapters/opencode-adapter.md), and adding new harness adapters. |
 | **[Evaluation Protocols](docs/evaluation/README.md)** | Evidence hierarchy, [blind holdout contract](docs/evaluation/grader-and-holdout-contract.md), [timing & frontier protocol](docs/evaluation/timing-and-frontier-protocol.md), and [TypeScript stack plan](docs/evaluation/typescript-node-stack-eval.md). |
 | **[Examples & PG17 Replay](examples/README.md)** | [PostgreSQL 17 write-up & 3-command local grader](examples/pg17-sysver/README.md), [v2 offline replay analysis](docs/replay/pg17-v2-replay.md), and custom `tasks.json` setup. |
