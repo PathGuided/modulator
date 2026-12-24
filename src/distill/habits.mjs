@@ -16,8 +16,9 @@ export function sessionHabits({ turns }, { minTurns = 8 } = {}) {
   const failed = new Set();
   for (const a of flat) {
     if (a.command) {
-      if (failed.delete(a.command)) blind += 1;
-      if (a.ok === false) failed.add(a.command);
+      const key = JSON.stringify([a.workdir, a.command]);
+      if (failed.delete(key)) blind += 1;
+      if (a.ok === false) failed.add(key);
     }
     if (isEdit(a)) failed.clear();
   }

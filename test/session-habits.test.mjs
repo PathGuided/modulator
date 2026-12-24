@@ -334,8 +334,31 @@ test('unnamed Pi results preserve harness order and unanimous failures without a
     { type: 'harness_start', run: { model: 'mock/reviewer' } }, calls,
     { type: 'turn_end', toolResults: [result(true), result(false)] },
   ]);
+  const partial = load(t, [
+    { type: 'harness_start' }, calls,
+    { type: 'turn_end', toolResults: [result(true), { role: 'toolResult', isError: true }] },
+  ]);
+  assert.equal(sessionHabits(partial, { minTurns: 1 }), null);
   assert.equal(ordered.model, 'mock/reviewer');
   assert.deepEqual(ordered.turns[0].actions.map(a => a.ok), [false, true]);
   const failed = { type: 'message_end', message: result(true) };
   assert.equal(sessionHabits(load(t, [calls, failed, failed]), { minTurns: 1 }), null);
+});
+
+// node --test --test-name-pattern='comment lines' test/session-habits.test.mjs
+test('comment lines cannot turn a known failed edit into a possible success', () => {
+  const actions = shellActions("# regenerate\nsed -i 's/x/y/' missing\n# done", false);
+  assert.equal(sessionHabits({ turns: [{ actions }] }, { minTurns: 1 }), null);
+});
+
+// node --test --test-name-pattern='working directory' test/session-habits.test.mjs
+test('retry identity includes the working directory across direct and scripted shell calls', () => {
+  const turns = [
+    { actions: toolActions('edit') },
+    { actions: toolActions('exec_command', { cmd: 'npm test', workdir: 'web' }, false) },
+    { actions: codexScriptActions('tools.exec_command({"workdir":"api",cmd:"npm test"})', true) },
+  ];
+  assert.equal(sessionHabits({ turns }, { minTurns: 1 }).blind_retries, 0);
+  turns.push({ actions: codexScriptActions('tools.exec_command({cmd:"npm test",workdir:"web"})', true) });
+  assert.equal(sessionHabits({ turns }, { minTurns: 1 }).blind_retries, 1);
 });

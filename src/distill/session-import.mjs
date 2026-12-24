@@ -37,9 +37,9 @@ function outputRedirect(line, bare) {
 }
 
 /** Split one shell command into the operations it runs. */
-export function shellActions(command, ok = null) {
+export function shellActions(command, ok = null, workdir) {
   const source = String(command ?? '').trim();
-  const parts = timingCommands(source) ?? [source];
+  const parts = (timingCommands(source) ?? [source]).filter(part => !part.startsWith('#'));
   // A compound command has only one exit status.
   const result = parts.length === 1 ? ok : null;
   const actions = [];
@@ -71,6 +71,7 @@ export function shellActions(command, ok = null) {
     }
     actions.push(action);
   }
+  if (typeof workdir === 'string') for (const action of actions) action.workdir = workdir;
   return actions;
 }
 
@@ -84,7 +85,7 @@ export function toolActions(name, args = {}, ok = null) {
     // Antigravity saves the command as a JSON string inside the arguments.
     let text = command;
     if (/^"[\s\S]*"$/.test(command)) { try { text = JSON.parse(command); } catch { text = command.slice(1, -1); } }
-    return shellActions(text, ok);
+    return shellActions(text, ok, args.workdir ?? args.cwd ?? args.Cwd);
   }
   if (/^(edit|write|multiedit|notebookedit|edit_file|write_to_file|replace_file_content|apply_patch|create_file|write_file|multi_replace_file_content)$/.test(tool)) {
     return [{ kind: 'edit', path, ok }];
@@ -109,7 +110,7 @@ export function codexScriptActions(script, ok = null) {
     // even when their contents cannot be recovered without running the script.
     const values = [];
     const code = text.replace(JS_LITERAL, (literal, quote, value, index) => {
-      if (value === 'cmd' && /^\s*:/.test(text.slice(index + literal.length))) return 'cmd';
+      if (['cmd', 'workdir'].includes(value) && /^\s*:/.test(text.slice(index + literal.length))) return value;
       const dynamic = quote === '`' && value.includes('${');
       values.push(dynamic ? null : literal.startsWith('String.raw') ? value : unescape(value));
       return '@' + (values.length - 1) + '@';
@@ -120,12 +121,13 @@ export function codexScriptActions(script, ok = null) {
       const literal = match[1] === 'exec_command'
         ? /^\{[^{}]*?\bcmd\s*:\s*@(\d+)@\s*[,}]/.exec(args)
         : /^(?:load\([^)]*\)\s*\+\s*)?@(\d+)@\s*[,)]/.exec(args);
-      calls.push(literal ? { [key]: values[literal[1]] } : {});
+      const directory = /^\{[^{}]*?\bworkdir\s*:\s*@(\d+)@\s*[,}]/.exec(args);
+      calls.push(literal ? { [key]: values[literal[1]], workdir: directory ? values[directory[1]] : undefined } : {});
     }
   }
   const result = calls.length === 1 ? ok : null;
-  const actions = calls.flatMap(({ patch, shell }) => {
-    if (shell != null) return shellActions(shell, result);
+  const actions = calls.flatMap(({ patch, shell, workdir }) => {
+    if (shell != null) return shellActions(shell, result, workdir);
     if (patch == null) return [{ kind: 'other', ok: result }];
     return [...patch.matchAll(/^\*\*\* (?:Add|Update|Delete) File: (.+)$/gm)]
       .map(m => ({ kind: 'edit', path: m[1].trim(), ok: result }));
@@ -290,14 +292,19 @@ function piActions({ calls, results, ordered }, harness) {
     if (call) matched.set(call, result);
   }
   const unnamed = results.filter(r => !r.toolCallId);
+  const remaining = calls.filter(c => !matched.has(c));
+  const sameOutcome = group => group.every(r => Boolean(r.isError) === Boolean(group[0].isError)
+    && r.details?.exitCode === group[0].details?.exitCode);
+  if (remaining.length === unnamed.length && (ordered || sameOutcome(unnamed))) {
+    remaining.forEach((call, index) => matched.set(call, unnamed[index]));
+  }
   const tools = new Set(unnamed.map(r => r.toolName));
   for (const name of [...tools].sort((a, b) => Number(!a) - Number(!b))) {
     const group = unnamed.filter(r => r.toolName === name);
     const candidates = calls.filter(c => !matched.has(c) && (!name || name === c.name));
     if (candidates.length !== group.length) continue;
     // For unordered results, only infer a shared outcome if every result agrees.
-    if (!ordered && !group.every(r => Boolean(r.isError) === Boolean(group[0].isError)
-      && r.details?.exitCode === group[0].details?.exitCode)) continue;
+    if (!sameOutcome(group)) continue;
     candidates.forEach((call, index) => matched.set(call, group[index]));
   }
   return calls.flatMap(call => {
