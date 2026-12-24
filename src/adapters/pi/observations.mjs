@@ -24,7 +24,7 @@ import { commandAndArgs, splitCommands, tokenizeShell } from '../../habit-guards
 import {
   filtersKeepEnd, normalizeToolNames, npmOptionWidth, npxCommandIndex, parseShellCommand, readTestSummary,
   testCaseName, unwrapCommand, withoutToolExtension,
-  exposeCommandSubstitutions,
+  exposeCommandSubstitutions, timingCommands,
 } from '../../shell-command.mjs';
 
 const DEFAULT_MAX_FILE_EXCERPT_CHARS = 8192;
@@ -1705,14 +1705,19 @@ function rootSearchSyntax(command) {
 // A short limit stops the whole command. Use normal timing for mixed commands.
 function isQuickSearch(shell, command) {
   if (RE_BACKGROUND_JOB.test(shell) || shell.includes('`')) return false;
-  // A find action can start any program. Allow for quoted or escaped action
-  // names and leave unresolved find arguments to normal command analysis.
-  // A single quoted variable after -name or -path is always its operand.
-  const args = command.replace(/\s-i?(?:name|path)\s+"\$(?:\w+|\{\w+\})"/g, ' x');
-  // A redirect or a grouped predicate can precede the action. Inspect the
-  // full expression, including any expansions after those operators.
-  if (/(?:^|\s)-(?:exec|ok)(?:dir)?\b/.test(args.replace(/['"\\]/g, '')) ||
-      /\bfind\b[^\n;]*\$[\w{(@#?!*$-]/.test(args)) return false;
+  // A find action can start any program. Check each command separately so a
+  // variable in a later echo cannot hide an otherwise simple search.
+  const parts = timingCommands(command);
+  if (!parts) return false;
+  for (const part of parts) {
+    const find = /\bfind\b/.exec(part);
+    if (!find) continue;
+    // A quoted variable after -name or -path is always a single operand.
+    const args = part.slice(find.index + find[0].length)
+      .replace(/\s-i?(?:name|path)\s+"\$(?:\w+|\{\w+\})"/g, ' x');
+    if (/(?:^|\s)-(?:exec|ok)(?:dir)?\b/.test(args.replace(/['"\\]/g, '')) ||
+        /\$[\w{(@#?!*$'"-]/.test(args)) return false;
+  }
   return shell.replace(/(?:&|\d)?>>?(?:&\d|[ \t]*[^\s;&|()]*)/g, '')
     .split(/[\n;&|()]/).every(part => RE_QUICK_COMMAND.test(part));
 }
@@ -1735,7 +1740,7 @@ function missingTimeLimit(command, cwd) {
     ? exposeCommandSubstitutions(command) : command;
   // Before the exemptions: `find / -name migrate` is not a migration.
   const search = rootSearchSyntax(exposed);
-  if (search && isQuickSearch(search, command)) return 'search';
+  if (search && isQuickSearch(search, exposed)) return 'search';
   const timing = { exempt: false, unparsed: false, packageCommand: false, workspaceSelected: false };
   const analysis = analyzeVerificationCommand(command, { cwd, timing });
   if (timing.exempt) return null;

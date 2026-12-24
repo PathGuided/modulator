@@ -216,7 +216,7 @@ export function exposeCommandSubstitutions(command) {
   const parsed = splitShellCommand(command, (index, opening) => {
     current += command.slice(offset, index);
     if (opening) {
-      parents.push(current + 'x');
+      parents.push(current + '$substitution');
       current = '';
       offset = index + 2;
     } else {
@@ -226,6 +226,12 @@ export function exposeCommandSubstitutions(command) {
     }
   });
   return parsed ? [current + command.slice(offset), ...nested].join(';\n') : null;
+}
+
+// Inspect each command after exposing substitutions. Quoted semicolons and
+// redirects belong to the current command, unlike a pipe or a following &&.
+export function timingCommands(command) {
+  return splitShellCommand(command)?.commands.map(({ text }) => text);
 }
 
 /**
