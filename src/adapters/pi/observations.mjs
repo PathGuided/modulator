@@ -1275,13 +1275,42 @@ export function isVerificationCommand(command, cwd = null) {
   return Boolean(analyzeVerificationCommand(command, { cwd }));
 }
 
-// The tool's own limit covers the whole command, so a limit on any check in it
-// is the model's choice and stands.
-function isUnlimitedTestRun(command, cwd) {
+const RE_COMMAND_START = String.raw`(?:^|[\n;&|(])[ \t]*(?:(?:\w+=\S*|time|env|sudo|npx|bunx|(?:uv|poetry)[ \t]+run|(?:pnpm|bundle)[ \t]+exec)[ \t]+)*(?:[^\s;&|()]*\/)?`;
+const RE_OWN_LIMIT = new RegExp(
+  String.raw`${RE_COMMAND_START}g?timeout[ \t]+(?:-\S+[ \t]+(?:[A-Z]+[ \t]+)?)*(?!0+(?:\.0*)?[smhd]?(?:\s|$))[\d.]`);
+// Code passed as an argument (`node -e`), or read from a heredoc or a pipe.
+const RE_INLINE_SCRIPT = new RegExp(
+  String.raw`${RE_COMMAND_START}(?:node|bun|tsx|python[\d.]*|ruby|perl|php|elixir)(?:[ \t]+(?:(?:-r|--require|--import|--loader)[ \t]+[^-\s]\S*|-[\w-]+(?:=\S*)?))*` +
+  String.raw`(?:[ \t]+(?:-[a-z]*[cep]|--eval|--print)(?=[\s=]|$)|[ \t]+-(?=\s|$)|[ \t]*<)`);
+const RE_PIPED_SCRIPT = /\|[ \t]*(?:\S*\/)?(?:node|bun|python[\d.]*|ruby|perl|php)(?:[ \t]+-[\w-]*(?:=\S*)?)*[ \t]*(?=$|[\n;&|)])/;
+const RE_DATABASE_CHANGE = /migrat(?:e|ion)|rollback|^(?:alembic|flyway|liquibase|dbmate|sqitch)$/i;
+
+function changesDatabase(text) {
+  return text.split(/[\s"'`;&|(){}<>,=]+/).some((word) => RE_DATABASE_CHANGE.test(basename(word)));
+}
+
+/**
+ * Which time limit a command needs: `check` for tests, lint, type checks and inline scripts,
+ * `other` for the rest, or null when it must run without one because
+ * - it sets its own limit, which is the model's choice,
+ * - it changes a database, which stopping part-way can leave half changed, or
+ * - it starts a background process. Pi stops the whole process group at the limit, including a
+ *   server that was meant to keep running, even after the shell itself has exited.
+ */
+function missingTimeLimit(command, cwd) {
   const analysis = analyzeVerificationCommand(command, { cwd });
-  return Boolean(analysis?.isTestRun) && !analysis.canTimeOut &&
-    ![...analysis.testRunSegments, ...analysis.tsTypecheckSegments].some(({ seg }) =>
-      seg.tokens.some((token) => MIGRATION_COMMANDS.has(basename(token))));
+  if (analysis?.isTestRun) {
+    const checks = [...analysis.testRunSegments, ...analysis.tsTypecheckSegments].map(({ seg }) => seg);
+    const rest = checks.reduce((text, seg) => text.replace(seg.raw, ''), command);
+    const migrates = checks.some((seg) => seg.tokens.some((token) => MIGRATION_COMMANDS.has(basename(token))));
+    return analysis.canTimeOut || migrates || changesDatabase(rest) ? null : 'check';
+  }
+  // Shell syntax only: heredoc bodies, quoted text and comments can contain anything.
+  const shell = command
+    .replace(/(<<-?[ \t]*(['"]?)(\w+)\2[^\n]*)\n[\s\S]*?\n[ \t]*\3(?=\n|$)/g, '$1')
+    .replace(/'[^']*'|"(?:\\[\s\S]|[^"\\])*"|\\[\s\S]|(?<=^|\s)#[^\n]*/g, 'x');
+  if (/(?<![&<>|])&(?![&>])/.test(shell) || RE_OWN_LIMIT.test(shell) || changesDatabase(command)) return null;
+  return RE_INLINE_SCRIPT.test(shell) || RE_PIPED_SCRIPT.test(shell) ? 'check' : 'other';
 }
 
 function matchTsconfigPattern(baseDirRel, pattern, fileRel) {
@@ -1958,7 +1987,9 @@ export function captureObservationsForEvent({
   }
 
   if (eventType === 'tool_call' && tool === 'bash' && command) {
-    facts.unlimited_test_run = isUnlimitedTestRun(command, cwd);
+    const missing = missingTimeLimit(command, cwd);
+    facts.unlimited_test_run = missing === 'check';
+    facts.unlimited_command = missing === 'other';
   }
 
   if (eventType === 'start' && cwd) {

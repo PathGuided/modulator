@@ -17,7 +17,8 @@ Each rule lists the roles it runs in. Sessions start in `chat`, so rules marked 
 ### Build & Review Context and Verification
 - `environment-facts` (`start`, `build`/`review`) — injects adapter-captured `{facts}` into the static start prefix.
 - `review-brief` (`start`, `review`) — injects `{review_brief}` into the static start prefix of isolated review sessions.
-- `limit-test-time` (`tool_call`, `build`) — stops a test, lint or type-check command after 10 minutes when it has no time limit. See [Time limit for test commands](#time-limit-for-test-commands).
+- `limit-test-time` (`tool_call`, `build`) — stops tests, lint, type checks and inline scripts after 10 minutes when the command has no time limit. See [Time limits for commands](#time-limits-for-commands).
+- `limit-command-time` (`tool_call`, `build`) — stops other commands after 30 minutes when they have no time limit.
 - `green-checkpoint` (`tool_result`, `build`) — guards against finishing with unresolved regressions (`{regressed}`) in checks that passed earlier. `timeout`, `time`, `env` and output pipes do not make a run a different check.
 - `diff-hygiene` (`tool_result`, `build`) — guards against finishing with unresolved working-tree hygiene issues (`{problems}`).
 - `escalate-advisory` (`finish`, `review`, `pass`) — refuses a passing verdict when a substantive defect is marked advisory.
@@ -33,16 +34,28 @@ Excluded by default on `claude-opus-*`, `claude-sonnet-*`, `claude-fable-*`, `cl
 - `trace-test-flaw` (`finish`, `review`, `needs-fix`) — requires tracing production code when findings cite only test files.
 - `fresh-self-review` (`finish`, `build`) — launches an isolated same-model `Review` pass when the current diff has not been reviewed. In Pi, the reviewer receives the attached spec, the user's messages, and the builder's report marked as not verified. An unresolved `green-checkpoint`, `diff-hygiene` or stack check prevents it. Pi tells you when a due review was skipped and why, unless you turned reviews off. After a `needs-fix` verdict the builder must change the code or reject each remaining blocking finding by quoting a conflicting requirement or citing source code that disproves the finding. Pi shows the user each rejection and marks factual conclusions as unverified. If a finding is neither fixed nor rejected, the build is refused once more and then stops without being accepted. Pi does not review the repair, so any change to the diff counts as a fix.
 
-## Time limit for test commands
+## Time limits for commands
 
-Pi's `bash` tool has no default time limit, so one hanging test can block a session. `limit-test-time` sets the tool's `timeout` to 600 seconds when the command runs tests, lint or type checks. At the limit, Pi stops the command and tells the model `Command timed out after 600 seconds`. The run counts as neither a pass nor a regression.
+Pi's `bash` tool has no default time limit, so one command that never ends can block a session. In `build`, two rules set the tool's `timeout` when the model did not:
 
-- The rule keeps any `timeout` that the model passes, and any command that already uses `timeout` on a check.
-- The limit covers the whole command: `npm run build && npm test` gets 10 minutes in total. A test watcher in the foreground is stopped too.
-- Commands that the adapter does not recognize as a check get no limit. Examples are development servers, background commands (`npm test &`), inline scripts (`node -e`) and custom scripts. Migration and rollback commands get none either, because stopping one part-way can damage a database.
-- The rule is off in `dsh`, OpenCode and `modulator-harness`, which stop commands after 2 minutes by default.
+| Rule | Commands | Limit |
+| --- | --- | --- |
+| `limit-test-time` | Tests, lint, type checks, and inline scripts: `node -e`, `python -c`, or code sent to an interpreter through a heredoc or pipe | 600 seconds |
+| `limit-command-time` | Everything else, such as installs, builds and servers in the foreground | 1800 seconds |
 
-If your suite needs longer, replace the rule in `.modulator/pack.json`:
+At the limit, Pi stops the command and gives the model the output so far, followed by `Command timed out after 600 seconds`. A stopped test run counts as neither a pass nor a regression.
+
+These commands get no limit:
+
+- **Commands with their own limit.** The rules keep any `timeout` that the model passes, and commands that already use `timeout`. A test runner option such as `--test-timeout` does not count, because it does not stop a hanging process.
+- **Commands with a background process** (`npm run dev &`). At a limit, Pi stops the whole process group, including a server that should keep running. A command such as `npm run dev & npm test` can therefore still hang.
+- **Database migrations and rollbacks,** because stopping one part-way can leave the database half changed. They are recognized by name: a word containing `migrate`, `migration` or `rollback`, or a tool such as `alembic` or `flyway`.
+
+A limit covers the whole command: `npm run build && npm test` gets 10 minutes in total. A test command that the rules cannot read, for example one that writes its output to a file, gets 30 minutes.
+
+Both rules are off in `dsh`, OpenCode and `modulator-harness`, which stop commands after 2 minutes by default.
+
+If your suite needs longer, replace the rule in `.modulator/pack.json`. For `limit-command-time`, use the same rule with that ID and the detector `command_unlimited`.
 
 ```json
 {
@@ -71,4 +84,4 @@ modulator trust approve --pack-id my-team --repo .
 modulator explain --repo .
 ```
 
-To turn the rule off, add `"limit-test-time"` to `disabled_rules` in `.modulator/config.json`.
+To turn a limit off, add `"limit-test-time"`, `"limit-command-time"` or both to `disabled_rules` in `.modulator/config.json`.

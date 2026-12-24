@@ -89,6 +89,13 @@ function checkOutputSize(event, minBytes, minLines) {
   return detectorResult(false);
 }
 
+// Any `timeout` counts, including an invalid one, which the tool reports to the model itself.
+function lacksTimeLimit(event, fact) {
+  if (!SHELL_TOOLS.has(event?.tool) || Object.hasOwn(event.input ?? {}, 'timeout')) return detectorResult(false);
+  const unlimited = event.observations?.facts?.[fact];
+  return typeof unlimited === 'boolean' ? detectorResult(unlimited) : unknownResult();
+}
+
 export const UNIVERSAL_BUILD_DETECTORS = Object.freeze([
   Object.freeze({
     name: 'always',
@@ -336,14 +343,19 @@ export const UNIVERSAL_BUILD_DETECTORS = Object.freeze([
   Object.freeze({
     name: 'test_run_unlimited',
     description:
-      'Matches a shell call that runs tests, lint or type checks without a time limit, set through the tool or with `timeout`.',
+      'Matches a shell call that runs tests, lint, type checks or an inline script without a time limit, set through the tool or with `timeout`.',
     events: ['tool_call'],
     supportsExpect: false,
-    run: (event) => {
-      if (!SHELL_TOOLS.has(event?.tool) || Object.hasOwn(event.input ?? {}, 'timeout')) return detectorResult(false);
-      const unlimited = event.observations?.facts?.unlimited_test_run;
-      return typeof unlimited === 'boolean' ? detectorResult(unlimited) : unknownResult();
-    },
+    run: (event) => lacksTimeLimit(event, 'unlimited_test_run'),
+  }),
+
+  Object.freeze({
+    name: 'command_unlimited',
+    description:
+      'Matches any other shell call without a time limit, except database migrations and commands that start a background process.',
+    events: ['tool_call'],
+    supportsExpect: false,
+    run: (event) => lacksTimeLimit(event, 'unlimited_command'),
   }),
 
   Object.freeze({

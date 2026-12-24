@@ -176,8 +176,8 @@ function controllerFor(cwd) {
   return { engine, controller: createPiHookController({ adapter, engine, role: 'build' }) };
 }
 
-// node --test --test-name-pattern='limits only test commands' test/test-runs.test.mjs
-test('limits only test commands that have no time limit', async (t) => {
+// node --test --test-name-pattern='time limit by kind' test/test-runs.test.mjs
+test('commands without a limit get a time limit by kind of command', async (t) => {
   const { controller } = controllerFor(repo(t, { test: 'node --test' }));
   for (const [input, timeout] of [
     [{ command: 'npm test' }, 600],
@@ -188,9 +188,22 @@ test('limits only test commands that have no time limit', async (t) => {
     // Pi reports an invalid limit to the model; replacing it would hide the mistake.
     [{ command: 'npm test', timeout: 0 }, 0],
     [{ command: 'timeout 1200 npm test && npm run lint' }, undefined],
-    [{ command: 'npm run dev' }, undefined],
+    [{ command: 'node --input-type=module -e "\nimport x from \'./a.mjs\';\nawait x() && 1;\n"' }, 600],
+    [{ command: "python3 - <<'EOF'\nimport a  # don't & stop\na.run()\nEOF" }, 600],
+    [{ command: 'echo "x()" | node' }, 600],
+    [{ command: 'npm run dev' }, 1800],
+    [{ command: 'npm install && npm run build > build.log 2>&1' }, 1800],
+    [{ command: 'node -r dotenv/config server.mjs' }, 1800],
+    [{ command: 'curl "http://localhost/?a=1&b=2" # a & b' }, 1800],
+    [{ command: 'npm run build', timeout: 5 }, 5],
+    [{ command: 'cd app\ntimeout 1h make' }, undefined],
+    // At a limit Pi also stops background processes, which the model may want to keep.
     [{ command: 'npm test &' }, undefined],
+    [{ command: 'npm run dev > dev.log 2>&1 &\nsleep 5; curl localhost' }, undefined],
+    // A migration stopped part-way can leave the database half changed.
     [{ command: 'npm run db:test-rollback' }, undefined],
+    [{ command: 'npx prisma migrate deploy && npm test' }, undefined],
+    [{ command: 'bash -c "mix ecto.migrate"' }, undefined],
   ]) {
     const event = { toolName: 'bash', toolCallId: 'call', input: { ...input } };
     await controller.onToolCall(event);
