@@ -1119,7 +1119,8 @@ function declaresBin(pkg, name) {
   if (!pkg?.bin) return false;
   const names = typeof pkg.bin === 'string' ? [pkg.name] :
     Array.isArray(pkg.bin) ? pkg.bin : Object.keys(pkg.bin);
-  return names.some(key => typeof key === 'string' && posix.basename(key.replaceAll('\\', '/')) === name);
+  return names.some(key => typeof key === 'string' &&
+    posix.basename(posix.normalize(key.replace(/[\\:]/g, '/'))) === name);
 }
 
 function classifyDirectCommandTokens(tokens, segCwd, repoRoot, rawText, depth = 0, timing) {
@@ -1523,7 +1524,7 @@ function classifyDirectCommandTokens(tokens, segCwd, repoRoot, rawText, depth = 
             buildMode: firstTc.buildMode,
             explicitFiles: firstTc.explicitFiles,
             variableOption: firstTc.variableOption,
-            unresolvedFiles: firstTc.unresolvedFiles,
+            scriptChecks: subAnalysis.tsTypecheckSegments,
             raw: rawText,
             scriptName,
             summaryIsFinal,
@@ -1662,7 +1663,16 @@ export function analyzeVerificationCommand(command, options = {}) {
       continue;
     }
     if (info.kind === 'ts_typecheck') {
-      tsTypecheckSegments.push(info);
+      if (info.scriptChecks) {
+        // All nested checks share the package command's exit status and
+        // masking, but each can cover a different project.
+        for (const check of info.scriptChecks) {
+          tsTypecheckSegments.push({
+            ...check, seg, raw: info.raw, scriptName: info.scriptName, summaryIsFinal: info.summaryIsFinal,
+            unresolvedFiles: info.unresolvedFiles || check.unresolvedFiles,
+          });
+        }
+      } else tsTypecheckSegments.push(info);
     } else if (info.kind === 'test_run') {
       testRunSegments.push(info);
     } else if (info.kind === 'non_check_ts') {

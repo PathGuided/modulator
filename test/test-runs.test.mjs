@@ -726,6 +726,8 @@ test('Yarn and pnpm compiler shortcuts inspect a shadowing script before grantin
   writeFileSync(join(cwd, 'package.json'), JSON.stringify({ bin: { tsc: './tools/noop' } }));
   assert.equal(checks('npm exec -- tsc --noEmit'), false);
   assert.equal(checks('npm exec -- vue-tsc --noEmit'), true);
+  writeFileSync(join(cwd, 'package.json'), JSON.stringify({ bin: { 'tools:tsc': './tools/noop' } }));
+  assert.equal(checks('npm exec -- tsc --noEmit'), false);
   writeFileSync(join(cwd, 'package.json'), JSON.stringify({ name: '@local/vue-tsc', bin: './tools/noop' }));
   assert.equal(checks('npm x -- vue-tsc --noEmit'), false);
   mkdirSync(join(cwd, 'web/packages/app'), { recursive: true });
