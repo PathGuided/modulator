@@ -88,6 +88,7 @@ const DIRECT_TEST_RUNNERS = new Set([
   'vitest', 'jest', 'mocha', 'ava', 'pytest', 'rspec', 'phpunit', 'rollback', 'migrate',
 ]);
 
+const SHELL_PREFIXES = new Set(['if', 'then', 'elif', 'else', 'while', 'until', 'do', '!', '{']);
 const PACKAGE_RUNNERS = new Set(['npm', 'pnpm', 'yarn', 'npx', 'bun', 'bunx']);
 const COMMAND_WRAPPERS = new Set([
   'env', 'sudo', 'command', 'exec', 'time', 'nice', 'nohup', 'xargs', 'bundle', 'uv', 'poetry',
@@ -999,11 +1000,28 @@ function isWrappedTestRunner(segments) {
 function classifyDirectCommandTokens(tokens, segCwd, repoRoot, rawText, depth = 0, timing) {
   let idx = 0;
   while (idx < tokens.length && RE_ENV_ASSIGN.test(tokens[idx])) idx += 1;
-  const rest = tokens.slice(idx);
+  // Inspect commands inside shell guards without using the guard's exit
+  // status as proof that the command ran.
+  if (timing && SHELL_PREFIXES.has(tokens[idx])) {
+    while (SHELL_PREFIXES.has(tokens[idx])) idx += 1;
+    const inner = unwrapCommand(tokens.slice(idx));
+    timing.exempt ||= inner.timeLimited;
+    return classifyDirectCommandTokens(inner.tokens, segCwd, repoRoot, rawText, depth, timing);
+  }
+  let rest = tokens.slice(idx);
   if (rest.length === 0) return { kind: 'other', raw: rawText };
 
   const head = rest[0];
   const headBase = basename(head).toLowerCase();
+  if (timing && PACKAGE_RUNNERS.has(headBase)) {
+    // Arguments after the separator belong to the script. In contrast,
+    // npm exec -- <command> names the program that we still need to inspect.
+    const separator = rest.indexOf('--');
+    if (separator > 1 && rest.slice(1, separator).some(arg =>
+      ['test', 't', 'run', 'run-script', 'start', 'stop', 'restart'].includes(arg))) {
+      rest = rest.slice(0, separator);
+    }
+  }
   // Keep wrapper inspection separate from exit-code evidence. A timeout
   // left after unwrapping can have a duration supplied by the shell.
   if (timing && (/^g?timeout$/.test(headBase) || RE_MIGRATION.test(headBase))) timing.exempt = true;
@@ -1045,9 +1063,9 @@ function classifyDirectCommandTokens(tokens, segCwd, repoRoot, rawText, depth = 
     if (timing) {
       timing.packageCommand = true;
       // These selectors can run a different package's scripts or several at once.
-      if (rest.some(arg => /^(?:--recursive|-r|--dir|--workspace-root|-W|-F)(?:=|$)/.test(arg)) ||
-          (headBase === 'yarn' && rest.some(arg => /^workspaces?$/.test(arg))) ||
-          (headBase === 'pnpm' && rest.some(arg => arg === 'recursive' || arg === 'r'))) {
+      if ((headBase === 'yarn' && rest.some(arg => /^workspaces?$/.test(arg))) ||
+          (headBase === 'pnpm' && rest.some(arg =>
+            /^(?:--recursive|-r|--dir|--workspace-root|-W|-F|recursive|r)(?:=|$)/.test(arg)))) {
         timing.exempt = true;
       }
     }
@@ -1411,8 +1429,7 @@ export function isVerificationCommand(command, cwd = null) {
   return Boolean(analyzeVerificationCommand(command, { cwd }));
 }
 
-const RE_COMMAND_START = String.raw`(?:^|[\n;&|(])[ \t]*(?:(?:\w+=\S*|time|env|exec|sudo|npx|bunx|(?:-u|--unset)[ \t]+\w+|--unset=\w+|-i|(?:uv|poetry)[ \t]+run|(?:pnpm|bundle)[ \t]+exec)[ \t]+)*(?:[^\s;&|()]*\/)?`;
-const RE_OWN_LIMIT = new RegExp(String.raw`${RE_COMMAND_START}g?timeout[ \t]`);
+const RE_COMMAND_START = String.raw`(?:^|[\n;&|(])[ \t]*(?:(?:\w+=\S*|if|then|elif|else|while|until|do|!|time|env|exec|sudo|npx|bunx|(?:-u|--unset)[ \t]+\w+|--unset=\w+|-i|(?:uv|poetry)[ \t]+run|(?:pnpm|bundle)[ \t]+exec)[ \t]+)*(?:[^\s;&|()]*\/)?`;
 // Code passed as an argument (`node -e`), or read from a heredoc or a pipe.
 const RE_INLINE_SCRIPT = new RegExp(
   String.raw`${RE_COMMAND_START}(?:node|bun|tsx|python[\d.]*|ruby|perl|php|elixir)(?:[ \t]+(?:(?:-r|--require|--import|--loader)[ \t]+[^-\s]\S*|-[\w-]+(?:=\S*)?))*` +
@@ -1451,7 +1468,7 @@ function missingTimeLimit(command, cwd) {
       analyzeVerificationCommand(simplified, { cwd, timing });
       if (timing.exempt) return null;
     }
-    if (timing.unparsed && (RE_OWN_LIMIT.test(shell) || /\b(?:env|exec)\s+[^;&|\n]*\bg?timeout\s/.test(shell))) return null;
+    if (timing.unparsed && /(?:^|[\s/;&|(])g?timeout\s/.test(shell)) return null;
     if (timing.unparsed && /\b(?:npm|pnpm|yarn|bun(?!\s+(?:-|<))|(?:ba|da|z|k)?sh)\s/.test(shell)) return null;
   }
   return analysis?.isTestRun || RE_INLINE_SCRIPT.test(shell) || RE_PIPED_SCRIPT.test(shell) ? 'check' : 'other';
