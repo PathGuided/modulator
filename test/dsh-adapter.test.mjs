@@ -500,6 +500,35 @@ describe('DeepSeek Harness (dsh) v2 Adapter & Cordis Plugin (offline)', () => {
     }
   });
 
+  // node --test --test-name-pattern='records folder' test/dsh-adapter.test.mjs
+  it('keeps its rules and warns once when the records folder cannot be written', async (t) => {
+    const ws = makeTempWorkspace();
+    t.after(() => ws.cleanup());
+    // A file where a folder is needed fails on every platform and for every user.
+    const recordsDir = join(ws.stateDir, 'records');
+    writeFileSync(recordsDir, '');
+    const options = { cwd: ws.repoDir, stateDir: ws.stateDir, role: 'build', env: {} };
+    const stderr = t.mock.method(process.stderr, 'write', () => true);
+
+    const cordis = createCordisMock({ cwd: ws.repoDir });
+    attachDshModulator(cordis.ctx, { ...options, disabledRules: DSH_COMPATIBLE_DISABLED_RULES });
+    for (const id of ['parent', 'child']) {
+      const agent = cordis.makeAgent(id);
+      assert.equal((await cordis.preStep(agent)).kind, 'continue');
+      const run = (callId, name, args) => cordis.invokeTool({
+        agent, callId, name, args,
+        execute: async () => ({ content: [{ type: 'text', text: 'ok' }], isError: false }),
+      });
+      assert.equal((await run('allowed', 'bash', { command: 'git diff' })).executed, true);
+      assert.equal((await run('refused', 'glob', { pattern: '*', path: '/' })).executed, false);
+    }
+    const warnings = stderr.mock.calls.map(({ arguments: [text] }) => text);
+    assert.equal(warnings.length, 1, warnings.join(''));
+    assert.ok(warnings[0].includes(`records are not being saved in ${recordsDir} (`), warnings[0]);
+
+    assert.throws(() => attachDshModulator(createCordisMock({ cwd: ws.repoDir }).ctx, options), /fresh-self-review/);
+  });
+
   it('records only confirmed completed turns and respects downstream output blocks', async (t) => {
     const ws = makeTempWorkspace();
     t.after(() => ws.cleanup());
