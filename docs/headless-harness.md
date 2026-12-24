@@ -62,9 +62,12 @@ Changes stay in the checkout, uncommitted. Review and commit them yourself. A ru
 ```sh
 modulator-harness review 41                # a pull request, by number or URL
 modulator-harness review main..my-branch   # a local range
+modulator-harness review 41 --spec spec.md # check it against a spec
 ```
 
 The review works in a temporary clone, so your checkout does not change. The clone has no installed dependencies. Pull requests need an `origin` remote that has the pull request. Nothing is posted to GitHub.
+
+Without `--spec`, the reviewer judges the change by the pull request's description or the commit messages. With it, the reviewer gets the whole file as the requirements and treats the description as claims to check.
 
 ## Options
 

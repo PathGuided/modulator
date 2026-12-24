@@ -31,6 +31,7 @@ import {
   testRunPassed,
   unknownResult,
 } from './helpers.mjs';
+import { sourceLanguage } from '../source-end.mjs';
 import { testCaseName, testCheckKey } from '../shell-command.mjs';
 
 // Match the revision recorded by the shell adapters on a clean checkout.
@@ -424,7 +425,7 @@ export const UNIVERSAL_BUILD_DETECTORS = Object.freeze([
     description: 'Matches when adapter-captured file parse checks detect a truncated or unparseable written file.',
     events: ['tool_result'],
     supportsExpect: false,
-    providesFacts: ['file', 'parse_error'],
+    providesFacts: ['file', 'parse_error', 'repair'],
     run: (event) => {
       if (isCancelledOrTimedOut(event)) return unknownResult();
       if (hasMissingObservation(event, ['file_excerpts', 'parse'])) return unknownResult();
@@ -451,6 +452,10 @@ export const UNIVERSAL_BUILD_DETECTORS = Object.freeze([
               typeof failed.parse_error === 'string' && failed.parse_error.trim()
                 ? failed.parse_error.trim()
                 : 'File appears truncated or failed to parse',
+            // A long file written in full again can be cut off again.
+            repair: sourceLanguage(targetPath)
+              ? 'If it was cut off, keep the existing text and add only the rest.'
+              : 'Rewrite the complete file cleanly.',
           },
         });
       }

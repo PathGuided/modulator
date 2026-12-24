@@ -56,6 +56,7 @@ import {
   computeScorecard,
   PAIRED_VERDICTS,
   renderPairedAnalysisMarkdown,
+  renderPairedOutcomeLines,
   renderScorecardMarkdown,
   renderScorecardText,
 } from '../src/eval/index.mjs';
@@ -78,6 +79,16 @@ import {
   splitActedAndArtifacts,
   textBlocks,
 } from '../src/run-metrics.mjs';
+import {
+  readSelfReview,
+  reviewActivityRows,
+  reviewContrast,
+  reviewEligibility,
+  reviewNeverPossible,
+  reviewReasonLines,
+  selfReviewResult,
+  summarizeReviewActivity,
+} from './ab-reviews.mjs';
 import {
   computeArmSummary,
   extractTurnTimeline,
@@ -217,6 +228,13 @@ export function isUpfrontArm(arm) {
 export function isStockArm(arm) {
   const n = normalizeArmName(arm);
   return n === 'vanilla' || n === 'p0-stock' || n === 'p3-frontier';
+}
+
+/** Name the setting that turns off the review inside an arm's build, or return null. */
+function reviewsOffReason(arm, noReview) {
+  if (isStockArm(arm)) return 'a stock arm has no Modulator';
+  if (normalizeArmName(arm) === 'p1-rules-only' || isTimingArm(arm)) return 'this arm runs without reviews';
+  return noReview ? '--no-review was given' : null;
 }
 
 function supportsExtraReview(arm) {
@@ -1016,7 +1034,7 @@ export function buildArmPiInvocation({
     // v2 modulator-enabled arm (Timing, Product-vs-Frontier p1/p2, or Step 4 single-rule A/B)
     // Passive study rules run as observers. Keep adapter safety identical in every arm.
     const effectiveStacks = parseCommaList(stacks);
-    const effectiveNoReview = Boolean(noReview) || normalizedArm === 'p1-rules-only' || isTimingArm(normalizedArm);
+    const effectiveNoReview = reviewsOffReason(normalizedArm, noReview) !== null;
     const overrides = resolveArmRuleOverrides({ arm: normalizedArm, disableRules, silentRules });
 
     args.push('-e', extensionPath, '--no-skills');
@@ -1574,13 +1592,17 @@ export function computeArmRuleInventory({
   silentRules = [],
   model = null,
   candidateRuleIds = [],
+  noReview = false,
   role = 'build',
   trustStore = null,
   candidatePack = null,
 } = {}) {
   const normalizedArm = normalizeArmName(arm);
   if (isStockArm(normalizedArm) || isV1Arm(normalizedArm)) {
-    return { activeRuleIds: null, otherRulesSignature: null };
+    return {
+      activeRuleIds: null, otherRulesSignature: null,
+      review: { eligible: false, reason: reviewsOffReason(normalizedArm, noReview) },
+    };
   }
   const overrides = resolveArmRuleOverrides({ arm: normalizedArm, disableRules, silentRules });
   const registry = createDefaultRegistry();
@@ -1605,6 +1627,7 @@ export function computeArmRuleInventory({
     interactive: false,
     disabledRules: mergedDisabled,
     model: model ?? undefined,
+    repoBudgets: discovered.config?.budgets ?? null,
   });
   if (!discovered.ok || !resolution.ok) {
     throw new Error([...discovered.errors, ...resolution.errors].join('; ') || 'Pack activation failed');
@@ -1653,6 +1676,12 @@ export function computeArmRuleInventory({
     other_rule_ids: activeRuleIds.filter(id => !candidateSet.has(id)),
   })).slice(0, 16);
 
+  const review = reviewEligibility({
+    role, model, resolution, packs: discovered.packs,
+    reviewsOff: reviewsOffReason(normalizedArm, noReview),
+    silentRules: overrides.silentRules, disabledRules: overrides.disabledRules,
+  });
+
   const candidateRuleProvenance = {};
   if (SINGLE_RULE_ARMS.includes(normalizedArm)) {
     if (candidatePack) {
@@ -1673,6 +1702,9 @@ export function computeArmRuleInventory({
             ?? resolution.explain.find(e => e.rule_id === id);
           const detail = explainEntry?.reason ? ` (${explainEntry.reason})` : '';
           throw new Error('Candidate rule is inactive or unknown: ' + id + detail);
+        }
+        if (normalizedArm === 'rule-enabled' && role === 'build' && resolvedRule.rule.do.review && !review.eligible) {
+          throw new Error(`Candidate rule cannot run a review: ${id} (${review.reason})`);
         }
         if (
           candidatePack
@@ -1728,6 +1760,7 @@ export function computeArmRuleInventory({
     activeRuleIds,
     otherRulesSignature,
     studyRules,
+    review,
     ...(Object.keys(candidateRuleProvenance).length > 0 ? { candidateRuleProvenance } : {}),
   };
 }
@@ -1771,6 +1804,7 @@ export function preflightV2Runs({ opts, tasks, candidatePack = null }) {
     return { candidatePack: verifiedCandidatePack };
   }
 
+  const reviews = []; // Whether each task's rules-plus-review build could run a review.
   const preflightRoot = mkdtempSync(join(realpathSync(tmpdir()), 'modulator-ab-preflight-'));
   try {
     for (let taskIdx = 0; taskIdx < tasks.length; taskIdx += 1) {
@@ -1796,22 +1830,37 @@ export function preflightV2Runs({ opts, tasks, candidatePack = null }) {
           stageRepoDisabledRules(workDir, overrides.disabledRules);
         }
 
-        computeArmRuleInventory({
+        const { review } = computeArmRuleInventory({
           arm,
           workDir,
           stacks: opts.stacks,
           disableRules: opts.disableRules,
           silentRules: opts.silentRules,
           model: opts.model,
+          noReview: opts.noReview,
           role: task.role,
           candidateRuleIds,
           trustStore,
           candidatePack: verifiedCandidatePack,
         });
+        if (arm === 'p2-default-pack') reviews.push({ task: task.name, ...review });
       }
     }
   } finally {
     rmSync(preflightRoot, { recursive: true, force: true });
+  }
+
+  const unreviewed = reviews.filter(review => !review.eligible);
+  if (unreviewed.length) {
+    const causes = [...new Set(unreviewed.map(review => review.reason))]
+      .map(reason => `${reason} (${unreviewed.filter(review => review.reason === reason).map(review => review.task).join(', ')})`)
+      .join('; ');
+    if (unreviewed.length === reviews.length && opts.arms.includes('p1-rules-only')) {
+      throw new Error(
+        `p2-default-pack cannot run a review, so it would repeat p1-rules-only: ${causes}. Leave out one of the two arms to compare the rules alone, or change the setting that prevents the review.`,
+      );
+    }
+    console.error(`WARNING: p2-default-pack runs without a review on ${unreviewed.length} of ${reviews.length} task(s), so these builds show nothing about reviews: ${causes}.`);
   }
 
   return { candidatePack: verifiedCandidatePack };
@@ -2706,6 +2755,12 @@ export function printSummary(outDir) {
   const rows = summarizeResults(results);
   console.log(`\n${results.length} runs in ${outDir}\n`);
   console.table(rows);
+  const reviewActivity = summarizeReviewActivity(results);
+  if (reviewActivity) {
+    console.log('Reviews inside the build:');
+    console.table(reviewActivityRows(reviewActivity));
+    for (const line of reviewReasonLines(reviewActivity)) console.log('  - ' + line);
+  }
   const unaudited = results.filter(r => r.contaminationAudit == null).length;
   if (unaudited) console.log(unaudited + ' run(s) are unaudited.');
   const contaminated = results.filter(r => r.contaminationAudit?.clean === false);
@@ -2851,6 +2906,7 @@ export function buildSummaryData(outDir) {
     contaminatedRuns,
     unauditedRuns: results.filter(r => r.contaminationAudit == null).length,
     arms: computeArmSummary(results),
+    reviewActivity: summarizeReviewActivity(results),
     table: summarizeResults(results),
     runs: results.map(r => {
       const split = splitActedAndArtifacts(r.acted, r.artifactRecords);
@@ -2874,6 +2930,7 @@ export function buildSummaryData(outDir) {
         ...(Array.isArray(r.silentRules) && r.silentRules.length > 0 ? { silentRules: r.silentRules } : {}),
         ...(r.candidatePack ? { candidatePack: r.candidatePack } : {}),
         ...(r.noReview ? { noReview: true } : {}),
+        ...(r.selfReview ? { selfReview: r.selfReview } : {}),
         ...(r.upfrontGuidanceBytes ? { upfrontGuidanceBytes: r.upfrontGuidanceBytes } : {}),
         ...(r.yokedSchedule ? { yokedSchedule: r.yokedSchedule } : {}),
         ...(r.blindGraded ? { blindGraded: true, blindSubmissionId: r.blindSubmissionId ?? null } : {}),
@@ -3044,6 +3101,7 @@ async function runStages({
   const logs = [];
   let lastRun = { code: null, signal: null };
   let reviewPayload;
+  let selfReview = null;
   let cutoffStage = null;
   let cutoffReason = null;
   let exitReason = 'completed';
@@ -3125,6 +3183,12 @@ async function runStages({
       chargeReviews(metrics, rows);
       if (!hasAssistant || (stateDir && exitReason !== 'completed')) metrics.costIncomplete = true;
       if (!hasAssistant && exitReason === 'completed') exitReason = 'missing_response';
+      // A failed review can return to a builder that finishes normally with complete usage.
+      if (stage === 'build' && stateDir) {
+        selfReview = readSelfReview({
+          rows, records: readRunV2Records(dir), jsonl: log, cutOff: exitReason !== 'completed',
+        });
+      }
       if (exitReason === 'completed' && rows.some(row => row.type === 'review'
           && !['pass', 'needs-fix'].includes(row.verdict))) exitReason = 'review_failed';
     }
@@ -3201,7 +3265,7 @@ async function runStages({
   }
   const timedOut = exitReason === 'timeout';
   return {
-    metrics, phases, lastRun, stderr, timedOut, exitReason, cutoffStage, cutoffReason,
+    metrics, phases, selfReview, lastRun, stderr, timedOut, exitReason, cutoffStage, cutoffReason,
     effectiveModel, emptyStageLog: logs.some(log => !log),
     infra: detectInfraError(metrics, { ...lastRun, timedOut }),
   };
@@ -3332,6 +3396,7 @@ async function runEntry({ opts, entry, work, dir, tasksDir, scheduleLength, veri
       disableRules: opts.disableRules,
       silentRules: opts.silentRules,
       model: opts.model,
+      noReview: opts.noReview,
       role: task.role,
       candidateRuleIds: [...opts.disableRules, ...opts.silentRules],
       trustStore,
@@ -3395,7 +3460,7 @@ async function runEntry({ opts, entry, work, dir, tasksDir, scheduleLength, veri
 
     process.stdout.write(`[${sequenceIndex}/${scheduleLength}] ${task.name} [${task.role}] · ${arm} · run ${n}: `);
     const {
-      metrics: rawMetrics, phases, lastRun, stderr, timedOut, exitReason, cutoffStage, cutoffReason,
+      metrics: rawMetrics, phases, selfReview, lastRun, stderr, timedOut, exitReason, cutoffStage, cutoffReason,
       effectiveModel, infra, emptyStageLog,
     } = await runStages({
       opts,
@@ -3462,9 +3527,7 @@ async function runEntry({ opts, entry, work, dir, tasksDir, scheduleLength, veri
 
     const resultFile = join(dir, 'result.json');
     const checkReportFile = join(dir, 'check-report.json');
-    const effectiveNoReview = opts.engine === 'v2'
-      ? (isStockArm(arm) || Boolean(opts.noReview) || arm === 'p1-rules-only' || isTimingArm(arm))
-      : false;
+    const effectiveNoReview = opts.engine === 'v2' && reviewsOffReason(arm, opts.noReview) !== null;
 
     const baseResult = {
       task: task.name,
@@ -3487,6 +3550,7 @@ async function runEntry({ opts, entry, work, dir, tasksDir, scheduleLength, veri
         disabledRules: stagedRuleOverrides.disabledRules,
         silentRules: stagedRuleOverrides.silentRules,
         noReview: effectiveNoReview,
+        selfReview: selfReviewResult(ruleInventory.review, selfReview),
         ...(stagedUpfront ? {
           upfrontGuidanceStaged: true,
           upfrontMatchesRules: stagedUpfront.matchesRules,
@@ -4338,6 +4402,22 @@ function inferDefaultContrasts(armsPresent, explicitBaseline, explicitTreatment)
 }
 
 /**
+ * Apply the protocol's rules-only criterion (Section 3): turn reviews on by default only when they
+ * raise the pass rate and their cost per pass stays under a ceiling fixed before the study.
+ */
+function judgeDefaultReview(analysis, maxCppRatio) {
+  const ratio = analysis.primary?.cost_comparison.cpp_ratio_ci95;
+  const reasons = [];
+  if (analysis.arm_a !== 'p2-default-pack') reasons.push('the comparison must be p2-default-pack against p1-rules-only');
+  if (analysis.verdict_order <= 3) reasons.push(...analysis.verdict_reasons);
+  if (!(analysis.primary?.pass_difference.ci95.low > 0)) reasons.push('the pass difference interval includes zero or a loss');
+  if (maxCppRatio === null) reasons.push('no --max-cpp-ratio ceiling was given');
+  else if (!ratio?.available) reasons.push('the cost-per-pass ratio interval is unavailable');
+  else if (!(ratio.high <= maxCppRatio)) reasons.push(`the cost-per-pass ratio could be ${ratio.high.toFixed(3)}, above the ceiling of ${maxCppRatio}`);
+  return { supports_default_on: !reasons.length, default_on_reasons: reasons };
+}
+
+/**
  * Analyze an `ab.mjs` output directory using Pi Modulator v2's `computeScorecard`
  * (`src/eval/scorecard.mjs`) and `analyzePairedRuns` (`src/eval/paired-analyzer.mjs`),
  * reporting passes gained/lost, task-clustered bootstrap CIs, CPP including failed
@@ -4394,12 +4474,16 @@ export function analyzeAbResults(outDir, {
   const runsWithoutSignatures = toPairedAnalyzerRuns(entries, { includeRuleSignatures: false });
   const runsWithSignatures = toPairedAnalyzerRuns(entries, { includeRuleSignatures: true });
 
+  const reviewActivity = summarizeReviewActivity(entries.map(e => e.run));
+  let reviewEffect = null;
   const complete = entries.every(({ run }) => run.plannedRuns == null || run.plannedRuns === entries.length);
   const runComparison = (spec) => {
     if (!spec) return null;
     const isSingleRule = (spec.armA === 'rule-enabled' && ['rule-silent', 'rule-disabled'].includes(spec.armB));
     const activeCandidateRule = isSingleRule ? effectiveCandidateRule : candidateRuleId;
-    const registered = ['product-vs-frontier', 'timing-hypothesis'].includes(contrasts.studyKind);
+    // Explicitly selecting the review pair must preserve the protocol used for automatic comparisons.
+    const contrast = reviewContrast(spec.armA, spec.armB, reviewActivity);
+    const registered = contrast !== null || ['product-vs-frontier', 'timing-hypothesis'].includes(contrasts.studyKind);
     const compared = entries.filter(({ run }) => run.arm === spec.armA || run.arm === spec.armB);
     const blind = compared.every(({ run }) => run.blindGraded === true && run.gradedBy === 'blind');
     const stopReason = !complete ? 'Assignment count differs from the planned schedule'
@@ -4449,8 +4533,17 @@ export function analyzeAbResults(outDir, {
       analysis.verdict_order = 1;
       analysis.verdict_reasons = issues;
     }
+    if (contrast) {
+      if (contrast.status !== 'available') {
+        analysis.verdict = PAIRED_VERDICTS.NOT_ENOUGH_RUNS;
+        analysis.verdict_order = 1;
+        analysis.verdict_reasons = [contrast.reason, ...issues];
+      }
+      reviewEffect = { ...contrast, ...judgeDefaultReview(analysis, maxCppRatio) };
+    }
     return {
-      label: spec.label,
+      label: contrast && contrast.status !== 'available'
+        ? `Review effect not measured: ${spec.armA} vs ${spec.armB}` : spec.label,
       ...analysis,
     };
   };
@@ -4514,6 +4607,8 @@ export function analyzeAbResults(outDir, {
         || (run.arm === 'p1-rules-only' && run.noReview !== true))) {
         issues.push('Inconsistent product models, tools, budgets or review settings');
       }
+      const unreviewed = reviewNeverPossible(reviewActivity);
+      if (unreviewed) issues.push(unreviewed);
       if (!stockComp.integrity.ok || !frontierComp.integrity.ok) issues.push('Invalid paired data');
       if (productRuns.some(run => run.contaminationAudit?.clean === false)) {
         issues.push('Contamination audit failed on one or more runs');
@@ -4568,6 +4663,8 @@ export function analyzeAbResults(outDir, {
     contamination,
     primary_comparison: primaryComparison,
     secondary_comparisons: secondaryComparisons,
+    review_activity: reviewActivity,
+    review_effect: reviewEffect,
     frontier_gates: frontierGates,
     survivorship,
     yoked_diagnostics: yokedDiagnostics,
@@ -4625,6 +4722,27 @@ export function renderAbAnalysisReport(analysis, { format = 'markdown' } = {}) {
       lines.push(`- **${comp.label}**: verdict=\`${comp.verdict}\` (Section 4.6 rule #${comp.verdict_order}) · Δpass=${diffStr}`);
     }
     lines.push('');
+    for (const comp of analysis.secondary_comparisons.filter(c => c.primary)) {
+      lines.push(`### ${comp.label}`, '', ...renderPairedOutcomeLines(comp), '');
+    }
+  }
+
+  if (analysis.review_activity) {
+    const rows = reviewActivityRows(analysis.review_activity);
+    const row = cells => `| ${cells.join(' | ')} |`;
+    lines.push('## Reviews Inside the Build', '');
+    lines.push(row(Object.keys(rows[0])), row(Object.keys(rows[0]).map(() => '---')), ...rows.map(r => row(Object.values(r))), '');
+    lines.push(...reviewReasonLines(analysis.review_activity).map(line => '- ' + line), '');
+  }
+
+  if (analysis.review_effect) {
+    const effect = analysis.review_effect;
+    if (effect.status !== 'available') lines.push(`**Review effect not measured.** ${effect.reason}`, '');
+    else {
+      lines.push(effect.supports_default_on
+        ? 'These results support turning reviews on by default.'
+        : `These results do not support turning reviews on by default: ${effect.default_on_reasons.join('; ')}.`, '');
+    }
   }
 
   if (analysis.frontier_gates) {

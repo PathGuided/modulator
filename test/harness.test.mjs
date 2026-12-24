@@ -469,6 +469,26 @@ test('review checks a commit range in a clone and leaves the checkout alone', as
   assert.equal(git(cwd, 'status', '--porcelain'), '');
 });
 
+// node --test --test-name-pattern='review checks a change against' test/harness.test.mjs
+test('review checks a change against the whole spec, and a build refuses the option', async t => {
+  const { outer, cwd } = setup(t);
+  const state = join(outer, 'state');
+  const spec = join(outer, 'spec.md');
+  writeFileSync(spec, '');
+  await assert.rejects(runReview(cwd, state, 'main..main', undefined, '--spec', spec), /is empty/);
+  await assert.rejects(runCli(cwd, state, ['build', spec, '--spec', spec]), /--spec applies to review/);
+
+  writeFileSync(spec, 'REQ-1: add() returns the sum.\n' + 'Detail.\n'.repeat(20_000) + 'LAST-LINE\n');
+  git(cwd, 'checkout', '-qb', 'change');
+  writeFileSync(join(cwd, 'add.mjs'), 'export const add = (a, b) => a * b;\n');
+  git(cwd, 'commit', '-qam', 'Make add() add');
+  const { complete, contexts } = scripted([text(REJECT)]);
+  assert.equal(await runReview(cwd, state, 'main..change', complete, '--spec', spec), 1);
+  const task = contexts[0].messages[0].content;
+  assert.ok(task.includes(readFileSync(spec, 'utf8')));
+  assert.match(task.slice(task.indexOf('</spec>')), /claims to check[^]*Make add\(\) add/);
+});
+
 const call = (name, args) => ({ type: 'toolCall', id: `c${++callId}`, name, arguments: args });
 const createFileTools = await openPiFileTools();
 const toolNames = context => context.tools.map(tool => tool.name);

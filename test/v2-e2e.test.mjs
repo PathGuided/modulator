@@ -713,6 +713,28 @@ for (const role of ['chat', 'build']) {
   });
 }
 
+test('v2 E2E: a cut-off source write is reported until an edit completes the file', async t => {
+  const ws = makeTempGitRepo();
+  t.after(ws.cleanup);
+  const start = 'export function render() {\n  const apiToken = 1;\n';
+  const run = await runV2PiSession({
+    workspace: ws,
+    prompts: ['Write the module'],
+    responses: [
+      callTools(['write', { path: 'src/whole.mjs', content: `${start}}\n` }]),
+      callTools(['write', { path: 'src/render.mjs', content: start }]),
+      callTools(['edit', { path: 'src/render.mjs', edits: [{ oldText: 'apiToken = 1;\n', newText: 'apiToken = 1;\n}\n' }] }]),
+      finishReply,
+    ],
+  });
+  assert.deepEqual(run.toolResults.map(r => r.appendedTexts), [
+    [],
+    ['src/render.mjs appears truncated or syntactically incomplete (the file ends before the "{" on line 1 is closed). If it was cut off, keep the existing text and add only the rest.'],
+    [],
+  ]);
+  assert.equal(run.records.findLast(r => r.opportunity.rule_id === 'recover-truncated-write').response.status, 'within_window');
+});
+
 test('v2 E2E: complete or uncheckable JSON writes get no message and leave other expectations open', async t => {
   const ws = makeTempGitRepo({ 'linked/data.json': '{}\n' });
   t.after(ws.cleanup);
@@ -853,7 +875,12 @@ process.stdout.write(JSON.stringify(ev1) + '\\n' + JSON.stringify(ev2) + '\\n');
 
     const observations = readFileSync(join(ws.stateDir, 'ab-build.jsonl'), 'utf8').trim().split('\n').map(JSON.parse);
     const reviews = observations.filter(row => row.type === 'review');
-    assert.deepEqual(reviews.map(r => r.usage.spend_usd), [0.001]);
+    assert.deepEqual(reviews.map(r => [r.usage.spend_usd, r.findings]), [[0.001, 1]]);
+    assert.ok(Number.isFinite(Date.parse(reviews[0].at)));
+    const finishes = observations.filter(row => row.type === 'finish');
+    assert.deepEqual(finishes.map(row => row.accepted), [false, true]);
+    assert.deepEqual(finishes.map(row => row.repair_after), [reviews[0].reviewer_session_id, null]);
+    assert.match(finishes[1].skip_reason, /limit on automatic reviews/);
     const firstComplete = needsFixRun.toolResults[1];
     assert.equal(firstComplete.toolName, 'modulator_complete_build');
     assert.equal(firstComplete.isError, true, 'needs-fix isolated review must return findings to builder');

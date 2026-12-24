@@ -31,9 +31,18 @@ export function piStudyOptions({ stateDir, cwd, env = process.env }) {
     hooks: {
       onEvent(event) {
         if (event.review_result && event.review_result.reviewer_session_id !== event.session_id) {
-          const { reviewer_session_id, usage, verdict } = event.review_result;
-          log({ type: 'review', reviewer_session_id, usage, verdict });
+          const { reviewer_session_id, usage, verdict, findings } = event.review_result;
+          log({ type: 'review', reviewer_session_id, usage, verdict, findings: findings?.length ?? 0, at: event.timestamp });
         }
+      },
+      // Why a build ended without a review appears nowhere else when it settles without the completion tool.
+      onFinishResult(result) {
+        log({
+          type: 'finish', accepted: result.accepted,
+          repair_after: result.enteredRepairPhase ? result.reviewResult.reviewer_session_id : null,
+          skip_reason: result.reviewSkipReason ?? null,
+          blocked_reason: result.reviewBlocked ? result.reason : null,
+        });
       },
       onDelivery(event, actions, outcomes) {
         if (!arm) return;
