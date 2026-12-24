@@ -22,7 +22,7 @@ import {
 } from '../../detectors/helpers.mjs';
 import { commandAndArgs, splitCommands, tokenizeShell } from '../../habit-guards.mjs';
 import {
-  filtersKeepEnd, normalizeToolNames, npmOptionWidth, npxCommandIndex, parseShellCommand, readTestSummary,
+  filtersKeepEnd, hasExUnitFailures, normalizeToolNames, npmOptionWidth, npxCommandIndex, parseShellCommand, readTestSummary,
   testCaseName, unwrapCommand, withoutToolExtension,
 } from '../../shell-command.mjs';
 
@@ -1492,7 +1492,7 @@ function classifyDirectCommandTokens(tokens, segCwd, repoRoot, rawText, depth = 
     if (skip.test(rest.join(' '))) return { kind: 'other', raw: rawText };
     // An umbrella project keeps testing after one app fails, and each app prints its own totals.
     const umbrella = Boolean(segCwd && existsSync(join(segCwd, 'apps')));
-    return { kind: 'test_run', raw: rawText, summaryIsFinal: !umbrella };
+    return { kind: 'test_run', raw: rawText, summaryIsFinal: !umbrella, isMix: true };
   }
   if (DIRECT_TEST_RUNNERS.has(headBase)) {
     // Reject invalid tokens for legacy parity
@@ -1880,13 +1880,14 @@ export function extractTestRunObservation({
   cwd = null,
   target = null,
   allowExactCommand = false,
+  knownMixFailure = false,
 }) {
   if (typeof command !== 'string' || command.length > 4096) {
     return null;
   }
   const trimmed = command.trim();
   const analysis = analyzeVerificationCommand(trimmed, { cwd });
-  if (!analysis) {
+  if (!analysis && !knownMixFailure) {
     const segments = allowExactCommand ? parseShellCommand(trimmed)?.segments : null;
     if (!segments || segments.some((seg) => seg.masked)) return null;
   }
@@ -1897,7 +1898,11 @@ export function extractTestRunObservation({
   const conclusive = exitCodeDecides(analysis, succeeded, exitCode);
 
   const text = typeof outputText === 'string' ? outputText : '';
-  const lines = text.replace(/\x1b\[[0-9;]*m/g, '').split(/\r?\n/);
+  // ExUnit does not use the case markers from Jest, TAP or node:test.
+  // A log line beginning with FAIL cannot override a successful Mix exit.
+  const mix = knownMixFailure || (conclusive && !analysis?.isTypecheck &&
+    analysis?.testRunSegments.length > 0 && analysis.testRunSegments.every(run => run.isMix));
+  const lines = mix ? [] : text.replace(/\x1b\[[0-9;]*m/g, '').split(/\r?\n/);
   const failedCases = [];
   const passedCases = [];
   let openFailures = []; // indentation of failures whose enclosing group is not printed yet
@@ -1933,7 +1938,7 @@ export function extractTestRunObservation({
   }
 
   let passed;
-  if (cancelled || timedOut || lintErrors || failedCases.length > 0) {
+  if (knownMixFailure || cancelled || timedOut || lintErrors || failedCases.length > 0) {
     passed = false;
   } else if (conclusive) {
     passed = succeeded;
@@ -2372,6 +2377,7 @@ export function captureObservationsForEvent({
   tsContext,
   elixirContext,
   elixirStartDigest,
+  powerShellMix,
 }) {
   const safeElapsed = Math.max(0, Math.floor(Number.isFinite(elapsedMs) ? elapsedMs : 0));
   const observations = {
@@ -2407,7 +2413,7 @@ export function captureObservationsForEvent({
     eventType === 'start' ||
     (eventType === 'tool_result' &&
       ((['edit', 'write'].includes(tool) && !isError) ||
-        (tool === 'bash' && (isGitDiffCommand(command) || Boolean(cmdAnalysis) || isPendingEsmRerun)))) ||
+        (tool === 'bash' && (isGitDiffCommand(command) || Boolean(cmdAnalysis) || Boolean(powerShellMix) || isPendingEsmRerun)))) ||
     (eventType === 'finish' && finishStatus === 'attempt' && (role === 'build' || role === 'review'));
 
   if (needsGit && cwd) {
@@ -2481,7 +2487,7 @@ export function captureObservationsForEvent({
 
   captureStackObservations({
     cwd, eventType, finishStatus, tool, command, isError, exitCode, cancelled, timedOut, outputExcerpt, outputText,
-    tsContext, elixirContext, elixirStartDigest, gitTimeoutMs, gitObs, cmdAnalysis, isPendingEsmRerun,
+    tsContext, elixirContext, elixirStartDigest, powerShellMix, gitTimeoutMs, gitObs, cmdAnalysis, isPendingEsmRerun,
     facts, missing, testRuns,
   });
 
@@ -2514,7 +2520,7 @@ function reportInputProblem(stack, problem, context, facts, missing, hasInputs) 
 // error handling, Git observations and output capture stay in each adapter.
 export function captureStackObservations({
   cwd, eventType, finishStatus, tool, command, isError, exitCode, cancelled, timedOut, outputExcerpt, outputText,
-  tsContext, elixirContext, elixirStartDigest, gitTimeoutMs, gitObs, cmdAnalysis, isPendingEsmRerun,
+  tsContext, elixirContext, elixirStartDigest, powerShellMix, gitTimeoutMs, gitObs, cmdAnalysis, isPendingEsmRerun,
   captureTestRun = true,
   facts, missing, testRuns,
 }) {
@@ -2645,7 +2651,12 @@ export function captureStackObservations({
       }
 
       const useTsRevision = Boolean(tsDigest && (cmdAnalysis?.isTypecheck || isPendingEsmRerun));
-      const mixCheck = elixirContext && isMixCheck(command, cwd);
+      // A failed PowerShell check may revoke a pass even when its full
+      // syntax cannot earn one. A pipeline's exit status alone is ambiguous.
+      const knownMixFailure = powerShellMix?.command === command &&
+        (isError || (exitCode != null && exitCode !== 0)) &&
+        (!powerShellMix.needsSummary || hasExUnitFailures(outputText));
+      const mixCheck = elixirContext && ((knownMixFailure && powerShellMix.verifiesInputs) || isMixCheck(command, cwd));
       const tr = captureTestRun
         ? extractTestRunObservation({
             command: runCommandForObs,
@@ -2658,6 +2669,7 @@ export function captureStackObservations({
             cwd,
             target: typecheckTarget,
             allowExactCommand: isPendingEsmRerun,
+            knownMixFailure,
           })
         : null;
       if (mixCheck && facts.elixir_input_digest) {
@@ -2667,13 +2679,20 @@ export function captureStackObservations({
         }
         const stable = Boolean(elixirStartDigest && digest === elixirStartDigest);
         const passed = Boolean(stable && tr?.passed === true);
-        if (!stable && tr) tr.passed = false;
+        // A check spanning an edit says nothing about the resulting revision.
+        if (!stable && tr) {
+          tr.passed = null;
+          delete tr.revision_sha256;
+          delete tr.passed_cases;
+          delete tr.failed_cases;
+        }
         facts.elixir_check_verified = passed;
         if (passed) {
           facts.elixir_check_digest = digest;
           facts.elixir_last_verified_input_digest = digest;
           elixirContext.lastVerifiedDigest = digest;
-        } else if (!cancelled && !timedOut && digest === elixirContext.lastVerifiedDigest) {
+        } else if (stable && !cancelled && !timedOut && tr?.passed === false && digest === elixirContext.lastVerifiedDigest) {
+          facts.elixir_check_invalidated = true;
           elixirContext.lastVerifiedDigest = null;
           delete facts.elixir_last_verified_input_digest;
         }

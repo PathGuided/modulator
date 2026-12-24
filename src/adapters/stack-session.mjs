@@ -6,7 +6,8 @@ import {
   isVerificationCommand,
   sha256Prefixed,
 } from './pi/observations.mjs';
-import { ELIXIR_INPUT_GLOBS, matchesAnyGlob, TS_INPUT_GLOBS } from '../detectors/helpers.mjs';
+import { ELIXIR_INPUT_GLOBS, matchesAnyGlob, RE_ELIXIR_NON_CHECK_CMD, RE_MIX_NO_RESULT, TS_INPUT_GLOBS } from '../detectors/helpers.mjs';
+import { powerShellMixInfo } from '../shell-command.mjs';
 
 // Differs from every real input digest, so inputs compared with it count as changed.
 // It is also the baseline of a checkout that had no TypeScript inputs.
@@ -130,10 +131,32 @@ export function createStackSession({ observeTypeScript, observeElixir }) {
       }
       return unrecorded;
     },
-    beforeCall(cwd, tool, command) {
+    beforeCall(cwd, tool, command, powerShell = false) {
       if (!cwd || tool !== 'bash' || !command) return null;
       const digests = {};
-      if (elixir && isMixCheck(command, cwd)) {
+      if (powerShell) {
+        const { checks, hiddenChecks, statusChecks } = powerShellMixInfo(command, cwd);
+        // A real exit code covers only the final chain. Inferred failures can
+        // come from earlier tests, including ones against a previous build.
+        const evidence = (candidates, needsSummary) => {
+          if (!candidates?.length) return null;
+          let verifiesInputs = true;
+          for (const check of candidates) {
+            const args = check.join(' ');
+            const skip = check[1] === 'test' ? RE_MIX_NO_RESULT : RE_ELIXIR_NON_CHECK_CMD;
+            if (skip.test(args)) return null;
+            if (RE_ELIXIR_NON_CHECK_CMD.test(args)) verifiesInputs = false;
+          }
+          return { command, needsSummary, verifiesInputs };
+        };
+        const status = evidence(statusChecks, false);
+        const summary = evidence(checks, true);
+        const hidden = evidence(hiddenChecks, true);
+        if (status || summary || hidden) digests.powerShellMix = { status, summary, hidden };
+      }
+      const mix = digests.powerShellMix;
+      if (elixir && (mix?.status?.verifiesInputs || mix?.summary?.verifiesInputs || mix?.hidden?.verifiesInputs ||
+          isMixCheck(command, cwd))) {
         digests.elixir = computeElixirInputDigest(cwd).digest;
       }
       if (ts && (isVerificationCommand(command, cwd) || command.trim() === ts.pendingEsmError?.originalCommand)) {
@@ -141,11 +164,15 @@ export function createStackSession({ observeTypeScript, observeElixir }) {
       }
       return Object.keys(digests).length > 0 ? digests : null;
     },
-    contexts(start) {
+    contexts(start, exitCode, effectiveExitCode = exitCode) {
+      const mix = start?.powerShellMix;
+      // Missing status leaves all checks possible. Zero rules out reliable batch exits.
+      const inferred = exitCode === 0 ? mix?.hidden : mix?.summary;
       return {
         tsContext: ts && { ...ts, startDigest: start?.ts },
         elixirContext: elixir,
         elixirStartDigest: start?.elixir,
+        powerShellMix: effectiveExitCode !== exitCode ? inferred : mix?.status ?? mix?.summary,
       };
     },
   };

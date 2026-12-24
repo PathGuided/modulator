@@ -55,6 +55,10 @@ export const STACK_ELIXIR_DETECTORS = Object.freeze([
             return detectorResult(true);
           }
         }
+        // A failed rerun can invalidate a previously satisfied check without another edit.
+        if (facts.elixir_check_invalidated && currentDigest && baselineDigest && currentDigest !== baselineDigest) {
+          return detectorResult(true);
+        }
         return evaluateInputDigestChange(event, {
           current: currentDigest,
           previous: facts.elixir_previous_input_digest,

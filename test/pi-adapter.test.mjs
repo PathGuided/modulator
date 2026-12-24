@@ -2657,8 +2657,7 @@ for (const [stack, ruleId, path, source, check, ...powerShellChecks] of [
   ['typescript-node', 'ts-typecheck-before-finish', 'src/app.ts', 'export const value = 1;', 'tsc --noEmit src/app.ts',
     '.\\node_modules\\.bin\\tsc --noEmit src\\app.ts', 'npx.cmd tsc --noEmit src\\app.ts'],
   ['elixir', 'elixir-compile-and-test-before-finish', 'src/app.ex', 'defmodule App do end', 'mix compile --warnings-as-errors',
-    'mix test test\\app_test.exs', 'mix.bat test test\\app_test.exs',
-    'C:\\Elixir\\bin\\MIX.BAT test'],
+    'mix.bat test test\\app_test.exs', 'C:\\Elixir\\bin\\MIX.BAT test'],
 ]) {
   async function startSession(t, initialSource) {
     const env = makeTempGitRepo();
@@ -2774,6 +2773,72 @@ for (const [stack, ruleId, path, source, check, ...powerShellChecks] of [
       assert.equal((await controller.onFinishAttempt()).accepted, true);
     });
   }
+
+  // PowerShell runs `mix` as `mix.ps1`, which exits with 0 when Mix fails.
+  // node --test --test-name-pattern='Pi powershell gate for elixir' test/pi-adapter.test.mjs
+  if (stack === 'elixir') test('Pi powershell gate for elixir does not trust the exit code of plain mix', async (t) => {
+    const { cwd, controller, bash, isOpen } = await startSession(t);
+    const run = (command, text = '', toolName = 'powershell') => bash(command, () => ({ text, exitCode: 0 }), toolName);
+    writeFileSync(join(cwd, path), source);
+    await run('edit');
+    const result = () => controller.getEmittedEvents().findLast(e => e.type === 'tool_result');
+    for (const [command, output] of [
+      ['mix compile --warnings-as-errors', '== Compilation error in file lib/app.ex =='],
+      ['mix test test\\app_test.exs', '2 tests, 0 failures'],
+      ['mix test', '2 tests, 1 failure'],
+    ]) {
+      await run(command, output);
+      assert.equal(isOpen(), true, command);
+    }
+    assert.equal(result().exit_code, 1);
+    assert.equal(result().observations.facts.elixir_check_verified, false);
+    const refused = await controller.onFinishAttempt();
+    assert.deepEqual(refused.ruleIds, [ruleId]);
+    assert.match(JSON.stringify(refused), /mix\.bat/, 'the refusal names a command that can pass');
+    await run('mix.bat test');
+    assert.equal((await controller.onFinishAttempt()).accepted, true);
+    // A confirmed failure on the same inputs revokes the previous verification.
+    const rerun = 'mix.ps1 test "test/my suite_test.exs" 2>&1';
+    await run(rerun, '2 tests, 1 failure');
+    assert.equal(result().command, rerun);
+    assert.equal(result().observations.test_runs?.[0]?.command, rerun);
+    assert.equal(result().observations.test_runs?.[0]?.passed, false);
+    assert.equal(result().observations.facts.elixir_check_verified, false);
+    assert.deepEqual((await controller.onFinishAttempt()).ruleIds, [ruleId]);
+    await run('mix test', '', 'bash');
+    assert.equal(result().observations.facts.elixir_check_verified, true);
+    const fail = command => bash(command, () => ({ exitCode: 1, isError: true }), 'powershell');
+    await fail('mix.bat test "test/my suite_test.exs" 2>&1');
+    assert.equal(isOpen(), true);
+    await run('mix.bat compile');
+    assert.equal(isOpen(), false);
+    await fail(`cd src; ${join(cwd, 'src', 'mix.bat')} test`);
+    assert.equal(isOpen(), false);
+    await run('mix.bat test', 'FAIL webhook delivery, retrying\n2 tests, 0 failures');
+    assert.equal(result().observations.facts.elixir_check_verified, true);
+    assert.equal(isOpen(), false);
+    await fail('mix.bat compile; echo done');
+    assert.equal(isOpen(), false);
+    await fail('mix.bat compile && echo done');
+    assert.equal(isOpen(), true);
+    await run('mix.bat compile');
+    await fail('echo start; mix.bat compile');
+    assert.equal(isOpen(), true);
+  });
+
+  // node --test --test-name-pattern='Pi powershell gate.*late' test/pi-adapter.test.mjs
+  if (stack === 'elixir') test('Pi powershell gate preserves newer verification when an old check finishes late', async t => {
+    const { cwd, controller, bash, isOpen } = await startSession(t, source);
+    const old = { toolName: 'powershell', toolCallId: 'old', input: { command: 'mix.bat test' } };
+    await controller.onToolCall(old);
+    writeFileSync(join(cwd, path), source + '\n');
+    await bash('edit', () => ({ text: '', exitCode: 0 }));
+    await bash('mix.bat compile', () => ({ text: '', exitCode: 0 }), 'powershell');
+    await controller.onToolResult({ ...old, exitCode: 0, isError: false, content: [] });
+    assert.equal(isOpen(), false);
+    await bash('mix.ps1 test', () => ({ text: '2 tests, 1 failure', exitCode: 0 }), 'powershell');
+    assert.equal(isOpen(), true);
+  });
 
   // node --test --test-name-pattern='Pi bash gate.*interrupted' test/pi-adapter.test.mjs
   for (const interruption of ['timedOut', 'cancelled']) {

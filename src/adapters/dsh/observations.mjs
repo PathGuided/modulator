@@ -18,7 +18,7 @@ import {
   isGitDiffCommand,
   isMixCheck,
 } from '../pi/observations.mjs';
-import { powerShellToPosix } from '../../shell-command.mjs';
+import { powerShellToPosix, readPowerShellResult } from '../../shell-command.mjs';
 
 export { captureGitObservation, extractTestRunObservation, isGitDiffCommand };
 
@@ -124,8 +124,16 @@ function isPowerShellTool(toolName) {
  */
 export function readDshCommand(nativeToolName, input) {
   const raw = extractCommandFromInput(normalizeDshToolName(nativeToolName), input);
-  const readable = (raw && isPowerShellTool(nativeToolName) ? powerShellToPosix(raw) : raw) ?? null;
-  return { command: readable ?? raw, readable };
+  const powerShell = isPowerShellTool(nativeToolName);
+  const readable = (raw && powerShell ? powerShellToPosix(raw) : raw) ?? null;
+  return { command: readable ?? raw, readable, powerShell };
+}
+
+/** Read the result of a finished call: the command and exit code that the checks can use. */
+export function readDshResult(nativeToolName, readable, exitCode, output, isError) {
+  return isPowerShellTool(nativeToolName)
+    ? readPowerShellResult(readable, exitCode, output, isError)
+    : { command: readable, exitCode };
 }
 
 /**
@@ -400,6 +408,7 @@ export function captureObservationsForEvent({
   tsContext = null,
   elixirContext = null,
   elixirStartDigest = null,
+  powerShellMix,
   gitTimeoutMs = DEFAULT_GIT_TIMEOUT_MS,
 }) {
   const safeElapsed = Math.max(0, Math.floor(Number.isFinite(elapsedMs) ? elapsedMs : 0));
@@ -437,7 +446,7 @@ export function captureObservationsForEvent({
   // Keep dsh's existing test-run classification outside the active stack checks.
   const stackCheck = (tsContext && cmdAnalysis?.tsTypecheckSegments.length > 0) ||
     isPendingEsmRerun ||
-    (elixirContext && shellResult && isMixCheck(command, cwd));
+    (shellResult && (powerShellMix?.command === command || (elixirContext && isMixCheck(command, cwd))));
 
   const needsGit =
     stackCheck ||
@@ -543,11 +552,11 @@ export function captureObservationsForEvent({
     }
   }
 
-  if (tsContext || elixirContext) {
+  if (tsContext || elixirContext || powerShellMix) {
     captureStackObservations({
       cwd, eventType, finishStatus, tool, command: (stackCheck || isEsmError) ? command : null,
       isError, exitCode, cancelled, timedOut, outputExcerpt, outputText,
-      tsContext, elixirContext, elixirStartDigest, gitTimeoutMs, gitObs, cmdAnalysis: tsContext ? cmdAnalysis : null, isPendingEsmRerun,
+      tsContext, elixirContext, elixirStartDigest, powerShellMix, gitTimeoutMs, gitObs, cmdAnalysis: tsContext ? cmdAnalysis : null, isPendingEsmRerun,
       captureTestRun: stackCheck,
       facts, missing, testRuns,
     });

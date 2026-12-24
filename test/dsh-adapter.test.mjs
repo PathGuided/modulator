@@ -953,11 +953,11 @@ describe('DeepSeek Harness (dsh) v2 Adapter & Cordis Plugin (offline)', () => {
     const agent = cordis.makeAgent('pwsh-stack-checks');
     await cordis.preStep(agent);
     let call = 0;
-    const pwsh = (command, change) => cordis.invokeTool({
+    const pwsh = (command, change, text = '', exitCode = 0) => cordis.invokeTool({
       agent, callId: `pwsh-${++call}`, name: 'pwsh', args: { command },
       execute: async () => {
         change?.();
-        return { content: [], isError: false, value: { kind: 'exited', exitCode: 0 } };
+        return { content: [{ type: 'text', text }], isError: false, value: { kind: 'exited', exitCode } };
       },
     });
     const ts = 'ts-typecheck-before-finish';
@@ -982,8 +982,42 @@ describe('DeepSeek Harness (dsh) v2 Adapter & Cordis Plugin (offline)', () => {
     assert.equal(handle.getEmittedEvents().at(-1).observations.facts.command_unreadable, true);
     await pwsh(String.raw`.\node_modules\.bin\tsc --noEmit src\app.ts`);
     assert.deepEqual(open(), [elixir]);
+    // PowerShell runs `mix` as `mix.ps1`, which exits with 0 when Mix fails.
     await pwsh(String.raw`mix test test\app_test.exs`);
+    assert.deepEqual(open(), [elixir]);
+    await pwsh('mix test', null, '2 tests, 1 failure');
+    assert.equal(handle.getEmittedEvents().at(-1).exit_code, 1);
+    assert.deepEqual(open(), [elixir]);
+    await pwsh(String.raw`mix.bat test test\app_test.exs`);
     assert.deepEqual(open(), []);
+    // Only the final compile owns the exit code. The failed tests used an older build.
+    await pwsh('mix.bat test --no-compile; mix.bat compile', null, '2 tests, 1 failure');
+    assert.deepEqual(open(), []);
+    await pwsh('mix.bat test --no-compile; mix.bat compile', null, '', 1);
+    assert.deepEqual(open(), [elixir]);
+    await pwsh('mix.bat compile');
+    // With && and status zero, the first batch command succeeded.
+    const chain = 'mix.bat test --no-compile && mix test';
+    await pwsh(chain, null, '2 tests, 1 failure', null);
+    assert.deepEqual(open(), []);
+    await pwsh(chain, null, '2 tests, 0 failures\n2 tests, 1 failure');
+    assert.deepEqual(open(), [elixir]);
+    await pwsh('mix.bat compile');
+    await pwsh('mix.bat test', null, '', null);
+    assert.deepEqual(open(), []);
+    await pwsh('mix.bat test', null, '2 tests, 1 failure', null);
+    assert.deepEqual(open(), [elixir]);
+    await pwsh('mix.bat compile');
+    assert.deepEqual(open(), []);
+    await pwsh('mix.ps1 test; Write-Host "Done!"', null, '2 tests, 1 failure');
+    assert.deepEqual(open(), [elixir]);
+    await pwsh('mix.bat compile');
+    await pwsh('env.exe MIX_ENV="mix.bat" mix test | tail', null, '2 tests, 1 failure');
+    assert.deepEqual(open(), [elixir]);
+    await pwsh('mix.bat compile');
+    assert.deepEqual(open(), []);
+    await pwsh('mix.bat compile && mix.bat test | Select-Object -Last 10', null, '2 tests, 1 failure');
+    assert.deepEqual(open(), [elixir]);
   });
 
   // node --test --test-name-pattern='dsh credits a diff' test/dsh-adapter.test.mjs

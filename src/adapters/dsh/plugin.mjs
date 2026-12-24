@@ -43,6 +43,7 @@ import {
   isPathOutsideCheckout,
   normalizeDshToolName,
   readDshCommand,
+  readDshResult,
   sha256Prefixed,
 } from './observations.mjs';
 
@@ -560,7 +561,7 @@ export function attachDshModulator(ctx, options = {}) {
         ? exec.arguments
         : {};
     const pathVal = extractPathFromInput(inputObj, st.cwd);
-    const { command: commandVal, readable } = readDshCommand(exec.name, inputObj);
+    const { command: commandVal, readable, powerShell } = readDshCommand(exec.name, inputObj);
     const callIdx = st.turnCallIndex++;
     const turnCount = Math.max(1, callIdx + 1);
 
@@ -607,7 +608,7 @@ export function attachDshModulator(ctx, options = {}) {
       path: pathVal,
       command: commandVal,
       readable,
-      startDigests: st.stackSession.beforeCall(st.cwd, toolName, readable),
+      startDigests: st.stackSession.beforeCall(st.cwd, toolName, readable, powerShell),
       callIndex: callIdx,
       turnCallCount: turnCount,
       blocked: effectiveMode === 'active' && Boolean(deliveryCtx.block?.block),
@@ -761,6 +762,7 @@ export function attachDshModulator(ctx, options = {}) {
       const isError = Boolean(result?.isError);
       const errorCode = extractDshErrorCode(result);
       const exitCode = extractDshExitCode(result);
+      const checked = readDshResult(exec.name, readable, exitCode, rawText, isError);
       const outputSummary = captureOutputSummary(rawText);
       const annotatedExcerpt = annotateDshErrorExcerpt(outputSummary.output_excerpt, {
         tool: toolName,
@@ -771,14 +773,14 @@ export function attachDshModulator(ctx, options = {}) {
       const observations = captureObservationsForEvent({
         cwd: st.cwd,
         eventType: 'tool_result',
-        ...st.stackSession.contexts(tracked?.startDigests),
+        ...st.stackSession.contexts(tracked?.startDigests, exitCode, checked.exitCode),
         role: st.role,
         tool: toolName,
         path: pathVal ?? null,
-        command: readable,
-        commandUnreadable: Boolean(commandVal) && !readable,
+        command: checked.command,
+        commandUnreadable: Boolean(commandVal) && !checked.command,
         isError,
-        exitCode,
+        exitCode: checked.exitCode,
         errorCode,
         outputExcerpt: annotatedExcerpt,
         outputText: rawText,
@@ -805,7 +807,7 @@ export function attachDshModulator(ctx, options = {}) {
         call_index: tracked?.callIndex ?? 0,
         turn_call_count: tracked?.turnCallCount ?? 1,
         is_error: isError,
-        exit_code: exitCode,
+        exit_code: checked.exitCode,
         output_excerpt: annotatedExcerpt,
         output_bytes: outputSummary.output_bytes,
         output_lines: outputSummary.output_lines,

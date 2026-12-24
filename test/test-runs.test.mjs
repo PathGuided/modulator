@@ -13,7 +13,7 @@ import { createEngine } from '../src/core/index.mjs';
 import { createDefaultRegistry } from '../src/detectors/index.mjs';
 import { loadBundledPacks } from '../src/packs/index.mjs';
 import { loadHostPi } from '../src/adapters/pi/host-pi.mjs';
-import { exitCodeProves, powerShellToPosix } from '../src/shell-command.mjs';
+import { exitCodeProves, powerShellToPosix, readPowerShellResult } from '../src/shell-command.mjs';
 
 const { analyzeVerificationCommand, extractTestRunObservation } = pi;
 const PASSED = '✔ a (1ms)\nℹ pass 1\nℹ fail 0\nℹ cancelled 0';
@@ -334,12 +334,68 @@ test('green-checkpoint refuses to finish until a regressed test passes', async (
   assert.equal((await refusedBy()).includes('green-checkpoint'), false);
 });
 
-function controllerFor(cwd) {
+// node --test --test-name-pattern='green-checkpoint ignores' test/test-runs.test.mjs
+test('green-checkpoint ignores a late Mix result spanning an edit during npm recovery', async t => {
+  const cwd = repo(t, { test: 'node --test' });
+  writeFileSync(join(cwd, 'app.ex'), 'defmodule A do end');
+  const { engine, controller } = controllerFor(cwd, { stacks: ['elixir'], observeElixir: true });
+  await controller.onSessionStart({ role: 'build', mode: 'active' });
+  const old = { toolName: 'powershell', toolCallId: 'old', input: { command: 'mix.bat compile' } };
+  await controller.onToolCall(old);
+  writeFileSync(join(cwd, 'app.ex'), 'defmodule B do end');
+  const npm = exitCode => controller.onToolResult({
+    toolName: 'bash', input: { command: 'npm test' }, exitCode, isError: exitCode > 0, content: [],
+  });
+  const open = () => engine.getOpenObligations(controller.getEmittedEvents()[0].session_id)
+    .some(({ rule_id }) => rule_id === 'green-checkpoint');
+  await npm(0);
+  await npm(1);
+  await npm(1);
+  assert.equal(open(), true);
+  await controller.onToolResult({ ...old, exitCode: 0, isError: false, content: [] });
+  assert.equal(open(), true);
+  await npm(0);
+  assert.equal(open(), false);
+});
+
+// node --test --test-name-pattern='PowerShell Mix regression' test/test-runs.test.mjs
+for (const elixir of [true, false]) {
+  test(`PowerShell Mix regression clears on a verified batch rerun (Elixir pack: ${elixir})`, async t => {
+    const cwd = repo(t, {});
+    const { engine, controller } = controllerFor(cwd, { stacks: elixir ? ['elixir'] : [], observeElixir: elixir });
+    await controller.onSessionStart({ role: 'build', mode: 'active' });
+    let id = 0;
+    const run = async (command, text = '') => {
+      const event = { toolName: 'powershell', toolCallId: `mix-${++id}`, input: { command } };
+      await controller.onToolCall(event);
+      if (command === 'edit') writeFileSync(join(cwd, 'app.ex'), 'defmodule App do end');
+      await controller.onToolResult({ ...event, exitCode: 0, isError: false, content: [{ type: 'text', text }] });
+    };
+    const open = () => engine.getOpenObligations(controller.getEmittedEvents()[0].session_id)
+      .some(({ rule_id }) => rule_id === 'green-checkpoint');
+    await run('edit');
+    const batch = elixir ? 'mix.bat test' : 'mix.bat test --no-compile';
+    await run(batch);
+    for (let i = 0; i < 2; i++) {
+      await run('echo "2 tests, 1 failure"; ' + batch, '2 tests, 1 failure\n2 tests, 0 failures');
+      assert.equal(controller.getEmittedEvents().at(-1).observations.test_runs[0].passed, true);
+    }
+    assert.equal(open(), false);
+    const command = elixir ? 'mix test' : 'echo y | mix.ps1 test --no-compile; Write-Host "--- done ---"';
+    await run(command, '2 tests, 1 failure');
+    await run(command, '2 tests, 1 failure');
+    assert.equal(open(), true);
+    await run(batch, 'FAIL webhook delivery, retrying\n2 tests, 0 failures');
+    assert.equal(open(), false);
+  });
+}
+
+function controllerFor(cwd, { stacks, observeElixir } = {}) {
   const registry = createDefaultRegistry();
-  const packs = loadBundledPacks({ registry }).packs.map(({ pack }) => pack);
+  const packs = loadBundledPacks({ registry, stacks }).packs.map(({ pack }) => pack);
   const adapter = createPiAdapter({ cwd, registry, reviewRunner: async () => ({ verdict: 'pass', findings: [] }) });
   const engine = createEngine({ packs, registry, capabilities: adapter.getCapabilities(), mode: 'active' });
-  return { engine, controller: createPiHookController({ adapter, engine, role: 'build' }) };
+  return { engine, controller: createPiHookController({ adapter, engine, role: 'build', observeElixir }) };
 }
 
 // node --test --test-name-pattern='time limit by kind' test/test-runs.test.mjs
@@ -903,6 +959,45 @@ test('a PowerShell command counts as a passing check only when its result is cer
   }
 });
 
+// node --test --test-name-pattern='hides a failure' test/test-runs.test.mjs
+test('exit code 0 of plain mix in PowerShell hides a failure', () => {
+  const read = (command, exitCode = 0, output = '') => readPowerShellResult(powerShellToPosix(command), exitCode, output);
+  for (const command of [
+    'mix test', 'MIX test', String.raw`C:\elixir\bin\mix test`, 'env.exe MIX_ENV=test mix test',
+    'cd app; mix test', 'mix test mix.bat', 'mix.bat compile && mix test | Select-Object -Last 10',
+    'echo y | mix test', 'mix test | tail', 'mix test; echo done', 'mix.ps1 test', 'mix test 2>&1',
+    'mix test; echo "done"', 'mix test; Write-Host done', 'mix.ps1 test; Write-Host "--- done ---"',
+    'mix.bat test | Select-Object -Last 10', 'mix.bat test; echo done',
+    'mix.ps1 test "test/app_test.exs";', 'env.exe MIX_ENV="mix.bat" mix test',
+  ]) {
+    assert.equal(read(command).command, null, command);
+    assert.deepEqual(read(command, 1), { command: powerShellToPosix(command), exitCode: 1 }, command);
+    assert.equal(read(command, 0, '\x1b[31m2 tests, 1 failure\x1b[0m\r\n').exitCode, 1, command);
+  }
+  for (const command of [
+    'mix.bat test', String.raw`C:\elixir\bin\MIX.BAT test`, 'env.exe MIX_ENV=test mix.bat test',
+    'npm test', 'npm run mix', 'mix format; npm test', 'echo y | mix.bat test', 'env.exe NAME="mix" mix.bat test',
+    'mix.bat test && echo done',
+  ]) assert.deepEqual(read(command), { command: powerShellToPosix(command), exitCode: 0 }, command);
+  assert.equal(read('mix test', 0, 'FAILED to connect, retrying\n2 tests, 0 failures').command, null);
+  assert.equal(read('mix test', 0, '1 doctest, 3 tests, 1 failure, 1 skipped\n2 tests, 0 failures').exitCode, 1);
+  // Only totals attributable to a Mix check can establish a failure.
+  for (const command of [
+    'mix ecto.migrate', 'mix run -e \'IO.puts("2 tests, 1 failure")\'',
+    'echo "2 tests, 1 failure"; mix compile', 'mix format && npm test',
+    'mix test; Write-Host "2 tests," "1 failure"', 'mix test; Write-Output done "2 tests, 1 failure"',
+    "mix compile; Write-Output 'done','2 tests, 1 failure'",
+    'mix run -e \'IO.puts("2 tests, 1 failure")\'; mix compile',
+  ]) {
+    assert.equal(read(command).command, null);
+    assert.deepEqual(read(command, 0, '2 tests, 1 failure'), { command: null, exitCode: 0 });
+    assert.deepEqual(read(command, 1), { command, exitCode: 1 });
+  }
+  assert.deepEqual(read('mix.ps1 test', null, '2 tests, 1 failure'), { command: 'mix.ps1 test', exitCode: 1 });
+  assert.deepEqual(read('mix.ps1 test', null), { command: null, exitCode: null });
+  assert.deepEqual(readPowerShellResult('mix.ps1 test', null, '', true), { command: 'mix.ps1 test', exitCode: null });
+});
+
 // node --test --test-name-pattern='shell rules apply' test/test-runs.test.mjs
 test('shell rules apply to commands run through the powershell tool', async (t) => {
   const { engine, controller, run } = await powerShellFor(t);
@@ -912,6 +1007,8 @@ test('shell rules apply to commands run through the powershell tool', async (t) 
   assert.equal(await timeoutFor('npm run build'), 1800);
   assert.equal(await timeoutFor('npm.cmd run build'), 1800);
   assert.equal(await timeoutFor('npm.cmd test'), 600);
+  assert.equal(await timeoutFor('mix test'), 600);
+  assert.equal(await timeoutFor('mix ecto.migrate'), undefined);
   assert.equal(await timeoutFor('npm.cmd run deploy'), undefined);
   assert.equal(await timeoutFor('npm.cmd run slow'), undefined);
   for (const command of [
