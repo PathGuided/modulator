@@ -980,7 +980,7 @@ function isWrappedTestRunner(segments) {
     segments[0].tokens.some((t) => t === '--test' || DIRECT_TEST_RUNNERS.has(basename(t)));
 }
 
-function classifyDirectCommandTokens(tokens, segCwd, repoRoot, rawText, depth = 0, inspectScript) {
+function classifyDirectCommandTokens(tokens, segCwd, repoRoot, rawText, depth = 0, timing) {
   let idx = 0;
   while (idx < tokens.length && RE_ENV_ASSIGN.test(tokens[idx])) idx += 1;
   const rest = tokens.slice(idx);
@@ -1101,24 +1101,24 @@ function classifyDirectCommandTokens(tokens, segCwd, repoRoot, rawText, depth = 
     const cleanExtra = extraArgs.filter((a) => a !== '--');
     const extraHasNonCheckFlag = cleanExtra.some((a) => RE_TS_NON_CHECK_FLAG.test(a));
 
+    // An unresolved script chain may still run a migration or set a longer limit.
+    if (timing && depth >= MAX_SCRIPT_RESOLVE_DEPTH) timing.exempt = true;
+
     // Inspect package.json scripts when inside a checkout to verify real compiler invocation.
     if (repoRoot && effectiveSegCwd && depth < MAX_SCRIPT_RESOLVE_DEPTH) {
       const pkg = readNearestPackageJson(repoRoot, effectiveSegCwd);
       const scriptBody = pkg?.parsed?.scripts?.[scriptName];
       if (typeof scriptBody === 'string' && scriptBody.trim()) {
-        if (inspectScript) {
-          const scripts = pkg.parsed.scripts;
-          inspectScript(scripts[`pre${scriptName}`]);
-          inspectScript(scriptBody);
-          inspectScript(scripts[`post${scriptName}`]);
-        }
         const pkgDir = dirname(pkg.absPath);
-        const subAnalysis = analyzeVerificationCommand(scriptBody, {
-          cwd: pkgDir,
-          repoRoot,
-          depth: depth + 1,
-          inspectScript,
-        });
+        const nested = { cwd: pkgDir, repoRoot, depth: depth + 1, timing };
+        // Hooks run under the same timer, but their results cannot certify the main script.
+        if (timing) {
+          for (const prefix of ['pre', 'post']) {
+            const hook = pkg.parsed.scripts[prefix + scriptName];
+            if (typeof hook === 'string' && hook.trim()) analyzeVerificationCommand(hook, nested);
+          }
+        }
+        const subAnalysis = analyzeVerificationCommand(scriptBody, nested);
         // npm reports nothing when a command after the tests fails, so the runner's
         // totals describe the script only when the runner is the last thing it runs.
         const fallbackSegments = subAnalysis ? null : parseShellCommand(scriptBody)?.segments;
@@ -1190,8 +1190,12 @@ function classifyDirectCommandTokens(tokens, segCwd, repoRoot, rawText, depth = 
  * `timeLimited` is true when `timeout` already bounds every check in the command.
  */
 export function analyzeVerificationCommand(command, options = {}) {
+  const { timing } = options;
   const chain = parseShellCommand(command);
-  if (!chain) return null;
+  if (!chain) {
+    if (timing && RE_MIGRATION.test(command)) timing.exempt = true;
+    return null;
+  }
 
   const cwd = typeof options.cwd === 'string' && options.cwd ? options.cwd : null;
   const repoRoot = options.repoRoot
@@ -1209,9 +1213,18 @@ export function analyzeVerificationCommand(command, options = {}) {
 
   for (const seg of chain.segments) {
     const info = {
-      ...classifyDirectCommandTokens(seg.tokens, segCwd, repoRoot, seg.raw, depth, options.inspectScript),
+      ...classifyDirectCommandTokens(seg.tokens, segCwd, repoRoot, seg.raw, depth, timing),
       seg,
     };
+    if (timing) {
+      // Test arguments can name files or selectors such as `pytest -k rollback`.
+      // For other segments include subcommands such as `prisma migrate deploy`.
+      const executable = seg.tokens.find((token) => !RE_ENV_ASSIGN.test(token));
+      const subject = info.scriptName ?? (info.kind === 'test_run' ? basename(executable) : seg.raw);
+      timing.exempt ||= RE_MIGRATION.test(subject) ||
+        seg.filters.some((filter) => filter?.some((token) => RE_MIGRATION.test(token))) ||
+        (depth > 0 && seg.timeLimited);
+    }
     // A package manager inherits its script's exit code, including a pipeline's final filter.
     if (info.scriptMasked) seg.masked = true;
     if (info.kind === 'cd') {
@@ -1292,17 +1305,9 @@ export function isVerificationCommand(command, cwd = null) {
 // The tool's own limit covers the whole command, so a limit on any check in it
 // is the model's choice and stands.
 function isUnlimitedTestRun(command, cwd) {
-  // A migration can be in a non-test segment or an npm lifecycle script.
-  if (RE_MIGRATION.test(command)) return false;
-  let exempt = false;
-  const analysis = analyzeVerificationCommand(command, {
-    cwd,
-    inspectScript(body) {
-      if (exempt || typeof body !== 'string') return;
-      exempt = RE_MIGRATION.test(body) || Boolean(parseShellCommand(body)?.segments.some((seg) => seg.timeLimited));
-    },
-  });
-  return Boolean(analysis?.isTestRun) && !analysis.canTimeOut && !exempt;
+  const timing = { exempt: false };
+  const analysis = analyzeVerificationCommand(command, { cwd, timing });
+  return Boolean(analysis?.isTestRun) && !analysis.canTimeOut && !timing.exempt;
 }
 
 function matchTsconfigPattern(baseDirRel, pattern, fileRel) {

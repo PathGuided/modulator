@@ -351,6 +351,8 @@ test('limits only test commands that have no time limit', async (t) => {
     [{ command: 'npx prisma migrate deploy && npm test' }, undefined],
     [{ command: 'mix ecto.migrate && mix test' }, undefined],
     [{ command: 'npm test && npm run rollback' }, undefined],
+    [{ command: 'node --test test/rollback.test.mjs' }, 600],
+    [{ command: 'pytest -k rollback' }, 600],
   ]) {
     const event = { toolName: 'bash', toolCallId: 'call', input: { ...input } };
     await controller.onToolCall(event);
@@ -363,11 +365,13 @@ test('respects package script limits and migrations before timing the whole comm
   const cwd = repo(t, {
     test: 'npm run suite', suite: 'timeout 1200 node --test',
     check: 'npm run migrate && node --test',
-    prelint: 'npx prisma migrate deploy', lint: 'eslint .',
+    prelint: 'npm run setup-db', 'setup-db': 'npx prisma migrate deploy', lint: 'eslint .',
+    'test:db': 'node --test', 'posttest:db': 'npm run teardown', teardown: 'mix ecto.rollback',
     typecheck: 'tsc --noEmit',
   });
   for (const [command, expected] of [
-    ['npm test', false], ['npm run check', false], ['npm run lint', false], ['npm run typecheck', true],
+    ['npm test', false], ['npm run check', false], ['npm run lint', false],
+    ['npm run test:db', false], ['npm run typecheck', true],
   ]) {
     const { facts } = pi.captureObservationsForEvent({ cwd, tool: 'bash', eventType: 'tool_call', command });
     assert.equal(facts.unlimited_test_run, expected, command);
