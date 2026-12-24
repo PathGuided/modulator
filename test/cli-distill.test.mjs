@@ -1074,6 +1074,7 @@ test('new CLI commands reject invalid flags, missing required arguments, and inp
     ['distill'],
     ['distill', 'unknown'],
     ['distill', 'mine'],
+    ['distill', 'habits'],
     ['distill', 'draft'],
     ['distill', 'trial'],
     ['distill', 'trial', '--rule', samplePath],
@@ -1094,10 +1095,14 @@ test('new CLI commands reject invalid flags, missing required arguments, and inp
     1,
   );
 
+  const quiet = { stdout() {}, stderr() {} };
+  assert.equal(await runCli(['distill', 'habits', samplePath, '--min-turns', '0'], quiet), 1);
+  assert.equal(await runCli(['distill', 'habits', samplePath, '--out', samplePath], quiet), 1);
+
   // --help lists all new commands
   let helpOut = '';
   assert.equal(await runCli(['--help'], { stdout: (s) => { helpOut += s; }, stderr() {} }), 0);
-  for (const needle of ['detectors', 'transforms', 'facts', 'rule <init|validate|digest>', 'distill <mine|draft|trial|decide>']) {
+  for (const needle of ['detectors', 'transforms', 'facts', 'rule <init|validate|digest>', 'distill <mine|habits|draft|trial|decide>']) {
     assert.ok(helpOut.includes(needle), `expected --help to document "${needle}"`);
   }
 });

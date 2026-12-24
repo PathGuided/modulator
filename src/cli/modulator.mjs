@@ -5,7 +5,7 @@
 //   transforms — List all built-in transforms with targets and params schema.
 //   facts      — List all built-in `{fact}` template placeholders and descriptions.
 //   rule       — Scaffold, validate, and digest `.modulator/` rule packs (init|validate|digest).
-//   distill    — Local distillation workflow (mine|draft|trial|decide).
+//   distill    — Local distillation workflow (mine|habits|draft|trial|decide).
 //   explain    — Show active, overridden, disabled, and rejected rules with origins.
 //   trust      — Manage `.modulator/` repository pack SHA-256 approvals (approve|revoke|list|check).
 //   replay     — Replay an event trace, Pi JSONL transcript, or PG17 report through the v2 engine.
@@ -42,8 +42,10 @@ import { createDefaultRegistry } from '../detectors/index.mjs';
 import {
   SILENT_TRIAL_VERDICTS,
   buildReviewDossier,
+  compareHabits,
   decideRuleLifecycle,
   draftRule,
+  importSession,
   lintRuleGeneralizability,
   mineTranscriptFiles,
   renderReviewDossierMarkdown,
@@ -118,16 +120,19 @@ Commands:
         --write                Atomically stamp computed SHA-256 digest into pack JSON
         --json                 Emit structured JSON output
 
-  distill <mine|draft|trial|decide> [options]
+  distill <mine|habits|draft|trial|decide> [options]
       Local rule distillation workflow: mine recurring failures, draft a team rule + dossier,
       run a Stage 1 zero-interference silent trial, and compute a keep/revise/drop decision.
       Subcommands:
         mine <transcripts...>  Cluster recurring failures and misses with bounded evidence turns
+        habits <sessions...>   Compare working habits across models (counts only) from sessions
+                               saved by Claude Code, Codex, Antigravity or Pi
         draft <transcripts...> Mine and draft a schema-valid team rule pack + Markdown dossier
         trial                  Run Stage 1 zero-interference silent trial against recorded events
         decide                 Compute structured keep / revise / drop / not_enough_runs verdict
       Options:
         --min-occurrences <n>  Minimum occurrences per mined cluster (default: 2)
+        --min-turns <n>        Leave out sessions with fewer model responses (distill habits, default: 8)
         --cluster <index|key>  Target cluster index (0-based), cluster_id, error_signature, or detector
         --pack-id <id>         Override drafted team pack ID slug
         --repo <path>          Repository path for pack context / active pack discovery
@@ -144,7 +149,7 @@ Commands:
         --silent <json>        Silent trial JSON report for distill decide (required)
         --screen <json>        Optional Stage 2 checkpoint screen JSON report for distill decide
         --paired <json>        Stage 3 paired full-run JSON report (requires --screen)
-        --out <path>           Write JSON report to local file (distill mine / distill trial)
+        --out <path>           Write JSON report to local file (distill mine / habits / trial)
         --stack <a,b>          Comma-separated stack packs for distill trial (repeatable)
         --pack <path>          Explicit extra rule pack JSON path for distill trial (repeatable)
         --no-universal         Exclude bundled universal pack during distill trial
@@ -297,6 +302,7 @@ const commands = {
   'rule validate': [3, 'adapter'],
   'rule digest': [3, 'write'],
   'distill mine': [Infinity, 'min-occurrences', 'out'],
+  'distill habits': [Infinity, 'min-turns', 'out'],
   'distill draft': [Infinity, 'cluster', 'pack-id', 'pack-out', 'dossier-out', 'model-runner', 'min-occurrences'],
   'distill trial': [2, 'rule', 'rule-id', 'events', 'labels', 'out', 'records-out', 'events-out', 'run', ...packFlags],
   'distill decide': [2, 'silent', 'screen', 'paired'],
@@ -1813,6 +1819,59 @@ function cmdDistillMine(transcriptArgs, flags, io) {
   return 0;
 }
 
+const HABIT_ROWS = [
+  ['sessions', 'Sessions', 'count'],
+  ['median_turns', 'Responses per session (median)', 'count'],
+  ['actions_per_turn', 'Operations per response', 'number'],
+  ['bundled_turns', 'Responses with 2+ operations', 'percent'],
+  ['serial_lookup_turns', 'Look-up right after a look-up', 'percent'],
+  ['lookups_before_first_edit', 'Look-ups before first edit (median)', 'count'],
+  ['edits_by_script', 'Edits made by script', 'percent'],
+  ['checks_per_edit', 'Checks per edit', 'number'],
+  ['check_after_last_edit', 'Ran a check after last edit', 'percent'],
+  ['diff_after_last_edit', 'Read own diff after last edit', 'percent'],
+  ['blind_retries_per_100_turns', 'Same failed command again, per 100', 'number'],
+];
+
+function cmdDistillHabits(sessionArgs, flags, io) {
+  if (sessionArgs.length === 0) {
+    io.stderr('Usage: modulator distill habits <sessions...> [--min-turns <n>] [--out <path>] [--json]\n');
+    return 2;
+  }
+  const minTurns = flags['min-turns'] !== undefined ? parsePositiveIntFlag(flags['min-turns'], '--min-turns') : 8;
+  const filePaths = sessionArgs.map((p) => {
+    const abs = resolve(p);
+    if (!existsSync(abs)) throw new Error(`Session file not found: ${abs}`);
+    return abs;
+  });
+  const { out: outPath } = checkDistillOutputs(flags, ['out'], filePaths);
+
+  const imported = filePaths.map(importSession);
+  const unrecognized = filePaths.filter((_, i) => !imported[i]);
+  const groups = compareHabits(imported, { minTurns });
+  const compared = groups.reduce((n, g) => n + g.sessions, 0);
+  const result = {
+    min_turns: minTurns, files: filePaths.length, compared,
+    unrecognized: unrecognized.length, left_out: filePaths.length - unrecognized.length - compared, groups,
+  };
+  if (outPath) writePrivateFile(outPath, `${JSON.stringify(result, null, 2)}\n`);
+  if (flags.json) {
+    io.stdout(`${JSON.stringify({ ok: true, ...result, ...(outPath ? { out: outPath } : {}) }, null, 2)}\n`);
+    return 0;
+  }
+
+  io.stdout(`Compared ${compared} of ${filePaths.length} session(s). Left out ${result.left_out} that changed no files or had fewer than ${minTurns} responses, and ${unrecognized.length} in an unrecognized format.\n`);
+  for (const path of unrecognized.slice(0, 5)) io.stderr(`Unrecognized format: ${path}\n`);
+  const show = (value, format) => value === null ? '-'
+    : format === 'percent' ? `${Math.round(value * 100)}%` : format === 'number' ? value.toFixed(1) : String(value);
+  for (const group of groups) {
+    io.stdout(`\n${group.group}\n`);
+    for (const [key, label, format] of HABIT_ROWS) io.stdout(`  ${label.padEnd(38)}${show(group[key], format).padStart(8)}\n`);
+  }
+  if (outPath) io.stdout(`\nWrote habits JSON to ${outPath}\n`);
+  return 0;
+}
+
 function selectMinedCluster(clusters, selector) {
   if (selector === undefined || selector === null) {
     return { index: 0, cluster: clusters[0] };
@@ -2285,11 +2344,12 @@ function cmdDistillDecide(flags, io) {
 
 async function cmdDistill(positionals, flags, seenFlags, io) {
   const sub = positionals[0];
-  if (!sub || !['mine', 'draft', 'trial', 'decide'].includes(sub)) {
-    io.stderr('Usage: modulator distill <mine|draft|trial|decide> [options]\n');
+  if (!sub || !['mine', 'habits', 'draft', 'trial', 'decide'].includes(sub)) {
+    io.stderr('Usage: modulator distill <mine|habits|draft|trial|decide> [options]\n');
     return 2;
   }
   if (sub === 'mine') return cmdDistillMine(positionals.slice(1), flags, io);
+  if (sub === 'habits') return cmdDistillHabits(positionals.slice(1), flags, io);
   if (sub === 'draft') return cmdDistillDraft(positionals.slice(1), flags, seenFlags, io);
   if (sub === 'trial') return cmdDistillTrial(flags, seenFlags, io);
   return cmdDistillDecide(flags, io);

@@ -120,7 +120,7 @@ export function parseShellCommand(rawCommand, cwd, forwardedArgs) {
  * `&`, `|`, a newline or null. `nested` is true when the command contains a
  * substitution, a subshell, a comment or an unusual redirection. Returns null when it cannot be split.
  */
-function splitShellCommand(command, onSubstitution) {
+export function splitShellCommand(command, onSubstitution) {
   const commands = [];
   const open = []; // Unclosed `"`, `(` and backticks.
   const substitutionDepths = [];
