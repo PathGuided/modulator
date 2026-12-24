@@ -1654,8 +1654,8 @@ const RE_ROOT_SEARCH = new RegExp(
 // Commands that finish quickly or only read what a search prints.
 const RE_QUICK_COMMAND = new RegExp(
   String.raw`^\s*(?:(?:if|then|elif|else|while|until|do|!|time|env|exec|sudo|\w+=\S*|xargs(?:\s+-[\w{}]+(?:\s+(?:\{\}|\d+))?)*)(?:\s+|$))*(?:["\s]*$|` +
-  String.raw`(?:/\S*/)?(?:find|cd|pwd|echo|printf|ls|cat|head|tail|grep|egrep|rg|sort|uniq|wc|cut|tr|sed|awk|which|type|command|test|\[\[?|true|for|read|done|fi|export|set|stat|file|dirname|basename|realpath|readlink)(?=\s|$)|` +
-  String.raw`\S+\s+(?:--version|-[vV])\s*$|npm\s+(?:bin|config|ls|list|prefix|root)(?=\s|$))`);
+  String.raw`(?:/\S*/)?(?:find|cd|pwd|echo|printf|ls|cat|head|tail|grep|egrep|rg|sort|uniq|wc|cut|tr|sed|awk|which|type|test|\[\[?|true|for|read|done|fi|export|set|stat|file|dirname|basename|realpath|readlink)(?=\s|$)|` +
+  String.raw`command\s+-[vV]\s+|(?:node|npm|pnpm|yarn|tsc|vue-tsc)\s+(?:--version|-v)\s*$|npm\s+(?:bin|config\s+get|ls|list|prefix|root)(?=\s|$))`);
 
 // Heredoc bodies, quoted text and comments can contain anything, so leave only shell syntax.
 function shellSyntax(command, keepSubstitutions = false) {
@@ -1696,9 +1696,12 @@ function simplifyForTiming(command) {
  */
 function isRootSearch(command) {
   const shell = shellSyntax(command.replace(/(?<=[ \t])(["'])(\/+)\1(?=[\s;&|)]|$)/g, '$2'), true);
-  return RE_ROOT_SEARCH.test(shell) && !RE_BACKGROUND_JOB.test(shell) &&
-    shell.replace(/(?:&|\d)?>>?(?:&\d|[ \t]*[^\s;&|()]*)/g, '')
-      .split(/[\n;&|()]/).every(part => RE_QUICK_COMMAND.test(part));
+  if (!RE_ROOT_SEARCH.test(shell) || RE_BACKGROUND_JOB.test(shell) || shell.includes('`')) return false;
+  // find actions can start arbitrary programs. Check the original spelling because
+  // shellSyntax masks quoted arguments such as '-execdir'.
+  if (/(?:^|\s)["']?-(?:exec|ok)(?:dir)?\b/.test(command)) return false;
+  return shell.replace(/(?:&|\d)?>>?(?:&\d|[ \t]*[^\s;&|()]*)/g, '')
+    .split(/[\n;&|()]/).every(part => RE_QUICK_COMMAND.test(part));
 }
 
 /**
