@@ -30,12 +30,13 @@ const UNIVERSAL_PACK = JSON.parse(
   readFileSync(join(REPO_ROOT, 'packs', 'universal', 'pack.json'), 'utf8'),
 );
 
+const ON_BY_DEFAULT = UNIVERSAL_PACK.rules.filter((rule) => rule.enabled !== false).length;
+
 const OPENCODE_INCOMPATIBLE_UNIVERSAL_RULES = [
   'diff-hygiene',
   'escalate-advisory',
   'fresh-self-review',
   'green-checkpoint',
-  'inspect-diff',
   'offload-large-output',
   'shell-output-compact',
   'trace-test-flaw',
@@ -160,7 +161,7 @@ test('pi-modulator explain --adapter pi|dsh|opencode reports capabilities and UN
 
   const baseArgs = ['--repo', ws.repo, '--state-dir', ws.stateDir];
 
-  // 1. Default adapter (omitted) and explicit --adapter pi both activate all universal rules
+  // 1. Default adapter (omitted) and explicit --adapter pi both activate every universal rule that is on by default
   const defaultExplain = runCliProcess(['explain', ...baseArgs, '--json']);
   assert.equal(defaultExplain.code, 0, defaultExplain.stderr);
   const defaultJson = JSON.parse(defaultExplain.stdout);
@@ -168,13 +169,13 @@ test('pi-modulator explain --adapter pi|dsh|opencode reports capabilities and UN
   assert.equal(defaultJson.adapter.id, 'pi');
   assert.deepEqual(defaultJson.adapter.capabilities, buildPiAdapterCapabilities().capabilities);
   assert.equal(defaultJson.issues.length, 0);
-  assert.equal(defaultJson.explain.summary.active, UNIVERSAL_PACK.rules.length);
+  assert.equal(defaultJson.explain.summary.active, ON_BY_DEFAULT);
 
   const piExplain = runCliProcess(['explain', '--adapter', 'pi', ...baseArgs, '--json']);
   assert.equal(piExplain.code, 0, piExplain.stderr);
   const piJson = JSON.parse(piExplain.stdout);
   assert.deepEqual(piJson.adapter, defaultJson.adapter);
-  assert.equal(piJson.explain.summary.active, UNIVERSAL_PACK.rules.length);
+  assert.equal(piJson.explain.summary.active, ON_BY_DEFAULT);
 
   const piText = runCliProcess(['explain', '--adapter', 'pi', ...baseArgs]);
   assert.equal(piText.code, 0, piText.stderr);
@@ -220,8 +221,8 @@ test('pi-modulator explain --adapter pi|dsh|opencode reports capabilities and UN
   const dshCompatibleJson = JSON.parse(dshCompatibleRes.stdout);
   assert.equal(dshCompatibleJson.ok, true);
   assert.equal(dshCompatibleJson.issues.length, 0);
-  assert.equal(dshCompatibleJson.explain.summary.active, UNIVERSAL_PACK.rules.length - 4);
-  assert.equal(dshCompatibleJson.explain.summary.disabled, 4);
+  assert.equal(dshCompatibleJson.explain.summary.active, ON_BY_DEFAULT - 4);
+  assert.equal(dshCompatibleJson.explain.summary.disabled, 5);
   assert.equal(dshCompatibleJson.explain.summary.rejected, 0);
   assert.ok(
     dshCompatibleJson.explain.grouped.disabled.some((r) => r.rule_id === 'fresh-self-review'),
@@ -231,7 +232,7 @@ test('pi-modulator explain --adapter pi|dsh|opencode reports capabilities and UN
     ['limit-command-time', 'limit-root-search-time', 'limit-test-time'],
   );
 
-  // 4. --adapter opencode rejects all 9 incompatible universal rules when none are disabled
+  // 4. --adapter opencode rejects all 8 incompatible universal rules when none are disabled
   writeRepoConfig(ws.repo, { disabled_rules: [] });
   const ocJsonRes = runCliProcess(['explain', '--adapter', 'opencode', ...baseArgs, '--json']);
   assert.equal(ocJsonRes.code, 1);
@@ -243,7 +244,7 @@ test('pi-modulator explain --adapter pi|dsh|opencode reports capabilities and UN
     opencodeIndexModule.buildOpenCodeAdapterCapabilities().capabilities,
   );
   const ocCapIssues = ocJson.issues.filter((i) => i.code === 'UNSUPPORTED_CAPABILITY');
-  assert.equal(ocCapIssues.length, 9);
+  assert.equal(ocCapIssues.length, 8);
   assert.deepEqual(
     ocCapIssues.map((i) => i.rule_id).sort(),
     OPENCODE_INCOMPATIBLE_UNIVERSAL_RULES,
@@ -254,13 +255,13 @@ test('pi-modulator explain --adapter pi|dsh|opencode reports capabilities and UN
   assert.equal(ocTextRes.code, 1);
   assert.match(ocTextRes.stdout, /Adapter: opencode \(OpenCode Adapter\)/);
   assert.match(ocTextRes.stdout, /Capabilities: supported=\[tell, refuse_call\]/);
-  assert.match(ocTextRes.stdout, /Capability Rejections \(UNSUPPORTED_CAPABILITY, 9\):/);
+  assert.match(ocTextRes.stdout, /Capability Rejections \(UNSUPPORTED_CAPABILITY, 8\):/);
   for (const ruleId of OPENCODE_INCOMPATIBLE_UNIVERSAL_RULES) {
     assert.ok(ocTextRes.stdout.includes(ruleId), `expected plain text explain to mention ${ruleId}`);
   }
 
-  // 5. Disabling the 9 incompatible universal rules lets opencode activate the remaining 10 cleanly
-  // (the adapter turns off the three time-limit rules)
+  // 5. Disabling the 8 incompatible universal rules lets opencode activate the remaining 10 cleanly
+  // (the adapter turns off the three time-limit rules, and `inspect-diff` is off by default)
   writeRepoConfig(ws.repo, { disabled_rules: OPENCODE_INCOMPATIBLE_UNIVERSAL_RULES });
   const ocCompatibleRes = runCliProcess(['explain', '--adapter', 'opencode', ...baseArgs, '--json']);
   assert.equal(ocCompatibleRes.code, 0, ocCompatibleRes.stderr);
@@ -269,11 +270,11 @@ test('pi-modulator explain --adapter pi|dsh|opencode reports capabilities and UN
   assert.equal(ocCompatibleJson.issues.length, 0);
   assert.equal(
     ocCompatibleJson.explain.summary.active,
-    UNIVERSAL_PACK.rules.length - OPENCODE_INCOMPATIBLE_UNIVERSAL_RULES.length - 3,
+    ON_BY_DEFAULT - OPENCODE_INCOMPATIBLE_UNIVERSAL_RULES.length - 3,
   );
   assert.equal(
     ocCompatibleJson.explain.summary.disabled,
-    OPENCODE_INCOMPATIBLE_UNIVERSAL_RULES.length + 3,
+    OPENCODE_INCOMPATIBLE_UNIVERSAL_RULES.length + 4,
   );
   assert.equal(ocCompatibleJson.explain.summary.rejected, 0);
 });
@@ -593,7 +594,8 @@ test('explain reads the variables of its adapter for stacks, disabled rules and 
   const ws = makeTempWorkspace('modulator-cli-explain-env-');
   t.after(ws.cleanup);
   // The harness list keeps every adapter able to activate; the variables add to it.
-  writeRepoConfig(ws.repo, { disabled_rules: OPENCODE_INCOMPATIBLE_UNIVERSAL_RULES });
+  // Lists written while `inspect-diff` was on by default still name it.
+  writeRepoConfig(ws.repo, { disabled_rules: [...OPENCODE_INCOMPATIBLE_UNIVERSAL_RULES, 'inspect-diff'] });
   writeFileSync(join(ws.repo, '.modulator', 'pack.json'), JSON.stringify(makeSignedTeamPack('team-pack', [])));
   const stores = { shared: join(ws.outer, 'shared'), pi: join(ws.outer, 'pi') };
   const approve = runCliProcess(['trust', 'approve', '--repo', ws.repo, '--state-dir', stores.shared]);

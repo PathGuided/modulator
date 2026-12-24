@@ -1195,4 +1195,12 @@ test('trial baseline respects repository disablements and observes only the cand
   assert.equal(result.non_interference.control_record_count, 0);
   assert.equal(result.metrics.opportunities, 1);
   assert.equal(result.non_interference.ok, true);
+
+  // A rule can ship turned off until a trial supports it, so naming it must still measure it.
+  const off = { ...pack, pack_id: 'off-by-default', rules: [{ ...pack.rules[0], enabled: false }] };
+  off.digest = computePackDigest(off);
+  const offPath = join(ws.outer, 'off.json');
+  writeFileSync(offPath, JSON.stringify(off));
+  const measured = await invoke('distill', 'trial', '--rule', offPath, '--events', input, ...store);
+  assert.equal(measured.metrics.opportunities, 1);
 });

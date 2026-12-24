@@ -35,12 +35,53 @@ On Windows, rules treat Pi's `powershell` tool and DeepSeek Harness's `pwsh` too
 Excluded by default on `claude-opus-*`, `claude-sonnet-*`, `claude-fable-*`, `claude-mythos-*`, `gpt-5*`, `gpt-6*`, `gpt-*-latest`, `o3*`, `o4*`, `gemini-2.5-pro*`, `gemini-3*-pro*`, `gemini-pro-latest`, `gemini-*argon*`, `gemini-*carbon*`, and `gemini-*neon*`:
 - `use-edit-tools` (`tool_result`, `build`) — reminds to use native `edit`/`write` instead of shell rewrites.
 - `batch-calls` (`tool_result`, `build`/`review`) — reminds to batch independent calls after a 4-turn single-call streak.
-- `inspect-diff` (`tool_result`, `build`) — reminds to read diffs of 40+ lines after passing tests. A run piped into `tail`, `tee` or `cat` counts as passing only when the test runner's totals are visible; other filters, such as `grep` and `head`, leave a pass unknown. Any `git diff` command that prints patches counts, alone or combined with others, once every changed tracked file has been shown at its current content; `--stat` and `--name-only` do not. Git leaves untracked files out, so a diff read also covers the new files present at that moment. A later edit to any changed file needs another read. Ignoring the reminder does not prevent the self-review.
+- `inspect-diff` (`tool_result`, `build`) — **off by default;** see [Turn on `inspect-diff`](#turn-on-inspect-diff). Reminds to read diffs of 40+ lines after passing tests, and refuses the first finish if the diff is still unread. A run piped into `tail`, `tee` or `cat` counts as passing only when the test runner's totals are visible; other filters, such as `grep` and `head`, leave a pass unknown. Any `git diff` command that prints patches counts, alone or combined with others, once every changed tracked file has been shown at its current content; `--stat` and `--name-only` do not. Git leaves untracked files out, so a diff read also covers the new files present at that moment. A later edit to any changed file needs another read. Ignoring the reminder does not prevent the self-review.
 - `trace-callers` (`tool_result`, `review`) — prompts reviewers to inspect callers and producers outside the diff.
 - `review-live-probe` (`tool_result`, `review`) — prompts reviewers to run a live command or boundary probe. In Pi, it does not run in a session without a shell tool, such as the isolated `fresh-self-review` session.
 - `triage-findings` (`finish`, `review`, `needs-fix`) — asks reviewers to deduplicate large sets of blocking findings.
 - `trace-test-flaw` (`finish`, `review`, `needs-fix`) — requires tracing production code when findings cite only test files.
 - `fresh-self-review` (`finish`, `build`) — launches an isolated same-model `Review` pass when the current changes have not been reviewed. In Pi, this includes commits made since the session started or switched to `build`; committing reviewed changes does not make them due again. If HEAD also moved to other history after those commits, for example by a merge or rebase, their diff would include other work. Pi then reviews only uncommitted changes and tells you that the commits were not reviewed. Resuming a session or reloading its stacks starts this tracking again. In Pi, the reviewer receives the attached spec, the user's messages, and the builder's report marked as not verified. An unresolved `green-checkpoint`, `diff-hygiene` or stack check prevents it. Pi tells you when a due review was skipped and why, unless you turned reviews off. After a `needs-fix` verdict the builder must change the code or reject each remaining blocking finding by quoting a conflicting requirement or citing source code that disproves the finding. Pi shows the user each rejection and marks factual conclusions as unverified. If a finding is neither fixed nor rejected, the build is refused once more and then stops without being accepted. Pi does not review the repair, so any change to the code counts as a fix; committing it unchanged does not.
+
+## Turn on `inspect-diff`
+
+`inspect-diff` is off by default. In a build with automatic review, it makes the builder read its own diff just before `fresh-self-review` gives the same diff to a separate reviewer.
+
+**A build without automatic review therefore has neither check by default.** No rule asks the model to read its diff, and no separate reviewer reads it. This applies when you turn reviews off (`--modulator-no-review`, `MODULATOR_NO_REVIEW=1`, `/modulator review-off` or `disabled_rules`), and in `dsh` and OpenCode, which do not support isolated review. In Pi, the frontier models listed above get neither check by default.
+
+To turn the rule on for a repository, add it to `.modulator/pack.json`. It works in Pi and `dsh`. In OpenCode it stops activation, because OpenCode cannot refuse a finish.
+
+```json
+{
+  "schema_version": "pathguided-modulator-rule-pack/v2",
+  "pack_id": "my-team",
+  "layer": "team",
+  "version": "1.0.0",
+  "owner": "my-team",
+  "rules": [
+    {
+      "id": "inspect-diff",
+      "pack": "team",
+      "when": {
+        "event": "tool_result",
+        "role": "build",
+        "detector": "tests_passed_diff_unread",
+        "params": { "min_lines": 40 }
+      },
+      "do": { "tell": "Tests passed, but your current diff has not been inspected. Review your diff against the task requirements before finishing." },
+      "expect": { "detector": "diff_read" },
+      "if_ignored": {
+        "refuse": "Inspect your current diff against the task requirements before finishing.",
+        "blocks_review": false
+      },
+      "limit": { "per_session": 1 }
+    }
+  ]
+}
+```
+
+This version runs on every model. To keep the frontier exclusions, copy `when.model` from the bundled rule in [`pack.json`](pack.json). Then [stamp, approve and check the pack](#stamp-and-approve-a-pack).
+
+If `disabled_rules` or `MODULATOR_DISABLE_RULES` names `inspect-diff`, remove it there first, because those settings also turn off a team rule. Otherwise you can leave it in the list; it has no effect while the rule is off.
 
 ## Time limits for commands
 
@@ -87,7 +128,13 @@ If your suite needs longer, replace the rule in `.modulator/pack.json`. For `lim
 }
 ```
 
-Then stamp the digest, approve the pack, and check that `explain` lists your pack as the source of the rule:
+Then [stamp and approve the pack](#stamp-and-approve-a-pack).
+
+To turn a limit off, add its ID, for example `"limit-test-time"`, to `disabled_rules` in `.modulator/config.json`, or set `MODULATOR_DISABLE_RULES`.
+
+## Stamp and approve a pack
+
+After each edit to `.modulator/pack.json`, stamp the digest, approve the pack, and check that `explain` lists your pack as the source of the rule:
 
 ```sh
 modulator rule digest .modulator/pack.json --write
@@ -95,5 +142,3 @@ modulator rule validate .modulator/pack.json
 modulator trust approve --pack-id my-team --repo .
 modulator explain --repo .
 ```
-
-To turn a limit off, add its ID, for example `"limit-test-time"`, to `disabled_rules` in `.modulator/config.json`, or set `MODULATOR_DISABLE_RULES`.
