@@ -13,6 +13,7 @@ import {
 } from '../../contracts/index.mjs';
 import { parseStackChoice, pickEnv } from '../env.mjs';
 import { createAdapterRecordStore } from '../records.mjs';
+import { withoutFindingDetails } from '../pi/isolated-review.mjs';
 import { reviewFinishFields } from '../pi/spawn-review.mjs';
 import { createStackSession, finishStackEvidence, stackDigestRoles } from '../stack-session.mjs';
 import { createEngine } from '../../core/index.mjs';
@@ -486,6 +487,7 @@ export function attachDshModulator(ctx, options = {}) {
   }
 
   function recordEvent(event) {
+    if (event.review_result) event.review_result = withoutFindingDetails(event.review_result);
     const check = validateEvent(event);
     if (!check.ok) {
       throw new Error(`dsh adapter built invalid v2 event (${event?.type}):\n- ${check.errors.join('\n- ')}`);

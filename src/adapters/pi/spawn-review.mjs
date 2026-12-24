@@ -1,7 +1,7 @@
 // Run only this package's extension in the isolated copy. The child gets
 // file inspection and a fixed Git query instead of an arbitrary shell.
 import { spawn } from 'node:child_process';
-import { clipFindingText, findingDetails } from './isolated-review.mjs';
+import { clipFindingText, clipText, findingDetails } from './isolated-review.mjs';
 import { isPathOutsideCheckout } from './observations.mjs';
 import { spawnPi, stopPi } from './pi-process.mjs';
 import { join } from 'node:path';
@@ -104,7 +104,10 @@ export function parseReviewVerdict(message) {
   };
 }
 
-/** Return the `finish` event fields for a review's final message, or null without a valid verdict. */
+/**
+ * Return the verdict fields for a review's finish, or null without a valid verdict. The findings
+ * keep the reviewer's details; remove them with `withoutFindingDetails` before validating an event.
+ */
 export function reviewFinishFields(message, reviewerSessionId) {
   const parsed = parseReviewVerdict(message);
   if (!parsed) return null;
@@ -116,7 +119,7 @@ export function reviewFinishFields(message, reviewerSessionId) {
       reviewer_session_id: reviewerSessionId,
       verdict,
       findings: parsed.findings,
-      summary: parsed.summary.slice(0, 8000),
+      summary: clipText(parsed.summary, 8000),
       error: null,
     },
   };

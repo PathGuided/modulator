@@ -1246,7 +1246,9 @@ describe('DeepSeek Harness (dsh) v2 Adapter & Cordis Plugin (offline)', () => {
     const DATA_LOSS_PASS = {
       verdict: 'pass',
       summary: 'Looks good.',
-      findings: [{ severity: 'LOW', file: 'src/app.ts', summary: 'Data loss on retry', actionable: false }],
+      findings: [{
+        severity: 'LOW', file: 'src/app.ts', summary: 'Data loss on retry', actionable: false, evidence: 'const token = 1;',
+      }],
     };
 
     async function startReview(t, overrides = {}) {
