@@ -1770,7 +1770,9 @@ test('v2 reply cut off again and again is continued twice per session, also afte
   assert.equal(existsSync(join(ws.outer, 'review-prompt.txt')), false, 'unfinished work is not reviewed');
 });
 
-for (const [name, env, budgets] of [
+for (const [name, env, budgets, reply = cutOffReply] of [
+  ['before any output, because the context is full,', { PI_MODULATOR_ROLE: 'build' }, null,
+    () => piAi.fauxAssistantMessage([], { stopReason: 'length' })],
   ['in chat', { PI_MODULATOR_ROLE: 'chat' }],
   ['in silent mode', { PI_MODULATOR_ROLE: 'build', PI_MODULATOR_MODE: 'silent' }],
   ['after the spending limit', { PI_MODULATOR_ROLE: 'build' }, { parent_task_limits: { max_spend_usd: 0 } }],
@@ -1780,7 +1782,7 @@ for (const [name, env, budgets] of [
       '.modulator/config.json': JSON.stringify({ schema_version: 'pathguided-modulator-config/v2', ...(budgets && { budgets }) }),
     });
     t.after(ws.cleanup);
-    const run = await runV2PiSession({ workspace: ws, env, prompts: ['Look around'], responses: [cutOffReply, finishReply] });
+    const run = await runV2PiSession({ workspace: ws, env, prompts: ['Look around'], responses: [reply, finishReply] });
     assert.equal(run.contexts.length, 1);
   });
 }

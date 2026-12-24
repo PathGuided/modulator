@@ -45,9 +45,9 @@ import { powerShellToPosix, readPowerShellResult } from '../../shell-command.mjs
 
 const RE_SESSION_ID = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/;
 const RE_PHASE = /^[a-z0-9][a-z0-9._:-]{0,63}$/;
-// Pi reports a stopped command only as the last line of an error without an exit code.
 const CUT_OFF_ENTRY = 'modulator-cut-off-reply';
 const MAX_CUT_OFF_CONTINUATIONS = 2; // Per session. Each one is an extra paid request.
+// Pi reports a stopped command only as the last line of an error without an exit code.
 const RE_COMMAND_TIMED_OUT = /(?:^|\n)Command timed out after [\d.]+ seconds(?:\. The shell exited with code [^\n]*)?$/;
 
 /**
