@@ -1033,6 +1033,11 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 
 		// ---------------- Status Formatting ----------------
 
+		const untrackedStackLines = (): string[] =>
+			Object.entries(v2Controller?.getState?.().untrackedStacks ?? {}).map(
+				([stack, reason]) => `${stack} checks: off, because this project has ${reason}`,
+			);
+
 		const formatStatusReport = (ctx: ExtensionContext): string => {
 			const modelLabel = formatModelLabel(ctx.model);
 			if (engineKind === "v2") {
@@ -1047,6 +1052,7 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 					`model: ${modelLabel}`,
 					`packs: ${packsSummary || "none"}`,
 					`active_rules: ${v2Resolution?.activeRules?.length ?? 0}`,
+					...untrackedStackLines(),
 					`records_dir: ${v2RecordStore?.recordsDir ?? "unavailable"}`,
 					`events_dir: ${v2EventStore?.eventsDir ?? "disabled or unavailable"}`,
 					`trust_store: ${v2TrustStore?.storePath ?? "unavailable"}`,
@@ -1871,7 +1877,7 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 						}
 						if (v2ActivationError) ctx.ui.notify(v2ActivationError, "error");
 						if (v2Resolution) {
-							ctx.ui.notify(formatExplain(v2Resolution).trimEnd(), "info");
+							ctx.ui.notify([formatExplain(v2Resolution).trimEnd(), ...untrackedStackLines()].join("\n"), "info");
 						} else {
 							ctx.ui.notify("modulator: no v2 rule resolution available", "warning");
 						}

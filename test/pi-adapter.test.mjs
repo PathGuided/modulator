@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFileSync, execSync } from 'node:child_process';
-import { chmodSync, existsSync, linkSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, linkSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, symlinkSync, truncateSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, dirname, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -3385,6 +3385,85 @@ test('stack digests are taken only from the first role that needs them', async t
   // A check that runs after the build can still answer an obligation from it.
   await controller.handleCommand('chat');
   assert.equal((await shell()).ts_input_digest, changed.ts_input_digest);
+});
+
+// node --test --test-name-pattern='too large to track' test/pi-adapter.test.mjs
+test('a stack too large to track neither holds a finish nor blocks its review or other checks', async t => {
+  // Committed entries without files on disk, as in a sparse checkout, count toward the 4,000-file limit.
+  function largeRepo(count) {
+    const env = makeTempTsEsmGitRepo({ 'mix.exs': '', 'lib/app.ex': '1' });
+    t.after(env.cleanup);
+    const git = (args, input) => execFileSync('git', args, { cwd: env.repoDir, encoding: 'utf8', input });
+    const blob = git(['hash-object', '-w', '--stdin'], '').trim();
+    const paths = Array.from({ length: count }, (_, i) => `src/gen/f${i}.ts`);
+    git(['update-index', '--index-info'], paths.map(path => `100644 ${blob}\t${path}\n`).join(''));
+    git(['-c', 'user.name=T', '-c', 'user.email=t@example.com', 'commit', '-qm', 'generated']);
+    git(['update-index', '--skip-worktree', '--stdin'], paths.join('\n'));
+    return env;
+  }
+  async function build(env) {
+    const registry = createDefaultRegistry();
+    const reviews = [];
+    const adapter = createPiAdapter({
+      cwd: env.repoDir, scratchDir: env.scratchDir, registry,
+      reviewRunner: async () => { reviews.push('pass'); return { verdict: 'pass', findings: [] }; },
+    });
+    const { packs } = loadBundledPacks({ stacks: ['typescript-node', 'elixir'], registry });
+    const engine = createEngine({ packs: packs.map(e => e.pack), registry, capabilities: adapter.getCapabilities(), mode: 'active' });
+    const controller = createPiHookController({ adapter, engine, cwd: env.repoDir, role: 'build', mode: 'active' });
+    await controller.onSessionStart({ session_id: 'large', role: 'build' });
+    let id = 0;
+    const call = async (toolName, input, change) => {
+      await controller.onTurnStart();
+      const event = { toolName, toolCallId: `c${++id}`, input };
+      await controller.onToolCall(event);
+      change?.();
+      await controller.onToolResult({ ...event, content: [{ type: 'text', text: '' }], details: { exitCode: 0 }, isError: false });
+    };
+    return {
+      controller, reviews,
+      edit: (path, text) => call('edit', { path, edits: [] }, () => writeFileSync(join(env.repoDir, path), text)),
+      bash: (command, change) => call('bash', { command }, change),
+      finish: () => controller.onFinishAttempt({ finish_kind: 'completion_tool' }),
+      statuses: id => engine.getRecords().filter(r => r.opportunity.rule_id === id).map(r => r.response.status),
+    };
+  }
+
+  // The project grows past the limit after an edit opened the TypeScript check.
+  const env = largeRepo(3990);
+  const added = Array.from({ length: 20 }, (_, i) => join(env.repoDir, `src/new${i}.ts`));
+  const session = await build(env);
+  await session.edit('src/report.ts', 'export const changed = 1;\n');
+  await session.bash('./generate', () => added.forEach(path => writeFileSync(path, '')));
+  await session.edit('src/report.ts', 'export const changed = 1;\n');
+  await session.edit('lib/app.ex', '2');
+  assert.equal((await session.finish()).refused, true, 'the Elixir check still applies');
+  await session.bash('mix test');
+  assert.equal((await session.finish()).accepted, true);
+  assert.deepEqual(session.reviews, ['pass']);
+  assert.ok(session.statuses('elixir-compile-and-test-before-finish').includes('within_window'));
+  assert.deepEqual(session.statuses('ts-typecheck-before-finish'), ['unknown']);
+  assert.deepEqual(session.controller.getState().untrackedStacks, { TypeScript: 'more than 4,000 input files' });
+
+  await session.bash('./clean', () => added.forEach(path => rmSync(path)));
+  assert.equal((await session.finish()).refused, true, 'the unchecked edit counts again below the limit');
+  assert.deepEqual(session.controller.getState().untrackedStacks, {});
+});
+
+// node --test --test-name-pattern='never readable' test/pi-adapter.test.mjs
+test('stack inputs that are too big or never readable are reported as untracked, not as missing', t => {
+  const env = makeTempTsEsmGitRepo({ 'src/big.ts': '' });
+  t.after(env.cleanup);
+  const observe = (tsContext = {}) => captureObservationsForEvent({ cwd: env.repoDir, eventType: 'start', role: 'build', tsContext });
+  truncateSync(join(env.repoDir, 'src/big.ts'), 17 * 1024 * 1024);
+  const big = observe({ baselineDigest: 'sha256:earlier' });
+  assert.equal(big.facts.ts_inputs_untracked, 'more than 16 MiB of input files');
+  assert.ok(!big.missing_observations?.some(name => name.startsWith('ts_')));
+
+  rmSync(join(env.repoDir, 'src/big.ts'));
+  symlinkSync(join(env.outer, 'missing.ts'), join(env.repoDir, 'src/outside.ts'));
+  assert.equal(observe().facts.ts_inputs_untracked, 'input files that cannot be listed or read');
+  assert.ok(observe({ baselineDigest: 'sha256:earlier' }).missing_observations.includes('ts_input_digest_unreadable'));
 });
 
 // node --test --test-name-pattern='finish:accepted preserves' test/pi-adapter.test.mjs

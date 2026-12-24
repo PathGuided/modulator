@@ -17,6 +17,7 @@ import {
   latestRunStatus,
   matchesAnyGlob,
   unknownResult,
+  unverifiableResult,
 } from './helpers.mjs';
 
 function getCurrentElixirDigest(event, state) {
@@ -43,6 +44,7 @@ export const STACK_ELIXIR_DETECTORS = Object.freeze([
     supportsExpect: false,
     run: (event, state) => {
       const facts = event?.observations?.facts ?? {};
+      if (facts.elixir_inputs_untracked) return unverifiableResult(facts.elixir_inputs_untracked);
       const currentDigest = facts.elixir_input_digest;
       const baselineDigest = facts.elixir_baseline_input_digest ?? state?.elixirBaselineInputDigest;
       const verifiedDigest = facts.elixir_last_verified_input_digest ?? state?.elixirLastVerifiedInputDigest;
@@ -87,12 +89,13 @@ export const STACK_ELIXIR_DETECTORS = Object.freeze([
     events: ['tool_result', 'finish'],
     supportsExpect: true,
     run: (event, state) => {
+      const facts = event?.observations?.facts ?? {};
+      if (facts.elixir_inputs_untracked) return unverifiableResult(facts.elixir_inputs_untracked);
       if (isCancelledOrTimedOut(event)) return unknownResult();
       if (hasMissingObservation(event, ['elixir_check', 'elixir_input_digest', 'test_runs'])) {
         return unknownResult();
       }
 
-      const facts = event?.observations?.facts ?? {};
       const currentDigest = getCurrentElixirDigest(event, state);
       if (!currentDigest) return unknownResult();
 

@@ -14,10 +14,12 @@ const UNKNOWN_INPUTS = sha256Prefixed('');
 
 const FINISH_STACK_FACT_KEYS = Object.freeze([
   'ts_input_digest',
+  'ts_inputs_untracked',
   'ts_baseline_input_digest',
   'ts_last_verified_input_digest',
   'ts_typecheck_verified',
   'elixir_input_digest',
+  'elixir_inputs_untracked',
   'elixir_baseline_input_digest',
   'elixir_last_verified_input_digest',
   'elixir_check_verified',
@@ -68,6 +70,9 @@ export function createStackSession({ observeTypeScript, observeElixir }) {
           break;
         case 'digest':
           if (update.digest) ts.lastDigest = update.digest;
+          break;
+        case 'untracked':
+          ts.lastDigest = null;
           break;
         case 'typecheck_passed':
           if (update.digest) ts.lastVerifiedDigest = update.digest;

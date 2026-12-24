@@ -416,6 +416,7 @@ export function createPiHookController({
   const reviewedRevisions = new Set();
   let stackSession;
   let watchingStacks = false;
+  const untrackedStacks = new Map(); // Stack name to the reason its checks are off.
   let turnCallIndex = 0;
   let plannedTurnCallCount = 1;
   let pendingTurnTailMessages = [];
@@ -475,6 +476,7 @@ export function createPiHookController({
     else if (git?.diff_sha256) lastObservedRevision = git.diff_sha256;
     else if (event.type === 'tool_result' && ['edit', 'write'].includes(event.tool) &&
         !event.is_error && !event.timed_out && !event.cancelled) lastObservedRevision = event.seq;
+    noteUntrackedStacks(event.observations?.facts);
     if (retainEvents) emittedEvents.push(structuredClone(event));
     if (eventSink?.write) {
       try {
@@ -567,8 +569,17 @@ export function createPiHookController({
   // A role that needs no digest does not pay for it. Once a role does, keep watching: a check
   // that runs in a later role still answers an open obligation.
   function watchStacks() {
+    untrackedStacks.clear();
     watchingStacks = !stackRoles || stackRoles.has(role);
     stackSession = createStackSession(watchingStacks ? { observeTypeScript, observeElixir } : {});
+  }
+
+  function noteUntrackedStacks(facts = {}) {
+    for (const [stack, prefix] of [['TypeScript', 'ts'], ['Elixir', 'elixir']]) {
+      const reason = facts[`${prefix}_inputs_untracked`];
+      if (reason) untrackedStacks.set(stack, reason);
+      else if (facts[`${prefix}_input_digest`]) untrackedStacks.delete(stack);
+    }
   }
 
   function switchRole(next) {
@@ -595,9 +606,11 @@ export function createPiHookController({
     trackCommits();
     if (started && !watchingStacks) {
       watchStacks();
+      const facts = {};
       captureStackObservations({
-        cwd: sessionCwd, eventType: 'start', ...stackSession.contexts(), facts: {}, missing: [], testRuns: [],
+        cwd: sessionCwd, eventType: 'start', ...stackSession.contexts(), facts, missing: [], testRuns: [],
       });
+      noteUntrackedStacks(facts);
     }
   }
 
@@ -1712,6 +1725,7 @@ export function createPiHookController({
         mode: adapter.getMode(),
         allowReviewCalls: adapter.getAllowReviewCalls(),
         statusLine: formatStatusLine(),
+        untrackedStacks: Object.fromEntries(untrackedStacks),
         openCalls: [...openCalls.keys()],
         promptPrefixSha256: adapter.getPromptPrefixSha256(sessionId),
       };
