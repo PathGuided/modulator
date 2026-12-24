@@ -705,6 +705,7 @@ test('Yarn and pnpm compiler shortcuts inspect a shadowing script before grantin
   writeFileSync(join(cwd, 'app/package.json'), JSON.stringify({ scripts: { tsc: 'tsc --noEmit' } }));
   assert.equal(checks('npm --prefix app run -s tsc'), true);
   assert.equal(checks('npm --prefix app --prefix . run -s tsc'), false);
+  assert.equal(checks('npm --prefix app --prefix= run -s tsc'), false);
   for (const command of ['pnpm -r vue-tsc', 'pnpm -F=app vue-tsc', 'pnpm --dir=app vue-tsc']) {
     assert.equal(checks(command), false, command);
   }
@@ -819,6 +820,8 @@ test('Windows package options cannot give compiler credit for an unexecuted root
     'npm exec --yes=--usage -- tsc --noEmit',
     'npm exec --yes=noop -- tsc --noEmit', 'npm x --silent=noop -- tsc --noEmit',
     'npm --no-audit=noop exec -- tsc --noEmit',
+    'DIR=app && npm --prefix "$DIR" run -s typecheck', 'DIR=app && pnpm -C "$DIR" run -s typecheck',
+    'DIR=app && yarn --cwd "$DIR" run -s typecheck',
     'npx.cmd --logs-dir logs/tsc.cmd node -e "process.exit(0)"', 'npx.cmd --unknown tsc eslint .',
     'npx.cmd -H tsc', 'npx.cmd -? tsc', 'npm.cmd test -H',
     'npm.cmd --usage run typecheck', 'npm.cmd --versions run typecheck',

@@ -447,12 +447,30 @@ export function npmOptionWidth(option, next) {
   return 0;
 }
 
+// npm can normalize an empty or whitespace-padded prefix to a different
+// directory. Keep uncertain values out of both script and failure detection.
+export function npmPrefixOption(flag, next) {
+  const separate = flag === '--prefix' || flag === '-C';
+  if (!separate && !flag.startsWith('--prefix=')) return null;
+  const path = separate ? next : flag.slice('--prefix='.length);
+  const valid = path && path === path.trim() && !path.startsWith('-') && !/[$~*?{\[]/.test(path);
+  return { width: separate ? 2 : 1, directory: valid ? path : null };
+}
+
 // Before --, npm consumes its own options. If the arity is unclear, a later
 // path cannot safely be assigned to the compiler.
-export function npmScriptArgs(args) {
+export function npmScriptArgs(args, { includeSubcommand = false } = {}) {
   const forwarded = [];
   for (let i = 0; i < args.length; i++) {
     const arg = args[i];
+    if (includeSubcommand && !forwarded.length) {
+      const prefix = npmPrefixOption(arg, args[i + 1]);
+      if (prefix) {
+        if (!prefix.directory) return null;
+        i += prefix.width - 1;
+        continue;
+      }
+    }
     if (arg === '--') return forwarded.concat(args.slice(i + 1));
     if (!arg.startsWith('-')) {
       forwarded.push(arg);

@@ -79,7 +79,7 @@ export function isCompilerCommand(command) {
     if (i < 0) return false;
     const tool = posix.basename(tokens[i++]);
     if (tool === 'npm') {
-      const [sub, bin] = npmScriptArgs(tokens.slice(i)) ?? [];
+      const [sub, bin] = npmScriptArgs(tokens.slice(i), { includeSubcommand: true }) ?? [];
       return (sub === 'exec' || sub === 'x') && /^(?:vue-)?tsc$/.test(bin);
     }
     if (tool !== 'pnpm') return false;

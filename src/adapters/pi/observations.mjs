@@ -22,7 +22,7 @@ import {
 } from '../../detectors/helpers.mjs';
 import { commandAndArgs, splitCommands, tokenizeShell } from '../../habit-guards.mjs';
 import {
-  filtersKeepEnd, hasExUnitFailures, normalizeToolNames, npmOptionWidth, npmScriptArgs,
+  filtersKeepEnd, hasExUnitFailures, normalizeToolNames, npmOptionWidth, npmPrefixOption, npmScriptArgs,
   npxCommandIndex, parseShellCommand, pnpmLocalOptionWidth, readTestSummary,
   testCaseName, unwrapCommand, withoutToolExtension,
 } from '../../shell-command.mjs';
@@ -1317,9 +1317,16 @@ function classifyDirectCommandTokens(tokens, segCwd, repoRoot, rawText, depth = 
         continue;
       }
       let dirArg = null;
-      if (flag === '--prefix' || flag === '-C' || (headBase !== 'npm' && flag === '--cwd')) {
+      const prefix = headBase === 'npm' && npmPrefixOption(flag, rest[subIdx + 1]);
+      if (prefix) {
+        if (!prefix.directory) {
+          if (timing) timing.exempt = true;
+          return { kind: 'other', raw: rawText };
+        }
+        dirArg = prefix.directory;
+        subIdx += prefix.width;
+      } else if (flag === '--prefix' || flag === '-C' || (headBase !== 'npm' && flag === '--cwd')) {
         dirArg = rest[subIdx + 1] ?? null;
-        if (headBase === 'npm' && RE_NPM_SEPARATOR.test(dirArg)) return { kind: 'other', raw: rawText };
         subIdx += 2;
       } else if (flag.startsWith('--prefix=')) {
         dirArg = flag.slice('--prefix='.length);
@@ -1345,7 +1352,10 @@ function classifyDirectCommandTokens(tokens, segCwd, repoRoot, rawText, depth = 
             !(headBase === 'bun' && /^(?:-e|--eval|-p|--print|-)$/.test(flag))) timing.exempt = true;
         subIdx += 1;
       }
-      if (timing && dirArg && RE_DYNAMIC_TARGET.test(dirArg)) timing.exempt = true;
+      if (dirArg !== null && (!dirArg || RE_DYNAMIC_TARGET.test(dirArg))) {
+        if (timing) timing.exempt = true;
+        return { kind: 'escaped', raw: rawText };
+      }
       if (dirArg && repoRoot && effectiveSegCwd) {
         // npm's last --prefix is relative to the original working directory.
         const nextDir = resolveInsideCheckout(repoRoot, resolve(headBase === 'npm' ? segCwd : effectiveSegCwd, dirArg));

@@ -1160,6 +1160,7 @@ describe('Stack TypeScript-on-Node Detectors (typescript-node-stack-eval.md cont
     for (const command of [
       'npx.cmd tsc --noEmit', 'npm exec -- tsc --noEmit', 'npm --all exec -- tsc --noEmit',
       'npm exec -y -- tsc --noEmit', 'npm --silent x -- tsc', 'pnpm --reporter=silent exec tsc --noEmit',
+      'npm --prefix app exec -- tsc --noEmit', 'npm -C app x -- vue-tsc --noEmit',
     ]) {
       assert.deepEqual(check(verified, [{ ...script, command, passed: false }]), { matched: false }, command);
     }
