@@ -132,7 +132,7 @@ test('recorded exit status wins over printed text and cannot invalidate a separa
     item({ type: 'function_call', call_id: 'b', name: 'exec_command', arguments: { cmd: 'npm test' } }),
     item({ type: 'function_call_output', call_id: 'b', output: '{"output":"exit code 0","metadata":{"exit_code":1}}' }),
   ]);
-  assert.deepEqual(session.turns[0].actions.map(a => a.ok), [null, null, false]);
+  assert.deepEqual(session.turns.map(t => t.actions.map(a => a.ok)), [[null, null], [false]]);
   assert.equal(sessionHabits(session, { minTurns: 1 }).edits, 1);
 });
 
@@ -229,4 +229,33 @@ test('a partial Pi batch counts only the calls completed before cancellation', t
     { type: 'agent_settled', aborted: true },
   ]);
   assert.deepEqual(kinds(session.turns[0].actions), ['lookup']);
+});
+
+// node --test --test-name-pattern='Pi results' test/session-habits.test.mjs
+test('Pi results without IDs stay in their turn and blocked Bash calls differ from failed checks', t => {
+  const call = name => ({ type: 'message_end', message: { role: 'assistant',
+    content: [{ type: 'toolCall', name, arguments: name === 'edit' ? { path: 'a' } : { command: 'npm test' } }] } });
+  const result = (toolName, isError, details) => ({ type: 'message_end', message: { role: 'toolResult', toolName, isError, details } });
+  const stats = rows => sessionHabits(load(t, [{ type: 'harness_start' }, ...rows]), { minTurns: 1 });
+  assert.equal(stats([call('edit'), result('edit', true), call('bash'), result('bash', false, { exitCode: 0 })]), null);
+  const edit = [call('edit'), result('edit', false), call('bash')];
+  assert.equal(stats([...edit, result('bash', true)]).checked_last_edit, false);
+  assert.equal(stats([...edit, result('bash', true, { exitCode: 1 })]).checked_last_edit, true);
+});
+
+// node --test --test-name-pattern='usage telemetry' test/session-habits.test.mjs
+test('tool results separate responses without usage telemetry and preserve parallel calls', t => {
+  const item = payload => ({ type: 'response_item', payload });
+  const call = id => item({ type: 'function_call', call_id: id, name: 'read' });
+  const result = id => item({ type: 'function_call_output', call_id: id });
+  const session = load(t, [call('a'), call('b'), result('a'), result('b'), call('c'), result('c'),
+    item({ type: 'message', role: 'assistant' })]);
+  assert.deepEqual(session.turns.map(t => kinds(t.actions)), [['lookup', 'lookup'], ['lookup'], []]);
+});
+
+// node --test --test-name-pattern='printed examples' test/session-habits.test.mjs
+test('comments and printed examples of writes leave a session read-only', () => {
+  const actions = shellActions("cat a # previous > backup\npython3 -c \"print('write_text(')\"\nnode -e \"console.log('writeFileSync(')\"");
+  assert.deepEqual(kinds(actions), ['lookup', 'shell', 'shell']);
+  assert.deepEqual(kinds(shellActions("python3 -c \"open('a', 'w').close()\"")), ['script_edit']);
 });

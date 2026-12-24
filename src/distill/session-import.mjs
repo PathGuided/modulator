@@ -11,7 +11,16 @@ const DIFF = /^git\s+(-C\s+\S+\s+)?(diff|show|status)\b/;
 const LOOKUP = /^(cat|head|tail|sed\s+-n|less|ls|tree|find|fd|rg|grep|git\s+grep|wc|jq|awk|stat|file|git\s+(log|blame|ls-files|rev-parse|branch|remote))\b/;
 const SKIP = /^(cd|echo|printf|set|export|sleep|true|false|exit|do|done|then|fi|else|if|for|while|wait|\w+=\S*$)\b|^[({})\\]*$/;
 const IN_PLACE = /^(?:sed|perl)\s+-\w*i/;
-const SCRIPT_WRITE = /write_text\(|writeFile(Sync)?\(|open\([^)\n]*,\s*['"][wa]/;
+const QUOTED_TEXT = /'(?:\\.|[^'\\])*'|"(?:\\.|[^"\\])*"/g;
+
+function scriptWrites(part) {
+  // Inspect inline code or a heredoc, leaving quoted examples and comments out.
+  const inline = /\s-(?:c|e|-eval)\s+(['"])([\s\S]*)\1/.exec(part);
+  const body = inline ? inline[2] : part.includes('<<') ? part.slice(part.indexOf('\n') + 1) : '';
+  const code = body.replace(QUOTED_TEXT, str => /^[wa][b+t]*$/.test(str.slice(1, -1)) ? 'WRITE_MODE' : 'Q')
+    .replace(/(?:#|\/\/).*$/gm, '');
+  return /\b(?:write_text|writeFile(?:Sync)?)\s*\(|\bopen\([^)\n]*,\s*WRITE_MODE\b/.test(code);
+}
 
 // Inspect the original target only after finding an unquoted redirect. A
 // descriptor duplication and /dev/null route output without changing a file.
@@ -38,7 +47,7 @@ export function shellActions(command, ok = null) {
     offset = source.indexOf(part, offset) + part.length;
     const line = part.split('\n', 1)[0].trim();
     // Keep redirect offsets while masking quoted data.
-    const bare = line.replace(/'[^']*'|"(?:\\.|[^"\\])*"/g, q => 'Q'.repeat(q.length));
+    const bare = line.replace(QUOTED_TEXT, q => 'Q'.repeat(q.length)).replace(/(?:^|\s)#.*$/, '');
     const text = bare.replace(/^(?:(?:if|then|elif|else|do|while)\s+)+/, '').replace(/^(\w+=\S+\s+)+/, '').replace(/^(timeout\s+\S+|time|sudo|command)\s+/, '');
     const redirect = outputRedirect(line, bare);
     if (/^(cat|tee|echo|printf)\b/.test(text) && redirect.file) {
@@ -52,7 +61,7 @@ export function shellActions(command, ok = null) {
       const piped = /^[ \t]*\|(?!\|)/.test(source.slice(offset));
       action.showsPatch = !redirect.stdout && !piped && !/\s--output(?:=|\s)/.test(bare) && isGitDiffCommand(line);
     }
-    if (IN_PLACE.test(text) || (/^(python[\d.]*|node|bun|deno|ruby)\b/.test(text) && SCRIPT_WRITE.test(part))) {
+    if (IN_PLACE.test(text) || (/^(python[\d.]*|node|bun|deno|ruby)\b/.test(text) && scriptWrites(part))) {
       action.kind = 'script_edit';
       action.path = null;
     }
@@ -156,7 +165,7 @@ function exitOk(output) {
 const IMPORTERS = {
   claude(rows) {
     const results = new Map(), turns = new Map(); let model = null;
-    for (const r of rows) for (const b of array(r.message?.content)) if (b?.type === 'tool_result') results.set(b.tool_use_id, !b.is_error);
+    for (const r of rows) for (const b of array(r.message?.content)) if (b?.type === 'tool_result' && b.tool_use_id) results.set(b.tool_use_id, !b.is_error);
     for (const r of rows) {
       const m = r.message;
       if (r.type !== 'assistant' || r.isSidechain || !m || m.model === '<synthetic>') continue;
@@ -171,7 +180,7 @@ const IMPORTERS = {
     const results = new Map(), turns = []; let model = null, current = null, open = null;
     for (const { payload: p } of rows) {
       if (p?.type === 'custom_tool_call_output' || p?.type === 'function_call_output') {
-        results.set(p.call_id, exitOk(p.output));
+        if (p.call_id) results.set(p.call_id, exitOk(p.output));
       }
     }
     for (const r of rows) {
@@ -180,6 +189,11 @@ const IMPORTERS = {
       // Token usage is recorded once per response, so it closes the turn.
       if (r.type === 'event_msg' && p.type === 'token_count') { open = null; continue; }
       if (r.type !== 'response_item') continue;
+      // Results separate model responses even when usage telemetry is missing.
+      if (p.type === 'custom_tool_call_output' || p.type === 'function_call_output' || (p.type === 'message' && p.role === 'user')) {
+        open = null;
+        continue;
+      }
       const reply = p.type === 'message' && p.role === 'assistant';
       if (!reply && !['custom_tool_call', 'function_call'].includes(p.type)) continue;
       model = sessionModel(model, current);
@@ -200,36 +214,47 @@ const IMPORTERS = {
     return { model, turns };
   },
   pi(rows) {
-    const results = new Map(), turns = []; let model = null;
-    const messages = [], executed = new Map();
-    let pending = null;
+    const harness = rows.some(r => r.type === 'harness_start');
+    const turns = [];
+    let model = null, pending = null;
     for (const row of rows) {
-      if ((row.type === 'message' || row.type === 'message_end') && row.message) {
-        messages.push(row.message);
-        if (row.message.role === 'assistant') pending = row.message;
-      } else if (row.type === 'turn_end' && pending && Array.isArray(row.toolResults)) {
+      if (row.type === 'turn_end' && pending && Array.isArray(row.toolResults)) {
         // A cancellation can end the turn after executing only a prefix.
-        executed.set(pending, row.toolResults.length);
-        messages.push(...row.toolResults.filter(r => r?.role === 'toolResult'));
+        pending.calls = pending.calls.slice(0, row.toolResults.length);
+        pending.results = row.toolResults.filter(Boolean);
         pending = null;
+        continue;
       }
-    }
-    for (const m of messages) {
-      if (m.role !== 'toolResult') continue;
-      const code = m.details?.exitCode;
-      results.set(m.toolCallId, !m.isError && (!Number.isSafeInteger(code) || code === 0));
-    }
-    for (const m of messages) {
-      if (m.role !== 'assistant') continue;
+      if (row.type !== 'message' && row.type !== 'message_end') continue;
+      const m = row.message;
+      if (m?.role === 'toolResult' && pending) pending.results.push(m);
+      if (m?.role !== 'assistant') continue;
       model = sessionModel(model, m.model);
-      // Pi records interrupted replies even when the harness skips their calls.
-      const skipped = m.stopReason === 'error' || m.stopReason === 'aborted' || m.stopReason === 'length';
+      const skipped = ['error', 'aborted', 'length'].includes(m.stopReason);
       const calls = skipped ? [] : array(m.content).filter(b => b?.type === 'toolCall');
-      turns.push(calls.slice(0, executed.get(m)).flatMap(b => toolActions(b.name, b.arguments, results.get(b.id) ?? null)));
+      pending = { calls, results: [] };
+      turns.push(pending);
     }
-    return { model, turns };
+    return { model, turns: turns.map(turn => piActions(turn, harness)) };
   },
 };
+
+function piActions({ calls, results }, harness) {
+  const matched = new Map();
+  for (const result of results) {
+    const candidates = calls.filter(call => !matched.has(call) && (result.toolCallId
+      ? result.toolCallId === call.id : !result.toolName || result.toolName === call.name));
+    if (candidates.length === 1) matched.set(candidates[0], result);
+  }
+  return calls.flatMap(call => {
+    const result = matched.get(call);
+    const code = result?.details?.exitCode;
+    // The harness supplies an exit code for executed Bash commands, including failures.
+    if (harness && call.name === 'bash' && result?.isError && code === undefined) return [];
+    const ok = result ? !result.isError && (!Number.isSafeInteger(code) || code === 0) : null;
+    return toolActions(call.name, call.arguments, ok);
+  });
+}
 
 function sessionRows(text) {
   const rows = [];
