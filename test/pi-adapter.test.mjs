@@ -2590,6 +2590,7 @@ test('an implicit npm workspace cannot verify a nested project from the package 
   assert.notEqual(verified('cd packages/other/tests && npm exec -- tsc --noEmit'), true);
   assert.equal(verified('cd packages/other/tests && npm --workspaces=false exec -- tsc --noEmit'), true);
   assert.equal(verified('cd packages/other/tests && npm --no-workspaces exec -- tsc --noEmit'), true);
+  assert.equal(verified('cd packages/other/tests && npm --prefix .. exec -- tsc --noEmit'), true);
   assert.notEqual(verified('cd packages/other/tests && npm exec -- tsc --no-workspaces'), true);
   assert.equal(verified('cd packages/other && npm exec -- tsc -p tests --noEmit'), true);
 });
@@ -2620,6 +2621,7 @@ test('Compiler evidence requires a stable snapshot, process status and project c
     'export NPM_CONFIG_WORKSPACE=app && npm exec -- tsc --noEmit',
     'export NPM_CONFIG_WORKSPACE=false && export NPM_CONFIG_USAGE=false && npm exec -- tsc --noEmit',
     'export NPM_CONFIG_USAGE=true && npm run -s typecheck',
+    'export NPM_CONFIG_USAGE=false && NPM_CONFIG_USAGE=true && npm exec -- tsc --noEmit',
     'NPM_CONFIG_USAGE=False npm exec -- tsc --noEmit',
     'NPM_CONFIG_USAGE=FALSE npm run -s typecheck',
     'npm --userconfig ./opts.npmrc exec -- tsc --noEmit',

@@ -460,7 +460,7 @@ export function npmPrefixOption(flag, next) {
   const separate = flag === '--prefix' || flag === '-C';
   if (!separate && !flag.startsWith('--prefix=')) return null;
   const path = separate ? next : flag.slice('--prefix='.length);
-  const valid = path && path === path.trim() && !path.startsWith('-') && !/[$~*?{\[]/.test(path);
+  const valid = path && path === path.trim() && !path.startsWith('-') && !/[$~]/.test(path);
   return { width: separate ? 2 : 1, directory: valid ? path : null };
 }
 
@@ -468,18 +468,19 @@ export function npmPrefixOption(flag, next) {
 // path cannot safely be assigned to the compiler.
 export function parseNpmArgs(args, { includeSubcommand = false } = {}) {
   const forwarded = [];
-  let workspacesDisabled = false;
+  let skipImplicitWorkspace = false;
   for (let i = 0; i < args.length; i++) {
     const arg = args[i];
     if (includeSubcommand && !forwarded.length) {
       const prefix = npmPrefixOption(arg, args[i + 1]);
       if (prefix) {
         if (!prefix.directory) return null;
+        skipImplicitWorkspace = true;
         i += prefix.width - 1;
         continue;
       }
     }
-    if (arg === '--') return { forwarded: forwarded.concat(args.slice(i + 1)), workspacesDisabled };
+    if (arg === '--') return { forwarded: forwarded.concat(args.slice(i + 1)), skipImplicitWorkspace };
     if (!arg.startsWith('-')) {
       forwarded.push(arg);
       continue;
@@ -487,10 +488,10 @@ export function parseNpmArgs(args, { includeSubcommand = false } = {}) {
     const width = npmOptionWidth(arg, args[i + 1]);
     if (!width || (width === 2 && /^-{2,}$/.test(args[i + 1]))) return null;
     // Only the disabled forms of these selectors have a known option width.
-    if (/^(?:--(?:no-)?workspaces|-ws)(?:=|$)/.test(arg)) workspacesDisabled = true;
+    if (/^(?:--(?:no-)?workspaces|-ws)(?:=|$)/.test(arg)) skipImplicitWorkspace = true;
     i += width - 1;
   }
-  return { forwarded, workspacesDisabled };
+  return { forwarded, skipImplicitWorkspace };
 }
 
 // pnpm options that leave the package selection unchanged.

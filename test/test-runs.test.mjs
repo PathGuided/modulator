@@ -708,6 +708,12 @@ test('Yarn and pnpm compiler shortcuts inspect a shadowing script before grantin
   mkdirSync(join(cwd, 'app'));
   writeFileSync(join(cwd, 'app/package.json'), JSON.stringify({ scripts: { tsc: 'tsc --noEmit' } }));
   assert.equal(checks('npm --prefix app run -s tsc'), true);
+  mkdirSync(join(cwd, '[app]'));
+  writeFileSync(join(cwd, '[app]/package.json'), JSON.stringify({ scripts: { typecheck: 'tsc --noEmit' } }));
+  assert.equal(checks("npm --prefix '[app]' run typecheck"), true);
+  assert.equal(checks("pnpm -C '[app]' exec tsc --noEmit"), true);
+  assert.equal(checks('npm --prefix [app] run typecheck'), false);
+  assert.equal(checks('pnpm -C [app] exec tsc --noEmit'), false);
   assert.equal(checks('DIR=app && cd ./$DIR && pnpm vue-tsc'), false);
   assert.equal(checks('cd app* && pnpm vue-tsc'), false);
   assert.equal(checks('pushd app && pnpm vue-tsc'), false);

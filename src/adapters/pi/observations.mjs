@@ -1376,7 +1376,10 @@ function classifyDirectCommandTokens(tokens, segCwd, repoRoot, rawText, depth = 
             !(headBase === 'bun' && /^(?:-e|--eval|-p|--print|-)$/.test(flag))) timing.exempt = true;
         subIdx += 1;
       }
-      if (dirArg !== null && (!dirArg || RE_DYNAMIC_TARGET.test(dirArg))) {
+      // Quoted glob characters name literal package directories. Keep the
+      // conservative fallback when inspecting commands without shell syntax.
+      if (dirArg !== null && (!dirArg || /[$~]/.test(dirArg) ||
+          (RE_DYNAMIC_TARGET.test(dirArg) && (!syntax || syntax.dynamicPath || syntax.expands)))) {
         if (timing) timing.exempt = true;
         return { kind: 'escaped', raw: rawText };
       }
@@ -1395,13 +1398,13 @@ function classifyDirectCommandTokens(tokens, segCwd, repoRoot, rawText, depth = 
     if (trustLocalScript && headBase !== 'bun' && (sub === 'exec' || (headBase === 'npm' && sub === 'x'))) {
       let execArgs = rest.slice(subIdx + 1);
       let execCwd = effectiveSegCwd;
-      let workspacesDisabled = false;
+      let skipImplicitWorkspace = false;
       if (headBase === 'npm') {
         // Parse the original argv, including the subcommand. A prefix directory
         // may itself be named exec, and timing normalization removes `--`.
         const parsed = parseNpmArgs(invocation.slice(1), { includeSubcommand: true });
         execArgs = parsed?.forwarded[0] === sub ? parsed.forwarded.slice(1) : [];
-        workspacesDisabled = parsed?.workspacesDisabled;
+        skipImplicitWorkspace = parsed?.skipImplicitWorkspace;
         execCwd = segCwd;
       }
       // npm can replace a package spec such as @scope/tsc with its manifest's binary.
@@ -1413,7 +1416,7 @@ function classifyDirectCommandTokens(tokens, segCwd, repoRoot, rawText, depth = 
           for (const dir of new Set([segCwd, effectiveSegCwd])) {
             const scan = { workspaceManifests: [] };
             const pkg = readNearestPackageJson(repoRoot, dir, scan, 'npm');
-            if (scan.exempt || (!workspacesDisabled && scan.workspaceManifests.length &&
+            if (scan.exempt || (!skipImplicitWorkspace && scan.workspaceManifests.length &&
                 (!pkg?.parsed || dirname(pkg.absPath) !== dir))) {
               return { kind: 'other', raw: rawText };
             }
@@ -1642,7 +1645,8 @@ export function analyzeVerificationCommand(command, options = {}) {
     // successful exit as proof, but retain the timer and failure history.
     const toolIndex = seg.tokens.findIndex(token => !RE_ENV_ASSIGN.test(token));
     const tool = basename(seg.tokens[toolIndex] ?? '').toLowerCase();
-    if (['export', 'declare', 'typeset', 'readonly'].includes(tool)) {
+    // A standalone assignment keeps an existing variable's export attribute.
+    if (toolIndex < 0 || ['export', 'declare', 'typeset', 'readonly'].includes(tool)) {
       exportedNpmConfig ||= seg.tokens.slice(toolIndex + 1).some(arg => {
         const setting = /^npm_config_(workspaces?|usage|script[-_]shell|userconfig|globalconfig)(?:=(.*))?$/i.exec(arg);
         if (!setting) return false;
