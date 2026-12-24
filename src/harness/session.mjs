@@ -10,6 +10,9 @@ import { startModulator } from './modulator.mjs';
 
 const MAX_REFUSED_FINISHES = 8;
 
+// Modulator accepts a check only when its own exit code is visible.
+const CHECK_HINT = 'A check counts only when its exit code is the command\'s: run it alone or join checks with `&&`, without `;` or pipes.';
+
 const ROLE_PROMPT = {
   build: `Implement the spec you are given. Leave your changes uncommitted in the working tree; they are compared with the starting commit. When the work is done and checked, reply with a short report: what changed, which checks you ran and their results, and anything incomplete.`,
   review: `Review the uncommitted change in this disposable copy: \`git status --short\` and \`git diff HEAD\`. Judge whether it does what was asked and what it breaks. Read the surrounding code and run what you need to confirm a finding. Do not fix anything. Reply at the end with only this JSON:
@@ -20,7 +23,7 @@ Use "needs-fix" when there is at least one blocking finding.`,
 function systemPrompt({ role, cwd, transcriptPath, startText }) {
   return [
     `You are working alone in ${cwd}. Nobody will answer questions or approve steps, so decide and continue.`,
-    `Your only tool is bash. Each command starts in a fresh shell in that directory. Set timeout_s for slow commands, and redirect the output of anything you leave running in the background.`,
+    `Your only tool is bash. Each command starts in a fresh shell in that directory. Set timeout_s for slow commands, and redirect the output of anything you leave running in the background. Exit codes are reported for you. ${CHECK_HINT}`,
     `This conversation is stored in ${transcriptPath} and re-read after your commands run. You may edit it to shorten or remove old content you no longer need. Keep it a valid JSON array and keep every tool call paired with its result. The status line after each result shows the context size, cost and time used.`,
     `A reply without a tool call ends the task.`,
     ROLE_PROMPT[role],
@@ -59,10 +62,12 @@ const textOf = message => message.content.filter(block => block.type === 'text')
  * Run one build or review.
  *
  * `complete(context, { signal, sessionId })` returns a Pi AssistantMessage.
+ * `reviewer` is the `{ complete, model, contextWindow }` used for self-reviews.
  * `spend` is shared with self-reviews, so one limit covers the whole run.
  */
 export async function runSession({
   role, task, cwd, repoPath = cwd, complete, model, contextWindow = null, mode = 'active', stacks = [],
+  reviewer = { complete, model, contextWindow },
   stateDir, runDir, signal, spend, startedAt = Date.now(), minutes, reviewDepth = 0, onWarning = () => {},
 }) {
   if (!isPathOutsideCheckout(runDir, cwd)) throw new Error(`Run directory must be outside the checkout: ${runDir}`);
@@ -78,7 +83,7 @@ export async function runSession({
 
   async function reviewRunner({ workspacePath, signal: reviewSignal, reviewDepth: depth, reviewBrief }) {
     const result = await runSession({
-      role: 'review', cwd: workspacePath, repoPath, complete, model, contextWindow, mode, stacks, stateDir, spend,
+      role: 'review', cwd: workspacePath, repoPath, ...reviewer, mode, stacks, stateDir, spend,
       startedAt, minutes, onWarning, signal: reviewSignal, reviewDepth: depth,
       runDir: join(runDir, `review-${++reviews}`),
       task: [task, reviewBrief && `The builder's own report, not verified:\n\n${reviewBrief}`].filter(Boolean).join('\n\n'),
@@ -141,7 +146,8 @@ export async function runSession({
       ...event, content, isError, exitCode: run.exitCode, timedOut: run.timedOut, cancelled: run.cancelled,
       details: { truncation: { truncated: run.truncated } },
     });
-    return { content: changed?.content ?? content, isError };
+    // Added last so rules see only what the command printed.
+    return { content: [...(changed?.content ?? content), ...(isError ? [] : [{ type: 'text', text: 'Exit code 0' }])], isError };
   }
 
   async function runCalls(reply, calls) {
@@ -211,7 +217,7 @@ export async function runSession({
       if (attempt.reviewBlocked || (attempt.reviewResult && !['pass', 'needs-fix'].includes(attempt.reviewResult.verdict))) {
         return end('blocked', { reason: `Self-review did not complete: ${attempt.reviewResult?.error ?? attempt.reason}` });
       }
-      return refuse(attempt.reason);
+      return refuse(attempt.ruleIds?.length ? `${attempt.reason}\n${CHECK_HINT}` : attempt.reason);
     }
     const gates = openGates();
     if (gates.length) return end('blocked', { reason: `Finish checks still open: ${gates.join(', ')}` });

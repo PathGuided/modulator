@@ -11,13 +11,16 @@ const NOT_APPLICABLE = ['use-edit-tools', 'batch-calls'];
 // The default single pass would accept a repair that nobody reviewed.
 const REVIEW_PASSES = 3;
 
-// The review rule carries its own per-session limit. Raise it in the bundled
-// pack only: a team pack is approved by digest and stays as its team wrote it.
-function allowRepeatReviews(loaded) {
+// The bundled review rule runs once per session and skips some models by name.
+// Nobody watches this session, so review every build and every repair. A team
+// pack is approved by digest and stays as its team wrote it.
+function reviewEveryBuild(loaded) {
   if (loaded.layer !== 'universal') return loaded;
   const pack = structuredClone(loaded.pack);
   for (const rule of pack.rules) {
-    if (rule.do?.review && rule.limit) rule.limit.per_session = REVIEW_PASSES;
+    if (!rule.do?.review) continue;
+    delete rule.when.model;
+    rule.limit = { ...rule.limit, per_session: REVIEW_PASSES };
   }
   pack.digest = computePackDigest(pack);
   return { ...loaded, pack, digest: pack.digest };
@@ -28,7 +31,7 @@ export async function startModulator({
 }) {
   const registry = createDefaultRegistry();
   const discovered = discoverPacks({ repoPath, stacks, registry, includeFailedTeamPacks: true });
-  discovered.packs = discovered.packs.map(allowRepeatReviews);
+  discovered.packs = discovered.packs.map(reviewEveryBuild);
   const disabledRules = [...new Set([
     ...NOT_APPLICABLE,
     ...(discovered.config?.disabled_rules ?? []),
@@ -71,6 +74,9 @@ export async function startModulator({
       if (mode !== 'active' || event.type !== 'finish' || event.finish_status !== 'accepted') return;
       openGates = [...new Set(engine.getOpenObligations(sessionId).map(open => open.rule_id).filter(id => gates.has(id)))];
     },
+    observeElixir: resolution.activeRules.some(({ rule }) =>
+      rule.when?.detector === 'elixir_source_edited' ||
+      rule.expect?.detector === 'elixir_compile_or_test_passed_for_head'),
     observeTypeScript: resolution.activeRules.some(({ rule }) =>
       ['ts_source_edited', 'node_esm_ts_import_error'].includes(rule.when?.detector) ||
       ['ts_typecheck_passed_for_head', 'esm_import_fixed_cleanly'].includes(rule.expect?.detector)),

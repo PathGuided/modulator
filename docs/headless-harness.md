@@ -4,6 +4,7 @@
 
 ```sh
 modulator-harness build spec.md --model deepseek/deepseek-flash --budget 2
+modulator-harness build spec.md --model openrouter-meta/meta/muse-ember-1.1 --review-model deepseek/deepseek-flash
 modulator-harness review 41
 modulator-harness review main..my-branch
 ```
@@ -23,6 +24,8 @@ The model has one tool, `bash`. Each command runs in a new shell with a timeout 
 
 A reply without a tool call is an attempt to finish. Modulator's finish gates run first, then a self-review in a separate copy of the changes. If the review asks for fixes, the model repairs the work and it is reviewed again, up to three reviews in total.
 
+Every build gets a self-review. `--review-model` runs it on a different model, which is less likely to share the builder's blind spots.
+
 ## Results
 
 The result is printed as JSON and saved with `log.jsonl` in `runs/` under the Modulator state folder (`MODULATOR_STATE_DIR`). Old runs are not deleted.
@@ -37,15 +40,14 @@ The result is printed as JSON and saved with `log.jsonl` in `runs/` under the Mo
 | `out-of-budget` | 4 | The spending or time limit was reached. A build keeps its partial changes. |
 | `cancelled` | 130 | You stopped the run. |
 
-The spending limit is checked before each request, so the last request can go over it. It needs a model with a price in Pi; for others, only the time limit applies.
+The spending limit is checked before each request, so the last request can go over it. Requests to a model without a price in Pi do not count toward it, so set a time limit for those.
 
 ## Modulator rules
 
 Universal rules, stack packs (`--stack`), `.modulator/` team packs and trust approval work as they do in Pi. For a review, rules come from your checkout and not from the change under review. `--mode silent` or `--mode off` turns off gates and self-review.
 
 - `use-edit-tools` and `batch-calls` are disabled, because they do not apply to a harness that has only `bash`.
-- The TypeScript and Elixir finish gates do not detect files changed through `bash` ([#42](https://github.com/PathGuided/modulator/issues/42)). Until that is fixed, state the required checks in the spec.
-- `fresh-self-review` skips some frontier models. Those builds report `"reviewed": false`.
+- `fresh-self-review` runs for every model and up to three times. In Pi it skips some models by name and runs once.
 
 ## Security
 

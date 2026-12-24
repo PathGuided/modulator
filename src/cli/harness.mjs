@@ -20,6 +20,7 @@ Usage:
 
 Options:
   --model <provider/model[:thinking]>  Model from your Pi configuration (default: Pi's default model)
+  --review-model <provider/model>      Model for a build's self-reviews (default: same as --model)
   --budget <usd>                       Spending limit, self-reviews included (default: 5)
   --minutes <n>                        Time limit (default: 60)
   --stack <name>                       Add a stack pack, such as typescript-node (repeatable)
@@ -74,7 +75,7 @@ export async function main(argv, { openModel = openPiModel } = {}) {
   const { values, positionals } = parseArgs({
     args: argv, allowPositionals: true,
     options: {
-      model: { type: 'string' }, budget: { type: 'string', default: '5' }, minutes: { type: 'string', default: '60' },
+      model: { type: 'string' }, 'review-model': { type: 'string' }, budget: { type: 'string', default: '5' }, minutes: { type: 'string', default: '60' },
       stack: { type: 'string', multiple: true, default: [] }, mode: { type: 'string', default: process.env.MODULATOR_MODE || 'active' },
       help: { type: 'boolean', short: 'h' },
     },
@@ -86,6 +87,7 @@ export async function main(argv, { openModel = openPiModel } = {}) {
   }
   if (!['build', 'review'].includes(role) || !target || positionals.length > 2) throw new Error(`Expected "build <spec.md>" or "review <PR>". See --help.`);
   if (!['active', 'silent', 'off'].includes(values.mode)) throw new Error('--mode must be active, silent or off.');
+  if (role === 'review' && values['review-model']) throw new Error('--review-model applies to build. Use --model to choose the reviewer.');
   const limit = positive(values.budget, 'budget');
   const minutes = positive(values.minutes, 'minutes');
   const warn = text => process.stderr.write(`modulator-harness: ${text}\n`);
@@ -102,8 +104,11 @@ export async function main(argv, { openModel = openPiModel } = {}) {
     if (run(root, 'git', 'status', '--porcelain')) throw new Error('The checkout has uncommitted changes. Commit them or use a new worktree.');
   }
   const model = await openModel(values.model, root);
-  if (model.warning) warn(model.warning);
-  if (!model.priced) warn(`Pi has no price for ${model.label}, so only the time limit applies.`);
+  const reviewModel = values['review-model'] ? await openModel(values['review-model'], root) : model;
+  for (const { warning, priced, label } of new Set([model, reviewModel])) {
+    if (warning) warn(warning);
+    if (!priced) warn(`Pi has no price for ${label}, so its requests do not count toward the spending limit.`);
+  }
 
   const cancel = new AbortController();
   const onSignal = () => cancel.abort(new Error('cancelled'));
@@ -120,10 +125,11 @@ export async function main(argv, { openModel = openPiModel } = {}) {
     const result = {
       ...await runSession({
         role, task, cwd, repoPath: root, complete: model.complete, model: model.label, contextWindow: model.contextWindow,
+        reviewer: { complete: reviewModel.complete, model: reviewModel.label, contextWindow: reviewModel.contextWindow },
         mode: values.mode, stacks: values.stack, stateDir, runDir, spend, minutes, onWarning: warn,
         signal: AbortSignal.any([cancel.signal, AbortSignal.timeout(minutes * 60_000)]),
       }),
-      model: model.label, cost_usd: spend.usd, run_dir: runDir,
+      model: model.label, ...(role === 'build' ? { review_model: reviewModel.label } : {}), cost_usd: spend.usd, run_dir: runDir,
     };
     const text = JSON.stringify(result, null, 2) + '\n';
     writeFileSync(join(runDir, 'result.json'), text, { mode: 0o600 });
@@ -134,6 +140,7 @@ export async function main(argv, { openModel = openPiModel } = {}) {
     process.off('SIGTERM', onSignal);
     rmSync(workspace, { recursive: true, force: true });
     await model.close?.();
+    await reviewModel.close?.();
   }
 }
 

@@ -86,6 +86,29 @@ test('a finish gate that is still open is blocked, not finished', async t => {
   assert.match(result.reason, /diff-hygiene/);
 });
 
+test('the TypeScript gate blocks a bash edit that was never type-checked', async t => {
+  const repo = setup(t);
+  writeFileSync(join(repo.cwd, 'tsconfig.json'), '{}\n');
+  writeFileSync(join(repo.cwd, 'sum.ts'), 'export const sum = 1;\n');
+  git(repo.cwd, 'add', '.');
+  git(repo.cwd, 'commit', '-qm', 'ts');
+  const { complete } = scripted([bash(`echo 'export const sum: string = 2;' > sum.ts`), text('Done.'), text('Still done.')]);
+  const result = await build(repo, complete, { stacks: ['typescript-node'] });
+  assert.equal(result.outcome, 'blocked');
+  assert.match(result.reason, /ts-typecheck-before-finish/);
+});
+
+test('a model the review rule skips in Pi is still reviewed, on the review model', async t => {
+  const builder = scripted([fix('+'), text('Done.')]);
+  const reviewer = scripted([text(PASS)]);
+  const result = await build(setup(t), builder.complete, {
+    model: 'anthropic/claude-sonnet-5-5', reviewer: { complete: reviewer.complete, model: 'mock/reviewer' },
+  });
+  assert.equal(result.outcome, 'finished', result.reason);
+  assert.equal(result.reviewed, true);
+  assert.equal(reviewer.steps.length, 0);
+});
+
 test('a build that changes nothing is blocked', async t => {
   const { complete } = scripted([text('I could not do it.')]);
   assert.equal((await build(setup(t), complete)).outcome, 'blocked');
