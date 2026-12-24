@@ -35,6 +35,7 @@ export const REVIEW_OPT_OUT_REASON = 'Additional review calls disabled by config
 function runGit(cwd, args, options = {}) {
   return execFileSync('git', args, {
     cwd,
+    env: options.env,
     encoding: options.binary ? 'buffer' : 'utf8',
     timeout: options.timeoutMs ?? DEFAULT_GIT_TIMEOUT_MS,
     maxBuffer: options.maxBuffer ?? DEFAULT_GIT_MAX_BUFFER,
@@ -110,16 +111,18 @@ export function createIsolatedWorkspace({
       // in the copy, so `git diff HEAD` shows all of it.
       const base = baseSha ?? git.head_sha;
       const repo = join(containerPath, 'repo.git');
-      runGit(containerPath, ['init', '--bare', '--template=', repo], { timeoutMs });
-      runGit(repo, ['config', 'core.autocrlf', 'false'], { timeoutMs });
+      // A hook may have exported the builder's index or Git directory.
+      const env = Object.fromEntries(Object.entries(process.env).filter(([key]) => !key.startsWith('GIT_')));
+      runGit(containerPath, ['init', '--bare', '--template=', repo], { timeoutMs, env });
+      runGit(repo, ['config', 'core.autocrlf', 'false'], { timeoutMs, env });
       // Older protocols refuse a commit that no ref points to.
-      runGit(repo, ['-c', 'protocol.version=2', 'fetch', '--no-tags', '--depth=1', root, base], { timeoutMs });
-      runGit(repo, ['worktree', 'add', '--detach', workspace, base], { timeoutMs });
+      runGit(repo, ['-c', 'protocol.version=2', 'fetch', '--no-tags', '--depth=1', root, base], { timeoutMs, env });
+      runGit(repo, ['worktree', 'add', '--detach', workspace, base], { timeoutMs, env });
       const patch = runGit(root, [
         'diff', '--no-ext-diff', '--no-textconv', '--binary', base, '--',
       ], { timeoutMs, binary: true });
       if (patch.length) {
-        runGit(workspace, ['apply', '--whitespace=nowarn'], { timeoutMs, input: patch });
+        runGit(workspace, ['apply', '--whitespace=nowarn'], { timeoutMs, env, input: patch });
       }
 
       for (const path of git.untracked_files) {
@@ -133,6 +136,9 @@ export function createIsolatedWorkspace({
         mkdirSync(dirname(dest), { recursive: true });
         cpSync(src, dest, { verbatimSymlinks: true, force: false, errorOnExist: true });
       }
+      // The copy contains only the base, patch and non-ignored untracked files.
+      // Include additions in git diff HEAD even if a new ignore rule matches a committed path.
+      runGit(workspace, ['add', '--intent-to-add', '--all', '--force'], { timeoutMs, env });
     } else {
       cpSync(root, workspace, {
         recursive: true,

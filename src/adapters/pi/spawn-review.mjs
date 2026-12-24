@@ -1,6 +1,6 @@
 // Run only this package's extension in the isolated copy. The child gets
 // file inspection and a fixed Git query instead of an arbitrary shell.
-import { execFileSync } from 'node:child_process';
+import { spawn } from 'node:child_process';
 import { spawnPi, stopPi } from './pi-process.mjs';
 import { createInterface } from 'node:readline';
 import { fileURLToPath } from 'node:url';
@@ -8,15 +8,44 @@ import { fileURLToPath } from 'node:url';
 const extension = fileURLToPath(new URL('../../../extensions/modulator.ts', import.meta.url));
 export const REVIEW_TOOLS = ['read', 'grep', 'find', 'ls', 'modulator_review_diff', 'modulator_complete_review'];
 
-export function reviewDiff(cwd) {
-  const git = (...args) => execFileSync('git', args, {
-    cwd, encoding: 'utf8', maxBuffer: 8 * 1024 * 1024, timeout: 10_000,
-    stdio: ['ignore', 'pipe', 'pipe'],
-  });
-  const status = git('status', '--short', '-uall');
-  const diff = git('diff', '--no-ext-diff', '--no-textconv', '--no-color', 'HEAD', '--');
-  const text = status + '\n' + diff;
-  return text.length <= 60000 ? text : text.slice(0, 60000) + '\n[Diff truncated. Inspect files with read.]';
+// Bounds one result, so that a very large diff cannot fill the reviewer's context.
+const DIFF_PART_CHARS = 60_000;
+
+/** Return status and diff from character `offset`, and say how to get the rest. */
+export async function reviewDiff(cwd, offset = 0) {
+  // Count the full text for the continuation notice, keeping only this page.
+  let page = '';
+  let length = 0;
+  function append(chunk) {
+    const start = Math.max(0, offset - length);
+    if (start < chunk.length && page.length < DIFF_PART_CHARS) {
+      page += chunk.slice(start, start + DIFF_PART_CHARS - page.length);
+    }
+    length += chunk.length;
+  }
+  function git(...args) {
+    return new Promise((resolve, reject) => {
+      const child = spawn('git', args, { cwd, timeout: 10_000, stdio: ['ignore', 'pipe', 'ignore'] });
+      child.stdout.setEncoding('utf8').on('data', append);
+      child.stdout.once('error', reject);
+      child.once('error', reject);
+      child.once('close', (code, signal) => {
+        if (code === 0) resolve();
+        else reject(new Error(`git ${args[0]} failed during review (${signal ?? code})`));
+      });
+    });
+  }
+  await git('status', '--short', '-uall');
+  append('\n');
+  await git('diff', '--no-ext-diff', '--no-textconv', '--no-color', 'HEAD', '--');
+  if (offset > 0 && offset >= length) return `[Nothing at offset ${offset}. The diff has ${length} characters.]`;
+  if (offset + page.length >= length) return page;
+  // End at a line, unless one line fills the whole part. Never split a surrogate pair.
+  const lineEnd = page.lastIndexOf('\n') + 1;
+  if (lineEnd) page = page.slice(0, lineEnd);
+  else if (/[\ud800-\udbff]$/.test(page)) page = page.slice(0, -1);
+  const end = offset + page.length;
+  return `${page}\n[Characters ${offset}-${end} of ${length}. The rest of the diff is not shown. Call modulator_review_diff with offset=${end} to see it.]`;
 }
 
 function mapReviewFindingSeverity(finding) {

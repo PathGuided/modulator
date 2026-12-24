@@ -1377,6 +1377,90 @@ test('v2 child review can inspect the diff and cannot read outside the copy or u
   assert.equal(run.toolResults[2].details.ok, true);
 });
 
+// node --test --test-name-pattern='v2 child review can see' test/v2-e2e.test.mjs
+test('v2 child review can see a whole diff larger than one result, past a line larger than one result', async t => {
+  const ws = makeTempGitRepo();
+  t.after(ws.cleanup);
+  const lines = Array.from({ length: 900 }, (_, i) => `changed line ${i} ${'x'.repeat(60)}`);
+  // An odd prefix puts a part boundary inside one of the two-unit characters.
+  lines[450] = `a${'😀'.repeat(70_000)}`;
+  writeFileSync(join(ws.dir, 'README.md'), lines.join('\n') + '\n');
+  const expected = execFileSync('git', ['diff', '--no-color', 'HEAD', '--'], { cwd: ws.dir, encoding: 'utf8' });
+
+  const parts = [];
+  const next = ctx => {
+    const last = ctx.messages.at(-1);
+    let offset = 0;
+    if (last.role === 'toolResult') {
+      const text = last.content[0].text;
+      const more = /\n\[Characters \d+-\d+ of \d+\. The rest of the diff is not shown\. Call modulator_review_diff with offset=(\d+) to see it\.\]$/.exec(text);
+      parts.push(more ? text.slice(0, more.index) : text);
+      if (!more) return piAi.fauxAssistantMessage([piAi.fauxToolCall('modulator_complete_review', { verdict: 'pass', findings: [] })], { stopReason: 'toolUse' });
+      offset = Number(more[1]);
+    }
+    return piAi.fauxAssistantMessage([piAi.fauxToolCall('modulator_review_diff', offset ? { offset } : {})], { stopReason: 'toolUse' });
+  };
+  await runV2PiSession({
+    workspace: ws,
+    env: { PI_MODULATOR_ROLE: 'review', PI_MODULATOR_REVIEW_DEPTH: '1', PI_MODULATOR_NO_REVIEW: '1' },
+    prompts: ['Review the change'],
+    responses: Array(12).fill(next),
+  });
+  assert.ok(parts.length > 1);
+  assert.ok(parts.every(part => part.length <= 60_000 && part.isWellFormed()));
+  assert.ok(parts.join('') === ` M README.md\n\n${expected}`, 'the parts together must be the whole diff');
+});
+
+// node --test --test-name-pattern='v2 session can read' test/v2-e2e.test.mjs
+test('v2 session can read an output it stored, also after the rule packs reload', async t => {
+  const ws = makeTempGitRepo();
+  t.after(ws.cleanup);
+  const body = Array.from({ length: 700 }, (_, i) => `line ${i}`).join('\n');
+  writeFileSync(join(ws.dir, 'long.txt'), body);
+  let stored;
+  const read = path => piAi.fauxAssistantMessage([piAi.fauxToolCall('read', { path })], { stopReason: 'toolUse' });
+  const run = await runV2PiSession({
+    workspace: ws,
+    prompts: ['Read the file', '/modulator stack elixir', 'Read all of it'],
+    responses: [
+      () => read('long.txt'),
+      ctx => {
+        const text = ctx.messages.at(-1).content[0].text;
+        assert.match(text, /This is an extract\. Read that file in parts to see the rest\./);
+        stored = /output stored outside checkout at (.+) \(lines=/.exec(text)[1];
+        return piAi.fauxAssistantMessage('Stored.');
+      },
+      () => read(stored),
+      () => piAi.fauxAssistantMessage('Done.'),
+    ],
+  });
+  assert.equal(run.toolResults[0].details.storedArtifactPath, stored);
+  assert.equal(run.toolResults[1].isError, false);
+  assert.equal(run.toolResults[1].firstText, body);
+});
+
+// node --test --test-name-pattern='told to run a command' test/v2-e2e.test.mjs
+test('v2 review is told to run a command only when it has a shell', async t => {
+  const ws = makeTempGitRepo();
+  t.after(ws.cleanup);
+  const probeNotes = async env => {
+    const run = await runV2PiSession({
+      workspace: ws,
+      env: { PI_MODULATOR_ROLE: 'review', PI_MODULATOR_NO_REVIEW: '1', ...env },
+      prompts: ['Review the change'],
+      responses: [
+        ...Array.from({ length: 5 }, () => () =>
+          piAi.fauxAssistantMessage([piAi.fauxToolCall('read', { path: 'README.md' })], { stopReason: 'toolUse' })),
+        () => piAi.fauxAssistantMessage([piAi.fauxToolCall('modulator_complete_review', { verdict: 'pass', findings: [] })], { stopReason: 'toolUse' }),
+      ],
+    });
+    assert.equal(run.toolResults.length, 6);
+    return run.toolResults.flatMap(r => r.appendedTexts).filter(text => text.includes('live command')).length;
+  };
+  assert.equal(await probeNotes({ PI_MODULATOR_REVIEW_DEPTH: '1' }), 0, 'the isolated reviewer has no shell');
+  assert.equal(await probeNotes({}), 1, 'a review session the user starts has one');
+});
+
 // node --test --test-name-pattern='review verdict' test/v2-e2e.test.mjs
 test('review verdict requires a final answer or a successful tool and preserves actionable findings', () => {
   const result = { verdict: 'pass', findings: [{ severity: 'MED', actionable: true, file: 'src/app.ts' }] };

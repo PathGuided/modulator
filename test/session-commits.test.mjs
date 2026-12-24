@@ -42,7 +42,7 @@ async function startBuild(t, { role = 'build', model = 'mock/workhorse', allowRe
     cwd, scratchDir: join(outer, 'scratch'), registry, allowReviewCalls,
     budgets: { retries: { max_review_passes_per_session: 3 } },
     reviewRunner: async ({ workspacePath }) => {
-      diffs.push(reviewDiff(workspacePath));
+      diffs.push(await reviewDiff(workspacePath));
       return { verdict, findings: [] };
     },
   });

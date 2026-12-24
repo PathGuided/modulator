@@ -711,6 +711,11 @@ describe('Universal Review & Finish Detectors', () => {
     assert.deepEqual(run('nothing_executed', readHistory[3], { history: readHistory }, { min: 4 }), { matched: true });
     assert.deepEqual(run('executed', readHistory[3]), { matched: false });
 
+    const inSession = (has_shell) =>
+      run('nothing_executed', { ...readHistory[3], observations: { facts: { has_shell } } }, { history: readHistory }, { min: 4 });
+    assert.deepEqual(inSession(false), { matched: false }, 'a session without a shell cannot execute anything');
+    assert.deepEqual(inSession(true), { matched: true });
+
     const probe = makeToolResult({
       role: 'review',
       phase: 'review-1',

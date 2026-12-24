@@ -38,6 +38,7 @@ import {
 } from './observations.mjs';
 import { citesSource, describeFinding, findingsToAnswer, quotesRequirement, REVIEW_OPT_OUT_REASON } from './isolated-review.mjs';
 import { createStackSession, finishStackEvidence } from '../stack-session.mjs';
+import { SHELL_TOOLS } from '../../detectors/helpers.mjs';
 
 const RE_SESSION_ID = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/;
 const RE_PHASE = /^[a-z0-9][a-z0-9._:-]{0,63}$/;
@@ -362,6 +363,7 @@ export function createPiHookController({
   observeTypeScript = true,
   observeElixir = true,
   initialSeq = 0,
+  getActiveTools = null, // Names of the tools the model can call now. Omit when unknown.
   onEvent = null,
   onDelivery = null,
   rejectionHelp = 'Call modulator_complete_build with rejected_findings. For a requirement conflict, use { "finding": <number>, "requirement": "<exact words from the spec or the user>" }. For a factual error, use { "finding": <number>, "evidence": "<path>:<line>: <exact source text, 8+ characters>" }. The user must verify your interpretation.',
@@ -985,6 +987,10 @@ export function createPiHookController({
       diffReads,
       diffOutput: rawText,
       diffTruncated: Boolean(event.details?.truncation?.truncated),
+      // `powershell` is Pi's shell tool for Windows.
+      extraFacts: getActiveTools && {
+        has_shell: getActiveTools().some((name) => SHELL_TOOLS.has(name) || name === 'powershell'),
+      },
       ...stackSession.contexts(tracked?.startDigests),
     });
 
