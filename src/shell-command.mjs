@@ -312,9 +312,14 @@ export function powerShellToPosix(command) {
 
 // A zero width means the option could consume a command or project name.
 // In that case there is no reliable evidence about what npm actually ran.
-export function npmOptionWidth(option) {
+export function npmOptionWidth(option, next) {
   if (/^--(?:cache|userconfig|globalconfig|registry|loglevel|logs-dir|script-shell|shell)$/.test(option)) return 2;
-  if (/^(?:--silent|-s|--verbose|--offline|--prefer-offline|--prefer-online|--ignore-scripts|--yes|-y|--no|--no-yes|--no-install|--quiet|-q)$/.test(option)) return 1;
+  // npm consumes an explicit boolean. npx stops at the first positional
+  // argument, so its caller deliberately supplies only the option.
+  if (/^(?:--offline|--prefer-offline|--prefer-online|--ignore-scripts|--yes|-y|--no|--no-yes)$/.test(option)) {
+    return next === 'true' || next === 'false' ? 2 : 1;
+  }
+  if (/^(?:--silent|-s|--verbose|--no-install|--quiet|-q)$/.test(option)) return 1;
   return option.includes('=') ? 1 : 0;
 }
 

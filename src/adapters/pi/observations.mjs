@@ -1110,7 +1110,7 @@ function npmScriptArgs(args) {
       forwarded.push(arg);
       continue;
     }
-    const width = npmOptionWidth(arg);
+    const width = npmOptionWidth(arg, args[i + 1]);
     if (!width) return null;
     i += width - 1;
   }
@@ -1234,9 +1234,10 @@ function classifyDirectCommandTokens(tokens, segCwd, repoRoot, rawText, depth = 
     const npmArgs = headBase === 'npx' ? Math.min(optionEnd, npxCommandIndex(rest)) : optionEnd;
     // Usage mode can exit without a check. An explicit script shell can
     // replace the command entirely, including when selected by env.exe.
+    // npm accepts unique abbreviations of usage starting at -usa.
     const uncertainNpm = (headBase === 'npm' || headBase === 'npx') && (
       tokens.slice(0, idx).some(arg => /^npm_config_(?:usage=(?!false$)|script[-_]shell=).+/i.test(arg)) ||
-      rest.slice(1, npmArgs).some(arg => /^(?:--usage|--versions|-[vH?]|--script-shell|--shell)(?:=|$)/.test(arg))
+      rest.slice(1, npmArgs).some(arg => /^-+(?:usa(?:ge?)?|versions|[vhH?]|help|script-shell|shell)(?:=|$)/.test(arg))
     );
     if (uncertainNpm || rest.some(arg => /^(?:--if-present|--dry-run|--help|-h|--version)(?:=|$)/.test(arg))) {
       if (timing) timing.exempt = true;
@@ -1311,7 +1312,7 @@ function classifyDirectCommandTokens(tokens, segCwd, repoRoot, rawText, depth = 
         dirArg = flag.slice('--cwd='.length);
         subIdx += 1;
       } else if (headBase === 'npm' && flag !== '--') {
-        const width = npmOptionWidth(flag);
+        const width = npmOptionWidth(flag, rest[subIdx + 1]);
         if (!width) {
           if (timing) timing.exempt = true;
           return { kind: 'other', raw: rawText };

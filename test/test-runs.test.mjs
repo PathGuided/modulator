@@ -735,6 +735,7 @@ test('Windows package options cannot give compiler credit for an unexecuted root
     'npx.cmd --logs-dir logs/tsc.cmd node -e "process.exit(0)"', 'npx.cmd --unknown tsc eslint .',
     'npx.cmd -H tsc', 'npx.cmd -? tsc', 'npm.cmd test -H',
     'npm.cmd --usage run typecheck', 'npm.cmd --versions run typecheck',
+    'npm.cmd -usage=true test', 'npm.cmd --usag=true test',
     'npx.cmd --usage tsc', 'npx.cmd --versions tsc',
     'env.exe NPM_CONFIG_USAGE=true npm.cmd run typecheck', 'env.exe NPM_CONFIG_USAGE=true npx.cmd tsc',
     'npx.cmd --cache .cache/tsc eslint .', 'npx.cmd --userconfig configs/tsc.cmd eslint .',
@@ -799,6 +800,10 @@ test('Windows file names of known tools read like the plain names', (t) => {
     ['npm.cmd run build', null, 1800],
     // The script runs a migration.
     ['npm.cmd run deploy', null, null],
+    ['npm.cmd --prefer-offline true run deploy', null, null],
+    ['npm --prefer-online false run deploy', null, null],
+    ['npm.cmd --prefer-offline run typecheck', 'types', 600],
+    ['npm.cmd --offline false run typecheck', 'types', 600],
     ['echo yes | npm.cmd run deploy', null, null],
     ['cross-env CI=1 npm.cmd run deploy', null, null],
     ['out=$(npm.cmd run deploy)', null, null],
