@@ -191,9 +191,18 @@ describe('Pack discovery, `.modulator/` loading, and digest verification (loader
       assert.deepEqual(detected(dir), {});
     });
 
+    it('uses the literal tracked filename when it starts with @', () => {
+      const dir = makeProject({ '@app/tsconfig.json': '{}' });
+      assert.deepEqual(detected(dir), { 'typescript-node': '@app/tsconfig.json' });
+    });
+
     it('yields to every explicit choice and to a packs folder without the stack', () => {
       const dir = makeProject({ 'mix.exs': MIX, 'tsconfig.json': '{}' });
       assert.deepEqual(detected(dir, { detectStacks: undefined }), {}, 'replay and evaluation do not ask for detection');
+      const named = discoverPacks({ repoPath: dir, stacks: ['elixir'], detectStacks: true });
+      assert.equal(named.ok, true, named.errors.join('; '));
+      assert.deepEqual(named.packs.filter(pack => pack.layer === 'stack').map(pack => pack.pack_id),
+        ['pathguided-stack-elixir']);
       const elixir = resolve(HERE, '../packs/stack/elixir/pack.json');
       assert.deepEqual(detected(dir, { extraPackPaths: [elixir] }), { elixir: 'named' });
       const packsDir = makeTempDir();

@@ -784,7 +784,7 @@ export function discoverPacks({
     }
   }
 
-  if (detectStacks && repoResult && !Object.hasOwn(repoResult.config ?? {}, 'stacks') &&
+  if (detectStacks && mergedStacks.length === 0 && repoResult && !Object.hasOwn(repoResult.config ?? {}, 'stacks') &&
       !extraPacks.some((p) => p.layer === 'stack')) {
     for (const { stack, file } of detectProjectStacks(repoResult.repo_path)) {
       const found = loadBundledPacks({ packsDir, stacks: [stack], includeUniversal: false, registry });

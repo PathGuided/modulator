@@ -122,13 +122,13 @@ function toolPath(path) {
   return value;
 }
 
-export function resolveInsideCheckout(cwd, candidatePath) {
+export function resolveInsideCheckout(cwd, candidatePath, { literal = false } = {}) {
   const invalid = { ok: false, reason: 'invalid_path', absPath: null, relPath: null };
   if (typeof cwd !== 'string' || !cwd || typeof candidatePath !== 'string' || !candidatePath.trim()) {
     return invalid;
   }
   try {
-    const path = toolPath(candidatePath);
+    const path = literal ? candidatePath : toolPath(candidatePath);
     const absPath = canonicalPath(resolve(cwd, path));
     const rel = relative(canonicalPath(cwd), absPath);
     if (outside(rel)) return { ok: false, reason: 'escapes_checkout', absPath, relPath: rel };
@@ -490,7 +490,8 @@ function hasIgnoredSegment(relPosix) {
 }
 
 export function readSmallFileInsideCheckout(root, targetPath, maxBytes = MAX_SMALL_CONFIG_BYTES) {
-  const res = resolveInsideCheckout(root, targetPath);
+  // Git and project metadata supply literal paths, including names such as @app.
+  const res = resolveInsideCheckout(root, targetPath, { literal: true });
   if (!res.ok) return null;
   try {
     const stat = lstatSync(res.absPath, { throwIfNoEntry: false });
