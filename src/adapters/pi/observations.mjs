@@ -1654,9 +1654,10 @@ const RE_ROOT_SEARCH = new RegExp(
   String.raw`${RE_COMMAND_START}find(?:[ \t]+-(?:[HLPEXdsx]+|O\d|D[ \t]+\w+))*(?:[ \t]+--)?(?:[ \t]+[^\s;&|()<>!-][^\s;&|()<>]*)*[ \t]+/+(?=[\s;&|)<>]|$)`);
 // Commands that finish quickly or only read what a search prints.
 const RE_QUICK_COMMAND = new RegExp(
-  // Only skip xargs options whose operands are known. An arbitrary replacement
-  // word after -I could itself look like a quick program.
-  String.raw`^\s*(?:(?:if|then|elif|else|while|until|do|!|time|env|exec|sudo|\w+=\S*|xargs(?:\s+-(?:0|r|I\s*\{\}|[nP]\s*\d+))*)(?:\s+|$))*(?:["\s]*$|` +
+  String.raw`^\s*(?:(?:if|then|elif|else|while|until|do|!|time|env|exec|sudo|\w+=\S*)(?:\s+|$))*(?:["\s]*$|` +
+  // Require a known consumer. With a bare wrapper such as env, xargs can
+  // supply an executable from the search results.
+  String.raw`xargs(?:\s+-(?:0|r|I\s*\{\}|[nP]\s*\d+))*\s+(?:/(?:usr/)?bin/)?(?:ls|stat|file|cat|head|echo|wc|dirname|basename|realpath|readlink)(?=\s|$)|` +
   String.raw`(?:/(?:usr/)?bin/)?(?:find|cd|pwd|echo|printf|ls|cat|head|tail|grep|egrep|sort|uniq|wc|cut|tr|which|type|test|\[\[?|true|false|:|for|read|done|fi|export|set|stat|file|dirname|basename|realpath|readlink)(?=\s|$)|` +
   String.raw`(?:exit|return)(?:\s+\d+)?\s*$|command\s+-[vV]\s+|(?:node|npm|pnpm|yarn|tsc|vue-tsc)\s+(?:--version|-v)\s*$|npm\s+(?:bin|config\s+get|ls|list|prefix|root)(?=\s|$))`);
 

@@ -225,7 +225,8 @@ export function exposeCommandSubstitutions(command) {
       offset = index + 1;
     }
   });
-  return parsed ? [current + command.slice(offset), ...nested].join(';\n') : null;
+  // Newlines also separate commands that already end in a semicolon.
+  return parsed ? [current + command.slice(offset), ...nested].join('\n') : null;
 }
 
 // Inspect each command after exposing substitutions. Quoted semicolons and
