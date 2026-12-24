@@ -68,7 +68,7 @@ console.log(JSON.stringify(computeOpenCodeCompatibleDisables(bundled.packs), nul
 | Pack | Rules requiring disablement or replacement | Missing capability | Compatible rules that remain active |
 | --- | --- | --- | --- |
 | `pathguided-universal` | `offload-large-output`, `shell-output-compact` | `change_output` | `environment-facts`, `review-brief`, `block-root-traversal`, `edit-mismatch`, `missing-path`, `recover-truncated-write`, `use-edit-tools`, `batch-calls`, `trace-callers`, `review-live-probe` |
-| `pathguided-universal` | `green-checkpoint`, `diff-hygiene`, `inspect-diff`, `triage-findings`, `trace-test-flaw`, `escalate-advisory` | `refuse_finish` | (same as above) |
+| `pathguided-universal` | `green-checkpoint`, `diff-hygiene`, `inspect-diff` (only if a team pack [turns it on](../../packs/universal/README.md#turn-on-inspect-diff)), `triage-findings`, `trace-test-flaw`, `escalate-advisory` | `refuse_finish` | (same as above) |
 | `pathguided-universal` | `fresh-self-review` | `isolated_review` | (same as above) |
 | `pathguided-universal` | None: the plugin turns off `limit-root-search-time`, `limit-test-time` and `limit-command-time` itself, because OpenCode already limits `bash` commands to 120 seconds by default | `change_input` | (same as above) |
 | `pathguided-stack-typescript-node` | `ts-typecheck-before-finish` | `refuse_finish` | `ts-node-esm-import-extension` |
@@ -79,7 +79,7 @@ To run the compatible universal subset in `build` mode via environment variables
 ```sh
 export MODULATOR_ROLE=build
 export MODULATOR_MODE=active
-export OPENCODE_MODULATOR_DISABLE_RULES=diff-hygiene,escalate-advisory,fresh-self-review,green-checkpoint,inspect-diff,offload-large-output,shell-output-compact,trace-test-flaw,triage-findings
+export OPENCODE_MODULATOR_DISABLE_RULES=diff-hygiene,escalate-advisory,fresh-self-review,green-checkpoint,offload-large-output,shell-output-compact,trace-test-flaw,triage-findings
 ```
 
 Alternatively, place the same list in `.modulator/config.json` under `disabled_rules`. Disabling a rule deliberately removes its enforcement; to retain a reminder without finish refusal (for example, after TypeScript edits), replace the rule in an approved `.modulator/pack.json` with a `tool_result` rule that uses only `do.tell`.

@@ -206,7 +206,9 @@ test('a piped run triggers inspect-diff only when its output shows a pass', asyn
   const cwd = repo(t, { test: 'node --test' });
   writeFileSync(join(cwd, 'a.mjs'), 'export {};\n'.repeat(60));
   const registry = createDefaultRegistry();
-  const packs = loadBundledPacks({ registry }).packs.map(({ pack }) => pack);
+  const [{ pack: { digest, ...pack } }] = loadBundledPacks({ registry }).packs;
+  // The rule is off by default.
+  const packs = [{ ...pack, rules: pack.rules.map((rule) => rule.id === 'inspect-diff' ? { ...rule, enabled: true } : rule) }];
   const adapter = createPiAdapter({ cwd, registry, reviewRunner: async () => ({ verdict: 'pass', findings: [] }) });
   const engine = createEngine({ packs, registry, capabilities: adapter.getCapabilities(), mode: 'active' });
   const controller = createPiHookController({ adapter, engine, role: 'build' });

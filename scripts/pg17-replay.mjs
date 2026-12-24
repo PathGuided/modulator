@@ -98,6 +98,7 @@ function summarizeReplayGaps(replayGaps) {
 }
 
 function classifyZeroOpportunityRule(rule, run, missingObsSet) {
+  if (rule.enabled === false) return 'Off by default in this pack';
   const { events } = run;
   const w = rule.when;
   const roles = w.role ? (Array.isArray(w.role) ? w.role : [w.role]) : ['chat', 'build', 'review'];
