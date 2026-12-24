@@ -20,11 +20,11 @@ import {
   validateEvent,
 } from '../../contracts/index.mjs';
 import { parseCommaList, parseStackChoice, pickEnv } from '../env.mjs';
+import { createAdapterRecordStore } from '../records.mjs';
 import { createEngine } from '../../core/index.mjs';
 import { createDefaultRegistry } from '../../detectors/index.mjs';
 import {
   DEFAULT_BUNDLED_PACKS_DIR,
-  createRecordStore,
   createTrustStore,
   defaultStateDir,
   discoverPacks,
@@ -1379,7 +1379,7 @@ export async function createOpenCodePluginRuntime(ctx = {}, options = {}, env = 
   const trustStore = options.trustStore ?? createTrustStore({ stateDir: config.stateDir });
   const recordSink =
     options.recordSink ??
-    createRecordStore({
+    createAdapterRecordStore({
       stateDir: config.stateDir,
       repoPath,
       localOnly: discovery.config?.local_only !== false,
