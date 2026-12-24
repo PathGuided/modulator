@@ -122,6 +122,30 @@ test('lint totals fail a run only when they count errors', () => {
   }
 });
 
+// Lines printed by Node 22 to 26. Node 26 marks the `todo` test with `⚠` but keeps the heading.
+// node --test --test-name-pattern='failing todo' test/test-runs.test.mjs
+test('a failing todo test does not fail the run', () => {
+  const observe = (command, exitCode, outputText) => {
+    const { passed, failed_cases } = extractTestRunObservation({ command, exitCode, outputText });
+    return { passed, failed: failed_cases };
+  };
+  const totals = '\nℹ fail 0\n\n✖ failing tests:\n\n';
+  for (const line of ['✖ later (0.3ms) # TODO', '✖ later (0.3ms) # needs a (slow) server', '⚠ later (0.3ms) # TODO']) {
+    const output = line + totals + line;
+    assert.deepEqual(observe('npm test', 0, output), { passed: true, failed: undefined }, line);
+    assert.deepEqual(observe('npm test | tail', 0, output), { passed: true, failed: undefined }, line);
+    assert.equal(observe('npm test | tail', 0, line).passed, null, line);
+  }
+  assert.equal(observe('npm test', 0, 'not ok 1 - later # TODO needs a server\n# fail 0').passed, true);
+
+  for (const line of [
+    '✖ rejects # TODO marker (0.3ms)', '✖ retries (2ms) # TODO (0.3ms)', '✖ known bug (0.3ms) # EXPECTED FAILURE',
+    'not ok 1 - rejects \\# TODO marker', 'not ok 1 - known bug # EXPECTED FAILURE',
+  ]) {
+    assert.deepEqual(observe('npm test | grep -v ok', 0, `✖ later (0.3ms) # TODO\n${line}`), { passed: false, failed: [line] });
+  }
+});
+
 // npm 11 prints no error when a script's last command fails and the output is piped.
 // node --test --test-name-pattern='last thing' test/test-runs.test.mjs
 test('totals from a package script count only when the runner is the last thing it runs', (t) => {
