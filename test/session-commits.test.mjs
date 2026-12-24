@@ -230,6 +230,22 @@ test('Committed build work: commits made before switching to the build role are 
   assert.deepEqual(build.diffs.map(files), [['route.txt']]);
 });
 
+// node --test --test-name-pattern='nested checkout' test/session-commits.test.mjs
+test('Committed build work: a nested checkout neither blocks nor repeats a review', async t => {
+  const build = await startBuild(t);
+  build.git('worktree', 'add', '-q', '--detach', 'nested');
+  await build.finish();
+  assert.deepEqual(build.diffs, []);
+
+  build.write('app.txt', 'edited\n');
+  await build.finish();
+  build.write('nested/app.txt', 'from another agent\n');
+  build.git('-C', 'nested', 'commit', '-qam', 'Work of another agent');
+  await build.finish();
+  assert.deepEqual(build.diffs.map(files), [['app.txt']]);
+  assert.deepEqual(build.notices, []);
+});
+
 for (const [name, options] of [
   ['the user turned reviews off', { allowReviewCalls: false }],
   ['the review rule excludes the model', { model: 'claude-opus-4-5' }],
