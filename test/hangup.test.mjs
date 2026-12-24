@@ -59,11 +59,11 @@ async function assertStopped(pid) {
   assert.fail('the command is still running');
 }
 
-function startAb(t, terminal, env = {}, fixture = setup(t)) {
+function startAb(t, terminal, env = {}, fixture = setup(t), check) {
   const { root } = fixture;
   writeFileSync(join(root, 'tasks.json'), JSON.stringify({ tasks: [{
     name: 'task', repo: 'repo', prompt: 'x',
-    check: 'cd "$TEST_DIR"; echo $$ >> check; while [ ! -e finish-check ]; do sleep 0.05; done',
+    check: check ?? 'cd "$TEST_DIR"; trap "touch cleaned; exit 1" INT TERM; echo $$ >> check; while [ ! -e finish-check ]; do sleep 0.05; done',
   }] }));
   writeFileSync(join(root, 'pi.mjs'), `#!/usr/bin/env node
 import { spawn } from 'node:child_process';
@@ -114,6 +114,46 @@ test('a detached A/B run survives hangups during Pi and during its check', posix
   assert.deepEqual(await exited, [0, null]);
   assert.equal(readFileSync(join(root, 'check'), 'utf8'), check + '\n', 'the grader ran exactly once');
   assert.deepEqual(collectResults(join(root, 'out')).map(result => result.pass), [true]);
+});
+
+// node --test --test-name-pattern='during a check' test/hangup.test.mjs
+for (const [terminal, signal] of [[false, 'SIGINT'], [true, 'SIGTERM']]) {
+  test(`${signal} during a check stops it and records no result ${terminal ? 'in a terminal' : 'when detached'}`, posixOnly, async t => {
+    const { root, pids, child, exited } = startAb(t, terminal);
+    writeFileSync(join(root, 'finish-pi'), '');
+    const check = await pidFrom(join(root, 'check'), child);
+    pids.push(check);
+    // Only the runner gets the signal, so it has to stop the check itself.
+    process.kill(child.pid, signal);
+    assert.deepEqual(await exited, [1, null]);
+    await assertStopped(check);
+    assert.equal(existsSync(join(root, 'cleaned')), true, 'the check received the signal');
+    assert.deepEqual(collectResults(join(root, 'out')), []);
+  });
+}
+
+test('Ctrl+C during a check stops a child that outlives its shell', posixOnly, async t => {
+  const { root, pids, child, exited } = startAb(t, true, {}, setup(t), `
+    trap 'exit 1' INT TERM
+    (trap '' INT TERM; exec sleep 30) &
+    echo $! > "$TEST_DIR/grandchild"
+    wait
+  `);
+  writeFileSync(join(root, 'finish-pi'), '');
+  const grandchild = await pidFrom(join(root, 'grandchild'), child);
+  pids.push(grandchild);
+  process.kill(-child.pid, 'SIGINT');
+  assert.deepEqual(await exited, [1, null]);
+  await assertStopped(grandchild);
+  assert.deepEqual(collectResults(join(root, 'out')), []);
+});
+
+test('the check output limit counts bytes across both streams', posixOnly, async t => {
+  const { root, exited } = startAb(t, false, {}, setup(t),
+    `node -e 'process.stdout.write("ü".repeat(350000)); process.stderr.write("ü".repeat(350000))'`);
+  writeFileSync(join(root, 'finish-pi'), '');
+  await exited;
+  assert.deepEqual(collectResults(join(root, 'out')).map(result => result.pass), [false]);
 });
 
 // node --test --test-name-pattern='hangup during Git setup' test/hangup.test.mjs
