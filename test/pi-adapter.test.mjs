@@ -2637,6 +2637,7 @@ test('Compiler evidence requires a stable snapshot, process status and project c
   for (const failed of [
     'npx tsc --noEmit src/*.ts', 'npx tsc --noEmit -p "$PWD"',
     'npx tsc --noEmit "$PWD/src/validate.ts"', 'npx tsc -b "$PWD"',
+    'npx tsc --noEmit --incremental --tsBuildInfoFile "$TMPDIR/project.tsbuildinfo"',
   ]) {
     assert.equal(check(failed).facts.ts_typecheck_covers_changed_projects, false, failed);
     updates.length = 0;

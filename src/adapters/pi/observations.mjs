@@ -765,6 +765,7 @@ function readNearestPackageJson(root, startDirAbs, timing, installManager = null
           if (!installManager) return nearest;
           // An install from a workspace can also run the root package's hooks.
           if (parsed.workspaces) {
+            timing.workspaceManifest = parsed;
             timing.exempt = true;
             return nearest;
           }
@@ -1047,6 +1048,7 @@ function hashInputFiles(root, candidateFiles, stack) {
 
 function parseTscInvocation(args, segCwd, rawText) {
   let buildMode = false;
+  let variableOption = false;
   const projectArgs = [];
   const explicitFiles = [];
   for (let i = 0; i < args.length; i += 1) {
@@ -1063,7 +1065,10 @@ function parseTscInvocation(args, segCwd, rawText) {
     if (RE_TS_VALUE_FLAG.test(tok)) {
       // A list ends before a following option, even when it has no entries.
       const list = /^--?(?:types|typeRoots|lib|moduleSuffixes|customConditions|excludeDirectories|excludeFiles)$/i.test(tok);
-      if (!list || !args[i + 1]?.trimStart().startsWith('-')) i += 1;
+      if (!list || !args[i + 1]?.trimStart().startsWith('-')) {
+        i += 1;
+        if (args[i]?.includes('$')) variableOption = true;
+      }
       continue;
     }
     // Unconsumed @arguments are response files. Their options are unknown.
@@ -1088,6 +1093,7 @@ function parseTscInvocation(args, segCwd, rawText) {
     segCwd,
     projectArgs,
     buildMode,
+    variableOption,
     explicitFiles,
     raw: rawText,
   };
@@ -1110,9 +1116,10 @@ const RE_NPM_SEPARATOR = /^-{2,}$/;
 
 // npm exec tries the package's own executables before node_modules/.bin.
 function declaresBin(pkg, name) {
-  if (typeof pkg?.bin === 'string') return typeof pkg.name === 'string' && pkg.name.split('/').at(-1) === name;
-  if (Array.isArray(pkg?.bin)) return pkg.bin.some(path => typeof path === 'string' && basename(path) === name);
-  return Object.hasOwn(pkg?.bin ?? {}, name);
+  if (!pkg?.bin) return false;
+  const names = typeof pkg.bin === 'string' ? [pkg.name] :
+    Array.isArray(pkg.bin) ? pkg.bin : Object.keys(pkg.bin);
+  return names.some(key => typeof key === 'string' && posix.basename(key.replaceAll('\\', '/')) === name);
 }
 
 function classifyDirectCommandTokens(tokens, segCwd, repoRoot, rawText, depth = 0, timing) {
@@ -1396,9 +1403,8 @@ function classifyDirectCommandTokens(tokens, segCwd, repoRoot, rawText, depth = 
           // can move it to the package root. A nested tsconfig would then be wrong.
           const scan = {};
           const pkg = readNearestPackageJson(repoRoot, segCwd, scan, 'npm');
-          const selected = effectiveSegCwd === segCwd ? pkg : readNearestPackageJson(repoRoot, effectiveSegCwd);
-          const workspace = scan.exempt && segCwd !== repoRoot ? readNearestPackageJson(repoRoot, repoRoot) : null;
-          if (declaresBin(selected?.parsed, bin) || declaresBin(workspace?.parsed, bin)) {
+          const selected = effectiveSegCwd === segCwd ? pkg : readNearestPackageJson(repoRoot, effectiveSegCwd, scan, 'npm');
+          if (declaresBin(selected?.parsed, bin) || declaresBin(scan.workspaceManifest, bin)) {
             return { kind: 'other', raw: rawText };
           }
           if (scan.exempt && (!pkg?.parsed || dirname(pkg.absPath) !== segCwd)) {
@@ -1514,6 +1520,7 @@ function classifyDirectCommandTokens(tokens, segCwd, repoRoot, rawText, depth = 
             projectArgs: firstTc.projectArgs,
             buildMode: firstTc.buildMode,
             explicitFiles: firstTc.explicitFiles,
+            variableOption: firstTc.variableOption,
             unresolvedFiles: firstTc.unresolvedFiles,
             raw: rawText,
             scriptName,
@@ -1608,7 +1615,7 @@ export function analyzeVerificationCommand(command, options = {}) {
     if (info.kind === 'ts_typecheck') {
       // Preserve the compiler's timer and failure history for positional
       // source and build paths. An arbitrary variable can instead be a flag.
-      const pathOperand = info.projectArgs.some(arg => arg.includes('$')) ||
+      const pathOperand = info.variableOption || info.projectArgs.some(arg => arg.includes('$')) ||
         info.explicitFiles.some(arg => arg.includes('$') && (arg.includes('/') || RE_TS_SOURCE_FILE.test(arg)));
       if (seg.expands && !pathOperand) info.kind = 'non_check_ts';
       else if (seg.expands || seg.dynamicPath) info.unresolvedFiles = true;
