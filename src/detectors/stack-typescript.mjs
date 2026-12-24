@@ -86,10 +86,12 @@ export const STACK_TYPESCRIPT_DETECTORS = Object.freeze([
     events: ['tool_result', 'finish'],
     supportsExpect: false,
     run: (event, state) => {
-      if (isCancelledOrTimedOut(event)) return unknownResult();
-
       const facts = event?.observations?.facts ?? {};
       const currentDigest = facts.ts_input_digest;
+      // A stopped shell command can leave a verifiable edit even though it cannot pass a check.
+      const hasShellSnapshot = event?.type === 'tool_result' && event.tool === 'bash' && currentDigest;
+      if (isCancelledOrTimedOut(event) && !hasShellSnapshot) return unknownResult();
+
       const baselineDigest = facts.ts_baseline_input_digest ?? state?.tsBaselineInputDigest;
       const verifiedDigest = facts.ts_last_verified_input_digest ?? state?.tsLastVerifiedInputDigest;
 
