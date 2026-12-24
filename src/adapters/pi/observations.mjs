@@ -1401,14 +1401,16 @@ function classifyDirectCommandTokens(tokens, segCwd, repoRoot, rawText, depth = 
         if (headBase === 'npm' && repoRoot && segCwd) {
           // npm exec normally uses the caller's directory, but an implicit workspace
           // can move it to the package root. A nested tsconfig would then be wrong.
-          const scan = {};
-          const pkg = readNearestPackageJson(repoRoot, segCwd, scan, 'npm');
-          const selected = effectiveSegCwd === segCwd ? pkg : readNearestPackageJson(repoRoot, effectiveSegCwd, scan, 'npm');
-          if (declaresBin(selected?.parsed, bin) || declaresBin(scan.workspaceManifest, bin)) {
-            return { kind: 'other', raw: rawText };
-          }
-          if (scan.exempt && (!pkg?.parsed || dirname(pkg.absPath) !== segCwd)) {
-            return { kind: 'other', raw: rawText };
+          for (const dir of new Set([segCwd, effectiveSegCwd])) {
+            const scan = {};
+            const pkg = readNearestPackageJson(repoRoot, dir, scan, 'npm');
+            if (scan.exempt && (!pkg?.parsed || dirname(pkg.absPath) !== dir)) {
+              return { kind: 'other', raw: rawText };
+            }
+            if (dir === effectiveSegCwd &&
+                (declaresBin(pkg?.parsed, bin) || declaresBin(scan.workspaceManifest, bin))) {
+              return { kind: 'other', raw: rawText };
+            }
           }
         }
         return parseTscInvocation(execArgs.slice(1), execCwd, rawText);
@@ -1869,7 +1871,8 @@ function evaluateTsTypecheckCoverage(root, typecheckSegments, changedFiles) {
     if (seg.explicitFiles.length > 0 && seg.projectArgs.length === 0 && !seg.buildMode) {
       for (const f of seg.explicitFiles) {
         const res = resolveInsideCheckout(root, resolve(baseDir, f));
-        if (res.ok) explicitFileSet.add(res.relPath);
+        // Reading a config as JSON data does not check the project it describes.
+        if (res.ok && RE_TS_SOURCE_FILE.test(res.relPath)) explicitFileSet.add(res.relPath);
       }
       continue;
     }

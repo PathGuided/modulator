@@ -2609,6 +2609,8 @@ test('Compiler evidence requires a stable snapshot, process status and project c
   const original = readFileSync(report, 'utf8');
   writeFileSync(report, original + '\n');
   assert.equal(check('CI=${CI:-1} npx tsc --noEmit').facts.ts_typecheck_verified, true);
+  assert.equal(check('DEBUG=* npx tsc --noEmit').facts.ts_typecheck_verified, true);
+  assert.equal(check('CI=1 NODE_DEBUG=* npm run -s typecheck').facts.ts_typecheck_verified, true);
   assert.equal(check('npx tsc --noEmit && npx tsc --noEmit src/*.ts').facts.ts_typecheck_verified, true);
   assert.equal(check('npm exec -- tsc --noEmit --module NodeNext --target ES2022').facts.ts_typecheck_verified, true);
   assert.equal(check('npx tsc --noEmit --customConditions development --moduleSuffixes .native, --ignoreDeprecations 5.0').facts.ts_typecheck_verified, true);
@@ -2622,6 +2624,12 @@ test('Compiler evidence requires a stable snapshot, process status and project c
     assert.equal(check(partial).facts.ts_typecheck_covers_changed_projects, false, partial);
   }
   writeFileSync(report, original);
+  const config = join(cwd, 'packages/other/tsconfig.json');
+  const originalConfig = readFileSync(config, 'utf8');
+  writeFileSync(config, originalConfig + '\n');
+  assert.equal(check('npm exec -- tsc --noEmit --resolveJsonModule packages/other/tsconfig.json')
+    .facts.ts_typecheck_covers_changed_projects, false);
+  writeFileSync(config, originalConfig);
   writeFileSync(join(cwd, 'packages/other/src/other.ts'), 'export const changed = 1;');
   const command = 'tsc -p packages/other';
   assert.equal(check(command).facts.ts_typecheck_verified, true);

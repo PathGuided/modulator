@@ -734,6 +734,9 @@ test('Yarn and pnpm compiler shortcuts inspect a shadowing script before grantin
     workspaces: ['packages/*'], bin: { '@scope/tsc': './tools/noop' },
   }));
   assert.equal(checks('cd web/packages/app && npm exec -- tsc --noEmit'), false);
+  writeFileSync(join(cwd, 'web/package.json'), JSON.stringify({ workspaces: ['packages/*'] }));
+  writeFileSync(join(cwd, 'web/packages/app/package.json'), JSON.stringify({ bin: { tsc: './noop' } }));
+  assert.equal(checks('cd web && npm --prefix packages/app exec -- tsc --noEmit'), false);
 });
 
 // node --test --test-name-pattern='local Windows' test/test-runs.test.mjs

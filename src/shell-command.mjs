@@ -585,6 +585,7 @@ export function unwrapCommand(words, cwd) {
 function tokenizeShellSegment(seg, syntax) {
   const tokens = [];
   let cur = '';
+  const inAssignment = () => RE_ENV_ASSIGN.test(cur) && tokens.every(t => RE_ENV_ASSIGN.test(t));
   let inToken = false;
   let quote = null;
   let escaped = false;
@@ -608,15 +609,14 @@ function tokenizeShellSegment(seg, syntax) {
     if (syntax && ch === '$' && /[\w${(@#?!*$'"-]/.test(seg[i + 1] ?? '')) {
       // Shell assignments are not word-split. After env, an unquoted
       // assignment can introduce a new executable before the apparent one.
-      const assignment = RE_ENV_ASSIGN.test(cur) && tokens.every(t => RE_ENV_ASSIGN.test(t));
       const envValue = quote && RE_ENV_ASSIGN.test(cur) &&
         /^(?:.*\/)?env(?:\.exe)?$/i.test(tokens.find(t => !RE_ENV_ASSIGN.test(t)) ?? '');
       if (/^--?p(?:roject)?$/i.test(tokens.at(-1)) || cur.startsWith('--project=')) {
         syntax.dynamicPath = true;
-      } else if (!assignment && !envValue) syntax.expands = true;
+      } else if (!inAssignment() && !envValue) syntax.expands = true;
     } else if (syntax && !quote && ('*?['.includes(ch) || (ch === '{' && seg[i - 1] !== '$') ||
         (!inToken && ch === '~'))) {
-      syntax.dynamicPath = true;
+      if (!inAssignment()) syntax.dynamicPath = true;
     }
     if (quote === '"') {
       if (ch === '\\' && (seg[i + 1] === '"' || seg[i + 1] === '\\' || seg[i + 1] === '$' || seg[i + 1] === '`')) escaped = true;
