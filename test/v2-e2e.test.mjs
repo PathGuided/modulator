@@ -664,6 +664,95 @@ test('v2 E2E: active vs silent vs off mode — edit-mismatch, offload-large-outp
   }
 });
 
+const callTools = (...calls) => () =>
+  piAi.fauxAssistantMessage(calls.map(([tool, args]) => piAi.fauxToolCall(tool, args)), { stopReason: 'toolUse' });
+const finishReply = () => piAi.fauxAssistantMessage('Done.');
+
+for (const role of ['chat', 'build']) {
+  test(`v2 E2E: ${role} session is told about a truncated JSON write until that file is rewritten`, async t => {
+    const ws = makeTempGitRepo();
+    t.after(ws.cleanup);
+    // Longer than the captured excerpt: the whole file decides whether it parses.
+    const complete = JSON.stringify({ rows: Array.from({ length: 200 }, (_, id) => ({ id })) }, null, 2);
+    const session = responses => runV2PiSession({
+      workspace: ws,
+      prompts: ['Write the data file'],
+      responses,
+      env: { PI_MODULATOR_ROLE: role, PI_MODULATOR_NO_REVIEW: '1' },
+    });
+    const response = run => run.records.findLast(r => r.opportunity.rule_id === 'recover-truncated-write')?.response.status;
+
+    const unrelated = await session([
+      callTools(['write', { path: 'data.json', content: '{"a": [1, 2,' }]),
+      callTools(['write', { path: 'other.json', content: '{}' }]),
+      finishReply,
+    ]);
+    assert.deepEqual(unrelated.toolResults.map(r => r.appendedTexts), [
+      ['data.json appears truncated or syntactically incomplete (Unexpected end of JSON input). Rewrite the complete file cleanly.'],
+      [],
+    ]);
+    assert.equal(response(unrelated), 'unknown', 'writing another file does not follow the message');
+
+    const file = join(ws.dir, 'data.json');
+    const corrected = await session([
+      callTools(['write', { path: file, content: complete.slice(0, -20) }]),
+      callTools(['write', { path: 'other.json', content: '{}' }]),
+      callTools(['write', { path: file, content: complete }]),
+      finishReply,
+    ]);
+    assert.deepEqual(corrected.toolResults.map(r => r.appendedTexts.length), [1, 0, 0]);
+    assert.equal(response(corrected), 'within_window');
+  });
+}
+
+test('v2 E2E: complete or uncheckable JSON writes get no message and leave other expectations open', async t => {
+  const ws = makeTempGitRepo({ 'linked/data.json': '{}\n' });
+  t.after(ws.cleanup);
+  // Junctions keep this portable to Windows without extra privileges.
+  symlinkSync(join(ws.dir, 'linked'), join(ws.dir, 'alias'), 'junction');
+  const writes = {
+    'tsconfig.json': '{\n  // Keep "strict": see https://example.com/a,\n  "include": ["src/*"], /* tests, too */\n  "files": [],\n}\n',
+    'bom.json': '\uFEFF{"a": 1}\n',
+    'valid.json': '{"a": 1}\n',
+    // Over the 1 MiB read limit in bytes, but small enough in characters to avoid compaction.
+    'large.json': `["${'€'.repeat(350_000)}`,
+    'alias/data.json': '{"a": [1, 2,',
+  };
+  const run = await runV2PiSession({
+    workspace: ws,
+    prompts: ['Update the config files'],
+    responses: [
+      callTools(
+        ['edit', { path: 'src/routes.mjs', edits: [{ oldText: 'NO_SUCH_ANCHOR', newText: 'nope' }] }],
+        ...Object.entries(writes).map(([path, content]) => ['write', { path, content }]),
+      ),
+      callTools(['edit', { path: 'src/routes.mjs', edits: [{ oldText: "'/health',", newText: "'/ready'," }] }]),
+      finishReply,
+    ],
+  });
+  const results = run.toolResults.filter(r => r.toolName === 'write');
+  assert.equal(results.length, Object.keys(writes).length);
+  for (const result of results) {
+    assert.equal(result.isError, false, result.firstText);
+    assert.deepEqual(result.appendedTexts, [], result.firstText);
+  }
+  assert.equal(run.records.find(r => r.opportunity.rule_id === 'edit-mismatch').response.status, 'within_window');
+});
+
+test('v2 E2E: a truncated JSON file with comments is reported where it ends, not at its first comment', async t => {
+  const ws = makeTempGitRepo();
+  t.after(ws.cleanup);
+  const run = await runV2PiSession({
+    workspace: ws,
+    prompts: ['Update tsconfig.json'],
+    responses: [
+      callTools(['write', { path: 'tsconfig.json', content: '{\n  // Strict\n  "include": ["src/*"' }]),
+      finishReply,
+    ],
+  });
+  assert.match(run.toolResults[0].appendedTexts.join('\n'), /tsconfig\.json appears truncated .*(?:end of JSON|after array element)/);
+});
+
 test('v2 E2E: isolated worktree Review runs outside builder checkout, returns findings for repair, and cleans up', async () => {
   const ws = makeTempGitRepo();
   const mockBinDir = join(ws.outer, 'mock-bin');

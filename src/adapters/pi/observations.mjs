@@ -199,15 +199,7 @@ export function captureFileExcerpt(cwd, targetPath, options = {}) {
       content_sha256: contentSha,
     };
 
-    if (resolved.relPath.endsWith('.json')) {
-      try {
-        JSON.parse(fullText);
-        excerpt.parse_ok = true;
-      } catch (err) {
-        excerpt.parse_ok = false;
-        excerpt.parse_error = String(err?.message ?? err).slice(0, 2000);
-      }
-    }
+    if (resolved.relPath.endsWith('.json')) Object.assign(excerpt, checkJson(fullText));
 
     return { excerpt, missing: null };
   } catch {
@@ -506,10 +498,11 @@ function readSmallFileInsideCheckout(root, targetPath, maxBytes = MAX_SMALL_CONF
 }
 
 /**
- * Parse JSON with `//` and `/* ... *\/` comments and trailing commas (for tsconfig.json).
+ * Blank out what tsconfig.json and many other config files accept but JSON does not: a byte
+ * order mark, `//` and `/* ... *\/` comments, and trailing commas. Positions do not move.
  */
-function parseJsonc(raw) {
-  if (typeof raw !== 'string') return null;
+function jsoncToJson(source) {
+  const raw = source.replace(/^\uFEFF/, ' ');
   let out = '';
   let inString = false;
   let escaped = false;
@@ -536,14 +529,18 @@ function parseJsonc(raw) {
       continue;
     }
     if (ch === '/' && next === '/') {
-      i += 2;
-      while (i < raw.length && raw[i] !== '\n') i += 1;
+      while (i < raw.length && raw[i] !== '\n' && raw[i] !== '\r') {
+        out += ' ';
+        i += 1;
+      }
       continue;
     }
     if (ch === '/' && next === '*') {
-      i += 2;
-      while (i < raw.length && !(raw[i] === '*' && raw[i + 1] === '/')) i += 1;
-      i = Math.min(raw.length, i + 2);
+      const close = raw.indexOf('*/', i + 2);
+      if (close === -1) throw new SyntaxError(`Unterminated block comment at position ${i}`);
+      const end = close + 2;
+      out += raw.slice(i, end).replace(/[^\n]/g, ' ');
+      i = end;
       continue;
     }
     out += ch;
@@ -570,15 +567,44 @@ function parseJsonc(raw) {
     if (ch === ',') {
       let k = j + 1;
       while (k < out.length && /\s/.test(out[k])) k += 1;
-      if (out[k] === '}' || out[k] === ']') continue;
+      let previous = j - 1;
+      while (previous >= 0 && /\s/.test(out[previous])) previous--;
+      if ((out[k] === '}' || out[k] === ']') && previous >= 0 && !'[{,'.includes(out[previous])) {
+        cleaned += ' ';
+        continue;
+      }
     }
     cleaned += ch;
   }
+  return cleaned;
+}
+
+function parseJsonc(raw) {
+  if (typeof raw !== 'string') return null;
   try {
-    const parsed = JSON.parse(cleaned);
+    const parsed = JSON.parse(jsoncToJson(raw));
     return parsed && typeof parsed === 'object' ? parsed : null;
   } catch {
     return null;
+  }
+}
+
+/**
+ * Parse fields for a `.json` file excerpt. Whether a tool accepts comments, trailing commas or a
+ * byte order mark depends on the tool, not the file name. A file that is complete apart from those
+ * gets no result, so it is never reported as truncated.
+ */
+export function checkJson(text) {
+  try {
+    JSON.parse(text);
+    return { parse_ok: true };
+  } catch {
+    try {
+      JSON.parse(jsoncToJson(text));
+      return {};
+    } catch (err) {
+      return { parse_ok: false, parse_error: String(err?.message ?? err).slice(0, 2000) };
+    }
   }
 }
 
@@ -2044,6 +2070,17 @@ export function captureObservationsForEvent({
         facts.file = cap.excerpt.path;
       } else if (cap.missing) {
         missing.push(cap.missing);
+      }
+    }
+
+    if (tool === 'write' && !isError && path?.endsWith('.json')) {
+      // Without an excerpt the detector already answers "unknown". Reporting a missing observation
+      // here would also mark every other open expectation as unmeasured.
+      const { excerpt } = captureFileExcerpt(cwd, path);
+      // Detectors match an excerpt by the event's path, which Pi leaves as the model wrote it.
+      // The paths differ in another way only when the write went through a link: skip those.
+      if (excerpt && toPosixRel(cwd, resolve(cwd, toolPath(path))) === excerpt.path) {
+        fileExcerpts.push({ ...excerpt, path });
       }
     }
 
