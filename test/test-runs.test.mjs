@@ -522,6 +522,7 @@ test('exit code 0 counts only when it belongs to the expected command', () => {
     // The pattern itself contains the operator.
     ['make a && make b*', 'make a && make b -j4'], ['make docs | tee *', 'make docs | tee log'],
     ['npm test || true', 'npm test || true'], ['make a\nmake b', 'make a\nmake b'],
+    ['npm test*;', 'npm test;'], [' npm test* && echo ok', ' npm test --all && echo ok'],
     // Operators inside a quoted text, heredoc or substitution do not end the command.
     ['psql *', 'psql <<SQL\nSELECT 1; SELECT 2;\nSQL'], ['make docs*', 'make docs > out.log 2>&1'],
     ['git commit*', 'git commit -m "$(cat <<\'EOF\'\nfix: a; b | c (it\'s)\nEOF\n)"'],
@@ -541,6 +542,10 @@ test('exit code 0 counts only when it belongs to the expected command', () => {
     ['*make docs*', 'set -o pipefail; set +o pipefail; make docs | tee log'],
     ['*make docs*', 'true || set -o pipefail; make docs | tee log'],
     ['*make docs*', 'set -o pipefail | cat; make docs | tee log'],
+    ['npm test* && echo ok', 'npm test & wait && echo ok'],
+    ['npm test* && echo "x;y"', 'npm test; true && echo "x;y"'],
+    ['npm test*;', 'npm test || true;'], [' npm test*', ' npm test || true'],
+    ['npm test* || echo *', 'npm test || true || echo failed'],
     ['*npm test*', 'cd "$(git rev-parse --show-toplevel)" && npm test; true'],
     ['*npm test*', '(cd app && npm test) || true'], ['npm test*', 'npm test $(flags) || true'],
     ['psql *', 'psql <<SQL || true\nSELECT 1;\nSQL'], ['psql *', 'psql <<SQL\nSELECT 1;\nSQL\necho done'],

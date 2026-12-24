@@ -187,19 +187,32 @@ export function exitCodeProves(pattern, command) {
   });
 
   // For each first command, the last command of the shortest matching part, or -1.
+  // Preserve literal outer whitespace and terminators in the pattern. The full
+  // range must still match even when the splitter trimmed the last semicolon.
   const lasts = commands.map(({ start }, first) => commands.findIndex(({ end }, last) =>
-    last >= first && commandMatch(pattern, command.slice(start, end))));
+    last >= first && commandMatch(pattern, command.slice(
+      first === 0 ? 0 : start, last === commands.length - 1 ? command.length : end,
+    ))));
   const named = commands.map((_, first) => first).filter((first) => lasts[first] >= 0 &&
     !lasts.some((last, other) => other > first && last >= 0 && last <= lasts[first]));
 
-  return named.length === 0 || named.some((first) => {
+  const expected = splitShellCommand(pattern)?.commands;
+  return named.some((first) => {
     // Both short-circuiting and negation apply to the whole pipeline.
     let start = first;
     while (commands[start - 1]?.operator === '|') start -= 1;
     if (commands[start - 1]?.operator === '||') return false;
     if (/^!\s/.test(commands[start].text) && !pattern.startsWith('!')) return false;
-    return commands.every((item, index) => index < first || failureEndsList[index] ||
-      (index < lasts[first] && pattern.includes(item.operator)));
+    const last = lasts[first];
+    if (!failureEndsList.slice(last).every(Boolean)) return false;
+    if (failureEndsList.slice(first, last).every(Boolean)) return true;
+
+    // A rule can explicitly request a pipeline or fallback. Match each part
+    // so a wildcard cannot borrow an operator from another part or a quote.
+    return expected?.length === last - first + 1 && expected.every(({ text, operator }, offset) => {
+      const actual = commands[first + offset];
+      return commandMatch(text, actual.text) && (first + offset === last || operator === actual.operator);
+    });
   });
 }
 
