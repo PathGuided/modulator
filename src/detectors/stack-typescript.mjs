@@ -23,8 +23,9 @@ import {
   matchesAnyGlob,
   testRunPassed,
   unknownResult,
+  unverifiableResult,
 } from './helpers.mjs';
-import { withoutToolExtension } from '../shell-command.mjs';
+import { testCheckKey, withoutToolExtension } from '../shell-command.mjs';
 
 const RE_TS_ESM_CODE = /\b(?:TS2834|TS2835|ERR_MODULE_NOT_FOUND)\b/;
 const RE_RELATIVE_SPECIFIER = /['"`](\.\.?\/[^'"`\s]+)['"`]/;
@@ -59,7 +60,7 @@ function compilerCheckKey(run, accepted) {
   const command = withoutToolExtension(run.command);
   const possibleCheck = RE_TS_COMPILER_CMD.test(command) || /\btypecheck\b/i.test(command) ||
     (Array.isArray(accepted) && accepted.includes(run.command.trim()));
-  return possibleCheck ? command : null;
+  return possibleCheck ? testCheckKey(run.command) : null;
 }
 
 function matchesImport(diagnostic, specifier) {
@@ -93,6 +94,7 @@ export const STACK_TYPESCRIPT_DETECTORS = Object.freeze([
     supportsExpect: false,
     run: (event, state) => {
       const facts = event?.observations?.facts ?? {};
+      if (facts.ts_inputs_untracked) return unverifiableResult(facts.ts_inputs_untracked);
       const currentDigest = facts.ts_input_digest;
       const baselineDigest = facts.ts_baseline_input_digest ?? state?.tsBaselineInputDigest;
       const verifiedDigest = facts.ts_last_verified_input_digest ?? state?.tsLastVerifiedInputDigest;
@@ -142,12 +144,13 @@ export const STACK_TYPESCRIPT_DETECTORS = Object.freeze([
     events: ['tool_result', 'finish'],
     supportsExpect: true,
     run: (event, state) => {
+      const facts = event?.observations?.facts ?? {};
+      if (facts.ts_inputs_untracked) return unverifiableResult(facts.ts_inputs_untracked);
       if (isCancelledOrTimedOut(event)) return unknownResult();
       if (hasMissingObservation(event, ['ts_typecheck', 'ts_input_digest', 'test_runs'])) {
         return unknownResult();
       }
 
-      const facts = event?.observations?.facts ?? {};
       const current = getCurrentTsDigest(event, state);
       if (!current) return unknownResult();
       if (facts.ts_typecheck_covers_changed_projects === false) return detectorResult(false);
@@ -236,10 +239,10 @@ export const STACK_TYPESCRIPT_DETECTORS = Object.freeze([
     events: ['tool_result', 'finish'],
     supportsExpect: true,
     run: (event, state, paramsOrOrigin) => {
+      const facts = event?.observations?.facts ?? {};
+      if (facts.ts_inputs_untracked) return unverifiableResult(facts.ts_inputs_untracked);
       if (isCancelledOrTimedOut(event)) return unknownResult();
       if (hasMissingObservation(event, ['esm_import', 'test_runs'])) return unknownResult();
-
-      const facts = event?.observations?.facts ?? {};
 
       // Explicitly fail if module or typecheck settings were weakened/altered
       if (facts.ts_module_settings_preserved === false) {

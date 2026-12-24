@@ -1128,6 +1128,10 @@ describe('Stack TypeScript-on-Node Detectors (typescript-node-stack-eval.md cont
     const verified = { ...facts, ts_typecheck_verified: true, ts_typecheck_digest: SHA_A, ts_typecheck_command: script.command };
     assert.deepEqual(check(verified, [{ ...target, passed: false }]), { matched: false });
     assert.deepEqual(check(verified, [{ ...script, command: 'npx.cmd tsc --noEmit', passed: false }]), { matched: false });
+    assert.deepEqual(check(verified, [
+      { ...script, command: 'tsc.cmd -p configs/npm.cmd', passed: false },
+      { ...script, command: 'tsc -p configs/npm' },
+    ]), { matched: false });
     for (const key of ['ts_typecheck_start_digest', 'ts_typecheck_end_digest', 'ts_typecheck_covers_changed_projects']) {
       const partial = { ...verified };
       delete partial[key];
@@ -1274,6 +1278,9 @@ describe('Stack Elixir Detectors', () => {
     }
     assert.deepEqual(check(pass, { command: 'mix test', passed: false }), { matched: false, unknown: true });
     assert.deepEqual(check({ ...pass, command: 'mix.bat compile', passed: false }, pass), { matched: false });
+    const failed = { ...pass, command: 'mix.bat test test/npm.cmd', passed: false };
+    assert.deepEqual(check(failed, { ...pass, command: 'mix test test/npm' }), { matched: false });
+    assert.deepEqual(check(failed, { ...pass, command: 'mix test test/npm.cmd' }), { matched: true });
     const contradictory = makeFinish({ observations: {
       git: { diff_sha256: SHA_A }, facts: { elixir_check_verified: true, elixir_check_digest: SHA_A },
       test_runs: [{ ...pass, passed: false }],

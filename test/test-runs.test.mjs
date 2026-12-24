@@ -8,11 +8,12 @@ import { createPiAdapter, createPiHookController } from '../src/adapters/pi/inde
 import * as dsh from '../src/adapters/dsh/observations.mjs';
 import * as opencode from '../src/adapters/opencode/observations.mjs';
 import * as pi from '../src/adapters/pi/observations.mjs';
+import { computePackDigest } from '../src/contracts/index.mjs';
 import { createEngine } from '../src/core/index.mjs';
 import { createDefaultRegistry } from '../src/detectors/index.mjs';
 import { loadBundledPacks } from '../src/packs/index.mjs';
 import { loadHostPi } from '../src/adapters/pi/host-pi.mjs';
-import { powerShellToPosix } from '../src/shell-command.mjs';
+import { exitCodeProves, powerShellToPosix } from '../src/shell-command.mjs';
 
 const { analyzeVerificationCommand, extractTestRunObservation } = pi;
 const PASSED = '✔ a (1ms)\nℹ pass 1\nℹ fail 0\nℹ cancelled 0';
@@ -315,15 +316,21 @@ test('green-checkpoint refuses to finish until a regressed test passes', async (
   const adapter = createPiAdapter({ cwd, registry, reviewRunner: async () => ({ verdict: 'pass', findings: [] }) });
   const engine = createEngine({ packs, registry, capabilities: adapter.getCapabilities(), mode: 'active' });
   const controller = createPiHookController({ adapter, engine, role: 'build' });
-  const observe = (text, exitCode) => controller.onToolResult({
-    toolName: 'bash', input: { command: 'npm test' }, exitCode, isError: exitCode > 0, content: [{ type: 'text', text }],
+  const observe = (text, exitCode, command = 'npm test') => controller.onToolResult({
+    toolName: 'bash', input: { command }, exitCode, isError: exitCode > 0, content: [{ type: 'text', text }],
   });
   const refusedBy = async () => (await controller.onFinishAttempt({ finish_kind: 'completion_tool' })).ruleIds ?? [];
   await observe('✔ login (1.1ms)', 0);
   await observe('✖ login (1.3ms)', 1);
   await observe('✖ login (1.4ms)', 1);
   assert.ok((await refusedBy()).includes('green-checkpoint'));
-  await observe('✔ login (1.2ms)', 0);
+  // The exit code is missing when another extension replaced the output.
+  const open = () => engine.getOpenObligations(controller.getEmittedEvents()[0].session_id)
+    .some(({ rule_id }) => rule_id === 'green-checkpoint');
+  await observe('✔ login (1.2ms)', undefined, 'npm test | tail -3');
+  assert.equal(open(), true);
+  await observe('✔ login (1.2ms)');
+  assert.equal(open(), false);
   assert.equal((await refusedBy()).includes('green-checkpoint'), false);
 });
 
@@ -406,6 +413,7 @@ test('wrapped and redirected commands retain explicit limits and package exempti
     ['corepack pnpm run deploy', false, false],
     ['corepack yarn run deploy', false, false],
     ['corepack pnpm@9 run build', false, true],
+    ['corepack yarn tsc --noEmit', true, false],
     ['if [ -f package.json ]; then timeout 3600 npm test; fi', false, false],
     ['if [ -f package.json ]; then npm run deploy; fi', false, false],
     ['if [ -f package.json ]; then npm run build; fi', false, true],
@@ -539,6 +547,7 @@ test('respects package script limits and migrations before timing the whole comm
     test: 'npm run suite', suite: 'timeout 1200 node --test',
     check: 'npm run migrate && node --test',
     'test:ci': 'cross-env CI=1 timeout 3600 node --test',
+    tsc: 'timeout 3600 tsc --noEmit', 'vue-tsc': 'npm run setup-db',
     deploy: 'cross-env NODE_ENV=production npm run setup-db',
     build: 'cross-env-shell CI=1 "timeout 3600 make"',
     start: 'node server.mjs', prestart: 'npm run setup-db', postinstall: 'npm run setup-db',
@@ -550,6 +559,7 @@ test('respects package script limits and migrations before timing the whole comm
   });
   for (const [command, expected] of [
     ['npm test', false], ['npm run check', false], ['npm run lint', false],
+    ['corepack yarn tsc', false], ['yarn vue-tsc', false],
     ['npm run test:ci', false], ['npm run deploy', false], ['npm run build', false],
     ['npm start', false], ['npm ci', false], ['npm install', false], ['yarn', false],
     ['npm clean-install', false], ['npm ic', false], ['npm clean-install-test', false],
@@ -613,6 +623,39 @@ async function powerShellFor(t) {
   return { engine, controller, run };
 }
 
+// node --test --test-name-pattern='Windows runners' test/test-runs.test.mjs
+test('Windows runners share regression history without changing selectors', () => {
+  const pass = ['✔ login (1ms)', 'npx jest -t npm'];
+  const fail = ['✖ login (1ms)', 'npx.cmd jest.cmd -t npm'];
+  const other = ['✖ login (1ms)', 'npx.cmd jest.cmd -t npm.cmd'];
+  assert.equal(regressed(pass, fail, fail), 'login');
+  assert.equal(regressed(pass, other, other), false);
+  const compiler = ['✖ build (1ms)', 'pnpm.cmd exec tsc.cmd --noEmit'];
+  assert.equal(regressed(['✔ build (1ms)', 'pnpm exec tsc --noEmit'], compiler, compiler), 'build');
+});
+
+// node --test --test-name-pattern='Yarn compiler' test/test-runs.test.mjs
+test('Yarn compiler shortcuts inspect a shadowing script before granting evidence', (t) => {
+  const cwd = repo(t, { tsc: 'echo skipped', 'vue-tsc': 'vue-tsc.cmd --noEmit' });
+  const checks = command => Boolean(analyzeVerificationCommand(command, { cwd })?.isTypecheck);
+  assert.equal(checks('yarn.cmd tsc'), false);
+  assert.equal(checks('yarn.cmd vue-tsc'), true);
+  writeFileSync(join(cwd, 'package.json'), JSON.stringify({ scripts: { tsc: 'yarn tsc' } }));
+  assert.equal(checks('yarn tsc'), false);
+  assert.equal(checks('yarn.cmd vue-tsc'), true);
+  mkdirSync(join(cwd, 'app'));
+  writeFileSync(join(cwd, 'app/package.json'), JSON.stringify({ scripts: { 'vue-tsc': 'echo skipped' }, pad: 'x'.repeat(1024 * 1024) }));
+  assert.equal(checks('cd app && yarn.cmd vue-tsc'), false);
+});
+
+// node --test --test-name-pattern='wrapped Mix' test/test-runs.test.mjs
+test('a wrapped Mix launcher needs an unmasked exit status', () => {
+  assert.equal(pi.isMixCheck('env MIX_ENV=test timeout 60 mix.bat test'), true);
+  assert.equal(pi.isMixCheck('timeout --help 60 mix.bat test'), false);
+  assert.equal(pi.isMixCheck('mix.bat test | tail'), false);
+  assert.equal(pi.isMixCheck('mix.ps1 test'), false);
+});
+
 // node --test --test-name-pattern='Windows file names' test/test-runs.test.mjs
 test('Windows file names of known tools read like the plain names', (t) => {
   const cwd = repo(t, { typecheck: 'tsc --noEmit', test: 'node --test', build: 'node build.mjs', deploy: 'prisma migrate deploy' });
@@ -642,6 +685,7 @@ test('Windows file names of known tools read like the plain names', (t) => {
     ['cross-env CI=1 npm.cmd run deploy', null, null],
     ['out=$(npm.cmd run deploy)', null, null],
     ['timeout.exe 3600 make', null, null],
+    ['cross-env CI=1 timeout.exe 3600 make', null, null],
     // These shells run commands that Modulator does not read.
     ['cmd /c "npm run deploy"', null, null],
     ['cmd.exe //c start node server.js', null, null],
@@ -652,6 +696,7 @@ test('Windows file names of known tools read like the plain names', (t) => {
     ['./go.bat test', null, 1800],
     ['./npm.bat test', null, 1800],
     ['./tsc.cmd --noEmit', null, 1800],
+    ['././tsc.cmd --noEmit', null, 1800],
     // This launcher hides a failure: it does not return the exit code of `mix`.
     ['mix.ps1 test', null, 1800],
     ['./rollback.cmd', null, null],
@@ -734,4 +779,84 @@ test('shell rules apply to commands run through the powershell tool', async (t) 
   await run(command, { output: '✔ login (1ms)' });
   assert.equal((await refusedBy()).includes('green-checkpoint'), false);
   assert.ok(engine.getRecords().some(({ opportunity }) => opportunity.rule_id === 'shell-output-compact'));
+});
+
+// node --test --test-name-pattern='belongs to the expected command' test/test-runs.test.mjs
+test('exit code 0 counts only when it belongs to the expected command', () => {
+  for (const [pattern, command] of [
+    ['make docs', 'make docs'], ['CI=1 npm test', 'CI=1 npm test'], ['cd app && npm test', 'cd app && npm test'],
+    ['npm test*', 'npm test && echo ok'], ['*npm test', 'cd app; npm test'], ['make docs*', 'make docs;'],
+    ['*npm test*', 'npm ci || exit 1; npm test'], ['*make docs*', 'server & make docs'],
+    ['*make docs*', 'set -o pipefail; make docs | tee log'],
+    ['*make docs', 'printf x | make docs'],
+    ['cd app && ! make docs', 'cd app && ! make docs'], ['*make docs', '! false && make docs'],
+    ['*make docs*', 'set -euo pipefail && make docs | tee log'],
+    // The pattern itself contains the operator.
+    ['make a && make b*', 'make a && make b -j4'], ['make docs | tee *', 'make docs | tee log'],
+    ['npm test || true', 'npm test || true'], ['make a\nmake b', 'make a\nmake b'],
+    ['npm test*;', 'npm test;'], [' npm test* && echo ok', ' npm test --all && echo ok'],
+    // Operators inside a quoted text, heredoc or substitution do not end the command.
+    ['psql *', 'psql <<SQL\nSELECT 1; SELECT 2;\nSQL'], ['make docs*', 'make docs > out.log 2>&1'],
+    ['git commit*', 'git commit -m "$(cat <<\'EOF\'\nfix: a; b | c (it\'s)\nEOF\n)"'],
+    ['*make docs*', 'cd "$(git rev-parse --show-toplevel || pwd)" && make docs'],
+    ['make docs*', 'make docs # all; of them'],
+  ]) assert.equal(exitCodeProves(pattern, command), true, command);
+
+  for (const [pattern, command] of [
+    ['npm test*', 'npm test || true'], ['npm test*', 'npm test & wait'], ['npm test*', 'npm test &'],
+    ['npm test*', 'npm test; true'], ['npm test*', 'npm test\necho done'], ['npm test*', 'npm test | tail -3'],
+    ['npm test*', 'npm test > log 2>&1; tail log'], ['npm test*', 'npm test && echo ok || echo failed'],
+    ['*npm test*', 'true || npm test'], ['npm run lint*npm test*', 'npm run lint; npm test'],
+    ['cd app && npm test*', 'cd app && npm test || true'], ['make a && make b*', 'make a && make b || true'],
+    ['make docs | tee *', 'make docs | tee log; true'],
+    ['*make docs', 'true || printf x | make docs'], ['*make docs', '! make docs'],
+    ['*make docs', '! printf x | make docs'],
+    ['*make docs*', 'set -o pipefail; set +o pipefail; make docs | tee log'],
+    ['*make docs*', 'true || set -o pipefail; make docs | tee log'],
+    ['*make docs*', 'set -o pipefail | cat; make docs | tee log'],
+    ['npm test* && echo ok', 'npm test & wait && echo ok'],
+    ['npm test* && echo "x;y"', 'npm test; true && echo "x;y"'],
+    ['npm test*;', 'npm test || true;'], [' npm test*', ' npm test || true'],
+    ['npm test* || echo *', 'npm test || true || echo failed'],
+    ['cd app && *make docs', 'cd app && ! make docs'],
+    ['*make docs', 'exit 0; make docs'], ['*make docs', 'exec true; make docs'],
+    ['*make docs', 'return 0; make docs'], ['cd app*make docs', 'cd app && exit 0 && make docs'],
+    ['*npm test*', 'cd "$(git rev-parse --show-toplevel)" && npm test; true'],
+    ['*npm test*', '(cd app && npm test) || true'], ['npm test*', 'npm test $(flags) || true'],
+    ['psql *', 'psql <<SQL || true\nSELECT 1;\nSQL'], ['psql *', 'psql <<SQL\nSELECT 1;\nSQL\necho done'],
+    ['*npm test*', `npm test${'; echo x'.repeat(4000)}`],
+  ]) assert.equal(exitCodeProves(pattern, command), false, command.slice(0, 80));
+});
+
+// node --test --test-name-pattern='replaced the output' test/test-runs.test.mjs
+test('a Pi command satisfies its rule after another extension replaced the output', async (t) => {
+  const pack = {
+    schema_version: 'pathguided-modulator-rule-pack/v2', pack_id: 'docs-check', layer: 'universal', version: '1.0.0', owner: 'test',
+    rules: [{
+      id: 'build-docs', pack: 'universal', when: { event: 'tool_result', tool: ['edit'] }, do: { tell: 'Build the docs.' },
+      expect: { command: 'make docs*' }, if_ignored: { refuse: 'Build the docs before finishing.' },
+    }],
+  };
+  pack.digest = computePackDigest(pack);
+  const cwd = repo(t, {});
+  const registry = createDefaultRegistry();
+  const adapter = createPiAdapter({ cwd, registry, allowReviewCalls: false });
+  const engine = createEngine({ packs: [pack], registry, capabilities: adapter.getCapabilities(), mode: 'active' });
+  const controller = createPiHookController({ adapter, engine, cwd, role: 'build' });
+  // Pi drops `structuredContent`, which holds the exit code, when an extension returns new `content`.
+  const bash = (command, text = 'shortened', isError = false) => controller.onToolResult({
+    toolName: 'bash', input: { command }, content: [{ type: 'text', text }], details: {}, isError,
+  });
+  const open = () => engine.getOpenObligations(controller.getEmittedEvents()[0].session_id).length;
+
+  await controller.onToolResult({ toolName: 'edit', input: { path: 'a.md' }, content: [], isError: false });
+  await bash('make docs', 'Command exited with code 2', true);
+  await bash('make docs', 'Command timed out after 5 seconds', true);
+  await bash('make docs || true');
+  // A passing test observation for the whole command only verifies the final test.
+  await bash('make docs; npm test');
+  assert.equal(controller.getEmittedEvents().at(-1).observations.test_runs.at(-1).passed, true);
+  assert.equal(open(), 1);
+  await bash('make docs');
+  assert.equal(open(), 0);
 });

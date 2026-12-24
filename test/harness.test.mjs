@@ -624,6 +624,28 @@ test('a hand-written session starts the same in every mode and its earlier chang
   assert.deepEqual(starts[0].map(message => message.role), ['user', 'assistant', 'toolResult']);
 });
 
+// node --test --test-name-pattern='resume after an oversized' test/harness.test.mjs
+for (const separate of [false, true]) {
+  test(`resume after an oversized file preserves a change from the ${separate ? 'previous' : 'same'} call`, async t => {
+    const repo = setup(t);
+    const stacks = ['typescript-node'];
+    writeFileSync(join(repo.cwd, 'tsconfig.json'), '{}');
+    const generated = join(repo.cwd, 'generated.ts');
+    const edit = bash('echo "export const sum = 1" > sum.ts');
+    const steps = separate ? [edit] : [];
+    steps.push(() => {
+      writeFileSync(generated, '');
+      truncateSync(generated, 17 * 1024 * 1024);
+      return separate ? bash('true') : edit;
+    });
+    await build(repo, scripted(steps).complete, { stacks, maxTurns: steps.length });
+    rmSync(generated);
+    const result = await resume(repo, scripted([text('Done.'), text('Still done.')]).complete, { stacks });
+    assert.equal(result.outcome, 'blocked', result.reason);
+    assert.match(result.reason, /ts-typecheck-before-finish/);
+  });
+}
+
 test('an earlier type check counts only for the files it checked', async t => {
   const repo = setup(t);
   writeFileSync(join(repo.cwd, 'tsconfig.json'), '{}\n');

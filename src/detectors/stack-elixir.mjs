@@ -4,7 +4,7 @@
 import {
   EDIT_TOOLS,
   ELIXIR_INPUT_GLOBS,
-  RE_ELIXIR_CHECK_CMD,
+  mixCheckCommand,
   RE_ELIXIR_NON_CHECK_CMD,
   collectTestRuns,
   detectorResult,
@@ -17,8 +17,8 @@ import {
   latestRunStatus,
   matchesAnyGlob,
   unknownResult,
+  unverifiableResult,
 } from './helpers.mjs';
-import { withoutToolExtension } from '../shell-command.mjs';
 
 function getCurrentElixirDigest(event, state) {
   const facts = event?.observations?.facts;
@@ -29,11 +29,11 @@ function getCurrentElixirDigest(event, state) {
 }
 
 function mixCheckKey(run) {
-  const command = withoutToolExtension(run.command.trim());
+  const command = run.command.trim();
   if (RE_ELIXIR_NON_CHECK_CMD.test(command) || /[;&|\r\n`$<>]/.test(command)) return null;
   const target = run.target?.trim();
   if (target && /^(?:elixir|mix):(?:compile|test)(?::.+)?$/i.test(target)) return target;
-  return RE_ELIXIR_CHECK_CMD.test(command) ? command : null;
+  return mixCheckCommand(command);
 }
 
 export const STACK_ELIXIR_DETECTORS = Object.freeze([
@@ -44,6 +44,7 @@ export const STACK_ELIXIR_DETECTORS = Object.freeze([
     supportsExpect: false,
     run: (event, state) => {
       const facts = event?.observations?.facts ?? {};
+      if (facts.elixir_inputs_untracked) return unverifiableResult(facts.elixir_inputs_untracked);
       const currentDigest = facts.elixir_input_digest;
       const baselineDigest = facts.elixir_baseline_input_digest ?? state?.elixirBaselineInputDigest;
       const verifiedDigest = facts.elixir_last_verified_input_digest ?? state?.elixirLastVerifiedInputDigest;
@@ -88,12 +89,13 @@ export const STACK_ELIXIR_DETECTORS = Object.freeze([
     events: ['tool_result', 'finish'],
     supportsExpect: true,
     run: (event, state) => {
+      const facts = event?.observations?.facts ?? {};
+      if (facts.elixir_inputs_untracked) return unverifiableResult(facts.elixir_inputs_untracked);
       if (isCancelledOrTimedOut(event)) return unknownResult();
       if (hasMissingObservation(event, ['elixir_check', 'elixir_input_digest', 'test_runs'])) {
         return unknownResult();
       }
 
-      const facts = event?.observations?.facts ?? {};
       const currentDigest = getCurrentElixirDigest(event, state);
       if (!currentDigest) return unknownResult();
 

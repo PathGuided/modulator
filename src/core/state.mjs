@@ -84,6 +84,8 @@ export function createSessionState(sessionId) {
       reviewSessions: 0,
       retryCount: 0,
     },
+    deferredTriggers: new Set(),
+    deferredObserverTriggers: new Set(),
     obligations: new Map(),
     supersededRevisions: new Map(),
     observerObligations: new Map(),

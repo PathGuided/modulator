@@ -12,13 +12,12 @@ import { canonicalJson, globMatch } from '../../contracts/patterns.mjs';
 import {
   ELIXIR_INPUT_GLOBS,
   matchesAnyGlob,
-  RE_ELIXIR_CHECK_CMD,
-  RE_ELIXIR_NON_CHECK_CMD,
+  mixCheckCommand,
   RE_NON_CHECK_TS_CMD,
 } from '../../detectors/helpers.mjs';
 import { commandAndArgs, splitCommands, tokenizeShell } from '../../habit-guards.mjs';
 import {
-  filtersKeepEnd, parseShellCommand, readTestSummary, testCaseName, unwrapCommand, withoutToolExtension,
+  filtersKeepEnd, npxCommandIndex, parseShellCommand, readTestSummary, testCaseName, unwrapCommand, withoutToolExtension,
 } from '../../shell-command.mjs';
 
 const DEFAULT_MAX_FILE_EXCERPT_CHARS = 8192;
@@ -32,6 +31,11 @@ const DEFAULT_GIT_TIMEOUT_MS = 5000;
 const DEFAULT_GIT_MAX_BUFFER = 4 * 1024 * 1024;
 const MAX_OBSERVATION_BYTES = 16 * 1024 * 1024;
 const MAX_INPUT_FILES = 4000;
+// Limits that a project does not leave by retrying. Keyed by the end of the digest problem.
+const INPUT_LIMITS = {
+  too_many_files: `more than ${MAX_INPUT_FILES.toLocaleString('en-US')} input files`,
+  too_large: `more than ${MAX_OBSERVATION_BYTES / 1024 / 1024} MiB of input files`,
+};
 const MAX_SMALL_CONFIG_BYTES = 1024 * 1024;
 const MAX_TSCONFIG_EXTENDS_DEPTH = 10;
 const MAX_SCRIPT_RESOLVE_DEPTH = 3;
@@ -977,8 +981,7 @@ function digestElixirInputs(listed) {
 }
 
 export function isMixCheck(command) {
-  const trimmed = withoutToolExtension(command?.trim() ?? '');
-  return RE_ELIXIR_CHECK_CMD.test(trimmed) && !RE_ELIXIR_NON_CHECK_CMD.test(trimmed);
+  return mixCheckCommand(command) !== null;
 }
 
 function hashInputFiles(root, candidateFiles, stack) {
@@ -1016,7 +1019,7 @@ function hashInputFiles(root, candidateFiles, stack) {
     }
     if (!stat.isFile()) continue;
     if (stat.size > remaining) {
-      return { missing: `${stack}_input_digest_incomplete` };
+      return { missing: `${stack}_input_digest_too_large` };
     }
     remaining -= stat.size;
     try {
@@ -1152,11 +1155,12 @@ function classifyDirectCommandTokens(tokens, segCwd, repoRoot, rawText, depth = 
       // A test name such as "timeout" is data, even after a package separator.
       if (TEST_SELECTORS.has(invocation[i - 1]) &&
           (PACKAGE_RUNNERS.has(headBase) || DIRECT_TEST_RUNNERS.has(headBase) || headBase === 'node')) continue;
-      const bin = basename(withoutToolExtension(invocation[i])).toLowerCase();
+      const token = withoutToolExtension(invocation[i]);
+      const bin = basename(token).toLowerCase();
       if (/^g?timeout$/.test(bin) && invocation[i + 1]) {
         // A positive duration is recognizable even behind a custom launcher.
         const nested = unwrapCommand(invocation.slice(i));
-        timing.exempt = nested.timeLimited || (launcher && nested.tokens[0] === invocation[i]);
+        timing.exempt = nested.timeLimited || (launcher && nested.tokens[0] === token);
       }
       if ((launcher || depth > 0) && (PACKAGE_RUNNERS.has(bin) || /^(?:ba|da|z|k)?sh$/.test(bin) || isWindowsShell(invocation, i))) {
         timing.exempt = true;
@@ -1230,11 +1234,7 @@ function classifyDirectCommandTokens(tokens, segCwd, repoRoot, rawText, depth = 
 
   // `npx` / `bunx`
   if (headBase === 'npx' || headBase === 'bunx') {
-    let j = 1;
-    while (j < rest.length && rest[j].startsWith('-')) {
-      if (rest[j] === '-p' || rest[j] === '--package') j += 2;
-      else j += 1;
-    }
+    const j = npxCommandIndex(rest);
     const sub = rest[j];
     if (!sub) return { kind: 'other', raw: rawText };
     const subBase = basename(withoutToolExtension(sub)).toLowerCase();
@@ -1295,9 +1295,8 @@ function classifyDirectCommandTokens(tokens, segCwd, repoRoot, rawText, depth = 
       }
       if (NON_CHECK_TS_BINS.has(bin)) return { kind: 'non_check_ts', raw: rawText };
     }
-    if (headBase === 'yarn' && TS_COMPILER_BINS.has(sub.toLowerCase())) {
-      return parseTscInvocation(rest.slice(subIdx + 1), effectiveSegCwd, rawText);
-    }
+    // Yarn runs a same-named script before falling back to the compiler binary.
+    const yarnCompiler = headBase === 'yarn' && TS_COMPILER_BINS.has(sub.toLowerCase());
 
     let scriptName = null;
     let extraArgs = [];
@@ -1349,7 +1348,9 @@ function classifyDirectCommandTokens(tokens, segCwd, repoRoot, rawText, depth = 
     // Inspect package.json scripts when inside a checkout to verify real compiler invocation.
     if (repoRoot && effectiveSegCwd && depth < MAX_SCRIPT_RESOLVE_DEPTH) {
       const installManager = hooks === INSTALL_HOOKS || hooks === INSTALL_TEST_HOOKS ? headBase : null;
-      const pkg = readNearestPackageJson(repoRoot, effectiveSegCwd, timing, installManager);
+      // A nearer unreadable manifest can shadow the compiler even when checking evidence alone.
+      const lookup = timing ?? (yarnCompiler ? { exempt: false } : undefined);
+      const pkg = readNearestPackageJson(repoRoot, effectiveSegCwd, lookup, installManager);
       if (hooks) {
         for (const name of hooks) {
           const body = pkg?.parsed?.scripts?.[name];
@@ -1359,6 +1360,9 @@ function classifyDirectCommandTokens(tokens, segCwd, repoRoot, rawText, depth = 
           }
         }
         return { kind: 'other', raw: rawText };
+      }
+      if (yarnCompiler && pkg?.parsed && !Object.hasOwn(pkg.parsed.scripts ?? {}, scriptName)) {
+        return parseTscInvocation(extraArgs, effectiveSegCwd, rawText);
       }
       const scriptBody = pkg?.parsed?.scripts?.[scriptName];
       if (typeof scriptBody === 'string' && scriptBody.trim()) {
@@ -1402,6 +1406,9 @@ function classifyDirectCommandTokens(tokens, segCwd, repoRoot, rawText, depth = 
         return { kind: 'other', raw: rawText };
       }
     }
+
+    // An unresolved shortcut can warrant a timer, but cannot prove a compiler ran.
+    if (timing && yarnCompiler) return parseTscInvocation(extraArgs, effectiveSegCwd, rawText);
 
     // Without package.json proof, NEVER classify a package script as verified `ts_typecheck`,
     // only as a generic `test_run` if it is a known verification script name.
@@ -2427,6 +2434,21 @@ export function captureObservationsForEvent({
   return observations;
 }
 
+// A missing observation leaves every open check unresolved, also those of other rules. So report
+// inputs that this project never lets us track as a fact that only the stack's own rules read.
+// After one successful read, a failure can be temporary and stays a missing observation.
+function reportInputProblem(stack, problem, context, facts, missing, hasInputs) {
+  const limit = INPUT_LIMITS[problem.replace(`${stack}_input_digest_`, '')];
+  if (limit || !(context.baselineDigest || context.lastDigest)) {
+    facts[`${stack}_inputs_untracked`] = limit ?? 'input files that cannot be listed or read';
+    // Below the limit again, compare with the last verified inputs, so an unchecked edit still counts.
+    if (stack === 'ts') context.onTsState?.({ type: 'untracked', hasInputs });
+    else context.lastDigest = null;
+  } else {
+    missing.push(problem);
+  }
+}
+
 // Pi and dsh share input snapshots and verification evidence. Host-specific
 // error handling, Git observations and output capture stay in each adapter.
 export function captureStackObservations({
@@ -2452,9 +2474,10 @@ export function captureStackObservations({
   if (elixirContext && observeInputs) {
     const { digest, missing: problem } = digestElixirInputs(listed);
     if (problem) {
-      missing.push(problem);
+      reportInputProblem('elixir', problem, elixirContext, facts, missing);
     } else if (digest) {
-      if (eventType === 'start') elixirContext.baselineDigest ??= digest;
+      // If the initial scan failed, the first readable sources are still unchecked.
+      elixirContext.baselineDigest ??= eventType === 'start' ? digest : sha256Prefixed('');
       facts.elixir_input_digest = digest;
       if (elixirContext.baselineDigest) facts.elixir_baseline_input_digest = elixirContext.baselineDigest;
       if (elixirContext.lastVerifiedDigest) facts.elixir_last_verified_input_digest = elixirContext.lastVerifiedDigest;
@@ -2474,9 +2497,9 @@ export function captureStackObservations({
 
   let tsDigestInfo = null;
   if (needsTsDigest) {
-    tsDigestInfo = digestTsInputs(listed, Boolean(tsContext?.lastDigest));
+    tsDigestInfo = digestTsInputs(listed, Boolean(tsContext?.lastDigest || tsContext?.hadInputs));
     if (tsDigestInfo.missing) {
-      missing.push(tsDigestInfo.missing);
+      reportInputProblem('ts', tsDigestInfo.missing, tsContext ?? {}, facts, missing, tsDigestInfo.hasTsInputs);
     } else if (!tsDigestInfo.hasTsInputs && eventType === 'start') {
       // Remember an empty baseline so creation of the first TS file is observable.
       tsContext?.onTsState?.({ type: 'baseline', digest: sha256Prefixed('') });
@@ -2485,16 +2508,13 @@ export function captureStackObservations({
         facts.ts_previous_input_digest = tsContext.lastDigest;
       }
       facts.ts_input_digest = tsDigestInfo.digest;
-      const baseline = eventType === 'start'
-        ? tsDigestInfo.digest
-        : tsContext?.baselineDigest ?? null;
-      if (baseline) facts.ts_baseline_input_digest = baseline;
+      // A late first scan cannot establish that the sources are unchanged.
+      const baseline = tsContext?.baselineDigest ?? (eventType === 'start' ? tsDigestInfo.digest : sha256Prefixed(''));
+      facts.ts_baseline_input_digest = baseline;
       if (tsContext?.lastVerifiedDigest) {
         facts.ts_last_verified_input_digest = tsContext.lastVerifiedDigest;
       }
-      if (eventType === 'start') {
-        tsContext?.onTsState?.({ type: 'baseline', digest: tsDigestInfo.digest });
-      }
+      if (!tsContext?.baselineDigest) tsContext?.onTsState?.({ type: 'baseline', digest: baseline });
       tsContext?.onTsState?.({ type: 'digest', digest: tsDigestInfo.digest });
     }
   } else if (eventType === 'tool_result' && tsContext?.lastDigest) {
@@ -2598,7 +2618,7 @@ export function captureStackObservations({
         }
       }
       if (tr) {
-        if (isPendingEsmRerun && (!tsDigest || tsContext.startDigest !== tsDigest)) {
+        if (isPendingEsmRerun && !facts.ts_inputs_untracked && (!tsDigest || tsContext.startDigest !== tsDigest)) {
           tr.passed = false;
           missing.push('esm_import_unstable_inputs');
         }

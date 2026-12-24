@@ -3,6 +3,7 @@
 
 import { posix } from 'node:path';
 import { globMatch } from '../contracts/patterns.mjs';
+import { parseShellCommand } from '../shell-command.mjs';
 
 export const LOOKUP_TOOLS = new Set(['read', 'grep', 'find', 'ls']);
 export const EDIT_TOOLS = new Set(['edit', 'write']);
@@ -32,8 +33,16 @@ export const RE_TS_COMPILER_CMD =
 export const RE_ELIXIR_NON_CHECK_CMD =
   /(?:^|\s)(?:--help|-h|--version|-v)(?:\s|$)|\bmix\s+help\b/;
 
-export const RE_ELIXIR_CHECK_CMD =
-  /^(?:MIX_ENV=\w+[ \t]+)?mix[ \t]+(?:compile|test)(?:[ \t]+[\w./:=@+-]+)*$/;
+// Accept only a single simple Mix invocation. The shell parser removes wrappers
+// that preserve its exit status and normalizes the executable, leaving arguments intact.
+export function mixCheckCommand(command) {
+  const text = command?.trim();
+  if (!text || /[^\w./:=@+ \t-]/.test(text) || RE_ELIXIR_NON_CHECK_CMD.test(text)) return null;
+  const tokens = parseShellCommand(text)?.segments[0]?.tokens;
+  if (!tokens) return null;
+  const check = tokens.join(' ');
+  return /^(?:MIX_ENV=\w+ )?(?:[\w./:+-]+\/)?mix (?:compile|test)(?: [\w./:=@+-]+)*$/.test(check) ? check : null;
+}
 
 export const RE_EXECUTION_CMD =
   /(?:^|[;&|]\s*)(?:[A-Z_][A-Z0-9_]*=\S+\s+)*(?:(?:\S*\/)?(?:node|npm|pnpm|yarn|bun|npx|tsx|tsc|vitest|jest|mocha|ava|tap|mix|elixir|iex|pytest|python3?|ruby|bundle|rspec|cargo|go|make|ctest|psql|initdb|pg_ctl|sqlite3|curl|sh|bash|zsh)\b|\.\/[^\s;&|]+)/;
@@ -129,6 +138,15 @@ export function detectorResult(matched, options = {}) {
  */
 export function unknownResult(facts) {
   return detectorResult(false, { unknown: true, ...(facts ? { facts } : {}) });
+}
+
+/**
+ * Report a check that nothing in this project can verify. A trigger opens no obligation for it,
+ * and the engine closes an open one as unknown.
+ * @param {string} reason
+ */
+export function unverifiableResult(reason) {
+  return { matched: false, unknown: true, unverifiable: true, detail: `This project has ${reason}, so the check cannot be verified.` };
 }
 
 /**

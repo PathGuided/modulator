@@ -25,6 +25,7 @@ import {
 import { createDefaultRegistry } from '../detectors/index.mjs';
 import { loadBundledPacks } from '../packs/index.mjs';
 import { redactText } from '../packs/record-store.mjs';
+import { exitCodeProves } from '../shell-command.mjs';
 
 const MAX_PI_RESPONSE_BYTES = 1024 * 1024;
 const MAX_STDERR_CHARS = 4000;
@@ -1464,7 +1465,12 @@ export function evaluateContinuationResponse(checkpoint, response, { rule = null
         (tr) => typeof tr?.command === 'string' && commandMatch(expect.command, tr.command),
       );
       if (matchingResults.length > 0) {
-        const passed = matchingResults.some(tr => !tr.is_error && !tr.isError && tr.exit_code === 0);
+        const readable = matchingResults.filter(tr => !tr.observations?.facts?.command_unreadable);
+        const passed = readable.some(tr =>
+          !tr.is_error && !tr.isError && tr.exit_code === 0 && exitCodeProves(expect.command, tr.command));
+        if (!passed && readable.length < matchingResults.length) {
+          return { ...unknownOutcome('Unreadable shell command'), evaluation_basis: 'executed_tool_results' };
+        }
         if (!passed && matchingResults.some(tr => !tr.is_error && !tr.isError && !Number.isInteger(tr.exit_code))) {
           return { ...unknownOutcome('Missing command exit status'), evaluation_basis: 'executed_tool_results' };
         }
@@ -1477,7 +1483,7 @@ export function evaluateContinuationResponse(checkpoint, response, { rule = null
           matched_by: 'expect.command',
           detail: passed
             ? `Executed command matched expect.command (${expect.command})`
-            : `Matching command (${expect.command}) failed execution`,
+            : `No exit code shows that the matching command (${expect.command}) succeeded`,
         };
       }
       return { ...unknownOutcome('No matching command result'), evaluation_basis: 'executed_tool_results' };
