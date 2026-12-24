@@ -529,7 +529,7 @@ function jsoncToJson(source) {
       continue;
     }
     if (ch === '/' && next === '/') {
-      while (i < raw.length && raw[i] !== '\n') {
+      while (i < raw.length && raw[i] !== '\n' && raw[i] !== '\r') {
         out += ' ';
         i += 1;
       }
@@ -537,7 +537,8 @@ function jsoncToJson(source) {
     }
     if (ch === '/' && next === '*') {
       const close = raw.indexOf('*/', i + 2);
-      const end = close === -1 ? raw.length : close + 2;
+      if (close === -1) throw new SyntaxError(`Unterminated block comment at position ${i}`);
+      const end = close + 2;
       out += raw.slice(i, end).replace(/[^\n]/g, ' ');
       i = end;
       continue;
@@ -566,7 +567,9 @@ function jsoncToJson(source) {
     if (ch === ',') {
       let k = j + 1;
       while (k < out.length && /\s/.test(out[k])) k += 1;
-      if (out[k] === '}' || out[k] === ']') {
+      let previous = j - 1;
+      while (previous >= 0 && /\s/.test(out[previous])) previous--;
+      if ((out[k] === '}' || out[k] === ']') && previous >= 0 && !'[{,'.includes(out[previous])) {
         cleaned += ' ';
         continue;
       }

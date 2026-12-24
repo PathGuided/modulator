@@ -31,7 +31,7 @@ import {
   createPiHookController,
   isPathOutsideCheckout,
 } from '../src/adapters/pi/index.mjs';
-import { computeElixirInputDigest, computeTsInputDigest } from '../src/adapters/pi/observations.mjs';
+import { checkJson, computeElixirInputDigest, computeTsInputDigest } from '../src/adapters/pi/observations.mjs';
 import { reviewDiff } from '../src/adapters/pi/spawn-review.mjs';
 import { createPiEventStore } from '../src/adapters/pi/pi-hooks.mjs';
 import { runSilentTrial } from '../src/distill/index.mjs';
@@ -40,6 +40,16 @@ import {
   normalizeWindowsStoredPathInMessage,
   storeAndReference,
 } from '../src/transforms/store-and-reference.mjs';
+
+test('JSON write checks distinguish incomplete data from complete config syntax', () => {
+  for (const input of ['{,}', '[ /* note */ ,]', '{"x":[,]}', '[1,,]', '{} /* incomplete comment']) {
+    const result = checkJson(input);
+    assert.equal(result.parse_ok, false, input);
+    assert.ok(result.parse_error);
+  }
+  assert.deepEqual(checkJson('{\r// note\r"x": [1,],\r}'), {});
+  assert.deepEqual(checkJson('{"x":"/*"}'), { parse_ok: true });
+});
 
 function makeTempGitRepo() {
   const outer = mkdtempSync(join(tmpdir(), 'pi-v2-adapter-test-'));
