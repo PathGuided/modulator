@@ -1,7 +1,9 @@
 // Run only this package's extension in the isolated copy. The child gets
 // file inspection and a fixed Git query instead of an arbitrary shell.
 import { spawn } from 'node:child_process';
+import { isPathOutsideCheckout } from './observations.mjs';
 import { spawnPi, stopPi } from './pi-process.mjs';
+import { join } from 'node:path';
 import { createInterface } from 'node:readline';
 import { fileURLToPath } from 'node:url';
 
@@ -129,10 +131,19 @@ export function runPiSubsessionReview(params) {
     if (key === 'PI_MODULATOR_DISABLE_RULES') continue;
     if (key.startsWith('GIT_') || key.startsWith('PI_MODULATOR_') || key === 'MODULATOR_SHADOW') delete env[key];
   }
+  // The reviewer checks these folders against its copy, so it would accept one
+  // inside the project and change the project under review. Such a folder moves
+  // next to the copy, which is deleted after the review.
+  const outsideProject = (dir, name) =>
+    isPathOutsideCheckout(dir, params.projectRoot) ? dir : join(params.containerPath, name);
+  if (env.MODULATOR_EVENTS_DIR?.trim()) {
+    env.MODULATOR_EVENTS_DIR = outsideProject(env.MODULATOR_EVENTS_DIR.trim(), 'events');
+  }
   Object.assign(env, {
     PI_MODULATOR_ENGINE: 'v2', PI_MODULATOR_ROLE: 'review',
     PI_MODULATOR_NO_REVIEW: '1', PI_MODULATOR_REVIEW_DEPTH: String(reviewDepth),
-    PI_MODULATOR_STATE_DIR: params.stateDir, PI_MODULATOR_RECORDS_DIR: params.recordsDir,
+    PI_MODULATOR_STATE_DIR: outsideProject(params.stateDir, 'state'),
+    PI_MODULATOR_RECORDS_DIR: outsideProject(params.recordsDir, 'records'),
   });
 
   return new Promise(resolve => {
