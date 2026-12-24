@@ -12,6 +12,7 @@ import {
   basenamePosix,
   collectTestRuns,
   detectorResult,
+  evaluateInputDigestChange,
   extractOrigin,
   getChangedFiles,
   getLatestDiffSha256,
@@ -89,30 +90,29 @@ export const STACK_TYPESCRIPT_DETECTORS = Object.freeze([
     events: ['tool_result', 'finish'],
     supportsExpect: false,
     run: (event, state) => {
-      if (isCancelledOrTimedOut(event)) return unknownResult();
-
       const facts = event?.observations?.facts ?? {};
       const currentDigest = facts.ts_input_digest;
       const baselineDigest = facts.ts_baseline_input_digest ?? state?.tsBaselineInputDigest;
       const verifiedDigest = facts.ts_last_verified_input_digest ?? state?.tsLastVerifiedInputDigest;
 
       if (event?.type === 'tool_result') {
-        if (EDIT_TOOLS.has(event.tool) && event.is_error === false) {
+        if (!isCancelledOrTimedOut(event) && EDIT_TOOLS.has(event.tool) && event.is_error === false) {
           // Package metadata alone does not make a JavaScript checkout a TS project.
           if (!currentDigest && basenamePosix(event.path ?? '') === 'package.json') return detectorResult(false);
           if (matchesAnyGlob(event.path ?? '', TS_INPUT_GLOBS)) {
             return detectorResult(true);
           }
         }
-        // An unchanged command must not restart the verification window.
-        if (currentDigest && currentDigest === facts.ts_previous_input_digest) return detectorResult(false);
-        if (typeof currentDigest === 'string' && currentDigest.length > 0) {
-          if (verifiedDigest && currentDigest !== verifiedDigest) return detectorResult(true);
-          if (!verifiedDigest && baselineDigest && currentDigest !== baselineDigest) return detectorResult(true);
-        }
-        return detectorResult(false);
+        return evaluateInputDigestChange(event, {
+          current: currentDigest,
+          previous: facts.ts_previous_input_digest,
+          baseline: baselineDigest,
+          verified: verifiedDigest,
+          missingKey: 'ts_input_digest',
+        });
       }
 
+      if (isCancelledOrTimedOut(event)) return unknownResult();
       // Finish event: compare current input digest with baseline & last verified digest (covers shell edits/deletions)
       if (hasMissingObservation(event, ['ts_input_digest', 'git'])) return unknownResult();
 
