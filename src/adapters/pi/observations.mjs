@@ -1496,7 +1496,7 @@ function classifyDirectCommandTokens(tokens, segCwd, repoRoot, rawText, depth = 
 export function analyzeVerificationCommand(command, options = {}) {
   const { timing } = options;
   const cwd = typeof options.cwd === 'string' && options.cwd ? options.cwd : null;
-  const chain = parseShellCommand(command, cwd);
+  const chain = parseShellCommand(command, cwd, options.forwardedArgs);
   if (!chain) {
     // An unreadable nested script may hide a migration hook or its own timer.
     if (timing && options.depth) timing.exempt = true;
@@ -1519,12 +1519,8 @@ export function analyzeVerificationCommand(command, options = {}) {
   let hasNonCheckTs = false;
 
   for (const seg of chain.segments) {
-    // Package managers append arguments to the end of the script. Keep them
-    // as tokens so an argument cannot introduce another shell operator.
-    const tokens = options.forwardedArgs?.length && seg === chain.segments.at(-1) && !seg.filters.length
-      ? [...seg.tokens, ...options.forwardedArgs] : seg.tokens;
     const info = {
-      ...classifyDirectCommandTokens(tokens, segCwd, repoRoot, seg.raw, depth, timing),
+      ...classifyDirectCommandTokens(seg.tokens, segCwd, repoRoot, seg.raw, depth, timing),
       seg,
     };
     if (timing) {

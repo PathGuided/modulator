@@ -51,7 +51,7 @@ export function normalizeToolNames(text) {
  * background `&`, subshells, substitutions, comments, newlines, heredocs and
  * redirections to files.
  */
-export function parseShellCommand(rawCommand, cwd) {
+export function parseShellCommand(rawCommand, cwd, forwardedArgs) {
   if (typeof rawCommand !== 'string') return null;
   const trimmed = rawCommand.trim();
   if (!trimmed || trimmed.length > 4096 || /[\r\n]/.test(trimmed)) return null;
@@ -74,6 +74,9 @@ export function parseShellCommand(rawCommand, cwd) {
   for (const [index, { pipeline: [raw, ...piped] }] of parts.entries()) {
     const words = tokenizeShellSegment(raw);
     if (!words?.length) return null;
+    // A package script can end with a launcher such as pnpm exec. Append its
+    // arguments as literal tokens before identifying the nested executable.
+    if (forwardedArgs?.length && index === parts.length - 1 && !piped.length) words.push(...forwardedArgs);
     const { tokens, timeLimited } = unwrapCommand(words, cwd);
     const filters = piped.map(tokenizeShellSegment);
 

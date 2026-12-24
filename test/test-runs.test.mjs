@@ -710,6 +710,18 @@ test('empty compiler lists preserve later flags and only the last project option
   assert.deepEqual(read('tsc.cmd -b . packages/other').tsTypecheckSegments[0].projectArgs, ['.', 'packages/other']);
 });
 
+// node --test --test-name-pattern='forwarded Windows' test/test-runs.test.mjs
+test('a forwarded Windows compiler is recognized only in the executable position', t => {
+  const cwd = repo(t, { check: 'npx --no-install', build: 'pnpm exec' });
+  for (const script of ['check', 'build']) {
+    const read = args => analyzeVerificationCommand(`npm.cmd run ${script} -- ${args}`, { cwd })?.isTypecheck;
+    assert.equal(read('tsc --noEmit'), true);
+    assert.equal(read('tsc.cmd --noEmit'), true);
+    assert.notEqual(read('./tsc.cmd --noEmit'), true);
+    assert.notEqual(read('eslint tsc.cmd'), true);
+  }
+});
+
 // node --test --test-name-pattern='Windows package options' test/test-runs.test.mjs
 test('Windows package options cannot give compiler credit for an unexecuted root script', t => {
   const cwd = repo(t, { typecheck: 'tsc -b', test: 'tsc --noEmit', deploy: 'echo skipped' });
