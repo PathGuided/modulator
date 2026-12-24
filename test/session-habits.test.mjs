@@ -385,8 +385,10 @@ test('a retry requires a visible failure before the next response', t => {
 
 // node --test --test-name-pattern='logical shell' test/session-habits.test.mjs
 test('logical shell lines retain continued arguments and hide multiline printed data', () => {
+  assert.deepEqual(kinds(toolActions('bash', { command: '"/bin/echo" "example; cat a > b; npm test; end"' })), ['shell']);
   assert.deepEqual(shellActions("echo 'x > backup\nsecond line'"), []);
   assert.deepEqual(kinds(shellActions('cat template \\\n  > generated')), ['script_edit']);
   const actions = [...toolActions('edit'), ...shellActions('git diff \\\n  --stat; git diff \\\n  >/dev/null')];
+  actions.push(...shellActions('git diff "--output=patch.txt"; git diff \\\n  | wc -l'));
   assert.equal(sessionHabits({ turns: [{ actions }] }, { minTurns: 1 }).read_own_diff, false);
 });

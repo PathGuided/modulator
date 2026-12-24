@@ -5,7 +5,7 @@
 import { readFileSync, statSync } from 'node:fs';
 import { isGitDiffCommand } from '../adapters/pi/observations.mjs';
 import { commandAndArgs, tokenizeShell } from '../habit-guards.mjs';
-import { timingCommands } from '../shell-command.mjs';
+import { splitShellCommand } from '../shell-command.mjs';
 
 const CHECK = /^(?:(?:npx|(?:npm|pnpm|yarn)\s+exec|bunx)\s+(?:--\s+)?)?(node\s+(--[\w=-]+\s+)*--test|(npm|pnpm|yarn|bun)\s+(run\s+)?(test|check|lint|typecheck|build)|vitest|jest|playwright\s+test|mix\s+(test|compile|credo|format)|cargo\s+(test|check|clippy|build)|go\s+(test|vet|build)|pytest|tsc|eslint|ruff|mypy|make\s+(test|check))(?=\s|$)/;
 const DIFF = /^git\s+(-C\s+\S+\s+)?(diff|show|status)\b/;
@@ -39,15 +39,12 @@ function outputRedirect(line, bare) {
 /** Split one shell command into the operations it runs. */
 export function shellActions(command, ok = null, workdir) {
   const source = String(command ?? '').trim();
-  const parts = timingCommands(source) ?? [source];
+  const segments = splitShellCommand(source)?.commands ?? [{ text: source }];
+  const parts = segments.filter(({ text }) => !text.startsWith('#'));
   // A compound command has only one exit status.
-  const result = parts.filter(part => !part.startsWith('#')).length === 1 ? ok : null;
+  const result = parts.length === 1 ? ok : null;
   const actions = [];
-  let offset = 0;
-  for (const part of parts) {
-    // Advance past comments too, since they can repeat the next command.
-    offset = source.indexOf(part, offset) + part.length;
-    if (part.startsWith('#')) continue;
+  for (const { text: part, operator } of parts) {
     // Join continuations and mask complete quoted spans before cutting off
     // heredoc data at the first remaining unquoted newline. Keep path offsets.
     const logical = part.replace(/'[^']*'|\\(?:\r?\n|.)/g, token => token.startsWith('\\') && token.endsWith('\n') ? '' : token);
@@ -67,8 +64,11 @@ export function shellActions(command, ok = null, workdir) {
     const kind = CHECK.test(text) ? 'check' : DIFF.test(text) ? 'diff' : LOOKUP.test(text) ? 'lookup' : 'shell';
     const action = { kind, command: part, ok: result };
     if (kind === 'diff') {
-      const piped = /^[ \t]*\|(?!\|)/.test(source.slice(offset));
-      action.showsPatch = !redirect.stdout && !piped && !/\s--output(?:=|\s)/.test(bare) && isGitDiffCommand(line);
+      const args = commandAndArgs(tokenizeShell(line))?.args ?? [];
+      const end = args.indexOf('--');
+      const flags = end < 0 ? args : args.slice(0, end);
+      const toFile = flags.some(arg => /^--output(?:=|$)/.test(arg));
+      action.showsPatch = !redirect.stdout && operator !== '|' && !toFile && isGitDiffCommand(line);
     }
     if (IN_PLACE.test(text) || (/^(python[\d.]*|node|bun|deno|ruby)\b/.test(text) && scriptWrites(part))) {
       action.kind = 'script_edit';
@@ -89,7 +89,9 @@ export function toolActions(name, args = {}, ok = null) {
   if (typeof command === 'string' && ['bash', 'exec_command', 'run_command', 'shell', 'shell_command'].includes(tool)) {
     // Antigravity saves the command as a JSON string inside the arguments.
     let text = command;
-    if (/^"[\s\S]*"$/.test(command)) { try { text = JSON.parse(command); } catch { text = command.slice(1, -1); } }
+    if (tool === 'run_command' && args.CommandLine === command && command.startsWith('"')) {
+      try { text = JSON.parse(command); } catch { /* Keep literal shell quotes. */ }
+    }
     return shellActions(text, ok, args.workdir ?? args.cwd ?? args.Cwd);
   }
   if (/^(edit|write|multiedit|notebookedit|edit_file|write_to_file|replace_file_content|apply_patch|create_file|write_file|multi_replace_file_content)$/.test(tool)) {
