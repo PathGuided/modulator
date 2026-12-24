@@ -2079,7 +2079,8 @@ function loadCandidateRuleForTrial(ruleFilePath, ruleIdFlag, registry, capabilit
     return {
       ruleId: selected.id,
       candidateRule: {
-        rule: structuredClone(selected),
+        // The trial measures the rule it names, even one its pack ships turned off.
+        rule: { ...structuredClone(selected), enabled: true },
         pack_id: parsed.pack_id,
         pack_version: parsed.version,
         pack_layer: parsed.layer,
