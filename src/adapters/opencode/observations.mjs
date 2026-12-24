@@ -11,6 +11,7 @@ import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'nod
 import { fileURLToPath } from 'node:url';
 import {
   captureGitObservation,
+  captureSourceEnd,
   checkJson,
   extractTestRunObservation,
   isGitDiffCommand,
@@ -313,6 +314,7 @@ export function captureObservationsForEvent({
   role,
   tool = null,
   path = null,
+  writtenContent = null,
   command = null,
   isError = false,
   exitCode = null,
@@ -415,6 +417,9 @@ export function captureObservationsForEvent({
       } else if (cap.missing) {
         missing.push(cap.missing);
       }
+    } else if (['write', 'edit'].includes(tool) && !isError && path) {
+      const excerpt = captureSourceEnd(cwd, path, tool === 'write' ? writtenContent : undefined);
+      if (excerpt) fileExcerpts.push(excerpt);
     }
 
     if (isError && path && RE_PATH_NOT_FOUND.test(outputExcerpt)) {

@@ -652,6 +652,34 @@ describe('DeepSeek Harness (dsh) v2 Adapter & Cordis Plugin (offline)', () => {
     silentHandle.dispose();
   });
 
+  it('reports a source file that was cut off, unless the file changed after the write', async (t) => {
+    const ws = makeTempWorkspace();
+    t.after(() => ws.cleanup());
+    const cordis = createCordisMock({ cwd: ws.repoDir });
+    const handle = attachDshModulator(cordis.ctx, {
+      cwd: ws.repoDir, stateDir: ws.stateDir, role: 'chat', mode: 'active',
+      disabledRules: DSH_COMPATIBLE_DISABLED_RULES, env: {},
+    });
+    const agent = cordis.makeAgent('sess-cut-write');
+    await cordis.emitSerial('agent/created', { agent });
+    const write = async (name, content, onDisk = content) => {
+      await cordis.preStep(agent);
+      const file_path = join(ws.repoDir, name);
+      const res = await cordis.invokeTool({
+        agent, callId: name, name: 'write', args: { file_path, content },
+        execute: async () => {
+          writeFileSync(file_path, onDisk);
+          return { content: [{ type: 'text', text: 'Created file' }], isError: false };
+        },
+      });
+      return res.additionalContexts.map((c) => extractMessageText(c.content)).join('\n');
+    };
+    assert.equal(await write('formatted.rs', 'fn test() {', 'fn test() { // other text\n'), '');
+    assert.equal(await write('whole.rs', 'fn test() {}'), '');
+    assert.match(await write('cut.rs', 'fn test() {'), /^cut\.rs appears truncated .*"\{" on line 1/);
+    handle.dispose();
+  });
+
   it('delivers tell on start, allowed tool_call, success result, and isError result while isolating denied calls', async (t) => {
     const ws = makeTempWorkspace();
     t.after(() => ws.cleanup());

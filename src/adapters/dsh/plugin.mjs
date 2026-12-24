@@ -783,6 +783,7 @@ export function attachDshModulator(ctx, options = {}) {
         role: st.role,
         tool: toolName,
         path: pathVal ?? null,
+        writtenContent: inputObj.content,
         command: checked.command,
         commandUnreadable: Boolean(commandVal) && !checked.command,
         isError,
