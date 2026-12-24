@@ -1311,6 +1311,12 @@ function classifyDirectCommandTokens(tokens, segCwd, repoRoot, rawText, depth = 
     // Skip flags like `--silent`, `--prefix`, `-s`; validate directory overrides stay inside checkout.
     while (subIdx < rest.length && rest[subIdx].startsWith('-')) {
       const flag = rest[subIdx];
+      // pnpm selectors such as -r and -F can run another package's script or binary.
+      // Only trust local options and the directory change resolved below.
+      if (headBase === 'pnpm' && !['-s', '--silent', '-C', '--verbose', '--offline', '--ignore-scripts'].includes(flag)) {
+        if (timing) timing.exempt = true;
+        return { kind: 'other', raw: rawText };
+      }
       let dirArg = null;
       if (flag === '--prefix' || flag === '-C' || flag === '--cwd') {
         dirArg = rest[subIdx + 1] ?? null;
@@ -1358,16 +1364,15 @@ function classifyDirectCommandTokens(tokens, segCwd, repoRoot, rawText, depth = 
         execArgs = npmScriptArgs(invocation.slice(invocation.indexOf(sub) + 1)) ?? [];
         execCwd = segCwd;
       }
-      const bin = basename(execArgs[0] ?? '').toLowerCase();
+      // npm can replace a package spec such as @scope/tsc with its manifest's binary.
+      const bin = headBase === 'npm' ? execArgs[0] : basename(execArgs[0] ?? '').toLowerCase();
       if (TS_COMPILER_BINS.has(bin)) {
         return parseTscInvocation(execArgs.slice(1), execCwd, rawText);
       }
       if (NON_CHECK_TS_BINS.has(bin)) return { kind: 'non_check_ts', raw: rawText };
     }
-    // Yarn and pnpm run a same-named script before falling back to the compiler binary. Other pnpm
-    // options, such as -r, can select other packages.
-    const compilerShortcut = TS_COMPILER_BINS.has(sub.toLowerCase()) && (headBase === 'yarn' ||
-      (headBase === 'pnpm' && rest.slice(1, subIdx).every(arg => !arg.startsWith('-') || /^(?:-s|--silent|-C)$/.test(arg))));
+    // Yarn and pnpm run a same-named script before falling back to the compiler binary.
+    const compilerShortcut = (headBase === 'yarn' || headBase === 'pnpm') && TS_COMPILER_BINS.has(sub.toLowerCase());
 
     let scriptName = null;
     let extraArgs = [];

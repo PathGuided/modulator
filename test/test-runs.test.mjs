@@ -645,6 +645,9 @@ test('Yarn and pnpm compiler shortcuts inspect a shadowing script before grantin
   assert.equal(checks('yarn.cmd vue-tsc'), true);
   assert.equal(checks('pnpm tsc --noEmit'), false);
   assert.equal(checks('pnpm vue-tsc'), true);
+  for (const command of ['pnpm -r vue-tsc', 'pnpm -F=app vue-tsc', 'pnpm --dir=app vue-tsc']) {
+    assert.equal(checks(command), false, command);
+  }
   writeFileSync(join(cwd, 'package.json'), JSON.stringify({ scripts: { tsc: 'yarn tsc' } }));
   assert.equal(checks('yarn tsc'), false);
   assert.equal(checks('yarn.cmd vue-tsc'), true);
@@ -810,11 +813,15 @@ test('Windows file names of known tools read like the plain names', (t) => {
     ['pnpm tsc --help', null, null],
     ['pnpm tsc -b -d', null, 1800],
     ['pnpm -r tsc --noEmit', null, null],
+    ['pnpm -r run -s typecheck', null, null],
+    ['pnpm --recursive exec tsc', null, null],
     ['pnpm --filter app tsc --noEmit', null, null],
     ['pnpm tsc --noEmit || true', null, 1800],
     ['pnpm tsc --noEmit; true', 'test', 600],
     ['npm exec -- tsc --version', null, null],
     ['npm exec -w app -- tsc --noEmit', null, null],
+    ['npm exec -- @scope/tsc', null, 1800],
+    ['npm x -- ./tools/vue-tsc', null, 1800],
     // Without `--`, npm keeps the compiler's options and tsc reads the path as a source file.
     ['npm exec tsc --noEmit -p tsconfig.json', null, 1800],
     ['env CI=1 npm.cmd test', 'test', 600],
