@@ -314,7 +314,8 @@ export function powerShellToPosix(command) {
 // npm accepts both --flag and --no-flag for booleans.
 const NPM_SWITCHES = new Set([
   'all', 'audit', 'color', 'engine-strict', 'force', 'foreground-scripts', 'fund', 'ignore-scripts',
-  'json', 'legacy-peer-deps', 'long', 'offline', 'package-lock', 'parseable',
+  'bin-links', 'install-links', 'legacy-bundling', 'legacy-peer-deps', 'prefer-dedupe', 'strict-peer-deps',
+  'json', 'long', 'offline', 'package-lock', 'parseable',
   'prefer-offline', 'prefer-online', 'progress', 'read-only', 'save', 'save-bundle', 'save-dev',
   'save-exact', 'save-optional', 'save-prod', 'strict-ssl', 'timing', 'unicode', 'update-notifier', 'yes',
 ]);
