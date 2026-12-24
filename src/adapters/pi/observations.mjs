@@ -135,8 +135,6 @@ const COMMAND_WRAPPERS = new Set([
   ...PACKAGE_RUNNERS,
 ]);
 const RE_DYNAMIC_TARGET = /[$~*?{\[]/;
-// Brackets in a literal route filename survive tokenization without quotes.
-const hasVariable = arg => /\$[\w${(@#?!*\-]/.test(arg);
 // Stopping one part-way can leave a database half changed.
 const RE_MIGRATION = /\b(?:migrate|rollback|migrations?:\w+|run[-_]?migrations?|alembic|flyway|liquibase|dbmate|sqitch)\b/i;
 const NPX_TEST_RUNNERS = new Set(['vitest', 'jest', 'mocha', 'ava']);
@@ -1048,9 +1046,6 @@ function hashInputFiles(root, candidateFiles, stack) {
 // ---------------- Command Classification ----------------
 
 function parseTscInvocation(args, segCwd, rawText) {
-  // An expansion can supply --version or select another project, including
-  // when a package script forwards its arguments to the compiler.
-  if (args.some(hasVariable)) return { kind: 'non_check_ts', raw: rawText };
   let buildMode = false;
   const projectArgs = [];
   const explicitFiles = [];
@@ -1265,7 +1260,7 @@ function classifyDirectCommandTokens(tokens, segCwd, repoRoot, rawText, depth = 
   // cannot be resolved from the checkout alone.
   if (timing && (headBase === 'pushd' || headBase === 'popd')) return { kind: 'escaped', raw: rawText };
   if (head === 'cd') {
-    if (rest.length !== 2 || /^[-~$]/.test(rest[1]) || hasVariable(rest[1]) ||
+    if (rest.length !== 2 || rest[1].startsWith('-') ||
         (timing && RE_DYNAMIC_TARGET.test(rest[1]))) {
       return { kind: 'escaped', raw: rawText };
     }
@@ -1379,12 +1374,9 @@ function classifyDirectCommandTokens(tokens, segCwd, repoRoot, rawText, depth = 
       let execArgs = rest.slice(subIdx + 1);
       let execCwd = effectiveSegCwd;
       if (headBase === 'npm') {
-        // Expansion can introduce npm options or change which project tsc checks.
-        const args = invocation.slice(1);
-        if (args.some(hasVariable)) return { kind: 'other', raw: rawText };
         // Parse the original argv, including the subcommand. A prefix directory
         // may itself be named exec, and timing normalization removes `--`.
-        const parsed = npmScriptArgs(args, { includeSubcommand: true });
+        const parsed = npmScriptArgs(invocation.slice(1), { includeSubcommand: true });
         execArgs = parsed?.[0] === sub ? parsed.slice(1) : [];
         execCwd = segCwd;
       }
@@ -1502,7 +1494,7 @@ function classifyDirectCommandTokens(tokens, segCwd, repoRoot, rawText, depth = 
         const summaryIsFinal = !pkg.parsed.scripts[`post${scriptName}`] &&
           (subAnalysis ? subAnalysis.endsWithSummary : isWrappedTestRunner(fallbackSegments));
         const firstTc = subAnalysis?.tsTypecheckSegments[0];
-        if (firstTc && !subAnalysis.escapedCheckout && !invocation.some(hasVariable)) {
+        if (firstTc && !subAnalysis.escapedCheckout) {
           return {
             kind: 'ts_typecheck',
             segCwd: firstTc.segCwd ?? pkgDir,
@@ -1596,6 +1588,10 @@ export function analyzeVerificationCommand(command, options = {}) {
       ...classifyDirectCommandTokens(seg.tokens, segCwd, repoRoot, seg.raw, depth, timing),
       seg,
     };
+    // Shell expansion can change the directory, introduce --version, or
+    // turn an apparent project check into a check of individual files.
+    if (seg.expands && info.kind === 'cd') info.kind = 'escaped';
+    if (seg.expands && info.kind === 'ts_typecheck') info.kind = 'non_check_ts';
     if (timing) {
       // Test arguments can name files or selectors such as `pytest -k rollback`.
       // For other segments include subcommands such as `prisma migrate deploy`.

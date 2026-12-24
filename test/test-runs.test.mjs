@@ -708,6 +708,9 @@ test('Yarn and pnpm compiler shortcuts inspect a shadowing script before grantin
   writeFileSync(join(cwd, 'app/package.json'), JSON.stringify({ scripts: { tsc: 'tsc --noEmit' } }));
   assert.equal(checks('npm --prefix app run -s tsc'), true);
   assert.equal(checks('DIR=app && cd ./$DIR && pnpm vue-tsc'), false);
+  assert.equal(checks('cd app* && pnpm vue-tsc'), false);
+  assert.equal(checks('pnpm vue-tsc --noEmit src/*'), false);
+  assert.equal(checks('npm exec -- tsc --noEmit src/*'), false);
   assert.equal(checks('DIR=app && cd ./$DIR && npm run -s vue-tsc'), false);
   assert.equal(checks('npm --prefix app --prefix . run -s tsc'), false);
   assert.equal(checks('npm --prefix app --prefix= run -s tsc'), false);
@@ -892,6 +895,8 @@ test('Windows file names of known tools read like the plain names', (t) => {
     ['node_modules/.bin/tsc.cmd --noEmit', 'types', 600],
     ['node_modules/.bin/tsc.exe --noEmit', 'types', 600],
     ["tsc --noEmit 'src/routes/[id]/page.ts'", 'types', 600],
+    ["tsc --noEmit 'src/routes/$id.ts'", 'types', 600],
+    ['tsc --noEmit src/routes/\\$id.ts', 'types', 600],
     ["tsc -p 'packages/[admin]'", 'types', 600],
     ['pnpm.cmd exec tsc.cmd --noEmit', 'types', 600],
     ['pnpm tsc --noEmit', 'types', 600],

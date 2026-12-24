@@ -45,6 +45,7 @@ export function normalizeToolNames(text) {
  * Split a command into `&&` / `;` segments. Each segment has:
  * - `tokens`: the command without `timeout`, `time`, `env` or harmless redirections
  * - `raw`: the command text before any pipe
+ * - `expands`: an argument can change through shell expansion
  * - `filters`: tokens of each command it is piped into (`null` when unreadable)
  * - `masked`: true when overall exit code 0 does not prove this segment succeeded
  * - `timeLimited`: true when `timeout` bounds it
@@ -74,13 +75,14 @@ export function parseShellCommand(rawCommand, cwd, forwardedArgs) {
   let hasPipefail = false;
   const segments = [];
   for (const [index, { pipeline: [raw, ...piped] }] of parts.entries()) {
-    const words = tokenizeShellSegment(raw);
+    const syntax = { expands: false };
+    const words = tokenizeShellSegment(raw, syntax);
     if (!words?.length) return null;
     // A package script can end with a launcher such as pnpm exec. Append its
     // arguments as literal tokens before identifying the nested executable.
     if (forwardedArgs?.length && index === parts.length - 1 && !piped.length) words.push(...forwardedArgs);
     const { tokens, timeLimited } = unwrapCommand(words, cwd);
-    const filters = piped.map(tokenizeShellSegment);
+    const filters = piped.map(part => tokenizeShellSegment(part));
 
     const head = tokens.find((t) => !RE_ENV_ASSIGN.test(t));
     if (['exit', 'exec', 'return', 'source', '.', 'eval', 'alias', 'trap'].includes(head)) return null;
@@ -93,6 +95,7 @@ export function parseShellCommand(rawCommand, cwd, forwardedArgs) {
 
     segments.push({
       raw,
+      expands: syntax.expands,
       tokens,
       filters,
       timeLimited,
@@ -579,7 +582,7 @@ export function unwrapCommand(words, cwd) {
   return { tokens: [...env, ...normalizeInvocation(rest, cwd)], timeLimited, invocation: rest };
 }
 
-function tokenizeShellSegment(seg) {
+function tokenizeShellSegment(seg, syntax) {
   const tokens = [];
   let cur = '';
   let inToken = false;
@@ -599,6 +602,12 @@ function tokenizeShellSegment(seg) {
       else cur += ch;
       inToken = true;
       continue;
+    }
+    // Keep literal route filenames such as '$id.ts' or "[id].ts". Variables
+    // also expand inside double quotes, while filename patterns do not.
+    if (syntax && ((ch === '$' && /[\w${(@#?!*$-]/.test(seg[i + 1] ?? '')) ||
+        (!quote && ('*?[{'.includes(ch) || (!inToken && ch === '~'))))) {
+      if (tokens.length || !RE_ENV_ASSIGN.test(cur)) syntax.expands = true;
     }
     if (quote === '"') {
       if (ch === '\\' && (seg[i + 1] === '"' || seg[i + 1] === '\\' || seg[i + 1] === '$' || seg[i + 1] === '`')) escaped = true;
