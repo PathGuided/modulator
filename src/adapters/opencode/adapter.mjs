@@ -56,6 +56,11 @@ export const OPENCODE_VERIFIED_CAPABILITIES = Object.freeze({
   cancel_observation: false,
 });
 
+/** Rules the plugin turns off itself because OpenCode already does their job. */
+export const OPENCODE_BUILT_IN_RULES = Object.freeze({
+  'limit-test-time': 'OpenCode already limits every bash command to 120 seconds by default',
+});
+
 const UNSUPPORTED_CAPABILITY_FLAGS = Object.freeze([
   'change_input',
   'change_output',
@@ -1391,6 +1396,7 @@ export async function createOpenCodePluginRuntime(ctx = {}, options = {}, env = 
     interactive: false,
     disabledRules: mergedDisabledRules,
     disabledRulesSource: 'opencode-config',
+    builtInRules: OPENCODE_BUILT_IN_RULES,
     repoBudgets: discovery.config?.budgets ?? null,
     sessionId: 'opencode-activation',
   });
@@ -1435,7 +1441,7 @@ export async function createOpenCodePluginRuntime(ctx = {}, options = {}, env = 
   const engine = createEngine({
     packs: selectedPacks.map((p) => p.pack),
     approvedTeamDigests: selectedPacks.filter((p) => p.layer === 'team').map((p) => p.digest),
-    disabledRules: mergedDisabledRules,
+    disabledRules: [...mergedDisabledRules, ...resolution.builtInRules],
     registry,
     capabilities: effectiveCapabilities,
     mode: effectiveMode,

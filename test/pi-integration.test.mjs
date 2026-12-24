@@ -9,6 +9,7 @@ import { loadHostPi } from '../demo/run-demo.mjs';
 import { metricsFromEvents } from '../src/run-metrics.mjs';
 
 const EXTENSION = fileURLToPath(new URL('../extensions/modulator.ts', import.meta.url));
+const CLI = fileURLToPath(new URL('../src/cli/modulator.mjs', import.meta.url));
 const SKILLS_DIR = fileURLToPath(new URL('../skills', import.meta.url));
 
 const { piAgent, piAi } = await loadHostPi();
@@ -67,15 +68,17 @@ async function runInProcessPi({
   responses,
   env = {},
   queue,
+  setup,
 }) {
   const { outer, dir } = makeWorkspace();
   const agentDir = mkdtempSync(join(tmpdir(), 'pi-mod-int-agent-'));
   const studyLog = join(agentDir, 'ab-build.jsonl');
   const schedule = join(agentDir, 'schedule.json');
-  if (queue) writeFileSync(schedule, JSON.stringify({ queue }));
   const envPatch = {
     PI_MODULATOR_YOKED_SCHEDULE: queue ? schedule : '',
     PI_MODULATOR_STATE_DIR: agentDir,
+    MODULATOR_TRUST_STORE: '',
+    PI_MODULATOR_TRUST_STORE: '',
     PI_MODULATOR_RECORDS_DIR: join(agentDir, 'records'),
     MODULATOR_SHADOW: '',
     MODULATOR_DISABLE_RULES: '',
@@ -95,6 +98,8 @@ async function runInProcessPi({
   }
 
   try {
+    setup?.({ dir, stateDir: agentDir });
+    if (queue) writeFileSync(schedule, JSON.stringify({ queue }));
     const faux = piAi.fauxProvider({
       provider,
       models: [{ id: modelId, reasoning: true }],
@@ -168,7 +173,8 @@ async function runInProcessPi({
       if (v === undefined) delete process.env[k];
       else process.env[k] = v;
     }
-    rmSync(outer, { recursive: true, force: true });
+    // On Windows, Pi does not wait for a stopped command to exit, and it still holds its folder.
+    rmSync(outer, { recursive: true, force: true, maxRetries: 8, retryDelay: 200 });
     rmSync(agentDir, { recursive: true, force: true });
   }
 }
@@ -444,4 +450,39 @@ test('Pi integration: study silences only the chosen rule', async () => {
   });
   assert.deepEqual(result.toolResults[0].appendedTexts, []);
   assert.match(result.toolResults[1].appendedTexts[0], /Nearby entries/);
+});
+
+// node --test --test-name-pattern='hanging test' test/pi-integration.test.mjs
+test('Pi integration: a hanging test command is stopped at the limit a team pack sets', async () => {
+  const cli = (...args) => execFileSync(process.execPath, [CLI, ...args], { encoding: 'utf8' });
+  const result = await runInProcessPi({
+    prompt: 'Run the tests.',
+    env: { PI_MODULATOR_ENGINE: 'v2', PI_MODULATOR_PROFILE: '', PI_MODULATOR_ROLE: 'build', PI_MODULATOR_NO_REVIEW: '1' },
+    // Raise or lower the limit the documented way: override the bundled rule by its ID, then approve the pack.
+    setup: ({ dir, stateDir }) => {
+      const universal = JSON.parse(readFileSync(new URL('../packs/universal/pack.json', import.meta.url), 'utf8'));
+      const rule = universal.rules.find(({ id }) => id === 'limit-test-time');
+      rule.pack = 'team';
+      rule.do.change.params.seconds = 2;
+      const packPath = join(dir, '.modulator', 'pack.json');
+      mkdirSync(join(dir, '.modulator'));
+      writeFileSync(packPath, JSON.stringify({ ...universal, pack_id: 'test-limit', layer: 'team', rules: [rule] }));
+      cli('rule', 'digest', packPath, '--write');
+      cli('trust', 'approve', '--repo', dir, '--state-dir', stateDir);
+      // The runner exits by itself long after the limit, so a failure cannot hang this test.
+      writeFileSync(join(dir, 'package.json'), JSON.stringify({ scripts: { test: 'node hang.mjs' } }));
+      writeFileSync(join(dir, 'hang.mjs'), `
+        for (let i = 0; i < 3000; i += 1) console.log('Error: case ' + i + ' failed');
+        setTimeout(() => {}, 20000);
+      `);
+    },
+    responses: [
+      () => piAi.fauxAssistantMessage([piAi.fauxToolCall('bash', { command: 'npm test' })], { stopReason: 'toolUse' }),
+      ...Array.from({ length: 3 }, () => () => piAi.fauxAssistantMessage('Done')),
+    ],
+  });
+  const [{ isError, firstText }] = result.toolResults;
+  assert.equal(isError, true);
+  // The noisy output is shortened, but the model must still learn why the command ended.
+  assert.match(firstText, /Command timed out after 2 seconds/);
 });

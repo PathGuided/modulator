@@ -49,11 +49,16 @@ const UNSUPPORTED_DSH_CAPABILITIES = Object.freeze([
 
 /**
  * Bundled universal rule IDs that require capabilities absent on `dsh` headless
- * (`fresh-self-review` requires `isolated_review`). Operators pass this explicitly
- * via `DSH_MODULATOR_DISABLE_RULES` or `.modulator/config.json` rather than bypassing
+ * (`fresh-self-review` requires `isolated_review`, `limit-test-time` requires `change_input`).
+ * Operators pass this explicitly via `DSH_MODULATOR_DISABLE_RULES` or `.modulator/config.json` rather than bypassing
  * Guarantee 2 fail-closed validation.
  */
-export const DSH_COMPATIBLE_DISABLED_RULES = Object.freeze(['fresh-self-review']);
+export const DSH_COMPATIBLE_DISABLED_RULES = Object.freeze(['fresh-self-review', 'limit-test-time']);
+
+/** Rules the plugin turns off itself because `dsh` already does their job. */
+export const DSH_BUILT_IN_RULES = Object.freeze({
+  'limit-test-time': 'dsh already limits every foreground bash command to 120 seconds by default',
+});
 
 function sanitizeFileSegment(raw, fallback = 'artifact') {
   const cleaned = String(raw ?? '').replace(/[^A-Za-z0-9._-]/g, '_');

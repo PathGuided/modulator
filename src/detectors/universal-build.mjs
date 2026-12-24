@@ -338,6 +338,19 @@ export const UNIVERSAL_BUILD_DETECTORS = Object.freeze([
   }),
 
   Object.freeze({
+    name: 'test_run_unlimited',
+    description:
+      'Matches a shell call that runs tests, lint or type checks without a time limit, set through the tool or with `timeout`.',
+    events: ['tool_call'],
+    supportsExpect: false,
+    run: (event) => {
+      if (!SHELL_TOOLS.has(event?.tool) || Object.hasOwn(event.input ?? {}, 'timeout')) return detectorResult(false);
+      const unlimited = event.observations?.facts?.unlimited_test_run;
+      return typeof unlimited === 'boolean' ? detectorResult(unlimited) : unknownResult();
+    },
+  }),
+
+  Object.freeze({
     name: 'long_shell_output',
     description: 'Matches verbose shell tool outputs exceeding `min_lines` or `min_bytes`.',
     events: ['tool_result'],

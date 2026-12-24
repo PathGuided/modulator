@@ -324,3 +324,81 @@ test('green-checkpoint refuses to finish until a regressed test passes', async (
   await observe('✔ login (1.2ms)', 0);
   assert.equal((await refusedBy()).includes('green-checkpoint'), false);
 });
+
+function controllerFor(cwd) {
+  const registry = createDefaultRegistry();
+  const packs = loadBundledPacks({ registry }).packs.map(({ pack }) => pack);
+  const adapter = createPiAdapter({ cwd, registry, reviewRunner: async () => ({ verdict: 'pass', findings: [] }) });
+  const engine = createEngine({ packs, registry, capabilities: adapter.getCapabilities(), mode: 'active' });
+  return { engine, controller: createPiHookController({ adapter, engine, role: 'build' }) };
+}
+
+// node --test --test-name-pattern='limits only test commands' test/test-runs.test.mjs
+test('limits only test commands that have no time limit', async (t) => {
+  const { controller } = controllerFor(repo(t, { test: 'node --test' }));
+  for (const [input, timeout] of [
+    [{ command: 'npm test' }, 600],
+    [{ command: 'npm run build && npm test 2>&1 | tail' }, 600],
+    // The runner's own limit applies to each test and does not stop a hanging process.
+    [{ command: 'node --test --test-timeout=30000' }, 600],
+    [{ command: 'npm test', timeout: 1200 }, 1200],
+    // Pi reports an invalid limit to the model; replacing it would hide the mistake.
+    [{ command: 'npm test', timeout: 0 }, 0],
+    [{ command: 'timeout 1200 npm test && npm run lint' }, undefined],
+    [{ command: 'npm run dev' }, undefined],
+    [{ command: 'npm test &' }, undefined],
+    [{ command: 'npm test --workspace api' }, undefined],
+    [{ command: 'npm test --workspaces' }, undefined],
+    [{ command: 'npm run db:test-rollback' }, undefined],
+    [{ command: 'npx prisma migrate deploy && npm test' }, undefined],
+    [{ command: 'mix ecto.migrate && mix test' }, undefined],
+    [{ command: 'npm test && npm run rollback' }, undefined],
+    [{ command: 'node --test test/rollback.test.mjs' }, 600],
+    [{ command: 'pytest -k rollback' }, 600],
+  ]) {
+    const event = { toolName: 'bash', toolCallId: 'call', input: { ...input } };
+    await controller.onToolCall(event);
+    assert.deepEqual(event.input, timeout === undefined ? input : { ...input, timeout }, input.command);
+  }
+});
+
+// node --test --test-name-pattern='package script limits' test/test-runs.test.mjs
+test('respects package script limits and migrations before timing the whole command', (t) => {
+  const cwd = repo(t, {
+    test: 'npm run suite', suite: 'timeout 1200 node --test',
+    check: 'npm run migrate && node --test',
+    prelint: 'npm run setup-db', 'setup-db': 'npx prisma migrate deploy', lint: 'eslint .',
+    'test:report': 'timeout 1200 node --test > results.tap',
+    'pretest:log': 'npm run setup-db > setup.log', 'test:log': 'node --test',
+    'test:db': 'node --test', 'posttest:db': 'npm run teardown', teardown: 'mix ecto.rollback',
+    typecheck: 'tsc --noEmit',
+  });
+  for (const [command, expected] of [
+    ['npm test', false], ['npm run check', false], ['npm run lint', false],
+    ['npm run test:report', false], ['npm run test:log', false],
+    ['npm run test:db', false], ['npm run typecheck', true],
+  ]) {
+    const { facts } = pi.captureObservationsForEvent({ cwd, tool: 'bash', eventType: 'tool_call', command });
+    assert.equal(facts.unlimited_test_run, expected, command);
+  }
+});
+
+// node --test --test-name-pattern='stopped at its time limit' test/test-runs.test.mjs
+test('a test run stopped at its time limit is neither a pass nor a regression', async (t) => {
+  const { engine, controller } = controllerFor(repo(t, { test: 'node --test' }));
+  const run = async (isError, text) => {
+    await controller.onToolResult({
+      toolName: 'bash', input: { command: 'npm test' }, isError, ...(isError ? {} : { exitCode: 0 }), content: [{ type: 'text', text }],
+    });
+    return controller.getEmittedEvents().findLast((event) => event.type === 'tool_result');
+  };
+  await run(false, PASSED);
+  for (let i = 0; i < 3; i += 1) {
+    const event = await run(true, 'partial output\n\nCommand timed out after 600 seconds');
+    assert.equal(event.timed_out, true);
+    assert.equal(event.observations.test_runs[0].passed, false);
+  }
+  assert.equal(engine.getRecords().some((record) => record.opportunity.rule_id === 'green-checkpoint'), false);
+  // A failing test that only prints the sentence still counts as a failure.
+  assert.equal((await run(true, 'Command timed out after 5 seconds\n1 failed\n\nCommand exited with code 1')).timed_out, undefined);
+});

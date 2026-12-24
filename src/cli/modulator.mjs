@@ -26,8 +26,8 @@ import { parseArgs } from 'node:util';
 import { canonicalizeRepoPath, checkStoreFile, isPathInsideDir, writeFileAtomic } from '../packs/local-files.mjs';
 import { disabledRuleOptions, pickEnv } from '../adapters/env.mjs';
 import { buildPiAdapterCapabilities } from '../adapters/pi/index.mjs';
-import { buildDshAdapterCapabilities, checkoutRoot } from '../adapters/dsh/index.mjs';
-import { buildOpenCodeAdapterCapabilities } from '../adapters/opencode/index.mjs';
+import { DSH_BUILT_IN_RULES, buildDshAdapterCapabilities, checkoutRoot } from '../adapters/dsh/index.mjs';
+import { OPENCODE_BUILT_IN_RULES, buildOpenCodeAdapterCapabilities } from '../adapters/opencode/index.mjs';
 import {
   SCHEMA_VERSIONS,
   checkRuleCapabilities,
@@ -253,6 +253,7 @@ const ADAPTER_CAPABILITY_BUILDERS = Object.freeze({
   dsh: buildDshAdapterCapabilities,
   opencode: buildOpenCodeAdapterCapabilities,
 });
+const BUILT_IN_RULES = Object.freeze({ dsh: DSH_BUILT_IN_RULES, opencode: OPENCODE_BUILT_IN_RULES });
 const SUPPORTED_ADAPTERS = Object.freeze(Object.keys(ADAPTER_CAPABILITY_BUILDERS));
 
 function resolveAdapterCapabilities(adapterName = 'pi') {
@@ -420,6 +421,7 @@ function cmdExplain(flags, io) {
     repoPath,
     interactive: false,
     ...disabledRuleOptions(discovered.config, process.env, `${adapter.id.toUpperCase()}_MODULATOR_DISABLE_RULES`),
+    builtInRules: BUILT_IN_RULES[adapter.id],
     model,
     // Both headless plugins check enabled rules at startup before the model is known.
     checkCapabilitiesBeforeModel: headless,
