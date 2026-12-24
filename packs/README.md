@@ -20,7 +20,7 @@ Resolution rules:
 
 | Pack | Layer | Guide & Manifest | Purpose |
 | --- | --- | --- | --- |
-| `pathguided-universal` | `universal` | **[Guide](universal/README.md)** · [`pack.json`](universal/pack.json) | 22 cross-language rules for `chat`, `build`, and `review`. `inspect-diff` is [off by default](universal/README.md#turn-on-inspect-diff). |
+| `pathguided-universal` | `universal` | **[Guide](universal/README.md)** · [`pack.json`](universal/pack.json) | 23 cross-language rules for `chat`, `build`, and `review`. `inspect-diff` and `verify-after-edit` are [off by default](universal/README.md#rules-that-are-off-by-default). |
 | `pathguided-stack-typescript-node` | `stack` | **[Guide](stack/typescript-node/README.md)** · [`pack.json`](stack/typescript-node/pack.json) | TypeScript on Node.js typecheck enforcement and native ESM relative import recovery. |
 | `pathguided-stack-elixir` | `stack` | **[Guide](stack/elixir/README.md)** · [`pack.json`](stack/elixir/pack.json) | Conservative starter pack for Elixir projects using Mix and ExUnit. |
 
@@ -35,6 +35,8 @@ Resolution rules:
 A rule with `if_ignored.refuse` holds a finish open. When the refusal limit is reached, the finish is accepted with the check still unresolved. By default an unresolved check also skips the automatic self-review, because the code may be broken or unverified. Set `"blocks_review": false` beside `refuse` when the check does not say that. Of the bundled rules, only `inspect-diff` (off by default) does this: an unread diff is a reason to review.
 
 In Pi, a finish that ends this way warns the user once with "Incomplete verification", the open checks and the limit that stopped the refusals: the refusal limit, the spending limit or the time limit. Without a UI, as in `--print` and JSON modes, the warning goes to stderr. There is no warning when every open check sets `"blocks_review": false`. Pi's exit code does not change.
+
+Tag a rule `verification` when it holds the finish until a check passes. `verify-after-edit` then adds no second request to run one.
 
 A rule's own `limit` also ends its refusals, without a warning, because its author chose that number. [Unresolved checks in Pi](../docs/cli-and-configuration.md#unresolved-checks-in-pi) describes how scripts can read the open checks.
 

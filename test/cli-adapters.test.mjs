@@ -31,6 +31,7 @@ const UNIVERSAL_PACK = JSON.parse(
 );
 
 const ON_BY_DEFAULT = UNIVERSAL_PACK.rules.filter((rule) => rule.enabled !== false).length;
+const OFF_BY_DEFAULT = UNIVERSAL_PACK.rules.length - ON_BY_DEFAULT;
 
 const OPENCODE_INCOMPATIBLE_UNIVERSAL_RULES = [
   'diff-hygiene',
@@ -222,7 +223,7 @@ test('pi-modulator explain --adapter pi|dsh|opencode reports capabilities and UN
   assert.equal(dshCompatibleJson.ok, true);
   assert.equal(dshCompatibleJson.issues.length, 0);
   assert.equal(dshCompatibleJson.explain.summary.active, ON_BY_DEFAULT - 4);
-  assert.equal(dshCompatibleJson.explain.summary.disabled, 5);
+  assert.equal(dshCompatibleJson.explain.summary.disabled, OFF_BY_DEFAULT + 4);
   assert.equal(dshCompatibleJson.explain.summary.rejected, 0);
   assert.ok(
     dshCompatibleJson.explain.grouped.disabled.some((r) => r.rule_id === 'fresh-self-review'),
@@ -261,7 +262,7 @@ test('pi-modulator explain --adapter pi|dsh|opencode reports capabilities and UN
   }
 
   // 5. Disabling the 8 incompatible universal rules lets opencode activate the remaining 10 cleanly
-  // (the adapter turns off the three time-limit rules, and `inspect-diff` is off by default)
+  // (the adapter turns off the three time-limit rules, and `inspect-diff` and `verify-after-edit` are off by default)
   writeRepoConfig(ws.repo, { disabled_rules: OPENCODE_INCOMPATIBLE_UNIVERSAL_RULES });
   const ocCompatibleRes = runCliProcess(['explain', '--adapter', 'opencode', ...baseArgs, '--json']);
   assert.equal(ocCompatibleRes.code, 0, ocCompatibleRes.stderr);
@@ -274,7 +275,7 @@ test('pi-modulator explain --adapter pi|dsh|opencode reports capabilities and UN
   );
   assert.equal(
     ocCompatibleJson.explain.summary.disabled,
-    OPENCODE_INCOMPATIBLE_UNIVERSAL_RULES.length + 4,
+    OPENCODE_INCOMPATIBLE_UNIVERSAL_RULES.length + OFF_BY_DEFAULT + 3,
   );
   assert.equal(ocCompatibleJson.explain.summary.rejected, 0);
 });

@@ -1143,6 +1143,7 @@ const BUILTIN_FACT_DESCRIPTIONS = Object.freeze({
   regressed_check: 'Command of the previously passing check that regressed (provided by tests_regressed_twice).',
   review_brief: 'Bounded review scope and diff summary supplied by the adapter at review start.',
   share: 'Formatted percentage share of session budget consumed (provided by budget_ahead_of_progress).',
+  unchecked_files: 'Source files that changed after the last command that could check them (provided by edits_unchecked).',
 });
 
 function isPlainObject(val) {

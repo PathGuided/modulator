@@ -600,6 +600,79 @@ test('a regressed typecheck clears when the compiler passes again', async (t) =>
   }
 });
 
+// The rule is off by default.
+function packsWithVerifyAfterEdit(registry, stacks) {
+  return loadBundledPacks({ registry, stacks }).packs.map(({ pack: { digest, ...pack } }) => ({
+    ...pack, rules: pack.rules.map((rule) => rule.id === 'verify-after-edit' ? { ...rule, enabled: true } : rule),
+  }));
+}
+
+// node --test --test-name-pattern='nothing checked' test/test-runs.test.mjs
+test('verify-after-edit refuses once when nothing checked the last source edit', () => {
+  const registry = createDefaultRegistry();
+  const packs = packsWithVerifyAfterEdit(registry);
+  const capabilities = createPiAdapter({ registry, reviewRunner: async () => ({}) }).getCapabilities();
+  const edit = (path) => ({ tool: 'edit', path });
+  const bash = (command) => ({ tool: 'bash', command });
+  const change = { head_sha: 'a'.repeat(40), dirty: true, diff_sha256: `sha256:${'a'.repeat(64)}` };
+  const git = { ...change, changed_files: ['src/a.py', 'README.md'], untracked_files: ['src/b.py'] };
+  const committed = { head_sha: 'b'.repeat(40), dirty: false, changed_files: [], untracked_files: [] };
+  for (const [name, steps, expected, atFinish = {}] of [
+    ['an edit alone', [edit('src/a.py')], 'src/a.py'],
+    ['an absolute path and a new file', [edit('/w/src/a.py'), { tool: 'write', path: 'src/b.py' }], 'src/a.py, src/b.py'],
+    ['an edit after the check', [edit('src/a.py'), bash('pytest'), edit('src/a.py')], 'src/a.py'],
+    ['only lookups and Git after the edit', [edit('src/a.py'), bash('git diff | head'), bash('cd src && ls'), bash('git commit -m "x\n\ny; z"')], 'src/a.py'],
+    ['an edit through the shell', [bash('pytest'), bash("sed -i 's/1/2/' src/a.py")], 'src/a.py'],
+    ['committed work', [edit('src/a.py'), bash('git commit -qam x')], 'src/a.py', { git: { ...committed, review_sha256: `sha256:${'b'.repeat(64)}` } }],
+    ['a check after the edit', [edit('src/a.py'), bash('pytest')], null],
+    ['the program', [edit('src/a.py'), bash('cd src && python3 a.py')], null],
+    ['a build tool that Modulator does not know', [edit('src/a.py'), bash('cd app && gradle build')], null],
+    ['an edit and a check in one command', [bash("sed -i 's/1/2/' src/a.py && python3 src/a.py")], null],
+    ['documentation', [edit('README.md')], null],
+    ['a file outside the change', [edit('/tmp/try.py')], null],
+    ['an edit that failed', [{ ...edit('src/a.py'), is_error: true }], null],
+    ['work that was undone', [edit('src/a.py')], null, { git: { ...committed, head_sha: change.head_sha } }],
+    ['a session without a shell', [edit('src/a.py')], null, { facts: { has_shell: false } }],
+  ]) {
+    const engine = createEngine({ packs, registry, capabilities, mode: 'active' });
+    let turn = 0;
+    const emit = (fields) => engine.evaluate({
+      schema_version: SCHEMA_VERSIONS.EVENT, session_id: 's', phase: 'build', role: 'build', turn: ++turn, seq: turn, ...fields,
+    });
+    for (const step of steps) {
+      emit({ type: 'tool_result', call_id: `c${turn}`, is_error: false, ...step, observations: step.path ? { git } : {} });
+    }
+    const finish = () => emit({
+      type: 'finish', finish_status: 'attempt', finish_kind: 'completion_tool', observations: { git, ...atFinish },
+    }).actions;
+    const refusal = finish().find(({ action_type }) => action_type === 'refuse');
+    assert.equal(refusal?.message.match(/checks them: (.*?)\. Run/)[1] ?? null, expected, name);
+    // The builder can say why no check applies. Nothing else then stands in the way of the review.
+    if (expected) assert.deepEqual(finish().map(({ action_type }) => action_type), ['review'], name);
+  }
+});
+
+// node --test --test-name-pattern='already holds' test/test-runs.test.mjs
+test('verify-after-edit adds nothing when another check already holds the finish', async (t) => {
+  const registry = createDefaultRegistry();
+  const packs = packsWithVerifyAfterEdit(registry, ['typescript-node']);
+  for (const [path, expected] of [
+    ['a.ts', ['ts-typecheck-before-finish', 'diff-hygiene']],
+    ['a.mjs', ['diff-hygiene', 'verify-after-edit']],
+  ]) {
+    const cwd = repo(t, { test: 'node --test' });
+    writeFileSync(join(cwd, 'tsconfig.json'), '{ "include": ["*.ts"] }');
+    const adapter = createPiAdapter({ cwd, registry, reviewRunner: async () => ({ verdict: 'pass', findings: [] }) });
+    const engine = createEngine({ packs, registry, capabilities: adapter.getCapabilities(), mode: 'active' });
+    const controller = createPiHookController({ adapter, engine, cwd, role: 'build' });
+    await controller.onSessionStart({}, { cwd });
+    const content = 'export const a = 1;\n<<<<<<< HEAD\n';
+    writeFileSync(join(cwd, path), content);
+    await controller.onToolResult({ toolName: 'write', input: { path, content }, content: [{ type: 'text', text: 'ok' }] });
+    assert.deepEqual((await controller.onFinishAttempt({ finish_kind: 'completion_tool' })).ruleIds, expected, path);
+  }
+});
+
 // node --test --test-name-pattern='every adapter marks' test/test-runs.test.mjs
 test('every adapter marks a passing run whose output was cut', (t) => {
   const cwd = repo(t, { test: 'node --test' });
