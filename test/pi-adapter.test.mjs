@@ -1947,6 +1947,37 @@ test('A diff counts as read once every changed file was shown at its current con
   for (const [name, steps] of Object.entries(unseen)) assert.equal(read(...steps), false, name);
 });
 
+// node --test --test-name-pattern='Diff evidence' test/pi-adapter.test.mjs
+test('Diff evidence belongs to the displayed path and needs more than the index line', (t) => {
+  const { repoDir: cwd, cleanup } = makeTempGitRepo();
+  t.after(cleanup);
+  const git = (...args) => execFileSync('git', args, { cwd, encoding: 'utf8' });
+  const diffReads = new Map();
+  const read = diffOutput => {
+    const { git: observation } = captureGitObservation(cwd, { diffReads, diffOutput });
+    assert.ok(observation?.diff_sha256);
+    return observation.diff_read_sha256 === observation.diff_sha256;
+  };
+
+  writeFileSync(join(cwd, 'README.md'), '');
+  writeFileSync(join(cwd, 'src/app.mjs'), '');
+  const first = git('diff', '--', 'README.md');
+  assert.equal(read(first), false);
+  const second = git('diff', '--', 'src/app.mjs');
+  assert.equal(read(second.split('\n').slice(0, 2).join('\n')), false);
+  assert.equal(read(second), true);
+
+  const quotedName = process.platform === 'win32' ? 'café.txt' : 'café\tfile.txt';
+  writeFileSync(join(cwd, quotedName), 'new\n');
+  writeFileSync(join(cwd, 'empty'), '');
+  writeFileSync(join(cwd, 'binary'), Buffer.from([0, 42]));
+  git('add', '-A');
+  assert.equal(read(git('diff', '--cached', '--', 'empty', 'binary')), false);
+  assert.equal(read(git('-c', 'core.quotePath=true', 'diff', '--cached', '--', quotedName)), true);
+  diffReads.clear();
+  assert.equal(read(git('diff', '--cached', '--binary')), true);
+});
+
 // node --test --test-name-pattern='inspect-diff refuses' test/pi-adapter.test.mjs
 test('inspect-diff refuses a finish only when the change with a new file was not read', async (t) => {
   const { repoDir: cwd, scratchDir, cleanup } = makeTempGitRepo();

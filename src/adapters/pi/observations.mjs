@@ -284,27 +284,53 @@ export function checkoutRoot(cwd) {
   }
 }
 
-/** The `index old..new` blob IDs of every file shown in diff output. */
-function diffBlobs(text) {
-  return [...text.replace(/\x1b\[[0-9;]*[mK]/g, '').matchAll(/^index ([0-9a-f]{4,})\.\.([0-9a-f]{4,})/gm)]
-    .map(([, before, after]) => ({ before, after }));
+// Git C-quotes paths with special characters, including octal UTF-8 bytes.
+function unquoteGitPath(path) {
+  if (!path.startsWith('"')) return path;
+  const escapes = { a: '\x07', b: '\b', f: '\f', n: '\n', r: '\r', t: '\t', v: '\v' };
+  const bytes = Buffer.from(path.slice(1, -1)).toString('latin1')
+    .replace(/\\([0-7]{3}|.)/g, (_, code) =>
+      code.length === 3 ? String.fromCharCode(parseInt(code, 8)) : escapes[code] ?? code);
+  return Buffer.from(bytes, 'latin1').toString('utf8');
 }
 
-/**
- * Return a predicate telling whether diff output showed a path of `patch` at
- * its current content. The blob ID after the change identifies that content for
- * any base, option or combination of commands, and cannot match an older version.
- */
+function diffBlocksByPath(text) {
+  const blocks = new Map();
+  const plain = text.replace(/\x1b\[[0-9;]*[mK]/g, '').replace(/\r\n/g, '\n');
+  for (const block of plain.split(/^diff --git /m).slice(1)) {
+    // A rename or copy names its destination explicitly. Otherwise the two
+    // header paths have equal lengths, even when names contain spaces.
+    const destination = /^(?:rename|copy) to (.+)$/m.exec(block)?.[1];
+    const header = block.slice(0, block.indexOf('\n'));
+    const middle = Math.floor(header.length / 2);
+    const left = unquoteGitPath(header.slice(0, middle));
+    const right = unquoteGitPath(header.slice(middle + 1));
+    let path;
+    if (destination) path = unquoteGitPath(destination);
+    else if (left === right) path = right; // --no-prefix
+    else if (left[1] === '/' && right[1] === '/' && left.slice(2) === right.slice(2)) path = right.slice(2);
+    else continue;
+    const [, before, after] = /^index ([0-9a-f]{4,})\.\.([0-9a-f]{4,})/m.exec(block) ?? [];
+    const body = /^@@ .*@@.*\n(?: .*\n)*[+-]|^Binary files .* differ$|^GIT binary patch\n(?:literal|delta) /m.test(block);
+    const metadata = destination ? 'rename or copy'
+      : /^(?:new file mode|deleted file mode|new mode) .+$/m.exec(block)?.[0];
+    if (!blocks.has(path)) blocks.set(path, []);
+    blocks.get(path).push({ before, after, body, metadata });
+  }
+  return blocks;
+}
+
 function pathsShownInDiff(patch, output) {
-  const shown = diffBlobs(output);
+  const current = diffBlocksByPath(patch);
+  const shown = diffBlocksByPath(output);
   const sameBlob = (a, b) => a.startsWith(b) || b.startsWith(a); // abbreviations may differ
-  const blocks = patch.split(/^(?=diff --git )/m).filter(Boolean).map((text) => ({
-    header: text.slice(0, text.indexOf('\n')),
-    blobs: diffBlobs(text)[0], // absent for a pure rename or mode change: no content to read
+  return (path) => current.get(path)?.every(file => shown.get(path)?.some(candidate => {
+    // Pure renames, mode changes and empty additions/deletions have no hunk.
+    if (file.body ? !candidate.body : !file.metadata || file.metadata !== candidate.metadata) return false;
+    if (!file.after) return !candidate.after;
+    return candidate.after && sameBlob(candidate.after, file.after) &&
+      (!/^0+$/.test(file.after) || sameBlob(candidate.before, file.before));
   }));
-  return (path) => blocks.filter(({ header }) => header.endsWith(` b/${path}`)).every(({ blobs }) =>
-    !blobs || shown.some(({ before, after }) => sameBlob(after, blobs.after) &&
-      (!/^0+$/.test(blobs.after) || sameBlob(before, blobs.before))));
 }
 
 /**
