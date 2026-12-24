@@ -57,6 +57,7 @@ import {
 	bundledProfilePath,
 	loadProfile,
 	matchesModel,
+	profileModels,
 } from "../src/profile-loader.mjs";
 import { parseSpecMarkdown } from "../src/spec-parser.mjs";
 
@@ -474,6 +475,7 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 		let v1Loaded: LoadedProfileRecord | null = null;
 		let v1ProfileError: string | null = null;
 		let v1ModelMatched = false;
+		let v1WarnedMismatch: string | null = null;
 		let v1Session: ReturnType<typeof createModulatorSession> | null = null;
 		let v1Turn1Sent = false;
 		const v1CallEvents = new Map<string, object[]>();
@@ -964,6 +966,24 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 			}
 		};
 
+		// Sessions are rebuilt for role, spec and mode changes too, so remember the
+		// profile/model pair already reported and warn again only when it changes.
+		const warnV1ModelMismatch = (ctx: ExtensionContext) => {
+			if (v1ModelMatched) v1WarnedMismatch = null;
+			if (v1ModelMatched || !v1Loaded || v1Role === "off") return;
+			const modelLabel = formatModelLabel(ctx.model);
+			// Pi reports unknown/unknown until a model is configured.
+			if (modelLabel === "unknown-model" || modelLabel === "unknown/unknown") return;
+			const mismatch = `${v1Loaded.sha256} ${modelLabel}`;
+			if (mismatch === v1WarnedMismatch) return;
+			v1WarnedMismatch = mismatch;
+
+			const expected = new Intl.ListFormat("en", { type: "disjunction" }).format(profileModels(v1Loaded.profile));
+			const message = `modulator: v1 profile ${v1Loaded.profile.profile_id} does not match the current model ${modelLabel}, so none of its rules will run. It expects ${expected}.`;
+			if (ctx.hasUI) ctx.ui.notify(message, "warning");
+			else process.stderr.write(message + "\n");
+		};
+
 		const rebuildV1Session = (ctx: ExtensionContext) => {
 			const model = ctx.model;
 			v1ModelMatched = Boolean(
@@ -992,6 +1012,7 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 				applyV1ThinkingCeiling(ctx);
 			}
 			showStatus(ctx);
+			warnV1ModelMismatch(ctx);
 		};
 
 		// ---------------- Status Formatting ----------------
@@ -1505,6 +1526,7 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 			}
 
 			// Archived v1 profile compatibility path
+			v1WarnedMismatch = null;
 			v1ShadowMode = shadowByEnv || parseV2Mode(rawMode) === "silent";
 			v1Role = offByEnv || parseV2Mode(rawMode) === "off" ? "off" : parseV1Role(rawRole, "ambient");
 			const effectiveProfile = rawProfile || "deepseek-official-v2";
