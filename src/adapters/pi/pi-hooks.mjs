@@ -359,6 +359,7 @@ export function createPiHookController({
   initialSeq = 0,
   onEvent = null,
   onDelivery = null,
+  onReviewSkipped = (message) => process.stderr.write(`modulator: ${message}\n`),
 } = {}) {
   if (!adapter || typeof adapter.getCapabilities !== 'function' || typeof adapter.applyDecision !== 'function') {
     throw new TypeError('createPiHookController requires a valid Pi adapter');
@@ -394,6 +395,9 @@ export function createPiHookController({
   let startMetadata = {};
   let engineMode = null;
   let cancellationRecorded = false;
+  let lastReviewFailure = null;
+  const reviewSkipsTold = new Set();
+  let lastObservedRevision = null;
   const nextSessionSeq = new Map();
   const openCalls = new Map();
   const emittedEvents = [];
@@ -433,6 +437,13 @@ export function createPiHookController({
     if (!check.ok) {
       throw new Error(`Pi adapter built invalid v2 event (${event?.type}):\n- ${check.errors.join('\n- ')}`);
     }
+    // Without a current digest, deduplicate by the last observed change. A
+    // successful native edit still identifies a new revision when Git fails.
+    const git = event.observations?.git;
+    if (git?.dirty === false) lastObservedRevision = null;
+    else if (git?.diff_sha256) lastObservedRevision = git.diff_sha256;
+    else if (event.type === 'tool_result' && ['edit', 'write'].includes(event.tool) &&
+        !event.is_error && !event.timed_out && !event.cancelled) lastObservedRevision = event.seq;
     if (retainEvents) emittedEvents.push(structuredClone(event));
     if (eventSink?.write) {
       try {
@@ -482,6 +493,37 @@ export function createPiHookController({
     }
   }
 
+  /**
+   * Explain why a finish was accepted without the review its rules called for.
+   * Returns null when no review was due or the user turned reviews off.
+   */
+  function describeSkippedReview(decision) {
+    if (role !== 'build' || !adapter.getAllowReviewCalls()) return null;
+    const skipped = decision.records?.find(rec =>
+      rec.mode === 'active' && rec.opportunity.action_type === 'review' && rec.decision.status === 'suppressed');
+    if (!skipped) {
+      return decision.review_undetermined ? 'Git could not provide a complete diff of the changes' : null;
+    }
+    const reason = skipped.decision.suppression_reason;
+    if (reason === 'cost_budget_exhausted') return 'the spending limit for this task was reached';
+    if (reason === 'time_budget_exhausted') return 'the time limit for this task was reached';
+    const checks = (decision.remaining_gaps ?? []).filter(gap => gap.blocks_review).map(gap => gap.rule_id);
+    if (checks.length) return `finish checks are still unresolved (${checks.join(', ')})`;
+    if (lastReviewFailure) return `the last review attempt did not complete (${lastReviewFailure})`;
+    if (reason === 'cooldown') return 'the review rule is waiting for its cooldown to end';
+    if (reason === 'conflict_recursive_review') return 'the review depth limit does not allow a review here';
+    return 'the limit on automatic reviews for this session was reached';
+  }
+
+  /** Tell the user once per revision that it was accepted without a review. */
+  function tellReviewSkipped(reason, ctx) {
+    if (reviewSkipsTold.has(lastObservedRevision)) return;
+    reviewSkipsTold.add(lastObservedRevision);
+    const message = `The current changes did not get a self-review: ${reason}.`;
+    if (ctx?.hasUI) ctx.ui?.notify?.(`modulator: ${message}`, 'warning');
+    else onReviewSkipped(message);
+  }
+
   // ---------------- Lifecycle Handlers ----------------
 
   async function onSessionStart(event = {}, ctx = {}) {
@@ -513,6 +555,9 @@ export function createPiHookController({
     cancellationRecorded = false;
     repairRound = 0;
     reviewRound = 0;
+    lastReviewFailure = null;
+    reviewSkipsTold.clear();
+    lastObservedRevision = null;
     diffReads = new Map();
     stackSession = createStackSession({ observeTypeScript, observeElixir });
     turnCallIndex = 0;
@@ -1086,6 +1131,8 @@ export function createPiHookController({
 
     if (deliveryCtx.reviewOutcome) {
       const reviewOut = deliveryCtx.reviewOutcome;
+      lastReviewFailure = reviewOut.ok
+        ? null : String(reviewOut.failure_reason ?? 'unknown error').replace(/\s+/g, ' ').trim().slice(0, 300);
       if (reviewOut.review_result) {
         reviewRound += 1;
         const rr = reviewOut.review_result;
@@ -1182,9 +1229,12 @@ export function createPiHookController({
     }
 
     recordAccepted(observations);
+    const reviewSkipReason = describeSkippedReview(decision);
+    if (reviewSkipReason) tellReviewSkipped(reviewSkipReason, ctx);
     return {
       accepted: true,
       refused: false,
+      ...(reviewSkipReason ? { reviewSkipReason } : {}),
       decision,
       outcomes,
     };

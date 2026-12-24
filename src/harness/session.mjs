@@ -241,13 +241,16 @@ export async function runSession({
       }
       return refuse(attempt.ruleIds?.length ? `${attempt.reason}\n${CHECK_HINT}` : attempt.reason);
     }
+    const skipped = attempt.reviewSkipReason ? ` Self-review skipped: ${attempt.reviewSkipReason}.` : '';
     const gates = openGates();
-    if (gates.length) return end('blocked', { reason: `Finish checks still open: ${gates.join(', ')}` });
+    if (gates.length) {
+      return end('blocked', { reason: `Finish checks still open: ${gates.join(', ')}.${skipped}`, findings: lastReview?.findings });
+    }
     if (lastReview && lastReview.verdict !== 'pass') {
-      return end('blocked', { reason: 'The last self-review asked for fixes and no later review passed.', findings: lastReview.findings });
+      return end('blocked', { reason: `The last self-review asked for fixes and no later review passed.${skipped}`, findings: lastReview.findings });
     }
     if (reviewRequired && !attempt.reviewResult) {
-      return end('blocked', { reason: 'The current changes did not receive the required self-review.' });
+      return end('blocked', { reason: `The current changes did not receive the required self-review.${skipped}` });
     }
     return end('finished', { reviewed: lastReview?.verdict === 'pass', findings: lastReview?.findings ?? [] });
   }

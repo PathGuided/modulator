@@ -87,7 +87,7 @@ The model has one tool, `bash`. Each command runs in a new shell with a timeout 
 
 A reply without a tool call is an attempt to finish. Modulator's finish gates run first, then a self-review in a separate copy of the changes. If the review asks for fixes, the model repairs the work and it is reviewed again, up to three reviews in total.
 
-By default, an active build needs a passing self-review of its current changes. If the diff cannot be observed or the review limit prevents another pass after repairs, the build returns `blocked`. Use `--review-model` to choose a different reviewer.
+By default, an active build needs a passing self-review of its current changes. If the diff cannot be observed or the review limit prevents another pass after repairs, the build returns `blocked`, and `reason` says why the review was skipped. Use `--review-model` to choose a different reviewer.
 
 ## Results
 

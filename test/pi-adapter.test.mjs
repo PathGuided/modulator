@@ -1857,6 +1857,106 @@ test('Review limits include setup, reject overspend and prevent concurrent passe
   assert.deepEqual(readdirSync(join(scratchDir, 'reviews')), []);
 });
 
+// node --test --test-name-pattern='Skipped review' test/pi-adapter.test.mjs
+for (const [name, options, expected] of [
+  ['runs over an unread diff', { largeTest: true }, { reviews: 1, notice: null }],
+  ['names the unresolved check that prevented it', { conflict: true }, { reviews: 0, notice: /unresolved \(diff-hygiene\)/ }],
+  ['reports a spent budget', { budgets: { parent_task_limits: { max_spend_usd: 0 } } }, { reviews: 0, notice: /spending limit/ }],
+  ['uses the fallback output without a UI', { conflict: true, hasUI: false }, { reviews: 0, notice: /diff-hygiene/ }],
+  ['reports why the last attempt failed', { runner: () => { throw new Error('model is offline'); } }, { reviews: 1, notice: /model is offline/ }],
+  ['reports each native edit once when Git is unavailable', { removeGit: true }, { reviews: 0, notice: /Git could not/ }],
+  ['remembers an observed shell edit when Git disappears', { shell: true }, { reviews: 0, notice: /Git could not/ }],
+  ['stays quiet after Git observes a clean checkout again', { shell: true, restore: true }, { reviews: 0, notice: null }],
+  ['stays quiet when the user turned reviews off', { conflict: true, allowReviewCalls: false }, { reviews: 0, notice: null }],
+  ['stays quiet for a model the rule excludes', { conflict: true, model: 'claude-opus-4-5' }, { reviews: 0, notice: null }],
+  ['stays quiet when nothing changed', { unchanged: true }, { reviews: 0, notice: null }],
+]) {
+  test(`Skipped review: ${name}`, async (t) => {
+    const { repoDir: cwd, scratchDir, cleanup } = makeTempGitRepo();
+    t.after(cleanup);
+    let reviews = 0;
+    const registry = createDefaultRegistry();
+    const adapter = createPiAdapter({
+      cwd, scratchDir, registry, preferWorktree: false,
+      allowReviewCalls: options.allowReviewCalls ?? true,
+      ...(options.budgets ? { budgets: options.budgets } : {}),
+      reviewRunner: async () => {
+        reviews++;
+        return options.runner?.() ?? { verdict: 'pass', findings: [] };
+      },
+    });
+    const { pack } = loadBundledPacks({ includeUniversal: true, stacks: [], registry }).packs[0];
+    const engine = createEngine({ packs: [pack], registry, capabilities: adapter.getCapabilities() });
+    const printed = [];
+    const controller = createPiHookController({
+      adapter, engine, cwd, role: 'build', onReviewSkipped: message => printed.push(message),
+    });
+    const rt = createScriptedPiRuntime({
+      cwd, model: { provider: 'mock', id: options.model ?? 'workhorse' },
+    });
+    controller.attachToPi(rt.pi);
+    await rt.emit('session_start');
+    await rt.emit('turn_start');
+    if (options.removeGit) rmSync(join(cwd, '.git'), { recursive: true, force: true });
+    if (options.shell) {
+      const path = join(cwd, 'README.md');
+      const original = readFileSync(path);
+      for (const [i, content] of (options.restore ? ['changed', original] : ['changed']).entries()) {
+        writeFileSync(path, content);
+        await rt.invokeTool({
+          toolCallId: 'diff-' + i, toolName: 'bash', input: { command: 'git diff' },
+          execute: async () => ({ text: execFileSync('git', ['diff'], { cwd, encoding: 'utf8' }), exitCode: 0 }),
+        });
+      }
+      rmSync(join(cwd, '.git'), { recursive: true, force: true });
+    } else if (!options.unchanged) {
+      const path = options.largeTest ? 'big.test.mjs' : 'src/app.mjs';
+      const content = options.largeTest ? '// case\n'.repeat(50)
+        : options.conflict ? '<<<<<<< HEAD\na\n=======\nb\n>>>>>>> x\n' : 'export const changed = 1;\n';
+      await rt.invokeTool({
+        toolCallId: 'write', toolName: 'write', input: { path, content },
+        execute: async () => { writeFileSync(join(cwd, path), content); return { text: 'Wrote file.' }; },
+      });
+      await rt.invokeTool({
+        toolCallId: 'test', toolName: 'bash', input: { command: 'npm test' },
+        execute: async () => ({ text: 'ok', exitCode: 0 }),
+      });
+    }
+
+    const ctx = { ...rt.ctx, hasUI: options.hasUI ?? true };
+    const notices = () => [...rt.uiNotices.map(notice => notice.msg), ...printed];
+    // One refusal is allowed per unresolved state, then the finish is accepted.
+    let result = await controller.onFinishAttempt({}, ctx);
+    if (!result.accepted) {
+      assert.deepEqual(notices(), [], 'a refused finish only postpones the review');
+      result = await controller.onFinishAttempt({}, ctx);
+    }
+    assert.equal(result.accepted, true, result.reason);
+    assert.equal(reviews, expected.reviews);
+    if (expected.notice) assert.match(result.reviewSkipReason, expected.notice);
+    else assert.equal(result.reviewSkipReason, undefined);
+
+    // Finishing again on the same changes must not repeat the notice.
+    await controller.onFinishAttempt({}, ctx);
+    assert.equal(notices().length, expected.notice ? 1 : 0);
+    if (expected.notice) assert.match(notices()[0], expected.notice);
+    assert.equal(printed.length, options.hasUI === false ? 1 : 0);
+
+    if (options.removeGit) {
+      const path = 'src/app.mjs';
+      const content = 'export const changed = 2;\n';
+      await rt.invokeTool({
+        toolCallId: 'rewrite', toolName: 'write', input: { path, content },
+        execute: async () => { writeFileSync(join(cwd, path), content); return { text: 'Wrote file.' }; },
+      });
+      await controller.onFinishAttempt({}, ctx);
+      await controller.onFinishAttempt({}, ctx);
+      assert.equal(notices().length, 2);
+      assert.match(notices()[1], expected.notice);
+    }
+  });
+}
+
 // node --test --test-name-pattern='Verification records' test/pi-adapter.test.mjs
 test('Verification records exclude echoed tests, partial diffs and stale untracked revisions', async (t) => {
   const { repoDir: cwd, cleanup } = makeTempGitRepo();
