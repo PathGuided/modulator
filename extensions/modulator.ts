@@ -475,6 +475,7 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 		let v2MatrixIds: string[] = [];
 		let previousReviewPasses = 0;
 		const v2SessionNextSeq = new Map<string, number>();
+		const v2StoredOutputs = new Map<string, Set<string>>();
 
 		// v1 archived profile runtime state
 		let v1Role: V1Role = "ambient";
@@ -820,6 +821,7 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 				allowReviewCalls,
 				reviewRunner,
 				budgets,
+				storedOutputs: v2StoredOutputs,
 				...(options.clock ? { clock: options.clock } : {}),
 			});
 
@@ -864,6 +866,7 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 					["ts_source_edited", "node_esm_ts_import_error"].includes(rule.when?.detector) ||
 					["ts_typecheck_passed_for_head", "esm_import_fixed_cleanly"].includes(rule.expect?.detector)),
 				initialSeq: v2SessionNextSeq.get(sessionId) ?? 0,
+				getActiveTools: () => pi.getActiveTools(),
 				...(options.clock ? { clock: options.clock } : {}),
 			});
 
@@ -1095,11 +1098,13 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 			pi.registerTool({
 				name: "modulator_review_diff",
 				label: "Review Diff",
-				description: "Show working tree status and tracked changes against HEAD in the isolated copy.",
+				description: "Show status and changes against HEAD in the isolated copy, including new files. Each part of a long diff gives the next offset.",
 				defaultActive: false,
-				parameters: Type.Object({}),
-				async execute(_toolCallId, _params, _signal, _onUpdate, ctx) {
-					return { content: [{ type: "text", text: reviewDiff(ctx.cwd) }], details: {} };
+				parameters: Type.Object({
+					offset: Type.Optional(Type.Integer({ minimum: 0, description: "Character to continue from, as given by the previous part." })),
+				}),
+				async execute(_toolCallId, params, _signal, _onUpdate, ctx) {
+					return { content: [{ type: "text", text: await reviewDiff(ctx.cwd, params.offset) }], details: {} };
 				},
 			});
 		}

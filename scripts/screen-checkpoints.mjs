@@ -30,6 +30,7 @@ import {
   resolveRuleFromBundledPacks,
   sanitizeSecrets,
 } from '../src/eval/index.mjs';
+import { hangupStopsRun } from '../src/hangup.mjs';
 
 export const USAGE = `Usage:
   node scripts/screen-checkpoints.mjs --checkpoints PATH [options]
@@ -444,23 +445,17 @@ export async function loadModuleRunner(modulePath) {
 /**
  * Create a pluggable provider runner backed by a shell command (`--runner-cmd`).
  * Sends `{ checkpoint, ruleId, enabled, arm, prefixEvents, prefixSha256, maxSpendUsd }` as JSON on stdin
- * and parses a single JSON response object from stdout.
+ * and parses a single JSON response object from stdout. Aborting `signal` stops the command.
  */
-export function createCommandRunner(command, { timeoutMs = 120_000 } = {}) {
+export function createCommandRunner(command, { timeoutMs = 120_000, signal: abortSignal = null } = {}) {
   if (typeof command !== 'string' || !command.trim()) {
     throw new TypeError('createCommandRunner: expected non-empty command string');
   }
 
   const group = process.platform !== 'win32';
-  const active = new Set();
-  let cancelled = false;
-  function cancel() {
-    cancelled = true;
-    for (const stop of active) stop({ cancelled: true });
-  }
 
   return async function commandRunner(input) {
-    if (cancelled) return { cancelled: true, spend_usd: 0 };
+    if (abortSignal?.aborted) return { cancelled: true, spend_usd: 0 };
     const payload = JSON.stringify(input);
     const started = Date.now();
     return new Promise((resolvePromise) => {
@@ -498,11 +493,8 @@ export function createCommandRunner(command, { timeoutMs = 120_000 } = {}) {
         child.kill('SIGKILL');
       }
 
-      if (!active.size) {
-        process.once('SIGINT', cancel);
-        process.once('SIGTERM', cancel);
-      }
-      active.add(stop);
+      const abort = () => stop({ cancelled: true });
+      abortSignal?.addEventListener('abort', abort, { once: true });
       const timer = setTimeout(() => {
         stop({ timed_out: true, detail: `Runner command timed out after ${timeoutMs}ms` });
       }, timeoutMs);
@@ -525,11 +517,7 @@ export function createCommandRunner(command, { timeoutMs = 120_000 } = {}) {
 
       child.on('close', (code, signal) => {
         clearTimeout(timer);
-        active.delete(stop);
-        if (!active.size) {
-          process.off('SIGINT', cancel);
-          process.off('SIGTERM', cancel);
-        }
+        abortSignal?.removeEventListener('abort', abort);
         const elapsedMs = Date.now() - started;
         if (failure) {
           resolvePromise({ ...failure, elapsed_ms: elapsedMs });
@@ -807,6 +795,7 @@ export async function runCli(argv = process.argv.slice(2), { env = process.env }
     let runner;
     let evaluateBehavior = null;
     const secrets = [];
+    const cancel = new AbortController();
 
     if (opts.runner) {
       const { rule } = resolveScreenRule({
@@ -862,30 +851,42 @@ export async function runCli(argv = process.argv.slice(2), { env = process.env }
         for (const [key, value] of Object.entries(env)) {
           if (value && /(?:KEY|TOKEN|SECRET|PASSWORD|CREDENTIALS?)$/i.test(key)) secrets.push(value);
         }
-        runner = createPiCliCheckpointRunner({ ...common, piPath: opts.piPath, env });
+        runner = createPiCliCheckpointRunner({ ...common, piPath: opts.piPath, env, signal: cancel.signal });
       }
       evaluateBehavior = evaluateLiveContinuationOutcome;
     } else if (opts.runnerModule) {
       runner = await loadModuleRunner(opts.runnerModule);
     } else {
-      runner = createCommandRunner(opts.runnerCmd, { timeoutMs: opts.runnerTimeoutMs });
+      runner = createCommandRunner(opts.runnerCmd, { timeoutMs: opts.runnerTimeoutMs, signal: cancel.signal });
     }
 
-    report = await runParallelCheckpointScreen({
-      ruleId: loaded.ruleId,
-      checkpoints: loaded.checkpoints,
-      runner,
-      evaluateBehavior,
-      concurrency: opts.concurrency,
-      maxSpendUsd: opts.maxSpendUsd,
-      config: {
-        maxArmSpendUsd: opts.maxArmSpendUsd,
-        minCheckpoints: opts.minCheckpoints,
-        minConversionLift: opts.minLift,
-        randomizeOrder: opts.randomizeOrder,
-        seed: opts.seed,
-      },
-    });
+    // These runners start commands in their own process groups, which do not
+    // receive the terminal's signals. Other runners end with this process.
+    const onSignal = () => cancel.abort();
+    const handlers = opts.runner === 'pi' || opts.runnerCmd
+      ? { SIGINT: onSignal, SIGTERM: onSignal, SIGHUP: hangupStopsRun ? onSignal : () => {} }
+      : {};
+    for (const [name, handler] of Object.entries(handlers)) process.on(name, handler);
+    try {
+      report = await runParallelCheckpointScreen({
+        ruleId: loaded.ruleId,
+        checkpoints: loaded.checkpoints,
+        runner,
+        evaluateBehavior,
+        concurrency: opts.concurrency,
+        maxSpendUsd: opts.maxSpendUsd,
+        config: {
+          maxArmSpendUsd: opts.maxArmSpendUsd,
+          minCheckpoints: opts.minCheckpoints,
+          minConversionLift: opts.minLift,
+          randomizeOrder: opts.randomizeOrder,
+          seed: opts.seed,
+        },
+        signal: cancel.signal,
+      });
+    } finally {
+      for (const [name, handler] of Object.entries(handlers)) process.off(name, handler);
+    }
     if (opts.runner) report.evaluation_basis ??= null;
     if (loaded.extraction) {
       report.extraction = loaded.extraction;
@@ -930,7 +931,7 @@ export async function runCli(argv = process.argv.slice(2), { env = process.env }
   }
 
   return {
-    exitCode: 0,
+    exitCode: report.execution.cancelled ? 130 : 0,
     stdout,
     report,
     markdown,
@@ -940,6 +941,12 @@ export async function runCli(argv = process.argv.slice(2), { env = process.env }
 async function main() {
   try {
     const res = await runCli(process.argv.slice(2));
+    if (res.report?.execution?.cancelled) {
+      // A hangup can close the terminal before the report reaches stdout.
+      process.stdout.once('error', error => {
+        if (error.code !== 'EIO' && error.code !== 'EPIPE') throw error;
+      });
+    }
     if (res.stdout) process.stdout.write(res.stdout);
     process.exitCode = res.exitCode;
   } catch (err) {

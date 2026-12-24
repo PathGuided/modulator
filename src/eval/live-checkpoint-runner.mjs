@@ -2081,7 +2081,8 @@ function extractPiAssistantMessage(msg) {
 
 const piExtension = fileURLToPath(new URL('./pi-checkpoint-extension.mjs', import.meta.url));
 
-function launchPi(piPath, model, cwd, env, timeoutMs, secrets) {
+function launchPi(piPath, model, cwd, env, timeoutMs, secrets, abortSignal) {
+  if (abortSignal?.aborted) return { ...unknownOutcome('Pi CLI continuation cancelled'), cancelled: true, spend_usd: 0 };
   return new Promise(resolveProcess => {
     const group = process.platform !== 'win32';
     const baseArgs = [
@@ -2103,6 +2104,8 @@ function launchPi(piPath, model, cwd, env, timeoutMs, secrets) {
       timedOut = true;
       stopPi(child);
     }, timeoutMs);
+    const abort = () => stopPi(child);
+    abortSignal?.addEventListener('abort', abort, { once: true });
     child.stderr.setEncoding('utf8');
     child.stderr.on('data', chunk => {
       if (stderr.length < MAX_STDERR_CHARS) stderr = (stderr + chunk).slice(0, MAX_STDERR_CHARS);
@@ -2110,9 +2113,11 @@ function launchPi(piPath, model, cwd, env, timeoutMs, secrets) {
     child.once('error', err => { error = err; });
     child.once('close', (code, signal) => {
       clearTimeout(timer);
+      abortSignal?.removeEventListener('abort', abort);
       if (error) return resolveProcess(failure(`Failed to launch Pi CLI: ${error.message}`));
-      if (timedOut || signal) {
-        const detail = timedOut ? `Pi CLI continuation timed out after ${timeoutMs}ms` : `Pi CLI terminated by ${signal}`;
+      if (timedOut || signal || abortSignal?.aborted) {
+        const detail = timedOut ? `Pi CLI continuation timed out after ${timeoutMs}ms`
+          : abortSignal?.aborted ? 'Pi CLI continuation cancelled' : `Pi CLI terminated by ${signal}`;
         return resolveProcess({ ...unknownOutcome(detail), timed_out: timedOut, cancelled: !timedOut, spend_usd: null });
       }
       if (code !== 0) {
@@ -2124,7 +2129,10 @@ function launchPi(piPath, model, cwd, env, timeoutMs, secrets) {
   });
 }
 
-/** One Pi completion with schema-only tools. No input is sent to the agent loop. */
+/**
+ * One Pi completion with schema-only tools. No input is sent to the agent loop.
+ * Aborting `signal` stops Pi. The caller decides which process signals abort it.
+ */
 export function createPiCliCheckpointRunner({
   piPath = 'pi',
   model = null,
@@ -2138,6 +2146,7 @@ export function createPiCliCheckpointRunner({
   registry = createDefaultRegistry(),
   systemPrompt = DEFAULT_SYSTEM_PROMPT,
   maxSpendUsd = null,
+  signal = null,
 } = {}) {
   if (typeof piPath !== 'string' || !piPath.trim()) {
     throw new TypeError('createPiCliCheckpointRunner: piPath must be a non-empty string');
@@ -2160,7 +2169,7 @@ export function createPiCliCheckpointRunner({
         maxTokens, temperature, pricing, maxSpendUsd: allowance,
       };
       writeFileSync(join(workDir, 'request.json'), JSON.stringify(job), { mode: 0o600, flag: 'wx' });
-      const failed = await launchPi(executable, model, workDir, childEnv, timeoutMs, secrets);
+      const failed = await launchPi(executable, model, workDir, childEnv, timeoutMs, secrets, signal);
       if (failed) return failed;
       const path = join(workDir, 'response.json');
       const stat = statSync(path, { throwIfNoEntry: false });
