@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import { execFileSync, execSync } from 'node:child_process';
-import { chmodSync, existsSync, linkSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, symlinkSync, truncateSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { basename, dirname, join } from 'node:path';
+import { chmodSync, existsSync, linkSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync, symlinkSync, truncateSync, writeFileSync } from 'node:fs';
+import { homedir, tmpdir } from 'node:os';
+import { basename, dirname, join, relative, sep } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import test from 'node:test';
 import { replayTrace } from '../src/replay/index.mjs';
@@ -979,6 +979,59 @@ test('File tools reach only the session\'s own stored output, for reading, at it
   writeFileSync(join(elsewhere, basename(stored)), 'secret');
   symlinkSync(elsewhere, dirname(stored), 'junction');
   assert.equal(await allowed('read', stored), false);
+});
+
+// node --test --test-name-pattern='File tools reach the attached spec' test/pi-adapter.test.mjs
+test('File tools reach the attached spec only, for reading, while it holds the attached text', async t => {
+  const env = makeTempGitRepo();
+  t.after(env.cleanup);
+  const folder = join(env.outer, 'specs');
+  mkdirSync(folder);
+  const file = join(folder, 'Spec.md');
+  const link = join(env.outer, 'current.md');
+  const other = join(folder, 'other.md');
+  const markdown = '# Spec\r\nLast line\n';
+  writeFileSync(file, markdown);
+  writeFileSync(other, markdown);
+  symlinkSync(file, link);
+  const attached = { realPath: realpathSync.native(file), markdown };
+  let spec = attached;
+  const adapter = createPiAdapter({ cwd: env.repoDir, scratchDir: env.scratchDir, attachedSpec: () => spec });
+  const check = (path, tool = 'read', input = {}) => adapter.runApprovalCheck({ tool, input: { path, ...input } });
+  const allowed = async (...args) => (await check(...args)).approved;
+
+  const names = [
+    file, attached.realPath, link, relative(env.repoDir, file),
+    `@${file}`, pathToFileURL(file).href, `~${sep}${relative(homedir(), file)}`,
+  ];
+  if (existsSync(join(folder, 'spec.MD'))) names.push(join(folder, 'spec.MD')); // Case-insensitive disk.
+  for (const path of names) assert.equal(await allowed(path), true, path);
+  assert.equal(await allowed(file, 'read', { offset: 2, limit: 1 }), true);
+  for (const path of [other, folder, join(folder, 'new.md'), `${file}.bak`]) assert.equal(await allowed(path), false, path);
+  for (const tool of ['edit', 'write', 'grep', 'find', 'ls']) assert.equal(await allowed(file, tool), false, tool);
+
+  // Attaching another spec, or clearing it, ends the access.
+  spec = { realPath: realpathSync.native(other), markdown };
+  assert.deepEqual([await allowed(file), await allowed(other)], [false, true]);
+  spec = null;
+  assert.equal(await allowed(other), false);
+  spec = { realPath: null, markdown };
+  assert.equal(await allowed(file), false);
+  spec = attached;
+
+  writeFileSync(file, markdown + 'New requirement\n');
+  assert.match((await check(file)).reason, /attach it again/);
+  // Links that replace the file or its folder do not move the access, even to the same text.
+  rmSync(file);
+  assert.equal(await allowed(file), false);
+  symlinkSync(other, file);
+  assert.deepEqual([await allowed(file), await allowed(link)], [false, false]);
+  rmSync(folder, { recursive: true });
+  const elsewhere = join(env.outer, 'elsewhere');
+  mkdirSync(elsewhere);
+  writeFileSync(join(elsewhere, 'Spec.md'), markdown);
+  symlinkSync(elsewhere, folder, 'junction');
+  assert.equal(await allowed(file), false);
 });
 
 test('Changed tool output preserves isError, offloads strictly outside checkout, and fails closed if scratchDir is inside repo', async () => {
@@ -2062,16 +2115,29 @@ test('Review limits include setup, reject overspend and prevent concurrent passe
 
 // node --test --test-name-pattern='Skipped review' test/pi-adapter.test.mjs
 for (const [name, options, expected] of [
-  ['runs over an unread diff', { largeTest: true }, { reviews: 1, notice: null }],
-  ['names the unresolved check that prevented it', { conflict: true }, { reviews: 0, notice: /unresolved \(diff-hygiene\)/ }],
-  ['reports a spent budget', { budgets: { parent_task_limits: { max_spend_usd: 0 } } }, { reviews: 0, notice: /spending limit/ }],
-  ['uses the fallback output without a UI', { conflict: true, hasUI: false }, { reviews: 0, notice: /diff-hygiene/ }],
+  ['runs over an unread diff', { largeTest: true }, { reviews: 1, notice: null, unresolved: ['inspect-diff'] }],
+  ['names the unresolved check that prevented it', { conflict: true }, {
+    reviews: 0, notice: /unresolved.*diff-hygiene/s, unresolved: ['diff-hygiene'],
+  }],
+  ['reports a spent budget through the original callback', {
+    hasUI: false, legacyCallback: true, budgets: { parent_task_limits: { max_spend_usd: 0 } },
+  }, { reviews: 0, notice: /spending limit/ }],
+  ['names the unresolved check after a spent budget', { conflict: true, budgets: { parent_task_limits: { max_spend_usd: 0 } } }, {
+    reviews: 0, notice: /spending limit/, unresolved: ['diff-hygiene'],
+  }],
+  ['uses the fallback output without a UI', { conflict: true, hasUI: false }, {
+    reviews: 0, notice: /diff-hygiene/, unresolved: ['diff-hygiene'],
+  }],
   ['reports why the last attempt failed', { runner: () => { throw new Error('model is offline'); } }, { reviews: 1, notice: /model is offline/ }],
   ['reports each native edit once when Git is unavailable', { removeGit: true }, { reviews: 0, notice: /Git could not/ }],
   ['remembers an observed shell edit when Git disappears', { shell: true }, { reviews: 0, notice: /Git could not/ }],
   ['stays quiet after Git observes a clean checkout again', { shell: true, restore: true }, { reviews: 0, notice: null }],
-  ['stays quiet when the user turned reviews off', { conflict: true, allowReviewCalls: false }, { reviews: 0, notice: null }],
-  ['stays quiet for a model the rule excludes', { conflict: true, model: 'claude-opus-4-5' }, { reviews: 0, notice: null }],
+  ['reports only the unresolved check when the user turned reviews off', { conflict: true, allowReviewCalls: false }, {
+    reviews: 0, skipped: false, notice: /Incomplete verification.*diff-hygiene/s, unresolved: ['diff-hygiene'],
+  }],
+  ['reports only the unresolved check for a model the rule excludes', { conflict: true, model: 'claude-opus-4-5' }, {
+    reviews: 0, skipped: false, notice: /Incomplete verification.*diff-hygiene/s, unresolved: ['diff-hygiene'],
+  }],
   ['stays quiet when nothing changed', { unchanged: true }, { reviews: 0, notice: null }],
 ]) {
   test(`Skipped review: ${name}`, async (t) => {
@@ -2094,7 +2160,8 @@ for (const [name, options, expected] of [
     const engine = createEngine({ packs: [makePack('test', 'universal', rules)], registry, capabilities: adapter.getCapabilities() });
     const printed = [];
     const controller = createPiHookController({
-      adapter, engine, cwd, role: 'build', onReviewSkipped: message => printed.push(message),
+      adapter, engine, cwd, role: 'build',
+      [options.legacyCallback ? 'onReviewSkipped' : 'onWarning']: message => printed.push(message),
     });
     const rt = createScriptedPiRuntime({
       cwd, model: { provider: 'mock', id: options.model ?? 'workhorse' },
@@ -2138,7 +2205,8 @@ for (const [name, options, expected] of [
     }
     assert.equal(result.accepted, true, result.reason);
     assert.equal(reviews, expected.reviews);
-    if (expected.notice) assert.match(result.reviewSkipReason, expected.notice);
+    assert.deepEqual(result.unresolvedChecks.map(check => check.ruleId), expected.unresolved ?? []);
+    if (expected.notice && expected.skipped !== false) assert.match(result.reviewSkipReason, expected.notice);
     else assert.equal(result.reviewSkipReason, undefined);
 
     // Finishing again on the same changes must not repeat the notice.
@@ -2161,6 +2229,47 @@ for (const [name, options, expected] of [
     }
   });
 }
+
+// node --test --test-name-pattern='ordinary stop reports' test/pi-adapter.test.mjs
+test('An ordinary stop reports an unresolved regression once and a recovery clears it', async (t) => {
+  const { repoDir: cwd, scratchDir, cleanup } = makeTempGitRepo();
+  t.after(cleanup);
+  const registry = createDefaultRegistry();
+  const adapter = createPiAdapter({ cwd, scratchDir, registry, allowReviewCalls: false, reviewRunner: async () => null });
+  const { pack } = loadBundledPacks({ includeUniversal: true, stacks: [], registry }).packs[0];
+  const engine = createEngine({ packs: [pack], registry, capabilities: adapter.getCapabilities() });
+  const controller = createPiHookController({ adapter, engine, cwd, role: 'build' });
+  const rt = createScriptedPiRuntime({ cwd });
+  controller.attachToPi(rt.pi);
+  await rt.emit('session_start');
+  let calls = 0;
+  const testRun = async passed => {
+    await rt.emit('turn_start');
+    await rt.invokeTool({
+      toolCallId: `test-${++calls}`, toolName: 'bash', input: { command: 'node --test' },
+      execute: async () => ({ text: `${passed ? '✔' : '✖'} login (1ms)`, exitCode: passed ? 0 : 1, isError: !passed }),
+    });
+  };
+  const stop = () => rt.emit('agent_before_settle', { entries: [], outcome: 'completed' });
+
+  for (const passed of [true, false, false]) await testRun(passed);
+  assert.equal((await stop()).continue, true);
+  assert.deepEqual(rt.uiNotices, []);
+  const ended = await stop();
+  assert.equal(ended.continue, undefined, 'the warning must not start another model turn');
+  const [{ type, data }] = ended.entries;
+  assert.equal(type, 'custom', 'the model must not receive this entry');
+  assert.deepEqual(data.checks.map(check => [check.ruleId, check.reason]), [['green-checkpoint', 'retry_limit_exhausted']]);
+  assert.equal(rt.uiNotices.length, 1);
+  assert.match(rt.uiNotices[0].msg, /Incomplete verification.*green-checkpoint/s);
+
+  // The next turn sees the failure again, is refused once more and then fixes it.
+  await testRun(false);
+  assert.equal((await stop()).continue, true);
+  await testRun(true);
+  assert.equal(await stop(), undefined);
+  assert.equal(rt.uiNotices.length, 1);
+});
 
 // node --test --test-name-pattern='Reviews turned off' test/pi-adapter.test.mjs
 test('Reviews turned off leave the session limits for reviews that run', async (t) => {
