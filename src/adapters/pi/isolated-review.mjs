@@ -8,6 +8,7 @@
 import { execFileSync } from 'node:child_process';
 import {
   cpSync,
+  existsSync,
   lstatSync,
   mkdirSync,
   mkdtempSync,
@@ -165,12 +166,20 @@ export function createIsolatedWorkspace({
       // Include additions in git diff HEAD even if a new ignore rule matches a committed path.
       runGit(workspace, ['add', '--intent-to-add', '--all', '--force'], { timeoutMs, env });
     } else {
+      const projectFiles = git
+        ? [...runGit(root, ['ls-files', '-z'], { timeoutMs }).split('\0'), ...git.untracked_files]
+        : null;
+      // A folder with its own `.git` and no file in this project is another checkout.
+      const isOtherCheckout = (src, path) => projectFiles && path && existsSync(join(src, '.git')) &&
+        !projectFiles.some(file => file === path || file.startsWith(path + '/'));
       cpSync(root, workspace, {
         recursive: true,
         verbatimSymlinks: true,
         filter(src) {
-          if (relative(root, src).split(sep).includes('.git')) return false;
+          const segments = relative(root, src).split(sep);
+          if (segments.includes('.git')) return false;
           const stat = lstatSync(src);
+          if (stat.isDirectory() && isOtherCheckout(src, segments.join('/'))) return false;
           return stat.isDirectory() || stat.isFile() || stat.isSymbolicLink();
         },
       });

@@ -13,6 +13,7 @@ import {
   analyzeVerificationCommand,
   captureEditTarget,
   captureGitObservation,
+  captureSourceEnd,
   captureStackObservations,
   checkJson,
   extractTestRunObservation,
@@ -135,6 +136,22 @@ export function readDshResult(nativeToolName, readable, exitCode, output, isErro
   return isPowerShellTool(nativeToolName)
     ? readPowerShellResult(readable, exitCode, output, isError)
     : { command: readable, exitCode };
+}
+
+/**
+ * Convert the data of a `dsh` `assistant/message` session event to the message shape that the
+ * review verdict parser reads. An interrupted or truncated answer keeps a stop reason other
+ * than `stop`, so it never yields a verdict.
+ */
+export function readDshFinalMessage(data) {
+  const finish = data?.stream?.findLast?.((record) => record?.chunk?.type === 'finish');
+  return {
+    role: 'assistant',
+    // The host also treats a stream without a finish record as a normal stop.
+    stopReason: data?.interrupted ? 'aborted' : finish?.chunk.reason?.kind ?? 'stop',
+    content: (data?.message?.content ?? []).map((block) =>
+      block?.type === 'tool-call' ? { ...block, type: 'toolCall' } : block),
+  };
 }
 
 /**
@@ -387,6 +404,7 @@ export function captureObservationsForEvent({
   role,
   tool = null,
   path = null,
+  writtenContent = null,
   command = null,
   commandUnreadable = false,
   isError = false,
@@ -518,6 +536,9 @@ export function captureObservationsForEvent({
       } else if (cap.missing) {
         missing.push(cap.missing);
       }
+    } else if (['write', 'edit'].includes(tool) && !isError && path) {
+      const excerpt = captureSourceEnd(cwd, path, tool === 'write' ? writtenContent : undefined);
+      if (excerpt) fileExcerpts.push(excerpt);
     }
 
     const isMissingPath =

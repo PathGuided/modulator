@@ -12,7 +12,7 @@ The DeepSeek Harness adapter ([`src/adapters/dsh/`](../../src/adapters/dsh/index
 | `change_input` | `false` | Excluded upstream: `dsh` logs and freezes tool arguments before `tools/pre-execute` |
 | `change_output` | `true` | `tools/post-execute` applies `compact_output` or `store_and_reference`, preserving `isError` and writing offloaded artifacts strictly outside the repository checkout |
 | `refuse_call` | `true` | `tools/pre-execute` (`{ kind: 'deny' }`) plus monotonic `ctx.tools.guard()` across parent and spawned `subagent` sessions |
-| `refuse_finish` | `true` | Awaited serial `agent/turn-stopping` calls `agent.steer()` with combined unresolved finish refusals |
+| `refuse_finish` | `true` | Awaited serial `agent/turn-stopping` calls `agent.steer()` with combined unresolved finish refusals. In the `review` role, the last `assistant/message` session event, which the host commits before this hook, supplies the verdict |
 | `isolated_review` | `false` | Unverified snapshot isolation, child cancellation, and parent usage accounting |
 | `cancel_observation` | `false` | Standalone plugin receives identical `aborted/disposed` events for `SIGINT` (`exit 130`) and `SIGTERM` (`exit 0`) |
 
@@ -71,6 +71,22 @@ Alternatively, a repository can disable `fresh-self-review` in `.modulator/confi
 An invalid explicit mode or role stops activation. In a Git subdirectory, the plugin uses the checkout root for pack discovery, approvals and storage boundaries. A blocked downstream result is never transformed or copied into observations. Only a completed `turn/end` confirms an accepted finish.
 
 Programmatic callers can inspect events via `onEvent`. Setting `captureEvents: true` also keeps a debug copy until disposal. Tool inputs and outputs can contain private data, so capture is off by default.
+
+### Structured reviews
+
+In the `review` role, `escalate-advisory`, `trace-test-flaw` and `triage-findings` check the verdict and findings of the final answer. They run only if that answer is one JSON object, optionally in a single code fence, so ask for this format in your prompt:
+
+```json
+{
+  "verdict": "pass",
+  "findings": [{ "severity": "LOW", "file": "src/app.ts", "summary": "Data loss on retry" }],
+  "summary": "Checked the retry path and its callers."
+}
+```
+
+`verdict` is `pass` or `needs-fix`. Each finding needs a `severity` of `HIGH`, `MED` or `LOW`. When a check matches, as `escalate-advisory` does here, the plugin asks the model for a correction. Each check asks at most once per session. A `pass` with a finding that is `HIGH` or marked `"actionable": true` counts as `needs-fix`.
+
+Any other answer supplies no verdict: prose, JSON with text around it, invalid JSON, or an answer cut off by the token limit. The three checks then do not run, even though `explain` lists them as active, and the turn ends without a request for the JSON format.
 
 ## Repository trust and local records
 

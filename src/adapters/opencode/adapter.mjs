@@ -951,6 +951,7 @@ export function createOpenCodeHookController({
       role: st.role,
       tool: toolName,
       path: pathVal ?? null,
+      writtenContent: args?.content,
       command: commandVal ?? null,
       isError,
       exitCode,
