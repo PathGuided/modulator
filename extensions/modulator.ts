@@ -1098,7 +1098,7 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 			pi.registerTool({
 				name: "modulator_review_diff",
 				label: "Review Diff",
-				description: "Show working tree status and tracked changes against HEAD in the isolated copy. A long diff comes in parts; each part gives the offset of the next one.",
+				description: "Show status and changes against HEAD in the isolated copy, including new files. Each part of a long diff gives the next offset.",
 				defaultActive: false,
 				parameters: Type.Object({
 					offset: Type.Optional(Type.Integer({ minimum: 0, description: "Character to continue from, as given by the previous part." })),

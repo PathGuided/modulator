@@ -32,6 +32,7 @@ import {
   isPathOutsideCheckout,
 } from '../src/adapters/pi/index.mjs';
 import { computeElixirInputDigest, computeTsInputDigest } from '../src/adapters/pi/observations.mjs';
+import { reviewDiff } from '../src/adapters/pi/spawn-review.mjs';
 import { createPiEventStore } from '../src/adapters/pi/pi-hooks.mjs';
 import { runSilentTrial } from '../src/distill/index.mjs';
 import { loadBundledPacks } from '../src/packs/index.mjs';
@@ -1121,6 +1122,26 @@ test('Chat gating, visible off switch, and explicit Review opt-out', async () =>
 // 7. Repeated Finish Attempt, Isolated Git Worktree Review, Probe Mutation Immunity,
 //    Return to Repair, Review Failure/Timeout, Non-Recursiveness, & Budget Limits
 // ============================================================================
+
+test('isolated review diff includes new files without staging builder changes', t => {
+  const { repoDir, scratchDir, cleanup } = makeTempGitRepo();
+  t.after(cleanup);
+  const git = (...args) => execFileSync('git', args, { cwd: repoDir, encoding: 'utf8' });
+  const baseSha = git('rev-parse', 'HEAD').trim();
+  writeFileSync(join(repoDir, 'committed.txt'), 'committed addition');
+  git('add', 'committed.txt');
+  git('commit', '-qm', 'Add a file after the review base');
+  writeFileSync(join(repoDir, 'new.txt'), 'untracked addition');
+  writeFileSync(join(repoDir, 'README.md'), 'modified readme');
+  const before = git('status', '--porcelain');
+  const copy = createIsolatedWorkspace({ cwd: repoDir, scratchDir, baseSha });
+  t.after(copy.cleanup);
+  const diff = reviewDiff(copy.workspacePath);
+  assert.match(diff, /\+committed addition/);
+  assert.match(diff, /\+untracked addition/);
+  assert.match(diff, /\+modified readme/);
+  assert.equal(git('status', '--porcelain'), before);
+});
 
 test('Isolated git worktree Review: probe mutations never touch builder checkout, worktree cleaned up, findings return to repair, and repeated finish passes', async () => {
   const env = makeTempGitRepo();
