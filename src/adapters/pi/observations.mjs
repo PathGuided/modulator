@@ -55,6 +55,11 @@ const RE_NODE_MODULE_NOT_FOUND = /Cannot find module ['"]([^'"]+)['"] imported f
 const RE_RELATIVE_QUOTED = /['"`](\.\.?\/[^'"`\s]+)['"`]/;
 // ESLint and stylelint totals. ESLint prints `✖` here even when it found only warnings.
 const RE_LINT_TOTALS = /^✖ \d+ problems? \((\d+) errors?, \d+ warnings?\)$/;
+// node:test lines that look like a failed test in a passing run: the heading above failure
+// details, and a failing `todo` test. Spec output prints the reason in place of `TODO`, after
+// the duration that ends every other line. TAP escapes a `#` that is part of a test's name.
+const RE_NODE_TODO_FAILURE =
+  /^(?:✖ failing tests:$|✖ .*\([\d.]+ms\) # (?!EXPECTED FAILURE$|.*\([\d.]+ms\)$)|not ok\b.*\s# TODO\b)/;
 const RE_TS_NON_CHECK_FLAG =
   /^(?:--help|-h|--version|-v|--showConfig|--listFilesOnly|--transpileOnly|--noCheck|--init|--dry|--clean)(?:=.*)?$/i;
 
@@ -1446,7 +1451,7 @@ export function extractTestRunObservation({
   let lintErrors = false;
   for (const line of lines) {
     const trimmedLine = line.trim();
-    if (!trimmedLine || trimmedLine.length > 512) continue;
+    if (!trimmedLine || trimmedLine.length > 512 || RE_NODE_TODO_FAILURE.test(trimmedLine)) continue;
     const lintTotals = RE_LINT_TOTALS.exec(trimmedLine);
     if (trimmedLine.startsWith('ESLint found too many warnings')) {
       lintErrors = true;
