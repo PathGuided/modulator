@@ -2814,6 +2814,9 @@ for (const [stack, ruleId, path, source, check, ...powerShellChecks] of [
     assert.equal(isOpen(), false);
     await fail(`cd src; ${join(cwd, 'src', 'mix.bat')} test`);
     assert.equal(isOpen(), false);
+    await run('mix.bat test', 'FAIL webhook delivery, retrying\n2 tests, 0 failures');
+    assert.equal(result().observations.facts.elixir_check_verified, true);
+    assert.equal(isOpen(), false);
     await fail('mix.bat compile; echo done');
     assert.equal(isOpen(), false);
     await fail('mix.bat compile && echo done');

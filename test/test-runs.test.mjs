@@ -980,6 +980,7 @@ test('exit code 0 of plain mix in PowerShell hides a failure', () => {
   for (const command of [
     'echo "2 tests, 1 failure"; mix compile', 'mix format && npm test',
     'mix test; Write-Host "2 tests," "1 failure"', 'mix test; Write-Output done "2 tests, 1 failure"',
+    "mix compile; Write-Output 'done','2 tests, 1 failure'",
     'mix run -e \'IO.puts("2 tests, 1 failure")\'; mix compile',
   ]) {
     assert.equal(read(command).command, null);

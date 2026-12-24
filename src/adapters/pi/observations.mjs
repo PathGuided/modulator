@@ -1898,7 +1898,10 @@ export function extractTestRunObservation({
   const conclusive = exitCodeDecides(analysis, succeeded, exitCode);
 
   const text = typeof outputText === 'string' ? outputText : '';
-  const lines = text.replace(/\x1b\[[0-9;]*m/g, '').split(/\r?\n/);
+  // ExUnit does not use the case markers from Jest, TAP or node:test.
+  // A log line beginning with FAIL cannot override a successful Mix exit.
+  const mix = knownMixFailure || (conclusive && isMixCheck(trimmed, cwd));
+  const lines = mix ? [] : text.replace(/\x1b\[[0-9;]*m/g, '').split(/\r?\n/);
   const failedCases = [];
   const passedCases = [];
   let openFailures = []; // indentation of failures whose enclosing group is not printed yet
@@ -1934,7 +1937,7 @@ export function extractTestRunObservation({
   }
 
   let passed;
-  if (knownMixFailure || cancelled || timedOut || lintErrors || failedCases.length > 0) {
+  if (knownMixFailure || cancelled || timedOut || lintErrors || failedCases.length > 0 || (mix && hasExUnitFailures(text))) {
     passed = false;
   } else if (conclusive) {
     passed = succeeded;

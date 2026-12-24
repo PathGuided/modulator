@@ -312,10 +312,10 @@ export function powerShellToPosix(command) {
 
 function isOutputMarker([name, ...args]) {
   if (!/^(?:echo|write-host|write-output)$/i.test(name) || !args.length) return false;
-  // Write-Output can print arguments separately. Write-Host joins them with spaces.
-  // Leave switches that can change the output format unclassified.
-  return args.every(arg => !arg.startsWith('-') && !hasExUnitFailures(arg)) &&
-    !hasExUnitFailures(args.join(' '));
+  // Write-Output can print comma-separated array items on separate lines,
+  // even when the tokenizer reads them as one word. Check anywhere in the text.
+  const message = args.join(' ').replace(/\x1b\[[0-9;]*m/g, '');
+  return args.every(arg => !arg.startsWith('-')) && !/[1-9]\d* failures?\b/.test(message);
 }
 
 const RE_MIX_LAUNCHER = /(?:^|\/)mix(\.ps1|\.bat)?$/i;
