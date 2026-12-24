@@ -641,9 +641,12 @@ test('shell rules apply to commands run through the powershell tool', async (t) 
   const timeoutFor = async (command, timeout) => (await run(command, { timeout })).timeout;
   assert.equal(await timeoutFor('npm test'), 600);
   assert.equal(await timeoutFor('npm test', 1200), 1200);
+  assert.equal(await timeoutFor('npm run build'), 1800);
   for (const command of [
     String.raw`npx prisma migrate deploy; npm test`, 'npm test; Start-Process node server.js',
     'Start-Job { npm start }; npm test', 'npm test &',
+    // Bash limits these two, but Modulator cannot read their PowerShell form.
+    'npm run build > build.log', 'npm run build || echo failed',
   ]) assert.equal(await timeoutFor(command), undefined, command);
 
   const long = await run('npm run build', {
