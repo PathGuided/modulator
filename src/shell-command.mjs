@@ -310,13 +310,24 @@ export function powerShellToPosix(command) {
     filters.every(words => supported(words?.[0]))) ? posix : null;
 }
 
+// Common switches that leave the script and package selection unchanged.
+// npm accepts both --flag and --no-flag for booleans.
+const NPM_SWITCHES = new Set([
+  'audit', 'color', 'engine-strict', 'force', 'foreground-scripts', 'fund', 'ignore-scripts',
+  'json', 'legacy-peer-deps', 'long', 'offline', 'package-lock', 'parseable',
+  'prefer-offline', 'prefer-online', 'progress', 'strict-ssl', 'timing', 'unicode', 'update-notifier', 'yes',
+]);
+
 // A zero width means the option could consume a command or project name.
 // In that case there is no reliable evidence about what npm actually ran.
 export function npmOptionWidth(option, next) {
   if (/^--(?:cache|userconfig|globalconfig|registry|loglevel|logs-dir|script-shell|shell)$/.test(option)) return 2;
   // npm consumes an explicit boolean. npx stops at the first positional
   // argument, so its caller deliberately supplies only the option.
-  if (/^(?:--offline|--prefer-offline|--prefer-online|--ignore-scripts|--yes|-y|--no|--no-yes)$/.test(option)) {
+  const key = option === '-y' || option === '--no' ? 'yes' : option.replace(/^--(?:no-)?/, '');
+  if (NPM_SWITCHES.has(key)) {
+    if (key === 'yes' && next === 'null') return 2;
+    if (key === 'color' && next === 'always') return 2;
     return next === 'true' || next === 'false' ? 2 : 1;
   }
   if (/^(?:--silent|-s|--verbose|--no-install|--quiet|-q)$/.test(option)) return 1;
