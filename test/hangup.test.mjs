@@ -62,7 +62,7 @@ function startAb(t, terminal, env = {}, fixture = setup(t)) {
   const { root } = fixture;
   writeFileSync(join(root, 'tasks.json'), JSON.stringify({ tasks: [{
     name: 'task', repo: 'repo', prompt: 'x',
-    check: 'cd "$TEST_DIR"; echo $$ >> check; while [ ! -e finish-check ]; do sleep 0.05; done',
+    check: 'cd "$TEST_DIR"; trap "touch cleaned; exit 1" INT TERM; echo $$ >> check; while [ ! -e finish-check ]; do sleep 0.05; done',
   }] }));
   writeFileSync(join(root, 'pi.mjs'), `#!/usr/bin/env node
 import { spawn } from 'node:child_process';
@@ -114,6 +114,23 @@ test('a detached A/B run survives hangups during Pi and during its check', posix
   assert.equal(readFileSync(join(root, 'check'), 'utf8'), check + '\n', 'the grader ran exactly once');
   assert.deepEqual(collectResults(join(root, 'out')).map(result => result.pass), [true]);
 });
+
+// node --test --test-name-pattern='during a check' test/hangup.test.mjs
+for (const [terminal, signal] of [[false, 'SIGINT'], [true, 'SIGTERM']]) {
+  test(`${signal} during a check stops it and records no result ${terminal ? 'in a terminal' : 'when detached'}`, posixOnly, async t => {
+    const { root, pids, child, exited } = startAb(t, terminal);
+    writeFileSync(join(root, 'finish-pi'), '');
+    const check = await pidFrom(join(root, 'check'), child);
+    pids.push(check);
+    // Only the runner gets the signal, so it has to stop the check itself.
+    process.kill(child.pid, signal);
+    assert.deepEqual(await exited, [1, null]);
+    await assertStopped(check);
+    // A check in the runner's own group is killed. A detached one can clean up.
+    assert.equal(existsSync(join(root, 'cleaned')), !terminal);
+    assert.deepEqual(collectResults(join(root, 'out')), []);
+  });
+}
 
 // node --test --test-name-pattern='hangup during Git setup' test/hangup.test.mjs
 test('a detached A/B run survives a hangup during Git setup', posixOnly, async t => {

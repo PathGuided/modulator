@@ -22,7 +22,7 @@
 //     - Passes `--modulator-role review` (and `--modulator-spec <absSpecPath>` if set) on non-vanilla arms.
 //     - Grades via `check` command or `expected_verdict` matched against `reviewVerdict`.
 
-import { spawnSync } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { createHash, randomBytes, randomInt } from 'node:crypto';
 import {
   chmodSync,
@@ -1154,6 +1154,57 @@ function runPi({
 // Retrying a grader can repeat side effects or reuse an interrupted report.
 function runToolSync(command, args, options) {
   return spawnSync(command, args, { ...options, detached: !hangupStopsRun });
+}
+
+// A check can run for minutes. spawnSync would block the signal handlers, so
+// Ctrl+C could not reach a check in its own process group.
+function runCheck(command, { cwd, env, timeout }) {
+  const detached = !hangupStopsRun;
+  const child = spawn('sh', ['-c', command], { cwd, env, detached, stdio: ['ignore', 'pipe', 'pipe'] });
+  return new Promise((resolvePromise, reject) => {
+    const output = { stdout: '', stderr: '' };
+    let cancelled = false;
+    let grace;
+    function finish(status) {
+      child.off('close', finish);
+      if (cancelled) stopPi(child); // Whatever ignored the signal or outlived the shell.
+      clearTimeout(timer);
+      clearTimeout(grace);
+      process.off('SIGINT', cancel);
+      process.off('SIGTERM', cancel);
+      process.off('SIGHUP', cancel);
+      child.stdout.destroy();
+      child.stderr.destroy();
+      if (cancelled) reject(new Error('A/B run cancelled'));
+      else resolvePromise({ status, ...output });
+    }
+    function stop() {
+      stopPi(child);
+      finish(null);
+    }
+    // Let the check clean up first. The terminal signals a check that shares
+    // the runner's process group; forward the signal to any other.
+    function cancel(signal) {
+      if (cancelled) return;
+      cancelled = true;
+      grace = setTimeout(finish, 2000);
+      if (!detached) return;
+      try { process.kill(-child.pid, signal); } catch { /* The group already exited. */ }
+    }
+    const timer = setTimeout(stop, timeout);
+    process.on('SIGINT', cancel);
+    process.on('SIGTERM', cancel);
+    if (hangupStopsRun) process.on('SIGHUP', cancel);
+    for (const name of ['stdout', 'stderr']) {
+      child[name].setEncoding('utf8');
+      child[name].on('data', chunk => {
+        output[name] += chunk;
+        if (output[name].length > 1024 * 1024) stop(); // The spawnSync default.
+      });
+    }
+    child.once('error', () => finish(null));
+    child.once('close', finish);
+  });
 }
 
 // Only non-Git tasks and unborn branches use the working tree. Never silently
@@ -2503,6 +2554,18 @@ export function gradeRun({
   const resolvedCheckReport = checkReportFile ?? join(resolvedRunDir, 'check-report.json');
 
   if (task.check) {
+    const grade = check => {
+      const checkReport = readCheckReport(resolvedCheckReport);
+      const reportValid = checkReport
+        ? (checkReport.total > 0 && checkReport.passed === checkReport.total && (!Array.isArray(checkReport.checks) || checkReport.checks.length === 0 || checkReport.checks.every(c => c.ok)))
+        : true;
+      return {
+        pass: check.status === 0 && reportValid,
+        checkLog: `${check.stdout ?? ''}${check.stderr ?? ''}`,
+        gradedBy: 'check',
+        checkReport,
+      };
+    };
     const check = execCheck(task.check, {
       cwd: workDir,
       encoding: 'utf8',
@@ -2515,16 +2578,8 @@ export function gradeRun({
         AB_CHECK_REPORT: resolvedCheckReport,
       },
     });
-    const checkReport = readCheckReport(resolvedCheckReport);
-    const reportValid = checkReport
-      ? (checkReport.total > 0 && checkReport.passed === checkReport.total && (!Array.isArray(checkReport.checks) || checkReport.checks.length === 0 || checkReport.checks.every(c => c.ok)))
-      : true;
-    return {
-      pass: check.status === 0 && reportValid,
-      checkLog: `${check.stdout ?? ''}${check.stderr ?? ''}`,
-      gradedBy: 'check',
-      checkReport,
-    };
+    // The runner's check is asynchronous, so that it can be cancelled.
+    return check instanceof Promise ? check.then(grade) : grade(check);
   }
 
   if (role === 'review' && task.expected_verdict) {
@@ -3464,15 +3519,23 @@ async function runEntry({ opts, entry, work, dir, tasksDir, scheduleLength, veri
     // Write preliminary result.json before check so review check scripts can read AB_RESULT_FILE.
     writeFileSync(resultFile, `${JSON.stringify(baseResult, null, 2)}\n`);
 
-    const grade = gradeRun({
-      task,
-      workDir: work,
-      tasksDir,
-      runDir: dir,
-      resultFile,
-      checkReportFile,
-      metrics,
-    });
+    let grade;
+    try {
+      grade = await gradeRun({
+        task,
+        workDir: work,
+        tasksDir,
+        runDir: dir,
+        resultFile,
+        checkReportFile,
+        metrics,
+        execCheck: runCheck,
+      });
+    } catch (error) {
+      // An ungraded result would count as a failed run.
+      rmSync(resultFile, { force: true });
+      throw error;
+    }
     const finalResult = {
       ...baseResult,
       graderPassed: grade.pass,
