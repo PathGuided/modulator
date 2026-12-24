@@ -1957,6 +1957,55 @@ for (const [name, options, expected] of [
   });
 }
 
+// node --test --test-name-pattern='Reviews turned off' test/pi-adapter.test.mjs
+test('Reviews turned off leave the session limits for reviews that run', async (t) => {
+  const { repoDir: cwd, scratchDir, cleanup } = makeTempGitRepo();
+  t.after(cleanup);
+  let reviews = 0;
+  const registry = createDefaultRegistry();
+  const adapter = createPiAdapter({
+    cwd, scratchDir, registry, preferWorktree: false,
+    reviewRunner: async () => { reviews++; return { verdict: 'pass', findings: [] }; },
+  });
+  const { pack } = loadBundledPacks({ includeUniversal: true, stacks: [], registry }).packs[0];
+  const engine = createEngine({ packs: [pack], registry, capabilities: adapter.getCapabilities() });
+  const controller = createPiHookController({ adapter, engine, cwd, role: 'build' });
+  const rt = createScriptedPiRuntime({ cwd });
+  controller.attachToPi(rt.pi);
+  await rt.emit('session_start');
+  const finish = async (revision) => {
+    writeFileSync(join(cwd, 'src/app.mjs'), `export const revision = ${revision};\n`);
+    const result = await controller.onFinishAttempt({}, rt.ctx);
+    assert.equal(result.accepted, true, result.reason);
+    return result;
+  };
+
+  await rt.runCommand('modulator', 'review-off');
+  const unchanged = await controller.onFinishAttempt({}, rt.ctx);
+  assert.equal(unchanged.reviewSkipped, undefined, 'no review was due');
+  const skipped = await finish(1);
+  assert.equal(skipped.reviewSkipped, true);
+  assert.equal(skipped.reviewResult, null);
+  assert.match(skipped.reason, /disabled by configuration/i);
+  assert.equal(skipped.reviewSkipReason, undefined, 'an explicit opt-out needs no warning');
+  await finish(2);
+  assert.equal(reviews, 0);
+  assert.equal(engine.getRecords().at(-1).cost.total.review_sessions, 0);
+
+  await rt.runCommand('modulator', 'review-on');
+  await finish(3);
+  assert.equal(reviews, 1, 'the skipped finishes did not use the review');
+
+  assert.match((await finish(4)).reviewSkipReason, /limit on automatic reviews/);
+  await rt.runCommand('modulator', 'review-off');
+  const exhausted = await finish(5);
+  assert.equal(exhausted.reviewSkipped, undefined, 'the session already used its review');
+  const review = exhausted.decision.records.find(rec => rec.opportunity.action_type === 'review');
+  assert.equal(review.decision.suppression_reason, 'retry_limit_exhausted');
+  assert.equal(reviews, 1, 'a review that ran still uses the limit');
+  assert.equal(engine.getRecords().at(-1).cost.total.review_sessions, 1);
+});
+
 // node --test --test-name-pattern='Verification records' test/pi-adapter.test.mjs
 test('Verification records exclude echoed tests, partial diffs and stale untracked revisions', async (t) => {
   const { repoDir: cwd, cleanup } = makeTempGitRepo();

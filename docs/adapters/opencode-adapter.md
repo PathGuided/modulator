@@ -77,7 +77,7 @@ To run the compatible universal subset in `build` mode via environment variables
 ```sh
 export MODULATOR_ROLE=build
 export MODULATOR_MODE=active
-export MODULATOR_DISABLE_RULES=diff-hygiene,escalate-advisory,fresh-self-review,green-checkpoint,inspect-diff,offload-large-output,shell-output-compact,trace-test-flaw,triage-findings
+export OPENCODE_MODULATOR_DISABLE_RULES=diff-hygiene,escalate-advisory,fresh-self-review,green-checkpoint,inspect-diff,offload-large-output,shell-output-compact,trace-test-flaw,triage-findings
 ```
 
 Alternatively, place the same list in `.modulator/config.json` under `disabled_rules`. Disabling a rule deliberately removes its enforcement; to retain a reminder without finish refusal (for example, after TypeScript edits), replace the rule in an approved `.modulator/pack.json` with a `tool_result` rule that uses only `do.tell`.

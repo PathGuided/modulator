@@ -117,6 +117,8 @@ async function runV2PiSession({
     PI_MODULATOR_REVIEW_DEPTH: '',
     PI_MODULATOR_PRESERVE_TOOLS: '',
     MODULATOR_SHADOW: '',
+    MODULATOR_DISABLE_RULES: '',
+    PI_MODULATOR_DISABLE_RULES: '',
     PI_MODULATOR_STATE_DIR: stateDir,
     PI_MODULATOR_TRUST_STORE: '',
     PI_MODULATOR_RECORDS_DIR: '',
@@ -128,7 +130,8 @@ async function runV2PiSession({
   const prevEnv = {};
   for (const [k, v] of Object.entries(envPatch)) {
     prevEnv[k] = process.env[k];
-    if (v === '') delete process.env[k];
+    // An explicit empty override can mean something different from an unset variable.
+    if (v === '' && !Object.hasOwn(env, k)) delete process.env[k];
     else process.env[k] = v;
   }
 
@@ -682,6 +685,7 @@ appendFileSync(${JSON.stringify(reviewLogPath)}, JSON.stringify({
   args,
   reviewDepth: process.env.PI_MODULATOR_REVIEW_DEPTH,
   noReview: process.env.PI_MODULATOR_NO_REVIEW,
+  disabledRules: process.env.PI_MODULATOR_DISABLE_RULES,
 }) + '\\n');
 const findings = verdict === 'needs-fix'
   ? [{ id: 'F1', severity: 'HIGH', file: 'src/routes.mjs', line: 3, actionable: true, summary: 'Missing /metrics route guard' }]
@@ -743,6 +747,7 @@ process.stdout.write(JSON.stringify(ev1) + '\\n' + JSON.stringify(ev2) + '\\n');
         PATH: `${mockBinDir}${delimiter}${process.env.PATH}`,
         E2E_MOCK_REVIEW_VERDICT: 'needs-fix',
         PI_MODULATOR_AB_STAGE: 'build',
+        PI_MODULATOR_DISABLE_RULES: 'review-live-probe',
       },
     });
 
@@ -771,6 +776,7 @@ process.stdout.write(JSON.stringify(ev1) + '\\n' + JSON.stringify(ev2) + '\\n');
     assert.notEqual(invocations[0].cwd, ws.dir, 'review must execute outside builder checkout');
     assert.equal(invocations[0].reviewDepth, '1', 'review subsession must receive reviewDepth=1');
     assert.equal(invocations[0].noReview, '1', 'review subsession must disable recursive reviews');
+    assert.equal(invocations[0].disabledRules, 'review-live-probe', 'rules turned off for Pi stay off in its review');
     assert.ok(invocations[0].args.includes('--modulator-role'));
     assert.ok(invocations[0].args.includes('review'));
     const argv = invocations[0].args;
@@ -835,6 +841,47 @@ process.stdout.write(JSON.stringify(ev1) + '\\n' + JSON.stringify(ev2) + '\\n');
   } finally {
     ws.cleanup();
   }
+});
+
+// node --test --test-name-pattern='DISABLE_RULES' test/v2-e2e.test.mjs
+test('v2 E2E: MODULATOR_DISABLE_RULES adds to the config in Pi, PI_MODULATOR_DISABLE_RULES replaces it, and explain names the source', async t => {
+  const run = async env => {
+    const ws = makeTempGitRepo({
+      '.modulator/config.json': JSON.stringify({
+        schema_version: 'pathguided-modulator-config/v2', disabled_rules: ['edit-mismatch'],
+      }),
+    });
+    t.after(ws.cleanup);
+    const { toolResults, uiNotices } = await runV2PiSession({
+      workspace: ws,
+      prompts: ['Read a missing file', '/modulator explain'],
+      responses: [
+        () => piAi.fauxAssistantMessage([piAi.fauxToolCall('read', { path: 'src/route.mjs' })], { stopReason: 'toolUse' }),
+        () => piAi.fauxAssistantMessage([piAi.fauxText('Done')]),
+      ],
+      env,
+    });
+    return {
+      guided: toolResults[0].appendedTexts.length > 0,
+      explain: uiNotices.map(n => n.message).find(m => m.includes('Disabled Rules')),
+    };
+  };
+  const fromConfig = /edit-mismatch .*explicitly disabled via \.modulator\/config\.json/;
+
+  const shared = await run({ MODULATOR_DISABLE_RULES: ' missing-path, no-such-rule,edit-mismatch' });
+  assert.equal(shared.guided, false);
+  assert.match(shared.explain, /missing-path .*explicitly disabled via MODULATOR_DISABLE_RULES/);
+  assert.match(shared.explain, /no-such-rule .*not defined in loaded packs/);
+  assert.match(shared.explain, fromConfig);
+
+  const own = await run({ MODULATOR_DISABLE_RULES: 'missing-path', PI_MODULATOR_DISABLE_RULES: 'batch-calls' });
+  assert.equal(own.guided, true);
+  assert.match(own.explain, /batch-calls .*explicitly disabled via PI_MODULATOR_DISABLE_RULES/);
+  assert.match(own.explain, fromConfig);
+
+  const empty = await run({ MODULATOR_DISABLE_RULES: 'missing-path', PI_MODULATOR_DISABLE_RULES: '' });
+  assert.equal(empty.guided, true, 'an empty Pi variable suppresses the shared list');
+  assert.match(empty.explain, fromConfig);
 });
 
 // node --test --test-name-pattern='review limit of zero' test/v2-e2e.test.mjs

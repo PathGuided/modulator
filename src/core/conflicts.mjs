@@ -511,6 +511,12 @@ export function resolveFinishCandidates({
       continue;
     }
 
+    // Only an eligible review can be skipped by the user. Leave its limits and cost untouched.
+    if (event.observations?.facts?.reviews_disabled === true) {
+      results.push({ candidate: cand, status: 'suppressed', suppression_reason: 'rule_disabled' });
+      continue;
+    }
+
     reviewSelected = true;
     session.retryCounts.reviewPasses += 1;
     session.cost.reviewSessions += 1;

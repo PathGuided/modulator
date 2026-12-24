@@ -53,6 +53,13 @@ const RE_TSC_DIAG_PAREN = /^\s*([^\s:(][^(:\r\n]*)\((\d+),(\d+)\):\s*error\s+(TS
 const RE_TSC_DIAG_COLON = /^\s*([^\s:(][^:\r\n]*):(\d+):(\d+)\s*-\s*error\s+(TS2834|TS2835):\s*(.*)$/;
 const RE_NODE_MODULE_NOT_FOUND = /Cannot find module ['"]([^'"]+)['"] imported from ((?:\/|[A-Za-z]:[\\/]|\\\\).+)$/;
 const RE_RELATIVE_QUOTED = /['"`](\.\.?\/[^'"`\s]+)['"`]/;
+// ESLint and stylelint totals. ESLint prints `✖` here even when it found only warnings.
+const RE_LINT_TOTALS = /^✖ \d+ problems? \((\d+) errors?, \d+ warnings?\)$/;
+// node:test lines that look like a failed test in a passing run: the heading above failure
+// details, and a failing `todo` test. Spec output prints the reason in place of `TODO`, after
+// the duration that ends every other line. TAP escapes a `#` that is part of a test's name.
+const RE_NODE_TODO_FAILURE =
+  /^(?:✖ failing tests:$|✖ .*\([\d.]+ms\) # (?!EXPECTED FAILURE$|.*\([\d.]+ms\)$)|not ok\b.*\s# TODO\b)/;
 const RE_TS_NON_CHECK_FLAG =
   /^(?:--help|-h|--version|-v|--showConfig|--listFilesOnly|--transpileOnly|--noCheck|--init|--dry|--clean)(?:=.*)?$/i;
 
@@ -1447,15 +1454,22 @@ export function extractTestRunObservation({
   const conclusive = exitCodeDecides(analysis, succeeded, exitCode);
 
   const text = typeof outputText === 'string' ? outputText : '';
-  const lines = conclusive
-    ? text.split(/\r?\n/).slice(0, 400)
-    : text.replace(/\x1b\[[0-9;]*m/g, '').split(/\r?\n/);
+  const lines = text.replace(/\x1b\[[0-9;]*m/g, '').split(/\r?\n/);
   const failedCases = [];
   const passedCases = [];
-  for (const line of lines) {
+  let lintErrors = false;
+  for (const [index, line] of lines.entries()) {
     const trimmedLine = line.trim();
-    if (!trimmedLine || trimmedLine.length > 512) continue;
-    if (/^(?:✖|FAIL\b|not ok\b|✗)/i.test(trimmedLine)) {
+    if (!trimmedLine || trimmedLine.length > 512 || RE_NODE_TODO_FAILURE.test(trimmedLine)) continue;
+    const lintTotals = RE_LINT_TOTALS.exec(trimmedLine);
+    if (trimmedLine.startsWith('ESLint found too many warnings')) {
+      lintErrors = true;
+    } else if (lintTotals) {
+      lintErrors ||= lintTotals[1] !== '0';
+    } else if (conclusive && index >= 400) {
+      // The test case window must not hide lint diagnostics at the end of a long run.
+      continue;
+    } else if (/^(?:✖|FAIL\b|not ok\b|✗)/i.test(trimmedLine)) {
       failedCases.push(trimmedLine);
     } else if (/^(?:✔|PASS\b|ok \d+\b|✓)/i.test(trimmedLine)) {
       passedCases.push(trimmedLine);
@@ -1463,7 +1477,7 @@ export function extractTestRunObservation({
   }
 
   let passed;
-  if (cancelled || timedOut || failedCases.length > 0) {
+  if (cancelled || timedOut || lintErrors || failedCases.length > 0) {
     passed = false;
   } else if (conclusive) {
     passed = succeeded;
