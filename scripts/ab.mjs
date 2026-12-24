@@ -46,7 +46,7 @@ import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { deflateRawSync } from 'node:zlib';
 import { spawnPi, stopPi } from '../src/adapters/pi/pi-process.mjs';
-import { parseReviewVerdict } from '../src/adapters/pi/spawn-review.mjs';
+import { reviewFinishFields } from '../src/adapters/pi/spawn-review.mjs';
 import { buildPiAdapterCapabilities } from '../src/adapters/pi/index.mjs';
 import { computePackDigest, validateRulePack } from '../src/contracts/index.mjs';
 import { timingRules } from '../src/core/timing.mjs';
@@ -894,8 +894,12 @@ export function readReviewSubmission(jsonlText, { arm, toolOnly = false } = {}) 
 
   let payload = arm && isStockArm(arm) ? null : latestToolVerdict;
   // Like Modulator itself, accept a reply that is only the JSON verdict unless the tool refused one.
-  if (!payload && (!arm || isStockArm(arm) || (!toolOnly && !refused && parseReviewVerdict(finalMessage)))) {
+  if (!payload && (!arm || isStockArm(arm))) {
     payload = extractVerdictFromAssistantText(finalText);
+  } else if (!payload && !toolOnly && !refused) {
+    // Use Pi's effective verdict, but keep the original finding fields for repair.
+    const finish = reviewFinishFields(finalMessage);
+    if (finish) payload = { ...extractVerdictFromAssistantText(finalText), verdict: finish.verdict };
   }
   const attempted = triedTool || /\bverdict\b["'`*]*\s*[:=]/i.test(finalText);
   return { payload, problem: payload ? null : attempted ? 'invalid_verdict' : 'missing_verdict' };
@@ -3150,10 +3154,11 @@ async function runStages({
   async function execute(stage, prompt) {
     const primary = stage === task.role;
     const role = stage === 'review' ? 'review' : 'build';
+    const requiresVerdict = role === 'review' && (!primary || (!task.check && task.expected_verdict));
     if ((isStockArm(arm) || opts.engine === 'v2') && specPath && (primary || stage === 'repair')) {
       prompt += '\n\nRead the specification at ' + specPath + '.';
     }
-    if (primary && role === 'review' && task.expected_verdict) {
+    if (primary && requiresVerdict) {
       prompt += '\n\n' + verdictInstruction(arm);
     }
     const invocation = buildArmPiInvocation({
@@ -3226,7 +3231,7 @@ async function runStages({
       reviewPayload = submission.payload;
       metrics.reviewVerdict = reviewPayload?.verdict ?? null;
       metrics.reviewFindingsCount = reviewPayload?.findings.length ?? 0;
-      if (submission.problem && exitReason === 'completed' && (!primary || task.expected_verdict)) {
+      if (submission.problem && exitReason === 'completed' && requiresVerdict) {
         exitReason = submission.problem;
       }
     }

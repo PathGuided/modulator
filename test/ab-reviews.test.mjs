@@ -269,6 +269,41 @@ test('a review submission is read from the channel each arm has, and never from 
   }
 });
 
+// node --test --test-name-pattern='blocking finding in a guided reply' test/ab-reviews.test.mjs
+test('a blocking finding in a guided reply requires repair and retains its original details', () => {
+  const log = toJsonl([reply(answer('pass', [FINDING]))]);
+  const { payload } = readReviewSubmission(log, { arm: 'profiled' });
+  assert.equal(payload.verdict, 'needs-fix');
+  assert.deepEqual(payload.findings, [FINDING]);
+  assert.equal(readReviewSubmission(log, { arm: 'vanilla' }).payload.verdict, 'pass');
+});
+
+// node --test --test-name-pattern='custom review check' test/ab-reviews.test.mjs
+test('a custom review check takes precedence over expected_verdict for a prose answer', t => {
+  const root = tempDir(t);
+  mkdirSync(join(root, 'starter'));
+  writeFileSync(join(root, 'starter', 'readme'), 'starter');
+  const task = {
+    name: 'prose', role: 'review', repo: 'starter', prompt: 'Describe the change.',
+    check: 'node -e "process.exit(0)"', expected_verdict: 'pass',
+  };
+  writeFileSync(join(root, 'tasks.json'), JSON.stringify({ tasks: [task] }));
+  const pi = join(root, 'pi.mjs');
+  const promptFile = join(root, 'prompt.txt');
+  writeFileSync(pi, `#!/usr/bin/env node
+import { writeFileSync } from 'node:fs';
+writeFileSync(${JSON.stringify(promptFile)}, process.argv.at(-1));
+console.log(${JSON.stringify(toJsonl([reply('The change adds a check.')]))});
+`, { mode: 0o755 });
+  const out = join(root, 'out');
+  execFileSync(process.execPath, [
+    AB_SCRIPT, 'run', '--tasks', join(root, 'tasks.json'), '--model', 'test', '--arms', 'profiled', '--pi', pi, '--out', out,
+  ]);
+  const [result] = collectResults(out);
+  assert.deepEqual([result.gradedBy, result.exitReason, result.pass], ['check', 'completed', true]);
+  assert.doesNotMatch(readFileSync(promptFile, 'utf8'), /modulator_complete_review/);
+});
+
 // node --test --test-name-pattern='counts unusable verdicts' test/ab-reviews.test.mjs
 test('a review comparison asks both arms for the same verdict and counts unusable verdicts apart from wrong ones', t => {
   const root = tempDir(t);

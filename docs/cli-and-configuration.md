@@ -125,6 +125,15 @@ All adapters read `.modulator/config.json` independently of `.modulator/pack.jso
 
 Use `modulator explain --repo . --adapter <pi|dsh|opencode>` (or `/modulator explain` inside Pi) to inspect the effective rules after config and pack resolution.
 
+## Unresolved checks in Pi
+
+A build can end while a finish check is still open, because [refusals are limited](../packs/README.md#unresolved-checks-and-self-review). Pi's exit code stays the same, but scripts can read the open checks, including those with `"blocks_review": false`:
+
+- **`modulator_complete_build`:** `details.unresolvedChecks` lists each open check with its `ruleId`, `reason`, `message` and `blocksReview`. The list is empty when none is open. `details.ok` means only that the build ended.
+- **An ordinary stop:** the session gets a `modulator-unresolved-checks` custom entry with the same list in `data.checks`. `--mode json` prints it as an `entry_appended` event. The model does not see it. There is no entry when no check is open.
+
+The list covers one finish. Once a finish ends, its open checks are closed, and a later finish lists them only if they are triggered again. In `silent` mode nothing is enforced, so there is no list.
+
 ## Automatic stack packs
 
 When nobody has chosen stacks, Pi, DSH, OpenCode and `modulator explain` load the bundled pack for each stack they find in the project:
@@ -172,7 +181,7 @@ To target DSH or OpenCode even when those overrides are set, replace `<state_dir
 | Pi CLI flag | Environment variable | Default | Purpose |
 | --- | --- | --- | --- |
 | `--modulator-no-review` | `MODULATOR_NO_REVIEW=1` / `PI_MODULATOR_NO_REVIEW=1` | `0` | Skip automatic isolated review at `build` completion. No rule then checks that the diff was read, unless you [turn on `inspect-diff`](../packs/universal/README.md#turn-on-inspect-diff). |
-| `--modulator-spec <path>` | `MODULATOR_SPEC` / `PI_MODULATOR_SPEC` | *(none)* | Parse and attach a `spec.md` file at startup. The isolated review of a `build` receives its full text as attached; attach it again after editing it. |
+| `--modulator-spec <path>` | `MODULATOR_SPEC` / `PI_MODULATOR_SPEC` | *(none)* | Parse and attach a `spec.md` file at startup. The isolated review of a `build` receives its full text as attached; attach it again after editing it. The agent can `read` this file outside the checkout, but no file beside it, while it is attached and unchanged. |
 | `--modulator-engine <v2\|v1>` | `MODULATOR_ENGINE` / `PI_MODULATOR_ENGINE` | `v2` | Select the v2 pack engine or [archived v1 profile compatibility](v1-compatibility.md). |
 | *(env only)* | `MODULATOR_OFF=1` / `PI_MODULATOR_OFF=1` | `0` | Disable Pi extension hooks completely. |
 | *(env only)* | `MODULATOR_TRUST_STORE` / `PI_MODULATOR_TRUST_STORE` | `<stateDir>/trust-store.json` | Override the SHA-256 trust store file path. |
@@ -268,7 +277,9 @@ Press Ctrl+C to stop a run, together with Pi, the commands it started, or the ta
 
 `scripts/ab.mjs` supports product-vs-frontier (`p0-stock`..`p3-frontier`), guidance-timing (`t0-none`..`t4-yoked-reminder`), single-rule (`rule-enabled`, `rule-disabled`, `rule-silent` with `--candidate-pack` and `--candidate-digest`), and legacy `vanilla,profiled` arms, plus `blind-export`, `blind-import`, and `analyze`. Keep graders outside the target checkout via `$AB_TASK_DIR`, and inspect any generated `proof-bundle.zip` before sharing—`bundle` omits working trees and `.env` files, but performs no free-text secret redaction on logs or patches. See [`docs/evaluation/README.md`](evaluation/README.md) for isolation and blinding requirements.
 
-For a review task with `expected_verdict`, every arm is asked for the same verdict fields: arms with Modulator through `modulator_complete_review`, stock arms in a JSON block at the end of the reply. A run without a usable verdict fails and still counts as an assigned run. Its `exitReason` is `missing_verdict` if the model gave none, or `invalid_verdict` if the tool refused or rejected it or the format was wrong. `summary` and `analyze` count both apart from wrong verdicts.
+When a review task supplies a `check` command, that command grades the answer even if the task also sets `expected_verdict`. The runner adds no verdict instruction in this case.
+
+For a review task graded by `expected_verdict`, every arm is asked for the same verdict fields. Arms with Modulator use `modulator_complete_review`, and stock arms use a JSON block at the end of the reply. A run without a usable verdict fails and still counts as an assigned run. Its `exitReason` is `missing_verdict` if the model gave none, or `invalid_verdict` if the tool refused or rejected it or the format was wrong. `summary` and `analyze` count both apart from wrong verdicts.
 
 `p2-default-pack` adds a review to `p1-rules-only`, but the bundled review rule excludes some models. If the model, a disabled rule, `--no-review` or a zero budget prevents the review, a run with both arms stops before it starts Pi and names the cause. Leave out one of the two arms, or change the setting. `summary` and `analyze` show for each arm how many builds could run a review, were reviewed, skipped it or had it fail, received findings and entered repair, with the review and repair cost. Values that older results did not record are shown as `unknown`. `analyze --max-cpp-ratio <n>` sets the highest cost-per-pass ratio at which the report can recommend reviews by default.
 

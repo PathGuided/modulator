@@ -185,11 +185,25 @@ function transformOutput({ action, transformDef, cwd, scratchDir, event, origina
   return { finalText, storedPath };
 }
 
+// Reviews judge the text that was attached. A file with other text, or a link in its place, is not
+// the spec the user chose.
+function holdsAttachedSpec(spec, absPath) {
+  if (!spec?.realPath || absPath !== spec.realPath) return false;
+  try {
+    return lstatSync(absPath).isFile() && readFileSync(absPath, 'utf8') === spec.markdown;
+  } catch {
+    return false;
+  }
+}
+
 /**
  * Built-in adapter safety check for direct and transformed tool inputs.
  * `storedOutputs` holds the real paths of output files the session may read outside the checkout.
+ * `attachedSpec` is the spec it may read there: its `realPath` and `markdown` when it was attached.
  */
-export function defaultSafetyApprovalCheck({ tool, input, cwd, enforceCheckoutBoundary = true, storedOutputs = null }) {
+export function defaultSafetyApprovalCheck({
+  tool, input, cwd, enforceCheckoutBoundary = true, storedOutputs = null, attachedSpec = null,
+}) {
   if (!isPlainObject(input)) {
     return { approved: false, reason: 'Tool input must be a plain object' };
   }
@@ -197,10 +211,16 @@ export function defaultSafetyApprovalCheck({ tool, input, cwd, enforceCheckoutBo
     const rawPath = typeof input.path === 'string' ? input.path : typeof input.file === 'string' ? input.file : null;
     if (rawPath) {
       const check = resolveInsideCheckout(cwd, rawPath);
-      if (!check.ok && !(tool === 'read' && storedOutputs?.has(check.absPath))) {
+      const readable = tool === 'read' &&
+        (storedOutputs?.has(check.absPath) || holdsAttachedSpec(attachedSpec, check.absPath));
+      if (!check.ok && !readable) {
+        const specChanged = tool === 'read' && check.absPath && check.absPath === attachedSpec?.realPath;
         return {
           approved: false,
-          reason: `Path "${rawPath}" escapes repository checkout (${check.reason})`,
+          reason: specChanged
+            ? `The file "${rawPath}" no longer holds the spec text that was attached, which reviews use. ` +
+              'Ask the user to attach it again with /modulator spec <path>.'
+            : `Path "${rawPath}" escapes repository checkout (${check.reason})`,
         };
       }
     }
@@ -300,6 +320,8 @@ export function createPiAdapter(options = {}) {
   // Real paths of the files stored for each session. The extension passes its
   // own map, so that a pack reload keeps the files the model was told about.
   const storedOutputs = options.storedOutputs ?? new Map();
+  // A function, because the user can attach, replace or clear the spec at any time.
+  const attachedSpec = options.attachedSpec ?? (() => null);
   let lastEffects = null;
 
   function ensureSessionState(sessionId) {
@@ -332,18 +354,20 @@ export function createPiAdapter(options = {}) {
     return storedOutputs.get(key);
   }
 
-  // These results are parts of a longer text that the model asked for. Storing
-  // one again would give the model another reference instead of the text.
-  function isRequestedPart(event, cwd) {
-    return event.tool === 'modulator_review_diff' ||
-      (event.tool === 'read' && storedOutputsFor(event.session_id).has(resolveInsideCheckout(cwd, event.path).absPath));
+  // These results are the attached spec, or parts of a longer text, that the model asked for.
+  // Storing one would give the model a reference instead of the text.
+  function isRequestedText(event, cwd) {
+    if (event.tool !== 'read') return event.tool === 'modulator_review_diff';
+    const { absPath } = resolveInsideCheckout(cwd, event.path);
+    return storedOutputsFor(event.session_id).has(absPath) || holdsAttachedSpec(attachedSpec(), absPath);
   }
 
   async function runApprovalCheck({ tool, input, originalInput = null, isTransformed = false, transform = null, event = null }) {
     const sessionState = ensureSessionState(event?.session_id);
     const { cwd } = sessionState;
     const builtIn = defaultSafetyApprovalCheck({
-      tool, input, cwd, enforceCheckoutBoundary, storedOutputs: storedOutputsFor(event?.session_id),
+      tool, input, cwd, enforceCheckoutBoundary,
+      storedOutputs: storedOutputsFor(event?.session_id), attachedSpec: attachedSpec(),
     });
     let result = builtIn;
     if (builtIn.approved && customApprovalCheck) {
@@ -819,12 +843,12 @@ export function createPiAdapter(options = {}) {
             });
             continue;
           }
-          if (isRequestedPart(event, cwd)) {
+          if (isRequestedText(event, cwd)) {
             outcomes.push({
               ...id,
               status: 'failed',
               injected_bytes: 0,
-              failure_reason: 'The model requested this part of a longer text',
+              failure_reason: 'The model requested this text',
             });
             continue;
           }

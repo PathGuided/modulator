@@ -268,6 +268,14 @@ test('a finish gate that is still open is blocked, not finished', async t => {
   assert.match(result.reason, /diff-hygiene/);
 });
 
+test('removing the conflict markers opens the finish gate', async t => {
+  const { complete } = scripted([
+    bash(`printf '<<<<<<< HEAD\\nexport const add = 1;\\n=======\\n>>>>>>> x\\n' > add.mjs`),
+    bash('git diff HEAD'), fix('+'), bash('git diff HEAD'), text('Done.'), text(PASS),
+  ]);
+  assert.equal((await build(setup(t), complete)).outcome, 'finished');
+});
+
 test('an unread diff is still reviewed but keeps the build blocked', async t => {
   const pass = `printf '%s\\n' "import test from 'node:test'; test('ok', () => {});" > add.test.mjs`;
   const { complete, steps } = scripted([
