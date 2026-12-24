@@ -189,6 +189,8 @@ node scripts/screen-checkpoints.mjs \
 
 Live runs accept `--runner pi`, `--runner openai-compat`, `--runner-module`, or `--runner-cmd`, reserve spend before dispatch via `--max-spend-usd`, and can incur provider charges.
 
+Ctrl+C or `SIGTERM` cancels a `--runner pi` or `--runner-cmd` screening. The script stops the running requests, starts no more, writes the report with `execution.cancelled: true`, and exits with code 130. The spend of a stopped request is unknown, so the total is reported as `null`. Closing the terminal does the same if the script prints to it. With standard output and standard error both redirected, as with `nohup`, the script ignores the hangup and keeps its time limits.
+
 ### Paired and multi-arm task runs (`npm run ab`)
 
 Runs counterbalanced task comparisons against a `tasks.json` manifest in isolated `git archive HEAD` checkouts (stripping GitHub tokens and Modulator overrides, staging `task.spec` read-only outside the checkout, and recording a post-run transcript contamination audit):
