@@ -806,7 +806,7 @@ process.stdout.write(JSON.stringify(ev1) + '\\n' + JSON.stringify(ev2) + '\\n');
         ],
         env: {
           PI_MODULATOR_ROLE: 'build',
-          PATH: `${mockBinDir}:${process.env.PATH}`,
+          PATH: `${mockBinDir}${delimiter}${process.env.PATH}`,
           E2E_MOCK_REVIEW_VERDICT: 'pass',
         },
       });
