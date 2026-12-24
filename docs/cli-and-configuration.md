@@ -155,7 +155,7 @@ Shared `MODULATOR_*` environment variables work across the `modulator` CLI, Pi, 
 | `/modulator build [specPath]` | Switch to `build` role, optionally attach `specPath`, and enable build completion tools. Does not add `start` rules such as `environment-facts`; use `--modulator-role build` for those. |
 | `/modulator review [specPath]` | Switch to `review` role, optionally attach `specPath`, and enable review completion tools. |
 | `/modulator stack <names\|none>` | Enable comma-separated stack packs for the session (`none` clears session stacks; `.modulator/config.json` stacks still apply). |
-| `/modulator review-off` or `/modulator review-on` | Disable or enable automatic isolated review when finishing a `build`. |
+| `/modulator review-off` or `/modulator review-on` | Disable or enable automatic isolated review when finishing a `build`. Finishing while it is off does not use up the session's review limit. |
 | `/modulator silent` or `/modulator active` | Observe proposed actions locally (`0` injected bytes) or deliver them. |
 | `/modulator off` | Disable all modulation hooks and tools for the current session. |
 | `/modulator spec [path]` | Parse and attach `spec.md` (omit `path` to clear). |

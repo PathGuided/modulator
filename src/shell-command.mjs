@@ -353,7 +353,9 @@ const RE_CASE_TIME = new RegExp([
  */
 export function testCaseName(line) {
   const text = line.trim();
-  if (/\s#\s*(?:skip|todo)/i.test(text) || /^(?:not )?ok\b.*\{$/i.test(text)) return null;
+  if (/^(?:not )?ok\b/i.test(text) && (/\s#\s*(?:skip|todo)\b/i.test(text) || text.endsWith('{'))) return null;
+  // In Node spec output a directive follows the duration. A literal marker in the name precedes it.
+  if (/^[✔✖] .*\([\d.]+ms\) # /.test(text) && !/\([\d.]+ms\)$| # EXPECTED FAILURE$/.test(text)) return null;
   // Only Vitest names a test after FAIL: `FAIL  a.test.js > group > test`.
   if (/^(?:PASS|FAIL)\b/i.test(text) && !text.includes(' > ')) return null;
   return text.replace(RE_CASE_TIME, '').replace(RE_CASE_MARK, '').trim() || null;

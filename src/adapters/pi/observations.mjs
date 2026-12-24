@@ -17,7 +17,7 @@ import {
   RE_NON_CHECK_TS_CMD,
 } from '../../detectors/helpers.mjs';
 import { commandAndArgs, splitCommands, tokenizeShell } from '../../habit-guards.mjs';
-import { filtersKeepEnd, parseShellCommand, readTestSummary } from '../../shell-command.mjs';
+import { filtersKeepEnd, parseShellCommand, readTestSummary, testCaseName } from '../../shell-command.mjs';
 
 const DEFAULT_MAX_FILE_EXCERPT_CHARS = 8192;
 const MAX_SCHEMA_FILE_EXCERPT_CHARS = 32768;
@@ -53,6 +53,13 @@ const RE_TSC_DIAG_PAREN = /^\s*([^\s:(][^(:\r\n]*)\((\d+),(\d+)\):\s*error\s+(TS
 const RE_TSC_DIAG_COLON = /^\s*([^\s:(][^:\r\n]*):(\d+):(\d+)\s*-\s*error\s+(TS2834|TS2835):\s*(.*)$/;
 const RE_NODE_MODULE_NOT_FOUND = /Cannot find module ['"]([^'"]+)['"] imported from ((?:\/|[A-Za-z]:[\\/]|\\\\).+)$/;
 const RE_RELATIVE_QUOTED = /['"`](\.\.?\/[^'"`\s]+)['"`]/;
+// ESLint and stylelint totals. ESLint prints `✖` here even when it found only warnings.
+const RE_LINT_TOTALS = /^✖ \d+ problems? \((\d+) errors?, \d+ warnings?\)$/;
+// node:test lines that look like a failed test in a passing run: the heading above failure
+// details, and a failing `todo` test. Spec output prints the reason in place of `TODO`, after
+// the duration that ends every other line. TAP escapes a `#` that is part of a test's name.
+const RE_NODE_TODO_FAILURE =
+  /^(?:✖ failing tests:$|✖ .*\([\d.]+ms\) # (?!EXPECTED FAILURE$|.*\([\d.]+ms\)$)|not ok\b.*\s# TODO\b)/;
 const RE_TS_NON_CHECK_FLAG =
   /^(?:--help|-h|--version|-v|--showConfig|--listFilesOnly|--transpileOnly|--noCheck|--init|--dry|--clean)(?:=.*)?$/i;
 
@@ -1400,6 +1407,21 @@ function exitCodeDecides(analysis, succeeded, exitCode) {
   return succeeded || (!analysis.filtersCanFail && !(analysis.canTimeOut && exitCode >= 124));
 }
 
+// Preserve one pass for each shared name so the limit cannot turn an ambiguous
+// failure into evidence that a previously passing test regressed.
+function boundedPassingCases(passed, failed) {
+  const limit = 400;
+  if (passed.length <= limit || !failed.length) return passed.slice(0, limit);
+  const names = new Set(failed.slice(0, 50).map(testCaseName).filter(Boolean));
+  const shared = [];
+  const others = [];
+  for (const line of passed) {
+    if (names.size && names.delete(testCaseName(line))) shared.push(line);
+    else if (others.length < limit) others.push(line);
+  }
+  return [...shared, ...others].slice(0, limit);
+}
+
 /**
  * Build a structured test-run observation from a shell tool result when the command
  * looks like a verification/test/typecheck/migration check.
@@ -1440,9 +1462,19 @@ export function extractTestRunObservation({
   const failedCases = [];
   const passedCases = [];
   let openFailures = []; // indentation of failures whose enclosing group is not printed yet
+  let lintErrors = false;
   for (const [index, line] of lines.entries()) {
     const trimmedLine = line.trim();
-    if (!trimmedLine || trimmedLine.length > 512) continue;
+    if (!trimmedLine || trimmedLine.length > 512 || RE_NODE_TODO_FAILURE.test(trimmedLine)) continue;
+    const lintTotals = RE_LINT_TOTALS.exec(trimmedLine);
+    if (trimmedLine.startsWith('ESLint found too many warnings')) {
+      lintErrors = true;
+      continue;
+    }
+    if (lintTotals) {
+      lintErrors ||= lintTotals[1] !== '0';
+      continue;
+    }
     const indent = line.search(/\S/);
     if (/^(?:✖|FAIL\b|not ok\b|✗|✕|×)/i.test(trimmedLine)) {
       // Far into the output of a command that exited with 0, trust the exit code.
@@ -1462,7 +1494,7 @@ export function extractTestRunObservation({
   }
 
   let passed;
-  if (cancelled || timedOut || failedCases.length > 0) {
+  if (cancelled || timedOut || lintErrors || failedCases.length > 0) {
     passed = false;
   } else if (conclusive) {
     passed = succeeded;
@@ -1479,7 +1511,7 @@ export function extractTestRunObservation({
     ...(revisionSha256 ? { revision_sha256: revisionSha256 } : {}),
     ...(failedCases.length > 0 ? { failed_cases: failedCases.slice(0, 50) } : {}),
     // Passing lines from an unsettled run may be a selection of its output.
-    ...(passedCases.length > 0 && passed !== null ? { passed_cases: passedCases.slice(0, 400) } : {}),
+    ...(passedCases.length > 0 && passed !== null ? { passed_cases: boundedPassingCases(passedCases, failedCases) } : {}),
   };
 }
 

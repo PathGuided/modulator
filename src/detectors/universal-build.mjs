@@ -529,8 +529,9 @@ export const UNIVERSAL_BUILD_DETECTORS = Object.freeze([
       if (!status.matched) return status;
       if (Array.isArray(origin?.regressed_cases) && origin.regressed_cases.length > 0) {
         const passedCases = caseNames(latest.flatMap(({ run }) => run.passed_cases ?? []));
-        if (passedCases.size === 0) return unknownResult();
-        return detectorResult([...caseNames(origin.regressed_cases)].every((c) => passedCases.has(c)));
+        const required = origin.regressed_cases.map(testCaseName);
+        if (passedCases.size === 0 || required.includes(null)) return unknownResult();
+        return detectorResult(required.every((name) => passedCases.has(name)));
       }
       if (origin?.command) {
         const originCheck = testCheckKey(origin.command);

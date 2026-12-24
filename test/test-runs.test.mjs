@@ -100,6 +100,55 @@ test('a masked exit code needs runner totals at the end of the output', () => {
   assert.equal(extractTestRunObservation({ command: 'npm test | head', exitCode: 0, outputText: PASSED }).passed_cases, undefined);
 });
 
+// ESLint prints the same totals for `--max-warnings`, which fails on warnings.
+// node --test --test-name-pattern='lint totals' test/test-runs.test.mjs
+test('lint totals fail a run only when they count errors', () => {
+  const warnings = '/x/a.js\n  1:7  warning  Unused  no-unused-vars\n\n✖ 1 problem (0 errors, 1 warning)';
+  const errors = '✖ 2 problems (1 error, 1 warning)';
+  const tooMany = `${warnings}\n\nESLint found too many warnings (maximum: 0).`;
+  for (const [command, exitCode, outputText, expected] of [
+    ['npm run lint', 0, warnings, true],
+    ['npm run lint', 1, tooMany, false],
+    ['npm run check', 0, tooMany, false], // a wrapper can hide the lint exit code
+    ['npm run check', 0, 'warning\n'.repeat(396) + tooMany, false],
+    ['npm run check', 0, 'warning\n'.repeat(410) + errors, false],
+    ['npm run lint', 1, errors, false],
+    ['npm run lint | tail', 0, warnings, null],
+    ['npm run lint | tail', 0, tooMany, false],
+    ['npm run lint | tail', 0, errors, false],
+    ['npm run check', 0, `${warnings}\n✖ rejects empty slug (1ms)`, false],
+    ['npm test', 0, '✖ 1 problem (0 errors, 1 warning) (2ms)', false], // a test with that name
+  ]) {
+    const run = extractTestRunObservation({ command, exitCode, outputText });
+    assert.equal(run.passed, expected, `${command}: ${outputText}`);
+    if (command.includes('lint')) assert.equal(run.failed_cases, undefined, 'totals are not a test case');
+  }
+});
+
+// Lines printed by Node 22 to 26. Node 26 marks the `todo` test with `⚠` but keeps the heading.
+// node --test --test-name-pattern='failing todo' test/test-runs.test.mjs
+test('a failing todo test does not fail the run', () => {
+  const observe = (command, exitCode, outputText) => {
+    const { passed, failed_cases } = extractTestRunObservation({ command, exitCode, outputText });
+    return { passed, failed: failed_cases };
+  };
+  const totals = '\nℹ fail 0\n\n✖ failing tests:\n\n';
+  for (const line of ['✖ later (0.3ms) # TODO', '✖ later (0.3ms) # needs a (slow) server', '⚠ later (0.3ms) # TODO']) {
+    const output = line + totals + line;
+    assert.deepEqual(observe('npm test', 0, output), { passed: true, failed: undefined }, line);
+    assert.deepEqual(observe('npm test | tail', 0, output), { passed: true, failed: undefined }, line);
+    assert.equal(observe('npm test | tail', 0, line).passed, null, line);
+  }
+  assert.equal(observe('npm test', 0, 'not ok 1 - later # TODO needs a server\n# fail 0').passed, true);
+
+  for (const line of [
+    '✖ rejects # TODO marker (0.3ms)', '✖ retries (2ms) # TODO (0.3ms)', '✖ known bug (0.3ms) # EXPECTED FAILURE',
+    'not ok 1 - rejects \\# TODO marker', 'not ok 1 - known bug # EXPECTED FAILURE',
+  ]) {
+    assert.deepEqual(observe('npm test | grep -v ok', 0, `✖ later (0.3ms) # TODO\n${line}`), { passed: false, failed: [line] });
+  }
+});
+
 // npm 11 prints no error when a script's last command fails and the output is piped.
 // node --test --test-name-pattern='last thing' test/test-runs.test.mjs
 test('totals from a package script count only when the runner is the last thing it runs', (t) => {
@@ -224,6 +273,9 @@ test('recognizes the same test in every run and separates it from a new failing 
     assert.equal(regressed([passed], [broken], [broken]), name, `${runner}: regression`);
     assert.equal(regressed([passed], [added], [added]), false, `${runner}: new test`);
   }
+  const literal = ['✖ rejects # TODO marker (2ms)'];
+  assert.equal(regressed(['✔ rejects # TODO marker (1ms)'], literal, literal), 'rejects # TODO marker');
+  assert.equal(regressed(['✔ login (1ms) # TODO'], ['✖ login (2ms)'], ['✖ login (2ms)']), false);
   // Only the last duration on the line comes from the runner.
   assert.equal(regressed(['✔ waits (2 s) (1ms)'], ['✖ waits (3 s) (1ms)'], ['✖ waits (3 s) (1ms)']), false);
 });
@@ -243,6 +295,8 @@ test('a large suite keeps enough cases to tell a regression from a new test', ()
   const lines = (count) => Array.from({ length: count }, (_, i) => `✔ case ${i} (1ms)`).join('\n');
   const broken = [`${lines(99)}\n✖ case 99 (2ms)`];
   assert.equal(regressed([lines(100)], broken, broken), 'case 99');
+  const shared = [`${lines(400)}\n✔ login (1ms)\n✖ login (2ms)`];
+  assert.equal(regressed(['✔ login (1ms)'], shared, shared), false);
   // The exit code alone would report a regression if the failing line was not read.
   const added = [`${lines(500)}\n✖ new (2ms)`];
   assert.equal(regressed([lines(500)], added, added), false);
