@@ -10,6 +10,7 @@ import { homedir } from 'node:os';
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
+  captureEditTarget,
   captureGitObservation,
   captureSourceEnd,
   checkJson,
@@ -320,6 +321,7 @@ export function captureObservationsForEvent({
   exitCode = null,
   outputExcerpt = '',
   outputText = outputExcerpt,
+  toolInput = null,
   cancelled = false,
   timedOut = false,
   finishStatus = null,
@@ -397,10 +399,10 @@ export function captureObservationsForEvent({
 
   if (eventType === 'tool_result' && cwd) {
     if (tool === 'edit' && isError && path && RE_EDIT_MISMATCH.test(outputExcerpt)) {
-      const cap = captureFileExcerpt(cwd, path);
+      const cap = captureEditTarget(cwd, path, toolInput, outputExcerpt);
+      if (cap.current) facts.current = cap.current;
       if (cap.excerpt) {
         fileExcerpts.push(cap.excerpt);
-        facts.current = cap.excerpt.content.slice(0, 4096);
         facts.file = cap.excerpt.path;
       } else if (cap.missing) {
         missing.push(cap.missing);

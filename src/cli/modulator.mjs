@@ -1150,6 +1150,7 @@ const BUILTIN_FACT_DESCRIPTIONS = Object.freeze({
   problems: 'Working-tree Git hygiene problems observed by the adapter (provided by diff_unclean).',
   repair: 'How to repair the incomplete file: complete its end, or write it again (provided by file_incomplete).',
   regressed: 'Summary of previously passing checks that regressed (provided by tests_regressed_twice).',
+  regressed_check: 'Command of the previously passing check that regressed (provided by tests_regressed_twice).',
   review_brief: 'Bounded review scope and diff summary supplied by the adapter at review start.',
   share: 'Formatted percentage share of session budget consumed (provided by budget_ahead_of_progress).',
 });

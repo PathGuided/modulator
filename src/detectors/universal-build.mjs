@@ -497,7 +497,7 @@ export const UNIVERSAL_BUILD_DETECTORS = Object.freeze([
     description: 'Matches when previously passing test checks fail repeatedly (`min_regressions`, default 2).',
     events: ['tool_result'],
     supportsExpect: false,
-    providesFacts: ['regressed'],
+    providesFacts: ['regressed', 'regressed_check'],
     params: {
       min_regressions: { type: 'integer', min: 1, max: 20 },
     },
@@ -512,33 +512,42 @@ export const UNIVERSAL_BUILD_DETECTORS = Object.freeze([
 
       const minRegressions = extractParams(paramsOrOrigin).min_regressions ?? 2;
       const checks = collectTestChecks(event, state);
-      const regressed = new Set();
-      const unresolved = new Map();
-      // A partial pass resets the failure count, but the open check still needs every
-      // regressed case to pass together on the revision that clears it.
-      const previous = state?.previousOrigin;
-      if (previous?.regressed_cases && testCheckKey(previous.command) === testCheckKey(event.command)) {
-        for (const line of previous.regressed_cases) unresolved.set(testCaseName(line), line);
-      }
+      // A tool result may report several commands and need not have a command of its own.
+      const regressions = new Map();
       for (const run of currentRuns) {
         if (run.passed === null) continue;
-        const cases = checks.get(testCheckKey(run.command))?.cases;
+        const check = testCheckKey(run.command);
+        const cases = checks.get(check)?.cases;
         if (!cases) continue; // Later runs in this batch evicted the check.
         const failedNames = run.failed_cases?.length ? caseNames(run.failed_cases) : [null];
         for (const name of failedNames) {
-          if ((cases.get(name)?.count ?? 0) >= minRegressions) regressed.add(name ?? run.command);
-        }
-        // Include a case that regressed before this run and has not passed since. It can be missing here.
-        for (const [name, { count, line }] of cases) {
-          if (name !== null && count >= minRegressions) unresolved.set(name, line);
+          if ((cases.get(name)?.count ?? 0) < minRegressions) continue;
+          if (!regressions.has(check)) regressions.set(check, { command: run.command, names: new Set() });
+          regressions.get(check).names.add(name ?? run.command);
         }
       }
+      if (!regressions.size) return detectorResult(false);
 
-      if (regressed.size === 0) return detectorResult(false);
-      return {
-        ...detectorResult(true, { facts: { regressed: [...regressed].sort().join(', ') } }),
-        ...(unresolved.size > 0 ? { origin: { regressed_cases: [...unresolved.values()] } } : {}),
-      };
+      const matches = [];
+      for (const [check, { command, names }] of regressions) {
+        // A partial pass resets the failure count, but the open check still needs every
+        // regressed case to pass together on the revision that clears it.
+        const previous = state?.openOrigins?.find((origin) => origin.check === check);
+        const unresolved = new Map();
+        for (const line of previous?.regressed_cases ?? []) unresolved.set(testCaseName(line), line);
+        for (const [name, { count, line }] of checks.get(check).cases) {
+          if (name !== null && count >= minRegressions) unresolved.set(name, line);
+        }
+        matches.push({
+          facts: {
+            regressed: [...new Set([...names, ...unresolved.keys()])].sort().join(', '),
+            regressed_check: command,
+          },
+          origin: { check, command, ...(unresolved.size > 0 ? { regressed_cases: [...unresolved.values()] } : {}) },
+        });
+      }
+      const [first, ...additionalMatches] = matches;
+      return { matched: true, ...first, additionalMatches };
     },
   }),
 
@@ -572,12 +581,13 @@ export const UNIVERSAL_BUILD_DETECTORS = Object.freeze([
       });
       const latest = latestRunsForRevision(revisions, currentRev, (run) =>
         JSON.stringify([testCheckKey(run.command), run.target]));
-      const status = latestRunStatus(latest);
-      if (!status.matched) return status;
-      const relevant = origin?.command
-        ? latest.filter(({ run }) => testCheckKey(run.command) === testCheckKey(origin.command))
+      // Judge only the check that regressed. Another check that regressed is held separately.
+      const check = origin?.check ?? (origin?.command && testCheckKey(origin.command));
+      const relevant = check
+        ? latest.filter(({ run }) => testCheckKey(run.command) === check)
         : latest;
-      if (!relevant.length) return detectorResult(false);
+      const status = latestRunStatus(relevant);
+      if (!status.matched) return status;
       if (Array.isArray(origin?.regressed_cases) && origin.regressed_cases.length > 0) {
         const passedCases = caseNames(relevant.flatMap(({ run }) => run.passed_cases ?? []));
         const required = origin.regressed_cases.map(testCaseName);
