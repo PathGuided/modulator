@@ -17,7 +17,7 @@ import {
   RE_NON_CHECK_TS_CMD,
 } from '../../detectors/helpers.mjs';
 import { commandAndArgs, splitCommands, tokenizeShell } from '../../habit-guards.mjs';
-import { filtersKeepEnd, parseShellCommand, readTestSummary } from '../../shell-command.mjs';
+import { filtersKeepEnd, parseShellCommand, readTestSummary, testCaseName } from '../../shell-command.mjs';
 
 const DEFAULT_MAX_FILE_EXCERPT_CHARS = 8192;
 const MAX_SCHEMA_FILE_EXCERPT_CHARS = 32768;
@@ -1407,6 +1407,21 @@ function exitCodeDecides(analysis, succeeded, exitCode) {
   return succeeded || (!analysis.filtersCanFail && !(analysis.canTimeOut && exitCode >= 124));
 }
 
+// Preserve one pass for each shared name so the limit cannot turn an ambiguous
+// failure into evidence that a previously passing test regressed.
+function boundedPassingCases(passed, failed) {
+  const limit = 400;
+  if (passed.length <= limit || !failed.length) return passed.slice(0, limit);
+  const names = new Set(failed.slice(0, 50).map(testCaseName).filter(Boolean));
+  const shared = [];
+  const others = [];
+  for (const line of passed) {
+    if (names.size && names.delete(testCaseName(line))) shared.push(line);
+    else if (others.length < limit) others.push(line);
+  }
+  return [...shared, ...others].slice(0, limit);
+}
+
 /**
  * Build a structured test-run observation from a shell tool result when the command
  * looks like a verification/test/typecheck/migration check.
@@ -1446,6 +1461,7 @@ export function extractTestRunObservation({
   const lines = text.replace(/\x1b\[[0-9;]*m/g, '').split(/\r?\n/);
   const failedCases = [];
   const passedCases = [];
+  let openFailures = []; // indentation of failures whose enclosing group is not printed yet
   let lintErrors = false;
   for (const [index, line] of lines.entries()) {
     const trimmedLine = line.trim();
@@ -1453,14 +1469,26 @@ export function extractTestRunObservation({
     const lintTotals = RE_LINT_TOTALS.exec(trimmedLine);
     if (trimmedLine.startsWith('ESLint found too many warnings')) {
       lintErrors = true;
-    } else if (lintTotals) {
-      lintErrors ||= lintTotals[1] !== '0';
-    } else if (conclusive && index >= 400) {
-      // The test case window must not hide lint diagnostics at the end of a long run.
       continue;
-    } else if (/^(?:✖|FAIL\b|not ok\b|✗)/i.test(trimmedLine)) {
+    }
+    if (lintTotals) {
+      lintErrors ||= lintTotals[1] !== '0';
+      continue;
+    }
+    const indent = line.search(/\S/);
+    if (/^(?:✖|FAIL\b|not ok\b|✗|✕|×)/i.test(trimmedLine)) {
+      // Far into the output of a command that exited with 0, trust the exit code.
+      if (conclusive && succeeded && index >= 400) continue;
+      if (/^(?:✖|not ok\b)/i.test(trimmedLine)) {
+        // node:test and TAP print a group after its tests. A group that failed because of a
+        // listed test adds nothing, and would make a new failing test look like a regression.
+        const closesFailedGroup = openFailures.some((i) => i > indent);
+        openFailures = [...openFailures.filter((i) => i < indent), indent];
+        if (closesFailedGroup) continue;
+      }
       failedCases.push(trimmedLine);
     } else if (/^(?:✔|PASS\b|ok \d+\b|✓)/i.test(trimmedLine)) {
+      openFailures = openFailures.filter((i) => i <= indent);
       passedCases.push(trimmedLine);
     }
   }
@@ -1483,7 +1511,7 @@ export function extractTestRunObservation({
     ...(revisionSha256 ? { revision_sha256: revisionSha256 } : {}),
     ...(failedCases.length > 0 ? { failed_cases: failedCases.slice(0, 50) } : {}),
     // Passing lines from an unsettled run may be a selection of its output.
-    ...(passedCases.length > 0 && passed !== null ? { passed_cases: passedCases.slice(0, 50) } : {}),
+    ...(passedCases.length > 0 && passed !== null ? { passed_cases: boundedPassingCases(passedCases, failedCases) } : {}),
   };
 }
 
