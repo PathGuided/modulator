@@ -12,11 +12,11 @@ import {
   validateEvent,
 } from '../../contracts/index.mjs';
 import { parseStackChoice, pickEnv } from '../env.mjs';
+import { createAdapterRecordStore } from '../records.mjs';
 import { createStackSession, finishStackEvidence, stackDigestRoles } from '../stack-session.mjs';
 import { createEngine } from '../../core/index.mjs';
 import { createDefaultRegistry } from '../../detectors/index.mjs';
 import {
-  createRecordStore,
   createTrustStore,
   defaultRecordsDir,
   defaultStateDir,
@@ -317,7 +317,7 @@ export function attachDshModulator(ctx, options = {}) {
 
   const recordStore =
     options.recordStore ??
-    createRecordStore({
+    createAdapterRecordStore({
       stateDir: cfg.stateDir,
       recordsDir: cfg.recordsDir,
       repoPath: repoRoot,
