@@ -352,6 +352,10 @@ test('a named regression clears only when that test passes in the same check', (
     ['the test is skipped', [...regression, ['﹣ login (0.1ms) # SKIP\nℹ pass 0\nℹ fail 0', 0]], 'open'],
     ['the test becomes a todo', [...regression, ['✔ login (1ms) # TODO\n✔ logout (1ms)', 0]], 'open'],
     ['one of two tests passes', [...twoRegressions, [pass, 0]], 'open'],
+    ['a partial fix on an older revision does not clear a missing case', [...twoRegressions,
+      [`${pass}\n✖ logout (1ms)`, 1], ['✔ logout (1ms)', 0, 'node --test', 'b']], 'open'],
+    ['a completed recovery does not add cases to the next regression', [...twoRegressions,
+      [`${pass}\n✔ logout (1ms)`, 0], [fail, 1], [fail, 1], [pass, 0]], 'within_window'],
     ['a test disappears before the other one passes', [...twoRegressions, ['✖ logout (1ms)', 1], ['✔ logout (1ms)', 0]], 'open'],
     ['both tests pass', [...twoRegressions, ['✖ logout (1ms)', 1], [`${pass}\n✔ logout (1ms)`, 0]], 'within_window'],
     ['the name begins with a result word', [['✔ fail closed (1ms)', 0], ['✖ fail closed (1ms)', 1], ['✖ fail closed (1ms)', 1],
@@ -365,8 +369,8 @@ test('a named regression clears only when that test passes in the same check', (
     ['passing output names nothing', [...regression, ['', 0]], 'unknown'],
   ]) {
     const engine = createEngine({ packs, registry, capabilities, mode: 'active' });
-    const revision = `sha256:${'a'.repeat(64)}`;
-    for (const [seq, [outputText, exitCode, command = 'node --test']] of runs.entries()) {
+    for (const [seq, [outputText, exitCode, command = 'node --test', rev = 'a']] of runs.entries()) {
+      const revision = `sha256:${rev.repeat(64)}`;
       const isError = exitCode > 0;
       engine.evaluate({
         schema_version: SCHEMA_VERSIONS.EVENT, session_id: 's', phase: 'build', role: 'build', type: 'tool_result',

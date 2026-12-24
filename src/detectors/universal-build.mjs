@@ -537,7 +537,13 @@ export const UNIVERSAL_BUILD_DETECTORS = Object.freeze([
       }
 
       const regressed = new Set();
-      const unresolved = new Set();
+      const unresolved = new Map();
+      // A partial pass resets the failure count, but the open check still needs every
+      // regressed case to pass together on the revision that clears it.
+      const previous = state?.previousOrigin;
+      if (previous?.regressed_cases && testCheckKey(previous.command) === testCheckKey(event.command)) {
+        for (const line of previous.regressed_cases) unresolved.set(testCaseName(line), line);
+      }
       for (const run of currentRuns) {
         if (run.passed === null) continue;
         const fails = failsByCheck.get(testCheckKey(run.command));
@@ -547,14 +553,14 @@ export const UNIVERSAL_BUILD_DETECTORS = Object.freeze([
         }
         // Include a case that regressed before this run and has not passed since. It can be missing here.
         for (const [name, { count, line }] of fails) {
-          if (name !== null && count >= minRegressions) unresolved.add(line);
+          if (name !== null && count >= minRegressions) unresolved.set(name, line);
         }
       }
 
       if (regressed.size === 0) return detectorResult(false);
       return {
         ...detectorResult(true, { facts: { regressed: [...regressed].sort().join(', ') } }),
-        ...(unresolved.size > 0 ? { origin: { regressed_cases: [...unresolved] } } : {}),
+        ...(unresolved.size > 0 ? { origin: { regressed_cases: [...unresolved.values()] } } : {}),
       };
     },
   }),

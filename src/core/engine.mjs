@@ -154,7 +154,11 @@ function evaluateRuleTrigger(resolvedRule, event, session, registry, obligations
   if (w.detector) {
     const det = registry.getDetector(w.detector);
     if (!det || typeof det.run !== 'function') return { matched: false };
-    const stateView = createDetectorStateView(session, event, { obligationsMap });
+    const previous = obligationsMap.get(rule.id);
+    const stateView = createDetectorStateView(session, event, {
+      obligationsMap,
+      previousOrigin: previous && !previous.cleared ? Object.freeze({ ...previous.origin }) : null,
+    });
     const out = det.run(event, stateView, w.params);
     if (event.type === 'tool_result' && rule.expect && det.events?.includes('finish')) {
       const deferred = obligationsMap === session.observerObligations
