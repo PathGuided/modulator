@@ -60,19 +60,24 @@ export function readSelfReview({ rows, records, jsonl, cutOff }) {
   const reviewCostUsd = costs.every(cost => Number.isFinite(cost) && cost >= 0)
     ? Number(costs.reduce((sum, cost) => sum + cost, 0).toFixed(6)) : null;
 
+  const finishes = rows.filter(row => row.type === 'finish');
   const done = reviews.filter(row => ['pass', 'needs-fix'].includes(row.verdict));
+  const returned = done.find(row => row.verdict === 'needs-fix');
+  // A refused finish can start repair even when the reviewer failed to return findings.
+  const repairAfter = finishes.find(row => row.repair_after)?.repair_after;
+  const firstRepair = repairAfter ? reviews.find(row => row.reviewer_session_id === repairAfter) : returned;
+  const repair = firstRepair ? readRepair(jsonl, Date.parse(firstRepair.at), cutOff) : {};
   if (done.length) {
-    // A repository can allow several reviews. The repair starts after the first one with findings.
-    const returned = done.find(row => row.verdict === 'needs-fix');
     return {
       ...NO_REVIEW, outcome: 'reviewed', findingsReturned: Boolean(returned), reviewCostUsd,
       findings: done.every(row => Number.isInteger(row.findings)) ? done.reduce((sum, row) => sum + row.findings, 0) : null,
-      ...(returned ? readRepair(jsonl, Date.parse(returned.at), cutOff) : {}),
+      ...repair,
     };
   }
-  if (reviews.length) return { ...NO_REVIEW, outcome: 'failed', reason: `review ended as ${reviews.at(-1).verdict}`, reviewCostUsd };
+  if (reviews.length) {
+    return { ...NO_REVIEW, outcome: 'failed', reason: `review ended as ${reviews.at(-1).verdict}`, reviewCostUsd, ...repair };
+  }
 
-  const finishes = rows.filter(row => row.type === 'finish');
   const blocked = finishes.findLast(row => row.blocked_reason);
   if (blocked) return { ...NO_REVIEW, outcome: 'failed', reason: blocked.blocked_reason };
   // A run stopped during the review leaves no result, but its reviewer has already cost something.

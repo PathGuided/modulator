@@ -3212,13 +3212,14 @@ async function runStages({
       chargeReviews(metrics, rows);
       if (!hasAssistant || (stateDir && exitReason !== 'completed')) metrics.costIncomplete = true;
       if (!hasAssistant && exitReason === 'completed') exitReason = 'missing_response';
-      if (exitReason === 'completed' && rows.some(row => row.type === 'review'
-          && !['pass', 'needs-fix'].includes(row.verdict))) exitReason = 'review_failed';
+      // A failed review can return to a builder that finishes normally with complete usage.
       if (stage === 'build' && stateDir) {
         selfReview = readSelfReview({
           rows, records: readRunV2Records(dir), jsonl: log, cutOff: exitReason !== 'completed',
         });
       }
+      if (exitReason === 'completed' && rows.some(row => row.type === 'review'
+          && !['pass', 'needs-fix'].includes(row.verdict))) exitReason = 'review_failed';
     }
     if (role === 'review') {
       const submission = readReviewSubmission(log, { arm });
@@ -4513,7 +4514,9 @@ export function analyzeAbResults(outDir, {
     if (!spec) return null;
     const isSingleRule = (spec.armA === 'rule-enabled' && ['rule-silent', 'rule-disabled'].includes(spec.armB));
     const activeCandidateRule = isSingleRule ? effectiveCandidateRule : candidateRuleId;
-    const registered = ['product-vs-frontier', 'timing-hypothesis'].includes(contrasts.studyKind);
+    // Explicitly selecting the review pair must preserve the protocol used for automatic comparisons.
+    const contrast = reviewContrast(spec.armA, spec.armB, reviewActivity);
+    const registered = contrast !== null || ['product-vs-frontier', 'timing-hypothesis'].includes(contrasts.studyKind);
     const compared = entries.filter(({ run }) => run.arm === spec.armA || run.arm === spec.armB);
     const blind = compared.every(({ run }) => run.blindGraded === true && run.gradedBy === 'blind');
     const stopReason = !complete ? 'Assignment count differs from the planned schedule'
@@ -4563,7 +4566,6 @@ export function analyzeAbResults(outDir, {
       analysis.verdict_order = 1;
       analysis.verdict_reasons = issues;
     }
-    const contrast = reviewContrast(spec.armA, spec.armB, reviewActivity);
     if (contrast) {
       if (contrast.status !== 'available') {
         analysis.verdict = PAIRED_VERDICTS.NOT_ENOUGH_RUNS;

@@ -1119,6 +1119,7 @@ export function createPiHookController({
       role,
       tool: toolName,
       path: pathVal ?? null,
+      writtenContent: inputObj.content,
       command: checked.command,
       commandUnreadable: Boolean(commandVal) && !checked.command,
       isError,
