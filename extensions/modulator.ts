@@ -733,7 +733,7 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 
 			const reviewRunner = options.reviewRunner ?? ((params: any) =>
 				runPiSubsessionReview({
-					...params, stateDir, recordsDir, task: buildReviewTask(activeSpec, ctx),
+					...params, thinking: pi.getThinkingLevel(), stateDir, recordsDir, task: buildReviewTask(activeSpec, ctx),
 				}));
 			const probeCaps = buildPiAdapterCapabilities();
 

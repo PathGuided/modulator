@@ -96,6 +96,7 @@ async function runV2PiSession({
   modelId = 'deepseek/deepseek-v3.2',
   otherModelIds = [],
   model: selectedModel,
+  thinkingLevel,
   prompts = [],
   responses = [],
   env = {},
@@ -173,6 +174,7 @@ async function runV2PiSession({
       modelRuntime,
       resourceLoader,
       model,
+      thinkingLevel,
       sessionManager: piAgent.SessionManager.inMemory(),
     });
 
@@ -807,6 +809,7 @@ process.stdout.write(JSON.stringify(ev1) + '\\n' + JSON.stringify(ev2) + '\\n');
     // Run 1: Isolated review returns `needs-fix` -> builder enters repair-1 with findings, then repairs & completes
     const needsFixRun = await runV2PiSession({
       workspace: ws,
+      thinkingLevel: 'high',
       prompts: ['Update routes and finish build'],
       responses: [
         () =>
@@ -870,6 +873,7 @@ process.stdout.write(JSON.stringify(ev1) + '\\n' + JSON.stringify(ev2) + '\\n');
     assert.ok(invocations[0].args.includes('review'));
     const argv = invocations[0].args;
     assert.equal(argv[argv.indexOf('-e') + 1], EXTENSION);
+    assert.equal(argv[argv.indexOf('--thinking') + 1], 'high', 'the review uses the thinking level of the build');
     assert.ok(argv.includes('--no-extensions') && argv.includes('--no-mcp'));
     assert.ok(!argv[argv.indexOf('--tools') + 1].split(',').includes('bash'));
     // Isolated worktree must have been cleaned up after review finished!
