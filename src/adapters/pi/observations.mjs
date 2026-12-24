@@ -1515,8 +1515,11 @@ function classifyDirectCommandTokens(tokens, segCwd, repoRoot, rawText, depth = 
         }
         // Package arguments apply only to the last command of a script.
         // Keep any uncertainty in the launcher itself on the whole invocation.
-        const forwardExpansion = cleanExtra.length > 0 && (syntax?.expands || syntax?.dynamicPath) &&
-          !tokens.slice(0, -cleanExtra.length).some(arg => RE_DYNAMIC_TARGET.test(arg));
+        // At every npm launcher, options before -- can stop the script running.
+        const separator = extraArgs.indexOf('--');
+        const forwardedCount = headBase !== 'npm' ? cleanExtra.length :
+          separator < 0 ? 0 : extraArgs.length - separator - 1;
+        const forwardExpansion = syntax?.expansionTail > 0 && syntax.expansionTail <= forwardedCount;
         const subAnalysis = analyzeVerificationCommand(scriptBody, {
           ...nested, forwardedArgs: cleanExtra, forwardedSyntax: forwardExpansion ? syntax : null,
         });
@@ -1623,6 +1626,7 @@ export function analyzeVerificationCommand(command, options = {}) {
     if (options.forwardedSyntax && seg === chain.segments.at(-1) && !seg.filters.length) {
       seg.expands ||= options.forwardedSyntax.expands;
       seg.dynamicPath ||= options.forwardedSyntax.dynamicPath;
+      seg.expansionTail ||= options.forwardedSyntax.expansionTail;
     }
     const info = {
       ...classifyDirectCommandTokens(seg.tokens, segCwd, repoRoot, seg.raw, depth, timing, seg),

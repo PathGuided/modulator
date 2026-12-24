@@ -2515,6 +2515,7 @@ function makeTempTsEsmGitRepo(extraFiles = {}) {
         'check:child': 'npm exec -- tsc -p packages/other --noEmit',
         'check:both': 'npm run check:child && tsc --noEmit',
         'check:lint': 'tsc --noEmit && eslint',
+        'check:outer': 'npm run check:lint',
         'fake-check': 'echo ok',
       },
     }, null, 2) + '\n',
@@ -2618,6 +2619,10 @@ test('Compiler evidence requires a stable snapshot, process status and project c
   assert.equal(check('npm run check:both').facts.ts_typecheck_verified, true);
   assert.equal(check('npm run check:lint -- src/*.ts').facts.ts_typecheck_verified, true);
   assert.equal(check('npm run check:lint -- "$PWD/src/file.ts"').facts.ts_typecheck_verified, true);
+  assert.equal(check('DEBUG=* npm run check:lint -- src/*.ts').facts.ts_typecheck_verified, true);
+  assert.equal(check('CI=${CI:-1} npm run check:lint -- "$PWD/src/file.ts"').facts.ts_typecheck_verified, true);
+  assert.notEqual(check('OPT=--usage && npm run -s check:lint "$OPT"').facts.ts_typecheck_verified, true);
+  assert.notEqual(check('OPT=--usage && npm run check:outer -- "$OPT"').facts.ts_typecheck_verified, true);
   assert.equal(check('npm run typecheck -- src/validate*').facts.ts_typecheck_verified, false);
   assert.equal(check('npx tsc --noEmit && npx tsc --noEmit src/*.ts').facts.ts_typecheck_verified, true);
   assert.equal(check('npm exec -- tsc --noEmit --module NodeNext --target ES2022').facts.ts_typecheck_verified, true);
