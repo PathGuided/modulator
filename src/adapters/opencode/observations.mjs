@@ -11,6 +11,7 @@ import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'nod
 import { fileURLToPath } from 'node:url';
 import {
   captureGitObservation,
+  checkJson,
   extractTestRunObservation,
   isGitDiffCommand,
   isVerificationCommand,
@@ -199,15 +200,7 @@ export function captureFileExcerpt(cwd, targetPath, options = {}) {
       content_sha256: contentSha,
     };
 
-    if (resolved.relPath.endsWith('.json')) {
-      try {
-        JSON.parse(fullText);
-        excerpt.parse_ok = true;
-      } catch (err) {
-        excerpt.parse_ok = false;
-        excerpt.parse_error = String(err?.message ?? err).slice(0, 2000);
-      }
-    }
+    if (resolved.relPath.endsWith('.json')) Object.assign(excerpt, checkJson(fullText));
 
     return { excerpt, missing: null };
   } catch {
