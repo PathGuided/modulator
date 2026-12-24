@@ -45,6 +45,9 @@ export function normalizeToolNames(text) {
  * Split a command into `&&` / `;` segments. Each segment has:
  * - `tokens`: the command without `timeout`, `time`, `env` or harmless redirections
  * - `raw`: the command text before any pipe
+ * - `expands` and `dynamicPath`: shell expansion can change the invocation or its file selection
+ * - `expansionTail`: number of arguments from the first expansion through the end
+ * - `wordExpansionTail`: same count starting at the first possible change to command arguments
  * - `filters`: tokens of each command it is piped into (`null` when unreadable)
  * - `masked`: true when overall exit code 0 does not prove this segment succeeded
  * - `timeLimited`: true when `timeout` bounds it
@@ -74,13 +77,18 @@ export function parseShellCommand(rawCommand, cwd, forwardedArgs) {
   let hasPipefail = false;
   const segments = [];
   for (const [index, { pipeline: [raw, ...piped] }] of parts.entries()) {
-    const words = tokenizeShellSegment(raw);
+    const syntax = { expands: false, dynamicPath: false };
+    const words = tokenizeShellSegment(raw, syntax);
     if (!words?.length) return null;
     // A package script can end with a launcher such as pnpm exec. Append its
     // arguments as literal tokens before identifying the nested executable.
-    if (forwardedArgs?.length && index === parts.length - 1 && !piped.length) words.push(...forwardedArgs);
+    if (forwardedArgs?.length && index === parts.length - 1 && !piped.length) {
+      if (syntax.expansionTail) syntax.expansionTail += forwardedArgs.length;
+      if (syntax.wordExpansionTail) syntax.wordExpansionTail += forwardedArgs.length;
+      words.push(...forwardedArgs);
+    }
     const { tokens, timeLimited } = unwrapCommand(words, cwd);
-    const filters = piped.map(tokenizeShellSegment);
+    const filters = piped.map(part => tokenizeShellSegment(part));
 
     const head = tokens.find((t) => !RE_ENV_ASSIGN.test(t));
     if (['exit', 'exec', 'return', 'source', '.', 'eval', 'alias', 'trap'].includes(head)) return null;
@@ -93,6 +101,7 @@ export function parseShellCommand(rawCommand, cwd, forwardedArgs) {
 
     segments.push({
       raw,
+      ...syntax,
       tokens,
       filters,
       timeLimited,
@@ -464,7 +473,9 @@ export function npmOptionWidth(option, next) {
   const equals = option.indexOf('=');
   if (equals > 0) {
     const name = option.slice(0, equals);
-    return npmOptionWidth(name, option.slice(equals + 1)) ? 1 : 0;
+    // npm splits the assignment first. A switch that consumes only itself
+    // leaves the value in the argument list, possibly as the executable.
+    return npmOptionWidth(name, option.slice(equals + 1)) === 2 ? 1 : 0;
   }
   if (option === '--workspaces' || option === '-ws') return next === 'false' ? 2 : 0;
   if (option === '--no-workspaces' && next === 'null') return 0;
@@ -482,6 +493,62 @@ export function npmOptionWidth(option, next) {
     return next === 'true' || next === 'false' ? 2 : 1;
   }
   if (/^(?:--silent|-s|--verbose|-d{1,3}|--quiet|-q)$/.test(option)) return 1;
+  return 0;
+}
+
+// npm can normalize an empty or whitespace-padded prefix to a different
+// directory. Keep uncertain values out of both script and failure detection.
+export function npmPrefixOption(flag, next) {
+  const separate = flag === '--prefix' || flag === '-C';
+  if (!separate && !flag.startsWith('--prefix=')) return null;
+  const path = separate ? next : flag.slice('--prefix='.length);
+  const valid = path && path === path.trim() && !path.startsWith('-');
+  return { width: separate ? 2 : 1, directory: valid ? path : null };
+}
+
+// Before --, npm consumes its own options. If the arity is unclear, a later
+// path cannot safely be assigned to the compiler.
+export function parseNpmArgs(args, { includeSubcommand = false } = {}) {
+  const forwarded = [];
+  let skipImplicitWorkspace = false;
+  for (let i = 0; i < args.length; i++) {
+    const arg = args[i];
+    if (includeSubcommand && !forwarded.length) {
+      const prefix = npmPrefixOption(arg, args[i + 1]);
+      if (prefix) {
+        if (!prefix.directory) return null;
+        skipImplicitWorkspace = true;
+        i += prefix.width - 1;
+        continue;
+      }
+    }
+    if (arg === '--') return { forwarded: forwarded.concat(args.slice(i + 1)), skipImplicitWorkspace };
+    if (!arg.startsWith('-')) {
+      forwarded.push(arg);
+      continue;
+    }
+    const width = npmOptionWidth(arg, args[i + 1]);
+    if (!width || (width === 2 && /^-{2,}$/.test(args[i + 1]))) return null;
+    // Only the disabled forms of these selectors have a known option width.
+    if (/^(?:--(?:no-)?workspaces|-ws)(?:=|$)/.test(arg)) skipImplicitWorkspace = true;
+    i += width - 1;
+  }
+  return { forwarded, skipImplicitWorkspace };
+}
+
+const PNPM_LOCATION = /^--(?:store-dir|registry|cache)=/;
+const PNPM_LOCATION_NAME = /^--(?:store-dir|registry|cache)$/;
+
+// pnpm options that leave the package selection unchanged.
+export function pnpmLocalOptionWidth(flag, next, wordsBeforeExpansion = 0) {
+  if (PNPM_LOCATION.test(flag) && wordsBeforeExpansion > 0) return flag.indexOf('=') < flag.length - 1 ? 1 : 0;
+  if (flag.includes('$')) return 0;
+  if (PNPM_LOCATION_NAME.test(flag)) {
+    return next && !next.startsWith('-') && (wordsBeforeExpansion > 1 || !next.includes('$')) ? 2 : 0;
+  }
+  if (flag === '-s' || /^--(?:silent|verbose|offline|ignore-scripts|color|no-color)(?:=true|=false)?$/.test(flag) ||
+      /^--(?:reporter|color|loglevel|log-level|store-dir|registry|cache)=\S+$/.test(flag)) return 1;
+  if (['--reporter', '--loglevel', '--log-level'].includes(flag) && /^\w[\w-]*$/.test(next ?? '')) return 2;
   return 0;
 }
 
@@ -571,9 +638,12 @@ export function unwrapCommand(words, cwd) {
   return { tokens: [...env, ...normalizeInvocation(rest, cwd)], timeLimited, invocation: rest };
 }
 
-function tokenizeShellSegment(seg) {
+function tokenizeShellSegment(seg, syntax) {
   const tokens = [];
+  let firstExpansion = -1;
+  let firstWordExpansion = -1;
   let cur = '';
+  const inAssignment = () => RE_ENV_ASSIGN.test(cur) && tokens.every(t => RE_ENV_ASSIGN.test(t));
   let inToken = false;
   let quote = null;
   let escaped = false;
@@ -592,6 +662,28 @@ function tokenizeShellSegment(seg) {
       inToken = true;
       continue;
     }
+    // Keep literal route filenames such as '$id.ts' or "[id].ts". Variables
+    // also expand inside double quotes, while filename patterns do not.
+    if (syntax && ch === '$' && /[\w${(@#?!*$'"-]/.test(seg[i + 1] ?? '')) {
+      // Shell assignments are not word-split. After env, an unquoted
+      // assignment can introduce a new executable before the apparent one.
+      const envValue = quote && RE_ENV_ASSIGN.test(cur) &&
+        unwrapCommand([...tokens, cur]).invocation.length === 0;
+      // A quoted scalar inside an attached pnpm location stays in the
+      // same argument. Unquoted variables and "$@" may supply more flags.
+      const pnpmLocation = quote && (PNPM_LOCATION.test(cur) || PNPM_LOCATION_NAME.test(tokens.at(-1))) &&
+        /^\$(?:[a-z_]\w*|\{[a-z_]\w*\})/i.test(seg.slice(i)) &&
+        /(?:^|\/)pnpm(?:\.cmd|\.exe|\.ps1)?$/i.test(unwrapCommand(tokens).invocation[0] ?? '');
+      if (/^--?p(?:roject)?$/i.test(tokens.at(-1)) || cur.startsWith('--project=') ||
+          (pnpmLocation && !PNPM_LOCATION.test(cur))) {
+        syntax.dynamicPath = true;
+      } else if (!inAssignment() && !envValue && !pnpmLocation) syntax.expands = true;
+    } else if (syntax && !quote && ('*?['.includes(ch) || (ch === '{' && seg[i - 1] !== '$') ||
+        (!inToken && ch === '~'))) {
+      if (!inAssignment()) syntax.dynamicPath = true;
+    }
+    if (firstExpansion < 0 && (syntax?.expands || syntax?.dynamicPath)) firstExpansion = tokens.length;
+    if (firstWordExpansion < 0 && syntax?.expands) firstWordExpansion = tokens.length;
     if (quote === '"') {
       if (ch === '\\' && (seg[i + 1] === '"' || seg[i + 1] === '\\' || seg[i + 1] === '$' || seg[i + 1] === '`')) escaped = true;
       else if (ch === '"') quote = null;
@@ -634,8 +726,12 @@ function tokenizeShellSegment(seg) {
       continue;
     }
     if (/[<>]/.test(tok)) return null;
+    if (firstExpansion === i) firstExpansion = cleaned.length;
+    if (firstWordExpansion === i) firstWordExpansion = cleaned.length;
     cleaned.push(tok);
   }
+  if (syntax && firstExpansion >= 0) syntax.expansionTail = cleaned.length - firstExpansion;
+  if (syntax && firstWordExpansion >= 0) syntax.wordExpansionTail = cleaned.length - firstWordExpansion;
   return cleaned;
 }
 

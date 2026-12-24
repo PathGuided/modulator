@@ -159,10 +159,11 @@ test('totals from a package script count only when the runner is the last thing 
     test: 'node --test && node check.js', 'test:last': 'node build.js && node --test',
     'test:wrapped': 'c8 node --test', 'test:other': 'node test.js',
     'test:post': 'node --test', 'posttest:post': 'node check.js', 'test:nested': 'npm test', 'test:typed': 'tsc && node --test',
+    'test:projects': 'tsc -p a && tsc -p b && node --test',
   });
   for (const [script, expected] of [
     ['test', null], ['test:last', true], ['test:wrapped', true], ['test:other', null],
-    ['test:post', null], ['test:nested', null], ['test:typed', true],
+    ['test:post', null], ['test:nested', null], ['test:typed', true], ['test:projects', true],
   ]) {
     const observe = (command) => extractTestRunObservation({ command, cwd, exitCode: 0, outputText: PASSED }).passed;
     assert.equal(observe(`npm run ${script} | tail`), expected, script);
@@ -792,18 +793,81 @@ test('Windows runners share regression history without changing selectors', () =
   assert.equal(regressed(['✔ build (1ms)', 'pnpm exec tsc --noEmit'], compiler, compiler), 'build');
 });
 
-// node --test --test-name-pattern='Yarn compiler' test/test-runs.test.mjs
-test('Yarn compiler shortcuts inspect a shadowing script before granting evidence', (t) => {
+// node --test --test-name-pattern='Yarn and pnpm compiler' test/test-runs.test.mjs
+test('Yarn and pnpm compiler shortcuts inspect a shadowing script before granting evidence', (t) => {
   const cwd = repo(t, { tsc: 'echo skipped', 'vue-tsc': 'vue-tsc.cmd --noEmit' });
   const checks = command => Boolean(analyzeVerificationCommand(command, { cwd })?.isTypecheck);
   assert.equal(checks('yarn.cmd tsc'), false);
   assert.equal(checks('yarn.cmd vue-tsc'), true);
+  assert.equal(checks('pnpm tsc --noEmit'), false);
+  assert.equal(checks('pnpm vue-tsc'), true);
+  assert.equal(checks('OPT=--version && pnpm vue-tsc "$OPT"'), false);
+  assert.equal(checks("OPTS='silent -r' && pnpm --reporter=$OPTS vue-tsc --noEmit"), false);
+  assert.equal(checks('OPT=--version && npm run -s vue-tsc -- "$OPT"'), false);
+  mkdirSync(join(cwd, 'app'));
+  writeFileSync(join(cwd, 'app/package.json'), JSON.stringify({ scripts: { tsc: 'tsc --noEmit' } }));
+  assert.equal(checks('npm --prefix app run -s tsc'), true);
+  mkdirSync(join(cwd, '[app]'));
+  writeFileSync(join(cwd, '[app]/package.json'), JSON.stringify({ scripts: { typecheck: 'tsc --noEmit' } }));
+  assert.equal(checks("npm --prefix '[app]' run typecheck"), true);
+  assert.equal(checks("pnpm -C '[app]' exec tsc --noEmit"), true);
+  for (const command of [
+    "pnpm -C '[app]' exec tsc --noEmit src/*.ts",
+    "npm -s --prefix '[app]' run typecheck -- src/*.ts tests/*.ts tools/*.ts",
+  ]) {
+    assert.equal(checks(command), true, command);
+    assert.equal(pi.captureObservationsForEvent({ cwd, command, tool: 'bash', eventType: 'tool_call' })
+      .facts.unlimited_test_run, true, command);
+  }
+  assert.equal(checks('npm --prefix [app] run typecheck'), false);
+  assert.equal(checks('pnpm -C [app] exec tsc --noEmit'), false);
+  assert.equal(checks('pnpm -C [app] exec tsc --noEmit src/*.ts'), false);
+  for (const dir of ['$app', '~shared', '${app}']) {
+    mkdirSync(join(cwd, dir));
+    writeFileSync(join(cwd, dir, 'package.json'), JSON.stringify({ scripts: { typecheck: 'tsc --noEmit' } }));
+  }
+  assert.equal(checks("npm --prefix '$app' run typecheck"), true);
+  assert.equal(checks("pnpm -C '$app' exec tsc --noEmit"), true);
+  assert.equal(checks("npm --prefix '~shared' run typecheck"), true);
+  assert.equal(checks('npm --prefix "$app" run typecheck'), false);
+  assert.equal(checks("npm --prefix '${app}' run typecheck"), false);
+  assert.equal(pi.captureObservationsForEvent({
+    cwd, command: "cd '$app' && npm exec -- tsc --noEmit", tool: 'bash', eventType: 'tool_call',
+  }).facts.unlimited_test_run, true);
+  assert.equal(checks('DIR=app && cd ./$DIR && pnpm vue-tsc'), false);
+  assert.equal(checks('cd app* && pnpm vue-tsc'), false);
+  assert.equal(checks('pushd app && pnpm vue-tsc'), false);
+  assert.equal(checks('popd && npm run -s vue-tsc'), false);
+  assert.equal(checks("OPTS='ok echo' && env FLAG=$OPTS npm exec -- tsc --noEmit"), false);
+  assert.equal(checks('DIR=app && cd ./$DIR && npm run -s vue-tsc'), false);
+  assert.equal(checks('npm --prefix app --prefix . run -s tsc'), false);
+  assert.equal(checks('npm --prefix app --prefix= run -s tsc'), false);
+  for (const command of ['pnpm -r vue-tsc', 'pnpm -F=app vue-tsc', 'pnpm --dir=app vue-tsc']) {
+    assert.equal(checks(command), false, command);
+  }
   writeFileSync(join(cwd, 'package.json'), JSON.stringify({ scripts: { tsc: 'yarn tsc' } }));
   assert.equal(checks('yarn tsc'), false);
   assert.equal(checks('yarn.cmd vue-tsc'), true);
-  mkdirSync(join(cwd, 'app'));
   writeFileSync(join(cwd, 'app/package.json'), JSON.stringify({ scripts: { 'vue-tsc': 'echo skipped' }, pad: 'x'.repeat(1024 * 1024) }));
   assert.equal(checks('cd app && yarn.cmd vue-tsc'), false);
+  writeFileSync(join(cwd, 'package.json'), JSON.stringify({ bin: { tsc: './tools/noop' } }));
+  assert.equal(checks('npm exec -- tsc --noEmit'), false);
+  assert.equal(checks('npm exec -- vue-tsc --noEmit'), true);
+  writeFileSync(join(cwd, 'package.json'), JSON.stringify({ bin: { 'tools:tsc': './tools/noop' } }));
+  assert.equal(checks('npm exec -- tsc --noEmit'), false);
+  writeFileSync(join(cwd, 'package.json'), JSON.stringify({ name: '@local/vue-tsc', bin: './tools/noop' }));
+  assert.equal(checks('npm x -- vue-tsc --noEmit'), false);
+  mkdirSync(join(cwd, 'web/packages/app'), { recursive: true });
+  writeFileSync(join(cwd, 'web/packages/app/package.json'), '{}');
+  writeFileSync(join(cwd, 'web/package.json'), JSON.stringify({
+    workspaces: ['packages/*'], bin: { '@scope/tsc': './tools/noop' },
+  }));
+  assert.equal(checks('cd web/packages/app && npm exec -- tsc --noEmit'), false);
+  writeFileSync(join(cwd, 'web/packages/app/package.json'), JSON.stringify({ workspaces: ['plugins/*'] }));
+  assert.equal(checks('cd web/packages/app && npm exec -- tsc --noEmit'), false);
+  writeFileSync(join(cwd, 'web/package.json'), JSON.stringify({ workspaces: ['packages/*'] }));
+  writeFileSync(join(cwd, 'web/packages/app/package.json'), JSON.stringify({ bin: { tsc: './noop' } }));
+  assert.equal(checks('cd web && npm --prefix packages/app exec -- tsc --noEmit'), false);
 });
 
 // node --test --test-name-pattern='local Windows' test/test-runs.test.mjs
@@ -880,6 +944,19 @@ test('a forwarded Windows compiler is recognized only in the executable position
   }
 });
 
+// node --test --test-name-pattern='recursive pnpm suites' test/test-runs.test.mjs
+test('recursive pnpm suites retain failures without trusting root scripts or the last summary', t => {
+  const cwd = repo(t, { test: 'tsc --noEmit', 'test:unit': 'vitest' });
+  for (const command of [
+    'pnpm -r test', 'pnpm --recursive run test', 'pnpm -r --no-bail test',
+    'pnpm -r --parallel run test', 'pnpm --workspace-root run test', 'pnpm -r run test:unit',
+  ]) {
+    assert.equal(analyzeVerificationCommand(command, { cwd }).isTypecheck, false);
+    assert.equal(extractTestRunObservation({ command, cwd, exitCode: 1 }).passed, false);
+    assert.equal(extractTestRunObservation({ command: command + ' | tail', cwd, exitCode: 0, outputText: PASSED }).passed, null);
+  }
+});
+
 // node --test --test-name-pattern='Windows package options' test/test-runs.test.mjs
 test('Windows package options cannot give compiler credit for an unexecuted root script', t => {
   const cwd = repo(t, { typecheck: 'tsc -b', test: 'tsc --noEmit', deploy: 'echo skipped' });
@@ -889,6 +966,19 @@ test('Windows package options cannot give compiler credit for an unexecuted root
     'npm.cmd run typecheck --prefi=app',
     'npx.cmd --shell /bin/echo tsc', 'env.exe NPM_CONFIG_SCRIPT_SHELL=/bin/echo npx.cmd tsc',
     'npm.cmd --cache test run deploy', 'npm.cmd --unknown test run deploy',
+    'npm -- exec tsc -p packages/other', 'npm -- x tsc -p packages/other',
+    'npm exec --loglevel -- tsc -p packages/other', 'npm --loglevel -- exec tsc -p packages/other',
+    'npm --prefix -- exec tsc -p packages/other', 'npm -C -- x tsc -p packages/other',
+    'npm exec --loglevel --- tsc -p packages/other',
+    'npm exec --loglevel=-- tsc -p packages/other', 'npm --loglevel=-- x tsc -p packages/other',
+    'npm exec --yes=--usage -- tsc --noEmit',
+    'OPT=--usage && npm exec tsc "$OPT" -- --noEmit',
+    "npm exec -- tsc $'--version'", 'npm exec -- tsc $"--version"',
+    'LEVEL=-- && npm exec --loglevel "$LEVEL" tsc -p packages/other',
+    'npm exec --yes=noop -- tsc --noEmit', 'npm x --silent=noop -- tsc --noEmit',
+    'npm --no-audit=noop exec -- tsc --noEmit',
+    'DIR=app && npm --prefix "$DIR" run -s typecheck', 'DIR=app && pnpm -C "$DIR" run -s typecheck',
+    'DIR=app && yarn --cwd "$DIR" run -s typecheck',
     'npx.cmd --logs-dir logs/tsc.cmd node -e "process.exit(0)"', 'npx.cmd --unknown tsc eslint .',
     'npx.cmd -H tsc', 'npx.cmd -? tsc', 'npm.cmd test -H',
     'npm.cmd --usage run typecheck', 'npm.cmd --versions run typecheck',
@@ -948,9 +1038,72 @@ test('Windows file names of known tools read like the plain names', (t) => {
     ['npm.cmd run typecheck', 'types', 600],
     ['NPM.CMD run typecheck', 'types', 600],
     ['npx.ps1 tsc --noEmit', 'types', 600],
+    ['CI=1 LOG_DIR="$PWD/logs" npx tsc --noEmit', 'types', 600],
+    ['env LOG_DIR="$PWD/logs" npx tsc --noEmit', 'types', 600],
+    ['time env LOG_DIR="$PWD/logs" npx tsc --noEmit', 'types', 600],
+    ['timeout 600 env LOG_DIR="$PWD/logs" npx tsc --noEmit', 'types', null],
+    ['npx tsc --noEmit src/*.ts', 'types', 600],
+    ['npx tsc --noEmit -p "$PWD"', 'types', 600],
+    ['npx tsc --noEmit "$PWD/src/validate.ts"', 'types', 600],
+    ['npx tsc -b "$PWD"', 'types', 600],
+    ['npx tsc --noEmit --typeRoots "$PWD/node_modules/@types"', 'types', 600],
     ['node_modules/.bin/tsc.cmd --noEmit', 'types', 600],
     ['node_modules/.bin/tsc.exe --noEmit', 'types', 600],
+    ["tsc --noEmit 'src/routes/[id]/page.ts'", 'types', 600],
+    ["tsc --noEmit 'src/routes/$id.ts'", 'types', 600],
+    ['tsc --noEmit src/routes/\\$id.ts', 'types', 600],
+    ["tsc -p 'packages/[admin]'", 'types', 600],
     ['pnpm.cmd exec tsc.cmd --noEmit', 'types', 600],
+    ['pnpm tsc --noEmit', 'types', 600],
+    ['pnpm -s vue-tsc --noEmit', 'types', 600],
+    ['pnpm --reporter=append-only test', 'test', 600],
+    ['pnpm --reporter=silent exec tsc --noEmit', 'types', 600],
+    ['pnpm --store-dir=.pnpm-store exec tsc --noEmit', 'types', 600],
+    ['pnpm --store-dir="./cache dir" exec tsc --noEmit', 'types', 600],
+    ['pnpm --store-dir="$HOME/.pnpm-store" exec tsc --noEmit', 'types', 600],
+    ['pnpm --store-dir "$HOME/.pnpm-store" exec tsc --noEmit', 'types', 600],
+    ['pnpm --store-dir $OPTS exec tsc --noEmit', null, null],
+    ['pnpm --store-dir="$HOME/.pnpm-store" exec tsc --noEmit "$PWD/src/validate.ts"', 'types', 600],
+    ['pnpm --store-dir "$HOME/.pnpm-store" exec tsc --noEmit "$PWD/src/validate.ts"', 'types', 600],
+    ['pnpm --store-dir=$OPTS exec tsc --noEmit', null, null],
+    ['pnpm --store-dir .pnpm-store exec tsc --noEmit', 'types', 600],
+    ['pnpm --registry=https://registry.npmjs.org/ exec tsc --noEmit', 'types', 600],
+    ['pnpm --registry https://registry.npmjs.org/ exec tsc --noEmit', 'types', 600],
+    ['pnpm --cache .cache exec tsc --noEmit', 'types', 600],
+    ['pnpm --cache=.cache exec tsc --noEmit', 'types', 600],
+    ['pnpm --registry=https://registry.npmjs.org/ --recursive exec tsc --noEmit', null, null],
+    ['pnpm --offline=true exec tsc --noEmit', 'types', 600],
+    ['pnpm --ignore-scripts=true exec tsc --noEmit', 'types', 600],
+    ['pnpm --offline=false -r exec tsc --noEmit', null, null],
+    ['pnpm --color=always exec tsc --noEmit', 'types', 600],
+    ['pnpm --loglevel=warn exec tsc --noEmit', 'types', 600],
+    ['pnpm --loglevel warn --no-color exec tsc --noEmit', 'types', 600],
+    ['npm --cwd=. run -s typecheck', null, null],
+    ['npm exec -- tsc --noEmit', 'types', 600],
+    ['npm --prefix exec exec -- tsc --noEmit', 'types', 600],
+    ['npm -C x x -- tsc --noEmit', 'types', 600],
+    ['npm exec tsc -- --noEmit', 'types', 600],
+    ['npm x -- vue-tsc --noEmit', 'types', 600],
+    ['npm run -s typecheck', 'types', 600],
+    ['npm run -s typecheck -- "$PWD/src/validate.ts"', 'types', 600],
+    ['pnpm run typecheck -- "$PWD/src/validate.ts"', 'types', 600],
+    ['pnpm run --silent typecheck', 'types', 600],
+    ['npm run -s deploy', null, null],
+    // These print information, run in other packages or hide the result.
+    ['pnpm tsc --help', null, null],
+    ['pnpm tsc -b -d', null, 1800],
+    ['pnpm -r tsc --noEmit', null, null],
+    ['pnpm -r run -s typecheck', 'test', null],
+    ['pnpm --recursive exec tsc', null, null],
+    ['pnpm --filter app tsc --noEmit', null, null],
+    ['pnpm tsc --noEmit || true', null, 1800],
+    ['pnpm tsc --noEmit; true', 'test', 600],
+    ['npm exec -- tsc --version', null, null],
+    ['npm exec -w app -- tsc --noEmit', null, null],
+    ['npm exec -- @scope/tsc', null, 1800],
+    ['npm x -- ./tools/vue-tsc', null, 1800],
+    // Without `--`, npm keeps the compiler's options and tsc reads the path as a source file.
+    ['npm exec tsc --noEmit -p tsconfig.json', null, 1800],
     ['env CI=1 npm.cmd test', 'test', 600],
     ['env.exe CI=1 npm.cmd test', 'test', 600],
     ['timeout.exe 60 npm.cmd test', null, null],

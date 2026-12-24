@@ -2512,6 +2512,13 @@ function makeTempTsEsmGitRepo(extraFiles = {}) {
         build: 'tsc',
         typecheck: 'tsc --noEmit',
         test: 'node --experimental-strip-types --test',
+        'check:child': 'npm exec -- tsc -p packages/other --noEmit',
+        'check:both': 'npm run check:child && tsc --noEmit',
+        'check:emit': 'tsc --noEmit && tsc -p tsconfig.emit.json',
+        'check:sibling': 'tsc --noEmit && tsc -p ../sibling',
+        'check:subdir': 'tsc --noEmit && cd src && tsc --noEmit',
+        'check:lint': 'tsc --noEmit && eslint',
+        'check:outer': 'npm run check:lint',
         'fake-check': 'echo ok',
       },
     }, null, 2) + '\n',
@@ -2565,9 +2572,39 @@ function makeTempTsEsmGitRepo(extraFiles = {}) {
   };
 }
 
+// node --test --test-name-pattern='implicit npm workspace' test/pi-adapter.test.mjs
+test('an implicit npm workspace cannot verify a nested project from the package root', t => {
+  const env = makeTempTsEsmGitRepo({
+    'package.json': JSON.stringify({ workspaces: ['packages/*'] }),
+    'packages/other/package.json': JSON.stringify({ name: 'other' }),
+    'packages/other/tests/tsconfig.json': JSON.stringify({ include: ['*.ts'] }),
+    'packages/other/tests/spec.ts': 'export const value = 1;',
+    'tools/tsconfig.json': JSON.stringify({ include: ['*.ts'] }),
+  });
+  t.after(env.cleanup);
+  const cwd = env.repoDir;
+  writeFileSync(join(cwd, 'packages/other/tests/spec.ts'), 'export const value = 2;');
+  const tsContext = { startDigest: computeTsInputDigest(cwd).digest };
+  const verified = command => captureObservationsForEvent({
+    cwd, command, tool: 'bash', eventType: 'tool_result', role: 'build', tsContext, exitCode: 0,
+  }).facts.ts_typecheck_verified;
+  assert.notEqual(verified('cd packages/other/tests && npm exec -- tsc --noEmit'), true);
+  assert.equal(verified('cd packages/other/tests && npm --workspaces=false exec -- tsc --noEmit'), true);
+  assert.equal(verified('cd packages/other/tests && npm --no-workspaces exec -- tsc --noEmit'), true);
+  assert.equal(verified('cd packages/other/tests && npm --prefix .. exec -- tsc --noEmit'), true);
+  assert.notEqual(verified('cd packages/other/tests && npm exec -- tsc --no-workspaces'), true);
+  assert.equal(verified('cd packages/other && npm exec -- tsc -p tests --noEmit'), true);
+  // The root manifest cannot make itself an implicit workspace.
+  writeFileSync(join(cwd, 'packages/other/tests/spec.ts'), 'export const value = 1;');
+  writeFileSync(join(cwd, 'tools/tool.ts'), 'export const value = 2;');
+  tsContext.startDigest = computeTsInputDigest(cwd).digest;
+  assert.equal(verified('cd tools && npm exec -- tsc --noEmit'), true);
+});
+
 test('Compiler evidence requires a stable snapshot, process status and project coverage', t => {
   const env = makeTempTsEsmGitRepo({
     'solution.json': JSON.stringify({ files: [], references: [{ path: './packages/other' }] }),
+    'tsconfig.emit.json': JSON.stringify({ compilerOptions: { noCheck: true } }),
   });
   t.after(env.cleanup);
   const cwd = env.repoDir;
@@ -2579,10 +2616,69 @@ test('Compiler evidence requires a stable snapshot, process status and project c
     'npm run typecheck --all', 'npm.cmd --all run typecheck',
     'env.exe CI=1 npm.cmd run typecheck --all', 'CI=1 npm run typecheck --all=true',
     'npx --all tsc --noEmit', 'env.exe CI=1 npx.cmd --all -- tsc.cmd --noEmit',
+    'pnpm tsc --noEmit', 'npm exec -- tsc --noEmit', 'npm run -s typecheck',
+    'npm --all exec -- tsc --noEmit', 'npm --all x -- tsc --noEmit',
   ]) {
     assert.equal(check(cmd).facts.ts_typecheck_verified, true, cmd);
   }
   assert.notEqual(check('npm.cmd run typecheck -- --all').facts.ts_typecheck_verified, true);
+  assert.notEqual(check('npm exec -- tsc --all').facts.ts_typecheck_verified, true);
+  for (const command of [
+    'export NPM_CONFIG_WORKSPACE=app && npm exec -- tsc --noEmit',
+    'NPM_CONFIG_PACKAGE=./tools npm exec -- tsc --noEmit',
+    'export npm_config_package=./tools && npm x -- tsc --noEmit',
+    'export NPM_CONFIG_WORKSPACE=false && export NPM_CONFIG_USAGE=false && npm exec -- tsc --noEmit',
+    'export NPM_CONFIG_USAGE=true && npm run -s typecheck',
+    'export NPM_CONFIG_USAGE=false && NPM_CONFIG_USAGE=true && npm exec -- tsc --noEmit',
+    'NPM_CONFIG_USAGE=False npm exec -- tsc --noEmit',
+    'NPM_CONFIG_USAGE=FALSE npm run -s typecheck',
+    'npm --userconfig ./opts.npmrc exec -- tsc --noEmit',
+    'npm x --globalconfig=./opts.npmrc -- tsc --noEmit',
+    'env NPM_CONFIG_USERCONFIG=opts.npmrc npm run -s typecheck',
+  ]) assert.notEqual(check(command).facts.ts_typecheck_verified, true, command);
+  assert.equal(check('export CI=true && npm exec -- tsc --noEmit').facts.ts_typecheck_verified, true);
+  assert.equal(check('export NPM_CONFIG_WORKSPACES=false && npm run typecheck').facts.ts_typecheck_verified, true);
+  assert.equal(check('export NPM_CONFIG_USAGE=false && npx tsc --noEmit').facts.ts_typecheck_verified, true);
+  const report = join(cwd, 'src/report.ts');
+  const original = readFileSync(report, 'utf8');
+  writeFileSync(report, original + '\n');
+  assert.equal(check('CI=${CI:-1} npx tsc --noEmit').facts.ts_typecheck_verified, true);
+  assert.equal(check('DEBUG=* npx tsc --noEmit').facts.ts_typecheck_verified, true);
+  assert.equal(check('time env LOG_DIR="$PWD/logs" npx tsc --noEmit').facts.ts_typecheck_verified, true);
+  assert.equal(check('CI=1 NODE_DEBUG=* npm run -s typecheck').facts.ts_typecheck_verified, true);
+  assert.equal(check('npm run check:child').facts.ts_typecheck_verified, false);
+  assert.equal(check('npm run check:both').facts.ts_typecheck_verified, true);
+  assert.equal(check('npm run check:emit').facts.ts_typecheck_verified, true);
+  assert.equal(check('npm run check:sibling').facts.ts_typecheck_verified, true);
+  assert.equal(check('tsc -p ../sibling').facts.ts_typecheck_verified, false);
+  assert.equal(check('npm run check:subdir').facts.ts_typecheck_verified, true);
+  assert.equal(check('tsc -p tsconfig.emit.json').facts.ts_typecheck_verified, false);
+  assert.equal(check('npm run check:lint -- src/*.ts').facts.ts_typecheck_verified, true);
+  assert.equal(check('npm run check:lint -- "$PWD/src/file.ts"').facts.ts_typecheck_verified, true);
+  assert.equal(check('DEBUG=* npm run check:lint -- src/*.ts').facts.ts_typecheck_verified, true);
+  assert.equal(check('CI=${CI:-1} npm run check:lint -- "$PWD/src/file.ts"').facts.ts_typecheck_verified, true);
+  assert.notEqual(check('OPT=--usage && npm run -s check:lint "$OPT"').facts.ts_typecheck_verified, true);
+  assert.notEqual(check('OPT=--usage && npm run check:outer -- "$OPT"').facts.ts_typecheck_verified, true);
+  assert.equal(check('npm run typecheck -- src/validate*').facts.ts_typecheck_verified, false);
+  assert.equal(check('npx tsc --noEmit && npx tsc --noEmit src/*.ts').facts.ts_typecheck_verified, true);
+  assert.equal(check('npm exec -- tsc --noEmit --module NodeNext --target ES2022').facts.ts_typecheck_verified, true);
+  assert.equal(check('npx tsc --noEmit --customConditions development --moduleSuffixes .native, --ignoreDeprecations 5.0').facts.ts_typecheck_verified, true);
+  assert.notEqual(check('npm exec -- tsc --customConditions --version').facts.ts_typecheck_verified, true);
+  for (const partial of [
+    'pnpm vue-tsc --noEmit src/validate*', 'npm exec -- tsc --noEmit src/validate*',
+    'npm exec -- tsc --noEmit src/validate', 'npm exec -- tsc --resolveJsonModule tsconfig.json',
+    'PROJECT=packages/other && npm x -- tsc -p "$PROJECT"',
+    'npm exec -- tsc --allowJs --noEmit scripts/tool.js',
+  ]) {
+    assert.equal(check(partial).facts.ts_typecheck_covers_changed_projects, false, partial);
+  }
+  writeFileSync(report, original);
+  const config = join(cwd, 'packages/other/tsconfig.json');
+  const originalConfig = readFileSync(config, 'utf8');
+  writeFileSync(config, originalConfig + '\n');
+  assert.equal(check('npm exec -- tsc --noEmit --resolveJsonModule packages/other/tsconfig.json')
+    .facts.ts_typecheck_covers_changed_projects, false);
+  writeFileSync(config, originalConfig);
   writeFileSync(join(cwd, 'packages/other/src/other.ts'), 'export const changed = 1;');
   const command = 'tsc -p packages/other';
   assert.equal(check(command).facts.ts_typecheck_verified, true);
@@ -2595,6 +2691,20 @@ test('Compiler evidence requires a stable snapshot, process status and project c
   const tsContext = { startDigest: computeTsInputDigest(cwd).digest, onTsState: ({ type }) => updates.push(type) };
   check(`timeout 60 ${command}`, { isError: true, exitCode: 127, tsContext });
   assert.ok(!updates.includes('typecheck_failed'));
+  check('timeout 600 env LOG_DIR="$PWD/logs" npx tsc --noEmit', { isError: true, exitCode: 1, tsContext });
+  assert.ok(updates.includes('typecheck_failed'));
+  for (const failed of [
+    'npx tsc --noEmit src/*.ts', 'npx tsc --noEmit -p "$PWD"',
+    'pnpm --store-dir="$HOME/.pnpm-store" exec tsc --noEmit "$PWD/src/validate.ts"',
+    'pnpm --store-dir "$HOME/.pnpm-store" exec tsc --noEmit "$PWD/src/validate.ts"',
+    'npx tsc --noEmit "$PWD/src/validate.ts"', 'npx tsc -b "$PWD"',
+    'npx tsc --noEmit --incremental --tsBuildInfoFile "$TMPDIR/project.tsbuildinfo"',
+  ]) {
+    assert.equal(check(failed).facts.ts_typecheck_covers_changed_projects, false, failed);
+    updates.length = 0;
+    check(failed, { isError: true, exitCode: 1, tsContext });
+    assert.ok(updates.includes('typecheck_failed'), failed);
+  }
   for (const overrides of [{ tsContext: {} }, { exitCode: null }, { tsContext: { startDigest: 'old' } }]) {
     const obs = check(command, overrides);
     assert.notEqual(obs.facts.ts_typecheck_verified, true);

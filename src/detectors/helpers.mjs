@@ -3,7 +3,7 @@
 
 import { posix } from 'node:path';
 import { globMatch } from '../contracts/patterns.mjs';
-import { isCurrentDirectoryTool, npxCommandIndex, parseShellCommand } from '../shell-command.mjs';
+import { isCurrentDirectoryTool, npxCommandIndex, parseNpmArgs, parseShellCommand, pnpmLocalOptionWidth } from '../shell-command.mjs';
 
 export const LOOKUP_TOOLS = new Set(['read', 'grep', 'find', 'ls']);
 export const EDIT_TOOLS = new Set(['edit', 'write']);
@@ -30,7 +30,13 @@ export const RE_TS_NON_CHECK_FLAG = new RegExp('^' + TS_SKIP_CHECK.source + '(?:
 export const RE_TS_BUILD_FLAG = /^--?b(?:uild)?$/i;
 // A path or scoped package consumed by an option is neither a project operand
 // nor a response file. Include the value-taking build and watch options.
-const TS_VALUE_FLAG = /--?(?:p|project|types|typeRoots|jsxImportSource|baseUrl|outDir|outFile|rootDir|declarationDir|tsBuildInfoFile|generateTrace|generateCpuProfile|locale|watchFile|watchDirectory|fallbackPolling|excludeDirectories|excludeFiles)/i;
+const TS_VALUE_FLAG = new RegExp('--?(?:' + [
+  'p|project|types|typeRoots|baseUrl|outDir|outFile|rootDir|declarationDir|tsBuildInfoFile',
+  'm|module|moduleResolution|moduleDetection|moduleSuffixes|customConditions|importsNotUsedAsValues',
+  't|target|lib|jsx|jsxFactory|jsxFragmentFactory|jsxImportSource|reactNamespace|maxNodeModuleJsDepth',
+  'newLine|sourceRoot|mapRoot|out|charset|ignoreDeprecations|generateTrace|generateCpuProfile|locale',
+  'watchFile|watchDirectory|fallbackPolling|excludeDirectories|excludeFiles',
+].join('|') + ')', 'i');
 export const RE_TS_VALUE_FLAG = new RegExp('^' + TS_VALUE_FLAG.source + '$', 'i');
 export const RE_NON_CHECK_TS_CMD = new RegExp([
   String.raw`(?:^|\s)${TS_SKIP_CHECK.source}(?=[\s=;&|]|$)`,
@@ -56,7 +62,7 @@ export function isNonCheckTsCommand(command) {
   if (tool === 'npx') {
     end = npxCommandIndex(invocation);
     if (end >= invocation.length) return true;
-  } else if (tool === 'npm' && invocation.some(arg => /^(?:run|run-script|test|t)$/.test(arg))) {
+  } else if (tool === 'npm' && invocation.some(arg => /^(?:run|run-script|test|t|exec|x)$/.test(arg))) {
     const separator = invocation.indexOf('--');
     end = separator < 0 ? invocation.length : separator;
   } else {
@@ -67,7 +73,32 @@ export function isNonCheckTsCommand(command) {
 }
 
 export const RE_TS_COMPILER_CMD =
-  /(?:^|[;&|]\s*)(?:npx\s+|pnpm\s+(?:exec\s+)?|yarn\s+|bunx\s+|(?:\S*\/)?)?(?:tsc|vue-tsc)\b/;
+  /(?:^|[;&|]\s*)(?:npx\s+|pnpm\s+(?:exec\s+)?|yarn\s+|bunx\s+|(?:\S*\/)?)?(?:tsc|vue-tsc)(?=[\s;&|<>]|$)/;
+
+// For historical runs without a target, identify the binary after package
+// manager options. Only the adapter can establish project coverage.
+export function isCompilerCommand(command) {
+  if (RE_TS_COMPILER_CMD.test(command)) return true;
+  if (!/\bp?npm\b/.test(command)) return false;
+  return parseShellCommand(command)?.segments.some(({ tokens, wordExpansionTail = 0 }) => {
+    let i = tokens.findIndex(arg => !/^[A-Za-z_]\w*=/.test(arg));
+    if (i < 0) return false;
+    const tool = posix.basename(tokens[i++]);
+    if (tool === 'npm') {
+      const [sub, bin] = parseNpmArgs(tokens.slice(i), { includeSubcommand: true })?.forwarded ?? [];
+      return (sub === 'exec' || sub === 'x') && /^(?:vue-)?tsc$/.test(bin);
+    }
+    if (tool !== 'pnpm') return false;
+    while (tokens[i]?.startsWith('-')) {
+      const literalWords = tokens.length - wordExpansionTail - i;
+      const width = tokens[i] === '-C' ? 2 : pnpmLocalOptionWidth(tokens[i], tokens[i + 1], literalWords);
+      if (!width) return false;
+      i += width;
+    }
+    if (tokens[i] === 'exec') i += 1;
+    return /^(?:vue-)?tsc$/.test(tokens[i]);
+  }) ?? false;
+}
 
 export const RE_MIX_NO_RESULT =
   /(?:^|\s)(?:--help|-h|--version|-v|--list|--return-errors|--dry-run|--profile-require)(?=[=\s]|$)|(?:^|\s)--exit-status(?:=|\s+)0+(?:\s|$)|\bmix\s+help\b/;

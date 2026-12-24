@@ -22,7 +22,8 @@ import {
 } from '../../detectors/helpers.mjs';
 import { commandAndArgs, splitCommands, tokenizeShell } from '../../habit-guards.mjs';
 import {
-  filtersKeepEnd, hasExUnitFailures, normalizeToolNames, npmOptionWidth, npxCommandIndex, parseShellCommand, readTestSummary,
+  filtersKeepEnd, hasExUnitFailures, normalizeToolNames, npmOptionWidth, npmPrefixOption,
+  npxCommandIndex, parseNpmArgs, parseShellCommand, pnpmLocalOptionWidth, readTestSummary,
   testCaseName, unwrapCommand, withoutToolExtension,
   exposeCommandSubstitutions, timingCommands,
 } from '../../shell-command.mjs';
@@ -114,6 +115,10 @@ function npmTimingCommand(name) {
 const KNOWN_VERIFY_SCRIPTS = new Set([
   'test', 't', 'typecheck', 'check', 'lint', 'db:test-rollback', 'migrate',
 ]);
+
+function isVerificationScriptName(name) {
+  return KNOWN_VERIFY_SCRIPTS.has(name) || /^(?:test|check|lint|typecheck)[:_-]/.test(name);
+}
 
 const DIRECT_TEST_RUNNERS = new Set([
   'vitest', 'jest', 'mocha', 'ava', 'pytest', 'rspec', 'phpunit', 'rollback', 'migrate',
@@ -761,8 +766,14 @@ function readNearestPackageJson(root, startDirAbs, timing, installManager = null
           if (!installManager) return nearest;
           // An install from a workspace can also run the root package's hooks.
           if (parsed.workspaces) {
-            timing.exempt = true;
-            return nearest;
+            if (timing.workspaceManifests) {
+              // A package can itself declare workspaces and still belong to
+              // another workspace that provides the requested executable.
+              if (parsed !== nearest.parsed) timing.workspaceManifests.push(parsed);
+            } else {
+              timing.exempt = true;
+              return nearest;
+            }
           }
         } else if (timing) {
           timing.exempt = true;
@@ -1043,6 +1054,7 @@ function hashInputFiles(root, candidateFiles, stack) {
 
 function parseTscInvocation(args, segCwd, rawText) {
   let buildMode = false;
+  let variableOption = false;
   const projectArgs = [];
   const explicitFiles = [];
   for (let i = 0; i < args.length; i += 1) {
@@ -1058,8 +1070,11 @@ function parseTscInvocation(args, segCwd, rawText) {
     }
     if (RE_TS_VALUE_FLAG.test(tok)) {
       // A list ends before a following option, even when it has no entries.
-      const list = /^--?(?:types|typeRoots|excludeDirectories|excludeFiles)$/i.test(tok);
-      if (!list || !args[i + 1]?.trimStart().startsWith('-')) i += 1;
+      const list = /^--?(?:types|typeRoots|lib|moduleSuffixes|customConditions|excludeDirectories|excludeFiles)$/i.test(tok);
+      if (!list || !args[i + 1]?.trimStart().startsWith('-')) {
+        i += 1;
+        if (args[i]?.includes('$')) variableOption = true;
+      }
       continue;
     }
     // Unconsumed @arguments are response files. Their options are unknown.
@@ -1070,19 +1085,21 @@ function parseTscInvocation(args, segCwd, rawText) {
       buildMode = true;
       continue;
     }
-    // Build targets can follow options, including arguments forwarded by a package script.
+    // Boolean options can take an explicit value before any positional inputs.
+    // TypeScript can resolve a positional input even without an extension.
     if (tok.startsWith('-')) {
-      if (buildMode && /^(?:true|false|null)$/.test(args[i + 1])) i += 1;
+      if (/^(?:true|false|null)$/.test(args[i + 1])) i += 1;
       continue;
     }
     if (buildMode) projectArgs.push(tok);
-    else if (RE_TS_SOURCE_FILE.test(tok)) explicitFiles.push(tok);
+    else explicitFiles.push(tok);
   }
   return {
     kind: 'ts_typecheck',
     segCwd,
     projectArgs,
     buildMode,
+    variableOption,
     explicitFiles,
     raw: rawText,
   };
@@ -1100,25 +1117,19 @@ function isWindowsShell(words, index) {
   return name === 'pwsh' || name === 'powershell' || (name === 'cmd' && Boolean(words[index + 1]?.startsWith('/')));
 }
 
-// Before --, npm consumes its own options. If the arity is unclear, a later
-// path cannot safely be assigned to the compiler.
-function npmScriptArgs(args) {
-  const forwarded = [];
-  for (let i = 0; i < args.length; i++) {
-    const arg = args[i];
-    if (arg === '--') return forwarded.concat(args.slice(i + 1));
-    if (!arg.startsWith('-')) {
-      forwarded.push(arg);
-      continue;
-    }
-    const width = npmOptionWidth(arg, args[i + 1]);
-    if (!width) return null;
-    i += width - 1;
-  }
-  return forwarded;
+// npm ends option parsing at two or more dashes, even after a missing value.
+const RE_NPM_SEPARATOR = /^-{2,}$/;
+
+// npm exec tries the package's own executables before node_modules/.bin.
+function declaresBin(pkg, name) {
+  if (!pkg?.bin) return false;
+  const names = typeof pkg.bin === 'string' ? [pkg.name] :
+    Array.isArray(pkg.bin) ? pkg.bin : Object.keys(pkg.bin);
+  return names.some(key => typeof key === 'string' &&
+    posix.basename(posix.normalize(key.replace(/[\\:]/g, '/'))) === name);
 }
 
-function classifyDirectCommandTokens(tokens, segCwd, repoRoot, rawText, depth = 0, timing) {
+function classifyDirectCommandTokens(tokens, segCwd, repoRoot, rawText, depth = 0, timing, syntax) {
   let idx = 0;
   while (idx < tokens.length && RE_ENV_ASSIGN.test(tokens[idx])) idx += 1;
   // The singular setting names a workspace, even if its name is "false".
@@ -1139,6 +1150,9 @@ function classifyDirectCommandTokens(tokens, segCwd, repoRoot, rawText, depth = 
   const invocation = tokens.slice(idx);
   if (!invocation.length) return { kind: 'other', raw: rawText };
   let rest = invocation;
+  let omittedScriptArgs = 0;
+  let firstExpansion = syntax?.expansionTail ? invocation.length - syntax.expansionTail : Infinity;
+  let firstWordExpansion = syntax?.wordExpansionTail ? invocation.length - syntax.wordExpansionTail : Infinity;
 
   const head = rest[0];
   const headBase = basename(head).toLowerCase();
@@ -1152,14 +1166,22 @@ function classifyDirectCommandTokens(tokens, segCwd, repoRoot, rawText, depth = 
     // Strip optional flags before deciding whether the separator precedes
     // a script name or introduces arguments for an already selected script.
     const separator = rest.indexOf('--');
-    const args = (separator < 0 ? rest : rest.slice(0, separator))
-      .filter(arg => !['--if-present', '--silent', '-s'].includes(arg));
+    const keep = arg => !['--if-present', '--silent', '-s'].includes(arg);
+    const args = (separator < 0 ? rest : rest.slice(0, separator)).filter(keep);
+    // Keep the expansion index aligned when timing strips flags and the
+    // separator. Forwarded words cannot change an earlier directory.
+    const adjustedIndex = index => index > 0 && Number.isFinite(index)
+      ? invocation.slice(0, index).filter((arg, i) => separator >= 0 && i >= separator ? i > separator : keep(arg)).length
+      : index;
+    firstExpansion = adjustedIndex(firstExpansion);
+    firstWordExpansion = adjustedIndex(firstWordExpansion);
     rest = args;
     if (separator >= 0) {
       const run = args.findIndex(arg => ['run', 'run-script', 'rum', 'urn'].includes(arg));
       const namedScript = run >= 0 ? run + 1 < args.length :
         args.some(arg => ['test', 't', 'tst', 'start', 'stop', 'restart'].includes(arg));
-      if (!namedScript) rest = args.concat(tokens.slice(idx + separator + 1));
+      if (namedScript) omittedScriptArgs = invocation.length - separator - 1;
+      else rest = args.concat(tokens.slice(idx + separator + 1));
     }
   }
   // Keep wrapper inspection separate from exit-code evidence. A timeout
@@ -1241,10 +1263,14 @@ function classifyDirectCommandTokens(tokens, segCwd, repoRoot, rawText, depth = 
     // replace the command entirely, including when selected by env.exe.
     // npm accepts unique abbreviations of usage starting at -usa.
     const uncertainNpm = (headBase === 'npm' || headBase === 'npx') && (
-      tokens.slice(0, idx).some(arg => /^npm_config_(?:usage=(?!false$)|script[-_]shell=).+/i.test(arg)) ||
+      tokens.slice(0, idx).some(arg => /^npm_config_script[-_]shell=.+/i.test(arg) ||
+        (/^npm_config_usage=.+/i.test(arg) && arg.slice(arg.indexOf('=') + 1) !== 'false')) ||
       rest.slice(1, npmArgs).some(arg => /^-+(?:usa(?:ge?)?|versions|[vhH?]|help|script-shell|shell)(?:=|$)/.test(arg))
     );
-    if (uncertainNpm || rest.some(arg => /^(?:--if-present|--dry-run|--help|-h|--version)(?:=|$)/.test(arg))) {
+    // npm splits attached values before parsing options. A value such as
+    // --usage or -- can change whether the compiler runs or which flags it gets.
+    const attachedOption = headBase === 'npm' && rest.slice(1, npmArgs).some(arg => /^-[^=]+=-/.test(arg));
+    if (uncertainNpm || attachedOption || rest.some(arg => /^(?:--if-present|--dry-run|--help|-h|--version)(?:=|$)/.test(arg))) {
       if (timing) timing.exempt = true;
       return { kind: 'other', raw: rawText };
     }
@@ -1266,10 +1292,12 @@ function classifyDirectCommandTokens(tokens, segCwd, repoRoot, rawText, depth = 
 
   // The directory stack is private to the shell. Subsequent package paths
   // cannot be resolved from the checkout alone.
-  if (timing && (headBase === 'pushd' || headBase === 'popd')) return { kind: 'escaped', raw: rawText };
+  if (headBase === 'pushd' || headBase === 'popd') return { kind: 'escaped', raw: rawText };
   if (head === 'cd') {
-    if (timing && rest[1] && RE_DYNAMIC_TARGET.test(rest[1])) return { kind: 'escaped', raw: rawText };
-    if (rest.length !== 2 || /^[-~$]/.test(rest[1])) return { kind: 'escaped', raw: rawText };
+    if (rest.length !== 2 || rest[1].startsWith('-') ||
+        (timing && !syntax && RE_DYNAMIC_TARGET.test(rest[1]))) {
+      return { kind: 'escaped', raw: rawText };
+    }
     return { kind: 'cd', targetDir: rest[1] ?? null, raw: rawText };
   }
   if (head === 'set') {
@@ -1309,22 +1337,45 @@ function classifyDirectCommandTokens(tokens, segCwd, repoRoot, rawText, depth = 
   if (headBase === 'npm' || headBase === 'pnpm' || headBase === 'yarn' || headBase === 'bun') {
     let subIdx = 1;
     let effectiveSegCwd = segCwd;
+    let trustLocalScript = true;
     // Skip flags like `--silent`, `--prefix`, `-s`; validate directory overrides stay inside checkout.
     while (subIdx < rest.length && rest[subIdx].startsWith('-')) {
       const flag = rest[subIdx];
+      // pnpm flags can select other packages. Keep the exit status of a known
+      // suite even when the local manifest cannot identify the compiler.
+      if (headBase === 'pnpm' && flag !== '-C') {
+        const literalWords = syntax ? firstWordExpansion - subIdx : 0;
+        const width = pnpmLocalOptionWidth(flag, rest[subIdx + 1], literalWords);
+        if (!width) {
+          trustLocalScript = false;
+          if (timing) timing.exempt = true;
+        }
+        subIdx += width || (['--dir', '-F', '--filter-prod', '--workspace-concurrency'].includes(flag) ? 2 : 1);
+        continue;
+      }
       let dirArg = null;
-      if (flag === '--prefix' || flag === '-C' || flag === '--cwd') {
+      const prefix = headBase === 'npm' && npmPrefixOption(flag, rest[subIdx + 1]);
+      if (prefix) {
+        if (!prefix.directory) {
+          if (timing) timing.exempt = true;
+          return { kind: 'other', raw: rawText };
+        }
+        dirArg = prefix.directory;
+        subIdx += prefix.width;
+      } else if (flag === '--prefix' || flag === '-C' || (headBase !== 'npm' && flag === '--cwd')) {
         dirArg = rest[subIdx + 1] ?? null;
         subIdx += 2;
       } else if (flag.startsWith('--prefix=')) {
         dirArg = flag.slice('--prefix='.length);
         subIdx += 1;
-      } else if (flag.startsWith('--cwd=')) {
+      } else if (headBase !== 'npm' && flag.startsWith('--cwd=')) {
         dirArg = flag.slice('--cwd='.length);
         subIdx += 1;
-      } else if (headBase === 'npm' && flag !== '--') {
+      } else if (headBase === 'npm') {
+        // An early -- also ends npm parsing for options after the subcommand.
+        // Do not infer a script or project from that unsupported argument order.
         const width = npmOptionWidth(flag, rest[subIdx + 1]);
-        if (!width) {
+        if (!width || (width === 2 && RE_NPM_SEPARATOR.test(rest[subIdx + 1]))) {
           if (timing) timing.exempt = true;
           return { kind: 'other', raw: rawText };
         }
@@ -1338,9 +1389,16 @@ function classifyDirectCommandTokens(tokens, segCwd, repoRoot, rawText, depth = 
             !(headBase === 'bun' && /^(?:-e|--eval|-p|--print|-)$/.test(flag))) timing.exempt = true;
         subIdx += 1;
       }
-      if (timing && dirArg && RE_DYNAMIC_TARGET.test(dirArg)) timing.exempt = true;
+      // npm can interpolate ${VAR} and expand ~/ even after shell quoting.
+      // Other special characters can name a literal directory.
+      if (dirArg !== null && (!dirArg || /\$\{|^~(?:[\\/]|$)/.test(dirArg) ||
+          (RE_DYNAMIC_TARGET.test(dirArg) && (!syntax || firstExpansion < subIdx)))) {
+        if (timing) timing.exempt = true;
+        return { kind: 'escaped', raw: rawText };
+      }
       if (dirArg && repoRoot && effectiveSegCwd) {
-        const nextDir = resolveInsideCheckout(repoRoot, resolve(effectiveSegCwd, dirArg));
+        // npm's last --prefix is relative to the original working directory.
+        const nextDir = resolveInsideCheckout(repoRoot, resolve(headBase === 'npm' ? segCwd : effectiveSegCwd, dirArg));
         if (!nextDir.ok) return { kind: 'escaped', raw: rawText };
         effectiveSegCwd = nextDir.absPath;
       }
@@ -1349,20 +1407,49 @@ function classifyDirectCommandTokens(tokens, segCwd, repoRoot, rawText, depth = 
     if (timing && headBase === 'npm' && sub) sub = npmTimingCommand(sub);
     if (!sub) return { kind: 'other', raw: rawText };
 
-    // `pnpm exec tsc ...` / `yarn exec tsc ...` / `yarn tsc ...`
-    if ((headBase === 'pnpm' || headBase === 'yarn') && sub === 'exec' && rest[subIdx + 1]) {
-      const bin = basename(rest[subIdx + 1]).toLowerCase();
+    // `npm exec -- tsc ...` / `pnpm exec tsc ...` / `yarn exec tsc ...`
+    if (trustLocalScript && headBase !== 'bun' && (sub === 'exec' || (headBase === 'npm' && sub === 'x'))) {
+      let execArgs = rest.slice(subIdx + 1);
+      let execCwd = effectiveSegCwd;
+      let skipImplicitWorkspace = false;
+      if (headBase === 'npm') {
+        // Parse the original argv, including the subcommand. A prefix directory
+        // may itself be named exec, and timing normalization removes `--`.
+        const parsed = parseNpmArgs(invocation.slice(1), { includeSubcommand: true });
+        execArgs = parsed?.forwarded[0] === sub ? parsed.forwarded.slice(1) : [];
+        skipImplicitWorkspace = parsed?.skipImplicitWorkspace;
+        execCwd = segCwd;
+      }
+      // npm can replace a package spec such as @scope/tsc with its manifest's binary.
+      const bin = headBase === 'npm' ? execArgs[0] : basename(execArgs[0] ?? '').toLowerCase();
       if (TS_COMPILER_BINS.has(bin)) {
-        return parseTscInvocation(rest.slice(subIdx + 2), effectiveSegCwd, rawText);
+        if (headBase === 'npm' && repoRoot && segCwd) {
+          // npm exec normally uses the caller's directory, but an implicit workspace
+          // can move it to the package root. A nested tsconfig would then be wrong.
+          for (const dir of new Set([segCwd, effectiveSegCwd])) {
+            const scan = { workspaceManifests: [] };
+            const pkg = readNearestPackageJson(repoRoot, dir, scan, 'npm');
+            if (scan.exempt || (!skipImplicitWorkspace && scan.workspaceManifests.length &&
+                (!pkg?.parsed || dirname(pkg.absPath) !== dir))) {
+              return { kind: 'other', raw: rawText };
+            }
+            if (dir === effectiveSegCwd &&
+                (declaresBin(pkg?.parsed, bin) || scan.workspaceManifests.some(manifest => declaresBin(manifest, bin)))) {
+              return { kind: 'other', raw: rawText };
+            }
+          }
+        }
+        return parseTscInvocation(execArgs.slice(1), execCwd, rawText);
       }
       if (NON_CHECK_TS_BINS.has(bin)) return { kind: 'non_check_ts', raw: rawText };
     }
-    // Yarn runs a same-named script before falling back to the compiler binary.
-    const yarnCompiler = headBase === 'yarn' && TS_COMPILER_BINS.has(sub.toLowerCase());
+    // Yarn and pnpm run a same-named script before falling back to the compiler binary.
+    const compilerShortcut = (headBase === 'yarn' || headBase === 'pnpm') && TS_COMPILER_BINS.has(sub.toLowerCase());
 
     let scriptName = null;
     let extraArgs = [];
     if (sub === 'run' || sub === 'run-script') {
+      while (/^(?:-s|--silent)$/.test(rest[subIdx + 1])) subIdx += 1;
       scriptName = rest[subIdx + 1] ?? null;
       extraArgs = rest.slice(subIdx + 2);
     } else if (sub === 'test' || sub === 't') {
@@ -1373,6 +1460,13 @@ function classifyDirectCommandTokens(tokens, segCwd, repoRoot, rawText, depth = 
         !PKG_MANAGER_BUILTINS.has(sub)) {
       scriptName = sub;
       extraArgs = rest.slice(subIdx + 1);
+    }
+
+    // A single package's summary cannot describe the entire suite.
+    if (!trustLocalScript) {
+      return isVerificationScriptName(scriptName)
+        ? { kind: 'test_run', raw: rawText, scriptName, summaryIsFinal: false }
+        : { kind: 'other', raw: rawText };
     }
 
     // npm supplies these scripts itself. Their hooks can still run when the
@@ -1401,9 +1495,9 @@ function classifyDirectCommandTokens(tokens, segCwd, repoRoot, rawText, depth = 
     // A flag or shell expansion in the script position makes the target ambiguous.
     if (timing && scriptName && (scriptName.startsWith('-') || RE_DYNAMIC_TARGET.test(scriptName))) timing.exempt = true;
     if (hooks && (!repoRoot || !effectiveSegCwd)) timing.exempt = true;
-    const cleanExtra = headBase === 'npm' ? npmScriptArgs(extraArgs) : extraArgs.filter(a => a !== '--');
+    const cleanExtra = headBase === 'npm' ? parseNpmArgs(extraArgs)?.forwarded : extraArgs.filter(a => a !== '--');
 
-    if (cleanExtra === null) {
+    if (!cleanExtra) {
       if (timing) timing.exempt = true;
       return { kind: 'other', raw: rawText };
     }
@@ -1425,7 +1519,7 @@ function classifyDirectCommandTokens(tokens, segCwd, repoRoot, rawText, depth = 
         }
         return { kind: 'other', raw: rawText };
       }
-      if (yarnCompiler && pkg?.parsed && !Object.hasOwn(pkg.parsed.scripts ?? {}, scriptName)) {
+      if (compilerShortcut && pkg?.parsed && !Object.hasOwn(pkg.parsed.scripts ?? {}, scriptName)) {
         return parseTscInvocation(extraArgs, effectiveSegCwd, rawText);
       }
       const scriptBody = pkg?.parsed?.scripts?.[scriptName];
@@ -1439,7 +1533,16 @@ function classifyDirectCommandTokens(tokens, segCwd, repoRoot, rawText, depth = 
             if (typeof hook === 'string' && hook.trim()) analyzeVerificationCommand(hook, nested);
           }
         }
-        const subAnalysis = analyzeVerificationCommand(scriptBody, { ...nested, forwardedArgs: cleanExtra });
+        // Package arguments apply only to the last command of a script.
+        // Keep any uncertainty in the launcher itself on the whole invocation.
+        // At every npm launcher, options before -- can stop the script running.
+        const separator = extraArgs.indexOf('--');
+        const forwardedCount = headBase !== 'npm' ? cleanExtra.length :
+          separator < 0 ? 0 : extraArgs.length - separator - 1;
+        const forwardExpansion = syntax?.expansionTail > 0 && syntax.expansionTail <= forwardedCount;
+        const subAnalysis = analyzeVerificationCommand(scriptBody, {
+          ...nested, forwardedArgs: cleanExtra, forwardedSyntax: forwardExpansion ? syntax : null,
+        });
         // npm reports nothing when a command after the tests fails, so the runner's
         // totals describe the script only when the runner is the last thing it runs.
         const fallbackSegments = subAnalysis ? null : parseShellCommand(scriptBody)?.segments;
@@ -1454,13 +1557,18 @@ function classifyDirectCommandTokens(tokens, segCwd, repoRoot, rawText, depth = 
             projectArgs: firstTc.projectArgs,
             buildMode: firstTc.buildMode,
             explicitFiles: firstTc.explicitFiles,
+            variableOption: firstTc.variableOption,
+            scriptChecks: subAnalysis.tsTypecheckSegments,
+            // Timing omits arguments after a named script's separator.
+            // Expansions in those arguments do not change the launcher.
+            forwardExpansion: forwardExpansion || syntax?.expansionTail <= omittedScriptArgs,
             raw: rawText,
             scriptName,
             summaryIsFinal,
           };
         }
         // Script exists in package.json but does NOT invoke a clean TS compiler check.
-        if (KNOWN_VERIFY_SCRIPTS.has(scriptName) || /^(?:test|check|lint|typecheck)[:_-]/.test(scriptName)) {
+        if (isVerificationScriptName(scriptName)) {
           return { kind: 'test_run', raw: rawText, scriptName, summaryIsFinal, scriptMasked };
         }
         return { kind: 'other', raw: rawText };
@@ -1468,7 +1576,7 @@ function classifyDirectCommandTokens(tokens, segCwd, repoRoot, rawText, depth = 
     }
 
     // An unresolved shortcut can warrant a timer, but cannot prove a compiler ran.
-    if (timing && yarnCompiler) return parseTscInvocation(extraArgs, effectiveSegCwd, rawText);
+    if (timing && compilerShortcut) return parseTscInvocation(extraArgs, effectiveSegCwd, rawText);
 
     // Without package.json proof, NEVER classify a package script as verified `ts_typecheck`,
     // only as a generic `test_run` if it is a known verification script name.
@@ -1535,17 +1643,57 @@ export function analyzeVerificationCommand(command, options = {}) {
   let tsTypecheckSegments = [];
   let testRunSegments = [];
   let hasNonCheckTs = false;
+  let exportedNpmConfig = false;
 
   for (const seg of chain.segments) {
+    if (options.forwardedSyntax && seg === chain.segments.at(-1) && !seg.filters.length) {
+      seg.expands ||= options.forwardedSyntax.expands;
+      seg.dynamicPath ||= options.forwardedSyntax.dynamicPath;
+      seg.expansionTail ||= options.forwardedSyntax.expansionTail;
+      seg.wordExpansionTail ||= options.forwardedSyntax.wordExpansionTail;
+    }
     const info = {
-      ...classifyDirectCommandTokens(seg.tokens, segCwd, repoRoot, seg.raw, depth, timing),
+      ...classifyDirectCommandTokens(seg.tokens, segCwd, repoRoot, seg.raw, depth, timing, seg),
       seg,
     };
+    // A previous export can change npm's workspace or binary, or print usage.
+    // Alternate config files can do the same. Do not read them or use a
+    // successful exit as proof, but retain the timer and failure history.
+    const toolIndex = seg.tokens.findIndex(token => !RE_ENV_ASSIGN.test(token));
+    const tool = basename(seg.tokens[toolIndex] ?? '').toLowerCase();
+    // A standalone assignment keeps an existing variable's export attribute.
+    if (toolIndex < 0 || ['export', 'declare', 'typeset', 'readonly'].includes(tool)) {
+      exportedNpmConfig ||= seg.tokens.slice(toolIndex + 1).some(arg => {
+        const setting = /^npm_config_(workspaces?|package|usage|script[-_]shell|userconfig|globalconfig)(?:=(.*))?$/i.exec(arg);
+        if (!setting) return false;
+        // Singular workspace names a package even when its name is "false".
+        return setting[2] !== 'false' || !/^(?:workspaces|usage)$/i.test(setting[1]);
+      });
+    }
+    if (info.kind === 'ts_typecheck' && (tool === 'npm' || tool === 'npx')) {
+      const argv = seg.tokens.slice(toolIndex);
+      const end = tool === 'npx' ? npxCommandIndex(argv) : argv.indexOf('--');
+      if (exportedNpmConfig ||
+          seg.tokens.slice(0, toolIndex).some(arg => /^npm_config_(?:package|userconfig|globalconfig)=/i.test(arg)) ||
+          argv.slice(1, end < 0 ? undefined : end).some(arg => /^--(?:userconfig|globalconfig)(?:=|$)/.test(arg))) {
+        info.unresolvedFiles = true;
+      }
+    }
+    // Shell expansion can change the directory, introduce --version, or
+    // turn an apparent project check into a check of individual files.
+    if ((seg.expands || seg.dynamicPath) && info.kind === 'cd') info.kind = 'escaped';
+    if (info.kind === 'ts_typecheck' && !info.forwardExpansion) {
+      // Preserve the compiler's timer and failure history for positional
+      // source and build paths. An arbitrary variable can instead be a flag.
+      const pathOperand = info.variableOption || info.projectArgs.some(arg => arg.includes('$')) ||
+        info.explicitFiles.some(arg => arg.includes('$') && (arg.includes('/') || RE_TS_SOURCE_FILE.test(arg)));
+      if (seg.expands && !pathOperand) info.kind = 'non_check_ts';
+      else if (seg.expands || seg.dynamicPath) info.unresolvedFiles = true;
+    }
     if (timing) {
       // Test arguments can name files or selectors such as `pytest -k rollback`.
       // For other segments include subcommands such as `prisma migrate deploy`.
-      const executable = seg.tokens.find((token) => !RE_ENV_ASSIGN.test(token));
-      const subject = info.scriptName ?? (info.kind === 'test_run' ? basename(executable) : seg.raw);
+      const subject = info.scriptName ?? (info.kind === 'test_run' ? basename(seg.tokens[toolIndex]) : seg.raw);
       timing.exempt ||= RE_MIGRATION.test(subject) ||
         seg.filters.some((filter) => filter?.some((token) => RE_MIGRATION.test(token))) ||
         seg.timeLimited;
@@ -1847,39 +1995,51 @@ function tsconfigCoversFile(tcInfo, fileRel) {
   return true;
 }
 
+// A package script has one exit status and summary, but its compiler
+// invocations can each cover a different project.
+function* compilerInvocations(segments) {
+  for (const seg of segments) {
+    if (seg.unresolvedFiles) continue;
+    if (seg.scriptChecks) yield* compilerInvocations(seg.scriptChecks);
+    else yield seg;
+  }
+}
+
 function evaluateTsTypecheckCoverage(root, typecheckSegments, changedFiles) {
   const checkedConfigs = [];
   const explicitFileSet = new Set();
 
-  for (const seg of typecheckSegments) {
+  invocation: for (const seg of compilerInvocations(typecheckSegments)) {
     const baseDir = seg.segCwd ?? root;
     if (seg.explicitFiles.length > 0 && seg.projectArgs.length === 0 && !seg.buildMode) {
       for (const f of seg.explicitFiles) {
         const res = resolveInsideCheckout(root, resolve(baseDir, f));
-        if (res.ok) explicitFileSet.add(res.relPath);
+        // Reading a config as JSON data does not check the project it describes.
+        if (res.ok && RE_TS_SOURCE_FILE.test(res.relPath)) explicitFileSet.add(res.relPath);
       }
       continue;
     }
 
+    // A complete invocation can establish coverage independently of a
+    // later emit-only or unresolved one. Keep each build's references together.
+    const projects = [];
     const targets = seg.projectArgs.length > 0 ? seg.projectArgs : ['.'];
     for (const target of targets) {
       const absTarget = resolve(baseDir, target);
       const inside = resolveInsideCheckout(root, absTarget);
-      if (!inside.ok) return { covers: false, targetLabel: null };
+      if (!inside.ok) continue invocation;
       const stat = lstatSync(inside.absPath, { throwIfNoEntry: false });
       const tsconfigAbs = stat?.isDirectory() ? join(inside.absPath, 'tsconfig.json') : inside.absPath;
       const info = loadTsconfigChain(root, tsconfigAbs);
-      if (!info) return { covers: false, targetLabel: null };
-      if (seg.buildMode) {
-        if (!collectReferencedTsconfigs(root, info, checkedConfigs)) return { covers: false, targetLabel: null };
-      } else {
-        checkedConfigs.push(info);
+      if (!info || (seg.buildMode && !collectReferencedTsconfigs(root, info, projects))) {
+        continue invocation;
       }
+      if (!seg.buildMode) projects.push(info);
     }
+    if (!projects.some(tc => tc.compilerOptions.noCheck === true)) checkedConfigs.push(...projects);
   }
 
-  if (checkedConfigs.some(tc => tc.compilerOptions.noCheck === true) ||
-      (checkedConfigs.length === 0 && explicitFileSet.size === 0)) {
+  if (checkedConfigs.length === 0 && explicitFileSet.size === 0) {
     return { covers: false, targetLabel: null };
   }
 
