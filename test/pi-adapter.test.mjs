@@ -2605,14 +2605,22 @@ test('Compiler evidence requires a stable snapshot, process status and project c
   }
   assert.notEqual(check('npm.cmd run typecheck -- --all').facts.ts_typecheck_verified, true);
   assert.notEqual(check('npm exec -- tsc --all').facts.ts_typecheck_verified, true);
-  writeFileSync(join(cwd, 'packages/other/src/other.ts'), 'export const changed = 1;');
-  const command = 'tsc -p packages/other';
+  const report = join(cwd, 'src/report.ts');
+  const original = readFileSync(report, 'utf8');
+  writeFileSync(report, original + '\n');
+  assert.equal(check('CI=${CI:-1} npx tsc --noEmit').facts.ts_typecheck_verified, true);
+  assert.equal(check('npm exec -- tsc --noEmit --module NodeNext --target ES2022').facts.ts_typecheck_verified, true);
   for (const partial of [
-    'pnpm vue-tsc --noEmit src/*', 'npm exec -- tsc --noEmit src/*',
+    'pnpm vue-tsc --noEmit src/validate*', 'npm exec -- tsc --noEmit src/validate*',
+    'npm exec -- tsc --noEmit src/validate', 'npm exec -- tsc --resolveJsonModule tsconfig.json',
+    'PROJECT=packages/other && npm x -- tsc -p "$PROJECT"',
     'npm exec -- tsc --allowJs --noEmit scripts/tool.js',
   ]) {
     assert.equal(check(partial).facts.ts_typecheck_covers_changed_projects, false, partial);
   }
+  writeFileSync(report, original);
+  writeFileSync(join(cwd, 'packages/other/src/other.ts'), 'export const changed = 1;');
+  const command = 'tsc -p packages/other';
   assert.equal(check(command).facts.ts_typecheck_verified, true);
   assert.equal(check(`timeout 60 ${command} 2>&1`).facts.ts_typecheck_verified, true);
   for (const masked of [`${command} | tail`, `${command}; echo done`, 'cd packages/other; tsc']) {
@@ -2623,8 +2631,11 @@ test('Compiler evidence requires a stable snapshot, process status and project c
   const tsContext = { startDigest: computeTsInputDigest(cwd).digest, onTsState: ({ type }) => updates.push(type) };
   check(`timeout 60 ${command}`, { isError: true, exitCode: 127, tsContext });
   assert.ok(!updates.includes('typecheck_failed'));
-  check('npx tsc --noEmit src/*.ts', { isError: true, exitCode: 1, tsContext });
-  assert.ok(updates.includes('typecheck_failed'));
+  for (const failed of ['npx tsc --noEmit src/*.ts', 'npx tsc --noEmit -p "$PWD"']) {
+    updates.length = 0;
+    check(failed, { isError: true, exitCode: 1, tsContext });
+    assert.ok(updates.includes('typecheck_failed'), failed);
+  }
   for (const overrides of [{ tsContext: {} }, { exitCode: null }, { tsContext: { startDigest: 'old' } }]) {
     const obs = check(command, overrides);
     assert.notEqual(obs.facts.ts_typecheck_verified, true);

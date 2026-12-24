@@ -45,7 +45,7 @@ export function normalizeToolNames(text) {
  * Split a command into `&&` / `;` segments. Each segment has:
  * - `tokens`: the command without `timeout`, `time`, `env` or harmless redirections
  * - `raw`: the command text before any pipe
- * - `expands` and `hasGlob`: arguments may change through substitution or filename expansion
+ * - `expands` and `dynamicPath`: shell expansion can change the invocation or its file selection
  * - `filters`: tokens of each command it is piped into (`null` when unreadable)
  * - `masked`: true when overall exit code 0 does not prove this segment succeeded
  * - `timeLimited`: true when `timeout` bounds it
@@ -75,7 +75,7 @@ export function parseShellCommand(rawCommand, cwd, forwardedArgs) {
   let hasPipefail = false;
   const segments = [];
   for (const [index, { pipeline: [raw, ...piped] }] of parts.entries()) {
-    const syntax = { expands: false, hasGlob: false };
+    const syntax = { expands: false, dynamicPath: false };
     const words = tokenizeShellSegment(raw, syntax);
     if (!words?.length) return null;
     // A package script can end with a launcher such as pnpm exec. Append its
@@ -611,9 +611,12 @@ function tokenizeShellSegment(seg, syntax) {
       const assignment = RE_ENV_ASSIGN.test(cur) && tokens.every(t => RE_ENV_ASSIGN.test(t));
       const envValue = quote && RE_ENV_ASSIGN.test(cur) &&
         /^(?:.*\/)?env(?:\.exe)?$/i.test(tokens.find(t => !RE_ENV_ASSIGN.test(t)) ?? '');
-      if (!assignment && !envValue) syntax.expands = true;
-    } else if (syntax && !quote && ('*?[{'.includes(ch) || (!inToken && ch === '~'))) {
-      syntax.hasGlob = true;
+      if (/^--?p(?:roject)?$/i.test(tokens.at(-1)) || cur.startsWith('--project=')) {
+        syntax.dynamicPath = true;
+      } else if (!assignment && !envValue) syntax.expands = true;
+    } else if (syntax && !quote && ('*?['.includes(ch) || (ch === '{' && seg[i - 1] !== '$') ||
+        (!inToken && ch === '~'))) {
+      syntax.dynamicPath = true;
     }
     if (quote === '"') {
       if (ch === '\\' && (seg[i + 1] === '"' || seg[i + 1] === '\\' || seg[i + 1] === '$' || seg[i + 1] === '`')) escaped = true;
