@@ -13,6 +13,8 @@ pi --modulator-profile deepseek-isoquant-v2
 
 Both bundled profiles validate against [`schema/profile.schema.json`](../schema/profile.schema.json) (`pathguided-modulator-profile/v1`) and define 18 rules (11 build, 7 review). Their rules activate only when the active provider and model match the profile's selector or aliases (ignoring thinking-level suffixes). If a session starts with, or switches to, a model the profile does not match, Modulator warns once per change, naming the current model and the models the profile expects. Without a UI, as in Pi's print and JSON modes, the warning goes to stderr.
 
+In the `build` role, both profiles gate specs with at least 4,000 characters and 5 requirements. They refuse one production edit made without a valid Requirements-to-Test Matrix, and can refuse completion once when the matrix or certification is incomplete. The v2 engine has no such gate: it validates a matrix or certification that the agent submits, but does not require one.
+
 | Profile ID | Target `provider/model` | Hosting / Data Policy | Notes | SHA-256 |
 | --- | --- | --- | --- | --- |
 | `deepseek-official-v2` *(v1 default)* | `deepseek/deepseek-flash` | DeepSeek Official API | Uses `native_tool_contract` (`apply_patch`) and `assistant_prefill` pathways alongside tool-result nudges and completion gates. | `e6cfa2b67b4c8e88ee6c5b8d37cdbc97e82631df2e3607909d3fa1fbfd109031` |
