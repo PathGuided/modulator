@@ -352,7 +352,7 @@ for (const elixir of [true, false]) {
     await run('edit');
     const batch = elixir ? 'mix.bat test' : 'mix.bat test --no-compile';
     await run(batch);
-    const command = elixir ? 'mix test' : 'echo y | mix.ps1 test --no-compile; Write-Host done';
+    const command = elixir ? 'mix test' : 'echo y | mix.ps1 test --no-compile; Write-Host "Done!"';
     await run(command, '2 tests, 1 failure');
     await run(command, '2 tests, 1 failure');
     assert.equal(open(), true);
@@ -955,6 +955,7 @@ test('exit code 0 of plain mix in PowerShell hides a failure', () => {
   // Output from a second program cannot establish that Mix failed.
   for (const command of [
     'echo "2 tests, 1 failure"; mix compile', 'mix format && npm test',
+    'mix test; Write-Host "2 tests," "1 failure"', 'mix test; Write-Output done "2 tests, 1 failure"',
     'mix run -e \'IO.puts("2 tests, 1 failure")\'; mix compile',
   ]) {
     assert.equal(read(command).command, null);

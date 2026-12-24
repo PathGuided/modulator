@@ -310,9 +310,12 @@ export function powerShellToPosix(command) {
     filters.every(words => supported(words?.[0]))) ? posix : null;
 }
 
-function isOutputMarker(words) {
-  return /^(?:echo|write-host|write-output)$/i.test(words[0]) &&
-    words.length === 2 && /^[\w .-]+$/.test(words[1]);
+function isOutputMarker([name, ...args]) {
+  if (!/^(?:echo|write-host|write-output)$/i.test(name) || !args.length) return false;
+  // Write-Output can print arguments separately. Write-Host joins them with spaces.
+  // Leave switches that can change the output format unclassified.
+  return args.every(arg => !arg.startsWith('-') && !hasExUnitFailures(arg)) &&
+    !hasExUnitFailures(args.join(' '));
 }
 
 const RE_MIX_LAUNCHER = /(?:^|\/)mix(\.ps1|\.bat)?$/i;
