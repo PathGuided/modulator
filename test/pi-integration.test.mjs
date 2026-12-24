@@ -499,6 +499,43 @@ test('Pi integration: hanging commands are stopped at the limits a team pack set
   assert.match(search.firstText, /^\/opt\/tsc\s+Command timed out after 1 seconds/);
 });
 
+// node --test --test-name-pattern='unread diff' test/pi-integration.test.mjs
+test('Pi integration: an unread diff holds a build open only when a team pack turns inspect-diff on', async () => {
+  const cli = (...args) => execFileSync(process.execPath, [CLI, ...args], { encoding: 'utf8' });
+  const run = setup => runInProcessPi({
+    prompt: 'Add tests.',
+    env: { PI_MODULATOR_ENGINE: 'v2', PI_MODULATOR_PROFILE: '', PI_MODULATOR_ROLE: 'build', PI_MODULATOR_NO_REVIEW: '1' },
+    setup,
+    responses: [
+      () => piAi.fauxAssistantMessage([piAi.fauxToolCall('write', {
+        path: 'test/more.test.mjs', content: `import test from 'node:test';\ntest('more', () => {});\n${'// case\n'.repeat(50)}`,
+      })], { stopReason: 'toolUse' }),
+      () => piAi.fauxAssistantMessage([piAi.fauxToolCall('bash', { command: 'node --test test/more.test.mjs' })], { stopReason: 'toolUse' }),
+      ...Array.from({ length: 3 }, () => () => piAi.fauxAssistantMessage('Done')),
+    ],
+  });
+  const reminder = /your current diff has not been inspected/;
+  const refusal = /Inspect your current diff against the task requirements/;
+
+  const byDefault = await run();
+  assert.equal(byDefault.toolResults[1].isError, false, byDefault.toolResults[1].firstText);
+  assert.doesNotMatch(JSON.stringify(byDefault.contexts.at(-1).messages), reminder);
+  assert.equal(byDefault.contexts.length, 3, 'the first finish was accepted');
+
+  const optedIn = await run(({ dir, stateDir }) => {
+    const universal = JSON.parse(readFileSync(new URL('../packs/universal/pack.json', import.meta.url), 'utf8'));
+    const { enabled, ...rule } = universal.rules.find(({ id }) => id === 'inspect-diff');
+    const packPath = join(dir, '.modulator', 'pack.json');
+    mkdirSync(join(dir, '.modulator'));
+    writeFileSync(packPath, JSON.stringify({ ...universal, pack_id: 'test-team', layer: 'team', rules: [{ ...rule, pack: 'team' }] }));
+    cli('rule', 'digest', packPath, '--write');
+    cli('trust', 'approve', '--repo', dir, '--state-dir', stateDir);
+  });
+  assert.match(JSON.stringify(optedIn.toolResults[1].appendedTexts), reminder);
+  assert.equal(optedIn.contexts.length, 4, 'the first finish was refused once');
+  assert.match(JSON.stringify(optedIn.contexts.at(-1).messages), refusal);
+});
+
 // node --test --test-name-pattern='without a UI' test/pi-integration.test.mjs
 test('Pi integration: a session without a UI warns once on stderr when records cannot be saved', async t => {
   const written = [];

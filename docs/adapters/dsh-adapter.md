@@ -24,7 +24,7 @@ Activation fails closed if any enabled rule requires an unsupported capability:
 
 ## Compatible subset and configuration
 
-Disable `fresh-self-review` explicitly rather than downgrading enforcement. 18 of the 22 bundled universal rules—and stack packs such as `typescript-node` and `elixir`—then activate cleanly on `dsh` headless.
+Disable `fresh-self-review` explicitly rather than downgrading enforcement. 17 of the 22 bundled universal rules—and stack packs such as `typescript-node` and `elixir`—then activate cleanly on `dsh` headless. `inspect-diff`, which makes the model read its diff before it finishes, is off by default. Without isolated review, no other rule checks that the diff was read. If you want that check, [turn it on](../../packs/universal/README.md#turn-on-inspect-diff).
 
 ### Patch overlay for `dsh --patch`
 

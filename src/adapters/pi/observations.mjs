@@ -22,7 +22,7 @@ import {
 } from '../../detectors/helpers.mjs';
 import { commandAndArgs, splitCommands, tokenizeShell } from '../../habit-guards.mjs';
 import {
-  filtersKeepEnd, hasExUnitFailures, normalizeToolNames, npmOptionWidth, npmPrefixOption,
+  filtersKeepAll, filtersKeepEnd, hasExUnitFailures, listsPassedCases, normalizeToolNames, npmOptionWidth, npmPrefixOption,
   npxCommandIndex, parseNpmArgs, parseShellCommand, pnpmLocalOptionWidth, readTestSummary,
   testCaseName, unwrapCommand, withoutToolExtension,
   exposeCommandSubstitutions, timingCommands,
@@ -1779,6 +1779,8 @@ export function analyzeVerificationCommand(command, options = {}) {
     timeLimited: checks.every((info) => info.seg.timeLimited),
     canTimeOut: checks.some((info) => info.seg.timeLimited),
     checksMasked,
+    // A pipeline inside a package script can also remove lines.
+    keepsAllOutput: (lineCount) => checks.every((info) => !info.scriptMasked && filtersKeepAll(info.seg.filters, lineCount)),
     filtersCanFail: chain.segments.some((seg) => !filtersKeepEnd(seg.filters)),
     summaryCheck,
     endsWithSummary: Boolean(summaryCheck && summaryCheck.seg === chain.segments.at(-1)),
@@ -2074,10 +2076,12 @@ function exitCodeDecides(analysis, succeeded, exitCode) {
   return succeeded || (!analysis.filtersCanFail && !(analysis.canTimeOut && exitCode >= 124));
 }
 
+const MAX_PASSED_CASES = 400;
+
 // Preserve one pass for each shared name so the limit cannot turn an ambiguous
 // failure into evidence that a previously passing test regressed.
 function boundedPassingCases(passed, failed) {
-  const limit = 400;
+  const limit = MAX_PASSED_CASES;
   if (passed.length <= limit || !failed.length) return passed.slice(0, limit);
   const names = new Set(failed.slice(0, 50).map(testCaseName).filter(Boolean));
   const shared = [];
@@ -2095,7 +2099,8 @@ function boundedPassingCases(passed, failed) {
  *
  * `passed` is null when neither the exit code nor the visible output settles the result:
  * for example, `npm test | tail` exits with the status of `tail`. It is never true on
- * error, non-zero exit, cancellation, or timeout.
+ * error, non-zero exit, cancellation, or timeout. `cases_omitted` marks a passing run whose
+ * `passed_cases` can lack a test that passed.
  */
 export function extractTestRunObservation({
   command,
@@ -2104,6 +2109,7 @@ export function extractTestRunObservation({
   cancelled = false,
   timedOut = false,
   outputText = '',
+  outputTruncated = false,
   revisionSha256 = null,
   cwd = null,
   target = null,
@@ -2175,6 +2181,9 @@ export function extractTestRunObservation({
     if (passed && !(succeeded && analysis.summaryCheck)) passed = null;
   }
 
+  const casesOmitted = passed === true && (outputTruncated || passedCases.length > MAX_PASSED_CASES ||
+    analysis?.keepsAllOutput(text.trimEnd().split('\n').length) === false || !listsPassedCases(lines, passedCases));
+
   return {
     command: trimmed.slice(0, 4096),
     passed,
@@ -2184,6 +2193,7 @@ export function extractTestRunObservation({
     ...(failedCases.length > 0 ? { failed_cases: failedCases.slice(0, 50) } : {}),
     // Passing lines from an unsettled run may be a selection of its output.
     ...(passedCases.length > 0 && passed !== null ? { passed_cases: boundedPassingCases(passedCases, failedCases) } : {}),
+    ...(casesOmitted ? { cases_omitted: true } : {}),
   };
 }
 
@@ -2716,6 +2726,7 @@ export function captureObservationsForEvent({
 
   captureStackObservations({
     cwd, eventType, finishStatus, tool, command, isError, exitCode, cancelled, timedOut, outputExcerpt, outputText,
+    outputTruncated: diffTruncated,
     tsContext, elixirContext, elixirStartDigest, powerShellMix, gitTimeoutMs, gitObs, cmdAnalysis, isPendingEsmRerun,
     facts, missing, testRuns,
   });
@@ -2749,6 +2760,7 @@ function reportInputProblem(stack, problem, context, facts, missing, hasInputs) 
 // error handling, Git observations and output capture stay in each adapter.
 export function captureStackObservations({
   cwd, eventType, finishStatus, tool, command, isError, exitCode, cancelled, timedOut, outputExcerpt, outputText,
+  outputTruncated = false,
   tsContext, elixirContext, elixirStartDigest, powerShellMix, gitTimeoutMs, gitObs, cmdAnalysis, isPendingEsmRerun,
   captureTestRun = true,
   facts, missing, testRuns,
@@ -2894,6 +2906,7 @@ export function captureStackObservations({
             cancelled,
             timedOut,
             outputText,
+            outputTruncated,
             revisionSha256: mixCheck ? facts.elixir_input_digest : useTsRevision ? tsDigest : gitRevSha,
             cwd,
             target: typecheckTarget,
@@ -2913,6 +2926,7 @@ export function captureStackObservations({
           tr.passed = null;
           delete tr.revision_sha256;
           delete tr.passed_cases;
+          delete tr.cases_omitted;
           delete tr.failed_cases;
         }
         facts.elixir_check_verified = passed;

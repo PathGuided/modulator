@@ -41,7 +41,7 @@
  * @property {Array<{path: string, start_line?: number, end_line?: number, content: string, truncated?: boolean, parse_ok?: boolean, parse_error?: string|null, content_sha256?: string}>} [file_excerpts]
  * @property {Array<{path: string, entries: string[], truncated?: boolean}>} [directory_listings]
  * @property {{head_sha?: string, branch?: string, dirty?: boolean, changed_files?: string[], untracked_files?: string[], diff_lines?: number, diff_sha256?: string, diff_read_sha256?: string|null, problems?: string[], review_base_sha?: string, review_sha256?: string, unreviewable_commits?: boolean}} [git]
- * @property {Array<{command: string, passed: boolean|null, exit_code?: number|null, target?: string, revision_sha256?: string, failed_cases?: string[], passed_cases?: string[]}>} [test_runs]
+ * @property {Array<{command: string, passed: boolean|null, exit_code?: number|null, target?: string, revision_sha256?: string, failed_cases?: string[], passed_cases?: string[], cases_omitted?: boolean}>} [test_runs]
  * @property {Record<string, string|number|boolean|string[]>} [facts]
  * @property {string[]} [missing_observations]
  */
@@ -212,7 +212,8 @@
  * @property {boolean} [supportsExpect]
  * @property {Record<string, ParamSpec>} [params]
  * @property {readonly string[]} [providesFacts]
- * @property {(event: ModulatorEvent, state: object, paramsOrOrigin?: object) => boolean | { matched: boolean, unverifiable?: boolean, facts?: Record<string, string|number|boolean|string[]> }} [run]
+ * @property {(event: ModulatorEvent, state: object, paramsOrOrigin?: object) => boolean | { matched: boolean, unverifiable?: boolean, facts?: Record<string, string|number|boolean|string[]>, origin?: object }} [run]
+ *   The `origin` fields from a trigger reach its expectation detector as part of the origin.
  */
 
 /**

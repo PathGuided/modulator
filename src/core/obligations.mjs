@@ -60,6 +60,7 @@ export function armOrResetObligation({
   supersededRevisionsMap,
   resolvedRule,
   event,
+  detectorOrigin,
   recordId,
   recordStore,
   saveRecord,
@@ -110,6 +111,7 @@ export function armOrResetObligation({
   const originRevision = excerptSha ?? originDiff;
 
   const origin = {
+    ...detectorOrigin,
     turn: event.turn,
     seq: event.seq,
     call_id: event.call_id ?? null,
