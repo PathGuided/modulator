@@ -1278,6 +1278,128 @@ describe('DeepSeek Harness (dsh) v2 Adapter & Cordis Plugin (offline)', () => {
     chatHandle.dispose();
   });
 
+  // node --test --test-name-pattern='unresolved checks' test/dsh-adapter.test.mjs
+  describe('unresolved checks when a turn ends', () => {
+    function start(t, options = {}, header = {}) {
+      const ws = makeTempWorkspace();
+      t.after(() => ws.cleanup());
+      const cordis = createCordisMock({ cwd: ws.repoDir });
+      const logged = [];
+      cordis.ctx.logger = { warn: (...args) => logged.push(args.join(' ')) };
+      const handle = attachDshModulator(cordis.ctx, {
+        cwd: ws.repoDir, stateDir: ws.stateDir, role: 'build', mode: 'active', stacks: ['typescript-node'],
+        disabledRules: DSH_COMPATIBLE_DISABLED_RULES, env: {}, ...options,
+      });
+      t.after(() => handle.dispose());
+      const agent = cordis.makeAgent('sess-unresolved');
+      Object.assign(agent.session.header, header);
+      const printed = [];
+      t.mock.method(process.stderr, 'write', (text) => { printed.push(text); return true; });
+      let calls = 0;
+      return {
+        printed, logged, agent,
+        async edit() {
+          const path = join(ws.repoDir, 'src/app.ts');
+          const args = { file_path: path, content: `export const version = ${++calls};\n` };
+          await cordis.preStep(agent);
+          await cordis.invokeTool({
+            agent, callId: `edit-${calls}`, name: 'write', args,
+            execute: async () => {
+              writeFileSync(path, args.content);
+              return { content: [{ type: 'text', text: 'ok' }], isError: false };
+            },
+          });
+        },
+        async typecheck() {
+          await cordis.preStep(agent);
+          await cordis.invokeTool({
+            agent, callId: `tsc-${++calls}`, name: 'bash', args: { command: 'npx tsc --noEmit src/app.ts' },
+            execute: async () => ({ content: [], isError: false, value: { kind: 'exited', exitCode: 0 } }),
+          });
+        },
+        async stop() {
+          await cordis.preStep(agent);
+          await cordis.turnStopping(agent);
+        },
+        end: (kind = 'completed') => cordis.emitSessionEvent(agent, { type: 'turn/end', data: { reason: { kind } } }),
+      };
+    }
+
+    it('names them once for each finish, after the turn completes', async (t) => {
+      const run = start(t);
+      await run.edit();
+      await run.stop();
+      assert.equal(run.agent.steered.length, 1);
+      await run.stop();
+      // Another plugin can still steer after this hook, so this stop is not final.
+      await run.stop();
+      assert.deepEqual(run.printed, []);
+      run.end();
+      assert.equal(run.printed.length, 1);
+      assert.match(run.printed[0], /Incomplete verification.*limit on refusing.*\n- ts-typecheck-before-finish: /);
+      assert.equal(run.agent.steered.length, 1, 'the warning must not start another model step');
+
+      await run.stop();
+      run.end();
+      assert.equal(run.printed.length, 1, 'nothing new is open');
+
+      await run.edit();
+      await run.stop();
+      await run.stop();
+      run.end();
+      assert.equal(run.printed.length, 2, 'a later edit opens the check again');
+    });
+
+    for (const [name, { options, header, reason, check }] of [
+      ['a cancelled turn', { reason: 'aborted' }],
+      ['silent mode', { options: { mode: 'silent' } }],
+      ['a subagent, whose parent continues', { header: { origin: 'subagent', delegationDepth: 1 } }],
+      ['a check that passed after the refusal', { check: true }],
+    ]) {
+      it(`stays quiet for ${name}`, async (t) => {
+        const run = start(t, options, header);
+        await run.edit();
+        await run.stop();
+        if (check) await run.typecheck();
+        await run.stop();
+        run.end(reason);
+        assert.deepEqual(run.printed, []);
+      });
+    }
+
+    it('names a check that a review verdict left open, and does not repeat it for the same changes', async (t) => {
+      const rule = {
+        id: 'cite-evidence', pack: 'stack',
+        when: { event: 'finish', role: 'review', detector: 'always' }, do: { refuse: 'Cite the lines you read.' },
+      };
+      const run = start(t, { role: 'review', stacks: [], extraPacks: [makePack('review-test', 'stack', [rule])] });
+      await run.stop();
+      assert.equal(run.agent.steered.length, 1);
+      for (let turn = 0; turn < 2; turn += 1) {
+        await run.stop();
+        run.end();
+      }
+      assert.equal(run.printed.length, 1);
+      assert.match(run.printed[0], /- cite-evidence: .*Cite the lines you read/);
+    });
+
+    it('goes to the host log while a terminal UI draws the screen', async (t) => {
+      for (const [stream, key] of [[process.stderr, 'isTTY'], [process.stdin, 'isRaw']]) {
+        const before = Object.getOwnPropertyDescriptor(stream, key);
+        Object.defineProperty(stream, key, { value: true, configurable: true, writable: true });
+        t.after(() => (before ? Object.defineProperty(stream, key, before) : delete stream[key]));
+      }
+      const run = start(t);
+      await run.edit();
+      await run.stop();
+      await run.stop();
+      run.end();
+      assert.deepEqual(run.printed, []);
+      assert.equal(run.logged.length, 1);
+      assert.match(run.logged[0], /ts-typecheck-before-finish/);
+    });
+  });
+
   // node --test --test-name-pattern='review verdict' test/dsh-adapter.test.mjs
   describe('review verdict from the final answer', () => {
     const DATA_LOSS_PASS = {
