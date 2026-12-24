@@ -685,7 +685,7 @@ function loadTsconfigChain(root, tsconfigPath, visited = new Set(), depth = 0) {
   };
 }
 
-function readNearestPackageJson(root, startDirAbs) {
+function readNearestPackageJson(root, startDirAbs, timing) {
   let current = resolveInsideCheckout(root, startDirAbs).absPath ?? root;
   const rootReal = canonicalPath(root);
   while (true) {
@@ -694,12 +694,21 @@ function readNearestPackageJson(root, startDirAbs) {
     if (file) {
       try {
         const parsed = JSON.parse(file.text);
-        if (parsed && typeof parsed === 'object') {
-          return { ...file, parsed };
-        }
+        if (parsed && typeof parsed === 'object') return { ...file, parsed };
       } catch {
+        if (timing) timing.exempt = true;
         return { ...file, parsed: null };
       }
+    }
+    // An unreadable manifest still shadows its parent. A bounded read can
+    // fail for size, permissions or a link that leaves the checkout.
+    if (timing) {
+      try {
+        if (lstatSync(pkgPath, { throwIfNoEntry: false })) timing.exempt = true;
+      } catch {
+        timing.exempt = true;
+      }
+      if (timing.exempt) return null;
     }
     if (current === rootReal || current === dirname(current)) break;
     const parent = dirname(current);
@@ -1219,7 +1228,7 @@ function classifyDirectCommandTokens(tokens, segCwd, repoRoot, rawText, depth = 
 
     // Inspect package.json scripts when inside a checkout to verify real compiler invocation.
     if (repoRoot && effectiveSegCwd && depth < MAX_SCRIPT_RESOLVE_DEPTH) {
-      const pkg = readNearestPackageJson(repoRoot, effectiveSegCwd);
+      const pkg = readNearestPackageJson(repoRoot, effectiveSegCwd, timing);
       if (hooks) {
         for (const name of hooks) {
           const body = pkg?.parsed?.scripts?.[name];
@@ -1332,6 +1341,7 @@ export function analyzeVerificationCommand(command, options = {}) {
 
   let segCwd = cwd && existsSync(cwd) ? canonicalPath(cwd) : cwd;
   let escapedCheckout = false;
+  let conditionalDirectory = false;
   let tsTypecheckSegments = [];
   let testRunSegments = [];
   let hasNonCheckTs = false;
@@ -1364,6 +1374,8 @@ export function analyzeVerificationCommand(command, options = {}) {
     // A package manager inherits its script's exit code, including a pipeline's final filter.
     if (info.scriptMasked) seg.masked = true;
     if (info.kind === 'cd') {
+      // A failed or conditional cd leaves the next package in a different directory.
+      if (timing && (seg.masked || SHELL_PREFIXES.has(seg.tokens[0]))) conditionalDirectory = true;
       if (repoRoot && segCwd && info.targetDir) {
         const nextResolved = resolveInsideCheckout(repoRoot, resolve(segCwd, info.targetDir));
         if (!nextResolved.ok) {
@@ -1387,7 +1399,7 @@ export function analyzeVerificationCommand(command, options = {}) {
     }
   }
 
-  if (timing?.packageCommand && escapedCheckout) timing.exempt = true;
+  if (timing?.packageCommand && (escapedCheckout || conditionalDirectory)) timing.exempt = true;
   if (tsTypecheckSegments.length === 0 && testRunSegments.length === 0) {
     return null;
   }
@@ -1454,6 +1466,20 @@ function shellSyntax(command) {
     .replace(/'[^']*'|"(?:\\[\s\S]|[^"\\])*"|\\[\s\S]|(?<=^|\s)#[^\n]*/g, 'x');
 }
 
+// Read ordinary shell lists for timing only. Preserve arguments verbatim,
+// including quoted operators, and skip redirects with literal output paths.
+function simplifyForTiming(command) {
+  return command.trim().replace(
+    /'[^']*'|"(?:\\[\s\S]|[^"\\])*"|\\[\s\S]|(?<=^|\s)#[^\n]*|(?:^|[ \t])(?:[12]|&)?>>?[ \t]*(?:[\w./-]+|"[^"$\n]*"|'[^'\n]*')(?=\s|$)|(?:&&|\|\||\|&?|;)[ \t\r\n]*|(?:\r?\n[ \t]*)+/g,
+    part => {
+      if (part.startsWith('#') || /^[ \t12&>]*>/.test(part)) return '';
+      if (part.startsWith('||') || /^[\r\n]/.test(part)) return ';';
+      if (/^(?:&&|[|;])/.test(part)) return part.trimEnd();
+      return part;
+    },
+  );
+}
+
 /**
  * Which time limit a command needs: `check` for tests, lint, type checks and inline scripts,
  * `other` for the rest, or null when it must run without one because it, or a package script it runs,
@@ -1475,7 +1501,7 @@ function missingTimeLimit(command, cwd) {
     if (RE_MIGRATION.test(command)) return null;
     // Simple redirects, line breaks and `||` can hide a check result. Inspect the
     // commands for exemptions only, never as evidence that a check ran.
-    const simplified = command.trim().replace(/\r?\n|\|\|/g, ';').replace(/\s+(?:[12]|&)?>>?\s*[\w./-]+(?=\s|$)/g, '');
+    const simplified = simplifyForTiming(command);
     if (simplified !== command) {
       timing.unparsed = false;
       analyzeVerificationCommand(simplified, { cwd, timing });

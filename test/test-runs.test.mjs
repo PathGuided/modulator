@@ -408,6 +408,10 @@ test('wrapped and redirected commands retain explicit limits and package exempti
     ['timeout "$SECONDS_TO_WAIT" make', false, false],
     ['echo data | timeout "3600" make', false, false],
     ['npm run build\nnpm test', false, true],
+    ['npm test &&\nnpm run lint', false, true],
+    ['npm run build ||\n npm run deploy', false, false],
+    ['npm test > "test results.log"', false, true],
+    ['npm run deploy > "test results.log"', false, false],
     ['make build && \\\n  timeout 3600 make test', false, false],
     ['make build && \\\n  npm run deploy', false, false],
     ['npm run \\\n  build', false, true],
@@ -431,6 +435,24 @@ test('wrapped and redirected commands retain explicit limits and package exempti
     const { facts } = pi.captureObservationsForEvent({ cwd, tool: 'bash', eventType: 'tool_call', command });
     assert.deepEqual([facts.unlimited_test_run, facts.unlimited_command], [check, other], command);
   }
+});
+
+// node --test --test-name-pattern='package location' test/test-runs.test.mjs
+test('an uncertain package location or unreadable manifest cannot authorize a timer', (t) => {
+  const cwd = repo(t, { deploy: 'npm run migrate', build: 'node build.mjs' });
+  const dir = join(cwd, 'app');
+  mkdirSync(dir);
+  const timed = command => {
+    const { facts } = pi.captureObservationsForEvent({ cwd, tool: 'bash', eventType: 'tool_call', command });
+    return facts.unlimited_command || facts.unlimited_test_run;
+  };
+  writeFileSync(join(dir, 'package.json'), JSON.stringify({ scripts: { deploy: 'node deploy.mjs' } }));
+  assert.equal(timed('cd app && npm run deploy'), true);
+  assert.equal(timed('cd app || npm run deploy'), false);
+  writeFileSync(join(dir, 'package.json'), JSON.stringify({
+    scripts: { build: 'prisma migrate deploy' }, padding: 'x'.repeat(1024 * 1024),
+  }));
+  assert.equal(timed('cd app && npm run build'), false);
 });
 
 // node --test --test-name-pattern='implicit npm' test/test-runs.test.mjs
