@@ -348,7 +348,7 @@ export function npmOptionWidth(option, next) {
     if (key === 'color' && next === 'always') return 2;
     return next === 'true' || next === 'false' ? 2 : 1;
   }
-  if (/^(?:--silent|-s|--verbose|-d{1,3}|--no-install|--quiet|-q)$/.test(option)) return 1;
+  if (/^(?:--silent|-s|--verbose|-d{1,3}|--quiet|-q)$/.test(option)) return 1;
   return 0;
 }
 
@@ -364,7 +364,7 @@ export function npxCommandIndex(words) {
       index += 1;
       continue;
     }
-    if (!npx || /^(?:-p|--package)=/.test(option)) continue;
+    if (!npx || option === '--no-install' || /^(?:-p|--package)=/.test(option)) continue;
     // A shell body or a different package directory needs separate analysis.
     if (/^(?:-c|--call|--prefix|-C)(?:=|$)/.test(option)) return words.length;
     const width = npmOptionWidth(option);

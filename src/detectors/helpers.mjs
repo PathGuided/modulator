@@ -48,9 +48,10 @@ export function isNonCheckTsCommand(command) {
   const segments = parseShellCommand(command)?.segments;
   if (segments?.length !== 1 || segments[0].filters.length) return true;
   const { tokens } = segments[0];
-  if (!/(?:^|\/)npm$/.test(tokens[0]) || !tokens.some(arg => /^(?:run|run-script|test|t)$/.test(arg))) return true;
+  const tool = tokens.find(arg => !/^[A-Za-z_]\w*=/.test(arg));
+  if (!/(?:^|\/)npm$/.test(tool) || !tokens.some(arg => /^(?:run|run-script|test|t)$/.test(arg))) return true;
   const separator = tokens.indexOf('--');
-  const args = tokens.filter((arg, i) => arg !== '--all' || (separator >= 0 && i > separator));
+  const args = tokens.filter((arg, i) => !/^--all(?:=|$)/.test(arg) || (separator >= 0 && i > separator));
   return RE_NON_CHECK_TS_CMD.test(args.join(' '));
 }
 

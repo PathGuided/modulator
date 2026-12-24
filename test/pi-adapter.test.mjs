@@ -2575,7 +2575,10 @@ test('Compiler evidence requires a stable snapshot, process status and project c
     cwd, command, tool: 'bash', eventType: 'tool_result', role: 'build',
     tsContext: { startDigest: computeTsInputDigest(cwd).digest }, exitCode: 0, ...overrides,
   });
-  for (const cmd of ['npm run typecheck --all', 'npm.cmd --all run typecheck']) {
+  for (const cmd of [
+    'npm run typecheck --all', 'npm.cmd --all run typecheck',
+    'env.exe CI=1 npm.cmd run typecheck --all', 'CI=1 npm run typecheck --all=true',
+  ]) {
     assert.equal(check(cmd).facts.ts_typecheck_verified, true, cmd);
   }
   assert.notEqual(check('npm.cmd run typecheck -- --all').facts.ts_typecheck_verified, true);
