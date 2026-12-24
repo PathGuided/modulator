@@ -709,6 +709,8 @@ test('Yarn and pnpm compiler shortcuts inspect a shadowing script before grantin
   assert.equal(checks('npm --prefix app run -s tsc'), true);
   assert.equal(checks('DIR=app && cd ./$DIR && pnpm vue-tsc'), false);
   assert.equal(checks('cd app* && pnpm vue-tsc'), false);
+  assert.equal(checks('pushd app && pnpm vue-tsc'), false);
+  assert.equal(checks('popd && npm run -s vue-tsc'), false);
   assert.equal(checks('pnpm vue-tsc --noEmit src/*'), false);
   assert.equal(checks('npm exec -- tsc --noEmit src/*'), false);
   assert.equal(checks('DIR=app && cd ./$DIR && npm run -s vue-tsc'), false);
@@ -827,6 +829,7 @@ test('Windows package options cannot give compiler credit for an unexecuted root
     'npm exec --loglevel=-- tsc -p packages/other', 'npm --loglevel=-- x tsc -p packages/other',
     'npm exec --yes=--usage -- tsc --noEmit',
     'OPT=--usage && npm exec tsc "$OPT" -- --noEmit',
+    "npm exec -- tsc $'--version'", 'npm exec -- tsc $"--version"',
     'LEVEL=-- && npm exec --loglevel "$LEVEL" tsc -p packages/other',
     'PROJECT=packages/other && npm x -- tsc -p "$PROJECT"',
     'npm exec --yes=noop -- tsc --noEmit', 'npm x --silent=noop -- tsc --noEmit',
@@ -892,6 +895,8 @@ test('Windows file names of known tools read like the plain names', (t) => {
     ['npm.cmd run typecheck', 'types', 600],
     ['NPM.CMD run typecheck', 'types', 600],
     ['npx.ps1 tsc --noEmit', 'types', 600],
+    ['CI=1 LOG_DIR="$PWD/logs" npx tsc --noEmit', 'types', 600],
+    ['env LOG_DIR="$PWD/logs" npx tsc --noEmit', 'types', 600],
     ['node_modules/.bin/tsc.cmd --noEmit', 'types', 600],
     ['node_modules/.bin/tsc.exe --noEmit', 'types', 600],
     ["tsc --noEmit 'src/routes/[id]/page.ts'", 'types', 600],

@@ -75,13 +75,13 @@ export function parseShellCommand(rawCommand, cwd, forwardedArgs) {
   let hasPipefail = false;
   const segments = [];
   for (const [index, { pipeline: [raw, ...piped] }] of parts.entries()) {
-    const syntax = { expands: false };
+    const syntax = { lastExpansion: -1 };
     const words = tokenizeShellSegment(raw, syntax);
     if (!words?.length) return null;
     // A package script can end with a launcher such as pnpm exec. Append its
     // arguments as literal tokens before identifying the nested executable.
     if (forwardedArgs?.length && index === parts.length - 1 && !piped.length) words.push(...forwardedArgs);
-    const { tokens, timeLimited } = unwrapCommand(words, cwd);
+    const { tokens, timeLimited, invocation } = unwrapCommand(words, cwd);
     const filters = piped.map(part => tokenizeShellSegment(part));
 
     const head = tokens.find((t) => !RE_ENV_ASSIGN.test(t));
@@ -95,7 +95,8 @@ export function parseShellCommand(rawCommand, cwd, forwardedArgs) {
 
     segments.push({
       raw,
-      expands: syntax.expands,
+      // Leading assignments and wrappers do not supply compiler arguments.
+      expands: syntax.lastExpansion >= words.length - invocation.length,
       tokens,
       filters,
       timeLimited,
@@ -605,9 +606,9 @@ function tokenizeShellSegment(seg, syntax) {
     }
     // Keep literal route filenames such as '$id.ts' or "[id].ts". Variables
     // also expand inside double quotes, while filename patterns do not.
-    if (syntax && ((ch === '$' && /[\w${(@#?!*$-]/.test(seg[i + 1] ?? '')) ||
+    if (syntax && ((ch === '$' && /[\w${(@#?!*$'"-]/.test(seg[i + 1] ?? '')) ||
         (!quote && ('*?[{'.includes(ch) || (!inToken && ch === '~'))))) {
-      if (tokens.length || !RE_ENV_ASSIGN.test(cur)) syntax.expands = true;
+      syntax.lastExpansion = tokens.length;
     }
     if (quote === '"') {
       if (ch === '\\' && (seg[i + 1] === '"' || seg[i + 1] === '\\' || seg[i + 1] === '$' || seg[i + 1] === '`')) escaped = true;
@@ -651,6 +652,7 @@ function tokenizeShellSegment(seg, syntax) {
       continue;
     }
     if (/[<>]/.test(tok)) return null;
+    if (syntax?.lastExpansion === i) syntax.lastExpansion = cleaned.length;
     cleaned.push(tok);
   }
   return cleaned;

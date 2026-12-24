@@ -1258,7 +1258,7 @@ function classifyDirectCommandTokens(tokens, segCwd, repoRoot, rawText, depth = 
 
   // The directory stack is private to the shell. Subsequent package paths
   // cannot be resolved from the checkout alone.
-  if (timing && (headBase === 'pushd' || headBase === 'popd')) return { kind: 'escaped', raw: rawText };
+  if (headBase === 'pushd' || headBase === 'popd') return { kind: 'escaped', raw: rawText };
   if (head === 'cd') {
     if (rest.length !== 2 || rest[1].startsWith('-') ||
         (timing && RE_DYNAMIC_TARGET.test(rest[1]))) {
