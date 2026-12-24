@@ -922,6 +922,8 @@ test('exit code 0 of plain mix in PowerShell hides a failure', () => {
     'npm test', 'npm run mix', 'mix format; npm test', 'echo y | mix.bat test', 'env.exe NAME="mix" mix.bat test',
     'mix.bat test && echo done',
   ]) assert.deepEqual(read(command), { command: powerShellToPosix(command), exitCode: 0 }, command);
+  assert.equal(read('mix test', 0, 'FAILED to connect, retrying\n2 tests, 0 failures').command, null);
+  assert.equal(read('mix test', 0, '1 doctest, 3 tests, 1 failure, 1 skipped\n2 tests, 0 failures').exitCode, 1);
   // Output from a second program cannot establish that Mix failed.
   for (const command of ['echo "2 tests, 1 failure"; mix compile', 'mix format && npm test']) {
     assert.equal(read(command).command, null);

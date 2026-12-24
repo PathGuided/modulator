@@ -349,12 +349,18 @@ export function powerShellMixInfo(command) {
   return { hidesFailure, checks: otherCommand ? [] : checks, needsSummary, otherCommand };
 }
 
+// A log line that resembles another runner's failure is not an ExUnit total.
+// Umbrella projects can print more than one summary.
+export function hasExUnitFailures(output) {
+  return output.replace(/\x1b\[[0-9;]*m/g, '').split('\n').some(line =>
+    /^(?:\d+ (?:doctests?|tests?|propert(?:y|ies)), )+[1-9]\d* failures?\b/.test(line.trim()));
+}
+
 export function readPowerShellResult(command, exitCode, output, isError = false) {
   if (!command || (exitCode != null && exitCode !== 0)) return { command, exitCode };
   const { hidesFailure, otherCommand } = powerShellMixInfo(command);
   if (!hidesFailure) return { command, exitCode };
-  const failed = !otherCommand && readTestSummary(output.replace(/\x1b\[[0-9;]*m/g, '').split('\n')) === false;
-  if (failed) return { command, exitCode: 1 };
+  if (!otherCommand && hasExUnitFailures(output)) return { command, exitCode: 1 };
   // An extension can replace the output and drop the status of a host error.
   return { command: isError ? command : null, exitCode };
 }

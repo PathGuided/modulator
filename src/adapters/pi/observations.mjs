@@ -22,7 +22,7 @@ import {
 } from '../../detectors/helpers.mjs';
 import { commandAndArgs, splitCommands, tokenizeShell } from '../../habit-guards.mjs';
 import {
-  filtersKeepEnd, normalizeToolNames, npmOptionWidth, npxCommandIndex, parseShellCommand, readTestSummary,
+  filtersKeepEnd, hasExUnitFailures, normalizeToolNames, npmOptionWidth, npxCommandIndex, parseShellCommand, readTestSummary,
   testCaseName, unwrapCommand, withoutToolExtension,
 } from '../../shell-command.mjs';
 
@@ -2651,7 +2651,7 @@ export function captureStackObservations({
       // syntax cannot earn one. A pipeline's exit status alone is ambiguous.
       const knownMixFailure = powerShellMix?.command === command &&
         (isError || (exitCode != null && exitCode !== 0)) &&
-        (!powerShellMix.needsSummary || readTestSummary(outputText.replace(/\x1b\[[0-9;]*m/g, '').split('\n')) === false);
+        (!powerShellMix.needsSummary || hasExUnitFailures(outputText));
       const mixCheck = elixirContext && (knownMixFailure || isMixCheck(command, cwd));
       const tr = captureTestRun
         ? extractTestRunObservation({
