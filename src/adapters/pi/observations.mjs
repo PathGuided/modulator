@@ -72,10 +72,17 @@ const PKG_MANAGER_BUILTINS = new Set([
 
 // These commands run package hooks even without an explicit 'run' or a main script.
 const INSTALL_HOOKS = ['preinstall', 'install', 'postinstall', 'prepublish', 'preprepare', 'prepare', 'postprepare'];
+const INSTALL_TEST_HOOKS = [...INSTALL_HOOKS, 'pretest', 'test', 'posttest'];
+const PACK_HOOKS = ['prepack', 'prepare', 'postpack'];
 const START_HOOKS = ['prestart', 'start', 'poststart'];
 const STOP_HOOKS = ['prestop', 'stop', 'poststop'];
 const LIFECYCLE_HOOKS = new Map([
   ['install', INSTALL_HOOKS], ['i', INSTALL_HOOKS], ['ci', INSTALL_HOOKS], ['add', INSTALL_HOOKS],
+  ['install-test', INSTALL_TEST_HOOKS], ['it', INSTALL_TEST_HOOKS],
+  ['install-ci-test', INSTALL_TEST_HOOKS], ['cit', INSTALL_TEST_HOOKS],
+  ['rebuild', INSTALL_HOOKS], ['rb', INSTALL_HOOKS],
+  ['pack', PACK_HOOKS], ['publish', ['prepublishOnly', ...PACK_HOOKS, 'publish', 'postpublish']],
+  ['version', ['preversion', 'version', 'postversion']],
   ['start', START_HOOKS], ['stop', STOP_HOOKS],
   ['restart', [...STOP_HOOKS, ...START_HOOKS, 'prerestart', 'restart', 'postrestart']],
 ]);
@@ -1194,7 +1201,10 @@ function classifyDirectCommandTokens(tokens, segCwd, repoRoot, rawText, depth = 
       extraArgs = rest.slice(subIdx + 1);
     }
 
-    const hooks = timing && !scriptName && LIFECYCLE_HOOKS.get(sub);
+    // npm can supply start and restart itself, including through npm run.
+    // Their pre/post scripts still execute when the main script is absent.
+    const implicitService = headBase === 'npm' && (scriptName === 'start' || scriptName === 'restart');
+    const hooks = timing && (implicitService || !scriptName) && LIFECYCLE_HOOKS.get(scriptName ?? sub);
     if (!scriptName && !hooks) return { kind: 'other', raw: rawText };
     if (hooks) extraArgs = rest.slice(subIdx + 1);
     if (extraArgs.some(arg => /^(?:--prefix|--cwd|-C)(?:=|$)/.test(arg))) return { kind: 'escaped', raw: rawText };
@@ -1453,6 +1463,9 @@ function shellSyntax(command) {
  *   server that was meant to keep running, even after the shell itself has exited.
  */
 function missingTimeLimit(command, cwd) {
+  // Join continued lines before interpreting newlines as shell separators.
+  // An escaped backslash is literal and does not continue the line.
+  command = command.replace(/\\\\|\\\r?\n/g, part => part.endsWith('\n') ? '' : part);
   const timing = { exempt: false, unparsed: false, packageCommand: false };
   const analysis = analyzeVerificationCommand(command, { cwd, timing });
   if (timing.exempt) return null;

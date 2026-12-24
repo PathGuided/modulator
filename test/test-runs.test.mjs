@@ -408,6 +408,9 @@ test('wrapped and redirected commands retain explicit limits and package exempti
     ['timeout "$SECONDS_TO_WAIT" make', false, false],
     ['echo data | timeout "3600" make', false, false],
     ['npm run build\nnpm test', false, true],
+    ['make build && \\\n  timeout 3600 make test', false, false],
+    ['make build && \\\n  npm run deploy', false, false],
+    ['npm run \\\n  build', false, true],
     ['bun <<EOF\nconsole.log(1)\nEOF', true, false],
     ['npm run --silent build --if-present', false, true],
     ['npm run deploy > deploy.log', false, false],
@@ -427,6 +430,19 @@ test('wrapped and redirected commands retain explicit limits and package exempti
   ]) {
     const { facts } = pi.captureObservationsForEvent({ cwd, tool: 'bash', eventType: 'tool_call', command });
     assert.deepEqual([facts.unlimited_test_run, facts.unlimited_command], [check, other], command);
+  }
+});
+
+// node --test --test-name-pattern='implicit npm' test/test-runs.test.mjs
+test('implicit npm commands respect lifecycle migrations and deadlines', (t) => {
+  const cwd = repo(t, {
+    prestart: 'prisma migrate deploy', prepack: 'timeout 3600 make', postversion: 'npm run cleanup',
+    cleanup: 'mix ecto.rollback',
+  });
+  writeFileSync(join(cwd, 'server.js'), '');
+  for (const command of ['npm run start', 'npm run restart', 'npm pack', 'npm publish', 'npm version patch']) {
+    const { facts } = pi.captureObservationsForEvent({ cwd, tool: 'bash', eventType: 'tool_call', command });
+    assert.deepEqual([facts.unlimited_test_run, facts.unlimited_command], [false, false], command);
   }
 });
 
