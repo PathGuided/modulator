@@ -741,6 +741,39 @@ test('v2 E2E: complete or uncheckable JSON writes get no message and leave other
   assert.equal(run.records.find(r => r.opportunity.rule_id === 'edit-mismatch').response.status, 'within_window');
 });
 
+// node --test --test-name-pattern='failed edit late in a long file' test/v2-e2e.test.mjs
+test('v2 E2E: a failed edit late in a long file shows the lines it was aimed at', async t => {
+  const lines = Array.from({ length: 2000 }, (_, i) => `const setting${i} = load(${i});`);
+  lines.splice(1800, 0, 'export function refreshCache(state) {', '  return state.entries.get(state.key);', '}');
+  const edit = (oldText) => callTools(['edit', { path: 'src/long.mjs', edits: [{ oldText, newText: 'removed();' }] }]);
+  const run = async (mode) => {
+    const ws = makeTempGitRepo({ 'src/long.mjs': lines.join('\n') });
+    t.after(ws.cleanup);
+    return runV2PiSession({
+      workspace: ws,
+      prompts: ['Remove refreshCache'],
+      responses: [
+        edit('export function refreshCache(state) {\n  return state.entries.get(key);\n}'),
+        edit(lines.slice(1800, 1803).join('\n')),
+        finishReply,
+      ],
+      env: { PI_MODULATOR_MODE: mode },
+    });
+  };
+
+  const active = await run('active');
+  const note = active.toolResults[0].appendedTexts.join('\n');
+  assert.match(note, /\n1802:   return state\.entries\.get\(state\.key\);\n/);
+  assert.doesNotMatch(note, /setting0 /);
+  const record = active.records.find(r => r.opportunity.rule_id === 'edit-mismatch');
+  assert.equal(record.delivery.injected_bytes, Buffer.byteLength(note));
+  assert.equal(record.response.status, 'within_window');
+
+  const silent = await run('silent');
+  assert.deepEqual(silent.toolResults[0].appendedTexts, []);
+  assert.equal(silent.records.find(r => r.opportunity.rule_id === 'edit-mismatch').delivery.injected_bytes, 0);
+});
+
 test('v2 E2E: a truncated JSON file with comments is reported where it ends, not at its first comment', async t => {
   const ws = makeTempGitRepo();
   t.after(ws.cleanup);

@@ -1114,6 +1114,7 @@ export function createPiHookController({
       exitCode: checked.exitCode,
       outputExcerpt: outputSummary.output_excerpt,
       outputText: rawText,
+      toolInput: inputObj,
       cancelled,
       timedOut,
       elapsedMs: elapsedMs(),

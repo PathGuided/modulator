@@ -6,7 +6,7 @@ Event-driven runtime rules, completion gates, and isolated review for coding age
 
 | When this happens during a session... | Modulator can... |
 | --- | --- |
-| An `edit` call misses its target lines | Append the current file excerpt (`edit-mismatch`) so the next turn recovers cleanly. |
+| An `edit` call misses its target lines | Append the current lines around the place it was aimed at (`edit-mismatch`) so the next turn recovers cleanly. |
 | A tool dumps >16 KiB of console output | Store the full log outside the checkout and return a compact error-preserving reference (`offload-large-output`). |
 | TypeScript or Elixir files change in a `build` | Refuse completion until a compiler or test check passes on the current revision. |
 | A `build` finishes on a workhorse model | Run one fresh-context review session on an isolated copy of the workspace (`fresh-self-review`). |

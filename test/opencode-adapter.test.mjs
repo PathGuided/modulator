@@ -345,6 +345,32 @@ describe('OpenCode v2 Adapter — Contracts, Capabilities & Fail-Closed Activati
 });
 
 describe('OpenCode v2 Adapter — Hook Delivery, Prefix Stability, Refusal, Silent/Off & Role Gating', () => {
+  it('shows the lines that a failed edit late in a long file was aimed at', async (t) => {
+    const dir = makeTempDir('oc-late-edit-');
+    const stateDir = makeTempDir('oc-late-edit-state-');
+    t.after(() => [dir, stateDir].forEach((path) => rmSync(path, { recursive: true, force: true })));
+    const lines = Array.from({ length: 1000 }, (_, i) => `const setting${i} = load(${i});`);
+    initGitRepo(dir, { 'long.js': lines.join('\n') });
+    const { disabled_rules: disabledRules } = computeOpenCodeCompatibleDisables(
+      loadBundledPacks({ registry: createDefaultRegistry() }).packs,
+    );
+    const { hooks } = await createOpenCodePluginRuntime({ directory: dir }, { stateDir, mode: 'active', disabledRules }, {});
+    const args = { filePath: join(dir, 'long.js'), oldString: 'const setting900 = load(900)\n', newString: '' };
+    await hooks['experimental.chat.system.transform'](
+      { sessionID: 'ses_late', model: { providerID: 'mocklocal', id: 'mock-model' } }, { system: [] },
+    );
+    await hooks['tool.execute.before']({ sessionID: 'ses_late', callID: 'late', tool: 'edit' }, { args });
+    const part = {
+      type: 'tool', callID: 'late', tool: 'edit',
+      state: { status: 'error', input: args, error: 'Could not find oldString in the file. It must match exactly.' },
+    };
+    await hooks['experimental.chat.messages.transform'](
+      {}, { messages: [{ info: { sessionID: 'ses_late', role: 'assistant' }, parts: [part] }] },
+    );
+    assert.match(part.state.error, /\n901: const setting900 = load\(900\);\n/);
+    assert.doesNotMatch(part.state.error, /setting0 /);
+  });
+
   it('delivers start prefix, call-triggered tell, success tell, and failed-edit/missing-path error tells with immutability', async (t) => {
     const dir = makeTempDir('oc-hooks-');
     const stateDir = makeTempDir('oc-hooks-state-');
