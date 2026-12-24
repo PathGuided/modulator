@@ -425,6 +425,10 @@ test('wrapped and redirected commands retain explicit limits and package exempti
     ['npm test &&\nnpm run lint', false, true],
     ['npm run build ||\n npm run deploy', false, false],
     ['npm test > "test results.log"', false, true],
+    ['npm test > "$LOG" 2>&1', false, true],
+    ['npm run deploy > "$LOG"', false, false],
+    ['npm test > "$(timeout 3600 make)"', false, false],
+    ['custom-wrapper timeout 3600 make', false, false],
     ['npm run deploy > "test results.log"', false, false],
     ['make build && \\\n  timeout 3600 make test', false, false],
     ['make build && \\\n  npm run deploy', false, false],
@@ -487,6 +491,9 @@ test('respects package script limits and migrations before timing the whole comm
   const cwd = repo(t, {
     test: 'npm run suite', suite: 'timeout 1200 node --test',
     check: 'npm run migrate && node --test',
+    'test:ci': 'cross-env CI=1 timeout 3600 node --test',
+    deploy: 'cross-env NODE_ENV=production npm run setup-db',
+    build: 'cross-env-shell CI=1 "timeout 3600 make"',
     start: 'node server.mjs', prestart: 'npm run setup-db', postinstall: 'npm run setup-db',
     prelint: 'npm run setup-db', 'setup-db': 'npx prisma migrate deploy', lint: 'eslint .',
     'test:report': 'timeout 1200 node --test > results.tap',
@@ -496,6 +503,7 @@ test('respects package script limits and migrations before timing the whole comm
   });
   for (const [command, expected] of [
     ['npm test', false], ['npm run check', false], ['npm run lint', false],
+    ['npm run test:ci', false], ['npm run deploy', false], ['npm run build', false],
     ['npm start', false], ['npm ci', false], ['npm install', false], ['yarn', false],
     ['npm run test:report', false], ['npm run test:log', false],
     ['npm run test:db', false], ['npm run typecheck', true],

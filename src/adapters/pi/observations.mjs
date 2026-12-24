@@ -99,6 +99,7 @@ const SHELL_PREFIXES = new Set(['if', 'then', 'elif', 'else', 'while', 'until', 
 const PACKAGE_RUNNERS = new Set(['npm', 'pnpm', 'yarn', 'npx', 'bun', 'bunx']);
 const COMMAND_WRAPPERS = new Set([
   'env', 'sudo', 'command', 'exec', 'time', 'nice', 'nohup', 'xargs', 'bundle', 'uv', 'poetry',
+  'cross-env', 'cross-env-shell', 'dotenv', 'dotenvx', 'stdbuf', 'setsid', 'chronic',
   ...PACKAGE_RUNNERS,
 ]);
 const RE_DYNAMIC_TARGET = /[$~*?{\[]/;
@@ -1058,17 +1059,24 @@ function classifyDirectCommandTokens(tokens, segCwd, repoRoot, rawText, depth = 
   }
   // A launcher can forward a deadline or run another package's scripts.
   // Look at its arguments even when the outer command parsed successfully.
-  if (timing && COMMAND_WRAPPERS.has(headBase)) {
-    for (let i = 1; i < rest.length; i += 1) {
+  if (timing) {
+    const launcher = COMMAND_WRAPPERS.has(headBase);
+    for (let i = 1; i < rest.length && !timing.exempt; i += 1) {
       const bin = basename(rest[i]);
       if (/^g?timeout$/.test(bin) && rest[i + 1]) {
+        // A positive duration is recognizable even behind a custom launcher.
         const nested = unwrapCommand(rest.slice(i));
-        timing.exempt ||= nested.timeLimited || nested.tokens[0] === rest[i];
+        timing.exempt = nested.timeLimited || (launcher && nested.tokens[0] === rest[i]);
       }
-      if (PACKAGE_RUNNERS.has(bin) || /^(?:ba|da|z|k)?sh$/.test(bin)) timing.exempt = true;
+      if ((launcher || depth > 0) && (PACKAGE_RUNNERS.has(bin) || /^(?:ba|da|z|k)?sh$/.test(bin))) {
+        timing.exempt = true;
+      }
     }
-  }
-  if (timing) {
+    if (headBase === 'cross-env-shell') {
+      const program = rest.slice(1).join(' ');
+      if (depth >= MAX_SCRIPT_RESOLVE_DEPTH || !program) timing.exempt = true;
+      else analyzeVerificationCommand(program, { cwd: segCwd, repoRoot, depth: depth + 1, timing });
+    }
     const shell = /^(?:ba|da|z|k)?sh$/.test(headBase);
     const npmExec = headBase === 'npx' || (headBase === 'npm' && (rest.includes('exec') || rest.includes('x')));
     if (shell || npmExec) {
@@ -1478,10 +1486,10 @@ function shellSyntax(command) {
 }
 
 // Read ordinary shell lists for timing only. Preserve arguments verbatim,
-// including quoted operators, and skip redirects with literal output paths.
+// including quoted operators. A simple output path can contain variables.
 function simplifyForTiming(command) {
   const list = command.trim().replace(
-    /'[^']*'|"(?:\\[\s\S]|[^"\\])*"|\\[\s\S]|(?<=^|\s)#[^\n]*|(?:^|[ \t])(?:[12]|&)?>>?[ \t]*(?:[\w./-]+|"[^"$\n]*"|'[^'\n]*')(?=\s|$)|(?:&&|\|\||\|&?|;)[ \t\r\n]*|(?:\r?\n[ \t]*)+/g,
+    /'[^']*'|"(?:\\[\s\S]|[^"\\])*"|\\[\s\S]|(?<=^|\s)#[^\n]*|(?:^|[ \t])(?:[12]|&)?>>?[ \t]*(?:[\w./$-]+|"[^"\n\x60()]*"|'[^'\n]*')(?=\s|$)|(?:&&|\|\||\|&?|;)[ \t\r\n]*|(?:\r?\n[ \t]*)+/g,
     part => {
       if (part.startsWith('#') || /^[ \t12&>]*>/.test(part)) return '';
       if (part.startsWith('||') || /^[\r\n]/.test(part)) return ';';
