@@ -8,6 +8,7 @@ import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs, promisify } from 'node:util';
 import { isPathOutsideCheckout } from '../adapters/pi/index.mjs';
+import { hangupStopsRun } from '../hangup.mjs';
 import { openPiModel } from '../harness/pi-model.mjs';
 import { runSession } from '../harness/session.mjs';
 import { defaultStateDir } from '../packs/index.mjs';
@@ -142,6 +143,9 @@ export async function main(argv, { openModel = openPiModel } = {}) {
   const onSignal = () => cancel.abort(new Error('cancelled'));
   process.once('SIGINT', onSignal);
   process.once('SIGTERM', onSignal);
+  // Not once: the shell and the system can each send a hangup.
+  const onHangup = hangupStopsRun ? onSignal : () => {};
+  process.on('SIGHUP', onHangup);
   try {
     mkdirSync(runDir, { recursive: true, mode: 0o700 });
     const spend = { usd: 0, limit };
@@ -175,6 +179,7 @@ export async function main(argv, { openModel = openPiModel } = {}) {
   } finally {
     process.off('SIGINT', onSignal);
     process.off('SIGTERM', onSignal);
+    process.off('SIGHUP', onHangup);
     rmSync(workspace, { recursive: true, force: true });
     await model.close?.();
     if (reviewModel !== model) await reviewModel.close?.();

@@ -1,0 +1,157 @@
+import assert from 'node:assert/strict';
+import { execFileSync, spawn } from 'node:child_process';
+import { once } from 'node:events';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import test from 'node:test';
+import { setTimeout as delay } from 'node:timers/promises';
+import { fileURLToPath } from 'node:url';
+import { collectResults } from '../scripts/ab.mjs';
+
+// node --test test/hangup.test.mjs
+const posixOnly = { skip: process.platform === 'win32' && 'Windows cannot send SIGHUP', timeout: 30_000 };
+const AB_SCRIPT = fileURLToPath(new URL('../scripts/ab.mjs', import.meta.url));
+const HARNESS = new URL('../src/cli/harness.mjs', import.meta.url).href;
+
+function setup(t) {
+  const root = mkdtempSync(join(tmpdir(), 'hangup-'));
+  const repo = join(root, 'repo');
+  mkdirSync(repo);
+  writeFileSync(join(repo, 'readme'), 'start');
+  const pids = [];
+  t.after(() => {
+    for (const pid of pids) {
+      try { process.kill(pid, 'SIGKILL'); } catch { /* Stopped by the test. */ }
+    }
+    rmSync(root, { recursive: true, force: true });
+  });
+  return { root, repo, pids };
+}
+
+// The runner leads its own process group, like a job in an interactive shell.
+function start({ root, pids }, terminal, args, options = {}) {
+  const preload = terminal ? ['--import', 'data:text/javascript,process.stderr.isTTY=true'] : [];
+  const child = spawn(process.execPath, [...preload, ...args], {
+    cwd: root, detached: true, stdio: 'ignore', ...options,
+    env: { ...process.env, TEST_DIR: root, ...options.env },
+  });
+  pids.push(child.pid);
+  return { child, exited: once(child, 'exit') };
+}
+
+async function pidFrom(file, child) {
+  for (;;) {
+    const text = existsSync(file) ? readFileSync(file, 'utf8') : '';
+    if (text.endsWith('\n')) return Number(text);
+    assert.ok(child.exitCode === null && child.signalCode === null, 'the runner exited early');
+    await delay(10);
+  }
+}
+
+// A killed orphan can stay a zombie for a moment until PID 1 reaps it.
+async function assertStopped(pid) {
+  for (let i = 0; i < 100; i++) {
+    try { process.kill(pid, 0); } catch { return; }
+    await delay(20);
+  }
+  assert.fail('the command is still running');
+}
+
+function startAb(t, terminal) {
+  const fixture = setup(t);
+  const { root } = fixture;
+  writeFileSync(join(root, 'tasks.json'), JSON.stringify({ tasks: [{
+    name: 'task', repo: 'repo', prompt: 'x',
+    check: 'cd "$TEST_DIR"; echo $$ > check; while [ ! -e finish-check ]; do sleep 0.05; done',
+  }] }));
+  writeFileSync(join(root, 'pi.mjs'), `#!/usr/bin/env node
+import { spawn } from 'node:child_process';
+import { existsSync, writeFileSync } from 'node:fs';
+process.chdir(process.env.TEST_DIR);
+const command = spawn('sleep', ['30'], { detached: true, stdio: 'ignore' });
+writeFileSync('command', command.pid + '\\n');
+writeFileSync('pi', process.pid + '\\n');
+setInterval(() => {
+  if (!existsSync('finish-pi')) return;
+  console.log(JSON.stringify({ type: 'message_end', message: { role: 'assistant', stopReason: 'stop', content: 'Done.' } }));
+  command.kill();
+  process.exit();
+}, 10);
+`, { mode: 0o755 });
+  const run = start(fixture, terminal, [
+    AB_SCRIPT, 'run', '--tasks', 'tasks.json', '--model', 'test', '--arms', 'vanilla', '--pi', join(root, 'pi.mjs'), '--out', 'out',
+  ]);
+  return { ...fixture, ...run };
+}
+
+// node --test --test-name-pattern='terminal stops Pi' test/hangup.test.mjs
+test('closing the terminal stops Pi and its command during an A/B run', posixOnly, async t => {
+  const { root, pids, child, exited } = startAb(t, true);
+  const pi = await pidFrom(join(root, 'pi'), child);
+  const command = await pidFrom(join(root, 'command'), child);
+  pids.push(pi, command);
+  process.kill(-child.pid, 'SIGHUP');
+  // The shell and the system can each send a hangup. The second one arrives
+  // while the runner lists the processes to stop.
+  await delay(10);
+  try { process.kill(-child.pid, 'SIGHUP'); } catch { /* The runner already exited. */ }
+  await exited;
+  await assertStopped(pi);
+  await assertStopped(command);
+});
+
+// node --test --test-name-pattern='detached A/B run' test/hangup.test.mjs
+test('a detached A/B run survives hangups during Pi and during its check', posixOnly, async t => {
+  const { root, pids, child, exited } = startAb(t, false);
+  pids.push(await pidFrom(join(root, 'pi'), child), await pidFrom(join(root, 'command'), child));
+  process.kill(-child.pid, 'SIGHUP');
+  writeFileSync(join(root, 'finish-pi'), '');
+  pids.push(await pidFrom(join(root, 'check'), child));
+  process.kill(-child.pid, 'SIGHUP');
+  writeFileSync(join(root, 'finish-check'), '');
+  assert.deepEqual(await exited, [0, null]);
+  assert.deepEqual(collectResults(join(root, 'out')).map(result => result.pass), [true]);
+});
+
+// node --test --test-name-pattern='unattended harness' test/hangup.test.mjs
+for (const [terminal, outcome] of [[true, 'cancelled'], [false, 'blocked']]) {
+  test(`a hangup ${terminal ? 'stops' : 'does not stop'} the unattended harness ${terminal ? 'in a terminal' : 'when detached'}`, posixOnly, async t => {
+    const fixture = setup(t);
+    const { root, repo, pids } = fixture;
+    execFileSync('git', ['init', '-q'], { cwd: repo });
+    execFileSync('git', ['add', '.'], { cwd: repo });
+    execFileSync('git', ['-c', 'user.name=Test', '-c', 'user.email=test@example.com', 'commit', '-qm', 'start'], { cwd: repo });
+    writeFileSync(join(root, 'spec.md'), 'Change nothing.');
+    writeFileSync(join(root, 'run.mjs'), `
+import { writeFileSync } from 'node:fs';
+import { main } from ${JSON.stringify(HARNESS)};
+const command = 'cd "$TEST_DIR"; echo $$ > command; while [ ! -e finish ]; do sleep 0.05; done';
+const replies = [
+  { type: 'toolCall', id: '1', name: 'bash', arguments: { command } },
+  { type: 'text', text: 'Nothing to do.' },
+];
+const complete = async () => {
+  const block = replies.shift();
+  return {
+    role: 'assistant', content: [block], stopReason: block.type === 'toolCall' ? 'toolUse' : 'stop', timestamp: 0,
+    usage: { input: 1, output: 1, cacheRead: 0, cacheWrite: 0, cost: { total: 0 } },
+  };
+};
+process.stdout.write = text => writeFileSync(process.env.TEST_DIR + '/result.json', text);
+await main(['build', process.env.TEST_DIR + '/spec.md', '--mode', 'off'], {
+  openModel: async () => ({ label: 'mock/workhorse', priced: true, complete }),
+});
+`);
+    const { child, exited } = start(fixture, terminal, [join(root, 'run.mjs')], {
+      cwd: repo, env: { MODULATOR_STATE_DIR: join(root, 'state') },
+    });
+    const command = await pidFrom(join(root, 'command'), child);
+    pids.push(command);
+    process.kill(-child.pid, 'SIGHUP');
+    if (!terminal) writeFileSync(join(root, 'finish'), '');
+    assert.deepEqual(await exited, [0, null]);
+    assert.equal(JSON.parse(readFileSync(join(root, 'result.json'), 'utf8')).outcome, outcome);
+    await assertStopped(command);
+  });
+}

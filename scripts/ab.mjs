@@ -50,6 +50,7 @@ import { buildPiAdapterCapabilities } from '../src/adapters/pi/index.mjs';
 import { computePackDigest, validateRulePack } from '../src/contracts/index.mjs';
 import { timingRules } from '../src/core/timing.mjs';
 import { createDefaultRegistry } from '../src/detectors/index.mjs';
+import { hangupStopsRun } from '../src/hangup.mjs';
 import {
   analyzePairedRuns,
   computeScorecard,
@@ -1128,10 +1129,12 @@ function runPi({
     // Not once: a second Ctrl+C must not end the harness while it stops Pi.
     process.on('SIGINT', cancel);
     process.on('SIGTERM', cancel);
+    if (hangupStopsRun) process.on('SIGHUP', cancel);
     function cleanup() {
       clearTimeout(timer);
       process.off('SIGINT', cancel);
       process.off('SIGTERM', cancel);
+      process.off('SIGHUP', cancel);
       child.stderr.destroy();
     }
     child.once('error', error => {
@@ -2493,7 +2496,7 @@ export function gradeRun({
   const resolvedCheckReport = checkReportFile ?? join(resolvedRunDir, 'check-report.json');
 
   if (task.check) {
-    const check = execCheck(task.check, {
+    const runCheck = () => execCheck(task.check, {
       cwd: workDir,
       encoding: 'utf8',
       timeout: 10 * 60_000,
@@ -2505,6 +2508,10 @@ export function gradeRun({
         AB_CHECK_REPORT: resolvedCheckReport,
       },
     });
+    let check = runCheck();
+    // A closing terminal can hang up the check but not a detached run. That
+    // says nothing about the work, so grade it again.
+    if (check.signal === 'SIGHUP') check = runCheck();
     const checkReport = readCheckReport(resolvedCheckReport);
     const reportValid = checkReport
       ? (checkReport.total > 0 && checkReport.passed === checkReport.total && (!Array.isArray(checkReport.checks) || checkReport.checks.length === 0 || checkReport.checks.every(c => c.ok)))
@@ -4616,6 +4623,8 @@ async function main() {
     process.exit(0);
   }
   if (command === 'run') {
+    // Covers the whole run, including checks and Git commands between Pi launches.
+    if (!hangupStopsRun) process.on('SIGHUP', () => {});
     await runAb(values);
   } else if (command === 'summary') {
     printSummary(resolve(dir ?? values.out ?? 'modulator-ab'));
