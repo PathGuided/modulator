@@ -737,6 +737,7 @@ export function createPiHookController({
     const unrecorded = stackSession.restore(events, [...(current?.changed_files ?? []), ...(current?.untracked_files ?? [])]);
     const lastChange = events.findLast(event => event.type === 'tool_result' && ['bash', 'edit', 'write'].includes(event.tool));
     const history = events.filter(event => event.type !== 'start');
+    const lastChangeIndex = history.lastIndexOf(lastChange);
     const diffs = [];
     let readCurrentDiff = false;
     for (const [index, saved] of history.entries()) {
@@ -745,8 +746,14 @@ export function createPiHookController({
       if (event.observations) delete event.observations.elapsed_ms;
       if (event.review_result) delete event.review_result.usage;
       if (event.model) event.model = model;
-      if (saved === lastChange && Object.keys(unrecorded).length) {
-        event.observations = { ...event.observations, facts: { ...event.observations?.facts, ...unrecorded } };
+      if (lastChangeIndex >= 0 && index >= lastChangeIndex && Object.keys(unrecorded).length) {
+        if (saved === lastChange) {
+          event.observations = { ...event.observations, facts: { ...event.observations?.facts, ...unrecorded } };
+        }
+        // A saved result or finish must not disable a check restored from readable inputs.
+        for (const stack of ['ts', 'elixir']) {
+          if (unrecorded[`${stack}_input_digest`]) delete event.observations?.facts?.[`${stack}_inputs_untracked`];
+        }
       }
       event.session_id = sessionId;
       event.seq = nextSeq();

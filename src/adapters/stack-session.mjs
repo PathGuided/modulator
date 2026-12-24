@@ -115,7 +115,11 @@ export function createStackSession({ observeTypeScript, observeElixir }) {
           const last = recorded.at(-1) ?? start;
           const failed = last[`${stack}_${stack === 'ts' ? 'typecheck' : 'check'}_verified`] === false && last[verified] === last[input];
           state.lastVerifiedDigest = failed ? null : last[verified] ?? null;
-          if (last[input] === current) continue;
+          // A later untracked interval closed the old check. Re-evaluate the
+          // recovered inputs even when they match the last readable snapshot.
+          const untracked = `${stack}_inputs_untracked`;
+          const latest = later.findLast(facts => facts[input] || facts[untracked]);
+          if (last[input] === current && !latest?.[untracked]) continue;
         } else {
           if (!changedFiles.some(path => matchesAnyGlob(path, globs))) continue;
           state.baselineDigest = UNKNOWN_INPUTS;
