@@ -1657,8 +1657,10 @@ const RE_QUICK_COMMAND = new RegExp(
   String.raw`^\s*(?:(?:if|then|elif|else|while|until|do|!|time|env|exec|sudo|\w+=\S*)(?:\s+|$))*(?:["\s]*$|` +
   // Require a known consumer. With a bare wrapper such as env, xargs can
   // supply an executable from the search results.
-  String.raw`xargs(?:\s+-(?:0|r|I\s*\{\}|[nP]\s*\d+))*\s+(?:/(?:usr/)?bin/)?(?:ls|stat|file|cat|head|echo|wc|dirname|basename|realpath|readlink)(?=\s|$)|` +
-  String.raw`(?:/(?:usr/)?bin/)?(?:find|cd|pwd|echo|printf|ls|cat|head|tail|grep|egrep|sort|uniq|wc|cut|tr|which|type|test|\[\[?|true|false|:|for|read|done|fi|export|set|stat|file|dirname|basename|realpath|readlink)(?=\s|$)|` +
+  String.raw`xargs(?:\s+-(?:0|r|I\s*\{\}|[nP]\s*\d+))*\s+(?:/(?:usr/)?bin/)?(?:ls|stat|file|cat|head|echo|grep|egrep|wc|dirname|basename|realpath|readlink)(?=\s|$)|` +
+  // Only finite tail pipelines qualify. A log follower may need the full timer.
+  String.raw`(?:/(?:usr/)?bin/)?tail(?:\s+-(?:(?:n|c)\s*|-(?:lines|bytes)=)?[+-]?\d+)?\s*$|` +
+  String.raw`(?:/(?:usr/)?bin/)?(?:find|cd|pwd|echo|printf|ls|cat|head|grep|egrep|sort|uniq|wc|cut|tr|which|type|test|\[\[?|true|false|:|for|read|done|fi|export|set|stat|file|dirname|basename|realpath|readlink)(?=\s|$)|` +
   String.raw`(?:exit|return)(?:\s+\d+)?\s*$|command\s+-[vV]\s+|(?:node|npm|pnpm|yarn|tsc|vue-tsc)\s+(?:--version|-v)\s*$|npm\s+(?:bin|config\s+get|ls|list|prefix|root)(?=\s|$))`);
 
 // Heredoc bodies, quoted text and comments can contain anything, so leave only shell syntax.
@@ -1698,7 +1700,7 @@ function simplifyForTiming(command) {
 function rootSearchSyntax(command) {
   if (!command?.includes('find')) return '';
   // A quoted predicate still ends the path list, even when its operand is "/".
-  const shell = shellSyntax(command.replace(/(?<=[ \t])(["'])(\/+|-[\w-]+|!)\1(?=[\s;&|)]|$)/g, '$2'), true)
+  const shell = shellSyntax(command.replace(/(?<=[ \t])(["'])(\/+|-[\w-]+|!|\{\})\1(?=[\s;&|)]|$)/g, '$2'), true)
     .replace(/(^|[\n;&|(])([ \t]*)(?:command|env[ \t]+-i|sudo[ \t]+-n)[ \t]+(?=find[ \t])/g, '$1$2');
   return RE_ROOT_SEARCH.test(shell) ? shell : '';
 }
