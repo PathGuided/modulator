@@ -311,6 +311,7 @@ const RE_FAILED_SUMMARY = new RegExp([
   '^--- FAIL:', // Go
   '^(?:FAILURES|ERRORS)!$', // PHPUnit
   '\\berror TS\\d+:', // tsc
+  '^ESLint found too many warnings', // --max-warnings
   '^(?:npm (?:ERR!|error)|ELIFECYCLE)\\s+Test failed',
   '\\b[Cc]overage\\b.*\\b(?:not met|not meet)\\b',
 ].join('|'));

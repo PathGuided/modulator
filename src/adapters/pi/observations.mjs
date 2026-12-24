@@ -53,6 +53,8 @@ const RE_TSC_DIAG_PAREN = /^\s*([^\s:(][^(:\r\n]*)\((\d+),(\d+)\):\s*error\s+(TS
 const RE_TSC_DIAG_COLON = /^\s*([^\s:(][^:\r\n]*):(\d+):(\d+)\s*-\s*error\s+(TS2834|TS2835):\s*(.*)$/;
 const RE_NODE_MODULE_NOT_FOUND = /Cannot find module ['"]([^'"]+)['"] imported from ((?:\/|[A-Za-z]:[\\/]|\\\\).+)$/;
 const RE_RELATIVE_QUOTED = /['"`](\.\.?\/[^'"`\s]+)['"`]/;
+// ESLint and stylelint totals. ESLint prints `✖` here even when it found only warnings.
+const RE_LINT_TOTALS = /^✖ \d+ problems? \((\d+) errors?, \d+ warnings?\)$/;
 const RE_TS_NON_CHECK_FLAG =
   /^(?:--help|-h|--version|-v|--showConfig|--listFilesOnly|--transpileOnly|--noCheck|--init|--dry|--clean)(?:=.*)?$/i;
 
@@ -1441,10 +1443,14 @@ export function extractTestRunObservation({
     : text.replace(/\x1b\[[0-9;]*m/g, '').split(/\r?\n/);
   const failedCases = [];
   const passedCases = [];
+  let lintErrors = false;
   for (const line of lines) {
     const trimmedLine = line.trim();
     if (!trimmedLine || trimmedLine.length > 512) continue;
-    if (/^(?:✖|FAIL\b|not ok\b|✗)/i.test(trimmedLine)) {
+    const lintTotals = RE_LINT_TOTALS.exec(trimmedLine);
+    if (lintTotals) {
+      lintErrors ||= lintTotals[1] !== '0';
+    } else if (/^(?:✖|FAIL\b|not ok\b|✗)/i.test(trimmedLine)) {
       failedCases.push(trimmedLine);
     } else if (/^(?:✔|PASS\b|ok \d+\b|✓)/i.test(trimmedLine)) {
       passedCases.push(trimmedLine);
@@ -1452,7 +1458,7 @@ export function extractTestRunObservation({
   }
 
   let passed;
-  if (cancelled || timedOut || failedCases.length > 0) {
+  if (cancelled || timedOut || lintErrors || failedCases.length > 0) {
     passed = false;
   } else if (conclusive) {
     passed = succeeded;

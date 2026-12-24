@@ -100,6 +100,28 @@ test('a masked exit code needs runner totals at the end of the output', () => {
   assert.equal(extractTestRunObservation({ command: 'npm test | head', exitCode: 0, outputText: PASSED }).passed_cases, undefined);
 });
 
+// ESLint prints the same totals for `--max-warnings`, which fails on warnings.
+// node --test --test-name-pattern='lint totals' test/test-runs.test.mjs
+test('lint totals fail a run only when they count errors', () => {
+  const warnings = '/x/a.js\n  1:7  warning  Unused  no-unused-vars\n\n✖ 1 problem (0 errors, 1 warning)';
+  const errors = '✖ 2 problems (1 error, 1 warning)';
+  const tooMany = `${warnings}\n\nESLint found too many warnings (maximum: 0).`;
+  for (const [command, exitCode, outputText, expected] of [
+    ['npm run lint', 0, warnings, true],
+    ['npm run lint', 1, tooMany, false],
+    ['npm run lint', 1, errors, false],
+    ['npm run lint | tail', 0, warnings, null],
+    ['npm run lint | tail', 0, tooMany, false],
+    ['npm run lint | tail', 0, errors, false],
+    ['npm run check', 0, `${warnings}\n✖ rejects empty slug (1ms)`, false],
+    ['npm test', 0, '✖ 1 problem (0 errors, 1 warning) (2ms)', false], // a test with that name
+  ]) {
+    const run = extractTestRunObservation({ command, exitCode, outputText });
+    assert.equal(run.passed, expected, `${command}: ${outputText}`);
+    if (command.includes('lint')) assert.equal(run.failed_cases, undefined, 'totals are not a test case');
+  }
+});
+
 // npm 11 prints no error when a script's last command fails and the output is piped.
 // node --test --test-name-pattern='last thing' test/test-runs.test.mjs
 test('totals from a package script count only when the runner is the last thing it runs', (t) => {
