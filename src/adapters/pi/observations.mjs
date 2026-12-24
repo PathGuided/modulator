@@ -16,6 +16,7 @@ import {
   RE_ELIXIR_NON_CHECK_CMD,
   RE_NON_CHECK_TS_CMD,
 } from '../../detectors/helpers.mjs';
+import { commandAndArgs, splitCommands, tokenizeShell } from '../../habit-guards.mjs';
 
 const DEFAULT_MAX_FILE_EXCERPT_CHARS = 8192;
 const MAX_SCHEMA_FILE_EXCERPT_CHARS = 32768;
@@ -34,7 +35,9 @@ const MAX_SCRIPT_RESOLVE_DEPTH = 3;
 
 const RE_GIT_SHA = /^[0-9a-f]{7,40}$/;
 const RE_CONFLICT_MARKER = /^(<{7}|={7}|>{7})(?:\s|$)/m;
-const RE_GIT_DIFF_CMD = /^git\s+(?:--no-pager\s+)?diff(?:\s+(?:--no-color|--binary|HEAD|--staged|--cached))*$/;
+const RE_DIFF_SUMMARY_FLAG =
+  /^(?:-s|--(?:stat|name-only|name-status|numstat|shortstat|dirstat|compact-summary|summary|raw|quiet|check|no-patch|help)(?:=.*)?)$/;
+const RE_DIFF_PATCH_FLAG = /^(?:-p|-u|--patch|--patch-with-stat|--patch-with-raw|-U\d+|--unified(?:=\d+)?)$/;
 const RE_EDIT_MISMATCH = /old\s?text|exact\s+text|did\s+not\s+match|could\s+not\s+find|no\s+match/i;
 const RE_PATH_NOT_FOUND = /ENOENT|No such file or directory|cannot find path|does not exist/i;
 
@@ -281,13 +284,41 @@ export function checkoutRoot(cwd) {
   }
 }
 
+/** The `index old..new` blob IDs of every file shown in diff output. */
+function diffBlobs(text) {
+  return [...text.replace(/\x1b\[[0-9;]*[mK]/g, '').matchAll(/^index ([0-9a-f]{4,})\.\.([0-9a-f]{4,})/gm)]
+    .map(([, before, after]) => ({ before, after }));
+}
+
+/**
+ * Return a predicate telling whether diff output showed a path of `patch` at
+ * its current content. The blob ID after the change identifies that content for
+ * any base, option or combination of commands, and cannot match an older version.
+ */
+function pathsShownInDiff(patch, output) {
+  const shown = diffBlobs(output);
+  const sameBlob = (a, b) => a.startsWith(b) || b.startsWith(a); // abbreviations may differ
+  const blocks = patch.split(/^(?=diff --git )/m).filter(Boolean).map((text) => ({
+    header: text.slice(0, text.indexOf('\n')),
+    blobs: diffBlobs(text)[0], // absent for a pure rename or mode change: no content to read
+  }));
+  return (path) => blocks.filter(({ header }) => header.endsWith(` b/${path}`)).every(({ blobs }) =>
+    !blobs || shown.some(({ before, after }) => sameBlob(after, blobs.after) &&
+      (!/^0+$/.test(blobs.after) || sameBlob(before, blobs.before))));
+}
+
 /**
  * Capture a non-mutating Git working-tree observation conforming to
  * `event.schema.json#/$defs/gitObservation`.
+ *
+ * `options.diffReads` is session state owned by the adapter: a Map from path to
+ * the file content last shown to the model in a diff. A successful diff command
+ * passes its output as `options.diffOutput` and adds to the Map. The diff counts
+ * as read while every changed file still has the content recorded there.
  */
 export function captureGitObservation(cwd, options = {}) {
   const timeoutMs = options.timeoutMs ?? DEFAULT_GIT_TIMEOUT_MS;
-  const diffReadSha = options.diffReadSha ?? undefined;
+  const { diffReads, diffOutput = null, diffTruncated = false } = options;
   const absCwd = resolve(cwd);
 
   try {
@@ -354,18 +385,24 @@ export function captureGitObservation(cwd, options = {}) {
   try {
     if (!git.head_sha && changedFiles.length) throw new Error('Unborn HEAD');
     const patch = git.head_sha ? runGit(root, [
-      'diff', '--no-ext-diff', '--no-textconv', '--no-color', '--binary', 'HEAD', '--',
+      '-c', 'core.quotePath=false', 'diff', '--no-ext-diff', '--no-textconv', '--no-color', '--binary',
+      '--src-prefix=a/', '--dst-prefix=b/', 'HEAD', '--',
     ], timeoutMs) : '';
     if (patch.includes('\uFFFD')) throw new Error('Non-UTF8 diff');
     const hash = createHash('sha256').update(git.head_sha ?? '').update('\0').update(patch);
     let lines = patch ? patch.split('\n').length - 1 : 0;
     let remaining = MAX_OBSERVATION_BYTES;
     const untracked = new Set(untrackedFiles);
+    const contents = new Map();
     for (const path of [...changedFiles, ...untrackedFiles]) {
       const file = resolve(root, path);
       const stat = lstatSync(file, { throwIfNoEntry: false });
-      if (!stat && !untracked.has(path)) continue; // tracked deletion
+      if (!stat && !untracked.has(path)) { // tracked deletion
+        contents.set(path, 'deleted');
+        continue;
+      }
       if (stat?.isSymbolicLink()) {
+        contents.set(path, 'link:' + readlinkSync(file));
         if (untracked.has(path)) hash.update(JSON.stringify([path, 'link', readlinkSync(file)]));
         continue;
       }
@@ -375,6 +412,7 @@ export function captureGitObservation(cwd, options = {}) {
       remaining -= stat.size;
       const data = readFileSync(file);
       const body = data.toString('utf8');
+      contents.set(path, `${stat.mode}:${createHash('sha256').update(data).digest('hex')}`);
       if (untracked.has(path)) {
         hash.update(JSON.stringify([path, stat.mode, data.length])).update(data);
         lines += body ? body.split(/\r?\n/).length : 0;
@@ -386,8 +424,15 @@ export function captureGitObservation(cwd, options = {}) {
 
     git.diff_lines = lines;
     git.diff_sha256 = 'sha256:' + hash.digest('hex');
-    if (diffReadSha === git.diff_sha256) git.diff_read_sha256 = diffReadSha;
-    if (patch && !untrackedFiles.length && options.diffOutput?.trimEnd() === patch.trimEnd()) {
+    if (diffReads && diffOutput !== null) {
+      // Git never prints untracked files, so reading the diff covers the new files
+      // present at that moment. Repeating a diff the host cut short shows no more of it.
+      const shown = pathsShownInDiff(patch, diffOutput);
+      for (const [path, content] of contents) {
+        if (diffTruncated || untracked.has(path) || shown(path)) diffReads.set(path, content);
+      }
+    }
+    if (diffReads && [...contents].every(([path, content]) => diffReads.get(path) === content)) {
       git.diff_read_sha256 = git.diff_sha256;
     }
     if (problems.length) git.problems = problems;
@@ -1904,10 +1949,23 @@ export function captureOutputSummary(rawText, maxChars = DEFAULT_MAX_OUTPUT_EXCE
 }
 
 /**
- * Determine if a shell command is reading `git diff`.
+ * Determine if any part of a shell command prints a `git diff` patch. Summaries
+ * such as `--stat` and `--name-only` do not show the changes.
  */
 export function isGitDiffCommand(command) {
-  return typeof command === 'string' && RE_GIT_DIFF_CMD.test(command.trim());
+  if (typeof command !== 'string' || !/\bdiff\b/.test(command)) return false;
+  return splitCommands(tokenizeShell(command)).some((tokens) => {
+    const parsed = commandAndArgs(tokens);
+    if (!parsed || !/^git(?:\.exe)?$/i.test(parsed.cmd)) return false;
+    let i = 0;
+    while (parsed.args[i]?.startsWith('-')) i += ['-C', '-c'].includes(parsed.args[i]) ? 2 : 1;
+    if (parsed.args[i] !== 'diff') return false;
+    const args = parsed.args.slice(i + 1);
+    const end = args.indexOf('--');
+    const flags = end < 0 ? args : args.slice(0, end);
+    return flags.some((arg) => RE_DIFF_PATCH_FLAG.test(arg)) ||
+      !flags.some((arg) => RE_DIFF_SUMMARY_FLAG.test(arg));
+  });
 }
 
 /**
@@ -1928,8 +1986,9 @@ export function captureObservationsForEvent({
   finishStatus = null,
   elapsedMs = 0,
   maxElapsedMs = null,
-  diffReadSha = null,
+  diffReads,
   diffOutput = null,
+  diffTruncated = false,
   includeGit = false,
   extraFacts = null,
   extraMissing = null,
@@ -1978,7 +2037,8 @@ export function captureObservationsForEvent({
   if (needsGit && cwd) {
     const gitRes = captureGitObservation(cwd, {
       timeoutMs: gitTimeoutMs,
-      diffReadSha: diffReadSha ?? undefined,
+      diffReads,
+      diffTruncated,
       diffOutput: tool === 'bash' && isGitDiffCommand(command) && !isError && !cancelled && !timedOut &&
         exitCode === 0 ? diffOutput : null,
     });

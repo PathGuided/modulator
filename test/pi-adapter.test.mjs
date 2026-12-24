@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
-import { chmodSync, existsSync, linkSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { execFileSync, execSync } from 'node:child_process';
+import { chmodSync, existsSync, linkSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -1874,7 +1874,7 @@ test('Verification records exclude echoed tests, partial diffs and stale untrack
   const patch = execFileSync('git', ['diff'], { cwd, encoding: 'utf8' });
   const observe = async (command, text, extra = {}) => {
     await controller.onToolResult({
-      toolName: 'bash', input: { command }, content: [{ type: 'text', text }], ...extra,
+      toolName: 'bash', input: { command }, content: [{ type: 'text', text }], exitCode: 0, ...extra,
     });
     return controller.getEmittedEvents().at(-1).observations.git?.diff_read_sha256;
   };
@@ -1886,8 +1886,89 @@ test('Verification records exclude echoed tests, partial diffs and stale untrack
   const first = captureGitObservation(cwd).git.diff_sha256;
   assert.ok(first);
   writeFileSync(join(cwd, 'large.log'), 'y'.repeat(1024 * 1024 + 1));
-  assert.notEqual(captureGitObservation(cwd).git.diff_sha256, first);
+  const second = captureGitObservation(cwd).git.diff_sha256;
+  assert.notEqual(second, first);
+  assert.equal(await observe('git diff', patch), second);
+  writeFileSync(join(cwd, 'large.log'), 'z'.repeat(1024 * 1024 + 1));
+  assert.equal(await observe('npm test', 'ok'), undefined);
+  assert.ok(await observe('git diff', patch));
+  writeFileSync(join(cwd, 'README.md'), 'changed again\n');
   assert.equal(await observe('git diff', patch), undefined);
+});
+
+// node --test --test-name-pattern='A diff counts as read' test/pi-adapter.test.mjs
+test('A diff counts as read once every changed file was shown at its current content', (t) => {
+  const { repoDir: cwd, cleanup } = makeTempGitRepo();
+  t.after(cleanup);
+  const app = value => writeFileSync(join(cwd, 'src/app.mjs'), `export const value = ${value};\n`);
+  const newTest = value => writeFileSync(join(cwd, 'new.test.mjs'), `// ${value}\n`);
+
+  // Each step is a real command, an edit, or [command, tool-result overrides].
+  function read(...steps) {
+    execSync('git reset -q --hard && git clean -fdq', { cwd });
+    app(1);
+    writeFileSync(join(cwd, 'README.md'), 'changed\n');
+    newTest(1);
+    const diffReads = new Map();
+    for (const step of steps) {
+      if (typeof step === 'function') { step(); continue; }
+      const [command, extra] = [step].flat();
+      captureObservationsForEvent({
+        cwd, eventType: 'tool_result', role: 'build', tool: 'bash', command, exitCode: 0, tsContext: null, diffReads,
+        diffOutput: execSync(command, { cwd, encoding: 'utf8' }), ...extra,
+      });
+    }
+    const { git } = captureGitObservation(cwd, { diffReads });
+    return git.diff_read_sha256 === git.diff_sha256;
+  }
+
+  const seen = {
+    'plain diff': ['git diff'],
+    'staged': ['git add -A && git diff --cached'],
+    'coloured, against HEAD': ['git diff --color=always HEAD'],
+    'read, then staged': ['git diff', () => execSync('git add -A', { cwd })],
+    'combined with another command': ['git status --short && git --no-pager diff && git log --oneline'],
+    'one file at a time': ['git diff -- src/app.mjs', 'git diff README.md'],
+    'staged and unstaged parts': [() => execSync('git add README.md', { cwd }), 'git diff --cached && git diff'],
+    'cut short by the host': [['git diff', { diffOutput: '+tail', diffTruncated: true }]],
+    'deleted file': [() => rmSync(join(cwd, 'src/app.mjs')), 'git diff'],
+    'renamed file': [() => renameSync(join(cwd, 'src/app.mjs'), join(cwd, 'new name.mjs')), 'git add -A && git diff HEAD'],
+    're-read after an edit': ['git diff', () => app(2), 'git diff src/app.mjs'],
+  };
+  for (const [name, steps] of Object.entries(seen)) assert.equal(read(...steps), true, name);
+
+  const unseen = {
+    'summaries': ['git diff --stat', ['git diff --name-only HEAD', { diffTruncated: true }]],
+    'nothing staged': ['git diff --cached'],
+    'one of two files': ['git diff README.md'],
+    'edited afterwards': ['git diff', () => app(2)],
+    'new file edited afterwards': ['git diff', () => newTest(2)],
+  };
+  for (const [name, steps] of Object.entries(unseen)) assert.equal(read(...steps), false, name);
+});
+
+// node --test --test-name-pattern='inspect-diff refuses' test/pi-adapter.test.mjs
+test('inspect-diff refuses a finish only when the change with a new file was not read', async (t) => {
+  const { repoDir: cwd, scratchDir, cleanup } = makeTempGitRepo();
+  t.after(cleanup);
+  const registry = createDefaultRegistry();
+  const rule = loadBundledPacks({ includeUniversal: true, stacks: [], registry })
+    .packs.flatMap(({ pack }) => pack.rules).find(({ id }) => id === 'inspect-diff');
+  writeFileSync(join(cwd, 'new.test.mjs'), '// case\n'.repeat(45));
+  for (const [command, refused] of [['git diff --stat', true], ['git diff', false]]) {
+    const adapter = createPiAdapter({ cwd, scratchDir, registry });
+    const engine = createEngine({
+      registry, capabilities: adapter.getCapabilities(), packs: [makePack('inspect', 'universal', [rule])],
+    });
+    const controller = createPiHookController({ adapter, engine, cwd, role: 'build' });
+    await controller.onSessionStart({ model: 'deepseek/deepseek-v3.2' });
+    const report = (cmd, text) => controller.onToolResult({
+      toolName: 'bash', input: { command: cmd }, content: [{ type: 'text', text }], exitCode: 0,
+    });
+    await report('node --test', 'ok 1 - passes');
+    await report(command, execSync(command, { cwd, encoding: 'utf8' }));
+    assert.equal((await controller.onFinishAttempt()).refused, refused, command);
+  }
 });
 
 // node --test --test-name-pattern='Deferred notes' test/pi-adapter.test.mjs

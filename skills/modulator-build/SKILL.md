@@ -66,7 +66,7 @@ Every `REQ-*` clause must map to a checkout-relative `planned_test_file` (or `ve
 
 Before finishing:
 
-1. Inspect your full diff (`git diff` or `git diff --stat`) and verify every `REQ-*` and `Shared Contracts` obligation is actually implemented and tested (not partially wired or stubbed).
+1. Read your full diff with `git diff HEAD` (`--stat` and `--name-only` do not show the changes), re-read any untracked files it leaves out, and verify every `REQ-*` and `Shared Contracts` obligation is actually implemented and tested (not partially wired or stubbed).
 2. On complex specs where you submitted a pre-edit `matrix`, record your completion checklist via `modulator_artifact({ kind: "certification", payload })` (JSON string) after your final passing test run:
 
 ```json
