@@ -276,6 +276,9 @@ test('recognizes the same test in every run and separates it from a new failing 
   const literal = ['✖ rejects # TODO marker (2ms)'];
   assert.equal(regressed(['✔ rejects # TODO marker (1ms)'], literal, literal), 'rejects # TODO marker');
   assert.equal(regressed(['✔ login (1ms) # TODO'], ['✖ login (2ms)'], ['✖ login (2ms)']), false);
+  const newTap = ['not ok 1 - waits (3 s)'];
+  assert.equal(regressed(['ok 1 - waits (2 s)'], newTap, newTap), false);
+  assert.equal(regressed(['ok 1 - waits (3 s) # time=12ms'], newTap, newTap), 'waits (3 s)');
   // Only the last duration on the line comes from the runner.
   assert.equal(regressed(['✔ waits (2 s) (1ms)'], ['✖ waits (3 s) (1ms)'], ['✖ waits (3 s) (1ms)']), false);
 });

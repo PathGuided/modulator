@@ -527,15 +527,15 @@ export const UNIVERSAL_BUILD_DETECTORS = Object.freeze([
         JSON.stringify([testCheckKey(run.command), run.target]));
       const status = latestRunStatus(latest);
       if (!status.matched) return status;
+      const relevant = origin?.command
+        ? latest.filter(({ run }) => testCheckKey(run.command) === testCheckKey(origin.command))
+        : latest;
+      if (!relevant.length) return detectorResult(false);
       if (Array.isArray(origin?.regressed_cases) && origin.regressed_cases.length > 0) {
-        const passedCases = caseNames(latest.flatMap(({ run }) => run.passed_cases ?? []));
+        const passedCases = caseNames(relevant.flatMap(({ run }) => run.passed_cases ?? []));
         const required = origin.regressed_cases.map(testCaseName);
         if (passedCases.size === 0 || required.includes(null)) return unknownResult();
         return detectorResult(required.every((name) => passedCases.has(name)));
-      }
-      if (origin?.command) {
-        const originCheck = testCheckKey(origin.command);
-        if (!latest.some(({ run }) => testCheckKey(run.command) === originCheck)) return detectorResult(false);
       }
       return detectorResult(true);
     },
