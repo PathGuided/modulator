@@ -59,7 +59,7 @@ function createCatalogFixture() {
   const expectation = (name, events) => ({ name, events, supportsExpect: true, run: unavailable });
 
   return createRegistry({
-    facts: ['facts', 'nearby', 'current', 'regressed', 'problems', 'file', 'parse_error', 'review_brief'],
+    facts: ['facts', 'nearby', 'current', 'regressed', 'regressed_check', 'problems', 'file', 'parse_error', 'review_brief'],
     detectors: [
       trigger('always'),
       trigger('broad_traversal_blocked', ['tool_call']),
@@ -296,7 +296,10 @@ describe('Bundled pack catalog schema, digest, and activation validation', () =>
         }
         if (rule.if_ignored) {
           // Finish events may have none of the facts from the original tool result.
-          assert.deepEqual(interpolateFacts(rule.if_ignored.refuse, {}).missingFacts, [], rule.id);
+          // The engine keeps only those that the trigger detector supplied.
+          const provided = registry.getDetector(rule.when.detector)?.providesFacts ?? [];
+          const { missingFacts } = interpolateFacts(rule.if_ignored.refuse, {});
+          assert.deepEqual(missingFacts.filter((fact) => !provided.includes(fact)), [], rule.id);
         }
       }
     }

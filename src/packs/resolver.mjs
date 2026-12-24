@@ -326,6 +326,7 @@ function normalizePackInput(item) {
       repo_path: typeof item.repo_path === 'string' ? item.repo_path : null,
       source_kind: typeof item.source_kind === 'string' ? item.source_kind : 'explicit',
       detected_from: typeof item.detected_from === 'string' ? item.detected_from : null,
+      default_pack: item.default_pack === true,
     };
   }
   return {
@@ -704,7 +705,10 @@ export function resolvePacks(packInputs, options = {}) {
       status: 'loaded',
       ...(normalized.detected_from ? { detected_from: normalized.detected_from } : {}),
     });
-    validatedPacks.push({ pack, digest, source_path: sourcePath, origin, detectedFrom: normalized.detected_from });
+    validatedPacks.push({
+      pack, digest, source_path: sourcePath, origin,
+      automatic: Boolean(normalized.default_pack || normalized.detected_from),
+    });
   }
 
   // 5. Reject same-level ID collisions EVEN WHEN a higher layer masks or disables them
@@ -804,7 +808,7 @@ export function resolvePacks(packInputs, options = {}) {
 
   const resolvedById = new Map();
 
-  for (const { pack, digest, source_path: sourcePath, origin, detectedFrom } of orderedPacks) {
+  for (const { pack, digest, source_path: sourcePath, origin, automatic } of orderedPacks) {
     for (const rule of pack.rules) {
       const prev = resolvedById.get(rule.id);
       if (prev) {
@@ -838,7 +842,7 @@ export function resolvePacks(packInputs, options = {}) {
           pack_digest: digest,
           source_path: sourcePath,
         },
-        detectedFrom,
+        automatic,
         disabled: rule.enabled === false,
         disabledBy: rule.enabled === false ? pack.pack_id : null,
         disabledReason: rule.enabled === false ? 'rule.enabled is false' : null,
@@ -894,6 +898,7 @@ export function resolvePacks(packInputs, options = {}) {
   // 8. Final capability checks + optional model condition matching
   const activeRules = [];
   const builtInRules = []; // Rules the adapter turns off itself. The engine must leave them out too.
+  const unsupportedRules = []; // The part of `builtInRules` that the host does not replace. Adapters name them at startup.
   const rawModel = typeof options.model === 'string' && options.model.trim() ? options.model.trim() : null;
   const normalizedModel = rawModel ? normalizeModelId(rawModel) : null;
 
@@ -930,9 +935,11 @@ export function resolvePacks(packInputs, options = {}) {
         explain.push({ ...baseEntry, status: 'disabled', disabled_by: 'adapter', reason: options.builtInRules[ruleId] });
         continue;
       }
-      // Nobody asked for a detected pack, so a rule the adapter cannot run must not stop activation.
-      if (!capCheck.ok && entry.detectedFrom) {
+      // Nobody asked for the shipped universal pack or a detected pack, so a rule the adapter
+      // cannot run must not stop activation. A team rule with the same ID replaces the entry and does.
+      if (!capCheck.ok && entry.automatic) {
         builtInRules.push(ruleId);
+        unsupportedRules.push(ruleId);
         explain.push({
           ...baseEntry,
           status: 'disabled',
@@ -1004,6 +1011,7 @@ export function resolvePacks(packInputs, options = {}) {
     ok: true,
     activeRules,
     builtInRules,
+    unsupportedRules,
     explain,
     packs: packSummaries,
     warnings,

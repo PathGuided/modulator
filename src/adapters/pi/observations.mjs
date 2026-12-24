@@ -8,6 +8,7 @@ import { accessSync, constants, existsSync, lstatSync, readdirSync, readFileSync
 import { homedir } from 'node:os';
 import { basename, dirname, isAbsolute, join, posix, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { describeEditTarget, noEditTarget } from '../../edit-target.mjs';
 import { canonicalJson, globMatch } from '../../contracts/patterns.mjs';
 import {
   ELIXIR_INPUT_GLOBS,
@@ -20,7 +21,7 @@ import {
   RE_TS_NON_CHECK_FLAG,
   RE_TS_VALUE_FLAG,
 } from '../../detectors/helpers.mjs';
-import { commandAndArgs, splitCommands, tokenizeShell } from '../../habit-guards.mjs';
+import { commandAndArgs, isTestFilePath, splitCommands, tokenizeShell } from '../../habit-guards.mjs';
 import {
   filtersKeepAll, filtersKeepEnd, hasExUnitFailures, listsPassedCases, normalizeToolNames, npmOptionWidth, npmPrefixOption,
   npxCommandIndex, parseNpmArgs, parseShellCommand, pnpmLocalOptionWidth, readTestSummary,
@@ -50,7 +51,13 @@ const MAX_TSCONFIG_EXTENDS_DEPTH = 10;
 const MAX_SCRIPT_RESOLVE_DEPTH = 3;
 
 const RE_GIT_SHA = /^[0-9a-f]{7,40}$/;
-const RE_CONFLICT_MARKER = /^(<{7}|={7}|>{7})(?:\s|$)/m;
+// `=======` alone also underlines a seven-letter heading.
+const RE_CONFLICT_MARKER = /^(?:<{7}|>{7})(?:\s|$)/m;
+// Only at the start of a line: a comment or a string can mention these.
+const RE_FOCUSED_TEST =
+  /^[ \t]*(?:await[ \t]+)?(?:(?:describe|context|suite|it|test|specify)(?:\.\w+)*\.only(?:\.\w+)*[ \t]*[(`]|(?:fit|fdescribe|fcontext)\([ \t]*['"`])/m;
+const RE_JS_FILE = /\.[cm]?[jt]sx?$/i;
+const RE_LEFTOVER_COPY = /\.(?:orig|rej|bak)$/i;
 const RE_DIFF_SUMMARY_FLAG =
   /^(?:-s|--(?:stat|name-only|name-status|numstat|shortstat|dirstat|compact-summary|summary|raw|quiet|check|no-patch|help)(?:=.*)?)$/;
 const RE_DIFF_PATCH_FLAG = /^(?:-p|-u|--patch|--patch-with-stat|--patch-with-raw|-U\d+|--unified(?:=\d+)?)$/;
@@ -212,6 +219,21 @@ function clampString(str, maxChars) {
   return { text: str.slice(0, maxChars), truncated: true };
 }
 
+// Hashing, JSON parsing and splitting must also be bounded.
+function readExcerptFile(cwd, targetPath) {
+  const resolved = resolveInsideCheckout(cwd, targetPath);
+  if (!resolved.ok) return { missing: `file_excerpt_${resolved.reason}` };
+  if (!existsSync(resolved.absPath)) return { missing: 'file_excerpt_not_found' };
+  try {
+    const stat = lstatSync(resolved.absPath);
+    if (!stat.isFile()) return { missing: 'file_excerpt_not_file' };
+    if (stat.size > 1024 * 1024) return { missing: 'file_excerpt_too_large' };
+    return { relPath: resolved.relPath, text: readFileSync(resolved.absPath, 'utf8') };
+  } catch {
+    return { missing: 'file_excerpt_unreadable' };
+  }
+}
+
 /**
  * Capture a bounded file excerpt conforming to `event.schema.json#/$defs/fileExcerpt`.
  */
@@ -223,47 +245,52 @@ export function captureFileExcerpt(cwd, targetPath, options = {}) {
   const maxLines = Math.max(1, options.maxLines ?? DEFAULT_MAX_FILE_EXCERPT_LINES);
   const startLine = Math.max(1, options.startLine ?? 1);
 
-  const resolved = resolveInsideCheckout(cwd, targetPath);
-  if (!resolved.ok) {
-    return { excerpt: null, missing: `file_excerpt_${resolved.reason}` };
+  const { relPath, text: fullText, missing } = readExcerptFile(cwd, targetPath);
+  if (missing) return { excerpt: null, missing };
+
+  const allLines = fullText.split(/\r?\n/);
+  const sliceStart = Math.min(startLine - 1, Math.max(0, allLines.length - 1));
+  const sliceEndExclusive = Math.min(allLines.length, sliceStart + maxLines);
+  const selectedLines = allLines.slice(sliceStart, sliceEndExclusive);
+  const joined = selectedLines.join('\n');
+  const clamped = clampString(joined, maxChars);
+  const truncated = sliceEndExclusive < allLines.length || sliceStart > 0 || clamped.truncated;
+  const endLine = Math.max(sliceStart + 1, sliceStart + clamped.text.split('\n').length);
+
+  const excerpt = {
+    path: relPath.slice(0, 4096),
+    start_line: sliceStart + 1,
+    end_line: endLine,
+    content: clamped.text,
+    truncated,
+    content_sha256: sha256Prefixed(fullText),
+  };
+
+  if (relPath.endsWith('.json')) Object.assign(excerpt, checkJson(fullText));
+
+  return { excerpt, missing: null };
+}
+
+/**
+ * Capture the current text that a failed `edit` was aimed at: the `current` fact and the same lines
+ * as a file excerpt. `input` holds the arguments of the call, and `error` its error text.
+ */
+export function captureEditTarget(cwd, targetPath, input, error) {
+  const { relPath, text, missing } = readExcerptFile(cwd, targetPath);
+  if (missing) {
+    const current = missing === 'file_excerpt_too_large' ? noEditTarget('the file is larger than 1 MiB') : null;
+    return { excerpt: null, current, missing };
   }
-  if (!existsSync(resolved.absPath)) {
-    return { excerpt: null, missing: 'file_excerpt_not_found' };
-  }
-
-  try {
-    const stat = lstatSync(resolved.absPath);
-    if (!stat.isFile()) {
-      return { excerpt: null, missing: 'file_excerpt_not_file' };
-    }
-    // Hashing, JSON parsing and splitting must also be bounded.
-    if (stat.size > 1024 * 1024) return { excerpt: null, missing: 'file_excerpt_too_large' };
-    const fullText = readFileSync(resolved.absPath, 'utf8');
-    const contentSha = sha256Prefixed(fullText);
-    const allLines = fullText.split(/\r?\n/);
-    const sliceStart = Math.min(startLine - 1, Math.max(0, allLines.length - 1));
-    const sliceEndExclusive = Math.min(allLines.length, sliceStart + maxLines);
-    const selectedLines = allLines.slice(sliceStart, sliceEndExclusive);
-    const joined = selectedLines.join('\n');
-    const clamped = clampString(joined, maxChars);
-    const truncated = sliceEndExclusive < allLines.length || sliceStart > 0 || clamped.truncated;
-    const endLine = Math.max(sliceStart + 1, sliceStart + clamped.text.split('\n').length);
-
-    const excerpt = {
-      path: resolved.relPath.slice(0, 4096),
-      start_line: sliceStart + 1,
-      end_line: endLine,
-      content: clamped.text,
-      truncated,
-      content_sha256: contentSha,
-    };
-
-    if (resolved.relPath.endsWith('.json')) Object.assign(excerpt, checkJson(fullText));
-
-    return { excerpt, missing: null };
-  } catch {
-    return { excerpt: null, missing: 'file_excerpt_unreadable' };
-  }
+  const { current, start, end, content, whole } = describeEditTarget(text, input, error);
+  const excerpt = {
+    path: relPath.slice(0, 4096),
+    ...(start && { start_line: start, end_line: end }),
+    content,
+    truncated: !whole,
+    content_sha256: sha256Prefixed(text),
+  };
+  if (relPath.endsWith('.json')) Object.assign(excerpt, checkJson(text));
+  return { excerpt, current, missing: null };
 }
 
 /**
@@ -397,6 +424,20 @@ function diffBlocksByPath(text) {
   return blocks;
 }
 
+// The lines that a patch adds to each file.
+function addedLinesByPath(patch) {
+  const added = new Map();
+  for (const block of patch.split(/^diff --git /m).slice(1)) {
+    const hunks = block.search(/^@@ /m);
+    // Git ends a name that contains a space with a tab.
+    const name = hunks === -1 ? null : /^\+\+\+ (.+?)\t?$/m.exec(block.slice(0, hunks))?.[1];
+    if (!name || name === '/dev/null') continue;
+    const lines = block.slice(hunks).split('\n').filter((line) => line.startsWith('+'));
+    added.set(unquoteGitPath(name).slice(2), lines.map((line) => line.slice(1)).join('\n'));
+  }
+  return added;
+}
+
 function pathsShownInDiff(patch, output) {
   const current = diffBlocksByPath(patch);
   const shown = diffBlocksByPath(output);
@@ -418,10 +459,14 @@ function pathsShownInDiff(patch, output) {
  * the file content last shown to the model in a diff. A successful diff command
  * passes its output as `options.diffOutput` and adds to the Map. The diff counts
  * as read while every changed file still has the content recorded there.
+ *
+ * `git.problems` covers only added lines and untracked files. `options.sessionStartMs` turns on
+ * the checks for focused tests and leftover copies, for files changed since then: an older file
+ * can be the user's own.
  */
 export function captureGitObservation(cwd, options = {}) {
   const timeoutMs = options.timeoutMs ?? DEFAULT_GIT_TIMEOUT_MS;
-  const { diffReads, diffOutput = null, diffTruncated = false } = options;
+  const { diffReads, diffOutput = null, diffTruncated = false, sessionStartMs = Infinity } = options;
   const absCwd = resolve(cwd);
 
   try {
@@ -481,6 +526,7 @@ export function captureGitObservation(cwd, options = {}) {
   git.dirty = Boolean(changedFiles.length || untrackedFiles.length);
   if (!git.dirty) {
     git.diff_lines = 0;
+    git.problems = [];
     return { git, missing: null };
   }
 
@@ -499,6 +545,7 @@ export function captureGitObservation(cwd, options = {}) {
     let remaining = MAX_OBSERVATION_BYTES;
     const untracked = new Set(untrackedFiles);
     const contents = new Map();
+    let added;
     for (const path of [...changedFiles, ...untrackedFiles]) {
       const file = resolve(root, path);
       const stat = lstatSync(file, { throwIfNoEntry: false });
@@ -522,8 +569,17 @@ export function captureGitObservation(cwd, options = {}) {
         hash.update(JSON.stringify([path, stat.mode, data.length])).update(data);
         lines += body ? body.split(/\r?\n/).length : 0;
       }
-      if (RE_CONFLICT_MARKER.test(body)) {
+      const adds = (re) => re.test(body) &&
+        (untracked.has(path) || re.test((added ??= addedLinesByPath(patch)).get(path) ?? ''));
+      if (adds(RE_CONFLICT_MARKER)) {
         problems.push(('Merge conflict marker found in ' + path).slice(0, 1000));
+      }
+      if (stat.ctimeMs < sessionStartMs) continue;
+      if (RE_JS_FILE.test(path) && isTestFilePath(path) && adds(RE_FOCUSED_TEST)) {
+        problems.push(('Focused test that keeps the other tests from running in ' + path).slice(0, 1000));
+      }
+      if (untracked.has(path) && RE_LEFTOVER_COPY.test(path) && existsSync(file.replace(RE_LEFTOVER_COPY, ''))) {
+        problems.push(('Leftover copy or rejected patch ' + path).slice(0, 1000));
       }
     }
 
@@ -540,7 +596,7 @@ export function captureGitObservation(cwd, options = {}) {
     if (diffReads && [...contents].every(([path, content]) => diffReads.get(path) === content)) {
       git.diff_read_sha256 = git.diff_sha256;
     }
-    if (problems.length) git.problems = problems;
+    git.problems = problems;
     return { git, missing: null };
   } catch {
     return { git, missing: 'git_diff_incomplete' };
@@ -2635,6 +2691,7 @@ export function captureObservationsForEvent({
   exitCode = null,
   outputExcerpt = '',
   outputText = outputExcerpt,
+  toolInput = null,
   cancelled = false,
   timedOut = false,
   finishStatus = null,
@@ -2693,6 +2750,7 @@ export function captureObservationsForEvent({
   if (needsGit && cwd) {
     const gitRes = captureGitObservation(cwd, {
       timeoutMs: gitTimeoutMs,
+      sessionStartMs: Date.now() - safeElapsed,
       diffReads,
       diffTruncated,
       diffOutput: tool === 'bash' && isGitDiffCommand(command) && !isError && !cancelled && !timedOut &&
@@ -2728,10 +2786,10 @@ export function captureObservationsForEvent({
 
   if (eventType === 'tool_result' && cwd) {
     if (tool === 'edit' && isError && path && RE_EDIT_MISMATCH.test(outputExcerpt)) {
-      const cap = captureFileExcerpt(cwd, path);
+      const cap = captureEditTarget(cwd, path, toolInput, outputExcerpt);
+      if (cap.current) facts.current = cap.current;
       if (cap.excerpt) {
         fileExcerpts.push(cap.excerpt);
-        facts.current = cap.excerpt.content.slice(0, 4096);
         facts.file = cap.excerpt.path;
       } else if (cap.missing) {
         missing.push(cap.missing);

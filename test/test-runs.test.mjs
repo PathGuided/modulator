@@ -10,10 +10,11 @@ import * as opencode from '../src/adapters/opencode/observations.mjs';
 import * as pi from '../src/adapters/pi/observations.mjs';
 import { computePackDigest, SCHEMA_VERSIONS } from '../src/contracts/index.mjs';
 import { createEngine } from '../src/core/index.mjs';
+import { recordTestRun } from '../src/detectors/helpers.mjs';
 import { createDefaultRegistry } from '../src/detectors/index.mjs';
 import { loadBundledPacks } from '../src/packs/index.mjs';
 import { loadHostPi } from '../src/adapters/pi/host-pi.mjs';
-import { exitCodeProves, powerShellToPosix, readPowerShellResult } from '../src/shell-command.mjs';
+import { exitCodeProves, powerShellToPosix, readPowerShellResult, testCheckKey } from '../src/shell-command.mjs';
 
 const { analyzeVerificationCommand, extractTestRunObservation } = pi;
 const PASSED = '✔ a (1ms)\nℹ pass 1\nℹ fail 0\nℹ cancelled 0';
@@ -390,6 +391,65 @@ test('a named regression clears only when that test passes in the same check', (
   }
 });
 
+// node --test --test-name-pattern='long build' test/test-runs.test.mjs
+test('a long build keeps the last passing check', () => {
+  const registry = createDefaultRegistry();
+  const packs = loadBundledPacks({ registry }).packs.map(({ pack }) => pack);
+  const capabilities = createPiAdapter({ registry, reviewRunner: async () => ({}) }).getCapabilities();
+  const [pass, fail] = ['✔ login (1ms)', '✖ login (1ms)'];
+  for (const mode of ['active', 'replay']) {
+    for (const [name, first, later, expected] of [
+      ['the same case', [pass, 0], [[fail, 1], [fail, 1]], ['✖ login (1ms)']],
+      ['one failure', [pass, 0], [[fail, 1]], undefined],
+      ['a new case', ['✔ logout (1ms)', 0], [[fail, 1], [fail, 1]], undefined],
+      ['another check', [pass, 0, 'node --test a.test.js'], [[fail, 1], [fail, 1]], undefined],
+      ['a shared name', [`${pass}\n${fail}`, 1], [[fail, 1], [fail, 1]], undefined],
+      ['an unverified pass', [pass, 0, 'node --test | tail -3'], [[fail, 1], [fail, 1]], undefined],
+    ]) {
+      const engine = createEngine({ packs, registry, capabilities, mode });
+      let seq = 0;
+      const emit = (fields) => engine.evaluate({
+        schema_version: SCHEMA_VERSIONS.EVENT, session_id: 's', phase: 'build', role: 'build', type: 'tool_result',
+        turn: Math.ceil(++seq / 2), seq, ...fields,
+      });
+      const check = ([outputText, exitCode, command = 'node --test']) => emit({
+        tool: 'bash', call_id: `c${seq}`, command, is_error: exitCode > 0, exit_code: exitCode,
+        observations: { test_runs: [extractTestRunObservation({ command, outputText, exitCode, isError: exitCode > 0 })] },
+      });
+      check(first);
+      for (let i = 0; i < 100; i++) {
+        emit({ type: 'tool_call', tool: 'read', call_id: `r${i}`, path: 'a.mjs' });
+        emit({ tool: 'read', call_id: `r${i}`, path: 'a.mjs', is_error: false });
+      }
+      later.forEach(check);
+      const open = engine.getOpenObligations('s').find(({ rule_id }) => rule_id === 'green-checkpoint');
+      assert.deepEqual(open?.origin.regressed_cases, expected, `${mode}: ${name}`);
+    }
+  }
+});
+
+// node --test --test-name-pattern='bounded test history' test/test-runs.test.mjs
+test('a bounded test history drops the least recently run check and case', () => {
+  const checks = new Map();
+  const pass = (command, ...names) => recordTestRun(checks, { command, passed: true, passed_cases: names.map((name) => `✔ ${name} (1ms)`) });
+  pass('node --test old');
+  pass('node --test kept', 'login');
+  for (let i = 0; i < 600; i++) {
+    pass(`node --test ${i}`);
+    pass('node --test kept', `case ${i}`, ...(i % 100 ? [] : ['login']));
+  }
+  assert.equal(checks.size, 200);
+  assert.equal(checks.has(testCheckKey('node --test old')), false);
+  const { cases } = checks.get(testCheckKey('node --test kept'));
+  assert.equal(cases.size, 500);
+  assert.deepEqual([cases.has('login'), cases.has('case 599'), cases.has('case 0')], [true, true, false]);
+  // A dropped case looks new, so its failures are not a regression.
+  const failed = { command: 'node --test kept', passed: false, failed_cases: ['✖ case 0 (1ms)'] };
+  recordTestRun(checks, failed);
+  recordTestRun(checks, failed);
+  assert.equal(checks.get(testCheckKey('node --test kept')).cases.has('case 0'), false);
+});
+
 // node --test --test-name-pattern='renamed test' test/test-runs.test.mjs
 test('a renamed test holds the finish only up to the retry limit', async (t) => {
   const { controller } = controllerFor(repo(t, { test: 'node --test' }));
@@ -401,6 +461,84 @@ test('a renamed test holds the finish only up to the retry limit', async (t) => 
   const finish = () => controller.onFinishAttempt({ finish_kind: 'completion_tool' });
   assert.ok((await finish()).ruleIds.includes('green-checkpoint'));
   assert.equal((await finish()).accepted, true);
+});
+
+// node --test --test-name-pattern='two commands' test/test-runs.test.mjs
+test('regressions in two commands each hold the finish until that command recovers', () => {
+  const registry = createDefaultRegistry();
+  const packs = loadBundledPacks({ registry }).packs.map(({ pack }) => pack);
+  const capabilities = createPiAdapter({ registry, reviewRunner: async () => ({}) }).getCapabilities();
+  const git = { diff_sha256: `sha256:${'a'.repeat(64)}` };
+  for (const [first, last] of [['unit', 'api'], ['api', 'unit']]) {
+    const engine = createEngine({ packs, registry, capabilities, mode: 'active' });
+    let turn = 0;
+    const emit = (fields) => engine.evaluate({
+      schema_version: SCHEMA_VERSIONS.EVENT, session_id: 's', phase: 'build', role: 'build', turn: ++turn, seq: turn, ...fields,
+    });
+    const check = (name, exitCode) => {
+      const command = `node --test ${name}.test.js`;
+      const outputText = `${exitCode ? '✖' : '✔'} ${name} login (1ms)`;
+      emit({
+        type: 'tool_result', tool: 'bash', call_id: `c${turn}`, command, is_error: exitCode > 0, exit_code: exitCode,
+        observations: { git, test_runs: [
+          extractTestRunObservation({ command, outputText, exitCode, isError: exitCode > 0, revisionSha256: git.diff_sha256 }),
+        ] },
+      });
+    };
+    const finish = () => {
+      const decision = emit({ type: 'finish', finish_status: 'attempt', finish_kind: 'completion_tool', observations: { git } });
+      const refusal = decision.actions.find(({ action_type }) => action_type === 'refuse');
+      return { decision, refusal, named: ['unit', 'api'].filter((name) => refusal?.message.includes(`node --test ${name}.test.js`)) };
+    };
+    for (const name of ['unit', 'api']) for (const exitCode of [0, 1, 1]) check(name, exitCode);
+
+    const both = finish();
+    assert.deepEqual(both.named, ['unit', 'api']);
+    assert.match(both.refusal.message, /unit login[^]*api login/);
+    assert.equal(both.refusal.combined_rule_ids, undefined);
+    // The second regression does not allow another refusal of the same state.
+    const again = finish();
+    assert.equal(again.refusal, undefined);
+    assert.equal(again.decision.remaining_gaps.filter(({ rule_id }) => rule_id === 'green-checkpoint').length, 2);
+
+    check(first, 0);
+    assert.deepEqual(finish().named, [last]);
+    check(last, 0);
+    const closed = engine.getRecords().filter(({ opportunity }) =>
+      opportunity.rule_id === 'green-checkpoint' && opportunity.event_type === 'tool_result');
+    assert.deepEqual(closed.map(({ response }) => response.status), ['within_window', 'within_window']);
+  }
+});
+
+// node --test --test-name-pattern='batched checks' test/test-runs.test.mjs
+test('batched checks without an outer command recover independently', () => {
+  const registry = createDefaultRegistry();
+  const packs = loadBundledPacks({ registry }).packs.map(({ pack }) => pack);
+  const capabilities = createPiAdapter({ registry, reviewRunner: async () => ({}) }).getCapabilities();
+  const engine = createEngine({ packs, registry, capabilities, mode: 'active' });
+  const git = { diff_sha256: `sha256:${'a'.repeat(64)}` };
+  let seq = 0;
+  const emit = (fields) => engine.evaluate({
+    schema_version: SCHEMA_VERSIONS.EVENT, session_id: 's', phase: 'build', role: 'build', turn: ++seq, seq, ...fields,
+  });
+  const checks = (passed, ...commands) => emit({
+    type: 'tool_result', tool: 'bash', call_id: `c${seq}`, is_error: !passed,
+    observations: { git, test_runs: commands.map(command => ({ command, passed, revision_sha256: git.diff_sha256 })) },
+  });
+  const finish = () => emit({
+    type: 'finish', finish_status: 'attempt', finish_kind: 'completion_tool', observations: { git },
+  }).actions.find(action => action.action_type === 'refuse');
+
+  for (const passed of [true, false, false]) checks(passed, 'node --test api', 'node --test unit');
+  const open = engine.getOpenObligations('s').filter(o => o.rule_id === 'green-checkpoint');
+  assert.equal(new Set(open.map(o => o.obligation_id)).size, 2);
+  checks(true, 'node --test api');
+  const refusal = finish();
+  assert.match(refusal.message, /node --test unit/);
+  assert.doesNotMatch(refusal.message, /node --test api/);
+  checks(true, 'timeout 60 node --test unit');
+  assert.equal(finish(), undefined);
+  assert.equal(engine.getOpenObligations('s').some(o => o.rule_id === 'green-checkpoint'), false);
 });
 
 // node --test --test-name-pattern='every adapter marks' test/test-runs.test.mjs

@@ -39,12 +39,17 @@ import {
   sha256Prefixed,
 } from './observations.mjs';
 import { citesSource, describeFinding, findingsToAnswer, quotesRequirement, REVIEW_OPT_OUT_REASON, withoutFindingDetails } from './isolated-review.mjs';
+import { reviewFinishFields } from './spawn-review.mjs';
 import { createStackSession, finishStackEvidence } from '../stack-session.mjs';
 import { SHELL_TOOLS } from '../../detectors/helpers.mjs';
 import { powerShellToPosix, readPowerShellResult } from '../../shell-command.mjs';
 
 const RE_SESSION_ID = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/;
 const RE_PHASE = /^[a-z0-9][a-z0-9._:-]{0,63}$/;
+const PARENT_LIMIT_REASONS = {
+  cost_budget_exhausted: 'the spending limit for this task was reached',
+  time_budget_exhausted: 'the time limit for this task was reached',
+};
 // Pi reports a stopped command only as the last line of an error without an exit code.
 const RE_COMMAND_TIMED_OUT = /(?:^|\n)Command timed out after [\d.]+ seconds(?:\. The shell exited with code [^\n]*)?$/;
 
@@ -384,6 +389,7 @@ export function createPiHookController({
   onFinishResult = null,
   rejectionHelp = 'Call modulator_complete_build with rejected_findings. For a requirement conflict, use { "finding": <number>, "requirement": "<exact words from the spec or the user>" }. For a factual error, use { "finding": <number>, "evidence": "<path>:<line>: <exact source text, 8+ characters>" }. The user must verify your interpretation.',
   onReviewSkipped = (message) => process.stderr.write(`modulator: ${message}\n`),
+  onWarning = onReviewSkipped,
 } = {}) {
   if (!adapter || typeof adapter.getCapabilities !== 'function' || typeof adapter.applyDecision !== 'function') {
     throw new TypeError('createPiHookController requires a valid Pi adapter');
@@ -428,7 +434,11 @@ export function createPiHookController({
   // The review whose findings the builder has not answered yet.
   let openReview = null;
   let lastReviewFailure = null;
+  let finalMessage = null; // The last assistant message. Settling does not receive it.
+  let verdictRefused = false; // The completion tool refused a verdict and has not accepted one since.
+  let settleContinued = false; // Settling already asked for one more reply in this run.
   const reviewSkipsTold = new Set();
+  let unresolvedTold = null; // The unresolved checks of the last finish, if the user was warned.
   let lastObservedRevision = null;
   const nextSessionSeq = new Map();
   const openCalls = new Map();
@@ -541,9 +551,8 @@ export function createPiHookController({
         ? 'Git could not provide a complete diff of the changes' : null;
     }
     const reason = skipped.decision.suppression_reason;
-    if (reason === 'cost_budget_exhausted') return 'the spending limit for this task was reached';
-    if (reason === 'time_budget_exhausted') return 'the time limit for this task was reached';
-    const checks = (decision.remaining_gaps ?? []).filter(gap => gap.blocks_review).map(gap => gap.rule_id);
+    if (PARENT_LIMIT_REASONS[reason]) return PARENT_LIMIT_REASONS[reason];
+    const checks = [...new Set((decision.remaining_gaps ?? []).filter(gap => gap.blocks_review).map(gap => gap.rule_id))];
     if (checks.length) return `finish checks are still unresolved (${checks.join(', ')})`;
     if (lastReviewFailure) return `the last review attempt did not complete (${lastReviewFailure})`;
     if (reason === 'cooldown') return 'the review rule is waiting for its cooldown to end';
@@ -558,9 +567,38 @@ export function createPiHookController({
     warnUser(`The current changes did not get a self-review: ${reason}.`, ctx);
   }
 
+  /**
+   * Refusals are limited, so a finish can end while its checks are still open. List those
+   * checks in the result. Warn the user once unless every one of them says nothing about
+   * whether the code works (`blocks_review: false`).
+   */
+  function reportUnresolvedChecks(result, ctx) {
+    const { decision, reviewSkipReason } = result;
+    if (adapter.getMode() !== 'active' || !(result.accepted || result.stopped)) return;
+    const gaps = decision?.remaining_gaps ?? [];
+    result.unresolvedChecks = gaps.map(gap => ({
+      ruleId: gap.rule_id, reason: gap.reason, message: gap.message, blocksReview: gap.blocks_review,
+    }));
+    if (!gaps.some(gap => gap.blocks_review)) {
+      unresolvedTold = null;
+      if (reviewSkipReason) tellReviewSkipped(reviewSkipReason, ctx);
+      return;
+    }
+    const why = PARENT_LIMIT_REASONS[gaps[0].reason] ?? 'the limit on refusing to finish was reached';
+    result.incompleteVerification = [
+      `Incomplete verification: the agent finished with unresolved checks because ${why}.`,
+      ...gaps.map(gap => `- ${gap.rule_id}: ${gap.message}`),
+      ...(reviewSkipReason ? ['The current changes did not get a self-review.'] : []),
+    ].join('\n');
+    if (reviewSkipReason) reviewSkipsTold.add(lastObservedRevision);
+    const key = JSON.stringify([lastObservedRevision, gaps.map(gap => [gap.rule_id, gap.obligation_id])]);
+    if (key !== unresolvedTold) warnUser(result.incompleteVerification, ctx);
+    unresolvedTold = key;
+  }
+
   function warnUser(message, ctx) {
     if (ctx?.hasUI) ctx.ui?.notify?.(`modulator: ${message}`, 'warning');
-    else onReviewSkipped(message);
+    else onWarning(message);
   }
 
   /** Commits made while HEAD moves on from here belong to the build. */
@@ -597,6 +635,7 @@ export function createPiHookController({
     }
     role = next;
     phase = defaultPhaseForRole(role);
+    verdictRefused = false;
     if (role === 'build' && pausedAt) {
       const now = markHead(sessionCwd);
       if (now.head !== pausedAt.head) {
@@ -649,6 +688,9 @@ export function createPiHookController({
     reviewRound = 0;
     openReview = null;
     lastReviewFailure = null;
+    finalMessage = null;
+    verdictRefused = false;
+    settleContinued = false;
     reviewSkipsTold.clear();
     lastObservedRevision = null;
     diffReads = new Map();
@@ -869,6 +911,7 @@ export function createPiHookController({
 
   async function onBeforeAgentStart(event = {}) {
     cancellationRecorded = false;
+    settleContinued = false;
     const currentMode = adapter.getMode();
     // Silent and off modes MUST NEVER mutate prompts or inject messages.
     if (currentMode === 'off' || currentMode === 'silent') {
@@ -913,6 +956,7 @@ export function createPiHookController({
 
   function onMessageEnd({ message } = {}) {
     if (message?.role !== 'assistant' || adapter.getMode() === 'off') return;
+    finalMessage = message;
     // Pi sends the completed assistant message before the tool batch. The
     // turn_end boundary is too late to annotate calls or budget their cost.
     addUsage(message.usage);
@@ -1116,6 +1160,7 @@ export function createPiHookController({
       exitCode: checked.exitCode,
       outputExcerpt: outputSummary.output_excerpt,
       outputText: rawText,
+      toolInput: inputObj,
       cancelled,
       timedOut,
       elapsedMs: elapsedMs(),
@@ -1211,6 +1256,7 @@ export function createPiHookController({
 
   async function onFinishAttempt(event = {}, ctx = {}) {
     const result = await finishWithReviewScope(event, ctx);
+    if (event.verdict) verdictRefused = result.refused;
     onFinishResult?.(result);
     return result;
   }
@@ -1218,6 +1264,7 @@ export function createPiHookController({
   async function finishWithReviewScope(event, ctx) {
     reviewScope = null;
     const result = await attemptFinish(event, ctx);
+    reportUnresolvedChecks(result, ctx);
     const scope = reviewScope;
     if (!scope) return result;
     // An earlier review can cover these changes when a session continues after it.
@@ -1340,7 +1387,10 @@ export function createPiHookController({
     });
 
     const attemptSession = sessionId;
-    const deliveryCtx = adapter.createDeliveryContext({ signal: event.signal ?? ctx.signal ?? null });
+    const deliveryCtx = adapter.createDeliveryContext({
+      signal: event.signal ?? ctx.signal ?? null,
+      finishEnds: event.finish_ends === true,
+    });
     const { decision, outcomes } = await evaluateAndDeliver(attemptEvent, deliveryCtx);
 
     if (sessionId !== attemptSession) {
@@ -1489,7 +1539,6 @@ export function createPiHookController({
       ? `Builder rejected review findings: ${answer.rejectedFindings.map(r => r.number).join(', ')}`
       : optedOut ? REVIEW_OPT_OUT_REASON : undefined);
     const reviewSkipReason = reviewsDisabled ? null : describeSkippedReview(decision);
-    if (reviewSkipReason) tellReviewSkipped(reviewSkipReason, ctx);
     return {
       accepted: true,
       refused: false,
@@ -1603,24 +1652,50 @@ export function createPiHookController({
       }
       return undefined;
     }
-    const finishKind = role === 'chat' ? 'reply' : 'stop';
-    const result = await onFinishAttempt({ finish_kind: finishKind }, ctx);
-    if (currentMode === 'silent' || adapter.getMode() !== 'active' || cancellationRecorded ||
-        ctx.signal?.aborted || result.accepted || result.stopped) return undefined;
-
     const entries = Array.isArray(event.entries) ? event.entries : [];
-    return {
-      entries: [
-        ...entries,
-        {
-          type: 'custom_message',
-          customType: 'modulator-finish-refusal',
-          content: result.reason,
-          display: false,
-        },
-      ],
-      continue: true,
+    const continueWith = content => {
+      settleContinued = true;
+      return {
+        entries: [
+          ...entries,
+          { type: 'custom_message', customType: 'modulator-finish-refusal', content, display: false },
+        ],
+        continue: true,
+      };
     };
+
+    // The build that starts an isolated review checks its verdict, so only a review without a parent is checked here.
+    let review = role === 'review' && !startMetadata.review_depth ? reviewFinishFields(finalMessage, sessionId) : null;
+    if (review && verdictRefused) {
+      if (currentMode === 'active' && !settleContinued) {
+        return continueWith('Modulator refused your last verdict, and a verdict in a reply does not replace it. Submit your complete verdict with modulator_complete_review.');
+      }
+      review = null;
+    }
+
+    const finish = review
+      ? { finish_kind: 'review_verdict', ...review, finish_ends: settleContinued }
+      : { finish_kind: role === 'chat' ? 'reply' : 'stop' };
+    const result = await onFinishAttempt(finish, ctx);
+    if (review) verdictRefused = false; // Another reply can correct a verdict given in a reply.
+    if (currentMode === 'silent' || adapter.getMode() !== 'active' || cancellationRecorded ||
+        ctx.signal?.aborted) return undefined;
+    if (finish.finish_ends) {
+      const open = (result.decision?.actions ?? []).filter(action => action.action_type === 'refuse').map(action => action.message);
+      if (open.length) warnUser(`The review ended with an unresolved check of its verdict: ${open.join('\n')}`, ctx);
+    }
+    if (result.accepted || result.stopped) {
+      if (!result.unresolvedChecks?.length) return undefined;
+      // A custom entry is saved and appears in JSON output, but is never sent to the model.
+      return {
+        entries: [...entries, {
+          type: 'custom', customType: 'modulator-unresolved-checks', data: { checks: result.unresolvedChecks },
+        }],
+      };
+    }
+    return continueWith(review
+      ? `${result.reason}\nThen give your complete verdict again: call modulator_complete_review, or reply with only the JSON.`
+      : result.reason);
   }
 
   /**

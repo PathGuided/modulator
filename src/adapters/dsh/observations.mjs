@@ -11,6 +11,7 @@ import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'nod
 import { fileURLToPath } from 'node:url';
 import {
   analyzeVerificationCommand,
+  captureEditTarget,
   captureGitObservation,
   captureSourceEnd,
   captureStackObservations,
@@ -411,6 +412,7 @@ export function captureObservationsForEvent({
   errorCode = null,
   outputExcerpt = '',
   outputText = outputExcerpt,
+  toolInput = null,
   cancelled = false,
   timedOut = false,
   finishStatus = null,
@@ -478,6 +480,7 @@ export function captureObservationsForEvent({
   if (needsGit && cwd) {
     const gitRes = captureGitObservation(cwd, {
       timeoutMs: gitTimeoutMs,
+      sessionStartMs: Date.now() - safeElapsed,
       diffReads,
       diffTruncated,
       diffOutput:
@@ -519,10 +522,10 @@ export function captureObservationsForEvent({
       (errorCode === 'FS_EDIT_NOT_FOUND' || RE_EDIT_MISMATCH.test(outputExcerpt));
 
     if (isEditMismatch) {
-      const cap = captureFileExcerpt(cwd, path);
+      const cap = captureEditTarget(cwd, path, toolInput, outputExcerpt);
+      if (cap.current) facts.current = cap.current;
       if (cap.excerpt) {
         fileExcerpts.push(cap.excerpt);
-        facts.current = cap.excerpt.content.slice(0, 4096);
         facts.file = cap.excerpt.path;
       } else if (cap.missing) {
         missing.push(cap.missing);

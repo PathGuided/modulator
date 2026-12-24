@@ -10,7 +10,7 @@ On Windows, rules treat Pi's `powershell` tool and DeepSeek Harness's `pwsh` too
 
 ### Chat-Safe Ergonomics & Safety
 - `block-root-traversal` (`tool_call`, `chat`/`build`/`review`) — refuses broad `find`, `ls`, and `grep` lookups such as `/`, `~`, or `..`. The adapter enforces checkout boundaries independently.
-- `edit-mismatch` (`tool_result`, `chat`/`build`) — supplies a bounded current file excerpt (`{current}`) when an `edit` fails to match.
+- `edit-mismatch` (`tool_result`, `chat`/`build`) — when an `edit` fails to match, supplies the current numbered lines around the place it was aimed at (`{current}`, up to 2 KiB). A file that fits is shown whole. If the target text has no clear match, or matches several places equally, the message says so and suggests a search or read instead.
 - `missing-path` (`tool_result`, `chat`/`build`/`review`) — supplies nearby directory entries (`{nearby}`) when a path is missing.
 - `recover-truncated-write` (`tool_result`, `chat`/`build`) — flags a written file that is cut off (`{file}`, `{parse_error}`, `{repair}`).
   - `.json`: the file does not parse. A file that is complete apart from comments, trailing commas or a byte order mark is not flagged.
@@ -25,8 +25,13 @@ On Windows, rules treat Pi's `powershell` tool and DeepSeek Harness's `pwsh` too
 - `limit-root-search-time` (`tool_call`, `build`) — stops a search of the whole disk (`find /`) after 2 minutes when the command has no time limit.
 - `limit-test-time` (`tool_call`, `build`) — stops tests, lint, type checks and inline scripts after 10 minutes when the command has no time limit. See [Time limits for commands](#time-limits-for-commands).
 - `limit-command-time` (`tool_call`, `build`) — stops other commands after 30 minutes when they have no time limit.
-- `green-checkpoint` (`tool_result`, `build`) — guards against finishing with unresolved regressions (`{regressed}`) in checks that passed earlier. `timeout`, `time`, `env` and output pipes do not make a run a different check.
-- `diff-hygiene` (`tool_result`, `build`) — guards against finishing with unresolved working-tree hygiene issues (`{problems}`).
+- `green-checkpoint` (`tool_result`, `build`) — guards against finishing with unresolved regressions (`{regressed}`) in checks that passed earlier. It holds the finish for each regressed command (`{regressed_check}`) until that command recovers, within the refusal limits. `timeout`, `time`, `env` and output pipes do not make a run a different check.
+- `diff-hygiene` (`tool_result`, `build`) — guards against finishing with one of these problems in uncommitted changes (`{problems}`):
+  - An added line with a merge conflict marker (`<<<<<<<` or `>>>>>>>`).
+  - An added line that starts a focused JavaScript or TypeScript test, such as `it.only(` or `fdescribe(`, in a test file.
+  - An untracked `.orig`, `.rej` or `.bak` file beside the file it belongs to.
+
+  Modulator reports the last two only in files changed since the session started. Lines that were already committed never count. Skipped tests, `todo!()`, `NotImplementedError`, lint suppressions and file names such as `debug.js` are often intended and are not reported.
 - `escalate-advisory` (`finish`, `review`, `pass`) — refuses a passing verdict when a substantive defect is marked advisory.
 
 ### Workhorse Habit Rules (Frontier Models Excluded by Default)
