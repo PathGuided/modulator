@@ -180,3 +180,45 @@ await main(['build', process.env.TEST_DIR + '/spec.md', '--mode', 'off'], {
     await assertStopped(command);
   });
 }
+
+// node --test --test-name-pattern='detached harness setup' test/hangup.test.mjs
+test('detached harness setup survives hangups during checkout discovery and review cloning', posixOnly, async t => {
+  const fixture = setup(t);
+  const { root, repo, pids } = fixture;
+  const git = (...args) => execFileSync('git', args, { cwd: repo });
+  git('init', '-q');
+  for (const text of ['before', 'after']) {
+    writeFileSync(join(repo, 'readme'), text);
+    git('add', '.');
+    git('-c', 'user.name=Test', '-c', 'user.email=test@example.com', 'commit', '-qm', text);
+  }
+  // Pause each Git operation once, then hand its original arguments to the installed Git.
+  writeFileSync(join(root, 'git'), `#!/bin/sh
+case "$1 $2" in
+  "rev-parse --show-toplevel"|"clone -q")
+    echo $$ >> "$TEST_DIR/$1"
+    while [ ! -e "$TEST_DIR/continue-$1" ]; do sleep 0.05; done
+    ;;
+esac
+PATH="$ORIGINAL_PATH" exec git "$@"
+`, { mode: 0o755 });
+  writeFileSync(join(root, 'review.mjs'), `
+import { main } from ${JSON.stringify(HARNESS)};
+process.exitCode = await main(['review', 'HEAD~1..HEAD', '--mode', 'off'], {
+  openModel: async () => ({ label: 'mock/workhorse', priced: true, complete: async () => ({
+    role: 'assistant', stopReason: 'stop', timestamp: 0,
+    content: [{ type: 'text', text: '{"verdict":"pass","summary":"OK","findings":[]}' }],
+    usage: { input: 1, output: 1, cacheRead: 0, cacheWrite: 0, cost: { total: 0 } },
+  }) }),
+});
+`);
+  const { child, exited } = start(fixture, false, [join(root, 'review.mjs')], {
+    cwd: repo, env: { MODULATOR_STATE_DIR: join(root, 'state'), PATH: root + ':' + process.env.PATH, ORIGINAL_PATH: process.env.PATH },
+  });
+  for (const phase of ['rev-parse', 'clone']) {
+    pids.push(await pidFrom(join(root, phase), child));
+    process.kill(-child.pid, 'SIGHUP');
+    writeFileSync(join(root, 'continue-' + phase), '');
+  }
+  assert.deepEqual(await exited, [0, null]);
+});
