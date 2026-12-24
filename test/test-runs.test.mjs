@@ -347,6 +347,8 @@ test('limits only test commands that have no time limit', async (t) => {
     [{ command: 'timeout 1200 npm test && npm run lint' }, undefined],
     [{ command: 'npm run dev' }, undefined],
     [{ command: 'npm test &' }, undefined],
+    [{ command: 'npm test --workspace api' }, undefined],
+    [{ command: 'npm test --workspaces' }, undefined],
     [{ command: 'npm run db:test-rollback' }, undefined],
     [{ command: 'npx prisma migrate deploy && npm test' }, undefined],
     [{ command: 'mix ecto.migrate && mix test' }, undefined],

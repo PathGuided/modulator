@@ -39,7 +39,7 @@ Pi's `bash` tool has no default time limit, so one hanging test can block a sess
 
 - The rule keeps any `timeout` that the model passes, and any command that already uses `timeout` on a check.
 - The limit covers the whole command: `npm run build && npm test` gets 10 minutes in total. A test watcher in the foreground is stopped too.
-- Commands that the adapter does not recognize as a check get no limit. Examples are development servers, background commands (`npm test &`), inline scripts (`node -e`) and custom scripts. Migration and rollback commands get none either, because stopping one part-way can damage a database.
+- Commands that the adapter does not recognize as a check get no limit. Examples are development servers, background commands (`npm test &`), inline scripts (`node -e`) and custom scripts. The adapter also skips recognized migrations and rollbacks, including those in package lifecycle scripts. It leaves workspace selections and script chains beyond its inspection depth alone because a hidden migration could be interrupted. It cannot detect database changes inside arbitrary programs.
 - The rule is off in `dsh`, OpenCode and `modulator-harness`, which stop commands after 2 minutes by default.
 
 If your suite needs longer, replace the rule in `.modulator/pack.json`:

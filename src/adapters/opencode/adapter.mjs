@@ -19,6 +19,7 @@ import {
   validateAdapterCapabilities,
   validateEvent,
 } from '../../contracts/index.mjs';
+import { parseCommaList, pickEnv } from '../env.mjs';
 import { createEngine } from '../../core/index.mjs';
 import { createDefaultRegistry } from '../../detectors/index.mjs';
 import {
@@ -638,11 +639,6 @@ function formatModelLabel(model) {
   return 'unknown-model';
 }
 
-function parseCsvEnv(raw) {
-  if (typeof raw !== 'string' || !raw.trim()) return [];
-  return [...new Set(raw.split(',').map((s) => s.trim()).filter(Boolean))];
-}
-
 function normalizeUsage(usage) {
   const result = {};
   if (!usage || typeof usage !== 'object') return result;
@@ -669,32 +665,29 @@ function normalizeUsage(usage) {
 export function resolveOpenCodePluginConfig(ctx = {}, options = {}, env = process.env) {
   const cwd = resolve(options.cwd ?? ctx?.directory ?? ctx?.worktree ?? process.cwd());
 
-  const pickEnv = (primary, fallback) =>
-    env && Object.hasOwn(env, primary) ? env[primary] : env?.[fallback];
-
-  const rawRole = options.role ?? pickEnv('OPENCODE_MODULATOR_ROLE', 'MODULATOR_ROLE') ?? 'chat';
+  const rawRole = options.role ?? pickEnv(env, 'OPENCODE_MODULATOR_ROLE', 'MODULATOR_ROLE') ?? 'chat';
   if (!ROLE_SET.has(rawRole)) {
     throw new Error(
       `Invalid OPENCODE_MODULATOR_ROLE "${rawRole}": expected chat, build, or review`,
     );
   }
 
-  const rawMode = options.mode ?? pickEnv('OPENCODE_MODULATOR_MODE', 'MODULATOR_MODE') ?? null;
+  const rawMode = options.mode ?? pickEnv(env, 'OPENCODE_MODULATOR_MODE', 'MODULATOR_MODE') ?? null;
   if (rawMode !== null && !RUN_MODE_SET.has(rawMode)) {
     throw new Error(
       `Invalid OPENCODE_MODULATOR_MODE "${rawMode}": expected active, silent, or off`,
     );
   }
 
-  const envStacks = parseCsvEnv(pickEnv('OPENCODE_MODULATOR_STACK', 'MODULATOR_STACK'));
+  const envStacks = parseCommaList(pickEnv(env, 'OPENCODE_MODULATOR_STACK', 'MODULATOR_STACK'));
   const optStacks = Array.isArray(options.stacks) ? options.stacks : [];
   const stacks = [...new Set([...optStacks, ...envStacks])];
 
-  const envDisabled = parseCsvEnv(pickEnv('OPENCODE_MODULATOR_DISABLE_RULES', 'MODULATOR_DISABLE_RULES'));
+  const envDisabled = parseCommaList(pickEnv(env, 'OPENCODE_MODULATOR_DISABLE_RULES', 'MODULATOR_DISABLE_RULES'));
   const optDisabled = Array.isArray(options.disabledRules) ? options.disabledRules : [];
   const disabledRules = [...new Set([...optDisabled, ...envDisabled])];
 
-  const rawStateEnv = pickEnv('OPENCODE_MODULATOR_STATE_DIR', 'MODULATOR_STATE_DIR');
+  const rawStateEnv = pickEnv(env, 'OPENCODE_MODULATOR_STATE_DIR', 'MODULATOR_STATE_DIR');
   const stateDir = resolve(
     options.stateDir ??
       (typeof rawStateEnv === 'string' && rawStateEnv.trim()

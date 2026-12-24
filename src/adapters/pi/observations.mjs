@@ -994,6 +994,7 @@ function classifyDirectCommandTokens(tokens, segCwd, repoRoot, rawText, depth = 
     }
     // Another package's script cannot be inspected here, so it proves only its exit code.
     if (rest.some(arg => /^(?:--workspaces?|-ws?|--filter)(?:=|$)/.test(arg))) {
+      if (timing) timing.exempt = true;
       const scriptName = rest[1] === 'run' ? rest[2] : rest[1];
       return KNOWN_VERIFY_SCRIPTS.has(scriptName)
         ? { kind: 'test_run', raw: rawText, scriptName, summaryIsFinal: false }
@@ -1307,7 +1308,7 @@ export function isVerificationCommand(command, cwd = null) {
 function isUnlimitedTestRun(command, cwd) {
   const timing = { exempt: false };
   const analysis = analyzeVerificationCommand(command, { cwd, timing });
-  return Boolean(analysis?.isTestRun) && !analysis.canTimeOut && !timing.exempt;
+  return Boolean(analysis?.isTestRun) && !analysis.escapedCheckout && !analysis.canTimeOut && !timing.exempt;
 }
 
 function matchTsconfigPattern(baseDirRel, pattern, fileRel) {
