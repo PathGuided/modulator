@@ -334,7 +334,9 @@ export function npmOptionWidth(option, next) {
   const equals = option.indexOf('=');
   if (equals > 0) {
     const name = option.slice(0, equals);
-    return npmOptionWidth(name, option.slice(equals + 1)) ? 1 : 0;
+    // npm splits the assignment first. A switch that consumes only itself
+    // leaves the value in the argument list, possibly as the executable.
+    return npmOptionWidth(name, option.slice(equals + 1)) === 2 ? 1 : 0;
   }
   if (option === '--workspaces' || option === '-ws') return next === 'false' ? 2 : 0;
   if (option === '--no-workspaces' && next === 'null') return 0;

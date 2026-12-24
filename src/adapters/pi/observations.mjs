@@ -1324,11 +1324,16 @@ function classifyDirectCommandTokens(tokens, segCwd, repoRoot, rawText, depth = 
       const flag = rest[subIdx];
       // pnpm flags can select other packages. Keep the exit status of a known
       // suite even when the local manifest cannot identify the compiler.
-      if (headBase === 'pnpm' && !['-s', '--silent', '-C', '--verbose', '--offline', '--ignore-scripts'].includes(flag) &&
-          !/^--reporter=(?:append-only|default|ndjson|silent)$/.test(flag)) {
-        trustLocalScript = false;
-        if (timing) timing.exempt = true;
-        subIdx += ['--dir', '-F', '--filter-prod', '--reporter', '--workspace-concurrency'].includes(flag) ? 2 : 1;
+      if (headBase === 'pnpm' && flag !== '-C') {
+        const outputOption = ['--reporter', '--loglevel', '--log-level'].includes(flag);
+        const local = ['-s', '--silent', '--verbose', '--offline', '--ignore-scripts', '--color', '--no-color'].includes(flag) ||
+          /^--(?:reporter|color|loglevel|log-level)=\S+$/.test(flag) ||
+          (outputOption && /^[\w-]+$/.test(rest[subIdx + 1] ?? '') && !rest[subIdx + 1].startsWith('-'));
+        if (!local) {
+          trustLocalScript = false;
+          if (timing) timing.exempt = true;
+        }
+        subIdx += outputOption || ['--dir', '-F', '--filter-prod', '--workspace-concurrency'].includes(flag) ? 2 : 1;
         continue;
       }
       let dirArg = null;
