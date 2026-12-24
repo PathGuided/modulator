@@ -10,6 +10,7 @@ import { parseReviewVerdict } from '../adapters/pi/spawn-review.mjs';
 import { BASH_TOOL, killGroups, runBash } from './bash.mjs';
 import { hangupStopsRun } from '../hangup.mjs';
 import { startModulator } from './modulator.mjs';
+import { SESSION_VERSION } from './saved-session.mjs';
 
 const MAX_REFUSED_FINISHES = 8;
 
@@ -80,12 +81,16 @@ const textOf = message => message.content.filter(block => block.type === 'text')
  * `reviewer` is the `{ complete, retry, model, contextWindow }` used for self-reviews.
  * `createFileTools(cwd)` adds Pi's file tools to bash. A review gets only `read`, as in Pi.
  * `spend` is shared with self-reviews, so one limit covers the whole run.
+ * `saved` is a session from `readSession` to continue instead of starting `task`.
+ * `maxTurns` stops the run after that many new turns. Self-review turns do not count.
  */
 export async function runSession({
   role, task, cwd, repoPath = cwd, complete, model, contextWindow = null, mode = 'active', stacks = [],
   retry = request => request(), reviewer = { complete, retry, model, contextWindow }, createFileTools = null,
   stateDir, runDir, signal, spend, startedAt = Date.now(), minutes, reviewDepth = 0, onWarning = () => {},
+  saved = null, maxTurns = Infinity,
 }) {
+  if (saved) ({ task } = saved);
   if (!isPathOutsideCheckout(runDir, cwd)) throw new Error(`Run directory must be outside the checkout: ${runDir}`);
   mkdirSync(runDir, { recursive: true, mode: 0o700 });
   const sessionId = `${role}-${basename(runDir)}`;
@@ -96,11 +101,11 @@ export async function runSession({
   const logMessage = message => log({ type: 'message_end', message });
   const now = () => new Date().toISOString();
   const baseSha = role === 'build' ? git(cwd, 'rev-parse', 'HEAD') : null;
+  if (saved && saved.startCommit !== baseSha) throw new Error('The saved starting commit does not match HEAD.');
   const usage = { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, cost: { total: 0 } };
   const groups = new Set();
   const fileTools = createFileTools?.(cwd).filter(tool => role === 'build' || tool.declaration.name === 'read') ?? [];
   let reviews = 0;
-  let lastReview = null;
 
   async function reviewRunner({ workspacePath, signal: reviewSignal, reviewDepth: depth, reviewBrief }) {
     const result = await runSession({
@@ -117,9 +122,9 @@ export async function runSession({
   }
 
   log({ type: 'session', version: 3, id: sessionId, timestamp: now(), cwd });
-  const { controller, startText, openGates, reviewRequired, parentLimits } = await startModulator({
+  const { controller, startText, openGates, reviewRequired, parentLimits, events, unrestoredChecks, lastReview: restoredReview } = await startModulator({
     role, mode, cwd, repoPath, stacks, stateDir, scratchDir: join(runDir, 'scratch'), model, sessionId, reviewDepth, reviewRunner, onWarning,
-    fileTools: fileTools.length > 0,
+    fileTools: fileTools.length > 0, saved,
     onDelivery: (event, actions, outcomes) => log({ type: 'modulator', timestamp: now(), event: event.type, actions, outcomes }),
   });
   if (parentLimits.max_spend_usd != null) spend.limit = Math.min(spend.limit, parentLimits.max_spend_usd);
@@ -129,19 +134,33 @@ export async function runSession({
     signal = AbortSignal.any([signal, AbortSignal.timeout(remaining)]);
   }
   const system = systemPrompt({ role, cwd, transcriptPath, startText, fileTools });
-  let messages = [{ role: 'user', content: task, timestamp: Date.now() }];
-  let turn = 0;
+  let messages = saved?.messages ?? [{ role: 'user', content: task, timestamp: Date.now() }];
+  const earlierTurns = saved?.turns ?? 0;
+  let turn = earlierTurns;
+  const withFindings = review => review?.verdict === 'needs-fix' ? { ...review, findings: listFindings(review) } : review;
+  // Only an active run gates on a review.
+  let lastReview = mode === 'active' ? withFindings(restoredReview) : null;
   let refused = 0;
   let context = 0;
   let report = '';
-  log({ type: 'harness_start', timestamp: now(), run: { role, model, mode, baseSha, system } });
+  log({ type: 'harness_start', timestamp: now(), run: { role, model, mode, baseSha, system, ...(saved && { earlierTurns }) } });
   log({ type: 'agent_start' });
-  logMessage(messages[0]);
+  if (!saved) logMessage(messages[0]);
 
   function save() {
     const text = JSON.stringify(messages, null, 1);
     writeFileSync(transcriptPath, text, { mode: 0o600 });
     return text;
+  }
+
+  /** Save what `modulator-harness continue` needs. */
+  function saveSession(outcome) {
+    // A stopped run can end with a reply that nothing answered. The model can repeat it.
+    const unanswered = messages.at(-1).role === 'assistant' && !['finished', 'blocked'].includes(outcome);
+    const complete = unanswered ? messages.slice(0, -1) : messages;
+    writeFileSync(join(runDir, 'session.json'), JSON.stringify({
+      version: SESSION_VERSION, startCommit: baseSha, task, messages: complete, ...(events && { events }),
+    }), { mode: 0o600 });
   }
 
   function say(text) {
@@ -154,7 +173,10 @@ export async function runSession({
       await controller.onCancelOrTimeout({ kind: outcome === 'cancelled' ? 'cancelled' : 'timeout', reason });
     }
     save();
-    const result = { outcome, reason, report, turns: turn, usage, ...rest };
+    if (role === 'build') saveSession(outcome);
+    const result = {
+      outcome, reason, report, turns: turn - earlierTurns, usage, ...(saved && { unrestored_checks: unrestoredChecks }), ...rest,
+    };
     log({ type: 'agent_settled', aborted: signal.aborted });
     log({ type: 'harness_end', timestamp: now(), result });
     return result;
@@ -286,7 +308,7 @@ export async function runSession({
     });
     if (attempt.reviewResult) {
       const review = attempt.reviewResult;
-      lastReview = review.verdict === 'needs-fix' ? { ...review, findings: listFindings(review) } : review;
+      lastReview = withFindings(review);
     }
     if (signal.aborted) return null;
     if (attempt.refused) {
@@ -309,10 +331,11 @@ export async function runSession({
     if (lastReview && lastReview.verdict !== 'pass') {
       return end('blocked', { reason: `The last self-review asked for fixes and no later review passed.${skipped}`, findings: lastReview.findings });
     }
-    if (reviewRequired && !attempt.reviewResult) {
+    if (reviewRequired && !attempt.reviewResult && !attempt.alreadyReviewed) {
       return end('blocked', { reason: `The current changes did not receive the required self-review.${skipped}` });
     }
-    return end('finished', { reviewed: lastReview?.verdict === 'pass', findings: lastReview?.findings ?? [] });
+    const reviewed = lastReview?.verdict === 'pass' && Boolean(attempt.reviewResult || attempt.alreadyReviewed);
+    return end('finished', { reviewed, findings: lastReview?.findings ?? [] });
   }
 
   // Pi returns only the last response. Charge and record each provider attempt
@@ -339,6 +362,7 @@ export async function runSession({
         return await end('out-of-budget', { reason: `Time limit of ${minutes} minutes reached.` });
       }
       if (spend.usd >= spend.limit) return await end('out-of-budget', { reason: `Spending limit of $${spend.limit.toFixed(2)} reached.` });
+      if (turn - earlierTurns >= maxTurns) return await end('turn-limit', { reason: `Turn limit reached. New turns: ${maxTurns}.` });
 
       turn += 1;
       log({ type: 'turn_start' });

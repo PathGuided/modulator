@@ -33,6 +33,7 @@ import {
   captureObservationsForEvent,
   captureOutputSummary,
   checkoutRoot,
+  isGitDiffCommand,
   isPathOutsideCheckout,
   sha256Prefixed,
 } from './observations.mjs';
@@ -223,7 +224,7 @@ export function createPiEventStore({ stateDir, eventsDir = null, repoPath = proc
 }
 
 // A shared prefix must not merge two long provider call IDs.
-function boundedCallId(id) {
+export function boundedCallId(id) {
   const value = String(id);
   return value.length > 128 ? sha256Prefixed(value) : value;
 }
@@ -269,13 +270,13 @@ function extractTextFromContent(content) {
     .join('\n');
 }
 
-function extractPathFromInput(input) {
+export function extractPathFromInput(input) {
   if (!input || typeof input !== 'object') return undefined;
   const candidate = input.path ?? input.file ?? input.file_path ?? input.target;
   return typeof candidate === 'string' && candidate.length > 0 ? candidate.slice(0, 4096) : undefined;
 }
 
-function extractCommandFromInput(toolName, input) {
+export function extractCommandFromInput(toolName, input) {
   if (!input || typeof input !== 'object') return undefined;
   if (toolName !== 'bash' && typeof input.command !== 'string') return undefined;
   return typeof input.command === 'string' && input.command.length > 0
@@ -681,6 +682,75 @@ export function createPiHookController({
     return { started: true, mode: currentMode, event: startEvent, decision, outcomes };
   }
 
+  /**
+   * Continue an earlier build at `turns`: rebuild limits, cooldowns, open checks and
+   * the last review from its events. Nothing is delivered and no tool runs again.
+   * Returns the last review whose verdict still applies, or null.
+   */
+  function restore(events, turns) {
+    turn = turns;
+    if (adapter.getMode() === 'off') return null;
+    let lastReview = null;
+    const { git: current } = captureGitObservation(sessionCwd);
+    // The last call that could change files stands for changes that no event recorded.
+    const unrecorded = stackSession.restore(events, [...(current?.changed_files ?? []), ...(current?.untracked_files ?? [])]);
+    const lastChange = events.findLast(event => event.type === 'tool_result' && ['bash', 'edit', 'write'].includes(event.tool));
+    const history = events.filter(event => event.type !== 'start');
+    const diffs = [];
+    let readCurrentDiff = false;
+    for (const [index, saved] of history.entries()) {
+      // Earlier cost and time do not count toward this run's limits.
+      const { usage, ...event } = structuredClone(saved);
+      if (event.observations) delete event.observations.elapsed_ms;
+      if (event.review_result) delete event.review_result.usage;
+      if (event.model) event.model = model;
+      if (saved === lastChange && Object.keys(unrecorded).length) {
+        event.observations = { ...event.observations, facts: { ...event.observations?.facts, ...unrecorded } };
+      }
+      event.session_id = sessionId;
+      event.seq = nextSeq();
+      recordAndValidateEvent(event);
+      const { actions } = engine.evaluate(event);
+      const reviewRan = history[index + 1]?.review_result;
+      if (actions.length) {
+        engine.reportDelivery(actions.map(({ record_id, rule_id, action_type }) => ({
+          record_id, rule_id, injected_bytes: 0,
+          ...(action_type === 'review' && !reviewRan
+            ? { status: 'failed', failure_reason: 'The saved session has no result for this review' }
+            : { status: 'delivered' }),
+        })));
+      }
+
+      const { git } = event.observations ?? {};
+      if (git?.diff_sha256 && git.diff_read_sha256 === git.diff_sha256 && git.diff_sha256 === current?.diff_sha256) {
+        readCurrentDiff = true;
+      }
+      if (event.type === 'tool_result' && event.exit_code === 0 && !event.truncated && isGitDiffCommand(event.command)) {
+        diffs.push(event.output_excerpt);
+      }
+      if (event.review_result) {
+        reviewRound += 1;
+        const { verdict } = event.review_result;
+        if (verdict !== 'pass') repairRound += 1;
+        if (verdict === 'pass' || verdict === 'needs-fix') {
+          lastReview = event.review_result;
+          if (git?.review_sha256) reviewedRevisions.add(git.review_sha256);
+        }
+        if (verdict === 'needs-fix') openReview = unanswered(event.review_result, currentChange(git));
+      } else if (event.type === 'finish' && event.finish_status === 'accepted') {
+        openReview = null;
+        if (lastReview?.verdict !== 'pass') lastReview = null;
+      }
+    }
+    if (repairRound) phase = sanitizePhase(`repair-${repairRound}`);
+
+    captureGitObservation(sessionCwd, { diffReads, diffOutput: diffs.join('\n'), diffTruncated: readCurrentDiff });
+    // A diff never prints untracked files. Whether they existed when it was read is
+    // known only when a saved observation matches the current changes.
+    if (!readCurrentDiff) for (const path of current?.untracked_files ?? []) diffReads.delete(path);
+    return lastReview;
+  }
+
   async function onModelSelect(event = {}, ctx = {}) {
     model = formatModelLabel(event.model ?? ctx.model ?? model);
     updateUiStatus(ctx);
@@ -1079,6 +1149,8 @@ export function createPiHookController({
     const result = await attemptFinish(event, ctx);
     const scope = reviewScope;
     if (!scope) return result;
+    // An earlier review can cover these changes when a session continues after it.
+    if (reviewedRevisions.has(scope.revision)) result.alreadyReviewed = true;
     if (scope.revision && ['pass', 'needs-fix'].includes(result.reviewResult?.verdict)) reviewedRevisions.add(scope.revision);
     if (!result.accepted || result.mode === 'silent') return result;
 
@@ -1278,10 +1350,7 @@ export function createPiHookController({
         }
 
         if (rr.verdict === 'needs-fix') {
-          openReview = {
-            result: rr, reviewedDiff: currentChange(observations.git), lastDiff: currentChange(observations.git),
-            open: findingsToAnswer(rr), rejected: [], refused: false, stopped: false,
-          };
+          openReview = unanswered(rr, currentChange(observations.git));
         }
         // Return to builder for repair (needs-fix, failed, timeout, cancelled NEVER count as pass).
         if (rr.verdict === 'cancelled' && (cancellationRecorded || deliveryCtx.signal?.aborted)) {
@@ -1361,10 +1430,17 @@ export function createPiHookController({
     };
   }
 
+  function unanswered(result, reviewedDiff) {
+    return {
+      result, reviewedDiff, lastDiff: reviewedDiff,
+      open: findingsToAnswer(result), rejected: [], refused: false, stopped: false,
+    };
+  }
+
   /** Identify the build's work. Committing or rebasing it without edits is not a repair. */
   function currentChange(git) {
     // A clean checkout has no diff. Missing or incomplete Git data cannot prove a repair.
-    return reviewScope?.revision ?? reviewScope?.commits ?? (git?.dirty === false ? null : git?.diff_sha256);
+    return reviewScope?.revision ?? reviewScope?.commits ?? git?.review_sha256 ?? (git?.dirty === false ? null : git?.diff_sha256);
   }
 
   /**
@@ -1577,6 +1653,7 @@ export function createPiHookController({
   return {
     attachToPi,
     onSessionStart,
+    restore,
     onModelSelect,
     onInput,
     onBeforeAgentStart,
