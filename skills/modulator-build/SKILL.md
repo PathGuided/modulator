@@ -98,4 +98,9 @@ Before finishing:
 4. If `modulator_complete_build` returns a refusal, read the refusal carefully, fix the exact gap (for example a hygiene issue, a regression, a review finding, or, with an archived v1 profile, a missing matrix or certification), re-run verification, and call `modulator_complete_build` again.
 5. Always finish by calling `modulator_complete_build`—do not stop with a prose-only reply.
 
-If an isolated review returns `needs-fix`, check each finding against the spec and the user's requests before you change code. Fix the correct ones. When a finding contradicts a requirement, leave the code as it is and pass `rejected_findings` with the finding's number and the requirement's exact words. The user sees each rejection.
+If an isolated review returns `needs-fix`, check each finding against the spec and the user's requests before you change code. Fix the correct ones. For each incorrect finding, include its number in `rejected_findings` and supply one of these fields alongside `finding`.
+
+- Use `requirement` to quote the exact words of the spec or user request that contradict the finding.
+- For a factual error, use `evidence` to cite a repository-relative path, a line number and at least eight exact characters from that line, for example `src/main.js:12: import { run } from './run.js'`.
+
+The user sees each rejection and must verify your interpretation of the evidence.

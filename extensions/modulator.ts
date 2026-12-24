@@ -345,13 +345,16 @@ const completeBuildParameters = Type.Object({
 		Type.Array(
 			Type.Object({
 				finding: Type.Number({ description: "Number of the finding in the review message." }),
-				requirement: Type.String({
+				requirement: Type.Optional(Type.String({
 					description: "The requirement it contradicts, in the exact words of the spec or the user.",
-				}),
+				})),
+				evidence: Type.Optional(Type.String({
+					description: "For a factual error, cite path:line: exact source text (at least 8 characters from that line).",
+				})),
 			}),
 			{
 				description:
-					"Only after a needs-fix review: findings you did not apply because they contradict a requirement. The user sees them.",
+					"After a needs-fix review, give exactly one of requirement or evidence per rejected finding. The user sees each rejection.",
 			},
 		),
 	),

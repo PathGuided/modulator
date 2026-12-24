@@ -203,6 +203,19 @@ test('a rejected summary-only review points to the reported finding', async t =>
   assert.equal(result.findings[result.rejected_findings[0].number - 1].summary, REJECT.summary);
 });
 
+// node --test --test-name-pattern='factual rejection' test/harness.test.mjs
+test('a factual rejection requires matching source evidence and stays unverified', async t => {
+  const evidence = 'add.mjs:1: export const add = (a, b) => a + b;';
+  const { complete } = scripted([
+    fix('+'), text('Done.'), text(REJECT), text('Rejected 1 evidence: the reviewer is wrong'),
+    text(`Rejected 1 evidence: ${evidence}`),
+  ]);
+  const result = await build(setup(t), complete);
+  assert.equal(result.outcome, 'finished', result.reason);
+  assert.equal(result.reviewed, false);
+  assert.deepEqual(result.rejected_findings, [{ number: 1, evidence, verified: false }]);
+});
+
 test('rejecting a finding does not excuse a later change that no review covered', async t => {
   const repo = setup(t);
   configure(repo, { budgets: { retries: { max_review_passes_per_session: 1 } } });

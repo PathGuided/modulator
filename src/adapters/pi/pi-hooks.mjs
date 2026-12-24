@@ -34,7 +34,7 @@ import {
   isPathOutsideCheckout,
   sha256Prefixed,
 } from './observations.mjs';
-import { describeFinding, findingsToAnswer, quotesRequirement } from './isolated-review.mjs';
+import { citesSource, describeFinding, findingsToAnswer, quotesRequirement } from './isolated-review.mjs';
 import { createStackSession, finishStackEvidence } from '../stack-session.mjs';
 
 const RE_SESSION_ID = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/;
@@ -360,7 +360,7 @@ export function createPiHookController({
   initialSeq = 0,
   onEvent = null,
   onDelivery = null,
-  rejectionHelp = 'call modulator_complete_build with rejected_findings: [{ "finding": <number>, "requirement": "<exact words from the spec or the user>" }].',
+  rejectionHelp = 'Call modulator_complete_build with rejected_findings. For a requirement conflict, use { "finding": <number>, "requirement": "<exact words from the spec or the user>" }. For a factual error, use { "finding": <number>, "evidence": "<path>:<line>: <exact source text, 8+ characters>" }. The user must verify your interpretation.',
   onReviewSkipped = (message) => process.stderr.write(`modulator: ${message}\n`),
 } = {}) {
   if (!adapter || typeof adapter.getCapabilities !== 'function' || typeof adapter.applyDecision !== 'function') {
@@ -1203,7 +1203,7 @@ export function createPiHookController({
           refused: true,
           reason: [
             verdictCtx.finishRefusal?.reason, reviewOut.repairPrompt,
-            rr.verdict === 'needs-fix' && `Do not apply a finding that contradicts a requirement. Reject it instead: ${rejectionHelp}`,
+            rr.verdict === 'needs-fix' && `Reject incorrect findings with evidence. ${rejectionHelp}`,
           ].filter(Boolean).join('\n') ||
             reviewOut.failure_reason || 'Isolated review did not pass.',
           reviewResult: rr,
@@ -1276,9 +1276,17 @@ export function createPiHookController({
     const changed = diffSha256 !== undefined && diffSha256 !== review.lastDiff;
     const isRejected = number => review.rejected.some(r => r.number === number);
     const problems = [];
-    for (const { finding: number, requirement } of rejections) {
+    for (const { finding: number, requirement, evidence } of rejections) {
       if (!review.open.includes(number) || isRejected(number)) continue;
-      if (quotesRequirement(requirement, requirements)) {
+      if (evidence !== undefined) {
+        if (requirement !== undefined) {
+          problems.push(`Finding ${number}: give either a requirement or factual evidence, not both.`);
+        } else if (citesSource(checkoutRoot(sessionCwd), evidence)) {
+          review.rejected.push({ number, evidence, verified: false });
+        } else {
+          problems.push(`Finding ${number}: cite a repository-relative path, line number and at least 8 exact characters from that line.`);
+        }
+      } else if (quotesRequirement(requirement, requirements)) {
         review.rejected.push({ number, requirement: String(requirement) });
       } else {
         problems.push(`Finding ${number} was not rejected: "${requirement}" is not in the spec or the user's messages. Quote the requirement's own words, not only its ID.`);
@@ -1290,8 +1298,11 @@ export function createPiHookController({
     if (open.length === 0) {
       const { result, rejected } = review;
       if (rejected.length) {
-        tellUser(ctx, `modulator: the build finished without applying these review findings. Check that the quoted requirements justify it.\n${
-          rejected.map(r => `${describeFinding(result, r.number)}\nRequirement quoted: "${r.requirement}"`).join('\n')}`);
+        const details = rejected.map(r => {
+          const reason = r.evidence ? `Factual rejection (unverified): ${r.evidence}` : `Requirement quoted: "${r.requirement}"`;
+          return `${describeFinding(result, r.number)}\n${reason}`;
+        });
+        tellUser(ctx, `modulator: the build finished without applying these review findings. Check each rejection.\n${details.join('\n')}`);
       }
       return { rejectedFindings: rejected, changedSinceReview: diffSha256 !== review.reviewedDiff };
     }
@@ -1306,7 +1317,7 @@ export function createPiHookController({
         accepted: false, refused: true,
         reason: [
           'Cannot finish yet. These review findings are neither fixed nor rejected:', list, ...problems,
-          `Fix each correct finding. If one contradicts a requirement, reject it: ${rejectionHelp}`,
+          `Fix each correct finding. ${rejectionHelp}`,
           'If you finish again without doing either, the build stops and the user is told that these findings are open.',
         ].join('\n'),
       };

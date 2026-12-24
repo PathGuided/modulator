@@ -60,8 +60,8 @@ function git(cwd, ...args) {
 // The builder has no completion tool here, so it rejects findings in its reply.
 function splitReport(report) {
   const rejections = [];
-  const brief = report.replace(/^[ \t*-]*Rejected (\d+)[ \t*-]*:(.+)$/gim, (_, finding, requirement) => {
-    rejections.push({ finding: Number(finding), requirement: requirement.trim() });
+  const brief = report.replace(/^[ \t*-]*Rejected (\d+)( evidence)?[ \t*-]*:(.*)$/gim, (_, finding, factual, text) => {
+    rejections.push({ finding: Number(finding), [factual ? 'evidence' : 'requirement']: text.trim() });
     return '';
   });
   return { brief: brief.trim().slice(0, 4000), rejections };

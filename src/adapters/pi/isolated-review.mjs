@@ -23,6 +23,7 @@ import {
   REVIEW_OUTCOME_VERDICT_SET,
 } from '../../contracts/index.mjs';
 import {
+  captureFileExcerpt,
   captureGitObservation,
   isPathOutsideCheckout,
 } from './observations.mjs';
@@ -256,6 +257,17 @@ export function quotesRequirement(quote, requirements) {
   const text = plainText(quote).replace(/^req-[\w.-]+\W*/, '').replace(/[\s.,;:…]+$/, '');
   const sources = Array.isArray(requirements) ? requirements : [requirements];
   return text.length >= MIN_QUOTE_LENGTH && sources.some(source => plainText(source).includes(text));
+}
+
+// Check that the cited source exists. The user judges whether it disproves the finding.
+export function citesSource(root, evidence) {
+  if (typeof evidence !== 'string' || /[\x00-\x1f\x7f]/.test(evidence)) return false;
+  const match = /^([^:]+):([1-9]\d*):(.+)$/.exec(evidence);
+  if (!match) return false;
+  const [, path, line, fragment] = match;
+  if (isAbsolute(path) || fragment.trim().length < MIN_QUOTE_LENGTH) return false;
+  const { excerpt } = captureFileExcerpt(root, path, { startLine: Number(line), maxLines: 1 });
+  return excerpt?.start_line === Number(line) && excerpt.content.includes(fragment.trim());
 }
 
 /**

@@ -2266,6 +2266,31 @@ test('A review finding is rejected only by quoting a requirement, and the user s
   assert.doesNotMatch(stored, /greeting must be/, 'spec text stays out of the event log');
 });
 
+// node --test --test-name-pattern='factual rejection' test/pi-adapter.test.mjs
+test('a factual rejection cannot bypass other findings or substitute for an invalid quote', async t => {
+  const { controller, ctx, uiNotices } = await buildWithOpenFindings(t);
+  const evidence = 'src/app.mjs:1: export const greet = () => "bye";';
+  const submit = (...rejections) => controller.onFinishAttempt({
+    requirements: REVIEW_REQUEST, rejected_findings: rejections,
+  }, ctx);
+  for (const invalid of [
+    { evidence: 'the reviewer is wrong' }, { evidence: 'src/app.mjs:1: invented source' },
+    { evidence: evidence.replace(':1:', ':999:') }, { evidence, requirement: 'invented requirement' },
+  ]) {
+    const refusal = await submit({ finding: 3, ...invalid });
+    assert.equal(refusal.accepted, false);
+    assert.match(refusal.reason, /Handle null/);
+  }
+  const partial = await submit({ finding: 3, evidence });
+  assert.equal(partial.accepted, false);
+  assert.match(partial.reason, /Say hello/);
+  assert.doesNotMatch(partial.reason, /Handle null/);
+  const accepted = await submit({ finding: 1, requirement: 'The greeting must be bye' });
+  assert.equal(accepted.accepted, true);
+  assert.match(uiNotices.at(-1).msg, /Handle null[^]*unverified[^]*src\/app.mjs:1/i);
+  assert.doesNotMatch(JSON.stringify(controller.getEmittedEvents()), /export const greet/);
+});
+
 test('A changed diff answers a review finding unless the builder said it was not applied', async t => {
   const fixed = await buildWithOpenFindings(t);
   fixed.edit('export const greet = name => name && "bye";\n');
