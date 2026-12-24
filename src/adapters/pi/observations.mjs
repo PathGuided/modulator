@@ -88,6 +88,11 @@ const DIRECT_TEST_RUNNERS = new Set([
   'vitest', 'jest', 'mocha', 'ava', 'pytest', 'rspec', 'phpunit', 'rollback', 'migrate',
 ]);
 
+const PACKAGE_RUNNERS = new Set(['npm', 'pnpm', 'yarn', 'npx', 'bun', 'bunx']);
+const COMMAND_WRAPPERS = new Set([
+  'env', 'sudo', 'command', 'exec', 'time', 'nice', 'nohup', 'xargs', 'bundle', 'uv', 'poetry',
+  ...PACKAGE_RUNNERS,
+]);
 const RE_DYNAMIC_TARGET = /[$~*?{\[]/;
 // Stopping one part-way can leave a database half changed.
 const RE_MIGRATION = /\b(?:migrate|rollback|migrations?:\w+|run[-_]?migrations?|alembic|flyway|liquibase|dbmate|sqitch)\b/i;
@@ -1017,9 +1022,17 @@ function classifyDirectCommandTokens(tokens, segCwd, repoRoot, rawText, depth = 
       return classifyDirectCommandTokens(inner, segCwd, repoRoot, rawText, depth, timing);
     }
   }
-  if (timing && ['env', 'sudo', 'command'].includes(headBase) &&
-      rest.some(arg => /^(?:g?timeout|npm|pnpm|yarn|bun|(?:ba|da|z|k)?sh)$/.test(basename(arg)))) {
-    timing.exempt = true;
+  // A launcher can forward a deadline or run another package's scripts.
+  // Look at its arguments even when the outer command parsed successfully.
+  if (timing && COMMAND_WRAPPERS.has(headBase)) {
+    for (let i = 1; i < rest.length; i += 1) {
+      const bin = basename(rest[i]);
+      if (/^g?timeout$/.test(bin) && rest[i + 1]) {
+        const nested = unwrapCommand(rest.slice(i));
+        timing.exempt ||= nested.timeLimited || nested.tokens[0] === rest[i];
+      }
+      if (PACKAGE_RUNNERS.has(bin) || /^(?:ba|da|z|k)?sh$/.test(bin)) timing.exempt = true;
+    }
   }
   if (timing && /^(?:ba|da|z|k)?sh$/.test(headBase)) {
     const option = rest.findIndex(arg => /^-[a-zA-Z]*c[a-zA-Z]*$/.test(arg));
@@ -1028,7 +1041,7 @@ function classifyDirectCommandTokens(tokens, segCwd, repoRoot, rawText, depth = 
       else analyzeVerificationCommand(rest[option + 1], { cwd: segCwd, repoRoot, depth: depth + 1, timing });
     }
   }
-  if (['npm', 'pnpm', 'yarn', 'npx', 'bun', 'bunx'].includes(headBase)) {
+  if (PACKAGE_RUNNERS.has(headBase)) {
     if (timing) {
       timing.packageCommand = true;
       // These selectors can run a different package's scripts or several at once.
@@ -1111,6 +1124,8 @@ function classifyDirectCommandTokens(tokens, segCwd, repoRoot, rawText, depth = 
       if (flag === '--prefix' || flag === '-C' || flag === '--cwd') {
         dirArg = rest[subIdx + 1] ?? null;
         subIdx += 2;
+      } else if (timing && ['--loglevel', '--userconfig', '--registry', '--cache', '--config', '--store-dir'].includes(flag)) {
+        subIdx += 2;
       } else if (flag.startsWith('--prefix=')) {
         dirArg = flag.slice('--prefix='.length);
         subIdx += 1;
@@ -1118,6 +1133,10 @@ function classifyDirectCommandTokens(tokens, segCwd, repoRoot, rawText, depth = 
         dirArg = flag.slice('--cwd='.length);
         subIdx += 1;
       } else {
+        // Unknown options can consume the next word. Do not guess which
+        // package script runs if that would look like a subcommand.
+        if (timing && !flag.includes('=') && !/^(?:--|--verbose|-v|--offline|--ignore-scripts)$/.test(flag) &&
+            !(headBase === 'bun' && /^(?:-e|--eval|-p|--print|-)$/.test(flag))) timing.exempt = true;
         subIdx += 1;
       }
       if (timing && dirArg && RE_DYNAMIC_TARGET.test(dirArg)) timing.exempt = true;
@@ -1150,7 +1169,9 @@ function classifyDirectCommandTokens(tokens, segCwd, repoRoot, rawText, depth = 
     } else if (sub === 'test' || sub === 't') {
       scriptName = 'test';
       extraArgs = rest.slice(subIdx + 1);
-    } else if ((headBase === 'pnpm' || headBase === 'yarn') && !PKG_MANAGER_BUILTINS.has(sub)) {
+    } else if ((headBase === 'pnpm' || headBase === 'yarn' || (timing && headBase === 'bun' &&
+        !rest.slice(1, subIdx).some(arg => ['-e', '--eval', '-p', '--print'].includes(arg)))) &&
+        !PKG_MANAGER_BUILTINS.has(sub)) {
       scriptName = sub;
       extraArgs = rest.slice(subIdx + 1);
     }
