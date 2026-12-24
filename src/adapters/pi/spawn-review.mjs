@@ -100,6 +100,24 @@ export function parseReviewVerdict(message) {
   };
 }
 
+/** Return the `finish` event fields for a review's final message, or null without a valid verdict. */
+export function reviewFinishFields(message, reviewerSessionId) {
+  const parsed = parseReviewVerdict(message);
+  if (!parsed) return null;
+  // A pass that lists a blocking finding contradicts itself and is not an approval.
+  const verdict = parsed.findings.some(f => f.severity === 'blocking') ? 'needs-fix' : parsed.verdict;
+  return {
+    verdict,
+    review_result: {
+      reviewer_session_id: reviewerSessionId,
+      verdict,
+      findings: parsed.findings,
+      summary: parsed.summary.slice(0, 8000),
+      error: null,
+    },
+  };
+}
+
 export function runPiSubsessionReview(params) {
   const { signal, workspacePath, model, thinking, reviewDepth, task, reviewBrief, prompt } = params;
   const cancelled = { verdict: 'cancelled', findings: [], error: 'Isolated review cancelled' };

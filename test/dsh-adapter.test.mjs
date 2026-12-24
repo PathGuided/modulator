@@ -1241,6 +1241,113 @@ describe('DeepSeek Harness (dsh) v2 Adapter & Cordis Plugin (offline)', () => {
     chatHandle.dispose();
   });
 
+  // node --test --test-name-pattern='review verdict' test/dsh-adapter.test.mjs
+  describe('review verdict from the final answer', () => {
+    const DATA_LOSS_PASS = {
+      verdict: 'pass',
+      summary: 'Looks good.',
+      findings: [{ severity: 'LOW', file: 'src/app.ts', summary: 'Data loss on retry', actionable: false }],
+    };
+
+    async function startReview(t, overrides = {}) {
+      const ws = makeTempWorkspace();
+      t.after(() => ws.cleanup());
+      const cordis = createCordisMock({ cwd: ws.repoDir });
+      const handle = attachDshModulator(cordis.ctx, {
+        cwd: ws.repoDir, stateDir: ws.stateDir, role: 'review', mode: 'active', stacks: [],
+        disabledRules: ['fresh-self-review'], captureEvents: true, env: {}, ...overrides,
+      });
+      t.after(() => handle.dispose());
+      const agent = cordis.makeAgent('sess-review');
+      return {
+        handle,
+        agent,
+        // One model step whose answer the host commits before it dispatches `agent/turn-stopping`.
+        async answer(value, { finish = 'stop', content, ...data } = {}) {
+          await cordis.preStep(agent);
+          const text = typeof value === 'string' ? value : JSON.stringify(value);
+          cordis.emitSessionEvent(agent, {
+            type: 'assistant/message',
+            data: {
+              turn: 1, step: 1, ...data,
+              message: { role: 'assistant', content: content ?? [{ type: 'reasoning', text: 'thinking' }, { type: 'text', text }] },
+              stream: [{ type: 'chunk', time: 1, chunk: { type: 'finish', reason: { kind: finish } } }],
+            },
+          });
+          await cordis.turnStopping(agent);
+          return handle.getEmittedEvents().at(-1);
+        },
+      };
+    }
+
+    it('asks once to correct a pass that calls data loss advisory', async (t) => {
+      const { handle, agent, answer } = await startReview(t);
+      const attempt = await answer(DATA_LOSS_PASS);
+      assert.equal(attempt.verdict, 'pass');
+      assert.deepEqual(attempt.review_result.findings, [
+        { severity: 'advisory', summary: 'Data loss on retry', path: 'src/app.ts' },
+      ]);
+      assert.equal(agent.steered.length, 1);
+      assert.match(extractMessageText(agent.steered[0].content), /\[escalate-advisory\] A defect is marked advisory/);
+
+      await answer(DATA_LOSS_PASS);
+      assert.equal(agent.steered.length, 1, 'the correction is bounded');
+      const record = handle.recordStore.readAll().find((r) => r.opportunity.rule_id === 'escalate-advisory');
+      assert.equal(record.delivery.status, 'delivered');
+      assert.equal(record.response.status, 'within_window');
+    });
+
+    it('checks the findings of a rejection and settles a consistent pass', async (t) => {
+      const rejection = await startReview(t);
+      await rejection.answer({
+        verdict: 'needs-fix', findings: [{ severity: 'HIGH', file: 'test/app.test.ts', summary: 'Weak assertion' }],
+      });
+      assert.match(extractMessageText(rejection.agent.steered[0]?.content), /\[trace-test-flaw\]/);
+
+      const pass = await startReview(t);
+      const attempt = await pass.answer({ verdict: 'pass', findings: [], summary: 'Checked callers.' });
+      assert.equal(attempt.verdict, 'pass');
+      assert.equal(pass.agent.steered.length, 0);
+    });
+
+    it('takes no verdict from prose, partial JSON or an answer that did not end normally', async (t) => {
+      const { agent, answer } = await startReview(t);
+      const json = JSON.stringify(DATA_LOSS_PASS);
+      for (const [label, value, options] of [
+        ['prose', 'Verdict: pass. One advisory: data loss on retry.'],
+        ['JSON inside prose', `Example:\n${json}`],
+        ['cut-off JSON', json.slice(0, -3)],
+        ['two verdicts', `${json}\n{"verdict":"needs-fix","findings":[]}`],
+        ['no findings list', { verdict: 'pass' }],
+        ['truncated answer', json, { finish: 'max-tokens' }],
+        ['interrupted answer', json, { interrupted: true }],
+        ['tool call', '', { content: [{ type: 'text', text: json }, { type: 'tool-call', id: 'c1', name: 'read' }] }],
+      ]) {
+        const attempt = await answer(value, options);
+        assert.equal(attempt.finish_status, 'attempt', label);
+        assert.equal(attempt.verdict, undefined, label);
+        assert.equal(attempt.review_result, undefined, label);
+      }
+      assert.equal(agent.steered.length, 0);
+    });
+
+    it('does not count a pass with a blocking finding as approval', async (t) => {
+      const { answer } = await startReview(t);
+      const attempt = await answer({ verdict: 'pass', findings: [{ severity: 'HIGH', file: 'src/app.ts', summary: 'Crashes' }] });
+      assert.equal(attempt.verdict, 'needs-fix');
+      assert.equal(attempt.review_result.verdict, 'needs-fix');
+    });
+
+    it('records the opportunity in silent mode without steering', async (t) => {
+      const { handle, agent, answer } = await startReview(t, { mode: 'silent' });
+      await answer(DATA_LOSS_PASS);
+      assert.equal(agent.steered.length, 0);
+      const record = handle.recordStore.readAll().find((r) => r.opportunity.rule_id === 'escalate-advisory');
+      assert.equal(record.delivery.status, 'proposed');
+      assert.equal(record.delivery.injected_bytes, 0);
+    });
+  });
+
   it('enforces fail-closed SHA-256 trust for .modulator/ packs and persists local JSONL records', async (t) => {
     const ws = makeTempWorkspace();
     t.after(() => ws.cleanup());
@@ -1950,7 +2057,53 @@ test(
     }
 
     // ------------------------------------------------------------------
-    // Case 3: Silent non-interference — byte-identical HTTP requests vs pure dsh
+    // Case 3: The final answer of a review reaches the verdict checks before the turn settles
+    // ------------------------------------------------------------------
+    const advisoryDefect = JSON.stringify({
+      verdict: 'pass', findings: [{ severity: 'LOW', file: 'src/app.ts', summary: 'Data loss on retry' }],
+    });
+    for (const [answer, finishReason, expectedRequests] of [
+      [advisoryDefect, 'stop', 2], // One correction, although the second answer is the same.
+      ['{"verdict":"pass","findings":[]}', 'stop', 1],
+      [`The verdict is pass.\n${advisoryDefect}`, 'stop', 1],
+      [advisoryDefect, 'length', 1],
+    ]) {
+      const ws = makeTempWorkspace('dsh-live-review-');
+      t.after(() => ws.cleanup());
+      const mock = await createMockOpenAiServer(({ res, hasTools }) =>
+        writeSseTextResponse(res, hasTools ? answer : 'aux', { finishReason: hasTools ? finishReason : 'stop' }));
+      t.after(() => mock.close());
+      const patchPath = join(ws.outer, 'patch.yml');
+      writeLiveDshPatch({ patchPath, baseURL: mock.baseURL });
+      const proc = await spawnDshHeadless({
+        dshBin: installed.dshBin,
+        cwd: ws.repoDir,
+        env: {
+          PATH: process.env.PATH,
+          HOME: ws.outer,
+          TMPDIR: ws.outer,
+          DSH_HOME: join(ws.outer, 'dsh-home'),
+          GIT_CONFIG_NOSYSTEM: '1',
+          MOCK_API_KEY: 'mock-key',
+          DSH_MODULATOR_ROLE: 'review',
+          DSH_MODULATOR_MODE: 'active',
+          DSH_MODULATOR_DISABLE_RULES: 'fresh-self-review',
+          DSH_MODULATOR_STATE_DIR: ws.stateDir,
+        },
+        patchPath,
+        prompt: 'Review the change and reply with only the JSON verdict',
+      });
+      assert.equal(proc.timedOut, false, `Timed out. stderr=${proc.stderr}`);
+      const finalEvent = parseJsonLines(proc.stdout).findLast((e) => e?.type === 'final');
+      assert.equal(finalEvent?.reason?.kind, finishReason === 'stop' ? 'completed' : 'max-tokens', proc.stderr);
+      assert.equal(mock.mainRequests.length, expectedRequests, `${finishReason}: ${answer}`);
+      if (expectedRequests === 2) {
+        assert.match(extractMessageText(mock.mainRequests[1].messages.at(-1).content), /\[escalate-advisory\]/);
+      }
+    }
+
+    // ------------------------------------------------------------------
+    // Case 4: Silent non-interference — byte-identical HTTP requests vs pure dsh
     // ------------------------------------------------------------------
     async function runSilentVsPure(withPlugin) {
       const ws = makeTempWorkspace(withPlugin ? 'dsh-live-silent-' : 'dsh-live-pure-');
