@@ -19,6 +19,7 @@ import {
   registerBuiltinFacts,
   registerBuiltinTransforms,
 } from '../src/detectors/index.mjs';
+import { recordTestRun } from '../src/detectors/helpers.mjs';
 import { createRegistry } from '../src/contracts/registry.mjs';
 import {
   compactOutput,
@@ -421,6 +422,15 @@ describe('Universal Build & Chat Detectors', () => {
     );
   });
 
+  // node --test --test-name-pattern='oversized batch' test/detectors-transforms.test.mjs
+  it('detects a retained regression after an oversized batch evicts its first check', () => {
+    const runs = Array.from({ length: 201 }, (_, i) => ({ command: `node --test suite-${i}`, passed: true }));
+    const failure = { ...runs.at(-1), passed: false };
+    const event = makeToolResult({ observations: { test_runs: [...runs, failure, failure] } });
+    const result = run('tests_regressed_twice', event);
+    assert.equal(result.facts.regressed, failure.command);
+  });
+
   it('tests_regressed_twice & tests_green track green checkpoints and current revision', () => {
     const passEv = makeToolResult({
       turn: 1,
@@ -645,6 +655,13 @@ describe('Universal Build & Chat Detectors', () => {
       { matched: false },
     );
     assert.deepEqual(run('budget_ahead_of_progress', makeToolResult({})), { matched: false, unknown: true });
+    // The engine keeps a passing check after its event leaves the recent history.
+    const testChecks = new Map();
+    recordTestRun(testChecks, { command: 'npm test', passed: true });
+    const lateWithEdits = makeToolResult({
+      tool: 'read', observations: { budget_elapsed_share: 0.72, git: { changed_files: ['a.js'] } },
+    });
+    assert.deepEqual(run('budget_ahead_of_progress', lateWithEdits, { history: [], testChecks }), { matched: false });
 
     const badFind = {
       schema_version: 'pathguided-modulator-event/v2',
