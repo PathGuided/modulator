@@ -149,17 +149,48 @@ function modelLabel(value) {
   return /^[a-zA-Z0-9][\w.:-]*$/.test(id) ? value : 'unknown';
 }
 
-function exitOk(output) {
+function processResult(output) {
   if (typeof output === 'string') {
     try { output = JSON.parse(output); }
     catch {
-      // Recognize the process header, not status-like text printed by the program.
-      const header = /^(?:Process exited with code|Exit code:)\s*(-?\d+)\s*$/im.exec(output.split(/^Output:\s*$/im, 1)[0]);
-      return header ? Number(header[1]) === 0 : null;
+      const header = output.split(/^Output:\s*$/im, 1)[0];
+      const exit = /^(?:Process exited with code|Exit code:)\s*(-?\d+)\s*$/im.exec(header);
+      const running = /^Process running with session ID\s+(\d+)\s*$/im.exec(header);
+      return { code: exit ? Number(exit[1]) : null, session: running?.[1] };
     }
   }
   const code = output?.metadata?.exit_code ?? output?.exit_code;
-  return Number.isSafeInteger(code) ? code === 0 : null;
+  return { code: Number.isSafeInteger(code) ? code : null, session: output?.metadata?.session_id ?? output?.session_id };
+}
+
+function codexResults(rows) {
+  const calls = new Map(), running = new Map(), results = new Map();
+  for (const { type, payload: p } of rows) {
+    if (type !== 'response_item' || !p?.call_id) continue;
+    if (p.type === 'function_call') calls.set(p.call_id, p);
+    if (p.type !== 'function_call_output' && p.type !== 'custom_tool_call_output') continue;
+    const call = calls.get(p.call_id);
+    const { code, session } = processResult(p.output);
+    if (call?.name === 'exec_command' && code === null && session != null) {
+      running.set(String(session), p.call_id);
+    } else if (call?.name === 'write_stdin' && code !== null) {
+      const key = String(objectArgs(call.arguments).session_id);
+      if (running.has(key)) results.set(running.get(key), code);
+      running.delete(key);
+    }
+    results.set(p.call_id, code);
+  }
+  return results;
+}
+
+// In these modes Git returns 1 for differences and a higher status for errors.
+function withExitCode(actions, code) {
+  const [action] = actions;
+  if (code === 1 && actions.length === 1 && action.kind === 'diff' && action.ok === false) {
+    const flags = action.command.split(/\s+--(?:\s|$)/, 1)[0];
+    if (/\bdiff\s/.test(flags) && /\s--(?:no-index|exit-code|quiet)(?:\s|$)/.test(flags)) action.ok = true;
+  }
+  return actions;
 }
 
 const IMPORTERS = {
@@ -177,12 +208,8 @@ const IMPORTERS = {
     return { model, turns: [...turns.values()] };
   },
   codex(rows) {
-    const results = new Map(), turns = []; let model = null, current = null, open = null;
-    for (const { payload: p } of rows) {
-      if (p?.type === 'custom_tool_call_output' || p?.type === 'function_call_output') {
-        if (p.call_id) results.set(p.call_id, exitOk(p.output));
-      }
-    }
+    const results = codexResults(rows), turns = [];
+    let model = null, current = null, open = null;
     for (const r of rows) {
       const p = r.payload ?? {};
       if (r.type === 'turn_context') { current = p.model ?? current; open = null; }
@@ -199,8 +226,11 @@ const IMPORTERS = {
       model = sessionModel(model, current);
       if (!open) turns.push(open = []);
       if (reply) continue;
-      const ok = results.get(p.call_id) ?? null;
-      open.push(...(p.type === 'custom_tool_call' ? (p.name === 'apply_patch' || p.name === 'exec' ? codexScriptActions(p.input, ok) : [{ kind: 'other', ok }]) : toolActions(p.name, p.arguments, ok)));
+      const code = results.get(p.call_id);
+      const ok = code == null ? null : code === 0;
+      const actions = p.type === 'function_call' ? toolActions(p.name, p.arguments, ok)
+        : ['apply_patch', 'exec'].includes(p.name) ? codexScriptActions(p.input, ok) : [{ kind: 'other', ok }];
+      open.push(...withExitCode(actions, code));
     }
     return { model, turns };
   },
@@ -241,7 +271,9 @@ const IMPORTERS = {
 
 function piActions({ calls, results }, harness) {
   const matched = new Map();
-  for (const result of results) {
+  // Resolve explicit IDs before relying on the remaining tool names.
+  const priority = r => r.toolCallId ? 0 : r.toolName ? 1 : 2;
+  for (const result of results.toSorted((a, b) => priority(a) - priority(b))) {
     const candidates = calls.filter(call => !matched.has(call) && (result.toolCallId
       ? result.toolCallId === call.id : !result.toolName || result.toolName === call.name));
     if (candidates.length === 1) matched.set(candidates[0], result);
@@ -252,7 +284,7 @@ function piActions({ calls, results }, harness) {
     // The harness supplies an exit code for executed Bash commands, including failures.
     if (harness && call.name === 'bash' && result?.isError && code === undefined) return [];
     const ok = result ? !result.isError && (!Number.isSafeInteger(code) || code === 0) : null;
-    return toolActions(call.name, call.arguments, ok);
+    return withExitCode(toolActions(call.name, call.arguments, ok), code);
   });
 }
 

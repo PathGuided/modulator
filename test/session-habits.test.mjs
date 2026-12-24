@@ -259,3 +259,43 @@ test('comments and printed examples of writes leave a session read-only', () => 
   assert.deepEqual(kinds(actions), ['lookup', 'shell', 'shell']);
   assert.deepEqual(kinds(shellActions("python3 -c \"open('a', 'w').close()\"")), ['script_edit']);
 });
+
+// node --test --test-name-pattern='explicit Pi IDs' test/session-habits.test.mjs
+test('explicit Pi IDs resolve before an earlier unnamed result of the same tool', t => {
+  const session = load(t, [
+    { type: 'message', message: { role: 'assistant', content: ['a', 'b'].map(id => ({ type: 'toolCall', id, name: 'edit' })) } },
+    { type: 'message', message: { role: 'toolResult', toolName: 'edit', isError: true } },
+    { type: 'message', message: { role: 'toolResult', toolName: 'edit', toolCallId: 'b', isError: true } },
+  ]);
+  assert.equal(sessionHabits(session, { minTurns: 1 }), null);
+});
+
+// node --test --test-name-pattern='polled failure' test/session-habits.test.mjs
+test('a polled failure belongs to the original command even after an intermediate poll', t => {
+  const call = (call_id, name, args, output) => [
+    { type: 'response_item', payload: { type: 'function_call', call_id, name, arguments: JSON.stringify(args) } },
+    { type: 'response_item', payload: { type: 'function_call_output', call_id, output } },
+  ];
+  const session = load(t, [
+    ...call('a', 'exec_command', { cmd: 'cat a > b' }, { session_id: 3 }),
+    ...call('b', 'write_stdin', { session_id: 3 }, 'Process running with session ID 3'),
+    ...call('c', 'write_stdin', { session_id: 3 }, 'Process exited with code 1'),
+    ...call('d', 'exec_command', { cmd: 'cat a > b' }, { exit_code: 0 }),
+  ]);
+  const stats = sessionHabits(session, { minTurns: 1 });
+  assert.equal(stats.edits, 1);
+  assert.equal(stats.blind_retries, 1);
+});
+
+// node --test --test-name-pattern='Git differences' test/session-habits.test.mjs
+test('Git differences count as patch reads while genuine errors do not', t => {
+  const run = (command, exitCode) => [
+    { type: 'message', message: { role: 'assistant', content: [{ type: 'toolCall', name: 'bash', arguments: { command } }] } },
+    { type: 'message', message: { role: 'toolResult', toolName: 'bash', isError: exitCode !== 0, details: { exitCode } } },
+  ];
+  const review = (cmd, code) => sessionHabits(load(t, [...run('cat a > b', 0), ...run(cmd, code)]), { minTurns: 1 }).read_own_diff;
+  assert.equal(review('git diff --no-index /dev/null b', 1), true);
+  assert.equal(review('git diff --exit-code', 1), true);
+  assert.equal(review('git diff --exit-code', 128), false);
+  assert.equal(review('git diff --quiet', 1), false);
+});
