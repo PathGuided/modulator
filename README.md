@@ -55,12 +55,23 @@ pi install ./modulator
 pi -e ./extensions/modulator.ts
 ```
 
-Inside Pi, Modulator starts in low-cost **`chat`** mode by default (no start-prompt additions, finish refusals, or extra review sessions). Inspect or change behavior at any time:
+Modulator starts in the low-cost **`chat`** role, which only helps the agent recover from failed tool calls, trims long output, and blocks broad searches outside the repository. It leaves out the finish checks, workspace facts, edit and batching reminders, TypeScript and Elixir stack rules, and self-review. For coding work, start Pi in **`build`**:
+
+```sh
+pi --modulator-role build
+```
+
+> **Extra cost:** the first time the agent stops with uncommitted changes in the checkout, `build` can start one self-review session, which your model provider bills. Add `--modulator-no-review` to skip it. Self-review and some other `build` rules [do not apply to frontier models](#roles-and-model-billing).
+
+To start in `build` every time, add `export MODULATOR_ROLE=build` to your Bash or Zsh profile and start a new shell. `/modulator build` switches a session that is already open, but does not add the workspace facts, which are set at startup. A new session returns to the role you started Pi with.
+
+Inspect or change behavior at any time:
 
 ```text
 /modulator status               # Current role, mode, model, and active packs
 /modulator explain              # Active, overridden, disabled, and rejected rules
-/modulator stack typescript-node
+/modulator build                # Switch this session to build (/modulator chat to switch back)
+/modulator stack typescript-node  # Add TypeScript rules (they run only in build)
 /modulator silent               # Observe rules at 0 injected bytes (/modulator active to re-enable)
 /modulator off                  # Disable all modulation hooks for the session
 ```
@@ -113,6 +124,8 @@ Adapters capture structured observations (file excerpts, directory entries, Git 
 - **`build`:** Adds workspace facts, regression and diff-hygiene gates, workhorse batching/edit habits, optional stack checks, and `fresh-self-review`.
   > **Cost & privacy note for `build`:** Finishing a `build` on an eligible workhorse model can start **one isolated same-model review session**, which makes additional billable requests and sends the attached spec, your messages in the session, the builder's report, the diff, and inspected files to your configured provider. Frontier model families are excluded from automatic self-review by default. Disable automatic review anytime with `--modulator-no-review`, `MODULATOR_NO_REVIEW=1` (or `PI_MODULATOR_NO_REVIEW=1`), or `/modulator review-off`.
 - **`review`:** Runs read-only caller tracing, live-probe reminders, and verdict-consistency gates. Select initial roles at startup (`--modulator-role build` or `MODULATOR_ROLE=build`) so `start` rules run on Turn 0.
+
+**Frontier models:** `fresh-self-review`, `inspect-diff`, `use-edit-tools`, `batch-calls`, and the Elixir stack's `elixir-mix-exunit-guidance` do not run on Claude Opus or Sonnet (4 and later), GPT-5 or o3 (including their mini versions), or Gemini 2.5 Pro or 3.x Pro. The other `build` rules run on every model. Matching is by model name, so a frontier model outside these families gets all of the rules, including self-review.
 
 ### Three-layer rule precedence (`team > stack > universal`)
 

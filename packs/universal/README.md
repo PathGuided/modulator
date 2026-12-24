@@ -4,6 +4,8 @@ Default cross-language rule pack for Modulator ([`packs/universal/pack.json`](pa
 
 ## Rule Overview
 
+Each rule lists the roles it runs in. Sessions start in `chat`, so rules marked only `build` or `review` stay off until you [select that role](../../README.md#roles-and-model-billing).
+
 ### Chat-Safe Ergonomics & Safety
 - `block-root-traversal` (`tool_call`, `chat`/`build`/`review`) — refuses broad `find`, `ls`, and `grep` lookups such as `/`, `~`, or `..`. The adapter enforces checkout boundaries independently.
 - `edit-mismatch` (`tool_result`, `chat`/`build`) — supplies a bounded current file excerpt (`{current}`) when an `edit` fails to match.
