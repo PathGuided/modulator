@@ -1046,6 +1046,9 @@ function hashInputFiles(root, candidateFiles, stack) {
 // ---------------- Command Classification ----------------
 
 function parseTscInvocation(args, segCwd, rawText) {
+  // An expansion can supply --version or select another project, including
+  // when a package script forwards its arguments to the compiler.
+  if (args.some(arg => RE_DYNAMIC_TARGET.test(arg))) return { kind: 'non_check_ts', raw: rawText };
   let buildMode = false;
   const projectArgs = [];
   const explicitFiles = [];
@@ -1495,7 +1498,7 @@ function classifyDirectCommandTokens(tokens, segCwd, repoRoot, rawText, depth = 
         const summaryIsFinal = !pkg.parsed.scripts[`post${scriptName}`] &&
           (subAnalysis ? subAnalysis.endsWithSummary : isWrappedTestRunner(fallbackSegments));
         const firstTc = subAnalysis?.tsTypecheckSegments[0];
-        if (firstTc && !subAnalysis.escapedCheckout) {
+        if (firstTc && !subAnalysis.escapedCheckout && !invocation.some(arg => RE_DYNAMIC_TARGET.test(arg))) {
           return {
             kind: 'ts_typecheck',
             segCwd: firstTc.segCwd ?? pkgDir,

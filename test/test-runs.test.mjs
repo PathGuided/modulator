@@ -701,6 +701,8 @@ test('Yarn and pnpm compiler shortcuts inspect a shadowing script before grantin
   assert.equal(checks('yarn.cmd vue-tsc'), true);
   assert.equal(checks('pnpm tsc --noEmit'), false);
   assert.equal(checks('pnpm vue-tsc'), true);
+  assert.equal(checks('OPT=--version && pnpm vue-tsc "$OPT"'), false);
+  assert.equal(checks('OPT=--version && npm run -s vue-tsc -- "$OPT"'), false);
   mkdirSync(join(cwd, 'app'));
   writeFileSync(join(cwd, 'app/package.json'), JSON.stringify({ scripts: { tsc: 'tsc --noEmit' } }));
   assert.equal(checks('npm --prefix app run -s tsc'), true);
@@ -891,6 +893,8 @@ test('Windows file names of known tools read like the plain names', (t) => {
     ['pnpm -s vue-tsc --noEmit', 'types', 600],
     ['pnpm --reporter=append-only test', 'test', 600],
     ['pnpm --reporter=silent exec tsc --noEmit', 'types', 600],
+    ['pnpm --store-dir=.pnpm-store exec tsc --noEmit', 'types', 600],
+    ['pnpm --store-dir .pnpm-store exec tsc --noEmit', 'types', 600],
     ['pnpm --color=always exec tsc --noEmit', 'types', 600],
     ['pnpm --loglevel=warn exec tsc --noEmit', 'types', 600],
     ['pnpm --loglevel warn --no-color exec tsc --noEmit', 'types', 600],
