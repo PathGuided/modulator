@@ -40,7 +40,7 @@ Modulator defaults to the **`chat`** role (recovery, output-compaction, and sear
 pi --modulator-role build
 ```
 
-Set `MODULATOR_ROLE=build` in your shell profile to make this the default. Run these commands inside Pi:
+To make this the default, add `export MODULATOR_ROLE=build` to your Bash or Zsh profile and start a new shell. Run these commands inside Pi:
 
 ```text
 /modulator status
