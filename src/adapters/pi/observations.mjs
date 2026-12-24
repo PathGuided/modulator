@@ -114,6 +114,10 @@ const KNOWN_VERIFY_SCRIPTS = new Set([
   'test', 't', 'typecheck', 'check', 'lint', 'db:test-rollback', 'migrate',
 ]);
 
+function isVerificationScriptName(name) {
+  return KNOWN_VERIFY_SCRIPTS.has(name) || /^(?:test|check|lint|typecheck)[:_-]/.test(name);
+}
+
 const DIRECT_TEST_RUNNERS = new Set([
   'vitest', 'jest', 'mocha', 'ava', 'pytest', 'rspec', 'phpunit', 'rollback', 'migrate',
 ]);
@@ -1246,7 +1250,10 @@ function classifyDirectCommandTokens(tokens, segCwd, repoRoot, rawText, depth = 
       tokens.slice(0, idx).some(arg => /^npm_config_(?:usage=(?!false$)|script[-_]shell=).+/i.test(arg)) ||
       rest.slice(1, npmArgs).some(arg => /^-+(?:usa(?:ge?)?|versions|[vhH?]|help|script-shell|shell)(?:=|$)/.test(arg))
     );
-    if (uncertainNpm || rest.some(arg => /^(?:--if-present|--dry-run|--help|-h|--version)(?:=|$)/.test(arg))) {
+    // npm splits attached values before parsing options. A value such as
+    // --usage or -- can change whether the compiler runs or which flags it gets.
+    const attachedOption = headBase === 'npm' && rest.slice(1, npmArgs).some(arg => /^-[^=]+=-/.test(arg));
+    if (uncertainNpm || attachedOption || rest.some(arg => /^(?:--if-present|--dry-run|--help|-h|--version)(?:=|$)/.test(arg))) {
       if (timing) timing.exempt = true;
       return { kind: 'other', raw: rawText };
     }
@@ -1410,7 +1417,7 @@ function classifyDirectCommandTokens(tokens, segCwd, repoRoot, rawText, depth = 
 
     // A single package's summary cannot describe the entire suite.
     if (!trustLocalScript) {
-      return KNOWN_VERIFY_SCRIPTS.has(scriptName)
+      return isVerificationScriptName(scriptName)
         ? { kind: 'test_run', raw: rawText, scriptName, summaryIsFinal: false }
         : { kind: 'other', raw: rawText };
     }
@@ -1500,7 +1507,7 @@ function classifyDirectCommandTokens(tokens, segCwd, repoRoot, rawText, depth = 
           };
         }
         // Script exists in package.json but does NOT invoke a clean TS compiler check.
-        if (KNOWN_VERIFY_SCRIPTS.has(scriptName) || /^(?:test|check|lint|typecheck)[:_-]/.test(scriptName)) {
+        if (isVerificationScriptName(scriptName)) {
           return { kind: 'test_run', raw: rawText, scriptName, summaryIsFinal, scriptMasked };
         }
         return { kind: 'other', raw: rawText };
