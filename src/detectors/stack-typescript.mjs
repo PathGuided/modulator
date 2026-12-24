@@ -2,7 +2,7 @@
 // Evidence requirements are described in docs/evaluation/typescript-node-stack-eval.md.
 // Pure, deterministic, zero external deps, zero live I/O/git/clock/network/model calls.
 
-import { posix } from 'node:path';
+import { posix, win32 } from 'node:path';
 import {
   EDIT_TOOLS,
   RE_NON_CHECK_TS_CMD,
@@ -68,9 +68,9 @@ function matchesImport(diagnostic, specifier) {
   // Node reports the absolute resolved filename instead of the import text.
   const missing = diagnostic.match(/Cannot find module ['"]([^'"]+)['"] imported from ((?:\/|[A-Za-z]:[\\/]|\\\\).+)$/);
   if (!missing) return false;
-  const target = missing[1].replace(/\\/g, '/');
-  const importer = missing[2].trim().replace(/\\/g, '/');
-  return posix.join(posix.dirname(importer), specifier) === target;
+  const importer = missing[2].trim();
+  const paths = /^(?:[A-Za-z]:[\\/]|[\\/]{2})/.test(importer) ? win32 : posix;
+  return paths.join(paths.dirname(importer), specifier) === paths.normalize(missing[1]);
 }
 
 function getCurrentTsDigest(event, state) {

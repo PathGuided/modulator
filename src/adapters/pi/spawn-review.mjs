@@ -1,44 +1,9 @@
 // Run only this package's extension in the isolated copy. The child gets
 // file inspection and a fixed Git query instead of an arbitrary shell.
-import { execFileSync, spawn, spawnSync } from 'node:child_process';
-import { existsSync, readFileSync } from 'node:fs';
-import { delimiter, join } from 'node:path';
+import { execFileSync } from 'node:child_process';
+import { spawnPi, stopPi } from './pi-process.mjs';
 import { createInterface } from 'node:readline';
 import { fileURLToPath } from 'node:url';
-
-function resolvePiReviewSpawn(args, env) {
-  if (process.platform !== 'win32') {
-    return { command: 'pi', args, shell: false };
-  }
-  const pathVal = env.PATH ?? env.Path ?? '';
-  for (const rawDir of pathVal.split(delimiter)) {
-    const dir = rawDir.trim().replace(/^"(.*)"$/, '$1');
-    if (!dir) continue;
-    const exe = join(dir, 'pi.exe');
-    if (existsSync(exe)) return { command: exe, args, shell: false };
-    for (const candidate of ['pi.mjs', 'pi.js', 'pi']) {
-      const full = join(dir, candidate);
-      if (!existsSync(full)) continue;
-      try {
-        const head = readFileSync(full, 'utf8').slice(0, 128);
-        if (candidate !== 'pi' || /^#!.*\bnode\b/i.test(head)) {
-          return { command: process.execPath, args: [full, ...args], shell: false };
-        }
-      } catch {
-        // ignore unreadable candidate
-      }
-    }
-    const cmd = join(dir, 'pi.cmd');
-    if (existsSync(cmd)) {
-      const bundleCli = join(dir, 'node_modules', '@earendil-works', 'pi-coding-agent', 'dist', 'bundle', 'cli.js');
-      if (existsSync(bundleCli)) {
-        return { command: process.execPath, args: [bundleCli, ...args], shell: false };
-      }
-      return { command: cmd, args, shell: true };
-    }
-  }
-  return { command: 'pi', args, shell: true };
-}
 
 const extension = fileURLToPath(new URL('../../../extensions/modulator.ts', import.meta.url));
 export const REVIEW_TOOLS = ['read', 'grep', 'find', 'ls', 'modulator_review_diff', 'modulator_complete_review'];
@@ -136,24 +101,15 @@ export function runPiSubsessionReview(params) {
   });
 
   return new Promise(resolve => {
-    const group = process.platform !== 'win32';
-    const spec = resolvePiReviewSpawn(args, env);
-    const child = spawn(spec.command, spec.args, {
-      cwd: workspacePath, env, detached: group, shell: spec.shell, stdio: ['ignore', 'pipe', 'pipe'],
-    });
-    function abort() {
-      // The adapter removes the workspace on cancellation. Stop Pi and its
-      // probes immediately, even when a tool ignores graceful termination.
-      if (group && child.pid) {
-        try {
-          process.kill(-child.pid, 'SIGKILL');
-          return;
-        } catch { /* Child may already have exited. */ }
-      } else if (child.pid) {
-        spawnSync('taskkill', ['/pid', String(child.pid), '/T', '/F'], { stdio: 'ignore' });
-      }
-      child.kill('SIGKILL');
+    let child;
+    try {
+      child = spawnPi('pi', args, {
+        cwd: workspacePath, env, detached: process.platform !== 'win32', stdio: ['ignore', 'pipe', 'pipe'],
+      });
+    } catch (error) {
+      return resolve({ verdict: 'failed', findings: [], error: 'Failed to launch Pi review: ' + error.message });
     }
+    const abort = () => stopPi(child);
     signal?.addEventListener('abort', abort, { once: true });
     let stderr = '';
     let verdict = null;

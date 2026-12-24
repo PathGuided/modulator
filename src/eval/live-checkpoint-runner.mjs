@@ -1,7 +1,7 @@
 // Compare a single proposed turn with the same recorded prefix in both arms.
 // The live runners submit tool schemas and never execute the proposals.
 
-import { spawn, spawnSync } from 'node:child_process';
+import { spawnPi, stopPi } from '../adapters/pi/pi-process.mjs';
 import { createHash } from 'node:crypto';
 import { mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -2090,32 +2090,18 @@ function launchPi(piPath, model, cwd, env, timeoutMs, secrets) {
       '--no-prompt-templates', '--no-themes', '--no-context-files',
       ...(model ? ['--model', model] : []),
     ];
-    const isWinJs = process.platform === 'win32' && /\.(?:mjs|cjs|js)$/i.test(piPath);
-    const isWinCmd = process.platform === 'win32' && /\.(?:cmd|bat)$/i.test(piPath);
-    const spawnCmd = isWinJs ? process.execPath : piPath;
-    const spawnArgs = isWinJs ? [piPath, ...baseArgs] : baseArgs;
-    const child = spawn(spawnCmd, spawnArgs, {
-      cwd,
-      env,
-      detached: group,
-      shell: isWinCmd,
-      stdio: ['ignore', 'ignore', 'pipe'],
-    });
+    let child;
+    try {
+      child = spawnPi(piPath, baseArgs, { cwd, env, detached: group, stdio: ['ignore', 'ignore', 'pipe'] });
+    } catch (error) {
+      return resolveProcess(failure('Failed to launch Pi CLI: ' + error.message));
+    }
     let stderr = '';
     let error;
     let timedOut = false;
     const timer = setTimeout(() => {
       timedOut = true;
-      if (!child.pid) return;
-      if (group) {
-        try {
-          process.kill(-child.pid, 'SIGKILL');
-          return;
-        } catch { /* Already exited or no process group. */ }
-      } else {
-        spawnSync('taskkill', ['/pid', String(child.pid), '/T', '/F'], { stdio: 'ignore' });
-      }
-      child.kill('SIGKILL');
+      stopPi(child);
     }, timeoutMs);
     child.stderr.setEncoding('utf8');
     child.stderr.on('data', chunk => {

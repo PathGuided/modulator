@@ -270,8 +270,7 @@ test('the time limit stops a running command', async t => {
 
 test('the model can shorten its transcript but not break it', async t => {
   const repo = setup(t);
-  const transcript = join(repo.outer, 'run', 'transcript.json');
-  const edit = code => bash(`node -e 'const fs=require("fs"),p="${transcript}";let m=JSON.parse(fs.readFileSync(p));${code};fs.writeFileSync(p,JSON.stringify(m))'`);
+  const edit = code => bash(`node -e 'const fs=require("fs"),p=process.argv[1];let m=JSON.parse(fs.readFileSync(p));${code};fs.writeFileSync(p,JSON.stringify(m))' ../run/transcript.json`);
   const { complete, contexts } = scripted([
     bash('echo long-output'),
     edit('m[2].content=[{type:"text",text:"(dropped)"}]'),

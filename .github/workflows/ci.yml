@@ -21,6 +21,12 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
+      - name: Use Git Bash for shell fixtures
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $gitRoot = Split-Path (Split-Path (Get-Command git.exe).Source)
+          Join-Path $gitRoot 'bin' | Out-File -Append -FilePath $env:GITHUB_PATH
       - name: Install Pi CLI
         run: npm install -g @earendil-works/pi-coding-agent
       - name: Run demo
