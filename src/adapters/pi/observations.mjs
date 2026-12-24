@@ -1040,21 +1040,25 @@ function hashInputFiles(root, candidateFiles, stack) {
 
 // ---------------- Command Classification ----------------
 
-function parseTscInvocation(args, segCwd, rawText, buildMode = false) {
+function parseTscInvocation(args, segCwd, rawText) {
+  let buildMode = false;
   const projectArgs = [];
   const explicitFiles = [];
   for (let i = 0; i < args.length; i += 1) {
     const tok = args[i];
+    // --project is a scalar. Only positional build targets accumulate.
     if (/^--?p(?:roject)?$/i.test(tok)) {
-      if (args[i + 1]) projectArgs.push(args[++i]);
+      if (args[i + 1]) projectArgs[0] = args[++i];
       continue;
     }
     if (tok.startsWith('--project=')) {
-      projectArgs.push(tok.slice('--project='.length));
+      projectArgs[0] = tok.slice('--project='.length);
       continue;
     }
     if (RE_TS_VALUE_FLAG.test(tok)) {
-      i += 1;
+      // A list ends before a following option, even when it has no entries.
+      const list = /^--?(?:types|typeRoots|excludeDirectories|excludeFiles)$/i.test(tok);
+      if (!list || !args[i + 1]?.trimStart().startsWith('-')) i += 1;
       continue;
     }
     // Unconsumed @arguments are response files. Their options are unknown.
@@ -1093,6 +1097,20 @@ function isWrappedTestRunner(segments) {
 function isWindowsShell(words, index) {
   const name = basename(withoutToolExtension(words[index])).toLowerCase();
   return name === 'pwsh' || name === 'powershell' || (name === 'cmd' && Boolean(words[index + 1]?.startsWith('/')));
+}
+
+// Before --, npm consumes its own options. If the arity is unclear, a later
+// path cannot safely be assigned to the compiler.
+function npmScriptArgs(args) {
+  const forwarded = [];
+  for (let i = 0; i < args.length; i++) {
+    const arg = args[i];
+    if (arg === '--') return forwarded.concat(args.slice(i + 1));
+    if (!arg.startsWith('-')) forwarded.push(arg);
+    else if (/^--(?:cache|registry|loglevel|userconfig)$/.test(arg)) i += 1;
+    else if (!/^(?:--silent|-s|--verbose|--offline|--ignore-scripts|--[\w-]+=.*)$/.test(arg)) return null;
+  }
+  return forwarded;
 }
 
 function classifyDirectCommandTokens(tokens, segCwd, repoRoot, rawText, depth = 0, timing) {
@@ -1207,8 +1225,11 @@ function classifyDirectCommandTokens(tokens, segCwd, repoRoot, rawText, depth = 
       }
     }
     const separator = rest.indexOf('--');
-    const npmInfo = headBase === 'npm' && rest.some((arg, index) =>
-      (separator < 0 || index < separator) && /^(?:--usage|--versions|-v)(?:=|$)/.test(arg));
+    // npx passes options after the executable to that program.
+    const optionEnd = separator < 0 ? rest.length : separator;
+    const npmArgs = headBase === 'npx' ? Math.min(optionEnd, npxCommandIndex(rest)) : optionEnd;
+    const npmInfo = (headBase === 'npm' || headBase === 'npx') &&
+      rest.slice(1, npmArgs).some(arg => /^(?:--usage|--versions|-v)(?:=|$)/.test(arg));
     if (npmInfo || rest.some(arg => /^(?:--if-present|--dry-run|--help|-h|--version)(?:=|$)/.test(arg))) {
       if (timing) timing.exempt = true;
       return { kind: 'other', raw: rawText };
@@ -1353,7 +1374,7 @@ function classifyDirectCommandTokens(tokens, segCwd, repoRoot, rawText, depth = 
     // A flag or shell expansion in the script position makes the target ambiguous.
     if (timing && scriptName && (scriptName.startsWith('-') || RE_DYNAMIC_TARGET.test(scriptName))) timing.exempt = true;
     if (hooks && (!repoRoot || !effectiveSegCwd)) timing.exempt = true;
-    const cleanExtra = extraArgs.filter((a) => a !== '--');
+    const cleanExtra = headBase === 'npm' ? npmScriptArgs(extraArgs) : extraArgs.filter(a => a !== '--');
 
     // An unresolved script chain may still run a migration or set a longer limit.
     if (timing && depth >= MAX_SCRIPT_RESOLVE_DEPTH) timing.exempt = true;
@@ -1387,7 +1408,7 @@ function classifyDirectCommandTokens(tokens, segCwd, repoRoot, rawText, depth = 
             if (typeof hook === 'string' && hook.trim()) analyzeVerificationCommand(hook, nested);
           }
         }
-        const subAnalysis = analyzeVerificationCommand(scriptBody, nested);
+        const subAnalysis = analyzeVerificationCommand(scriptBody, { ...nested, forwardedArgs: cleanExtra });
         // npm reports nothing when a command after the tests fails, so the runner's
         // totals describe the script only when the runner is the last thing it runs.
         const fallbackSegments = subAnalysis ? null : parseShellCommand(scriptBody)?.segments;
@@ -1395,20 +1416,17 @@ function classifyDirectCommandTokens(tokens, segCwd, repoRoot, rawText, depth = 
         const summaryIsFinal = !pkg.parsed.scripts[`post${scriptName}`] &&
           (subAnalysis ? subAnalysis.endsWithSummary : isWrappedTestRunner(fallbackSegments));
         const firstTc = subAnalysis?.tsTypecheckSegments[0];
-        if (firstTc && !subAnalysis.escapedCheckout) {
-          const extraParsed = parseTscInvocation(cleanExtra, firstTc.segCwd ?? pkgDir, rawText, firstTc.buildMode);
-          if (extraParsed.kind === 'ts_typecheck') {
-            return {
-              kind: 'ts_typecheck',
-              segCwd: firstTc.segCwd ?? pkgDir,
-              projectArgs: [...firstTc.projectArgs, ...extraParsed.projectArgs],
-              buildMode: extraParsed.buildMode,
-              explicitFiles: [...firstTc.explicitFiles, ...extraParsed.explicitFiles],
-              raw: rawText,
-              scriptName,
-              summaryIsFinal,
-            };
-          }
+        if (firstTc && cleanExtra !== null && !subAnalysis.escapedCheckout) {
+          return {
+            kind: 'ts_typecheck',
+            segCwd: firstTc.segCwd ?? pkgDir,
+            projectArgs: firstTc.projectArgs,
+            buildMode: firstTc.buildMode,
+            explicitFiles: firstTc.explicitFiles,
+            raw: rawText,
+            scriptName,
+            summaryIsFinal,
+          };
         }
         // Script exists in package.json but does NOT invoke a clean TS compiler check.
         if (KNOWN_VERIFY_SCRIPTS.has(scriptName) || /^(?:test|check|lint|typecheck)[:_-]/.test(scriptName)) {
@@ -1488,8 +1506,12 @@ export function analyzeVerificationCommand(command, options = {}) {
   let hasNonCheckTs = false;
 
   for (const seg of chain.segments) {
+    // Package managers append arguments to the end of the script. Keep them
+    // as tokens so an argument cannot introduce another shell operator.
+    const tokens = options.forwardedArgs?.length && seg === chain.segments.at(-1) && !seg.filters.length
+      ? [...seg.tokens, ...options.forwardedArgs] : seg.tokens;
     const info = {
-      ...classifyDirectCommandTokens(seg.tokens, segCwd, repoRoot, seg.raw, depth, timing),
+      ...classifyDirectCommandTokens(tokens, segCwd, repoRoot, seg.raw, depth, timing),
       seg,
     };
     if (timing) {
