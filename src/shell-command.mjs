@@ -313,9 +313,16 @@ export function powerShellToPosix(command) {
 // Common switches that leave the script and package selection unchanged.
 // npm accepts both --flag and --no-flag for booleans.
 const NPM_SWITCHES = new Set([
-  'audit', 'color', 'engine-strict', 'force', 'foreground-scripts', 'fund', 'ignore-scripts',
+  'all', 'audit', 'color', 'engine-strict', 'force', 'foreground-scripts', 'fund', 'ignore-scripts',
   'json', 'legacy-peer-deps', 'long', 'offline', 'package-lock', 'parseable',
-  'prefer-offline', 'prefer-online', 'progress', 'strict-ssl', 'timing', 'unicode', 'update-notifier', 'yes',
+  'prefer-offline', 'prefer-online', 'progress', 'read-only', 'save', 'save-bundle', 'save-dev',
+  'save-exact', 'save-optional', 'save-prod', 'strict-ssl', 'timing', 'unicode', 'update-notifier', 'yes',
+]);
+// npx handles its own -p <package> before consulting these npm aliases.
+const NPM_SWITCH_ALIASES = new Map([
+  ['-a', 'all'], ['-f', 'force'], ['-l', 'long'], ['-p', 'parseable'], ['-y', 'yes'], ['--no', 'yes'],
+  ['-S', 'save'], ['-B', 'save-bundle'], ['-D', 'save-dev'], ['-E', 'save-exact'],
+  ['-O', 'save-optional'], ['-P', 'save-prod'], ['--porcelain', 'parseable'], ['--readonly', 'read-only'],
 ]);
 
 // A zero width means the option could consume a command or project name.
@@ -324,13 +331,13 @@ export function npmOptionWidth(option, next) {
   if (/^--(?:cache|userconfig|globalconfig|registry|loglevel|logs-dir|script-shell|shell)$/.test(option)) return 2;
   // npm consumes an explicit boolean. npx stops at the first positional
   // argument, so its caller deliberately supplies only the option.
-  const key = option === '-y' || option === '--no' ? 'yes' : option.replace(/^--(?:no-)?/, '');
+  const key = NPM_SWITCH_ALIASES.get(option) ?? option.replace(/^--(?:no-)?/, '');
   if (NPM_SWITCHES.has(key)) {
     if (key === 'yes' && next === 'null') return 2;
     if (key === 'color' && next === 'always') return 2;
     return next === 'true' || next === 'false' ? 2 : 1;
   }
-  if (/^(?:--silent|-s|--verbose|--no-install|--quiet|-q)$/.test(option)) return 1;
+  if (/^(?:--silent|-s|--verbose|-d{1,3}|--no-install|--quiet|-q)$/.test(option)) return 1;
   return option.includes('=') ? 1 : 0;
 }
 
