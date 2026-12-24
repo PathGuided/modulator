@@ -54,7 +54,7 @@ export function shellActions(command, ok = null, workdir) {
     const text = bare.replace(/^(?:(?:if|then|elif|else|do|while)\s+)+/, '').replace(/^(\w+=\S+\s+)+/, '').replace(/^(timeout\s+\S+|time|sudo|command)\s+/, '');
     const redirect = outputRedirect(line, bare);
     const teeTarget = /^tee(?:\s|$)/.test(text)
-      ? commandAndArgs(tokenizeShell(part))?.args.find(arg => !arg.startsWith('-') && arg !== '/dev/null' && !arg.startsWith('$'))
+      ? commandAndArgs(tokenizeShell(line))?.args.find(arg => !arg.startsWith('-') && arg !== '/dev/null' && !arg.startsWith('$'))
       : null;
     if (teeTarget || (/^(cat|tee|echo|printf|sed|awk)\b/.test(text) && redirect.file)) {
       actions.push({ kind: 'script_edit', path: teeTarget || redirect.file, command: part, ok: result });
@@ -67,6 +67,7 @@ export function shellActions(command, ok = null, workdir) {
       const args = commandAndArgs(tokenizeShell(line))?.args ?? [];
       const end = args.indexOf('--');
       const flags = end < 0 ? args : args.slice(0, end);
+      action.diffExitOne = flags.includes('diff') && flags.some(arg => ['--no-index', '--exit-code', '--quiet'].includes(arg));
       const toFile = flags.some(arg => /^--output(?:=|$)/.test(arg));
       action.showsPatch = !redirect.stdout && operator !== '|' && !toFile && isGitDiffCommand(line);
     }
@@ -103,7 +104,7 @@ export function toolActions(name, args = {}, ok = null) {
 
 const QUOTED = String.raw`(?:String\.raw)?(["'\`])((?:\\.|(?!\1)[^\\])*)\1`;
 const JS_LITERAL = new RegExp(QUOTED, 'g');
-const SCRIPT_CALL = /\b(exec_command|apply_patch|eval\(load\([^)]*\)\))\s*\(\s*/g;
+const SCRIPT_CALL = /\b(?:tools\.(\w+)|(exec_command|apply_patch|write_stdin|eval\(load\([^)]*\)\)))\s*\(\s*/g;
 const unescape = text => text.replace(/\\(n|["'`])/g, (_, c) => (c === 'n' ? '\n' : c));
 
 /** Codex can run a small script per call. Take the shell commands and patches out of it. */
@@ -124,8 +125,13 @@ export function codexScriptActions(script, ok = null) {
     }).replace(/\/\/[^\n]*|\/\*[\s\S]*?\*\//g, ' ');
     for (const match of code.matchAll(SCRIPT_CALL)) {
       const args = code.slice(match.index + match[0].length);
-      const key = match[1] === 'apply_patch' ? 'patch' : 'shell';
-      const literal = match[1] === 'exec_command'
+      const name = match[1] ?? match[2];
+      if (name !== 'apply_patch' && name !== 'exec_command' && !name.startsWith('eval(')) {
+        calls.push({});
+        continue;
+      }
+      const key = name === 'apply_patch' ? 'patch' : 'shell';
+      const literal = name === 'exec_command'
         ? /^\{[^{}]*?\bcmd\s*:\s*@(\d+)@\s*[,}]/.exec(args)
         : /^(?:load\([^)]*\)\s*\+\s*)?@(\d+)@\s*[,)]/.exec(args);
       const directory = /^\{[^{}]*?\bworkdir\s*:\s*@(\d+)@\s*[,}]/.exec(args);
@@ -199,10 +205,7 @@ function codexResults(rows) {
 // In these modes Git returns 1 for differences and a higher status for errors.
 function withExitCode(actions, code) {
   const [action] = actions;
-  if (code === 1 && actions.length === 1 && action.kind === 'diff' && action.ok === false) {
-    const flags = action.command.split(/\s+--(?:\s|$)/, 1)[0];
-    if (/\bdiff\s/.test(flags) && /\s--(?:no-index|exit-code|quiet)(?:\s|$)/.test(flags)) action.ok = true;
-  }
+  if (code === 1 && actions.length === 1 && action.diffExitOne && action.ok === false) action.ok = true;
   return actions;
 }
 

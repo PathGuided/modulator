@@ -215,6 +215,8 @@ test('one in-place edit counts once and keeps its retry identity', () => {
 // node --test --test-name-pattern='dynamic command' test/session-habits.test.mjs
 test('a dynamic command shares no failure status with a literal patch', () => {
   const script = 'await tools.apply_patch("*** Begin Patch\\n*** Update File: a\\n*** End Patch"); await tools.exec_command({cmd: testCommand})';
+  const poll = script.replace('tools.exec_command({cmd: testCommand})', 'tools.write_stdin({session_id: 1})');
+  assert.deepEqual(codexScriptActions(poll, false).map(a => [a.kind, a.ok]), [['edit', null], ['other', null]]);
   const actions = codexScriptActions(script, false);
   assert.deepEqual(actions.map(a => [a.kind, a.ok]), [['edit', null], ['other', null]]);
 });
@@ -299,6 +301,7 @@ test('Git differences count as patch reads while genuine errors do not', t => {
   const review = (cmd, code) => sessionHabits(load(t, [...run('cat a > b', 0), ...run(cmd, code)]), { minTurns: 1 }).read_own_diff;
   assert.equal(review('git diff --no-index /dev/null b', 1), true);
   assert.equal(review('git diff --exit-code', 1), true);
+  assert.equal(review('git diff "--exit-code"', 1), true);
   assert.equal(review('git diff --exit-code', 128), false);
   assert.equal(review('git diff --quiet', 1), false);
 });
@@ -324,6 +327,8 @@ test('tee file arguments count as writes while discarded output stays read-only'
   assert.deepEqual(kinds(shellActions('cat template | tee generated')), ['lookup', 'script_edit']);
   assert.deepEqual(kinds(shellActions("tee -a 'new file' <<EOF\ntext\nEOF")), ['script_edit']);
   assert.deepEqual(kinds(shellActions('tee /dev/null')), ['shell']);
+  assert.deepEqual(kinds(shellActions('cat <<EOF | tee /dev/null\nhello\nEOF')), ['lookup', 'shell']);
+  assert.deepEqual(kinds(shellActions('cat <<EOF | tee generated\nhello\nEOF')), ['lookup', 'script_edit']);
 });
 
 // node --test --test-name-pattern='unnamed Pi results' test/session-habits.test.mjs
