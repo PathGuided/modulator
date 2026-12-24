@@ -120,8 +120,8 @@ test('totals from a package script count only when the runner is the last thing 
 
 // node --test --test-name-pattern='pipeline inside' test/test-runs.test.mjs
 test('a pipeline inside a package script can hide the test exit status', t => {
-  const cwd = repo(t, { test: 'node --test | tail -20', 'test:nested': 'npm test' });
-  for (const command of ['timeout 60 npm test', 'npm run test:nested']) {
+  const cwd = repo(t, { test: 'node --test | tail -20', 'test:nested': 'npm test', 'test:coverage': 'c8 node --test | tail -20' });
+  for (const command of ['timeout 60 npm test', 'npm run test:nested', 'npm run test:coverage']) {
     const observe = outputText => extractTestRunObservation({ command, cwd, exitCode: 0, outputText }).passed;
     assert.equal(observe(PASSED.replace('fail 0', 'fail 1')), false);
     assert.equal(observe('no totals'), null);

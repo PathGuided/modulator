@@ -966,8 +966,7 @@ function parseTscInvocation(args, segCwd, rawText) {
 }
 
 // Script bodies such as `c8 node --test` or `cross-env CI=1 jest`.
-function isWrappedTestRunner(scriptBody) {
-  const segments = parseShellCommand(scriptBody)?.segments;
+function isWrappedTestRunner(segments) {
   return segments?.length === 1 && filtersKeepEnd(segments[0].filters) &&
     segments[0].tokens.some((t) => t === '--test' || DIRECT_TEST_RUNNERS.has(basename(t)));
 }
@@ -1106,8 +1105,10 @@ function classifyDirectCommandTokens(tokens, segCwd, repoRoot, rawText, depth = 
         });
         // npm reports nothing when a command after the tests fails, so the runner's
         // totals describe the script only when the runner is the last thing it runs.
+        const fallbackSegments = subAnalysis ? null : parseShellCommand(scriptBody)?.segments;
+        const scriptMasked = subAnalysis?.checksMasked ?? fallbackSegments?.some(seg => seg.masked);
         const summaryIsFinal = !pkg.parsed.scripts[`post${scriptName}`] &&
-          (subAnalysis ? subAnalysis.endsWithSummary : isWrappedTestRunner(scriptBody));
+          (subAnalysis ? subAnalysis.endsWithSummary : isWrappedTestRunner(fallbackSegments));
         if (!extraHasNonCheckFlag) {
           if (subAnalysis && subAnalysis.tsTypecheckSegments.length > 0 && !subAnalysis.escapedCheckout) {
             const firstTc = subAnalysis.tsTypecheckSegments[0];
@@ -1127,7 +1128,7 @@ function classifyDirectCommandTokens(tokens, segCwd, repoRoot, rawText, depth = 
         }
         // Script exists in package.json but does NOT invoke a clean TS compiler check.
         if (KNOWN_VERIFY_SCRIPTS.has(scriptName) || /^(?:test|check|lint|typecheck)[:_-]/.test(scriptName)) {
-          return { kind: 'test_run', raw: rawText, scriptName, summaryIsFinal, scriptMasked: subAnalysis?.checksMasked };
+          return { kind: 'test_run', raw: rawText, scriptName, summaryIsFinal, scriptMasked };
         }
         return { kind: 'other', raw: rawText };
       }
