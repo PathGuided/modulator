@@ -80,7 +80,7 @@ export const RE_TS_COMPILER_CMD =
 export function isCompilerCommand(command) {
   if (RE_TS_COMPILER_CMD.test(command)) return true;
   if (!/\bp?npm\b/.test(command)) return false;
-  return parseShellCommand(command)?.segments.some(({ tokens }) => {
+  return parseShellCommand(command)?.segments.some(({ tokens, expands }) => {
     let i = tokens.findIndex(arg => !/^[A-Za-z_]\w*=/.test(arg));
     if (i < 0) return false;
     const tool = posix.basename(tokens[i++]);
@@ -90,7 +90,7 @@ export function isCompilerCommand(command) {
     }
     if (tool !== 'pnpm') return false;
     while (tokens[i]?.startsWith('-')) {
-      const width = tokens[i] === '-C' ? 2 : pnpmLocalOptionWidth(tokens[i], tokens[i + 1]);
+      const width = tokens[i] === '-C' ? 2 : pnpmLocalOptionWidth(tokens[i], tokens[i + 1], expands);
       if (!width) return false;
       i += width;
     }

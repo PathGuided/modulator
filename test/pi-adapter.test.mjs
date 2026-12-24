@@ -2579,6 +2579,7 @@ test('an implicit npm workspace cannot verify a nested project from the package 
     'packages/other/package.json': JSON.stringify({ name: 'other' }),
     'packages/other/tests/tsconfig.json': JSON.stringify({ include: ['*.ts'] }),
     'packages/other/tests/spec.ts': 'export const value = 1;',
+    'tools/tsconfig.json': JSON.stringify({ include: ['*.ts'] }),
   });
   t.after(env.cleanup);
   const cwd = env.repoDir;
@@ -2593,6 +2594,11 @@ test('an implicit npm workspace cannot verify a nested project from the package 
   assert.equal(verified('cd packages/other/tests && npm --prefix .. exec -- tsc --noEmit'), true);
   assert.notEqual(verified('cd packages/other/tests && npm exec -- tsc --no-workspaces'), true);
   assert.equal(verified('cd packages/other && npm exec -- tsc -p tests --noEmit'), true);
+  // The root manifest cannot make itself an implicit workspace.
+  writeFileSync(join(cwd, 'packages/other/tests/spec.ts'), 'export const value = 1;');
+  writeFileSync(join(cwd, 'tools/tool.ts'), 'export const value = 2;');
+  tsContext.startDigest = computeTsInputDigest(cwd).digest;
+  assert.equal(verified('cd tools && npm exec -- tsc --noEmit'), true);
 });
 
 test('Compiler evidence requires a stable snapshot, process status and project coverage', t => {

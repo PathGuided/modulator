@@ -768,7 +768,7 @@ function readNearestPackageJson(root, startDirAbs, timing, installManager = null
             if (timing.workspaceManifests) {
               // A package can itself declare workspaces and still belong to
               // another workspace that provides the requested executable.
-              timing.workspaceManifests.push(parsed);
+              if (parsed !== nearest.parsed) timing.workspaceManifests.push(parsed);
             } else {
               timing.exempt = true;
               return nearest;
@@ -1339,7 +1339,7 @@ function classifyDirectCommandTokens(tokens, segCwd, repoRoot, rawText, depth = 
       // pnpm flags can select other packages. Keep the exit status of a known
       // suite even when the local manifest cannot identify the compiler.
       if (headBase === 'pnpm' && flag !== '-C') {
-        const width = pnpmLocalOptionWidth(flag, rest[subIdx + 1]);
+        const width = pnpmLocalOptionWidth(flag, rest[subIdx + 1], syntax?.expands);
         if (!width) {
           trustLocalScript = false;
           if (timing) timing.exempt = true;
