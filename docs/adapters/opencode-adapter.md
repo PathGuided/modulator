@@ -83,7 +83,7 @@ Alternatively, place the same list in `.modulator/config.json` under `disabled_r
 
 ## Repository `.modulator/` trust and local records
 
-Repository packs in `.modulator/pack.json` and `.modulator/rules.json` are checked against the out-of-repo SHA-256 trust store (`trust-store.json` in `OPENCODE_MODULATOR_STATE_DIR`) in non-interactive mode:
+Repository packs in `.modulator/pack.json` and `.modulator/rules.json` are checked against the out-of-repo SHA-256 trust store (`trust-store.json` in `OPENCODE_MODULATOR_STATE_DIR`) in non-interactive mode. Use `modulator trust` with `--trust-store <state_dir>/trust-store.json`, replacing `<state_dir>` with the OpenCode state directory. This selects the OpenCode store even when the shell sets a different trust store for Pi.
 
 - Unapproved, revoked, or modified repository packs are skipped fail-closed and recorded in local JSONL storage with `decision.suppression_reason = "unapproved_pack"`.
 - Packs cannot expand tool permissions, authorize spending, or override reserved adapter safety/ceiling rule IDs.

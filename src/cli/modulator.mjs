@@ -24,6 +24,7 @@ import { basename, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
 import { canonicalizeRepoPath, checkStoreFile, isPathInsideDir, writeFileAtomic } from '../packs/local-files.mjs';
+import { disabledRuleOptions, pickEnv } from '../adapters/env.mjs';
 import { buildPiAdapterCapabilities } from '../adapters/pi/index.mjs';
 import { buildDshAdapterCapabilities, checkoutRoot } from '../adapters/dsh/index.mjs';
 import { buildOpenCodeAdapterCapabilities } from '../adapters/opencode/index.mjs';
@@ -154,6 +155,7 @@ Commands:
 
   explain [options]
       Show resolved active, overridden, disabled, and rejected rules with pack origins.
+      Reads the stack, disabled-rule and storage variables of the chosen adapter. Flags override them.
       Options:
         --adapter <pi|dsh|opencode> Target adapter capability profile (default: pi)
         --repo <path>          Repository path (default: cwd for Pi, Git root for headless adapters)
@@ -349,43 +351,27 @@ function parseStacks(rawStacks) {
   return [...new Set(list)];
 }
 
-function resolveStateDir(flags) {
-  if (typeof flags['state-dir'] === 'string' && flags['state-dir'].trim()) {
-    return resolve(flags['state-dir'].trim());
-  }
-  if (typeof process.env.MODULATOR_STATE_DIR === 'string' && process.env.MODULATOR_STATE_DIR.trim()) {
-    return resolve(process.env.MODULATOR_STATE_DIR.trim());
-  }
-  if (typeof process.env.PI_MODULATOR_STATE_DIR === 'string' && process.env.PI_MODULATOR_STATE_DIR.trim()) {
-    return resolve(process.env.PI_MODULATOR_STATE_DIR.trim());
-  }
-  return defaultStateDir();
+// `explain` reads the variables of its adapter. Other commands have no adapter and use Pi's.
+function readAdapterEnv(name, adapterId = 'pi') {
+  return pickEnv(process.env, `${adapterId.toUpperCase()}_MODULATOR_${name}`, `MODULATOR_${name}`)?.trim();
 }
 
-function resolveTrustStorePath(flags) {
-  if (typeof flags['trust-store'] === 'string' && flags['trust-store'].trim()) {
-    return resolve(flags['trust-store'].trim());
-  }
-  if (typeof process.env.MODULATOR_TRUST_STORE === 'string' && process.env.MODULATOR_TRUST_STORE.trim()) {
-    return resolve(process.env.MODULATOR_TRUST_STORE.trim());
-  }
-  if (typeof process.env.PI_MODULATOR_TRUST_STORE === 'string' && process.env.PI_MODULATOR_TRUST_STORE.trim()) {
-    return resolve(process.env.PI_MODULATOR_TRUST_STORE.trim());
-  }
-  return undefined;
+function resolveStateDir(flags, adapterId) {
+  const dir = flags['state-dir']?.trim() || readAdapterEnv('STATE_DIR', adapterId);
+  return dir ? resolve(dir) : defaultStateDir();
 }
 
-function makeTrustStore(flags) {
-  const stateDir = resolveStateDir(flags);
-  const storePath = resolveTrustStorePath(flags);
-  return createTrustStore({ storePath, stateDir });
+function makeTrustStore(flags, adapterId = 'pi') {
+  // Only Pi has a trust-store variable. The other adapters always use their state directory.
+  const path = flags['trust-store']?.trim() || (adapterId === 'pi' ? readAdapterEnv('TRUST_STORE') : null);
+  return createTrustStore({
+    storePath: path ? resolve(path) : undefined,
+    stateDir: resolveStateDir(flags, adapterId),
+  });
 }
 
 function resolveRecordsDir(flags, stateDir) {
-  const dir =
-    flags['records-dir'] ??
-    process.env.MODULATOR_RECORDS_DIR?.trim() ??
-    process.env.PI_MODULATOR_RECORDS_DIR?.trim();
+  const dir = flags['records-dir'] ?? readAdapterEnv('RECORDS_DIR');
   return dir ? resolve(dir) : defaultRecordsDir(stateDir);
 }
 
@@ -407,14 +393,14 @@ function cmdExplain(flags, io) {
   const adapter = resolveAdapterCapabilities(flags.adapter);
   const headless = adapter.id !== 'pi';
   const repoPath = flags.repo ? resolve(flags.repo) : headless ? checkoutRoot(process.cwd()) : process.cwd();
-  const stacks = parseStacks(flags.stack);
+  const stacks = parseStacks(flags.stack ?? readAdapterEnv('STACK', adapter.id));
   const extraPackPaths = (flags.pack ?? []).map((p) => resolve(p));
   const includeUniversal = flags['no-universal'] ? false : undefined;
   const packsDir = flags['packs-dir'] ? resolve(flags['packs-dir']) : DEFAULT_BUNDLED_PACKS_DIR;
   const model = typeof flags.model === 'string' && flags.model.trim() ? flags.model.trim() : null;
 
   const registry = createDefaultRegistry();
-  const trustStore = makeTrustStore(flags);
+  const trustStore = makeTrustStore(flags, adapter.id);
   const capabilities = adapter.capabilities;
 
   const discovered = discoverPacks({
@@ -433,8 +419,7 @@ function cmdExplain(flags, io) {
     trustStore,
     repoPath,
     interactive: false,
-    disabledRules: discovered.config?.disabled_rules ?? [],
-    disabledRulesSource: discovered.config_path ? '.modulator/config.json' : 'config',
+    ...disabledRuleOptions(discovered.config, process.env, `${adapter.id.toUpperCase()}_MODULATOR_DISABLE_RULES`),
     model,
     // Both headless plugins check enabled rules at startup before the model is known.
     checkCapabilitiesBeforeModel: headless,
@@ -647,6 +632,7 @@ function cmdTrust(positionals, flags, seenFlags, io) {
           `${tag}: ${a.entry.pack_id} @ ${a.entry.repo_path} (${a.entry.digest})\n`,
         );
       }
+      io.stdout(`Trust store: ${trustStore.storePath}\n`);
     }
     return 0;
   }

@@ -20,6 +20,7 @@ import {
 	parseSkillBlock,
 } from "@earendil-works/pi-coding-agent";
 import { Type } from "typebox";
+import { disabledRuleOptions, parseCommaList, pickEnv } from "../src/adapters/env.mjs";
 import {
 	buildPiAdapterCapabilities,
 	checkoutRoot,
@@ -127,11 +128,8 @@ function cliFlagWasPassed(flagName: string): boolean {
 	return process.argv.some((arg) => arg === long || arg.startsWith(prefix));
 }
 
-function readEnvWithFallback(primary: string, fallback?: string): string | undefined {
-	if (Object.hasOwn(process.env, primary)) {
-		return process.env[primary];
-	}
-	return fallback ? process.env[fallback] : undefined;
+function readEnvWithFallback(primary: string, fallback = primary): string | undefined {
+	return pickEnv(process.env, primary, fallback);
 }
 
 function readStringOption(
@@ -188,30 +186,6 @@ function parseV2Mode(raw: string | undefined): V2Mode | null {
 	return (VALID_V2_MODES as readonly string[]).includes(value)
 		? (value as V2Mode)
 		: null;
-}
-
-function parseCommaList(raw: string | undefined): string[] {
-	if (!raw) return [];
-	return [
-		...new Set(
-			raw
-				.split(",")
-				.map((s) => s.trim())
-				.filter(Boolean),
-		),
-	];
-}
-
-// The Pi variable replaces the shared one. Either adds to the repository config.
-function disabledRuleOptions(config: { disabled_rules?: string[] } | null | undefined) {
-	const configured = config?.disabled_rules ?? [];
-	const envName = Object.hasOwn(process.env, "PI_MODULATOR_DISABLE_RULES")
-		? "PI_MODULATOR_DISABLE_RULES"
-		: "MODULATOR_DISABLE_RULES";
-	return {
-		disabledRules: [...new Set([...configured, ...parseCommaList(process.env[envName])])],
-		disabledRulesSource: (id: string) => configured.includes(id) ? ".modulator/config.json" : envName,
-	};
 }
 
 function lowerThinkingCeiling(
@@ -759,7 +733,7 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 				}));
 			const probeCaps = buildPiAdapterCapabilities();
 
-			const disabledOptions = disabledRuleOptions(discovered.config);
+			const disabledOptions = disabledRuleOptions(discovered.config, process.env, "PI_MODULATOR_DISABLE_RULES");
 			const resolution = resolvePacks(discovered.packs, {
 				registry: v2Registry,
 				capabilities: probeCaps,
@@ -931,7 +905,7 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 				trustStore: v2TrustStore,
 				repoPath: ctx.cwd,
 				interactive: Boolean(ctx.hasUI && process.stdin.isTTY),
-				...disabledRuleOptions(v2Discovery.config),
+				...disabledRuleOptions(v2Discovery.config, process.env, "PI_MODULATOR_DISABLE_RULES"),
 				model: formatModelLabel(ctx.model),
 				repoBudgets: v2Discovery.config?.budgets ?? null,
 				sessionId: getSessionId(ctx),
