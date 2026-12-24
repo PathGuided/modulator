@@ -9,6 +9,7 @@ import { existsSync, lstatSync, readdirSync, readFileSync, readlinkSync, realpat
 import { homedir } from 'node:os';
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { analyzeVerificationCommand, captureStackObservations, isMixCheck } from '../pi/observations.mjs';
 
 const DEFAULT_MAX_FILE_EXCERPT_CHARS = 8192;
 const MAX_SCHEMA_FILE_EXCERPT_CHARS = 32768;
@@ -546,6 +547,9 @@ export function captureObservationsForEvent({
   extraFacts = null,
   extraMissing = null,
   previousTestRuns = null,
+  tsContext = null,
+  elixirContext = null,
+  elixirStartDigest = null,
   gitTimeoutMs = DEFAULT_GIT_TIMEOUT_MS,
 }) {
   const safeElapsed = Math.max(0, Math.floor(Number.isFinite(elapsedMs) ? elapsedMs : 0));
@@ -564,7 +568,13 @@ export function captureObservationsForEvent({
   const testRuns = Array.isArray(previousTestRuns) ? [...previousTestRuns] : [];
   let gitObs = null;
 
+  const shellResult = eventType === 'tool_result' && tool === 'bash' && Boolean(command);
+  const cmdAnalysis = tsContext && shellResult ? analyzeVerificationCommand(command, { cwd }) : null;
+  // Keep dsh's existing test-run classification outside the active stack checks.
+  const stackCheck = cmdAnalysis?.tsTypecheckSegments.length > 0 || (elixirContext && shellResult && isMixCheck(command));
+
   const needsGit =
+    stackCheck ||
     includeGit ||
     eventType === 'start' ||
     (eventType === 'tool_result' &&
@@ -647,7 +657,7 @@ export function captureObservationsForEvent({
       }
     }
 
-    if (tool === 'bash' && command) {
+    if (tool === 'bash' && command && !stackCheck) {
       const revSha =
         gitObs?.diff_sha256 ?? (!gitObs?.dirty && gitObs?.head_sha ? sha256Prefixed(gitObs.head_sha) : null);
       const tr = extractTestRunObservation({
@@ -663,6 +673,15 @@ export function captureObservationsForEvent({
         testRuns.push(tr);
       }
     }
+  }
+
+  if (tsContext || elixirContext) {
+    captureStackObservations({
+      cwd, eventType, finishStatus, tool, command: stackCheck ? command : null,
+      isError, exitCode, cancelled, timedOut, outputExcerpt,
+      tsContext, elixirContext, elixirStartDigest, gitTimeoutMs, gitObs, cmdAnalysis,
+      facts, missing, testRuns,
+    });
   }
 
   if (fileExcerpts.length > 0) observations.file_excerpts = fileExcerpts;

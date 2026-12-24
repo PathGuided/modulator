@@ -11,6 +11,7 @@ import {
   SCHEMA_VERSIONS,
   validateEvent,
 } from '../../contracts/index.mjs';
+import { createStackSession } from '../stack-session.mjs';
 import { createEngine } from '../../core/index.mjs';
 import { createDefaultRegistry } from '../../detectors/index.mjs';
 import {
@@ -409,6 +410,12 @@ export function attachDshModulator(ctx, options = {}) {
     },
   });
 
+  const stackOptions = {
+    observeTypeScript: resolution.activeRules.some(({ rule }) =>
+      rule.when?.detector === 'ts_source_edited' || rule.expect?.detector === 'ts_typecheck_passed_for_head'),
+    observeElixir: resolution.activeRules.some(({ rule }) =>
+      rule.when?.detector === 'elixir_source_edited' || rule.expect?.detector === 'elixir_compile_or_test_passed_for_head'),
+  };
   const maxElapsedMs = adapter.getCapabilities().budgets?.parent_task_limits?.max_elapsed_ms ?? null;
   const sessionStates = new Map();
   const callByToken = new Map();
@@ -447,6 +454,7 @@ export function attachDshModulator(ctx, options = {}) {
         seq: 0,
         turnCallIndex: 0,
         lastDiffReadSha: null,
+        stackSession: createStackSession(stackOptions),
         startSettled: false,
       };
       sessionStates.set(id, st);
@@ -504,6 +512,7 @@ export function attachDshModulator(ctx, options = {}) {
     const observations = captureObservationsForEvent({
       cwd: st.cwd,
       eventType: 'start',
+      ...st.stackSession.contexts(),
       role: st.role,
       elapsedMs: elapsedMs(st),
       maxElapsedMs,
@@ -594,6 +603,7 @@ export function attachDshModulator(ctx, options = {}) {
       input: structuredClone(inputObj),
       path: pathVal,
       command: commandVal,
+      startDigests: st.stackSession.beforeCall(st.cwd, toolName, commandVal),
       callIndex: callIdx,
       turnCallCount: turnCount,
       blocked: effectiveMode === 'active' && Boolean(deliveryCtx.block?.block),
@@ -756,6 +766,7 @@ export function attachDshModulator(ctx, options = {}) {
       const observations = captureObservationsForEvent({
         cwd: st.cwd,
         eventType: 'tool_result',
+        ...st.stackSession.contexts(tracked?.startDigests),
         role: st.role,
         tool: toolName,
         path: pathVal ?? null,
@@ -867,6 +878,7 @@ export function attachDshModulator(ctx, options = {}) {
       const observations = captureObservationsForEvent({
         cwd: st.cwd,
         eventType: 'finish',
+        ...st.stackSession.contexts(),
         role: st.role,
         finishStatus: 'attempt',
         elapsedMs: elapsedMs(st),

@@ -809,6 +809,9 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 				eventSink: v2EventStore,
 				onEventError: warnEventCapture,
 				retainEvents: false,
+				observeElixir: Boolean(v2EventStore) || resolution.activeRules.some(({ rule }: any) =>
+					rule.when?.detector === "elixir_source_edited" ||
+					rule.expect?.detector === "elixir_compile_or_test_passed_for_head"),
 				observeTypeScript: Boolean(v2EventStore) || resolution.activeRules.some(({ rule }: any) =>
 					["ts_source_edited", "node_esm_ts_import_error"].includes(rule.when?.detector) ||
 					["ts_typecheck_passed_for_head", "esm_import_fixed_cleanly"].includes(rule.expect?.detector)),

@@ -57,8 +57,7 @@ Use a trusted toolchain. Pi infers compiler execution from the shell command, lo
   "when": {
     "event": "tool_result",
     "role": "build",
-    "tool": ["edit", "write"],
-    "path": ["**/*.ts", "**/*.mts", "**/*.cts", "**/tsconfig*.json"],
+    "tool": ["edit", "write", "bash"],
     "detector": "ts_source_edited"
   },
   "do": {

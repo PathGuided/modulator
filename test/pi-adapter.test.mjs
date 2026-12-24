@@ -2150,6 +2150,50 @@ test('TypeScript observation requires compatible emitted extensions, live import
   assert.equal(observe({ tool: 'edit' }).ts_module_settings_preserved, false);
 });
 
+// node --test --test-name-pattern='Pi bash gate' test/pi-adapter.test.mjs
+for (const [stack, ruleId, path, source, check] of [
+  ['typescript-node', 'ts-typecheck-before-finish', 'src/app.ts', 'export const value = 1;', 'tsc --noEmit src/app.ts'],
+  ['elixir', 'elixir-compile-and-test-before-finish', 'src/app.ex', 'defmodule App do end', 'mix compile --warnings-as-errors'],
+]) {
+  test(`Pi bash gate for ${stack} requires a passing check on the changed inputs`, async (t) => {
+    const env = makeTempGitRepo();
+    t.after(env.cleanup);
+    const cwd = env.repoDir;
+    const registry = createDefaultRegistry();
+    const bundled = loadBundledPacks({ includeUniversal: false, stacks: [stack], registry });
+    const adapter = createPiAdapter({ cwd, scratchDir: env.scratchDir, registry, allowReviewCalls: false });
+    const engine = createEngine({
+      packs: bundled.packs.map(e => e.pack), registry, capabilities: adapter.getCapabilities(), mode: 'active',
+    });
+    const controller = createPiHookController({ adapter, engine, cwd, role: 'build' });
+    const rt = createScriptedPiRuntime({ cwd, sessionId: `bash-${stack}` });
+    controller.attachToPi(rt.pi);
+    await rt.emit('session_start', { role: 'build', mode: 'active' });
+    await rt.emit('turn_start');
+
+    let call = 0;
+    const bash = (command, execute = () => ({
+      text: execFileSync('bash', ['-c', command], { cwd, encoding: 'utf8' }), exitCode: 0,
+    })) => rt.invokeTool({ toolName: 'bash', toolCallId: `bash-${++call}`, input: { command }, execute });
+    const triggers = () => engine.getRecords().filter(r => r.opportunity.rule_id === ruleId);
+
+    await bash('cat README.md && echo note > notes.txt && mkdir -p _build && touch _build/generated.ex');
+    assert.equal(triggers().length, 0);
+    await bash(`cat > ${path} <<'END'\n${source}\nEND`);
+    assert.equal(triggers().length, 1);
+    await bash(`cat ${path}`);
+    await bash(check, () => ({ text: 'failed', exitCode: 1, isError: true }));
+    assert.equal(triggers().length, 1, 'only the edit should arm the gate');
+    assert.deepEqual((await controller.onFinishAttempt()).ruleIds, [ruleId]);
+
+    await rt.emit('turn_start');
+    await bash(check, () => ({ text: '', exitCode: 0 }));
+    assert.equal(triggers()[0].response.cleared_finish_gate, true);
+    await bash('echo more >> notes.txt');
+    assert.equal((await controller.onFinishAttempt()).accepted, true);
+  });
+}
+
 test('TypeScript-on-Node observations: ts_input_digest, compound typecheck chains, invalidation, and shortcut rejection', async (t) => {
   const plainEnv = makeTempGitRepo();
   const env = makeTempTsEsmGitRepo();

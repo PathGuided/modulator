@@ -9,7 +9,13 @@ import { homedir } from 'node:os';
 import { basename, dirname, isAbsolute, join, posix, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { canonicalJson, globMatch } from '../../contracts/patterns.mjs';
-import { RE_NON_CHECK_TS_CMD } from '../../detectors/helpers.mjs';
+import {
+  ELIXIR_INPUT_GLOBS,
+  matchesAnyGlob,
+  RE_ELIXIR_CHECK_CMD,
+  RE_ELIXIR_NON_CHECK_CMD,
+  RE_NON_CHECK_TS_CMD,
+} from '../../detectors/helpers.mjs';
 
 const DEFAULT_MAX_FILE_EXCERPT_CHARS = 8192;
 const MAX_SCHEMA_FILE_EXCERPT_CHARS = 32768;
@@ -21,7 +27,7 @@ const MAX_SCHEMA_OUTPUT_EXCERPT_CHARS = 65536;
 const DEFAULT_GIT_TIMEOUT_MS = 5000;
 const DEFAULT_GIT_MAX_BUFFER = 4 * 1024 * 1024;
 const MAX_OBSERVATION_BYTES = 16 * 1024 * 1024;
-const MAX_TS_INPUT_FILES = 4000;
+const MAX_INPUT_FILES = 4000;
 const MAX_SMALL_CONFIG_BYTES = 1024 * 1024;
 const MAX_TSCONFIG_EXTENDS_DEPTH = 10;
 const MAX_SCRIPT_RESOLVE_DEPTH = 3;
@@ -636,7 +642,7 @@ function listWorkspaceFilesBounded(root, timeoutMs = DEFAULT_GIT_TIMEOUT_MS) {
   const realRoot = existsSync(root) ? realpathSync.native(resolve(root)) : resolve(root);
   const files = [];
   const queue = [{ dir: realRoot, depth: 0 }];
-  while (queue.length > 0 && files.length < MAX_TS_INPUT_FILES * 2) {
+  while (queue.length > 0 && files.length < MAX_INPUT_FILES * 2) {
     const { dir, depth } = queue.shift();
     if (depth > 20) return null;
     let dirents;
@@ -646,7 +652,7 @@ function listWorkspaceFilesBounded(root, timeoutMs = DEFAULT_GIT_TIMEOUT_MS) {
       return null;
     }
     for (const d of dirents) {
-      if (files.length + queue.length >= MAX_TS_INPUT_FILES * 2) return null;
+      if (files.length + queue.length >= MAX_INPUT_FILES * 2) return null;
       if (d.name === '.git' || d.name === 'node_modules') continue;
       const abs = join(dir, d.name);
       const rel = toPosixRel(realRoot, abs);
@@ -692,6 +698,13 @@ function isInsideDirRel(fileRel, dirRel) {
  * unless `force` is true (e.g., a baseline TS digest was already recorded in this session).
  */
 export function computeTsInputDigest(cwd, options = {}) {
+  const listed = typeof cwd === 'string' && cwd && existsSync(cwd)
+    ? listWorkspaceFilesBounded(cwd, options.timeoutMs)
+    : undefined;
+  return digestTsInputs(listed, options.force);
+}
+
+function digestTsInputs(listed, force) {
   const empty = {
     hasTsInputs: false,
     digest: null,
@@ -701,10 +714,7 @@ export function computeTsInputDigest(cwd, options = {}) {
     outDirs: [],
     missing: null,
   };
-  if (typeof cwd !== 'string' || !cwd || !existsSync(cwd)) return empty;
-
-  const timeoutMs = options.timeoutMs ?? DEFAULT_GIT_TIMEOUT_MS;
-  const listed = listWorkspaceFilesBounded(cwd, timeoutMs);
+  if (listed === undefined) return empty;
   if (!listed) return { ...empty, missing: 'ts_input_digest_incomplete' };
   const root = canonicalPath(listed.root);
 
@@ -726,8 +736,8 @@ export function computeTsInputDigest(cwd, options = {}) {
   }
 
   const hasTsInputs = tsconfigSet.size > 0 || tsSourceSet.size > 0;
-  if (!hasTsInputs && !options.force) return empty;
-  if (tsconfigSet.size + packageJsonSet.size > MAX_TS_INPUT_FILES) {
+  if (!hasTsInputs && !force) return empty;
+  if (tsconfigSet.size + packageJsonSet.size > MAX_INPUT_FILES) {
     return { ...empty, hasTsInputs, missing: 'ts_input_digest_too_many_files' };
   }
 
@@ -757,9 +767,38 @@ export function computeTsInputDigest(cwd, options = {}) {
     candidateFiles.add(rel);
   }
 
+  const inputs = hashInputFiles(root, candidateFiles, 'ts');
+  if (inputs.missing) return { ...empty, hasTsInputs: true, missing: inputs.missing };
+  return {
+    hasTsInputs: true,
+    ...inputs,
+    tsconfigFiles: existingTsconfigs.sort(),
+    packageJsonFiles: [...packageJsonSet].filter((r) => existsSync(join(root, r))).sort(),
+    outDirs,
+    missing: null,
+  };
+}
+
+export function computeElixirInputDigest(cwd) {
+  return digestElixirInputs(listWorkspaceFilesBounded(cwd));
+}
+
+function digestElixirInputs(listed) {
+  if (!listed) return { missing: 'elixir_input_digest_incomplete' };
+  const inputs = listed.files.filter(rel =>
+    !hasIgnoredSegment(rel) && !/(?:^|\/)(?:_build|deps)\//.test(rel) && matchesAnyGlob(rel, ELIXIR_INPUT_GLOBS));
+  return hashInputFiles(canonicalPath(listed.root), inputs, 'elixir');
+}
+
+export function isMixCheck(command) {
+  const trimmed = command?.trim() ?? '';
+  return RE_ELIXIR_CHECK_CMD.test(trimmed) && !RE_ELIXIR_NON_CHECK_CMD.test(trimmed);
+}
+
+function hashInputFiles(root, candidateFiles, stack) {
   const sorted = [...candidateFiles].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
-  if (sorted.length > MAX_TS_INPUT_FILES) {
-    return { ...empty, hasTsInputs: true, missing: 'ts_input_digest_too_many_files' };
+  if (sorted.length > MAX_INPUT_FILES) {
+    return { missing: `${stack}_input_digest_too_many_files` };
   }
 
   const hash = createHash('sha256');
@@ -768,12 +807,12 @@ export function computeTsInputDigest(cwd, options = {}) {
 
   for (const rel of sorted) {
     const inside = resolveInsideCheckout(root, join(root, rel));
-    if (!inside.ok) return { ...empty, hasTsInputs, missing: 'ts_input_digest_unreadable' };
+    if (!inside.ok) return { missing: `${stack}_input_digest_unreadable` };
     let stat;
     try {
       stat = lstatSync(inside.absPath, { throwIfNoEntry: false });
     } catch {
-      return { ...empty, hasTsInputs: true, missing: 'ts_input_digest_unreadable' };
+      return { missing: `${stack}_input_digest_unreadable` };
     }
     if (!stat) {
       // File was deleted from working tree: omitting it from hash changes the digest
@@ -785,13 +824,13 @@ export function computeTsInputDigest(cwd, options = {}) {
         hash.update(JSON.stringify([rel, 'link', readlinkSync(inside.absPath)])).update('\0');
         existingFiles.push(rel);
       } catch {
-        return { ...empty, hasTsInputs: true, missing: 'ts_input_digest_unreadable' };
+        return { missing: `${stack}_input_digest_unreadable` };
       }
       continue;
     }
     if (!stat.isFile()) continue;
     if (stat.size > remaining) {
-      return { ...empty, hasTsInputs: true, missing: 'ts_input_digest_incomplete' };
+      return { missing: `${stack}_input_digest_incomplete` };
     }
     remaining -= stat.size;
     try {
@@ -799,19 +838,11 @@ export function computeTsInputDigest(cwd, options = {}) {
       hash.update(JSON.stringify([rel, data.length])).update('\0').update(data).update('\0');
       existingFiles.push(rel);
     } catch {
-      return { ...empty, hasTsInputs: true, missing: 'ts_input_digest_unreadable' };
+      return { missing: `${stack}_input_digest_unreadable` };
     }
   }
 
-  return {
-    hasTsInputs: true,
-    digest: `sha256:${hash.digest('hex')}`,
-    files: existingFiles,
-    tsconfigFiles: existingTsconfigs.sort(),
-    packageJsonFiles: [...packageJsonSet].filter((r) => existsSync(join(root, r))).sort(),
-    outDirs,
-    missing: null,
-  };
+  return { digest: `sha256:${hash.digest('hex')}`, files: existingFiles };
 }
 
 // ---------------- Safe Shell Chain Parser & Command Classification ----------------
@@ -1330,7 +1361,7 @@ function matchTsconfigPattern(baseDirRel, pattern, fileRel) {
 }
 
 function collectReferencedTsconfigs(root, tcInfo, out = [], visited = new Set(), depth = 0) {
-  if (!tcInfo || depth > 8 || visited.size >= MAX_TS_INPUT_FILES) return null;
+  if (!tcInfo || depth > 8 || visited.size >= MAX_INPUT_FILES) return null;
   if (visited.has(tcInfo.absPath)) return out;
   visited.add(tcInfo.absPath);
   out.push(tcInfo);
@@ -1897,6 +1928,8 @@ export function captureObservationsForEvent({
   previousTestRuns = null,
   gitTimeoutMs = DEFAULT_GIT_TIMEOUT_MS,
   tsContext,
+  elixirContext,
+  elixirStartDigest,
 }) {
   const safeElapsed = Math.max(0, Math.floor(Number.isFinite(elapsedMs) ? elapsedMs : 0));
   const observations = {
@@ -1952,43 +1985,6 @@ export function captureObservationsForEvent({
     }
   }
 
-  const needsTsDigest =
-    // The installed controller explicitly opts out with null when no TS rules need observations.
-    Boolean(cwd) && tsContext !== null &&
-    (eventType === 'start' ||
-      (eventType === 'tool_result' && (['edit', 'write', 'bash'].includes(tool) || Boolean(tsContext?.pendingEsmError))) ||
-      (eventType === 'finish' && finishStatus === 'attempt'));
-
-  let tsDigestInfo = null;
-  if (needsTsDigest) {
-    tsDigestInfo = computeTsInputDigest(cwd, {
-      timeoutMs: gitTimeoutMs,
-      force: Boolean(tsContext?.baselineDigest),
-    });
-    if (tsDigestInfo.missing) {
-      missing.push(tsDigestInfo.missing);
-    } else if (tsDigestInfo.hasTsInputs && tsDigestInfo.digest) {
-      facts.ts_input_digest = tsDigestInfo.digest;
-      const baseline = eventType === 'start'
-        ? tsDigestInfo.digest
-        : tsContext?.baselineDigest ?? null;
-      if (baseline) facts.ts_baseline_input_digest = baseline;
-      if (tsContext?.lastVerifiedDigest) {
-        facts.ts_last_verified_input_digest = tsContext.lastVerifiedDigest;
-      }
-      if (eventType === 'start') {
-        tsContext?.onTsState?.({ type: 'baseline', digest: tsDigestInfo.digest });
-      }
-      tsContext?.onTsState?.({ type: 'digest', digest: tsDigestInfo.digest });
-    }
-  } else if (eventType === 'tool_result' && tsContext?.lastDigest) {
-    facts.ts_input_digest = tsContext.lastDigest;
-    if (tsContext.baselineDigest) facts.ts_baseline_input_digest = tsContext.baselineDigest;
-    if (tsContext.lastVerifiedDigest) {
-      facts.ts_last_verified_input_digest = tsContext.lastVerifiedDigest;
-    }
-  }
-
   if (eventType === 'start' && cwd) {
     const parts = [`node ${process.version}`];
     if (gitObs?.branch) {
@@ -2020,7 +2016,93 @@ export function captureObservationsForEvent({
         missing.push(cap.missing);
       }
     }
+  }
 
+  captureStackObservations({
+    cwd, eventType, finishStatus, tool, command, isError, exitCode, cancelled, timedOut, outputExcerpt,
+    tsContext, elixirContext, elixirStartDigest, gitTimeoutMs, gitObs, cmdAnalysis, isPendingEsmRerun,
+    facts, missing, testRuns,
+  });
+
+  if (fileExcerpts.length > 0) observations.file_excerpts = fileExcerpts;
+  if (dirListings.length > 0) observations.directory_listings = dirListings;
+  if (gitObs) observations.git = gitObs;
+  if (testRuns.length > 0) observations.test_runs = testRuns;
+  if (Object.keys(facts).length > 0) observations.facts = facts;
+  if (missing.length > 0) observations.missing_observations = [...new Set(missing)];
+
+  return observations;
+}
+
+// Pi and dsh share input snapshots and verification evidence. Host-specific
+// error handling, Git observations and output capture stay in each adapter.
+export function captureStackObservations({
+  cwd, eventType, finishStatus, tool, command, isError, exitCode, cancelled, timedOut, outputExcerpt,
+  tsContext, elixirContext, elixirStartDigest, gitTimeoutMs, gitObs, cmdAnalysis, isPendingEsmRerun,
+  facts, missing, testRuns,
+}) {
+  const observeInputs = cwd && (eventType === 'start' ||
+    (eventType === 'tool_result' && ['edit', 'write', 'bash'].includes(tool)) ||
+    (eventType === 'finish' && finishStatus === 'attempt'));
+
+  const needsTsDigest = tsContext !== null &&
+    (observeInputs || (cwd && eventType === 'tool_result' && tsContext?.pendingEsmError));
+
+  // Both stacks should see the same tracked and untracked paths for this event.
+  const listed = needsTsDigest || (elixirContext && observeInputs)
+    ? listWorkspaceFilesBounded(cwd, gitTimeoutMs)
+    : null;
+
+  if (elixirContext && observeInputs) {
+    const { digest, missing: problem } = digestElixirInputs(listed);
+    if (problem) {
+      missing.push(problem);
+    } else {
+      if (eventType === 'start') elixirContext.baselineDigest ??= digest;
+      facts.elixir_input_digest = digest;
+      if (elixirContext.baselineDigest) facts.elixir_baseline_input_digest = elixirContext.baselineDigest;
+      if (elixirContext.lastVerifiedDigest) facts.elixir_last_verified_input_digest = elixirContext.lastVerifiedDigest;
+      if (eventType === 'tool_result' && elixirContext.lastDigest) {
+        facts.elixir_previous_input_digest = elixirContext.lastDigest;
+      }
+      elixirContext.lastDigest = digest;
+    }
+  }
+
+  let tsDigestInfo = null;
+  if (needsTsDigest) {
+    tsDigestInfo = digestTsInputs(listed, Boolean(tsContext?.lastDigest));
+    if (tsDigestInfo.missing) {
+      missing.push(tsDigestInfo.missing);
+    } else if (!tsDigestInfo.hasTsInputs && eventType === 'start') {
+      // Remember an empty baseline so creation of the first TS file is observable.
+      tsContext?.onTsState?.({ type: 'baseline', digest: sha256Prefixed('') });
+    } else if (tsDigestInfo.hasTsInputs && tsDigestInfo.digest) {
+      if (eventType === 'tool_result' && tsContext?.lastDigest) {
+        facts.ts_previous_input_digest = tsContext.lastDigest;
+      }
+      facts.ts_input_digest = tsDigestInfo.digest;
+      const baseline = eventType === 'start'
+        ? tsDigestInfo.digest
+        : tsContext?.baselineDigest ?? null;
+      if (baseline) facts.ts_baseline_input_digest = baseline;
+      if (tsContext?.lastVerifiedDigest) {
+        facts.ts_last_verified_input_digest = tsContext.lastVerifiedDigest;
+      }
+      if (eventType === 'start') {
+        tsContext?.onTsState?.({ type: 'baseline', digest: tsDigestInfo.digest });
+      }
+      tsContext?.onTsState?.({ type: 'digest', digest: tsDigestInfo.digest });
+    }
+  } else if (eventType === 'tool_result' && tsContext?.lastDigest) {
+    facts.ts_input_digest = tsContext.lastDigest;
+    if (tsContext.baselineDigest) facts.ts_baseline_input_digest = tsContext.baselineDigest;
+    if (tsContext.lastVerifiedDigest) {
+      facts.ts_last_verified_input_digest = tsContext.lastVerifiedDigest;
+    }
+  }
+
+  if (eventType === 'tool_result' && cwd) {
     if (tool === 'bash' && command) {
       const repoRoot = canonicalPath(checkoutRoot(cwd));
       const gitRevSha = gitObs?.diff_sha256 ?? (!gitObs?.dirty && gitObs?.head_sha ? sha256Prefixed(gitObs.head_sha) : null);
@@ -2078,6 +2160,7 @@ export function captureObservationsForEvent({
       }
 
       const useTsRevision = Boolean(tsDigest && (cmdAnalysis?.isTypecheck || isPendingEsmRerun));
+      const mixCheck = elixirContext && isMixCheck(command);
       const tr = extractTestRunObservation({
         command: runCommandForObs,
         isError,
@@ -2085,11 +2168,25 @@ export function captureObservationsForEvent({
         cancelled,
         timedOut,
         outputText: outputExcerpt,
-        revisionSha256: useTsRevision ? tsDigest : gitRevSha,
+        revisionSha256: mixCheck ? facts.elixir_input_digest : useTsRevision ? tsDigest : gitRevSha,
         cwd,
         target: typecheckTarget,
         allowExactCommand: isPendingEsmRerun,
       });
+      if (mixCheck) {
+        const digest = facts.elixir_input_digest;
+        const stable = Boolean(digest && digest === elixirStartDigest);
+        if (!stable && tr) missing.push('elixir_check_unstable_inputs');
+        facts.elixir_check_verified = stable && tr?.passed === true;
+        if (facts.elixir_check_verified) {
+          facts.elixir_check_digest = digest;
+          facts.elixir_last_verified_input_digest = digest;
+          elixirContext.lastVerifiedDigest = digest;
+        } else if (digest === elixirContext.lastVerifiedDigest) {
+          elixirContext.lastVerifiedDigest = null;
+          delete facts.elixir_last_verified_input_digest;
+        }
+      }
       if (tr) {
         if (isPendingEsmRerun && (!tsDigest || tsContext.startDigest !== tsDigest)) {
           tr.passed = false;
@@ -2141,6 +2238,11 @@ export function captureObservationsForEvent({
     }
   }
 
+  if (elixirContext && facts.elixir_input_digest && eventType !== 'start' &&
+      elixirContext.lastVerifiedDigest !== facts.elixir_input_digest) {
+    facts.elixir_check_verified = false;
+  }
+
   // When observing a full session (`tsContext` present) and TS inputs are cleanly digested,
   // explicitly report `ts_typecheck_verified: false` if no verified typecheck has passed for
   // the current digest yet so unverified sessions resolve as `miss` rather than `unknown`.
@@ -2154,13 +2256,4 @@ export function captureObservationsForEvent({
   ) {
     facts.ts_typecheck_verified = false;
   }
-
-  if (fileExcerpts.length > 0) observations.file_excerpts = fileExcerpts;
-  if (dirListings.length > 0) observations.directory_listings = dirListings;
-  if (gitObs) observations.git = gitObs;
-  if (testRuns.length > 0) observations.test_runs = testRuns;
-  if (Object.keys(facts).length > 0) observations.facts = facts;
-  if (missing.length > 0) observations.missing_observations = [...new Set(missing)];
-
-  return observations;
 }

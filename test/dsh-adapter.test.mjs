@@ -885,6 +885,51 @@ describe('DeepSeek Harness (dsh) v2 Adapter & Cordis Plugin (offline)', () => {
     handle.dispose();
   });
 
+  // node --test --test-name-pattern='dsh bash gate' test/dsh-adapter.test.mjs
+  it('dsh bash gates track both stacks independently and invalidate checks after another edit', async (t) => {
+    const ws = makeTempWorkspace();
+    t.after(ws.cleanup);
+    const cwd = ws.repoDir;
+    const cordis = createCordisMock({ cwd });
+    const handle = attachDshModulator(cordis.ctx, {
+      cwd, stateDir: ws.stateDir, role: 'build', mode: 'active', env: {},
+      stacks: ['typescript-node', 'elixir'], disabledRules: DSH_COMPATIBLE_DISABLED_RULES,
+    });
+    t.after(() => handle.dispose());
+    const agent = cordis.makeAgent('bash-stack-checks');
+    await cordis.preStep(agent);
+    let call = 0;
+    const bash = (command, change) => cordis.invokeTool({
+      agent, callId: `bash-${++call}`, name: 'bash', args: { command },
+      execute: async () => {
+        change?.();
+        return { content: [], isError: false, value: { kind: 'exited', exitCode: 0 } };
+      },
+    });
+    const ts = 'ts-typecheck-before-finish';
+    const elixir = 'elixir-compile-and-test-before-finish';
+    const open = () => handle.engine.getOpenObligations(agent.session.id)
+      .map(o => o.rule_id).filter(id => id === ts || id === elixir).sort();
+    await bash('cat src/app.ts');
+    assert.deepEqual(open(), []);
+    await bash('sed -i s/hello/hi/ src/app.ts', () => writeFileSync(join(cwd, 'src/app.ts'), 'export const hi = 1;'));
+    await bash('touch config.exs', () => writeFileSync(join(cwd, 'config.exs'), ''));
+    assert.deepEqual(open(), [elixir, ts]);
+    assert.equal((await cordis.turnStopping(agent)).length, 1);
+    await cordis.preStep(agent);
+    await bash('tsc --noEmit src/app.ts');
+    assert.deepEqual(open(), [elixir]);
+    await bash('mix test', () => writeFileSync(join(cwd, 'config.exs'), 'import Config'));
+    assert.deepEqual(open(), [elixir], 'a check cannot verify inputs changed while it ran');
+    await bash('mix test');
+    assert.deepEqual(open(), []);
+    await bash('rm config.exs', () => rmSync(join(cwd, 'config.exs')));
+    assert.deepEqual(open(), [elixir]);
+    await bash('mix test');
+    assert.deepEqual(open(), []);
+    assert.equal((await cordis.turnStopping(agent)).length, 1);
+  });
+
   it('holds build finish open via agent/turn-stopping + agent.steer() and gates chat role cleanly', async (t) => {
     const ws = makeTempWorkspace();
     t.after(() => ws.cleanup());

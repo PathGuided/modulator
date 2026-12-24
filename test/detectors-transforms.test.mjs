@@ -810,6 +810,10 @@ describe('Stack TypeScript-on-Node Detectors (typescript-node-stack-eval.md cont
       run('ts_source_edited', makeToolResult({ tool: 'edit', path: 'README.md', is_error: false })),
       { matched: false },
     );
+    assert.deepEqual(
+      run('ts_source_edited', makeToolResult({ tool: 'write', path: 'package.json', is_error: false })),
+      { matched: false },
+    );
     // Finish-time digest comparison catches shell edits even without native edit events
     assert.deepEqual(
       run(
