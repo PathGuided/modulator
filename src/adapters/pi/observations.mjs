@@ -1713,11 +1713,12 @@ function isQuickSearch(shell, command) {
   const parts = timingCommands(command);
   if (!parts) return false;
   for (const part of parts) {
+    if (!/\bfind\b/.test(shellSyntax(part))) continue;
     const find = /\bfind\b/.exec(part);
     if (!find) continue;
-    // A quoted variable after -name or -path is always a single operand.
+    // A quoted pattern is one operand, including variables or a regex anchor.
     const args = part.slice(find.index + find[0].length)
-      .replace(/\s-i?(?:name|path)\s+"\$(?:\w+|\{\w+\})"/g, ' x');
+      .replace(/\s-i?(?:name|path|regex|wholename|lname)\s+(?:'[^']*'|"(?:\\[\s\S]|[^"\\])*")(?=\s|$)/g, ' x');
     if (/(?:^|\s)-(?:exec|ok)(?:dir)?\b/.test(args.replace(/['"\\]/g, '')) ||
         /\$[\w{(@#?!*$'"-]/.test(args)) return false;
   }
@@ -1763,7 +1764,9 @@ function missingTimeLimit(command, cwd) {
       // Command substitutions still execute inside double quotes. If the
       // parser cannot isolate them, keep potential hazards visible.
       const original = shellSyntax(command, true);
-      const source = search && exposed !== command ? original + ';' + search : original;
+      // A substitution boundary after a filename such as npm is a command
+      // separator, not whitespace introducing a package subcommand.
+      const source = search && exposed !== command ? original + ';' + search.replaceAll('\n', ';') : original;
       if (RE_BACKGROUND_JOB.test(source) || /(?<![\w-])g?timeout\s/.test(source)) return null;
       if (/\b(?:npm|npx|pnpm|yarn|bun(?!\s+(?:-|<))|(?:ba|da|z|k)?sh|pwsh|powershell|cmd(?=\s+\/))\s/i.test(source)) return null;
     }
