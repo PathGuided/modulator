@@ -78,6 +78,8 @@ async function runInProcessPi({
     PI_MODULATOR_STATE_DIR: agentDir,
     PI_MODULATOR_RECORDS_DIR: join(agentDir, 'records'),
     MODULATOR_SHADOW: '',
+    MODULATOR_DISABLE_RULES: '',
+    PI_MODULATOR_DISABLE_RULES: '',
     PI_MODULATOR_PROFILE: 'deepseek-official-v2',
     PI_MODULATOR_ROLE: 'ambient',
     PI_MODULATOR_SPEC: '',
