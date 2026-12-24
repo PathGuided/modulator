@@ -159,10 +159,11 @@ test('totals from a package script count only when the runner is the last thing 
     test: 'node --test && node check.js', 'test:last': 'node build.js && node --test',
     'test:wrapped': 'c8 node --test', 'test:other': 'node test.js',
     'test:post': 'node --test', 'posttest:post': 'node check.js', 'test:nested': 'npm test', 'test:typed': 'tsc && node --test',
+    'test:projects': 'tsc -p a && tsc -p b && node --test',
   });
   for (const [script, expected] of [
     ['test', null], ['test:last', true], ['test:wrapped', true], ['test:other', null],
-    ['test:post', null], ['test:nested', null], ['test:typed', true],
+    ['test:post', null], ['test:nested', null], ['test:typed', true], ['test:projects', true],
   ]) {
     const observe = (command) => extractTestRunObservation({ command, cwd, exitCode: 0, outputText: PASSED }).passed;
     assert.equal(observe(`npm run ${script} | tail`), expected, script);
@@ -933,6 +934,8 @@ test('Windows file names of known tools read like the plain names', (t) => {
     ['pnpm --reporter=silent exec tsc --noEmit', 'types', 600],
     ['pnpm --store-dir=.pnpm-store exec tsc --noEmit', 'types', 600],
     ['pnpm --store-dir .pnpm-store exec tsc --noEmit', 'types', 600],
+    ['pnpm --registry=https://registry.npmjs.org/ exec tsc --noEmit', 'types', 600],
+    ['pnpm --registry=https://registry.npmjs.org/ --recursive exec tsc --noEmit', null, null],
     ['pnpm --color=always exec tsc --noEmit', 'types', 600],
     ['pnpm --loglevel=warn exec tsc --noEmit', 'types', 600],
     ['pnpm --loglevel warn --no-color exec tsc --noEmit', 'types', 600],

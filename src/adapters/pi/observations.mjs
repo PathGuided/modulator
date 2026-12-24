@@ -1683,16 +1683,7 @@ export function analyzeVerificationCommand(command, options = {}) {
       continue;
     }
     if (info.kind === 'ts_typecheck') {
-      if (info.scriptChecks) {
-        // All nested checks share the package command's exit status and
-        // masking, but each can cover a different project.
-        for (const check of info.scriptChecks) {
-          tsTypecheckSegments.push({
-            ...check, seg, raw: info.raw, scriptName: info.scriptName, summaryIsFinal: info.summaryIsFinal,
-            unresolvedFiles: info.unresolvedFiles || check.unresolvedFiles,
-          });
-        }
-      } else tsTypecheckSegments.push(info);
+      tsTypecheckSegments.push(info);
     } else if (info.kind === 'test_run') {
       testRunSegments.push(info);
     } else if (info.kind === 'non_check_ts') {
@@ -1891,12 +1882,21 @@ function tsconfigCoversFile(tcInfo, fileRel) {
   return true;
 }
 
+// A package script has one exit status and summary, but its compiler
+// invocations can each cover a different project.
+function* compilerInvocations(segments) {
+  for (const seg of segments) {
+    if (seg.unresolvedFiles) continue;
+    if (seg.scriptChecks) yield* compilerInvocations(seg.scriptChecks);
+    else yield seg;
+  }
+}
+
 function evaluateTsTypecheckCoverage(root, typecheckSegments, changedFiles) {
   const checkedConfigs = [];
   const explicitFileSet = new Set();
 
-  for (const seg of typecheckSegments) {
-    if (seg.unresolvedFiles) continue;
+  for (const seg of compilerInvocations(typecheckSegments)) {
     const baseDir = seg.segCwd ?? root;
     if (seg.explicitFiles.length > 0 && seg.projectArgs.length === 0 && !seg.buildMode) {
       for (const f of seg.explicitFiles) {
