@@ -41,6 +41,8 @@ import { createStackSession, finishStackEvidence } from '../stack-session.mjs';
 
 const RE_SESSION_ID = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/;
 const RE_PHASE = /^[a-z0-9][a-z0-9._:-]{0,63}$/;
+// Pi reports a stopped command only as the last line of an error without an exit code.
+const RE_COMMAND_TIMED_OUT = /(?:^|\n)Command timed out after [\d.]+ seconds(?:\. The shell exited with code [^\n]*)?$/;
 
 /**
  * Compute a collision-free, cross-platform-safe filename for a session's live v2 events JSONL,
@@ -961,7 +963,8 @@ export function createPiHookController({
     const rawExit = event.exitCode ?? event.details?.exitCode ?? event.structuredContent?.exit_code;
     const exitCode = Number.isSafeInteger(rawExit) ? rawExit : null;
     const cancelled = Boolean(event.cancelled);
-    const timedOut = Boolean(event.timedOut);
+    const timedOut = Boolean(event.timedOut) ||
+      (toolName === 'bash' && isError && exitCode === null && RE_COMMAND_TIMED_OUT.test(rawText));
     const outputSummary = captureOutputSummary(rawText);
 
     const observations = captureObservationsForEvent({

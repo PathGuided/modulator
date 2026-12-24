@@ -86,7 +86,7 @@ The harness loads the installed Pi as a library (tested with Pi 1.10) and reads 
 
 By default, the model has one tool, `bash`. Each command runs in a new shell with a timeout that the model can set. After each batch of commands, the model sees the turn, context size, cost and time used. The conversation is stored in `transcript.json`, and the model can edit that file to remove content it no longer needs. There is no automatic compaction.
 
-With `--pi-tools`, the model also gets `read`, `edit` and `write` from the installed Pi, with Pi's descriptions, limits and error messages. Modulator handles these calls as it does in Pi, and the `use-edit-tools` and `batch-calls` rules are active. Reviews, including self-reviews, get `read` but not `edit` or `write`, as in Pi. They still have `bash`.
+With `--pi-tools`, the model also gets `read`, `edit` and `write` from the installed Pi, with Pi's descriptions, limits and error messages. Modulator handles these calls as it does in Pi. Reviews, including self-reviews, get `read` but not `edit` or `write`, as in Pi. They still have `bash`.
 
 While Modulator is active, `read`, `edit` and `write` refuse paths outside the checkout, as in Pi. With `--mode silent` or `--mode off` they do not. This is not isolation: `bash` can use any path in every mode.
 
@@ -152,7 +152,7 @@ The spending limit is checked before each request, including retries and self-re
 
 Universal rules, stack packs (`--stack`), `.modulator/` team packs and trust approval work as they do in Pi. For a review, rules come from your checkout and not from the change under review. `--mode silent` or `--mode off` turns off gates and self-review.
 
-- `use-edit-tools` and `batch-calls` are disabled, because they do not apply to a harness that has only `bash`.
+- `use-edit-tools` and `batch-calls` are disabled, because they do not apply to a harness that has only `bash`. They are active with `--pi-tools`. `limit-test-time` is disabled, because every command already has a 120-second default limit.
 - `fresh-self-review` runs for every model and up to three times. In Pi it skips some models by name and runs once. Disabling this rule explicitly allows an unreviewed build.
 
 ## Security

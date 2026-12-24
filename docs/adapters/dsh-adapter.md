@@ -19,12 +19,12 @@ The DeepSeek Harness adapter ([`src/adapters/dsh/`](../../src/adapters/dsh/index
 Activation fails closed if any enabled rule requires an unsupported capability:
 
 - The bundled [universal pack](../../packs/universal/pack.json) fails activation by default because `fresh-self-review` requires `isolated_review`.
-- Any pack containing a `change_input` rule (such as `widen_small_read`) fails activation.
+- Any pack containing a `change_input` rule (such as one using `widen_small_read`) fails activation. The exception is the bundled `limit-test-time`, including a team override of it: the plugin turns it off, because `dsh` already limits foreground `bash` commands to 120 seconds by default.
 - Because Cordis catches synchronous throws inside `apply()` and continues booting, [`src/adapters/dsh/plugin.mjs`](../../src/adapters/dsh/plugin.mjs) writes the rejection to `stderr` and installs fail-closed barriers on `agent/created`, `agent/pre-step`, and `ctx.tools.guard()` so the session halts before any model request is sent.
 
 ## Compatible subset and configuration
 
-Disable `fresh-self-review` explicitly rather than downgrading enforcement. The remaining 18 of 19 bundled universal rules—and stack packs such as `typescript-node` and `elixir`—activate cleanly on `dsh` headless.
+Disable `fresh-self-review` explicitly rather than downgrading enforcement. 18 of the 20 bundled universal rules—and stack packs such as `typescript-node` and `elixir`—then activate cleanly on `dsh` headless.
 
 ### Patch overlay for `dsh --patch`
 
@@ -78,7 +78,7 @@ Repository-local packs in `.modulator/pack.json` and `.modulator/rules.json` are
 
 - Unapproved team packs are skipped fail-closed with a warning and an `unapproved_pack` audit record written to `<state_dir>/records/`.
 - Tampered packs (declared digest mismatch) fail activation closed after recording the audit entry.
-- Approve or revoke repository packs with `modulator trust approve` / `modulator trust revoke` (using the same `state_dir`).
+- Approve or revoke repository packs with `modulator trust approve` / `modulator trust revoke` and pass `--trust-store <state_dir>/trust-store.json` using the plugin's state directory. This selects the DSH store even when the shell sets a different trust store for Pi.
 
 Intervention records are written as local JSONL files under `<state_dir>/records/` outside the repository checkout. Offloaded `store_and_reference` tool outputs are written with `0600` permissions under `<state_dir>/scratch/artifacts/`.
 

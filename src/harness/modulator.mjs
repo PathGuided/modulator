@@ -6,10 +6,10 @@ import { createEngine } from '../core/index.mjs';
 import { createDefaultRegistry } from '../detectors/index.mjs';
 import { createTrustStore, discoverPacks, enginePackOptions, resolvePacks } from '../packs/index.mjs';
 
+// The harness's `bash` tool already stops every command after 120 seconds by default.
+const NOT_APPLICABLE = ['limit-test-time'];
 // Both rules advise on tools or batching that a bash-only loop does not have.
-const NOT_APPLICABLE = ['use-edit-tools', 'batch-calls'];
-// These apply again when the model also has Pi's file tools.
-const NEEDS_FILE_TOOLS = new Set(['use-edit-tools', 'batch-calls']);
+const NEEDS_FILE_TOOLS = ['use-edit-tools', 'batch-calls'];
 // The default single pass would accept a repair that nobody reviewed.
 const REVIEW_PASSES = 3;
 
@@ -36,7 +36,8 @@ export async function startModulator({
   const discovered = discoverPacks({ repoPath, stacks, registry, includeFailedTeamPacks: true });
   discovered.packs = discovered.packs.map(reviewEveryBuild);
   const disabledRules = [...new Set([
-    ...NOT_APPLICABLE.filter(id => !fileTools || !NEEDS_FILE_TOOLS.has(id)),
+    ...NOT_APPLICABLE,
+    ...(fileTools ? [] : NEEDS_FILE_TOOLS),
     ...(discovered.config?.disabled_rules ?? []),
     ...(process.env.MODULATOR_DISABLE_RULES ?? '').split(',').map(id => id.trim()).filter(Boolean),
   ])];

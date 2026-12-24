@@ -63,7 +63,7 @@ When you want structured planning, implementation with completion gates, or an i
 
 ### DeepSeek Harness `dsh` (`4/7` capabilities, headless)
 
-Clone [`PathGuided/modulator`](https://github.com/PathGuided/modulator) and create a 3-line Cordis patch pointing at `src/adapters/dsh/plugin.mjs`. Because `dsh` headless does not yet support `isolated_review`, disable `fresh-self-review` explicitly so the remaining 18 universal rules and stack packs activate cleanly:
+Clone [`PathGuided/modulator`](https://github.com/PathGuided/modulator) and create a 3-line Cordis patch pointing at `src/adapters/dsh/plugin.mjs`. Because `dsh` headless does not yet support `isolated_review`, disable `fresh-self-review` explicitly so 18 of the 20 universal rules and the stack packs activate cleanly (`limit-test-time` turns itself off, because `dsh` already limits commands):
 
 ```yaml
 # modulator-patch.yml

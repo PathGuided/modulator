@@ -68,6 +68,7 @@ console.log(JSON.stringify(computeOpenCodeCompatibleDisables(bundled.packs), nul
 | `pathguided-universal` | `offload-large-output`, `shell-output-compact` | `change_output` | `environment-facts`, `review-brief`, `block-root-traversal`, `edit-mismatch`, `missing-path`, `recover-truncated-write`, `use-edit-tools`, `batch-calls`, `trace-callers`, `review-live-probe` |
 | `pathguided-universal` | `green-checkpoint`, `diff-hygiene`, `inspect-diff`, `triage-findings`, `trace-test-flaw`, `escalate-advisory` | `refuse_finish` | (same as above) |
 | `pathguided-universal` | `fresh-self-review` | `isolated_review` | (same as above) |
+| `pathguided-universal` | None: the plugin turns off `limit-test-time` itself, because OpenCode already limits `bash` commands to 120 seconds by default | `change_input` | (same as above) |
 | `pathguided-stack-typescript-node` | `ts-typecheck-before-finish` | `refuse_finish` | `ts-node-esm-import-extension` |
 | `pathguided-stack-elixir` | `elixir-compile-and-test-before-finish` | `refuse_finish` | `elixir-mix-exunit-guidance` |
 
@@ -83,7 +84,7 @@ Alternatively, place the same list in `.modulator/config.json` under `disabled_r
 
 ## Repository `.modulator/` trust and local records
 
-Repository packs in `.modulator/pack.json` and `.modulator/rules.json` are checked against the out-of-repo SHA-256 trust store (`trust-store.json` in `OPENCODE_MODULATOR_STATE_DIR`) in non-interactive mode:
+Repository packs in `.modulator/pack.json` and `.modulator/rules.json` are checked against the out-of-repo SHA-256 trust store (`trust-store.json` in `OPENCODE_MODULATOR_STATE_DIR`) in non-interactive mode. Use `modulator trust` with `--trust-store <state_dir>/trust-store.json`, replacing `<state_dir>` with the OpenCode state directory. This selects the OpenCode store even when the shell sets a different trust store for Pi.
 
 - Unapproved, revoked, or modified repository packs are skipped fail-closed and recorded in local JSONL storage with `decision.suppression_reason = "unapproved_pack"`.
 - Packs cannot expand tool permissions, authorize spending, or override reserved adapter safety/ceiling rule IDs.

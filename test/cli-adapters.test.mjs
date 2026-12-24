@@ -47,10 +47,8 @@ function runCliProcess(args, { cwd = REPO_ROOT, env = {} } = {}) {
     cwd,
     encoding: 'utf8',
     env: {
-      ...process.env,
-      PI_MODULATOR_TRUST_STORE: '',
-      PI_MODULATOR_STATE_DIR: '',
-      PI_MODULATOR_RECORDS_DIR: '',
+      // An empty harness variable replaces the shared one, so remove the caller's variables instead of blanking them.
+      ...Object.fromEntries(Object.entries(process.env).filter(([name]) => !/^(\w+_)?MODULATOR_/i.test(name))),
       ...env,
     },
   });
@@ -214,18 +212,23 @@ test('pi-modulator explain --adapter pi|dsh|opencode reports capabilities and UN
   assert.match(dshTextRes.stdout, /fresh-self-review/);
   assert.equal(dshTextRes.stdout.match(/rule "fresh-self-review": requires/g)?.length, 1);
 
-  // 3. Disabling fresh-self-review lets dsh activate all remaining universal rules cleanly
+  // 3. Disabling fresh-self-review lets dsh activate all remaining universal rules cleanly,
+  // except limit-test-time, which the adapter turns off itself
   writeRepoConfig(ws.repo, { disabled_rules: ['fresh-self-review'] });
   const dshCompatibleRes = runCliProcess(['explain', '--adapter', 'dsh', ...baseArgs, '--json']);
   assert.equal(dshCompatibleRes.code, 0, dshCompatibleRes.stderr);
   const dshCompatibleJson = JSON.parse(dshCompatibleRes.stdout);
   assert.equal(dshCompatibleJson.ok, true);
   assert.equal(dshCompatibleJson.issues.length, 0);
-  assert.equal(dshCompatibleJson.explain.summary.active, UNIVERSAL_PACK.rules.length - 1);
-  assert.equal(dshCompatibleJson.explain.summary.disabled, 1);
+  assert.equal(dshCompatibleJson.explain.summary.active, UNIVERSAL_PACK.rules.length - 2);
+  assert.equal(dshCompatibleJson.explain.summary.disabled, 2);
   assert.equal(dshCompatibleJson.explain.summary.rejected, 0);
   assert.ok(
     dshCompatibleJson.explain.grouped.disabled.some((r) => r.rule_id === 'fresh-self-review'),
+  );
+  assert.equal(
+    dshCompatibleJson.explain.grouped.disabled.find((r) => r.rule_id === 'limit-test-time').disabled_by,
+    'adapter',
   );
 
   // 4. --adapter opencode rejects all 9 incompatible universal rules when none are disabled
@@ -257,6 +260,7 @@ test('pi-modulator explain --adapter pi|dsh|opencode reports capabilities and UN
   }
 
   // 5. Disabling the 9 incompatible universal rules lets opencode activate the remaining 10 cleanly
+  // (limit-test-time is turned off by the adapter)
   writeRepoConfig(ws.repo, { disabled_rules: OPENCODE_INCOMPATIBLE_UNIVERSAL_RULES });
   const ocCompatibleRes = runCliProcess(['explain', '--adapter', 'opencode', ...baseArgs, '--json']);
   assert.equal(ocCompatibleRes.code, 0, ocCompatibleRes.stderr);
@@ -265,11 +269,11 @@ test('pi-modulator explain --adapter pi|dsh|opencode reports capabilities and UN
   assert.equal(ocCompatibleJson.issues.length, 0);
   assert.equal(
     ocCompatibleJson.explain.summary.active,
-    UNIVERSAL_PACK.rules.length - OPENCODE_INCOMPATIBLE_UNIVERSAL_RULES.length,
+    UNIVERSAL_PACK.rules.length - OPENCODE_INCOMPATIBLE_UNIVERSAL_RULES.length - 1,
   );
   assert.equal(
     ocCompatibleJson.explain.summary.disabled,
-    OPENCODE_INCOMPATIBLE_UNIVERSAL_RULES.length,
+    OPENCODE_INCOMPATIBLE_UNIVERSAL_RULES.length + 1,
   );
   assert.equal(ocCompatibleJson.explain.summary.rejected, 0);
 });
@@ -550,4 +554,86 @@ test('harness-neutral MODULATOR_* environment variables and defaultStateDir lega
   });
   assert.equal(legacyFlow.code, 0, legacyFlow.stderr);
   assert.equal(JSON.parse(legacyFlow.stdout).local_storage.state_dir, join(xdgLegacy, 'pi-modulator'));
+});
+
+// node --test --test-name-pattern='same storage as Pi' test/cli-adapters.test.mjs
+test('trust and records commands use the same storage as Pi when both variables are set', (t) => {
+  const ws = makeTempWorkspace('modulator-cli-storage-');
+  t.after(ws.cleanup);
+  mkdirSync(join(ws.repo, '.modulator'));
+  writeFileSync(join(ws.repo, '.modulator', 'pack.json'), JSON.stringify(makeSignedTeamPack('team-pack', [])));
+  const at = (name) => join(ws.outer, name);
+  const storage = (env, ...flags) => {
+    const flow = runCliProcess(['records', 'data-flow', '--repo', ws.repo, '--json', ...flags], { env });
+    const trust = runCliProcess(['trust', 'check', '--repo', ws.repo, '--json', ...flags], { env });
+    const { state_dir, records_dir } = JSON.parse(flow.stdout).local_storage;
+    return [state_dir, records_dir, JSON.parse(trust.stdout).store_path];
+  };
+  const shared = {
+    MODULATOR_STATE_DIR: at('shared'), MODULATOR_RECORDS_DIR: at('shared-records'), MODULATOR_TRUST_STORE: at('shared.json'),
+  };
+  const pi = {
+    PI_MODULATOR_STATE_DIR: at('pi'), PI_MODULATOR_RECORDS_DIR: at('pi-records'), PI_MODULATOR_TRUST_STORE: at('pi.json'),
+  };
+  const piPaths = [at('pi'), at('pi-records'), at('pi.json')];
+
+  assert.deepEqual(storage({ ...shared, ...pi }), piPaths);
+  assert.deepEqual(storage(pi), piPaths);
+  assert.deepEqual(storage(shared), [at('shared'), at('shared-records'), at('shared.json')]);
+  assert.equal(storage({ ...shared, ...pi }, '--state-dir', at('flag'))[0], at('flag'));
+  // Pi treats an empty variable of its own as a request for the default folder.
+  assert.deepEqual(
+    storage({ ...shared, PI_MODULATOR_STATE_DIR: '', PI_MODULATOR_RECORDS_DIR: '', PI_MODULATOR_TRUST_STORE: '', XDG_STATE_HOME: at('xdg') }),
+    [at('xdg/modulator'), at('xdg/modulator/records'), at('xdg/modulator/trust-store.json')],
+  );
+});
+
+// node --test --test-name-pattern='variables of its adapter' test/cli-adapters.test.mjs
+test('explain reads the variables of its adapter for stacks, disabled rules and approvals', (t) => {
+  const ws = makeTempWorkspace('modulator-cli-explain-env-');
+  t.after(ws.cleanup);
+  // The harness list keeps every adapter able to activate; the variables add to it.
+  writeRepoConfig(ws.repo, { disabled_rules: OPENCODE_INCOMPATIBLE_UNIVERSAL_RULES });
+  writeFileSync(join(ws.repo, '.modulator', 'pack.json'), JSON.stringify(makeSignedTeamPack('team-pack', [])));
+  const stores = { shared: join(ws.outer, 'shared'), pi: join(ws.outer, 'pi') };
+  const approve = runCliProcess(['trust', 'approve', '--repo', ws.repo, '--state-dir', stores.shared]);
+  assert.equal(approve.code, 0, approve.stderr);
+  assert.ok(approve.stdout.includes(join(stores.shared, 'trust-store.json')), 'approve names the file it changed');
+
+  const explain = (adapter, env, ...flags) => {
+    const res = runCliProcess(['explain', '--adapter', adapter, '--repo', ws.repo, '--json', ...flags], { env });
+    const { grouped, packs } = JSON.parse(res.stdout).explain;
+    return {
+      stacks: packs.filter((p) => p.layer === 'stack').map((p) => p.pack_id.replace('pathguided-stack-', '')),
+      disabled: Object.fromEntries(grouped.disabled.map((r) => [r.rule_id, r.disabled_by])),
+      approved: packs.find((p) => p.pack_id === 'team-pack')?.status,
+    };
+  };
+
+  for (const adapter of ['pi', 'dsh', 'opencode']) {
+    const own = `${adapter.toUpperCase()}_MODULATOR`;
+    const shared = { MODULATOR_STACK: 'elixir', MODULATOR_DISABLE_RULES: 'missing-path', MODULATOR_STATE_DIR: stores.shared };
+    const other = {
+      ...(adapter === 'pi' ? {} : { PI_MODULATOR_STACK: 'typescript-node', PI_MODULATOR_STATE_DIR: stores.pi, PI_MODULATOR_TRUST_STORE: stores.pi }),
+      DSH_MODULATOR_DISABLE_RULES: 'batch-calls', OPENCODE_MODULATOR_DISABLE_RULES: 'batch-calls',
+    };
+    delete other[`${own}_DISABLE_RULES`];
+
+    const fromShared = explain(adapter, { ...shared, ...other });
+    assert.deepEqual(fromShared.stacks, ['elixir'], adapter);
+    assert.equal(fromShared.disabled['missing-path'], 'MODULATOR_DISABLE_RULES');
+    assert.equal(fromShared.disabled['batch-calls'], undefined, 'another harness variable does not apply');
+    assert.equal(fromShared.disabled['inspect-diff'], '.modulator/config.json');
+    assert.equal(fromShared.approved, 'loaded');
+
+    const fromOwn = explain(adapter, {
+      ...shared, [`${own}_STACK`]: 'typescript-node', [`${own}_DISABLE_RULES`]: 'batch-calls', [`${own}_STATE_DIR`]: stores.pi,
+    });
+    assert.deepEqual(fromOwn.stacks, ['typescript-node'], adapter);
+    assert.equal(fromOwn.disabled['batch-calls'], `${own}_DISABLE_RULES`);
+    assert.equal(fromOwn.disabled['missing-path'], undefined);
+    assert.equal(fromOwn.approved, 'skipped_unapproved');
+
+    assert.deepEqual(explain(adapter, shared, '--stack', 'typescript-node').stacks, ['typescript-node'], 'the flag replaces the variable');
+  }
 });
