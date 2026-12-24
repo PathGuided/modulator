@@ -101,7 +101,7 @@ export function parseReviewVerdict(message) {
 }
 
 export function runPiSubsessionReview(params) {
-  const { signal, workspacePath, model, reviewDepth, task, reviewBrief, prompt } = params;
+  const { signal, workspacePath, model, thinking, reviewDepth, task, reviewBrief, prompt } = params;
   const cancelled = { verdict: 'cancelled', findings: [], error: 'Isolated review cancelled' };
   if (signal?.aborted) return Promise.resolve(cancelled);
   if (!model || model === 'unknown-model') {
@@ -111,7 +111,8 @@ export function runPiSubsessionReview(params) {
     '--mode', 'json', '--no-session', '--no-approve', '--no-extensions', '-e', extension,
     '--no-mcp', '--no-skills', '--no-prompt-templates', '--no-themes', '--no-context-files',
     '--tools', REVIEW_TOOLS.join(','), '--modulator-role', 'review', '--modulator-no-review',
-    '--modulator-mode', 'active', '--model', model, '-p',
+    '--modulator-mode', 'active', '--model', model,
+    ...(thinking ? ['--thinking', thinking] : []), '-p',
   ];
   const input = [
     'Review the changes in this isolated workspace. Use modulator_review_diff for status and diff, then inspect files and callers.',
