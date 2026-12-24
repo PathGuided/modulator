@@ -1131,7 +1131,7 @@ describe('Stack TypeScript-on-Node Detectors (typescript-node-stack-eval.md cont
       const event = makeFinish({ observations: { facts: { ...verified, ts_typecheck_command: command } } });
       assert.deepEqual(run('ts_typecheck_passed_for_head', event), { matched: true }, command);
     }
-    for (const command of ['tsc.cmd --all', 'npm.cmd run typecheck -- --all', 'tsc.cmd -?', 'tsc.cmd -b -d', 'tsc.cmd @args.txt']) {
+    for (const command of ['tsc.cmd --all', 'npx.cmd tsc --all', 'npm.cmd run typecheck -- --all', 'tsc.cmd -?', 'tsc.cmd -b -d', 'tsc.cmd @args.txt']) {
       const event = makeFinish({ observations: { facts: { ...verified, ts_typecheck_command: command } } });
       assert.deepEqual(run('ts_typecheck_passed_for_head', event), { matched: false }, command);
     }

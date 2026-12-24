@@ -2578,6 +2578,7 @@ test('Compiler evidence requires a stable snapshot, process status and project c
   for (const cmd of [
     'npm run typecheck --all', 'npm.cmd --all run typecheck',
     'env.exe CI=1 npm.cmd run typecheck --all', 'CI=1 npm run typecheck --all=true',
+    'npx --all tsc --noEmit', 'env.exe CI=1 npx.cmd --all -- tsc.cmd --noEmit',
   ]) {
     assert.equal(check(cmd).facts.ts_typecheck_verified, true, cmd);
   }

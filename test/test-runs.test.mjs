@@ -809,6 +809,7 @@ test('Windows file names of known tools read like the plain names', (t) => {
     ['npm.cmd run deploy', null, null],
     ['npm.cmd --yes null run deploy', null, null],
     ['npm.cmd --no-install true run deploy', null, null],
+    ['npm.cmd --no-workspaces null run deploy', null, null],
     ['npm.cmd --color always run deploy', null, null],
     ['npm.cmd --prefer-offline true run deploy', null, null],
     ['npm --prefer-online false run deploy', null, null],

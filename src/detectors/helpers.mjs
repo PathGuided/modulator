@@ -3,7 +3,7 @@
 
 import { posix } from 'node:path';
 import { globMatch } from '../contracts/patterns.mjs';
-import { isCurrentDirectoryTool, parseShellCommand } from '../shell-command.mjs';
+import { isCurrentDirectoryTool, npxCommandIndex, parseShellCommand } from '../shell-command.mjs';
 
 export const LOOKUP_TOOLS = new Set(['read', 'grep', 'find', 'ls']);
 export const EDIT_TOOLS = new Set(['edit', 'write']);
@@ -40,18 +40,29 @@ export const RE_NON_CHECK_TS_CMD = new RegExp([
   String.raw`\b(?:tsx|esbuild|swc)\b|\bts-node\b[^\n]*--transpile-only\b|\bnode\b[^\n]*--experimental-strip-types\b`,
 ].join('|'), 'i');
 
-// npm consumes --all before its separator. TypeScript treats the same
-// flag as help when a script forwards it to the compiler.
+// npm consumes --all before its separator and npx before its executable.
+// TypeScript treats the same flag as help when it reaches the compiler.
 export function isNonCheckTsCommand(command) {
   if (!RE_NON_CHECK_TS_CMD.test(command)) return false;
   if (!command.includes('--all')) return true;
   const segments = parseShellCommand(command)?.segments;
   if (segments?.length !== 1 || segments[0].filters.length) return true;
   const { tokens } = segments[0];
-  const tool = tokens.find(arg => !/^[A-Za-z_]\w*=/.test(arg));
-  if (!/(?:^|\/)npm$/.test(tool) || !tokens.some(arg => /^(?:run|run-script|test|t)$/.test(arg))) return true;
-  const separator = tokens.indexOf('--');
-  const args = tokens.filter((arg, i) => !/^--all(?:=|$)/.test(arg) || (separator >= 0 && i > separator));
+  const start = tokens.findIndex(arg => !/^[A-Za-z_]\w*=/.test(arg));
+  if (start < 0) return true;
+  const invocation = tokens.slice(start);
+  const tool = posix.basename(invocation[0]);
+  let end;
+  if (tool === 'npx') {
+    end = npxCommandIndex(invocation);
+    if (end >= invocation.length) return true;
+  } else if (tool === 'npm' && invocation.some(arg => /^(?:run|run-script|test|t)$/.test(arg))) {
+    const separator = invocation.indexOf('--');
+    end = separator < 0 ? invocation.length : separator;
+  } else {
+    return true;
+  }
+  const args = invocation.filter((arg, i) => i >= end || !/^--all(?:=|$)/.test(arg));
   return RE_NON_CHECK_TS_CMD.test(args.join(' '));
 }
 
