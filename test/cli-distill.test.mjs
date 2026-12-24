@@ -388,6 +388,7 @@ test('rule init, rule digest, and rule validate enforce overwrite protection and
   const configPath = join(ws.repo, '.modulator', 'config.json');
   assert.ok(existsSync(packPath));
   assert.ok(existsSync(configPath));
+  assert.equal('stacks' in JSON.parse(readFileSync(configPath, 'utf8')), false, 'the starter file must not turn automatic stack packs off');
 
   // Customize config.json to prove --force preserves existing config.json
   writeFileSync(

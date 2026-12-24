@@ -24,7 +24,7 @@ import { basename, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
 import { canonicalizeRepoPath, checkStoreFile, isPathInsideDir, writeFileAtomic } from '../packs/local-files.mjs';
-import { disabledRuleOptions, pickEnv } from '../adapters/env.mjs';
+import { disabledRuleOptions, parseStackChoice, pickEnv } from '../adapters/env.mjs';
 import { buildPiAdapterCapabilities } from '../adapters/pi/index.mjs';
 import { DSH_BUILT_IN_RULES, buildDshAdapterCapabilities, checkoutRoot } from '../adapters/dsh/index.mjs';
 import { OPENCODE_BUILT_IN_RULES, buildOpenCodeAdapterCapabilities } from '../adapters/opencode/index.mjs';
@@ -160,7 +160,7 @@ Commands:
         --adapter <pi|dsh|opencode> Target adapter capability profile (default: pi)
         --repo <path>          Repository path (default: cwd for Pi, Git root for headless adapters)
         --model <id>           Filter by model after headless adapter activation checks
-        --stack <a,b>          Comma-separated stack packs (repeatable)
+        --stack <a,b|none>     Comma-separated stack packs, or none (default: detected from project files)
         --pack <path>          Explicit extra rule pack JSON path (repeatable)
         --no-universal         Exclude bundled universal pack
         --packs-dir <path>     Override bundled packs directory
@@ -394,7 +394,7 @@ function cmdExplain(flags, io) {
   const adapter = resolveAdapterCapabilities(flags.adapter);
   const headless = adapter.id !== 'pi';
   const repoPath = flags.repo ? resolve(flags.repo) : headless ? checkoutRoot(process.cwd()) : process.cwd();
-  const stacks = parseStacks(flags.stack ?? readAdapterEnv('STACK', adapter.id));
+  const stacks = parseStackChoice([flags.stack ?? readAdapterEnv('STACK', adapter.id)].flat().join(','));
   const extraPackPaths = (flags.pack ?? []).map((p) => resolve(p));
   const includeUniversal = flags['no-universal'] ? false : undefined;
   const packsDir = flags['packs-dir'] ? resolve(flags['packs-dir']) : DEFAULT_BUNDLED_PACKS_DIR;
@@ -408,6 +408,7 @@ function cmdExplain(flags, io) {
     packsDir,
     repoPath,
     stacks,
+    detectStacks: stacks === null,
     includeUniversal,
     extraPackPaths,
     registry,
@@ -1423,7 +1424,6 @@ function cmdRuleInit(flags, io) {
   if (!existingConfigStat) {
     const starterConfig = {
       schema_version: 'pathguided-modulator-config/v2',
-      stacks: [],
       disabled_rules: [],
     };
     writePrivateFile(configPath, `${JSON.stringify(starterConfig, null, 2)}\n`);

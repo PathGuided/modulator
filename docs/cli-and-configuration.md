@@ -113,11 +113,32 @@ All adapters read `.modulator/config.json` independently of `.modulator/pack.jso
 
 Use `modulator explain --repo . --adapter <pi|dsh|opencode>` (or `/modulator explain` inside Pi) to inspect the effective rules after config and pack resolution.
 
+## Automatic stack packs
+
+When nobody has chosen stacks, Pi, DSH, OpenCode and `modulator explain` load the bundled pack for each stack they find in the project:
+
+| File | Pack |
+| --- | --- |
+| `mix.exs` | `elixir` |
+| `tsconfig.json`, or a `package.json` that lists `typescript` in `dependencies` or `devDependencies` | `typescript-node` |
+
+- **Where it looks:** the folder where Pi started, or the checkout root in DSH and OpenCode, and files tracked by Git up to three folders below it. It skips `node_modules`, `deps`, `_build`, `vendor`, `test`, `tests`, `fixtures`, `__fixtures__` and `examples`, links that leave the project, and files over 1 MiB. A malformed `package.json` is ignored.
+- For each filename above, detection checks the starting folder first, then up to 200 matching tracked paths in subfolders, ordered by depth and then by path. If your project falls outside that range, set `MODULATOR_STACK` explicitly or use `modulator explain --stack typescript-node` to inspect a specific stack.
+- **When the rules apply:** only in `build`. Changes are tracked from the moment the session enters `build`.
+- **Cost:** in `build`, Modulator hashes the project's TypeScript or Elixir files after each edit and shell command. In a test project with 2,000 TypeScript files this added about 0.3 seconds each time.
+- **Large projects:** Modulator cannot verify a check when a stack has more than 4,000 files or 16 MiB of input. It can then refuse a finish once, even after a passing check. Turn the pack off in such a project.
+- **See what was loaded:** `modulator explain`, `/modulator explain` and `/modulator status` name the file that caused each pack to load.
+- **Turn it off:** set `"stacks": []` in `.modulator/config.json`, or use `none` as the value of `MODULATOR_STACK`, `--modulator-stack` or `/modulator stack`.
+
+Any choice of stacks replaces detection: a `stacks` list in the config (even an empty one), the variable, the flag, or a stack pack passed by path. A config file made by an earlier `modulator rule init` contains `"stacks": []`; remove that line to use detection.
+
+`modulator replay`, `distill trial`, `scripts/ab.mjs`, the [headless harness](headless-harness.md) and Pi's isolated reviewer never detect stacks.
+
 ## Environment variables and CLI flags
 
 Shared `MODULATOR_*` environment variables work across the `modulator` CLI, Pi, DeepSeek Harness (`dsh`), and OpenCode. Harness-prefixed variables (`PI_MODULATOR_*`, `DSH_MODULATOR_*`, `OPENCODE_MODULATOR_*`) override the shared variables when you want different settings per host. A prefixed variable that is set to an empty value also replaces the shared one.
 
-In a shell, `modulator explain --adapter <pi|dsh|opencode>` reads the stack, disabled-rule and storage variables of the named adapter. `--stack` replaces the stack variable. Either source adds to `stacks` in `.modulator/config.json`.
+In a shell, `modulator explain --adapter <pi|dsh|opencode>` reads the stack, disabled-rule and storage variables of the named adapter. `--stack` replaces the stack variable. Either source adds to `stacks` in `.modulator/config.json`. Without any of them, it shows the [automatic stack packs](#automatic-stack-packs).
 
 The `trust`, `records` and `scorecard` commands use Pi's storage variables. For example, `PI_MODULATOR_STATE_DIR` takes precedence over `MODULATOR_STATE_DIR`. Use `--state-dir` to change the default folder. A separate trust-store or records variable such as `PI_MODULATOR_TRUST_STORE` or `MODULATOR_RECORDS_DIR` still overrides that default.
 
@@ -129,7 +150,7 @@ To target DSH or OpenCode even when those overrides are set, replace `<state_dir
 | --- | --- | --- | --- | --- |
 | `MODULATOR_ROLE` | `PI_MODULATOR_ROLE`, `DSH_MODULATOR_ROLE`, `OPENCODE_MODULATOR_ROLE` | `--modulator-role <chat\|build\|review\|ambient\|off>` | `chat` (`ambient` in v1) | Select the active role at session start. Finish checks, stack rules, and self-review need `build`. |
 | `MODULATOR_MODE` | `PI_MODULATOR_MODE`, `DSH_MODULATOR_MODE`, `OPENCODE_MODULATOR_MODE` | `--modulator-mode <active\|silent\|off>` | `active` | Deliver rules, observe silently (`0` injected bytes), or disable hooks. |
-| `MODULATOR_STACK` | `PI_MODULATOR_STACK`, `DSH_MODULATOR_STACK`, `OPENCODE_MODULATOR_STACK` | `--modulator-stack <names>` | *(none)* | Enable comma-separated bundled stack packs (e.g. `typescript-node,elixir`). |
+| `MODULATOR_STACK` | `PI_MODULATOR_STACK`, `DSH_MODULATOR_STACK`, `OPENCODE_MODULATOR_STACK` | `--modulator-stack <names\|none>` | [detected](#automatic-stack-packs) | Enable comma-separated bundled stack packs (e.g. `typescript-node,elixir`), or `none`. |
 | `MODULATOR_DISABLE_RULES` | `PI_MODULATOR_DISABLE_RULES`, `DSH_MODULATOR_DISABLE_RULES`, `OPENCODE_MODULATOR_DISABLE_RULES` | *(config / env)* | *(none)* | Disable comma-separated rule IDs after pack resolution, in addition to `disabled_rules` in `.modulator/config.json`. |
 | `MODULATOR_STATE_DIR` | `PI_MODULATOR_STATE_DIR`, `DSH_MODULATOR_STATE_DIR`, `OPENCODE_MODULATOR_STATE_DIR` | `--state-dir` *(CLI)* | `$XDG_STATE_HOME/modulator` or `~/.local/state/modulator` *(falls back to existing `pi-modulator`)* | Out-of-repo directory for `trust-store.json`, `records/`, and `scratch/`. |
 | `MODULATOR_SHADOW=1` | — | — | `0` | Observe proposed actions without injecting messages or blocking calls (`silent` in v2, `shadow` in v1). |
@@ -160,7 +181,7 @@ To target DSH or OpenCode even when those overrides are set, replace `<state_dir
 | `/modulator chat` | Switch to the low-cost `chat` role (`0` start bytes, no finish gates or review sessions). |
 | `/modulator build [specPath]` | Switch to `build` role, optionally attach `specPath`, and enable build completion tools. Does not add `start` rules such as `environment-facts`; use `--modulator-role build` for those. |
 | `/modulator review [specPath]` | Switch to `review` role, optionally attach `specPath`, and enable review completion tools. |
-| `/modulator stack <names\|none>` | Enable comma-separated stack packs for the session (`none` clears session stacks; `.modulator/config.json` stacks still apply). |
+| `/modulator stack [names\|none]` | Enable comma-separated stack packs for the session. `none` clears session stacks and turns off [automatic stack packs](#automatic-stack-packs); `.modulator/config.json` stacks still apply. Without a name, automatic loading resumes. |
 | `/modulator review-off` or `/modulator review-on` | Disable or enable automatic isolated review when finishing a `build`. Finishing while it is off does not use up the session's review limit. |
 | `/modulator silent` or `/modulator active` | Observe proposed actions locally (`0` injected bytes) or deliver them. |
 | `/modulator off` | Disable all modulation hooks and tools for the current session. |

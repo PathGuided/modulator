@@ -32,6 +32,7 @@ import {
   captureGitObservation,
   captureObservationsForEvent,
   captureOutputSummary,
+  captureStackObservations,
   checkoutRoot,
   isGitDiffCommand,
   isPathOutsideCheckout,
@@ -375,6 +376,7 @@ export function createPiHookController({
   retainEvents = true,
   observeTypeScript = true,
   observeElixir = true,
+  stackRoles = null, // Roles that need stack digests. Null means every role.
   initialSeq = 0,
   getActiveTools = null, // Names of the tools the model can call now. Omit when unknown.
   onEvent = null,
@@ -413,6 +415,7 @@ export function createPiHookController({
   let reviewScope = null; // What the review of the current finish attempt must cover.
   const reviewedRevisions = new Set();
   let stackSession;
+  let watchingStacks = false;
   let turnCallIndex = 0;
   let plannedTurnCallCount = 1;
   let pendingTurnTailMessages = [];
@@ -561,6 +564,13 @@ export function createPiHookController({
     if (started && role === 'build') buildStart ??= markHead(sessionCwd);
   }
 
+  // A role that needs no digest does not pay for it. Once a role does, keep watching: a check
+  // that runs in a later role still answers an open obligation.
+  function watchStacks() {
+    watchingStacks = !stackRoles || stackRoles.has(role);
+    stackSession = createStackSession(watchingStacks ? { observeTypeScript, observeElixir } : {});
+  }
+
   function switchRole(next) {
     if (role === 'build' && next !== 'build' && buildStart) {
       // Remember pending changes before another role can mix them with its own commits.
@@ -583,6 +593,12 @@ export function createPiHookController({
       pausedAt = null;
     }
     trackCommits();
+    if (started && !watchingStacks) {
+      watchStacks();
+      captureStackObservations({
+        cwd: sessionCwd, eventType: 'start', ...stackSession.contexts(), facts: {}, missing: [], testRuns: [],
+      });
+    }
   }
 
   // ---------------- Lifecycle Handlers ----------------
@@ -624,7 +640,7 @@ export function createPiHookController({
     buildStart = null;
     pausedAt = null;
     reviewedRevisions.clear();
-    stackSession = createStackSession({ observeTypeScript, observeElixir });
+    watchStacks();
     turnCallIndex = 0;
     plannedTurnCallCount = 1;
     pendingTurnTailMessages = [];

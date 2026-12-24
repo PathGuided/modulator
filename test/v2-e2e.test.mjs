@@ -1276,6 +1276,38 @@ test('v2 activation errors disable completion and failed profile loads keep acti
   assert.ok(!off.activeTools.includes('modulator_complete_build'));
 });
 
+// node --test --test-name-pattern='matching stack pack' test/v2-e2e.test.mjs
+test('Pi loads the matching stack pack without configuration, applies it in build, and can turn it off', async t => {
+  const ws = makeTempGitRepo();
+  t.after(ws.cleanup);
+  const edit = (from, to) => () => piAi.fauxAssistantMessage(
+    [piAi.fauxToolCall('edit', { path: 'src/app.ts', edits: [{ oldText: from, newText: to }] })], { stopReason: 'toolUse' });
+  const finish = () => piAi.fauxAssistantMessage(
+    [piAi.fauxToolCall('modulator_complete_build', { summary: 'Edited app.ts', tests_run: [] })], { stopReason: 'toolUse' });
+  const run = await runV2PiSession({
+    workspace: ws,
+    env: { PI_MODULATOR_NO_REVIEW: '1' },
+    prompts: ['Edit in chat', '/modulator build', 'Edit in build', '/modulator status', '/modulator stack none', '/modulator status',
+      '/modulator stack', '/modulator status'],
+    responses: [
+      edit('return a + b;', 'return b + a;'), () => piAi.fauxAssistantMessage('Done.'),
+      edit('return b + a;', 'return a + b + 0;'), finish, finish,
+    ],
+  });
+  const [chatEdit, buildEdit, refused] = run.toolResults;
+  assert.deepEqual(chatEdit.appendedTexts, []);
+  assert.ok(buildEdit.appendedTexts.some((text) => text.includes('TypeScript inputs changed')));
+  assert.ok(refused.details.ruleIds.includes('ts-typecheck-before-finish'));
+  const packs = run.uiNotices.filter(({ message }) => message.startsWith('engine: v2'))
+    .map(({ message }) => message.match(/loaded because of ([^\]]+)/)?.[1]);
+  assert.deepEqual(packs, ['tsconfig.json', undefined, 'tsconfig.json']);
+
+  const reviewer = await runV2PiSession({
+    workspace: ws, env: { PI_MODULATOR_ROLE: 'review', PI_MODULATOR_REVIEW_DEPTH: '1' }, prompts: ['/modulator status'],
+  });
+  assert.ok(!reviewer.uiNotices.some(({ message }) => message.includes('pathguided-stack')));
+});
+
 // node --test --test-name-pattern='v1 profile mismatch' test/v2-e2e.test.mjs
 test('v1 profile mismatch warns once per model change and never for a match, an unset model, off or v2', async t => {
   const ws = makeTempGitRepo();
@@ -1827,6 +1859,7 @@ process.exit(0);
     env: {
       PI_MODULATOR_ROLE: 'build',
       PI_MODULATOR_MODE: 'active',
+      PI_MODULATOR_STACK: 'none',
       PI_MODULATOR_NO_REVIEW: '1',
       PI_MODULATOR_CAPTURE_EVENTS: '1',
     },

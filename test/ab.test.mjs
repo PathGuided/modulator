@@ -1583,6 +1583,12 @@ test('ab.mjs v2: buildArmPiInvocation emits exact v2 CLI flags & env across Timi
   assert.equal(p2.args[p2.args.indexOf('--modulator-mode') + 1], 'active');
   assert.ok(!p2.args.includes('--modulator-no-review'), 'p2-default-pack enables review unless --no-review is set');
 
+  // Without named stacks, a run must not pick up packs from the task's own files.
+  for (const arm of ['p1-rules-only', 'p2-default-pack', 't0-none', 't2-trigger', 'rule-enabled', 'rule-disabled', 'rule-silent']) {
+    const { args } = buildArmPiInvocation({ arm, model: 'm', prompt: 'p', disableRules: ['use-edit-tools'] });
+    assert.equal(args[args.indexOf('--modulator-stack') + 1], 'none', arm);
+  }
+
   const p3 = buildArmPiInvocation({
     arm: 'p3-frontier',
     model: 'deepseek/deepseek-flash',
