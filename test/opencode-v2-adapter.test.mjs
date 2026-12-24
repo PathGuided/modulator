@@ -120,7 +120,8 @@ test('one default export serves OpenCode 1.x through server() and 2.x through se
 });
 
 test('OpenCode 2.x: rules add start facts, refuse a call, and add notes to failed calls', async (t) => {
-  const host = await startPlugin(t, makeRepo(t));
+  const files = makeRepo(t);
+  const host = await startPlugin(t, files);
   const first = await host.step();
   assert.equal(first.system.length, 2);
   assert.match(first.system[1].text, /node v/);
@@ -130,9 +131,11 @@ test('OpenCode 2.x: rules add start facts, refuse a call, and add notes to faile
   await assert.rejects(host.call('glob', { pattern: '*', path: '/' }), ROOT_REFUSAL);
   // 2.x names the file inside the message, so a long path must not hide the rest of it.
   const path = 'src/' + 'long-directory-name/'.repeat(5) + 'a.txt';
+  mkdirSync(dirname(join(files.repo, path)), { recursive: true });
+  writeFileSync(join(files.repo, path), 'current text\n');
   assert.match(
-    await host.call('edit', { path }, new Error(`Could not find oldString in ${path}. It must match exactly.`)),
-    /did not match the file/,
+    await host.call('edit', { path, oldString: 'old text' }, new Error(`Could not find oldString in ${path}. It must match exactly.`)),
+    /did not match the file[\s\S]*current text/,
   );
   assert.match(await host.call('read', { path: 'gone.txt' }, new Error('File not found: gone.txt')), /Nearby entries: .*a\.txt/);
 });
