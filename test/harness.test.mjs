@@ -509,7 +509,7 @@ test('a failed Pi edit shows the model the current file and a corrected edit fin
   assert.deepEqual(toolNames(contexts[0]), ['bash', 'read', 'edit', 'write']);
   assert.match(resultText(contexts[1]), /a - b/);
   assert.equal(lastResult(contexts[2]).isError, true);
-  assert.match(resultText(contexts[2]), /Current excerpt:\nexport const add = \(a, b\) => a - b;/);
+  assert.match(resultText(contexts[2]), /Current excerpt:\nThe whole file .*\n1: export const add = \(a, b\) => a - b;/);
   assert.equal(lastResult(contexts[3]).isError, false);
   assert.match(readFileSync(join(repo.cwd, 'add.mjs'), 'utf8'), /a \+ b/);
 });
