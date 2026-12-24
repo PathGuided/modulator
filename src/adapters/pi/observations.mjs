@@ -4,7 +4,7 @@
 
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { existsSync, lstatSync, readdirSync, readFileSync, readlinkSync, realpathSync } from 'node:fs';
+import { accessSync, constants, existsSync, lstatSync, readdirSync, readFileSync, readlinkSync, realpathSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { basename, dirname, isAbsolute, join, posix, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -344,6 +344,22 @@ export function checkoutRoot(cwd) {
   }
 }
 
+/**
+ * Whether an untracked path from Git is another checkout inside this one, such as
+ * a linked worktree or a clone. When Git lists every untracked file, it ends a path
+ * in `/` only for a checkout, whose files it does not list. Git does the same when
+ * it cannot read a folder's `.git`, so that case stays an unreadable path.
+ */
+export function isNestedCheckout(root, path) {
+  if (!path.endsWith('/')) return false;
+  try {
+    accessSync(join(root, path, '.git'), constants.R_OK);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 // Git C-quotes paths with special characters, including octal UTF-8 bytes.
 function unquoteGitPath(path) {
   if (!path.startsWith('"')) return path;
@@ -449,6 +465,8 @@ export function captureGitObservation(cwd, options = {}) {
           outside(relative(root, resolve(root, path)))) {
         throw new Error('Invalid Git status path');
       }
+      // Work in a nested checkout belongs to that checkout, not to this change.
+      if (xy === '??' && isNestedCheckout(root, path)) continue;
       (xy === '??' ? untrackedFiles : changedFiles).push(path);
       // With -z a rename/copy lists the destination first, then the source.
       if (/[RC]/.test(xy)) i++;

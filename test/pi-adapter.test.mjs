@@ -1768,6 +1768,55 @@ test('Review copies keep untracked links inside the project and leave out the ot
   assert.ok(existsSync(modules) && existsSync(join(repoDir, 'node_modules')));
 });
 
+// node --test --test-name-pattern='nested checkouts' test/pi-adapter.test.mjs
+test('Snapshots and review copies leave out nested checkouts but no other folder', t => {
+  const { repoDir, scratchDir, cleanup } = makeTempGitRepo();
+  t.after(cleanup);
+  const git = (...args) => execFileSync('git', args, { cwd: repoDir, stdio: 'pipe' });
+  const nested = ['worktrees/linked', 'clone', 'no-commit', 'ignored'];
+  git('worktree', 'add', '-q', '--detach', nested[0]);
+  git('clone', '-q', '.', nested[1]);
+  git('init', '-q', nested[2]);
+  git('init', '-q', nested[3]);
+  writeFileSync(join(repoDir, '.git/info/exclude'), 'ignored/\n');
+  const editNested = text => nested.forEach(dir => writeFileSync(join(repoDir, dir, 'other.mjs'), text));
+  editNested('one');
+  const idle = captureGitObservation(repoDir);
+  assert.deepEqual([idle.missing, idle.git.dirty], [null, false]);
+
+  writeFileSync(join(repoDir, 'README.md'), 'edited\n');
+  // Git treats a folder as part of the project when its `.git` is not a repository.
+  mkdirSync(join(repoDir, 'plain/.git'), { recursive: true });
+  writeFileSync(join(repoDir, 'plain/new.mjs'), 'new');
+  const first = captureGitObservation(repoDir);
+  assert.deepEqual([first.missing, first.git.untracked_files], [null, ['plain/new.mjs']]);
+  editNested('two');
+  assert.equal(captureGitObservation(repoDir).git.diff_sha256, first.git.diff_sha256);
+
+  const checkCopy = preferWorktree => {
+    const copy = createIsolatedWorkspace({ cwd: join(repoDir, 'src'), scratchDir, preferWorktree });
+    try {
+      const root = join(copy.workspacePath, '..');
+      assert.equal(readFileSync(join(root, 'README.md'), 'utf8'), 'edited\n');
+      assert.equal(readFileSync(join(root, 'plain/new.mjs'), 'utf8'), 'new');
+      assert.deepEqual(nested.filter(dir => existsSync(join(root, dir))), []);
+    } finally {
+      copy.cleanup();
+    }
+  };
+  checkCopy(true);
+  checkCopy(false);
+
+  // A checkout that Git tracks, such as a submodule, is a change to this project.
+  git('add', 'clone');
+  assert.equal(captureGitObservation(repoDir).missing, 'git_diff_incomplete');
+
+  git('update-ref', '-d', 'HEAD'); // The project has no commits, so the whole folder is copied.
+  git('read-tree', '--empty');
+  assert.equal(captureGitObservation(repoDir).missing, null);
+  checkCopy(true);
+});
+
 // node --test --test-name-pattern='Pi session paths' test/pi-adapter.test.mjs
 test('Pi session paths and transformed arguments are approved before execution', async (t) => {
   const { repoDir, scratchDir, cleanup } = makeTempGitRepo();
