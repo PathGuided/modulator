@@ -1670,7 +1670,7 @@ function shellSyntax(command, keepSubstitutions = false) {
       if (!quote && expands(part)) expansions.push(part);
       return header;
     })
-    .replace(/'[^']*'|"(?:\\[\s\S]|[^"\\])*"|\\[\s\S]|(?<=^|(?<!\\)\s)#[^\n]*/g, part => {
+    .replace(/\$'(?:\\[\s\S]|[^'\\])*'|'[^']*'|"(?:\\[\s\S]|[^"\\])*"|\\[\s\S]|(?<=^|(?<!\\)\s)#[^\n]*/g, part => {
       if (part.startsWith('"') && expands(part)) return part;
       if (part.startsWith('#')) return '';
       return 'x';
@@ -1705,14 +1705,14 @@ function rootSearchSyntax(command) {
 // A short limit stops the whole command. Use normal timing for mixed commands.
 function isQuickSearch(shell, command) {
   if (RE_BACKGROUND_JOB.test(shell) || shell.includes('`')) return false;
-  // Bash ANSI-C quotes can hide later commands from the simple quote matcher.
-  if (command.includes("$'")) return false;
   // A find action can start any program. Allow for quoted or escaped action
   // names and leave unresolved find arguments to normal command analysis.
   // A single quoted variable after -name or -path is always its operand.
-  const args = command.replace(/\s-i?(?:name|path)\s+"\$\w+"/g, ' x');
+  const args = command.replace(/\s-i?(?:name|path)\s+"\$(?:\w+|\{\w+\})"/g, ' x');
+  // A redirect or a grouped predicate can precede the action. Inspect the
+  // full expression, including any expansions after those operators.
   if (/(?:^|\s)-(?:exec|ok)(?:dir)?\b/.test(args.replace(/['"\\]/g, '')) ||
-      /\bfind\b[^\n;)&|]*\$/.test(args)) return false;
+      /\bfind\b[^\n;]*\$[\w{(@#?!*$-]/.test(args)) return false;
   return shell.replace(/(?:&|\d)?>>?(?:&\d|[ \t]*[^\s;&|()]*)/g, '')
     .split(/[\n;&|()]/).every(part => RE_QUICK_COMMAND.test(part));
 }
