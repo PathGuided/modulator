@@ -723,19 +723,21 @@ test('a session that cannot be sent is rejected before a model is opened', async
   await assert.rejects(runCli(repo.cwd, join(repo.outer, 'state'), ['continue', path], openModel), /larger than 64 MiB/);
 });
 
-test('a partial batch cannot restore a removed check', async t => {
-  const repo = setup(t);
-  const first = bash('echo first');
-  const second = bash('node --test');
-  const complete = async () => ({ ...await scripted([first]).complete({}), content: [first, second] });
-  await build(repo, complete, { maxTurns: 1 });
-  const path = sessionFile(repo);
-  const saved = JSON.parse(readFileSync(path, 'utf8'));
-  saved.messages[1].content.pop();
-  saved.messages.pop();
-  writeFileSync(path, JSON.stringify(saved));
-  assert.throws(() => readSession(path, PI_TOOLS), /partial batch/);
-});
+for (const command of ['echo first', '']) {
+  test(`a partial batch cannot restore a removed check after a ${command ? 'valid' : 'rejected'} call`, async t => {
+    const repo = setup(t);
+    const first = bash(command);
+    const second = bash('node --test');
+    const complete = async () => ({ ...await scripted([first]).complete({}), content: [first, second] });
+    await build(repo, complete, { maxTurns: 1 });
+    const path = sessionFile(repo);
+    const saved = JSON.parse(readFileSync(path, 'utf8'));
+    saved.messages[1].content.pop();
+    saved.messages.pop();
+    writeFileSync(path, JSON.stringify(saved));
+    assert.throws(() => readSession(path, PI_TOOLS), /partial batch/);
+  });
+}
 
 test('the CLI rejects a stale session before opening a model', async t => {
   const repo = setup(t);

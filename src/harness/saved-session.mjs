@@ -131,9 +131,10 @@ function readEvents(saved, messages) {
       const turn = turnOf.get(key);
       if (turn !== undefined) {
         turns = turn;
-        retainedTurns.add(turn);
       } else if (!failed.has(id)) throw new Error(`Tool call ${id} is not in "events". Remove "events" to continue from the messages alone.`);
     }
+    // Even a call rejected before it produced an event belongs to this turn.
+    if (calls.length) retainedTurns.add(turns);
   }
   // A turn can contain more than one call. Restoring a partial batch could
   // give credit for a check that was removed from the conversation.
