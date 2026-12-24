@@ -637,3 +637,45 @@ test('explain reads the variables of its adapter for stacks, disabled rules and 
     assert.deepEqual(explain(adapter, shared, '--stack', 'typescript-node').stacks, ['typescript-node'], 'the flag replaces the variable');
   }
 });
+
+// node --test --test-name-pattern='loads the packs that match' test/cli-adapters.test.mjs
+test('each adapter loads the packs that match the project and stays strict about named packs', async (t) => {
+  const ws = makeTempWorkspace('modulator-detect-stacks-');
+  t.after(ws.cleanup);
+  writeFileSync(join(ws.repo, 'mix.exs'), '');
+  writeFileSync(join(ws.repo, 'tsconfig.json'), '{}');
+  const both = ['pathguided-stack-elixir', 'pathguided-stack-typescript-node'];
+  const stackPacks = (resolution) => resolution.packs.filter((p) => p.layer === 'stack').map((p) => p.pack_id).sort();
+  const activeIds = (resolution) => resolution.activeRules.map(({ rule }) => rule.id);
+
+  const env = { MODULATOR_ROLE: 'build', MODULATOR_STATE_DIR: ws.stateDir, MODULATOR_DISABLE_RULES: OPENCODE_INCOMPATIBLE_UNIVERSAL_RULES.join(',') };
+  const openCode = (extra = {}, options = {}) =>
+    opencodeIndexModule.createOpenCodePluginRuntime({ directory: ws.repo }, options, { ...env, ...extra });
+  const oc = (await openCode()).resolution;
+  assert.deepEqual(stackPacks(oc), both);
+  assert.ok(activeIds(oc).includes('elixir-mix-exunit-guidance') && activeIds(oc).includes('ts-node-esm-import-extension'));
+  assert.ok(!activeIds(oc).includes('ts-typecheck-before-finish') && !activeIds(oc).includes('elixir-compile-and-test-before-finish'));
+  await assert.rejects(openCode({ MODULATOR_STACK: 'elixir' }), /elixir-compile-and-test-before-finish.*refuse_finish/);
+  assert.deepEqual(stackPacks((await openCode({ MODULATOR_STACK: 'none' })).resolution), []);
+  assert.deepEqual(stackPacks((await openCode({}, { stacks: [] })).resolution), []);
+
+  const dsh = (extra = {}, options = {}) => {
+    const attached = dshPluginModule.attachDshModulator({ on: () => () => {}, effect() {} }, { cwd: ws.repo, env: { ...env, ...extra }, ...options });
+    t.after(() => attached.dispose());
+    return attached.resolution;
+  };
+  assert.deepEqual(stackPacks(dsh()), both);
+  assert.ok(activeIds(dsh()).includes('ts-typecheck-before-finish'));
+  assert.deepEqual(stackPacks(dsh({ MODULATOR_STACK: 'none' })), []);
+  assert.deepEqual(stackPacks(dsh({}, { stacks: [] })), []);
+  const elixir = JSON.parse(readFileSync(join(REPO_ROOT, 'packs', 'stack', 'elixir', 'pack.json'), 'utf8'));
+  assert.deepEqual(stackPacks(dsh({}, { extraPacks: [elixir] })), ['pathguided-stack-elixir']);
+
+  for (const adapter of ['pi', 'dsh', 'opencode']) {
+    const explain = (...flags) => runCliProcess(['explain', '--adapter', adapter, '--repo', ws.repo, ...flags], { env });
+    const found = explain('--json');
+    assert.equal(found.code, 0, found.stderr);
+    assert.deepEqual(JSON.parse(found.stdout).explain.packs.flatMap((p) => p.detected_from ?? []), ['tsconfig.json', 'mix.exs']);
+    assert.deepEqual(stackPacks(JSON.parse(explain('--json', '--stack', 'none').stdout).explain), []);
+  }
+});

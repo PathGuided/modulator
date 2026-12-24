@@ -1022,9 +1022,8 @@ export function buildArmPiInvocation({
     args.push('-e', extensionPath, '--no-skills');
     args.push('--modulator-engine', 'v2');
     args.push('--modulator-mode', 'active');
-    if (effectiveStacks.length > 0) {
-      args.push('--modulator-stack', effectiveStacks.join(','));
-    }
+    // Name the stacks in every run. Otherwise Pi would load packs that match the task's files.
+    args.push('--modulator-stack', effectiveStacks.join(',') || 'none');
     if (effectiveNoReview) {
       args.push('--modulator-no-review');
     }

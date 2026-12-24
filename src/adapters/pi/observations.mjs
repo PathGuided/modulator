@@ -160,13 +160,13 @@ function toolPath(path) {
   return value;
 }
 
-export function resolveInsideCheckout(cwd, candidatePath) {
+export function resolveInsideCheckout(cwd, candidatePath, { literal = false } = {}) {
   const invalid = { ok: false, reason: 'invalid_path', absPath: null, relPath: null };
   if (typeof cwd !== 'string' || !cwd || typeof candidatePath !== 'string' || !candidatePath.trim()) {
     return invalid;
   }
   try {
-    const path = toolPath(candidatePath);
+    const path = literal ? candidatePath : toolPath(candidatePath);
     const absPath = canonicalPath(resolve(cwd, path));
     const rel = relative(canonicalPath(cwd), absPath);
     if (outside(rel)) return { ok: false, reason: 'escapes_checkout', absPath, relPath: rel };
@@ -519,8 +519,9 @@ function hasIgnoredSegment(relPosix) {
   return relPosix.split('/').some((seg) => seg === '.git' || seg === 'node_modules');
 }
 
-function readSmallFileInsideCheckout(root, targetPath, maxBytes = MAX_SMALL_CONFIG_BYTES) {
-  const res = resolveInsideCheckout(root, targetPath);
+export function readSmallFileInsideCheckout(root, targetPath, maxBytes = MAX_SMALL_CONFIG_BYTES) {
+  // Git and project metadata supply literal paths, including names such as @app.
+  const res = resolveInsideCheckout(root, targetPath, { literal: true });
   if (!res.ok) return null;
   try {
     const stat = lstatSync(res.absPath, { throwIfNoEntry: false });
@@ -2248,6 +2249,7 @@ export function captureObservationsForEvent({
   tool = null,
   path = null,
   command = null,
+  commandUnreadable = false,
   isError = false,
   exitCode = null,
   outputExcerpt = '',
@@ -2280,6 +2282,7 @@ export function captureObservationsForEvent({
 
   const missing = Array.isArray(extraMissing) ? [...extraMissing] : [];
   const facts = extraFacts && typeof extraFacts === 'object' ? { ...extraFacts } : {};
+  if (commandUnreadable) facts.command_unreadable = true;
   const fileExcerpts = [];
   const dirListings = [];
   const testRuns = Array.isArray(previousTestRuns) ? [...previousTestRuns] : [];

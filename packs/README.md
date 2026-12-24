@@ -7,7 +7,7 @@ Declarative rule packs bundled with Modulator (`@pathguided/modulator`). Every p
 Rules resolve across three layers from highest precedence to lowest:
 
 1. **`team`** — repository-local rules (`.modulator/pack.json`) approved by exact repository path and SHA-256 digest.
-2. **`stack`** — language, runtime, or framework rules under `packs/stack/<name>/pack.json`.
+2. **`stack`** — language, runtime, or framework rules under `packs/stack/<name>/pack.json`, [loaded automatically](../docs/cli-and-configuration.md#automatic-stack-packs) when the project's files match.
 3. **`universal`** — default cross-language rules under `packs/universal/pack.json`.
 
 Resolution rules:

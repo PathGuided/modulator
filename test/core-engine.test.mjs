@@ -1051,8 +1051,15 @@ describe('Obligation lifecycle deep nuances (Guarantee 3 & One team rule)', () =
     engine.evaluate(makeEvent({ turn: 2, seq: 2, type: 'tool_result', call_id: 'c2', tool: 'bash', command: 'npm test', is_error: true, exit_code: 1 }));
     assert.equal(engine.getOpenObligations('sess-test-1').length, 1);
 
+    // Nor can a command whose result the adapter could not read, even with exit code 0
+    engine.evaluate(makeEvent({
+      turn: 2, seq: 3, type: 'tool_result', call_id: 'c3', tool: 'bash', command: 'npm test; if ($?) { exit 0 }', is_error: false, exit_code: 0,
+      observations: { facts: { command_unreadable: true } },
+    }));
+    assert.equal(engine.getOpenObligations('sess-test-1').length, 1);
+
     // Passing npm test (exit_code 0) clears obligation within window
-    engine.evaluate(makeEvent({ turn: 3, seq: 3, type: 'tool_result', call_id: 'c3', tool: 'bash', command: 'npm test -- --grep core', is_error: false, exit_code: 0 }));
+    engine.evaluate(makeEvent({ turn: 3, seq: 4, type: 'tool_result', call_id: 'c4', tool: 'bash', command: 'npm test -- --grep core', is_error: false, exit_code: 0 }));
     assert.equal(engine.getOpenObligations('sess-test-1').length, 0);
     const rec = assertAllRecordsValid(engine).find((r) => r.record_id === e1.records[0].record_id);
     assert.equal(rec.response.status, 'within_window');

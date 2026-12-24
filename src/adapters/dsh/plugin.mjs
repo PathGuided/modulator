@@ -11,8 +11,8 @@ import {
   SCHEMA_VERSIONS,
   validateEvent,
 } from '../../contracts/index.mjs';
-import { pickEnv } from '../env.mjs';
-import { createStackSession, finishStackEvidence } from '../stack-session.mjs';
+import { parseStackChoice, pickEnv } from '../env.mjs';
+import { createStackSession, finishStackEvidence, stackDigestRoles } from '../stack-session.mjs';
 import { createEngine } from '../../core/index.mjs';
 import { createDefaultRegistry } from '../../detectors/index.mjs';
 import {
@@ -165,9 +165,8 @@ export function resolveDshPluginConfig(options = {}, env = process.env) {
   const cwd = resolve(options.cwd ?? process.cwd());
   const role = parseRole(options.role ?? pickEnv(env, 'DSH_MODULATOR_ROLE', 'MODULATOR_ROLE'), 'chat');
   const explicitMode = parseMode(options.mode ?? pickEnv(env, 'DSH_MODULATOR_MODE', 'MODULATOR_MODE'), null);
-  const stacks = parseCsvList(
-    options.stacks ?? options.stack ?? pickEnv(env, 'DSH_MODULATOR_STACK', 'MODULATOR_STACK'),
-  );
+  const rawStacks = options.stacks ?? options.stack ?? pickEnv(env, 'DSH_MODULATOR_STACK', 'MODULATOR_STACK');
+  const stacks = Array.isArray(rawStacks) ? parseCsvList(rawStacks) : parseStackChoice(rawStacks);
   const disabledRules = parseCsvList(
     options.disabledRules ??
       options.disabled_rules ??
@@ -250,6 +249,8 @@ export function attachDshModulator(ctx, options = {}) {
     ...(options.packsDir ? { packsDir: options.packsDir } : {}),
     repoPath: repoRoot,
     stacks: cfg.stacks,
+    detectStacks: cfg.stacks === null &&
+      !options.extraPacks?.some?.((item) => (item?.pack ?? item)?.layer === 'stack'),
     ...(options.includeUniversal !== undefined ? { includeUniversal: options.includeUniversal } : {}),
     ...(Array.isArray(options.extraPackPaths) ? { extraPackPaths: options.extraPackPaths } : {}),
     registry,
@@ -411,12 +412,10 @@ export function attachDshModulator(ctx, options = {}) {
     },
   });
 
+  const digestRoles = stackDigestRoles(resolution.activeRules);
   const stackOptions = {
-    observeTypeScript: resolution.activeRules.some(({ rule }) =>
-      ['ts_source_edited', 'node_esm_ts_import_error'].includes(rule.when?.detector) ||
-      ['ts_typecheck_passed_for_head', 'esm_import_fixed_cleanly'].includes(rule.expect?.detector)),
-    observeElixir: resolution.activeRules.some(({ rule }) =>
-      rule.when?.detector === 'elixir_source_edited' || rule.expect?.detector === 'elixir_compile_or_test_passed_for_head'),
+    observeTypeScript: digestRoles.typescript.has(cfg.role),
+    observeElixir: digestRoles.elixir.has(cfg.role),
   };
   const maxElapsedMs = adapter.getCapabilities().budgets?.parent_task_limits?.max_elapsed_ms ?? null;
   const sessionStates = new Map();

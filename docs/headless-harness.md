@@ -110,6 +110,8 @@ Modulator takes the earlier calls into account, so limits, cooldowns and open ch
 
 Messages do not show the Git state or which version of the code a test ran on. A saved session therefore also has `events`, with what Modulator observed. When you shorten `messages`, later events are ignored. Keep all calls and results from each retained batch or remove `events`. Without `events`, as in a session written by hand or made with `--mode off`, an earlier passing check does not count, and `unrestored_checks` in the result lists the rules whose earlier state is unknown. An empty list means that all of them were restored.
 
+When Modulator stores long command output in a file, the saved messages contain only an extract and the file's path. With `--pi-tools` in `active` mode, `read` can open files stored during the current run but refuses those from earlier runs, because the harness does not accept permissions from a saved session. The model can still open them with `bash` if you kept the earlier run folder. In `silent` and `off` modes, `read` can open them too, so take this into account when you compare modes.
+
 ## Models and credentials
 
 The harness loads the installed Pi as a library (tested with Pi 1.10) and reads `auth.json`, `models.json` and `settings.json` from Pi's agent folder. API-key providers in those files work. OAuth logins use the same Pi code but have not been tested. Without `--model`, it uses Pi's default model. Providers that a Pi extension registers are not available, because extensions are not loaded.
@@ -120,7 +122,7 @@ By default, the model has one tool, `bash`. Each command runs in a new shell wit
 
 With `--pi-tools`, the model also gets `read`, `edit` and `write` from the installed Pi, with Pi's descriptions, limits and error messages. Modulator handles these calls as it does in Pi. Reviews, including self-reviews, get `read` but not `edit` or `write`, as in Pi. They still have `bash`.
 
-While Modulator is active, `read`, `edit` and `write` refuse paths outside the checkout, as in Pi. With `--mode silent` or `--mode off` they do not. This is not isolation: `bash` can use any path in every mode.
+In `active` mode, `read`, `edit` and `write` stay inside the checkout with one exception. `read` can also open output files that Modulator stored during the current run. In `silent` and `off` modes, these tools can use paths outside the checkout. `bash` can use any path in every mode.
 
 A reply without a tool call is an attempt to finish. Modulator's finish gates run first, then a self-review in a separate copy of the changes. If the review asks for fixes, the model repairs the work and it is reviewed again, up to three reviews in total.
 
@@ -185,7 +187,7 @@ The spending limit is checked before each request, including retries and self-re
 
 ## Modulator rules
 
-Universal rules, stack packs (`--stack`), `.modulator/` team packs and trust approval work as they do in Pi. For a review, rules come from your checkout and not from the change under review. `--mode silent` or `--mode off` turns off gates and self-review.
+Universal rules, stack packs (`--stack`), `.modulator/` team packs and trust approval work as they do in Pi, except that stack packs do not load automatically: an unresolved stack check changes the exit code. For a review, rules come from your checkout and not from the change under review. `--mode silent` or `--mode off` turns off gates and self-review.
 
 - `use-edit-tools` and `batch-calls` are disabled, because they do not apply to a harness that has only `bash`. They are active with `--pi-tools`. `limit-test-time` and `limit-command-time` are disabled, because every command already has a 120-second default limit.
 - `fresh-self-review` runs for every model and up to three times. In Pi it skips some models by name and runs once. Disabling this rule explicitly allows an unreviewed build.

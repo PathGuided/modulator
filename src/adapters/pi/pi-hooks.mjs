@@ -32,6 +32,7 @@ import {
   captureGitObservation,
   captureObservationsForEvent,
   captureOutputSummary,
+  captureStackObservations,
   checkoutRoot,
   isGitDiffCommand,
   isPathOutsideCheckout,
@@ -40,6 +41,7 @@ import {
 import { citesSource, describeFinding, findingsToAnswer, quotesRequirement, REVIEW_OPT_OUT_REASON } from './isolated-review.mjs';
 import { createStackSession, finishStackEvidence } from '../stack-session.mjs';
 import { SHELL_TOOLS } from '../../detectors/helpers.mjs';
+import { powerShellToPosix } from '../../shell-command.mjs';
 
 const RE_SESSION_ID = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/;
 const RE_PHASE = /^[a-z0-9][a-z0-9._:-]{0,63}$/;
@@ -284,6 +286,17 @@ export function extractCommandFromInput(toolName, input) {
     : undefined;
 }
 
+// Rules and checks know one shell tool, `bash`. Pi's `powershell` takes the same input and returns
+// the same result, so only its commands need another reading.
+function shellToolName(hostTool) {
+  return hostTool === 'powershell' ? 'bash' : hostTool;
+}
+
+/** The command in the syntax that the checks read, or null when its effect is not known. */
+function readableCommand(hostTool, command) {
+  return hostTool === 'powershell' && command ? powerShellToPosix(command) : command ?? null;
+}
+
 function syncMutatedInput(target, normalized) {
   for (const key of Object.keys(target)) {
     if (!Object.hasOwn(normalized, key)) {
@@ -363,6 +376,7 @@ export function createPiHookController({
   retainEvents = true,
   observeTypeScript = true,
   observeElixir = true,
+  stackRoles = null, // Roles that need stack digests. Null means every role.
   initialSeq = 0,
   getActiveTools = null, // Names of the tools the model can call now. Omit when unknown.
   onEvent = null,
@@ -401,6 +415,7 @@ export function createPiHookController({
   let reviewScope = null; // What the review of the current finish attempt must cover.
   const reviewedRevisions = new Set();
   let stackSession;
+  let watchingStacks = false;
   let turnCallIndex = 0;
   let plannedTurnCallCount = 1;
   let pendingTurnTailMessages = [];
@@ -549,6 +564,13 @@ export function createPiHookController({
     if (started && role === 'build') buildStart ??= markHead(sessionCwd);
   }
 
+  // A role that needs no digest does not pay for it. Once a role does, keep watching: a check
+  // that runs in a later role still answers an open obligation.
+  function watchStacks() {
+    watchingStacks = !stackRoles || stackRoles.has(role);
+    stackSession = createStackSession(watchingStacks ? { observeTypeScript, observeElixir } : {});
+  }
+
   function switchRole(next) {
     if (role === 'build' && next !== 'build' && buildStart) {
       // Remember pending changes before another role can mix them with its own commits.
@@ -571,6 +593,12 @@ export function createPiHookController({
       pausedAt = null;
     }
     trackCommits();
+    if (started && !watchingStacks) {
+      watchStacks();
+      captureStackObservations({
+        cwd: sessionCwd, eventType: 'start', ...stackSession.contexts(), facts: {}, missing: [], testRuns: [],
+      });
+    }
   }
 
   // ---------------- Lifecycle Handlers ----------------
@@ -612,7 +640,7 @@ export function createPiHookController({
     buildStart = null;
     pausedAt = null;
     reviewedRevisions.clear();
-    stackSession = createStackSession({ observeTypeScript, observeElixir });
+    watchStacks();
     turnCallIndex = 0;
     plannedTurnCallCount = 1;
     pendingTurnTailMessages = [];
@@ -913,7 +941,8 @@ export function createPiHookController({
     if (turn === 0) turn = 1;
 
     const callId = boundedCallId(event.toolCallId ?? `call-${seq + 1}`);
-    const toolName = String(event.toolName ?? 'unknown').slice(0, 128);
+    const hostTool = String(event.toolName ?? 'unknown').slice(0, 128);
+    const toolName = shellToolName(hostTool);
     const inputObj = event.input && typeof event.input === 'object' && !Array.isArray(event.input)
       ? event.input
       : {};
@@ -923,17 +952,19 @@ export function createPiHookController({
       typeof event.turnCallCount === 'number' ? event.turnCallCount : Math.max(plannedTurnCallCount, callIdx + 1),
     );
     const pathVal = extractPathFromInput(inputObj);
-    const commandVal = extractCommandFromInput(toolName, inputObj);
+    const rawCommand = extractCommandFromInput(toolName, inputObj);
+    const readable = readableCommand(hostTool, rawCommand);
+    const commandVal = readable ?? rawCommand;
 
     openCalls.set(callId, {
-      tool: toolName,
+      hostTool,
       input: structuredClone(inputObj),
       path: pathVal,
       command: commandVal,
       callIndex: callIdx,
       turnCallCount: turnCount,
       startedAtMs: clock(),
-      startDigests: stackSession.beforeCall(sessionCwd, toolName, commandVal),
+      startDigests: stackSession.beforeCall(sessionCwd, toolName, readable),
     });
 
     const observations = captureObservationsForEvent({
@@ -942,7 +973,7 @@ export function createPiHookController({
       role,
       tool: toolName,
       path: pathVal ?? null,
-      command: commandVal ?? null,
+      command: readable,
       elapsedMs: elapsedMs(),
       maxElapsedMs,
     });
@@ -986,7 +1017,7 @@ export function createPiHookController({
         tracked.input = structuredClone(deliveryCtx.toolInput);
         tracked.path = extractPathFromInput(deliveryCtx.toolInput);
         tracked.command = extractCommandFromInput(toolName, deliveryCtx.toolInput);
-        tracked.startDigests = stackSession.beforeCall(sessionCwd, toolName, tracked.command);
+        tracked.startDigests = stackSession.beforeCall(sessionCwd, toolName, readableCommand(hostTool, tracked.command));
       }
       // Transformed input already passed adapter.runApprovalCheck inside applyDecision.
       return undefined;
@@ -1026,10 +1057,13 @@ export function createPiHookController({
     const tracked = openCalls.get(callId) ?? null;
     openCalls.delete(callId);
 
-    const toolName = String(event.toolName ?? tracked?.tool ?? 'unknown').slice(0, 128);
+    const hostTool = String(event.toolName ?? tracked?.hostTool ?? 'unknown').slice(0, 128);
+    const toolName = shellToolName(hostTool);
     const inputObj = event.input && typeof event.input === 'object' ? event.input : tracked?.input ?? {};
     const pathVal = extractPathFromInput(inputObj) ?? tracked?.path;
-    const commandVal = extractCommandFromInput(toolName, inputObj) ?? tracked?.command;
+    const rawCommand = extractCommandFromInput(toolName, inputObj) ?? tracked?.command;
+    const readable = readableCommand(hostTool, rawCommand);
+    const commandVal = readable ?? rawCommand;
     const rawText = extractTextFromContent(event.content);
     const isError = Boolean(event.isError);
     const rawExit = event.exitCode ?? event.details?.exitCode ?? event.structuredContent?.exit_code;
@@ -1045,7 +1079,8 @@ export function createPiHookController({
       role,
       tool: toolName,
       path: pathVal ?? null,
-      command: commandVal ?? null,
+      command: readable,
+      commandUnreadable: Boolean(commandVal) && !readable,
       isError,
       exitCode,
       outputExcerpt: outputSummary.output_excerpt,
@@ -1057,9 +1092,8 @@ export function createPiHookController({
       diffReads,
       diffOutput: rawText,
       diffTruncated: Boolean(event.details?.truncation?.truncated),
-      // `powershell` is Pi's shell tool for Windows.
       extraFacts: getActiveTools && {
-        has_shell: getActiveTools().some((name) => SHELL_TOOLS.has(name) || name === 'powershell'),
+        has_shell: getActiveTools().some((name) => SHELL_TOOLS.has(shellToolName(name))),
       },
       ...stackSession.contexts(tracked?.startDigests),
     });

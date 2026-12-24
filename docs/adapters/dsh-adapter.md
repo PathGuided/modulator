@@ -54,7 +54,7 @@ Options can be set under `config:` on the inserted Cordis plugin entry, through 
 | --- | --- | --- | --- |
 | `DSH_MODULATOR_ROLE` / `MODULATOR_ROLE` | `role` | `chat` (default), `build`, `review` | Controls role-gated rules. In `chat`, ordinary replies settle without running `build` or `review` finish gates unless an obligation is open. |
 | `DSH_MODULATOR_MODE` / `MODULATOR_MODE` | `mode` | `active` (default), `silent`, `off` | `silent` records opportunities locally (`delivery.status = "proposed"`, `injected_bytes = 0`) without registering system prompt sections, modifying outputs, denying calls, or steering finishes. `off` registers no hooks. |
-| `DSH_MODULATOR_STACK` / `MODULATOR_STACK` | `stacks` | Comma-separated stack names (e.g. `typescript-node,elixir`) | Loads bundled stack packs from `packs/stack/<name>/`. |
+| `DSH_MODULATOR_STACK` / `MODULATOR_STACK` | `stacks` | Comma-separated stack names (e.g. `typescript-node,elixir`), or `none`. Default: [detected](../cli-and-configuration.md#automatic-stack-packs) | Loads bundled stack packs from `packs/stack/<name>/`. |
 | `DSH_MODULATOR_DISABLE_RULES` / `MODULATOR_DISABLE_RULES` | `disabled_rules` | Comma-separated rule IDs (e.g. `fresh-self-review`) | Explicitly disables named rules. Programmatic callers can import `DSH_COMPATIBLE_DISABLED_RULES`. |
 | `DSH_MODULATOR_STATE_DIR` / `MODULATOR_STATE_DIR` | `state_dir` | Default: `$XDG_STATE_HOME/modulator` or `$HOME/.local/state/modulator` *(reuses existing `pi-modulator`)* | Out-of-repo directory for `trust-store.json`, local JSONL `records/`, and offloaded `scratch/` artifacts. Activation fails closed if the scratch path resolves inside the repository checkout. |
 

@@ -46,10 +46,12 @@ To make this the default, add `export MODULATOR_ROLE=build` to your Bash or Zsh 
 /modulator status
 /modulator explain
 /modulator build
-/modulator stack typescript-node
+/modulator stack none
 /modulator silent
 /modulator active
 ```
+
+In a TypeScript or Elixir project, Modulator [loads the matching stack pack automatically](cli-and-configuration.md#automatic-stack-packs). `/modulator status` names the file that caused it, and `/modulator stack none` turns it off for the session.
 
 When you want structured planning, implementation with completion gates, or an independent audit, invoke the bundled skills:
 

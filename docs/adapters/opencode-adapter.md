@@ -36,7 +36,7 @@ Shared `MODULATOR_*` variables work across harnesses; `OPENCODE_MODULATOR_*` ove
 | --- | --- | --- | --- |
 | `OPENCODE_MODULATOR_ROLE` / `MODULATOR_ROLE` | `chat`, `build`, `review` | `chat` | Controls role-gated rules. `chat` applies low-cost safety and recovery rules; `build` and `review` enable build- or review-scoped rules. |
 | `OPENCODE_MODULATOR_MODE` / `MODULATOR_MODE` | `active`, `silent`, `off` | `.modulator/config.json` `mode`, else `active` | `active` delivers actions; `silent` evaluates and records (`delivery.status = "proposed"`, `injected_bytes = 0`) with zero prompt or tool mutation; `off` returns empty no-op hooks. |
-| `OPENCODE_MODULATOR_STACK` / `MODULATOR_STACK` | Comma-separated stack names | `""` | Loads bundled stack packs from `packs/stack/<name>` (for example, `typescript-node` or `elixir`), merged with `.modulator/config.json` `stacks`. |
+| `OPENCODE_MODULATOR_STACK` / `MODULATOR_STACK` | Comma-separated stack names, or `none` | [detected](../cli-and-configuration.md#automatic-stack-packs) | Loads bundled stack packs from `packs/stack/<name>` (for example, `typescript-node` or `elixir`), merged with `.modulator/config.json` `stacks`. |
 | `OPENCODE_MODULATOR_DISABLE_RULES` / `MODULATOR_DISABLE_RULES` | Comma-separated rule IDs | `""` | Explicitly disables rule IDs after pack layering, merged with `.modulator/config.json` `disabled_rules`. |
 | `OPENCODE_MODULATOR_STATE_DIR` / `MODULATOR_STATE_DIR` | Absolute directory outside repo checkout | `$XDG_STATE_HOME/modulator` or `"$HOME/.local/state/modulator"` *(reuses existing `pi-modulator`)* | Location for the SHA-256 repository trust store (`trust-store.json`) and local JSONL records (`records/`). Fails closed if placed inside the repository checkout. |
 
@@ -47,6 +47,8 @@ Invalid values for role or mode fail closed on plugin load.
 Activation [fails closed](./README.md#how-activation-fails-closed) if any enabled rule requires an unsupported flag. A refusal, transform, or review rule never silently downgrades to advice.
 
 The bundled universal pack ([packs/universal/pack.json](../../packs/universal/pack.json)) includes rules that require `change_output`, `refuse_finish`, or `isolated_review`, so loading it without explicit exclusions fails with an `UNSUPPORTED_CAPABILITY` error listing the required `OPENCODE_MODULATOR_DISABLE_RULES` value. Because OpenCode `1.18.31` catches and swallows exceptions thrown during plugin initialization, `PiModulatorPlugin` writes the activation failure to `stderr` and registers fail-closed barrier hooks (`chat.message`, `chat.params`, `chat.headers`, `command.execute.before`, `experimental.chat.system.transform`, `experimental.chat.messages.transform`, and `tool.execute.before`) so `opencode run` exits nonzero with zero model requests instead of continuing unmodulated. Programmatic callers of `createOpenCodePluginRuntime()` receive the thrown error directly.
+
+A stack pack that loads automatically does not stop activation: the plugin leaves out its unsupported finish check and loads the other rule. `modulator explain --adapter opencode` lists the check as disabled. If you name the stack yourself, activation still fails until you disable that check.
 
 Use `computeOpenCodeCompatibleDisables(packs)` to inspect any combination of universal, stack, and team packs:
 

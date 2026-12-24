@@ -71,7 +71,7 @@ Inspect or change behavior at any time:
 /modulator status               # Current role, mode, model, and active packs
 /modulator explain              # Active, overridden, disabled, and rejected rules
 /modulator build                # Switch this session to build (/modulator chat to switch back)
-/modulator stack typescript-node  # Add TypeScript rules (they run only in build)
+/modulator stack none           # Stop loading stack packs automatically
 /modulator silent               # Observe rules at 0 injected bytes (/modulator active to re-enable)
 /modulator off                  # Disable all modulation hooks for the session
 ```
@@ -130,7 +130,7 @@ Adapters capture structured observations (file excerpts, directory entries, Git 
 ### Three-layer rule precedence (`team > stack > universal`)
 
 1. **Team (`.modulator/pack.json` or `.modulator/rules.json`)** — repository-local rules bound to your canonical repository path and exact SHA-256 digest via `modulator trust approve`. Unapproved team packs are skipped with a warning; they can never grant tool permissions or raise spend ceilings. Inspect `.modulator/config.json` separately, as adapters read it without pack approval.
-2. **Stack (`--modulator-stack` or `MODULATOR_STACK`)** — optional toolchain packs for **[TypeScript on Node](packs/stack/typescript-node/README.md)** (compiler digest verification + ESM relative import recovery) and **[Elixir](packs/stack/elixir/README.md)** (Mix compile / ExUnit checks).
+2. **Stack ([loaded automatically](docs/cli-and-configuration.md#automatic-stack-packs), or named with `--modulator-stack` or `MODULATOR_STACK`)** — toolchain packs for **[TypeScript on Node](packs/stack/typescript-node/README.md)** (compiler digest verification + ESM relative import recovery) and **[Elixir](packs/stack/elixir/README.md)** (Mix compile / ExUnit checks).
 3. **Universal ([`packs/universal/README.md`](packs/universal/README.md))** — 21 cross-language defaults for `chat`, `build`, and `review`, authored under a strict [zero-hint policy](packs/README.md#zero-hint-policy).
 
 A matching rule ID in a higher layer replaces the entire lower-layer rule; duplicate IDs within the same layer fail validation. See the [Rule Packs guide](packs/README.md).
