@@ -615,7 +615,7 @@ function tokenizeShellSegment(seg, syntax) {
       // Shell assignments are not word-split. After env, an unquoted
       // assignment can introduce a new executable before the apparent one.
       const envValue = quote && RE_ENV_ASSIGN.test(cur) &&
-        /^(?:.*\/)?env(?:\.exe)?$/i.test(tokens.find(t => !RE_ENV_ASSIGN.test(t)) ?? '');
+        unwrapCommand([...tokens, cur]).invocation.length === 0;
       if (/^--?p(?:roject)?$/i.test(tokens.at(-1)) || cur.startsWith('--project=')) {
         syntax.dynamicPath = true;
       } else if (!inAssignment() && !envValue) syntax.expands = true;

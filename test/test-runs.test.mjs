@@ -913,6 +913,8 @@ test('Windows file names of known tools read like the plain names', (t) => {
     ['npx.ps1 tsc --noEmit', 'types', 600],
     ['CI=1 LOG_DIR="$PWD/logs" npx tsc --noEmit', 'types', 600],
     ['env LOG_DIR="$PWD/logs" npx tsc --noEmit', 'types', 600],
+    ['time env LOG_DIR="$PWD/logs" npx tsc --noEmit', 'types', 600],
+    ['timeout 600 env LOG_DIR="$PWD/logs" npx tsc --noEmit', 'types', null],
     ['npx tsc --noEmit src/*.ts', 'types', 600],
     ['npx tsc --noEmit -p "$PWD"', 'types', 600],
     ['npx tsc --noEmit "$PWD/src/validate.ts"', 'types', 600],

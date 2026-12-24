@@ -2614,6 +2614,7 @@ test('Compiler evidence requires a stable snapshot, process status and project c
   writeFileSync(report, original + '\n');
   assert.equal(check('CI=${CI:-1} npx tsc --noEmit').facts.ts_typecheck_verified, true);
   assert.equal(check('DEBUG=* npx tsc --noEmit').facts.ts_typecheck_verified, true);
+  assert.equal(check('time env LOG_DIR="$PWD/logs" npx tsc --noEmit').facts.ts_typecheck_verified, true);
   assert.equal(check('CI=1 NODE_DEBUG=* npm run -s typecheck').facts.ts_typecheck_verified, true);
   assert.equal(check('npm run check:child').facts.ts_typecheck_verified, false);
   assert.equal(check('npm run check:both').facts.ts_typecheck_verified, true);
@@ -2655,6 +2656,8 @@ test('Compiler evidence requires a stable snapshot, process status and project c
   const tsContext = { startDigest: computeTsInputDigest(cwd).digest, onTsState: ({ type }) => updates.push(type) };
   check(`timeout 60 ${command}`, { isError: true, exitCode: 127, tsContext });
   assert.ok(!updates.includes('typecheck_failed'));
+  check('timeout 600 env LOG_DIR="$PWD/logs" npx tsc --noEmit', { isError: true, exitCode: 1, tsContext });
+  assert.ok(updates.includes('typecheck_failed'));
   for (const failed of [
     'npx tsc --noEmit src/*.ts', 'npx tsc --noEmit -p "$PWD"',
     'npx tsc --noEmit "$PWD/src/validate.ts"', 'npx tsc -b "$PWD"',
