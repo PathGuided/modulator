@@ -1044,7 +1044,7 @@ export function createPiHookController({
     const finishEvidence = finishStackEvidence;
 
     function recordAccepted(attempt, reason) {
-      openReview = null;
+      if (role === 'build') openReview = null;
       const accepted = recordAndValidateEvent({
         schema_version: SCHEMA_VERSIONS.EVENT,
         session_id: sessionId, phase, role, turn, seq: nextSeq(),

@@ -2231,6 +2231,17 @@ test('Missing Git cannot resolve a review finding or invalidate the last observe
   assert.equal((await finish()).stopped, true);
 });
 
+// node --test --test-name-pattern='chat reply preserves' test/pi-adapter.test.mjs
+test('a chat reply preserves unanswered build findings when the builder resumes', async t => {
+  const { controller, ctx, finish } = await buildWithOpenFindings(t);
+  await controller.handleCommand('chat', ctx);
+  assert.equal((await controller.onFinishAttempt({ finish_kind: 'reply' }, ctx)).accepted, true);
+  await controller.handleCommand('build', ctx);
+  const resumed = await finish();
+  assert.equal(resumed.accepted, false);
+  assert.match(resumed.reason, /Say hello[^]*Handle null/);
+});
+
 test('An unanswered review finding is refused once, then stops the build without accepting it', async t => {
   const { controller, ctx, uiNotices, finish, reviewCount } = await buildWithOpenFindings(t);
   const refused = await finish([1, REVIEW_REQUEST]);
