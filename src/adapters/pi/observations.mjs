@@ -1077,8 +1077,9 @@ function classifyDirectCommandTokens(tokens, segCwd, repoRoot, rawText, depth = 
     timing.exempt ||= inner.timeLimited;
     return classifyDirectCommandTokens(inner.tokens, segCwd, repoRoot, rawText, depth, timing);
   }
-  let rest = tokens.slice(idx);
-  if (rest.length === 0) return { kind: 'other', raw: rawText };
+  const invocation = tokens.slice(idx);
+  if (!invocation.length) return { kind: 'other', raw: rawText };
+  let rest = invocation;
 
   const head = rest[0];
   const headBase = basename(head).toLowerCase();
@@ -1124,12 +1125,13 @@ function classifyDirectCommandTokens(tokens, segCwd, repoRoot, rawText, depth = 
   // Look at its arguments even when the outer command parsed successfully.
   if (timing) {
     const launcher = COMMAND_WRAPPERS.has(headBase);
-    for (let i = 1; i < rest.length && !timing.exempt; i += 1) {
-      const bin = basename(rest[i]);
-      if (/^g?timeout$/.test(bin) && rest[i + 1]) {
+    // Arguments after -- can be executable even when they are not runner options.
+    for (let i = 1; i < invocation.length && !timing.exempt; i += 1) {
+      const bin = basename(invocation[i]);
+      if (/^g?timeout$/.test(bin) && invocation[i + 1]) {
         // A positive duration is recognizable even behind a custom launcher.
-        const nested = unwrapCommand(rest.slice(i));
-        timing.exempt = nested.timeLimited || (launcher && nested.tokens[0] === rest[i]);
+        const nested = unwrapCommand(invocation.slice(i));
+        timing.exempt = nested.timeLimited || (launcher && nested.tokens[0] === invocation[i]);
       }
       if ((launcher || depth > 0) && (PACKAGE_RUNNERS.has(bin) || /^(?:ba|da|z|k)?sh$/.test(bin))) {
         timing.exempt = true;
@@ -1555,12 +1557,19 @@ const RE_BACKGROUND_JOB = /(?<![&<>|])&(?![&>])/;
 
 // Heredoc bodies, quoted text and comments can contain anything, so leave only shell syntax.
 function shellSyntax(command, keepSubstitutions = false) {
-  return command
-    .replace(/(<<-?[ \t]*(['"]?)(\w+)\2[^\n]*)\n[\s\S]*?\n[ \t]*\3(?=\n|$)/g, '$1')
+  const expands = part => keepSubstitutions && /(?<!\\)(?:\$\(|\x60)/.test(part);
+  const expansions = [];
+  const syntax = command
+    .replace(/(<<-?[ \t]*(['"]?)(\w+)\2[^\n]*)\n[\s\S]*?\n[ \t]*\3(?=\n|$)/g, (part, header, quote) => {
+      // Quotes inside an expanding heredoc do not protect shell substitutions.
+      if (!quote && expands(part)) expansions.push(part);
+      return header;
+    })
     .replace(/'[^']*'|"(?:\\[\s\S]|[^"\\])*"|\\[\s\S]|(?<=^|\s)#[^\n]*/g, part => {
-      if (keepSubstitutions && part.startsWith('"') && /(?<!\\)(?:\$\(|\x60)/.test(part)) return part;
+      if (part.startsWith('"') && expands(part)) return part;
       return 'x';
     });
+  return [syntax, ...expansions].join('\n');
 }
 
 // Read ordinary shell lists for timing only. Preserve arguments verbatim,

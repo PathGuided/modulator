@@ -383,7 +383,7 @@ test('commands without a limit get a time limit by kind of command', async (t) =
 
 // node --test --test-name-pattern='wrapped and redirected' test/test-runs.test.mjs
 test('wrapped and redirected commands retain explicit limits and package exemptions', (t) => {
-  const cwd = repo(t, { deploy: 'prisma migrate deploy', build: 'node build.mjs' });
+  const cwd = repo(t, { deploy: 'prisma migrate deploy', build: 'node build.mjs', 'with-env': 'env' });
   const inline = 'console.log(`npm test`); setInterval(() => {}, 1000)';
   for (const [command, check, other] of [
     ["node --input-type=module -e '" + inline + "'", true, false],
@@ -411,9 +411,15 @@ test('wrapped and redirected commands retain explicit limits and package exempti
     ['npm test -- --recursive', true, false],
     ['npm test -- -r ./setup.js', true, false],
     ['npm exec -- timeout 3600 make', false, false],
+    ['npm run with-env -- timeout 3600 make', false, false],
+    ['npm run with-env -- npm run deploy', false, false],
+    ['npm run with-env -- make', false, true],
     ["npm exec -c 'timeout 3600 make'", false, false],
     ["npx --call='npm run deploy'", false, false],
     ["npm exec -c 'npm run build'", false, true],
+    ["node <<EOF\nconsole.log('$(timeout 3600 make)')\nEOF", false, false],
+    ["node <<EOF\nconsole.log('$(npm run deploy)')\nEOF", false, false],
+    ["node <<'EOF'\nconsole.log('$(npm run deploy)')\nEOF", true, false],
     ['output="$(timeout 3600 make)"', false, false],
     ['output="$(npm run deploy)"', false, false],
     ['output="$(node server.mjs & wait)"', false, false],
