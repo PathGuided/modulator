@@ -88,6 +88,7 @@ const DIRECT_TEST_RUNNERS = new Set([
   'vitest', 'jest', 'mocha', 'ava', 'pytest', 'rspec', 'phpunit', 'rollback', 'migrate',
 ]);
 
+const RE_DYNAMIC_TARGET = /[$~*?{\[]/;
 // Stopping one part-way can leave a database half changed.
 const RE_MIGRATION = /\b(?:migrate|rollback|migrations?:\w+|run[-_]?migrations?|alembic|flyway|liquibase|dbmate|sqitch)\b/i;
 const NPX_TEST_RUNNERS = new Set(['vitest', 'jest', 'mocha', 'ava']);
@@ -998,8 +999,25 @@ function classifyDirectCommandTokens(tokens, segCwd, repoRoot, rawText, depth = 
 
   const head = rest[0];
   const headBase = basename(head).toLowerCase();
-  // A timeout left after unwrapping can have a duration supplied by the shell.
-  if (timing && /^(?:g?timeout|sudo|command)$/.test(headBase) &&
+  // Keep wrapper inspection separate from exit-code evidence. A timeout
+  // left after unwrapping can have a duration supplied by the shell.
+  if (timing && (/^g?timeout$/.test(headBase) || RE_MIGRATION.test(headBase))) timing.exempt = true;
+  if (timing && headBase === 'env') {
+    let i = 1;
+    while (i < rest.length) {
+      const opt = rest[i];
+      if (opt === '-u' || opt === '--unset') i += 2;
+      else if (/^(?:-i|--ignore-environment|--unset=.+|-u.+)$/.test(opt)) i += 1;
+      else if (opt === '--') { i += 1; break; }
+      else break;
+    }
+    if (i > 1 && rest[i] && !rest[i].startsWith('-')) {
+      const { tokens: inner, timeLimited } = unwrapCommand(rest.slice(i));
+      timing.exempt ||= timeLimited;
+      return classifyDirectCommandTokens(inner, segCwd, repoRoot, rawText, depth, timing);
+    }
+  }
+  if (timing && ['env', 'sudo', 'command'].includes(headBase) &&
       rest.some(arg => /^(?:g?timeout|npm|pnpm|yarn|bun|(?:ba|da|z|k)?sh)$/.test(basename(arg)))) {
     timing.exempt = true;
   }
@@ -1011,6 +1029,15 @@ function classifyDirectCommandTokens(tokens, segCwd, repoRoot, rawText, depth = 
     }
   }
   if (['npm', 'pnpm', 'yarn', 'npx', 'bun', 'bunx'].includes(headBase)) {
+    if (timing) {
+      timing.packageCommand = true;
+      // These selectors can run a different package's scripts or several at once.
+      if (rest.some(arg => /^(?:--recursive|-r|--dir|--workspace-root|-W|-F)(?:=|$)/.test(arg)) ||
+          (headBase === 'yarn' && rest.some(arg => /^workspaces?$/.test(arg))) ||
+          (headBase === 'pnpm' && rest.some(arg => arg === 'recursive' || arg === 'r'))) {
+        timing.exempt = true;
+      }
+    }
     // Optional scripts can still execute. Inspect their bodies for timers and
     // migrations without changing what their exit status proves.
     if (timing && rest.some(arg => arg === '--if-present' || arg === '--silent' || arg === '-s')) {
@@ -1032,6 +1059,7 @@ function classifyDirectCommandTokens(tokens, segCwd, repoRoot, rawText, depth = 
   }
 
   if (head === 'cd') {
+    if (timing && rest[1] && RE_DYNAMIC_TARGET.test(rest[1])) return { kind: 'escaped', raw: rawText };
     if (rest.length !== 2 || /^[-~$]/.test(rest[1])) return { kind: 'escaped', raw: rawText };
     return { kind: 'cd', targetDir: rest[1] ?? null, raw: rawText };
   }
@@ -1092,6 +1120,7 @@ function classifyDirectCommandTokens(tokens, segCwd, repoRoot, rawText, depth = 
       } else {
         subIdx += 1;
       }
+      if (timing && dirArg && RE_DYNAMIC_TARGET.test(dirArg)) timing.exempt = true;
       if (dirArg && repoRoot && effectiveSegCwd) {
         const nextDir = resolveInsideCheckout(repoRoot, resolve(effectiveSegCwd, dirArg));
         if (!nextDir.ok) return { kind: 'escaped', raw: rawText };
@@ -1130,8 +1159,9 @@ function classifyDirectCommandTokens(tokens, segCwd, repoRoot, rawText, depth = 
     if (!scriptName && !hooks) return { kind: 'other', raw: rawText };
     if (hooks) extraArgs = rest.slice(subIdx + 1);
     if (extraArgs.some(arg => /^(?:--prefix|--cwd|-C)(?:=|$)/.test(arg))) return { kind: 'escaped', raw: rawText };
-    // A flag in the script position makes the actual target ambiguous.
-    if (timing && (scriptName?.startsWith('-') || (hooks && (!repoRoot || !effectiveSegCwd)))) timing.exempt = true;
+    // A flag or shell expansion in the script position makes the target ambiguous.
+    if (timing && scriptName && (scriptName.startsWith('-') || RE_DYNAMIC_TARGET.test(scriptName))) timing.exempt = true;
+    if (hooks && (!repoRoot || !effectiveSegCwd)) timing.exempt = true;
     const cleanExtra = extraArgs.filter((a) => a !== '--');
     const extraHasNonCheckFlag = cleanExtra.some((a) => RE_TS_NON_CHECK_FLAG.test(a));
 
@@ -1308,7 +1338,7 @@ export function analyzeVerificationCommand(command, options = {}) {
     }
   }
 
-  if (timing && escapedCheckout) timing.exempt = true;
+  if (timing?.packageCommand && escapedCheckout) timing.exempt = true;
   if (tsTypecheckSegments.length === 0 && testRunSegments.length === 0) {
     return null;
   }
@@ -1360,7 +1390,7 @@ export function isVerificationCommand(command, cwd = null) {
   return Boolean(analyzeVerificationCommand(command, { cwd }));
 }
 
-const RE_COMMAND_START = String.raw`(?:^|[\n;&|(])[ \t]*(?:(?:\w+=\S*|time|env|sudo|npx|bunx|(?:uv|poetry)[ \t]+run|(?:pnpm|bundle)[ \t]+exec)[ \t]+)*(?:[^\s;&|()]*\/)?`;
+const RE_COMMAND_START = String.raw`(?:^|[\n;&|(])[ \t]*(?:(?:\w+=\S*|time|env|exec|sudo|npx|bunx|(?:-u|--unset)[ \t]+\w+|--unset=\w+|-i|(?:uv|poetry)[ \t]+run|(?:pnpm|bundle)[ \t]+exec)[ \t]+)*(?:[^\s;&|()]*\/)?`;
 const RE_OWN_LIMIT = new RegExp(String.raw`${RE_COMMAND_START}g?timeout[ \t]`);
 // Code passed as an argument (`node -e`), or read from a heredoc or a pipe.
 const RE_INLINE_SCRIPT = new RegExp(
@@ -1385,7 +1415,7 @@ function shellSyntax(command) {
  *   server that was meant to keep running, even after the shell itself has exited.
  */
 function missingTimeLimit(command, cwd) {
-  const timing = { exempt: false, unparsed: false };
+  const timing = { exempt: false, unparsed: false, packageCommand: false };
   const analysis = analyzeVerificationCommand(command, { cwd, timing });
   if (timing.exempt) return null;
   const shell = shellSyntax(command);
@@ -1400,7 +1430,7 @@ function missingTimeLimit(command, cwd) {
       analyzeVerificationCommand(simplified, { cwd, timing });
       if (timing.exempt) return null;
     }
-    if (timing.unparsed && RE_OWN_LIMIT.test(shell)) return null;
+    if (timing.unparsed && (RE_OWN_LIMIT.test(shell) || /\b(?:env|exec)\s+[^;&|\n]*\bg?timeout\s/.test(shell))) return null;
     if (timing.unparsed && /\b(?:npm|pnpm|yarn|bun(?!\s+(?:-|<))|(?:ba|da|z|k)?sh)\s/.test(shell)) return null;
   }
   return analysis?.isTestRun || RE_INLINE_SCRIPT.test(shell) || RE_PIPED_SCRIPT.test(shell) ? 'check' : 'other';

@@ -23,6 +23,7 @@ import {
   validateEvent,
   validateRecord,
 } from '../src/contracts/index.mjs';
+import { createDefaultRegistry } from '../src/detectors/index.mjs';
 
 import {
   assertPackNoPrivilegeExpansion,
@@ -612,6 +613,32 @@ describe('Layer resolution, collision rejection, safety ceilings, model matching
     assert.equal(effective.retries.max_tool_refusals_per_session, 0);
     assert.equal(effective.parent_task_limits.max_spend_usd, 0.5);
     assert.equal(resolvePacks([], { repoBudgets: { start: { max_bytes: -1 } } }).ok, false);
+  });
+
+  // node --test --test-name-pattern='timeout exemption' test/packs.test.mjs
+  it('applies the host timeout exemption to shorthand team rules only for the timeout transform', () => {
+    const id = 'limit-command-time';
+    const registry = createDefaultRegistry();
+    const resolveOverride = change => {
+      const team = withDigest(makePack({
+        layer: 'team',
+        rules: [{
+          id, pack: 'team',
+          when: { event: 'tool_call', role: 'build', tool: ['bash'], detector: 'command_unlimited' },
+          do: { change },
+        }],
+      }));
+      return resolvePacks([team], {
+        registry, capabilities: limitedCaps, approvedTeamDigests: [team.digest],
+        builtInRules: { [id]: 'host timeout' },
+      });
+    };
+    const timeout = resolveOverride('limit_command_time');
+    assert.equal(timeout.ok, true);
+    assert.deepEqual(timeout.builtInRules, [id]);
+    const other = resolveOverride('widen_small_read');
+    assert.equal(other.ok, false);
+    assert.ok(other.issues.some(issue => issue.code === CONTRACT_ERROR_CODES.UNSUPPORTED_CAPABILITY));
   });
 
   // node --test --test-name-pattern='timeout exemption' test/packs.test.mjs
