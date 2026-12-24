@@ -154,7 +154,11 @@ function evaluateRuleTrigger(resolvedRule, event, session, registry, obligations
   if (w.detector) {
     const det = registry.getDetector(w.detector);
     if (!det || typeof det.run !== 'function') return { matched: false };
-    const stateView = createDetectorStateView(session, event, { obligationsMap });
+    const previous = obligationsMap.get(rule.id);
+    const stateView = createDetectorStateView(session, event, {
+      obligationsMap,
+      previousOrigin: previous && !previous.cleared ? Object.freeze({ ...previous.origin }) : null,
+    });
     const out = det.run(event, stateView, w.params);
     if (event.type === 'tool_result' && rule.expect && det.events?.includes('finish')) {
       const deferred = obligationsMap === session.observerObligations
@@ -168,7 +172,7 @@ function evaluateRuleTrigger(resolvedRule, event, session, registry, obligations
     if (out && typeof out === 'object') {
       const matched = out.matched === true;
       const detectorFacts = out.facts && typeof out.facts === 'object' && !Array.isArray(out.facts) ? out.facts : null;
-      return { matched, unknown: out.unknown === true, detectorFacts };
+      return { matched, unknown: out.unknown === true, detectorFacts, detectorOrigin: out.origin };
     }
     return { matched: false };
   }
@@ -631,6 +635,7 @@ export function createEngine({
           supersededRevisionsMap: session.observerSupersededRevisions,
           resolvedRule,
           event,
+          detectorOrigin: trig.detectorOrigin,
           recordId,
           recordStore: records,
           saveRecord: saveObserverRec,
@@ -808,6 +813,7 @@ export function createEngine({
             transform: info.transform,
             transform_params: info.transform_params,
             obligation: null,
+            detectorOrigin: trig.detectorOrigin,
           });
         }
       }
@@ -923,6 +929,7 @@ export function createEngine({
             supersededRevisionsMap: session.supersededRevisions,
             resolvedRule,
             event,
+            detectorOrigin: cand.detectorOrigin,
             recordId,
             recordStore: records,
             saveRecord: saveActiveRec,

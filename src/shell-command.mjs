@@ -750,6 +750,16 @@ export function filtersKeepEnd(filters) {
   });
 }
 
+/** True when every filter passes through all of the output, which has `lineCount` lines at the end. */
+export function filtersKeepAll(filters, lineCount) {
+  return filters.every((filter) => {
+    const [name, ...args] = filter ?? [];
+    if (name !== 'tail') return ['tee', 'cat'].includes(name);
+    const count = args.length ? /^-(?:n|-lines=?)?(\d+)$/.exec(args.join(''))?.[1] : 10;
+    return lineCount < Number(count ?? 0);
+  });
+}
+
 /**
  * Key that is equal for commands running the same check, whatever wrappers,
  * redirections, output filters or `echo` markers surround it.
@@ -815,6 +825,20 @@ export function readTestSummary(lines) {
   return trimmed.some((line) => RE_PASSED_SUMMARY.test(line)) ? true : null;
 }
 
+// Printed by node:test, TAP, Jest and Vitest when every test is skipped or removed.
+const RE_NOTHING_PASSED = /^(?:[#ℹ] pass\s+0$|Tests:?\s+(?!.*\bpassed\b)\d)/;
+// Vitest prints one line for a file that passes: `✓ a.test.js (2 tests) 5ms`.
+const RE_FILE_TOTAL = /^✓ (?!.* > ).*\.\w+ \(\d+(?: tests?\b[^)]*)?\)/;
+
+/**
+ * True when a passing run's output shows which tests passed, so a test it does not name did not
+ * pass. Jest and Vitest often name only the files, and may add just the slow tests.
+ */
+export function listsPassedCases(lines, passedCases) {
+  if (passedCases.some((line) => RE_FILE_TOTAL.test(line))) return false;
+  return passedCases.some(testCaseName) || lines.some((line) => RE_NOTHING_PASSED.test(line.trim()));
+}
+
 const DURATION = '\\d+(?:\\.\\d+)?\\s?(?:ms|s|m|h|[µu]s|ns)';
 const RE_CASE_MARK = /^(?:[✔✓✖✗✕×]\s*|(?:not )?ok\b\s*\d*\s*(?:[-+](?:\s+|$))?|(?:PASS|FAIL)\b:?\s*)/i;
 const RE_TAP_TIME = new RegExp([
@@ -829,8 +853,9 @@ const RE_CASE_TIME = new RegExp([
 /**
  * Name of the test in one line of `passed_cases` or `failed_cases`, without the result mark,
  * TAP number and duration that change between runs. Returns null when the line does not name
- * a single test: a skipped or todo test, a TAP group header, a file (`FAIL a.test.js`), or a
- * TAP line with only a number. A file fails when a new test in it fails.
+ * a single test: a skipped or todo test, a TAP group header, a file (`FAIL a.test.js` or
+ * `✓ a.test.js (2 tests)`), or a TAP line with only a number. A file fails when a new test in
+ * it fails.
  */
 export function testCaseName(line) {
   const text = line.trim();
@@ -840,5 +865,6 @@ export function testCaseName(line) {
   if (/^[✔✖] .*\([\d.]+ms\) # /.test(text) && !/\([\d.]+ms\)$| # EXPECTED FAILURE$/.test(text)) return null;
   // Only Vitest names a test after FAIL: `FAIL  a.test.js > group > test`.
   if (/^(?:PASS|FAIL)\b/i.test(text) && !text.includes(' > ')) return null;
+  if (RE_FILE_TOTAL.test(text)) return null;
   return text.replace(tap ? RE_TAP_TIME : RE_CASE_TIME, '').replace(RE_CASE_MARK, '').trim() || null;
 }

@@ -559,6 +559,7 @@ export function captureObservationsForEvent({
         cancelled,
         timedOut,
         outputText,
+        outputTruncated: diffTruncated,
         revisionSha256: revSha,
         cwd,
       });
@@ -572,6 +573,7 @@ export function captureObservationsForEvent({
     captureStackObservations({
       cwd, eventType, finishStatus, tool, command: (stackCheck || isEsmError) ? command : null,
       isError, exitCode, cancelled, timedOut, outputExcerpt, outputText,
+      outputTruncated: diffTruncated,
       tsContext, elixirContext, elixirStartDigest, powerShellMix, gitTimeoutMs, gitObs, cmdAnalysis: tsContext ? cmdAnalysis : null, isPendingEsmRerun,
       captureTestRun: stackCheck,
       facts, missing, testRuns,
