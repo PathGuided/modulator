@@ -154,10 +154,12 @@ function evaluateRuleTrigger(resolvedRule, event, session, registry, obligations
   if (w.detector) {
     const det = registry.getDetector(w.detector);
     if (!det || typeof det.run !== 'function') return { matched: false };
-    const previous = obligationsMap.get(rule.id);
+    const openOrigins = [...obligationsMap.values()]
+      .filter((obl) => obl.ruleId === rule.id && !obl.cleared)
+      .map((obl) => Object.freeze({ ...obl.origin }));
     const stateView = createDetectorStateView(session, event, {
       obligationsMap,
-      previousOrigin: previous && !previous.cleared ? Object.freeze({ ...previous.origin }) : null,
+      openOrigins: Object.freeze(openOrigins),
     });
     const out = det.run(event, stateView, w.params);
     if (event.type === 'tool_result' && rule.expect && det.events?.includes('finish')) {
@@ -636,6 +638,7 @@ export function createEngine({
           resolvedRule,
           event,
           detectorOrigin: trig.detectorOrigin,
+          detectorFacts: trig.detectorFacts,
           recordId,
           recordStore: records,
           saveRecord: saveObserverRec,
@@ -670,7 +673,7 @@ export function createEngine({
     // Proposed escalations never block the active session.
     for (const obl of pending) {
       const { resolvedRule } = obl;
-      const rendered = renderTemplateForEvent(resolvedRule.rule.if_ignored.refuse, event, null);
+      const rendered = renderTemplateForEvent(resolvedRule.rule.if_ignored.refuse, event, obl.facts);
       const recordId = boundedId('obs', event.session_id, ++observerRecordCounter);
       linkRecordToObligation(obl, recordId);
 
@@ -814,6 +817,7 @@ export function createEngine({
             transform_params: info.transform_params,
             obligation: null,
             detectorOrigin: trig.detectorOrigin,
+            detectorFacts: trig.detectorFacts,
           });
         }
       }
@@ -858,7 +862,7 @@ export function createEngine({
         const unresolvedRuleIds = new Set(unresolvedObligations.map((o) => o.ruleId));
 
         const obligationRefuseCandidates = unresolvedObligations.map((obl) => {
-          const rendered = renderTemplateForEvent(obl.resolvedRule.rule.if_ignored.refuse, event, null);
+          const rendered = renderTemplateForEvent(obl.resolvedRule.rule.if_ignored.refuse, event, obl.facts);
           return {
             resolvedRule: obl.resolvedRule,
             action_type: 'refuse',
@@ -930,6 +934,7 @@ export function createEngine({
             resolvedRule,
             event,
             detectorOrigin: cand.detectorOrigin,
+            detectorFacts: cand.detectorFacts,
             recordId,
             recordStore: records,
             saveRecord: saveActiveRec,
