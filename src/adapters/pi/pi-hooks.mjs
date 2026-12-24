@@ -381,6 +381,7 @@ export function createPiHookController({
   getActiveTools = null, // Names of the tools the model can call now. Omit when unknown.
   onEvent = null,
   onDelivery = null,
+  onFinishResult = null,
   rejectionHelp = 'Call modulator_complete_build with rejected_findings. For a requirement conflict, use { "finding": <number>, "requirement": "<exact words from the spec or the user>" }. For a factual error, use { "finding": <number>, "evidence": "<path>:<line>: <exact source text, 8+ characters>" }. The user must verify your interpretation.',
   onReviewSkipped = (message) => process.stderr.write(`modulator: ${message}\n`),
 } = {}) {
@@ -1108,6 +1109,7 @@ export function createPiHookController({
       role,
       tool: toolName,
       path: pathVal ?? null,
+      writtenContent: inputObj.content,
       command: checked.command,
       commandUnreadable: Boolean(commandVal) && !checked.command,
       isError,
@@ -1208,6 +1210,12 @@ export function createPiHookController({
   }
 
   async function onFinishAttempt(event = {}, ctx = {}) {
+    const result = await finishWithReviewScope(event, ctx);
+    onFinishResult?.(result);
+    return result;
+  }
+
+  async function finishWithReviewScope(event, ctx) {
     reviewScope = null;
     const result = await attemptFinish(event, ctx);
     const scope = reviewScope;
