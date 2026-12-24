@@ -171,7 +171,8 @@ async function runInProcessPi({
       if (v === undefined) delete process.env[k];
       else process.env[k] = v;
     }
-    rmSync(outer, { recursive: true, force: true });
+    // On Windows, Pi does not wait for a stopped command to exit, and it still holds its folder.
+    rmSync(outer, { recursive: true, force: true, maxRetries: 8, retryDelay: 200 });
     rmSync(agentDir, { recursive: true, force: true });
   }
 }
