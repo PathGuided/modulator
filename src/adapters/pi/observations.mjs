@@ -1392,6 +1392,10 @@ function classifyDirectCommandTokens(tokens, segCwd, repoRoot, rawText, depth = 
     if (hooks && (!repoRoot || !effectiveSegCwd)) timing.exempt = true;
     const cleanExtra = headBase === 'npm' ? npmScriptArgs(extraArgs) : extraArgs.filter(a => a !== '--');
 
+    if (cleanExtra === null && extraArgs.some(arg => /^-[^=]+=/.test(arg))) {
+      if (timing) timing.exempt = true;
+      return { kind: 'other', raw: rawText };
+    }
     // An unresolved script chain may still run a migration or set a longer limit.
     if (timing && depth >= MAX_SCRIPT_RESOLVE_DEPTH) timing.exempt = true;
 

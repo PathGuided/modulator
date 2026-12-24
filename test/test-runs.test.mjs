@@ -730,6 +730,8 @@ test('Windows package options cannot give compiler credit for an unexecuted root
   const cwd = repo(t, { typecheck: 'tsc -b', test: 'tsc --noEmit', deploy: 'echo skipped' });
   for (const command of [
     'npm --script-shell /bin/echo run typecheck', 'npm.cmd run typecheck --script-shell=/bin/echo',
+    'npm.cmd --script-shel=/bin/echo test', 'npx.cmd --script-shel=/bin/echo tsc',
+    'npm.cmd run typecheck --prefi=app',
     'npx.cmd --shell /bin/echo tsc', 'env.exe NPM_CONFIG_SCRIPT_SHELL=/bin/echo npx.cmd tsc',
     'npm.cmd --cache test run deploy', 'npm.cmd --unknown test run deploy',
     'npx.cmd --logs-dir logs/tsc.cmd node -e "process.exit(0)"', 'npx.cmd --unknown tsc eslint .',
@@ -810,6 +812,11 @@ test('Windows file names of known tools read like the plain names', (t) => {
     ['npm.cmd run typecheck --no-color', 'types', 600],
     ['npm.cmd --no-progress test', 'test', 600],
     ['npm -f test', 'test', 600],
+    ['npm --local test', 'test', 600],
+    ['npm.cmd --no-global run typecheck', 'types', 600],
+    ['npm.cmd --prefi=app run deploy', null, null],
+    ['npm.cmd --cache=.cache run typecheck', 'types', 600],
+    ['npx.cmd --package=typescript tsc.cmd', 'types', 600],
     ['npm.cmd -l -p --no-save run typecheck', 'types', 600],
     ['npx -f tsc --noEmit', 'types', 600],
     ['npx.cmd -f -p typescript tsc.cmd --noEmit', 'types', 600],

@@ -328,6 +328,17 @@ const NPM_SWITCH_ALIASES = new Map([
 // A zero width means the option could consume a command or project name.
 // In that case there is no reliable evidence about what npm actually ran.
 export function npmOptionWidth(option, next) {
+  // npm expands unique prefixes, so an unknown assignment can redirect a
+  // script to a different shell or package. Only trust known option names.
+  const equals = option.indexOf('=');
+  if (equals > 0) {
+    const name = option.slice(0, equals);
+    return npmOptionWidth(name, option.slice(equals + 1)) ? 1 : 0;
+  }
+  if (option === '--local' || option === '--no-global') {
+    if (next === 'false') return 0;
+    return next === 'true' ? 2 : 1;
+  }
   if (/^--(?:cache|userconfig|globalconfig|registry|loglevel|logs-dir|script-shell|shell)$/.test(option)) return 2;
   // npm consumes an explicit boolean. npx stops at the first positional
   // argument, so its caller deliberately supplies only the option.
@@ -338,7 +349,7 @@ export function npmOptionWidth(option, next) {
     return next === 'true' || next === 'false' ? 2 : 1;
   }
   if (/^(?:--silent|-s|--verbose|-d{1,3}|--no-install|--quiet|-q)$/.test(option)) return 1;
-  return option.includes('=') ? 1 : 0;
+  return 0;
 }
 
 // Only the executable after a launcher is another tool. Keep package script names,
@@ -353,7 +364,7 @@ export function npxCommandIndex(words) {
       index += 1;
       continue;
     }
-    if (!npx) continue;
+    if (!npx || /^(?:-p|--package)=/.test(option)) continue;
     // A shell body or a different package directory needs separate analysis.
     if (/^(?:-c|--call|--prefix|-C)(?:=|$)/.test(option)) return words.length;
     const width = npmOptionWidth(option);
