@@ -497,12 +497,14 @@ export function createPiHookController({
     }
   }
 
-  /**
-   * Explain why a finish was accepted without the review its rules called for.
-   * Returns null when no review was due or the user turned reviews off.
-   */
-  function describeSkippedReview(decision, skipped) {
-    if (role !== 'build' || !adapter.getAllowReviewCalls()) return null;
+  function isSuppressedReview(rec) {
+    return rec.mode === 'active' && rec.opportunity.action_type === 'review' && rec.decision.status === 'suppressed';
+  }
+
+  /** Explain why a build finished without a due review when automatic reviews were enabled. */
+  function describeSkippedReview(decision) {
+    if (role !== 'build') return null;
+    const skipped = decision.records?.find(isSuppressedReview);
     if (!skipped) {
       return decision.review_undetermined ? 'Git could not provide a complete diff of the changes' : null;
     }
@@ -1250,16 +1252,15 @@ export function createPiHookController({
       pendingTurnTailMessages.push(...deliveryCtx.turnTailMessages);
     }
 
-    // A disabled review is suppressed before delivery. Preserve the opt-out result only when a review was due.
-    const skipped = decision.records?.find(rec =>
-      rec.mode === 'active' && rec.opportunity.action_type === 'review' && rec.decision.status === 'suppressed');
-    const optedOut = role === 'build' && observations.facts?.reviews_disabled === true &&
-      skipped?.decision.suppression_reason === 'rule_disabled';
+    // One rule may have hit its own limit while another was still eligible.
+    const reviewsDisabled = observations.facts?.reviews_disabled === true;
+    const optedOut = role === 'build' && reviewsDisabled && decision.records?.some(rec =>
+      isSuppressedReview(rec) && rec.decision.suppression_reason === 'rule_disabled');
     // The quoted requirements stay out of the event log, like the spec itself.
     recordAccepted(observations, answer?.rejectedFindings.length
       ? `Builder rejected review findings: ${answer.rejectedFindings.map(r => r.number).join(', ')}`
       : optedOut ? REVIEW_OPT_OUT_REASON : undefined);
-    const reviewSkipReason = describeSkippedReview(decision, skipped);
+    const reviewSkipReason = reviewsDisabled ? null : describeSkippedReview(decision);
     if (reviewSkipReason) tellReviewSkipped(reviewSkipReason, ctx);
     return {
       accepted: true,

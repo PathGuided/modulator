@@ -1997,6 +1997,11 @@ test('Reviews turned off leave the session limits for reviews that run', async (
   assert.equal(reviews, 1, 'the skipped finishes did not use the review');
 
   assert.match((await finish(4)).reviewSkipReason, /limit on automatic reviews/);
+  await rt.runCommand('modulator', 'review-off');
+  const exhausted = await finish(5);
+  assert.equal(exhausted.reviewSkipped, undefined, 'the session already used its review');
+  const review = exhausted.decision.records.find(rec => rec.opportunity.action_type === 'review');
+  assert.equal(review.decision.suppression_reason, 'retry_limit_exhausted');
   assert.equal(reviews, 1, 'a review that ran still uses the limit');
   assert.equal(engine.getRecords().at(-1).cost.total.review_sessions, 1);
 });

@@ -496,12 +496,6 @@ export function resolveFinishCandidates({
       continue;
     }
 
-    // The user turned reviews off, so none will run. Do not count one against the limits or the cost.
-    if (event.observations?.facts?.reviews_disabled === true) {
-      results.push({ candidate: cand, status: 'suppressed', suppression_reason: 'rule_disabled' });
-      continue;
-    }
-
     if (session.retryCounts.reviewPasses >= budgets.retries.max_review_passes_per_session) {
       results.push({
         candidate: cand,
@@ -514,6 +508,12 @@ export function resolveFinishCandidates({
     const limitSuppression = checkRuleLimits(cand, session, event.turn, 0, false);
     if (limitSuppression) {
       results.push({ candidate: cand, status: 'suppressed', suppression_reason: limitSuppression });
+      continue;
+    }
+
+    // Only an eligible review can be skipped by the user. Leave its limits and cost untouched.
+    if (event.observations?.facts?.reviews_disabled === true) {
+      results.push({ candidate: cand, status: 'suppressed', suppression_reason: 'rule_disabled' });
       continue;
     }
 
