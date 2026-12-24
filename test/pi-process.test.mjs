@@ -69,8 +69,14 @@ if (process.argv[2] === 'shell') {
   const shell = name => spawn(process.execPath, [process.argv[1], 'shell', name], { detached: true, stdio: 'ignore' });
   const nested = ${exits} ? null : shell('nested');
   await once(shell('background'), 'exit');
-  while (nested && !existsSync('nested')) await delay(10);
-  writeFileSync('ready', '');
+  if (nested) {
+    while (!existsSync('nested')) {
+      if (nested.exitCode !== null || nested.signalCode !== null) process.exit(1);
+      await delay(10);
+    }
+  }
+  writeFileSync('ready.tmp', JSON.stringify([process.env.PI_LAUNCH_ID, process.env.PI_LAUNCH_GUARD]));
+  renameSync('ready.tmp', 'ready');
   if (nested) setTimeout(() => {}, 30000);
 }
 `);
@@ -87,19 +93,31 @@ async function startFakePi(t, exits) {
     }
     rmSync(dir, { recursive: true, force: true });
   });
-  while (!existsSync(join(dir, 'ready'))) await delay(10);
+  const ready = join(dir, 'ready');
+  const deadline = performance.now() + 5000;
+  while (!existsSync(ready)) {
+    if (child.exitCode !== null || child.signalCode !== null) assert.fail('fake Pi exited before it was ready');
+    if (performance.now() >= deadline) assert.fail('fake Pi did not start within five seconds');
+    await delay(10);
+  }
   if (!exits) [pids.shell, pids.nested] = JSON.parse(readFileSync(join(dir, 'nested'), 'utf8'));
   pids.background = JSON.parse(readFileSync(join(dir, 'background'), 'utf8'))[1];
-  return { child, pids };
+  const [id, guard] = JSON.parse(readFileSync(ready, 'utf8'));
+  return { child, pids, marker: 'PI_LAUNCH_ID=' + id, guard };
 }
 
 // node --test --test-name-pattern='stopPi' test/pi-process.test.mjs
 const posixOnly = { skip: process.platform === 'win32' && 'Windows uses taskkill /T', timeout: 20_000 };
 
 test('stopPi stops commands in other process groups and leaves unrelated processes running', posixOnly, async t => {
-  const unrelated = spawn(process.execPath, ['-e', 'setTimeout(() => {}, 30000)'], { detached: true, stdio: 'ignore' });
+  const { child, pids, marker, guard } = await startFakePi(t, false);
+  // A diagnostic command can mention the ID without belonging to the launch.
+  const args = ['-e', 'setTimeout(() => {}, 30000)', marker];
+  if (guard) args.push('PI_LAUNCH_GUARD=' + guard);
+  const unrelated = spawn(process.execPath, args, {
+    detached: true, stdio: 'ignore', env: { ...process.env, QUERY: 'search for ' + marker },
+  });
   t.after(() => unrelated.kill('SIGKILL'));
-  const { child, pids } = await startFakePi(t, false);
   const other = await startFakePi(t, false);
   for (const pid of Object.values(pids)) assert.ok(isAlive(pid));
 

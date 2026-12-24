@@ -41,8 +41,15 @@ const launchMarkers = new WeakMap();
 export function spawnPi(bin, args, options, platform = process.platform) {
   if (platform !== 'win32') {
     const id = randomUUID();
-    const child = spawn(bin, args, { ...options, env: { ...(options.env ?? process.env), PI_LAUNCH_ID: id } });
-    launchMarkers.set(child, 'PI_LAUNCH_ID=' + id);
+    const env = { ...(options.env ?? process.env), PI_LAUNCH_ID: id };
+    // ps renders spaces inside environment values and between variables alike.
+    // Require independent corroboration if a diagnostic value quotes the ID.
+    if (platform !== 'linux') env.PI_LAUNCH_GUARD = randomUUID();
+    const child = spawn(bin, args, { ...options, env });
+    launchMarkers.set(child, {
+      marker: 'PI_LAUNCH_ID=' + id,
+      guard: env.PI_LAUNCH_GUARD && 'PI_LAUNCH_GUARD=' + env.PI_LAUNCH_GUARD,
+    });
     return child;
   }
   const env = options.env ?? process.env;
@@ -69,7 +76,7 @@ export function spawnPi(bin, args, options, platform = process.platform) {
 
 // Returns [] when the process table is unavailable, for example inside a macOS
 // sandbox, which refuses to run ps.
-function listProcesses(marker) {
+function listProcesses({ marker, guard } = {}) {
   if (process.platform === 'linux') {
     // Minimal containers have no ps.
     let names;
@@ -80,21 +87,37 @@ function listProcesses(marker) {
         const [ppid, pgid] = stat.slice(stat.lastIndexOf(')') + 4).split(' ').map(Number);
         let env = '';
         try { env = readFileSync(`/proc/${name}/environ`, 'latin1'); } catch { /* Another user's process. */ }
-        return [{ pid: Number(name), ppid, pgid, marked: Boolean(marker) && env.includes(marker) }];
+        return [{ pid: Number(name), ppid, pgid, marked: Boolean(marker) && env.split('\0').includes(marker) }];
       } catch {
         return []; // Exited during the scan.
       }
     });
   }
-  // -E appends the environment. ps escapes newlines, so each process is one line.
-  const ps = spawnSync('ps', ['-A', '-E', '-ww', '-o', 'pid=,ppid=,pgid=,command='], {
-    encoding: 'utf8', timeout: 5000, maxBuffer: 64 * 1024 * 1024,
-  });
+  // Compare the same process with and without -E. Only the appended
+  // environment can identify an orphan. Ignore missing or changed commands.
+  const options = { encoding: 'utf8', timeout: 5000, maxBuffer: 64 * 1024 * 1024 };
+  const format = ['-ww', '-o', 'pid=,ppid=,pgid=,command='];
+  const ps = spawnSync('ps', ['-A', '-E', ...format], options);
   if (ps.status !== 0) return [];
-  return ps.stdout.split('\n').filter(Boolean).map(line => {
+  const candidates = new Map();
+  const rows = ps.stdout.split('\n').filter(Boolean).map(line => {
     const [pid, ppid, pgid] = line.trim().split(/\s+/, 3).map(Number);
-    return { pid, ppid, pgid, marked: Boolean(marker) && line.includes(marker) };
+    const row = { pid, ppid, pgid, marked: false };
+    if (marker && line.includes(marker) && line.includes(guard)) candidates.set(pid, { row, line: line.trim() });
+    return row;
   });
+  if (candidates.size) {
+    const commands = spawnSync('ps', ['-p', [...candidates.keys()].join(','), ...format], options);
+    if (commands.status !== 0) return rows;
+    for (const command of commands.stdout.trim().split('\n')) {
+      const candidate = candidates.get(parseInt(command, 10));
+      const prefix = command.trim() + ' ';
+      if (!candidate?.line.startsWith(prefix)) continue;
+      const env = candidate.line.slice(prefix.length).split(' ');
+      candidate.row.marked = env.includes(marker) && env.includes(guard);
+    }
+  }
+  return rows;
 }
 
 // Signal targets for everything this launch started: a negative process group,
