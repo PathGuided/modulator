@@ -938,6 +938,46 @@ describe('DeepSeek Harness (dsh) v2 Adapter & Cordis Plugin (offline)', () => {
     assert.equal((await cordis.turnStopping(agent)).length, 1);
   });
 
+  // node --test --test-name-pattern='dsh credits a diff' test/dsh-adapter.test.mjs
+  it('dsh credits a diff read with a new file present, including output cut at the capture limit', async (t) => {
+    const ws = makeTempWorkspace();
+    t.after(ws.cleanup);
+    const cwd = ws.repoDir;
+    const cordis = createCordisMock({ cwd });
+    const handle = attachDshModulator(cordis.ctx, {
+      cwd, stateDir: ws.stateDir, role: 'build', mode: 'active', env: {}, disabledRules: DSH_COMPATIBLE_DISABLED_RULES,
+    });
+    t.after(() => handle.dispose());
+    const agent = cordis.makeAgent('diff-read');
+    await cordis.preStep(agent);
+    let call = 0;
+    const bash = (command, text) => cordis.invokeTool({
+      agent, callId: `diff-${++call}`, name: 'bash', args: { command },
+      execute: async () => ({ content: [{ type: 'text', text }], isError: false, value: { kind: 'exited', exitCode: 0 } }),
+    });
+    const open = () => handle.engine.getOpenObligations(agent.session.id).some(o => o.rule_id === 'inspect-diff');
+    writeFileSync(join(cwd, 'src/app.ts'), 'export const hi = 1;\n');
+    writeFileSync(join(cwd, 'new.test.ts'), '// case\n'.repeat(45));
+    await bash('npm test', 'ok 1 - passes');
+    assert.equal(open(), true);
+    await bash('git diff', 'x'.repeat(100));
+    assert.equal(open(), true);
+    await bash('git diff', execFileSync('git', ['diff'], { cwd, encoding: 'utf8' }));
+    assert.equal(open(), false);
+
+    const other = cordis.makeAgent('diff-cut');
+    await cordis.preStep(other);
+    await cordis.invokeTool({
+      agent: other, callId: 'cut', name: 'bash', args: { command: 'git diff' },
+      execute: async () => ({ content: [{ type: 'text', text: 'x'.repeat(65536) }], isError: false, value: { exitCode: 0 } }),
+    });
+    await cordis.invokeTool({
+      agent: other, callId: 'cut-test', name: 'bash', args: { command: 'npm test' },
+      execute: async () => ({ content: [{ type: 'text', text: 'ok 1' }], isError: false, value: { exitCode: 0 } }),
+    });
+    assert.equal(handle.engine.getOpenObligations(other.session.id).some(o => o.rule_id === 'inspect-diff'), false);
+  });
+
   it('dsh preserves stack finish evidence on accepted finish so silent unverified runs record miss instead of unknown', async (t) => {
     const ws = makeTempWorkspace();
     t.after(ws.cleanup);
