@@ -122,7 +122,7 @@ By default, the model has one tool, `bash`. Each command runs in a new shell wit
 
 With `--pi-tools`, the model also gets `read`, `edit` and `write` from the installed Pi, with Pi's descriptions, limits and error messages. Modulator handles these calls as it does in Pi. Reviews, including self-reviews, get `read` but not `edit` or `write`, as in Pi. They still have `bash`.
 
-While Modulator is active, `read`, `edit` and `write` refuse paths outside the checkout, as in Pi. With `--mode silent` or `--mode off` they do not. This is not isolation: `bash` can use any path in every mode.
+In `active` mode, `read`, `edit` and `write` stay inside the checkout with one exception. `read` can also open output files that Modulator stored during the current run. In `silent` and `off` modes, these tools can use paths outside the checkout. `bash` can use any path in every mode.
 
 A reply without a tool call is an attempt to finish. Modulator's finish gates run first, then a self-review in a separate copy of the changes. If the review asks for fixes, the model repairs the work and it is reviewed again, up to three reviews in total.
 
