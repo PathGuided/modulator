@@ -376,11 +376,11 @@ for (const elixir of [true, false]) {
     await run('edit');
     const batch = elixir ? 'mix.bat test' : 'mix.bat test --no-compile';
     await run(batch);
-    const command = elixir ? 'mix test' : 'echo y | mix.ps1 test --no-compile; Write-Host "Done!"';
+    const command = elixir ? 'mix test' : 'echo y | mix.ps1 test --no-compile; Write-Host "--- done ---"';
     await run(command, '2 tests, 1 failure');
     await run(command, '2 tests, 1 failure');
     assert.equal(open(), true);
-    await run(batch);
+    await run(batch, 'FAIL webhook delivery, retrying\n2 tests, 0 failures');
     assert.equal(open(), false);
   });
 }
@@ -961,7 +961,7 @@ test('exit code 0 of plain mix in PowerShell hides a failure', () => {
     'mix test', 'MIX test', 'mix ecto.migrate', String.raw`C:\elixir\bin\mix test`, 'env.exe MIX_ENV=test mix test',
     'cd app; mix test', 'mix test mix.bat', 'mix.bat compile && mix test | Select-Object -Last 10',
     'echo y | mix test', 'mix test | tail', 'mix test; echo done', 'mix.ps1 test', 'mix test 2>&1',
-    'mix test; echo "done"', 'mix test; Write-Host done',
+    'mix test; echo "done"', 'mix test; Write-Host done', 'mix.ps1 test; Write-Host "--- done ---"',
     'mix.bat test | Select-Object -Last 10', 'mix.bat test; echo done',
     'mix.ps1 test "test/app_test.exs";', 'env.exe MIX_ENV="mix.bat" mix test',
   ]) {

@@ -1492,7 +1492,7 @@ function classifyDirectCommandTokens(tokens, segCwd, repoRoot, rawText, depth = 
     if (skip.test(rest.join(' '))) return { kind: 'other', raw: rawText };
     // An umbrella project keeps testing after one app fails, and each app prints its own totals.
     const umbrella = Boolean(segCwd && existsSync(join(segCwd, 'apps')));
-    return { kind: 'test_run', raw: rawText, summaryIsFinal: !umbrella };
+    return { kind: 'test_run', raw: rawText, summaryIsFinal: !umbrella, isMix: true };
   }
   if (DIRECT_TEST_RUNNERS.has(headBase)) {
     // Reject invalid tokens for legacy parity
@@ -1900,7 +1900,8 @@ export function extractTestRunObservation({
   const text = typeof outputText === 'string' ? outputText : '';
   // ExUnit does not use the case markers from Jest, TAP or node:test.
   // A log line beginning with FAIL cannot override a successful Mix exit.
-  const mix = knownMixFailure || (conclusive && isMixCheck(trimmed, cwd));
+  const mix = knownMixFailure || (conclusive && !analysis?.isTypecheck &&
+    analysis?.testRunSegments.length > 0 && analysis.testRunSegments.every(run => run.isMix));
   const lines = mix ? [] : text.replace(/\x1b\[[0-9;]*m/g, '').split(/\r?\n/);
   const failedCases = [];
   const passedCases = [];

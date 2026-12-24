@@ -310,12 +310,13 @@ export function powerShellToPosix(command) {
     filters.every(words => supported(words?.[0]))) ? posix : null;
 }
 
-function isOutputMarker([name, ...args]) {
+function isOutputMarker([name, ...args], raw) {
   if (!/^(?:echo|write-host|write-output)$/i.test(name) || !args.length) return false;
   // Write-Output can print comma-separated array items on separate lines,
   // even when the tokenizer reads them as one word. Check anywhere in the text.
   const message = args.join(' ').replace(/\x1b\[[0-9;]*m/g, '');
-  return args.every(arg => !arg.startsWith('-')) && !/[1-9]\d* failures?\b/.test(message);
+  const unquoted = raw.replace(/'[^']*'|"[^"]*"/g, 'x');
+  return !/\s-/.test(unquoted) && !/[1-9]\d* failures?\b/.test(message);
 }
 
 const RE_MIX_LAUNCHER = /(?:^|\/)mix(\.ps1|\.bat)?$/i;
@@ -351,7 +352,8 @@ export function powerShellMixInfo(command, cwd) {
     const masked = operator === '|' || index <= lastSeparator;
     // A literal marker after && runs only on success. A marker after ;
     // still masks the earlier status through lastSeparator above.
-    if (!masked && !isOutputMarker(words)) {
+    const marker = isOutputMarker(words, text);
+    if (!masked && !marker) {
       if (verifies) statusChecks.push(invocation);
       else mixStatus = false;
     }
@@ -360,7 +362,7 @@ export function powerShellMixInfo(command, cwd) {
       // attributing another test runner's output to Mix.
       const filter = commands[index - 1]?.operator === '|' &&
         (filtersKeepEnd([words]) || /^(?:select(?:-object|-string)?|tee-object|out-(?:string|host))$/i.test(executable));
-      if (!filter && !isOutputMarker(words) && executable !== 'cd') otherCommand = true;
+      if (!filter && !marker && executable !== 'cd') otherCommand = true;
       continue;
     }
     // A masked check can still supply totals. A separate task such as
@@ -618,16 +620,16 @@ export function filtersKeepEnd(filters) {
  */
 export function testCheckKey(command) {
   const checks = parseShellCommand(command)?.segments
-    .map(({ tokens, filters }) => {
+    .map(({ tokens, filters, raw }) => {
       // Input piped to Mix belongs to the Mix run. Ignore output-only filters.
       for (const words of filters.toReversed()) {
         if (!words?.length) continue;
         const stage = unwrapCommand(words);
         if (isMixTask(stage.invocation)) return stage.tokens;
       }
-      return tokens;
+      return isOutputMarker(tokens, raw) ? null : tokens;
     })
-    .filter(tokens => !['set', 'echo', 'printf'].includes(tokens[0]) && !isOutputMarker(tokens))
+    .filter(tokens => tokens && !['set', 'echo', 'printf'].includes(tokens[0]))
     .map(tokens => {
       // A failed PowerShell script and its batch rerun share history.
       // Keep this equivalence out of the parser that grants pass evidence.
