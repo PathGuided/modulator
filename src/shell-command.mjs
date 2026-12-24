@@ -111,9 +111,10 @@ export function parseShellCommand(rawCommand, cwd, forwardedArgs) {
  * `&`, `|`, a newline or null. `nested` is true when the command contains a
  * substitution, a subshell, a comment or an unusual redirection. Returns null when it cannot be split.
  */
-function splitShellCommand(command) {
+function splitShellCommand(command, substitutionQuotes) {
   const commands = [];
   const open = []; // Unclosed `"`, `(` and backticks.
+  let quoteStart;
   const heredocs = [];
   let nested = false;
   let start = 0;
@@ -138,12 +139,21 @@ function splitShellCommand(command) {
       i += 1;
     } else if (ch === '`' || (ch === '$' && next === '(')) {
       nested = true;
+      if (substitutionQuotes && inside === '"') {
+        // Only remove a quote pair around a whole substitution. Mixed
+        // literal text can contain operators that must stay quoted.
+        if (ch !== '$' || quoteStart !== i - 1) return null;
+        substitutionQuotes.add(quoteStart);
+      }
       if (ch === '$') i += 1;
       if (inside === ch) open.pop();
       else open.push(ch === '$' ? '(' : ch);
     } else if (ch === '"') {
       if (inside === ch) open.pop();
-      else open.push(ch);
+      else {
+        quoteStart = i;
+        open.push(ch);
+      }
     } else if (inside === '"') {
       continue;
     } else if (ch === "'") {
@@ -154,6 +164,10 @@ function splitShellCommand(command) {
       open.push(ch);
     } else if (ch === ')') {
       if (open.pop() !== '(') return null;
+      if (substitutionQuotes && open.at(-1) === '"') {
+        if (next !== '"') return null;
+        substitutionQuotes.add(i + 1);
+      }
     } else if (ch === '#') {
       nested = true;
       if (i > 0 && !/[\s;&|()]/.test(command[i - 1])) continue;
@@ -195,6 +209,14 @@ function splitShellCommand(command) {
     else if (last?.operator !== '&') return null;
   }
   return { commands, nested };
+}
+
+// For timing only. Expose the contents of balanced "$(...)" substitutions
+// so the inner command's own quotes can be masked independently.
+export function exposeQuotedSubstitutions(command) {
+  const quotes = new Set();
+  if (!splitShellCommand(command, quotes)) return null;
+  return command.replace(/"/g, (quote, index) => quotes.has(index) ? '' : quote);
 }
 
 /**

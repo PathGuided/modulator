@@ -24,6 +24,7 @@ import { commandAndArgs, splitCommands, tokenizeShell } from '../../habit-guards
 import {
   filtersKeepEnd, normalizeToolNames, npmOptionWidth, npxCommandIndex, parseShellCommand, readTestSummary,
   testCaseName, unwrapCommand, withoutToolExtension,
+  exposeQuotedSubstitutions,
 } from '../../shell-command.mjs';
 
 const DEFAULT_MAX_FILE_EXCERPT_CHARS = 8192;
@@ -1692,23 +1693,17 @@ function simplifyForTiming(command) {
 }
 
 /**
- * A short limit stops the whole command. Return undefined to use normal timing
- * for mixed commands, or null if a hidden command may need an exemption.
+ * A short limit stops the whole command. Use normal timing for mixed commands.
  */
-function rootSearchLimit(command) {
-  if (!command.includes('find')) return;
+function isRootSearch(command) {
+  if (!command.includes('find')) return false;
   const shell = shellSyntax(command.replace(/(?<=[ \t])(["'])(\/+)\1(?=[\s;&|)]|$)/g, '$2'), true);
-  if (!RE_ROOT_SEARCH.test(shell)) return;
-  // A quote inside "$(...)" can end the outer match early and hide a
-  // background job, a migration or a longer deadline from both timing passes.
-  if (/\$\([^)]*"/.test(shell)) return null;
-  if (RE_BACKGROUND_JOB.test(shell) || shell.includes('`')) return;
+  if (!RE_ROOT_SEARCH.test(shell) || RE_BACKGROUND_JOB.test(shell) || shell.includes('`')) return false;
   // find actions can start arbitrary programs. Check the original spelling because
   // shellSyntax masks quoted arguments such as '-execdir'.
-  if (/(?:^|\s)["']?-(?:exec|ok)(?:dir)?\b/.test(command)) return;
-  const quick = shell.replace(/(?:&|\d)?>>?(?:&\d|[ \t]*[^\s;&|()]*)/g, '')
+  if (/(?:^|\s)["']?-(?:exec|ok)(?:dir)?\b/.test(command)) return false;
+  return shell.replace(/(?:&|\d)?>>?(?:&\d|[ \t]*[^\s;&|()]*)/g, '')
     .split(/[\n;&|()]/).every(part => RE_QUICK_COMMAND.test(part));
-  if (quick) return 'search';
 }
 
 /**
@@ -1724,9 +1719,14 @@ function missingTimeLimit(command, cwd) {
   // Join continued lines before interpreting newlines as shell separators.
   // An escaped backslash is literal and does not continue the line.
   command = command.replace(/\\\\|\\\r?\n/g, part => part.endsWith('\n') ? '' : part);
+  // Keep nested commands visible to both the search and exemption checks.
+  if (command.includes('find') && command.includes('$(') && command.includes('"')) {
+    const exposed = exposeQuotedSubstitutions(command);
+    if (exposed === null && isRootSearch(command)) return null;
+    command = exposed ?? command;
+  }
   // Before the exemptions: `find / -name migrate` is not a migration.
-  const search = rootSearchLimit(command);
-  if (search !== undefined) return search;
+  if (isRootSearch(command)) return 'search';
   const timing = { exempt: false, unparsed: false, packageCommand: false, workspaceSelected: false };
   const analysis = analyzeVerificationCommand(command, { cwd, timing });
   if (timing.exempt) return null;
