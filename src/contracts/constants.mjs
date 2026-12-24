@@ -22,6 +22,16 @@ export const SCHEMA_VERSIONS = deepFreeze({
 export const ROLES = deepFreeze(['chat', 'build', 'review']);
 export const ROLE_SET = new Set(ROLES);
 
+// Small, low-cost models inside the GPT-5 and GPT-6 families. Other names that start the same way,
+// such as gpt-5-minimal or gpt-6-luna-pro, are different models and stay in the frontier group.
+const LOW_COST_GPT = ['gpt-5-mini', 'gpt-5-nano', 'gpt-6-luna'].flatMap((name) => [
+  name,
+  `${name}-20*`, // dated versions
+  `${name}:*`, // router variants, such as :batch
+  `${name}-batch`,
+  `${name}-fast`,
+]);
+
 /**
  * Named model groups that a rule can use through `when.model.exclude_group`.
  * Each group has the shape of a `when.model` condition.
@@ -46,6 +56,7 @@ export const MODEL_GROUPS = deepFreeze({
       'gemini-*carbon*',
       'gemini-*neon*',
     ],
+    exclude: LOW_COST_GPT,
   },
 });
 

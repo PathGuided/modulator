@@ -389,6 +389,14 @@ describe('Model exclusions protect frontier/high-cost models from workhorse habi
     'google/gemini-4-carbon',
     'google/gemini-4-neon',
     'google/gemini-pro-latest',
+    'openai/gpt-5-2025-08-07',
+    'openai/gpt-5-pro',
+    'openai/gpt-5-minimal',
+    'openai/gpt-5.1-codex-mini',
+    'openai/gpt-5.4-mini',
+    'openai/gpt-6-sol',
+    'openrouter/openai/gpt-6-luna-pro',
+    'openai/o4-mini',
   ];
 
   const AFFORDABLE_MODELS = [
@@ -406,6 +414,12 @@ describe('Model exclusions protect frontier/high-cost models from workhorse habi
     'google/gemini-4-hydrogen',
     'google/gemini-flash-latest',
     'amazon-bedrock/openai.gpt-oss-120b-1:0',
+    'openai/gpt-5-mini',
+    'openai/gpt-5-nano-2025-08-07',
+    'openai/gpt-6-luna',
+    'openrouter/openai/gpt-6-luna:batch',
+    'vercel-ai-gateway/openai/gpt-6-luna-fast',
+    'amazon-bedrock/us.openai.gpt-6-luna',
   ];
 
   const byId = new Map(packs.flatMap((pack) => pack.rules.map((rule) => [rule.id, rule])));
