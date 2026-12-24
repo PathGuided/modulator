@@ -171,7 +171,7 @@ async function runInProcessPi({
   }
 }
 
-test('Pi integration: ambient hooks fire on habits, stay zero-byte when silent, and respect shadow & model match', async () => {
+test('Pi integration: ambient hooks fire on habits, stay zero-byte when silent, and respect shadow & model match', async t => {
   const steps = [
     () => piAi.fauxAssistantMessage([piAi.fauxToolCall('read', { path: 'README.md' })], { stopReason: 'toolUse' }),
     () => piAi.fauxAssistantMessage([piAi.fauxToolCall('bash', { command: "cat > src/tmp.mjs <<'EOF'\nexport const x = 1;\nEOF" })], { stopReason: 'toolUse' }),
@@ -225,7 +225,9 @@ test('Pi integration: ambient hooks fire on habits, stay zero-byte when silent, 
     assert.ok((shadow.metrics.wouldHaveFired[id] ?? 0) >= 1, `expected ${id} in wouldHaveFired`);
   }
 
-  // Unmatched model: profile stays inactive
+  // Unmatched model: profile stays inactive. Without a UI the reason goes to stderr,
+  // because stdout carries the JSON event stream.
+  const stderr = t.mock.method(process.stderr, 'write', () => true);
   const unmatched = await runInProcessPi({
     provider: 'anthropic',
     modelId: 'claude-opus-4-6',
@@ -235,6 +237,10 @@ test('Pi integration: ambient hooks fire on habits, stay zero-byte when silent, 
       () => piAi.fauxAssistantMessage('Done.'),
     ],
   });
+  const warnings = stderr.mock.calls.map(call => String(call.arguments[0])).filter(text => /does not match/.test(text));
+  stderr.mock.restore();
+  assert.equal(warnings.length, 1);
+  assert.match(warnings[0], /anthropic\/claude-opus-4-6.*deepseek\/deepseek-flash/);
   assert.equal(JSON.stringify(unmatched.contexts[0]).includes('[env-fact-sheet]'), false);
   assert.deepEqual(unmatched.toolResults[0].appendedTexts, []);
   assert.deepEqual(unmatched.metrics.acted, {});
