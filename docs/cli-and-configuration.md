@@ -123,6 +123,7 @@ When nobody has chosen stacks, Pi, DSH, OpenCode and `modulator explain` load th
 | `tsconfig.json`, or a `package.json` that lists `typescript` in `dependencies` or `devDependencies` | `typescript-node` |
 
 - **Where it looks:** the folder where Pi started, or the checkout root in DSH and OpenCode, and files tracked by Git up to three folders below it. It skips `node_modules`, `deps`, `_build`, `vendor`, `test`, `tests`, `fixtures`, `__fixtures__` and `examples`, links that leave the project, and files over 1 MiB. A malformed `package.json` is ignored.
+- For each filename above, detection checks the starting folder first, then up to 200 matching tracked paths in subfolders, ordered by depth and then by path. If your project falls outside that range, set `MODULATOR_STACK` explicitly or use `modulator explain --stack typescript-node` to inspect a specific stack.
 - **When the rules apply:** only in `build`. Changes are tracked from the moment the session enters `build`.
 - **Cost:** in `build`, Modulator hashes the project's TypeScript or Elixir files after each edit and shell command. In a test project with 2,000 TypeScript files this added about 0.3 seconds each time.
 - **Large projects:** Modulator cannot verify a check when a stack has more than 4,000 files or 16 MiB of input. It can then refuse a finish once, even after a passing check. Turn the pack off in such a project.
