@@ -178,14 +178,17 @@ function evaluateRuleTrigger(resolvedRule, event, session, registry, obligations
 
 function renderTemplateForEvent(template, event, detectorFacts) {
   if (template === undefined) {
-    return { text: undefined, bytes: 0 };
+    return { text: undefined, bytes: 0, empty: false };
   }
   const mergedFacts = {
     ...(event.observations?.facts ?? {}),
     ...(detectorFacts ?? {}),
   };
   const rendered = interpolateFacts(template, mergedFacts);
-  return { text: rendered.text, bytes: rendered.bytes };
+  // A message that holds only facts nobody observed, such as "{review_brief}" without a brief.
+  const empty = rendered.missingFacts.length > 0 &&
+    interpolateFacts(template, mergedFacts, { missingFallback: '' }).text.trim() === '';
+  return { text: rendered.text, bytes: rendered.bytes, empty };
 }
 
 function normalizeSilentObserverRules({
@@ -359,6 +362,16 @@ export function createEngine({
 
   const budgets = mergeBudgets(capabilities.budgets);
   const conflictResolution = mergeConflictResolution(capabilities.conflict_resolution);
+
+  function shouldArmExpectation(actionType, status, reason) {
+    if (status === 'selected') return true;
+    if (actionType === 'review') return false;
+    // Missing text suppresses only the message. The rule still matched.
+    if (reason === 'facts_unavailable') return true;
+    return conflictResolution.message_cap_exempts_obligation_arming !== false &&
+      ARMABLE_SUPPRESSION_REASONS.has(reason);
+  }
+
   const pinnedMode = mode;
 
   const sessions = new Map();
@@ -591,7 +604,9 @@ export function createEngine({
       // Check only this observer rule's own per-rule limits (zero interference with active pack).
       const rs = getOrCreateRuleState(session.observerRuleState, rule.id);
       let suppressionReason = null;
-      if (typeof rule.limit?.per_session === 'number' && rs.sessionCount >= rule.limit.per_session) {
+      if (info.action_type === 'tell' && rendered.empty) {
+        suppressionReason = 'facts_unavailable';
+      } else if (typeof rule.limit?.per_session === 'number' && rs.sessionCount >= rule.limit.per_session) {
         suppressionReason = 'session_limit';
       } else {
         const defaultCd = info.action_type === 'tell' ? budgets.mid_session.default_cooldown_turns : 0;
@@ -609,12 +624,7 @@ export function createEngine({
 
       const recordId = boundedId('obs', event.session_id, ++observerRecordCounter);
       let armedObligation = null;
-      const shouldArm =
-        Boolean(rule.expect) &&
-        (info.action_type !== 'review' || decisionStatus === 'selected') &&
-        (decisionStatus === 'selected' || conflictResolution.message_cap_exempts_obligation_arming !== false);
-
-      if (shouldArm) {
+      if (rule.expect && shouldArmExpectation(info.action_type, decisionStatus, suppressionReason)) {
         armedObligation = armOrResetObligation({
           session,
           obligationsMap: session.observerObligations,
@@ -789,6 +799,7 @@ export function createEngine({
 
           matchedCandidates.push({
             resolvedRule,
+            facts_unavailable: info.action_type === 'tell' && rendered.empty,
             action_type: info.action_type,
             target: info.target,
             prompt_position: info.prompt_position,
@@ -905,24 +916,18 @@ export function createEngine({
         let obligation = cand.obligation ?? null;
         if (obligation) {
           linkRecordToObligation(obligation, recordId);
-        } else if (rule.expect) {
-          const canArmWhenSuppressed =
-            cand.action_type !== 'review' &&
-            conflictResolution.message_cap_exempts_obligation_arming !== false &&
-            ARMABLE_SUPPRESSION_REASONS.has(item.suppression_reason);
-          if (item.status === 'selected' || canArmWhenSuppressed) {
-            obligation = armOrResetObligation({
-              session,
-              obligationsMap: session.obligations,
-              supersededRevisionsMap: session.supersededRevisions,
-              resolvedRule,
-              event,
-              recordId,
-              recordStore: records,
-              saveRecord: saveActiveRec,
-              isObserver: false,
-            });
-          }
+        } else if (rule.expect && shouldArmExpectation(cand.action_type, item.status, item.suppression_reason)) {
+          obligation = armOrResetObligation({
+            session,
+            obligationsMap: session.obligations,
+            supersededRevisionsMap: session.supersededRevisions,
+            resolvedRule,
+            event,
+            recordId,
+            recordStore: records,
+            saveRecord: saveActiveRec,
+            isObserver: false,
+          });
         }
 
         if (obligation) {
