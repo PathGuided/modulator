@@ -1698,7 +1698,8 @@ function simplifyForTiming(command) {
 function isRootSearch(command) {
   if (!command.includes('find')) return false;
   // A quoted predicate still ends the path list, even when its operand is "/".
-  const shell = shellSyntax(command.replace(/(?<=[ \t])(["'])(\/+|-[\w-]+|!)\1(?=[\s;&|)]|$)/g, '$2'), true);
+  const shell = shellSyntax(command.replace(/(?<=[ \t])(["'])(\/+|-[\w-]+|!)\1(?=[\s;&|)]|$)/g, '$2'), true)
+    .replace(/(^|[\n;&|(])([ \t]*)(?:command|env[ \t]+-i)[ \t]+(?=find[ \t])/g, '$1$2');
   if (!RE_ROOT_SEARCH.test(shell) || RE_BACKGROUND_JOB.test(shell) || shell.includes('`')) return false;
   // find actions can start arbitrary programs. Check the original spelling because
   // shellSyntax masks quoted arguments such as '-execdir'.
@@ -1721,13 +1722,10 @@ function missingTimeLimit(command, cwd) {
   // An escaped backslash is literal and does not continue the line.
   command = command.replace(/\\\\|\\\r?\n/g, part => part.endsWith('\n') ? '' : part);
   // Keep nested commands visible to both the search and exemption checks.
-  if (command.includes('find') && command.includes('$(') && command.includes('"')) {
-    const exposed = exposeQuotedSubstitutions(command);
-    if (exposed === null && isRootSearch(command)) return null;
-    command = exposed ?? command;
-  }
+  const exposed = command.includes('find') && command.includes('$(') && command.includes('"')
+    ? exposeQuotedSubstitutions(command) : command;
   // Before the exemptions: `find / -name migrate` is not a migration.
-  if (isRootSearch(command)) return 'search';
+  if (exposed && isRootSearch(exposed)) return 'search';
   const timing = { exempt: false, unparsed: false, packageCommand: false, workspaceSelected: false };
   const analysis = analyzeVerificationCommand(command, { cwd, timing });
   if (timing.exempt) return null;
@@ -1746,7 +1744,9 @@ function missingTimeLimit(command, cwd) {
       if (RE_MIGRATION.test(command)) return null;
       // Command substitutions still execute inside double quotes. If the
       // parser cannot isolate them, keep potential hazards visible.
-      const source = shellSyntax(command, true);
+      const source = exposed && exposed !== command
+        ? shellSyntax(command, true) + '\n' + shellSyntax(exposed, true)
+        : shellSyntax(command, true);
       if (RE_BACKGROUND_JOB.test(source) || /(?<![\w-])g?timeout\s/.test(source)) return null;
       if (/\b(?:npm|npx|pnpm|yarn|bun(?!\s+(?:-|<))|(?:ba|da|z|k)?sh|pwsh|powershell|cmd(?=\s+\/))\s/i.test(source)) return null;
     }
