@@ -1661,7 +1661,7 @@ const RE_QUICK_COMMAND = new RegExp(
   // Only finite tail pipelines qualify. A log follower may need the full timer.
   String.raw`(?:/(?:usr/)?bin/)?tail(?:\s+-(?:(?:n|c)\s*|-(?:lines|bytes)=)?[+-]?\d+)?\s*$|` +
   String.raw`(?:/(?:usr/)?bin/)?(?:find|cd|pwd|echo|printf|ls|cat|head|grep|egrep|sort|uniq|wc|cut|tr|which|type|test|\[\[?|true|false|:|for|read|done|fi|export|set|stat|file|dirname|basename|realpath|readlink)(?=\s|$)|` +
-  String.raw`(?:exit|return)(?:\s+\d+)?\s*$|command\s+-[vV]\s+|(?:node|npm|pnpm|yarn|tsc|vue-tsc)\s+(?:--version|-v)\s*$|npm\s+(?:bin|config\s+get|ls|list|prefix|root)(?=\s|$))`);
+  String.raw`(?:exit|return)(?=\s|$)|command\s+-[vV]\s+|(?:node|npm|pnpm|yarn|tsc|vue-tsc)\s+(?:--version|-v)\s*$|npm\s+(?:bin|config\s+get|ls|list|prefix|root)(?=\s|$))`);
 
 // Heredoc bodies, quoted text and comments can contain anything, so leave only shell syntax.
 function shellSyntax(command, keepSubstitutions = false) {
