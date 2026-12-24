@@ -30,6 +30,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Updated `scripts/smoke-test.sh` to verify all four bundled skills (`modulator-spec`, `modulator-build`, `modulator-review`, `modulator-rule`) and the v2 CLI discovery, authoring, explain, and data-flow commands in an isolated agent directory.
 
 ### Fixed
+- TypeScript and Elixir finish gates in Pi now react to source changes made through `bash`, not only `edit` and `write`. Pi records an `elixir_input_digest` and ties Mix check evidence to it (#42).
 - Preserved matched thinking settings and recorded DeepSeek tool-turn `reasoning_content` across paired control and treatment checkpoint continuations in `scripts/screen-checkpoints.mjs` and `src/eval/live-checkpoint-runner.mjs` (`--thinking`, `--reasoning-content-compat`). Automatic mode can include reasoning for DeepSeek models or hosts and when thinking is enabled. Use `--reasoning-content-compat never` to strip it for strict endpoints.
 
 ### Documentation

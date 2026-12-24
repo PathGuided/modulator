@@ -35,6 +35,23 @@ export const RE_ELIXIR_NON_CHECK_CMD =
 export const RE_ELIXIR_CHECK_CMD =
   /^(?:MIX_ENV=\w+[ \t]+)?mix[ \t]+(?:compile|test)(?:[ \t]+[\w./:=@+-]+)*$/;
 
+export function isMixCheckCommand(command) {
+  const text = String(command ?? '').trim();
+  return !/[\r\n]/.test(text) && RE_ELIXIR_CHECK_CMD.test(text) && !RE_ELIXIR_NON_CHECK_CMD.test(text);
+}
+
+/**
+ * Whether this tool result left stack inputs changed and unverified. With a previous digest,
+ * only the result that made the change matches; later read-only commands do not.
+ */
+export function inputDigestChanged({ current, previous, baseline, verified }) {
+  if (typeof current !== 'string' || !current || current === verified) return false;
+  if (typeof previous === 'string' && previous) {
+    return current !== previous && Boolean(verified || current !== baseline);
+  }
+  return Boolean(verified || (baseline && current !== baseline));
+}
+
 export const RE_EXECUTION_CMD =
   /(?:^|[;&|]\s*)(?:[A-Z_][A-Z0-9_]*=\S+\s+)*(?:(?:\S*\/)?(?:node|npm|pnpm|yarn|bun|npx|tsx|tsc|vitest|jest|mocha|ava|tap|mix|elixir|iex|pytest|python3?|ruby|bundle|rspec|cargo|go|make|ctest|psql|initdb|pg_ctl|sqlite3|curl|sh|bash|zsh)\b|\.\/[^\s;&|]+)/;
 

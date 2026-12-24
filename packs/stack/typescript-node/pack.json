@@ -4,7 +4,7 @@
   "layer": "stack",
   "version": "1.0.0",
   "owner": "pathguided",
-  "digest": "sha256:2a46c32d29829c59c4a55224cf2d5053014e799b2d6939cb1dba5fbc62af0990",
+  "digest": "sha256:9597c4e8d6842c91d6f493010776123900eae9664c640142d29c92a1f0bbd166",
   "description": "TypeScript on Node.js stack pack enforcing head-verified typechecking before build finish and clean Node ESM relative import extension recovery.",
   "rules": [
     {
@@ -14,16 +14,6 @@
       "when": {
         "event": "tool_result",
         "role": "build",
-        "tool": [
-          "edit",
-          "write"
-        ],
-        "path": [
-          "**/*.ts",
-          "**/*.mts",
-          "**/*.cts",
-          "**/tsconfig*.json"
-        ],
         "detector": "ts_source_edited"
       },
       "do": {

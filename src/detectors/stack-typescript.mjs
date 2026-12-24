@@ -15,6 +15,7 @@ import {
   getChangedFiles,
   getLatestDiffSha256,
   hasMissingObservation,
+  inputDigestChanged,
   isCancelledOrTimedOut,
   latestRunsForRevision,
   latestRunStatus,
@@ -99,11 +100,12 @@ export const STACK_TYPESCRIPT_DETECTORS = Object.freeze([
           }
         }
         // Shell/external edits observed via changed input digest
-        if (typeof currentDigest === 'string' && currentDigest.length > 0) {
-          if (verifiedDigest && currentDigest !== verifiedDigest) return detectorResult(true);
-          if (!verifiedDigest && baselineDigest && currentDigest !== baselineDigest) return detectorResult(true);
-        }
-        return detectorResult(false);
+        return detectorResult(inputDigestChanged({
+          current: currentDigest,
+          previous: facts.ts_previous_input_digest,
+          baseline: baselineDigest,
+          verified: verifiedDigest,
+        }));
       }
 
       // Finish event: compare current input digest with baseline & last verified digest (covers shell edits/deletions)

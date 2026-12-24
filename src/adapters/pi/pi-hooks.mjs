@@ -31,11 +31,14 @@ import {
   captureObservationsForEvent,
   captureOutputSummary,
   checkoutRoot,
+  NO_INPUTS,
+  computeElixirInputDigest,
   computeTsInputDigest,
   isPathOutsideCheckout,
   isVerificationCommand,
   sha256Prefixed,
 } from './observations.mjs';
+import { isMixCheckCommand } from '../../detectors/helpers.mjs';
 
 const RE_SESSION_ID = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/;
 const RE_PHASE = /^[a-z0-9][a-z0-9._:-]{0,63}$/;
@@ -356,6 +359,7 @@ export function createPiHookController({
   onEventError = null,
   retainEvents = true,
   observeTypeScript = true,
+  observeElixir = true,
   initialSeq = 0,
   onEvent = null,
   onDelivery = null,
@@ -390,6 +394,7 @@ export function createPiHookController({
   let tsLastInputDigest = null;
   let tsLastVerifiedInputDigest = null;
   let pendingEsmError = null;
+  let elixirState = {};
   let turnCallIndex = 0;
   let plannedTurnCallCount = 1;
   let pendingTurnTailMessages = [];
@@ -419,6 +424,8 @@ export function createPiHookController({
         if (update.type === 'baseline' && update.digest) {
           if (!tsBaselineInputDigest) tsBaselineInputDigest = update.digest;
           tsLastInputDigest = update.digest;
+        } else if (update.type === 'no_inputs') {
+          tsLastInputDigest ??= NO_INPUTS;
         } else if (update.type === 'digest' && update.digest) {
           tsLastInputDigest = update.digest;
         } else if (update.type === 'typecheck_passed' && update.digest) {
@@ -433,6 +440,26 @@ export function createPiHookController({
         } else if (update.type === 'esm_resolved') {
           pendingEsmError = null;
         }
+      },
+    };
+  }
+
+  function makeElixirContext(startDigest = null) {
+    return {
+      ...elixirState,
+      startDigest,
+      onState({ type, digest }) {
+        if (type === 'no_inputs') {
+          elixirState.lastDigest ??= NO_INPUTS;
+          return;
+        }
+        if (type === 'baseline') elixirState.baselineDigest ??= digest;
+        if (type === 'check_passed') elixirState.lastVerifiedDigest = digest;
+        if (type === 'check_failed') {
+          if (elixirState.lastVerifiedDigest === digest) elixirState.lastVerifiedDigest = null;
+          return;
+        }
+        elixirState.lastDigest = digest;
       },
     };
   }
@@ -551,6 +578,7 @@ export function createPiHookController({
     tsLastInputDigest = null;
     tsLastVerifiedInputDigest = null;
     pendingEsmError = null;
+    elixirState = {};
     turnCallIndex = 0;
     plannedTurnCallCount = 1;
     pendingTurnTailMessages = [];
@@ -591,6 +619,7 @@ export function createPiHookController({
       maxElapsedMs,
       extraFacts: facts,
       tsContext: observeTypeScript ? makeTsContext() : null,
+      elixirContext: observeElixir ? makeElixirContext() : null,
     });
 
     const startEvent = recordAndValidateEvent({
@@ -805,6 +834,10 @@ export function createPiHookController({
         ? computeTsInputDigest(sessionCwd, { force: Boolean(tsBaselineInputDigest) }).digest ?? null
         : null;
 
+    const elixirStartDigest = observeElixir && toolName === 'bash' && sessionCwd && isMixCheckCommand(commandVal)
+      ? computeElixirInputDigest(sessionCwd, { force: Boolean(elixirState.baselineDigest) }).digest
+      : null;
+
     openCalls.set(callId, {
       tool: toolName,
       input: structuredClone(inputObj),
@@ -814,6 +847,7 @@ export function createPiHookController({
       turnCallCount: turnCount,
       startedAtMs: clock(),
       tsStartDigest,
+      elixirStartDigest,
     });
 
     const observations = captureObservationsForEvent({
@@ -934,6 +968,7 @@ export function createPiHookController({
       diffReadSha: lastDiffReadSha,
       diffOutput: event.details?.truncation?.truncated ? null : rawText,
       tsContext: observeTypeScript ? makeTsContext(tracked?.tsStartDigest ?? null) : null,
+      elixirContext: observeElixir ? makeElixirContext(tracked?.elixirStartDigest ?? null) : null,
     });
 
     if (observations.git) {
@@ -1049,6 +1084,11 @@ export function createPiHookController({
         'ts_baseline_input_digest',
         'ts_last_verified_input_digest',
         'ts_typecheck_verified',
+        'elixir_input_digest',
+        'elixir_baseline_input_digest',
+        'elixir_last_verified_input_digest',
+        'elixir_check_verified',
+        'elixir_check_digest',
         'esm_specifier_resolved',
         'ts_module_settings_preserved',
         'esm_original_command',
@@ -1099,6 +1139,7 @@ export function createPiHookController({
       diffReadSha: lastDiffReadSha,
       extraFacts: event.review_brief ? { review_brief: event.review_brief } : null,
       tsContext: observeTypeScript ? makeTsContext() : null,
+      elixirContext: observeElixir ? makeElixirContext() : null,
     });
 
     const attemptEvent = recordAndValidateEvent({

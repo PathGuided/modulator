@@ -11,6 +11,7 @@ import {
   getChangedFiles,
   getLatestDiffSha256,
   hasMissingObservation,
+  inputDigestChanged,
   isCancelledOrTimedOut,
   latestRunsForRevision,
   latestRunStatus,
@@ -54,11 +55,13 @@ export const STACK_ELIXIR_DETECTORS = Object.freeze([
             return detectorResult(true);
           }
         }
-        if (typeof currentDigest === 'string' && currentDigest.length > 0) {
-          if (verifiedDigest && currentDigest !== verifiedDigest) return detectorResult(true);
-          if (!verifiedDigest && baselineDigest && currentDigest !== baselineDigest) return detectorResult(true);
-        }
-        return detectorResult(false);
+        // Shell/external edits observed via changed input digest
+        return detectorResult(inputDigestChanged({
+          current: currentDigest,
+          previous: facts.elixir_previous_input_digest,
+          baseline: baselineDigest,
+          verified: verifiedDigest,
+        }));
       }
 
       if (hasMissingObservation(event, ['elixir_input_digest', 'git'])) return unknownResult();

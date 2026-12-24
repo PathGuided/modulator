@@ -5,7 +5,7 @@ Stack-layer rule pack for TypeScript projects targeting Node.js (`packs/stack/ty
 ## Rules
 
 1. **`ts-typecheck-before-finish`** (`tool_result`, `role: "build"`)
-   - **Trigger:** `edit` or `write` matching `**/*.ts`, `**/*.mts`, `**/*.cts`, or `**/tsconfig*.json` verified by `ts_source_edited`.
+   - **Trigger:** any tool result, including `bash`, that changes TypeScript sources, `tsconfig*.json`, or `package.json`, detected by `ts_source_edited`. Pi detects shell changes by comparing input digests; other adapters detect `edit` and `write` only.
    - **Expectation:** `ts_typecheck_passed_for_head` within 10 turns — requires a trusted compiler check covering the current revision digest (passing tests that strip types do not satisfy this obligation).
    - **Escalation:** Refuses build finish if TypeScript sources or `tsconfig` files changed after the last passing typecheck.
 
