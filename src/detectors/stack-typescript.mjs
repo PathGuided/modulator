@@ -6,7 +6,7 @@ import { posix, win32 } from 'node:path';
 import {
   EDIT_TOOLS,
   isNonCheckTsCommand,
-  RE_TS_COMPILER_CMD,
+  isCompilerCommand,
   SHELL_TOOLS,
   TS_INPUT_GLOBS,
   basenamePosix,
@@ -58,7 +58,7 @@ function compilerCheckKey(run, accepted) {
   const target = run.target?.trim();
   if (target && RE_COMPILER_TARGET.test(target)) return target;
   const command = normalizeToolNames(run.command);
-  const possibleCheck = RE_TS_COMPILER_CMD.test(command) || /\btypecheck\b/i.test(command) ||
+  const possibleCheck = isCompilerCommand(command) || /\btypecheck\b/i.test(command) ||
     (Array.isArray(accepted) && accepted.includes(run.command.trim()));
   return possibleCheck ? testCheckKey(run.command) : null;
 }

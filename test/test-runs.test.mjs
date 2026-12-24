@@ -645,13 +645,16 @@ test('Yarn and pnpm compiler shortcuts inspect a shadowing script before grantin
   assert.equal(checks('yarn.cmd vue-tsc'), true);
   assert.equal(checks('pnpm tsc --noEmit'), false);
   assert.equal(checks('pnpm vue-tsc'), true);
+  mkdirSync(join(cwd, 'app'));
+  writeFileSync(join(cwd, 'app/package.json'), JSON.stringify({ scripts: { tsc: 'tsc --noEmit' } }));
+  assert.equal(checks('npm --prefix app run -s tsc'), true);
+  assert.equal(checks('npm --prefix app --prefix . run -s tsc'), false);
   for (const command of ['pnpm -r vue-tsc', 'pnpm -F=app vue-tsc', 'pnpm --dir=app vue-tsc']) {
     assert.equal(checks(command), false, command);
   }
   writeFileSync(join(cwd, 'package.json'), JSON.stringify({ scripts: { tsc: 'yarn tsc' } }));
   assert.equal(checks('yarn tsc'), false);
   assert.equal(checks('yarn.cmd vue-tsc'), true);
-  mkdirSync(join(cwd, 'app'));
   writeFileSync(join(cwd, 'app/package.json'), JSON.stringify({ scripts: { 'vue-tsc': 'echo skipped' }, pad: 'x'.repeat(1024 * 1024) }));
   assert.equal(checks('cd app && yarn.cmd vue-tsc'), false);
 });

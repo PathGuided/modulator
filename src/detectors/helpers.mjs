@@ -3,7 +3,7 @@
 
 import { posix } from 'node:path';
 import { globMatch } from '../contracts/patterns.mjs';
-import { isCurrentDirectoryTool, npxCommandIndex, parseShellCommand } from '../shell-command.mjs';
+import { isCurrentDirectoryTool, npmScriptArgs, npxCommandIndex, parseShellCommand, pnpmLocalOptionWidth } from '../shell-command.mjs';
 
 export const LOOKUP_TOOLS = new Set(['read', 'grep', 'find', 'ls']);
 export const EDIT_TOOLS = new Set(['edit', 'write']);
@@ -67,7 +67,31 @@ export function isNonCheckTsCommand(command) {
 }
 
 export const RE_TS_COMPILER_CMD =
-  /(?:^|[;&|]\s*)(?:npx\s+|npm\s+(?:exec|x)\s+(?:--\s+)?|pnpm\s+(?:exec\s+)?|yarn\s+|bunx\s+|(?:\S*\/)?)?(?:tsc|vue-tsc)(?=[\s;&|<>]|$)/;
+  /(?:^|[;&|]\s*)(?:npx\s+|pnpm\s+(?:exec\s+)?|yarn\s+|bunx\s+|(?:\S*\/)?)?(?:tsc|vue-tsc)(?=[\s;&|<>]|$)/;
+
+// For historical runs without a target, identify the binary after package
+// manager options. Only the adapter can establish project coverage.
+export function isCompilerCommand(command) {
+  if (RE_TS_COMPILER_CMD.test(command)) return true;
+  if (!/\bp?npm\b/.test(command)) return false;
+  return parseShellCommand(command)?.segments.some(({ tokens }) => {
+    let i = tokens.findIndex(arg => !/^[A-Za-z_]\w*=/.test(arg));
+    if (i < 0) return false;
+    const tool = posix.basename(tokens[i++]);
+    if (tool === 'npm') {
+      const [sub, bin] = npmScriptArgs(tokens.slice(i)) ?? [];
+      return (sub === 'exec' || sub === 'x') && /^(?:vue-)?tsc$/.test(bin);
+    }
+    if (tool !== 'pnpm') return false;
+    while (tokens[i]?.startsWith('-')) {
+      const width = tokens[i] === '-C' ? 2 : pnpmLocalOptionWidth(tokens[i], tokens[i + 1]);
+      if (!width) return false;
+      i += width;
+    }
+    if (tokens[i] === 'exec') i += 1;
+    return /^(?:vue-)?tsc$/.test(tokens[i]);
+  }) ?? false;
+}
 
 export const RE_MIX_NO_RESULT =
   /(?:^|\s)(?:--help|-h|--version|-v|--list|--return-errors|--dry-run|--profile-require)(?=[=\s]|$)|(?:^|\s)--exit-status(?:=|\s+)0+(?:\s|$)|\bmix\s+help\b/;

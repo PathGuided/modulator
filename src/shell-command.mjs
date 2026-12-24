@@ -357,6 +357,32 @@ export function npmOptionWidth(option, next) {
   return 0;
 }
 
+// Before --, npm consumes its own options. If the arity is unclear, a later
+// path cannot safely be assigned to the compiler.
+export function npmScriptArgs(args) {
+  const forwarded = [];
+  for (let i = 0; i < args.length; i++) {
+    const arg = args[i];
+    if (arg === '--') return forwarded.concat(args.slice(i + 1));
+    if (!arg.startsWith('-')) {
+      forwarded.push(arg);
+      continue;
+    }
+    const width = npmOptionWidth(arg, args[i + 1]);
+    if (!width || (width === 2 && /^-{2,}$/.test(args[i + 1]))) return null;
+    i += width - 1;
+  }
+  return forwarded;
+}
+
+// pnpm options that leave the package selection unchanged.
+export function pnpmLocalOptionWidth(flag, next) {
+  if (['-s', '--silent', '--verbose', '--offline', '--ignore-scripts', '--color', '--no-color'].includes(flag) ||
+      /^--(?:reporter|color|loglevel|log-level)=\S+$/.test(flag)) return 1;
+  if (['--reporter', '--loglevel', '--log-level'].includes(flag) && /^\w[\w-]*$/.test(next ?? '')) return 2;
+  return 0;
+}
+
 // Only the executable after a launcher is another tool. Keep package script names,
 // project paths and test selectors verbatim when comparing reruns.
 export function npxCommandIndex(words) {

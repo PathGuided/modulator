@@ -1135,7 +1135,10 @@ describe('Stack TypeScript-on-Node Detectors (typescript-node-stack-eval.md cont
       const event = makeFinish({ observations: { facts: { ...verified, ts_typecheck_command: command } } });
       assert.deepEqual(run('ts_typecheck_passed_for_head', event), { matched: false }, command);
     }
-    for (const command of ['npx.cmd tsc --noEmit', 'npm exec -- tsc --noEmit']) {
+    for (const command of [
+      'npx.cmd tsc --noEmit', 'npm exec -- tsc --noEmit', 'npm --all exec -- tsc --noEmit',
+      'npm exec -y -- tsc --noEmit', 'npm --silent x -- tsc', 'pnpm --reporter=silent exec tsc --noEmit',
+    ]) {
       assert.deepEqual(check(verified, [{ ...script, command, passed: false }]), { matched: false }, command);
     }
     assert.deepEqual(check(verified, [{ ...script, command: 'npm exec -- tsc-alias', passed: false }]), { matched: true });

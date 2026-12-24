@@ -23,7 +23,7 @@ import {
 import { commandAndArgs, splitCommands, tokenizeShell } from '../../habit-guards.mjs';
 import {
   filtersKeepEnd, normalizeToolNames, npmOptionWidth, npxCommandIndex, parseShellCommand, readTestSummary,
-  testCaseName, unwrapCommand, withoutToolExtension,
+  npmScriptArgs, pnpmLocalOptionWidth, testCaseName, unwrapCommand, withoutToolExtension,
 } from '../../shell-command.mjs';
 
 const DEFAULT_MAX_FILE_EXCERPT_CHARS = 8192;
@@ -1106,24 +1106,6 @@ function isWindowsShell(words, index) {
 // npm ends option parsing at two or more dashes, even after a missing value.
 const RE_NPM_SEPARATOR = /^-{2,}$/;
 
-// Before --, npm consumes its own options. If the arity is unclear, a later
-// path cannot safely be assigned to the compiler.
-function npmScriptArgs(args) {
-  const forwarded = [];
-  for (let i = 0; i < args.length; i++) {
-    const arg = args[i];
-    if (arg === '--') return forwarded.concat(args.slice(i + 1));
-    if (!arg.startsWith('-')) {
-      forwarded.push(arg);
-      continue;
-    }
-    const width = npmOptionWidth(arg, args[i + 1]);
-    if (!width || (width === 2 && RE_NPM_SEPARATOR.test(args[i + 1]))) return null;
-    i += width - 1;
-  }
-  return forwarded;
-}
-
 function classifyDirectCommandTokens(tokens, segCwd, repoRoot, rawText, depth = 0, timing) {
   let idx = 0;
   while (idx < tokens.length && RE_ENV_ASSIGN.test(tokens[idx])) idx += 1;
@@ -1325,15 +1307,12 @@ function classifyDirectCommandTokens(tokens, segCwd, repoRoot, rawText, depth = 
       // pnpm flags can select other packages. Keep the exit status of a known
       // suite even when the local manifest cannot identify the compiler.
       if (headBase === 'pnpm' && flag !== '-C') {
-        const outputOption = ['--reporter', '--loglevel', '--log-level'].includes(flag);
-        const local = ['-s', '--silent', '--verbose', '--offline', '--ignore-scripts', '--color', '--no-color'].includes(flag) ||
-          /^--(?:reporter|color|loglevel|log-level)=\S+$/.test(flag) ||
-          (outputOption && /^[\w-]+$/.test(rest[subIdx + 1] ?? '') && !rest[subIdx + 1].startsWith('-'));
-        if (!local) {
+        const width = pnpmLocalOptionWidth(flag, rest[subIdx + 1]);
+        if (!width) {
           trustLocalScript = false;
           if (timing) timing.exempt = true;
         }
-        subIdx += outputOption || ['--dir', '-F', '--filter-prod', '--workspace-concurrency'].includes(flag) ? 2 : 1;
+        subIdx += width || (['--dir', '-F', '--filter-prod', '--workspace-concurrency'].includes(flag) ? 2 : 1);
         continue;
       }
       let dirArg = null;
@@ -1367,7 +1346,8 @@ function classifyDirectCommandTokens(tokens, segCwd, repoRoot, rawText, depth = 
       }
       if (timing && dirArg && RE_DYNAMIC_TARGET.test(dirArg)) timing.exempt = true;
       if (dirArg && repoRoot && effectiveSegCwd) {
-        const nextDir = resolveInsideCheckout(repoRoot, resolve(effectiveSegCwd, dirArg));
+        // npm's last --prefix is relative to the original working directory.
+        const nextDir = resolveInsideCheckout(repoRoot, resolve(headBase === 'npm' ? segCwd : effectiveSegCwd, dirArg));
         if (!nextDir.ok) return { kind: 'escaped', raw: rawText };
         effectiveSegCwd = nextDir.absPath;
       }
@@ -1382,7 +1362,8 @@ function classifyDirectCommandTokens(tokens, segCwd, repoRoot, rawText, depth = 
       let execCwd = effectiveSegCwd;
       if (headBase === 'npm') {
         // npm consumes options before `--`. Timing normalization can remove the separator.
-        execArgs = npmScriptArgs(invocation.slice(invocation.indexOf(sub) + 1)) ?? [];
+        const execIndex = timing ? invocation.indexOf(sub) : subIdx;
+        execArgs = npmScriptArgs(invocation.slice(execIndex + 1)) ?? [];
         execCwd = segCwd;
       }
       // npm can replace a package spec such as @scope/tsc with its manifest's binary.
