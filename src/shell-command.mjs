@@ -115,6 +115,7 @@ function splitShellCommand(command, onSubstitution) {
   const commands = [];
   const open = []; // Unclosed `"`, `(` and backticks.
   const substitutionDepths = [];
+  let lastEscaped = -1;
   const heredocs = [];
   let nested = false;
   let start = 0;
@@ -137,6 +138,7 @@ function splitShellCommand(command, onSubstitution) {
     if (ch === '\\' && (inside !== '"' || (next && '"\\$`'.includes(next)))) {
       if (next === undefined) return null;
       i += 1;
+      lastEscaped = i;
     } else if (ch === '`' || (ch === '$' && next === '(')) {
       nested = true;
       if (onSubstitution && ch === '$') {
@@ -165,7 +167,7 @@ function splitShellCommand(command, onSubstitution) {
       }
     } else if (ch === '#') {
       nested = true;
-      if (i > 0 && !/[\s;&|()]/.test(command[i - 1])) continue;
+      if (i > 0 && (lastEscaped === i - 1 || !/[\s;&|()]/.test(command[i - 1]))) continue;
       const end = command.indexOf('\n', i);
       i = end < 0 ? command.length : end - 1;
     } else if (ch === '<' && next === '<') {

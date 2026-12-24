@@ -1650,6 +1650,7 @@ const RE_PIPED_SCRIPT = /\|[ \t]*(?:\S*\/)?(?:node|bun|python[\d.]*|ruby|perl|ph
 const RE_BACKGROUND_JOB = /(?<![&<>|])&(?![&>])/;
 
 // `find` with `/` among its paths. Paths end at the first test, such as `-name`.
+const RE_FIND_COMMAND = new RegExp(String.raw`${RE_COMMAND_START}(?:(?:command|env[ \t]+-i|sudo[ \t]+-n)[ \t]+)?find(?=\s|$)`);
 const RE_ROOT_SEARCH = new RegExp(
   String.raw`${RE_COMMAND_START}find(?:[ \t]+-(?:[HLPEXdsx]+|O\d|D[ \t]+\w+))*(?:[ \t]+--)?(?:[ \t]+[^\s;&|()<>!-][^\s;&|()<>]*)*[ \t]+/+(?=[\s;&|)<>]|$)`);
 // Commands that finish quickly or only read what a search prints.
@@ -1713,10 +1714,12 @@ function isQuickSearch(shell, command) {
   const parts = timingCommands(command);
   if (!parts) return false;
   for (const part of parts) {
-    if (!/\bfind\b/.test(shellSyntax(part))) continue;
+    if (!RE_FIND_COMMAND.test(shellSyntax(part))) continue;
     const find = /\bfind\b/.exec(part);
     if (!find) continue;
-    // A quoted pattern is one operand, including variables or a regex anchor.
+    // Quoted arrays and "$@" can expand into several words, including actions.
+    if (/\$@|\$\{[^}]*@/.test(part)) return false;
+    // A quoted scalar pattern is one operand, including a regex anchor.
     const args = part.slice(find.index + find[0].length)
       .replace(/\s-i?(?:name|path|regex|wholename|lname)\s+(?:'[^']*'|"(?:\\[\s\S]|[^"\\])*")(?=\s|$)/g, ' x');
     if (/(?:^|\s)-(?:exec|ok)(?:dir)?\b/.test(args.replace(/['"\\]/g, '')) ||
@@ -1768,7 +1771,8 @@ function missingTimeLimit(command, cwd) {
       // separator, not whitespace introducing a package subcommand.
       const source = search && exposed !== command ? original + ';' + search.replaceAll('\n', ';') : original;
       if (RE_BACKGROUND_JOB.test(source) || /(?<![\w-])g?timeout\s/.test(source)) return null;
-      if (/\b(?:npm|npx|pnpm|yarn|bun(?!\s+(?:-|<))|(?:ba|da|z|k)?sh|pwsh|powershell|cmd(?=\s+\/))\s/i.test(source)) return null;
+      const programs = search ? source.replace(/(\bfind[ \t]+\/+[ \t]+-i?name[ \t]+)[\w.-]+/g, '$1x') : source;
+      if (/\b(?:npm|npx|pnpm|yarn|bun(?!\s+(?:-|<))|(?:ba|da|z|k)?sh|pwsh|powershell|cmd(?=\s+\/))\s/i.test(programs)) return null;
     }
   }
   return analysis?.isTestRun || RE_INLINE_SCRIPT.test(shell) || RE_PIPED_SCRIPT.test(shell) ? 'check' : 'other';
