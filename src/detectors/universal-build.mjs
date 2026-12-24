@@ -494,7 +494,7 @@ export const UNIVERSAL_BUILD_DETECTORS = Object.freeze([
     description: 'Matches when previously passing test checks fail repeatedly (`min_regressions`, default 2).',
     events: ['tool_result'],
     supportsExpect: false,
-    providesFacts: ['regressed'],
+    providesFacts: ['regressed', 'regressed_check'],
     params: {
       min_regressions: { type: 'integer', min: 1, max: 20 },
     },
@@ -538,12 +538,12 @@ export const UNIVERSAL_BUILD_DETECTORS = Object.freeze([
 
       const regressed = new Set();
       const unresolved = new Map();
+      const command = event.command ?? currentRuns[0].command;
+      const check = testCheckKey(command);
       // A partial pass resets the failure count, but the open check still needs every
       // regressed case to pass together on the revision that clears it.
-      const previous = state?.previousOrigin;
-      if (previous?.regressed_cases && testCheckKey(previous.command) === testCheckKey(event.command)) {
-        for (const line of previous.regressed_cases) unresolved.set(testCaseName(line), line);
-      }
+      const previous = state?.openOrigins?.find((origin) => origin.check === check);
+      for (const line of previous?.regressed_cases ?? []) unresolved.set(testCaseName(line), line);
       for (const run of currentRuns) {
         if (run.passed === null) continue;
         const fails = failsByCheck.get(testCheckKey(run.command));
@@ -559,8 +559,13 @@ export const UNIVERSAL_BUILD_DETECTORS = Object.freeze([
 
       if (regressed.size === 0) return detectorResult(false);
       return {
-        ...detectorResult(true, { facts: { regressed: [...regressed].sort().join(', ') } }),
-        ...(unresolved.size > 0 ? { origin: { regressed_cases: [...unresolved.values()] } } : {}),
+        ...detectorResult(true, {
+          facts: {
+            regressed: [...new Set([...regressed, ...unresolved.keys()])].sort().join(', '),
+            regressed_check: command,
+          },
+        }),
+        origin: { check, ...(unresolved.size > 0 ? { regressed_cases: [...unresolved.values()] } : {}) },
       };
     },
   }),
@@ -595,12 +600,12 @@ export const UNIVERSAL_BUILD_DETECTORS = Object.freeze([
       });
       const latest = latestRunsForRevision(revisions, currentRev, (run) =>
         JSON.stringify([testCheckKey(run.command), run.target]));
-      const status = latestRunStatus(latest);
-      if (!status.matched) return status;
+      // Judge only the check that regressed. Another check that regressed is held separately.
       const relevant = origin?.command
         ? latest.filter(({ run }) => testCheckKey(run.command) === testCheckKey(origin.command))
         : latest;
-      if (!relevant.length) return detectorResult(false);
+      const status = latestRunStatus(relevant);
+      if (!status.matched) return status;
       if (Array.isArray(origin?.regressed_cases) && origin.regressed_cases.length > 0) {
         const passedCases = caseNames(relevant.flatMap(({ run }) => run.passed_cases ?? []));
         const required = origin.regressed_cases.map(testCaseName);

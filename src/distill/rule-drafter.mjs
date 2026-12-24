@@ -477,7 +477,7 @@ export function buildDeterministicRuleDraft(cluster, options = {}) {
       tell: 'Previously passing checks regressed: {regressed}. Isolate and fix the regression before continuing.',
       expect: { detector: 'tests_green' },
       if_ignored: {
-        refuse: 'Resolve and rerun previously passing checks before finishing, or report what blocked verification.',
+        refuse: 'Resolve and rerun this previously passing check before finishing: {regressed_check}. If it is blocked, report what prevents a rerun.',
       },
       limit: { per_session: 1 },
       tags: ['team', 'verification', 'regression'],
