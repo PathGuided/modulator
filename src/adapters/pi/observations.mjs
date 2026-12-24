@@ -1068,11 +1068,19 @@ function classifyDirectCommandTokens(tokens, segCwd, repoRoot, rawText, depth = 
       if (PACKAGE_RUNNERS.has(bin) || /^(?:ba|da|z|k)?sh$/.test(bin)) timing.exempt = true;
     }
   }
-  if (timing && /^(?:ba|da|z|k)?sh$/.test(headBase)) {
-    const option = rest.findIndex(arg => /^-[a-zA-Z]*c[a-zA-Z]*$/.test(arg));
-    if (option > 0) {
-      if (depth >= MAX_SCRIPT_RESOLVE_DEPTH || !rest[option + 1]) timing.exempt = true;
-      else analyzeVerificationCommand(rest[option + 1], { cwd: segCwd, repoRoot, depth: depth + 1, timing });
+  if (timing) {
+    const shell = /^(?:ba|da|z|k)?sh$/.test(headBase);
+    const npmExec = headBase === 'npx' || (headBase === 'npm' && (rest.includes('exec') || rest.includes('x')));
+    if (shell || npmExec) {
+      const option = rest.findIndex(arg => shell
+        ? /^-[a-zA-Z]*c[a-zA-Z]*$/.test(arg)
+        : /^(?:-c|--call)(?:=|$)/.test(arg));
+      if (option > 0) {
+        const flag = rest[option];
+        const body = flag.includes('=') ? flag.slice(flag.indexOf('=') + 1) : rest[option + 1];
+        if (depth >= MAX_SCRIPT_RESOLVE_DEPTH || !body) timing.exempt = true;
+        else analyzeVerificationCommand(body, { cwd: segCwd, repoRoot, depth: depth + 1, timing });
+      }
     }
   }
   if (PACKAGE_RUNNERS.has(headBase)) {
@@ -1507,8 +1515,13 @@ function missingTimeLimit(command, cwd) {
       analyzeVerificationCommand(simplified, { cwd, timing });
       if (timing.exempt) return null;
     }
-    if (timing.unparsed && /(?:^|[\s/;&|(])g?timeout\s/.test(shell)) return null;
-    if (timing.unparsed && /\b(?:npm|pnpm|yarn|bun(?!\s+(?:-|<))|(?:ba|da|z|k)?sh)\s/.test(shell)) return null;
+    if (timing.unparsed) {
+      // Command substitutions still execute inside double quotes. If the
+      // parser cannot isolate them, keep potential hazards visible.
+      const source = /\$\(|\x60/.test(command) ? command : shell;
+      if (RE_BACKGROUND_JOB.test(source) || /\bg?timeout\s/.test(source)) return null;
+      if (/\b(?:npm|npx|pnpm|yarn|bun(?!\s+(?:-|<))|(?:ba|da|z|k)?sh)\s/.test(source)) return null;
+    }
   }
   return analysis?.isTestRun || RE_INLINE_SCRIPT.test(shell) || RE_PIPED_SCRIPT.test(shell) ? 'check' : 'other';
 }
