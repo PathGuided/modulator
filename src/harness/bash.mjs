@@ -1,5 +1,5 @@
 // The harness's only tool: one command, one fresh shell, one bounded result.
-import { spawn } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 
 export const BASH_TOOL = Object.freeze({
   name: 'bash',
@@ -26,8 +26,14 @@ export function shellEnv(env = process.env) {
 }
 
 function killGroup(pid) {
+  if (!pid) return;
   try {
-    process.kill(-pid, 'SIGKILL');
+    if (process.platform === 'win32') {
+      const killed = spawnSync('taskkill', ['/pid', String(pid), '/T', '/F'], { stdio: 'ignore', timeout: 5000 });
+      if (killed.status !== 0) process.kill(pid, 'SIGKILL');
+    } else {
+      process.kill(-pid, 'SIGKILL');
+    }
   } catch { /* The group already exited. */ }
 }
 
@@ -63,7 +69,7 @@ export function runBash({ command, timeoutS = 120, cwd, signal, groups }) {
       signal?.removeEventListener('abort', abort);
       child.stdout.destroy();
       child.stderr.destroy();
-      if (child.pid) {
+      if (child.pid && process.platform !== 'win32') {
         try {
           process.kill(-child.pid, 0);
           groups?.add(child.pid);

@@ -62,12 +62,13 @@ const textOf = message => message.content.filter(block => block.type === 'text')
  * Run one build or review.
  *
  * `complete(context, { signal, sessionId })` returns a Pi AssistantMessage.
- * `reviewer` is the `{ complete, model, contextWindow }` used for self-reviews.
+ * `retry(request, signal)` applies the model's retry policy to individual requests.
+ * `reviewer` is the `{ complete, retry, model, contextWindow }` used for self-reviews.
  * `spend` is shared with self-reviews, so one limit covers the whole run.
  */
 export async function runSession({
   role, task, cwd, repoPath = cwd, complete, model, contextWindow = null, mode = 'active', stacks = [],
-  reviewer = { complete, model, contextWindow },
+  retry = request => request(), reviewer = { complete, retry, model, contextWindow },
   stateDir, runDir, signal, spend, startedAt = Date.now(), minutes, reviewDepth = 0, onWarning = () => {},
 }) {
   if (!isPathOutsideCheckout(runDir, cwd)) throw new Error(`Run directory must be outside the checkout: ${runDir}`);
@@ -100,10 +101,16 @@ export async function runSession({
   }
 
   log({ type: 'session', version: 3, id: sessionId, timestamp: now(), cwd });
-  const { controller, startText, openGates } = await startModulator({
+  const { controller, startText, openGates, reviewRequired, parentLimits } = await startModulator({
     role, mode, cwd, repoPath, stacks, stateDir, scratchDir: join(runDir, 'scratch'), model, sessionId, reviewDepth, reviewRunner, onWarning,
     onDelivery: (event, actions, outcomes) => log({ type: 'modulator', timestamp: now(), event: event.type, actions, outcomes }),
   });
+  if (parentLimits.max_spend_usd != null) spend.limit = Math.min(spend.limit, parentLimits.max_spend_usd);
+  if (parentLimits.max_elapsed_ms != null && parentLimits.max_elapsed_ms < minutes * 60_000) {
+    minutes = parentLimits.max_elapsed_ms / 60_000;
+    const remaining = Math.max(0, parentLimits.max_elapsed_ms - (Date.now() - startedAt));
+    signal = AbortSignal.any([signal, AbortSignal.timeout(remaining)]);
+  }
   const system = systemPrompt({ role, cwd, transcriptPath, startText });
   let messages = [{ role: 'user', content: task, timestamp: Date.now() }];
   let turn = 0;
@@ -239,26 +246,47 @@ export async function runSession({
     if (lastReview && lastReview.verdict !== 'pass') {
       return end('blocked', { reason: 'The last self-review asked for fixes and no later review passed.', findings: lastReview.findings });
     }
+    if (reviewRequired && !attempt.reviewResult) {
+      return end('blocked', { reason: 'The current changes did not receive the required self-review.' });
+    }
     return end('finished', { reviewed: lastReview?.verdict === 'pass', findings: lastReview?.findings ?? [] });
+  }
+
+  // Pi returns only the last response. Charge and record each provider attempt
+  // here so a paid transient failure counts before the next request.
+  async function request() {
+    signal.throwIfAborted();
+    if (spend.usd >= spend.limit) throw new Error('Spending limit reached before retry.');
+    const reply = await complete({ systemPrompt: system, messages, tools: [BASH_TOOL] }, { signal, sessionId });
+    logMessage(reply);
+    controller.onMessageEnd({ message: reply });
+    for (const key of ['input', 'output', 'cacheRead', 'cacheWrite']) usage[key] += reply.usage?.[key] ?? 0;
+    const cost = reply.usage?.cost?.total ?? 0;
+    usage.cost.total += cost;
+    spend.usd += cost;
+    return reply;
   }
 
   try {
     for (;;) {
-      if (signal.aborted) {
-        return await (signal.reason?.name === 'TimeoutError'
-          ? end('out-of-budget', { reason: `Time limit of ${minutes} minutes reached.` })
-          : end('cancelled', { reason: 'The run was cancelled.' }));
+      if (signal.aborted && signal.reason?.name !== 'TimeoutError') {
+        return await end('cancelled', { reason: 'The run was cancelled.' });
+      }
+      if (signal.aborted || Date.now() - startedAt >= minutes * 60_000) {
+        return await end('out-of-budget', { reason: `Time limit of ${minutes} minutes reached.` });
       }
       if (spend.usd >= spend.limit) return await end('out-of-budget', { reason: `Spending limit of $${spend.limit.toFixed(2)} reached.` });
 
-      const reply = await complete({ systemPrompt: system, messages, tools: [BASH_TOOL] }, { signal, sessionId });
       turn += 1;
       log({ type: 'turn_start' });
-      logMessage(reply);
-      for (const key of ['input', 'output', 'cacheRead', 'cacheWrite']) usage[key] += reply.usage?.[key] ?? 0;
-      const cost = reply.usage?.cost?.total ?? 0;
-      usage.cost.total += cost;
-      spend.usd += cost;
+      await controller.onTurnStart();
+      let reply;
+      try {
+        reply = await retry(request, signal);
+      } catch (error) {
+        if (signal.aborted || spend.usd >= spend.limit) continue;
+        return await end('error', { reason: error?.message ?? String(error) });
+      }
       context = ['input', 'output', 'cacheRead', 'cacheWrite'].reduce((sum, key) => sum + (reply.usage?.[key] ?? 0), 0);
       if (signal.aborted) continue;
       if (reply.stopReason === 'error' || reply.stopReason === 'aborted') {
@@ -266,8 +294,6 @@ export async function runSession({
       }
 
       messages.push(reply);
-      await controller.onTurnStart();
-      controller.onMessageEnd({ message: reply });
       const calls = reply.content.filter(block => block.type === 'toolCall');
       if (calls.length) await runCalls(reply, calls);
       else {

@@ -549,11 +549,14 @@ export function importPiJsonl(jsonlOrEvents, options = {}) {
   }
 
   // First pass: detect model, start timestamp, and turn-0 custom facts without consulting wall clock.
-  let detectedModel = options.model ?? null;
+  // Pi transcripts do not state a role or mode. Headless harness runs do.
+  const harnessStart = rawItems.find((item) => item.type === 'harness_start');
+  const harnessRun = harnessStart?.run;
+  const harnessEnd = rawItems.at(-1)?.type === 'harness_end' ? rawItems.at(-1) : null;
+  const harnessOutcome = harnessEnd?.result?.outcome;
+  let detectedModel = options.model ?? (typeof harnessRun?.model === 'string' ? harnessRun.model.trim() : null);
   let firstTimestampMs = null;
   const startFacts = [];
-  // Pi transcripts do not state a role or mode. Headless harness runs do.
-  const harnessRun = rawItems.find((item) => item.type === 'harness_start')?.run;
 
   for (const item of rawItems) {
     const ts = parseTimestampMs(item.timestamp ?? item.message?.timestamp);
@@ -594,7 +597,6 @@ export function importPiJsonl(jsonlOrEvents, options = {}) {
   let lastActivityTurn = 0;
   let activityMessages = 0;
   let completionKind = null;
-  let harnessOutcome = null;
   let truncatedCount = 0;
   let lastStopReason = null;
   const pendingCalls = new Map();
@@ -659,7 +661,6 @@ export function importPiJsonl(jsonlOrEvents, options = {}) {
       continue;
     }
 
-    if (item.type === 'harness_end') harnessOutcome = item.result?.outcome ?? null;
     if (item.type !== 'message_end' || !item.message) continue;
     const msg = item.message;
     if (msg.role === 'assistant' || msg.role === 'toolResult') activityMessages += 1;
@@ -865,11 +866,13 @@ export function importPiJsonl(jsonlOrEvents, options = {}) {
   const elapsedMs = options.wallMs != null ? toNonNegativeInt(options.wallMs) : lastElapsedMs;
   const isTimeout = Boolean(options.timedOut) || options.exitCode === 143 || options.exitCode === 137;
   const failedStop = ['aborted', 'error', 'length'].includes(lastStopReason);
-  const isCancelled = Boolean(options.cancelled) || failedStop || (options.exitCode != null && options.exitCode !== 0 && !isTimeout);
+  const reviewExit = harnessOutcome === 'needs-fix' && options.exitCode === 1;
+  const isCancelled = Boolean(options.cancelled) || failedStop ||
+    (options.exitCode != null && options.exitCode !== 0 && !isTimeout && !reviewExit);
 
   // The headless harness states its outcome. Its last reply alone can be a
   // finish that was refused, so only a completed run counts as accepted.
-  const harnessIncomplete = harnessOutcome !== null && !['finished', 'pass', 'needs-fix'].includes(harnessOutcome);
+  const harnessIncomplete = (harnessStart || harnessEnd) && !['finished', 'pass', 'needs-fix'].includes(harnessOutcome);
   let terminalStatus = completionKind && !unclosedCount && !harnessIncomplete ? 'accepted' : null;
   let terminalKind = completionKind;
   let terminalReason;
@@ -887,7 +890,8 @@ export function importPiJsonl(jsonlOrEvents, options = {}) {
       options.cancelled ? 'Session cancelled' : `Session ended with exit code ${options.exitCode}`;
     incompleteNotes.push(terminalReason);
   }
-  if (harnessIncomplete) incompleteNotes.push(`Harness run ended as "${harnessOutcome}"`);
+  if (harnessIncomplete) incompleteNotes.push(harnessOutcome
+    ? `Harness run ended as "${harnessOutcome}"` : 'Harness log has no terminal result');
   if (!terminalStatus) incompleteNotes.push('Pi transcript ended without a confirmed finish');
   if (unclosedCount > 0) {
     incompleteNotes.push(`${unclosedCount} unclosed tool call(s) at end of transcript`);

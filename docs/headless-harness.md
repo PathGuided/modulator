@@ -14,6 +14,8 @@ From a checkout of this repository, use `node src/cli/harness.mjs`.
 - **`build`** needs a clean Git checkout and leaves its changes there, uncommitted.
 - **`review`** clones the change to a temporary folder, so your checkout does not change. Pull requests need the GitHub CLI (`gh`) and an `origin` remote that has the pull request.
 
+Run the harness from the checkout with Git path overrides such as `GIT_DIR`, `GIT_WORK_TREE` and `GIT_INDEX_FILE` unset. Keep `MODULATOR_STATE_DIR` outside the checkout. The time limit includes preparing the review clone.
+
 ## Models and credentials
 
 The harness loads the installed Pi as a library (tested with Pi 1.10) and reads `auth.json`, `models.json` and `settings.json` from Pi's agent folder. Any provider in those files works, including OAuth logins. Without `--model`, it uses Pi's default model. Providers that a Pi extension registers are not available, because extensions are not loaded.
@@ -24,7 +26,7 @@ The model has one tool, `bash`. Each command runs in a new shell with a timeout 
 
 A reply without a tool call is an attempt to finish. Modulator's finish gates run first, then a self-review in a separate copy of the changes. If the review asks for fixes, the model repairs the work and it is reviewed again, up to three reviews in total.
 
-Every build gets a self-review. `--review-model` runs it on a different model, which is less likely to share the builder's blind spots.
+By default, an active build needs a passing self-review of its current changes. If the diff cannot be observed or the review limit prevents another pass after repairs, the build returns `blocked`. Use `--review-model` to choose a different reviewer.
 
 ## Results
 
@@ -45,14 +47,14 @@ Each run also has an `events.jsonl` file in the format of `pi --mode json`, so `
 | `out-of-budget` | 4 | The spending or time limit was reached. A build keeps its partial changes. |
 | `cancelled` | 130 | You stopped the run. |
 
-The spending limit is checked before each request, so the last request can go over it. Requests to a model without a price in Pi do not count toward it, so set a time limit for those.
+The spending limit is checked before each request, including retries and self-reviews, so the last request can go over it. Tighter spending, time and review limits in `.modulator/config.json` apply. Requests to a model without a price in Pi do not count toward the spending limit, so set a time limit for those.
 
 ## Modulator rules
 
 Universal rules, stack packs (`--stack`), `.modulator/` team packs and trust approval work as they do in Pi. For a review, rules come from your checkout and not from the change under review. `--mode silent` or `--mode off` turns off gates and self-review.
 
 - `use-edit-tools` and `batch-calls` are disabled, because they do not apply to a harness that has only `bash`.
-- `fresh-self-review` runs for every model and up to three times. In Pi it skips some models by name and runs once.
+- `fresh-self-review` runs for every model and up to three times. In Pi it skips some models by name and runs once. Disabling this rule explicitly allows an unreviewed build.
 
 ## Security
 

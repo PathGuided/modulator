@@ -2,12 +2,12 @@
 // Run one case: node --test --test-name-pattern="<name>" test/harness.test.mjs
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, truncateSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
-import { main } from '../src/cli/harness.mjs';
-import { runBash } from '../src/harness/bash.mjs';
+import { main, prepareReview } from '../src/cli/harness.mjs';
+import { killGroups, runBash } from '../src/harness/bash.mjs';
 import { runSession, transcriptProblem } from '../src/harness/session.mjs';
 import { importPiJsonl } from '../src/replay/index.mjs';
 
@@ -54,6 +54,110 @@ const build = ({ outer, cwd }, complete, extra = {}) => runSession({
 const PASS = { verdict: 'pass', summary: 'Correct.', findings: [] };
 const REJECT = { verdict: 'needs-fix', summary: 'Wrong.', findings: [{ severity: 'blocking', summary: 'multiplies', file: 'add.mjs', line: 1 }] };
 const fix = operator => bash(`printf 'export const add = (a, b) => a ${operator} b;\\n' > add.mjs`);
+
+function configure(repo, config) {
+  mkdirSync(join(repo.cwd, '.modulator'));
+  writeFileSync(join(repo.cwd, '.modulator', 'config.json'), JSON.stringify(config));
+  git(repo.cwd, 'add', '.modulator');
+  git(repo.cwd, 'commit', '-qm', 'Configure Modulator');
+}
+
+test('a missing diff digest cannot skip an active self-review', async t => {
+  const repo = setup(t);
+  const { complete } = scripted([() => {
+    truncateSync(join(repo.cwd, 'add.mjs'), 17 * 1024 * 1024);
+    return text('Done.');
+  }]);
+  assert.equal((await build(repo, complete)).outcome, 'blocked');
+});
+
+test('explicitly disabling self-review still permits an unreviewed build', async t => {
+  const repo = setup(t);
+  configure(repo, { disabled_rules: ['fresh-self-review'] });
+  const result = await build(repo, scripted([fix('+'), text('Done.')]).complete);
+  assert.equal(result.outcome, 'finished');
+  assert.equal(result.reviewed, false);
+});
+
+test('the repository review cap stops a second paid review after repair', async t => {
+  const repo = setup(t);
+  configure(repo, { budgets: { retries: { max_review_passes_per_session: 1 } } });
+  const script = scripted([fix('*'), text('Done.'), text(REJECT), fix('+'), text('Fixed.'), text(PASS)]);
+  const result = await build(repo, script.complete);
+  assert.equal(result.outcome, 'blocked');
+  assert.equal(script.steps.length, 1);
+});
+
+test('a tighter repository spending limit stops the next model request', async t => {
+  const repo = setup(t);
+  configure(repo, { budgets: { parent_task_limits: { max_spend_usd: 0.01 } } });
+  const script = scripted([fix('+'), text('Done.')]);
+  assert.equal((await build(repo, script.complete)).outcome, 'out-of-budget');
+  assert.equal(script.contexts.length, 1);
+});
+
+test('an expired repository deadline prevents a first request', async t => {
+  const repo = setup(t);
+  configure(repo, { budgets: { parent_task_limits: { max_elapsed_ms: 1000 } } });
+  const script = scripted([text('Done.')]);
+  const result = await build(repo, script.complete, { startedAt: Date.now() - 2000 });
+  assert.equal(result.outcome, 'out-of-budget');
+  assert.equal(script.contexts.length, 0);
+});
+
+for (const [limit, outcome, requests, cents] of [[0.12, 'out-of-budget', 1, 12], [1, 'blocked', 2, 17]]) {
+  test(`paid retries count toward a $${limit} budget and replay usage`, async t => {
+    const repo = setup(t);
+    let attempts = 0;
+    const complete = async () => ({
+      role: 'assistant', content: [text('No changes.')], timestamp: 0,
+      stopReason: ++attempts === 1 ? 'error' : 'stop',
+      usage: { input: 10, output: 1, cacheRead: 0, cacheWrite: 0, cost: { total: attempts === 1 ? 0.12 : 0.05 } },
+    });
+    const retry = async request => {
+      const reply = await request();
+      return reply.stopReason === 'error' ? request() : reply;
+    };
+    const result = await build(repo, complete, { retry, spend: { usd: 0, limit } });
+    assert.equal(result.outcome, outcome);
+    assert.equal(attempts, requests);
+    assert.equal(Math.round(result.usage.cost.total * 100), cents);
+    const replay = importPiJsonl(readFileSync(join(repo.outer, 'run', 'events.jsonl'), 'utf8'));
+    assert.equal(Math.round(replay.metadata.usage.spend_usd * 100), cents);
+  });
+}
+
+test('a rejected model request closes the log with an error', async t => {
+  const repo = setup(t);
+  const result = await build(repo, async () => { throw new Error('provider unavailable'); });
+  assert.equal(result.outcome, 'error');
+  assert.match(result.reason, /provider unavailable/);
+  const last = readFileSync(join(repo.outer, 'run', 'events.jsonl'), 'utf8').trim().split('\n').at(-1);
+  assert.deepEqual(JSON.parse(last).result, result);
+});
+
+test('a model rejection on abort preserves cancellation', async t => {
+  const cancel = new AbortController();
+  const result = await build(setup(t), async () => {
+    cancel.abort();
+    throw cancel.signal.reason;
+  }, { signal: cancel.signal });
+  assert.equal(result.outcome, 'cancelled');
+});
+
+test('replay requires a terminal harness result and recognizes review exit code 1', () => {
+  const events = [
+    { type: 'harness_start', run: { role: 'review', mode: 'active', model: 'mock/reviewer' } },
+    { type: 'message_end', message: { role: 'assistant', stopReason: 'stop', content: [text(REJECT)] } },
+    { type: 'turn_end' },
+  ];
+  assert.notEqual(importPiJsonl(events).events.at(-1).finish_status, 'accepted');
+  events.push({ type: 'harness_end', result: { outcome: 'needs-fix' } });
+  const review = importPiJsonl(events, { exitCode: 1 });
+  assert.equal(review.events.at(-1).finish_status, 'accepted');
+  assert.equal(review.model, 'mock/reviewer');
+  assert.equal(importPiJsonl(events, { cancelled: true }).events.at(-1).finish_status, 'cancelled');
+});
 
 test('a rejected build is repaired and reviewed again before it finishes', async t => {
   const repo = setup(t);
@@ -182,19 +286,76 @@ test('the model can shorten its transcript but not break it', async t => {
   assert.equal(transcriptProblem([{ role: 'user', content: 'x' }]), null);
 });
 
-test('bash hides credentials, enforces its timeout and does not wait for background processes', async t => {
+test('bash hides credentials and enforces its timeout', async t => {
   const { cwd } = setup(t);
+  const previous = process.env.HARNESS_TEST_API_KEY;
   process.env.HARNESS_TEST_API_KEY = 'secret-value';
-  t.after(() => { delete process.env.HARNESS_TEST_API_KEY; });
-  assert.doesNotMatch((await runBash({ command: 'env', cwd })).text, /secret-value/);
+  t.after(() => {
+    if (previous === undefined) delete process.env.HARNESS_TEST_API_KEY;
+    else process.env.HARNESS_TEST_API_KEY = previous;
+  });
+  assert.doesNotMatch((await runBash({ command: 'echo "$HARNESS_TEST_API_KEY"', cwd })).text, /secret-value/);
+  const started = Date.now();
   assert.equal((await runBash({ command: 'sleep 30', cwd, timeoutS: 0.2 })).timedOut, true);
+  assert.ok(Date.now() - started < 5000);
+});
+
+test('bash tracks background process groups without waiting on POSIX', { skip: process.platform === 'win32' }, async t => {
+  const { cwd } = setup(t);
   const groups = new Set();
+  t.after(() => killGroups(groups));
   const started = Date.now();
   const run = await runBash({ command: 'sleep 30 & echo started', cwd, groups });
   assert.match(run.text, /started/);
   assert.ok(Date.now() - started < 5000);
   assert.equal(groups.size, 1);
-  for (const pid of groups) process.kill(-pid, 'SIGKILL');
+});
+
+test('review refuses inherited Git paths before creating the clone', async t => {
+  const { cwd, outer } = setup(t);
+  const workspace = join(outer, 'workspace');
+  const previous = process.env.GIT_DIR;
+  process.env.GIT_DIR = join(cwd, '.git');
+  try {
+    await assert.rejects(prepareReview(cwd, 'main..main', workspace), /GIT_DIR/);
+  } finally {
+    if (previous === undefined) delete process.env.GIT_DIR;
+    else process.env.GIT_DIR = previous;
+  }
+  assert.equal(existsSync(workspace), false);
+});
+
+async function runReview(cwd, state, target, complete, ...args) {
+  const previous = { cwd: process.cwd(), state: process.env.MODULATOR_STATE_DIR };
+  process.chdir(cwd);
+  try {
+    process.env.MODULATOR_STATE_DIR = state;
+    return await main(['review', target, ...args], {
+      openModel: async () => ({ label: 'mock/workhorse', priced: true, complete }),
+    });
+  } finally {
+    process.chdir(previous.cwd);
+    if (previous.state === undefined) delete process.env.MODULATOR_STATE_DIR;
+    else process.env.MODULATOR_STATE_DIR = previous.state;
+  }
+}
+
+test('review refuses to write run state inside the original checkout', async t => {
+  const { cwd } = setup(t);
+  const state = join(cwd, 'private-runs');
+  await assert.rejects(runReview(cwd, state, 'main..main'), /MODULATOR_STATE_DIR/);
+  assert.equal(existsSync(state), false);
+});
+
+test('the CLI deadline includes review preparation and removes the workspace', async t => {
+  const { cwd, outer } = setup(t);
+  const state = join(outer, 'state');
+  const code = await runReview(cwd, state, 'main..main', undefined, '--minutes', '0.00001');
+  assert.equal(code, 4);
+  const [run] = readdirSync(join(state, 'runs'));
+  const runDir = join(state, 'runs', run);
+  assert.equal(JSON.parse(readFileSync(join(runDir, 'result.json'))).outcome, 'out-of-budget');
+  assert.equal(existsSync(join(runDir, 'workspace')), false);
 });
 
 test('review checks a commit range in a clone and leaves the checkout alone', async t => {
@@ -205,19 +366,7 @@ test('review checks a commit range in a clone and leaves the checkout alone', as
   git(cwd, 'checkout', '-q', 'main');
   const { complete, contexts } = scripted([bash('git diff HEAD; echo x > stray.txt'), text(REJECT)]);
 
-  const previous = { cwd: process.cwd(), state: process.env.MODULATOR_STATE_DIR };
-  process.chdir(cwd);
-  process.env.MODULATOR_STATE_DIR = join(outer, 'state');
-  let code;
-  try {
-    code = await main(['review', 'main..change'], {
-      openModel: async () => ({ label: 'mock/workhorse', priced: true, complete }),
-    });
-  } finally {
-    process.chdir(previous.cwd);
-    if (previous.state === undefined) delete process.env.MODULATOR_STATE_DIR;
-    else process.env.MODULATOR_STATE_DIR = previous.state;
-  }
+  const code = await runReview(cwd, join(outer, 'state'), 'main..change', complete);
   assert.equal(code, 1);
   const [run] = readdirSync(join(outer, 'state', 'runs'));
   const result = JSON.parse(readFileSync(join(outer, 'state', 'runs', run, 'result.json'), 'utf8'));

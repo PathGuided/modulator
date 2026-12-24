@@ -39,7 +39,9 @@ export async function startModulator({
   ])];
   const resolution = resolvePacks(discovered.packs, {
     registry,
-    capabilities: buildPiAdapterCapabilities(),
+    capabilities: buildPiAdapterCapabilities({
+      budgets: { retries: { max_review_passes_per_session: REVIEW_PASSES } },
+    }),
     trustStore: createTrustStore({ stateDir }),
     repoPath,
     interactive: false,
@@ -53,8 +55,7 @@ export async function startModulator({
   }
   for (const warning of resolution.warnings ?? []) onWarning(warning);
 
-  const budgets = structuredClone(resolution.effectiveBudgets.effective);
-  if (budgets.retries.max_review_passes_per_session > 0) budgets.retries.max_review_passes_per_session = REVIEW_PASSES;
+  const budgets = resolution.effectiveBudgets.effective;
   const adapter = createPiAdapter({ cwd, scratchDir, registry, mode, reviewRunner, budgets });
   const engine = createEngine({
     ...enginePackOptions(discovered, resolution),
@@ -87,6 +88,10 @@ export async function startModulator({
 
   return {
     controller,
+    parentLimits: budgets.parent_task_limits,
+    reviewRequired: mode === 'active' && resolution.activeRules.some(
+      ({ pack_layer, rule }) => pack_layer === 'universal' && rule.id === 'fresh-self-review',
+    ),
     startText: Object.values(start.systemPromptOptions?.sections ?? {}).join('\n\n'),
     openGates: () => openGates,
   };

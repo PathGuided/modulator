@@ -23,10 +23,10 @@ export async function openPiModel(reference, cwd) {
     contextWindow: model.contextWindow,
     priced: Boolean(model.cost?.input || model.cost?.output),
     warning,
-    complete: (context, { signal, sessionId }) => piAi.retryAssistantCall(
-      () => runtime.completeSimple(model, context, { signal, sessionId, ...(level === 'off' ? {} : { reasoning: level }) }),
-      retry, signal,
-    ),
+    retry: (request, signal) => piAi.retryAssistantCall(request, retry, signal),
+    complete: (context, { signal, sessionId }) => runtime.completeSimple(model, context, {
+      signal, sessionId, ...(level === 'off' ? {} : { reasoning: level }),
+    }),
     close: () => runtime.settleCredentialWrites(),
   };
 }
