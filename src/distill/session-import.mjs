@@ -23,6 +23,11 @@ function scriptWrites(part) {
   return /\b(?:write_text|writeFile(?:Sync)?)\s*\(|\bopen\([^)\n]*,\s*WRITE_MODE\b/.test(code);
 }
 
+function isFileTarget(path) {
+  return Boolean(path) && !/^(?:&(?:\d+|-)$|\$)/.test(path)
+    && !/^\/(?:dev\/(?:null|std(?:in|out|err)|fd\/\d+|tty)|proc\/(?:self|\d+)\/fd\/\d+)$/.test(path);
+}
+
 // Inspect the original target only after finding an unquoted redirect. A
 // descriptor duplication and /dev/null route output without changing a file.
 function outputRedirect(line, bare) {
@@ -31,7 +36,7 @@ function outputRedirect(line, bare) {
     if (!redirect[1] || redirect[1] === '1') stdout = true;
     const target = line.slice(redirect.index + redirect[0].length);
     const path = /^(?:"([^"]+)"|'([^']+)'|([^\s<>]+))/.exec(target)?.slice(1).find(Boolean);
-    if (path && path !== '/dev/null' && !/^(?:&(?:\d+|-)$|\$)/.test(path)) file = path;
+    if (isFileTarget(path)) file = path;
   }
   return { file, stdout };
 }
@@ -54,7 +59,7 @@ export function shellActions(command, ok = null, workdir) {
     const text = bare.replace(/^(?:(?:if|then|elif|else|do|while)\s+)+/, '').replace(/^(\w+=\S+\s+)+/, '').replace(/^(timeout\s+\S+|time|sudo|command)\s+/, '');
     const redirect = outputRedirect(line, bare);
     const teeTarget = /^tee(?:\s|$)/.test(text)
-      ? commandAndArgs(tokenizeShell(line))?.args.find(arg => !arg.startsWith('-') && arg !== '/dev/null' && !arg.startsWith('$'))
+      ? commandAndArgs(tokenizeShell(line))?.args.find(arg => !arg.startsWith('-') && isFileTarget(arg))
       : null;
     if (teeTarget || (/^(cat|tee|echo|printf|sed|awk)\b/.test(text) && redirect.file)) {
       actions.push({ kind: 'script_edit', path: teeTarget || redirect.file, command: part, ok: result });
@@ -103,7 +108,7 @@ export function toolActions(name, args = {}, ok = null) {
 }
 
 const QUOTED = String.raw`(?:String\.raw)?(["'\`])((?:\\.|(?!\1)[^\\])*)\1`;
-const JS_LITERAL = new RegExp(QUOTED, 'g');
+const JS_TOKEN = new RegExp(String.raw`\/\/[^\n]*|\/\*[\s\S]*?\*\/|` + QUOTED, 'g');
 const SCRIPT_CALL = /\b(?:tools\.(\w+)|(exec_command|apply_patch|write_stdin|eval\(load\([^)]*\)\)))\s*\(\s*/g;
 const unescape = text => text.replace(/\\(n|["'`])/g, (_, c) => (c === 'n' ? '\n' : c));
 
@@ -117,12 +122,13 @@ export function codexScriptActions(script, ok = null) {
     // Mask data before finding calls. Keep dynamic arguments as operations
     // even when their contents cannot be recovered without running the script.
     const values = [];
-    const code = text.replace(JS_LITERAL, (literal, quote, value, index) => {
+    const code = text.replace(JS_TOKEN, (literal, quote, value, index) => {
+      if (!quote) return ' ';
       if (['cmd', 'workdir'].includes(value) && /^\s*:/.test(text.slice(index + literal.length))) return value;
       const dynamic = quote === '`' && value.includes('${');
       values.push(dynamic ? null : literal.startsWith('String.raw') ? value : unescape(value));
       return '@' + (values.length - 1) + '@';
-    }).replace(/\/\/[^\n]*|\/\*[\s\S]*?\*\//g, ' ');
+    });
     for (const match of code.matchAll(SCRIPT_CALL)) {
       const args = code.slice(match.index + match[0].length);
       const name = match[1] ?? match[2];

@@ -165,6 +165,7 @@ test('output routing distinguishes discarded patches, diagnostics and retried fi
   const turns = [{ actions: toolActions('write', { path: '.claude/commands/review.md' }, true) }];
   const run = (cmd, ok = true) => turns.push({ actions: shellActions(cmd, ok) });
   run('echo diagnostic >&2');
+  run('echo diagnostic >/dev/stderr; tee /dev/stdout; printf x >/dev/fd/2');
   run('echo a \\> b');
   run('printf x >/dev/null');
   run('cat template > generated', false);
@@ -200,6 +201,8 @@ test('interrupted Pi replies count as responses without executing their proposed
 test('a patch header search is read-only and a quoted command key still identifies a check', () => {
   const script = 'await tools.exec_command({cmd:"rg -F \'*** Update File: a\' src"}); await tools.exec_command({"cmd":"npm test"})';
   assert.deepEqual(kinds(codexScriptActions(script)), ['lookup', 'check']);
+  assert.deepEqual(kinds(codexScriptActions("// don't skip this\nawait tools.exec_command({cmd:'npm test'})")), ['check']);
+  assert.deepEqual(kinds(codexScriptActions("/* don't */ tools.apply_patch('*** Update File: a')")), ['edit']);
 });
 
 // node --test --test-name-pattern='in-place edit' test/session-habits.test.mjs
