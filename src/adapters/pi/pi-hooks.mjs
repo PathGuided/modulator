@@ -34,6 +34,7 @@ import {
   isPathOutsideCheckout,
   sha256Prefixed,
 } from './observations.mjs';
+import { citesSource, describeFinding, findingsToAnswer, quotesRequirement } from './isolated-review.mjs';
 import { createStackSession, finishStackEvidence } from '../stack-session.mjs';
 
 const RE_SESSION_ID = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/;
@@ -359,6 +360,7 @@ export function createPiHookController({
   initialSeq = 0,
   onEvent = null,
   onDelivery = null,
+  rejectionHelp = 'Call modulator_complete_build with rejected_findings. For a requirement conflict, use { "finding": <number>, "requirement": "<exact words from the spec or the user>" }. For a factual error, use { "finding": <number>, "evidence": "<path>:<line>: <exact source text, 8+ characters>" }. The user must verify your interpretation.',
   onReviewSkipped = (message) => process.stderr.write(`modulator: ${message}\n`),
 } = {}) {
   if (!adapter || typeof adapter.getCapabilities !== 'function' || typeof adapter.applyDecision !== 'function') {
@@ -395,6 +397,8 @@ export function createPiHookController({
   let startMetadata = {};
   let engineMode = null;
   let cancellationRecorded = false;
+  // The review whose findings the builder has not answered yet.
+  let openReview = null;
   let lastReviewFailure = null;
   const reviewSkipsTold = new Set();
   let lastObservedRevision = null;
@@ -555,6 +559,7 @@ export function createPiHookController({
     cancellationRecorded = false;
     repairRound = 0;
     reviewRound = 0;
+    openReview = null;
     lastReviewFailure = null;
     reviewSkipsTold.clear();
     lastObservedRevision = null;
@@ -1039,6 +1044,7 @@ export function createPiHookController({
     const finishEvidence = finishStackEvidence;
 
     function recordAccepted(attempt, reason) {
+      if (role === 'build') openReview = null;
       const accepted = recordAndValidateEvent({
         schema_version: SCHEMA_VERSIONS.EVENT,
         session_id: sessionId, phase, role, turn, seq: nextSeq(),
@@ -1179,6 +1185,12 @@ export function createPiHookController({
           };
         }
 
+        if (rr.verdict === 'needs-fix') {
+          openReview = {
+            result: rr, reviewedDiff: observations.git?.diff_sha256, lastDiff: observations.git?.diff_sha256,
+            open: findingsToAnswer(rr), rejected: [], refused: false, stopped: false,
+          };
+        }
         // Return to builder for repair (needs-fix, failed, timeout, cancelled NEVER count as pass).
         if (rr.verdict === 'cancelled' && (cancellationRecorded || deliveryCtx.signal?.aborted)) {
           return { accepted: false, refused: true, reviewResult: rr, decision, outcomes };
@@ -1189,7 +1201,10 @@ export function createPiHookController({
         return {
           accepted: false,
           refused: true,
-          reason: [verdictCtx.finishRefusal?.reason, reviewOut.repairPrompt].filter(Boolean).join('\n') ||
+          reason: [
+            verdictCtx.finishRefusal?.reason, reviewOut.repairPrompt,
+            rr.verdict === 'needs-fix' && `Reject incorrect findings with evidence. ${rejectionHelp}`,
+          ].filter(Boolean).join('\n') ||
             reviewOut.failure_reason || 'Isolated review did not pass.',
           reviewResult: rr,
           enteredRepairPhase: phase,
@@ -1224,20 +1239,102 @@ export function createPiHookController({
       };
     }
 
+    const answer = openReview && role === 'build'
+      ? answerOpenReview(event, observations.git, ctx)
+      : null;
+    if (answer?.refused) return { ...answer, decision, outcomes };
+
     if (deliveryCtx.turnTailMessages.length > 0) {
       pendingTurnTailMessages.push(...deliveryCtx.turnTailMessages);
     }
 
-    recordAccepted(observations);
+    // The quoted requirements stay out of the event log, like the spec itself.
+    recordAccepted(observations, answer?.rejectedFindings.length
+      ? `Builder rejected review findings: ${answer.rejectedFindings.map(r => r.number).join(', ')}` : undefined);
     const reviewSkipReason = describeSkippedReview(decision);
     if (reviewSkipReason) tellReviewSkipped(reviewSkipReason, ctx);
     return {
       accepted: true,
       refused: false,
       ...(reviewSkipReason ? { reviewSkipReason } : {}),
+      ...answer,
       decision,
       outcomes,
     };
+  }
+
+  /**
+   * Check that each finding of the last review was answered. Nothing reviews a
+   * repair here, so a changed diff answers every finding the builder does not
+   * reject. Refuses once, then stops without accepting: a builder that cannot
+   * answer must not loop, and must not finish either.
+   */
+  function answerOpenReview({ rejected_findings: rejections = [], requirements = '' }, git, ctx) {
+    const review = openReview;
+    // A clean checkout has no diff. Missing or incomplete Git data cannot prove a repair.
+    const diffSha256 = git?.dirty === false ? null : git?.diff_sha256;
+    const changed = diffSha256 !== undefined && diffSha256 !== review.lastDiff;
+    const isRejected = number => review.rejected.some(r => r.number === number);
+    const problems = [];
+    for (const { finding: number, requirement, evidence } of rejections) {
+      if (!review.open.includes(number) || isRejected(number)) continue;
+      if (evidence !== undefined) {
+        if (requirement !== undefined) {
+          problems.push(`Finding ${number}: give either a requirement or factual evidence, not both.`);
+        } else if (citesSource(checkoutRoot(sessionCwd), evidence)) {
+          review.rejected.push({ number, evidence, verified: false });
+        } else {
+          problems.push(`Finding ${number}: cite a repository-relative path, line number and at least 8 exact characters from that line.`);
+        }
+      } else if (quotesRequirement(requirement, requirements)) {
+        review.rejected.push({ number, requirement: String(requirement) });
+      } else {
+        problems.push(`Finding ${number} was not rejected: "${requirement}" is not in the spec or the user's messages. Quote the requirement's own words, not only its ID.`);
+      }
+    }
+    const open = review.open.filter(number => !isRejected(number) &&
+      (!changed || rejections.some(r => r.finding === number)));
+
+    if (open.length === 0) {
+      const { result, rejected } = review;
+      if (rejected.length) {
+        const details = rejected.map(r => {
+          const reason = r.evidence ? `Factual rejection (unverified): ${r.evidence}` : `Requirement quoted: "${r.requirement}"`;
+          return `${describeFinding(result, r.number)}\n${reason}`;
+        });
+        tellUser(ctx, `modulator: the build finished without applying these review findings. Check each rejection.\n${details.join('\n')}`);
+      }
+      return { rejectedFindings: rejected, changedSinceReview: diffSha256 !== review.reviewedDiff };
+    }
+
+    // A later attempt must answer what is still open, not repeat this change.
+    review.open = open;
+    if (changed) review.lastDiff = diffSha256;
+    const list = open.map(number => describeFinding(review.result, number)).join('\n');
+    if (!review.refused) {
+      review.refused = true;
+      return {
+        accepted: false, refused: true,
+        reason: [
+          'Cannot finish yet. These review findings are neither fixed nor rejected:', list, ...problems,
+          `Fix each correct finding. ${rejectionHelp}`,
+          'If you finish again without doing either, the build stops and the user is told that these findings are open.',
+        ].join('\n'),
+      };
+    }
+    if (!review.stopped) {
+      review.stopped = true;
+      tellUser(ctx, `modulator: the build stopped and was not accepted. These review findings are still open:\n${list}\nTell the agent to fix them, or which ones to skip.`);
+    }
+    return {
+      accepted: false, refused: true, stopped: true,
+      reason: ['Build stopped, not accepted. These review findings are still open:', list, ...problems].join('\n'),
+    };
+  }
+
+  function tellUser(ctx, message) {
+    if (ctx?.hasUI) ctx.ui.notify(message, 'warning');
+    else if (ctx?.hasUI === false) process.stderr.write(message + '\n');
   }
 
   /**
@@ -1259,7 +1356,7 @@ export function createPiHookController({
     const finishKind = role === 'chat' ? 'reply' : 'stop';
     const result = await onFinishAttempt({ finish_kind: finishKind }, ctx);
     if (currentMode === 'silent' || adapter.getMode() !== 'active' || cancellationRecorded ||
-        ctx.signal?.aborted || result.accepted) return undefined;
+        ctx.signal?.aborted || result.accepted || result.stopped) return undefined;
 
     const entries = Array.isArray(event.entries) ? event.entries : [];
     return {

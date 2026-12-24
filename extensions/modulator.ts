@@ -285,24 +285,27 @@ function buildReviewBriefFromBuildParams(
 	return ["The builder's own report, not verified:", ...parts].join("\n").slice(0, 4000);
 }
 
-function userMessageText(content: string | { type: string; text?: string }[]): string {
+function userMessageText(content: string | { type: string; text?: string }[], forQuote: boolean): string {
 	const text = typeof content === "string"
 		? content
-		: content.map((block) => block.type === "text" ? block.text : `[${block.type} not included]`).join("\n\n");
+		: content.map((block) => block.type === "text" ? block.text : forQuote ? "" : `[${block.type} not included]`).join("\n\n");
 	// Pi expands skill commands. The build skill's own steps are not the user's request.
 	const skill = parseSkillBlock(text);
-	return skill?.name.startsWith("modulator-")
-		? `/skill:${skill.name} ${skill.userMessage ?? ""}`.trim()
-		: text;
+	if (!skill?.name.startsWith("modulator-")) return text;
+	return forQuote ? skill.userMessage ?? "" : `/skill:${skill.name} ${skill.userMessage ?? ""}`.trim();
+}
+
+function userMessages(ctx: ExtensionContext, forQuote: boolean): string[] {
+	// The branch keeps messages from before a compaction or a resumed session.
+	return ctx.sessionManager.getBranch().flatMap((entry) =>
+		entry.type === "message" && entry.message.role === "user"
+			? [userMessageText(entry.message.content, forQuote)]
+			: []);
 }
 
 /** What the change was asked to do. Never shortened: a partial spec would read as the whole one. */
 function buildReviewTask(spec: AttachedSpec | null, ctx: ExtensionContext): string {
-	// The branch keeps messages from before a compaction or a resumed session.
-	const messages = ctx.sessionManager.getBranch().flatMap((entry) =>
-		entry.type === "message" && entry.message.role === "user"
-			? [userMessageText(entry.message.content)]
-			: []);
+	const messages = userMessages(ctx, false);
 	return [
 		spec && `The spec the user attached, in full:\n<spec>\n${spec.markdown}\n</spec>`,
 		messages.length > 0 && [
@@ -337,6 +340,23 @@ const completeBuildParameters = Type.Object({
 		Type.String({
 			description: "Optional residual caveats or follow-up notes.",
 		}),
+	),
+	rejected_findings: Type.Optional(
+		Type.Array(
+			Type.Object({
+				finding: Type.Number({ description: "Number of the finding in the review message." }),
+				requirement: Type.Optional(Type.String({
+					description: "The requirement it contradicts, in the exact words of the spec or the user.",
+				})),
+				evidence: Type.Optional(Type.String({
+					description: "For a factual error, cite path:line: exact source text (at least 8 characters from that line).",
+				})),
+			}),
+			{
+				description:
+					"After a needs-fix review, give exactly one of requirement or evidence per rejected finding. The user sees each rejection.",
+			},
+		),
 	),
 });
 
@@ -1224,6 +1244,11 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 							finish_kind: "completion_tool",
 							signal,
 							review_brief: reviewBrief,
+							rejected_findings: params.rejected_findings,
+							// Prompt framing and generated labels are not user requirements.
+							requirements: params.rejected_findings?.length
+								? [activeSpec?.markdown, ...(lastCtx ? userMessages(lastCtx, true) : [])]
+								: [],
 						},
 						lastCtx ?? {},
 					);
@@ -1246,19 +1271,27 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 								enteredRepairPhase: result.enteredRepairPhase ?? null,
 							},
 							isError: true,
+							...(result.stopped ? { terminate: true } : {}),
 						};
 					}
 
 					v2FinishAccepted = true;
+					const rejected = result.rejectedFindings ?? [];
 					v2MatrixIds = [];
 					return {
-						content: [{ type: "text", text: "Build completion accepted." }],
+						content: [{
+							type: "text",
+							text: rejected.length
+								? `Build completion accepted. Review findings not applied: ${rejected.map((r: any) => r.number).join(", ")}.`
+								: "Build completion accepted.",
+						}],
 						details: {
 							ok: true,
 							summary: params.summary,
 							tests_run: params.tests_run ?? [],
 							notes: params.notes,
 							reviewResult: result.reviewResult ?? null,
+							...(rejected.length ? { rejectedFindings: rejected } : {}),
 							reviewSkipReason: result.reviewSkipReason ?? null,
 						},
 						terminate: true,

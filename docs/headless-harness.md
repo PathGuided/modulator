@@ -87,7 +87,11 @@ The model has one tool, `bash`. Each command runs in a new shell with a timeout 
 
 A reply without a tool call is an attempt to finish. Modulator's finish gates run first, then a self-review in a separate copy of the changes. If the review asks for fixes, the model repairs the work and it is reviewed again, up to three reviews in total.
 
-By default, an active build needs a passing self-review of its current changes. If the diff cannot be observed or the review limit prevents another pass after repairs, the build returns `blocked`, and `reason` says why the review was skipped. Use `--review-model` to choose a different reviewer.
+A review can be wrong. The model can reject a finding in its final reply by quoting the task or citing source code. For example, if the reviewer claims a function is never imported, the builder can write `Rejected 1 evidence: src/main.js:12: import { run } from './run.js'`. The harness checks that the cited line contains the quoted text (at least eight characters). It leaves the factual conclusion for you to verify.
+
+If the model rejects every blocking finding and the reviewed code is unchanged, the build finishes with `reviewed: false`. Check `rejected_findings` to decide whether each rejection is justified.
+
+By default, an active build needs a passing self-review of its current changes, or a rejection of each blocking finding. If the diff cannot be observed or the review limit prevents another pass after repairs, the build returns `blocked`, and `reason` says why the review was skipped. Use `--review-model` to choose a different reviewer.
 
 ## Results
 
@@ -115,7 +119,7 @@ Each run also has an `events.jsonl` file in the format of `pi --mode json`, so `
 
 | Outcome | Exit code | Meaning |
 | --- | --- | --- |
-| `finished` | 0 | The build ended with no open finish gate. `reviewed` says whether a self-review passed. |
+| `finished` | 0 | The build ended with no open finish gate. `reviewed` says whether a self-review passed. If the model rejected findings, `rejected_findings` gives each one's position in `findings`, from 1, and either the quoted `requirement` or the source `evidence` marked `verified: false`. |
 | `pass` | 0 | The review found nothing blocking. |
 | `needs-fix` | 1 | The review found a blocking problem. |
 | `error` | 2 | The run could not start, or a model request failed. |

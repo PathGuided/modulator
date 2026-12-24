@@ -23,6 +23,7 @@ import {
   REVIEW_OUTCOME_VERDICT_SET,
 } from '../../contracts/index.mjs';
 import {
+  captureFileExcerpt,
   captureGitObservation,
   isPathOutsideCheckout,
 } from './observations.mjs';
@@ -220,6 +221,55 @@ function normalizeFindings(rawFindings) {
   return findings;
 }
 
+// A `needs-fix` verdict without findings still leaves its summary to answer.
+export function listFindings(reviewResult) {
+  return reviewResult.findings?.length
+    ? reviewResult.findings
+    : [{ severity: 'blocking', summary: reviewResult.summary || 'No detail given.' }];
+}
+
+export function describeFinding(reviewResult, number) {
+  const f = listFindings(reviewResult)[number - 1];
+  const loc = f.path ? ` (${f.path}${f.line ? `:${f.line}` : ''})` : '';
+  return `${number}. [${f.severity}]${f.id ? ` ${f.id}` : ''}${loc}: ${f.summary}`;
+}
+
+/** Numbers of the findings a builder must fix or reject: the blocking ones, or all when none is blocking. */
+export function findingsToAnswer(reviewResult) {
+  const findings = listFindings(reviewResult);
+  const blocking = findings.some(f => f.severity === 'blocking');
+  return findings.flatMap((f, i) => !blocking || f.severity === 'blocking' ? [i + 1] : []);
+}
+
+// Shorter text, such as a bare REQ-1, would match without saying what the requirement is.
+const MIN_QUOTE_LENGTH = 8;
+
+function plainText(text) {
+  return String(text ?? '').toLowerCase().replace(/["'“”‘’`*]/g, '').replace(/\s+/g, ' ').trim();
+}
+
+/**
+ * Whether `quote` is text from what the user asked for. This proves that the
+ * requirement exists, not that a finding contradicts it: the user judges that.
+ */
+export function quotesRequirement(quote, requirements) {
+  // Builders write "REQ-1: ..." although the spec has the ID in a heading.
+  const text = plainText(quote).replace(/^req-[\w.-]+\W*/, '').replace(/[\s.,;:…]+$/, '');
+  const sources = Array.isArray(requirements) ? requirements : [requirements];
+  return text.length >= MIN_QUOTE_LENGTH && sources.some(source => plainText(source).includes(text));
+}
+
+// Check that the cited source exists. The user judges whether it disproves the finding.
+export function citesSource(root, evidence) {
+  if (typeof evidence !== 'string' || /[\x00-\x1f\x7f]/.test(evidence)) return false;
+  const match = /^([^:]+):([1-9]\d*):(.+)$/.exec(evidence);
+  if (!match) return false;
+  const [, path, line, fragment] = match;
+  if (isAbsolute(path) || fragment.trim().length < MIN_QUOTE_LENGTH) return false;
+  const { excerpt } = captureFileExcerpt(root, path, { startLine: Number(line), maxLines: 1 });
+  return excerpt?.start_line === Number(line) && excerpt.content.includes(fragment.trim());
+}
+
 /**
  * Build a concise repair prompt from a structured `review_result` for returning
  * findings to the builder session.
@@ -230,16 +280,13 @@ export function formatReviewFindingsForBuilder(reviewResult) {
   const lines = [];
   if (reviewResult.verdict === 'needs-fix') {
     lines.push(
-      `[modulator review: needs-fix] Reviewer (${reviewResult.reviewer_session_id}) found issues to repair before finishing:`,
+      `[modulator review: needs-fix] Reviewer (${reviewResult.reviewer_session_id}) reported these problems:`,
     );
-    for (const f of reviewResult.findings ?? []) {
-      const loc = f.path ? ` (${f.path}${f.line ? `:${f.line}` : ''})` : '';
-      lines.push(`- [${f.severity}]${f.id ? ` ${f.id}` : ''}${loc}: ${f.summary}`);
-    }
+    listFindings(reviewResult).forEach((_, i) => lines.push(describeFinding(reviewResult, i + 1)));
     if (reviewResult.summary) {
       lines.push(`Summary: ${reviewResult.summary}`);
     }
-    lines.push('Fix the findings above, re-verify your changes, and attempt completion again.');
+    lines.push('The reviewer can be wrong. Before you change code, check each finding against the spec and the user\'s requests. Fix the findings that are correct, re-verify your changes, and attempt completion again.');
     return lines.join('\n');
   }
   lines.push(

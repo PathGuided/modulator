@@ -1290,13 +1290,13 @@ setTimeout(() => process.exit(1), 4000);
   }
 });
 
-// Stand-in reviewer: records the prompt Pi would read from stdin, then passes the change.
-function installPromptRecorder(ws) {
+// Stand-in reviewer: records the prompt Pi would read from stdin, then returns the review.
+function installPromptRecorder(ws, review = { verdict: 'pass', findings: [] }) {
   const log = join(ws.outer, 'review-prompt.txt');
   writeFileSync(join(ws.outer, 'pi'), `#!/usr/bin/env node
 const fs = require('node:fs');
 fs.writeFileSync(${JSON.stringify(log)}, fs.readFileSync(0, 'utf8'));
-const text = JSON.stringify({ verdict: 'pass', findings: [] });
+const text = JSON.stringify(${JSON.stringify(review)});
 console.log(JSON.stringify({ type: 'message_end', message: { role: 'assistant', stopReason: 'stop', content: [{ type: 'text', text }] } }));
 `, { mode: 0o755 });
   return { PATH: ws.outer + delimiter + process.env.PATH, readPrompt: () => readFileSync(log, 'utf8') };
@@ -1352,6 +1352,41 @@ test('v2 review receives every user request when no spec is attached and the bui
   const prompt = readPrompt();
   assert.match(prompt, /The route must be called \/metrics[^]*Add that route/);
   assert.doesNotMatch(prompt, /Batched Parallel Discovery/, 'the build skill is not the user request');
+});
+
+// node --test --test-name-pattern='v2 build can reject' test/v2-e2e.test.mjs
+test('v2 build can reject a finding with the user words, and otherwise ends unaccepted', async t => {
+  const review = { verdict: 'needs-fix', findings: [{ severity: 'HIGH', summary: 'Remove the /metrics route' }] };
+  const complete = rejected_findings => () => piAi.fauxAssistantMessage([
+    piAi.fauxToolCall('modulator_complete_build', { summary: 'Added it', ...(rejected_findings && { rejected_findings }) }),
+  ], { stopReason: 'toolUse' });
+  const run = async (...finishes) => {
+    const ws = makeTempGitRepo();
+    t.after(ws.cleanup);
+    const { PATH } = installPromptRecorder(ws, review);
+    return runV2PiSession({
+      workspace: ws, env: { PI_MODULATOR_ROLE: 'build', PATH }, prompts: ['Add a /metrics route'],
+      responses: [addRoute, complete(), ...finishes, () => piAi.fauxAssistantMessage('Not reached.')],
+    });
+  };
+
+  const rejected = await run(complete([{ finding: 1, requirement: 'Add a /metrics route' }]));
+  assert.equal(rejected.toolResults.at(-1).isError, false);
+  assert.equal(rejected.toolResults.at(-1).details.rejectedFindings[0].requirement, 'Add a /metrics route');
+  assert.match(rejected.uiNotices.at(-1).message, /Remove the \/metrics route/);
+
+  const evidence = "src/routes.mjs:4: '/metrics',";
+  const factual = await run(complete([{ finding: 1, evidence }]));
+  assert.deepEqual(factual.toolResults.at(-1).details.rejectedFindings, [{ number: 1, evidence, verified: false }]);
+  assert.match(factual.uiNotices.at(-1).message, /unverified.*src\/routes.mjs:4/i);
+
+  const wrapper = await run(complete([{ finding: 1, requirement: 'oldest first' }]), complete());
+  assert.equal(wrapper.toolResults.at(-1).isError, true, 'prompt framing cannot justify a rejection');
+
+  const ignored = await run(complete(), complete());
+  assert.equal(ignored.toolResults.at(-1).isError, true);
+  assert.equal(ignored.contexts.length, 4, 'the run ends at the second unanswered finish');
+  assert.match(ignored.uiNotices.at(-1).message, /not accepted/);
 });
 
 // node --test --test-name-pattern='v2 artifacts' test/v2-e2e.test.mjs
