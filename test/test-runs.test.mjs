@@ -335,24 +335,43 @@ function controllerFor(cwd) {
   return { engine, controller: createPiHookController({ adapter, engine, role: 'build' }) };
 }
 
-// node --test --test-name-pattern='limits only test commands' test/test-runs.test.mjs
-test('limits only test commands that have no time limit', async (t) => {
-  const { controller } = controllerFor(repo(t, { test: 'node --test' }));
+// node --test --test-name-pattern='time limit by kind' test/test-runs.test.mjs
+test('commands without a limit get a time limit by kind of command', async (t) => {
+  const { controller } = controllerFor(repo(t, {
+    test: 'node --test', deploy: 'prisma migrate deploy && node deploy.mjs', serve: 'node server.mjs &',
+  }));
   for (const [input, timeout] of [
     [{ command: 'npm test' }, 600],
     [{ command: 'npm run build && npm test 2>&1 | tail' }, 600],
     // The runner's own limit applies to each test and does not stop a hanging process.
     [{ command: 'node --test --test-timeout=30000' }, 600],
     [{ command: 'npm test', timeout: 1200 }, 1200],
+    [{ command: 'npm test -- --test-name-pattern timeout test/api.test.mjs' }, 600],
+    [{ command: 'npm test -- --test-name-pattern bash' }, 600],
     // Pi reports an invalid limit to the model; replacing it would hide the mistake.
     [{ command: 'npm test', timeout: 0 }, 0],
     [{ command: 'timeout 1200 npm test && npm run lint' }, undefined],
-    [{ command: 'npm run dev' }, undefined],
+    [{ command: 'node --input-type=module -e "\nimport x from \'./a.mjs\';\nawait x() && 1;\n"' }, 600],
+    [{ command: "python3 - <<'EOF'\nimport a  # don't & stop\na.run()\nEOF" }, 600],
+    [{ command: 'echo "x()" | node' }, 600],
+    [{ command: 'npm run dev' }, 1800],
+    [{ command: 'npm install && npm run build > build.log 2>&1' }, 1800],
+    [{ command: 'node -r dotenv/config server.mjs' }, 1800],
+    [{ command: 'curl "http://localhost/?a=1&b=2" # a & b' }, 1800],
+    [{ command: 'npm run build', timeout: 5 }, 5],
+    [{ command: 'cd app\ntimeout 1h make' }, undefined],
+    // At a limit Pi also stops background processes, which the model may want to keep.
     [{ command: 'npm test &' }, undefined],
+    [{ command: 'npm run dev > dev.log 2>&1 &\nsleep 5; curl localhost' }, undefined],
+    // A migration stopped part-way can leave the database half changed.
     [{ command: 'npm test --workspace api' }, undefined],
     [{ command: 'npm test --workspaces' }, undefined],
     [{ command: 'npm run db:test-rollback' }, undefined],
     [{ command: 'npx prisma migrate deploy && npm test' }, undefined],
+    [{ command: 'bash -c "mix ecto.migrate"' }, undefined],
+    [{ command: 'npm run deploy' }, undefined],
+    [{ command: 'npm run serve' }, undefined],
+    [{ command: "bash -c 'node server.mjs & wait'" }, undefined],
     [{ command: 'mix ecto.migrate && mix test' }, undefined],
     [{ command: 'npm test && npm run rollback' }, undefined],
     [{ command: 'node --test test/rollback.test.mjs' }, 600],
@@ -364,11 +383,167 @@ test('limits only test commands that have no time limit', async (t) => {
   }
 });
 
+// node --test --test-name-pattern='wrapped and redirected' test/test-runs.test.mjs
+test('wrapped and redirected commands retain explicit limits and package exemptions', (t) => {
+  const cwd = repo(t, { deploy: 'prisma migrate deploy', build: 'node build.mjs', 'with-env': 'env', test: 'mocha' });
+  const inline = 'console.log(`npm test`); setInterval(() => {}, 1000)';
+  for (const [command, check, other] of [
+    ["node --input-type=module -e '" + inline + "'", true, false],
+    ["node <<'EOF'\n" + inline + '\nEOF', true, false],
+    ['timeout 3600 make && npm test', false, false],
+    ['set -e; npm test', false, true],
+    ['set -e; node --test --test-timeout 5000', false, true],
+    ['node --test --test-timeout 5000 > "$LOG"', false, true],
+    ['set -e; timeout 3600 node --test', false, false],
+    ['timeout "3600" make', false, false],
+    ['timeout -k 5 0 make > log', false, true],
+    ['sudo timeout 3600 make', false, false],
+    ['env -u CI timeout 3600 make', false, false],
+    ['exec timeout 3600 make', false, false],
+    ['pnpm exec timeout 3600 make', false, false],
+    ['echo data | exec timeout 3600 make', false, false],
+    ['pnpm exec node server.mjs', false, true],
+    ['corepack pnpm run deploy', false, false],
+    ['corepack yarn run deploy', false, false],
+    ['corepack pnpm@9 run build', false, true],
+    ['corepack yarn tsc --noEmit', true, false],
+    ['if [ -f package.json ]; then timeout 3600 npm test; fi', false, false],
+    ['if [ -f package.json ]; then npm run deploy; fi', false, false],
+    ['if [ -f package.json ]; then npm run build; fi', false, true],
+    ['for task in a b; do timeout 3600 make; done', false, false],
+    ['npm test -- --recursive', true, false],
+    ['npm test -- --grep timeout --bail', true, false],
+    ['npm test -- --grep npm', true, false],
+    ['npm test -- -r ./setup.js', true, false],
+    ['npm exec -- timeout 3600 make', false, false],
+    ['npm run with-env -- timeout 3600 make', false, false],
+    ['npm run with-env -- npm run deploy', false, false],
+    ['npm run with-env -- make', false, true],
+    ["npm exec -c 'timeout 3600 make'", false, false],
+    ["npx --call='npm run deploy'", false, false],
+    ["npm exec -c 'npm run build'", false, true],
+    ["node <<EOF\nconsole.log('$(timeout 3600 make)')\nEOF", false, false],
+    ["node <<EOF\nconsole.log('$(npm run deploy)')\nEOF", false, false],
+    ["node <<'EOF'\nconsole.log('$(npm run deploy)')\nEOF", true, false],
+    ['output="$(timeout 3600 make)"', false, false],
+    ['output="$(npm run deploy)"', false, false],
+    ['output="$(node server.mjs & wait)"', false, false],
+    ["echo '$(npm run deploy)'", false, true],
+    ['output="$(git status)"', false, true],
+    ['env -u CI npm run deploy', false, false],
+    ['env -u CI rollback', false, false],
+    ['env -u CI node -e "run()"', true, false],
+    ['env -u CI npm run build', false, true],
+    ['cd .. && node server.mjs', false, true],
+    ['cd .. && npm run build', false, false],
+    ['pushd app && npm run build', false, false],
+    ['popd && npm run build', false, false],
+    ['timeout "$SECONDS_TO_WAIT" make', false, false],
+    ['echo data | timeout "3600" make', false, false],
+    ['npm run build\nnpm test', false, true],
+    ['npm test &&\nnpm run lint', false, true],
+    ['npm run build ||\n npm run deploy', false, false],
+    ['npm test > "test results.log"', false, true],
+    ['npm test > "$LOG" 2>&1', false, true],
+    ['npm run deploy > "$LOG"', false, false],
+    ['npm test > "$(timeout 3600 make)"', false, false],
+    ['custom-wrapper timeout 3600 make', false, false],
+    ['npm run deploy > "test results.log"', false, false],
+    ['npm run -- deploy', false, false],
+    ['npm run --silent -- deploy', false, false],
+    ['npm run --if-present -- deploy', false, false],
+    ['npm run --silent -- build', false, true],
+    ['npm run -- build', false, true],
+    ['pytest -k rollback > results.log', false, true],
+    ['node --test test/rollback.test.mjs > results.tap', false, true],
+    ['prisma migrate deploy > results.log', false, false],
+    ['make build && \\\n  timeout 3600 make test', false, false],
+    ['make build && \\\n  npm run deploy', false, false],
+    ['npm run \\\n  build', false, true],
+    ['bun <<EOF\nconsole.log(1)\nEOF', true, false],
+    ['npm run --silent build --if-present', false, true],
+    ['npm run deploy > deploy.log', false, false],
+    ['npm run build || true', false, true],
+    ['npm run deploy || true', false, false],
+    ['npm run build || timeout 3600 make', false, false],
+    ['echo yes | env npm run deploy', false, false],
+    ['npm run --silent deploy', false, false],
+    ['npm --loglevel warn run deploy', false, false],
+    ['npm --loglevel warn run build', false, true],
+    ['bun deploy', false, false],
+    ['bun -e "run()"', true, false],
+    ['pnpm -r run build', false, false],
+    ['yarn workspace api run build', false, false],
+    ['npm --prefix "$PWD/api" run build', false, false],
+    ['npm run deploy --if-present', false, false],
+  ]) {
+    const { facts } = pi.captureObservationsForEvent({ cwd, tool: 'bash', eventType: 'tool_call', command });
+    assert.deepEqual([facts.unlimited_test_run, facts.unlimited_command], [check, other], command);
+  }
+});
+
+// node --test --test-name-pattern='package location' test/test-runs.test.mjs
+test('an uncertain package location or unreadable manifest cannot authorize a timer', (t) => {
+  const cwd = repo(t, { deploy: 'npm run migrate', build: 'node build.mjs' });
+  const dir = join(cwd, 'app');
+  mkdirSync(dir);
+  const timed = command => {
+    const { facts } = pi.captureObservationsForEvent({ cwd, tool: 'bash', eventType: 'tool_call', command });
+    return facts.unlimited_command || facts.unlimited_test_run;
+  };
+  writeFileSync(join(dir, 'package.json'), JSON.stringify({
+    scripts: { deploy: 'node deploy.mjs', prepack: 'timeout 3600 make' },
+  }));
+  assert.equal(timed('npm pack'), true);
+  assert.equal(timed('npm pack ./app'), false);
+  assert.equal(timed('npm publish ./app'), false);
+  assert.equal(timed('cd app && npm run deploy'), true);
+  assert.equal(timed('cd app || npm run deploy'), false);
+  assert.equal(timed('cd app && npm install'), true);
+  assert.equal(timed('pnpm install'), true);
+  writeFileSync(join(dir, 'package.json'), JSON.stringify({ scripts: { postinstall: 'prisma migrate deploy' } }));
+  writeFileSync(join(cwd, 'pnpm-workspace.yaml'), 'packages: [app]\n');
+  assert.equal(timed('pnpm install'), false);
+  assert.equal(timed('corepack pnpm i'), false);
+  assert.equal(timed('npm install'), true);
+  writeFileSync(join(cwd, 'package.json'), JSON.stringify({
+    workspaces: ['app'], scripts: { postinstall: 'prisma migrate deploy', deploy: 'node deploy.mjs' },
+  }));
+  assert.equal(timed('cd app && npm install'), false);
+  assert.equal(timed('cd app && npm ci'), false);
+  writeFileSync(join(dir, 'package.json'), JSON.stringify({ name: 'app', scripts: { deploy: 'prisma migrate deploy' } }));
+  assert.equal(timed('npm_config_workspaces=true npm run deploy'), false);
+  assert.equal(timed('NPM_CONFIG_WORKSPACE=app npm run deploy'), false);
+  assert.equal(timed('CI=1 npm run deploy'), true);
+  writeFileSync(join(dir, 'package.json'), JSON.stringify({
+    scripts: { build: 'prisma migrate deploy' }, padding: 'x'.repeat(1024 * 1024),
+  }));
+  assert.equal(timed('cd app && npm run build'), false);
+});
+
+// node --test --test-name-pattern='implicit npm' test/test-runs.test.mjs
+test('implicit npm commands respect lifecycle migrations and deadlines', (t) => {
+  const cwd = repo(t, {
+    prestart: 'prisma migrate deploy', prepack: 'timeout 3600 make', postversion: 'npm run cleanup',
+    cleanup: 'mix ecto.rollback', preenv: 'timeout 3600 make',
+  });
+  writeFileSync(join(cwd, 'server.js'), '');
+  for (const command of ['npm run start', 'npm run restart', 'npm run env', 'npm pack', 'npm publish', 'npm version patch']) {
+    const { facts } = pi.captureObservationsForEvent({ cwd, tool: 'bash', eventType: 'tool_call', command });
+    assert.deepEqual([facts.unlimited_test_run, facts.unlimited_command], [false, false], command);
+  }
+});
+
 // node --test --test-name-pattern='package script limits' test/test-runs.test.mjs
 test('respects package script limits and migrations before timing the whole command', (t) => {
   const cwd = repo(t, {
     test: 'npm run suite', suite: 'timeout 1200 node --test',
     check: 'npm run migrate && node --test',
+    'test:ci': 'cross-env CI=1 timeout 3600 node --test',
+    tsc: 'timeout 3600 tsc --noEmit', 'vue-tsc': 'npm run setup-db',
+    deploy: 'cross-env NODE_ENV=production npm run setup-db',
+    build: 'cross-env-shell CI=1 "timeout 3600 make"',
+    start: 'node server.mjs', prestart: 'npm run setup-db', postinstall: 'npm run setup-db',
     prelint: 'npm run setup-db', 'setup-db': 'npx prisma migrate deploy', lint: 'eslint .',
     'test:report': 'timeout 1200 node --test > results.tap',
     'pretest:log': 'npm run setup-db > setup.log', 'test:log': 'node --test',
@@ -377,11 +552,16 @@ test('respects package script limits and migrations before timing the whole comm
   });
   for (const [command, expected] of [
     ['npm test', false], ['npm run check', false], ['npm run lint', false],
+    ['corepack yarn tsc', false], ['yarn vue-tsc', false],
+    ['npm run test:ci', false], ['npm run deploy', false], ['npm run build', false],
+    ['npm start', false], ['npm ci', false], ['npm install', false], ['yarn', false],
+    ['npm clean-install', false], ['npm ic', false], ['npm clean-install-test', false],
     ['npm run test:report', false], ['npm run test:log', false],
     ['npm run test:db', false], ['npm run typecheck', true],
   ]) {
     const { facts } = pi.captureObservationsForEvent({ cwd, tool: 'bash', eventType: 'tool_call', command });
     assert.equal(facts.unlimited_test_run, expected, command);
+    assert.equal(facts.unlimited_command, false, command);
   }
 });
 
@@ -407,7 +587,7 @@ test('a test run stopped at its time limit is neither a pass nor a regression', 
 
 // Runs Pi's own `powershell` tool with the shell process replaced, so results have Pi's real shape.
 async function powerShellFor(t) {
-  const cwd = repo(t, { test: 'node --test' });
+  const cwd = repo(t, { test: 'node --test', deploy: 'prisma migrate deploy', slow: 'timeout 3600 make' });
   const { piAgent } = await loadHostPi();
   const { engine, controller } = controllerFor(cwd);
   let call = 0;
@@ -478,9 +658,16 @@ test('shell rules apply to commands run through the powershell tool', async (t) 
   const timeoutFor = async (command, timeout) => (await run(command, { timeout })).timeout;
   assert.equal(await timeoutFor('npm test'), 600);
   assert.equal(await timeoutFor('npm test', 1200), 1200);
+  assert.equal(await timeoutFor('npm run build'), 1800);
+  assert.equal(await timeoutFor('npm.cmd run build'), 1800);
+  assert.equal(await timeoutFor('npm.cmd test'), 600);
+  assert.equal(await timeoutFor('npm.cmd run deploy'), undefined);
+  assert.equal(await timeoutFor('npm.cmd run slow'), undefined);
   for (const command of [
     String.raw`npx prisma migrate deploy; npm test`, 'npm test; Start-Process node server.js',
     'Start-Job { npm start }; npm test', 'npm test &',
+    // Bash limits these two, but Modulator cannot read their PowerShell form.
+    'npm run build > build.log', 'npm run build || echo failed',
   ]) assert.equal(await timeoutFor(command), undefined, command);
 
   const long = await run('npm run build', {

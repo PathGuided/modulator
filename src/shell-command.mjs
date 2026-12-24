@@ -163,7 +163,7 @@ export function powerShellToPosix(command) {
 }
 
 // Remove wrappers that keep the exit code of the command they run.
-function unwrapCommand(words) {
+export function unwrapCommand(words) {
   const env = [];
   let rest = words;
   let timeLimited = false;

@@ -249,6 +249,7 @@ describe('OpenCode v2 Adapter — Contracts, Capabilities & Fail-Closed Activati
       'fresh-self-review',
       'green-checkpoint',
       'inspect-diff',
+      'limit-command-time',
       'limit-test-time',
       'offload-large-output',
       'shell-output-compact',
@@ -307,7 +308,7 @@ describe('OpenCode v2 Adapter — Contracts, Capabilities & Fail-Closed Activati
     }
 
     // With explicit compatible disables, runtime activates cleanly. A list written before
-    // `limit-test-time` existed still works: the plugin turns that rule off itself.
+    // the time-limit rules existed still works: the plugin turns them off itself.
     const runtime = await createOpenCodePluginRuntime(
       { directory: dir },
       {
@@ -315,7 +316,7 @@ describe('OpenCode v2 Adapter — Contracts, Capabilities & Fail-Closed Activati
         role: 'build',
         mode: 'active',
         stacks: ['typescript-node', 'elixir'],
-        disabledRules: compat.disabled_rules.filter((id) => id !== 'limit-test-time'),
+        disabledRules: compat.disabled_rules.filter((id) => !id.startsWith('limit-')),
       },
       {},
     );

@@ -56,9 +56,11 @@ export const OPENCODE_VERIFIED_CAPABILITIES = Object.freeze({
   cancel_observation: false,
 });
 
+const HAS_TIME_LIMIT = 'OpenCode already limits every bash command to 120 seconds by default';
 /** Rules the plugin turns off itself because OpenCode already does their job. */
 export const OPENCODE_BUILT_IN_RULES = Object.freeze({
-  'limit-test-time': 'OpenCode already limits every bash command to 120 seconds by default',
+  'limit-command-time': HAS_TIME_LIMIT,
+  'limit-test-time': HAS_TIME_LIMIT,
 });
 
 const UNSUPPORTED_CAPABILITY_FLAGS = Object.freeze([
