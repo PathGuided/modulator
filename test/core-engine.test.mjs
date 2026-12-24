@@ -192,6 +192,23 @@ describe('Core Engine purity, contract conformance, and fail-closed activation (
   });
 });
 
+// node --test --test-name-pattern='facts nobody observed' test/core-engine.test.mjs
+it('sends no message that holds only facts nobody observed', () => {
+  const pack = makePack('universal', 'start-facts', [
+    { id: 'only-a-fact', when: { event: 'start', detector: 'always' }, do: { tell: '{review_brief}' } },
+    { id: 'words-and-a-fact', when: { event: 'start', detector: 'always' }, do: { tell: 'Scope: {review_brief}' } },
+  ]);
+  const start = facts => createEngine({
+    packs: [pack], registry: createStubRegistry(), capabilities: loadFixture('adapter-capabilities.valid.json'),
+  }).evaluate(makeEvent({ turn: 0, seq: 0, type: 'start', observations: { facts } }));
+  const without = start({});
+  assert.deepEqual(without.actions.map(a => a.message), ['Scope: [unavailable]']);
+  // The record stays, because replay reads token use from records.
+  const record = without.records.find(r => r.opportunity.rule_id === 'only-a-fact');
+  assert.equal(record.decision.suppression_reason, 'facts_unavailable');
+  assert.deepEqual(start({ review_brief: 'src/a.ts' }).actions.map(a => a.message), ['src/a.ts', 'Scope: src/a.ts']);
+});
+
 describe('Golden scenarios from test/fixtures/scenarios.replay-obligations.json', () => {
   const goldenScenarios = loadFixture('scenarios.replay-obligations.json');
 

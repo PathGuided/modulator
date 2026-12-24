@@ -178,14 +178,17 @@ function evaluateRuleTrigger(resolvedRule, event, session, registry, obligations
 
 function renderTemplateForEvent(template, event, detectorFacts) {
   if (template === undefined) {
-    return { text: undefined, bytes: 0 };
+    return { text: undefined, bytes: 0, empty: false };
   }
   const mergedFacts = {
     ...(event.observations?.facts ?? {}),
     ...(detectorFacts ?? {}),
   };
   const rendered = interpolateFacts(template, mergedFacts);
-  return { text: rendered.text, bytes: rendered.bytes };
+  // A message that holds only facts nobody observed, such as "{review_brief}" without a brief.
+  const empty = rendered.missingFacts.length > 0 &&
+    interpolateFacts(template, mergedFacts, { missingFallback: '' }).text.trim() === '';
+  return { text: rendered.text, bytes: rendered.bytes, empty };
 }
 
 function normalizeSilentObserverRules({
@@ -771,6 +774,7 @@ export function createEngine({
 
       // 4. Match active rules against the event (skip non-obligation finish gates on ordinary chat replies).
       const matchedCandidates = [];
+      const emptyCandidates = [];
       let reviewUndetermined = false;
       if (!isOrdinaryChatReply) {
         for (const resolvedRule of activeRules) {
@@ -787,7 +791,8 @@ export function createEngine({
           const info = describeActionForRule(resolvedRule.rule, budgets);
           const rendered = renderTemplateForEvent(info.template, event, trig.detectorFacts);
 
-          matchedCandidates.push({
+          const nothingToSay = info.action_type === 'tell' && rendered.empty;
+          (nothingToSay ? emptyCandidates : matchedCandidates).push({
             resolvedRule,
             action_type: info.action_type,
             target: info.target,
@@ -869,6 +874,10 @@ export function createEngine({
         });
         resolvedOutcomes = finishResolution.results;
         remainingGaps = finishResolution.remainingGaps;
+      }
+
+      for (const candidate of emptyCandidates) {
+        resolvedOutcomes.push({ candidate, status: 'suppressed', suppression_reason: 'facts_unavailable' });
       }
 
       // 6. Emit records, arm/reset obligations, and construct actions.
