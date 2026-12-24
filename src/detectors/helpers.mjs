@@ -341,7 +341,7 @@ export function isLookupEvent(event) {
 export function isExecutionEvent(event) {
   if (event?.type !== 'tool_result' || isCancelledOrTimedOut(event)) return false;
   const runs = event.observations?.test_runs;
-  if (Array.isArray(runs) && runs.some((tr) => tr && typeof tr.passed === 'boolean' && tr.exit_code !== null)) {
+  if (Array.isArray(runs) && runs.some((tr) => tr && (tr.passed === null || typeof tr.passed === 'boolean') && tr.exit_code !== null)) {
     return true;
   }
   if (SHELL_TOOLS.has(event.tool) && typeof event.command === 'string') {
@@ -471,7 +471,8 @@ export function getTotalToolCalls(event, state) {
 }
 
 /**
- * Collect all test_run observations from history + current event (most recent last).
+ * Collect test_run observations with a known result from history + current event (most
+ * recent last). An unknown result (`passed: null`) must not replace earlier evidence.
  * @param {object} event
  * @param {object} [state]
  * @returns {Array<{ event: object, run: object }>}
@@ -484,7 +485,7 @@ export function collectTestRuns(event, state) {
     const runs = ev.observations?.test_runs;
     if (!Array.isArray(runs)) continue;
     for (const run of runs) {
-      if (run && typeof run === 'object') {
+      if (run && typeof run === 'object' && run.passed !== null) {
         out.push({ event: ev, run });
       }
     }

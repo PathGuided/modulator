@@ -1,0 +1,326 @@
+// Pure shell-command reading shared by adapters and detectors: what a command
+// runs, whether its exit code describes each part, and what test output proves.
+
+const RE_ENV_ASSIGN = /^[A-Za-z_][A-Za-z0-9_]*=/;
+const RE_DURATION = /^(?:\d+\.?\d*|\.\d+)[smhd]?$/;
+const RE_NULL_REDIRECT = /^(?:[12&]?>>?|<)\/dev\/null$/;
+const RE_REDIRECT_OPERATOR = /^(?:[12&]?>>?|<)$/;
+
+/**
+ * Split a command into `&&` / `;` segments. Each segment has:
+ * - `tokens`: the command without `timeout`, `time`, `env` or harmless redirections
+ * - `raw`: the command text before any pipe
+ * - `filters`: tokens of each command it is piped into (`null` when unreadable)
+ * - `masked`: true when overall exit code 0 does not prove this segment succeeded
+ * - `timeLimited`: true when `timeout` bounds it
+ *
+ * Returns null for syntax whose effect on the result is not modelled: `||`,
+ * background `&`, subshells, substitutions, comments, newlines, heredocs and
+ * redirections to files.
+ */
+export function parseShellCommand(rawCommand) {
+  if (typeof rawCommand !== 'string') return null;
+  const trimmed = rawCommand.trim();
+  if (!trimmed || trimmed.length > 4096 || /[\r\n]/.test(trimmed)) return null;
+
+  const parts = [];
+  let buf = '';
+  let quote = null;
+  let escaped = false;
+
+  for (let i = 0; i < trimmed.length; i += 1) {
+    const ch = trimmed[i];
+    const next = trimmed[i + 1];
+
+    if (escaped) {
+      buf += ch;
+      escaped = false;
+      continue;
+    }
+    if (quote === "'") {
+      if (ch === "'") quote = null;
+      buf += ch;
+      continue;
+    }
+    if (quote === '"') {
+      if (ch === '\\' && (next === '"' || next === '\\' || next === '$' || next === '`')) {
+        buf += ch;
+        escaped = true;
+        continue;
+      }
+      if (ch === '`' || (ch === '$' && next === '(')) return null;
+      if (ch === '"') quote = null;
+      buf += ch;
+      continue;
+    }
+
+    if (ch === '\\') {
+      buf += ch;
+      escaped = true;
+      continue;
+    }
+    if (ch === "'" || ch === '"') {
+      quote = ch;
+      buf += ch;
+      continue;
+    }
+    if (ch === '#' || ch === '`' || ch === '(' || ch === ')') return null;
+    if (ch === '$' && next === '(') return null;
+    if (ch === '|' && next === '|') return null; // `||` masks failures
+    if (ch === '|' && next === '&') { // `|&` is `2>&1 |`
+      buf += ch;
+      i += 1;
+      continue;
+    }
+    if (ch === ';' || (ch === '&' && next === '&')) {
+      parts.push({ text: buf.trim(), separator: ch === ';' ? ';' : '&&' });
+      buf = '';
+      if (ch === '&') i += 1;
+      continue;
+    }
+    if (ch === '&') {
+      // Only `2>&1`, `1>&2` and `&>` are redirections; a bare `&` is a background job.
+      const duplicatesFd = trimmed[i - 1] === '>' && (next === '1' || next === '2');
+      if (!duplicatesFd && next !== '>') return null;
+    }
+    buf += ch;
+  }
+
+  if (quote !== null || escaped) return null;
+  if (buf.trim() || parts.at(-1)?.separator !== ';') parts.push({ text: buf.trim(), separator: null });
+  else parts.at(-1).separator = null;
+  if (parts.some((part) => !part.text)) return null;
+
+  let hasPipefail = false;
+  const segments = [];
+  for (const [index, { text }] of parts.entries()) {
+    const pipeParts = splitOutsideQuotes(text, '|');
+    if (!pipeParts || pipeParts.some((part) => !part.trim())) return null;
+
+    const raw = pipeParts[0].trim();
+    const words = tokenizeShellSegment(raw);
+    if (!words?.length) return null;
+    const { tokens, timeLimited } = unwrapCommand(words);
+    const filters = pipeParts.slice(1).map(tokenizeShellSegment);
+
+    const head = tokens.find((t) => !RE_ENV_ASSIGN.test(t));
+    if (['exit', 'exec', 'return', 'source', '.', 'eval', 'alias', 'trap'].includes(head)) return null;
+    if (head === 'set') {
+      if (tokens.length !== 3 || !/^-[eu]*o$/.test(tokens[1]) || tokens[2] !== 'pipefail' || filters.length) return null;
+      hasPipefail = true;
+    }
+
+    segments.push({
+      raw,
+      tokens,
+      filters,
+      timeLimited,
+      masked: head !== 'set' && (
+        (filters.length > 0 && !hasPipefail) ||
+        parts.slice(index).some((part) => part.separator === ';')
+      ),
+    });
+  }
+  return { segments };
+}
+
+// Remove wrappers that keep the exit code of the command they run.
+function unwrapCommand(words) {
+  const env = [];
+  let rest = words;
+  let timeLimited = false;
+  for (;;) {
+    while (rest.length && RE_ENV_ASSIGN.test(rest[0])) {
+      env.push(rest[0]);
+      rest = rest.slice(1);
+    }
+    const name = rest[0]?.split('/').pop();
+    let next = 1;
+    if (name === 'time') {
+      while (/^-[plv]+$/.test(rest[next] ?? '')) next += 1;
+    } else if (name === 'timeout' || name === 'gtimeout') {
+      while (rest[next]?.startsWith('-')) {
+        next += /^(?:-k|-s|--kill-after|--signal)$/.test(rest[next]) ? 2 : 1;
+      }
+      if (!RE_DURATION.test(rest[next] ?? '')) break;
+      timeLimited ||= Number.parseFloat(rest[next]) > 0;
+      next += 1;
+    } else if (name !== 'env') {
+      break;
+    }
+    // An unknown option or a missing command leaves the wrapper as the command.
+    if (!rest[next] || rest[next].startsWith('-')) break;
+    rest = rest.slice(next);
+  }
+  return { tokens: [...env, ...rest], timeLimited };
+}
+
+function splitOutsideQuotes(str, delimiter) {
+  const parts = [];
+  let buf = '';
+  let quote = null;
+  let escaped = false;
+  for (let i = 0; i < str.length; i += 1) {
+    const ch = str[i];
+    if (escaped) {
+      buf += ch;
+      escaped = false;
+      continue;
+    }
+    if (quote === "'") {
+      if (ch === "'") quote = null;
+      buf += ch;
+      continue;
+    }
+    if (quote === '"') {
+      if (ch === '\\' && (str[i + 1] === '"' || str[i + 1] === '\\' || str[i + 1] === '$' || str[i + 1] === '`')) escaped = true;
+      else if (ch === '"') quote = null;
+      buf += ch;
+      continue;
+    }
+    if (ch === '\\') {
+      escaped = true;
+      buf += ch;
+      continue;
+    }
+    if (ch === "'" || ch === '"') {
+      quote = ch;
+      buf += ch;
+      continue;
+    }
+    if (ch === delimiter) {
+      parts.push(buf);
+      buf = '';
+      continue;
+    }
+    buf += ch;
+  }
+  if (quote !== null || escaped) return null;
+  parts.push(buf);
+  return parts;
+}
+
+function tokenizeShellSegment(seg) {
+  const tokens = [];
+  let cur = '';
+  let inToken = false;
+  let quote = null;
+  let escaped = false;
+
+  for (let i = 0; i < seg.length; i += 1) {
+    const ch = seg[i];
+    if (escaped) {
+      cur += ch;
+      inToken = true;
+      escaped = false;
+      continue;
+    }
+    if (quote === "'") {
+      if (ch === "'") quote = null;
+      else cur += ch;
+      inToken = true;
+      continue;
+    }
+    if (quote === '"') {
+      if (ch === '\\' && (seg[i + 1] === '"' || seg[i + 1] === '\\' || seg[i + 1] === '$' || seg[i + 1] === '`')) escaped = true;
+      else if (ch === '"') quote = null;
+      else cur += ch;
+      inToken = true;
+      continue;
+    }
+    if (ch === '\\') {
+      escaped = true;
+      inToken = true;
+      continue;
+    }
+    if (ch === "'" || ch === '"') {
+      quote = ch;
+      inToken = true;
+      continue;
+    }
+    if (/\s/.test(ch)) {
+      if (inToken) {
+        tokens.push(cur);
+        cur = '';
+        inToken = false;
+      }
+      continue;
+    }
+    cur += ch;
+    inToken = true;
+  }
+
+  if (quote !== null || escaped) return null;
+  if (inToken) tokens.push(cur);
+
+  // Strip fd duplication and `/dev/null` redirections; reject redirections to files.
+  const cleaned = [];
+  for (let i = 0; i < tokens.length; i += 1) {
+    const tok = tokens[i];
+    if (tok === '2>&1' || tok === '1>&2' || RE_NULL_REDIRECT.test(tok)) continue;
+    if (RE_REDIRECT_OPERATOR.test(tok) && tokens[i + 1] === '/dev/null') {
+      i += 1;
+      continue;
+    }
+    if (/[<>]/.test(tok)) return null;
+    cleaned.push(tok);
+  }
+  return cleaned;
+}
+
+/** True when every filter passes the end of the output through unchanged. */
+export function filtersKeepEnd(filters) {
+  return filters.every((filter) => {
+    const [name, ...args] = filter ?? [];
+    if (name === 'tee') return true;
+    // A file operand would replace the piped output.
+    return (name === 'tail' || name === 'cat') && args.every((arg) => /^(?:[-+].*|\d+)$/.test(arg));
+  });
+}
+
+/**
+ * Key that is equal for commands running the same check, whatever wrappers,
+ * redirections, output filters or `echo` markers surround it.
+ */
+export function testCheckKey(command) {
+  const checks = parseShellCommand(command)?.segments
+    .filter(({ tokens }) => !['set', 'echo', 'printf'].includes(tokens[0]))
+    .map(({ tokens }) => tokens);
+  return checks?.length ? JSON.stringify(checks) : String(command).trim();
+}
+
+const RE_FAILED_SUMMARY = new RegExp([
+  '^[#ℹ] (?:fail|cancelled)\\s+[1-9]', // node:test, TAP
+  '^(?:Tests|Test Suites):\\s.*\\b[1-9]\\d* failed\\b', // Jest
+  '^(?:Test Files|Tests)\\s+[1-9]\\d* failed\\b', '^Errors\\s+[1-9]\\d* errors?\\b', // Vitest
+  '^(?:=+ )?(?:\\d+ [a-z]+, )*[1-9]\\d* (?:failed|errors?)\\b.* in [\\d.]+s', '^FAILED\\s', // pytest
+  '^(?:\\d+ [a-z]+, )+[1-9]\\d* failures?\\b', '\\berrors? occurred outside of examples', // ExUnit, RSpec
+  '^[1-9]\\d* failing$', // Mocha
+  '^test result: FAILED', '^error: (?:test|\\d+ targets?) failed', // Cargo
+  '^--- FAIL:', // Go
+  '^(?:FAILURES|ERRORS)!$', // PHPUnit
+  '\\berror TS\\d+:', // tsc
+  '^(?:npm (?:ERR!|error)|ELIFECYCLE)\\s+Test failed',
+  '\\b[Cc]overage\\b.*\\b(?:not met|not meet)\\b',
+].join('|'));
+
+// Each line reports the whole run, or is followed by another line when something failed.
+// Jest and Vitest file totals are used because a file that fails to load adds no failed test.
+const RE_PASSED_SUMMARY = new RegExp([
+  '^[#ℹ] fail\\s+0$',
+  '^Test Suites:\\s+(?:\\d+ skipped, )?[1-9]\\d* passed,',
+  '^Test Files\\s+[1-9]\\d* passed\\b',
+  '^(?:=+ )?[1-9]\\d* passed\\b.* in [\\d.]+s',
+  '^(?:\\d+ [a-z]+, )+0 failures\\b',
+  '^[1-9]\\d* passing \\(',
+  '^test result: ok\\.',
+  '^ok\\s+\\S+\\s+(?:[\\d.]+s|\\(cached\\))',
+  '^OK \\(\\d+ tests?, \\d+ assertions?\\)',
+].join('|'));
+
+/** Read a runner's own totals: true passed, false failed, null when they are not shown. */
+export function readTestSummary(lines) {
+  const trimmed = lines.map((line) => line.trim()).filter((line) => line.length <= 512);
+  if (trimmed.some((line) => RE_FAILED_SUMMARY.test(line))) return false;
+  return trimmed.some((line) => RE_PASSED_SUMMARY.test(line)) ? true : null;
+}

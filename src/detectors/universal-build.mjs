@@ -30,6 +30,7 @@ import {
   testRunPassed,
   unknownResult,
 } from './helpers.mjs';
+import { testCheckKey } from '../shell-command.mjs';
 
 function extractNearbyFact(event) {
   const obs = event?.observations;
@@ -462,11 +463,12 @@ export const UNIVERSAL_BUILD_DETECTORS = Object.freeze([
       const allRuns = collectTestRuns(event, state);
 
       const seenPassedCases = new Set(Array.isArray(state?.passedTestCases) ? state.passedTestCases : []);
-      const seenPassedCommands = new Set(Array.isArray(state?.passedTestCommands) ? state.passedTestCommands : []);
+      const seenPassedCommands = new Set(Array.isArray(state?.passedTestCommands) ? state.passedTestCommands.map(testCheckKey) : []);
       const caseFailCounts = new Map();
       const cmdFailCounts = new Map();
 
       for (const { run } of allRuns) {
+        const check = testCheckKey(run.command);
         for (const c of run.passed_cases ?? []) {
           seenPassedCases.add(c);
           caseFailCounts.set(c, 0);
@@ -477,10 +479,10 @@ export const UNIVERSAL_BUILD_DETECTORS = Object.freeze([
           }
         }
         if (testRunPassed(run)) {
-          seenPassedCommands.add(run.command);
-          cmdFailCounts.set(run.command, 0);
-        } else if (run.passed === false && seenPassedCommands.has(run.command) && (run.failed_cases ?? []).length === 0) {
-          cmdFailCounts.set(run.command, (cmdFailCounts.get(run.command) ?? 0) + 1);
+          seenPassedCommands.add(check);
+          cmdFailCounts.set(check, 0);
+        } else if (run.passed === false && seenPassedCommands.has(check) && (run.failed_cases ?? []).length === 0) {
+          cmdFailCounts.set(check, (cmdFailCounts.get(check) ?? 0) + 1);
         }
       }
 
@@ -492,7 +494,7 @@ export const UNIVERSAL_BUILD_DETECTORS = Object.freeze([
           }
         }
         if (run.passed === false && (run.failed_cases ?? []).length === 0) {
-          if ((cmdFailCounts.get(run.command) ?? 0) >= minRegressions) {
+          if ((cmdFailCounts.get(testCheckKey(run.command)) ?? 0) >= minRegressions) {
             regressed.add(run.command);
           }
         }
@@ -522,7 +524,7 @@ export const UNIVERSAL_BUILD_DETECTORS = Object.freeze([
       if (runs.length === 0) return unknownResult();
 
       const latest = latestRunsForRevision(runs, currentRev, (run) =>
-        JSON.stringify([run.command, run.target]));
+        JSON.stringify([testCheckKey(run.command), run.target]));
       const status = latestRunStatus(latest);
       if (!status.matched) return status;
       if (Array.isArray(origin?.regressed_cases) && origin.regressed_cases.length > 0) {
@@ -530,8 +532,9 @@ export const UNIVERSAL_BUILD_DETECTORS = Object.freeze([
         if (passedCases.size === 0) return unknownResult();
         return detectorResult(origin.regressed_cases.every((c) => passedCases.has(c)));
       }
-      if (origin?.command && !latest.some(({ run }) => run.command === origin.command)) {
-        return detectorResult(false);
+      if (origin?.command) {
+        const originCheck = testCheckKey(origin.command);
+        if (!latest.some(({ run }) => testCheckKey(run.command) === originCheck)) return detectorResult(false);
       }
       return detectorResult(true);
     },
