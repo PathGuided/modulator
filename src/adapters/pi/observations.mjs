@@ -1149,6 +1149,7 @@ function classifyDirectCommandTokens(tokens, segCwd, repoRoot, rawText, depth = 
   const invocation = tokens.slice(idx);
   if (!invocation.length) return { kind: 'other', raw: rawText };
   let rest = invocation;
+  let firstExpansion = syntax?.expansionTail ? invocation.length - syntax.expansionTail : Infinity;
 
   const head = rest[0];
   const headBase = basename(head).toLowerCase();
@@ -1162,8 +1163,14 @@ function classifyDirectCommandTokens(tokens, segCwd, repoRoot, rawText, depth = 
     // Strip optional flags before deciding whether the separator precedes
     // a script name or introduces arguments for an already selected script.
     const separator = rest.indexOf('--');
-    const args = (separator < 0 ? rest : rest.slice(0, separator))
-      .filter(arg => !['--if-present', '--silent', '-s'].includes(arg));
+    const keep = arg => !['--if-present', '--silent', '-s'].includes(arg);
+    const args = (separator < 0 ? rest : rest.slice(0, separator)).filter(keep);
+    // Keep the expansion index aligned when timing strips flags and the
+    // separator. Forwarded words cannot change an earlier directory.
+    if (firstExpansion > 0 && firstExpansion < Infinity) {
+      firstExpansion = invocation.slice(0, firstExpansion)
+        .filter((arg, i) => separator >= 0 && i >= separator ? i > separator : keep(arg)).length;
+    }
     rest = args;
     if (separator >= 0) {
       const run = args.findIndex(arg => ['run', 'run-script', 'rum', 'urn'].includes(arg));
@@ -1376,10 +1383,9 @@ function classifyDirectCommandTokens(tokens, segCwd, repoRoot, rawText, depth = 
             !(headBase === 'bun' && /^(?:-e|--eval|-p|--print|-)$/.test(flag))) timing.exempt = true;
         subIdx += 1;
       }
-      // A glob after the directory cannot change it. Count from the end
-      // because the shell parser may have stripped a leading wrapper.
+      // Quoted glob characters can name a literal directory.
       if (dirArg !== null && (!dirArg || /[$~]/.test(dirArg) ||
-          (RE_DYNAMIC_TARGET.test(dirArg) && (!syntax || syntax.expansionTail > rest.length - subIdx)))) {
+          (RE_DYNAMIC_TARGET.test(dirArg) && (!syntax || firstExpansion < subIdx)))) {
         if (timing) timing.exempt = true;
         return { kind: 'escaped', raw: rawText };
       }

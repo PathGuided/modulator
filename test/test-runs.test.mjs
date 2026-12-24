@@ -712,10 +712,14 @@ test('Yarn and pnpm compiler shortcuts inspect a shadowing script before grantin
   writeFileSync(join(cwd, '[app]/package.json'), JSON.stringify({ scripts: { typecheck: 'tsc --noEmit' } }));
   assert.equal(checks("npm --prefix '[app]' run typecheck"), true);
   assert.equal(checks("pnpm -C '[app]' exec tsc --noEmit"), true);
-  const glob = "pnpm -C '[app]' exec tsc --noEmit src/*.ts";
-  assert.equal(checks(glob), true);
-  assert.equal(pi.captureObservationsForEvent({ cwd, command: glob, tool: 'bash', eventType: 'tool_call' })
-    .facts.unlimited_test_run, true);
+  for (const command of [
+    "pnpm -C '[app]' exec tsc --noEmit src/*.ts",
+    "npm -s --prefix '[app]' run typecheck -- src/*.ts tests/*.ts tools/*.ts",
+  ]) {
+    assert.equal(checks(command), true, command);
+    assert.equal(pi.captureObservationsForEvent({ cwd, command, tool: 'bash', eventType: 'tool_call' })
+      .facts.unlimited_test_run, true, command);
+  }
   assert.equal(checks('npm --prefix [app] run typecheck'), false);
   assert.equal(checks('pnpm -C [app] exec tsc --noEmit'), false);
   assert.equal(checks('pnpm -C [app] exec tsc --noEmit src/*.ts'), false);
