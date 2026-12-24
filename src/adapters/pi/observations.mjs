@@ -83,7 +83,7 @@ const LIFECYCLE_HOOKS = new Map([
   ['rebuild', INSTALL_HOOKS], ['rb', INSTALL_HOOKS],
   ['pack', PACK_HOOKS], ['publish', ['prepublishOnly', ...PACK_HOOKS, 'publish', 'postpublish']],
   ['version', ['preversion', 'version', 'postversion']],
-  ['start', START_HOOKS], ['stop', STOP_HOOKS],
+  ['start', START_HOOKS], ['stop', STOP_HOOKS], ['env', ['preenv', 'env', 'postenv']],
   ['restart', [...STOP_HOOKS, ...START_HOOKS, 'prerestart', 'restart', 'postrestart']],
 ]);
 
@@ -108,6 +108,10 @@ const DIRECT_TEST_RUNNERS = new Set([
   'vitest', 'jest', 'mocha', 'ava', 'pytest', 'rspec', 'phpunit', 'rollback', 'migrate',
 ]);
 
+const TEST_SELECTORS = new Set([
+  '--test-name-pattern', '--test-skip-pattern', '--testNamePattern', '-t',
+  '--grep', '--fgrep', '--grep-invert', '-g', '-f', '-k', '--match',
+]);
 const SHELL_PREFIXES = new Set(['if', 'then', 'elif', 'else', 'while', 'until', 'do', '!', '{']);
 const PACKAGE_RUNNERS = new Set(['npm', 'pnpm', 'yarn', 'npx', 'bun', 'bunx']);
 const COMMAND_WRAPPERS = new Set([
@@ -1067,6 +1071,9 @@ function isWrappedTestRunner(segments) {
 }
 
 function classifyDirectCommandTokens(tokens, segCwd, repoRoot, rawText, depth = 0, timing) {
+  if (timing && tokens.some(token => /^npm_config_workspaces?=./i.test(token))) {
+    timing.workspaceSelected = true;
+  }
   let idx = 0;
   while (idx < tokens.length && RE_ENV_ASSIGN.test(tokens[idx])) idx += 1;
   // Inspect commands inside shell guards without using the guard's exit
@@ -1127,6 +1134,9 @@ function classifyDirectCommandTokens(tokens, segCwd, repoRoot, rawText, depth = 
     const launcher = COMMAND_WRAPPERS.has(headBase);
     // Arguments after -- can be executable even when they are not runner options.
     for (let i = 1; i < invocation.length && !timing.exempt; i += 1) {
+      // A test name such as "timeout" is data, even after a package separator.
+      if (TEST_SELECTORS.has(invocation[i - 1]) &&
+          (PACKAGE_RUNNERS.has(headBase) || DIRECT_TEST_RUNNERS.has(headBase) || headBase === 'node')) continue;
       const bin = basename(invocation[i]);
       if (/^g?timeout$/.test(bin) && invocation[i + 1]) {
         // A positive duration is recognizable even behind a custom launcher.
@@ -1289,10 +1299,10 @@ function classifyDirectCommandTokens(tokens, segCwd, repoRoot, rawText, depth = 
       extraArgs = rest.slice(subIdx + 1);
     }
 
-    // npm can supply start and restart itself, including through npm run.
-    // Their pre/post scripts still execute when the main script is absent.
-    const implicitService = headBase === 'npm' && (scriptName === 'start' || scriptName === 'restart');
-    const hooks = timing && (implicitService || !scriptName) && LIFECYCLE_HOOKS.get(scriptName ?? sub);
+    // npm supplies these scripts itself. Their hooks can still run when the
+    // main script is absent from the manifest.
+    const implicitScript = headBase === 'npm' && ['start', 'restart', 'env'].includes(scriptName);
+    const hooks = timing && (implicitScript || !scriptName) && LIFECYCLE_HOOKS.get(scriptName ?? sub);
     if (!scriptName && !hooks) return { kind: 'other', raw: rawText };
     if (hooks) extraArgs = rest.slice(subIdx + 1);
     // npm pack and publish run hooks in the positional package directory.
@@ -1495,7 +1505,7 @@ export function analyzeVerificationCommand(command, options = {}) {
     }
   }
 
-  if (timing?.packageCommand && (escapedCheckout || conditionalDirectory)) timing.exempt = true;
+  if (timing?.packageCommand && (escapedCheckout || conditionalDirectory || timing.workspaceSelected)) timing.exempt = true;
   if (tsTypecheckSegments.length === 0 && testRunSegments.length === 0) {
     return null;
   }
@@ -1600,7 +1610,7 @@ function missingTimeLimit(command, cwd) {
   // Join continued lines before interpreting newlines as shell separators.
   // An escaped backslash is literal and does not continue the line.
   command = command.replace(/\\\\|\\\r?\n/g, part => part.endsWith('\n') ? '' : part);
-  const timing = { exempt: false, unparsed: false, packageCommand: false };
+  const timing = { exempt: false, unparsed: false, packageCommand: false, workspaceSelected: false };
   const analysis = analyzeVerificationCommand(command, { cwd, timing });
   if (timing.exempt) return null;
   const shell = shellSyntax(command);

@@ -346,6 +346,8 @@ test('commands without a limit get a time limit by kind of command', async (t) =
     // The runner's own limit applies to each test and does not stop a hanging process.
     [{ command: 'node --test --test-timeout=30000' }, 600],
     [{ command: 'npm test', timeout: 1200 }, 1200],
+    [{ command: 'npm test -- --test-name-pattern timeout test/api.test.mjs' }, 600],
+    [{ command: 'npm test -- --test-name-pattern bash' }, 600],
     // Pi reports an invalid limit to the model; replacing it would hide the mistake.
     [{ command: 'npm test', timeout: 0 }, 0],
     [{ command: 'timeout 1200 npm test && npm run lint' }, undefined],
@@ -383,7 +385,7 @@ test('commands without a limit get a time limit by kind of command', async (t) =
 
 // node --test --test-name-pattern='wrapped and redirected' test/test-runs.test.mjs
 test('wrapped and redirected commands retain explicit limits and package exemptions', (t) => {
-  const cwd = repo(t, { deploy: 'prisma migrate deploy', build: 'node build.mjs', 'with-env': 'env' });
+  const cwd = repo(t, { deploy: 'prisma migrate deploy', build: 'node build.mjs', 'with-env': 'env', test: 'mocha' });
   const inline = 'console.log(`npm test`); setInterval(() => {}, 1000)';
   for (const [command, check, other] of [
     ["node --input-type=module -e '" + inline + "'", true, false],
@@ -409,6 +411,8 @@ test('wrapped and redirected commands retain explicit limits and package exempti
     ['if [ -f package.json ]; then npm run build; fi', false, true],
     ['for task in a b; do timeout 3600 make; done', false, false],
     ['npm test -- --recursive', true, false],
+    ['npm test -- --grep timeout --bail', true, false],
+    ['npm test -- --grep npm', true, false],
     ['npm test -- -r ./setup.js', true, false],
     ['npm exec -- timeout 3600 make', false, false],
     ['npm run with-env -- timeout 3600 make', false, false],
@@ -496,10 +500,14 @@ test('an uncertain package location or unreadable manifest cannot authorize a ti
   assert.equal(timed('cd app || npm run deploy'), false);
   assert.equal(timed('cd app && npm install'), true);
   writeFileSync(join(cwd, 'package.json'), JSON.stringify({
-    workspaces: ['app'], scripts: { postinstall: 'prisma migrate deploy' },
+    workspaces: ['app'], scripts: { postinstall: 'prisma migrate deploy', deploy: 'node deploy.mjs' },
   }));
   assert.equal(timed('cd app && npm install'), false);
   assert.equal(timed('cd app && npm ci'), false);
+  writeFileSync(join(dir, 'package.json'), JSON.stringify({ name: 'app', scripts: { deploy: 'prisma migrate deploy' } }));
+  assert.equal(timed('npm_config_workspaces=true npm run deploy'), false);
+  assert.equal(timed('NPM_CONFIG_WORKSPACE=app npm run deploy'), false);
+  assert.equal(timed('CI=1 npm run deploy'), true);
   writeFileSync(join(dir, 'package.json'), JSON.stringify({
     scripts: { build: 'prisma migrate deploy' }, padding: 'x'.repeat(1024 * 1024),
   }));
@@ -510,10 +518,10 @@ test('an uncertain package location or unreadable manifest cannot authorize a ti
 test('implicit npm commands respect lifecycle migrations and deadlines', (t) => {
   const cwd = repo(t, {
     prestart: 'prisma migrate deploy', prepack: 'timeout 3600 make', postversion: 'npm run cleanup',
-    cleanup: 'mix ecto.rollback',
+    cleanup: 'mix ecto.rollback', preenv: 'timeout 3600 make',
   });
   writeFileSync(join(cwd, 'server.js'), '');
-  for (const command of ['npm run start', 'npm run restart', 'npm pack', 'npm publish', 'npm version patch']) {
+  for (const command of ['npm run start', 'npm run restart', 'npm run env', 'npm pack', 'npm publish', 'npm version patch']) {
     const { facts } = pi.captureObservationsForEvent({ cwd, tool: 'bash', eventType: 'tool_call', command });
     assert.deepEqual([facts.unlimited_test_run, facts.unlimited_command], [false, false], command);
   }
