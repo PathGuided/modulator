@@ -1127,7 +1127,7 @@ function classifyDirectCommandTokens(tokens, segCwd, repoRoot, rawText, depth = 
         }
         // Script exists in package.json but does NOT invoke a clean TS compiler check.
         if (KNOWN_VERIFY_SCRIPTS.has(scriptName) || /^(?:test|check|lint|typecheck)[:_-]/.test(scriptName)) {
-          return { kind: 'test_run', raw: rawText, scriptName, summaryIsFinal };
+          return { kind: 'test_run', raw: rawText, scriptName, summaryIsFinal, scriptMasked: subAnalysis?.checksMasked };
         }
         return { kind: 'other', raw: rawText };
       }
@@ -1195,6 +1195,8 @@ export function analyzeVerificationCommand(command, options = {}) {
       ...classifyDirectCommandTokens(seg.tokens, segCwd, repoRoot, seg.raw, depth),
       seg,
     };
+    // A package manager inherits its script's exit code, including a pipeline's final filter.
+    if (info.scriptMasked) seg.masked = true;
     if (info.kind === 'cd') {
       if (repoRoot && segCwd && info.targetDir) {
         const nextResolved = resolveInsideCheckout(repoRoot, resolve(segCwd, info.targetDir));
