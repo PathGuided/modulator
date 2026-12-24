@@ -22,7 +22,7 @@
 //     - Passes `--modulator-role review` (and `--modulator-spec <absSpecPath>` if set) on non-vanilla arms.
 //     - Grades via `check` command or `expected_verdict` matched against `reviewVerdict`.
 
-import { spawn, spawnSync } from 'node:child_process';
+import { spawnSync } from 'node:child_process';
 import { createHash, randomBytes, randomInt } from 'node:crypto';
 import {
   chmodSync,
@@ -1100,7 +1100,7 @@ function runPi({
   let child;
   try {
     child = sandboxProfile
-      ? spawn(sandboxExecBin, ['-p', sandboxProfile, pi, ...args], options)
+      ? spawnPi(sandboxExecBin, ['-p', sandboxProfile, pi, ...args], options)
       : spawnPi(pi, args, options);
   } finally {
     closeSync(fd);
@@ -1125,8 +1125,9 @@ function runPi({
       cancelled = true;
       terminate();
     }
-    process.once('SIGINT', cancel);
-    process.once('SIGTERM', cancel);
+    // Not once: a second Ctrl+C must not end the harness while it stops Pi.
+    process.on('SIGINT', cancel);
+    process.on('SIGTERM', cancel);
     function cleanup() {
       clearTimeout(timer);
       process.off('SIGINT', cancel);

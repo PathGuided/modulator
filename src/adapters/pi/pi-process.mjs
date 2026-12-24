@@ -1,5 +1,6 @@
 import { spawn, spawnSync } from 'node:child_process';
-import { closeSync, openSync, readFileSync, readSync, statSync } from 'node:fs';
+import { randomUUID } from 'node:crypto';
+import { closeSync, openSync, readdirSync, readFileSync, readSync, statSync } from 'node:fs';
 import { basename, dirname, extname, isAbsolute, join, resolve } from 'node:path';
 
 function isNodeScript(file) {
@@ -32,8 +33,18 @@ function npmPiEntry(shim) {
   return null;
 }
 
+// Each launch gets its own environment value, which the commands Pi starts
+// inherit. It identifies a background command after its shell has exited and
+// the parent link to Pi is gone.
+const launchMarkers = new WeakMap();
+
 export function spawnPi(bin, args, options, platform = process.platform) {
-  if (platform !== 'win32') return spawn(bin, args, options);
+  if (platform !== 'win32') {
+    const id = randomUUID();
+    const child = spawn(bin, args, { ...options, env: { ...(options.env ?? process.env), PI_LAUNCH_ID: id } });
+    launchMarkers.set(child, 'PI_LAUNCH_ID=' + id);
+    return child;
+  }
   const env = options.env ?? process.env;
   const path = env.PATH ?? env.Path ?? '';
   const paths = /[\\/]/.test(bin) ? [resolve(bin)] : path.split(';')
@@ -56,12 +67,84 @@ export function spawnPi(bin, args, options, platform = process.platform) {
   throw new Error('Pi executable not found. Check the Pi path or install the Pi CLI.');
 }
 
+// Returns [] when the process table is unavailable, for example inside a macOS
+// sandbox, which refuses to run ps.
+function listProcesses(marker) {
+  if (process.platform === 'linux') {
+    // Minimal containers have no ps.
+    let names;
+    try { names = readdirSync('/proc'); } catch { return []; }
+    return names.filter(name => /^\d+$/.test(name)).flatMap(name => {
+      try {
+        const stat = readFileSync(`/proc/${name}/stat`, 'latin1');
+        const [ppid, pgid] = stat.slice(stat.lastIndexOf(')') + 4).split(' ').map(Number);
+        let env = '';
+        try { env = readFileSync(`/proc/${name}/environ`, 'latin1'); } catch { /* Another user's process. */ }
+        return [{ pid: Number(name), ppid, pgid, marked: Boolean(marker) && env.includes(marker) }];
+      } catch {
+        return []; // Exited during the scan.
+      }
+    });
+  }
+  // -E appends the environment. ps escapes newlines, so each process is one line.
+  const ps = spawnSync('ps', ['-A', '-E', '-ww', '-o', 'pid=,ppid=,pgid=,command='], {
+    encoding: 'utf8', timeout: 5000, maxBuffer: 64 * 1024 * 1024,
+  });
+  if (ps.status !== 0) return [];
+  return ps.stdout.split('\n').filter(Boolean).map(line => {
+    const [pid, ppid, pgid] = line.trim().split(/\s+/, 3).map(Number);
+    return { pid, ppid, pgid, marked: Boolean(marker) && line.includes(marker) };
+  });
+}
+
+// Signal targets for everything this launch started: a negative process group,
+// or a PID where the group is also Modulator's own.
+function launchTargets(child) {
+  const rows = listProcesses(launchMarkers.get(child));
+  const ownGroup = rows.find(row => row.pid === process.pid)?.pgid;
+  if (!ownGroup) return [];
+  // The system can reuse Pi's PID once Pi has exited, but not while its process
+  // group still has members.
+  const exited = child.exitCode !== null || child.signalCode !== null;
+  const reused = exited && rows.some(row => row.pid === child.pid);
+  const found = new Set(rows.filter(row =>
+    row.marked || (!reused && (row.pid === child.pid || row.pgid === child.pid))));
+  for (const { pid } of found) { // Also visits rows added here.
+    for (const row of rows) if (row.ppid === pid) found.add(row);
+  }
+  return [...found].map(row => row.pgid > 1 && row.pgid !== ownGroup ? -row.pgid : row.pid);
+}
+
+function signalTarget(target, signal) {
+  try { process.kill(target, signal); } catch { /* Already exited. */ }
+}
+
+/**
+ * Stop Pi and every command it started. Pi puts each command in its own process
+ * group, so killing Pi's group alone leaves them running. This is synchronous:
+ * nothing is left to a timer that a caller might exit before.
+ */
 export function stopPi(child) {
   if (!child.pid) return;
   if (process.platform === 'win32') {
     const result = spawnSync('taskkill', ['/pid', String(child.pid), '/T', '/F'], { stdio: 'ignore', timeout: 5000 });
     if (result.status === 0) return;
   } else {
+    // Freeze before killing. A stopped process cannot start another command, and
+    // cannot exit and free its PID. Rescan until nothing new appears, then kill
+    // children before parents.
+    const targets = new Set();
+    for (let known = -1; known < targets.size;) {
+      known = targets.size;
+      for (const target of launchTargets(child)) {
+        if (targets.has(target)) continue;
+        targets.add(target);
+        signalTarget(target, 'SIGSTOP');
+      }
+    }
+    for (const target of [...targets].reverse()) signalTarget(target, 'SIGKILL');
+    // After Pi exits, its PID alone no longer proves what a signal would reach.
+    if (targets.size || child.exitCode !== null || child.signalCode !== null) return;
     try {
       process.kill(-child.pid, 'SIGKILL');
       return;
