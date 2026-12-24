@@ -369,6 +369,7 @@ export function enginePackOptions(discovery, resolution) {
  *   strictUnapprovedError?: boolean,
  *   disabledRules?: Iterable<string>,
  *   disabledRulesSource?: string,
+ *   builtInRules?: Record<string, string>, // Rule IDs the host makes unnecessary, with the reason
  *   protectedRuleIds?: Iterable<string>,
  *   model?: string | null,
  *   checkCapabilitiesBeforeModel?: boolean,
@@ -877,6 +878,7 @@ export function resolvePacks(packInputs, options = {}) {
 
   // 8. Final capability checks + optional model condition matching
   const activeRules = [];
+  const builtInRules = [];
   const rawModel = typeof options.model === 'string' && options.model.trim() ? options.model.trim() : null;
   const normalizedModel = rawModel ? normalizeModelId(rawModel) : null;
 
@@ -903,6 +905,11 @@ export function resolvePacks(packInputs, options = {}) {
     const modelExcluded = rawModel && !matchesModelCondition(entry.resolved.rule.when.model, rawModel);
     if (options.capabilities && (!modelExcluded || options.checkCapabilitiesBeforeModel)) {
       const capCheck = checkRuleCapabilities(entry.resolved.rule, options.capabilities);
+      if (!capCheck.ok && Object.hasOwn(options.builtInRules ?? {}, ruleId)) {
+        builtInRules.push(ruleId);
+        explain.push({ ...baseEntry, status: 'disabled', disabled_by: 'adapter', reason: options.builtInRules[ruleId] });
+        continue;
+      }
       if (!capCheck.ok) {
         issues.push(...capCheck.issues);
         explain.push({
@@ -965,6 +972,7 @@ export function resolvePacks(packInputs, options = {}) {
   const result = {
     ok: true,
     activeRules,
+    builtInRules,
     explain,
     packs: packSummaries,
     warnings,

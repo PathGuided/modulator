@@ -214,18 +214,23 @@ test('pi-modulator explain --adapter pi|dsh|opencode reports capabilities and UN
   assert.match(dshTextRes.stdout, /fresh-self-review/);
   assert.equal(dshTextRes.stdout.match(/rule "fresh-self-review": requires/g)?.length, 1);
 
-  // 3. Disabling fresh-self-review lets dsh activate all remaining universal rules cleanly
+  // 3. Disabling fresh-self-review lets dsh activate all remaining universal rules cleanly,
+  // except limit-test-time, which the adapter turns off itself
   writeRepoConfig(ws.repo, { disabled_rules: ['fresh-self-review'] });
   const dshCompatibleRes = runCliProcess(['explain', '--adapter', 'dsh', ...baseArgs, '--json']);
   assert.equal(dshCompatibleRes.code, 0, dshCompatibleRes.stderr);
   const dshCompatibleJson = JSON.parse(dshCompatibleRes.stdout);
   assert.equal(dshCompatibleJson.ok, true);
   assert.equal(dshCompatibleJson.issues.length, 0);
-  assert.equal(dshCompatibleJson.explain.summary.active, UNIVERSAL_PACK.rules.length - 1);
-  assert.equal(dshCompatibleJson.explain.summary.disabled, 1);
+  assert.equal(dshCompatibleJson.explain.summary.active, UNIVERSAL_PACK.rules.length - 2);
+  assert.equal(dshCompatibleJson.explain.summary.disabled, 2);
   assert.equal(dshCompatibleJson.explain.summary.rejected, 0);
   assert.ok(
     dshCompatibleJson.explain.grouped.disabled.some((r) => r.rule_id === 'fresh-self-review'),
+  );
+  assert.equal(
+    dshCompatibleJson.explain.grouped.disabled.find((r) => r.rule_id === 'limit-test-time').disabled_by,
+    'adapter',
   );
 
   // 4. --adapter opencode rejects all 9 incompatible universal rules when none are disabled
@@ -257,6 +262,7 @@ test('pi-modulator explain --adapter pi|dsh|opencode reports capabilities and UN
   }
 
   // 5. Disabling the 9 incompatible universal rules lets opencode activate the remaining 10 cleanly
+  // (limit-test-time is turned off by the adapter)
   writeRepoConfig(ws.repo, { disabled_rules: OPENCODE_INCOMPATIBLE_UNIVERSAL_RULES });
   const ocCompatibleRes = runCliProcess(['explain', '--adapter', 'opencode', ...baseArgs, '--json']);
   assert.equal(ocCompatibleRes.code, 0, ocCompatibleRes.stderr);
@@ -265,11 +271,11 @@ test('pi-modulator explain --adapter pi|dsh|opencode reports capabilities and UN
   assert.equal(ocCompatibleJson.issues.length, 0);
   assert.equal(
     ocCompatibleJson.explain.summary.active,
-    UNIVERSAL_PACK.rules.length - OPENCODE_INCOMPATIBLE_UNIVERSAL_RULES.length,
+    UNIVERSAL_PACK.rules.length - OPENCODE_INCOMPATIBLE_UNIVERSAL_RULES.length - 1,
   );
   assert.equal(
     ocCompatibleJson.explain.summary.disabled,
-    OPENCODE_INCOMPATIBLE_UNIVERSAL_RULES.length,
+    OPENCODE_INCOMPATIBLE_UNIVERSAL_RULES.length + 1,
   );
   assert.equal(ocCompatibleJson.explain.summary.rejected, 0);
 });

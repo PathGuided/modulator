@@ -71,6 +71,8 @@ const DIRECT_TEST_RUNNERS = new Set([
   'vitest', 'jest', 'mocha', 'ava', 'pytest', 'rspec', 'phpunit', 'rollback', 'migrate',
 ]);
 
+// Counted as checks, but stopping one part-way can leave a database half changed.
+const MIGRATION_COMMANDS = new Set(['migrate', 'rollback', 'db:test-rollback']);
 const NPX_TEST_RUNNERS = new Set(['vitest', 'jest', 'mocha', 'ava']);
 const TS_COMPILER_BINS = new Set(['tsc', 'vue-tsc']);
 const NON_CHECK_TS_BINS = new Set(['tsx', 'esbuild', 'swc']);
@@ -1273,6 +1275,15 @@ export function isVerificationCommand(command, cwd = null) {
   return Boolean(analyzeVerificationCommand(command, { cwd }));
 }
 
+// The tool's own limit covers the whole command, so a limit on any check in it
+// is the model's choice and stands.
+function isUnlimitedTestRun(command, cwd) {
+  const analysis = analyzeVerificationCommand(command, { cwd });
+  return Boolean(analysis?.isTestRun) && !analysis.canTimeOut &&
+    ![...analysis.testRunSegments, ...analysis.tsTypecheckSegments].some(({ seg }) =>
+      seg.tokens.some((token) => MIGRATION_COMMANDS.has(basename(token))));
+}
+
 function matchTsconfigPattern(baseDirRel, pattern, fileRel) {
   const cleanPat = pattern.replace(/\\/g, '/').replace(/^\.\//, '').replace(/\/+$/, '');
   if (!cleanPat) return false;
@@ -1944,6 +1955,10 @@ export function captureObservationsForEvent({
     if (gitRes.missing && (gitRes.git || eventType !== 'start')) {
       missing.push(gitRes.missing);
     }
+  }
+
+  if (eventType === 'tool_call' && tool === 'bash' && command) {
+    facts.unlimited_test_run = isUnlimitedTestRun(command, cwd);
   }
 
   if (eventType === 'start' && cwd) {

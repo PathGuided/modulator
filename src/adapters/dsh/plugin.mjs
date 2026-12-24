@@ -24,6 +24,7 @@ import {
   resolvePacks,
 } from '../../packs/index.mjs';
 import {
+  DSH_BUILT_IN_RULES,
   DSH_COMPATIBLE_DISABLED_RULES,
   DSH_MESSAGE_SOURCE_KIND,
   buildDshAdapterCapabilities,
@@ -311,6 +312,7 @@ export function attachDshModulator(ctx, options = {}) {
     interactive: false,
     disabledRules: mergedDisabledRules,
     disabledRulesSource,
+    builtInRules: DSH_BUILT_IN_RULES,
     repoBudgets: discovered.config?.budgets ?? null,
     sessionId: 'dsh-activation',
   });
@@ -396,7 +398,7 @@ export function attachDshModulator(ctx, options = {}) {
   const engine = createEngine({
     packs: [...basePackOpts.packs, ...extraLoadedPacks],
     approvedTeamDigests: [...new Set([...basePackOpts.approvedTeamDigests, ...extraApprovedDigests])],
-    disabledRules: mergedDisabledRules,
+    disabledRules: [...mergedDisabledRules, ...resolution.builtInRules],
     registry,
     capabilities: adapter.getCapabilities(),
     mode: effectiveMode,

@@ -455,6 +455,7 @@ describe('Model exclusions protect frontier/high-cost models from workhorse habi
       'green-checkpoint',
       'diff-hygiene',
       'escalate-advisory',
+      'limit-test-time',
       'ts-typecheck-before-finish',
       'ts-node-esm-import-extension',
       'elixir-compile-and-test-before-finish',

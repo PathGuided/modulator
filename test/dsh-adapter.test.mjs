@@ -461,14 +461,15 @@ describe('DeepSeek Harness (dsh) v2 Adapter & Cordis Plugin (offline)', () => {
     assert.equal(inputOutcomes[0].status, 'failed');
     assert.match(inputOutcomes[0].failure_reason, /change_input/);
 
-    // 3. Explicit compatible subset (`DSH_COMPATIBLE_DISABLED_RULES`) activates 18/19 universal rules.
+    // 3. The documented list, `fresh-self-review` alone, activates 18/20 universal rules. The plugin
+    // turns off `limit-test-time` itself because `dsh` already limits bash commands.
     const cordis2 = createCordisMock({ cwd: ws.repoDir });
     const activated = attachDshModulator(cordis2.ctx, {
       cwd: ws.repoDir,
       stateDir: ws.stateDir,
       role: 'build',
       mode: 'active',
-      disabledRules: DSH_COMPATIBLE_DISABLED_RULES,
+      disabledRules: ['fresh-self-review'],
       env: {},
     });
     assert.equal(activated.ok, true);

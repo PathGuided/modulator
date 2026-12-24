@@ -6,8 +6,9 @@ import { createEngine } from '../core/index.mjs';
 import { createDefaultRegistry } from '../detectors/index.mjs';
 import { createTrustStore, discoverPacks, enginePackOptions, resolvePacks } from '../packs/index.mjs';
 
-// Both rules advise on tools or batching that a bash-only loop does not have.
-const NOT_APPLICABLE = ['use-edit-tools', 'batch-calls'];
+// Two rules advise on tools or batching that a bash-only loop does not have.
+// The harness's `bash` tool already stops every command after 120 seconds by default.
+const NOT_APPLICABLE = ['use-edit-tools', 'batch-calls', 'limit-test-time'];
 // The default single pass would accept a repair that nobody reviewed.
 const REVIEW_PASSES = 3;
 

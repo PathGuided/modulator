@@ -4,7 +4,7 @@
   "layer": "universal",
   "version": "2.0.0",
   "owner": "pathguided",
-  "digest": "sha256:4d6b8e65211d95d59c42e8566937496690c6f36af685657e94b93c4b088c410c",
+  "digest": "sha256:f23f4a6f8ae9075e48f5f9bb14186a52d2ec8d9a7b6c6dcffb9c9d55688589b8",
   "description": "Clean, hint-free universal defaults for chat, build, and review sessions. Provides low-cost recovery and output hygiene in chat, workhorse habit reminders with frontier model exclusions, and verification and gated isolated self-review in build and review.",
   "rules": [
     {
@@ -219,6 +219,31 @@
         "context-hygiene",
         "shell",
         "chat-safe"
+      ]
+    },
+    {
+      "id": "limit-test-time",
+      "pack": "universal",
+      "description": "Stop a test, lint or type-check command after 10 minutes when the model set no time limit, so a hanging test cannot block the session.",
+      "when": {
+        "event": "tool_call",
+        "role": "build",
+        "tool": [
+          "bash"
+        ],
+        "detector": "test_run_unlimited"
+      },
+      "do": {
+        "change": {
+          "transform": "limit_command_time",
+          "params": {
+            "seconds": 600
+          }
+        }
+      },
+      "tags": [
+        "verification",
+        "shell"
       ]
     },
     {

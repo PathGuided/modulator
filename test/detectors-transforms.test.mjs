@@ -88,6 +88,7 @@ describe('Trusted Detector & Transform Registry Factory', () => {
       'batched_turn',
       'shell_rewrote_source',
       'native_edit',
+      'test_run_unlimited',
       'long_shell_output',
       'output_over',
       'file_incomplete',
@@ -130,7 +131,7 @@ describe('Trusted Detector & Transform Registry Factory', () => {
       assert.equal(typeof def.run, 'function', `Detector ${name} must have executable run()`);
     }
 
-    for (const trName of ['compact_output', 'store_and_reference', 'normalize_tool_input', 'widen_small_read']) {
+    for (const trName of ['compact_output', 'store_and_reference', 'normalize_tool_input', 'widen_small_read', 'limit_command_time']) {
       assert.equal(reg.hasTransform(trName), true, `Missing transform: ${trName}`);
       assert.equal(typeof reg.getTransform(trName).apply, 'function');
     }
