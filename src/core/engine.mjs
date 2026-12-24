@@ -781,7 +781,6 @@ export function createEngine({
 
       // 4. Match active rules against the event (skip non-obligation finish gates on ordinary chat replies).
       const matchedCandidates = [];
-      const emptyCandidates = [];
       let reviewUndetermined = false;
       if (!isOrdinaryChatReply) {
         for (const resolvedRule of activeRules) {
@@ -798,9 +797,9 @@ export function createEngine({
           const info = describeActionForRule(resolvedRule.rule, budgets);
           const rendered = renderTemplateForEvent(info.template, event, trig.detectorFacts);
 
-          const nothingToSay = info.action_type === 'tell' && rendered.empty;
-          (nothingToSay ? emptyCandidates : matchedCandidates).push({
+          matchedCandidates.push({
             resolvedRule,
+            facts_unavailable: info.action_type === 'tell' && rendered.empty,
             action_type: info.action_type,
             target: info.target,
             prompt_position: info.prompt_position,
@@ -881,10 +880,6 @@ export function createEngine({
         });
         resolvedOutcomes = finishResolution.results;
         remainingGaps = finishResolution.remainingGaps;
-      }
-
-      for (const candidate of emptyCandidates) {
-        resolvedOutcomes.push({ candidate, status: 'suppressed', suppression_reason: 'facts_unavailable' });
       }
 
       // 6. Emit records, arm/reset obligations, and construct actions.

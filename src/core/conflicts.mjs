@@ -51,6 +51,8 @@ export function buildCombinedRefusalMessage(candidates) {
 }
 
 function checkRuleLimits(candidate, session, turn, defaultCooldownTurns, useDefaultCooldown) {
+  // A refusal supersedes even an empty message. Otherwise, leave its budget unused.
+  if (candidate.facts_unavailable) return 'facts_unavailable';
   const rule = candidate.resolvedRule.rule;
   const rs = getOrCreateRuleState(session.ruleState, rule.id);
 

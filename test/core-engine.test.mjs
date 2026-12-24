@@ -384,6 +384,13 @@ describe('Golden scenarios from test/fixtures/scenarios.replay-obligations.json'
         do: { tell: 'Consider narrowing find.' },
       },
       {
+        id: 'u-call-missing',
+        when: { event: 'tool_call', role: 'build', tool: ['find'] },
+        do: { tell: '{review_brief}' },
+        expect: { command: 'npm test', within_turns: 3 },
+        if_ignored: { refuse: 'Run tests' },
+      },
+      {
         id: 'u-out-change-z',
         when: { event: 'tool_result', role: 'build', detector: 'output_over', params: { kb: 1 } },
         do: { change: 'compact_output' },
@@ -457,6 +464,11 @@ describe('Golden scenarios from test/fixtures/scenarios.replay-obligations.json'
     assert.equal(suppressedChange.decision.suppression_reason, 'conflict_refusal_precedence');
     assert.equal(suppressedChange.decision.superseded_by_rule_id, 't-block-find');
     assert.equal(suppressedTell.decision.suppression_reason, 'conflict_refusal_precedence');
+
+    const missing = callRes.decision.records.find(r => r.opportunity.rule_id === 'u-call-missing');
+    assert.equal(missing.decision.suppression_reason, 'conflict_refusal_precedence');
+    assert.equal(missing.decision.superseded_by_rule_id, 't-block-find');
+    assert.equal(missing.opportunity.obligation_armed, false);
 
     // 2. tool_result: 3 simultaneous output changes across stack + universal -> stack wins, others suppressed
     const outRes = runWithAdapter(engine, adapter, makeEvent({
