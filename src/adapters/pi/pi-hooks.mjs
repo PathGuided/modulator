@@ -41,7 +41,7 @@ import {
 import { citesSource, describeFinding, findingsToAnswer, quotesRequirement, REVIEW_OPT_OUT_REASON } from './isolated-review.mjs';
 import { createStackSession, finishStackEvidence } from '../stack-session.mjs';
 import { SHELL_TOOLS } from '../../detectors/helpers.mjs';
-import { powerShellToPosix } from '../../shell-command.mjs';
+import { powerShellToPosix, readPowerShellResult } from '../../shell-command.mjs';
 
 const RE_SESSION_ID = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/;
 const RE_PHASE = /^[a-z0-9][a-z0-9._:-]{0,63}$/;
@@ -1096,6 +1096,9 @@ export function createPiHookController({
     const timedOut = Boolean(event.timedOut) ||
       (toolName === 'bash' && isError && exitCode === null && RE_COMMAND_TIMED_OUT.test(rawText));
     const outputSummary = captureOutputSummary(rawText);
+    const checked = hostTool === 'powershell'
+      ? readPowerShellResult(readable, exitCode, rawText)
+      : { command: readable, exitCode };
 
     const observations = captureObservationsForEvent({
       cwd: sessionCwd,
@@ -1103,10 +1106,10 @@ export function createPiHookController({
       role,
       tool: toolName,
       path: pathVal ?? null,
-      command: readable,
-      commandUnreadable: Boolean(commandVal) && !readable,
+      command: checked.command,
+      commandUnreadable: Boolean(commandVal) && !checked.command,
       isError,
-      exitCode,
+      exitCode: checked.exitCode,
       outputExcerpt: outputSummary.output_excerpt,
       outputText: rawText,
       cancelled,

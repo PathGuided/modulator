@@ -43,6 +43,7 @@ import {
   isPathOutsideCheckout,
   normalizeDshToolName,
   readDshCommand,
+  readDshResult,
   sha256Prefixed,
 } from './observations.mjs';
 
@@ -761,6 +762,7 @@ export function attachDshModulator(ctx, options = {}) {
       const isError = Boolean(result?.isError);
       const errorCode = extractDshErrorCode(result);
       const exitCode = extractDshExitCode(result);
+      const checked = readDshResult(exec.name, readable, exitCode, rawText);
       const outputSummary = captureOutputSummary(rawText);
       const annotatedExcerpt = annotateDshErrorExcerpt(outputSummary.output_excerpt, {
         tool: toolName,
@@ -775,10 +777,10 @@ export function attachDshModulator(ctx, options = {}) {
         role: st.role,
         tool: toolName,
         path: pathVal ?? null,
-        command: readable,
-        commandUnreadable: Boolean(commandVal) && !readable,
+        command: checked.command,
+        commandUnreadable: Boolean(commandVal) && !checked.command,
         isError,
-        exitCode,
+        exitCode: checked.exitCode,
         errorCode,
         outputExcerpt: annotatedExcerpt,
         outputText: rawText,

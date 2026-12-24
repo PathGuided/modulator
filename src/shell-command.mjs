@@ -12,8 +12,8 @@ const RE_REDIRECT_OPERATOR = /^(?:[12&]?>>?|<)$/;
 // Names that Windows installers give these tools. npm and pnpm write `.cmd` and `.ps1` launchers
 // for package commands, and Bun writes `.exe`. The list depends on the tool, so a project's own
 // `./go.bat` or `./migrate.cmd` stays an unknown script, as does any file directly in the current
-// folder. Every launcher here returns the tool's exit code. `mix.ps1` does not, so a failed run
-// could look like a pass.
+// folder. Every launcher here returns the tool's exit code. `mix.ps1` does not: see
+// `readPowerShellResult`.
 const RE_WINDOWS_TOOL = new RegExp('^(?:' + [
   String.raw`(npm|npx|pnpm|yarn|bun|bunx|corepack|tsc|vue-tsc|ts-node|tsx|esbuild|swc|vitest|jest|mocha|ava|cross-env(?:-shell)?|dotenvx?)\.(?:cmd|ps1|exe)`,
   String.raw`(node|go|cargo|python[\d.]*|pytest|env|sudo|g?timeout|cmd|pwsh|powershell|(?:ba|da|z|k)?sh)\.exe`,
@@ -303,6 +303,24 @@ export function powerShellToPosix(command) {
     // still rejects assignments at the start of a PowerShell command.
     (simpleCd(raw) || supported(tokens.find(token => !RE_ENV_ASSIGN.test(token)))) &&
     filters.every(words => supported(words?.[0]))) ? posix : null;
+}
+
+/**
+ * Read the result of a finished PowerShell command that `powerShellToPosix` could read. PowerShell
+ * runs `mix` as Elixir's `mix.ps1`, which exits with 0 when Mix fails. Its result is then a
+ * failure (exit code 1, as from `mix.bat`) if the test totals show one, and unknown (a null command)
+ * if they do not.
+ */
+export function readPowerShellResult(command, exitCode, output) {
+  const hidesFailure = exitCode === 0 && command && parseShellCommand(command)?.segments.some(({ raw, tokens, masked }) => {
+    const tool = tokens.find(token => !RE_ENV_ASSIGN.test(token));
+    // The parser reads `mix.bat` as `mix`, so take the extension from the command text.
+    return !masked && /(?:^|\/)mix(?:\.ps1)?$/i.test(tool) &&
+      !/^\.bat$/i.test(/(?:^|[\s/"'])mix(\.\w+)?(?=["'\s]|$)/i.exec(raw)?.[1]);
+  });
+  if (!hidesFailure) return { command, exitCode };
+  const failed = readTestSummary(output.replace(/\x1b\[[0-9;]*m/g, '').split('\n')) === false;
+  return failed ? { command, exitCode: 1 } : { command: null, exitCode };
 }
 
 // Only the executable after a launcher is another tool. Keep package script names,

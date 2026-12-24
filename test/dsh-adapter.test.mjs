@@ -982,7 +982,10 @@ describe('DeepSeek Harness (dsh) v2 Adapter & Cordis Plugin (offline)', () => {
     assert.equal(handle.getEmittedEvents().at(-1).observations.facts.command_unreadable, true);
     await pwsh(String.raw`.\node_modules\.bin\tsc --noEmit src\app.ts`);
     assert.deepEqual(open(), [elixir]);
+    // PowerShell runs `mix` as `mix.ps1`, which exits with 0 when Mix fails.
     await pwsh(String.raw`mix test test\app_test.exs`);
+    assert.deepEqual(open(), [elixir]);
+    await pwsh(String.raw`mix.bat test test\app_test.exs`);
     assert.deepEqual(open(), []);
   });
 

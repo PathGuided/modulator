@@ -2649,8 +2649,7 @@ for (const [stack, ruleId, path, source, check, ...powerShellChecks] of [
   ['typescript-node', 'ts-typecheck-before-finish', 'src/app.ts', 'export const value = 1;', 'tsc --noEmit src/app.ts',
     '.\\node_modules\\.bin\\tsc --noEmit src\\app.ts', 'npx.cmd tsc --noEmit src\\app.ts'],
   ['elixir', 'elixir-compile-and-test-before-finish', 'src/app.ex', 'defmodule App do end', 'mix compile --warnings-as-errors',
-    'mix test test\\app_test.exs', 'mix.bat test test\\app_test.exs',
-    'C:\\Elixir\\bin\\MIX.BAT test'],
+    'mix.bat test test\\app_test.exs', 'C:\\Elixir\\bin\\MIX.BAT test'],
 ]) {
   async function startSession(t, initialSource) {
     const env = makeTempGitRepo();
@@ -2766,6 +2765,34 @@ for (const [stack, ruleId, path, source, check, ...powerShellChecks] of [
       assert.equal((await controller.onFinishAttempt()).accepted, true);
     });
   }
+
+  // PowerShell runs `mix` as `mix.ps1`, which exits with 0 when Mix fails.
+  // node --test --test-name-pattern='Pi powershell gate for elixir' test/pi-adapter.test.mjs
+  if (stack === 'elixir') test('Pi powershell gate for elixir does not trust the exit code of plain mix', async (t) => {
+    const { cwd, controller, bash, isOpen } = await startSession(t);
+    const run = (command, text = '', toolName = 'powershell') => bash(command, () => ({ text, exitCode: 0 }), toolName);
+    writeFileSync(join(cwd, path), source);
+    await run('edit');
+    for (const [command, output] of [
+      ['mix test', '2 tests, 1 failure'],
+      ['mix compile --warnings-as-errors', '== Compilation error in file lib/app.ex =='],
+      ['mix test test\\app_test.exs', '2 tests, 0 failures'],
+    ]) {
+      await run(command, output);
+      assert.equal(isOpen(), true, command);
+    }
+    const refused = await controller.onFinishAttempt();
+    assert.deepEqual(refused.ruleIds, [ruleId]);
+    assert.match(JSON.stringify(refused), /mix\.bat/, 'the refusal names a command that can pass');
+    await run('mix.bat test');
+    assert.equal((await controller.onFinishAttempt()).accepted, true);
+    // Totals that show a failure are recorded as one. Bash runs another launcher and keeps its exit code.
+    const verified = () => controller.getEmittedEvents().findLast(e => e.type === 'tool_result').observations.facts.elixir_check_verified;
+    await run('mix test', '2 tests, 1 failure');
+    assert.equal(verified(), false);
+    await run('mix test', '', 'bash');
+    assert.equal(verified(), true);
+  });
 
   // node --test --test-name-pattern='Pi bash gate.*interrupted' test/pi-adapter.test.mjs
   for (const interruption of ['timedOut', 'cancelled']) {

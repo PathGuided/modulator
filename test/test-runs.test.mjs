@@ -13,7 +13,7 @@ import { createEngine } from '../src/core/index.mjs';
 import { createDefaultRegistry } from '../src/detectors/index.mjs';
 import { loadBundledPacks } from '../src/packs/index.mjs';
 import { loadHostPi } from '../src/adapters/pi/host-pi.mjs';
-import { exitCodeProves, powerShellToPosix } from '../src/shell-command.mjs';
+import { exitCodeProves, powerShellToPosix, readPowerShellResult } from '../src/shell-command.mjs';
 
 const { analyzeVerificationCommand, extractTestRunObservation } = pi;
 const PASSED = '✔ a (1ms)\nℹ pass 1\nℹ fail 0\nℹ cancelled 0';
@@ -804,6 +804,23 @@ test('a PowerShell command counts as a passing check only when its result is cer
   }
 });
 
+// node --test --test-name-pattern='hides a failure' test/test-runs.test.mjs
+test('exit code 0 of plain mix in PowerShell hides a failure', () => {
+  const read = (command, exitCode = 0, output = '') => readPowerShellResult(powerShellToPosix(command), exitCode, output);
+  for (const command of [
+    'mix test', 'MIX test', 'mix.ps1 test', 'mix ecto.migrate', String.raw`C:\elixir\bin\mix test`, 'env.exe MIX_ENV=test mix test',
+    'cd app; mix test', 'mix format && npm test', 'mix test mix.bat',
+  ]) {
+    assert.equal(read(command).command, null, command);
+    assert.deepEqual(read(command, 1), { command: powerShellToPosix(command), exitCode: 1 }, command);
+    assert.equal(read(command, 0, '\x1b[31m2 tests, 1 failure\x1b[0m\r\n').exitCode, 1, command);
+  }
+  for (const command of [
+    'mix.bat test', String.raw`C:\elixir\bin\MIX.BAT test`, 'env.exe MIX_ENV=test mix.bat test',
+    'npm test', 'npm run mix', 'mix format; npm test',
+  ]) assert.deepEqual(read(command), { command: powerShellToPosix(command), exitCode: 0 }, command);
+});
+
 // node --test --test-name-pattern='shell rules apply' test/test-runs.test.mjs
 test('shell rules apply to commands run through the powershell tool', async (t) => {
   const { engine, controller, run } = await powerShellFor(t);
@@ -813,6 +830,8 @@ test('shell rules apply to commands run through the powershell tool', async (t) 
   assert.equal(await timeoutFor('npm run build'), 1800);
   assert.equal(await timeoutFor('npm.cmd run build'), 1800);
   assert.equal(await timeoutFor('npm.cmd test'), 600);
+  assert.equal(await timeoutFor('mix test'), 600);
+  assert.equal(await timeoutFor('mix ecto.migrate'), undefined);
   assert.equal(await timeoutFor('npm.cmd run deploy'), undefined);
   assert.equal(await timeoutFor('npm.cmd run slow'), undefined);
   for (const command of [
