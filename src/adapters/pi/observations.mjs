@@ -981,8 +981,8 @@ function digestElixirInputs(listed) {
   return hashInputFiles(canonicalPath(listed.root), inputs, 'elixir');
 }
 
-export function isMixCheck(command) {
-  return mixCheckCommand(command) !== null;
+export function isMixCheck(command, cwd) {
+  return mixCheckCommand(command, cwd) !== null;
 }
 
 function hashInputFiles(root, candidateFiles, stack) {
@@ -1167,7 +1167,9 @@ function classifyDirectCommandTokens(tokens, segCwd, repoRoot, rawText, depth = 
       const bin = basename(token).toLowerCase();
       if (/^g?timeout$/.test(bin) && invocation[i + 1]) {
         // A positive duration is recognizable even behind a custom launcher.
-        const nested = unwrapCommand(invocation.slice(i));
+        // Only use the normalized timeout name for timing. Windows timeout.exe
+        // can be a delay utility, so its exit code proves no nested check ran.
+        const nested = unwrapCommand([token, ...invocation.slice(i + 1)]);
         timing.exempt = nested.timeLimited || (launcher && nested.tokens[0] === token);
       }
       if ((launcher || depth > 0) && (PACKAGE_RUNNERS.has(bin) || /^(?:ba|da|z|k)?sh$/.test(bin) || isWindowsShell(invocation, i))) {
@@ -1245,7 +1247,7 @@ function classifyDirectCommandTokens(tokens, segCwd, repoRoot, rawText, depth = 
     const j = npxCommandIndex(rest);
     const sub = rest[j];
     if (!sub) return { kind: 'other', raw: rawText };
-    const subBase = basename(withoutToolExtension(sub)).toLowerCase();
+    const subBase = basename(sub).toLowerCase();
     if (TS_COMPILER_BINS.has(subBase)) {
       return parseTscInvocation(rest.slice(j + 1), segCwd, rawText);
     }
@@ -1297,7 +1299,7 @@ function classifyDirectCommandTokens(tokens, segCwd, repoRoot, rawText, depth = 
 
     // `pnpm exec tsc ...` / `yarn exec tsc ...` / `yarn tsc ...`
     if ((headBase === 'pnpm' || headBase === 'yarn') && sub === 'exec' && rest[subIdx + 1]) {
-      const bin = basename(withoutToolExtension(rest[subIdx + 1])).toLowerCase();
+      const bin = basename(rest[subIdx + 1]).toLowerCase();
       if (TS_COMPILER_BINS.has(bin)) {
         return parseTscInvocation(rest.slice(subIdx + 2), effectiveSegCwd, rawText);
       }
@@ -1355,9 +1357,8 @@ function classifyDirectCommandTokens(tokens, segCwd, repoRoot, rawText, depth = 
     // Inspect package.json scripts when inside a checkout to verify real compiler invocation.
     if (repoRoot && effectiveSegCwd && depth < MAX_SCRIPT_RESOLVE_DEPTH) {
       const installManager = hooks === INSTALL_HOOKS || hooks === INSTALL_TEST_HOOKS ? headBase : null;
-      // A nearer unreadable manifest can shadow the compiler even when checking evidence alone.
-      const lookup = timing ?? (yarnCompiler ? { exempt: false } : undefined);
-      const pkg = readNearestPackageJson(repoRoot, effectiveSegCwd, lookup, installManager);
+      // An unreadable child manifest shadows parent scripts for evidence as well as timing.
+      const pkg = readNearestPackageJson(repoRoot, effectiveSegCwd, timing ?? {}, installManager);
       if (hooks) {
         for (const name of hooks) {
           const body = pkg?.parsed?.scripts?.[name];
@@ -1458,7 +1459,8 @@ function classifyDirectCommandTokens(tokens, segCwd, repoRoot, rawText, depth = 
  */
 export function analyzeVerificationCommand(command, options = {}) {
   const { timing } = options;
-  const chain = parseShellCommand(command);
+  const cwd = typeof options.cwd === 'string' && options.cwd ? options.cwd : null;
+  const chain = parseShellCommand(command, cwd);
   if (!chain) {
     // An unreadable nested script may hide a migration hook or its own timer.
     if (timing && options.depth) timing.exempt = true;
@@ -1466,7 +1468,6 @@ export function analyzeVerificationCommand(command, options = {}) {
     return null;
   }
 
-  const cwd = typeof options.cwd === 'string' && options.cwd ? options.cwd : null;
   const repoRoot = options.repoRoot
     ? canonicalPath(options.repoRoot)
     : cwd && existsSync(cwd)
@@ -2591,7 +2592,7 @@ export function captureStackObservations({
       }
 
       const useTsRevision = Boolean(tsDigest && (cmdAnalysis?.isTypecheck || isPendingEsmRerun));
-      const mixCheck = elixirContext && isMixCheck(command);
+      const mixCheck = elixirContext && isMixCheck(command, cwd);
       const tr = captureTestRun
         ? extractTestRunObservation({
             command: runCommandForObs,

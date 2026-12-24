@@ -44,13 +44,13 @@ export const RE_ELIXIR_NON_CHECK_CMD =
 
 // Accept only a single simple Mix invocation. The shell parser removes wrappers
 // that preserve its exit status and normalizes the executable, leaving arguments intact.
-export function mixCheckCommand(command) {
+export function mixCheckCommand(command, cwd) {
   const text = command?.trim();
   if (!text || /[^\w./:=@+ \t-]/.test(text) || RE_ELIXIR_NON_CHECK_CMD.test(text)) return null;
-  const tokens = parseShellCommand(text)?.segments[0]?.tokens;
+  const tokens = parseShellCommand(text, cwd)?.segments[0]?.tokens;
   if (!tokens) return null;
   const tool = tokens[tokens[0]?.startsWith('MIX_ENV=') ? 1 : 0];
-  if (!tool || isCurrentDirectoryTool(tool)) return null;
+  if (!tool || isCurrentDirectoryTool(tool, cwd)) return null;
   const check = tokens.join(' ');
   return /^(?:MIX_ENV=\w+ )?(?:[\w./:+-]+\/)?mix (?:compile|test)(?: [\w./:=@+-]+)*$/.test(check) ? check : null;
 }

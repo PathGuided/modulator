@@ -437,7 +437,7 @@ export function captureObservationsForEvent({
   // Keep dsh's existing test-run classification outside the active stack checks.
   const stackCheck = (tsContext && cmdAnalysis?.tsTypecheckSegments.length > 0) ||
     isPendingEsmRerun ||
-    (elixirContext && shellResult && isMixCheck(command));
+    (elixirContext && shellResult && isMixCheck(command, cwd));
 
   const needsGit =
     stackCheck ||

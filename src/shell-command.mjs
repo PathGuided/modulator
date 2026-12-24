@@ -1,7 +1,7 @@
 // Pure shell-command reading shared by adapters and detectors: what a command
 // runs, whether its exit code describes each part, and what test output proves.
 
-import { posix } from 'node:path';
+import { dirname, posix, relative, resolve } from 'node:path';
 import { commandMatch } from './contracts/patterns.mjs';
 
 const RE_ENV_ASSIGN = /^[A-Za-z_][A-Za-z0-9_]*=/;
@@ -20,21 +20,23 @@ const RE_WINDOWS_TOOL = new RegExp('^(?:' + [
   String.raw`(mix|rspec|phpunit)\.bat`,
 ].join('|') + ')$', 'i');
 
-export function isCurrentDirectoryTool(token) {
+export function isCurrentDirectoryTool(token, cwd) {
   const path = token.replaceAll('\\', '/');
-  return path.includes('/') && posix.dirname(posix.normalize(path)) === '.';
+  if (!path.includes('/')) return false;
+  if (posix.dirname(posix.normalize(path)) === '.') return true;
+  return Boolean(cwd) && relative(cwd, dirname(resolve(cwd, path))) === '';
 }
 
 /** Normalize just the executable name, preserving any installation directory. */
-export function withoutToolExtension(token) {
+export function withoutToolExtension(token, cwd) {
   const name = token.slice(Math.max(token.lastIndexOf('/'), token.lastIndexOf('\\')) + 1);
-  if (!RE_WINDOWS_TOOL.test(name) || isCurrentDirectoryTool(token)) return token;
+  if (!RE_WINDOWS_TOOL.test(name) || isCurrentDirectoryTool(token, cwd)) return token;
   return token.slice(0, -name.length) + name.slice(0, name.lastIndexOf('.')).toLowerCase();
 }
 
 // For pattern matching only. Check identities must preserve argument spelling.
 export function normalizeToolNames(text) {
-  return text.replace(/[^\s;&|()<>`]+/g, withoutToolExtension);
+  return text.replace(/[^\s;&|()<>`]+/g, token => withoutToolExtension(token));
 }
 
 /**
@@ -49,7 +51,7 @@ export function normalizeToolNames(text) {
  * background `&`, subshells, substitutions, comments, newlines, heredocs and
  * redirections to files.
  */
-export function parseShellCommand(rawCommand) {
+export function parseShellCommand(rawCommand, cwd) {
   if (typeof rawCommand !== 'string') return null;
   const trimmed = rawCommand.trim();
   if (!trimmed || trimmed.length > 4096 || /[\r\n]/.test(trimmed)) return null;
@@ -72,11 +74,13 @@ export function parseShellCommand(rawCommand) {
   for (const [index, { pipeline: [raw, ...piped] }] of parts.entries()) {
     const words = tokenizeShellSegment(raw);
     if (!words?.length) return null;
-    const { tokens, timeLimited } = unwrapCommand(words);
+    const { tokens, timeLimited } = unwrapCommand(words, cwd);
     const filters = piped.map(tokenizeShellSegment);
 
     const head = tokens.find((t) => !RE_ENV_ASSIGN.test(t));
     if (['exit', 'exec', 'return', 'source', '.', 'eval', 'alias', 'trap'].includes(head)) return null;
+    // Compare absolute launcher paths with the directory of this segment.
+    if (cwd && head === 'cd' && tokens.length === 2) cwd = resolve(cwd, tokens[1]);
     if (head === 'set') {
       if (tokens.length !== 3 || !/^-[eu]*o$/.test(tokens[1]) || tokens[2] !== 'pipefail' || filters.length) return null;
       hasPipefail = true;
@@ -309,10 +313,10 @@ export function npxCommandIndex(words) {
   return index;
 }
 
-function checkTokens(tokens) {
-  const start = tokens.findIndex(word => !RE_ENV_ASSIGN.test(word));
-  if (start < 0) return tokens;
-  const words = tokens.slice(start);
+function normalizeInvocation(tokens, cwd) {
+  if (!tokens.length) return tokens;
+  const words = [...tokens];
+  words[0] = withoutToolExtension(words[0], cwd);
   const name = words[0].split('/').pop().toLowerCase();
   let index;
   if (name === 'npx' || name === 'bunx') {
@@ -320,19 +324,22 @@ function checkTokens(tokens) {
   } else if (name === 'pnpm' || name === 'yarn') {
     index = 1;
     while (words[index]?.startsWith('-')) {
-      index += ['--prefix', '-C', '--cwd'].includes(words[index]) ? 2 : 1;
+      const flag = words[index++];
+      const directory = ['--prefix', '-C', '--cwd'].includes(flag)
+        ? words[index++] : /^--(?:prefix|cwd)=(.+)$/.exec(flag)?.[1];
+      if (cwd && directory) cwd = resolve(cwd, directory);
     }
-    if (words[index] !== 'exec') return tokens;
+    if (words[index] !== 'exec') return words;
     index += 1;
   } else {
-    return tokens;
+    return words;
   }
-  if (words[index]) words[index] = withoutToolExtension(words[index]);
-  return [...tokens.slice(0, start), ...words];
+  if (words[index]) words[index] = withoutToolExtension(words[index], cwd);
+  return words;
 }
 
 // Remove wrappers that keep the exit code of the command they run, and name that command plainly.
-export function unwrapCommand(words) {
+export function unwrapCommand(words, cwd) {
   const env = [];
   let rest = words;
   let timeLimited = false;
@@ -341,7 +348,8 @@ export function unwrapCommand(words) {
       env.push(rest[0]);
       rest = rest.slice(1);
     }
-    const name = rest[0]?.split('/').pop();
+    if (!rest[0] || isCurrentDirectoryTool(rest[0], cwd)) break;
+    const name = rest[0].split('/').pop();
     let next = 1;
     if (name === 'time') {
       while (/^-[plv]+$/.test(rest[next] ?? '')) next += 1;
@@ -358,15 +366,14 @@ export function unwrapCommand(words) {
       if (!RE_DURATION.test(rest[next] ?? '')) break;
       timeLimited ||= Number.parseFloat(rest[next]) > 0;
       next += 1;
-    } else if (name !== 'env') {
+    } else if (name !== 'env' && !/^env\.exe$/i.test(name)) {
       break;
     }
     // An unknown option or a missing command leaves the wrapper as the command.
     if (!rest[next] || rest[next].startsWith('-')) break;
     rest = rest.slice(next);
   }
-  const [command, ...args] = rest;
-  return { tokens: command ? [...env, withoutToolExtension(command), ...args] : env, timeLimited };
+  return { tokens: [...env, ...normalizeInvocation(rest, cwd)], timeLimited };
 }
 
 function tokenizeShellSegment(seg) {
@@ -459,7 +466,7 @@ export function filtersKeepEnd(filters) {
 export function testCheckKey(command) {
   const checks = parseShellCommand(command)?.segments
     .filter(({ tokens }) => !['set', 'echo', 'printf'].includes(tokens[0]))
-    .map(({ tokens }) => checkTokens(tokens));
+    .map(({ tokens }) => tokens);
   return checks?.length ? JSON.stringify(checks) : String(command).trim();
 }
 

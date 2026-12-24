@@ -648,6 +648,22 @@ test('Yarn compiler shortcuts inspect a shadowing script before granting evidenc
   assert.equal(checks('cd app && yarn.cmd vue-tsc'), false);
 });
 
+// node --test --test-name-pattern='local Windows' test/test-runs.test.mjs
+test('local Windows launchers and shadowed package scripts cannot verify a project', (t) => {
+  const cwd = repo(t, { typecheck: 'tsc --noEmit' });
+  const app = join(cwd, 'app');
+  mkdirSync(app);
+  writeFileSync(join(app, 'package.json'), JSON.stringify({
+    scripts: { typecheck: 'echo skipped' }, pad: 'x'.repeat(1024 * 1024),
+  }));
+  const path = file => join(app, file).replaceAll('\\', '/');
+  for (const command of [
+    'npm.cmd run typecheck', `${path('tsc.cmd')} --noEmit`,
+    `${path('env')} tsc.cmd --noEmit`, `npx.cmd ${path('tsc.cmd')} --noEmit`,
+  ]) assert.notEqual(analyzeVerificationCommand(`cd app && ${command}`, { cwd })?.isTypecheck, true, command);
+  assert.equal(pi.isMixCheck(`${path('mix.bat')} test`, app), false);
+});
+
 // node --test --test-name-pattern='wrapped Mix' test/test-runs.test.mjs
 test('a wrapped Mix launcher needs an unmasked exit status', () => {
   assert.equal(pi.isMixCheck('env MIX_ENV=test timeout 60 mix.bat test'), true);
@@ -655,6 +671,8 @@ test('a wrapped Mix launcher needs an unmasked exit status', () => {
   assert.equal(pi.isMixCheck('mix.bat test | tail'), false);
   assert.equal(pi.isMixCheck('mix.ps1 test'), false);
   assert.equal(pi.isMixCheck('./mix test'), false);
+  assert.equal(pi.isMixCheck('./env mix.bat test'), false);
+  assert.equal(pi.isMixCheck('./src/../timeout 60 mix test'), false);
   assert.equal(pi.isMixCheck('env MIX_ENV=test ./src/../mix.bat test'), false);
 });
 
@@ -686,6 +704,8 @@ test('Windows file names of known tools read like the plain names', (t) => {
     ['node_modules/.bin/tsc.exe --noEmit', 'types', 600],
     ['pnpm.cmd exec tsc.cmd --noEmit', 'types', 600],
     ['env CI=1 npm.cmd test', 'test', 600],
+    ['env.exe CI=1 npm.cmd test', 'test', 600],
+    ['timeout.exe 60 npm.cmd test', null, null],
     ['timeout 60 npm.cmd test', 'test', null],
     ['mix.bat test', 'test', 600],
     ['pytest.exe', 'test', 600],
@@ -700,6 +720,7 @@ test('Windows file names of known tools read like the plain names', (t) => {
     ['out=`pwsh.exe -File deploy.ps1`', null, null],
     ['timeout.exe 3600 make', null, null],
     ['cross-env CI=1 timeout.exe 3600 make', null, null],
+    ['custom-wrapper timeout.exe 3600 make', null, null],
     // These shells run commands that Modulator does not read.
     ['cmd /c "npm run deploy"', null, null],
     ['cmd.exe //c start node server.js', null, null],
