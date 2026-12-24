@@ -1742,6 +1742,32 @@ test('Review copies keep links and Git metadata local and clean up rejected work
   }
 });
 
+// node --test --test-name-pattern='untracked links' test/pi-adapter.test.mjs
+test('Review copies keep untracked links inside the project and leave out the others', async (t) => {
+  const { repoDir, scratchDir, cleanup } = makeTempGitRepo();
+  t.after(cleanup);
+  const modules = join(scratchDir, 'modules');
+  mkdirSync(modules, { recursive: true });
+  mkdirSync(join(repoDir, 'docs'));
+  writeFileSync(join(repoDir, 'docs/a.md'), 'a');
+  symlinkSync(modules, join(repoDir, 'node_modules'), 'dir');
+  symlinkSync('missing', join(repoDir, 'dangling'));
+  symlinkSync('docs', join(repoDir, 'inside'), 'dir');
+  let seen;
+  const review = await runIsolatedReview({
+    cwd: repoDir, scratchDir, model: 'fixture/model',
+    reviewRunner: async ({ workspacePath, omittedLinks }) => {
+      seen = { omittedLinks, names: readdirSync(workspacePath), inside: readFileSync(join(workspacePath, 'inside/a.md'), 'utf8') };
+      return { verdict: 'pass', findings: [] };
+    },
+  });
+  assert.equal(review.review_result.verdict, 'pass', review.failure_reason);
+  assert.deepEqual(seen.omittedLinks.sort(), ['dangling', 'node_modules']);
+  assert.ok(!seen.names.includes('node_modules') && !seen.names.includes('dangling'));
+  assert.equal(seen.inside, 'a');
+  assert.ok(existsSync(modules) && existsSync(join(repoDir, 'node_modules')));
+});
+
 // node --test --test-name-pattern='Pi session paths' test/pi-adapter.test.mjs
 test('Pi session paths and transformed arguments are approved before execution', async (t) => {
   const { repoDir, scratchDir, cleanup } = makeTempGitRepo();

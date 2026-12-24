@@ -15,6 +15,9 @@ import {
   readlinkSync,
   realpathSync,
   rmSync,
+  statSync,
+  symlinkSync,
+  unlinkSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
@@ -81,6 +84,19 @@ function validateWorkspaceLinks(root, dir = root) {
   }
 }
 
+// Untracked links often lead outside the copy, such as a shared node_modules.
+// Remove those, so the review can still run, and return their paths.
+function removeOutsideLinks(root, paths) {
+  return paths.filter(path => {
+    const link = join(root, path);
+    try {
+      if (!isAbsolute(readlinkSync(link)) && !isPathOutsideCheckout(realpathSync.native(link), root)) return false;
+    } catch { /* The target is not in the copy. */ }
+    unlinkSync(link);
+    return true;
+  });
+}
+
 export function createIsolatedWorkspace({
   cwd,
   scratchDir = null,
@@ -104,6 +120,7 @@ export function createIsolatedWorkspace({
   try {
     const useGit = Boolean(preferWorktree && git?.head_sha);
     const workspace = join(containerPath, useGit ? 'worktree' : 'snapshot');
+    let omittedLinks = [];
     if (useGit) {
       // A linked worktree on the builder shares refs, hooks and config. Fetch
       // just the base commit into a private repository owned by this review.
@@ -125,6 +142,7 @@ export function createIsolatedWorkspace({
         runGit(workspace, ['apply', '--whitespace=nowarn'], { timeoutMs, env, input: patch });
       }
 
+      const links = [];
       for (const path of git.untracked_files) {
         const src = resolve(root, path);
         const dest = resolve(workspace, path);
@@ -134,8 +152,15 @@ export function createIsolatedWorkspace({
           throw new Error('Cannot safely mirror untracked path: ' + path);
         }
         mkdirSync(dirname(dest), { recursive: true });
-        cpSync(src, dest, { verbatimSymlinks: true, force: false, errorOnExist: true });
+        if (stat.isSymbolicLink()) {
+          // cpSync refuses a link to a folder or to a missing target.
+          symlinkSync(readlinkSync(src), dest, statSync(src, { throwIfNoEntry: false })?.isDirectory() ? 'dir' : 'file');
+          links.push(path);
+        } else {
+          cpSync(src, dest, { force: false, errorOnExist: true });
+        }
       }
+      omittedLinks = removeOutsideLinks(workspace, links);
       // The copy contains only the base, patch and non-ignored untracked files.
       // Include additions in git diff HEAD even if a new ignore rule matches a committed path.
       runGit(workspace, ['add', '--intent-to-add', '--all', '--force'], { timeoutMs, env });
@@ -155,6 +180,7 @@ export function createIsolatedWorkspace({
       kind: useGit ? 'git_worktree' : 'snapshot',
       workspacePath: join(workspace, relative(root, absCwd)),
       containerPath,
+      omittedLinks,
       gitDirty: git?.dirty,
       headSha: git?.head_sha ?? null,
       diffSha256: git?.diff_sha256 ?? null,
@@ -535,6 +561,7 @@ export async function runIsolatedReview({
         reviewDepth: reviewDepth + 1,
         workspacePath: workspace.workspacePath,
         isolationKind: workspace.kind,
+        omittedLinks: workspace.omittedLinks,
         headSha: workspace.headSha,
         diffSha256: workspace.diffSha256,
         prompt,
