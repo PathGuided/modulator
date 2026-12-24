@@ -58,12 +58,11 @@ async function assertStopped(pid) {
   assert.fail('the command is still running');
 }
 
-function startAb(t, terminal) {
-  const fixture = setup(t);
+function startAb(t, terminal, env = {}, fixture = setup(t)) {
   const { root } = fixture;
   writeFileSync(join(root, 'tasks.json'), JSON.stringify({ tasks: [{
     name: 'task', repo: 'repo', prompt: 'x',
-    check: 'cd "$TEST_DIR"; echo $$ > check; while [ ! -e finish-check ]; do sleep 0.05; done',
+    check: 'cd "$TEST_DIR"; echo $$ >> check; while [ ! -e finish-check ]; do sleep 0.05; done',
   }] }));
   writeFileSync(join(root, 'pi.mjs'), `#!/usr/bin/env node
 import { spawn } from 'node:child_process';
@@ -81,7 +80,7 @@ setInterval(() => {
 `, { mode: 0o755 });
   const run = start(fixture, terminal, [
     AB_SCRIPT, 'run', '--tasks', 'tasks.json', '--model', 'test', '--arms', 'vanilla', '--pi', join(root, 'pi.mjs'), '--out', 'out',
-  ]);
+  ], { env });
   return { ...fixture, ...run };
 }
 
@@ -107,11 +106,37 @@ test('a detached A/B run survives hangups during Pi and during its check', posix
   pids.push(await pidFrom(join(root, 'pi'), child), await pidFrom(join(root, 'command'), child));
   process.kill(-child.pid, 'SIGHUP');
   writeFileSync(join(root, 'finish-pi'), '');
-  pids.push(await pidFrom(join(root, 'check'), child));
+  const check = await pidFrom(join(root, 'check'), child);
+  pids.push(check);
   process.kill(-child.pid, 'SIGHUP');
   writeFileSync(join(root, 'finish-check'), '');
   assert.deepEqual(await exited, [0, null]);
+  assert.equal(readFileSync(join(root, 'check'), 'utf8'), check + '\n', 'the grader ran exactly once');
   assert.deepEqual(collectResults(join(root, 'out')).map(result => result.pass), [true]);
+});
+
+// node --test --test-name-pattern='hangup during Git setup' test/hangup.test.mjs
+test('a detached A/B run survives a hangup during Git setup', posixOnly, async t => {
+  const fixture = setup(t);
+  const { root, pids } = fixture;
+  const hooks = join(root, 'hooks');
+  mkdirSync(hooks);
+  writeFileSync(join(hooks, 'pre-commit'), `#!/bin/sh
+cd "$TEST_DIR" || exit 1
+echo $$ >> setup
+while [ ! -e finish-setup ]; do sleep 0.05; done
+`, { mode: 0o755 });
+  const { child, exited } = startAb(t, false, {
+    GIT_CONFIG_COUNT: '1', GIT_CONFIG_KEY_0: 'core.hooksPath', GIT_CONFIG_VALUE_0: hooks,
+  }, fixture);
+  const hook = await pidFrom(join(root, 'setup'), child);
+  pids.push(hook);
+  process.kill(-child.pid, 'SIGHUP');
+  writeFileSync(join(root, 'finish-setup'), '');
+  writeFileSync(join(root, 'finish-pi'), '');
+  writeFileSync(join(root, 'finish-check'), '');
+  assert.deepEqual(await exited, [0, null]);
+  assert.equal(readFileSync(join(root, 'setup'), 'utf8'), hook + '\n', 'setup ran exactly once');
 });
 
 // node --test --test-name-pattern='unattended harness' test/hangup.test.mjs
