@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# End-to-end Pi CLI smoke test for @pathguided/pi-modulator in an isolated
+# End-to-end Pi CLI smoke test for @pathguided/modulator in an isolated
 # temporary PI_CODING_AGENT_DIR (never reads or modifies your real ~/.pi/agent).
 #
 #   npm run smoke
@@ -140,25 +140,28 @@ console.log(`Loaded extension (${ext.tools.size} tools, ${ext.flags.size} flags,
 ' "$PROJECT_DIR" "$PI_CODING_AGENT_DIR")
 pass "extension, tools, flags, /modulator command, and all 4 bundled skills loaded with 0 errors"
 
-step "4. v2 CLI (pi-modulator) discovery, authoring, explain & records data-flow run cleanly in isolated stateDir"
+step "4. CLI (modulator + pi-modulator alias) discovery, authoring, explain & records data-flow run cleanly in isolated stateDir"
 CLI_STATE="$WORK/state"
+ln -s "$REPO_DIR/src/cli/modulator.mjs" "$WORK/modulator"
 ln -s "$REPO_DIR/src/cli/modulator.mjs" "$WORK/pi-modulator"
-EXPLAIN_OUT="$("$WORK/pi-modulator" explain --repo "$PROJECT_DIR" --state-dir "$CLI_STATE" 2>&1)"
+EXPLAIN_OUT="$("$WORK/modulator" explain --repo "$PROJECT_DIR" --state-dir "$CLI_STATE" 2>&1)"
 printf '%s\n' "$EXPLAIN_OUT" | grep -q "pathguided-universal" || { printf '%s\n' "$EXPLAIN_OUT"; fail "CLI explain missing universal pack"; }
-DETECTORS_OUT="$("$WORK/pi-modulator" detectors --json 2>&1)"
+ALIAS_OUT="$("$WORK/pi-modulator" explain --repo "$PROJECT_DIR" --state-dir "$CLI_STATE" 2>&1)"
+printf '%s\n' "$ALIAS_OUT" | grep -q "pathguided-universal" || { printf '%s\n' "$ALIAS_OUT"; fail "CLI pi-modulator alias explain failed"; }
+DETECTORS_OUT="$("$WORK/modulator" detectors --json 2>&1)"
 printf '%s\n' "$DETECTORS_OUT" | grep -q '"rollback_verified"' || { printf '%s\n' "$DETECTORS_OUT"; fail "CLI detectors missing rollback_verified"; }
-TRANSFORMS_OUT="$("$WORK/pi-modulator" transforms --json 2>&1)"
+TRANSFORMS_OUT="$("$WORK/modulator" transforms --json 2>&1)"
 printf '%s\n' "$TRANSFORMS_OUT" | grep -q '"compact_output"' || { printf '%s\n' "$TRANSFORMS_OUT"; fail "CLI transforms missing compact_output"; }
-FACTS_OUT="$("$WORK/pi-modulator" facts --json 2>&1)"
+FACTS_OUT="$("$WORK/modulator" facts --json 2>&1)"
 printf '%s\n' "$FACTS_OUT" | grep -q '"{current}"' || { printf '%s\n' "$FACTS_OUT"; fail "CLI facts missing {current}"; }
-"$WORK/pi-modulator" rule init --repo "$PROJECT_DIR" --id smoke-team > "$WORK/rule-init.log" 2>&1 || { cat "$WORK/rule-init.log"; fail "CLI rule init"; }
-DIGEST_OUT="$("$WORK/pi-modulator" rule digest "$PROJECT_DIR/.modulator/pack.json" 2>&1)"
+"$WORK/modulator" rule init --repo "$PROJECT_DIR" --id smoke-team > "$WORK/rule-init.log" 2>&1 || { cat "$WORK/rule-init.log"; fail "CLI rule init"; }
+DIGEST_OUT="$("$WORK/modulator" rule digest "$PROJECT_DIR/.modulator/pack.json" 2>&1)"
 printf '%s\n' "$DIGEST_OUT" | grep -q "sha256:" || { printf '%s\n' "$DIGEST_OUT"; fail "CLI rule digest failed"; }
-VALIDATE_OUT="$("$WORK/pi-modulator" rule validate "$PROJECT_DIR/.modulator/pack.json" --repo "$PROJECT_DIR" 2>&1)"
+VALIDATE_OUT="$("$WORK/modulator" rule validate "$PROJECT_DIR/.modulator/pack.json" --repo "$PROJECT_DIR" 2>&1)"
 printf '%s\n' "$VALIDATE_OUT" | grep -q "VALID:" || { printf '%s\n' "$VALIDATE_OUT"; fail "CLI rule validate failed"; }
-DATAFLOW_OUT="$("$WORK/pi-modulator" records data-flow --repo "$PROJECT_DIR" --state-dir "$CLI_STATE" 2>&1)"
+DATAFLOW_OUT="$("$WORK/modulator" records data-flow --repo "$PROJECT_DIR" --state-dir "$CLI_STATE" 2>&1)"
 printf '%s\n' "$DATAFLOW_OUT" | grep -q "Model Provider Inference" || { printf '%s\n' "$DATAFLOW_OUT"; fail "CLI records data-flow missing inference boundary"; }
-pass "v2 CLI explain, detectors, transforms, facts, rule init/digest/validate, and records data-flow succeeded"
+pass "CLI (modulator + pi-modulator alias) explain, detectors, transforms, facts, rule init/digest/validate, and records data-flow succeeded"
 
 step "5. pi remove cleans up cleanly"
 pi remove "$REPO_DIR" > "$WORK/remove.log" 2>&1 || { cat "$WORK/remove.log"; fail "pi remove $REPO_DIR"; }

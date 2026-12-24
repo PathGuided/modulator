@@ -1,4 +1,4 @@
-// DeepSeek Harness (`dsh` 0.3.0-rc.4) Cordis plugin entrypoint for Pi Modulator v2.
+// DeepSeek Harness (`dsh` 0.3.0-rc.4) Cordis plugin entrypoint for Modulator.
 // Loadable via `dsh --patch <overlay.yml>` pointing at this module, or attached
 // directly to a Cordis context via `attachDshModulator(ctx, options)`.
 // Pure Node >=22.19 ESM, zero external dependencies.
@@ -11,6 +11,7 @@ import {
   SCHEMA_VERSIONS,
   validateEvent,
 } from '../../contracts/index.mjs';
+import { createStackSession, finishStackEvidence } from '../stack-session.mjs';
 import { createEngine } from '../../core/index.mjs';
 import { createDefaultRegistry } from '../../detectors/index.mjs';
 import {
@@ -43,7 +44,7 @@ import {
   sha256Prefixed,
 } from './observations.mjs';
 
-export const name = 'pi-modulator';
+export const name = 'modulator';
 export const inject = ['systemPrompt', 'tools'];
 
 export { DSH_COMPATIBLE_DISABLED_RULES };
@@ -152,21 +153,31 @@ function detectOpenObligations(engine, sessionId) {
   return false;
 }
 
+function pickEnvValue(env, primary, fallback) {
+  if (env && Object.hasOwn(env, primary)) return env[primary];
+  return env ? env[fallback] : undefined;
+}
+
 /**
- * Resolve plugin configuration from explicit options and `DSH_MODULATOR_*` env vars.
+ * Resolve plugin configuration from explicit options and `DSH_MODULATOR_*` / `MODULATOR_*` env vars.
  */
 export function resolveDshPluginConfig(options = {}, env = process.env) {
   const cwd = resolve(options.cwd ?? process.cwd());
-  const role = parseRole(options.role ?? env.DSH_MODULATOR_ROLE, 'chat');
-  const explicitMode = parseMode(options.mode ?? env.DSH_MODULATOR_MODE, null);
-  const stacks = parseCsvList(options.stacks ?? options.stack ?? env.DSH_MODULATOR_STACK);
-  const disabledRules = parseCsvList(
-    options.disabledRules ?? options.disabled_rules ?? env.DSH_MODULATOR_DISABLE_RULES,
+  const role = parseRole(options.role ?? pickEnvValue(env, 'DSH_MODULATOR_ROLE', 'MODULATOR_ROLE'), 'chat');
+  const explicitMode = parseMode(options.mode ?? pickEnvValue(env, 'DSH_MODULATOR_MODE', 'MODULATOR_MODE'), null);
+  const stacks = parseCsvList(
+    options.stacks ?? options.stack ?? pickEnvValue(env, 'DSH_MODULATOR_STACK', 'MODULATOR_STACK'),
   );
+  const disabledRules = parseCsvList(
+    options.disabledRules ??
+      options.disabled_rules ??
+      pickEnvValue(env, 'DSH_MODULATOR_DISABLE_RULES', 'MODULATOR_DISABLE_RULES'),
+  );
+  const rawStateEnv = pickEnvValue(env, 'DSH_MODULATOR_STATE_DIR', 'MODULATOR_STATE_DIR');
   const stateDir = resolve(
     options.stateDir ??
       options.state_dir ??
-      (env.DSH_MODULATOR_STATE_DIR?.trim() ? env.DSH_MODULATOR_STATE_DIR.trim() : defaultStateDir()),
+      (rawStateEnv?.trim() ? rawStateEnv.trim() : defaultStateDir()),
   );
   const recordsDir = resolve(options.recordsDir ?? defaultRecordsDir(stateDir));
   const scratchDir = resolve(options.scratchDir ?? join(stateDir, 'scratch'));
@@ -324,7 +335,7 @@ export function attachDshModulator(ctx, options = {}) {
 
   if (!discovered.ok || !resolution.ok) {
     const allErrors = [...new Set([...discovered.errors, ...resolution.errors])];
-    const message = `Pi Modulator dsh activation failed (fail-closed): ${allErrors.join('; ')}`;
+    const message = `Modulator dsh activation failed (fail-closed): ${allErrors.join('; ')}`;
     options.onActivationError?.({ errors: allErrors, issues: resolution.issues, explain: resolution.explain });
     if (strictActivation) {
       const err = new Error(message);
@@ -399,6 +410,13 @@ export function attachDshModulator(ctx, options = {}) {
     },
   });
 
+  const stackOptions = {
+    observeTypeScript: resolution.activeRules.some(({ rule }) =>
+      ['ts_source_edited', 'node_esm_ts_import_error'].includes(rule.when?.detector) ||
+      ['ts_typecheck_passed_for_head', 'esm_import_fixed_cleanly'].includes(rule.expect?.detector)),
+    observeElixir: resolution.activeRules.some(({ rule }) =>
+      rule.when?.detector === 'elixir_source_edited' || rule.expect?.detector === 'elixir_compile_or_test_passed_for_head'),
+  };
   const maxElapsedMs = adapter.getCapabilities().budgets?.parent_task_limits?.max_elapsed_ms ?? null;
   const sessionStates = new Map();
   const callByToken = new Map();
@@ -437,6 +455,9 @@ export function attachDshModulator(ctx, options = {}) {
         seq: 0,
         turnCallIndex: 0,
         lastDiffReadSha: null,
+        stackSession: createStackSession(stackOptions),
+        pendingFinish: null,
+        pendingFinishObservations: null,
         startSettled: false,
       };
       sessionStates.set(id, st);
@@ -494,6 +515,7 @@ export function attachDshModulator(ctx, options = {}) {
     const observations = captureObservationsForEvent({
       cwd: st.cwd,
       eventType: 'start',
+      ...st.stackSession.contexts(),
       role: st.role,
       elapsedMs: elapsedMs(st),
       maxElapsedMs,
@@ -584,6 +606,7 @@ export function attachDshModulator(ctx, options = {}) {
       input: structuredClone(inputObj),
       path: pathVal,
       command: commandVal,
+      startDigests: st.stackSession.beforeCall(st.cwd, toolName, commandVal),
       callIndex: callIdx,
       turnCallCount: turnCount,
       blocked: effectiveMode === 'active' && Boolean(deliveryCtx.block?.block),
@@ -635,6 +658,7 @@ export function attachDshModulator(ctx, options = {}) {
       ensureStarted(st);
       st.turn += 1;
       st.pendingFinish = null;
+      st.pendingFinishObservations = null;
       st.turnCallIndex = 0;
       return next();
     });
@@ -746,6 +770,7 @@ export function attachDshModulator(ctx, options = {}) {
       const observations = captureObservationsForEvent({
         cwd: st.cwd,
         eventType: 'tool_result',
+        ...st.stackSession.contexts(tracked?.startDigests),
         role: st.role,
         tool: toolName,
         path: pathVal ?? null,
@@ -848,6 +873,7 @@ export function attachDshModulator(ctx, options = {}) {
 
       // The host can still steer, cancel or truncate after this hook.
       st.pendingFinish = finishKind;
+      st.pendingFinishObservations = null;
 
       // Ordinary `chat` replies settle immediately unless an active obligation is open.
       if (st.role === 'chat' && !detectOpenObligations(engine, st.id)) {
@@ -857,12 +883,14 @@ export function attachDshModulator(ctx, options = {}) {
       const observations = captureObservationsForEvent({
         cwd: st.cwd,
         eventType: 'finish',
+        ...st.stackSession.contexts(),
         role: st.role,
         finishStatus: 'attempt',
         elapsedMs: elapsedMs(st),
         maxElapsedMs,
         diffReadSha: st.lastDiffReadSha,
       });
+      st.pendingFinishObservations = observations;
 
       const attemptEvent = recordEvent({
         schema_version: SCHEMA_VERSIONS.EVENT,
@@ -890,12 +918,13 @@ export function attachDshModulator(ctx, options = {}) {
 
       if (deliveryCtx.finishRefusal?.refused) {
         st.pendingFinish = null;
+        st.pendingFinishObservations = null;
         if (typeof agent?.steer === 'function') {
           agent.steer(
             createDshUserMessage(deliveryCtx.finishRefusal.reason, {
               kind: DSH_MESSAGE_SOURCE_KIND,
               form: 'notice',
-              summary: 'Finish refused by Pi Modulator',
+              summary: 'Finish refused by Modulator',
             }),
           );
         }
@@ -914,7 +943,11 @@ export function attachDshModulator(ctx, options = {}) {
         }
         const st = sessionStates.get(sid);
         const finishKind = st?.pendingFinish;
-        if (st) st.pendingFinish = null;
+        const finishAttemptObs = st?.pendingFinishObservations ?? null;
+        if (st) {
+          st.pendingFinish = null;
+          st.pendingFinishObservations = null;
+        }
         if (finishKind && event.data?.reason?.kind === 'completed') {
           engine.evaluate(recordEvent({
             schema_version: SCHEMA_VERSIONS.EVENT,
@@ -928,10 +961,13 @@ export function attachDshModulator(ctx, options = {}) {
             call_id: null,
             finish_status: 'accepted',
             finish_kind: finishKind,
-            observations: captureObservationsForEvent({
-              cwd: st.cwd, eventType: 'finish', role: st.role, finishStatus: 'accepted',
-              elapsedMs: elapsedMs(st), maxElapsedMs,
-            }),
+            observations: {
+              ...captureObservationsForEvent({
+                cwd: st.cwd, eventType: 'finish', role: st.role, finishStatus: 'accepted',
+                elapsedMs: elapsedMs(st), maxElapsedMs,
+              }),
+              ...finishStackEvidence(finishAttemptObs),
+            },
             timestamp: makeTimestamp(),
           }));
         }
@@ -1001,7 +1037,7 @@ export function apply(ctx, config = {}) {
     result = { ok: false, active: false, errors: [error instanceof Error ? error.message : String(error)], dispose() {} };
   }
   if (!result.ok) {
-    const message = `Pi Modulator dsh activation failed (fail-closed): ${(result.errors ?? []).join('; ')}`;
+    const message = `Modulator dsh activation failed (fail-closed): ${(result.errors ?? []).join('; ')}`;
     if (typeof ctx?.on === 'function') {
       ctx.on('agent/created', () => {
         throw new Error(message);

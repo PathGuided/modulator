@@ -1,418 +1,207 @@
-# @pathguided/pi-modulator
+# Modulator (`@pathguided/modulator`)
 
-Declarative runtime rules, measurement, and skills for planning, building, reviewing, and authoring rules in [Pi](https://www.npmjs.com/package/@earendil-works/pi-coding-agent) (v1.9+), with headless v2 adapters for [DeepSeek Harness (`dsh`)](docs/adapters/dsh-adapter.md) and [OpenCode](docs/adapters/opencode-adapter.md).
+Event-driven runtime rules, completion gates, and isolated review for coding agents—built by [PathGuided](https://pathguided.com) and evaluated in the [Workhorses research study](https://pathguided.com/reports/workhorses).
 
-Use Pi Modulator alongside `AGENTS.md`. It watches for events such as a failed edit or an attempt to finish a build, applies rules, and records what reached the model, what happened next, and any usage the provider reported. The [getting-started guide](docs/getting-started.md) walks through the local CLI and all three hosts.
+`AGENTS.md` gives an agent static instructions at Turn 0. Over long sessions, low-cost models drift back to trained habits—patching source files through `bash`, skipping typechecks, or stopping with regressions—and upfront instructions cannot react to live tool errors. Modulator hooks into the agent loop to intervene only when an event occurs, adding **zero mid-session tokens on healthy turns**:
 
-By default, Pi Modulator starts in **v2 `chat`** with the [universal pack](packs/universal/pack.json). For example, if an edit misses its target, Pi Modulator can show the model the current file excerpt. Ordinary chat uses no finish gates or extra review sessions. Run `/modulator explain` to see which rules apply to your model and repository.
+| When this happens during a session... | Modulator can... |
+| --- | --- |
+| An `edit` call misses its target lines | Append the current file excerpt (`edit-mismatch`) so the next turn recovers cleanly. |
+| A tool dumps >16 KiB of console output | Store the full log outside the checkout and return a compact error-preserving reference (`offload-large-output`). |
+| TypeScript or Elixir files change in a `build` | Refuse completion until a compiler or test check passes on the current revision. |
+| A `build` finishes on a workhorse model | Run one fresh-context review session on an isolated copy of the workspace (`fresh-self-review`). |
+| You trial a new `.modulator/pack.json` team rule | Observe triggers in `silent` mode (`0` injected bytes) and score whether the model complied. |
 
-> **Build can incur additional model charges.** By default, finishing a build on an eligible model can start one isolated review session with the same model. That session can make **multiple billable requests**. The review brief, diff, and file contents can reach your provider. To skip automatic review, pass `--modulator-no-review`, set `PI_MODULATOR_NO_REVIEW=1`, or run `/modulator review-off`.
+Runs interactively in **[Pi](https://www.npmjs.com/package/@earendil-works/pi-coding-agent) (`>= 1.9`)** with four workflow skills (`spec`, `build`, `review`, `rule`), and headless as a zero-dependency plugin for **[DeepSeek Harness (`dsh`)](docs/adapters/dsh-adapter.md)** and **[OpenCode](docs/adapters/opencode-adapter.md)**. New harnesses connect to the same engine and `.modulator/` rule packs through a [7-capability adapter contract](docs/adapters/README.md#adding-a-new-harness-adapter).
 
-Use `/modulator silent` to record what the rules would do without injecting messages, changing tool inputs or results, or blocking completion. Use `/modulator off` or `PI_MODULATOR_OFF=1` to disable modulation and `/modulator active` to re-enable it.
+**Contents**
+- [Install and Quickstart](#install)
+- [How It Complements `AGENTS.md`](#how-it-complements-agentsmd)
+- [Rule Packs, Roles, and Repository Trust](#rule-packs-roles-and-repository-trust)
+- [Bundled Workflow Skills (`spec`, `build`, `review`, `rule`)](#bundled-workflow-skills-spec-build-review-rule)
+- [Authoring and Measuring Team Rules](#authoring-and-measuring-team-rules)
+- [Harness Support and Extensibility](#harness-support-and-extensibility)
+- [Research, Benchmarks, and PostgreSQL 17 Case Study](#research-benchmarks-and-postgresql-17-case-study)
+- [Documentation Map](#documentation-map)
 
-## How it pairs with `AGENTS.md`
-
-Keep project context, architecture and conventions in `AGENTS.md`. For example, the file can explain your migration policy. A team rule can remind the builder to verify rollback immediately after editing a migration. Other rules can use information that only becomes available during the session, such as the current lines of a file after an edit fails.
-
-The [timing study](docs/evaluation/timing-and-frontier-protocol.md) asks whether delivering the same reminder when an event occurs improves results over including it up front. That question is still open.
-
-Rules come from three sources. When rule IDs match, the higher layer takes precedence.
-
-1. **Team** rules in `.modulator/pack.json` or `.modulator/rules.json` require approval for the repository path and pack digest.
-2. **Stack** packs add optional guidance for [TypeScript on Node](packs/stack/typescript-node/pack.json) or [Elixir](packs/stack/elixir/pack.json).
-3. **[Universal](packs/universal/pack.json)** rules cover failed edits, missing paths, output handling and completion checks.
-
-[Pi](extensions/modulator.ts) targets all seven adapter capabilities. Headless tests verified four for [DeepSeek Harness](docs/adapters/dsh-adapter.md) and two for [OpenCode](docs/adapters/opencode-adapter.md). Both headless plugins reject the default universal pack until you disable or replace unsupported rules. The guide shows how to check compatibility offline.
+---
 
 ## Install
 
-Requires Node.js `>= 22.19.0` and Pi `>= 1.9`.
+Requires Node.js `>= 22.19.0` (plus Pi `>= 1.9` when running inside Pi). The package installs directly from GitHub or a local checkout rather than the public npm registry.
 
-The package is not published on the public npm registry. Choose **one** install method to load the extension and all four bundled skills.
+### 1. Try the `$0` offline demo (no API key or harness install required)
 
-**From GitHub**
-
-```sh
-pi install git:github.com/PathGuided/pi-modulator
-```
-
-**From GitHub using an HTTPS URL**
+Clone the repository and run the scripted walkthrough. It exercises `.modulator/` trust approval, `edit-mismatch` recovery, large-output offloading, and a TypeScript finish gate across active vs. silent sessions with zero network requests:
 
 ```sh
-pi install https://github.com/PathGuided/pi-modulator
-```
-
-**From a local checkout**
-
-If you already cloned the repository, skip the clone. Pi loads files directly from the checkout, so keep the folder in place.
-
-```sh
-git clone https://github.com/PathGuided/pi-modulator
-```
-
-Run the install command from the parent directory of the checkout.
-
-```sh
-pi install ./pi-modulator
-```
-
-To try just the extension for one session, run this command from the repository root. It skips the bundled skills and leaves installed packages unchanged.
-
-```sh
-pi -e ./extensions/modulator.ts
-```
-
-## How v2 Works
-
-The Pi adapter collects observations such as file excerpts, directory listings, Git state and test results. The [engine](src/core/) evaluates rules on `start`, `tool_call`, `tool_result` and `finish` events using built-in [detectors](src/detectors/) and [transformations](src/transforms/).
-
-- **Tell** adds guidance to the initial prompt or the current turn. The initial prompt has its own budget so later messages can leave the prefix stable.
-- **Change** rewrites tool inputs subject to the adapter’s safety checks, or shortens tool output while preserving errors. Full logs can be stored outside the checkout.
-- **Refuse** blocks a tool call or lists the checks that still prevent completion.
-- **Review** starts an isolated Pi session on a copy of the build workspace. The reviewer can inspect files and the diff.
-
-### Universal rules
-
-The [universal pack](packs/universal/pack.json) ships 19 rules. The role determines which ones can run.
-
-- **`chat`** helps with failed edits, missing paths, truncated writes, large outputs and broad filesystem searches. It adds no start message.
-- **`build`** adds checks for regressions, diff hygiene and uninspected changes. The `fresh-self-review` rule can launch automatic review at finish.
-- **`review`** focuses on tracing callers, checking findings and submitting a consistent verdict. Switching to this role manually keeps you in the current workspace.
-
-For workspace facts at session start, select the initial role with `--modulator-role build` or `--modulator-role review`. Switching roles later does not rerun the start rules. Some reminders and automatic review exclude specific model families after removing provider and router prefixes such as `openrouter/`. Recovery, regression and typecheck rules apply across model families.
-
-### Optional stack packs
-
-Use `--modulator-stack typescript-node,elixir` at startup or `/modulator stack typescript-node` in Pi.
-
-- [TypeScript on Node](packs/stack/typescript-node/pack.json) can remind the builder to typecheck after a source or configuration edit and refuse a finish attempt without verified results. The [Pi hooks](src/adapters/pi/observations.mjs) recognize `tsc` and supported package scripts, including checks in `&&` chains. The [detector](src/detectors/stack-typescript.mjs) requires a successful exit, matching input digests and coverage of changed projects. After a Node ESM import error, fix the import without weakening compiler settings and rerun the original command. See the [observation limits](docs/evaluation/typescript-node-stack-eval.md#2-candidate-typescript-on-node-stack-rules).
-- [Elixir](packs/stack/elixir/pack.json) adds Mix and ExUnit guidance and checks for a passing compilation or test run on the current revision after an Elixir edit.
-
-### Team rules and trust
-
-Place private rules in `.modulator/pack.json` or the `.modulator/rules.json` shorthand. Packs are [validated JSON](schema/rule-pack.schema.json). They select built-in behavior and cannot grant tool permissions or raise spending limits. A matching rule ID replaces the entire lower-layer rule in the order **team > stack > universal**. Duplicate IDs within one layer fail validation. See the [pack guide](packs/README.md).
-
-Run `/modulator trust check` and inspect the pack before using `/modulator trust approve <pack-id>`. Approval binds the canonical repository path to the pack’s SHA-256 digest. A valid pack without matching approval is skipped with a warning, including in non-interactive sessions. A changed digest needs fresh approval. Invalid configuration or pack validation errors can prevent activation altogether.
-
-**Inspect `.modulator/config.json` separately.** Pi reads it independently of team pack approval. It can select stacks, disable rules, set a default mode or tighten budgets. Use `/modulator explain` to inspect the resulting rules.
-
-## Zero-API-Key v2 Demo
-
-Run the walkthrough from the root of a [local checkout](#install). It costs $0, makes no network requests and leaves `~/.pi` untouched.
-
-```sh
+git clone https://github.com/PathGuided/modulator.git
+cd modulator
 npm run demo
 ```
 
-The demo runs the v2 engine and Pi adapter against scripted events in a temporary TypeScript workspace. It simulates edits, compiler results, token counts and timings. It runs neither Pi nor the TypeScript compiler.
+### 2. Install in Pi (`7/7` capabilities + 4 skills)
 
-1. The resolver skips the unapproved team pack. After approval, `explain` shows the team override of `use-edit-tools`, the private `migration-needs-rollback` rule, the TypeScript stack and two disabled rules.
-2. Both sessions recover from `edit-mismatch` within the expected window. The engine selects `offload-large-output` over `shell-output-compact`. Only the active session writes the log outside the checkout.
-3. At turn 13, active mode refuses to finish without a typecheck. Simulated compiler evidence clears the gate with a `late_pass` and the retry succeeds. Silent mode records the proposed refusal, injects zero bytes and finishes on turn 13. The demo prints a scorecard for each session.
-
-## Local CLI (`pi-modulator`)
-
-Run these commands from a checkout. If your package manager linked the executable, you can replace `node src/cli/modulator.mjs` with `pi-modulator`.
+Choose **one** install method to load the extension and all four bundled skills:
 
 ```sh
-node src/cli/modulator.mjs --help
-node src/cli/modulator.mjs explain --stack typescript-node --model openrouter/deepseek/deepseek-v3.2
-node src/cli/modulator.mjs trust check --repo .
-node src/cli/modulator.mjs trust list --repo .
-node src/cli/modulator.mjs records data-flow --repo .
-node src/cli/modulator.mjs scorecard --markdown
+# From GitHub
+pi install git:github.com/PathGuided/modulator
+
+# Or from a local checkout (run from the parent directory; keep the checkout in place)
+pi install ./modulator
+
+# Or load just the extension for a single session from the checkout root
+pi -e ./extensions/modulator.ts
 ```
 
-The replay command accepts a v2 event trace, Pi JSONL transcript or PostgreSQL 17 report. This example replays one archived run twice and checks that the results match.
+Inside Pi, Modulator starts in low-cost **`chat`** mode by default (no start-prompt additions, finish refusals, or extra review sessions). Inspect or change behavior at any time:
+
+```text
+/modulator status               # Current role, mode, model, and active packs
+/modulator explain              # Active, overridden, disabled, and rejected rules
+/modulator stack typescript-node
+/modulator silent               # Observe rules at 0 injected bytes (/modulator active to re-enable)
+/modulator off                  # Disable all modulation hooks for the session
+```
+
+### 3. Run in DeepSeek Harness (`dsh`) or OpenCode
+
+Both headless plugins live in this repository with zero runtime npm dependencies (`src/adapters/dsh/plugin.mjs` and `src/adapters/opencode/plugin.mjs`) and accept shared `MODULATOR_*` environment variables (`MODULATOR_ROLE`, `MODULATOR_MODE`, `MODULATOR_STACK`, `MODULATOR_DISABLE_RULES`, `MODULATOR_STATE_DIR`). Follow the setup snippets in:
+- **[DeepSeek Harness (`dsh`) adapter guide](docs/adapters/dsh-adapter.md)** (`4/7` capabilities)
+- **[OpenCode adapter guide](docs/adapters/opencode-adapter.md)** (`2/7` capabilities)
+- **[Getting Started walkthrough](docs/getting-started.md)** (2-minute harness quickstarts + `$0` disposable sandbox lab)
+
+### 4. Run one unattended build or review (experimental)
+
+`modulator-harness` is experimental, and its options and output can change. It needs no interface: give it a spec or a pull request and it returns a JSON result. It uses the models and credentials you configured for Pi. See the **[headless harness guide](docs/headless-harness.md)**.
 
 ```sh
-node src/cli/modulator.mjs replay docs/pg17-sysver/index.html --run vanilla-1 --verify-determinism --scorecard
+npm link                                        # once, from this checkout
+cd /path/to/your-project                        # a clean Git checkout
+modulator-harness build ../spec.md --budget 2
+modulator-harness review 41
 ```
 
-### Author and validate rule packs
+---
 
-List the built-in detectors, transformations, and `{fact}` template placeholders before drafting rules. Pass `--json` to any of these commands for structured output.
+## How It Complements `AGENTS.md`
 
-```sh
-node src/cli/modulator.mjs detectors --json
-node src/cli/modulator.mjs transforms --json
-node src/cli/modulator.mjs facts --json
-```
+Keep project architecture, domain terminology, and local commands in `AGENTS.md`. Use Modulator for behaviors that static Turn-0 text cannot enforce or supply:
 
-Scaffold a starter team pack, stamp its canonical SHA-256 digest after editing, and validate it against the schema, trusted registry, privilege boundary, generalizability lint, digest, and optional repository-level collisions (`--repo`). `rule init` creates `.modulator/pack.json` and `.modulator/config.json` (if absent) and refuses to overwrite an existing pack unless `--force` is passed.
+1. **Live runtime context:** Injecting the actual lines around a failed edit (`edit-mismatch`), nearby files when a path is missing (`missing-path`), or workspace toolchain facts (`environment-facts`).
+2. **Mechanical completion gates:** Refusing to settle a `build` or `review` turn while tests have regressed from an earlier green run (`green-checkpoint`), TypeScript/Elixir edits lack a passing compiler check on the current revision, or a review marks a real bug advisory (`escalate-advisory`).
+3. **Fresh-context verification:** Spawning an isolated same-model review session on a clean copy of the workspace when a `build` finishes (`fresh-self-review`).
+4. **Per-rule measurement:** Recording every opportunity, suppression reason, byte count, and follow-up compliance window locally outside your repository.
 
-```sh
-node src/cli/modulator.mjs rule init --repo . --id my-team
-node src/cli/modulator.mjs rule digest .modulator/pack.json --write
-node src/cli/modulator.mjs rule validate .modulator/pack.json --repo .
-```
+In PathGuided's 28-scenario [Workhorses research study](https://pathguided.com/reports/workhorses), combining runtime guards with isolated verification raised coding pass rates across low-cost workhorse models by an average of 18.5 percentage points without weight training. Whether *pure fixed-text trigger timing alone* outperforms placing the exact same static reminder in `AGENTS.md` at Turn 0 remains an open question—the [timing protocol](docs/evaluation/timing-and-frontier-protocol.md) isolates that variable separately from live runtime facts and isolated review.
 
-### Distill and evaluate candidate rules locally
+---
 
-Keep transcripts, labels and outputs in a fresh private directory outside the repository. Set `WORK` to that directory and `SESSION` to a local Pi JSONL transcript or v2 event stream. Run the examples from the Pi Modulator checkout. Set `REPO` to the target repository.
+## Rule Packs, Roles, and Repository Trust
 
-```sh
-node src/cli/modulator.mjs distill mine "$SESSION" --min-occurrences 2 --out "$WORK/clusters.json"
-```
+Adapters capture structured observations (file excerpts, directory entries, Git state, compiler/test runs) and evaluate declarative JSON rules on `start`, `tool_call`, `tool_result`, and `finish` events using audited built-in [detectors](src/detectors/) and [transforms](src/transforms/):
 
-Inspect the clusters and set `CLUSTER` to a selected index or key. Review the generated pack and dossier. Drafting is deterministic by default. Use `--model-runner` only with a reviewed ESM callback.
+- **Tell** appends bounded guidance to the stable start prefix or turn tail.
+- **Change** normalizes tool inputs (subject to adapter approval parity) or compacts/offloads oversized outputs outside the checkout while preserving errors.
+- **Refuse** blocks an unsafe tool call or holds completion open with unresolved obligations.
+- **Review** runs an isolated same-model review session against a copy of the build workspace.
 
-```sh
-node src/cli/modulator.mjs distill draft "$SESSION" --cluster "$CLUSTER" --repo "$REPO" \
-  --pack-out "$WORK/pack.json" --dossier-out "$WORK/review.md"
-```
+### Roles and model billing
 
-Set `RULE_ID` to the ID printed by the draft command. Set `EVENTS` to the development event stream or Pi transcript to replay. The first pass records opportunities and checks whether silencing the candidate left baseline decisions unchanged.
+- **`chat` (default):** Runs only lightweight ergonomics and output-hygiene rules (`edit-mismatch`, `missing-path`, `recover-truncated-write`, `offload-large-output`, `shell-output-compact`, `block-root-traversal`). Adds zero start-prompt bytes and zero extra sessions.
+- **`build`:** Adds workspace facts, regression and diff-hygiene gates, workhorse batching/edit habits, optional stack checks, and `fresh-self-review`.
+  > **Cost & privacy note for `build`:** Finishing a `build` on an eligible workhorse model can start **one isolated same-model review session**, which makes additional billable requests and sends the review brief, diff, and inspected files to your configured provider. Frontier model families are excluded from automatic self-review by default. Disable automatic review anytime with `--modulator-no-review`, `MODULATOR_NO_REVIEW=1` (or `PI_MODULATOR_NO_REVIEW=1`), or `/modulator review-off`.
+- **`review`:** Runs read-only caller tracing, live-probe reminders, and verdict-consistency gates. Select initial roles at startup (`--modulator-role build` or `MODULATOR_ROLE=build`) so `start` rules run on Turn 0.
 
-```sh
-node src/cli/modulator.mjs distill trial --rule "$WORK/pack.json" --rule-id "$RULE_ID" \
-  --events "$EVENTS" --repo "$REPO" --out "$WORK/trial.json"
-```
+### Three-layer rule precedence (`team > stack > universal`)
 
-If the verdict is `audit_required`, review the triggers in `audit_sample_ids`. Save a JSON object in `$WORK/labels.json` mapping each sampled ID to `true` for a false positive or `false` for a valid opportunity. Rerun with these labels to export the normalized events and observer records.
+1. **Team (`.modulator/pack.json` or `.modulator/rules.json`)** — repository-local rules bound to your canonical repository path and exact SHA-256 digest via `modulator trust approve`. Unapproved team packs are skipped with a warning; they can never grant tool permissions or raise spend ceilings. Inspect `.modulator/config.json` separately, as adapters read it without pack approval.
+2. **Stack (`--modulator-stack` or `MODULATOR_STACK`)** — optional toolchain packs for **[TypeScript on Node](packs/stack/typescript-node/README.md)** (compiler digest verification + ESM relative import recovery) and **[Elixir](packs/stack/elixir/README.md)** (Mix compile / ExUnit checks).
+3. **Universal ([`packs/universal/README.md`](packs/universal/README.md))** — 19 cross-language defaults for `chat`, `build`, and `review`, authored under a strict [zero-hint policy](packs/README.md#zero-hint-policy).
 
-```sh
-node src/cli/modulator.mjs distill trial --rule "$WORK/pack.json" --rule-id "$RULE_ID" \
-  --events "$EVENTS" --repo "$REPO" --labels "$WORK/labels.json" --out "$WORK/silent.json" \
-  --records-out "$WORK/records.jsonl" --events-out "$WORK/normalized-events.jsonl"
-```
+A matching rule ID in a higher layer replaces the entire lower-layer rule; duplicate IDs within the same layer fail validation. See the [Rule Packs guide](packs/README.md).
 
-Only advance a passing candidate. Follow the [measurement guide](skills/modulator-rule/SKILL.md#5-measure-before-activation) to create `screen.json` and `paired.json`. For private paired runs, pass `--candidate-pack "$WORK/pack.json"` and `--candidate-digest "$CANDIDATE_DIGEST"` to `scripts/ab.mjs run` using the digest you reviewed. Live runs may incur charges.
+---
 
-```sh
-node src/cli/modulator.mjs distill decide --silent "$WORK/silent.json" \
-  --screen "$WORK/screen.json" --paired "$WORK/paired.json" --json
-```
+## Bundled Workflow Skills (`spec`, `build`, `review`, `rule`)
 
-The decision can be `keep`, `revise`, `drop` or `not_enough_runs`. For an earlier decision, supply the available silent report and omit unavailable stages. Paired evidence requires a screen for the same rule.
-
-### Manage pack approvals
-
-`trust check` exits with status 1 for an unapproved pack. After reviewing the rules, replace `my-team` with the pack ID from that check. Omitting the target approves **all discovered team packs**. Set `--repo` to the target checkout if it differs from the current directory.
-
-```sh
-node src/cli/modulator.mjs trust approve --pack-id my-team --repo .
-```
-
-To withdraw that approval, run `node src/cli/modulator.mjs trust revoke my-team --repo .`.
-
-### Local storage and privacy
-
-The extension and CLI share a local records directory outside the checkout. Use `records data-flow` to inspect its location and what can reach your provider during inference. **Pruning and export cover all repositories sharing that directory.** For these commands, `--repo` checks the storage location only.
-
-**Raw Pi replay logs are off by default.** Set `PI_MODULATOR_CAPTURE_EVENTS=1` to save v2 events in `<stateDir>/events/<safeSessionId>.events.jsonl`. Setting `PI_MODULATOR_EVENTS_DIR` also enables capture and selects a custom directory. Use a private directory outside the checkout without symlinks (mode `0700` for the directory and `0600` for files on Unix). Capture applies in active and silent modes. Off mode writes no events.
-
-These logs can contain commands, tool inputs, file excerpts, output and credentials. The records export, redaction and pruning commands leave them untouched. Inspect logs before sharing and delete them manually when you finish replaying a session.
-
-Export requires `--opt-in`. To export a single session, replace `session-123` with its ID and choose a new file outside the checkout and the live records directory. Default redaction marks each record with `trace.redacted: true` and `trace.replayable: false`. Inspect the file for sensitive data before sharing it.
-
-```sh
-node src/cli/modulator.mjs records export --opt-in --session session-123 --out ../exported-records.jsonl
-```
-
-**Pruning deletes records across sessions.** The following command removes records older than 30 days and keeps at most the newest 5,000 of those remaining.
-
-```sh
-node src/cli/modulator.mjs records prune --max-age-days 30 --max-records 5000
-```
-
-## Commands, Flags, and Environment Variables
-
-### In-session `/modulator` commands
-
-| Command | Effect |
-| --- | --- |
-| `/modulator` or `/modulator status` | Show engine, role, model and attached spec, plus v2 mode, packs and storage paths or the v1 profile. |
-| `/modulator explain` | Show active, overridden, disabled, and rejected v2 rules with pack origins and digests. |
-| `/modulator trust [check\|list\|approve [pack-id]\|revoke <pack-id>]` | Inspect, approve, list, or revoke repository `.modulator/` pack SHA-256 approvals. |
-| `/modulator chat` | Switch to the default low-cost v2 `chat` role. |
-| `/modulator build [specPath]` | Switch to `build` role, optionally attach `specPath`, and enable build completion tools. |
-| `/modulator review [specPath]` | Switch to `review` role, optionally attach `specPath`, and enable review completion tools. |
-| `/modulator stack <names\|none>` | Select comma-separated stack packs. `none` clears the session selection. Stacks in `.modulator/config.json` still apply. |
-| `/modulator review-off` or `/modulator review-on` | Disable or enable automatic review on build finish. |
-| `/modulator silent` or `/modulator active` | Observe proposed actions locally (`0` injected bytes) or apply them. |
-| `/modulator off` | Disable all modulation hooks and tools for the current session. |
-| `/modulator spec [path]` | Parse and attach a `spec.md` file to the session (omit `path` to clear). |
-| `/modulator load <id\|path\|url> [sha256]` | Load a v1 profile without restarting Pi. Its rules activate only for matching models. |
-| `/modulator ambient` | Switch to `ambient` role in archived v1 mode (maps to `chat` in v2). |
-
-### CLI flags and environment variables
-
-| CLI flag | Environment variable | Default | Purpose |
-| --- | --- | --- | --- |
-| `--modulator-engine <v2\|v1>` | `PI_MODULATOR_ENGINE` | `v2` | Select the engine. Explicit engine selection takes precedence over profile selection. |
-| `--modulator-mode <active\|silent\|off>` | `PI_MODULATOR_MODE` | `active` | Apply rules, record silently (`0` injected bytes), or disable modulation. |
-| `--modulator-stack <names>` | `PI_MODULATOR_STACK` | *(none)* | Add comma-separated stack packs (e.g. `typescript-node,elixir`). |
-| `--modulator-no-review` | `PI_MODULATOR_NO_REVIEW=1` | `0` | Disable automatic review on build finish. |
-| `--modulator-role <chat\|build\|review\|ambient\|off>` | `PI_MODULATOR_ROLE` | `chat` (v2), `ambient` (v1) | Initial modulation role. |
-| `--modulator-spec <path>` | `PI_MODULATOR_SPEC` | *(none)* | Initial `spec.md` to parse and attach. |
-| `--modulator-profile <id\|path\|url\|off>` | `PI_MODULATOR_PROFILE` | *(none)* | An ID, local path or HTTPS URL selects v1 by default. `off` disables modulation and leaves the default engine at v2 unless v1 is selected explicitly. |
-| `--modulator-sha256 <hex>` | `PI_MODULATOR_SHA256` | *(none)* | Expected SHA-256 hex digest pin for archived v1 remote or file profiles. |
-| *(env only)* | `PI_MODULATOR_OFF=1` | `0` | Disable extension hooks completely. |
-| *(env only)* | `PI_MODULATOR_STATE_DIR` | *(platform state dir)* | Override out-of-repo directory for trust store and records. |
-| *(env only)* | `PI_MODULATOR_TRUST_STORE` | `<stateDir>/trust-store.json` | Override trust store file path. |
-| *(env only)* | `PI_MODULATOR_RECORDS_DIR` | `<stateDir>/records` | Override local intervention records directory (shared by extension and CLI). |
-| *(env only)* | `PI_MODULATOR_CAPTURE_EVENTS=1` | `0` | Save [raw v2 replay logs](#local-storage-and-privacy) under `<stateDir>/events`. |
-| *(env only)* | `PI_MODULATOR_EVENTS_DIR` | *(unset)* | Enable capture in a private directory outside the checkout. |
-| *(env only)* | `MODULATOR_SHADOW=1` | `0` | Record proposed actions without injecting notes or blocking calls (`silent` in v2 / `shadow` in v1). |
-| *(env only)* | `PI_OFFLINE=1` | `0` | Load archived v1 remote profiles only from the local cache. Any supplied digest must still match. |
-
-## Bundled Skills (`spec`, `build`, `review`, `rule`)
-
-Invoke the bundled skills explicitly (`disable-model-invocation: true`). In this example the build and review share the same spec.
+In Pi, invoke the four bundled skills explicitly (`disable-model-invocation: true`):
 
 ```text
 /skill:modulator-spec   "Add rate-limit headers to /api/search"
 /skill:modulator-build  .modulator/specs/add-rate-limit-headers/spec.md
 /skill:modulator-review .modulator/specs/add-rate-limit-headers/spec.md HEAD~1..HEAD
-/skill:modulator-rule   "Remind us to check database migrations after edits"
+/skill:modulator-rule   "Remind us to verify rollback after editing db/migrations/**"
 ```
 
-- [`/skill:modulator-spec <goal> [--out path/to/spec.md]`](skills/modulator-spec/SKILL.md) inspects the repository in parallel batches and writes `spec.md` (default `.modulator/specs/<slug>/spec.md`) with the four sections parsed by `src/spec-parser.mjs`: `## Overview & Scope`, `## Shared Contracts`, `## Requirements`, and `## Acceptance & Verification`.
-- [`/skill:modulator-build [path/to/spec.md]`](skills/modulator-build/SKILL.md) switches to the `build` role, attaches `spec.md`, and enables `modulator_artifact` and `modulator_complete_build`.
-- [`/skill:modulator-review [path/to/spec.md] [git-range]`](skills/modulator-review/SKILL.md) switches to the `review` role, attaches `spec.md`, and enables `modulator_artifact` and `modulator_complete_review`.
-- [`/skill:modulator-rule [goal or transcript]`](skills/modulator-rule/SKILL.md) guides drafting, validating, auditing silent trials, checkpoint screening, paired evaluation, and trust approval of private `.modulator/pack.json` rules without editing Pi Modulator source.
+- **[`/skill:modulator-spec`](skills/modulator-spec/SKILL.md)** inspects the codebase in parallel batches and writes a self-contained `spec.md` (`Overview & Scope`, `Shared Contracts`, `Requirements`, `Acceptance & Verification`).
+- **[`/skill:modulator-build`](skills/modulator-build/SKILL.md)** switches to `build`, attaches `spec.md`, requires a pre-edit Requirements-to-Test Matrix on multi-file specs, and finishes via `modulator_complete_build`.
+- **[`/skill:modulator-review`](skills/modulator-review/SKILL.md)** audits full changed files and caller seams outside the diff, runs live verification probes, and submits structured findings via `modulator_complete_review`.
+- **[`/skill:modulator-rule`](skills/modulator-rule/SKILL.md)** guides drafting, validating, silent-trial auditing, checkpoint screening, paired evaluation, and SHA-256 trust approval for private `.modulator/pack.json` rules.
 
-## Local Distillation, Measurement & Adapter Compatibility
+---
 
-### Draft a team rule locally
+## Authoring and Measuring Team Rules
 
-Use `/skill:modulator-rule` or the [`pi-modulator` authoring and distillation commands](#distill-and-evaluate-candidate-rules-locally) to mine recurring failures, draft a candidate rule and review dossier, run an audited silent trial, and compute a lifecycle decision. The same workflow is exposed programmatically in [`src/distill/index.mjs`](src/distill/index.mjs) (`mineTranscriptFiles`, `draftRule`, `lintRuleGeneralizability`, `buildReviewDossier`, `runSilentTrial`, `decideRuleLifecycle`).
-
-### Screen a rule on one turn
-
-`scripts/screen-checkpoints.mjs` compares one continuation turn with the rule enabled and disabled from the same pre-trigger prefix. A dry run validates saved checkpoints or paired `distill trial` exports without calling a provider.
+The `modulator` CLI (`pi-modulator` alias) supports a full local rule lifecycle without editing Modulator source:
 
 ```sh
-node scripts/screen-checkpoints.mjs --checkpoints ./checkpoints.json --dry-run
+modulator rule init --repo . --id my-team          # Scaffold .modulator/pack.json + config.json
+modulator rule digest .modulator/pack.json --write # Stamp canonical SHA-256 digest
+modulator rule validate .modulator/pack.json --adapter pi
+modulator trust approve --pack-id my-team --repo .
 ```
 
-Live runs accept built-in `--runner pi` or `--runner openai-compat`, or a custom `--runner-module` or `--runner-cmd`, and can incur model charges. `--max-spend-usd` reserves spend before dispatch; custom runners must enforce `input.maxSpendUsd` before spending and return `spend_usd`.
+To mine recurring failures from existing transcripts and test whether a candidate rule earns its tokens before enabling it for your team, use `modulator distill` (`mine` -> `draft` -> `trial` -> `decide`), 1-turn continuation screening (`scripts/screen-checkpoints.mjs`), and paired task runs (`npm run ab`). See the [CLI & Configuration Reference](docs/cli-and-configuration.md#distilling-and-evaluating-candidate-rules-locally) and [`skills/modulator-rule/SKILL.md`](skills/modulator-rule/SKILL.md).
 
-```sh
-node scripts/screen-checkpoints.mjs \
-  --rule-id ts-typecheck-before-finish \
-  --events ./events.jsonl \
-  --records ./records.jsonl \
-  --runner-module ./my-runner.mjs \
-  --concurrency 4 \
-  --max-spend-usd 2.00
-```
+---
 
-### Replay and evaluate
+## Harness Support and Extensibility
 
-Replay the [PostgreSQL 17 previews](docs/pg17-sysver/index.html) offline with the universal pack. The [replay report](docs/replay/pg17-v2-replay.md) describes the full transcript option, repeated digest checks, truncated previews and missing observations. Replay can check rule matching and budgets. It cannot establish that guidance improved behavior.
+Every adapter declares a 7-flag [capability manifest](schema/adapter-capabilities.schema.json). **Activation fails closed:** if an enabled rule requires a capability the host adapter lacks, activation stops before any model call rather than silently downgrading a refusal, transform, or isolated review into text advice. Check pack compatibility offline with `modulator explain --adapter <pi|dsh|opencode>` or `modulator rule validate <pack> --adapter <pi|dsh|opencode>`.
 
-```sh
-node scripts/pg17-replay.mjs
-```
+| Harness | Surface | Capabilities (`7`) | Default Universal Pack Compatibility |
+| --- | --- | --- | --- |
+| **[Pi](extensions/modulator.ts)** (`>= 1.9`) | Interactive + headless + 4 skills | **7 / 7** (`tell`, `change_input`, `change_output`, `refuse_call`, `refuse_finish`, `isolated_review`, `cancel_observation`) | All 19 universal rules + TypeScript & Elixir stack packs activate out of the box. |
+| **[DeepSeek Harness (`dsh`)](docs/adapters/dsh-adapter.md)** (`0.3.0-rc.4`) | Headless Cordis plugin | **4 / 7** (`tell`, `change_output`, `refuse_call`, `refuse_finish`) | 18/19 universal rules + TypeScript & Elixir stack packs activate when `fresh-self-review` is disabled. |
+| **[OpenCode](docs/adapters/opencode-adapter.md)** (`1.18.31`) | Headless `opencode run` plugin | **2 / 7** (`tell`, `refuse_call`) | 10/19 universal rules activate when output-rewrite, finish-refusal, and review rules are disabled or replaced. |
 
-The [evaluation protocol](docs/evaluation/README.md) separates two studies. One compares upfront guidance, triggered reminders and reminders at unrelated times. The other compares a stock affordable model, the default pack with and without automatic review, and a named frontier model. It calls for blind grading on held-out repositories, uncertainty estimates grouped by task, and cost per pass including failed attempts. A claim of frontier parity requires a completed study with enough runs.
+In local mock-server probes of both `dsh` and OpenCode, `silent` mode produced HTTP methods, URLs, and normalized request bodies byte-for-byte identical to the unmodulated host. See [`docs/adapters/README.md`](docs/adapters/README.md) for the capability matrix and instructions for **[adding a new harness adapter](docs/adapters/README.md#adding-a-new-harness-adapter)**.
 
-### Adapter support
+---
 
-Pi Modulator ships three zero-dependency ESM v2 adapters in the flat root package (`src/adapters/pi/`, `src/adapters/dsh/`, and `src/adapters/opencode/`). Under Guarantee 2, if an enabled rule needs a capability an adapter lacks, activation fails closed rather than downgrading a refusal, transform, or review rule to advice. The [capability matrix](docs/adapters/README.md) tracks seven flags: `tell`, `change_input`, `change_output`, `refuse_call`, `refuse_finish`, `isolated_review`, and `cancel_observation`.
+## Research, Benchmarks, and PostgreSQL 17 Case Study
 
-- **Pi:** Ships in [`extensions/modulator.ts`](extensions/modulator.ts) with the [Pi adapter](src/adapters/pi/index.mjs), targeting all 7/7 contract capabilities (`tell`, `change_input`, `change_output`, `refuse_call`, `refuse_finish`, `isolated_review`, and `cancel_observation`).
-- **DeepSeek Harness (`dsh` 0.3.0-rc.4, headless):** Ships as a zero-dependency Cordis plugin in [`src/adapters/dsh/plugin.mjs`](src/adapters/dsh/plugin.mjs) — see the [`dsh` adapter guide](docs/adapters/dsh-adapter.md), [feasibility review](docs/adapters/dsh-spike.md), and [headless probe results](docs/adapters/dsh-probe-results.md). Headless tests verified `tell`, `change_output`, `refuse_call` (parent and `subagent` sessions), and `refuse_finish` with native headless tools. `change_input`, `isolated_review`, and standalone plugin `cancel_observation` (`SIGINT` and `SIGTERM` emit identical `aborted/disposed` events and `SIGTERM` exits `0`) remain `false`. Activation fails closed unless rules requiring them (such as `fresh-self-review`) are disabled. TUI, Web, SDK, and PTC modes remain unverified.
-- **OpenCode 1.18.31 (headless):** Ships as a zero-dependency plugin in [`src/adapters/opencode/plugin.mjs`](src/adapters/opencode/plugin.mjs) — see the [OpenCode adapter guide](docs/adapters/opencode-adapter.md), [feasibility review](docs/adapters/opencode-spike.md), and [headless probe results](docs/adapters/opencode-probe-results.md). Headless tests verified `tell` (via experimental transform hooks) and `refuse_call` (parent and `task` sessions) in headless `opencode run`. `change_input`, `change_output`, `refuse_finish`, `isolated_review`, and standalone plugin `cancel_observation` remain `false`. Activation fails closed unless unsupported rules are explicitly disabled or replaced. The TUI remains unverified.
+- **[PathGuided](https://pathguided.com) & the [Workhorses Research Study](https://pathguided.com/reports/workhorses):** Evaluates runtime modulation and isolated verification across low-cost workhorse models and frontier baselines on 28 real-world software engineering tasks across TypeScript, Node.js, Elixir, and Rust.
+- **[PostgreSQL 17 System-Versioned Temporal Tables (`examples/pg17-sysver/`)](examples/pg17-sysver/README.md):** Reproducible historical v0.1 run (`n=1`, `deepseek/deepseek-flash`, `--thinking max`) implementing SQL:2011 system-versioned temporal tables across ~1.7M lines of PostgreSQL 17.12 C, graded by an external 28-check `--enable-cassert` suite:
+  - **Interactive report:** [pathguided.github.io/modulator/pg17-sysver/](https://pathguided.github.io/modulator/pg17-sysver/) · **Full transcripts:** [Release `proof-pg17-sysver-v1`](https://github.com/PathGuided/modulator/releases/tag/proof-pg17-sysver-v1) · **`$0` v2 replay:** `node scripts/pg17-replay.mjs` ([report](docs/replay/pg17-v2-replay.md))
+  - **Outcome & scope limit:** Stock Pi scored 26/28 ($1.82) after hitting a 45.0-minute cutoff on turn 368 (`exit 143`) with 9 verified defects (2 grader failures + 7 confirmed via `psql` in post-hoc review, including writable history through an auto-updatable view). Profiled Build -> Review -> Repair scored 28/28 ($2.67) in 78.6 minutes (49.5 minutes for Build alone). Because this single-attempt archive had unequal time budgets and stages, it demonstrates concrete C defect catches and supports deterministic offline replay, not an isolated causal estimate of guidance.
+- **[Pre-Registered Evaluation Protocols (`docs/evaluation/`)](docs/evaluation/README.md):** Blind holdout grading contract, TypeScript-on-Node screening gates, and pre-registered experimental designs isolating fixed-text timing, live runtime facts, single-rule paired lift, and full workflow vs. frontier cost per passing task.
 
-In local headless tests of both plugins, silent mode matched the unmodified host’s request methods, URLs and raw model request bodies after normalizing temporary directory paths.
+---
 
-## Archived v0.1 Profiles (Compatibility Mode)
+## Documentation Map
 
-Use `--modulator-profile <id|path|url>` or `--modulator-engine v1` at startup, or `/modulator load <id|path|url> [sha256]` inside Pi, to run the archived v0.1 profile engine (`src/engine.mjs`). Both archived profiles validate against `pathguided-modulator-profile/v1` and define 18 rules (11 build, 7 review) with no C- or PostgreSQL-specific rules.
-
-| Profile ID | Target `provider/model` | Hosting / Data Policy | Notes | SHA-256 |
-| --- | --- | --- | --- | --- |
-| `deepseek-official-v2` *(v1 default)* | `deepseek/deepseek-flash` | DeepSeek Official API | Uses `native_tool_contract` (`apply_patch`) and `assistant_prefill` pathways alongside tool-result nudges and completion gates. | `e6cfa2b67b4c8e88ee6c5b8d37cdbc97e82631df2e3607909d3fa1fbfd109031` |
-| `deepseek-isoquant-v2` | `isoquant/deepseek-v4.1-flash` | US-hosted Zero Data Retention (ZDR) | US inference via Isoquant. Uses tool-result nudges and completion gates while keeping the caller's thinking level. | `4e571cc7f94a982382435bff10a384b428eb13c2983fecda3504d25954125e12` |
-
-> **Scope of v0.1 generic rules:** The archived v0.1 review prompts `audit_caller_and_producer_seams` and `verify_review_with_live_probe` include checklists developed from earlier tasks (covering issues such as stale overlay updates, symlink swaps, conflicting edits, crash consistency, and SQLite locking). That is distinct from naming PostgreSQL, and the [archived profiles](https://github.com/PathGuided/pi-modulator/tree/proof-pg17-sysver-v1/profiles) preserve the original wording for reproduction. Any tuning or prompt changes are disclosed before testing transfer on held-out tasks.
-
-Choose a bundled profile at startup. Its rules run only when the active provider and model match the profile’s selector or aliases. Thinking-level suffixes are ignored.
-
-```sh
-pi --modulator-profile deepseek-official-v2
-pi --modulator-profile deepseek-isoquant-v2
-```
-
-### Archived v1 profile safety model
-
-The [profile schema](schema/profile.schema.json) permits only declarative JSON with known primitives and placeholders. Profiles are limited to 1 MiB. Remote URLs require HTTPS, with a local HTTP exception for `localhost` and `127.0.0.1` tests.
-
-**Pin remote profiles to a SHA-256 digest from a trusted source.** The pin is optional. Without one, the loader validates the schema but accepts changed content. With a pin, the bytes must match before parsing or caching. Set `PROFILE_URL` and `PROFILE_SHA256` to the URL and expected 64-digit hexadecimal digest.
-
-```sh
-pi --modulator-profile "${PROFILE_URL:?Set the profile URL}" \
-  --modulator-sha256 "${PROFILE_SHA256:?Set the trusted SHA-256 digest}"
-```
-
-`PI_OFFLINE=1` restricts remote profile loading to the cache under `<agentDir>/modulator-cache/`. The same validation and optional pin checks apply.
-
-## PostgreSQL 17 Example: System-Versioned Temporal Tables
-
-- Interactive report: [https://pathguided.github.io/pi-modulator/pg17-sysver/](https://pathguided.github.io/pi-modulator/pg17-sysver/)
-- Write-up and artifacts: [`examples/pg17-sysver/README.md`](examples/pg17-sysver/README.md) · [`spec.md`](examples/pg17-sysver/spec.md) · [`grader/check.mjs`](examples/pg17-sysver/grader/check.mjs) · [`vanilla.patch`](examples/pg17-sysver/artifacts/vanilla.patch) · [`profiled.patch`](examples/pg17-sysver/artifacts/profiled.patch)
-- Full JSONL transcripts: [GitHub Release `proof-pg17-sysver-v1`](https://github.com/PathGuided/pi-modulator/releases/tag/proof-pg17-sysver-v1)
-- Offline v2 replay of these frozen runs: [`docs/replay/pg17-v2-replay.md`](docs/replay/pg17-v2-replay.md)
-
-[`examples/pg17-sysver/`](examples/pg17-sysver/README.md) captures a single historical v0.1 A/B run (`n=1`, `deepseek/deepseek-flash`, `--thinking max`) implementing SQL:2011 system-versioned temporal tables in PostgreSQL 17.12 (`REL_17_STABLE`, commit `74523aec0df9fa0bbe53d421fa5d56ea7fda0cf7`, ~1.7M LOC C). Both arms started from the same 15 KB specification ([`spec.md`](examples/pg17-sysver/spec.md)) and were graded by an external 28-check `--enable-cassert` test suite covering two-session `EvalPlanQual` concurrency, TOAST, Row-Level Security, `CREATE VIEW` / `pg_get_viewdef()`, lockstep `ALTER TABLE ... TYPE USING`, `ecpg`, and `psql \d`.
-
-> **The runs had different time budgets and stages.** Stock Pi stopped mid-command at **45.0 minutes** (`exit 143`, 26/28) on turn 368 while re-running its own `sysver` test suite after finishing C edits and 367 completed turns. The guided build alone took **49.5 minutes**. Build, Review, and Repair together took **78.6 minutes** (28/28). One attempt per condition with unequal time budgets and stages cannot isolate the effect of guidance. The [release bundle](https://github.com/PathGuided/pi-modulator/releases/tag/proof-pg17-sysver-v1) preserves the phase timings, transcripts, and original report for reproduction and free offline replay.
-
-| Arm | 28-Check Grader | Wall Time | Verified Defects (Head-to-Head) | Patch Size | Single-Call / Completed Turns | Native File Edits | API Cost |
-| --- | --- | --- | --- | --- | --- | --- | --- |
-| `vanilla` (stock Pi) | 26/28 (FAIL) | 45.0 min (`exit 143` cutoff) | 9 (2 grader failures + 7 found in review) | 31 files (`+3,240/-50`) | 265/367 (72%) | `0` edit, `0` write | $1.82 |
-| `profiled` (`deepseek-official-v2`, Build -> Review -> Repair) | 28/28 (PASS) | 78.6 min (49.5 min build alone) | 0 where Vanilla passes | 35 files (`+4,356/-50`) | 185/527 (35%) | `95` edit, `3` write | $2.67 (`+$0.85`) |
-
-The grader found two runtime errors in `vanilla.patch`: updating a row with a 16 KiB incompressible payload fails with `ERROR 54000: row is too big` because the companion history table has no TOAST table (`NewRelationCreateToastTable()`), and referencing an outer column in `LATERAL (... FOR SYSTEM_TIME AS OF o.ts)` hits internal planner error `XX000` instead of returning `42P10`. Running one fresh-context review pass ($0.41) against `vanilla.patch` found 7 more defects confirmed with `psql`, including an immutability bypass where an auto-updatable view over the history table lets callers insert, update, and delete archived rows.
-
-The guided run recorded **34 actions**: **28 interventions** (grouped under 12 labels in the timeline) plus **6 `modulator_artifact` records** (`0` bytes). The timeline counts **21,109 injected bytes** from environment messages, nudges, a block, and completion refusals, excluding the Turn-0 system contract and skill or review prompts. The archived [summary](examples/pg17-sysver/artifacts/summary.json) reports `totalInjectedBytes: 0` because its writer skipped parsing the event log. See the [counting details](examples/pg17-sysver/README.md#how-the-report-counts-actions-and-bytes) for the full breakdown.
-
-During the profiled run's own review pass, live `psql` probes caught 3 C bugs outside the 28-check grader (view deparsing after table/column renames in `ruleutils.c`, synthetic `SELECT *` breaking column-level `GRANT SELECT(col)` and unrelated `ALTER`/`DROP` in `parse_clause.c`, and nested `FROM ... TO` lexer state in `parser.c` and `ecpg`), which the repair pass fixed. You can apply and grade both patches locally in three commands using [`examples/pg17-sysver/README.md`](examples/pg17-sysver/README.md#reproduce-locally-in-3-commands). For multi-model results across 28 scenarios, see the [PathGuided Workhorses report](https://pathguided.com/reports/workhorses).
-
-## Running Local A/B Comparisons
-
-Point `npm run ab` at a local Git repository using a `tasks.json` manifest:
-
-```sh
-export DEEPSEEK_API_KEY=...
-npm run ab -- run \
-  --tasks ./tasks.json \
-  --model deepseek/deepseek-flash \
-  --profile deepseek-official-v2 \
-  --arms vanilla,profiled \
-  --review-repair \
-  --repeats 1 \
-  --thinking max \
-  --timeout-min 30 \
-  --interleave \
-  --seed 42 \
-  --out ./modulator-ab
-
-# Print summary table, generate offline report.html, and package proof-bundle.zip
-npm run ab -- summary ./modulator-ab
-npm run ab -- visualize ./modulator-ab
-npm run ab -- bundle ./modulator-ab --out ./modulator-ab/proof-bundle.zip
-```
-
-The harness enables `grep`, `find`, and `ls` across every arm by default (`--tools +grep,+find,+ls`; pass `--tools default` to keep each arm's defaults). With `--review-repair`, each build gets a fresh review and, when needed, a repair pass under one combined `--timeout-min` budget (`--review-repair-arms` limits extra stages to a subset for ablations). Use `--interleave` and `--seed` for counterbalanced, reproducible ordering.
-
-A timeout or failed stage fails the run even when the checker passes (`graderPassed` preserves the checker result). Development summaries exclude infrastructure errors from pass rates while keeping all attempts in spend, token, and elapsed-time totals. For v2 comparisons, `scripts/ab.mjs` also supports product-vs-frontier (`p0-stock`..`p3-frontier`), guidance-timing (`t0-none`..`t4-yoked-reminder`), and single-rule (`rule-enabled`, `rule-disabled`, `rule-silent`) arms, plus `blind-export`, `blind-import`, and `analyze`. For private single-rule evaluations, pass `--candidate-pack <path>` (and pin the reviewed SHA-256 with `--candidate-digest <sha256>`) to stage the pack in each isolated task copy with run-local approval and verify candidate provenance before `analyze`. See [`docs/evaluation/README.md`](docs/evaluation/README.md) for study scoring, blinding, and isolation controls.
-
-`visualize` renders a self-contained `report.html`. `bundle` packages the report, summary, results, check reports, logs, patches, and event streams (skipping working trees). **Review the ZIP before sharing it:** logs, prompts, and patches can contain private data and the A/B harness does no redaction. Run `node scripts/ab.mjs --help` for all options.
-
-Keep grading scripts outside the target repository and reference them through `$AB_TASK_DIR`. The harness exports `git archive HEAD` to a temporary directory and strips `GH_TOKEN` and `GITHUB_TOKEN`, but the agent can still access files and credentials available to the host user. For untrusted or held-out tasks, isolate the agent from graders, credentials, sibling runs, and outbound network hosts other than the configured model API endpoint.
+| Guide | What it covers |
+| --- | --- |
+| **[Getting Started](docs/getting-started.md)** | 2-minute harness quickstarts (Pi, `dsh`, OpenCode) and a `$0` disposable `/tmp` sandbox walkthrough. |
+| **[CLI, Configuration & Privacy](docs/cli-and-configuration.md)** | `modulator` CLI commands, `MODULATOR_*` env vars, `/modulator` slash commands, `npm run ab`, and local storage/redaction. |
+| **[Rule Packs Catalog](packs/README.md)** | Precedence, zero-hint policy, and rule-by-rule guides for [Universal](packs/universal/README.md), [TypeScript on Node](packs/stack/typescript-node/README.md), and [Elixir](packs/stack/elixir/README.md). |
+| **[Headless Harness (experimental)](docs/headless-harness.md)** | Set up `modulator-harness`, build from a spec or review a pull request unattended, and read the results. |
+| **[Harness Adapters & Extensibility](docs/adapters/README.md)** | 7-capability matrix, fail-closed activation, [`dsh` guide](docs/adapters/dsh-adapter.md), [OpenCode guide](docs/adapters/opencode-adapter.md), and adding new harness adapters. |
+| **[Evaluation Protocols](docs/evaluation/README.md)** | Evidence hierarchy, [blind holdout contract](docs/evaluation/grader-and-holdout-contract.md), [timing & frontier protocol](docs/evaluation/timing-and-frontier-protocol.md), and [TypeScript stack plan](docs/evaluation/typescript-node-stack-eval.md). |
+| **[Examples & PG17 Replay](examples/README.md)** | [PostgreSQL 17 write-up & 3-command local grader](examples/pg17-sysver/README.md), [v2 offline replay analysis](docs/replay/pg17-v2-replay.md), and custom `tasks.json` setup. |
+| **[Archived v0.1 Compatibility](docs/v1-compatibility.md)** | Running legacy `pathguided-modulator-profile/v1` profiles (`deepseek-official-v2`, `deepseek-isoquant-v2`) in Pi. |
 
 ## Development
 
 ```sh
-npm test      # Unit, contract, pack, adapter, replay, distillation, and e2e tests
-npm run demo  # Zero-API-key v2 walkthrough (explain, active vs. silent build, scorecard)
+npm test      # Unit, contract, pack, adapter, replay, distillation, and E2E tests
+npm run demo  # Zero-API-key walkthrough (trust approval, active vs. silent build, scorecard)
 npm run smoke # End-to-end Pi CLI install, extension/skills load, and CLI smoke test
 ```
 
 ## License
 
-Pi Modulator and its bundled skills use [Apache-2.0](LICENSE). The PostgreSQL 17 source excerpts in the example patches and report retain the [PostgreSQL License](NOTICE).
+Modulator and its bundled skills use [Apache-2.0](LICENSE). PostgreSQL 17 source excerpts in the example patches and report retain the [PostgreSQL License](NOTICE).

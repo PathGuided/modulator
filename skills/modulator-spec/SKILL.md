@@ -34,7 +34,7 @@ Resolve ordinary engineering choices directly from repository conventions, exist
 
 ## Step 2: Author `spec.md` (Exact Compatible Structure)
 
-Write the spec using the exact top-level heading structure parsed by `@pathguided/pi-modulator` (`src/spec-parser.mjs`):
+Write the spec using the exact top-level heading structure parsed by `@pathguided/modulator` (`src/spec-parser.mjs`):
 
 ```markdown
 # <Feature Title>

@@ -477,8 +477,8 @@ describe('Stack pack specifications (TypeScript-on-Node and Elixir)', () => {
     assert.ok(typecheck, 'Missing ts-typecheck-before-finish');
     assert.equal(typecheck.when.event, 'tool_result');
     assert.equal(typecheck.when.role, 'build');
-    assert.deepEqual(typecheck.when.tool, ['edit', 'write']);
-    assert.deepEqual(typecheck.when.path, ['**/*.ts', '**/*.mts', '**/*.cts', '**/tsconfig*.json']);
+    assert.deepEqual(typecheck.when.tool, ['edit', 'write', 'bash']);
+    assert.equal(typecheck.when.path, undefined);
     assert.equal(typecheck.when.detector, 'ts_source_edited');
     assert.equal(typecheck.expect?.detector, 'ts_typecheck_passed_for_head');
     assert.equal(typecheck.expect?.within_turns, 10);
@@ -507,8 +507,8 @@ describe('Stack pack specifications (TypeScript-on-Node and Elixir)', () => {
     assert.ok(compileAndTest, 'Missing elixir-compile-and-test-before-finish');
     assert.equal(compileAndTest.when.event, 'tool_result');
     assert.equal(compileAndTest.when.role, 'build');
-    assert.deepEqual(compileAndTest.when.tool, ['edit', 'write']);
-    assert.deepEqual(compileAndTest.when.path, ['**/*.ex', '**/*.exs', '**/mix.exs']);
+    assert.deepEqual(compileAndTest.when.tool, ['edit', 'write', 'bash']);
+    assert.equal(compileAndTest.when.path, undefined);
     assert.equal(compileAndTest.when.detector, 'elixir_source_edited');
     assert.equal(compileAndTest.expect?.detector, 'elixir_compile_or_test_passed_for_head');
     assert.equal(compileAndTest.expect?.within_turns, 10);

@@ -9,6 +9,7 @@ import {
   RE_TS_COMPILER_CMD,
   SHELL_TOOLS,
   TS_INPUT_GLOBS,
+  basenamePosix,
   collectTestRuns,
   detectorResult,
   extractOrigin,
@@ -97,11 +98,14 @@ export const STACK_TYPESCRIPT_DETECTORS = Object.freeze([
 
       if (event?.type === 'tool_result') {
         if (EDIT_TOOLS.has(event.tool) && event.is_error === false) {
+          // Package metadata alone does not make a JavaScript checkout a TS project.
+          if (!currentDigest && basenamePosix(event.path ?? '') === 'package.json') return detectorResult(false);
           if (matchesAnyGlob(event.path ?? '', TS_INPUT_GLOBS)) {
             return detectorResult(true);
           }
         }
-        // Shell/external edits observed via changed input digest
+        // An unchanged command must not restart the verification window.
+        if (currentDigest && currentDigest === facts.ts_previous_input_digest) return detectorResult(false);
         if (typeof currentDigest === 'string' && currentDigest.length > 0) {
           if (verifiedDigest && currentDigest !== verifiedDigest) return detectorResult(true);
           if (!verifiedDigest && baselineDigest && currentDigest !== baselineDigest) return detectorResult(true);

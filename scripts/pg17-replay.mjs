@@ -44,7 +44,7 @@ export function createReplayCapabilities() {
     schema_version: SCHEMA_VERSIONS.ADAPTER_CAPABILITIES,
     adapter_id: 'offline-replay',
     adapter_version: ENGINE_VERSION,
-    display_name: 'Pi Modulator v2 Offline Replay Harness',
+    display_name: 'Modulator Offline Replay Harness',
     capabilities: { ...DEFAULT_CAPABILITIES },
     budgets: structuredClone(DEFAULT_BUDGETS),
     conflict_resolution: structuredClone(DEFAULT_CONFLICT_RESOLUTION),
@@ -353,7 +353,7 @@ export function runPg17Replay(options = {}) {
  */
 export function formatReplayReportText(report) {
   const lines = [];
-  lines.push('PI MODULATOR v2 — OFFLINE DETERMINISTIC PG17 REPLAY');
+  lines.push('MODULATOR — OFFLINE DETERMINISTIC PG17 REPLAY');
   lines.push(
     `Engine: v${report.engine_version} | Pack: ${report.pack.pack_id}@${report.pack.version} (${report.pack.rule_count} rules) | API cost: $0.00`,
   );
@@ -423,7 +423,7 @@ export function formatReplayReportText(report) {
  */
 export function formatReplayReportMarkdown(report) {
   const lines = [];
-  lines.push('# Pi Modulator v2 Offline Replay Summary');
+  lines.push('# Modulator Offline Replay Summary');
   lines.push('');
   lines.push(`- Engine version: \`${report.engine_version}\``);
   lines.push(`- Pack: \`${report.pack.pack_id}@${report.pack.version}\` (\`${report.pack.digest}\`, ${report.pack.rule_count} rules)`);

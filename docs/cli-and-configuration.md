@@ -1,0 +1,222 @@
+# CLI, Configuration & Local Storage Reference
+
+Reference for the `modulator` CLI (`pi-modulator` remains installed as an alias), `.modulator/config.json`, environment variables across Pi, DeepSeek Harness (`dsh`), and OpenCode, in-session `/modulator` commands, local A/B runs, and local record storage.
+
+**Contents**
+- [Local CLI (`modulator`)](#local-cli-modulator)
+- [Authoring and validating `.modulator/` rule packs](#authoring-and-validating-modulator-rule-packs)
+- [Distilling and evaluating candidate rules locally](#distilling-and-evaluating-candidate-rules-locally)
+- [Managing pack approvals](#managing-pack-approvals)
+- [Repository `.modulator/config.json`](#repository-modulatorconfigjson)
+- [Environment variables and CLI flags](#environment-variables-and-cli-flags)
+- [In-session `/modulator` commands (Pi)](#in-session-modulator-commands-pi)
+- [Screening and A/B evaluation scripts](#screening-and-ab-evaluation-scripts)
+- [Local storage and privacy](#local-storage-and-privacy)
+
+---
+
+## Local CLI (`modulator`)
+
+Run commands through the linked `modulator` binary (or `pi-modulator`, or `node src/cli/modulator.mjs` from a source checkout):
+
+```sh
+modulator --help
+modulator explain --stack typescript-node --model openrouter/deepseek/deepseek-v3.2
+modulator explain --adapter dsh --stack typescript-node
+modulator trust check --repo .
+modulator trust list --repo .
+modulator records data-flow --repo .
+modulator scorecard --markdown
+```
+
+`replay` evaluates a v2 event trace, Pi JSONL transcript, or archived PostgreSQL 17 HTML report offline at `$0`. Passing `--verify-determinism` replays the trace twice through fresh engine instances and verifies matching SHA-256 digests:
+
+```sh
+modulator replay docs/pg17-sysver/index.html --run vanilla-1 --verify-determinism --scorecard
+```
+
+## Authoring and validating `.modulator/` rule packs
+
+List built-in detectors, transformations, and `{fact}` template placeholders before drafting rules (`--json` emits machine-readable schemas):
+
+```sh
+modulator detectors --json
+modulator transforms --json
+modulator facts --json
+```
+
+Scaffold a starter team pack, stamp its canonical SHA-256 digest after editing, and validate it against the JSON schema, trusted registry, adapter capability profile (`--adapter pi|dsh|opencode`), privilege boundary, generalizability lint, and repository-level rule ID collisions:
+
+```sh
+modulator rule init --repo . --id my-team
+modulator rule digest .modulator/pack.json --write
+modulator rule validate .modulator/pack.json --repo . --adapter pi
+```
+
+`rule init` creates `.modulator/pack.json` and `.modulator/config.json` (when absent) and refuses to overwrite an existing pack unless `--force` is passed.
+
+## Distilling and evaluating candidate rules locally
+
+Keep transcripts, audit labels, and intermediate artifacts in a private directory outside the target repository. Set `WORK` to that private directory, `SESSION` to a local Pi JSONL transcript or v2 event stream, and `REPO` to the target checkout:
+
+```sh
+# 1. Mine recurring failure clusters
+modulator distill mine "$SESSION" --min-occurrences 2 --out "$WORK/clusters.json"
+
+# 2. Draft a deterministic candidate pack and plain-English review dossier
+modulator distill draft "$SESSION" --cluster "$CLUSTER" --repo "$REPO" \
+  --pack-out "$WORK/pack.json" --dossier-out "$WORK/review.md"
+
+# 3. Run a Stage 1 silent trial (verifies zero baseline interference)
+modulator distill trial --rule "$WORK/pack.json" --rule-id "$RULE_ID" \
+  --events "$EVENTS" --repo "$REPO" --out "$WORK/trial.json"
+```
+
+When `distill trial` returns `verdict: "audit_required"`, inspect each record ID listed in `audit_sample_ids` and create `$WORK/labels.json` mapping each sampled ID to `true` (false positive) or `false` (valid opportunity). Re-run with `--labels` to export normalized events and observer records for 1-turn checkpoint screening:
+
+```sh
+modulator distill trial --rule "$WORK/pack.json" --rule-id "$RULE_ID" \
+  --events "$EVENTS" --repo "$REPO" --labels "$WORK/labels.json" --out "$WORK/silent.json" \
+  --records-out "$WORK/records.jsonl" --events-out "$WORK/normalized-events.jsonl"
+```
+
+After running checkpoint screening (`screen.json`) and paired task runs (`paired.json`) per the [rule measurement workflow](../skills/modulator-rule/SKILL.md#5-measure-before-activation), compute the lifecycle verdict (`keep`, `revise`, `drop`, or `not_enough_runs`):
+
+```sh
+modulator distill decide --silent "$WORK/silent.json" \
+  --screen "$WORK/screen.json" --paired "$WORK/paired.json" --json
+```
+
+Omit unavailable later stages for an early gate check; supplying `--paired` requires a matching `--screen` report for the same rule. The same functions are exported programmatically from [`@pathguided/modulator/distill`](../src/distill/index.mjs) (`mineTranscriptFiles`, `draftRule`, `lintRuleGeneralizability`, `buildReviewDossier`, `runSilentTrial`, `decideRuleLifecycle`).
+
+## Managing pack approvals
+
+`trust check` exits with status `1` when a discovered `.modulator/` team pack lacks a matching `(canonicalRepoPath, packId, sha256Digest)` approval. Review the pack contents first, then approve by explicit `--pack-id` (omitting `--pack-id` approves all discovered team packs in `--repo`):
+
+```sh
+modulator trust check --repo .
+modulator trust approve --pack-id my-team --repo .
+modulator trust revoke my-team --repo .
+```
+
+## Repository `.modulator/config.json`
+
+All adapters read `.modulator/config.json` independently of `.modulator/pack.json` trust approval. Inspect it separately when reviewing a repository: it can enable bundled stack packs, disable rules by ID, choose a default mode (`active`, `silent`, `off`), or tighten byte/retry budgets, though it cannot grant tool permissions or raise spending limits.
+
+```json
+{
+  "schema_version": "pathguided-modulator-config/v2",
+  "stacks": ["typescript-node"],
+  "disabled_rules": ["fresh-self-review"]
+}
+```
+
+Use `modulator explain --repo . --adapter <pi|dsh|opencode>` (or `/modulator explain` inside Pi) to inspect the effective rules after config and pack resolution.
+
+## Environment variables and CLI flags
+
+Shared `MODULATOR_*` environment variables work across the `modulator` CLI, Pi, DeepSeek Harness (`dsh`), and OpenCode. Harness-prefixed variables (`PI_MODULATOR_*`, `DSH_MODULATOR_*`, `OPENCODE_MODULATOR_*`) override the shared variables when you want different settings per host.
+
+### Cross-harness settings
+
+| Shared variable | Per-harness override | Pi CLI flag | Default | Purpose |
+| --- | --- | --- | --- | --- |
+| `MODULATOR_ROLE` | `PI_MODULATOR_ROLE`, `DSH_MODULATOR_ROLE`, `OPENCODE_MODULATOR_ROLE` | `--modulator-role <chat\|build\|review\|ambient\|off>` | `chat` (`ambient` in v1) | Select the active role at session start. |
+| `MODULATOR_MODE` | `PI_MODULATOR_MODE`, `DSH_MODULATOR_MODE`, `OPENCODE_MODULATOR_MODE` | `--modulator-mode <active\|silent\|off>` | `active` | Deliver rules, observe silently (`0` injected bytes), or disable hooks. |
+| `MODULATOR_STACK` | `PI_MODULATOR_STACK`, `DSH_MODULATOR_STACK`, `OPENCODE_MODULATOR_STACK` | `--modulator-stack <names>` | *(none)* | Enable comma-separated bundled stack packs (e.g. `typescript-node,elixir`). |
+| `MODULATOR_DISABLE_RULES` | `PI_MODULATOR_DISABLE_RULES`, `DSH_MODULATOR_DISABLE_RULES`, `OPENCODE_MODULATOR_DISABLE_RULES` | *(config / env)* | *(none)* | Disable comma-separated rule IDs after pack resolution. |
+| `MODULATOR_STATE_DIR` | `PI_MODULATOR_STATE_DIR`, `DSH_MODULATOR_STATE_DIR`, `OPENCODE_MODULATOR_STATE_DIR` | `--state-dir` *(CLI)* | `$XDG_STATE_HOME/modulator` or `~/.local/state/modulator` *(falls back to existing `pi-modulator`)* | Out-of-repo directory for `trust-store.json`, `records/`, and `scratch/`. |
+| `MODULATOR_SHADOW=1` | — | — | `0` | Observe proposed actions without injecting messages or blocking calls (`silent` in v2, `shadow` in v1). |
+
+### Pi-specific and storage overrides
+
+| Pi CLI flag | Environment variable | Default | Purpose |
+| --- | --- | --- | --- |
+| `--modulator-no-review` | `MODULATOR_NO_REVIEW=1` / `PI_MODULATOR_NO_REVIEW=1` | `0` | Skip automatic isolated review at `build` completion. |
+| `--modulator-spec <path>` | `MODULATOR_SPEC` / `PI_MODULATOR_SPEC` | *(none)* | Parse and attach a `spec.md` file at startup. |
+| `--modulator-engine <v2\|v1>` | `MODULATOR_ENGINE` / `PI_MODULATOR_ENGINE` | `v2` | Select the v2 pack engine or [archived v1 profile compatibility](v1-compatibility.md). |
+| *(env only)* | `MODULATOR_OFF=1` / `PI_MODULATOR_OFF=1` | `0` | Disable Pi extension hooks completely. |
+| *(env only)* | `MODULATOR_TRUST_STORE` / `PI_MODULATOR_TRUST_STORE` | `<stateDir>/trust-store.json` | Override the SHA-256 trust store file path. |
+| *(env only)* | `MODULATOR_RECORDS_DIR` / `PI_MODULATOR_RECORDS_DIR` | `<stateDir>/records` | Override the local JSONL intervention records directory. |
+| *(env only)* | `MODULATOR_CAPTURE_EVENTS=1` / `PI_MODULATOR_CAPTURE_EVENTS=1` | `0` | Persist [raw v2 replay logs](#local-storage-and-privacy) under `<stateDir>/events`. |
+| *(env only)* | `MODULATOR_EVENTS_DIR` / `PI_MODULATOR_EVENTS_DIR` | *(unset)* | Enable raw event capture in a private directory outside the checkout. |
+| `--modulator-profile <id\|path\|url\|off>` | `PI_MODULATOR_PROFILE` | *(none)* | Load an [archived v1 profile](v1-compatibility.md) (or `off` to disable modulation). |
+| `--modulator-sha256 <hex>` | `PI_MODULATOR_SHA256` | *(none)* | Pin expected SHA-256 hex digest for an archived v1 profile. |
+| *(env only)* | `PI_OFFLINE=1` | `0` | Restrict archived v1 remote profile loading to the local cache. |
+
+## In-session `/modulator` commands (Pi)
+
+| Command | Effect |
+| --- | --- |
+| `/modulator` or `/modulator status` | Show active engine, role, model, attached spec, mode, packs, and storage paths. |
+| `/modulator explain` | Show active, overridden, disabled, and rejected rules with pack origins and SHA-256 digests. |
+| `/modulator trust [check\|list\|approve [pack-id]\|revoke <pack-id>]` | Check, approve, list, or revoke `.modulator/` team pack digests for the current repository. |
+| `/modulator chat` | Switch to the low-cost `chat` role (`0` start bytes, no finish gates or review sessions). |
+| `/modulator build [specPath]` | Switch to `build` role, optionally attach `specPath`, and enable build completion tools. |
+| `/modulator review [specPath]` | Switch to `review` role, optionally attach `specPath`, and enable review completion tools. |
+| `/modulator stack <names\|none>` | Enable comma-separated stack packs for the session (`none` clears session stacks; `.modulator/config.json` stacks still apply). |
+| `/modulator review-off` or `/modulator review-on` | Disable or enable automatic isolated review when finishing a `build`. |
+| `/modulator silent` or `/modulator active` | Observe proposed actions locally (`0` injected bytes) or deliver them. |
+| `/modulator off` | Disable all modulation hooks and tools for the current session. |
+| `/modulator spec [path]` | Parse and attach `spec.md` (omit `path` to clear). |
+| `/modulator load <id\|path\|url> [sha256]` | Load an [archived v1 profile](v1-compatibility.md) without restarting Pi. |
+| `/modulator ambient` | Switch to `ambient` role in v1 compatibility mode (maps to `chat` in v2). |
+
+## Screening and A/B evaluation scripts
+
+### 1-turn checkpoint screening (`scripts/screen-checkpoints.mjs`)
+
+Compares one continuation turn with a candidate rule enabled vs. disabled from identical pre-trigger conversation prefixes. Run `--dry-run` first to validate checkpoints at `$0`:
+
+```sh
+node scripts/screen-checkpoints.mjs --checkpoints ./checkpoints.json --dry-run
+
+node scripts/screen-checkpoints.mjs \
+  --rule-id ts-typecheck-before-finish \
+  --events ./events.jsonl \
+  --records ./records.jsonl \
+  --runner pi \
+  --model openrouter/deepseek/deepseek-v3.2 \
+  --concurrency 4 \
+  --max-spend-usd 2.00
+```
+
+Live runs accept `--runner pi`, `--runner openai-compat`, `--runner-module`, or `--runner-cmd`, reserve spend before dispatch via `--max-spend-usd`, and can incur provider charges.
+
+### Paired and multi-arm task runs (`npm run ab`)
+
+Runs counterbalanced task comparisons against a `tasks.json` manifest in isolated `git archive HEAD` checkouts (stripping GitHub tokens and Modulator overrides, staging `task.spec` read-only outside the checkout, and recording a post-run transcript contamination audit):
+
+```sh
+export DEEPSEEK_API_KEY=...
+npm run ab -- run \
+  --tasks ./tasks.json \
+  --model deepseek/deepseek-flash \
+  --arms p0-stock,p1-rules-only,p2-default-pack \
+  --repeats 1 \
+  --timeout-min 30 \
+  --interleave \
+  --seed 42 \
+  --out ./modulator-ab
+
+npm run ab -- summary ./modulator-ab
+npm run ab -- visualize ./modulator-ab
+npm run ab -- bundle ./modulator-ab --out ./modulator-ab/proof-bundle.zip
+```
+
+`scripts/ab.mjs` supports product-vs-frontier (`p0-stock`..`p3-frontier`), guidance-timing (`t0-none`..`t4-yoked-reminder`), single-rule (`rule-enabled`, `rule-disabled`, `rule-silent` with `--candidate-pack` and `--candidate-digest`), and legacy `vanilla,profiled` arms, plus `blind-export`, `blind-import`, and `analyze`. Keep graders outside the target checkout via `$AB_TASK_DIR`, and inspect any generated `proof-bundle.zip` before sharing—`bundle` omits working trees and `.env` files, but performs no free-text secret redaction on logs or patches. See [`docs/evaluation/README.md`](evaluation/README.md) for isolation and blinding requirements.
+
+## Local storage and privacy
+
+All adapters and the `modulator` CLI write local records outside your repository checkout (default `$XDG_STATE_HOME/modulator` or `~/.local/state/modulator`, automatically reusing `~/.local/state/pi-modulator` when already present on disk). Run `modulator records data-flow --repo .` to inspect exact local paths and what active messages can reach your configured model provider during inference.
+
+- **Scope of prune and export:** All repositories sharing a `stateDir` share its `records/` store. For `records prune` and `records export`, `--repo` verifies that storage lies outside that checkout; pruning and export still operate across the shared store unless filtered by `--session`.
+- **Opt-in redacted export:** Exporting records requires `--opt-in`, strips file excerpts by default, masks recognized secret patterns, and marks records `trace.redacted: true` and `trace.replayable: false`. Always inspect exported files before sharing:
+  ```sh
+  modulator records export --opt-in --session session-123 --out ../exported-records.jsonl
+  ```
+- **Retention pruning:** Delete records older than a threshold and cap the remaining count:
+  ```sh
+  modulator records prune --max-age-days 30 --max-records 5000
+  ```
+- **Raw event capture (off by default):** Setting `MODULATOR_CAPTURE_EVENTS=1` (or `PI_MODULATOR_CAPTURE_EVENTS=1`) or `MODULATOR_EVENTS_DIR=<private-dir>` writes full v2 event streams (`0700` directory, `0600` files on Unix) in `active` and `silent` modes (`off` writes nothing). Raw event logs can contain commands, tool arguments, file excerpts, outputs, and credentials, and are **not** touched by `records export` or `records prune`—delete them manually once you finish replaying or screening a session.

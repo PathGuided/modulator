@@ -1,44 +1,71 @@
-# Adapter capabilities and rule activation
+# Adapter Capabilities, Rule Activation & Adding Harnesses
 
-A v2 adapter declares seven flags in its [capability manifest](../../schema/adapter-capabilities.schema.json). Under Guarantee 2, **the entire activation fails** if an enabled rule requires a flag the adapter lacks. A refusal never silently becomes a reminder.
+Every Modulator adapter declares seven boolean flags in its [capability manifest](../../schema/adapter-capabilities.schema.json). **Activation fails closed:** if an enabled rule requires a capability the adapter lacks, the entire activation fails before any model call rather than silently downgrading a refusal, transform, or isolated review into a text reminder.
 
-## Pi, OpenCode and DeepSeek Harness (`dsh`)
+**Contents**
+- [Supported harnesses: Pi, DeepSeek Harness (`dsh`), and OpenCode](#supported-harnesses-pi-deepseek-harness-dsh-and-opencode)
+- [How activation fails closed](#how-activation-fails-closed)
+- [Choosing a compatible subset](#choosing-a-compatible-subset)
+- [Adding a new harness adapter](#adding-a-new-harness-adapter)
+- [Repository layout](#repository-layout)
 
-The Pi column shows the target contract in the [v2 test fixture](../../test/fixtures/adapter-capabilities.valid.json) and [Pi adapter](../../src/adapters/pi/index.mjs) (`src/adapters/pi/`). The [Pi extension](../../extensions/modulator.ts) uses `before_agent_start` for prompt sections, `tool_call` to block calls, `tool_result` for notes and `agent_before_settle` to continue a turn. The fixture alone cannot establish runtime support for all seven guarantees.
+---
 
-The [OpenCode adapter guide](./opencode-adapter.md) documents the zero-dependency plugin in [`src/adapters/opencode/plugin.mjs`](../../src/adapters/opencode/plugin.mjs) (`src/adapters/opencode/`). Its capability manifest follows the [OpenCode spike](./opencode-spike.md) (comparing CLI 1.18.31 source with plugin and SDK 1.3.14 declarations) and [headless runtime results](./opencode-probe-results.md) on `opencode run` with a local mock model: only `tell` and `refuse_call` passed for that surface, the other five flags remain `false`, and the TUI remains unverified.
+## Supported harnesses: Pi, DeepSeek Harness (`dsh`), and OpenCode
 
-The [DeepSeek Harness (`dsh`) adapter guide](./dsh-adapter.md) documents the zero-dependency Cordis plugin in [`src/adapters/dsh/plugin.mjs`](../../src/adapters/dsh/plugin.mjs) (`src/adapters/dsh/`). Its capability manifest follows the [`dsh` spike](./dsh-spike.md) and [headless runtime results](./dsh-probe-results.md) on `@deepseek-ai/dsh@0.3.0-rc.4` in `dsh --profile headless` with a local mock model: `tell`, `change_output`, `refuse_call` and `refuse_finish` passed for headless native tool calls, `change_input`, `isolated_review` and standalone plugin `cancel_observation` remain `false` (`SIGINT` and `SIGTERM` emit identical `aborted/disposed` events and `SIGTERM` exits `0`), and TUI, Web, SDK and PTC modes remain unverified.
+- **Pi (`src/adapters/pi/`, [`extensions/modulator.ts`](../../extensions/modulator.ts)):** Targets all 7/7 contract capabilities in the [Pi adapter](../../src/adapters/pi/index.mjs) and [capability fixture](../../test/fixtures/adapter-capabilities.valid.json), wiring `before_agent_start` for stable prompt sections, `tool_call` for call refusals and input transforms, `tool_result` for turn-tail notes and output compaction/offloading, and `agent_before_settle` for finish gates and isolated review.
+- **DeepSeek Harness (`dsh`, `src/adapters/dsh/`, [`dsh-adapter.md`](./dsh-adapter.md)):** Ships as a zero-dependency Cordis plugin ([`src/adapters/dsh/plugin.mjs`](../../src/adapters/dsh/plugin.mjs)) verified against `@deepseek-ai/dsh@0.3.0-rc.4` in `dsh --profile headless` using a local `$0` mock server ([probe results](./dsh-probe-results.md), [historical spike](./dsh-spike.md)). Headless native tools support `tell`, `change_output`, `refuse_call`, and `refuse_finish`; `change_input`, `isolated_review`, and standalone `cancel_observation` remain `false`, and TUI/Web/SDK/PTC surfaces remain unverified.
+- **OpenCode (`src/adapters/opencode/`, [`opencode-adapter.md`](./opencode-adapter.md)):** Ships as a zero-dependency plugin ([`src/adapters/opencode/plugin.mjs`](../../src/adapters/opencode/plugin.mjs)) verified against OpenCode `1.18.31` in headless `opencode run` ([probe results](./opencode-probe-results.md), [historical spike](./opencode-spike.md)). Headless runs support `tell` (via experimental transform hooks) and `refuse_call`; the remaining five flags remain `false`, and the TUI remains unverified.
 
-| Flag | When a rule needs it | Required behavior | Pi fixture | OpenCode 1.18.31 headless | `dsh` 0.3.0-rc.4 headless |
+| Flag | When a rule needs it | Required adapter behavior | Pi (`>= 1.9`) | `dsh` 0.3.0-rc.4 headless | OpenCode 1.18.31 headless |
 | --- | --- | --- | --- | --- | --- |
-| `tell` | `do.tell` on `start`, `tool_call` or `tool_result` | Keep the start prefix stable and deliver later messages at the turn tail, including after errors | `true` | `true` with experimental hooks | `true` (native headless; producer-owned `source.kind`) |
-| `change_input` | `do.change` on `tool_call` | Apply the same approval checks to transformed and direct calls | `true` | `false` | `false` |
-| `change_output` | `do.change` on `tool_result` | Preserve errors and store offloaded output outside the checkout | `true` | `false` | `true` (native headless; 64 KiB `bash` buffer caveat) |
-| `refuse_call` | `do.refuse` on `tool_call` | Stop execution and return a reason | `true` | `true` for parent and `task` sessions | `true` for parent and `subagent` sessions |
-| `refuse_finish` | `do.refuse` on `finish` or any `if_ignored.refuse` | Block settlement and give the agent a reason to continue | `true` | `false` | `true` via `agent/turn-stopping` + `steer()` (headless) |
-| `isolated_review` | `do.review` on `finish` | Run a same-model review of a frozen snapshot or isolated worktree without changing the builder checkout | `true` | `false` | `false` |
-| `cancel_observation` | Session tracing, independent of rule actions | Distinguish cancellation and timeout from an accepted finish | `true` | `false` for the standalone plugin | `false` for the standalone plugin |
+| `tell` | `do.tell` on `start`, `tool_call`, or `tool_result` | Keep the start prefix byte-stable and deliver later reminders at the turn tail, including after tool errors | `true` | `true` (native headless; producer-owned `source.kind`) | `true` (experimental transform hooks) |
+| `change_input` | `do.change` on `tool_call` | Subject transformed tool arguments to the exact same policy/approval checks as direct calls | `true` | `false` (args frozen before `tools/pre-execute`) | `false` |
+| `change_output` | `do.change` on `tool_result` | Preserve error status and write offloaded logs strictly outside the checkout | `true` | `true` (native headless; 64 KiB `bash` buffer caveat) | `false` |
+| `refuse_call` | `do.refuse` on `tool_call` | Abort tool execution before side effects and return the refusal reason | `true` | `true` (parent + `subagent` sessions) | `true` (parent + `task` sessions) |
+| `refuse_finish` | `do.refuse` on `finish` or any `if_ignored.refuse` | Hold turn settlement open synchronously and steer continuation with unresolved obligations | `true` | `true` (`agent/turn-stopping` + `steer()`) | `false` (no synchronous stop veto) |
+| `isolated_review` | `do.review` on `finish` | Run a same-model review on a frozen copy/worktree without mutating the builder checkout | `true` | `false` | `false` |
+| `cancel_observation` | Session tracing (independent of rule actions) | Distinguish user cancellation (`SIGINT`) from external timeout (`SIGTERM`) and accepted finish | `true` | `false` for standalone plugin | `false` for standalone plugin |
 
-The [limited test fixture](../../test/fixtures/adapter-capabilities.limited.json) has a different capability set from the OpenCode and `dsh` manifests. Use the [OpenCode spike manifest](./opencode-spike.md#candidate-manifest) or [`dsh` manifest](./dsh-spike.md#candidate-manifest) to reproduce each comparison.
+The [limited test fixture](../../test/fixtures/adapter-capabilities.limited.json) intentionally exercises a different capability combination from the `dsh` and OpenCode manifests; use `modulator explain --adapter <pi|dsh|opencode>` (or the candidate manifests in [`dsh-spike.md`](./dsh-spike.md#candidate-manifest) and [`opencode-spike.md`](./opencode-spike.md#candidate-manifest)) to inspect exact per-host resolution.
+
+---
 
 ## How activation fails closed
 
-The [validators](../../src/contracts/validators.mjs) answer two different questions.
+The [contract validators](../../src/contracts/validators.mjs) separate per-rule capability checks from multi-pack resolution:
 
-- **Can the adapter support this rule?** `requiredCapabilitiesForRule(rule)` combines the action and any escalation. For example, `ts-typecheck-after-edit` uses `do.tell` and `if_ignored.refuse`, so it needs both `tell` and `refuse_finish`. `checkRuleCapabilities(rule, manifest)` returns `required`, `missing`, `issues` and `ok`. Each required flag must be exactly `true`.
-- **Can these packs run together?** `validateRulePacksForActivation(packs, options)` checks team approval, validates definitions against the registry and rejects duplicate IDs within a layer. It resolves whole-rule overrides and disables in order from universal to stack to team, then checks capabilities for the remaining enabled rules.
+1. **Per-rule capability check (`requiredCapabilitiesForRule` + `checkRuleCapabilities`):** Combines a rule's primary action with any escalation. For example, a rule with `do.tell` and `if_ignored.refuse` requires both `tell` and `refuse_finish`. Every required flag must be `true` in the adapter's manifest; missing flags emit `UNSUPPORTED_CAPABILITY`.
+2. **Combined pack activation (`validateRulePacksForActivation`):** Verifies `.modulator/` team pack approvals, checks detector/transform references against the trusted registry, rejects same-layer ID collisions, resolves overrides and `disabled_rules` in `team > stack > universal` order, and then checks adapter capabilities across all remaining enabled rules. When `ok` is `false`, `activeRules` is empty even if individual rows in `explain` show `active` before capability rejection.
 
-A missing capability produces an `UNSUPPORTED_CAPABILITY` issue with the rule ID. The `explain` array shows the first reason for each rejected rule. Use `issues` for every missing capability. When `ok` is `false`, `activeRules` is empty even if some rows in `explain` say `active`.
+---
 
 ## Choosing a compatible subset
 
-A pack can disable its own rules or rules from lower layers. In the [fixture example](./opencode-spike.md#fixture-results), adding the five rejected IDs to the [team pack](../../test/fixtures/pack.team.valid.json)'s existing `disabled_rules` leaves three active rules after the updated digest is approved. This deliberately removes enforcement, including the typecheck and rollback obligations.
+When running on a headless adapter with fewer than 7 capabilities, disable or replace unsupported rules explicitly rather than relying on silent degradation:
 
-To keep the typecheck reminder, leave `ts-typecheck-after-edit` out of `disabled_rules` and replace the entire stack rule in the team pack with a `tool_result` rule that uses only `do.tell`. The [event and action table](../../src/contracts/constants.mjs) prohibits a similar `tell` replacement on the `finish` event of `fresh-self-review`.
+- **Disable unsupported rules** in `.modulator/config.json` (`"disabled_rules": [...]`) or via `MODULATOR_DISABLE_RULES` (or `DSH_MODULATOR_DISABLE_RULES` / `OPENCODE_MODULATOR_DISABLE_RULES`). Disabling a rule removes its enforcement—for example, disabling `fresh-self-review` on `dsh` enables the remaining 18 universal rules and stack packs without post-build self-review.
+- **Replace a finish-refusal rule with a reminder** by defining a rule with the same `id` in an approved `.modulator/pack.json` that runs on `tool_result` with `do.tell` only (no `if_ignored.refuse`). Note that `finish`-only rules such as `fresh-self-review` cannot be replaced with `do.tell` on `finish`, because the [event/action contract](../../src/contracts/constants.mjs) allows only `refuse` or `review` on `finish`.
 
-The team pack already owns `migration-needs-rollback`. A second team pack cannot disable it, and defining the same ID twice in the team layer fails validation. Make changes in the owning pack, review and approve its new digest, then validate the full set again. See the compatible-subset setup instructions in [`dsh-adapter.md`](./dsh-adapter.md#compatible-subset-and-configuration) and [`opencode-adapter.md`](./opencode-adapter.md#compatible-subset-configuration) for each host's exact disablement lists.
+See [`dsh-adapter.md`](./dsh-adapter.md#compatible-subset-and-configuration) and [`opencode-adapter.md`](./opencode-adapter.md#compatible-subset-configuration) for copy-paste disablement lists.
+
+---
+
+## Adding a new harness adapter
+
+Modulator's core engine (`src/core/`), detectors (`src/detectors/`), transforms (`src/transforms/`), and pack/trust resolvers (`src/packs/`) have zero harness imports. To connect another coding-agent harness (such as Claude Code hooks, Codex, or a custom agent loop):
+
+1. **Probe runtime hooks against a `$0` local mock server first.** Before setting any flag in [`schema/adapter-capabilities.schema.json`](../../schema/adapter-capabilities.schema.json) to `true`, verify with an actual harness subprocess against a `127.0.0.1` mock model server (following [`scripts/dsh-probes.mjs`](../../scripts/dsh-probes.mjs) and [`scripts/opencode-probes.mjs`](../../scripts/opencode-probes.mjs)) that:
+   - `start` guidance keeps the system prefix byte-identical across turns (preserving provider KV caches) and mid-session `tell` messages land at the turn tail on *both* successful and errored tool calls.
+   - `refuse_call` prevents filesystem/shell side effects across parent and subagent/task child sessions.
+   - `silent` mode produces request bodies byte-for-byte identical to the unmodulated host.
+   - Any unverified flag stays strictly `false`.
+2. **Implement the adapter interface (`src/adapters/<harness>/`).** Validate your adapter instance with `assertImplementsAdapter` ([`src/contracts/interfaces.mjs`](../../src/contracts/interfaces.mjs)). Normalize host tool names onto Modulator's canonical vocabulary (`read`, `edit`, `write`, `bash`, `find`, `grep`, `ls`) and capture structured observations (`file_excerpts`, `directory_listings`, `git_state`, `test_runs`) on [`ModulatorEvent`](../../schema/event.schema.json) objects so existing detectors work unchanged.
+3. **Enforce fail-closed activation and out-of-repo storage.** Load packs with `discoverPacks` and `resolvePacks` ([`src/packs/index.mjs`](../../src/packs/index.mjs)) using `defaultStateDir()` (`$XDG_STATE_HOME/modulator` or `~/.local/state/modulator`). Reject any state or scratch directory inside the target checkout (`assertOutsideRepo`). If the host catches exceptions thrown during plugin load, register pre-step and pre-tool barrier hooks so failed activation aborts before the first model call.
+4. **Support shared `MODULATOR_*` configuration and CLI inspection.** Read `MODULATOR_ROLE`, `MODULATOR_MODE`, `MODULATOR_STACK`, `MODULATOR_DISABLE_RULES`, and `MODULATOR_STATE_DIR` (allowing `<HARNESS>_MODULATOR_*` to override when set), export the adapter and plugin subpaths in [`package.json`](../../package.json), and register the capability builder in `ADAPTER_CAPABILITY_BUILDERS` inside [`src/cli/modulator.mjs`](../../src/cli/modulator.mjs) so `modulator explain --adapter <harness>` and `modulator rule validate --adapter <harness>` work offline.
+
+---
 
 ## Repository layout
 
-All three zero-dependency ESM adapters—[Pi](../../src/adapters/pi/index.mjs) (`src/adapters/pi/`), [DeepSeek Harness (`dsh`)](../../src/adapters/dsh/index.mjs) (`src/adapters/dsh/`), and [OpenCode](../../src/adapters/opencode/index.mjs) (`src/adapters/opencode/`)—live in the flat root package using only Node.js built-ins. Neither the `dsh` Cordis plugin (`src/adapters/dsh/plugin.mjs`) nor the OpenCode plugin (`src/adapters/opencode/plugin.mjs`) adds runtime npm dependencies, so the repository stays flat without npm workspaces while preserving root `pi install` and agent-independent `.modulator/` paths. Introduce npm workspaces only if an adapter later ships runtime npm dependencies of its own.
+All shipped adapters—[Pi](../../src/adapters/pi/index.mjs) (`src/adapters/pi/`), [DeepSeek Harness (`dsh`)](../../src/adapters/dsh/index.mjs) (`src/adapters/dsh/`), and [OpenCode](../../src/adapters/opencode/index.mjs) (`src/adapters/opencode/`)—live in the flat root package using only Node.js built-ins and zero runtime npm dependencies. Keeping the repository flat preserves direct `pi install` compatibility, shared `.modulator/` discovery, and single-package subpath imports (`@pathguided/modulator/adapters/<harness>`). Introduce npm workspaces only if a future adapter requires external runtime npm dependencies of its own.

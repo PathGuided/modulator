@@ -54,6 +54,8 @@ export const STACK_ELIXIR_DETECTORS = Object.freeze([
             return detectorResult(true);
           }
         }
+        // An unchanged command must not restart the verification window.
+        if (currentDigest && currentDigest === facts.elixir_previous_input_digest) return detectorResult(false);
         if (typeof currentDigest === 'string' && currentDigest.length > 0) {
           if (verifiedDigest && currentDigest !== verifiedDigest) return detectorResult(true);
           if (!verifiedDigest && baselineDigest && currentDigest !== baselineDigest) return detectorResult(true);

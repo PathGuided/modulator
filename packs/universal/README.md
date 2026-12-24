@@ -1,6 +1,6 @@
 # Universal Pack (`pathguided-universal`)
 
-Default cross-language rule pack for Pi Modulator v2 (`packs/universal/pack.json`).
+Default cross-language rule pack for Modulator ([`packs/universal/pack.json`](pack.json)).
 
 ## Rule Overview
 

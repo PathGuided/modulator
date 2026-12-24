@@ -1,8 +1,10 @@
 # DeepSeek Harness (`dsh`) 0.3.0-rc.4 runtime probe results
 
+> **Current adapter guide:** Based on these 2026-12-23 probe results, the 4-capability headless Cordis plugin shipped in [`src/adapters/dsh/plugin.mjs`](../../src/adapters/dsh/plugin.mjs) with the flat package layout preserved—see **[`dsh-adapter.md`](./dsh-adapter.md)** for setup. Interactive TUI, Web, SDK, and PTC modes remain unverified.
+
 On 2026-12-23, the [probe harness](../../scripts/dsh-probes.mjs) ran `@deepseek-ai/dsh@0.3.0-rc.4` (`dsh --profile headless --patch <overlay> --approval-policy never --json`) against a local `127.0.0.1` mock OpenAI-compatible SSE server with zero paid API calls. The probes verified four capabilities (`tell`, `change_output`, `refuse_call`, `refuse_finish`) plus byte-identical silent non-interference in headless native mode, while confirming that standalone plugin `cancel_observation` fails.
 
-**Decision:** **No-Go** for full parity; **Conditional-Go** for narrow headless evaluation against compatible packs; **Defer** shipping an adapter and keep the flat repository layout (no npm workspace split).
+**Probe outcome:** **No-Go** for 7/7 full parity; **Go** for the narrow 4-capability headless plugin against compatible packs while keeping the flat repository layout (no npm workspace split).
 
 | Probe | Headless result | Verified capability | Observed result |
 | --- | --- | --- | --- |
@@ -75,7 +77,7 @@ Four headless runs executed `read` on `note.txt` (or held an open SSE stream for
 - **Standalone plugin `cancel_observation` FAILS (expected):**
   1. Both `SIGINT` (user abort) and `SIGTERM` (external deadline) delivered the **exact same** plugin `turn/end` payload (`{"kind":"aborted","reason":{"kind":"disposed"}}`) and emitted `flush on a closed handle` to stdout/stderr.
   2. `dsh`'s launcher catches `SIGTERM` and exits with **`code=0`** (omitting `final`), so even an external wrapper must track its own deadline state and require a `final` event with `reason.kind === 'completed'` rather than trusting exit code `0`.
-  3. Under Guarantee 2, `cancel_observation` remains **`false`** for a standalone plugin.
+  3. Under fail-closed capability rules, `cancel_observation` remains **`false`** for a standalone plugin.
 
 ## Limits and decision
 
@@ -84,7 +86,7 @@ Four headless runs executed `read` on `note.txt` (or held an open SSE stream for
 - **Unverified / unsupported flags:** `change_input` (excluded upstream), `isolated_review` (requires a separate snapshot/isolation/accounting probe), and `cancel_observation` (standalone plugin cannot distinguish `SIGINT` from `SIGTERM`) remain `false`.
 - Eight of the ten fixture definitions pass individual capability checks. Disabling `widen-narrow-read` and `fresh-self-review` leaves six active rules after overrides and existing disablements. The [fixture comparison](./dsh-spike.md#reproduce-the-comparison) reproduces both counts.
 - The bundled universal pack has 19 rules. Only `fresh-self-review` requires an unsupported capability.
-- **Release status:** Keep Pi as the sole shipping adapter and keep the flat repository layout while `dsh` remains in preview and non-headless surfaces remain unverified.
+- **Shipped headless scope:** The headless plugin ([`dsh-adapter.md`](./dsh-adapter.md)) ships in the flat root repository without external dependencies while `dsh` remains in preview and non-headless surfaces remain unverified.
 
 ## Reproduce the probes
 

@@ -31,11 +31,10 @@ import {
   captureObservationsForEvent,
   captureOutputSummary,
   checkoutRoot,
-  computeTsInputDigest,
   isPathOutsideCheckout,
-  isVerificationCommand,
   sha256Prefixed,
 } from './observations.mjs';
+import { createStackSession, finishStackEvidence } from '../stack-session.mjs';
 
 const RE_SESSION_ID = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/;
 const RE_PHASE = /^[a-z0-9][a-z0-9._:-]{0,63}$/;
@@ -356,6 +355,7 @@ export function createPiHookController({
   onEventError = null,
   retainEvents = true,
   observeTypeScript = true,
+  observeElixir = true,
   initialSeq = 0,
   onEvent = null,
   onDelivery = null,
@@ -386,10 +386,7 @@ export function createPiHookController({
   let repairRound = 0;
   let reviewRound = 0;
   let lastDiffReadSha = null;
-  let tsBaselineInputDigest = null;
-  let tsLastInputDigest = null;
-  let tsLastVerifiedInputDigest = null;
-  let pendingEsmError = null;
+  let stackSession;
   let turnCallIndex = 0;
   let plannedTurnCallCount = 1;
   let pendingTurnTailMessages = [];
@@ -405,36 +402,6 @@ export function createPiHookController({
     eventSink = null;
     if (!onEventError) throw error;
     onEventError(error);
-  }
-
-  function makeTsContext(startDigest = null) {
-    return {
-      baselineDigest: tsBaselineInputDigest,
-      lastDigest: tsLastInputDigest,
-      lastVerifiedDigest: tsLastVerifiedInputDigest,
-      startDigest,
-      pendingEsmError,
-      onTsState(update) {
-        if (!update || typeof update !== 'object') return;
-        if (update.type === 'baseline' && update.digest) {
-          if (!tsBaselineInputDigest) tsBaselineInputDigest = update.digest;
-          tsLastInputDigest = update.digest;
-        } else if (update.type === 'digest' && update.digest) {
-          tsLastInputDigest = update.digest;
-        } else if (update.type === 'typecheck_passed' && update.digest) {
-          tsLastVerifiedInputDigest = update.digest;
-          tsLastInputDigest = update.digest;
-        } else if (update.type === 'typecheck_failed') {
-          if (!update.digest || tsLastVerifiedInputDigest === update.digest) {
-            tsLastVerifiedInputDigest = null;
-          }
-        } else if (update.type === 'esm_error' && update.pendingEsmError) {
-          pendingEsmError = update.pendingEsmError;
-        } else if (update.type === 'esm_resolved') {
-          pendingEsmError = null;
-        }
-      },
-    };
   }
 
   function elapsedMs() {
@@ -547,10 +514,7 @@ export function createPiHookController({
     repairRound = 0;
     reviewRound = 0;
     lastDiffReadSha = null;
-    tsBaselineInputDigest = null;
-    tsLastInputDigest = null;
-    tsLastVerifiedInputDigest = null;
-    pendingEsmError = null;
+    stackSession = createStackSession({ observeTypeScript, observeElixir });
     turnCallIndex = 0;
     plannedTurnCallCount = 1;
     pendingTurnTailMessages = [];
@@ -590,7 +554,7 @@ export function createPiHookController({
       elapsedMs: elapsedMs(),
       maxElapsedMs,
       extraFacts: facts,
-      tsContext: observeTypeScript ? makeTsContext() : null,
+      ...stackSession.contexts(),
     });
 
     const startEvent = recordAndValidateEvent({
@@ -795,16 +759,6 @@ export function createPiHookController({
     const pathVal = extractPathFromInput(inputObj);
     const commandVal = extractCommandFromInput(toolName, inputObj);
 
-    const tsStartDigest =
-      observeTypeScript &&
-      toolName === 'bash' &&
-      commandVal &&
-      sessionCwd &&
-      (isVerificationCommand(commandVal, sessionCwd) ||
-        (pendingEsmError && commandVal.trim() === pendingEsmError.originalCommand))
-        ? computeTsInputDigest(sessionCwd, { force: Boolean(tsBaselineInputDigest) }).digest ?? null
-        : null;
-
     openCalls.set(callId, {
       tool: toolName,
       input: structuredClone(inputObj),
@@ -813,7 +767,7 @@ export function createPiHookController({
       callIndex: callIdx,
       turnCallCount: turnCount,
       startedAtMs: clock(),
-      tsStartDigest,
+      startDigests: stackSession.beforeCall(sessionCwd, toolName, commandVal),
     });
 
     const observations = captureObservationsForEvent({
@@ -866,6 +820,7 @@ export function createPiHookController({
         tracked.input = structuredClone(deliveryCtx.toolInput);
         tracked.path = extractPathFromInput(deliveryCtx.toolInput);
         tracked.command = extractCommandFromInput(toolName, deliveryCtx.toolInput);
+        tracked.startDigests = stackSession.beforeCall(sessionCwd, toolName, tracked.command);
       }
       // Transformed input already passed adapter.runApprovalCheck inside applyDecision.
       return undefined;
@@ -933,7 +888,7 @@ export function createPiHookController({
       maxElapsedMs,
       diffReadSha: lastDiffReadSha,
       diffOutput: event.details?.truncation?.truncated ? null : rawText,
-      tsContext: observeTypeScript ? makeTsContext(tracked?.tsStartDigest ?? null) : null,
+      ...stackSession.contexts(tracked?.startDigests),
     });
 
     if (observations.git) {
@@ -1041,25 +996,7 @@ export function createPiHookController({
     const finishKind = event.finish_kind ?? (role === 'chat' ? 'reply' : role === 'review' ? 'review_verdict' : 'completion_tool');
     // Review verdicts and acceptance both evaluate pending obligations. Reuse the
     // attempt snapshot without forwarding the review brief or inventing a chat snapshot.
-    function finishEvidence(attempt) {
-      if (!attempt) return {};
-      const facts = {};
-      for (const key of [
-        'ts_input_digest',
-        'ts_baseline_input_digest',
-        'ts_last_verified_input_digest',
-        'ts_typecheck_verified',
-        'esm_specifier_resolved',
-        'ts_module_settings_preserved',
-        'esm_original_command',
-      ]) {
-        if (Object.hasOwn(attempt.facts ?? {}, key)) facts[key] = attempt.facts[key];
-      }
-      return {
-        ...(Object.keys(facts).length ? { facts } : {}),
-        ...(attempt.missing_observations ? { missing_observations: [...attempt.missing_observations] } : {}),
-      };
-    }
+    const finishEvidence = finishStackEvidence;
 
     function recordAccepted(attempt, reason) {
       const accepted = recordAndValidateEvent({
@@ -1098,7 +1035,7 @@ export function createPiHookController({
       maxElapsedMs,
       diffReadSha: lastDiffReadSha,
       extraFacts: event.review_brief ? { review_brief: event.review_brief } : null,
-      tsContext: observeTypeScript ? makeTsContext() : null,
+      ...stackSession.contexts(),
     });
 
     const attemptEvent = recordAndValidateEvent({

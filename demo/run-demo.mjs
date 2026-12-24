@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Zero-API-key Pi Modulator v2 walkthrough (`npm run demo`).
+// Zero-API-key PathGuided Modulator walkthrough (`npm run demo`).
 //
 // Exercises the real v2 stack at $0 with zero network calls and leaves ~/.pi untouched:
 //   - `createDefaultRegistry` (trusted built-in detectors, facts, and transforms)
@@ -8,13 +8,12 @@
 //   - `createEngine` + `createPiAdapter` (active vs. silent simulated build session)
 //   - `computeScorecard` + `renderScorecardText` (real per-rule funnel & cost tables)
 //
-// Also exports `loadHostPi()` for Pi CLI smoke and integration tests.
+// Also re-exports `loadHostPi()` for Pi CLI smoke and integration tests.
 
-import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { dirname, join } from 'node:path';
-import { fileURLToPath, pathToFileURL } from 'node:url';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { buildPiAdapterCapabilities, captureFileExcerpt, createPiAdapter, isPathOutsideCheckout, sha256Prefixed } from '../src/adapters/pi/index.mjs';
 import { SCHEMA_VERSIONS, computePackDigest, validateRecord } from '../src/contracts/index.mjs';
 import { createEngine } from '../src/core/index.mjs';
@@ -29,102 +28,7 @@ import {
   resolvePacks,
 } from '../src/packs/index.mjs';
 
-function packageImportEntry(pkgDir) {
-  const pkg = JSON.parse(readFileSync(join(pkgDir, 'package.json'), 'utf8'));
-  const exp = pkg.exports?.['.'];
-  const rel = typeof exp === 'string' ? exp : (exp?.import ?? exp?.default ?? pkg.main ?? 'index.js');
-  return pathToFileURL(join(pkgDir, rel)).href;
-}
-
-function findHostPiRoot() {
-  const candidates = [];
-  const pushPiDir = (dir) => {
-    if (!dir) return;
-    candidates.push(dir, join(dir, 'node_modules', '@earendil-works', 'pi-coding-agent'));
-  };
-  try {
-    const cmd = process.platform === 'win32' ? 'where' : 'which';
-    const piBins = execFileSync(cmd, ['pi'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] })
-      .trim()
-      .split(/\r?\n/)
-      .map((line) => line.trim())
-      .filter(Boolean);
-    for (const piBin of piBins) {
-      let dir;
-      try {
-        dir = dirname(realpathSync(piBin));
-      } catch {
-        dir = dirname(piBin);
-      }
-      for (let i = 0; i < 6; i += 1) {
-        pushPiDir(dir);
-        const parent = dirname(dir);
-        if (parent === dir) break;
-        dir = parent;
-      }
-    }
-  } catch {
-    // pi not on PATH; fall back to npm root -g and standard global npm prefixes
-  }
-  try {
-    const globalRoot = (
-      process.platform === 'win32'
-        ? execFileSync('npm.cmd', ['root', '-g'], { encoding: 'utf8', shell: true, stdio: ['ignore', 'pipe', 'ignore'] })
-        : execFileSync('npm', ['root', '-g'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] })
-    ).trim();
-    if (globalRoot) candidates.push(join(globalRoot, '@earendil-works', 'pi-coding-agent'));
-  } catch {
-    // npm unavailable
-  }
-  if (process.platform === 'win32') {
-    if (process.env.NPM_CONFIG_PREFIX) {
-      pushPiDir(process.env.NPM_CONFIG_PREFIX);
-    }
-    if (process.env.APPDATA) {
-      pushPiDir(join(process.env.APPDATA, 'npm'));
-    }
-  }
-  for (const dir of candidates) {
-    const pkgPath = join(dir, 'package.json');
-    if (!existsSync(pkgPath)) continue;
-    try {
-      const pkg = JSON.parse(readFileSync(pkgPath, 'utf8'));
-      if (pkg.name === '@earendil-works/pi-coding-agent') return dir;
-    } catch {
-      // ignore
-    }
-  }
-  return null;
-}
-
-export async function loadHostPi() {
-  try {
-    const [piAgent, piAi] = await Promise.all([
-      import('@earendil-works/pi-coding-agent'),
-      import('@earendil-works/pi-ai'),
-    ]);
-    return { piAgent, piAi };
-  } catch {
-    const piRoot = findHostPiRoot();
-    if (!piRoot) {
-      throw new Error(
-        'Could not locate @earendil-works/pi-coding-agent. Install Pi globally (`npm i -g @earendil-works/pi-coding-agent`) and retry.',
-      );
-    }
-    const piAiDir = [
-      join(piRoot, 'node_modules', '@earendil-works', 'pi-ai'),
-      join(piRoot, '..', 'pi-ai'),
-    ].find((d) => existsSync(join(d, 'package.json')));
-    if (!piAiDir) {
-      throw new Error(`Found Pi at ${piRoot} but could not locate @earendil-works/pi-ai.`);
-    }
-    const [piAgent, piAi] = await Promise.all([
-      import(packageImportEntry(piRoot)),
-      import(packageImportEntry(piAiDir)),
-    ]);
-    return { piAgent, piAi };
-  }
-}
+export { loadHostPi } from '../src/adapters/pi/host-pi.mjs';
 
 const DEMO_MODEL = 'openrouter/deepseek/deepseek-v3.2';
 
@@ -425,6 +329,7 @@ async function runBuildSession({ mode, packOptions, registry, repoDir, scratchDi
         ],
         facts: {
           ts_baseline_input_digest: baselineDigest,
+          ts_previous_input_digest: editedDigest,
           ts_input_digest: editedDigest,
         },
       },
@@ -492,6 +397,8 @@ async function runBuildSession({ mode, packOptions, registry, repoDir, scratchDi
           ],
           facts: {
             ts_baseline_input_digest: baselineDigest,
+            ts_previous_input_digest: editedDigest,
+            ts_last_verified_input_digest: editedDigest,
             ts_input_digest: editedDigest,
             ts_typecheck_verified: true,
             ts_typecheck_covers_changed_projects: true,
@@ -519,6 +426,7 @@ async function runBuildSession({ mode, packOptions, registry, repoDir, scratchDi
           },
           facts: {
             ts_baseline_input_digest: baselineDigest,
+            ts_last_verified_input_digest: editedDigest,
             ts_input_digest: editedDigest,
           },
         },
@@ -637,7 +545,7 @@ export async function runDemo({ quiet = false } = {}) {
     const explainText = formatExplain(approvedResolution);
     const packOptions = enginePackOptions(discovered, approvedResolution);
 
-    log('@pathguided/pi-modulator v2 — Zero-API-Key Walkthrough ($0, offline)');
+    log('@pathguided/modulator — Zero-API-Key Walkthrough ($0, offline)');
     log(`Model: ${DEMO_MODEL} · Packs: universal + stack/typescript-node + .modulator/pack.json\n`);
 
     log('=== 1. Fail-Closed Trust Check & Rule Resolution (`explain`) ===');

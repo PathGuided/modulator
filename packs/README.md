@@ -1,6 +1,6 @@
-# Pi Modulator Rule Packs (v2)
+# Modulator Rule Packs
 
-Declarative rule packs bundled with Pi Modulator v2. Every pack conforms to [`schema/rule-pack.schema.json`](../schema/rule-pack.schema.json), embeds its canonical SHA-256 `digest` computed by `computePackDigest`, and references only trusted detectors, transformations, and facts from the built-in registry.
+Declarative rule packs bundled with Modulator (`@pathguided/modulator`). Every pack conforms to [`schema/rule-pack.schema.json`](../schema/rule-pack.schema.json), embeds its canonical SHA-256 `digest` computed by `computePackDigest`, and references only trusted detectors, transformations, and facts from the built-in registry.
 
 ## Layering and Precedence
 
@@ -18,11 +18,11 @@ Resolution rules:
 
 ## Bundled Packs
 
-| Pack | Layer | Path | Purpose |
+| Pack | Layer | Guide & Manifest | Purpose |
 | --- | --- | --- | --- |
-| `pathguided-universal` | `universal` | [`packs/universal/pack.json`](universal/pack.json) | Cross-language defaults for `chat`, `build`, and `review`. |
-| `pathguided-stack-typescript-node` | `stack` | [`packs/stack/typescript-node/pack.json`](stack/typescript-node/pack.json) | TypeScript on Node.js typecheck enforcement and native ESM relative import recovery. |
-| `pathguided-stack-elixir` | `stack` | [`packs/stack/elixir/pack.json`](stack/elixir/pack.json) | Conservative starter pack for Elixir projects using Mix and ExUnit. |
+| `pathguided-universal` | `universal` | **[Guide](universal/README.md)** · [`pack.json`](universal/pack.json) | 19 cross-language defaults for `chat`, `build`, and `review`. |
+| `pathguided-stack-typescript-node` | `stack` | **[Guide](stack/typescript-node/README.md)** · [`pack.json`](stack/typescript-node/pack.json) | TypeScript on Node.js typecheck enforcement and native ESM relative import recovery. |
+| `pathguided-stack-elixir` | `stack` | **[Guide](stack/elixir/README.md)** · [`pack.json`](stack/elixir/pack.json) | Conservative starter pack for Elixir projects using Mix and ExUnit. |
 
 ## Role Gating (`chat` vs. `build` / `review`)
 

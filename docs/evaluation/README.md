@@ -1,6 +1,8 @@
-# Pi Modulator Evaluation Protocol & Blinding Standards
+# Modulator Evaluation Protocol & Blinding Standards
 
-Use these documents to design and register an evaluation before paying for runs. The [holdout contract](grader-and-holdout-contract.md) defines blind grading, the [TypeScript plan](typescript-node-stack-eval.md) screens individual rules, and the [timing and frontier protocol](timing-and-frontier-protocol.md) tests the two product claims. Freeze the protocol version and the completed study manifest together.
+PathGuided's 28-scenario [Workhorses research study](https://pathguided.com/reports/workhorses) ([pathguided.com](https://pathguided.com)) evaluated end-to-end runtime modulation and isolated verification across low-cost workhorse models and frontier baselines. Use the pre-registered protocols below to isolate individual mechanisms—trigger timing vs. upfront `AGENTS.md`, live runtime facts, single-rule paired lift, and rules-only vs. isolated review—before paying for new held-out runs.
+
+The [holdout contract](grader-and-holdout-contract.md) defines blind grading, the [TypeScript plan](typescript-node-stack-eval.md) screens individual rules, and the [timing and frontier protocol](timing-and-frontier-protocol.md) tests the two product claims. Freeze the protocol version and the completed study manifest together.
 
 **Implementation status.** [The A/B runner](../../scripts/ab.mjs) supports development trials. Official runs require additional controls for isolation, identical inputs, treatment assignment, shared budgets and detached grading. Verify those controls in a rehearsal before using a holdout.
 

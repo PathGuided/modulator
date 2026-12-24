@@ -1,8 +1,8 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://pathguided.ai/schemas/modulator-profile/v1.json",
-  "title": "PathGuided Pi Modulator Declarative Profile (v1)",
-  "description": "Strictly declarative model-specific modulation profile for @pathguided/pi-modulator. Zero executable code, zero shell commands, zero arbitrary regexes.",
+  "title": "PathGuided Modulator Declarative Profile (v1)",
+  "description": "Strictly declarative model-specific modulation profile for @pathguided/modulator. Zero executable code, zero shell commands, zero arbitrary regexes.",
   "type": "object",
   "additionalProperties": false,
   "required": [

@@ -25,7 +25,7 @@ import { normalizeWindowsStoredPathInMessage } from '../../transforms/store-and-
 export const DSH_ADAPTER_ID = 'dsh';
 export const DSH_ADAPTER_VERSION = '0.3.0-rc.4';
 export const DSH_DISPLAY_NAME = 'DeepSeek Harness (dsh 0.3.0-rc.4) Headless Adapter';
-export const DSH_MESSAGE_SOURCE_KIND = 'pi-modulator';
+export const DSH_MESSAGE_SOURCE_KIND = 'modulator';
 
 /**
  * Empirically verified headless capability flags for `@deepseek-ai/dsh@0.3.0-rc.4`.

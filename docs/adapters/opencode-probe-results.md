@@ -1,6 +1,8 @@
 # OpenCode 1.18.31 runtime probe results
 
-On 2026-12-23, the [probe harness](../../scripts/opencode-probes.mjs) ran the installed OpenCode CLI against a local mock model. The results support two capabilities in headless `opencode run`. The [release decision](./opencode-spike.md#release-decision) remains to defer the adapter and keep the flat repository layout.
+> **Current adapter guide:** Based on these 2026-12-23 probe results, the 2-capability headless OpenCode plugin (`tell` + `refuse_call`) shipped in [`src/adapters/opencode/plugin.mjs`](../../src/adapters/opencode/plugin.mjs) with the flat package layout preserved—see **[`opencode-adapter.md`](./opencode-adapter.md)** for setup. The interactive TUI and the other five capabilities remain `false`.
+
+On 2026-12-23, the [probe harness](../../scripts/opencode-probes.mjs) ran the installed OpenCode `1.18.31` CLI against a local `127.0.0.1` mock model, verifying two capabilities (`tell` and `refuse_call`) in headless `opencode run`.
 
 | Probe | Headless result | What the plugin established |
 | --- | --- | --- |
@@ -48,9 +50,9 @@ Both normal runs returned the contents of `note.txt` in the second model request
 
 The observer recorded `session.created`, `session.status`, `session.idle` and `session.error` events when present. Neither interrupted process logged an idle state or a session error before exit. Only the supervisor knew which case had reached its deadline. Two generic terminal events would also be insufficient. The harness requires distinct abort and timeout reasons before crediting the plugin.
 
-## Release limits
+## Verified scope and limits
 
-The interactive TUI remains untested, including cancellation through its abort endpoint. Verify that surface and a supervised lifecycle integration or equivalent upstream hooks before shipping a narrow adapter. Full parity also requires a synchronous finish veto and isolated review. Input and output transforms remain unverified. Keep the existing package layout until a second adapter qualifies for release and has dependencies of its own.
+The interactive TUI remains untested, including cancellation through its abort endpoint, so [`opencode-adapter.md`](./opencode-adapter.md) scopes support strictly to headless `opencode run` with `tell` and `refuse_call`. Full 7/7 parity would require a synchronous upstream finish veto, verified input/output transforms, isolated review, and distinct abort/timeout hooks. Keep the flat package layout unless a future adapter requires external runtime dependencies of its own.
 
 ## Reproduce the probes
 

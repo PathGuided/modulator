@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://pathguided.ai/schemas/modulator-event/v2.json",
-  "title": "PathGuided Pi Modulator Event (v2)",
+  "title": "PathGuided Modulator Event (v2)",
   "description": "Immutable session event emitted by an adapter for deterministic rule evaluation and offline replay. Includes adapter-captured observations so engine and detectors never read live files, call models, or inspect the clock.",
   "type": "object",
   "additionalProperties": false,

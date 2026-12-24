@@ -1,4 +1,4 @@
-// @pathguided/pi-modulator — Pi 1.9+ extension adapter.
+// @pathguided/modulator — Pi 1.9+ extension adapter.
 //
 // Default engine (v2): wires Pi's lifecycle hooks, CLI flags, task-contract tools, and
 // `/modulator` command to the pure-ESM v2 stack (`src/core/`, `src/detectors/`, `src/packs/`,
@@ -124,11 +124,19 @@ function cliFlagWasPassed(flagName: string): boolean {
 	return process.argv.some((arg) => arg === long || arg.startsWith(prefix));
 }
 
+function readEnvWithFallback(primary: string, fallback?: string): string | undefined {
+	if (Object.hasOwn(process.env, primary)) {
+		return process.env[primary];
+	}
+	return fallback ? process.env[fallback] : undefined;
+}
+
 function readStringOption(
 	pi: ExtensionAPI,
 	flagName: string,
 	envName: string,
 	defaultValue: string,
+	fallbackEnvName?: string,
 ): string {
 	const flagValue = pi.getFlag(flagName);
 	const flagStr = typeof flagValue === "string" ? flagValue.trim() : "";
@@ -138,7 +146,7 @@ function readStringOption(
 	if (flagStr && flagStr !== defaultValue) {
 		return flagStr;
 	}
-	const envStr = process.env[envName]?.trim();
+	const envStr = readEnvWithFallback(envName, fallbackEnvName)?.trim();
 	if (envStr) {
 		return envStr;
 	}
@@ -149,10 +157,11 @@ function readBooleanOption(
 	pi: ExtensionAPI,
 	flagName: string,
 	envName: string,
+	fallbackEnvName?: string,
 ): boolean {
 	const flagValue = pi.getFlag(flagName);
 	if (flagValue === true) return true;
-	return isTruthyEnv(process.env[envName]);
+	return isTruthyEnv(readEnvWithFallback(envName, fallbackEnvName));
 }
 
 function parseV1Role(raw: string | undefined, fallback: V1Role = "ambient"): V1Role {
@@ -471,30 +480,31 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 
 		const getStateDir = (): string => {
 			if (options.stateDir) return resolve(options.stateDir);
-			const envDir = process.env.PI_MODULATOR_STATE_DIR?.trim();
+			const envDir = readEnvWithFallback("PI_MODULATOR_STATE_DIR", "MODULATOR_STATE_DIR")?.trim();
 			if (envDir) return resolve(envDir);
 			return defaultStateDir();
 		};
 
 		const getTrustStorePath = (): string | undefined => {
 			if (options.trustStorePath) return resolve(options.trustStorePath);
-			const envPath = process.env.PI_MODULATOR_TRUST_STORE?.trim();
+			const envPath = readEnvWithFallback("PI_MODULATOR_TRUST_STORE", "MODULATOR_TRUST_STORE")?.trim();
 			if (envPath) return resolve(envPath);
 			return undefined;
 		};
 
 		const getRecordsDir = (stateDir: string): string => {
 			if (options.recordsDir) return resolve(options.recordsDir);
-			const envDir = process.env.PI_MODULATOR_RECORDS_DIR?.trim();
+			const envDir = readEnvWithFallback("PI_MODULATOR_RECORDS_DIR", "MODULATOR_RECORDS_DIR")?.trim();
 			if (envDir) return resolve(envDir);
 			return defaultRecordsDir(stateDir);
 		};
 
 		const getEventsDir = (stateDir: string): string | null => {
 			if (options.eventsDir) return resolve(options.eventsDir);
-			const envDir = process.env.PI_MODULATOR_EVENTS_DIR?.trim();
+			const envDir = readEnvWithFallback("PI_MODULATOR_EVENTS_DIR", "MODULATOR_EVENTS_DIR")?.trim();
 			if (envDir) return resolve(envDir);
-			return process.env.PI_MODULATOR_CAPTURE_EVENTS === "1" ? defaultEventsDir(stateDir) : null;
+			const capture = readEnvWithFallback("PI_MODULATOR_CAPTURE_EVENTS", "MODULATOR_CAPTURE_EVENTS");
+			return capture === "1" ? defaultEventsDir(stateDir) : null;
 		};
 
 		// ---------------- Status & Tool Synchronization ----------------
@@ -799,6 +809,9 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 				eventSink: v2EventStore,
 				onEventError: warnEventCapture,
 				retainEvents: false,
+				observeElixir: Boolean(v2EventStore) || resolution.activeRules.some(({ rule }: any) =>
+					rule.when?.detector === "elixir_source_edited" ||
+					rule.expect?.detector === "elixir_compile_or_test_passed_for_head"),
 				observeTypeScript: Boolean(v2EventStore) || resolution.activeRules.some(({ rule }: any) =>
 					["ts_source_edited", "node_esm_ts_import_error"].includes(rule.when?.detector) ||
 					["ts_typecheck_passed_for_head", "esm_import_fixed_cleanly"].includes(rule.expect?.detector)),
@@ -1360,13 +1373,14 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 			stopV2();
 			previousReviewPasses = 0;
 			lastCtx = ctx;
-			const offByEnv = isTruthyEnv(process.env.PI_MODULATOR_OFF);
+			const offByEnv = isTruthyEnv(readEnvWithFallback("PI_MODULATOR_OFF", "MODULATOR_OFF"));
 			const shadowByEnv = isTruthyEnv(process.env.MODULATOR_SHADOW);
 			const rawEngine = readStringOption(
 				pi,
 				"modulator-engine",
 				"PI_MODULATOR_ENGINE",
 				"",
+				"MODULATOR_ENGINE",
 			).toLowerCase();
 			const rawProfile = readStringOption(
 				pi,
@@ -1385,29 +1399,34 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 				"modulator-role",
 				"PI_MODULATOR_ROLE",
 				"",
+				"MODULATOR_ROLE",
 			);
 			const rawSpec = readStringOption(
 				pi,
 				"modulator-spec",
 				"PI_MODULATOR_SPEC",
 				"",
+				"MODULATOR_SPEC",
 			);
 			const rawMode = readStringOption(
 				pi,
 				"modulator-mode",
 				"PI_MODULATOR_MODE",
 				"",
+				"MODULATOR_MODE",
 			);
 			const rawStack = readStringOption(
 				pi,
 				"modulator-stack",
 				"PI_MODULATOR_STACK",
 				"",
+				"MODULATOR_STACK",
 			);
 			const noReview = readBooleanOption(
 				pi,
 				"modulator-no-review",
 				"PI_MODULATOR_NO_REVIEW",
+				"MODULATOR_NO_REVIEW",
 			);
 
 			if (rawSpec) {
@@ -1707,7 +1726,7 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 
 		pi.registerCommand("modulator", {
 			description:
-				"Inspect or control @pathguided/pi-modulator: /modulator [status|explain|off|silent|active|trust [check|list|approve|revoke]|chat|build [spec]|review [spec]|review-off|review-on|stack <names>|spec <path>|load <v1-profile> [sha256]]",
+				"Inspect or control @pathguided/modulator: /modulator [status|explain|off|silent|active|trust [check|list|approve|revoke]|chat|build [spec]|review [spec]|review-off|review-on|stack <names>|spec <path>|load <v1-profile> [sha256]]",
 			getArgumentCompletions: (prefix: string) =>
 				[
 					"status",

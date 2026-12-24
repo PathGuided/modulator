@@ -104,8 +104,10 @@ function makeSignedTeamPack(packId, rules, extra = {}) {
 test('package.json exports all four dsh and opencode adapter subpaths cleanly', async () => {
   const pkg = JSON.parse(readFileSync(join(REPO_ROOT, 'package.json'), 'utf8'));
 
-  // Preserve existing package metadata and exports
+  // Preserve package metadata, primary `modulator` CLI + `pi-modulator` alias, and exports
+  assert.equal(pkg.name, '@pathguided/modulator');
   assert.equal(pkg.license, 'Apache-2.0');
+  assert.equal(pkg.bin.modulator, './src/cli/modulator.mjs');
   assert.equal(pkg.bin['pi-modulator'], './src/cli/modulator.mjs');
   assert.deepEqual(pkg.pi, {
     extensions: ['./extensions/modulator.ts'],
@@ -123,22 +125,23 @@ test('package.json exports all four dsh and opencode adapter subpaths cleanly', 
   assert.equal(pkg.exports['./adapters/opencode/plugin'], './src/adapters/opencode/plugin.mjs');
 
   // Verify all four subpath imports resolve cleanly through Node package exports
-  const dsh = await import('@pathguided/pi-modulator/adapters/dsh');
+  const dsh = await import('@pathguided/modulator/adapters/dsh');
   assert.equal(typeof dsh.buildDshAdapterCapabilities, 'function');
   assert.equal(typeof dsh.createDshAdapter, 'function');
   assert.equal(typeof dsh.apply, 'function');
   assert.equal(dsh.buildDshAdapterCapabilities, dshIndexModule.buildDshAdapterCapabilities);
 
-  const dshPlugin = await import('@pathguided/pi-modulator/adapters/dsh/plugin');
+  const dshPlugin = await import('@pathguided/modulator/adapters/dsh/plugin');
   assert.equal(typeof dshPlugin.apply, 'function');
-  assert.equal(dshPlugin.name, 'pi-modulator');
+  assert.equal(dshPlugin.name, 'modulator');
   assert.deepEqual(dshPlugin.inject, ['systemPrompt', 'tools']);
   assert.equal(dshPlugin.apply, dshPluginModule.apply);
 
-  const opencode = await import('@pathguided/pi-modulator/adapters/opencode');
+  const opencode = await import('@pathguided/modulator/adapters/opencode');
   assert.equal(typeof opencode.buildOpenCodeAdapterCapabilities, 'function');
   assert.equal(typeof opencode.createOpenCodeAdapter, 'function');
   assert.equal(typeof opencode.PiModulatorPlugin, 'function');
+  assert.equal(typeof opencode.ModulatorPlugin, 'function');
   assert.equal(
     opencode.buildOpenCodeAdapterCapabilities,
     opencodeIndexModule.buildOpenCodeAdapterCapabilities,
@@ -146,7 +149,7 @@ test('package.json exports all four dsh and opencode adapter subpaths cleanly', 
 
   // OpenCode plugin entrypoint must export strictly ['PiModulatorPlugin', 'default']
   // because OpenCode invokes every exported function in a plugin module.
-  const opencodePlugin = await import('@pathguided/pi-modulator/adapters/opencode/plugin');
+  const opencodePlugin = await import('@pathguided/modulator/adapters/opencode/plugin');
   assert.deepEqual(Object.keys(opencodePlugin).sort(), ['PiModulatorPlugin', 'default']);
   assert.equal(typeof opencodePlugin.PiModulatorPlugin, 'function');
   assert.equal(opencodePlugin.default, opencodePlugin.PiModulatorPlugin);
@@ -488,4 +491,63 @@ test('unknown --adapter value fails closed with nonzero exit and --help document
   const helpRes = runCliProcess(['--help']);
   assert.equal(helpRes.code, 0);
   assert.match(helpRes.stdout, /--adapter <pi\|dsh\|opencode>/);
+});
+
+test('harness-neutral MODULATOR_* environment variables and defaultStateDir legacy fallback work across adapters and CLI', (t) => {
+  const ws = makeTempWorkspace('modulator-neutral-env-');
+  t.after(ws.cleanup);
+
+  const sharedEnv = {
+    MODULATOR_ROLE: 'build',
+    MODULATOR_MODE: 'silent',
+    MODULATOR_STACK: 'typescript-node',
+    MODULATOR_DISABLE_RULES: 'fresh-self-review',
+    MODULATOR_STATE_DIR: ws.stateDir,
+  };
+
+  const dshCfg = dshPluginModule.resolveDshPluginConfig({ cwd: ws.repo }, sharedEnv);
+  assert.equal(dshCfg.role, 'build');
+  assert.equal(dshCfg.explicitMode, 'silent');
+  assert.deepEqual(dshCfg.stacks, ['typescript-node']);
+  assert.deepEqual(dshCfg.disabledRules, ['fresh-self-review']);
+  assert.equal(dshCfg.stateDir, ws.stateDir);
+
+  // Harness-specific DSH_MODULATOR_* overrides shared MODULATOR_*
+  const dshOverride = dshPluginModule.resolveDshPluginConfig(
+    { cwd: ws.repo },
+    { ...sharedEnv, DSH_MODULATOR_ROLE: 'review' },
+  );
+  assert.equal(dshOverride.role, 'review');
+
+  const ocCfg = opencodeIndexModule.resolveOpenCodePluginConfig({ directory: ws.repo }, {}, sharedEnv);
+  assert.equal(ocCfg.role, 'build');
+  assert.equal(ocCfg.mode, 'silent');
+  assert.deepEqual(ocCfg.stacks, ['typescript-node']);
+  assert.deepEqual(ocCfg.disabledRules, ['fresh-self-review']);
+  assert.equal(ocCfg.stateDir, ws.stateDir);
+
+  const ocOverride = opencodeIndexModule.resolveOpenCodePluginConfig(
+    { directory: ws.repo },
+    {},
+    { ...sharedEnv, OPENCODE_MODULATOR_ROLE: 'review' },
+  );
+  assert.equal(ocOverride.role, 'review');
+
+  // CLI honors MODULATOR_STATE_DIR and fresh XDG_STATE_HOME defaults to `<xdg>/modulator`
+  // while falling back to an existing `<xdg>/pi-modulator` directory when `<xdg>/modulator` is absent.
+  const xdgFresh = join(ws.outer, 'xdg-fresh');
+  mkdirSync(xdgFresh, { recursive: true });
+  const freshFlow = runCliProcess(['records', 'data-flow', '--repo', ws.repo, '--json'], {
+    env: { XDG_STATE_HOME: xdgFresh, MODULATOR_STATE_DIR: '', PI_MODULATOR_STATE_DIR: '' },
+  });
+  assert.equal(freshFlow.code, 0, freshFlow.stderr);
+  assert.equal(JSON.parse(freshFlow.stdout).local_storage.state_dir, join(xdgFresh, 'modulator'));
+
+  const xdgLegacy = join(ws.outer, 'xdg-legacy');
+  mkdirSync(join(xdgLegacy, 'pi-modulator'), { recursive: true });
+  const legacyFlow = runCliProcess(['records', 'data-flow', '--repo', ws.repo, '--json'], {
+    env: { XDG_STATE_HOME: xdgLegacy, MODULATOR_STATE_DIR: '', PI_MODULATOR_STATE_DIR: '' },
+  });
+  assert.equal(legacyFlow.code, 0, legacyFlow.stderr);
+  assert.equal(JSON.parse(legacyFlow.stdout).local_storage.state_dir, join(xdgLegacy, 'pi-modulator'));
 });

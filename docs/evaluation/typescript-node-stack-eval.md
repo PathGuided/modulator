@@ -1,6 +1,12 @@
 # TypeScript-on-Node Stack Pack Evaluation Plan
 
-Evaluate the TypeScript on Node stack pack first, ahead of Elixir. Reserve independent repositories before tuning. The sections below define how to qualify repositories and screen the pack's rules. No repository has qualified for a paid study on the strength of this plan alone.
+Evaluate the [TypeScript on Node stack pack](../../packs/stack/typescript-node/README.md) first, ahead of Elixir, and reserve independent repositories before tuning. The sections below define how to qualify repositories and screen the pack's rules. No repository qualifies for a paid study on the strength of this plan alone.
+
+**Contents**
+- [1. Independent Evaluation Repository Selection](#1-independent-evaluation-repository-selection)
+- [2. Candidate TypeScript-on-Node Stack Rules](#2-candidate-typescript-on-node-stack-rules)
+- [3. Silent-Trial and Staged Screening Plan](#3-silent-trial-and-staged-screening-plan)
+- [4. Holdout & Anti-Contamination Checklist](#4-holdout--anti-contamination-checklist)
 
 ## 1. Independent Evaluation Repository Selection
 
@@ -36,7 +42,7 @@ Keep task prompts and grader inputs behind the [holdout firewall](grader-and-hol
 
 These two rules are bundled in [`packs/stack/typescript-node/pack.json`](../../packs/stack/typescript-node/pack.json) and backed by registered v2 detectors (they cannot be loaded as v1 profiles). The product candidate may refuse a finish, but the timing study uses a separately frozen, reminder-only variant with `if_ignored` disabled.
 
-The [Pi observer](../../src/adapters/pi/observations.mjs) collects `ts_input_digest` when TypeScript rules or [raw event capture](../../README.md#local-storage-and-privacy) are enabled. It hashes TypeScript sources, project configs, local relative config dependencies and package manifests, excluding untracked TypeScript outputs under configured emit directories. The digest is unavailable when the snapshot exceeds 4,000 input files or 16 MiB of content.
+The [Pi observer](../../src/adapters/pi/observations.mjs) collects `ts_input_digest` when TypeScript rules or [raw event capture](../cli-and-configuration.md#local-storage-and-privacy) are enabled. It hashes TypeScript sources, project configs, local relative config dependencies and package manifests, excluding untracked TypeScript outputs under configured emit directories. The digest is unavailable when the snapshot exceeds 4,000 input files or 16 MiB of content.
 
 Use a trusted toolchain. Pi infers compiler execution from the shell command, local package scripts and project configuration. It cannot authenticate the executable. Require a confirmed zero exit, matching start and end digests and evidence of coverage for changed projects. A solution config's references count only in build mode. Record missing evidence as `unknown`. Treat rule proposals as screening results and verify outcomes against the study grader.
 
@@ -51,8 +57,7 @@ Use a trusted toolchain. Pi infers compiler execution from the shell command, lo
   "when": {
     "event": "tool_result",
     "role": "build",
-    "tool": ["edit", "write"],
-    "path": ["**/*.ts", "**/*.mts", "**/*.cts", "**/tsconfig*.json"],
+    "tool": ["edit", "write", "bash"],
     "detector": "ts_source_edited"
   },
   "do": {
@@ -123,7 +128,7 @@ Run 10–15 development tasks with the affordable model and frozen universal pac
 For an offline trial, set `EVENTS` to the recorded v2 event stream. From the repository root, select one rule from the bundled stack and keep the default universal baseline. Omit `--stack` so the sibling rule stays out of the trial.
 
 ```sh
-node src/cli/modulator.mjs distill trial --rule packs/stack/typescript-node/pack.json \
+modulator distill trial --rule packs/stack/typescript-node/pack.json \
   --rule-id ts-typecheck-before-finish --events "$EVENTS" --json
 ```
 

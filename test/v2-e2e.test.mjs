@@ -267,7 +267,9 @@ function runCliProcess(args, { cwd = REPO_ROOT, env = {} } = {}) {
 
 test('v2 package exports and bin entrypoint resolve cleanly', async () => {
   const pkg = JSON.parse(readFileSync(join(REPO_ROOT, 'package.json'), 'utf8'));
+  assert.equal(pkg.name, '@pathguided/modulator');
   assert.equal(pkg.license, 'Apache-2.0');
+  assert.equal(pkg.bin.modulator, './src/cli/modulator.mjs');
   assert.equal(pkg.bin['pi-modulator'], './src/cli/modulator.mjs');
   assert.equal(pkg.exports['.'], './extensions/modulator.ts');
   assert.deepEqual(pkg.pi.extensions, ['./extensions/modulator.ts']);
@@ -372,7 +374,7 @@ test('v2 E2E: universal + stack + unapproved/approved/tampered .modulator/ team 
       unapprovedRun.uiNotices.some((n) => n.type === 'warning' && n.message.includes('acme-team-pack')),
       'expected clear warning when skipping unapproved team pack',
     );
-    const explainNotice1 = unapprovedRun.uiNotices.find((n) => n.message.includes('Pi Modulator Rule Resolution'));
+    const explainNotice1 = unapprovedRun.uiNotices.find((n) => n.message.includes('Modulator Rule Resolution'));
     assert.ok(explainNotice1, 'expected /modulator explain output');
     assert.ok(explainNotice1.message.includes('pathguided-universal'));
     assert.ok(explainNotice1.message.includes('pathguided-stack-typescript-node'));
@@ -408,7 +410,7 @@ test('v2 E2E: universal + stack + unapproved/approved/tampered .modulator/ team 
       approvedRun.uiNotices.some((n) => n.message.includes('approved: acme-team-pack')),
       'expected approval confirmation notice',
     );
-    const explainNotice2 = approvedRun.uiNotices.find((n) => n.message.includes('Pi Modulator Rule Resolution'));
+    const explainNotice2 = approvedRun.uiNotices.find((n) => n.message.includes('Modulator Rule Resolution'));
     assert.ok(explainNotice2);
     assert.ok(explainNotice2.message.includes('overridden by acme-team-pack'));
     assert.ok(explainNotice2.message.includes('team-edit-reminder <- acme-team-pack@1.0.0 [team]'));

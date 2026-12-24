@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Pure-ESM CLI for Pi Modulator v2 (`pi-modulator`).
+// Pure-ESM CLI for PathGuided Modulator (`modulator`, alias `pi-modulator`).
 // Subcommands:
 //   detectors  — List all trusted detectors with events, params schema, expect support, and facts.
 //   transforms — List all built-in transforms with targets and params schema.
@@ -78,10 +78,10 @@ import {
   verifyReplayDeterminism,
 } from '../replay/index.mjs';
 
-const HELP_TEXT = `pi-modulator — Pi Modulator v2 CLI
+const HELP_TEXT = `modulator — PathGuided Modulator CLI (alias: pi-modulator)
 
 Usage:
-  pi-modulator <command> [subcommand] [options]
+  modulator <command> [subcommand] [options]
 
 Commands:
   detectors [options]
@@ -224,7 +224,7 @@ Commands:
       Options:
         --repo <path>          Repository path (default: cwd)
         --state-dir <path>     Override out-of-repo state directory
-        --records-dir <path>   Override PI_MODULATOR_RECORDS_DIR or the default records directory
+        --records-dir <path>   Override MODULATOR_RECORDS_DIR / PI_MODULATOR_RECORDS_DIR or default
         --local-only           Report local-only mode in data-flow
         --provider <name>      Configured model provider name for data-flow
         --model <id>           Configured model ID for data-flow
@@ -353,6 +353,9 @@ function resolveStateDir(flags) {
   if (typeof flags['state-dir'] === 'string' && flags['state-dir'].trim()) {
     return resolve(flags['state-dir'].trim());
   }
+  if (typeof process.env.MODULATOR_STATE_DIR === 'string' && process.env.MODULATOR_STATE_DIR.trim()) {
+    return resolve(process.env.MODULATOR_STATE_DIR.trim());
+  }
   if (typeof process.env.PI_MODULATOR_STATE_DIR === 'string' && process.env.PI_MODULATOR_STATE_DIR.trim()) {
     return resolve(process.env.PI_MODULATOR_STATE_DIR.trim());
   }
@@ -362,6 +365,9 @@ function resolveStateDir(flags) {
 function resolveTrustStorePath(flags) {
   if (typeof flags['trust-store'] === 'string' && flags['trust-store'].trim()) {
     return resolve(flags['trust-store'].trim());
+  }
+  if (typeof process.env.MODULATOR_TRUST_STORE === 'string' && process.env.MODULATOR_TRUST_STORE.trim()) {
+    return resolve(process.env.MODULATOR_TRUST_STORE.trim());
   }
   if (typeof process.env.PI_MODULATOR_TRUST_STORE === 'string' && process.env.PI_MODULATOR_TRUST_STORE.trim()) {
     return resolve(process.env.PI_MODULATOR_TRUST_STORE.trim());
@@ -376,7 +382,10 @@ function makeTrustStore(flags) {
 }
 
 function resolveRecordsDir(flags, stateDir) {
-  const dir = flags['records-dir'] ?? process.env.PI_MODULATOR_RECORDS_DIR?.trim();
+  const dir =
+    flags['records-dir'] ??
+    process.env.MODULATOR_RECORDS_DIR?.trim() ??
+    process.env.PI_MODULATOR_RECORDS_DIR?.trim();
   return dir ? resolve(dir) : defaultRecordsDir(stateDir);
 }
 
@@ -492,7 +501,7 @@ function cmdExplain(flags, io) {
 function cmdTrust(positionals, flags, seenFlags, io) {
   const sub = positionals[0];
   if (!sub || !['approve', 'revoke', 'list', 'check'].includes(sub)) {
-    io.stderr('Usage: pi-modulator trust <approve|revoke|list|check> [options]\n');
+    io.stderr('Usage: modulator trust <approve|revoke|list|check> [options]\n');
     return 2;
   }
 
@@ -542,7 +551,7 @@ function cmdTrust(positionals, flags, seenFlags, io) {
 
     const packId = flags['pack-id'] ?? positionals[1];
     if (!packId) {
-      io.stderr('Usage: pi-modulator trust revoke <pack-id> [--repo <path>] [--reason <text>]\n');
+      io.stderr('Usage: modulator trust revoke <pack-id> [--repo <path>] [--reason <text>]\n');
       return 2;
     }
     const res = trustStore.revoke({
@@ -808,7 +817,7 @@ function loadReplayEventsFromFile(inputPath, flags) {
 function cmdReplay(positionals, flags, seenFlags, io) {
   const inputPath = positionals[0];
   if (!inputPath) {
-    io.stderr('Usage: pi-modulator replay <input-path> [options]\n');
+    io.stderr('Usage: modulator replay <input-path> [options]\n');
     return 2;
   }
 
@@ -940,7 +949,7 @@ function cmdReplay(positionals, flags, seenFlags, io) {
       )}\n`,
     );
   } else {
-    io.stdout(`Pi Modulator v2 Replay (${loadedInput.sourceFormat})\n`);
+    io.stdout(`Modulator Replay (${loadedInput.sourceFormat})\n`);
     for (const r of runResults) {
       const detStr = r.deterministic === true ? ' [deterministic]' : '';
       const incStr = r.trace.incomplete ? ` [incomplete: ${r.trace.incomplete_reasons.join(', ')}]` : '';
@@ -1030,7 +1039,7 @@ function cmdScorecard(positionals, flags, io) {
 function cmdRecords(positionals, flags, io) {
   const sub = positionals[0];
   if (!sub || !['data-flow', 'prune', 'export'].includes(sub)) {
-    io.stderr('Usage: pi-modulator records <data-flow|prune|export> [options]\n');
+    io.stderr('Usage: modulator records <data-flow|prune|export> [options]\n');
     return 2;
   }
 
@@ -1049,7 +1058,7 @@ function cmdRecords(positionals, flags, io) {
       io.stdout(`${JSON.stringify(info, null, 2)}\n`);
     } else {
       const lines = [
-        'Pi Modulator Data-Flow & Privacy Disclosure',
+        'Modulator Data-Flow & Privacy Disclosure',
         `Mode: ${info.mode} (local_only=${info.local_only})`,
         '',
         'Local Storage (strictly on disk, outside repo checkout):',
@@ -1079,7 +1088,7 @@ function cmdRecords(positionals, flags, io) {
     const maxAgeDays = flags['max-age-days'] !== undefined ? Number(flags['max-age-days']) : null;
     const maxRecords = flags['max-records'] !== undefined ? Number(flags['max-records']) : null;
     if (maxAgeDays === null && maxRecords === null) {
-      io.stderr('Usage: pi-modulator records prune --max-age-days <n> [--max-records <n>]\n');
+      io.stderr('Usage: modulator records prune --max-age-days <n> [--max-records <n>]\n');
       return 2;
     }
     const res = store.prune({ maxAgeDays, maxRecords });
@@ -1459,7 +1468,7 @@ function cmdRuleInit(flags, io) {
     }
     io.stdout(
       `Review and measure the pack in ${repoPath}. After editing, run rule digest --write and rule validate on ${packPath}.\n` +
-      `After reviewing the digest, use pi-modulator trust approve --pack-id ${packId} with --repo set to the repository path above.\n`,
+      `After reviewing the digest, use modulator trust approve --pack-id ${packId} with --repo set to the repository path above.\n`,
     );
   }
   return 0;
@@ -1468,7 +1477,7 @@ function cmdRuleInit(flags, io) {
 function cmdRuleValidate(positionals, flags, seenFlags, io) {
   const targetPath = positionals[0];
   if (!targetPath) {
-    io.stderr('Usage: pi-modulator rule validate <path> [--adapter <pi|dsh|opencode>] [--repo <path>] [--json]\n');
+    io.stderr('Usage: modulator rule validate <path> [--adapter <pi|dsh|opencode>] [--repo <path>] [--json]\n');
     return 2;
   }
 
@@ -1495,7 +1504,7 @@ function cmdRuleValidate(positionals, flags, seenFlags, io) {
     digestIssues.push({
       code: 'MISSING_DIGEST',
       path: 'pack.digest',
-      message: `pack.digest: missing canonical SHA-256 digest (computed ${computedDigest}); run "pi-modulator rule digest ${targetPath} --write"`,
+      message: `pack.digest: missing canonical SHA-256 digest (computed ${computedDigest}); run "modulator rule digest ${targetPath} --write"`,
     });
   }
   const digestMatched = Boolean(computedDigest && declaredDigest === computedDigest);
@@ -1695,7 +1704,7 @@ function cmdRuleValidate(positionals, flags, seenFlags, io) {
 function cmdRuleDigest(positionals, flags, seenFlags, io) {
   const targetPath = positionals[0];
   if (!targetPath) {
-    io.stderr('Usage: pi-modulator rule digest <path> [--write] [--json]\n');
+    io.stderr('Usage: modulator rule digest <path> [--write] [--json]\n');
     return 2;
   }
 
@@ -1745,7 +1754,7 @@ function cmdRuleDigest(positionals, flags, seenFlags, io) {
 function cmdRule(positionals, flags, seenFlags, io) {
   const sub = positionals[0];
   if (!sub || !['init', 'validate', 'digest'].includes(sub)) {
-    io.stderr('Usage: pi-modulator rule <init|validate|digest> [options]\n');
+    io.stderr('Usage: modulator rule <init|validate|digest> [options]\n');
     return 2;
   }
   if (sub === 'init') return cmdRuleInit(flags, io);
@@ -1755,7 +1764,7 @@ function cmdRule(positionals, flags, seenFlags, io) {
 
 function cmdDistillMine(transcriptArgs, flags, io) {
   if (transcriptArgs.length === 0) {
-    io.stderr('Usage: pi-modulator distill mine <transcripts...> [--min-occurrences <n>] [--out <path>] [--json]\n');
+    io.stderr('Usage: modulator distill mine <transcripts...> [--min-occurrences <n>] [--out <path>] [--json]\n');
     return 2;
   }
 
@@ -1858,7 +1867,7 @@ async function loadModelRunnerCallback(modulePath) {
 async function cmdDistillDraft(transcriptArgs, flags, seenFlags, io) {
   if (transcriptArgs.length === 0) {
     io.stderr(
-      'Usage: pi-modulator distill draft <transcripts...> [--cluster <index|key>] [--pack-id <id>] [--repo <path>] [--pack-out <path>] [--dossier-out <path>] [--model-runner <module-path>] [--json]\n',
+      'Usage: modulator distill draft <transcripts...> [--cluster <index|key>] [--pack-id <id>] [--repo <path>] [--pack-out <path>] [--dossier-out <path>] [--model-runner <module-path>] [--json]\n',
     );
     return 2;
   }
@@ -2086,7 +2095,7 @@ function loadFalsePositiveLabels(labelsPath) {
 function cmdDistillTrial(flags, seenFlags, io) {
   if (!flags.rule || !flags.events) {
     io.stderr(
-      'Usage: pi-modulator distill trial --rule <pack.json> [--rule-id <id>] --events <path> [--labels <json>] [--repo <path>] [--out <path>] [--records-out <path>] [--events-out <path>] [--json]\n',
+      'Usage: modulator distill trial --rule <pack.json> [--rule-id <id>] --events <path> [--labels <json>] [--repo <path>] [--out <path>] [--records-out <path>] [--events-out <path>] [--json]\n',
     );
     return 2;
   }
@@ -2219,7 +2228,7 @@ function cmdDistillTrial(flags, seenFlags, io) {
 function cmdDistillDecide(flags, io) {
   if (!flags.silent) {
     io.stderr(
-      'Usage: pi-modulator distill decide --silent <json> [--screen <json>] [--paired <json>] [--json]\n',
+      'Usage: modulator distill decide --silent <json> [--screen <json>] [--paired <json>] [--json]\n',
     );
     return 2;
   }
@@ -2289,7 +2298,7 @@ function cmdDistillDecide(flags, io) {
 async function cmdDistill(positionals, flags, seenFlags, io) {
   const sub = positionals[0];
   if (!sub || !['mine', 'draft', 'trial', 'decide'].includes(sub)) {
-    io.stderr('Usage: pi-modulator distill <mine|draft|trial|decide> [options]\n');
+    io.stderr('Usage: modulator distill <mine|draft|trial|decide> [options]\n');
     return 2;
   }
   if (sub === 'mine') return cmdDistillMine(positionals.slice(1), flags, io);
@@ -2339,7 +2348,7 @@ export async function runCli(argv = process.argv.slice(2), io = {}) {
     if (command === 'scorecard') return cmdScorecard(rest, flags, out);
     if (command === 'records') return cmdRecords(rest, flags, out);
 
-    out.stderr(`Unknown command "${command}". Run "pi-modulator --help" for usage.\n`);
+    out.stderr(`Unknown command "${command}". Run "modulator --help" for usage.\n`);
     return 2;
   } catch (err) {
     if (flags.json) {
