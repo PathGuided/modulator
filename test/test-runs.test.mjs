@@ -986,6 +986,8 @@ test('Windows file names of known tools read like the plain names', (t) => {
     ['npm exec tsc -- --noEmit', 'types', 600],
     ['npm x -- vue-tsc --noEmit', 'types', 600],
     ['npm run -s typecheck', 'types', 600],
+    ['npm run -s typecheck -- "$PWD/src/validate.ts"', 'types', 600],
+    ['pnpm run typecheck -- "$PWD/src/validate.ts"', 'types', 600],
     ['pnpm run --silent typecheck', 'types', 600],
     ['npm run -s deploy', null, null],
     // These print information, run in other packages or hide the result.

@@ -1149,6 +1149,7 @@ function classifyDirectCommandTokens(tokens, segCwd, repoRoot, rawText, depth = 
   const invocation = tokens.slice(idx);
   if (!invocation.length) return { kind: 'other', raw: rawText };
   let rest = invocation;
+  let omittedScriptArgs = 0;
   let firstExpansion = syntax?.expansionTail ? invocation.length - syntax.expansionTail : Infinity;
   let firstWordExpansion = syntax?.wordExpansionTail ? invocation.length - syntax.wordExpansionTail : Infinity;
 
@@ -1178,7 +1179,8 @@ function classifyDirectCommandTokens(tokens, segCwd, repoRoot, rawText, depth = 
       const run = args.findIndex(arg => ['run', 'run-script', 'rum', 'urn'].includes(arg));
       const namedScript = run >= 0 ? run + 1 < args.length :
         args.some(arg => ['test', 't', 'tst', 'start', 'stop', 'restart'].includes(arg));
-      if (!namedScript) rest = args.concat(tokens.slice(idx + separator + 1));
+      if (namedScript) omittedScriptArgs = invocation.length - separator - 1;
+      else rest = args.concat(tokens.slice(idx + separator + 1));
     }
   }
   // Keep wrapper inspection separate from exit-code evidence. A timeout
@@ -1556,7 +1558,9 @@ function classifyDirectCommandTokens(tokens, segCwd, repoRoot, rawText, depth = 
             explicitFiles: firstTc.explicitFiles,
             variableOption: firstTc.variableOption,
             scriptChecks: subAnalysis.tsTypecheckSegments,
-            forwardExpansion,
+            // Timing omits arguments after a named script's separator.
+            // Expansions in those arguments do not change the launcher.
+            forwardExpansion: forwardExpansion || syntax?.expansionTail <= omittedScriptArgs,
             raw: rawText,
             scriptName,
             summaryIsFinal,
