@@ -182,6 +182,8 @@ test('limits only test commands that have no time limit', async (t) => {
   for (const [input, timeout] of [
     [{ command: 'npm test' }, 600],
     [{ command: 'npm run build && npm test 2>&1 | tail' }, 600],
+    // The runner's own limit applies to each test and does not stop a hanging process.
+    [{ command: 'node --test --test-timeout=30000' }, 600],
     [{ command: 'npm test', timeout: 1200 }, 1200],
     // Pi reports an invalid limit to the model; replacing it would hide the mistake.
     [{ command: 'npm test', timeout: 0 }, 0],
