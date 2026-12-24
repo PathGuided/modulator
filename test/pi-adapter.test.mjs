@@ -1981,7 +1981,13 @@ test('Reviews turned off leave the session limits for reviews that run', async (
   };
 
   await rt.runCommand('modulator', 'review-off');
-  await finish(1);
+  const unchanged = await controller.onFinishAttempt({}, rt.ctx);
+  assert.equal(unchanged.reviewSkipped, undefined, 'no review was due');
+  const skipped = await finish(1);
+  assert.equal(skipped.reviewSkipped, true);
+  assert.equal(skipped.reviewResult, null);
+  assert.match(skipped.reason, /disabled by configuration/i);
+  assert.equal(skipped.reviewSkipReason, undefined, 'an explicit opt-out needs no warning');
   await finish(2);
   assert.equal(reviews, 0);
   assert.equal(engine.getRecords().at(-1).cost.total.review_sessions, 0);

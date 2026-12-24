@@ -30,6 +30,7 @@ import {
 
 const DEFAULT_GIT_TIMEOUT_MS = 10_000;
 const DEFAULT_GIT_MAX_BUFFER = 8 * 1024 * 1024;
+export const REVIEW_OPT_OUT_REASON = 'Additional review calls disabled by configuration';
 
 function runGit(cwd, args, options = {}) {
   return execFileSync('git', args, {
@@ -331,7 +332,7 @@ export async function runIsolatedReview({
       ok: false,
       delivered: false,
       optOut: true,
-      failure_reason: 'Additional review calls disabled by configuration',
+      failure_reason: REVIEW_OPT_OUT_REASON,
       review_result: null,
       elapsed_ms: 0,
       spend_usd: 0,
