@@ -1159,10 +1159,12 @@ function runToolSync(command, args, options) {
 // A check can run for minutes. spawnSync would block the signal handlers, so
 // Ctrl+C could not reach a check in its own process group.
 function runCheck(command, { cwd, env, timeout }) {
-  const detached = !hangupStopsRun;
+  // Keep the group addressable even if Ctrl+C makes the shell exit first.
+  const detached = process.platform !== 'win32';
   const child = spawn('sh', ['-c', command], { cwd, env, detached, stdio: ['ignore', 'pipe', 'pipe'] });
   return new Promise((resolvePromise, reject) => {
-    const output = { stdout: '', stderr: '' };
+    const output = { stdout: [], stderr: [] };
+    let bytes = 0;
     let cancelled = false;
     let grace;
     function finish(status) {
@@ -1176,14 +1178,17 @@ function runCheck(command, { cwd, env, timeout }) {
       child.stdout.destroy();
       child.stderr.destroy();
       if (cancelled) reject(new Error('A/B run cancelled'));
-      else resolvePromise({ status, ...output });
+      else resolvePromise({
+        status,
+        stdout: Buffer.concat(output.stdout).toString('utf8'),
+        stderr: Buffer.concat(output.stderr).toString('utf8'),
+      });
     }
     function stop() {
       stopPi(child);
       finish(null);
     }
-    // Let the check clean up first. The terminal signals a check that shares
-    // the runner's process group; forward the signal to any other.
+    // Forward the signal to the POSIX group and give the check time to clean up.
     function cancel(signal) {
       if (cancelled) return;
       cancelled = true;
@@ -1196,10 +1201,10 @@ function runCheck(command, { cwd, env, timeout }) {
     process.on('SIGTERM', cancel);
     if (hangupStopsRun) process.on('SIGHUP', cancel);
     for (const name of ['stdout', 'stderr']) {
-      child[name].setEncoding('utf8');
       child[name].on('data', chunk => {
-        output[name] += chunk;
-        if (output[name].length > 1024 * 1024) stop(); // The spawnSync default.
+        output[name].push(chunk);
+        bytes += chunk.length;
+        if (bytes > 1024 * 1024) stop(); // spawnSync counts both streams together.
       });
     }
     child.once('error', () => finish(null));
