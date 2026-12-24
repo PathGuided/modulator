@@ -1709,12 +1709,15 @@ function withoutSearchRedirects(command) {
 function searchSyntax(command) {
   const syntax = shellSyntax(command.replace(/(?<=[ \t])(["'])(\/+|-[\w-]+|!|\{\})\1(?=[\s;&|)]|$)/g, '$2'), true);
   return withoutSearchRedirects(syntax)
+    // Braces in command position group a list. Keep every command inside it.
+    .replace(/(^|[\n;&|(])([ \t]*)[{}](?=[\s;&|)]|$)/g, '$1$2')
     .replace(/(^|[\n;&|(])([ \t]*)(?:command|env[ \t]+-i|sudo[ \t]+-n)[ \t]+(?=find[ \t])/g, '$1$2');
 }
 
 // A short limit stops the whole command. Use normal timing for mixed commands.
 function isQuickSearch(shell, command) {
-  if (RE_BACKGROUND_JOB.test(shell) || shell.includes('`')) return false;
+  // Redirect destinations can execute backticks before find starts.
+  if (RE_BACKGROUND_JOB.test(shell) || (command.includes('`') && shellSyntax(command, true).includes('`'))) return false;
   // A find action can start any program. Check each command separately so a
   // variable in a later echo cannot hide an otherwise simple search.
   const parts = timingCommands(command);
