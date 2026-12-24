@@ -92,7 +92,9 @@ export function runPiSubsessionReview(params) {
   ].filter(Boolean).join('\n\n');
   const env = { ...process.env };
   // A parent's Git directory or index would redirect probes to its checkout.
+  // Rules the user turned off stay off in the review.
   for (const key of Object.keys(env)) {
+    if (key === 'PI_MODULATOR_DISABLE_RULES') continue;
     if (key.startsWith('GIT_') || key.startsWith('PI_MODULATOR_') || key === 'MODULATOR_SHADOW') delete env[key];
   }
   Object.assign(env, {
