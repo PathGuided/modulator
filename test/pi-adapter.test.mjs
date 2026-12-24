@@ -2781,25 +2781,30 @@ for (const [stack, ruleId, path, source, check, ...powerShellChecks] of [
     const run = (command, text = '', toolName = 'powershell') => bash(command, () => ({ text, exitCode: 0 }), toolName);
     writeFileSync(join(cwd, path), source);
     await run('edit');
+    const result = () => controller.getEmittedEvents().findLast(e => e.type === 'tool_result');
     for (const [command, output] of [
-      ['mix test', '2 tests, 1 failure'],
       ['mix compile --warnings-as-errors', '== Compilation error in file lib/app.ex =='],
       ['mix test test\\app_test.exs', '2 tests, 0 failures'],
+      ['mix test', '2 tests, 1 failure'],
     ]) {
       await run(command, output);
       assert.equal(isOpen(), true, command);
     }
+    assert.equal(result().exit_code, 1);
+    assert.equal(result().observations.facts.elixir_check_verified, false);
     const refused = await controller.onFinishAttempt();
     assert.deepEqual(refused.ruleIds, [ruleId]);
     assert.match(JSON.stringify(refused), /mix\.bat/, 'the refusal names a command that can pass');
     await run('mix.bat test');
     assert.equal((await controller.onFinishAttempt()).accepted, true);
-    // Totals that show a failure are recorded as one. Bash runs another launcher and keeps its exit code.
-    const verified = () => controller.getEmittedEvents().findLast(e => e.type === 'tool_result').observations.facts.elixir_check_verified;
-    await run('mix test', '2 tests, 1 failure');
-    assert.equal(verified(), false);
+    // A confirmed failure on the same inputs revokes the previous verification.
+    await run('mix.ps1 test', '2 tests, 1 failure');
+    assert.equal(result().command, 'mix.ps1 test');
+    assert.equal(result().observations.test_runs?.[0]?.passed, false);
+    assert.equal(result().observations.facts.elixir_check_verified, false);
+    assert.deepEqual((await controller.onFinishAttempt()).ruleIds, [ruleId]);
     await run('mix test', '', 'bash');
-    assert.equal(verified(), true);
+    assert.equal(result().observations.facts.elixir_check_verified, true);
   });
 
   // node --test --test-name-pattern='Pi bash gate.*interrupted' test/pi-adapter.test.mjs

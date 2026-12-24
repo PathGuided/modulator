@@ -909,14 +909,16 @@ test('exit code 0 of plain mix in PowerShell hides a failure', () => {
   for (const command of [
     'mix test', 'MIX test', 'mix.ps1 test', 'mix ecto.migrate', String.raw`C:\elixir\bin\mix test`, 'env.exe MIX_ENV=test mix test',
     'cd app; mix test', 'mix format && npm test', 'mix test mix.bat',
+    'env.exe MIX_ENV="mix.bat" mix test', 'echo y | mix test', 'mix test | tail', 'mix test; echo done',
   ]) {
     assert.equal(read(command).command, null, command);
-    assert.deepEqual(read(command, 1), { command: powerShellToPosix(command), exitCode: 1 }, command);
+    const expected = command === 'mix.ps1 test' ? 'mix test' : powerShellToPosix(command);
+    assert.deepEqual(read(command, 1), { command: expected, exitCode: 1 }, command);
     assert.equal(read(command, 0, '\x1b[31m2 tests, 1 failure\x1b[0m\r\n').exitCode, 1, command);
   }
   for (const command of [
     'mix.bat test', String.raw`C:\elixir\bin\MIX.BAT test`, 'env.exe MIX_ENV=test mix.bat test',
-    'npm test', 'npm run mix', 'mix format; npm test',
+    'npm test', 'npm run mix', 'mix format; npm test', 'echo y | mix.bat test', 'env.exe NAME="mix" mix.bat test',
   ]) assert.deepEqual(read(command), { command: powerShellToPosix(command), exitCode: 0 }, command);
 });
 

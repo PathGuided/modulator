@@ -310,22 +310,34 @@ export function powerShellToPosix(command) {
     filters.every(words => supported(words?.[0]))) ? posix : null;
 }
 
-/**
- * Read the result of a finished PowerShell command that `powerShellToPosix` could read. PowerShell
- * runs `mix` as Elixir's `mix.ps1`, which exits with 0 when Mix fails. Its result is then a
- * failure (exit code 1, as from `mix.bat`) if the test totals show one, and unknown (a null command)
- * if they do not.
- */
+// Use the Mix identity for input snapshots and known failures of a single
+// PowerShell script. Keep the original spelling for command rules and timers.
+export function powerShellCheckCommand(command) {
+  if (!command || !/mix\.ps1\b/i.test(command)) return command;
+  const words = tokenizeShellSegment(command);
+  const executable = words && unwrapCommand(words).invocation[0];
+  if (!/(?:^|\/)mix\.ps1$/i.test(executable) || /[;&|]/.test(command)) return command;
+  return command.replace(/(^|[\s/])mix\.ps1(?=\s|$)/i, '$1mix');
+}
+
+// PowerShell resolves plain Mix to mix.ps1, which can exit successfully
+// after a failure. Inspect the executable before stripping launcher suffixes.
 export function readPowerShellResult(command, exitCode, output) {
-  const hidesFailure = exitCode === 0 && command && parseShellCommand(command)?.segments.some(({ raw, tokens, masked }) => {
-    const tool = tokens.find(token => !RE_ENV_ASSIGN.test(token));
-    // The parser reads `mix.bat` as `mix`, so take the extension from the command text.
-    return !masked && /(?:^|\/)mix(?:\.ps1)?$/i.test(tool) &&
-      !/^\.bat$/i.test(/(?:^|[\s/"'])mix(\.\w+)?(?=["'\s]|$)/i.exec(raw)?.[1]);
+  if (!command || exitCode == null) return { command, exitCode };
+  if (exitCode !== 0) return { command: powerShellCheckCommand(command), exitCode };
+
+  const commands = splitShellCommand(command).commands;
+  const lastSeparator = commands.findLastIndex(({ operator }) => operator === ';');
+  const hidesFailure = commands.some(({ text }, index) => {
+    const [executable, task] = unwrapCommand(tokenizeShellSegment(text)).invocation;
+    if (!/(?:^|\/)mix(?:\.ps1)?$/i.test(executable)) return false;
+    // An earlier check can still supply test totals even when its exit
+    // status is masked. An unrelated task like mix format; npm test cannot.
+    return index > lastSeparator || task === 'test' || task === 'compile';
   });
   if (!hidesFailure) return { command, exitCode };
   const failed = readTestSummary(output.replace(/\x1b\[[0-9;]*m/g, '').split('\n')) === false;
-  return failed ? { command, exitCode: 1 } : { command: null, exitCode };
+  return failed ? { command: powerShellCheckCommand(command), exitCode: 1 } : { command: null, exitCode };
 }
 
 // Common switches that leave the script and package selection unchanged.
@@ -420,7 +432,8 @@ function normalizeInvocation(tokens, cwd) {
   return words;
 }
 
-// Remove wrappers that keep the exit code of the command they run, and name that command plainly.
+// Remove wrappers that keep the exit code. Retain the original invocation
+// for shells where the launcher extension determines the result.
 export function unwrapCommand(words, cwd) {
   const env = [];
   let rest = words;
@@ -442,7 +455,7 @@ export function unwrapCommand(words, cwd) {
         if (option === '--') break;
         if (/^(?:-k|-s|--kill-after|--signal)$/.test(option)) next += 1;
         else if (!/^(?:-v|--verbose|--foreground|--preserve-status|(?:--kill-after=|--signal=|-[ks]).+)$/.test(option)) {
-          return { tokens: [...env, ...rest], timeLimited };
+          return { tokens: [...env, ...rest], timeLimited, invocation: rest };
         }
       }
       if (!RE_DURATION.test(rest[next] ?? '')) break;
@@ -455,7 +468,7 @@ export function unwrapCommand(words, cwd) {
     if (!rest[next] || rest[next].startsWith('-')) break;
     rest = rest.slice(next);
   }
-  return { tokens: [...env, ...normalizeInvocation(rest, cwd)], timeLimited };
+  return { tokens: [...env, ...normalizeInvocation(rest, cwd)], timeLimited, invocation: rest };
 }
 
 function tokenizeShellSegment(seg) {

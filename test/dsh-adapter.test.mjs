@@ -953,11 +953,11 @@ describe('DeepSeek Harness (dsh) v2 Adapter & Cordis Plugin (offline)', () => {
     const agent = cordis.makeAgent('pwsh-stack-checks');
     await cordis.preStep(agent);
     let call = 0;
-    const pwsh = (command, change) => cordis.invokeTool({
+    const pwsh = (command, change, text = '') => cordis.invokeTool({
       agent, callId: `pwsh-${++call}`, name: 'pwsh', args: { command },
       execute: async () => {
         change?.();
-        return { content: [], isError: false, value: { kind: 'exited', exitCode: 0 } };
+        return { content: [{ type: 'text', text }], isError: false, value: { kind: 'exited', exitCode: 0 } };
       },
     });
     const ts = 'ts-typecheck-before-finish';
@@ -984,6 +984,9 @@ describe('DeepSeek Harness (dsh) v2 Adapter & Cordis Plugin (offline)', () => {
     assert.deepEqual(open(), [elixir]);
     // PowerShell runs `mix` as `mix.ps1`, which exits with 0 when Mix fails.
     await pwsh(String.raw`mix test test\app_test.exs`);
+    assert.deepEqual(open(), [elixir]);
+    await pwsh('mix test', null, '2 tests, 1 failure');
+    assert.equal(handle.getEmittedEvents().at(-1).exit_code, 1);
     assert.deepEqual(open(), [elixir]);
     await pwsh(String.raw`mix.bat test test\app_test.exs`);
     assert.deepEqual(open(), []);

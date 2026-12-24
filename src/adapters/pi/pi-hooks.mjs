@@ -41,7 +41,7 @@ import {
 import { citesSource, describeFinding, findingsToAnswer, quotesRequirement, REVIEW_OPT_OUT_REASON } from './isolated-review.mjs';
 import { createStackSession, finishStackEvidence } from '../stack-session.mjs';
 import { SHELL_TOOLS } from '../../detectors/helpers.mjs';
-import { powerShellToPosix, readPowerShellResult } from '../../shell-command.mjs';
+import { powerShellCheckCommand, powerShellToPosix, readPowerShellResult } from '../../shell-command.mjs';
 
 const RE_SESSION_ID = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/;
 const RE_PHASE = /^[a-z0-9][a-z0-9._:-]{0,63}$/;
@@ -984,7 +984,8 @@ export function createPiHookController({
       callIndex: callIdx,
       turnCallCount: turnCount,
       startedAtMs: clock(),
-      startDigests: stackSession.beforeCall(sessionCwd, toolName, readable),
+      startDigests: stackSession.beforeCall(sessionCwd, toolName,
+        hostTool === 'powershell' ? powerShellCheckCommand(readable) : readable),
     });
 
     const observations = captureObservationsForEvent({
@@ -1037,7 +1038,9 @@ export function createPiHookController({
         tracked.input = structuredClone(deliveryCtx.toolInput);
         tracked.path = extractPathFromInput(deliveryCtx.toolInput);
         tracked.command = extractCommandFromInput(toolName, deliveryCtx.toolInput);
-        tracked.startDigests = stackSession.beforeCall(sessionCwd, toolName, readableCommand(hostTool, tracked.command));
+        const updated = readableCommand(hostTool, tracked.command);
+        tracked.startDigests = stackSession.beforeCall(sessionCwd, toolName,
+          hostTool === 'powershell' ? powerShellCheckCommand(updated) : updated);
       }
       // Transformed input already passed adapter.runApprovalCheck inside applyDecision.
       return undefined;
@@ -1141,7 +1144,7 @@ export function createPiHookController({
       call_index: tracked?.callIndex ?? 0,
       turn_call_count: tracked?.turnCallCount ?? Math.max(1, plannedTurnCallCount),
       is_error: isError,
-      exit_code: exitCode,
+      exit_code: checked.exitCode,
       output_excerpt: outputSummary.output_excerpt,
       output_bytes: outputSummary.output_bytes,
       output_lines: outputSummary.output_lines,

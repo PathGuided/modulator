@@ -18,7 +18,7 @@ import {
   isGitDiffCommand,
   isMixCheck,
 } from '../pi/observations.mjs';
-import { powerShellToPosix, readPowerShellResult } from '../../shell-command.mjs';
+import { powerShellCheckCommand, powerShellToPosix, readPowerShellResult } from '../../shell-command.mjs';
 
 export { captureGitObservation, extractTestRunObservation, isGitDiffCommand };
 
@@ -124,8 +124,10 @@ function isPowerShellTool(toolName) {
  */
 export function readDshCommand(nativeToolName, input) {
   const raw = extractCommandFromInput(normalizeDshToolName(nativeToolName), input);
-  const readable = (raw && isPowerShellTool(nativeToolName) ? powerShellToPosix(raw) : raw) ?? null;
-  return { command: readable ?? raw, readable };
+  const powerShell = isPowerShellTool(nativeToolName);
+  const readable = (raw && powerShell ? powerShellToPosix(raw) : raw) ?? null;
+  const check = powerShell ? powerShellCheckCommand(readable) : readable;
+  return { command: readable ?? raw, readable, check };
 }
 
 /** Read the result of a finished call: the command and exit code that the checks can use. */
