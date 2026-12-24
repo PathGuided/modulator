@@ -177,6 +177,9 @@ export async function runSession({
       // Opening a pipe or a device can wait forever, past the time limit.
       const { absPath } = resolveInsideCheckout(cwd, input.path);
       const stat = absPath && statSync(absPath, { throwIfNoEntry: false });
+      // Pi may substitute a similar filename for a missing read path.
+      // Only let it open the file we checked here.
+      if (call.name === 'read' && !stat) throw new Error(`File not found: ${input.path}`);
       if (stat && !stat.isFile() && !stat.isDirectory()) throw new Error(`${input.path} is not a regular file. Use bash.`);
       const { content, details, isError = false } = await tool.execute(call.id, input, signal);
       result = { content, details, isError };

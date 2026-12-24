@@ -502,9 +502,13 @@ test('invalid Pi tool arguments and paths outside the checkout change nothing', 
 test('a Pi file tool does not wait on a named pipe', { skip: process.platform === 'win32', timeout: 10_000 }, async t => {
   const repo = setup(t);
   execFileSync('mkfifo', [join(repo.cwd, 'pipe')]);
-  const { complete, contexts } = scripted([call('write', { path: 'pipe', content: 'x' }), text('Nothing to do.')]);
+  execFileSync('mkfifo', [join(repo.cwd, 'can’t.txt')]);
+  const { complete, contexts } = scripted([
+    call('write', { path: 'pipe', content: 'x' }), call('read', { path: "can't.txt" }), text('Nothing to do.'),
+  ]);
   await build(repo, complete, { createFileTools });
   assert.match(resultText(contexts[1]), /not a regular file/);
+  assert.match(resultText(contexts[2]), /File not found/);
 });
 
 test('a review started with --pi-tools can read but not edit or write', async t => {
