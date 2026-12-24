@@ -406,6 +406,7 @@ test('wrapped and redirected commands retain explicit limits and package exempti
     ['corepack pnpm run deploy', false, false],
     ['corepack yarn run deploy', false, false],
     ['corepack pnpm@9 run build', false, true],
+    ['corepack yarn tsc --noEmit', true, false],
     ['if [ -f package.json ]; then timeout 3600 npm test; fi', false, false],
     ['if [ -f package.json ]; then npm run deploy; fi', false, false],
     ['if [ -f package.json ]; then npm run build; fi', false, true],
@@ -539,6 +540,7 @@ test('respects package script limits and migrations before timing the whole comm
     test: 'npm run suite', suite: 'timeout 1200 node --test',
     check: 'npm run migrate && node --test',
     'test:ci': 'cross-env CI=1 timeout 3600 node --test',
+    tsc: 'timeout 3600 tsc --noEmit', 'vue-tsc': 'npm run setup-db',
     deploy: 'cross-env NODE_ENV=production npm run setup-db',
     build: 'cross-env-shell CI=1 "timeout 3600 make"',
     start: 'node server.mjs', prestart: 'npm run setup-db', postinstall: 'npm run setup-db',
@@ -550,6 +552,7 @@ test('respects package script limits and migrations before timing the whole comm
   });
   for (const [command, expected] of [
     ['npm test', false], ['npm run check', false], ['npm run lint', false],
+    ['corepack yarn tsc', false], ['yarn vue-tsc', false],
     ['npm run test:ci', false], ['npm run deploy', false], ['npm run build', false],
     ['npm start', false], ['npm ci', false], ['npm install', false], ['yarn', false],
     ['npm clean-install', false], ['npm ic', false], ['npm clean-install-test', false],

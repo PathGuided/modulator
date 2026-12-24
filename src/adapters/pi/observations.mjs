@@ -1290,7 +1290,9 @@ function classifyDirectCommandTokens(tokens, segCwd, repoRoot, rawText, depth = 
       }
       if (NON_CHECK_TS_BINS.has(bin)) return { kind: 'non_check_ts', raw: rawText };
     }
-    if (headBase === 'yarn' && TS_COMPILER_BINS.has(sub.toLowerCase())) {
+    // Timing must inspect a same-named Yarn script before assuming a binary.
+    const yarnCompiler = headBase === 'yarn' && TS_COMPILER_BINS.has(sub.toLowerCase());
+    if (yarnCompiler && !timing) {
       return parseTscInvocation(rest.slice(subIdx + 1), effectiveSegCwd, rawText);
     }
 
@@ -1397,6 +1399,8 @@ function classifyDirectCommandTokens(tokens, segCwd, repoRoot, rawText, depth = 
         return { kind: 'other', raw: rawText };
       }
     }
+
+    if (yarnCompiler) return parseTscInvocation(extraArgs, effectiveSegCwd, rawText);
 
     // Without package.json proof, NEVER classify a package script as verified `ts_typecheck`,
     // only as a generic `test_run` if it is a known verification script name.
