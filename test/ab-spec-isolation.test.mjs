@@ -100,7 +100,7 @@ process.exit(ok ? 0 : 1);
   writeFileSync(
     fakePi,
     `#!/usr/bin/env node
-import { appendFileSync, chmodSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { appendFileSync, chmodSync, readdirSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 
 const args = process.argv.slice(2);
@@ -131,7 +131,13 @@ appendFileSync(${JSON.stringify(observedFile)}, JSON.stringify({
   dirMode: statSync(dirname(activeSpecPath)).mode & 0o777,
 }) + '\\n');
 
-if (process.env.TEST_CHANGE_SPEC) {
+if (process.env.TEST_LINK_SPEC_DIR) {
+  const dir = dirname(activeSpecPath);
+  chmodSync(dir, 0o700);
+  chmodSync(activeSpecPath, 0o600);
+  rmSync(dir, { recursive: true });
+  symlinkSync(process.env.TEST_LINK_SPEC_DIR, dir, 'junction');
+} else if (process.env.TEST_CHANGE_SPEC) {
   chmodSync(activeSpecPath, 0o600);
   writeFileSync(activeSpecPath, 'changed');
 }
@@ -252,6 +258,25 @@ console.log(JSON.stringify({ type: 'turn_end' }));
   assert.equal(changed.pass, false);
   assert.deepEqual(changed.contaminationAudit.problems, ['staged_spec_changed']);
   assert.equal(readFileSync(rawSpecPath, 'utf8'), specContent);
+
+  // A replacement directory link must never redirect cleanup into a different spec.
+  const other = join(root, 'other');
+  mkdirSync(other);
+  const otherSpec = join(other, 'spec.md');
+  writeFileSync(otherSpec, 'unrelated');
+  chmodSync(otherSpec, 0o444);
+  try {
+    const linkedOut = join(root, 'linked');
+    execFileSync(process.execPath, [
+      AB_SCRIPT, 'run', '--tasks', tasksFile, '--model', 'test/model', '--arms', 'vanilla',
+      '--pi', fakePi, '--out', linkedOut,
+    ], { env: { ...process.env, TEST_LINK_SPEC_DIR: other } });
+    const linked = JSON.parse(readFileSync(join(linkedOut, 'iso-task', 'vanilla-1', 'result.json')));
+    assert.equal(linked.exitReason, 'spec_changed');
+    assert.equal(statSync(otherSpec).mode & 0o777, 0o444);
+  } finally {
+    chmodSync(otherSpec, 0o600);
+  }
 
   assert.throws(() => stageIsolatedSpec({ specRaw: 'README.md', tasksDir: root, workDir: starter }),
     /Task spec file does not exist/);

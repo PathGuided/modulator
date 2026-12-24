@@ -35,6 +35,10 @@ import { computeElixirInputDigest, computeTsInputDigest } from '../src/adapters/
 import { createPiEventStore } from '../src/adapters/pi/pi-hooks.mjs';
 import { runSilentTrial } from '../src/distill/index.mjs';
 import { loadBundledPacks } from '../src/packs/index.mjs';
+import {
+  normalizeWindowsStoredPathInMessage,
+  storeAndReference,
+} from '../src/transforms/store-and-reference.mjs';
 
 function makeTempGitRepo() {
   const outer = mkdtempSync(join(tmpdir(), 'pi-v2-adapter-test-'));
@@ -55,6 +59,7 @@ function makeTempGitRepo() {
   }
 
   execFileSync('git', ['init', '-q', '-b', 'main'], { cwd: repoDir });
+  execFileSync('git', ['config', 'core.autocrlf', 'false'], { cwd: repoDir });
   execFileSync('git', ['config', 'user.email', 'test@example.invalid'], { cwd: repoDir });
   execFileSync('git', ['config', 'user.name', 'Test'], { cwd: repoDir });
   execFileSync('git', ['add', '.'], { cwd: repoDir });
@@ -1622,7 +1627,7 @@ test('agent_before_settle enforces finish refusal in active mode, stays zero-mut
 test('Review copies keep links and Git metadata local and clean up rejected workspaces', (t) => {
   const { repoDir, scratchDir, cleanup } = makeTempGitRepo();
   t.after(cleanup);
-  const name = 'notes -> café.txt';
+  const name = process.platform === 'win32' ? 'notes - café.txt' : 'notes -> café.txt';
   writeFileSync(join(repoDir, name), 'first');
   const first = captureGitObservation(repoDir).git;
   assert.deepEqual(first.untracked_files, [name]);
@@ -2064,6 +2069,7 @@ function makeTempTsEsmGitRepo(extraFiles = {}) {
   }
 
   execFileSync('git', ['init', '-q', '-b', 'main'], { cwd: repoDir });
+  execFileSync('git', ['config', 'core.autocrlf', 'false'], { cwd: repoDir });
   execFileSync('git', ['config', 'user.email', 'test@example.invalid'], { cwd: repoDir });
   execFileSync('git', ['config', 'user.name', 'Test'], { cwd: repoDir });
   execFileSync('git', ['add', '.'], { cwd: repoDir });
@@ -2977,4 +2983,92 @@ test('Pi settlement omits stale chat digests and preserves missing observations 
   assert.equal(accepted.finish_status, 'accepted');
   assert.ok(accepted.observations.missing_observations.includes('ts_input_digest_unreadable'));
   assert.equal(accepted.observations.facts?.ts_typecheck_verified, undefined);
+});
+
+test('offload-large-output preserves error CS1002, exit_code=1, and stored path across isError true/false, silent mode, and win32 separators', async (t) => {
+  const failingDotnet = Array.from({ length: 900 }, (_, i) =>
+    i === 450 ? 'Foo.cs(12,5): error CS1002: ; expected' : `build step ${i}`,
+  ).join('\n');
+  const universalPacks = loadBundledPacks({ includeUniversal: true, stacks: [], registry: createDefaultRegistry() }).packs.map((e) => e.pack);
+
+  for (const isError of [false, true]) {
+    const env = makeTempGitRepo();
+    t.after(env.cleanup);
+    const registry = createDefaultRegistry();
+    const adapter = createPiAdapter({ cwd: env.repoDir, scratchDir: env.scratchDir, registry, mode: 'active' });
+    const engine = createEngine({
+      packs: universalPacks,
+      registry,
+      capabilities: adapter.getCapabilities(),
+      mode: 'active',
+      disabledRules: ['fresh-self-review'],
+    });
+    const controller = createPiHookController({ adapter, engine, cwd: env.repoDir, role: 'build', mode: 'active' });
+
+    const res = await controller.onToolResult({
+      toolName: 'bash',
+      toolCallId: `call-dotnet-${isError}`,
+      isError,
+      structuredContent: { exit_code: 1 },
+      content: [{ type: 'text', text: failingDotnet }],
+    });
+    assert.ok(res, `pi isError=${isError}: expected transformed tool result`);
+    assert.equal(res.isError, isError);
+    const seen = res.content[0].text;
+    const storedPath = res.details.storedArtifactPath;
+    assert.ok(storedPath, `pi isError=${isError}: expected storedArtifactPath`);
+    assert.ok(seen.includes(storedPath), `pi isError=${isError}: message must contain exact storedArtifactPath`);
+    assert.ok(seen.includes('error CS1002'), `pi isError=${isError}: expected error CS1002 kept in: ${seen}`);
+    assert.match(seen, /exit_code=1\b/, `pi isError=${isError}: expected exit_code=1 kept in: ${seen}`);
+    assert.equal(isPathOutsideCheckout(storedPath, env.repoDir), true);
+    assert.equal(readFileSync(storedPath, 'utf8'), failingDotnet);
+  }
+
+  // Silent mode leaves the 900-line failing output completely unchanged
+  {
+    const env = makeTempGitRepo();
+    t.after(env.cleanup);
+    const registry = createDefaultRegistry();
+    const adapter = createPiAdapter({ cwd: env.repoDir, scratchDir: env.scratchDir, registry, mode: 'silent' });
+    const engine = createEngine({
+      packs: universalPacks,
+      registry,
+      capabilities: adapter.getCapabilities(),
+      mode: 'silent',
+      disabledRules: ['fresh-self-review'],
+    });
+    const controller = createPiHookController({ adapter, engine, cwd: env.repoDir, role: 'build', mode: 'silent' });
+
+    const res = await controller.onToolResult({
+      toolName: 'bash',
+      toolCallId: 'call-dotnet-silent',
+      isError: false,
+      structuredContent: { exit_code: 1 },
+      content: [{ type: 'text', text: failingDotnet }],
+    });
+    assert.equal(res, undefined, 'silent mode must leave tool result unchanged');
+  }
+
+  // Explicit platform: 'win32' / simulated backslash storedPath verification (/, \, mixed, >260 chars, POSIX untouched)
+  const longDir = 'C:\\Users\\dev\\' + Array.from({ length: 16 }, (_, i) => `segment_${String(i).padStart(2, '0')}_dir`).join('\\');
+  const winRes = storeAndReference(
+    { text: failingDotnet, is_error: false, exit_code: 1, session_id: 's', call_id: 'c' },
+    {},
+    { repoRoot: 'C:\\Users\\dev\\repo', externalArtifactDir: longDir },
+  );
+  const winStoredPath = winRes.storage_instruction.suggested_external_path.replace(/\//g, '\\');
+  assert.ok(winStoredPath.length > 260);
+  assert.equal(winRes.text.includes(winStoredPath), false);
+  const normalizedWin = normalizeWindowsStoredPathInMessage(winRes.text, winStoredPath, 'win32');
+  assert.equal(normalizedWin.includes(winStoredPath), true);
+  assert.equal(normalizedWin.includes('error CS1002'), true);
+  assert.match(normalizedWin, /exit_code=1\b/);
+
+  const mixedVariant = winRes.text.replace(
+    winRes.storage_instruction.suggested_external_path,
+    winStoredPath.replace('\\segment_00_dir\\', '/segment_00_dir/'),
+  );
+  assert.equal(normalizeWindowsStoredPathInMessage(mixedVariant, winStoredPath, 'win32'), normalizedWin);
+  assert.equal(normalizeWindowsStoredPathInMessage(winRes.text, winStoredPath, 'linux'), winRes.text);
+  assert.equal(normalizeWindowsStoredPathInMessage(winRes.text, winStoredPath, 'darwin'), winRes.text);
 });

@@ -17,13 +17,14 @@ function findHostPiRoot() {
   const candidates = [];
   try {
     const cmd = process.platform === 'win32' ? 'where' : 'which';
-    const piBin = execFileSync(cmd, ['pi'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] })
+    const piBins = execFileSync(cmd, [process.platform === 'win32' ? '$PATH:pi' : 'pi'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] })
       .trim()
-      .split(/\r?\n/)[0];
-    if (piBin) {
+      .split(/\r?\n/);
+    for (const piBin of piBins) {
       let dir = dirname(realpathSync(piBin));
       for (let i = 0; i < 6; i += 1) {
         candidates.push(dir);
+        if (process.platform === 'win32') candidates.push(join(dir, 'node_modules', '@earendil-works', 'pi-coding-agent'));
         const parent = dirname(dir);
         if (parent === dir) break;
         dir = parent;
@@ -33,10 +34,19 @@ function findHostPiRoot() {
     // pi not on PATH; fall back to npm root -g
   }
   try {
-    const globalRoot = execFileSync('npm', ['root', '-g'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
+    const options = { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] };
+    const globalRoot = process.platform === 'win32'
+      ? execFileSync('cmd.exe', ['/d', '/c', 'npm.cmd root -g'], { ...options, cwd: dirname(process.execPath) }).trim()
+      : execFileSync('npm', ['root', '-g'], options).trim();
     if (globalRoot) candidates.push(join(globalRoot, '@earendil-works', 'pi-coding-agent'));
   } catch {
     // npm unavailable
+  }
+  if (process.platform === 'win32') {
+    const { NPM_CONFIG_PREFIX, APPDATA } = process.env;
+    for (const prefix of [NPM_CONFIG_PREFIX, APPDATA && join(APPDATA, 'npm')]) {
+      if (prefix) candidates.push(join(prefix, 'node_modules', '@earendil-works', 'pi-coding-agent'));
+    }
   }
   for (const dir of candidates) {
     const pkgPath = join(dir, 'package.json');

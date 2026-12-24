@@ -89,15 +89,24 @@ export function isPathOutsideCheckout(targetPath, checkoutDir) {
   }
 }
 
+const DSH_POWERSHELL_TOOL_NAMES = new Set([
+  'pwsh',
+  'pwsh.exe',
+  'powershell',
+  'powershell.exe',
+]);
+
 /**
  * Normalize DeepSeek Harness native tool names to Pi Modulator v2 canonical tool vocabulary.
- * `dsh` names its file-finder tool `glob`; mapping it to `find` enables universal lookup
- * and `block-root-traversal` rules without modifying core detectors.
+ * `dsh` names its file-finder tool `glob` (mapped to `find`) and its Windows shell tool
+ * `pwsh` / `powershell` (with or without `.exe`, case-insensitive; mapped to `bash`), so
+ * universal rules, detectors, and test-run capture apply identically across platforms.
  */
 export function normalizeDshToolName(toolName) {
   const raw = typeof toolName === 'string' ? toolName.trim() : '';
   if (!raw) return 'unknown';
   if (raw === 'glob') return 'find';
+  if (DSH_POWERSHELL_TOOL_NAMES.has(raw.toLowerCase())) return 'bash';
   return raw.slice(0, 128);
 }
 
@@ -264,7 +273,7 @@ export function captureDirectoryListing(cwd, targetPath, options = {}) {
     MAX_SCHEMA_DIR_ENTRIES,
   );
   const absCwd = resolve(cwd);
-  const realCwd = existsSync(absCwd) ? realpathSync(absCwd) : absCwd;
+  const realCwd = existsSync(absCwd) ? realpathSync.native(absCwd) : absCwd;
   const resolved = resolveInsideCheckout(realCwd, targetPath || '.');
   if (!resolved.ok) {
     return { listing: null, missing: `dir_listing_${resolved.reason}` };

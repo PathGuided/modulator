@@ -6,6 +6,7 @@ import { join } from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import vm from 'node:vm';
+import { crc32, inflateRawSync } from 'node:zlib';
 import { buildSummaryData, createProofBundle } from '../scripts/ab.mjs';
 import {
   metricsFromJsonl,
@@ -465,13 +466,56 @@ test('ab.mjs bundle: writes summary.json + report.html and creates clean portabl
     assert.equal(nodeBundle.engine, 'node-zip');
     assert.equal(existsSync(nodeZip), true);
 
-    // Verify BOTH zip archives pass integrity verification (`unzip -t`) and have exact expected allowlisted entries
-    for (const zipPath of [cliZip, nodeZip]) {
-      const testOut = execFileSync('unzip', ['-t', zipPath], { encoding: 'utf8' });
-      assert.ok(testOut.includes('No errors detected'), `unzip -t failed for ${zipPath}`);
+    function verifyAndListZip(zipPath) {
+      const buf = readFileSync(zipPath);
+      let eocdOffset = -1;
+      for (let i = buf.length - 22; i >= Math.max(0, buf.length - 65557); i -= 1) {
+        if (buf.readUInt32LE(i) === 0x06054b50) {
+          eocdOffset = i;
+          break;
+        }
+      }
+      assert.ok(eocdOffset >= 0, `Missing ZIP EOCD record in ${zipPath}`);
+      const totalEntries = buf.readUInt16LE(eocdOffset + 10);
+      const cdOffset = buf.readUInt32LE(eocdOffset + 16);
+      const names = [];
+      let cursor = cdOffset;
+      for (let i = 0; i < totalEntries; i += 1) {
+        assert.equal(buf.readUInt32LE(cursor), 0x02014b50, `Invalid central directory header in ${zipPath}`);
+        const method = buf.readUInt16LE(cursor + 10);
+        const expectedCrc = buf.readUInt32LE(cursor + 16);
+        const compressedSize = buf.readUInt32LE(cursor + 20);
+        const uncompressedSize = buf.readUInt32LE(cursor + 24);
+        const nameLen = buf.readUInt16LE(cursor + 28);
+        const extraLen = buf.readUInt16LE(cursor + 30);
+        const commentLen = buf.readUInt16LE(cursor + 32);
+        const localOffset = buf.readUInt32LE(cursor + 42);
+        const name = buf.subarray(cursor + 46, cursor + 46 + nameLen).toString('utf8');
+        names.push(name);
+        cursor += 46 + nameLen + extraLen + commentLen;
 
-      const listOut = execFileSync('unzip', ['-Z1', zipPath], { encoding: 'utf8' });
-      const entries = listOut.trim().split('\n').filter(Boolean);
+        assert.equal(buf.readUInt32LE(localOffset), 0x04034b50, `Invalid local header for ${name} in ${zipPath}`);
+        const localNameLen = buf.readUInt16LE(localOffset + 26);
+        const localExtraLen = buf.readUInt16LE(localOffset + 28);
+        const dataStart = localOffset + 30 + localNameLen + localExtraLen;
+        const raw = buf.subarray(dataStart, dataStart + compressedSize);
+        const data = method === 0 ? raw : method === 8 ? inflateRawSync(raw) : null;
+        assert.ok(data !== null, `Unsupported ZIP compression method ${method} for ${name}`);
+        assert.equal(data.length, uncompressedSize, `Uncompressed size mismatch for ${name} in ${zipPath}`);
+        assert.equal(crc32(data) >>> 0, expectedCrc, `CRC32 mismatch for ${name} in ${zipPath}`);
+      }
+      return names;
+    }
+
+    // Verify BOTH zip archives pass integrity verification and have exact expected allowlisted entries
+    for (const zipPath of [cliZip, nodeZip]) {
+      const entries = verifyAndListZip(zipPath);
+      if (process.platform !== 'win32') {
+        const testOut = execFileSync('unzip', ['-t', zipPath], { encoding: 'utf8' });
+        assert.ok(testOut.includes('No errors detected'), `unzip -t failed for ${zipPath}`);
+        const listOut = execFileSync('unzip', ['-Z1', zipPath], { encoding: 'utf8' });
+        assert.deepEqual(listOut.trim().split('\n').filter(Boolean), entries);
+      }
 
       assert.ok(entries.includes('summary.json'));
       assert.ok(entries.includes('report.html'));

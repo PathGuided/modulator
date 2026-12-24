@@ -1142,6 +1142,10 @@ describe('Stack TypeScript-on-Node Detectors (typescript-node-stack-eval.md cont
     const runtime = "Error [ERR_MODULE_NOT_FOUND]: Cannot find module '/app/utils' imported from /app/main.js";
     assert.deepEqual(diagnose(runtime), { matched: false, unknown: true });
     assert.deepEqual(diagnose(runtime, { esm_wrong_extension: true }), { matched: true });
+    const unc = "Error [ERR_MODULE_NOT_FOUND]: Cannot find module '\\\\server\\share\\app\\utils' imported from \\\\server\\share\\app\\main.js";
+    assert.deepEqual(diagnose(unc, { esm_wrong_extension: true }), { matched: true });
+    assert.deepEqual(diagnose(unc.replace('share', 'other'), { esm_wrong_extension: true }), { matched: false });
+    assert.deepEqual(diagnose(runtime.replace('/app/utils', '/app\\utils'), { esm_wrong_extension: true }), { matched: false });
   });
 });
 

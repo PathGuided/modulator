@@ -103,7 +103,7 @@ describe('JSON Schema files in schema/', () => {
 
   it('rejects unknown schema names in loadSchema()', () => {
     assert.throws(() => loadSchema('nonexistent'), /Unknown contract schema/);
-    assert.ok(SCHEMA_PATHS.event.endsWith('schema/event.schema.json'));
+    assert.ok(SCHEMA_PATHS.event.replaceAll('\\', '/').endsWith('schema/event.schema.json'));
   });
 });
 

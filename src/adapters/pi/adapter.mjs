@@ -27,6 +27,7 @@ import {
   resolveInsideCheckout,
   sha256Prefixed,
 } from './observations.mjs';
+import { normalizeWindowsStoredPathInMessage } from '../../transforms/store-and-reference.mjs';
 
 const FILE_PATH_TOOLS = new Set(['read', 'edit', 'write', 'find', 'ls', 'grep']);
 
@@ -172,6 +173,9 @@ function transformOutput({ action, transformDef, cwd, scratchDir, event, origina
     writeArtifact(sanitizeFileSegment(event.call_id, 'call') + '.txt', originalText);
   }
   let finalText = typeof transformed === 'string' ? transformed : transformed?.text;
+  if (store && storedPath) {
+    finalText = normalizeWindowsStoredPathInMessage(finalText, storedPath);
+  }
   if (store && !finalText?.includes(storedPath)) {
     finalText = defaultStoreReferenceText(originalText, storedPath, originalIsError);
   } else if (transformed?.compacted && finalText === originalText) {

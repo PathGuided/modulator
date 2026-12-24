@@ -1,6 +1,7 @@
 // Run only this package's extension in the isolated copy. The child gets
 // file inspection and a fixed Git query instead of an arbitrary shell.
-import { spawn, execFileSync } from 'node:child_process';
+import { execFileSync } from 'node:child_process';
+import { spawnPi, stopPi } from './pi-process.mjs';
 import { createInterface } from 'node:readline';
 import { fileURLToPath } from 'node:url';
 
@@ -100,21 +101,15 @@ export function runPiSubsessionReview(params) {
   });
 
   return new Promise(resolve => {
-    const group = process.platform !== 'win32';
-    const child = spawn('pi', args, {
-      cwd: workspacePath, env, detached: group, stdio: ['ignore', 'pipe', 'pipe'],
-    });
-    function abort() {
-      // The adapter removes the workspace on cancellation. Stop Pi and its
-      // probes immediately, even when a tool ignores graceful termination.
-      if (group && child.pid) {
-        try {
-          process.kill(-child.pid, 'SIGKILL');
-          return;
-        } catch { /* Child may already have exited. */ }
-      }
-      child.kill('SIGKILL');
+    let child;
+    try {
+      child = spawnPi('pi', args, {
+        cwd: workspacePath, env, detached: process.platform !== 'win32', stdio: ['ignore', 'pipe', 'pipe'],
+      });
+    } catch (error) {
+      return resolve({ verdict: 'failed', findings: [], error: 'Failed to launch Pi review: ' + error.message });
     }
+    const abort = () => stopPi(child);
     signal?.addEventListener('abort', abort, { once: true });
     let stderr = '';
     let verdict = null;

@@ -45,6 +45,7 @@ import { homedir, tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { deflateRawSync } from 'node:zlib';
+import { spawnPi, stopPi } from '../src/adapters/pi/pi-process.mjs';
 import { buildPiAdapterCapabilities } from '../src/adapters/pi/index.mjs';
 import { computePackDigest, validateRulePack } from '../src/contracts/index.mjs';
 import { timingRules } from '../src/core/timing.mjs';
@@ -1095,11 +1096,12 @@ function runPi({
   const group = process.platform !== 'win32';
   const started = performance.now();
   const fd = openSync(outFile, 'w');
-  const execBin = sandboxProfile ? sandboxExecBin : pi;
-  const execArgs = sandboxProfile ? ['-p', sandboxProfile, pi, ...args] : args;
+  const options = { cwd, env: childEnv, detached: group, stdio: ['ignore', fd, 'pipe'] };
   let child;
   try {
-    child = spawn(execBin, execArgs, { cwd, env: childEnv, detached: group, stdio: ['ignore', fd, 'pipe'] });
+    child = sandboxProfile
+      ? spawn(sandboxExecBin, ['-p', sandboxProfile, pi, ...args], options)
+      : spawnPi(pi, args, options);
   } finally {
     closeSync(fd);
   }
@@ -1110,19 +1112,7 @@ function runPi({
     child.stderr.on('data', d => {
       stderr = (stderr + d).slice(-4000);
     });
-    function terminate() {
-      // A hard deadline applies to the tool subprocesses as well as Pi.
-      if (group && child.pid) {
-        try {
-          process.kill(-child.pid, 'SIGKILL');
-          return;
-        } catch {
-          // The group may already have exited.
-        }
-      }
-      child.kill('SIGKILL');
-    }
-
+    const terminate = () => stopPi(child);
     const timer = timeoutMs > 0 ? setTimeout(() => {
       timedOut = true;
       terminate();
@@ -2047,20 +2037,29 @@ export function stageIsolatedSpec({ specRaw, tasksDir, workDir, outDir = null })
   }
   const stagedDir = mkdtempSync(join(tempRoot, 'modulator-ab-spec-'));
   const stagedPath = join(stagedDir, 'spec.md');
+  let fileId;
   try {
     writeFileSync(stagedPath, bytes, { flag: 'wx', mode: 0o444 });
+    if (process.platform === 'win32') fileId = lstatSync(stagedPath, { bigint: true }).ino.toString();
     chmodSync(stagedPath, 0o444);
     if (process.platform !== 'win32') chmodSync(stagedDir, 0o500);
-    return { sourcePath, sourceRealPath, sourceParentDirs, stagedDir, stagedPath, specSha256, bytes: bytes.length };
+    return { sourcePath, sourceRealPath, sourceParentDirs, stagedDir, stagedPath, fileId, specSha256, bytes: bytes.length };
   } catch (error) {
-    removeStagedSpec(stagedDir);
+    removeStagedSpec(stagedDir, fileId);
     throw error;
   }
 }
 
-function removeStagedSpec(dir) {
-  if (process.platform !== 'win32' && lstatSync(dir, { throwIfNoEntry: false })?.isDirectory()) {
-    chmodSync(dir, 0o700);
+function removeStagedSpec(dir, fileId) {
+  if (lstatSync(dir, { throwIfNoEntry: false })?.isDirectory()) {
+    if (process.platform !== 'win32') {
+      chmodSync(dir, 0o700);
+    } else {
+      // A task can replace the staged file. Only clear our own read-only bit.
+      const path = join(dir, 'spec.md');
+      const file = lstatSync(path, { bigint: true, throwIfNoEntry: false });
+      if (file?.isFile() && file.ino.toString() === fileId && file.nlink === 1n) chmodSync(path, 0o600);
+    }
   }
   rmSync(dir, { recursive: true, force: true });
 }
@@ -3500,7 +3499,7 @@ async function runEntry({ opts, entry, work, dir, tasksDir, scheduleLength, veri
         }
         console.log('Retained spec directory:', stagedSpec.stagedDir);
       } else {
-        removeStagedSpec(stagedSpec.stagedDir);
+        removeStagedSpec(stagedSpec.stagedDir, stagedSpec.fileId);
       }
     }
   }
