@@ -2409,7 +2409,7 @@ export function captureObservationsForEvent({
     eventType === 'start' ||
     (eventType === 'tool_result' &&
       ((['edit', 'write'].includes(tool) && !isError) ||
-        (tool === 'bash' && (isGitDiffCommand(command) || Boolean(cmdAnalysis) || isPendingEsmRerun)))) ||
+        (tool === 'bash' && (isGitDiffCommand(command) || Boolean(cmdAnalysis) || Boolean(powerShellMix) || isPendingEsmRerun)))) ||
     (eventType === 'finish' && finishStatus === 'attempt' && (role === 'build' || role === 'review'));
 
   if (needsGit && cwd) {

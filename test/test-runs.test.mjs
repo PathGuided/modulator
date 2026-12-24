@@ -334,12 +334,38 @@ test('green-checkpoint refuses to finish until a regressed test passes', async (
   assert.equal((await refusedBy()).includes('green-checkpoint'), false);
 });
 
-function controllerFor(cwd) {
+// node --test --test-name-pattern='PowerShell Mix regression' test/test-runs.test.mjs
+for (const elixir of [true, false]) {
+  test(`PowerShell Mix regression clears on a verified batch rerun (Elixir pack: ${elixir})`, async t => {
+    const cwd = repo(t, {});
+    const { engine, controller } = controllerFor(cwd, { stacks: elixir ? ['elixir'] : [], observeElixir: elixir });
+    await controller.onSessionStart({ role: 'build', mode: 'active' });
+    let id = 0;
+    const run = async (command, text = '') => {
+      const event = { toolName: 'powershell', toolCallId: `mix-${++id}`, input: { command } };
+      await controller.onToolCall(event);
+      if (command === 'edit') writeFileSync(join(cwd, 'app.ex'), 'defmodule App do end');
+      await controller.onToolResult({ ...event, exitCode: 0, isError: false, content: [{ type: 'text', text }] });
+    };
+    const open = () => engine.getOpenObligations(controller.getEmittedEvents()[0].session_id)
+      .some(({ rule_id }) => rule_id === 'green-checkpoint');
+    await run('edit');
+    await run('mix.bat test');
+    const command = elixir ? 'mix test' : 'mix.ps1 test';
+    await run(command, '2 tests, 1 failure');
+    await run(command, '2 tests, 1 failure');
+    assert.equal(open(), true);
+    await run('mix.bat test');
+    assert.equal(open(), false);
+  });
+}
+
+function controllerFor(cwd, { stacks, observeElixir } = {}) {
   const registry = createDefaultRegistry();
-  const packs = loadBundledPacks({ registry }).packs.map(({ pack }) => pack);
+  const packs = loadBundledPacks({ registry, stacks }).packs.map(({ pack }) => pack);
   const adapter = createPiAdapter({ cwd, registry, reviewRunner: async () => ({ verdict: 'pass', findings: [] }) });
   const engine = createEngine({ packs, registry, capabilities: adapter.getCapabilities(), mode: 'active' });
-  return { engine, controller: createPiHookController({ adapter, engine, role: 'build' }) };
+  return { engine, controller: createPiHookController({ adapter, engine, role: 'build', observeElixir }) };
 }
 
 // node --test --test-name-pattern='time limit by kind' test/test-runs.test.mjs
@@ -910,6 +936,7 @@ test('exit code 0 of plain mix in PowerShell hides a failure', () => {
     'mix test', 'MIX test', 'mix ecto.migrate', String.raw`C:\elixir\bin\mix test`, 'env.exe MIX_ENV=test mix test',
     'cd app; mix test', 'mix test mix.bat', 'mix.bat compile && mix test | Select-Object -Last 10',
     'echo y | mix test', 'mix test | tail', 'mix test; echo done', 'mix.ps1 test', 'mix test 2>&1',
+    'mix test; echo "done"', 'mix test; Write-Host done',
     'mix.bat test | Select-Object -Last 10', 'mix.bat test; echo done',
     'mix.ps1 test "test/app_test.exs";', 'env.exe MIX_ENV="mix.bat" mix test',
   ]) {

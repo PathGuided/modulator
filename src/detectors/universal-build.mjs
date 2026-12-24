@@ -549,7 +549,18 @@ export const UNIVERSAL_BUILD_DETECTORS = Object.freeze([
         origin?.seq == null || ev.seq > origin.seq);
       if (runs.length === 0) return unknownResult();
 
-      const latest = latestRunsForRevision(runs, currentRev, (run) =>
+      // Mix records the input digest used by the Elixir gate. Count that
+      // evidence only if both the Git diff and the Elixir inputs still match.
+      const inputs = event.observations?.facts?.elixir_input_digest;
+      const revisions = runs.map(entry => {
+        const { event: observed, run } = entry;
+        if (!inputs || run.revision_sha256 !== inputs || observed.observations?.git?.diff_sha256 !== currentRev) return entry;
+        const facts = observed.observations.facts;
+        if (facts?.elixir_input_digest !== inputs || !Object.hasOwn(facts, 'elixir_check_verified')) return entry;
+        if (run.passed && !(facts.elixir_check_verified && facts.elixir_check_digest === inputs)) return entry;
+        return { ...entry, run: { ...run, revision_sha256: currentRev } };
+      });
+      const latest = latestRunsForRevision(revisions, currentRev, (run) =>
         JSON.stringify([testCheckKey(run.command), run.target]));
       const status = latestRunStatus(latest);
       if (!status.matched) return status;

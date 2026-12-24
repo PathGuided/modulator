@@ -512,6 +512,21 @@ describe('Universal Build & Chat Detectors', () => {
     assert.deepEqual(run('tests_green', makeFinish({ observations: { git } }), { history: [green] }), { matched: true });
   });
 
+  // node --test --test-name-pattern="Mix recovery" test/detectors-transforms.test.mjs
+  it('requires the same Git diff and Elixir inputs for Mix recovery', () => {
+    const verified = makeToolResult({ seq: 1, observations: {
+      git: { diff_sha256: SHA_A },
+      facts: { elixir_input_digest: SHA_B, elixir_check_digest: SHA_B, elixir_check_verified: true },
+      test_runs: [{ command: 'mix.bat test', passed: true, revision_sha256: SHA_B }],
+    } });
+    const recovered = (diff, inputs) => run('tests_green', makeFinish({ seq: 2, observations: {
+      git: { diff_sha256: diff }, facts: { elixir_input_digest: inputs },
+    } }), { history: [verified], origin: { command: 'mix test' } }).matched;
+    assert.equal(recovered(SHA_A, SHA_B), true);
+    assert.equal(recovered(SHA_C, SHA_B), false);
+    assert.equal(recovered(SHA_A, SHA_C), false);
+  });
+
   // node --test --test-name-pattern="differently wrapped" test/detectors-transforms.test.mjs
   it('compares differently wrapped runs of one check and ignores unknown results', () => {
     const git = { diff_sha256: SHA_A };

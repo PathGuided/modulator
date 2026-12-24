@@ -342,7 +342,8 @@ export function powerShellMixInfo(command) {
       // attributing another test runner's output to Mix.
       const filter = commands[index - 1]?.operator === '|' &&
         (filtersKeepEnd([words]) || /^(?:select(?:-object|-string)?|tee-object|out-(?:string|host))$/i.test(executable));
-      const marker = /^echo\s+[\w.-]+$/i.test(text);
+      const marker = /^(?:echo|write-host|write-output)$/i.test(words[0]) &&
+        words.length === 2 && /^[\w .-]+$/.test(words[1]);
       if (!filter && !marker && executable !== 'cd') otherCommand = true;
       continue;
     }
@@ -592,7 +593,16 @@ export function filtersKeepEnd(filters) {
 export function testCheckKey(command) {
   const checks = parseShellCommand(command)?.segments
     .filter(({ tokens }) => !['set', 'echo', 'printf'].includes(tokens[0]))
-    .map(({ tokens }) => tokens);
+    .map(({ tokens }) => {
+      // A failed PowerShell script and its batch rerun share history.
+      // Keep this equivalence out of the parser that grants pass evidence.
+      const index = tokens.findIndex(token => !RE_ENV_ASSIGN.test(token));
+      const tool = tokens[index];
+      if (/(?:^|\/)mix\.ps1$/i.test(tool) && !isCurrentDirectoryTool(tool)) {
+        tokens[index] = tool.replace(/mix\.ps1$/i, 'mix');
+      }
+      return tokens;
+    });
   return checks?.length ? JSON.stringify(checks) : String(command).trim();
 }
 

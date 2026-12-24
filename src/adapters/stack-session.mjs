@@ -134,7 +134,7 @@ export function createStackSession({ observeTypeScript, observeElixir }) {
     beforeCall(cwd, tool, command, powerShell = false) {
       if (!cwd || tool !== 'bash' || !command) return null;
       const digests = {};
-      if (elixir && powerShell) {
+      if (powerShell) {
         const { checks, statusChecks } = powerShellMixInfo(command);
         const eligible = check => !isCurrentDirectoryTool(check[0], cwd) && !RE_ELIXIR_NON_CHECK_CMD.test(check.join(' '));
         const mixStatus = statusChecks?.length > 0 && statusChecks.every(eligible);
