@@ -12,8 +12,8 @@ const RE_REDIRECT_OPERATOR = /^(?:[12&]?>>?|<)$/;
 // Names that Windows installers give these tools. npm and pnpm write `.cmd` and `.ps1` launchers
 // for package commands, and Bun writes `.exe`. The list depends on the tool, so a project's own
 // `./go.bat` or `./migrate.cmd` stays an unknown script, as does any file directly in the current
-// folder. Every launcher here returns the tool's exit code. `mix.ps1` does not, so a failed run
-// could look like a pass.
+// folder. Every launcher here returns the tool's exit code. `mix.ps1` does not: see
+// `readPowerShellResult`.
 const RE_WINDOWS_TOOL = new RegExp('^(?:' + [
   String.raw`(npm|npx|pnpm|yarn|bun|bunx|corepack|tsc|vue-tsc|ts-node|tsx|esbuild|swc|vitest|jest|mocha|ava|cross-env(?:-shell)?|dotenvx?)(?:\.(?:cmd|ps1|exe))?`,
   String.raw`(node|go|cargo|python[\d.]*|pytest|env|sudo|g?timeout|cmd|pwsh|powershell|(?:ba|da|z|k)?sh)(?:\.exe)?`,
@@ -310,6 +310,96 @@ export function powerShellToPosix(command) {
     filters.every(words => supported(words?.[0]))) ? posix : null;
 }
 
+function isOutputMarker([name, ...args], raw) {
+  if (!/^(?:echo|write-host|write-output)$/i.test(name) || !args.length) return false;
+  // Write-Output can print comma-separated array items on separate lines,
+  // even when the tokenizer reads them as one word. Check anywhere in the text.
+  const message = args.join(' ').replace(/\x1b\[[0-9;]*m/g, '');
+  const unquoted = raw.replace(/'[^']*'|"[^"]*"/g, 'x');
+  return !/\s-/.test(unquoted) && !/[1-9]\d* failures?\b/.test(message);
+}
+
+const RE_MIX_LAUNCHER = /(?:^|\/)mix(\.ps1|\.bat)?$/i;
+
+function isMixTask([tool, task], cwd) {
+  return RE_MIX_LAUNCHER.test(tool) && (task === 'test' || task === 'compile') && !isCurrentDirectoryTool(tool, cwd);
+}
+
+// PowerShell resolves plain Mix to mix.ps1, which can exit successfully after
+// a failure. Inspect the executable before stripping launcher suffixes. Keep
+// arguments as tokens so quoted selectors never need to be parsed a second time.
+export function powerShellMixInfo(command, cwd) {
+  if (!command || !/mix/i.test(command)) return {};
+  const commands = splitShellCommand(command)?.commands;
+  if (!commands) return {};
+  const lastSeparator = commands.findLastIndex(({ operator }) => operator === ';');
+  let hidesFailure = false;
+  const checks = [];
+  const hiddenChecks = [];
+  let otherCommand = false;
+  // A nonzero status comes from a pipeline's last command in the final
+  // && chain. Earlier commands can still supply output.
+  const statusChecks = [];
+  let mixStatus = true;
+  for (const [index, { text, operator }] of commands.entries()) {
+    const words = tokenizeShellSegment(text);
+    if (!words?.length) return {};
+    const { invocation } = unwrapCommand(words, cwd);
+    const [executable, task] = invocation;
+    if (cwd && executable === 'cd' && task) cwd = resolve(cwd, task);
+    const launcher = RE_MIX_LAUNCHER.exec(executable);
+    const verifies = isMixTask(invocation, cwd);
+    const masked = operator === '|' || index <= lastSeparator;
+    // A literal marker after && runs only on success. A marker after ;
+    // still masks the earlier status through lastSeparator above.
+    const marker = isOutputMarker(words, text);
+    if (!masked && !marker) {
+      if (verifies) statusChecks.push(invocation);
+      else mixStatus = false;
+    }
+    if (!launcher) {
+      // A filter can fail independently. Require failed totals and avoid
+      // attributing another test runner's output to Mix.
+      const filter = commands[index - 1]?.operator === '|' &&
+        (filtersKeepEnd([words]) || /^(?:select(?:-object|-string)?|tee-object|out-(?:string|host))$/i.test(executable));
+      if (!filter && !marker && executable !== 'cd') otherCommand = true;
+      continue;
+    }
+    // A masked check can still supply totals. A separate task such as
+    // "mix format; npm test" does not affect the final test result.
+    const hidden = masked ? verifies : launcher[1]?.toLowerCase() !== '.bat';
+    if (hidden) hidesFailure = true;
+    if (verifies) {
+      checks.push(invocation);
+      // A zero status proves unmasked batch checks in the final && chain passed.
+      if (hidden) hiddenChecks.push(invocation);
+    } else if (commands.length > 1) otherCommand = true;
+  }
+  return {
+    hidesFailure,
+    checks: otherCommand ? [] : checks,
+    hiddenChecks: otherCommand ? [] : hiddenChecks,
+    statusChecks: mixStatus ? statusChecks : [],
+  };
+}
+
+// A log line that resembles another runner's failure is not an ExUnit total.
+// Umbrella projects can print more than one summary.
+export function hasExUnitFailures(output) {
+  return output.replace(/\x1b\[[0-9;]*m/g, '').split('\n').some(line =>
+    /^(?:\d+ (?:doctests?|tests?|propert(?:y|ies)), )+[1-9]\d* failures?\b/.test(line.trim()));
+}
+
+export function readPowerShellResult(command, exitCode, output, isError = false) {
+  if (!command || (exitCode != null && exitCode !== 0)) return { command, exitCode };
+  const { hidesFailure, checks } = powerShellMixInfo(command);
+  const missingStatus = exitCode == null && checks?.length;
+  if (!hidesFailure && !missingStatus) return { command, exitCode };
+  if (checks?.length && hasExUnitFailures(output)) return { command, exitCode: 1 };
+  // An extension can replace the output and drop the status of a host error.
+  return { command: isError ? command : null, exitCode };
+}
+
 // Common switches that leave the script and package selection unchanged.
 // npm accepts both --flag and --no-flag for booleans.
 const NPM_SWITCHES = new Set([
@@ -430,7 +520,8 @@ function normalizeInvocation(tokens, cwd) {
   return words;
 }
 
-// Remove wrappers that keep the exit code of the command they run, and name that command plainly.
+// Remove wrappers that keep the exit code. Retain the original invocation
+// for shells where the launcher extension determines the result.
 export function unwrapCommand(words, cwd) {
   const env = [];
   let rest = words;
@@ -452,7 +543,7 @@ export function unwrapCommand(words, cwd) {
         if (option === '--') break;
         if (/^(?:-k|-s|--kill-after|--signal)$/.test(option)) next += 1;
         else if (!/^(?:-v|--verbose|--foreground|--preserve-status|(?:--kill-after=|--signal=|-[ks]).+)$/.test(option)) {
-          return { tokens: [...env, ...rest], timeLimited };
+          return { tokens: [...env, ...rest], timeLimited, invocation: rest };
         }
       }
       if (!RE_DURATION.test(rest[next] ?? '')) break;
@@ -465,7 +556,7 @@ export function unwrapCommand(words, cwd) {
     if (!rest[next] || rest[next].startsWith('-')) break;
     rest = rest.slice(next);
   }
-  return { tokens: [...env, ...normalizeInvocation(rest, cwd)], timeLimited };
+  return { tokens: [...env, ...normalizeInvocation(rest, cwd)], timeLimited, invocation: rest };
 }
 
 function tokenizeShellSegment(seg) {
@@ -557,8 +648,26 @@ export function filtersKeepEnd(filters) {
  */
 export function testCheckKey(command) {
   const checks = parseShellCommand(command)?.segments
-    .filter(({ tokens }) => !['set', 'echo', 'printf'].includes(tokens[0]))
-    .map(({ tokens }) => tokens);
+    .map(({ tokens, filters, raw }) => {
+      // Input piped to Mix belongs to the Mix run. Ignore output-only filters.
+      for (const words of filters.toReversed()) {
+        if (!words?.length) continue;
+        const stage = unwrapCommand(words);
+        if (isMixTask(stage.invocation)) return stage.tokens;
+      }
+      return isOutputMarker(tokens, raw) ? null : tokens;
+    })
+    .filter(tokens => tokens && !['set', 'echo', 'printf'].includes(tokens[0]))
+    .map(tokens => {
+      // A failed PowerShell script and its batch rerun share history.
+      // Keep this equivalence out of the parser that grants pass evidence.
+      const index = tokens.findIndex(token => !RE_ENV_ASSIGN.test(token));
+      const tool = tokens[index];
+      if (/(?:^|\/)mix\.ps1$/i.test(tool) && !isCurrentDirectoryTool(tool)) {
+        tokens[index] = tool.replace(/mix\.ps1$/i, 'mix');
+      }
+      return tokens;
+    });
   return checks?.length ? JSON.stringify(checks) : String(command).trim();
 }
 

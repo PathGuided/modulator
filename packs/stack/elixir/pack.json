@@ -4,7 +4,7 @@
   "layer": "stack",
   "version": "1.0.0",
   "owner": "pathguided",
-  "digest": "sha256:15a3d72d3be01f1b41616bf052e2f863ce47440196aa20fbc893aadcc1f0adbb",
+  "digest": "sha256:b4c3387ad969f325ded1c243fd9bdbd74b6d62e75908711c0d990a36ff2cd09d",
   "description": "Conservative starter stack pack for Elixir projects using Mix and ExUnit.",
   "rules": [
     {
@@ -60,14 +60,14 @@
         "detector": "elixir_source_edited"
       },
       "do": {
-        "tell": "Elixir source or Mix configuration changed. Run `mix compile --warnings-as-errors` or the relevant `mix test` suite before finishing."
+        "tell": "Elixir source or Mix configuration changed. Run `mix compile --warnings-as-errors` or the relevant `mix test` suite before finishing. In PowerShell, run `mix.bat` instead of `mix`."
       },
       "expect": {
         "detector": "elixir_compile_or_test_passed_for_head",
         "within_turns": 10
       },
       "if_ignored": {
-        "refuse": "The current Elixir changes need a passing check. Run `mix compile --warnings-as-errors` or the relevant `mix test` suite and resolve failures before finishing."
+        "refuse": "The current Elixir changes need a passing check. Run `mix compile --warnings-as-errors` or the relevant `mix test` suite and resolve failures before finishing. In PowerShell, run `mix.bat` instead of `mix`, which hides failures there."
       },
       "limit": {
         "per_session": 1
