@@ -2674,7 +2674,8 @@ for (const [stack, ruleId, path, source, check, powerShellCheck] of [
     const triggers = () => engine.getRecords().filter(
       r => r.opportunity.rule_id === ruleId && r.opportunity.event_type === 'tool_result',
     );
-    return { cwd, controller, rt, bash, triggers };
+    const isOpen = () => engine.getOpenObligations(`bash-${stack}`).some((o) => o.rule_id === ruleId);
+    return { cwd, controller, rt, bash, triggers, isOpen };
   }
 
   test(`Pi bash gate for ${stack} requires a passing check on the changed inputs`, async (t) => {
@@ -2705,6 +2706,21 @@ for (const [stack, ruleId, path, source, check, powerShellCheck] of [
     assert.equal(triggers()[0].response.status, 'within_window');
     await bash('echo more >> notes.txt');
     assert.equal((await controller.onFinishAttempt()).accepted, true);
+  });
+
+  // Pi drops the exit code when another extension replaces the output of a command.
+  // node --test --test-name-pattern='without an exit code' test/pi-adapter.test.mjs
+  test(`Pi bash gate for ${stack} accepts a passing check without an exit code`, async (t) => {
+    const { bash, isOpen } = await startSession(t);
+    await bash(`cat > ${path} <<'END'\n${source}\nEND`);
+    const run = (command, result) => bash(command, () => ({ text: 'shortened', ...result }));
+    await run(check, { isError: true });
+    await run(check, { text: 'Command timed out after 5 seconds', isError: true });
+    await run(check, { cancelled: true });
+    await run(`${check} | tail -3`);
+    assert.equal(isOpen(), true);
+    await run(check);
+    assert.equal(isOpen(), false);
   });
 
   // node --test --test-name-pattern='Pi powershell gate' test/pi-adapter.test.mjs

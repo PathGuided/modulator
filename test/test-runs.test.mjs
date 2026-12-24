@@ -316,15 +316,21 @@ test('green-checkpoint refuses to finish until a regressed test passes', async (
   const adapter = createPiAdapter({ cwd, registry, reviewRunner: async () => ({ verdict: 'pass', findings: [] }) });
   const engine = createEngine({ packs, registry, capabilities: adapter.getCapabilities(), mode: 'active' });
   const controller = createPiHookController({ adapter, engine, role: 'build' });
-  const observe = (text, exitCode) => controller.onToolResult({
-    toolName: 'bash', input: { command: 'npm test' }, exitCode, isError: exitCode > 0, content: [{ type: 'text', text }],
+  const observe = (text, exitCode, command = 'npm test') => controller.onToolResult({
+    toolName: 'bash', input: { command }, exitCode, isError: exitCode > 0, content: [{ type: 'text', text }],
   });
   const refusedBy = async () => (await controller.onFinishAttempt({ finish_kind: 'completion_tool' })).ruleIds ?? [];
   await observe('✔ login (1.1ms)', 0);
   await observe('✖ login (1.3ms)', 1);
   await observe('✖ login (1.4ms)', 1);
   assert.ok((await refusedBy()).includes('green-checkpoint'));
-  await observe('✔ login (1.2ms)', 0);
+  // The exit code is missing when another extension replaced the output.
+  const open = () => engine.getOpenObligations(controller.getEmittedEvents()[0].session_id)
+    .some(({ rule_id }) => rule_id === 'green-checkpoint');
+  await observe('✔ login (1.2ms)', undefined, 'npm test | tail -3');
+  assert.equal(open(), true);
+  await observe('✔ login (1.2ms)');
+  assert.equal(open(), false);
   assert.equal((await refusedBy()).includes('green-checkpoint'), false);
 });
 
@@ -563,9 +569,4 @@ test('a Pi command satisfies its rule after another extension replaced the outpu
   assert.equal(open(), 1);
   await bash('make docs');
   assert.equal(open(), 0);
-
-  // The output is not the runner's own, so it is still not evidence about tests.
-  await bash('npm test | tail', PASSED);
-  await bash('npm test', PASSED);
-  assert.equal(controller.getEmittedEvents().at(-1).observations.test_runs, undefined);
 });

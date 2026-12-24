@@ -1066,9 +1066,13 @@ export function createPiHookController({
     const commandVal = readable ?? rawCommand;
     const rawText = extractTextFromContent(event.content);
     const isError = Boolean(event.isError);
-    const rawExit = event.exitCode ?? event.details?.exitCode ?? event.structuredContent?.exit_code;
-    const exitCode = Number.isSafeInteger(rawExit) ? rawExit : null;
     const cancelled = Boolean(event.cancelled);
+    // Pi drops `structuredContent`, and with it the exit code, when another extension replaces the
+    // output. A shell result that is not an error exited with 0: Pi reports every failed, stopped
+    // or timed-out command as an error.
+    const rawExit = event.exitCode ?? event.details?.exitCode ?? event.structuredContent?.exit_code ??
+      (toolName === 'bash' && !isError && !cancelled && !event.timedOut ? 0 : null);
+    const exitCode = Number.isSafeInteger(rawExit) ? rawExit : null;
     const timedOut = Boolean(event.timedOut) ||
       (toolName === 'bash' && isError && exitCode === null && RE_COMMAND_TIMED_OUT.test(rawText));
     const outputSummary = captureOutputSummary(rawText);
@@ -1114,9 +1118,7 @@ export function createPiHookController({
       call_index: tracked?.callIndex ?? 0,
       turn_call_count: tracked?.turnCallCount ?? Math.max(1, plannedTurnCallCount),
       is_error: isError,
-      // Pi drops `structuredContent`, and with it the exit code, when another extension replaces
-      // the output. Pi reports every failed, stopped or timed-out command as an error.
-      exit_code: exitCode ?? (toolName === 'bash' && !isError && !cancelled && !timedOut ? 0 : null),
+      exit_code: exitCode,
       output_excerpt: outputSummary.output_excerpt,
       output_bytes: outputSummary.output_bytes,
       output_lines: outputSummary.output_lines,
