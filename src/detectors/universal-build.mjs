@@ -616,7 +616,7 @@ export const UNIVERSAL_BUILD_DETECTORS = Object.freeze([
 
   Object.freeze({
     name: 'diff_not_reviewed',
-    description: 'Matches a build finish attempt whose current diff revision has not yet been reviewed.',
+    description: 'Matches a build finish attempt whose changes, committed or not, have not yet been reviewed.',
     events: ['finish'],
     supportsExpect: false,
     run: (event, state) => {
@@ -626,10 +626,17 @@ export const UNIVERSAL_BUILD_DETECTORS = Object.freeze([
 
       const git = event?.observations?.git;
       if (!git) return unknownResult();
-      if (git.dirty === false && (git.diff_lines === 0 || !git.diff_sha256)) {
-        return detectorResult(false);
+      // Commits without a usable starting point leave work that no review covered.
+      const nothingElse = git.unreviewable_commits === true ? unknownResult() : detectorResult(false);
+      // A restore can leave a diff against HEAD but no change against the build base.
+      if (git.review_base_sha && !git.review_sha256) return nothingElse;
+      // Hosts that do not track the build's commits report only uncommitted changes.
+      const revisionOf = (g) => g?.review_sha256 ?? g?.diff_sha256;
+      const revision = revisionOf(git);
+      if (git.dirty === false && !git.review_sha256 && (git.diff_lines === 0 || !revision)) {
+        return nothingElse;
       }
-      if (typeof git.diff_sha256 !== 'string' || !git.diff_sha256) {
+      if (typeof revision !== 'string' || !revision) {
         return unknownResult();
       }
 
@@ -639,8 +646,8 @@ export const UNIVERSAL_BUILD_DETECTORS = Object.freeze([
       ) {
         return detectorResult(false);
       }
-      if (state?.reviewedDiffSha256 === git.diff_sha256) {
-        return detectorResult(false);
+      if (state?.reviewedDiffSha256 === revision) {
+        return nothingElse;
       }
       const history = getHistoryEvents(state);
       const alreadyReviewed = history.some(
@@ -648,10 +655,10 @@ export const UNIVERSAL_BUILD_DETECTORS = Object.freeze([
           ev &&
           ev.type === 'finish' && ev.seq < event.seq &&
           !isCancelledOrTimedOut(ev) &&
-          ev.observations?.git?.diff_sha256 === git.diff_sha256 &&
+          revisionOf(ev.observations?.git) === revision &&
           (ev.review_result?.verdict === 'pass' || ev.review_result?.verdict === 'needs-fix'),
       );
-      return detectorResult(!alreadyReviewed);
+      return alreadyReviewed ? nothingElse : detectorResult(true);
     },
   }),
 
