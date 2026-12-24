@@ -1376,10 +1376,10 @@ function classifyDirectCommandTokens(tokens, segCwd, repoRoot, rawText, depth = 
             !(headBase === 'bun' && /^(?:-e|--eval|-p|--print|-)$/.test(flag))) timing.exempt = true;
         subIdx += 1;
       }
-      // Quoted glob characters name literal package directories. Keep the
-      // conservative fallback when inspecting commands without shell syntax.
+      // A glob after the directory cannot change it. Count from the end
+      // because the shell parser may have stripped a leading wrapper.
       if (dirArg !== null && (!dirArg || /[$~]/.test(dirArg) ||
-          (RE_DYNAMIC_TARGET.test(dirArg) && (!syntax || syntax.dynamicPath || syntax.expands)))) {
+          (RE_DYNAMIC_TARGET.test(dirArg) && (!syntax || syntax.expansionTail > rest.length - subIdx)))) {
         if (timing) timing.exempt = true;
         return { kind: 'escaped', raw: rawText };
       }
