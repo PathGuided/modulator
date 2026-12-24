@@ -8,6 +8,7 @@ import { createPiAdapter, createPiHookController } from '../src/adapters/pi/inde
 import * as dsh from '../src/adapters/dsh/observations.mjs';
 import * as opencode from '../src/adapters/opencode/observations.mjs';
 import * as pi from '../src/adapters/pi/observations.mjs';
+import { computePackDigest } from '../src/contracts/index.mjs';
 import { createEngine } from '../src/core/index.mjs';
 import { createDefaultRegistry } from '../src/detectors/index.mjs';
 import { loadBundledPacks } from '../src/packs/index.mjs';
@@ -532,4 +533,39 @@ test('exit code 0 counts only when it belongs to the expected command', () => {
     ['psql *', 'psql <<SQL || true\nSELECT 1;\nSQL'], ['psql *', 'psql <<SQL\nSELECT 1;\nSQL\necho done'],
     ['*npm test*', `npm test${'; echo x'.repeat(4000)}`],
   ]) assert.equal(exitCodeProves(pattern, command), false, command.slice(0, 80));
+});
+
+// node --test --test-name-pattern='replaced the output' test/test-runs.test.mjs
+test('a Pi command satisfies its rule after another extension replaced the output', async (t) => {
+  const pack = {
+    schema_version: 'pathguided-modulator-rule-pack/v2', pack_id: 'docs-check', layer: 'universal', version: '1.0.0', owner: 'test',
+    rules: [{
+      id: 'build-docs', pack: 'universal', when: { event: 'tool_result', tool: ['edit'] }, do: { tell: 'Build the docs.' },
+      expect: { command: 'make docs*' }, if_ignored: { refuse: 'Build the docs before finishing.' },
+    }],
+  };
+  pack.digest = computePackDigest(pack);
+  const cwd = repo(t, {});
+  const registry = createDefaultRegistry();
+  const adapter = createPiAdapter({ cwd, registry, allowReviewCalls: false });
+  const engine = createEngine({ packs: [pack], registry, capabilities: adapter.getCapabilities(), mode: 'active' });
+  const controller = createPiHookController({ adapter, engine, cwd, role: 'build' });
+  // Pi drops `structuredContent`, which holds the exit code, when an extension returns new `content`.
+  const bash = (command, text = 'shortened', isError = false) => controller.onToolResult({
+    toolName: 'bash', input: { command }, content: [{ type: 'text', text }], details: {}, isError,
+  });
+  const open = () => engine.getOpenObligations(controller.getEmittedEvents()[0].session_id).length;
+
+  await controller.onToolResult({ toolName: 'edit', input: { path: 'a.md' }, content: [], isError: false });
+  await bash('make docs', 'Command exited with code 2', true);
+  await bash('make docs', 'Command timed out after 5 seconds', true);
+  await bash('make docs || true');
+  assert.equal(open(), 1);
+  await bash('make docs');
+  assert.equal(open(), 0);
+
+  // The output is not the runner's own, so it is still not evidence about tests.
+  await bash('npm test | tail', PASSED);
+  await bash('npm test', PASSED);
+  assert.equal(controller.getEmittedEvents().at(-1).observations.test_runs, undefined);
 });

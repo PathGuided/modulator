@@ -1114,7 +1114,9 @@ export function createPiHookController({
       call_index: tracked?.callIndex ?? 0,
       turn_call_count: tracked?.turnCallCount ?? Math.max(1, plannedTurnCallCount),
       is_error: isError,
-      exit_code: exitCode,
+      // Pi drops `structuredContent`, and with it the exit code, when another extension replaces
+      // the output. Pi reports every failed, stopped or timed-out command as an error.
+      exit_code: exitCode ?? (toolName === 'bash' && !isError && !cancelled && !timedOut ? 0 : null),
       output_excerpt: outputSummary.output_excerpt,
       output_bytes: outputSummary.output_bytes,
       output_lines: outputSummary.output_lines,
