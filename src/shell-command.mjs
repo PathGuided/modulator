@@ -173,9 +173,18 @@ export function exitCodeProves(pattern, command) {
   // In a long script the exit code belongs to the last commands only.
   if (commands.length > 100) return false;
 
-  const pipefail = commands.findIndex(({ text }) => /^set\s+-\w*o\s+pipefail$/.test(text));
-  const failureEndsList = ({ operator }, index) => operator === null || operator === '&&' ||
-    (operator === '|' && pipefail >= 0 && pipefail < index);
+  // Only a standalone, unconditional setting can establish pipefail for later pipelines.
+  // A subsequent set may turn it off, and a background list runs in a separate shell.
+  let pipefail = false;
+  const failureEndsList = commands.map(({ text, operator }, index) => {
+    const before = commands[index - 1]?.operator;
+    if (/^set\s/.test(text)) {
+      pipefail = (before == null || before === ';' || before === '\n' || before === '&') &&
+        operator !== '|' && /^set\s+-[eu]*o\s+pipefail$/.test(text);
+    }
+    if (operator === '&') pipefail = false;
+    return operator === null || operator === '&&' || (operator === '|' && pipefail);
+  });
 
   // For each first command, the last command of the shortest matching part, or -1.
   const lasts = commands.map(({ start }, first) => commands.findIndex(({ end }, last) =>
@@ -183,10 +192,15 @@ export function exitCodeProves(pattern, command) {
   const named = commands.map((_, first) => first).filter((first) => lasts[first] >= 0 &&
     !lasts.some((last, other) => other > first && last >= 0 && last <= lasts[first]));
 
-  return named.length === 0 || named.some((first) =>
-    commands[first - 1]?.operator !== '||' && // Otherwise it may not have run.
-    commands.every((item, index) => index < first || failureEndsList(item, index) ||
-      (index < lasts[first] && pattern.includes(item.operator)))); // The pattern contains this operator.
+  return named.length === 0 || named.some((first) => {
+    // Both short-circuiting and negation apply to the whole pipeline.
+    let start = first;
+    while (commands[start - 1]?.operator === '|') start -= 1;
+    if (commands[start - 1]?.operator === '||') return false;
+    if (/^!\s/.test(commands[start].text) && !pattern.startsWith('!')) return false;
+    return commands.every((item, index) => index < first || failureEndsList[index] ||
+      (index < lasts[first] && pattern.includes(item.operator)));
+  });
 }
 
 // A quoted word is a string that PowerShell prints, not a command. The others are missing or do

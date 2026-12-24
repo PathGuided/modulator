@@ -193,7 +193,9 @@ function checkExpectCommand(pattern, event, obligation, session, superseded) {
     if (current && revision !== current) return false;
     if (isSuperseded(revision, obligation.origin, superseded)) return false;
   }
-  return run.passed && (run.exit_code == null || run.exit_code === 0) && !run.failed_cases?.length;
+  // A passing test can be the last command in a list whose earlier build failed.
+  return run.passed && (run.exit_code == null || run.exit_code === 0) &&
+    !run.failed_cases?.length && exitCodeProves(pattern, run.command);
 }
 
 /**

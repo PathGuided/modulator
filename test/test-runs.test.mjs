@@ -517,6 +517,8 @@ test('exit code 0 counts only when it belongs to the expected command', () => {
     ['npm test*', 'npm test && echo ok'], ['*npm test', 'cd app; npm test'], ['make docs*', 'make docs;'],
     ['*npm test*', 'npm ci || exit 1; npm test'], ['*make docs*', 'server & make docs'],
     ['*make docs*', 'set -o pipefail; make docs | tee log'],
+    ['*make docs', 'printf x | make docs'],
+    ['*make docs*', 'set -euo pipefail && make docs | tee log'],
     // The pattern itself contains the operator.
     ['make a && make b*', 'make a && make b -j4'], ['make docs | tee *', 'make docs | tee log'],
     ['npm test || true', 'npm test || true'], ['make a\nmake b', 'make a\nmake b'],
@@ -534,6 +536,11 @@ test('exit code 0 counts only when it belongs to the expected command', () => {
     ['*npm test*', 'true || npm test'], ['npm run lint*npm test*', 'npm run lint; npm test'],
     ['cd app && npm test*', 'cd app && npm test || true'], ['make a && make b*', 'make a && make b || true'],
     ['make docs | tee *', 'make docs | tee log; true'],
+    ['*make docs', 'true || printf x | make docs'], ['*make docs', '! make docs'],
+    ['*make docs', '! printf x | make docs'],
+    ['*make docs*', 'set -o pipefail; set +o pipefail; make docs | tee log'],
+    ['*make docs*', 'true || set -o pipefail; make docs | tee log'],
+    ['*make docs*', 'set -o pipefail | cat; make docs | tee log'],
     ['*npm test*', 'cd "$(git rev-parse --show-toplevel)" && npm test; true'],
     ['*npm test*', '(cd app && npm test) || true'], ['npm test*', 'npm test $(flags) || true'],
     ['psql *', 'psql <<SQL || true\nSELECT 1;\nSQL'], ['psql *', 'psql <<SQL\nSELECT 1;\nSQL\necho done'],
@@ -566,6 +573,9 @@ test('a Pi command satisfies its rule after another extension replaced the outpu
   await bash('make docs', 'Command exited with code 2', true);
   await bash('make docs', 'Command timed out after 5 seconds', true);
   await bash('make docs || true');
+  // A passing test observation for the whole command only verifies the final test.
+  await bash('make docs; npm test');
+  assert.equal(controller.getEmittedEvents().at(-1).observations.test_runs.at(-1).passed, true);
   assert.equal(open(), 1);
   await bash('make docs');
   assert.equal(open(), 0);
