@@ -336,6 +336,20 @@ const completeBuildParameters = Type.Object({
 			description: "Optional residual caveats or follow-up notes.",
 		}),
 	),
+	rejected_findings: Type.Optional(
+		Type.Array(
+			Type.Object({
+				finding: Type.Number({ description: "Number of the finding in the review message." }),
+				requirement: Type.String({
+					description: "The requirement it contradicts, in the exact words of the spec or the user.",
+				}),
+			}),
+			{
+				description:
+					"Only after a needs-fix review: findings you did not apply because they contradict a requirement. The user sees them.",
+			},
+		),
+	),
 });
 
 const reviewFindingSchema = Type.Object({
@@ -1180,6 +1194,8 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 							finish_kind: "completion_tool",
 							signal,
 							review_brief: reviewBrief,
+							rejected_findings: params.rejected_findings,
+							requirements: lastCtx ? buildReviewTask(activeSpec, lastCtx) : "",
 						},
 						lastCtx ?? {},
 					);
@@ -1202,18 +1218,26 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 								enteredRepairPhase: result.enteredRepairPhase ?? null,
 							},
 							isError: true,
+							...(result.stopped ? { terminate: true } : {}),
 						};
 					}
 
 					v2FinishAccepted = true;
+					const rejected = result.rejectedFindings ?? [];
 					return {
-						content: [{ type: "text", text: "Build completion accepted." }],
+						content: [{
+							type: "text",
+							text: rejected.length
+								? `Build completion accepted. Review findings not applied: ${rejected.map((r: any) => r.number).join(", ")}.`
+								: "Build completion accepted.",
+						}],
 						details: {
 							ok: true,
 							summary: params.summary,
 							tests_run: params.tests_run ?? [],
 							notes: params.notes,
 							reviewResult: result.reviewResult ?? null,
+							...(rejected.length ? { rejectedFindings: rejected } : {}),
 						},
 						terminate: true,
 					};

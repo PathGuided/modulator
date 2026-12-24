@@ -56,6 +56,10 @@ function git(cwd, ...args) {
   return execFileSync('git', args, { cwd, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 }).trim();
 }
 
+// The builder has no completion tool here, so it rejects findings in its reply.
+const rejectionsIn = report => [...report.matchAll(/^[\s*-]*Rejected (\d+)\W*?:(.+)$/gim)]
+  .map(([, finding, requirement]) => ({ finding: Number(finding), requirement: requirement.trim() }));
+
 const textOf = message => message.content.filter(block => block.type === 'text').map(block => block.text).join('\n').trim();
 
 /**
@@ -231,7 +235,10 @@ export async function runSession({
     }
     if (!git(cwd, 'status', '--porcelain')) return end('blocked', { reason: 'The model finished without changing anything.' });
 
-    const attempt = await controller.onFinishAttempt({ finish_kind: 'stop', signal, review_brief: report.slice(0, 4000) });
+    const attempt = await controller.onFinishAttempt({
+      finish_kind: 'stop', signal, review_brief: report.slice(0, 4000),
+      rejected_findings: rejectionsIn(report), requirements: task,
+    });
     if (attempt.reviewResult) lastReview = attempt.reviewResult;
     if (signal.aborted) return null;
     if (attempt.refused) {
@@ -239,10 +246,15 @@ export async function runSession({
       if (attempt.reviewBlocked || (attempt.reviewResult && !['pass', 'needs-fix'].includes(attempt.reviewResult.verdict))) {
         return end('blocked', { reason: `Self-review did not complete: ${attempt.reviewResult?.error ?? attempt.reason}` });
       }
+      if (attempt.stopped) return end('blocked', { reason: attempt.reason, findings: lastReview.findings });
       return refuse(attempt.ruleIds?.length ? `${attempt.reason}\n${CHECK_HINT}` : attempt.reason);
     }
     const gates = openGates();
     if (gates.length) return end('blocked', { reason: `Finish checks still open: ${gates.join(', ')}` });
+    // Rejecting every open finding settles the review only for the code it covered.
+    if (attempt.rejectedFindings?.length && !attempt.changedSinceReview) {
+      return end('finished', { reviewed: false, findings: lastReview.findings, rejected_findings: attempt.rejectedFindings });
+    }
     if (lastReview && lastReview.verdict !== 'pass') {
       return end('blocked', { reason: 'The last self-review asked for fixes and no later review passed.', findings: lastReview.findings });
     }

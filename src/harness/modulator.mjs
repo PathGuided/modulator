@@ -68,6 +68,7 @@ export async function startModulator({
   const controller = createPiHookController({
     adapter, engine, cwd, role, mode, reviewDepth, onDelivery,
     retainEvents: false,
+    rejectionHelp: 'write a line in your final reply with only this: Rejected <number>: "<exact words from the task>"',
     // Modulator refuses once per unresolved state, then accepts the finish and
     // retires what was open. Record it first: an unattended run must not
     // report an ignored gate as success.

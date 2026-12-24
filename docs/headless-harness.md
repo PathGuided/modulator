@@ -87,7 +87,9 @@ The model has one tool, `bash`. Each command runs in a new shell with a timeout 
 
 A reply without a tool call is an attempt to finish. Modulator's finish gates run first, then a self-review in a separate copy of the changes. If the review asks for fixes, the model repairs the work and it is reviewed again, up to three reviews in total.
 
-By default, an active build needs a passing self-review of its current changes. If the diff cannot be observed or the review limit prevents another pass after repairs, the build returns `blocked`. Use `--review-model` to choose a different reviewer.
+A review can be wrong. The model can reject a finding that contradicts the task by quoting the task's exact words in its reply. When it rejects every blocking finding and does not change the reviewed code, the build finishes with `reviewed: false` and lists the quotes in `rejected_findings`. The harness checks that the words are in the task, not that they justify the rejection, so read them.
+
+By default, an active build needs a passing self-review of its current changes, or a rejection of each blocking finding. If the diff cannot be observed or the review limit prevents another pass after repairs, the build returns `blocked`. Use `--review-model` to choose a different reviewer.
 
 ## Results
 
@@ -115,7 +117,7 @@ Each run also has an `events.jsonl` file in the format of `pi --mode json`, so `
 
 | Outcome | Exit code | Meaning |
 | --- | --- | --- |
-| `finished` | 0 | The build ended with no open finish gate. `reviewed` says whether a self-review passed. |
+| `finished` | 0 | The build ended with no open finish gate. `reviewed` says whether a self-review passed. If the model rejected findings, `rejected_findings` gives each one's position in `findings`, from 1, and the requirement it quoted. |
 | `pass` | 0 | The review found nothing blocking. |
 | `needs-fix` | 1 | The review found a blocking problem. |
 | `error` | 2 | The run could not start, or a model request failed. |

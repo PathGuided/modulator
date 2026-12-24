@@ -1970,6 +1970,91 @@ test('Refused or stale passing verdicts cannot settle a build', async (t) => {
   assert.equal(controller.getEmittedEvents().some(e => e.finish_status === 'accepted'), false);
 });
 
+// node --test --test-name-pattern='review finding' test/pi-adapter.test.mjs
+const REVIEW_REQUEST = '## REQ-1: Greeting\nThe greeting must be `bye`, **not** hello.';
+
+/** A build whose one review found two blocking problems and one advisory. */
+async function buildWithOpenFindings(t) {
+  const { repoDir: cwd, scratchDir, cleanup } = makeTempGitRepo();
+  t.after(cleanup);
+  const edit = text => writeFileSync(join(cwd, 'src/app.mjs'), text);
+  edit('export const greet = () => "bye";\n');
+  let reviews = 0;
+  const adapter = createPiAdapter({
+    cwd, scratchDir,
+    reviewRunner: async () => {
+      reviews += 1;
+      return { verdict: 'needs-fix', findings: [
+        { severity: 'blocking', summary: 'Say hello' },
+        { severity: 'advisory', summary: 'Add a comment' },
+        { severity: 'blocking', summary: 'Handle null' },
+      ] };
+    },
+  });
+  const engine = createStatefulMockEngine({
+    onEvaluate: e => e.finish_status === 'attempt' && e.role === 'build' && reviews === 0
+      ? [{ rule_id: 'audit', action_type: 'review', target: 'review' }] : [],
+  });
+  const controller = createPiHookController({ adapter, engine, role: 'build' });
+  const { ctx, uiNotices } = createScriptedPiRuntime({ cwd });
+  const finish = (...rejected) => controller.onFinishAttempt({
+    requirements: REVIEW_REQUEST,
+    rejected_findings: rejected.map(([finding, requirement]) => ({ finding, requirement })),
+  }, ctx);
+  const review = await finish();
+  assert.match(review.reason, /check each finding against the spec/);
+  return { controller, ctx, uiNotices, edit, finish, reviewCount: () => reviews };
+}
+
+test('An unanswered review finding is refused once, then stops the build without accepting it', async t => {
+  const { controller, ctx, uiNotices, finish, reviewCount } = await buildWithOpenFindings(t);
+  const refused = await finish([1, REVIEW_REQUEST]);
+  assert.equal(refused.accepted, false);
+  assert.match(refused.reason, /Handle null/);
+  assert.doesNotMatch(refused.reason, /Say hello|Add a comment/, 'only the unanswered blocking finding is open');
+  assert.deepEqual(uiNotices, []);
+
+  const stopped = await finish();
+  assert.equal(stopped.accepted, false);
+  assert.equal(stopped.stopped, true);
+  assert.equal(await controller.onAgentBeforeSettle({}, ctx), undefined, 'the agent is not asked to continue again');
+  assert.equal(uiNotices.length, 1);
+  assert.match(uiNotices[0].msg, /not accepted[^]*Handle null/);
+  assert.equal(controller.getEmittedEvents().some(e => e.finish_status === 'accepted'), false);
+  assert.equal(reviewCount(), 1);
+});
+
+test('A review finding is rejected only by quoting a requirement, and the user sees the quote', async t => {
+  const unproven = await buildWithOpenFindings(t);
+  const refused = await unproven.finish([1, ''], [3, 'REQ-1: The greeting must be loud']);
+  assert.match(refused.reason, /Say hello[^]*Handle null/);
+  assert.equal((await unproven.finish([1, 'REQ-1'], [3, 'REQ-1:'])).accepted, false);
+
+  const { controller, uiNotices, finish } = await buildWithOpenFindings(t);
+  const quote = 'REQ-1: "the greeting must be bye, not hello."';
+  const accepted = await finish([1, quote], [3, quote]);
+  assert.equal(accepted.accepted, true);
+  assert.deepEqual(accepted.rejectedFindings.map(r => r.number), [1, 3]);
+  assert.match(uiNotices[0].msg, /Say hello[^]*greeting must be bye/);
+  const stored = JSON.stringify(controller.getEmittedEvents());
+  assert.match(stored, /rejected review findings: 1, 3/);
+  assert.doesNotMatch(stored, /greeting must be/, 'spec text stays out of the event log');
+});
+
+test('A changed diff answers a review finding unless the builder said it was not applied', async t => {
+  const fixed = await buildWithOpenFindings(t);
+  fixed.edit('export const greet = name => name && "bye";\n');
+  assert.equal((await fixed.finish()).accepted, true);
+
+  const { edit, finish } = await buildWithOpenFindings(t);
+  edit('export const greet = name => name && "bye";\n');
+  const refused = await finish([1, 'invented requirement']);
+  assert.match(refused.reason, /Say hello/);
+  assert.doesNotMatch(refused.reason, /Handle null/);
+  assert.equal((await finish()).stopped, true, 'dropping the rejection does not hide the finding');
+  assert.equal((await finish([1, 'The greeting must be bye'])).accepted, true, 'a stopped build can still be settled');
+});
+
 // node --test --test-name-pattern='Mode changes' test/pi-adapter.test.mjs
 test('Mode changes reach the v2 engine without resetting the prefix or review depth', async (t) => {
   const { repoDir: cwd, cleanup } = makeTempGitRepo();

@@ -175,10 +175,30 @@ test('a rejected build is repaired and reviewed again before it finishes', async
 });
 
 test('a build that ignores the review is blocked', async t => {
-  const { complete } = scripted([fix('*'), text('Done.'), text(REJECT), text('I disagree.')]);
+  const { complete } = scripted([fix('*'), text('Done.'), text(REJECT), text('I disagree.'), text('Still no.')]);
   const result = await build(setup(t), complete);
   assert.equal(result.outcome, 'blocked');
   assert.equal(result.findings[0].summary, 'multiplies');
+});
+
+const REJECTION = text('Kept as asked.\n\n**Rejected 1:** "Make add() add."');
+
+test('a finding rejected with the words of the task finishes the build and is reported', async t => {
+  const { complete } = scripted([fix('+'), text('Done.'), text(REJECT), REJECTION]);
+  const result = await build(setup(t), complete);
+  assert.equal(result.outcome, 'finished', result.reason);
+  assert.equal(result.reviewed, false);
+  assert.equal(result.rejected_findings[0].number, 1);
+  assert.match(result.rejected_findings[0].requirement, /Make add\(\) add/);
+});
+
+test('rejecting a finding does not excuse a later change that no review covered', async t => {
+  const repo = setup(t);
+  configure(repo, { budgets: { retries: { max_review_passes_per_session: 1 } } });
+  const { complete } = scripted([
+    fix('*'), text('Done.'), text(REJECT), fix('+'), text('Rejected 1: "Something else entirely"'), REJECTION,
+  ]);
+  assert.match((await build(repo, complete)).reason, /no later review passed/);
 });
 
 test('a finish gate that is still open is blocked, not finished', async t => {
@@ -207,7 +227,7 @@ test('the replay importer reads harness events and does not accept a blocked run
   assert.equal(review.events[0].role, 'review');
 
   const blocked = setup(t);
-  await build(blocked, scripted([fix('*'), text('Done.'), text(REJECT), text('I disagree.')]).complete);
+  await build(blocked, scripted([fix('*'), text('Done.'), text(REJECT), text('I disagree.'), text('Still no.')]).complete);
   const imported = load(blocked);
   assert.notEqual(imported.events.at(-1).finish_status, 'accepted');
   assert.match(imported.warnings.join(), /ended as "blocked"/);

@@ -93,3 +93,5 @@ Before finishing:
    - `notes`: optional residual caveats or follow-ups (omit if none).
 4. If `modulator_complete_build` returns a refusal, read the refusal carefully, fix the exact gap (missing matrix, missing certification, missing test coverage, hygiene issue, or regression), re-run verification, and call `modulator_complete_build` again.
 5. Always finish by calling `modulator_complete_build`—do not stop with a prose-only reply.
+
+If an isolated review returns `needs-fix`, check each finding against the spec and the user's requests before you change code. Fix the correct ones. When a finding contradicts a requirement, leave the code as it is and pass `rejected_findings` with the finding's number and the requirement's exact words. The user sees each rejection.
