@@ -125,6 +125,15 @@ All adapters read `.modulator/config.json` independently of `.modulator/pack.jso
 
 Use `modulator explain --repo . --adapter <pi|dsh|opencode>` (or `/modulator explain` inside Pi) to inspect the effective rules after config and pack resolution.
 
+## Unresolved checks in Pi
+
+A build can end while a finish check is still open, because [refusals are limited](../packs/README.md#unresolved-checks-and-self-review). Pi's exit code stays the same, but scripts can read the open checks, including those with `"blocks_review": false`:
+
+- **`modulator_complete_build`:** `details.unresolvedChecks` lists each open check with its `ruleId`, `reason`, `message` and `blocksReview`. The list is empty when none is open. `details.ok` means only that the build ended.
+- **An ordinary stop:** the session gets a `modulator-unresolved-checks` custom entry with the same list in `data.checks`. `--mode json` prints it as an `entry_appended` event. The model does not see it. There is no entry when no check is open.
+
+The list covers one finish. Once a finish ends, its open checks are closed, and a later finish lists them only if they are triggered again. In `silent` mode nothing is enforced, so there is no list.
+
 ## Automatic stack packs
 
 When nobody has chosen stacks, Pi, DSH, OpenCode and `modulator explain` load the bundled pack for each stack they find in the project:
@@ -172,7 +181,7 @@ To target DSH or OpenCode even when those overrides are set, replace `<state_dir
 | Pi CLI flag | Environment variable | Default | Purpose |
 | --- | --- | --- | --- |
 | `--modulator-no-review` | `MODULATOR_NO_REVIEW=1` / `PI_MODULATOR_NO_REVIEW=1` | `0` | Skip automatic isolated review at `build` completion. No rule then checks that the diff was read, unless you [turn on `inspect-diff`](../packs/universal/README.md#turn-on-inspect-diff). |
-| `--modulator-spec <path>` | `MODULATOR_SPEC` / `PI_MODULATOR_SPEC` | *(none)* | Parse and attach a `spec.md` file at startup. The isolated review of a `build` receives its full text as attached; attach it again after editing it. |
+| `--modulator-spec <path>` | `MODULATOR_SPEC` / `PI_MODULATOR_SPEC` | *(none)* | Parse and attach a `spec.md` file at startup. The isolated review of a `build` receives its full text as attached; attach it again after editing it. The agent can `read` this file outside the checkout, but no file beside it, while it is attached and unchanged. |
 | `--modulator-engine <v2\|v1>` | `MODULATOR_ENGINE` / `PI_MODULATOR_ENGINE` | `v2` | Select the v2 pack engine or [archived v1 profile compatibility](v1-compatibility.md). |
 | *(env only)* | `MODULATOR_OFF=1` / `PI_MODULATOR_OFF=1` | `0` | Disable Pi extension hooks completely. |
 | *(env only)* | `MODULATOR_TRUST_STORE` / `PI_MODULATOR_TRUST_STORE` | `<stateDir>/trust-store.json` | Override the SHA-256 trust store file path. |
