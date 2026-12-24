@@ -1113,6 +1113,9 @@ function classifyDirectCommandTokens(tokens, segCwd, repoRoot, rawText, depth = 
     }
   }
 
+  // The directory stack is private to the shell. Subsequent package paths
+  // cannot be resolved from the checkout alone.
+  if (timing && (headBase === 'pushd' || headBase === 'popd')) return { kind: 'escaped', raw: rawText };
   if (head === 'cd') {
     if (timing && rest[1] && RE_DYNAMIC_TARGET.test(rest[1])) return { kind: 'escaped', raw: rawText };
     if (rest.length !== 2 || /^[-~$]/.test(rest[1])) return { kind: 'escaped', raw: rawText };
@@ -1188,7 +1191,7 @@ function classifyDirectCommandTokens(tokens, segCwd, repoRoot, rawText, depth = 
         effectiveSegCwd = nextDir.absPath;
       }
     }
-    const sub = rest[subIdx];
+    const sub = rest[subIdx] ?? (timing && headBase === 'yarn' ? 'install' : null);
     if (!sub) return { kind: 'other', raw: rawText };
 
     // `pnpm exec tsc ...` / `yarn exec tsc ...` / `yarn tsc ...`
@@ -1477,7 +1480,7 @@ function shellSyntax(command) {
 // Read ordinary shell lists for timing only. Preserve arguments verbatim,
 // including quoted operators, and skip redirects with literal output paths.
 function simplifyForTiming(command) {
-  return command.trim().replace(
+  const list = command.trim().replace(
     /'[^']*'|"(?:\\[\s\S]|[^"\\])*"|\\[\s\S]|(?<=^|\s)#[^\n]*|(?:^|[ \t])(?:[12]|&)?>>?[ \t]*(?:[\w./-]+|"[^"$\n]*"|'[^'\n]*')(?=\s|$)|(?:&&|\|\||\|&?|;)[ \t\r\n]*|(?:\r?\n[ \t]*)+/g,
     part => {
       if (part.startsWith('#') || /^[ \t12&>]*>/.test(part)) return '';
@@ -1486,6 +1489,8 @@ function simplifyForTiming(command) {
       return part;
     },
   );
+  // Basic shell flags affect execution, but cannot supply a deadline.
+  return list.replace(/^(?:set[ \t]+[-+][euxvCaf]+[ \t]*(?:;|&&)[ \t]*)+/, '');
 }
 
 /**
@@ -1519,7 +1524,7 @@ function missingTimeLimit(command, cwd) {
       // Command substitutions still execute inside double quotes. If the
       // parser cannot isolate them, keep potential hazards visible.
       const source = /\$\(|\x60/.test(command) ? command : shell;
-      if (RE_BACKGROUND_JOB.test(source) || /\bg?timeout\s/.test(source)) return null;
+      if (RE_BACKGROUND_JOB.test(source) || /(?<![\w-])g?timeout\s/.test(source)) return null;
       if (/\b(?:npm|npx|pnpm|yarn|bun(?!\s+(?:-|<))|(?:ba|da|z|k)?sh)\s/.test(source)) return null;
     }
   }

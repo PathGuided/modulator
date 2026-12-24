@@ -384,6 +384,10 @@ test('wrapped and redirected commands retain explicit limits and package exempti
   const cwd = repo(t, { deploy: 'prisma migrate deploy', build: 'node build.mjs' });
   for (const [command, check, other] of [
     ['timeout 3600 make && npm test', false, false],
+    ['set -e; npm test', false, true],
+    ['set -e; node --test --test-timeout 5000', false, true],
+    ['node --test --test-timeout 5000 > "$LOG"', false, true],
+    ['set -e; timeout 3600 node --test', false, false],
     ['timeout "3600" make', false, false],
     ['timeout -k 5 0 make > log', false, true],
     ['sudo timeout 3600 make', false, false],
@@ -413,6 +417,8 @@ test('wrapped and redirected commands retain explicit limits and package exempti
     ['env -u CI npm run build', false, true],
     ['cd .. && node server.mjs', false, true],
     ['cd .. && npm run build', false, false],
+    ['pushd app && npm run build', false, false],
+    ['popd && npm run build', false, false],
     ['timeout "$SECONDS_TO_WAIT" make', false, false],
     ['echo data | timeout "3600" make', false, false],
     ['npm run build\nnpm test', false, true],
@@ -490,7 +496,7 @@ test('respects package script limits and migrations before timing the whole comm
   });
   for (const [command, expected] of [
     ['npm test', false], ['npm run check', false], ['npm run lint', false],
-    ['npm start', false], ['npm ci', false], ['npm install', false],
+    ['npm start', false], ['npm ci', false], ['npm install', false], ['yarn', false],
     ['npm run test:report', false], ['npm run test:log', false],
     ['npm run test:db', false], ['npm run typecheck', true],
   ]) {
