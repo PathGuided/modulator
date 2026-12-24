@@ -518,6 +518,7 @@ test('exit code 0 counts only when it belongs to the expected command', () => {
     ['*npm test*', 'npm ci || exit 1; npm test'], ['*make docs*', 'server & make docs'],
     ['*make docs*', 'set -o pipefail; make docs | tee log'],
     ['*make docs', 'printf x | make docs'],
+    ['cd app && ! make docs', 'cd app && ! make docs'], ['*make docs', '! false && make docs'],
     ['*make docs*', 'set -euo pipefail && make docs | tee log'],
     // The pattern itself contains the operator.
     ['make a && make b*', 'make a && make b -j4'], ['make docs | tee *', 'make docs | tee log'],
@@ -546,6 +547,9 @@ test('exit code 0 counts only when it belongs to the expected command', () => {
     ['npm test* && echo "x;y"', 'npm test; true && echo "x;y"'],
     ['npm test*;', 'npm test || true;'], [' npm test*', ' npm test || true'],
     ['npm test* || echo *', 'npm test || true || echo failed'],
+    ['cd app && *make docs', 'cd app && ! make docs'],
+    ['*make docs', 'exit 0; make docs'], ['*make docs', 'exec true; make docs'],
+    ['*make docs', 'return 0; make docs'], ['cd app*make docs', 'cd app && exit 0 && make docs'],
     ['*npm test*', 'cd "$(git rev-parse --show-toplevel)" && npm test; true'],
     ['*npm test*', '(cd app && npm test) || true'], ['npm test*', 'npm test $(flags) || true'],
     ['psql *', 'psql <<SQL || true\nSELECT 1;\nSQL'], ['psql *', 'psql <<SQL\nSELECT 1;\nSQL\necho done'],

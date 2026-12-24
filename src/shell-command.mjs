@@ -196,14 +196,30 @@ export function exitCodeProves(pattern, command) {
   const named = commands.map((_, first) => first).filter((first) => lasts[first] >= 0 &&
     !lasts.some((last, other) => other > first && last >= 0 && last <= lasts[first]));
 
+  // A successful early exit or process replacement can skip every later
+  // command. A literal nonzero guard such as 'npm ci || exit 1' cannot.
+  const stop = commands.findIndex(({ text, operator }, index) => {
+    if (operator === '|' || commands[index - 1]?.operator === '|') return false;
+    const words = tokenizeShellSegment(text) ?? text.split(/\s+/);
+    const head = words.findIndex(word => !RE_ENV_ASSIGN.test(word) && !['!', 'builtin', 'command', 'time'].includes(word));
+    if (words[head] === 'exec') return true;
+    if (!['exit', 'return'].includes(words[head])) return false;
+    const code = words[head + 1];
+    return !(/^\d+$/.test(code) && Number(code) > 0 && Number(code) < 256);
+  });
+
   const expected = splitShellCommand(pattern)?.commands;
   return named.some((first) => {
     // Both short-circuiting and negation apply to the whole pipeline.
     let start = first;
     while (commands[start - 1]?.operator === '|') start -= 1;
     if (commands[start - 1]?.operator === '||') return false;
-    if (/^!\s/.test(commands[start].text) && !pattern.startsWith('!')) return false;
     const last = lasts[first];
+    if (stop >= 0 && stop < last) return false;
+    for (let i = start; i <= last; i += 1) {
+      if (commands[i - 1]?.operator === '|') continue;
+      if (/^!\s/.test(commands[i].text) && !/^!\s/.test(expected?.[i - first]?.text ?? '')) return false;
+    }
     if (!failureEndsList.slice(last).every(Boolean)) return false;
     if (failureEndsList.slice(first, last).every(Boolean)) return true;
 
