@@ -8,7 +8,11 @@ import { fileURLToPath } from 'node:url';
 const extension = fileURLToPath(new URL('../../../extensions/modulator.ts', import.meta.url));
 export const REVIEW_TOOLS = ['read', 'grep', 'find', 'ls', 'modulator_review_diff', 'modulator_complete_review'];
 
-export function reviewDiff(cwd) {
+// Bounds one result, so that a very large diff cannot fill the reviewer's context.
+const DIFF_PART_CHARS = 60_000;
+
+/** Return status and diff from character `offset`, and say how to get the rest. */
+export function reviewDiff(cwd, offset = 0) {
   const git = (...args) => execFileSync('git', args, {
     cwd, encoding: 'utf8', maxBuffer: 8 * 1024 * 1024, timeout: 10_000,
     stdio: ['ignore', 'pipe', 'pipe'],
@@ -16,7 +20,14 @@ export function reviewDiff(cwd) {
   const status = git('status', '--short', '-uall');
   const diff = git('diff', '--no-ext-diff', '--no-textconv', '--no-color', 'HEAD', '--');
   const text = status + '\n' + diff;
-  return text.length <= 60000 ? text : text.slice(0, 60000) + '\n[Diff truncated. Inspect files with read.]';
+  if (offset > 0 && offset >= text.length) return `[Nothing at offset ${offset}. The diff has ${text.length} characters.]`;
+  let end = offset + DIFF_PART_CHARS;
+  if (end >= text.length) return text.slice(offset);
+  // End at a line, unless one line fills the whole part. Never split a surrogate pair.
+  const lineEnd = text.lastIndexOf('\n', end - 1) + 1;
+  if (lineEnd > offset) end = lineEnd;
+  else if (/[\ud800-\udbff]/.test(text[end - 1])) end--;
+  return `${text.slice(offset, end)}\n[Characters ${offset}-${end} of ${text.length}. The rest of the diff is not shown. Call modulator_review_diff with offset=${end} to see it.]`;
 }
 
 function mapReviewFindingSeverity(finding) {

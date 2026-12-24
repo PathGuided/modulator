@@ -475,6 +475,7 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 		let v2MatrixIds: string[] = [];
 		let previousReviewPasses = 0;
 		const v2SessionNextSeq = new Map<string, number>();
+		const v2StoredOutputs = new Map<string, Set<string>>();
 
 		// v1 archived profile runtime state
 		let v1Role: V1Role = "ambient";
@@ -820,6 +821,7 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 				allowReviewCalls,
 				reviewRunner,
 				budgets,
+				storedOutputs: v2StoredOutputs,
 				...(options.clock ? { clock: options.clock } : {}),
 			});
 
@@ -1095,11 +1097,13 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 			pi.registerTool({
 				name: "modulator_review_diff",
 				label: "Review Diff",
-				description: "Show working tree status and tracked changes against HEAD in the isolated copy.",
+				description: "Show working tree status and tracked changes against HEAD in the isolated copy. A long diff comes in parts; each part gives the offset of the next one.",
 				defaultActive: false,
-				parameters: Type.Object({}),
-				async execute(_toolCallId, _params, _signal, _onUpdate, ctx) {
-					return { content: [{ type: "text", text: reviewDiff(ctx.cwd) }], details: {} };
+				parameters: Type.Object({
+					offset: Type.Optional(Type.Integer({ minimum: 0, description: "Character to continue from, as given by the previous part." })),
+				}),
+				async execute(_toolCallId, params, _signal, _onUpdate, ctx) {
+					return { content: [{ type: "text", text: reviewDiff(ctx.cwd, params.offset) }], details: {} };
 				},
 			});
 		}

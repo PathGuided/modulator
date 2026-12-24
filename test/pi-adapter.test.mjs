@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { execFileSync, execSync } from 'node:child_process';
 import { chmodSync, existsSync, linkSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { basename, dirname, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import test from 'node:test';
 import { replayTrace } from '../src/replay/index.mjs';
@@ -883,6 +883,46 @@ test('Changed tool input records before/after rewrite and re-runs safety/approva
 // ============================================================================
 // 5. Output Transform: Error Preservation & Strict External Scratch Isolation
 // ============================================================================
+
+// node --test --test-name-pattern='File tools reach' test/pi-adapter.test.mjs
+test('File tools reach only the session\'s own stored output, for reading, at its original location', async t => {
+  const env = makeTempGitRepo();
+  t.after(env.cleanup);
+  const adapter = createPiAdapter({ cwd: env.repoDir, scratchDir: env.scratchDir, registry: createDefaultRegistry() });
+  const store = async sessionId => {
+    const ctx = adapter.createDeliveryContext({ toolResult: { text: 'long output\n'.repeat(400), isError: false } });
+    await adapter.applyDecision(
+      { mode: 'active', actions: [{ record_id: 'r', rule_id: 'offload', action_type: 'change', target: 'output', transform: 'store_and_reference' }] },
+      { type: 'tool_result', session_id: sessionId, tool: 'grep', call_id: 'c' }, ctx,
+    );
+    return ctx.toolResult.storedArtifactPath;
+  };
+  const allowed = async (tool, path) =>
+    (await adapter.runApprovalCheck({ tool, input: { path }, event: { session_id: 'mine' } })).approved;
+
+  const stored = await store('mine');
+  const other = await store('other');
+  const secret = join(env.outer, 'secret.txt');
+  const sibling = join(dirname(stored), 'sibling.txt');
+  for (const path of [secret, sibling]) writeFileSync(path, 'secret');
+
+  assert.equal(await allowed('read', stored), true);
+  for (const path of [other, secret, sibling, dirname(stored), env.scratchDir]) {
+    assert.equal(await allowed('read', path), false, path);
+  }
+  for (const tool of ['edit', 'write', 'grep', 'find', 'ls']) assert.equal(await allowed(tool, stored), false, tool);
+
+  // A link that replaces the stored file, or a folder above it, leads somewhere else.
+  rmSync(stored);
+  symlinkSync(secret, stored);
+  assert.equal(await allowed('read', stored), false);
+  rmSync(dirname(stored), { recursive: true });
+  const elsewhere = join(env.outer, 'elsewhere');
+  mkdirSync(elsewhere);
+  writeFileSync(join(elsewhere, basename(stored)), 'secret');
+  symlinkSync(elsewhere, dirname(stored), 'junction');
+  assert.equal(await allowed('read', stored), false);
+});
 
 test('Changed tool output preserves isError, offloads strictly outside checkout, and fails closed if scratchDir is inside repo', async () => {
   const env = makeTempGitRepo();
