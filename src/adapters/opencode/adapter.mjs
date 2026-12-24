@@ -770,7 +770,7 @@ export function createOpenCodeHookController({
         seq: 0,
         turnCallIndex: 0,
         awaitingNextTurn: false,
-        lastDiffReadSha: null,
+        diffReads: new Map(),
         pendingUsage: {},
         usageByMessage: new Map(),
         openCalls: new Map(),
@@ -938,6 +938,7 @@ export function createOpenCodeHookController({
     rawText,
     isError,
     exitCode,
+    outputTruncated = false,
   }) {
     const pathVal = extractOpenCodePath(args, st.cwd) ?? tracked?.path;
     const commandVal = extractOpenCodeCommand(toolName, args) ?? tracked?.command;
@@ -956,16 +957,10 @@ export function createOpenCodeHookController({
       outputText: rawText,
       elapsedMs: elapsedMs(st),
       maxElapsedMs,
-      diffReadSha: st.lastDiffReadSha,
-      diffOutput: outputSummary.truncated ? null : rawText,
+      diffReads: st.diffReads,
+      diffOutput: rawText,
+      diffTruncated: outputTruncated,
     });
-
-    if (observations.git) {
-      st.lastDiffReadSha =
-        observations.git.diff_read_sha256 === observations.git.diff_sha256
-          ? (observations.git.diff_sha256 ?? null)
-          : null;
-    }
 
     const turnForResult = tracked?.turn ?? Math.max(1, st.turn);
     const effectiveTurnCount =
@@ -1162,6 +1157,7 @@ export function createOpenCodeHookController({
       rawText,
       isError,
       exitCode,
+      outputTruncated: output?.metadata?.truncated === true,
     });
 
     if (currentMode !== 'active' || notes.length === 0) return;

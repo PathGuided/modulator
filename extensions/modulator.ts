@@ -17,6 +17,7 @@ import {
 	type ExtensionAPI,
 	type ExtensionContext,
 	getAgentDir,
+	parseSkillBlock,
 } from "@earendil-works/pi-coding-agent";
 import { Type } from "typebox";
 import {
@@ -41,6 +42,7 @@ import { piStudyOptions } from "../src/adapters/pi/study.mjs";
 import { createEngine } from "../src/core/index.mjs";
 import { createDefaultRegistry } from "../src/detectors/index.mjs";
 import { createModulatorSession } from "../src/engine.mjs";
+import { checkProtocolArtifact } from "../src/junior-protocol.mjs";
 import {
 	createRecordStore,
 	createTrustStore,
@@ -56,6 +58,7 @@ import {
 	bundledProfilePath,
 	loadProfile,
 	matchesModel,
+	profileModels,
 } from "../src/profile-loader.mjs";
 import { parseSpecMarkdown } from "../src/spec-parser.mjs";
 
@@ -265,18 +268,48 @@ function formatModelLabel(model: { provider?: string; id?: string } | undefined 
 	return id || "unknown-model";
 }
 
+type AttachedSpec = ReturnType<typeof parseSpecMarkdown> & { markdown: string };
+
+// The brief becomes an event fact, so rule packs and opt-in event logs can hold
+// it. Keep the spec and the user's messages out of it; see buildReviewTask.
 function buildReviewBriefFromBuildParams(
 	params: { summary?: string; tests_run?: string[]; notes?: string },
-	spec: ReturnType<typeof parseSpecMarkdown> | null,
 ): string {
 	const parts: string[] = [];
-	if (spec?.title) parts.push(`Spec: ${spec.title} (${spec.requirementCount} requirements)`);
 	if (params.summary) parts.push(`Build summary: ${params.summary}`);
 	if (Array.isArray(params.tests_run) && params.tests_run.length > 0) {
-		parts.push(`Verification commands run: ${params.tests_run.join("; ")}`);
+		parts.push(`Verification commands the builder says passed: ${params.tests_run.join("; ")}`);
 	}
 	if (params.notes) parts.push(`Notes: ${params.notes}`);
-	return parts.join("\n").slice(0, 4000);
+	if (parts.length === 0) return "";
+	return ["The builder's own report, not verified:", ...parts].join("\n").slice(0, 4000);
+}
+
+function userMessageText(content: string | { type: string; text?: string }[]): string {
+	const text = typeof content === "string"
+		? content
+		: content.map((block) => block.type === "text" ? block.text : `[${block.type} not included]`).join("\n\n");
+	// Pi expands skill commands. The build skill's own steps are not the user's request.
+	const skill = parseSkillBlock(text);
+	return skill?.name.startsWith("modulator-")
+		? `/skill:${skill.name} ${skill.userMessage ?? ""}`.trim()
+		: text;
+}
+
+/** What the change was asked to do. Never shortened: a partial spec would read as the whole one. */
+function buildReviewTask(spec: AttachedSpec | null, ctx: ExtensionContext): string {
+	// The branch keeps messages from before a compaction or a resumed session.
+	const messages = ctx.sessionManager.getBranch().flatMap((entry) =>
+		entry.type === "message" && entry.message.role === "user"
+			? [userMessageText(entry.message.content)]
+			: []);
+	return [
+		spec && `The spec the user attached, in full:\n<spec>\n${spec.markdown}\n</spec>`,
+		messages.length > 0 && [
+			"The user's messages in this session, oldest first. Later messages can change earlier ones, and some can be about other work.",
+			...messages.map((text) => `<user_message>\n${text}\n</user_message>`),
+		].join("\n"),
+	].filter(Boolean).join("\n\n");
 }
 
 const artifactParameters = Type.Object({
@@ -286,7 +319,7 @@ const artifactParameters = Type.Object({
 	}),
 	payload: Type.String({
 		description:
-			"JSON string for 'matrix' ({ requirements: [{ id, clause, edge_or_fault_cases, planned_test_file, verification_command }] }) or 'certification' ({ verified_requirements: [{ req_id, status, last_run_passed, last_run_command }], self_review: { baseline_tests_intact, no_untested_clauses, boundary_and_fault_paths_checked } }), or JSON/text notes for 'plan'.",
+			"JSON string for 'matrix' ({ requirements: [{ id, clause, edge_or_fault_cases: [string], planned_test_file, verification_command }] }) or 'certification' ({ verified_requirements: [{ req_id, status: 'verified', last_run_passed: true, last_run_command }], self_review: { baseline_tests_intact, no_untested_clauses, boundary_and_fault_paths_checked } }), or JSON/text notes for 'plan'.",
 	}),
 });
 
@@ -412,7 +445,7 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 		// Shared state
 		let engineKind: EngineKind = "v2";
 		let lastCtx: ExtensionContext | null = null;
-		let activeSpec: ReturnType<typeof parseSpecMarkdown> | null = null;
+		let activeSpec: AttachedSpec | null = null;
 		let specError: string | null = null;
 
 		// v2 runtime state
@@ -432,6 +465,8 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 		let v2Discovery: any = null;
 		let v2ActivationError: string | null = null;
 		let v2FinishAccepted = false;
+		// Requirement IDs of the matrix recorded for the current build; a certification must cover them.
+		let v2MatrixIds: string[] = [];
 		let previousReviewPasses = 0;
 		const v2SessionNextSeq = new Map<string, number>();
 
@@ -443,6 +478,7 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 		let v1Loaded: LoadedProfileRecord | null = null;
 		let v1ProfileError: string | null = null;
 		let v1ModelMatched = false;
+		let v1WarnedMismatch: string | null = null;
 		let v1Session: ReturnType<typeof createModulatorSession> | null = null;
 		let v1Turn1Sent = false;
 		const v1CallEvents = new Map<string, object[]>();
@@ -620,7 +656,7 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 			const absPath = isAbsolute(cleaned) ? cleaned : resolve(ctx.cwd, cleaned);
 			try {
 				const markdown = await readFile(absPath, "utf8");
-				activeSpec = parseSpecMarkdown(markdown, absPath);
+				activeSpec = { ...parseSpecMarkdown(markdown, absPath), markdown };
 				specError = null;
 				return true;
 			} catch (error) {
@@ -686,7 +722,9 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 			}
 
 			const reviewRunner = options.reviewRunner ?? ((params: any) =>
-				runPiSubsessionReview({ ...params, stateDir, recordsDir }));
+				runPiSubsessionReview({
+					...params, stateDir, recordsDir, task: buildReviewTask(activeSpec, ctx),
+				}));
 			const probeCaps = buildPiAdapterCapabilities();
 
 			const resolution = resolvePacks(discovered.packs, {
@@ -931,6 +969,24 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 			}
 		};
 
+		// Sessions are rebuilt for role, spec and mode changes too, so remember the
+		// profile/model pair already reported and warn again only when it changes.
+		const warnV1ModelMismatch = (ctx: ExtensionContext) => {
+			if (v1ModelMatched) v1WarnedMismatch = null;
+			if (v1ModelMatched || !v1Loaded || v1Role === "off") return;
+			const modelLabel = formatModelLabel(ctx.model);
+			// Pi reports unknown/unknown until a model is configured.
+			if (modelLabel === "unknown-model" || modelLabel === "unknown/unknown") return;
+			const mismatch = `${v1Loaded.sha256} ${modelLabel}`;
+			if (mismatch === v1WarnedMismatch) return;
+			v1WarnedMismatch = mismatch;
+
+			const expected = new Intl.ListFormat("en", { type: "disjunction" }).format(profileModels(v1Loaded.profile));
+			const message = `modulator: v1 profile ${v1Loaded.profile.profile_id} does not match the current model ${modelLabel}, so none of its rules will run. It expects ${expected}.`;
+			if (ctx.hasUI) ctx.ui.notify(message, "warning");
+			else process.stderr.write(message + "\n");
+		};
+
 		const rebuildV1Session = (ctx: ExtensionContext) => {
 			const model = ctx.model;
 			v1ModelMatched = Boolean(
@@ -959,6 +1015,7 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 				applyV1ThinkingCeiling(ctx);
 			}
 			showStatus(ctx);
+			warnV1ModelMismatch(ctx);
 		};
 
 		// ---------------- Status Formatting ----------------
@@ -1042,7 +1099,7 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 			name: "modulator_artifact",
 			label: "Modulator Artifact",
 			description:
-				"Record a structured build or review artifact (Requirements-to-Test matrix, plan, or certification) outside the repository checkout.",
+				"Record a structured build or review artifact (Requirements-to-Test matrix, plan, or certification) outside the repository checkout. An invalid matrix or certification returns an error that says what to fix.",
 			promptSnippet:
 				"Record a structured Requirements-to-Test matrix, plan, or certification artifact",
 			promptGuidelines: [
@@ -1064,6 +1121,22 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 							isError: true,
 						};
 					}
+					let text = params.payload;
+					let rows = "";
+					let matrixIds = v2MatrixIds;
+					if (params.kind !== "plan") {
+						const check = checkProtocolArtifact(params.kind, params.payload, { matrixIds: v2MatrixIds });
+						if (!check.ok) {
+							return {
+								content: [{ type: "text", text: check.summary }],
+								details: { ok: false, kind: params.kind, issues: check.issues },
+								isError: true,
+							};
+						}
+						text = JSON.stringify(check.value, null, 2);
+						rows = ` (${check.requirementIds.length} requirements)`;
+						if (params.kind === "matrix") matrixIds = check.requirementIds;
+					}
 					const scratch = getScratchDir(lastCtx, "modulator-v2-scratch");
 					const artDir = join(scratch, "task-artifacts");
 					const outPath = join(artDir, `${params.kind}-${randomUUID()}.json`);
@@ -1071,12 +1144,13 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 						throw new Error("Task artifacts must be outside the repository checkout");
 					}
 					mkdirSync(artDir, { recursive: true, mode: 0o700 });
-					writeFileSync(outPath, `${params.payload}\n`, { flag: "wx", mode: 0o600 });
+					writeFileSync(outPath, `${text}\n`, { flag: "wx", mode: 0o600 });
+					v2MatrixIds = matrixIds;
 					return {
 						content: [
 							{
 								type: "text",
-								text: `Recorded ${params.kind} artifact at ${outPath}`,
+								text: `Recorded ${params.kind} artifact${rows} at ${outPath}`,
 							},
 						],
 						details: { ok: true, kind: params.kind, path: outPath },
@@ -1141,7 +1215,7 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 						};
 					}
 
-					const reviewBrief = buildReviewBriefFromBuildParams(params, activeSpec);
+					const reviewBrief = buildReviewBriefFromBuildParams(params);
 					const result = await v2Controller.onFinishAttempt(
 						{
 							finish_kind: "completion_tool",
@@ -1173,6 +1247,7 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 					}
 
 					v2FinishAccepted = true;
+					v2MatrixIds = [];
 					return {
 						content: [{ type: "text", text: "Build completion accepted." }],
 						details: {
@@ -1372,6 +1447,7 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 		pi.on("session_start", async (_event, ctx) => {
 			stopV2();
 			previousReviewPasses = 0;
+			v2MatrixIds = [];
 			lastCtx = ctx;
 			const offByEnv = isTruthyEnv(readEnvWithFallback("PI_MODULATOR_OFF", "MODULATOR_OFF"));
 			const shadowByEnv = isTruthyEnv(process.env.MODULATOR_SHADOW);
@@ -1472,6 +1548,7 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 			}
 
 			// Archived v1 profile compatibility path
+			v1WarnedMismatch = null;
 			v1ShadowMode = shadowByEnv || parseV2Mode(rawMode) === "silent";
 			v1Role = offByEnv || parseV2Mode(rawMode) === "off" ? "off" : parseV1Role(rawRole, "ambient");
 			const effectiveProfile = rawProfile || "deepseek-official-v2";
@@ -1521,6 +1598,7 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 				if (engineKind === "v2") {
 					v2Role = targetRole;
 					v2FinishAccepted = false;
+					v2MatrixIds = [];
 					await v2Controller?.onInput({ text }, ctx);
 					syncActiveTools();
 					showStatus(ctx);
@@ -1957,6 +2035,7 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 				if (verb === "spec") {
 					const rawSpecPath = rest.join(" ").trim();
 					if (!rawSpecPath) {
+						v2MatrixIds = [];
 						activeSpec = null;
 						specError = null;
 						if (engineKind === "v1") rebuildV1Session(ctx);
@@ -1966,6 +2045,7 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 					}
 					const ok = await loadSpecFile(ctx, rawSpecPath);
 					if (ok && activeSpec) {
+						v2MatrixIds = [];
 						if (engineKind === "v1") rebuildV1Session(ctx);
 						else showStatus(ctx);
 						const warnNote = activeSpec.warnings?.length
@@ -1986,7 +2066,9 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 					verb === "ambient"
 				) {
 					if ((verb === "build" || verb === "review") && rest.length > 0) {
-						await loadSpecFile(ctx, rest.join(" "));
+						if (await loadSpecFile(ctx, rest.join(" "))) v2MatrixIds = [];
+					} else if (verb === "build") {
+						v2MatrixIds = [];
 					}
 					if (engineKind === "v2") {
 						v2Role = verb === "ambient" ? "chat" : verb;

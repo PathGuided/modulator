@@ -49,6 +49,9 @@ export const inject = ['systemPrompt', 'tools'];
 
 export { DSH_COMPATIBLE_DISABLED_RULES };
 
+// dsh cuts shell output at this size before the hook runs, and reports it only in the text.
+const DSH_BASH_CAPTURE_BYTES = 64 * 1024;
+
 const RE_SESSION_ID = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/;
 const RE_PHASE = /^[a-z0-9][a-z0-9._:-]{0,63}$/;
 
@@ -454,7 +457,7 @@ export function attachDshModulator(ctx, options = {}) {
         turn: 0,
         seq: 0,
         turnCallIndex: 0,
-        lastDiffReadSha: null,
+        diffReads: new Map(),
         stackSession: createStackSession(stackOptions),
         pendingFinish: null,
         pendingFinishObservations: null,
@@ -782,16 +785,10 @@ export function attachDshModulator(ctx, options = {}) {
         outputText: rawText,
         elapsedMs: elapsedMs(st),
         maxElapsedMs,
-        diffReadSha: st.lastDiffReadSha,
+        diffReads: st.diffReads,
         diffOutput: rawText,
+        diffTruncated: outputSummary.output_bytes >= DSH_BASH_CAPTURE_BYTES,
       });
-
-      if (observations.git) {
-        st.lastDiffReadSha =
-          observations.git.diff_read_sha256 === observations.git.diff_sha256
-            ? observations.git.diff_sha256 ?? null
-            : null;
-      }
 
       const v2Event = recordEvent({
         schema_version: SCHEMA_VERSIONS.EVENT,
@@ -889,7 +886,7 @@ export function attachDshModulator(ctx, options = {}) {
         finishStatus: 'attempt',
         elapsedMs: elapsedMs(st),
         maxElapsedMs,
-        diffReadSha: st.lastDiffReadSha,
+        diffReads: st.diffReads,
       });
       st.pendingFinishObservations = observations;
 

@@ -20,7 +20,7 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { delimiter, join, resolve } from 'node:path';
+import { basename, delimiter, dirname, join, resolve } from 'node:path';
 import test from 'node:test';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { loadHostPi } from '../demo/run-demo.mjs';
@@ -94,6 +94,8 @@ async function runV2PiSession({
   workspace,
   provider = 'openrouter',
   modelId = 'deepseek/deepseek-v3.2',
+  otherModelIds = [],
+  model: selectedModel,
   prompts = [],
   responses = [],
   env = {},
@@ -133,7 +135,7 @@ async function runV2PiSession({
   try {
     const faux = piAi.fauxProvider({
       provider,
-      models: [{ id: modelId, reasoning: true }],
+      models: [modelId, ...otherModelIds].map((id) => ({ id, reasoning: true })),
     });
     const contexts = [];
     faux.setResponses(
@@ -149,7 +151,7 @@ async function runV2PiSession({
       allowModelNetwork: false,
     });
     modelRuntime.registerNativeProvider(faux.provider);
-    const model = modelRuntime.getModel(provider, modelId);
+    const model = selectedModel ?? modelRuntime.getModel(provider, modelId);
 
     const resourceLoader = new piAgent.DefaultResourceLoader({
       cwd: dir,
@@ -229,6 +231,7 @@ async function runV2PiSession({
 
     return {
       session,
+      modelRuntime,
       contexts,
       events,
       toolResults,
@@ -1109,6 +1112,54 @@ test('v2 activation errors disable completion and failed profile loads keep acti
   assert.ok(!off.activeTools.includes('modulator_complete_build'));
 });
 
+// node --test --test-name-pattern='v1 profile mismatch' test/v2-e2e.test.mjs
+test('v1 profile mismatch warns once per model change and never for a match, an unset model, off or v2', async t => {
+  const ws = makeTempGitRepo();
+  t.after(ws.cleanup);
+  const profile = JSON.parse(readFileSync(new URL('../profiles/deepseek-official-v2.profile.json', import.meta.url), 'utf8'));
+  profile.match.aliases = ['openrouter/deepseek/deepseek-flash:high'];
+  const profilePath = join(ws.stateDir, 'aliased.profile.json');
+  writeFileSync(profilePath, JSON.stringify(profile));
+  const start = (options = {}) => runV2PiSession({
+    workspace: ws,
+    provider: 'deepseek',
+    modelId: 'deepseek-chat',
+    otherModelIds: ['deepseek-flash', 'deepseek-coder'],
+    ...options,
+    env: { PI_MODULATOR_PROFILE: profilePath, ...options.env },
+  });
+  const mismatches = run => run.uiNotices.filter(n => /does not match/.test(n.message));
+
+  const run = await start();
+  const select = id => run.session.setModel(run.modelRuntime.getModel('deepseek', id));
+  const warned = () => mismatches(run).map(n => /current model ([^,\s]+)/.exec(n.message)[1]);
+  assert.deepEqual(warned(), ['deepseek/deepseek-chat']);
+  const [{ message, type }] = mismatches(run);
+  assert.equal(type, 'warning');
+  for (const expected of ['deepseek/deepseek-flash', 'openrouter/deepseek/deepseek-flash']) {
+    assert.ok(message.split(/[\s,]+/).some(word => word.replace(/\.$/, '') === expected), message);
+  }
+
+  // Role and mode changes rebuild the session for the same model.
+  for (const command of ['build', 'off', 'active', 'silent']) await run.session.prompt(`/modulator ${command}`);
+  assert.deepEqual(warned(), ['deepseek/deepseek-chat']);
+  await select('deepseek-coder');
+  assert.deepEqual(warned(), ['deepseek/deepseek-chat', 'deepseek/deepseek-coder']);
+  await select('deepseek-flash');
+  assert.equal(warned().length, 2);
+  await select('deepseek-coder');
+  assert.deepEqual(warned().slice(2), ['deepseek/deepseek-coder']);
+
+  // Pi's stand-in before any model is configured.
+  const unset = { ...run.modelRuntime.getModel('deepseek', 'deepseek-chat'), provider: 'unknown', id: 'unknown', api: 'unknown' };
+  for (const quiet of [
+    { modelId: 'deepseek-flash' },
+    { model: unset },
+    { env: { PI_MODULATOR_MODE: 'off' } },
+    { env: { PI_MODULATOR_ENGINE: 'v2' } },
+  ]) assert.deepEqual(mismatches(await start(quiet)), []);
+});
+
 // node --test --test-name-pattern='v2 audit' test/v2-e2e.test.mjs
 test('v2 audit honors mode and retains the approved digest and earlier records across pack reloads', async t => {
   const pack = makeSignedTeamPack({ rules: ['first-rule', 'second-rule'].map(id => ({
@@ -1211,6 +1262,70 @@ setTimeout(() => process.exit(1), 4000);
   }
 });
 
+// Stand-in reviewer: records the prompt Pi would read from stdin, then passes the change.
+function installPromptRecorder(ws) {
+  const log = join(ws.outer, 'review-prompt.txt');
+  writeFileSync(join(ws.outer, 'pi'), `#!/usr/bin/env node
+const fs = require('node:fs');
+fs.writeFileSync(${JSON.stringify(log)}, fs.readFileSync(0, 'utf8'));
+const text = JSON.stringify({ verdict: 'pass', findings: [] });
+console.log(JSON.stringify({ type: 'message_end', message: { role: 'assistant', stopReason: 'stop', content: [{ type: 'text', text }] } }));
+`, { mode: 0o755 });
+  return { PATH: ws.outer + delimiter + process.env.PATH, readPrompt: () => readFileSync(log, 'utf8') };
+}
+const addRoute = () => piAi.fauxAssistantMessage([piAi.fauxToolCall('edit', {
+  path: 'src/routes.mjs', edits: [{ oldText: "'/health',", newText: "'/health',\n  '/metrics'," }],
+})], { stopReason: 'toolUse' });
+
+// node --test --test-name-pattern='review receives' test/v2-e2e.test.mjs
+test('v2 review receives a whole spec larger than one argument without storing it in events or records', async t => {
+  const ws = makeTempGitRepo();
+  t.after(ws.cleanup);
+  const { PATH, readPrompt } = installPromptRecorder(ws);
+  // Linux caps one argument at 128 KiB. The spec is outside the repository.
+  const spec = '# Widget\n\n## REQ-1: Add the route\n\n' + 'Specified detail.\n'.repeat(12_000) + 'LAST-SPEC-LINE\n';
+  const specPath = join(ws.outer, 'spec.md');
+  writeFileSync(specPath, spec);
+  const run = await runV2PiSession({
+    workspace: ws,
+    env: { PI_MODULATOR_ROLE: 'build', PI_MODULATOR_SPEC: specPath, PI_MODULATOR_CAPTURE_EVENTS: '1', PATH },
+    prompts: ['Implement the spec, but name the route USER-CORRECTION'],
+    responses: [addRoute, () => piAi.fauxAssistantMessage([piAi.fauxToolCall('modulator_complete_build', {
+      summary: 'BUILDER-SUMMARY', tests_run: ['node --test'], notes: 'BUILDER-NOTES',
+    })], { stopReason: 'toolUse' })],
+  });
+  assert.equal(run.toolResults[1].details.reviewResult?.verdict, 'pass');
+  const prompt = readPrompt();
+  assert.ok(prompt.includes(spec));
+  assert.ok(prompt.includes('USER-CORRECTION'));
+  assert.match(prompt.slice(prompt.indexOf('</user_message>')),
+    /not verified:\n[^]*BUILDER-SUMMARY[^]*node --test[^]*BUILDER-NOTES/);
+  for (const dir of ['events', 'records']) {
+    const files = readdirSync(join(ws.stateDir, dir)).filter(name => name.endsWith('.jsonl'));
+    assert.ok(files.length > 0);
+    const stored = files.map(name => readFileSync(join(ws.stateDir, dir, name), 'utf8')).join('');
+    assert.doesNotMatch(stored, /Specified detail|USER-CORRECTION/);
+  }
+});
+
+test('v2 review receives every user request when no spec is attached and the build ends without its tool', async t => {
+  const ws = makeTempGitRepo();
+  t.after(ws.cleanup);
+  const { PATH, readPrompt } = installPromptRecorder(ws);
+  await runV2PiSession({
+    workspace: ws,
+    env: { PATH },
+    prompts: ['The route must be called /metrics', '/skill:modulator-build Add that route'],
+    responses: [
+      () => piAi.fauxAssistantMessage('Understood.'), addRoute,
+      () => piAi.fauxAssistantMessage('Done.'),
+    ],
+  });
+  const prompt = readPrompt();
+  assert.match(prompt, /The route must be called \/metrics[^]*Add that route/);
+  assert.doesNotMatch(prompt, /Batched Parallel Discovery/, 'the build skill is not the user request');
+});
+
 // node --test --test-name-pattern='v2 artifacts' test/v2-e2e.test.mjs
 test('v2 artifacts use separate private files outside the checkout', async t => {
   const ws = makeTempGitRepo();
@@ -1228,6 +1343,53 @@ test('v2 artifacts use separate private files outside the checkout', async t => 
   assert.deepEqual(paths.map(path => readFileSync(path, 'utf8').trim()), ['one', 'two']);
   if (process.platform !== 'win32') assert.ok(paths.every(path => (statSync(path).mode & 0o077) === 0));
   assert.equal(run.gitStatus, '');
+});
+
+// node --test --test-name-pattern='v2 rejects an invalid matrix' test/v2-e2e.test.mjs
+test('v2 rejects an invalid matrix or certification without saving it', async t => {
+  const ws = makeTempGitRepo();
+  t.after(ws.cleanup);
+  const matrix = JSON.stringify({
+    requirements: ['REQ-1', 'REQ-2'].map(id => ({
+      id, clause: 'Reject an empty name', edge_or_fault_cases: ['empty string'], planned_test_file: 'test/name.test.mjs',
+    })),
+  });
+  const certification = (...ids) => JSON.stringify({
+    verified_requirements: ids.map(req_id => ({
+      req_id, status: 'verified', last_run_passed: true, last_run_command: 'npm test',
+    })),
+    self_review: { baseline_tests_intact: true, no_untested_clauses: true, boundary_and_fault_paths_checked: true },
+  });
+  const submit = (kind, payload) => () => piAi.fauxAssistantMessage(
+    [piAi.fauxToolCall('modulator_artifact', { kind, payload })], { stopReason: 'toolUse' });
+  const run = await runV2PiSession({
+    workspace: ws, env: { PI_MODULATOR_ROLE: 'build', PI_MODULATOR_NO_REVIEW: '1' },
+    prompts: ['First build', 'Second build', '/modulator build README.md', 'Replacement build'],
+    responses: [
+      submit('matrix', 'not json'),
+      submit('matrix', '```json\n' + matrix + '\n```'),
+      submit('certification', certification('REQ-1')),
+      submit('certification', certification('REQ-1', 'REQ-2')),
+      () => piAi.fauxAssistantMessage([piAi.fauxToolCall('modulator_complete_build', { summary: 'Done', tests_run: [] })],
+        { stopReason: 'toolUse' }),
+      // A finished build's matrix must not constrain the next one.
+      submit('certification', certification('REQ-9')),
+      submit('matrix', matrix),
+      () => piAi.fauxAssistantMessage('Paused.'),
+      // An explicit new build replaces a matrix even without a completion call.
+      submit('certification', certification('REQ-10')),
+      () => piAi.fauxAssistantMessage('Done.'),
+    ],
+  });
+  const [notJson, fenced, partial, full, , nextBuild, abandoned, replacement] = run.toolResults;
+  assert.deepEqual(run.toolResults.map(r => r.isError), [true, false, true, false, false, false, false, false]);
+  assert.match(notJson.firstText, /must be a JSON object.*Expected payload: \{"requirements"/);
+  assert.match(partial.firstText, /REQ-2 from matrix is missing/);
+  assert.deepEqual(JSON.parse(readFileSync(fenced.details.path, 'utf8')), JSON.parse(matrix));
+  assert.deepEqual(
+    readdirSync(dirname(fenced.details.path)).sort(),
+    [fenced, full, nextBuild, abandoned, replacement].map(r => basename(r.details.path)).sort(),
+  );
 });
 
 test('v2 E2E: live v2 events.jsonl persisted outside checkout and round-tripped through runSilentTrial with zero unknown', async (t) => {
