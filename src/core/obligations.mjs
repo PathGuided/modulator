@@ -179,7 +179,10 @@ function checkExpectCommand(pattern, event, obligation, session, superseded) {
   // Inspect the original runs before filtering. Discarding a stale result must
   // never turn it into an apparent success via the command-only fallback.
   const runs = event.observations?.test_runs?.filter((item) => commandMatch(pattern, item.command));
-  if (!runs?.length) return event.type === 'tool_result' && commandMatch(pattern, event.command);
+  if (!runs?.length) {
+    return event.type === 'tool_result' && !event.observations?.facts?.command_unreadable &&
+      commandMatch(pattern, event.command);
+  }
   const run = runs.findLast((item) => item.passed !== null);
   if (!run) return false; // The check ran, but its result is unknown.
 

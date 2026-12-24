@@ -1971,6 +1971,7 @@ export function captureObservationsForEvent({
   tool = null,
   path = null,
   command = null,
+  commandUnreadable = false,
   isError = false,
   exitCode = null,
   outputExcerpt = '',
@@ -2003,6 +2004,7 @@ export function captureObservationsForEvent({
 
   const missing = Array.isArray(extraMissing) ? [...extraMissing] : [];
   const facts = extraFacts && typeof extraFacts === 'object' ? { ...extraFacts } : {};
+  if (commandUnreadable) facts.command_unreadable = true;
   const fileExcerpts = [];
   const dirListings = [];
   const testRuns = Array.isArray(previousTestRuns) ? [...previousTestRuns] : [];

@@ -11,6 +11,8 @@ import * as pi from '../src/adapters/pi/observations.mjs';
 import { createEngine } from '../src/core/index.mjs';
 import { createDefaultRegistry } from '../src/detectors/index.mjs';
 import { loadBundledPacks } from '../src/packs/index.mjs';
+import { loadHostPi } from '../src/adapters/pi/host-pi.mjs';
+import { powerShellToPosix } from '../src/shell-command.mjs';
 
 const { analyzeVerificationCommand, extractTestRunObservation } = pi;
 const PASSED = '✔ a (1ms)\nℹ pass 1\nℹ fail 0\nℹ cancelled 0';
@@ -401,4 +403,102 @@ test('a test run stopped at its time limit is neither a pass nor a regression', 
   assert.equal(engine.getRecords().some((record) => record.opportunity.rule_id === 'green-checkpoint'), false);
   // A failing test that only prints the sentence still counts as a failure.
   assert.equal((await run(true, 'Command timed out after 5 seconds\n1 failed\n\nCommand exited with code 1')).timed_out, undefined);
+});
+
+// Runs Pi's own `powershell` tool with the shell process replaced, so results have Pi's real shape.
+async function powerShellFor(t) {
+  const cwd = repo(t, { test: 'node --test' });
+  const { piAgent } = await loadHostPi();
+  const { engine, controller } = controllerFor(cwd);
+  let call = 0;
+  const run = async (command, { output = PASSED, exitCode = 0, timeout, stop = false } = {}) => {
+    const event = { toolName: 'powershell', toolCallId: `ps-${++call}`, input: { command, ...(timeout && { timeout }) } };
+    await controller.onToolCall(event);
+    const tool = piAgent.createPowerShellToolDefinition(cwd, {
+      operations: {
+        async exec(_command, _cwd, options) {
+          options.onData(Buffer.from(output));
+          if (stop) throw new Error(`timeout:${options.timeout}`);
+          return { exitCode };
+        },
+      },
+    });
+    const result = await tool.execute(event.toolCallId, event.input).catch((error) => ({
+      content: [{ type: 'text', text: error.message }], isError: true,
+    }));
+    const changed = await controller.onToolResult({ ...event, isError: false, ...result });
+    return {
+      timeout: event.input.timeout,
+      text: (changed ?? result).content.map((block) => block.text).join('\n'),
+      event: controller.getEmittedEvents().findLast(({ type }) => type === 'tool_result'),
+    };
+  };
+  return { engine, controller, run };
+}
+
+// node --test --test-name-pattern='PowerShell command counts' test/test-runs.test.mjs
+test('a PowerShell command counts as a passing check only when its result is certain', () => {
+  const passed = (command, exitCode = 0) => {
+    const readable = powerShellToPosix(command);
+    return readable && extractTestRunObservation({ command: readable, exitCode, isError: exitCode > 0 })?.passed;
+  };
+  for (const command of [
+    'npm test', 'npm test 2>&1', 'cd src; npm test', 'cd src && npm test', 'Start-Sleep 1; npm test',
+    String.raw`.\node_modules\.bin\jest`, String.raw`npx vitest run src\a.test.ts`,
+  ]) {
+    assert.equal(passed(command), true, command);
+    assert.equal(passed(command, 1), false, command);
+  }
+  for (const command of [
+    // The exit code belongs to another command.
+    'npm test | Select-Object -Last 3', 'npm test | Out-Null', 'npm test; Write-Host done',
+    String.raw`npm test -- C:\; echo done`, String.raw`npm test -- "src\"; echo "done"`, 'npm test -- "a”; echo "b"',
+    'Exit 0; npm test', 'RETURN; npm test', 'Break; npm test', 'Continue; npm test',
+    'cd -Path ..; npm test', 'cd -LiteralPath ..; npx tsc --noEmit', 'cd ..; npm test',
+    'cd src*; npm test', 'cd -; npm test', 'cd C:/other; npm test', 'cd src/../../other; npm test',
+    'D:; npm test', 'HKLM:; npm test', 'cd../src; npm test', String.raw`Microsoft.PowerShell.Management\Set-Location ..; npm test`,
+    String.raw`Get-Item . | Microsoft.PowerShell.Management\Set-Location; npm test`,
+    'Get-Item . | Set-Location; npm test', 'Get-Item . | cd; npm test',
+    // PowerShell has no `pipefail`, and `set` is Set-Variable.
+    'set -o pipefail; npm test | grep ok',
+    'npm test; exit $LASTEXITCODE', 'npm test; if ($?) { echo ok }', 'npm test -and $true', 'npm test `; echo ok',
+    // A quoted command is only a string, and Start-Process does not wait.
+    '"jest"', String.raw`'.\node_modules\.bin\jest'`, 'Start-Process npm test', 'npm test &',
+    // The check runs in another directory.
+    String.raw`Set-Location ..\other && npm test`, String.raw`CD ..\other && npm test`, 'cd.. && npm test',
+    "$env:CI='1'; npm test", 'CI=1 npm test', 'timeout 60 npm test', 'npm test --% | x',
+  ]) {
+    assert.notEqual(passed(command), true, command);
+  }
+});
+
+// node --test --test-name-pattern='shell rules apply' test/test-runs.test.mjs
+test('shell rules apply to commands run through the powershell tool', async (t) => {
+  const { engine, controller, run } = await powerShellFor(t);
+  const timeoutFor = async (command, timeout) => (await run(command, { timeout })).timeout;
+  assert.equal(await timeoutFor('npm test'), 600);
+  assert.equal(await timeoutFor('npm test', 1200), 1200);
+  for (const command of [
+    String.raw`npx prisma migrate deploy; npm test`, 'npm test; Start-Process node server.js',
+    'Start-Job { npm start }; npm test', 'npm test &',
+  ]) assert.equal(await timeoutFor(command), undefined, command);
+
+  const long = await run('npm run build', {
+    output: Array.from({ length: 200 }, (_, i) => (i === 100 ? 'Foo.cs(12,5): error CS1002: ; expected' : `step ${i}`)).join('\n'),
+    exitCode: 1,
+  });
+  assert.ok(long.text.split('\n').length < 150, 'long output is shortened');
+  assert.match(long.text, /error CS1002/);
+
+  const stopped = await run('npm test', { output: '✔ a', stop: true });
+  assert.equal(stopped.event.timed_out, true);
+
+  const command = String.raw`npx jest src\login.test.js`;
+  await run(command, { output: '✔ login (1ms)' });
+  for (let i = 0; i < 2; i += 1) await run(command, { output: '✖ login (1ms)', exitCode: 1 });
+  const refusedBy = async () => (await controller.onFinishAttempt({ finish_kind: 'completion_tool' })).ruleIds ?? [];
+  assert.ok((await refusedBy()).includes('green-checkpoint'));
+  await run(command, { output: '✔ login (1ms)' });
+  assert.equal((await refusedBy()).includes('green-checkpoint'), false);
+  assert.ok(engine.getRecords().some(({ opportunity }) => opportunity.rule_id === 'shell-output-compact'));
 });
