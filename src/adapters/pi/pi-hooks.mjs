@@ -1100,7 +1100,7 @@ export function createPiHookController({
       (toolName === 'bash' && isError && exitCode === null && RE_COMMAND_TIMED_OUT.test(rawText));
     const outputSummary = captureOutputSummary(rawText);
     const checked = hostTool === 'powershell'
-      ? readPowerShellResult(readable, exitCode, rawText)
+      ? readPowerShellResult(readable, exitCode, rawText, isError)
       : { command: readable, exitCode };
 
     const observations = captureObservationsForEvent({

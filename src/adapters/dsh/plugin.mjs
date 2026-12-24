@@ -762,7 +762,7 @@ export function attachDshModulator(ctx, options = {}) {
       const isError = Boolean(result?.isError);
       const errorCode = extractDshErrorCode(result);
       const exitCode = extractDshExitCode(result);
-      const checked = readDshResult(exec.name, readable, exitCode, rawText);
+      const checked = readDshResult(exec.name, readable, exitCode, rawText, isError);
       const outputSummary = captureOutputSummary(rawText);
       const annotatedExcerpt = annotateDshErrorExcerpt(outputSummary.output_excerpt, {
         tool: toolName,

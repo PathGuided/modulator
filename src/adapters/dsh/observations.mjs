@@ -131,9 +131,9 @@ export function readDshCommand(nativeToolName, input) {
 }
 
 /** Read the result of a finished call: the command and exit code that the checks can use. */
-export function readDshResult(nativeToolName, readable, exitCode, output) {
+export function readDshResult(nativeToolName, readable, exitCode, output, isError) {
   return isPowerShellTool(nativeToolName)
-    ? readPowerShellResult(readable, exitCode, output)
+    ? readPowerShellResult(readable, exitCode, output, isError)
     : { command: readable, exitCode };
 }
 

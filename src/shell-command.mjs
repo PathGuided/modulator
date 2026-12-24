@@ -313,18 +313,26 @@ export function powerShellToPosix(command) {
 // Use the Mix identity for input snapshots and known failures of a single
 // PowerShell script. Keep the original spelling for command rules and timers.
 export function powerShellCheckCommand(command) {
-  if (!command || !/mix\.ps1\b/i.test(command)) return command;
-  const words = tokenizeShellSegment(command);
-  const executable = words && unwrapCommand(words).invocation[0];
-  if (!/(?:^|\/)mix\.ps1$/i.test(executable) || /[;&|]/.test(command)) return command;
-  return command.replace(/(^|[\s/])mix\.ps1(?=\s|$)/i, '$1mix');
+  if (!command || !/mix/i.test(command)) return command;
+  const commands = splitShellCommand(command)?.commands;
+  if (commands?.length !== 1) return command;
+  const words = tokenizeShellSegment(commands[0].text);
+  if (!words?.length) return command;
+  const { invocation } = unwrapCommand(words);
+  const [executable] = invocation;
+  if (!/(?:^|\/)mix(?:\.ps1)?$/i.test(executable)) return command;
+  // Reconstruct only simple words. Quoted operators must never become
+  // shell syntax, and a selector must remain a single argument.
+  if (words.some(word => !/^[\w./:=@+-]+$/.test(word))) return command;
+  words[words.length - invocation.length] = executable.replace(/\.ps1$/i, '');
+  return words.join(' ');
 }
 
 // PowerShell resolves plain Mix to mix.ps1, which can exit successfully
 // after a failure. Inspect the executable before stripping launcher suffixes.
-export function readPowerShellResult(command, exitCode, output) {
-  if (!command || exitCode == null) return { command, exitCode };
-  if (exitCode !== 0) return { command: powerShellCheckCommand(command), exitCode };
+export function readPowerShellResult(command, exitCode, output, isError = false) {
+  if (!command) return { command, exitCode };
+  if (exitCode != null && exitCode !== 0) return { command: powerShellCheckCommand(command), exitCode };
 
   const commands = splitShellCommand(command).commands;
   const lastSeparator = commands.findLastIndex(({ operator }) => operator === ';');
@@ -337,7 +345,10 @@ export function readPowerShellResult(command, exitCode, output) {
   });
   if (!hidesFailure) return { command, exitCode };
   const failed = readTestSummary(output.replace(/\x1b\[[0-9;]*m/g, '').split('\n')) === false;
-  return failed ? { command: powerShellCheckCommand(command), exitCode: 1 } : { command: null, exitCode };
+  if (failed) return { command: powerShellCheckCommand(command), exitCode: 1 };
+  // A host error can lose its exit code when another extension replaces
+  // output. Keep its identity so the adapter can still record the error.
+  return { command: isError ? powerShellCheckCommand(command) : null, exitCode };
 }
 
 // Common switches that leave the script and package selection unchanged.
