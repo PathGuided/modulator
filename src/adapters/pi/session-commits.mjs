@@ -98,7 +98,7 @@ function worktreeTree(cwd) {
  * Describe what a self-review of the build must cover. Returns
  * - `base`, `revision`: the commit to compare with and an ID of the resulting
  *   content. Committing reviewed changes keeps both, so they stay reviewed.
- *   Null when there is nothing to review.
+ *   A known base with a null revision means the build made no net change.
  * - `commits`: ID of the committed part when no review can cover it, and
  *   `problem`: the reason.
  */
@@ -115,7 +115,7 @@ export function captureReviewScope(cwd, mark, git) {
     const tree = git.dirty ? worktreeTree(cwd) : treeOf(head);
     const changed = tree !== treeOf(from);
     return {
-      base: changed ? from : null,
+      base: from,
       revision: changed ? id(from, tree) : null,
       commits: problem && base ? id(base, treeOf(tip)) : null,
       problem,

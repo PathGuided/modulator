@@ -29,6 +29,7 @@ import {
 } from '../../contracts/index.mjs';
 import { captureReviewScope, markHead } from './session-commits.mjs';
 import {
+  captureGitObservation,
   captureObservationsForEvent,
   captureOutputSummary,
   checkoutRoot,
@@ -391,6 +392,7 @@ export function createPiHookController({
   let reviewRound = 0;
   let diffReads = new Map();
   let buildStart = null; // Where HEAD was before the commits a review must still cover.
+  let pausedAt = null;
   let reviewScope = null; // What the review of the current finish attempt must cover.
   const reviewedRevisions = new Set();
   let stackSession;
@@ -542,6 +544,30 @@ export function createPiHookController({
     if (started && role === 'build') buildStart ??= markHead(sessionCwd);
   }
 
+  function switchRole(next) {
+    if (role === 'build' && next !== 'build' && buildStart) {
+      // Remember pending changes before another role can mix them with its own commits.
+      const { git } = captureGitObservation(sessionCwd);
+      const scope = git && captureReviewScope(sessionCwd, buildStart, git);
+      pausedAt = {
+        head: git?.head_sha,
+        pending: scope?.revision ?? scope?.commits ?? buildStart.interrupted?.pending,
+        uncertain: !scope || Boolean(scope.problem || buildStart.interrupted?.uncertain),
+      };
+    }
+    role = next;
+    phase = defaultPhaseForRole(role);
+    if (role === 'build' && pausedAt) {
+      const now = markHead(sessionCwd);
+      if (now.head !== pausedAt.head) {
+        buildStart = now;
+        if (pausedAt.pending || pausedAt.uncertain) buildStart.interrupted = pausedAt;
+      }
+      pausedAt = null;
+    }
+    trackCommits();
+  }
+
   // ---------------- Lifecycle Handlers ----------------
 
   async function onSessionStart(event = {}, ctx = {}) {
@@ -579,6 +605,7 @@ export function createPiHookController({
     lastObservedRevision = null;
     diffReads = new Map();
     buildStart = null;
+    pausedAt = null;
     reviewedRevisions.clear();
     stackSession = createStackSession({ observeTypeScript, observeElixir });
     turnCallIndex = 0;
@@ -660,9 +687,7 @@ export function createPiHookController({
     const text = typeof event.text === 'string' ? event.text.trim() : '';
     const skillMatch = /^\/skill:modulator-(build|review)\b/.exec(text);
     if (skillMatch) {
-      role = skillMatch[1];
-      phase = defaultPhaseForRole(role);
-      trackCommits();
+      switchRole(skillMatch[1]);
       updateUiStatus(ctx);
       return { action: 'continue' };
     }
@@ -690,9 +715,7 @@ export function createPiHookController({
       return { ok: true, status: formatStatusLine() };
     }
     if (verb === 'chat' || verb === 'build' || verb === 'review') {
-      role = verb;
-      phase = defaultPhaseForRole(role);
-      trackCommits();
+      switchRole(verb);
       updateUiStatus(ctx);
       ctx?.ui?.notify?.(`modulator: role set to ${verb}`, 'info');
       return { ok: true, status: formatStatusLine() };
@@ -1129,12 +1152,14 @@ export function createPiHookController({
     if (role === 'build' && buildStart && git && (git.dirty === false || git.diff_sha256)) {
       reviewScope = captureReviewScope(sessionCwd, buildStart, git);
       if (reviewScope) {
+        if (buildStart.interrupted && !reviewScope.problem) {
+          reviewScope.problem = 'HEAD moved while another role was active';
+          reviewScope.commits = buildStart.interrupted.pending;
+        }
         if (reviewedRevisions.has(reviewScope.commits)) reviewScope.problem = null;
         reviewScope.clean = !git.dirty;
-        if (reviewScope.revision) {
-          git.review_base_sha = reviewScope.base;
-          git.review_sha256 = reviewScope.revision;
-        }
+        if (reviewScope.base) git.review_base_sha = reviewScope.base;
+        if (reviewScope.revision) git.review_sha256 = reviewScope.revision;
         if (reviewScope.problem) git.unreviewable_commits = true;
       }
     }

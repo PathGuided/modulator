@@ -627,6 +627,8 @@ export const UNIVERSAL_BUILD_DETECTORS = Object.freeze([
       if (!git) return unknownResult();
       // Commits without a usable starting point leave work that no review covered.
       const nothingElse = git.unreviewable_commits === true ? unknownResult() : detectorResult(false);
+      // A restore can leave a diff against HEAD but no change against the build base.
+      if (git.review_base_sha && !git.review_sha256) return nothingElse;
       // Hosts that do not track the build's commits report only uncommitted changes.
       const revisionOf = (g) => g?.review_sha256 ?? g?.diff_sha256;
       const revision = revisionOf(git);

@@ -84,6 +84,35 @@ for (const [name, change, reviewed, notice] of [
     b.commit('second.txt');
     b.git('reset', '-q', '--soft', 'HEAD~1');
   }, [['route.txt', 'second.txt']]],
+  // node --test --test-name-pattern='net change|role switch' test/session-commits.test.mjs
+  ['skips a committed edit with no net change after a worktree restore', b => {
+    b.commit('app.txt', 'temporary edit\n');
+    b.git('restore', '--source=HEAD~1', 'app.txt');
+  }, []],
+  ['ignores commits made in chat across a role switch', async b => {
+    await b.controller.handleCommand('chat');
+    b.commit('chat.txt');
+    await b.controller.handleCommand('build');
+    await b.finish();
+    b.commit('route.txt');
+  }, [['route.txt']]],
+  ['reports unfinished edits committed alongside other work during a role switch', async b => {
+    b.write('pending.txt');
+    await b.controller.handleCommand('chat');
+    b.commit('other-role.txt');
+    await b.controller.handleCommand('build');
+  }, [], /Commits made during this build/],
+  ['keeps pending commits across a role switch', async b => {
+    b.commit('pending.txt');
+    await b.controller.onInput({ text: '/skill:modulator-review' }, b.ctx);
+    await b.controller.onInput({ text: '/skill:modulator-build' }, b.ctx);
+  }, [['pending.txt']]],
+  ['reports pending commits interleaved with unrelated work across a role switch', async b => {
+    b.commit('pending.txt');
+    await b.controller.onInput({ text: '/skill:modulator-review' }, b.ctx);
+    b.commit('other-role.txt');
+    await b.controller.onInput({ text: '/skill:modulator-build' }, b.ctx);
+  }, [], /Commits made during this build/],
   ['ignores commits that existed before the build', () => {}, []],
   ['ignores merged and checked out history', b => {
     b.git('merge', '-q', '-m', 'Merge other', 'other');
@@ -161,6 +190,19 @@ test('Committed build work: committing or rebasing a rejected change does not an
   build.git('rebase', '-q', 'other');
   assert.equal((await build.finish(false)).stopped, true);
   assert.equal(build.diffs.length, 1);
+});
+
+// node --test --test-name-pattern='role switch preserves' test/session-commits.test.mjs
+test('Committed build work: a role switch preserves rejected edits committed in chat', async t => {
+  const b = await startBuild(t, { verdict: 'needs-fix' });
+  b.write('pending.txt');
+  await b.finish(false);
+  await b.controller.handleCommand('chat');
+  b.git('add', '-A');
+  b.git('commit', '-qm', 'Unrepaired');
+  await b.controller.handleCommand('build');
+  assert.match((await b.finish(false)).reason, /neither fixed nor rejected/);
+  assert.equal(b.diffs.length, 1);
 });
 
 test('Committed build work: commits made before switching to the build role are not reviewed', async t => {
