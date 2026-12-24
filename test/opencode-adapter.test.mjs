@@ -884,6 +884,35 @@ describe('OpenCode v2 Adapter — Hook Delivery, Prefix Stability, Refusal, Sile
     assert.deepEqual(runtime.controller.getSessionIds(), []);
   });
 
+  // node --test --test-name-pattern='records the diff as read' test/opencode-adapter.test.mjs
+  it('records the diff as read with a new file present, a long diff or output cut by the host', async (t) => {
+    const root = makeTempDir('oc-diff-');
+    t.after(() => rmSync(root, { recursive: true, force: true }));
+    const directory = join(root, 'repo');
+    initGitRepo(directory, { 'a.txt': 'old\n', '.modulator/config.json': '{"use_universal":false}' });
+    const events = [];
+    const { hooks } = await createOpenCodePluginRuntime({ directory }, {
+      stateDir: join(root, 'state'), role: 'build', onEvent: event => events.push(event),
+    }, {});
+    const read = async (sessionID, command, output, metadata = {}) => {
+      const callID = `c${events.length}`;
+      await hooks['tool.execute.before']({ sessionID, callID, tool: 'bash' }, { args: { command } });
+      await hooks['tool.execute.after']({ sessionID, callID, tool: 'bash', args: { command } },
+        { output, metadata: { exit: 0, ...metadata } });
+      const { git } = events.findLast(e => e.type === 'tool_result').observations;
+      return git.diff_read_sha256 === git.diff_sha256;
+    };
+    writeFileSync(join(directory, 'a.txt'), 'line of text\n'.repeat(2000)); // longer than the event excerpt
+    writeFileSync(join(directory, 'new.txt'), 'new\n');
+    const patch = execFileSync('git', ['diff'], { cwd: directory, encoding: 'utf8' });
+    assert.equal(await read('cut', 'git diff', '+tail'), false);
+    assert.equal(await read('cut', 'git diff', '+tail', { truncated: true }), true);
+    assert.equal(await read('full', 'npm test', 'ok 1'), false);
+    assert.equal(await read('full', 'git diff', patch), true);
+    assert.equal(await read('full', 'npm test', 'ok 1'), true);
+    await hooks.dispose();
+  });
+
   it('rejects invalid env role/mode values and parses plugin env config cleanly', () => {
     assert.throws(
       () => resolveOpenCodePluginConfig({}, {}, { OPENCODE_MODULATOR_ROLE: 'admin' }),

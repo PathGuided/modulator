@@ -386,7 +386,7 @@ export function createPiHookController({
   let started = false;
   let repairRound = 0;
   let reviewRound = 0;
-  let lastDiffReadSha = null;
+  let diffReads = new Map();
   let stackSession;
   let turnCallIndex = 0;
   let plannedTurnCallCount = 1;
@@ -558,7 +558,7 @@ export function createPiHookController({
     lastReviewFailure = null;
     reviewSkipsTold.clear();
     lastObservedRevision = null;
-    lastDiffReadSha = null;
+    diffReads = new Map();
     stackSession = createStackSession({ observeTypeScript, observeElixir });
     turnCallIndex = 0;
     plannedTurnCallCount = 1;
@@ -931,16 +931,11 @@ export function createPiHookController({
       timedOut,
       elapsedMs: elapsedMs(),
       maxElapsedMs,
-      diffReadSha: lastDiffReadSha,
-      diffOutput: event.details?.truncation?.truncated ? null : rawText,
+      diffReads,
+      diffOutput: rawText,
+      diffTruncated: Boolean(event.details?.truncation?.truncated),
       ...stackSession.contexts(tracked?.startDigests),
     });
-
-    if (observations.git) {
-      lastDiffReadSha = observations.git.diff_read_sha256 === observations.git.diff_sha256
-        ? observations.git.diff_sha256 ?? null
-        : null;
-    }
 
     const v2Event = recordAndValidateEvent({
       schema_version: SCHEMA_VERSIONS.EVENT,
@@ -1078,7 +1073,7 @@ export function createPiHookController({
       finishStatus: 'attempt',
       elapsedMs: elapsedMs(),
       maxElapsedMs,
-      diffReadSha: lastDiffReadSha,
+      diffReads,
       extraFacts: event.review_brief ? { review_brief: event.review_brief } : null,
       ...stackSession.contexts(),
     });

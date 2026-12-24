@@ -25,7 +25,7 @@ Each rule lists the roles it runs in. Sessions start in `chat`, so rules marked 
 Excluded by default on `claude-opus-*`, `claude-sonnet-*`, `gpt-5*`, `o3*`, `gemini-2.5-pro*`, and `gemini-3*-pro*`:
 - `use-edit-tools` (`tool_result`, `build`) — reminds to use native `edit`/`write` instead of shell rewrites.
 - `batch-calls` (`tool_result`, `build`/`review`) — reminds to batch independent calls after a 4-turn single-call streak.
-- `inspect-diff` (`tool_result`, `build`) — reminds to read diffs of 40+ lines after passing tests. Ignoring it does not prevent the self-review.
+- `inspect-diff` (`tool_result`, `build`) — reminds to read diffs of 40+ lines after passing tests. Any `git diff` command that prints patches counts, alone or combined with others, once every changed tracked file has been shown at its current content; `--stat` and `--name-only` do not. Git leaves untracked files out, so a diff read also covers the new files present at that moment. A later edit to any changed file needs another read. Ignoring the reminder does not prevent the self-review.
 - `trace-callers` (`tool_result`, `review`) — prompts reviewers to inspect callers and producers outside the diff.
 - `review-live-probe` (`tool_result`, `review`) — prompts reviewers to run a live command or boundary probe.
 - `triage-findings` (`finish`, `review`, `needs-fix`) — asks reviewers to deduplicate large sets of blocking findings.

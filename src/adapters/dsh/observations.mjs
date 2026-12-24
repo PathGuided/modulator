@@ -5,11 +5,19 @@
 
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { existsSync, lstatSync, readdirSync, readFileSync, readlinkSync, realpathSync } from 'node:fs';
+import { existsSync, lstatSync, readdirSync, readFileSync, realpathSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { analyzeVerificationCommand, captureStackObservations, isMixCheck } from '../pi/observations.mjs';
+import {
+  analyzeVerificationCommand,
+  captureGitObservation,
+  captureStackObservations,
+  isGitDiffCommand,
+  isMixCheck,
+} from '../pi/observations.mjs';
+
+export { captureGitObservation, isGitDiffCommand };
 
 const DEFAULT_MAX_FILE_EXCERPT_CHARS = 8192;
 const MAX_SCHEMA_FILE_EXCERPT_CHARS = 32768;
@@ -20,14 +28,10 @@ const DEFAULT_MAX_OUTPUT_EXCERPT_CHARS = 16384;
 const MAX_SCHEMA_OUTPUT_EXCERPT_CHARS = 65536;
 const DEFAULT_GIT_TIMEOUT_MS = 5000;
 const DEFAULT_GIT_MAX_BUFFER = 4 * 1024 * 1024;
-const MAX_OBSERVATION_BYTES = 16 * 1024 * 1024;
 
-const RE_GIT_SHA = /^[0-9a-f]{7,40}$/;
-const RE_CONFLICT_MARKER = /^(<{7}|={7}|>{7})(?:\s|$)/m;
 // Credit only standalone verification commands (not pipelines or echoed text).
 const RE_TEST_COMMAND =
   /^(?:npm\s+(?:run\s+)?(?:test|t|typecheck|check|lint|db:test-rollback|migrate)|pnpm\s+(?:test|typecheck|check)|yarn\s+(?:test|typecheck)|node\s+--test|npx\s+(?:tsc|vitest|jest|mocha|ava)|tsc|vitest|jest|mocha|pytest|go\s+test|cargo\s+test|mix\s+(?:compile|test)|rspec|phpunit|rollback|migrate)(?:[ \t]+[a-zA-Z0-9_./:@%+=,-]+)*$/;
-const RE_GIT_DIFF_CMD = /^git\s+(?:--no-pager\s+)?diff(?:\s+(?:--no-color|--binary|HEAD|--staged|--cached))*$/;
 const RE_EDIT_MISMATCH =
   /old\s?_?(?:text|string)|FS_EDIT_NOT_FOUND|exact\s+text|did\s+not\s+match|does\s+not\s+match|could\s+not\s+find|not\s+found\s+in|no\s+match/i;
 const RE_PATH_NOT_FOUND =
@@ -343,127 +347,6 @@ export function checkoutRoot(cwd) {
 }
 
 /**
- * Capture a non-mutating Git working-tree observation conforming to
- * `event.schema.json#/$defs/gitObservation`.
- */
-export function captureGitObservation(cwd, options = {}) {
-  const timeoutMs = options.timeoutMs ?? DEFAULT_GIT_TIMEOUT_MS;
-  const diffReadSha = options.diffReadSha ?? undefined;
-  const absCwd = resolve(cwd);
-
-  try {
-    const inside = runGit(absCwd, ['rev-parse', '--is-inside-work-tree'], timeoutMs).trim();
-    if (inside !== 'true') {
-      return { git: null, missing: 'git_not_a_repository' };
-    }
-  } catch {
-    return { git: null, missing: 'git_unavailable' };
-  }
-
-  const git = {};
-
-  try {
-    const head = runGit(absCwd, ['rev-parse', 'HEAD'], timeoutMs).trim();
-    if (RE_GIT_SHA.test(head)) {
-      git.head_sha = head;
-    }
-  } catch {
-    // Unborn HEAD (empty repo with no commits yet).
-  }
-
-  try {
-    const branch = runGit(absCwd, ['rev-parse', '--abbrev-ref', 'HEAD'], timeoutMs).trim();
-    if (branch) {
-      git.branch = branch.slice(0, 256);
-    }
-  } catch {
-    // Ignore detached/unborn branch errors.
-  }
-
-  const changedFiles = [];
-  const untrackedFiles = [];
-  let root;
-  try {
-    root = runGit(absCwd, ['rev-parse', '--show-toplevel'], timeoutMs).replace(/\n$/, '');
-    const fields = runGit(root, ['status', '--porcelain=v1', '-z', '-uall'], timeoutMs).split('\0');
-    for (let i = 0; i < fields.length - 1; i++) {
-      const xy = fields[i].slice(0, 2);
-      const path = fields[i].slice(3);
-      if (
-        !path ||
-        path.length > 4096 ||
-        path.includes('\uFFFD') ||
-        isOutsideRelative(relative(root, resolve(root, path)))
-      ) {
-        throw new Error('Invalid Git status path');
-      }
-      (xy === '??' ? untrackedFiles : changedFiles).push(path);
-      if (/[RC]/.test(xy)) i++;
-    }
-  } catch {
-    return { git: null, missing: 'git_status_failed' };
-  }
-
-  git.changed_files = changedFiles.sort();
-  git.untracked_files = untrackedFiles.sort();
-  git.dirty = Boolean(changedFiles.length || untrackedFiles.length);
-  if (!git.dirty) {
-    git.diff_lines = 0;
-    return { git, missing: null };
-  }
-
-  const problems = [];
-  try {
-    if (!git.head_sha && changedFiles.length) throw new Error('Unborn HEAD');
-    const patch = git.head_sha
-      ? runGit(
-          root,
-          ['diff', '--no-ext-diff', '--no-textconv', '--no-color', '--binary', 'HEAD', '--'],
-          timeoutMs,
-        )
-      : '';
-    if (patch.includes('\uFFFD')) throw new Error('Non-UTF8 diff');
-    const hash = createHash('sha256').update(git.head_sha ?? '').update('\0').update(patch);
-    let lines = patch ? patch.split('\n').length - 1 : 0;
-    let remaining = MAX_OBSERVATION_BYTES;
-    const untracked = new Set(untrackedFiles);
-    for (const path of [...changedFiles, ...untrackedFiles]) {
-      const file = resolve(root, path);
-      const stat = lstatSync(file, { throwIfNoEntry: false });
-      if (!stat && !untracked.has(path)) continue;
-      if (stat?.isSymbolicLink()) {
-        if (untracked.has(path)) hash.update(JSON.stringify([path, 'link', readlinkSync(file)]));
-        continue;
-      }
-      if (!stat?.isFile() || isPathOutsideCheckout(file, root) || stat.size > remaining) {
-        throw new Error('Incomplete file observation');
-      }
-      remaining -= stat.size;
-      const data = readFileSync(file);
-      const body = data.toString('utf8');
-      if (untracked.has(path)) {
-        hash.update(JSON.stringify([path, stat.mode, data.length])).update(data);
-        lines += body ? body.split(/\r?\n/).length : 0;
-      }
-      if (RE_CONFLICT_MARKER.test(body)) {
-        problems.push(('Merge conflict marker found in ' + path).slice(0, 1000));
-      }
-    }
-
-    git.diff_lines = lines;
-    git.diff_sha256 = 'sha256:' + hash.digest('hex');
-    if (diffReadSha === git.diff_sha256) git.diff_read_sha256 = diffReadSha;
-    if (patch && !untrackedFiles.length && options.diffOutput?.trimEnd() === patch.trimEnd()) {
-      git.diff_read_sha256 = git.diff_sha256;
-    }
-    if (problems.length) git.problems = problems;
-    return { git, missing: null };
-  } catch {
-    return { git, missing: 'git_diff_incomplete' };
-  }
-}
-
-/**
  * Build a structured test-run observation from a shell tool result.
  * Never marks `passed: true` on error, non-zero exit, cancellation, timeout, or failed test lines.
  */
@@ -527,10 +410,6 @@ export function captureOutputSummary(rawText, maxChars = DEFAULT_MAX_OUTPUT_EXCE
   };
 }
 
-export function isGitDiffCommand(command) {
-  return typeof command === 'string' && RE_GIT_DIFF_CMD.test(command.trim());
-}
-
 /**
  * Capture structured, schema-valid `observations` for a `dsh` lifecycle event.
  */
@@ -550,8 +429,9 @@ export function captureObservationsForEvent({
   finishStatus = null,
   elapsedMs = 0,
   maxElapsedMs = null,
-  diffReadSha = null,
+  diffReads,
   diffOutput = null,
+  diffTruncated = false,
   includeGit = false,
   extraFacts = null,
   extraMissing = null,
@@ -609,7 +489,8 @@ export function captureObservationsForEvent({
   if (needsGit && cwd) {
     const gitRes = captureGitObservation(cwd, {
       timeoutMs: gitTimeoutMs,
-      diffReadSha: diffReadSha ?? undefined,
+      diffReads,
+      diffTruncated,
       diffOutput:
         tool === 'bash' &&
         isGitDiffCommand(command) &&
