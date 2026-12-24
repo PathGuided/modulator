@@ -1465,8 +1465,12 @@ export function evaluateContinuationResponse(checkpoint, response, { rule = null
         (tr) => typeof tr?.command === 'string' && commandMatch(expect.command, tr.command),
       );
       if (matchingResults.length > 0) {
-        const passed = matchingResults.some(tr =>
+        const readable = matchingResults.filter(tr => !tr.observations?.facts?.command_unreadable);
+        const passed = readable.some(tr =>
           !tr.is_error && !tr.isError && tr.exit_code === 0 && exitCodeProves(expect.command, tr.command));
+        if (!passed && readable.length < matchingResults.length) {
+          return { ...unknownOutcome('Unreadable shell command'), evaluation_basis: 'executed_tool_results' };
+        }
         if (!passed && matchingResults.some(tr => !tr.is_error && !tr.isError && !Number.isInteger(tr.exit_code))) {
           return { ...unknownOutcome('Missing command exit status'), evaluation_basis: 'executed_tool_results' };
         }

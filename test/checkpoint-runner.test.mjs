@@ -496,6 +496,15 @@ describe('Prompt-Prefix Identity, URL/Pricing Helpers & Continuation Evaluator',
     assert.deepEqual(treatment.messages.slice(0, -1), messages);
   });
 
+  // node --test --test-name-pattern='unreadable PowerShell' test/checkpoint-runner.test.mjs
+  it('requires separate evidence for an unreadable PowerShell result', () => {
+    const unreadable = { command: '"jest"', exit_code: 0, observations: { facts: { command_unreadable: true } } };
+    const evaluate = (...results) => evaluateContinuationResponse({}, { tool_results: results },
+      { rule: { expect: { command: '*jest*' } } });
+    assert.equal(evaluate(unreadable).status, 'unknown');
+    assert.equal(evaluate(unreadable, { command: 'jest', exit_code: 0 }).status, 'pass');
+  });
+
   // node --test --test-name-pattern='incomplete evidence' test/checkpoint-runner.test.mjs
   it('excludes incomplete evidence from both conversions and misses', () => {
     const rule = { expect: { command: 'npm test' } };
