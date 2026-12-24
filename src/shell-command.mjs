@@ -331,6 +331,7 @@ export function powerShellMixInfo(command, cwd) {
   const lastSeparator = commands.findLastIndex(({ operator }) => operator === ';');
   let hidesFailure = false;
   const checks = [];
+  const hiddenChecks = [];
   let otherCommand = false;
   // A nonzero status comes from a pipeline's last command in the final
   // && chain. Earlier commands can still supply output.
@@ -359,11 +360,20 @@ export function powerShellMixInfo(command, cwd) {
     }
     // A masked check can still supply totals. A separate task such as
     // "mix format; npm test" does not affect the final test result.
-    if (masked ? verifies : launcher[1]?.toLowerCase() !== '.bat') hidesFailure = true;
-    if (verifies) checks.push(invocation);
-    else if (commands.length > 1) otherCommand = true;
+    const hidden = masked ? verifies : launcher[1]?.toLowerCase() !== '.bat';
+    if (hidden) hidesFailure = true;
+    if (verifies) {
+      checks.push(invocation);
+      // A zero status proves unmasked batch checks in the final && chain passed.
+      if (hidden) hiddenChecks.push(invocation);
+    } else if (commands.length > 1) otherCommand = true;
   }
-  return { hidesFailure, checks: otherCommand ? [] : checks, statusChecks: mixStatus ? statusChecks : [], otherCommand };
+  return {
+    hidesFailure, otherCommand,
+    checks: otherCommand ? [] : checks,
+    hiddenChecks: otherCommand ? [] : hiddenChecks,
+    statusChecks: mixStatus ? statusChecks : [],
+  };
 }
 
 // A log line that resembles another runner's failure is not an ExUnit total.

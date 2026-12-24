@@ -996,6 +996,13 @@ describe('DeepSeek Harness (dsh) v2 Adapter & Cordis Plugin (offline)', () => {
     await pwsh('mix.bat test --no-compile; mix.bat compile', null, '', 1);
     assert.deepEqual(open(), [elixir]);
     await pwsh('mix.bat compile');
+    // With && and status zero, the first batch command succeeded.
+    const chain = 'mix.bat test --no-compile && mix test';
+    await pwsh(chain, null, '2 tests, 1 failure', null);
+    assert.deepEqual(open(), []);
+    await pwsh(chain, null, '2 tests, 0 failures\n2 tests, 1 failure');
+    assert.deepEqual(open(), [elixir]);
+    await pwsh('mix.bat compile');
     await pwsh('mix.bat test', null, '', null);
     assert.deepEqual(open(), []);
     await pwsh('mix.bat test', null, '2 tests, 1 failure', null);

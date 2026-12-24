@@ -135,7 +135,7 @@ export function createStackSession({ observeTypeScript, observeElixir }) {
       if (!cwd || tool !== 'bash' || !command) return null;
       const digests = {};
       if (powerShell) {
-        const { checks, statusChecks } = powerShellMixInfo(command, cwd);
+        const { checks, hiddenChecks, statusChecks } = powerShellMixInfo(command, cwd);
         // A real exit code covers only the final chain. Inferred failures can
         // come from earlier tests, including ones against a previous build.
         const evidence = (candidates, needsSummary) => {
@@ -151,10 +151,12 @@ export function createStackSession({ observeTypeScript, observeElixir }) {
         };
         const status = evidence(statusChecks, false);
         const summary = evidence(checks, true);
-        if (status || summary) digests.powerShellMix = { status, summary };
+        const hidden = evidence(hiddenChecks, true);
+        if (status || summary || hidden) digests.powerShellMix = { status, summary, hidden };
       }
       const mix = digests.powerShellMix;
-      if (elixir && (mix?.status?.verifiesInputs || mix?.summary?.verifiesInputs || isMixCheck(command, cwd))) {
+      if (elixir && (mix?.status?.verifiesInputs || mix?.summary?.verifiesInputs || mix?.hidden?.verifiesInputs ||
+          isMixCheck(command, cwd))) {
         digests.elixir = computeElixirInputDigest(cwd).digest;
       }
       if (ts && (isVerificationCommand(command, cwd) || command.trim() === ts.pendingEsmError?.originalCommand)) {
@@ -162,13 +164,15 @@ export function createStackSession({ observeTypeScript, observeElixir }) {
       }
       return Object.keys(digests).length > 0 ? digests : null;
     },
-    contexts(start, inferredFailure = false) {
+    contexts(start, exitCode, effectiveExitCode = exitCode) {
       const mix = start?.powerShellMix;
+      // Missing status leaves all checks possible. Zero rules out reliable batch exits.
+      const inferred = exitCode === 0 ? mix?.hidden : mix?.summary;
       return {
         tsContext: ts && { ...ts, startDigest: start?.ts },
         elixirContext: elixir,
         elixirStartDigest: start?.elixir,
-        powerShellMix: inferredFailure ? mix?.summary : mix?.status ?? mix?.summary,
+        powerShellMix: effectiveExitCode !== exitCode ? inferred : mix?.status ?? mix?.summary,
       };
     },
   };
