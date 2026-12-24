@@ -10,7 +10,7 @@ On Windows, rules treat Pi's `powershell` tool and DeepSeek Harness's `pwsh` too
 
 ### Chat-Safe Ergonomics & Safety
 - `block-root-traversal` (`tool_call`, `chat`/`build`/`review`) — refuses broad `find`, `ls`, and `grep` lookups such as `/`, `~`, or `..`. The adapter enforces checkout boundaries independently.
-- `edit-mismatch` (`tool_result`, `chat`/`build`) — supplies a bounded current file excerpt (`{current}`) when an `edit` fails to match.
+- `edit-mismatch` (`tool_result`, `chat`/`build`) — when an `edit` fails to match, supplies the current numbered lines around the place it was aimed at (`{current}`, up to 2 KiB). A file that fits is shown whole. If the target text has no clear match, or matches several places equally, the message says so and suggests a search or read instead.
 - `missing-path` (`tool_result`, `chat`/`build`/`review`) — supplies nearby directory entries (`{nearby}`) when a path is missing.
 - `recover-truncated-write` (`tool_result`, `chat`/`build`) — flags a written file that is cut off (`{file}`, `{parse_error}`, `{repair}`).
   - `.json`: the file does not parse. A file that is complete apart from comments, trailing commas or a byte order mark is not flagged.

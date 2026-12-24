@@ -805,6 +805,33 @@ describe('DeepSeek Harness (dsh) v2 Adapter & Cordis Plugin (offline)', () => {
     handle.dispose();
   });
 
+  it('shows the lines that a failed edit late in a long file was aimed at', async (t) => {
+    const ws = makeTempWorkspace();
+    t.after(() => ws.cleanup());
+    const lines = Array.from({ length: 1000 }, (_, i) => `const setting${i} = load(${i});`);
+    writeFileSync(join(ws.repoDir, 'long.mjs'), lines.join('\n'));
+    const cordis = createCordisMock({ cwd: ws.repoDir });
+    const handle = attachDshModulator(cordis.ctx, {
+      cwd: ws.repoDir, stateDir: ws.stateDir, mode: 'active', disabledRules: DSH_COMPATIBLE_DISABLED_RULES, env: {},
+    });
+    const agent = cordis.makeAgent('sess-late-edit');
+    await cordis.emitSerial('agent/created', { agent });
+    await cordis.preStep(agent);
+    const failed = await cordis.invokeTool({
+      agent, callId: 'late', name: 'edit',
+      args: { file_path: 'long.mjs', old_string: 'const setting900 = load(900)\n', new_string: '' },
+      execute: async () => ({
+        content: [{ type: 'text', text: 'old_string was not found in "long.mjs"' }],
+        isError: true,
+        error: { info: { code: 'FS_EDIT_NOT_FOUND' } },
+      }),
+    });
+    const note = extractMessageText(failed.additionalContexts[0].content);
+    assert.match(note, /\n901: const setting900 = load\(900\);\n/);
+    assert.doesNotMatch(note, /setting0 /);
+    handle.dispose();
+  });
+
   it('applies change_output (store_and_reference and compact_output) strictly outside checkout while preserving errors', async (t) => {
     const ws = makeTempWorkspace();
     t.after(() => ws.cleanup());
