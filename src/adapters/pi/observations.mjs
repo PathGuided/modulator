@@ -1372,9 +1372,13 @@ function classifyDirectCommandTokens(tokens, segCwd, repoRoot, rawText, depth = 
       let execArgs = rest.slice(subIdx + 1);
       let execCwd = effectiveSegCwd;
       if (headBase === 'npm') {
-        // npm consumes options before `--`. Timing normalization can remove the separator.
-        const execIndex = timing ? invocation.indexOf(sub) : subIdx;
-        execArgs = npmScriptArgs(invocation.slice(execIndex + 1)) ?? [];
+        // Expansion can introduce npm options or change which project tsc checks.
+        const args = invocation.slice(1);
+        if (args.some(arg => RE_DYNAMIC_TARGET.test(arg))) return { kind: 'other', raw: rawText };
+        // Parse the original argv, including the subcommand. A prefix directory
+        // may itself be named exec, and timing normalization removes `--`.
+        const parsed = npmScriptArgs(args, { includeSubcommand: true });
+        execArgs = parsed?.[0] === sub ? parsed.slice(1) : [];
         execCwd = segCwd;
       }
       // npm can replace a package spec such as @scope/tsc with its manifest's binary.
