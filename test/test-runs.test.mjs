@@ -754,6 +754,11 @@ test('Windows package options cannot give compiler credit for an unexecuted root
   ]) assert.equal(analyzeVerificationCommand(command, { cwd })?.isTypecheck, true, command);
   const selected = powerShellToPosix('env.exe NPM_CONFIG_WORKSPACE=app npm.cmd run typecheck');
   assert.equal(analyzeVerificationCommand(selected, { cwd })?.isTypecheck, false);
+  for (const command of [
+    'env.exe NPM_CONFIG_WORKSPACE=false npm.cmd run typecheck',
+    'npm.cmd run typecheck --no-workspaces=false',
+    'npm.cmd --no-workspaces --workspace app run typecheck',
+  ]) assert.notEqual(analyzeVerificationCommand(command, { cwd })?.isTypecheck, true, command);
   const forwarded = analyzeVerificationCommand('npm.cmd run typecheck -- --locale en packages/other --generateTrace .', { cwd });
   assert.deepEqual(forwarded.tsTypecheckSegments[0].projectArgs, ['packages/other']);
   writeFileSync(join(cwd, 'package.json'), JSON.stringify({ scripts: {
@@ -815,6 +820,9 @@ test('Windows file names of known tools read like the plain names', (t) => {
     ['npm -f test', 'test', 600],
     ['npm --local test', 'test', 600],
     ['npm.cmd --no-global run typecheck', 'types', 600],
+    ['npm run typecheck --no-workspaces', 'types', 600],
+    ['npm.cmd --workspaces=false run typecheck', 'types', 600],
+    ['env.exe NPM_CONFIG_WORKSPACES=false npm.cmd run typecheck', 'types', 600],
     ['npm.cmd --prefi=app run deploy', null, null],
     ['npm.cmd --no-color run build --prefi app', null, null],
     ['npm --include=dev run typecheck', 'types', 600],

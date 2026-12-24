@@ -336,7 +336,8 @@ export function npmOptionWidth(option, next) {
     const name = option.slice(0, equals);
     return npmOptionWidth(name, option.slice(equals + 1)) ? 1 : 0;
   }
-  if (option === '--local' || option === '--no-global') {
+  if (option === '--workspaces' || option === '-ws') return next === 'false' ? 2 : 0;
+  if (option === '--local' || option === '--no-global' || option === '--no-workspaces') {
     if (next === 'false') return 0;
     return next === 'true' ? 2 : 1;
   }

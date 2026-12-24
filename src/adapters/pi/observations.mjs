@@ -1120,7 +1120,11 @@ function npmScriptArgs(args) {
 function classifyDirectCommandTokens(tokens, segCwd, repoRoot, rawText, depth = 0, timing) {
   let idx = 0;
   while (idx < tokens.length && RE_ENV_ASSIGN.test(tokens[idx])) idx += 1;
-  const workspaceIndex = tokens.findIndex(token => /^npm_config_workspaces?=./i.test(token));
+  // The singular setting names a workspace, even if its name is "false".
+  const workspaceIndex = tokens.findIndex(token => {
+    const match = /^npm_config_workspace(s?)=(.+)$/i.exec(token);
+    return match && (!match[1] || match[2] !== 'false');
+  });
   const workspaceSelected = workspaceIndex >= 0 && workspaceIndex < idx;
   if (timing && workspaceIndex >= 0) timing.workspaceSelected = true;
   // Inspect commands inside shell guards without using the guard's exit
@@ -1244,7 +1248,13 @@ function classifyDirectCommandTokens(tokens, segCwd, repoRoot, rawText, depth = 
       return { kind: 'other', raw: rawText };
     }
     // Another package's script cannot be inspected here, so it proves only its exit code.
-    if (workspaceSelected || rest.some(arg => /^(?:--workspaces?|-ws?|--filter)(?:=|$)/.test(arg))) {
+    const selectsWorkspace = rest.some((arg, i) => {
+      if (headBase === 'npm' && /^(?:--workspaces|-ws)(?:=|$)/.test(arg)) {
+        return npmOptionWidth(arg, rest[i + 1]) === 0;
+      }
+      return /^(?:--workspaces?|-ws?|--filter)(?:=|$)/.test(arg);
+    });
+    if (workspaceSelected || selectsWorkspace) {
       if (timing) timing.exempt = true;
       const scriptName = rest[1] === 'run' ? rest[2] : rest[1];
       return KNOWN_VERIFY_SCRIPTS.has(scriptName)
