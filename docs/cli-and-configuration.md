@@ -99,7 +99,7 @@ modulator distill habits ~/.codex/sessions/2026/12/*/*.jsonl ~/.claude/projects/
 
 It runs locally and reports counts, never code, commands or file paths from a session. A shell command that runs three look-ups counts as three operations, so agents that work mainly through a shell compare fairly with agents that use separate tools. Sessions with no detected edit or fewer than 8 responses are left out (`--min-turns`). Text-only replies count as responses. Sessions that switch models appear under `mixed`. Missing model names and names outside the supported identifier format appear under `unknown`.
 
-The counts are estimates. The importer reads command patterns without executing them. It skips known failed edits and assumes edits with no recorded result took effect. A compound command's exit status cannot identify which operation failed, so the report leaves those failures out of the retry count. A difference between two models can also come from the agent or the tasks, so use it to find ideas for rules and then test them.
+The counts are estimates. The importer reads command patterns without executing them. It skips known failed edits and assumes edits with no recorded result took effect. Explicit file edits count even in temporary directories. The diff metric counts direct patch requests and excludes piped or redirected output. It cannot tell whether someone read the patch. A compound command's exit status cannot identify which operation failed, so the report leaves those failures out of the retry count. A difference between two models can also come from the agent or the tasks, so use it to find ideas for rules and then test them.
 
 ## Managing pack approvals
 

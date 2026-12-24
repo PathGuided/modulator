@@ -12,9 +12,19 @@ const LOOKUP = /^(cat|head|tail|sed\s+-n|less|ls|tree|find|fd|rg|grep|git\s+grep
 const SKIP = /^(cd|echo|printf|set|export|sleep|true|false|exit|do|done|then|fi|else|if|for|while|wait|\w+=\S*$)\b|^[({})\\]*$/;
 const IN_PLACE = /^(?:sed|perl)\s+-\w*i/;
 const SCRIPT_WRITE = /write_text\(|writeFile(Sync)?\(|open\([^)\n]*,\s*['"][wa]/;
-const SCRATCH = /(^|\/)(tmp|temp|scratchpad|scratch|\.claude|\.codex|\.gemini)(\/|$)/;
 
-const clean = cmd => cmd.replace(/\d?>>?\s*\/dev\/null|\d>&\d|&>\s*\/dev\/null/g, '');
+// Inspect the original target only after finding an unquoted redirect. A
+// descriptor duplication and /dev/null route output without changing a file.
+function outputRedirect(line, bare) {
+  let file = null, stdout = false;
+  for (const redirect of bare.matchAll(/(?:(?:^|\s)(\d+)|&)?>>?\s*/g)) {
+    if (!redirect[1] || redirect[1] === '1') stdout = true;
+    const target = line.slice(redirect.index + redirect[0].length);
+    const path = /^(?:"([^"]+)"|'([^']+)'|([^\s<>]+))/.exec(target)?.slice(1).find(Boolean);
+    if (path && path !== '/dev/null' && !/^(?:&(?:\d+|-)$|\$)/.test(path)) file = path;
+  }
+  return { file, stdout };
+}
 
 /** Split one shell command into the operations it runs. */
 export function shellActions(command, ok = null) {
@@ -23,24 +33,25 @@ export function shellActions(command, ok = null) {
   // A compound command has only one exit status.
   const result = parts.length === 1 ? ok : null;
   const actions = [];
+  let offset = 0;
   for (const part of parts) {
-    const line = clean(part.split('\n', 1)[0]).trim();
+    offset = source.indexOf(part, offset) + part.length;
+    const line = part.split('\n', 1)[0].trim();
     // Keep redirect offsets while masking quoted data.
     const bare = line.replace(/'[^']*'|"(?:\\.|[^"\\])*"/g, q => 'Q'.repeat(q.length));
     const text = bare.replace(/^(?:(?:if|then|elif|else|do|while)\s+)+/, '').replace(/^(\w+=\S+\s+)+/, '').replace(/^(timeout\s+\S+|time|sudo|command)\s+/, '');
-    if (/^(cat|tee|echo|printf)\b/.test(text)) {
-      const redirect = /(?<![2-9])>>?\s*/.exec(bare);
-      if (redirect) {
-        const target = line.slice(redirect.index + redirect[0].length);
-        const path = /^(?:"([^"]+)"|'([^']+)'|(\S+))/.exec(target)?.slice(1).find(Boolean);
-        if (path && !SCRATCH.test(path) && !path.startsWith('$')) actions.push({ kind: 'script_edit', path, ok: result });
-        continue;
-      }
+    const redirect = outputRedirect(line, bare);
+    if (/^(cat|tee|echo|printf)\b/.test(text) && redirect.file) {
+      actions.push({ kind: 'script_edit', path: redirect.file, command: part, ok: result });
+      continue;
     }
     if (!text || SKIP.test(text)) continue;
     const kind = CHECK.test(text) ? 'check' : DIFF.test(text) ? 'diff' : LOOKUP.test(text) ? 'lookup' : 'shell';
     const action = { kind, command: part, ok: result };
-    if (kind === 'diff') action.showsPatch = isGitDiffCommand(line);
+    if (kind === 'diff') {
+      const piped = /^[ \t]*\|(?!\|)/.test(source.slice(offset));
+      action.showsPatch = !redirect.stdout && !piped && !/\s--output(?:=|\s)/.test(bare) && isGitDiffCommand(line);
+    }
     actions.push(action);
     if (IN_PLACE.test(text) || (/^(python[\d.]*|node|bun|deno|ruby)\b/.test(text) && SCRIPT_WRITE.test(part))) {
       actions.push({ kind: 'script_edit', path: null, ok: result });
@@ -62,7 +73,7 @@ export function toolActions(name, args = {}, ok = null) {
     return shellActions(text, ok);
   }
   if (/^(edit|write|multiedit|notebookedit|edit_file|write_to_file|replace_file_content|apply_patch|create_file|write_file|multi_replace_file_content)$/.test(tool)) {
-    return path && SCRATCH.test(String(path)) ? [{ kind: 'other', ok }] : [{ kind: 'edit', path, ok }];
+    return [{ kind: 'edit', path, ok }];
   }
   if (/^(read|grep|glob|find|ls|view|list_dir|search|codebase_search)/.test(tool)) return [{ kind: 'lookup', path, ok }];
   return [{ kind: 'other', ok }];
@@ -89,7 +100,7 @@ export function codexScriptActions(script, ok = null) {
   const patchStatus = calls.some(c => c.shell !== undefined) ? null : ok;
   const actions = calls.sort((a, b) => a.index - b.index).flatMap(call => {
     if (call.shell !== undefined) return shellActions(call.shell, calls.length === 1 ? ok : null);
-    return SCRATCH.test(call.path) ? [] : [{ kind: 'edit', path: call.path, ok: patchStatus }];
+    return [{ kind: 'edit', path: call.path, ok: patchStatus }];
   });
   return actions.length ? actions : [{ kind: 'other', ok }];
 }

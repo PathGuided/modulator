@@ -15,11 +15,11 @@ export function sessionHabits({ turns }, { minTurns = 8 } = {}) {
   let blind = 0;
   const failed = new Set();
   for (const a of flat) {
-    if (isEdit(a)) failed.clear();
-    else if (a.command) {
+    if (a.command) {
       if (failed.delete(a.command)) blind += 1;
       if (a.ok === false) failed.add(a.command);
     }
+    if (isEdit(a)) failed.clear();
   }
   return {
     turns: turns.length, actions: flat.length,

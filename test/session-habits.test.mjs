@@ -159,3 +159,23 @@ test('Pi model switches retain provider identity and nonzero exits fail without 
   const reply = { type: 'message', message: { role: 'assistant', model: 'deepseek/deepseek-flash', content: [] } };
   assert.equal(load(t, [edit, reply]).model, 'mixed');
 });
+
+// node --test --test-name-pattern='output routing' test/session-habits.test.mjs
+test('output routing distinguishes discarded patches, diagnostics and retried file writes', () => {
+  const turns = [{ actions: toolActions('write', { path: '.claude/commands/review.md' }, true) }];
+  const run = (cmd, ok = true) => turns.push({ actions: shellActions(cmd, ok) });
+  run('echo diagnostic >&2');
+  run('printf x >/dev/null');
+  run('cat template > generated', false);
+  run('cat template > generated', false);
+  run('cat template > generated');
+  run('git diff >/dev/null; git diff --output=patch.txt; git diff | wc -l; git diff 2>&1 >/dev/null');
+  const stats = () => sessionHabits({ turns }, { minTurns: 1 });
+  assert.equal(stats().edits, 2);
+  assert.equal(stats().blind_retries, 2);
+  assert.equal(stats().read_own_diff, false);
+  run('git diff 2>/dev/null');
+  assert.equal(stats().read_own_diff, true);
+  assert.deepEqual(kinds(shellActions('cat template 2>/dev/null > generated')), ['script_edit']);
+  assert.deepEqual(kinds(codexScriptActions('*** Update File: /tmp/project/.codex/config.toml')), ['edit']);
+});
