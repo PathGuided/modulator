@@ -122,10 +122,10 @@ Adapters capture structured observations (file excerpts, directory entries, Git 
 
 - **`chat` (default):** Runs only lightweight ergonomics and output-hygiene rules (`edit-mismatch`, `missing-path`, `recover-truncated-write`, `offload-large-output`, `shell-output-compact`, `block-root-traversal`). Adds zero start-prompt bytes and zero extra sessions.
 - **`build`:** Adds workspace facts, regression and diff-hygiene gates, workhorse batching/edit habits, optional stack checks, and `fresh-self-review`.
-  > **Cost & privacy note for `build`:** Finishing a `build` on an eligible workhorse model can start **one isolated same-model review session**, which makes additional billable requests and sends the review brief, diff, and inspected files to your configured provider. Disable automatic review anytime with `--modulator-no-review`, `MODULATOR_NO_REVIEW=1` (or `PI_MODULATOR_NO_REVIEW=1`), or `/modulator review-off`.
-
-  **Frontier models:** `fresh-self-review`, `inspect-diff`, `use-edit-tools`, `batch-calls`, and the Elixir stack's `elixir-mix-exunit-guidance` do not run on Claude Opus or Sonnet (4 and later), GPT-5 or o3 (including their mini versions), or Gemini 2.5 Pro or 3.x Pro. The other `build` rules run on every model. Matching is by model name, so a frontier model outside these families gets all of the rules, including self-review.
+  > **Cost & privacy note for `build`:** Finishing a `build` on an eligible workhorse model can start **one isolated same-model review session**, which makes additional billable requests and sends the review brief, diff, and inspected files to your configured provider. Frontier model families are excluded from automatic self-review by default. Disable automatic review anytime with `--modulator-no-review`, `MODULATOR_NO_REVIEW=1` (or `PI_MODULATOR_NO_REVIEW=1`), or `/modulator review-off`.
 - **`review`:** Runs read-only caller tracing, live-probe reminders, and verdict-consistency gates. Select initial roles at startup (`--modulator-role build` or `MODULATOR_ROLE=build`) so `start` rules run on Turn 0.
+
+**Frontier models:** `fresh-self-review`, `inspect-diff`, `use-edit-tools`, `batch-calls`, and the Elixir stack's `elixir-mix-exunit-guidance` do not run on Claude Opus or Sonnet (4 and later), GPT-5 or o3 (including their mini versions), or Gemini 2.5 Pro or 3.x Pro. The other `build` rules run on every model. Matching is by model name, so a frontier model outside these families gets all of the rules, including self-review.
 
 ### Three-layer rule precedence (`team > stack > universal`)
 
