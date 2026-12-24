@@ -1582,7 +1582,8 @@ setTimeout(() => process.exit(1), 4000);
   process.env.PATH = ws.outer + delimiter + originalPath;
   try {
     const result = await runPiSubsessionReview({
-      workspacePath: ws.dir, stateDir: ws.stateDir, model: 'fixture/model', reviewDepth: 1, signal: controller.signal,
+      workspacePath: ws.dir, projectRoot: ws.dir, stateDir: ws.stateDir, recordsDir: join(ws.stateDir, 'records'),
+      model: 'fixture/model', reviewDepth: 1, signal: controller.signal,
     });
     assert.equal(result.verdict, 'cancelled');
     const pid = Number(readFileSync(ready, 'utf8'));
@@ -1606,6 +1607,47 @@ console.log(JSON.stringify({ type: 'message_end', message: { role: 'assistant', 
 const addRoute = () => piAi.fauxAssistantMessage([piAi.fauxToolCall('edit', {
   path: 'src/routes.mjs', edits: [{ oldText: "'/health',", newText: "'/health',\n  '/metrics'," }],
 })], { stopReason: 'toolUse' });
+
+// node --test --test-name-pattern='review stores nothing' test/v2-e2e.test.mjs
+test('v2 review stores nothing in the project it reviews, and keeps using folders outside it', async t => {
+  // Stand-in reviewer: writes to each folder it receives, as the extension does.
+  const review = async ({ cwd = '.', folders }) => {
+    const ws = makeTempGitRepo();
+    t.after(ws.cleanup);
+    writeFileSync(join(ws.outer, 'pi'), `#!/usr/bin/env node
+const fs = require('node:fs');
+for (const name of ${JSON.stringify(Object.keys(folders))}) {
+  fs.mkdirSync(process.env[name], { recursive: true });
+  fs.writeFileSync(process.env[name] + '/review.txt', '');
+}
+const text = JSON.stringify({ verdict: 'pass', findings: [] });
+console.log(JSON.stringify({ type: 'message_end', message: { role: 'assistant', stopReason: 'stop', content: [{ type: 'text', text }] } }));
+`, { mode: 0o755 });
+    const paths = Object.fromEntries(Object.entries(folders).map(([name, path]) => [name, join(ws.dir, path)]));
+    const run = await runV2PiSession({
+      workspace: { ...ws, dir: join(ws.dir, cwd) },
+      env: { PI_MODULATOR_ROLE: 'build', PATH: ws.outer + delimiter + process.env.PATH, ...paths },
+      prompts: ['Add the route'],
+      responses: [
+        () => piAi.fauxAssistantMessage([piAi.fauxToolCall('edit', {
+          path: join(ws.dir, 'src/routes.mjs'), edits: [{ oldText: "'/health',", newText: "'/health',\n  '/metrics'," }],
+        })], { stopReason: 'toolUse' }),
+        () => piAi.fauxAssistantMessage([piAi.fauxToolCall('modulator_complete_build', { summary: 'Done', tests_run: [] })], { stopReason: 'toolUse' }),
+      ],
+    });
+    assert.equal(run.toolResults[1].details.reviewResult?.verdict, 'pass', run.toolResults[1].firstText);
+    assert.equal(run.gitStatus, ' M src/routes.mjs\n');
+    return Object.values(paths).map(path => existsSync(join(path, 'review.txt')));
+  };
+  assert.deepEqual(await review({ folders: {
+    PI_MODULATOR_STATE_DIR: 'state', PI_MODULATOR_RECORDS_DIR: 'records', MODULATOR_EVENTS_DIR: 'events',
+  } }), [false, false, false]);
+  // The project is the whole repository, also when the build runs in a subfolder.
+  assert.deepEqual(await review({ cwd: 'src', folders: {
+    PI_MODULATOR_STATE_DIR: '../own-state', PI_MODULATOR_RECORDS_DIR: '../own-records', MODULATOR_EVENTS_DIR: 'events',
+  } }), [true, true, false]);
+  assert.deepEqual(await review({ cwd: 'src', folders: { PI_MODULATOR_RECORDS_DIR: 'records' } }), [false]);
+});
 
 // node --test --test-name-pattern='review receives' test/v2-e2e.test.mjs
 test('v2 review receives a whole spec larger than one argument without storing it in events or records', async t => {
