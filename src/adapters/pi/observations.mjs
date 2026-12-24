@@ -2652,7 +2652,7 @@ export function captureStackObservations({
       const knownMixFailure = powerShellMix?.command === command &&
         (isError || (exitCode != null && exitCode !== 0)) &&
         (!powerShellMix.needsSummary || hasExUnitFailures(outputText));
-      const mixCheck = elixirContext && (knownMixFailure || isMixCheck(command, cwd));
+      const mixCheck = elixirContext && ((knownMixFailure && powerShellMix.verifiesInputs) || isMixCheck(command, cwd));
       const tr = captureTestRun
         ? extractTestRunObservation({
             command: runCommandForObs,

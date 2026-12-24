@@ -6,7 +6,7 @@ import {
   isVerificationCommand,
   sha256Prefixed,
 } from './pi/observations.mjs';
-import { ELIXIR_INPUT_GLOBS, matchesAnyGlob, RE_ELIXIR_NON_CHECK_CMD, TS_INPUT_GLOBS } from '../detectors/helpers.mjs';
+import { ELIXIR_INPUT_GLOBS, matchesAnyGlob, RE_ELIXIR_NON_CHECK_CMD, RE_MIX_NO_RESULT, TS_INPUT_GLOBS } from '../detectors/helpers.mjs';
 import { isCurrentDirectoryTool, powerShellMixInfo } from '../shell-command.mjs';
 
 // Differs from every real input digest, so inputs compared with it count as changed.
@@ -136,13 +136,19 @@ export function createStackSession({ observeTypeScript, observeElixir }) {
       const digests = {};
       if (powerShell) {
         const { checks, statusChecks } = powerShellMixInfo(command);
-        const eligible = check => !isCurrentDirectoryTool(check[0], cwd) && !RE_ELIXIR_NON_CHECK_CMD.test(check.join(' '));
+        const eligible = check => {
+          // --no-compile can report a regression but cannot verify edits.
+          const skip = check[1] === 'test' ? RE_MIX_NO_RESULT : RE_ELIXIR_NON_CHECK_CMD;
+          return !isCurrentDirectoryTool(check[0], cwd) && !skip.test(check.join(' '));
+        };
         const mixStatus = statusChecks?.length > 0 && statusChecks.every(eligible);
-        if (mixStatus || checks?.some(eligible)) {
-          digests.powerShellMix = { command, needsSummary: !mixStatus };
+        const candidates = mixStatus ? statusChecks : checks?.filter(eligible);
+        if (candidates?.length) {
+          const verifiesInputs = candidates.every(check => !RE_ELIXIR_NON_CHECK_CMD.test(check.join(' ')));
+          digests.powerShellMix = { command, needsSummary: !mixStatus, verifiesInputs };
         }
       }
-      if (elixir && (digests.powerShellMix || isMixCheck(command, cwd))) {
+      if (elixir && (digests.powerShellMix?.verifiesInputs || isMixCheck(command, cwd))) {
         digests.elixir = computeElixirInputDigest(cwd).digest;
       }
       if (ts && (isVerificationCommand(command, cwd) || command.trim() === ts.pendingEsmError?.originalCommand)) {

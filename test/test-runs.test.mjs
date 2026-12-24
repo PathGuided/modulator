@@ -350,12 +350,13 @@ for (const elixir of [true, false]) {
     const open = () => engine.getOpenObligations(controller.getEmittedEvents()[0].session_id)
       .some(({ rule_id }) => rule_id === 'green-checkpoint');
     await run('edit');
-    await run('mix.bat test');
-    const command = elixir ? 'mix test' : 'mix.ps1 test';
+    const batch = elixir ? 'mix.bat test' : 'mix.bat test --no-compile';
+    await run(batch);
+    const command = elixir ? 'mix test' : 'mix.ps1 test --no-compile; Write-Host done';
     await run(command, '2 tests, 1 failure');
     await run(command, '2 tests, 1 failure');
     assert.equal(open(), true);
-    await run('mix.bat test');
+    await run(batch);
     assert.equal(open(), false);
   });
 }
@@ -952,7 +953,10 @@ test('exit code 0 of plain mix in PowerShell hides a failure', () => {
   assert.equal(read('mix test', 0, 'FAILED to connect, retrying\n2 tests, 0 failures').command, null);
   assert.equal(read('mix test', 0, '1 doctest, 3 tests, 1 failure, 1 skipped\n2 tests, 0 failures').exitCode, 1);
   // Output from a second program cannot establish that Mix failed.
-  for (const command of ['echo "2 tests, 1 failure"; mix compile', 'mix format && npm test']) {
+  for (const command of [
+    'echo "2 tests, 1 failure"; mix compile', 'mix format && npm test',
+    'mix run -e \'IO.puts("2 tests, 1 failure")\'; mix compile',
+  ]) {
     assert.equal(read(command).command, null);
     assert.deepEqual(read(command, 0, '2 tests, 1 failure'), { command: null, exitCode: 0 });
     assert.deepEqual(read(command, 1), { command, exitCode: 1 });

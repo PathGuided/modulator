@@ -1,6 +1,7 @@
 // Universal build & chat detectors for Pi Modulator v2.
 // Pure, deterministic, zero external deps, zero live I/O/git/clock/network/model calls.
 
+import { createHash } from 'node:crypto';
 import {
   EDIT_TOOLS,
   LOOKUP_TOOLS,
@@ -31,6 +32,14 @@ import {
   unknownResult,
 } from './helpers.mjs';
 import { testCaseName, testCheckKey } from '../shell-command.mjs';
+
+// Match the revision recorded by the shell adapters on a clean checkout.
+function observedTestRevision(event) {
+  if (hasMissingObservation(event, ['git'])) return null;
+  const git = event?.observations?.git;
+  if (git?.dirty !== false || git.diff_sha256) return git?.diff_sha256;
+  return git.head_sha ? 'sha256:' + createHash('sha256').update(git.head_sha).digest('hex') : null;
+}
 
 function extractNearbyFact(event) {
   const obs = event?.observations;
@@ -542,7 +551,8 @@ export const UNIVERSAL_BUILD_DETECTORS = Object.freeze([
       if (isCancelledOrTimedOut(event)) return unknownResult();
       if (hasMissingObservation(event, ['test_runs'])) return unknownResult();
 
-      const currentRev = getLatestDiffSha256(event, state);
+      const currentRev = event.observations?.git?.dirty === false
+        ? observedTestRevision(event) : getLatestDiffSha256(event, state);
       if (!currentRev) return unknownResult();
       const origin = extractOrigin(state, paramsOrOrigin);
       const runs = collectTestRuns(event, state).filter(({ event: ev }) =>
@@ -554,7 +564,7 @@ export const UNIVERSAL_BUILD_DETECTORS = Object.freeze([
       const inputs = event.observations?.facts?.elixir_input_digest;
       const revisions = runs.map(entry => {
         const { event: observed, run } = entry;
-        if (!inputs || run.revision_sha256 !== inputs || observed.observations?.git?.diff_sha256 !== currentRev) return entry;
+        if (!inputs || run.revision_sha256 !== inputs || observedTestRevision(observed) !== currentRev) return entry;
         const facts = observed.observations.facts;
         if (facts?.elixir_input_digest !== inputs || !Object.hasOwn(facts, 'elixir_check_verified')) return entry;
         if (run.passed && !(facts.elixir_check_verified && facts.elixir_check_digest === inputs)) return entry;

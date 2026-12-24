@@ -310,6 +310,11 @@ export function powerShellToPosix(command) {
     filters.every(words => supported(words?.[0]))) ? posix : null;
 }
 
+function isOutputMarker(words) {
+  return /^(?:echo|write-host|write-output)$/i.test(words[0]) &&
+    words.length === 2 && /^[\w .-]+$/.test(words[1]);
+}
+
 // PowerShell resolves plain Mix to mix.ps1, which can exit successfully after
 // a failure. Inspect the executable before stripping launcher suffixes. Keep
 // arguments as tokens so quoted selectors never need to be parsed a second time.
@@ -342,15 +347,14 @@ export function powerShellMixInfo(command) {
       // attributing another test runner's output to Mix.
       const filter = commands[index - 1]?.operator === '|' &&
         (filtersKeepEnd([words]) || /^(?:select(?:-object|-string)?|tee-object|out-(?:string|host))$/i.test(executable));
-      const marker = /^(?:echo|write-host|write-output)$/i.test(words[0]) &&
-        words.length === 2 && /^[\w .-]+$/.test(words[1]);
-      if (!filter && !marker && executable !== 'cd') otherCommand = true;
+      if (!filter && !isOutputMarker(words) && executable !== 'cd') otherCommand = true;
       continue;
     }
     // A masked check can still supply totals. A separate task such as
     // "mix format; npm test" does not affect the final test result.
     if (masked ? verifies : launcher[1]?.toLowerCase() !== '.bat') hidesFailure = true;
     if (verifies) checks.push(invocation);
+    else if (commands.length > 1) otherCommand = true;
   }
   return { hidesFailure, checks: otherCommand ? [] : checks, statusChecks: mixStatus ? statusChecks : [], otherCommand };
 }
@@ -592,7 +596,7 @@ export function filtersKeepEnd(filters) {
  */
 export function testCheckKey(command) {
   const checks = parseShellCommand(command)?.segments
-    .filter(({ tokens }) => !['set', 'echo', 'printf'].includes(tokens[0]))
+    .filter(({ tokens }) => !['set', 'echo', 'printf'].includes(tokens[0]) && !isOutputMarker(tokens))
     .map(({ tokens }) => {
       // A failed PowerShell script and its batch rerun share history.
       // Keep this equivalence out of the parser that grants pass evidence.

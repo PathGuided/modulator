@@ -525,6 +525,13 @@ describe('Universal Build & Chat Detectors', () => {
     assert.equal(recovered(SHA_A, SHA_B), true);
     assert.equal(recovered(SHA_C, SHA_B), false);
     assert.equal(recovered(SHA_A, SHA_C), false);
+    const clean = head => ({ dirty: false, head_sha: head });
+    verified.observations.git = clean('a'.repeat(40));
+    const onHead = head => run('tests_green', makeFinish({ seq: 2, observations: {
+      git: clean(head), facts: { elixir_input_digest: SHA_B },
+    } }), { history: [verified], origin: { command: 'mix test' } }).matched;
+    assert.equal(onHead('a'.repeat(40)), true);
+    assert.equal(onHead('b'.repeat(40)), false);
   });
 
   // node --test --test-name-pattern="differently wrapped" test/detectors-transforms.test.mjs
