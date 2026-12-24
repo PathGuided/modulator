@@ -125,6 +125,15 @@ All adapters read `.modulator/config.json` independently of `.modulator/pack.jso
 
 Use `modulator explain --repo . --adapter <pi|dsh|opencode>` (or `/modulator explain` inside Pi) to inspect the effective rules after config and pack resolution.
 
+## Unresolved checks in Pi
+
+A build can end while a finish check is still open, because [refusals are limited](../packs/README.md#unresolved-checks-and-self-review). Pi's exit code stays the same, but scripts can read the open checks, including those with `"blocks_review": false`:
+
+- **`modulator_complete_build`:** `details.unresolvedChecks` lists each open check with its `ruleId`, `reason`, `message` and `blocksReview`. The list is empty when none is open. `details.ok` means only that the build ended.
+- **An ordinary stop:** the session gets a `modulator-unresolved-checks` custom entry with the same list in `data.checks`. `--mode json` prints it as an `entry_appended` event. The model does not see it. There is no entry when no check is open.
+
+The list covers one finish. Once a finish ends, its open checks are closed, and a later finish lists them only if they are triggered again. In `silent` mode nothing is enforced, so there is no list.
+
 ## Automatic stack packs
 
 When nobody has chosen stacks, Pi, DSH, OpenCode and `modulator explain` load the bundled pack for each stack they find in the project:

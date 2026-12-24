@@ -1275,6 +1275,7 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 								ruleIds: result.ruleIds ?? [],
 								reviewResult: result.reviewResult ?? null,
 								enteredRepairPhase: result.enteredRepairPhase ?? null,
+								...(result.unresolvedChecks ? { unresolvedChecks: result.unresolvedChecks } : {}),
 							},
 							isError: true,
 							...(result.stopped ? { terminate: true } : {}),
@@ -1287,9 +1288,12 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 					return {
 						content: [{
 							type: "text",
-							text: rejected.length
-								? `Build completion accepted. Review findings not applied: ${rejected.map((r: any) => r.number).join(", ")}.`
-								: "Build completion accepted.",
+							text: [
+								result.incompleteVerification ?? "Build completion accepted.",
+								...(rejected.length
+									? [`Review findings not applied: ${rejected.map((r: any) => r.number).join(", ")}.`]
+									: []),
+							].join(result.incompleteVerification ? "\n" : " "),
 						}],
 						details: {
 							ok: true,
@@ -1299,6 +1303,8 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 							reviewResult: result.reviewResult ?? null,
 							...(rejected.length ? { rejectedFindings: rejected } : {}),
 							reviewSkipReason: result.reviewSkipReason ?? null,
+							// ok means that the build ended. Checks listed here were not resolved.
+							...(result.unresolvedChecks ? { unresolvedChecks: result.unresolvedChecks } : {}),
 						},
 						terminate: true,
 					};

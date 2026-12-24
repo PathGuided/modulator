@@ -34,6 +34,10 @@ Resolution rules:
 
 A rule with `if_ignored.refuse` holds a finish open. When the refusal limit is reached, the finish is accepted with the check still unresolved. By default an unresolved check also skips the automatic self-review, because the code may be broken or unverified. Set `"blocks_review": false` beside `refuse` when the check does not say that. Of the bundled rules, only `inspect-diff` does this: an unread diff is a reason to review.
 
+In Pi, a finish that ends this way warns the user once with "Incomplete verification", the open checks and the limit that stopped the refusals: the refusal limit, the spending limit or the time limit. Without a UI, as in `--print` and JSON modes, the warning goes to stderr. There is no warning when every open check sets `"blocks_review": false`. Pi's exit code does not change.
+
+A rule's own `limit` also ends its refusals, without a warning, because its author chose that number. [Unresolved checks in Pi](../docs/cli-and-configuration.md#unresolved-checks-in-pi) describes how scripts can read the open checks.
+
 ## Model Exclusions
 
 Rules tuned specifically for affordable workhorse habits (such as serial-call batching, shell-edit reminders, unread-diff prompts, review inspection nudges, and default isolated self-review) exclude high-cost frontier model families via `when.model.exclude` after router/provider prefix normalization. Universal ergonomics, safety, regression guards, and compiler/typecheck obligations apply across all models. Teams can override any rule's `when.model` condition at the `team` layer.
