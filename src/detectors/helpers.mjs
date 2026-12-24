@@ -56,7 +56,7 @@ export function isNonCheckTsCommand(command) {
   if (tool === 'npx') {
     end = npxCommandIndex(invocation);
     if (end >= invocation.length) return true;
-  } else if (tool === 'npm' && invocation.some(arg => /^(?:run|run-script|test|t)$/.test(arg))) {
+  } else if (tool === 'npm' && invocation.some(arg => /^(?:run|run-script|test|t|exec|x)$/.test(arg))) {
     const separator = invocation.indexOf('--');
     end = separator < 0 ? invocation.length : separator;
   } else {

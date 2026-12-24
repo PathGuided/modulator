@@ -1111,7 +1111,7 @@ function npmScriptArgs(args) {
       continue;
     }
     const width = npmOptionWidth(arg, args[i + 1]);
-    if (!width) return null;
+    if (!width || (width === 2 && args[i + 1] === '--')) return null;
     i += width - 1;
   }
   return forwarded;
@@ -1312,8 +1312,9 @@ function classifyDirectCommandTokens(tokens, segCwd, repoRoot, rawText, depth = 
     // Skip flags like `--silent`, `--prefix`, `-s`; validate directory overrides stay inside checkout.
     while (subIdx < rest.length && rest[subIdx].startsWith('-')) {
       const flag = rest[subIdx];
-      if (headBase === 'pnpm' && (flag === '-r' || flag === '--recursive')) {
+      if (headBase === 'pnpm' && /^(?:-r|--recursive|--parallel|--no-bail|--(?:no-)?sort|--stream|--aggregate-output|--workspace-concurrency=\d+)$/.test(flag)) {
         recursive = true;
+        if (timing) timing.exempt = true;
         subIdx += 1;
         continue;
       }
@@ -1338,7 +1339,7 @@ function classifyDirectCommandTokens(tokens, segCwd, repoRoot, rawText, depth = 
         // An early -- also ends npm parsing for options after the subcommand.
         // Do not infer a script or project from that unsupported argument order.
         const width = npmOptionWidth(flag, rest[subIdx + 1]);
-        if (!width) {
+        if (!width || (width === 2 && rest[subIdx + 1] === '--')) {
           if (timing) timing.exempt = true;
           return { kind: 'other', raw: rawText };
         }

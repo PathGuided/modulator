@@ -2599,10 +2599,12 @@ test('Compiler evidence requires a stable snapshot, process status and project c
     'env.exe CI=1 npm.cmd run typecheck --all', 'CI=1 npm run typecheck --all=true',
     'npx --all tsc --noEmit', 'env.exe CI=1 npx.cmd --all -- tsc.cmd --noEmit',
     'pnpm tsc --noEmit', 'npm exec -- tsc --noEmit', 'npm run -s typecheck',
+    'npm --all exec -- tsc --noEmit', 'npm --all x -- tsc --noEmit',
   ]) {
     assert.equal(check(cmd).facts.ts_typecheck_verified, true, cmd);
   }
   assert.notEqual(check('npm.cmd run typecheck -- --all').facts.ts_typecheck_verified, true);
+  assert.notEqual(check('npm exec -- tsc --all').facts.ts_typecheck_verified, true);
   writeFileSync(join(cwd, 'packages/other/src/other.ts'), 'export const changed = 1;');
   const command = 'tsc -p packages/other';
   assert.equal(check(command).facts.ts_typecheck_verified, true);
