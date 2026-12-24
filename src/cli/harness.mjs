@@ -10,7 +10,7 @@ import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { isPathOutsideCheckout } from '../adapters/pi/index.mjs';
 import { hangupStopsRun } from '../hangup.mjs';
-import { openPiModel } from '../harness/pi-model.mjs';
+import { openPiFileTools, openPiModel } from '../harness/pi-model.mjs';
 import { runSession } from '../harness/session.mjs';
 import { defaultStateDir } from '../packs/index.mjs';
 
@@ -28,6 +28,7 @@ Options:
   --minutes <n>                        Time limit (default: 60)
   --stack <name>                       Add a stack pack, such as typescript-node (repeatable)
   --mode <active|silent|off>           Modulator mode (default: MODULATOR_MODE or active)
+  --pi-tools                           Give the model Pi's read, edit and write tools as well as bash
 
 "build" needs a clean checkout and leaves its changes there, uncommitted.
 "review" works in a temporary clone.
@@ -159,6 +160,7 @@ async function run(argv, openModel, cancel) {
     options: {
       model: { type: 'string' }, 'review-model': { type: 'string' }, budget: { type: 'string', default: '5' }, minutes: { type: 'string', default: '60' },
       stack: { type: 'string', multiple: true, default: [] }, mode: { type: 'string', default: process.env.MODULATOR_MODE || 'active' },
+      'pi-tools': { type: 'boolean', default: false },
       help: { type: 'boolean', short: 'h' },
     },
   });
@@ -190,6 +192,7 @@ async function run(argv, openModel, cancel) {
     const status = await execute('git', ['status', '--porcelain'], { cwd: root, signal: cancel.signal });
     if (status) throw new Error('The checkout has uncommitted changes. Commit them or use a new worktree.');
   }
+  const createFileTools = values['pi-tools'] ? await openPiFileTools() : null;
   const model = await openModel(values.model, root);
   const reviewModel = values['review-model'] ? await openModel(values['review-model'], root) : model;
   for (const { warning, priced, label } of new Set([model, reviewModel])) {
@@ -213,7 +216,7 @@ async function run(argv, openModel, cancel) {
         role, task, cwd, repoPath: root, complete: model.complete, retry: model.retry, model: model.label, contextWindow: model.contextWindow,
         reviewer: { complete: reviewModel.complete, retry: reviewModel.retry, model: reviewModel.label, contextWindow: reviewModel.contextWindow },
         mode: values.mode, stacks: values.stack, stateDir, runDir, spend, minutes, onWarning: warn,
-        signal, startedAt,
+        createFileTools, signal, startedAt,
       });
     } catch (error) {
       if (!signal.aborted) throw error;
