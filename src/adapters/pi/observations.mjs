@@ -1228,8 +1228,10 @@ function classifyDirectCommandTokens(tokens, segCwd, repoRoot, rawText, depth = 
     // npx passes options after the executable to that program.
     const optionEnd = separator < 0 ? rest.length : separator;
     const npmArgs = headBase === 'npx' ? Math.min(optionEnd, npxCommandIndex(rest)) : optionEnd;
-    const npmInfo = (headBase === 'npm' || headBase === 'npx') &&
-      rest.slice(1, npmArgs).some(arg => /^(?:--usage|--versions|-v)(?:=|$)/.test(arg));
+    const npmInfo = (headBase === 'npm' || headBase === 'npx') && (
+      tokens.slice(0, idx).some(arg => /^npm_config_usage=(?!false$).+/i.test(arg)) ||
+      rest.slice(1, npmArgs).some(arg => /^(?:--usage|--versions|-v)(?:=|$)/.test(arg))
+    );
     if (npmInfo || rest.some(arg => /^(?:--if-present|--dry-run|--help|-h|--version)(?:=|$)/.test(arg))) {
       if (timing) timing.exempt = true;
       return { kind: 'other', raw: rawText };
