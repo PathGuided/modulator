@@ -87,6 +87,19 @@ const LIFECYCLE_HOOKS = new Map([
   ['restart', [...STOP_HOOKS, ...START_HOOKS, 'prerestart', 'restart', 'postrestart']],
 ]);
 
+// Only normalize npm aliases for hook inspection. They do not establish
+// which checks ran or whether they passed.
+function npmTimingCommand(name) {
+  const command = name.replace(/[A-Z]/g, letter => '-' + letter.toLowerCase());
+  if (/^(?:in|ins|inst|insta|instal|isnt|isnta|isntal|isntall)$/.test(command)) return 'install';
+  if (['clean-install', 'install-clean', 'isntall-clean', 'ic'].includes(command)) return 'ci';
+  if (['clean-install-test', 'sit'].includes(command)) return 'install-ci-test';
+  if (['rum', 'urn', 'run-script'].includes(command)) return 'run';
+  if (command === 'tst') return 'test';
+  if (command === 'verison') return 'version';
+  return command;
+}
+
 const KNOWN_VERIFY_SCRIPTS = new Set([
   'test', 't', 'typecheck', 'check', 'lint', 'db:test-rollback', 'migrate',
 ]);
@@ -1057,13 +1070,17 @@ function classifyDirectCommandTokens(tokens, segCwd, repoRoot, rawText, depth = 
   const head = rest[0];
   const headBase = basename(head).toLowerCase();
   if (timing && PACKAGE_RUNNERS.has(headBase)) {
-    // Arguments after the separator belong to the script. In contrast,
-    // npm exec -- <command> names the program that we still need to inspect.
+    // Strip optional flags before deciding whether the separator precedes
+    // a script name or introduces arguments for an already selected script.
     const separator = rest.indexOf('--');
-    if (separator > 1 && rest.slice(1, separator).some(arg =>
-      ['test', 't', 'run', 'run-script', 'start', 'stop', 'restart'].includes(arg))) {
-      const needsScript = ['run', 'run-script'].includes(rest[separator - 1]);
-      rest = needsScript ? rest.toSpliced(separator, 1) : rest.slice(0, separator);
+    const args = (separator < 0 ? rest : rest.slice(0, separator))
+      .filter(arg => !['--if-present', '--silent', '-s'].includes(arg));
+    rest = args;
+    if (separator >= 0) {
+      const run = args.findIndex(arg => ['run', 'run-script', 'rum', 'urn'].includes(arg));
+      const namedScript = run >= 0 ? run + 1 < args.length :
+        args.some(arg => ['test', 't', 'tst', 'start', 'stop', 'restart'].includes(arg));
+      if (!namedScript) rest = args.concat(tokens.slice(idx + separator + 1));
     }
   }
   // Keep wrapper inspection separate from exit-code evidence. A timeout
@@ -1127,12 +1144,6 @@ function classifyDirectCommandTokens(tokens, segCwd, repoRoot, rawText, depth = 
             /^(?:--recursive|-r|--dir|--workspace-root|-W|-F|recursive|r)(?:=|$)/.test(arg)))) {
         timing.exempt = true;
       }
-    }
-    // Optional scripts can still execute. Inspect their bodies for timers and
-    // migrations without changing what their exit status proves.
-    if (timing && rest.some(arg => arg === '--if-present' || arg === '--silent' || arg === '-s')) {
-      const plain = rest.filter(arg => !['--if-present', '--silent', '-s'].includes(arg));
-      return classifyDirectCommandTokens(plain, segCwd, repoRoot, rawText, depth, timing);
     }
     if (rest.some(arg => /^(?:--if-present|--dry-run|--help|-h|--version)(?:=|$)/.test(arg))) {
       if (timing) timing.exempt = true;
@@ -1226,7 +1237,8 @@ function classifyDirectCommandTokens(tokens, segCwd, repoRoot, rawText, depth = 
         effectiveSegCwd = nextDir.absPath;
       }
     }
-    const sub = rest[subIdx] ?? (timing && headBase === 'yarn' ? 'install' : null);
+    let sub = rest[subIdx] ?? (timing && headBase === 'yarn' ? 'install' : null);
+    if (timing && headBase === 'npm' && sub) sub = npmTimingCommand(sub);
     if (!sub) return { kind: 'other', raw: rawText };
 
     // `pnpm exec tsc ...` / `yarn exec tsc ...` / `yarn tsc ...`
@@ -1522,10 +1534,13 @@ const RE_PIPED_SCRIPT = /\|[ \t]*(?:\S*\/)?(?:node|bun|python[\d.]*|ruby|perl|ph
 const RE_BACKGROUND_JOB = /(?<![&<>|])&(?![&>])/;
 
 // Heredoc bodies, quoted text and comments can contain anything, so leave only shell syntax.
-function shellSyntax(command) {
+function shellSyntax(command, keepSubstitutions = false) {
   return command
     .replace(/(<<-?[ \t]*(['"]?)(\w+)\2[^\n]*)\n[\s\S]*?\n[ \t]*\3(?=\n|$)/g, '$1')
-    .replace(/'[^']*'|"(?:\\[\s\S]|[^"\\])*"|\\[\s\S]|(?<=^|\s)#[^\n]*/g, 'x');
+    .replace(/'[^']*'|"(?:\\[\s\S]|[^"\\])*"|\\[\s\S]|(?<=^|\s)#[^\n]*/g, part => {
+      if (keepSubstitutions && part.startsWith('"') && /(?<!\\)(?:\$\(|\x60)/.test(part)) return part;
+      return 'x';
+    });
 }
 
 // Read ordinary shell lists for timing only. Preserve arguments verbatim,
@@ -1574,7 +1589,7 @@ function missingTimeLimit(command, cwd) {
       if (RE_MIGRATION.test(command)) return null;
       // Command substitutions still execute inside double quotes. If the
       // parser cannot isolate them, keep potential hazards visible.
-      const source = /\$\(|\x60/.test(command) ? command : shell;
+      const source = shellSyntax(command, true);
       if (RE_BACKGROUND_JOB.test(source) || /(?<![\w-])g?timeout\s/.test(source)) return null;
       if (/\b(?:npm|npx|pnpm|yarn|bun(?!\s+(?:-|<))|(?:ba|da|z|k)?sh)\s/.test(source)) return null;
     }

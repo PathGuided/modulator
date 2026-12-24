@@ -382,7 +382,10 @@ test('commands without a limit get a time limit by kind of command', async (t) =
 // node --test --test-name-pattern='wrapped and redirected' test/test-runs.test.mjs
 test('wrapped and redirected commands retain explicit limits and package exemptions', (t) => {
   const cwd = repo(t, { deploy: 'prisma migrate deploy', build: 'node build.mjs' });
+  const inline = 'console.log(`npm test`); setInterval(() => {}, 1000)';
   for (const [command, check, other] of [
+    ["node --input-type=module -e '" + inline + "'", true, false],
+    ["node <<'EOF'\n" + inline + '\nEOF', true, false],
     ['timeout 3600 make && npm test', false, false],
     ['set -e; npm test', false, true],
     ['set -e; node --test --test-timeout 5000', false, true],
@@ -431,6 +434,9 @@ test('wrapped and redirected commands retain explicit limits and package exempti
     ['custom-wrapper timeout 3600 make', false, false],
     ['npm run deploy > "test results.log"', false, false],
     ['npm run -- deploy', false, false],
+    ['npm run --silent -- deploy', false, false],
+    ['npm run --if-present -- deploy', false, false],
+    ['npm run --silent -- build', false, true],
     ['npm run -- build', false, true],
     ['pytest -k rollback > results.log', false, true],
     ['node --test test/rollback.test.mjs > results.tap', false, true],
@@ -515,6 +521,7 @@ test('respects package script limits and migrations before timing the whole comm
     ['npm test', false], ['npm run check', false], ['npm run lint', false],
     ['npm run test:ci', false], ['npm run deploy', false], ['npm run build', false],
     ['npm start', false], ['npm ci', false], ['npm install', false], ['yarn', false],
+    ['npm clean-install', false], ['npm ic', false], ['npm clean-install-test', false],
     ['npm run test:report', false], ['npm run test:log', false],
     ['npm run test:db', false], ['npm run typecheck', true],
   ]) {
