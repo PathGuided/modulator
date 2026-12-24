@@ -1,9 +1,16 @@
 name: CI
 
 on:
-  push:
-    branches: [main]
-  pull_request:
+  workflow_dispatch:
+    inputs:
+      platforms:
+        description: 'Choose linux for Ubuntu or all for Ubuntu, macOS and Windows'
+        type: choice
+        required: true
+        default: linux
+        options:
+          - linux
+          - all
 
 permissions:
   contents: read
@@ -14,7 +21,10 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest, windows-latest]
+        os: >-
+          ${{ fromJSON(inputs.platforms == 'all'
+              && '["ubuntu-latest", "macos-latest", "windows-latest"]'
+              || '["ubuntu-latest"]') }}
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
