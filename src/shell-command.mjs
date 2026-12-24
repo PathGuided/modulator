@@ -335,3 +335,26 @@ export function readTestSummary(lines) {
   if (trimmed.some((line) => RE_FAILED_SUMMARY.test(line))) return false;
   return trimmed.some((line) => RE_PASSED_SUMMARY.test(line)) ? true : null;
 }
+
+const DURATION = '\\d+(?:\\.\\d+)?\\s?(?:ms|s|m|h|[µu]s|ns)';
+const RE_CASE_MARK = /^(?:[✔✓✖✗✕×]\s*|(?:not )?ok\b\s*\d*\s*(?:[-+](?:\s+|$))?|(?:PASS|FAIL)\b:?\s*)/i;
+const RE_CASE_TIME = new RegExp([
+  `\\s*[([]${DURATION}(?:\\s${DURATION})*[)\\]]$`, // node:test, Jest, Mocha
+  '\\s+# time=\\S+$', // node-tap, Vitest TAP
+  `(?<=^[✓×].*)\\s+${DURATION}$`, // Vitest
+  `\\s{2,}${DURATION}$`, // pg_regress
+].join('|'));
+
+/**
+ * Name of the test in one line of `passed_cases` or `failed_cases`, without the result mark,
+ * TAP number and duration that change between runs. Returns null when the line does not name
+ * a single test: a skipped or todo test, a TAP group header, a file (`FAIL a.test.js`), or a
+ * TAP line with only a number. A file fails when a new test in it fails.
+ */
+export function testCaseName(line) {
+  const text = line.trim();
+  if (/\s#\s*(?:skip|todo)/i.test(text) || /^(?:not )?ok\b.*\{$/i.test(text)) return null;
+  // Only Vitest names a test after FAIL: `FAIL  a.test.js > group > test`.
+  if (/^(?:PASS|FAIL)\b/i.test(text) && !text.includes(' > ')) return null;
+  return text.replace(RE_CASE_TIME, '').replace(RE_CASE_MARK, '').trim() || null;
+}

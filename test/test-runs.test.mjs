@@ -167,3 +167,103 @@ test('a piped run triggers inspect-diff only when its output shows a pass', asyn
   assert.equal(controller.getEmittedEvents().at(-1).observations.test_runs[0].passed, null);
   assert.equal(await triggers(PASSED), true);
 });
+
+const regressionDetector = createDefaultRegistry().getDetector('tests_regressed_twice');
+
+// Each run is [output, command]. Runs whose output includes a failure exit with 1.
+function regressed(...runs) {
+  const history = runs.map(([outputText, command = 'npm test'], seq) => {
+    const exitCode = /^\s*(?:\x1b\[\d+m)*(?:✖|✕|×|not ok|FAIL)/m.test(outputText) ? 1 : 0;
+    return {
+      type: 'tool_result', tool: 'bash', seq,
+      observations: { test_runs: [extractTestRunObservation({ command, outputText, exitCode, isError: exitCode > 0 })] },
+    };
+  });
+  const result = regressionDetector.run(history.at(-1), { history });
+  return result.facts?.regressed ?? result.matched;
+}
+
+// node --test --test-name-pattern='same test' test/test-runs.test.mjs
+test('recognizes the same test in every run and separates it from a new failing test', () => {
+  for (const [runner, passed, broken, added, name = 'login'] of [
+    [
+      'node:test',
+      '▶ auth\n  ✔ login (1.1ms)\n✔ auth (2ms)',
+      '▶ auth\n  ✖ login (1.3ms)\n✖ auth (2.5ms)\n\n✖ failing tests:\n\n✖ login (1.3ms)',
+      '▶ auth\n  ✖ logout (1ms)\n  ✔ login (1ms)\n✖ auth (3ms)\n\n✖ failing tests:\n\n✖ logout (1ms)',
+    ],
+    [
+      'TAP', // numbers move when a test is added
+      '# Subtest: auth\n    ok 1 - login\n    1..1\nok 1 - auth',
+      '# Subtest: auth\n    ok 1 - logout\n    not ok 2 - login\n    1..2\nnot ok 1 - auth',
+      '# Subtest: auth\n    not ok 1 - logout\n    ok 2 - login\n    1..2\nnot ok 1 - auth',
+    ],
+    [
+      'skip and todo', // `ok` there does not mean that the test passed
+      'ok 1 - login\nok 2 - logout # SKIP\nok 3 - signup # TODO',
+      'not ok 1 - login\nok 2 - logout # SKIP',
+      'ok 1 - login\nnot ok 2 - logout\nnot ok 3 - signup # TODO',
+    ],
+    [
+      'Jest',
+      'PASS src/a.test.js\n  ✓ login (2 ms)',
+      'FAIL src/a.test.js (5.2 s)\n  ✕ login (1 s)',
+      'FAIL src/a.test.js\n  ✓ login\n  ✕ logout (1 ms)',
+    ],
+    ['Jest files', 'PASS src/a.test.js', 'FAIL src/a.test.js', 'FAIL src/a.test.js', false], // could be a new test
+    ['unnamed TAP', 'ok 1 -\nok 2 -', 'ok 1 -\nnot ok 2 -', 'ok 1 -\nok 2 -\nnot ok 3 -', false],
+    [
+      'Vitest',
+      ' \x1b[32m✓\x1b[39m a.test.js\x1b[2m > \x1b[22mlogin\x1b[32m 5\x1b[2mms\x1b[22m\x1b[39m',
+      ' \x1b[31m×\x1b[39m a.test.js\x1b[2m > \x1b[22mlogin\x1b[32m 12\x1b[2mms\x1b[22m\x1b[39m\n FAIL  a.test.js > login',
+      ' ✓ a.test.js > login 4ms\n × a.test.js > logout 1ms\n FAIL  a.test.js > logout',
+      'a.test.js > login',
+    ],
+  ]) {
+    assert.equal(regressed([passed], [broken]), false, `${runner}: one failing run`);
+    assert.equal(regressed([passed], [broken], [broken]), name, `${runner}: regression`);
+    assert.equal(regressed([passed], [added], [added]), false, `${runner}: new test`);
+  }
+  // Only the last duration on the line comes from the runner.
+  assert.equal(regressed(['✔ waits (2 s) (1ms)'], ['✖ waits (3 s) (1ms)'], ['✖ waits (3 s) (1ms)']), false);
+});
+
+// node --test --test-name-pattern='shared test name' test/test-runs.test.mjs
+test('a shared test name in another file does not count as a regression', () => {
+  const green = ['✔ rejects empty input (1ms)'];
+  const both = ['✔ rejects empty input (1ms)\n✖ rejects empty input (1ms)'];
+  const failed = '✖ rejects empty input (1ms)';
+  assert.equal(regressed(green, both, both), false);
+  assert.equal(regressed(green, both, [failed], [failed]), false);
+  assert.equal(regressed(green, [failed, 'node --test new.test.mjs'], [failed, 'node --test new.test.mjs']), false);
+});
+
+// node --test --test-name-pattern='large suite' test/test-runs.test.mjs
+test('a large suite keeps enough cases to tell a regression from a new test', () => {
+  const lines = (count) => Array.from({ length: count }, (_, i) => `✔ case ${i} (1ms)`).join('\n');
+  const broken = [`${lines(99)}\n✖ case 99 (2ms)`];
+  assert.equal(regressed([lines(100)], broken, broken), 'case 99');
+  // The exit code alone would report a regression if the failing line was not read.
+  const added = [`${lines(500)}\n✖ new (2ms)`];
+  assert.equal(regressed([lines(500)], added, added), false);
+});
+
+// node --test --test-name-pattern='green-checkpoint' test/test-runs.test.mjs
+test('green-checkpoint refuses to finish until a regressed test passes', async (t) => {
+  const cwd = repo(t, { test: 'node --test' });
+  const registry = createDefaultRegistry();
+  const packs = loadBundledPacks({ registry }).packs.map(({ pack }) => pack);
+  const adapter = createPiAdapter({ cwd, registry, reviewRunner: async () => ({ verdict: 'pass', findings: [] }) });
+  const engine = createEngine({ packs, registry, capabilities: adapter.getCapabilities(), mode: 'active' });
+  const controller = createPiHookController({ adapter, engine, role: 'build' });
+  const observe = (text, exitCode) => controller.onToolResult({
+    toolName: 'bash', input: { command: 'npm test' }, exitCode, isError: exitCode > 0, content: [{ type: 'text', text }],
+  });
+  const refusedBy = async () => (await controller.onFinishAttempt({ finish_kind: 'completion_tool' })).ruleIds ?? [];
+  await observe('✔ login (1.1ms)', 0);
+  await observe('✖ login (1.3ms)', 1);
+  await observe('✖ login (1.4ms)', 1);
+  assert.ok((await refusedBy()).includes('green-checkpoint'));
+  await observe('✔ login (1.2ms)', 0);
+  assert.equal((await refusedBy()).includes('green-checkpoint'), false);
+});

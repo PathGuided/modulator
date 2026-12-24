@@ -1436,17 +1436,27 @@ export function extractTestRunObservation({
   const conclusive = exitCodeDecides(analysis, succeeded, exitCode);
 
   const text = typeof outputText === 'string' ? outputText : '';
-  const lines = conclusive
-    ? text.split(/\r?\n/).slice(0, 400)
-    : text.replace(/\x1b\[[0-9;]*m/g, '').split(/\r?\n/);
+  const lines = text.replace(/\x1b\[[0-9;]*m/g, '').split(/\r?\n/);
   const failedCases = [];
   const passedCases = [];
-  for (const line of lines) {
+  let openFailures = []; // indentation of failures whose enclosing group is not printed yet
+  for (const [index, line] of lines.entries()) {
     const trimmedLine = line.trim();
     if (!trimmedLine || trimmedLine.length > 512) continue;
-    if (/^(?:✖|FAIL\b|not ok\b|✗)/i.test(trimmedLine)) {
+    const indent = line.search(/\S/);
+    if (/^(?:✖|FAIL\b|not ok\b|✗|✕|×)/i.test(trimmedLine)) {
+      // Far into the output of a command that exited with 0, trust the exit code.
+      if (conclusive && succeeded && index >= 400) continue;
+      if (/^(?:✖|not ok\b)/i.test(trimmedLine)) {
+        // node:test and TAP print a group after its tests. A group that failed because of a
+        // listed test adds nothing, and would make a new failing test look like a regression.
+        const closesFailedGroup = openFailures.some((i) => i > indent);
+        openFailures = [...openFailures.filter((i) => i < indent), indent];
+        if (closesFailedGroup) continue;
+      }
       failedCases.push(trimmedLine);
     } else if (/^(?:✔|PASS\b|ok \d+\b|✓)/i.test(trimmedLine)) {
+      openFailures = openFailures.filter((i) => i <= indent);
       passedCases.push(trimmedLine);
     }
   }
@@ -1469,7 +1479,7 @@ export function extractTestRunObservation({
     ...(revisionSha256 ? { revision_sha256: revisionSha256 } : {}),
     ...(failedCases.length > 0 ? { failed_cases: failedCases.slice(0, 50) } : {}),
     // Passing lines from an unsettled run may be a selection of its output.
-    ...(passedCases.length > 0 && passed !== null ? { passed_cases: passedCases.slice(0, 50) } : {}),
+    ...(passedCases.length > 0 && passed !== null ? { passed_cases: passedCases.slice(0, 400) } : {}),
   };
 }
 
