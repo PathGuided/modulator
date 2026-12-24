@@ -154,10 +154,12 @@ function evaluateRuleTrigger(resolvedRule, event, session, registry, obligations
   if (w.detector) {
     const det = registry.getDetector(w.detector);
     if (!det || typeof det.run !== 'function') return { matched: false };
-    const previous = obligationsMap.get(rule.id);
+    const openOrigins = [...obligationsMap.values()]
+      .filter((obl) => obl.ruleId === rule.id && !obl.cleared)
+      .map((obl) => Object.freeze({ ...obl.origin }));
     const stateView = createDetectorStateView(session, event, {
       obligationsMap,
-      previousOrigin: previous && !previous.cleared ? Object.freeze({ ...previous.origin }) : null,
+      openOrigins: Object.freeze(openOrigins),
     });
     const out = det.run(event, stateView, w.params);
     if (event.type === 'tool_result' && rule.expect && det.events?.includes('finish')) {
@@ -172,12 +174,25 @@ function evaluateRuleTrigger(resolvedRule, event, session, registry, obligations
     if (out && typeof out === 'object') {
       const matched = out.matched === true;
       const detectorFacts = out.facts && typeof out.facts === 'object' && !Array.isArray(out.facts) ? out.facts : null;
-      return { matched, unknown: out.unknown === true, detectorFacts, detectorOrigin: out.origin };
+      return { matched, unknown: out.unknown === true, detectorFacts, detectorOrigin: out.origin, additionalMatches: out.additionalMatches };
     }
     return { matched: false };
   }
 
   return { matched: true, detectorFacts: null };
+}
+
+// Give each check in a batched result its own record and expectation. All still share the rule's limits.
+function* evaluateRuleTriggers(rules, event, session, registry, obligationsMap) {
+  for (const resolvedRule of rules) {
+    const trig = evaluateRuleTrigger(resolvedRule, event, session, registry, obligationsMap);
+    yield { resolvedRule, trig };
+    if (trig.matched && Array.isArray(trig.additionalMatches)) {
+      for (const { origin, facts } of trig.additionalMatches) {
+        yield { resolvedRule, trig: { matched: true, detectorOrigin: origin, detectorFacts: facts } };
+      }
+    }
+  }
 }
 
 function renderTemplateForEvent(template, event, detectorFacts) {
@@ -596,11 +611,10 @@ export function createEngine({
       (event.finish_kind === 'reply' || event.finish_kind === undefined);
 
     // Each observer tracks its own cooldown and session limit.
-    for (const resolvedRule of observerRules) {
-      const { rule } = resolvedRule;
-      if (ordinaryReply || pending.some((obl) => obl.ruleId === rule.id)) continue;
-      const trig = evaluateRuleTrigger(resolvedRule, event, session, registry, session.observerObligations);
+    const eligible = ordinaryReply ? [] : observerRules.filter(({ rule }) => !pending.some(obl => obl.ruleId === rule.id));
+    for (const { resolvedRule, trig } of evaluateRuleTriggers(eligible, event, session, registry, session.observerObligations)) {
       if (!trig.matched) continue;
+      const { rule } = resolvedRule;
 
       const info = describeActionForRule(rule, budgets);
       const rendered = renderTemplateForEvent(info.template, event, trig.detectorFacts);
@@ -636,6 +650,7 @@ export function createEngine({
           resolvedRule,
           event,
           detectorOrigin: trig.detectorOrigin,
+          detectorFacts: trig.detectorFacts,
           recordId,
           recordStore: records,
           saveRecord: saveObserverRec,
@@ -670,7 +685,7 @@ export function createEngine({
     // Proposed escalations never block the active session.
     for (const obl of pending) {
       const { resolvedRule } = obl;
-      const rendered = renderTemplateForEvent(resolvedRule.rule.if_ignored.refuse, event, null);
+      const rendered = renderTemplateForEvent(resolvedRule.rule.if_ignored.refuse, event, obl.facts);
       const recordId = boundedId('obs', event.session_id, ++observerRecordCounter);
       linkRecordToObligation(obl, recordId);
 
@@ -788,8 +803,7 @@ export function createEngine({
       const matchedCandidates = [];
       let reviewUndetermined = false;
       if (!isOrdinaryChatReply) {
-        for (const resolvedRule of activeRules) {
-          const trig = evaluateRuleTrigger(resolvedRule, event, session, registry);
+        for (const { resolvedRule, trig } of evaluateRuleTriggers(activeRules, event, session, registry)) {
           if (!trig.matched) {
             // There are changes, but not enough evidence to tell whether they need a review.
             if (trig.unknown && Object.hasOwn(resolvedRule.rule.do, 'review')) {
@@ -814,6 +828,7 @@ export function createEngine({
             transform_params: info.transform_params,
             obligation: null,
             detectorOrigin: trig.detectorOrigin,
+            detectorFacts: trig.detectorFacts,
           });
         }
       }
@@ -858,7 +873,7 @@ export function createEngine({
         const unresolvedRuleIds = new Set(unresolvedObligations.map((o) => o.ruleId));
 
         const obligationRefuseCandidates = unresolvedObligations.map((obl) => {
-          const rendered = renderTemplateForEvent(obl.resolvedRule.rule.if_ignored.refuse, event, null);
+          const rendered = renderTemplateForEvent(obl.resolvedRule.rule.if_ignored.refuse, event, obl.facts);
           return {
             resolvedRule: obl.resolvedRule,
             action_type: 'refuse',
@@ -930,6 +945,7 @@ export function createEngine({
             resolvedRule,
             event,
             detectorOrigin: cand.detectorOrigin,
+            detectorFacts: cand.detectorFacts,
             recordId,
             recordStore: records,
             saveRecord: saveActiveRec,
