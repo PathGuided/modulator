@@ -1700,9 +1700,15 @@ function simplifyForTiming(command) {
 
 // Use the same command boundaries for root detection, action checks and
 // the quick-command list. A leading redirect must not hide a find action.
+function withoutSearchRedirects(command) {
+  // Keep quoted words intact unless they are the destination of a redirect.
+  return command.replace(/('[^']*'|"(?:\\[\s\S]|[^"\\])*"|\\[\s\S])|(?:&|\d)?>>?(?:&\d|[ \t]*(?:'[^']*'|"(?:\\[\s\S]|[^"\\])*"|[^'"\s;&|()<>])*)/g,
+    (part, literal) => literal ?? ' ');
+}
+
 function searchSyntax(command) {
-  return shellSyntax(command.replace(/(?<=[ \t])(["'])(\/+|-[\w-]+|!|\{\})\1(?=[\s;&|)]|$)/g, '$2'), true)
-    .replace(/(?:&|\d)?>>?(?:&\d|[ \t]*[^\s;&|()]*)/g, ' ')
+  const syntax = shellSyntax(command.replace(/(?<=[ \t])(["'])(\/+|-[\w-]+|!|\{\})\1(?=[\s;&|)]|$)/g, '$2'), true);
+  return withoutSearchRedirects(syntax)
     .replace(/(^|[\n;&|(])([ \t]*)(?:command|env[ \t]+-i|sudo[ \t]+-n)[ \t]+(?=find[ \t])/g, '$1$2');
 }
 
@@ -1720,7 +1726,7 @@ function isQuickSearch(shell, command) {
     // Quoted arrays and "$@" can expand into several words, including actions.
     if (/\$@|\$\{[^}]*@/.test(part)) return false;
     // A quoted scalar pattern is one operand, including a regex anchor.
-    const args = part.slice(find.index + find[0].length)
+    const args = withoutSearchRedirects(part.slice(find.index + find[0].length))
       .replace(/\s-i?(?:name|path|regex|wholename|lname)\s+(?:'[^']*'|"(?:\\[\s\S]|[^"\\])*")(?=\s|$)/g, ' x');
     if (/(?:^|\s)-(?:exec|ok)(?:dir)?\b/.test(args.replace(/['"\\]/g, '')) ||
         /\$[\w{(@#?!*$'"-]/.test(args)) return false;
@@ -1771,7 +1777,7 @@ function missingTimeLimit(command, cwd) {
       // separator, not whitespace introducing a package subcommand.
       const source = search && exposed !== command ? original + ';' + search.replaceAll('\n', ';') : original;
       if (RE_BACKGROUND_JOB.test(source) || /(?<![\w-])g?timeout\s/.test(source)) return null;
-      const programs = search ? source.replace(/(\bfind[ \t]+\/+[ \t]+-i?name[ \t]+)[\w.-]+/g, '$1x') : source;
+      const programs = search ? source.replace(/(\bfind[ \t]+\/+(?=\s)[^;&|()\n]*?[ \t]+-i?name[ \t]+)[\w.-]+/g, '$1x') : source;
       if (/\b(?:npm|npx|pnpm|yarn|bun(?!\s+(?:-|<))|(?:ba|da|z|k)?sh|pwsh|powershell|cmd(?=\s+\/))\s/i.test(programs)) return null;
     }
   }
