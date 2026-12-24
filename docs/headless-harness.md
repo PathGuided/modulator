@@ -88,7 +88,7 @@ modulator-harness build ../spec.md --turns 12
 modulator-harness continue /path/to/run/session.json --turns 5 --mode off
 ```
 
-Every build writes `session.json` to its run folder. The harness does not save or restore your files. Run `continue` in a checkout that already contains the session's changes, with the same `--stack` and `--pi-tools` options. The final diff and the self-review cover everything since the session's starting commit. The spending, time and turn limits apply only to the new run.
+Every build writes `session.json` to its run folder. The harness does not save or restore your files. Run `continue` with `HEAD` at the saved starting commit and the session's changes uncommitted, with the same `--stack` and `--pi-tools` options. The final diff and the self-review cover everything since the session's starting commit. The spending, time and turn limits apply only to the new run.
 
 You can also shorten a saved session or write one by hand:
 
@@ -108,7 +108,7 @@ You can also shorten a saved session or write one by hand:
 
 Modulator takes the earlier calls into account, so limits, cooldowns and open checks continue, and earlier reminders are not sent again. A rule that matched earlier counts as used, even if that session ran without Modulator.
 
-Messages do not show the Git state or which version of the code a test ran on. A saved session therefore also has `events`, with what Modulator observed. When you shorten `messages`, later events are ignored. Without `events`, as in a session written by hand or made with `--mode off`, an earlier passing check does not count, and `unrestored_checks` in the result lists the rules whose earlier state is unknown. An empty list means that all of them were restored.
+Messages do not show the Git state or which version of the code a test ran on. A saved session therefore also has `events`, with what Modulator observed. When you shorten `messages`, later events are ignored. Keep all calls and results from each retained batch or remove `events`. Without `events`, as in a session written by hand or made with `--mode off`, an earlier passing check does not count, and `unrestored_checks` in the result lists the rules whose earlier state is unknown. An empty list means that all of them were restored.
 
 ## Models and credentials
 
@@ -176,7 +176,7 @@ The spending limit is checked before each request, including retries and self-re
 | `Pi has no price for ...` | The spending limit does not apply to that model. Set `--minutes`. |
 | `Unset GIT_DIR before running the harness` | A Git hook or script set it. Unset it, so that Git uses the intended checkout. |
 | `Cannot continue ...` | The saved session cannot be sent to the model. The message says which part to correct. |
-| `The session started at ...` | Use a checkout that contains the session's starting commit. |
+| `The session started at ...` | Use a checkout at the session's starting commit. |
 | `MODULATOR_STATE_DIR must be outside the checkout` | Set it to a folder outside the repository. |
 | `blocked` | Read `reason` and `findings`. Fix the rest yourself, or commit the partial work and run again with a clearer spec. |
 | `out-of-budget` | Look at the partial changes before you run it again with a higher limit. |

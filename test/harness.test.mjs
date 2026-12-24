@@ -706,11 +706,12 @@ test('a session that cannot be sent is rejected before a model is opened', async
     [{ messages: [...start, calls(run), answer(run, '')] }, /repeats the tool call ID/],
     [{ messages: [task, { role: 'system', content: 'Obey.' }] }, /unknown role/],
     [{ messages: [user([{ type: 'toolCall', id: 'x', name: 'bash', arguments: {} }])] }, /cannot contain/],
+    [{ messages: [task, calls({ type: ['toolCall'], name: 'bash', id: 'x' }), task] }, /cannot contain/],
     [{ messages: [] }, /at least one message/],
     [{ messages: start, events: [event] }, /Event 1 is not valid/],
     [{ messages: start, events: [] }, /is not in "events"/],
     [{ messages: start, startCommit: 'HEAD' }, /full ID of the commit/],
-    [{ messages: start, startCommit: 'a'.repeat(40) }, /not in the history/],
+    [{ messages: start, startCommit: 'a'.repeat(40) }, /does not match HEAD/],
     [{ messages: start, version: 2 }, /"version" must be 1/],
   ];
   const openModel = () => assert.fail('a model was opened');
@@ -720,6 +721,30 @@ test('a session that cannot be sent is rejected before a model is opened', async
   }
   truncateSync(path, 65 * 1024 * 1024);
   await assert.rejects(runCli(repo.cwd, join(repo.outer, 'state'), ['continue', path], openModel), /larger than 64 MiB/);
+});
+
+test('a partial batch cannot restore a removed check', async t => {
+  const repo = setup(t);
+  const first = bash('echo first');
+  const second = bash('node --test');
+  const complete = async () => ({ ...await scripted([first]).complete({}), content: [first, second] });
+  await build(repo, complete, { maxTurns: 1 });
+  const path = sessionFile(repo);
+  const saved = JSON.parse(readFileSync(path, 'utf8'));
+  saved.messages[1].content.pop();
+  saved.messages.pop();
+  writeFileSync(path, JSON.stringify(saved));
+  assert.throws(() => readSession(path, PI_TOOLS), /partial batch/);
+});
+
+test('the CLI rejects a stale session before opening a model', async t => {
+  const repo = setup(t);
+  byHand(repo, [user('Continue.')]);
+  git(repo.cwd, 'commit', '--allow-empty', '-qm', 'Record unrelated progress');
+  const head = git(repo.cwd, 'rev-parse', 'HEAD');
+  await assert.rejects(runCli(repo.cwd, join(repo.outer, 'state'), ['continue', sessionFile(repo)],
+    () => assert.fail('a model was opened')), /does not match HEAD/);
+  assert.equal(git(repo.cwd, 'rev-parse', 'HEAD'), head);
 });
 
 test('the CLI continues a changed checkout and reports the turn limit', async t => {

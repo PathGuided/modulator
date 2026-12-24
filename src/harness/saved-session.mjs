@@ -23,7 +23,7 @@ const BLOCKS = {
 
 // Copy only known fields, so a file cannot set provider options through a message.
 function readBlock(block, role) {
-  const kind = isObject(block) && Object.hasOwn(BLOCKS, block.type) ? BLOCKS[block.type] : null;
+  const kind = isObject(block) && isText(block.type) && Object.hasOwn(BLOCKS, block.type) ? BLOCKS[block.type] : null;
   if (!kind?.roles.includes(role)) throw new Error(`has a content block that ${role} messages cannot contain`);
   if (!kind.required.every(key => isText(block[key]))) throw new Error(`has an incomplete ${block.type} block`);
   const copy = { type: block.type, ...pick(block, [...kind.required, ...kind.optional], isText) };
@@ -119,14 +119,27 @@ function readEvents(saved, messages) {
   // A call that never reached Modulator, such as one with invalid arguments, has no
   // event. A successful one without an event would hide its effect from the checks.
   const failed = new Set(messages.filter(message => message.isError).map(message => message.toolCallId));
+  const retained = new Set();
+  const retainedTurns = new Set();
   let turns = 0;
   for (const message of messages) {
     const calls = callsOf(message);
     if (message.role === 'assistant') turns += 1;
     for (const { id } of calls) {
-      const turn = turnOf.get(boundedCallId(id));
-      if (turn !== undefined) turns = turn;
-      else if (!failed.has(id)) throw new Error(`Tool call ${id} is not in "events". Remove "events" to continue from the messages alone.`);
+      const key = boundedCallId(id);
+      retained.add(key);
+      const turn = turnOf.get(key);
+      if (turn !== undefined) {
+        turns = turn;
+        retainedTurns.add(turn);
+      } else if (!failed.has(id)) throw new Error(`Tool call ${id} is not in "events". Remove "events" to continue from the messages alone.`);
+    }
+  }
+  // A turn can contain more than one call. Restoring a partial batch could
+  // give credit for a check that was removed from the conversation.
+  for (const [id, turn] of turnOf) {
+    if (retainedTurns.has(turn) && !retained.has(id)) {
+      throw new Error(`Turn ${turn} has a partial batch. Keep all its calls and results or remove "events".`);
     }
   }
   return {

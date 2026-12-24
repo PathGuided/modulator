@@ -100,7 +100,8 @@ export async function runSession({
   const log = event => appendFileSync(join(runDir, 'events.jsonl'), JSON.stringify(event) + '\n', { mode: 0o600 });
   const logMessage = message => log({ type: 'message_end', message });
   const now = () => new Date().toISOString();
-  const baseSha = saved?.startCommit ?? (role === 'build' ? git(cwd, 'rev-parse', 'HEAD') : null);
+  const baseSha = role === 'build' ? git(cwd, 'rev-parse', 'HEAD') : null;
+  if (saved && saved.startCommit !== baseSha) throw new Error('The saved starting commit does not match HEAD.');
   const usage = { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, cost: { total: 0 } };
   const groups = new Set();
   const fileTools = createFileTools?.(cwd).filter(tool => role === 'build' || tool.declaration.name === 'read') ?? [];

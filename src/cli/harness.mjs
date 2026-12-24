@@ -197,10 +197,10 @@ async function run(argv, openModel, cancel) {
   let saved = null;
   if (command === 'continue') {
     saved = readSession(target, ['bash', ...(values['pi-tools'] ? ['read', 'edit', 'write'] : [])]);
-    await execute('git', ['merge-base', '--is-ancestor', saved.startCommit, 'HEAD'], { cwd: root, signal: cancel.signal }).catch(() => {
-      cancel.signal.throwIfAborted();
-      throw new Error(`The session started at ${saved.startCommit}, which is not in the history of this checkout.`);
-    });
+    const head = (await execute('git', ['rev-parse', 'HEAD'], { cwd: root, signal: cancel.signal })).trim();
+    if (saved.startCommit !== head) {
+      throw new Error(`The session started at ${saved.startCommit}, which does not match HEAD (${head}). Use a checkout at the starting commit.`);
+    }
   } else if (role === 'build') {
     task = readFileSync(target, 'utf8');
     if (!task.trim()) throw new Error(`${target} is empty.`);
