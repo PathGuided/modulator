@@ -1040,7 +1040,8 @@ function hashInputFiles(root, candidateFiles, stack) {
 
 // ---------------- Command Classification ----------------
 
-function parseTscInvocation(args, segCwd, rawText, buildMode = false) {
+function parseTscInvocation(args, segCwd, rawText) {
+  let buildMode = false;
   const projectArgs = [];
   const explicitFiles = [];
   for (let i = 0; i < args.length; i += 1) {
@@ -1207,8 +1208,11 @@ function classifyDirectCommandTokens(tokens, segCwd, repoRoot, rawText, depth = 
       }
     }
     const separator = rest.indexOf('--');
-    const npmInfo = headBase === 'npm' && rest.some((arg, index) =>
-      (separator < 0 || index < separator) && /^(?:--usage|--versions|-v)(?:=|$)/.test(arg));
+    // npx passes options after the executable to that program.
+    const optionEnd = separator < 0 ? rest.length : separator;
+    const npmArgs = headBase === 'npx' ? Math.min(optionEnd, npxCommandIndex(rest)) : optionEnd;
+    const npmInfo = (headBase === 'npm' || headBase === 'npx') &&
+      rest.slice(1, npmArgs).some(arg => /^(?:--usage|--versions|-v)(?:=|$)/.test(arg));
     if (npmInfo || rest.some(arg => /^(?:--if-present|--dry-run|--help|-h|--version)(?:=|$)/.test(arg))) {
       if (timing) timing.exempt = true;
       return { kind: 'other', raw: rawText };
@@ -1387,7 +1391,7 @@ function classifyDirectCommandTokens(tokens, segCwd, repoRoot, rawText, depth = 
             if (typeof hook === 'string' && hook.trim()) analyzeVerificationCommand(hook, nested);
           }
         }
-        const subAnalysis = analyzeVerificationCommand(scriptBody, nested);
+        const subAnalysis = analyzeVerificationCommand(scriptBody, { ...nested, forwardedArgs: cleanExtra });
         // npm reports nothing when a command after the tests fails, so the runner's
         // totals describe the script only when the runner is the last thing it runs.
         const fallbackSegments = subAnalysis ? null : parseShellCommand(scriptBody)?.segments;
@@ -1396,19 +1400,16 @@ function classifyDirectCommandTokens(tokens, segCwd, repoRoot, rawText, depth = 
           (subAnalysis ? subAnalysis.endsWithSummary : isWrappedTestRunner(fallbackSegments));
         const firstTc = subAnalysis?.tsTypecheckSegments[0];
         if (firstTc && !subAnalysis.escapedCheckout) {
-          const extraParsed = parseTscInvocation(cleanExtra, firstTc.segCwd ?? pkgDir, rawText, firstTc.buildMode);
-          if (extraParsed.kind === 'ts_typecheck') {
-            return {
-              kind: 'ts_typecheck',
-              segCwd: firstTc.segCwd ?? pkgDir,
-              projectArgs: [...firstTc.projectArgs, ...extraParsed.projectArgs],
-              buildMode: extraParsed.buildMode,
-              explicitFiles: [...firstTc.explicitFiles, ...extraParsed.explicitFiles],
-              raw: rawText,
-              scriptName,
-              summaryIsFinal,
-            };
-          }
+          return {
+            kind: 'ts_typecheck',
+            segCwd: firstTc.segCwd ?? pkgDir,
+            projectArgs: firstTc.projectArgs,
+            buildMode: firstTc.buildMode,
+            explicitFiles: firstTc.explicitFiles,
+            raw: rawText,
+            scriptName,
+            summaryIsFinal,
+          };
         }
         // Script exists in package.json but does NOT invoke a clean TS compiler check.
         if (KNOWN_VERIFY_SCRIPTS.has(scriptName) || /^(?:test|check|lint|typecheck)[:_-]/.test(scriptName)) {
@@ -1488,8 +1489,12 @@ export function analyzeVerificationCommand(command, options = {}) {
   let hasNonCheckTs = false;
 
   for (const seg of chain.segments) {
+    // Package managers append arguments to the end of the script. Keep them
+    // as tokens so an argument cannot introduce another shell operator.
+    const tokens = options.forwardedArgs?.length && seg === chain.segments.at(-1) && !seg.filters.length
+      ? [...seg.tokens, ...options.forwardedArgs] : seg.tokens;
     const info = {
-      ...classifyDirectCommandTokens(seg.tokens, segCwd, repoRoot, seg.raw, depth, timing),
+      ...classifyDirectCommandTokens(tokens, segCwd, repoRoot, seg.raw, depth, timing),
       seg,
     };
     if (timing) {

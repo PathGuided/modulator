@@ -701,13 +701,28 @@ test('Windows compiler help, dry runs and unread response files cannot verify a 
 // node --test --test-name-pattern='Windows package options' test/test-runs.test.mjs
 test('Windows package options cannot give compiler credit for an unexecuted root script', t => {
   const cwd = repo(t, { typecheck: 'tsc -b' });
-  for (const command of ['npm.cmd --usage run typecheck', 'npm.cmd --versions run typecheck']) {
+  for (const command of [
+    'npm.cmd --usage run typecheck', 'npm.cmd --versions run typecheck',
+    'npx.cmd --usage tsc', 'npx.cmd --versions tsc',
+  ]) {
     assert.equal(extractTestRunObservation({ command, cwd, exitCode: 0 }), null, command);
   }
+  assert.equal(analyzeVerificationCommand('npx.cmd jest -t --usage', { cwd })?.isTestRun, true);
   const selected = powerShellToPosix('env.exe NPM_CONFIG_WORKSPACE=app npm.cmd run typecheck');
   assert.equal(analyzeVerificationCommand(selected, { cwd })?.isTypecheck, false);
   const forwarded = analyzeVerificationCommand('npm.cmd run typecheck -- --locale en packages/other --generateTrace .', { cwd });
   assert.deepEqual(forwarded.tsTypecheckSegments[0].projectArgs, ['packages/other']);
+  writeFileSync(join(cwd, 'package.json'), JSON.stringify({ scripts: {
+    typecheck: 'tsc -b packages/other && echo done',
+    trace: 'tsc -b packages/other --generateTrace',
+    build: 'echo start && tsc -b',
+  } }));
+  for (const script of ['typecheck', 'trace']) {
+    const run = analyzeVerificationCommand(`npm.cmd run ${script} -- .`, { cwd });
+    assert.deepEqual(run.tsTypecheckSegments[0].projectArgs, ['packages/other']);
+  }
+  const build = analyzeVerificationCommand('npm.cmd run build -- packages/other', { cwd });
+  assert.deepEqual(build.tsTypecheckSegments[0].projectArgs, ['packages/other']);
 });
 
 // node --test --test-name-pattern='Windows file names' test/test-runs.test.mjs
