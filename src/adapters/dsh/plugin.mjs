@@ -11,7 +11,7 @@ import {
   SCHEMA_VERSIONS,
   validateEvent,
 } from '../../contracts/index.mjs';
-import { createStackSession } from '../stack-session.mjs';
+import { createStackSession, finishStackEvidence } from '../stack-session.mjs';
 import { createEngine } from '../../core/index.mjs';
 import { createDefaultRegistry } from '../../detectors/index.mjs';
 import {
@@ -412,7 +412,8 @@ export function attachDshModulator(ctx, options = {}) {
 
   const stackOptions = {
     observeTypeScript: resolution.activeRules.some(({ rule }) =>
-      rule.when?.detector === 'ts_source_edited' || rule.expect?.detector === 'ts_typecheck_passed_for_head'),
+      ['ts_source_edited', 'node_esm_ts_import_error'].includes(rule.when?.detector) ||
+      ['ts_typecheck_passed_for_head', 'esm_import_fixed_cleanly'].includes(rule.expect?.detector)),
     observeElixir: resolution.activeRules.some(({ rule }) =>
       rule.when?.detector === 'elixir_source_edited' || rule.expect?.detector === 'elixir_compile_or_test_passed_for_head'),
   };
@@ -455,6 +456,8 @@ export function attachDshModulator(ctx, options = {}) {
         turnCallIndex: 0,
         lastDiffReadSha: null,
         stackSession: createStackSession(stackOptions),
+        pendingFinish: null,
+        pendingFinishObservations: null,
         startSettled: false,
       };
       sessionStates.set(id, st);
@@ -655,6 +658,7 @@ export function attachDshModulator(ctx, options = {}) {
       ensureStarted(st);
       st.turn += 1;
       st.pendingFinish = null;
+      st.pendingFinishObservations = null;
       st.turnCallIndex = 0;
       return next();
     });
@@ -869,6 +873,7 @@ export function attachDshModulator(ctx, options = {}) {
 
       // The host can still steer, cancel or truncate after this hook.
       st.pendingFinish = finishKind;
+      st.pendingFinishObservations = null;
 
       // Ordinary `chat` replies settle immediately unless an active obligation is open.
       if (st.role === 'chat' && !detectOpenObligations(engine, st.id)) {
@@ -885,6 +890,7 @@ export function attachDshModulator(ctx, options = {}) {
         maxElapsedMs,
         diffReadSha: st.lastDiffReadSha,
       });
+      st.pendingFinishObservations = observations;
 
       const attemptEvent = recordEvent({
         schema_version: SCHEMA_VERSIONS.EVENT,
@@ -912,6 +918,7 @@ export function attachDshModulator(ctx, options = {}) {
 
       if (deliveryCtx.finishRefusal?.refused) {
         st.pendingFinish = null;
+        st.pendingFinishObservations = null;
         if (typeof agent?.steer === 'function') {
           agent.steer(
             createDshUserMessage(deliveryCtx.finishRefusal.reason, {
@@ -936,7 +943,11 @@ export function attachDshModulator(ctx, options = {}) {
         }
         const st = sessionStates.get(sid);
         const finishKind = st?.pendingFinish;
-        if (st) st.pendingFinish = null;
+        const finishAttemptObs = st?.pendingFinishObservations ?? null;
+        if (st) {
+          st.pendingFinish = null;
+          st.pendingFinishObservations = null;
+        }
         if (finishKind && event.data?.reason?.kind === 'completed') {
           engine.evaluate(recordEvent({
             schema_version: SCHEMA_VERSIONS.EVENT,
@@ -950,10 +961,13 @@ export function attachDshModulator(ctx, options = {}) {
             call_id: null,
             finish_status: 'accepted',
             finish_kind: finishKind,
-            observations: captureObservationsForEvent({
-              cwd: st.cwd, eventType: 'finish', role: st.role, finishStatus: 'accepted',
-              elapsedMs: elapsedMs(st), maxElapsedMs,
-            }),
+            observations: {
+              ...captureObservationsForEvent({
+                cwd: st.cwd, eventType: 'finish', role: st.role, finishStatus: 'accepted',
+                elapsedMs: elapsedMs(st), maxElapsedMs,
+              }),
+              ...finishStackEvidence(finishAttemptObs),
+            },
             timestamp: makeTimestamp(),
           }));
         }

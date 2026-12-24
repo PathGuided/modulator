@@ -31,7 +31,7 @@ import {
   createPiHookController,
   isPathOutsideCheckout,
 } from '../src/adapters/pi/index.mjs';
-import { computeTsInputDigest } from '../src/adapters/pi/observations.mjs';
+import { computeElixirInputDigest, computeTsInputDigest } from '../src/adapters/pi/observations.mjs';
 import { createPiEventStore } from '../src/adapters/pi/pi-hooks.mjs';
 import { runSilentTrial } from '../src/distill/index.mjs';
 import { loadBundledPacks } from '../src/packs/index.mjs';
@@ -2181,6 +2181,17 @@ for (const [stack, ruleId, path, source, check] of [
     assert.equal(triggers().length, 0);
     await bash(`cat > ${path} <<'END'\n${source}\nEND`);
     assert.equal(triggers().length, 1);
+    await rt.invokeTool({
+      toolName: 'read',
+      toolCallId: `read-${++call}`,
+      input: { path },
+      execute: () => ({ text: source, isError: false }),
+    });
+    assert.notEqual(
+      triggers()[0].response.status,
+      'unknown',
+      'read-only tool calls while an obligation is open must not taint its status to unknown',
+    );
     await bash(`cat ${path}`);
     await bash(check, () => ({ text: 'failed', exitCode: 1, isError: true }));
     assert.equal(triggers().length, 1, 'only the edit should arm the gate');
@@ -2189,10 +2200,30 @@ for (const [stack, ruleId, path, source, check] of [
     await rt.emit('turn_start');
     await bash(check, () => ({ text: '', exitCode: 0 }));
     assert.equal(triggers()[0].response.cleared_finish_gate, true);
+    assert.equal(triggers()[0].response.status, 'within_window');
     await bash('echo more >> notes.txt');
     assert.equal((await controller.onFinishAttempt()).accepted, true);
   });
 }
+
+test('computeElixirInputDigest skips _build and deps in non-git workspaces', (t) => {
+  const dir = mkdtempSync(join(tmpdir(), 'elixir-nongit-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  mkdirSync(join(dir, 'lib'), { recursive: true });
+  writeFileSync(join(dir, 'lib/app.ex'), 'defmodule App do end\n');
+  // Deep trees under _build/ and deps/ would exceed depth > 20 if walked.
+  const deepBuild = join(dir, '_build', ...Array.from({ length: 25 }, (_, i) => `b${i}`));
+  const deepDeps = join(dir, 'deps', ...Array.from({ length: 25 }, (_, i) => `d${i}`));
+  mkdirSync(deepBuild, { recursive: true });
+  mkdirSync(deepDeps, { recursive: true });
+  writeFileSync(join(deepBuild, 'gen.ex'), 'defmodule Gen do end\n');
+  writeFileSync(join(deepDeps, 'dep.ex'), 'defmodule Dep do end\n');
+
+  const res = computeElixirInputDigest(dir);
+  assert.equal(res.missing, undefined);
+  assert.ok(res.digest?.startsWith('sha256:'));
+  assert.deepEqual(res.files, ['lib/app.ex']);
+});
 
 test('TypeScript-on-Node observations: ts_input_digest, compound typecheck chains, invalidation, and shortcut rejection', async (t) => {
   const plainEnv = makeTempGitRepo();

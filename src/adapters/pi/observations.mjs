@@ -619,7 +619,7 @@ function findNearestTsconfig(root, startDirAbs) {
   return null;
 }
 
-function listWorkspaceFilesBounded(root, timeoutMs = DEFAULT_GIT_TIMEOUT_MS) {
+function listWorkspaceFilesBounded(root, timeoutMs = DEFAULT_GIT_TIMEOUT_MS, { ignoreDirs = null } = {}) {
   let gitCheckout = false;
   try {
     const inside = runGit(root, ['rev-parse', '--is-inside-work-tree'], timeoutMs).trim();
@@ -653,7 +653,7 @@ function listWorkspaceFilesBounded(root, timeoutMs = DEFAULT_GIT_TIMEOUT_MS) {
     }
     for (const d of dirents) {
       if (files.length + queue.length >= MAX_INPUT_FILES * 2) return null;
-      if (d.name === '.git' || d.name === 'node_modules') continue;
+      if (d.name === '.git' || d.name === 'node_modules' || d.name === '_build' || ignoreDirs?.has(d.name)) continue;
       const abs = join(dir, d.name);
       const rel = toPosixRel(realRoot, abs);
       if (d.isDirectory()) {
@@ -779,14 +779,22 @@ function digestTsInputs(listed, force) {
   };
 }
 
-export function computeElixirInputDigest(cwd) {
-  return digestElixirInputs(listWorkspaceFilesBounded(cwd));
+export function computeElixirInputDigest(cwd, options = {}) {
+  const listed = typeof cwd === 'string' && cwd && existsSync(cwd)
+    ? listWorkspaceFilesBounded(cwd, options.timeoutMs, { ignoreDirs: new Set(['deps']) })
+    : undefined;
+  return digestElixirInputs(listed);
 }
 
 function digestElixirInputs(listed) {
+  if (listed === undefined) return { digest: null, files: [], missing: null };
   if (!listed) return { missing: 'elixir_input_digest_incomplete' };
-  const inputs = listed.files.filter(rel =>
-    !hasIgnoredSegment(rel) && !/(?:^|\/)(?:_build|deps)\//.test(rel) && matchesAnyGlob(rel, ELIXIR_INPUT_GLOBS));
+  const inputs = [];
+  for (const relRaw of listed.files) {
+    const rel = relRaw.replace(/\\/g, '/');
+    if (!rel || hasIgnoredSegment(rel) || /(?:^|\/)(?:_build|deps)\//.test(rel)) continue;
+    if (matchesAnyGlob(rel, ELIXIR_INPUT_GLOBS)) inputs.push(rel);
+  }
   return hashInputFiles(canonicalPath(listed.root), inputs, 'elixir');
 }
 
@@ -2039,6 +2047,7 @@ export function captureObservationsForEvent({
 export function captureStackObservations({
   cwd, eventType, finishStatus, tool, command, isError, exitCode, cancelled, timedOut, outputExcerpt,
   tsContext, elixirContext, elixirStartDigest, gitTimeoutMs, gitObs, cmdAnalysis, isPendingEsmRerun,
+  captureTestRun = true,
   facts, missing, testRuns,
 }) {
   const observeInputs = cwd && (eventType === 'start' ||
@@ -2050,14 +2059,16 @@ export function captureStackObservations({
 
   // Both stacks should see the same tracked and untracked paths for this event.
   const listed = needsTsDigest || (elixirContext && observeInputs)
-    ? listWorkspaceFilesBounded(cwd, gitTimeoutMs)
+    ? listWorkspaceFilesBounded(cwd, gitTimeoutMs, {
+        ignoreDirs: needsTsDigest ? null : new Set(['deps']),
+      })
     : null;
 
   if (elixirContext && observeInputs) {
     const { digest, missing: problem } = digestElixirInputs(listed);
     if (problem) {
       missing.push(problem);
-    } else {
+    } else if (digest) {
       if (eventType === 'start') elixirContext.baselineDigest ??= digest;
       facts.elixir_input_digest = digest;
       if (elixirContext.baselineDigest) facts.elixir_baseline_input_digest = elixirContext.baselineDigest;
@@ -2066,6 +2077,13 @@ export function captureStackObservations({
         facts.elixir_previous_input_digest = elixirContext.lastDigest;
       }
       elixirContext.lastDigest = digest;
+    }
+  } else if (eventType === 'tool_result' && elixirContext?.lastDigest) {
+    facts.elixir_input_digest = elixirContext.lastDigest;
+    facts.elixir_previous_input_digest = elixirContext.lastDigest;
+    if (elixirContext.baselineDigest) facts.elixir_baseline_input_digest = elixirContext.baselineDigest;
+    if (elixirContext.lastVerifiedDigest) {
+      facts.elixir_last_verified_input_digest = elixirContext.lastVerifiedDigest;
     }
   }
 
@@ -2096,6 +2114,7 @@ export function captureStackObservations({
     }
   } else if (eventType === 'tool_result' && tsContext?.lastDigest) {
     facts.ts_input_digest = tsContext.lastDigest;
+    facts.ts_previous_input_digest = tsContext.lastDigest;
     if (tsContext.baselineDigest) facts.ts_baseline_input_digest = tsContext.baselineDigest;
     if (tsContext.lastVerifiedDigest) {
       facts.ts_last_verified_input_digest = tsContext.lastVerifiedDigest;
@@ -2161,28 +2180,34 @@ export function captureStackObservations({
 
       const useTsRevision = Boolean(tsDigest && (cmdAnalysis?.isTypecheck || isPendingEsmRerun));
       const mixCheck = elixirContext && isMixCheck(command);
-      const tr = extractTestRunObservation({
-        command: runCommandForObs,
-        isError,
-        exitCode,
-        cancelled,
-        timedOut,
-        outputText: outputExcerpt,
-        revisionSha256: mixCheck ? facts.elixir_input_digest : useTsRevision ? tsDigest : gitRevSha,
-        cwd,
-        target: typecheckTarget,
-        allowExactCommand: isPendingEsmRerun,
-      });
-      if (mixCheck) {
+      const tr = captureTestRun
+        ? extractTestRunObservation({
+            command: runCommandForObs,
+            isError,
+            exitCode,
+            cancelled,
+            timedOut,
+            outputText: outputExcerpt,
+            revisionSha256: mixCheck ? facts.elixir_input_digest : useTsRevision ? tsDigest : gitRevSha,
+            cwd,
+            target: typecheckTarget,
+            allowExactCommand: isPendingEsmRerun,
+          })
+        : null;
+      if (mixCheck && facts.elixir_input_digest) {
         const digest = facts.elixir_input_digest;
-        const stable = Boolean(digest && digest === elixirStartDigest);
-        if (!stable && tr) missing.push('elixir_check_unstable_inputs');
-        facts.elixir_check_verified = stable && tr?.passed === true;
-        if (facts.elixir_check_verified) {
+        if (!elixirStartDigest || !Number.isSafeInteger(exitCode)) {
+          missing.push('elixir_check_incomplete');
+        }
+        const stable = Boolean(elixirStartDigest && digest === elixirStartDigest);
+        const passed = Boolean(stable && tr?.passed === true);
+        if (!stable && tr) tr.passed = false;
+        facts.elixir_check_verified = passed;
+        if (passed) {
           facts.elixir_check_digest = digest;
           facts.elixir_last_verified_input_digest = digest;
           elixirContext.lastVerifiedDigest = digest;
-        } else if (digest === elixirContext.lastVerifiedDigest) {
+        } else if (!cancelled && !timedOut && digest === elixirContext.lastVerifiedDigest) {
           elixirContext.lastVerifiedDigest = null;
           delete facts.elixir_last_verified_input_digest;
         }
@@ -2238,8 +2263,14 @@ export function captureStackObservations({
     }
   }
 
-  if (elixirContext && facts.elixir_input_digest && eventType !== 'start' &&
-      elixirContext.lastVerifiedDigest !== facts.elixir_input_digest) {
+  if (
+    elixirContext &&
+    (eventType === 'tool_result' || (eventType === 'finish' && finishStatus === 'attempt')) &&
+    typeof facts.elixir_input_digest === 'string' &&
+    facts.elixir_input_digest.length > 0 &&
+    !Object.hasOwn(facts, 'elixir_check_verified') &&
+    elixirContext.lastVerifiedDigest !== facts.elixir_input_digest
+  ) {
     facts.elixir_check_verified = false;
   }
 

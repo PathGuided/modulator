@@ -34,7 +34,7 @@ import {
   isPathOutsideCheckout,
   sha256Prefixed,
 } from './observations.mjs';
-import { createStackSession } from '../stack-session.mjs';
+import { createStackSession, finishStackEvidence } from '../stack-session.mjs';
 
 const RE_SESSION_ID = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/;
 const RE_PHASE = /^[a-z0-9][a-z0-9._:-]{0,63}$/;
@@ -820,6 +820,7 @@ export function createPiHookController({
         tracked.input = structuredClone(deliveryCtx.toolInput);
         tracked.path = extractPathFromInput(deliveryCtx.toolInput);
         tracked.command = extractCommandFromInput(toolName, deliveryCtx.toolInput);
+        tracked.startDigests = stackSession.beforeCall(sessionCwd, toolName, tracked.command);
       }
       // Transformed input already passed adapter.runApprovalCheck inside applyDecision.
       return undefined;
@@ -995,29 +996,7 @@ export function createPiHookController({
     const finishKind = event.finish_kind ?? (role === 'chat' ? 'reply' : role === 'review' ? 'review_verdict' : 'completion_tool');
     // Review verdicts and acceptance both evaluate pending obligations. Reuse the
     // attempt snapshot without forwarding the review brief or inventing a chat snapshot.
-    function finishEvidence(attempt) {
-      if (!attempt) return {};
-      const facts = {};
-      for (const key of [
-        'ts_input_digest',
-        'ts_baseline_input_digest',
-        'ts_last_verified_input_digest',
-        'ts_typecheck_verified',
-        'elixir_input_digest',
-        'elixir_baseline_input_digest',
-        'elixir_last_verified_input_digest',
-        'elixir_check_verified',
-        'esm_specifier_resolved',
-        'ts_module_settings_preserved',
-        'esm_original_command',
-      ]) {
-        if (Object.hasOwn(attempt.facts ?? {}, key)) facts[key] = attempt.facts[key];
-      }
-      return {
-        ...(Object.keys(facts).length ? { facts } : {}),
-        ...(attempt.missing_observations ? { missing_observations: [...attempt.missing_observations] } : {}),
-      };
-    }
+    const finishEvidence = finishStackEvidence;
 
     function recordAccepted(attempt, reason) {
       const accepted = recordAndValidateEvent({

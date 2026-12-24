@@ -570,8 +570,23 @@ export function captureObservationsForEvent({
 
   const shellResult = eventType === 'tool_result' && tool === 'bash' && Boolean(command);
   const cmdAnalysis = tsContext && shellResult ? analyzeVerificationCommand(command, { cwd }) : null;
+  const isPendingEsmRerun = Boolean(
+    shellResult &&
+      tsContext?.pendingEsmError?.originalCommand &&
+      command.trim() === tsContext.pendingEsmError.originalCommand,
+  );
+  const isEsmError = Boolean(
+    tsContext &&
+      shellResult &&
+      isError &&
+      !cancelled &&
+      !timedOut &&
+      /\b(?:TS2834|TS2835|ERR_MODULE_NOT_FOUND)\b/.test(outputExcerpt),
+  );
   // Keep dsh's existing test-run classification outside the active stack checks.
-  const stackCheck = cmdAnalysis?.tsTypecheckSegments.length > 0 || (elixirContext && shellResult && isMixCheck(command));
+  const stackCheck = cmdAnalysis?.tsTypecheckSegments.length > 0 ||
+    isPendingEsmRerun ||
+    (elixirContext && shellResult && isMixCheck(command));
 
   const needsGit =
     stackCheck ||
@@ -677,9 +692,10 @@ export function captureObservationsForEvent({
 
   if (tsContext || elixirContext) {
     captureStackObservations({
-      cwd, eventType, finishStatus, tool, command: stackCheck ? command : null,
+      cwd, eventType, finishStatus, tool, command: (stackCheck || isEsmError) ? command : null,
       isError, exitCode, cancelled, timedOut, outputExcerpt,
-      tsContext, elixirContext, elixirStartDigest, gitTimeoutMs, gitObs, cmdAnalysis,
+      tsContext, elixirContext, elixirStartDigest, gitTimeoutMs, gitObs, cmdAnalysis, isPendingEsmRerun,
+      captureTestRun: stackCheck,
       facts, missing, testRuns,
     });
   }
