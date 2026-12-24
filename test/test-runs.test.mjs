@@ -623,6 +623,249 @@ async function powerShellFor(t) {
   return { engine, controller, run };
 }
 
+// node --test --test-name-pattern='Windows runners' test/test-runs.test.mjs
+test('Windows runners share regression history without changing selectors', () => {
+  const pass = ['✔ login (1ms)', 'npx jest -t npm'];
+  const fail = ['✖ login (1ms)', 'npx.cmd jest.cmd -t npm'];
+  const other = ['✖ login (1ms)', 'npx.cmd jest.cmd -t npm.cmd'];
+  assert.equal(regressed(pass, fail, fail), 'login');
+  assert.equal(regressed(pass, other, other), false);
+  const upper = ['✖ login (1ms)', 'NPX.CMD JEST.CMD -t npm'];
+  assert.equal(regressed(['✔ login (1ms)', 'NPX JEST -t npm'], upper, upper), 'login');
+  assert.equal(regressed(['✔ login (1ms)', 'NPX JEST -t NPM'], upper, upper), false);
+  const compiler = ['✖ build (1ms)', 'pnpm.cmd exec tsc.cmd --noEmit'];
+  assert.equal(regressed(['✔ build (1ms)', 'pnpm exec tsc --noEmit'], compiler, compiler), 'build');
+});
+
+// node --test --test-name-pattern='Yarn compiler' test/test-runs.test.mjs
+test('Yarn compiler shortcuts inspect a shadowing script before granting evidence', (t) => {
+  const cwd = repo(t, { tsc: 'echo skipped', 'vue-tsc': 'vue-tsc.cmd --noEmit' });
+  const checks = command => Boolean(analyzeVerificationCommand(command, { cwd })?.isTypecheck);
+  assert.equal(checks('yarn.cmd tsc'), false);
+  assert.equal(checks('yarn.cmd vue-tsc'), true);
+  writeFileSync(join(cwd, 'package.json'), JSON.stringify({ scripts: { tsc: 'yarn tsc' } }));
+  assert.equal(checks('yarn tsc'), false);
+  assert.equal(checks('yarn.cmd vue-tsc'), true);
+  mkdirSync(join(cwd, 'app'));
+  writeFileSync(join(cwd, 'app/package.json'), JSON.stringify({ scripts: { 'vue-tsc': 'echo skipped' }, pad: 'x'.repeat(1024 * 1024) }));
+  assert.equal(checks('cd app && yarn.cmd vue-tsc'), false);
+});
+
+// node --test --test-name-pattern='local Windows' test/test-runs.test.mjs
+test('local Windows launchers and shadowed package scripts cannot verify a project', (t) => {
+  const cwd = repo(t, { typecheck: 'tsc --noEmit' });
+  const app = join(cwd, 'app');
+  mkdirSync(app);
+  writeFileSync(join(app, 'package.json'), JSON.stringify({
+    scripts: { typecheck: 'echo skipped' }, pad: 'x'.repeat(1024 * 1024),
+  }));
+  const path = file => join(app, file).replaceAll('\\', '/');
+  for (const command of [
+    'npm.cmd run typecheck', `${path('tsc.cmd')} --noEmit`,
+    `${path('env')} tsc.cmd --noEmit`, `npx.cmd ${path('tsc.cmd')} --noEmit`,
+  ]) assert.notEqual(analyzeVerificationCommand(`cd app && ${command}`, { cwd })?.isTypecheck, true, command);
+  assert.equal(pi.isMixCheck(`${path('mix.bat')} test`, app), false);
+});
+
+// node --test --test-name-pattern='wrapped Mix' test/test-runs.test.mjs
+test('a wrapped Mix launcher needs an unmasked exit status', () => {
+  assert.equal(pi.isMixCheck('env MIX_ENV=test timeout 60 mix.bat test'), true);
+  assert.equal(pi.isMixCheck('timeout --help 60 mix.bat test'), false);
+  assert.equal(pi.isMixCheck('mix.bat test | tail'), false);
+  assert.equal(pi.isMixCheck('mix.ps1 test'), false);
+  const command = 'mix.bat test --no-compile';
+  assert.equal(pi.isMixCheck(command), false);
+  assert.equal(extractTestRunObservation({ command, exitCode: 1 })?.passed, false);
+  assert.equal(pi.isMixCheck('./mix test'), false);
+  assert.equal(pi.isMixCheck('./env mix.bat test'), false);
+  assert.equal(pi.isMixCheck('./src/../timeout 60 mix test'), false);
+  assert.equal(pi.isMixCheck('env MIX_ENV=test ./src/../mix.bat test'), false);
+  for (const command of [
+    'mix.bat compile --list', 'timeout 60 mix.bat compile --no-compile', 'mix.bat compile --return-errors',
+    'mix.bat test --dry-run --no-compile', 'mix.bat test --profile-require time', 'mix.bat test --exit-status 0',
+  ]) {
+    assert.equal(pi.isMixCheck(command), false, command);
+    assert.equal(extractTestRunObservation({ command, exitCode: 0 }), null, command);
+  }
+});
+
+// node --test --test-name-pattern='compiler help' test/test-runs.test.mjs
+test('Windows compiler help, dry runs and unread response files cannot verify a project', (t) => {
+  const cwd = repo(t, { typecheck: 'tsc.cmd -b' });
+  for (const command of [
+    'npx.cmd tsc --all', 'tsc.cmd -?', 'tsc.cmd -help', 'tsc.cmd @args.txt', 'tsc --types @scope/test @args.txt',
+    'tsc.cmd -b -d', 'npm.cmd run typecheck -- -d',
+  ]) assert.notEqual(analyzeVerificationCommand(command, { cwd })?.isTypecheck, true, command);
+  assert.equal(analyzeVerificationCommand('tsc.cmd -d', { cwd })?.isTypecheck, true);
+  assert.equal(analyzeVerificationCommand('tsc --types @playwright/test', { cwd })?.isTypecheck, true);
+  assert.equal(analyzeVerificationCommand('tsc -p @scope/app', { cwd })?.isTypecheck, true);
+});
+
+// node --test --test-name-pattern='empty compiler lists' test/test-runs.test.mjs
+test('empty compiler lists preserve later flags and only the last project option takes effect', t => {
+  const cwd = repo(t, { typecheck: 'tsc --types --showConfig', build: 'tsc -P .' });
+  const read = command => analyzeVerificationCommand(command, { cwd });
+  assert.equal(read('npm.cmd run typecheck')?.isTypecheck, false);
+  assert.notEqual(read('tsc.cmd --typeRoots --noCheck')?.isTypecheck, true);
+  for (const command of ['tsc.cmd --types -p packages/other', 'npm.cmd run build -- -p packages/other']) {
+    assert.deepEqual(read(command).tsTypecheckSegments[0].projectArgs, ['packages/other']);
+  }
+  assert.deepEqual(read('tsc.cmd -b . packages/other').tsTypecheckSegments[0].projectArgs, ['.', 'packages/other']);
+});
+
+// node --test --test-name-pattern='forwarded Windows' test/test-runs.test.mjs
+test('a forwarded Windows compiler is recognized only in the executable position', t => {
+  const cwd = repo(t, { check: 'npx --no-install', build: 'pnpm exec' });
+  for (const script of ['check', 'build']) {
+    const read = args => analyzeVerificationCommand(`npm.cmd run ${script} -- ${args}`, { cwd })?.isTypecheck;
+    assert.equal(read('tsc --noEmit'), true);
+    assert.equal(read('tsc.cmd --noEmit'), true);
+    assert.notEqual(read('./tsc.cmd --noEmit'), true);
+    assert.notEqual(read('eslint tsc.cmd'), true);
+  }
+});
+
+// node --test --test-name-pattern='Windows package options' test/test-runs.test.mjs
+test('Windows package options cannot give compiler credit for an unexecuted root script', t => {
+  const cwd = repo(t, { typecheck: 'tsc -b', test: 'tsc --noEmit', deploy: 'echo skipped' });
+  for (const command of [
+    'npm --script-shell /bin/echo run typecheck', 'npm.cmd run typecheck --script-shell=/bin/echo',
+    'npm.cmd --script-shel=/bin/echo test', 'npx.cmd --script-shel=/bin/echo tsc',
+    'npm.cmd run typecheck --prefi=app',
+    'npx.cmd --shell /bin/echo tsc', 'env.exe NPM_CONFIG_SCRIPT_SHELL=/bin/echo npx.cmd tsc',
+    'npm.cmd --cache test run deploy', 'npm.cmd --unknown test run deploy',
+    'npx.cmd --logs-dir logs/tsc.cmd node -e "process.exit(0)"', 'npx.cmd --unknown tsc eslint .',
+    'npx.cmd -H tsc', 'npx.cmd -? tsc', 'npm.cmd test -H',
+    'npm.cmd --usage run typecheck', 'npm.cmd --versions run typecheck',
+    'npm.cmd -usage=true test', 'npm.cmd --usag=true test',
+    'npx.cmd --usage tsc', 'npx.cmd --versions tsc',
+    'env.exe NPM_CONFIG_USAGE=true npm.cmd run typecheck', 'env.exe NPM_CONFIG_USAGE=true npx.cmd tsc',
+    'npx.cmd --cache .cache/tsc eslint .', 'npx.cmd --userconfig configs/tsc.cmd eslint .',
+  ]) {
+    assert.equal(extractTestRunObservation({ command, cwd, exitCode: 0 }), null, command);
+  }
+  for (const command of ['npx.cmd jest -t --usage', 'npx.cmd jest -t --shell', 'npx.cmd --no -- jest']) {
+    assert.equal(analyzeVerificationCommand(command, { cwd })?.isTestRun, true, command);
+  }
+  for (const command of [
+    'env.exe npm_config_usage=false npx.cmd --cache .cache --userconfig .npmrc tsc.cmd --noEmit',
+    'npx.cmd -y --logs-dir logs tsc --noEmit', 'npm.cmd --cache test run typecheck',
+    'npx --no -- tsc --noEmit', 'npx.cmd --no -- tsc.cmd --noEmit',
+  ]) assert.equal(analyzeVerificationCommand(command, { cwd })?.isTypecheck, true, command);
+  const selected = powerShellToPosix('env.exe NPM_CONFIG_WORKSPACE=app npm.cmd run typecheck');
+  assert.equal(analyzeVerificationCommand(selected, { cwd })?.isTypecheck, false);
+  for (const command of [
+    'env.exe NPM_CONFIG_WORKSPACE=false npm.cmd run typecheck',
+    'npm.cmd run typecheck --no-workspaces=false',
+    'npm.cmd --no-workspaces --workspace app run typecheck',
+  ]) assert.notEqual(analyzeVerificationCommand(command, { cwd })?.isTypecheck, true, command);
+  const forwarded = analyzeVerificationCommand('npm.cmd run typecheck -- --locale en packages/other --generateTrace .', { cwd });
+  assert.deepEqual(forwarded.tsTypecheckSegments[0].projectArgs, ['packages/other']);
+  writeFileSync(join(cwd, 'package.json'), JSON.stringify({ scripts: {
+    typecheck: 'tsc -b packages/other && echo done',
+    other: 'tsc -b packages/other',
+    trace: 'tsc -b packages/other --generateTrace',
+    build: 'echo start && tsc -b',
+  } }));
+  for (const script of ['typecheck', 'trace']) {
+    const run = analyzeVerificationCommand(`npm.cmd run ${script} -- .`, { cwd });
+    assert.deepEqual(run.tsTypecheckSegments[0].projectArgs, ['packages/other']);
+  }
+  const targets = args => analyzeVerificationCommand(`npm.cmd run other ${args}`, { cwd })?.tsTypecheckSegments[0]?.projectArgs;
+  assert.deepEqual(targets('--cache .'), ['packages/other']);
+  assert.deepEqual(targets('-- .'), ['packages/other', '.']);
+  assert.equal(targets('--unknown .'), undefined);
+  const build = analyzeVerificationCommand('npm.cmd run build -- packages/other', { cwd });
+  assert.deepEqual(build.tsTypecheckSegments[0].projectArgs, ['packages/other']);
+});
+
+// node --test --test-name-pattern='Windows file names' test/test-runs.test.mjs
+test('Windows file names of known tools read like the plain names', (t) => {
+  const cwd = repo(t, { typecheck: 'tsc --noEmit', test: 'node --test', build: 'node build.mjs', deploy: 'prisma migrate deploy' });
+  mkdirSync(join(cwd, 'npm.cmd'));
+  const read = (command) => {
+    const analysis = pi.analyzeVerificationCommand(command, { cwd });
+    const { facts } = pi.captureObservationsForEvent({ cwd, tool: 'bash', eventType: 'tool_call', command });
+    const limit = facts.unlimited_test_run ? 600 : facts.unlimited_command ? 1800 : null;
+    return [analysis?.isTypecheck ? 'types' : analysis ? 'test' : null, limit];
+  };
+  for (const [command, check, limit] of [
+    ['npm.cmd run typecheck', 'types', 600],
+    ['NPM.CMD run typecheck', 'types', 600],
+    ['npx.ps1 tsc --noEmit', 'types', 600],
+    ['node_modules/.bin/tsc.cmd --noEmit', 'types', 600],
+    ['node_modules/.bin/tsc.exe --noEmit', 'types', 600],
+    ['pnpm.cmd exec tsc.cmd --noEmit', 'types', 600],
+    ['env CI=1 npm.cmd test', 'test', 600],
+    ['env.exe CI=1 npm.cmd test', 'test', 600],
+    ['timeout.exe 60 npm.cmd test', null, null],
+    ['timeout 60 npm.cmd test', 'test', null],
+    ['mix.bat test', 'test', 600],
+    ['mix test --no-compile', 'test', 600],
+    ['pytest.exe', 'test', 600],
+    ['node.exe -e "run()"', null, 600],
+    ['npm.cmd run build', null, 1800],
+    // The script runs a migration.
+    ['npm.cmd run deploy', null, null],
+    ['npm.cmd --yes null run deploy', null, null],
+    ['npm.cmd --no-install true run deploy', null, null],
+    ['npm.cmd --no-workspaces null run deploy', null, null],
+    ['npm.cmd --color always run deploy', null, null],
+    ['npm.cmd --prefer-offline true run deploy', null, null],
+    ['npm --prefer-online false run deploy', null, null],
+    ['npm.cmd --prefer-offline run typecheck', 'types', 600],
+    ['npm.cmd --offline false run typecheck', 'types', 600],
+    ['npm --no-color run typecheck', 'types', 600],
+    ['npm.cmd run typecheck --no-color', 'types', 600],
+    ['npm.cmd --no-progress test', 'test', 600],
+    ['npm -f test', 'test', 600],
+    ['npm --local test', 'test', 600],
+    ['npm.cmd --no-global run typecheck', 'types', 600],
+    ['npm run typecheck --no-workspaces', 'types', 600],
+    ['npm.cmd --workspaces=false run typecheck', 'types', 600],
+    ['env.exe NPM_CONFIG_WORKSPACES=false npm.cmd run typecheck', 'types', 600],
+    ['npm.cmd --prefi=app run deploy', null, null],
+    ['npm.cmd --no-color run build --prefi app', null, null],
+    ['npm --include=dev run typecheck', 'types', 600],
+    ['npm.cmd ci --omit=dev', null, 1800],
+    ['npm ci --strict-peer-deps', null, 1800],
+    ['npm.cmd run typecheck --strict-peer-deps', 'types', 600],
+    ['npm.cmd --no-bin-links --install-links ci', null, 1800],
+    ['npm.cmd --cache=.cache run typecheck', 'types', 600],
+    ['npx.cmd --package=typescript tsc.cmd', 'types', 600],
+    ['npm.cmd -l -p --no-save run typecheck', 'types', 600],
+    ['npx -f tsc --noEmit', 'types', 600],
+    ['npx.cmd -f -p typescript tsc.cmd --noEmit', 'types', 600],
+    ['npx --no-color -- tsc --noEmit', 'types', 600],
+    ['echo yes | npm.cmd run deploy', null, null],
+    ['cross-env CI=1 npm.cmd run deploy', null, null],
+    ['out=$(npm.cmd run deploy)', null, null],
+    ['out=`npm.cmd run deploy`', null, null],
+    ['out=`pwsh.exe -File deploy.ps1`', null, null],
+    ['timeout.exe 3600 make', null, null],
+    ['cross-env CI=1 timeout.exe 3600 make', null, null],
+    ['custom-wrapper timeout.exe 3600 make', null, null],
+    // These shells run commands that Modulator does not read.
+    ['cmd /c "npm run deploy"', null, null],
+    ['cmd.exe //c start node server.js', null, null],
+    ['pwsh -Command "npm run deploy"', null, null],
+    ['out=$(powershell.exe -File deploy.ps1)', null, null],
+    // Not a tool: a project script, a folder or an argument.
+    ['./build.cmd', null, 1800],
+    ['./go.bat test', null, 1800],
+    ['./npm.bat test', null, 1800],
+    ['./tsc.cmd --noEmit', null, 1800],
+    ['././tsc.cmd --noEmit', null, 1800],
+    ['./src/../tsc.cmd --noEmit', null, 1800],
+    // This launcher hides a failure: it does not return the exit code of `mix`.
+    ['mix.ps1 test', null, 1800],
+    ['./rollback.cmd', null, null],
+    ['cd npm.cmd && npm test', 'test', 600],
+    ['npm.cmd/run.sh test', null, 1800],
+    ['go build ./cmd', null, 1800],
+  ]) assert.deepEqual(read(command), [check, limit], command);
+});
+
 // node --test --test-name-pattern='PowerShell command counts' test/test-runs.test.mjs
 test('a PowerShell command counts as a passing check only when its result is certain', () => {
   const passed = (command, exitCode = 0) => {
@@ -631,6 +874,7 @@ test('a PowerShell command counts as a passing check only when its result is cer
   };
   for (const command of [
     'npm test', 'npm test 2>&1', 'cd src; npm test', 'cd src && npm test', 'Start-Sleep 1; npm test',
+    'env.exe CI=1 tsc.cmd --noEmit',
     String.raw`.\node_modules\.bin\jest`, String.raw`npx vitest run src\a.test.ts`,
   ]) {
     assert.equal(passed(command), true, command);
@@ -689,7 +933,8 @@ test('shell rules apply to commands run through the powershell tool', async (t) 
 
   const command = String.raw`npx jest src\login.test.js`;
   await run(command, { output: '✔ login (1ms)' });
-  for (let i = 0; i < 2; i += 1) await run(command, { output: '✖ login (1ms)', exitCode: 1 });
+  // `npx.cmd` runs the same check, so its failures count against the earlier pass.
+  for (let i = 0; i < 2; i += 1) await run(command.replace('npx', 'npx.cmd'), { output: '✖ login (1ms)', exitCode: 1 });
   const refusedBy = async () => (await controller.onFinishAttempt({ finish_kind: 'completion_tool' })).ruleIds ?? [];
   assert.ok((await refusedBy()).includes('green-checkpoint'));
   await run(command, { output: '✔ login (1ms)' });

@@ -133,7 +133,7 @@ export function createStackSession({ observeTypeScript, observeElixir }) {
     beforeCall(cwd, tool, command) {
       if (!cwd || tool !== 'bash' || !command) return null;
       const digests = {};
-      if (elixir && isMixCheck(command)) {
+      if (elixir && isMixCheck(command, cwd)) {
         digests.elixir = computeElixirInputDigest(cwd).digest;
       }
       if (ts && (isVerificationCommand(command, cwd) || command.trim() === ts.pendingEsmError?.originalCommand)) {

@@ -12,12 +12,19 @@ import { canonicalJson, globMatch } from '../../contracts/patterns.mjs';
 import {
   ELIXIR_INPUT_GLOBS,
   matchesAnyGlob,
-  RE_ELIXIR_CHECK_CMD,
+  mixCheckCommand,
   RE_ELIXIR_NON_CHECK_CMD,
-  RE_NON_CHECK_TS_CMD,
+  RE_MIX_NO_RESULT,
+  isNonCheckTsCommand,
+  RE_TS_BUILD_FLAG,
+  RE_TS_NON_CHECK_FLAG,
+  RE_TS_VALUE_FLAG,
 } from '../../detectors/helpers.mjs';
 import { commandAndArgs, splitCommands, tokenizeShell } from '../../habit-guards.mjs';
-import { filtersKeepEnd, parseShellCommand, readTestSummary, testCaseName, unwrapCommand } from '../../shell-command.mjs';
+import {
+  filtersKeepEnd, normalizeToolNames, npmOptionWidth, npxCommandIndex, parseShellCommand, readTestSummary,
+  testCaseName, unwrapCommand, withoutToolExtension,
+} from '../../shell-command.mjs';
 
 const DEFAULT_MAX_FILE_EXCERPT_CHARS = 8192;
 const MAX_SCHEMA_FILE_EXCERPT_CHARS = 32768;
@@ -65,8 +72,6 @@ const RE_LINT_TOTALS = /^✖ \d+ problems? \((\d+) errors?, \d+ warnings?\)$/;
 // the duration that ends every other line. TAP escapes a `#` that is part of a test's name.
 const RE_NODE_TODO_FAILURE =
   /^(?:✖ failing tests:$|✖ .*\([\d.]+ms\) # (?!EXPECTED FAILURE$|.*\([\d.]+ms\)$)|not ok\b.*\s# TODO\b)/;
-const RE_TS_NON_CHECK_FLAG =
-  /^(?:--help|-h|--version|-v|--showConfig|--listFilesOnly|--transpileOnly|--noCheck|--init|--dry|--clean)(?:=.*)?$/i;
 
 const PKG_MANAGER_BUILTINS = new Set([
   'install', 'i', 'add', 'remove', 'rm', 'uninstall', 'update', 'up', 'upgrade',
@@ -979,9 +984,8 @@ function digestElixirInputs(listed) {
   return hashInputFiles(canonicalPath(listed.root), inputs, 'elixir');
 }
 
-export function isMixCheck(command) {
-  const trimmed = command?.trim() ?? '';
-  return RE_ELIXIR_CHECK_CMD.test(trimmed) && !RE_ELIXIR_NON_CHECK_CMD.test(trimmed);
+export function isMixCheck(command, cwd) {
+  return mixCheckCommand(command, cwd) !== null;
 }
 
 function hashInputFiles(root, candidateFiles, stack) {
@@ -1037,32 +1041,41 @@ function hashInputFiles(root, candidateFiles, stack) {
 // ---------------- Command Classification ----------------
 
 function parseTscInvocation(args, segCwd, rawText) {
-  if (args.some((a) => RE_TS_NON_CHECK_FLAG.test(a))) {
-    return { kind: 'non_check_ts', raw: rawText };
-  }
-  const projectArgs = [];
   let buildMode = false;
+  const projectArgs = [];
   const explicitFiles = [];
   for (let i = 0; i < args.length; i += 1) {
     const tok = args[i];
-    if (tok === '-p' || tok === '--project') {
-      if (args[i + 1]) projectArgs.push(args[++i]);
+    // --project is a scalar. Only positional build targets accumulate.
+    if (/^--?p(?:roject)?$/i.test(tok)) {
+      if (args[i + 1]) projectArgs[0] = args[++i];
       continue;
     }
     if (tok.startsWith('--project=')) {
-      projectArgs.push(tok.slice('--project='.length));
+      projectArgs[0] = tok.slice('--project='.length);
       continue;
     }
-    if (tok === '-b' || tok === '--build') {
+    if (RE_TS_VALUE_FLAG.test(tok)) {
+      // A list ends before a following option, even when it has no entries.
+      const list = /^--?(?:types|typeRoots|excludeDirectories|excludeFiles)$/i.test(tok);
+      if (!list || !args[i + 1]?.trimStart().startsWith('-')) i += 1;
+      continue;
+    }
+    // Unconsumed @arguments are response files. Their options are unknown.
+    if (tok.startsWith('@') || RE_TS_NON_CHECK_FLAG.test(tok) || (buildMode && /^--?d$/i.test(tok))) {
+      return { kind: 'non_check_ts', raw: rawText };
+    }
+    if (RE_TS_BUILD_FLAG.test(tok)) {
       buildMode = true;
-      while (i + 1 < args.length && !args[i + 1].startsWith('-')) {
-        projectArgs.push(args[++i]);
-      }
       continue;
     }
-    if (!tok.startsWith('-') && RE_TS_SOURCE_FILE.test(tok)) {
-      explicitFiles.push(tok);
+    // Build targets can follow options, including arguments forwarded by a package script.
+    if (tok.startsWith('-')) {
+      if (buildMode && /^(?:true|false|null)$/.test(args[i + 1])) i += 1;
+      continue;
     }
+    if (buildMode) projectArgs.push(tok);
+    else if (RE_TS_SOURCE_FILE.test(tok)) explicitFiles.push(tok);
   }
   return {
     kind: 'ts_typecheck',
@@ -1080,17 +1093,40 @@ function isWrappedTestRunner(segments) {
     segments[0].tokens.some((t) => t === '--test' || DIRECT_TEST_RUNNERS.has(basename(t)));
 }
 
-// Recognize Windows launchers for timing without changing check evidence.
-function timingCommandName(token) {
-  return basename(token).toLowerCase().replace(/\.(?:cmd|bat|exe|ps1)$/, '');
+// `cmd` is also a common folder name, so it needs an option such as `/c`.
+function isWindowsShell(words, index) {
+  const name = basename(withoutToolExtension(words[index])).toLowerCase();
+  return name === 'pwsh' || name === 'powershell' || (name === 'cmd' && Boolean(words[index + 1]?.startsWith('/')));
+}
+
+// Before --, npm consumes its own options. If the arity is unclear, a later
+// path cannot safely be assigned to the compiler.
+function npmScriptArgs(args) {
+  const forwarded = [];
+  for (let i = 0; i < args.length; i++) {
+    const arg = args[i];
+    if (arg === '--') return forwarded.concat(args.slice(i + 1));
+    if (!arg.startsWith('-')) {
+      forwarded.push(arg);
+      continue;
+    }
+    const width = npmOptionWidth(arg, args[i + 1]);
+    if (!width) return null;
+    i += width - 1;
+  }
+  return forwarded;
 }
 
 function classifyDirectCommandTokens(tokens, segCwd, repoRoot, rawText, depth = 0, timing) {
-  if (timing && tokens.some(token => /^npm_config_workspaces?=./i.test(token))) {
-    timing.workspaceSelected = true;
-  }
   let idx = 0;
   while (idx < tokens.length && RE_ENV_ASSIGN.test(tokens[idx])) idx += 1;
+  // The singular setting names a workspace, even if its name is "false".
+  const workspaceIndex = tokens.findIndex(token => {
+    const match = /^npm_config_workspace(s?)=(.+)$/i.exec(token);
+    return match && (!match[1] || match[2] !== 'false');
+  });
+  const workspaceSelected = workspaceIndex >= 0 && workspaceIndex < idx;
+  if (timing && workspaceIndex >= 0) timing.workspaceSelected = true;
   // Inspect commands inside shell guards without using the guard's exit
   // status as proof that the command ran.
   if (timing && SHELL_PREFIXES.has(tokens[idx])) {
@@ -1104,7 +1140,7 @@ function classifyDirectCommandTokens(tokens, segCwd, repoRoot, rawText, depth = 
   let rest = invocation;
 
   const head = rest[0];
-  const headBase = timing ? timingCommandName(head) : basename(head).toLowerCase();
+  const headBase = basename(head).toLowerCase();
   if (timing && headBase === 'corepack') {
     const manager = /^(npm|pnpm|yarn)(?:@.+)?$/.exec(rest[1])?.[1];
     if (manager) {
@@ -1128,6 +1164,8 @@ function classifyDirectCommandTokens(tokens, segCwd, repoRoot, rawText, depth = 
   // Keep wrapper inspection separate from exit-code evidence. A timeout
   // left after unwrapping can have a duration supplied by the shell.
   if (timing && (/^g?timeout$/.test(headBase) || RE_MIGRATION.test(headBase))) timing.exempt = true;
+  // Commands for `cmd` and PowerShell are not read. They may hide a migration or a background process.
+  if (timing && isWindowsShell(invocation, 0)) timing.exempt = true;
   if (timing && headBase === 'env') {
     let i = 1;
     while (i < rest.length) {
@@ -1152,13 +1190,16 @@ function classifyDirectCommandTokens(tokens, segCwd, repoRoot, rawText, depth = 
       // A test name such as "timeout" is data, even after a package separator.
       if (TEST_SELECTORS.has(invocation[i - 1]) &&
           (PACKAGE_RUNNERS.has(headBase) || DIRECT_TEST_RUNNERS.has(headBase) || headBase === 'node')) continue;
-      const bin = timingCommandName(invocation[i]);
+      const token = withoutToolExtension(invocation[i]);
+      const bin = basename(token).toLowerCase();
       if (/^g?timeout$/.test(bin) && invocation[i + 1]) {
         // A positive duration is recognizable even behind a custom launcher.
-        const nested = unwrapCommand(invocation.slice(i));
-        timing.exempt = nested.timeLimited || (launcher && nested.tokens[0] === invocation[i]);
+        // Only use the normalized timeout name for timing. Windows timeout.exe
+        // can be a delay utility, so its exit code proves no nested check ran.
+        const nested = unwrapCommand([token, ...invocation.slice(i + 1)]);
+        timing.exempt = nested.timeLimited || (launcher && nested.tokens[0] === token);
       }
-      if ((launcher || depth > 0) && (PACKAGE_RUNNERS.has(bin) || /^(?:ba|da|z|k)?sh$/.test(bin))) {
+      if ((launcher || depth > 0) && (PACKAGE_RUNNERS.has(bin) || /^(?:ba|da|z|k)?sh$/.test(bin) || isWindowsShell(invocation, i))) {
         timing.exempt = true;
       }
     }
@@ -1191,12 +1232,29 @@ function classifyDirectCommandTokens(tokens, segCwd, repoRoot, rawText, depth = 
         timing.exempt = true;
       }
     }
-    if (rest.some(arg => /^(?:--if-present|--dry-run|--help|-h|--version)(?:=|$)/.test(arg))) {
+    const separator = rest.indexOf('--');
+    // npx passes options after the executable to that program.
+    const optionEnd = separator < 0 ? rest.length : separator;
+    const npmArgs = headBase === 'npx' ? Math.min(optionEnd, npxCommandIndex(rest)) : optionEnd;
+    // Usage mode can exit without a check. An explicit script shell can
+    // replace the command entirely, including when selected by env.exe.
+    // npm accepts unique abbreviations of usage starting at -usa.
+    const uncertainNpm = (headBase === 'npm' || headBase === 'npx') && (
+      tokens.slice(0, idx).some(arg => /^npm_config_(?:usage=(?!false$)|script[-_]shell=).+/i.test(arg)) ||
+      rest.slice(1, npmArgs).some(arg => /^-+(?:usa(?:ge?)?|versions|[vhH?]|help|script-shell|shell)(?:=|$)/.test(arg))
+    );
+    if (uncertainNpm || rest.some(arg => /^(?:--if-present|--dry-run|--help|-h|--version)(?:=|$)/.test(arg))) {
       if (timing) timing.exempt = true;
       return { kind: 'other', raw: rawText };
     }
     // Another package's script cannot be inspected here, so it proves only its exit code.
-    if (rest.some(arg => /^(?:--workspaces?|-ws?|--filter)(?:=|$)/.test(arg))) {
+    const selectsWorkspace = rest.some((arg, i) => {
+      if (headBase === 'npm' && /^(?:--workspaces|-ws)(?:=|$)/.test(arg)) {
+        return npmOptionWidth(arg, rest[i + 1]) === 0;
+      }
+      return /^(?:--workspaces?|-ws?|--filter)(?:=|$)/.test(arg);
+    });
+    if (workspaceSelected || selectsWorkspace) {
       if (timing) timing.exempt = true;
       const scriptName = rest[1] === 'run' ? rest[2] : rest[1];
       return KNOWN_VERIFY_SCRIPTS.has(scriptName)
@@ -1230,11 +1288,7 @@ function classifyDirectCommandTokens(tokens, segCwd, repoRoot, rawText, depth = 
 
   // `npx` / `bunx`
   if (headBase === 'npx' || headBase === 'bunx') {
-    let j = 1;
-    while (j < rest.length && rest[j].startsWith('-')) {
-      if (rest[j] === '-p' || rest[j] === '--package') j += 2;
-      else j += 1;
-    }
+    const j = npxCommandIndex(rest);
     const sub = rest[j];
     if (!sub) return { kind: 'other', raw: rawText };
     const subBase = basename(sub).toLowerCase();
@@ -1261,14 +1315,21 @@ function classifyDirectCommandTokens(tokens, segCwd, repoRoot, rawText, depth = 
       if (flag === '--prefix' || flag === '-C' || flag === '--cwd') {
         dirArg = rest[subIdx + 1] ?? null;
         subIdx += 2;
-      } else if (timing && ['--loglevel', '--userconfig', '--registry', '--cache', '--config', '--store-dir'].includes(flag)) {
-        subIdx += 2;
       } else if (flag.startsWith('--prefix=')) {
         dirArg = flag.slice('--prefix='.length);
         subIdx += 1;
       } else if (flag.startsWith('--cwd=')) {
         dirArg = flag.slice('--cwd='.length);
         subIdx += 1;
+      } else if (headBase === 'npm' && flag !== '--') {
+        const width = npmOptionWidth(flag, rest[subIdx + 1]);
+        if (!width) {
+          if (timing) timing.exempt = true;
+          return { kind: 'other', raw: rawText };
+        }
+        subIdx += width;
+      } else if (timing && ['--loglevel', '--userconfig', '--registry', '--cache', '--config', '--store-dir'].includes(flag)) {
+        subIdx += 2;
       } else {
         // Unknown options can consume the next word. Do not guess which
         // package script runs if that would look like a subcommand.
@@ -1295,11 +1356,8 @@ function classifyDirectCommandTokens(tokens, segCwd, repoRoot, rawText, depth = 
       }
       if (NON_CHECK_TS_BINS.has(bin)) return { kind: 'non_check_ts', raw: rawText };
     }
-    // Timing must inspect a same-named Yarn script before assuming a binary.
+    // Yarn runs a same-named script before falling back to the compiler binary.
     const yarnCompiler = headBase === 'yarn' && TS_COMPILER_BINS.has(sub.toLowerCase());
-    if (yarnCompiler && !timing) {
-      return parseTscInvocation(rest.slice(subIdx + 1), effectiveSegCwd, rawText);
-    }
 
     let scriptName = null;
     let extraArgs = [];
@@ -1342,16 +1400,20 @@ function classifyDirectCommandTokens(tokens, segCwd, repoRoot, rawText, depth = 
     // A flag or shell expansion in the script position makes the target ambiguous.
     if (timing && scriptName && (scriptName.startsWith('-') || RE_DYNAMIC_TARGET.test(scriptName))) timing.exempt = true;
     if (hooks && (!repoRoot || !effectiveSegCwd)) timing.exempt = true;
-    const cleanExtra = extraArgs.filter((a) => a !== '--');
-    const extraHasNonCheckFlag = cleanExtra.some((a) => RE_TS_NON_CHECK_FLAG.test(a));
+    const cleanExtra = headBase === 'npm' ? npmScriptArgs(extraArgs) : extraArgs.filter(a => a !== '--');
 
+    if (cleanExtra === null) {
+      if (timing) timing.exempt = true;
+      return { kind: 'other', raw: rawText };
+    }
     // An unresolved script chain may still run a migration or set a longer limit.
     if (timing && depth >= MAX_SCRIPT_RESOLVE_DEPTH) timing.exempt = true;
 
     // Inspect package.json scripts when inside a checkout to verify real compiler invocation.
     if (repoRoot && effectiveSegCwd && depth < MAX_SCRIPT_RESOLVE_DEPTH) {
       const installManager = hooks === INSTALL_HOOKS || hooks === INSTALL_TEST_HOOKS ? headBase : null;
-      const pkg = readNearestPackageJson(repoRoot, effectiveSegCwd, timing, installManager);
+      // An unreadable child manifest shadows parent scripts for evidence as well as timing.
+      const pkg = readNearestPackageJson(repoRoot, effectiveSegCwd, timing ?? {}, installManager);
       if (hooks) {
         for (const name of hooks) {
           const body = pkg?.parsed?.scripts?.[name];
@@ -1361,6 +1423,9 @@ function classifyDirectCommandTokens(tokens, segCwd, repoRoot, rawText, depth = 
           }
         }
         return { kind: 'other', raw: rawText };
+      }
+      if (yarnCompiler && pkg?.parsed && !Object.hasOwn(pkg.parsed.scripts ?? {}, scriptName)) {
+        return parseTscInvocation(extraArgs, effectiveSegCwd, rawText);
       }
       const scriptBody = pkg?.parsed?.scripts?.[scriptName];
       if (typeof scriptBody === 'string' && scriptBody.trim()) {
@@ -1373,29 +1438,25 @@ function classifyDirectCommandTokens(tokens, segCwd, repoRoot, rawText, depth = 
             if (typeof hook === 'string' && hook.trim()) analyzeVerificationCommand(hook, nested);
           }
         }
-        const subAnalysis = analyzeVerificationCommand(scriptBody, nested);
+        const subAnalysis = analyzeVerificationCommand(scriptBody, { ...nested, forwardedArgs: cleanExtra });
         // npm reports nothing when a command after the tests fails, so the runner's
         // totals describe the script only when the runner is the last thing it runs.
         const fallbackSegments = subAnalysis ? null : parseShellCommand(scriptBody)?.segments;
         const scriptMasked = subAnalysis?.checksMasked ?? fallbackSegments?.some(seg => seg.masked);
         const summaryIsFinal = !pkg.parsed.scripts[`post${scriptName}`] &&
           (subAnalysis ? subAnalysis.endsWithSummary : isWrappedTestRunner(fallbackSegments));
-        if (!extraHasNonCheckFlag) {
-          if (subAnalysis && subAnalysis.tsTypecheckSegments.length > 0 && !subAnalysis.escapedCheckout) {
-            const firstTc = subAnalysis.tsTypecheckSegments[0];
-            // Merge any `-p`/`--project`/`-b` args forwarded via `-- -p ...`
-            const extraParsed = parseTscInvocation(cleanExtra, firstTc.segCwd ?? pkgDir, rawText);
-            return {
-              kind: 'ts_typecheck',
-              segCwd: firstTc.segCwd ?? pkgDir,
-              projectArgs: [...firstTc.projectArgs, ...(extraParsed.projectArgs ?? [])],
-              buildMode: Boolean(firstTc.buildMode || extraParsed.buildMode),
-              explicitFiles: [...firstTc.explicitFiles, ...(extraParsed.explicitFiles ?? [])],
-              raw: rawText,
-              scriptName,
-              summaryIsFinal,
-            };
-          }
+        const firstTc = subAnalysis?.tsTypecheckSegments[0];
+        if (firstTc && !subAnalysis.escapedCheckout) {
+          return {
+            kind: 'ts_typecheck',
+            segCwd: firstTc.segCwd ?? pkgDir,
+            projectArgs: firstTc.projectArgs,
+            buildMode: firstTc.buildMode,
+            explicitFiles: firstTc.explicitFiles,
+            raw: rawText,
+            scriptName,
+            summaryIsFinal,
+          };
         }
         // Script exists in package.json but does NOT invoke a clean TS compiler check.
         if (KNOWN_VERIFY_SCRIPTS.has(scriptName) || /^(?:test|check|lint|typecheck)[:_-]/.test(scriptName)) {
@@ -1405,7 +1466,8 @@ function classifyDirectCommandTokens(tokens, segCwd, repoRoot, rawText, depth = 
       }
     }
 
-    if (yarnCompiler) return parseTscInvocation(extraArgs, effectiveSegCwd, rawText);
+    // An unresolved shortcut can warrant a timer, but cannot prove a compiler ran.
+    if (timing && yarnCompiler) return parseTscInvocation(extraArgs, effectiveSegCwd, rawText);
 
     // Without package.json proof, NEVER classify a package script as verified `ts_typecheck`,
     // only as a generic `test_run` if it is a known verification script name.
@@ -1426,6 +1488,8 @@ function classifyDirectCommandTokens(tokens, segCwd, repoRoot, rawText, depth = 
   if (headBase === 'go' && rest[1] === 'test') return { kind: 'test_run', raw: rawText };
   if (headBase === 'cargo' && rest[1] === 'test') return { kind: 'test_run', raw: rawText };
   if (headBase === 'mix' && (rest[1] === 'compile' || rest[1] === 'test')) {
+    const skip = rest[1] === 'test' ? RE_MIX_NO_RESULT : RE_ELIXIR_NON_CHECK_CMD;
+    if (skip.test(rest.join(' '))) return { kind: 'other', raw: rawText };
     // An umbrella project keeps testing after one app fails, and each app prints its own totals.
     const umbrella = Boolean(segCwd && existsSync(join(segCwd, 'apps')));
     return { kind: 'test_run', raw: rawText, summaryIsFinal: !umbrella };
@@ -1448,7 +1512,8 @@ function classifyDirectCommandTokens(tokens, segCwd, repoRoot, rawText, depth = 
  */
 export function analyzeVerificationCommand(command, options = {}) {
   const { timing } = options;
-  const chain = parseShellCommand(command);
+  const cwd = typeof options.cwd === 'string' && options.cwd ? options.cwd : null;
+  const chain = parseShellCommand(command, cwd, options.forwardedArgs);
   if (!chain) {
     // An unreadable nested script may hide a migration hook or its own timer.
     if (timing && options.depth) timing.exempt = true;
@@ -1456,7 +1521,6 @@ export function analyzeVerificationCommand(command, options = {}) {
     return null;
   }
 
-  const cwd = typeof options.cwd === 'string' && options.cwd ? options.cwd : null;
   const repoRoot = options.repoRoot
     ? canonicalPath(options.repoRoot)
     : cwd && existsSync(cwd)
@@ -1598,7 +1662,7 @@ function shellSyntax(command, keepSubstitutions = false) {
       if (part.startsWith('"') && expands(part)) return part;
       return 'x';
     });
-  return [syntax, ...expansions].join('\n');
+  return normalizeToolNames([syntax, ...expansions].join('\n'));
 }
 
 // Read ordinary shell lists for timing only. Preserve arguments verbatim,
@@ -1649,7 +1713,7 @@ function missingTimeLimit(command, cwd) {
       // parser cannot isolate them, keep potential hazards visible.
       const source = shellSyntax(command, true);
       if (RE_BACKGROUND_JOB.test(source) || /(?<![\w-])g?timeout\s/.test(source)) return null;
-      if (/\b(?:npm|npx|pnpm|yarn|bun(?!\s+(?:-|<))|(?:ba|da|z|k)?sh)(?:\.(?:cmd|bat|exe|ps1))?\s/i.test(source)) return null;
+      if (/\b(?:npm|npx|pnpm|yarn|bun(?!\s+(?:-|<))|(?:ba|da|z|k)?sh|pwsh|powershell|cmd(?=\s+\/))\s/i.test(source)) return null;
     }
   }
   return analysis?.isTestRun || RE_INLINE_SCRIPT.test(shell) || RE_PIPED_SCRIPT.test(shell) ? 'check' : 'other';
@@ -2545,7 +2609,7 @@ export function captureStackObservations({
         // non-check command (e.g. `npm run typecheck && tsx smoke.ts`), use the clean
         // typecheck subcommand for the compiler check command while keeping full command
         // when the chain itself has no non-check tokens.
-        const cleanTypecheckCmd = RE_NON_CHECK_TS_CMD.test(runCommandForObs)
+        const cleanTypecheckCmd = isNonCheckTsCommand(runCommandForObs)
           ? cmdAnalysis.tsTypecheckSegments[0].raw
           : runCommandForObs;
 
@@ -2558,7 +2622,7 @@ export function captureStackObservations({
             coverage.covers &&
             startDigest &&
             startDigest === endDigest &&
-            !RE_NON_CHECK_TS_CMD.test(cleanTypecheckCmd),
+            !isNonCheckTsCommand(cleanTypecheckCmd),
         );
 
         facts.ts_typecheck_verified = verified;
@@ -2581,7 +2645,7 @@ export function captureStackObservations({
       }
 
       const useTsRevision = Boolean(tsDigest && (cmdAnalysis?.isTypecheck || isPendingEsmRerun));
-      const mixCheck = elixirContext && isMixCheck(command);
+      const mixCheck = elixirContext && isMixCheck(command, cwd);
       const tr = captureTestRun
         ? extractTestRunObservation({
             command: runCommandForObs,

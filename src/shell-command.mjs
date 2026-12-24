@@ -1,12 +1,45 @@
 // Pure shell-command reading shared by adapters and detectors: what a command
 // runs, whether its exit code describes each part, and what test output proves.
 
+import { dirname, posix, relative, resolve } from 'node:path';
 import { commandMatch } from './contracts/patterns.mjs';
 
 const RE_ENV_ASSIGN = /^[A-Za-z_][A-Za-z0-9_]*=/;
 const RE_DURATION = /^(?:\d+\.?\d*|\.\d+)[smhd]?$/;
 const RE_NULL_REDIRECT = /^(?:[12&]?>>?|<)\/dev\/null$/;
 const RE_REDIRECT_OPERATOR = /^(?:[12&]?>>?|<)$/;
+
+// Names that Windows installers give these tools. npm and pnpm write `.cmd` and `.ps1` launchers
+// for package commands, and Bun writes `.exe`. The list depends on the tool, so a project's own
+// `./go.bat` or `./migrate.cmd` stays an unknown script, as does any file directly in the current
+// folder. Every launcher here returns the tool's exit code. `mix.ps1` does not, so a failed run
+// could look like a pass.
+const RE_WINDOWS_TOOL = new RegExp('^(?:' + [
+  String.raw`(npm|npx|pnpm|yarn|bun|bunx|corepack|tsc|vue-tsc|ts-node|tsx|esbuild|swc|vitest|jest|mocha|ava|cross-env(?:-shell)?|dotenvx?)(?:\.(?:cmd|ps1|exe))?`,
+  String.raw`(node|go|cargo|python[\d.]*|pytest|env|sudo|g?timeout|cmd|pwsh|powershell|(?:ba|da|z|k)?sh)(?:\.exe)?`,
+  String.raw`(mix|rspec|phpunit)(?:\.bat)?`,
+].join('|') + ')$', 'i');
+
+export function isCurrentDirectoryTool(token, cwd) {
+  const path = token.replaceAll('\\', '/');
+  if (!path.includes('/')) return false;
+  if (posix.dirname(posix.normalize(path)) === '.') return true;
+  return Boolean(cwd) && relative(cwd, dirname(resolve(cwd, path))) === '';
+}
+
+/** Normalize just the executable name, preserving any installation directory. */
+export function withoutToolExtension(token, cwd) {
+  const name = token.slice(Math.max(token.lastIndexOf('/'), token.lastIndexOf('\\')) + 1);
+  const match = RE_WINDOWS_TOOL.exec(name);
+  if (!match || isCurrentDirectoryTool(token, cwd)) return token;
+  // Use the same spelling for a bare tool and its Windows launcher.
+  return token.slice(0, -name.length) + (match[1] ?? match[2] ?? match[3]).toLowerCase();
+}
+
+// For pattern matching only. Check identities must preserve argument spelling.
+export function normalizeToolNames(text) {
+  return text.replace(/[^\s;&|()<>`]+/g, token => withoutToolExtension(token));
+}
 
 /**
  * Split a command into `&&` / `;` segments. Each segment has:
@@ -20,7 +53,7 @@ const RE_REDIRECT_OPERATOR = /^(?:[12&]?>>?|<)$/;
  * background `&`, subshells, substitutions, comments, newlines, heredocs and
  * redirections to files.
  */
-export function parseShellCommand(rawCommand) {
+export function parseShellCommand(rawCommand, cwd, forwardedArgs) {
   if (typeof rawCommand !== 'string') return null;
   const trimmed = rawCommand.trim();
   if (!trimmed || trimmed.length > 4096 || /[\r\n]/.test(trimmed)) return null;
@@ -43,11 +76,16 @@ export function parseShellCommand(rawCommand) {
   for (const [index, { pipeline: [raw, ...piped] }] of parts.entries()) {
     const words = tokenizeShellSegment(raw);
     if (!words?.length) return null;
-    const { tokens, timeLimited } = unwrapCommand(words);
+    // A package script can end with a launcher such as pnpm exec. Append its
+    // arguments as literal tokens before identifying the nested executable.
+    if (forwardedArgs?.length && index === parts.length - 1 && !piped.length) words.push(...forwardedArgs);
+    const { tokens, timeLimited } = unwrapCommand(words, cwd);
     const filters = piped.map(tokenizeShellSegment);
 
     const head = tokens.find((t) => !RE_ENV_ASSIGN.test(t));
     if (['exit', 'exec', 'return', 'source', '.', 'eval', 'alias', 'trap'].includes(head)) return null;
+    // Compare absolute launcher paths with the directory of this segment.
+    if (cwd && head === 'cd' && tokens.length === 2) cwd = resolve(cwd, tokens[1]);
     if (head === 'set') {
       if (tokens.length !== 3 || !/^-[eu]*o$/.test(tokens[1]) || tokens[2] !== 'pipefail' || filters.length) return null;
       hasPipefail = true;
@@ -266,12 +304,106 @@ export function powerShellToPosix(command) {
   }
   return segments?.every(({ raw, tokens, filters }) =>
     !RE_POWERSHELL_ONLY.test(raw) &&
-    (simpleCd(raw) || supported(tokens[0])) &&
+    // An assignment after native env.exe is an argument. The raw check above
+    // still rejects assignments at the start of a PowerShell command.
+    (simpleCd(raw) || supported(tokens.find(token => !RE_ENV_ASSIGN.test(token)))) &&
     filters.every(words => supported(words?.[0]))) ? posix : null;
 }
 
-// Remove wrappers that keep the exit code of the command they run.
-export function unwrapCommand(words) {
+// Common switches that leave the script and package selection unchanged.
+// npm accepts both --flag and --no-flag for booleans.
+const NPM_SWITCHES = new Set([
+  'all', 'audit', 'color', 'engine-strict', 'force', 'foreground-scripts', 'fund', 'ignore-scripts',
+  'bin-links', 'install-links', 'legacy-bundling', 'legacy-peer-deps', 'prefer-dedupe', 'strict-peer-deps',
+  'json', 'long', 'offline', 'package-lock', 'parseable',
+  'prefer-offline', 'prefer-online', 'progress', 'read-only', 'save', 'save-bundle', 'save-dev',
+  'save-exact', 'save-optional', 'save-prod', 'strict-ssl', 'timing', 'unicode', 'update-notifier', 'yes',
+]);
+// npx handles its own -p <package> before consulting these npm aliases.
+const NPM_SWITCH_ALIASES = new Map([
+  ['-a', 'all'], ['-f', 'force'], ['-l', 'long'], ['-p', 'parseable'], ['-y', 'yes'], ['--no', 'yes'],
+  ['-S', 'save'], ['-B', 'save-bundle'], ['-D', 'save-dev'], ['-E', 'save-exact'],
+  ['-O', 'save-optional'], ['-P', 'save-prod'], ['--porcelain', 'parseable'], ['--readonly', 'read-only'],
+]);
+
+// A zero width means the option could consume a command or project name.
+// In that case there is no reliable evidence about what npm actually ran.
+export function npmOptionWidth(option, next) {
+  // npm expands unique prefixes, so an unknown assignment can redirect a
+  // script to a different shell or package. Only trust known option names.
+  const equals = option.indexOf('=');
+  if (equals > 0) {
+    const name = option.slice(0, equals);
+    return npmOptionWidth(name, option.slice(equals + 1)) ? 1 : 0;
+  }
+  if (option === '--workspaces' || option === '-ws') return next === 'false' ? 2 : 0;
+  if (option === '--no-workspaces' && next === 'null') return 0;
+  if (option === '--local' || option === '--no-global' || option === '--no-workspaces') {
+    if (next === 'false') return 0;
+    return next === 'true' ? 2 : 1;
+  }
+  if (/^--(?:cache|userconfig|globalconfig|registry|loglevel|logs-dir|script-shell|shell|include|omit)$/.test(option)) return 2;
+  // npm consumes an explicit boolean. npx stops at the first positional
+  // argument, so its caller deliberately supplies only the option.
+  const key = NPM_SWITCH_ALIASES.get(option) ?? option.replace(/^--(?:no-)?/, '');
+  if (NPM_SWITCHES.has(key)) {
+    if (key === 'yes' && next === 'null') return 2;
+    if (key === 'color' && next === 'always') return 2;
+    return next === 'true' || next === 'false' ? 2 : 1;
+  }
+  if (/^(?:--silent|-s|--verbose|-d{1,3}|--quiet|-q)$/.test(option)) return 1;
+  return 0;
+}
+
+// Only the executable after a launcher is another tool. Keep package script names,
+// project paths and test selectors verbatim when comparing reruns.
+export function npxCommandIndex(words) {
+  const npx = words[0].split('/').pop().toLowerCase() === 'npx';
+  let index = 1;
+  while (words[index]?.startsWith('-')) {
+    const option = words[index++];
+    if (option === '--') break;
+    if (option === '-p' || option === '--package') {
+      index += 1;
+      continue;
+    }
+    if (!npx || option === '--no-install' || /^(?:-p|--package)=/.test(option)) continue;
+    // A shell body or a different package directory needs separate analysis.
+    if (/^(?:-c|--call|--prefix|-C)(?:=|$)/.test(option)) return words.length;
+    const width = npmOptionWidth(option);
+    if (!width) return words.length;
+    index += width - 1;
+  }
+  return index;
+}
+
+function normalizeInvocation(tokens, cwd) {
+  if (!tokens.length) return tokens;
+  const words = [...tokens];
+  words[0] = withoutToolExtension(words[0], cwd);
+  const name = words[0].split('/').pop().toLowerCase();
+  let index;
+  if (name === 'npx' || name === 'bunx') {
+    index = npxCommandIndex(words);
+  } else if (name === 'pnpm' || name === 'yarn') {
+    index = 1;
+    while (words[index]?.startsWith('-')) {
+      const flag = words[index++];
+      const directory = ['--prefix', '-C', '--cwd'].includes(flag)
+        ? words[index++] : /^--(?:prefix|cwd)=(.+)$/.exec(flag)?.[1];
+      if (cwd && directory) cwd = resolve(cwd, directory);
+    }
+    if (words[index] !== 'exec') return words;
+    index += 1;
+  } else {
+    return words;
+  }
+  if (words[index]) words[index] = withoutToolExtension(words[index], cwd);
+  return words;
+}
+
+// Remove wrappers that keep the exit code of the command they run, and name that command plainly.
+export function unwrapCommand(words, cwd) {
   const env = [];
   let rest = words;
   let timeLimited = false;
@@ -280,7 +412,8 @@ export function unwrapCommand(words) {
       env.push(rest[0]);
       rest = rest.slice(1);
     }
-    const name = rest[0]?.split('/').pop();
+    if (!rest[0] || isCurrentDirectoryTool(rest[0], cwd)) break;
+    const name = rest[0].split('/').pop();
     let next = 1;
     if (name === 'time') {
       while (/^-[plv]+$/.test(rest[next] ?? '')) next += 1;
@@ -297,14 +430,14 @@ export function unwrapCommand(words) {
       if (!RE_DURATION.test(rest[next] ?? '')) break;
       timeLimited ||= Number.parseFloat(rest[next]) > 0;
       next += 1;
-    } else if (name !== 'env') {
+    } else if (name !== 'env' && !/^env\.exe$/i.test(name)) {
       break;
     }
     // An unknown option or a missing command leaves the wrapper as the command.
     if (!rest[next] || rest[next].startsWith('-')) break;
     rest = rest.slice(next);
   }
-  return { tokens: [...env, ...rest], timeLimited };
+  return { tokens: [...env, ...normalizeInvocation(rest, cwd)], timeLimited };
 }
 
 function tokenizeShellSegment(seg) {

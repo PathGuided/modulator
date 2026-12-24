@@ -2571,11 +2571,19 @@ test('Compiler evidence requires a stable snapshot, process status and project c
   });
   t.after(env.cleanup);
   const cwd = env.repoDir;
-  writeFileSync(join(cwd, 'packages/other/src/other.ts'), 'export const changed = 1;');
   const check = (command, overrides = {}) => captureObservationsForEvent({
     cwd, command, tool: 'bash', eventType: 'tool_result', role: 'build',
     tsContext: { startDigest: computeTsInputDigest(cwd).digest }, exitCode: 0, ...overrides,
   });
+  for (const cmd of [
+    'npm run typecheck --all', 'npm.cmd --all run typecheck',
+    'env.exe CI=1 npm.cmd run typecheck --all', 'CI=1 npm run typecheck --all=true',
+    'npx --all tsc --noEmit', 'env.exe CI=1 npx.cmd --all -- tsc.cmd --noEmit',
+  ]) {
+    assert.equal(check(cmd).facts.ts_typecheck_verified, true, cmd);
+  }
+  assert.notEqual(check('npm.cmd run typecheck -- --all').facts.ts_typecheck_verified, true);
+  writeFileSync(join(cwd, 'packages/other/src/other.ts'), 'export const changed = 1;');
   const command = 'tsc -p packages/other';
   assert.equal(check(command).facts.ts_typecheck_verified, true);
   assert.equal(check(`timeout 60 ${command} 2>&1`).facts.ts_typecheck_verified, true);
@@ -2645,11 +2653,12 @@ test('TypeScript observation requires compatible emitted extensions, live import
 });
 
 // node --test --test-name-pattern='Pi bash gate' test/pi-adapter.test.mjs
-for (const [stack, ruleId, path, source, check, powerShellCheck] of [
+for (const [stack, ruleId, path, source, check, ...powerShellChecks] of [
   ['typescript-node', 'ts-typecheck-before-finish', 'src/app.ts', 'export const value = 1;', 'tsc --noEmit src/app.ts',
-    '.\\node_modules\\.bin\\tsc --noEmit src\\app.ts'],
+    '.\\node_modules\\.bin\\tsc --noEmit src\\app.ts', 'npx.cmd tsc --noEmit src\\app.ts'],
   ['elixir', 'elixir-compile-and-test-before-finish', 'src/app.ex', 'defmodule App do end', 'mix compile --warnings-as-errors',
-    'mix test test\\app_test.exs'],
+    'mix test test\\app_test.exs', 'mix.bat test test\\app_test.exs',
+    'C:\\Elixir\\bin\\MIX.BAT test'],
 ]) {
   async function startSession(t, initialSource) {
     const env = makeTempGitRepo();
@@ -2746,23 +2755,25 @@ for (const [stack, ruleId, path, source, check, powerShellCheck] of [
   });
 
   // node --test --test-name-pattern='Pi powershell gate' test/pi-adapter.test.mjs
-  test(`Pi powershell gate for ${stack} accepts a passing check and nothing it cannot read`, async (t) => {
-    const { cwd, controller, bash, triggers } = await startSession(t);
-    const powershell = (command, result = { text: '', exitCode: 0 }) => bash(command, () => result, 'powershell');
-    await bash('edit', () => {
-      writeFileSync(join(cwd, path), source);
-      return { exitCode: 0 };
-    }, 'powershell');
-    assert.equal(triggers().length, 1);
-    await powershell(powerShellCheck, { text: 'failed', exitCode: 1, isError: true });
-    await powershell(`Set-Location ..\\other && ${powerShellCheck}`);
-    await powershell(`${powerShellCheck}; if ($?) { exit 0 }`);
-    assert.deepEqual((await controller.onFinishAttempt()).ruleIds, [ruleId]);
-    assert.notEqual(triggers()[0].response.cleared_finish_gate, true);
-    await powershell(powerShellCheck);
-    assert.equal(triggers()[0].response.cleared_finish_gate, true);
-    assert.equal((await controller.onFinishAttempt()).accepted, true);
-  });
+  for (const powerShellCheck of powerShellChecks) {
+    test(`Pi powershell gate for ${stack} accepts a passing check and nothing it cannot read (${powerShellCheck})`, async (t) => {
+      const { cwd, controller, bash, triggers } = await startSession(t);
+      const powershell = (command, result = { text: '', exitCode: 0 }) => bash(command, () => result, 'powershell');
+      await bash('edit', () => {
+        writeFileSync(join(cwd, path), source);
+        return { exitCode: 0 };
+      }, 'powershell');
+      assert.equal(triggers().length, 1);
+      await powershell(powerShellCheck, { text: 'failed', exitCode: 1, isError: true });
+      await powershell(`Set-Location ..\\other && ${powerShellCheck}`);
+      await powershell(`${powerShellCheck}; if ($?) { exit 0 }`);
+      assert.deepEqual((await controller.onFinishAttempt()).ruleIds, [ruleId]);
+      assert.notEqual(triggers()[0].response.cleared_finish_gate, true);
+      await powershell(powerShellCheck);
+      assert.equal(triggers()[0].response.cleared_finish_gate, true);
+      assert.equal((await controller.onFinishAttempt()).accepted, true);
+    });
+  }
 
   // node --test --test-name-pattern='Pi bash gate.*interrupted' test/pi-adapter.test.mjs
   for (const interruption of ['timedOut', 'cancelled']) {
@@ -2937,6 +2948,9 @@ test('TypeScript-on-Node observations: ts_input_digest, compound typecheck chain
     ['sc-strip', 'npm test'],
     ['sc-fake', 'npm run fake-check'],
     ['sc-other', 'npx tsc -p packages/other/tsconfig.json --noEmit'],
+    ['sc-other-windows', 'tsc.cmd -P packages/other --noEmit'],
+    ['sc-other-build', 'tsc.cmd -b --force packages/other'],
+    ['sc-other-trace', 'tsc -b packages/other --generateTrace .'],
     ['sc-fail', `cd "${env.repoDir}" && npm run build && npm run typecheck`],
   ]) {
     const isFail = id === 'sc-fail';

@@ -5,7 +5,7 @@
 import { posix, win32 } from 'node:path';
 import {
   EDIT_TOOLS,
-  RE_NON_CHECK_TS_CMD,
+  isNonCheckTsCommand,
   RE_TS_COMPILER_CMD,
   SHELL_TOOLS,
   TS_INPUT_GLOBS,
@@ -25,6 +25,7 @@ import {
   unknownResult,
   unverifiableResult,
 } from './helpers.mjs';
+import { normalizeToolNames, testCheckKey } from '../shell-command.mjs';
 
 const RE_TS_ESM_CODE = /\b(?:TS2834|TS2835|ERR_MODULE_NOT_FOUND)\b/;
 const RE_RELATIVE_SPECIFIER = /['"`](\.\.?\/[^'"`\s]+)['"`]/;
@@ -37,7 +38,7 @@ function compilerEvidence(facts, command, digest, current, accepted) {
   if (facts.ts_typecheck_verified === false || facts.ts_typecheck_covers_changed_projects === false) {
     return detectorResult(false);
   }
-  if (typeof command === 'string' && RE_NON_CHECK_TS_CMD.test(command)) return detectorResult(false);
+  if (typeof command === 'string' && isNonCheckTsCommand(command)) return detectorResult(false);
   if (accepted != null) {
     if (!Array.isArray(accepted)) return unknownResult();
     if (typeof command !== 'string') return unknownResult();
@@ -53,12 +54,13 @@ function compilerEvidence(facts, command, digest, current, accepted) {
 }
 
 function compilerCheckKey(run, accepted) {
-  if (RE_NON_CHECK_TS_CMD.test(run.command)) return null;
+  if (isNonCheckTsCommand(run.command)) return null;
   const target = run.target?.trim();
   if (target && RE_COMPILER_TARGET.test(target)) return target;
-  const possibleCheck = RE_TS_COMPILER_CMD.test(run.command) || /\btypecheck\b/i.test(run.command) ||
+  const command = normalizeToolNames(run.command);
+  const possibleCheck = RE_TS_COMPILER_CMD.test(command) || /\btypecheck\b/i.test(command) ||
     (Array.isArray(accepted) && accepted.includes(run.command.trim()));
-  return possibleCheck ? run.command : null;
+  return possibleCheck ? testCheckKey(run.command) : null;
 }
 
 function matchesImport(diagnostic, specifier) {
