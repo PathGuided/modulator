@@ -1308,10 +1308,16 @@ function classifyDirectCommandTokens(tokens, segCwd, repoRoot, rawText, depth = 
   if (headBase === 'npm' || headBase === 'pnpm' || headBase === 'yarn' || headBase === 'bun') {
     let subIdx = 1;
     let effectiveSegCwd = segCwd;
+    let recursive = false;
     // Skip flags like `--silent`, `--prefix`, `-s`; validate directory overrides stay inside checkout.
     while (subIdx < rest.length && rest[subIdx].startsWith('-')) {
       const flag = rest[subIdx];
-      // pnpm selectors such as -r and -F can run another package's script or binary.
+      if (headBase === 'pnpm' && (flag === '-r' || flag === '--recursive')) {
+        recursive = true;
+        subIdx += 1;
+        continue;
+      }
+      // pnpm selectors such as -F can run another package's script or binary.
       // Only trust local options and the directory change resolved below.
       if (headBase === 'pnpm' && !['-s', '--silent', '-C', '--verbose', '--offline', '--ignore-scripts'].includes(flag) &&
           !/^--reporter=(?:append-only|default|ndjson|silent)$/.test(flag)) {
@@ -1328,7 +1334,9 @@ function classifyDirectCommandTokens(tokens, segCwd, repoRoot, rawText, depth = 
       } else if (headBase !== 'npm' && flag.startsWith('--cwd=')) {
         dirArg = flag.slice('--cwd='.length);
         subIdx += 1;
-      } else if (headBase === 'npm' && flag !== '--') {
+      } else if (headBase === 'npm') {
+        // An early -- also ends npm parsing for options after the subcommand.
+        // Do not infer a script or project from that unsupported argument order.
         const width = npmOptionWidth(flag, rest[subIdx + 1]);
         if (!width) {
           if (timing) timing.exempt = true;
@@ -1356,7 +1364,7 @@ function classifyDirectCommandTokens(tokens, segCwd, repoRoot, rawText, depth = 
     if (!sub) return { kind: 'other', raw: rawText };
 
     // `npm exec -- tsc ...` / `pnpm exec tsc ...` / `yarn exec tsc ...`
-    if (headBase !== 'bun' && (sub === 'exec' || (headBase === 'npm' && sub === 'x'))) {
+    if (!recursive && headBase !== 'bun' && (sub === 'exec' || (headBase === 'npm' && sub === 'x'))) {
       let execArgs = rest.slice(subIdx + 1);
       let execCwd = effectiveSegCwd;
       if (headBase === 'npm') {
@@ -1397,6 +1405,14 @@ function classifyDirectCommandTokens(tokens, segCwd, repoRoot, rawText, depth = 
         !PKG_MANAGER_BUILTINS.has(sub)) {
       scriptName = sub;
       extraArgs = rest.slice(subIdx + 1);
+    }
+
+    // A recursive suite reports one exit status across packages. Its last
+    // summary and the local package's script cannot describe all of them.
+    if (recursive) {
+      return KNOWN_VERIFY_SCRIPTS.has(scriptName)
+        ? { kind: 'test_run', raw: rawText, scriptName, summaryIsFinal: false }
+        : { kind: 'other', raw: rawText };
     }
 
     // npm supplies these scripts itself. Their hooks can still run when the

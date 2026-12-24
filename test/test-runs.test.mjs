@@ -730,6 +730,16 @@ test('a forwarded Windows compiler is recognized only in the executable position
   }
 });
 
+// node --test --test-name-pattern='recursive pnpm suites' test/test-runs.test.mjs
+test('recursive pnpm suites retain failures without trusting root scripts or the last summary', t => {
+  const cwd = repo(t, { test: 'tsc --noEmit' });
+  for (const command of ['pnpm -r test', 'pnpm --recursive run test']) {
+    assert.equal(analyzeVerificationCommand(command, { cwd }).isTypecheck, false);
+    assert.equal(extractTestRunObservation({ command, cwd, exitCode: 1 }).passed, false);
+    assert.equal(extractTestRunObservation({ command: command + ' | tail', cwd, exitCode: 0, outputText: PASSED }).passed, null);
+  }
+});
+
 // node --test --test-name-pattern='Windows package options' test/test-runs.test.mjs
 test('Windows package options cannot give compiler credit for an unexecuted root script', t => {
   const cwd = repo(t, { typecheck: 'tsc -b', test: 'tsc --noEmit', deploy: 'echo skipped' });
@@ -739,6 +749,7 @@ test('Windows package options cannot give compiler credit for an unexecuted root
     'npm.cmd run typecheck --prefi=app',
     'npx.cmd --shell /bin/echo tsc', 'env.exe NPM_CONFIG_SCRIPT_SHELL=/bin/echo npx.cmd tsc',
     'npm.cmd --cache test run deploy', 'npm.cmd --unknown test run deploy',
+    'npm -- exec tsc -p packages/other', 'npm -- x tsc -p packages/other',
     'npx.cmd --logs-dir logs/tsc.cmd node -e "process.exit(0)"', 'npx.cmd --unknown tsc eslint .',
     'npx.cmd -H tsc', 'npx.cmd -? tsc', 'npm.cmd test -H',
     'npm.cmd --usage run typecheck', 'npm.cmd --versions run typecheck',
@@ -816,7 +827,7 @@ test('Windows file names of known tools read like the plain names', (t) => {
     ['pnpm tsc --help', null, null],
     ['pnpm tsc -b -d', null, 1800],
     ['pnpm -r tsc --noEmit', null, null],
-    ['pnpm -r run -s typecheck', null, null],
+    ['pnpm -r run -s typecheck', 'test', null],
     ['pnpm --recursive exec tsc', null, null],
     ['pnpm --filter app tsc --noEmit', null, null],
     ['pnpm tsc --noEmit || true', null, 1800],
