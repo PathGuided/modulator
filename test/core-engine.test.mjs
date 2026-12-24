@@ -209,6 +209,33 @@ it('sends no message that holds only facts nobody observed', () => {
   assert.deepEqual(start({ review_brief: 'src/a.ts' }).actions.map(a => a.message), ['src/a.ts', 'Scope: src/a.ts']);
 });
 
+for (const silent of [false, true]) {
+  it(`missing facts preserve the ${silent ? 'observer' : 'active'} finish gate and leave the message limit unused`, () => {
+    const rule = {
+      id: 'brief-check', when: { event: 'start', detector: 'always' }, do: { tell: '{review_brief}' },
+      limit: { per_session: 1 }, expect: { command: 'npm test', within_turns: 3 },
+      if_ignored: { refuse: 'Run tests' },
+    };
+    const engine = createEngine({
+      packs: [makePack('universal', 'start-facts', [rule])], registry: createStubRegistry(),
+      capabilities: createStubAdapterCapabilities(), silentRuleIds: silent ? [rule.id] : [],
+    });
+    const missing = engine.evaluate(makeEvent());
+    assert.deepEqual(missing.actions, []);
+    assert.equal(missing.records[0].decision.suppression_reason, 'facts_unavailable');
+    assert.equal(missing.records[0].opportunity.obligation_armed, true);
+    const finish = engine.evaluate(makeEvent({ type: 'finish', finish_status: 'attempt', seq: 1, turn: 1 }));
+    assert.deepEqual(finish.actions.map(action => action.action_type), silent ? [] : ['refuse']);
+    assert.equal(finish.records[0].opportunity.action_type, 'refuse');
+
+    const next = engine.evaluate(makeEvent({
+      phase: 'build-2', turn: 2, seq: 2, observations: { facts: { review_brief: 'src/a.ts' } },
+    }));
+    assert.equal(next.records[0].decision.status, 'selected');
+    assertAllRecordsValid(engine);
+  });
+}
+
 describe('Golden scenarios from test/fixtures/scenarios.replay-obligations.json', () => {
   const goldenScenarios = loadFixture('scenarios.replay-obligations.json');
 

@@ -18,7 +18,7 @@ On Windows, rules treat Pi's `powershell` tool and DeepSeek Harness's `pwsh` too
 
 ### Build & Review Context and Verification
 - `environment-facts` (`start`, `build`/`review`) — injects adapter-captured `{facts}` into the static start prefix.
-- `review-brief` (`start`, `review`) — injects `{review_brief}` into the static start prefix of isolated review sessions.
+- `review-brief` (`start`, `review`) — adds `{review_brief}` to the start prefix when the adapter provides it. Pi passes the brief in the isolated review prompt and skips the empty prefix.
 - `limit-root-search-time` (`tool_call`, `build`) — stops a search of the whole disk (`find /`) after 2 minutes when the command has no time limit.
 - `limit-test-time` (`tool_call`, `build`) — stops tests, lint, type checks and inline scripts after 10 minutes when the command has no time limit. See [Time limits for commands](#time-limits-for-commands).
 - `limit-command-time` (`tool_call`, `build`) — stops other commands after 30 minutes when they have no time limit.
