@@ -326,9 +326,19 @@ export function readPowerShellResult(command, exitCode, output) {
 // Only the executable after a launcher is another tool. Keep package script names,
 // project paths and test selectors verbatim when comparing reruns.
 export function npxCommandIndex(words) {
+  const npx = words[0].split('/').pop().toLowerCase() === 'npx';
   let index = 1;
   while (words[index]?.startsWith('-')) {
-    index += words[index] === '-p' || words[index] === '--package' ? 2 : 1;
+    const option = words[index++];
+    if (option === '--') break;
+    if (option === '-p' || option === '--package') {
+      index += 1;
+      continue;
+    }
+    if (!npx) continue;
+    // A shell body or a different package directory needs separate analysis.
+    if (/^(?:-c|--call|--prefix|-C)(?:=|$)/.test(option)) return words.length;
+    if (/^--(?:cache|userconfig|registry|loglevel|script-shell|shell)$/.test(option)) index += 1;
   }
   return index;
 }

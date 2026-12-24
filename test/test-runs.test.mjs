@@ -716,10 +716,14 @@ test('Windows package options cannot give compiler credit for an unexecuted root
   for (const command of [
     'npm.cmd --usage run typecheck', 'npm.cmd --versions run typecheck',
     'npx.cmd --usage tsc', 'npx.cmd --versions tsc',
+    'env.exe NPM_CONFIG_USAGE=true npm.cmd run typecheck', 'env.exe NPM_CONFIG_USAGE=true npx.cmd tsc',
+    'npx.cmd --cache .cache/tsc eslint .', 'npx.cmd --userconfig configs/tsc.cmd eslint .',
   ]) {
     assert.equal(extractTestRunObservation({ command, cwd, exitCode: 0 }), null, command);
   }
   assert.equal(analyzeVerificationCommand('npx.cmd jest -t --usage', { cwd })?.isTestRun, true);
+  const compiler = 'env.exe npm_config_usage=false npx.cmd --cache .cache --userconfig .npmrc tsc.cmd --noEmit';
+  assert.equal(analyzeVerificationCommand(compiler, { cwd })?.isTypecheck, true);
   const selected = powerShellToPosix('env.exe NPM_CONFIG_WORKSPACE=app npm.cmd run typecheck');
   assert.equal(analyzeVerificationCommand(selected, { cwd })?.isTypecheck, false);
   const forwarded = analyzeVerificationCommand('npm.cmd run typecheck -- --locale en packages/other --generateTrace .', { cwd });
