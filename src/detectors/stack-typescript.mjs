@@ -25,7 +25,7 @@ import {
   unknownResult,
   unverifiableResult,
 } from './helpers.mjs';
-import { testCheckKey, withoutToolExtension } from '../shell-command.mjs';
+import { normalizeToolNames, testCheckKey } from '../shell-command.mjs';
 
 const RE_TS_ESM_CODE = /\b(?:TS2834|TS2835|ERR_MODULE_NOT_FOUND)\b/;
 const RE_RELATIVE_SPECIFIER = /['"`](\.\.?\/[^'"`\s]+)['"`]/;
@@ -57,7 +57,7 @@ function compilerCheckKey(run, accepted) {
   if (RE_NON_CHECK_TS_CMD.test(run.command)) return null;
   const target = run.target?.trim();
   if (target && RE_COMPILER_TARGET.test(target)) return target;
-  const command = withoutToolExtension(run.command);
+  const command = normalizeToolNames(run.command);
   const possibleCheck = RE_TS_COMPILER_CMD.test(command) || /\btypecheck\b/i.test(command) ||
     (Array.isArray(accepted) && accepted.includes(run.command.trim()));
   return possibleCheck ? testCheckKey(run.command) : null;

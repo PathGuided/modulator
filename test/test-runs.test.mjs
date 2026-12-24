@@ -654,6 +654,18 @@ test('a wrapped Mix launcher needs an unmasked exit status', () => {
   assert.equal(pi.isMixCheck('timeout --help 60 mix.bat test'), false);
   assert.equal(pi.isMixCheck('mix.bat test | tail'), false);
   assert.equal(pi.isMixCheck('mix.ps1 test'), false);
+  assert.equal(pi.isMixCheck('./mix test'), false);
+  assert.equal(pi.isMixCheck('env MIX_ENV=test ./src/../mix.bat test'), false);
+});
+
+// node --test --test-name-pattern='compiler help' test/test-runs.test.mjs
+test('Windows compiler help, dry runs and unread response files cannot verify a project', (t) => {
+  const cwd = repo(t, { typecheck: 'tsc.cmd -b' });
+  for (const command of [
+    'npx.cmd tsc --all', 'tsc.cmd -?', 'tsc.cmd -help', 'tsc.cmd @args.txt',
+    'tsc.cmd -b -d', 'npm.cmd run typecheck -- -d',
+  ]) assert.notEqual(analyzeVerificationCommand(command, { cwd })?.isTypecheck, true, command);
+  assert.equal(analyzeVerificationCommand('tsc.cmd -d', { cwd })?.isTypecheck, true);
 });
 
 // node --test --test-name-pattern='Windows file names' test/test-runs.test.mjs
@@ -684,6 +696,8 @@ test('Windows file names of known tools read like the plain names', (t) => {
     ['echo yes | npm.cmd run deploy', null, null],
     ['cross-env CI=1 npm.cmd run deploy', null, null],
     ['out=$(npm.cmd run deploy)', null, null],
+    ['out=`npm.cmd run deploy`', null, null],
+    ['out=`pwsh.exe -File deploy.ps1`', null, null],
     ['timeout.exe 3600 make', null, null],
     ['cross-env CI=1 timeout.exe 3600 make', null, null],
     // These shells run commands that Modulator does not read.
@@ -697,6 +711,7 @@ test('Windows file names of known tools read like the plain names', (t) => {
     ['./npm.bat test', null, 1800],
     ['./tsc.cmd --noEmit', null, 1800],
     ['././tsc.cmd --noEmit', null, 1800],
+    ['./src/../tsc.cmd --noEmit', null, 1800],
     // This launcher hides a failure: it does not return the exit code of `mix`.
     ['mix.ps1 test', null, 1800],
     ['./rollback.cmd', null, null],

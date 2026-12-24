@@ -14,10 +14,13 @@ import {
   matchesAnyGlob,
   mixCheckCommand,
   RE_NON_CHECK_TS_CMD,
+  RE_TS_BUILD_FLAG,
+  RE_TS_NON_CHECK_FLAG,
 } from '../../detectors/helpers.mjs';
 import { commandAndArgs, splitCommands, tokenizeShell } from '../../habit-guards.mjs';
 import {
-  filtersKeepEnd, npxCommandIndex, parseShellCommand, readTestSummary, testCaseName, unwrapCommand, withoutToolExtension,
+  filtersKeepEnd, normalizeToolNames, npxCommandIndex, parseShellCommand, readTestSummary,
+  testCaseName, unwrapCommand, withoutToolExtension,
 } from '../../shell-command.mjs';
 
 const DEFAULT_MAX_FILE_EXCERPT_CHARS = 8192;
@@ -66,8 +69,6 @@ const RE_LINT_TOTALS = /^✖ \d+ problems? \((\d+) errors?, \d+ warnings?\)$/;
 // the duration that ends every other line. TAP escapes a `#` that is part of a test's name.
 const RE_NODE_TODO_FAILURE =
   /^(?:✖ failing tests:$|✖ .*\([\d.]+ms\) # (?!EXPECTED FAILURE$|.*\([\d.]+ms\)$)|not ok\b.*\s# TODO\b)/;
-const RE_TS_NON_CHECK_FLAG =
-  /^(?:--help|-h|--version|-v|--showConfig|--listFilesOnly|--transpileOnly|--noCheck|--init|--dry|--clean)(?:=.*)?$/i;
 
 const PKG_MANAGER_BUILTINS = new Set([
   'install', 'i', 'add', 'remove', 'rm', 'uninstall', 'update', 'up', 'upgrade',
@@ -1036,8 +1037,15 @@ function hashInputFiles(root, candidateFiles, stack) {
 
 // ---------------- Command Classification ----------------
 
+function skipsTypecheck(args, build = false) {
+  const buildMode = build || args.some(arg => RE_TS_BUILD_FLAG.test(arg));
+  // Response files can supply any option, including help and dry-run flags.
+  return args.some(arg => arg.startsWith('@') || RE_TS_NON_CHECK_FLAG.test(arg) ||
+    (buildMode && /^--?d$/i.test(arg)));
+}
+
 function parseTscInvocation(args, segCwd, rawText) {
-  if (args.some((a) => RE_TS_NON_CHECK_FLAG.test(a))) {
+  if (skipsTypecheck(args)) {
     return { kind: 'non_check_ts', raw: rawText };
   }
   const projectArgs = [];
@@ -1053,7 +1061,7 @@ function parseTscInvocation(args, segCwd, rawText) {
       projectArgs.push(tok.slice('--project='.length));
       continue;
     }
-    if (tok === '-b' || tok === '--build') {
+    if (RE_TS_BUILD_FLAG.test(tok)) {
       buildMode = true;
       while (i + 1 < args.length && !args[i + 1].startsWith('-')) {
         projectArgs.push(args[++i]);
@@ -1340,7 +1348,6 @@ function classifyDirectCommandTokens(tokens, segCwd, repoRoot, rawText, depth = 
     if (timing && scriptName && (scriptName.startsWith('-') || RE_DYNAMIC_TARGET.test(scriptName))) timing.exempt = true;
     if (hooks && (!repoRoot || !effectiveSegCwd)) timing.exempt = true;
     const cleanExtra = extraArgs.filter((a) => a !== '--');
-    const extraHasNonCheckFlag = cleanExtra.some((a) => RE_TS_NON_CHECK_FLAG.test(a));
 
     // An unresolved script chain may still run a migration or set a longer limit.
     if (timing && depth >= MAX_SCRIPT_RESOLVE_DEPTH) timing.exempt = true;
@@ -1382,7 +1389,7 @@ function classifyDirectCommandTokens(tokens, segCwd, repoRoot, rawText, depth = 
         const scriptMasked = subAnalysis?.checksMasked ?? fallbackSegments?.some(seg => seg.masked);
         const summaryIsFinal = !pkg.parsed.scripts[`post${scriptName}`] &&
           (subAnalysis ? subAnalysis.endsWithSummary : isWrappedTestRunner(fallbackSegments));
-        if (!extraHasNonCheckFlag) {
+        if (!skipsTypecheck(cleanExtra, subAnalysis?.tsTypecheckSegments[0]?.buildMode)) {
           if (subAnalysis && subAnalysis.tsTypecheckSegments.length > 0 && !subAnalysis.escapedCheckout) {
             const firstTc = subAnalysis.tsTypecheckSegments[0];
             // Merge any `-p`/`--project`/`-b` args forwarded via `-- -p ...`
@@ -1601,7 +1608,7 @@ function shellSyntax(command, keepSubstitutions = false) {
       if (part.startsWith('"') && expands(part)) return part;
       return 'x';
     });
-  return withoutToolExtension([syntax, ...expansions].join('\n'));
+  return normalizeToolNames([syntax, ...expansions].join('\n'));
 }
 
 // Read ordinary shell lists for timing only. Preserve arguments verbatim,

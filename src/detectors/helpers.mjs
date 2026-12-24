@@ -3,7 +3,7 @@
 
 import { posix } from 'node:path';
 import { globMatch } from '../contracts/patterns.mjs';
-import { parseShellCommand } from '../shell-command.mjs';
+import { isCurrentDirectoryTool, parseShellCommand } from '../shell-command.mjs';
 
 export const LOOKUP_TOOLS = new Set(['read', 'grep', 'find', 'ls']);
 export const EDIT_TOOLS = new Set(['edit', 'write']);
@@ -24,8 +24,17 @@ export const RE_EDIT_MISMATCH =
 export const RE_TEST_FILE =
   /(?:^|\/)(?:tests?|__tests__|spec|specs)\/|(?:^|\/)[^/]+(?:\.test|\.spec|_test|_spec)\.[^./]+$/i;
 
-export const RE_NON_CHECK_TS_CMD =
-  /(?:^|\s)(?:--help|-h|--version|-v|--showConfig|--listFilesOnly|--transpileOnly|--noCheck|--init|--dry|--clean)(?=[\s=;&|]|$)|\b(?:tsx|esbuild|swc)\b|\bts-node\b[^\n]*--transpile-only\b|\bnode\b[^\n]*--experimental-strip-types\b/i;
+// TypeScript accepts long and short option names with either one or two dashes.
+const TS_SKIP_CHECK = /--?(?:help|h|\?|all|version|v|showConfig|listFilesOnly|transpileOnly|noCheck|init|dry|clean)/i;
+export const RE_TS_NON_CHECK_FLAG = new RegExp('^' + TS_SKIP_CHECK.source + '(?:=.*)?$', 'i');
+export const RE_TS_BUILD_FLAG = /^--?b(?:uild)?$/i;
+export const RE_NON_CHECK_TS_CMD = new RegExp([
+  String.raw`(?:^|\s)${TS_SKIP_CHECK.source}(?=[\s=;&|]|$)`,
+  // In build mode -d means dry run. Otherwise it requests declarations.
+  String.raw`(?:^|\s)--?b(?:uild)?\s+(?:[^\s;&|]+\s+)*--?d(?=[\s;&|]|$)`,
+  String.raw`\b(?:vue-)?tsc(?:\.(?:cmd|ps1|exe))?\s+(?:[^\s;&|]+\s+)*@\S`,
+  String.raw`\b(?:tsx|esbuild|swc)\b|\bts-node\b[^\n]*--transpile-only\b|\bnode\b[^\n]*--experimental-strip-types\b`,
+].join('|'), 'i');
 
 export const RE_TS_COMPILER_CMD =
   /(?:^|[;&|]\s*)(?:npx\s+|pnpm\s+(?:exec\s+)?|yarn\s+|bunx\s+|(?:\S*\/)?)?(?:tsc|vue-tsc)\b/;
@@ -40,6 +49,8 @@ export function mixCheckCommand(command) {
   if (!text || /[^\w./:=@+ \t-]/.test(text) || RE_ELIXIR_NON_CHECK_CMD.test(text)) return null;
   const tokens = parseShellCommand(text)?.segments[0]?.tokens;
   if (!tokens) return null;
+  const tool = tokens[tokens[0]?.startsWith('MIX_ENV=') ? 1 : 0];
+  if (!tool || isCurrentDirectoryTool(tool)) return null;
   const check = tokens.join(' ');
   return /^(?:MIX_ENV=\w+ )?(?:[\w./:+-]+\/)?mix (?:compile|test)(?: [\w./:=@+-]+)*$/.test(check) ? check : null;
 }

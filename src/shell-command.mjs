@@ -1,6 +1,7 @@
 // Pure shell-command reading shared by adapters and detectors: what a command
 // runs, whether its exit code describes each part, and what test output proves.
 
+import { posix } from 'node:path';
 import { commandMatch } from './contracts/patterns.mjs';
 
 const RE_ENV_ASSIGN = /^[A-Za-z_][A-Za-z0-9_]*=/;
@@ -13,15 +14,27 @@ const RE_REDIRECT_OPERATOR = /^(?:[12&]?>>?|<)$/;
 // `./go.bat` or `./migrate.cmd` stays an unknown script, as does any file directly in the current
 // folder. Every launcher here returns the tool's exit code. `mix.ps1` does not, so a failed run
 // could look like a pass.
-const RE_WINDOWS_TOOL = new RegExp(String.raw`(?<=^|[\s;&|(/\\])(?<!(?:^|[\s;&|(])(?:\.[/\\]+)+)(?:` + [
+const RE_WINDOWS_TOOL = new RegExp('^(?:' + [
   String.raw`(npm|npx|pnpm|yarn|bun|bunx|corepack|tsc|vue-tsc|ts-node|tsx|esbuild|swc|vitest|jest|mocha|ava|cross-env(?:-shell)?|dotenvx?)\.(?:cmd|ps1|exe)`,
   String.raw`(node|go|cargo|python[\d.]*|pytest|env|sudo|g?timeout|cmd|pwsh|powershell|(?:ba|da|z|k)?sh)\.exe`,
   String.raw`(mix|rspec|phpunit)\.bat`,
-].join('|') + String.raw`)(?=$|[\s;&|)<>])`, 'gi');
+].join('|') + ')$', 'i');
 
-/** Replace the Windows file name of a known tool by its plain name: `bin/TSC.CMD` is `bin/tsc`. */
-export function withoutToolExtension(text) {
-  return text.replace(RE_WINDOWS_TOOL, (_match, ...names) => names.slice(0, 3).find(Boolean).toLowerCase());
+export function isCurrentDirectoryTool(token) {
+  const path = token.replaceAll('\\', '/');
+  return path.includes('/') && posix.dirname(posix.normalize(path)) === '.';
+}
+
+/** Normalize just the executable name, preserving any installation directory. */
+export function withoutToolExtension(token) {
+  const name = token.slice(Math.max(token.lastIndexOf('/'), token.lastIndexOf('\\')) + 1);
+  if (!RE_WINDOWS_TOOL.test(name) || isCurrentDirectoryTool(token)) return token;
+  return token.slice(0, -name.length) + name.slice(0, name.lastIndexOf('.')).toLowerCase();
+}
+
+// For pattern matching only. Check identities must preserve argument spelling.
+export function normalizeToolNames(text) {
+  return text.replace(/[^\s;&|()<>`]+/g, withoutToolExtension);
 }
 
 /**
