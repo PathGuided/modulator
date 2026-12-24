@@ -437,10 +437,10 @@ export function createPiHookController({
   let turnCallIndex = 0;
   let plannedTurnCallCount = 1;
   let pendingTurnTailMessages = [];
-  // Roles whose start rules this controller has already dealt with.
+  // Role to the IDs of its start rules in the system prompt.
+  let systemPromptRules = new Map();
+  // Roles that need no message with start rules, for example because they have none.
   let startedRoles = new Set();
-  // A review that began at startup still needs the brief: the rules already in the system prompt.
-  let rulesBeforeBrief = null;
   let pendingUsage = {};
   let startMetadata = {};
   let engineMode = null;
@@ -534,6 +534,8 @@ export function createPiHookController({
   function abandonPending(reason) {
     const outcomes = adapter.failPendingTells(sessionId, reason);
     if (outcomes.length) engine.reportDelivery(outcomes);
+    // Start rules that no prompt has carried yet were taken out again.
+    if (!Object.keys(adapter.getStartPrefixSections(sessionId)).length) systemPromptRules.clear();
     pendingTurnTailMessages = [];
     adapter.abortInFlightReviews(sessionId, new Error(reason));
   }
@@ -715,8 +717,8 @@ export function createPiHookController({
     turnCallIndex = 0;
     plannedTurnCallCount = 1;
     pendingTurnTailMessages = [];
-    startedRoles = new Set(adapter.getMode() === 'active' ? [role] : []);
-    rulesBeforeBrief = null;
+    startedRoles = new Set();
+    systemPromptRules = new Map(adapter.getMode() === 'active' ? [[role, new Set()]] : []);
     openCalls.clear();
     adapter.resetSession(sessionId, sessionCwd);
     started = true;
@@ -735,13 +737,9 @@ export function createPiHookController({
 
     // The start message of an earlier run or pack reload can still be in the conversation.
     const sent = startMessages(ctx.sessionManager?.buildContextEntries?.()).filter(message => message.role === role);
-    const result = await emitStart(currentMode, ctx, {
+    return emitStart(currentMode, ctx, {
       facts: event.facts, delivery: { sentStartRules: new Set(sent.flatMap(message => message.rule_ids)) },
     });
-    if (role === 'review' && reviewBrief && startedRoles.has(role)) {
-      rulesBeforeBrief = new Set(result.outcomes.map(({ rule_id }) => rule_id));
-    }
-    return result;
   }
 
   // The v2 event contract carries mode only on start. Re-entering a mode
@@ -787,6 +785,10 @@ export function createPiHookController({
 
     const deliveryCtx = adapter.createDeliveryContext(delivery);
     const { decision, outcomes } = await evaluateAndDeliver(startEvent, deliveryCtx);
+    if (currentMode === 'active' && !delivery.startAsMessage) {
+      const queued = outcomes.filter(({ status }) => status === 'proposed').map(({ rule_id }) => rule_id);
+      if (queued.length) systemPromptRules.set(role, new Set(queued));
+    }
     engineMode = currentMode;
     updateUiStatus(ctx);
     return { started: true, mode: currentMode, event: startEvent, decision, outcomes, messages: deliveryCtx.turnTailMessages };
@@ -799,20 +801,17 @@ export function createPiHookController({
    * prompt, and a resumed session would get a different system prompt.
    */
   async function startSwitchedRole(ctx) {
-    const sentStartRules = role === 'review' ? rulesBeforeBrief : null;
-    if (!started || role === 'chat' || (startedRoles.has(role) && !sentStartRules)) return null;
+    const brief = role === 'review' ? reviewBrief : null;
+    if (!started || role === 'chat' || startedRoles.has(role) || (systemPromptRules.has(role) && !brief)) return null;
     // Unlike the context, the branch keeps a message that a compaction summarized.
     const branch = ctx.sessionManager?.getBranch?.();
     if (startMessages(branch).some(message => message.role === role)) return null;
     const { outcomes, messages } = await emitStart(adapter.getMode(), ctx, {
-      facts: role === 'review' && reviewBrief ? { review_brief: reviewBrief() } : null,
-      delivery: { startAsMessage: true, sentStartRules },
+      facts: brief ? { review_brief: brief() } : null,
+      delivery: { startAsMessage: true, sentStartRules: systemPromptRules.get(role) },
     });
     // Pi saves the message only when the run starts, so with a branch an aborted run gets it again.
-    if (!messages.length || !branch) {
-      startedRoles.add(role);
-      if (sentStartRules) rulesBeforeBrief = null;
-    }
+    if (!messages.length || !branch) startedRoles.add(role);
     if (!messages.length) return null;
     return {
       customType: START_MESSAGE_TYPE,

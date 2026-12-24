@@ -2293,6 +2293,24 @@ test('start rules are not sent in silent or off mode, and arrive once the user a
       responses: [reply, reply, reply, reply],
     });
     assert.deepEqual(run.contexts.map((ctx) => times(sentText(ctx), 'node v')), [0, 0, 1, 1]);
+
+    // Before the first prompt, the rules can still go into the system prompt. They arrive once either way.
+    for (const role of ['build', 'review']) {
+      for (const [mode, prompts] of [
+        ['silent', ['/modulator active', 'one', 'two']],
+        ['active', ['/modulator silent', '/modulator active', 'one', 'two']],
+      ]) {
+        const early = await runV2PiSession({
+          workspace, env: { MODULATOR_ROLE: role, MODULATOR_MODE: mode }, prompts, responses: [reply, reply],
+        });
+        assert.deepEqual(early.contexts.map((ctx) => times(JSON.stringify(ctx.messages), 'node v')), [1, 1], `${role}, ${mode} first`);
+      }
+      const late = await runV2PiSession({
+        workspace, env: { MODULATOR_ROLE: role, MODULATOR_MODE: 'silent' },
+        prompts: ['one', '/modulator active', 'two', 'three'], responses: [reply, reply, reply],
+      });
+      assert.deepEqual(late.contexts.map((ctx) => times(sentText(ctx), 'node v')), [0, 1, 1], `${role}, after the first prompt`);
+    }
   } finally {
     workspace.cleanup();
   }
@@ -2372,6 +2390,7 @@ test('a review started in Pi gets one review brief, describing the checkout at i
   try {
     for (const [env, prompts] of [
       [{ MODULATOR_ROLE: 'review', MODULATOR_SPEC: 'spec.md' }, ['one', 'two']],
+      [{ MODULATOR_ROLE: 'review', MODULATOR_SPEC: 'spec.md', MODULATOR_MODE: 'silent' }, ['/modulator active', 'one', 'two']],
       [{}, ['/modulator review spec.md', 'one', '/modulator chat', '/modulator review', 'two']],
       [{}, ['/skill:modulator-review spec.md', 'two']],
     ]) {
