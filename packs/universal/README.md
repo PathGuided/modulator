@@ -32,7 +32,7 @@ Excluded by default on `claude-opus-*`, `claude-sonnet-*`, `claude-fable-*`, `cl
 - `review-live-probe` (`tool_result`, `review`) — prompts reviewers to run a live command or boundary probe.
 - `triage-findings` (`finish`, `review`, `needs-fix`) — asks reviewers to deduplicate large sets of blocking findings.
 - `trace-test-flaw` (`finish`, `review`, `needs-fix`) — requires tracing production code when findings cite only test files.
-- `fresh-self-review` (`finish`, `build`) — launches an isolated same-model `Review` pass when the current diff has not been reviewed. In Pi, the reviewer receives the attached spec, the user's messages, and the builder's report marked as not verified. An unresolved `green-checkpoint`, `diff-hygiene` or stack check prevents it. Pi tells you when a due review was skipped and why, unless you turned reviews off. After a `needs-fix` verdict the builder must change the code or reject each remaining blocking finding by quoting a conflicting requirement or citing source code that disproves the finding. Pi shows the user each rejection and marks factual conclusions as unverified. If a finding is neither fixed nor rejected, the build is refused once more and then stops without being accepted. Pi does not review the repair, so any change to the diff counts as a fix.
+- `fresh-self-review` (`finish`, `build`) — launches an isolated same-model `Review` pass when the current changes have not been reviewed. In Pi, this includes commits made since the session started or switched to `build`; committing reviewed changes does not make them due again. If HEAD also moved to other history after those commits, for example by a merge or rebase, their diff would include other work. Pi then reviews only uncommitted changes and tells you that the commits were not reviewed. Resuming a session or reloading its stacks starts this tracking again. In Pi, the reviewer receives the attached spec, the user's messages, and the builder's report marked as not verified. An unresolved `green-checkpoint`, `diff-hygiene` or stack check prevents it. Pi tells you when a due review was skipped and why, unless you turned reviews off. After a `needs-fix` verdict the builder must change the code or reject each remaining blocking finding by quoting a conflicting requirement or citing source code that disproves the finding. Pi shows the user each rejection and marks factual conclusions as unverified. If a finding is neither fixed nor rejected, the build is refused once more and then stops without being accepted. Pi does not review the repair, so any change to the code counts as a fix; committing it unchanged does not.
 
 ## Time limits for commands
 
@@ -49,7 +49,7 @@ These commands get no limit:
 
 - **Commands with their own limit.** The rules keep any `timeout` that the model passes, and commands that already use `timeout`. A test runner option such as `--test-timeout` does not count, because it does not stop a hanging process.
 - **Commands with a background process** (`npm run dev &`). At a limit, Pi stops the whole process group, including a server that should keep running. A command such as `npm run dev & npm test` can therefore still hang.
-- **Database migrations and rollbacks,** because stopping one part-way can leave the database half changed. They are recognized by name: a word containing `migrate`, `migration` or `rollback`, or a tool such as `alembic` or `flyway`.
+- **Database migrations and rollbacks,** because stopping one part-way can leave the database half changed. They are recognized by name in the command and in the package scripts it runs, for example `migrate`, `rollback`, `migration:run` or `alembic`.
 
 A limit covers the whole command: `npm run build && npm test` gets 10 minutes in total. A test command that the rules cannot read, for example one that writes its output to a file, gets 30 minutes.
 
@@ -84,4 +84,4 @@ modulator trust approve --pack-id my-team --repo .
 modulator explain --repo .
 ```
 
-To turn a limit off, add `"limit-test-time"`, `"limit-command-time"` or both to `disabled_rules` in `.modulator/config.json`.
+To turn a limit off, add `"limit-test-time"`, `"limit-command-time"` or both to `disabled_rules` in `.modulator/config.json`, or set `MODULATOR_DISABLE_RULES`.

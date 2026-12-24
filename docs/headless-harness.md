@@ -1,6 +1,6 @@
 # Headless harness (experimental)
 
-`modulator-harness` runs one build or review without supervision. Give it a spec or a change, and it returns a JSON result. It has no interface and takes no input while it runs. You can cancel it with Ctrl+C.
+`modulator-harness` runs one build or review without supervision. Give it a spec or a change, and it returns a JSON result. It has no interface and takes no input while it runs. You can cancel it with Ctrl+C or by closing the terminal. To let it continue after the terminal closes, send standard output and standard error to files outside the checkout: `nohup modulator-harness build ../spec.md > ../result.json 2> ../harness.log &`.
 
 > **Experimental.** Commands, options and output formats can change without notice. Live use so far covers a few small tasks. Check every result yourself, set a low `--budget`, and use a container for specs or pull requests you do not trust. The harness runs commands with your permissions.
 

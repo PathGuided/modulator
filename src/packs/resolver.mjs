@@ -368,7 +368,7 @@ export function enginePackOptions(discovery, resolution) {
  *   interactive?: boolean,
  *   strictUnapprovedError?: boolean,
  *   disabledRules?: Iterable<string>,
- *   disabledRulesSource?: string,
+ *   disabledRulesSource?: string | ((ruleId: string) => string),
  *   builtInRules?: Record<string, string>, // Rule IDs the host makes unnecessary, with the reason
  *   protectedRuleIds?: Iterable<string>,
  *   model?: string | null,
@@ -740,9 +740,11 @@ export function resolvePacks(packInputs, options = {}) {
 
   // Validate explicit config/caller disabledRules do not target protected safety IDs
   const extraDisabledRules = [...(options.disabledRules ?? [])];
-  const disabledSource = options.disabledRulesSource ?? 'config';
+  const sourceOption = options.disabledRulesSource ?? 'config';
+  const disabledSourceOf = typeof sourceOption === 'function' ? sourceOption : () => sourceOption;
   for (const disabledId of extraDisabledRules) {
     if (isProtectedRuleId(disabledId, protectedIds)) {
+      const disabledSource = disabledSourceOf(disabledId);
       const msg = `${disabledSource} cannot disable reserved adapter safety check or ceiling ID "${disabledId}"`;
       issues.push({
         code: CONTRACT_ERROR_CODES.UNKNOWN_KEY,
@@ -856,6 +858,7 @@ export function resolvePacks(packInputs, options = {}) {
 
   // 7. Apply explicit config/caller disablement
   for (const targetId of extraDisabledRules) {
+    const disabledSource = disabledSourceOf(targetId);
     const existing = resolvedById.get(targetId);
     if (existing) {
       existing.disabled = true;
@@ -905,7 +908,10 @@ export function resolvePacks(packInputs, options = {}) {
     const modelExcluded = rawModel && !matchesModelCondition(entry.resolved.rule.when.model, rawModel);
     if (options.capabilities && (!modelExcluded || options.checkCapabilitiesBeforeModel)) {
       const capCheck = checkRuleCapabilities(entry.resolved.rule, options.capabilities);
-      if (!capCheck.ok && Object.hasOwn(options.builtInRules ?? {}, ruleId)) {
+      // A team pack can replace the entire rule, including the action, under the same ID.
+      if (capCheck.missing.length === 1 && capCheck.missing[0] === 'change_input' &&
+          entry.resolved.rule.do.change?.transform === 'limit_command_time' &&
+          Object.hasOwn(options.builtInRules ?? {}, ruleId)) {
         builtInRules.push(ruleId);
         explain.push({ ...baseEntry, status: 'disabled', disabled_by: 'adapter', reason: options.builtInRules[ruleId] });
         continue;

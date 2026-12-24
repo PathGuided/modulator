@@ -27,14 +27,16 @@ import {
   SCHEMA_VERSIONS,
   validateEvent,
 } from '../../contracts/index.mjs';
+import { captureReviewScope, markHead } from './session-commits.mjs';
 import {
+  captureGitObservation,
   captureObservationsForEvent,
   captureOutputSummary,
   checkoutRoot,
   isPathOutsideCheckout,
   sha256Prefixed,
 } from './observations.mjs';
-import { citesSource, describeFinding, findingsToAnswer, quotesRequirement } from './isolated-review.mjs';
+import { citesSource, describeFinding, findingsToAnswer, quotesRequirement, REVIEW_OPT_OUT_REASON } from './isolated-review.mjs';
 import { createStackSession, finishStackEvidence } from '../stack-session.mjs';
 
 const RE_SESSION_ID = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/;
@@ -391,6 +393,10 @@ export function createPiHookController({
   let repairRound = 0;
   let reviewRound = 0;
   let diffReads = new Map();
+  let buildStart = null; // Where HEAD was before the commits a review must still cover.
+  let pausedAt = null;
+  let reviewScope = null; // What the review of the current finish attempt must cover.
+  const reviewedRevisions = new Set();
   let stackSession;
   let turnCallIndex = 0;
   let plannedTurnCallCount = 1;
@@ -446,7 +452,8 @@ export function createPiHookController({
     // Without a current digest, deduplicate by the last observed change. A
     // successful native edit still identifies a new revision when Git fails.
     const git = event.observations?.git;
-    if (git?.dirty === false) lastObservedRevision = null;
+    if (git?.review_sha256) lastObservedRevision = git.review_sha256;
+    else if (git?.dirty === false) lastObservedRevision = null;
     else if (git?.diff_sha256) lastObservedRevision = git.diff_sha256;
     else if (event.type === 'tool_result' && ['edit', 'write'].includes(event.tool) &&
         !event.is_error && !event.timed_out && !event.cancelled) lastObservedRevision = event.seq;
@@ -499,16 +506,17 @@ export function createPiHookController({
     }
   }
 
-  /**
-   * Explain why a finish was accepted without the review its rules called for.
-   * Returns null when no review was due or the user turned reviews off.
-   */
+  function isSuppressedReview(rec) {
+    return rec.mode === 'active' && rec.opportunity.action_type === 'review' && rec.decision.status === 'suppressed';
+  }
+
+  /** Explain why a build finished without a due review when automatic reviews were enabled. */
   function describeSkippedReview(decision) {
-    if (role !== 'build' || !adapter.getAllowReviewCalls()) return null;
-    const skipped = decision.records?.find(rec =>
-      rec.mode === 'active' && rec.opportunity.action_type === 'review' && rec.decision.status === 'suppressed');
+    if (role !== 'build') return null;
+    const skipped = decision.records?.find(isSuppressedReview);
     if (!skipped) {
-      return decision.review_undetermined ? 'Git could not provide a complete diff of the changes' : null;
+      return decision.review_undetermined && !reviewScope?.problem
+        ? 'Git could not provide a complete diff of the changes' : null;
     }
     const reason = skipped.decision.suppression_reason;
     if (reason === 'cost_budget_exhausted') return 'the spending limit for this task was reached';
@@ -525,9 +533,41 @@ export function createPiHookController({
   function tellReviewSkipped(reason, ctx) {
     if (reviewSkipsTold.has(lastObservedRevision)) return;
     reviewSkipsTold.add(lastObservedRevision);
-    const message = `The current changes did not get a self-review: ${reason}.`;
+    warnUser(`The current changes did not get a self-review: ${reason}.`, ctx);
+  }
+
+  function warnUser(message, ctx) {
     if (ctx?.hasUI) ctx.ui?.notify?.(`modulator: ${message}`, 'warning');
     else onReviewSkipped(message);
+  }
+
+  /** Commits made while HEAD moves on from here belong to the build. */
+  function trackCommits() {
+    if (started && role === 'build') buildStart ??= markHead(sessionCwd);
+  }
+
+  function switchRole(next) {
+    if (role === 'build' && next !== 'build' && buildStart) {
+      // Remember pending changes before another role can mix them with its own commits.
+      const { git } = captureGitObservation(sessionCwd);
+      const scope = git && captureReviewScope(sessionCwd, buildStart, git);
+      pausedAt = {
+        head: git?.head_sha,
+        pending: scope?.revision ?? scope?.commits ?? buildStart.interrupted?.pending,
+        uncertain: !scope || Boolean(scope.problem || buildStart.interrupted?.uncertain),
+      };
+    }
+    role = next;
+    phase = defaultPhaseForRole(role);
+    if (role === 'build' && pausedAt) {
+      const now = markHead(sessionCwd);
+      if (now.head !== pausedAt.head) {
+        buildStart = now;
+        if (pausedAt.pending || pausedAt.uncertain) buildStart.interrupted = pausedAt;
+      }
+      pausedAt = null;
+    }
+    trackCommits();
   }
 
   // ---------------- Lifecycle Handlers ----------------
@@ -566,6 +606,9 @@ export function createPiHookController({
     reviewSkipsTold.clear();
     lastObservedRevision = null;
     diffReads = new Map();
+    buildStart = null;
+    pausedAt = null;
+    reviewedRevisions.clear();
     stackSession = createStackSession({ observeTypeScript, observeElixir });
     turnCallIndex = 0;
     plannedTurnCallCount = 1;
@@ -592,6 +635,7 @@ export function createPiHookController({
   // The v2 event contract carries mode only on start. Re-entering a mode
   // keeps the session ID, sequence, accounting and original review depth.
   async function emitStart(currentMode, ctx, facts = null) {
+    trackCommits();
     if (eventSink?.nextSequence) {
       try {
         seq = Math.max(seq, eventSink.nextSequence(sessionId));
@@ -645,8 +689,7 @@ export function createPiHookController({
     const text = typeof event.text === 'string' ? event.text.trim() : '';
     const skillMatch = /^\/skill:modulator-(build|review)\b/.exec(text);
     if (skillMatch) {
-      role = skillMatch[1];
-      phase = defaultPhaseForRole(role);
+      switchRole(skillMatch[1]);
       updateUiStatus(ctx);
       return { action: 'continue' };
     }
@@ -674,8 +717,7 @@ export function createPiHookController({
       return { ok: true, status: formatStatusLine() };
     }
     if (verb === 'chat' || verb === 'build' || verb === 'review') {
-      role = verb;
-      phase = defaultPhaseForRole(role);
+      switchRole(verb);
       updateUiStatus(ctx);
       ctx?.ui?.notify?.(`modulator: role set to ${verb}`, 'info');
       return { ok: true, status: formatStatusLine() };
@@ -1026,12 +1068,30 @@ export function createPiHookController({
     };
   }
 
+  async function onFinishAttempt(event = {}, ctx = {}) {
+    reviewScope = null;
+    const result = await attemptFinish(event, ctx);
+    const scope = reviewScope;
+    if (!scope) return result;
+    if (scope.revision && ['pass', 'needs-fix'].includes(result.reviewResult?.verdict)) reviewedRevisions.add(scope.revision);
+    if (!result.accepted || result.mode === 'silent') return result;
+
+    const { decision } = result;
+    const reviewApplies = adapter.getAllowReviewCalls() && (decision.review_undetermined ||
+      decision.records?.some(rec => rec.mode === 'active' && rec.opportunity.action_type === 'review'));
+    const commitReason = scope.problem && reviewApplies ? scope.problem : null;
+    if (commitReason) warnUser(`Commits made during this build did not get a self-review: ${commitReason}.`, ctx);
+    // A commit arriving during verdict delivery still needs a review.
+    if (scope.end && (scope.problem || !result.reviewSkipReason)) buildStart = scope.end;
+    return commitReason ? { ...result, reviewSkipReason: result.reviewSkipReason ?? commitReason } : result;
+  }
+
   /**
    * Handle a finish attempt (from explicit completion tool OR `agent_before_settle`).
    * Enforces `chat` vs `build`/`review` gating, combined finish refusals,
    * isolated-worktree same-model `Review`, review-result event recording, and repair return.
    */
-  async function onFinishAttempt(event = {}, ctx = {}) {
+  async function attemptFinish(event, ctx) {
     const currentMode = adapter.getMode();
     if (currentMode === 'off') {
       return { accepted: true, refused: false, mode: 'off' };
@@ -1084,9 +1144,31 @@ export function createPiHookController({
       elapsedMs: elapsedMs(),
       maxElapsedMs,
       diffReads,
-      extraFacts: event.review_brief ? { review_brief: event.review_brief } : null,
+      extraFacts: {
+        ...(event.review_brief ? { review_brief: event.review_brief } : {}),
+        ...(adapter.getAllowReviewCalls() ? {} : { reviews_disabled: true }),
+      },
       ...stackSession.contexts(),
     });
+    const { git } = observations;
+    // Without a complete diff the review is already reported as undetermined.
+    if (role === 'build' && buildStart && git && (git.dirty === false || git.diff_sha256)) {
+      reviewScope = captureReviewScope(sessionCwd, buildStart, git);
+      if (reviewScope) {
+        if (buildStart.interrupted && !reviewScope.problem) {
+          reviewScope.problem = 'HEAD moved while another role was active';
+          reviewScope.commits = buildStart.interrupted.pending;
+        }
+        if (reviewedRevisions.has(reviewScope.commits)) reviewScope.problem = null;
+        if (reviewScope.problem || !git.dirty) {
+          const end = markHead(sessionCwd);
+          if (end.head === git.head_sha && (!end.entry || end.entry.startsWith(end.head))) reviewScope.end = end;
+        }
+        if (reviewScope.base) git.review_base_sha = reviewScope.base;
+        if (reviewScope.revision) git.review_sha256 = reviewScope.revision;
+        if (reviewScope.problem) git.unreviewable_commits = true;
+      }
+    }
 
     const attemptEvent = recordAndValidateEvent({
       schema_version: SCHEMA_VERSIONS.EVENT,
@@ -1191,7 +1273,7 @@ export function createPiHookController({
 
         if (rr.verdict === 'needs-fix') {
           openReview = {
-            result: rr, reviewedDiff: observations.git?.diff_sha256, lastDiff: observations.git?.diff_sha256,
+            result: rr, reviewedDiff: currentChange(observations.git), lastDiff: currentChange(observations.git),
             open: findingsToAnswer(rr), rejected: [], refused: false, stopped: false,
           };
         }
@@ -1252,19 +1334,31 @@ export function createPiHookController({
       pendingTurnTailMessages.push(...deliveryCtx.turnTailMessages);
     }
 
+    // One rule may have hit its own limit while another was still eligible.
+    const reviewsDisabled = observations.facts?.reviews_disabled === true;
+    const optedOut = role === 'build' && reviewsDisabled && decision.records?.some(rec =>
+      isSuppressedReview(rec) && rec.decision.suppression_reason === 'rule_disabled');
     // The quoted requirements stay out of the event log, like the spec itself.
     recordAccepted(observations, answer?.rejectedFindings.length
-      ? `Builder rejected review findings: ${answer.rejectedFindings.map(r => r.number).join(', ')}` : undefined);
-    const reviewSkipReason = describeSkippedReview(decision);
+      ? `Builder rejected review findings: ${answer.rejectedFindings.map(r => r.number).join(', ')}`
+      : optedOut ? REVIEW_OPT_OUT_REASON : undefined);
+    const reviewSkipReason = reviewsDisabled ? null : describeSkippedReview(decision);
     if (reviewSkipReason) tellReviewSkipped(reviewSkipReason, ctx);
     return {
       accepted: true,
       refused: false,
+      ...(optedOut ? { reviewSkipped: true, reason: REVIEW_OPT_OUT_REASON, reviewResult: null } : {}),
       ...(reviewSkipReason ? { reviewSkipReason } : {}),
       ...answer,
       decision,
       outcomes,
     };
+  }
+
+  /** Identify the build's work. Committing or rebasing it without edits is not a repair. */
+  function currentChange(git) {
+    // A clean checkout has no diff. Missing or incomplete Git data cannot prove a repair.
+    return reviewScope?.revision ?? reviewScope?.commits ?? (git?.dirty === false ? null : git?.diff_sha256);
   }
 
   /**
@@ -1275,8 +1369,7 @@ export function createPiHookController({
    */
   function answerOpenReview({ rejected_findings: rejections = [], requirements = '' }, git, ctx) {
     const review = openReview;
-    // A clean checkout has no diff. Missing or incomplete Git data cannot prove a repair.
-    const diffSha256 = git?.dirty === false ? null : git?.diff_sha256;
+    const diffSha256 = currentChange(git);
     const changed = diffSha256 !== undefined && diffSha256 !== review.lastDiff;
     const isRejected = number => review.rejected.some(r => r.number === number);
     const problems = [];

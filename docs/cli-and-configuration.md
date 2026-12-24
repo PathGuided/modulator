@@ -124,7 +124,7 @@ Shared `MODULATOR_*` environment variables work across the `modulator` CLI, Pi, 
 | `MODULATOR_ROLE` | `PI_MODULATOR_ROLE`, `DSH_MODULATOR_ROLE`, `OPENCODE_MODULATOR_ROLE` | `--modulator-role <chat\|build\|review\|ambient\|off>` | `chat` (`ambient` in v1) | Select the active role at session start. Finish checks, stack rules, and self-review need `build`. |
 | `MODULATOR_MODE` | `PI_MODULATOR_MODE`, `DSH_MODULATOR_MODE`, `OPENCODE_MODULATOR_MODE` | `--modulator-mode <active\|silent\|off>` | `active` | Deliver rules, observe silently (`0` injected bytes), or disable hooks. |
 | `MODULATOR_STACK` | `PI_MODULATOR_STACK`, `DSH_MODULATOR_STACK`, `OPENCODE_MODULATOR_STACK` | `--modulator-stack <names>` | *(none)* | Enable comma-separated bundled stack packs (e.g. `typescript-node,elixir`). |
-| `MODULATOR_DISABLE_RULES` | `PI_MODULATOR_DISABLE_RULES`, `DSH_MODULATOR_DISABLE_RULES`, `OPENCODE_MODULATOR_DISABLE_RULES` | *(config / env)* | *(none)* | Disable comma-separated rule IDs after pack resolution. |
+| `MODULATOR_DISABLE_RULES` | `PI_MODULATOR_DISABLE_RULES`, `DSH_MODULATOR_DISABLE_RULES`, `OPENCODE_MODULATOR_DISABLE_RULES` | *(config / env)* | *(none)* | Disable comma-separated rule IDs after pack resolution, in addition to `disabled_rules` in `.modulator/config.json`. `modulator explain` in a shell does not read this variable; use `/modulator explain` in Pi. |
 | `MODULATOR_STATE_DIR` | `PI_MODULATOR_STATE_DIR`, `DSH_MODULATOR_STATE_DIR`, `OPENCODE_MODULATOR_STATE_DIR` | `--state-dir` *(CLI)* | `$XDG_STATE_HOME/modulator` or `~/.local/state/modulator` *(falls back to existing `pi-modulator`)* | Out-of-repo directory for `trust-store.json`, `records/`, and `scratch/`. |
 | `MODULATOR_SHADOW=1` | — | — | `0` | Observe proposed actions without injecting messages or blocking calls (`silent` in v2, `shadow` in v1). |
 
@@ -155,7 +155,7 @@ Shared `MODULATOR_*` environment variables work across the `modulator` CLI, Pi, 
 | `/modulator build [specPath]` | Switch to `build` role, optionally attach `specPath`, and enable build completion tools. Does not add `start` rules such as `environment-facts`; use `--modulator-role build` for those. |
 | `/modulator review [specPath]` | Switch to `review` role, optionally attach `specPath`, and enable review completion tools. |
 | `/modulator stack <names\|none>` | Enable comma-separated stack packs for the session (`none` clears session stacks; `.modulator/config.json` stacks still apply). |
-| `/modulator review-off` or `/modulator review-on` | Disable or enable automatic isolated review when finishing a `build`. |
+| `/modulator review-off` or `/modulator review-on` | Disable or enable automatic isolated review when finishing a `build`. Finishing while it is off does not use up the session's review limit. |
 | `/modulator silent` or `/modulator active` | Observe proposed actions locally (`0` injected bytes) or deliver them. |
 | `/modulator off` | Disable all modulation hooks and tools for the current session. |
 | `/modulator spec [path]` | Parse and attach `spec.md` (omit `path` to clear). |
@@ -203,6 +203,8 @@ npm run ab -- summary ./modulator-ab
 npm run ab -- visualize ./modulator-ab
 npm run ab -- bundle ./modulator-ab --out ./modulator-ab/proof-bundle.zip
 ```
+
+Press Ctrl+C to stop a run, together with Pi and the commands it started. Closing the terminal does the same if the run prints to it. A run whose standard output and standard error both go somewhere else, as with `nohup npm run ab -- run ... &`, ignores the hangup and continues with the same time limit. Stop it with `SIGTERM`.
 
 `scripts/ab.mjs` supports product-vs-frontier (`p0-stock`..`p3-frontier`), guidance-timing (`t0-none`..`t4-yoked-reminder`), single-rule (`rule-enabled`, `rule-disabled`, `rule-silent` with `--candidate-pack` and `--candidate-digest`), and legacy `vanilla,profiled` arms, plus `blind-export`, `blind-import`, and `analyze`. Keep graders outside the target checkout via `$AB_TASK_DIR`, and inspect any generated `proof-bundle.zip` before sharing—`bundle` omits working trees and `.env` files, but performs no free-text secret redaction on logs or patches. See [`docs/evaluation/README.md`](evaluation/README.md) for isolation and blinding requirements.
 

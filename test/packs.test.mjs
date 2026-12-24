@@ -614,6 +614,21 @@ describe('Layer resolution, collision rejection, safety ceilings, model matching
     assert.equal(resolvePacks([], { repoBudgets: { start: { max_bytes: -1 } } }).ok, false);
   });
 
+  // node --test --test-name-pattern='timeout exemption' test/packs.test.mjs
+  it('does not apply the timeout exemption to an unsupported team replacement', () => {
+    const fixture = loadFixture('pack.universal.valid.json');
+    const refusal = fixture.rules.find((rule) => rule.id === 'block-root-traversal');
+    const team = withDigest(makePack({
+      layer: 'team', rules: [{ ...refusal, id: 'limit-test-time', pack: 'team' }],
+    }));
+    const result = resolvePacks([team], {
+      registry, capabilities: limitedCaps, approvedTeamDigests: [team.digest],
+      builtInRules: { 'limit-test-time': 'host timeout' },
+    });
+    assert.equal(result.ok, false);
+    assert.ok(result.issues.some((issue) => issue.code === CONTRACT_ERROR_CODES.UNSUPPORTED_CAPABILITY));
+  });
+
   it('fails closed on unsupported adapter capabilities without downgrading refusals', () => {
     const universal = loadFixture('pack.universal.valid.json');
     const rejected = resolvePacks([universal], { registry, capabilities: limitedCaps });

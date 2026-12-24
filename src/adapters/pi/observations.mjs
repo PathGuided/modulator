@@ -17,7 +17,7 @@ import {
   RE_NON_CHECK_TS_CMD,
 } from '../../detectors/helpers.mjs';
 import { commandAndArgs, splitCommands, tokenizeShell } from '../../habit-guards.mjs';
-import { filtersKeepEnd, parseShellCommand, readTestSummary } from '../../shell-command.mjs';
+import { filtersKeepEnd, parseShellCommand, readTestSummary, testCaseName } from '../../shell-command.mjs';
 
 const DEFAULT_MAX_FILE_EXCERPT_CHARS = 8192;
 const MAX_SCHEMA_FILE_EXCERPT_CHARS = 32768;
@@ -53,6 +53,13 @@ const RE_TSC_DIAG_PAREN = /^\s*([^\s:(][^(:\r\n]*)\((\d+),(\d+)\):\s*error\s+(TS
 const RE_TSC_DIAG_COLON = /^\s*([^\s:(][^:\r\n]*):(\d+):(\d+)\s*-\s*error\s+(TS2834|TS2835):\s*(.*)$/;
 const RE_NODE_MODULE_NOT_FOUND = /Cannot find module ['"]([^'"]+)['"] imported from ((?:\/|[A-Za-z]:[\\/]|\\\\).+)$/;
 const RE_RELATIVE_QUOTED = /['"`](\.\.?\/[^'"`\s]+)['"`]/;
+// ESLint and stylelint totals. ESLint prints `✖` here even when it found only warnings.
+const RE_LINT_TOTALS = /^✖ \d+ problems? \((\d+) errors?, \d+ warnings?\)$/;
+// node:test lines that look like a failed test in a passing run: the heading above failure
+// details, and a failing `todo` test. Spec output prints the reason in place of `TODO`, after
+// the duration that ends every other line. TAP escapes a `#` that is part of a test's name.
+const RE_NODE_TODO_FAILURE =
+  /^(?:✖ failing tests:$|✖ .*\([\d.]+ms\) # (?!EXPECTED FAILURE$|.*\([\d.]+ms\)$)|not ok\b.*\s# TODO\b)/;
 const RE_TS_NON_CHECK_FLAG =
   /^(?:--help|-h|--version|-v|--showConfig|--listFilesOnly|--transpileOnly|--noCheck|--init|--dry|--clean)(?:=.*)?$/i;
 
@@ -71,8 +78,8 @@ const DIRECT_TEST_RUNNERS = new Set([
   'vitest', 'jest', 'mocha', 'ava', 'pytest', 'rspec', 'phpunit', 'rollback', 'migrate',
 ]);
 
-// Counted as checks, but stopping one part-way can leave a database half changed.
-const MIGRATION_COMMANDS = new Set(['migrate', 'rollback', 'db:test-rollback']);
+// Stopping one part-way can leave a database half changed.
+const RE_MIGRATION = /\b(?:migrate|rollback|migrations?:\w+|run[-_]?migrations?|alembic|flyway|liquibase|dbmate|sqitch)\b/i;
 const NPX_TEST_RUNNERS = new Set(['vitest', 'jest', 'mocha', 'ava']);
 const TS_COMPILER_BINS = new Set(['tsc', 'vue-tsc']);
 const NON_CHECK_TS_BINS = new Set(['tsx', 'esbuild', 'swc']);
@@ -268,12 +275,12 @@ export function captureDirectoryListing(cwd, targetPath, options = {}) {
   }
 }
 
-function runGit(cwd, args, timeoutMs = DEFAULT_GIT_TIMEOUT_MS) {
+export function runGit(cwd, args, timeoutMs = DEFAULT_GIT_TIMEOUT_MS, env = {}) {
   return execFileSync('git', args, {
     cwd,
     encoding: 'utf8',
     timeout: timeoutMs,
-    env: { ...process.env, GIT_OPTIONAL_LOCKS: '0' },
+    env: { ...process.env, GIT_OPTIONAL_LOCKS: '0', ...env },
     maxBuffer: DEFAULT_GIT_MAX_BUFFER,
     stdio: ['ignore', 'pipe', 'pipe'],
   });
@@ -973,7 +980,7 @@ function isWrappedTestRunner(segments) {
     segments[0].tokens.some((t) => t === '--test' || DIRECT_TEST_RUNNERS.has(basename(t)));
 }
 
-function classifyDirectCommandTokens(tokens, segCwd, repoRoot, rawText, depth = 0) {
+function classifyDirectCommandTokens(tokens, segCwd, repoRoot, rawText, depth = 0, inspectScript) {
   let idx = 0;
   while (idx < tokens.length && RE_ENV_ASSIGN.test(tokens[idx])) idx += 1;
   const rest = tokens.slice(idx);
@@ -1099,11 +1106,18 @@ function classifyDirectCommandTokens(tokens, segCwd, repoRoot, rawText, depth = 
       const pkg = readNearestPackageJson(repoRoot, effectiveSegCwd);
       const scriptBody = pkg?.parsed?.scripts?.[scriptName];
       if (typeof scriptBody === 'string' && scriptBody.trim()) {
+        if (inspectScript) {
+          const scripts = pkg.parsed.scripts;
+          inspectScript(scripts[`pre${scriptName}`]);
+          inspectScript(scriptBody);
+          inspectScript(scripts[`post${scriptName}`]);
+        }
         const pkgDir = dirname(pkg.absPath);
         const subAnalysis = analyzeVerificationCommand(scriptBody, {
           cwd: pkgDir,
           repoRoot,
           depth: depth + 1,
+          inspectScript,
         });
         // npm reports nothing when a command after the tests fails, so the runner's
         // totals describe the script only when the runner is the last thing it runs.
@@ -1195,7 +1209,7 @@ export function analyzeVerificationCommand(command, options = {}) {
 
   for (const seg of chain.segments) {
     const info = {
-      ...classifyDirectCommandTokens(seg.tokens, segCwd, repoRoot, seg.raw, depth),
+      ...classifyDirectCommandTokens(seg.tokens, segCwd, repoRoot, seg.raw, depth, options.inspectScript),
       seg,
     };
     // A package manager inherits its script's exit code, including a pipeline's final filter.
@@ -1283,33 +1297,39 @@ const RE_INLINE_SCRIPT = new RegExp(
   String.raw`${RE_COMMAND_START}(?:node|bun|tsx|python[\d.]*|ruby|perl|php|elixir)(?:[ \t]+(?:(?:-r|--require|--import|--loader)[ \t]+[^-\s]\S*|-[\w-]+(?:=\S*)?))*` +
   String.raw`(?:[ \t]+(?:-[a-z]*[cep]|--eval|--print)(?=[\s=]|$)|[ \t]+-(?=\s|$)|[ \t]*<)`);
 const RE_PIPED_SCRIPT = /\|[ \t]*(?:\S*\/)?(?:node|bun|python[\d.]*|ruby|perl|php)(?:[ \t]+-[\w-]*(?:=\S*)?)*[ \t]*(?=$|[\n;&|)])/;
-const RE_DATABASE_CHANGE = /migrat(?:e|ion)|rollback|^(?:alembic|flyway|liquibase|dbmate|sqitch)$/i;
+const RE_BACKGROUND_JOB = /(?<![&<>|])&(?![&>])/;
 
-function changesDatabase(text) {
-  return text.split(/[\s"'`;&|(){}<>,=]+/).some((word) => RE_DATABASE_CHANGE.test(basename(word)));
+// Heredoc bodies, quoted text and comments can contain anything, so leave only shell syntax.
+function shellSyntax(command) {
+  return command
+    .replace(/(<<-?[ \t]*(['"]?)(\w+)\2[^\n]*)\n[\s\S]*?\n[ \t]*\3(?=\n|$)/g, '$1')
+    .replace(/'[^']*'|"(?:\\[\s\S]|[^"\\])*"|\\[\s\S]|(?<=^|\s)#[^\n]*/g, 'x');
 }
 
 /**
  * Which time limit a command needs: `check` for tests, lint, type checks and inline scripts,
- * `other` for the rest, or null when it must run without one because
- * - it sets its own limit, which is the model's choice,
- * - it changes a database, which stopping part-way can leave half changed, or
- * - it starts a background process. Pi stops the whole process group at the limit, including a
+ * `other` for the rest, or null when it must run without one because it, or a package script it runs,
+ * - sets its own limit, which is the model's choice,
+ * - runs a migration, or
+ * - starts a background process. Pi stops the whole process group at the limit, including a
  *   server that was meant to keep running, even after the shell itself has exited.
  */
 function missingTimeLimit(command, cwd) {
-  const analysis = analyzeVerificationCommand(command, { cwd });
-  if (analysis?.isTestRun) {
-    const checks = [...analysis.testRunSegments, ...analysis.tsTypecheckSegments].map(({ seg }) => seg);
-    const rest = checks.reduce((text, seg) => text.replace(seg.raw, ''), command);
-    const migrates = checks.some((seg) => seg.tokens.some((token) => MIGRATION_COMMANDS.has(basename(token))));
-    return analysis.canTimeOut || migrates || changesDatabase(rest) ? null : 'check';
-  }
-  // Shell syntax only: heredoc bodies, quoted text and comments can contain anything.
-  const shell = command
-    .replace(/(<<-?[ \t]*(['"]?)(\w+)\2[^\n]*)\n[\s\S]*?\n[ \t]*\3(?=\n|$)/g, '$1')
-    .replace(/'[^']*'|"(?:\\[\s\S]|[^"\\])*"|\\[\s\S]|(?<=^|\s)#[^\n]*/g, 'x');
-  if (/(?<![&<>|])&(?![&>])/.test(shell) || RE_OWN_LIMIT.test(shell) || changesDatabase(command)) return null;
+  const runsUnlimited = (shell) => RE_BACKGROUND_JOB.test(shell) || RE_OWN_LIMIT.test(shell);
+  if (RE_MIGRATION.test(command)) return null;
+  let exempt = false;
+  const analysis = analyzeVerificationCommand(command, {
+    cwd,
+    inspectScript(body) {
+      if (exempt || typeof body !== 'string') return;
+      exempt = RE_MIGRATION.test(body) || runsUnlimited(shellSyntax(body));
+    },
+  });
+  if (exempt) return null;
+  // The tool's limit covers the whole command, so a limit on any check in it stands.
+  if (analysis?.isTestRun) return analysis.canTimeOut ? null : 'check';
+  const shell = shellSyntax(command);
+  if (runsUnlimited(shell)) return null;
   return RE_INLINE_SCRIPT.test(shell) || RE_PIPED_SCRIPT.test(shell) ? 'check' : 'other';
 }
 
@@ -1440,6 +1460,21 @@ function exitCodeDecides(analysis, succeeded, exitCode) {
   return succeeded || (!analysis.filtersCanFail && !(analysis.canTimeOut && exitCode >= 124));
 }
 
+// Preserve one pass for each shared name so the limit cannot turn an ambiguous
+// failure into evidence that a previously passing test regressed.
+function boundedPassingCases(passed, failed) {
+  const limit = 400;
+  if (passed.length <= limit || !failed.length) return passed.slice(0, limit);
+  const names = new Set(failed.slice(0, 50).map(testCaseName).filter(Boolean));
+  const shared = [];
+  const others = [];
+  for (const line of passed) {
+    if (names.size && names.delete(testCaseName(line))) shared.push(line);
+    else if (others.length < limit) others.push(line);
+  }
+  return [...shared, ...others].slice(0, limit);
+}
+
 /**
  * Build a structured test-run observation from a shell tool result when the command
  * looks like a verification/test/typecheck/migration check.
@@ -1476,23 +1511,43 @@ export function extractTestRunObservation({
   const conclusive = exitCodeDecides(analysis, succeeded, exitCode);
 
   const text = typeof outputText === 'string' ? outputText : '';
-  const lines = conclusive
-    ? text.split(/\r?\n/).slice(0, 400)
-    : text.replace(/\x1b\[[0-9;]*m/g, '').split(/\r?\n/);
+  const lines = text.replace(/\x1b\[[0-9;]*m/g, '').split(/\r?\n/);
   const failedCases = [];
   const passedCases = [];
-  for (const line of lines) {
+  let openFailures = []; // indentation of failures whose enclosing group is not printed yet
+  let lintErrors = false;
+  for (const [index, line] of lines.entries()) {
     const trimmedLine = line.trim();
-    if (!trimmedLine || trimmedLine.length > 512) continue;
-    if (/^(?:✖|FAIL\b|not ok\b|✗)/i.test(trimmedLine)) {
+    if (!trimmedLine || trimmedLine.length > 512 || RE_NODE_TODO_FAILURE.test(trimmedLine)) continue;
+    const lintTotals = RE_LINT_TOTALS.exec(trimmedLine);
+    if (trimmedLine.startsWith('ESLint found too many warnings')) {
+      lintErrors = true;
+      continue;
+    }
+    if (lintTotals) {
+      lintErrors ||= lintTotals[1] !== '0';
+      continue;
+    }
+    const indent = line.search(/\S/);
+    if (/^(?:✖|FAIL\b|not ok\b|✗|✕|×)/i.test(trimmedLine)) {
+      // Far into the output of a command that exited with 0, trust the exit code.
+      if (conclusive && succeeded && index >= 400) continue;
+      if (/^(?:✖|not ok\b)/i.test(trimmedLine)) {
+        // node:test and TAP print a group after its tests. A group that failed because of a
+        // listed test adds nothing, and would make a new failing test look like a regression.
+        const closesFailedGroup = openFailures.some((i) => i > indent);
+        openFailures = [...openFailures.filter((i) => i < indent), indent];
+        if (closesFailedGroup) continue;
+      }
       failedCases.push(trimmedLine);
     } else if (/^(?:✔|PASS\b|ok \d+\b|✓)/i.test(trimmedLine)) {
+      openFailures = openFailures.filter((i) => i <= indent);
       passedCases.push(trimmedLine);
     }
   }
 
   let passed;
-  if (cancelled || timedOut || failedCases.length > 0) {
+  if (cancelled || timedOut || lintErrors || failedCases.length > 0) {
     passed = false;
   } else if (conclusive) {
     passed = succeeded;
@@ -1509,7 +1564,7 @@ export function extractTestRunObservation({
     ...(revisionSha256 ? { revision_sha256: revisionSha256 } : {}),
     ...(failedCases.length > 0 ? { failed_cases: failedCases.slice(0, 50) } : {}),
     // Passing lines from an unsettled run may be a selection of its output.
-    ...(passedCases.length > 0 && passed !== null ? { passed_cases: passedCases.slice(0, 50) } : {}),
+    ...(passedCases.length > 0 && passed !== null ? { passed_cases: boundedPassingCases(passedCases, failedCases) } : {}),
   };
 }
 

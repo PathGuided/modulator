@@ -74,6 +74,16 @@ export function spawnPi(bin, args, options, platform = process.platform) {
   throw new Error('Pi executable not found. Check the Pi path or install the Pi CLI.');
 }
 
+// A closing terminal or repeated Ctrl+C signals ps as well as its caller. Run it
+// again: an empty list would leave Pi's commands running. A timeout sets error.
+function runPs(args) {
+  let ps;
+  do {
+    ps = spawnSync('ps', args, { encoding: 'utf8', timeout: 5000, maxBuffer: 64 * 1024 * 1024 });
+  } while (!ps.error && ['SIGHUP', 'SIGINT', 'SIGTERM'].includes(ps.signal));
+  return ps;
+}
+
 // Returns [] when the process table is unavailable, for example inside a macOS
 // sandbox, which refuses to run ps.
 function listProcesses({ marker, guard } = {}) {
@@ -95,9 +105,8 @@ function listProcesses({ marker, guard } = {}) {
   }
   // Compare the same process with and without -E. Only the appended
   // environment can identify an orphan. Ignore missing or changed commands.
-  const options = { encoding: 'utf8', timeout: 5000, maxBuffer: 64 * 1024 * 1024 };
   const format = ['-ww', '-o', 'pid=,ppid=,pgid=,command='];
-  const ps = spawnSync('ps', ['-A', '-E', ...format], options);
+  const ps = runPs(['-A', '-E', ...format]);
   if (ps.status !== 0) return [];
   const candidates = new Map();
   const rows = ps.stdout.split('\n').filter(Boolean).map(line => {
@@ -107,7 +116,7 @@ function listProcesses({ marker, guard } = {}) {
     return row;
   });
   if (candidates.size) {
-    const commands = spawnSync('ps', ['-p', [...candidates.keys()].join(','), ...format], options);
+    const commands = runPs(['-p', [...candidates.keys()].join(','), ...format]);
     if (commands.status !== 0) return rows;
     for (const command of commands.stdout.trim().split('\n')) {
       const candidate = candidates.get(parseInt(command, 10));

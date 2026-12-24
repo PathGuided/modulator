@@ -72,15 +72,15 @@ async function runInProcessPi({
 }) {
   const { outer, dir } = makeWorkspace();
   const agentDir = mkdtempSync(join(tmpdir(), 'pi-mod-int-agent-'));
-  setup?.({ dir, stateDir: agentDir });
   const studyLog = join(agentDir, 'ab-build.jsonl');
   const schedule = join(agentDir, 'schedule.json');
-  if (queue) writeFileSync(schedule, JSON.stringify({ queue }));
   const envPatch = {
     PI_MODULATOR_YOKED_SCHEDULE: queue ? schedule : '',
     PI_MODULATOR_STATE_DIR: agentDir,
     PI_MODULATOR_RECORDS_DIR: join(agentDir, 'records'),
     MODULATOR_SHADOW: '',
+    MODULATOR_DISABLE_RULES: '',
+    PI_MODULATOR_DISABLE_RULES: '',
     PI_MODULATOR_PROFILE: 'deepseek-official-v2',
     PI_MODULATOR_ROLE: 'ambient',
     PI_MODULATOR_SPEC: '',
@@ -96,6 +96,8 @@ async function runInProcessPi({
   }
 
   try {
+    setup?.({ dir, stateDir: agentDir });
+    if (queue) writeFileSync(schedule, JSON.stringify({ queue }));
     const faux = piAi.fauxProvider({
       provider,
       models: [{ id: modelId, reasoning: true }],
@@ -169,7 +171,8 @@ async function runInProcessPi({
       if (v === undefined) delete process.env[k];
       else process.env[k] = v;
     }
-    rmSync(outer, { recursive: true, force: true });
+    // On Windows, Pi does not wait for a stopped command to exit, and it still holds its folder.
+    rmSync(outer, { recursive: true, force: true, maxRetries: 8, retryDelay: 200 });
     rmSync(agentDir, { recursive: true, force: true });
   }
 }

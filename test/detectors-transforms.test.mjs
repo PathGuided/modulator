@@ -468,6 +468,13 @@ describe('Universal Build & Chat Detectors', () => {
     });
     assert.deepEqual(run('tests_green', greenEv, { origin: { regressed_cases: ['auth_login'] } }), { matched: true });
 
+    assert.deepEqual(run('tests_green', greenEv, { origin: { regressed_cases: ['FAIL a.test.js'] } }),
+      { matched: false, unknown: true });
+
+    assert.deepEqual(run('tests_green', greenEv, {
+      origin: { command: 'node --test other.test.js', regressed_cases: ['✖ auth_login (2ms)'] },
+    }), { matched: false });
+
     // Stale revision does not satisfy tests_green
     const staleGreen = makeToolResult({
       turn: 5,
@@ -1701,6 +1708,9 @@ describe('Built-In Transformations (compact_output, store_and_reference, normali
     assert.equal(bounded.preserved_error_lines, 1);
     assert.equal(bounded.text.isWellFormed(), true);
     assert.ok(bounded.omitted_bytes > 1500);
+    const timeout = compactOutput({ text: text + '\nCommand timed out after 600 seconds', is_error: true }, params);
+    assert.match(timeout.text, /Command timed out after 600 seconds/);
+    assert.ok(Buffer.byteLength(timeout.text) <= 512);
     const preview = storeAndReference({ text, exit_code: 1 }, { max_preview_bytes: 256 },
       { externalArtifactDir: '/tmp/out', repoRoot: '/repo' });
     assert.ok(Buffer.byteLength(preview.text) <= 256);

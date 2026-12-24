@@ -100,6 +100,55 @@ test('a masked exit code needs runner totals at the end of the output', () => {
   assert.equal(extractTestRunObservation({ command: 'npm test | head', exitCode: 0, outputText: PASSED }).passed_cases, undefined);
 });
 
+// ESLint prints the same totals for `--max-warnings`, which fails on warnings.
+// node --test --test-name-pattern='lint totals' test/test-runs.test.mjs
+test('lint totals fail a run only when they count errors', () => {
+  const warnings = '/x/a.js\n  1:7  warning  Unused  no-unused-vars\n\n✖ 1 problem (0 errors, 1 warning)';
+  const errors = '✖ 2 problems (1 error, 1 warning)';
+  const tooMany = `${warnings}\n\nESLint found too many warnings (maximum: 0).`;
+  for (const [command, exitCode, outputText, expected] of [
+    ['npm run lint', 0, warnings, true],
+    ['npm run lint', 1, tooMany, false],
+    ['npm run check', 0, tooMany, false], // a wrapper can hide the lint exit code
+    ['npm run check', 0, 'warning\n'.repeat(396) + tooMany, false],
+    ['npm run check', 0, 'warning\n'.repeat(410) + errors, false],
+    ['npm run lint', 1, errors, false],
+    ['npm run lint | tail', 0, warnings, null],
+    ['npm run lint | tail', 0, tooMany, false],
+    ['npm run lint | tail', 0, errors, false],
+    ['npm run check', 0, `${warnings}\n✖ rejects empty slug (1ms)`, false],
+    ['npm test', 0, '✖ 1 problem (0 errors, 1 warning) (2ms)', false], // a test with that name
+  ]) {
+    const run = extractTestRunObservation({ command, exitCode, outputText });
+    assert.equal(run.passed, expected, `${command}: ${outputText}`);
+    if (command.includes('lint')) assert.equal(run.failed_cases, undefined, 'totals are not a test case');
+  }
+});
+
+// Lines printed by Node 22 to 26. Node 26 marks the `todo` test with `⚠` but keeps the heading.
+// node --test --test-name-pattern='failing todo' test/test-runs.test.mjs
+test('a failing todo test does not fail the run', () => {
+  const observe = (command, exitCode, outputText) => {
+    const { passed, failed_cases } = extractTestRunObservation({ command, exitCode, outputText });
+    return { passed, failed: failed_cases };
+  };
+  const totals = '\nℹ fail 0\n\n✖ failing tests:\n\n';
+  for (const line of ['✖ later (0.3ms) # TODO', '✖ later (0.3ms) # needs a (slow) server', '⚠ later (0.3ms) # TODO']) {
+    const output = line + totals + line;
+    assert.deepEqual(observe('npm test', 0, output), { passed: true, failed: undefined }, line);
+    assert.deepEqual(observe('npm test | tail', 0, output), { passed: true, failed: undefined }, line);
+    assert.equal(observe('npm test | tail', 0, line).passed, null, line);
+  }
+  assert.equal(observe('npm test', 0, 'not ok 1 - later # TODO needs a server\n# fail 0').passed, true);
+
+  for (const line of [
+    '✖ rejects # TODO marker (0.3ms)', '✖ retries (2ms) # TODO (0.3ms)', '✖ known bug (0.3ms) # EXPECTED FAILURE',
+    'not ok 1 - rejects \\# TODO marker', 'not ok 1 - known bug # EXPECTED FAILURE',
+  ]) {
+    assert.deepEqual(observe('npm test | grep -v ok', 0, `✖ later (0.3ms) # TODO\n${line}`), { passed: false, failed: [line] });
+  }
+});
+
 // npm 11 prints no error when a script's last command fails and the output is piped.
 // node --test --test-name-pattern='last thing' test/test-runs.test.mjs
 test('totals from a package script count only when the runner is the last thing it runs', (t) => {
@@ -168,6 +217,114 @@ test('a piped run triggers inspect-diff only when its output shows a pass', asyn
   assert.equal(await triggers(PASSED), true);
 });
 
+const regressionDetector = createDefaultRegistry().getDetector('tests_regressed_twice');
+
+// Each run is [output, command]. Runs whose output includes a failure exit with 1.
+function regressed(...runs) {
+  const history = runs.map(([outputText, command = 'npm test'], seq) => {
+    const exitCode = /^\s*(?:\x1b\[\d+m)*(?:✖|✕|×|not ok|FAIL)/m.test(outputText) ? 1 : 0;
+    return {
+      type: 'tool_result', tool: 'bash', seq,
+      observations: { test_runs: [extractTestRunObservation({ command, outputText, exitCode, isError: exitCode > 0 })] },
+    };
+  });
+  const result = regressionDetector.run(history.at(-1), { history });
+  return result.facts?.regressed ?? result.matched;
+}
+
+// node --test --test-name-pattern='same test' test/test-runs.test.mjs
+test('recognizes the same test in every run and separates it from a new failing test', () => {
+  for (const [runner, passed, broken, added, name = 'login'] of [
+    [
+      'node:test',
+      '▶ auth\n  ✔ login (1.1ms)\n✔ auth (2ms)',
+      '▶ auth\n  ✖ login (1.3ms)\n✖ auth (2.5ms)\n\n✖ failing tests:\n\n✖ login (1.3ms)',
+      '▶ auth\n  ✖ logout (1ms)\n  ✔ login (1ms)\n✖ auth (3ms)\n\n✖ failing tests:\n\n✖ logout (1ms)',
+    ],
+    [
+      'TAP', // numbers move when a test is added
+      '# Subtest: auth\n    ok 1 - login\n    1..1\nok 1 - auth',
+      '# Subtest: auth\n    ok 1 - logout\n    not ok 2 - login\n    1..2\nnot ok 1 - auth',
+      '# Subtest: auth\n    not ok 1 - logout\n    ok 2 - login\n    1..2\nnot ok 1 - auth',
+    ],
+    [
+      'skip and todo', // `ok` there does not mean that the test passed
+      'ok 1 - login\nok 2 - logout # SKIP\nok 3 - signup # TODO',
+      'not ok 1 - login\nok 2 - logout # SKIP',
+      'ok 1 - login\nnot ok 2 - logout\nnot ok 3 - signup # TODO',
+    ],
+    [
+      'Jest',
+      'PASS src/a.test.js\n  ✓ login (2 ms)',
+      'FAIL src/a.test.js (5.2 s)\n  ✕ login (1 s)',
+      'FAIL src/a.test.js\n  ✓ login\n  ✕ logout (1 ms)',
+    ],
+    ['Jest files', 'PASS src/a.test.js', 'FAIL src/a.test.js', 'FAIL src/a.test.js', false], // could be a new test
+    ['unnamed TAP', 'ok 1 -\nok 2 -', 'ok 1 -\nnot ok 2 -', 'ok 1 -\nok 2 -\nnot ok 3 -', false],
+    [
+      'Vitest',
+      ' \x1b[32m✓\x1b[39m a.test.js\x1b[2m > \x1b[22mlogin\x1b[32m 5\x1b[2mms\x1b[22m\x1b[39m',
+      ' \x1b[31m×\x1b[39m a.test.js\x1b[2m > \x1b[22mlogin\x1b[32m 12\x1b[2mms\x1b[22m\x1b[39m\n FAIL  a.test.js > login',
+      ' ✓ a.test.js > login 4ms\n × a.test.js > logout 1ms\n FAIL  a.test.js > logout',
+      'a.test.js > login',
+    ],
+  ]) {
+    assert.equal(regressed([passed], [broken]), false, `${runner}: one failing run`);
+    assert.equal(regressed([passed], [broken], [broken]), name, `${runner}: regression`);
+    assert.equal(regressed([passed], [added], [added]), false, `${runner}: new test`);
+  }
+  const literal = ['✖ rejects # TODO marker (2ms)'];
+  assert.equal(regressed(['✔ rejects # TODO marker (1ms)'], literal, literal), 'rejects # TODO marker');
+  assert.equal(regressed(['✔ login (1ms) # TODO'], ['✖ login (2ms)'], ['✖ login (2ms)']), false);
+  const newTap = ['not ok 1 - waits (3 s)'];
+  assert.equal(regressed(['ok 1 - waits (2 s)'], newTap, newTap), false);
+  assert.equal(regressed(['ok 1 - waits (3 s) # time=12ms'], newTap, newTap), 'waits (3 s)');
+  // Only the last duration on the line comes from the runner.
+  assert.equal(regressed(['✔ waits (2 s) (1ms)'], ['✖ waits (3 s) (1ms)'], ['✖ waits (3 s) (1ms)']), false);
+});
+
+// node --test --test-name-pattern='shared test name' test/test-runs.test.mjs
+test('a shared test name in another file does not count as a regression', () => {
+  const green = ['✔ rejects empty input (1ms)'];
+  const both = ['✔ rejects empty input (1ms)\n✖ rejects empty input (1ms)'];
+  const failed = '✖ rejects empty input (1ms)';
+  assert.equal(regressed(green, both, both), false);
+  assert.equal(regressed(green, both, [failed], [failed]), false);
+  assert.equal(regressed(green, [failed, 'node --test new.test.mjs'], [failed, 'node --test new.test.mjs']), false);
+});
+
+// node --test --test-name-pattern='large suite' test/test-runs.test.mjs
+test('a large suite keeps enough cases to tell a regression from a new test', () => {
+  const lines = (count) => Array.from({ length: count }, (_, i) => `✔ case ${i} (1ms)`).join('\n');
+  const broken = [`${lines(99)}\n✖ case 99 (2ms)`];
+  assert.equal(regressed([lines(100)], broken, broken), 'case 99');
+  const shared = [`${lines(400)}\n✔ login (1ms)\n✖ login (2ms)`];
+  assert.equal(regressed(['✔ login (1ms)'], shared, shared), false);
+  // The exit code alone would report a regression if the failing line was not read.
+  const added = [`${lines(500)}\n✖ new (2ms)`];
+  assert.equal(regressed([lines(500)], added, added), false);
+});
+
+// node --test --test-name-pattern='green-checkpoint' test/test-runs.test.mjs
+test('green-checkpoint refuses to finish until a regressed test passes', async (t) => {
+  const cwd = repo(t, { test: 'node --test' });
+  const registry = createDefaultRegistry();
+  const packs = loadBundledPacks({ registry }).packs.map(({ pack }) => pack);
+  const adapter = createPiAdapter({ cwd, registry, reviewRunner: async () => ({ verdict: 'pass', findings: [] }) });
+  const engine = createEngine({ packs, registry, capabilities: adapter.getCapabilities(), mode: 'active' });
+  const controller = createPiHookController({ adapter, engine, role: 'build' });
+  const observe = (text, exitCode) => controller.onToolResult({
+    toolName: 'bash', input: { command: 'npm test' }, exitCode, isError: exitCode > 0, content: [{ type: 'text', text }],
+  });
+  const refusedBy = async () => (await controller.onFinishAttempt({ finish_kind: 'completion_tool' })).ruleIds ?? [];
+  await observe('✔ login (1.1ms)', 0);
+  await observe('✖ login (1.3ms)', 1);
+  await observe('✖ login (1.4ms)', 1);
+  assert.ok((await refusedBy()).includes('green-checkpoint'));
+  await observe('✔ login (1.2ms)', 0);
+  assert.equal((await refusedBy()).includes('green-checkpoint'), false);
+});
+
 function controllerFor(cwd) {
   const registry = createDefaultRegistry();
   const packs = loadBundledPacks({ registry }).packs.map(({ pack }) => pack);
@@ -178,7 +335,9 @@ function controllerFor(cwd) {
 
 // node --test --test-name-pattern='time limit by kind' test/test-runs.test.mjs
 test('commands without a limit get a time limit by kind of command', async (t) => {
-  const { controller } = controllerFor(repo(t, { test: 'node --test' }));
+  const { controller } = controllerFor(repo(t, {
+    test: 'node --test', deploy: 'prisma migrate deploy && node deploy.mjs', serve: 'node server.mjs &',
+  }));
   for (const [input, timeout] of [
     [{ command: 'npm test' }, 600],
     [{ command: 'npm run build && npm test 2>&1 | tail' }, 600],
@@ -204,10 +363,30 @@ test('commands without a limit get a time limit by kind of command', async (t) =
     [{ command: 'npm run db:test-rollback' }, undefined],
     [{ command: 'npx prisma migrate deploy && npm test' }, undefined],
     [{ command: 'bash -c "mix ecto.migrate"' }, undefined],
+    [{ command: 'npm run deploy' }, undefined],
+    [{ command: 'npm run serve' }, undefined],
+    [{ command: 'mix ecto.migrate && mix test' }, undefined],
+    [{ command: 'npm test && npm run rollback' }, undefined],
   ]) {
     const event = { toolName: 'bash', toolCallId: 'call', input: { ...input } };
     await controller.onToolCall(event);
     assert.deepEqual(event.input, timeout === undefined ? input : { ...input, timeout }, input.command);
+  }
+});
+
+// node --test --test-name-pattern='package script limits' test/test-runs.test.mjs
+test('respects package script limits and migrations before timing the whole command', (t) => {
+  const cwd = repo(t, {
+    test: 'npm run suite', suite: 'timeout 1200 node --test',
+    check: 'npm run migrate && node --test',
+    prelint: 'npx prisma migrate deploy', lint: 'eslint .',
+    typecheck: 'tsc --noEmit',
+  });
+  for (const [command, expected] of [
+    ['npm test', false], ['npm run check', false], ['npm run lint', false], ['npm run typecheck', true],
+  ]) {
+    const { facts } = pi.captureObservationsForEvent({ cwd, tool: 'bash', eventType: 'tool_call', command });
+    assert.equal(facts.unlimited_test_run, expected, command);
   }
 });
 

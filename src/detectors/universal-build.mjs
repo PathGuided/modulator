@@ -30,7 +30,7 @@ import {
   testRunPassed,
   unknownResult,
 } from './helpers.mjs';
-import { testCheckKey } from '../shell-command.mjs';
+import { testCaseName, testCheckKey } from '../shell-command.mjs';
 
 function extractNearbyFact(event) {
   const obs = event?.observations;
@@ -64,6 +64,10 @@ function extractCurrentExcerptFact(event) {
     }
   }
   return null;
+}
+
+function caseNames(lines) {
+  return new Set((lines ?? []).map(testCaseName).filter(Boolean));
 }
 
 function checkOutputSize(event, minBytes, minLines) {
@@ -487,41 +491,37 @@ export const UNIVERSAL_BUILD_DETECTORS = Object.freeze([
       const minRegressions = extractParams(paramsOrOrigin).min_regressions ?? 2;
       const allRuns = collectTestRuns(event, state);
 
-      const seenPassedCases = new Set(Array.isArray(state?.passedTestCases) ? state.passedTestCases : []);
-      const seenPassedCommands = new Set(Array.isArray(state?.passedTestCommands) ? state.passedTestCommands.map(testCheckKey) : []);
-      const caseFailCounts = new Map();
-      const cmdFailCounts = new Map();
-
+      // Per check: failures of each case since it last passed, with null for the whole check.
+      // A name has an entry only after it passed in that check. Names are not compared across
+      // checks because another test file can contain a new test with the same name.
+      const failsByCheck = new Map();
       for (const { run } of allRuns) {
         const check = testCheckKey(run.command);
-        for (const c of run.passed_cases ?? []) {
-          seenPassedCases.add(c);
-          caseFailCounts.set(c, 0);
+        if (!failsByCheck.has(check)) failsByCheck.set(check, new Map());
+        const fails = failsByCheck.get(check);
+        const passedNames = caseNames(run.passed_cases);
+        const failedNames = caseNames(run.failed_cases);
+        if (testRunPassed(run)) passedNames.add(null);
+        // A run that lists failed cases can contain only new tests that never passed.
+        else if (run.passed === false && !run.failed_cases?.length) failedNames.add(null);
+
+        for (const name of failedNames) {
+          // Two tests share this name, so an earlier pass can belong to the other one.
+          if (passedNames.has(name)) fails.delete(name);
+          else if (fails.has(name)) fails.set(name, fails.get(name) + 1);
         }
-        for (const c of run.failed_cases ?? []) {
-          if (seenPassedCases.has(c)) {
-            caseFailCounts.set(c, (caseFailCounts.get(c) ?? 0) + 1);
-          }
-        }
-        if (testRunPassed(run)) {
-          seenPassedCommands.add(check);
-          cmdFailCounts.set(check, 0);
-        } else if (run.passed === false && seenPassedCommands.has(check) && (run.failed_cases ?? []).length === 0) {
-          cmdFailCounts.set(check, (cmdFailCounts.get(check) ?? 0) + 1);
+        for (const name of passedNames) {
+          if (!failedNames.has(name)) fails.set(name, 0);
         }
       }
 
       const regressed = new Set();
       for (const run of currentRuns) {
-        for (const c of run.failed_cases ?? []) {
-          if ((caseFailCounts.get(c) ?? 0) >= minRegressions) {
-            regressed.add(c);
-          }
-        }
-        if (run.passed === false && (run.failed_cases ?? []).length === 0) {
-          if ((cmdFailCounts.get(testCheckKey(run.command)) ?? 0) >= minRegressions) {
-            regressed.add(run.command);
-          }
+        if (run.passed === null) continue;
+        const fails = failsByCheck.get(testCheckKey(run.command));
+        const failedNames = run.failed_cases?.length ? caseNames(run.failed_cases) : [null];
+        for (const name of failedNames) {
+          if ((fails.get(name) ?? 0) >= minRegressions) regressed.add(name ?? run.command);
         }
       }
 
@@ -552,14 +552,15 @@ export const UNIVERSAL_BUILD_DETECTORS = Object.freeze([
         JSON.stringify([testCheckKey(run.command), run.target]));
       const status = latestRunStatus(latest);
       if (!status.matched) return status;
+      const relevant = origin?.command
+        ? latest.filter(({ run }) => testCheckKey(run.command) === testCheckKey(origin.command))
+        : latest;
+      if (!relevant.length) return detectorResult(false);
       if (Array.isArray(origin?.regressed_cases) && origin.regressed_cases.length > 0) {
-        const passedCases = new Set(latest.flatMap(({ run }) => run.passed_cases ?? []));
-        if (passedCases.size === 0) return unknownResult();
-        return detectorResult(origin.regressed_cases.every((c) => passedCases.has(c)));
-      }
-      if (origin?.command) {
-        const originCheck = testCheckKey(origin.command);
-        if (!latest.some(({ run }) => testCheckKey(run.command) === originCheck)) return detectorResult(false);
+        const passedCases = caseNames(relevant.flatMap(({ run }) => run.passed_cases ?? []));
+        const required = origin.regressed_cases.map(testCaseName);
+        if (passedCases.size === 0 || required.includes(null)) return unknownResult();
+        return detectorResult(required.every((name) => passedCases.has(name)));
       }
       return detectorResult(true);
     },
@@ -640,7 +641,7 @@ export const UNIVERSAL_BUILD_DETECTORS = Object.freeze([
 
   Object.freeze({
     name: 'diff_not_reviewed',
-    description: 'Matches a build finish attempt whose current diff revision has not yet been reviewed.',
+    description: 'Matches a build finish attempt whose changes, committed or not, have not yet been reviewed.',
     events: ['finish'],
     supportsExpect: false,
     run: (event, state) => {
@@ -650,10 +651,17 @@ export const UNIVERSAL_BUILD_DETECTORS = Object.freeze([
 
       const git = event?.observations?.git;
       if (!git) return unknownResult();
-      if (git.dirty === false && (git.diff_lines === 0 || !git.diff_sha256)) {
-        return detectorResult(false);
+      // Commits without a usable starting point leave work that no review covered.
+      const nothingElse = git.unreviewable_commits === true ? unknownResult() : detectorResult(false);
+      // A restore can leave a diff against HEAD but no change against the build base.
+      if (git.review_base_sha && !git.review_sha256) return nothingElse;
+      // Hosts that do not track the build's commits report only uncommitted changes.
+      const revisionOf = (g) => g?.review_sha256 ?? g?.diff_sha256;
+      const revision = revisionOf(git);
+      if (git.dirty === false && !git.review_sha256 && (git.diff_lines === 0 || !revision)) {
+        return nothingElse;
       }
-      if (typeof git.diff_sha256 !== 'string' || !git.diff_sha256) {
+      if (typeof revision !== 'string' || !revision) {
         return unknownResult();
       }
 
@@ -663,8 +671,8 @@ export const UNIVERSAL_BUILD_DETECTORS = Object.freeze([
       ) {
         return detectorResult(false);
       }
-      if (state?.reviewedDiffSha256 === git.diff_sha256) {
-        return detectorResult(false);
+      if (state?.reviewedDiffSha256 === revision) {
+        return nothingElse;
       }
       const history = getHistoryEvents(state);
       const alreadyReviewed = history.some(
@@ -672,10 +680,10 @@ export const UNIVERSAL_BUILD_DETECTORS = Object.freeze([
           ev &&
           ev.type === 'finish' && ev.seq < event.seq &&
           !isCancelledOrTimedOut(ev) &&
-          ev.observations?.git?.diff_sha256 === git.diff_sha256 &&
+          revisionOf(ev.observations?.git) === revision &&
           (ev.review_result?.verdict === 'pass' || ev.review_result?.verdict === 'needs-fix'),
       );
-      return detectorResult(!alreadyReviewed);
+      return alreadyReviewed ? nothingElse : detectorResult(true);
     },
   }),
 

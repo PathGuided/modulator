@@ -7,6 +7,7 @@ import { isPathOutsideCheckout } from '../adapters/pi/index.mjs';
 import { listFindings } from '../adapters/pi/isolated-review.mjs';
 import { parseReviewVerdict } from '../adapters/pi/spawn-review.mjs';
 import { BASH_TOOL, killGroups, runBash } from './bash.mjs';
+import { hangupStopsRun } from '../hangup.mjs';
 import { startModulator } from './modulator.mjs';
 
 const MAX_REFUSED_FINISHES = 8;
@@ -54,7 +55,7 @@ export function transcriptProblem(messages, pendingCallIds = []) {
 }
 
 function git(cwd, ...args) {
-  return execFileSync('git', args, { cwd, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 }).trim();
+  return execFileSync('git', args, { cwd, detached: !hangupStopsRun, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 }).trim();
 }
 
 // The builder has no completion tool here, so it rejects findings in its reply.
