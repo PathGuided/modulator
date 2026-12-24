@@ -1339,7 +1339,8 @@ function classifyDirectCommandTokens(tokens, segCwd, repoRoot, rawText, depth = 
       // pnpm flags can select other packages. Keep the exit status of a known
       // suite even when the local manifest cannot identify the compiler.
       if (headBase === 'pnpm' && flag !== '-C') {
-        const width = pnpmLocalOptionWidth(flag, rest[subIdx + 1], syntax?.expands);
+        const literalWords = !syntax ? 0 : syntax.expands ? firstExpansion - subIdx : Infinity;
+        const width = pnpmLocalOptionWidth(flag, rest[subIdx + 1], literalWords);
         if (!width) {
           trustLocalScript = false;
           if (timing) timing.exempt = true;

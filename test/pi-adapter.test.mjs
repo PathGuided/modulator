@@ -2695,6 +2695,7 @@ test('Compiler evidence requires a stable snapshot, process status and project c
   assert.ok(updates.includes('typecheck_failed'));
   for (const failed of [
     'npx tsc --noEmit src/*.ts', 'npx tsc --noEmit -p "$PWD"',
+    'pnpm --store-dir="$HOME/.pnpm-store" exec tsc --noEmit "$PWD/src/validate.ts"',
     'npx tsc --noEmit "$PWD/src/validate.ts"', 'npx tsc -b "$PWD"',
     'npx tsc --noEmit --incremental --tsBuildInfoFile "$TMPDIR/project.tsbuildinfo"',
   ]) {

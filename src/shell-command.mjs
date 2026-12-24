@@ -495,13 +495,14 @@ export function parseNpmArgs(args, { includeSubcommand = false } = {}) {
 }
 
 const PNPM_LOCATION = /^--(?:store-dir|registry|cache)=/;
+const PNPM_LOCATION_NAME = /^--(?:store-dir|registry|cache)$/;
 
 // pnpm options that leave the package selection unchanged.
-export function pnpmLocalOptionWidth(flag, next, expands = true) {
-  if (PNPM_LOCATION.test(flag) && !expands) return flag.indexOf('=') < flag.length - 1 ? 1 : 0;
+export function pnpmLocalOptionWidth(flag, next, wordsBeforeExpansion = 0) {
+  if (PNPM_LOCATION.test(flag) && wordsBeforeExpansion > 0) return flag.indexOf('=') < flag.length - 1 ? 1 : 0;
   if (flag.includes('$')) return 0;
-  if (['--store-dir', '--registry', '--cache'].includes(flag)) {
-    return next && !next.startsWith('-') && !next.includes('$') ? 2 : 0;
+  if (PNPM_LOCATION_NAME.test(flag)) {
+    return next && !next.startsWith('-') && (wordsBeforeExpansion > 1 || !next.includes('$')) ? 2 : 0;
   }
   if (flag === '-s' || /^--(?:silent|verbose|offline|ignore-scripts|color|no-color)(?:=true|=false)?$/.test(flag) ||
       /^--(?:reporter|color|loglevel|log-level|store-dir|registry|cache)=\S+$/.test(flag)) return 1;
@@ -627,10 +628,11 @@ function tokenizeShellSegment(seg, syntax) {
         unwrapCommand([...tokens, cur]).invocation.length === 0;
       // A quoted scalar inside an attached pnpm location stays in the
       // same argument. Unquoted variables and "$@" may supply more flags.
-      const pnpmLocation = quote && PNPM_LOCATION.test(cur) &&
+      const pnpmLocation = quote && (PNPM_LOCATION.test(cur) || PNPM_LOCATION_NAME.test(tokens.at(-1))) &&
         /^\$(?:[a-z_]\w*|\{[a-z_]\w*\})/i.test(seg.slice(i)) &&
         /(?:^|\/)pnpm(?:\.cmd|\.exe|\.ps1)?$/i.test(unwrapCommand(tokens).invocation[0] ?? '');
-      if (/^--?p(?:roject)?$/i.test(tokens.at(-1)) || cur.startsWith('--project=')) {
+      if (/^--?p(?:roject)?$/i.test(tokens.at(-1)) || cur.startsWith('--project=') ||
+          (pnpmLocation && !PNPM_LOCATION.test(cur))) {
         syntax.dynamicPath = true;
       } else if (!inAssignment() && !envValue && !pnpmLocation) syntax.expands = true;
     } else if (syntax && !quote && ('*?['.includes(ch) || (ch === '{' && seg[i - 1] !== '$') ||
