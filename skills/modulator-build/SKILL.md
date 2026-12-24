@@ -41,6 +41,8 @@ Before making your **first production file edit** on a complex spec (4,000+ char
 
 Every `REQ-*` clause must map to a checkout-relative `planned_test_file` (or `verification_command`) and at least one concrete edge/error/fault case that fails if the behavior is missing or subtly wrong.
 
+An invalid matrix returns an error that says what to fix. Correct the payload and submit it again before you edit. Do not rely on Modulator to stop you if you skip this step: the default engine checks the matrix you submit, not whether you submitted one.
+
 ## Phase 3: Minimal, Native Implementation
 
 - **Use native `edit` and `write` tools exclusively** for file changes. Never patch or write source/test files through `bash` (`cat <<EOF`, `sed -i`, `perl -pi`, or inline `node`/`python` file writers).
@@ -87,9 +89,11 @@ Before finishing:
 }
 ```
 
+   Include every requirement ID from the matrix. The certification is rejected if an entry is missing, not verified, or has no passing command. Fix the requirement and re-run its command; never mark an unverified requirement as verified. If a gap remains, skip the certification and report the gap in `notes`.
+
 3. Call `modulator_complete_build` with:
    - `summary`: concise summary mapping changed files to verified requirements,
    - `tests_run`: array of exact verification commands you executed and observed passing,
    - `notes`: optional residual caveats or follow-ups (omit if none).
-4. If `modulator_complete_build` returns a refusal, read the refusal carefully, fix the exact gap (missing matrix, missing certification, missing test coverage, hygiene issue, or regression), re-run verification, and call `modulator_complete_build` again.
+4. If `modulator_complete_build` returns a refusal, read the refusal carefully, fix the exact gap (for example a hygiene issue, a regression, a review finding, or, with an archived v1 profile, a missing matrix or certification), re-run verification, and call `modulator_complete_build` again.
 5. Always finish by calling `modulator_complete_build`—do not stop with a prose-only reply.
