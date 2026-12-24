@@ -1,10 +1,12 @@
 import assert from 'node:assert/strict';
 import { execFileSync, spawn } from 'node:child_process';
+import { once } from 'node:events';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { describe, it } from 'node:test';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { Worker } from 'node:worker_threads';
 import {
   CONTRACT_ERROR_CODES,
   SCHEMA_VERSIONS,
@@ -888,8 +890,40 @@ describe('OpenCode v2 Adapter — Hook Delivery, Prefix Stability, Refusal, Sile
     })));
     await useRuntime();
 
-    await assert.rejects(createOpenCodePluginRuntime({ directory }, { stateDir, role: 'build' }, {}),
+    await assert.rejects(createOpenCodePluginRuntime({ directory }, { stateDir, role: 'build', stacks: ['typescript-node'] }, {}),
       /activation failed closed/);
+  });
+
+  // node --test --test-name-pattern='terminal UI' test/opencode-adapter.test.mjs
+  it('shows the rules it leaves out as one notification in the terminal UI, which runs plugins in a worker', async (t) => {
+    const root = makeTempDir('oc-tui-');
+    t.after(() => rmSync(root, { recursive: true, force: true }));
+    initGitRepo(join(root, 'repo'), { 'a.txt': 'ok\n' });
+    const worker = new Worker(`
+      const { parentPort, workerData } = require('node:worker_threads');
+      (async () => {
+        const toasts = [];
+        const { default: plugin } = await import(workerData.url);
+        const client = { tui: { showToast: async ({ body }) => { toasts.push(body.message); } } };
+        const hooks = await plugin({ directory: workerData.root, client }, { stateDir: workerData.stateDir });
+        const atStart = toasts.length;
+        for (const id of ['m1', 'm2']) await hooks['chat.message']({ sessionID: 's1' }, { message: { id }, parts: [] });
+        parentPort.postMessage({ atStart, toasts });
+      })();
+    `, {
+      eval: true,
+      stderr: true,
+      env: Object.fromEntries(Object.entries(process.env).filter(([name]) => !/MODULATOR_/i.test(name))),
+      workerData: { url: PLUGIN_URL, root: join(root, 'repo'), stateDir: join(root, 'state') },
+    });
+    let stderr = '';
+    worker.stderr.on('data', (text) => { stderr += text; });
+    const [{ atStart, toasts }] = await once(worker, 'message');
+    await worker.terminate();
+    assert.equal(atStart, 0, 'the UI drops a toast sent before its screen is up');
+    assert.equal(toasts.length, 1);
+    assert.match(toasts[0], /OpenCode cannot run these rules.*green-checkpoint/);
+    assert.equal(stderr, '');
   });
 
   it('uses the checkout policy from nested sessions and correlates calls and usage by session', async (t) => {
@@ -1185,7 +1219,7 @@ describe(
   'OpenCode v2 Plugin — Opt-in Live $0 Local-Mock End-to-End Verification (OPENCODE_LIVE_ADAPTER=1)',
   { skip: process.env.OPENCODE_LIVE_ADAPTER !== '1' },
   () => {
-    it('fails closed in real opencode run with exit 1, stderr diagnostic, and 0 model requests when unsupported rules are not disabled', async (t) => {
+    it('fails closed in real opencode run with exit 1, stderr diagnostic, and 0 model requests when a named stack needs an unsupported rule', async (t) => {
       const dir = makeTempDir('oc-live-fail-closed-');
       t.after(() => rmSync(dir, { recursive: true, force: true }));
 
@@ -1202,6 +1236,7 @@ describe(
         const env = makeLiveEnv(dir, cfgPath, {
           OPENCODE_MODULATOR_ROLE: 'build',
           OPENCODE_MODULATOR_MODE: 'active',
+          OPENCODE_MODULATOR_STACK: 'typescript-node',
           OPENCODE_MODULATOR_STATE_DIR: stateDir,
         });
 
@@ -1210,7 +1245,7 @@ describe(
         assert.equal(proc.watchdogExpired, false);
         assert.match(
           proc.stderr,
-          /OpenCode modulator activation failed closed[\s\S]*OPENCODE_MODULATOR_DISABLE_RULES=/,
+          /OpenCode modulator activation failed closed[\s\S]*OPENCODE_MODULATOR_DISABLE_RULES=ts-typecheck-before-finish\n/,
         );
         assert.equal(mock.mainRequests.length, 0, 'Must send 0 main model requests when activation fails closed');
         assert.equal(mock.requests.length, 0, 'Must send 0 total HTTP requests when activation fails closed');
@@ -1229,10 +1264,6 @@ describe(
         'sample.txt': 'line one\nline two\n',
         'app.js': 'export const v = 1;\n',
       });
-
-      const registry = createDefaultRegistry();
-      const bundled = loadBundledPacks({ registry });
-      const compat = computeOpenCodeCompatibleDisables(bundled.packs);
 
       // Add an approved team pack that refuses a forbidden bash command to prove parent + task child refusal.
       const teamPack = signPack({
@@ -1336,13 +1367,14 @@ describe(
         const env = makeLiveEnv(dir, cfgPath, {
           OPENCODE_MODULATOR_ROLE: 'build',
           OPENCODE_MODULATOR_MODE: 'active',
-          OPENCODE_MODULATOR_DISABLE_RULES: compat.disabled_rules.join(','),
           OPENCODE_MODULATOR_STATE_DIR: stateDir,
         });
 
         const proc = await runLiveOpenCode({ proj, env, prompt: 'Run live adapter verification' });
         assert.equal(proc.code, 0, `opencode failed: ${proc.stderr}`);
         assert.equal(proc.watchdogExpired, false);
+        assert.equal(proc.stderr.match(/OpenCode cannot run these rules/g)?.length, 1, proc.stderr);
+        for (const line of proc.stdout.trim().split('\n')) JSON.parse(line);
 
         // 1. Start prefix (`environment-facts`) present and stable across every parent turn;
         //    earlier messages stay byte-for-byte immutable (including error message from turn 2 on turns 3-6!).

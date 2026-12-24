@@ -155,7 +155,7 @@ test('package.json exports all four dsh and opencode adapter subpaths cleanly', 
   assert.equal(opencodePlugin.PiModulatorPlugin, opencodePluginModule.PiModulatorPlugin);
 });
 
-test('pi-modulator explain --adapter pi|dsh|opencode reports capabilities and UNSUPPORTED_CAPABILITY rejections', (t) => {
+test('pi-modulator explain --adapter pi|dsh|opencode reports capabilities and the bundled rules each host cannot run', (t) => {
   const ws = makeTempWorkspace('pi-modulator-explain-adapters-');
   t.after(ws.cleanup);
 
@@ -182,101 +182,88 @@ test('pi-modulator explain --adapter pi|dsh|opencode reports capabilities and UN
   assert.match(piText.stdout, /Adapter: pi \(Pi Coding Agent Adapter\)/);
   assert.match(piText.stdout, /Capabilities: supported=\[.*isolated_review.*\] unsupported=\[none\]/);
 
-  // 2. --adapter dsh rejects fresh-self-review (isolated_review) fail-closed in JSON and plain text
-  const dshJsonRes = runCliProcess(['explain', '--adapter', 'dsh', ...baseArgs, '--json']);
-  assert.equal(dshJsonRes.code, 1);
-  const dshJson = JSON.parse(dshJsonRes.stdout);
-  assert.equal(dshJson.ok, false);
-  assert.equal(dshJson.adapter.id, 'dsh');
-  assert.deepEqual(
-    dshJson.adapter.capabilities,
-    dshIndexModule.buildDshAdapterCapabilities().capabilities,
-  );
-  const dshCapIssues = dshJson.issues.filter((i) => i.code === 'UNSUPPORTED_CAPABILITY');
-  assert.deepEqual(
-    dshCapIssues.map((i) => i.rule_id),
-    ['fresh-self-review'],
-  );
-  assert.match(dshCapIssues[0].message, /isolated_review/);
-  assert.equal(dshJson.explain.summary.active, 0);
-  assert.ok(
-    dshJson.explain.grouped.rejected.some(
-      (r) => r.rule_id === 'fresh-self-review' && /isolated_review/.test(r.reason),
-    ),
-  );
+  // 2. dsh and OpenCode start with the bundled pack and no list. The rules they cannot run are off, with the reason.
+  // A list written when activation still required one gives the same active rules.
+  for (const [adapter, build, name, unsupported] of [
+    ['dsh', dshIndexModule.buildDshAdapterCapabilities, /Adapter: dsh \(DeepSeek Harness/, ['fresh-self-review']],
+    ['opencode', opencodeIndexModule.buildOpenCodeAdapterCapabilities, /Adapter: opencode \(OpenCode Adapter\)/, OPENCODE_INCOMPATIBLE_UNIVERSAL_RULES],
+  ]) {
+    const explain = (disabled_rules) => {
+      writeRepoConfig(ws.repo, { disabled_rules });
+      const res = runCliProcess(['explain', '--adapter', adapter, ...baseArgs, '--json']);
+      assert.equal(res.code, 0, res.stderr);
+      return JSON.parse(res.stdout);
+    };
+    const json = explain([]);
+    assert.equal(json.ok, true);
+    assert.equal(json.adapter.id, adapter);
+    assert.deepEqual(json.adapter.capabilities, build().capabilities);
+    assert.equal(json.issues.length, 0);
+    assert.equal(json.explain.summary.rejected, 0);
+    assert.equal(json.explain.summary.active, ON_BY_DEFAULT - unsupported.length - 3);
+    const byAdapter = (report) => report.grouped.disabled.filter((r) => r.disabled_by === 'adapter');
+    assert.deepEqual(
+      byAdapter(json.explain).filter((r) => /does not support/.test(r.reason)).map((r) => r.rule_id).sort(),
+      unsupported,
+    );
+    assert.match(byAdapter(json.explain).find((r) => r.rule_id === 'fresh-self-review').reason, /isolated_review/);
 
-  const dshTextRes = runCliProcess(['explain', '--adapter', 'dsh', ...baseArgs]);
-  assert.equal(dshTextRes.code, 1);
-  assert.match(dshTextRes.stdout, /Adapter: dsh \(DeepSeek Harness/);
-  assert.match(dshTextRes.stdout, /unsupported=\[.*isolated_review.*\]/);
-  assert.match(dshTextRes.stdout, /UNSUPPORTED_CAPABILITY/);
-  assert.match(dshTextRes.stdout, /fresh-self-review/);
-  assert.equal(dshTextRes.stdout.match(/rule "fresh-self-review": requires/g)?.length, 1);
+    const text = runCliProcess(['explain', '--adapter', adapter, ...baseArgs]).stdout;
+    assert.match(text, name);
+    assert.match(text, /unsupported=\[.*isolated_review.*\]/);
+    assert.match(text, /fresh-self-review .*\(by adapter\): the adapter does not support isolated_review/);
 
-  // 3. Disabling fresh-self-review lets dsh activate all remaining universal rules cleanly,
-  // except the three time-limit rules, which the adapter turns off itself
-  writeRepoConfig(ws.repo, { disabled_rules: ['fresh-self-review'] });
-  const dshCompatibleRes = runCliProcess(['explain', '--adapter', 'dsh', ...baseArgs, '--json']);
-  assert.equal(dshCompatibleRes.code, 0, dshCompatibleRes.stderr);
-  const dshCompatibleJson = JSON.parse(dshCompatibleRes.stdout);
-  assert.equal(dshCompatibleJson.ok, true);
-  assert.equal(dshCompatibleJson.issues.length, 0);
-  assert.equal(dshCompatibleJson.explain.summary.active, ON_BY_DEFAULT - 4);
-  assert.equal(dshCompatibleJson.explain.summary.disabled, 5);
-  assert.equal(dshCompatibleJson.explain.summary.rejected, 0);
-  assert.ok(
-    dshCompatibleJson.explain.grouped.disabled.some((r) => r.rule_id === 'fresh-self-review'),
-  );
-  assert.deepEqual(
-    dshCompatibleJson.explain.grouped.disabled.filter((r) => r.disabled_by === 'adapter').map((r) => r.rule_id).sort(),
-    ['limit-command-time', 'limit-root-search-time', 'limit-test-time'],
-  );
-
-  // 4. --adapter opencode rejects all 8 incompatible universal rules when none are disabled
-  writeRepoConfig(ws.repo, { disabled_rules: [] });
-  const ocJsonRes = runCliProcess(['explain', '--adapter', 'opencode', ...baseArgs, '--json']);
-  assert.equal(ocJsonRes.code, 1);
-  const ocJson = JSON.parse(ocJsonRes.stdout);
-  assert.equal(ocJson.ok, false);
-  assert.equal(ocJson.adapter.id, 'opencode');
-  assert.deepEqual(
-    ocJson.adapter.capabilities,
-    opencodeIndexModule.buildOpenCodeAdapterCapabilities().capabilities,
-  );
-  const ocCapIssues = ocJson.issues.filter((i) => i.code === 'UNSUPPORTED_CAPABILITY');
-  assert.equal(ocCapIssues.length, 8);
-  assert.deepEqual(
-    ocCapIssues.map((i) => i.rule_id).sort(),
-    OPENCODE_INCOMPATIBLE_UNIVERSAL_RULES,
-  );
-  assert.equal(ocJson.explain.summary.active, 0);
-
-  const ocTextRes = runCliProcess(['explain', '--adapter', 'opencode', ...baseArgs]);
-  assert.equal(ocTextRes.code, 1);
-  assert.match(ocTextRes.stdout, /Adapter: opencode \(OpenCode Adapter\)/);
-  assert.match(ocTextRes.stdout, /Capabilities: supported=\[tell, refuse_call\]/);
-  assert.match(ocTextRes.stdout, /Capability Rejections \(UNSUPPORTED_CAPABILITY, 8\):/);
-  for (const ruleId of OPENCODE_INCOMPATIBLE_UNIVERSAL_RULES) {
-    assert.ok(ocTextRes.stdout.includes(ruleId), `expected plain text explain to mention ${ruleId}`);
+    const listed = explain(unsupported).explain;
+    assert.deepEqual(listed.grouped.active, json.explain.grouped.active);
+    assert.deepEqual(byAdapter(listed).map((r) => r.rule_id).sort(), ['limit-command-time', 'limit-root-search-time', 'limit-test-time']);
   }
+});
 
-  // 5. Disabling the 8 incompatible universal rules lets opencode activate the remaining 10 cleanly
-  // (the adapter turns off the three time-limit rules, and `inspect-diff` is off by default)
-  writeRepoConfig(ws.repo, { disabled_rules: OPENCODE_INCOMPATIBLE_UNIVERSAL_RULES });
-  const ocCompatibleRes = runCliProcess(['explain', '--adapter', 'opencode', ...baseArgs, '--json']);
-  assert.equal(ocCompatibleRes.code, 0, ocCompatibleRes.stderr);
-  const ocCompatibleJson = JSON.parse(ocCompatibleRes.stdout);
-  assert.equal(ocCompatibleJson.ok, true);
-  assert.equal(ocCompatibleJson.issues.length, 0);
-  assert.equal(
-    ocCompatibleJson.explain.summary.active,
-    ON_BY_DEFAULT - OPENCODE_INCOMPATIBLE_UNIVERSAL_RULES.length - 3,
-  );
-  assert.equal(
-    ocCompatibleJson.explain.summary.disabled,
-    OPENCODE_INCOMPATIBLE_UNIVERSAL_RULES.length + 4,
-  );
-  assert.equal(ocCompatibleJson.explain.summary.rejected, 0);
+// node --test --test-name-pattern='names the rules it leaves out' test/cli-adapters.test.mjs
+test('each headless plugin names the rules it leaves out in one stderr line, unless the user disabled them', async (t) => {
+  const ws = makeTempWorkspace('modulator-startup-line-');
+  t.after(ws.cleanup);
+  writeFileSync(join(ws.repo, 'tsconfig.json'), '{}');
+  const out = t.mock.method(process.stdout, 'write', () => true);
+  const err = t.mock.method(process.stderr, 'write', () => true);
+  const written = (mock) => mock.mock.calls.map(({ arguments: [text] }) => text).join('');
+  const setEnv = (name, value) => {
+    const before = process.env[name];
+    t.after(() => { if (before === undefined) delete process.env[name]; else process.env[name] = before; });
+    if (value === undefined) delete process.env[name]; else process.env[name] = value;
+  };
+  // The OpenCode entry point reads the real environment.
+  for (const name of Object.keys(process.env).filter((key) => /^(\w+_)?MODULATOR_/i.test(key))) setEnv(name, undefined);
+  setEnv('MODULATOR_STATE_DIR', ws.stateDir);
+
+  const start = {
+    dsh: () => {
+      const result = dshPluginModule.apply({ on: () => () => {}, effect() {} }, { cwd: ws.repo });
+      t.after(() => result.dispose());
+      assert.equal(result.ok, true);
+    },
+    opencode: async () => {
+      const hooks = await opencodePluginModule.default({ directory: ws.repo });
+      assert.equal(typeof hooks['tool.execute.after'], 'function');
+    },
+  };
+  for (const [adapter, line, list] of [
+    ['dsh', /^modulator: dsh cannot run these rules, so they are off: fresh-self-review\. See .*\n$/, ['fresh-self-review']],
+    ['opencode', /^modulator: OpenCode cannot run these rules, so they are off: diff-hygiene, escalate-advisory, fresh-self-review, green-checkpoint, offload-large-output, shell-output-compact, trace-test-flaw, triage-findings, ts-typecheck-before-finish\. See .*\n$/,
+      [...OPENCODE_INCOMPATIBLE_UNIVERSAL_RULES, 'ts-typecheck-before-finish']],
+  ]) {
+    err.mock.resetCalls();
+    await start[adapter]();
+    const notice = written(err);
+    setEnv('MODULATOR_DISABLE_RULES', list.join(','));
+    err.mock.resetCalls();
+    await start[adapter]();
+    const withList = written(err);
+    setEnv('MODULATOR_DISABLE_RULES', undefined);
+    assert.match(notice, line);
+    assert.equal(withList, '', adapter);
+  }
+  assert.equal(written(out), '', 'stdout can carry JSON');
 });
 
 test('headless explain checks root policy before applying model conditions', (t) => {
@@ -285,20 +272,24 @@ test('headless explain checks root policy before applying model conditions', (t)
   execFileSync('git', ['init', '--quiet', ws.repo]);
   const cwd = join(ws.repo, 'src');
   mkdirSync(cwd);
-  for (const [adapter, disabled] of [
-    ['dsh', ['fresh-self-review']],
-    ['opencode', OPENCODE_INCOMPATIBLE_UNIVERSAL_RULES],
-  ]) {
+  // A team pack can ask for a bundled rule by its ID. The bundled default does not excuse that request.
+  const review = UNIVERSAL_PACK.rules.find((rule) => rule.id === 'fresh-self-review');
+  const team = makeSignedTeamPack('team-review', [{ ...review, pack: 'team' }]);
+  mkdirSync(join(ws.repo, '.modulator'), { recursive: true });
+  writeFileSync(join(ws.repo, '.modulator', 'pack.json'), JSON.stringify(team));
+  const approve = runCliProcess(['trust', 'approve', '--repo', ws.repo, '--state-dir', ws.stateDir]);
+  assert.equal(approve.code, 0, approve.stderr);
+  for (const adapter of ['dsh', 'opencode']) {
     const explain = () => runCliProcess([
       'explain', '--adapter', adapter, '--model', 'claude-sonnet-4', '--state-dir', ws.stateDir, '--json',
     ], { cwd });
-    writeRepoConfig(ws.repo, { disabled_rules: disabled.filter(id => id !== 'fresh-self-review') });
+    writeRepoConfig(ws.repo, { disabled_rules: [] });
     const blocked = explain();
     assert.equal(blocked.code, 1, blocked.stderr);
     const failed = JSON.parse(blocked.stdout);
     assert.deepEqual(failed.issues.map(i => i.rule_id), ['fresh-self-review']);
     assert.equal(failed.explain.summary.active, 0);
-    writeRepoConfig(ws.repo, { disabled_rules: disabled });
+    writeRepoConfig(ws.repo, { disabled_rules: ['fresh-self-review'] });
     const compatible = explain();
     assert.equal(compatible.code, 0, compatible.stderr);
     const report = JSON.parse(compatible.stdout).explain;

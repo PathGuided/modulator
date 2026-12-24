@@ -1,6 +1,6 @@
 # OpenCode Adapter and Plugin
 
-The OpenCode adapter in [`src/adapters/opencode/`](../../src/adapters/opencode/index.mjs) runs the Modulator engine inside OpenCode using only Node.js built-in modules and zero external npm dependencies. It supports `tell` and `refuse_call` and fails closed on every rule that requires an unverified capability.
+The OpenCode adapter in [`src/adapters/opencode/`](../../src/adapters/opencode/index.mjs) runs the Modulator engine inside OpenCode using only Node.js built-in modules and zero external npm dependencies. It supports `tell` and `refuse_call`. Bundled rules that require any other capability are off, and activation fails closed if a rule you asked for requires one.
 
 ## Declared capabilities and scope
 
@@ -44,11 +44,11 @@ Invalid values for role or mode fail closed on plugin load.
 
 ## Compatible subset configuration
 
-Activation [fails closed](./README.md#how-activation-fails-closed) if any enabled rule requires an unsupported flag. A refusal, transform, or review rule never silently downgrades to advice.
+The bundled universal pack ([packs/universal/pack.json](../../packs/universal/pack.json)) loads without configuration. The plugin [leaves out and names](./README.md#bundled-rules-the-host-cannot-run) its rules that require `change_output`, `refuse_finish`, or `isolated_review`. A refusal, transform, or review rule never silently downgrades to advice.
 
-The bundled universal pack ([packs/universal/pack.json](../../packs/universal/pack.json)) includes rules that require `change_output`, `refuse_finish`, or `isolated_review`, so loading it without explicit exclusions fails with an `UNSUPPORTED_CAPABILITY` error listing the required `OPENCODE_MODULATOR_DISABLE_RULES` value. Because OpenCode `1.18.31` catches and swallows exceptions thrown during plugin initialization, `PiModulatorPlugin` writes the activation failure to `stderr` and registers fail-closed barrier hooks (`chat.message`, `chat.params`, `chat.headers`, `command.execute.before`, `experimental.chat.system.transform`, `experimental.chat.messages.transform`, and `tool.execute.before`) so `opencode run` exits nonzero with zero model requests instead of continuing unmodulated. Programmatic callers of `createOpenCodePluginRuntime()` receive the thrown error directly.
+Activation [fails closed](./README.md#how-activation-fails-closed) with an `UNSUPPORTED_CAPABILITY` error if a team rule or a stack you name requires an unsupported flag. The error gives an `OPENCODE_MODULATOR_DISABLE_RULES` value that turns those rules off. Because OpenCode `1.18.31` catches and swallows exceptions thrown during plugin initialization, `PiModulatorPlugin` writes the activation failure to `stderr` and registers fail-closed barrier hooks (`chat.message`, `chat.params`, `chat.headers`, `command.execute.before`, `experimental.chat.system.transform`, `experimental.chat.messages.transform`, and `tool.execute.before`) so `opencode run` exits nonzero with zero model requests instead of continuing unmodulated. Programmatic callers of `createOpenCodePluginRuntime()` receive the thrown error directly.
 
-A stack pack that loads automatically does not stop activation: the plugin leaves out its unsupported finish check and loads the other rule. `modulator explain --adapter opencode` lists the check as disabled. If you name the stack yourself, activation still fails until you disable that check.
+A stack pack that loads automatically does not stop activation: the plugin leaves out and names its unsupported finish check and loads the other rule. If you name the stack yourself, activation still fails until you disable that check.
 
 Use `computeOpenCodeCompatibleDisables(packs)` to inspect any combination of universal, stack, and team packs:
 
@@ -65,7 +65,7 @@ console.log(JSON.stringify(computeOpenCodeCompatibleDisables(bundled.packs), nul
 
 ### Bundled pack compatibility
 
-| Pack | Rules requiring disablement or replacement | Missing capability | Compatible rules that remain active |
+| Pack | Rules OpenCode cannot run | Missing capability | Compatible rules that remain active |
 | --- | --- | --- | --- |
 | `pathguided-universal` | `offload-large-output`, `shell-output-compact` | `change_output` | `environment-facts`, `review-brief`, `block-root-traversal`, `edit-mismatch`, `missing-path`, `recover-truncated-write`, `use-edit-tools`, `batch-calls`, `trace-callers`, `review-live-probe` |
 | `pathguided-universal` | `green-checkpoint`, `diff-hygiene`, `inspect-diff` (only if a team pack [turns it on](../../packs/universal/README.md#turn-on-inspect-diff)), `triage-findings`, `trace-test-flaw`, `escalate-advisory` | `refuse_finish` | (same as above) |
@@ -74,15 +74,15 @@ console.log(JSON.stringify(computeOpenCodeCompatibleDisables(bundled.packs), nul
 | `pathguided-stack-typescript-node` | `ts-typecheck-before-finish` | `refuse_finish` | `ts-node-esm-import-extension` |
 | `pathguided-stack-elixir` | `elixir-compile-and-test-before-finish` | `refuse_finish` | `elixir-mix-exunit-guidance` |
 
-To run the compatible universal subset in `build` mode via environment variables:
+To name a stack pack yourself, disable its finish check:
 
 ```sh
 export MODULATOR_ROLE=build
-export MODULATOR_MODE=active
-export OPENCODE_MODULATOR_DISABLE_RULES=diff-hygiene,escalate-advisory,fresh-self-review,green-checkpoint,offload-large-output,shell-output-compact,trace-test-flaw,triage-findings
+export MODULATOR_STACK=typescript-node
+export OPENCODE_MODULATOR_DISABLE_RULES=ts-typecheck-before-finish
 ```
 
-Alternatively, place the same list in `.modulator/config.json` under `disabled_rules`. Disabling a rule deliberately removes its enforcement; to retain a reminder without finish refusal (for example, after TypeScript edits), replace the rule in an approved `.modulator/pack.json` with a `tool_result` rule that uses only `do.tell`.
+Alternatively, place the rule ID in `.modulator/config.json` under `disabled_rules`. Disabling a rule deliberately removes its enforcement; to retain a reminder without finish refusal (for example, after TypeScript edits), replace the rule in an approved `.modulator/pack.json` with a `tool_result` rule that uses only `do.tell`.
 
 ## Repository `.modulator/` trust and local records
 
@@ -111,4 +111,4 @@ Run the opt-in live `$0` local-mock suite against the installed OpenCode binary 
 OPENCODE_LIVE_ADAPTER=1 node --test test/opencode-adapter.test.mjs
 ```
 
-The live suite loads `src/adapters/opencode/plugin.mjs` directly inside headless `opencode run` against a `127.0.0.1` mock OpenAI SSE server, verifying fail-closed rejection (nonzero exit, `stderr` diagnostic, and zero model requests when unsupported rules remain enabled), start-prefix stability, turn-tail `tell` delivery on both returned and thrown tool results, `refuse_call` side-effect prevention across parent and `task` child sessions, local JSONL persistence, and byte-identical silent-mode requests compared to `opencode run --pure`.
+The live suite loads `src/adapters/opencode/plugin.mjs` directly inside headless `opencode run` against a `127.0.0.1` mock OpenAI SSE server, verifying fail-closed rejection (nonzero exit, `stderr` diagnostic, and zero model requests when a named stack needs an unsupported rule), start-prefix stability, turn-tail `tell` delivery on both returned and thrown tool results, `refuse_call` side-effect prevention across parent and `task` child sessions, local JSONL persistence, and byte-identical silent-mode requests compared to `opencode run --pure`.
