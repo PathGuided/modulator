@@ -137,4 +137,3 @@ export function importSession(file) {
   const { model, turns } = IMPORTERS[source](lines(readFileSync(file, 'utf8')));
   return { source, model: model ?? 'unknown', turns: turns.filter(t => t.length).map(actions => ({ actions })) };
 }
-
