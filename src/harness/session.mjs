@@ -74,7 +74,11 @@ export async function runSession({
   mkdirSync(runDir, { recursive: true, mode: 0o700 });
   const sessionId = `${role}-${basename(runDir)}`;
   const transcriptPath = join(runDir, 'transcript.json');
-  const log = entry => appendFileSync(join(runDir, 'log.jsonl'), JSON.stringify({ at: new Date().toISOString(), ...entry }) + '\n', { mode: 0o600 });
+  // Pi's `--mode json` events, so tools that read Pi transcripts read these too.
+  // Only `modulator`, `harness_start` and `harness_end` are not Pi events.
+  const log = event => appendFileSync(join(runDir, 'events.jsonl'), JSON.stringify(event) + '\n', { mode: 0o600 });
+  const logMessage = message => log({ type: 'message_end', message });
+  const now = () => new Date().toISOString();
   const baseSha = role === 'build' ? git(cwd, 'rev-parse', 'HEAD') : null;
   const usage = { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, cost: { total: 0 } };
   const groups = new Set();
@@ -95,9 +99,10 @@ export async function runSession({
     };
   }
 
+  log({ type: 'session', version: 3, id: sessionId, timestamp: now(), cwd });
   const { controller, startText, openGates } = await startModulator({
     role, mode, cwd, repoPath, stacks, stateDir, scratchDir: join(runDir, 'scratch'), model, sessionId, reviewDepth, reviewRunner, onWarning,
-    onDelivery: (event, actions, outcomes) => log({ type: 'modulator', event: event.type, actions, outcomes }),
+    onDelivery: (event, actions, outcomes) => log({ type: 'modulator', timestamp: now(), event: event.type, actions, outcomes }),
   });
   const system = systemPrompt({ role, cwd, transcriptPath, startText });
   let messages = [{ role: 'user', content: task, timestamp: Date.now() }];
@@ -105,7 +110,9 @@ export async function runSession({
   let refused = 0;
   let context = 0;
   let report = '';
-  log({ type: 'start', role, model, mode, cwd, baseSha, system, task });
+  log({ type: 'harness_start', timestamp: now(), run: { role, model, mode, baseSha, system } });
+  log({ type: 'agent_start' });
+  logMessage(messages[0]);
 
   function save() {
     const text = JSON.stringify(messages, null, 1);
@@ -115,7 +122,7 @@ export async function runSession({
 
   function say(text) {
     messages.push({ role: 'user', content: text, timestamp: Date.now() });
-    log({ type: 'harness', text });
+    logMessage(messages.at(-1));
   }
 
   async function end(outcome, { reason = null, ...rest } = {}) {
@@ -124,7 +131,8 @@ export async function runSession({
     }
     save();
     const result = { outcome, reason, report, turns: turn, usage, ...rest };
-    log({ type: 'end', ...result });
+    log({ type: 'agent_settled', aborted: signal.aborted });
+    log({ type: 'harness_end', timestamp: now(), result });
     return result;
   }
 
@@ -147,16 +155,23 @@ export async function runSession({
       details: { truncation: { truncated: run.truncated } },
     });
     // Added last so rules see only what the command printed.
-    return { content: [...(changed?.content ?? content), ...(isError ? [] : [{ type: 'text', text: 'Exit code 0' }])], isError };
+    return {
+      content: [...(changed?.content ?? content), ...(isError ? [] : [{ type: 'text', text: 'Exit code 0' }])],
+      isError, details: { exitCode: run.exitCode },
+    };
   }
 
   async function runCalls(reply, calls) {
     const written = save();
     const results = [];
+    const logTurn = () => {
+      results.forEach(logMessage);
+      log({ type: 'turn_end', message: reply, toolResults: results });
+    };
     for (const call of calls) {
-      const { content, isError } = await runCall(call, reply.stopReason === 'length');
-      results.push({ role: 'toolResult', toolCallId: call.id, toolName: call.name, content, isError, timestamp: Date.now() });
-      if (signal.aborted) return;
+      const result = await runCall(call, reply.stopReason === 'length');
+      results.push({ role: 'toolResult', toolCallId: call.id, toolName: call.name, ...result, timestamp: Date.now() });
+      if (signal.aborted) return logTurn();
     }
     let note = '';
     try {
@@ -177,7 +192,7 @@ export async function runSession({
       text: `[harness] turn ${turn} | context ${context}${contextWindow ? ` of ${contextWindow}` : ''} tokens | $${spend.usd.toFixed(2)} of $${spend.limit.toFixed(2)} | ${elapsed} of ${minutes} min${note}`,
     });
     messages.push(...results);
-    for (const result of results) log({ type: 'message', message: result });
+    logTurn();
   }
 
   /** Return a final result, or null after telling the model why it is not finished. */
@@ -238,7 +253,8 @@ export async function runSession({
 
       const reply = await complete({ systemPrompt: system, messages, tools: [BASH_TOOL] }, { signal, sessionId });
       turn += 1;
-      log({ type: 'message', message: reply });
+      log({ type: 'turn_start' });
+      logMessage(reply);
       for (const key of ['input', 'output', 'cacheRead', 'cacheWrite']) usage[key] += reply.usage?.[key] ?? 0;
       const cost = reply.usage?.cost?.total ?? 0;
       usage.cost.total += cost;
@@ -255,6 +271,7 @@ export async function runSession({
       const calls = reply.content.filter(block => block.type === 'toolCall');
       if (calls.length) await runCalls(reply, calls);
       else {
+        log({ type: 'turn_end', message: reply, toolResults: [] });
         const result = await tryFinish(reply);
         if (result) return result;
       }

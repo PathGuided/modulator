@@ -9,6 +9,7 @@ import test from 'node:test';
 import { main } from '../src/cli/harness.mjs';
 import { runBash } from '../src/harness/bash.mjs';
 import { runSession, transcriptProblem } from '../src/harness/session.mjs';
+import { importPiJsonl } from '../src/replay/index.mjs';
 
 const git = (cwd, ...args) => execFileSync('git', args, { cwd, encoding: 'utf8' }).trim();
 
@@ -84,6 +85,28 @@ test('a finish gate that is still open is blocked, not finished', async t => {
   const result = await build(setup(t), complete);
   assert.equal(result.outcome, 'blocked');
   assert.match(result.reason, /diff-hygiene/);
+});
+
+test('the replay importer reads harness events and does not accept a blocked run', async t => {
+  const load = repo => importPiJsonl(readFileSync(join(repo.outer, 'run', 'events.jsonl'), 'utf8'));
+  const done = setup(t);
+  await build(done, scripted([bash('exit 3'), fix('+'), text('Done.'), text(PASS)]).complete);
+  const { events, warnings, metadata } = load(done);
+  assert.deepEqual(events.map(event => event.type), ['start', 'tool_call', 'tool_result', 'tool_call', 'tool_result', 'finish']);
+  assert.deepEqual(events.filter(event => event.type === 'tool_result').map(event => event.exit_code), [3, 0]);
+  assert.deepEqual(events.map(event => event.turn), [0, 1, 1, 2, 2, 3]);
+  assert.equal(events.at(-1).finish_status, 'accepted');
+  assert.equal(metadata.usage.input_tokens, 300);
+  assert.deepEqual(warnings, []);
+
+  const review = importPiJsonl(readFileSync(join(done.outer, 'run', 'review-1', 'events.jsonl'), 'utf8'));
+  assert.equal(review.events[0].role, 'review');
+
+  const blocked = setup(t);
+  await build(blocked, scripted([fix('*'), text('Done.'), text(REJECT), text('I disagree.')]).complete);
+  const imported = load(blocked);
+  assert.notEqual(imported.events.at(-1).finish_status, 'accepted');
+  assert.match(imported.warnings.join(), /ended as "blocked"/);
 });
 
 test('the TypeScript gate blocks a bash edit that was never type-checked', async t => {

@@ -552,6 +552,8 @@ export function importPiJsonl(jsonlOrEvents, options = {}) {
   let detectedModel = options.model ?? null;
   let firstTimestampMs = null;
   const startFacts = [];
+  // Pi transcripts do not state a role or mode. Headless harness runs do.
+  const harnessRun = rawItems.find((item) => item.type === 'harness_start')?.run;
 
   for (const item of rawItems) {
     const ts = parseTimestampMs(item.timestamp ?? item.message?.timestamp);
@@ -577,9 +579,9 @@ export function importPiJsonl(jsonlOrEvents, options = {}) {
   const model = (detectedModel ?? 'unknown-model').slice(0, 200);
   const sessionId = sanitizeSessionId(options.sessionId ?? 'pi-jsonl-session', 'pi-jsonl-session');
   const taskId = options.taskId ? String(options.taskId).slice(0, 128) : undefined;
-  const startMode = ['active', 'silent', 'off'].includes(options.mode) ? options.mode : 'active';
+  const startMode = [options.mode, harnessRun?.mode].find((value) => ['active', 'silent', 'off'].includes(value)) ?? 'active';
 
-  let role = ['chat', 'build', 'review'].includes(options.role) ? options.role : 'build';
+  let role = [options.role, harnessRun?.role].find((value) => ['chat', 'build', 'review'].includes(value)) ?? 'build';
   let phase = options.phase ?? (role === 'chat' ? 'chat' : `${role}-1`);
   let reviewCount = role === 'review' ? 1 : 0;
   let repairCount = 0;
@@ -592,6 +594,7 @@ export function importPiJsonl(jsonlOrEvents, options = {}) {
   let lastActivityTurn = 0;
   let activityMessages = 0;
   let completionKind = null;
+  let harnessOutcome = null;
   let truncatedCount = 0;
   let lastStopReason = null;
   const pendingCalls = new Map();
@@ -656,6 +659,7 @@ export function importPiJsonl(jsonlOrEvents, options = {}) {
       continue;
     }
 
+    if (item.type === 'harness_end') harnessOutcome = item.result?.outcome ?? null;
     if (item.type !== 'message_end' || !item.message) continue;
     const msg = item.message;
     if (msg.role === 'assistant' || msg.role === 'toolResult') activityMessages += 1;
@@ -863,7 +867,10 @@ export function importPiJsonl(jsonlOrEvents, options = {}) {
   const failedStop = ['aborted', 'error', 'length'].includes(lastStopReason);
   const isCancelled = Boolean(options.cancelled) || failedStop || (options.exitCode != null && options.exitCode !== 0 && !isTimeout);
 
-  let terminalStatus = completionKind && !unclosedCount ? 'accepted' : null;
+  // The headless harness states its outcome. Its last reply alone can be a
+  // finish that was refused, so only a completed run counts as accepted.
+  const harnessIncomplete = harnessOutcome !== null && !['finished', 'pass', 'needs-fix'].includes(harnessOutcome);
+  let terminalStatus = completionKind && !unclosedCount && !harnessIncomplete ? 'accepted' : null;
   let terminalKind = completionKind;
   let terminalReason;
   const incompleteNotes = [];
@@ -880,6 +887,7 @@ export function importPiJsonl(jsonlOrEvents, options = {}) {
       options.cancelled ? 'Session cancelled' : `Session ended with exit code ${options.exitCode}`;
     incompleteNotes.push(terminalReason);
   }
+  if (harnessIncomplete) incompleteNotes.push(`Harness run ended as "${harnessOutcome}"`);
   if (!terminalStatus) incompleteNotes.push('Pi transcript ended without a confirmed finish');
   if (unclosedCount > 0) {
     incompleteNotes.push(`${unclosedCount} unclosed tool call(s) at end of transcript`);

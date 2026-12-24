@@ -120,7 +120,7 @@ export async function main(argv, { openModel = openPiModel } = {}) {
       task = prepareReview(root, target, workspace);
       cwd = workspace;
     }
-    warn(`${role} with ${model.label}, log in ${runDir}`);
+    warn(`${role} with ${model.label}, events in ${runDir}`);
     const spend = { usd: 0, limit };
     const result = {
       ...await runSession({

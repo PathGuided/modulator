@@ -28,7 +28,12 @@ Every build gets a self-review. `--review-model` runs it on a different model, w
 
 ## Results
 
-The result is printed as JSON and saved with `log.jsonl` in `runs/` under the Modulator state folder (`MODULATOR_STATE_DIR`). Old runs are not deleted.
+The result is printed as JSON and saved as `result.json` in `runs/` under the Modulator state folder (`MODULATOR_STATE_DIR`). Old runs are not deleted.
+
+Each run also has an `events.jsonl` file in the format of `pi --mode json`, so `modulator replay` can read it. Each self-review has its own file in a `review-N` folder. Compared with Pi:
+
+- It adds `harness_start`, `modulator` (each delivered rule action) and `harness_end` (the result).
+- It leaves out `message_start`, `message_update`, `tool_execution_*` and `agent_end`.
 
 | Outcome | Exit code | Meaning |
 | --- | --- | --- |
