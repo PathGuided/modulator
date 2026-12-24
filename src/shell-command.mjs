@@ -144,10 +144,17 @@ export function powerShellToPosix(command) {
   const posix = command.replace(/\\/g, '/').trim();
   const segments = parseShellCommand(posix)?.segments;
   // PowerShell ignores case and accepts `cd..`; only a plain `cd` is followed into its directory.
-  const isCd = /^cd(?=[\s./]|$)/i;
-  return segments?.every(({ raw, filters }) =>
-    !RE_POWERSHELL_ONLY.test(raw) && (/^cd\s/.test(raw) || !isCd.test(raw)) &&
-    filters.every(words => words?.length && !RE_POWERSHELL_ONLY.test(words[0]) && !isCd.test(words[0]))) ? posix : null;
+  function supported(head) {
+    if (!head || /^[^/]+:$/.test(head) || /^cd(?=[./]|$)/i.test(head)) return false;
+    // Module-qualified cmdlets such as Microsoft.PowerShell.Management\Set-Location
+    // have the same effects as their short names.
+    const name = head.slice(head.lastIndexOf('/') + 1);
+    return !RE_POWERSHELL_ONLY.test(name) && !/^cd(?=[.]|$)/i.test(name);
+  }
+  return segments?.every(({ raw, tokens, filters }) =>
+    !RE_POWERSHELL_ONLY.test(raw) &&
+    (/^cd\s/.test(raw) || supported(tokens[0])) &&
+    filters.every(words => supported(words?.[0]))) ? posix : null;
 }
 
 // Remove wrappers that keep the exit code of the command they run.
