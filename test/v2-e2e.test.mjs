@@ -1211,6 +1211,70 @@ setTimeout(() => process.exit(1), 4000);
   }
 });
 
+// Stand-in reviewer: records the prompt Pi would read from stdin, then passes the change.
+function installPromptRecorder(ws) {
+  const log = join(ws.outer, 'review-prompt.txt');
+  writeFileSync(join(ws.outer, 'pi'), `#!/usr/bin/env node
+const fs = require('node:fs');
+fs.writeFileSync(${JSON.stringify(log)}, fs.readFileSync(0, 'utf8'));
+const text = JSON.stringify({ verdict: 'pass', findings: [] });
+console.log(JSON.stringify({ type: 'message_end', message: { role: 'assistant', stopReason: 'stop', content: [{ type: 'text', text }] } }));
+`, { mode: 0o755 });
+  return { PATH: ws.outer + delimiter + process.env.PATH, readPrompt: () => readFileSync(log, 'utf8') };
+}
+const addRoute = () => piAi.fauxAssistantMessage([piAi.fauxToolCall('edit', {
+  path: 'src/routes.mjs', edits: [{ oldText: "'/health',", newText: "'/health',\n  '/metrics'," }],
+})], { stopReason: 'toolUse' });
+
+// node --test --test-name-pattern='review receives' test/v2-e2e.test.mjs
+test('v2 review receives a whole spec larger than one argument without storing it in events or records', async t => {
+  const ws = makeTempGitRepo();
+  t.after(ws.cleanup);
+  const { PATH, readPrompt } = installPromptRecorder(ws);
+  // Linux caps one argument at 128 KiB. The spec is outside the repository.
+  const spec = '# Widget\n\n## REQ-1: Add the route\n\n' + 'Specified detail.\n'.repeat(12_000) + 'LAST-SPEC-LINE\n';
+  const specPath = join(ws.outer, 'spec.md');
+  writeFileSync(specPath, spec);
+  const run = await runV2PiSession({
+    workspace: ws,
+    env: { PI_MODULATOR_ROLE: 'build', PI_MODULATOR_SPEC: specPath, PI_MODULATOR_CAPTURE_EVENTS: '1', PATH },
+    prompts: ['Implement the spec, but name the route USER-CORRECTION'],
+    responses: [addRoute, () => piAi.fauxAssistantMessage([piAi.fauxToolCall('modulator_complete_build', {
+      summary: 'BUILDER-SUMMARY', tests_run: ['node --test'], notes: 'BUILDER-NOTES',
+    })], { stopReason: 'toolUse' })],
+  });
+  assert.equal(run.toolResults[1].details.reviewResult?.verdict, 'pass');
+  const prompt = readPrompt();
+  assert.ok(prompt.includes(spec));
+  assert.ok(prompt.includes('USER-CORRECTION'));
+  assert.match(prompt.slice(prompt.indexOf('</user_message>')),
+    /not verified:\n[^]*BUILDER-SUMMARY[^]*node --test[^]*BUILDER-NOTES/);
+  for (const dir of ['events', 'records']) {
+    const files = readdirSync(join(ws.stateDir, dir)).filter(name => name.endsWith('.jsonl'));
+    assert.ok(files.length > 0);
+    const stored = files.map(name => readFileSync(join(ws.stateDir, dir, name), 'utf8')).join('');
+    assert.doesNotMatch(stored, /Specified detail|USER-CORRECTION/);
+  }
+});
+
+test('v2 review receives every user request when no spec is attached and the build ends without its tool', async t => {
+  const ws = makeTempGitRepo();
+  t.after(ws.cleanup);
+  const { PATH, readPrompt } = installPromptRecorder(ws);
+  await runV2PiSession({
+    workspace: ws,
+    env: { PATH },
+    prompts: ['The route must be called /metrics', '/skill:modulator-build Add that route'],
+    responses: [
+      () => piAi.fauxAssistantMessage('Understood.'), addRoute,
+      () => piAi.fauxAssistantMessage('Done.'),
+    ],
+  });
+  const prompt = readPrompt();
+  assert.match(prompt, /The route must be called \/metrics[^]*Add that route/);
+  assert.doesNotMatch(prompt, /Batched Parallel Discovery/, 'the build skill is not the user request');
+});
+
 // node --test --test-name-pattern='v2 artifacts' test/v2-e2e.test.mjs
 test('v2 artifacts use separate private files outside the checkout', async t => {
   const ws = makeTempGitRepo();

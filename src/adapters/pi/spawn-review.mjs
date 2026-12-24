@@ -72,7 +72,7 @@ export function parseReviewVerdict(message) {
 }
 
 export function runPiSubsessionReview(params) {
-  const { signal, workspacePath, model, reviewDepth, reviewBrief, prompt } = params;
+  const { signal, workspacePath, model, reviewDepth, task, reviewBrief, prompt } = params;
   const cancelled = { verdict: 'cancelled', findings: [], error: 'Isolated review cancelled' };
   if (signal?.aborted) return Promise.resolve(cancelled);
   if (!model || model === 'unknown-model') {
@@ -83,12 +83,13 @@ export function runPiSubsessionReview(params) {
     '--no-mcp', '--no-skills', '--no-prompt-templates', '--no-themes', '--no-context-files',
     '--tools', REVIEW_TOOLS.join(','), '--modulator-role', 'review', '--modulator-no-review',
     '--modulator-mode', 'active', '--model', model, '-p',
-    [
-      'Review the changes in this isolated workspace. Use modulator_review_diff for status and diff, then inspect files and callers.',
-      'Submit modulator_complete_review or return only JSON with verdict (pass or needs-fix), findings (array), and summary.',
-      reviewBrief, prompt !== reviewBrief ? prompt : null,
-    ].filter(Boolean).join('\n\n'),
   ];
+  const input = [
+    'Review the changes in this isolated workspace. Use modulator_review_diff for status and diff, then inspect files and callers.',
+    task && 'Judge whether the change does what the user asked, given below, and what it breaks. Do not ask for a change that contradicts it.',
+    'Submit modulator_complete_review or return only JSON with verdict (pass or needs-fix), findings (array), and summary.',
+    task, reviewBrief, prompt !== reviewBrief ? prompt : null,
+  ].filter(Boolean).join('\n\n');
   const env = { ...process.env };
   // A parent's Git directory or index would redirect probes to its checkout.
   for (const key of Object.keys(env)) {
@@ -104,11 +105,15 @@ export function runPiSubsessionReview(params) {
     let child;
     try {
       child = spawnPi('pi', args, {
-        cwd: workspacePath, env, detached: process.platform !== 'win32', stdio: ['ignore', 'pipe', 'pipe'],
+        cwd: workspacePath, env, detached: process.platform !== 'win32', stdio: ['pipe', 'pipe', 'pipe'],
       });
     } catch (error) {
       return resolve({ verdict: 'failed', findings: [], error: 'Failed to launch Pi review: ' + error.message });
     }
+    // Pi reads its prompt from stdin. A spec can exceed the argument size limit,
+    // and the reviewer cannot read files outside its copy.
+    child.stdin.on('error', () => {}); // An early exit is reported on close.
+    child.stdin.end(input);
     const abort = () => stopPi(child);
     signal?.addEventListener('abort', abort, { once: true });
     let stderr = '';
