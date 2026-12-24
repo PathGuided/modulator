@@ -34,11 +34,18 @@ Requires Node.js `>= 22.19.0` and [Pi](https://www.npmjs.com/package/@earendil-w
 pi install git:github.com/PathGuided/modulator
 ```
 
-Start Pi in any repository. Modulator defaults to **`chat`** mode (recovery and output-compaction rules only; zero start-prompt bytes and zero automatic review sessions). Run these commands inside Pi:
+Modulator defaults to the **`chat`** role (recovery, output-compaction, and search-scope rules only; zero start-prompt bytes and zero automatic review sessions). Finish checks, stack rules, and self-review need the **`build`** role. For coding work, start Pi in your repository with:
+
+```sh
+pi --modulator-role build
+```
+
+Set `MODULATOR_ROLE=build` in your shell profile to make this the default. Run these commands inside Pi:
 
 ```text
 /modulator status
 /modulator explain
+/modulator build
 /modulator stack typescript-node
 /modulator silent
 /modulator active
@@ -52,7 +59,7 @@ When you want structured planning, implementation with completion gates, or an i
 /skill:modulator-review .modulator/specs/add-rate-limit-headers/spec.md HEAD~1..HEAD
 ```
 
-> **Note on `build` charges:** Finishing a `build` on an eligible workhorse model runs one isolated same-model review session by default. Pass `--modulator-no-review`, set `MODULATOR_NO_REVIEW=1`, or run `/modulator review-off` to skip automatic review.
+> **Note on `build` charges:** Finishing a `build` on an eligible workhorse model runs one isolated same-model review session by default. [Some `build` rules, including this review, do not apply to frontier models](../README.md#roles-and-model-billing). Pass `--modulator-no-review`, set `MODULATOR_NO_REVIEW=1`, or run `/modulator review-off` to skip automatic review.
 
 ### DeepSeek Harness `dsh` (`4/7` capabilities, headless)
 

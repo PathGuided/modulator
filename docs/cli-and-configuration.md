@@ -101,7 +101,7 @@ modulator trust revoke my-team --repo .
 
 ## Repository `.modulator/config.json`
 
-All adapters read `.modulator/config.json` independently of `.modulator/pack.json` trust approval. Inspect it separately when reviewing a repository: it can enable bundled stack packs, disable rules by ID, choose a default mode (`active`, `silent`, `off`), or tighten byte/retry budgets, though it cannot grant tool permissions or raise spending limits.
+All adapters read `.modulator/config.json` independently of `.modulator/pack.json` trust approval. Inspect it separately when reviewing a repository: it can enable bundled stack packs, disable rules by ID, choose a default mode (`active`, `silent`, `off`), or tighten byte/retry budgets, though it cannot grant tool permissions, raise spending limits, or set the role (use `MODULATOR_ROLE` or `--modulator-role`).
 
 ```json
 {
@@ -121,7 +121,7 @@ Shared `MODULATOR_*` environment variables work across the `modulator` CLI, Pi, 
 
 | Shared variable | Per-harness override | Pi CLI flag | Default | Purpose |
 | --- | --- | --- | --- | --- |
-| `MODULATOR_ROLE` | `PI_MODULATOR_ROLE`, `DSH_MODULATOR_ROLE`, `OPENCODE_MODULATOR_ROLE` | `--modulator-role <chat\|build\|review\|ambient\|off>` | `chat` (`ambient` in v1) | Select the active role at session start. |
+| `MODULATOR_ROLE` | `PI_MODULATOR_ROLE`, `DSH_MODULATOR_ROLE`, `OPENCODE_MODULATOR_ROLE` | `--modulator-role <chat\|build\|review\|ambient\|off>` | `chat` (`ambient` in v1) | Select the active role at session start. Finish checks, stack rules, and self-review need `build`. |
 | `MODULATOR_MODE` | `PI_MODULATOR_MODE`, `DSH_MODULATOR_MODE`, `OPENCODE_MODULATOR_MODE` | `--modulator-mode <active\|silent\|off>` | `active` | Deliver rules, observe silently (`0` injected bytes), or disable hooks. |
 | `MODULATOR_STACK` | `PI_MODULATOR_STACK`, `DSH_MODULATOR_STACK`, `OPENCODE_MODULATOR_STACK` | `--modulator-stack <names>` | *(none)* | Enable comma-separated bundled stack packs (e.g. `typescript-node,elixir`). |
 | `MODULATOR_DISABLE_RULES` | `PI_MODULATOR_DISABLE_RULES`, `DSH_MODULATOR_DISABLE_RULES`, `OPENCODE_MODULATOR_DISABLE_RULES` | *(config / env)* | *(none)* | Disable comma-separated rule IDs after pack resolution. |
@@ -152,7 +152,7 @@ Shared `MODULATOR_*` environment variables work across the `modulator` CLI, Pi, 
 | `/modulator explain` | Show active, overridden, disabled, and rejected rules with pack origins and SHA-256 digests. |
 | `/modulator trust [check\|list\|approve [pack-id]\|revoke <pack-id>]` | Check, approve, list, or revoke `.modulator/` team pack digests for the current repository. |
 | `/modulator chat` | Switch to the low-cost `chat` role (`0` start bytes, no finish gates or review sessions). |
-| `/modulator build [specPath]` | Switch to `build` role, optionally attach `specPath`, and enable build completion tools. |
+| `/modulator build [specPath]` | Switch to `build` role, optionally attach `specPath`, and enable build completion tools. Does not add `start` rules such as `environment-facts`; use `--modulator-role build` for those. |
 | `/modulator review [specPath]` | Switch to `review` role, optionally attach `specPath`, and enable review completion tools. |
 | `/modulator stack <names\|none>` | Enable comma-separated stack packs for the session (`none` clears session stacks; `.modulator/config.json` stacks still apply). |
 | `/modulator review-off` or `/modulator review-on` | Disable or enable automatic isolated review when finishing a `build`. |
