@@ -135,6 +135,8 @@ const COMMAND_WRAPPERS = new Set([
   ...PACKAGE_RUNNERS,
 ]);
 const RE_DYNAMIC_TARGET = /[$~*?{\[]/;
+// Brackets in a literal route filename survive tokenization without quotes.
+const hasVariable = arg => /\$[\w${(@#?!*\-]/.test(arg);
 // Stopping one part-way can leave a database half changed.
 const RE_MIGRATION = /\b(?:migrate|rollback|migrations?:\w+|run[-_]?migrations?|alembic|flyway|liquibase|dbmate|sqitch)\b/i;
 const NPX_TEST_RUNNERS = new Set(['vitest', 'jest', 'mocha', 'ava']);
@@ -1048,7 +1050,7 @@ function hashInputFiles(root, candidateFiles, stack) {
 function parseTscInvocation(args, segCwd, rawText) {
   // An expansion can supply --version or select another project, including
   // when a package script forwards its arguments to the compiler.
-  if (args.some(arg => RE_DYNAMIC_TARGET.test(arg))) return { kind: 'non_check_ts', raw: rawText };
+  if (args.some(hasVariable)) return { kind: 'non_check_ts', raw: rawText };
   let buildMode = false;
   const projectArgs = [];
   const explicitFiles = [];
@@ -1263,8 +1265,10 @@ function classifyDirectCommandTokens(tokens, segCwd, repoRoot, rawText, depth = 
   // cannot be resolved from the checkout alone.
   if (timing && (headBase === 'pushd' || headBase === 'popd')) return { kind: 'escaped', raw: rawText };
   if (head === 'cd') {
-    if (timing && rest[1] && RE_DYNAMIC_TARGET.test(rest[1])) return { kind: 'escaped', raw: rawText };
-    if (rest.length !== 2 || /^[-~$]/.test(rest[1])) return { kind: 'escaped', raw: rawText };
+    if (rest.length !== 2 || /^[-~$]/.test(rest[1]) || hasVariable(rest[1]) ||
+        (timing && RE_DYNAMIC_TARGET.test(rest[1]))) {
+      return { kind: 'escaped', raw: rawText };
+    }
     return { kind: 'cd', targetDir: rest[1] ?? null, raw: rawText };
   }
   if (head === 'set') {
@@ -1377,7 +1381,7 @@ function classifyDirectCommandTokens(tokens, segCwd, repoRoot, rawText, depth = 
       if (headBase === 'npm') {
         // Expansion can introduce npm options or change which project tsc checks.
         const args = invocation.slice(1);
-        if (args.some(arg => RE_DYNAMIC_TARGET.test(arg))) return { kind: 'other', raw: rawText };
+        if (args.some(hasVariable)) return { kind: 'other', raw: rawText };
         // Parse the original argv, including the subcommand. A prefix directory
         // may itself be named exec, and timing normalization removes `--`.
         const parsed = npmScriptArgs(args, { includeSubcommand: true });
@@ -1498,7 +1502,7 @@ function classifyDirectCommandTokens(tokens, segCwd, repoRoot, rawText, depth = 
         const summaryIsFinal = !pkg.parsed.scripts[`post${scriptName}`] &&
           (subAnalysis ? subAnalysis.endsWithSummary : isWrappedTestRunner(fallbackSegments));
         const firstTc = subAnalysis?.tsTypecheckSegments[0];
-        if (firstTc && !subAnalysis.escapedCheckout && !invocation.some(arg => RE_DYNAMIC_TARGET.test(arg))) {
+        if (firstTc && !subAnalysis.escapedCheckout && !invocation.some(hasVariable)) {
           return {
             kind: 'ts_typecheck',
             segCwd: firstTc.segCwd ?? pkgDir,

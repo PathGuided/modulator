@@ -702,10 +702,13 @@ test('Yarn and pnpm compiler shortcuts inspect a shadowing script before grantin
   assert.equal(checks('pnpm tsc --noEmit'), false);
   assert.equal(checks('pnpm vue-tsc'), true);
   assert.equal(checks('OPT=--version && pnpm vue-tsc "$OPT"'), false);
+  assert.equal(checks("OPTS='silent -r' && pnpm --reporter=$OPTS vue-tsc --noEmit"), false);
   assert.equal(checks('OPT=--version && npm run -s vue-tsc -- "$OPT"'), false);
   mkdirSync(join(cwd, 'app'));
   writeFileSync(join(cwd, 'app/package.json'), JSON.stringify({ scripts: { tsc: 'tsc --noEmit' } }));
   assert.equal(checks('npm --prefix app run -s tsc'), true);
+  assert.equal(checks('DIR=app && cd ./$DIR && pnpm vue-tsc'), false);
+  assert.equal(checks('DIR=app && cd ./$DIR && npm run -s vue-tsc'), false);
   assert.equal(checks('npm --prefix app --prefix . run -s tsc'), false);
   assert.equal(checks('npm --prefix app --prefix= run -s tsc'), false);
   for (const command of ['pnpm -r vue-tsc', 'pnpm -F=app vue-tsc', 'pnpm --dir=app vue-tsc']) {
@@ -888,6 +891,8 @@ test('Windows file names of known tools read like the plain names', (t) => {
     ['npx.ps1 tsc --noEmit', 'types', 600],
     ['node_modules/.bin/tsc.cmd --noEmit', 'types', 600],
     ['node_modules/.bin/tsc.exe --noEmit', 'types', 600],
+    ["tsc --noEmit 'src/routes/[id]/page.ts'", 'types', 600],
+    ["tsc -p 'packages/[admin]'", 'types', 600],
     ['pnpm.cmd exec tsc.cmd --noEmit', 'types', 600],
     ['pnpm tsc --noEmit', 'types', 600],
     ['pnpm -s vue-tsc --noEmit', 'types', 600],
