@@ -136,7 +136,7 @@ In Pi, invoke the four bundled skills explicitly (`disable-model-invocation: tru
 ```
 
 - **[`/skill:modulator-spec`](skills/modulator-spec/SKILL.md)** inspects the codebase in parallel batches and writes a self-contained `spec.md` (`Overview & Scope`, `Shared Contracts`, `Requirements`, `Acceptance & Verification`).
-- **[`/skill:modulator-build`](skills/modulator-build/SKILL.md)** switches to `build`, attaches `spec.md`, requires a pre-edit Requirements-to-Test Matrix on multi-file specs, and finishes via `modulator_complete_build`.
+- **[`/skill:modulator-build`](skills/modulator-build/SKILL.md)** switches to `build`, attaches `spec.md`, tells the agent to record a Requirements-to-Test Matrix before its first production edit on complex or multi-file specs, and finishes via `modulator_complete_build`. Modulator rejects an invalid matrix, but it does not block edits or completion when none is recorded.
 - **[`/skill:modulator-review`](skills/modulator-review/SKILL.md)** audits full changed files and caller seams outside the diff, runs live verification probes, and submits structured findings via `modulator_complete_review`.
 - **[`/skill:modulator-rule`](skills/modulator-rule/SKILL.md)** guides drafting, validating, silent-trial auditing, checkpoint screening, paired evaluation, and SHA-256 trust approval for private `.modulator/pack.json` rules.
 

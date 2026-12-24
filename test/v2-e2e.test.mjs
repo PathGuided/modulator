@@ -20,7 +20,7 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { delimiter, join, resolve } from 'node:path';
+import { basename, delimiter, dirname, join, resolve } from 'node:path';
 import test from 'node:test';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { loadHostPi } from '../demo/run-demo.mjs';
@@ -1228,6 +1228,49 @@ test('v2 artifacts use separate private files outside the checkout', async t => 
   assert.deepEqual(paths.map(path => readFileSync(path, 'utf8').trim()), ['one', 'two']);
   if (process.platform !== 'win32') assert.ok(paths.every(path => (statSync(path).mode & 0o077) === 0));
   assert.equal(run.gitStatus, '');
+});
+
+// node --test --test-name-pattern='v2 rejects an invalid matrix' test/v2-e2e.test.mjs
+test('v2 rejects an invalid matrix or certification without saving it', async t => {
+  const ws = makeTempGitRepo();
+  t.after(ws.cleanup);
+  const matrix = JSON.stringify({
+    requirements: ['REQ-1', 'REQ-2'].map(id => ({
+      id, clause: 'Reject an empty name', edge_or_fault_cases: ['empty string'], planned_test_file: 'test/name.test.mjs',
+    })),
+  });
+  const certification = (...ids) => JSON.stringify({
+    verified_requirements: ids.map(req_id => ({
+      req_id, status: 'verified', last_run_passed: true, last_run_command: 'npm test',
+    })),
+    self_review: { baseline_tests_intact: true, no_untested_clauses: true, boundary_and_fault_paths_checked: true },
+  });
+  const submit = (kind, payload) => () => piAi.fauxAssistantMessage(
+    [piAi.fauxToolCall('modulator_artifact', { kind, payload })], { stopReason: 'toolUse' });
+  const run = await runV2PiSession({
+    workspace: ws, env: { PI_MODULATOR_ROLE: 'build', PI_MODULATOR_NO_REVIEW: '1' },
+    prompts: ['First build', 'Second build'],
+    responses: [
+      submit('matrix', 'not json'),
+      submit('matrix', '```json\n' + matrix + '\n```'),
+      submit('certification', certification('REQ-1')),
+      submit('certification', certification('REQ-1', 'REQ-2')),
+      () => piAi.fauxAssistantMessage([piAi.fauxToolCall('modulator_complete_build', { summary: 'Done', tests_run: [] })],
+        { stopReason: 'toolUse' }),
+      // A finished build's matrix must not constrain the next one.
+      submit('certification', certification('REQ-9')),
+      () => piAi.fauxAssistantMessage('Done.'),
+    ],
+  });
+  const [notJson, fenced, partial, full, , nextBuild] = run.toolResults;
+  assert.deepEqual(run.toolResults.map(r => r.isError), [true, false, true, false, false, false]);
+  assert.match(notJson.firstText, /must be a JSON object.*Expected payload: \{"requirements"/);
+  assert.match(partial.firstText, /REQ-2 from matrix is missing/);
+  assert.deepEqual(JSON.parse(readFileSync(fenced.details.path, 'utf8')), JSON.parse(matrix));
+  assert.deepEqual(
+    readdirSync(dirname(fenced.details.path)).sort(),
+    [fenced, full, nextBuild].map(r => basename(r.details.path)).sort(),
+  );
 });
 
 test('v2 E2E: live v2 events.jsonl persisted outside checkout and round-tripped through runSilentTrial with zero unknown', async (t) => {

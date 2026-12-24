@@ -41,6 +41,7 @@ import { piStudyOptions } from "../src/adapters/pi/study.mjs";
 import { createEngine } from "../src/core/index.mjs";
 import { createDefaultRegistry } from "../src/detectors/index.mjs";
 import { createModulatorSession } from "../src/engine.mjs";
+import { checkProtocolArtifact } from "../src/junior-protocol.mjs";
 import {
 	createRecordStore,
 	createTrustStore,
@@ -432,6 +433,8 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 		let v2Discovery: any = null;
 		let v2ActivationError: string | null = null;
 		let v2FinishAccepted = false;
+		// Requirement IDs of the matrix recorded for the current build; a certification must cover them.
+		let v2MatrixIds: string[] = [];
 		let previousReviewPasses = 0;
 		const v2SessionNextSeq = new Map<string, number>();
 
@@ -1042,7 +1045,7 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 			name: "modulator_artifact",
 			label: "Modulator Artifact",
 			description:
-				"Record a structured build or review artifact (Requirements-to-Test matrix, plan, or certification) outside the repository checkout.",
+				"Record a structured build or review artifact (Requirements-to-Test matrix, plan, or certification) outside the repository checkout. An invalid matrix or certification returns an error that says what to fix.",
 			promptSnippet:
 				"Record a structured Requirements-to-Test matrix, plan, or certification artifact",
 			promptGuidelines: [
@@ -1064,6 +1067,22 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 							isError: true,
 						};
 					}
+					let text = params.payload;
+					let rows = "";
+					let matrixIds = v2MatrixIds;
+					if (params.kind !== "plan") {
+						const check = checkProtocolArtifact(params.kind, params.payload, { matrixIds: v2MatrixIds });
+						if (!check.ok) {
+							return {
+								content: [{ type: "text", text: check.summary }],
+								details: { ok: false, kind: params.kind, issues: check.issues },
+								isError: true,
+							};
+						}
+						text = JSON.stringify(check.value, null, 2);
+						rows = ` (${check.requirementIds.length} requirements)`;
+						if (params.kind === "matrix") matrixIds = check.requirementIds;
+					}
 					const scratch = getScratchDir(lastCtx, "modulator-v2-scratch");
 					const artDir = join(scratch, "task-artifacts");
 					const outPath = join(artDir, `${params.kind}-${randomUUID()}.json`);
@@ -1071,12 +1090,13 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 						throw new Error("Task artifacts must be outside the repository checkout");
 					}
 					mkdirSync(artDir, { recursive: true, mode: 0o700 });
-					writeFileSync(outPath, `${params.payload}\n`, { flag: "wx", mode: 0o600 });
+					writeFileSync(outPath, `${text}\n`, { flag: "wx", mode: 0o600 });
+					v2MatrixIds = matrixIds;
 					return {
 						content: [
 							{
 								type: "text",
-								text: `Recorded ${params.kind} artifact at ${outPath}`,
+								text: `Recorded ${params.kind} artifact${rows} at ${outPath}`,
 							},
 						],
 						details: { ok: true, kind: params.kind, path: outPath },
@@ -1173,6 +1193,7 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 					}
 
 					v2FinishAccepted = true;
+					v2MatrixIds = [];
 					return {
 						content: [{ type: "text", text: "Build completion accepted." }],
 						details: {
@@ -1372,6 +1393,7 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 		pi.on("session_start", async (_event, ctx) => {
 			stopV2();
 			previousReviewPasses = 0;
+			v2MatrixIds = [];
 			lastCtx = ctx;
 			const offByEnv = isTruthyEnv(readEnvWithFallback("PI_MODULATOR_OFF", "MODULATOR_OFF"));
 			const shadowByEnv = isTruthyEnv(process.env.MODULATOR_SHADOW);
@@ -1521,6 +1543,7 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 				if (engineKind === "v2") {
 					v2Role = targetRole;
 					v2FinishAccepted = false;
+					v2MatrixIds = [];
 					await v2Controller?.onInput({ text }, ctx);
 					syncActiveTools();
 					showStatus(ctx);
