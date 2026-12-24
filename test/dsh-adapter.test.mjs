@@ -885,6 +885,131 @@ describe('DeepSeek Harness (dsh) v2 Adapter & Cordis Plugin (offline)', () => {
     handle.dispose();
   });
 
+  // node --test --test-name-pattern='dsh bash gate' test/dsh-adapter.test.mjs
+  it('dsh bash gates track both stacks independently and invalidate checks after another edit', async (t) => {
+    const ws = makeTempWorkspace();
+    t.after(ws.cleanup);
+    const cwd = ws.repoDir;
+    const cordis = createCordisMock({ cwd });
+    const handle = attachDshModulator(cordis.ctx, {
+      cwd, stateDir: ws.stateDir, role: 'build', mode: 'active', env: {},
+      stacks: ['typescript-node', 'elixir'], disabledRules: DSH_COMPATIBLE_DISABLED_RULES,
+    });
+    t.after(() => handle.dispose());
+    const agent = cordis.makeAgent('bash-stack-checks');
+    await cordis.preStep(agent);
+    let call = 0;
+    const bash = (command, change) => cordis.invokeTool({
+      agent, callId: `bash-${++call}`, name: 'bash', args: { command },
+      execute: async () => {
+        change?.();
+        return { content: [], isError: false, value: { kind: 'exited', exitCode: 0 } };
+      },
+    });
+    const ts = 'ts-typecheck-before-finish';
+    const elixir = 'elixir-compile-and-test-before-finish';
+    const open = () => handle.engine.getOpenObligations(agent.session.id)
+      .map(o => o.rule_id).filter(id => id === ts || id === elixir).sort();
+    await bash('cat src/app.ts');
+    assert.deepEqual(open(), []);
+    await bash('sed -i s/hello/hi/ src/app.ts', () => writeFileSync(join(cwd, 'src/app.ts'), 'export const hi = 1;'));
+    await bash('touch config.exs', () => writeFileSync(join(cwd, 'config.exs'), ''));
+    assert.deepEqual(open(), [elixir, ts]);
+    assert.equal((await cordis.turnStopping(agent)).length, 1);
+    await cordis.preStep(agent);
+    // Mid-run mutation during mix test must reject Elixir verification without tainting the open TS obligation.
+    await bash('mix test', () => writeFileSync(join(cwd, 'config.exs'), 'import Config'));
+    assert.deepEqual(open(), [elixir, ts], 'a check cannot verify inputs changed while it ran');
+    await bash('tsc --noEmit src/app.ts');
+    assert.deepEqual(open(), [elixir]);
+    const tsRecord = handle.engine.getRecords().findLast(r => r.opportunity.rule_id === ts);
+    assert.equal(tsRecord.response.status, 'within_window');
+    assert.equal(tsRecord.response.cleared_finish_gate, true);
+    await bash('mix test');
+    assert.deepEqual(open(), []);
+    await bash('rm config.exs', () => rmSync(join(cwd, 'config.exs')));
+    assert.deepEqual(open(), [elixir]);
+    await bash('mix test');
+    assert.deepEqual(open(), []);
+    assert.equal((await cordis.turnStopping(agent)).length, 1);
+  });
+
+  it('dsh preserves stack finish evidence on accepted finish so silent unverified runs record miss instead of unknown', async (t) => {
+    const ws = makeTempWorkspace();
+    t.after(ws.cleanup);
+    const cwd = ws.repoDir;
+    const cordis = createCordisMock({ cwd });
+    const handle = attachDshModulator(cordis.ctx, {
+      cwd, stateDir: ws.stateDir, role: 'build', mode: 'silent', env: {},
+      stacks: ['typescript-node', 'elixir'], disabledRules: DSH_COMPATIBLE_DISABLED_RULES,
+    });
+    t.after(() => handle.dispose());
+    const agent = cordis.makeAgent('silent-stack-miss');
+    await cordis.preStep(agent);
+    let call = 0;
+    const bash = (command, change) => cordis.invokeTool({
+      agent, callId: `bash-${++call}`, name: 'bash', args: { command },
+      execute: async () => {
+        change?.();
+        return { content: [], isError: false, value: { kind: 'exited', exitCode: 0 } };
+      },
+    });
+    await bash('sed -i s/hello/hi/ src/app.ts', () => writeFileSync(join(cwd, 'src/app.ts'), 'export const hi = 1;'));
+    await bash('touch lib.ex', () => writeFileSync(join(cwd, 'lib.ex'), 'defmodule Lib do end\n'));
+    await cordis.turnStopping(agent);
+    cordis.emitSessionEvent(agent, { type: 'turn/end', data: { reason: { kind: 'completed' } } });
+
+    const records = handle.engine.getRecords();
+    const tsRec = records.find(r => r.opportunity.rule_id === 'ts-typecheck-before-finish');
+    const exRec = records.find(r => r.opportunity.rule_id === 'elixir-compile-and-test-before-finish');
+    assert.equal(tsRec?.response.status, 'miss');
+    assert.equal(exRec?.response.status, 'miss');
+  });
+
+  it('dsh observes and resolves Node ESM import errors even when ts-typecheck-before-finish is disabled', async (t) => {
+    const ws = makeTempWorkspace();
+    t.after(ws.cleanup);
+    const cwd = ws.repoDir;
+    writeFileSync(join(cwd, 'tsconfig.json'), JSON.stringify({
+      compilerOptions: { module: 'NodeNext', moduleResolution: 'NodeNext', noEmit: true, strict: true },
+    }));
+    writeFileSync(join(cwd, 'src/helper.ts'), 'export const ok = true;\n');
+    writeFileSync(join(cwd, 'src/app.ts'), "import { ok } from './helper';\nexport const res = ok;\n");
+    const cordis = createCordisMock({ cwd });
+    const handle = attachDshModulator(cordis.ctx, {
+      cwd, stateDir: ws.stateDir, role: 'build', mode: 'active', env: {},
+      stacks: ['typescript-node'],
+      disabledRules: [...DSH_COMPATIBLE_DISABLED_RULES, 'ts-typecheck-before-finish'],
+    });
+    t.after(() => handle.dispose());
+    const agent = cordis.makeAgent('dsh-esm-recovery');
+    await cordis.preStep(agent);
+
+    await cordis.invokeTool({
+      agent, callId: 'esm-fail', name: 'bash', args: { command: 'node dist/app.js' },
+      execute: async () => ({
+        content: [{
+          type: 'text',
+          text: `Error [ERR_MODULE_NOT_FOUND]: Cannot find module '${join(cwd, 'src/helper')}' imported from ${join(cwd, 'src/app.ts')}`,
+        }],
+        isError: true,
+        value: { kind: 'exited', exitCode: 1 },
+      }),
+    });
+    assert.ok(
+      handle.engine.getOpenObligations(agent.session.id).some(o => o.rule_id === 'ts-node-esm-import-extension'),
+      'expected ts-node-esm-import-extension to arm on runtime ERR_MODULE_NOT_FOUND in dsh',
+    );
+
+    writeFileSync(join(cwd, 'src/app.ts'), "import { ok } from './helper.js';\nexport const res = ok;\n");
+    await cordis.invokeTool({
+      agent, callId: 'esm-rerun', name: 'bash', args: { command: 'node dist/app.js' },
+      execute: async () => ({ content: [], isError: false, value: { kind: 'exited', exitCode: 0 } }),
+    });
+    const esmRec = handle.engine.getRecords().find(r => r.opportunity.rule_id === 'ts-node-esm-import-extension');
+    assert.equal(esmRec?.response.status, 'within_window');
+  });
+
   it('holds build finish open via agent/turn-stopping + agent.steer() and gates chat role cleanly', async (t) => {
     const ws = makeTempWorkspace();
     t.after(() => ws.cleanup());

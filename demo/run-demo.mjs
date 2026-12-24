@@ -402,6 +402,7 @@ async function runBuildSession({ mode, packOptions, registry, repoDir, scratchDi
         ],
         facts: {
           ts_baseline_input_digest: baselineDigest,
+          ts_previous_input_digest: editedDigest,
           ts_input_digest: editedDigest,
         },
       },
@@ -469,6 +470,8 @@ async function runBuildSession({ mode, packOptions, registry, repoDir, scratchDi
           ],
           facts: {
             ts_baseline_input_digest: baselineDigest,
+            ts_previous_input_digest: editedDigest,
+            ts_last_verified_input_digest: editedDigest,
             ts_input_digest: editedDigest,
             ts_typecheck_verified: true,
             ts_typecheck_covers_changed_projects: true,
@@ -496,6 +499,7 @@ async function runBuildSession({ mode, packOptions, registry, repoDir, scratchDi
           },
           facts: {
             ts_baseline_input_digest: baselineDigest,
+            ts_last_verified_input_digest: editedDigest,
             ts_input_digest: editedDigest,
           },
         },

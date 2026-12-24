@@ -4,7 +4,7 @@
   "layer": "stack",
   "version": "1.0.0",
   "owner": "pathguided",
-  "digest": "sha256:6201178132a1d11b312364f7d547deacb3f2727d3aa193d4fa0269b6d9e58b82",
+  "digest": "sha256:8d0a4d2039fd83dca0581415988a6ef792bc521c59f34353797035428b6f0abf",
   "description": "Conservative starter stack pack for Elixir projects using Mix and ExUnit.",
   "rules": [
     {
@@ -45,12 +45,8 @@
         "role": "build",
         "tool": [
           "edit",
-          "write"
-        ],
-        "path": [
-          "**/*.ex",
-          "**/*.exs",
-          "**/mix.exs"
+          "write",
+          "bash"
         ],
         "detector": "elixir_source_edited"
       },
