@@ -1638,10 +1638,13 @@ export function analyzeVerificationCommand(command, options = {}) {
     // successful exit as proof, but retain the timer and failure history.
     const toolIndex = seg.tokens.findIndex(token => !RE_ENV_ASSIGN.test(token));
     const tool = basename(seg.tokens[toolIndex] ?? '').toLowerCase();
-    if (['export', 'declare', 'typeset', 'readonly'].includes(tool) &&
-        seg.tokens.slice(toolIndex + 1).some(arg =>
-          /^npm_config_(?:workspaces?|usage|script[-_]shell|userconfig|globalconfig)(?:=|$)/i.test(arg))) {
-      exportedNpmConfig = true;
+    if (['export', 'declare', 'typeset', 'readonly'].includes(tool)) {
+      exportedNpmConfig ||= seg.tokens.slice(toolIndex + 1).some(arg => {
+        const setting = /^npm_config_(workspaces?|usage|script[-_]shell|userconfig|globalconfig)(?:=(.*))?$/i.exec(arg);
+        if (!setting) return false;
+        // Singular workspace names a package even when its name is "false".
+        return setting[2] !== 'false' || !/^(?:workspaces|usage)$/i.test(setting[1]);
+      });
     }
     if (info.kind === 'ts_typecheck' && (tool === 'npm' || tool === 'npx')) {
       const argv = seg.tokens.slice(toolIndex);
