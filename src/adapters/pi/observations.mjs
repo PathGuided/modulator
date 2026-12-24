@@ -1099,6 +1099,9 @@ function isWindowsShell(words, index) {
   return name === 'pwsh' || name === 'powershell' || (name === 'cmd' && Boolean(words[index + 1]?.startsWith('/')));
 }
 
+// npm ends option parsing at two or more dashes, even after a missing value.
+const RE_NPM_SEPARATOR = /^-{2,}$/;
+
 // Before --, npm consumes its own options. If the arity is unclear, a later
 // path cannot safely be assigned to the compiler.
 function npmScriptArgs(args) {
@@ -1111,7 +1114,7 @@ function npmScriptArgs(args) {
       continue;
     }
     const width = npmOptionWidth(arg, args[i + 1]);
-    if (!width || (width === 2 && args[i + 1] === '--')) return null;
+    if (!width || (width === 2 && RE_NPM_SEPARATOR.test(args[i + 1]))) return null;
     i += width - 1;
   }
   return forwarded;
@@ -1308,26 +1311,23 @@ function classifyDirectCommandTokens(tokens, segCwd, repoRoot, rawText, depth = 
   if (headBase === 'npm' || headBase === 'pnpm' || headBase === 'yarn' || headBase === 'bun') {
     let subIdx = 1;
     let effectiveSegCwd = segCwd;
-    let recursive = false;
+    let trustLocalScript = true;
     // Skip flags like `--silent`, `--prefix`, `-s`; validate directory overrides stay inside checkout.
     while (subIdx < rest.length && rest[subIdx].startsWith('-')) {
       const flag = rest[subIdx];
-      if (headBase === 'pnpm' && /^(?:-r|--recursive|--parallel|--no-bail|--(?:no-)?sort|--stream|--aggregate-output|--workspace-concurrency=\d+)$/.test(flag)) {
-        recursive = true;
-        if (timing) timing.exempt = true;
-        subIdx += 1;
-        continue;
-      }
-      // pnpm selectors such as -F can run another package's script or binary.
-      // Only trust local options and the directory change resolved below.
+      // pnpm flags can select other packages. Keep the exit status of a known
+      // suite even when the local manifest cannot identify the compiler.
       if (headBase === 'pnpm' && !['-s', '--silent', '-C', '--verbose', '--offline', '--ignore-scripts'].includes(flag) &&
           !/^--reporter=(?:append-only|default|ndjson|silent)$/.test(flag)) {
+        trustLocalScript = false;
         if (timing) timing.exempt = true;
-        return { kind: 'other', raw: rawText };
+        subIdx += ['--dir', '-F', '--filter-prod', '--reporter', '--workspace-concurrency'].includes(flag) ? 2 : 1;
+        continue;
       }
       let dirArg = null;
       if (flag === '--prefix' || flag === '-C' || (headBase !== 'npm' && flag === '--cwd')) {
         dirArg = rest[subIdx + 1] ?? null;
+        if (headBase === 'npm' && RE_NPM_SEPARATOR.test(dirArg)) return { kind: 'other', raw: rawText };
         subIdx += 2;
       } else if (flag.startsWith('--prefix=')) {
         dirArg = flag.slice('--prefix='.length);
@@ -1339,7 +1339,7 @@ function classifyDirectCommandTokens(tokens, segCwd, repoRoot, rawText, depth = 
         // An early -- also ends npm parsing for options after the subcommand.
         // Do not infer a script or project from that unsupported argument order.
         const width = npmOptionWidth(flag, rest[subIdx + 1]);
-        if (!width || (width === 2 && rest[subIdx + 1] === '--')) {
+        if (!width || (width === 2 && RE_NPM_SEPARATOR.test(rest[subIdx + 1]))) {
           if (timing) timing.exempt = true;
           return { kind: 'other', raw: rawText };
         }
@@ -1365,7 +1365,7 @@ function classifyDirectCommandTokens(tokens, segCwd, repoRoot, rawText, depth = 
     if (!sub) return { kind: 'other', raw: rawText };
 
     // `npm exec -- tsc ...` / `pnpm exec tsc ...` / `yarn exec tsc ...`
-    if (!recursive && headBase !== 'bun' && (sub === 'exec' || (headBase === 'npm' && sub === 'x'))) {
+    if (trustLocalScript && headBase !== 'bun' && (sub === 'exec' || (headBase === 'npm' && sub === 'x'))) {
       let execArgs = rest.slice(subIdx + 1);
       let execCwd = effectiveSegCwd;
       if (headBase === 'npm') {
@@ -1408,9 +1408,8 @@ function classifyDirectCommandTokens(tokens, segCwd, repoRoot, rawText, depth = 
       extraArgs = rest.slice(subIdx + 1);
     }
 
-    // A recursive suite reports one exit status across packages. Its last
-    // summary and the local package's script cannot describe all of them.
-    if (recursive) {
+    // A single package's summary cannot describe the entire suite.
+    if (!trustLocalScript) {
       return KNOWN_VERIFY_SCRIPTS.has(scriptName)
         ? { kind: 'test_run', raw: rawText, scriptName, summaryIsFinal: false }
         : { kind: 'other', raw: rawText };
