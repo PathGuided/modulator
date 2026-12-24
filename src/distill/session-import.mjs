@@ -39,16 +39,18 @@ function outputRedirect(line, bare) {
 /** Split one shell command into the operations it runs. */
 export function shellActions(command, ok = null, workdir) {
   const source = String(command ?? '').trim();
-  const parts = (timingCommands(source) ?? [source]).filter(part => !part.startsWith('#'));
+  const parts = timingCommands(source) ?? [source];
   // A compound command has only one exit status.
-  const result = parts.length === 1 ? ok : null;
+  const result = parts.filter(part => !part.startsWith('#')).length === 1 ? ok : null;
   const actions = [];
   let offset = 0;
   for (const part of parts) {
+    // Advance past comments too, since they can repeat the next command.
     offset = source.indexOf(part, offset) + part.length;
+    if (part.startsWith('#')) continue;
     const line = part.split('\n', 1)[0].trim();
     // Keep redirect offsets while masking quoted data.
-    const bare = line.replace(QUOTED_TEXT, q => 'Q'.repeat(q.length)).replace(/(?:^|\s)#.*$/, '');
+    const bare = line.replace(/\\.|'[^']*'|"(?:\\.|[^"\\])*"/g, q => 'Q'.repeat(q.length)).replace(/(?:^|\s)#.*$/, '');
     const text = bare.replace(/^(?:(?:if|then|elif|else|do|while)\s+)+/, '').replace(/^(\w+=\S+\s+)+/, '').replace(/^(timeout\s+\S+|time|sudo|command)\s+/, '');
     const redirect = outputRedirect(line, bare);
     const teeTarget = /^tee(?:\s|$)/.test(text)
