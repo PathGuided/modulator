@@ -5,7 +5,7 @@
 // tool/finish Refusals, isolated-worktree same-model Reviews, and strict silent/off modes.
 
 import { randomUUID } from 'node:crypto';
-import { lstatSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { lstatSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import {
@@ -187,8 +187,9 @@ function transformOutput({ action, transformDef, cwd, scratchDir, event, origina
 
 /**
  * Built-in adapter safety check for direct and transformed tool inputs.
+ * `storedOutputs` holds the real paths of output files the session may read outside the checkout.
  */
-export function defaultSafetyApprovalCheck({ tool, input, cwd, enforceCheckoutBoundary = true }) {
+export function defaultSafetyApprovalCheck({ tool, input, cwd, enforceCheckoutBoundary = true, storedOutputs = null }) {
   if (!isPlainObject(input)) {
     return { approved: false, reason: 'Tool input must be a plain object' };
   }
@@ -196,7 +197,7 @@ export function defaultSafetyApprovalCheck({ tool, input, cwd, enforceCheckoutBo
     const rawPath = typeof input.path === 'string' ? input.path : typeof input.file === 'string' ? input.file : null;
     if (rawPath) {
       const check = resolveInsideCheckout(cwd, rawPath);
-      if (!check.ok) {
+      if (!check.ok && !(tool === 'read' && storedOutputs?.has(check.absPath))) {
         return {
           approved: false,
           reason: `Path "${rawPath}" escapes repository checkout (${check.reason})`,
@@ -296,6 +297,9 @@ export function createPiAdapter(options = {}) {
 
   // Per-session mutable runtime state (strictly outside engine).
   const sessions = new Map();
+  // Real paths of the files stored for each session. The extension passes its
+  // own map, so that a pack reload keeps the files the model was told about.
+  const storedOutputs = options.storedOutputs ?? new Map();
   let lastEffects = null;
 
   function ensureSessionState(sessionId) {
@@ -322,10 +326,25 @@ export function createPiAdapter(options = {}) {
     return sessions.get(key);
   }
 
+  function storedOutputsFor(sessionId) {
+    const key = sessionId || 'default';
+    if (!storedOutputs.has(key)) storedOutputs.set(key, new Set());
+    return storedOutputs.get(key);
+  }
+
+  // These results are parts of a longer text that the model asked for. Storing
+  // one again would give the model another reference instead of the text.
+  function isRequestedPart(event, cwd) {
+    return event.tool === 'modulator_review_diff' ||
+      (event.tool === 'read' && storedOutputsFor(event.session_id).has(resolveInsideCheckout(cwd, event.path).absPath));
+  }
+
   async function runApprovalCheck({ tool, input, originalInput = null, isTransformed = false, transform = null, event = null }) {
     const sessionState = ensureSessionState(event?.session_id);
     const { cwd } = sessionState;
-    const builtIn = defaultSafetyApprovalCheck({ tool, input, cwd, enforceCheckoutBoundary });
+    const builtIn = defaultSafetyApprovalCheck({
+      tool, input, cwd, enforceCheckoutBoundary, storedOutputs: storedOutputsFor(event?.session_id),
+    });
     let result = builtIn;
     if (builtIn.approved && customApprovalCheck) {
       let custom;
@@ -790,6 +809,15 @@ export function createPiAdapter(options = {}) {
             });
             continue;
           }
+          if (isRequestedPart(event, cwd)) {
+            outcomes.push({
+              ...id,
+              status: 'failed',
+              injected_bytes: 0,
+              failure_reason: 'The model requested this part of a longer text',
+            });
+            continue;
+          }
           if (outputChanged) {
             outcomes.push({
               ...id,
@@ -829,6 +857,7 @@ export function createPiAdapter(options = {}) {
               action, transformDef, cwd, scratchDir, event,
               originalText, originalIsError, content: ctx.toolResult?.content,
             }));
+            if (storedPath) storedOutputsFor(event.session_id).add(realpathSync.native(storedPath));
           } catch (err) {
             outcomes.push({
               ...id,

@@ -11,7 +11,7 @@ Each rule lists the roles it runs in. Sessions start in `chat`, so rules marked 
 - `edit-mismatch` (`tool_result`, `chat`/`build`) — supplies a bounded current file excerpt (`{current}`) when an `edit` fails to match.
 - `missing-path` (`tool_result`, `chat`/`build`/`review`) — supplies nearby directory entries (`{nearby}`) when a path is missing.
 - `recover-truncated-write` (`tool_result`, `chat`/`build`) — flags syntactically incomplete or truncated `write` outputs (`{file}`, `{parse_error}`).
-- `offload-large-output` (`tool_result`, `chat`/`build`/`review`) — requests external storage via `store_and_reference` when output reaches 16 KiB or 300 lines. The adapter must save the full output before replacing it with a reference.
+- `offload-large-output` (`tool_result`, `chat`/`build`/`review`) — requests external storage via `store_and_reference` when output reaches 16 KiB or 300 lines. The adapter must save the full output before replacing it with a reference. In Pi, `read` can open the files stored for the current session although they are outside the checkout, and what it returns from them is not stored again.
 - `shell-output-compact` (`tool_result`, `chat`/`build`/`review`) — compacts `bash` output over 8 KiB or 120 lines via `compact_output`, prioritizing diagnostics and the exit code. If both output rules match, offload takes precedence.
 
 ### Build & Review Context and Verification
