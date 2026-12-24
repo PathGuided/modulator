@@ -211,7 +211,7 @@
  * @property {readonly EventType[]} [events]
  * @property {boolean} [supportsExpect]
  * @property {boolean} [recheckAtFinish] Also run a `tool_result` trigger on the next finish attempt.
- *   It then returns `matches`, a list of `{ facts, origin }`, and each one opens a check without a message.
+ *   Each match, including `additionalMatches`, then opens a check without a message.
  * @property {Record<string, ParamSpec>} [params]
  * @property {readonly string[]} [providesFacts]
  * @property {(event: ModulatorEvent, state: object, paramsOrOrigin?: object) => boolean | { matched: boolean, unverifiable?: boolean, facts?: Record<string, string|number|boolean|string[]>, origin?: object }} [run]

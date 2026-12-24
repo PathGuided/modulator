@@ -24,6 +24,7 @@ import {
   defaultStateDir,
   discoverPacks,
   enginePackOptions,
+  formatUnsupportedRules,
   resolvePacks,
 } from '../../packs/index.mjs';
 import {
@@ -204,8 +205,8 @@ export function resolveDshPluginConfig(options = {}, env = process.env) {
  * Wires pack discovery, `.modulator/` SHA-256 trust enforcement, local JSONL record
  * storage outside the repo checkout, the deterministic engine, and the `dsh` adapter.
  *
- * Fails closed under Guarantee 2 if any enabled rule requires an unsupported capability
- * (e.g. `fresh-self-review` unless explicitly disabled, or any `change_input` rule).
+ * Leaves out rules of the shipped universal pack and of detected stack packs that need an unsupported
+ * capability (`resolution.unsupportedRules`). Fails closed under Guarantee 2 if any other enabled rule needs one.
  */
 export function attachDshModulator(ctx, options = {}) {
   const env = options.env ?? process.env;
@@ -791,6 +792,7 @@ export function attachDshModulator(ctx, options = {}) {
         errorCode,
         outputExcerpt: annotatedExcerpt,
         outputText: rawText,
+        toolInput: inputObj,
         elapsedMs: elapsedMs(st),
         maxElapsedMs,
         diffReads: st.diffReads,
@@ -1064,6 +1066,9 @@ export function apply(ctx, config = {}) {
       ctx.tools.guard(() => message);
     }
     process.stderr.write(`${message}\n`);
+  } else if (result.active) {
+    const notice = formatUnsupportedRules(result.resolution, { host: 'dsh', adapter: 'dsh' });
+    if (notice) process.stderr.write(notice);
   }
   return result;
 }

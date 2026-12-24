@@ -600,6 +600,37 @@ test('a regressed typecheck clears when the compiler passes again', async (t) =>
   }
 });
 
+// node --test --test-name-pattern='batched checks' test/test-runs.test.mjs
+test('batched checks without an outer command recover independently', () => {
+  const registry = createDefaultRegistry();
+  const packs = loadBundledPacks({ registry }).packs.map(({ pack }) => pack);
+  const capabilities = createPiAdapter({ registry, reviewRunner: async () => ({}) }).getCapabilities();
+  const engine = createEngine({ packs, registry, capabilities, mode: 'active' });
+  const git = { diff_sha256: `sha256:${'a'.repeat(64)}` };
+  let seq = 0;
+  const emit = (fields) => engine.evaluate({
+    schema_version: SCHEMA_VERSIONS.EVENT, session_id: 's', phase: 'build', role: 'build', turn: ++seq, seq, ...fields,
+  });
+  const checks = (passed, ...commands) => emit({
+    type: 'tool_result', tool: 'bash', call_id: `c${seq}`, is_error: !passed,
+    observations: { git, test_runs: commands.map(command => ({ command, passed, revision_sha256: git.diff_sha256 })) },
+  });
+  const finish = () => emit({
+    type: 'finish', finish_status: 'attempt', finish_kind: 'completion_tool', observations: { git },
+  }).actions.find(action => action.action_type === 'refuse');
+
+  for (const passed of [true, false, false]) checks(passed, 'node --test api', 'node --test unit');
+  const open = engine.getOpenObligations('s').filter(o => o.rule_id === 'green-checkpoint');
+  assert.equal(new Set(open.map(o => o.obligation_id)).size, 2);
+  checks(true, 'node --test api');
+  const refusal = finish();
+  assert.match(refusal.message, /node --test unit/);
+  assert.doesNotMatch(refusal.message, /node --test api/);
+  checks(true, 'timeout 60 node --test unit');
+  assert.equal(finish(), undefined);
+  assert.equal(engine.getOpenObligations('s').some(o => o.rule_id === 'green-checkpoint'), false);
+});
+
 // node --test --test-name-pattern='every adapter marks' test/test-runs.test.mjs
 test('every adapter marks a passing run whose output was cut', (t) => {
   const cwd = repo(t, { test: 'node --test' });

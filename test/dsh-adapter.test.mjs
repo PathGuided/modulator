@@ -26,7 +26,7 @@ import {
 } from '../src/contracts/index.mjs';
 import { createEngine } from '../src/core/index.mjs';
 import { createDefaultRegistry } from '../src/detectors/index.mjs';
-import { createTrustStore } from '../src/packs/index.mjs';
+import { createTrustStore, loadBundledPacks } from '../src/packs/index.mjs';
 import {
   DSH_COMPATIBLE_DISABLED_RULES,
   DSH_MESSAGE_SOURCE_KIND,
@@ -120,6 +120,14 @@ function makePack(packId, layer, rules, extra = {}) {
  * `tools/pre-execute`, `tools/execute`, `tools/post-execute`, `agent/turn-stopping`,
  * and `session/event`.
  */
+// `dsh` cannot change tool input.
+const WIDEN_READ_RULE = {
+  id: 'widen-small-read-test',
+  pack: 'stack',
+  when: { event: 'tool_call', role: 'build', tool: ['read'], detector: 'always' },
+  do: { change: 'widen_small_read' },
+};
+
 function createCordisMock({ cwd, defaultModel = { provider: 'mocklocal', model: 'mock-model' } }) {
   const sections = [];
   const guards = [];
@@ -344,13 +352,14 @@ describe('DeepSeek Harness (dsh) v2 Adapter & Cordis Plugin (offline)', () => {
     assert.throws(() => createDshUserMessage('x', { kind: '' }), /producer-owned source\.kind/);
   });
 
-  it('fails closed on fresh-self-review and change_input rules, and activates the explicit compatible subset', async (t) => {
+  it('fails closed on requested rules that need a missing capability, and activates the bundled defaults without them', async (t) => {
     const ws = makeTempWorkspace();
     t.after(() => ws.cleanup());
     const registry = createDefaultRegistry();
     const caps = buildDshAdapterCapabilities();
 
-    // 1. Default universal pack MUST fail closed because of `fresh-self-review` (isolated_review: false).
+    // 1. A pack the caller asked for MUST fail closed when `dsh` cannot run one of its rules.
+    const extraPacks = [makePack('needs-input', 'stack', [WIDEN_READ_RULE])];
     const cordis1 = createCordisMock({ cwd: ws.repoDir });
     const rejected = attachDshModulator(cordis1.ctx, {
       cwd: ws.repoDir,
@@ -358,6 +367,7 @@ describe('DeepSeek Harness (dsh) v2 Adapter & Cordis Plugin (offline)', () => {
       role: 'build',
       mode: 'active',
       strictActivation: false,
+      extraPacks,
       env: {},
     });
     assert.equal(rejected.ok, false);
@@ -366,9 +376,9 @@ describe('DeepSeek Harness (dsh) v2 Adapter & Cordis Plugin (offline)', () => {
     assert.equal(cordis1.guards.length, 0);
     assert.ok(
       rejected.issues.some(
-        (i) => i.code === CONTRACT_ERROR_CODES.UNSUPPORTED_CAPABILITY && i.rule_id === 'fresh-self-review',
+        (i) => i.code === CONTRACT_ERROR_CODES.UNSUPPORTED_CAPABILITY && i.rule_id === 'widen-small-read-test',
       ),
-      `Expected UNSUPPORTED_CAPABILITY for fresh-self-review, got: ${JSON.stringify(rejected.issues)}`,
+      `Expected UNSUPPORTED_CAPABILITY for widen-small-read-test, got: ${JSON.stringify(rejected.issues)}`,
     );
 
     // Strict mode (default for attachDshModulator) throws on fail-closed rejection.
@@ -378,9 +388,10 @@ describe('DeepSeek Harness (dsh) v2 Adapter & Cordis Plugin (offline)', () => {
           cwd: ws.repoDir,
           stateDir: ws.stateDir,
           role: 'build',
+          extraPacks,
           env: {},
         }),
-      /fresh-self-review/,
+      /change_input/,
     );
 
     // Cordis `apply()` installs fail-closed barriers on agent/created, agent/pre-step, and tools.guard
@@ -390,29 +401,23 @@ describe('DeepSeek Harness (dsh) v2 Adapter & Cordis Plugin (offline)', () => {
       cwd: ws.repoDir,
       stateDir: ws.stateDir,
       role: 'build',
+      extraPacks,
       env: {},
     });
     assert.equal(barrierRes.ok, false);
     const barrierAgent = cordisBarrier.makeAgent('sess-barrier');
     await assert.rejects(
       () => cordisBarrier.emitSerial('agent/created', { agent: barrierAgent }),
-      /fresh-self-review/,
+      /change_input/,
     );
     const preStepDecision = await cordisBarrier.preStep(barrierAgent);
     assert.equal(preStepDecision.kind, 'reject');
-    assert.match(preStepDecision.reason, /fresh-self-review/);
+    assert.match(preStepDecision.reason, /change_input/);
     assert.equal(cordisBarrier.guards.length, 1);
-    assert.match(cordisBarrier.guards[0]({ name: 'read', arguments: {} }), /fresh-self-review/);
+    assert.match(cordisBarrier.guards[0]({ name: 'read', arguments: {} }), /change_input/);
 
     // 2. Any rule requiring `change_input` fails activation cleanly.
-    const inputTransformPack = makePack('input-change-test', 'stack', [
-      {
-        id: 'widen-small-read-test',
-        pack: 'stack',
-        when: { event: 'tool_call', role: 'build', tool: ['read'], detector: 'always' },
-        do: { change: 'widen_small_read' },
-      },
-    ]);
+    const inputTransformPack = makePack('input-change-test', 'stack', [WIDEN_READ_RULE]);
     const capRes = validateRulePacksForActivation([inputTransformPack], {
       registry,
       capabilities: caps,
@@ -461,16 +466,15 @@ describe('DeepSeek Harness (dsh) v2 Adapter & Cordis Plugin (offline)', () => {
     assert.equal(inputOutcomes[0].status, 'failed');
     assert.match(inputOutcomes[0].failure_reason, /change_input/);
 
-    // 3. The documented list, `fresh-self-review` alone, activates 17/22 universal rules. The plugin
-    // turns off the time-limit rules itself because `dsh` already limits bash commands,
-    // and `inspect-diff` is off by default.
+    // 3. Without any list, 17/22 universal rules activate. The plugin turns off `fresh-self-review` because
+    // `dsh` has no isolated review, and the time-limit rules because `dsh` already limits bash commands.
+    // `inspect-diff` is off by default.
     const cordis2 = createCordisMock({ cwd: ws.repoDir });
     const activated = attachDshModulator(cordis2.ctx, {
       cwd: ws.repoDir,
       stateDir: ws.stateDir,
       role: 'build',
       mode: 'active',
-      disabledRules: ['fresh-self-review'],
       env: {},
     });
     assert.equal(activated.ok, true);
@@ -527,7 +531,9 @@ describe('DeepSeek Harness (dsh) v2 Adapter & Cordis Plugin (offline)', () => {
     assert.equal(warnings.length, 1, warnings.join(''));
     assert.ok(warnings[0].includes(`records are not being saved in ${recordsDir} (`), warnings[0]);
 
-    assert.throws(() => attachDshModulator(createCordisMock({ cwd: ws.repoDir }).ctx, options), /fresh-self-review/);
+    assert.throws(() => attachDshModulator(createCordisMock({ cwd: ws.repoDir }).ctx, {
+      ...options, extraPacks: [makePack('needs-input', 'stack', [WIDEN_READ_RULE])],
+    }), /change_input/);
   });
 
   it('records only confirmed completed turns and respects downstream output blocks', async (t) => {
@@ -796,6 +802,33 @@ describe('DeepSeek Harness (dsh) v2 Adapter & Cordis Plugin (offline)', () => {
       'Expected missing-path note listing nearby sample.txt',
     );
 
+    handle.dispose();
+  });
+
+  it('shows the lines that a failed edit late in a long file was aimed at', async (t) => {
+    const ws = makeTempWorkspace();
+    t.after(() => ws.cleanup());
+    const lines = Array.from({ length: 1000 }, (_, i) => `const setting${i} = load(${i});`);
+    writeFileSync(join(ws.repoDir, 'long.mjs'), lines.join('\n'));
+    const cordis = createCordisMock({ cwd: ws.repoDir });
+    const handle = attachDshModulator(cordis.ctx, {
+      cwd: ws.repoDir, stateDir: ws.stateDir, mode: 'active', disabledRules: DSH_COMPATIBLE_DISABLED_RULES, env: {},
+    });
+    const agent = cordis.makeAgent('sess-late-edit');
+    await cordis.emitSerial('agent/created', { agent });
+    await cordis.preStep(agent);
+    const failed = await cordis.invokeTool({
+      agent, callId: 'late', name: 'edit',
+      args: { file_path: 'long.mjs', old_string: 'const setting900 = load(900)\n', new_string: '' },
+      execute: async () => ({
+        content: [{ type: 'text', text: 'old_string was not found in "long.mjs"' }],
+        isError: true,
+        error: { info: { code: 'FS_EDIT_NOT_FOUND' } },
+      }),
+    });
+    const note = extractMessageText(failed.additionalContexts[0].content);
+    assert.match(note, /\n901: const setting900 = load\(900\);\n/);
+    assert.doesNotMatch(note, /setting0 /);
     handle.dispose();
   });
 
@@ -1898,7 +1931,7 @@ test(
     }).trim(), PINNED_DSH_VERSION);
 
     // ------------------------------------------------------------------
-    // Case 1: Fail-closed activation when `fresh-self-review` is NOT disabled
+    // Case 1: Fail-closed activation when an approved team pack asks for `fresh-self-review`
     // ------------------------------------------------------------------
     {
       const ws = makeTempWorkspace('dsh-live-failclosed-');
@@ -1919,8 +1952,13 @@ test(
         DSH_MODULATOR_ROLE: 'build',
         DSH_MODULATOR_MODE: 'active',
         DSH_MODULATOR_STATE_DIR: ws.stateDir,
-        // Intentionally omit DSH_MODULATOR_DISABLE_RULES -> Guarantee 2 MUST fail closed!
       };
+      const review = loadBundledPacks({ registry: createDefaultRegistry() }).packs[0].pack.rules
+        .find((rule) => rule.id === 'fresh-self-review');
+      const team = makePack('team-review', 'team', [{ ...review, pack: 'team' }]);
+      mkdirSync(join(ws.repoDir, '.modulator'), { recursive: true });
+      writeFileSync(join(ws.repoDir, '.modulator', 'pack.json'), JSON.stringify(team));
+      createTrustStore({ stateDir: ws.stateDir }).approve({ repoPath: ws.repoDir, pack: team });
       const proc = await spawnDshHeadless({
         dshBin: installed.dshBin,
         cwd: ws.repoDir,
@@ -2016,7 +2054,6 @@ test(
         DSH_MODULATOR_ROLE: 'build',
         DSH_MODULATOR_MODE: 'active',
         DSH_MODULATOR_STACK: 'typescript-node',
-        DSH_MODULATOR_DISABLE_RULES: 'fresh-self-review',
         DSH_MODULATOR_STATE_DIR: ws.stateDir,
       };
 
@@ -2030,6 +2067,8 @@ test(
 
       assert.equal(proc.timedOut, false, `Timed out. stderr=${proc.stderr}`);
       assert.equal(proc.code, 0, `Expected exit 0, got ${proc.code}. stderr=${proc.stderr}\nstdout=${proc.stdout}`);
+      assert.equal(proc.stderr.match(/dsh cannot run these rules/g)?.length, 1, proc.stderr);
+      for (const line of proc.stdout.trim().split('\n')) JSON.parse(line);
       const stdoutEvents = parseJsonLines(proc.stdout);
       const finalEvent = stdoutEvents.findLast((e) => e?.type === 'final');
       assert.equal(finalEvent?.reason?.kind, 'completed');

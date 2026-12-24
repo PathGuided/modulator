@@ -105,7 +105,7 @@ export function armOrResetObligation({
   const anchorTurn = event.turn;
   const deadlineTurn = withinTurns !== null ? anchorTurn + withinTurns : null;
   const prefix = isObserver ? 'obs-obl' : 'obl';
-  const obligationId = boundedId(prefix, session.sessionId, rule.id, event.seq);
+  const obligationId = boundedId(prefix, session.sessionId, key, event.seq);
 
   const supSet = supersededRevisionsMap.get(key);
   const eventDiff = event.observations?.git?.diff_sha256 ?? null;
@@ -120,7 +120,7 @@ export function armOrResetObligation({
     call_id: event.call_id ?? null,
     tool: event.tool ?? null,
     path: event.path ?? null,
-    command: event.command ?? detectorOrigin?.command ?? null,
+    command: detectorOrigin?.command ?? event.command ?? null,
     diff_sha256: originDiff,
     revision_sha256: originRevision,
   };
@@ -253,7 +253,7 @@ export function evaluateObligationsForEvent({
       if (result.unknown) continue;
       deferred.delete(resolvedRule);
       if (!result.matched) continue;
-      for (const { facts, origin } of outcome.matches ?? [{}]) {
+      for (const { facts, origin } of [outcome, ...(outcome.additionalMatches ?? [])]) {
         // The rule can cover only some commands.
         if (when.command && origin && ![when.command].flat().some((pattern) => commandMatch(pattern, origin.command))) continue;
         // Preserve the unknown result of any previous check.
