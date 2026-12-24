@@ -18,6 +18,7 @@ import {
   isGitDiffCommand,
   isMixCheck,
 } from '../pi/observations.mjs';
+import { powerShellToPosix } from '../../shell-command.mjs';
 
 export { captureGitObservation, extractTestRunObservation, isGitDiffCommand };
 
@@ -109,8 +110,22 @@ export function normalizeDshToolName(toolName) {
   const raw = typeof toolName === 'string' ? toolName.trim() : '';
   if (!raw) return 'unknown';
   if (raw === 'glob') return 'find';
-  if (DSH_POWERSHELL_TOOL_NAMES.has(raw.toLowerCase())) return 'bash';
+  if (isPowerShellTool(raw)) return 'bash';
   return raw.slice(0, 128);
+}
+
+function isPowerShellTool(toolName) {
+  return typeof toolName === 'string' && DSH_POWERSHELL_TOOL_NAMES.has(toolName.trim().toLowerCase());
+}
+
+/**
+ * Read the command of a call by its native tool name. `readable` is the command in the POSIX syntax
+ * that the checks read, or null when there is none or the effect of a PowerShell command is not known.
+ */
+export function readDshCommand(nativeToolName, input) {
+  const raw = extractCommandFromInput(normalizeDshToolName(nativeToolName), input);
+  const readable = (raw && isPowerShellTool(nativeToolName) ? powerShellToPosix(raw) : raw) ?? null;
+  return { command: readable ?? raw, readable };
 }
 
 /**
@@ -364,6 +379,7 @@ export function captureObservationsForEvent({
   tool = null,
   path = null,
   command = null,
+  commandUnreadable = false,
   isError = false,
   exitCode = null,
   errorCode = null,
@@ -397,6 +413,7 @@ export function captureObservationsForEvent({
 
   const missing = Array.isArray(extraMissing) ? [...extraMissing] : [];
   const facts = extraFacts && typeof extraFacts === 'object' ? { ...extraFacts } : {};
+  if (commandUnreadable) facts.command_unreadable = true;
   const fileExcerpts = [];
   const dirListings = [];
   const testRuns = Array.isArray(previousTestRuns) ? [...previousTestRuns] : [];
