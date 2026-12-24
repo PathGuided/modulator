@@ -17,7 +17,9 @@ import {
   RE_NON_CHECK_TS_CMD,
 } from '../../detectors/helpers.mjs';
 import { commandAndArgs, splitCommands, tokenizeShell } from '../../habit-guards.mjs';
-import { filtersKeepEnd, parseShellCommand, readTestSummary, testCaseName, unwrapCommand } from '../../shell-command.mjs';
+import {
+  filtersKeepEnd, parseShellCommand, readTestSummary, testCaseName, unwrapCommand, withoutToolExtension,
+} from '../../shell-command.mjs';
 
 const DEFAULT_MAX_FILE_EXCERPT_CHARS = 8192;
 const MAX_SCHEMA_FILE_EXCERPT_CHARS = 32768;
@@ -975,7 +977,7 @@ function digestElixirInputs(listed) {
 }
 
 export function isMixCheck(command) {
-  const trimmed = command?.trim() ?? '';
+  const trimmed = withoutToolExtension(command?.trim() ?? '');
   return RE_ELIXIR_CHECK_CMD.test(trimmed) && !RE_ELIXIR_NON_CHECK_CMD.test(trimmed);
 }
 
@@ -1075,9 +1077,10 @@ function isWrappedTestRunner(segments) {
     segments[0].tokens.some((t) => t === '--test' || DIRECT_TEST_RUNNERS.has(basename(t)));
 }
 
-// Recognize Windows launchers for timing without changing check evidence.
-function timingCommandName(token) {
-  return basename(token).toLowerCase().replace(/\.(?:cmd|bat|exe|ps1)$/, '');
+// `cmd` is also a common folder name, so it needs an option such as `/c`.
+function isWindowsShell(words, index) {
+  const name = basename(withoutToolExtension(words[index])).toLowerCase();
+  return name === 'pwsh' || name === 'powershell' || (name === 'cmd' && Boolean(words[index + 1]?.startsWith('/')));
 }
 
 function classifyDirectCommandTokens(tokens, segCwd, repoRoot, rawText, depth = 0, timing) {
@@ -1099,7 +1102,7 @@ function classifyDirectCommandTokens(tokens, segCwd, repoRoot, rawText, depth = 
   let rest = invocation;
 
   const head = rest[0];
-  const headBase = timing ? timingCommandName(head) : basename(head).toLowerCase();
+  const headBase = basename(head).toLowerCase();
   if (timing && headBase === 'corepack') {
     const manager = /^(npm|pnpm|yarn)(?:@.+)?$/.exec(rest[1])?.[1];
     if (manager) {
@@ -1123,6 +1126,8 @@ function classifyDirectCommandTokens(tokens, segCwd, repoRoot, rawText, depth = 
   // Keep wrapper inspection separate from exit-code evidence. A timeout
   // left after unwrapping can have a duration supplied by the shell.
   if (timing && (/^g?timeout$/.test(headBase) || RE_MIGRATION.test(headBase))) timing.exempt = true;
+  // Commands for `cmd` and PowerShell are not read. They may hide a migration or a background process.
+  if (timing && isWindowsShell(invocation, 0)) timing.exempt = true;
   if (timing && headBase === 'env') {
     let i = 1;
     while (i < rest.length) {
@@ -1147,13 +1152,13 @@ function classifyDirectCommandTokens(tokens, segCwd, repoRoot, rawText, depth = 
       // A test name such as "timeout" is data, even after a package separator.
       if (TEST_SELECTORS.has(invocation[i - 1]) &&
           (PACKAGE_RUNNERS.has(headBase) || DIRECT_TEST_RUNNERS.has(headBase) || headBase === 'node')) continue;
-      const bin = timingCommandName(invocation[i]);
+      const bin = basename(withoutToolExtension(invocation[i])).toLowerCase();
       if (/^g?timeout$/.test(bin) && invocation[i + 1]) {
         // A positive duration is recognizable even behind a custom launcher.
         const nested = unwrapCommand(invocation.slice(i));
         timing.exempt = nested.timeLimited || (launcher && nested.tokens[0] === invocation[i]);
       }
-      if ((launcher || depth > 0) && (PACKAGE_RUNNERS.has(bin) || /^(?:ba|da|z|k)?sh$/.test(bin))) {
+      if ((launcher || depth > 0) && (PACKAGE_RUNNERS.has(bin) || /^(?:ba|da|z|k)?sh$/.test(bin) || isWindowsShell(invocation, i))) {
         timing.exempt = true;
       }
     }
@@ -1232,7 +1237,7 @@ function classifyDirectCommandTokens(tokens, segCwd, repoRoot, rawText, depth = 
     }
     const sub = rest[j];
     if (!sub) return { kind: 'other', raw: rawText };
-    const subBase = basename(sub).toLowerCase();
+    const subBase = basename(withoutToolExtension(sub)).toLowerCase();
     if (TS_COMPILER_BINS.has(subBase)) {
       return parseTscInvocation(rest.slice(j + 1), segCwd, rawText);
     }
@@ -1284,7 +1289,7 @@ function classifyDirectCommandTokens(tokens, segCwd, repoRoot, rawText, depth = 
 
     // `pnpm exec tsc ...` / `yarn exec tsc ...` / `yarn tsc ...`
     if ((headBase === 'pnpm' || headBase === 'yarn') && sub === 'exec' && rest[subIdx + 1]) {
-      const bin = basename(rest[subIdx + 1]).toLowerCase();
+      const bin = basename(withoutToolExtension(rest[subIdx + 1])).toLowerCase();
       if (TS_COMPILER_BINS.has(bin)) {
         return parseTscInvocation(rest.slice(subIdx + 2), effectiveSegCwd, rawText);
       }
@@ -1589,7 +1594,7 @@ function shellSyntax(command, keepSubstitutions = false) {
       if (part.startsWith('"') && expands(part)) return part;
       return 'x';
     });
-  return [syntax, ...expansions].join('\n');
+  return withoutToolExtension([syntax, ...expansions].join('\n'));
 }
 
 // Read ordinary shell lists for timing only. Preserve arguments verbatim,
@@ -1640,7 +1645,7 @@ function missingTimeLimit(command, cwd) {
       // parser cannot isolate them, keep potential hazards visible.
       const source = shellSyntax(command, true);
       if (RE_BACKGROUND_JOB.test(source) || /(?<![\w-])g?timeout\s/.test(source)) return null;
-      if (/\b(?:npm|npx|pnpm|yarn|bun(?!\s+(?:-|<))|(?:ba|da|z|k)?sh)(?:\.(?:cmd|bat|exe|ps1))?\s/i.test(source)) return null;
+      if (/\b(?:npm|npx|pnpm|yarn|bun(?!\s+(?:-|<))|(?:ba|da|z|k)?sh|pwsh|powershell|cmd(?=\s+\/))\s/i.test(source)) return null;
     }
   }
   return analysis?.isTestRun || RE_INLINE_SCRIPT.test(shell) || RE_PIPED_SCRIPT.test(shell) ? 'check' : 'other';

@@ -2644,11 +2644,11 @@ test('TypeScript observation requires compatible emitted extensions, live import
 });
 
 // node --test --test-name-pattern='Pi bash gate' test/pi-adapter.test.mjs
-for (const [stack, ruleId, path, source, check, powerShellCheck] of [
+for (const [stack, ruleId, path, source, check, ...powerShellChecks] of [
   ['typescript-node', 'ts-typecheck-before-finish', 'src/app.ts', 'export const value = 1;', 'tsc --noEmit src/app.ts',
-    '.\\node_modules\\.bin\\tsc --noEmit src\\app.ts'],
+    '.\\node_modules\\.bin\\tsc --noEmit src\\app.ts', 'npx.cmd tsc --noEmit src\\app.ts'],
   ['elixir', 'elixir-compile-and-test-before-finish', 'src/app.ex', 'defmodule App do end', 'mix compile --warnings-as-errors',
-    'mix test test\\app_test.exs'],
+    'mix test test\\app_test.exs', 'mix.bat test test\\app_test.exs'],
 ]) {
   async function startSession(t, initialSource) {
     const env = makeTempGitRepo();
@@ -2708,23 +2708,25 @@ for (const [stack, ruleId, path, source, check, powerShellCheck] of [
   });
 
   // node --test --test-name-pattern='Pi powershell gate' test/pi-adapter.test.mjs
-  test(`Pi powershell gate for ${stack} accepts a passing check and nothing it cannot read`, async (t) => {
-    const { cwd, controller, bash, triggers } = await startSession(t);
-    const powershell = (command, result = { text: '', exitCode: 0 }) => bash(command, () => result, 'powershell');
-    await bash('edit', () => {
-      writeFileSync(join(cwd, path), source);
-      return { exitCode: 0 };
-    }, 'powershell');
-    assert.equal(triggers().length, 1);
-    await powershell(powerShellCheck, { text: 'failed', exitCode: 1, isError: true });
-    await powershell(`Set-Location ..\\other && ${powerShellCheck}`);
-    await powershell(`${powerShellCheck}; if ($?) { exit 0 }`);
-    assert.deepEqual((await controller.onFinishAttempt()).ruleIds, [ruleId]);
-    assert.notEqual(triggers()[0].response.cleared_finish_gate, true);
-    await powershell(powerShellCheck);
-    assert.equal(triggers()[0].response.cleared_finish_gate, true);
-    assert.equal((await controller.onFinishAttempt()).accepted, true);
-  });
+  for (const powerShellCheck of powerShellChecks) {
+    test(`Pi powershell gate for ${stack} accepts a passing check and nothing it cannot read (${powerShellCheck})`, async (t) => {
+      const { cwd, controller, bash, triggers } = await startSession(t);
+      const powershell = (command, result = { text: '', exitCode: 0 }) => bash(command, () => result, 'powershell');
+      await bash('edit', () => {
+        writeFileSync(join(cwd, path), source);
+        return { exitCode: 0 };
+      }, 'powershell');
+      assert.equal(triggers().length, 1);
+      await powershell(powerShellCheck, { text: 'failed', exitCode: 1, isError: true });
+      await powershell(`Set-Location ..\\other && ${powerShellCheck}`);
+      await powershell(`${powerShellCheck}; if ($?) { exit 0 }`);
+      assert.deepEqual((await controller.onFinishAttempt()).ruleIds, [ruleId]);
+      assert.notEqual(triggers()[0].response.cleared_finish_gate, true);
+      await powershell(powerShellCheck);
+      assert.equal(triggers()[0].response.cleared_finish_gate, true);
+      assert.equal((await controller.onFinishAttempt()).accepted, true);
+    });
+  }
 
   // node --test --test-name-pattern='Pi bash gate.*interrupted' test/pi-adapter.test.mjs
   for (const interruption of ['timedOut', 'cancelled']) {

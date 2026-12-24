@@ -18,6 +18,7 @@ import {
   matchesAnyGlob,
   unknownResult,
 } from './helpers.mjs';
+import { withoutToolExtension } from '../shell-command.mjs';
 
 function getCurrentElixirDigest(event, state) {
   const facts = event?.observations?.facts;
@@ -28,7 +29,7 @@ function getCurrentElixirDigest(event, state) {
 }
 
 function mixCheckKey(run) {
-  const command = run.command.trim();
+  const command = withoutToolExtension(run.command.trim());
   if (RE_ELIXIR_NON_CHECK_CMD.test(command) || /[;&|\r\n`$<>]/.test(command)) return null;
   const target = run.target?.trim();
   if (target && /^(?:elixir|mix):(?:compile|test)(?::.+)?$/i.test(target)) return target;

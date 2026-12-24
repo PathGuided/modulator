@@ -613,6 +613,54 @@ async function powerShellFor(t) {
   return { engine, controller, run };
 }
 
+// node --test --test-name-pattern='Windows file names' test/test-runs.test.mjs
+test('Windows file names of known tools read like the plain names', (t) => {
+  const cwd = repo(t, { typecheck: 'tsc --noEmit', test: 'node --test', build: 'node build.mjs', deploy: 'prisma migrate deploy' });
+  mkdirSync(join(cwd, 'npm.cmd'));
+  const read = (command) => {
+    const analysis = pi.analyzeVerificationCommand(command, { cwd });
+    const { facts } = pi.captureObservationsForEvent({ cwd, tool: 'bash', eventType: 'tool_call', command });
+    const limit = facts.unlimited_test_run ? 600 : facts.unlimited_command ? 1800 : null;
+    return [analysis?.isTypecheck ? 'types' : analysis ? 'test' : null, limit];
+  };
+  for (const [command, check, limit] of [
+    ['npm.cmd run typecheck', 'types', 600],
+    ['NPM.CMD run typecheck', 'types', 600],
+    ['npx.ps1 tsc --noEmit', 'types', 600],
+    ['node_modules/.bin/tsc.cmd --noEmit', 'types', 600],
+    ['node_modules/.bin/tsc.exe --noEmit', 'types', 600],
+    ['pnpm.cmd exec tsc.cmd --noEmit', 'types', 600],
+    ['env CI=1 npm.cmd test', 'test', 600],
+    ['timeout 60 npm.cmd test', 'test', null],
+    ['mix.bat test', 'test', 600],
+    ['pytest.exe', 'test', 600],
+    ['node.exe -e "run()"', null, 600],
+    ['npm.cmd run build', null, 1800],
+    // The script runs a migration.
+    ['npm.cmd run deploy', null, null],
+    ['echo yes | npm.cmd run deploy', null, null],
+    ['cross-env CI=1 npm.cmd run deploy', null, null],
+    ['out=$(npm.cmd run deploy)', null, null],
+    ['timeout.exe 3600 make', null, null],
+    // These shells run commands that Modulator does not read.
+    ['cmd /c "npm run deploy"', null, null],
+    ['cmd.exe //c start node server.js', null, null],
+    ['pwsh -Command "npm run deploy"', null, null],
+    ['out=$(powershell.exe -File deploy.ps1)', null, null],
+    // Not a tool: a project script, a folder or an argument.
+    ['./build.cmd', null, 1800],
+    ['./go.bat test', null, 1800],
+    ['./npm.bat test', null, 1800],
+    ['./tsc.cmd --noEmit', null, 1800],
+    // This launcher hides a failure: it does not return the exit code of `mix`.
+    ['mix.ps1 test', null, 1800],
+    ['./rollback.cmd', null, null],
+    ['cd npm.cmd && npm test', 'test', 600],
+    ['npm.cmd/run.sh test', null, 1800],
+    ['go build ./cmd', null, 1800],
+  ]) assert.deepEqual(read(command), [check, limit], command);
+});
+
 // node --test --test-name-pattern='PowerShell command counts' test/test-runs.test.mjs
 test('a PowerShell command counts as a passing check only when its result is certain', () => {
   const passed = (command, exitCode = 0) => {
@@ -679,7 +727,8 @@ test('shell rules apply to commands run through the powershell tool', async (t) 
 
   const command = String.raw`npx jest src\login.test.js`;
   await run(command, { output: '✔ login (1ms)' });
-  for (let i = 0; i < 2; i += 1) await run(command, { output: '✖ login (1ms)', exitCode: 1 });
+  // `npx.cmd` runs the same check, so its failures count against the earlier pass.
+  for (let i = 0; i < 2; i += 1) await run(command.replace('npx', 'npx.cmd'), { output: '✖ login (1ms)', exitCode: 1 });
   const refusedBy = async () => (await controller.onFinishAttempt({ finish_kind: 'completion_tool' })).ruleIds ?? [];
   assert.ok((await refusedBy()).includes('green-checkpoint'));
   await run(command, { output: '✔ login (1ms)' });

@@ -6,6 +6,22 @@ const RE_DURATION = /^(?:\d+\.?\d*|\.\d+)[smhd]?$/;
 const RE_NULL_REDIRECT = /^(?:[12&]?>>?|<)\/dev\/null$/;
 const RE_REDIRECT_OPERATOR = /^(?:[12&]?>>?|<)$/;
 
+// Names that Windows installers give these tools. npm and pnpm write `.cmd` and `.ps1` launchers
+// for package commands, and Bun writes `.exe`. The list depends on the tool, so a project's own
+// `./go.bat` or `./migrate.cmd` stays an unknown script, as does any file directly in the current
+// folder. Every launcher here returns the tool's exit code. `mix.ps1` does not, so a failed run
+// could look like a pass.
+const RE_WINDOWS_TOOL = new RegExp(String.raw`(?<=^|[\s;&|(/\\])(?<!(?:^|[\s;&|(])\.[/\\])(?:` + [
+  String.raw`(npm|npx|pnpm|yarn|bun|bunx|corepack|tsc|vue-tsc|ts-node|tsx|esbuild|swc|vitest|jest|mocha|ava|cross-env(?:-shell)?|dotenvx?)\.(?:cmd|ps1|exe)`,
+  String.raw`(node|go|cargo|python[\d.]*|pytest|env|sudo|g?timeout|cmd|pwsh|powershell|(?:ba|da|z|k)?sh)\.exe`,
+  String.raw`(mix|rspec|phpunit)\.bat`,
+].join('|') + String.raw`)(?=$|[\s;&|)<>])`, 'gi');
+
+/** Replace the Windows file name of a known tool by its plain name: `bin/TSC.CMD` is `bin/tsc`. */
+export function withoutToolExtension(text) {
+  return text.replace(RE_WINDOWS_TOOL, (_match, ...names) => names.slice(0, 3).find(Boolean).toLowerCase());
+}
+
 /**
  * Split a command into `&&` / `;` segments. Each segment has:
  * - `tokens`: the command without `timeout`, `time`, `env` or harmless redirections
@@ -162,7 +178,7 @@ export function powerShellToPosix(command) {
     filters.every(words => supported(words?.[0]))) ? posix : null;
 }
 
-// Remove wrappers that keep the exit code of the command they run.
+// Remove wrappers that keep the exit code of the command they run, and name that command plainly.
 export function unwrapCommand(words) {
   const env = [];
   let rest = words;
@@ -196,7 +212,8 @@ export function unwrapCommand(words) {
     if (!rest[next] || rest[next].startsWith('-')) break;
     rest = rest.slice(next);
   }
-  return { tokens: [...env, ...rest], timeLimited };
+  const [command, ...args] = rest;
+  return { tokens: command ? [...env, withoutToolExtension(command), ...args] : env, timeLimited };
 }
 
 function splitOutsideQuotes(str, delimiter) {

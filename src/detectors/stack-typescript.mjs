@@ -24,6 +24,7 @@ import {
   testRunPassed,
   unknownResult,
 } from './helpers.mjs';
+import { withoutToolExtension } from '../shell-command.mjs';
 
 const RE_TS_ESM_CODE = /\b(?:TS2834|TS2835|ERR_MODULE_NOT_FOUND)\b/;
 const RE_RELATIVE_SPECIFIER = /['"`](\.\.?\/[^'"`\s]+)['"`]/;
@@ -55,9 +56,10 @@ function compilerCheckKey(run, accepted) {
   if (RE_NON_CHECK_TS_CMD.test(run.command)) return null;
   const target = run.target?.trim();
   if (target && RE_COMPILER_TARGET.test(target)) return target;
-  const possibleCheck = RE_TS_COMPILER_CMD.test(run.command) || /\btypecheck\b/i.test(run.command) ||
+  const command = withoutToolExtension(run.command);
+  const possibleCheck = RE_TS_COMPILER_CMD.test(command) || /\btypecheck\b/i.test(command) ||
     (Array.isArray(accepted) && accepted.includes(run.command.trim()));
-  return possibleCheck ? run.command : null;
+  return possibleCheck ? command : null;
 }
 
 function matchesImport(diagnostic, specifier) {
