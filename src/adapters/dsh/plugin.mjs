@@ -37,12 +37,12 @@ import {
   captureObservationsForEvent,
   captureOutputSummary,
   checkoutRoot,
-  extractCommandFromInput,
   extractDshErrorCode,
   extractDshExitCode,
   extractPathFromInput,
   isPathOutsideCheckout,
   normalizeDshToolName,
+  readDshCommand,
   sha256Prefixed,
 } from './observations.mjs';
 
@@ -560,7 +560,7 @@ export function attachDshModulator(ctx, options = {}) {
         ? exec.arguments
         : {};
     const pathVal = extractPathFromInput(inputObj, st.cwd);
-    const commandVal = extractCommandFromInput(toolName, inputObj);
+    const { command: commandVal, readable } = readDshCommand(exec.name, inputObj);
     const callIdx = st.turnCallIndex++;
     const turnCount = Math.max(1, callIdx + 1);
 
@@ -570,7 +570,7 @@ export function attachDshModulator(ctx, options = {}) {
       role: st.role,
       tool: toolName,
       path: pathVal ?? null,
-      command: commandVal ?? null,
+      command: readable,
       elapsedMs: elapsedMs(st),
       maxElapsedMs,
     });
@@ -606,7 +606,8 @@ export function attachDshModulator(ctx, options = {}) {
       input: structuredClone(inputObj),
       path: pathVal,
       command: commandVal,
-      startDigests: st.stackSession.beforeCall(st.cwd, toolName, commandVal),
+      readable,
+      startDigests: st.stackSession.beforeCall(st.cwd, toolName, readable),
       callIndex: callIdx,
       turnCallCount: turnCount,
       blocked: effectiveMode === 'active' && Boolean(deliveryCtx.block?.block),
@@ -750,7 +751,7 @@ export function attachDshModulator(ctx, options = {}) {
 
       const inputObj = tracked?.input ?? (exec.arguments && typeof exec.arguments === 'object' ? exec.arguments : {});
       const pathVal = tracked?.path ?? extractPathFromInput(inputObj, st.cwd);
-      const commandVal = tracked?.command ?? extractCommandFromInput(toolName, inputObj);
+      const { command: commandVal, readable } = tracked ?? readDshCommand(exec.name, inputObj);
       const originalContent = Array.isArray(downstream?.content)
         ? downstream.content.map((b) => structuredClone(b))
         : Array.isArray(result?.content)
@@ -774,7 +775,8 @@ export function attachDshModulator(ctx, options = {}) {
         role: st.role,
         tool: toolName,
         path: pathVal ?? null,
-        command: commandVal ?? null,
+        command: readable,
+        commandUnreadable: Boolean(commandVal) && !readable,
         isError,
         exitCode,
         errorCode,

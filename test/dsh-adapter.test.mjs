@@ -939,6 +939,53 @@ describe('DeepSeek Harness (dsh) v2 Adapter & Cordis Plugin (offline)', () => {
     assert.equal((await cordis.turnStopping(agent)).length, 1);
   });
 
+  // node --test --test-name-pattern='dsh pwsh gates' test/dsh-adapter.test.mjs
+  it('dsh pwsh gates accept a passing check and nothing they cannot read', async (t) => {
+    const ws = makeTempWorkspace();
+    t.after(ws.cleanup);
+    const cwd = ws.repoDir;
+    const cordis = createCordisMock({ cwd });
+    const handle = attachDshModulator(cordis.ctx, {
+      cwd, stateDir: ws.stateDir, role: 'build', mode: 'active', env: {}, captureEvents: true,
+      stacks: ['typescript-node', 'elixir'], disabledRules: DSH_COMPATIBLE_DISABLED_RULES,
+    });
+    t.after(() => handle.dispose());
+    const agent = cordis.makeAgent('pwsh-stack-checks');
+    await cordis.preStep(agent);
+    let call = 0;
+    const pwsh = (command, change) => cordis.invokeTool({
+      agent, callId: `pwsh-${++call}`, name: 'pwsh', args: { command },
+      execute: async () => {
+        change?.();
+        return { content: [], isError: false, value: { kind: 'exited', exitCode: 0 } };
+      },
+    });
+    const ts = 'ts-typecheck-before-finish';
+    const elixir = 'elixir-compile-and-test-before-finish';
+    const open = () => handle.engine.getOpenObligations(agent.session.id)
+      .map(o => o.rule_id).filter(id => id === ts || id === elixir).sort();
+    // An edit through a command that cannot be read still opens the gates.
+    await pwsh("$text = 'x'; Set-Content src\\app.ts $text", () => {
+      writeFileSync(join(cwd, 'src/app.ts'), 'export const hi = 1;');
+      writeFileSync(join(cwd, 'config.exs'), '');
+    });
+    assert.deepEqual(open(), [elixir, ts]);
+    for (const command of [
+      String.raw`tsc --noEmit src/app.ts C:\; echo done`, // Ends with the result of `echo`.
+      String.raw`Set-Location ..\other && tsc --noEmit src/app.ts`,
+      'mix test; if ($?) { exit 0 }',
+    ]) {
+      await pwsh(command);
+      assert.deepEqual(open(), [elixir, ts], command);
+    }
+    // The engine reads this fact, so exit code 0 cannot satisfy a rule with `expect.command` either.
+    assert.equal(handle.getEmittedEvents().at(-1).observations.facts.command_unreadable, true);
+    await pwsh(String.raw`.\node_modules\.bin\tsc --noEmit src\app.ts`);
+    assert.deepEqual(open(), [elixir]);
+    await pwsh(String.raw`mix test test\app_test.exs`);
+    assert.deepEqual(open(), []);
+  });
+
   // node --test --test-name-pattern='dsh credits a diff' test/dsh-adapter.test.mjs
   it('dsh credits a diff read with a new file present, including output cut at the capture limit', async (t) => {
     const ws = makeTempWorkspace();
