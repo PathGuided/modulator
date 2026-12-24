@@ -251,7 +251,7 @@ export function updateSessionFromEvent(session, event, { chargeReviewsAndRetries
   if (review) {
     // The reviewer sees a frozen snapshot, even if the builder has moved on.
     if (review.verdict === 'pass' || review.verdict === 'needs-fix') {
-      session.lastReviewDiffSha256 = session.pendingReview?.diffSha256 ?? git?.diff_sha256 ?? session.lastReviewDiffSha256;
+      session.lastReviewDiffSha256 = session.pendingReview?.diffSha256 ?? git?.review_sha256 ?? git?.diff_sha256 ?? session.lastReviewDiffSha256;
     }
     session.pendingReview = null;
   }

@@ -266,12 +266,12 @@ export function captureDirectoryListing(cwd, targetPath, options = {}) {
   }
 }
 
-function runGit(cwd, args, timeoutMs = DEFAULT_GIT_TIMEOUT_MS) {
+export function runGit(cwd, args, timeoutMs = DEFAULT_GIT_TIMEOUT_MS, env = {}) {
   return execFileSync('git', args, {
     cwd,
     encoding: 'utf8',
     timeout: timeoutMs,
-    env: { ...process.env, GIT_OPTIONAL_LOCKS: '0' },
+    env: { ...process.env, GIT_OPTIONAL_LOCKS: '0', ...env },
     maxBuffer: DEFAULT_GIT_MAX_BUFFER,
     stdio: ['ignore', 'pipe', 'pipe'],
   });

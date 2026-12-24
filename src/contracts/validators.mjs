@@ -287,6 +287,7 @@ const DIR_LISTING_ALLOWED = new Set(['path', 'entries', 'truncated']);
 const GIT_OBS_ALLOWED = new Set([
   'head_sha', 'branch', 'dirty', 'changed_files', 'untracked_files',
   'diff_lines', 'diff_sha256', 'diff_read_sha256', 'problems',
+  'review_base_sha', 'review_sha256', 'unreviewable_commits',
 ]);
 const TEST_RUN_ALLOWED = new Set([
   'command', 'passed', 'exit_code', 'target', 'revision_sha256', 'failed_cases', 'passed_cases',
@@ -406,6 +407,11 @@ function validateObservations(obs, path, issues) {
       if (Object.hasOwn(g, 'diff_sha256')) checkPatternString(g.diff_sha256, RE_SHA256_PREFIXED, 'sha256:<64-hex>', `${gp}.diff_sha256`, issues);
       if (Object.hasOwn(g, 'diff_read_sha256') && g.diff_read_sha256 !== null) {
         checkPatternString(g.diff_read_sha256, RE_SHA256_PREFIXED, 'sha256:<64-hex> or null', `${gp}.diff_read_sha256`, issues);
+      }
+      if (Object.hasOwn(g, 'review_base_sha')) checkPatternString(g.review_base_sha, RE_GIT_SHA, 'git SHA hex', `${gp}.review_base_sha`, issues);
+      if (Object.hasOwn(g, 'review_sha256')) checkPatternString(g.review_sha256, RE_SHA256_PREFIXED, 'sha256:<64-hex>', `${gp}.review_sha256`, issues);
+      if (Object.hasOwn(g, 'unreviewable_commits') && typeof g.unreviewable_commits !== 'boolean') {
+        addIssue(issues, CONTRACT_ERROR_CODES.INVALID_TYPE, `${gp}.unreviewable_commits`, `${gp}.unreviewable_commits: expected boolean`);
       }
     }
   }

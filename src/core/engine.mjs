@@ -772,7 +772,8 @@ export function createEngine({
           if (!trig.matched) {
             // There are changes, but not enough evidence to tell whether they need a review.
             if (trig.unknown && Object.hasOwn(resolvedRule.rule.do, 'review')) {
-              reviewUndetermined ||= session.hasUncommittedChanges;
+              reviewUndetermined ||= session.hasUncommittedChanges ||
+                event.observations?.git?.unreviewable_commits === true;
             }
             continue;
           }
@@ -877,7 +878,7 @@ export function createEngine({
         const recordId = boundedId('rec', event.session_id, ++recordCounter);
 
         if (cand.action_type === 'review' && item.status === 'selected') {
-          session.pendingReview = { recordId, diffSha256: session.lastDiffSha256 };
+          session.pendingReview = { recordId, diffSha256: event.observations?.git?.review_sha256 ?? session.lastDiffSha256 };
         }
 
         // If a tool_call is refused in active mode, it will not execute, so remove it from openToolCalls.
