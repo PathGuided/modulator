@@ -399,6 +399,9 @@ test('wrapped and redirected commands retain explicit limits and package exempti
     ['pnpm exec timeout 3600 make', false, false],
     ['echo data | exec timeout 3600 make', false, false],
     ['pnpm exec node server.mjs', false, true],
+    ['corepack pnpm run deploy', false, false],
+    ['corepack yarn run deploy', false, false],
+    ['corepack pnpm@9 run build', false, true],
     ['if [ -f package.json ]; then timeout 3600 npm test; fi', false, false],
     ['if [ -f package.json ]; then npm run deploy; fi', false, false],
     ['if [ -f package.json ]; then npm run build; fi', false, true],
@@ -483,6 +486,12 @@ test('an uncertain package location or unreadable manifest cannot authorize a ti
   assert.equal(timed('npm publish ./app'), false);
   assert.equal(timed('cd app && npm run deploy'), true);
   assert.equal(timed('cd app || npm run deploy'), false);
+  assert.equal(timed('cd app && npm install'), true);
+  writeFileSync(join(cwd, 'package.json'), JSON.stringify({
+    workspaces: ['app'], scripts: { postinstall: 'prisma migrate deploy' },
+  }));
+  assert.equal(timed('cd app && npm install'), false);
+  assert.equal(timed('cd app && npm ci'), false);
   writeFileSync(join(dir, 'package.json'), JSON.stringify({
     scripts: { build: 'prisma migrate deploy' }, padding: 'x'.repeat(1024 * 1024),
   }));

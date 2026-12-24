@@ -112,7 +112,7 @@ const SHELL_PREFIXES = new Set(['if', 'then', 'elif', 'else', 'while', 'until', 
 const PACKAGE_RUNNERS = new Set(['npm', 'pnpm', 'yarn', 'npx', 'bun', 'bunx']);
 const COMMAND_WRAPPERS = new Set([
   'env', 'sudo', 'command', 'exec', 'time', 'nice', 'nohup', 'xargs', 'bundle', 'uv', 'poetry',
-  'cross-env', 'cross-env-shell', 'dotenv', 'dotenvx', 'stdbuf', 'setsid', 'chronic',
+  'corepack', 'cross-env', 'cross-env-shell', 'dotenv', 'dotenvx', 'stdbuf', 'setsid', 'chronic',
   ...PACKAGE_RUNNERS,
 ]);
 const RE_DYNAMIC_TARGET = /[$~*?{\[]/;
@@ -725,7 +725,8 @@ function loadTsconfigChain(root, tsconfigPath, visited = new Set(), depth = 0) {
   };
 }
 
-function readNearestPackageJson(root, startDirAbs, timing) {
+function readNearestPackageJson(root, startDirAbs, timing, checkWorkspaces = false) {
+  let nearest = null;
   let current = resolveInsideCheckout(root, startDirAbs).absPath ?? root;
   const rootReal = canonicalPath(root);
   while (true) {
@@ -734,7 +735,18 @@ function readNearestPackageJson(root, startDirAbs, timing) {
     if (file) {
       try {
         const parsed = JSON.parse(file.text);
-        if (parsed && typeof parsed === 'object') return { ...file, parsed };
+        if (parsed && typeof parsed === 'object') {
+          nearest ??= { ...file, parsed };
+          if (!checkWorkspaces) return nearest;
+          // An install from a workspace can also run the root package's hooks.
+          if (parsed.workspaces) {
+            timing.exempt = true;
+            return nearest;
+          }
+        } else if (timing) {
+          timing.exempt = true;
+          return null;
+        }
       } catch {
         if (timing) timing.exempt = true;
         return { ...file, parsed: null };
@@ -742,7 +754,7 @@ function readNearestPackageJson(root, startDirAbs, timing) {
     }
     // An unreadable manifest still shadows its parent. A bounded read can
     // fail for size, permissions or a link that leaves the checkout.
-    if (timing) {
+    if (timing && !file) {
       try {
         if (lstatSync(pkgPath, { throwIfNoEntry: false })) timing.exempt = true;
       } catch {
@@ -755,7 +767,7 @@ function readNearestPackageJson(root, startDirAbs, timing) {
     if (outside(relative(rootReal, parent))) break;
     current = parent;
   }
-  return null;
+  return nearest;
 }
 
 function findNearestTsconfig(root, startDirAbs) {
@@ -1069,6 +1081,12 @@ function classifyDirectCommandTokens(tokens, segCwd, repoRoot, rawText, depth = 
 
   const head = rest[0];
   const headBase = basename(head).toLowerCase();
+  if (timing && headBase === 'corepack') {
+    const manager = /^(npm|pnpm|yarn)(?:@.+)?$/.exec(rest[1])?.[1];
+    if (manager) {
+      return classifyDirectCommandTokens([manager, ...rest.slice(2)], segCwd, repoRoot, rawText, depth, timing);
+    }
+  }
   if (timing && PACKAGE_RUNNERS.has(headBase)) {
     // Strip optional flags before deciding whether the separator precedes
     // a script name or introduces arguments for an already selected script.
@@ -1302,7 +1320,8 @@ function classifyDirectCommandTokens(tokens, segCwd, repoRoot, rawText, depth = 
 
     // Inspect package.json scripts when inside a checkout to verify real compiler invocation.
     if (repoRoot && effectiveSegCwd && depth < MAX_SCRIPT_RESOLVE_DEPTH) {
-      const pkg = readNearestPackageJson(repoRoot, effectiveSegCwd, timing);
+      const install = hooks === INSTALL_HOOKS || hooks === INSTALL_TEST_HOOKS;
+      const pkg = readNearestPackageJson(repoRoot, effectiveSegCwd, timing, install);
       if (hooks) {
         for (const name of hooks) {
           const body = pkg?.parsed?.scripts?.[name];
