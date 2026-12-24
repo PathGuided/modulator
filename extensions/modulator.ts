@@ -471,6 +471,8 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 		let v2Resolution: any = null;
 		let v2Discovery: any = null;
 		let v2ActivationError: string | null = null;
+		let v2RecordsProblem: string | null = null; // Where and why this activation saves no records.
+		let v2RecordsWarned = false; // Once per session, although packs can reload.
 		let v2FinishAccepted = false;
 		// Requirement IDs of the matrix recorded for the current build; a certification must cover them.
 		let v2MatrixIds: string[] = [];
@@ -679,6 +681,12 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 
 		// ---------------- V2 Engine Initialization & Rebuild ----------------
 
+		// Without a UI, stdout can carry JSON lines, so warnings go to stderr.
+		const warn = (ctx: ExtensionContext, message: string) => {
+			if (ctx.hasUI) ctx.ui.notify(message, "warning");
+			else process.stderr.write(message + "\n");
+		};
+
 		const stopV2 = () => {
 			if (v2Adapter && v2Controller) {
 				const st = v2Controller.getState();
@@ -701,6 +709,7 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 			lastCtx = ctx;
 			v2FinishAccepted = false;
 			v2ActivationError = null;
+			v2RecordsProblem = null;
 
 			const stateDir = getStateDir();
 			const trustStorePath = getTrustStorePath();
@@ -751,6 +760,13 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 			});
 			v2Resolution = resolution;
 
+			const stopRecords = (err: unknown) => {
+				v2RecordsProblem = `${recordsDir} (${(err as Error).message})`;
+				// An isolated review uses the folder of its build, which reports the problem.
+				if (v2RecordsWarned || v2ReviewDepth > 0) return;
+				v2RecordsWarned = true;
+				warn(ctx, `modulator: records are not being saved in ${v2RecordsProblem}. This does not stop the rules.`);
+			};
 			try {
 				v2RecordStore = createRecordStore({
 					stateDir,
@@ -760,22 +776,16 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 					provider: ctx.model?.provider ?? null,
 					model: modelLabel,
 					mode: v2Mode,
+					onWriteError: stopRecords,
 				});
 			} catch (err) {
 				v2RecordStore = null;
-				if (ctx.hasUI) {
-					ctx.ui.notify(
-						`modulator: local record store unavailable (${(err as Error).message})`,
-						"warning",
-					);
-				}
+				stopRecords(err);
 			}
 
 			const warnEventCapture = (err: unknown) => {
 				v2EventStore = null;
-				const message = `modulator: local event store unavailable (${(err as Error).message})`;
-				if (ctx.hasUI) ctx.ui.notify(message, "warning");
-				else process.stderr.write(message + "\n");
+				warn(ctx, `modulator: local event store unavailable (${(err as Error).message})`);
 			};
 			v2EventStore = null;
 			if (eventsDir && v2Mode !== "off") {
@@ -995,9 +1005,7 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 			v1WarnedMismatch = mismatch;
 
 			const expected = new Intl.ListFormat("en", { type: "disjunction" }).format(profileModels(v1Loaded.profile));
-			const message = `modulator: v1 profile ${v1Loaded.profile.profile_id} does not match the current model ${modelLabel}, so none of its rules will run. It expects ${expected}.`;
-			if (ctx.hasUI) ctx.ui.notify(message, "warning");
-			else process.stderr.write(message + "\n");
+			warn(ctx, `modulator: v1 profile ${v1Loaded.profile.profile_id} does not match the current model ${modelLabel}, so none of its rules will run. It expects ${expected}.`);
 		};
 
 		const rebuildV1Session = (ctx: ExtensionContext) => {
@@ -1053,7 +1061,7 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 					`packs: ${packsSummary || "none"}`,
 					`active_rules: ${v2Resolution?.activeRules?.length ?? 0}`,
 					...untrackedStackLines(),
-					`records_dir: ${v2RecordStore?.recordsDir ?? "unavailable"}`,
+					`records_dir: ${v2RecordsProblem ? `not saving in ${v2RecordsProblem}` : v2RecordStore?.recordsDir ?? "unavailable"}`,
 					`events_dir: ${v2EventStore?.eventsDir ?? "disabled or unavailable"}`,
 					`trust_store: ${v2TrustStore?.storePath ?? "unavailable"}`,
 					...(v2Resolution?.warnings?.length
@@ -1483,6 +1491,7 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 			stopV2();
 			previousReviewPasses = 0;
 			v2MatrixIds = [];
+			v2RecordsWarned = false;
 			lastCtx = ctx;
 			const offByEnv = isTruthyEnv(readEnvWithFallback("PI_MODULATOR_OFF", "MODULATOR_OFF"));
 			const shadowByEnv = isTruthyEnv(process.env.MODULATOR_SHADOW);

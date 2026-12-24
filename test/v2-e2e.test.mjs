@@ -1360,6 +1360,52 @@ test('v1 profile mismatch warns once per model change and never for a match, an 
   ]) assert.deepEqual(mismatches(await start(quiet)), []);
 });
 
+// node --test --test-name-pattern='records folder' test/v2-e2e.test.mjs
+test('v2 keeps its rules and warns once when the records folder cannot be written', async t => {
+  const ws = makeTempGitRepo();
+  t.after(ws.cleanup);
+  // Files where folders are needed fail on every platform and for every user.
+  const file = join(ws.outer, 'file');
+  writeFileSync(file, '');
+  const read = () => piAi.fauxAssistantMessage([piAi.fauxToolCall('read', { path: 'src/missing.mjs' })], { stopReason: 'toolUse' });
+  const done = () => piAi.fauxAssistantMessage('Done.');
+  const start = (recordsDir, breakFolder = () => {}) => runV2PiSession({
+    workspace: ws,
+    env: { PI_MODULATOR_ROLE: 'build', PI_MODULATOR_NO_REVIEW: '1', PI_MODULATOR_RECORDS_DIR: recordsDir },
+    prompts: ['Read a missing file', '/modulator status', '/modulator stack none', 'Read a missing file again'],
+    responses: [() => { breakFolder(); return read(); }, done, read, done],
+  });
+  const warnings = run => run.uiNotices.filter(({ message }) => message.includes('records are not being saved'));
+
+  const later = join(ws.outer, 'later');
+  for (const [recordsDir, breakFolder] of [
+    [file], // The first write fails.
+    [join(file, 'records')], // The store cannot open.
+    [later, () => { rmSync(later, { recursive: true }); writeFileSync(later, ''); }], // It fails during the session.
+  ]) {
+    const run = await start(recordsDir, breakFolder);
+    assert.equal(run.toolResults.length, 2);
+    for (const { appendedTexts } of run.toolResults) {
+      assert.ok(appendedTexts.some(text => text.includes('That path does not exist')), recordsDir);
+    }
+    assert.deepEqual(warnings(run).map(({ type, message }) => [type, message.includes(recordsDir)]), [['warning', true]]);
+    const status = run.uiNotices.find(({ message }) => message.startsWith('engine: v2')).message;
+    assert.match(status, /^records_dir: not saving in /m);
+    assert.doesNotMatch(status, /^error:/m);
+  }
+
+  // The build warns for its isolated review, which must be able to finish.
+  const reviewer = await runV2PiSession({
+    workspace: ws,
+    env: { PI_MODULATOR_ROLE: 'review', PI_MODULATOR_REVIEW_DEPTH: '1', PI_MODULATOR_NO_REVIEW: '1', PI_MODULATOR_RECORDS_DIR: file },
+    prompts: ['Review the change'],
+    responses: [() => piAi.fauxAssistantMessage(
+      [piAi.fauxToolCall('modulator_complete_review', { verdict: 'pass', findings: [] })], { stopReason: 'toolUse' })],
+  });
+  assert.equal(reviewer.toolResults[0].details.ok, true);
+  assert.deepEqual(warnings(reviewer), []);
+});
+
 // node --test --test-name-pattern='v2 audit' test/v2-e2e.test.mjs
 test('v2 audit honors mode and retains the approved digest and earlier records across pack reloads', async t => {
   const pack = makeSignedTeamPack({ rules: ['first-rule', 'second-rule'].map(id => ({

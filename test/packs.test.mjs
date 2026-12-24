@@ -1026,6 +1026,23 @@ describe('Local record store, retention pruning, opt-in export, redaction & data
     assert.throws(() => store.write({ invalid: true }), /Refused invalid record/);
   });
 
+  // node --test --test-name-pattern="reports the first failed write" test/packs.test.mjs
+  it('reports the first failed write once, then skips later ones, and still throws for an invalid record', () => {
+    const root = makeTempDir();
+    // A file in place of the folder fails on every platform and for every user.
+    const recordsDir = join(root, 'records');
+    writeFileSync(recordsDir, '');
+    const [record] = loadFixture('records.valid.json');
+    const errors = [];
+    const store = createRecordStore({ stateDir: root, repoPath: join(root, 'repo'), onWriteError: err => errors.push(err) });
+    store.write(record);
+    rmSync(recordsDir);
+    store.write(record);
+    assert.equal(errors.length, 1);
+    assert.deepEqual(store.readAll(), []);
+    assert.throws(() => store.write({ invalid: true }), /Refused invalid record/);
+  });
+
   // node --test --test-name-pattern="session boundaries" test/packs.test.mjs
   it('respects session boundaries in storage, export and pruning', () => {
     const root = makeTempDir();
