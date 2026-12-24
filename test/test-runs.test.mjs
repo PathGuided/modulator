@@ -908,8 +908,9 @@ test('exit code 0 of plain mix in PowerShell hides a failure', () => {
   const read = (command, exitCode = 0, output = '') => readPowerShellResult(powerShellToPosix(command), exitCode, output);
   for (const command of [
     'mix test', 'MIX test', 'mix ecto.migrate', String.raw`C:\elixir\bin\mix test`, 'env.exe MIX_ENV=test mix test',
-    'cd app; mix test', 'mix test mix.bat',
+    'cd app; mix test', 'mix test mix.bat', 'mix.bat compile && mix test | Select-Object -Last 10',
     'echo y | mix test', 'mix test | tail', 'mix test; echo done', 'mix.ps1 test', 'mix test 2>&1',
+    'mix.bat test | Select-Object -Last 10', 'mix.bat test; echo done',
     'mix.ps1 test "test/app_test.exs";', 'env.exe MIX_ENV="mix.bat" mix test',
   ]) {
     assert.equal(read(command).command, null, command);
@@ -919,6 +920,7 @@ test('exit code 0 of plain mix in PowerShell hides a failure', () => {
   for (const command of [
     'mix.bat test', String.raw`C:\elixir\bin\MIX.BAT test`, 'env.exe MIX_ENV=test mix.bat test',
     'npm test', 'npm run mix', 'mix format; npm test', 'echo y | mix.bat test', 'env.exe NAME="mix" mix.bat test',
+    'mix.bat test && echo done',
   ]) assert.deepEqual(read(command), { command: powerShellToPosix(command), exitCode: 0 }, command);
   // Output from a second program cannot establish that Mix failed.
   for (const command of ['echo "2 tests, 1 failure"; mix compile', 'mix format && npm test']) {

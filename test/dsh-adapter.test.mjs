@@ -996,7 +996,7 @@ describe('DeepSeek Harness (dsh) v2 Adapter & Cordis Plugin (offline)', () => {
     assert.deepEqual(open(), [elixir]);
     await pwsh('mix.bat compile');
     assert.deepEqual(open(), []);
-    await pwsh('mix.bat compile && mix test | Select-Object -Last 10', null, '2 tests, 1 failure');
+    await pwsh('mix.bat compile && mix.bat test | Select-Object -Last 10', null, '2 tests, 1 failure');
     assert.deepEqual(open(), [elixir]);
   });
 

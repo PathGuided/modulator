@@ -341,7 +341,8 @@ export function powerShellMixInfo(command) {
     // A masked check can still supply totals. A separate task such as
     // "mix format; npm test" does not affect the final test result.
     const verifies = task === 'test' || task === 'compile';
-    if (launcher[1]?.toLowerCase() !== '.bat' && (index > lastSeparator || verifies)) hidesFailure = true;
+    const masked = commands[index].operator === '|' || index <= lastSeparator;
+    if (masked ? verifies : launcher[1]?.toLowerCase() !== '.bat') hidesFailure = true;
     if (verifies) checks.push(invocation);
     else needsSummary = true;
   }
