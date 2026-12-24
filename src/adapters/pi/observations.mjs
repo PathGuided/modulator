@@ -1053,7 +1053,7 @@ function parseTscInvocation(args, segCwd, rawText) {
   const explicitFiles = [];
   for (let i = 0; i < args.length; i += 1) {
     const tok = args[i];
-    if (tok === '-p' || tok === '--project') {
+    if (/^--?p(?:roject)?$/i.test(tok)) {
       if (args[i + 1]) projectArgs.push(args[++i]);
       continue;
     }

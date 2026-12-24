@@ -299,7 +299,9 @@ export function powerShellToPosix(command) {
   }
   return segments?.every(({ raw, tokens, filters }) =>
     !RE_POWERSHELL_ONLY.test(raw) &&
-    (simpleCd(raw) || supported(tokens[0])) &&
+    // An assignment after native env.exe is an argument. The raw check above
+    // still rejects assignments at the start of a PowerShell command.
+    (simpleCd(raw) || supported(tokens.find(token => !RE_ENV_ASSIGN.test(token)))) &&
     filters.every(words => supported(words?.[0]))) ? posix : null;
 }
 

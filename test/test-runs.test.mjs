@@ -750,6 +750,7 @@ test('a PowerShell command counts as a passing check only when its result is cer
   };
   for (const command of [
     'npm test', 'npm test 2>&1', 'cd src; npm test', 'cd src && npm test', 'Start-Sleep 1; npm test',
+    'env.exe CI=1 tsc.cmd --noEmit',
     String.raw`.\node_modules\.bin\jest`, String.raw`npx vitest run src\a.test.ts`,
   ]) {
     assert.equal(passed(command), true, command);
