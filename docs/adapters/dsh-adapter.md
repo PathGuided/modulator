@@ -78,7 +78,7 @@ Repository-local packs in `.modulator/pack.json` and `.modulator/rules.json` are
 
 - Unapproved team packs are skipped fail-closed with a warning and an `unapproved_pack` audit record written to `<state_dir>/records/`.
 - Tampered packs (declared digest mismatch) fail activation closed after recording the audit entry.
-- Approve or revoke repository packs with `modulator trust approve` / `modulator trust revoke` (pass the plugin's `state_dir` with `--state-dir` if you changed it).
+- Approve or revoke repository packs with `modulator trust approve` / `modulator trust revoke` and pass `--trust-store <state_dir>/trust-store.json` using the plugin's state directory. This selects the DSH store even when the shell sets a different trust store for Pi.
 
 Intervention records are written as local JSONL files under `<state_dir>/records/` outside the repository checkout. Offloaded `store_and_reference` tool outputs are written with `0600` permissions under `<state_dir>/scratch/artifacts/`.
 

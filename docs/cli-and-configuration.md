@@ -117,7 +117,11 @@ Use `modulator explain --repo . --adapter <pi|dsh|opencode>` (or `/modulator exp
 
 Shared `MODULATOR_*` environment variables work across the `modulator` CLI, Pi, DeepSeek Harness (`dsh`), and OpenCode. Harness-prefixed variables (`PI_MODULATOR_*`, `DSH_MODULATOR_*`, `OPENCODE_MODULATOR_*`) override the shared variables when you want different settings per host. A prefixed variable that is set to an empty value also replaces the shared one.
 
-In a shell, `modulator explain --adapter <pi|dsh|opencode>` reads the stack, disabled-rule and storage variables that the named adapter reads. `--stack` replaces the stack variable; both add to `stacks` in `.modulator/config.json`. The `trust`, `records` and `scorecard` commands have no adapter option, so they use the same storage variables as Pi: when `PI_MODULATOR_STATE_DIR` and `MODULATOR_STATE_DIR` are both set, they use the Pi folder. Pass `--state-dir` to manage approvals or records in another folder, such as one set with `DSH_MODULATOR_STATE_DIR` or `OPENCODE_MODULATOR_STATE_DIR`.
+In a shell, `modulator explain --adapter <pi|dsh|opencode>` reads the stack, disabled-rule and storage variables of the named adapter. `--stack` replaces the stack variable. Either source adds to `stacks` in `.modulator/config.json`.
+
+The `trust`, `records` and `scorecard` commands use Pi's storage variables. For example, `PI_MODULATOR_STATE_DIR` takes precedence over `MODULATOR_STATE_DIR`. Use `--state-dir` to change the default folder. A separate trust-store or records variable such as `PI_MODULATOR_TRUST_STORE` or `MODULATOR_RECORDS_DIR` still overrides that default.
+
+To target DSH or OpenCode even when those overrides are set, replace `<state_dir>` with the adapter's actual state folder. Use `--trust-store <state_dir>/trust-store.json` for approvals and `--records-dir <state_dir>/records` for records and scorecards. Check the paths with `modulator trust list --json` and `modulator records data-flow --json` using the same flags before changing data.
 
 ### Cross-harness settings
 
