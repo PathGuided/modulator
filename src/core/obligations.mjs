@@ -3,6 +3,7 @@
 
 import { createHash } from 'node:crypto';
 import { canonicalJson, commandMatch, validateRecord } from '../contracts/index.mjs';
+import { exitCodeProves } from '../shell-command.mjs';
 import {
   boundedId,
   createDetectorStateView,
@@ -180,8 +181,8 @@ function checkExpectCommand(pattern, event, obligation, session, superseded) {
   // never turn it into an apparent success via the command-only fallback.
   const runs = event.observations?.test_runs?.filter((item) => commandMatch(pattern, item.command));
   if (!runs?.length) {
-    return event.type === 'tool_result' && !event.observations?.facts?.command_unreadable &&
-      commandMatch(pattern, event.command);
+    return event.type === 'tool_result' && event.exit_code === 0 &&
+      !event.observations?.facts?.command_unreadable && exitCodeProves(pattern, event.command);
   }
   const run = runs.findLast((item) => item.passed !== null);
   if (!run) return false; // The check ran, but its result is unknown.
@@ -192,7 +193,9 @@ function checkExpectCommand(pattern, event, obligation, session, superseded) {
     if (current && revision !== current) return false;
     if (isSuperseded(revision, obligation.origin, superseded)) return false;
   }
-  return run.passed && (run.exit_code == null || run.exit_code === 0) && !run.failed_cases?.length;
+  // A passing test can be the last command in a list whose earlier build failed.
+  return run.passed && (run.exit_code == null || run.exit_code === 0) &&
+    !run.failed_cases?.length && exitCodeProves(pattern, run.command);
 }
 
 /**
