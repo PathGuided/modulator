@@ -10,6 +10,13 @@ import { createTrustStore, discoverPacks, enginePackOptions, resolvePacks } from
 const NOT_APPLICABLE = ['limit-test-time', 'limit-command-time'];
 // Both rules advise on tools or batching that a bash-only loop does not have.
 const NEEDS_FILE_TOOLS = ['use-edit-tools', 'batch-calls'];
+// Detectors that need only the messages. After a session without saved events, the
+// earlier state of every other rule is unknown.
+const DECIDED_BY_MESSAGES = new Set([
+  'always', 'broad_traversal_blocked', 'edit_applied', 'edit_did_not_match', 'edit_succeeded', 'native_edit',
+  'path_found', 'path_not_found', 'shell_rewrote_source', 'single_call_streak', 'single_lookup_streak',
+  'batched_turn', 'long_shell_output', 'output_over',
+]);
 // The default single pass would accept a repair that nobody reviewed.
 const REVIEW_PASSES = 3;
 
@@ -30,7 +37,7 @@ function reviewEveryBuild(loaded) {
 
 export async function startModulator({
   role, mode, cwd, repoPath, stacks, stateDir, scratchDir, model, sessionId, reviewDepth, reviewRunner, onDelivery, onWarning,
-  fileTools = false,
+  fileTools = false, saved = null,
 }) {
   const registry = createDefaultRegistry();
   const discovered = discoverPacks({ repoPath, stacks, registry, includeFailedTeamPacks: true });
@@ -69,6 +76,7 @@ export async function startModulator({
   });
   const gates = new Set(resolution.activeRules.filter(({ rule }) => rule.if_ignored?.refuse).map(({ rule }) => rule.id));
   let openGates = [];
+  const events = [];
   const controller = createPiHookController({
     adapter, engine, cwd, role, mode, reviewDepth, onDelivery, onReviewSkipped: onWarning,
     retainEvents: false,
@@ -77,6 +85,7 @@ export async function startModulator({
     // retires what was open. Record it first: an unattended run must not
     // report an ignored gate as success.
     onEvent(event) {
+      if (role === 'build') events.push(structuredClone(event));
       if (mode !== 'active' || event.type !== 'finish' || event.finish_status !== 'accepted') return;
       openGates = [...new Set(engine.getOpenObligations(sessionId).map(open => open.rule_id).filter(id => gates.has(id)))];
     },
@@ -90,6 +99,25 @@ export async function startModulator({
   await controller.onSessionStart({ session_id: sessionId, role, mode, model, review_depth: reviewDepth }, { cwd });
   const start = {};
   await controller.onBeforeAgentStart(start);
+  const lastReview = saved ? controller.restore(saved.events, saved.turns) : null;
+  openGates = [];
+
+  /** Rules whose state from before this run is not known. */
+  function unrestoredChecks() {
+    // Without an earlier final reply there was no finish attempt and no self-review.
+    const mayHaveFinished = saved.messages.some(({ role: from, content }) =>
+      from === 'assistant' && !content.some(block => block.type === 'toolCall'));
+    const open = new Set(engine.getOpenObligations(sessionId).map(({ rule_id }) => rule_id));
+    return resolution.activeRules.filter(({ rule }) => {
+      const { event, detector, role: roles } = rule.when;
+      if (event === 'start' || (roles && ![roles].flat().includes(role))) return false;
+      // What a pending import fix must match is not part of the events.
+      if (saved.observed) return rule.expect?.detector === 'esm_import_fixed_cleanly' && open.has(rule.id);
+      if (event === 'finish' && !mayHaveFinished) return false;
+      return Boolean(rule.expect?.command) ||
+        [detector, rule.expect?.detector].some(name => name && !DECIDED_BY_MESSAGES.has(name));
+    }).map(({ rule }) => rule.id);
+  }
 
   return {
     controller,
@@ -99,5 +127,8 @@ export async function startModulator({
     ),
     startText: Object.values(start.systemPromptOptions?.sections ?? {}).join('\n\n'),
     openGates: () => openGates,
+    lastReview,
+    unrestoredChecks: saved?.turns && mode !== 'off' ? unrestoredChecks() : [],
+    events: mode === 'off' ? null : events,
   };
 }

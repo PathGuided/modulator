@@ -11,6 +11,7 @@ import { parseArgs } from 'node:util';
 import { isPathOutsideCheckout } from '../adapters/pi/index.mjs';
 import { hangupStopsRun } from '../hangup.mjs';
 import { openPiFileTools, openPiModel } from '../harness/pi-model.mjs';
+import { readSession } from '../harness/saved-session.mjs';
 import { runSession } from '../harness/session.mjs';
 import { defaultStateDir } from '../packs/index.mjs';
 
@@ -18,6 +19,7 @@ const HELP = `modulator-harness: run one unattended build or review (experimenta
 
 Usage:
   modulator-harness build <spec.md> [options]
+  modulator-harness continue <session.json> [options]
   modulator-harness review <PR number or URL> [options]
   modulator-harness review <base>..<head> [options]
 
@@ -26,18 +28,21 @@ Options:
   --review-model <provider/model>      Model for a build's self-reviews (default: same as --model)
   --budget <usd>                       Spending limit, self-reviews included (default: 5)
   --minutes <n>                        Time limit (default: 60)
+  --turns <n>                          Stop after this many new turns (default: no limit)
   --stack <name>                       Add a stack pack, such as typescript-node (repeatable)
   --mode <active|silent|off>           Modulator mode (default: MODULATOR_MODE or active)
   --pi-tools                           Give the model Pi's read, edit and write tools as well as bash
 
 "build" needs a clean checkout and leaves its changes there, uncommitted.
+"continue" needs a checkout that already contains the saved session's changes.
 "review" works in a temporary clone.
 Commands run with your permissions. Use a container for specs or changes you do not trust.
 
 Prints the result as JSON. Exit codes:
-  0 finished or pass    1 needs-fix    2 error    3 blocked    4 out of budget or time    130 cancelled
+  0 finished or pass    1 needs-fix    2 error    3 blocked    4 out of budget or time
+  5 turn limit reached  130 cancelled
 `;
-const EXIT = { finished: 0, pass: 0, 'needs-fix': 1, error: 2, blocked: 3, 'out-of-budget': 4, cancelled: 130 };
+const EXIT = { finished: 0, pass: 0, 'needs-fix': 1, error: 2, blocked: 3, 'out-of-budget': 4, 'turn-limit': 5, cancelled: 130 };
 
 // execFile does not forward the detached option. Keep redirected Git and gh
 // commands outside the terminal's process group while enforcing the output cap.
@@ -158,22 +163,25 @@ async function run(argv, openModel, cancel) {
   const { values, positionals } = parseArgs({
     args: argv, allowPositionals: true,
     options: {
-      model: { type: 'string' }, 'review-model': { type: 'string' }, budget: { type: 'string', default: '5' }, minutes: { type: 'string', default: '60' },
+      model: { type: 'string' }, 'review-model': { type: 'string' }, budget: { type: 'string', default: '5' }, minutes: { type: 'string', default: '60' }, turns: { type: 'string' },
       stack: { type: 'string', multiple: true, default: [] }, mode: { type: 'string', default: process.env.MODULATOR_MODE || 'active' },
       'pi-tools': { type: 'boolean', default: false },
       help: { type: 'boolean', short: 'h' },
     },
   });
-  const [role, target] = positionals;
+  const [command, target] = positionals;
+  const role = command === 'continue' ? 'build' : command;
   if (values.help) {
     process.stdout.write(HELP);
     return 0;
   }
-  if (!['build', 'review'].includes(role) || !target || positionals.length > 2) throw new Error(`Expected "build <spec.md>" or "review <PR>". See --help.`);
+  if (!['build', 'review'].includes(role) || !target || positionals.length > 2) throw new Error(`Expected "build <spec.md>", "continue <session.json>" or "review <PR>". See --help.`);
   if (!['active', 'silent', 'off'].includes(values.mode)) throw new Error('--mode must be active, silent or off.');
   if (role === 'review' && values['review-model']) throw new Error('--review-model applies to build. Use --model to choose the reviewer.');
   const limit = positive(values.budget, 'budget');
   const minutes = positive(values.minutes, 'minutes');
+  const maxTurns = values.turns === undefined ? Infinity : positive(values.turns, 'turns');
+  if (maxTurns !== Infinity && !Number.isSafeInteger(maxTurns)) throw new Error('--turns must be a whole number.');
   const warn = text => process.stderr.write(`modulator-harness: ${text}\n`);
 
   checkGitEnvironment();
@@ -186,7 +194,14 @@ async function run(argv, openModel, cancel) {
   const workspace = join(runDir, 'workspace');
   let cwd = root;
   let task;
-  if (role === 'build') {
+  let saved = null;
+  if (command === 'continue') {
+    saved = readSession(target, ['bash', ...(values['pi-tools'] ? ['read', 'edit', 'write'] : [])]);
+    const head = (await execute('git', ['rev-parse', 'HEAD'], { cwd: root, signal: cancel.signal })).trim();
+    if (saved.startCommit !== head) {
+      throw new Error(`The session started at ${saved.startCommit}, which does not match HEAD (${head}). Use a checkout at the starting commit.`);
+    }
+  } else if (role === 'build') {
     task = readFileSync(target, 'utf8');
     if (!task.trim()) throw new Error(`${target} is empty.`);
     const status = await execute('git', ['status', '--porcelain'], { cwd: root, signal: cancel.signal });
@@ -211,12 +226,12 @@ async function run(argv, openModel, cancel) {
         task = await prepareReview(root, target, workspace, signal);
         cwd = workspace;
       }
-      warn(`${role} with ${model.label}, events in ${runDir}`);
+      warn(`${command} with ${model.label}, events in ${runDir}`);
       session = await runSession({
         role, task, cwd, repoPath: root, complete: model.complete, retry: model.retry, model: model.label, contextWindow: model.contextWindow,
         reviewer: { complete: reviewModel.complete, retry: reviewModel.retry, model: reviewModel.label, contextWindow: reviewModel.contextWindow },
         mode: values.mode, stacks: values.stack, stateDir, runDir, spend, minutes, onWarning: warn,
-        createFileTools, signal, startedAt,
+        createFileTools, saved, maxTurns, signal, startedAt,
       });
     } catch (error) {
       if (!signal.aborted) throw error;
