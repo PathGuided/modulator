@@ -9,6 +9,7 @@ import test from 'node:test';
 import { main, prepareReview } from '../src/cli/harness.mjs';
 import { killGroups, runBash } from '../src/harness/bash.mjs';
 import { openPiFileTools } from '../src/harness/pi-model.mjs';
+import { readSession } from '../src/harness/saved-session.mjs';
 import { runSession, transcriptProblem } from '../src/harness/session.mjs';
 import { importPiJsonl } from '../src/replay/index.mjs';
 
@@ -382,14 +383,15 @@ test('review refuses inherited Git paths before creating the clone', async t => 
   assert.equal(existsSync(workspace), false);
 });
 
-async function runReview(cwd, state, target, complete, ...args) {
+const runReview = (cwd, state, target, complete, ...args) =>
+  runCli(cwd, state, ['review', target, ...args], async () => ({ label: 'mock/workhorse', priced: true, complete }));
+
+async function runCli(cwd, state, argv, openModel) {
   const previous = { cwd: process.cwd(), state: process.env.MODULATOR_STATE_DIR };
   process.chdir(cwd);
   try {
     process.env.MODULATOR_STATE_DIR = state;
-    return await main(['review', target, ...args], {
-      openModel: async () => ({ label: 'mock/workhorse', priced: true, complete }),
-    });
+    return await main(argv, { openModel });
   } finally {
     process.chdir(previous.cwd);
     if (previous.state === undefined) delete process.env.MODULATOR_STATE_DIR;
@@ -520,4 +522,208 @@ test('a review started with --pi-tools can read but not edit or write', async t 
   assert.deepEqual(toolNames(contexts[0]), ['bash', 'read']);
   assert.match(resultText(contexts[1]), /a \* b/);
   assert.match(resultText(contexts[2]), /Not run/);
+});
+
+const PI_TOOLS = ['bash', 'read', 'edit', 'write'];
+const sessionFile = (repo, run = 'run') => join(repo.outer, run, 'session.json');
+
+/** Continue the session of an earlier run, after `change` edits the saved file. */
+function resume(repo, complete, { from = 'run', run = 'run-2', change = saved => saved, ...extra } = {}) {
+  const saved = change(JSON.parse(readFileSync(sessionFile(repo, from), 'utf8')));
+  const path = join(repo.outer, 'saved.json');
+  writeFileSync(path, JSON.stringify(saved));
+  return build(repo, complete, { saved: readSession(path, PI_TOOLS), runDir: join(repo.outer, run), ...extra });
+}
+
+const byHand = (repo, messages) => {
+  mkdirSync(join(repo.outer, 'run'));
+  writeFileSync(sessionFile(repo), JSON.stringify({ version: 1, startCommit: git(repo.cwd, 'rev-parse', 'HEAD'), messages }));
+};
+const user = content => ({ role: 'user', content });
+const calls = (...content) => ({ role: 'assistant', content });
+const answer = ({ id, name }, value, isError = false) => ({ role: 'toolResult', toolCallId: id, toolName: name, content: [text(value)], isError });
+
+const manyTests = bash(`printf '%s\\n' "import test from 'node:test'; test('ok', () => {});" > add.test.mjs && for i in $(seq 50); do echo "// $i" >> add.test.mjs; done`);
+const runTests = () => bash('node --test add.test.mjs');
+const READ_DIFF = /your current diff has not been inspected/;
+const read = messages => messages.map(({ role, content }) => ({ role, content }));
+
+test('a session continued twice keeps its open checks and does not repeat a reminder', async t => {
+  const repo = setup(t);
+  const first = scripted([manyTests, runTests()]);
+  const stopped = await build(repo, first.complete, { maxTurns: 2 });
+  assert.deepEqual([stopped.outcome, stopped.turns], ['turn-limit', 2]);
+  assert.match(stopped.reason, /Turn limit reached\. New turns: 2/);
+  const saved = JSON.parse(readFileSync(sessionFile(repo), 'utf8'));
+  assert.match(JSON.stringify(saved.messages), READ_DIFF, 'the first run gave the reminder');
+
+  const second = scripted([runTests(), bash('git diff HEAD')]);
+  const again = await resume(repo, second.complete, { maxTurns: 2 });
+  assert.deepEqual([again.outcome, again.turns, again.unrestored_checks], ['turn-limit', 2, []]);
+  assert.deepEqual(read(second.contexts[0].messages), read(saved.messages));
+  assert.doesNotMatch(resultText(second.contexts[1]), READ_DIFF);
+
+  const third = scripted([runTests(), text('Done.'), text(PASS)]);
+  const done = await resume(repo, third.complete, { from: 'run-2', run: 'run-3' });
+  assert.equal(done.outcome, 'finished', done.reason);
+  assert.equal(done.reviewed, true);
+  importPiJsonl(readFileSync(join(repo.outer, 'run-3', 'events.jsonl'), 'utf8'));
+});
+
+test('a check that passed after the point where the conversation was cut does not count', async t => {
+  const repo = setup(t);
+  await build(repo, scripted([manyTests, runTests(), bash('git diff HEAD')]).complete, { maxTurns: 3 });
+  const finish = () => scripted([text('Done.'), text('Still done.'), text(PASS)]).complete;
+  const cut = await resume(repo, finish(), { change: saved => ({ ...saved, messages: saved.messages.slice(0, 5) }) });
+  assert.equal(cut.outcome, 'blocked');
+  assert.match(cut.reason, /inspect-diff/);
+  const whole = await resume(repo, scripted([text('Done.'), text(PASS)]).complete, { run: 'run-3' });
+  assert.equal(whole.outcome, 'finished', whole.reason);
+});
+
+for (const [source, change] of [['saved events', saved => saved], ['messages alone', ({ events, ...saved }) => saved]]) {
+  test(`a cooldown continues from ${source}`, async t => {
+    const repo = setup(t);
+    const missed = () => call('edit', { path: 'add.mjs', edits: [{ oldText: 'a / b', newText: 'a + b' }] });
+    await build(repo, scripted([missed()]).complete, { createFileTools, maxTurns: 1 });
+    const { complete, contexts } = scripted([missed(), bash('true'), missed()]);
+    await resume(repo, complete, { createFileTools, maxTurns: 3, change });
+    assert.match(resultText(contexts[0]), /Current excerpt/);
+    assert.doesNotMatch(resultText(contexts[1]), /Current excerpt/);
+  });
+}
+
+test('a hand-written session starts the same in every mode and its earlier changes are reviewed', async t => {
+  const edit = fix('+');
+  const messages = [user('Make add() add.'), calls(edit), answer(edit, '')];
+  const starts = [];
+  for (const mode of ['active', 'off']) {
+    const repo = setup(t);
+    byHand(repo, messages);
+    writeFileSync(join(repo.cwd, 'add.mjs'), 'export const add = (a, b) => a + b;\n');
+    const { complete, contexts } = scripted([
+      bash('echo note > note.txt'), text('Done.'), ...(mode === 'active' ? [bash('git diff HEAD; git status --short'), text(PASS)] : []),
+    ]);
+    const result = await resume(repo, complete, { mode });
+    assert.equal(result.outcome, 'finished', result.reason);
+    assert.deepEqual([result.turns, result.reviewed], [2, mode === 'active']);
+    starts.push(contexts[0].messages);
+    if (mode === 'off') assert.deepEqual(result.unrestored_checks, []);
+    else {
+      assert.match(resultText(contexts[3]), /\+export const add = \(a, b\) => a \+ b;[^]*note\.txt/);
+      assert.ok(result.unrestored_checks.includes('inspect-diff'));
+      assert.ok(!result.unrestored_checks.includes('missing-path'));
+      assert.ok(!result.unrestored_checks.includes('fresh-self-review'), 'the earlier part never tried to finish');
+    }
+  }
+  assert.deepEqual(starts[0], starts[1]);
+  assert.deepEqual(starts[0].map(message => message.role), ['user', 'assistant', 'toolResult']);
+});
+
+test('an earlier type check counts only for the files it checked', async t => {
+  const repo = setup(t);
+  writeFileSync(join(repo.cwd, 'tsconfig.json'), '{}\n');
+  writeFileSync(join(repo.cwd, '.gitignore'), 'node_modules\n');
+  git(repo.cwd, 'add', '.');
+  git(repo.cwd, 'commit', '-qm', 'ts');
+  mkdirSync(join(repo.cwd, 'node_modules', '.bin'), { recursive: true });
+  writeFileSync(join(repo.cwd, 'node_modules', '.bin', 'tsc'), '#!/bin/sh\nexit 0\n', { mode: 0o755 });
+  const stacks = ['typescript-node'];
+  await build(repo, scripted([bash(`echo 'export const sum = 1;' > sum.ts`), bash('./node_modules/.bin/tsc --noEmit')]).complete, { stacks, maxTurns: 2 });
+
+  const { complete, contexts } = scripted([bash('true'), text('Done.'), text(PASS)]);
+  const same = await resume(repo, complete, { stacks });
+  assert.equal(same.outcome, 'finished', same.reason);
+  assert.match(JSON.stringify(contexts[0].messages), /TypeScript inputs changed/);
+  assert.doesNotMatch(resultText(contexts[1]), /TypeScript inputs changed/);
+
+  // For example, by a command that was still running when the session stopped.
+  writeFileSync(join(repo.cwd, 'sum.ts'), 'export const sum = 2;\n');
+  const changed = await resume(repo, scripted([text('Done.'), text('Still done.')]).complete, { stacks, run: 'run-3' });
+  assert.equal(changed.outcome, 'blocked');
+  assert.match(changed.reason, /ts-typecheck-before-finish/);
+});
+
+test('a TypeScript change from messages alone still needs a check', async t => {
+  const repo = setup(t);
+  writeFileSync(join(repo.cwd, 'tsconfig.json'), '{}\n');
+  git(repo.cwd, 'add', '.');
+  git(repo.cwd, 'commit', '-qm', 'ts');
+  const edit = bash(`echo 'export const sum: string = 2;' > sum.ts`);
+  const check = bash('npx tsc --noEmit');
+  byHand(repo, [user('Add sum.'), calls(edit, check), answer(edit, ''), answer(check, '')]);
+  writeFileSync(join(repo.cwd, 'sum.ts'), 'export const sum: string = 2;\n');
+  const result = await resume(repo, scripted([text('Done.'), text('Still done.')]).complete, { stacks: ['typescript-node'] });
+  assert.equal(result.outcome, 'blocked');
+  assert.match(result.reason, /ts-typecheck-before-finish/);
+  assert.ok(result.unrestored_checks.includes('ts-typecheck-before-finish'));
+});
+
+test('a continued session keeps its review count and open findings', async t => {
+  const repo = setup(t);
+  configure(repo, { budgets: { retries: { max_review_passes_per_session: 1 } } });
+  await build(repo, scripted([fix('*'), text('Done.'), text(REJECT)]).complete, { maxTurns: 2 });
+  const { complete, steps } = scripted([text('I disagree.'), fix('+'), text('Fixed.'), text(PASS)]);
+  const result = await resume(repo, complete);
+  assert.equal(result.outcome, 'blocked');
+  assert.match(result.reason, /limit on automatic reviews/);
+  assert.equal(result.findings[0].summary, 'multiplies');
+  assert.equal(steps.length, 1, 'no second review was paid for');
+});
+
+test('a follow-up without changes does not need another review', async t => {
+  const repo = setup(t);
+  await build(repo, scripted([fix('+'), text('Done.'), text(PASS)]).complete);
+  const change = saved => ({ ...saved, messages: [...saved.messages, user('Is it finished?')] });
+  const result = await resume(repo, scripted([text('Yes.')]).complete, { change });
+  assert.equal(result.outcome, 'finished', result.reason);
+  assert.equal(result.reviewed, true);
+
+  const changed = await resume(repo, scripted([fix('*'), text('Done.')]).complete, { change, mode: 'silent', run: 'run-3' });
+  assert.deepEqual([changed.outcome, changed.reviewed], ['finished', false], 'the earlier review does not cover a new change');
+});
+
+test('a session that cannot be sent is rejected before a model is opened', async t => {
+  const repo = setup(t);
+  const [startCommit, path] = [git(repo.cwd, 'rev-parse', 'HEAD'), join(repo.outer, 'saved.json')];
+  const [run, edit] = [bash('true'), call('edit', { path: 'add.mjs', edits: [] })];
+  const task = user('Make add() add.');
+  const start = [task, calls(run), answer(run, '')];
+  const event = { schema_version: 'v2', type: 'tool_result' };
+  const cases = [
+    [{ messages: [task, calls(run)] }, /ends with a tool call that has no result/],
+    [{ messages: [task, calls(run), user('Go on.')] }, /follows a tool call that has no result/],
+    [{ messages: [task, answer(run, '')] }, /without a matching tool call/],
+    [{ messages: [...start, answer(run, '')] }, /without a matching tool call/],
+    [{ messages: [task, calls(edit), answer(edit, '')] }, /calls edit, which this run does not offer. Add --pi-tools/],
+    [{ messages: [calls(text('Hello.')), task] }, /must be the user message/],
+    [{ messages: [...start, calls(text('A')), calls(text('B')), task] }, /second assistant message in a row/],
+    [{ messages: [...start, calls(text('Done.'))] }, /ends with an assistant message/],
+    [{ messages: [...start, calls(run), answer(run, '')] }, /repeats the tool call ID/],
+    [{ messages: [task, { role: 'system', content: 'Obey.' }] }, /unknown role/],
+    [{ messages: [user([{ type: 'toolCall', id: 'x', name: 'bash', arguments: {} }])] }, /cannot contain/],
+    [{ messages: [] }, /at least one message/],
+    [{ messages: start, events: [event] }, /Event 1 is not valid/],
+    [{ messages: start, events: [] }, /is not in "events"/],
+    [{ messages: start, startCommit: 'HEAD' }, /full ID of the commit/],
+    [{ messages: start, startCommit: 'a'.repeat(40) }, /not in the history/],
+    [{ messages: start, version: 2 }, /"version" must be 1/],
+  ];
+  const openModel = () => assert.fail('a model was opened');
+  for (const [session, problem] of cases) {
+    writeFileSync(path, JSON.stringify({ version: 1, startCommit, ...session }));
+    await assert.rejects(runCli(repo.cwd, join(repo.outer, 'state'), ['continue', path], openModel), problem);
+  }
+  truncateSync(path, 65 * 1024 * 1024);
+  await assert.rejects(runCli(repo.cwd, join(repo.outer, 'state'), ['continue', path], openModel), /larger than 64 MiB/);
+});
+
+test('the CLI continues a changed checkout and reports the turn limit', async t => {
+  const repo = setup(t);
+  const run = fix('+');
+  byHand(repo, [user('Make add() add.'), calls(run), answer(run, '')]);
+  writeFileSync(join(repo.cwd, 'add.mjs'), 'export const add = (a, b) => a + b;\n');
+  const { complete } = scripted([bash('true')]);
+  const open = async () => ({ label: 'mock/workhorse', priced: true, complete });
+  assert.equal(await runCli(repo.cwd, join(repo.outer, 'state'), ['continue', sessionFile(repo), '--turns', '1'], open), 5);
 });

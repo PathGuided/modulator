@@ -4,7 +4,13 @@ import {
   computeTsInputDigest,
   isMixCheck,
   isVerificationCommand,
+  sha256Prefixed,
 } from './pi/observations.mjs';
+import { ELIXIR_INPUT_GLOBS, matchesAnyGlob, TS_INPUT_GLOBS } from '../detectors/helpers.mjs';
+
+// Differs from every real input digest, so inputs compared with it count as changed.
+// It is also the baseline of a checkout that had no TypeScript inputs.
+const UNKNOWN_INPUTS = sha256Prefixed('');
 
 const FINISH_STACK_FACT_KEYS = Object.freeze([
   'ts_input_digest',
@@ -65,6 +71,37 @@ export function createStackSession({ observeTypeScript, observeElixir }) {
   const elixir = observeElixir ? { baselineDigest: null, lastDigest: null, lastVerifiedDigest: null } : null;
 
   return {
+    /**
+     * Continue from the input digests in an earlier session's events. `changedFiles`
+     * are the changes in the checkout now. Returns facts about inputs that changed
+     * without a recorded digest, so an earlier check cannot count for them.
+     */
+    restore(events, changedFiles) {
+      const factsOf = event => event?.observations?.facts ?? {};
+      const start = factsOf(events.find(event => event.type === 'start'));
+      const later = events.filter(event => event.type !== 'start').map(factsOf);
+      const unrecorded = {};
+      for (const [state, stack, globs] of [[ts, 'ts', TS_INPUT_GLOBS], [elixir, 'elixir', ELIXIR_INPUT_GLOBS]]) {
+        const current = state?.lastDigest; // From the start of this run.
+        if (!current) continue;
+        const [input, baseline, verified] = ['input', 'baseline_input', 'last_verified_input'].map(name => `${stack}_${name}_digest`);
+        const recorded = later.filter(facts => facts[input]);
+        if (start[input] || recorded.length) {
+          state.baselineDigest = later.find(facts => facts[baseline])?.[baseline] ?? start[input] ?? UNKNOWN_INPUTS;
+          const last = recorded.at(-1) ?? start;
+          const failed = last[`${stack}_${stack === 'ts' ? 'typecheck' : 'check'}_verified`] === false && last[verified] === last[input];
+          state.lastVerifiedDigest = failed ? null : last[verified] ?? null;
+          if (last[input] === current) continue;
+        } else {
+          if (!changedFiles.some(path => matchesAnyGlob(path, globs))) continue;
+          state.baselineDigest = UNKNOWN_INPUTS;
+        }
+        unrecorded[input] = current;
+        unrecorded[baseline] = state.baselineDigest;
+        if (state.lastVerifiedDigest) unrecorded[verified] = state.lastVerifiedDigest;
+      }
+      return unrecorded;
+    },
     beforeCall(cwd, tool, command) {
       if (!cwd || tool !== 'bash' || !command) return null;
       const digests = {};

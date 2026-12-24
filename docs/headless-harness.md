@@ -74,9 +74,41 @@ The review works in a temporary clone, so your checkout does not change. The clo
 | `--review-model <provider/model>` | Same as `--model` | Different model for a build's self-reviews. |
 | `--budget <usd>` | `5` | Spending limit, self-reviews included. |
 | `--minutes <n>` | `60` | Time limit. |
+| `--turns <n>` | No limit | Stop after this many new turns. Self-review turns do not count. |
 | `--stack <name>` | None | Add a stack pack. You can repeat it. |
 | `--mode <active\|silent\|off>` | `MODULATOR_MODE` or `active` | `silent` and `off` turn off gates and self-review. |
 | `--pi-tools` | Off | Give the model Pi's `read`, `edit` and `write` tools as well as `bash`. |
+
+## Continue a session
+
+`modulator-harness continue` starts a model from a saved conversation instead of a spec:
+
+```bash
+modulator-harness build ../spec.md --turns 12
+modulator-harness continue /path/to/run/session.json --turns 5 --mode off
+```
+
+Every build writes `session.json` to its run folder. The harness does not save or restore your files. Run `continue` in a checkout that already contains the session's changes, with the same `--stack` and `--pi-tools` options. The final diff and the self-review cover everything since the session's starting commit. The spending, time and turn limits apply only to the new run.
+
+You can also shorten a saved session or write one by hand:
+
+```json
+{
+  "version": 1,
+  "startCommit": "<full commit ID>",
+  "messages": [
+    { "role": "user", "content": "Make add() add." },
+    { "role": "assistant", "content": [{ "type": "toolCall", "id": "c1", "name": "bash", "arguments": { "command": "node --test" } }] },
+    { "role": "toolResult", "toolCallId": "c1", "content": [{ "type": "text", "text": "1 test failed" }], "isError": true }
+  ]
+}
+```
+
+`messages` has the message format of Pi. The first message is the task, and the last one must be a user message or a tool result. For a session recorded with `pi --mode json`, take the `message` of each `message_end` event and remove the final reply. The harness checks the file before it calls a model, and it never runs the earlier commands.
+
+Modulator takes the earlier calls into account, so limits, cooldowns and open checks continue, and earlier reminders are not sent again. A rule that matched earlier counts as used, even if that session ran without Modulator.
+
+Messages do not show the Git state or which version of the code a test ran on. A saved session therefore also has `events`, with what Modulator observed. When you shorten `messages`, later events are ignored. Without `events`, as in a session written by hand or made with `--mode off`, an earlier passing check does not count, and `unrestored_checks` in the result lists the rules whose earlier state is unknown. An empty list means that all of them were restored.
 
 ## Models and credentials
 
@@ -130,6 +162,7 @@ Each run also has an `events.jsonl` file in the format of `pi --mode json`, so `
 | `error` | 2 | The run could not start, or a model request failed. |
 | `blocked` | 3 | The model stopped with a finish gate or review finding still open, or changed nothing. |
 | `out-of-budget` | 4 | The spending or time limit was reached. A build keeps its partial changes. |
+| `turn-limit` | 5 | The run made the number of new turns set with `--turns`. A build keeps its partial changes. |
 | `cancelled` | 130 | You stopped the run. |
 
 The spending limit is checked before each request, including retries and self-reviews, so the last request can go over it. Tighter spending, time and review limits in `.modulator/config.json` apply. Requests to a model without a price in Pi do not count toward the spending limit, so set a time limit for those.
@@ -142,6 +175,8 @@ The spending limit is checked before each request, including retries and self-re
 | `Pi has no default model` or `Pi has no credentials` | Configure the provider in Pi, or pass `--model`. |
 | `Pi has no price for ...` | The spending limit does not apply to that model. Set `--minutes`. |
 | `Unset GIT_DIR before running the harness` | A Git hook or script set it. Unset it, so that Git uses the intended checkout. |
+| `Cannot continue ...` | The saved session cannot be sent to the model. The message says which part to correct. |
+| `The session started at ...` | Use a checkout that contains the session's starting commit. |
 | `MODULATOR_STATE_DIR must be outside the checkout` | Set it to a folder outside the repository. |
 | `blocked` | Read `reason` and `findings`. Fix the rest yourself, or commit the partial work and run again with a clearer spec. |
 | `out-of-budget` | Look at the partial changes before you run it again with a higher limit. |
