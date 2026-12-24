@@ -1123,7 +1123,18 @@ test('Chat gating, visible off switch, and explicit Review opt-out', async () =>
 //    Return to Repair, Review Failure/Timeout, Non-Recursiveness, & Budget Limits
 // ============================================================================
 
-test('isolated review diff includes new files without staging builder changes', t => {
+test('isolated review diff pages reach past eight MiB of new text', async t => {
+  const { repoDir, scratchDir, cleanup } = makeTempGitRepo();
+  t.after(cleanup);
+  const size = 9 * 1024 * 1024;
+  writeFileSync(join(repoDir, 'large.txt'), 'a'.repeat(size) + 'last line\n');
+  const copy = createIsolatedWorkspace({ cwd: repoDir, scratchDir });
+  t.after(copy.cleanup);
+  assert.match(await reviewDiff(copy.workspacePath), /large\.txt[\s\S]*offset=\d+/);
+  assert.match(await reviewDiff(copy.workspacePath, size), /last line/);
+});
+
+test('isolated review diff includes new files without staging builder changes', async t => {
   const { repoDir, scratchDir, cleanup } = makeTempGitRepo();
   t.after(cleanup);
   const git = (...args) => execFileSync('git', args, { cwd: repoDir, encoding: 'utf8' });
@@ -1136,7 +1147,7 @@ test('isolated review diff includes new files without staging builder changes', 
   const before = git('status', '--porcelain');
   const copy = createIsolatedWorkspace({ cwd: repoDir, scratchDir, baseSha });
   t.after(copy.cleanup);
-  const diff = reviewDiff(copy.workspacePath);
+  const diff = await reviewDiff(copy.workspacePath);
   assert.match(diff, /\+committed addition/);
   assert.match(diff, /\+untracked addition/);
   assert.match(diff, /\+modified readme/);

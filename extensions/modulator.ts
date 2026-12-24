@@ -1104,7 +1104,7 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 					offset: Type.Optional(Type.Integer({ minimum: 0, description: "Character to continue from, as given by the previous part." })),
 				}),
 				async execute(_toolCallId, params, _signal, _onUpdate, ctx) {
-					return { content: [{ type: "text", text: reviewDiff(ctx.cwd, params.offset) }], details: {} };
+					return { content: [{ type: "text", text: await reviewDiff(ctx.cwd, params.offset) }], details: {} };
 				},
 			});
 		}
