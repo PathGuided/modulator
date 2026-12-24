@@ -102,6 +102,7 @@ async function runV2PiSession({
   env = {},
   ui = true,
   sessionManager = piAgent.SessionManager.inMemory(),
+  beforePrompts = () => {},
 }) {
   const { dir, stateDir, agentDir } = workspace;
 
@@ -230,6 +231,7 @@ async function runV2PiSession({
       }
     });
 
+    beforePrompts();
     for (const p of prompts) {
       await session.prompt(p);
     }
@@ -2352,6 +2354,68 @@ test('review gets its start rules once after a session that started in build', a
       responses: [reply, reply, reply, reply],
     });
     assert.deepEqual(run.contexts.map((ctx) => times(sentText(ctx), 'node v')), [0, 1, 1, 1]);
+  } finally {
+    workspace.cleanup();
+  }
+});
+
+const BRIEF = 'State of this checkout at the start of the review';
+const briefs = (ctx) => ctx.messages.filter((message) => message.role === 'user')
+  .flatMap((message) => typeof message.content === 'string' ? [message.content] : message.content.map((part) => part.text ?? ''))
+  .filter((text) => text.includes(BRIEF));
+
+// node --test --test-name-pattern='review brief' test/v2-e2e.test.mjs
+test('a review started in Pi gets one review brief, describing the checkout at its first prompt', async () => {
+  const workspace = makeTempGitRepo({ 'spec.md': '# Spec\n\n- REQ-1: The route list has /ready.\n' });
+  const routes = join(workspace.dir, 'src/routes.mjs');
+  const original = readFileSync(routes, 'utf8');
+  try {
+    for (const [env, prompts] of [
+      [{ MODULATOR_ROLE: 'review', MODULATOR_SPEC: 'spec.md' }, ['one', 'two']],
+      [{}, ['/modulator review spec.md', 'one', '/modulator chat', '/modulator review', 'two']],
+      [{}, ['/skill:modulator-review spec.md', 'two']],
+    ]) {
+      writeFileSync(routes, original);
+      const run = await runV2PiSession({
+        workspace, env, prompts,
+        // The session is open before this edit. A brief from session start would miss it.
+        beforePrompts: () => writeFileSync(routes, `${original}export const ready = '/ready';\n`),
+        responses: [reply, reply],
+      });
+      assert.deepEqual(run.contexts.map((ctx) => briefs(ctx).length), [1, 1], JSON.stringify(prompts));
+      const [text] = briefs(run.contexts[0]);
+      assert.match(text, /^\+1 -0 "src\/routes\.mjs"$/m);
+      assert.match(text, /^Spec: "spec\.md"/m);
+      const all = JSON.stringify(run.contexts[1].messages);
+      assert.equal(times(all, 'node v'), 1, 'the other start rules are not repeated');
+      const [record] = run.records.filter((rec) => rec.opportunity.rule_id === 'review-brief' && rec.delivery.status === 'delivered').slice(-1);
+      assert.equal(record.delivery.prompt_position, 'turn_tail');
+      assert.doesNotMatch(JSON.stringify(run.records), /routes\.mjs|spec\.md/, 'default records name no files');
+    }
+  } finally {
+    workspace.cleanup();
+  }
+});
+
+test('no review brief goes to a silent session, a build, an isolated reviewer or a resumed review', async () => {
+  const workspace = makeTempGitRepo();
+  try {
+    for (const env of [
+      { MODULATOR_ROLE: 'review', MODULATOR_MODE: 'silent' },
+      { MODULATOR_ROLE: 'build' },
+      { MODULATOR_ROLE: 'review', PI_MODULATOR_REVIEW_DEPTH: '1' },
+      { MODULATOR_ROLE: 'review', MODULATOR_DISABLE_RULES: 'review-brief' },
+    ]) {
+      const run = await runV2PiSession({ workspace, env, prompts: ['one'], responses: [reply] });
+      assert.equal(briefs(run.contexts[0]).length, 0, JSON.stringify(env));
+    }
+    const manager = piAgent.SessionManager.create(workspace.dir, join(workspace.outer, 'sessions'));
+    const env = { MODULATOR_ROLE: 'review' };
+    await runV2PiSession({ workspace, env, sessionManager: manager, prompts: ['one'], responses: [reply] });
+    const resumed = await runV2PiSession({
+      workspace, env, prompts: ['two'], responses: [reply], sessionManager: piAgent.SessionManager.open(manager.getSessionFile()),
+    });
+    assert.equal(briefs(resumed.contexts[0]).length, 1);
   } finally {
     workspace.cleanup();
   }

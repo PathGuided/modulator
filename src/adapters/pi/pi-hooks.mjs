@@ -393,6 +393,7 @@ export function createPiHookController({
   stackRoles = null, // Roles that need stack digests. Null means every role.
   initialSeq = 0,
   getActiveTools = null, // Names of the tools the model can call now. Omit when unknown.
+  reviewBrief = null, // Describes the change for a review the user starts. Omit for other reviews.
   onEvent = null,
   onDelivery = null,
   onFinishResult = null,
@@ -438,6 +439,8 @@ export function createPiHookController({
   let pendingTurnTailMessages = [];
   // Roles whose start rules this controller has already dealt with.
   let startedRoles = new Set();
+  // A review that began at startup still needs the brief: the rules already in the system prompt.
+  let rulesBeforeBrief = null;
   let pendingUsage = {};
   let startMetadata = {};
   let engineMode = null;
@@ -713,6 +716,7 @@ export function createPiHookController({
     plannedTurnCallCount = 1;
     pendingTurnTailMessages = [];
     startedRoles = new Set(adapter.getMode() === 'active' ? [role] : []);
+    rulesBeforeBrief = null;
     openCalls.clear();
     adapter.resetSession(sessionId, sessionCwd);
     started = true;
@@ -731,9 +735,13 @@ export function createPiHookController({
 
     // The start message of an earlier run or pack reload can still be in the conversation.
     const sent = startMessages(ctx.sessionManager?.buildContextEntries?.()).filter(message => message.role === role);
-    return emitStart(currentMode, ctx, {
+    const result = await emitStart(currentMode, ctx, {
       facts: event.facts, delivery: { sentStartRules: new Set(sent.flatMap(message => message.rule_ids)) },
     });
+    if (role === 'review' && reviewBrief && startedRoles.has(role)) {
+      rulesBeforeBrief = new Set(result.outcomes.map(({ rule_id }) => rule_id));
+    }
+    return result;
   }
 
   // The v2 event contract carries mode only on start. Re-entering a mode
@@ -787,15 +795,24 @@ export function createPiHookController({
   /**
    * Start rules of a role the user switched to, once per role. They go in a message after the prompt:
    * for providers that take one system prompt, a new section would change the cached start of the conversation.
+   * The review brief always goes here, also after a start in `review`: the checkout can change before the first
+   * prompt, and a resumed session would get a different system prompt.
    */
   async function startSwitchedRole(ctx) {
-    if (!started || role === 'chat' || startedRoles.has(role)) return null;
+    const sentStartRules = role === 'review' ? rulesBeforeBrief : null;
+    if (!started || role === 'chat' || (startedRoles.has(role) && !sentStartRules)) return null;
     // Unlike the context, the branch keeps a message that a compaction summarized.
     const branch = ctx.sessionManager?.getBranch?.();
     if (startMessages(branch).some(message => message.role === role)) return null;
-    const { outcomes, messages } = await emitStart(adapter.getMode(), ctx, { delivery: { startAsMessage: true } });
+    const { outcomes, messages } = await emitStart(adapter.getMode(), ctx, {
+      facts: role === 'review' && reviewBrief ? { review_brief: reviewBrief() } : null,
+      delivery: { startAsMessage: true, sentStartRules },
+    });
     // Pi saves the message only when the run starts, so with a branch an aborted run gets it again.
-    if (!messages.length || !branch) startedRoles.add(role);
+    if (!messages.length || !branch) {
+      startedRoles.add(role);
+      if (sentStartRules) rulesBeforeBrief = null;
+    }
     if (!messages.length) return null;
     return {
       customType: START_MESSAGE_TYPE,

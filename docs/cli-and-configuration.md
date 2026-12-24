@@ -201,7 +201,7 @@ To target DSH or OpenCode even when those overrides are set, replace `<state_dir
 | `/modulator trust [check\|list\|approve [pack-id]\|revoke <pack-id>]` | Check, approve, list, or revoke `.modulator/` team pack digests for the current repository. |
 | `/modulator chat` | Switch to the low-cost `chat` role (`0` start bytes, no finish gates or review sessions). |
 | `/modulator build [specPath]` | Switch to `build` role, optionally attach `specPath`, and enable build completion tools. Its `start` rules, such as `environment-facts`, arrive [with your next prompt](#start-rules-after-a-role-switch). |
-| `/modulator review [specPath]` | Switch to `review` role, optionally attach `specPath`, and enable review completion tools. See [verdicts in a review](#verdicts-in-a-review). |
+| `/modulator review [specPath]` | Switch to `review` role, optionally attach `specPath`, and enable review completion tools. The model gets a [review brief](#review-brief) with your next prompt. See [verdicts in a review](#verdicts-in-a-review). |
 | `/modulator stack [names\|none]` | Enable comma-separated stack packs for the session. `none` clears session stacks and turns off [automatic stack packs](#automatic-stack-packs); `.modulator/config.json` stacks still apply. Without a name, automatic loading resumes. |
 | `/modulator review-off` or `/modulator review-on` | Disable or enable automatic isolated review when finishing a `build`. Finishing while it is off does not use up the session's review limit. |
 | `/modulator silent` or `/modulator active` | Observe proposed actions locally (`0` injected bytes) or deliver them. |
@@ -216,7 +216,20 @@ When a Pi session starts in `build` or `review`, the rules for the `start` event
 
 - Each role gets this message once per conversation. Switching back and forth, reloading packs, compacting, resuming or forking does not repeat it.
 - A switch to `chat` sends nothing. In `silent` or `off` mode nothing is sent either; the message follows after `/modulator active`.
-- The message stays in the conversation. The bundled rules add about 30 bytes, plus 185 in `build` for an Elixir project. Start rules from a team pack count as well, within the same `start` budget as at startup (8,192 bytes by default).
+- The message stays in the conversation. The bundled rules add about 30 bytes, plus 185 in `build` for an Elixir project. In `review`, the [review brief](#review-brief) adds up to 2 KB. Start rules from a team pack count as well, within the same `start` budget as at startup (8,192 bytes by default).
+
+### Review brief
+
+When you start a review in Pi, with `--modulator-role review`, `/modulator review` or `/skill:modulator-review`, the `review-brief` rule describes the checkout in a hidden message after your first prompt in that role:
+
+- The changed files with their line counts, and the command that shows the full diff. These are the uncommitted changes to tracked files. If there are none, they are the commits since the merge base with the default branch: `origin/HEAD`, or else the only one of `main` and `master` on `origin`, or locally without either there.
+- With uncommitted changes, the number of commits since that merge base, and a command that shows both together.
+- Untracked files, which `git diff` leaves out.
+- The path of the attached spec, or that there is none. The model reads the spec itself.
+
+The message says that you decide what to review, so you can still ask for a pull request or a single file. It does not contain the diff. It is at most 2,048 bytes; if files do not fit, it gives their number and a command that lists them. If Git cannot determine something within 3 seconds, for example because a shallow clone lacks the merge base, the message says so.
+
+You get one brief per conversation, and it is not updated. If you change the code or attach a spec afterwards, tell the model or start a new session. To turn the brief off, [disable the rule](#environment-variables-and-cli-flags) `review-brief`. The isolated reviewer of a `build` and `modulator-harness review` do not use it.
 
 ### Verdicts in a review
 

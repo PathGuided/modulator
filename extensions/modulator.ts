@@ -21,6 +21,7 @@ import {
 } from "@earendil-works/pi-coding-agent";
 import { Type } from "typebox";
 import { disabledRuleOptions, parseStackChoice, pickEnv } from "../src/adapters/env.mjs";
+import { buildReviewBrief } from "../src/adapters/review-brief.mjs";
 import { stackDigestRoles } from "../src/adapters/stack-session.mjs";
 import {
 	buildPiAdapterCapabilities,
@@ -881,6 +882,10 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 				stackRoles: v2EventStore ? null : new Set([...digestRoles.typescript, ...digestRoles.elixir]),
 				initialSeq: v2SessionNextSeq.get(sessionId) ?? 0,
 				getActiveTools: () => pi.getActiveTools(),
+				// The isolated reviewer of a build gets its context from that build.
+				reviewBrief: v2ReviewDepth > 0 ? null : () => buildReviewBrief({
+					cwd: ctx.cwd, specPath: activeSpec?.path, specFailed: Boolean(specError),
+				}),
 				...(options.clock ? { clock: options.clock } : {}),
 			});
 
