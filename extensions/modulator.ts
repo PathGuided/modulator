@@ -9,7 +9,7 @@
 
 import { randomUUID } from "node:crypto";
 import { mkdirSync, writeFileSync } from "node:fs";
-import { readFile } from "node:fs/promises";
+import { readFile, realpath } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { isAbsolute, join, resolve } from "node:path";
 import { StringEnum } from "@earendil-works/pi-ai";
@@ -255,7 +255,8 @@ function formatModelLabel(model: { provider?: string; id?: string } | undefined 
 	return id || "unknown-model";
 }
 
-type AttachedSpec = ReturnType<typeof parseSpecMarkdown> & { markdown: string };
+// `realPath` is null for a source with no lasting path, such as a pipe.
+type AttachedSpec = ReturnType<typeof parseSpecMarkdown> & { markdown: string; realPath: string | null };
 
 // The brief becomes an event fact, so rule packs and opt-in event logs can hold
 // it. Keep the spec and the user's messages out of it; see buildReviewTask.
@@ -666,7 +667,8 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 			const absPath = isAbsolute(cleaned) ? cleaned : resolve(ctx.cwd, cleaned);
 			try {
 				const markdown = await readFile(absPath, "utf8");
-				activeSpec = { ...parseSpecMarkdown(markdown, absPath), markdown };
+				const realPath = await realpath(absPath).catch(() => null);
+				activeSpec = { ...parseSpecMarkdown(markdown, absPath), markdown, realPath };
 				specError = null;
 				return true;
 			} catch (error) {
@@ -835,6 +837,7 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 				reviewRunner,
 				budgets,
 				storedOutputs: v2StoredOutputs,
+				attachedSpec: () => activeSpec,
 				...(options.clock ? { clock: options.clock } : {}),
 			});
 

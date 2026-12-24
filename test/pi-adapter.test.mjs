@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import { execFileSync, execSync } from 'node:child_process';
-import { chmodSync, existsSync, linkSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, symlinkSync, truncateSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { basename, dirname, join } from 'node:path';
+import { chmodSync, existsSync, linkSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync, symlinkSync, truncateSync, writeFileSync } from 'node:fs';
+import { homedir, tmpdir } from 'node:os';
+import { basename, dirname, join, relative, sep } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import test from 'node:test';
 import { replayTrace } from '../src/replay/index.mjs';
@@ -979,6 +979,59 @@ test('File tools reach only the session\'s own stored output, for reading, at it
   writeFileSync(join(elsewhere, basename(stored)), 'secret');
   symlinkSync(elsewhere, dirname(stored), 'junction');
   assert.equal(await allowed('read', stored), false);
+});
+
+// node --test --test-name-pattern='File tools reach the attached spec' test/pi-adapter.test.mjs
+test('File tools reach the attached spec only, for reading, while it holds the attached text', async t => {
+  const env = makeTempGitRepo();
+  t.after(env.cleanup);
+  const folder = join(env.outer, 'specs');
+  mkdirSync(folder);
+  const file = join(folder, 'Spec.md');
+  const link = join(env.outer, 'current.md');
+  const other = join(folder, 'other.md');
+  const markdown = '# Spec\r\nLast line\n';
+  writeFileSync(file, markdown);
+  writeFileSync(other, markdown);
+  symlinkSync(file, link);
+  const attached = { realPath: realpathSync.native(file), markdown };
+  let spec = attached;
+  const adapter = createPiAdapter({ cwd: env.repoDir, scratchDir: env.scratchDir, attachedSpec: () => spec });
+  const check = (path, tool = 'read', input = {}) => adapter.runApprovalCheck({ tool, input: { path, ...input } });
+  const allowed = async (...args) => (await check(...args)).approved;
+
+  const names = [
+    file, attached.realPath, link, relative(env.repoDir, file),
+    `@${file}`, pathToFileURL(file).href, `~${sep}${relative(homedir(), file)}`,
+  ];
+  if (existsSync(join(folder, 'spec.MD'))) names.push(join(folder, 'spec.MD')); // Case-insensitive disk.
+  for (const path of names) assert.equal(await allowed(path), true, path);
+  assert.equal(await allowed(file, 'read', { offset: 2, limit: 1 }), true);
+  for (const path of [other, folder, join(folder, 'new.md'), `${file}.bak`]) assert.equal(await allowed(path), false, path);
+  for (const tool of ['edit', 'write', 'grep', 'find', 'ls']) assert.equal(await allowed(file, tool), false, tool);
+
+  // Attaching another spec, or clearing it, ends the access.
+  spec = { realPath: realpathSync.native(other), markdown };
+  assert.deepEqual([await allowed(file), await allowed(other)], [false, true]);
+  spec = null;
+  assert.equal(await allowed(other), false);
+  spec = { realPath: null, markdown };
+  assert.equal(await allowed(file), false);
+  spec = attached;
+
+  writeFileSync(file, markdown + 'New requirement\n');
+  assert.match((await check(file)).reason, /attach it again/);
+  // Links that replace the file or its folder do not move the access, even to the same text.
+  rmSync(file);
+  assert.equal(await allowed(file), false);
+  symlinkSync(other, file);
+  assert.deepEqual([await allowed(file), await allowed(link)], [false, false]);
+  rmSync(folder, { recursive: true });
+  const elsewhere = join(env.outer, 'elsewhere');
+  mkdirSync(elsewhere);
+  writeFileSync(join(elsewhere, 'Spec.md'), markdown);
+  symlinkSync(elsewhere, folder, 'junction');
+  assert.equal(await allowed(file), false);
 });
 
 test('Changed tool output preserves isError, offloads strictly outside checkout, and fails closed if scratchDir is inside repo', async () => {
