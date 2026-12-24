@@ -1646,6 +1646,7 @@ console.log(JSON.stringify({ type: 'message_end', message: { role: 'assistant', 
   assert.deepEqual(await review({ cwd: 'src', folders: {
     PI_MODULATOR_STATE_DIR: '../own-state', PI_MODULATOR_RECORDS_DIR: '../own-records', MODULATOR_EVENTS_DIR: 'events',
   } }), [true, true, false]);
+  assert.deepEqual(await review({ cwd: 'src', folders: { PI_MODULATOR_RECORDS_DIR: 'records' } }), [false]);
 });
 
 // node --test --test-name-pattern='review receives' test/v2-e2e.test.mjs
