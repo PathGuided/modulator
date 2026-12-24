@@ -39,6 +39,7 @@ export function piStudyOptions({ stateDir, cwd, env = process.env }) {
       onFinishResult(result) {
         log({
           type: 'finish', accepted: result.accepted,
+          repair_after: result.enteredRepairPhase ? result.reviewResult.reviewer_session_id : null,
           skip_reason: result.reviewSkipReason ?? null,
           blocked_reason: result.reviewBlocked ? result.reason : null,
         });

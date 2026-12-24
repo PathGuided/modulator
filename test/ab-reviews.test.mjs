@@ -115,6 +115,13 @@ test('the build log tells a review, a failed review, a skip and a missing record
   assert.equal(read([review], { cutOff: true }).repairCostUsd, null);
   assert.equal(read([review], { cutOff: true, jsonl: reply(1, 0.01) }).enteredRepair, null);
 
+  const failed = { ...review, verdict: 'failed', findings: 0 };
+  const resumed = [failed, { ...finish, accepted: false, repair_after: 'r1' }, limit];
+  const repaired = read(resumed);
+  assert.deepEqual([repaired.outcome, repaired.enteredRepair, repaired.repairCostUsd], ['failed', true, 0.05]);
+  assert.equal(read(resumed, { cutOff: true }).repairCostUsd, null);
+  assert.equal(read([failed, finish]).enteredRepair, false);
+
   const timedOut = read([{ ...review, verdict: 'timeout', usage: { elapsed_ms: 5 } }]);
   assert.deepEqual([timedOut.outcome, timedOut.reason, timedOut.reviewCostUsd], ['failed', 'review ended as timeout', null]);
   assert.equal(read([{ ...finish, accepted: false, blocked_reason: 'no runner' }]).reason, 'no runner');
@@ -174,6 +181,27 @@ test('the comparison keeps every assigned build, including failed and skipped re
   const noCeiling = analyzeAbResults(dir, { resamples: 500 }).review_effect;
   assert.equal(noCeiling.supports_default_on, false);
   assert.match(noCeiling.default_on_reasons.join(), /max-cpp-ratio/);
+});
+
+// node --test --test-name-pattern='explicit review pair' test/ab-reviews.test.mjs
+test('an explicit review pair keeps grading and sample safeguards and separates the cost ceiling', t => {
+  const root = tempDir(t);
+  const compare = (name, tasks, blindGraded, maxCppRatio) => {
+    const dir = join(root, name);
+    writeStudy(dir, (arm, i) => ({
+      pass: arm === 'p2-default-pack' || i === 1, blindGraded,
+      ...(arm === 'p2-default-pack' ? { selfReview: ran } : {}),
+    }), tasks);
+    return analyzeAbResults(dir, { baseline: 'p1-rules-only', treatment: 'p2-default-pack',
+      minTasks: 2, resamples: 500, maxCppRatio });
+  };
+  for (const result of [compare('unblinded', 12, false, 2), compare('small', 8, true, 2)]) {
+    assert.equal(result.primary_comparison.verdict, 'not_enough_runs');
+    assert.equal(result.review_effect.supports_default_on, false);
+  }
+  const expensive = compare('expensive', 12, true, 0.01);
+  assert.equal(expensive.primary_comparison.verdict, 'benefit');
+  assert.equal(expensive.review_effect.supports_default_on, false);
 });
 
 // node --test --test-name-pattern='withholds the review effect' test/ab-reviews.test.mjs
