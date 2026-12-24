@@ -4,6 +4,33 @@ const share = (n, d) => (d ? n / d : null);
 const isEdit = a => a.ok !== false && (a.kind === 'edit' || a.kind === 'script_edit');
 const singleLookup = t => t.actions.length === 1 && t.actions[0].kind === 'lookup';
 
+function countRetries(turns) {
+  const failed = new Set();
+  const pending = new Map();
+  let retries = 0;
+  turns.forEach((turn, i) => {
+    // Calls in one response cannot react to one another's results.
+    for (const key of pending.get(i) ?? []) failed.add(key);
+    pending.delete(i);
+    for (const action of turn.actions) {
+      if (action.command) {
+        const key = JSON.stringify([action.workdir, action.command]);
+        if (failed.delete(key)) retries += 1;
+        if (action.ok === false) {
+          const next = action.retryFromTurn ?? i + 1;
+          if (!pending.has(next)) pending.set(next, []);
+          pending.get(next).push(key);
+        }
+      }
+      if (isEdit(action)) {
+        failed.clear();
+        pending.clear();
+      }
+    }
+  });
+  return retries;
+}
+
 /** Habits of one session, or null if it changed no files or was very short. */
 export function sessionHabits({ turns }, { minTurns = 8 } = {}) {
   const flat = turns.flatMap(t => t.actions);
@@ -12,16 +39,7 @@ export function sessionHabits({ turns }, { minTurns = 8 } = {}) {
   const first = flat.findIndex(isEdit), last = flat.findLastIndex(isEdit);
   const after = flat.slice(last + 1);
   const serial = turns.filter((t, i) => i > 0 && singleLookup(t) && singleLookup(turns[i - 1])).length;
-  let blind = 0;
-  const failed = new Set();
-  for (const a of flat) {
-    if (a.command) {
-      const key = JSON.stringify([a.workdir, a.command]);
-      if (failed.delete(key)) blind += 1;
-      if (a.ok === false) failed.add(key);
-    }
-    if (isEdit(a)) failed.clear();
-  }
+  const blind = countRetries(turns);
   return {
     turns: turns.length, actions: flat.length,
     bundled: turns.filter(t => t.actions.length > 1).length,

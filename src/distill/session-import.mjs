@@ -183,10 +183,10 @@ function codexResults(rows) {
       running.set(String(session), p.call_id);
     } else if (call?.name === 'write_stdin' && code !== null) {
       const key = String(objectArgs(call.arguments).session_id);
-      if (running.has(key)) results.set(running.get(key), code);
+      if (running.has(key)) results.set(running.get(key), { code, output: p });
       running.delete(key);
     }
-    results.set(p.call_id, code);
+    results.set(p.call_id, { code, output: p });
   }
   return results;
 }
@@ -217,6 +217,7 @@ const IMPORTERS = {
   },
   codex(rows) {
     const results = codexResults(rows), turns = [];
+    const failures = new Map();
     let model = null, current = null, open = null;
     for (const r of rows) {
       const p = r.payload ?? {};
@@ -224,6 +225,9 @@ const IMPORTERS = {
       // Token usage is recorded once per response, so it closes the turn.
       if (r.type === 'event_msg' && p.type === 'token_count') { open = null; continue; }
       if (r.type !== 'response_item') continue;
+      // A terminal poll may expose a failure several responses after launch.
+      const failed = failures.get(p);
+      if (failed) failed.retryFromTurn = turns.length;
       // Results separate model responses even when usage telemetry is missing.
       if (p.type === 'custom_tool_call_output' || p.type === 'function_call_output' || (p.type === 'message' && p.role === 'user')) {
         open = null;
@@ -234,11 +238,13 @@ const IMPORTERS = {
       model = sessionModel(model, current);
       if (!open) turns.push(open = []);
       if (reply) continue;
-      const code = results.get(p.call_id);
+      const { code, output } = results.get(p.call_id) ?? {};
       const ok = code == null ? null : code === 0;
       const actions = p.type === 'function_call' ? toolActions(p.name, p.arguments, ok)
         : ['apply_patch', 'exec'].includes(p.name) ? codexScriptActions(p.input, ok) : [{ kind: 'other', ok }];
       open.push(...withExitCode(actions, code));
+      const failure = actions.find(a => a.command && a.ok === false);
+      if (failure) failures.set(output, failure);
     }
     return { model, turns };
   },

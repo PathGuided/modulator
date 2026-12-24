@@ -364,3 +364,21 @@ test('retry identity includes the working directory across direct and scripted s
   turns.push({ actions: codexScriptActions('tools.exec_command({cmd:"npm test",workdir:"web"})', true) });
   assert.equal(sessionHabits({ turns }, { minTurns: 1 }).blind_retries, 1);
 });
+
+// node --test --test-name-pattern='visible failure' test/session-habits.test.mjs
+test('a retry requires a visible failure before the next response', t => {
+  const run = id => ({ type: 'function_call', name: 'exec_command', call_id: id, arguments: { cmd: 'npm test' } });
+  const result = (id, output) => ({ type: 'function_call_output', call_id: id, output });
+  const retries = items => {
+    const rows = [{ type: 'custom_tool_call', name: 'apply_patch', input: '*** Update File: a' }, ...items];
+    return sessionHabits(load(t, rows.map(payload => ({ type: 'response_item', payload }))), { minTurns: 1 }).blind_retries;
+  };
+  assert.equal(retries([run('a'), run('b'), result('a', { exit_code: 1 }), result('b', { exit_code: 0 })]), 0);
+  const overlapping = [
+    run('a'), result('a', { session_id: 1 }), run('b'), result('b', { exit_code: 0 }),
+    { type: 'function_call', name: 'write_stdin', call_id: 'c', arguments: { session_id: 1 } },
+    result('c', { exit_code: 1 }),
+  ];
+  assert.equal(retries(overlapping), 0);
+  assert.equal(retries([...overlapping, run('d')]), 1);
+});
