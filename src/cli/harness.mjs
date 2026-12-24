@@ -1,13 +1,15 @@
 #!/usr/bin/env node
 // modulator-harness: give it a spec to build or a change to review. It has no
 // interface and takes no input while it runs.
-import { execFile } from 'node:child_process';
+import { spawn } from 'node:child_process';
+import { once } from 'node:events';
 import { randomUUID } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { parseArgs, promisify } from 'node:util';
+import { parseArgs } from 'node:util';
 import { isPathOutsideCheckout } from '../adapters/pi/index.mjs';
+import { hangupStopsRun } from '../hangup.mjs';
 import { openPiModel } from '../harness/pi-model.mjs';
 import { runSession } from '../harness/session.mjs';
 import { defaultStateDir } from '../packs/index.mjs';
@@ -36,7 +38,46 @@ Prints the result as JSON. Exit codes:
 `;
 const EXIT = { finished: 0, pass: 0, 'needs-fix': 1, error: 2, blocked: 3, 'out-of-budget': 4, cancelled: 130 };
 
-const execute = promisify(execFile);
+// execFile does not forward the detached option. Keep redirected Git and gh
+// commands outside the terminal's process group while enforcing the output cap.
+async function execute(command, args, { cwd, env, signal, maxBuffer = 1024 * 1024 }) {
+  signal?.throwIfAborted();
+  const detached = !hangupStopsRun;
+  const child = spawn(command, args, { cwd, env, detached, stdio: ['ignore', 'pipe', 'pipe'] });
+  const stop = () => {
+    if (!child.pid) return;
+    try {
+      if (detached) process.kill(-child.pid, 'SIGKILL');
+      else child.kill('SIGKILL');
+    } catch { /* Already exited. */ }
+  };
+  let overflow;
+  function capture(stream, name) {
+    let size = 0;
+    const chunks = [];
+    stream.on('data', chunk => {
+      if (overflow) return;
+      size += chunk.length;
+      if (size > maxBuffer) {
+        overflow = new Error(`${command} ${name} exceeded ${maxBuffer} bytes`);
+        stop();
+      } else chunks.push(chunk);
+    });
+    return () => Buffer.concat(chunks).toString('utf8');
+  }
+  const stdout = capture(child.stdout, 'stdout');
+  const stderr = capture(child.stderr, 'stderr');
+  signal?.addEventListener('abort', stop, { once: true });
+  try {
+    const [code, killedBy] = await once(child, 'close');
+    signal?.throwIfAborted();
+    if (overflow) throw overflow;
+    if (code !== 0) throw new Error(stderr().trim() || `${command} exited with ${killedBy ?? code}`);
+    return stdout();
+  } finally {
+    signal?.removeEventListener('abort', stop);
+  }
+}
 
 // A Git hook can export absolute paths into the caller's repository. They
 // override cwd for both clone setup and the adapter's isolated review probes.
@@ -51,8 +92,8 @@ export async function prepareReview(root, target, workspace, signal) {
   checkGitEnvironment();
   const run = async (cwd, command, ...args) => {
     signal?.throwIfAborted();
-    const { stdout } = await execute(command, args, {
-      cwd, signal, killSignal: 'SIGKILL', maxBuffer: 64 * 1024 * 1024,
+    const stdout = await execute(command, args, {
+      cwd, signal, maxBuffer: 64 * 1024 * 1024,
       env: { ...process.env, GIT_TERMINAL_PROMPT: '0', GH_PROMPT_DISABLED: '1' },
     });
     return stdout.trim();
@@ -93,6 +134,26 @@ function positive(value, name) {
 }
 
 export async function main(argv, { openModel = openPiModel } = {}) {
+  const cancel = new AbortController();
+  const onSignal = () => cancel.abort(new Error('cancelled'));
+  const onHangup = hangupStopsRun ? onSignal : () => {};
+  process.once('SIGINT', onSignal);
+  process.once('SIGTERM', onSignal);
+  // Protect checkout discovery too. The shell and the system can each send a hangup.
+  process.on('SIGHUP', onHangup);
+  try {
+    return await run(argv, openModel, cancel);
+  } catch (error) {
+    if (error === cancel.signal.reason) return EXIT.cancelled;
+    throw error;
+  } finally {
+    process.off('SIGINT', onSignal);
+    process.off('SIGTERM', onSignal);
+    process.off('SIGHUP', onHangup);
+  }
+}
+
+async function run(argv, openModel, cancel) {
   const { values, positionals } = parseArgs({
     args: argv, allowPositionals: true,
     options: {
@@ -116,7 +177,7 @@ export async function main(argv, { openModel = openPiModel } = {}) {
   checkGitEnvironment();
   const timeoutMs = Math.ceil(minutes * 60_000);
   if (timeoutMs > 2 ** 31 - 1) throw new Error('--minutes exceeds the supported timer range.');
-  const root = (await execute('git', ['rev-parse', '--show-toplevel'])).stdout.trimEnd();
+  const root = (await execute('git', ['rev-parse', '--show-toplevel'], { signal: cancel.signal })).trimEnd();
   const stateDir = resolve(process.env.MODULATOR_STATE_DIR || defaultStateDir());
   const runDir = join(stateDir, 'runs', `${new Date().toISOString().replace(/[:.]/g, '-')}-${randomUUID().slice(0, 8)}`);
   if (!isPathOutsideCheckout(runDir, root)) throw new Error('MODULATOR_STATE_DIR must be outside the checkout.');
@@ -126,8 +187,8 @@ export async function main(argv, { openModel = openPiModel } = {}) {
   if (role === 'build') {
     task = readFileSync(target, 'utf8');
     if (!task.trim()) throw new Error(`${target} is empty.`);
-    const status = await execute('git', ['status', '--porcelain'], { cwd: root });
-    if (status.stdout) throw new Error('The checkout has uncommitted changes. Commit them or use a new worktree.');
+    const status = await execute('git', ['status', '--porcelain'], { cwd: root, signal: cancel.signal });
+    if (status) throw new Error('The checkout has uncommitted changes. Commit them or use a new worktree.');
   }
   const model = await openModel(values.model, root);
   const reviewModel = values['review-model'] ? await openModel(values['review-model'], root) : model;
@@ -136,12 +197,8 @@ export async function main(argv, { openModel = openPiModel } = {}) {
     if (!priced) warn(`Pi has no price for ${label}, so its requests do not count toward the spending limit.`);
   }
 
-  const cancel = new AbortController();
   const startedAt = Date.now();
   const signal = AbortSignal.any([cancel.signal, AbortSignal.timeout(timeoutMs)]);
-  const onSignal = () => cancel.abort(new Error('cancelled'));
-  process.once('SIGINT', onSignal);
-  process.once('SIGTERM', onSignal);
   try {
     mkdirSync(runDir, { recursive: true, mode: 0o700 });
     const spend = { usd: 0, limit };
@@ -173,8 +230,6 @@ export async function main(argv, { openModel = openPiModel } = {}) {
     process.stdout.write(text);
     return EXIT[result.outcome];
   } finally {
-    process.off('SIGINT', onSignal);
-    process.off('SIGTERM', onSignal);
     rmSync(workspace, { recursive: true, force: true });
     await model.close?.();
     if (reviewModel !== model) await reviewModel.close?.();

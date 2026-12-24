@@ -50,6 +50,7 @@ import { buildPiAdapterCapabilities } from '../src/adapters/pi/index.mjs';
 import { computePackDigest, validateRulePack } from '../src/contracts/index.mjs';
 import { timingRules } from '../src/core/timing.mjs';
 import { createDefaultRegistry } from '../src/detectors/index.mjs';
+import { hangupStopsRun } from '../src/hangup.mjs';
 import {
   analyzePairedRuns,
   computeScorecard,
@@ -1128,10 +1129,12 @@ function runPi({
     // Not once: a second Ctrl+C must not end the harness while it stops Pi.
     process.on('SIGINT', cancel);
     process.on('SIGTERM', cancel);
+    if (hangupStopsRun) process.on('SIGHUP', cancel);
     function cleanup() {
       clearTimeout(timer);
       process.off('SIGINT', cancel);
       process.off('SIGTERM', cancel);
+      process.off('SIGHUP', cancel);
       child.stderr.destroy();
     }
     child.once('error', error => {
@@ -1146,11 +1149,18 @@ function runPi({
   });
 }
 
+// Ignoring SIGHUP in Node does not protect its children from a group hangup.
+// Give a detached run's setup and grading commands their own process groups.
+// Retrying a grader can repeat side effects or reuse an interrupted report.
+function runToolSync(command, args, options) {
+  return spawnSync(command, args, { ...options, detached: !hangupStopsRun });
+}
+
 // Only non-Git tasks and unborn branches use the working tree. Never silently
 // switch a committed task to untracked files when an archive fails.
 function exportTaskHead(repo, dest, modulatorOnly = false) {
   if (!existsSync(join(repo, '.git'))) return false;
-  const git = (...args) => spawnSync('git', args, { cwd: repo, maxBuffer: 512 * 1024 * 1024 });
+  const git = (...args) => runToolSync('git', args, { cwd: repo, maxBuffer: 512 * 1024 * 1024 });
   const head = git('rev-parse', '--verify', '--quiet', 'HEAD');
   if (head.status === 1) return false;
   if (head.status !== 0) throw new Error(`Cannot resolve HEAD in ${repo}: ${head.error ?? head.stderr}`);
@@ -1165,13 +1175,13 @@ function exportTaskHead(repo, dest, modulatorOnly = false) {
   if (archive.status !== 0 || !archive.stdout?.length) {
     throw new Error(`Cannot archive ${repo}: ${archive.error ?? archive.stderr}`);
   }
-  const untar = spawnSync('tar', ['-xf', '-'], { cwd: dest, input: archive.stdout, encoding: 'utf8' });
+  const untar = runToolSync('tar', ['-xf', '-'], { cwd: dest, input: archive.stdout, encoding: 'utf8' });
   if (untar.status !== 0) throw new Error(`tar extract failed for ${repo}: ${untar.error ?? untar.stderr}`);
   return true;
 }
 
 function copyRepository(repo, work) {
-  const git = (...args) => spawnSync('git', args, { cwd: work, encoding: 'utf8' });
+  const git = (...args) => runToolSync('git', args, { cwd: work, encoding: 'utf8' });
   mkdirSync(work, { recursive: true });
   if (!exportTaskHead(repo, work)) {
     cpSync(repo, work, {
@@ -1190,14 +1200,14 @@ function copyRepository(repo, work) {
 }
 
 function applyReviewPatch(work, patchPath) {
-  const apply = spawnSync('git', ['apply', '--whitespace=nowarn', patchPath], { cwd: work, encoding: 'utf8' });
+  const apply = runToolSync('git', ['apply', '--whitespace=nowarn', patchPath], { cwd: work, encoding: 'utf8' });
   if (apply.status !== 0) {
     throw new Error(`git apply failed for patch ${patchPath}: ${apply.stderr || apply.stdout}`);
   }
 }
 
 function getHeadSha(work) {
-  const res = spawnSync('git', ['rev-parse', 'HEAD'], { cwd: work, encoding: 'utf8' });
+  const res = runToolSync('git', ['rev-parse', 'HEAD'], { cwd: work, encoding: 'utf8' });
   return res.status === 0 ? res.stdout.trim() : 'HEAD';
 }
 
@@ -1215,7 +1225,7 @@ function requireRegularPath(path, directory = false) {
 }
 
 function amendSyntheticBaseCommit(work) {
-  const git = (...args) => spawnSync('git', args, { cwd: work, encoding: 'utf8' });
+  const git = (...args) => runToolSync('git', args, { cwd: work, encoding: 'utf8' });
   git('add', '-A');
   const status = git('status', '--porcelain');
   if (!status.stdout?.trim()) return;
@@ -1940,7 +1950,7 @@ function isExcludedPatchPath(relPath) {
  */
 export function captureCandidatePatch(workDir, patchFile, baseRef = 'HEAD') {
   const git = (args, opts = {}) =>
-    spawnSync('git', args, { cwd: workDir, encoding: 'utf8', maxBuffer: 20 * 1024 * 1024, ...opts });
+    runToolSync('git', args, { cwd: workDir, encoding: 'utf8', maxBuffer: 20 * 1024 * 1024, ...opts });
 
   let addedIntent = [];
   if (existsSync(join(workDir, '.git'))) {
@@ -2486,7 +2496,7 @@ export function gradeRun({
   resultFile,
   checkReportFile,
   metrics,
-  execCheck = (cmd, opts) => spawnSync('sh', ['-c', cmd], opts),
+  execCheck = (cmd, opts) => runToolSync('sh', ['-c', cmd], opts),
 }) {
   const role = task.role ?? 'build';
   const resolvedRunDir = runDir ?? dirname(resultFile);
@@ -2751,7 +2761,7 @@ export function createZipArchive(baseDir, relFiles, outZipPath, { preferNode = f
   rmSync(absZip, { force: true });
 
   if (!preferNode) {
-    const zipRun = spawnSync('zip', ['-q', absZip, '--', ...relFiles], {
+    const zipRun = runToolSync('zip', ['-q', absZip, '--', ...relFiles], {
       cwd: absBase,
       encoding: 'utf8',
     });
@@ -3100,7 +3110,7 @@ async function runStages({
       if (!budget.allowed) {
         exhaustBudget('review');
       } else {
-        const diff = spawnSync('git', ['diff', '--stat', baseSha], {
+        const diff = runToolSync('git', ['diff', '--stat', baseSha], {
           cwd: work, encoding: 'utf8', timeout: budget.timeoutMs, killSignal: 'SIGKILL',
         });
         if (diff.error?.code === 'ETIMEDOUT') {
@@ -4616,6 +4626,8 @@ async function main() {
     process.exit(0);
   }
   if (command === 'run') {
+    // Covers the whole run, including checks and Git commands between Pi launches.
+    if (!hangupStopsRun) process.on('SIGHUP', () => {});
     await runAb(values);
   } else if (command === 'summary') {
     printSummary(resolve(dir ?? values.out ?? 'modulator-ab'));
