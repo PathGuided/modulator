@@ -21,7 +21,7 @@ import {
   RE_TS_NON_CHECK_FLAG,
   RE_TS_VALUE_FLAG,
 } from '../../detectors/helpers.mjs';
-import { commandAndArgs, splitCommands, tokenizeShell } from '../../habit-guards.mjs';
+import { commandAndArgs, isTestFilePath, splitCommands, tokenizeShell } from '../../habit-guards.mjs';
 import {
   filtersKeepAll, filtersKeepEnd, hasExUnitFailures, listsPassedCases, normalizeToolNames, npmOptionWidth, npmPrefixOption,
   npxCommandIndex, parseNpmArgs, parseShellCommand, pnpmLocalOptionWidth, readTestSummary,
@@ -51,7 +51,13 @@ const MAX_TSCONFIG_EXTENDS_DEPTH = 10;
 const MAX_SCRIPT_RESOLVE_DEPTH = 3;
 
 const RE_GIT_SHA = /^[0-9a-f]{7,40}$/;
-const RE_CONFLICT_MARKER = /^(<{7}|={7}|>{7})(?:\s|$)/m;
+// `=======` alone also underlines a seven-letter heading.
+const RE_CONFLICT_MARKER = /^(?:<{7}|>{7})(?:\s|$)/m;
+// Only at the start of a line: a comment or a string can mention these.
+const RE_FOCUSED_TEST =
+  /^[ \t]*(?:await[ \t]+)?(?:(?:describe|context|suite|it|test|specify)(?:\.\w+)*\.only(?:\.\w+)*[ \t]*[(`]|(?:fit|fdescribe|fcontext)\([ \t]*['"`])/m;
+const RE_JS_FILE = /\.[cm]?[jt]sx?$/i;
+const RE_LEFTOVER_COPY = /\.(?:orig|rej|bak)$/i;
 const RE_DIFF_SUMMARY_FLAG =
   /^(?:-s|--(?:stat|name-only|name-status|numstat|shortstat|dirstat|compact-summary|summary|raw|quiet|check|no-patch|help)(?:=.*)?)$/;
 const RE_DIFF_PATCH_FLAG = /^(?:-p|-u|--patch|--patch-with-stat|--patch-with-raw|-U\d+|--unified(?:=\d+)?)$/;
@@ -418,6 +424,20 @@ function diffBlocksByPath(text) {
   return blocks;
 }
 
+// The lines that a patch adds to each file.
+function addedLinesByPath(patch) {
+  const added = new Map();
+  for (const block of patch.split(/^diff --git /m).slice(1)) {
+    const hunks = block.search(/^@@ /m);
+    // Git ends a name that contains a space with a tab.
+    const name = hunks === -1 ? null : /^\+\+\+ (.+?)\t?$/m.exec(block.slice(0, hunks))?.[1];
+    if (!name || name === '/dev/null') continue;
+    const lines = block.slice(hunks).split('\n').filter((line) => line.startsWith('+'));
+    added.set(unquoteGitPath(name).slice(2), lines.map((line) => line.slice(1)).join('\n'));
+  }
+  return added;
+}
+
 function pathsShownInDiff(patch, output) {
   const current = diffBlocksByPath(patch);
   const shown = diffBlocksByPath(output);
@@ -439,10 +459,14 @@ function pathsShownInDiff(patch, output) {
  * the file content last shown to the model in a diff. A successful diff command
  * passes its output as `options.diffOutput` and adds to the Map. The diff counts
  * as read while every changed file still has the content recorded there.
+ *
+ * `git.problems` covers only added lines and untracked files. `options.sessionStartMs` turns on
+ * the checks for focused tests and leftover copies, for files changed since then: an older file
+ * can be the user's own.
  */
 export function captureGitObservation(cwd, options = {}) {
   const timeoutMs = options.timeoutMs ?? DEFAULT_GIT_TIMEOUT_MS;
-  const { diffReads, diffOutput = null, diffTruncated = false } = options;
+  const { diffReads, diffOutput = null, diffTruncated = false, sessionStartMs = Infinity } = options;
   const absCwd = resolve(cwd);
 
   try {
@@ -502,6 +526,7 @@ export function captureGitObservation(cwd, options = {}) {
   git.dirty = Boolean(changedFiles.length || untrackedFiles.length);
   if (!git.dirty) {
     git.diff_lines = 0;
+    git.problems = [];
     return { git, missing: null };
   }
 
@@ -520,6 +545,7 @@ export function captureGitObservation(cwd, options = {}) {
     let remaining = MAX_OBSERVATION_BYTES;
     const untracked = new Set(untrackedFiles);
     const contents = new Map();
+    let added;
     for (const path of [...changedFiles, ...untrackedFiles]) {
       const file = resolve(root, path);
       const stat = lstatSync(file, { throwIfNoEntry: false });
@@ -543,8 +569,17 @@ export function captureGitObservation(cwd, options = {}) {
         hash.update(JSON.stringify([path, stat.mode, data.length])).update(data);
         lines += body ? body.split(/\r?\n/).length : 0;
       }
-      if (RE_CONFLICT_MARKER.test(body)) {
+      const adds = (re) => re.test(body) &&
+        (untracked.has(path) || re.test((added ??= addedLinesByPath(patch)).get(path) ?? ''));
+      if (adds(RE_CONFLICT_MARKER)) {
         problems.push(('Merge conflict marker found in ' + path).slice(0, 1000));
+      }
+      if (stat.ctimeMs < sessionStartMs) continue;
+      if (RE_JS_FILE.test(path) && isTestFilePath(path) && adds(RE_FOCUSED_TEST)) {
+        problems.push(('Focused test that keeps the other tests from running in ' + path).slice(0, 1000));
+      }
+      if (untracked.has(path) && RE_LEFTOVER_COPY.test(path) && existsSync(file.replace(RE_LEFTOVER_COPY, ''))) {
+        problems.push(('Leftover copy or rejected patch ' + path).slice(0, 1000));
       }
     }
 
@@ -561,7 +596,7 @@ export function captureGitObservation(cwd, options = {}) {
     if (diffReads && [...contents].every(([path, content]) => diffReads.get(path) === content)) {
       git.diff_read_sha256 = git.diff_sha256;
     }
-    if (problems.length) git.problems = problems;
+    git.problems = problems;
     return { git, missing: null };
   } catch {
     return { git, missing: 'git_diff_incomplete' };
@@ -2715,6 +2750,7 @@ export function captureObservationsForEvent({
   if (needsGit && cwd) {
     const gitRes = captureGitObservation(cwd, {
       timeoutMs: gitTimeoutMs,
+      sessionStartMs: Date.now() - safeElapsed,
       diffReads,
       diffTruncated,
       diffOutput: tool === 'bash' && isGitDiffCommand(command) && !isError && !cancelled && !timedOut &&

@@ -10,6 +10,8 @@ import {
   RE_SHELL_REWRITE,
   SHELL_TOOLS,
   basenamePosix,
+  caseNames,
+  collectTestChecks,
   collectTestRuns,
   countLines,
   detectorResult,
@@ -74,10 +76,6 @@ function extractCurrentExcerptFact(event) {
     }
   }
   return null;
-}
-
-function caseNames(lines) {
-  return new Set((lines ?? []).map(testCaseName).filter(Boolean));
 }
 
 function checkOutputSize(event, minBytes, minLines) {
@@ -513,34 +511,7 @@ export const UNIVERSAL_BUILD_DETECTORS = Object.freeze([
       }
 
       const minRegressions = extractParams(paramsOrOrigin).min_regressions ?? 2;
-      const allRuns = collectTestRuns(event, state);
-
-      // Per check: failures of each case since it last passed, with null for the whole check,
-      // and the latest failing line. A name has an entry only after it passed in that check.
-      // Names are not compared across checks because another test file can contain a new test
-      // with the same name.
-      const failsByCheck = new Map();
-      for (const { run } of allRuns) {
-        const check = testCheckKey(run.command);
-        if (!failsByCheck.has(check)) failsByCheck.set(check, new Map());
-        const fails = failsByCheck.get(check);
-        const passedNames = caseNames(run.passed_cases);
-        const failedLines = new Map((run.failed_cases ?? []).map((line) => [testCaseName(line), line]));
-        const failedNames = caseNames(run.failed_cases);
-        if (testRunPassed(run)) passedNames.add(null);
-        // A run that lists failed cases can contain only new tests that never passed.
-        else if (run.passed === false && !run.failed_cases?.length) failedNames.add(null);
-
-        for (const name of failedNames) {
-          // Two tests share this name, so an earlier pass can belong to the other one.
-          if (passedNames.has(name)) fails.delete(name);
-          else if (fails.has(name)) fails.set(name, { count: fails.get(name).count + 1, line: failedLines.get(name) });
-        }
-        for (const name of passedNames) {
-          if (!failedNames.has(name)) fails.set(name, { count: 0 });
-        }
-      }
-
+      const checks = collectTestChecks(event, state);
       const regressed = new Set();
       const unresolved = new Map();
       // A partial pass resets the failure count, but the open check still needs every
@@ -551,13 +522,14 @@ export const UNIVERSAL_BUILD_DETECTORS = Object.freeze([
       }
       for (const run of currentRuns) {
         if (run.passed === null) continue;
-        const fails = failsByCheck.get(testCheckKey(run.command));
+        const cases = checks.get(testCheckKey(run.command))?.cases;
+        if (!cases) continue; // Later runs in this batch evicted the check.
         const failedNames = run.failed_cases?.length ? caseNames(run.failed_cases) : [null];
         for (const name of failedNames) {
-          if ((fails.get(name)?.count ?? 0) >= minRegressions) regressed.add(name ?? run.command);
+          if ((cases.get(name)?.count ?? 0) >= minRegressions) regressed.add(name ?? run.command);
         }
         // Include a case that regressed before this run and has not passed since. It can be missing here.
-        for (const [name, { count, line }] of fails) {
+        for (const [name, { count, line }] of cases) {
           if (name !== null && count >= minRegressions) unresolved.set(name, line);
         }
       }
@@ -790,7 +762,8 @@ export const UNIVERSAL_BUILD_DETECTORS = Object.freeze([
           : (Array.isArray(changed) && changed.length > 0) ||
             history.some((e) => e && e.type === 'tool_result' && EDIT_TOOLS.has(e.tool) && e.is_error === false);
 
-      const hasGreenTest = collectTestRuns(event, state).some(({ run }) => testRunPassed(run));
+      // A check has a null case only after a run of it passed.
+      const hasGreenTest = [...collectTestChecks(event, state).values()].some(({ cases }) => cases.has(null));
 
       if (hasEdits && hasGreenTest) {
         return detectorResult(false);

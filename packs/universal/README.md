@@ -26,7 +26,12 @@ On Windows, rules treat Pi's `powershell` tool and DeepSeek Harness's `pwsh` too
 - `limit-test-time` (`tool_call`, `build`) — stops tests, lint, type checks and inline scripts after 10 minutes when the command has no time limit. See [Time limits for commands](#time-limits-for-commands).
 - `limit-command-time` (`tool_call`, `build`) — stops other commands after 30 minutes when they have no time limit.
 - `green-checkpoint` (`tool_result`, `build`) — guards against finishing with unresolved regressions (`{regressed}`) in checks that passed earlier. `timeout`, `time`, `env` and output pipes do not make a run a different check.
-- `diff-hygiene` (`tool_result`, `build`) — guards against finishing with unresolved working-tree hygiene issues (`{problems}`).
+- `diff-hygiene` (`tool_result`, `build`) — guards against finishing with one of these problems in uncommitted changes (`{problems}`):
+  - An added line with a merge conflict marker (`<<<<<<<` or `>>>>>>>`).
+  - An added line that starts a focused JavaScript or TypeScript test, such as `it.only(` or `fdescribe(`, in a test file.
+  - An untracked `.orig`, `.rej` or `.bak` file beside the file it belongs to.
+
+  Modulator reports the last two only in files changed since the session started. Lines that were already committed never count. Skipped tests, `todo!()`, `NotImplementedError`, lint suppressions and file names such as `debug.js` are often intended and are not reported.
 - `escalate-advisory` (`finish`, `review`, `pass`) — refuses a passing verdict when a substantive defect is marked advisory.
 
 ### Workhorse Habit Rules (Frontier Models Excluded by Default)

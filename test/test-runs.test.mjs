@@ -10,10 +10,11 @@ import * as opencode from '../src/adapters/opencode/observations.mjs';
 import * as pi from '../src/adapters/pi/observations.mjs';
 import { computePackDigest, SCHEMA_VERSIONS } from '../src/contracts/index.mjs';
 import { createEngine } from '../src/core/index.mjs';
+import { recordTestRun } from '../src/detectors/helpers.mjs';
 import { createDefaultRegistry } from '../src/detectors/index.mjs';
 import { loadBundledPacks } from '../src/packs/index.mjs';
 import { loadHostPi } from '../src/adapters/pi/host-pi.mjs';
-import { exitCodeProves, powerShellToPosix, readPowerShellResult } from '../src/shell-command.mjs';
+import { exitCodeProves, powerShellToPosix, readPowerShellResult, testCheckKey } from '../src/shell-command.mjs';
 
 const { analyzeVerificationCommand, extractTestRunObservation } = pi;
 const PASSED = '✔ a (1ms)\nℹ pass 1\nℹ fail 0\nℹ cancelled 0';
@@ -388,6 +389,65 @@ test('a named regression clears only when that test passes in the same check', (
     assert.equal(open ? 'open' : response.status, expected, name);
     assert.equal(response.cleared_finish_gate, expected === 'within_window', name);
   }
+});
+
+// node --test --test-name-pattern='long build' test/test-runs.test.mjs
+test('a long build keeps the last passing check', () => {
+  const registry = createDefaultRegistry();
+  const packs = loadBundledPacks({ registry }).packs.map(({ pack }) => pack);
+  const capabilities = createPiAdapter({ registry, reviewRunner: async () => ({}) }).getCapabilities();
+  const [pass, fail] = ['✔ login (1ms)', '✖ login (1ms)'];
+  for (const mode of ['active', 'replay']) {
+    for (const [name, first, later, expected] of [
+      ['the same case', [pass, 0], [[fail, 1], [fail, 1]], ['✖ login (1ms)']],
+      ['one failure', [pass, 0], [[fail, 1]], undefined],
+      ['a new case', ['✔ logout (1ms)', 0], [[fail, 1], [fail, 1]], undefined],
+      ['another check', [pass, 0, 'node --test a.test.js'], [[fail, 1], [fail, 1]], undefined],
+      ['a shared name', [`${pass}\n${fail}`, 1], [[fail, 1], [fail, 1]], undefined],
+      ['an unverified pass', [pass, 0, 'node --test | tail -3'], [[fail, 1], [fail, 1]], undefined],
+    ]) {
+      const engine = createEngine({ packs, registry, capabilities, mode });
+      let seq = 0;
+      const emit = (fields) => engine.evaluate({
+        schema_version: SCHEMA_VERSIONS.EVENT, session_id: 's', phase: 'build', role: 'build', type: 'tool_result',
+        turn: Math.ceil(++seq / 2), seq, ...fields,
+      });
+      const check = ([outputText, exitCode, command = 'node --test']) => emit({
+        tool: 'bash', call_id: `c${seq}`, command, is_error: exitCode > 0, exit_code: exitCode,
+        observations: { test_runs: [extractTestRunObservation({ command, outputText, exitCode, isError: exitCode > 0 })] },
+      });
+      check(first);
+      for (let i = 0; i < 100; i++) {
+        emit({ type: 'tool_call', tool: 'read', call_id: `r${i}`, path: 'a.mjs' });
+        emit({ tool: 'read', call_id: `r${i}`, path: 'a.mjs', is_error: false });
+      }
+      later.forEach(check);
+      const open = engine.getOpenObligations('s').find(({ rule_id }) => rule_id === 'green-checkpoint');
+      assert.deepEqual(open?.origin.regressed_cases, expected, `${mode}: ${name}`);
+    }
+  }
+});
+
+// node --test --test-name-pattern='bounded test history' test/test-runs.test.mjs
+test('a bounded test history drops the least recently run check and case', () => {
+  const checks = new Map();
+  const pass = (command, ...names) => recordTestRun(checks, { command, passed: true, passed_cases: names.map((name) => `✔ ${name} (1ms)`) });
+  pass('node --test old');
+  pass('node --test kept', 'login');
+  for (let i = 0; i < 600; i++) {
+    pass(`node --test ${i}`);
+    pass('node --test kept', `case ${i}`, ...(i % 100 ? [] : ['login']));
+  }
+  assert.equal(checks.size, 200);
+  assert.equal(checks.has(testCheckKey('node --test old')), false);
+  const { cases } = checks.get(testCheckKey('node --test kept'));
+  assert.equal(cases.size, 500);
+  assert.deepEqual([cases.has('login'), cases.has('case 599'), cases.has('case 0')], [true, true, false]);
+  // A dropped case looks new, so its failures are not a regression.
+  const failed = { command: 'node --test kept', passed: false, failed_cases: ['✖ case 0 (1ms)'] };
+  recordTestRun(checks, failed);
+  recordTestRun(checks, failed);
+  assert.equal(checks.get(testCheckKey('node --test kept')).cases.has('case 0'), false);
 });
 
 // node --test --test-name-pattern='renamed test' test/test-runs.test.mjs

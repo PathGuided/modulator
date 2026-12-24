@@ -480,6 +480,7 @@ export function captureObservationsForEvent({
   if (needsGit && cwd) {
     const gitRes = captureGitObservation(cwd, {
       timeoutMs: gitTimeoutMs,
+      sessionStartMs: Date.now() - safeElapsed,
       diffReads,
       diffTruncated,
       diffOutput:
