@@ -39,6 +39,7 @@ import {
   sha256Prefixed,
 } from './observations.mjs';
 import { citesSource, describeFinding, findingsToAnswer, quotesRequirement, REVIEW_OPT_OUT_REASON, withoutFindingDetails } from './isolated-review.mjs';
+import { reviewFinishFields } from './spawn-review.mjs';
 import { createStackSession, finishStackEvidence } from '../stack-session.mjs';
 import { SHELL_TOOLS } from '../../detectors/helpers.mjs';
 import { powerShellToPosix, readPowerShellResult } from '../../shell-command.mjs';
@@ -433,6 +434,9 @@ export function createPiHookController({
   // The review whose findings the builder has not answered yet.
   let openReview = null;
   let lastReviewFailure = null;
+  let finalMessage = null; // The last assistant message. Settling does not receive it.
+  let verdictRefused = false; // The completion tool refused a verdict and has not accepted one since.
+  let settleContinued = false; // Settling already asked for one more reply in this run.
   const reviewSkipsTold = new Set();
   let unresolvedTold = null; // The unresolved checks of the last finish, if the user was warned.
   let lastObservedRevision = null;
@@ -631,6 +635,7 @@ export function createPiHookController({
     }
     role = next;
     phase = defaultPhaseForRole(role);
+    verdictRefused = false;
     if (role === 'build' && pausedAt) {
       const now = markHead(sessionCwd);
       if (now.head !== pausedAt.head) {
@@ -683,6 +688,9 @@ export function createPiHookController({
     reviewRound = 0;
     openReview = null;
     lastReviewFailure = null;
+    finalMessage = null;
+    verdictRefused = false;
+    settleContinued = false;
     reviewSkipsTold.clear();
     lastObservedRevision = null;
     diffReads = new Map();
@@ -903,6 +911,7 @@ export function createPiHookController({
 
   async function onBeforeAgentStart(event = {}) {
     cancellationRecorded = false;
+    settleContinued = false;
     const currentMode = adapter.getMode();
     // Silent and off modes MUST NEVER mutate prompts or inject messages.
     if (currentMode === 'off' || currentMode === 'silent') {
@@ -947,6 +956,7 @@ export function createPiHookController({
 
   function onMessageEnd({ message } = {}) {
     if (message?.role !== 'assistant' || adapter.getMode() === 'off') return;
+    finalMessage = message;
     // Pi sends the completed assistant message before the tool batch. The
     // turn_end boundary is too late to annotate calls or budget their cost.
     addUsage(message.usage);
@@ -1245,6 +1255,7 @@ export function createPiHookController({
 
   async function onFinishAttempt(event = {}, ctx = {}) {
     const result = await finishWithReviewScope(event, ctx);
+    if (event.verdict) verdictRefused = result.refused;
     onFinishResult?.(result);
     return result;
   }
@@ -1375,7 +1386,10 @@ export function createPiHookController({
     });
 
     const attemptSession = sessionId;
-    const deliveryCtx = adapter.createDeliveryContext({ signal: event.signal ?? ctx.signal ?? null });
+    const deliveryCtx = adapter.createDeliveryContext({
+      signal: event.signal ?? ctx.signal ?? null,
+      finishEnds: event.finish_ends === true,
+    });
     const { decision, outcomes } = await evaluateAndDeliver(attemptEvent, deliveryCtx);
 
     if (sessionId !== attemptSession) {
@@ -1637,12 +1651,38 @@ export function createPiHookController({
       }
       return undefined;
     }
-    const finishKind = role === 'chat' ? 'reply' : 'stop';
-    const result = await onFinishAttempt({ finish_kind: finishKind }, ctx);
+    const entries = Array.isArray(event.entries) ? event.entries : [];
+    const continueWith = content => {
+      settleContinued = true;
+      return {
+        entries: [
+          ...entries,
+          { type: 'custom_message', customType: 'modulator-finish-refusal', content, display: false },
+        ],
+        continue: true,
+      };
+    };
+
+    // The build that starts an isolated review checks its verdict, so only a review without a parent is checked here.
+    let review = role === 'review' && !startMetadata.review_depth ? reviewFinishFields(finalMessage, sessionId) : null;
+    if (review && verdictRefused) {
+      if (currentMode === 'active' && !settleContinued) {
+        return continueWith('Modulator refused your last verdict, and a verdict in a reply does not replace it. Submit your complete verdict with modulator_complete_review.');
+      }
+      review = null;
+    }
+
+    const finish = review
+      ? { finish_kind: 'review_verdict', ...review, finish_ends: settleContinued }
+      : { finish_kind: role === 'chat' ? 'reply' : 'stop' };
+    const result = await onFinishAttempt(finish, ctx);
+    if (review) verdictRefused = false; // Another reply can correct a verdict given in a reply.
     if (currentMode === 'silent' || adapter.getMode() !== 'active' || cancellationRecorded ||
         ctx.signal?.aborted) return undefined;
-
-    const entries = Array.isArray(event.entries) ? event.entries : [];
+    if (finish.finish_ends) {
+      const open = (result.decision?.actions ?? []).filter(action => action.action_type === 'refuse').map(action => action.message);
+      if (open.length) warnUser(`The review ended with an unresolved check of its verdict: ${open.join('\n')}`, ctx);
+    }
     if (result.accepted || result.stopped) {
       if (!result.unresolvedChecks?.length) return undefined;
       // A custom entry is saved and appears in JSON output, but is never sent to the model.
@@ -1652,18 +1692,9 @@ export function createPiHookController({
         }],
       };
     }
-    return {
-      entries: [
-        ...entries,
-        {
-          type: 'custom_message',
-          customType: 'modulator-finish-refusal',
-          content: result.reason,
-          display: false,
-        },
-      ],
-      continue: true,
-    };
+    return continueWith(review
+      ? `${result.reason}\nThen give your complete verdict again: call modulator_complete_review, or reply with only the JSON.`
+      : result.reason);
   }
 
   /**
