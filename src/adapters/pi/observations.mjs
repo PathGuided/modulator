@@ -1460,9 +1460,9 @@ function missingTimeLimit(command, cwd) {
   if (RE_BACKGROUND_JOB.test(shell)) return null;
   if (timing.unparsed) {
     if (RE_MIGRATION.test(command)) return null;
-    // Simple redirects and line breaks can hide a check result. Inspect the
+    // Simple redirects, line breaks and `||` can hide a check result. Inspect the
     // commands for exemptions only, never as evidence that a check ran.
-    const simplified = command.trim().replace(/\r?\n/g, ';').replace(/\s+(?:[12]|&)?>>?\s*[\w./-]+(?=\s|$)/g, '');
+    const simplified = command.trim().replace(/\r?\n|\|\|/g, ';').replace(/\s+(?:[12]|&)?>>?\s*[\w./-]+(?=\s|$)/g, '');
     if (simplified !== command) {
       timing.unparsed = false;
       analyzeVerificationCommand(simplified, { cwd, timing });

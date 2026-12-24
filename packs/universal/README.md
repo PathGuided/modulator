@@ -50,7 +50,7 @@ These commands get no limit:
 - **Commands with their own limit.** The rules keep any `timeout` that the model passes, and commands that already use `timeout`. A test runner option such as `--test-timeout` does not count, because it does not stop a hanging process.
 - **Commands with a background process** (`npm run dev &`). At a limit, Pi stops the whole process group, including a server that should keep running. A command such as `npm run dev & npm test` can therefore still hang.
 - **Database migrations and rollbacks,** because stopping one part-way can leave the database half changed. They are recognized by name in the command and in the package scripts it runs, for example `migrate`, `rollback`, `migration:run` or `alembic`. Pi cannot detect database changes inside arbitrary programs.
-- **Package scripts Pi cannot inspect.** These include workspace selections and nested scripts with unsupported shell syntax or too many levels of indirection.
+- **Package scripts Pi cannot inspect,** because these could hide a migration or a longer limit. These include workspace selections, scripts outside the checkout, package commands inside `$(...)` or parentheses, and nested scripts with unsupported shell syntax or too many levels of indirection.
 
 A limit covers the whole command: `npm run build && npm test` gets 10 minutes in total. A test command that the rules cannot read, for example one that writes its output to a file, gets 30 minutes.
 
