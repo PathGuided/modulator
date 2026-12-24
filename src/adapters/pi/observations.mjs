@@ -1313,18 +1313,19 @@ function classifyDirectCommandTokens(tokens, segCwd, repoRoot, rawText, depth = 
       const flag = rest[subIdx];
       // pnpm selectors such as -r and -F can run another package's script or binary.
       // Only trust local options and the directory change resolved below.
-      if (headBase === 'pnpm' && !['-s', '--silent', '-C', '--verbose', '--offline', '--ignore-scripts'].includes(flag)) {
+      if (headBase === 'pnpm' && !['-s', '--silent', '-C', '--verbose', '--offline', '--ignore-scripts'].includes(flag) &&
+          !/^--reporter=(?:append-only|default|ndjson|silent)$/.test(flag)) {
         if (timing) timing.exempt = true;
         return { kind: 'other', raw: rawText };
       }
       let dirArg = null;
-      if (flag === '--prefix' || flag === '-C' || flag === '--cwd') {
+      if (flag === '--prefix' || flag === '-C' || (headBase !== 'npm' && flag === '--cwd')) {
         dirArg = rest[subIdx + 1] ?? null;
         subIdx += 2;
       } else if (flag.startsWith('--prefix=')) {
         dirArg = flag.slice('--prefix='.length);
         subIdx += 1;
-      } else if (flag.startsWith('--cwd=')) {
+      } else if (headBase !== 'npm' && flag.startsWith('--cwd=')) {
         dirArg = flag.slice('--cwd='.length);
         subIdx += 1;
       } else if (headBase === 'npm' && flag !== '--') {
@@ -1359,14 +1360,22 @@ function classifyDirectCommandTokens(tokens, segCwd, repoRoot, rawText, depth = 
       let execArgs = rest.slice(subIdx + 1);
       let execCwd = effectiveSegCwd;
       if (headBase === 'npm') {
-        // npm takes options before `--` for itself, and runs the command where it was started,
-        // even with --prefix. `rest` has lost the `--` when only the time limit is needed.
+        // npm consumes options before `--`. Timing normalization can remove the separator.
         execArgs = npmScriptArgs(invocation.slice(invocation.indexOf(sub) + 1)) ?? [];
         execCwd = segCwd;
       }
       // npm can replace a package spec such as @scope/tsc with its manifest's binary.
       const bin = headBase === 'npm' ? execArgs[0] : basename(execArgs[0] ?? '').toLowerCase();
       if (TS_COMPILER_BINS.has(bin)) {
+        if (headBase === 'npm' && !timing && repoRoot && segCwd && segCwd !== repoRoot) {
+          // npm exec normally uses the caller's directory, but an implicit workspace
+          // can move it to the package root. A nested tsconfig would then be wrong.
+          const scan = {};
+          const pkg = readNearestPackageJson(repoRoot, segCwd, scan, 'npm');
+          if (scan.exempt && (!pkg?.parsed || dirname(pkg.absPath) !== segCwd)) {
+            return { kind: 'other', raw: rawText };
+          }
+        }
         return parseTscInvocation(execArgs.slice(1), execCwd, rawText);
       }
       if (NON_CHECK_TS_BINS.has(bin)) return { kind: 'non_check_ts', raw: rawText };

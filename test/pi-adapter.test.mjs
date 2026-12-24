@@ -2565,6 +2565,25 @@ function makeTempTsEsmGitRepo(extraFiles = {}) {
   };
 }
 
+// node --test --test-name-pattern='implicit npm workspace' test/pi-adapter.test.mjs
+test('an implicit npm workspace cannot verify a nested project from the package root', t => {
+  const env = makeTempTsEsmGitRepo({
+    'package.json': JSON.stringify({ workspaces: ['packages/*'] }),
+    'packages/other/package.json': JSON.stringify({ name: 'other' }),
+    'packages/other/tests/tsconfig.json': JSON.stringify({ include: ['*.ts'] }),
+    'packages/other/tests/spec.ts': 'export const value = 1;',
+  });
+  t.after(env.cleanup);
+  const cwd = env.repoDir;
+  writeFileSync(join(cwd, 'packages/other/tests/spec.ts'), 'export const value = 2;');
+  const tsContext = { startDigest: computeTsInputDigest(cwd).digest };
+  const verified = command => captureObservationsForEvent({
+    cwd, command, tool: 'bash', eventType: 'tool_result', role: 'build', tsContext, exitCode: 0,
+  }).facts.ts_typecheck_verified;
+  assert.notEqual(verified('cd packages/other/tests && npm exec -- tsc --noEmit'), true);
+  assert.equal(verified('cd packages/other && npm exec -- tsc -p tests --noEmit'), true);
+});
+
 test('Compiler evidence requires a stable snapshot, process status and project coverage', t => {
   const env = makeTempTsEsmGitRepo({
     'solution.json': JSON.stringify({ files: [], references: [{ path: './packages/other' }] }),

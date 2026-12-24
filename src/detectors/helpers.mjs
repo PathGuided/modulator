@@ -67,7 +67,7 @@ export function isNonCheckTsCommand(command) {
 }
 
 export const RE_TS_COMPILER_CMD =
-  /(?:^|[;&|]\s*)(?:npx\s+|npm\s+(?:exec|x)\s+(?:--\s+)?|pnpm\s+(?:exec\s+)?|yarn\s+|bunx\s+|(?:\S*\/)?)?(?:tsc|vue-tsc)\b/;
+  /(?:^|[;&|]\s*)(?:npx\s+|npm\s+(?:exec|x)\s+(?:--\s+)?|pnpm\s+(?:exec\s+)?|yarn\s+|bunx\s+|(?:\S*\/)?)?(?:tsc|vue-tsc)(?=[\s;&|<>]|$)/;
 
 export const RE_MIX_NO_RESULT =
   /(?:^|\s)(?:--help|-h|--version|-v|--list|--return-errors|--dry-run|--profile-require)(?=[=\s]|$)|(?:^|\s)--exit-status(?:=|\s+)0+(?:\s|$)|\bmix\s+help\b/;
