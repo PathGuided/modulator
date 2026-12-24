@@ -2619,6 +2619,8 @@ test('Compiler evidence requires a stable snapshot, process status and project c
   assert.notEqual(check('npm exec -- tsc --all').facts.ts_typecheck_verified, true);
   for (const command of [
     'export NPM_CONFIG_WORKSPACE=app && npm exec -- tsc --noEmit',
+    'NPM_CONFIG_PACKAGE=./tools npm exec -- tsc --noEmit',
+    'export npm_config_package=./tools && npm x -- tsc --noEmit',
     'export NPM_CONFIG_WORKSPACE=false && export NPM_CONFIG_USAGE=false && npm exec -- tsc --noEmit',
     'export NPM_CONFIG_USAGE=true && npm run -s typecheck',
     'export NPM_CONFIG_USAGE=false && NPM_CONFIG_USAGE=true && npm exec -- tsc --noEmit',

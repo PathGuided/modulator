@@ -1647,7 +1647,7 @@ export function analyzeVerificationCommand(command, options = {}) {
       ...classifyDirectCommandTokens(seg.tokens, segCwd, repoRoot, seg.raw, depth, timing, seg),
       seg,
     };
-    // A previous export can change npm's workspace or make it print usage.
+    // A previous export can change npm's workspace or binary, or print usage.
     // Alternate config files can do the same. Do not read them or use a
     // successful exit as proof, but retain the timer and failure history.
     const toolIndex = seg.tokens.findIndex(token => !RE_ENV_ASSIGN.test(token));
@@ -1655,7 +1655,7 @@ export function analyzeVerificationCommand(command, options = {}) {
     // A standalone assignment keeps an existing variable's export attribute.
     if (toolIndex < 0 || ['export', 'declare', 'typeset', 'readonly'].includes(tool)) {
       exportedNpmConfig ||= seg.tokens.slice(toolIndex + 1).some(arg => {
-        const setting = /^npm_config_(workspaces?|usage|script[-_]shell|userconfig|globalconfig)(?:=(.*))?$/i.exec(arg);
+        const setting = /^npm_config_(workspaces?|package|usage|script[-_]shell|userconfig|globalconfig)(?:=(.*))?$/i.exec(arg);
         if (!setting) return false;
         // Singular workspace names a package even when its name is "false".
         return setting[2] !== 'false' || !/^(?:workspaces|usage)$/i.test(setting[1]);
@@ -1665,7 +1665,7 @@ export function analyzeVerificationCommand(command, options = {}) {
       const argv = seg.tokens.slice(toolIndex);
       const end = tool === 'npx' ? npxCommandIndex(argv) : argv.indexOf('--');
       if (exportedNpmConfig ||
-          seg.tokens.slice(0, toolIndex).some(arg => /^npm_config_(?:userconfig|globalconfig)=/i.test(arg)) ||
+          seg.tokens.slice(0, toolIndex).some(arg => /^npm_config_(?:package|userconfig|globalconfig)=/i.test(arg)) ||
           argv.slice(1, end < 0 ? undefined : end).some(arg => /^--(?:userconfig|globalconfig)(?:=|$)/.test(arg))) {
         info.unresolvedFiles = true;
       }

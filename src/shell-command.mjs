@@ -500,7 +500,7 @@ export function pnpmLocalOptionWidth(flag, next) {
   if (['--store-dir', '--registry', '--cache'].includes(flag)) {
     return next && !next.startsWith('-') && !next.includes('$') ? 2 : 0;
   }
-  if (['-s', '--silent', '--verbose', '--offline', '--ignore-scripts', '--color', '--no-color'].includes(flag) ||
+  if (flag === '-s' || /^--(?:silent|verbose|offline|ignore-scripts|color|no-color)(?:=true|=false)?$/.test(flag) ||
       /^--(?:reporter|color|loglevel|log-level|store-dir|registry|cache)=\S+$/.test(flag)) return 1;
   if (['--reporter', '--loglevel', '--log-level'].includes(flag) && /^\w[\w-]*$/.test(next ?? '')) return 2;
   return 0;
