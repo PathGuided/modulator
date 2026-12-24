@@ -145,7 +145,7 @@ The spending limit is checked before each request, including retries and self-re
 
 ## Modulator rules
 
-Universal rules, stack packs (`--stack`), `.modulator/` team packs and trust approval work as they do in Pi. For a review, rules come from your checkout and not from the change under review. `--mode silent` or `--mode off` turns off gates and self-review.
+Universal rules, stack packs (`--stack`), `.modulator/` team packs and trust approval work as they do in Pi, except that stack packs do not load automatically: an unresolved stack check changes the exit code. For a review, rules come from your checkout and not from the change under review. `--mode silent` or `--mode off` turns off gates and self-review.
 
 - `use-edit-tools` and `batch-calls` are disabled, because they do not apply to a harness that has only `bash`. `limit-test-time` is disabled, because every command already has a 120-second default limit.
 - `fresh-self-review` runs for every model and up to three times. In Pi it skips some models by name and runs once. Disabling this rule explicitly allows an unreviewed build.

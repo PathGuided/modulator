@@ -14,6 +14,13 @@ export function parseCommaList(raw) {
   return [...new Set(raw.split(',').map((s) => s.trim()).filter(Boolean))];
 }
 
+/** Read a stack flag or variable. `none` loads no stack; an empty value makes no choice, so detection applies. */
+export function parseStackChoice(raw) {
+  const names = parseCommaList(raw);
+  if (names.length === 0) return null;
+  return names.length === 1 && names[0].toLowerCase() === 'none' ? [] : names;
+}
+
 /** Build `resolvePacks` options that add the variable's rules to the repository config and name each rule's source. */
 export function disabledRuleOptions(config, env, primary) {
   const configured = config?.disabled_rules ?? [];

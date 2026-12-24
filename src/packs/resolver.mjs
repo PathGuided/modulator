@@ -316,6 +316,7 @@ function normalizePackInput(item) {
       source_path: typeof item.source_path === 'string' ? item.source_path : null,
       repo_path: typeof item.repo_path === 'string' ? item.repo_path : null,
       source_kind: typeof item.source_kind === 'string' ? item.source_kind : 'explicit',
+      detected_from: typeof item.detected_from === 'string' ? item.detected_from : null,
     };
   }
   return {
@@ -692,8 +693,9 @@ export function resolvePacks(packInputs, options = {}) {
       digest,
       source_path: sourcePath,
       status: 'loaded',
+      ...(normalized.detected_from ? { detected_from: normalized.detected_from } : {}),
     });
-    validatedPacks.push({ pack, digest, source_path: sourcePath, origin });
+    validatedPacks.push({ pack, digest, source_path: sourcePath, origin, detectedFrom: normalized.detected_from });
   }
 
   // 5. Reject same-level ID collisions EVEN WHEN a higher layer masks or disables them
@@ -793,7 +795,7 @@ export function resolvePacks(packInputs, options = {}) {
 
   const resolvedById = new Map();
 
-  for (const { pack, digest, source_path: sourcePath, origin } of orderedPacks) {
+  for (const { pack, digest, source_path: sourcePath, origin, detectedFrom } of orderedPacks) {
     for (const rule of pack.rules) {
       const prev = resolvedById.get(rule.id);
       if (prev) {
@@ -827,6 +829,7 @@ export function resolvePacks(packInputs, options = {}) {
           pack_digest: digest,
           source_path: sourcePath,
         },
+        detectedFrom,
         disabled: rule.enabled === false,
         disabledBy: rule.enabled === false ? pack.pack_id : null,
         disabledReason: rule.enabled === false ? 'rule.enabled is false' : null,
@@ -881,7 +884,7 @@ export function resolvePacks(packInputs, options = {}) {
 
   // 8. Final capability checks + optional model condition matching
   const activeRules = [];
-  const builtInRules = [];
+  const builtInRules = []; // Rules the adapter turns off itself. The engine must leave them out too.
   const rawModel = typeof options.model === 'string' && options.model.trim() ? options.model.trim() : null;
   const normalizedModel = rawModel ? normalizeModelId(rawModel) : null;
 
@@ -914,6 +917,17 @@ export function resolvePacks(packInputs, options = {}) {
           Object.hasOwn(options.builtInRules ?? {}, ruleId)) {
         builtInRules.push(ruleId);
         explain.push({ ...baseEntry, status: 'disabled', disabled_by: 'adapter', reason: options.builtInRules[ruleId] });
+        continue;
+      }
+      // Nobody asked for a detected pack, so a rule the adapter cannot run must not stop activation.
+      if (!capCheck.ok && entry.detectedFrom) {
+        builtInRules.push(ruleId);
+        explain.push({
+          ...baseEntry,
+          status: 'disabled',
+          disabled_by: 'adapter',
+          reason: `the adapter does not support ${capCheck.missing.join(', ')}; the other rules of this automatically loaded pack apply`,
+        });
         continue;
       }
       if (!capCheck.ok) {

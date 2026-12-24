@@ -489,7 +489,7 @@ function hasIgnoredSegment(relPosix) {
   return relPosix.split('/').some((seg) => seg === '.git' || seg === 'node_modules');
 }
 
-function readSmallFileInsideCheckout(root, targetPath, maxBytes = MAX_SMALL_CONFIG_BYTES) {
+export function readSmallFileInsideCheckout(root, targetPath, maxBytes = MAX_SMALL_CONFIG_BYTES) {
   const res = resolveInsideCheckout(root, targetPath);
   if (!res.ok) return null;
   try {

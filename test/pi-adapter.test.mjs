@@ -3253,6 +3253,37 @@ test('Pi event storage failure warns once without interrupting policy evaluation
   assert.deepEqual(controller.getEmittedEvents(), []);
 });
 
+// node --test --test-name-pattern='digests are taken only' test/pi-adapter.test.mjs
+test('stack digests are taken only from the first role that needs them', async t => {
+  const env = makeTempTsEsmGitRepo();
+  t.after(env.cleanup);
+  const evaluated = [];
+  const controller = createPiHookController({
+    cwd: env.repoDir,
+    adapter: createPiAdapter({ cwd: env.repoDir, scratchDir: env.scratchDir }),
+    engine: createStatefulMockEngine({ onEvaluate: event => { evaluated.push(event); return []; } }),
+    stackRoles: new Set(['build']),
+  });
+  const shell = async () => {
+    await controller.onToolCall({ toolName: 'bash', toolCallId: String(evaluated.length), input: { command: 'true' } });
+    await controller.onToolResult({ toolName: 'bash', toolCallId: String(evaluated.length - 1), input: { command: 'true' }, content: [], isError: false });
+    return evaluated.at(-1).observations.facts ?? {};
+  };
+  await controller.onSessionStart({ session_id: 'roles', role: 'chat', mode: 'active' });
+  assert.equal((await shell()).ts_input_digest, undefined);
+
+  const baseline = computeTsInputDigest(env.repoDir).digest;
+  await controller.handleCommand('build');
+  writeFileSync(join(env.repoDir, 'src/report.ts'), 'export const changed = 1;\n');
+  const changed = await shell();
+  assert.equal(changed.ts_baseline_input_digest, baseline);
+  assert.notEqual(changed.ts_input_digest, baseline);
+
+  // A check that runs after the build can still answer an obligation from it.
+  await controller.handleCommand('chat');
+  assert.equal((await shell()).ts_input_digest, changed.ts_input_digest);
+});
+
 // node --test --test-name-pattern='finish:accepted preserves' test/pi-adapter.test.mjs
 test('finish:accepted preserves unverified edits as misses with and without automatic review', async (t) => {
   const registry = createDefaultRegistry();

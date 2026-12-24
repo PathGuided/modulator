@@ -19,7 +19,7 @@ import {
   validateAdapterCapabilities,
   validateEvent,
 } from '../../contracts/index.mjs';
-import { parseCommaList, pickEnv } from '../env.mjs';
+import { parseCommaList, parseStackChoice, pickEnv } from '../env.mjs';
 import { createEngine } from '../../core/index.mjs';
 import { createDefaultRegistry } from '../../detectors/index.mjs';
 import {
@@ -679,9 +679,9 @@ export function resolveOpenCodePluginConfig(ctx = {}, options = {}, env = proces
     );
   }
 
-  const envStacks = parseCommaList(pickEnv(env, 'OPENCODE_MODULATOR_STACK', 'MODULATOR_STACK'));
-  const optStacks = Array.isArray(options.stacks) ? options.stacks : [];
-  const stacks = [...new Set([...optStacks, ...envStacks])];
+  const envStacks = parseStackChoice(pickEnv(env, 'OPENCODE_MODULATOR_STACK', 'MODULATOR_STACK'));
+  const optStacks = Array.isArray(options.stacks) ? options.stacks : null;
+  const stacks = optStacks || envStacks ? [...new Set([...(optStacks ?? []), ...(envStacks ?? [])])] : null;
 
   const envDisabled = parseCommaList(pickEnv(env, 'OPENCODE_MODULATOR_DISABLE_RULES', 'MODULATOR_DISABLE_RULES'));
   const optDisabled = Array.isArray(options.disabledRules) ? options.disabledRules : [];
@@ -1340,6 +1340,7 @@ export async function createOpenCodePluginRuntime(ctx = {}, options = {}, env = 
     packsDir: config.packsDir,
     repoPath,
     stacks: config.stacks,
+    detectStacks: config.stacks === null,
     includeUniversal: config.includeUniversal,
     registry,
     includeFailedTeamPacks: true,
@@ -1415,7 +1416,7 @@ export async function createOpenCodePluginRuntime(ctx = {}, options = {}, env = 
       const loadedDigests = new Set(
         resolution.packs.filter((p) => p.status === 'loaded').map((p) => p.digest),
       );
-      const loadedPacks = discovery.packs.filter((p) => loadedDigests.has(p.digest));
+      const loadedPacks = discovery.packs.filter((p) => loadedDigests.has(p.digest) && !p.detected_from);
       const compat = computeOpenCodeCompatibleDisables(loadedPacks, baseCapabilities);
       if (compat.disabled_rules.length > 0) {
         hint =

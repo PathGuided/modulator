@@ -20,7 +20,8 @@ import {
 	parseSkillBlock,
 } from "@earendil-works/pi-coding-agent";
 import { Type } from "typebox";
-import { disabledRuleOptions, parseCommaList, pickEnv } from "../src/adapters/env.mjs";
+import { disabledRuleOptions, parseStackChoice, pickEnv } from "../src/adapters/env.mjs";
+import { stackDigestRoles } from "../src/adapters/stack-session.mjs";
 import {
 	buildPiAdapterCapabilities,
 	checkoutRoot,
@@ -457,7 +458,7 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 		// v2 runtime state
 		let v2Role: V2Role = "chat";
 		let v2Mode: V2Mode = "active";
-		let v2Stacks: string[] = [];
+		let v2Stacks: string[] | null = null; // Null when nobody chose, so detection applies.
 		let v2AllowReviewCalls = true;
 		let v2ReviewDepth = 0;
 		let v2Registry: ReturnType<typeof createDefaultRegistry> | null = null;
@@ -714,7 +715,9 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 			const discovered = discoverPacks({
 				...(options.packsDir ? { packsDir: options.packsDir } : {}),
 				repoPath: ctx.cwd,
-				stacks: v2Stacks,
+				stacks: v2Stacks ?? [],
+				// The stack rules run only in build, so an isolated reviewer has no use for them.
+				detectStacks: v2Stacks === null && v2ReviewDepth === 0,
 				registry: v2Registry,
 				includeFailedTeamPacks: true,
 			});
@@ -846,6 +849,7 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 				},
 			});
 
+			const digestRoles = stackDigestRoles(resolution.activeRules);
 			v2Controller = createPiHookController({
 				...study?.hooks,
 				adapter: v2Adapter,
@@ -857,12 +861,9 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 				eventSink: v2EventStore,
 				onEventError: warnEventCapture,
 				retainEvents: false,
-				observeElixir: Boolean(v2EventStore) || resolution.activeRules.some(({ rule }: any) =>
-					rule.when?.detector === "elixir_source_edited" ||
-					rule.expect?.detector === "elixir_compile_or_test_passed_for_head"),
-				observeTypeScript: Boolean(v2EventStore) || resolution.activeRules.some(({ rule }: any) =>
-					["ts_source_edited", "node_esm_ts_import_error"].includes(rule.when?.detector) ||
-					["ts_typecheck_passed_for_head", "esm_import_fixed_cleanly"].includes(rule.expect?.detector)),
+				observeElixir: Boolean(v2EventStore) || digestRoles.elixir.size > 0,
+				observeTypeScript: Boolean(v2EventStore) || digestRoles.typescript.size > 0,
+				stackRoles: v2EventStore ? null : new Set([...digestRoles.typescript, ...digestRoles.elixir]),
 				initialSeq: v2SessionNextSeq.get(sessionId) ?? 0,
 				...(options.clock ? { clock: options.clock } : {}),
 			});
@@ -1034,7 +1035,7 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 			if (engineKind === "v2") {
 				const st = v2Controller?.getState?.();
 				const packsSummary = (v2Resolution?.packs ?? [])
-					.map((p: any) => `${p.pack_id}@${p.version} [${p.layer}, ${p.status}]`)
+					.map((p: any) => `${p.pack_id}@${p.version} [${p.layer}, ${p.status}${p.detected_from ? `, loaded because of ${p.detected_from}` : ""}]`)
 					.join(", ");
 				const lines = [
 					`engine: v2`,
@@ -1548,7 +1549,7 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 
 			if (engineKind === "v2") {
 				v1Session = null;
-				v2Stacks = parseCommaList(rawStack);
+				v2Stacks = parseStackChoice(rawStack);
 				v2AllowReviewCalls = !noReview;
 				const parsedDepth = Number.parseInt(process.env.PI_MODULATOR_REVIEW_DEPTH ?? "0", 10);
 				v2ReviewDepth = Number.isSafeInteger(parsedDepth) && parsedDepth >= 0 ? parsedDepth : 0;
@@ -2013,12 +2014,13 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 				}
 
 				if (verb === "stack") {
-					const raw = rest.join(",");
-					v2Stacks = raw.toLowerCase() === "none" ? [] : parseCommaList(raw);
+					v2Stacks = parseStackChoice(rest.join(","));
 					if (engineKind === "v2") {
 						await initializeV2(ctx, { explicitMode: v2Mode });
 						ctx.ui.notify(
-							`modulator: stacks set to ${v2Stacks.length > 0 ? v2Stacks.join(", ") : "(none)"}`,
+							v2Stacks
+								? `modulator: stacks set to ${v2Stacks.join(", ") || "(none)"}`
+								: "modulator: stacks follow the project files. Run /modulator explain to see them.",
 							"info",
 						);
 					} else {

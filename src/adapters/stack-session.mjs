@@ -20,6 +20,22 @@ const FINISH_STACK_FACT_KEYS = Object.freeze([
   'esm_original_command',
 ]);
 
+const STACK_DETECTORS = {
+  typescript: ['ts_source_edited', 'node_esm_ts_import_error', 'ts_typecheck_passed_for_head', 'esm_import_fixed_cleanly'],
+  elixir: ['elixir_source_edited', 'elixir_compile_or_test_passed_for_head'],
+};
+
+/**
+ * List the roles in which an active rule reads each stack's input digest. The digest reads every
+ * source file after each edit and command, so a session takes it only in those roles.
+ */
+export function stackDigestRoles(activeRules) {
+  const rolesFor = (detectors) => new Set(activeRules
+    .filter(({ rule }) => detectors.includes(rule.when.detector) || detectors.includes(rule.expect?.detector))
+    .flatMap(({ rule }) => rule.when.role ?? ['chat', 'build', 'review']));
+  return { typescript: rolesFor(STACK_DETECTORS.typescript), elixir: rolesFor(STACK_DETECTORS.elixir) };
+}
+
 export function finishStackEvidence(attempt) {
   if (!attempt) return {};
   const facts = {};
