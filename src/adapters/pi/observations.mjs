@@ -2651,7 +2651,7 @@ export function captureStackObservations({
       // syntax cannot earn one. A pipeline's exit status alone is ambiguous.
       const knownMixFailure = powerShellMix?.command === command &&
         (isError || (exitCode != null && exitCode !== 0)) &&
-        (!powerShellMix.compound || readTestSummary(outputText.replace(/\x1b\[[0-9;]*m/g, '').split('\n')) === false);
+        (!powerShellMix.needsSummary || readTestSummary(outputText.replace(/\x1b\[[0-9;]*m/g, '').split('\n')) === false);
       const mixCheck = elixirContext && (knownMixFailure || isMixCheck(command, cwd));
       const tr = captureTestRun
         ? extractTestRunObservation({
@@ -2681,8 +2681,8 @@ export function captureStackObservations({
           facts.elixir_check_digest = digest;
           facts.elixir_last_verified_input_digest = digest;
           elixirContext.lastVerifiedDigest = digest;
-        } else if (!cancelled && !timedOut && digest === elixirContext.lastVerifiedDigest) {
-          if (stable && tr?.passed === false) facts.elixir_check_invalidated = true;
+        } else if (!cancelled && !timedOut && tr?.passed === false && digest === elixirContext.lastVerifiedDigest) {
+          if (stable) facts.elixir_check_invalidated = true;
           elixirContext.lastVerifiedDigest = null;
           delete facts.elixir_last_verified_input_digest;
         }

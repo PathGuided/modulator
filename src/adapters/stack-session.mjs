@@ -135,9 +135,9 @@ export function createStackSession({ observeTypeScript, observeElixir }) {
       if (!cwd || tool !== 'bash' || !command) return null;
       const digests = {};
       if (elixir && powerShell) {
-        const { check, compound } = powerShellMixInfo(command);
-        if (check && !isCurrentDirectoryTool(check[0], cwd) && !RE_ELIXIR_NON_CHECK_CMD.test(check.join(' '))) {
-          digests.powerShellMix = { command, compound };
+        const { checks, needsSummary } = powerShellMixInfo(command);
+        if (checks?.some(check => !isCurrentDirectoryTool(check[0], cwd) && !RE_ELIXIR_NON_CHECK_CMD.test(check.join(' ')))) {
+          digests.powerShellMix = { command, needsSummary };
         }
       }
       if (elixir && (digests.powerShellMix || isMixCheck(command, cwd))) {

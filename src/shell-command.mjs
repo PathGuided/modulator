@@ -319,32 +319,40 @@ export function powerShellMixInfo(command) {
   if (!commands) return {};
   const lastSeparator = commands.findLastIndex(({ operator }) => operator === ';');
   let hidesFailure = false;
-  let check = null;
+  const checks = [];
   let otherCommand = false;
+  let needsSummary = false;
   for (const [index, { text }] of commands.entries()) {
     const words = tokenizeShellSegment(text);
     if (!words?.length) return {};
     const { invocation } = unwrapCommand(words);
     const [executable, task] = invocation;
-    if (!/(?:^|\/)mix(?:\.ps1)?$/i.test(executable)) {
-      // Only attribute a failure to Mix when no other program could have
-      // supplied the test results.
-      if (!['echo', 'cd'].includes(executable) && !filtersKeepEnd([words])) otherCommand = true;
+    const launcher = /(?:^|\/)mix(\.ps1|\.bat)?$/i.exec(executable);
+    if (!launcher) {
+      // A filter can fail independently. Require failed totals and avoid
+      // attributing another test runner's output to Mix.
+      needsSummary = true;
+      const filter = commands[index - 1]?.operator === '|' &&
+        (filtersKeepEnd([words]) || /^(?:select(?:-object|-string)?|tee-object|out-(?:string|host))$/i.test(executable));
+      const marker = /^echo\s+[\w.-]+$/i.test(text);
+      if (!filter && !marker && executable !== 'cd') otherCommand = true;
       continue;
     }
     // A masked check can still supply totals. A separate task such as
     // "mix format; npm test" does not affect the final test result.
     const verifies = task === 'test' || task === 'compile';
-    if (index > lastSeparator || verifies) hidesFailure = true;
-    if (verifies) check = invocation;
+    if (launcher[1]?.toLowerCase() !== '.bat' && (index > lastSeparator || verifies)) hidesFailure = true;
+    if (verifies) checks.push(invocation);
+    else needsSummary = true;
   }
-  return { hidesFailure, check: otherCommand ? null : check, compound: commands.length > 1 };
+  return { hidesFailure, checks: otherCommand ? [] : checks, needsSummary, otherCommand };
 }
 
 export function readPowerShellResult(command, exitCode, output, isError = false) {
   if (!command || (exitCode != null && exitCode !== 0)) return { command, exitCode };
-  if (!powerShellMixInfo(command).hidesFailure) return { command, exitCode };
-  const failed = readTestSummary(output.replace(/\x1b\[[0-9;]*m/g, '').split('\n')) === false;
+  const { hidesFailure, otherCommand } = powerShellMixInfo(command);
+  if (!hidesFailure) return { command, exitCode };
+  const failed = !otherCommand && readTestSummary(output.replace(/\x1b\[[0-9;]*m/g, '').split('\n')) === false;
   if (failed) return { command, exitCode: 1 };
   // An extension can replace the output and drop the status of a host error.
   return { command: isError ? command : null, exitCode };

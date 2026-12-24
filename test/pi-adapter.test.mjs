@@ -2807,6 +2807,8 @@ for (const [stack, ruleId, path, source, check, ...powerShellChecks] of [
     assert.deepEqual((await controller.onFinishAttempt()).ruleIds, [ruleId]);
     await run('mix test', '', 'bash');
     assert.equal(result().observations.facts.elixir_check_verified, true);
+    await bash('mix.bat test "test/my suite_test.exs" 2>&1', () => ({ exitCode: 1, isError: true }), 'powershell');
+    assert.equal(isOpen(), true);
   });
 
   // node --test --test-name-pattern='Pi bash gate.*interrupted' test/pi-adapter.test.mjs
