@@ -1348,20 +1348,31 @@ function classifyDirectCommandTokens(tokens, segCwd, repoRoot, rawText, depth = 
     if (timing && headBase === 'npm' && sub) sub = npmTimingCommand(sub);
     if (!sub) return { kind: 'other', raw: rawText };
 
-    // `pnpm exec tsc ...` / `yarn exec tsc ...` / `yarn tsc ...`
-    if ((headBase === 'pnpm' || headBase === 'yarn') && sub === 'exec' && rest[subIdx + 1]) {
-      const bin = basename(rest[subIdx + 1]).toLowerCase();
+    // `npm exec -- tsc ...` / `pnpm exec tsc ...` / `yarn exec tsc ...`
+    if (headBase !== 'bun' && (sub === 'exec' || (headBase === 'npm' && sub === 'x'))) {
+      let execArgs = rest.slice(subIdx + 1);
+      let execCwd = effectiveSegCwd;
+      if (headBase === 'npm') {
+        // npm takes options before `--` for itself, and runs the command where it was started,
+        // even with --prefix. `rest` has lost the `--` when only the time limit is needed.
+        execArgs = npmScriptArgs(invocation.slice(invocation.indexOf(sub) + 1)) ?? [];
+        execCwd = segCwd;
+      }
+      const bin = basename(execArgs[0] ?? '').toLowerCase();
       if (TS_COMPILER_BINS.has(bin)) {
-        return parseTscInvocation(rest.slice(subIdx + 2), effectiveSegCwd, rawText);
+        return parseTscInvocation(execArgs.slice(1), execCwd, rawText);
       }
       if (NON_CHECK_TS_BINS.has(bin)) return { kind: 'non_check_ts', raw: rawText };
     }
-    // Yarn runs a same-named script before falling back to the compiler binary.
-    const yarnCompiler = headBase === 'yarn' && TS_COMPILER_BINS.has(sub.toLowerCase());
+    // Yarn and pnpm run a same-named script before falling back to the compiler binary. Other pnpm
+    // options, such as -r, can select other packages.
+    const compilerShortcut = TS_COMPILER_BINS.has(sub.toLowerCase()) && (headBase === 'yarn' ||
+      (headBase === 'pnpm' && rest.slice(1, subIdx).every(arg => !arg.startsWith('-') || /^(?:-s|--silent|-C)$/.test(arg))));
 
     let scriptName = null;
     let extraArgs = [];
     if (sub === 'run' || sub === 'run-script') {
+      while (/^(?:-s|--silent)$/.test(rest[subIdx + 1])) subIdx += 1;
       scriptName = rest[subIdx + 1] ?? null;
       extraArgs = rest.slice(subIdx + 2);
     } else if (sub === 'test' || sub === 't') {
@@ -1424,7 +1435,7 @@ function classifyDirectCommandTokens(tokens, segCwd, repoRoot, rawText, depth = 
         }
         return { kind: 'other', raw: rawText };
       }
-      if (yarnCompiler && pkg?.parsed && !Object.hasOwn(pkg.parsed.scripts ?? {}, scriptName)) {
+      if (compilerShortcut && pkg?.parsed && !Object.hasOwn(pkg.parsed.scripts ?? {}, scriptName)) {
         return parseTscInvocation(extraArgs, effectiveSegCwd, rawText);
       }
       const scriptBody = pkg?.parsed?.scripts?.[scriptName];
@@ -1467,7 +1478,7 @@ function classifyDirectCommandTokens(tokens, segCwd, repoRoot, rawText, depth = 
     }
 
     // An unresolved shortcut can warrant a timer, but cannot prove a compiler ran.
-    if (timing && yarnCompiler) return parseTscInvocation(extraArgs, effectiveSegCwd, rawText);
+    if (timing && compilerShortcut) return parseTscInvocation(extraArgs, effectiveSegCwd, rawText);
 
     // Without package.json proof, NEVER classify a package script as verified `ts_typecheck`,
     // only as a generic `test_run` if it is a known verification script name.

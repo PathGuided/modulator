@@ -637,12 +637,14 @@ test('Windows runners share regression history without changing selectors', () =
   assert.equal(regressed(['✔ build (1ms)', 'pnpm exec tsc --noEmit'], compiler, compiler), 'build');
 });
 
-// node --test --test-name-pattern='Yarn compiler' test/test-runs.test.mjs
-test('Yarn compiler shortcuts inspect a shadowing script before granting evidence', (t) => {
+// node --test --test-name-pattern='Yarn and pnpm compiler' test/test-runs.test.mjs
+test('Yarn and pnpm compiler shortcuts inspect a shadowing script before granting evidence', (t) => {
   const cwd = repo(t, { tsc: 'echo skipped', 'vue-tsc': 'vue-tsc.cmd --noEmit' });
   const checks = command => Boolean(analyzeVerificationCommand(command, { cwd })?.isTypecheck);
   assert.equal(checks('yarn.cmd tsc'), false);
   assert.equal(checks('yarn.cmd vue-tsc'), true);
+  assert.equal(checks('pnpm tsc --noEmit'), false);
+  assert.equal(checks('pnpm vue-tsc'), true);
   writeFileSync(join(cwd, 'package.json'), JSON.stringify({ scripts: { tsc: 'yarn tsc' } }));
   assert.equal(checks('yarn tsc'), false);
   assert.equal(checks('yarn.cmd vue-tsc'), true);
@@ -796,6 +798,25 @@ test('Windows file names of known tools read like the plain names', (t) => {
     ['node_modules/.bin/tsc.cmd --noEmit', 'types', 600],
     ['node_modules/.bin/tsc.exe --noEmit', 'types', 600],
     ['pnpm.cmd exec tsc.cmd --noEmit', 'types', 600],
+    ['pnpm tsc --noEmit', 'types', 600],
+    ['pnpm -s vue-tsc --noEmit', 'types', 600],
+    ['npm exec -- tsc --noEmit', 'types', 600],
+    ['npm exec tsc -- --noEmit', 'types', 600],
+    ['npm x -- vue-tsc --noEmit', 'types', 600],
+    ['npm run -s typecheck', 'types', 600],
+    ['pnpm run --silent typecheck', 'types', 600],
+    ['npm run -s deploy', null, null],
+    // These print information, run in other packages or hide the result.
+    ['pnpm tsc --help', null, null],
+    ['pnpm tsc -b -d', null, 1800],
+    ['pnpm -r tsc --noEmit', null, null],
+    ['pnpm --filter app tsc --noEmit', null, null],
+    ['pnpm tsc --noEmit || true', null, 1800],
+    ['pnpm tsc --noEmit; true', 'test', 600],
+    ['npm exec -- tsc --version', null, null],
+    ['npm exec -w app -- tsc --noEmit', null, null],
+    // Without `--`, npm keeps the compiler's options and tsc reads the path as a source file.
+    ['npm exec tsc --noEmit -p tsconfig.json', null, 1800],
     ['env CI=1 npm.cmd test', 'test', 600],
     ['env.exe CI=1 npm.cmd test', 'test', 600],
     ['timeout.exe 60 npm.cmd test', null, null],
