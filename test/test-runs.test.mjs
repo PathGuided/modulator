@@ -376,6 +376,11 @@ for (const elixir of [true, false]) {
     await run('edit');
     const batch = elixir ? 'mix.bat test' : 'mix.bat test --no-compile';
     await run(batch);
+    for (let i = 0; i < 2; i++) {
+      await run('echo "2 tests, 1 failure"; ' + batch, '2 tests, 1 failure\n2 tests, 0 failures');
+      assert.equal(controller.getEmittedEvents().at(-1).observations.test_runs[0].passed, true);
+    }
+    assert.equal(open(), false);
     const command = elixir ? 'mix test' : 'echo y | mix.ps1 test --no-compile; Write-Host "--- done ---"';
     await run(command, '2 tests, 1 failure');
     await run(command, '2 tests, 1 failure');
@@ -958,7 +963,7 @@ test('a PowerShell command counts as a passing check only when its result is cer
 test('exit code 0 of plain mix in PowerShell hides a failure', () => {
   const read = (command, exitCode = 0, output = '') => readPowerShellResult(powerShellToPosix(command), exitCode, output);
   for (const command of [
-    'mix test', 'MIX test', 'mix ecto.migrate', String.raw`C:\elixir\bin\mix test`, 'env.exe MIX_ENV=test mix test',
+    'mix test', 'MIX test', String.raw`C:\elixir\bin\mix test`, 'env.exe MIX_ENV=test mix test',
     'cd app; mix test', 'mix test mix.bat', 'mix.bat compile && mix test | Select-Object -Last 10',
     'echo y | mix test', 'mix test | tail', 'mix test; echo done', 'mix.ps1 test', 'mix test 2>&1',
     'mix test; echo "done"', 'mix test; Write-Host done', 'mix.ps1 test; Write-Host "--- done ---"',
@@ -976,8 +981,9 @@ test('exit code 0 of plain mix in PowerShell hides a failure', () => {
   ]) assert.deepEqual(read(command), { command: powerShellToPosix(command), exitCode: 0 }, command);
   assert.equal(read('mix test', 0, 'FAILED to connect, retrying\n2 tests, 0 failures').command, null);
   assert.equal(read('mix test', 0, '1 doctest, 3 tests, 1 failure, 1 skipped\n2 tests, 0 failures').exitCode, 1);
-  // Output from a second program cannot establish that Mix failed.
+  // Only totals attributable to a Mix check can establish a failure.
   for (const command of [
+    'mix ecto.migrate', 'mix run -e \'IO.puts("2 tests, 1 failure")\'',
     'echo "2 tests, 1 failure"; mix compile', 'mix format && npm test',
     'mix test; Write-Host "2 tests," "1 failure"', 'mix test; Write-Output done "2 tests, 1 failure"',
     "mix compile; Write-Output 'done','2 tests, 1 failure'",

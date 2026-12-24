@@ -1938,7 +1938,7 @@ export function extractTestRunObservation({
   }
 
   let passed;
-  if (knownMixFailure || cancelled || timedOut || lintErrors || failedCases.length > 0 || (mix && hasExUnitFailures(text))) {
+  if (knownMixFailure || cancelled || timedOut || lintErrors || failedCases.length > 0) {
     passed = false;
   } else if (conclusive) {
     passed = succeeded;

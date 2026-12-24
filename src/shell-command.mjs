@@ -376,7 +376,7 @@ export function powerShellMixInfo(command, cwd) {
     } else if (commands.length > 1) otherCommand = true;
   }
   return {
-    hidesFailure, otherCommand,
+    hidesFailure,
     checks: otherCommand ? [] : checks,
     hiddenChecks: otherCommand ? [] : hiddenChecks,
     statusChecks: mixStatus ? statusChecks : [],
@@ -392,10 +392,10 @@ export function hasExUnitFailures(output) {
 
 export function readPowerShellResult(command, exitCode, output, isError = false) {
   if (!command || (exitCode != null && exitCode !== 0)) return { command, exitCode };
-  const { hidesFailure, otherCommand, checks } = powerShellMixInfo(command);
+  const { hidesFailure, checks } = powerShellMixInfo(command);
   const missingStatus = exitCode == null && checks?.length;
   if (!hidesFailure && !missingStatus) return { command, exitCode };
-  if (!otherCommand && hasExUnitFailures(output)) return { command, exitCode: 1 };
+  if (checks?.length && hasExUnitFailures(output)) return { command, exitCode: 1 };
   // An extension can replace the output and drop the status of a host error.
   return { command: isError ? command : null, exitCode };
 }
