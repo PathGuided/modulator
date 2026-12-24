@@ -375,6 +375,8 @@ test('commands without a limit get a time limit by kind of command', async (t) =
     [{ command: 'P="$(find / -name tsc | head -1)"; echo "$P"' }, 120],
     [{ command: 'P=$(find / -name "tsc" | head -1)' }, 120],
     [{ command: 'P="$(find / -name "tsc" | head -1)"' }, 120],
+    [{ command: 'echo "Found: $(find / -name tsc | head -1) & done"' }, 120],
+    [{ command: 'find / -name tsc | head; echo "cwd: $(pwd)"' }, 120],
     [{ command: 'tsc --version\nfind / -name tsc | xargs -I {} ls -l {}' }, 120],
     [{ command: 'find / -name migrate -type d' }, 120],
     [{ command: 'command -v node && node -v && find / -name node' }, 120],
@@ -390,6 +392,7 @@ test('commands without a limit get a time limit by kind of command', async (t) =
     [{ command: 'find /; command prisma migrate deploy' }, undefined],
     [{ command: 'find /; result="$(cd "$dir" && prisma migrate deploy)"' }, undefined],
     [{ command: 'find /; result="$(echo $(pwd); cd "$dir" && prisma migrate deploy)"' }, undefined],
+    [{ command: 'find /; echo "status: $(cd "$dir" && timeout 900 make)"' }, undefined],
     [{ command: 'find /; result="$(cd "$dir" && timeout 900 make)"' }, undefined],
     [{ command: 'find /; result="$(cd "$dir" && node server.mjs &)"' }, undefined],
     [{ command: `find / | awk '{system("prisma migrate deploy")}'` }, undefined],
@@ -401,6 +404,7 @@ test('commands without a limit get a time limit by kind of command', async (t) =
     // These do not start at the root.
     [{ command: 'find /usr -name tsc' }, 1800],
     [{ command: 'find . -path "/" -prune' }, 1800],
+    [{ command: "find . '-path' '/' -prune" }, 1800],
     [{ command: 'echo "find / -name tsc"; grep -r "find / " .' }, 1800],
     // At a limit Pi also stops background processes, which the model may want to keep.
     [{ command: 'npm test &' }, undefined],

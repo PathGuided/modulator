@@ -1697,7 +1697,8 @@ function simplifyForTiming(command) {
  */
 function isRootSearch(command) {
   if (!command.includes('find')) return false;
-  const shell = shellSyntax(command.replace(/(?<=[ \t])(["'])(\/+)\1(?=[\s;&|)]|$)/g, '$2'), true);
+  // A quoted predicate still ends the path list, even when its operand is "/".
+  const shell = shellSyntax(command.replace(/(?<=[ \t])(["'])(\/+|-[\w-]+|!)\1(?=[\s;&|)]|$)/g, '$2'), true);
   if (!RE_ROOT_SEARCH.test(shell) || RE_BACKGROUND_JOB.test(shell) || shell.includes('`')) return false;
   // find actions can start arbitrary programs. Check the original spelling because
   // shellSyntax masks quoted arguments such as '-execdir'.
