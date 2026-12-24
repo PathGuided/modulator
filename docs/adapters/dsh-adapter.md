@@ -82,6 +82,8 @@ Repository-local packs in `.modulator/pack.json` and `.modulator/rules.json` are
 
 Intervention records are written as local JSONL files under `<state_dir>/records/` outside the repository checkout. Offloaded `store_and_reference` tool outputs are written with `0600` permissions under `<state_dir>/scratch/artifacts/`.
 
+If a record cannot be saved, the plugin writes one warning to `stderr` and the rules keep running without saving more records. A large output that cannot be stored stays in the conversation unchanged. Activation still fails closed if a storage path is inside the checkout or if the plugin cannot check where the path leads.
+
 ## Tool mapping and observation caveats
 
 - `dsh`'s file-finder tool `glob` is normalized to `find` on Modulator events so universal lookup and `block-root-traversal` rules apply without changing core detectors.
