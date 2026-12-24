@@ -779,7 +779,8 @@ appendFileSync(${JSON.stringify(reviewLogPath)}, JSON.stringify({
   disabledRules: process.env.PI_MODULATOR_DISABLE_RULES,
 }) + '\\n');
 const findings = verdict === 'needs-fix'
-  ? [{ id: 'F1', severity: 'HIGH', file: 'src/routes.mjs', line: 3, actionable: true, summary: 'Missing /metrics route guard' }]
+  ? [{ id: 'F1', severity: 'HIGH', file: 'src/routes.mjs', line: 3, actionable: true, title: 'Missing /metrics route guard',
+      evidence: 'GET /metrics without a token returned 200', explanation: 'Anyone can read the metrics', correction: 'Check the token first' }]
   : [];
 const ev1 = {
   type: 'message_end',
@@ -839,6 +840,7 @@ process.stdout.write(JSON.stringify(ev1) + '\\n' + JSON.stringify(ev2) + '\\n');
         PATH: `${mockBinDir}${delimiter}${process.env.PATH}`,
         E2E_MOCK_REVIEW_VERDICT: 'needs-fix',
         PI_MODULATOR_AB_STAGE: 'build',
+        PI_MODULATOR_CAPTURE_EVENTS: '1',
         PI_MODULATOR_DISABLE_RULES: 'review-live-probe',
       },
     });
@@ -850,6 +852,13 @@ process.stdout.write(JSON.stringify(ev1) + '\\n' + JSON.stringify(ev2) + '\\n');
     assert.equal(firstComplete.toolName, 'modulator_complete_build');
     assert.equal(firstComplete.isError, true, 'needs-fix isolated review must return findings to builder');
     assert.ok(firstComplete.firstText.includes('Missing /metrics route guard'));
+    const details = ['GET /metrics without a token returned 200', 'Anyone can read the metrics', 'Check the token first'];
+    for (const detail of details) assert.ok(firstComplete.firstText.includes(detail), `the builder gets: ${detail}`);
+    // Records, captured events and study logs keep the finding without these details.
+    const stored = readdirSync(ws.stateDir, { recursive: true, withFileTypes: true }).filter(entry => entry.isFile())
+      .map(entry => readFileSync(join(entry.parentPath, entry.name), 'utf8')).join('\n');
+    assert.match(stored, /Missing \/metrics route guard/);
+    for (const detail of details) assert.ok(!stored.includes(detail), `not stored: ${detail}`);
     assert.equal(firstComplete.details.enteredRepairPhase, 'repair-1');
     assert.equal(firstComplete.details.reviewResult.verdict, 'needs-fix');
 

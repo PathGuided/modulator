@@ -1,6 +1,7 @@
 // Run only this package's extension in the isolated copy. The child gets
 // file inspection and a fixed Git query instead of an arbitrary shell.
 import { spawn } from 'node:child_process';
+import { clipFindingText, findingDetails } from './isolated-review.mjs';
 import { spawnPi, stopPi } from './pi-process.mjs';
 import { createInterface } from 'node:readline';
 import { fileURLToPath } from 'node:url';
@@ -59,15 +60,16 @@ function mapReviewFindingSeverity(finding) {
 export function mapCompletionFindingsToV2(findings) {
   return (Array.isArray(findings) ? findings : []).map((f, idx) => {
     const path = f?.file ?? f?.path;
-    const summary = String(
+    const summary = clipFindingText(String(
       f?.summary ?? f?.title ?? f?.detail ?? f?.description ?? `Finding ${idx + 1}`,
-    ).trim().slice(0, 4000) || `Finding ${idx + 1}`;
+    )) || `Finding ${idx + 1}`;
     return {
       ...(typeof f?.id === 'string' && f.id.trim() ? { id: f.id.trim().slice(0, 128) } : {}),
       severity: mapReviewFindingSeverity(f),
       summary,
       ...(typeof path === 'string' && path.trim() ? { path: path.trim().slice(0, 4096) } : {}),
       ...(typeof f?.line === 'number' && Number.isSafeInteger(f.line) && f.line >= 1 ? { line: f.line } : {}),
+      ...findingDetails(f, summary),
     };
   });
 }
