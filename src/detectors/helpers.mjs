@@ -455,10 +455,21 @@ export function isExecutionEvent(event) {
   return false;
 }
 
-/** Position in the command after which it no longer rewrites a file, or 0 when it rewrites none. */
-function shellRewriteEnd(command) {
-  const match = RE_SHELL_REWRITE.exec(command);
-  return match ? match.index + match[0].length : 0;
+const withoutHeredocs = (command) =>
+  command.replace(/<<-?[ \t]*(['"]?)(\w+)\1([^\n]*)\n(?:[\s\S]*?\n)?[ \t]*\2(?=[\s)]|$)/g, '$3');
+
+/**
+ * What a shell command does, read without the contents of its heredocs and quotes: `edits` is the
+ * text that can name the files it rewrites, or null, and `rest` is what runs after that edit.
+ */
+function readShellCommand(command) {
+  const outline = withoutHeredocs(command).replace(/"(?:\\.|[^"\\])*"|'[^']*'/g, '""');
+  const after = (match) => (match ? outline.slice(match.index + match[0].length) : '');
+  const rewrite = RE_SHELL_REWRITE.exec(outline);
+  if (rewrite) return { edits: withoutHeredocs(command), rest: after(rewrite) };
+  // An inline script that writes a file. The interpreter that runs it is not a check.
+  if (RE_SHELL_REWRITE.test(command)) return { edits: command, rest: after(RE_EXECUTION_CMD.exec(outline)) };
+  return { edits: null, rest: outline };
 }
 
 // Asks whether the model tried to check its work, so the result does not matter. An unknown
@@ -467,15 +478,10 @@ function isCheckAttempt(event) {
   if (event.observations?.test_runs?.length) return true;
   if (!SHELL_TOOLS.has(event.tool)) return false;
   if (typeof event.command !== 'string') return true;
-  const end = shellRewriteEnd(event.command);
-  if (event.command.slice(end).split('\n').some((line) => RE_EXECUTION_CMD.test(line))) return true;
-  let commands = parseShellCommand(event.command)?.segments.map(({ raw }) => raw);
-  if (!commands) {
-    // The lines of a quoted text or a heredoc are not commands.
-    const text = event.command.replace(/"(?:\\.|[^"\\])*"|'[^']*'/g, '""');
-    commands = text.includes('<<') ? [text] : text.split(/\n|&&|;/);
-  }
-  return !end && commands.some((text) => text.trim() && !RE_SHELL_LOOKUP.test(text) && !RE_SHELL_HOUSEKEEPING.test(text));
+  const { edits, rest } = readShellCommand(event.command);
+  if (rest.split('\n').some((line) => RE_EXECUTION_CMD.test(line))) return true;
+  return edits === null && rest.split(/\n|&&|;/)
+    .some((text) => text.trim() && !RE_SHELL_LOOKUP.test(text) && !RE_SHELL_HOUSEKEEPING.test(text));
 }
 
 /**
@@ -497,7 +503,7 @@ export function sourceEditedSinceCheck(event, state) {
     // A later commit takes the file out of the uncommitted changes, but not out of the work.
     const changed = seen?.head_sha === git.head_sha ? sources(git) : [...sources(git), ...sources(seen)];
     const path = EDIT_TOOLS.has(ev.tool) ? `/${normalizePath(ev.path)}` : null;
-    const command = SHELL_TOOLS.has(ev.tool) && shellRewriteEnd(ev.command ?? '') ? ev.command : null;
+    const command = SHELL_TOOLS.has(ev.tool) ? readShellCommand(ev.command ?? '').edits : null;
     for (const file of changed) {
       // The model's path can be absolute or relative to a folder inside the repository.
       if (path ? path.endsWith(`/${file}`) || `/${file}`.endsWith(path) : command?.includes(basenamePosix(file))) files.add(file);
