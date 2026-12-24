@@ -15,14 +15,14 @@ import {
   mixCheckCommand,
   RE_ELIXIR_NON_CHECK_CMD,
   RE_MIX_NO_RESULT,
-  RE_NON_CHECK_TS_CMD,
+  isNonCheckTsCommand,
   RE_TS_BUILD_FLAG,
   RE_TS_NON_CHECK_FLAG,
   RE_TS_VALUE_FLAG,
 } from '../../detectors/helpers.mjs';
 import { commandAndArgs, splitCommands, tokenizeShell } from '../../habit-guards.mjs';
 import {
-  filtersKeepEnd, normalizeToolNames, npxCommandIndex, parseShellCommand, readTestSummary,
+  filtersKeepEnd, normalizeToolNames, npmOptionWidth, npxCommandIndex, parseShellCommand, readTestSummary,
   testCaseName, unwrapCommand, withoutToolExtension,
 } from '../../shell-command.mjs';
 
@@ -1106,9 +1106,13 @@ function npmScriptArgs(args) {
   for (let i = 0; i < args.length; i++) {
     const arg = args[i];
     if (arg === '--') return forwarded.concat(args.slice(i + 1));
-    if (!arg.startsWith('-')) forwarded.push(arg);
-    else if (/^--(?:cache|registry|loglevel|userconfig)$/.test(arg)) i += 1;
-    else if (!/^(?:--silent|-s|--verbose|--offline|--ignore-scripts|--[\w-]+=.*)$/.test(arg)) return null;
+    if (!arg.startsWith('-')) {
+      forwarded.push(arg);
+      continue;
+    }
+    const width = npmOptionWidth(arg, args[i + 1]);
+    if (!width) return null;
+    i += width - 1;
   }
   return forwarded;
 }
@@ -1116,7 +1120,11 @@ function npmScriptArgs(args) {
 function classifyDirectCommandTokens(tokens, segCwd, repoRoot, rawText, depth = 0, timing) {
   let idx = 0;
   while (idx < tokens.length && RE_ENV_ASSIGN.test(tokens[idx])) idx += 1;
-  const workspaceIndex = tokens.findIndex(token => /^npm_config_workspaces?=./i.test(token));
+  // The singular setting names a workspace, even if its name is "false".
+  const workspaceIndex = tokens.findIndex(token => {
+    const match = /^npm_config_workspace(s?)=(.+)$/i.exec(token);
+    return match && (!match[1] || match[2] !== 'false');
+  });
   const workspaceSelected = workspaceIndex >= 0 && workspaceIndex < idx;
   if (timing && workspaceIndex >= 0) timing.workspaceSelected = true;
   // Inspect commands inside shell guards without using the guard's exit
@@ -1228,16 +1236,25 @@ function classifyDirectCommandTokens(tokens, segCwd, repoRoot, rawText, depth = 
     // npx passes options after the executable to that program.
     const optionEnd = separator < 0 ? rest.length : separator;
     const npmArgs = headBase === 'npx' ? Math.min(optionEnd, npxCommandIndex(rest)) : optionEnd;
-    const npmInfo = (headBase === 'npm' || headBase === 'npx') && (
-      tokens.slice(0, idx).some(arg => /^npm_config_usage=(?!false$).+/i.test(arg)) ||
-      rest.slice(1, npmArgs).some(arg => /^(?:--usage|--versions|-v)(?:=|$)/.test(arg))
+    // Usage mode can exit without a check. An explicit script shell can
+    // replace the command entirely, including when selected by env.exe.
+    // npm accepts unique abbreviations of usage starting at -usa.
+    const uncertainNpm = (headBase === 'npm' || headBase === 'npx') && (
+      tokens.slice(0, idx).some(arg => /^npm_config_(?:usage=(?!false$)|script[-_]shell=).+/i.test(arg)) ||
+      rest.slice(1, npmArgs).some(arg => /^-+(?:usa(?:ge?)?|versions|[vhH?]|help|script-shell|shell)(?:=|$)/.test(arg))
     );
-    if (npmInfo || rest.some(arg => /^(?:--if-present|--dry-run|--help|-h|--version)(?:=|$)/.test(arg))) {
+    if (uncertainNpm || rest.some(arg => /^(?:--if-present|--dry-run|--help|-h|--version)(?:=|$)/.test(arg))) {
       if (timing) timing.exempt = true;
       return { kind: 'other', raw: rawText };
     }
     // Another package's script cannot be inspected here, so it proves only its exit code.
-    if (workspaceSelected || rest.some(arg => /^(?:--workspaces?|-ws?|--filter)(?:=|$)/.test(arg))) {
+    const selectsWorkspace = rest.some((arg, i) => {
+      if (headBase === 'npm' && /^(?:--workspaces|-ws)(?:=|$)/.test(arg)) {
+        return npmOptionWidth(arg, rest[i + 1]) === 0;
+      }
+      return /^(?:--workspaces?|-ws?|--filter)(?:=|$)/.test(arg);
+    });
+    if (workspaceSelected || selectsWorkspace) {
       if (timing) timing.exempt = true;
       const scriptName = rest[1] === 'run' ? rest[2] : rest[1];
       return KNOWN_VERIFY_SCRIPTS.has(scriptName)
@@ -1298,14 +1315,21 @@ function classifyDirectCommandTokens(tokens, segCwd, repoRoot, rawText, depth = 
       if (flag === '--prefix' || flag === '-C' || flag === '--cwd') {
         dirArg = rest[subIdx + 1] ?? null;
         subIdx += 2;
-      } else if (timing && ['--loglevel', '--userconfig', '--registry', '--cache', '--config', '--store-dir'].includes(flag)) {
-        subIdx += 2;
       } else if (flag.startsWith('--prefix=')) {
         dirArg = flag.slice('--prefix='.length);
         subIdx += 1;
       } else if (flag.startsWith('--cwd=')) {
         dirArg = flag.slice('--cwd='.length);
         subIdx += 1;
+      } else if (headBase === 'npm' && flag !== '--') {
+        const width = npmOptionWidth(flag, rest[subIdx + 1]);
+        if (!width) {
+          if (timing) timing.exempt = true;
+          return { kind: 'other', raw: rawText };
+        }
+        subIdx += width;
+      } else if (timing && ['--loglevel', '--userconfig', '--registry', '--cache', '--config', '--store-dir'].includes(flag)) {
+        subIdx += 2;
       } else {
         // Unknown options can consume the next word. Do not guess which
         // package script runs if that would look like a subcommand.
@@ -1378,6 +1402,10 @@ function classifyDirectCommandTokens(tokens, segCwd, repoRoot, rawText, depth = 
     if (hooks && (!repoRoot || !effectiveSegCwd)) timing.exempt = true;
     const cleanExtra = headBase === 'npm' ? npmScriptArgs(extraArgs) : extraArgs.filter(a => a !== '--');
 
+    if (cleanExtra === null) {
+      if (timing) timing.exempt = true;
+      return { kind: 'other', raw: rawText };
+    }
     // An unresolved script chain may still run a migration or set a longer limit.
     if (timing && depth >= MAX_SCRIPT_RESOLVE_DEPTH) timing.exempt = true;
 
@@ -1418,7 +1446,7 @@ function classifyDirectCommandTokens(tokens, segCwd, repoRoot, rawText, depth = 
         const summaryIsFinal = !pkg.parsed.scripts[`post${scriptName}`] &&
           (subAnalysis ? subAnalysis.endsWithSummary : isWrappedTestRunner(fallbackSegments));
         const firstTc = subAnalysis?.tsTypecheckSegments[0];
-        if (firstTc && cleanExtra !== null && !subAnalysis.escapedCheckout) {
+        if (firstTc && !subAnalysis.escapedCheckout) {
           return {
             kind: 'ts_typecheck',
             segCwd: firstTc.segCwd ?? pkgDir,
@@ -1485,7 +1513,7 @@ function classifyDirectCommandTokens(tokens, segCwd, repoRoot, rawText, depth = 
 export function analyzeVerificationCommand(command, options = {}) {
   const { timing } = options;
   const cwd = typeof options.cwd === 'string' && options.cwd ? options.cwd : null;
-  const chain = parseShellCommand(command, cwd);
+  const chain = parseShellCommand(command, cwd, options.forwardedArgs);
   if (!chain) {
     // An unreadable nested script may hide a migration hook or its own timer.
     if (timing && options.depth) timing.exempt = true;
@@ -1508,12 +1536,8 @@ export function analyzeVerificationCommand(command, options = {}) {
   let hasNonCheckTs = false;
 
   for (const seg of chain.segments) {
-    // Package managers append arguments to the end of the script. Keep them
-    // as tokens so an argument cannot introduce another shell operator.
-    const tokens = options.forwardedArgs?.length && seg === chain.segments.at(-1) && !seg.filters.length
-      ? [...seg.tokens, ...options.forwardedArgs] : seg.tokens;
     const info = {
-      ...classifyDirectCommandTokens(tokens, segCwd, repoRoot, seg.raw, depth, timing),
+      ...classifyDirectCommandTokens(seg.tokens, segCwd, repoRoot, seg.raw, depth, timing),
       seg,
     };
     if (timing) {
@@ -2585,7 +2609,7 @@ export function captureStackObservations({
         // non-check command (e.g. `npm run typecheck && tsx smoke.ts`), use the clean
         // typecheck subcommand for the compiler check command while keeping full command
         // when the chain itself has no non-check tokens.
-        const cleanTypecheckCmd = RE_NON_CHECK_TS_CMD.test(runCommandForObs)
+        const cleanTypecheckCmd = isNonCheckTsCommand(runCommandForObs)
           ? cmdAnalysis.tsTypecheckSegments[0].raw
           : runCommandForObs;
 
@@ -2598,7 +2622,7 @@ export function captureStackObservations({
             coverage.covers &&
             startDigest &&
             startDigest === endDigest &&
-            !RE_NON_CHECK_TS_CMD.test(cleanTypecheckCmd),
+            !isNonCheckTsCommand(cleanTypecheckCmd),
         );
 
         facts.ts_typecheck_verified = verified;

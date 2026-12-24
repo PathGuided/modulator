@@ -15,9 +15,9 @@ const RE_REDIRECT_OPERATOR = /^(?:[12&]?>>?|<)$/;
 // folder. Every launcher here returns the tool's exit code. `mix.ps1` does not: see
 // `readPowerShellResult`.
 const RE_WINDOWS_TOOL = new RegExp('^(?:' + [
-  String.raw`(npm|npx|pnpm|yarn|bun|bunx|corepack|tsc|vue-tsc|ts-node|tsx|esbuild|swc|vitest|jest|mocha|ava|cross-env(?:-shell)?|dotenvx?)\.(?:cmd|ps1|exe)`,
-  String.raw`(node|go|cargo|python[\d.]*|pytest|env|sudo|g?timeout|cmd|pwsh|powershell|(?:ba|da|z|k)?sh)\.exe`,
-  String.raw`(mix|rspec|phpunit)\.bat`,
+  String.raw`(npm|npx|pnpm|yarn|bun|bunx|corepack|tsc|vue-tsc|ts-node|tsx|esbuild|swc|vitest|jest|mocha|ava|cross-env(?:-shell)?|dotenvx?)(?:\.(?:cmd|ps1|exe))?`,
+  String.raw`(node|go|cargo|python[\d.]*|pytest|env|sudo|g?timeout|cmd|pwsh|powershell|(?:ba|da|z|k)?sh)(?:\.exe)?`,
+  String.raw`(mix|rspec|phpunit)(?:\.bat)?`,
 ].join('|') + ')$', 'i');
 
 export function isCurrentDirectoryTool(token, cwd) {
@@ -30,8 +30,10 @@ export function isCurrentDirectoryTool(token, cwd) {
 /** Normalize just the executable name, preserving any installation directory. */
 export function withoutToolExtension(token, cwd) {
   const name = token.slice(Math.max(token.lastIndexOf('/'), token.lastIndexOf('\\')) + 1);
-  if (!RE_WINDOWS_TOOL.test(name) || isCurrentDirectoryTool(token, cwd)) return token;
-  return token.slice(0, -name.length) + name.slice(0, name.lastIndexOf('.')).toLowerCase();
+  const match = RE_WINDOWS_TOOL.exec(name);
+  if (!match || isCurrentDirectoryTool(token, cwd)) return token;
+  // Use the same spelling for a bare tool and its Windows launcher.
+  return token.slice(0, -name.length) + (match[1] ?? match[2] ?? match[3]).toLowerCase();
 }
 
 // For pattern matching only. Check identities must preserve argument spelling.
@@ -51,7 +53,7 @@ export function normalizeToolNames(text) {
  * background `&`, subshells, substitutions, comments, newlines, heredocs and
  * redirections to files.
  */
-export function parseShellCommand(rawCommand, cwd) {
+export function parseShellCommand(rawCommand, cwd, forwardedArgs) {
   if (typeof rawCommand !== 'string') return null;
   const trimmed = rawCommand.trim();
   if (!trimmed || trimmed.length > 4096 || /[\r\n]/.test(trimmed)) return null;
@@ -74,6 +76,9 @@ export function parseShellCommand(rawCommand, cwd) {
   for (const [index, { pipeline: [raw, ...piped] }] of parts.entries()) {
     const words = tokenizeShellSegment(raw);
     if (!words?.length) return null;
+    // A package script can end with a launcher such as pnpm exec. Append its
+    // arguments as literal tokens before identifying the nested executable.
+    if (forwardedArgs?.length && index === parts.length - 1 && !piped.length) words.push(...forwardedArgs);
     const { tokens, timeLimited } = unwrapCommand(words, cwd);
     const filters = piped.map(tokenizeShellSegment);
 
@@ -323,6 +328,51 @@ export function readPowerShellResult(command, exitCode, output) {
   return failed ? { command, exitCode: 1 } : { command: null, exitCode };
 }
 
+// Common switches that leave the script and package selection unchanged.
+// npm accepts both --flag and --no-flag for booleans.
+const NPM_SWITCHES = new Set([
+  'all', 'audit', 'color', 'engine-strict', 'force', 'foreground-scripts', 'fund', 'ignore-scripts',
+  'bin-links', 'install-links', 'legacy-bundling', 'legacy-peer-deps', 'prefer-dedupe', 'strict-peer-deps',
+  'json', 'long', 'offline', 'package-lock', 'parseable',
+  'prefer-offline', 'prefer-online', 'progress', 'read-only', 'save', 'save-bundle', 'save-dev',
+  'save-exact', 'save-optional', 'save-prod', 'strict-ssl', 'timing', 'unicode', 'update-notifier', 'yes',
+]);
+// npx handles its own -p <package> before consulting these npm aliases.
+const NPM_SWITCH_ALIASES = new Map([
+  ['-a', 'all'], ['-f', 'force'], ['-l', 'long'], ['-p', 'parseable'], ['-y', 'yes'], ['--no', 'yes'],
+  ['-S', 'save'], ['-B', 'save-bundle'], ['-D', 'save-dev'], ['-E', 'save-exact'],
+  ['-O', 'save-optional'], ['-P', 'save-prod'], ['--porcelain', 'parseable'], ['--readonly', 'read-only'],
+]);
+
+// A zero width means the option could consume a command or project name.
+// In that case there is no reliable evidence about what npm actually ran.
+export function npmOptionWidth(option, next) {
+  // npm expands unique prefixes, so an unknown assignment can redirect a
+  // script to a different shell or package. Only trust known option names.
+  const equals = option.indexOf('=');
+  if (equals > 0) {
+    const name = option.slice(0, equals);
+    return npmOptionWidth(name, option.slice(equals + 1)) ? 1 : 0;
+  }
+  if (option === '--workspaces' || option === '-ws') return next === 'false' ? 2 : 0;
+  if (option === '--no-workspaces' && next === 'null') return 0;
+  if (option === '--local' || option === '--no-global' || option === '--no-workspaces') {
+    if (next === 'false') return 0;
+    return next === 'true' ? 2 : 1;
+  }
+  if (/^--(?:cache|userconfig|globalconfig|registry|loglevel|logs-dir|script-shell|shell|include|omit)$/.test(option)) return 2;
+  // npm consumes an explicit boolean. npx stops at the first positional
+  // argument, so its caller deliberately supplies only the option.
+  const key = NPM_SWITCH_ALIASES.get(option) ?? option.replace(/^--(?:no-)?/, '');
+  if (NPM_SWITCHES.has(key)) {
+    if (key === 'yes' && next === 'null') return 2;
+    if (key === 'color' && next === 'always') return 2;
+    return next === 'true' || next === 'false' ? 2 : 1;
+  }
+  if (/^(?:--silent|-s|--verbose|-d{1,3}|--quiet|-q)$/.test(option)) return 1;
+  return 0;
+}
+
 // Only the executable after a launcher is another tool. Keep package script names,
 // project paths and test selectors verbatim when comparing reruns.
 export function npxCommandIndex(words) {
@@ -335,10 +385,12 @@ export function npxCommandIndex(words) {
       index += 1;
       continue;
     }
-    if (!npx) continue;
+    if (!npx || option === '--no-install' || /^(?:-p|--package)=/.test(option)) continue;
     // A shell body or a different package directory needs separate analysis.
     if (/^(?:-c|--call|--prefix|-C)(?:=|$)/.test(option)) return words.length;
-    if (/^--(?:cache|userconfig|registry|loglevel|script-shell|shell)$/.test(option)) index += 1;
+    const width = npmOptionWidth(option);
+    if (!width) return words.length;
+    index += width - 1;
   }
   return index;
 }

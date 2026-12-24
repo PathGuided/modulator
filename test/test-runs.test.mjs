@@ -630,6 +630,9 @@ test('Windows runners share regression history without changing selectors', () =
   const other = ['✖ login (1ms)', 'npx.cmd jest.cmd -t npm.cmd'];
   assert.equal(regressed(pass, fail, fail), 'login');
   assert.equal(regressed(pass, other, other), false);
+  const upper = ['✖ login (1ms)', 'NPX.CMD JEST.CMD -t npm'];
+  assert.equal(regressed(['✔ login (1ms)', 'NPX JEST -t npm'], upper, upper), 'login');
+  assert.equal(regressed(['✔ login (1ms)', 'NPX JEST -t NPM'], upper, upper), false);
   const compiler = ['✖ build (1ms)', 'pnpm.cmd exec tsc.cmd --noEmit'];
   assert.equal(regressed(['✔ build (1ms)', 'pnpm exec tsc --noEmit'], compiler, compiler), 'build');
 });
@@ -710,22 +713,52 @@ test('empty compiler lists preserve later flags and only the last project option
   assert.deepEqual(read('tsc.cmd -b . packages/other').tsTypecheckSegments[0].projectArgs, ['.', 'packages/other']);
 });
 
+// node --test --test-name-pattern='forwarded Windows' test/test-runs.test.mjs
+test('a forwarded Windows compiler is recognized only in the executable position', t => {
+  const cwd = repo(t, { check: 'npx --no-install', build: 'pnpm exec' });
+  for (const script of ['check', 'build']) {
+    const read = args => analyzeVerificationCommand(`npm.cmd run ${script} -- ${args}`, { cwd })?.isTypecheck;
+    assert.equal(read('tsc --noEmit'), true);
+    assert.equal(read('tsc.cmd --noEmit'), true);
+    assert.notEqual(read('./tsc.cmd --noEmit'), true);
+    assert.notEqual(read('eslint tsc.cmd'), true);
+  }
+});
+
 // node --test --test-name-pattern='Windows package options' test/test-runs.test.mjs
 test('Windows package options cannot give compiler credit for an unexecuted root script', t => {
-  const cwd = repo(t, { typecheck: 'tsc -b' });
+  const cwd = repo(t, { typecheck: 'tsc -b', test: 'tsc --noEmit', deploy: 'echo skipped' });
   for (const command of [
+    'npm --script-shell /bin/echo run typecheck', 'npm.cmd run typecheck --script-shell=/bin/echo',
+    'npm.cmd --script-shel=/bin/echo test', 'npx.cmd --script-shel=/bin/echo tsc',
+    'npm.cmd run typecheck --prefi=app',
+    'npx.cmd --shell /bin/echo tsc', 'env.exe NPM_CONFIG_SCRIPT_SHELL=/bin/echo npx.cmd tsc',
+    'npm.cmd --cache test run deploy', 'npm.cmd --unknown test run deploy',
+    'npx.cmd --logs-dir logs/tsc.cmd node -e "process.exit(0)"', 'npx.cmd --unknown tsc eslint .',
+    'npx.cmd -H tsc', 'npx.cmd -? tsc', 'npm.cmd test -H',
     'npm.cmd --usage run typecheck', 'npm.cmd --versions run typecheck',
+    'npm.cmd -usage=true test', 'npm.cmd --usag=true test',
     'npx.cmd --usage tsc', 'npx.cmd --versions tsc',
     'env.exe NPM_CONFIG_USAGE=true npm.cmd run typecheck', 'env.exe NPM_CONFIG_USAGE=true npx.cmd tsc',
     'npx.cmd --cache .cache/tsc eslint .', 'npx.cmd --userconfig configs/tsc.cmd eslint .',
   ]) {
     assert.equal(extractTestRunObservation({ command, cwd, exitCode: 0 }), null, command);
   }
-  assert.equal(analyzeVerificationCommand('npx.cmd jest -t --usage', { cwd })?.isTestRun, true);
-  const compiler = 'env.exe npm_config_usage=false npx.cmd --cache .cache --userconfig .npmrc tsc.cmd --noEmit';
-  assert.equal(analyzeVerificationCommand(compiler, { cwd })?.isTypecheck, true);
+  for (const command of ['npx.cmd jest -t --usage', 'npx.cmd jest -t --shell', 'npx.cmd --no -- jest']) {
+    assert.equal(analyzeVerificationCommand(command, { cwd })?.isTestRun, true, command);
+  }
+  for (const command of [
+    'env.exe npm_config_usage=false npx.cmd --cache .cache --userconfig .npmrc tsc.cmd --noEmit',
+    'npx.cmd -y --logs-dir logs tsc --noEmit', 'npm.cmd --cache test run typecheck',
+    'npx --no -- tsc --noEmit', 'npx.cmd --no -- tsc.cmd --noEmit',
+  ]) assert.equal(analyzeVerificationCommand(command, { cwd })?.isTypecheck, true, command);
   const selected = powerShellToPosix('env.exe NPM_CONFIG_WORKSPACE=app npm.cmd run typecheck');
   assert.equal(analyzeVerificationCommand(selected, { cwd })?.isTypecheck, false);
+  for (const command of [
+    'env.exe NPM_CONFIG_WORKSPACE=false npm.cmd run typecheck',
+    'npm.cmd run typecheck --no-workspaces=false',
+    'npm.cmd --no-workspaces --workspace app run typecheck',
+  ]) assert.notEqual(analyzeVerificationCommand(command, { cwd })?.isTypecheck, true, command);
   const forwarded = analyzeVerificationCommand('npm.cmd run typecheck -- --locale en packages/other --generateTrace .', { cwd });
   assert.deepEqual(forwarded.tsTypecheckSegments[0].projectArgs, ['packages/other']);
   writeFileSync(join(cwd, 'package.json'), JSON.stringify({ scripts: {
@@ -774,6 +807,36 @@ test('Windows file names of known tools read like the plain names', (t) => {
     ['npm.cmd run build', null, 1800],
     // The script runs a migration.
     ['npm.cmd run deploy', null, null],
+    ['npm.cmd --yes null run deploy', null, null],
+    ['npm.cmd --no-install true run deploy', null, null],
+    ['npm.cmd --no-workspaces null run deploy', null, null],
+    ['npm.cmd --color always run deploy', null, null],
+    ['npm.cmd --prefer-offline true run deploy', null, null],
+    ['npm --prefer-online false run deploy', null, null],
+    ['npm.cmd --prefer-offline run typecheck', 'types', 600],
+    ['npm.cmd --offline false run typecheck', 'types', 600],
+    ['npm --no-color run typecheck', 'types', 600],
+    ['npm.cmd run typecheck --no-color', 'types', 600],
+    ['npm.cmd --no-progress test', 'test', 600],
+    ['npm -f test', 'test', 600],
+    ['npm --local test', 'test', 600],
+    ['npm.cmd --no-global run typecheck', 'types', 600],
+    ['npm run typecheck --no-workspaces', 'types', 600],
+    ['npm.cmd --workspaces=false run typecheck', 'types', 600],
+    ['env.exe NPM_CONFIG_WORKSPACES=false npm.cmd run typecheck', 'types', 600],
+    ['npm.cmd --prefi=app run deploy', null, null],
+    ['npm.cmd --no-color run build --prefi app', null, null],
+    ['npm --include=dev run typecheck', 'types', 600],
+    ['npm.cmd ci --omit=dev', null, 1800],
+    ['npm ci --strict-peer-deps', null, 1800],
+    ['npm.cmd run typecheck --strict-peer-deps', 'types', 600],
+    ['npm.cmd --no-bin-links --install-links ci', null, 1800],
+    ['npm.cmd --cache=.cache run typecheck', 'types', 600],
+    ['npx.cmd --package=typescript tsc.cmd', 'types', 600],
+    ['npm.cmd -l -p --no-save run typecheck', 'types', 600],
+    ['npx -f tsc --noEmit', 'types', 600],
+    ['npx.cmd -f -p typescript tsc.cmd --noEmit', 'types', 600],
+    ['npx --no-color -- tsc --noEmit', 'types', 600],
     ['echo yes | npm.cmd run deploy', null, null],
     ['cross-env CI=1 npm.cmd run deploy', null, null],
     ['out=$(npm.cmd run deploy)', null, null],
