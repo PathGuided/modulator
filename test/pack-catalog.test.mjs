@@ -425,7 +425,7 @@ describe('Model exclusions protect frontier/high-cost models from workhorse habi
     for (const id of workhorseHabitRuleIds) {
       const rule = byId.get(id);
       assert.ok(rule, `Missing expected workhorse habit rule "${id}"`);
-      assert.ok(Array.isArray(rule.when.model?.exclude) && rule.when.model.exclude.length > 0, `Rule "${id}" must define model.exclude`);
+      assert.deepEqual(rule.when.model, { exclude_group: 'frontier' }, `Rule "${id}" must use the shared frontier group`);
 
       for (const frontier of FRONTIER_MODELS) {
         assert.equal(

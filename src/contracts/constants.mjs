@@ -22,6 +22,33 @@ export const SCHEMA_VERSIONS = deepFreeze({
 export const ROLES = deepFreeze(['chat', 'build', 'review']);
 export const ROLE_SET = new Set(ROLES);
 
+/**
+ * Named model groups that a rule can use through `when.model.exclude_group`.
+ * Each group has the shape of a `when.model` condition.
+ */
+export const MODEL_GROUPS = deepFreeze({
+  // High-cost models that do not need the habit reminders or the automatic self-review.
+  frontier: {
+    include: [
+      'claude-opus-*',
+      'claude-sonnet-*',
+      'claude-fable-*',
+      'claude-mythos-*',
+      'gpt-5*',
+      'gpt-6*',
+      'gpt-*-latest',
+      'o3*',
+      'o4*',
+      'gemini-2.5-pro*',
+      'gemini-3*-pro*',
+      'gemini-pro-latest',
+      'gemini-*argon*',
+      'gemini-*carbon*',
+      'gemini-*neon*',
+    ],
+  },
+});
+
 export const CANONICAL_PHASES = deepFreeze(['chat', 'build', 'review', 'repair']);
 
 export const EVENT_TYPES = deepFreeze(['start', 'tool_call', 'tool_result', 'finish']);
