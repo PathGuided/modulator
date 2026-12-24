@@ -8,6 +8,8 @@ import { createTrustStore, discoverPacks, enginePackOptions, resolvePacks } from
 
 // Both rules advise on tools or batching that a bash-only loop does not have.
 const NOT_APPLICABLE = ['use-edit-tools', 'batch-calls'];
+// These apply again when the model also has Pi's file tools.
+const NEEDS_FILE_TOOLS = new Set(['use-edit-tools', 'batch-calls']);
 // The default single pass would accept a repair that nobody reviewed.
 const REVIEW_PASSES = 3;
 
@@ -28,12 +30,13 @@ function reviewEveryBuild(loaded) {
 
 export async function startModulator({
   role, mode, cwd, repoPath, stacks, stateDir, scratchDir, model, sessionId, reviewDepth, reviewRunner, onDelivery, onWarning,
+  fileTools = false,
 }) {
   const registry = createDefaultRegistry();
   const discovered = discoverPacks({ repoPath, stacks, registry, includeFailedTeamPacks: true });
   discovered.packs = discovered.packs.map(reviewEveryBuild);
   const disabledRules = [...new Set([
-    ...NOT_APPLICABLE,
+    ...NOT_APPLICABLE.filter(id => !fileTools || !NEEDS_FILE_TOOLS.has(id)),
     ...(discovered.config?.disabled_rules ?? []),
     ...(process.env.MODULATOR_DISABLE_RULES ?? '').split(',').map(id => id.trim()).filter(Boolean),
   ])];

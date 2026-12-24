@@ -76,6 +76,7 @@ The review works in a temporary clone, so your checkout does not change. The clo
 | `--minutes <n>` | `60` | Time limit. |
 | `--stack <name>` | None | Add a stack pack. You can repeat it. |
 | `--mode <active\|silent\|off>` | `MODULATOR_MODE` or `active` | `silent` and `off` turn off gates and self-review. |
+| `--pi-tools` | Off | Give the model Pi's `read`, `edit` and `write` tools as well as `bash`. |
 
 ## Models and credentials
 
@@ -83,7 +84,11 @@ The harness loads the installed Pi as a library (tested with Pi 1.10) and reads 
 
 ## How it works
 
-The model has one tool, `bash`. Each command runs in a new shell with a timeout that the model can set. After each batch of commands, the model sees the turn, context size, cost and time used. The conversation is stored in `transcript.json`, and the model can edit that file to remove content it no longer needs. There is no automatic compaction.
+By default, the model has one tool, `bash`. Each command runs in a new shell with a timeout that the model can set. After each batch of commands, the model sees the turn, context size, cost and time used. The conversation is stored in `transcript.json`, and the model can edit that file to remove content it no longer needs. There is no automatic compaction.
+
+With `--pi-tools`, the model also gets `read`, `edit` and `write` from the installed Pi, with Pi's descriptions, limits and error messages. Modulator handles these calls as it does in Pi, and the `use-edit-tools` and `batch-calls` rules are active. Reviews, including self-reviews, get `read` but not `edit` or `write`, as in Pi. They still have `bash`.
+
+While Modulator is active, `read`, `edit` and `write` refuse paths outside the checkout, as in Pi. With `--mode silent` or `--mode off` they do not. This is not isolation: `bash` can use any path in every mode.
 
 A reply without a tool call is an attempt to finish. Modulator's finish gates run first, then a self-review in a separate copy of the changes. If the review asks for fixes, the model repairs the work and it is reviewed again, up to three reviews in total.
 

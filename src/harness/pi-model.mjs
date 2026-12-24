@@ -30,3 +30,28 @@ export async function openPiModel(reference, cwd) {
     close: () => runtime.settleCredentialWrites(),
   };
 }
+
+/**
+ * Pi's own `read`, `edit` and `write`, so descriptions, limits and error messages
+ * match Pi. Returns a function that creates them for one working directory.
+ * `parse` repairs and validates the arguments of a call as Pi does, or throws.
+ */
+export async function openPiFileTools() {
+  const { piAgent, piAi } = await loadHostPi();
+  const create = [piAgent.createReadTool, piAgent.createEditTool, piAgent.createWriteTool];
+  if (![...create, piAi.validateToolArguments].every(fn => typeof fn === 'function')) {
+    throw new Error('The installed Pi does not provide its read, edit and write tools. Update Pi, or omit --pi-tools.');
+  }
+  return cwd => create.map(createTool => {
+    const tool = createTool(cwd);
+    const { name, description, parameters, constrainedSampling } = tool;
+    return {
+      declaration: { name, description, parameters, ...(constrainedSampling && { constrainedSampling }) },
+      parse(call) {
+        const args = structuredClone(call.arguments);
+        return piAi.validateToolArguments(tool, { ...call, arguments: tool.prepareArguments?.(args) ?? args });
+      },
+      execute: (id, input, signal) => tool.execute(id, input, signal),
+    };
+  });
+}

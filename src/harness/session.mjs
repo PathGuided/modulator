@@ -1,10 +1,11 @@
-// A model, a bash tool and Modulator. The loop takes one task, accepts no input
+// A model, its tools and Modulator. The loop takes one task, accepts no input
 // while it runs, and ends with a typed outcome.
 import { execFileSync } from 'node:child_process';
-import { appendFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { appendFileSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { basename, join } from 'node:path';
 import { isPathOutsideCheckout } from '../adapters/pi/index.mjs';
 import { listFindings } from '../adapters/pi/isolated-review.mjs';
+import { resolveInsideCheckout } from '../adapters/pi/observations.mjs';
 import { parseReviewVerdict } from '../adapters/pi/spawn-review.mjs';
 import { BASH_TOOL, killGroups, runBash } from './bash.mjs';
 import { hangupStopsRun } from '../hangup.mjs';
@@ -22,11 +23,12 @@ const ROLE_PROMPT = {
 Use "needs-fix" when there is at least one blocking finding.`,
 };
 
-function systemPrompt({ role, cwd, transcriptPath, startText }) {
+function systemPrompt({ role, cwd, transcriptPath, startText, fileTools }) {
+  const names = fileTools.map(tool => tool.declaration.name);
   return [
     `You are working alone in ${cwd}. Nobody will answer questions or approve steps, so decide and continue.`,
-    `Your only tool is bash. Each command starts in a fresh shell in that directory. Set timeout_s for slow commands, and redirect the output of anything you leave running in the background. Exit codes are reported for you. ${CHECK_HINT}`,
-    `This conversation is stored in ${transcriptPath} and re-read after your commands run. You may edit it to shorten or remove old content you no longer need. Keep it a valid JSON array and keep every tool call paired with its result. The status line after each result shows the context size, cost and time used.`,
+    `${names.length ? `Your tools are bash, ${names.join(', ')}. Use ${names.join(', ')} for files in that directory and bash for anything else.` : 'Your only tool is bash.'} Each command starts in a fresh shell in that directory. Set timeout_s for slow commands, and redirect the output of anything you leave running in the background. Exit codes are reported for you. ${CHECK_HINT}`,
+    `This conversation is stored in ${transcriptPath} and re-read after your commands run. You may edit it${names.length ? ' with bash' : ''} to shorten or remove old content you no longer need. Keep it a valid JSON array and keep every tool call paired with its result. The status line after each result shows the context size, cost and time used.`,
     `A reply without a tool call ends the task.`,
     ROLE_PROMPT[role],
     startText,
@@ -76,11 +78,12 @@ const textOf = message => message.content.filter(block => block.type === 'text')
  * `complete(context, { signal, sessionId })` returns a Pi AssistantMessage.
  * `retry(request, signal)` applies the model's retry policy to individual requests.
  * `reviewer` is the `{ complete, retry, model, contextWindow }` used for self-reviews.
+ * `createFileTools(cwd)` adds Pi's file tools to bash. A review gets only `read`, as in Pi.
  * `spend` is shared with self-reviews, so one limit covers the whole run.
  */
 export async function runSession({
   role, task, cwd, repoPath = cwd, complete, model, contextWindow = null, mode = 'active', stacks = [],
-  retry = request => request(), reviewer = { complete, retry, model, contextWindow },
+  retry = request => request(), reviewer = { complete, retry, model, contextWindow }, createFileTools = null,
   stateDir, runDir, signal, spend, startedAt = Date.now(), minutes, reviewDepth = 0, onWarning = () => {},
 }) {
   if (!isPathOutsideCheckout(runDir, cwd)) throw new Error(`Run directory must be outside the checkout: ${runDir}`);
@@ -95,13 +98,14 @@ export async function runSession({
   const baseSha = role === 'build' ? git(cwd, 'rev-parse', 'HEAD') : null;
   const usage = { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, cost: { total: 0 } };
   const groups = new Set();
+  const fileTools = createFileTools?.(cwd).filter(tool => role === 'build' || tool.declaration.name === 'read') ?? [];
   let reviews = 0;
   let lastReview = null;
 
   async function reviewRunner({ workspacePath, signal: reviewSignal, reviewDepth: depth, reviewBrief }) {
     const result = await runSession({
       role: 'review', cwd: workspacePath, repoPath, ...reviewer, mode, stacks, stateDir, spend,
-      startedAt, minutes, onWarning, signal: reviewSignal, reviewDepth: depth,
+      startedAt, minutes, onWarning, createFileTools, signal: reviewSignal, reviewDepth: depth,
       runDir: join(runDir, `review-${++reviews}`),
       task: [task, reviewBrief && `The builder's own report, not verified:\n\n${reviewBrief}`].filter(Boolean).join('\n\n'),
     });
@@ -115,6 +119,7 @@ export async function runSession({
   log({ type: 'session', version: 3, id: sessionId, timestamp: now(), cwd });
   const { controller, startText, openGates, reviewRequired, parentLimits } = await startModulator({
     role, mode, cwd, repoPath, stacks, stateDir, scratchDir: join(runDir, 'scratch'), model, sessionId, reviewDepth, reviewRunner, onWarning,
+    fileTools: fileTools.length > 0,
     onDelivery: (event, actions, outcomes) => log({ type: 'modulator', timestamp: now(), event: event.type, actions, outcomes }),
   });
   if (parentLimits.max_spend_usd != null) spend.limit = Math.min(spend.limit, parentLimits.max_spend_usd);
@@ -123,7 +128,7 @@ export async function runSession({
     const remaining = Math.max(0, parentLimits.max_elapsed_ms - (Date.now() - startedAt));
     signal = AbortSignal.any([signal, AbortSignal.timeout(remaining)]);
   }
-  const system = systemPrompt({ role, cwd, transcriptPath, startText });
+  const system = systemPrompt({ role, cwd, transcriptPath, startText, fileTools });
   let messages = [{ role: 'user', content: task, timestamp: Date.now() }];
   let turn = 0;
   let refused = 0;
@@ -155,10 +160,38 @@ export async function runSession({
     return result;
   }
 
+  // Pi's tools report failure by throwing, and Pi shows the model the message.
+  async function runFileCall(tool, call) {
+    const failed = error => ({ content: [{ type: 'text', text: error.message }], isError: true });
+    let input;
+    try {
+      input = tool.parse(call);
+    } catch (error) {
+      return failed(error);
+    }
+    const event = { toolCallId: call.id, toolName: call.name, input };
+    const block = await controller.onToolCall(event);
+    if (block?.block) return failed({ message: block.reason });
+    let result;
+    try {
+      // Opening a pipe or a device can wait forever, past the time limit.
+      const { absPath } = resolveInsideCheckout(cwd, input.path);
+      const stat = absPath && statSync(absPath, { throwIfNoEntry: false });
+      if (stat && !stat.isFile() && !stat.isDirectory()) throw new Error(`${input.path} is not a regular file. Use bash.`);
+      const { content, details, isError = false } = await tool.execute(call.id, input, signal);
+      result = { content, details, isError };
+    } catch (error) {
+      result = failed(error);
+    }
+    return { ...result, ...await controller.onToolResult({ ...event, ...result }) };
+  }
+
   async function runCall(call, truncatedReply) {
-    const input = { ...call.arguments };
     const reject = text => ({ content: [{ type: 'text', text }], isError: true });
     if (truncatedReply) return reject('Your reply was cut off, so this command was not run. Send it again in smaller parts.');
+    const fileTool = fileTools.find(tool => tool.declaration.name === call.name);
+    if (fileTool) return runFileCall(fileTool, call);
+    const input = { ...call.arguments };
     if (call.name !== 'bash' || typeof input.command !== 'string' || !input.command.trim()) {
       return reject('Not run. Call bash with a non-empty "command" string.');
     }
@@ -284,7 +317,7 @@ export async function runSession({
   async function request() {
     signal.throwIfAborted();
     if (spend.usd >= spend.limit) throw new Error('Spending limit reached before retry.');
-    const reply = await complete({ systemPrompt: system, messages, tools: [BASH_TOOL] }, { signal, sessionId });
+    const reply = await complete({ systemPrompt: system, messages, tools: [BASH_TOOL, ...fileTools.map(tool => tool.declaration)] }, { signal, sessionId });
     logMessage(reply);
     controller.onMessageEnd({ message: reply });
     for (const key of ['input', 'output', 'cacheRead', 'cacheWrite']) usage[key] += reply.usage?.[key] ?? 0;

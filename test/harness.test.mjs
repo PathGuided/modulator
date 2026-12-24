@@ -8,6 +8,7 @@ import { join } from 'node:path';
 import test from 'node:test';
 import { main, prepareReview } from '../src/cli/harness.mjs';
 import { killGroups, runBash } from '../src/harness/bash.mjs';
+import { openPiFileTools } from '../src/harness/pi-model.mjs';
 import { runSession, transcriptProblem } from '../src/harness/session.mjs';
 import { importPiJsonl } from '../src/replay/index.mjs';
 
@@ -431,4 +432,92 @@ test('review checks a commit range in a clone and leaves the checkout alone', as
   assert.match(contexts[0].messages[0].content, /Make add\(\) add/, 'the reviewer sees what the change claims to do');
   assert.match(contexts[1].messages.at(-1).content[0].text, /a \* b/);
   assert.equal(git(cwd, 'status', '--porcelain'), '');
+});
+
+const call = (name, args) => ({ type: 'toolCall', id: `c${++callId}`, name, arguments: args });
+const createFileTools = await openPiFileTools();
+const toolNames = context => context.tools.map(tool => tool.name);
+const lastResult = context => context.messages.at(-1);
+const resultText = context => lastResult(context).content.map(block => block.text).join('\n');
+
+test('a failed Pi edit shows the model the current file and a corrected edit finishes', async t => {
+  const repo = setup(t);
+  const { complete, contexts } = scripted([
+    call('read', { path: 'add.mjs' }),
+    call('edit', { path: 'add.mjs', edits: [{ oldText: 'a / b', newText: 'a + b' }] }),
+    call('edit', { path: 'add.mjs', edits: [{ oldText: 'a - b', newText: 'a + b' }] }),
+    text('Done.'), text(PASS),
+  ]);
+  const result = await build(repo, complete, { createFileTools });
+  assert.equal(result.outcome, 'finished', result.reason);
+  assert.equal(result.reviewed, true);
+  assert.deepEqual(toolNames(contexts[0]), ['bash', 'read', 'edit', 'write']);
+  assert.match(resultText(contexts[1]), /a - b/);
+  assert.equal(lastResult(contexts[2]).isError, true);
+  assert.match(resultText(contexts[2]), /Current excerpt:\nexport const add = \(a, b\) => a - b;/);
+  assert.equal(lastResult(contexts[3]).isError, false);
+  assert.match(readFileSync(join(repo.cwd, 'add.mjs'), 'utf8'), /a \+ b/);
+});
+
+test('a file changed with the Pi write tool needs a new TypeScript check', async t => {
+  const repo = setup(t);
+  writeFileSync(join(repo.cwd, 'tsconfig.json'), '{}\n');
+  writeFileSync(join(repo.cwd, 'sum.ts'), 'export const sum = 1;\n');
+  git(repo.cwd, 'add', '.');
+  git(repo.cwd, 'commit', '-qm', 'ts');
+  const { complete } = scripted([
+    call('write', { path: 'sum.ts', content: 'export const sum: string = 2;\n' }), text('Done.'), text('Still done.'),
+  ]);
+  const result = await build(repo, complete, { stacks: ['typescript-node'], createFileTools });
+  assert.equal(result.outcome, 'blocked');
+  assert.match(result.reason, /ts-typecheck-before-finish/);
+});
+
+for (const [name, extra, expected] of [['with', { createFileTools }, true], ['without', {}, false]]) {
+  test(`the edit-tool and batching rules are ${expected ? 'active' : 'off'} ${name} the Pi tools`, async t => {
+    const { complete, contexts } = scripted([
+      bash(`sed -i.bak 's/a - b/a + b/' add.mjs && rm add.mjs.bak`), bash('true'), bash('true'), bash('true'), bash('true'),
+      text('Done.'), text(PASS),
+    ]);
+    await build(setup(t), complete, extra);
+    const seen = JSON.stringify(contexts[5].messages);
+    assert.equal(/native edit or write tools/.test(seen), expected);
+    assert.equal(/Batch independent reads/.test(seen), expected);
+    if (!expected) assert.deepEqual(toolNames(contexts[0]), ['bash']);
+  });
+}
+
+test('invalid Pi tool arguments and paths outside the checkout change nothing', async t => {
+  const repo = setup(t);
+  const { complete, contexts } = scripted([
+    call('write', { path: 'new.txt' }), call('write', { path: '../outside.txt', content: 'x' }), text('Nothing to do.'),
+  ]);
+  await build(repo, complete, { createFileTools });
+  assert.match(resultText(contexts[1]), /Validation failed for tool "write"/);
+  assert.match(resultText(contexts[2]), /escapes repository checkout/);
+  assert.equal(existsSync(join(repo.outer, 'outside.txt')), false);
+  assert.equal(git(repo.cwd, 'status', '--porcelain'), '');
+});
+
+test('a Pi file tool does not wait on a named pipe', { skip: process.platform === 'win32', timeout: 10_000 }, async t => {
+  const repo = setup(t);
+  execFileSync('mkfifo', [join(repo.cwd, 'pipe')]);
+  const { complete, contexts } = scripted([call('write', { path: 'pipe', content: 'x' }), text('Nothing to do.')]);
+  await build(repo, complete, { createFileTools });
+  assert.match(resultText(contexts[1]), /not a regular file/);
+});
+
+test('a review started with --pi-tools can read but not edit or write', async t => {
+  const { outer, cwd } = setup(t);
+  git(cwd, 'checkout', '-qb', 'change');
+  writeFileSync(join(cwd, 'add.mjs'), 'export const add = (a, b) => a * b;\n');
+  git(cwd, 'commit', '-qam', 'Make add() add');
+  git(cwd, 'checkout', '-q', 'main');
+  const { complete, contexts } = scripted([
+    call('read', { path: 'add.mjs' }), call('write', { path: 'add.mjs', content: '' }), text(REJECT),
+  ]);
+  await runReview(cwd, join(outer, 'state'), 'main..change', complete, '--pi-tools');
+  assert.deepEqual(toolNames(contexts[0]), ['bash', 'read']);
+  assert.match(resultText(contexts[1]), /a \* b/);
+  assert.match(resultText(contexts[2]), /Not run/);
 });
