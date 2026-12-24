@@ -225,7 +225,7 @@ export function exposeCommandSubstitutions(command) {
       offset = index + 1;
     }
   });
-  return parsed ? [current + command.slice(offset), ...nested].join('\n') : null;
+  return parsed ? [current + command.slice(offset), ...nested].join(';\n') : null;
 }
 
 /**

@@ -1651,14 +1651,14 @@ const RE_BACKGROUND_JOB = /(?<![&<>|])&(?![&>])/;
 
 // `find` with `/` among its paths. Paths end at the first test, such as `-name`.
 const RE_ROOT_SEARCH = new RegExp(
-  String.raw`${RE_COMMAND_START}find(?:[ \t]+-(?:[HLPEXdsx]+|O\d|D[ \t]+\w+))*(?:[ \t]+[^\s;&|()<>!-][^\s;&|()<>]*)*[ \t]+/+(?=[\s;&|)<>]|$)`);
+  String.raw`${RE_COMMAND_START}find(?:[ \t]+-(?:[HLPEXdsx]+|O\d|D[ \t]+\w+))*(?:[ \t]+--)?(?:[ \t]+[^\s;&|()<>!-][^\s;&|()<>]*)*[ \t]+/+(?=[\s;&|)<>]|$)`);
 // Commands that finish quickly or only read what a search prints.
 const RE_QUICK_COMMAND = new RegExp(
   // Only skip xargs options whose operands are known. An arbitrary replacement
   // word after -I could itself look like a quick program.
   String.raw`^\s*(?:(?:if|then|elif|else|while|until|do|!|time|env|exec|sudo|\w+=\S*|xargs(?:\s+-(?:0|r|I\s*\{\}|[nP]\s*\d+))*)(?:\s+|$))*(?:["\s]*$|` +
   String.raw`(?:/(?:usr/)?bin/)?(?:find|cd|pwd|echo|printf|ls|cat|head|tail|grep|egrep|sort|uniq|wc|cut|tr|which|type|test|\[\[?|true|for|read|done|fi|export|set|stat|file|dirname|basename|realpath|readlink)(?=\s|$)|` +
-  String.raw`command\s+-[vV]\s+|(?:node|npm|pnpm|yarn|tsc|vue-tsc)\s+(?:--version|-v)\s*$|npm\s+(?:bin|config\s+get|ls|list|prefix|root)(?=\s|$))`);
+  String.raw`(?:exit|return)(?:\s+\d+)?\s*$|command\s+-[vV]\s+|(?:node|npm|pnpm|yarn|tsc|vue-tsc)\s+(?:--version|-v)\s*$|npm\s+(?:bin|config\s+get|ls|list|prefix|root)(?=\s|$))`);
 
 // Heredoc bodies, quoted text and comments can contain anything, so leave only shell syntax.
 function shellSyntax(command, keepSubstitutions = false) {
@@ -1670,7 +1670,7 @@ function shellSyntax(command, keepSubstitutions = false) {
       if (!quote && expands(part)) expansions.push(part);
       return header;
     })
-    .replace(/'[^']*'|"(?:\\[\s\S]|[^"\\])*"|\\[\s\S]|(?<=^|\s)#[^\n]*/g, part => {
+    .replace(/'[^']*'|"(?:\\[\s\S]|[^"\\])*"|\\[\s\S]|(?<=^|(?<!\\)\s)#[^\n]*/g, part => {
       if (part.startsWith('"') && expands(part)) return part;
       if (part.startsWith('#')) return '';
       return 'x';
@@ -1694,15 +1694,17 @@ function simplifyForTiming(command) {
   return list.replace(/^(?:set[ \t]+[-+][euxvCaf]+[ \t]*(?:;|&&)[ \t]*)+/, '');
 }
 
-/**
- * A short limit stops the whole command. Use normal timing for mixed commands.
- */
-function isRootSearch(command) {
-  if (!command.includes('find')) return false;
+function rootSearchSyntax(command) {
+  if (!command?.includes('find')) return '';
   // A quoted predicate still ends the path list, even when its operand is "/".
   const shell = shellSyntax(command.replace(/(?<=[ \t])(["'])(\/+|-[\w-]+|!)\1(?=[\s;&|)]|$)/g, '$2'), true)
-    .replace(/(^|[\n;&|(])([ \t]*)(?:command|env[ \t]+-i)[ \t]+(?=find[ \t])/g, '$1$2');
-  if (!RE_ROOT_SEARCH.test(shell) || RE_BACKGROUND_JOB.test(shell) || shell.includes('`')) return false;
+    .replace(/(^|[\n;&|(])([ \t]*)(?:command|env[ \t]+-i|sudo[ \t]+-n)[ \t]+(?=find[ \t])/g, '$1$2');
+  return RE_ROOT_SEARCH.test(shell) ? shell : '';
+}
+
+// A short limit stops the whole command. Use normal timing for mixed commands.
+function isQuickSearch(shell, command) {
+  if (RE_BACKGROUND_JOB.test(shell) || shell.includes('`')) return false;
   // find actions can start arbitrary programs. Check the original spelling because
   // shellSyntax masks quoted arguments such as '-execdir'.
   if (/(?:^|\s)["']?-(?:exec|ok)(?:dir)?\b/.test(command)) return false;
@@ -1727,7 +1729,8 @@ function missingTimeLimit(command, cwd) {
   const exposed = command.includes('find') && command.includes('$(')
     ? exposeCommandSubstitutions(command) : command;
   // Before the exemptions: `find / -name migrate` is not a migration.
-  if (exposed && isRootSearch(exposed)) return 'search';
+  const search = rootSearchSyntax(exposed);
+  if (search && isQuickSearch(search, exposed)) return 'search';
   const timing = { exempt: false, unparsed: false, packageCommand: false, workspaceSelected: false };
   const analysis = analyzeVerificationCommand(command, { cwd, timing });
   if (timing.exempt) return null;
@@ -1746,9 +1749,8 @@ function missingTimeLimit(command, cwd) {
       if (RE_MIGRATION.test(command)) return null;
       // Command substitutions still execute inside double quotes. If the
       // parser cannot isolate them, keep potential hazards visible.
-      const source = exposed && exposed !== command
-        ? shellSyntax(command, true) + '\n' + shellSyntax(exposed, true)
-        : shellSyntax(command, true);
+      const original = shellSyntax(command, true);
+      const source = search && exposed !== command ? original + ';' + search : original;
       if (RE_BACKGROUND_JOB.test(source) || /(?<![\w-])g?timeout\s/.test(source)) return null;
       if (/\b(?:npm|npx|pnpm|yarn|bun(?!\s+(?:-|<))|(?:ba|da|z|k)?sh|pwsh|powershell|cmd(?=\s+\/))\s/i.test(source)) return null;
     }
