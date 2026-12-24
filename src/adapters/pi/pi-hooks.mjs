@@ -397,6 +397,7 @@ export function createPiHookController({
   let cancellationRecorded = false;
   let lastReviewFailure = null;
   const reviewSkipsTold = new Set();
+  let lastObservedRevision = null;
   const nextSessionSeq = new Map();
   const openCalls = new Map();
   const emittedEvents = [];
@@ -436,6 +437,13 @@ export function createPiHookController({
     if (!check.ok) {
       throw new Error(`Pi adapter built invalid v2 event (${event?.type}):\n- ${check.errors.join('\n- ')}`);
     }
+    // Without a current digest, deduplicate by the last observed change. A
+    // successful native edit still identifies a new revision when Git fails.
+    const git = event.observations?.git;
+    if (git?.dirty === false) lastObservedRevision = null;
+    else if (git?.diff_sha256) lastObservedRevision = git.diff_sha256;
+    else if (event.type === 'tool_result' && ['edit', 'write'].includes(event.tool) &&
+        !event.is_error && !event.timed_out && !event.cancelled) lastObservedRevision = event.seq;
     if (retainEvents) emittedEvents.push(structuredClone(event));
     if (eventSink?.write) {
       try {
@@ -508,9 +516,9 @@ export function createPiHookController({
   }
 
   /** Tell the user once per revision that it was accepted without a review. */
-  function tellReviewSkipped(reason, diffSha, ctx) {
-    if (reviewSkipsTold.has(diffSha)) return;
-    reviewSkipsTold.add(diffSha);
+  function tellReviewSkipped(reason, ctx) {
+    if (reviewSkipsTold.has(lastObservedRevision)) return;
+    reviewSkipsTold.add(lastObservedRevision);
     const message = `The current changes did not get a self-review: ${reason}.`;
     if (ctx?.hasUI) ctx.ui?.notify?.(`modulator: ${message}`, 'warning');
     else onReviewSkipped(message);
@@ -549,6 +557,7 @@ export function createPiHookController({
     reviewRound = 0;
     lastReviewFailure = null;
     reviewSkipsTold.clear();
+    lastObservedRevision = null;
     lastDiffReadSha = null;
     stackSession = createStackSession({ observeTypeScript, observeElixir });
     turnCallIndex = 0;
@@ -1226,7 +1235,7 @@ export function createPiHookController({
 
     recordAccepted(observations);
     const reviewSkipReason = describeSkippedReview(decision);
-    if (reviewSkipReason) tellReviewSkipped(reviewSkipReason, observations.git?.diff_sha256, ctx);
+    if (reviewSkipReason) tellReviewSkipped(reviewSkipReason, ctx);
     return {
       accepted: true,
       refused: false,

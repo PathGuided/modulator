@@ -1864,7 +1864,9 @@ for (const [name, options, expected] of [
   ['reports a spent budget', { budgets: { parent_task_limits: { max_spend_usd: 0 } } }, { reviews: 0, notice: /spending limit/ }],
   ['uses the fallback output without a UI', { conflict: true, hasUI: false }, { reviews: 0, notice: /diff-hygiene/ }],
   ['reports why the last attempt failed', { runner: () => { throw new Error('model is offline'); } }, { reviews: 1, notice: /model is offline/ }],
-  ['reports a diff that Git cannot provide', { removeGit: true }, { reviews: 0, notice: /Git could not/ }],
+  ['reports each native edit once when Git is unavailable', { removeGit: true }, { reviews: 0, notice: /Git could not/ }],
+  ['remembers an observed shell edit when Git disappears', { shell: true }, { reviews: 0, notice: /Git could not/ }],
+  ['stays quiet after Git observes a clean checkout again', { shell: true, restore: true }, { reviews: 0, notice: null }],
   ['stays quiet when the user turned reviews off', { conflict: true, allowReviewCalls: false }, { reviews: 0, notice: null }],
   ['stays quiet for a model the rule excludes', { conflict: true, model: 'claude-opus-4-5' }, { reviews: 0, notice: null }],
   ['stays quiet when nothing changed', { unchanged: true }, { reviews: 0, notice: null }],
@@ -1896,7 +1898,18 @@ for (const [name, options, expected] of [
     await rt.emit('session_start');
     await rt.emit('turn_start');
     if (options.removeGit) rmSync(join(cwd, '.git'), { recursive: true, force: true });
-    if (!options.unchanged) {
+    if (options.shell) {
+      const path = join(cwd, 'README.md');
+      const original = readFileSync(path);
+      for (const [i, content] of (options.restore ? ['changed', original] : ['changed']).entries()) {
+        writeFileSync(path, content);
+        await rt.invokeTool({
+          toolCallId: 'diff-' + i, toolName: 'bash', input: { command: 'git diff' },
+          execute: async () => ({ text: execFileSync('git', ['diff'], { cwd, encoding: 'utf8' }), exitCode: 0 }),
+        });
+      }
+      rmSync(join(cwd, '.git'), { recursive: true, force: true });
+    } else if (!options.unchanged) {
       const path = options.largeTest ? 'big.test.mjs' : 'src/app.mjs';
       const content = options.largeTest ? '// case\n'.repeat(50)
         : options.conflict ? '<<<<<<< HEAD\na\n=======\nb\n>>>>>>> x\n' : 'export const changed = 1;\n';
@@ -1928,6 +1941,19 @@ for (const [name, options, expected] of [
     assert.equal(notices().length, expected.notice ? 1 : 0);
     if (expected.notice) assert.match(notices()[0], expected.notice);
     assert.equal(printed.length, options.hasUI === false ? 1 : 0);
+
+    if (options.removeGit) {
+      const path = 'src/app.mjs';
+      const content = 'export const changed = 2;\n';
+      await rt.invokeTool({
+        toolCallId: 'rewrite', toolName: 'write', input: { path, content },
+        execute: async () => { writeFileSync(join(cwd, path), content); return { text: 'Wrote file.' }; },
+      });
+      await controller.onFinishAttempt({}, ctx);
+      await controller.onFinishAttempt({}, ctx);
+      assert.equal(notices().length, 2);
+      assert.match(notices()[1], expected.notice);
+    }
   });
 }
 

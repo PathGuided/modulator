@@ -772,7 +772,7 @@ export function createEngine({
           if (!trig.matched) {
             // There are changes, but not enough evidence to tell whether they need a review.
             if (trig.unknown && Object.hasOwn(resolvedRule.rule.do, 'review')) {
-              reviewUndetermined ||= event.observations?.git?.dirty ?? session.editedPaths.size > 0;
+              reviewUndetermined ||= session.hasUncommittedChanges;
             }
             continue;
           }
