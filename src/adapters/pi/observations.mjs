@@ -1108,6 +1108,13 @@ function isWindowsShell(words, index) {
 // npm ends option parsing at two or more dashes, even after a missing value.
 const RE_NPM_SEPARATOR = /^-{2,}$/;
 
+// npm exec tries the package's own executables before node_modules/.bin.
+function declaresBin(pkg, name) {
+  if (typeof pkg?.bin === 'string') return typeof pkg.name === 'string' && pkg.name.split('/').at(-1) === name;
+  if (Array.isArray(pkg?.bin)) return pkg.bin.some(path => typeof path === 'string' && basename(path) === name);
+  return Object.hasOwn(pkg?.bin ?? {}, name);
+}
+
 function classifyDirectCommandTokens(tokens, segCwd, repoRoot, rawText, depth = 0, timing) {
   let idx = 0;
   while (idx < tokens.length && RE_ENV_ASSIGN.test(tokens[idx])) idx += 1;
@@ -1384,11 +1391,16 @@ function classifyDirectCommandTokens(tokens, segCwd, repoRoot, rawText, depth = 
       // npm can replace a package spec such as @scope/tsc with its manifest's binary.
       const bin = headBase === 'npm' ? execArgs[0] : basename(execArgs[0] ?? '').toLowerCase();
       if (TS_COMPILER_BINS.has(bin)) {
-        if (headBase === 'npm' && !timing && repoRoot && segCwd && segCwd !== repoRoot) {
+        if (headBase === 'npm' && repoRoot && segCwd) {
           // npm exec normally uses the caller's directory, but an implicit workspace
           // can move it to the package root. A nested tsconfig would then be wrong.
           const scan = {};
           const pkg = readNearestPackageJson(repoRoot, segCwd, scan, 'npm');
+          const selected = effectiveSegCwd === segCwd ? pkg : readNearestPackageJson(repoRoot, effectiveSegCwd);
+          const workspace = scan.exempt && segCwd !== repoRoot ? readNearestPackageJson(repoRoot, repoRoot) : null;
+          if (declaresBin(selected?.parsed, bin) || declaresBin(workspace?.parsed, bin)) {
+            return { kind: 'other', raw: rawText };
+          }
           if (scan.exempt && (!pkg?.parsed || dirname(pkg.absPath) !== segCwd)) {
             return { kind: 'other', raw: rawText };
           }
@@ -1593,8 +1605,14 @@ export function analyzeVerificationCommand(command, options = {}) {
     // Shell expansion can change the directory, introduce --version, or
     // turn an apparent project check into a check of individual files.
     if ((seg.expands || seg.dynamicPath) && info.kind === 'cd') info.kind = 'escaped';
-    if (seg.expands && info.kind === 'ts_typecheck') info.kind = 'non_check_ts';
-    if (seg.dynamicPath && info.kind === 'ts_typecheck') info.unresolvedFiles = true;
+    if (info.kind === 'ts_typecheck') {
+      // Preserve the compiler's timer and failure history for positional
+      // source and build paths. An arbitrary variable can instead be a flag.
+      const pathOperand = info.projectArgs.some(arg => arg.includes('$')) ||
+        info.explicitFiles.some(arg => arg.includes('$') && (arg.includes('/') || RE_TS_SOURCE_FILE.test(arg)));
+      if (seg.expands && !pathOperand) info.kind = 'non_check_ts';
+      else if (seg.expands || seg.dynamicPath) info.unresolvedFiles = true;
+    }
     if (timing) {
       // Test arguments can name files or selectors such as `pytest -k rollback`.
       // For other segments include subcommands such as `prisma migrate deploy`.

@@ -2634,7 +2634,11 @@ test('Compiler evidence requires a stable snapshot, process status and project c
   const tsContext = { startDigest: computeTsInputDigest(cwd).digest, onTsState: ({ type }) => updates.push(type) };
   check(`timeout 60 ${command}`, { isError: true, exitCode: 127, tsContext });
   assert.ok(!updates.includes('typecheck_failed'));
-  for (const failed of ['npx tsc --noEmit src/*.ts', 'npx tsc --noEmit -p "$PWD"']) {
+  for (const failed of [
+    'npx tsc --noEmit src/*.ts', 'npx tsc --noEmit -p "$PWD"',
+    'npx tsc --noEmit "$PWD/src/validate.ts"', 'npx tsc -b "$PWD"',
+  ]) {
+    assert.equal(check(failed).facts.ts_typecheck_covers_changed_projects, false, failed);
     updates.length = 0;
     check(failed, { isError: true, exitCode: 1, tsContext });
     assert.ok(updates.includes('typecheck_failed'), failed);

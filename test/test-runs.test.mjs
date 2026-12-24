@@ -723,6 +723,11 @@ test('Yarn and pnpm compiler shortcuts inspect a shadowing script before grantin
   assert.equal(checks('yarn.cmd vue-tsc'), true);
   writeFileSync(join(cwd, 'app/package.json'), JSON.stringify({ scripts: { 'vue-tsc': 'echo skipped' }, pad: 'x'.repeat(1024 * 1024) }));
   assert.equal(checks('cd app && yarn.cmd vue-tsc'), false);
+  writeFileSync(join(cwd, 'package.json'), JSON.stringify({ bin: { tsc: './tools/noop' } }));
+  assert.equal(checks('npm exec -- tsc --noEmit'), false);
+  assert.equal(checks('npm exec -- vue-tsc --noEmit'), true);
+  writeFileSync(join(cwd, 'package.json'), JSON.stringify({ name: '@local/vue-tsc', bin: './tools/noop' }));
+  assert.equal(checks('npm x -- vue-tsc --noEmit'), false);
 });
 
 // node --test --test-name-pattern='local Windows' test/test-runs.test.mjs
@@ -897,6 +902,8 @@ test('Windows file names of known tools read like the plain names', (t) => {
     ['env LOG_DIR="$PWD/logs" npx tsc --noEmit', 'types', 600],
     ['npx tsc --noEmit src/*.ts', 'types', 600],
     ['npx tsc --noEmit -p "$PWD"', 'types', 600],
+    ['npx tsc --noEmit "$PWD/src/validate.ts"', 'types', 600],
+    ['npx tsc -b "$PWD"', 'types', 600],
     ['node_modules/.bin/tsc.cmd --noEmit', 'types', 600],
     ['node_modules/.bin/tsc.exe --noEmit', 'types', 600],
     ["tsc --noEmit 'src/routes/[id]/page.ts'", 'types', 600],
