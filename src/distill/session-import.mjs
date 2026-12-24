@@ -48,9 +48,12 @@ export function shellActions(command, ok = null, workdir) {
     // Advance past comments too, since they can repeat the next command.
     offset = source.indexOf(part, offset) + part.length;
     if (part.startsWith('#')) continue;
-    const line = part.split('\n', 1)[0].trim();
-    // Keep redirect offsets while masking quoted data.
-    const bare = line.replace(/\\.|'[^']*'|"(?:\\.|[^"\\])*"/g, q => 'Q'.repeat(q.length)).replace(/(?:^|\s)#.*$/, '');
+    // Join continuations and mask complete quoted spans before cutting off
+    // heredoc data at the first remaining unquoted newline. Keep path offsets.
+    const logical = part.replace(/'[^']*'|\\(?:\r?\n|.)/g, token => token.startsWith('\\') && token.endsWith('\n') ? '' : token);
+    const masked = logical.replace(/\\.|'[^']*'|"(?:\\.|[^"\\])*"/g, q => 'Q'.repeat(q.length));
+    const bare = masked.split('\n', 1)[0].replace(/(?:^|\s)#.*$/, '');
+    const line = logical.slice(0, bare.length);
     const text = bare.replace(/^(?:(?:if|then|elif|else|do|while)\s+)+/, '').replace(/^(\w+=\S+\s+)+/, '').replace(/^(timeout\s+\S+|time|sudo|command)\s+/, '');
     const redirect = outputRedirect(line, bare);
     const teeTarget = /^tee(?:\s|$)/.test(text)
