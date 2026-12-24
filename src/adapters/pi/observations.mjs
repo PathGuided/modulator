@@ -1194,7 +1194,8 @@ export function analyzeVerificationCommand(command, options = {}) {
   const { timing } = options;
   const chain = parseShellCommand(command);
   if (!chain) {
-    if (timing && RE_MIGRATION.test(command)) timing.exempt = true;
+    // Unsupported shell syntax can conceal an explicit limit or a migration hook.
+    if (timing) timing.exempt = true;
     return null;
   }
 
@@ -1252,6 +1253,7 @@ export function analyzeVerificationCommand(command, options = {}) {
     }
   }
 
+  if (timing && escapedCheckout) timing.exempt = true;
   if (tsTypecheckSegments.length === 0 && testRunSegments.length === 0) {
     return null;
   }
@@ -1308,7 +1310,7 @@ export function isVerificationCommand(command, cwd = null) {
 function isUnlimitedTestRun(command, cwd) {
   const timing = { exempt: false };
   const analysis = analyzeVerificationCommand(command, { cwd, timing });
-  return Boolean(analysis?.isTestRun) && !analysis.escapedCheckout && !analysis.canTimeOut && !timing.exempt;
+  return Boolean(analysis?.isTestRun) && !analysis.canTimeOut && !timing.exempt;
 }
 
 function matchTsconfigPattern(baseDirRel, pattern, fileRel) {

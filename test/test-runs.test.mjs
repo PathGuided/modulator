@@ -368,11 +368,14 @@ test('respects package script limits and migrations before timing the whole comm
     test: 'npm run suite', suite: 'timeout 1200 node --test',
     check: 'npm run migrate && node --test',
     prelint: 'npm run setup-db', 'setup-db': 'npx prisma migrate deploy', lint: 'eslint .',
+    'test:report': 'timeout 1200 node --test > results.tap',
+    'pretest:log': 'npm run setup-db > setup.log', 'test:log': 'node --test',
     'test:db': 'node --test', 'posttest:db': 'npm run teardown', teardown: 'mix ecto.rollback',
     typecheck: 'tsc --noEmit',
   });
   for (const [command, expected] of [
     ['npm test', false], ['npm run check', false], ['npm run lint', false],
+    ['npm run test:report', false], ['npm run test:log', false],
     ['npm run test:db', false], ['npm run typecheck', true],
   ]) {
     const { facts } = pi.captureObservationsForEvent({ cwd, tool: 'bash', eventType: 'tool_call', command });
