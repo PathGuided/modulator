@@ -77,6 +77,8 @@ async function runInProcessPi({
   const envPatch = {
     PI_MODULATOR_YOKED_SCHEDULE: queue ? schedule : '',
     PI_MODULATOR_STATE_DIR: agentDir,
+    MODULATOR_TRUST_STORE: '',
+    PI_MODULATOR_TRUST_STORE: '',
     PI_MODULATOR_RECORDS_DIR: join(agentDir, 'records'),
     MODULATOR_SHADOW: '',
     MODULATOR_DISABLE_RULES: '',

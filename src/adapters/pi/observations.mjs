@@ -17,7 +17,7 @@ import {
   RE_NON_CHECK_TS_CMD,
 } from '../../detectors/helpers.mjs';
 import { commandAndArgs, splitCommands, tokenizeShell } from '../../habit-guards.mjs';
-import { filtersKeepEnd, parseShellCommand, readTestSummary, testCaseName } from '../../shell-command.mjs';
+import { filtersKeepEnd, parseShellCommand, readTestSummary, testCaseName, unwrapCommand } from '../../shell-command.mjs';
 
 const DEFAULT_MAX_FILE_EXCERPT_CHARS = 8192;
 const MAX_SCHEMA_FILE_EXCERPT_CHARS = 32768;
@@ -68,6 +68,16 @@ const PKG_MANAGER_BUILTINS = new Set([
   'exec', 'dlx', 'token', 'publish', 'login', 'logout', 'init', 'config', 'pack',
   'ls', 'list', 'outdated', 'audit', 'why', 'info', 'view', 'whoami', 'version',
   'help', 'cache', 'prune', 'dedupe', 'link', 'unlink', 'pack', 'set', 'get',
+]);
+
+// These commands run package hooks even without an explicit 'run' or a main script.
+const INSTALL_HOOKS = ['preinstall', 'install', 'postinstall', 'prepublish', 'preprepare', 'prepare', 'postprepare'];
+const START_HOOKS = ['prestart', 'start', 'poststart'];
+const STOP_HOOKS = ['prestop', 'stop', 'poststop'];
+const LIFECYCLE_HOOKS = new Map([
+  ['install', INSTALL_HOOKS], ['i', INSTALL_HOOKS], ['ci', INSTALL_HOOKS], ['add', INSTALL_HOOKS],
+  ['start', START_HOOKS], ['stop', STOP_HOOKS],
+  ['restart', [...STOP_HOOKS, ...START_HOOKS, 'prerestart', 'restart', 'postrestart']],
 ]);
 
 const KNOWN_VERIFY_SCRIPTS = new Set([
@@ -980,7 +990,7 @@ function isWrappedTestRunner(segments) {
     segments[0].tokens.some((t) => t === '--test' || DIRECT_TEST_RUNNERS.has(basename(t)));
 }
 
-function classifyDirectCommandTokens(tokens, segCwd, repoRoot, rawText, depth = 0, inspectScript) {
+function classifyDirectCommandTokens(tokens, segCwd, repoRoot, rawText, depth = 0, timing) {
   let idx = 0;
   while (idx < tokens.length && RE_ENV_ASSIGN.test(tokens[idx])) idx += 1;
   const rest = tokens.slice(idx);
@@ -988,12 +998,32 @@ function classifyDirectCommandTokens(tokens, segCwd, repoRoot, rawText, depth = 
 
   const head = rest[0];
   const headBase = basename(head).toLowerCase();
+  // A timeout left after unwrapping can have a duration supplied by the shell.
+  if (timing && /^(?:g?timeout|sudo|command)$/.test(headBase) &&
+      rest.some(arg => /^(?:g?timeout|npm|pnpm|yarn|bun|(?:ba|da|z|k)?sh)$/.test(basename(arg)))) {
+    timing.exempt = true;
+  }
+  if (timing && /^(?:ba|da|z|k)?sh$/.test(headBase)) {
+    const option = rest.findIndex(arg => /^-[a-zA-Z]*c[a-zA-Z]*$/.test(arg));
+    if (option > 0) {
+      if (depth >= MAX_SCRIPT_RESOLVE_DEPTH || !rest[option + 1]) timing.exempt = true;
+      else analyzeVerificationCommand(rest[option + 1], { cwd: segCwd, repoRoot, depth: depth + 1, timing });
+    }
+  }
   if (['npm', 'pnpm', 'yarn', 'npx', 'bun', 'bunx'].includes(headBase)) {
+    // Optional scripts can still execute. Inspect their bodies for timers and
+    // migrations without changing what their exit status proves.
+    if (timing && rest.some(arg => arg === '--if-present' || arg === '--silent' || arg === '-s')) {
+      const plain = rest.filter(arg => !['--if-present', '--silent', '-s'].includes(arg));
+      return classifyDirectCommandTokens(plain, segCwd, repoRoot, rawText, depth, timing);
+    }
     if (rest.some(arg => /^(?:--if-present|--dry-run|--help|-h|--version)(?:=|$)/.test(arg))) {
+      if (timing) timing.exempt = true;
       return { kind: 'other', raw: rawText };
     }
     // Another package's script cannot be inspected here, so it proves only its exit code.
     if (rest.some(arg => /^(?:--workspaces?|-ws?|--filter)(?:=|$)/.test(arg))) {
+      if (timing) timing.exempt = true;
       const scriptName = rest[1] === 'run' ? rest[2] : rest[1];
       return KNOWN_VERIFY_SCRIPTS.has(scriptName)
         ? { kind: 'test_run', raw: rawText, scriptName, summaryIsFinal: false }
@@ -1096,29 +1126,43 @@ function classifyDirectCommandTokens(tokens, segCwd, repoRoot, rawText, depth = 
       extraArgs = rest.slice(subIdx + 1);
     }
 
-    if (!scriptName) return { kind: 'other', raw: rawText };
+    const hooks = timing && !scriptName && LIFECYCLE_HOOKS.get(sub);
+    if (!scriptName && !hooks) return { kind: 'other', raw: rawText };
+    if (hooks) extraArgs = rest.slice(subIdx + 1);
     if (extraArgs.some(arg => /^(?:--prefix|--cwd|-C)(?:=|$)/.test(arg))) return { kind: 'escaped', raw: rawText };
+    // A flag in the script position makes the actual target ambiguous.
+    if (timing && (scriptName?.startsWith('-') || (hooks && (!repoRoot || !effectiveSegCwd)))) timing.exempt = true;
     const cleanExtra = extraArgs.filter((a) => a !== '--');
     const extraHasNonCheckFlag = cleanExtra.some((a) => RE_TS_NON_CHECK_FLAG.test(a));
+
+    // An unresolved script chain may still run a migration or set a longer limit.
+    if (timing && depth >= MAX_SCRIPT_RESOLVE_DEPTH) timing.exempt = true;
 
     // Inspect package.json scripts when inside a checkout to verify real compiler invocation.
     if (repoRoot && effectiveSegCwd && depth < MAX_SCRIPT_RESOLVE_DEPTH) {
       const pkg = readNearestPackageJson(repoRoot, effectiveSegCwd);
+      if (hooks) {
+        for (const name of hooks) {
+          const body = pkg?.parsed?.scripts?.[name];
+          if (typeof body === 'string' && body.trim()) {
+            analyzeVerificationCommand(body, { cwd: dirname(pkg.absPath), repoRoot, depth: depth + 1, timing });
+            if (timing.exempt) break;
+          }
+        }
+        return { kind: 'other', raw: rawText };
+      }
       const scriptBody = pkg?.parsed?.scripts?.[scriptName];
       if (typeof scriptBody === 'string' && scriptBody.trim()) {
-        if (inspectScript) {
-          const scripts = pkg.parsed.scripts;
-          inspectScript(scripts[`pre${scriptName}`]);
-          inspectScript(scriptBody);
-          inspectScript(scripts[`post${scriptName}`]);
-        }
         const pkgDir = dirname(pkg.absPath);
-        const subAnalysis = analyzeVerificationCommand(scriptBody, {
-          cwd: pkgDir,
-          repoRoot,
-          depth: depth + 1,
-          inspectScript,
-        });
+        const nested = { cwd: pkgDir, repoRoot, depth: depth + 1, timing };
+        // Hooks run under the same timer, but their results cannot certify the main script.
+        if (timing) {
+          for (const prefix of ['pre', 'post']) {
+            const hook = pkg.parsed.scripts[prefix + scriptName];
+            if (typeof hook === 'string' && hook.trim()) analyzeVerificationCommand(hook, nested);
+          }
+        }
+        const subAnalysis = analyzeVerificationCommand(scriptBody, nested);
         // npm reports nothing when a command after the tests fails, so the runner's
         // totals describe the script only when the runner is the last thing it runs.
         const fallbackSegments = subAnalysis ? null : parseShellCommand(scriptBody)?.segments;
@@ -1190,8 +1234,14 @@ function classifyDirectCommandTokens(tokens, segCwd, repoRoot, rawText, depth = 
  * `timeLimited` is true when `timeout` already bounds every check in the command.
  */
 export function analyzeVerificationCommand(command, options = {}) {
+  const { timing } = options;
   const chain = parseShellCommand(command);
-  if (!chain) return null;
+  if (!chain) {
+    // An unreadable nested script may hide a migration hook or its own timer.
+    if (timing && options.depth) timing.exempt = true;
+    else if (timing) timing.unparsed = true;
+    return null;
+  }
 
   const cwd = typeof options.cwd === 'string' && options.cwd ? options.cwd : null;
   const repoRoot = options.repoRoot
@@ -1209,9 +1259,29 @@ export function analyzeVerificationCommand(command, options = {}) {
 
   for (const seg of chain.segments) {
     const info = {
-      ...classifyDirectCommandTokens(seg.tokens, segCwd, repoRoot, seg.raw, depth, options.inspectScript),
+      ...classifyDirectCommandTokens(seg.tokens, segCwd, repoRoot, seg.raw, depth, timing),
       seg,
     };
+    if (timing) {
+      // Test arguments can name files or selectors such as `pytest -k rollback`.
+      // For other segments include subcommands such as `prisma migrate deploy`.
+      const executable = seg.tokens.find((token) => !RE_ENV_ASSIGN.test(token));
+      const subject = info.scriptName ?? (info.kind === 'test_run' ? basename(executable) : seg.raw);
+      timing.exempt ||= RE_MIGRATION.test(subject) ||
+        seg.filters.some((filter) => filter?.some((token) => RE_MIGRATION.test(token))) ||
+        seg.timeLimited;
+      // Pipeline stages share the timer even though they cannot certify a check.
+      for (const filter of seg.filters) {
+        if (!filter) {
+          if (depth > 0) timing.exempt = true;
+          else timing.unparsed = true;
+          continue;
+        }
+        const { tokens, timeLimited } = unwrapCommand(filter);
+        const stage = classifyDirectCommandTokens(tokens, segCwd, repoRoot, filter.join(' '), depth, timing);
+        timing.exempt ||= timeLimited || stage.kind === 'escaped';
+      }
+    }
     // A package manager inherits its script's exit code, including a pipeline's final filter.
     if (info.scriptMasked) seg.masked = true;
     if (info.kind === 'cd') {
@@ -1238,6 +1308,7 @@ export function analyzeVerificationCommand(command, options = {}) {
     }
   }
 
+  if (timing && escapedCheckout) timing.exempt = true;
   if (tsTypecheckSegments.length === 0 && testRunSegments.length === 0) {
     return null;
   }
@@ -1290,8 +1361,7 @@ export function isVerificationCommand(command, cwd = null) {
 }
 
 const RE_COMMAND_START = String.raw`(?:^|[\n;&|(])[ \t]*(?:(?:\w+=\S*|time|env|sudo|npx|bunx|(?:uv|poetry)[ \t]+run|(?:pnpm|bundle)[ \t]+exec)[ \t]+)*(?:[^\s;&|()]*\/)?`;
-const RE_OWN_LIMIT = new RegExp(
-  String.raw`${RE_COMMAND_START}g?timeout[ \t]+(?:-\S+[ \t]+(?:[A-Z]+[ \t]+)?)*(?!0+(?:\.0*)?[smhd]?(?:\s|$))[\d.]`);
+const RE_OWN_LIMIT = new RegExp(String.raw`${RE_COMMAND_START}g?timeout[ \t]`);
 // Code passed as an argument (`node -e`), or read from a heredoc or a pipe.
 const RE_INLINE_SCRIPT = new RegExp(
   String.raw`${RE_COMMAND_START}(?:node|bun|tsx|python[\d.]*|ruby|perl|php|elixir)(?:[ \t]+(?:(?:-r|--require|--import|--loader)[ \t]+[^-\s]\S*|-[\w-]+(?:=\S*)?))*` +
@@ -1315,22 +1385,25 @@ function shellSyntax(command) {
  *   server that was meant to keep running, even after the shell itself has exited.
  */
 function missingTimeLimit(command, cwd) {
-  const runsUnlimited = (shell) => RE_BACKGROUND_JOB.test(shell) || RE_OWN_LIMIT.test(shell);
-  if (RE_MIGRATION.test(command)) return null;
-  let exempt = false;
-  const analysis = analyzeVerificationCommand(command, {
-    cwd,
-    inspectScript(body) {
-      if (exempt || typeof body !== 'string') return;
-      exempt = RE_MIGRATION.test(body) || runsUnlimited(shellSyntax(body));
-    },
-  });
-  if (exempt) return null;
-  // The tool's limit covers the whole command, so a limit on any check in it stands.
-  if (analysis?.isTestRun) return analysis.canTimeOut ? null : 'check';
+  const timing = { exempt: false, unparsed: false };
+  const analysis = analyzeVerificationCommand(command, { cwd, timing });
+  if (timing.exempt) return null;
   const shell = shellSyntax(command);
-  if (runsUnlimited(shell)) return null;
-  return RE_INLINE_SCRIPT.test(shell) || RE_PIPED_SCRIPT.test(shell) ? 'check' : 'other';
+  if (RE_BACKGROUND_JOB.test(shell)) return null;
+  if (timing.unparsed) {
+    if (RE_MIGRATION.test(command)) return null;
+    // Simple redirects and line breaks can hide a check result. Inspect the
+    // commands for exemptions only, never as evidence that a check ran.
+    const simplified = command.trim().replace(/\r?\n/g, ';').replace(/\s+(?:[12]|&)?>>?\s*[\w./-]+(?=\s|$)/g, '');
+    if (simplified !== command) {
+      timing.unparsed = false;
+      analyzeVerificationCommand(simplified, { cwd, timing });
+      if (timing.exempt) return null;
+    }
+    if (timing.unparsed && RE_OWN_LIMIT.test(shell)) return null;
+    if (timing.unparsed && /\b(?:npm|pnpm|yarn|bun(?!\s+(?:-|<))|(?:ba|da|z|k)?sh)\s/.test(shell)) return null;
+  }
+  return analysis?.isTestRun || RE_INLINE_SCRIPT.test(shell) || RE_PIPED_SCRIPT.test(shell) ? 'check' : 'other';
 }
 
 function matchTsconfigPattern(baseDirRel, pattern, fileRel) {

@@ -360,17 +360,45 @@ test('commands without a limit get a time limit by kind of command', async (t) =
     [{ command: 'npm test &' }, undefined],
     [{ command: 'npm run dev > dev.log 2>&1 &\nsleep 5; curl localhost' }, undefined],
     // A migration stopped part-way can leave the database half changed.
+    [{ command: 'npm test --workspace api' }, undefined],
+    [{ command: 'npm test --workspaces' }, undefined],
     [{ command: 'npm run db:test-rollback' }, undefined],
     [{ command: 'npx prisma migrate deploy && npm test' }, undefined],
     [{ command: 'bash -c "mix ecto.migrate"' }, undefined],
     [{ command: 'npm run deploy' }, undefined],
     [{ command: 'npm run serve' }, undefined],
+    [{ command: "bash -c 'node server.mjs & wait'" }, undefined],
     [{ command: 'mix ecto.migrate && mix test' }, undefined],
     [{ command: 'npm test && npm run rollback' }, undefined],
+    [{ command: 'node --test test/rollback.test.mjs' }, 600],
+    [{ command: 'pytest -k rollback' }, 600],
   ]) {
     const event = { toolName: 'bash', toolCallId: 'call', input: { ...input } };
     await controller.onToolCall(event);
     assert.deepEqual(event.input, timeout === undefined ? input : { ...input, timeout }, input.command);
+  }
+});
+
+// node --test --test-name-pattern='wrapped and redirected' test/test-runs.test.mjs
+test('wrapped and redirected commands retain explicit limits and package exemptions', (t) => {
+  const cwd = repo(t, { deploy: 'prisma migrate deploy', build: 'node build.mjs' });
+  for (const [command, check, other] of [
+    ['timeout 3600 make && npm test', false, false],
+    ['timeout "3600" make', false, false],
+    ['timeout -k 5 0 make > log', false, true],
+    ['sudo timeout 3600 make', false, false],
+    ['timeout "$SECONDS_TO_WAIT" make', false, false],
+    ['echo data | timeout "3600" make', false, false],
+    ['npm run build\nnpm test', false, true],
+    ['bun <<EOF\nconsole.log(1)\nEOF', true, false],
+    ['npm run --silent build --if-present', false, true],
+    ['npm run deploy > deploy.log', false, false],
+    ['echo yes | env npm run deploy', false, false],
+    ['npm run --silent deploy', false, false],
+    ['npm run deploy --if-present', false, false],
+  ]) {
+    const { facts } = pi.captureObservationsForEvent({ cwd, tool: 'bash', eventType: 'tool_call', command });
+    assert.deepEqual([facts.unlimited_test_run, facts.unlimited_command], [check, other], command);
   }
 });
 
@@ -379,14 +407,22 @@ test('respects package script limits and migrations before timing the whole comm
   const cwd = repo(t, {
     test: 'npm run suite', suite: 'timeout 1200 node --test',
     check: 'npm run migrate && node --test',
-    prelint: 'npx prisma migrate deploy', lint: 'eslint .',
+    start: 'node server.mjs', prestart: 'npm run setup-db', postinstall: 'npm run setup-db',
+    prelint: 'npm run setup-db', 'setup-db': 'npx prisma migrate deploy', lint: 'eslint .',
+    'test:report': 'timeout 1200 node --test > results.tap',
+    'pretest:log': 'npm run setup-db > setup.log', 'test:log': 'node --test',
+    'test:db': 'node --test', 'posttest:db': 'npm run teardown', teardown: 'mix ecto.rollback',
     typecheck: 'tsc --noEmit',
   });
   for (const [command, expected] of [
-    ['npm test', false], ['npm run check', false], ['npm run lint', false], ['npm run typecheck', true],
+    ['npm test', false], ['npm run check', false], ['npm run lint', false],
+    ['npm start', false], ['npm ci', false], ['npm install', false],
+    ['npm run test:report', false], ['npm run test:log', false],
+    ['npm run test:db', false], ['npm run typecheck', true],
   ]) {
     const { facts } = pi.captureObservationsForEvent({ cwd, tool: 'bash', eventType: 'tool_call', command });
     assert.equal(facts.unlimited_test_run, expected, command);
+    assert.equal(facts.unlimited_command, false, command);
   }
 });
 
