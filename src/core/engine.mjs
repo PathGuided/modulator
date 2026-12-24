@@ -168,7 +168,7 @@ function evaluateRuleTrigger(resolvedRule, event, session, registry, obligations
     if (out && typeof out === 'object') {
       const matched = out.matched === true;
       const detectorFacts = out.facts && typeof out.facts === 'object' && !Array.isArray(out.facts) ? out.facts : null;
-      return { matched, unknown: out.unknown === true, detectorFacts };
+      return { matched, unknown: out.unknown === true, detectorFacts, detectorOrigin: out.origin };
     }
     return { matched: false };
   }
@@ -631,6 +631,7 @@ export function createEngine({
           supersededRevisionsMap: session.observerSupersededRevisions,
           resolvedRule,
           event,
+          detectorOrigin: trig.detectorOrigin,
           recordId,
           recordStore: records,
           saveRecord: saveObserverRec,
@@ -808,6 +809,7 @@ export function createEngine({
             transform: info.transform,
             transform_params: info.transform_params,
             obligation: null,
+            detectorOrigin: trig.detectorOrigin,
           });
         }
       }
@@ -923,6 +925,7 @@ export function createEngine({
             supersededRevisionsMap: session.supersededRevisions,
             resolvedRule,
             event,
+            detectorOrigin: cand.detectorOrigin,
             recordId,
             recordStore: records,
             saveRecord: saveActiveRec,

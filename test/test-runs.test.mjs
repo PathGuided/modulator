@@ -8,7 +8,7 @@ import { createPiAdapter, createPiHookController } from '../src/adapters/pi/inde
 import * as dsh from '../src/adapters/dsh/observations.mjs';
 import * as opencode from '../src/adapters/opencode/observations.mjs';
 import * as pi from '../src/adapters/pi/observations.mjs';
-import { computePackDigest } from '../src/contracts/index.mjs';
+import { computePackDigest, SCHEMA_VERSIONS } from '../src/contracts/index.mjs';
 import { createEngine } from '../src/core/index.mjs';
 import { createDefaultRegistry } from '../src/detectors/index.mjs';
 import { loadBundledPacks } from '../src/packs/index.mjs';
@@ -333,6 +333,80 @@ test('green-checkpoint refuses to finish until a regressed test passes', async (
   await observe('✔ login (1.2ms)');
   assert.equal(open(), false);
   assert.equal((await refusedBy()).includes('green-checkpoint'), false);
+});
+
+// node --test --test-name-pattern='named regression' test/test-runs.test.mjs
+test('a named regression clears only when that test passes in the same check', () => {
+  const registry = createDefaultRegistry();
+  const packs = loadBundledPacks({ registry }).packs.map(({ pack }) => pack);
+  const capabilities = createPiAdapter({ registry, reviewRunner: async () => ({}) }).getCapabilities();
+  const [pass, fail] = ['✔ login (1ms)', '✖ login (1ms)'];
+  const both = '✖ login (1ms)\n✖ logout (1ms)';
+  const fileTotals = ' ✓ a.test.js (2 tests) 5ms\n   ✓ slow 400ms\n Test Files  1 passed (1)';
+  const regression = [[pass, 0], [fail, 1], [fail, 1]];
+  const twoRegressions = [[`${pass}\n✔ logout (1ms)`, 0], [both, 1], [both, 1]];
+  for (const [name, runs, expected] of [
+    ['the test passes', [...regression, [pass, 0]], 'within_window'],
+    ['the test passes in filtered output', [...regression, [`${pass}\nℹ pass 2\nℹ fail 0`, 0, 'node --test | tail -3']], 'within_window'],
+    ['another test passes', [...regression, ['✔ logout (1ms)', 0]], 'open'],
+    ['the test is skipped', [...regression, ['﹣ login (0.1ms) # SKIP\nℹ pass 0\nℹ fail 0', 0]], 'open'],
+    ['the test becomes a todo', [...regression, ['✔ login (1ms) # TODO\n✔ logout (1ms)', 0]], 'open'],
+    ['one of two tests passes', [...twoRegressions, [pass, 0]], 'open'],
+    ['a test disappears before the other one passes', [...twoRegressions, ['✖ logout (1ms)', 1], ['✔ logout (1ms)', 0]], 'open'],
+    ['both tests pass', [...twoRegressions, ['✖ logout (1ms)', 1], [`${pass}\n✔ logout (1ms)`, 0]], 'within_window'],
+    ['the name begins with a result word', [['✔ fail closed (1ms)', 0], ['✖ fail closed (1ms)', 1], ['✖ fail closed (1ms)', 1],
+      ['✔ fail closed (1ms)', 0]], 'within_window'],
+    // The check passed. Its output cannot show whether the regressed test ran.
+    ['a filter removes names', [...regression, ['✔ logout (1ms)\nℹ pass 2\nℹ fail 0', 0, 'node --test | tail -3']], 'unknown'],
+    ['a filter keeps every line', [...regression, ['✔ logout (1ms)\nℹ pass 1\nℹ fail 0', 0, 'node --test | tail -n 20']], 'open'],
+    ['more passing tests than are kept', [...regression,
+      [Array.from({ length: 401 }, (_, i) => `✔ case ${i} (1ms)`).join('\n'), 0]], 'unknown'],
+    ['passing output names only files', [...regression, [fileTotals, 0]], 'unknown'],
+    ['passing output names nothing', [...regression, ['', 0]], 'unknown'],
+  ]) {
+    const engine = createEngine({ packs, registry, capabilities, mode: 'active' });
+    const revision = `sha256:${'a'.repeat(64)}`;
+    for (const [seq, [outputText, exitCode, command = 'node --test']] of runs.entries()) {
+      const isError = exitCode > 0;
+      engine.evaluate({
+        schema_version: SCHEMA_VERSIONS.EVENT, session_id: 's', phase: 'build', role: 'build', type: 'tool_result',
+        tool: 'bash', call_id: `c${seq}`, turn: seq + 1, seq, command, is_error: isError, exit_code: exitCode,
+        observations: {
+          git: { diff_sha256: revision },
+          test_runs: [extractTestRunObservation({ command, outputText, exitCode, isError, revisionSha256: revision })],
+        },
+      });
+    }
+    const open = engine.getOpenObligations('s').some(({ rule_id }) => rule_id === 'green-checkpoint');
+    const { response } = engine.getRecords().findLast(({ opportunity }) => opportunity.rule_id === 'green-checkpoint');
+    assert.equal(open ? 'open' : response.status, expected, name);
+    assert.equal(response.cleared_finish_gate, expected === 'within_window', name);
+  }
+});
+
+// node --test --test-name-pattern='renamed test' test/test-runs.test.mjs
+test('a renamed test holds the finish only up to the retry limit', async (t) => {
+  const { controller } = controllerFor(repo(t, { test: 'node --test' }));
+  for (const [text, exitCode] of [['✔ login (1ms)', 0], ['✖ login (1ms)', 1], ['✖ login (1ms)', 1], ['✔ signs in (1ms)', 0]]) {
+    await controller.onToolResult({
+      toolName: 'bash', input: { command: 'npm test' }, exitCode, isError: exitCode > 0, content: [{ type: 'text', text }],
+    });
+  }
+  const finish = () => controller.onFinishAttempt({ finish_kind: 'completion_tool' });
+  assert.ok((await finish()).ruleIds.includes('green-checkpoint'));
+  assert.equal((await finish()).accepted, true);
+});
+
+// node --test --test-name-pattern='every adapter marks' test/test-runs.test.mjs
+test('every adapter marks a passing run whose output was cut', (t) => {
+  const cwd = repo(t, { test: 'node --test' });
+  for (const [name, adapter] of Object.entries({ pi, dsh, opencode })) {
+    const omitted = (diffTruncated) => adapter.captureObservationsForEvent({
+      cwd, command: 'npm test', tool: 'bash', eventType: 'tool_result', role: 'build', exitCode: 0, outputText: PASSED, diffTruncated,
+    }).test_runs[0].cases_omitted;
+    assert.equal(omitted(true), true, name);
+    assert.equal(omitted(false), undefined, name);
+  }
 });
 
 // node --test --test-name-pattern='green-checkpoint ignores' test/test-runs.test.mjs
