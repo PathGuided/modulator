@@ -137,6 +137,22 @@ export function readDshResult(nativeToolName, readable, exitCode, output, isErro
 }
 
 /**
+ * Convert the data of a `dsh` `assistant/message` session event to the message shape that the
+ * review verdict parser reads. An interrupted or truncated answer keeps a stop reason other
+ * than `stop`, so it never yields a verdict.
+ */
+export function readDshFinalMessage(data) {
+  const finish = data?.stream?.findLast?.((record) => record?.chunk?.type === 'finish');
+  return {
+    role: 'assistant',
+    // The host also treats a stream without a finish record as a normal stop.
+    stopReason: data?.interrupted ? 'aborted' : finish?.chunk.reason?.kind ?? 'stop',
+    content: (data?.message?.content ?? []).map((block) =>
+      block?.type === 'tool-call' ? { ...block, type: 'toolCall' } : block),
+  };
+}
+
+/**
  * Extract the target path from a `dsh` tool argument object.
  * Absolute paths inside `cwd` are normalized to checkout-relative POSIX paths so
  * glob-based pack rules match consistently; escaping paths are preserved verbatim

@@ -13,6 +13,8 @@ import {
 } from '../../contracts/index.mjs';
 import { parseStackChoice, pickEnv } from '../env.mjs';
 import { createAdapterRecordStore } from '../records.mjs';
+import { withoutFindingDetails } from '../pi/isolated-review.mjs';
+import { reviewFinishFields } from '../pi/spawn-review.mjs';
 import { createStackSession, finishStackEvidence, stackDigestRoles } from '../stack-session.mjs';
 import { createEngine } from '../../core/index.mjs';
 import { createDefaultRegistry } from '../../detectors/index.mjs';
@@ -43,6 +45,7 @@ import {
   isPathOutsideCheckout,
   normalizeDshToolName,
   readDshCommand,
+  readDshFinalMessage,
   readDshResult,
   sha256Prefixed,
 } from './observations.mjs';
@@ -459,6 +462,7 @@ export function attachDshModulator(ctx, options = {}) {
         stackSession: createStackSession(stackOptions),
         pendingFinish: null,
         pendingFinishObservations: null,
+        finalMessage: null,
         startSettled: false,
       };
       sessionStates.set(id, st);
@@ -483,6 +487,7 @@ export function attachDshModulator(ctx, options = {}) {
   }
 
   function recordEvent(event) {
+    if (event.review_result) event.review_result = withoutFindingDetails(event.review_result);
     const check = validateEvent(event);
     if (!check.ok) {
       throw new Error(`dsh adapter built invalid v2 event (${event?.type}):\n- ${check.errors.join('\n- ')}`);
@@ -661,6 +666,7 @@ export function attachDshModulator(ctx, options = {}) {
       st.turn += 1;
       st.pendingFinish = null;
       st.pendingFinishObservations = null;
+      st.finalMessage = null;
       st.turnCallIndex = 0;
       return next();
     });
@@ -891,6 +897,10 @@ export function attachDshModulator(ctx, options = {}) {
       });
       st.pendingFinishObservations = observations;
 
+      // Without a valid verdict the review checks do not run: prose is neither a pass nor a finding.
+      const review = st.finalMessage && reviewFinishFields(st.finalMessage, st.id);
+      st.finalMessage = null;
+
       const attemptEvent = recordEvent({
         schema_version: SCHEMA_VERSIONS.EVENT,
         session_id: st.id,
@@ -903,6 +913,7 @@ export function attachDshModulator(ctx, options = {}) {
         call_id: null,
         finish_status: 'attempt',
         finish_kind: finishKind,
+        ...review,
         observations,
         timestamp: makeTimestamp(),
       });
@@ -931,8 +942,13 @@ export function attachDshModulator(ctx, options = {}) {
     });
     if (typeof dTurnStopping === 'function') disposers.push(dTurnStopping);
 
-    // 7. Fail any abandoned pending tells when a session turn ends.
+    // 7. Keep a review's last answer for the finish gate, because `agent/turn-stopping` does not
+    //    carry it. Fail any abandoned pending tells when a session turn ends.
     const dSessionEvent = ctx.on('session/event', (session, event) => {
+      if (event?.type === 'assistant/message' && cfg.role === 'review' && session?.id) {
+        const st = sessionStates.get(sanitizeSessionId(session.id));
+        if (st) st.finalMessage = readDshFinalMessage(event.data);
+      }
       if (event?.type === 'turn/end' && session?.id) {
         const sid = sanitizeSessionId(session.id);
         for (const [token, call] of callByToken) {
