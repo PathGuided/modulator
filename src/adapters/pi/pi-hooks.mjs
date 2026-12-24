@@ -43,13 +43,10 @@ import { reviewFinishFields } from './spawn-review.mjs';
 import { createStackSession, finishStackEvidence } from '../stack-session.mjs';
 import { SHELL_TOOLS } from '../../detectors/helpers.mjs';
 import { powerShellToPosix, readPowerShellResult } from '../../shell-command.mjs';
+import { PARENT_LIMIT_REASONS, describeUnresolvedChecks } from '../unresolved-checks.mjs';
 
 const RE_SESSION_ID = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/;
 const RE_PHASE = /^[a-z0-9][a-z0-9._:-]{0,63}$/;
-const PARENT_LIMIT_REASONS = {
-  cost_budget_exhausted: 'the spending limit for this task was reached',
-  time_budget_exhausted: 'the time limit for this task was reached',
-};
 // Pi reports a stopped command only as the last line of an error without an exit code.
 const RE_COMMAND_TIMED_OUT = /(?:^|\n)Command timed out after [\d.]+ seconds(?:\. The shell exited with code [^\n]*)?$/;
 
@@ -567,11 +564,7 @@ export function createPiHookController({
     warnUser(`The current changes did not get a self-review: ${reason}.`, ctx);
   }
 
-  /**
-   * Refusals are limited, so a finish can end while its checks are still open. List those
-   * checks in the result. Warn the user once unless every one of them says nothing about
-   * whether the code works (`blocks_review: false`).
-   */
+  /** List the checks that a finish left open in its result, and warn the user once about them. */
   function reportUnresolvedChecks(result, ctx) {
     const { decision, reviewSkipReason } = result;
     if (adapter.getMode() !== 'active' || !(result.accepted || result.stopped)) return;
@@ -579,21 +572,19 @@ export function createPiHookController({
     result.unresolvedChecks = gaps.map(gap => ({
       ruleId: gap.rule_id, reason: gap.reason, message: gap.message, blocksReview: gap.blocks_review,
     }));
-    if (!gaps.some(gap => gap.blocks_review)) {
+    const unresolved = describeUnresolvedChecks(gaps, lastObservedRevision);
+    if (!unresolved) {
       unresolvedTold = null;
       if (reviewSkipReason) tellReviewSkipped(reviewSkipReason, ctx);
       return;
     }
-    const why = PARENT_LIMIT_REASONS[gaps[0].reason] ?? 'the limit on refusing to finish was reached';
     result.incompleteVerification = [
-      `Incomplete verification: the agent finished with unresolved checks because ${why}.`,
-      ...gaps.map(gap => `- ${gap.rule_id}: ${gap.message}`),
+      unresolved.message,
       ...(reviewSkipReason ? ['The current changes did not get a self-review.'] : []),
     ].join('\n');
     if (reviewSkipReason) reviewSkipsTold.add(lastObservedRevision);
-    const key = JSON.stringify([lastObservedRevision, gaps.map(gap => [gap.rule_id, gap.obligation_id])]);
-    if (key !== unresolvedTold) warnUser(result.incompleteVerification, ctx);
-    unresolvedTold = key;
+    if (unresolved.key !== unresolvedTold) warnUser(result.incompleteVerification, ctx);
+    unresolvedTold = unresolved.key;
   }
 
   function warnUser(message, ctx) {

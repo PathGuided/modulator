@@ -16,6 +16,7 @@ import { createAdapterRecordStore } from '../records.mjs';
 import { withoutFindingDetails } from '../pi/isolated-review.mjs';
 import { reviewFinishFields } from '../pi/spawn-review.mjs';
 import { createStackSession, finishStackEvidence, stackDigestRoles } from '../stack-session.mjs';
+import { describeUnresolvedChecks } from '../unresolved-checks.mjs';
 import { createEngine } from '../../core/index.mjs';
 import { createDefaultRegistry } from '../../detectors/index.mjs';
 import {
@@ -463,6 +464,8 @@ export function attachDshModulator(ctx, options = {}) {
         stackSession: createStackSession(stackOptions),
         pendingFinish: null,
         pendingFinishObservations: null,
+        pendingUnresolved: null,
+        unresolvedTold: null,
         finalMessage: null,
         startSettled: false,
       };
@@ -514,6 +517,12 @@ export function attachDshModulator(ctx, options = {}) {
       engine.reportDelivery(outcomes);
     }
     return messages;
+  }
+
+  function warnUser(message) {
+    // A raw stdin means that a terminal UI draws the screen, and stderr would write over it.
+    if (process.stderr.isTTY && process.stdin.isRaw) ctx.logger?.warn('%s', message);
+    else process.stderr.write(`modulator: ${message}\n`);
   }
 
   function ensureStarted(st) {
@@ -882,6 +891,7 @@ export function attachDshModulator(ctx, options = {}) {
       // The host can still steer, cancel or truncate after this hook.
       st.pendingFinish = finishKind;
       st.pendingFinishObservations = null;
+      st.pendingUnresolved = null;
 
       // Ordinary `chat` replies settle immediately unless an active obligation is open.
       if (st.role === 'chat' && !detectOpenObligations(engine, st.id)) {
@@ -922,12 +932,14 @@ export function attachDshModulator(ctx, options = {}) {
       });
 
       const deliveryCtx = adapter.createDeliveryContext();
-      evaluateAndDeliver(attemptEvent, deliveryCtx);
+      const { decision } = evaluateAndDeliver(attemptEvent, deliveryCtx);
 
       // Silent mode never steers or blocks completion.
       if (effectiveMode === 'silent') {
         return;
       }
+
+      st.pendingUnresolved = describeUnresolvedChecks(decision.remaining_gaps ?? [], observations.git?.diff_sha256);
 
       if (deliveryCtx.finishRefusal?.refused) {
         st.pendingFinish = null;
@@ -967,6 +979,12 @@ export function attachDshModulator(ctx, options = {}) {
           st.pendingFinishObservations = null;
         }
         if (finishKind && event.data?.reason?.kind === 'completed') {
+          // The answer of a subagent goes to its parent agent, which continues.
+          if (session.header?.origin !== 'subagent') {
+            const unresolved = st.pendingUnresolved;
+            if (unresolved && unresolved.key !== st.unresolvedTold) warnUser(unresolved.message);
+            st.unresolvedTold = unresolved?.key ?? null;
+          }
           engine.evaluate(recordEvent({
             schema_version: SCHEMA_VERSIONS.EVENT,
             session_id: sid,
