@@ -211,7 +211,9 @@ describe('Bundled pack catalog schema, digest, and activation validation', () =>
   it('activates all bundled packs together without collisions and supports team disablement', () => {
     const combined = validateRulePacksForActivation(packs, { registry, capabilities: fullCaps });
     assert.equal(combined.ok, true, combined.errors.join('; '));
-    assert.equal(combined.activeRules.length, packs.flatMap((pack) => pack.rules).length);
+    const active = combined.activeRules.map(({ rule }) => rule.id);
+    const off = packs.flatMap((pack) => pack.rules).map(({ id }) => id).filter((id) => !active.includes(id));
+    assert.deepEqual(off, ['inspect-diff'], 'the only bundled rule that is off by default');
 
     // Deterministic ordering: stack rules precede universal rules, then stable rule ID
     const layers = combined.activeRules.map((r) => r.pack_layer);

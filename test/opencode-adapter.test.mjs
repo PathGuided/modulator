@@ -248,7 +248,6 @@ describe('OpenCode v2 Adapter — Contracts, Capabilities & Fail-Closed Activati
       'escalate-advisory',
       'fresh-self-review',
       'green-checkpoint',
-      'inspect-diff',
       'limit-command-time',
       'limit-root-search-time',
       'limit-test-time',

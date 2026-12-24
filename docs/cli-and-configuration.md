@@ -180,7 +180,7 @@ To target DSH or OpenCode even when those overrides are set, replace `<state_dir
 
 | Pi CLI flag | Environment variable | Default | Purpose |
 | --- | --- | --- | --- |
-| `--modulator-no-review` | `MODULATOR_NO_REVIEW=1` / `PI_MODULATOR_NO_REVIEW=1` | `0` | Skip automatic isolated review at `build` completion. |
+| `--modulator-no-review` | `MODULATOR_NO_REVIEW=1` / `PI_MODULATOR_NO_REVIEW=1` | `0` | Skip automatic isolated review at `build` completion. No rule then checks that the diff was read, unless you [turn on `inspect-diff`](../packs/universal/README.md#turn-on-inspect-diff). |
 | `--modulator-spec <path>` | `MODULATOR_SPEC` / `PI_MODULATOR_SPEC` | *(none)* | Parse and attach a `spec.md` file at startup. The isolated review of a `build` receives its full text as attached; attach it again after editing it. |
 | `--modulator-engine <v2\|v1>` | `MODULATOR_ENGINE` / `PI_MODULATOR_ENGINE` | `v2` | Select the v2 pack engine or [archived v1 profile compatibility](v1-compatibility.md). |
 | *(env only)* | `MODULATOR_OFF=1` / `PI_MODULATOR_OFF=1` | `0` | Disable Pi extension hooks completely. |
