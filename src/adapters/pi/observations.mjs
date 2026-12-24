@@ -1080,7 +1080,7 @@ function parseTscInvocation(args, segCwd, rawText) {
       continue;
     }
     if (buildMode) projectArgs.push(tok);
-    else if (RE_TS_SOURCE_FILE.test(tok)) explicitFiles.push(tok);
+    else if (RE_TS_SOURCE_FILE.test(tok) || /\.(?:[mc]?js|jsx|vue)$/i.test(tok)) explicitFiles.push(tok);
   }
   return {
     kind: 'ts_typecheck',
@@ -1501,6 +1501,7 @@ function classifyDirectCommandTokens(tokens, segCwd, repoRoot, rawText, depth = 
             projectArgs: firstTc.projectArgs,
             buildMode: firstTc.buildMode,
             explicitFiles: firstTc.explicitFiles,
+            unresolvedFiles: firstTc.unresolvedFiles,
             raw: rawText,
             scriptName,
             summaryIsFinal,
@@ -1590,8 +1591,9 @@ export function analyzeVerificationCommand(command, options = {}) {
     };
     // Shell expansion can change the directory, introduce --version, or
     // turn an apparent project check into a check of individual files.
-    if (seg.expands && info.kind === 'cd') info.kind = 'escaped';
+    if ((seg.expands || seg.hasGlob) && info.kind === 'cd') info.kind = 'escaped';
     if (seg.expands && info.kind === 'ts_typecheck') info.kind = 'non_check_ts';
+    if (seg.hasGlob && info.kind === 'ts_typecheck') info.unresolvedFiles = true;
     if (timing) {
       // Test arguments can name files or selectors such as `pytest -k rollback`.
       // For other segments include subcommands such as `prisma migrate deploy`.
@@ -1836,6 +1838,7 @@ function evaluateTsTypecheckCoverage(root, typecheckSegments, changedFiles) {
   const explicitFileSet = new Set();
 
   for (const seg of typecheckSegments) {
+    if (seg.unresolvedFiles) return { covers: false, targetLabel: null };
     const baseDir = seg.segCwd ?? root;
     if (seg.explicitFiles.length > 0 && seg.projectArgs.length === 0 && !seg.buildMode) {
       for (const f of seg.explicitFiles) {

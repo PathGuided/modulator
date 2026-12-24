@@ -45,7 +45,7 @@ export function normalizeToolNames(text) {
  * Split a command into `&&` / `;` segments. Each segment has:
  * - `tokens`: the command without `timeout`, `time`, `env` or harmless redirections
  * - `raw`: the command text before any pipe
- * - `expands`: an argument can change through shell expansion
+ * - `expands` and `hasGlob`: arguments may change through substitution or filename expansion
  * - `filters`: tokens of each command it is piped into (`null` when unreadable)
  * - `masked`: true when overall exit code 0 does not prove this segment succeeded
  * - `timeLimited`: true when `timeout` bounds it
@@ -75,13 +75,13 @@ export function parseShellCommand(rawCommand, cwd, forwardedArgs) {
   let hasPipefail = false;
   const segments = [];
   for (const [index, { pipeline: [raw, ...piped] }] of parts.entries()) {
-    const syntax = { lastExpansion: -1 };
+    const syntax = { expands: false, hasGlob: false };
     const words = tokenizeShellSegment(raw, syntax);
     if (!words?.length) return null;
     // A package script can end with a launcher such as pnpm exec. Append its
     // arguments as literal tokens before identifying the nested executable.
     if (forwardedArgs?.length && index === parts.length - 1 && !piped.length) words.push(...forwardedArgs);
-    const { tokens, timeLimited, invocation } = unwrapCommand(words, cwd);
+    const { tokens, timeLimited } = unwrapCommand(words, cwd);
     const filters = piped.map(part => tokenizeShellSegment(part));
 
     const head = tokens.find((t) => !RE_ENV_ASSIGN.test(t));
@@ -95,8 +95,7 @@ export function parseShellCommand(rawCommand, cwd, forwardedArgs) {
 
     segments.push({
       raw,
-      // Leading assignments and wrappers do not supply compiler arguments.
-      expands: syntax.lastExpansion >= words.length - invocation.length,
+      ...syntax,
       tokens,
       filters,
       timeLimited,
@@ -606,9 +605,15 @@ function tokenizeShellSegment(seg, syntax) {
     }
     // Keep literal route filenames such as '$id.ts' or "[id].ts". Variables
     // also expand inside double quotes, while filename patterns do not.
-    if (syntax && ((ch === '$' && /[\w${(@#?!*$'"-]/.test(seg[i + 1] ?? '')) ||
-        (!quote && ('*?[{'.includes(ch) || (!inToken && ch === '~'))))) {
-      syntax.lastExpansion = tokens.length;
+    if (syntax && ch === '$' && /[\w${(@#?!*$'"-]/.test(seg[i + 1] ?? '')) {
+      // Shell assignments are not word-split. After env, an unquoted
+      // assignment can introduce a new executable before the apparent one.
+      const assignment = RE_ENV_ASSIGN.test(cur) && tokens.every(t => RE_ENV_ASSIGN.test(t));
+      const envValue = quote && RE_ENV_ASSIGN.test(cur) &&
+        /^(?:.*\/)?env(?:\.exe)?$/i.test(tokens.find(t => !RE_ENV_ASSIGN.test(t)) ?? '');
+      if (!assignment && !envValue) syntax.expands = true;
+    } else if (syntax && !quote && ('*?[{'.includes(ch) || (!inToken && ch === '~'))) {
+      syntax.hasGlob = true;
     }
     if (quote === '"') {
       if (ch === '\\' && (seg[i + 1] === '"' || seg[i + 1] === '\\' || seg[i + 1] === '$' || seg[i + 1] === '`')) escaped = true;
@@ -652,7 +657,6 @@ function tokenizeShellSegment(seg, syntax) {
       continue;
     }
     if (/[<>]/.test(tok)) return null;
-    if (syntax?.lastExpansion === i) syntax.lastExpansion = cleaned.length;
     cleaned.push(tok);
   }
   return cleaned;

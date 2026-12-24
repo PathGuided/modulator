@@ -711,8 +711,7 @@ test('Yarn and pnpm compiler shortcuts inspect a shadowing script before grantin
   assert.equal(checks('cd app* && pnpm vue-tsc'), false);
   assert.equal(checks('pushd app && pnpm vue-tsc'), false);
   assert.equal(checks('popd && npm run -s vue-tsc'), false);
-  assert.equal(checks('pnpm vue-tsc --noEmit src/*'), false);
-  assert.equal(checks('npm exec -- tsc --noEmit src/*'), false);
+  assert.equal(checks("OPTS='ok echo' && env FLAG=$OPTS npm exec -- tsc --noEmit"), false);
   assert.equal(checks('DIR=app && cd ./$DIR && npm run -s vue-tsc'), false);
   assert.equal(checks('npm --prefix app --prefix . run -s tsc'), false);
   assert.equal(checks('npm --prefix app --prefix= run -s tsc'), false);
@@ -897,6 +896,7 @@ test('Windows file names of known tools read like the plain names', (t) => {
     ['npx.ps1 tsc --noEmit', 'types', 600],
     ['CI=1 LOG_DIR="$PWD/logs" npx tsc --noEmit', 'types', 600],
     ['env LOG_DIR="$PWD/logs" npx tsc --noEmit', 'types', 600],
+    ['npx tsc --noEmit src/*.ts', 'types', 600],
     ['node_modules/.bin/tsc.cmd --noEmit', 'types', 600],
     ['node_modules/.bin/tsc.exe --noEmit', 'types', 600],
     ["tsc --noEmit 'src/routes/[id]/page.ts'", 'types', 600],

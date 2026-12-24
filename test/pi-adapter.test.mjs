@@ -2607,6 +2607,12 @@ test('Compiler evidence requires a stable snapshot, process status and project c
   assert.notEqual(check('npm exec -- tsc --all').facts.ts_typecheck_verified, true);
   writeFileSync(join(cwd, 'packages/other/src/other.ts'), 'export const changed = 1;');
   const command = 'tsc -p packages/other';
+  for (const partial of [
+    'pnpm vue-tsc --noEmit src/*', 'npm exec -- tsc --noEmit src/*',
+    'npm exec -- tsc --allowJs --noEmit scripts/tool.js',
+  ]) {
+    assert.equal(check(partial).facts.ts_typecheck_covers_changed_projects, false, partial);
+  }
   assert.equal(check(command).facts.ts_typecheck_verified, true);
   assert.equal(check(`timeout 60 ${command} 2>&1`).facts.ts_typecheck_verified, true);
   for (const masked of [`${command} | tail`, `${command}; echo done`, 'cd packages/other; tsc']) {
@@ -2617,6 +2623,8 @@ test('Compiler evidence requires a stable snapshot, process status and project c
   const tsContext = { startDigest: computeTsInputDigest(cwd).digest, onTsState: ({ type }) => updates.push(type) };
   check(`timeout 60 ${command}`, { isError: true, exitCode: 127, tsContext });
   assert.ok(!updates.includes('typecheck_failed'));
+  check('npx tsc --noEmit src/*.ts', { isError: true, exitCode: 1, tsContext });
+  assert.ok(updates.includes('typecheck_failed'));
   for (const overrides of [{ tsContext: {} }, { exitCode: null }, { tsContext: { startDigest: 'old' } }]) {
     const obs = check(command, overrides);
     assert.notEqual(obs.facts.ts_typecheck_verified, true);
