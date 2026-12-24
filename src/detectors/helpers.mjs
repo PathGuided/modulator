@@ -40,6 +40,20 @@ export const RE_NON_CHECK_TS_CMD = new RegExp([
   String.raw`\b(?:tsx|esbuild|swc)\b|\bts-node\b[^\n]*--transpile-only\b|\bnode\b[^\n]*--experimental-strip-types\b`,
 ].join('|'), 'i');
 
+// npm consumes --all before its separator. TypeScript treats the same
+// flag as help when a script forwards it to the compiler.
+export function isNonCheckTsCommand(command) {
+  if (!RE_NON_CHECK_TS_CMD.test(command)) return false;
+  if (!command.includes('--all')) return true;
+  const segments = parseShellCommand(command)?.segments;
+  if (segments?.length !== 1 || segments[0].filters.length) return true;
+  const { tokens } = segments[0];
+  if (!/(?:^|\/)npm$/.test(tokens[0]) || !tokens.some(arg => /^(?:run|run-script|test|t)$/.test(arg))) return true;
+  const separator = tokens.indexOf('--');
+  const args = tokens.filter((arg, i) => arg !== '--all' || (separator >= 0 && i > separator));
+  return RE_NON_CHECK_TS_CMD.test(args.join(' '));
+}
+
 export const RE_TS_COMPILER_CMD =
   /(?:^|[;&|]\s*)(?:npx\s+|pnpm\s+(?:exec\s+)?|yarn\s+|bunx\s+|(?:\S*\/)?)?(?:tsc|vue-tsc)\b/;
 

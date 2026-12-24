@@ -2571,11 +2571,15 @@ test('Compiler evidence requires a stable snapshot, process status and project c
   });
   t.after(env.cleanup);
   const cwd = env.repoDir;
-  writeFileSync(join(cwd, 'packages/other/src/other.ts'), 'export const changed = 1;');
   const check = (command, overrides = {}) => captureObservationsForEvent({
     cwd, command, tool: 'bash', eventType: 'tool_result', role: 'build',
     tsContext: { startDigest: computeTsInputDigest(cwd).digest }, exitCode: 0, ...overrides,
   });
+  for (const cmd of ['npm run typecheck --all', 'npm.cmd --all run typecheck']) {
+    assert.equal(check(cmd).facts.ts_typecheck_verified, true, cmd);
+  }
+  assert.notEqual(check('npm.cmd run typecheck -- --all').facts.ts_typecheck_verified, true);
+  writeFileSync(join(cwd, 'packages/other/src/other.ts'), 'export const changed = 1;');
   const command = 'tsc -p packages/other';
   assert.equal(check(command).facts.ts_typecheck_verified, true);
   assert.equal(check(`timeout 60 ${command} 2>&1`).facts.ts_typecheck_verified, true);

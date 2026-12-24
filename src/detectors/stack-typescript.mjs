@@ -5,7 +5,7 @@
 import { posix, win32 } from 'node:path';
 import {
   EDIT_TOOLS,
-  RE_NON_CHECK_TS_CMD,
+  isNonCheckTsCommand,
   RE_TS_COMPILER_CMD,
   SHELL_TOOLS,
   TS_INPUT_GLOBS,
@@ -38,7 +38,7 @@ function compilerEvidence(facts, command, digest, current, accepted) {
   if (facts.ts_typecheck_verified === false || facts.ts_typecheck_covers_changed_projects === false) {
     return detectorResult(false);
   }
-  if (typeof command === 'string' && RE_NON_CHECK_TS_CMD.test(command)) return detectorResult(false);
+  if (typeof command === 'string' && isNonCheckTsCommand(command)) return detectorResult(false);
   if (accepted != null) {
     if (!Array.isArray(accepted)) return unknownResult();
     if (typeof command !== 'string') return unknownResult();
@@ -54,7 +54,7 @@ function compilerEvidence(facts, command, digest, current, accepted) {
 }
 
 function compilerCheckKey(run, accepted) {
-  if (RE_NON_CHECK_TS_CMD.test(run.command)) return null;
+  if (isNonCheckTsCommand(run.command)) return null;
   const target = run.target?.trim();
   if (target && RE_COMPILER_TARGET.test(target)) return target;
   const command = normalizeToolNames(run.command);

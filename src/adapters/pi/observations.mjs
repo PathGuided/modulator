@@ -15,7 +15,7 @@ import {
   mixCheckCommand,
   RE_ELIXIR_NON_CHECK_CMD,
   RE_MIX_NO_RESULT,
-  RE_NON_CHECK_TS_CMD,
+  isNonCheckTsCommand,
   RE_TS_BUILD_FLAG,
   RE_TS_NON_CHECK_FLAG,
   RE_TS_VALUE_FLAG,
@@ -1392,7 +1392,7 @@ function classifyDirectCommandTokens(tokens, segCwd, repoRoot, rawText, depth = 
     if (hooks && (!repoRoot || !effectiveSegCwd)) timing.exempt = true;
     const cleanExtra = headBase === 'npm' ? npmScriptArgs(extraArgs) : extraArgs.filter(a => a !== '--');
 
-    if (cleanExtra === null && extraArgs.some(arg => /^-[^=]+=/.test(arg))) {
+    if (cleanExtra === null) {
       if (timing) timing.exempt = true;
       return { kind: 'other', raw: rawText };
     }
@@ -1436,7 +1436,7 @@ function classifyDirectCommandTokens(tokens, segCwd, repoRoot, rawText, depth = 
         const summaryIsFinal = !pkg.parsed.scripts[`post${scriptName}`] &&
           (subAnalysis ? subAnalysis.endsWithSummary : isWrappedTestRunner(fallbackSegments));
         const firstTc = subAnalysis?.tsTypecheckSegments[0];
-        if (firstTc && cleanExtra !== null && !subAnalysis.escapedCheckout) {
+        if (firstTc && !subAnalysis.escapedCheckout) {
           return {
             kind: 'ts_typecheck',
             segCwd: firstTc.segCwd ?? pkgDir,
@@ -2599,7 +2599,7 @@ export function captureStackObservations({
         // non-check command (e.g. `npm run typecheck && tsx smoke.ts`), use the clean
         // typecheck subcommand for the compiler check command while keeping full command
         // when the chain itself has no non-check tokens.
-        const cleanTypecheckCmd = RE_NON_CHECK_TS_CMD.test(runCommandForObs)
+        const cleanTypecheckCmd = isNonCheckTsCommand(runCommandForObs)
           ? cmdAnalysis.tsTypecheckSegments[0].raw
           : runCommandForObs;
 
@@ -2612,7 +2612,7 @@ export function captureStackObservations({
             coverage.covers &&
             startDigest &&
             startDigest === endDigest &&
-            !RE_NON_CHECK_TS_CMD.test(cleanTypecheckCmd),
+            !isNonCheckTsCommand(cleanTypecheckCmd),
         );
 
         facts.ts_typecheck_verified = verified;

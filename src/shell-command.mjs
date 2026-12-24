@@ -339,7 +339,7 @@ export function npmOptionWidth(option, next) {
     if (next === 'false') return 0;
     return next === 'true' ? 2 : 1;
   }
-  if (/^--(?:cache|userconfig|globalconfig|registry|loglevel|logs-dir|script-shell|shell)$/.test(option)) return 2;
+  if (/^--(?:cache|userconfig|globalconfig|registry|loglevel|logs-dir|script-shell|shell|include|omit)$/.test(option)) return 2;
   // npm consumes an explicit boolean. npx stops at the first positional
   // argument, so its caller deliberately supplies only the option.
   const key = NPM_SWITCH_ALIASES.get(option) ?? option.replace(/^--(?:no-)?/, '');
