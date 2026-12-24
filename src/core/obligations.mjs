@@ -218,6 +218,27 @@ export function evaluateObligationsForEvent({
     : [];
   const hasMissingObs = missingObs.length > 0;
 
+  // A background job can bring inputs back under the limit after the last
+  // tool result. Recheck only the triggers that could not inspect that result.
+  const isObserver = obligationsMap === session.observerObligations;
+  const deferred = isObserver ? session.deferredObserverTriggers : session.deferredTriggers;
+  if (event.type === 'finish' && event.finish_status === 'attempt' && !(mode === 'replay' && event.incomplete_reason)) {
+    for (const resolvedRule of deferred) {
+      const { when } = resolvedRule.rule;
+      const trigger = registry.getDetector(when.detector);
+      const state = createDetectorStateView(session, event, { obligationsMap });
+      const result = parseDetectorOutcome(trigger.run(event, state, when.params));
+      if (result.unknown) continue;
+      deferred.delete(resolvedRule);
+      if (result.matched) {
+        // Preserve the unknown result of any previous check.
+        armOrResetObligation({
+          session, obligationsMap, supersededRevisionsMap, resolvedRule, event, recordStore, saveRecord, isObserver,
+        });
+      }
+    }
+  }
+
   for (const obl of obligationsMap.values()) {
     if (obl.cleared) continue;
     if (event.seq <= obl.origin.seq) continue;

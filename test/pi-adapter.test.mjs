@@ -2678,6 +2678,27 @@ for (const [stack, ruleId, path, source, check, powerShellCheck] of [
     return { cwd, controller, rt, bash, triggers };
   }
 
+  // node --test --test-name-pattern='recovers at finish' test/pi-adapter.test.mjs
+  test(`Pi ${stack} recovers at finish when a background generator removes an oversized file`, async t => {
+    const { cwd, controller, bash, triggers } = await startSession(t);
+    await bash('edit', () => {
+      writeFileSync(join(cwd, path), source);
+      return { text: '', exitCode: 0 };
+    });
+    const generated = join(cwd, path.replace('app.', 'generated.'));
+    await bash('./generate', () => {
+      writeFileSync(generated, '');
+      truncateSync(generated, 17 * 1024 * 1024);
+      return { text: '', exitCode: 0 };
+    });
+    assert.equal(triggers()[0].response.status, 'unknown');
+    rmSync(generated);
+    assert.deepEqual((await controller.onFinishAttempt()).ruleIds, [ruleId]);
+    await bash(check, () => ({ text: '', exitCode: 0 }));
+    assert.equal((await controller.onFinishAttempt()).accepted, true);
+    assert.equal(triggers()[0].response.status, 'unknown');
+  });
+
   test(`Pi bash gate for ${stack} requires a passing check on the changed inputs`, async (t) => {
     const { controller, rt, bash, triggers } = await startSession(t);
     await bash('cat README.md && echo note > notes.txt && mkdir -p _build && touch _build/generated.ex');
