@@ -40,7 +40,7 @@ export const RE_TS_COMPILER_CMD =
   /(?:^|[;&|]\s*)(?:npx\s+|pnpm\s+(?:exec\s+)?|yarn\s+|bunx\s+|(?:\S*\/)?)?(?:tsc|vue-tsc)\b/;
 
 export const RE_ELIXIR_NON_CHECK_CMD =
-  /(?:^|\s)(?:--help|-h|--version|-v)(?:\s|$)|\bmix\s+help\b/;
+  /(?:^|\s)(?:--help|-h|--version|-v|--list|--no-compile|--return-errors|--dry-run|--profile-require)(?=[=\s]|$)|(?:^|\s)--exit-status(?:=|\s+)0+(?:\s|$)|\bmix\s+help\b/;
 
 // Accept only a single simple Mix invocation. The shell parser removes wrappers
 // that preserve its exit status and normalizes the executable, leaving arguments intact.

@@ -13,6 +13,7 @@ import {
   ELIXIR_INPUT_GLOBS,
   matchesAnyGlob,
   mixCheckCommand,
+  RE_ELIXIR_NON_CHECK_CMD,
   RE_NON_CHECK_TS_CMD,
   RE_TS_BUILD_FLAG,
   RE_TS_NON_CHECK_FLAG,
@@ -1044,12 +1045,11 @@ function skipsTypecheck(args, build = false) {
     (buildMode && /^--?d$/i.test(arg)));
 }
 
-function parseTscInvocation(args, segCwd, rawText) {
-  if (skipsTypecheck(args)) {
+function parseTscInvocation(args, segCwd, rawText, buildMode = false) {
+  if (skipsTypecheck(args, buildMode)) {
     return { kind: 'non_check_ts', raw: rawText };
   }
   const projectArgs = [];
-  let buildMode = false;
   const explicitFiles = [];
   for (let i = 0; i < args.length; i += 1) {
     const tok = args[i];
@@ -1063,14 +1063,15 @@ function parseTscInvocation(args, segCwd, rawText) {
     }
     if (RE_TS_BUILD_FLAG.test(tok)) {
       buildMode = true;
-      while (i + 1 < args.length && !args[i + 1].startsWith('-')) {
-        projectArgs.push(args[++i]);
-      }
       continue;
     }
-    if (!tok.startsWith('-') && RE_TS_SOURCE_FILE.test(tok)) {
-      explicitFiles.push(tok);
+    // Build targets can follow options, including arguments forwarded by a package script.
+    if (tok.startsWith('-')) {
+      if (buildMode && /^(?:true|false)$/.test(args[i + 1])) i += 1;
+      continue;
     }
+    if (buildMode) projectArgs.push(tok);
+    else if (RE_TS_SOURCE_FILE.test(tok)) explicitFiles.push(tok);
   }
   return {
     kind: 'ts_typecheck',
@@ -1095,11 +1096,11 @@ function isWindowsShell(words, index) {
 }
 
 function classifyDirectCommandTokens(tokens, segCwd, repoRoot, rawText, depth = 0, timing) {
-  if (timing && tokens.some(token => /^npm_config_workspaces?=./i.test(token))) {
-    timing.workspaceSelected = true;
-  }
   let idx = 0;
   while (idx < tokens.length && RE_ENV_ASSIGN.test(tokens[idx])) idx += 1;
+  const workspaceIndex = tokens.findIndex(token => /^npm_config_workspaces?=./i.test(token));
+  const workspaceSelected = workspaceIndex >= 0 && workspaceIndex < idx;
+  if (timing && workspaceIndex >= 0) timing.workspaceSelected = true;
   // Inspect commands inside shell guards without using the guard's exit
   // status as proof that the command ran.
   if (timing && SHELL_PREFIXES.has(tokens[idx])) {
@@ -1205,12 +1206,15 @@ function classifyDirectCommandTokens(tokens, segCwd, repoRoot, rawText, depth = 
         timing.exempt = true;
       }
     }
-    if (rest.some(arg => /^(?:--if-present|--dry-run|--help|-h|--version)(?:=|$)/.test(arg))) {
+    const separator = rest.indexOf('--');
+    const npmInfo = headBase === 'npm' && rest.some((arg, index) =>
+      (separator < 0 || index < separator) && /^(?:--usage|--versions|-v)(?:=|$)/.test(arg));
+    if (npmInfo || rest.some(arg => /^(?:--if-present|--dry-run|--help|-h|--version)(?:=|$)/.test(arg))) {
       if (timing) timing.exempt = true;
       return { kind: 'other', raw: rawText };
     }
     // Another package's script cannot be inspected here, so it proves only its exit code.
-    if (rest.some(arg => /^(?:--workspaces?|-ws?|--filter)(?:=|$)/.test(arg))) {
+    if (workspaceSelected || rest.some(arg => /^(?:--workspaces?|-ws?|--filter)(?:=|$)/.test(arg))) {
       if (timing) timing.exempt = true;
       const scriptName = rest[1] === 'run' ? rest[2] : rest[1];
       return KNOWN_VERIFY_SCRIPTS.has(scriptName)
@@ -1390,17 +1394,16 @@ function classifyDirectCommandTokens(tokens, segCwd, repoRoot, rawText, depth = 
         const scriptMasked = subAnalysis?.checksMasked ?? fallbackSegments?.some(seg => seg.masked);
         const summaryIsFinal = !pkg.parsed.scripts[`post${scriptName}`] &&
           (subAnalysis ? subAnalysis.endsWithSummary : isWrappedTestRunner(fallbackSegments));
-        if (!skipsTypecheck(cleanExtra, subAnalysis?.tsTypecheckSegments[0]?.buildMode)) {
-          if (subAnalysis && subAnalysis.tsTypecheckSegments.length > 0 && !subAnalysis.escapedCheckout) {
-            const firstTc = subAnalysis.tsTypecheckSegments[0];
-            // Merge any `-p`/`--project`/`-b` args forwarded via `-- -p ...`
-            const extraParsed = parseTscInvocation(cleanExtra, firstTc.segCwd ?? pkgDir, rawText);
+        const firstTc = subAnalysis?.tsTypecheckSegments[0];
+        if (firstTc && !subAnalysis.escapedCheckout) {
+          const extraParsed = parseTscInvocation(cleanExtra, firstTc.segCwd ?? pkgDir, rawText, firstTc.buildMode);
+          if (extraParsed.kind === 'ts_typecheck') {
             return {
               kind: 'ts_typecheck',
               segCwd: firstTc.segCwd ?? pkgDir,
-              projectArgs: [...firstTc.projectArgs, ...(extraParsed.projectArgs ?? [])],
-              buildMode: Boolean(firstTc.buildMode || extraParsed.buildMode),
-              explicitFiles: [...firstTc.explicitFiles, ...(extraParsed.explicitFiles ?? [])],
+              projectArgs: [...firstTc.projectArgs, ...extraParsed.projectArgs],
+              buildMode: extraParsed.buildMode,
+              explicitFiles: [...firstTc.explicitFiles, ...extraParsed.explicitFiles],
               raw: rawText,
               scriptName,
               summaryIsFinal,
@@ -1437,6 +1440,7 @@ function classifyDirectCommandTokens(tokens, segCwd, repoRoot, rawText, depth = 
   if (headBase === 'go' && rest[1] === 'test') return { kind: 'test_run', raw: rawText };
   if (headBase === 'cargo' && rest[1] === 'test') return { kind: 'test_run', raw: rawText };
   if (headBase === 'mix' && (rest[1] === 'compile' || rest[1] === 'test')) {
+    if (RE_ELIXIR_NON_CHECK_CMD.test(rest.join(' '))) return { kind: 'other', raw: rawText };
     // An umbrella project keeps testing after one app fails, and each app prints its own totals.
     const umbrella = Boolean(segCwd && existsSync(join(segCwd, 'apps')));
     return { kind: 'test_run', raw: rawText, summaryIsFinal: !umbrella };

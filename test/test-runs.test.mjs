@@ -674,6 +674,13 @@ test('a wrapped Mix launcher needs an unmasked exit status', () => {
   assert.equal(pi.isMixCheck('./env mix.bat test'), false);
   assert.equal(pi.isMixCheck('./src/../timeout 60 mix test'), false);
   assert.equal(pi.isMixCheck('env MIX_ENV=test ./src/../mix.bat test'), false);
+  for (const command of [
+    'mix.bat compile --list', 'timeout 60 mix.bat compile --no-compile', 'mix.bat compile --return-errors',
+    'mix.bat test --dry-run --no-compile', 'mix.bat test --profile-require time', 'mix.bat test --exit-status 0',
+  ]) {
+    assert.equal(pi.isMixCheck(command), false, command);
+    assert.equal(extractTestRunObservation({ command, exitCode: 0 }), null, command);
+  }
 });
 
 // node --test --test-name-pattern='compiler help' test/test-runs.test.mjs
@@ -684,6 +691,18 @@ test('Windows compiler help, dry runs and unread response files cannot verify a 
     'tsc.cmd -b -d', 'npm.cmd run typecheck -- -d',
   ]) assert.notEqual(analyzeVerificationCommand(command, { cwd })?.isTypecheck, true, command);
   assert.equal(analyzeVerificationCommand('tsc.cmd -d', { cwd })?.isTypecheck, true);
+});
+
+// node --test --test-name-pattern='Windows package options' test/test-runs.test.mjs
+test('Windows package options cannot give compiler credit for an unexecuted root script', t => {
+  const cwd = repo(t, { typecheck: 'tsc -b' });
+  for (const command of ['npm.cmd --usage run typecheck', 'npm.cmd --versions run typecheck']) {
+    assert.equal(extractTestRunObservation({ command, cwd, exitCode: 0 }), null, command);
+  }
+  const selected = powerShellToPosix('env.exe NPM_CONFIG_WORKSPACE=app npm.cmd run typecheck');
+  assert.equal(analyzeVerificationCommand(selected, { cwd })?.isTypecheck, false);
+  const forwarded = analyzeVerificationCommand('npm.cmd run typecheck -- packages/other', { cwd });
+  assert.deepEqual(forwarded.tsTypecheckSegments[0].projectArgs, ['packages/other']);
 });
 
 // node --test --test-name-pattern='Windows file names' test/test-runs.test.mjs
