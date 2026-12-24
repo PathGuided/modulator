@@ -1081,7 +1081,10 @@ export function createPiHookController({
       elapsedMs: elapsedMs(),
       maxElapsedMs,
       diffReads,
-      extraFacts: event.review_brief ? { review_brief: event.review_brief } : null,
+      extraFacts: {
+        ...(event.review_brief ? { review_brief: event.review_brief } : {}),
+        ...(adapter.getAllowReviewCalls() ? {} : { reviews_disabled: true }),
+      },
       ...stackSession.contexts(),
     });
 

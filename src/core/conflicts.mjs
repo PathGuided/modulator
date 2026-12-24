@@ -496,6 +496,12 @@ export function resolveFinishCandidates({
       continue;
     }
 
+    // The user turned reviews off, so none will run. Do not count one against the limits or the cost.
+    if (event.observations?.facts?.reviews_disabled === true) {
+      results.push({ candidate: cand, status: 'suppressed', suppression_reason: 'rule_disabled' });
+      continue;
+    }
+
     if (session.retryCounts.reviewPasses >= budgets.retries.max_review_passes_per_session) {
       results.push({
         candidate: cand,
