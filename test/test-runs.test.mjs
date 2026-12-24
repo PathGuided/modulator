@@ -712,8 +712,11 @@ test('empty compiler lists preserve later flags and only the last project option
 
 // node --test --test-name-pattern='Windows package options' test/test-runs.test.mjs
 test('Windows package options cannot give compiler credit for an unexecuted root script', t => {
-  const cwd = repo(t, { typecheck: 'tsc -b' });
+  const cwd = repo(t, { typecheck: 'tsc -b', test: 'tsc --noEmit', deploy: 'echo skipped' });
   for (const command of [
+    'npm.cmd --cache test run deploy', 'npm.cmd --unknown test run deploy',
+    'npx.cmd --logs-dir logs/tsc.cmd node -e "process.exit(0)"', 'npx.cmd --unknown tsc eslint .',
+    'npx.cmd -H tsc', 'npx.cmd -? tsc', 'npm.cmd test -H',
     'npm.cmd --usage run typecheck', 'npm.cmd --versions run typecheck',
     'npx.cmd --usage tsc', 'npx.cmd --versions tsc',
     'env.exe NPM_CONFIG_USAGE=true npm.cmd run typecheck', 'env.exe NPM_CONFIG_USAGE=true npx.cmd tsc',
@@ -722,8 +725,10 @@ test('Windows package options cannot give compiler credit for an unexecuted root
     assert.equal(extractTestRunObservation({ command, cwd, exitCode: 0 }), null, command);
   }
   assert.equal(analyzeVerificationCommand('npx.cmd jest -t --usage', { cwd })?.isTestRun, true);
-  const compiler = 'env.exe npm_config_usage=false npx.cmd --cache .cache --userconfig .npmrc tsc.cmd --noEmit';
-  assert.equal(analyzeVerificationCommand(compiler, { cwd })?.isTypecheck, true);
+  for (const command of [
+    'env.exe npm_config_usage=false npx.cmd --cache .cache --userconfig .npmrc tsc.cmd --noEmit',
+    'npx.cmd -y --logs-dir logs tsc --noEmit', 'npm.cmd --cache test run typecheck',
+  ]) assert.equal(analyzeVerificationCommand(command, { cwd })?.isTypecheck, true, command);
   const selected = powerShellToPosix('env.exe NPM_CONFIG_WORKSPACE=app npm.cmd run typecheck');
   assert.equal(analyzeVerificationCommand(selected, { cwd })?.isTypecheck, false);
   const forwarded = analyzeVerificationCommand('npm.cmd run typecheck -- --locale en packages/other --generateTrace .', { cwd });

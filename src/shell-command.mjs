@@ -305,6 +305,14 @@ export function powerShellToPosix(command) {
     filters.every(words => supported(words?.[0]))) ? posix : null;
 }
 
+// A zero width means the option could consume a command or project name.
+// In that case there is no reliable evidence about what npm actually ran.
+export function npmOptionWidth(option) {
+  if (/^--(?:cache|userconfig|globalconfig|registry|loglevel|logs-dir|script-shell|shell)$/.test(option)) return 2;
+  if (/^(?:--silent|-s|--verbose|--offline|--prefer-offline|--prefer-online|--ignore-scripts|--yes|-y|--no-install|--quiet|-q)$/.test(option)) return 1;
+  return option.includes('=') ? 1 : 0;
+}
+
 // Only the executable after a launcher is another tool. Keep package script names,
 // project paths and test selectors verbatim when comparing reruns.
 export function npxCommandIndex(words) {
@@ -320,7 +328,9 @@ export function npxCommandIndex(words) {
     if (!npx) continue;
     // A shell body or a different package directory needs separate analysis.
     if (/^(?:-c|--call|--prefix|-C)(?:=|$)/.test(option)) return words.length;
-    if (/^--(?:cache|userconfig|registry|loglevel|script-shell|shell)$/.test(option)) index += 1;
+    const width = npmOptionWidth(option);
+    if (!width) return words.length;
+    index += width - 1;
   }
   return index;
 }

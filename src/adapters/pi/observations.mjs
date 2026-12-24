@@ -22,7 +22,7 @@ import {
 } from '../../detectors/helpers.mjs';
 import { commandAndArgs, splitCommands, tokenizeShell } from '../../habit-guards.mjs';
 import {
-  filtersKeepEnd, normalizeToolNames, npxCommandIndex, parseShellCommand, readTestSummary,
+  filtersKeepEnd, normalizeToolNames, npmOptionWidth, npxCommandIndex, parseShellCommand, readTestSummary,
   testCaseName, unwrapCommand, withoutToolExtension,
 } from '../../shell-command.mjs';
 
@@ -1106,9 +1106,13 @@ function npmScriptArgs(args) {
   for (let i = 0; i < args.length; i++) {
     const arg = args[i];
     if (arg === '--') return forwarded.concat(args.slice(i + 1));
-    if (!arg.startsWith('-')) forwarded.push(arg);
-    else if (/^--(?:cache|registry|loglevel|userconfig)$/.test(arg)) i += 1;
-    else if (!/^(?:--silent|-s|--verbose|--offline|--ignore-scripts|--[\w-]+=.*)$/.test(arg)) return null;
+    if (!arg.startsWith('-')) {
+      forwarded.push(arg);
+      continue;
+    }
+    const width = npmOptionWidth(arg);
+    if (!width) return null;
+    i += width - 1;
   }
   return forwarded;
 }
@@ -1230,7 +1234,7 @@ function classifyDirectCommandTokens(tokens, segCwd, repoRoot, rawText, depth = 
     const npmArgs = headBase === 'npx' ? Math.min(optionEnd, npxCommandIndex(rest)) : optionEnd;
     const npmInfo = (headBase === 'npm' || headBase === 'npx') && (
       tokens.slice(0, idx).some(arg => /^npm_config_usage=(?!false$).+/i.test(arg)) ||
-      rest.slice(1, npmArgs).some(arg => /^(?:--usage|--versions|-v)(?:=|$)/.test(arg))
+      rest.slice(1, npmArgs).some(arg => /^(?:--usage|--versions|-[vH?])(?:=|$)/.test(arg))
     );
     if (npmInfo || rest.some(arg => /^(?:--if-present|--dry-run|--help|-h|--version)(?:=|$)/.test(arg))) {
       if (timing) timing.exempt = true;
@@ -1298,14 +1302,21 @@ function classifyDirectCommandTokens(tokens, segCwd, repoRoot, rawText, depth = 
       if (flag === '--prefix' || flag === '-C' || flag === '--cwd') {
         dirArg = rest[subIdx + 1] ?? null;
         subIdx += 2;
-      } else if (timing && ['--loglevel', '--userconfig', '--registry', '--cache', '--config', '--store-dir'].includes(flag)) {
-        subIdx += 2;
       } else if (flag.startsWith('--prefix=')) {
         dirArg = flag.slice('--prefix='.length);
         subIdx += 1;
       } else if (flag.startsWith('--cwd=')) {
         dirArg = flag.slice('--cwd='.length);
         subIdx += 1;
+      } else if (headBase === 'npm' && flag !== '--') {
+        const width = npmOptionWidth(flag);
+        if (!width) {
+          if (timing) timing.exempt = true;
+          return { kind: 'other', raw: rawText };
+        }
+        subIdx += width;
+      } else if (timing && ['--loglevel', '--userconfig', '--registry', '--cache', '--config', '--store-dir'].includes(flag)) {
+        subIdx += 2;
       } else {
         // Unknown options can consume the next word. Do not guess which
         // package script runs if that would look like a subcommand.
