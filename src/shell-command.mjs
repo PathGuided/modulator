@@ -460,7 +460,7 @@ export function npmPrefixOption(flag, next) {
   const separate = flag === '--prefix' || flag === '-C';
   if (!separate && !flag.startsWith('--prefix=')) return null;
   const path = separate ? next : flag.slice('--prefix='.length);
-  const valid = path && path === path.trim() && !path.startsWith('-') && !/[$~]/.test(path);
+  const valid = path && path === path.trim() && !path.startsWith('-');
   return { width: separate ? 2 : 1, directory: valid ? path : null };
 }
 

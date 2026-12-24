@@ -723,6 +723,18 @@ test('Yarn and pnpm compiler shortcuts inspect a shadowing script before grantin
   assert.equal(checks('npm --prefix [app] run typecheck'), false);
   assert.equal(checks('pnpm -C [app] exec tsc --noEmit'), false);
   assert.equal(checks('pnpm -C [app] exec tsc --noEmit src/*.ts'), false);
+  for (const dir of ['$app', '~shared', '${app}']) {
+    mkdirSync(join(cwd, dir));
+    writeFileSync(join(cwd, dir, 'package.json'), JSON.stringify({ scripts: { typecheck: 'tsc --noEmit' } }));
+  }
+  assert.equal(checks("npm --prefix '$app' run typecheck"), true);
+  assert.equal(checks("pnpm -C '$app' exec tsc --noEmit"), true);
+  assert.equal(checks("npm --prefix '~shared' run typecheck"), true);
+  assert.equal(checks('npm --prefix "$app" run typecheck'), false);
+  assert.equal(checks("npm --prefix '${app}' run typecheck"), false);
+  assert.equal(pi.captureObservationsForEvent({
+    cwd, command: "cd '$app' && npm exec -- tsc --noEmit", tool: 'bash', eventType: 'tool_call',
+  }).facts.unlimited_test_run, true);
   assert.equal(checks('DIR=app && cd ./$DIR && pnpm vue-tsc'), false);
   assert.equal(checks('cd app* && pnpm vue-tsc'), false);
   assert.equal(checks('pushd app && pnpm vue-tsc'), false);

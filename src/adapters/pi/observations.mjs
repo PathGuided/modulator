@@ -1290,7 +1290,7 @@ function classifyDirectCommandTokens(tokens, segCwd, repoRoot, rawText, depth = 
   if (headBase === 'pushd' || headBase === 'popd') return { kind: 'escaped', raw: rawText };
   if (head === 'cd') {
     if (rest.length !== 2 || rest[1].startsWith('-') ||
-        (timing && RE_DYNAMIC_TARGET.test(rest[1]))) {
+        (timing && !syntax && RE_DYNAMIC_TARGET.test(rest[1]))) {
       return { kind: 'escaped', raw: rawText };
     }
     return { kind: 'cd', targetDir: rest[1] ?? null, raw: rawText };
@@ -1383,8 +1383,9 @@ function classifyDirectCommandTokens(tokens, segCwd, repoRoot, rawText, depth = 
             !(headBase === 'bun' && /^(?:-e|--eval|-p|--print|-)$/.test(flag))) timing.exempt = true;
         subIdx += 1;
       }
-      // Quoted glob characters can name a literal directory.
-      if (dirArg !== null && (!dirArg || /[$~]/.test(dirArg) ||
+      // npm can interpolate ${VAR} and expand ~/ even after shell quoting.
+      // Other special characters can name a literal directory.
+      if (dirArg !== null && (!dirArg || /\$\{|^~(?:[\\/]|$)/.test(dirArg) ||
           (RE_DYNAMIC_TARGET.test(dirArg) && (!syntax || firstExpansion < subIdx)))) {
         if (timing) timing.exempt = true;
         return { kind: 'escaped', raw: rawText };
