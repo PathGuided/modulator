@@ -94,6 +94,8 @@ async function runV2PiSession({
   workspace,
   provider = 'openrouter',
   modelId = 'deepseek/deepseek-v3.2',
+  otherModelIds = [],
+  model: selectedModel,
   prompts = [],
   responses = [],
   env = {},
@@ -133,7 +135,7 @@ async function runV2PiSession({
   try {
     const faux = piAi.fauxProvider({
       provider,
-      models: [{ id: modelId, reasoning: true }],
+      models: [modelId, ...otherModelIds].map((id) => ({ id, reasoning: true })),
     });
     const contexts = [];
     faux.setResponses(
@@ -149,7 +151,7 @@ async function runV2PiSession({
       allowModelNetwork: false,
     });
     modelRuntime.registerNativeProvider(faux.provider);
-    const model = modelRuntime.getModel(provider, modelId);
+    const model = selectedModel ?? modelRuntime.getModel(provider, modelId);
 
     const resourceLoader = new piAgent.DefaultResourceLoader({
       cwd: dir,
@@ -229,6 +231,7 @@ async function runV2PiSession({
 
     return {
       session,
+      modelRuntime,
       contexts,
       events,
       toolResults,
@@ -1107,6 +1110,54 @@ test('v2 activation errors disable completion and failed profile loads keep acti
     workspace: ws, env: { PI_MODULATOR_PROFILE: 'deepseek-official-v2', PI_MODULATOR_ROLE: 'build', PI_MODULATOR_MODE: 'off' },
   });
   assert.ok(!off.activeTools.includes('modulator_complete_build'));
+});
+
+// node --test --test-name-pattern='v1 profile mismatch' test/v2-e2e.test.mjs
+test('v1 profile mismatch warns once per model change and never for a match, an unset model, off or v2', async t => {
+  const ws = makeTempGitRepo();
+  t.after(ws.cleanup);
+  const profile = JSON.parse(readFileSync(new URL('../profiles/deepseek-official-v2.profile.json', import.meta.url), 'utf8'));
+  profile.match.aliases = ['openrouter/deepseek/deepseek-flash:high'];
+  const profilePath = join(ws.stateDir, 'aliased.profile.json');
+  writeFileSync(profilePath, JSON.stringify(profile));
+  const start = (options = {}) => runV2PiSession({
+    workspace: ws,
+    provider: 'deepseek',
+    modelId: 'deepseek-chat',
+    otherModelIds: ['deepseek-flash', 'deepseek-coder'],
+    ...options,
+    env: { PI_MODULATOR_PROFILE: profilePath, ...options.env },
+  });
+  const mismatches = run => run.uiNotices.filter(n => /does not match/.test(n.message));
+
+  const run = await start();
+  const select = id => run.session.setModel(run.modelRuntime.getModel('deepseek', id));
+  const warned = () => mismatches(run).map(n => /current model ([^,\s]+)/.exec(n.message)[1]);
+  assert.deepEqual(warned(), ['deepseek/deepseek-chat']);
+  const [{ message, type }] = mismatches(run);
+  assert.equal(type, 'warning');
+  for (const expected of ['deepseek/deepseek-flash', 'openrouter/deepseek/deepseek-flash']) {
+    assert.ok(message.split(/[\s,]+/).some(word => word.replace(/\.$/, '') === expected), message);
+  }
+
+  // Role and mode changes rebuild the session for the same model.
+  for (const command of ['build', 'off', 'active', 'silent']) await run.session.prompt(`/modulator ${command}`);
+  assert.deepEqual(warned(), ['deepseek/deepseek-chat']);
+  await select('deepseek-coder');
+  assert.deepEqual(warned(), ['deepseek/deepseek-chat', 'deepseek/deepseek-coder']);
+  await select('deepseek-flash');
+  assert.equal(warned().length, 2);
+  await select('deepseek-coder');
+  assert.deepEqual(warned().slice(2), ['deepseek/deepseek-coder']);
+
+  // Pi's stand-in before any model is configured.
+  const unset = { ...run.modelRuntime.getModel('deepseek', 'deepseek-chat'), provider: 'unknown', id: 'unknown', api: 'unknown' };
+  for (const quiet of [
+    { modelId: 'deepseek-flash' },
+    { model: unset },
+    { env: { PI_MODULATOR_MODE: 'off' } },
+    { env: { PI_MODULATOR_ENGINE: 'v2' } },
+  ]) assert.deepEqual(mismatches(await start(quiet)), []);
 });
 
 // node --test --test-name-pattern='v2 audit' test/v2-e2e.test.mjs
