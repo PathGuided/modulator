@@ -1607,6 +1607,37 @@ const addRoute = () => piAi.fauxAssistantMessage([piAi.fauxToolCall('edit', {
   path: 'src/routes.mjs', edits: [{ oldText: "'/health',", newText: "'/health',\n  '/metrics'," }],
 })], { stopReason: 'toolUse' });
 
+// node --test --test-name-pattern='v2 build can read' test/v2-e2e.test.mjs
+test('v2 build can read the whole spec that is attached now, and no longer once it is replaced or cleared', async t => {
+  const ws = makeTempGitRepo();
+  t.after(ws.cleanup);
+  // Long enough that the same output from another file is stored and replaced by an extract.
+  const write = (name, last) => {
+    const path = join(ws.outer, name);
+    const text = `# ${name}\n\n## REQ-1\n\n${'Specified detail.\n'.repeat(400)}${last}`;
+    writeFileSync(path, text);
+    return { path, text };
+  };
+  const first = write('first.md', 'FIRST-LAST-LINE');
+  const second = write('second.md', 'SECOND-LAST-LINE');
+  const readBoth = () => piAi.fauxAssistantMessage(
+    [first, second].map(({ path }) => piAi.fauxToolCall('read', { path })), { stopReason: 'toolUse' });
+  const done = () => piAi.fauxAssistantMessage('Paused.');
+  const run = await runV2PiSession({
+    workspace: ws,
+    env: { PI_MODULATOR_ROLE: 'build', PI_MODULATOR_NO_REVIEW: '1', PI_MODULATOR_SPEC: first.path },
+    prompts: ['Read it', `/modulator spec ${second.path}`, 'Read it', '/modulator stack none', 'Read it', '/modulator spec', 'Read it'],
+    responses: [readBoth, done, readBoth, done, readBoth, done, readBoth, done],
+  });
+  const seen = run.toolResults.map(r => r.isError ? 'blocked' : r.firstText);
+  assert.deepEqual(seen, [
+    first.text, 'blocked',
+    'blocked', second.text,
+    'blocked', second.text,
+    'blocked', 'blocked',
+  ]);
+});
+
 // node --test --test-name-pattern='review receives' test/v2-e2e.test.mjs
 test('v2 review receives a whole spec larger than one argument without storing it in events or records', async t => {
   const ws = makeTempGitRepo();
