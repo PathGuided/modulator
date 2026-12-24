@@ -334,6 +334,30 @@ test('green-checkpoint refuses to finish until a regressed test passes', async (
   assert.equal((await refusedBy()).includes('green-checkpoint'), false);
 });
 
+// node --test --test-name-pattern='green-checkpoint ignores' test/test-runs.test.mjs
+test('green-checkpoint ignores a late Mix result spanning an edit during npm recovery', async t => {
+  const cwd = repo(t, { test: 'node --test' });
+  writeFileSync(join(cwd, 'app.ex'), 'defmodule A do end');
+  const { engine, controller } = controllerFor(cwd, { stacks: ['elixir'], observeElixir: true });
+  await controller.onSessionStart({ role: 'build', mode: 'active' });
+  const old = { toolName: 'powershell', toolCallId: 'old', input: { command: 'mix.bat compile' } };
+  await controller.onToolCall(old);
+  writeFileSync(join(cwd, 'app.ex'), 'defmodule B do end');
+  const npm = exitCode => controller.onToolResult({
+    toolName: 'bash', input: { command: 'npm test' }, exitCode, isError: exitCode > 0, content: [],
+  });
+  const open = () => engine.getOpenObligations(controller.getEmittedEvents()[0].session_id)
+    .some(({ rule_id }) => rule_id === 'green-checkpoint');
+  await npm(0);
+  await npm(1);
+  await npm(1);
+  assert.equal(open(), true);
+  await controller.onToolResult({ ...old, exitCode: 0, isError: false, content: [] });
+  assert.equal(open(), true);
+  await npm(0);
+  assert.equal(open(), false);
+});
+
 // node --test --test-name-pattern='PowerShell Mix regression' test/test-runs.test.mjs
 for (const elixir of [true, false]) {
   test(`PowerShell Mix regression clears on a verified batch rerun (Elixir pack: ${elixir})`, async t => {

@@ -2814,6 +2814,11 @@ for (const [stack, ruleId, path, source, check, ...powerShellChecks] of [
     assert.equal(isOpen(), false);
     await fail(`cd src; ${join(cwd, 'src', 'mix.bat')} test`);
     assert.equal(isOpen(), false);
+    await fail('mix.bat compile; echo done');
+    assert.equal(isOpen(), false);
+    await fail('mix.bat compile && echo done');
+    assert.equal(isOpen(), true);
+    await run('mix.bat compile');
     await fail('echo start; mix.bat compile');
     assert.equal(isOpen(), true);
   });

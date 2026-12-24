@@ -2675,7 +2675,13 @@ export function captureStackObservations({
         }
         const stable = Boolean(elixirStartDigest && digest === elixirStartDigest);
         const passed = Boolean(stable && tr?.passed === true);
-        if (!stable && tr) tr.passed = false;
+        // A check spanning an edit says nothing about the resulting revision.
+        if (!stable && tr) {
+          tr.passed = null;
+          delete tr.revision_sha256;
+          delete tr.passed_cases;
+          delete tr.failed_cases;
+        }
         facts.elixir_check_verified = passed;
         if (passed) {
           facts.elixir_check_digest = digest;

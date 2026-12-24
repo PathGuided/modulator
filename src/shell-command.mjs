@@ -349,7 +349,9 @@ export function powerShellMixInfo(command, cwd) {
     const launcher = RE_MIX_LAUNCHER.exec(executable);
     const verifies = isMixTask(invocation, cwd);
     const masked = operator === '|' || index <= lastSeparator;
-    if (!masked) {
+    // A literal marker after && runs only on success. A marker after ;
+    // still masks the earlier status through lastSeparator above.
+    if (!masked && !isOutputMarker(words)) {
       if (verifies) statusChecks.push(invocation);
       else mixStatus = false;
     }
