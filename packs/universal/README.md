@@ -6,7 +6,7 @@ Default cross-language rule pack for Modulator ([`packs/universal/pack.json`](pa
 
 Each rule lists the roles it runs in. Sessions start in `chat`, so rules marked only `build` or `review` stay off until you [select that role](../../README.md#roles-and-model-billing).
 
-In Pi on Windows, rules treat the `powershell` tool as `bash`, so a team rule names only `bash` to match both. Command patterns match `/` and `\` as the same character. A check run through `powershell` counts as passed only when PowerShell and `bash` read the command the same way. Otherwise Modulator records no result and sets no time limit. This applies to commands with variables, script blocks, backticks, the call operator `&`, or cmdlets such as `Set-Location` and `Start-Process`. For example, run `npx tsc --noEmit` alone instead of `npx tsc --noEmit; exit $LASTEXITCODE`.
+In Pi on Windows, rules treat the `powershell` tool as `bash`, so a team rule names only `bash` to match both. Use `/` in command patterns for PowerShell paths. Pi records readable PowerShell commands with that separator. A check run through `powershell` counts as passed only when PowerShell and `bash` read the command the same way. Otherwise Modulator records no result and sets no time limit. This applies to commands with variables, script blocks, backticks, the call operator `&`, or cmdlets such as `Set-Location` and `Start-Process`. For example, run `npx tsc --noEmit` alone instead of `npx tsc --noEmit; exit $LASTEXITCODE`.
 
 ### Chat-Safe Ergonomics & Safety
 - `block-root-traversal` (`tool_call`, `chat`/`build`/`review`) — refuses broad `find`, `ls`, and `grep` lookups such as `/`, `~`, or `..`. The adapter enforces checkout boundaries independently.

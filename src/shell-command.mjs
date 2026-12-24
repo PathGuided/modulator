@@ -128,6 +128,7 @@ export function parseShellCommand(rawCommand) {
 // something else in PowerShell, or change the directory or start a program out of the parser's sight.
 const RE_POWERSHELL_ONLY = new RegExp(`^(?:["']|\\w+=|(?:${[
   '(?:set|push|pop|invoke|enter)-\\w+', 'start-(?!sleep\\b)\\w+', 'new-alias',
+  'exit', 'return', 'break', 'continue', 'throw',
   'set', 'sl', 'chdir', 'pushd', 'popd', 'start', 'saps', 'sajb', 'iex', 'icm', 'sal', 'nal',
   'env', 'time', 'g?timeout',
 ].join('|')})(?=\\s|$))`, 'i');
@@ -143,8 +144,10 @@ export function powerShellToPosix(command) {
   const posix = command.replace(/\\/g, '/').trim();
   const segments = parseShellCommand(posix)?.segments;
   // PowerShell ignores case and accepts `cd..`; only a plain `cd` is followed into its directory.
-  return segments?.every(({ raw }) =>
-    !RE_POWERSHELL_ONLY.test(raw) && (/^cd\s/.test(raw) || !/^cd(?=[\s./]|$)/i.test(raw))) ? posix : null;
+  const isCd = /^cd(?=[\s./]|$)/i;
+  return segments?.every(({ raw, filters }) =>
+    !RE_POWERSHELL_ONLY.test(raw) && (/^cd\s/.test(raw) || !isCd.test(raw)) &&
+    filters.every(words => words?.length && !RE_POWERSHELL_ONLY.test(words[0]) && !isCd.test(words[0]))) ? posix : null;
 }
 
 // Remove wrappers that keep the exit code of the command they run.
