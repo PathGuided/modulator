@@ -189,6 +189,8 @@ node scripts/screen-checkpoints.mjs \
 
 Live runs accept `--runner pi`, `--runner openai-compat`, `--runner-module`, or `--runner-cmd`, reserve spend before dispatch via `--max-spend-usd`, and can incur provider charges.
 
+Ctrl+C or `SIGTERM` cancels a `--runner pi` or `--runner-cmd` screening. The script stops the running requests, starts no more, writes the report with `execution.cancelled: true`, and exits with code 130. The spend of a stopped request is unknown, so the total is reported as `null`. Closing the terminal does the same if the script prints to it. With standard output and standard error both redirected, as with `nohup`, the script ignores the hangup and keeps its time limits.
+
 ### Paired and multi-arm task runs (`npm run ab`)
 
 Runs counterbalanced task comparisons against a `tasks.json` manifest in isolated `git archive HEAD` checkouts (stripping GitHub tokens and Modulator overrides, staging `task.spec` read-only outside the checkout, and recording a post-run transcript contamination audit):
@@ -210,7 +212,7 @@ npm run ab -- visualize ./modulator-ab
 npm run ab -- bundle ./modulator-ab --out ./modulator-ab/proof-bundle.zip
 ```
 
-Press Ctrl+C to stop a run, together with Pi and the commands it started. Closing the terminal does the same if the run prints to it. A run whose standard output and standard error both go somewhere else, as with `nohup npm run ab -- run ... &`, ignores the hangup and continues with the same time limit. Stop it with `SIGTERM`.
+Press Ctrl+C to stop a run, together with Pi, the commands it started, or the task's check. A check has two seconds to clean up before it is killed. The interrupted run gets no result. Closing the terminal does the same if the run prints to it. A run whose standard output and standard error both go somewhere else, as with `nohup npm run ab -- run ... &`, ignores the hangup and continues with the same time limit. Stop it with `SIGTERM`.
 
 `scripts/ab.mjs` supports product-vs-frontier (`p0-stock`..`p3-frontier`), guidance-timing (`t0-none`..`t4-yoked-reminder`), single-rule (`rule-enabled`, `rule-disabled`, `rule-silent` with `--candidate-pack` and `--candidate-digest`), and legacy `vanilla,profiled` arms, plus `blind-export`, `blind-import`, and `analyze`. Keep graders outside the target checkout via `$AB_TASK_DIR`, and inspect any generated `proof-bundle.zip` before sharing—`bundle` omits working trees and `.env` files, but performs no free-text secret redaction on logs or patches. See [`docs/evaluation/README.md`](evaluation/README.md) for isolation and blinding requirements.
 

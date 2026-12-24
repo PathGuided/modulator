@@ -139,10 +139,12 @@ export function storeAndReference(payload = {}, params = {}, context = {}) {
 
   const action = suggestedExternalPath ? 'output stored outside checkout at' : 'external storage requested for';
   let pointerHeader = `[${action} ${locationLabel} (${statusBits.join(', ')})]`;
-  if (Buffer.byteLength(pointerHeader) > maxPreviewBytes) {
+  let extractNote = '\n[This is an extract. Read that file in parts to see the rest.]';
+  if (Buffer.byteLength(pointerHeader + extractNote) > maxPreviewBytes) {
     pointerHeader = `[${locationLabel}${exitCode === null ? '' : ` exit_code=${exitCode}`}]`;
+    if (Buffer.byteLength(pointerHeader + extractNote) > maxPreviewBytes) extractNote = '';
   }
-  const remaining = maxPreviewBytes - Buffer.byteLength(pointerHeader);
+  const remaining = maxPreviewBytes - Buffer.byteLength(pointerHeader + extractNote);
   if (remaining < 0) throw new Error('store_and_reference refused: artifact path exceeds max_preview_bytes');
   const preview = compactOutput(
     { text: rawText, is_error: isError, exit_code: exitCode },
@@ -153,6 +155,7 @@ export function storeAndReference(payload = {}, params = {}, context = {}) {
       tail_lines: tailLines,
     },
   );
+  if (preview.changed) pointerHeader += extractNote;
   const pointerText = preview.text ? `${pointerHeader}\n${preview.text}` : pointerHeader;
 
   return {

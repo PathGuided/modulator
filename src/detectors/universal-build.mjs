@@ -466,7 +466,8 @@ export const UNIVERSAL_BUILD_DETECTORS = Object.freeze([
       if (!match || typeof match.parse_ok !== 'boolean') {
         return unknownResult();
       }
-      return detectorResult(match.parse_ok === true && match.truncated !== true);
+      // `truncated` describes the excerpt. The adapter parsed the whole file.
+      return detectorResult(match.parse_ok);
     },
   }),
 

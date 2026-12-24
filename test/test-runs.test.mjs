@@ -430,6 +430,11 @@ test('wrapped and redirected commands retain explicit limits and package exempti
     ['npm test > "$(timeout 3600 make)"', false, false],
     ['custom-wrapper timeout 3600 make', false, false],
     ['npm run deploy > "test results.log"', false, false],
+    ['npm run -- deploy', false, false],
+    ['npm run -- build', false, true],
+    ['pytest -k rollback > results.log', false, true],
+    ['node --test test/rollback.test.mjs > results.tap', false, true],
+    ['prisma migrate deploy > results.log', false, false],
     ['make build && \\\n  timeout 3600 make test', false, false],
     ['make build && \\\n  npm run deploy', false, false],
     ['npm run \\\n  build', false, true],
@@ -464,7 +469,12 @@ test('an uncertain package location or unreadable manifest cannot authorize a ti
     const { facts } = pi.captureObservationsForEvent({ cwd, tool: 'bash', eventType: 'tool_call', command });
     return facts.unlimited_command || facts.unlimited_test_run;
   };
-  writeFileSync(join(dir, 'package.json'), JSON.stringify({ scripts: { deploy: 'node deploy.mjs' } }));
+  writeFileSync(join(dir, 'package.json'), JSON.stringify({
+    scripts: { deploy: 'node deploy.mjs', prepack: 'timeout 3600 make' },
+  }));
+  assert.equal(timed('npm pack'), true);
+  assert.equal(timed('npm pack ./app'), false);
+  assert.equal(timed('npm publish ./app'), false);
   assert.equal(timed('cd app && npm run deploy'), true);
   assert.equal(timed('cd app || npm run deploy'), false);
   writeFileSync(join(dir, 'package.json'), JSON.stringify({
