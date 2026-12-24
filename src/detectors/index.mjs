@@ -14,6 +14,7 @@ export const BUILTIN_FACTS = Object.freeze([
   'nearby',
   'current',
   'regressed',
+  'regressed_check',
   'problems',
   'file',
   'parse_error',

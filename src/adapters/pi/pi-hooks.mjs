@@ -552,7 +552,7 @@ export function createPiHookController({
     }
     const reason = skipped.decision.suppression_reason;
     if (PARENT_LIMIT_REASONS[reason]) return PARENT_LIMIT_REASONS[reason];
-    const checks = (decision.remaining_gaps ?? []).filter(gap => gap.blocks_review).map(gap => gap.rule_id);
+    const checks = [...new Set((decision.remaining_gaps ?? []).filter(gap => gap.blocks_review).map(gap => gap.rule_id))];
     if (checks.length) return `finish checks are still unresolved (${checks.join(', ')})`;
     if (lastReviewFailure) return `the last review attempt did not complete (${lastReviewFailure})`;
     if (reason === 'cooldown') return 'the review rule is waiting for its cooldown to end';
