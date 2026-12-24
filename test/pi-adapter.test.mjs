@@ -2062,16 +2062,29 @@ test('Review limits include setup, reject overspend and prevent concurrent passe
 
 // node --test --test-name-pattern='Skipped review' test/pi-adapter.test.mjs
 for (const [name, options, expected] of [
-  ['runs over an unread diff', { largeTest: true }, { reviews: 1, notice: null }],
-  ['names the unresolved check that prevented it', { conflict: true }, { reviews: 0, notice: /unresolved \(diff-hygiene\)/ }],
-  ['reports a spent budget', { budgets: { parent_task_limits: { max_spend_usd: 0 } } }, { reviews: 0, notice: /spending limit/ }],
-  ['uses the fallback output without a UI', { conflict: true, hasUI: false }, { reviews: 0, notice: /diff-hygiene/ }],
+  ['runs over an unread diff', { largeTest: true }, { reviews: 1, notice: null, unresolved: ['inspect-diff'] }],
+  ['names the unresolved check that prevented it', { conflict: true }, {
+    reviews: 0, notice: /unresolved.*diff-hygiene/s, unresolved: ['diff-hygiene'],
+  }],
+  ['reports a spent budget through the original callback', {
+    hasUI: false, legacyCallback: true, budgets: { parent_task_limits: { max_spend_usd: 0 } },
+  }, { reviews: 0, notice: /spending limit/ }],
+  ['names the unresolved check after a spent budget', { conflict: true, budgets: { parent_task_limits: { max_spend_usd: 0 } } }, {
+    reviews: 0, notice: /spending limit/, unresolved: ['diff-hygiene'],
+  }],
+  ['uses the fallback output without a UI', { conflict: true, hasUI: false }, {
+    reviews: 0, notice: /diff-hygiene/, unresolved: ['diff-hygiene'],
+  }],
   ['reports why the last attempt failed', { runner: () => { throw new Error('model is offline'); } }, { reviews: 1, notice: /model is offline/ }],
   ['reports each native edit once when Git is unavailable', { removeGit: true }, { reviews: 0, notice: /Git could not/ }],
   ['remembers an observed shell edit when Git disappears', { shell: true }, { reviews: 0, notice: /Git could not/ }],
   ['stays quiet after Git observes a clean checkout again', { shell: true, restore: true }, { reviews: 0, notice: null }],
-  ['stays quiet when the user turned reviews off', { conflict: true, allowReviewCalls: false }, { reviews: 0, notice: null }],
-  ['stays quiet for a model the rule excludes', { conflict: true, model: 'claude-opus-4-5' }, { reviews: 0, notice: null }],
+  ['reports only the unresolved check when the user turned reviews off', { conflict: true, allowReviewCalls: false }, {
+    reviews: 0, skipped: false, notice: /Incomplete verification.*diff-hygiene/s, unresolved: ['diff-hygiene'],
+  }],
+  ['reports only the unresolved check for a model the rule excludes', { conflict: true, model: 'claude-opus-4-5' }, {
+    reviews: 0, skipped: false, notice: /Incomplete verification.*diff-hygiene/s, unresolved: ['diff-hygiene'],
+  }],
   ['stays quiet when nothing changed', { unchanged: true }, { reviews: 0, notice: null }],
 ]) {
   test(`Skipped review: ${name}`, async (t) => {
@@ -2094,7 +2107,8 @@ for (const [name, options, expected] of [
     const engine = createEngine({ packs: [makePack('test', 'universal', rules)], registry, capabilities: adapter.getCapabilities() });
     const printed = [];
     const controller = createPiHookController({
-      adapter, engine, cwd, role: 'build', onReviewSkipped: message => printed.push(message),
+      adapter, engine, cwd, role: 'build',
+      [options.legacyCallback ? 'onReviewSkipped' : 'onWarning']: message => printed.push(message),
     });
     const rt = createScriptedPiRuntime({
       cwd, model: { provider: 'mock', id: options.model ?? 'workhorse' },
@@ -2138,7 +2152,8 @@ for (const [name, options, expected] of [
     }
     assert.equal(result.accepted, true, result.reason);
     assert.equal(reviews, expected.reviews);
-    if (expected.notice) assert.match(result.reviewSkipReason, expected.notice);
+    assert.deepEqual(result.unresolvedChecks.map(check => check.ruleId), expected.unresolved ?? []);
+    if (expected.notice && expected.skipped !== false) assert.match(result.reviewSkipReason, expected.notice);
     else assert.equal(result.reviewSkipReason, undefined);
 
     // Finishing again on the same changes must not repeat the notice.
@@ -2161,6 +2176,47 @@ for (const [name, options, expected] of [
     }
   });
 }
+
+// node --test --test-name-pattern='ordinary stop reports' test/pi-adapter.test.mjs
+test('An ordinary stop reports an unresolved regression once and a recovery clears it', async (t) => {
+  const { repoDir: cwd, scratchDir, cleanup } = makeTempGitRepo();
+  t.after(cleanup);
+  const registry = createDefaultRegistry();
+  const adapter = createPiAdapter({ cwd, scratchDir, registry, allowReviewCalls: false, reviewRunner: async () => null });
+  const { pack } = loadBundledPacks({ includeUniversal: true, stacks: [], registry }).packs[0];
+  const engine = createEngine({ packs: [pack], registry, capabilities: adapter.getCapabilities() });
+  const controller = createPiHookController({ adapter, engine, cwd, role: 'build' });
+  const rt = createScriptedPiRuntime({ cwd });
+  controller.attachToPi(rt.pi);
+  await rt.emit('session_start');
+  let calls = 0;
+  const testRun = async passed => {
+    await rt.emit('turn_start');
+    await rt.invokeTool({
+      toolCallId: `test-${++calls}`, toolName: 'bash', input: { command: 'node --test' },
+      execute: async () => ({ text: `${passed ? '✔' : '✖'} login (1ms)`, exitCode: passed ? 0 : 1, isError: !passed }),
+    });
+  };
+  const stop = () => rt.emit('agent_before_settle', { entries: [], outcome: 'completed' });
+
+  for (const passed of [true, false, false]) await testRun(passed);
+  assert.equal((await stop()).continue, true);
+  assert.deepEqual(rt.uiNotices, []);
+  const ended = await stop();
+  assert.equal(ended.continue, undefined, 'the warning must not start another model turn');
+  const [{ type, data }] = ended.entries;
+  assert.equal(type, 'custom', 'the model must not receive this entry');
+  assert.deepEqual(data.checks.map(check => [check.ruleId, check.reason]), [['green-checkpoint', 'retry_limit_exhausted']]);
+  assert.equal(rt.uiNotices.length, 1);
+  assert.match(rt.uiNotices[0].msg, /Incomplete verification.*green-checkpoint/s);
+
+  // The next turn sees the failure again, is refused once more and then fixes it.
+  await testRun(false);
+  assert.equal((await stop()).continue, true);
+  await testRun(true);
+  assert.equal(await stop(), undefined);
+  assert.equal(rt.uiNotices.length, 1);
+});
 
 // node --test --test-name-pattern='Reviews turned off' test/pi-adapter.test.mjs
 test('Reviews turned off leave the session limits for reviews that run', async (t) => {

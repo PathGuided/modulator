@@ -45,6 +45,10 @@ import { powerShellToPosix, readPowerShellResult } from '../../shell-command.mjs
 
 const RE_SESSION_ID = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/;
 const RE_PHASE = /^[a-z0-9][a-z0-9._:-]{0,63}$/;
+const PARENT_LIMIT_REASONS = {
+  cost_budget_exhausted: 'the spending limit for this task was reached',
+  time_budget_exhausted: 'the time limit for this task was reached',
+};
 // Pi reports a stopped command only as the last line of an error without an exit code.
 const RE_COMMAND_TIMED_OUT = /(?:^|\n)Command timed out after [\d.]+ seconds(?:\. The shell exited with code [^\n]*)?$/;
 
@@ -384,6 +388,7 @@ export function createPiHookController({
   onFinishResult = null,
   rejectionHelp = 'Call modulator_complete_build with rejected_findings. For a requirement conflict, use { "finding": <number>, "requirement": "<exact words from the spec or the user>" }. For a factual error, use { "finding": <number>, "evidence": "<path>:<line>: <exact source text, 8+ characters>" }. The user must verify your interpretation.',
   onReviewSkipped = (message) => process.stderr.write(`modulator: ${message}\n`),
+  onWarning = onReviewSkipped,
 } = {}) {
   if (!adapter || typeof adapter.getCapabilities !== 'function' || typeof adapter.applyDecision !== 'function') {
     throw new TypeError('createPiHookController requires a valid Pi adapter');
@@ -429,6 +434,7 @@ export function createPiHookController({
   let openReview = null;
   let lastReviewFailure = null;
   const reviewSkipsTold = new Set();
+  let unresolvedTold = null; // The unresolved checks of the last finish, if the user was warned.
   let lastObservedRevision = null;
   const nextSessionSeq = new Map();
   const openCalls = new Map();
@@ -541,8 +547,7 @@ export function createPiHookController({
         ? 'Git could not provide a complete diff of the changes' : null;
     }
     const reason = skipped.decision.suppression_reason;
-    if (reason === 'cost_budget_exhausted') return 'the spending limit for this task was reached';
-    if (reason === 'time_budget_exhausted') return 'the time limit for this task was reached';
+    if (PARENT_LIMIT_REASONS[reason]) return PARENT_LIMIT_REASONS[reason];
     const checks = (decision.remaining_gaps ?? []).filter(gap => gap.blocks_review).map(gap => gap.rule_id);
     if (checks.length) return `finish checks are still unresolved (${checks.join(', ')})`;
     if (lastReviewFailure) return `the last review attempt did not complete (${lastReviewFailure})`;
@@ -558,9 +563,38 @@ export function createPiHookController({
     warnUser(`The current changes did not get a self-review: ${reason}.`, ctx);
   }
 
+  /**
+   * Refusals are limited, so a finish can end while its checks are still open. List those
+   * checks in the result. Warn the user once unless every one of them says nothing about
+   * whether the code works (`blocks_review: false`).
+   */
+  function reportUnresolvedChecks(result, ctx) {
+    const { decision, reviewSkipReason } = result;
+    if (adapter.getMode() !== 'active' || !(result.accepted || result.stopped)) return;
+    const gaps = decision?.remaining_gaps ?? [];
+    result.unresolvedChecks = gaps.map(gap => ({
+      ruleId: gap.rule_id, reason: gap.reason, message: gap.message, blocksReview: gap.blocks_review,
+    }));
+    if (!gaps.some(gap => gap.blocks_review)) {
+      unresolvedTold = null;
+      if (reviewSkipReason) tellReviewSkipped(reviewSkipReason, ctx);
+      return;
+    }
+    const why = PARENT_LIMIT_REASONS[gaps[0].reason] ?? 'the limit on refusing to finish was reached';
+    result.incompleteVerification = [
+      `Incomplete verification: the agent finished with unresolved checks because ${why}.`,
+      ...gaps.map(gap => `- ${gap.rule_id}: ${gap.message}`),
+      ...(reviewSkipReason ? ['The current changes did not get a self-review.'] : []),
+    ].join('\n');
+    if (reviewSkipReason) reviewSkipsTold.add(lastObservedRevision);
+    const key = JSON.stringify([lastObservedRevision, gaps.map(gap => [gap.rule_id, gap.obligation_id])]);
+    if (key !== unresolvedTold) warnUser(result.incompleteVerification, ctx);
+    unresolvedTold = key;
+  }
+
   function warnUser(message, ctx) {
     if (ctx?.hasUI) ctx.ui?.notify?.(`modulator: ${message}`, 'warning');
-    else onReviewSkipped(message);
+    else onWarning(message);
   }
 
   /** Commits made while HEAD moves on from here belong to the build. */
@@ -1218,6 +1252,7 @@ export function createPiHookController({
   async function finishWithReviewScope(event, ctx) {
     reviewScope = null;
     const result = await attemptFinish(event, ctx);
+    reportUnresolvedChecks(result, ctx);
     const scope = reviewScope;
     if (!scope) return result;
     // An earlier review can cover these changes when a session continues after it.
@@ -1489,7 +1524,6 @@ export function createPiHookController({
       ? `Builder rejected review findings: ${answer.rejectedFindings.map(r => r.number).join(', ')}`
       : optedOut ? REVIEW_OPT_OUT_REASON : undefined);
     const reviewSkipReason = reviewsDisabled ? null : describeSkippedReview(decision);
-    if (reviewSkipReason) tellReviewSkipped(reviewSkipReason, ctx);
     return {
       accepted: true,
       refused: false,
@@ -1606,9 +1640,18 @@ export function createPiHookController({
     const finishKind = role === 'chat' ? 'reply' : 'stop';
     const result = await onFinishAttempt({ finish_kind: finishKind }, ctx);
     if (currentMode === 'silent' || adapter.getMode() !== 'active' || cancellationRecorded ||
-        ctx.signal?.aborted || result.accepted || result.stopped) return undefined;
+        ctx.signal?.aborted) return undefined;
 
     const entries = Array.isArray(event.entries) ? event.entries : [];
+    if (result.accepted || result.stopped) {
+      if (!result.unresolvedChecks?.length) return undefined;
+      // A custom entry is saved and appears in JSON output, but is never sent to the model.
+      return {
+        entries: [...entries, {
+          type: 'custom', customType: 'modulator-unresolved-checks', data: { checks: result.unresolvedChecks },
+        }],
+      };
+    }
     return {
       entries: [
         ...entries,

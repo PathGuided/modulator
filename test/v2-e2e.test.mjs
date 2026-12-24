@@ -566,10 +566,14 @@ test('v2 E2E: active vs silent vs off mode — edit-mismatch, offload-large-outp
     assert.ok(firstFinish.firstText.includes('TypeScript source or tsconfig files changed'));
     assert.ok(firstFinish.details.ruleIds.includes('ts-typecheck-before-finish'));
 
-    // 6. Second finish attempt completes cleanly (no infinite refusal loop on same state)
+    // 6. The second attempt ends the build (no infinite refusal loop) and names the check that is still open
     const secondFinish = active.toolResults[5];
     assert.equal(secondFinish.toolName, 'modulator_complete_build');
     assert.equal(secondFinish.isError, false);
+    assert.equal(secondFinish.details.ok, true);
+    assert.deepEqual(secondFinish.details.unresolvedChecks.map((c) => c.ruleId), ['ts-typecheck-before-finish']);
+    assert.match(secondFinish.firstText, /Incomplete verification.*ts-typecheck-before-finish/s);
+    assert.equal(active.uiNotices.filter((n) => /Incomplete verification/.test(n.message)).length, 1);
 
     // Also verify CLI `scorecard` works directly on the live JSONL records written by the active Pi session!
     const liveScorecard = runCliProcess(['scorecard', '--state-dir', wsActive.stateDir, '--repo', wsActive.dir, '--json']);
@@ -607,6 +611,8 @@ test('v2 E2E: active vs silent vs off mode — edit-mismatch, offload-large-outp
     assert.equal(silent.toolResults[2].details.storedArtifactPath, undefined);
     // Finish NOT refused in silent mode (completes on first attempt!)
     assert.equal(silent.toolResults[4].toolName, 'modulator_complete_build');
+    assert.deepEqual(silent.uiNotices.filter((n) => /Incomplete verification/.test(n.message)), []);
+    assert.equal(silent.toolResults[4].details.unresolvedChecks, undefined);
     assert.equal(silent.toolResults[4].isError, false, 'silent mode must never refuse finish');
 
     // Proposed actions WERE recorded to local JSONL store with 0 injected bytes
@@ -1033,7 +1039,9 @@ test('v2 E2E: a configured review limit of zero turns reviews off without a skip
   });
   assert.equal(run.toolResults[1].details.ok, true, run.toolResults[1].firstText);
   assert.equal(run.toolResults[1].details.reviewSkipReason, null);
-  assert.deepEqual(run.uiNotices.filter(n => /self-review/.test(n.message)), []);
+  assert.deepEqual(run.toolResults[1].details.unresolvedChecks, []);
+  assert.equal(run.toolResults[1].firstText, 'Build completion accepted.');
+  assert.deepEqual(run.uiNotices.filter(n => /self-review|verification/.test(n.message)), []);
 });
 
 test('v2 CLI integration: explain, trust approve/check/list/revoke, replay, scorecard, records data-flow/export/prune', async () => {
