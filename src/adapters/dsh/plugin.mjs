@@ -561,7 +561,7 @@ export function attachDshModulator(ctx, options = {}) {
         ? exec.arguments
         : {};
     const pathVal = extractPathFromInput(inputObj, st.cwd);
-    const { command: commandVal, readable, check } = readDshCommand(exec.name, inputObj);
+    const { command: commandVal, readable, powerShell } = readDshCommand(exec.name, inputObj);
     const callIdx = st.turnCallIndex++;
     const turnCount = Math.max(1, callIdx + 1);
 
@@ -608,7 +608,7 @@ export function attachDshModulator(ctx, options = {}) {
       path: pathVal,
       command: commandVal,
       readable,
-      startDigests: st.stackSession.beforeCall(st.cwd, toolName, check),
+      startDigests: st.stackSession.beforeCall(st.cwd, toolName, readable, powerShell),
       callIndex: callIdx,
       turnCallCount: turnCount,
       blocked: effectiveMode === 'active' && Boolean(deliveryCtx.block?.block),

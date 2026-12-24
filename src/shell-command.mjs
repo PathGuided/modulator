@@ -310,45 +310,44 @@ export function powerShellToPosix(command) {
     filters.every(words => supported(words?.[0]))) ? posix : null;
 }
 
-// Use the Mix identity for input snapshots and known failures of a single
-// PowerShell script. Keep the original spelling for command rules and timers.
-export function powerShellCheckCommand(command) {
-  if (!command || !/mix/i.test(command)) return command;
+// PowerShell resolves plain Mix to mix.ps1, which can exit successfully after
+// a failure. Inspect the executable before stripping launcher suffixes. Keep
+// arguments as tokens so quoted selectors never need to be parsed a second time.
+export function powerShellMixInfo(command) {
+  if (!command || !/mix/i.test(command)) return {};
   const commands = splitShellCommand(command)?.commands;
-  if (commands?.length !== 1) return command;
-  const words = tokenizeShellSegment(commands[0].text);
-  if (!words?.length) return command;
-  const { invocation } = unwrapCommand(words);
-  const [executable] = invocation;
-  if (!/(?:^|\/)mix(?:\.ps1)?$/i.test(executable)) return command;
-  // Reconstruct only simple words. Quoted operators must never become
-  // shell syntax, and a selector must remain a single argument.
-  if (words.some(word => !/^[\w./:=@+-]+$/.test(word))) return command;
-  words[words.length - invocation.length] = executable.replace(/\.ps1$/i, '');
-  return words.join(' ');
+  if (!commands) return {};
+  const lastSeparator = commands.findLastIndex(({ operator }) => operator === ';');
+  let hidesFailure = false;
+  let check = null;
+  let otherCommand = false;
+  for (const [index, { text }] of commands.entries()) {
+    const words = tokenizeShellSegment(text);
+    if (!words?.length) return {};
+    const { invocation } = unwrapCommand(words);
+    const [executable, task] = invocation;
+    if (!/(?:^|\/)mix(?:\.ps1)?$/i.test(executable)) {
+      // Only attribute a failure to Mix when no other program could have
+      // supplied the test results.
+      if (!['echo', 'cd'].includes(executable) && !filtersKeepEnd([words])) otherCommand = true;
+      continue;
+    }
+    // A masked check can still supply totals. A separate task such as
+    // "mix format; npm test" does not affect the final test result.
+    const verifies = task === 'test' || task === 'compile';
+    if (index > lastSeparator || verifies) hidesFailure = true;
+    if (verifies) check = invocation;
+  }
+  return { hidesFailure, check: otherCommand ? null : check, compound: commands.length > 1 };
 }
 
-// PowerShell resolves plain Mix to mix.ps1, which can exit successfully
-// after a failure. Inspect the executable before stripping launcher suffixes.
 export function readPowerShellResult(command, exitCode, output, isError = false) {
-  if (!command) return { command, exitCode };
-  if (exitCode != null && exitCode !== 0) return { command: powerShellCheckCommand(command), exitCode };
-
-  const commands = splitShellCommand(command).commands;
-  const lastSeparator = commands.findLastIndex(({ operator }) => operator === ';');
-  const hidesFailure = commands.some(({ text }, index) => {
-    const [executable, task] = unwrapCommand(tokenizeShellSegment(text)).invocation;
-    if (!/(?:^|\/)mix(?:\.ps1)?$/i.test(executable)) return false;
-    // An earlier check can still supply test totals even when its exit
-    // status is masked. An unrelated task like mix format; npm test cannot.
-    return index > lastSeparator || task === 'test' || task === 'compile';
-  });
-  if (!hidesFailure) return { command, exitCode };
+  if (!command || (exitCode != null && exitCode !== 0)) return { command, exitCode };
+  if (!powerShellMixInfo(command).hidesFailure) return { command, exitCode };
   const failed = readTestSummary(output.replace(/\x1b\[[0-9;]*m/g, '').split('\n')) === false;
-  if (failed) return { command: powerShellCheckCommand(command), exitCode: 1 };
-  // A host error can lose its exit code when another extension replaces
-  // output. Keep its identity so the adapter can still record the error.
-  return { command: isError ? powerShellCheckCommand(command) : null, exitCode };
+  if (failed) return { command, exitCode: 1 };
+  // An extension can replace the output and drop the status of a host error.
+  return { command: isError ? command : null, exitCode };
 }
 
 // Common switches that leave the script and package selection unchanged.

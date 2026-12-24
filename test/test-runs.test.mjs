@@ -909,7 +909,8 @@ test('exit code 0 of plain mix in PowerShell hides a failure', () => {
   for (const command of [
     'mix test', 'MIX test', 'mix ecto.migrate', String.raw`C:\elixir\bin\mix test`, 'env.exe MIX_ENV=test mix test',
     'cd app; mix test', 'mix format && npm test', 'mix test mix.bat',
-    'echo y | mix test', 'mix test | tail', 'mix test; echo done',
+    'echo y | mix test', 'mix test | tail', 'mix test; echo done', 'mix.ps1 test', 'mix test 2>&1',
+    'mix.ps1 test "test/app_test.exs";', 'env.exe MIX_ENV="mix.bat" mix test',
   ]) {
     assert.equal(read(command).command, null, command);
     assert.deepEqual(read(command, 1), { command: powerShellToPosix(command), exitCode: 1 }, command);
@@ -919,19 +920,9 @@ test('exit code 0 of plain mix in PowerShell hides a failure', () => {
     'mix.bat test', String.raw`C:\elixir\bin\MIX.BAT test`, 'env.exe MIX_ENV=test mix.bat test',
     'npm test', 'npm run mix', 'mix format; npm test', 'echo y | mix.bat test', 'env.exe NAME="mix" mix.bat test',
   ]) assert.deepEqual(read(command), { command: powerShellToPosix(command), exitCode: 0 }, command);
-  for (const [command, check] of [
-    ['mix.ps1 test', 'mix test'],
-    ['mix test 2>&1', 'mix test'],
-    ['mix.ps1 test "test/app_test.exs";', 'mix test test/app_test.exs'],
-    ['env.exe MIX_ENV="mix.bat" mix test', 'env.exe MIX_ENV=mix.bat mix test'],
-  ]) {
-    assert.equal(read(command).command, null, command);
-    assert.deepEqual(read(command, 1), { command: check, exitCode: 1 }, command);
-    assert.deepEqual(read(command, 0, '2 tests, 1 failure'), { command: check, exitCode: 1 }, command);
-  }
-  assert.deepEqual(read('mix.ps1 test', null, '2 tests, 1 failure'), { command: 'mix test', exitCode: 1 });
+  assert.deepEqual(read('mix.ps1 test', null, '2 tests, 1 failure'), { command: 'mix.ps1 test', exitCode: 1 });
   assert.deepEqual(read('mix.ps1 test', null), { command: null, exitCode: null });
-  assert.deepEqual(readPowerShellResult('mix.ps1 test', null, '', true), { command: 'mix test', exitCode: null });
+  assert.deepEqual(readPowerShellResult('mix.ps1 test', null, '', true), { command: 'mix.ps1 test', exitCode: null });
 });
 
 // node --test --test-name-pattern='shell rules apply' test/test-runs.test.mjs

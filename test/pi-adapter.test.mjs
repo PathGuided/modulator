@@ -2798,8 +2798,10 @@ for (const [stack, ruleId, path, source, check, ...powerShellChecks] of [
     await run('mix.bat test');
     assert.equal((await controller.onFinishAttempt()).accepted, true);
     // A confirmed failure on the same inputs revokes the previous verification.
-    await run('mix.ps1 test 2>&1', '2 tests, 1 failure');
-    assert.equal(result().command, 'mix.ps1 test 2>&1');
+    const rerun = 'mix.ps1 test "test/my suite_test.exs" 2>&1';
+    await run(rerun, '2 tests, 1 failure');
+    assert.equal(result().command, rerun);
+    assert.equal(result().observations.test_runs?.[0]?.command, rerun);
     assert.equal(result().observations.test_runs?.[0]?.passed, false);
     assert.equal(result().observations.facts.elixir_check_verified, false);
     assert.deepEqual((await controller.onFinishAttempt()).ruleIds, [ruleId]);

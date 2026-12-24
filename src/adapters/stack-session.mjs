@@ -6,7 +6,8 @@ import {
   isVerificationCommand,
   sha256Prefixed,
 } from './pi/observations.mjs';
-import { ELIXIR_INPUT_GLOBS, matchesAnyGlob, TS_INPUT_GLOBS } from '../detectors/helpers.mjs';
+import { ELIXIR_INPUT_GLOBS, matchesAnyGlob, RE_ELIXIR_NON_CHECK_CMD, TS_INPUT_GLOBS } from '../detectors/helpers.mjs';
+import { isCurrentDirectoryTool, powerShellMixInfo } from '../shell-command.mjs';
 
 // Differs from every real input digest, so inputs compared with it count as changed.
 // It is also the baseline of a checkout that had no TypeScript inputs.
@@ -130,10 +131,16 @@ export function createStackSession({ observeTypeScript, observeElixir }) {
       }
       return unrecorded;
     },
-    beforeCall(cwd, tool, command) {
+    beforeCall(cwd, tool, command, powerShell = false) {
       if (!cwd || tool !== 'bash' || !command) return null;
       const digests = {};
-      if (elixir && isMixCheck(command, cwd)) {
+      if (elixir && powerShell) {
+        const { check, compound } = powerShellMixInfo(command);
+        if (check && !isCurrentDirectoryTool(check[0], cwd) && !RE_ELIXIR_NON_CHECK_CMD.test(check.join(' '))) {
+          digests.powerShellMix = { command, compound };
+        }
+      }
+      if (elixir && (digests.powerShellMix || isMixCheck(command, cwd))) {
         digests.elixir = computeElixirInputDigest(cwd).digest;
       }
       if (ts && (isVerificationCommand(command, cwd) || command.trim() === ts.pendingEsmError?.originalCommand)) {
@@ -146,6 +153,7 @@ export function createStackSession({ observeTypeScript, observeElixir }) {
         tsContext: ts && { ...ts, startDigest: start?.ts },
         elixirContext: elixir,
         elixirStartDigest: start?.elixir,
+        powerShellMix: start?.powerShellMix,
       };
     },
   };

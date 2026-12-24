@@ -1880,13 +1880,14 @@ export function extractTestRunObservation({
   cwd = null,
   target = null,
   allowExactCommand = false,
+  knownMixFailure = false,
 }) {
   if (typeof command !== 'string' || command.length > 4096) {
     return null;
   }
   const trimmed = command.trim();
   const analysis = analyzeVerificationCommand(trimmed, { cwd });
-  if (!analysis) {
+  if (!analysis && !knownMixFailure) {
     const segments = allowExactCommand ? parseShellCommand(trimmed)?.segments : null;
     if (!segments || segments.some((seg) => seg.masked)) return null;
   }
@@ -1933,7 +1934,7 @@ export function extractTestRunObservation({
   }
 
   let passed;
-  if (cancelled || timedOut || lintErrors || failedCases.length > 0) {
+  if (knownMixFailure || cancelled || timedOut || lintErrors || failedCases.length > 0) {
     passed = false;
   } else if (conclusive) {
     passed = succeeded;
@@ -2372,6 +2373,7 @@ export function captureObservationsForEvent({
   tsContext,
   elixirContext,
   elixirStartDigest,
+  powerShellMix,
 }) {
   const safeElapsed = Math.max(0, Math.floor(Number.isFinite(elapsedMs) ? elapsedMs : 0));
   const observations = {
@@ -2481,7 +2483,7 @@ export function captureObservationsForEvent({
 
   captureStackObservations({
     cwd, eventType, finishStatus, tool, command, isError, exitCode, cancelled, timedOut, outputExcerpt, outputText,
-    tsContext, elixirContext, elixirStartDigest, gitTimeoutMs, gitObs, cmdAnalysis, isPendingEsmRerun,
+    tsContext, elixirContext, elixirStartDigest, powerShellMix, gitTimeoutMs, gitObs, cmdAnalysis, isPendingEsmRerun,
     facts, missing, testRuns,
   });
 
@@ -2514,7 +2516,7 @@ function reportInputProblem(stack, problem, context, facts, missing, hasInputs) 
 // error handling, Git observations and output capture stay in each adapter.
 export function captureStackObservations({
   cwd, eventType, finishStatus, tool, command, isError, exitCode, cancelled, timedOut, outputExcerpt, outputText,
-  tsContext, elixirContext, elixirStartDigest, gitTimeoutMs, gitObs, cmdAnalysis, isPendingEsmRerun,
+  tsContext, elixirContext, elixirStartDigest, powerShellMix, gitTimeoutMs, gitObs, cmdAnalysis, isPendingEsmRerun,
   captureTestRun = true,
   facts, missing, testRuns,
 }) {
@@ -2645,7 +2647,12 @@ export function captureStackObservations({
       }
 
       const useTsRevision = Boolean(tsDigest && (cmdAnalysis?.isTypecheck || isPendingEsmRerun));
-      const mixCheck = elixirContext && isMixCheck(command, cwd);
+      // A failed PowerShell check may revoke a pass even when its full
+      // syntax cannot earn one. A pipeline's exit status alone is ambiguous.
+      const knownMixFailure = powerShellMix?.command === command &&
+        (isError || (exitCode != null && exitCode !== 0)) &&
+        (!powerShellMix.compound || readTestSummary(outputText.replace(/\x1b\[[0-9;]*m/g, '').split('\n')) === false);
+      const mixCheck = elixirContext && (knownMixFailure || isMixCheck(command, cwd));
       const tr = captureTestRun
         ? extractTestRunObservation({
             command: runCommandForObs,
@@ -2658,6 +2665,7 @@ export function captureStackObservations({
             cwd,
             target: typecheckTarget,
             allowExactCommand: isPendingEsmRerun,
+            knownMixFailure,
           })
         : null;
       if (mixCheck && facts.elixir_input_digest) {

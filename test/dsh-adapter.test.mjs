@@ -990,6 +990,8 @@ describe('DeepSeek Harness (dsh) v2 Adapter & Cordis Plugin (offline)', () => {
     assert.deepEqual(open(), [elixir]);
     await pwsh(String.raw`mix.bat test test\app_test.exs`);
     assert.deepEqual(open(), []);
+    await pwsh('env.exe MIX_ENV="mix.bat" mix test | tail', null, '2 tests, 1 failure');
+    assert.deepEqual(open(), [elixir]);
   });
 
   // node --test --test-name-pattern='dsh credits a diff' test/dsh-adapter.test.mjs
