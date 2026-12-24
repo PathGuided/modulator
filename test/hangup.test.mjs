@@ -12,6 +12,7 @@ import { collectResults } from '../scripts/ab.mjs';
 // node --test test/hangup.test.mjs
 const posixOnly = { skip: process.platform === 'win32' && 'Windows cannot send SIGHUP', timeout: 30_000 };
 const AB_SCRIPT = fileURLToPath(new URL('../scripts/ab.mjs', import.meta.url));
+const SCREEN_SCRIPT = fileURLToPath(new URL('../scripts/screen-checkpoints.mjs', import.meta.url));
 const HARNESS = new URL('../src/cli/harness.mjs', import.meta.url).href;
 
 function setup(t) {
@@ -222,3 +223,58 @@ process.exitCode = await main(['review', 'HEAD~1..HEAD', '--mode', 'off'], {
   }
   assert.deepEqual(await exited, [0, null]);
 });
+
+// Without a spend cap, only the cancellation can keep the next arm from starting.
+function startScreen(t, runner, terminal, timeoutMs) {
+  const fixture = setup(t);
+  const { root } = fixture;
+  writeFileSync(join(root, 'checkpoints.json'), JSON.stringify({ rule_id: 'batch-calls', checkpoints: [{ checkpoint_id: 'one' }] }));
+  const command = join(root, 'command.sh');
+  writeFileSync(command, '#!/bin/sh\necho $$ >> "$TEST_DIR/commands"\nexec sleep 30\n', { mode: 0o755 });
+  const run = start(fixture, terminal, [
+    SCREEN_SCRIPT, '--checkpoints', 'checkpoints.json', '--out-json', 'report.json',
+    ...(runner === 'pi'
+      ? ['--runner', 'pi', '--pi-path', command, '--timeout-ms', timeoutMs]
+      : ['--runner-cmd', command, '--runner-timeout-ms', timeoutMs]),
+  ]);
+  return {
+    ...fixture, ...run,
+    launched: () => readFileSync(join(root, 'commands'), 'utf8').trim().split('\n').map(Number),
+    report: () => JSON.parse(readFileSync(join(root, 'report.json'), 'utf8')),
+  };
+}
+
+// node --test --test-name-pattern='checkpoint screening' test/hangup.test.mjs
+for (const runner of ['pi', 'command']) {
+  for (const signal of ['SIGINT', 'SIGHUP']) {
+    test(`${signal} cancels checkpoint screening with the ${runner} runner`, posixOnly, async t => {
+      const { root, pids, child, exited, launched, report } = startScreen(t, runner, true, '20000');
+      const pid = await pidFrom(join(root, 'commands'), child);
+      pids.push(pid);
+      process.kill(-child.pid, signal);
+      await exited;
+      await assertStopped(pid);
+      assert.deepEqual(launched(), [pid], 'the second arm must not start');
+      const { passed, execution, checkpoints: [{ enabled, disabled }] } = report();
+      assert.equal(passed, false);
+      assert.equal(execution.cancelled, true);
+      assert.equal(execution.cumulative_spend_usd, null, 'the stopped request may have been charged');
+      assert.deepEqual([enabled.status, disabled.status], ['unknown', 'unknown']);
+      assert.deepEqual([enabled.spend_usd, disabled.spend_usd], [null, 0]);
+      assert.equal(child.exitCode, 130);
+    });
+  }
+
+  test(`detached checkpoint screening keeps the ${runner} runner's time limit after a hangup`, posixOnly, async t => {
+    const { root, pids, child, exited, launched, report } = startScreen(t, runner, false, '1000');
+    pids.push(await pidFrom(join(root, 'commands'), child));
+    process.kill(-child.pid, 'SIGHUP');
+    assert.deepEqual(await exited, [0, null]);
+    pids.push(...launched());
+    assert.equal(launched().length, 2);
+    const { execution, checkpoints: [{ enabled, disabled }] } = report();
+    assert.equal(execution.cancelled, false);
+    assert.deepEqual([enabled.detail, disabled.detail], ['Continuation timed out', 'Continuation timed out']);
+    for (const pid of launched()) await assertStopped(pid);
+  });
+}
