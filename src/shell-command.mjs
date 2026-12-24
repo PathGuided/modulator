@@ -15,9 +15,9 @@ const RE_REDIRECT_OPERATOR = /^(?:[12&]?>>?|<)$/;
 // folder. Every launcher here returns the tool's exit code. `mix.ps1` does not, so a failed run
 // could look like a pass.
 const RE_WINDOWS_TOOL = new RegExp('^(?:' + [
-  String.raw`(npm|npx|pnpm|yarn|bun|bunx|corepack|tsc|vue-tsc|ts-node|tsx|esbuild|swc|vitest|jest|mocha|ava|cross-env(?:-shell)?|dotenvx?)\.(?:cmd|ps1|exe)`,
-  String.raw`(node|go|cargo|python[\d.]*|pytest|env|sudo|g?timeout|cmd|pwsh|powershell|(?:ba|da|z|k)?sh)\.exe`,
-  String.raw`(mix|rspec|phpunit)\.bat`,
+  String.raw`(npm|npx|pnpm|yarn|bun|bunx|corepack|tsc|vue-tsc|ts-node|tsx|esbuild|swc|vitest|jest|mocha|ava|cross-env(?:-shell)?|dotenvx?)(?:\.(?:cmd|ps1|exe))?`,
+  String.raw`(node|go|cargo|python[\d.]*|pytest|env|sudo|g?timeout|cmd|pwsh|powershell|(?:ba|da|z|k)?sh)(?:\.exe)?`,
+  String.raw`(mix|rspec|phpunit)(?:\.bat)?`,
 ].join('|') + ')$', 'i');
 
 export function isCurrentDirectoryTool(token, cwd) {
@@ -30,8 +30,10 @@ export function isCurrentDirectoryTool(token, cwd) {
 /** Normalize just the executable name, preserving any installation directory. */
 export function withoutToolExtension(token, cwd) {
   const name = token.slice(Math.max(token.lastIndexOf('/'), token.lastIndexOf('\\')) + 1);
-  if (!RE_WINDOWS_TOOL.test(name) || isCurrentDirectoryTool(token, cwd)) return token;
-  return token.slice(0, -name.length) + name.slice(0, name.lastIndexOf('.')).toLowerCase();
+  const match = RE_WINDOWS_TOOL.exec(name);
+  if (!match || isCurrentDirectoryTool(token, cwd)) return token;
+  // Use the same spelling for a bare tool and its Windows launcher.
+  return token.slice(0, -name.length) + (match[1] ?? match[2] ?? match[3]).toLowerCase();
 }
 
 // For pattern matching only. Check identities must preserve argument spelling.
@@ -312,7 +314,7 @@ export function powerShellToPosix(command) {
 // In that case there is no reliable evidence about what npm actually ran.
 export function npmOptionWidth(option) {
   if (/^--(?:cache|userconfig|globalconfig|registry|loglevel|logs-dir|script-shell|shell)$/.test(option)) return 2;
-  if (/^(?:--silent|-s|--verbose|--offline|--prefer-offline|--prefer-online|--ignore-scripts|--yes|-y|--no-install|--quiet|-q)$/.test(option)) return 1;
+  if (/^(?:--silent|-s|--verbose|--offline|--prefer-offline|--prefer-online|--ignore-scripts|--yes|-y|--no|--no-yes|--no-install|--quiet|-q)$/.test(option)) return 1;
   return option.includes('=') ? 1 : 0;
 }
 

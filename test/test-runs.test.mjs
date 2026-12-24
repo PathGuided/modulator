@@ -630,6 +630,9 @@ test('Windows runners share regression history without changing selectors', () =
   const other = ['✖ login (1ms)', 'npx.cmd jest.cmd -t npm.cmd'];
   assert.equal(regressed(pass, fail, fail), 'login');
   assert.equal(regressed(pass, other, other), false);
+  const upper = ['✖ login (1ms)', 'NPX.CMD JEST.CMD -t npm'];
+  assert.equal(regressed(['✔ login (1ms)', 'NPX JEST -t npm'], upper, upper), 'login');
+  assert.equal(regressed(['✔ login (1ms)', 'NPX JEST -t NPM'], upper, upper), false);
   const compiler = ['✖ build (1ms)', 'pnpm.cmd exec tsc.cmd --noEmit'];
   assert.equal(regressed(['✔ build (1ms)', 'pnpm exec tsc --noEmit'], compiler, compiler), 'build');
 });
@@ -726,6 +729,8 @@ test('a forwarded Windows compiler is recognized only in the executable position
 test('Windows package options cannot give compiler credit for an unexecuted root script', t => {
   const cwd = repo(t, { typecheck: 'tsc -b', test: 'tsc --noEmit', deploy: 'echo skipped' });
   for (const command of [
+    'npm --script-shell /bin/echo run typecheck', 'npm.cmd run typecheck --script-shell=/bin/echo',
+    'npx.cmd --shell /bin/echo tsc', 'env.exe NPM_CONFIG_SCRIPT_SHELL=/bin/echo npx.cmd tsc',
     'npm.cmd --cache test run deploy', 'npm.cmd --unknown test run deploy',
     'npx.cmd --logs-dir logs/tsc.cmd node -e "process.exit(0)"', 'npx.cmd --unknown tsc eslint .',
     'npx.cmd -H tsc', 'npx.cmd -? tsc', 'npm.cmd test -H',
@@ -736,10 +741,13 @@ test('Windows package options cannot give compiler credit for an unexecuted root
   ]) {
     assert.equal(extractTestRunObservation({ command, cwd, exitCode: 0 }), null, command);
   }
-  assert.equal(analyzeVerificationCommand('npx.cmd jest -t --usage', { cwd })?.isTestRun, true);
+  for (const command of ['npx.cmd jest -t --usage', 'npx.cmd jest -t --shell', 'npx.cmd --no -- jest']) {
+    assert.equal(analyzeVerificationCommand(command, { cwd })?.isTestRun, true, command);
+  }
   for (const command of [
     'env.exe npm_config_usage=false npx.cmd --cache .cache --userconfig .npmrc tsc.cmd --noEmit',
     'npx.cmd -y --logs-dir logs tsc --noEmit', 'npm.cmd --cache test run typecheck',
+    'npx --no -- tsc --noEmit', 'npx.cmd --no -- tsc.cmd --noEmit',
   ]) assert.equal(analyzeVerificationCommand(command, { cwd })?.isTypecheck, true, command);
   const selected = powerShellToPosix('env.exe NPM_CONFIG_WORKSPACE=app npm.cmd run typecheck');
   assert.equal(analyzeVerificationCommand(selected, { cwd })?.isTypecheck, false);

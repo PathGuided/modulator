@@ -1232,11 +1232,13 @@ function classifyDirectCommandTokens(tokens, segCwd, repoRoot, rawText, depth = 
     // npx passes options after the executable to that program.
     const optionEnd = separator < 0 ? rest.length : separator;
     const npmArgs = headBase === 'npx' ? Math.min(optionEnd, npxCommandIndex(rest)) : optionEnd;
-    const npmInfo = (headBase === 'npm' || headBase === 'npx') && (
-      tokens.slice(0, idx).some(arg => /^npm_config_usage=(?!false$).+/i.test(arg)) ||
-      rest.slice(1, npmArgs).some(arg => /^(?:--usage|--versions|-[vH?])(?:=|$)/.test(arg))
+    // Usage mode can exit without a check. An explicit script shell can
+    // replace the command entirely, including when selected by env.exe.
+    const uncertainNpm = (headBase === 'npm' || headBase === 'npx') && (
+      tokens.slice(0, idx).some(arg => /^npm_config_(?:usage=(?!false$)|script[-_]shell=).+/i.test(arg)) ||
+      rest.slice(1, npmArgs).some(arg => /^(?:--usage|--versions|-[vH?]|--script-shell|--shell)(?:=|$)/.test(arg))
     );
-    if (npmInfo || rest.some(arg => /^(?:--if-present|--dry-run|--help|-h|--version)(?:=|$)/.test(arg))) {
+    if (uncertainNpm || rest.some(arg => /^(?:--if-present|--dry-run|--help|-h|--version)(?:=|$)/.test(arg))) {
       if (timing) timing.exempt = true;
       return { kind: 'other', raw: rawText };
     }
