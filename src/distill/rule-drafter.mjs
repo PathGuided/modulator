@@ -497,7 +497,7 @@ export function buildDeterministicRuleDraft(cluster, options = {}) {
       id: 'team-recover-truncated-write',
       event: 'tool_result',
       tool: ['write'],
-      tell: '{file} appears truncated or syntactically incomplete ({parse_error}). Rewrite the complete file cleanly.',
+      tell: '{file} appears truncated or syntactically incomplete ({parse_error}). {repair}',
       expect: { detector: 'file_parses', within_turns: 3 },
       limit: { cooldown_turns: 2 },
       tags: ['team', 'recovery', 'write'],

@@ -4,7 +4,7 @@
   "layer": "universal",
   "version": "2.0.0",
   "owner": "pathguided",
-  "digest": "sha256:521f0b6d522ef17df0a72a19731a635529e1df6d9a2621761cf771ea6b4e611d",
+  "digest": "sha256:494067164fa7102d1a10de3996cc7974dc23cac2cc8602e0339a3f38f51976ce",
   "description": "Clean, hint-free universal defaults for chat, build, and review sessions. Provides low-cost recovery and output hygiene in chat, workhorse habit reminders with frontier model exclusions, and verification and gated isolated self-review in build and review.",
   "rules": [
     {
@@ -146,7 +146,7 @@
         "detector": "file_incomplete"
       },
       "do": {
-        "tell": "{file} appears truncated or syntactically incomplete ({parse_error}). Rewrite the complete file cleanly."
+        "tell": "{file} appears truncated or syntactically incomplete ({parse_error}). {repair}"
       },
       "expect": {
         "detector": "file_parses",
