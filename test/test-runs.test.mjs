@@ -698,6 +698,18 @@ test('Windows compiler help, dry runs and unread response files cannot verify a 
   assert.equal(analyzeVerificationCommand('tsc -p @scope/app', { cwd })?.isTypecheck, true);
 });
 
+// node --test --test-name-pattern='empty compiler lists' test/test-runs.test.mjs
+test('empty compiler lists preserve later flags and only the last project option takes effect', t => {
+  const cwd = repo(t, { typecheck: 'tsc --types --showConfig', build: 'tsc -P .' });
+  const read = command => analyzeVerificationCommand(command, { cwd });
+  assert.equal(read('npm.cmd run typecheck')?.isTypecheck, false);
+  assert.notEqual(read('tsc.cmd --typeRoots --noCheck')?.isTypecheck, true);
+  for (const command of ['tsc.cmd --types -p packages/other', 'npm.cmd run build -- -p packages/other']) {
+    assert.deepEqual(read(command).tsTypecheckSegments[0].projectArgs, ['packages/other']);
+  }
+  assert.deepEqual(read('tsc.cmd -b . packages/other').tsTypecheckSegments[0].projectArgs, ['.', 'packages/other']);
+});
+
 // node --test --test-name-pattern='Windows package options' test/test-runs.test.mjs
 test('Windows package options cannot give compiler credit for an unexecuted root script', t => {
   const cwd = repo(t, { typecheck: 'tsc -b' });
@@ -714,6 +726,7 @@ test('Windows package options cannot give compiler credit for an unexecuted root
   assert.deepEqual(forwarded.tsTypecheckSegments[0].projectArgs, ['packages/other']);
   writeFileSync(join(cwd, 'package.json'), JSON.stringify({ scripts: {
     typecheck: 'tsc -b packages/other && echo done',
+    other: 'tsc -b packages/other',
     trace: 'tsc -b packages/other --generateTrace',
     build: 'echo start && tsc -b',
   } }));
@@ -721,6 +734,10 @@ test('Windows package options cannot give compiler credit for an unexecuted root
     const run = analyzeVerificationCommand(`npm.cmd run ${script} -- .`, { cwd });
     assert.deepEqual(run.tsTypecheckSegments[0].projectArgs, ['packages/other']);
   }
+  const targets = args => analyzeVerificationCommand(`npm.cmd run other ${args}`, { cwd })?.tsTypecheckSegments[0]?.projectArgs;
+  assert.deepEqual(targets('--cache .'), ['packages/other']);
+  assert.deepEqual(targets('-- .'), ['packages/other', '.']);
+  assert.equal(targets('--unknown .'), undefined);
   const build = analyzeVerificationCommand('npm.cmd run build -- packages/other', { cwd });
   assert.deepEqual(build.tsTypecheckSegments[0].projectArgs, ['packages/other']);
 });

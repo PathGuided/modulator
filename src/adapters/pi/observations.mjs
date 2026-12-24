@@ -1046,16 +1046,19 @@ function parseTscInvocation(args, segCwd, rawText) {
   const explicitFiles = [];
   for (let i = 0; i < args.length; i += 1) {
     const tok = args[i];
+    // --project is a scalar. Only positional build targets accumulate.
     if (/^--?p(?:roject)?$/i.test(tok)) {
-      if (args[i + 1]) projectArgs.push(args[++i]);
+      if (args[i + 1]) projectArgs[0] = args[++i];
       continue;
     }
     if (tok.startsWith('--project=')) {
-      projectArgs.push(tok.slice('--project='.length));
+      projectArgs[0] = tok.slice('--project='.length);
       continue;
     }
     if (RE_TS_VALUE_FLAG.test(tok)) {
-      i += 1;
+      // A list ends before a following option, even when it has no entries.
+      const list = /^--?(?:types|typeRoots|excludeDirectories|excludeFiles)$/i.test(tok);
+      if (!list || !args[i + 1]?.trimStart().startsWith('-')) i += 1;
       continue;
     }
     // Unconsumed @arguments are response files. Their options are unknown.
@@ -1094,6 +1097,20 @@ function isWrappedTestRunner(segments) {
 function isWindowsShell(words, index) {
   const name = basename(withoutToolExtension(words[index])).toLowerCase();
   return name === 'pwsh' || name === 'powershell' || (name === 'cmd' && Boolean(words[index + 1]?.startsWith('/')));
+}
+
+// Before --, npm consumes its own options. If the arity is unclear, a later
+// path cannot safely be assigned to the compiler.
+function npmScriptArgs(args) {
+  const forwarded = [];
+  for (let i = 0; i < args.length; i++) {
+    const arg = args[i];
+    if (arg === '--') return forwarded.concat(args.slice(i + 1));
+    if (!arg.startsWith('-')) forwarded.push(arg);
+    else if (/^--(?:cache|registry|loglevel|userconfig)$/.test(arg)) i += 1;
+    else if (!/^(?:--silent|-s|--verbose|--offline|--ignore-scripts|--[\w-]+=.*)$/.test(arg)) return null;
+  }
+  return forwarded;
 }
 
 function classifyDirectCommandTokens(tokens, segCwd, repoRoot, rawText, depth = 0, timing) {
@@ -1357,7 +1374,7 @@ function classifyDirectCommandTokens(tokens, segCwd, repoRoot, rawText, depth = 
     // A flag or shell expansion in the script position makes the target ambiguous.
     if (timing && scriptName && (scriptName.startsWith('-') || RE_DYNAMIC_TARGET.test(scriptName))) timing.exempt = true;
     if (hooks && (!repoRoot || !effectiveSegCwd)) timing.exempt = true;
-    const cleanExtra = extraArgs.filter((a) => a !== '--');
+    const cleanExtra = headBase === 'npm' ? npmScriptArgs(extraArgs) : extraArgs.filter(a => a !== '--');
 
     // An unresolved script chain may still run a migration or set a longer limit.
     if (timing && depth >= MAX_SCRIPT_RESOLVE_DEPTH) timing.exempt = true;
@@ -1399,7 +1416,7 @@ function classifyDirectCommandTokens(tokens, segCwd, repoRoot, rawText, depth = 
         const summaryIsFinal = !pkg.parsed.scripts[`post${scriptName}`] &&
           (subAnalysis ? subAnalysis.endsWithSummary : isWrappedTestRunner(fallbackSegments));
         const firstTc = subAnalysis?.tsTypecheckSegments[0];
-        if (firstTc && !subAnalysis.escapedCheckout) {
+        if (firstTc && cleanExtra !== null && !subAnalysis.escapedCheckout) {
           return {
             kind: 'ts_typecheck',
             segCwd: firstTc.segCwd ?? pkgDir,
