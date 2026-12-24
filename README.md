@@ -72,6 +72,15 @@ Both headless plugins live in this repository with zero runtime npm dependencies
 - **[OpenCode adapter guide](docs/adapters/opencode-adapter.md)** (`2/7` capabilities)
 - **[Getting Started walkthrough](docs/getting-started.md)** (2-minute harness quickstarts + `$0` disposable sandbox lab)
 
+### 4. Run one unattended build or review
+
+`modulator-harness` needs no interface: give it a spec or a pull request and it returns a JSON result. It uses the models and credentials you configured for Pi. See the **[headless harness guide](docs/headless-harness.md)**.
+
+```sh
+node src/cli/harness.mjs build spec.md --budget 2
+node src/cli/harness.mjs review 41
+```
+
 ---
 
 ## How It Complements `AGENTS.md`

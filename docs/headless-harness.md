@@ -1,0 +1,52 @@
+# Headless harness
+
+`modulator-harness` runs one task without supervision. It has no interface and takes no input while it runs. You can cancel it with Ctrl+C.
+
+```sh
+modulator-harness build spec.md --model deepseek/deepseek-flash --budget 2
+modulator-harness review 41
+modulator-harness review main..my-branch
+```
+
+From a checkout of this repository, use `node src/cli/harness.mjs`.
+
+- **`build`** needs a clean Git checkout and leaves its changes there, uncommitted.
+- **`review`** clones the change to a temporary folder, so your checkout does not change. Pull requests need the GitHub CLI (`gh`) and an `origin` remote that has the pull request.
+
+## Models and credentials
+
+The harness loads the installed Pi as a library (tested with Pi 1.10) and reads `auth.json`, `models.json` and `settings.json` from Pi's agent folder. Any provider in those files works, including OAuth logins. Without `--model`, it uses Pi's default model. Providers that a Pi extension registers are not available, because extensions are not loaded.
+
+## How it works
+
+The model has one tool, `bash`. Each command runs in a new shell with a timeout that the model can set. After each batch of commands, the model sees the turn, context size, cost and time used. The conversation is stored in `transcript.json`, and the model can edit that file to remove content it no longer needs. There is no automatic compaction.
+
+A reply without a tool call is an attempt to finish. Modulator's finish gates run first, then a self-review in a separate copy of the changes. If the review asks for fixes, the model repairs the work and it is reviewed again, up to three reviews in total.
+
+## Results
+
+The result is printed as JSON and saved with `log.jsonl` in `runs/` under the Modulator state folder (`MODULATOR_STATE_DIR`). Old runs are not deleted.
+
+| Outcome | Exit code | Meaning |
+| --- | --- | --- |
+| `finished` | 0 | The build ended with no open finish gate. `reviewed` says whether a self-review passed. |
+| `pass` | 0 | The review found nothing blocking. |
+| `needs-fix` | 1 | The review found a blocking problem. |
+| `error` | 2 | The run could not start, or a model request failed. |
+| `blocked` | 3 | The model stopped with a finish gate or review finding still open, or changed nothing. |
+| `out-of-budget` | 4 | The spending or time limit was reached. A build keeps its partial changes. |
+| `cancelled` | 130 | You stopped the run. |
+
+The spending limit is checked before each request, so the last request can go over it. It needs a model with a price in Pi; for others, only the time limit applies.
+
+## Modulator rules
+
+Universal rules, stack packs (`--stack`), `.modulator/` team packs and trust approval work as they do in Pi. For a review, rules come from your checkout and not from the change under review. `--mode silent` or `--mode off` turns off gates and self-review.
+
+- `use-edit-tools` and `batch-calls` are disabled, because they do not apply to a harness that has only `bash`.
+- The TypeScript and Elixir finish gates do not detect files changed through `bash` ([#42](https://github.com/PathGuided/modulator/issues/42)). Until that is fixed, state the required checks in the spec.
+- `fresh-self-review` skips some frontier models. Those builds report `"reviewed": false`.
+
+## Security
+
+Commands run with your permissions and network access. Environment variables that look like credentials are removed from them, but files such as Pi's `auth.json` stay readable. Use a container or a separate user account for specs and pull requests you do not trust.

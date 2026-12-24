@@ -31,7 +31,8 @@
   ],
   "bin": {
     "modulator": "./src/cli/modulator.mjs",
-    "pi-modulator": "./src/cli/modulator.mjs"
+    "pi-modulator": "./src/cli/modulator.mjs",
+    "modulator-harness": "./src/cli/harness.mjs"
   },
   "exports": {
     ".": "./extensions/modulator.ts",

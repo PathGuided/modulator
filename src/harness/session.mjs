@@ -1,0 +1,260 @@
+// A model, a bash tool and Modulator. The loop takes one task, accepts no input
+// while it runs, and ends with a typed outcome.
+import { execFileSync } from 'node:child_process';
+import { appendFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { basename, join } from 'node:path';
+import { isPathOutsideCheckout } from '../adapters/pi/index.mjs';
+import { parseReviewVerdict } from '../adapters/pi/spawn-review.mjs';
+import { BASH_TOOL, killGroups, runBash } from './bash.mjs';
+import { startModulator } from './modulator.mjs';
+
+const MAX_REFUSED_FINISHES = 8;
+
+const ROLE_PROMPT = {
+  build: `Implement the spec you are given. Leave your changes uncommitted in the working tree; they are compared with the starting commit. When the work is done and checked, reply with a short report: what changed, which checks you ran and their results, and anything incomplete.`,
+  review: `Review the uncommitted change in this disposable copy: \`git status --short\` and \`git diff HEAD\`. Judge whether it does what was asked and what it breaks. Read the surrounding code and run what you need to confirm a finding. Do not fix anything. Reply at the end with only this JSON:
+{"verdict": "pass" | "needs-fix", "summary": "...", "findings": [{"severity": "blocking" | "minor" | "advisory", "summary": "...", "file": "...", "line": 1}]}
+Use "needs-fix" when there is at least one blocking finding.`,
+};
+
+function systemPrompt({ role, cwd, transcriptPath, startText }) {
+  return [
+    `You are working alone in ${cwd}. Nobody will answer questions or approve steps, so decide and continue.`,
+    `Your only tool is bash. Each command starts in a fresh shell in that directory. Set timeout_s for slow commands, and redirect the output of anything you leave running in the background.`,
+    `This conversation is stored in ${transcriptPath} and re-read after your commands run. You may edit it to shorten or remove old content you no longer need. Keep it a valid JSON array and keep every tool call paired with its result. The status line after each result shows the context size, cost and time used.`,
+    `A reply without a tool call ends the task.`,
+    ROLE_PROMPT[role],
+    startText,
+  ].filter(Boolean).join('\n\n');
+}
+
+/** Explain why an edited transcript cannot be sent, or return null when it can. */
+export function transcriptProblem(messages, pendingCallIds = []) {
+  if (!Array.isArray(messages) || messages[0]?.role !== 'user') return 'it must be an array that starts with a user message';
+  let open = new Set();
+  for (const message of messages) {
+    const blocks = Array.isArray(message?.content);
+    if (message?.role === 'toolResult') {
+      if (!blocks || !open.delete(message.toolCallId)) return 'a tool result has no matching tool call';
+      continue;
+    }
+    if (open.size) return 'a tool call has no result';
+    if (message?.role === 'assistant' && blocks) {
+      open = new Set(message.content.filter(block => block?.type === 'toolCall').map(block => block.id));
+    } else if (message?.role !== 'user' || !(blocks || typeof message.content === 'string')) {
+      return 'a message has an unknown role or no content';
+    }
+  }
+  return open.size === pendingCallIds.length && pendingCallIds.every(id => open.has(id))
+    ? null : 'the latest assistant message must stay last';
+}
+
+function git(cwd, ...args) {
+  return execFileSync('git', args, { cwd, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 }).trim();
+}
+
+const textOf = message => message.content.filter(block => block.type === 'text').map(block => block.text).join('\n').trim();
+
+/**
+ * Run one build or review.
+ *
+ * `complete(context, { signal, sessionId })` returns a Pi AssistantMessage.
+ * `spend` is shared with self-reviews, so one limit covers the whole run.
+ */
+export async function runSession({
+  role, task, cwd, repoPath = cwd, complete, model, contextWindow = null, mode = 'active', stacks = [],
+  stateDir, runDir, signal, spend, startedAt = Date.now(), minutes, reviewDepth = 0, onWarning = () => {},
+}) {
+  if (!isPathOutsideCheckout(runDir, cwd)) throw new Error(`Run directory must be outside the checkout: ${runDir}`);
+  mkdirSync(runDir, { recursive: true, mode: 0o700 });
+  const sessionId = `${role}-${basename(runDir)}`;
+  const transcriptPath = join(runDir, 'transcript.json');
+  const log = entry => appendFileSync(join(runDir, 'log.jsonl'), JSON.stringify({ at: new Date().toISOString(), ...entry }) + '\n', { mode: 0o600 });
+  const baseSha = role === 'build' ? git(cwd, 'rev-parse', 'HEAD') : null;
+  const usage = { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, cost: { total: 0 } };
+  const groups = new Set();
+  let reviews = 0;
+  let lastReview = null;
+
+  async function reviewRunner({ workspacePath, signal: reviewSignal, reviewDepth: depth, reviewBrief }) {
+    const result = await runSession({
+      role: 'review', cwd: workspacePath, repoPath, complete, model, contextWindow, mode, stacks, stateDir, spend,
+      startedAt, minutes, onWarning, signal: reviewSignal, reviewDepth: depth,
+      runDir: join(runDir, `review-${++reviews}`),
+      task: [task, reviewBrief && `The builder's own report, not verified:\n\n${reviewBrief}`].filter(Boolean).join('\n\n'),
+    });
+    const decided = result.outcome === 'pass' || result.outcome === 'needs-fix';
+    return {
+      verdict: decided ? result.outcome : 'failed', findings: result.findings ?? [], summary: result.report,
+      ...(decided ? {} : { error: result.reason ?? result.outcome }), usage: result.usage,
+    };
+  }
+
+  const { controller, startText, openGates } = await startModulator({
+    role, mode, cwd, repoPath, stacks, stateDir, scratchDir: join(runDir, 'scratch'), model, sessionId, reviewDepth, reviewRunner, onWarning,
+    onDelivery: (event, actions, outcomes) => log({ type: 'modulator', event: event.type, actions, outcomes }),
+  });
+  const system = systemPrompt({ role, cwd, transcriptPath, startText });
+  let messages = [{ role: 'user', content: task, timestamp: Date.now() }];
+  let turn = 0;
+  let refused = 0;
+  let context = 0;
+  let report = '';
+  log({ type: 'start', role, model, mode, cwd, baseSha, system, task });
+
+  function save() {
+    const text = JSON.stringify(messages, null, 1);
+    writeFileSync(transcriptPath, text, { mode: 0o600 });
+    return text;
+  }
+
+  function say(text) {
+    messages.push({ role: 'user', content: text, timestamp: Date.now() });
+    log({ type: 'harness', text });
+  }
+
+  async function end(outcome, { reason = null, ...rest } = {}) {
+    if (outcome === 'out-of-budget' || outcome === 'cancelled') {
+      await controller.onCancelOrTimeout({ kind: outcome === 'cancelled' ? 'cancelled' : 'timeout', reason });
+    }
+    save();
+    const result = { outcome, reason, report, turns: turn, usage, ...rest };
+    log({ type: 'end', ...result });
+    return result;
+  }
+
+  async function runCall(call, truncatedReply) {
+    const input = { ...call.arguments };
+    const reject = text => ({ content: [{ type: 'text', text }], isError: true });
+    if (truncatedReply) return reject('Your reply was cut off, so this command was not run. Send it again in smaller parts.');
+    if (call.name !== 'bash' || typeof input.command !== 'string' || !input.command.trim()) {
+      return reject('Not run. Call bash with a non-empty "command" string.');
+    }
+    const event = { toolCallId: call.id, toolName: 'bash', input };
+    const block = await controller.onToolCall(event);
+    if (block?.block) return reject(block.reason);
+    const timeoutS = Number.isFinite(input.timeout_s) ? Math.min(86400, Math.max(1, input.timeout_s)) : 120;
+    const run = await runBash({ command: input.command, timeoutS, cwd, signal, groups });
+    const isError = run.exitCode !== 0;
+    const content = [{ type: 'text', text: run.text }];
+    const changed = await controller.onToolResult({
+      ...event, content, isError, exitCode: run.exitCode, timedOut: run.timedOut, cancelled: run.cancelled,
+      details: { truncation: { truncated: run.truncated } },
+    });
+    return { content: changed?.content ?? content, isError };
+  }
+
+  async function runCalls(reply, calls) {
+    const written = save();
+    const results = [];
+    for (const call of calls) {
+      const { content, isError } = await runCall(call, reply.stopReason === 'length');
+      results.push({ role: 'toolResult', toolCallId: call.id, toolName: call.name, content, isError, timestamp: Date.now() });
+      if (signal.aborted) return;
+    }
+    let note = '';
+    try {
+      const text = readFileSync(transcriptPath, 'utf8');
+      if (text !== written) {
+        const edited = JSON.parse(text);
+        const problem = transcriptProblem(edited, calls.map(call => call.id));
+        if (problem) throw new Error(problem);
+        messages = edited;
+        note = ' | transcript edit applied';
+      }
+    } catch (error) {
+      note = ` | transcript edit ignored: ${error.message}`;
+    }
+    const elapsed = Math.floor((Date.now() - startedAt) / 60000);
+    results.at(-1).content.push({
+      type: 'text',
+      text: `[harness] turn ${turn} | context ${context}${contextWindow ? ` of ${contextWindow}` : ''} tokens | $${spend.usd.toFixed(2)} of $${spend.limit.toFixed(2)} | ${elapsed} of ${minutes} min${note}`,
+    });
+    messages.push(...results);
+    for (const result of results) log({ type: 'message', message: result });
+  }
+
+  /** Return a final result, or null after telling the model why it is not finished. */
+  async function tryFinish(reply) {
+    report = textOf(reply);
+    const refuse = text => {
+      if (++refused >= MAX_REFUSED_FINISHES) return end('blocked', { reason: text, findings: lastReview?.findings });
+      say(text);
+      return null;
+    };
+    if (reply.stopReason === 'length') return refuse('Your reply was cut off. Continue.');
+
+    if (role === 'review') {
+      const parsed = parseReviewVerdict(reply);
+      if (!parsed) return refuse('Reply with only the JSON verdict described in your instructions.');
+      if (parsed.findings.some(finding => finding.severity === 'blocking')) parsed.verdict = 'needs-fix';
+      const attempt = await controller.onFinishAttempt({
+        finish_kind: 'review_verdict', verdict: parsed.verdict, signal,
+        review_result: { reviewer_session_id: sessionId, ...parsed, error: null },
+      });
+      if (attempt.refused) return refuse(attempt.reason);
+      report = parsed.summary;
+      return end(parsed.verdict, { findings: parsed.findings });
+    }
+
+    // A commit would leave Modulator and the reviewer with an empty diff.
+    if (git(cwd, 'rev-parse', 'HEAD') !== baseSha) {
+      return refuse(`HEAD moved from the starting commit. Run \`git reset --soft ${baseSha}\` so your changes are uncommitted, then finish.`);
+    }
+    if (!git(cwd, 'status', '--porcelain')) return end('blocked', { reason: 'The model finished without changing anything.' });
+
+    const attempt = await controller.onFinishAttempt({ finish_kind: 'stop', signal, review_brief: report.slice(0, 4000) });
+    if (attempt.reviewResult) lastReview = attempt.reviewResult;
+    if (signal.aborted) return null;
+    if (attempt.refused) {
+      if (spend.usd >= spend.limit) return null;
+      if (attempt.reviewBlocked || (attempt.reviewResult && !['pass', 'needs-fix'].includes(attempt.reviewResult.verdict))) {
+        return end('blocked', { reason: `Self-review did not complete: ${attempt.reviewResult?.error ?? attempt.reason}` });
+      }
+      return refuse(attempt.reason);
+    }
+    const gates = openGates();
+    if (gates.length) return end('blocked', { reason: `Finish checks still open: ${gates.join(', ')}` });
+    if (lastReview && lastReview.verdict !== 'pass') {
+      return end('blocked', { reason: 'The last self-review asked for fixes and no later review passed.', findings: lastReview.findings });
+    }
+    return end('finished', { reviewed: lastReview?.verdict === 'pass', findings: lastReview?.findings ?? [] });
+  }
+
+  try {
+    for (;;) {
+      if (signal.aborted) {
+        return await (signal.reason?.name === 'TimeoutError'
+          ? end('out-of-budget', { reason: `Time limit of ${minutes} minutes reached.` })
+          : end('cancelled', { reason: 'The run was cancelled.' }));
+      }
+      if (spend.usd >= spend.limit) return await end('out-of-budget', { reason: `Spending limit of $${spend.limit.toFixed(2)} reached.` });
+
+      const reply = await complete({ systemPrompt: system, messages, tools: [BASH_TOOL] }, { signal, sessionId });
+      turn += 1;
+      log({ type: 'message', message: reply });
+      for (const key of ['input', 'output', 'cacheRead', 'cacheWrite']) usage[key] += reply.usage?.[key] ?? 0;
+      const cost = reply.usage?.cost?.total ?? 0;
+      usage.cost.total += cost;
+      spend.usd += cost;
+      context = ['input', 'output', 'cacheRead', 'cacheWrite'].reduce((sum, key) => sum + (reply.usage?.[key] ?? 0), 0);
+      if (signal.aborted) continue;
+      if (reply.stopReason === 'error' || reply.stopReason === 'aborted') {
+        return await end('error', { reason: reply.errorMessage ?? 'The model request failed.' });
+      }
+
+      messages.push(reply);
+      await controller.onTurnStart();
+      controller.onMessageEnd({ message: reply });
+      const calls = reply.content.filter(block => block.type === 'toolCall');
+      if (calls.length) await runCalls(reply, calls);
+      else {
+        const result = await tryFinish(reply);
+        if (result) return result;
+      }
+      controller.onTurnEnd();
+    }
+  } finally {
+    killGroups(groups);
+  }
+}
