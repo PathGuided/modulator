@@ -1649,8 +1649,8 @@ const RE_INLINE_SCRIPT = new RegExp(
 const RE_PIPED_SCRIPT = /\|[ \t]*(?:\S*\/)?(?:node|bun|python[\d.]*|ruby|perl|php)(?:[ \t]+-[\w-]*(?:=\S*)?)*[ \t]*(?=$|[\n;&|)])/;
 const RE_BACKGROUND_JOB = /(?<![&<>|])&(?![&>])/;
 
+const RE_FIND_COMMAND = new RegExp(String.raw`${RE_COMMAND_START}find(?=\s|$)`);
 // `find` with `/` among its paths. Paths end at the first test, such as `-name`.
-const RE_FIND_COMMAND = new RegExp(String.raw`${RE_COMMAND_START}(?:(?:command|env[ \t]+-i|sudo[ \t]+-n)[ \t]+)?find(?=\s|$)`);
 const RE_ROOT_SEARCH = new RegExp(
   String.raw`${RE_COMMAND_START}find(?:[ \t]+-(?:[HLPEXdsx]+|O\d|D[ \t]+\w+))*(?:[ \t]+--)?(?:[ \t]+[^\s;&|()<>!-][^\s;&|()<>]*)*[ \t]+/+(?=[\s;&|)<>]|$)`);
 // Commands that finish quickly or only read what a search prints.
@@ -1698,12 +1698,12 @@ function simplifyForTiming(command) {
   return list.replace(/^(?:set[ \t]+[-+][euxvCaf]+[ \t]*(?:;|&&)[ \t]*)+/, '');
 }
 
-function rootSearchSyntax(command) {
-  if (!command?.includes('find')) return '';
-  // A quoted predicate still ends the path list, even when its operand is "/".
-  const shell = shellSyntax(command.replace(/(?<=[ \t])(["'])(\/+|-[\w-]+|!|\{\})\1(?=[\s;&|)]|$)/g, '$2'), true)
+// Use the same command boundaries for root detection, action checks and
+// the quick-command list. A leading redirect must not hide a find action.
+function searchSyntax(command) {
+  return shellSyntax(command.replace(/(?<=[ \t])(["'])(\/+|-[\w-]+|!|\{\})\1(?=[\s;&|)]|$)/g, '$2'), true)
+    .replace(/(?:&|\d)?>>?(?:&\d|[ \t]*[^\s;&|()]*)/g, ' ')
     .replace(/(^|[\n;&|(])([ \t]*)(?:command|env[ \t]+-i|sudo[ \t]+-n)[ \t]+(?=find[ \t])/g, '$1$2');
-  return RE_ROOT_SEARCH.test(shell) ? shell : '';
 }
 
 // A short limit stops the whole command. Use normal timing for mixed commands.
@@ -1714,7 +1714,7 @@ function isQuickSearch(shell, command) {
   const parts = timingCommands(command);
   if (!parts) return false;
   for (const part of parts) {
-    if (!RE_FIND_COMMAND.test(shellSyntax(part))) continue;
+    if (!RE_FIND_COMMAND.test(searchSyntax(part))) continue;
     const find = /\bfind\b/.exec(part);
     if (!find) continue;
     // Quoted arrays and "$@" can expand into several words, including actions.
@@ -1725,8 +1725,7 @@ function isQuickSearch(shell, command) {
     if (/(?:^|\s)-(?:exec|ok)(?:dir)?\b/.test(args.replace(/['"\\]/g, '')) ||
         /\$[\w{(@#?!*$'"-]/.test(args)) return false;
   }
-  return shell.replace(/(?:&|\d)?>>?(?:&\d|[ \t]*[^\s;&|()]*)/g, '')
-    .split(/[\n;&|()]/).every(part => RE_QUICK_COMMAND.test(part));
+  return shell.split(/[\n;&|()]/).every(part => RE_QUICK_COMMAND.test(part));
 }
 
 /**
@@ -1746,7 +1745,8 @@ function missingTimeLimit(command, cwd) {
   const exposed = command.includes('find') && command.includes('$(')
     ? exposeCommandSubstitutions(command) : command;
   // Before the exemptions: `find / -name migrate` is not a migration.
-  const search = rootSearchSyntax(exposed);
+  const syntax = exposed?.includes('find') ? searchSyntax(exposed) : '';
+  const search = RE_ROOT_SEARCH.test(syntax) ? syntax : '';
   if (search && isQuickSearch(search, exposed)) return 'search';
   const timing = { exempt: false, unparsed: false, packageCommand: false, workspaceSelected: false };
   const analysis = analyzeVerificationCommand(command, { cwd, timing });

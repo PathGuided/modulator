@@ -369,6 +369,9 @@ test('commands without a limit get a time limit by kind of command', async (t) =
     [{ command: 'cd app\ntimeout 1h make' }, undefined],
     // Some searches of the whole disk never finish.
     [{ command: 'find / -name "tsc" -type f 2>/dev/null | head -10' }, 120],
+    [{ command: '2>/dev/null find / -name tsc | head' }, 120],
+    [{ command: 'find / -print -quit; 2>/dev/null find . -exec prisma migrate deploy --schema {} \\;' }, undefined],
+    [{ command: 'find / -print -quit; 2>/dev/null find . -exec timeout 900 make {} \\;' }, undefined],
     [{ command: '# locate compiler\nfind / -name tsc | head -10' }, 120],
     [{ command: 'cd app && find -L "/" -name tsc' }, 120],
     [{ command: 'which tsc || time sudo find /usr / -name tsc' }, 120],
