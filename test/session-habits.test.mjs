@@ -16,7 +16,7 @@ function load(t, rows) {
 test('counts each operation in a shell command, not text inside quotes or heredocs', () => {
   assert.deepEqual(kinds(shellActions("cd app && rg -n 'a; b && c' src; sed -n 1,9p x.ts 2>/dev/null; git diff --stat; npm test")), ['lookup', 'lookup', 'diff', 'check']);
   assert.deepEqual(kinds(shellActions("cat > src/a.ts <<'EOF'\nnpm test; ls\nEOF")), ['script_edit']);
-  assert.deepEqual(kinds(shellActions("python3 - <<'PY'\nPath('a').write_text('x')\nPY")), ['shell', 'script_edit']);
+  assert.deepEqual(kinds(shellActions("python3 - <<'PY'\nPath('a').write_text('x')\nPY")), ['script_edit']);
 });
 
 test('reads commands and patches out of a Codex script', () => {
@@ -197,4 +197,36 @@ test('interrupted Pi replies count as responses without executing their proposed
 test('a patch header search is read-only and a quoted command key still identifies a check', () => {
   const script = 'await tools.exec_command({cmd:"rg -F \'*** Update File: a\' src"}); await tools.exec_command({"cmd":"npm test"})';
   assert.deepEqual(kinds(codexScriptActions(script)), ['lookup', 'check']);
+});
+
+// node --test --test-name-pattern='in-place edit' test/session-habits.test.mjs
+test('one in-place edit counts once and keeps its retry identity', () => {
+  const turns = [false, true].map(ok => ({ actions: shellActions("sed -i 's/old/new/' a", ok) }));
+  const stats = sessionHabits({ turns }, { minTurns: 1 });
+  assert.equal(stats.actions, 2);
+  assert.equal(stats.bundled, 0);
+  assert.equal(stats.blind_retries, 1);
+  assert.equal(stats.script_edits, 1);
+});
+
+// node --test --test-name-pattern='dynamic command' test/session-habits.test.mjs
+test('a dynamic command shares no failure status with a literal patch', () => {
+  const script = 'await tools.apply_patch("*** Begin Patch\\n*** Update File: a\\n*** End Patch"); await tools.exec_command({cmd: testCommand})';
+  const actions = codexScriptActions(script, false);
+  assert.deepEqual(actions.map(a => [a.kind, a.ok]), [['edit', null], ['other', null]]);
+});
+
+// node --test --test-name-pattern='partial Pi batch' test/session-habits.test.mjs
+test('a partial Pi batch counts only the calls completed before cancellation', t => {
+  const message = { role: 'assistant', stopReason: 'toolUse', content: [
+    { type: 'toolCall', id: 'a', name: 'read', arguments: { path: 'a' } },
+    { type: 'toolCall', id: 'b', name: 'edit', arguments: { path: 'a' } },
+    { type: 'toolCall', id: 'c', name: 'bash', arguments: { command: 'npm test' } },
+  ] };
+  const session = load(t, [
+    { type: 'message_end', message },
+    { type: 'turn_end', message, toolResults: [{ role: 'toolResult', toolCallId: 'a', isError: false }] },
+    { type: 'agent_settled', aborted: true },
+  ]);
+  assert.deepEqual(kinds(session.turns[0].actions), ['lookup']);
 });

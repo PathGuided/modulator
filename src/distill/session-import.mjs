@@ -52,10 +52,11 @@ export function shellActions(command, ok = null) {
       const piped = /^[ \t]*\|(?!\|)/.test(source.slice(offset));
       action.showsPatch = !redirect.stdout && !piped && !/\s--output(?:=|\s)/.test(bare) && isGitDiffCommand(line);
     }
-    actions.push(action);
     if (IN_PLACE.test(text) || (/^(python[\d.]*|node|bun|deno|ruby)\b/.test(text) && SCRIPT_WRITE.test(part))) {
-      actions.push({ kind: 'script_edit', path: null, ok: result });
+      action.kind = 'script_edit';
+      action.path = null;
     }
+    actions.push(action);
   }
   return actions;
 }
@@ -81,9 +82,7 @@ export function toolActions(name, args = {}, ok = null) {
 
 const QUOTED = String.raw`(?:String\.raw)?(["'\`])((?:\\.|(?!\1)[^\\])*)\1`;
 const JS_LITERAL = new RegExp(QUOTED, 'g');
-const LOADED_SHELL = /eval\(load\([^)]*\)\)\(\s*(?:load\([^)]*\)\s*\+\s*)?$/;
-const CMD_ARGUMENT = /\bexec_command\s*\(\s*\{[^{}]*?(?:\bcmd|"cmd"|'cmd')\s*:\s*$/;
-const PATCH_ARGUMENT = /\bapply_patch\s*\(\s*$/;
+const SCRIPT_CALL = /\b(exec_command|apply_patch|eval\(load\([^)]*\)\))\s*\(\s*/g;
 const unescape = text => text.replace(/\\(n|["'`])/g, (_, c) => (c === 'n' ? '\n' : c));
 
 /** Codex can run a small script per call. Take the shell commands and patches out of it. */
@@ -93,18 +92,28 @@ export function codexScriptActions(script, ok = null) {
   if (/^\s*\*\*\* (?:Begin Patch|(?:Add|Update|Delete) File:)/.test(text)) {
     calls.push({ patch: text.trimStart() });
   } else {
-    // Match each complete literal once. Commands and patches can contain examples
-    // of one another, so inspect the call site before interpreting the contents.
-    for (const match of text.matchAll(JS_LITERAL)) {
-      const prefix = text.slice(Math.max(0, match.index - 1024), match.index);
-      const value = match[0].startsWith('String.raw') ? match[2] : unescape(match[2]);
-      if (PATCH_ARGUMENT.test(prefix)) calls.push({ patch: value });
-      else if (LOADED_SHELL.test(prefix) || CMD_ARGUMENT.test(prefix)) calls.push({ shell: value });
+    // Mask data before finding calls. Keep dynamic arguments as operations
+    // even when their contents cannot be recovered without running the script.
+    const values = [];
+    const code = text.replace(JS_LITERAL, (literal, quote, value, index) => {
+      if (value === 'cmd' && /^\s*:/.test(text.slice(index + literal.length))) return 'cmd';
+      const dynamic = quote === '`' && value.includes('${');
+      values.push(dynamic ? null : literal.startsWith('String.raw') ? value : unescape(value));
+      return '@' + (values.length - 1) + '@';
+    }).replace(/\/\/[^\n]*|\/\*[\s\S]*?\*\//g, ' ');
+    for (const match of code.matchAll(SCRIPT_CALL)) {
+      const args = code.slice(match.index + match[0].length);
+      const key = match[1] === 'apply_patch' ? 'patch' : 'shell';
+      const literal = match[1] === 'exec_command'
+        ? /^\{[^{}]*?\bcmd\s*:\s*@(\d+)@\s*[,}]/.exec(args)
+        : /^(?:load\([^)]*\)\s*\+\s*)?@(\d+)@\s*[,)]/.exec(args);
+      calls.push(literal ? { [key]: values[literal[1]] } : {});
     }
   }
   const result = calls.length === 1 ? ok : null;
   const actions = calls.flatMap(({ patch, shell }) => {
-    if (shell !== undefined) return shellActions(shell, result);
+    if (shell != null) return shellActions(shell, result);
+    if (patch == null) return [{ kind: 'other', ok: result }];
     return [...patch.matchAll(/^\*\*\* (?:Add|Update|Delete) File: (.+)$/gm)]
       .map(m => ({ kind: 'edit', path: m[1].trim(), ok: result }));
   });
@@ -192,7 +201,19 @@ const IMPORTERS = {
   },
   pi(rows) {
     const results = new Map(), turns = []; let model = null;
-    const messages = rows.filter(r => (r.type === 'message' || r.type === 'message_end') && r.message).map(r => r.message);
+    const messages = [], executed = new Map();
+    let pending = null;
+    for (const row of rows) {
+      if ((row.type === 'message' || row.type === 'message_end') && row.message) {
+        messages.push(row.message);
+        if (row.message.role === 'assistant') pending = row.message;
+      } else if (row.type === 'turn_end' && pending && Array.isArray(row.toolResults)) {
+        // A cancellation can end the turn after executing only a prefix.
+        executed.set(pending, row.toolResults.length);
+        messages.push(...row.toolResults.filter(r => r?.role === 'toolResult'));
+        pending = null;
+      }
+    }
     for (const m of messages) {
       if (m.role !== 'toolResult') continue;
       const code = m.details?.exitCode;
@@ -204,7 +225,7 @@ const IMPORTERS = {
       // Pi records interrupted replies even when the harness skips their calls.
       const skipped = m.stopReason === 'error' || m.stopReason === 'aborted' || m.stopReason === 'length';
       const calls = skipped ? [] : array(m.content).filter(b => b?.type === 'toolCall');
-      turns.push(calls.flatMap(b => toolActions(b.name, b.arguments, results.get(b.id) ?? null)));
+      turns.push(calls.slice(0, executed.get(m)).flatMap(b => toolActions(b.name, b.arguments, results.get(b.id) ?? null)));
     }
     return { model, turns };
   },
