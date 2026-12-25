@@ -1397,6 +1397,7 @@ export async function createOpenCodePluginRuntime(ctx = {}, options = {}, env = 
     packsDir: config.packsDir,
     repoPath,
     stacks: config.stacks,
+    opinions: parseCommaList(pickEnv(env, 'OPENCODE_MODULATOR_OPINIONS', 'MODULATOR_OPINIONS')),
     detectStacks: config.stacks === null,
     includeUniversal: config.includeUniversal,
     registry,

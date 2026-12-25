@@ -88,6 +88,7 @@ function createCatalogFixture() {
       trigger('node_esm_ts_import_error', result),
       trigger('elixir_source_edited', both),
       expectation('path_found', result),
+      trigger('file_access_succeeded', result),
       expectation('edit_succeeded', result),
       expectation('file_parses', both),
       expectation('native_edit', result),
@@ -469,6 +470,12 @@ describe('Model exclusions protect frontier/high-cost models from workhorse habi
 
   it('keeps universal safety, recovery, output hygiene, regression, and compiler obligations active across all models', () => {
     const allModelRuleIds = [
+      'prefer-functional-js',
+      'prefer-class-typescript',
+      'prefer-functional-ui',
+      'prefer-minimal-changes',
+      'prefer-test-first',
+      'prefer-defensive-boundaries',
       'environment-facts',
       'review-brief',
       'block-root-traversal',

@@ -16,6 +16,10 @@ Resolution rules:
 - **Explicit disablement:** any higher-precedence pack or team config can disable a rule by ID via `disabled_rules` (for example, disabling `fresh-self-review` to avoid an extra review session).
 - **Protected ceilings:** adapter safety checks and user spend/retry ceilings live outside overridable pack IDs.
 
+## Optional styles
+
+[Opinion packs](opinion/README.md) let a user select build preferences such as functional JavaScript or test-first development. They use stack precedence and leave automatic stack detection active.
+
 ## Bundled Packs
 
 | Pack | Layer | Guide & Manifest | Purpose |
