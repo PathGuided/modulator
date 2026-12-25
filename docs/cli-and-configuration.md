@@ -258,7 +258,9 @@ CLAUDE_MODULATOR_WITNESS="" claude --settings "$HOME/modulator-claude.json"
 
 In the same way, `PI_MODULATOR_SECOND_LOOK=""` starts one Pi session without a second look.
 
-These models cost money and receive your code, so a repository cannot choose them. Modulator does not read these settings from `.modulator/config.json`, and it ignores this file, with a warning, if it is inside the project. A value or setting that Modulator does not recognize gives a warning and is ignored.
+A repository's `.modulator/config.json` cannot set these models. Modulator warns and ignores your user config if it is inside the project. It also warns and skips any setting or value it does not recognize.
+
+Before you trust a folder in Claude Code, [check the project's `.claude/settings.json`](adapters/claude-code-adapter.md#security). Once you trust the folder, Claude Code can load witness settings from `env` in that file. The selected providers can receive your code and bill you for requests.
 
 ## Second look in Pi
 
