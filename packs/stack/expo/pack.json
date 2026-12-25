@@ -1,0 +1,40 @@
+{
+  "schema_version": "pathguided-modulator-rule-pack/v2",
+  "pack_id": "pathguided-stack-expo",
+  "layer": "stack",
+  "version": "1.0.0",
+  "owner": "pathguided",
+  "digest": "sha256:bd6844d4805985416d2382210d52526391a0bb386e7ec1bc66640821004f9ccb",
+  "description": "Version-aware API guidance for Expo projects.",
+  "rules": [
+    {
+      "id": "expo-api-reference",
+      "pack": "stack",
+      "description": "Consult the matching Expo reference when working on this package’s routes or configuration.",
+      "when": {
+        "event": "tool_result",
+        "role": "build",
+        "tool": [
+          "read",
+          "edit",
+          "write"
+        ],
+        "detector": "framework_source",
+        "params": {
+          "framework": "expo"
+        }
+      },
+      "do": {
+        "tell": "Expo ({framework_version}). Confirm the SDK version for this app, then check its matching API reference before using Expo Router or native module APIs."
+      },
+      "limit": {
+        "per_session": 2,
+        "cooldown_turns": 8
+      },
+      "tags": [
+        "expo",
+        "documentation"
+      ]
+    }
+  ]
+}

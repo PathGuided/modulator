@@ -144,6 +144,8 @@ When nobody has chosen stacks, Pi, DSH, OpenCode and `modulator explain` load th
 | --- | --- |
 | `mix.exs` | `elixir` |
 | `tsconfig.json`, or a `package.json` that lists `typescript` in `dependencies` or `devDependencies` | `typescript-node` |
+| A `package.json` that lists `next` in `dependencies` or `devDependencies` | [`nextjs`](behavior-context.md) |
+| A `package.json` that lists `expo` in `dependencies` or `devDependencies` | [`expo`](behavior-context.md) |
 | `Cargo.toml` | [`rust`](../packs/stack/rust/README.md) |
 | `go.mod` | [`go`](../packs/stack/go/README.md) |
 | `pytest.ini`, or pytest configured or listed in `pyproject.toml`, or configured in `setup.cfg` or `tox.ini` | [`python-pytest`](../packs/stack/python-pytest/README.md) |
@@ -152,7 +154,7 @@ When nobody has chosen stacks, Pi, DSH, OpenCode and `modulator explain` load th
 - **Where it looks:** the folder where Pi started, or the checkout root in DSH and OpenCode, and files tracked by Git up to three folders below it. It skips `node_modules`, `deps`, `_build`, `vendor`, `test`, `tests`, `fixtures`, `__fixtures__` and `examples`, links that leave the project, and files over 1 MiB. A malformed `package.json` is ignored.
 - For each filename above, detection checks the starting folder first, then up to 200 matching tracked paths in subfolders, ordered by depth and then by path. If your project falls outside that range, set `MODULATOR_STACK` explicitly or use `modulator explain --stack typescript-node` to inspect a specific stack.
 - **When the rules apply:** only in `build`. Changes are tracked from the moment the session enters `build`.
-- **Cost:** in `build`, Modulator hashes the files of each loaded stack after each edit and shell command. In a test project with 2,000 TypeScript files this added about 0.3 seconds each time.
+- **Cost:** in `build`, Modulator hashes the files of each loaded stack with a finish check after each edit and shell command. In a test project with 2,000 TypeScript files this added about 0.3 seconds each time. The [Next.js and Expo reminders](behavior-context.md) only inspect package metadata for file tools.
 - **Large projects:** Modulator cannot verify a stack's finish check when the stack has more than 4,000 files or 16 MiB of input, or when its files could not be listed or read since the session started. It then turns that check off, also for a stack that you named. The finish is not refused for it, self-review and the other rules still run, and the check is never recorded as passed. In Pi, `/modulator status` and `/modulator explain` give the reason. If the project drops below the limit during the session, the check applies again.
 - **Projects without a TypeScript compiler:** the TypeScript finish check is also off when no task file (such as `package.json` or a `Makefile`) names a type checker and no compiler is in `node_modules` or on `PATH`. If your project checks types in another way, name the command in a `package.json` script. The check then applies again.
 - **Rust, Go and Python projects without the tool:** the check is off when its command is not installed, could not start or found no tests. It applies again once the command has worked.

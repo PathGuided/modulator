@@ -27,6 +27,8 @@ const PACKS_DIR = resolve(ROOT, 'packs');
 const REQUIRED_PACKS = [
   'packs/universal/pack.json',
   'packs/stack/typescript-node/pack.json',
+  'packs/stack/nextjs/pack.json',
+  'packs/stack/expo/pack.json',
   'packs/stack/elixir/pack.json',
   'packs/stack/rust/pack.json',
   'packs/stack/go/pack.json',
@@ -63,7 +65,7 @@ function createCatalogFixture() {
   const expectation = (name, events) => ({ name, events, supportsExpect: true, run: unavailable });
 
   return createRegistry({
-    facts: ['facts', 'nearby', 'current', 'regressed', 'regressed_check', 'problems', 'file', 'parse_error', 'review_brief', 'unchecked_files'],
+    facts: ['facts', 'nearby', 'current', 'regressed', 'regressed_check', 'problems', 'file', 'parse_error', 'review_brief', 'framework_version', 'unchecked_files'],
     detectors: [
       trigger('always'),
       trigger('broad_traversal_blocked', ['tool_call']),
@@ -84,6 +86,9 @@ function createCatalogFixture() {
       trigger('edits_unchecked', finish),
       trigger('defect_marked_advisory', finish),
       trigger('diff_not_reviewed', finish),
+      trigger('framework_source', result, {
+        framework: { type: 'enum', values: ['nextjs', 'expo'], required: true }, major: integer(1, 9999),
+      }),
       trigger('ts_source_edited', both),
       trigger('node_esm_ts_import_error', result),
       trigger('elixir_source_edited', both),
@@ -484,6 +489,8 @@ describe('Model exclusions protect frontier/high-cost models from workhorse habi
       'limit-test-time',
       'limit-command-time',
       'verify-after-edit',
+      'nextjs-api-reference',
+      'expo-api-reference',
       'ts-typecheck-before-finish',
       'ts-node-esm-import-extension',
       'elixir-compile-and-test-before-finish',
