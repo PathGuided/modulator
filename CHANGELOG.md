@@ -35,6 +35,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - In Pi, a notice tells the user once per session when the agent first edits a source file in the default `chat` role, where the build checks are off. The model does not see it. Start with `--modulator-role chat` to stay in `chat` without the notice (`docs/cli-and-configuration.md`).
 - `npm run rehearse` runs a scripted session in each supported setup, without model calls, and shows which rules reach the model and which are off (`docs/getting-started.md`).
 - Rules can use `"model": { "exclude_group": "frontier" }` instead of listing model names. The list comes from the installed Modulator version, and versions without it reject a pack that uses the group (`packs/README.md`).
+- Six optional style preferences for `build`, such as `functional-js` and `minimal-changes`. Turn them on with `MODULATOR_OPINIONS` in Pi, `dsh` or OpenCode. They only advise and are off by default (`packs/opinion/README.md`).
+- Stack packs for Next.js and Expo load automatically. In a `build`, they remind the agent to check the API reference for the project's version when it opens or edits a route or configuration file. They never hold a finish. Setting `MODULATOR_STACK` replaces automatic loading (`docs/behavior-context.md`).
+- `modulator-harness build --protocol` requires a passing check on the final changes for medium and hard specs, and also a plan and a look at the final diff for hard ones. It is experimental and off by default (`docs/behavior-protocol.md`).
+- `node scripts/behavior-eval.mjs` runs a small development test of an agent's first choices and its recovery after a refused finish. It runs offline unless you supply a model (`docs/behavior-evaluation.md`).
 
 ### Changed
 - Renamed the repository and package from `PathGuided/pi-modulator` (`@pathguided/pi-modulator`) to **`PathGuided/modulator`** (**`@pathguided/modulator`**) to reflect multi-harness support, while preserving the `pi-modulator` CLI alias and legacy state-directory detection.
