@@ -1,4 +1,7 @@
 import assert from 'node:assert/strict';
+import { existsSync, mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import test from 'node:test';
 import { SETUPS, findDelivered, rehearse } from '../scripts/rehearse-setups.mjs';
 
@@ -35,8 +38,20 @@ test('Pi with the build skill: the report shows the role, the held finish, the s
   assert.ok(report.messages.every(({ text }) => !text.includes('Phase 1')));
 });
 
-test('OpenCode: a rule that the host cannot run is off with its reason and adds nothing', async () => {
+test('OpenCode: reports unsupported rules as off and leaves the caller’s Git index untouched', async (t) => {
+  const dir = mkdtempSync(join(tmpdir(), 'rehearsal-index-'));
+  const index = join(dir, 'index');
+  const previous = process.env.GIT_INDEX_FILE;
+  t.after(() => {
+    if (previous === undefined) delete process.env.GIT_INDEX_FILE;
+    else process.env.GIT_INDEX_FILE = previous;
+    rmSync(dir, { recursive: true, force: true });
+  });
+  process.env.GIT_INDEX_FILE = index;
+
   const report = await rehearse(setup('opencode'));
+  assert.equal(existsSync(index), false);
+  assert.equal(process.env.GIT_INDEX_FILE, index);
   assert.match(report.rules.off.find(({ id }) => id === 'green-checkpoint').reason, /refuse_finish/);
   assert.equal(report.review.possible, false);
   assert.deepEqual([...at(report, 'tests fail again'), ...at(report, 'first finish')], []);

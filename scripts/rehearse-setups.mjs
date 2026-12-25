@@ -10,7 +10,7 @@
 import { execFileSync, spawnSync } from 'node:child_process';
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { delimiter, dirname, join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { apply as applyDshPlugin } from '../src/adapters/dsh/index.mjs';
@@ -59,10 +59,7 @@ const STEPS = [
   { label: 'second finish', tool: 'finish' },
 ].map((step, index) => ({ ...step, callId: `call-${index + 1}` }));
 
-function makeWorkspace() {
-  // Pi resolves links in its folder, so use the real path everywhere.
-  const outer = realpathSync(mkdtempSync(join(tmpdir(), 'modulator-rehearsal-')));
-  const repo = join(outer, 'repo');
+function initializeRepo(repo) {
   const files = {
     '.gitignore': 'node_modules/\n',
     'package.json': `${JSON.stringify({ name: 'rehearsal', type: 'module', scripts: { test: 'node --test', typecheck: 'tsc --noEmit' } }, null, 2)}\n`,
@@ -80,18 +77,10 @@ function makeWorkspace() {
     writeFileSync(join(repo, path), text);
   }
   chmodSync(join(repo, 'node_modules/.bin/tsc'), 0o755);
-  // The self-review starts `pi` from PATH. This one answers in its place, so no review can reach a provider.
-  const verdict = JSON.stringify({ verdict: 'pass', findings: [], summary: 'Stand-in review.' });
-  mkdirSync(join(outer, 'bin'));
-  writeFileSync(join(outer, 'bin', 'pi'), `#!/usr/bin/env node
-require('node:fs').appendFileSync(${JSON.stringify(join(outer, 'reviews'))}, 'x');
-console.log(JSON.stringify({ type: 'message_end', message: { role: 'assistant', stopReason: 'stop', content: [{ type: 'text', text: ${JSON.stringify(verdict)} }] } }));
-`, { mode: 0o755 });
   const git = (...args) => execFileSync('git', ['-c', 'user.name=Rehearsal', '-c', 'user.email=rehearsal@example.invalid', ...args], { cwd: repo });
   git('init', '-q', '-b', 'main');
   git('add', '.');
   git('commit', '-q', '-m', 'Start');
-  return { outer, repo, stateDir: join(outer, 'state'), agentDir: join(outer, 'agent') };
 }
 
 /** Set variables for one session. Settings from the user's shell must not change the result. */
@@ -126,7 +115,7 @@ async function runPi({ setup, workspace, model, pi: { piAgent, piAi } }) {
   modelRuntime.registerNativeProvider(faux.provider);
   const resourceLoader = new piAgent.DefaultResourceLoader({
     cwd: repo, agentDir, noExtensions: true, noSkills: true,
-    additionalExtensionPaths: [join(ROOT, 'extensions', 'modulator.ts')],
+    additionalExtensionPaths: [join(ROOT, 'scripts', 'rehearsal-extension.ts')],
     additionalSkillPaths: [join(ROOT, 'skills')],
   });
   await resourceLoader.reload();
@@ -385,7 +374,6 @@ function describeRules({ entries, role, tools, delivered, unseen }) {
 
 /** Run one setup and report what reached the model. */
 export async function rehearse(setup, { model = DEFAULT_MODEL } = {}) {
-  // Find Pi before the stand-in reviewer is first on PATH.
   const pi = setup.adapter === 'pi' ? await loadHostPi() : null;
   const runs = {};
   const repos = [];
@@ -393,15 +381,19 @@ export async function rehearse(setup, { model = DEFAULT_MODEL } = {}) {
   let explained;
   try {
     for (const mode of ['active', 'off']) {
-      const workspace = makeWorkspace();
+      // Pi resolves links in its folder, so use the real path everywhere.
+      const outer = realpathSync(mkdtempSync(join(tmpdir(), 'modulator-rehearsal-')));
+      const workspace = { outer, repo: join(outer, 'repo'), stateDir: join(outer, 'state'), agentDir: join(outer, 'agent') };
       workspaces.push(workspace);
       repos.push(workspace.repo);
       const env = {
         PI_CODING_AGENT_DIR: workspace.agentDir, MODULATOR_STATE_DIR: workspace.stateDir, MODULATOR_MODE: mode,
-        PATH: join(workspace.outer, 'bin') + delimiter + process.env.PATH,
+        GIT_CONFIG_NOSYSTEM: '1', GIT_CONFIG_GLOBAL: join(outer, 'empty.gitconfig'),
         ...(setup.role && { MODULATOR_ROLE: setup.role }),
       };
       runs[mode] = await withEnv(env, async () => {
+        // Even git init and add must run without the caller's checkout, index or hooks.
+        initializeRepo(workspace.repo);
         if (mode === 'active') {
           let json = '';
           await runCli(['explain', '--json', '--adapter', setup.adapter, '--repo', workspace.repo, '--model', model],
@@ -412,7 +404,7 @@ export async function rehearse(setup, { model = DEFAULT_MODEL } = {}) {
         return HOSTS[setup.adapter]({ setup, workspace, model, pi });
       });
     }
-    const [{ stateDir, repo, outer }] = workspaces;
+    const [{ stateDir, repo }] = workspaces;
     const records = createRecordStore({ stateDir, repoPath: repo }).readAll();
     const { active, off } = runs;
     const roles = [...new Set(records.map((record) => record.role))];
@@ -429,7 +421,7 @@ export async function rehearse(setup, { model = DEFAULT_MODEL } = {}) {
       stacks: packs.filter(({ layer }) => layer === 'stack').map(({ pack_id: pack, detected_from: file }) => ({ pack, file })),
       capabilities: explained.adapter.capabilities,
       review: review && !reviewOff
-        ? { possible: true, started: existsSync(join(outer, 'reviews')) ? readFileSync(join(outer, 'reviews'), 'utf8').length : 0 }
+        ? { possible: true, started: existsSync(join(stateDir, 'reviews')) ? readFileSync(join(stateDir, 'reviews'), 'utf8').length : 0 }
         : { possible: false, reason: reviewOff },
       skill: setup.skill ? {
         file: `skills/${setup.skill}/SKILL.md`, bytes: Buffer.byteLength(skillText),
