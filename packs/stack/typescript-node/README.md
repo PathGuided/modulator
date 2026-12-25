@@ -13,3 +13,6 @@ Stack-layer rule pack for TypeScript projects targeting Node.js (`packs/stack/ty
    - **Trigger:** Failed `bash` command verified by `node_esm_ts_import_error` (correlating Node ESM resolution / `TS2834` / `TS2835` / `ERR_MODULE_NOT_FOUND` with an existing local target).
    - **Guidance:** Fix the relative import using the emitted extension (`.js` / `.mjs`) while preserving module and typecheck settings.
    - **Expectation:** `esm_import_fixed_cleanly` within 4 turns.
+
+3. **`typescript-safety`**
+   - A [native edit](../../../docs/stack-signals.md) that adds a suppression or unsafe assertion can prompt a review of narrowing and validation. This reminder leaves the typecheck obligation unchanged.

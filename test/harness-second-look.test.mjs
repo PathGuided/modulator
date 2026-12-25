@@ -231,15 +231,29 @@ test('the second look is skipped outside active mode and without a turn to act o
   assert.match(offResult.second_look.reason, /off mode/);
 
   const short = scripted([fix('+'), text('Done.'), text(PASS)]);
-  const shortResult = await build(setup(t), short.complete, { maxTurns: 2, secondLook: lookAt(scripted([])) });
+  const shortResult = await build(setup(t), short.complete, { maxTurns: 3, secondLook: lookAt(scripted([])) });
   assert.equal(shortResult.outcome, 'finished', shortResult.reason);
   assert.match(shortResult.second_look.reason, /turn limit/);
 });
 
+test('a second look is skipped after the last available review', async t => {
+  const look = scripted([text(REQUIREMENTS)]);
+  const script = scripted([
+    fix('*'), text('Done.'), text(REJECT),
+    fix('/'), text('Fixed.'), text(REJECT),
+    fix('+'), text('Fixed again.'), text(PASS),
+  ]);
+  const result = await build(setup(t), script.complete, { secondLook: lookAt(look) });
+  assert.equal(look.contexts.length, 0);
+  assert.equal(result.outcome, 'finished', result.reason);
+  assert.equal(result.reviewed, true);
+  assert.match(result.second_look.reason, /review limit/);
+});
+
 test('a continued session does not ask for a second look again', async t => {
   const repo = setup(t);
-  const first = scripted([fix('+'), text('Done.'), text(PASS), bash('node -e "1"')]);
-  const stopped = await build(repo, first.complete, { maxTurns: 3, secondLook: lookAt(scripted([text(REQUIREMENTS)])) });
+  const first = scripted([fix('+'), text('Done.'), text(PASS), bash('node -e "1"'), bash('node -e "2"')]);
+  const stopped = await build(repo, first.complete, { maxTurns: 4, secondLook: lookAt(scripted([text(REQUIREMENTS)])) });
   assert.equal(stopped.outcome, 'turn-limit');
   assert.equal(stopped.second_look.status, 'delivered');
 
@@ -273,6 +287,8 @@ test('the second-look helpers pick sections, parse replies and build a frozen di
   writeFileSync(join(repo.cwd, 'new file.mjs'), 'export const fresh = true;\n');
   const diff = changeSnapshot(repo.cwd);
   assert.match(diff, /\+export const add = \(a, b\) => a \+ b;/);
+  assert.throws(() => changeSnapshot(repo.cwd, { maxChars: diff.length - 1 }), /size limit/);
+  assert.throws(() => changeSnapshot(repo.cwd, { deadline: 0 }), /time limit/);
   assert.match(diff, /\+export const fresh = true;/);
   assert.equal(git(repo.cwd, 'diff', '--cached', '--name-only'), '', 'the index is unchanged');
   assert.equal(git(repo.cwd, 'ls-files', '--others', '--exclude-standard'), 'new file.mjs');

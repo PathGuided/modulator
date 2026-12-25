@@ -141,7 +141,7 @@ export async function runSession({
   }
 
   log({ type: 'session', version: 3, id: sessionId, timestamp: now(), cwd });
-  const { controller, startText, openGates, reviewRequired, parentLimits, events, unrestoredChecks, lastReview: restoredReview } = await startModulator({
+  const { controller, startText, openGates, reviewRequired, canReviewAgain, parentLimits, events, unrestoredChecks, lastReview: restoredReview } = await startModulator({
     role, mode, cwd, repoPath, stacks, stateDir, scratchDir: join(runDir, 'scratch'), model, sessionId, reviewDepth, reviewRunner, onWarning,
     fileTools: fileTools.length > 0, saved,
     onDelivery: (event, actions, outcomes) => log({ type: 'modulator', timestamp: now(), event: event.type, actions, outcomes }),
@@ -305,11 +305,13 @@ export async function runSession({
    */
   async function finish(fields, reviewSettled) {
     if (secondLook && !secondLookRecord) {
-      const skipReason = mode !== 'active' ? `Modulator is in ${mode} mode.`
-        : !lastReview || !reviewSettled ? 'No self-review passed for the current changes.'
-          : earlierSecondLook ? 'The saved session already had a second look.'
-            : turn - earlierTurns >= maxTurns ? 'The turn limit leaves no turn to act on it.'
-              : spend.usd >= spend.limit ? `The spending limit of $${spend.limit.toFixed(2)} was reached.` : null;
+      let skipReason;
+      if (mode !== 'active') skipReason = `Modulator is in ${mode} mode.`;
+      else if (!lastReview || !reviewSettled) skipReason = 'No self-review passed for the current changes.';
+      else if (earlierSecondLook) skipReason = 'The saved session already had a second look.';
+      else if (maxTurns - (turn - earlierTurns) < 2) skipReason = 'The turn limit leaves too few turns to edit and report.';
+      else if (!canReviewAgain()) skipReason = 'The review limit leaves no review for another edit.';
+      else if (spend.usd >= spend.limit) skipReason = `The spending limit of $${spend.limit.toFixed(2)} was reached.`;
       const { message, ...record } = skipReason
         ? { model: secondLook.model, status: 'skipped', reason: skipReason, cost_usd: 0 }
         : await runSecondLook({

@@ -51,13 +51,15 @@ export function detectStacks(root) {
     const file = readSmallFileInsideCheckout(root, path);
     if (!file) continue;
     for (const name of Object.keys(stackDependencies(file.text))) {
-      if (!packages.has(name)) packages.set(name, path);
+      const key = name === '@prisma/client' ? 'prisma' : name;
+      if (!packages.has(key)) packages.set(key, path);
     }
   }
   return [
     { stack: 'typescript-node', file: find('tsconfig.json') ?? packages.get('typescript') },
     { stack: 'nextjs', file: packages.get('next') },
     { stack: 'expo', file: packages.get('expo') },
+    { stack: 'prisma', file: packages.get('prisma') },
     { stack: 'elixir', file: find('mix.exs') },
     { stack: 'rust', file: find('Cargo.toml') },
     { stack: 'go', file: find('go.mod') },

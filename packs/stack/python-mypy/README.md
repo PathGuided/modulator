@@ -12,4 +12,6 @@ After a change to a `.py` or `.pyi` file or a `pyproject.toml`, the finish is he
 
 Limit: a run for one folder, such as `mypy src/app`, counts, because many projects check only that folder.
 
+**Multiple projects.** Run the check in each edited project that configures this tool, for example `cd services/api && mypy .`. Another project's configuration alone cannot require this tool in a nested Python project with its own manifest. See [project coverage](../../../docs/project-checks.md).
+
 A command counts only if it exits with 0 while the files stay the same. [Require a command after editing files](../../README.md#require-a-command-after-editing-files) describes pipes, undone edits and large projects. To turn the rule off, use `none` or your own list of [stacks](../../../docs/cli-and-configuration.md#automatic-stack-packs), or add its ID to `disabled_rules` in `.modulator/config.json`.

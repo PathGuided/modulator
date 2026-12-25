@@ -2,9 +2,9 @@
   "schema_version": "pathguided-modulator-rule-pack/v2",
   "pack_id": "pathguided-stack-typescript-node",
   "layer": "stack",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "owner": "pathguided",
-  "digest": "sha256:3830ef96dd9120317822c630db02f61ece398c116f161e6d7a27ca591f5175ab",
+  "digest": "sha256:9baea39bc6b87792d120642649cd253e2d93261ca0e06860dbf6b756877f8dd3",
   "description": "TypeScript on Node.js stack pack enforcing head-verified typechecking before build finish and clean Node ESM relative import extension recovery.",
   "rules": [
     {
@@ -69,6 +69,32 @@
         "node",
         "esm",
         "recovery"
+      ]
+    },
+    {
+      "id": "typescript-safety",
+      "pack": "stack",
+      "description": "Check for a new suppression or unsafe escape from the type checker.",
+      "when": {
+        "event": "tool_result",
+        "role": "build",
+        "tool": [
+          "edit"
+        ],
+        "detector": "stack_signal",
+        "params": {
+          "signal": "typescript-safety"
+        }
+      },
+      "do": {
+        "tell": "This edit appears to add a TypeScript suppression or unsafe assertion. Check whether narrowing, validation at the boundary or correcting the type would address the cause. Explain any necessary exception."
+      },
+      "limit": {
+        "per_session": 1
+      },
+      "tags": [
+        "typescript-node",
+        "guidance"
       ]
     }
   ]

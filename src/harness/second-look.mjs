@@ -133,10 +133,18 @@ export function formatSecondLookMessage({ model, mode, picks }) {
  * once, so later edits do not change what the second look saw. Reading changes
  * neither the index nor the object store.
  */
-export function changeSnapshot(cwd) {
+export function changeSnapshot(cwd, { maxChars = SECOND_LOOK_MAX_CHARS, deadline = Infinity } = {}) {
+  const parts = [];
+  function append(text) {
+    maxChars -= text.length;
+    if (maxChars < 0) throw new Error('The task and change exceed the size limit.');
+    parts.push(text);
+  }
   const git = (args, codes = [0]) => {
+    const remaining = Math.ceil(deadline - Date.now());
+    if (remaining <= 0) throw new Error('The time limit for reading the change was reached.');
     const run = spawnSync('git', args, {
-      cwd, encoding: 'utf8', timeout: 10_000, maxBuffer: 8 * 1024 * 1024, detached: !hangupStopsRun,
+      cwd, encoding: 'utf8', timeout: Math.min(remaining, 10_000), maxBuffer: 8 * 1024 * 1024, detached: !hangupStopsRun,
       stdio: ['ignore', 'pipe', 'ignore'],
     });
     if (run.error) throw run.error;
@@ -144,13 +152,10 @@ export function changeSnapshot(cwd) {
     return run.stdout;
   };
   const flags = ['--no-ext-diff', '--no-textconv', '--no-color'];
-  const parts = [git(['diff', ...flags, 'HEAD', '--'])];
+  append(git(['diff', ...flags, 'HEAD', '--']));
   for (const path of git(['ls-files', '--others', '--exclude-standard', '-z']).split('\0').filter(Boolean)) {
-    try {
-      parts.push(git(['diff', ...flags, '--no-index', '--', '/dev/null', path], [0, 1]));
-    } catch {
-      parts.push(`New file not shown: ${path}\n`);
-    }
+    const diff = git(['diff', ...flags, '--no-index', '--', '/dev/null', path], [0, 1]);
+    append(diff);
   }
   return parts.join('');
 }
@@ -172,16 +177,18 @@ export async function runSecondLook({ secondLook, task, cwd, spend, signal, rema
     ...record, status, ...fields, cost_usd: usage.cost.total, usage, elapsed_ms: Date.now() - startedAt,
   });
 
+  const deadline = startedAt + Math.min(SECOND_LOOK_TIMEOUT_MS, remainingMs);
   let request;
   try {
-    request = buildSecondLookPrompt({ task, diff: changeSnapshot(cwd) });
+    const maxChars = SECOND_LOOK_MAX_CHARS - (typeof task === 'string' ? task.length : 0);
+    request = buildSecondLookPrompt({ task, diff: changeSnapshot(cwd, { maxChars, deadline }) });
   } catch (error) {
     return done('skipped', { reason: `The change could not be read: ${error.message}` });
   }
   if (!request) return done('skipped', { reason: 'The change is empty or the task and change exceed the size limit.' });
   record.mode = request.mode;
 
-  const timeoutMs = Math.min(secondLook.timeoutMs ?? SECOND_LOOK_TIMEOUT_MS, Math.floor(remainingMs));
+  const timeoutMs = Math.min(secondLook.timeoutMs ?? SECOND_LOOK_TIMEOUT_MS, Math.floor(deadline - Date.now()));
   if (!(timeoutMs > 0)) return done('skipped', { reason: 'The time limit leaves no time for a second look.' });
   const callSignal = AbortSignal.any([signal, AbortSignal.timeout(timeoutMs)]);
   const context = {

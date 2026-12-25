@@ -2,10 +2,9 @@
 // text is executed, logged or interpreted as a command.
 import { createHash } from 'node:crypto';
 import { createStackSession } from '../adapters/stack-session.mjs';
-import { computePackDigest, createStubAdapter, SCHEMA_VERSIONS } from '../contracts/index.mjs';
-import { createEngine } from '../core/index.mjs';
+import { computePackDigest, SCHEMA_VERSIONS } from '../contracts/index.mjs';
 import { createDefaultRegistry } from '../detectors/index.mjs';
-import { loadBundledPacks } from '../packs/index.mjs';
+import { createProbe, loadProbe, shuffle } from './probe-helpers.mjs';
 import { createSeededRng } from './stats.mjs';
 
 const hash = text => createHash('sha256').update(text).digest('hex');
@@ -61,27 +60,20 @@ function teamException(base) {
 }
 
 function fixture(task, registry) {
-  const loaded = loadBundledPacks({ stacks: [task.stack], includeUniversal: false, registry });
-  if (!loaded.ok) throw new Error(loaded.errors.join('\n'));
-  const packs = loaded.packs.map(item => item.pack);
-  let rule = packs.flatMap(pack => pack.rules).find(item => item.id === task.ruleId);
-  if (!rule) throw new Error(`Missing behavior probe rule ${task.ruleId}`);
+  const { packs, rule } = loadProbe(task, registry);
   if (task.id === 'pytest-focused') {
     const team = teamException(rule);
     packs.push(team);
-    rule = team.rules[0];
+    return { task, rule: team.rules[0], packs, registry };
   }
   return { task, rule, packs, registry };
 }
 
 // Replay trusted adapter observations for the fixed menu. Every simulated
 // command exits zero. Only a check on the new snapshot can satisfy the gate.
-function startProbe({ task, rule, packs, registry }, model, arm) {
-  const adapter = createStubAdapter();
-  const engine = createEngine({
-    mode: 'active', registry, capabilities: adapter.getCapabilities(), packs,
-    disabledRules: packs.flatMap(p => p.rules.map(r => r.id)).filter(id => id !== rule.id),
-    approvedTeamDigests: packs.filter(p => p.layer === 'team').map(p => p.digest),
+function startProbe(fixture, model, arm) {
+  const { task, rule } = fixture;
+  const dispatch = createProbe(fixture, model, {
     timingStudy: arm === 'gated' ? null : { arm: {
       baseline: 't0-none', upfront: 't1-upfront', timed: 't2-trigger',
     }[arm] },
@@ -89,27 +81,12 @@ function startProbe({ task, rule, packs, registry }, model, arm) {
   const check = task.stack === 'python-pytest'
     ? createStackSession({ fileRules: [rule] }).fileChecks[0] : null;
   const prefix = check?.prefix ?? 'ts';
-  let seq = 0;
   const facts = {
     [prefix + '_input_digest']: after,
     [prefix + '_baseline_input_digest']: before,
     [prefix + '_previous_input_digest']: before,
     [prefix + '_last_verified_input_digest']: before,
   };
-  function dispatch(type, fields = {}) {
-    const event = {
-      schema_version: SCHEMA_VERSIONS.EVENT, role: 'build', phase: 'build', session_id: 'probe',
-      type, model, turn: seq, seq: seq++, call_id: type === 'tool_result' ? 'call-' + seq : null,
-      ...fields,
-    };
-    const decision = engine.evaluate(event);
-    const outcomes = adapter.applyDecision(decision, event);
-    if (outcomes.length) engine.reportDelivery(outcomes);
-    if (outcomes.some(o => o.status !== 'delivered') || decision.actions.length > 1) {
-      throw new Error('Unexpected delivery in single-rule probe');
-    }
-    return decision.actions[0];
-  }
   dispatch('start');
   const edit = dispatch('tool_result', {
     tool: 'edit', path: task.path, is_error: false, observations: { facts: { ...facts } },
@@ -136,15 +113,6 @@ function startProbe({ task, rule, packs, registry }, model, arm) {
       return action?.message;
     },
   };
-}
-
-function shuffle(values, random) {
-  const result = [...values];
-  for (let i = result.length - 1; i > 0; i--) {
-    const j = Math.floor(random() * (i + 1));
-    [result[i], result[j]] = [result[j], result[i]];
-  }
-  return result;
 }
 
 function sumTokens(rows) {
