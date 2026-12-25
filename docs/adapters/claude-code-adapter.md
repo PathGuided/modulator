@@ -189,7 +189,7 @@ The witness check replaces a `claude` or `pi` review for which you set no `CLAUD
 
 ### Choose the models
 
-The first of these that is set applies: `CLAUDE_MODULATOR_WITNESS`, `MODULATOR_WITNESS`, `witness_models` in `~/.config/modulator/config.json`. That file takes only `provider/model` names, and [its other settings](../cli-and-configuration.md#your-own-defaults-for-pi) do not apply to Claude Code. A model can end with a thinking level, such as `openai/gpt-5:high`. `xhigh` and `max` are lowered to `high`.
+The first of these that is set applies: `CLAUDE_MODULATOR_WITNESS`, `MODULATOR_WITNESS`, `witness_models` in `~/.config/modulator/config.json`. That file takes only `provider/model` names, or `self` for the session's own model. [Its other settings](../cli-and-configuration.md#your-own-defaults-for-pi) do not apply to Claude Code. A model can end with a thinking level, such as `openai/gpt-5:high`. `xhigh` and `max` are lowered to `high`.
 
 The models cost money and receive your code, so Modulator never reads them from `.modulator/config.json` or `.env`. An unusable setting turns the check off, with a message at the session start.
 
