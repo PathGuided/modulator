@@ -2,7 +2,16 @@
 // (`~/.pi/agent/auth.json`, `models.json`, `settings.json`).
 import { loadHostPi } from '../adapters/pi/host-pi.mjs';
 
-export async function openPiModel(reference, cwd) {
+const THINKING_LEVELS = ['off', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max'];
+
+/** Lower a Pi thinking level to `cap`, such as `max` or `xhigh` to `high`. */
+export function capThinkingLevel(level, cap) {
+  if (!cap || !THINKING_LEVELS.includes(cap)) return level;
+  return THINKING_LEVELS.indexOf(level) > THINKING_LEVELS.indexOf(cap) ? cap : level;
+}
+
+/** `thinkingCap` sets the highest thinking level used, whatever the reference or settings ask for. */
+export async function openPiModel(reference, cwd, { thinkingCap = null } = {}) {
   const { piAgent, piAi } = await loadHostPi();
   const runtime = await piAgent.ModelRuntime.create({ refreshOnCreate: false });
   // The checkout must not choose the model or endpoint for an unattended run.
@@ -15,12 +24,13 @@ export async function openPiModel(reference, cwd) {
   if (!model) throw new Error(error ?? `Model "${wanted}" not found.`);
   if (!await runtime.checkAuth(model.provider)) throw new Error(`Pi has no credentials for provider "${model.provider}".`);
 
-  const level = piAi.clampThinkingLevel(model, thinkingLevel ??
-    settings.getModelThinkingLevel(model.provider, model.id) ?? settings.getDefaultThinkingLevel() ?? 'medium');
+  const level = capThinkingLevel(piAi.clampThinkingLevel(model, thinkingLevel ??
+    settings.getModelThinkingLevel(model.provider, model.id) ?? settings.getDefaultThinkingLevel() ?? 'medium'), thinkingCap);
   const retry = settings.getRetrySettings();
   return {
     label: `${model.provider}/${model.id}`,
     contextWindow: model.contextWindow,
+    thinking: level,
     priced: Boolean(model.cost?.input || model.cost?.output),
     warning,
     retry: (request, signal) => piAi.retryAssistantCall(request, retry, signal),

@@ -51,7 +51,8 @@ It detects the project's [stacks](cli-and-configuration.md#automatic-stack-packs
 - **Existing config:** `init` does not change a config that differs from the new one. `--force` replaces the whole file and names the settings it removed.
 - **New stacks:** a `stacks` list replaces automatic detection. Run `modulator init --force` after you add a stack. Without a detected stack, `init` leaves the list out, so detection stays on.
 - **OpenCode:** it cannot hold a finish, so it does not start when the config names a stack with a finish check. The printed command turns those checks off with `OPENCODE_MODULATOR_DISABLE_RULES`.
-- **Another model for the review:** `--review-model <provider/model>` adds the model to the printed Pi and `modulator-harness` commands. The config cannot store it. `--second-look` does the same, because this version has no separate second look. If Pi has two or more providers, `init` suggests this.
+- **Another model for the review:** `--review-model <provider/model>` adds the model to the printed Pi and `modulator-harness` commands. The config cannot store it.
+- **An extra check after review:** `--second-look <provider/model>` adds a separate [second look](headless-harness.md) to the harness build command. You can choose different models for the two steps. Pi only has one review, so its command uses `--review-model` if supplied and otherwise uses the model named by `--second-look`.
 - **Credentials:** to count providers, `init` parses Pi's `auth.json` and `models.json` on your machine and keeps only the provider names. It does not print or store anything else from them.
 - **Other options:** `--mode <active|silent|off>`, `--cwd <dir>` and `--json`.
 

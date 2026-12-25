@@ -24,10 +24,6 @@ export function checkInitFlags(flags) {
   for (const name of ['review-model', 'second-look']) {
     if (flags[name] !== undefined && !RE_MODEL.test(flags[name])) throw new Error(`Expected --${name} <provider/model>`);
   }
-  // Both choose the model of the one review that a build gets.
-  if (flags['review-model'] && flags['second-look'] && flags['review-model'] !== flags['second-look']) {
-    throw new Error('A build gets one review, so --review-model and --second-look cannot name different models');
-  }
 }
 
 const shellQuote = (text) => /^[\w./:@+-]+$/.test(text) ? text : `'${text.replaceAll("'", `'\\''`)}'`;
@@ -70,13 +66,14 @@ function rulesOpenCodeCannotRun(stacks) {
     .map((rule) => rule.id);
 }
 
-function nextSteps(id, { config, reviewModel, env }) {
+function nextSteps(id, { config, reviewModel, secondLook, env }) {
   const task = '"Implement and verify the change"';
   if (id === 'pi') {
+    const piReviewer = reviewModel ?? secondLook;
     return {
       commands: [
         'pi install git:github.com/PathGuided/modulator',
-        `pi --modulator-role build${reviewModel ? ` --modulator-review-model ${reviewModel}` : ''}`,
+        `pi --modulator-role build${piReviewer ? ` --modulator-review-model ${piReviewer}` : ''}`,
       ],
       note: `Install once. The build role turns on finish checks${config.mode === 'active' ? ' and may start one review, billed by your provider' : ''}.`,
     };
@@ -107,7 +104,7 @@ function nextSteps(id, { config, reviewModel, env }) {
   const mode = config.mode === 'active' ? '' : ` --mode ${config.mode}`; // The harness does not read the mode in the config.
   return {
     commands: [
-      `${harness} build ../spec.md${mode}${reviewModel ? ` --review-model ${reviewModel}` : ''}`,
+      `${harness} build ../spec.md${mode}${reviewModel ? ` --review-model ${reviewModel}` : ''}${secondLook ? ` --second-look ${secondLook}` : ''}`,
       `${harness} review main..HEAD${mode}`,
     ],
     note: 'Unattended, experimental, and uses your Pi models. A build needs a clean checkout, so commit .modulator/config.json first.',
@@ -144,11 +141,12 @@ export function cmdInit(flags, io, env = process.env) {
   const status = unchanged ? 'unchanged' : dryRun ? 'preview' : exists ? 'replaced' : 'created';
   if (status === 'created' || status === 'replaced') writeFileAtomic(configPath, text);
 
-  const reviewModel = flags['review-model'] ?? flags['second-look'];
+  const reviewModel = flags['review-model'];
+  const secondLook = flags['second-look'];
   const found = Object.keys(HARNESSES).map((id) => ({ id, name: HARNESSES[id], path: findCommand(id, env) })).filter(({ path }) => path);
   const hasPi = found.some(({ id }) => id === 'pi');
   if (hasPi) found.push({ id: 'modulator-harness', name: 'modulator-harness', path: sourcePath('./harness.mjs') });
-  const harnesses = found.map((harness) => ({ ...harness, ...nextSteps(harness.id, { config, reviewModel, env }) }));
+  const harnesses = found.map((harness) => ({ ...harness, ...nextSteps(harness.id, { config, reviewModel, secondLook, env }) }));
   const providers = hasPi ? listPiProviders(env) : [];
 
   const notes = [];
@@ -158,22 +156,29 @@ export function cmdInit(flags, io, env = process.env) {
   if (canonicalizeRepoPath(checkout) !== canonicalizeRepoPath(root)) {
     notes.push(`dsh and OpenCode read the config of the checkout root, ${checkout}, not of this folder.`);
   }
-  if (flags['second-look']) {
-    notes.push(`This version has no separate second look. The commands use ${flags['second-look']} as the review model instead.`);
+  if (secondLook) {
+    if (hasPi) {
+      notes.push('The harness can ask for a second look after a passing review in active mode. Its provider bills the request and receives the task and changes.');
+      notes.push(reviewModel
+        ? 'Pi has one review and uses --review-model. Only the harness uses --second-look.'
+        : `Pi has no separate second look. Its command uses ${secondLook} for the review instead.`);
+    } else {
+      notes.push('Pi is not on PATH, so no command uses --second-look.');
+    }
   }
   if (reviewModel) {
     notes.push(hasPi
       ? 'The config cannot store a review model. Pass the flag, or set MODULATOR_REVIEW_MODEL for Pi. Its provider bills the review and receives your code changes, spec and messages.'
       : `Only Pi and modulator-harness can review with another model, and Pi is not on PATH, so ${reviewModel} is not used.`);
-  } else if (providers.length > 1) {
+  } else if (!secondLook && providers.length > 1) {
     const names = `${providers.slice(0, 4).join(', ')}${providers.length > 4 ? ', ...' : ''}`;
-    notes.push(`Pi has ${providers.length} providers (${names}). For a second look by another model, add --modulator-review-model <provider/model>. Its provider bills the review and receives your code changes, spec and messages.`);
+    notes.push(`Pi has ${providers.length} providers (${names}). For a review by another model, add --modulator-review-model <provider/model>. Its provider bills the review and receives your code changes, spec and messages.`);
   }
 
   if (flags.json) {
     io.stdout(`${JSON.stringify({
       ok: true, status, dry_run: dryRun, repo_path: root, config_path: configPath, config,
-      detected_stacks: stacks, harnesses, pi_providers: providers, review_model: reviewModel ?? null, notes,
+      detected_stacks: stacks, harnesses, pi_providers: providers, review_model: reviewModel ?? null, second_look: secondLook ?? null, notes,
     }, null, 2)}\n`);
     return 0;
   }

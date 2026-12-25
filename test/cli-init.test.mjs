@@ -102,7 +102,6 @@ test('init rejects invalid flags and writes nothing', async t => {
   for (const args of [
     ['--bogus'], ['extra'], ['--mode', 'loud'], ['--mode', 'off', '--mode', 'active'], ['--state-dir', ws.state], ['--stack', 'go'],
     ['--cwd', ws.repo, '--repo', ws.repo], ['--review-model', 'no-provider'], ['--review-model', 'a/b;touch x'], ['--second-look', 'a/$(x)'],
-    ['--review-model', 'a/b', '--second-look', 'c/d'],
   ]) {
     // In this process, because a new one for each case takes seconds. The folder keeps a wrongly accepted flag out of the checkout.
     const folder = args.includes('--cwd') || args.includes('--repo') ? [] : ['--cwd', ws.repo];
@@ -153,11 +152,15 @@ test('the dsh command from init creates a patch that names the plugin', { skip: 
 test('init passes the chosen review model and mode to the commands, never to the config', t => {
   const ws = workspace(t);
   ws.install('pi');
-  for (const flag of ['--review-model', '--second-look']) {
-    const { harnesses, config } = ws.run(['init', '--dry-run', '--json', '--mode', 'silent', flag, 'acme/model:high']).json();
-    const [pi, harness] = harnesses.map(({ commands }) => commands.join('\n'));
-    assert.match(pi, /--modulator-review-model acme\/model:high$/m);
-    assert.match(harness, /build .*--mode silent --review-model acme\/model:high$/m);
+  for (const [args, piModel] of [
+    [['--review-model', 'acme/review'], 'acme/review'],
+    [['--second-look', 'acme/extra:high'], 'acme/extra:high'],
+    [['--review-model', 'acme/review', '--second-look', 'acme/extra:high'], 'acme/review'],
+  ]) {
+    const { harnesses, config } = ws.run(['init', '--dry-run', '--json', '--mode', 'silent', ...args]).json();
+    const [pi, harness] = harnesses;
+    assert.ok(pi.commands.at(-1).endsWith('--modulator-review-model ' + piModel));
+    assert.ok(harness.commands[0].endsWith('--mode silent ' + args.join(' ')), harness.commands[0]);
     assert.deepEqual(Object.keys(config), ['schema_version', 'mode']);
   }
 });

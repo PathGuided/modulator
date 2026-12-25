@@ -34,6 +34,9 @@ Options:
   --mode <active|silent|off>           Modulator mode (default: MODULATOR_MODE or active)
   --protocol                           Require current check evidence and a plan for hard tasks (build or continue)
   --pi-tools                           Give the model Pi's read, edit and write tools as well as bash
+  --second-look <provider/model[:thinking]>
+                                       After the self-review passes, ask this model once, without tools,
+                                       which parts of the spec to check again (build or continue)
 
 "build" needs a clean checkout and leaves its changes there, uncommitted.
 "continue" needs a checkout that already contains the saved session's changes.
@@ -175,6 +178,7 @@ async function run(argv, openModel, cancel) {
       stack: { type: 'string', multiple: true, default: [] }, mode: { type: 'string', default: process.env.MODULATOR_MODE || 'active' },
       protocol: { type: 'boolean', default: false },
       'pi-tools': { type: 'boolean', default: false },
+      'second-look': { type: 'string' },
       help: { type: 'boolean', short: 'h' },
     },
   });
@@ -187,6 +191,8 @@ async function run(argv, openModel, cancel) {
   if (!['build', 'review'].includes(role) || !target || positionals.length > 2) throw new Error(`Expected "build <spec.md>", "continue <session.json>" or "review <PR>". See --help.`);
   if (!['active', 'silent', 'off'].includes(values.mode)) throw new Error('--mode must be active, silent or off.');
   if (role === 'review' && values.protocol) throw new Error('--protocol applies to build and continue.');
+  if (role === 'review' && values['second-look'] !== undefined) throw new Error('--second-look applies to build and continue.');
+  if (values['second-look'] !== undefined && !values['second-look'].trim()) throw new Error('--second-look needs a model, such as openai/gpt-5.5-mini.');
   if (role === 'review' && values['review-model']) throw new Error('--review-model applies to build. Use --model to choose the reviewer.');
   if (role === 'build' && values.spec !== undefined) throw new Error('--spec applies to review. Give a build its spec as "build <spec.md>".');
   const reviewSpec = values.spec === undefined ? null : readTask(values.spec);
@@ -221,9 +227,14 @@ async function run(argv, openModel, cancel) {
   const createFileTools = values['pi-tools'] ? await openPiFileTools() : null;
   const model = await openModel(values.model, root);
   const reviewModel = values['review-model'] ? await openModel(values['review-model'], root) : model;
-  for (const { warning, priced, label } of new Set([model, reviewModel])) {
+  // One short answer is enough, so a high thinking level only adds cost.
+  const secondLookModel = values['second-look'] ? await openModel(values['second-look'], root, { thinkingCap: 'high' }) : null;
+  for (const { warning, priced, label } of new Set([model, reviewModel, secondLookModel].filter(Boolean))) {
     if (warning) warn(warning);
     if (!priced) warn(`Pi has no price for ${label}, so its requests do not count toward the spending limit.`);
+  }
+  if (secondLookModel?.label === model.label) {
+    warn(`--second-look uses the build model (${model.label}). A different model gives a more independent look.`);
   }
 
   const startedAt = Date.now();
@@ -246,6 +257,9 @@ async function run(argv, openModel, cancel) {
         reviewer: { complete: reviewModel.complete, retry: reviewModel.retry, model: reviewModel.label, contextWindow: reviewModel.contextWindow },
         mode: values.mode, stacks: values.stack, stateDir, runDir, spend, minutes, onWarning: warn,
         createFileTools, saved, maxTurns, signal, startedAt, protocol: values.protocol,
+        secondLook: secondLookModel && {
+          complete: secondLookModel.complete, retry: secondLookModel.retry, model: secondLookModel.label, thinking: secondLookModel.thinking,
+        },
       });
     } catch (error) {
       if (!signal.aborted) throw error;
@@ -265,6 +279,7 @@ async function run(argv, openModel, cancel) {
     rmSync(workspace, { recursive: true, force: true });
     await model.close?.();
     if (reviewModel !== model) await reviewModel.close?.();
+    await secondLookModel?.close?.();
   }
 }
 
