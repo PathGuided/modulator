@@ -1188,25 +1188,57 @@ function findFileCheck({ accepts, directory, projectFiles }, command, cwd, { fin
 const RE_TOOL_MISSING = /^(?:\S*python[\d.]*(?:\.exe)?: No module named \S+|error: no such command: .+|error: Failed to spawn: .+|Command not found: .+)$/m;
 const RE_NO_TESTS = /^(?:=+ )?no tests ran in /m; // pytest, with exit code 5
 
-/** What a finished command shows about a file check: `passed`, `failed` or `cannotRun`. */
+const RUNS_ANOTHER = new Set(['npm', 'pnpm', 'yarn', 'bun', 'npx', 'uv', 'poetry', 'pdm', 'pipenv', 'python', 'python3', 'make', 'run', 'exec']);
+const RE_BUILD_OR_LINT = /^(?:(?:build|lint|typecheck|type-check|format)(?:$|[:_-])|(?:tsc|vue-tsc|eslint|biome|prettier|mypy|pyright|ruff|flake8|pylint|black)$)/;
+const CARGO_BUILDS = new Set(['build', 'b', 'check', 'c', 'clippy', 'doc', 'fmt']);
+// Options without a value. After another option, a word can be its value instead of a test name.
+const RE_CARGO_FLAG = /^(?:--|-[qrv]+|--(?:quiet|release|verbose|workspace|all|all-targets|all-features|no-default-features|locked|offline|frozen|no-fail-fast|exact|nocapture|no-capture|show-output|include-ignored))$/;
+
+/**
+ * How much of the tests a command runs: `none` for a build or lint, `some` for a selection by name,
+ * otherwise `all`. When unsure, answer `all`, so that a full run always replaces failed tests.
+ */
+function testScope(tokens) {
+  const words = tokens.slice(tokens.findIndex(token => !RE_ENV_ASSIGN.test(token)));
+  const tool = posix.basename(words[0]);
+  const args = words.slice(1);
+  const has = pattern => args.some(arg => pattern.test(arg));
+  if (tool === 'go') {
+    if (/^(?:build|vet)$/.test(args[0]) || has(/^--?(?:list(?:=|$)|c$)/)) return 'none';
+    return has(/^--?(?:test\.)?(?:run|skip)(?:=|$)/) ? 'some' : 'all';
+  }
+  if (tool === 'cargo') {
+    if (CARGO_BUILDS.has(args[0]) || has(/^--no-run$/)) return 'none';
+    const start = { test: 1, t: 1, nextest: 2 }[args[0]];
+    const named = start && args.some((arg, i) => i >= start && !arg.startsWith('-') &&
+      (i === start || !args[i - 1].startsWith('-') || RE_CARGO_FLAG.test(args[i - 1])));
+    return named || has(/^(?:-E|--(?:skip|ignored|filterset|filter-expr|partition)(?:=.*)?$)/) ? 'some' : 'all';
+  }
+  const name = words.map(word => posix.basename(word)).find(word => !word.startsWith('-') && !RUNS_ANOTHER.has(word));
+  return RE_BUILD_OR_LINT.test(name) && !words.some(word => word.includes('test')) ? 'none' : 'all';
+}
+
+/** What a finished command shows about a file check: `passed`, `failed` or `cannotRun`, and which tests ran. */
 function fileCheckOutcome(check, { command, cwd, isError, exitCode, outputText, testRuns }) {
   const { found, onlyChecks } = findFileCheck(check, command, cwd, { finished: true });
   if (!found.length || (!Number.isSafeInteger(exitCode) && !isError)) return {};
   const succeeded = !isError && exitCode === 0;
   const analysis = analyzeVerificationCommand(command, { cwd });
-  const isTest = analysis?.testRunSegments.some(test => found.some(({ raw }) => raw === test.raw)) ?? false;
-  if (succeeded && found.some(({ masked }) => !masked)) return { passed: true, isTest };
   // With a pipe or `;` the exit code belongs to another command. A test runner's own totals can still tell.
   const run = testRuns.findLast(item => item.command === command.trim());
-  const suite = found.some(({ masked }) => masked) && analysis?.summaryCheck;
-  if (suite && run?.passed && found.some(({ raw }) => raw === suite.raw)) return { passed: true, isTest };
+  const suite = run?.passed && found.some(({ masked }) => masked) && analysis?.summaryCheck;
+  const passing = found.filter(({ raw, masked }) => (succeeded && !masked) || (suite && raw === suite.raw));
+  if (passing.length) return { passed: true, allTests: passing.some(({ tokens }) => testScope(tokens) === 'all') };
   if (!onlyChecks) return {};
   const [{ raw, tokens, masked, timeLimited }] = found;
   const program = tokens.find(token => !RE_ENV_ASSIGN.test(token));
   if (found.length === 1 && ((exitCode === 127 && !masked) || RE_TOOL_MISSING.test(outputText) || (exitCode === 5 && RE_NO_TESTS.test(outputText)) ||
       outputText.split('\n').some(line => line.trimEnd().endsWith(` ${program}: command not found`)))) return { cannotRun: raw.slice(0, 200) };
   // `timeout` exits with 124 or more when it stops the command.
-  return { failed: run?.passed === false || (!succeeded && !masked && !(timeLimited && (exitCode ?? 124) >= 124)), isTest };
+  return {
+    failed: run?.passed === false || (!succeeded && !masked && !(timeLimited && (exitCode ?? 124) >= 124)),
+    ranTests: found.some(item => testScope(item.tokens) !== 'none'),
+  };
 }
 
 // Programs that run another one, each with the file that shows that the project uses it for this.
@@ -3275,16 +3307,16 @@ export function captureStackObservations({
     const { prefix } = check;
     const digest = facts[`${prefix}_input_digest`];
     if (eventType === 'tool_result' && tool === 'bash' && shellCommand && cwd && digest && !cancelled && !timedOut) {
-      const { passed = false, failed = false, isTest, cannotRun } =
+      const { passed = false, failed = false, ranTests, allTests, cannotRun } =
         fileCheckOutcome(check, { command: shellCommand, cwd, isError, exitCode, outputText, testRuns });
       if (cannotRun) check.shared.cannotRun = cannotRun;
       if (passed || failed) {
         check.shared.canRun = true;
         // A check that started before an edit says nothing about the files after it.
         const stable = fileStartDigests?.get(prefix) === digest;
-        // A build or lint that passes does not answer tests that failed on the same files.
-        const testsFail = !isTest && check.shared.failedTestDigest === digest;
-        if (stable && isTest) check.shared.failedTestDigest = failed ? digest : null;
+        // After tests failed, only a run of all tests answers for the same files.
+        const testsFail = !allTests && check.shared.failedTestDigest === digest;
+        if (stable && (allTests || ranTests)) check.shared.failedTestDigest = failed ? digest : null;
         recordCheck(prefix, check, { stable, passed: passed && !testsFail, failed }, facts);
       }
     }

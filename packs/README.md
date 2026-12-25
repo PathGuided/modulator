@@ -102,7 +102,7 @@ modulator trust approve --pack-id my-team-checks
 - Files that Git ignores are not seen. Neither is anything inside `node_modules`.
 - Each rule may cover at most 4,000 files and 16 MiB. Above that its check is off. Modulator reads all of the files after each edit and shell command, so name only those that the command checks. In a repository with 20,000 files, a rule for 2,000 of them added about 0.2 seconds each time.
 
-**Commands.** The latest run of a command in `command_patterns` on the current content decides, except that a passing build or lint does not replace tests that failed on it. A later edit of a matching file, a failed rerun, or a check that was still running during an edit leaves the check open.
+**Commands.** The latest run of a command in `command_patterns` on the current content decides, except after a failure of tests on that content. Then a known build or lint, and a `go test` or `cargo test` run for a selection of tests, no longer count. Modulator does not recognise selections of other test runners, so leave them out of the patterns. A later edit of a matching file, a failed rerun, or a check that was still running during an edit leaves the check open.
 
 - A pattern matches the whole command. `npm test` does not accept `npm test -- one.test.js`, but `npm test*` does. A slash at the end of an argument is ignored, so `pytest tests` also accepts `pytest tests/`. Use `exclude_command_patterns` for options that check nothing, such as `* --collect-only*`. `--help` and `--version` never count.
 - `cd <folder> &&`, `timeout`, `env` and variables before the command are ignored. Name wrappers such as `make test` or `uv run pytest` as patterns of their own.

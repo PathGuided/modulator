@@ -325,18 +325,56 @@ test('several stacks in one repository share one refusal, and an edit concerns o
   assert.equal((await s.finish()).accepted, true, 'the refusal limit applies');
 });
 
-test('a build that passes does not replace tests that failed on the same files', async t => {
-  installTools(t, 'go');
-  const s = await startSession(t, { files: COMMANDS.go.files, stackPacks: bundled('go') });
-  await s.edit('main.go', '1\n');
-  await s.bash('go test ./...', { exitCode: 1 });
-  await s.bash('go build ./...');
-  assert.equal(s.isOpen(), true);
-  await s.bash('go vet ./... && go test ./...', { exitCode: 1 });
-  await s.bash('go vet ./...');
-  assert.equal(s.isOpen(), true);
-  await s.bash('go test -count=1 ./...');
-  assert.equal(s.isOpen(), false);
+// After the first command failed on the same files, `all` replaces it and `some` does not.
+const AFTER_FAILED_TESTS = {
+  rust: {
+    all: ['cargo test', 'cargo test --workspace --features a', 'cargo test -j 4 -- --test-threads 1 --nocapture', 'cargo nextest run',
+      'cargo nextest run --retries 2', 'cargo build && cargo test', 'make test'],
+    some: ['cargo build', 'cargo clippy -- -D warnings', 'cargo test --no-run', 'cargo test other_test', 'cargo test --release other_test',
+      'cargo test -- other_test', 'cargo test -- --skip slow', 'cargo test -- --ignored', 'cargo nextest run other_test'],
+  },
+  go: {
+    all: ['go test ./...', 'go test -race -count=1 ./... -v', 'go test -short ./...', 'make test'],
+    some: ['go build ./...', 'go vet ./...', 'go test -run TestOther ./...', "go test ./... -run='^$'", 'go test -skip TestSlow ./...',
+      'go test -list . ./...'],
+  },
+  'python-pytest': {
+    all: ['pytest', ...COMMANDS['python-pytest'].accepted, 'python3 -m pytest', 'uv run python -m pytest', 'pdm run pytest',
+      'pipenv run pytest', 'venv/bin/pytest', 'uv run tox', 'make test'],
+    some: [],
+  },
+  // Mypy runs no tests, so its latest run decides.
+  'python-mypy': { all: ['mypy .', ...COMMANDS['python-mypy'].accepted], some: [] },
+};
+
+for (const [stack, { all, some }] of Object.entries(AFTER_FAILED_TESTS)) {
+  test(`after a failure, the ${stack} pack accepts every full run and no selection`, async t => {
+    installTools(t, 'cargo', 'go', 'pytest', 'mypy');
+    const { files, source } = COMMANDS[stack];
+    const s = await startSession(t, { files, stackPacks: bundled(stack) });
+    await s.edit(source, '1\n');
+    const check = async (command, open) => {
+      await s.bash(command);
+      assert.equal(s.isOpen(), open, command);
+    };
+    for (const command of all) {
+      await s.bash(all[0], { exitCode: 1 });
+      await check(command, false);
+    }
+    await s.bash(all[0], { exitCode: 1 });
+    for (const command of some) await check(command, true);
+  });
+}
+
+test('a team rule accepts any command but a known build or lint after its tests failed', async t => {
+  const s = await startSession(t, { params: { expect: { command_patterns: ['npm *', 'make *', 'uv run *'] } } });
+  await s.edit('src/app.js', '2\n');
+  for (const [command, open] of [['make verify', false], ['npm run test:lint', false], ['npm run lint', true], ['npm run build', true],
+    ['uv run ruff check .', true]]) {
+    await s.bash('npm test', { exitCode: 1 });
+    await s.bash(command);
+    assert.equal(s.isOpen(), open, command);
+  }
 });
 
 test('a project whose tool is missing, or that has no tests, keeps its finish and its review', async t => {

@@ -61,7 +61,7 @@ function createFileChecks(rules, verified) {
       verifiedDigest: null,
       canRun: false, // A command that the rule accepts has run, whatever its result.
       cannotRun: null, // The last such command that could not start.
-      failedTestDigest: null, // The files on which the last test run failed.
+      failedTestDigest: null, // The files on which tests failed, until all tests pass on them.
     };
     checks.set(prefix, {
       ruleId: id,
