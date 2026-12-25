@@ -17,6 +17,7 @@ Runs interactively in **[Pi](https://www.npmjs.com/package/@earendil-works/pi-co
 **Contents**
 - [Install and Quickstart](#install)
 - [How It Complements `AGENTS.md`](#how-it-complements-agentsmd)
+- [How Modulator Intervenes](#how-modulator-intervenes)
 - [Rule Packs, Roles, and Repository Trust](#rule-packs-roles-and-repository-trust)
 - [Bundled Workflow Skills (`spec`, `build`, `review`, `rule`)](#bundled-workflow-skills-spec-build-review-rule)
 - [Authoring and Measuring Team Rules](#authoring-and-measuring-team-rules)
@@ -111,14 +112,53 @@ In PathGuided's 28-scenario [Workhorses research study](https://pathguided.com/r
 
 ---
 
+## How Modulator Intervenes
+
+Start with a behavior you want to change, such as an agent declaring a build complete after tests pass but before checking types. Three questions help you choose an intervention.
+
+### 1. Where does the rule apply?
+
+| Layer | Scope | Example |
+| --- | --- | --- |
+| Universal | Across languages and frameworks | Show the current file excerpt when an edit misses its target. |
+| Stack | A language, runtime, or framework | Require a passing typecheck after TypeScript changes. |
+| Team | One repository | Ask for rollback verification after edits to `db/migrations/`. |
+
+If rules share an ID, the team rule takes precedence over the stack rule, and the stack rule over the universal rule.
+
+### 2. When can Modulator intervene?
+
+| Event | Decision point | Example |
+| --- | --- | --- |
+| `start` | Before the agent begins work | Supply the workspace's toolchain versions. |
+| `tool_call` | Before a tool runs | Set a timeout on a test command that has none. |
+| `tool_result` | After a tool returns | Detect a TypeScript edit and remind the agent to run the typecheck. |
+| `finish` | When the agent tries to stop | Check whether the latest revision passed verification. |
+
+### 3. How should Modulator respond?
+
+| Action | What Modulator does |
+| --- | --- |
+| **Tell** | Give the agent a reminder or fresh evidence, such as the lines around a failed edit. |
+| **Change** | Adjust a tool input under the same approval rules, or save a large log outside the checkout and return a compact reference that preserves errors. |
+| **Refuse** | Block a tool call or hold completion open while a required check is unresolved. |
+| **Review** | Start a fresh session to inspect the work on an isolated copy of the workspace. The reviewer uses the build's model unless you [choose another](docs/cli-and-configuration.md#environment-variables-and-cli-flags). |
+
+### One rule in action
+
+The TypeScript stack's [`ts-typecheck-before-finish` rule](packs/stack/typescript-node/pack.json) combines **Tell** and **Refuse** in the `build` role.
+
+1. An edit changes a TypeScript file. At `tool_result`, Modulator reminds the agent to run the project's typecheck.
+2. The agent runs the tests. They pass, but the test runner can strip types without checking them.
+3. The agent tries to finish. Modulator can refuse completion and ask for the missing check. A passing typecheck on the current revision clears the gate.
+
+To see whether the reminder helps, compare matched runs with [this rule active or silent](#authoring-and-measuring-team-rules). Keep the task, model, and other rules fixed. Count how often the agent gets a passing typecheck **before its first attempt to finish**. Track fixes after a refusal separately.
+
+---
+
 ## Rule Packs, Roles, and Repository Trust
 
-Adapters capture structured observations (file excerpts, directory entries, Git state, compiler/test runs) and evaluate declarative JSON rules on `start`, `tool_call`, `tool_result`, and `finish` events using audited built-in [detectors](src/detectors/) and [transforms](src/transforms/):
-
-- **Tell** appends bounded guidance to the stable start prefix or turn tail.
-- **Change** normalizes tool inputs (subject to adapter approval parity) or compacts/offloads oversized outputs outside the checkout while preserving errors.
-- **Refuse** blocks an unsafe tool call or holds completion open with unresolved obligations.
-- **Review** runs an isolated review session against a copy of the build workspace, on the build's model unless you [choose another](docs/cli-and-configuration.md#environment-variables-and-cli-flags).
+Adapters collect evidence such as file excerpts, Git state, and compiler results. Rules use built-in [detectors](src/detectors/) and [transforms](src/transforms/) to act on that evidence. The [adapter's capabilities](#harness-support-and-extensibility) determine which actions it can carry out.
 
 ### Roles and model billing
 
