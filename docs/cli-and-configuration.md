@@ -200,7 +200,7 @@ To target DSH or OpenCode even when those overrides are set, replace `<state_dir
 | `/modulator explain` | Show active, overridden, disabled, and rejected rules with pack origins and SHA-256 digests. |
 | `/modulator trust [check\|list\|approve [pack-id]\|revoke <pack-id>]` | Check, approve, list, or revoke `.modulator/` team pack digests for the current repository. |
 | `/modulator chat` | Switch to the low-cost `chat` role (`0` start bytes, no finish gates or review sessions). |
-| `/modulator build [specPath]` | Switch to `build` role, optionally attach `specPath`, and enable build completion tools. Does not add `start` rules such as `environment-facts`; use `--modulator-role build` for those. |
+| `/modulator build [specPath]` | Switch to `build` role, optionally attach `specPath`, and enable build completion tools. Its `start` rules, such as `environment-facts`, arrive [with your next prompt](#start-rules-after-a-role-switch). |
 | `/modulator review [specPath]` | Switch to `review` role, optionally attach `specPath`, and enable review completion tools. See [verdicts in a review](#verdicts-in-a-review). |
 | `/modulator stack [names\|none]` | Enable comma-separated stack packs for the session. `none` clears session stacks and turns off [automatic stack packs](#automatic-stack-packs); `.modulator/config.json` stacks still apply. Without a name, automatic loading resumes. |
 | `/modulator review-off` or `/modulator review-on` | Disable or enable automatic isolated review when finishing a `build`. Finishing while it is off does not use up the session's review limit. |
@@ -209,6 +209,14 @@ To target DSH or OpenCode even when those overrides are set, replace `<state_dir
 | `/modulator spec [path]` | Parse and attach `spec.md` (omit `path` to clear). |
 | `/modulator load <id\|path\|url> [sha256]` | Load an [archived v1 profile](v1-compatibility.md) without restarting Pi. |
 | `/modulator ambient` | Switch to `ambient` role in v1 compatibility mode (maps to `chat` in v2). |
+
+### Start rules after a role switch
+
+When a Pi session starts in `build` or `review`, the rules for the `start` event go into the system prompt: `environment-facts` and, in an Elixir project, `elixir-mix-exunit-guidance`. If you switch role in an open session, Modulator sends the rules of the new role in a hidden message after your next prompt instead. Many providers accept only one system prompt, at the start of the request, so changing it would discard the prompt cache for the whole conversation.
+
+- Each role gets this message once per conversation. Switching back and forth, reloading packs, compacting, resuming or forking does not repeat it.
+- A switch to `chat` sends nothing. In `silent` or `off` mode nothing is sent either; the message follows after `/modulator active`.
+- The message stays in the conversation. The bundled rules add about 30 bytes, plus 185 in `build` for an Elixir project. Start rules from a team pack count as well, within the same `start` budget as at startup (8,192 bytes by default).
 
 ### Verdicts in a review
 
