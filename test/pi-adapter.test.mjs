@@ -4377,7 +4377,7 @@ test('a path condition matches a project file however the model wrote its path, 
   mkdirSync(join(repoDir, '@types'));
   symlinkSync(join(repoDir, 'shared'), join(repoDir, 'src/linked'), 'junction');
   symlinkSync(repoDir, join(outer, 'alias'), 'junction');
-  const patterns = { billing: 'src/billing/**', linked: 'src/linked/**', types: '@types/**', any: '**/src/billing/**' };
+  const patterns = { billing: 'src/billing/**', linked: 'src/linked/**', shared: 'shared/**', types: '@types/**', any: '**/src/billing/**' };
   for (const event of ['tool_call', 'tool_result']) {
     const { run, events } = await startPathRules({
       cwd: repoDir, scratchDir,
@@ -4404,7 +4404,7 @@ test('a path condition matches a project file however the model wrote its path, 
       `${repoDir}/lib/../src/billing/fees.js`,
       '../repo/src/billing/fees.js',
     ]) await check(path, ['any', 'billing']);
-    for (const path of ['src/linked/a.js', join(repoDir, 'src/linked/a.js')]) await check(path, ['linked']);
+    for (const path of ['src/linked/a.js', join(repoDir, 'src/linked/a.js')]) await check(path, ['linked', 'shared']);
     await check(join(repoDir, '@types/a.d.ts'), ['types']);
 
     for (const path of [
@@ -4415,7 +4415,7 @@ test('a path condition matches a project file however the model wrote its path, 
   }
 });
 
-test('an absolute path to a file in a folder that starts with @ reads that file', async (t) => {
+test('a cut-off file is reported in a folder that starts with @ and behind a link', async (t) => {
   const { repoDir, scratchDir, cleanup } = makeTempGitRepo();
   t.after(cleanup);
   mkdirSync(join(repoDir, '@types'));
@@ -4425,6 +4425,8 @@ test('an absolute path to a file in a folder that starts with @ reads that file'
     rules: [{ id: 'cut-off', when: { event: 'tool_result', detector: 'file_incomplete' }, do: { tell: 'Cut off: {file}' } }],
   });
   assert.match(await run('write', { path: join(repoDir, '@types/a.json'), content: '{"x":' }), /Cut off: \.\/@types\/a\.json/);
+  symlinkSync(join(repoDir, '@types'), join(repoDir, 'src/linked'), 'junction');
+  assert.match(await run('write', { path: 'src/linked/a.json', content: '{"x":' }), /Cut off: src\/linked\/a\.json/);
 });
 
 test('a continued session does not repeat a path rule that an absolute path already triggered', async (t) => {

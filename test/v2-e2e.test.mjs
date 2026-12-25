@@ -741,17 +741,14 @@ test('v2 E2E: a cut-off source write is reported until an edit completes the fil
 });
 
 test('v2 E2E: complete or uncheckable JSON writes get no message and leave other expectations open', async t => {
-  const ws = makeTempGitRepo({ 'linked/data.json': '{}\n' });
+  const ws = makeTempGitRepo();
   t.after(ws.cleanup);
-  // Junctions keep this portable to Windows without extra privileges.
-  symlinkSync(join(ws.dir, 'linked'), join(ws.dir, 'alias'), 'junction');
   const writes = {
     'tsconfig.json': '{\n  // Keep "strict": see https://example.com/a,\n  "include": ["src/*"], /* tests, too */\n  "files": [],\n}\n',
     'bom.json': '\uFEFF{"a": 1}\n',
     'valid.json': '{"a": 1}\n',
     // Over the 1 MiB read limit in bytes, but small enough in characters to avoid compaction.
     'large.json': `["${'€'.repeat(350_000)}`,
-    'alias/data.json': '{"a": [1, 2,',
   };
   const run = await runV2PiSession({
     workspace: ws,

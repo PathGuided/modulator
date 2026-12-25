@@ -39,6 +39,7 @@ Resolution rules:
 Write the patterns in `when.path` relative to the folder where the agent session runs, normally the repository root: `src/billing/**`. They also match when the agent names a file in that folder by its absolute path.
 
 - A pattern that contains the absolute path of that folder does not match its files. Remove that part of the pattern.
+- A file behind a link has two paths in the project: with `src/linked` pointing to `shared`, both `src/linked/**` and `shared/**` match `src/linked/a.js`. If the link points outside the folder, only its name matches.
 - `src/billing/**` never matches a file outside the folder. A pattern that starts with `**/` can.
 
 ## Unresolved Checks and Self-Review

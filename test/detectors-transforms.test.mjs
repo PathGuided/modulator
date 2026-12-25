@@ -585,7 +585,16 @@ describe('Universal Build & Chat Detectors', () => {
       observations: { file_excerpts: [{ path: 'src/b.ts', content: 'x', parse_ok: false }] },
     });
     assert.deepEqual(run('file_incomplete', write), { matched: false, unknown: true });
+    // A failed write through a link is repaired by a write to the real file.
+    const origin = { path: 'src/linked/a.json', real_path: 'shared/a.json' };
+    const repair = makeToolResult({
+      tool: 'write', path: 'shared/a.json', is_error: false,
+      observations: { file_excerpts: [{ path: 'shared/a.json', content: '{}', parse_ok: true }] },
+    });
+    for (const name of ['edit_succeeded', 'file_parses']) assert.equal(run(name, repair, { origin }).matched, true, name);
     const git = { changed_files: ['src/a.ts'] };
+    const linked = makeToolResult({ tool: 'read', path: 'lib/linked/a.ts', observations: { git, facts: { real_path: 'src/a.ts' } } });
+    assert.equal(run('read_outside_diff', linked).matched, false);
     for (const path of ['../external', '/repo/src/a.ts', 'src/lib/../a.ts', 'src/../.git/config']) {
       const read = makeToolResult({ tool: 'read', path, observations: { git } });
       assert.equal(run('read_outside_diff', read).matched, false, path);

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { execFileSync, spawn } from 'node:child_process';
 import { once } from 'node:events';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { describe, it } from 'node:test';
@@ -1009,6 +1009,68 @@ describe('OpenCode v2 Adapter — Hook Delivery, Prefix Stability, Refusal, Sile
     assert.equal(await write('formatted.ex', 'defmodule Demo do', 'defmodule Demo do # other text\n'), 'Wrote file');
     assert.equal(await write('whole.ex', 'defmodule Demo do\nend\n'), 'Wrote file');
     assert.match(await write('cut.ex', 'defmodule Demo do'), /cut\.ex appears truncated .*"do" on line 1/);
+    await hooks.dispose();
+  });
+
+  // node --test --test-name-pattern='through a link' test/opencode-adapter.test.mjs
+  it('matches a file through a link by either name, checks it, and never reads through a link out of the project', async (t) => {
+    const root = makeTempDir('oc-links-');
+    t.after(() => rmSync(root, { recursive: true, force: true }));
+    const directory = join(root, 'repo');
+    initGitRepo(directory, { 'src/a.txt': 'a\n', 'shared/a.txt': 'a\n', '@types/a.txt': 'a\n', 'src/locked/a.txt': 'a\n' });
+    mkdirSync(join(root, 'shared'));
+    symlinkSync(join(directory, 'shared'), join(directory, 'src/linked'), 'junction');
+    symlinkSync(join(directory, 'src/locked'), join(directory, 'src/open'), 'junction');
+    symlinkSync(root, join(directory, 'out'), 'junction');
+    const rule = (id, when, action = { tell: `<${id}>` }) => ({
+      id, pack: 'team', description: id, when: { event: 'tool_result', ...when }, do: action, limit: { cooldown_turns: 0 },
+    });
+    const pack = signPack({
+      ...JSON.parse(readFileSync(join(REPO_ROOT, 'packs/universal/pack.json'), 'utf8')),
+      digest: undefined, pack_id: 'link-rules', layer: 'team',
+      rules: [
+        ...Object.entries({ linked: 'src/linked/**', real: 'shared/**', types: '@types/**', out: 'out/**' })
+          .map(([id, path]) => rule(id, { tool: ['write'], path })),
+        rule('cut', { detector: 'file_incomplete' }, { tell: '<cut {file}>' }),
+        rule('locked', { event: 'tool_call', tool: ['write'], path: 'src/locked/**' }, { refuse: 'Locked folder.' }),
+      ],
+    });
+    mkdirSync(join(directory, '.modulator'));
+    writeFileSync(join(directory, '.modulator/pack.json'), JSON.stringify(pack));
+    writeFileSync(join(directory, '.modulator/config.json'), '{"use_universal":false}');
+    createTrustStore({ stateDir: join(root, 'state') }).approve({ repoPath: directory, packId: pack.pack_id, digest: pack.digest });
+    const events = [];
+    const { hooks } = await createOpenCodePluginRuntime({ directory }, {
+      stateDir: join(root, 'state'), role: 'build', mode: 'active', onEvent: (event) => events.push(event),
+    }, {});
+    const write = async (filePath, content = '{}') => {
+      const args = { filePath, content };
+      // A new turn, so that notes on the previous write do not count against this one.
+      await hooks['experimental.chat.system.transform']({ sessionID: 's' }, { system: ['BASE'] });
+      const call = { sessionID: 's', callID: `c${events.length}`, tool: 'write' };
+      await hooks['tool.execute.before'](call, { args });
+      writeFileSync(resolve(directory, filePath), content);
+      const output = { output: 'ok' };
+      await hooks['tool.execute.after']({ ...call, args }, output);
+      return [...output.output.matchAll(/<([^>]+)>/g)].map(([, note]) => note).sort();
+    };
+    for (const path of ['src/linked/a.json', 'src//linked/a.json', join(directory, 'src/linked/a.json')]) {
+      assert.deepEqual(await write(path), ['linked', 'real'], path);
+    }
+    assert.deepEqual(await write('shared/a.json'), ['real']);
+    for (const path of ['@types/a.json', join(directory, '@types/a.json')]) {
+      assert.deepEqual(await write(path, '{"x":'), ['cut ./@types/a.json', 'types'], path);
+    }
+    for (const path of ['out/a.json', join(directory, 'out/a.json')]) {
+      assert.deepEqual(await write(path, '{"x":'), ['out'], path);
+      const { observations } = events.at(-1);
+      assert.equal(observations.file_excerpts, undefined);
+      assert.ok(observations.missing_observations.includes('file_excerpt_escapes_checkout'));
+    }
+    assert.deepEqual(await write(join(root, 'shared/a.json')), []);
+    for (const path of ['src/./locked/a.json', 'src/open/a.json', join(directory, 'src/open/a.json')]) {
+      await assert.rejects(write(path), /Locked folder/, path);
+    }
     await hooks.dispose();
   });
 

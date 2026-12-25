@@ -165,6 +165,11 @@ export function normalizePath(value) {
   return normalized.length > 1 ? normalized.replace(/\/$/, '') : normalized;
 }
 
+/** The path of an event, or of the origin of a check, as Git lists it. The model can reach the file through a link. */
+export function gitPath(event) {
+  return normalizePath(event.real_path ?? event.observations?.facts?.real_path ?? event.path);
+}
+
 /**
  * Pure POSIX dirname helper (no node:path OS variance).
  * @param {string} p
@@ -533,7 +538,7 @@ export function sourceEditedSinceCheck(event, state) {
     const seen = ev.observations?.git;
     // A later commit takes the file out of the uncommitted changes, but not out of the work.
     const changed = seen?.head_sha === git.head_sha ? sources(git) : [...sources(git), ...sources(seen)];
-    const path = EDIT_TOOLS.has(ev.tool) ? normalizePath(ev.path) : null;
+    const path = EDIT_TOOLS.has(ev.tool) ? gitPath(ev) : null;
     const command = SHELL_TOOLS.has(ev.tool) ? readShellCommand(ev.command ?? '').edits : null;
     const isEdited = (file) => {
       if (path === null) return command?.includes(basenamePosix(file));

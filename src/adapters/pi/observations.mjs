@@ -214,11 +214,15 @@ export function resolveInsideCheckout(cwd, candidatePath, { literal = false } = 
 /**
  * The path of a tool call as rules match it: relative to `cwd` for a file inside it, whichever way the
  * model wrote it. A link inside the project keeps its name. Other paths stay as written.
+ * `expand` does what the host's file tools do with a prefix such as `~` or `@`.
  */
-export function projectPath(cwd, path) {
+export function projectPath(cwd, path, expand = toolPath) {
+  // Readers of the result expand it as Pi does. Write a path so that they find the file the host means:
+  // `@types/a.ts` must keep its `@`, and only some hosts read `/c/a.ts` as `C:/a.ts`.
+  const literal = (rel) => (/^(?:[@~]|file:\/\/)/.test(rel) ? './' : '') + rel;
   try {
-    const expanded = toolPath(path);
-    if (expanded === path && !isAbsolute(path) && !path.split(/[\\/]/).includes('..')) return path;
+    const expanded = expand(path);
+    // Normalize redundant separators and dot segments without following links.
     const abs = resolve(cwd, expanded);
     let rel = relative(cwd, abs);
     if (outside(rel)) {
@@ -229,14 +233,21 @@ export function projectPath(cwd, path) {
       const start = parents.find((dir) => canonicalPath(dir) === root);
       const found = start ? relative(start, abs) : relative(root, canonicalPath(abs));
       if (!outside(found)) rel = found;
-      else if (isAbsolute(expanded)) return path;
+      else if (isAbsolute(expanded)) return toolPath(path) === expanded ? path : abs;
     }
-    const posixRel = rel.split(sep).join('/') || '.';
-    // Readers of the result expand it again, and `@types/a.ts` would lose its `@`.
-    return (/^[@~]/.test(posixRel) ? './' : '') + posixRel + (rel && /[\\/]$/.test(path) ? '/' : '');
+    return literal(rel.split(sep).join('/') || '.') + (rel && /[\\/]$/.test(path) ? '/' : '');
   } catch {
     return path;
   }
+}
+
+/**
+ * The `real_path` fact of a tool call that reaches a project file through a link: where the file is,
+ * relative to `cwd`. Git lists that path, and a rule can name either one. `path` is from `projectPath`.
+ */
+export function realPathFact(cwd, path) {
+  const { ok, relPath } = resolveInsideCheckout(cwd, path);
+  return ok && relPath !== toPosixRel(cwd, resolve(cwd, toolPath(path))) ? { real_path: relPath } : {};
 }
 
 export function isPathOutsideCheckout(targetPath, checkoutDir) {
@@ -792,8 +803,7 @@ export function checkJson(text) {
 export function captureSourceEnd(cwd, path, written) {
   if (!sourceLanguage(path)) return null;
   const resolved = resolveInsideCheckout(cwd, path);
-  // Detectors match an excerpt by the event's path. Skip a path that goes through a link.
-  if (!resolved.ok || toPosixRel(cwd, resolve(cwd, toolPath(path))) !== resolved.relPath) return null;
+  if (!resolved.ok) return null;
   const file = readSmallFileInsideCheckout(cwd, resolved.relPath);
   if (!file || (written !== undefined && file.text !== written)) return null;
   const parsed = checkSourceEnd(path, file.text);
@@ -2950,7 +2960,7 @@ export function captureObservationsForEvent({
   }
 
   const missing = Array.isArray(extraMissing) ? [...extraMissing] : [];
-  const facts = extraFacts && typeof extraFacts === 'object' ? { ...extraFacts } : {};
+  const facts = { ...(extraFacts && typeof extraFacts === 'object' ? extraFacts : {}), ...(path && cwd ? realPathFact(cwd, path) : {}) };
   if (commandUnreadable) facts.command_unreadable = true;
   const fileExcerpts = [];
   const dirListings = [];
@@ -3024,10 +3034,8 @@ export function captureObservationsForEvent({
       // Without an excerpt the detector already answers "unknown". Reporting a missing observation
       // here would also mark every other open expectation as unmeasured.
       const { excerpt } = captureFileExcerpt(cwd, path);
-      // Detectors match an excerpt by the event's path. Skip a path that goes through a link.
-      if (excerpt && toPosixRel(cwd, resolve(cwd, toolPath(path))) === excerpt.path) {
-        fileExcerpts.push({ ...excerpt, path });
-      }
+      // Detectors match an excerpt by the event's path, which can go through a link.
+      if (excerpt) fileExcerpts.push({ ...excerpt, path });
     } else if (['write', 'edit'].includes(tool) && !isError && path) {
       const excerpt = captureSourceEnd(cwd, path, tool === 'write' ? writtenContent : undefined);
       if (excerpt) fileExcerpts.push(excerpt);
