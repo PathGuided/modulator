@@ -2,9 +2,9 @@
   "schema_version": "pathguided-modulator-rule-pack/v2",
   "pack_id": "pathguided-stack-python-pytest",
   "layer": "stack",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "owner": "pathguided",
-  "digest": "sha256:fa6fc146bf8a27dad13a06291dd66d7a6ff041b026cac9576a7f2ef9b9ac2a6c",
+  "digest": "sha256:89f0b0e7b05ac5b28fd23360edcfc0847ce36269566bc1b03e5e2b2da75910fc",
   "description": "Conservative stack pack for Python projects that configure pytest.",
   "rules": [
     {
@@ -90,6 +90,32 @@
         "python",
         "pytest",
         "verification"
+      ]
+    },
+    {
+      "id": "pytest-empty-selection",
+      "pack": "stack",
+      "description": "Recover from an empty pytest selection without mistaking it for a passing check.",
+      "when": {
+        "event": "tool_result",
+        "role": "build",
+        "tool": [
+          "bash"
+        ],
+        "detector": "stack_diagnostic",
+        "params": {
+          "diagnostic": "pytest-empty-selection"
+        }
+      },
+      "do": {
+        "tell": "Pytest ran no selected tests. Check the project root, configuration and node IDs with collection only. Correct the path or selector and run the intended cases. An empty selection leaves the change unverified."
+      },
+      "limit": {
+        "per_session": 1
+      },
+      "tags": [
+        "python-pytest",
+        "recovery"
       ]
     }
   ]

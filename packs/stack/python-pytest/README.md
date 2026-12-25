@@ -1,6 +1,10 @@
 # pytest Stack Pack (`pathguided-stack-python-pytest`)
 
-Conservative stack pack for Python projects that set up pytest (`packs/stack/python-pytest/pack.json`). It has one rule and applies to `build`.
+Conservative stack pack for Python projects that set up pytest (`packs/stack/python-pytest/pack.json`). It applies to `build`.
+
+## `pytest-empty-selection`
+
+Recover from an empty test selection by checking collection and correcting the selector. See the [diagnostic evidence and limits](../../../docs/stack-diagnostics.md).
 
 ## `python-pytest-before-finish`
 

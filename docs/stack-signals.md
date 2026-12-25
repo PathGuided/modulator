@@ -26,3 +26,5 @@ Run `node --test test/stack-signals.test.mjs` for offline examples of delivery, 
 - **Next.js** — `next-boundary` looks for a server import when reading an App Router page or layout. It skips type-only imports, explicit client components and ambiguous Expo routes. The [version reminder](behavior-context.md) may also apply.
 
 For the first two checks the adapter uses the current file and up to 16 exact replacements to reconstruct the previous text. Each replacement must have a single, nonempty match. Files and reconstructed inputs are limited to 131,072 UTF-16 code units. Missing edits, ambiguous anchors, whole-file writes and shell edits stay silent. The comparisons use lexical patterns. Macros, unusual quoting, nested functions and generated code can fool them. Only the signal ID goes into the signal list.
+
+For guidance after a failed build, migration or dependency check, see [stack diagnostic recovery](stack-diagnostics.md).

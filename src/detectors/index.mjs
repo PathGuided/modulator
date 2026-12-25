@@ -3,6 +3,7 @@
 
 import { createRegistry } from '../contracts/registry.mjs';
 import { BUILTIN_TRANSFORMS, registerBuiltinTransforms } from '../transforms/index.mjs';
+import { STACK_DIAGNOSTIC } from './stack-diagnostic.mjs';
 import { STACK_SIGNAL } from './stack-signal.mjs';
 import { FRAMEWORK_SOURCE } from './framework.mjs';
 import { FILE_CHECK_DETECTORS } from './file-checks.mjs';
@@ -33,6 +34,7 @@ export const BUILTIN_DETECTORS = Object.freeze([
   ...FILE_CHECK_DETECTORS,
   FRAMEWORK_SOURCE,
   STACK_SIGNAL,
+  STACK_DIAGNOSTIC,
   ...STACK_TYPESCRIPT_DETECTORS,
   ...STACK_ELIXIR_DETECTORS,
   ...GIT_DETECTORS,

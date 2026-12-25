@@ -2,9 +2,9 @@
   "schema_version": "pathguided-modulator-rule-pack/v2",
   "pack_id": "pathguided-stack-go",
   "layer": "stack",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "owner": "pathguided",
-  "digest": "sha256:803f424d1f68561303d5b2885ca895b486d1c53f6a1b4a465b03eba7725dcb4b",
+  "digest": "sha256:20d2070d931b6806ae676e077a4eaca94d2d1649c4f1ae6af78c7c96f72345db",
   "description": "Conservative stack pack for Go modules.",
   "rules": [
     {
@@ -94,6 +94,32 @@
       "tags": [
         "go",
         "guidance"
+      ]
+    },
+    {
+      "id": "go-module-drift",
+      "pack": "stack",
+      "description": "Distinguish a module graph mismatch from a source failure.",
+      "when": {
+        "event": "tool_result",
+        "role": "build",
+        "tool": [
+          "bash"
+        ],
+        "detector": "stack_diagnostic",
+        "params": {
+          "diagnostic": "go-module-drift"
+        }
+      },
+      "do": {
+        "tell": "The Go command needs module metadata changes. Check the active module, workspace and toolchain first. If supported, inspect `go mod tidy -diff` there. Review any authorized go.mod and go.sum changes and repeat the original check."
+      },
+      "limit": {
+        "per_session": 1
+      },
+      "tags": [
+        "go",
+        "recovery"
       ]
     }
   ]
