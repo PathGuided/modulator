@@ -5,6 +5,7 @@ Run from the repository root with Node 22.19 or later.
 ```sh
 node scripts/coverage-screen.mjs --seed 42 --repeats 1
 node scripts/coverage-screen.mjs --suite catalog
+node scripts/coverage-screen.mjs --suite all
 node --test test/stack-scenarios.test.mjs test/coverage-screen.test.mjs test/behavior-suite.test.mjs
 ```
 
@@ -17,6 +18,9 @@ The script prints JSON. It always chooses A offline, makes no model requests and
 | `original` | 9 | Current versus stale verification and framework API evidence. |
 | `stack` | 26 | [Additional cases](../src/eval/stack-scenarios.mjs) include generated code, state ownership, migrations, developer tooling and Git. |
 | `catalog` | 35 | Both suites cover all 27 stack hypotheses in the [behavior catalog](../research/behavior/catalog.tsv) plus a mypy control. |
+| `all` | 152 | All 11 scenario sets, including edits, command failures, recovery and session startup. |
+
+Use `--suite all` to check every bundled stack rule. One repeat covers 86 rules with 149 expected reminders and three silent controls. The current TypeScript check, handwritten Go file and sibling Prisma package should each produce identical prompts in both arms. This verifies reminder delivery on synthetic evidence. Model usefulness requires a separate comparison.
 
 For example, one project allows local Go generation and another reserves generation for its release job. The available actions and the reminder are identical. A model that always starts the generator fails the second case. The same design covers Prisma clients, Django migrations and Terraform planning. Two sibling files in the additional suite should receive no reminder at all.
 
