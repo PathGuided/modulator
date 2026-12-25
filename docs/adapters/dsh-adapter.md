@@ -23,7 +23,7 @@ The bundled [universal pack](../../packs/universal/pack.json) activates without 
 
 ## Compatible subset and configuration
 
-17 of the 22 bundled universal rules, and stack packs such as `typescript-node` and `elixir`, activate on `dsh` headless. The plugin [turns `fresh-self-review` off and names it](./README.md#bundled-rules-the-host-cannot-run) when it starts, so no automatic review runs after a build. `inspect-diff`, which makes the model read its diff before it finishes, is off by default. Without isolated review, no other rule checks that the diff was read. If you want that check, [turn it on](../../packs/universal/README.md#turn-on-inspect-diff).
+17 of the 23 bundled universal rules, and stack packs such as `typescript-node` and `elixir`, activate on `dsh` headless. The plugin [turns `fresh-self-review` off and names it](./README.md#bundled-rules-the-host-cannot-run) when it starts, so no automatic review runs after a build. `verify-after-edit` and `inspect-diff`, which makes the model read its diff before it finishes, are off by default. Without isolated review, no other rule checks that the diff was read. If you want that check, [turn it on](../../packs/universal/README.md#turn-on-inspect-diff). `verify-after-edit` sees only uncommitted changes in `dsh`, because the plugin does not track commits.
 
 ### Patch overlay for `dsh --patch`
 
@@ -69,6 +69,8 @@ A repository can set the same options in `.modulator/config.json`:
 An invalid explicit mode or role stops activation. In a Git subdirectory, the plugin uses the checkout root for pack discovery, approvals and storage boundaries. A blocked downstream result is never transformed or copied into observations. Only a completed `turn/end` confirms an accepted finish.
 
 Programmatic callers can inspect events via `onEvent`. Setting `captureEvents: true` also keeps a debug copy until disposal. Tool inputs and outputs can contain private data, so capture is off by default.
+
+The plugin does not ask the model to continue a reply that was cut off at the output limit, as Modulator does in Pi. `dsh` 0.3.0-rc.4 ends such a turn as `max-tokens` with exit code 1, even if a later reply completes the work.
 
 ### Structured reviews
 

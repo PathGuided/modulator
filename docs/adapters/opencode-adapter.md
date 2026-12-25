@@ -25,6 +25,8 @@ Capability flags come from headless runtime verification on OpenCode `1.18.31` (
 
 **Headless vs TUI:** End-to-end tests exercise headless `opencode run` against a local `127.0.0.1` mock OpenAI SSE server. The interactive TUI (including TUI abort handling) remains unverified. Because `tell` relies on OpenCode's experimental transform hooks (`experimental.chat.system.transform` and `experimental.chat.messages.transform`), upstream hook changes can affect message delivery.
 
+**Replies cut off at the output limit:** OpenCode ends the run when a reply reaches the output limit before it calls a tool. The plugin cannot ask the model to continue, as Modulator does in Pi, because no hook can hold the run open.
+
 ## Setup
 
 Load [`src/adapters/opencode/plugin.mjs`](../../src/adapters/opencode/plugin.mjs) in `opencode.json` using a `file://` URL pointing to your checkout, or re-export `PiModulatorPlugin` (also exported as `ModulatorPlugin` from `@pathguided/modulator/adapters/opencode`) from `.opencode/plugins/` inside the target project:
@@ -77,7 +79,7 @@ console.log(JSON.stringify(computeOpenCodeCompatibleDisables(bundled.packs), nul
 | Pack | Rules OpenCode cannot run | Missing capability | Compatible rules that remain active |
 | --- | --- | --- | --- |
 | `pathguided-universal` | `offload-large-output`, `shell-output-compact` | `change_output` | `environment-facts`, `review-brief`, `block-root-traversal`, `edit-mismatch`, `missing-path`, `recover-truncated-write`, `use-edit-tools`, `batch-calls`, `trace-callers`, `review-live-probe` |
-| `pathguided-universal` | `green-checkpoint`, `diff-hygiene`, `inspect-diff` (only if a team pack [turns it on](../../packs/universal/README.md#turn-on-inspect-diff)), `triage-findings`, `trace-test-flaw`, `escalate-advisory` | `refuse_finish` | (same as above) |
+| `pathguided-universal` | `green-checkpoint`, `diff-hygiene`, `inspect-diff` and `verify-after-edit` (only if a team pack [turns them on](../../packs/universal/README.md#rules-that-are-off-by-default)), `triage-findings`, `trace-test-flaw`, `escalate-advisory` | `refuse_finish` | (same as above) |
 | `pathguided-universal` | `fresh-self-review` | `isolated_review` | (same as above) |
 | `pathguided-universal` | None: the plugin turns off `limit-root-search-time`, `limit-test-time` and `limit-command-time` itself, because OpenCode already limits `bash` commands to 120 seconds by default | `change_input` | (same as above) |
 | `pathguided-stack-typescript-node` | `ts-typecheck-before-finish` | `refuse_finish` | `ts-node-esm-import-extension` |
