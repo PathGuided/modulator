@@ -57,6 +57,10 @@ test('unmerged status takes precedence over mixed work and an ordinary dirty sta
   }
   assert.deepEqual(kinds('## branch\r\nA  draft\r\n?? note\r\n'), ['mixed']);
   assert.deepEqual(kinds('MM same-file'), ['mixed']);
+  // Rows for a submodule with modified (m) or untracked (?) files.
+  assert.deepEqual(kinds(' m vendor/lib\nUU conflict'), ['unmerged']);
+  assert.deepEqual(kinds(' ? vendor/lib\nA  draft'), ['mixed']);
+  assert.deepEqual(kinds(' m vendor/lib'), ['dirty']);
   assert.deepEqual(kinds(' M UU looks-like-a-conflict\n?? staged'), ['dirty']);
   const hash = '9'.repeat(40);
   const v2 = { command: 'git status --porcelain=v2' };
