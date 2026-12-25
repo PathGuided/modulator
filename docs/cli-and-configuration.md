@@ -1,6 +1,6 @@
 # CLI, Configuration & Local Storage Reference
 
-Reference for the `modulator` CLI (`pi-modulator` remains installed as an alias), `.modulator/config.json`, environment variables across Pi, DeepSeek Harness (`dsh`), and OpenCode, in-session `/modulator` commands, local A/B runs, and local record storage.
+Reference for the `modulator` CLI (`pi-modulator` remains installed as an alias), `.modulator/config.json`, environment variables across Pi, DeepSeek Harness (`dsh`), Hermes Agent and OpenCode, in-session `/modulator` commands, local A/B runs, and local record storage.
 
 **Contents**
 - [Local CLI (`modulator`)](#local-cli-modulator)
@@ -50,7 +50,7 @@ modulator facts --json
 
 To hold a finish until a command has passed on the files you name, start from the example in [Require a command after editing files](../packs/README.md#require-a-command-after-editing-files).
 
-Scaffold a starter team pack, stamp its canonical SHA-256 digest after editing, and validate it against the JSON schema, trusted registry, adapter capability profile (`--adapter pi|dsh|opencode|opencode2`), privilege boundary, generalizability lint, and repository-level rule ID collisions:
+Scaffold a starter team pack, stamp its canonical SHA-256 digest after editing, and validate it against the JSON schema, trusted registry, adapter capability profile (`--adapter pi|dsh|opencode|opencode2|hermes`), privilege boundary, generalizability lint, and repository-level rule ID collisions:
 
 ```sh
 modulator rule init --repo . --id my-team
@@ -128,7 +128,7 @@ All adapters read `.modulator/config.json` independently of `.modulator/pack.jso
 }
 ```
 
-Use `modulator explain --repo . --adapter <pi|dsh|opencode|opencode2>` (or `/modulator explain` inside Pi) to inspect the effective rules after config and pack resolution.
+Use `modulator explain --repo . --adapter <pi|dsh|opencode|opencode2|hermes>` (or `/modulator explain` inside Pi) to inspect the effective rules after config and pack resolution.
 
 ## Unresolved checks in Pi
 
@@ -194,9 +194,9 @@ Any choice of stacks replaces detection: a `stacks` list in the config (even an 
 
 ## Environment variables and CLI flags
 
-Shared `MODULATOR_*` environment variables work across the `modulator` CLI, Pi, DeepSeek Harness (`dsh`), and OpenCode. Harness-prefixed variables (`PI_MODULATOR_*`, `DSH_MODULATOR_*`, `OPENCODE_MODULATOR_*`, and `CLAUDE_MODULATOR_*` for the [Claude Code hooks](adapters/claude-code-adapter.md)) override the shared variables when you want different settings per host. A prefixed variable that is set to an empty value also replaces the shared one. OpenCode 1.x and 2.x (`opencode2`) both read `OPENCODE_MODULATOR_*`.
+Shared `MODULATOR_*` environment variables work across the `modulator` CLI, Pi, DeepSeek Harness (`dsh`), Hermes Agent and OpenCode. Harness-prefixed variables (`PI_MODULATOR_*`, `DSH_MODULATOR_*`, `HERMES_MODULATOR_*`, `OPENCODE_MODULATOR_*`, and `CLAUDE_MODULATOR_*` for the [Claude Code hooks](adapters/claude-code-adapter.md)) override the shared variables when you want different settings per host. A prefixed variable that is set to an empty value also replaces the shared one. OpenCode 1.x and 2.x (`opencode2`) both read `OPENCODE_MODULATOR_*`.
 
-In a shell, `modulator explain --adapter <pi|dsh|opencode|opencode2>` reads the stack, disabled-rule and storage variables of the named adapter. `--stack` replaces the stack variable. Either source adds to `stacks` in `.modulator/config.json`. Without any of them, it shows the [automatic stack packs](#automatic-stack-packs).
+In a shell, `modulator explain --adapter <pi|dsh|opencode|opencode2|hermes>` reads the stack, disabled-rule and storage variables of the named adapter. `--stack` replaces the stack variable. Either source adds to `stacks` in `.modulator/config.json`. Without any of them, it shows the [automatic stack packs](#automatic-stack-packs).
 
 The `trust`, `records` and `scorecard` commands use Pi's storage variables. For example, `PI_MODULATOR_STATE_DIR` takes precedence over `MODULATOR_STATE_DIR`. Use `--state-dir` to change the default folder. A separate trust-store or records variable such as `PI_MODULATOR_TRUST_STORE` or `MODULATOR_RECORDS_DIR` still overrides that default.
 

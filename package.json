@@ -13,6 +13,7 @@
     "pi",
     "deepseek-harness",
     "opencode",
+    "hermes-agent",
     "llm"
   ],
   "files": [
@@ -42,6 +43,7 @@
     "./transforms": "./src/transforms/index.mjs",
     "./packs": "./src/packs/index.mjs",
     "./adapters/pi": "./src/adapters/pi/index.mjs",
+    "./adapters/hermes": "./src/adapters/hermes/index.mjs",
     "./adapters/dsh": "./src/adapters/dsh/index.mjs",
     "./adapters/dsh/plugin": "./src/adapters/dsh/plugin.mjs",
     "./adapters/opencode": "./src/adapters/opencode/index.mjs",

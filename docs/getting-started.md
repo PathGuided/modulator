@@ -2,7 +2,7 @@
 
 Choose the path that matches what you want to do first:
 
-- **[Track A: Use Modulator in your harness (2 minutes)](#track-a-use-modulator-in-your-harness-2-minutes)** — install or load Modulator in Pi, DeepSeek Harness (`dsh`), Claude Code, or OpenCode for daily work. Start with [`modulator init`](#set-up-a-project-with-modulator-init), which prints the commands for the harnesses you have.
+- **[Track A: Use Modulator in your harness (2 minutes)](#track-a-use-modulator-in-your-harness-2-minutes)** — install or load Modulator in Pi, DeepSeek Harness (`dsh`), Hermes Agent, Claude Code, or OpenCode for daily work. Start with [`modulator init`](#set-up-a-project-with-modulator-init), which prints the commands for the harnesses you have.
 - **[Track B: `$0` disposable sandbox lab (10 minutes)](#track-b-0-disposable-sandbox-lab)** — explore the `modulator` CLI, `.modulator/pack.json` trust approval, local rule distillation, offline PG17 replay, and adapter compatibility checks without an API key or permanent changes to your home directory.
 
 **Contents**
@@ -11,6 +11,7 @@ Choose the path that matches what you want to do first:
   - [Save your own review and witness models](#save-your-own-review-and-witness-models)
   - [Pi (`7/7` capabilities + 4 skills)](#pi-77-capabilities--4-skills)
   - [DeepSeek Harness `dsh` (`5/7` capabilities, headless)](#deepseek-harness-dsh-57-capabilities-headless)
+  - [Hermes Agent](#hermes-agent)
   - [Claude Code (`3/7` capabilities, `4/7` with a reviewer)](#claude-code-37-capabilities-47-with-a-reviewer)
   - [OpenCode (`2/7` capabilities, headless)](#opencode-27-capabilities-headless)
   - [What runs in each setup](#what-runs-in-each-setup)
@@ -152,6 +153,10 @@ dsh --profile headless --patch ./modulator-patch.yml "Implement and verify the c
 ```
 
 See the [`dsh` adapter guide](./adapters/dsh-adapter.md) for YAML config keys and tool-mapping details.
+
+### Hermes Agent
+
+Follow the [Hermes plugin setup](adapters/hermes-adapter.md#setup) once, then run `HERMES_MODULATOR_ROLE=build hermes` in your project. Hermes can request another turn after file edits. It does not start a separate reviewer.
 
 ### Claude Code (`3/7` capabilities, `4/7` with a reviewer)
 

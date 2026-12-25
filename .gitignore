@@ -5,3 +5,4 @@ coverage/
 .modulator/
 dist/
 *.tgz
+src/adapters/hermes/__pycache__/

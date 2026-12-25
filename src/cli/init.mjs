@@ -14,7 +14,7 @@ import {
 import { canonicalizeRepoPath, checkStoreFile, isPathInsideDir, writeFileAtomic } from '../packs/local-files.mjs';
 import { chooseWitness, listPiProviders } from './witness-auto.mjs';
 
-const HARNESSES = Object.freeze({ pi: 'Pi', dsh: 'DeepSeek Harness', opencode: 'OpenCode', claude: 'Claude Code' });
+const HARNESSES = Object.freeze({ pi: 'Pi', dsh: 'DeepSeek Harness', opencode: 'OpenCode', claude: 'Claude Code', hermes: 'Hermes Agent' });
 const MAX_USER_CONFIG_BYTES = 64 * 1024; // A larger file is ignored.
 const sourcePath = (path) => fileURLToPath(new URL(path, import.meta.url));
 
@@ -126,6 +126,18 @@ function nextSteps(id, { config, reviewModel, secondLook, witness, env }) {
         `pi ${piBuildArgs(reviewModel, secondLook, witness)}`,
       ],
       note: `Install once. The build role turns on finish checks${config.mode === 'active' ? ` and may start ${checks}, billed by your provider` : ''}.`,
+    };
+  }
+  if (id === 'hermes') {
+    return {
+      commands: [
+        'plugins="${HERMES_HOME:-$HOME/.hermes}/plugins"',
+        'mkdir -p "$plugins"',
+        `test -e "$plugins/modulator" || ln -s ${shellQuote(sourcePath('../adapters/hermes'))} "$plugins/modulator"`,
+        'hermes plugins enable modulator',
+        'HERMES_MODULATOR_ROLE=build hermes',
+      ],
+      note: 'Link the plugin once from a permanent installation. Hermes can request another turn after edits. It does not start a reviewer.',
     };
   }
   if (id === 'dsh') {
@@ -250,7 +262,7 @@ export async function cmdInit(flags, io, env = process.env) {
   if (stacks.length && !own) notes.push('The stacks list replaces automatic detection. Run "modulator init --force" after you add a stack.');
   const checkout = checkoutRoot(root);
   if (canonicalizeRepoPath(checkout) !== canonicalizeRepoPath(root)) {
-    notes.push(`dsh, OpenCode and Claude Code read the config of the checkout root, ${checkout}, not of this folder.`);
+    notes.push(`dsh, Hermes, OpenCode and Claude Code read the config at the checkout root, ${checkout}.`);
   }
   if (witness) {
     if (!hasPi) notes.push('Pi is not on PATH. Install it before running the Pi witness command.');
@@ -328,7 +340,7 @@ export async function cmdInit(flags, io, env = process.env) {
     `Stacks: ${stacks.map(({ stack, file }) => `${stack} (${file})`).join(', ') || 'none found, so the general rules apply'}`,
     `Mode:   ${config.mode}`,
     ...harnesses.flatMap(({ name, commands, note }) => ['', name, ...commands.map((command) => `  ${command}`), `  # ${note}`]),
-    ...(harnesses.length ? [] : ['', 'No harness found on PATH (looked for pi, dsh, opencode, claude). Install one, then run init again.']),
+    ...(harnesses.length ? [] : ['', 'No harness found on PATH (looked for pi, dsh, opencode, claude, hermes). Install one, then run init again.']),
     ...setup,
     ...(saved.length ? ['', ...saved] : []),
     ...(notes.length ? ['', ...notes.map((note) => `Note: ${note}`)] : []),
