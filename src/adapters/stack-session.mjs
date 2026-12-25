@@ -19,6 +19,7 @@ const UNKNOWN_INPUTS = sha256Prefixed('');
 const FINISH_STACK_FACT_KEYS = Object.freeze([
   'ts_input_digest',
   'ts_inputs_untracked',
+  'ts_checker_missing',
   'ts_baseline_input_digest',
   'ts_last_verified_input_digest',
   'ts_typecheck_verified',
@@ -100,12 +101,14 @@ export function finishStackEvidence(attempt) {
   };
 }
 
-export function createStackSession({ observeTypeScript, observeElixir, fileRules = [] }) {
+/** Sessions that work on the same files can share `verified`, so a check that passes in one counts in all. */
+export function createStackSession({ observeTypeScript, observeElixir, fileRules = [] }, verified = {}) {
   const fileChecks = createFileChecks(fileRules);
   const ts = observeTypeScript ? {
     baselineDigest: null,
     lastDigest: null,
-    lastVerifiedDigest: null,
+    get lastVerifiedDigest() { return verified.ts ?? null; },
+    set lastVerifiedDigest(digest) { verified.ts = digest; },
     pendingEsmError: null,
     hadInputs: false,
     onTsState(update) {
@@ -137,7 +140,12 @@ export function createStackSession({ observeTypeScript, observeElixir, fileRules
       }
     },
   } : null;
-  const elixir = observeElixir ? { baselineDigest: null, lastDigest: null, lastVerifiedDigest: null } : null;
+  const elixir = observeElixir ? {
+    baselineDigest: null,
+    lastDigest: null,
+    get lastVerifiedDigest() { return verified.elixir ?? null; },
+    set lastVerifiedDigest(digest) { verified.elixir = digest; },
+  } : null;
 
   return {
     fileChecks,

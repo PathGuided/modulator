@@ -614,6 +614,10 @@ test('verify-after-edit refuses once when nothing checked the last source edit',
   const capabilities = createPiAdapter({ registry, reviewRunner: async () => ({}) }).getCapabilities();
   const edit = (path) => ({ tool: 'edit', path });
   const bash = (command) => ({ tool: 'bash', command });
+  const checked = (command) => ({
+    ...bash(command),
+    observations: { test_runs: [extractTestRunObservation({ command, exitCode: 0, outputText: '1 passed in 0.01s' })] },
+  });
   const change = { head_sha: 'a'.repeat(40), dirty: true, diff_sha256: `sha256:${'a'.repeat(64)}` };
   const git = { ...change, changed_files: ['src/a.py', 'README.md'], untracked_files: ['src/b.py'] };
   const committed = { head_sha: 'b'.repeat(40), dirty: false, changed_files: [], untracked_files: [] };
@@ -629,6 +633,8 @@ test('verify-after-edit refuses once when nothing checked the last source edit',
     ['a check after the edit', [edit('src/a.py'), bash('pytest')], null],
     ['the program', [edit('src/a.py'), bash('cd src && python3 a.py')], null],
     ['a build tool that Modulator does not know', [edit('src/a.py'), bash('cd app && gradle build')], null],
+    ['a recorded check before a rewrite', [checked("pytest && sed -i 's/1/2/' src/a.py")], 'src/a.py'],
+    ['a recorded check after a rewrite', [checked("sed -i 's/1/2/' src/a.py && pytest")], null],
     ['an edit and a check in one command', [bash("sed -i 's/1/2/' src/a.py && python3 src/a.py")], null],
     ['documentation', [edit('README.md')], null],
     ['a file outside the change', [edit('/tmp/try.py')], null],
@@ -654,6 +660,30 @@ test('verify-after-edit refuses once when nothing checked the last source edit',
   }
 });
 
+// node --test --test-name-pattern='unchecked shell edit' test/test-runs.test.mjs
+test('verify-after-edit remembers an unchecked shell edit after a Pi build commits it', async (t) => {
+  const cwd = repo(t, {});
+  const git = (...args) => execFileSync('git', ['-c', 'user.name=Test', '-c', 'user.email=test@example.invalid', ...args], { cwd });
+  writeFileSync(join(cwd, 'a.py'), 'a = 1\n');
+  git('add', 'a.py', 'package.json');
+  git('commit', '-qm', 'Add source file');
+
+  const registry = createDefaultRegistry();
+  const packs = packsWithVerifyAfterEdit(registry);
+  const adapter = createPiAdapter({ cwd, registry, reviewRunner: async () => ({ verdict: 'pass', findings: [] }) });
+  const engine = createEngine({ packs, registry, capabilities: adapter.getCapabilities(), mode: 'active' });
+  const controller = createPiHookController({ adapter, engine, cwd, role: 'build' });
+  await controller.onSessionStart({}, { cwd });
+  const shell = (command) => controller.onToolResult({
+    toolName: 'bash', input: { command }, exitCode: 0, isError: false, content: [],
+  });
+  writeFileSync(join(cwd, 'a.py'), 'a = 2\n');
+  await shell("sed -i 's/1/2/' a.py");
+  git('commit', '-qam', 'Update source file');
+  await shell('git commit -qam "Update source file"');
+  assert.deepEqual((await controller.onFinishAttempt({ finish_kind: 'completion_tool' })).ruleIds, ['verify-after-edit']);
+});
+
 // node --test --test-name-pattern='already holds' test/test-runs.test.mjs
 test('verify-after-edit adds nothing when another check already holds the finish', async (t) => {
   const registry = createDefaultRegistry();
@@ -662,7 +692,7 @@ test('verify-after-edit adds nothing when another check already holds the finish
     ['a.ts', ['ts-typecheck-before-finish', 'diff-hygiene']],
     ['a.mjs', ['diff-hygiene', 'verify-after-edit']],
   ]) {
-    const cwd = repo(t, { test: 'node --test' });
+    const cwd = repo(t, { test: 'node --test', typecheck: 'tsc --noEmit' });
     writeFileSync(join(cwd, 'tsconfig.json'), '{ "include": ["*.ts"] }');
     const adapter = createPiAdapter({ cwd, registry, reviewRunner: async () => ({ verdict: 'pass', findings: [] }) });
     const engine = createEngine({ packs, registry, capabilities: adapter.getCapabilities(), mode: 'active' });

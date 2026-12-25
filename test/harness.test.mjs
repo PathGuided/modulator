@@ -29,6 +29,11 @@ function setup(t) {
   return { outer, cwd };
 }
 
+function writeTsProject(cwd) {
+  writeFileSync(join(cwd, 'tsconfig.json'), '{}\n');
+  writeFileSync(join(cwd, 'package.json'), '{"devDependencies":{"typescript":"5"}}\n');
+}
+
 let callId = 0;
 const bash = (command, extra = {}) => ({ type: 'toolCall', id: `c${++callId}`, name: 'bash', arguments: { command, ...extra } });
 const text = value => ({ type: 'text', text: typeof value === 'string' ? value : JSON.stringify(value) });
@@ -315,7 +320,7 @@ test('the replay importer reads harness events and does not accept a blocked run
 
 test('the TypeScript gate blocks a bash edit that was never type-checked', async t => {
   const repo = setup(t);
-  writeFileSync(join(repo.cwd, 'tsconfig.json'), '{}\n');
+  writeTsProject(repo.cwd);
   writeFileSync(join(repo.cwd, 'sum.ts'), 'export const sum = 1;\n');
   git(repo.cwd, 'add', '.');
   git(repo.cwd, 'commit', '-qm', 'ts');
@@ -543,7 +548,7 @@ test('a failed Pi edit shows the model the current file and a corrected edit fin
 
 test('a file changed with the Pi write tool needs a new TypeScript check', async t => {
   const repo = setup(t);
-  writeFileSync(join(repo.cwd, 'tsconfig.json'), '{}\n');
+  writeTsProject(repo.cwd);
   writeFileSync(join(repo.cwd, 'sum.ts'), 'export const sum = 1;\n');
   git(repo.cwd, 'add', '.');
   git(repo.cwd, 'commit', '-qm', 'ts');
@@ -712,7 +717,7 @@ for (const separate of [false, true]) {
   test(`resume after an oversized file preserves a change from the ${separate ? 'previous' : 'same'} call`, async t => {
     const repo = setup(t);
     const stacks = ['typescript-node'];
-    writeFileSync(join(repo.cwd, 'tsconfig.json'), '{}');
+    writeTsProject(repo.cwd);
     const generated = join(repo.cwd, 'generated.ts');
     const edit = bash('echo "export const sum = 1" > sum.ts');
     const steps = separate ? [edit] : [];
@@ -731,7 +736,7 @@ for (const separate of [false, true]) {
 
 test('an earlier type check counts only for the files it checked', async t => {
   const repo = setup(t);
-  writeFileSync(join(repo.cwd, 'tsconfig.json'), '{}\n');
+  writeTsProject(repo.cwd);
   writeFileSync(join(repo.cwd, '.gitignore'), 'node_modules\n');
   git(repo.cwd, 'add', '.');
   git(repo.cwd, 'commit', '-qm', 'ts');
@@ -755,7 +760,7 @@ test('an earlier type check counts only for the files it checked', async t => {
 
 test('a TypeScript change from messages alone still needs a check', async t => {
   const repo = setup(t);
-  writeFileSync(join(repo.cwd, 'tsconfig.json'), '{}\n');
+  writeTsProject(repo.cwd);
   git(repo.cwd, 'add', '.');
   git(repo.cwd, 'commit', '-qm', 'ts');
   const edit = bash(`echo 'export const sum: string = 2;' > sum.ts`);

@@ -19,6 +19,7 @@ import {
   extractTestRunObservation,
   isGitDiffCommand,
   isMixCheck,
+  startFacts,
 } from '../pi/observations.mjs';
 import { powerShellToPosix, readPowerShellResult } from '../../shell-command.mjs';
 
@@ -45,7 +46,7 @@ export function sha256Prefixed(data) {
 }
 
 // Resolve the nearest existing path component, including dangling symlinks.
-function canonicalPath(path) {
+export function canonicalPath(path) {
   let current = resolve(path);
   const tail = [];
   while (!lstatSync(current, { throwIfNoEntry: false })) {
@@ -507,13 +508,7 @@ export function captureObservationsForEvent({
   }
 
   if (eventType === 'start' && cwd) {
-    const parts = [`node ${process.version}`];
-    if (gitObs?.branch) {
-      parts.push(`git ${gitObs.dirty ? 'dirty' : 'clean'} on ${gitObs.branch}`);
-    }
-    if (!Object.hasOwn(facts, 'facts')) {
-      facts.facts = parts.join('; ');
-    }
+    if (!Object.hasOwn(facts, 'facts')) facts.facts = startFacts(cwd, gitObs);
   }
 
   if (eventType === 'tool_result' && cwd) {

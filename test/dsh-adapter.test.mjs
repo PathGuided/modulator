@@ -65,7 +65,9 @@ import {
 const REPO_ROOT = resolve(fileURLToPath(new URL('..', import.meta.url)));
 const PLUGIN_MODULE_PATH = resolve(REPO_ROOT, 'src/adapters/dsh/plugin.mjs');
 
-function makeTempWorkspace(prefix = 'dsh-adapter-test-') {
+const WITH_COMPILER = { devDependencies: { typescript: '^5.9.0' } };
+
+function makeTempWorkspace(prefix = 'dsh-adapter-test-', manifest = {}) {
   const outer = mkdtempSync(join(tmpdir(), prefix));
   const repoDir = join(outer, 'repo');
   const stateDir = join(outer, 'state');
@@ -75,7 +77,7 @@ function makeTempWorkspace(prefix = 'dsh-adapter-test-') {
   mkdirSync(scratchDir, { recursive: true });
 
   const files = {
-    'package.json': '{"name":"dsh-fixture","type":"module"}\n',
+    'package.json': `${JSON.stringify({ name: 'dsh-fixture', type: 'module', scripts: { typecheck: 'tsc --noEmit' }, ...manifest })}\n`,
     'src/app.ts': 'export function greet(name: string): string {\n  return `hello ${name}`;\n}\n',
     'sample.txt': 'line one\nline two\nline three\n',
   };
@@ -162,9 +164,9 @@ function createCordisMock({ cwd, defaultModel = { provider: 'mocklocal', model: 
         };
       },
     },
-    workingDirectory: {
-      of: (session) => session?.header?.cwd ?? cwd,
-    },
+    get: (name) => name === 'workingDirectory'
+      ? { get: (session) => session?.workingDirectory ?? session?.header?.cwd ?? cwd }
+      : undefined,
     on: addListener,
   };
 
@@ -689,6 +691,7 @@ describe('DeepSeek Harness (dsh) v2 Adapter & Cordis Plugin (offline)', () => {
   it('delivers tell on start, allowed tool_call, success result, and isError result while isolating denied calls', async (t) => {
     const ws = makeTempWorkspace();
     t.after(() => ws.cleanup());
+    writeFileSync(join(ws.repoDir, 'package.json'), JSON.stringify({ scripts: { test: 'node --test' } }));
 
     const callTellPack = makePack('call-tell-pack', 'stack', [
       {
@@ -726,6 +729,7 @@ describe('DeepSeek Harness (dsh) v2 Adapter & Cordis Plugin (offline)', () => {
     assert.equal(sys1[0].name, 'modulator:start');
     assert.equal(sys1[0].interpolate, false);
     assert.match(sys1[0].text, /node v\d+/);
+    assert.match(sys1[0].text, /^package\.json scripts: test$/m);
     const sys2 = cordis.assembleSystemPrompt(agent);
     assert.equal(sys2[0].text, sys1[0].text);
 
@@ -1274,7 +1278,7 @@ describe('DeepSeek Harness (dsh) v2 Adapter & Cordis Plugin (offline)', () => {
   });
 
   it('holds build finish open via agent/turn-stopping + agent.steer() and gates chat role cleanly', async (t) => {
-    const ws = makeTempWorkspace();
+    const ws = makeTempWorkspace(undefined, WITH_COMPILER);
     t.after(() => ws.cleanup());
 
     // 1. Build role with `typescript-node` stack pack refuses finish until `tsc` passes.
@@ -1311,19 +1315,21 @@ describe('DeepSeek Harness (dsh) v2 Adapter & Cordis Plugin (offline)', () => {
     assert.equal(steered1[0].source.kind, DSH_MESSAGE_SOURCE_KIND);
     assert.match(extractMessageText(steered1[0].content), /typecheck|tsc/i);
 
-    // Agent runs passing `npx tsc --noEmit` -> clears obligation -> next turnStopping accepts cleanly!
+    // The fixture has no tsconfig.json, so only a command that names the file checks this edit.
     await cordisBuild.preStep(buildAgent);
     await cordisBuild.invokeTool({
       agent: buildAgent,
       callId: 'c-tsc-1',
       name: 'bash',
-      args: { command: 'npx tsc --noEmit' },
+      args: { command: 'npx tsc --noEmit src/app.ts' },
       execute: async () => ({
         content: [{ type: 'text', text: '' }],
         isError: false,
         value: { kind: 'exited', exitCode: 0 },
       }),
     });
+    // A finish is also accepted when the refusals run out, so look at the check itself.
+    assert.deepEqual(buildHandle.engine.getOpenObligations('sess-build-finish'), []);
     const steered2 = await cordisBuild.turnStopping(buildAgent, 1);
     assert.equal(steered2.length, 1, 'second finish attempt should settle without additional steer');
     buildHandle.dispose();
@@ -1351,8 +1357,8 @@ describe('DeepSeek Harness (dsh) v2 Adapter & Cordis Plugin (offline)', () => {
 
   // node --test --test-name-pattern='unresolved checks' test/dsh-adapter.test.mjs
   describe('unresolved checks when a turn ends', () => {
-    function start(t, options = {}, header = {}) {
-      const ws = makeTempWorkspace();
+    function start(t, options = {}) {
+      const ws = makeTempWorkspace(undefined, WITH_COMPILER);
       t.after(() => ws.cleanup());
       const cordis = createCordisMock({ cwd: ws.repoDir });
       const logged = [];
@@ -1362,42 +1368,60 @@ describe('DeepSeek Harness (dsh) v2 Adapter & Cordis Plugin (offline)', () => {
         disabledRules: DSH_COMPATIBLE_DISABLED_RULES, env: {}, ...options,
       });
       t.after(() => handle.dispose());
-      const agent = cordis.makeAgent('sess-unresolved');
-      Object.assign(agent.session.header, header);
       const printed = [];
       t.mock.method(process.stderr, 'write', (text) => { printed.push(text); return true; });
       let calls = 0;
-      return {
-        printed, logged, agent,
-        async edit() {
-          const path = join(ws.repoDir, 'src/app.ts');
-          const args = { file_path: path, content: `export const version = ${++calls};\n` };
+      async function session(id, parent, workingDirectory) {
+        const agent = cordis.makeAgent(id);
+        if (parent) Object.assign(agent.session.header, { origin: 'subagent', parentSession: parent.agent.id });
+        if (workingDirectory) agent.session.workingDirectory = workingDirectory;
+        await cordis.emitSerial('agent/created', { agent });
+        async function bash(command, { exitCode = 0, output = '' } = {}) {
           await cordis.preStep(agent);
           await cordis.invokeTool({
-            agent, callId: `edit-${calls}`, name: 'write', args,
-            execute: async () => {
-              writeFileSync(path, args.content);
-              return { content: [{ type: 'text', text: 'ok' }], isError: false };
-            },
+            agent, callId: `bash-${++calls}`, name: 'bash', args: { command },
+            execute: async () => ({
+              content: [{ type: 'text', text: output }], isError: exitCode !== 0, value: { kind: 'exited', exitCode },
+            }),
           });
-        },
-        async typecheck() {
-          await cordis.preStep(agent);
-          await cordis.invokeTool({
-            agent, callId: `tsc-${++calls}`, name: 'bash', args: { command: 'npx tsc --noEmit src/app.ts' },
-            execute: async () => ({ content: [], isError: false, value: { kind: 'exited', exitCode: 0 } }),
-          });
-        },
-        async stop() {
-          await cordis.preStep(agent);
-          await cordis.turnStopping(agent);
-        },
-        end: (kind = 'completed') => cordis.emitSessionEvent(agent, { type: 'turn/end', data: { reason: { kind } } }),
-      };
+        }
+        const run = {
+          printed, logged, agent, bash, ws,
+          async edit(content = `export const version = ${++calls};\n`) {
+            const path = join(ws.repoDir, 'src/app.ts');
+            await cordis.preStep(agent);
+            await cordis.invokeTool({
+              agent, callId: `edit-${++calls}`, name: 'write', args: { file_path: path, content },
+              execute: async () => {
+                writeFileSync(path, content);
+                return { content: [{ type: 'text', text: 'ok' }], isError: false };
+              },
+            });
+          },
+          typecheck: () => bash('npx tsc --noEmit src/app.ts'),
+          async stop() {
+            await cordis.preStep(agent);
+            await cordis.turnStopping(agent);
+          },
+          end: (kind = 'completed') => cordis.emitSessionEvent(agent, { type: 'turn/end', data: { reason: { kind } } }),
+          // Finish in spite of a refusal.
+          async giveUp() {
+            await run.stop();
+            await run.stop();
+            run.end();
+          },
+          async subagent(childId, directory) {
+            await cordis.preStep(agent);
+            return session(childId, run, directory);
+          },
+        };
+        return run;
+      }
+      return session('sess-unresolved');
     }
 
     it('names them once for each finish, after the turn completes', async (t) => {
-      const run = start(t);
+      const run = await start(t);
       await run.edit();
       await run.stop();
       assert.equal(run.agent.steered.length, 1);
@@ -1421,14 +1445,13 @@ describe('DeepSeek Harness (dsh) v2 Adapter & Cordis Plugin (offline)', () => {
       assert.equal(run.printed.length, 2, 'a later edit opens the check again');
     });
 
-    for (const [name, { options, header, reason, check }] of [
+    for (const [name, { options, reason, check }] of [
       ['a cancelled turn', { reason: 'aborted' }],
       ['silent mode', { options: { mode: 'silent' } }],
-      ['a subagent, whose parent continues', { header: { origin: 'subagent', delegationDepth: 1 } }],
       ['a check that passed after the refusal', { check: true }],
     ]) {
       it(`stays quiet for ${name}`, async (t) => {
-        const run = start(t, options, header);
+        const run = await start(t, options);
         await run.edit();
         await run.stop();
         if (check) await run.typecheck();
@@ -1443,7 +1466,7 @@ describe('DeepSeek Harness (dsh) v2 Adapter & Cordis Plugin (offline)', () => {
         id: 'cite-evidence', pack: 'stack',
         when: { event: 'finish', role: 'review', detector: 'always' }, do: { refuse: 'Cite the lines you read.' },
       };
-      const run = start(t, { role: 'review', stacks: [], extraPacks: [makePack('review-test', 'stack', [rule])] });
+      const run = await start(t, { role: 'review', stacks: [], extraPacks: [makePack('review-test', 'stack', [rule])] });
       await run.stop();
       assert.equal(run.agent.steered.length, 1);
       for (let turn = 0; turn < 2; turn += 1) {
@@ -1460,7 +1483,7 @@ describe('DeepSeek Harness (dsh) v2 Adapter & Cordis Plugin (offline)', () => {
         Object.defineProperty(stream, key, { value: true, configurable: true, writable: true });
         t.after(() => (before ? Object.defineProperty(stream, key, before) : delete stream[key]));
       }
-      const run = start(t);
+      const run = await start(t);
       await run.edit();
       await run.stop();
       await run.stop();
@@ -1468,6 +1491,167 @@ describe('DeepSeek Harness (dsh) v2 Adapter & Cordis Plugin (offline)', () => {
       assert.deepEqual(run.printed, []);
       assert.equal(run.logged.length, 1);
       assert.match(run.logged[0], /ts-typecheck-before-finish/);
+    });
+
+    // node --test --test-name-pattern='left by a subagent' test/dsh-adapter.test.mjs
+    describe('left by a subagent', () => {
+      const REFUSED = /typecheck/i;
+      const refusals = (run) => run.agent.steered.map((message) => extractMessageText(message.content));
+
+      it('hold the parent once and are then named', async (t) => {
+        const parent = await start(t);
+        const children = [await parent.subagent('child-1'), await parent.subagent('child-2')];
+        for (const child of children) {
+          await child.edit();
+          await child.giveUp();
+        }
+        assert.deepEqual(parent.printed, [], 'the parent continues');
+
+        await parent.stop();
+        assert.equal(refusals(parent).length, 1);
+        assert.match(refusals(parent)[0], REFUSED);
+        await parent.stop();
+        parent.end();
+        assert.equal(refusals(parent).length, 1, 'two subagents do not add a second refusal');
+        assert.equal(parent.printed.length, 1);
+        assert.match(parent.printed[0], /ts-typecheck-before-finish/);
+      });
+
+      it('hold the parent after the subagent was cancelled', async (t) => {
+        const parent = await start(t);
+        const child = await parent.subagent('child');
+        await child.edit();
+        child.end('aborted');
+        await parent.stop();
+        assert.equal(refusals(parent).length, 1);
+
+        await child.bash('ls');
+        child.end('aborted');
+        await parent.stop();
+        assert.equal(refusals(parent).length, 1, 'the same open check does not hold the parent again');
+      });
+
+      it('are named when the subagent ends after the last look at the checks of its parent', async (t) => {
+        const parent = await start(t);
+        const child = await parent.subagent('child');
+        await child.edit();
+        await parent.stop();
+        await child.giveUp();
+        parent.end();
+        assert.equal(parent.printed.length, 1);
+      });
+
+      it('do not hold a parent that finishes while the subagent still works', async (t) => {
+        const parent = await start(t);
+        const child = await parent.subagent('child');
+        await child.edit();
+        await parent.stop();
+        parent.end();
+        assert.deepEqual(refusals(parent), []);
+        await child.giveUp();
+        await parent.stop();
+        assert.equal(refusals(parent).length, 1, 'its result starts another turn of the parent');
+      });
+
+      for (const [name, act] of [
+        ['only read files', async (parent, child) => { await child.bash('ls'); await child.stop(); child.end(); }],
+        ['passed the check', async (parent, child) => {
+          await child.edit(); await child.typecheck(); await child.stop(); child.end();
+          await parent.bash('ls');
+        }],
+        ['passed the check for an edit of the parent', async (parent, child) => {
+          await parent.edit(); await child.typecheck(); await child.stop(); child.end();
+        }],
+        ['left the check to its parent, which passed it', async (parent, child) => {
+          await child.edit(); await child.giveUp(); await parent.typecheck();
+        }],
+        ['stopped after its parent passed the check', async (parent, child) => {
+          await child.edit(); await parent.typecheck(); await child.stop(); child.end();
+        }],
+        ['passed the check in a later turn', async (parent, child) => {
+          await child.edit(); await child.giveUp(); await child.typecheck(); await child.stop(); child.end();
+        }],
+      ]) {
+        it(`do not hold the parent of a subagent that ${name}`, async (t) => {
+          const parent = await start(t);
+          await act(parent, await parent.subagent('child'));
+          await parent.stop();
+          parent.end();
+          assert.deepEqual(refusals(parent), []);
+          assert.deepEqual(parent.printed, []);
+        });
+      }
+
+      it('reach the top agent when the agent between them ended first', async (t) => {
+        const top = await start(t);
+        const middle = await top.subagent('middle');
+        const bottom = await middle.subagent('bottom');
+        await middle.stop();
+        middle.end();
+        await bottom.edit();
+        await bottom.giveUp();
+        await top.stop();
+        assert.equal(refusals(top).length, 1);
+      });
+
+      it('are named at once when the subagent worked in another directory', async (t) => {
+        const parent = await start(t);
+        const child = await parent.subagent('child', join(parent.ws.repoDir, 'src'));
+        await child.edit();
+        await child.giveUp();
+        assert.equal(parent.printed.length, 1);
+        assert.match(parent.printed[0], /ts-typecheck-before-finish/);
+        await parent.stop();
+        assert.deepEqual(refusals(parent), []);
+      });
+
+      it('include one failure of a test that passed in the parent, until either agent passes it', async (t) => {
+        const parent = await start(t, { stacks: [] });
+        const test = 'node --test test/a.test.mjs';
+        const pass = (run) => run.bash(test, { output: '# pass 1\n# fail 0\n' });
+        const fail = (run) => run.bash(test, { exitCode: 1, output: '# pass 0\n# fail 1\n' });
+        await pass(parent);
+        const child = await parent.subagent('child');
+        await parent.stop();
+        parent.end();
+        await child.edit();
+        await fail(child);
+        child.end('aborted');
+        await parent.stop();
+        assert.match(refusals(parent)[0], /has not recovered: node --test test\/a\.test\.mjs/);
+
+        await parent.edit();
+        await fail(parent);
+        await child.edit();
+        await pass(child);
+        await parent.stop();
+        parent.end();
+        assert.equal(refusals(parent).length, 1);
+        assert.deepEqual(parent.printed, []);
+      });
+
+      it('include a test that regressed and problems in the diff', async (t) => {
+        const parent = await start(t, { stacks: [] });
+        const test = 'node --test test/a.test.mjs';
+        await parent.bash(test, { output: '# pass 1\n# fail 0\n' });
+        const child = await parent.subagent('child');
+        for (let run = 0; run < 2; run += 1) {
+          await child.edit('<<<<<<< ours\nexport const version = 0;\n');
+          await child.bash(test, { exitCode: 1, output: '# pass 0\n# fail 1\n' });
+        }
+        await child.giveUp();
+        await parent.stop();
+        assert.match(refusals(parent)[0], /has not recovered: node --test test\/a\.test\.mjs/);
+        assert.match(refusals(parent)[0], /Inspect the current diff/);
+
+        // The repair can come from either session.
+        await parent.edit('export const version = 1;\n');
+        await child.bash(test, { output: '# pass 1\n# fail 0\n' });
+        await parent.stop();
+        parent.end();
+        assert.equal(refusals(parent).length, 1);
+        assert.deepEqual(parent.printed, []);
+      });
     });
   });
 

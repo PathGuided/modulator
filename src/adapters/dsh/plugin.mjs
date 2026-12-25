@@ -38,6 +38,7 @@ import {
 } from './adapter.mjs';
 import {
   annotateDshErrorExcerpt,
+  canonicalPath,
   captureObservationsForEvent,
   captureOutputSummary,
   checkoutRoot,
@@ -434,7 +435,7 @@ export function attachDshModulator(ctx, options = {}) {
   function resolveSessionCwd(agentOrSession) {
     try {
       const session = agentOrSession?.session ?? agentOrSession;
-      const fromService = ctx.workingDirectory?.of?.(session);
+      const fromService = ctx.get?.('workingDirectory')?.get(session);
       if (typeof fromService === 'string' && fromService) return resolve(fromService);
       if (typeof session?.header?.cwd === 'string' && session.header.cwd) {
         return resolve(session.header.cwd);
@@ -445,14 +446,29 @@ export function attachDshModulator(ctx, options = {}) {
     return cfg.cwd;
   }
 
+  // The host stores the real path for a subagent, but its parent can have started through a link.
+  function sameDirectory(a, b) {
+    return canonicalPath(a) === canonicalPath(b);
+  }
+
   function getSession(rawId, { agent = null, modelSelection = null } = {}) {
     const id = sanitizeSessionId(rawId ?? agent?.session?.id ?? agent?.id ?? 'dsh-session');
     let st = sessionStates.get(id);
     if (!st) {
       const sessionCwd = resolveSessionCwd(agent);
+      const header = agent?.session?.header;
+      const parentId = header?.origin === 'subagent' ? sanitizeSessionId(header.parentSession) : null;
+      const parent = sessionStates.get(parentId);
+      // An agent and its subagents in one directory share what their checks found.
+      const sharesFiles = Boolean(parent) && sameDirectory(parent.cwd, sessionCwd);
+      const verified = sharesFiles ? parent.verified : {};
+      if (sharesFiles) engine.shareTestHistory(id, parentId);
       st = {
         id,
         cwd: sessionCwd,
+        parentId,
+        verified,
+        ended: false,
         role: cfg.role,
         phase: defaultPhaseForRole(cfg.role),
         model: formatModelLabel(modelSelection ?? agent?.options),
@@ -462,7 +478,7 @@ export function attachDshModulator(ctx, options = {}) {
         seq: 0,
         turnCallIndex: 0,
         diffReads: new Map(),
-        stackSession: createStackSession(stackOptions),
+        stackSession: createStackSession(stackOptions, verified),
         pendingFinish: null,
         pendingFinishObservations: null,
         pendingUnresolved: null,
@@ -510,6 +526,30 @@ export function attachDshModulator(ctx, options = {}) {
       options.onDelivery?.(event, decision.actions, outcomes);
     }
     return { decision, outcomes };
+  }
+
+  /** Let a passing check also resolve what is open in other sessions on the same files. */
+  function shareCheck(st, event) {
+    const { test_runs: runs, missing_observations: missing } = event.observations;
+    if (missing || !runs?.some((run) => run.passed)) return;
+    for (const other of sessionStates.values()) {
+      if (other === st || other.verified !== st.verified) continue;
+      engine.applySharedCheck({ ...event, session_id: other.id, turn: other.turn, seq: nextSeq(other) });
+    }
+  }
+
+  /**
+   * Move the open checks of a subagent to the agent above it. An agent in between may have ended
+   * before its own subagent. Returns false if no agent can still act on these files.
+   */
+  function handOverChecks(st, session) {
+    let parent = sessionStates.get(st.parentId);
+    while (parent?.parentId && parent.ended) parent = sessionStates.get(parent.parentId);
+    // After its accepted attempt, an agent does not look at its checks again in this turn.
+    if (!parent || parent.pendingFinish || !sameDirectory(parent.cwd, resolveSessionCwd(session))) return false;
+    ensureStarted(parent); // Someone can continue a subagent before its resumed parent.
+    engine.adoptOpenChecks(st.id, { session_id: parent.id, turn: parent.turn, seq: nextSeq(parent) });
+    return true;
   }
 
   function settleSessionTells(sessionId, callId, reason = null) {
@@ -675,6 +715,7 @@ export function attachDshModulator(ctx, options = {}) {
       });
       ensureStarted(st);
       st.turn += 1;
+      st.ended = false;
       st.pendingFinish = null;
       st.pendingFinishObservations = null;
       st.finalMessage = null;
@@ -843,6 +884,7 @@ export function attachDshModulator(ctx, options = {}) {
         },
       });
       evaluateAndDeliver(v2Event, deliveryCtx);
+      shareCheck(st, v2Event);
 
       // Strict silent-mode zero-mutation guarantee.
       if (effectiveMode === 'silent') {
@@ -978,10 +1020,12 @@ export function attachDshModulator(ctx, options = {}) {
         if (st) {
           st.pendingFinish = null;
           st.pendingFinishObservations = null;
+          st.ended = true;
         }
+        // A cancelled or failed subagent can also leave checks open.
+        const handedOver = st?.parentId ? handOverChecks(st, session) : false;
         if (finishKind && event.data?.reason?.kind === 'completed') {
-          // The answer of a subagent goes to its parent agent, which continues.
-          if (session.header?.origin !== 'subagent') {
+          if (!handedOver) {
             const unresolved = st.pendingUnresolved;
             if (unresolved && unresolved.key !== st.unresolvedTold) warnUser(unresolved.message);
             st.unresolvedTold = unresolved?.key ?? null;
