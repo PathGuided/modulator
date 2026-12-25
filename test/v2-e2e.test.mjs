@@ -2402,6 +2402,32 @@ test('review gets its start rules once after a session that started in build', a
   }
 });
 
+// node --test --test-name-pattern="project's checks" test/v2-e2e.test.mjs
+test("build and review learn the project's checks at start, also after a switch, and records do not keep them", async () => {
+  const workspace = makeTempGitRepo({
+    'package.json': JSON.stringify({ scripts: { dev: 'vite', 'test:units': 'vitest run', lint: 'eslint .' } }), 'yarn.lock': '',
+  });
+  const facts = `node ${process.version}; git clean on main\nChecks from project files (tools may be missing):\npackage.json scripts (yarn): lint, test:units`;
+  const inside = (ctx, system) => times(JSON.stringify(ctx.messages.filter((m) => (m.role === 'system') === system)), JSON.stringify(facts).slice(1, -1));
+  try {
+    for (const [env, prompts, system] of [
+      [{ MODULATOR_ROLE: 'build' }, ['one', 'two'], true],
+      [{ MODULATOR_ROLE: 'review' }, ['one', 'two'], true],
+      [{}, ['/modulator build', 'one', 'two'], false],
+      [{}, ['/modulator review', 'one', 'two'], false],
+    ]) {
+      const run = await runV2PiSession({ workspace, env, prompts, responses: [reply, reply] });
+      assert.deepEqual(run.contexts.map((ctx) => [inside(ctx, system), inside(ctx, !system)]), [[1, 0], [1, 0]], JSON.stringify([env, prompts]));
+      assert.ok(run.records.some((rec) => rec.opportunity.rule_id === 'environment-facts' && rec.delivery.status === 'delivered'));
+      assert.doesNotMatch(JSON.stringify(run.records), /test:units|yarn|package\.json/);
+    }
+    const chat = await runV2PiSession({ workspace, prompts: ['one'], responses: [reply] });
+    assert.equal(times(JSON.stringify(chat.contexts), 'test:units'), 0);
+  } finally {
+    workspace.cleanup();
+  }
+});
+
 const BRIEF = 'State of this checkout at the start of the review';
 const briefs = (ctx) => ctx.messages.filter((message) => message.role === 'user')
   .flatMap((message) => typeof message.content === 'string' ? [message.content] : message.content.map((part) => part.text ?? ''))

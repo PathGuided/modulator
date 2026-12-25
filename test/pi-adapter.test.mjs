@@ -3915,7 +3915,12 @@ test('stack digests are taken only from the first role that needs them', async t
 
 // node --test --test-name-pattern='no TypeScript compiler' test/pi-adapter.test.mjs
 test('a project with no TypeScript compiler gets its review instead of a finish check it cannot pass', async t => {
-  const env = makeTempTsEsmGitRepo({ 'package.json': '{"type":"module","scripts":{"test":"node --test"}}\n' });
+  const env = makeTempTsEsmGitRepo({
+    'package.json': JSON.stringify({
+      name: 'typescript-demo', type: 'module', scripts: { test: 'node --test' },
+      devDependencies: { '@typescript-eslint/parser': '^8' },
+    }),
+  });
   t.after(env.cleanup);
   const { PATH } = process.env;
   t.after(() => { process.env.PATH = PATH; });

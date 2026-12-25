@@ -187,6 +187,7 @@ Options:
   --review-repair               Run fresh-context review + bounded repair pass across eligible build arms under combined budget
   --review-repair-arms LIST     Optional comma-separated arm subset for --review-repair ablations
   --sandbox-deny-read PATH      Deny Pi read access to host PATH via macOS Seatbelt (repeatable or comma-separated; macOS only)
+  --pass-env NAME               Pass a credential variable to Pi that would be held back (repeatable or comma-separated)
   --keep                        Keep working copies and staged specs after grading
   --map PATH                    Path to blind-map.json (blind-export / blind-import; kept outside blind-dir)
   --grades PATH                 Path to blind grades.json (blind-import)
@@ -297,6 +298,7 @@ export function parseAbArgs(argv = process.argv.slice(2)) {
       'review-repair': { type: 'boolean' },
       'review-repair-arms': { type: 'string' },
       'sandbox-deny-read': { type: 'string', multiple: true },
+      'pass-env': { type: 'string', multiple: true },
       keep: { type: 'boolean' },
       map: { type: 'string' },
       grades: { type: 'string' },
@@ -559,6 +561,7 @@ export function validateRunOptions(values, envOpts = {}) {
   if (sandboxDenyRead.length > 0) {
     assertSandboxExecAvailable(envOpts);
   }
+  const passEnv = (values['pass-env'] ?? []).flatMap(raw => raw.split(',')).map(name => name.trim()).filter(Boolean);
 
   return {
     engine,
@@ -589,6 +592,7 @@ export function validateRunOptions(values, envOpts = {}) {
     reviewRepair,
     reviewRepairArms,
     sandboxDenyRead,
+    passEnv,
     keep: Boolean(values.keep),
   };
 }
@@ -1109,6 +1113,27 @@ export function buildArmPiInvocation({
   return { args, env, model: effectiveModel };
 }
 
+const CREDENTIAL_NAME = /(?:^|_)(?:API_?KEY|KEY|TOKEN|SECRET|PASSWORD|PASSWD|PASSPHRASE|CREDENTIALS?|PAT|DSN|COOKIE)(?:_|$)|^SSH_AUTH_SOCK$/i;
+const URL_WITH_PASSWORD = /^[a-z][a-z0-9+.-]*:\/\/[^/\s:@]*:[^/\s@]+@/i;
+// Providers whose variables do not start with a word of the provider's name.
+const PROVIDER_ENV_WORDS = { google: 'gemini', vertex: 'google', bedrock: 'aws', gateway: 'ai', huggingface: 'hf' };
+
+/**
+ * Names of the variables that Pi must not get. A model can print its environment, which sends the
+ * values to its provider and saves them in the run's log. A credential is kept when its first word
+ * matches a word of the selected provider or its alias, such as OPENROUTER_API_KEY for openrouter/..., or when the user names it.
+ */
+export function credentialsToHoldBack(env, model, passEnv = []) {
+  const words = String(model ?? '').split('/', 1)[0].toLowerCase().split(/[^a-z0-9]+/).filter(Boolean);
+  words.push(...words.map(word => PROVIDER_ENV_WORDS[word]).filter(Boolean));
+  return Object.keys(env).filter(name => {
+    if (passEnv.includes(name)) return false;
+    if (!CREDENTIAL_NAME.test(name) && !URL_WITH_PASSWORD.test(env[name] ?? '')) return false;
+    const provider = name.toLowerCase().split('_')[0];
+    return !words.includes(provider);
+  }).sort();
+}
+
 function runPi({
   pi,
   cwd,
@@ -1118,8 +1143,10 @@ function runPi({
   timeoutMs,
   sandboxProfile = null,
   sandboxExecBin = DEFAULT_SANDBOX_EXEC_BIN,
+  heldBack = [],
 }) {
   const childEnv = { ...process.env, GIT_TERMINAL_PROMPT: '0', PWD: cwd };
+  for (const name of heldBack) delete childEnv[name];
   for (const name of Object.keys(childEnv)) {
     if (
       name.startsWith('PI_MODULATOR_') ||
@@ -3198,6 +3225,7 @@ async function runStages({
       outFile,
       timeoutMs: budget.timeoutMs,
       sandboxProfile,
+      heldBack: credentialsToHoldBack(process.env, effectiveModel, opts.passEnv),
     });
     if (lastRun.stderr) stderr = (stderr + '\n[' + stage + '] ' + lastRun.stderr).slice(-4000);
     const log = requireRegularPath(outFile) ? readFileSync(outFile, 'utf8') : '';
@@ -3350,6 +3378,14 @@ async function runAb(values) {
     interleave: opts.interleave,
     seed: opts.seed,
   });
+
+  const models = new Set(schedule.map(({ arm }) => arm === 'p3-frontier' ? opts.frontierModel : opts.model));
+  for (const model of models) {
+    const heldBack = credentialsToHoldBack(process.env, model, opts.passEnv);
+    if (heldBack.length > 0) {
+      process.stderr.write(`Not passed to Pi for ${model}, because they look like credentials for something else: ${heldBack.join(', ')}. If a run needs one, add --pass-env NAME.\n`);
+    }
+  }
 
   if (opts.sandboxDenyRead.length > 0) {
     try {
