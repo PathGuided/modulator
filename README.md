@@ -58,7 +58,7 @@ pi install ./modulator
 pi -e ./extensions/modulator.ts
 ```
 
-Modulator starts in the low-cost **`chat`** role, which only helps the agent recover from failed tool calls and trims long output. It leaves out the finish checks, workspace facts, edit and batching reminders, TypeScript and Elixir stack rules, and self-review. For coding work, start Pi in **`build`**:
+Modulator starts in the low-cost **`chat`** role, which only helps the agent recover from failed tool calls and trims long output. It leaves out the finish checks, workspace facts, edit and batching reminders, stack checks, and self-review. For coding work, start Pi in **`build`**:
 
 ```sh
 pi --modulator-role build
@@ -223,8 +223,8 @@ Every adapter declares a 7-flag [capability manifest](schema/adapter-capabilitie
 
 | Harness | Surface | Capabilities (`7`) | Default Universal Pack Compatibility |
 | --- | --- | --- | --- |
-| **[Pi](extensions/modulator.ts)** (`>= 1.9`) | Interactive + headless + 4 skills | **7 / 7** (`tell`, `change_input`, `change_output`, `refuse_call`, `refuse_finish`, `isolated_review`, `cancel_observation`) | 21/23 universal rules + TypeScript & Elixir stack packs activate out of the box; `inspect-diff` and `verify-after-edit` are off by default in every harness. |
-| **[DeepSeek Harness (`dsh`)](docs/adapters/dsh-adapter.md)** (`0.3.0-rc.4`) | Headless Cordis plugin | **5 / 7** (`tell`, `change_output`, `refuse_call`, `refuse_finish`, `isolated_review`) | 18/23 universal rules, including `fresh-self-review`, plus the TypeScript and Elixir stack packs activate by default. The three time-limit rules turn themselves off, because `dsh` already limits commands. |
+| **[Pi](extensions/modulator.ts)** (`>= 1.9`) | Interactive + headless + 4 skills | **7 / 7** (`tell`, `change_input`, `change_output`, `refuse_call`, `refuse_finish`, `isolated_review`, `cancel_observation`) | 21/23 universal rules activate alongside [detected stacks](docs/cli-and-configuration.md#automatic-stack-packs). `inspect-diff` and `verify-after-edit` are off by default in every harness. |
+| **[DeepSeek Harness (`dsh`)](docs/adapters/dsh-adapter.md)** (`0.3.0-rc.4`) | Headless Cordis plugin | **5 / 7** (`tell`, `change_output`, `refuse_call`, `refuse_finish`, `isolated_review`) | 18/23 universal rules, including `fresh-self-review`, plus [detected stacks](docs/cli-and-configuration.md#automatic-stack-packs) activate by default. The three time-limit rules turn themselves off, because `dsh` already limits commands. |
 | **[OpenCode](docs/adapters/opencode-adapter.md)** (`1.18.31`) | Headless `opencode run` plugin | **2 / 7** (`tell`, `refuse_call`) | 10/23 universal rules activate out of the box; output-rewrite, finish-refusal, and review rules are off. The three time-limit rules turn themselves off, because OpenCode already limits commands. |
 | **[OpenCode 2.x](docs/adapters/opencode-adapter.md#opencode-2x)** (`2.6.7`) | Terminal UI and `opencode run` plugin | **3 / 7** (`tell`, `change_output`, `refuse_call`) | 12/23 universal rules activate out of the box; finish-refusal and review rules are off. The three time-limit rules turn themselves off. |
 | **[Claude Code](docs/adapters/claude-code-adapter.md)** (`2.1.358`) | Lifecycle hooks | **3 / 7** (`tell`, `refuse_call`, `refuse_finish`), **4 / 7** with a configured reviewer (`isolated_review`) | 14/23 universal rules activate out of the box, 15 with a reviewer, plus the stack packs. The time-limit and long-output rules turn themselves off, because Claude Code already limits both. |
