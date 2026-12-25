@@ -769,10 +769,15 @@ export function createPiHookController({
       return { started: true, mode: 'off', event: null, decision: null, outcomes: [] };
     }
 
+    return emitSessionStart(currentMode, ctx, event.facts);
+  }
+
+  /** Emit the start of the session or of a new mode, without rules that a visible start message already has. */
+  async function emitSessionStart(currentMode, ctx, facts) {
     // The start message of an earlier run or pack reload can still be in the conversation.
-    const sent = startMessages(ctx.sessionManager?.buildContextEntries?.()).filter(message => message.role === role);
+    const sent = startMessages(ctx?.sessionManager?.buildContextEntries?.()).filter(message => message.role === role);
     const result = await emitStart(currentMode, ctx, {
-      facts: event.facts, delivery: { sentStartRules: new Set(sent.flatMap(message => message.rule_ids)) },
+      facts, delivery: { sentStartRules: new Set(sent.flatMap(message => message.rule_ids)) },
     });
     if (sent.length) inheritedStart = { role, seq: result.event.seq };
     return result;
@@ -997,7 +1002,7 @@ export function createPiHookController({
       }
       adapter.setMode(verb);
       if (started && verb !== 'off' && engineMode !== verb) {
-        await emitStart(verb, ctx);
+        await emitSessionStart(verb, ctx);
       }
       updateUiStatus(ctx);
       ctx?.ui?.notify?.(`modulator: mode set to ${verb}`, 'info');
