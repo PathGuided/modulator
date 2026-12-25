@@ -128,6 +128,7 @@ small{font-size:.77rem}
 <noscript>Open the CSV files in this folder to view the results without JavaScript.</noscript>
 <footer>
 <p>Primary compares menu choices with guidance off and on, handoffs with neutral and actual notes at the decision, other tasks with and without a decision-time reminder, and earlier and revised wording. The totals at the top cover the full study, including calibration and interrupted calls in the cost.</p>
+<a href="snapshot_rules.csv" id="current-rules" download>Current rules</a>
 <a href="by_rule.csv" download>Rule comparisons</a>
 <a href="valid_choices.csv" download>Valid choices</a>
 <a href="effects.csv" download>Study comparisons</a>
@@ -212,7 +213,10 @@ function comparison(row) {
 }
 function show(data) {
   const rows = data.groups;
-  if (!data.snapshot) get('contrast').querySelector('[value="current"]').remove();
+  if (!data.snapshot) {
+    get('contrast').querySelector('[value="current"]').remove();
+    get('current-rules').remove();
+  }
   if (!rows.length) {
     get('count').textContent = 'No scored pairs in this archive. Check the study schedule and rebuild the export.';
     return;

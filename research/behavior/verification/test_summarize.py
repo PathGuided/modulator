@@ -206,6 +206,27 @@ class VerificationTest(ScoreFixture):
         with self.assertRaisesRegex(ValueError, "menu assignment"):
             self.run_scores()
 
+    def test_rule_summary_distinguishes_invalid_pairs_and_repeated_misses(self):
+        self.menu_report()
+        db, _ = self.run_scores()
+        db.execute("INSERT INTO snapshot VALUES ('cart','cart-review','shop',1,'test','hash','pack')")
+        # The first pair has an invalid choice. Add two valid gains, one
+        # common error and a regression on repeated draws of the same task.
+        for rep, (before, after) in enumerate([(0, 1), (0, 1), (0, 0), (1, 0)], 2):
+            for arm, passed in (("off", before), ("on", after)):
+                key = arm + str(rep)
+                db.execute("""INSERT INTO requests (id,stage,model,prompt_hash,reason,held_usd)
+                    VALUES (?,'test',?,'hash','stop',0)""", (key, self.model))
+                db.execute("""INSERT INTO trials VALUES
+                    ('test',?,'menu',12,8000,?,'cart','cart-review','pack',?,?,1,?,'','Check.')""",
+                           (self.model, key, rep, arm, passed))
+        row = db.execute("""SELECT tasks, attempts, invalid_menu_pairs, valid_pairs, tasks_with_unguided_miss,
+                          unguided_misses, guided_misses, gains, losses, both_missed FROM snapshot_rules""")
+        self.assertEqual(row.fetchall(), [(1, 5, 1, 4, 1, 3, 2, 2, 1, 1)])
+        db.execute("UPDATE trials SET eligible=0")
+        db.execute("UPDATE snapshot SET eligible=0")
+        self.assertEqual(db.execute("SELECT COUNT(*) FROM snapshot_rules").fetchone()[0], 0)
+
     def test_interrupted_screen_reuses_only_verified_receipts_and_counts_cutoffs(self):
         path, report, decisions = self.menu_report()
         db, _ = self.run_scores()

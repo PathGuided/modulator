@@ -327,7 +327,7 @@ def save(db, folder):
         db.backup(output)
     views = ["arms", "effects", "by_rule", "valid_choices", "spend"]
     if db.execute("SELECT 1 FROM snapshot").fetchone():
-        views.extend(["snapshot", "snapshot_effects"])
+        views.extend(["snapshot", "snapshot_effects", "snapshot_rules"])
     for view in views:
         rows = db.execute(f"SELECT * FROM {view} ORDER BY 1,2,3,4,5,6")
         with (folder / (view + ".csv")).open("w", newline="", encoding="utf8") as stream:

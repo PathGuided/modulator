@@ -86,3 +86,21 @@ CREATE VIEW snapshot_effects AS
     SUM(after AND NOT invalid_menu) AS valid_treatment_passes,
     SUM(extra_input_tokens) AS extra_input_tokens, ROUND(SUM(extra_usd), 10) AS extra_usd
   FROM snapshot_pairs GROUP BY model, eligible;
+
+-- One row per eligible rule and model across the studies selected by the
+-- snapshot. An invalid reply is a failed attempt, never a valid wrong choice.
+CREATE VIEW snapshot_rules AS
+  SELECT s.stack, p.rule, p.model, COUNT(DISTINCT p.task) AS tasks, COUNT(*) AS attempts,
+    SUM(p.cutoff) AS pairs_with_cutoffs, SUM(p.invalid_menu) AS invalid_menu_pairs,
+    SUM(NOT p.invalid_menu) AS valid_pairs,
+    COUNT(DISTINCT CASE WHEN NOT p.invalid_menu AND NOT p.before THEN p.task END)
+      AS tasks_with_unguided_miss,
+    SUM(NOT p.invalid_menu AND NOT p.before) AS unguided_misses,
+    SUM(NOT p.invalid_menu AND NOT p.after) AS guided_misses,
+    SUM(NOT p.invalid_menu AND p.gain) AS gains,
+    SUM(NOT p.invalid_menu AND p.loss) AS losses,
+    SUM(NOT p.invalid_menu AND NOT p.before AND NOT p.after) AS both_missed,
+    SUM(p.extra_input_tokens) AS extra_input_tokens, ROUND(SUM(p.extra_usd), 10) AS extra_usd
+  FROM snapshot_pairs p JOIN snapshot s USING (task)
+  WHERE p.eligible
+  GROUP BY s.stack, p.rule, p.model;
