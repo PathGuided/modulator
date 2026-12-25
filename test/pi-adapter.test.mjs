@@ -2005,6 +2005,32 @@ test('Output descriptors publish distinct recoverable files and preserve mixed o
   assert.equal(existsSync(join(scratchDir, 'artifacts', 'escape')), false);
 });
 
+// node --test --test-name-pattern='unchanged finish after replay' test/pi-adapter.test.mjs
+test('an unchanged finish after replay warns only about probes that still fail', async t => {
+  const { repoDir, scratchDir, cleanup } = makeTempGitRepo();
+  t.after(cleanup);
+  const notices = [];
+  const probe = summary => ({ summary, code: 'exit 1', runCmd: 'bash probe', path: 'probe', run: { status: 'failed', code: 1, output: '' } });
+  const remaining = probe('missing input');
+  const controller = createPiHookController({
+    adapter: createPiAdapter({ cwd: repoDir, scratchDir }), engine: createStatefulMockEngine({}), role: 'build',
+    onWarning: message => notices.push(message),
+    witness: {
+      models: ['other/one'], replacesReview: true,
+      search: ({ model }) => ({ model, witnesses: [probe('empty input'), remaining], dispose() {} }),
+      replay: () => ({ witnesses: [remaining] }),
+    },
+  });
+  await controller.onSessionStart({ session_id: 'replay', model: 'mock/build' });
+  writeFileSync(join(repoDir, 'src/app.mjs'), 'export const total = () => 1;\n');
+  assert.equal((await controller.onFinishAttempt({})).witness.witnesses.length, 2);
+  writeFileSync(join(repoDir, 'src/app.mjs'), 'export const total = () => 0;\n');
+  assert.equal((await controller.onFinishAttempt({})).witness.witnesses.length, 1);
+  assert.equal((await controller.onFinishAttempt({})).accepted, true);
+  assert.match(notices.join(), /missing input/);
+  assert.doesNotMatch(notices.join(), /empty input/);
+});
+
 // node --test --test-name-pattern='Pi settlement' test/pi-adapter.test.mjs
 test('Pi settlement handles aborted and failed runs without review or accepted finishes', async (t) => {
   const { repoDir, cleanup } = makeTempGitRepo();

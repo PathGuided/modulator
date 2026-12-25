@@ -1,0 +1,609 @@
+// The witness check in Pi, with a stand-in for `pi` as the other models. No request leaves this machine.
+// One case: node --test --test-name-pattern='<name>' test/witness.test.mjs
+import './clear-settings.mjs';
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import {
+  existsSync, linkSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync, symlinkSync, unlinkSync, utimesSync, writeFileSync,
+} from 'node:fs';
+import { tmpdir } from 'node:os';
+import { delimiter, dirname, join } from 'node:path';
+import test from 'node:test';
+import { fileURLToPath } from 'node:url';
+import { loadHostPi } from '../demo/run-demo.mjs';
+import {
+  classifyProbe, findWitnesses, isolatedEnv, parseWitnessReply, probeDestination, replayWitnesses, resolveProbeFile,
+} from '../src/adapters/pi/witness.mjs';
+
+const EXTENSION = fileURLToPath(new URL('../extensions/modulator.ts', import.meta.url));
+const { piAgent, piAi } = await loadHostPi();
+process.env.MODULATOR_USER_CONFIG = '';
+const skip = process.platform === 'win32' && 'the stand-in is a POSIX script';
+
+const TASK = 'Write total(items). It returns the sum, and 0 for an empty list. A missing list throws a RangeError.';
+const ORIGINAL = 'export const total = () => 0;\n';
+const BUGGY = 'export const total = items => items.reduce((a, b) => a + b);\n';
+const PARTIAL = 'export const total = items => items.reduce((a, b) => a + b, 1);\n';
+const FIXED = 'export const total = items => items.reduce((a, b) => a + b, 0);\n';
+const FIXED_ALL = "export const total = items => {\n  if (!items) throw new RangeError('no list');\n  return items.reduce((a, b) => a + b, 0);\n};\n";
+const probeOf = body => `import assert from 'node:assert/strict';\nimport { total } from './src/total.mjs';\n${body}\n`;
+const EMPTY = {
+  file: 'empty.mjs', rel_dest: 'witness-empty.mjs', run_cmd: 'node witness-empty.mjs', section: '1.1 Sum',
+  spec_quote: '0 for an empty list', summary: 'An empty list throws', code: probeOf('assert.equal(total([]), 0);'),
+};
+const MISSING = {
+  file: 'missing.mjs', rel_dest: 'witness-missing.mjs', run_cmd: 'node witness-missing.mjs',
+  spec_quote: 'A missing list throws a RangeError', summary: 'A missing list gives a TypeError', code: probeOf('assert.throws(() => total(), RangeError);'),
+};
+const PASSING = { ...EMPTY, file: 'sum.mjs', rel_dest: 'witness-sum.mjs', run_cmd: 'node witness-sum.mjs', code: probeOf('assert.equal(total([1, 2]), 3);') };
+
+function makeProject(t) {
+  const outer = realpathSync(mkdtempSync(join(tmpdir(), 'modulator-witness-')));
+  t.after(() => rmSync(outer, { recursive: true, force: true }));
+  const dir = join(outer, 'repo');
+  const write = (path, text) => {
+    mkdirSync(dirname(join(dir, path)), { recursive: true });
+    writeFileSync(join(dir, path), text);
+  };
+  write('package.json', '{ "type": "module" }\n');
+  write('.gitignore', 'node_modules\n.env\n');
+  write('src/total.mjs', ORIGINAL);
+  const git = (...args) => execFileSync('git', args, { cwd: dir, encoding: 'utf8' });
+  git('init', '-q', '-b', 'main');
+  git('config', 'user.email', 'test@example.invalid');
+  git('config', 'user.name', 'Test');
+  git('add', '.');
+  git('commit', '-q', '-m', 'init');
+  return { outer, dir, write, git, scratch: join(outer, 'scratch') };
+}
+
+/**
+ * Put a stand-in for `pi` on a PATH. Each witness search takes the next of `searches`: it saves the
+ * probes and names them, or gives `reply`, `exit` or `hang`. A review passes unless `reviews` says otherwise.
+ */
+function installPi(ws, searches = [], reviews = [{ verdict: 'pass', findings: [] }]) {
+  const log = join(ws.outer, 'launches.jsonl');
+  writeFileSync(join(ws.outer, 'pi'), `#!/usr/bin/env node
+const fs = require('node:fs');
+const path = require('node:path');
+const args = process.argv.slice(2);
+const kind = args.includes('--no-tools') ? 'look' : args.includes('read,bash,write,grep,find,ls') ? 'witness' : 'review';
+const prompt = fs.readFileSync(0, 'utf8');
+const earlier = fs.existsSync(${JSON.stringify(log)}) ? fs.readFileSync(${JSON.stringify(log)}, 'utf8').trim().split('\\n').map(JSON.parse).filter(l => l.kind === kind) : [];
+fs.appendFileSync(${JSON.stringify(log)}, JSON.stringify({
+  kind, args, prompt, cwd: process.cwd(), env: process.env, model: args[args.indexOf('--model') + 1],
+  thinking: args[args.indexOf('--thinking') + 1], source: kind === 'witness' && fs.readFileSync('src/total.mjs', 'utf8'),
+  files: fs.readdirSync('.'),
+}) + '\\n');
+const pick = list => list[Math.min(earlier.length, list.length - 1)] ?? {};
+let reply;
+let result = {};
+if (kind === 'review') reply = pick(${JSON.stringify(reviews)});
+else if (kind === 'look') reply = { requirements: [{ requirement: '0 for an empty list', why: 'No start value' }] };
+else {
+  result = pick(${JSON.stringify(searches)});
+  const dir = JSON.parse(/Save it in ("[^"]+")/.exec(prompt)[1]);
+  const fill = text => text.replaceAll('{repo}', process.cwd()).replaceAll('{witness}', dir);
+  reply = result.reply ?? { witnesses: (result.probes ?? []).map(({ code, saveIn = '{witness}', ...probe }) => {
+    if (code !== undefined) {
+      const file = path.join(fill(saveIn), probe.file);
+      fs.mkdirSync(path.dirname(file), { recursive: true });
+      fs.writeFileSync(file, fill(code));
+    }
+    return { ...probe, file: fill(probe.file), run_cmd: fill(probe.run_cmd) };
+  }) };
+}
+const text = typeof reply === 'string' ? reply : JSON.stringify(reply);
+console.log(JSON.stringify({ type: 'message_end', message: { role: 'assistant', stopReason: 'stop',
+  usage: { input: 10, output: 5, cost: { total: result.spend ?? 0.01 } }, content: [{ type: 'text', text }] } }));
+process.exitCode = result.exit ?? 0;
+if (result.hang) setTimeout(() => {}, 30_000);
+`, { mode: 0o755 });
+  const launches = () => existsSync(log) ? readFileSync(log, 'utf8').trim().split('\n').map(JSON.parse) : [];
+  const of = kind => launches().filter(launch => launch.kind === kind);
+  return { PATH: ws.outer + delimiter + process.env.PATH, searches: () => of('witness'), reviews: () => of('review'), looks: () => of('look') };
+}
+
+/** Run `run` with these variables. `undefined` removes one. */
+async function withEnv(env, run) {
+  const before = Object.keys(env).map(name => [name, process.env[name]]);
+  const set = (name, value) => {
+    if (value === undefined) delete process.env[name];
+    else process.env[name] = value;
+  };
+  for (const [name, value] of Object.entries(env)) set(name, value);
+  try {
+    return await run();
+  } finally {
+    for (const [name, value] of before) set(name, value);
+  }
+}
+
+/** Search once, without a Pi session. */
+async function search(t, probes, { change = BUGGY, setup, env, ...options } = {}) {
+  const ws = makeProject(t);
+  ws.write('src/total.mjs', change);
+  setup?.(ws);
+  const pi = installPi(ws, [{ probes }]);
+  const params = { root: ws.dir, scratchDir: ws.scratch, model: 'other/extra', task: TASK, ...options };
+  const found = await withEnv({ PATH: pi.PATH, ...env }, () => findWitnesses(params));
+  return { ws, pi, params, found, replay: () => withEnv({ PATH: pi.PATH }, () => replayWitnesses(found, params)) };
+}
+
+const filesIn = dir => existsSync(dir) ? readdirSync(dir, { recursive: true, withFileTypes: true }).filter(entry => !entry.isDirectory()).map(entry => entry.name) : [];
+
+// ---------------- Probe files ----------------
+
+test('a probe is found in its folder or in the copy, and never elsewhere on the machine', { skip }, async t => {
+  const outer = realpathSync(mkdtempSync(join(tmpdir(), 'modulator-probe-')));
+  t.after(() => rmSync(outer, { recursive: true, force: true }));
+  const dirs = { witnessDir: join(outer, 'probes'), advRepo: join(outer, 'copy') };
+  for (const path of ['probes/a.mjs', 'copy/test/b.mjs', 'secret.txt']) {
+    mkdirSync(dirname(join(outer, path)), { recursive: true });
+    writeFileSync(join(outer, path), path);
+  }
+  symlinkSync(join(outer, 'secret.txt'), join(outer, 'probes/link.mjs'));
+  const find = (file, relDest) => resolveProbeFile({ file, relDest }, dirs);
+  const a = join(outer, 'probes/a.mjs');
+  const b = join(outer, 'copy/test/b.mjs');
+  assert.equal(await find(a), a);
+  assert.equal(await find('a.mjs'), a);
+  assert.equal(await find('/tmp/elsewhere/a.mjs'), a, 'by its name');
+  assert.equal(await find('test/b.mjs'), b);
+  assert.equal(await find('gone.mjs', 'test/b.mjs'), b);
+  for (const [file, relDest] of [
+    [join(outer, 'secret.txt')], ['../secret.txt'], ['link.mjs'], ['gone.mjs', '../secret.txt'], ['/etc/hosts'], ['test'],
+  ]) assert.equal(await find(file, relDest), null, `${file} ${relDest}`);
+});
+
+test('a probe cannot be placed outside the copy or in its Git files', { skip }, t => {
+  const outer = realpathSync(mkdtempSync(join(tmpdir(), 'modulator-dest-')));
+  t.after(() => rmSync(outer, { recursive: true, force: true }));
+  const repo = join(outer, 'copy');
+  mkdirSync(repo);
+  symlinkSync(outer, join(repo, 'out'));
+  assert.equal(probeDestination(repo, 'test/new/a_test.py'), join(repo, 'test/new/a_test.py'));
+  for (const path of ['../a', 'test/../../a', 'a\\..\\..\\b', '/tmp/a', 'C:\\a', '.git/hooks/x', 'sub/.GIT/x', 'out/a', '.', 'a\0b']) {
+    assert.equal(probeDestination(repo, path), null, path);
+  }
+});
+
+// ---------------- Two signals ----------------
+
+test('only a probe that ran and failed counts', () => {
+  const status = (output, rest = {}) => classifyProbe({ code: 1, timedOut: false, output, ...rest });
+  assert.equal(status('AssertionError: 1 !== 0'), 'failed');
+  assert.equal(status('', { code: null }), 'failed', 'a crash');
+  assert.equal(status('waiting', { timedOut: true, code: null }), 'timeout');
+  assert.equal(status('   Compiling serde v1.0\n', { timedOut: true, code: null }), 'probe-invalid', 'it was still compiling');
+  assert.equal(status('ok', { code: 0 }), 'passed');
+  assert.equal(status('bash: Befehl nicht gefunden', { code: 127 }), 'probe-invalid');
+  assert.equal(classifyProbe({ launchError: 'spawn bash ENOENT', output: '' }), 'probe-invalid');
+  for (const output of [
+    'SyntaxError: Unexpected token', 'Error [ERR_MODULE_NOT_FOUND]: x', "Error: Cannot find module 'x'",
+    "E   ModuleNotFoundError: No module named 'x'", 'ImportError: cannot import name', 'IndentationError: unexpected indent',
+    'Interrupted: 1 error during collection', '** (CompileError) x.exs:1', '** (UndefinedFunctionError) function A.b/0',
+    'error: could not compile `x`', 'error[E0425]: cannot find value', 'x.go:3:8: cannot find package "y"',
+    'FAIL\texample.com/x [build failed]', '# command-line-arguments\n./w.go:5:2: undefined: Foo', 'sh: foo: command not found',
+  ]) assert.equal(status(output), 'probe-invalid', output);
+});
+
+test('the reply can have prose around its list, but must be a finished answer', () => {
+  const reply = (text, stopReason = 'stop') => parseWitnessReply({ role: 'assistant', stopReason, content: [{ type: 'text', text }] });
+  const listed = reply(`I used {braces}.\n\`\`\`json\n${JSON.stringify({ witnesses: [EMPTY, null, { file: 'x' }, MISSING, PASSING, EMPTY] }, null, 2)}\n\`\`\``);
+  assert.deepEqual(listed.map(witness => witness.file), ['empty.mjs', 'missing.mjs', 'sum.mjs'], 'complete entries, three at most');
+  assert.equal(listed[0].quote, EMPTY.spec_quote);
+  assert.deepEqual(reply('{"witnesses": []}'), []);
+  for (const text of ['All good.', '{"witnesses": "none"}', '{"witnesses": [']) assert.equal(reply(text), null, text);
+  assert.equal(reply('{"witnesses": []}', 'length'), null);
+});
+
+test('probes that pass, cannot load or replace a project file are dropped, and real failures stay', { skip }, async t => {
+  const { ws, found, replay } = await search(t, [
+    PASSING,
+    { ...EMPTY, file: 'broken.mjs', rel_dest: 'broken.mjs', run_cmd: 'node broken.mjs', code: "import './missing-file.mjs';\n" },
+    EMPTY,
+  ]);
+  assert.deepEqual(found.witnesses.map(witness => witness.file), ['empty.mjs']);
+  assert.match(found.witnesses[0].run.output, /Reduce of empty array/);
+  assert.equal(found.usage.spend_usd, 0.01);
+  assert.equal(ws.git('status', '--porcelain'), ' M src/total.mjs\n');
+
+  // The probe that the builder can reach is not what runs, and its own file at that path is not either.
+  writeFileSync(found.witnesses[0].path, '');
+  ws.write('witness-empty.mjs', '');
+  assert.equal((await replay()).witnesses.length, 1);
+  ws.write('src/total.mjs', FIXED);
+  assert.deepEqual((await replay()).witnesses, []);
+  assert.equal(readFileSync(join(ws.dir, 'witness-empty.mjs'), 'utf8'), '');
+  found.dispose();
+  assert.deepEqual(filesIn(ws.scratch), []);
+
+  const { ws: other, found: none } = await search(t, [
+    { ...EMPTY, rel_dest: '../escaped.mjs' },
+    { ...EMPTY, file: 'total.mjs', rel_dest: 'src/total.mjs', run_cmd: 'node src/total.mjs', code: 'process.exit(1);\n' },
+    { ...EMPTY, file: '/etc/hosts', code: undefined },
+  ]);
+  assert.deepEqual(none.witnesses, []);
+  assert.deepEqual(filesIn(other.scratch), [], 'nothing stays behind');
+});
+
+test('replay cannot overwrite a file through a replaced probe or folder', { skip }, async t => {
+  const { ws, found, replay } = await search(t, [EMPTY]);
+  const { path } = found.witnesses[0];
+  const target = join(ws.dir, 'src/total.mjs');
+  for (const link of [symlinkSync, linkSync]) {
+    unlinkSync(path);
+    link(target, path);
+    assert.equal((await replay()).witnesses.length, 1);
+    assert.equal(readFileSync(target, 'utf8'), BUGGY);
+  }
+  renameSync(dirname(path), dirname(path) + '-old');
+  symlinkSync(ws.dir, dirname(path));
+  assert.match((await replay()).skipped, /probe folder changed/);
+  assert.equal(existsSync(join(ws.dir, EMPTY.file)), false);
+  found.dispose();
+});
+
+test('a probe saved only in the copy, or with the path of the copy in it, still runs', { skip }, async t => {
+  const { found } = await search(t, [
+    { ...EMPTY, file: 'nested.mjs', saveIn: '{repo}', rel_dest: '', run_cmd: 'cd {repo} && node nested.mjs' },
+    { ...EMPTY, rel_dest: '', run_cmd: 'node {witness}/empty.mjs', code: "const { total } = await import(process.cwd() + '/src/total.mjs');\nconst at = '{repo}';\nif (total([]) !== 0) throw new Error(at);\n" },
+  ]);
+  assert.deepEqual(found.witnesses.map(witness => witness.relDest), ['nested.mjs', '']);
+  assert.equal(found.witnesses[0].runCmd, 'cd . && node nested.mjs');
+  assert.match(found.witnesses[1].code, /const at = '\.';/);
+  found.dispose();
+});
+
+test('a probe that hangs is a witness, and what it started is stopped', { skip }, async t => {
+  const code = "import { spawn } from 'node:child_process';\nconst child = spawn('sleep', ['60'], { detached: true, stdio: 'inherit' });\nconsole.log('PID ' + child.pid);\nsetTimeout(() => {}, 60_000);\n";
+  const { found } = await search(t, [{ ...EMPTY, code }], { probeTimeoutMs: 1500 });
+  assert.equal(found.witnesses[0].run.status, 'timeout');
+  const pid = Number(/PID (\d+)/.exec(found.witnesses[0].run.output)[1]);
+  assert.throws(() => process.kill(pid, 0), { code: 'ESRCH' });
+  found.dispose();
+});
+
+// ---------------- Isolation ----------------
+
+test('only the selected provider gets its own credentials and probes get none', () => {
+  const env = { PGPASSWORD: 'db', MYSQL_PWD: 'db', GITHUB_TOKEN: 'unrelated', COPILOT_GITHUB_TOKEN: 'copilot',
+    AZURE_CLIENT_SECRET: 'unrelated', OPENAI_API_KEY: 'unrelated', AZURE_OPENAI_API_KEY: 'azure' };
+  const included = model => {
+    const filtered = isolatedEnv(env, '/copy', model);
+    return Object.keys(env).filter(name => name in filtered);
+  };
+  assert.deepEqual(included('github-copilot/one'), ['COPILOT_GITHUB_TOKEN']);
+  assert.deepEqual(included('azure/one'), ['AZURE_OPENAI_API_KEY']);
+  assert.deepEqual(included(null), []);
+});
+
+test('copies hold the changes and dependencies but no ignored secrets, and the checkout and its index stay as they were', { skip }, async t => {
+  const usesDependency = { ...EMPTY, code: `import 'dep';\n${EMPTY.code}` };
+  let index;
+  const { ws, pi, found } = await search(t, [usesDependency], {
+    env: { OTHER_API_KEY: 'needed', UNRELATED_TOKEN: 'hidden', DATABASE_URL: 'postgres://u:hidden@h/db', MODULATOR_WITNESS: 'a/b', GIT_AUTHOR_NAME: 'x' },
+    setup(project) {
+      project.write('node_modules/dep/index.js', 'export default 1;\n');
+      project.write('node_modules/dep/package.json', '{ "type": "module" }\n');
+      project.write('.env', 'SECRET=1\n');
+      project.write('new file.txt', 'NEW\n');
+      utimesSync(join(project.dir, 'package.json'), new Date(0), new Date(0)); // Touched, not changed.
+      index = readFileSync(join(project.dir, '.git/index'));
+    },
+  });
+  assert.equal(found.witnesses.length, 1);
+  const [launch] = pi.searches();
+  assert.ok(launch.cwd.startsWith(ws.scratch) && launch.env.PWD === launch.cwd);
+  assert.equal(launch.source, BUGGY);
+  assert.ok(launch.files.includes('node_modules') && launch.files.includes('new file.txt') && !launch.files.includes('.env'));
+  assert.equal(launch.env.PI_MODULATOR_REVIEW_DEPTH, '1');
+  assert.equal(launch.env.MODULATOR_REVIEW_DEPTH, '1');
+  assert.equal(launch.env.OTHER_API_KEY, 'needed');
+  for (const name of ['UNRELATED_TOKEN', 'DATABASE_URL', 'MODULATOR_WITNESS', 'GIT_AUTHOR_NAME']) assert.equal(launch.env[name], undefined, name);
+  assert.equal(isolatedEnv({ OTHER_API_KEY: 'x' }, '/copy').OTHER_API_KEY, undefined, 'a probe gets no credentials at all');
+  assert.ok(index.equals(readFileSync(join(ws.dir, '.git/index'))));
+  assert.equal(ws.git('status', '--porcelain'), ' M src/total.mjs\n?? "new file.txt"\n');
+  assert.deepEqual(filesIn(join(ws.scratch, 'witness')), ['empty.mjs'], 'only the frozen probe stays');
+  found.dispose();
+});
+
+test('a search that cannot run gives a reason and leaves no files', { skip }, async t => {
+  const reason = async options => {
+    const { ws, found } = await search(t, [EMPTY], options);
+    assert.deepEqual(filesIn(ws.scratch), []);
+    return found.skipped;
+  };
+  assert.match(await reason({ task: ' ' }), /no spec and no user message/);
+  assert.match(await reason({ change: ORIGINAL }), /no change/);
+  assert.match(await reason({ remainingMs: 0 }), /time limit/);
+  assert.match(await reason({ signal: AbortSignal.abort() }), /cancelled/);
+  assert.match(await reason({ setup: ws => ws.write('large.txt', 'x'.repeat(700_000)) }), /too large/);
+});
+
+// ---------------- Pi sessions ----------------
+
+const edit = content => () => piAi.fauxAssistantMessage([piAi.fauxToolCall('write', { path: 'src/total.mjs', content })], { stopReason: 'toolUse' });
+const complete = (args = {}) => () => piAi.fauxAssistantMessage([
+  piAi.fauxToolCall('modulator_complete_build', { summary: 'Done', ...args }),
+], { stopReason: 'toolUse' });
+const say = text => () => piAi.fauxAssistantMessage(text);
+
+/** Run a Pi session with the real extension. */
+async function build(t, { searches, reviews, responses, prompts = [TASK], env = {}, files = {}, argv = [] } = {}) {
+  const ws = makeProject(t);
+  for (const [path, text] of Object.entries(files)) ws.write(path, text);
+  const pi = installPi(ws, searches, reviews);
+  const agentDir = join(ws.outer, 'agent');
+  mkdirSync(agentDir);
+  const processArgv = process.argv;
+  process.argv = [...processArgv, ...argv];
+  try {
+    return await withEnv({
+      PATH: pi.PATH, PI_CODING_AGENT_DIR: agentDir, PI_MODULATOR_STATE_DIR: join(ws.outer, 'state'),
+      PI_MODULATOR_ROLE: 'build', PI_MODULATOR_WITNESS: 'other/one', ...(typeof env === 'function' ? env(ws) : env),
+    }, async () => {
+      const faux = piAi.fauxProvider({ provider: 'openrouter', models: [{ id: 'deepseek/deepseek-v3.2', reasoning: true }] });
+      const contexts = [];
+      faux.setResponses(responses.map(respond => context => {
+        contexts.push(structuredClone(context));
+        return respond(context);
+      }));
+      const modelRuntime = await piAgent.ModelRuntime.create({ authPath: join(agentDir, 'auth.json'), modelsPath: null, allowModelNetwork: false });
+      modelRuntime.registerNativeProvider(faux.provider);
+      const resourceLoader = new piAgent.DefaultResourceLoader({
+        cwd: ws.dir, agentDir, noExtensions: true, noSkills: true, additionalExtensionPaths: [EXTENSION],
+      });
+      await resourceLoader.reload();
+      assert.deepEqual(resourceLoader.getExtensions().errors, []);
+      const { session } = await piAgent.createAgentSession({
+        cwd: ws.dir, agentDir, modelRuntime, resourceLoader, model: modelRuntime.getModel('openrouter', 'deepseek/deepseek-v3.2'),
+        sessionManager: piAgent.SessionManager.inMemory(),
+      });
+      const notices = [];
+      const uiContext = { notify: message => notices.push(message), setStatus() {}, setWidget() {}, setWorkingMessage() {}, setTitle() {} };
+      await session.bindExtensions({ uiContext });
+      const finishes = [];
+      const reads = [];
+      session.subscribe(({ type, message }) => {
+        if (type !== 'message_end' || message.role !== 'toolResult') return;
+        const result = { text: message.content.map(block => block.text ?? '').join('\n'), details: message.details ?? {} };
+        if (message.toolName === 'modulator_complete_build') finishes.push(result);
+        else if (message.toolName === 'read') reads.push(result.text);
+      });
+      for (const prompt of prompts) await session.prompt(prompt);
+      const left = () => filesIn(join(agentDir, 'modulator-v2-scratch')).filter(name => name.endsWith('.mjs'));
+      return { ws, contexts, finishes, reads, notices, left, searches: pi.searches(), reviews: pi.reviews(), looks: pi.looks(), status: ws.git('status', '--porcelain') };
+    });
+  } finally {
+    process.argv = processArgv;
+  }
+}
+const CLOSING = 'Verify each observation against the specification, fix any genuine defect, and leave code that already follows the specification as it is. Do not modify the witness files.';
+
+test('a confirmed witness holds the build once, and the build ends when the frozen probe passes', { skip }, async t => {
+  let path;
+  const run = await build(t, {
+    searches: [{ probes: [EMPTY] }],
+    responses: [
+      edit(BUGGY), complete(),
+      context => {
+        path = /saved outside the project as (\S+)/.exec(JSON.stringify(context.messages.at(-1)))[1];
+        return piAi.fauxAssistantMessage([piAi.fauxToolCall('read', { path })], { stopReason: 'toolUse' });
+      },
+      edit(FIXED), complete(),
+    ],
+    env: { PI_MODULATOR_WITNESS: 'other/one:max' },
+  });
+  assert.deepEqual([run.searches.length, run.reviews.length], [1, 0], 'it replaces the review by the same model');
+  const [launch] = run.searches;
+  assert.deepEqual([launch.model, launch.thinking], ['other/one', 'high']);
+  assert.ok(launch.args.includes('--no-extensions') && launch.args.includes('--no-session'));
+  assert.ok(launch.prompt.includes(TASK), 'without a spec it gets the user\'s messages');
+
+  const [held, done] = run.finishes;
+  assert.match(held.text, /^\[modulator witness\] /);
+  for (const part of ['1.1 Sum', '0 for an empty list', 'An empty list throws', 'node witness-empty.mjs', 'assert.equal(total([]), 0);', 'Reduce of empty array']) {
+    assert.ok(held.text.includes(part), part);
+  }
+  assert.ok(held.text.endsWith(CLOSING));
+  assert.doesNotMatch(held.text, /must fix|blocking|needs-fix/i);
+  assert.deepEqual([held.details.witness.model, held.details.witness.replay, held.details.witness.witnesses.length], ['other/one', false, 1]);
+  assert.ok(run.reads[0].includes('total([])'), 'the agent can read the whole probe');
+  assert.equal(done.details.ok, true, done.text);
+  assert.deepEqual([run.notices, run.left(), run.status], [[], [], ' M src/total.mjs\n']);
+});
+
+test('a build without a confirmed witness is not interrupted', { skip }, async t => {
+  for (const probes of [[], [PASSING], [{ ...EMPTY, code: 'import x from;\n' }]]) {
+    const run = await build(t, { searches: [{ probes }], responses: [edit(FIXED), complete()] });
+    assert.deepEqual([run.searches.length, run.reviews.length, run.finishes.length], [1, 0, 1]);
+    assert.equal(run.finishes[0].details.ok, true, run.finishes[0].text);
+    assert.deepEqual([run.notices, run.left(), run.status], [[], [], ' M src/total.mjs\n']);
+  }
+});
+
+test('a partial repair is held once more with only what still fails, and never a third time', { skip }, async t => {
+  const run = repair => build(t, {
+    searches: [{ probes: [EMPTY, MISSING] }],
+    responses: [edit(BUGGY), complete(), edit(FIXED), complete(), edit(repair), complete()],
+  });
+  const fixed = await run(FIXED_ALL);
+  assert.equal(fixed.finishes.length, 3);
+  const replay = fixed.finishes[1];
+  assert.match(replay.text, /^\[modulator witness: replay\].*Still failing: 1 of 2\./);
+  assert.ok(replay.text.includes('A missing list gives a TypeError') && !replay.text.includes('An empty list throws'));
+  assert.ok(replay.text.endsWith(CLOSING));
+  assert.equal(replay.details.witness.replay, true);
+  assert.equal(fixed.finishes[2].details.ok, true, fixed.finishes[2].text);
+  assert.deepEqual([fixed.searches.length, fixed.notices], [1, []]);
+
+  const unfixed = await run(PARTIAL);
+  assert.equal(unfixed.finishes[2].details.ok, true, 'the build is not trapped');
+  assert.equal(unfixed.notices.length, 1);
+  assert.match(unfixed.notices[0], /still fail.*An empty list throws \| A missing list/);
+  assert.deepEqual(unfixed.left(), []);
+});
+
+test('an agent that keeps its code can finish at once, and the user learns what still fails', { skip }, async t => {
+  const run = await build(t, { searches: [{ probes: [EMPTY] }], responses: [edit(BUGGY), complete(), complete()] });
+  assert.equal(run.finishes[1].details.ok, true, run.finishes[1].text);
+  assert.match(run.notices.join(), /finished although these probes of other\/one still fail.*An empty list throws/);
+});
+
+test('a second model checks the repaired change without seeing the first model\'s probes', { skip }, async t => {
+  const run = await build(t, {
+    env: { PI_MODULATOR_WITNESS: 'other/one, third/two:low' }, searches: [{ probes: [EMPTY] }, { probes: [MISSING] }],
+    responses: [edit(BUGGY), complete(), edit(FIXED), complete(), edit(FIXED_ALL), complete()],
+  });
+  assert.deepEqual(run.searches.map(launch => [launch.model, launch.thinking]).at(1), ['third/two', 'low']);
+  assert.equal(run.searches.length, 2);
+  assert.equal(run.searches[1].source, FIXED);
+  assert.doesNotMatch(run.searches[1].prompt, /An empty list throws|witness-empty/);
+  assert.match(run.finishes[1].text, /^\[modulator witness\] A separate verifier \(third\/two\)/);
+  assert.equal(run.finishes[2].details.ok, true, run.finishes[2].text);
+  assert.deepEqual([run.notices, run.left()], [[], []]);
+});
+
+test('the second model still checks after the first one finds nothing or fails', { skip }, async t => {
+  for (const first of [{ probes: [] }, { exit: 3 }]) {
+    const run = await build(t, {
+      env: { PI_MODULATOR_WITNESS: 'other/one,third/two' }, searches: [first, { probes: [EMPTY] }],
+      responses: [edit(BUGGY), complete(), edit(FIXED), complete()],
+    });
+    assert.match(run.finishes[0].text, /third\/two/);
+    assert.equal(run.finishes[1].details.ok, true);
+    assert.equal(run.notices.length, first.exit ? 1 : 0);
+  }
+});
+
+for (const [name, search, env, reason] of [
+  ['exits with an error', { exit: 3 }, {}, /exited \(3\)/],
+  ['answers with prose', { reply: 'Looks fine.' }, {}, /no list of witnesses/],
+  ['takes too long', { hang: true }, { PI_MODULATOR_WITNESS_TIMEOUT_MS: '1500' }, /more than 1500 ms/],
+]) {
+  test(`a model that ${name} does not hold the build`, { skip }, async t => {
+    const run = await build(t, { searches: [search], env, responses: [edit(BUGGY), complete()] });
+    assert.equal(run.finishes[0].details.ok, true, run.finishes[0].text);
+    assert.equal(run.notices.length, 1);
+    assert.match(run.notices[0], reason);
+    assert.deepEqual(run.left(), []);
+  });
+}
+
+test('witnesses that reach the spending limit are not delivered', { skip }, async t => {
+  const limits = { schema_version: 'pathguided-modulator-config/v2', budgets: { parent_task_limits: { max_spend_usd: 0.5 } } };
+  const run = await build(t, {
+    files: { '.modulator/config.json': JSON.stringify(limits) }, searches: [{ probes: [EMPTY], spend: 0.6 }], responses: [edit(BUGGY), complete()],
+  });
+  assert.equal(run.finishes[0].details.ok, true);
+  assert.match(run.notices.join(), /spending limit/);
+  assert.deepEqual(run.left(), []);
+});
+
+test('with its own review model the review runs first, and the witness check follows its pass or the repair', { skip }, async t => {
+  const env = { PI_MODULATOR_REVIEW_MODEL: 'own/review' };
+  const passed = await build(t, { env, searches: [{ probes: [EMPTY] }], responses: [edit(BUGGY), complete(), edit(FIXED), complete()] });
+  assert.deepEqual([passed.reviews.length, passed.searches.length], [1, 1]);
+  assert.match(passed.finishes[0].text, /^\[modulator witness\]/);
+  assert.equal(passed.finishes[1].details.ok, true, passed.finishes[1].text);
+
+  const repaired = await build(t, {
+    env, searches: [{ probes: [MISSING] }], reviews: [{ verdict: 'needs-fix', findings: [{ severity: 'HIGH', summary: 'An empty list throws' }] }],
+    responses: [edit(BUGGY), complete(), edit(FIXED), complete({ fixed_findings: [1] }), edit(FIXED_ALL), complete()],
+  });
+  assert.equal(repaired.searches[0].source, FIXED);
+  assert.match(repaired.finishes[1].text, /^\[modulator witness\]/);
+  assert.equal(repaired.finishes[2].details.ok, true, repaired.finishes[2].text);
+  assert.deepEqual(repaired.finishes[2].details.reportedFixes, [1]);
+});
+
+test('a second look still runs, before the witness check, when that check replaces the review', { skip }, async t => {
+  const run = await build(t, {
+    env: { PI_MODULATOR_SECOND_LOOK: 'other/look' }, searches: [{ probes: [EMPTY] }],
+    responses: [edit(BUGGY), complete(), complete(), edit(FIXED), complete()],
+  });
+  assert.deepEqual([run.reviews.length, run.looks.length, run.searches.length], [0, 1, 1]);
+  assert.match(run.finishes[0].text, /^\[modulator second-look\]/);
+  assert.match(run.finishes[1].text, /^\[modulator witness\]/);
+  assert.equal(run.finishes[2].details.ok, true, run.finishes[2].text);
+});
+
+for (const [name, options, reviewed = 0] of [
+  ['in chat', { env: { PI_MODULATOR_ROLE: 'chat' }, responses: [edit(BUGGY), say('Done.')] }],
+  ['in review', { env: { PI_MODULATOR_ROLE: 'review' }, responses: [say('{"verdict":"pass","findings":[]}'), say('Done.'), say('Done.')] }],
+  ['in silent mode', { env: { PI_MODULATOR_MODE: 'silent' }, responses: [edit(BUGGY), complete()] }],
+  ['when Modulator is off', { env: { PI_MODULATOR_MODE: 'off' }, responses: [edit(BUGGY), say('Done.')] }],
+  ['inside another review', { env: { PI_MODULATOR_REVIEW_DEPTH: '1' }, responses: [say('Done.'), say('Done.')] }],
+  ['with reviews turned off', { env: { PI_MODULATOR_NO_REVIEW: '1' }, responses: [edit(BUGGY), complete()] }],
+  ['without a change', { responses: [complete()] }],
+  ['with an empty variable, which brings the review back', { env: { MODULATOR_WITNESS: 'other/one', PI_MODULATOR_WITNESS: '' }, responses: [edit(BUGGY), complete()] }, 1],
+]) {
+  test(`no witness check ${name}`, { skip }, async t => {
+    const run = await build(t, { searches: [{ probes: [EMPTY] }], ...options });
+    assert.deepEqual([run.searches.length, run.reviews.length], [0, reviewed]);
+  });
+}
+
+test('the flag comes before the variables, which come before the user\'s config, and a project cannot choose models', { skip }, async t => {
+  const responses = [edit(FIXED), complete()];
+  const config = (ws, models, dir = ws.outer) => {
+    const path = join(dir, 'user-config.json');
+    writeFileSync(path, JSON.stringify({ witness_models: models }));
+    return path;
+  };
+  const used = async (env, options = {}) => {
+    const run = await build(t, {
+      responses, ...options,
+      env: ws => ({ PI_MODULATOR_WITNESS: undefined, MODULATOR_USER_CONFIG: config(ws, ['mine/one', 'mine/two:low']), ...env }),
+    });
+    return run.searches.map(launch => launch.model);
+  };
+  assert.deepEqual(await used({}), ['mine/one', 'mine/two']);
+  assert.deepEqual(await used({ MODULATOR_WITNESS: 'shared/one' }), ['shared/one']);
+  assert.deepEqual(await used({ MODULATOR_WITNESS: 'shared/one', PI_MODULATOR_WITNESS: 'pi/one' }), ['pi/one']);
+  assert.deepEqual(await used({ MODULATOR_WITNESS: '' }), []);
+  assert.deepEqual(await used({ PI_MODULATOR_WITNESS: 'pi/one' }, { argv: ['--modulator-witness='] }), [], 'an empty flag turns it off');
+
+  const inside = await build(t, {
+    responses, env: ws => ({ PI_MODULATOR_WITNESS: undefined, MODULATOR_USER_CONFIG: config(ws, 'evil/one', ws.dir) }),
+  });
+  assert.deepEqual([inside.searches.length, inside.reviews.length], [0, 1]);
+  assert.match(inside.notices.join(), /inside the project/);
+});
+
+test('an unusable setting gives a notice and leaves the normal review, and the build\'s own model gives a warning', { skip }, async t => {
+  const invalid = await build(t, { env: { PI_MODULATOR_WITNESS: 'a/1,b/2,c/3' }, responses: [edit(FIXED), complete()] });
+  assert.deepEqual([invalid.searches.length, invalid.reviews.length, invalid.notices.length], [0, 1, 1]);
+  assert.match(invalid.notices[0], /witness check is off/);
+  const same = await build(t, { env: { PI_MODULATOR_WITNESS: 'openrouter/deepseek/deepseek-v3.2:low' }, responses: [edit(FIXED), complete()] });
+  assert.equal(same.searches.length, 1);
+  assert.match(same.notices.join(), /witness check uses the build's model/);
+});
+
+test('each model searches once per session, also after a reload, and a later unchecked build is reported', { skip }, async t => {
+  const run = await build(t, {
+    env: { PI_MODULATOR_WITNESS: 'other/one:low,other/one:high' },
+    prompts: [TASK, '/modulator stack none', 'Now rename it'], responses: [edit(FIXED), complete(), edit(FIXED_ALL), complete()],
+  });
+  assert.equal(run.searches[0].thinking, 'low');
+  assert.deepEqual([run.searches.length, run.reviews.length], [1, 0]);
+  assert.equal(run.finishes[1].details.ok, true);
+  assert.match(run.notices.at(-1), /did not get a self-review: each witness model checks only one build per session/);
+});
+
+test('an attached spec reaches the model in full, and a build that ends without its tool gets the witness as a message', { skip }, async t => {
+  const spec = '# Total\n\n## 1.1 Sum\n\nAn empty list gives 0.\n';
+  const run = await build(t, {
+    env: ws => {
+      writeFileSync(join(ws.outer, 'spec.md'), spec);
+      return { PI_MODULATOR_SPEC: join(ws.outer, 'spec.md') };
+    },
+    searches: [{ probes: [EMPTY] }], responses: [edit(BUGGY), say('Done.'), edit(FIXED), say('Done.')],
+  });
+  assert.ok(run.searches[0].prompt.includes(spec));
+  assert.match(JSON.stringify(run.contexts[2].messages.at(-1)), /\[modulator witness\]/);
+  assert.equal(run.contexts.length, 4);
+  assert.deepEqual(run.left(), []);
+});

@@ -137,11 +137,19 @@ export function splitThinking(reference) {
   return { model, thinking };
 }
 
+/** Model and thinking level of an extra check. Without its own level it uses the build's, and never more than `high`. */
+export function extraCheckModel(reference, buildThinking = null) {
+  const { model, thinking } = splitThinking(reference);
+  const wanted = thinking ?? buildThinking;
+  return { model, thinking: ['xhigh', 'max'].includes(wanted) ? 'high' : wanted };
+}
+
 /**
  * Run Pi once with `input` as its prompt, and pass each finished message to `onMessage`.
  * Resolves to `{ code, reason, stderr, usage }`, or to `{ launchError }`. Never rejects.
+ * `stopLeftovers` also ends the commands that Pi started and left running.
  */
-function runPiOnce(args, { cwd, env, input, signal, onMessage }) {
+export function runPiOnce(args, { cwd, env, input, signal, onMessage, stopLeftovers = false }) {
   return new Promise(resolve => {
     let child;
     try {
@@ -184,6 +192,7 @@ function runPiOnce(args, { cwd, env, input, signal, onMessage }) {
       signal?.removeEventListener('abort', abort);
       resolve({ launchError: error.message });
     });
+    if (stopLeftovers) child.once('exit', () => stopPi(child));
     child.once('close', (code, reason) => {
       signal?.removeEventListener('abort', abort);
       resolve({ code, reason, stderr: stderr.trim(), usage });
@@ -339,9 +348,7 @@ export async function runPiSecondLook({
   root, baseSha = null, model: reference, thinking: buildThinking = null, spec = null, task = '',
   remainingMs = Infinity, signal = null,
 }) {
-  const { model, thinking: chosen } = splitThinking(reference);
-  const wanted = chosen ?? buildThinking;
-  const thinking = ['xhigh', 'max'].includes(wanted) ? 'high' : wanted;
+  const { model, thinking } = extraCheckModel(reference, buildThinking);
   if (!task.trim()) return { skipped: 'there is no spec and no user message to compare the change with' };
   const timeoutMs = Math.floor(Math.min(SECOND_LOOK_TIMEOUT_MS, remainingMs));
   if (!(timeoutMs > 0)) return { skipped: 'the time limit was reached' };

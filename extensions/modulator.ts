@@ -47,7 +47,8 @@ import {
 	splitThinking,
 } from "../src/adapters/pi/spawn-review.mjs";
 import { piStudyOptions, studyCandidatePack } from "../src/adapters/pi/study.mjs";
-import { loadUserConfig } from "../src/config/user-config.mjs";
+import { findWitnesses, replayWitnesses } from "../src/adapters/pi/witness.mjs";
+import { loadUserConfig, parseWitnessModels } from "../src/config/user-config.mjs";
 import { createEngine } from "../src/core/index.mjs";
 import { EDIT_TOOLS, RE_SOURCE_FILE } from "../src/detectors/helpers.mjs";
 import { createDefaultRegistry } from "../src/detectors/index.mjs";
@@ -100,6 +101,9 @@ const CHAT_NOTICE_ENTRY = "modulator-chat-notice";
 
 // Marks a session that had its second look, also after a reload or resume. The model never sees it.
 const SECOND_LOOK_ENTRY = "modulator-second-look";
+
+// Marks that a model named in it has looked for witnesses in this session. The model never sees it.
+const WITNESS_ENTRY = "modulator-witness";
 
 const THINKING_ORDER = [
 	"off",
@@ -472,6 +476,11 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 			type: "string",
 			default: "",
 		});
+		pi.registerFlag("modulator-witness", {
+			description: "One or two models, as provider/model[:thinking] separated by a comma, that test a finished build in a disposable copy and report only failures that Modulator reproduced. Replaces the self-review unless --modulator-review-model is set (default: none)",
+			type: "string",
+			default: "",
+		});
 		pi.registerFlag("modulator-role", {
 			description: "Modulator role: chat (v2 default), build, review, ambient (v1), or off",
 			type: "string",
@@ -741,6 +750,9 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 			if (v2UserConfigTold || v2Role !== "build" || v2Mode !== "active") return;
 			v2UserConfigTold = true;
 			for (const warning of v2UserConfig?.warnings ?? []) warn(ctx, `modulator: ${warning}.`);
+			if (getWitnessSetting() && !getWitnessModels().length) {
+				warn(ctx, "modulator: the witness check is off, because its setting is not one or two provider/model[:thinking] names separated by a comma.");
+			}
 		};
 
 		const getReviewModel = () => readModelOption(
@@ -749,6 +761,10 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 		const getSecondLookModel = () => readModelOption(
 			pi, "modulator-second-look", "PI_MODULATOR_SECOND_LOOK", "MODULATOR_SECOND_LOOK", v2UserConfig?.config.second_look_model,
 		);
+		const getWitnessSetting = () => readModelOption(
+			pi, "modulator-witness", "PI_MODULATOR_WITNESS", "MODULATOR_WITNESS", v2UserConfig?.config.witness_models?.join(","),
+		);
+		const getWitnessModels = (): string[] => parseWitnessModels(getWitnessSetting()) ?? [];
 
 		/** Tell the user once per session that nothing checks the code the agent edits in the default role. */
 		const tellChecksOff = (event: ToolResultEvent, ctx: ExtensionContext) => {
@@ -776,7 +792,7 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 			if (v2Adapter && v2Controller) {
 				const st = v2Controller.getState();
 				const sid = st.sessionId;
-				v2Controller.abortSecondLook();
+				v2Controller.endExtraChecks();
 				v2SessionNextSeq.set(sid, Math.max(v2SessionNextSeq.get(sid) ?? 0, st.seq));
 				previousReviewPasses += v2Adapter.getSessionAccounting(sid).reviewPasses;
 				v2Adapter.abortInFlightReviews(sid, new Error("Session ended or packs changed"));
@@ -836,19 +852,54 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 				runPiSubsessionReview({
 					...params, ...(reviewer ? { model: reviewer.model } : {}), thinking: reviewer?.thinking ?? pi.getThinkingLevel(), stateDir, recordsDir, task: buildReviewTask(activeSpec, ctx),
 				}));
+			const warnSameModel = (check: string, reference: string, buildModel: string) => {
+				// A program reads JSON output, for example the parent of a subagent.
+				if (splitThinking(reference).model !== buildModel || (!ctx.hasUI && ctx.mode === "json")) return;
+				warn(ctx, `modulator: the ${check} uses the build's model (${buildModel}). Another model gives a more independent check.`);
+			};
 			const secondLookModel = v2ReviewDepth > 0 ? null : getSecondLookModel();
 			const secondLookRunner = secondLookModel && (async ({ buildModel, ...params }: any) => {
 				if (ctx.sessionManager.getEntries().some((entry) => entry.type === "custom" && entry.customType === SECOND_LOOK_ENTRY)) return null;
 				pi.appendEntry(SECOND_LOOK_ENTRY);
-				// A program reads JSON output, for example the parent of a subagent.
-				if (splitThinking(secondLookModel).model === buildModel && (ctx.hasUI || ctx.mode !== "json")) {
-					warn(ctx, `modulator: the second look uses the build's model (${buildModel}). Another model gives a more independent check.`);
-				}
+				warnSameModel("second look", secondLookModel, buildModel);
 				return runPiSecondLook({
 					...params, model: secondLookModel, thinking: pi.getThinkingLevel(),
 					spec: activeSpec?.markdown ?? null, task: buildReviewTask(activeSpec, ctx),
 				});
 			});
+			const witnessModels = v2ReviewDepth > 0 ? [] : getWitnessModels();
+			// Kept in the session's own entries, so reloading or resuming it does not repeat a paid search.
+			const searched = new Set<string>();
+			for (const entry of ctx.sessionManager.getEntries()) {
+				if (entry.type !== "custom" || entry.customType !== WITNESS_ENTRY) continue;
+				const reference = (entry.data as { model?: string })?.model;
+				if (typeof reference === "string") searched.add(splitThinking(reference).model);
+			}
+			const witness = witnessModels.length === 0 ? null : {
+				// Keep the first thinking level requested for each provider/model.
+				models: witnessModels.filter((reference) => {
+					const { model } = splitThinking(reference);
+					if (searched.has(model)) return false;
+					searched.add(model);
+					return true;
+				}),
+				replacesReview: !reviewModel,
+				async search({ buildModel, ...params }: any) {
+					pi.appendEntry(WITNESS_ENTRY, { model: params.model });
+					warnSameModel("witness check", params.model, buildModel);
+					const found: any = await findWitnesses({
+						...params, scratchDir, thinking: pi.getThinkingLevel(), reviewDepth: v2ReviewDepth,
+						task: buildReviewTask(activeSpec, ctx),
+					});
+					// The probes are outside the checkout. Let the agent read them in full.
+					const readable = v2StoredOutputs.get(sessionId) ?? new Set<string>();
+					for (const { path } of found.witnesses ?? []) readable.add(path);
+					v2StoredOutputs.set(sessionId, readable);
+					return found;
+				},
+				replay: (found: any, { root, baseSha, remainingMs, signal }: any) =>
+					replayWitnesses(found, { root, baseSha, remainingMs, signal }),
+			};
 			const probeCaps = buildPiAdapterCapabilities();
 
 			const disabledOptions = disabledRuleOptions(discovered.config, process.env, "PI_MODULATOR_DISABLE_RULES");
@@ -986,6 +1037,7 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 				initialSeq: v2SessionNextSeq.get(sessionId) ?? 0,
 				getActiveTools: () => pi.getActiveTools(),
 				secondLookRunner,
+				witness,
 				// The isolated reviewer of a build gets its context from that build.
 				reviewBrief: v2ReviewDepth > 0 ? null : () => buildReviewBrief({
 					cwd: ctx.cwd, specPath: activeSpec?.path, specFailed: Boolean(specError),
@@ -1172,6 +1224,7 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 					`model: ${modelLabel}`,
 					...(getReviewModel() ? [`review_model: ${getReviewModel()}`] : []),
 					...(getSecondLookModel() ? [`second_look: ${getSecondLookModel()}`] : []),
+					...(getWitnessModels().length ? [`witness: ${getWitnessModels().join(", ")}`] : []),
 					`packs: ${packsSummary || "none"}`,
 					`active_rules: ${v2Resolution?.activeRules?.length ?? 0}`,
 					...untrackedStackLines(),
@@ -1391,6 +1444,7 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 								reviewResult: result.reviewResult ?? null,
 								enteredRepairPhase: result.enteredRepairPhase ?? null,
 								...(result.secondLook ? { secondLook: result.secondLook } : {}),
+								...(result.witness ? { witness: result.witness } : {}),
 								...(result.unresolvedChecks ? { unresolvedChecks: result.unresolvedChecks } : {}),
 							},
 							isError: true,
