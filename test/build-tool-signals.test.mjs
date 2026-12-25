@@ -65,8 +65,21 @@ test('Gradle scopes a complete wrapper to its build and literal direct includes'
     write('shop/settings.gradle.kts', text);
     assert.deepEqual(hits(cart), []);
   }
-  write('shop/settings.gradle.kts', "include ':cart'");
-  assert.deepEqual(hits(cart), expected);
+  for (const text of [
+    'include(":orders", ":cart") // production modules',
+    "include ':cart'", "include ':orders', 'cart'",
+  ]) {
+    write('shop/settings.gradle.kts', text);
+    assert.deepEqual(hits(cart), expected, text);
+  }
+  for (const text of [
+    'include(":cart:checkout", ":orders")', 'include(":cart", other)',
+    'include(":orders") // include(":cart")', 'include(":orders", ":cart-api")',
+  ]) {
+    write('shop/settings.gradle.kts', text);
+    assert.deepEqual(hits(cart), [], text);
+  }
+  write('shop/settings.gradle.kts', settings);
   write('shop/cart/settings.gradle', 'rootProject.name = "independent"');
   assert.deepEqual(hits(cart), []);
 });

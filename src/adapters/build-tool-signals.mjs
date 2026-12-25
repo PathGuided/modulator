@@ -63,9 +63,12 @@ function gradle({ root, path, owner }) {
     if (!child || !settings.includes(project.name) || /projectDir|includeBuild/.test(project.text) ||
         /\/\*|"""|'''/.test(project.text)) return 'ambiguous Gradle subproject';
     const included = project.text.split(/\r?\n/).some(raw => {
-      const line = raw.trim().replace(/[ \t]+/g, ' ');
-      const name = /^include ?\( ?(["']):?([\w-]+)\1 ?\);?$/.exec(line) ?? /^include (["']):?([\w-]+)\1;?$/.exec(line);
-      return name?.[2] === child;
+      if (raw.length > 4096) return false;
+      const line = raw.split('//', 1)[0].trim();
+      const args = /^include\s*\(([^()]*)\)\s*;?$/.exec(line) ?? /^include\s+(["'][^();]*);?$/.exec(line);
+      if (!args) return false;
+      const names = args[1].split(',').map(arg => /^(["']):?([\w-]+)\1$/.exec(arg.trim())?.[2]);
+      return names.every(Boolean) && names.includes(child);
     });
     if (!included) return 'not a direct Gradle include';
   }
