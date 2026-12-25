@@ -23,7 +23,7 @@ The bundled [universal pack](../../packs/universal/pack.json) activates without 
 
 ## Compatible subset and configuration
 
-17 of the 22 bundled universal rules, and stack packs such as `typescript-node` and `elixir`, activate on `dsh` headless. The plugin [turns `fresh-self-review` off and names it](./README.md#bundled-rules-the-host-cannot-run) when it starts, so no automatic review runs after a build. `inspect-diff`, which makes the model read its diff before it finishes, is off by default. Without isolated review, no other rule checks that the diff was read. If you want that check, [turn it on](../../packs/universal/README.md#turn-on-inspect-diff).
+17 of the 23 bundled universal rules, and stack packs such as `typescript-node` and `elixir`, activate on `dsh` headless. The plugin [turns `fresh-self-review` off and names it](./README.md#bundled-rules-the-host-cannot-run) when it starts, so no automatic review runs after a build. `verify-after-edit` and `inspect-diff`, which makes the model read its diff before it finishes, are off by default. Without isolated review, no other rule checks that the diff was read. If you want that check, [turn it on](../../packs/universal/README.md#turn-on-inspect-diff). `verify-after-edit` sees only uncommitted changes in `dsh`, because the plugin does not track commits.
 
 ### Patch overlay for `dsh --patch`
 

@@ -1188,6 +1188,11 @@ export function createEngine({
       return [...activation.warnings];
     },
 
+    usesDetector(name) {
+      const matches = ({ rule }) => rule.when.detector === name;
+      return activeRules.some(matches) || observerRules.some(matches);
+    },
+
     explain() {
       return structuredClone(activation.explain);
     },
@@ -1211,6 +1216,7 @@ export class Engine {
     this.adoptOpenChecks = instance.adoptOpenChecks.bind(instance);
     this.applySharedCheck = instance.applySharedCheck.bind(instance);
     this.getActivationWarnings = instance.getActivationWarnings.bind(instance);
+    this.usesDetector = instance.usesDetector.bind(instance);
     this.explain = instance.explain.bind(instance);
   }
 }

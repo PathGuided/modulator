@@ -77,7 +77,7 @@ console.log(JSON.stringify(computeOpenCodeCompatibleDisables(bundled.packs), nul
 | Pack | Rules OpenCode cannot run | Missing capability | Compatible rules that remain active |
 | --- | --- | --- | --- |
 | `pathguided-universal` | `offload-large-output`, `shell-output-compact` | `change_output` | `environment-facts`, `review-brief`, `block-root-traversal`, `edit-mismatch`, `missing-path`, `recover-truncated-write`, `use-edit-tools`, `batch-calls`, `trace-callers`, `review-live-probe` |
-| `pathguided-universal` | `green-checkpoint`, `diff-hygiene`, `inspect-diff` (only if a team pack [turns it on](../../packs/universal/README.md#turn-on-inspect-diff)), `triage-findings`, `trace-test-flaw`, `escalate-advisory` | `refuse_finish` | (same as above) |
+| `pathguided-universal` | `green-checkpoint`, `diff-hygiene`, `inspect-diff` and `verify-after-edit` (only if a team pack [turns them on](../../packs/universal/README.md#rules-that-are-off-by-default)), `triage-findings`, `trace-test-flaw`, `escalate-advisory` | `refuse_finish` | (same as above) |
 | `pathguided-universal` | `fresh-self-review` | `isolated_review` | (same as above) |
 | `pathguided-universal` | None: the plugin turns off `limit-root-search-time`, `limit-test-time` and `limit-command-time` itself, because OpenCode already limits `bash` commands to 120 seconds by default | `change_input` | (same as above) |
 | `pathguided-stack-typescript-node` | `ts-typecheck-before-finish` | `refuse_finish` | `ts-node-esm-import-extension` |

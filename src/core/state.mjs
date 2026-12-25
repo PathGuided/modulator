@@ -371,6 +371,9 @@ export function createDetectorStateView(session, event, options = {}) {
     reviewPasses: session.retryCounts.reviewPasses,
     reviewDepth: session.reviewDepth,
     openObligations: Object.freeze(open.map((obl) => obl.ruleId)),
+    // A rule tagged `verification` already holds the finish until a check passes.
+    openVerification: open.some(({ resolvedRule: { rule } }) =>
+      rule.if_ignored && rule.if_ignored.blocks_review !== false && rule.tags?.includes('verification')),
     history: Object.freeze(history),
     recentEvents: Object.freeze(recent),
     // Every check before the current event. Shared with the session, so detectors must not change it.
