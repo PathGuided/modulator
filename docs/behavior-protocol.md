@@ -23,8 +23,8 @@ The parser recognizes `REQ-*` IDs in Markdown bullets and headings outside code 
 ## What happens during a run?
 
 1. **Plan for hard tasks.** Before running shell commands or editing, the builder submits a JSON plan as a reply. It names the intended scope and one check or edge case per ID. The harness checks that every ID has a description. Each description and the scope must be 8–512 characters. With `--pi-tools`, the builder can read files during this phase. Bash becomes available after plan acceptance because it can modify the checkout.
-2. **Implement and check.** The builder inspects the code, makes the change, then runs checks. A check counts only when the adapter recognizes it, observes success and can read the same Git diff before and after it. The check must still match the diff at completion. A failed rerun invalidates a prior pass for that command.
-3. **Inspect for hard tasks.** The builder runs `git diff HEAD` on the current patch. The adapter tracks diff reads, including which tracked files the patch covered. Git omits untracked file contents, so the builder must inspect new files separately. A diff observation alone cannot establish that it read or understood every file.
+2. **Implement and check.** The builder inspects the code, makes the change, then runs checks. A check counts only when the adapter recognizes it, observes success and can read the same Git diff before and after it. The check must still match the diff at completion. A failed rerun invalidates a prior pass for that command. Tests must print a recognizable passing summary or a named passing case. Compiler checks can pass silently. Help, version, collection and dry-run options cannot earn credit.
+3. **Inspect for hard tasks.** The builder runs `git diff HEAD` on the current patch. The protocol tracks the files shown in complete diff results. If the harness truncates or compacts the patch, inspect each tracked file with `git diff -U0 HEAD -- <path>`. If a single file still exceeds the output limit, report it as unverified. Git omits untracked file contents, so the builder must inspect new files separately. A diff observation alone cannot establish that it read or understood every file.
 4. **Report.** The builder cites exact passing commands in its final response. Missing or stale evidence causes a retry before review. A line such as `Unverified: the integration database is unavailable` ends the run as `blocked`. Normal limits, stack checks and the isolated review still apply.
 
 For example, a hard task with two named requirements and six target files could begin with the following plan.
@@ -46,7 +46,7 @@ The parser now rejects an empty argument and preserves zero. Both cases passed.
 Checked REQ-EMPTY REQ-ZERO: node --test parser.test.mjs
 ```
 
-The harness never executes commands from the plan or report. Use the exact command line from a tool call in this run, without Markdown delimiters. Prefer standalone tests or compiler checks. A masked exit code, unavailable diff digest or unsupported command cannot earn credit. The builder may run a different check than originally planned. Inspect both the plan and the commands to judge whether the tests actually exercise the requirements. Scope and coverage remain judgments for review.
+The harness never executes commands from the plan or report. Use the exact command line from a tool call in this run, without Markdown delimiters. Prefer standalone tests or compiler checks. A masked exit code, unavailable diff digest or unsupported command cannot earn credit. Use a standard test reporter if a custom one hides the results. The builder may run a different check than originally planned. Inspect both the plan and the commands to judge whether the tests actually exercise the requirements. For example, Node can report a passing file even when a name filter matched no tests. Scope and coverage remain judgments for review.
 
 ## Inspect the evidence
 
@@ -62,4 +62,4 @@ From a checkout of Modulator with Pi installed, run the focused harness scenario
 node --test --test-name-pattern='build protocol' test/harness.test.mjs
 ```
 
-The scenarios use scripted replies and disposable Git repositories. They exercise pre-edit refusals, a missing requirement, stale evidence, failed verification and a change during review. They test enforcement. Measuring whether a particular model improves still requires matched runs on the same tasks with and without the protocol.
+The scenarios use scripted replies and disposable Git repositories. They exercise pre-edit refusals, a missing requirement, stale evidence, failed verification, commands that print help, truncated diffs and a change during review. They test enforcement. Measuring whether a particular model improves still requires matched runs on the same tasks with and without the protocol.

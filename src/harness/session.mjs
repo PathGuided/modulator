@@ -238,7 +238,9 @@ export async function runSession({
       ...event, content, isError, exitCode: run.exitCode, timedOut: run.timedOut, cancelled: run.cancelled,
       details: { truncation: { truncated: run.truncated } },
     });
-    protocol?.after(input.command, before, events.at(-1));
+    protocol?.after(input.command, before, events.at(-1), {
+      text: run.text, truncated: run.truncated || (changed?.content ?? content)[0]?.text !== run.text,
+    });
     // Added last so rules see only what the command printed.
     return {
       content: [...(changed?.content ?? content), ...(isError ? [] : [{ type: 'text', text: 'Exit code 0' }])],

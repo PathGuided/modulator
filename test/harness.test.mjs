@@ -7,6 +7,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
 import { main, prepareReview } from '../src/cli/harness.mjs';
+import { buildProtocol } from '../src/harness/behavior-protocol.mjs';
 import { killGroups, runBash } from '../src/harness/bash.mjs';
 import { openPiFileTools } from '../src/harness/pi-model.mjs';
 import { readSession } from '../src/harness/saved-session.mjs';
@@ -993,4 +994,66 @@ test('build protocol invalidates a passing command when it fails again on the sa
   assert.equal(lastResult(contexts[3]).isError, true);
   assert.match(lastResult(contexts[4]).content, /No matching passing check/);
   assert.equal(result.outcome, 'blocked', result.reason);
+});
+
+test('build protocol rejects successful help, version and empty test runs', async t => {
+  const repo = protocolRepo(t);
+  writeFileSync(join(repo.cwd, 'skipped.test.mjs'), "import test from 'node:test'; test.skip('skip', () => {});");
+  const commands = ['node --test --version', 'node --test --help', 'node --test -h', 'node --test skipped.test.mjs'];
+  const { complete, contexts } = scripted([
+    manyTests, ...commands.flatMap(command => [bash(command), text('Checked TASK: ' + command)]),
+    runTests(), checkTask, text(PASS),
+  ]);
+  const result = await build(repo, complete, { protocol: true, task: medium });
+  assert.equal(result.outcome, 'finished', result.reason);
+  for (const [i, command] of commands.entries()) {
+    assert.equal(lastResult(contexts[2 + 2 * i]).isError, false, command);
+    assert.match(lastResult(contexts[3 + 2 * i]).content, /No matching passing check/, command);
+  }
+});
+
+test('build protocol distinguishes collection and dry runs from real checks', t => {
+  const repo = setup(t);
+  writeFileSync(join(repo.cwd, 'add.mjs'), 'export const add = (a, b) => a + b;');
+  const protocol = buildProtocol(medium, repo.cwd);
+  for (const command of ['pytest --collect-only', 'python -m pytest --co', 'pytest "--fixtures"',
+    'mocha --dry-run', 'jest --listTests', 'go test -n', 'cargo test --no-run', 'node --test -v']) {
+    assert.equal(protocol.before(command), null, command);
+  }
+  for (const [command, output] of [['pytest -v', '1 passed in 0.2s'], ['tsc --noEmit', '']]) {
+    const before = protocol.before(command);
+    const observations = { git: { diff_sha256: before.digest }, test_runs: [{ command, passed: true }] };
+    protocol.after(command, before, { type: 'tool_result', tool: 'bash', command, exit_code: 0, observations }, { text: output });
+    assert.equal(protocol.assess('Checked TASK: ' + command).checks[0].command, command);
+  }
+});
+
+test('build protocol never credits unseen files from a truncated diff or its cached result', async t => {
+  const repo = protocolRepo(t);
+  // Isolate the harness output cap from the adapter's shorter excerpts.
+  configure(repo, { disabled_rules: ['shell-output-compact', 'offload-large-output'] });
+  const readme = join(repo.cwd, 'README.md');
+  const license = join(repo.cwd, 'LICENSE');
+  const context = 'a'.repeat(70_000) + '\n';
+  writeFileSync(readme, context + 'before\n');
+  writeFileSync(license, 'before\n');
+  git(repo.cwd, 'add', '.');
+  git(repo.cwd, 'commit', '-qm', 'Track two files');
+  const plan = { scope: 'Update two files', checks: Object.fromEntries(ids.map(id => [id, 'Check both files'])) };
+  const proof = text(`Checked ${ids.join(' ')}: node --test add.test.mjs`);
+  const { complete, contexts } = scripted([
+    text(plan), () => {
+      writeFileSync(readme, context + 'after\n');
+      writeFileSync(license, 'after\n');
+      return manyTests;
+    }, runTests(),
+    bash('git diff HEAD -- README.md'), proof,
+    bash('git diff HEAD -- LICENSE'), proof,
+    bash('git diff -U0 HEAD -- README.md'), proof, text(PASS),
+  ]);
+  const result = await build(repo, complete, { protocol: true, task: hard });
+  assert.equal(result.outcome, 'finished', result.reason);
+  assert.ok(resultText(contexts[4]).includes('characters omitted'));
+  for (const i of [5, 7]) assert.match(lastResult(contexts[i]).content, /git diff HEAD/);
+  assert.equal(result.reviewed, true);
 });

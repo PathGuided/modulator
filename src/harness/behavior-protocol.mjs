@@ -2,9 +2,27 @@
 // v2 tool results can supply evidence. Nothing in the plan or report executes.
 import { analyzeVerificationCommand, captureGitObservation, isGitDiffCommand } from '../adapters/pi/observations.mjs';
 import { shouldActivateJuniorProtocol } from '../junior-protocol.mjs';
+import { readTestSummary, testCaseName } from '../shell-command.mjs';
 import { parseSpecMarkdown } from '../spec-parser.mjs';
 
 const concrete = text => typeof text === 'string' && text.trim().length >= 8 && text.length <= 512;
+
+// An exit code can certify a compiler. A test launcher can also exit zero
+// after printing its version, listing tests or doing a dry run.
+const noExecution = /^(?:-h|--(?:help|version|dry-?run|collect-?only|co|fixtures(?:-per-test)?|markers|setup-(?:plan|only)|no-run|list(?:-?tests)?|show-?config))(?:=|$)/i;
+function skipsChecks({ seg }) {
+  const { tokens } = seg;
+  return tokens.some(token => noExecution.test(token) || token === '-V') ||
+    (tokens.includes('-v') && tokens.some(token => /(?:^|\/)(?:node|jest|vitest)(?:\.exe)?$/.test(token))) ||
+    (tokens.includes('go') && tokens.some(token => /^-(?:n|c|list)(?:=|$)/.test(token)));
+}
+
+function testsPassed(run, output) {
+  const lines = output.replace(/\x1b\[[0-9;]*m/g, '').split(/\r?\n/);
+  if (lines.some(line => /^(?:[#ℹ] pass\s+0$|test result: ok\. 0 passed|0 (?:tests|examples),)/.test(line.trim()))) return false;
+  const summary = readTestSummary(lines);
+  return summary ?? run.passed_cases?.some(testCaseName);
+}
 
 export function buildProtocol(task, cwd) {
   const spec = parseSpecMarkdown(task);
@@ -15,14 +33,15 @@ export function buildProtocol(task, cwd) {
   const labels = ids.join(' ');
   const planRequest = 'Before bash or edits, reply with only a JSON plan. Describe the intended scope and one concrete check or edge case per ID (8–512 characters each). ' +
     `Format: {"scope":"...","checks":{"${ids[0]}":"..."}}. Include exactly these IDs: ${labels}. Wait for acceptance.`;
-  const inspect = 'Inspect the final patch with git diff HEAD and review new files before finishing.';
+  const inspect = 'Inspect the final patch with git diff HEAD and review new files before finishing. If truncated, use git diff -U0 HEAD -- <path> for each changed file.';
   const finishRequest = 'Inspect the affected code, keep the patch focused, then verify the final changes. ' +
     (hard ? inspect + ' ' : '') +
     'In the final report, map each ID to a passing test or compiler command run in this session. ' +
     `Write lines like "Checked ${ids[0]}: node --test" using the exact command without backticks. ` +
     `Each ID must appear once. Multiple IDs may share one command. Required IDs: ${labels}. ` +
-    'Run each check on its own. If verification is impossible, write "Unverified: <reason>" on its own line to stop as blocked.';
+    'Run each check on its own and show passing test results. If verification is impossible, write "Unverified: <reason>" on its own line to stop as blocked.';
   const evidence = new Map();
+  const diffReads = new Map();
   let plan = null;
   let inspected = null;
   const revision = () => captureGitObservation(cwd).git?.diff_sha256;
@@ -55,17 +74,26 @@ export function buildProtocol(task, cwd) {
       evidence.delete(command.trim());
       const check = analyzeVerificationCommand(command, { cwd });
       if (!check || check.escapedCheckout || check.checksMasked) return null;
-      return revision();
+      if ([...check.testRunSegments, ...check.tsTypecheckSegments].some(skipsChecks)) return null;
+      const digest = revision();
+      return digest && { digest, compiler: check.isTypecheck };
     },
 
-    after(command, before, event) {
+    after(command, before, event, output) {
       if (event?.type !== 'tool_result' || event.tool !== 'bash' || event.command !== command ||
           event.is_error || event.cancelled || event.timed_out || event.exit_code !== 0) return;
       const git = event.observations?.git;
-      if (hard && isGitDiffCommand(command) && git?.diff_read_sha256) inspected = git.diff_read_sha256;
-      if (!before || git?.diff_sha256 !== before) return;
+      // The adapter credits truncated diffs to avoid repeated nudges. Keep
+      // separate coverage here so no later command inherits that credit.
+      if (hard && isGitDiffCommand(command) && !output.truncated) {
+        const observed = captureGitObservation(cwd, { diffReads, diffOutput: output.text }).git;
+        if (git?.diff_sha256 && observed?.diff_read_sha256 === git.diff_sha256) inspected = git.diff_sha256;
+      }
+      if (!before || git?.diff_sha256 !== before.digest) return;
       const run = event.observations.test_runs?.find(r => r.command === command.trim());
-      if (run?.passed === true) evidence.set(run.command, { revision: before, turn: event.turn });
+      if (run?.passed === true && (before.compiler || testsPassed(run, output.text))) {
+        evidence.set(run.command, { revision: before.digest, turn: event.turn });
+      }
     },
 
     assess(report) {
