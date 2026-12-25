@@ -11,11 +11,11 @@ import {
   SCHEMA_VERSIONS,
   validateEvent,
 } from '../../contracts/index.mjs';
-import { frameworkFacts } from '../framework-context.mjs';
 import { parseStackChoice, pickEnv } from '../env.mjs';
 import { createAdapterRecordStore } from '../records.mjs';
 import { withoutFindingDetails } from '../pi/isolated-review.mjs';
 import { reviewFinishFields } from '../pi/spawn-review.mjs';
+import { frameworkFacts } from '../framework-context.mjs';
 import { createStackSession, fileCheckRules, finishStackEvidence, stackDigestRoles } from '../stack-session.mjs';
 import { describeUnresolvedChecks } from '../unresolved-checks.mjs';
 import { createEngine } from '../../core/index.mjs';
