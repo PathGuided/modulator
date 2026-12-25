@@ -1321,8 +1321,8 @@ export function createPiHookController({
         !isError && !cancelled && RE_SHELL_REWRITE.test(checked.command ?? ''),
       extraFacts: {
         ...shellFact(),
-        ...frameworkFacts(engine, sessionCwd, role, toolName, pathVal),
-        ...stackFileFacts(engine, sessionCwd, role, toolName, pathVal, inputObj),
+        ...frameworkFacts(engine, sessionCwd, role, toolName, pathVal, model),
+        ...stackFileFacts(engine, sessionCwd, role, toolName, pathVal, inputObj, model),
       },
       ...stackSession.contexts(tracked?.startDigests, exitCode, checked.exitCode),
     });

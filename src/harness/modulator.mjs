@@ -1,5 +1,6 @@
 // Wire the rule engine to the harness loop through the Pi hook controller,
 // which has no Pi imports of its own.
+import { loadModelProfiles } from '../config/model-profiles.mjs';
 import { createPiAdapter, createPiHookController, buildPiAdapterCapabilities } from '../adapters/pi/index.mjs';
 import { computePackDigest } from '../contracts/index.mjs';
 import { createEngine } from '../core/index.mjs';
@@ -70,6 +71,7 @@ export async function startModulator({
   const budgets = resolution.effectiveBudgets.effective;
   const adapter = createPiAdapter({ cwd, scratchDir, registry, mode, reviewRunner, budgets, allowReviewCalls: selfReview });
   const engine = createEngine({
+    modelProfiles: loadModelProfiles('harness', repoPath, registry, process.env, onWarning),
     ...enginePackOptions(discovered, resolution),
     disabledRules,
     registry,

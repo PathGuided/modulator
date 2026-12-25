@@ -1,0 +1,127 @@
+// Trials without thresholds remain descriptive. Never retrofit a promotion
+// criterion to an old plan or pool repeated responses across model routes.
+import { pairedTInterval95 } from '../../src/eval/stats.mjs';
+import { canonicalJson } from '../../src/contracts/index.mjs';
+import { checkIntervention, checkTarget } from '../../src/core/model-profiles.mjs';
+import { createDefaultRegistry } from '../../src/detectors/index.mjs';
+
+const exactKeys = (obj, keys) => obj && typeof obj === 'object' && !Array.isArray(obj) &&
+  Object.keys(obj).length === keys.length && keys.every(k => Object.hasOwn(obj, k));
+
+export function targetFor(plan, model) {
+  const { host, role, routes } = plan.profile;
+  return { ...routes[model], host, role, model };
+}
+
+export function treatment(plan, arm) {
+  return plan.profile.arms[arm].map(key => plan.profile.variants[key]).sort((a, b) => a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
+}
+
+// A study runner can exercise the exact variants in an isolated engine before
+// promotion. This does not install a user profile or read personal settings.
+export function trialProfiles(plan, { model, arm }) {
+  checkStudy(plan);
+  if (!plan.profile || !plan.models.includes(model) || !Object.hasOwn(plan.arms, arm)) {
+    throw new Error('Assignment outside profile design');
+  }
+  const interventions = treatment(plan, arm);
+  return interventions.length ? [{ target: targetFor(plan, model), interventions }] : [];
+}
+
+export function checkStudy(plan) {
+  const c = plan.criteria;
+  if (c !== undefined && (!exactKeys(c, ['minNetGains','minImprovedTasks','maxLosses','maxCostPerPassRatio']) ||
+      !Number.isInteger(c.minNetGains) || c.minNetGains < 1 ||
+      !Number.isInteger(c.minImprovedTasks) || c.minImprovedTasks < 1 ||
+      !Number.isInteger(c.maxLosses) || c.maxLosses < 0 ||
+      !Number.isFinite(c.maxCostPerPassRatio) || c.maxCostPerPassRatio <= 0)) {
+    throw new Error('Invalid per-model advancement criteria');
+  }
+  if (plan.profile === undefined) return;
+  const p = plan.profile;
+  const keys = ['host','role','routes','variants','arms','revalidateDays'];
+  if (plan.stage === 'holdout') {
+    keys.push('replicates');
+    if (typeof p?.replicates !== 'string' || !/^[a-f0-9]{64}$/.test(p.replicates)) throw new Error('Name the independent build plan hash');
+  }
+  if (!c || !exactKeys(p, keys) ||
+      !exactKeys(p.routes, plan.models) || !exactKeys(p.arms, Object.keys(plan.arms)) ||
+      !Number.isInteger(p.revalidateDays) || p.revalidateDays < 1 || p.revalidateDays > 365) {
+    throw new Error('Expected complete profile design with criteria, routes, arms and revalidation period');
+  }
+  for (const model of plan.models) {
+    if (!exactKeys(p.routes[model], ['provider','revision','reasoning'])) throw new Error('Invalid model route');
+    checkTarget(targetFor(plan, model));
+  }
+  if (!p.variants || typeof p.variants !== 'object' || Array.isArray(p.variants)) throw new Error('Expected intervention definitions');
+  const registry = createDefaultRegistry();
+  for (const item of Object.values(p.variants)) checkIntervention(item, registry);
+  const seen = new Set();
+  for (const members of Object.values(p.arms)) {
+    if (!Array.isArray(members) || !members.every(k => typeof k === 'string' && Object.hasOwn(p.variants, k)) ||
+        new Set(members.map(k => p.variants[k].id)).size !== members.length) throw new Error('Invalid intervention combination');
+    const key = canonicalJson(members.map(k => canonicalJson(p.variants[k])).sort());
+    if (seen.has(key)) throw new Error('Duplicate treatment arm');
+    seen.add(key);
+  }
+  if (!p.arms[plan.primary[1]].length) throw new Error('Expected a primary candidate');
+}
+
+// Difference of differences in pass rate for a complete 2x2 comparison.
+function interaction(plan, rows) {
+  const members = plan.profile?.arms[plan.primary[1]];
+  if (members?.length !== 2 || plan.profile.arms[plan.primary[0]].length) return null;
+  const singles = members.map(id => rows.find(row => {
+    const ids = plan.profile.arms[row.arm];
+    return ids.length === 1 && ids[0] === id;
+  }));
+  if (!singles.every(Boolean)) return null;
+  const [base, both] = plan.primary.map(arm => rows.find(row => row.arm === arm));
+  return (both.passes - singles[0].passes - singles[1].passes + base.passes) / base.size;
+}
+
+export function assessModels(plan, result, comparisons) {
+  if (!comparisons.length) return [];
+  return plan.models.map(model => {
+    const rows = comparisons.filter(row => row.model === model);
+    const [base, test] = plan.primary.map(arm => rows.find(row => row.arm === arm));
+    const [a, b] = plan.primary.map(arm => result.scores.find(s => s.model === model && s.arm === arm).marks);
+    const tasks = plan.tasks.map(() => 0);
+    const passDeltas = plan.tasks.map(() => 0);
+    let validGains = 0;
+    for (let i = 0; i < a.length; i++) {
+      passDeltas[i % tasks.length] += Number(b[i] === 'P') - Number(a[i] === 'P');
+      // A cutoff in the control is not proof that the treatment changed behavior.
+      if (a[i] === 'F' && b[i] === 'P') { validGains++; tasks[i % tasks.length]++; }
+      if (a[i] === 'P' && b[i] !== 'P') tasks[i % tasks.length]--;
+    }
+    const interval = pairedTInterval95(passDeltas.map(delta => delta / plan.repeats));
+    const improvedTasks = tasks.filter(n => n > 0).length;
+    const costPerPass = test.passes ? test.usd / test.passes : null;
+    const controlCost = base.passes ? base.usd / base.passes : null;
+    const c = plan.criteria;
+    const reasons = [];
+    if (!c) reasons.push('no registered thresholds');
+    else {
+      if (validGains - test.losses < c.minNetGains) reasons.push('net gains');
+      if (improvedTasks < c.minImprovedTasks) reasons.push('distinct improved tasks');
+      if (test.losses > c.maxLosses) reasons.push('regressions');
+      if (costPerPass === null || controlCost === null || costPerPass > controlCost * c.maxCostPerPassRatio) {
+        reasons.push('cost per pass');
+      }
+    }
+    const verdict = result.byModel?.[model];
+    let status = 'descriptive';
+    if (c) {
+      status = reasons.length ? 'inconclusive' : 'promising';
+      if (test.losses > c.maxLosses || test.losses > validGains) status = 'harmful';
+    }
+    return { model, versus: base.arm, arm: test.arm, pairs: test.size, tasks: plan.tasks.length,
+      passRateDelta: interval.mean, low95: interval.low, high95: interval.high,
+      gains: test.gains, validGains, losses: test.losses, improvedTasks,
+      controlPasses: base.passes, passes: test.passes, cutoffs: test.cutoffs, invalid: test.invalid,
+      ...(test.meanMs !== undefined ? { meanMs: test.meanMs, controlMeanMs: base.meanMs } : {}),
+      costPerPass, controlCost, interaction: interaction(plan, rows), status, reasons,
+      decision: verdict?.decision ?? result.decision };
+  });
+}

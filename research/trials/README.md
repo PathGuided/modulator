@@ -6,6 +6,10 @@ The first milestone is to take one candidate from an observed failure through a 
 
 The [intervention catalog](../interventions/README.md) describes ideas. This framework describes how to test them. Each idea can have many trials with different tasks, models or treatments. The registry reads their plans and scores offline. It has no provider, price, prompt or task dependencies. A study supplies its own runner and independent grader.
 
+## Decide separately for each model
+
+An intervention can advance for one model while another model holds or retires it. Use [model-specific decisions and runtime profiles](model-profiles.md) to register thresholds, compare reminder combinations, check for regressions and inspect evidence by model. Existing trials retain their original decisions.
+
 ## Handoff for another agent
 
 > Log your trial under `research/interventions/<idea>/trials/` following `research/trials/README.md`. Use the existing evidence, including failed attempts and costs. Label past work retrospective and link the original study. If only summary data survives, use `history.md`. Do not rerun paid work to fill gaps. Run `node research/trials/registry.mjs` and report the entry path, decision and largest uncertainty.
@@ -48,7 +52,7 @@ The scorer checks every planned assignment exactly once regardless of completion
 
 ## Read or write a scorecard
 
-Use the output of the scoring command above as the starting point for `result.json`. Add `finding`, `next` and `decision` (`advance`, `hold` or `retire`). Describe the observed failure modes and why the decision follows from the plan. For a stopped run, use `decision: "incomplete"`, record `knownUsd` and any unknown costs in the finding, and omit scores.
+Use the output of the scoring command above as the starting point for `result.json`. For a trial without registered criteria, add `finding`, `next` and `decision` (`advance`, `hold` or `retire`). Describe the observed failure modes and why the decision follows from the plan. For a stopped run, use `decision: "incomplete"`, record `knownUsd` and any unknown costs in the finding, and omit scores.
 
 A scored result contains the `planHash`, UTC start date (`date`) and one row in `scores` per model and arm. Each row has `model`, `arm`, total billed `usd` and `marks`. Write one mark for each task in plan order, then repeat for the next block. For instance, `PFIC` on two tasks means a pass and a failure on the first repeat, then an invalid reply and a cutoff. Only P counts as a pass. The registry pairs outcomes by position and compares each arm with the first arm in `primary`. Inspect cutoffs and invalid responses before interpreting any gain as a behavioral change.
 

@@ -5,6 +5,7 @@
 // directly to a Cordis context via `attachDshModulator(ctx, options)`.
 // Pure Node >=22.19 ESM, zero external dependencies.
 
+import { loadModelProfiles } from '../../config/model-profiles.mjs';
 import { randomUUID } from 'node:crypto';
 import { join, resolve } from 'node:path';
 import {
@@ -165,6 +166,7 @@ function extractTextFromContent(content) {
 // The project must not choose which file a review reads, which model receives the code or runs commands,
 // where the user's own configuration is, or that a build counts as a review, which nothing checks.
 const USER_ONLY_SETTINGS = [
+  'MODULATOR_MODEL_PROFILES', 'MODULATOR_PROFILE_CONTEXT',
   'MODULATOR_REVIEW_MODEL', 'MODULATOR_SECOND_LOOK', 'MODULATOR_SPEC',
   'DSH_MODULATOR_WITNESS', 'MODULATOR_WITNESS', 'DSH_MODULATOR_WITNESS_HOST',
   'DSH_MODULATOR_WITNESS_TIMEOUT_MS', 'MODULATOR_WITNESS_TIMEOUT_MS',
@@ -467,6 +469,7 @@ export function attachDshModulator(ctx, options = {}) {
     .map((p) => p.digest);
 
   const engine = createEngine({
+    modelProfiles: loadModelProfiles('dsh', repoRoot, registry, env),
     packs: [...basePackOpts.packs, ...extraLoadedPacks],
     approvedTeamDigests: [...new Set([...basePackOpts.approvedTeamDigests, ...extraApprovedDigests])],
     disabledRules: [...mergedDisabledRules, ...resolution.builtInRules],
@@ -1204,8 +1207,8 @@ export function attachDshModulator(ctx, options = {}) {
         cwd: st.cwd,
         eventType: 'tool_result',
         extraFacts: {
-          ...frameworkFacts(engine, st.cwd, st.role, toolName, pathVal),
-          ...stackFileFacts(engine, st.cwd, st.role, toolName, pathVal, inputObj),
+          ...frameworkFacts(engine, st.cwd, st.role, toolName, pathVal, st.model),
+          ...stackFileFacts(engine, st.cwd, st.role, toolName, pathVal, inputObj, st.model),
         },
         ...st.stackSession.contexts(tracked?.startDigests, exitCode, checked.exitCode),
         role: st.role,

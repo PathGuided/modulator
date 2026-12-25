@@ -1,5 +1,7 @@
 # CLI, Configuration & Local Storage Reference
 
+[Optional v2 model profiles](../research/trials/model-profiles.md#activate-a-reviewed-export) use `MODULATOR_MODEL_PROFILES` and `MODULATOR_PROFILE_CONTEXT`. The file supplies bounded reminders for an exact model, role, host and provider configuration. These settings are separate from archived v1 profiles.
+
 Reference for the `modulator` CLI (`pi-modulator` remains installed as an alias), `.modulator/config.json`, environment variables across Pi, DeepSeek Harness (`dsh`), Hermes Agent and OpenCode, in-session `/modulator` commands, local A/B runs, and local record storage.
 
 **Contents**

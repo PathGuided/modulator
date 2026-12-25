@@ -61,7 +61,7 @@ export function userConfigPath(env = process.env) {
 }
 
 /** Also true when a link on the way leads out of the checkout: the checkout would then choose the file. */
-function passesThrough(path, checkout) {
+export function passesThrough(path, checkout) {
   for (let at = path; ; at = dirname(at)) {
     if (isPathInsideDir(at, checkout)) return true;
     if (dirname(at) === at) return false;

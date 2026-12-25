@@ -42,6 +42,8 @@ Consider an agent that has already run the right tests. Will a reminder help it 
 
 We [compare the same decisions with and without guidance](research/behavior/verification/findings.md), count both gains and regressions, and measure the cost. The [test of an intervention](docs/evaluation/README.md) is whether it helps the model deliver better work on unfamiliar tasks.
 
+An intervention can help one model and hinder another. We [assess each model separately](research/trials/model-profiles.md) and require independent validation before a set of reminders can become an opt-in runtime profile.
+
 [Explore proposed interventions](research/interventions/README.md) or [record a trial](research/trials/README.md).
 
 ## Install

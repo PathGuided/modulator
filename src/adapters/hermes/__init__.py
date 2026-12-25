@@ -12,6 +12,7 @@ import threading
 _LOG = logging.getLogger(__name__)
 _BRIDGE = Path(__file__).resolve().with_name("bridge.mjs")
 _CHILD_ENV = {
+    "MODULATOR_MODEL_PROFILES", "MODULATOR_PROFILE_CONTEXT",
     "PATH", "HOME", "USERPROFILE", "SYSTEMROOT", "TEMP", "TMP", "TMPDIR",
     "XDG_CONFIG_HOME", "XDG_STATE_HOME", "XDG_CACHE_HOME", "LOCALAPPDATA", "APPDATA",
 }
