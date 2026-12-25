@@ -105,7 +105,7 @@ There are limits:
 
 - If a subagent works in another directory, such as a separate worktree, the parent cannot check those files. The plugin then writes the warning when the subagent completes its turn.
 - If a subagent ends after its parent and the host does not start another turn of the parent, nobody is told about the open checks.
-- Subagents that run in another process, such as Codex or Claude Code, are not visible to the plugin.
+- Subagents that run in another process, such as Codex, are not visible to the plugin.
 
 `dsh` 0.3.0-rc.4 has no service that lets a plugin show a notice to the user. In the web profile, the warning therefore appears in the terminal that runs `dsh`, not in the browser. This release includes no terminal UI. If an installed one has the terminal in raw mode, the plugin sends the warning to the host's logger instead, so that it does not write over the screen. The host does not print that log by itself.
 
