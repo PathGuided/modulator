@@ -14,8 +14,9 @@ export const fixtures = [
       [[{id:'a',revision:5,pending:false},{id:'a',revision:2,pending:true},{id:'b',revision:1,pending:true}], 1],
       [[{id:'a',revision:1,pending:true},{id:'a',revision:1,pending:false}]],
       [[{id:'a',revision:1,pending:true}], 0],
+      [[{id:'b',revision:1,pending:true},{id:'a',revision:1,pending:true}], 1],
     ],
-    expected: [['b','a'], ['b'], [], []],
+    expected: [['b','a'], ['b'], [], [], ['b']],
     reference: `export function select(rows, limit = rows.length) {
   const latest = new Map();
   for (const r of rows) {
