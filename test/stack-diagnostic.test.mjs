@@ -76,7 +76,8 @@ test('tool arguments identify the intended project operation and preserve comman
   const locked = 'The lockfile at `uv.lock` needs to be updated, but `--locked` was provided.';
   assert.ok(match('uv-lock-stale', 'uv sync --locked', locked));
   assert.ok(match('uv-lock-stale', 'uv run --locked pytest', locked));
-  for (const cmd of ['uv run pytest --locked', 'uv lock --check', 'uv sync --frozen']) {
+  for (const cmd of ['uv run pytest --locked', 'uv lock --check', 'uv sync --frozen',
+    'source .venv/bin/activate && uv sync --locked']) {
     assert.equal(match('uv-lock-stale', cmd, locked), false, cmd);
   }
   const stopped = 'service "api" is not running';

@@ -10,6 +10,8 @@ function invocation(command) {
   const parsed = parseShellCommand(command);
   if (parsed?.segments.length !== 1) return null;
   const [segment] = parsed.segments;
+  // The parser skips virtual environment activation in a command chain.
+  if (segment.raw !== command.trim()) return null;
   if (segment.masked || segment.expands || segment.dynamicPath || segment.filters.length) return null;
   const words = segment.tokens.slice();
   while (/^[A-Za-z_]\w*=/.test(words[0])) words.shift();
