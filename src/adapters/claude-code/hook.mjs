@@ -449,6 +449,7 @@ function onPreToolUse(session, payload, { active }) {
     call_id: call.callId,
     tool: call.tool,
     input: call.input,
+    ...(call.redacted ? { redacted: true } : {}),
     ...(call.path ? { path: call.path } : {}),
     ...(call.command ? { command: call.command } : {}),
     ...position,
@@ -513,6 +514,8 @@ function onToolResult(session, payload, { cfg, active }) {
     ...(call.path ? { path: call.path } : {}),
     ...(call.command ? { command: call.command } : {}),
     ...(started?.position ?? {}),
+    // Stack and Git diagnostics require unmasked command evidence.
+    ...(call.redacted || result.redacted ? { redacted: true } : {}),
     is_error: result.isError,
     exit_code: result.exitCode,
     output_excerpt: result.output_excerpt,

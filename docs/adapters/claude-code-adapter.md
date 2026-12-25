@@ -14,7 +14,9 @@ The Claude Code adapter in [`src/adapters/claude-code/`](../../src/adapters/clau
 
 ## Setup
 
-Merge this into `.claude/settings.json` of your project, or into `~/.claude/settings.json` for all projects. Replace `/path/to/modulator` in all six places:
+`modulator init` prints the commands that save these settings to a file in your home folder and start Claude Code with it (`claude --settings`). That turns the hooks on only for the sessions you start this way.
+
+To turn them on in every session, merge this into `.claude/settings.json` of your project, or into `~/.claude/settings.json` for all projects. Replace `/path/to/modulator` in all six places:
 
 ```json
 {

@@ -4,6 +4,7 @@ import { closeSync, lstatSync, openSync, readSync } from 'node:fs';
 import { join, posix } from 'node:path';
 import { readSmallFileInsideCheckout, resolveInsideCheckout } from './pi/observations.mjs';
 import { previousText } from './edit-evidence.mjs';
+import { webChecks } from './web-signals.mjs';
 import { languageChecks } from './language-signals.mjs';
 import { stackDependencies, versionFacts } from './framework-context.mjs';
 
@@ -134,6 +135,7 @@ function prismaOutput(context) {
 
 const checks = [
   ...languageChecks,
+  ...webChecks,
   { signal: 'go-generated-edit', path: /\.go$/, tools: ['edit'], supersedes: 'go-generate', check: goGeneratedEdit },
   { signal: 'prisma-output-edit', path: /\.[cm]?[jt]s$/, tools: ['edit'], check: prismaOutput },
   { signal: 'go-generate', path: /\.go$/, tools: ['read', 'edit', 'write'], check: generatedGo },

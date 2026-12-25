@@ -54,11 +54,11 @@ function globRoot(pattern) {
  * The input of a call as rules read it. File contents and edit texts stay out, because the
  * result is saved with the session. `path` is what the model wrote.
  */
-function canonicalInput(tool, input) {
+function canonicalInput(tool, input, command) {
   if (tool === 'bash') {
     // Both input.command and the top-level command reach the replay log.
     return {
-      ...(typeof input.command === 'string' ? { command: redactText(input.command).text.slice(0, 32768) } : {}),
+      ...(command ? { command: command.text.slice(0, 32768) } : {}),
       ...(Number.isFinite(input.timeout) ? { timeout: input.timeout } : {}),
       ...(input.run_in_background === true ? { run_in_background: true } : {}),
     };
@@ -82,13 +82,15 @@ export function readClaudeCall(payload, cwd) {
   const tool = normalizeClaudeToolName(payload?.tool_name);
   if (!tool) return null;
   const raw = payload.tool_input && typeof payload.tool_input === 'object' ? payload.tool_input : {};
-  const input = canonicalInput(tool, raw);
+  const command = tool === 'bash' && typeof raw.command === 'string' ? redactText(raw.command) : null;
+  const input = canonicalInput(tool, raw, command);
   return {
     callId: normalizeCallId(payload.tool_use_id),
     tool,
     input,
     path: input.path ? projectPath(cwd, input.path, expandHome).slice(0, 4096) : null,
     command: input.command || null,
+    ...(command?.redacted ? { redacted: true } : {}),
     background: input.run_in_background === true,
   };
 }
@@ -105,10 +107,11 @@ function textOf(value) {
 // cannot hide its format from the redactor. Observations and replay use the same safe text.
 function commandOutput(raw) {
   const summary = captureOutputSummary(raw, MAX_EXCERPT_CHARS);
-  const text = redactText(raw).text;
+  const { text, redacted } = redactText(raw);
   return {
     ...summary,
     text,
+    ...(redacted ? { redacted: true } : {}),
     output_excerpt: text.slice(0, MAX_EXCERPT_CHARS),
     truncated: summary.truncated || text.length > MAX_EXCERPT_CHARS,
   };
