@@ -1078,3 +1078,23 @@ test('build protocol never credits unseen files from a truncated diff or its cac
   for (const i of [5, 7]) assert.match(lastResult(contexts[i]).content, /git diff HEAD/);
   assert.equal(result.reviewed, true);
 });
+
+test('build protocol keeps git diff output intact past compaction and offload limits so inspection finishes', async t => {
+  const repo = protocolRepo(t);
+  // Keep default universal rules (shell-output-compact at 8KB/121 lines, offload-large-output at 16KB/300 lines) enabled.
+  const largeLines = Array.from({ length: 340 }, (_, i) => `export const line_${i} = "${'x'.repeat(55)}";`).join('\n') + '\n';
+  const plan = { scope: 'Update add.mjs with many lines', checks: Object.fromEntries(ids.map(id => [id, 'Run unit test'])) };
+  const proof = text(`Checked ${ids.join(' ')}: node --test add.test.mjs`);
+  const { complete, contexts } = scripted([
+    text(plan), () => {
+      writeFileSync(join(repo.cwd, 'add.mjs'), 'export const add = (a, b) => a + b;\n' + largeLines);
+      return manyTests;
+    }, runTests(),
+    bash('git diff HEAD'), proof, text(PASS),
+  ]);
+  const result = await build(repo, complete, { protocol: true, task: hard });
+  assert.equal(result.outcome, 'finished', result.reason);
+  assert.equal(result.reviewed, true);
+  assert.match(resultText(contexts[4]), /line_339/, 'the builder receives the uncompacted diff under protocol');
+  assert.doesNotMatch(resultText(contexts[4]), /\[compacted:|\[output stored outside checkout/);
+});
