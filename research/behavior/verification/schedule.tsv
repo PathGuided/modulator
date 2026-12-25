@@ -24,3 +24,5 @@ extra	review-extra	both	menu	12	3	45397	8000	0
 theme-original	review-theme-a	both	menu	4	2	59269	8000	0
 theme-revision	review-theme-b	both	menu	4	2	59269	8000	0
 refresh	review-refresh	both	menu	5	3	18713	8000	0
+cargo-menu	review-cargo-menu	both	menu	1	3	31549	8000	0
+cargo-actions	review-cargo-actions	both	wording	2	4	48139	8000	0

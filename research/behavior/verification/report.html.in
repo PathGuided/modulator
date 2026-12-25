@@ -124,6 +124,7 @@ small{font-size:.77rem}
 <button id="reset" type="button">Reset filters</button>
 </div>
 <p id="count" role="status" aria-live="polite"></p>
+<p class="sub"><span id="scope"></span> <a href="snapshot_rules.csv" id="current-rules" download>Current rules CSV</a></p>
 <div id="results"></div>
 <noscript>Open the CSV files in this folder to view the results without JavaScript.</noscript>
 <footer>
@@ -212,7 +213,10 @@ function comparison(row) {
 }
 function show(data) {
   const rows = data.groups;
-  if (!data.snapshot) get('contrast').querySelector('[value="current"]').remove();
+  if (!data.snapshot) {
+    get('contrast').querySelector('[value="current"]').remove();
+    get('current-rules').remove();
+  }
   if (!rows.length) {
     get('count').textContent = 'No scored pairs in this archive. Check the study schedule and rebuild the export.';
     return;
@@ -241,6 +245,12 @@ function show(data) {
     subset.sort((a,b)=>b.losses-a.losses || b.gains-a.gains || a.rule.localeCompare(b.rule));
     const n = subset.length, k = new Set(subset.map(r=>r.rule)).size;
     get('count').textContent=`${n} ${n===1?'comparison':'comparisons'} across ${k} ${k===1?'rule':'rules'} · Most losses first`;
+    const mode = get('contrast').value;
+    get('scope').textContent = mode === 'current'
+      ? 'Matched to the saved menu. The rule summary uses pairs with two valid choices.'
+      : mode === 'main' && data.snapshot
+        ? 'Includes earlier wording and follow-ups. Choose Current menu to see only the saved snapshot.'
+        : '';
     get('results').innerHTML = !n ? '<aside>No comparisons match. Try a broader search or reset the filters.</aside>' :
       `<table aria-label="Rule comparisons"><thead><tr><th scope="col">Rule and tasks</th><th scope="col">Model and study</th>
       <th scope="col">Comparison</th><th scope="col" class="number">Passed</th><th scope="col" class="number">Net passes</th>
