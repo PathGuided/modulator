@@ -3189,6 +3189,8 @@ for (const [stack, ruleId, path, source, check, ...powerShellChecks] of [
     assert.equal(isOpen(), true, 'the source changed while the check ran');
     await run(`${check} && ${tests}`);
     assert.equal(isOpen(), false);
+    const { test_runs: runs } = controller.getEmittedEvents().findLast(e => e.type === 'tool_result').observations;
+    assert.deepEqual(runs.map(r => r.passed), [null], 'the pipe still hides the test result');
     assert.equal((await controller.onFinishAttempt()).accepted, true);
   });
 
