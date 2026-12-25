@@ -156,6 +156,9 @@ test('Compose compares the same literal published port, service, target and prot
   const ordinary = ['docker-compose'];
   const exposed = ['compose-port-binding'];
   assert.deepEqual(change(localPort, openPort), exposed);
+  const aligned = text => text.replace('      - ', '    - ');
+  assert.deepEqual(change(aligned(localPort), aligned(openPort)), exposed);
+  assert.deepEqual(change(aligned(localPort), aligned(openPort).replace('ports:', 'volumes:')), ordinary);
   assert.deepEqual(change(localPort, openPort.replace('8080:80', '0.0.0.0:8080:80/tcp')), exposed);
   assert.deepEqual(change(openPort, localPort), ordinary);
   for (const text of [
@@ -174,6 +177,8 @@ test('Terraform compares resource addresses while respecting explicit migrations
   assert.deepEqual(change(network, 'locals { enabled = false }'), ['terraform-address']);
   assert.deepEqual(change(network, renamed + 'moved {\n  from = example_subnet.app\n  to = example_subnet.store\n}'), plan);
   assert.deepEqual(change(network, 'locals {}\nremoved { from = example_subnet.app }'), plan);
+  assert.deepEqual(change(network, 'removed { from = example_subnet.app }'), plan);
+  assert.deepEqual(change(network, 'removed { from = example_subnet.other }'), ['terraform-address']);
   assert.deepEqual(change(network, network.replace('/24', '/25')), plan);
   assert.deepEqual(change('/*\n' + network + '*/', renamed), plan);
   assert.deepEqual(change('locals { example = <<EOF\n' + network + 'EOF\n}', renamed), plan);

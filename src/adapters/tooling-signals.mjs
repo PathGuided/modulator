@@ -85,7 +85,7 @@ function terraform({ source, absPath, path }) {
   }
   // Require an actual leading block after comments.
   const text = source().replace(/^(?:\s+|(?:#|\/\/)[^\n]*|\/\*[\s\S]*?\*\/)+/, '');
-  return /^(?:terraform|locals|moved|import|(?:module|provider|variable|output)\s+"[\w-]+"|(?:resource|data)\s+"[\w-]+"\s+"[\w-]+")\s*\{/.test(text) ||
+  return /^(?:terraform|locals|moved|removed|import|(?:module|provider|variable|output)\s+"[\w-]+"|(?:resource|data)\s+"[\w-]+"\s+"[\w-]+")\s*\{/.test(text) ||
     'no Terraform configuration block';
 }
 
@@ -119,7 +119,12 @@ function portBindings(text) {
     if (!line) continue;
     const value = line.trimStart();
     const indent = line.length - value.length;
-    while (parents.length && parents.at(-1).indent >= indent) parents.pop();
+    while (parents.length && parents.at(-1).indent >= indent) {
+      // A YAML sequence can align its dashes with the owning key.
+      const parent = parents.at(-1);
+      if (parent.indent === indent && parent.key === 'ports' && value.startsWith('- ')) break;
+      parents.pop();
+    }
     if (parents.length === 3 && parents[0].indent === 0 && parents[0].key === 'services' &&
         parents[1].key && parents[2].key === 'ports') {
       const item = /^- +(["']?)(?:(127\.0\.0\.1|0\.0\.0\.0):)?(\d{1,5}:\d{1,5})(?:\/(tcp|udp))?\1$/.exec(value);
