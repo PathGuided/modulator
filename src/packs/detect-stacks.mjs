@@ -2,12 +2,14 @@
 import { posix } from 'node:path';
 import { bazelFiles, valdiBuild } from '../adapters/web-signals.mjs';
 import { stackDependencies } from '../adapters/framework-context.mjs';
+import { composeNames, toolingProjectChecks, toolingPath } from '../adapters/tooling-signals.mjs';
 import { pythonTools } from '../adapters/check-commands.mjs';
 import { readSmallFileInsideCheckout, runGit } from '../adapters/pi/observations.mjs';
 
 const NAMES = [
   ...bazelFiles,
   'mix.exs', 'tsconfig.json', 'package.json', 'Cargo.toml', 'go.mod',
+  ...composeNames, '*.tf',
   'pyproject.toml', 'pytest.ini', 'setup.cfg', 'tox.ini', 'mypy.ini', '.mypy.ini',
 ];
 const MAX_FOLDERS_DOWN = 3; // Reaches apps/web/assets in a Phoenix umbrella project.
@@ -21,6 +23,7 @@ const SKIPPED_FOLDERS = new Set([
 function listTracked(root) {
   const patterns = NAMES.flatMap((name) =>
     Array.from({ length: MAX_FOLDERS_DOWN }, (_, i) => `:(glob)${'*/'.repeat(i + 1)}${name}`));
+  patterns.push(':(glob)*.tf');
   try {
     return runGit(root, ['ls-files', '-z', '--', ...patterns]).split('\0').filter(Boolean);
   } catch {
@@ -63,7 +66,19 @@ export function detectStacks(root) {
       if (file) return file;
     }
   };
+  // Use the same project evidence as the file operation. Arbitrary .tf
+  // filenames come only from the index, including those at the root.
+  const toolingPaths = ['package.json', 'pyproject.toml', ...composeNames, ...tracked].filter(toolingPath);
+  const tooling = toolingProjectChecks.map(({ stack, path: pattern, check }) => {
+    const matches = toolingPaths.filter(path => pattern.test(path)).slice(0, MAX_FILES_PER_NAME);
+    const file = matches.find(path => {
+      const data = readSmallFileInsideCheckout(root, path);
+      return data?.relPath === path && check({ path, absPath: data.absPath, source: () => data.text }) === true;
+    });
+    return { stack, file };
+  });
   return [
+    ...tooling,
     { stack: 'typescript-node', file: find('tsconfig.json') ?? packages.get('typescript') },
     { stack: 'nextjs', file: packages.get('next') },
     { stack: 'expo', file: packages.get('expo') },

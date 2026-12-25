@@ -1,0 +1,65 @@
+{
+  "schema_version": "pathguided-modulator-rule-pack/v2",
+  "pack_id": "pathguided-stack-pnpm",
+  "layer": "stack",
+  "version": "1.1.0",
+  "owner": "pathguided",
+  "digest": "sha256:2e76f2d125057b17ee0f648d422dc767de95a6ef377cc4ea0107add7f649b7c4",
+  "description": "Check the owning pnpm workflow and package manager changes.",
+  "rules": [
+    {
+      "id": "pnpm-choice",
+      "pack": "stack",
+      "description": "Choose the owning package and its pnpm workflow.",
+      "when": {
+        "event": "tool_result",
+        "role": "build",
+        "tool": [
+          "read",
+          "edit",
+          "write"
+        ],
+        "detector": "stack_signal",
+        "params": {
+          "signal": "pnpm-choice"
+        }
+      },
+      "do": {
+        "tell": "This package uses pnpm. Check its declared version and workspace boundaries. Scope dependency changes and checks to the intended package. Follow local and CI policy for installs and lockfile updates."
+      },
+      "limit": {
+        "per_session": 1
+      },
+      "tags": [
+        "pnpm",
+        "guidance"
+      ]
+    },
+    {
+      "id": "pnpm-manager-change",
+      "pack": "stack",
+      "description": "Review a manager switch that leaves the local pnpm lock in place.",
+      "when": {
+        "event": "tool_result",
+        "role": "build",
+        "tool": [
+          "edit"
+        ],
+        "detector": "stack_signal",
+        "params": {
+          "signal": "pnpm-manager-change"
+        }
+      },
+      "do": {
+        "tell": "This manifest now selects another package manager while a pnpm lock remains. Confirm a migration is intended before installing or replacing locks. Otherwise keep the established pnpm workflow and avoid generating a second lockfile."
+      },
+      "limit": {
+        "per_session": 1
+      },
+      "tags": [
+        "pnpm",
+        "guidance"
+      ]
+    }
+  ]
+}

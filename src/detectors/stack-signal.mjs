@@ -16,6 +16,8 @@ export const STACK_SIGNAL = Object.freeze({
       'react-hooks', 'angular-components', 'vue-api', 'convex-docs', 'valdi-api',
       'react-hook-order', 'react-async-effect', 'angular-import-scope',
       'vue-prop-mutation', 'convex-arguments', 'valdi-react-hook',
+      'python-env', 'pnpm-choice', 'docker-compose', 'terraform-plan',
+      'uv-lock-edit', 'pnpm-manager-change', 'compose-port-binding', 'terraform-address',
     ], required: true },
     major: { type: 'integer', min: 1, max: 9999 },
   },
