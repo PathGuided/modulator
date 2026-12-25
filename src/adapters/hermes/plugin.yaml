@@ -1,0 +1,10 @@
+name: modulator
+version: 1.0.0
+description: Apply Modulator project guidance and tool checks in local Hermes sessions.
+provides_hooks:
+  - pre_llm_call
+  - pre_tool_call
+  - transform_tool_result
+  - pre_verify
+  - on_session_finalize
+  - on_session_reset

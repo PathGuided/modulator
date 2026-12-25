@@ -492,7 +492,7 @@ test('unknown --adapter value fails closed with nonzero exit and --help document
   // --help documents --adapter on both explain and rule validate
   const helpRes = runCliProcess(['--help']);
   assert.equal(helpRes.code, 0);
-  assert.match(helpRes.stdout, /--adapter <pi\|dsh\|opencode\|opencode2>/);
+  assert.match(helpRes.stdout, /--adapter <pi\|dsh\|opencode\|opencode2\|hermes>/);
 });
 
 test('harness-neutral MODULATOR_* environment variables and defaultStateDir legacy fallback work across adapters and CLI', (t) => {
@@ -609,7 +609,7 @@ test('explain reads the variables of its adapter for stacks, disabled rules and 
     };
   };
 
-  for (const adapter of ['pi', 'dsh', 'opencode', 'opencode2']) {
+  for (const adapter of ['pi', 'dsh', 'opencode', 'opencode2', 'hermes']) {
     const own = `${adapter === 'opencode2' ? 'OPENCODE' : adapter.toUpperCase()}_MODULATOR`;
     const shared = { MODULATOR_STACK: 'elixir', MODULATOR_DISABLE_RULES: 'missing-path', MODULATOR_STATE_DIR: stores.shared };
     const other = {

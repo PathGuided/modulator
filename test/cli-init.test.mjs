@@ -128,9 +128,9 @@ test('init finds harnesses on PATH without running them', t => {
   const ws = workspace(t);
   assert.deepEqual(ws.run(['init', '--dry-run', '--json']).json().harnesses, []);
   assert.equal(ws.run(['init', '--dry-run']).code, 0);
-  ws.install('pi', 'dsh', 'opencode', 'claude');
+  ws.install('pi', 'dsh', 'opencode', 'claude', 'hermes');
   const ids = ws.run(['init', '--dry-run', '--json'], { PATH: ['', 'relative', ws.bin].join(delimiter) }).json().harnesses.map(({ id }) => id);
-  assert.deepEqual(ids, ['pi', 'dsh', 'opencode', 'claude', 'modulator-harness']);
+  assert.deepEqual(ids, ['pi', 'dsh', 'opencode', 'claude', 'hermes', 'modulator-harness']);
   assert.equal(existsSync(join(ws.outer, 'harness-ran')), false);
 });
 
