@@ -245,6 +245,8 @@ When a Pi session starts in `build` or `review`, the rules for the `start` event
 
 ### Reminders after a compaction
 
+[OpenCode](adapters/opencode-adapter.md#after-a-compaction) also repeats reminders after a compaction. This section describes Pi.
+
 When Pi compacts a conversation, the model loses the messages that the summary replaces, including reminders at the end of tool results. A rule with a `limit` or a cooldown can then send its reminder again the next time it applies.
 
 - The compaction itself sends nothing, and a rule waits as long as any copy of its reminder is still in the context.

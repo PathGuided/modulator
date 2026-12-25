@@ -27,6 +27,13 @@ Capability flags come from headless runtime verification on OpenCode `1.18.31` (
 
 **Replies cut off at the output limit:** OpenCode ends the run when a reply reaches the output limit before it calls a tool. The plugin cannot ask the model to continue, as Modulator does in Pi, because no hook can hold the run open.
 
+## After a compaction
+
+When OpenCode compacts a session, a summary replaces earlier tool results, including the reminders in them. A reminder with a session limit or a cooldown can then return the next time its rule applies. A compaction that fails or is cancelled changes nothing, and each subagent session counts for itself. The start text stays in the system prompt. Refusal limits do not change.
+
+- **1.x** keeps some recent messages. Before each model request, the plugin sees which tool results are in it, so a reminder that is still there does not repeat. The same check covers old tool outputs that OpenCode clears when you set `compaction.prune`.
+- **2.x** can keep the text of recent tool results beside the summary, and the plugin does not check for it. It treats all earlier reminders as removed, so the model can see one twice. This follows the `2.6.7` source; it was not tried in a live 2.x session.
+
 ## Setup
 
 Load [`src/adapters/opencode/plugin.mjs`](../../src/adapters/opencode/plugin.mjs) in `opencode.json` using a `file://` URL pointing to your checkout, or re-export `PiModulatorPlugin` (also exported as `ModulatorPlugin` from `@pathguided/modulator/adapters/opencode`) from `.opencode/plugins/` inside the target project:

@@ -194,11 +194,14 @@ export async function createOpenCode2Host({ directory, options, model = { provid
     tool: { hook: hook('tool') },
     permission: { hook: hook('permission') },
     event: {
-      async *subscribe({ signal }) {
+      async *subscribe({ types, signal }) {
         signal.addEventListener('abort', () => wake());
         while (!signal.aborted) {
           if (events.length === 0) await new Promise((done) => { wake = done; });
-          else yield events.shift();
+          else {
+            const event = events.shift();
+            if (types.includes(event.type)) yield event;
+          }
         }
       },
     },

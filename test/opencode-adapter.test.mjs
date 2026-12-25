@@ -15,12 +15,14 @@ import {
   validateAdapterCapabilities,
   validateRulePacksForActivation,
 } from '../src/contracts/index.mjs';
+import { createEngine } from '../src/core/index.mjs';
 import { createDefaultRegistry } from '../src/detectors/index.mjs';
 import {
   createRecordStore,
   createTrustStore,
   loadBundledPacks,
 } from '../src/packs/index.mjs';
+import { replayTrace } from '../src/replay/index.mjs';
 import * as pluginModule from '../src/adapters/opencode/plugin.mjs';
 import {
   OPENCODE_VERIFIED_CAPABILITIES,
@@ -986,6 +988,84 @@ describe('OpenCode v2 Adapter — Hook Delivery, Prefix Stability, Refusal, Sile
     assert.deepEqual(runtime.controller.getEmittedEvents(), []);
     await hooks.dispose();
     assert.deepEqual(runtime.controller.getSessionIds(), []);
+  });
+
+  // node --test --test-name-pattern='left the context' test/opencode-adapter.test.mjs
+  it('repeats a reminder only after it left the context, with the same decisions in silent mode and replay', async (t) => {
+    const root = makeTempDir('oc-compaction-');
+    t.after(() => rmSync(root, { recursive: true, force: true }));
+    const directory = join(root, 'repo');
+    initGitRepo(directory, { 'pyproject.toml': '[tool.pytest.ini_options]\n' });
+    const NOTE = /ran no selected tests/;
+    const selected = (engine) => engine.getRecords().filter(({ decision }) => decision.status === 'selected')
+      .map(({ opportunity }) => [opportunity.rule_id, opportunity.seq]);
+
+    const run = async (mode) => {
+      const runtime = await createOpenCodePluginRuntime({ directory }, {
+        stateDir: join(root, mode), role: 'build', mode, captureEvents: true,
+      }, {});
+      const { hooks } = runtime;
+      const seen = [];
+      const pytest = async (sessionID, callID) => {
+        const call = { sessionID, callID, tool: 'bash' };
+        const args = { command: 'pytest -k nothing' };
+        await hooks['experimental.chat.system.transform']({ sessionID }, {}); // Starts a new turn.
+        await hooks['tool.execute.before'](call, { args });
+        const output = { output: '3 deselected / 0 selected', metadata: { exit: 5 } };
+        await hooks['tool.execute.after']({ ...call, args }, output);
+        seen.push([callID, NOTE.test(output.output)]);
+      };
+      // The hook gets the messages that OpenCode is about to send: to the model, or to the one that summarizes.
+      const send = (sessionID, callIDs, cleared = []) => hooks['experimental.chat.messages.transform']({}, {
+        messages: [{
+          info: { sessionID, role: 'assistant' },
+          parts: callIDs.map((callID) => ({
+            type: 'tool', callID, tool: 'bash',
+            state: { status: 'completed', output: '', time: cleared.includes(callID) ? { compacted: 1 } : {} },
+          })),
+        }],
+      });
+      const compacted = (sessionID) => hooks.event({ event: { type: 'session.compacted', properties: { sessionID } } });
+
+      await pytest('s', 'first');
+      await pytest('child', 'child-first');
+      await send('s', []); // A summary request that fails or is cancelled: no event follows.
+      await pytest('s', 'no-compaction');
+      await compacted('s');
+      await send('s', ['first']);
+      await pytest('s', 'kept');
+      await compacted('s');
+      await send('s', ['kept']);
+      await pytest('s', 'removed');
+      await pytest('child', 'other-session');
+      await compacted('s');
+      await pytest('s', 'unknown-tail');
+      await send('s', ['unknown-tail'], ['unknown-tail']);
+      await pytest('s', 'cleared');
+      await send('s', ['unknown-tail', 'cleared'], ['unknown-tail']);
+      await pytest('s', 'cleared-before');
+      return { ...runtime, seen, events: runtime.controller.getEmittedEvents() };
+    };
+
+    const active = await run('active');
+    assert.deepEqual(active.seen, [
+      ['first', true], ['child-first', true], ['no-compaction', false], ['kept', false], ['removed', true],
+      ['other-session', false], ['unknown-tail', true], ['cleared', true], ['cleared-before', false],
+    ]);
+    const silent = await run('silent');
+    assert.ok(silent.seen.every(([, noted]) => !noted));
+    assert.deepEqual(selected(silent.engine), selected(active.engine));
+
+    const { packs } = loadBundledPacks({ stacks: ['python-pytest'], registry: createDefaultRegistry() });
+    const replayed = createEngine({
+      packs: packs.map((entry) => entry.pack ?? entry), registry: createDefaultRegistry(), mode: 'replay',
+      capabilities: active.adapter.getCapabilities(),
+      disabledRules: computeOpenCodeCompatibleDisables(packs).disabled_rules,
+    });
+    replayTrace({ events: active.events, engine: replayed });
+    const repeats = (engine) => selected(engine).filter(([id]) => id === 'pytest-empty-selection');
+    assert.equal(repeats(active.engine).length, 5);
+    assert.deepEqual(repeats(replayed), repeats(active.engine));
   });
 
   it('reports a source file that was cut off, unless the file changed after the write', async (t) => {
