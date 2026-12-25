@@ -28,6 +28,10 @@ const REQUIRED_PACKS = [
   'packs/universal/pack.json',
   'packs/stack/typescript-node/pack.json',
   'packs/stack/elixir/pack.json',
+  'packs/stack/rust/pack.json',
+  'packs/stack/go/pack.json',
+  'packs/stack/python-pytest/pack.json',
+  'packs/stack/python-mypy/pack.json',
 ];
 
 function loadJson(relPath) {
@@ -468,6 +472,10 @@ describe('Model exclusions protect frontier/high-cost models from workhorse habi
       'ts-typecheck-before-finish',
       'ts-node-esm-import-extension',
       'elixir-compile-and-test-before-finish',
+      'rust-check-before-finish',
+      'go-check-before-finish',
+      'python-pytest-before-finish',
+      'python-mypy-before-finish',
     ];
 
     assert.deepEqual(

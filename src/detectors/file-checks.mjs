@@ -78,14 +78,15 @@ export const FILE_CHECK_DETECTORS = Object.freeze([
       if (event.type === 'finish' && state?.openOrigins?.length) return detectorResult(false);
       // Undone edits need no check, also when an earlier version was checked.
       if (fact('input_digest') === fact('baseline_input_digest')) return detectorResult(false);
-      return evaluateInputs(event, prefix);
+      const result = evaluateInputs(event, prefix);
+      return result.matched ? { ...result, origin: { baseline_digest: fact('baseline_input_digest') } } : result;
     },
   }),
 
   Object.freeze({
     name: 'command_passed_for_head',
     description:
-      'Expectation detector for `files_edited`: one command that matches `command_patterns` and no `exclude_command_patterns` exited with 0 on the current content of the files. `cd`, `env`, `timeout` and variables before the command are ignored. `directory` requires it to run in that folder of the repository.',
+      'Expectation detector for `files_edited`: one command that matches `command_patterns` and no `exclude_command_patterns` exited with 0 on the current content of the files. `cd`, `env`, `timeout` and variables before the command are ignored. `directory` requires it to run in that folder of the repository, and `project_files` in a folder that holds one of these files.',
     events: ['tool_result', 'finish'],
     supportsExpect: true,
     requiresTrigger: 'files_edited',
@@ -93,9 +94,11 @@ export const FILE_CHECK_DETECTORS = Object.freeze([
       command_patterns: { type: 'string_array', required: true },
       exclude_command_patterns: { type: 'string_array' },
       directory: { type: 'string' },
+      project_files: { type: 'string_array' },
     },
     checkParams: (params) => [
       ...problemsIn(params, ['command_patterns'], commandProblem),
+      ...problemsIn(params, ['project_files'], name => /[\\/*]/.test(name) ? 'name a file without a folder or "*", such as "go.mod"' : null),
       ...(params.directory && (globProblem(params.directory.replace(/\/$/, '')) || params.directory.includes('*'))
         ? [{ path: 'directory', message: `${JSON.stringify(params.directory)}: name one folder relative to the repository root, such as "services/api"` }]
         : []),
@@ -107,7 +110,8 @@ export const FILE_CHECK_DETECTORS = Object.freeze([
       const current = fact('input_digest');
       if (!current) return unknownResult();
       if (fact('last_verified_input_digest') === current) return detectorResult(true);
-      if (fact('baseline_input_digest') === current) {
+      // The baseline of the session that opened the check. A DSH subagent has its own.
+      if (state?.origin?.baseline_digest === current) {
         return { matched: true, detail: 'The files have the same content as at the start of the session.' };
       }
       return detectorResult(false);

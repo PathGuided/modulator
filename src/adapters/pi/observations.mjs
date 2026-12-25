@@ -25,7 +25,7 @@ import { commandAndArgs, isTestFilePath, splitCommands, tokenizeShell } from '..
 import {
   filtersKeepAll, filtersKeepEnd, hasExUnitFailures, listsPassedCases, normalizeToolNames, npmOptionWidth, npmPrefixOption,
   npxCommandIndex, parseNpmArgs, parseShellCommand, pnpmLocalOptionWidth, readTestSummary,
-  testCaseName, unwrapCommand, withoutToolExtension,
+  pytestInvocation, pythonToolInvocation, testCaseName, unwrapCommand, withoutToolExtension,
   exposeCommandSubstitutions, timingCommands,
 } from '../../shell-command.mjs';
 import { checkSourceEnd, sourceLanguage } from '../../source-end.mjs';
@@ -1115,8 +1115,12 @@ function hasTypeChecker(cwd, listed) {
     if (['typescript', '.bin/tsc'].some(name => existsSync(join(dir, 'node_modules', name)))) return true;
     if (dir === dirname(dir)) break;
   }
-  return (process.env.PATH ?? '').split(delimiter).some(dir =>
-    dir && ['tsc', 'tsc.cmd', 'tsc.exe'].some(name => existsSync(join(dir, name))));
+  return programExists('tsc');
+}
+
+/** Whether one of these folders holds the program. Without folders, looks on PATH. */
+function programExists(program, folders = (process.env.PATH ?? '').split(delimiter)) {
+  return folders.some(folder => folder && ['', '.exe', '.cmd', '.bat'].some(end => existsSync(resolve(folder, program + end))));
 }
 
 export function computeElixirInputDigest(cwd, options = {}) {
@@ -1156,11 +1160,23 @@ export function digestBeforeFileCheck(cwd, checks, command) {
 }
 
 /** The parts of a shell command that a file check accepts, and the number of commands in total. */
-function findFileCheck({ accepts, directory }, command, cwd) {
+function findFileCheck({ accepts, directory, projectFiles }, command, cwd, { finished = false } = {}) {
   const commands = (parseShellCommand(command, cwd)?.segments ?? []).filter(({ tokens }) => tokens[0] !== 'set');
   // A variable can hold an option such as `--no-run`.
-  const accepted = new Set(commands.filter(({ tokens, expands }) => !expands &&
-    accepts(tokens.slice(tokens.findIndex(token => !RE_ENV_ASSIGN.test(token))).join(' '))));
+  const accepted = new Set(commands.filter(({ tokens, expands }) => {
+    if (expands) return false;
+    const words = tokens.slice(tokens.findIndex(token => !RE_ENV_ASSIGN.test(token)));
+    const spellings = [words];
+    // A pattern for `pytest` accepts every launcher that runs it for the project in this folder.
+    const pytest = pytestInvocation(words);
+    if (pytest && !pytest.project.length) spellings.push(['pytest', ...pytest.args]);
+    // An option may consume "mypy" as its value or select a different project.
+    if (words[0] === 'uv' && words[1] === 'run' && words[2]?.startsWith('--')) {
+      const mypy = pythonToolInvocation(words, 'mypy');
+      if (mypy && !mypy.project.length) spellings.push(['uv', 'run', 'mypy', ...mypy.args]);
+    }
+    return accepts(spellings);
+  }));
   if (!accepted.size) return { found: [] };
   const root = canonicalPath(checkoutRoot(cwd));
   // Relative to the repository root. Null when a `cd` leaves the repository or cannot be followed.
@@ -1173,46 +1189,93 @@ function findFileCheck({ accepts, directory }, command, cwd) {
       folder = target?.ok && existsSync(target.absPath) ? target.relPath : null;
       return false;
     }
-    return folder !== null && (directory ?? folder) === folder && accepted.has(segment);
+    return folder !== null && (directory ?? folder) === folder && accepted.has(segment) &&
+      // The command itself can write the file, as Cargo does with `Cargo.lock`.
+      (!finished || !projectFiles || projectFiles.some(name => existsSync(join(root, folder, name))));
   });
-  return { found, isOnly: commands.filter(({ tokens }) => tokens[0] !== 'cd').length === 1 };
+  return { found, onlyChecks: commands.filter(({ tokens }) => tokens[0] !== 'cd').length === found.length };
 }
 
 // Output of a command that could not start its tool.
 const RE_TOOL_MISSING = /^(?:\S*python[\d.]*(?:\.exe)?: No module named \S+|error: no such command: .+|error: Failed to spawn: .+|Command not found: .+)$/m;
 const RE_NO_TESTS = /^(?:=+ )?no tests ran in /m; // pytest, with exit code 5
 
-/** What a finished command shows about a file check: `passed`, `failed` or `cannotRun`. */
+const RUNS_ANOTHER = new Set(['npm', 'pnpm', 'yarn', 'bun', 'npx', 'uv', 'poetry', 'pdm', 'pipenv', 'python', 'python3', 'make', 'run', 'exec']);
+const RE_BUILD_OR_LINT = /^(?:(?:build|lint|typecheck|type-check|format)(?:$|[:_-])|(?:tsc|vue-tsc|eslint|biome|prettier|mypy|pyright|ruff|flake8|pylint|black)$)/;
+const CARGO_BUILDS = new Set(['build', 'b', 'check', 'c', 'clippy', 'doc', 'fmt']);
+// Options without a value. After another option, a word can be its value instead of a test name.
+const RE_CARGO_FLAG = /^(?:--|-[qrv]+|--(?:quiet|release|verbose|workspace|all|all-targets|all-features|no-default-features|locked|offline|frozen|no-fail-fast|exact|nocapture|no-capture|show-output|include-ignored))$/;
+
+/**
+ * How much of the tests a command runs: `none` for a build or lint, `some` for a selection by name,
+ * otherwise `all`. When unsure, answer `all`: a missed selection does less harm than holding a full run.
+ */
+function testScope(tokens) {
+  const words = tokens.slice(tokens.findIndex(token => !RE_ENV_ASSIGN.test(token)));
+  const tool = posix.basename(words[0]);
+  const args = words.slice(1);
+  const has = pattern => args.some(arg => pattern.test(arg));
+  if (tool === 'go') {
+    if (/^(?:build|vet)$/.test(args[0]) || has(/^--?(?:list(?:=|$)|c$)/)) return 'none';
+    return has(/^--?(?:test\.)?(?:run|skip)(?:=|$)/) ? 'some' : 'all';
+  }
+  if (tool === 'cargo') {
+    if (CARGO_BUILDS.has(args[0]) || has(/^--no-run$/)) return 'none';
+    const start = { test: 1, t: 1, nextest: 2 }[args[0]];
+    const named = start && args.some((arg, i) => i >= start && !arg.startsWith('-') &&
+      (i === start || !args[i - 1].startsWith('-') || RE_CARGO_FLAG.test(args[i - 1])));
+    return named || has(/^(?:-E|--(?:skip|ignored|filterset|filter-expr|partition)(?:=.*)?$)/) ? 'some' : 'all';
+  }
+  const name = words.map(word => posix.basename(word)).find(word => !word.startsWith('-') && !RUNS_ANOTHER.has(word));
+  return RE_BUILD_OR_LINT.test(name) && !words.some(word => word.includes('test')) ? 'none' : 'all';
+}
+
+/** What a finished command shows about a file check: `passed`, `failed` or `cannotRun`, and which tests ran. */
 function fileCheckOutcome(check, { command, cwd, isError, exitCode, outputText, testRuns }) {
-  const { found, isOnly } = findFileCheck(check, command, cwd);
+  const { found, onlyChecks } = findFileCheck(check, command, cwd, { finished: true });
   if (!found.length || (!Number.isSafeInteger(exitCode) && !isError)) return {};
   const succeeded = !isError && exitCode === 0;
-  if (succeeded && found.some(({ masked }) => !masked)) return { passed: true };
+  const analysis = analyzeVerificationCommand(command, { cwd });
   // With a pipe or `;` the exit code belongs to another command. A test runner's own totals can still tell.
   const run = testRuns.findLast(item => item.command === command.trim());
-  const suite = found.some(({ masked }) => masked) && analyzeVerificationCommand(command, { cwd })?.summaryCheck;
-  if (suite && run?.passed && found.some(({ raw }) => raw === suite.raw)) return { passed: true };
-  if (!isOnly) return {};
+  const suite = run?.passed && found.some(({ masked }) => masked) && analysis?.summaryCheck;
+  const passing = found.filter(({ raw, masked }) => (succeeded && !masked) || (suite && raw === suite.raw));
+  if (passing.length) return { passed: true, allTests: passing.some(({ tokens }) => testScope(tokens) === 'all') };
+  if (!onlyChecks) return {};
   const [{ raw, tokens, masked, timeLimited }] = found;
   const program = tokens.find(token => !RE_ENV_ASSIGN.test(token));
-  if ((exitCode === 127 && !masked) || RE_TOOL_MISSING.test(outputText) || (exitCode === 5 && RE_NO_TESTS.test(outputText)) ||
-      outputText.split('\n').some(line => line.trimEnd().endsWith(` ${program}: command not found`))) return { cannotRun: raw.slice(0, 200) };
+  if (found.length === 1 && ((exitCode === 127 && !masked) || RE_TOOL_MISSING.test(outputText) || (exitCode === 5 && RE_NO_TESTS.test(outputText)) ||
+      outputText.split('\n').some(line => line.trimEnd().endsWith(` ${program}: command not found`)))) return { cannotRun: raw.slice(0, 200) };
   // `timeout` exits with 124 or more when it stops the command.
-  return { failed: run?.passed === false || (!succeeded && !masked && !(timeLimited && (exitCode ?? 124) >= 124)) };
+  return {
+    failed: run?.passed === false || (!succeeded && !masked && !(timeLimited && (exitCode ?? 124) >= 124)),
+    ranTests: found.some(item => testScope(item.tokens) !== 'none'),
+  };
 }
+
+// Programs that run another one, each with the file that shows that the project uses it for this.
+const LAUNCHERS = new Map(Object.entries({
+  uv: 'uv.lock', poetry: 'poetry.lock', pdm: 'pdm.lock', pipenv: 'Pipfile.lock', tox: 'tox.ini', make: null, python: null, python3: null,
+}));
 
 /**
  * Why nothing here can run a file check, or null: none of its programs is on PATH or in the
  * repository, or the only attempts could not start. When unsure, answer null so that the check stays on.
  */
 function fileCheckMissing(check, cwd, root) {
-  if (check.canRun || !check.patterns.length) return null;
-  if (check.cannotRun) return `no usable command for this check: \`${check.cannotRun}\` could not start or found no tests`;
+  const { canRun, cannotRun } = check.shared;
+  if (canRun || !check.patterns.length) return null;
+  if (cannotRun) return `no usable command for this check: \`${cannotRun}\` could not start or found no tests`;
+  const folders = [cwd, root, join(root, check.directory ?? '')];
+  const exists = program => program.includes('*') || programExists(program, program.includes('/') ? folders : undefined);
   const programs = [...new Set(check.patterns.map(pattern => pattern.split(' ')[0]))];
-  const exists = program => program.includes('*') ||
-    (program.includes('/') ? [cwd, root, join(root, check.directory ?? '')] : (process.env.PATH ?? '').split(delimiter))
-      .some(folder => folder && ['', '.exe', '.cmd', '.bat'].some(end => existsSync(resolve(folder, program + end))));
-  return programs.some(exists) ? null : `no installed command for this check (${programs.join(', ')})`;
+  // An installed `python3` or `uv` does not show that the tool it would run is installed too.
+  const tools = programs.filter(program => !LAUNCHERS.has(posix.basename(program)));
+  if ((tools.length ? tools : programs).some(exists)) return null;
+  if (programs.some(program => LAUNCHERS.get(program) && exists(program) &&
+    folders.some(folder => existsSync(join(folder, LAUNCHERS.get(program)))))) return null;
+  const names = new Set((tools.length ? tools : programs).map(program => posix.basename(program)));
+  return `no installed command for this check (${[...names].join(', ')})`;
 }
 
 export function isMixCheck(command, cwd) {
@@ -1822,10 +1885,11 @@ function classifyDirectCommandTokens(tokens, segCwd, repoRoot, rawText, depth = 
     const umbrella = Boolean(segCwd && existsSync(join(segCwd, 'apps')));
     return { kind: 'test_run', raw: rawText, summaryIsFinal: !umbrella, isMix: true };
   }
-  if (DIRECT_TEST_RUNNERS.has(headBase)) {
+  const pytest = pytestInvocation(rest);
+  if (pytest || DIRECT_TEST_RUNNERS.has(headBase)) {
     // Reject invalid tokens for legacy parity
-    if (rest.slice(1).every((t) => RE_SAFE_TOKEN.test(t) || t.includes(' '))) {
-      return { kind: 'test_run', raw: rawText };
+    if ((pytest?.args ?? rest.slice(1)).every((t) => RE_SAFE_TOKEN.test(t) || t.includes(' '))) {
+      return { kind: 'test_run', raw: rawText, isPytest: Boolean(pytest) };
     }
   }
 
@@ -2399,6 +2463,9 @@ export function extractTestRunObservation({
     passed = readTestSummary(lines);
     if (passed && !(succeeded && analysis.summaryCheck)) passed = null;
   }
+  // The launcher found no pytest, so no test ran.
+  if (passed === false && !cancelled && !timedOut && analysis?.testRunSegments.length > 0 && analysis.testRunSegments.every(run => run.isPytest) &&
+      (exitCode === 127 || RE_TOOL_MISSING.test(text)) && readTestSummary(lines) === null) passed = null;
 
   const casesOmitted = passed === true && (outputTruncated || passedCases.length > MAX_PASSED_CASES ||
     analysis?.keepsAllOutput(text.trimEnd().split('\n').length) === false || !listsPassedCases(lines, passedCases));
@@ -3256,13 +3323,18 @@ export function captureStackObservations({
     const { prefix } = check;
     const digest = facts[`${prefix}_input_digest`];
     if (eventType === 'tool_result' && tool === 'bash' && shellCommand && cwd && digest && !cancelled && !timedOut) {
-      const { passed = false, failed = false, cannotRun } =
+      const { passed = false, failed = false, ranTests, allTests, cannotRun } =
         fileCheckOutcome(check, { command: shellCommand, cwd, isError, exitCode, outputText, testRuns });
-      if (cannotRun) check.cannotRun = cannotRun;
+      if (cannotRun) check.shared.cannotRun = cannotRun;
       if (passed || failed) {
-        check.canRun = true;
+        check.shared.canRun = true;
         // A check that started before an edit says nothing about the files after it.
-        recordCheck(prefix, check, { stable: fileStartDigests?.get(prefix) === digest, passed, failed }, facts);
+        const stable = fileStartDigests?.get(prefix) === digest;
+        // After tests failed, only a run of all tests answers for the same files.
+        const { failedTestDigests } = check.shared;
+        if (stable && failed && ranTests) failedTestDigests.add(digest);
+        if (stable && passed && allTests) failedTestDigests.delete(digest);
+        recordCheck(prefix, check, { stable, passed: passed && !failedTestDigests.has(digest), failed }, facts);
       }
     }
     noteUnverifiedInputs(prefix, check, eventType, finishStatus, facts);

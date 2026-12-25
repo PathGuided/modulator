@@ -48,27 +48,47 @@ export function fileCheckRules(activeRules) {
 }
 
 /** What a session tracks for each different `files_edited` rule. Rules with the same parameters share it. */
-function createFileChecks(rules) {
+function createFileChecks(rules, verified) {
   const checks = new Map();
   for (const { id, when, expect } of rules) {
     const run = expect?.detector === 'command_passed_for_head' ? expect.params : null;
     const [globs, excluded] = [when.params.globs, when.params.exclude_globs ?? []].map(list => list.map(globMatcher));
-    const { command_patterns: patterns = [], exclude_command_patterns: rejected = [], directory } = run ?? {};
+    const { command_patterns: patterns = [], exclude_command_patterns: rejected = [], directory, project_files: projectFiles } = run ?? {};
     const prefix = fileCheckPrefix(when.params, run);
     if (checks.has(prefix)) continue;
+    // A command that works, or cannot start, does so for every session on the same files.
+    const shared = verified[prefix] ??= {
+      verifiedDigest: null,
+      canRun: false, // A command that the rule accepts has run, whatever its result.
+      cannotRun: null, // The last such command that could not start.
+      failedTestDigests: new Set(), // Restoring earlier content also restores its outstanding failures.
+    };
     checks.set(prefix, {
       ruleId: id,
       prefix,
       patterns,
+      projectFiles,
       directory: directory && posix.normalize(directory).replace(/(?<=.)\/$/, ''),
       isInput: path => globs.some(matches => matches(path)) && !excluded.some(matches => matches(path)),
-      accepts: command => patterns.some(pattern => commandMatch(pattern, command)) &&
-        !/\s--(?:help|version)(?=[\s=]|$)/.test(command) && !rejected.some(pattern => commandMatch(pattern, command)),
+      // `spellings` are the ways to write one command.
+      accepts: spellings => {
+        let accepted = false;
+        for (const args of spellings) {
+          const original = args.join(' ');
+          const normalized = args.map(arg => arg.replace(/(?<=.)\/$/, '')).join(' ');
+          // A trailing slash is optional unless a pattern explicitly asks for one.
+          // For example, `pytest* */*` rejects nested paths but allows `pytest tests/`.
+          const matches = pattern => commandMatch(pattern, /\/(?: |$)/.test(pattern) ? original : normalized);
+          if (/\s--(?:help|version)(?=[\s=]|$)/.test(normalized) || rejected.some(matches)) return false;
+          if (patterns.some(matches)) accepted = true;
+        }
+        return accepted;
+      },
       baselineDigest: null,
       lastDigest: null,
-      lastVerifiedDigest: null,
-      canRun: false, // A command that the rule accepts has run, whatever its result.
-      cannotRun: null, // The last such command that could not start.
+      get lastVerifiedDigest() { return shared.verifiedDigest; },
+      set lastVerifiedDigest(digest) { shared.verifiedDigest = digest; },
+      shared,
     });
   }
   return [...checks.values()];
@@ -103,7 +123,7 @@ export function finishStackEvidence(attempt) {
 
 /** Sessions that work on the same files can share `verified`, so a check that passes in one counts in all. */
 export function createStackSession({ observeTypeScript, observeElixir, fileRules = [] }, verified = {}) {
-  const fileChecks = createFileChecks(fileRules);
+  const fileChecks = createFileChecks(fileRules, verified);
   const ts = observeTypeScript ? {
     baselineDigest: null,
     lastDigest: null,
