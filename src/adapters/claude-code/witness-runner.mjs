@@ -6,6 +6,7 @@
 
 import { spawn } from 'node:child_process';
 import { delimiter } from 'node:path';
+import { redactText } from '../../packs/record-store.mjs';
 import { reviewerEnv } from './spawn-review.mjs';
 
 const TOOLS = 'Bash,Read,Write,Grep,Glob';
@@ -65,8 +66,9 @@ async function main() {
       },
     })}\n`);
   }
-  if (code !== 0) return fail(answer?.is_error ? answer.result.slice(0, 300) : `claude ended with ${code ?? signal}`, code ?? 1);
-  if (!answer || answer.is_error) return fail(`claude gave no answer: ${answer?.result.slice(0, 300) ?? 'its output is not a result'}`);
+  const errorText = answer?.is_error ? redactText(answer.result).text.slice(0, 300) : null;
+  if (code !== 0) return fail(errorText ?? `claude ended with ${code ?? signal}`, code ?? 1);
+  if (!answer || answer.is_error) return fail(`claude gave no answer: ${errorText ?? 'its output is not a result'}`);
 }
 
 await main();

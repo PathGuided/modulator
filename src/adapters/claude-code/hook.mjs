@@ -14,6 +14,7 @@ import { createDefaultRegistry } from '../../detectors/index.mjs';
 import {
   createTrustStore, defaultStateDir, discoverPacks, enginePackOptions, resolvePacks,
 } from '../../packs/index.mjs';
+import { redactText } from '../../packs/record-store.mjs';
 import { disabledRuleOptions, parseCommaList, parseStackChoice, pickEnv } from '../env.mjs';
 import { frameworkFacts } from '../framework-context.mjs';
 import { stackFileFacts } from '../stack-signals.mjs';
@@ -684,7 +685,7 @@ function recordWitnesses(session, context, step, result, notices) {
   const skipped = result.skipped ??
     (witnesses.length && !open && st.spent.usd >= step.maxSpendUsd ? 'it reached the spending limit' : null);
   if (skipped) {
-    notices.push(`modulator: the witness ${open ? 'replay' : `check by ${model.label}`} was skipped: ${skipped.replace(/\s+/g, ' ').slice(0, 300)}.`);
+    notices.push(`modulator: the witness ${open ? 'replay' : `check by ${model.label}`} was skipped: ${redactText(skipped).text.replace(/\s+/g, ' ').slice(0, 300)}.`);
   }
   const failing = skipped || result.stopped ? [] : witnesses.map(describeWitness);
 

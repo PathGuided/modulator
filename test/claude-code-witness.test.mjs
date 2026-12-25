@@ -11,6 +11,7 @@ import { delimiter, dirname, join } from 'node:path';
 import { describe, it } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { isInsideReview, resolveWitnessConfig, sessionFileName } from '../src/adapters/claude-code/index.mjs';
+import { newWitnessDir, pruneWitnessDirs, removeWitnessDir } from '../src/adapters/claude-code/witness.mjs';
 
 const HOOK = fileURLToPath(new URL('../src/adapters/claude-code/hook.mjs', import.meta.url));
 const skip = process.platform === 'win32' && 'the stand-ins are POSIX scripts';
@@ -79,8 +80,9 @@ if (kind === 'witness') {
   }) };
 }
 const text = typeof reply === 'string' ? reply : JSON.stringify(reply);
+if (search.stderr) console.error(search.stderr);
 if (search.hang) spawnSync('sleep', ['30']);
-if (${JSON.stringify(name)} === 'claude') console.log(JSON.stringify({ type: 'result', is_error: Boolean(search.exit), result: search.exit ? 'no credits' : text,
+if (${JSON.stringify(name)} === 'claude') console.log(JSON.stringify({ type: 'result', is_error: Boolean(search.exit), result: search.exit ? (search.error ?? 'no credits') : text,
   usage: { input_tokens: 10, output_tokens: 5 }, total_cost_usd: search.spend ?? 0.01 }));
 else console.log(JSON.stringify({ type: 'message_end', message: { role: 'assistant', stopReason: 'stop',
   usage: { input: 10, output: 5, cost: { total: search.spend ?? 0.01 } }, content: [{ type: 'text', text }] } }));
@@ -310,11 +312,13 @@ describe('Claude Code witness check', { concurrency: 4, skip }, () => {
   });
 
   it('allows the finish and gives the reason when a model fails, and still asks the second one', async (t) => {
+    const token = 'ghp_' + 'abcd'.repeat(9);
+    const error = 'Authentication failed for ' + token;
     for (const [first, env, reason] of [
-      [{ exit: 3 }, {}, /other\/one was skipped: Pi exited \(3\)/],
+      [{ exit: 3, stderr: error }, {}, /other\/one was skipped: Pi exited \(3\) Authentication failed for \[REDACTED\]/],
       [{ reply: 'Looks fine.' }, {}, /no list of witnesses/],
       [{ hang: true }, { CLAUDE_MODULATOR_WITNESS_TIMEOUT_MS: '1500' }, /more than 1500 ms/],
-      [{ exit: 1 }, { CLAUDE_MODULATOR_WITNESS: 'sonnet' }, /claude:sonnet was skipped: Claude Code exited \(1\) no credits/],
+      [{ exit: 1, error }, { CLAUDE_MODULATOR_WITNESS: 'sonnet' }, /claude:sonnet was skipped: Claude Code exited \(1\) Authentication failed for \[REDACTED\]/],
     ]) {
       const session = createSession(t, [first], env);
       await session.begin();
@@ -322,6 +326,7 @@ describe('Claude Code witness check', { concurrency: 4, skip }, () => {
       const ended = await session.stop();
       assert.equal(ended.decision, undefined);
       assert.match(ended.systemMessage, reason);
+      assert.ok(!ended.systemMessage.includes(token));
       assert.deepEqual(session.left(), []);
     }
     const session = createSession(t, [{ exit: 3 }, { probes: [EMPTY] }], { CLAUDE_MODULATOR_WITNESS: 'other/one,third/two' });
@@ -423,6 +428,29 @@ describe('Claude Code witness check', { concurrency: 4, skip }, () => {
     assert.ok(reason.length <= 9500, String(reason.length));
     for (const name of ['a', 'b', 'c']) assert.ok(reason.includes(`Long ${name}`) && reason.includes(`node witness-${name}.mjs`), name);
     assert.ok(reason.endsWith(CLOSING));
+  });
+
+  it('cleans up only generated directories under unlinked witness storage', (t) => {
+    const outer = realpathSync(mkdtempSync(join(tmpdir(), 'witness-cleanup-')));
+    t.after(() => rmSync(outer, { recursive: true, force: true }));
+    const state = join(outer, 'state');
+    const owned = newWitnessDir(state);
+    const unrelated = join(dirname(owned), 'notes');
+    const later = Date.now() + 31 * 86_400_000;
+    mkdirSync(owned, { recursive: true });
+    mkdirSync(unrelated);
+    pruneWitnessDirs(state, later);
+    assert.equal(existsSync(owned), false);
+    assert.equal(existsSync(unrelated), true);
+
+    const linked = join(outer, 'linked');
+    mkdirSync(linked);
+    symlinkSync(join(state, 'scratch'), join(linked, 'scratch'));
+    const redirected = newWitnessDir(linked);
+    mkdirSync(redirected);
+    removeWitnessDir(redirected, linked);
+    pruneWitnessDirs(linked, later);
+    assert.equal(existsSync(redirected), true);
   });
 
   it('writes nothing through a link, and does not run saved probes that changed', async (t) => {

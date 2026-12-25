@@ -5,8 +5,8 @@
 // Pure Node >=22.19 ESM, zero external dependencies.
 
 import { randomUUID } from 'node:crypto';
-import { mkdirSync, readdirSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from 'node:fs';
-import { delimiter, dirname, join } from 'node:path';
+import { lstatSync, mkdirSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { basename, delimiter, dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { loadUserConfig, parseWitnessModels, RE_MODEL_REFERENCE } from '../../config/user-config.mjs';
 import { assertOutsideRepo, writeFileAtomic } from '../../packs/local-files.mjs';
@@ -137,29 +137,43 @@ const baseDir = (stateDir) => join(stateDir, 'scratch', 'claude-witness');
 /** A name for the folder of one search. Nothing is created yet. */
 export const newWitnessDir = (stateDir) => join(baseDir(stateDir), randomUUID());
 
-function createDir(dir, repoRoot) {
-  assertOutsideRepo(dir, repoRoot); // The state folder can hold a link that leads back into the project.
-  mkdirSync(dir, { recursive: true, mode: 0o700 });
+const SEARCH_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
+
+// The state directory was checked at activation. A link below it could redirect cleanup elsewhere.
+function checkWitnessRoot(stateDir) {
+  for (const path of [join(stateDir, 'scratch'), baseDir(stateDir)]) {
+    const entry = lstatSync(path, { throwIfNoEntry: false });
+    if (entry && !entry.isDirectory()) throw new Error('Expected a witness storage directory without links');
+  }
+}
+
+function createDir(dir, stateDir, repoRoot) {
+  assertOutsideRepo(dir, repoRoot);
+  checkWitnessRoot(stateDir);
+  mkdirSync(baseDir(stateDir), { recursive: true, mode: 0o700 });
+  mkdirSync(dir, { mode: 0o700 });
   assertOutsideRepo(dir, repoRoot);
   return realpathSync.native(dir);
 }
 
 /** Delete the files of a search. Only a folder that `newWitnessDir` names can be deleted. */
-export function removeWitnessDir(dir, stateDir) {
-  if (typeof dir !== 'string' || dirname(dir) !== baseDir(stateDir)) return;
-  try { rmSync(dir, { recursive: true, force: true, maxRetries: 3 }); } catch { /* Outside the project, so it does no harm. */ }
+export function removeWitnessDir(dir, stateDir, olderThan = Infinity) {
+  if (typeof dir !== 'string' || dirname(dir) !== baseDir(stateDir) || !SEARCH_ID.test(basename(dir))) return;
+  try {
+    checkWitnessRoot(stateDir);
+    const entry = lstatSync(dir);
+    if (entry.isDirectory() && entry.mtimeMs < olderThan) rmSync(dir, { recursive: true, force: true, maxRetries: 3 });
+  } catch { /* Leave unverified storage alone. */ }
 }
 
 /** Delete what sessions left behind that never finished. */
 export function pruneWitnessDirs(stateDir, now = Date.now()) {
-  let names = [];
-  try { names = readdirSync(baseDir(stateDir)); } catch { return; }
-  for (const name of names) {
-    const dir = join(baseDir(stateDir), name);
-    try {
-      if (now - statSync(dir).mtimeMs > RETENTION_MS) removeWitnessDir(dir, stateDir);
-    } catch { /* Another process removed it. */ }
-  }
+  try {
+    checkWitnessRoot(stateDir);
+    for (const name of readdirSync(baseDir(stateDir))) {
+      removeWitnessDir(join(baseDir(stateDir), name), stateDir, now - RETENTION_MS);
+    }
+  } catch { /* Missing or unsafe storage. */ }
 }
 
 // The probe itself must stay exact, or it would test something else. All text around it is masked.
@@ -185,7 +199,7 @@ export async function searchWitnesses({ dir, stateDir, repoRoot, model: chosen, 
   const startedAt = Date.now();
   let result;
   try {
-    const scratchDir = createDir(dir, repoRoot);
+    const scratchDir = createDir(dir, stateDir, repoRoot);
     const configured = Number(pickEnv(env, 'CLAUDE_MODULATOR_WITNESS_TIMEOUT_MS', 'MODULATOR_WITNESS_TIMEOUT_MS'));
     const limitMs = Math.floor(Math.min(configured > 0 ? configured : DEFAULT_SEARCH_MS, remainingMs - VERIFY_MS));
     const base = { ...reviewerEnv(env), PI_MODULATOR_WITNESS_TIMEOUT_MS: String(limitMs) };
