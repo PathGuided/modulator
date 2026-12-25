@@ -1,0 +1,64 @@
+{
+  "schema_version": "pathguided-modulator-rule-pack/v2",
+  "pack_id": "pathguided-stack-terraform",
+  "layer": "stack",
+  "version": "1.1.0",
+  "owner": "pathguided",
+  "digest": "sha256:3a000b46b0876d5df57b1e7433ac278ed1f243100a6fa33323f4c05f4fbbd13e",
+  "description": "Review the planning workflow and resource address changes.",
+  "rules": [
+    {
+      "id": "terraform-plan",
+      "pack": "stack",
+      "description": "Review infrastructure changes through the project’s approved planning process.",
+      "when": {
+        "event": "tool_result",
+        "role": "build",
+        "tool": [
+          "edit",
+          "write"
+        ],
+        "detector": "stack_signal",
+        "params": {
+          "signal": "terraform-plan"
+        }
+      },
+      "do": {
+        "tell": "Use the project’s stated Terraform plan permissions. If a local preview is authorized, inspect the full plan in the owning root and workspace. If planning belongs to a review runner, submit the diff there. Applying or destroying resources needs separate authorization."
+      },
+      "limit": {
+        "per_session": 1
+      },
+      "tags": [
+        "terraform",
+        "guidance"
+      ]
+    },
+    {
+      "id": "terraform-address",
+      "pack": "stack",
+      "description": "Check a Terraform resource declaration that disappeared from a file.",
+      "when": {
+        "event": "tool_result",
+        "role": "build",
+        "tool": [
+          "edit"
+        ],
+        "detector": "stack_signal",
+        "params": {
+          "signal": "terraform-address"
+        }
+      },
+      "do": {
+        "tell": "A Terraform resource address disappeared from this file. Check for a move elsewhere in the module. For a rename, consider an approved moved block to preserve identity. Confirm any planned replacement or destruction is intended."
+      },
+      "limit": {
+        "per_session": 1
+      },
+      "tags": [
+        "terraform",
+        "guidance"
+      ]
+    }
+  ]
+}

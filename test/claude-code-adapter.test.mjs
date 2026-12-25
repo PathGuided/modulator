@@ -374,6 +374,76 @@ describe('Claude Code hook process', { concurrency: 4 }, () => {
     assert.equal(session.state().entries.at(-1).event.finish_status, 'accepted');
   });
 
+  it('retains pnpm advice for the Edit that switches managers in a tracked package', async (t) => {
+    const manifest = 'apps/web/package.json';
+    const before = '{"name":"web","packageManager":"pnpm@10.2.3"}';
+    const after = before.replace('pnpm@10.2.3', 'yarn@4.5.6');
+    const files = { [manifest]: before, 'apps/web/pnpm-lock.yaml': 'lockfileVersion: 9\n' };
+    const session = createSession(t, { files, env: BUILD });
+    await session.start();
+    const file_path = join(session.repo, manifest);
+    const call = {
+      tool_name: 'Edit', tool_use_id: 'switch',
+      tool_input: { file_path, old_string: 'pnpm@10.2.3', new_string: 'yarn@4.5.6' },
+    };
+    await session.hook('PreToolUse', call);
+    session.write(manifest, after);
+    const output = await session.hook('PostToolUse', { ...call, tool_response: { filePath: file_path } });
+    assert.match(contextOf(output), /Confirm a migration/);
+    assert.doesNotMatch(contextOf(output), /This package uses pnpm/);
+    const state = session.state();
+    assert.deepEqual(state.entries.at(-1).event.observations.facts.stack_signals, ['pnpm-manager-change']);
+    assert.doesNotMatch(JSON.stringify([state, session.records()]), /pnpm@10|yarn@4/);
+
+    // A later process sees only the new project state, even on a second edit.
+    const rename = { tool_name: 'Edit', tool_use_id: 'rename', tool_input: { file_path, old_string: 'web', new_string: 'site' } };
+    session.write(manifest, after.replace('web', 'site'));
+    const next = await session.hook('PostToolUse', { ...rename, tool_response: { filePath: file_path } });
+    assert.doesNotMatch(contextOf(next), /pnpm/i);
+    assert.equal(session.state().entries.at(-1).event.observations.facts?.stack_signals, undefined);
+  });
+
+  it('keeps pnpm edit evidence on the successful tool and its discovery candidate only', async (t) => {
+    const manifest = '{"packageManager":"npm@10"}';
+    const files = { 'package.json': manifest, 'pnpm-lock.yaml': 'lockfileVersion: 9\n' };
+    const session = createSession(t, { files, env: BUILD });
+    const edit = path => ({
+      tool_name: 'Edit', tool_use_id: path,
+      tool_input: { file_path: join(session.repo, path), old_string: 'pnpm@10', new_string: 'npm@10' },
+    });
+    await session.hook('PostToolUseFailure', { ...edit('package.json'), error: 'Edit failed.' });
+    assert.equal(session.state().entries.at(-1).event.observations.facts?.stack_signals, undefined);
+
+    // An untracked child has identical content. It cannot use the root
+    // manifest to get around the candidate restrictions on nested files.
+    session.write('other/package.json', manifest);
+    session.write('other/pnpm-lock.yaml', files['pnpm-lock.yaml']);
+    const call = edit('other/package.json');
+    const output = await session.hook('PostToolUse', { ...call, tool_response: { filePath: call.tool_input.file_path } });
+    assert.doesNotMatch(contextOf(output), /pnpm/i);
+    assert.equal(session.state().entries.at(-1).event.observations.facts?.stack_signals, undefined);
+  });
+
+  it('honors project and session choices during pnpm rediscovery after a manager switch', async (t) => {
+    for (const [env, extra] of [
+      [{ CLAUDE_MODULATOR_STACK: 'none' }, {}],
+      [{ CLAUDE_MODULATOR_DISABLE_RULES: 'pnpm-manager-change' }, {}],
+      [{}, { '.modulator/config.json': '{"stacks":[]}' }],
+      [{}, { 'package-lock.json': '{}' }],
+    ]) {
+      const files = { 'package.json': '{"packageManager":"npm@10"}', 'pnpm-lock.yaml': 'lockfileVersion: 9\n', ...extra };
+      const session = createSession(t, { files, env: { ...BUILD, ...env } });
+      const file_path = join(session.repo, 'package.json');
+      const output = await session.hook('PostToolUse', {
+        tool_name: 'Edit', tool_use_id: 'switch',
+        tool_input: { file_path, old_string: 'pnpm@10', new_string: 'npm@10' },
+        tool_response: { filePath: file_path },
+      });
+      assert.doesNotMatch(contextOf(output), /Confirm a migration|This package uses pnpm/);
+      assert.equal(session.state().entries.at(-1).event.observations.facts?.stack_signals, undefined);
+    }
+  });
+
   it('reviews a type escape that an edit adds, and saves none of its text', async (t) => {
     const session = createSession(t, { files: { ...STACK_FILES.typescript, 'src/app.ts': 'export const answer = load();\n' }, env: BUILD });
     await session.start();

@@ -1,0 +1,65 @@
+{
+  "schema_version": "pathguided-modulator-rule-pack/v2",
+  "pack_id": "pathguided-stack-docker-compose",
+  "layer": "stack",
+  "version": "1.1.0",
+  "owner": "pathguided",
+  "digest": "sha256:1790557ad263e7aa7562e8efe87586c242ddaec68d6550023d402f247cdf4c5d",
+  "description": "Identify the right Compose service and review port exposure.",
+  "rules": [
+    {
+      "id": "docker-compose",
+      "pack": "stack",
+      "description": "Identify the right Compose project, service and container.",
+      "when": {
+        "event": "tool_result",
+        "role": "build",
+        "tool": [
+          "read",
+          "edit",
+          "write"
+        ],
+        "detector": "stack_signal",
+        "params": {
+          "signal": "docker-compose"
+        }
+      },
+      "do": {
+        "tell": "Check the Compose files, project and service before running a command. Use exec for state in a running container. A one-off run creates a new container. Follow local and CI policy before starting, rebuilding or stopping services."
+      },
+      "limit": {
+        "per_session": 1
+      },
+      "tags": [
+        "docker-compose",
+        "guidance"
+      ]
+    },
+    {
+      "id": "compose-port-binding",
+      "pack": "stack",
+      "description": "Check a Compose port mapping that loses an explicit loopback address.",
+      "when": {
+        "event": "tool_result",
+        "role": "build",
+        "tool": [
+          "edit"
+        ],
+        "detector": "stack_signal",
+        "params": {
+          "signal": "compose-port-binding"
+        }
+      },
+      "do": {
+        "tell": "This Compose port mapping lost its explicit loopback binding. Check the intended audience and the effective host address before starting the service. For local-only access, keep a loopback host binding and use the service name and container port between services."
+      },
+      "limit": {
+        "per_session": 1
+      },
+      "tags": [
+        "docker-compose",
+        "guidance"
+      ]
+    }
+  ]
+}
