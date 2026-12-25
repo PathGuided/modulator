@@ -139,6 +139,10 @@ test('Compose state must be newly allocated in the composable itself', t => {
   const risky = composable + ' { ' + state + ' }';
   assert.deepEqual(edit(risky), ['compose-state']);
   assert.deepEqual(edit(risky.replace('Cart()', 'Cart(onSave: () -> Unit)')), ['compose-state']);
+  assert.deepEqual(edit(risky.replace('Cart()', 'Cart(onSave: () -> Unit = {})')), ['compose-state']);
+  const typed = 'val expanded: MutableState<Boolean> = mutableStateOf(false)';
+  assert.deepEqual(edit(risky.replace(state, typed), typed), ['compose-state']);
+  assert.deepEqual(edit(composable.replace('Cart()', 'Cart(onSave: () -> Unit = { ' + state + ' })') + ' {}'), []);
   assert.deepEqual(edit(risky, 'import androidx.compose.runtime.*'), []);
   assert.deepEqual(edit(risky, state, state.replace('false', 'true')), []);
   assert.deepEqual(edit(risky + '\n// ' + state), []); // Ambiguous replacement
@@ -164,10 +168,13 @@ test('SwiftUI distinguishes a newly constructed observed object from injection a
     return signals(write(path, start + ' { ' + body + ' }'), 'edit', { oldString, newString: body });
   }
   assert.deepEqual(edit(observed), ['swift-observed-object']);
+  assert.deepEqual(edit('@ObservedObject var model: CartModel = .init()'), ['swift-observed-object']);
+  assert.deepEqual(edit(observed, view + ', Equatable'), ['swift-observed-object']);
   assert.deepEqual(edit(observed, view, observed.replace('CartModel', 'OldModel')), []);
   assert.deepEqual(edit(observed, view.replace('View', 'ViewModel')), []);
   for (const body of [
     '@ObservedObject var model: CartModel', '@ObservedObject var model = CartModel.shared',
+    '@ObservedObject var model: CartModel = .shared', '@ObservedObject var model: CartModel = .current()',
     '@StateObject private var model = CartModel()', 'struct Helper { ' + observed + ' }',
     '/* ' + observed + ' */', 'let sample = """' + observed + '"""',
   ]) assert.deepEqual(edit(body), [], body);

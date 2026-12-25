@@ -125,14 +125,14 @@ function composeRuntime(context) {
 
 function composeState(text) {
   return directSites(code(text),
-    /@Composable\s+(?:(?:private|internal|public|inline|override)\s+)*fun\s+\w+\s*\((?:[^{};()]|\([^{};()]*\))*\)\s*(?::\s*Unit\s*)?\{/g,
-    /\b(?:val|var)\s+\w+\s*(?:=|\bby\b)\s*mutableStateOf\s*(?:<[^<>;{}\n]+>\s*)?\(/g);
+    /@Composable\s+(?:(?:private|internal|public|inline|override)\s+)*fun\s+\w+\s*\((?:[^{};()]|\([^{};()]*\)|\{\s*\})*\)\s*(?::\s*Unit\s*)?\{/g,
+    /\b(?:val|var)\s+\w+\s*(?::\s*\w+(?:\s*<[^<>;{}\n]+>)?\??\s*)?(?:=|\bby\b)\s*mutableStateOf\s*(?:<[^<>;{}\n]+>\s*)?\(/g);
 }
 
 function observedObject(text) {
   return directSites(code(text),
-    /\bstruct\s+\w+\s*:\s*(?:SwiftUI\.)?View\s*\{/g,
-    /@(?:SwiftUI\.)?ObservedObject\s+(?:(?:private|internal|fileprivate|public|package)\s+)?var\s+\w+\s*(?::\s*[\w.]+\s*)?=\s*[A-Z]\w*\s*\(/g);
+    /\bstruct\s+\w+\s*:\s*(?:SwiftUI\.)?View(?:\s*,\s*[\w.]+)*\s*\{/g,
+    /@(?:SwiftUI\.)?ObservedObject\s+(?:(?:private|internal|fileprivate|public|package)\s+)?var\s+\w+\s*(?::\s*[\w.]+\s*=\s*(?:\.init|[A-Z]\w*)|=\s*[A-Z]\w*)\s*\(/g);
 }
 
 function newSite(project, count) {
