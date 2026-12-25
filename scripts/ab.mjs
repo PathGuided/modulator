@@ -123,6 +123,7 @@ export const SINGLE_RULE_ARMS = Object.freeze([
   'rule-silent',
 ]);
 export const V2_ARMS = Object.freeze([
+  'dev-static',
   ...TIMING_ARMS,
   ...PRODUCT_FRONTIER_ARMS,
   ...SINGLE_RULE_ARMS,
@@ -168,10 +169,11 @@ Options:
   --candidate-digest DIGEST     Optional SHA-256 digest pin (sha256:<64-hex> or <64-hex>) for --candidate-pack
   --no-review                   Disable extra isolated same-model Review calls in v2
   --frontier-model PROV/MODEL   Frontier reference model selector for p3-frontier arm
-  --upfront-guidance PATH       Fixed-text guidance file staged into AGENTS.md for t1-upfront / t3-upfront-trigger
+  --upfront-guidance PATH       Fixed-text guidance file staged into AGENTS.md for dev-static / t1-upfront / t3-upfront-trigger
   --yoked-seed INT              Record the study seed for deterministic t4-yoked-reminder schedules
   --arms LIST                   Comma-separated arms:
                                   v1: vanilla,profiled,shadow
+                                  Development: dev-static (stock Pi with --upfront-guidance)
                                   Step 5 Timing: t0-none,t1-upfront,t2-trigger,t3-upfront-trigger,t4-yoked-reminder[,t2-live-facts]
                                   Step 5 Product vs Frontier: p0-stock,p1-rules-only,p2-default-pack,p3-frontier
                                   Step 4 Single-Rule: rule-enabled,rule-disabled,rule-silent
@@ -227,12 +229,12 @@ export function isTimingArm(arm) {
 
 export function isUpfrontArm(arm) {
   const n = normalizeArmName(arm);
-  return n === 't1-upfront' || n === 't3-upfront-trigger';
+  return n === 'dev-static' || n === 't1-upfront' || n === 't3-upfront-trigger';
 }
 
 export function isStockArm(arm) {
   const n = normalizeArmName(arm);
-  return n === 'vanilla' || n === 'p0-stock' || n === 'p3-frontier';
+  return n === 'dev-static' || n === 'vanilla' || n === 'p0-stock' || n === 'p3-frontier';
 }
 
 /** Name the setting that turns off the review inside an arm's build, or return null. */
@@ -507,6 +509,9 @@ export function validateRunOptions(values, envOpts = {}) {
     arms = ['p0-stock', 'p2-default-pack'];
   }
 
+  if (arms.includes('dev-static') && (!upfrontGuidance || !readFileSync(upfrontGuidance, 'utf8').trim())) {
+    throw new Error('Arm "dev-static" requires a non-empty --upfront-guidance file');
+  }
   if (arms.includes('p3-frontier') && !frontierModel) {
     throw new Error('Arm "p3-frontier" requires --frontier-model <provider/model>');
   }
@@ -1034,7 +1039,7 @@ export function buildArmPiInvocation({
 
   let effectiveModel = model;
 
-  if (normalizedArm === 'vanilla' || normalizedArm === 'p0-stock') {
+  if (normalizedArm === 'vanilla' || normalizedArm === 'p0-stock' || normalizedArm === 'dev-static') {
     args.push('--no-skills');
   } else if (normalizedArm === 'p3-frontier') {
     if (!frontierModel) {
@@ -3568,7 +3573,7 @@ async function runEntry({ opts, entry, work, dir, tasksDir, scheduleLength, veri
         studyRules: ruleInventory.studyRules,
       });
       stagedUpfront = stageUpfrontAgentsMd(work, guidance.text);
-      stagedUpfront.matchesRules = ruleInventory.studyRules.every(({ rule }) => guidance.text.includes(rule.do.tell));
+      stagedUpfront.matchesRules = ruleInventory.studyRules?.every(({ rule }) => guidance.text.includes(rule.do.tell));
     }
 
     if (stagedUpfront) amendSyntheticBaseCommit(work);

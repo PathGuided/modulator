@@ -10,6 +10,7 @@ The [holdout contract](grader-and-holdout-contract.md) defines blind grading, th
 
 | Document | Purpose |
 | --- | --- |
+| [Independent grading pilot](independent-pilot.md) | Compare final patches from stock Pi, static guidance, runtime rules and isolated review on two public tasks where local tests miss defects. |
 | [Behavior probes](../behavior-evaluation.md) | Rehearse a TypeScript verification gate and opposite pytest policies offline, then measure first decisions and recovery separately with a model chooser. |
 | [`timing-and-frontier-protocol.md`](timing-and-frontier-protocol.md) | Pre-registered experimental designs testing the **timing hypothesis** (5 fixed-text arms + separate live-facts test) and **product vs. frontier** value (4 arms including a rules-only ablation), with formulas, task-clustered uncertainty, margins, stopping rules, and `"not enough runs"` verdict criteria. |
 | [Grader and holdout contract](grader-and-holdout-contract.md) | Repository selection, isolation, blind grading, grader qualification and the parts of the file formats shared with the A/B runner. |
