@@ -9,6 +9,7 @@ import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { isPathOutsideCheckout } from '../adapters/pi/index.mjs';
+import { parseWitnessModels } from '../config/user-config.mjs';
 import { hangupStopsRun } from '../hangup.mjs';
 import { openPiFileTools, openPiModel } from '../harness/pi-model.mjs';
 import { readSession } from '../harness/saved-session.mjs';
@@ -37,6 +38,11 @@ Options:
   --second-look <provider/model[:thinking]>
                                        After the self-review passes, ask this model once, without tools,
                                        which parts of the spec to check again (build or continue)
+  --witness <provider/model[:thinking][,model2]>
+                                       When the build passes its checks, let one or two other models prove
+                                       remaining defects with probes that run on this computer. Replaces the
+                                       self-review unless --review-model is set (build or continue;
+                                       default: MODULATOR_WITNESS)
 
 "build" needs a clean checkout and leaves its changes there, uncommitted.
 "continue" needs a checkout that already contains the saved session's changes.
@@ -179,6 +185,7 @@ async function run(argv, openModel, cancel) {
       protocol: { type: 'boolean', default: false },
       'pi-tools': { type: 'boolean', default: false },
       'second-look': { type: 'string' },
+      witness: { type: 'string' },
       help: { type: 'boolean', short: 'h' },
     },
   });
@@ -193,6 +200,12 @@ async function run(argv, openModel, cancel) {
   if (role === 'review' && values.protocol) throw new Error('--protocol applies to build and continue.');
   if (role === 'review' && values['second-look'] !== undefined) throw new Error('--second-look applies to build and continue.');
   if (values['second-look'] !== undefined && !values['second-look'].trim()) throw new Error('--second-look needs a model, such as openai/gpt-5.5-mini.');
+  if (role === 'review' && values.witness !== undefined) throw new Error('--witness applies to build and continue.');
+  const witnessSetting = role === 'build' ? values.witness ?? (process.env.MODULATOR_WITNESS?.trim() || null) : null;
+  const witnessNames = witnessSetting === null ? [] : parseWitnessModels(witnessSetting);
+  if (!witnessNames) {
+    throw new Error(`${values.witness === undefined ? 'MODULATOR_WITNESS' : '--witness'} needs one or two provider/model[:thinking] names separated by a comma, got "${witnessSetting}".`);
+  }
   if (role === 'review' && values['review-model']) throw new Error('--review-model applies to build. Use --model to choose the reviewer.');
   if (role === 'build' && values.spec !== undefined) throw new Error('--spec applies to review. Give a build its spec as "build <spec.md>".');
   const reviewSpec = values.spec === undefined ? null : readTask(values.spec);
@@ -229,13 +242,25 @@ async function run(argv, openModel, cancel) {
   const reviewModel = values['review-model'] ? await openModel(values['review-model'], root) : model;
   // One short answer is enough, so a high thinking level only adds cost.
   const secondLookModel = values['second-look'] ? await openModel(values['second-look'], root, { thinkingCap: 'high' }) : null;
-  for (const { warning, priced, label } of new Set([model, reviewModel, secondLookModel].filter(Boolean))) {
+  // Resolve these now, so that a wrong name or missing key stops the run before it costs anything.
+  const witnessModels = [];
+  for (const name of witnessNames) {
+    witnessModels.push(await openModel(name, root, { thinkingCap: 'high', requireRegistered: true }));
+  }
+  for (const { warning, priced, label } of new Set([model, reviewModel, secondLookModel, ...witnessModels].filter(Boolean))) {
     if (warning) warn(warning);
     if (!priced) warn(`Pi has no price for ${label}, so its requests do not count toward the spending limit.`);
   }
   if (secondLookModel?.label === model.label) {
     warn(`--second-look uses the build model (${model.label}). A different model gives a more independent look.`);
   }
+  if (witnessModels.some(({ label }) => label === model.label)) {
+    warn(`--witness uses the build model (${model.label}). A different model gives a more independent check.`);
+  }
+  const witness = witnessModels.length ? {
+    models: witnessModels.map(({ label, thinking }) => thinking ? `${label}:${thinking}` : label),
+    replacesReview: !values['review-model'],
+  } : null;
 
   const startedAt = Date.now();
   const signal = AbortSignal.any([cancel.signal, AbortSignal.timeout(timeoutMs)]);
@@ -260,6 +285,7 @@ async function run(argv, openModel, cancel) {
         secondLook: secondLookModel && {
           complete: secondLookModel.complete, retry: secondLookModel.retry, model: secondLookModel.label, thinking: secondLookModel.thinking,
         },
+        witness,
       });
     } catch (error) {
       if (!signal.aborted) throw error;
@@ -269,7 +295,7 @@ async function run(argv, openModel, cancel) {
     }
     const result = {
       ...session,
-      model: model.label, ...(role === 'build' ? { review_model: reviewModel.label } : {}), cost_usd: spend.usd, run_dir: runDir,
+      model: model.label, ...(role === 'build' ? { review_model: witness?.replacesReview ? null : reviewModel.label } : {}), cost_usd: spend.usd, run_dir: runDir,
     };
     const text = JSON.stringify(result, null, 2) + '\n';
     writeFileSync(join(runDir, 'result.json'), text, { mode: 0o600 });
@@ -280,6 +306,7 @@ async function run(argv, openModel, cancel) {
     await model.close?.();
     if (reviewModel !== model) await reviewModel.close?.();
     await secondLookModel?.close?.();
+    for (const opened of witnessModels) await opened.close?.();
   }
 }
 

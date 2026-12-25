@@ -5,7 +5,7 @@ import { appendFileSync, mkdirSync, readFileSync, statSync, writeFileSync } from
 import { basename, join } from 'node:path';
 import { isPathOutsideCheckout } from '../adapters/pi/index.mjs';
 import { listFindings } from '../adapters/pi/isolated-review.mjs';
-import { resolveInsideCheckout } from '../adapters/pi/observations.mjs';
+import { captureGitObservation, resolveInsideCheckout } from '../adapters/pi/observations.mjs';
 import { reviewFinishFields } from '../adapters/pi/spawn-review.mjs';
 import { BASH_TOOL, killGroups, runBash } from './bash.mjs';
 import { hangupStopsRun } from '../hangup.mjs';
@@ -13,6 +13,7 @@ import { buildProtocol } from './behavior-protocol.mjs';
 import { startModulator } from './modulator.mjs';
 import { SESSION_VERSION } from './saved-session.mjs';
 import { SECOND_LOOK_MARK, runSecondLook } from './second-look.mjs';
+import { WITNESS_REPAIR_MS, createWitnessCheck } from './witness.mjs';
 
 const MAX_REFUSED_FINISHES = 8;
 
@@ -99,12 +100,14 @@ const textOf = message => message.content.filter(block => block.type === 'text')
  * `maxTurns` stops the run after that many new turns. Self-review turns do not count.
  * `secondLook` is the `{ complete, retry, model, thinking }` for one tool-less check by
  * another model after the self-review passes. Its cost counts toward `spend`.
+ * `witness` is `{ models, replacesReview }` for an executable check by one or two other models
+ * after the finish gates pass. With `replacesReview` an active build has no self-review.
  */
 export async function runSession({
   role, task, cwd, repoPath = cwd, complete, model, contextWindow = null, mode = 'active', stacks = [],
   retry = request => request(), reviewer = { complete, retry, model, contextWindow }, createFileTools = null,
   stateDir, runDir, signal, spend, startedAt = Date.now(), minutes, reviewDepth = 0, onWarning = () => {},
-  saved = null, maxTurns = Infinity, protocol: enableProtocol = false, secondLook = null,
+  saved = null, maxTurns = Infinity, protocol: enableProtocol = false, secondLook = null, witness = null,
 }) {
   if (saved) ({ task } = saved);
   if (!isPathOutsideCheckout(runDir, cwd)) throw new Error(`Run directory must be outside the checkout: ${runDir}`);
@@ -112,7 +115,7 @@ export async function runSession({
   const sessionId = `${role}-${basename(runDir)}`;
   const transcriptPath = join(runDir, 'transcript.json');
   // Pi's `--mode json` events, so tools that read Pi transcripts read these too.
-  // Only `modulator`, `second_look`, `harness_start` and `harness_end` are not Pi events.
+  // Only `modulator`, `second_look`, `witness`, `harness_start` and `harness_end` are not Pi events.
   const log = event => appendFileSync(join(runDir, 'events.jsonl'), JSON.stringify(event) + '\n', { mode: 0o600 });
   const logMessage = message => log({ type: 'message_end', message });
   const now = () => new Date().toISOString();
@@ -123,6 +126,9 @@ export async function runSession({
   const fileTools = createFileTools?.(cwd).filter(tool => role === 'build' || tool.declaration.name === 'read') ?? [];
   let reviews = 0;
   let secondLookRecord = null;
+  if (role !== 'build') witness = null;
+  const reviewReplaced = mode === 'active' && Boolean(witness?.replacesReview);
+  let settled = null; // The accepted finish that a second look or witness reopened.
   const earlierSecondLook = saved?.messages.some(message =>
     message.role === 'user' && typeof message.content === 'string' && message.content.startsWith(SECOND_LOOK_MARK));
 
@@ -143,7 +149,7 @@ export async function runSession({
   log({ type: 'session', version: 3, id: sessionId, timestamp: now(), cwd });
   const { controller, startText, openGates, reviewRequired, canReviewAgain, parentLimits, events, unrestoredChecks, lastReview: restoredReview } = await startModulator({
     role, mode, cwd, repoPath, stacks, stateDir, scratchDir: join(runDir, 'scratch'), model, sessionId, reviewDepth, reviewRunner, onWarning,
-    fileTools: fileTools.length > 0, saved,
+    fileTools: fileTools.length > 0, saved, selfReview: !reviewReplaced,
     onDelivery: (event, actions, outcomes) => log({ type: 'modulator', timestamp: now(), event: event.type, actions, outcomes }),
   });
   if (parentLimits.max_spend_usd != null) spend.limit = Math.min(spend.limit, parentLimits.max_spend_usd);
@@ -153,6 +159,19 @@ export async function runSession({
     signal = AbortSignal.any([signal, AbortSignal.timeout(remaining)]);
   }
   const protocol = enableProtocol && role === 'build' && mode === 'active' ? buildProtocol(task, cwd) : null;
+  const remainingMs = () => minutes * 60_000 - (Date.now() - startedAt);
+  const witnessCheck = witness && createWitnessCheck({
+    models: witness.models, task, cwd, scratchDir: join(runDir, 'witness'), spend, signal, remainingMs, onWarning,
+    log: entry => log({ type: 'witness', timestamp: now(), ...entry }),
+    whyNotNow() {
+      if (mode !== 'active') return `Modulator is in ${mode} mode.`;
+      if (maxTurns - (turn - earlierTurns) < 2) return 'The turn limit leaves too few turns to edit and report.';
+      if (reviewRequired && !canReviewAgain()) return 'The review limit leaves no review for another edit.';
+      if (spend.usd >= spend.limit) return `The spending limit of $${spend.limit.toFixed(2)} was reached.`;
+      if (remainingMs() < WITNESS_REPAIR_MS) return 'The time limit leaves too little time for a repair.';
+      return null;
+    },
+  });
   const system = systemPrompt({ role, cwd, transcriptPath, startText, fileTools, protocol });
   let messages = saved?.messages ?? [{ role: 'user', content: task, timestamp: Date.now() }];
   const earlierTurns = saved?.turns ?? 0;
@@ -197,7 +216,8 @@ export async function runSession({
     const result = {
       ...(protocol && { protocol: protocol.summary }),
       outcome, reason, report, turns: turn - earlierTurns, usage, ...(saved && { unrestored_checks: unrestoredChecks }),
-      ...(secondLookRecord && { second_look: secondLookRecord }), ...rest,
+      ...(secondLookRecord && { second_look: secondLookRecord }),
+      ...(witnessCheck && { witness: witnessCheck.record }), ...rest,
     };
     log({ type: 'agent_settled', aborted: signal.aborted });
     log({ type: 'harness_end', timestamp: now(), result });
@@ -301,32 +321,40 @@ export async function runSession({
 
   /**
    * Finish a build that passed its checks, unless the second look first names
-   * parts to check. That happens once, and a failed second look does not stop it.
+   * parts to check, or a witness shows a failure. Neither stops the build if it fails.
    */
   async function finish(fields, reviewSettled) {
+    if (!secondLook && !witnessCheck) return end('finished', fields);
+    const change = captureGitObservation(cwd).git?.diff_sha256;
+    const reopen = message => {
+      settled = { fields, reviewSettled, change };
+      say(message);
+      return null;
+    };
+    const cancelled = () => signal.aborted && signal.reason?.name !== 'TimeoutError';
     if (secondLook && !secondLookRecord) {
       let skipReason;
       if (mode !== 'active') skipReason = `Modulator is in ${mode} mode.`;
-      else if (!lastReview || !reviewSettled) skipReason = 'No self-review passed for the current changes.';
+      else if (!reviewReplaced && (!lastReview || !reviewSettled)) skipReason = 'No self-review passed for the current changes.';
       else if (earlierSecondLook) skipReason = 'The saved session already had a second look.';
       else if (maxTurns - (turn - earlierTurns) < 2) skipReason = 'The turn limit leaves too few turns to edit and report.';
-      else if (!canReviewAgain()) skipReason = 'The review limit leaves no review for another edit.';
+      else if (!reviewReplaced && !canReviewAgain()) skipReason = 'The review limit leaves no review for another edit.';
       else if (spend.usd >= spend.limit) skipReason = `The spending limit of $${spend.limit.toFixed(2)} was reached.`;
       const { message, ...record } = skipReason
         ? { model: secondLook.model, status: 'skipped', reason: skipReason, cost_usd: 0 }
         : await runSecondLook({
           secondLook, task, cwd, spend, signal, sessionId: `${sessionId}-second-look`,
-          remainingMs: minutes * 60_000 - (Date.now() - startedAt),
+          remainingMs: remainingMs(),
         });
       secondLookRecord = record;
       log({ type: 'second_look', timestamp: now(), ...record });
       if (!message) onWarning(`Second look ${record.status}: ${record.reason ?? record.error}`);
-      if (signal.aborted && signal.reason?.name !== 'TimeoutError') return null;
-      if (message) {
-        say(message);
-        return null;
-      }
+      if (cancelled()) return null;
+      if (message) return reopen(message);
     }
+    const observed = await witnessCheck?.check(change);
+    if (cancelled()) return null;
+    if (observed) return reopen(observed);
     return end('finished', fields);
   }
 
@@ -395,6 +423,11 @@ export async function runSession({
       return end('blocked', { reason: 'The diff changed or became unreadable during the finish check.' });
     }
     const proof = protocol ? { protocol: { ...protocol.summary, ...evidence } } : {};
+    if (settled?.change && captureGitObservation(cwd).git?.diff_sha256 === settled.change) {
+      return finish({ ...settled.fields, ...proof }, settled.reviewSettled);
+    }
+    // The saved session had a self-review. This run checks the repair with witnesses instead.
+    if (reviewReplaced && (settled || attempt.changedSinceReview)) lastReview = null;
     // Rejecting every open finding settles the review only for the code it covered.
     if (attempt.rejectedFindings?.length && !attempt.changedSinceReview) {
       return finish({ ...proof, reviewed: false, findings: lastReview.findings, rejected_findings: attempt.rejectedFindings }, false);
@@ -463,5 +496,6 @@ export async function runSession({
     }
   } finally {
     killGroups(groups);
+    witnessCheck?.dispose();
   }
 }

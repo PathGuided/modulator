@@ -38,7 +38,7 @@ function reviewEveryBuild(loaded) {
 
 export async function startModulator({
   role, mode, cwd, repoPath, stacks, stateDir, scratchDir, model, sessionId, reviewDepth, reviewRunner, onDelivery, onWarning,
-  fileTools = false, saved = null,
+  fileTools = false, saved = null, selfReview = true,
 }) {
   const registry = createDefaultRegistry();
   const discovered = discoverPacks({ repoPath, stacks, registry, includeFailedTeamPacks: true });
@@ -68,7 +68,7 @@ export async function startModulator({
   for (const warning of resolution.warnings ?? []) onWarning(warning);
 
   const budgets = resolution.effectiveBudgets.effective;
-  const adapter = createPiAdapter({ cwd, scratchDir, registry, mode, reviewRunner, budgets });
+  const adapter = createPiAdapter({ cwd, scratchDir, registry, mode, reviewRunner, budgets, allowReviewCalls: selfReview });
   const engine = createEngine({
     ...enginePackOptions(discovered, resolution),
     disabledRules,
@@ -128,7 +128,7 @@ export async function startModulator({
     // Restored review results are replayed into the same event list.
     canReviewAgain: () => events.filter(event => event.review_result).length <
       Math.min(REVIEW_PASSES, budgets.retries.max_review_passes_per_session),
-    reviewRequired: mode === 'active' && resolution.activeRules.some(
+    reviewRequired: mode === 'active' && selfReview && resolution.activeRules.some(
       ({ pack_layer, rule }) => pack_layer === 'universal' && rule.id === 'fresh-self-review',
     ),
     startText: Object.values(start.systemPromptOptions?.sections ?? {}).join('\n\n'),

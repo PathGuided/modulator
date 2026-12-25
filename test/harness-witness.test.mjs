@@ -1,0 +1,441 @@
+// `modulator-harness --witness`, with a scripted builder and a stand-in for `pi` as the other models.
+// No request leaves this machine. One case: node --test --test-name-pattern="<name>" test/harness-witness.test.mjs
+import './clear-settings.mjs';
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { delimiter, join } from 'node:path';
+import test from 'node:test';
+import { main } from '../src/cli/harness.mjs';
+import { resolveRegisteredModel } from '../src/harness/pi-model.mjs';
+import { readSession } from '../src/harness/saved-session.mjs';
+import { runSession } from '../src/harness/session.mjs';
+
+const skip = process.platform === 'win32' && 'the stand-in is a POSIX script';
+
+const TASK = 'Write total(items) in total.mjs. It returns the sum, and 0 for an empty list. A missing list throws a RangeError.';
+const BUGGY = 'export const total = items => items.reduce((a, b) => a + b);\n';
+const PARTIAL = 'export const total = items => items.reduce((a, b) => a + b, 1);\n';
+const FIXED = 'export const total = items => items.reduce((a, b) => a + b, 0);\n';
+const FIXED_ALL = "export const total = items => {\n  if (!items) throw new RangeError('no list');\n  return items.reduce((a, b) => a + b, 0);\n};\n";
+
+const probe = (name, body, rest = {}) => ({
+  file: `${name}.mjs`, rel_dest: `witness-${name}.mjs`, run_cmd: `node witness-${name}.mjs`, spec_quote: '0 for an empty list',
+  summary: `${name} is wrong`, code: `import assert from 'node:assert/strict';\nimport { total } from './total.mjs';\n${body}\n`, ...rest,
+});
+const EMPTY = probe('empty', 'assert.equal(total([]), 0);');
+const MISSING = probe('missing', 'assert.throws(() => total(), RangeError);');
+const PASSING = probe('sum', 'assert.equal(total([1, 2]), 3);');
+const BROKEN = probe('broken', 'this is not JavaScript');
+
+const git = (cwd, ...args) => execFileSync('git', args, { cwd, encoding: 'utf8' }).trim();
+
+function setup(t) {
+  const outer = realpathSync(mkdtempSync(join(tmpdir(), 'harness-witness-')));
+  t.after(() => rmSync(outer, { recursive: true, force: true }));
+  const cwd = join(outer, 'repo');
+  mkdirSync(cwd);
+  writeFileSync(join(cwd, 'total.mjs'), 'export const total = () => 0;\n');
+  git(cwd, 'init', '-q', '-b', 'main');
+  git(cwd, 'config', 'user.name', 'Test');
+  git(cwd, 'config', 'user.email', 'test@example.invalid');
+  git(cwd, 'add', '.');
+  git(cwd, 'commit', '-qm', 'start');
+  return { outer, cwd };
+}
+
+/** Put a stand-in for `pi` first on PATH. Each search takes the next of `searches`. */
+function installPi(t, { outer }, searches) {
+  const bin = join(outer, 'bin');
+  const log = join(outer, 'launches.jsonl');
+  mkdirSync(bin);
+  writeFileSync(join(bin, 'pi'), `#!/usr/bin/env node
+const fs = require('node:fs');
+const path = require('node:path');
+const args = process.argv.slice(2);
+const prompt = fs.readFileSync(0, 'utf8');
+const log = ${JSON.stringify(log)};
+const count = fs.existsSync(log) ? fs.readFileSync(log, 'utf8').trim().split('\\n').length : 0;
+fs.appendFileSync(log, JSON.stringify({
+  prompt, model: args[args.indexOf('--model') + 1], thinking: args[args.indexOf('--thinking') + 1],
+  source: fs.readFileSync('total.mjs', 'utf8'),
+}) + '\\n');
+const search = ${JSON.stringify(searches)}[count];
+const dir = JSON.parse(/Save it in ("[^"]+")/.exec(prompt)[1]);
+const witnesses = (search.probes ?? []).map(({ code, ...probe }) => {
+  fs.writeFileSync(path.join(dir, probe.file), code);
+  return probe;
+});
+console.log(JSON.stringify({ type: 'message_end', message: { role: 'assistant', stopReason: 'stop',
+  usage: { input: 10, output: 5, cost: { total: search.spend ?? 0.02 } },
+  content: [{ type: 'text', text: search.reply ?? JSON.stringify({ witnesses }) }] } }));
+process.exitCode = search.exit ?? 0;
+if (search.hang) setTimeout(() => {}, 30_000);
+`, { mode: 0o755 });
+  setEnv(t, 'PATH', bin + delimiter + process.env.PATH);
+  return () => existsSync(log) ? readFileSync(log, 'utf8').trim().split('\n').map(line => JSON.parse(line)) : [];
+}
+
+function setEnv(t, name, value) {
+  const before = process.env[name];
+  process.env[name] = value;
+  t.after(() => {
+    if (before === undefined) delete process.env[name];
+    else process.env[name] = before;
+  });
+}
+
+let callId = 0;
+const write = source => ({
+  type: 'toolCall', id: `c${++callId}`, name: 'bash', arguments: { command: `cat > total.mjs <<'END'\n${source}END` },
+});
+const text = value => ({ type: 'text', text: typeof value === 'string' ? value : JSON.stringify(value) });
+const PASS = { verdict: 'pass', summary: 'Correct.', findings: [] };
+const REJECT = { verdict: 'needs-fix', summary: 'Wrong.', findings: [{ severity: 'blocking', summary: 'no check', file: 'total.mjs', line: 1 }] };
+
+// Each step is a content block, or a function of the request context. Requests cost $0.01.
+function scripted(steps) {
+  const contexts = [];
+  const complete = async context => {
+    contexts.push(structuredClone(context));
+    const step = steps.shift();
+    assert.ok(step, 'the session asked for more replies than the script has');
+    const block = typeof step === 'function' ? step(context) : step;
+    return {
+      role: 'assistant', content: [block], stopReason: block.type === 'toolCall' ? 'toolUse' : 'stop',
+      usage: { input: 100, output: 10, cacheRead: 0, cacheWrite: 0, cost: { total: 0.01 } }, timestamp: 0,
+    };
+  };
+  return { complete, contexts, steps };
+}
+
+const lastUser = context => context.messages.filter(message => message.role === 'user').at(-1).content;
+const cents = usd => Math.round(usd * 100);
+
+/** Run a build against the searches of the stand-in. */
+async function build(t, { steps, searches = [], models = ['other/extra'], replacesReview = true, repo = setup(t), ...extra }) {
+  const launches = installPi(t, repo, searches);
+  const script = scripted(steps);
+  const spend = { usd: 0, limit: 1 };
+  const warnings = [];
+  const runDir = join(repo.outer, 'run');
+  const result = await runSession({
+    role: 'build', task: TASK, cwd: repo.cwd, complete: script.complete, model: 'mock/workhorse', stateDir: join(repo.outer, 'state'),
+    runDir, signal: new AbortController().signal, spend, minutes: 5, onWarning: warning => warnings.push(warning),
+    witness: { models, replacesReview }, ...extra,
+  });
+  assert.equal(existsSync(join(runDir, 'witness')), false, 'no probe or copy is left');
+  assert.equal(git(repo.cwd, 'status', '--porcelain'), 'M total.mjs', 'the checkout has only the change of the builder');
+  const events = readFileSync(join(runDir, 'events.jsonl'), 'utf8').trim().split('\n').map(line => JSON.parse(line)).filter(({ type }) => type === 'witness');
+  return { repo, runDir, script, spend, warnings, result, events, launches: launches(), checks: result.witness?.checks };
+}
+
+test('a confirmed witness reaches the builder as an observation and the build ends when the frozen probe passes', { skip }, async t => {
+  const { result, script, launches, checks, events, spend } = await build(t, {
+    models: ['other/extra:xhigh'], searches: [{ probes: [PASSING, EMPTY, BROKEN] }],
+    steps: [write(BUGGY), text('Done.'), write(FIXED), text('Fixed.')],
+  });
+  assert.equal(result.outcome, 'finished', result.reason);
+  assert.equal(result.reviewed, false);
+  assert.equal(script.steps.length, 0);
+  assert.ok(script.contexts.every(context => !context.systemPrompt.includes('Review the uncommitted change')), 'no self-review');
+
+  assert.equal(launches.length, 1);
+  assert.equal(launches[0].model, 'other/extra');
+  assert.equal(launches[0].thinking, 'high', 'xhigh is lowered');
+  assert.equal(launches[0].source, BUGGY);
+  assert.match(launches[0].prompt, /0 for an empty list/);
+
+  const message = lastUser(script.contexts[2]);
+  assert.match(message, /^\[modulator witness\] A separate verifier \(other\/extra\)/);
+  assert.match(message, /empty is wrong/);
+  assert.match(message, /leave code that already follows the specification as it is/i);
+  assert.doesNotMatch(message, /sum is wrong|broken is wrong/, 'a passing probe and one that cannot load are dropped');
+
+  assert.equal(checks.length, 1);
+  assert.equal(checks[0].status, 'delivered');
+  assert.equal(checks[0].outcome, 'passed');
+  assert.deepEqual(checks[0].witnesses.map(({ command, status }) => [command, status]), [['node witness-empty.mjs', 'failed']]);
+  assert.deepEqual(checks[0].replays, [{ still_failing: 0 }]);
+  assert.deepEqual(events.map(({ phase }) => phase), ['search', 'replay']);
+  assert.equal(cents(result.witness.cost_usd), 2);
+  assert.equal(cents(spend.usd), 6, 'four builder requests and the search');
+  assert.equal(cents(result.usage.cost.total), 4, 'the usage of the builder leaves the search out');
+});
+
+test('probes that pass or cannot load do not interrupt the build', { skip }, async t => {
+  const { result, checks, warnings } = await build(t, {
+    searches: [{ probes: [PASSING, BROKEN] }], steps: [write(FIXED_ALL), text('Done.')],
+  });
+  assert.equal(result.outcome, 'finished', result.reason);
+  assert.equal(checks[0].status, 'none');
+  assert.deepEqual(checks[0].witnesses, []);
+  assert.deepEqual(warnings, []);
+});
+
+test('a partial repair is held once more, and never a third time', { skip }, async t => {
+  const { result, script, checks, warnings } = await build(t, {
+    searches: [{ probes: [EMPTY, MISSING] }],
+    steps: [write(BUGGY), text('Done.'), write(FIXED), text('Fixed.'), write(PARTIAL), text('Fixed again.')],
+  });
+  assert.equal(result.outcome, 'finished', result.reason);
+  assert.equal(script.steps.length, 0);
+  const message = lastUser(script.contexts[4]);
+  assert.match(message, /^\[modulator witness: replay\].*Still failing: 1 of 2\./);
+  assert.match(message, /missing is wrong/);
+  assert.doesNotMatch(message, /empty is wrong/);
+  assert.deepEqual(checks[0].replays, [{ still_failing: 1 }, { still_failing: 2 }], 'a regression of a repaired probe is seen too');
+  assert.equal(checks[0].outcome, 'failing');
+  assert.equal(checks[0].still_failing.length, 2);
+  assert.ok(warnings.some(warning => /still fail.*empty is wrong \| missing is wrong/.test(warning)), warnings.join('\n'));
+});
+
+test('a builder that keeps its code can finish at once', { skip }, async t => {
+  const { result, script, checks, warnings } = await build(t, {
+    searches: [{ probes: [EMPTY] }], steps: [write(BUGGY), text('Done.'), text('The code is right.')],
+  });
+  assert.equal(result.outcome, 'finished', result.reason);
+  assert.equal(result.report, 'The code is right.');
+  assert.equal(script.steps.length, 0);
+  assert.deepEqual(checks[0].replays, []);
+  assert.equal(checks[0].outcome, 'failing');
+  assert.equal(warnings.length, 1);
+});
+
+test('a second model checks the repaired change without seeing the first probes', { skip }, async t => {
+  const { result, launches, checks, spend } = await build(t, {
+    models: ['a/one', 'b/two:low'], searches: [{ probes: [EMPTY] }, { probes: [MISSING] }],
+    steps: [write(BUGGY), text('Done.'), write(FIXED), text('Fixed.'), write(FIXED_ALL), text('Fixed all.')],
+  });
+  assert.equal(result.outcome, 'finished', result.reason);
+  assert.deepEqual(launches.map(({ model, source }) => [model, source]), [['a/one', BUGGY], ['b/two', FIXED]]);
+  assert.doesNotMatch(launches[1].prompt, /empty is wrong|witness-empty/);
+  assert.deepEqual(checks.map(({ model, outcome }) => [model, outcome]), [['a/one', 'passed'], ['b/two:low', 'passed']]);
+  assert.equal(cents(spend.usd), 10, 'six builder requests and two searches');
+});
+
+for (const [name, search, reason, env] of [
+  ['exits with an error', { exit: 1 }, /Pi exited \(1\)/],
+  ['gives no list', { reply: 'All good.' }, /no list of witnesses/],
+  ['does not end', { hang: true }, /took more than 3000 ms/, '3000'],
+]) {
+  test(`when a model ${name}, the next one still runs and the build finishes`, { skip }, async t => {
+    if (env) setEnv(t, 'MODULATOR_WITNESS_TIMEOUT_MS', env);
+    const { result, checks, warnings, spend } = await build(t, {
+      models: ['a/one', 'b/two'], searches: [search, {}], steps: [write(FIXED_ALL), text('Done.')],
+    });
+    assert.equal(result.outcome, 'finished', result.reason);
+    // A loaded machine can also take more than the short limit for the second model.
+    assert.equal(checks.length, 2);
+    if (!env) assert.equal(checks[1].status, 'none');
+    assert.equal(checks[0].status, 'skipped');
+    assert.match(checks[0].reason, reason);
+    assert.ok(warnings.some(warning => warning.startsWith('Witness check by a/one skipped')));
+    if (!env) assert.equal(cents(spend.usd), 6, 'a failed search is charged too');
+  });
+}
+
+for (const [name, extra, reason] of [
+  ['no turn is left for a repair', { maxTurns: 3, steps: [write(PARTIAL), write(BUGGY), text('Done.')] }, /turn limit/],
+  ['no time is left for a repair', { minutes: 0.9 }, /time limit/],
+  ['the budget is spent', { spend: { usd: 0, limit: 0.02 } }, /spending limit of \$0\.02/],
+  ['Modulator is silent', { mode: 'silent' }, /silent mode/],
+  ['Modulator is off', { mode: 'off' }, /off mode/],
+]) {
+  test(`a passing build finishes without a paid search when ${name}`, { skip }, async t => {
+    const { result, launches, checks } = await build(t, { steps: [write(BUGGY), text('Done.')], ...extra });
+    assert.equal(result.outcome, 'finished', result.reason);
+    assert.equal(launches.length, 0);
+    assert.equal(checks[0].status, 'skipped');
+    assert.match(checks[0].reason, reason);
+  });
+}
+
+test('witnesses that reach the spending limit are charged but not delivered', { skip }, async t => {
+  const spend = { usd: 0, limit: 0.05 };
+  const { result, script, checks } = await build(t, {
+    searches: [{ probes: [EMPTY], spend: 0.04 }], steps: [write(BUGGY), text('Done.')], spend,
+  });
+  assert.equal(result.outcome, 'finished', result.reason);
+  assert.equal(script.contexts.length, 2);
+  assert.equal(checks[0].status, 'skipped');
+  assert.match(checks[0].reason, /spending limit/);
+  assert.equal(checks[0].witnesses.length, 1, 'the result still names what failed');
+  assert.equal(cents(spend.usd), 6);
+});
+
+test('a failing replay is not sent when no turn is left to act on it', { skip }, async t => {
+  const { result, checks } = await build(t, {
+    searches: [{ probes: [EMPTY] }], maxTurns: 5,
+    steps: [write(BUGGY), text('Done.'), write(FIXED), write(PARTIAL), text('Fixed.')],
+  });
+  assert.equal(result.outcome, 'finished', result.reason);
+  assert.deepEqual(checks[0].replays, [{ still_failing: 1 }]);
+  assert.equal(checks[0].outcome, 'failing');
+});
+
+test('a cancelled search cancels the run', { skip }, async t => {
+  const cancel = new AbortController();
+  const repo = setup(t);
+  const timer = setInterval(() => {
+    if (existsSync(join(repo.outer, 'launches.jsonl'))) cancel.abort(new Error('cancelled'));
+  }, 20);
+  t.after(() => clearInterval(timer));
+  const { result } = await build(t, {
+    repo, searches: [{ hang: true }], steps: [write(BUGGY), text('Done.')], signal: cancel.signal,
+  });
+  assert.equal(result.outcome, 'cancelled');
+});
+
+test('with its own review model the review runs first, and a repair is reviewed again', { skip }, async t => {
+  const reviewer = scripted([text(PASS), text(PASS)]);
+  const { result, checks } = await build(t, {
+    replacesReview: false, reviewer: { complete: reviewer.complete, model: 'mock/reviewer' }, searches: [{ probes: [EMPTY] }],
+    steps: [write(BUGGY), text('Done.'), () => {
+      assert.equal(reviewer.contexts.length, 1, 'the review came before the witness');
+      return write(FIXED);
+    }, text('Fixed.')],
+  });
+  assert.equal(result.outcome, 'finished', result.reason);
+  assert.equal(result.reviewed, true);
+  assert.equal(reviewer.contexts.length, 2);
+  assert.equal(checks[0].outcome, 'passed');
+});
+
+test('a builder that rejected the review and then keeps its code still finishes', { skip }, async t => {
+  const reviewer = scripted([text(REJECT)]);
+  const { result, checks } = await build(t, {
+    replacesReview: false, reviewer: { complete: reviewer.complete, model: 'mock/reviewer' }, searches: [{ probes: [EMPTY] }],
+    steps: [write(BUGGY), text('Done.'), text('Rejected 1: "It returns the sum"'), text('The code is right.')],
+  });
+  assert.equal(result.outcome, 'finished', result.reason);
+  assert.equal(result.rejected_findings.length, 1);
+  assert.equal(checks[0].status, 'delivered');
+});
+
+test('no witness check runs when no review is left for a repair', { skip }, async t => {
+  const reviewer = scripted([text(REJECT), text(REJECT), text(PASS)]);
+  const { result, launches, checks } = await build(t, {
+    replacesReview: false, reviewer: { complete: reviewer.complete, model: 'mock/reviewer' },
+    steps: [write(BUGGY), text('Done.'), write(PARTIAL), text('Fixed.'), write(FIXED), text('Fixed again.')],
+  });
+  assert.equal(result.outcome, 'finished', result.reason);
+  assert.equal(launches.length, 0);
+  assert.match(checks[0].reason, /review limit/);
+});
+
+test('a second look runs before the witness check that replaces the review', { skip }, async t => {
+  const look = scripted([text({ requirements: [{ requirement: '0 for an empty list', why: 'No start value.' }] })]);
+  const { result, script, launches } = await build(t, {
+    secondLook: { complete: look.complete, model: 'mock/look' }, searches: [{}],
+    steps: [write(BUGGY), text('Done.'), write(FIXED_ALL), text('Fixed.')],
+  });
+  assert.equal(result.outcome, 'finished', result.reason);
+  assert.equal(result.second_look.status, 'delivered');
+  assert.match(lastUser(script.contexts[2]), /^\[modulator second-look\]/);
+  assert.equal(launches[0].source, FIXED_ALL);
+});
+
+test('a continued session checks the repair of an earlier review finding with witnesses', { skip }, async t => {
+  const repo = setup(t);
+  const first = scripted([write(BUGGY), text('Done.'), text(REJECT), write(FIXED)]);
+  const stopped = await runSession({
+    role: 'build', task: TASK, cwd: repo.cwd, complete: first.complete, model: 'mock/workhorse', stateDir: join(repo.outer, 'state'),
+    runDir: join(repo.outer, 'first'), signal: new AbortController().signal, spend: { usd: 0, limit: 1 }, minutes: 5, maxTurns: 3,
+  });
+  assert.equal(stopped.outcome, 'turn-limit');
+  const saved = readSession(join(repo.outer, 'first', 'session.json'), ['bash']);
+  const { result, script, checks } = await build(t, {
+    repo, saved, searches: [{ probes: [MISSING] }], steps: [text('Fixed.'), write(FIXED_ALL), text('Fixed all.')],
+  });
+  assert.equal(result.outcome, 'finished', result.reason);
+  assert.equal(script.steps.length, 0);
+  assert.equal(checks[0].outcome, 'passed');
+});
+
+// ---------------- Command line ----------------
+
+async function runCli(t, { outer, cwd }, argv, { builder = scripted([]), opened = [] } = {}) {
+  setEnv(t, 'MODULATOR_STATE_DIR', join(outer, 'state'));
+  const spec = join(outer, 'spec.md');
+  writeFileSync(spec, TASK);
+  const previous = { cwd: process.cwd(), out: process.stdout.write, err: process.stderr.write };
+  let stderr = '';
+  process.chdir(cwd);
+  process.stderr.write = chunk => { stderr += chunk; return true; };
+  process.stdout.write = chunk => typeof chunk === 'string' && chunk.startsWith('{') ? true : previous.out.call(process.stdout, chunk);
+  try {
+    const code = await main(argv.map(arg => arg === 'SPEC' ? spec : arg), {
+      async openModel(reference, root, options) {
+        opened.push([reference, options]);
+        if (reference === 'other/unknown') throw new Error('Model "other/unknown" not found.');
+        const [, label, thinking] = /^(.*?)(?::(\w+))?$/.exec(reference ?? 'mock/workhorse');
+        return { label, thinking: options?.thinkingCap && thinking === 'max' ? 'high' : thinking, priced: true, complete: builder.complete };
+      },
+    });
+    const runs = join(outer, 'state', 'runs');
+    return { code, stderr, result: JSON.parse(readFileSync(join(runs, readdirSync(runs).at(-1), 'result.json'), 'utf8')) };
+  } finally {
+    process.chdir(previous.cwd);
+    process.stdout.write = previous.out;
+    process.stderr.write = previous.err;
+  }
+}
+
+test('the CLI runs the check, counts its cost and reports it', { skip }, async t => {
+  const repo = setup(t);
+  installPi(t, repo, [{ probes: [EMPTY] }, {}]);
+  const opened = [];
+  const builder = scripted([write(BUGGY), text('Done.'), write(FIXED), text('Fixed.')]);
+  const { code, stderr, result } = await runCli(t, repo, ['build', 'SPEC', '--witness', 'a/one:max, mock/workhorse'], { builder, opened });
+  assert.equal(code, 0, stderr);
+  const options = { thinkingCap: 'high', requireRegistered: true };
+  assert.deepEqual(opened.slice(1), [['a/one:max', options], ['mock/workhorse', options]]);
+  assert.deepEqual(result.witness.models, ['a/one:high', 'mock/workhorse']);
+  assert.equal(result.review_model, null);
+  assert.equal(cents(result.cost_usd), 8);
+  assert.match(stderr, /--witness uses the build model \(mock\/workhorse\)/);
+});
+
+test('the option comes before MODULATOR_WITNESS, and --review-model keeps the review', { skip }, async t => {
+  const repo = setup(t);
+  installPi(t, repo, [{}]);
+  setEnv(t, 'MODULATOR_WITNESS', 'env/model');
+  const builder = scripted([write(FIXED_ALL), text('Done.'), text(PASS)]);
+  const { code, stderr, result } = await runCli(t, repo, ['build', 'SPEC', '--witness', 'flag/model', '--review-model', 'mock/reviewer'], { builder });
+  assert.equal(code, 0, stderr);
+  assert.deepEqual(result.witness.models, ['flag/model']);
+  assert.equal(result.reviewed, true);
+  assert.equal(result.review_model, 'mock/reviewer');
+});
+
+test('MODULATOR_WITNESS turns the check on', { skip }, async t => {
+  const repo = setup(t);
+  installPi(t, repo, [{}]);
+  setEnv(t, 'MODULATOR_WITNESS', 'env/model');
+  const { result } = await runCli(t, repo, ['build', 'SPEC'], { builder: scripted([write(FIXED_ALL), text('Done.')]) });
+  assert.deepEqual(result.witness.models, ['env/model']);
+});
+
+test('witness setup rejects unknown IDs and a matching ID on another provider', () => {
+  const gateway = { provider: 'gateway', id: 'acme/demo' };
+  const models = [{ provider: 'acme', id: 'other' }, gateway];
+  assert.equal(resolveRegisteredModel('acme/unknown', models).model, undefined);
+  assert.equal(resolveRegisteredModel('acme/demo', models).model, undefined);
+  assert.deepEqual(resolveRegisteredModel('gateway/acme/demo:high', models), { model: gateway, thinkingLevel: 'high' });
+});
+
+test('an unusable setting stops the run before any request', async t => {
+  const repo = setup(t);
+  const opened = [];
+  const refuse = (argv, message) => assert.rejects(runCli(t, repo, argv, { opened }), message);
+  for (const value of ['', ' ', 'model', 'a/b,', 'a/b,c/d,e/f', 'a/b,$(id)/x', '/b']) {
+    for (const command of ['build', 'continue']) await refuse([command, 'SPEC', '--witness', value], /--witness needs one or two/);
+  }
+  await refuse(['review', 'main..main', '--witness', 'a/b'], /--witness applies to build and continue/);
+  setEnv(t, 'MODULATOR_WITNESS', 'a/b,c/d,e/f');
+  await refuse(['build', 'SPEC'], /MODULATOR_WITNESS needs one or two/);
+  assert.deepEqual(opened, []);
+  await refuse(['build', 'SPEC', '--witness', 'other/unknown'], /"other\/unknown" not found/);
+});
