@@ -25,7 +25,9 @@ On Windows, rules treat Pi's `powershell` tool and DeepSeek Harness's `pwsh` too
 - `limit-root-search-time` (`tool_call`, `build`) — stops a search of the whole disk (`find /`) after 2 minutes when the command has no time limit.
 - `limit-test-time` (`tool_call`, `build`) — stops tests, lint, type checks and inline scripts after 10 minutes when the command has no time limit. See [Time limits for commands](#time-limits-for-commands).
 - `limit-command-time` (`tool_call`, `build`) — stops other commands after 30 minutes when they have no time limit.
-- `green-checkpoint` (`tool_result`, `build`) — guards against finishing with unresolved regressions (`{regressed}`) in checks that passed earlier. It holds the finish for each regressed command (`{regressed_check}`) until that command recovers, within the refusal limits. `timeout`, `time`, `env` and output pipes do not make a run a different check.
+- `green-checkpoint` (`tool_result`, `build`) — guards against finishing with unresolved regressions (`{regressed}`) in checks that passed earlier. It warns the model at the second failure. It holds the finish for each regressed command (`{regressed_check}`) until that command recovers, within the refusal limits. `timeout`, `time`, `env` and output pipes do not make a run a different check.
+  - One failure does not interrupt the model, but it holds the finish if it was the command's latest run.
+  - A single failure does not hold the finish when the output shows that only new tests failed, when the command also passed on the current code, or when a later run of another command passed and names every test known from this one. Modulator cannot read the names of passing tests from `pytest`, `go test`, `cargo test` or `mix test`, so there only the second applies.
 - `diff-hygiene` (`tool_result`, `build`) — guards against finishing with one of these problems in uncommitted changes (`{problems}`):
   - An added line with a merge conflict marker (`<<<<<<<` or `>>>>>>>`).
   - An added line that starts a focused JavaScript or TypeScript test, such as `it.only(` or `fdescribe(`, in a test file.

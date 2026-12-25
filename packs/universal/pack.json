@@ -4,7 +4,7 @@
   "layer": "universal",
   "version": "2.0.0",
   "owner": "pathguided",
-  "digest": "sha256:494067164fa7102d1a10de3996cc7974dc23cac2cc8602e0339a3f38f51976ce",
+  "digest": "sha256:8483193f901e669e53b60de486f408d014a0b272713ebc3cc0214a4261921616",
   "description": "Clean, hint-free universal defaults for chat, build, and review sessions. Provides low-cost recovery and output hygiene in chat, workhorse habit reminders with frontier model exclusions, and verification and gated isolated self-review in build and review.",
   "rules": [
     {
@@ -407,7 +407,7 @@
         "detector": "tests_green"
       },
       "if_ignored": {
-        "refuse": "This check passed earlier, then failed, and has not recovered: {regressed_check}. Regressed: {regressed}. Fix the cause and rerun the check. If it is blocked, report what prevents a rerun."
+        "refuse": "This check passed earlier, then failed, and has not recovered: {regressed_check}. Regressed: {regressed}. Fix the cause and rerun the check. If the failure is expected or the check cannot run, say why when you finish."
       },
       "limit": {
         "per_session": 1

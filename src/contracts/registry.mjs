@@ -211,6 +211,7 @@ export function createRegistry(initial = {}) {
       description: typeof def.description === 'string' ? def.description : '',
       events: def.events ? Object.freeze([...def.events]) : null,
       supportsExpect: def.supportsExpect !== false,
+      recheckAtFinish: def.recheckAtFinish === true,
       params,
       providesFacts: def.providesFacts ? Object.freeze([...def.providesFacts]) : Object.freeze([]),
       run: def.run ?? null,
