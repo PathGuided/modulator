@@ -83,10 +83,14 @@ export function resolveWitnessConfig(env, { checkout }) {
   return { models: [...models.values()], warnings };
 }
 
+// A context window suffix changes the Claude invocation, but not the identity of the model.
+const withoutContext = (name) => name.replace(/\[\w+\]$/, '');
+
 /** Whether `model` is the one that did the work. Claude Code reports a full name for an alias such as `opus`. */
 export function isBuildModel({ model }, buildModel) {
-  const name = model.replace(/^anthropic\//, '');
-  return buildModel === name || (/^[a-z]+$/.test(name) && buildModel.startsWith(`claude-${name}-`));
+  const name = withoutContext(model.replace(/^anthropic\//, ''));
+  const build = withoutContext(buildModel ?? '');
+  return build === name || (/^[a-z]+$/.test(name) && build.startsWith(`claude-${name}-`));
 }
 
 /** Replace `self` with the model that Claude Code reported for the session, or null if it reported none. */
@@ -94,7 +98,7 @@ function resolveSelf(chosen, buildModel, env) {
   if (!buildModel || buildModel === 'unknown-model') return null;
   if (chosen.runner === 'claude') return { ...chosen, model: buildModel, label: `claude:${buildModel}` };
   // Pi does not know the suffix for the long context window, as in `claude-opus-4-1[1m]`.
-  const model = `${claudeProvider(env)}/${buildModel.replace(/\[\w+\]$/, '')}`;
+  const model = `${claudeProvider(env)}/${withoutContext(buildModel)}`;
   return { ...chosen, model, label: model };
 }
 

@@ -875,15 +875,8 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 				const reference = (entry.data as { model?: string })?.model;
 				if (typeof reference === "string") searched.add(splitThinking(reference).model);
 			}
-			const ran = new Set(searched);
 			const witness = witnessModels.length === 0 ? null : {
-				// Keep the first thinking level requested for each provider/model.
-				models: witnessModels.filter((reference) => {
-					const { model } = splitThinking(resolveWitnessModel(reference, modelLabel, pi.getThinkingLevel()) ?? reference);
-					if (searched.has(model)) return false;
-					searched.add(model);
-					return true;
-				}),
+				models: witnessModels,
 				replacesReview: !reviewModel,
 				async search({ buildModel, model: reference, ...params }: any) {
 					// The build's model can change during the session, so `self` is resolved at each search.
@@ -891,8 +884,8 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 					const model = resolveWitnessModel(reference, buildModel, pi.getThinkingLevel());
 					if (!model) return { skipped: "Pi did not report the provider and model of the build" };
 					const { model: name } = splitThinking(model);
-					if (ran.has(name)) return null; // Only after a change to a model that already searched.
-					ran.add(name);
+					if (searched.has(name)) return null;
+					searched.add(name);
 					pi.appendEntry(WITNESS_ENTRY, { model });
 					if (!self) warnSameModel("witness check", model, buildModel);
 					const found: any = await findWitnesses({

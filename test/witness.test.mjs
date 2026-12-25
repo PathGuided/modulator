@@ -331,7 +331,7 @@ const complete = (args = {}) => () => piAi.fauxAssistantMessage([
 const say = text => () => piAi.fauxAssistantMessage(text);
 
 /** Run a Pi session with the real extension. */
-async function build(t, { searches, reviews, responses, prompts = [TASK], env = {}, files = {}, argv = [] } = {}) {
+async function build(t, { searches, reviews, responses, prompts = [TASK], env = {}, files = {}, argv = [], switchTo } = {}) {
   const ws = makeProject(t);
   for (const [path, text] of Object.entries(files)) ws.write(path, text);
   const pi = installPi(ws, searches, reviews);
@@ -344,7 +344,8 @@ async function build(t, { searches, reviews, responses, prompts = [TASK], env = 
       PATH: pi.PATH, PI_CODING_AGENT_DIR: agentDir, PI_MODULATOR_STATE_DIR: join(ws.outer, 'state'),
       PI_MODULATOR_ROLE: 'build', PI_MODULATOR_WITNESS: 'other/one', ...(typeof env === 'function' ? env(ws) : env),
     }, async () => {
-      const faux = piAi.fauxProvider({ provider: 'openrouter', models: [{ id: 'deepseek/deepseek-v3.2', reasoning: true }] });
+      const ids = ['deepseek/deepseek-v3.2', switchTo].filter(Boolean);
+      const faux = piAi.fauxProvider({ provider: 'openrouter', models: ids.map(id => ({ id, reasoning: true })) });
       const contexts = [];
       faux.setResponses(responses.map(respond => context => {
         contexts.push(structuredClone(context));
@@ -364,6 +365,7 @@ async function build(t, { searches, reviews, responses, prompts = [TASK], env = 
       const notices = [];
       const uiContext = { notify: message => notices.push(message), setStatus() {}, setWidget() {}, setWorkingMessage() {}, setTitle() {} };
       await session.bindExtensions({ uiContext });
+      if (switchTo) await session.setModel(modelRuntime.getModel('openrouter', switchTo));
       const finishes = [];
       const reads = [];
       session.subscribe(({ type, message }) => {
@@ -601,6 +603,17 @@ test('self is the build\'s own model, searches once and gives no warning', { ski
   assert.match(named.notices.join(), /witness check uses the build's model/);
   const reloaded = await used('self:low', [TASK, '/modulator stack none', 'Now rename it'], [edit(FIXED), complete(), edit(FIXED_ALL), complete()]);
   assert.deepEqual(reloaded.models, [[own, 'low']]);
+  assert.match(reloaded.notices.at(-1), /each witness model checks only one build per session/);
+});
+
+// node --test --test-name-pattern='self after a model switch' test/witness.test.mjs
+test('Pi checks both the named model and self after a model switch', { skip }, async t => {
+  const initial = 'openrouter/deepseek/deepseek-v3.2';
+  const switchTo = 'deepseek/deepseek-flash';
+  const run = await build(t, {
+    switchTo, env: { PI_MODULATOR_WITNESS: `${initial},self` }, responses: [edit(FIXED), complete()],
+  });
+  assert.deepEqual(run.searches.map(({ model }) => model), [initial, `openrouter/${switchTo}`]);
 });
 
 test('each model searches once per session, also after a reload, and a later unchecked build is reported', { skip }, async t => {

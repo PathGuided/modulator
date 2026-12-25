@@ -194,6 +194,9 @@ describe('Claude Code witness settings', () => {
     assert.equal(pick('self', opus, { used: [`claude:${opus}`] }), undefined);
     assert.equal(pick('self,opus', opus).self, undefined, 'a name for the same model comes first');
     assert.equal(pick('self,opus', opus, { used: ['claude:opus'] }), undefined);
+    const explicit = 'anthropic/claude-opus-4-1';
+    assert.equal(pick(`self,${explicit}`, opus).label, explicit);
+    assert.equal(pick(`self,${explicit}`, opus, { used: [explicit] }), undefined);
     assert.deepEqual(pick('self', 'unknown-model'), { label: 'self', unknown: true });
     assert.deepEqual(read({ MODULATOR_USER_CONFIG: undefined, HOME: tmpdir(), MODULATOR_WITNESS: 'self' }).models.map(({ label }) => label), ['self']);
   });

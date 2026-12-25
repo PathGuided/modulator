@@ -336,6 +336,20 @@ test('witness auto uses self when no usable model of another family is configure
   }
 });
 
+// node --test --test-name-pattern='witness auto checks credential' test/cli-init.test.mjs
+test('witness auto checks credential presence before choosing a different family', async t => {
+  const ws = workspace(t);
+  const { choose } = configurePi(ws, {
+    settings: pi('deepseek', 'deepseek-flash'),
+    auth: { anthropic: { type: 'api_key' }, google: { type: 'api_key', key: '$GOOGLE_KEY' } },
+    models: { custom: { apiKey: '${CUSTOM_API_KEY}', models: [{ id: 'claude-local' }] } },
+  });
+  assert.equal((await choose()).model, 'self');
+  const configured = await choose(null, { CUSTOM_API_KEY: SECRET });
+  assert.equal(configured.model, 'custom/claude-local');
+  assert.ok(!JSON.stringify(configured).includes(SECRET));
+});
+
 test('witness auto checks a name against the models of the installed Pi', async t => {
   const ws = workspace(t);
   const { choose } = configurePi(ws, { auth: { anthropic: key, mistral: key }, settings: pi('deepseek', 'deepseek-flash') });

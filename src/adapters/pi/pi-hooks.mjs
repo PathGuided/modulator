@@ -1843,12 +1843,13 @@ export function createPiHookController({
 
     while (change !== null && allowsExtraChecks() && nextWitnessModel < witness.models.length) {
       const reference = witness.models[nextWitnessModel++];
-      witnessSearched = true;
-      let found = null;
+      let found;
       const result = await runExtraCheck('witness check', event, ctx, git, async params => {
         found = await witness.search({ ...params, model: reference });
         return found;
       });
+      // A duplicate returns null. It cannot cover a later build after a session reload.
+      if (found !== null) witnessSearched = true;
       if (result.witnesses?.length) {
         openWitnesses = { found: result, failing: result.witnesses, change, retried: false };
         return hold(formatWitnessMessage(result), result, false);

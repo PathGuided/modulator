@@ -81,13 +81,30 @@ export function listPiProviders(env = process.env) {
   return [...new Set(names)].filter(isSafeProvider).sort();
 }
 
+// Check Pi's variable references without expanding the key or running a credential command.
+function hasKey(value, env, scoped) {
+  if (typeof value !== 'string' || !value.trim()) return false;
+  if (value.startsWith('!')) return Boolean(value.slice(1).trim());
+  for (const [, bare, braced] of value.matchAll(/\$(?:[$!]|([A-Za-z_]\w*)|\{([A-Za-z_]\w*)\})/g)) {
+    const name = bare ?? braced;
+    if (!name) continue; // Escaped dollar or exclamation mark.
+    const supplied = scoped?.[name] || env[name];
+    if (typeof supplied !== 'string' || !supplied.trim()) return false;
+  }
+  return true;
+}
+
 /** Providers that have a credential, with the models that the user listed for each. Preferred providers come first. */
 function listConfigured(env) {
   const custom = fromPiFile(env, 'models.json', ({ providers }) => Object.entries(providers ?? {}).map(([name, provider]) => ({
-    name, hasKey: Boolean(provider?.apiKey),
+    name, hasKey: hasKey(provider?.apiKey, env),
     models: (Array.isArray(provider?.models) ? provider.models : []).map((model) => `${name}/${model?.id}`).filter(isSafeModel),
   })), []);
-  const signedIn = fromPiFile(env, 'auth.json', Object.keys, []);
+  const signedIn = fromPiFile(env, 'auth.json', auth => Object.entries(auth)
+    .filter(([, entry]) => entry?.type === 'oauth'
+      ? [entry.access, entry.refresh].some(token => typeof token === 'string' && token.trim())
+      : hasKey(entry?.key, env, entry?.env))
+    .map(([name]) => name), []);
   const fromEnv = PROVIDER_MODELS.map(([name]) => name).filter((name) => credentialNames(name).some((key) => env[key]?.trim()));
   const configured = new Set([...signedIn, ...custom.filter(({ hasKey }) => hasKey).map(({ name }) => name), ...fromEnv].filter(isSafeProvider));
   const known = PROVIDER_MODELS.filter(([name]) => configured.has(name));
