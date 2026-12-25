@@ -1,10 +1,12 @@
 // Find the bundled stack packs that match a project's files.
 import { posix } from 'node:path';
+import { bazelFiles, valdiBuild } from '../adapters/web-signals.mjs';
 import { stackDependencies } from '../adapters/framework-context.mjs';
 import { pythonTools } from '../adapters/check-commands.mjs';
 import { readSmallFileInsideCheckout, runGit } from '../adapters/pi/observations.mjs';
 
 const NAMES = [
+  ...bazelFiles,
   'mix.exs', 'tsconfig.json', 'package.json', 'Cargo.toml', 'go.mod',
   'pyproject.toml', 'pytest.ini', 'setup.cfg', 'tox.ini', 'mypy.ini', '.mypy.ini',
 ];
@@ -55,10 +57,21 @@ export function detectStacks(root) {
       if (!packages.has(key)) packages.set(key, path);
     }
   }
+  const valdi = () => {
+    for (const name of bazelFiles) {
+      const file = find(name, valdiBuild);
+      if (file) return file;
+    }
+  };
   return [
     { stack: 'typescript-node', file: find('tsconfig.json') ?? packages.get('typescript') },
     { stack: 'nextjs', file: packages.get('next') },
     { stack: 'expo', file: packages.get('expo') },
+    { stack: 'react', file: packages.get('react') },
+    { stack: 'angular', file: packages.get('@angular/core') },
+    { stack: 'vue', file: packages.get('vue') },
+    { stack: 'convex', file: packages.get('convex') },
+    { stack: 'valdi', file: packages.get('valdi_core') ?? valdi() },
     { stack: 'prisma', file: packages.get('prisma') },
     { stack: 'elixir', file: find('mix.exs') },
     { stack: 'rust', file: find('Cargo.toml') },

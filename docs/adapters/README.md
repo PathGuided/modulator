@@ -3,7 +3,7 @@
 Every Modulator adapter declares seven boolean flags in its [capability manifest](../../schema/adapter-capabilities.schema.json). **Activation fails closed:** if a rule you asked for requires a capability the adapter lacks, the entire activation fails before any model call rather than silently downgrading a refusal, transform, or isolated review into a text reminder. Bundled rules that load without a request are [left out and named](#bundled-rules-the-host-cannot-run) instead.
 
 **Contents**
-- [Supported harnesses: Pi, DeepSeek Harness (`dsh`), and OpenCode](#supported-harnesses-pi-deepseek-harness-dsh-and-opencode)
+- [Supported harnesses](#supported-harnesses)
 - [How activation fails closed](#how-activation-fails-closed)
 - [Bundled rules the host cannot run](#bundled-rules-the-host-cannot-run)
 - [Choosing a compatible subset](#choosing-a-compatible-subset)
@@ -12,11 +12,12 @@ Every Modulator adapter declares seven boolean flags in its [capability manifest
 
 ---
 
-## Supported harnesses: Pi, DeepSeek Harness (`dsh`), and OpenCode
+## Supported harnesses
 
 - **Pi (`src/adapters/pi/`, [`extensions/modulator.ts`](../../extensions/modulator.ts)):** Targets all 7/7 contract capabilities in the [Pi adapter](../../src/adapters/pi/index.mjs) and [capability fixture](../../test/fixtures/adapter-capabilities.valid.json), wiring `before_agent_start` for stable prompt sections, `tool_call` for call refusals and input transforms, `tool_result` for turn-tail notes and output compaction/offloading, and `agent_before_settle` for finish gates and isolated review.
 - **DeepSeek Harness (`dsh`, `src/adapters/dsh/`, [`dsh-adapter.md`](./dsh-adapter.md)):** Ships as a zero-dependency Cordis plugin ([`src/adapters/dsh/plugin.mjs`](../../src/adapters/dsh/plugin.mjs)) verified against `@deepseek-ai/dsh@0.3.0-rc.4` in `dsh --profile headless` using a local `$0` mock server ([probe results](./dsh-probe-results.md), [historical spike](./dsh-spike.md)). Headless native tools support `tell`, `change_output`, `refuse_call`, `refuse_finish` and [`isolated_review`](./dsh-adapter.md#self-review-of-a-build). `change_input` and standalone `cancel_observation` remain `false`, and TUI/Web/SDK/PTC surfaces remain unverified.
 - **OpenCode (`src/adapters/opencode/`, [`opencode-adapter.md`](./opencode-adapter.md)):** Ships as a zero-dependency plugin ([`src/adapters/opencode/plugin.mjs`](../../src/adapters/opencode/plugin.mjs)) verified against OpenCode `1.18.31` in headless `opencode run` ([probe results](./opencode-probe-results.md), [historical spike](./opencode-spike.md)). Headless runs support `tell` (via experimental transform hooks) and `refuse_call`; the remaining five flags remain `false`, and the TUI remains unverified. The same folder also loads in OpenCode 2.x, verified on `2.6.7`, where it adds `change_output` ([details](./opencode-adapter.md#opencode-2x)).
+- **Claude Code (`src/adapters/claude-code/`, [`claude-code-adapter.md`](./claude-code-adapter.md)):** Runs through Claude Code's lifecycle hooks and supports `tell`, `refuse_call` and `refuse_finish`. `isolated_review` is `true` only when you configure a reviewer. The other three flags are `false`. The guide lists [what was checked](./claude-code-adapter.md#what-is-verified). `modulator explain --adapter` does not know this adapter yet.
 
 | Flag | When a rule needs it | Required adapter behavior | Pi (`>= 1.9`) | `dsh` 0.3.0-rc.4 headless | OpenCode 1.18.31 headless | OpenCode 2.6.7 |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -66,7 +67,7 @@ See [`opencode-adapter.md`](./opencode-adapter.md#compatible-subset-configuratio
 
 ## Adding a new harness adapter
 
-Modulator's core engine (`src/core/`), detectors (`src/detectors/`), transforms (`src/transforms/`), and pack/trust resolvers (`src/packs/`) have zero harness imports. To connect another coding-agent harness (such as Claude Code hooks, Codex, or a custom agent loop):
+Modulator's core engine (`src/core/`), detectors (`src/detectors/`), transforms (`src/transforms/`), and pack/trust resolvers (`src/packs/`) have zero harness imports. To connect another coding-agent harness (such as Codex or a custom agent loop):
 
 1. **Probe runtime hooks against a `$0` local mock server first.** Before setting any flag in [`schema/adapter-capabilities.schema.json`](../../schema/adapter-capabilities.schema.json) to `true`, verify with an actual harness subprocess against a `127.0.0.1` mock model server (following [`scripts/dsh-probes.mjs`](../../scripts/dsh-probes.mjs) and [`scripts/opencode-probes.mjs`](../../scripts/opencode-probes.mjs)) that:
    - `start` guidance keeps the system prefix byte-identical across turns (preserving provider KV caches) and mid-session `tell` messages land at the turn tail on *both* successful and errored tool calls.

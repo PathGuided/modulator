@@ -2,7 +2,7 @@
 import { matchVersion } from './framework.mjs';
 import { detectorResult, isCancelledOrTimedOut } from './helpers.mjs';
 
-const versioned = new Set(['expo-native-dependency']);
+const versioned = new Set(['expo-native-dependency', 'react-hooks', 'angular-components', 'vue-api', 'convex-docs']);
 
 export const STACK_SIGNAL = Object.freeze({
   name: 'stack_signal',
@@ -13,6 +13,9 @@ export const STACK_SIGNAL = Object.freeze({
     signal: { type: 'enum', values: [
       'go-generate', 'go-generated-edit', 'prisma-client', 'prisma-output-edit',
       'typescript-safety', 'rust-error', 'next-boundary', 'next-client-server', 'expo-native-dependency',
+      'react-hooks', 'angular-components', 'vue-api', 'convex-docs', 'valdi-api',
+      'react-hook-order', 'react-async-effect', 'angular-import-scope',
+      'vue-prop-mutation', 'convex-arguments', 'valdi-react-hook',
     ], required: true },
     major: { type: 'integer', min: 1, max: 9999 },
   },
