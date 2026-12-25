@@ -465,6 +465,62 @@ describe('Claude Code hook process', { concurrency: 4 }, () => {
     assert.match((await session.stop()).reason, /python-pytest-before-finish/);
   });
 
+  it('sends a reminder again after each compaction, and once each time', async (t) => {
+    const failure = {
+      tool_name: 'Bash', tool_input: { command: 'pytest -k nothing' }, tool_use_id: 'open',
+      error: 'Exit code 5\n3 deselected / 0 selected', is_interrupt: false,
+    };
+    for (const mode of ['active', 'silent']) {
+      const session = createSession(t, { env: { ...BUILD, MODULATOR_MODE: mode } });
+      const active = mode === 'active';
+      const startText = contextOf(await session.start());
+      assert.equal(startText !== '', active);
+      let sent = 0;
+      const fail = async (reminds) => {
+        const text = contextOf(await session.hook('PostToolUseFailure', failure));
+        sent += Number(reminds);
+        assert.equal(/ran no selected tests/.test(text), active && reminds, text);
+        const selected = session.records().filter(({ opportunity, decision }) =>
+          opportunity.rule_id === 'pytest-empty-selection' && decision.status === 'selected');
+        assert.equal(new Set(selected.map(({ record_id }) => record_id)).size, sent, mode);
+      };
+      const compact = async () => assert.equal(contextOf(await session.hook('SessionStart', { source: 'compact' })), startText);
+
+      await fail(true);
+      await fail(false);
+      await session.hook('SessionStart', { source: 'resume' });
+      await fail(false);
+      await session.hook('PreToolUse', failure); // This call is open during the compactions.
+      await compact();
+      await compact();
+      await fail(true);
+      if (!active) continue;
+      await fail(false);
+      await compact();
+      await fail(true);
+    }
+  });
+
+  it('keeps open checks and the review allowance after a compaction', { skip: NOT_WINDOWS }, async (t) => {
+    const session = createSession(t, { env: { ...BUILD, CLAUDE_MODULATOR_REVIEW_CMD: 'claude' } });
+    const reviews = installReviewer(session, [PASS, PASS]);
+    const selectNothing = () => session.bash('pytest -k nothing', { code: 5, output: '3 deselected / 0 selected' });
+    await session.start();
+    await session.edit('app.py', 'x = 2\n');
+    assert.match(contextOf(await selectNothing()), /ran no selected tests/);
+    await session.hook('SessionStart', { source: 'compact' });
+    assert.match(contextOf(await selectNothing()), /ran no selected tests/);
+    assert.match((await session.stop()).reason, /python-pytest-before-finish/);
+    await session.bash('pytest', { output: '3 passed' });
+    assert.match((await session.stop(true)).systemMessage, /review \(claude\) passed/);
+
+    await session.hook('SessionStart', { source: 'compact' });
+    await session.edit('app.py', 'x = 3\n');
+    await session.bash('pytest', { output: '3 passed' });
+    assert.deepEqual(await session.stop(), {});
+    assert.equal(reviews().length, 1);
+  });
+
   it('keeps the checkout clean and the prompt and sources out of its state', async (t) => {
     const session = createSession(t, { env: BUILD });
     await session.start();
