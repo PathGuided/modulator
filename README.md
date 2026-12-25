@@ -12,6 +12,7 @@ Event-driven runtime rules, completion gates, and isolated review for coding age
 | A tool dumps >16 KiB of console output | Store the full log outside the checkout and return a compact error-preserving reference (`offload-large-output`). |
 | TypeScript or Elixir files change in a `build` | Refuse completion until a compiler or test check passes on the current revision. |
 | A `build` finishes on a workhorse model | Run one fresh-context review session on an isolated copy of the workspace (`fresh-self-review`). |
+| A reviewed `build` is about to finish | Ask another model you choose to check it once more ([second look](#review-by-another-model), off by default). |
 | You trial a new `.modulator/pack.json` team rule | Observe triggers in `silent` mode (`0` injected bytes) and score whether the model complied. |
 
 Runs interactively in **[Pi](https://www.npmjs.com/package/@earendil-works/pi-coding-agent) (`>= 1.9`)** with four workflow skills (`spec`, `build`, `review`, `rule`), and headless as a zero-dependency plugin for **[DeepSeek Harness (`dsh`)](docs/adapters/dsh-adapter.md)** and **[OpenCode](docs/adapters/opencode-adapter.md)**. In **[Claude Code](docs/adapters/claude-code-adapter.md)** it runs through hooks. New harnesses connect to the same engine and `.modulator/` rule packs through a [7-capability adapter contract](docs/adapters/README.md#adding-a-new-harness-adapter).
@@ -43,7 +44,19 @@ cd modulator
 npm run demo
 ```
 
-### 2. Install in Pi (`7/7` capabilities + 4 skills)
+### 2. Set up a project with `modulator init`
+
+Run `npm link` once in the checkout to get the `modulator` command. Then, in your project:
+
+```sh
+modulator init --dry-run   # preview the config
+modulator init             # write .modulator/config.json and print the start commands
+modulator summary          # after a session: held finishes, reviews and spend
+```
+
+`init` detects the project's stacks and prints the start commands for each harness it finds on `PATH`: Pi, `dsh`, OpenCode or Claude Code. It starts and installs nothing. Add `--review-model <provider/model>` or `--second-look <provider/model>` to include [review by another model](#review-by-another-model) in the commands. See [all `init` options](docs/getting-started.md#set-up-a-project-with-modulator-init).
+
+### 3. Install in Pi (`7/7` capabilities + 4 skills)
 
 Choose **one** install method to load the extension and all four bundled skills:
 
@@ -81,20 +94,20 @@ Inspect or change behavior at any time:
 /modulator off                  # Disable all modulation hooks for the session
 ```
 
-### 3. Run in DeepSeek Harness (`dsh`) or OpenCode
+### 4. Run in DeepSeek Harness (`dsh`), Claude Code or OpenCode
 
-Both headless plugins live in this repository with zero runtime npm dependencies (`src/adapters/dsh/plugin.mjs` and `src/adapters/opencode/plugin.mjs`) and accept shared `MODULATOR_*` environment variables (`MODULATOR_ROLE`, `MODULATOR_MODE`, `MODULATOR_STACK`, `MODULATOR_DISABLE_RULES`, `MODULATOR_STATE_DIR`). Follow the setup snippets in:
+These adapters live in this repository with zero runtime npm dependencies: plugins for `dsh` and OpenCode (`src/adapters/dsh/plugin.mjs` and `src/adapters/opencode/plugin.mjs`) and hooks for Claude Code (`src/adapters/claude-code/hook.mjs`). They accept shared `MODULATOR_*` environment variables (`MODULATOR_ROLE`, `MODULATOR_MODE`, `MODULATOR_STACK`, `MODULATOR_DISABLE_RULES`, `MODULATOR_STATE_DIR`). Follow the setup snippets in:
 - **[DeepSeek Harness (`dsh`) adapter guide](docs/adapters/dsh-adapter.md)** (`5/7` capabilities). An active build can start a billed review. Set `DSH_MODULATOR_DISABLE_RULES=fresh-self-review` to skip it.
 - **[OpenCode adapter guide](docs/adapters/opencode-adapter.md)** (`2/7` capabilities, `3/7` on OpenCode 2.x)
 - **[Claude Code adapter guide](docs/adapters/claude-code-adapter.md)** (`3/7` capabilities, `4/7` with a reviewer). Reviews are off by default.
 - **[Getting Started walkthrough](docs/getting-started.md)** (2-minute harness quickstarts, [what runs in each setup](docs/getting-started.md#what-runs-in-each-setup) + `$0` disposable sandbox lab)
 
-### 4. Run one unattended build or review (experimental)
+### 5. Run one unattended build or review (experimental)
 
 `modulator-harness` is experimental, and its options and output can change. It needs no interface: give it a spec or a pull request and it returns a JSON result. It uses the models and credentials you configured for Pi. See the **[headless harness guide](docs/headless-harness.md)**.
 
 ```sh
-npm link                                        # once, from this checkout
+npm link                                        # once, from this checkout (also adds `modulator`)
 cd /path/to/your-project                        # a clean Git checkout
 modulator-harness build ../spec.md --budget 2
 modulator-harness review 41
@@ -174,6 +187,21 @@ Adapters collect evidence such as file excerpts, Git state, and compiler results
 
 **Frontier models:** `fresh-self-review`, `use-edit-tools`, `batch-calls`, and the Elixir stack's `elixir-mix-exunit-guidance` do not run on Claude Opus or Sonnet (4 and later), Claude Fable or Mythos, any GPT-5, GPT-6, o3 or o4 model except the three below, Gemini 2.5 Pro or 3.x Pro, or Gemini 4 Argon, Carbon or Neon. The same exclusions apply to `gpt-*-latest` aliases, including `gpt-luna-latest`, and to `gemini-pro-latest`. Claude Haiku, Gemini Flash and Gemini 4 Hydrogen get all of the rules. So do `gpt-5-mini`, `gpt-5-nano` and `gpt-6-luna`, including their dated, batch and fast versions: a `build` on them can start the automatic self-review, which your provider bills. Other small models in those families, such as `gpt-5.4-mini`, `gpt-5.6-luna`, `gpt-6-luna-pro` and `o4-mini`, count as frontier models here. The other `build` rules run on every model. Matching is by model name, so a frontier model outside these families and aliases gets all of the rules, including self-review.
 
+### Review by another model
+
+A `build` can use one model for its isolated review and another for a second look, which runs once after the review passes or its findings are repaired. The second look is off until you name a model.
+
+| Harness | Isolated review | Choose the review model | Turn on the second look |
+| --- | --- | --- | --- |
+| [Pi](docs/cli-and-configuration.md#second-look-in-pi) | On in `build` | `--modulator-review-model` | `--modulator-second-look` |
+| [`dsh`](docs/adapters/dsh-adapter.md#self-review-of-a-build) | On in `build` | `DSH_MODULATOR_REVIEW_MODEL` | `DSH_MODULATOR_SECOND_LOOK` |
+| [Claude Code](docs/adapters/claude-code-adapter.md#isolated-review-and-second-look) | Off until you choose a reviewer | `CLAUDE_MODULATOR_REVIEW_MODEL` | `CLAUDE_MODULATOR_SECOND_LOOK` |
+| [`modulator-harness`](docs/headless-harness.md#second-look) | On in `build` | `--review-model` | `--second-look` |
+
+OpenCode has no reviews. Each model's provider bills its requests and receives your changes and the task. In Pi and `dsh`, a frontier build model gets neither step by default.
+
+To use the same models in every Pi session, set `review_model` and `second_look_model` in [`~/.config/modulator/config.json`](docs/cli-and-configuration.md#your-own-defaults-for-pi). Only Pi reads this file, and a repository cannot set these models.
+
 ### Three-layer rule precedence (`team > stack > universal`)
 
 1. **Team (`.modulator/pack.json` or `.modulator/rules.json`)** — repository-local rules bound to your canonical repository path and exact SHA-256 digest via `modulator trust approve`. Unapproved team packs are skipped with a warning; they can never grant tool permissions or raise spend ceilings. Inspect `.modulator/config.json` separately, as adapters read it without pack approval.
@@ -248,11 +276,11 @@ In local mock-server probes of both `dsh` and OpenCode, `silent` mode produced H
 
 | Guide | What it covers |
 | --- | --- |
-| **[Getting Started](docs/getting-started.md)** | 2-minute harness quickstarts (Pi, `dsh`, OpenCode) and a `$0` disposable `/tmp` sandbox walkthrough. |
+| **[Getting Started](docs/getting-started.md)** | `modulator init` and `modulator summary`, 2-minute harness quickstarts (Pi, `dsh`, Claude Code, OpenCode) and a `$0` disposable `/tmp` sandbox walkthrough. |
 | **[CLI, Configuration & Privacy](docs/cli-and-configuration.md)** | `modulator` CLI commands, `MODULATOR_*` env vars, `/modulator` slash commands, `npm run ab`, and local storage/redaction. |
 | **[Rule Packs Catalog](packs/README.md)** | Precedence, zero-hint policy, and rule-by-rule guides for [Universal](packs/universal/README.md), [TypeScript on Node](packs/stack/typescript-node/README.md), and [Elixir](packs/stack/elixir/README.md). |
 | **[Headless Harness (experimental)](docs/headless-harness.md)** | Set up `modulator-harness`, build from a spec or review a pull request unattended, and read the results. |
-| **[Harness Adapters & Extensibility](docs/adapters/README.md)** | 7-capability matrix, fail-closed activation, [`dsh` guide](docs/adapters/dsh-adapter.md), [OpenCode guide](docs/adapters/opencode-adapter.md), and adding new harness adapters. |
+| **[Harness Adapters & Extensibility](docs/adapters/README.md)** | 7-capability matrix, fail-closed activation, [`dsh` guide](docs/adapters/dsh-adapter.md), [OpenCode guide](docs/adapters/opencode-adapter.md), [Claude Code guide](docs/adapters/claude-code-adapter.md), and adding new harness adapters. |
 | **[Evaluation Protocols](docs/evaluation/README.md)** | Evidence hierarchy, [blind holdout contract](docs/evaluation/grader-and-holdout-contract.md), [timing & frontier protocol](docs/evaluation/timing-and-frontier-protocol.md), and [TypeScript stack plan](docs/evaluation/typescript-node-stack-eval.md). |
 | **[Examples & PG17 Replay](examples/README.md)** | [PostgreSQL 17 write-up & 3-command local grader](examples/pg17-sysver/README.md), [v2 offline replay analysis](docs/replay/pg17-v2-replay.md), and custom `tasks.json` setup. |
 | **[Archived v0.1 Compatibility](docs/v1-compatibility.md)** | Running legacy `pathguided-modulator-profile/v1` profiles (`deepseek-official-v2`, `deepseek-isoquant-v2`) in Pi. |

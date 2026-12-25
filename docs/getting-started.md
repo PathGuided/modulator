@@ -2,14 +2,16 @@
 
 Choose the path that matches what you want to do first:
 
-- **[Track A: Use Modulator in your harness (2 minutes)](#track-a-use-modulator-in-your-harness-2-minutes)** — install or load Modulator in Pi, DeepSeek Harness (`dsh`), or OpenCode for daily work.
+- **[Track A: Use Modulator in your harness (2 minutes)](#track-a-use-modulator-in-your-harness-2-minutes)** — install or load Modulator in Pi, DeepSeek Harness (`dsh`), Claude Code, or OpenCode for daily work. Start with [`modulator init`](#set-up-a-project-with-modulator-init), which prints the commands for the harnesses you have.
 - **[Track B: `$0` disposable sandbox lab (10 minutes)](#track-b-0-disposable-sandbox-lab)** — explore the `modulator` CLI, `.modulator/pack.json` trust approval, local rule distillation, offline PG17 replay, and adapter compatibility checks without an API key or permanent changes to your home directory.
 
 **Contents**
 - [Track A: Use Modulator in your harness (2 minutes)](#track-a-use-modulator-in-your-harness-2-minutes)
   - [Set up a project with `modulator init`](#set-up-a-project-with-modulator-init)
+  - [Use your own review models in every Pi session](#use-your-own-review-models-in-every-pi-session)
   - [Pi (`7/7` capabilities + 4 skills)](#pi-77-capabilities--4-skills)
   - [DeepSeek Harness `dsh` (`5/7` capabilities, headless)](#deepseek-harness-dsh-57-capabilities-headless)
+  - [Claude Code (`3/7` capabilities, `4/7` with a reviewer)](#claude-code-37-capabilities-47-with-a-reviewer)
   - [OpenCode (`2/7` capabilities, headless)](#opencode-27-capabilities-headless)
   - [What runs in each setup](#what-runs-in-each-setup)
   - [See what a session did with `modulator summary`](#see-what-a-session-did-with-modulator-summary)
@@ -27,11 +29,11 @@ Choose the path that matches what you want to do first:
 
 ## Track A: Use Modulator in your harness (2 minutes)
 
-All three adapters share the same `.modulator/` repository files, out-of-repo SHA-256 trust store (`~/.local/state/modulator`), and `MODULATOR_*` environment variables (`MODULATOR_ROLE`, `MODULATOR_MODE`, `MODULATOR_STACK`, `MODULATOR_DISABLE_RULES`, `MODULATOR_STATE_DIR`).
+All four adapters share the same `.modulator/` repository files, out-of-repo SHA-256 trust store (`~/.local/state/modulator`), and `MODULATOR_*` environment variables (`MODULATOR_ROLE`, `MODULATOR_MODE`, `MODULATOR_STACK`, `MODULATOR_DISABLE_RULES`, `MODULATOR_STATE_DIR`).
 
 ### Set up a project with `modulator init`
 
-You need the `modulator` command from a [source checkout](../README.md#install). Run it in your project:
+You need the `modulator` command from a [source checkout](../README.md#install). Run `npm link` once in that checkout, then run `init` in your project:
 
 ```sh
 modulator init --dry-run   # show the config without writing it
@@ -51,10 +53,23 @@ It detects the project's [stacks](cli-and-configuration.md#automatic-stack-packs
 - **Existing config:** `init` does not change a config that differs from the new one. `--force` replaces the whole file and names the settings it removed.
 - **New stacks:** a `stacks` list replaces automatic detection. Run `modulator init --force` after you add a stack. Without a detected stack, `init` leaves the list out, so detection stays on.
 - **OpenCode:** it cannot hold a finish, so it does not start when the config names a stack with a finish check. The printed command turns those checks off with `OPENCODE_MODULATOR_DISABLE_RULES`.
-- **Another model for the review:** `--review-model <provider/model>` adds the model to the printed Pi, `dsh`, Claude Code and `modulator-harness` commands. The config cannot store it.
-- **An extra check after review:** `--second-look <provider/model>` adds a separate [second look](headless-harness.md) to the `modulator-harness`, [`dsh`](adapters/dsh-adapter.md#second-look) and [Claude Code](adapters/claude-code-adapter.md#isolated-review-and-second-look) build commands. You can choose different models for the two steps. Pi only has one review, so its command uses `--review-model` if supplied and otherwise uses the model named by `--second-look`.
+- **Another model for the review:** `--review-model <provider/model>` adds the model to the printed Pi, `dsh`, Claude Code and `modulator-harness` commands. The project config cannot store it, but [your own Pi config](#use-your-own-review-models-in-every-pi-session) can.
+- **An extra check after review:** `--second-look <provider/model>` adds a separate second look to the [Pi](cli-and-configuration.md#second-look-in-pi), [`dsh`](adapters/dsh-adapter.md#second-look), [Claude Code](adapters/claude-code-adapter.md#isolated-review-and-second-look) and [`modulator-harness`](headless-harness.md#second-look) build commands. OpenCode has no reviews. You can choose different models for the two steps. The provider of each model bills its requests and receives your changes and the task.
 - **Credentials:** to count providers, `init` parses Pi's `auth.json` and `models.json` on your machine and keeps only the provider names. It does not print or store anything else from them.
 - **Other options:** `--mode <active|silent|off>`, `--cwd <dir>` and `--json`.
+
+### Use your own review models in every Pi session
+
+To avoid passing the models each time you start Pi, put them in `~/.config/modulator/config.json`. Both settings are optional:
+
+```json
+{
+  "second_look_model": "provider/other-model",
+  "review_model": "provider/review-model"
+}
+```
+
+`second_look_model` turns on a billed second look for each Pi `build` that gets a review. Flags and environment variables override this file. A repository cannot set these models, and only Pi reads the file: `dsh`, Claude Code, OpenCode and `modulator-harness` do not. See [your own defaults for Pi](cli-and-configuration.md#your-own-defaults-for-pi).
 
 ### Pi (`7/7` capabilities + 4 skills)
 
@@ -150,7 +165,7 @@ If you name a stack with `MODULATOR_STACK`, activation stops, because each stack
 | Setup | What runs in a coding session | Hooks checked on | Extra billed requests |
 | --- | --- | --- | --- |
 | Pi, as installed (`chat`) | Help after a failed edit, a missing path or a cut-off write, and shorter long output. Failing tests do not hold a finish. | Pi `1.10.0` | None |
-| Pi with `--modulator-role build` | Also workspace facts, reminders, time limits for commands, stack checks, held finishes and self-review. The model gets two more tools, `modulator_artifact` and `modulator_complete_build`. | Pi `1.10.0` | Self-review, held finishes, cut-off replies |
+| Pi with `--modulator-role build` | Also workspace facts, reminders, time limits for commands, stack checks, held finishes and self-review. The model gets two more tools, `modulator_artifact` and `modulator_complete_build`. | Pi `1.10.0` | Self-review, optional second look, held finishes, cut-off replies |
 | Pi with `/skill:modulator-build` | The same rules, because the skill switches the session to `build`. The skill also puts its own instructions, about 6.5 KB, in your prompt. They ask for a requirements matrix on complex specs. | Pi `1.10.0` | The same as `build` |
 | `dsh` with `MODULATOR_ROLE=build` | Build checks and self-review with the host's command time limits | `dsh` `0.3.0-rc.4`, headless | Self-review, optional second look, held finishes |
 | Claude Code with the hooks and the `build` role | Workspace facts, help after failed calls, reminders, stack checks and held finishes. It cannot shorten output. | `2.1.358`, `claude -p` | Held finishes; self-review and second look only if you turn them on |
@@ -161,7 +176,7 @@ This table says which rules run. It does not say how much a setup improves resul
 
 The extra requests and how to avoid them:
 
-- **Self-review** starts at most one review session for each `build` session, on models that are [not excluded](../README.md#roles-and-model-billing). In `dsh`, set `DSH_MODULATOR_DISABLE_RULES=fresh-self-review` to skip both review and second look. In Pi, turn review off with `--modulator-no-review`, `MODULATOR_NO_REVIEW=1` or `/modulator review-off`.
+- **Self-review** starts at most one review session for each `build` session, on models that are [not excluded](../README.md#roles-and-model-billing). In `dsh`, set `DSH_MODULATOR_DISABLE_RULES=fresh-self-review` to skip both review and second look. In Pi, turn both off with `--modulator-no-review`, `MODULATOR_NO_REVIEW=1` or `/modulator review-off`.
 - **Held finishes:** when a check is open, the model has to continue, up to a [limit](../packs/README.md#unresolved-checks-and-self-review). To stop one check from doing this, add its rule to [`MODULATOR_DISABLE_RULES`](cli-and-configuration.md#cross-harness-settings).
 - **Cut-off replies:** `build` in Pi continues a reply that reached the output limit, at most twice per session. `chat` does not.
 
