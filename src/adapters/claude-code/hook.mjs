@@ -210,6 +210,7 @@ function newState(sessionId, cfg, root) {
     calls: {}, // Calls that started and have no result yet.
     turn_has_result: false,
     entries: [], // Every event with the delivery outcomes of its actions.
+    compacted_reminders: [], // Events whose reminders a compaction removed. The next event reports them.
     stack: null,
     diff_reads: [],
     prompts: [],
@@ -331,6 +332,7 @@ function openSession(st, { cfg, active }) {
       schema_version: SCHEMA_VERSIONS.EVENT,
       session_id: st.session_id, phase: st.phase, role: st.role, turn: st.turn, seq: st.seq++,
       type, model: st.model, call_id: null,
+      ...(st.compacted_reminders?.length ? { compacted_reminders: st.compacted_reminders } : {}),
       ...fields,
       timestamp: new Date().toISOString(),
     };
@@ -341,6 +343,7 @@ function openSession(st, { cfg, active }) {
     const entry = { event };
     saveOutcomes(entry, adapter.applyDecision(decision, event, ctx));
     st.entries.push(entry);
+    st.compacted_reminders = [];
     return { event, decision, ctx };
   }
 
@@ -392,10 +395,23 @@ function noticeOnce(st, key, text) {
   return `modulator: ${text}`;
 }
 
+/**
+ * Compaction drops everything that hooks added to the conversation. Send the start text again, and let
+ * the rules repeat the other reminders at their next trigger. The hook does not get the messages that
+ * remain, and the transcript can lag behind them, so every earlier reminder counts as lost.
+ */
+function onCompacted({ st, engine }) {
+  st.compacted_reminders = [...new Set(engine.getRecords()
+    .filter(({ opportunity, delivery }) => opportunity.action_type === 'tell' && opportunity.event_type !== 'start' &&
+      ['proposed', 'delivered'].includes(delivery.status))
+    .map(({ opportunity }) => opportunity.seq))];
+  return { contexts: [st.start_text] };
+}
+
 function onSessionStart(session, payload, { active }) {
   const { st } = session;
-  // Compaction drops the start text from the conversation. A resumed conversation still has it.
-  if (st.started) return { contexts: payload.source === 'compact' && session.mode === 'active' ? [st.start_text] : [] };
+  // A resumed conversation still has the start text and the reminders.
+  if (st.started) return payload.source === 'compact' ? onCompacted(session) : { contexts: [] };
   for (const record of active.resolution.auditRecords ?? []) {
     try { active.recordStore.write({ ...record, mode: session.mode, role: st.role }); } catch { /* The rules still apply. */ }
   }

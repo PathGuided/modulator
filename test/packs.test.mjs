@@ -185,6 +185,40 @@ describe('Pack discovery, `.modulator/` loading, and digest verification (loader
       }, 'mypy without a configuration does not say what to check');
     });
 
+    it('keeps marker priority while shared manifests change between discoveries', () => {
+      const pkg = '{"packageManager":"pnpm@10","dependencies":{"react":"19"}}';
+      const python = '[tool.uv]\n[tool.pytest.ini_options]\n[tool.mypy]\n';
+      const dir = makeProject({
+        'package.json': pkg, 'pyproject.toml': python,
+        'app/package.json': pkg, 'app/pyproject.toml': python, 'app/pytest.ini': '[pytest]\n',
+      });
+      assert.deepEqual(detected(dir), {
+        pnpm: 'package.json', react: 'package.json', uv: 'pyproject.toml',
+        'python-mypy': 'pyproject.toml', 'python-pytest': 'app/pytest.ini',
+      });
+      writeFileSync(join(dir, 'package.json'), '{"dependencies":{"vue":"3"}}');
+      writeFileSync(join(dir, 'pyproject.toml'), '[project]\nname="tools"\n');
+      assert.deepEqual(detected(dir), {
+        pnpm: 'app/package.json', react: 'app/package.json', vue: 'package.json', uv: 'app/pyproject.toml',
+        'python-mypy': 'app/pyproject.toml', 'python-pytest': 'app/pytest.ini',
+      });
+    });
+
+    it('keeps checking later manifests when the shared read budget fills', () => {
+      const description = 'x'.repeat(900 * 1024);
+      const large = JSON.stringify({ description });
+      const dir = makeProject({
+        'a/package.json': large, 'b/package.json': large, 'c/package.json': large,
+        'd/package.json': large,
+        'z/package.json': JSON.stringify({ description, packageManager: 'pnpm@9', dependencies: { typescript: '5' } }),
+        'z/setup.cfg': '[tool:pytest]\n[mypy]\n',
+      });
+      assert.deepEqual(detected(dir), {
+        pnpm: 'z/package.json', 'typescript-node': 'z/package.json',
+        'python-pytest': 'z/setup.cfg', 'python-mypy': 'z/setup.cfg',
+      });
+    });
+
     it('loads only Ruff when pytest and mypy settings are commented out and pytest-cov is declared', () => {
       const dir = makeProject({
         'app.py': '', 'tests/test_app.py': '', 'setup.cfg': '[metadata]\nname = app\n', 'tox.ini': '[tox]\n',
@@ -203,6 +237,37 @@ describe('Pack discovery, `.modulator/` loading, and digest verification (loader
       mkdirSync(join(dir, 'scratch'));
       writeFileSync(join(dir, 'scratch', 'mix.exs'), MIX);
       assert.deepEqual(detected(dir), {});
+    });
+
+    it('ignores test packages and framework output before counting monorepo candidates', () => {
+      const files = {
+        '.next/package.json': '{"dependencies":{"next":"15"}}',
+        '.expo/app/package.json': '{"dependencies":{"expo":"53"}}',
+        'dist/tsconfig.json': '{}',
+        'dist/BUILD.bazel': 'valdi_module(name="preview")',
+        'docs/site/package.json': '{"dependencies":{"vue":"3"}}',
+      };
+      for (let i = 0; i < 200; i++) {
+        files['__tests__/case-' + i + '/package.json'] = '{"dependencies":{"react":"19"}}';
+      }
+      assert.deepEqual(detected(makeProject(files)), { vue: 'docs/site/package.json' });
+    });
+
+    it('keeps linked package markers from borrowing ignored or neighboring project evidence', () => {
+      const markers = {
+        'package.json': '{"dependencies":{"react":"19"}}',
+        'tsconfig.json': '{}',
+        'BUILD.bazel': 'valdi_module(name="invoice")',
+      };
+      for (const folder of ['examples', 'apps/billing']) {
+        const dir = makeProject(Object.fromEntries(Object.entries(markers).map(([name, text]) =>
+          [folder + '/' + name, text])));
+        for (const name of Object.keys(markers)) symlinkSync(join(dir, folder, name), join(dir, name));
+        assert.deepEqual(detected(dir), folder === 'examples' ? {} : {
+          react: 'apps/billing/package.json', 'typescript-node': 'apps/billing/tsconfig.json',
+          valdi: 'apps/billing/BUILD.bazel',
+        });
+      }
     });
 
     it('does not report a path that contains terminal control characters', { skip: process.platform === 'win32' }, () => {

@@ -159,6 +159,7 @@ When nobody has chosen stacks, Pi, DSH, OpenCode and `modulator explain` load th
 
 - **Where it looks:** the folder where Pi started, or the checkout root in DSH, OpenCode and Claude Code, and files tracked by Git up to three folders below it. It skips `node_modules`, `deps`, `_build`, `vendor`, `test`, `tests`, `fixtures`, `__fixtures__` and `examples`, links that leave the project, and files over 1 MiB. A malformed `package.json` is ignored.
 - For each filename above, detection checks the starting folder first, then up to 200 matching tracked paths in subfolders, ordered by depth and then by path. If your project falls outside that range, set `MODULATOR_STACK` explicitly or use `modulator explain --stack typescript-node` to inspect a specific stack.
+- Discovery also skips `package.json`, `tsconfig.json` and Valdi Bazel markers in `__tests__`, `dist`, `.next` and `.expo`. A link to one of these files cannot establish ownership. A tracked target in an eligible workspace package still counts at its own path.
 - **When the rules apply:** only in `build`. Changes are tracked from the moment the session enters `build`.
 - **Cost:** in `build`, Modulator hashes the files of each loaded stack with a finish check after each edit and shell command. In a test project with 2,000 TypeScript files this added about 0.3 seconds each time. The [Next.js and Expo reminders](behavior-context.md) only inspect package metadata for file tools.
 - **Large projects:** Modulator cannot verify a stack's finish check when the stack has more than 4,000 files or 16 MiB of input, or when its files could not be listed or read since the session started. It then turns that check off, also for a stack that you named. The finish is not refused for it, self-review and the other rules still run, and the check is never recorded as passed. In Pi, `/modulator status` and `/modulator explain` give the reason. If the project drops below the limit during the session, the check applies again.
@@ -282,6 +283,8 @@ When Pi compacts a conversation, the model loses the messages that the summary r
 - The compaction itself sends nothing, and a rule waits as long as any copy of its reminder is still in the context.
 - A repeated reminder counts toward the limits for one turn, like any other.
 - Open finish checks, refusal limits and the limit on self-reviews do not change, so a compaction cannot cause another self-review.
+
+Claude Code sessions [do the same](adapters/claude-code-adapter.md#after-a-compaction), except that the adapter cannot see which reminders are still in the context.
 
 ### Project checks at start
 

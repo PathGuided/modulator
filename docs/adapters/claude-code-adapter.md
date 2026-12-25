@@ -81,7 +81,7 @@ The adapter turns these bundled rules off itself:
 
 | Event | What the adapter does |
 | --- | --- |
-| `SessionStart` | [Detects the stack](../cli-and-configuration.md#automatic-stack-packs), records the state of the checkout and adds the start text. After a compaction it adds the same text again |
+| `SessionStart` | [Detects the stack](../cli-and-configuration.md#automatic-stack-packs), records the state of the checkout and adds the start text. [After a compaction](#after-a-compaction) it adds the same text again |
 | `UserPromptSubmit` | Starts a new turn. With a configured reviewer, saves the prompt as the task for the review |
 | `PreToolUse` | Runs `tool_call` rules, such as `block-root-traversal`, and can deny the call |
 | `PostToolUse`, `PostToolUseFailure` | Records edits, checks and errors, and adds reminders to the result |
@@ -94,6 +94,12 @@ A command counts as a passed check only if Claude Code reports a normal end in t
 In a repository with several projects, [each edited project needs its own passing check](../project-checks.md). Passes from separate commands add up while the watched files stay the same. Reads, edits and writes can also bring [guidance for that file](../stack-signals.md).
 
 `edit-mismatch` never fires: Claude Code rejects an edit whose text does not match before any hook runs. Calls of subagents count toward the session that started them.
+
+### After a compaction
+
+When Claude Code compacts a conversation, it [summarizes the text that hooks added earlier](https://code.claude.com/docs/en/context-window#what-survives-compaction) with everything else. The adapter then adds the start text again. Every other reminder can return once its rule applies again, also if the rule has a session limit or a cooldown.
+
+Claude Code does not tell hooks which messages remain, so the adapter treats all earlier reminders as lost. If a compaction keeps recent messages, Claude can see a reminder twice. Open finish checks, refusal limits and the limit on reviews do not change, so a compaction never starts another review.
 
 ## Configuration
 
@@ -184,4 +190,4 @@ Each hook starts a new Node.js process and replays the saved session. On an idle
 - [`test/claude-code-adapter.test.mjs`](../../test/claude-code-adapter.test.mjs) starts the real `hook.mjs` process with hook payloads in real Git checkouts, and uses a stand-in reviewer on `PATH`. The payload shapes come from Claude Code 2.1.358.
 - One headless session (`claude -p`, 2.1.358, macOS) with the generated settings obeyed the denied search, ran the tests, and passed a real `claude` review from the `Stop` hook.
 
-Not verified: the interactive terminal UI, the desktop and IDE surfaces, Windows, a live finish refusal, and a live `pi` reviewer. `modulator explain` and the package exports do not know this adapter yet, so load it by path.
+Not verified: the interactive terminal UI, the desktop and IDE surfaces, Windows, a live compaction, a live finish refusal, and a live `pi` reviewer. `modulator explain` and the package exports do not know this adapter yet, so load it by path.
