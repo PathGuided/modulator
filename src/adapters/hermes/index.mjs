@@ -1,6 +1,7 @@
 // Hermes provides tool and lifecycle hooks. The same host-independent controller
 // as modulator-harness supplies observations, budgets, notes and refusals.
 import { loadModelProfiles } from '../../config/model-profiles.mjs';
+import { writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { isAbsolute, join, resolve } from 'node:path';
 import { RUN_MODE_SET } from '../../contracts/index.mjs';
@@ -10,6 +11,7 @@ import {
   createTrustStore, defaultRecordsDir, defaultStateDir, discoverPacks, enginePackOptions,
   formatUnsupportedRules, resolvePacks,
 } from '../../packs/index.mjs';
+import { buildReviewPrompt, buildReviewTask, readReviewOutput } from '../claude-code/spawn-review.mjs';
 import { disabledRuleOptions, parseCommaList, parseStackChoice, pickEnv } from '../env.mjs';
 import {
   buildPiAdapterCapabilities, checkoutRoot, createPiAdapter, createPiHookController, isPathOutsideCheckout,
@@ -17,10 +19,17 @@ import {
 import { createAdapterRecordStore } from '../records.mjs';
 import { fileCheckRules, stackDigestRoles } from '../stack-session.mjs';
 
-export function buildHermesAdapterCapabilities() {
+/** Hermes stops a tool call after 420 seconds by default, and the review runs inside one. */
+export const REVIEW_SECONDS = 360;
+const REVIEW_TOOL = 'modulator_review';
+// Hermes can hide plugin tools behind these three.
+const TOOL_LOOKUPS = ['tool_search', 'tool_describe', 'tool_call'];
+const REJECTION_HELP = `Call ${REVIEW_TOOL} with rejected_findings. For a requirement conflict, use { "finding": <number>, "requirement": "<exact words from the user>" }. For a factual error, use { "finding": <number>, "evidence": "<path>:<line>: <exact source text, 8+ characters>" }. The user must verify your interpretation.`;
+
+export function buildHermesAdapterCapabilities({ canReview = true } = {}) {
   return buildPiAdapterCapabilities({
     adapter_id: 'hermes', display_name: 'Hermes Agent', adapter_version: '1.0.0',
-    capabilities: { change_input: false, isolated_review: false, cancel_observation: false },
+    capabilities: { change_input: false, isolated_review: canReview, cancel_observation: false },
   });
 }
 
@@ -89,7 +98,7 @@ async function toolResult(session, request) {
   return { result: [first, ...notes].join('\n\n') };
 }
 
-async function openSession({ cwd, session_id, model }, env, session) {
+async function openSession({ cwd, session_id, model, can_review: canReview = false }, env, session) {
   const warn = message => session.warnings.push(message);
   const option = key => pickEnv(env, 'HERMES_MODULATOR_' + key, 'MODULATOR_' + key)?.trim();
   const explicitMode = option('MODE')?.toLowerCase();
@@ -114,7 +123,7 @@ async function openSession({ cwd, session_id, model }, env, session) {
   if (storage.some(path => !isPathOutsideCheckout(path, repoPath))) {
     throw new Error('Set HERMES_MODULATOR_STATE_DIR outside the checkout.');
   }
-  const capabilities = buildHermesAdapterCapabilities();
+  const capabilities = buildHermesAdapterCapabilities({ canReview });
   const disabled = disabledRuleOptions(discovery.config, env, 'HERMES_MODULATOR_DISABLE_RULES');
   const resolution = resolvePacks(discovery.packs, {
     registry, capabilities, trustStore: createTrustStore({ stateDir }), repoPath, interactive: false,
@@ -131,7 +140,8 @@ async function openSession({ cwd, session_id, model }, env, session) {
   const unsupported = formatUnsupportedRules(resolution, { host: 'Hermes', adapter: 'hermes' });
   if (unsupported) warn(unsupported.trim());
   const adapter = createPiAdapter({
-    ...capabilities, cwd, scratchDir, registry, mode, allowReviewCalls: false,
+    ...capabilities, cwd, scratchDir, registry, mode, allowReviewCalls: canReview,
+    ...(canReview ? { reviewRunner: params => requestReview(session, params), reviewTimeoutMs: (REVIEW_SECONDS + 60) * 1000 } : {}),
     budgets: resolution.effectiveBudgets.effective,
   });
   const engine = createEngine({
@@ -142,6 +152,7 @@ async function openSession({ cwd, session_id, model }, env, session) {
   const roles = stackDigestRoles(resolution.activeRules);
   const controller = createPiHookController({
     adapter, engine, cwd, role, mode, onWarning: warn, retainEvents: false,
+    fixHelp: null, rejectionHelp: REJECTION_HELP,
     observeElixir: roles.elixir.has(role), observeTypeScript: roles.typescript.has(role),
     fileRules: roles.files.has(role) ? fileCheckRules(resolution.activeRules) : [],
   });
@@ -151,32 +162,136 @@ async function openSession({ cwd, session_id, model }, env, session) {
 
 export function createHermesHandler(env = process.env) {
   const sessions = new Map();
-  return async function handle(request) {
+  async function handle(request) {
     const { event, session_id: id, cwd } = request;
     if (!id) return {};
     if (event === 'end') {
+      const ended = sessions.get(id);
       sessions.delete(id);
+      await dropReview(ended);
       return {};
     }
     if (event === 'compact') return compact(sessions, request);
     let session = sessions.get(id);
+    if (event === 'review_task' || event === 'review_result') {
+      const reply = session?.controller ? await answerReviewTool(session, request) : { message: 'Modulator has no open review for this session.' };
+      return withWarnings(reply, session);
+    }
     try {
       if (!session || session.cwd !== cwd) {
-        session = { cwd, folder: cwd, warnings: [], noted: new Set(), startSent: false };
+        await dropReview(session);
+        session = { cwd, folder: cwd, warnings: [], noted: new Set(), startSent: false, prompts: [], rejected: [], review: null };
         Object.assign(session, await openSession(request, env, session));
         sessions.set(id, session);
       }
-      const { controller, warnings } = session;
-      if (!controller) return {};
-      const reply = await dispatch(session, request);
-      if (warnings.length) reply.warning = warnings.splice(0).join('\n');
-      return reply;
+      if (!session.controller) return {};
+      return withWarnings(await holdForReview(session, request) ?? await dispatch(session, request), session);
     } catch (error) {
       // A repository can select silent mode even with no environment settings.
       if (session.mode !== 'silent') throw error;
       return { warning: 'Modulator could not record this hook in silent mode.' };
     }
-  };
+  }
+  /** Stop open reviews, which deletes their copies of the project. */
+  handle.close = () => Promise.all([...sessions.values()].map(dropReview));
+  return handle;
+}
+
+function withWarnings(reply, session) {
+  return session?.warnings.length ? { ...reply, warning: session.warnings.splice(0).join('\n') } : reply;
+}
+
+/**
+ * Hermes gives a hook 30 seconds and a review needs minutes. So the finish hook only asks the agent to call the
+ * review tool. The Python side then runs the reviewer inside that call, and this promise waits for its answer.
+ */
+function requestReview({ review, prompts }, { reviewerSessionId, workspacePath, containerPath, omittedLinks }) {
+  const file = join(containerPath, 'review.md');
+  writeFileSync(file, [
+    `"The current folder" is ${workspacePath}. Start every path with it.`,
+    buildReviewPrompt({ task: buildReviewTask({ prompts }), workspacePath, omittedLinks }),
+  ].join('\n\n'));
+  return new Promise(answer => {
+    review.answer = answer;
+    review.task = {
+      id: reviewerSessionId, folder: containerPath, seconds: REVIEW_SECONDS,
+      goal: `Review a code change. First read all of ${file}, which has the task, the change and the format of your answer. ` +
+        `You can only use read_file and search_files, with absolute paths inside ${workspacePath}.`,
+    };
+    review.requested();
+  });
+}
+
+async function attemptFinish(session) {
+  const { controller, role, rejected, prompts } = session;
+  const abort = new AbortController();
+  const review = { abort, task: null, claimed: false, reminded: false, settled: false };
+  const requested = new Promise(resolve => { review.requested = resolve; });
+  session.review = review;
+  review.done = controller.onFinishAttempt({
+    finish_kind: role === 'build' ? 'stop' : 'reply', signal: abort.signal,
+    rejected_findings: rejected, requirements: prompts.join('\n'),
+  }).finally(() => { review.settled = true; });
+  // It is awaited again after the reviewer answers.
+  review.done.catch(() => {});
+  await Promise.race([review.done, requested]);
+  if (review.task) return { block: true, message: `Your changes need an independent review before you finish. Call ${REVIEW_TOOL} now and wait for its result. Do not change files first.` };
+  session.review = null;
+  const attempt = await review.done;
+  if (attempt.stopped) session.warnings.push(attempt.reason);
+  return attempt.refused && !attempt.stopped && attempt.reason ? { block: true, message: attempt.reason } : {};
+}
+
+/** Cancel an open review and wait until its copy of the project is deleted. */
+async function dropReview(session) {
+  const review = session?.review;
+  if (!review) return;
+  session.review = null;
+  review.abort.abort();
+  await review.done.catch(() => {});
+}
+
+/** While a review is open the project must stay as it is. Returns nothing when the hook can go ahead. */
+async function holdForReview(session, { event, tool_name: tool }) {
+  if ((event === 'tool_call' || event === 'tool_result') && tool === REVIEW_TOOL) return {};
+  const { review } = session;
+  if (!review?.task) return null;
+  if (event === 'tool_result' || TOOL_LOOKUPS.includes(tool)) return {};
+  // A new message from the user ends the review. So does an agent that ignored the reminder, because
+  // it may not have the tool.
+  if (event !== 'start' && !review.settled && (review.claimed || !review.reminded)) {
+    review.reminded = true;
+    return { block: true, message: `A review of your changes is open. Call ${REVIEW_TOOL} and wait for its result before you do anything else.` };
+  }
+  await dropReview(session);
+  return null; // The next finish warns that these changes were not reviewed.
+}
+
+async function answerReviewTool(session, { event, review_id: id, answer, error, cancelled, rejected_findings: rejected }) {
+  const { review } = session;
+  if (event === 'review_task') {
+    if (Array.isArray(rejected) && rejected.length) {
+      session.rejected.push(...rejected.filter(finding => finding && typeof finding === 'object'));
+      return { message: 'Recorded. Give your final answer, which checks these rejections.' };
+    }
+    if (!review?.task || review.settled) return { message: 'No review is open. Finish your work. Modulator asks for a review if one is needed.' };
+    if (review.claimed) return { message: `The review is still running. Call ${REVIEW_TOOL} again later.` };
+    review.claimed = true;
+    return { task: review.task };
+  }
+  if (review?.task?.id !== id) return { message: 'This review was cancelled.' };
+  if (cancelled) {
+    await dropReview(session);
+    return { message: 'The review was cancelled.' };
+  }
+  const failed = reason => ({ verdict: 'failed', findings: [], error: reason });
+  review.answer(error ? failed(error) : readReviewOutput(answer ?? '') ?? failed('The reviewer gave no valid verdict'));
+  const attempt = await review.done;
+  session.review = null;
+  if (attempt.accepted) return { message: 'The review found no problem that you must fix. Give your final answer.' };
+  if (attempt.reviewResult?.verdict === 'needs-fix') return { message: attempt.reason };
+  const reason = String(attempt.reviewResult?.error ?? attempt.reason ?? 'unknown error').replace(/\s+/g, ' ').slice(0, 300);
+  return { message: `The review did not complete: ${reason}. Do not call ${REVIEW_TOOL} again. Tell the user that these changes were not reviewed, and give your final answer.` };
 }
 
 /**
@@ -198,10 +313,11 @@ async function compact(sessions, { session_id: id, old_session_id: oldId, kind }
 }
 
 async function dispatch(session, request) {
-  const { controller, role } = session;
+  const { controller } = session;
   switch (request.event) {
     case 'start': {
       if (request.model) await controller.onModelSelect({ model: request.model });
+      if (typeof request.prompt === 'string' && request.prompt.trim()) session.prompts.push(request.prompt);
       // Hermes saves this text with the user's message and sends it again on each later turn.
       if (session.startSent) return {};
       session.startSent = true;
@@ -216,10 +332,7 @@ async function dispatch(session, request) {
       return block?.block ? { block: true, message: block.reason } : {};
     }
     case 'tool_result': return toolResult(session, request);
-    case 'finish': {
-      const attempt = await controller.onFinishAttempt({ finish_kind: role === 'build' ? 'stop' : 'reply' });
-      return attempt.refused ? { block: true, message: attempt.reason } : {};
-    }
+    case 'finish': return attemptFinish(session);
     default: return {};
   }
 }

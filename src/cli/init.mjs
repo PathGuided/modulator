@@ -135,9 +135,12 @@ function nextSteps(id, { config, reviewModel, secondLook, witness, env }) {
         'mkdir -p "$plugins"',
         `test -e "$plugins/modulator" || ln -s ${shellQuote(sourcePath('../adapters/hermes'))} "$plugins/modulator"`,
         'hermes plugins enable modulator',
-        'HERMES_MODULATOR_ROLE=build hermes',
+        'hermes config set plugins.entries.modulator.settings.role build',
+        'hermes gateway stop',
+        'hermes',
       ],
-      note: 'Link the plugin once from a permanent installation. Hermes can request another turn after edits. It does not start a reviewer.',
+      note: 'Set this up once, from a permanent installation. Stopping the gateway applies the role. Hermes asks before it interrupts work in progress. '
+        + `Hermes can request another turn after edits${config.mode === 'active' ? ' and may start one review, billed by your provider' : ''}.`,
     };
   }
   if (id === 'dsh') {

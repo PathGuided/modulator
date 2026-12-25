@@ -1,9 +1,11 @@
 import './clear-settings.mjs';
 import assert from 'node:assert/strict';
-import { execFileSync, spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { execFileSync, spawn, spawnSync } from 'node:child_process';
+import { once } from 'node:events';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { createInterface } from 'node:readline';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { createHermesHandler } from '../src/adapters/hermes/index.mjs';
@@ -207,4 +209,169 @@ test('Hermes gets the start text once, and again after a compaction that can ren
   await send('compact', { session_id: 'two', old_session_id: 'one', kind: 'summarize' });
   assert.match((await send('start', { session_id: 'two' })).message, /typecheck/);
   assert.equal((await send('finish', { session_id: 'two' })).block, true);
+});
+
+/** A build that changed one file and was asked for a review. */
+async function openReview(t) {
+  const ws = workspace(t);
+  const send = (event, fields) => ws.send(event, { can_review: true, ...fields });
+  rmSync(join(ws.cwd, 'tsconfig.json'));
+  await send('start', { prompt: 'Export x as 1 from entry.js' });
+  const edit = async content => {
+    const call = { tool_name: 'write_file', tool_call_id: content, args: { path: 'entry.js', content } };
+    const held = await send('tool_call', call);
+    if (held.block) return held;
+    writeFileSync(join(ws.cwd, 'entry.js'), content);
+    return send('tool_result', { ...call, result: '{"success":true}' });
+  };
+  await edit('export const x = 1;\n');
+  const asked = await send('finish');
+  assert.match(asked.message, /Call modulator_review/);
+  const answer = async fields => {
+    const { task } = await send('review_task');
+    return send('review_result', { review_id: task.id, ...fields });
+  };
+  const copies = () => readdirSync(join(ws.state, 'scratch', 'reviews'));
+  return { ...ws, send, edit, answer, copies };
+}
+
+const verdict = (...findings) => JSON.stringify({ verdict: findings.length ? 'needs-fix' : 'pass', summary: '', findings });
+const wrongValue = { severity: 'blocking', summary: 'x must be 2', file: 'entry.js', line: 1, evidence: 'export const x = 1;' };
+
+test('a Hermes review reads a copy of the change, holds the project still and lets a passed build finish', async t => {
+  const { send, edit, copies } = await openReview(t);
+  const { task } = await send('review_task');
+  const brief = readFileSync(join(task.folder, 'review.md'), 'utf8');
+  assert.match(brief, /Export x as 1 from entry\.js/);
+  assert.match(brief, /entry\.js/);
+  assert.equal((await edit('changed during the review')).block, true);
+  assert.equal((await send('review_task')).task, undefined, 'one reviewer at a time');
+  assert.equal((await send('tool_call', { session_id: 'two', tool_name: 'terminal', args: { command: 'ls' } })).block, undefined);
+  assert.match((await send('review_result', { review_id: task.id, answer: `Done.\n${verdict()}` })).message, /found no problem/);
+  assert.deepEqual(copies(), []);
+  assert.equal((await send('finish')).block, undefined);
+});
+
+test('a Hermes build must fix or reject what its review found', async t => {
+  const fixed = await openReview(t);
+  assert.match((await fixed.answer({ answer: verdict(wrongValue) })).message, /x must be 2/);
+  assert.equal((await fixed.send('finish')).block, true);
+  await fixed.edit('export const x = 2;\n');
+  assert.equal((await fixed.send('finish')).block, undefined);
+
+  const rejected = await openReview(t);
+  await rejected.answer({ answer: verdict(wrongValue) });
+  await rejected.send('review_task', { rejected_findings: [{ finding: 1, requirement: 'Export x as 1' }] });
+  assert.equal((await rejected.send('finish')).block, undefined);
+});
+
+test('a Hermes review that does not complete never counts as passed and never traps the build', async t => {
+  for (const fields of [{ answer: 'Looks good to me!' }, { error: 'The reviewer stopped' }]) {
+    const { send, answer, copies } = await openReview(t);
+    assert.match((await answer(fields)).message, /were not reviewed/);
+    assert.deepEqual(copies(), []);
+    const end = await send('finish');
+    assert.equal(end.block, undefined);
+    assert.match(end.warning, /did not get a self-review/);
+  }
+  // The agent may not have the tool.
+  const ignored = await openReview(t);
+  assert.equal((await ignored.edit('one')).block, true);
+  assert.equal((await ignored.edit('two')).block, undefined);
+  assert.deepEqual(ignored.copies(), []);
+});
+
+test('a new message or the end of a Hermes session cancels its review', async t => {
+  for (const event of ['start', 'end']) {
+    const { send, copies } = await openReview(t);
+    const { task } = await send('review_task');
+    await send(event, { prompt: 'Stop' });
+    assert.deepEqual(copies(), [], event);
+    assert.equal((await send('review_result', { review_id: task.id, answer: verdict() })).task, undefined);
+    assert.equal((await send('tool_call', { tool_name: 'terminal', args: { command: 'ls' } })).block, undefined, event);
+  }
+});
+
+test('a stopped Hermes bridge deletes the copy of an open review', { skip: process.platform === 'win32' }, async t => {
+  const { cwd, state } = workspace(t);
+  rmSync(join(cwd, 'tsconfig.json'));
+  const bridge = spawn(process.execPath, [fileURLToPath(new URL('../src/adapters/hermes/bridge.mjs', import.meta.url))], {
+    env: { ...process.env, MODULATOR_STATE_DIR: state, MODULATOR_ROLE: 'build' }, stdio: ['pipe', 'pipe', 'ignore'],
+  });
+  t.after(() => bridge.kill('SIGKILL'));
+  const replies = createInterface({ input: bridge.stdout })[Symbol.asyncIterator]();
+  const send = async event => {
+    bridge.stdin.write(`${JSON.stringify({ event, session_id: 'one', model: 'offline', cwd, can_review: true, prompt: 'Add entry.js' })}\n`);
+    return JSON.parse((await replies.next()).value);
+  };
+  await send('start');
+  writeFileSync(join(cwd, 'entry.js'), '1');
+  assert.equal((await send('finish')).block, true);
+  const reviews = join(state, 'scratch', 'reviews');
+  assert.equal(readdirSync(reviews).length, 1);
+  bridge.kill('SIGTERM');
+  await once(bridge, 'exit');
+  assert.deepEqual(readdirSync(reviews), []);
+});
+
+test('the Hermes plugin runs a review as a subagent that can only read its copy', t => {
+  const { cwd, state } = workspace(t);
+  rmSync(join(cwd, 'tsconfig.json'));
+  const plugin = fileURLToPath(new URL('../src/adapters/hermes/__init__.py', import.meta.url));
+  const smoke = spawnSync('python3', ['-I', '-B', '-c', `
+import json, os, runpy, sys
+from types import SimpleNamespace as Obj
+cwd, state = os.getcwd(), sys.argv[2]
+hooks, tools, refused = {}, {}, []
+def fire(name, **event):
+    return [reply for hook in hooks.get(name, []) if (reply := hook(**event))]
+class Service:
+    def launch(self, request):
+        assert request["allowed_toolsets"] == ["file"]
+        fire("subagent_start", child_session_id="child")
+        copy = request["goal"].split("absolute paths inside ")[1].rstrip(".")
+        os.symlink(cwd, os.path.join(copy, "link"))
+        def blocked(tool, **args):
+            return bool(fire("pre_tool_call", session_id="child", tool_name=tool, args=args, tool_call_id="r"))
+        assert not blocked("read_file", path=os.path.join(copy, "entry.js"))
+        assert not blocked("search_files", path=copy, pattern="x")
+        for tool, args in [
+            ("read_file", {"path": "entry.js"}), ("read_file", {"path": os.path.join(cwd, "entry.js")}),
+            ("read_file", {"path": os.path.join(copy, "link", "entry.js")}), ("search_files", {"pattern": "x"}),
+            ("search_files", {"path": copy + "/../../..", "pattern": "x"}),
+            ("write_file", {"path": os.path.join(copy, "entry.js"), "content": ""}), ("terminal", {"command": "ls"}),
+        ]:
+            assert blocked(tool, **args), (tool, args)
+        os.unlink(os.path.join(copy, "link"))
+        return "handle"
+    def wait(self, handle, timeout_seconds):
+        return Obj(completed=True)
+    def result(self, handle):
+        return Obj(error_classification=None, summary='{"verdict":"pass","findings":[],"summary":""}')
+class Context:
+    subagent_lifecycle = Service()
+    def register_hook(self, name, handler):
+        hooks.setdefault(name, []).append(handler)
+    def register_tool(self, name, toolset, schema, handler):
+        tools[name] = handler
+    def session_cwd(self):
+        return cwd
+    def get_config(self, key, default=None):
+        return {"role": "build", "state_dir": state, "disable_rules": ["environment-facts"]}.get(key, default)
+runpy.run_path(sys.argv[1])["register"](Context())
+session = {"session_id": "main", "model": "offline"}
+assert fire("pre_llm_call", user_message="Add entry.js", **session) == []
+edit = dict(session_id="main", tool_name="write_file", args={"path": "entry.js", "content": "1"}, tool_call_id="w")
+assert fire("pre_tool_call", **edit) == []
+open("entry.js", "w").write("1")
+fire("transform_tool_result", result='{"success":true}', **edit)
+# Hermes calls every registered finish callback. Only one may answer.
+assert len(fire("pre_verify", attempt=0, **session)) == 1
+assert "found no problem" in json.loads(tools["modulator_review"]({}, session_id="main"))["review"]
+assert fire("pre_verify", attempt=1, **session) == []
+fire("subagent_stop", child_session_id="child")
+fire("on_session_finalize", session_id="main")
+`, plugin, state], { cwd, env: process.env, encoding: 'utf8' });
+  if (smoke.error?.code === 'ENOENT') return t.skip('python3 is unavailable');
+  assert.equal(smoke.status, 0, smoke.stderr);
 });
