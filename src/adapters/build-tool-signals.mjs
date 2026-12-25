@@ -54,15 +54,37 @@ function wrapper(root, dir, launchers = gradleLaunchers) {
   return pin;
 }
 
+// Allow a standalone license before the first statement. Kotlin and Groovy
+// disagree on nested comments, so never guess where a nested header ends.
+function settingsLines(text) {
+  const lines = [];
+  let inHeader = false;
+  for (const raw of text.split(/\r?\n/)) {
+    const line = raw.trim();
+    if (inHeader || (!lines.length && line.startsWith('/*'))) {
+      const body = inHeader ? line : line.slice(2);
+      if (body.includes('/*')) return null;
+      const end = body.indexOf('*/');
+      if (end !== -1 && end + 2 !== body.length) return null;
+      inHeader = end === -1;
+      continue;
+    }
+    if (!line || line.startsWith('//')) continue;
+    if (/projectDir|includeBuild|\/\*|"""|'''/.test(line)) return null;
+    lines.push(raw);
+  }
+  return inHeader ? null : lines;
+}
+
 function gradle({ root, path, owner }) {
   const project = owner(...settings, ...gradleLaunchers);
   if (!project || skip.test(path) || !regular(root, path)) return 'outside a Gradle build';
   if (project.relative.includes('/')) {
     // Only the default layout of a directly included subproject is clear.
     const child = /^([\w-]+)\/build\.gradle(?:\.kts)?$/.exec(project.relative)?.[1];
-    if (!child || !settings.includes(project.name) || /projectDir|includeBuild/.test(project.text) ||
-        /\/\*|"""|'''/.test(project.text)) return 'ambiguous Gradle subproject';
-    const included = project.text.split(/\r?\n/).some(raw => {
+    const lines = child && settings.includes(project.name) && settingsLines(project.text);
+    if (!lines) return 'ambiguous Gradle subproject';
+    const included = lines.some(raw => {
       if (raw.length > 4096) return false;
       const line = raw.split('//', 1)[0].trim();
       const args = /^include\s*\(([^()]*)\)\s*;?$/.exec(line) ?? /^include\s+(["'][^();]*);?$/.exec(line);

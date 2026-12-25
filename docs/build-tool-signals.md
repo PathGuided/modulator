@@ -8,7 +8,7 @@ The [Gradle](../packs/stack/gradle/pack.json) and [Ruff](../packs/stack/ruff/pac
 
 The adapter looks for a nonempty settings or build file, a recognizable `gradlew` or `gradlew.bat`, a nonempty regular wrapper JAR and an HTTPS distribution URL with a versioned Gradle archive name in `gradle/wrapper/gradle-wrapper.properties`. A local mirror can qualify. These signals cannot establish that the launcher is executable or trusted. The adapter reads bounded text and checks JAR metadata only.
 
-A direct child build qualifies when the owning settings file names its module in a single-line literal list such as `include(":cart", ":orders")`. A closer settings file or launcher stops inheritance. Composite builds, remapped projects, multiline lists and dynamic declarations can leave subprojects undetected.
+A direct child build qualifies when the owning settings file names its module in a single-line literal list such as `include(":cart", ":orders")`. Standalone line comments and leading license blocks are ignored. Nested, unfinished or inline block comments leave the child build undetected. A closer settings file or launcher stops inheritance. Composite builds, remapped projects, multiline lists and dynamic declarations can leave subprojects undetected.
 
 **`gradle-wrapper-checksum`** responds to a separate decision. When an exact edit changes the archive name and drops or reuses an existing SHA-256 field, check the new archive against an approved independent source. Changing only the mirror leaves the rule silent. An updated checksum silences the reminder even if its value is wrong. This check compares fields and cannot establish integrity.
 

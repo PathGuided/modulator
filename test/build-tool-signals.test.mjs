@@ -84,6 +84,28 @@ test('Gradle scopes a complete wrapper to its build and literal direct includes'
   assert.deepEqual(hits(cart), []);
 });
 
+test('Gradle ignores license headers and standalone line comments without hiding ambiguous ownership', t => {
+  const { setup, hits, write } = project(t);
+  setup();
+  const license = '/*\r\n * Copyright Example\r\n * SPDX-License-Identifier: MIT\r\n */\r\n';
+  const cart = 'shop/cart/build.gradle.kts';
+  const check = text => {
+    write('shop/settings.gradle.kts', text);
+    return hits(cart);
+  };
+  assert.deepEqual(check(license + settings), ['gradle-wrapper']);
+  assert.deepEqual(check('  // includeBuild("old")\ninclude(":orders", ":cart")'), ['gradle-wrapper']);
+  assert.deepEqual(check(license + settings + '\n// project(":cart").projectDir = file("old")'), ['gradle-wrapper']);
+  for (const text of [
+    license + settings + '\nincludeBuild("other")',
+    license + settings + '\nproject(":cart").projectDir = file("other")',
+    '/* unfinished\n' + settings,
+    '/* outer\n/* inner */\n' + settings + '\n*/',
+    '/*\ninclude(":cart")\n*/\ninclude(":orders")',
+    '/* license */ includeBuild("other")\n' + settings,
+  ]) assert.deepEqual(check(text), [], text);
+});
+
 test('wrapper detection rejects partial, linked and unpinned tooling and recognizes batch launchers', t => {
   const { root, write, setup, discover, hits } = project(t);
   setup();
