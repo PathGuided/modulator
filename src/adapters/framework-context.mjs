@@ -59,6 +59,15 @@ function installedVersion(root, dir, name) {
   }
 }
 
+export function versionFacts(root, dir, name, range) {
+  const version = installedVersion(root, dir, name);
+  const declared = /^[~^]?(\d{1,4})(?:\.\d{1,5}){0,2}$/.exec(range);
+  return {
+    ...(version ? { installed_version: version } : {}),
+    ...(declared ? { declared_major: Number(declared[1]) } : {}),
+  };
+}
+
 export function frameworkFacts(engine, cwd, role, tool, path) {
   if (role !== 'build' || !path || !['read', 'edit', 'write'].includes(tool) ||
       !engine.usesDetector?.('framework_source')) return {};
@@ -79,12 +88,9 @@ export function frameworkFacts(engine, cwd, role, tool, path) {
         const deps = stackDependencies(file.text);
         const name = frameworkForFile(dir === '.' ? relPath : relPath.slice(dir.length + 1), deps);
         if (!name) return {};
-        const version = installedVersion(cwd, dir, name);
-        const declared = /^[~^]?(\d{1,4})(?:\.\d{1,5}){0,2}$/.exec(deps[name]);
         return {
           js_framework: name === 'next' ? 'nextjs' : 'expo',
-          ...(version ? { installed_version: version } : {}),
-          ...(declared ? { declared_major: Number(declared[1]) } : {}),
+          ...versionFacts(cwd, dir, name, deps[name]),
         };
       }
       if (dir === '.') return {};

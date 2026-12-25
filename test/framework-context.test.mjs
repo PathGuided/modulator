@@ -70,6 +70,19 @@ test('Pi only advises on the owning package in a multi-framework checkout', asyn
   assert.match(await observe('apps/web/src/app/page.tsx'), /Next\.js \(installed 16\.2\.1\)/);
   assert.equal(await observe('apps/web/src/app/page.tsx'), undefined, 'respect cooldown');
   assert.match(await observe('apps/mobile/app/index.tsx', { toolName: 'edit' }), /Expo \(declared major 55, installation unconfirmed\)/);
+
+  // Specific edit reminders have their own budgets after version advice.
+  const web = 'apps/web/src/app/page.tsx';
+  const client = "'use client';\n";
+  write(web, client + 'import "server-only";\nexport default function Page() {}');
+  assert.match(await observe(web, {
+    toolName: 'edit', input: { path: web, oldText: '', newText: client },
+  }), /server-only import/);
+  const mobile = 'apps/mobile/package.json';
+  write(mobile, { dependencies: { expo: '~55.0.0', 'react-native': '0.83', 'expo-location': '~19.0.1' } });
+  assert.match(await observe(mobile, {
+    toolName: 'edit', input: { path: mobile, oldText: '~19.0.0', newText: '~19.0.1' },
+  }), /declared major 55, installation unconfirmed.*native module/);
   assert.deepEqual(engine.getOpenObligations('monorepo'), []);
 });
 

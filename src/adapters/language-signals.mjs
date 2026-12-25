@@ -1,29 +1,6 @@
-// Check a new risk only when the adapter can tie a replacement to the
-// current file. A read of an existing suppression or a full rewrite is
-// insufficient to tell what changed.
+import { introduced, previousText } from './edit-evidence.mjs';
 import { checkJson } from './pi/observations.mjs';
 import { stackDependencies } from './framework-context.mjs';
-
-function introduced({ input, source }, count) {
-  const edits = Array.isArray(input?.edits) ? input.edits : [input];
-  if (!edits.length || edits.length > 16) return false;
-  const text = source();
-  if (!text || text.length > 128 * 1024) return false;
-  const after = count(text);
-  if (!after) return false;
-  let before = text;
-  for (const edit of edits.toReversed()) {
-    const old = edit?.oldText ?? edit?.old_string ?? edit?.oldString;
-    const replacement = edit?.newText ?? edit?.new_string ?? edit?.newString;
-    if (typeof old !== 'string' || typeof replacement !== 'string' || !replacement) return false;
-    if (old.length > 128 * 1024 || replacement.length > before.length) return false;
-    const at = before.indexOf(replacement);
-    if (at === -1 || at !== before.lastIndexOf(replacement)) return false;
-    before = before.slice(0, at) + old + before.slice(at + replacement.length);
-    if (before.length > 128 * 1024) return false;
-  }
-  return after > count(before);
-}
 
 // Ignore common quoted examples and comments. These checks are hints, not
 // parsers. In particular, template expressions and raw strings can be missed.
@@ -115,28 +92,79 @@ function rust(context) {
   return introduced(context, rustRisk) || 'no confirmed new panic site in a Result function';
 }
 
-function serverPage({ owner, source }) {
+function appRouter({ owner }) {
   const pkg = owner('package.json');
   if (!pkg || !/^(?:src\/)?app\/(?:.*\/)?(?:page|layout)\.[jt]sx?$/.test(pkg.relative)) {
     return 'outside an App Router page or layout';
   }
   const deps = stackDependencies(pkg.text);
   if (!deps.next || deps.expo) return 'missing or ambiguous router';
-  const code = source().replace(nonCode, token => /^["']/.test(token) ? token : ' ');
-  if (/^[ \t]*["']use client["']/m.test(code)) return 'already a client component';
+  return true;
+}
+
+function serverImport(code, headersOnly = false) {
   if (/^[ \t]*import\s*["']server-only["']/m.test(code)) return true;
-  const imports = /^[ \t]*import\b([^;"']{1,240})\bfrom\s*["']next\/(?:headers|server)["']/gm;
-  for (const [, clause] of code.matchAll(imports)) {
+  const imports = /^[ \t]*import\b([^;"']{1,240})\bfrom\s*["']next\/(headers|server)["']/gm;
+  for (const [, clause, module] of code.matchAll(imports)) {
+    if (headersOnly && module !== 'headers') continue;
     const binding = clause.trim();
     if (/^type\b/.test(binding)) continue;
     const named = /^\{([^{}]*)\}$/.exec(binding);
     if (!named || named[1].split(',').some(part => part.trim() && !/^type\s/.test(part.trim()))) return true;
   }
-  return 'no explicit server import';
+  return false;
+}
+
+function serverPage(context) {
+  const project = appRouter(context);
+  if (project !== true) return project;
+  const code = context.source().replace(nonCode, token => /^["']/.test(token) ? token : ' ');
+  if (/^[ \t]*["']use client["']/m.test(code)) return 'already a client component';
+  return serverImport(code) || 'no explicit server import';
+}
+
+// Catch either side of a conflict being added, without blaming a later edit.
+function clientConflict(text) {
+  const code = text.replace(nonCode, token => token.startsWith('/') ? ' ' : /^["']/.test(token) ? token : '@');
+  if (!/^\s*["']use client["'][ \t]*(?:;|\r?\n|$)/.test(code)) return 0;
+  return serverImport(code, true) ? 1 : 0;
+}
+
+function nextClientServer(context) {
+  const project = appRouter(context);
+  if (project !== true) return project;
+  return introduced(context, clientConflict) || 'no new client and server import conflict';
+}
+
+// A small list of native modules for which permission or plugin configuration
+// can matter. Avoid guessing from an arbitrary expo-* package name.
+const nativeModules = [
+  'expo-audio', 'expo-camera', 'expo-contacts', 'expo-image-picker', 'expo-local-authentication',
+  'expo-location', 'expo-notifications', 'expo-secure-store',
+];
+
+function expoDependency(context) {
+  const before = previousText(context);
+  if (!before) return 'no verified dependency edit';
+  const old = JSON.parse(before);
+  const current = JSON.parse(context.source());
+  const app = pkg => ['expo', 'react-native'].every(name => typeof pkg?.dependencies?.[name] === 'string' &&
+    pkg.dependencies[name].trim());
+  if (!app(old) || !app(current)) return 'not an existing Expo app';
+  const excluded = current.expo?.install?.exclude ?? [];
+  if (!Array.isArray(excluded)) return 'unrecognized Expo exclusions';
+  const changed = nativeModules.some(name => {
+    const version = current.dependencies[name];
+    return typeof version === 'string' && /^[~^]?\d+(?:\.\d+){0,2}$/.test(version) &&
+      version !== old.dependencies[name] && !excluded.includes(name);
+  });
+  return changed || 'no included native module version changed';
 }
 
 export const languageChecks = [
   { signal: 'typescript-safety', path: /\.[cm]?tsx?$/, tools: ['edit'], check: typescript },
   { signal: 'rust-error', path: /\.rs$/, tools: ['edit'], check: rust },
+  { signal: 'next-client-server', path: /(?:^|\/)(?:page|layout)\.[jt]sx?$/, tools: ['edit'], check: nextClientServer },
+  { signal: 'expo-native-dependency', path: /(?:^|\/)package\.json$/, tools: ['edit'], dependency: 'expo', check: expoDependency },
   { signal: 'next-boundary', path: /\.[jt]sx?$/, tools: ['read'], check: serverPage },
 ];
