@@ -3117,6 +3117,24 @@ for (const [stack, ruleId, path, source, check, ...powerShellChecks] of [
     assert.equal(triggers()[0].response.status, 'unknown');
   });
 
+  // node --test --test-name-pattern='Mix options' test/pi-adapter.test.mjs
+  if (stack === 'elixir') test('Pi finishes an Elixir build after tests that set Mix options', async (t) => {
+    const { cwd, controller, bash, isOpen } = await startSession(t);
+    const run = (command, exitCode, text = '') => bash(command, () => ({ text, exitCode, isError: exitCode !== 0 }));
+    await bash('edit', () => {
+      writeFileSync(join(cwd, path), source);
+      return { text: '', exitCode: 0 };
+    });
+    await run('mix compile && MIX_ENV=test MIX_OFFLINE=true mix test', 2, '3 tests, 1 failure');
+    assert.equal(isOpen(), true);
+    assert.equal((await controller.onFinishAttempt()).refused, true);
+    // Old warnings fail this compile, but the tests pass on the same files.
+    await run('MIX_ENV=test mix compile --warnings-as-errors', 1);
+    await run('MIX_ENV=test MIX_OFFLINE=true mix test 2>&1', 0, '3 tests, 0 failures');
+    assert.equal(isOpen(), false);
+    assert.equal((await controller.onFinishAttempt()).accepted, true);
+  });
+
   test(`Pi bash gate for ${stack} requires a passing check on the changed inputs`, async (t) => {
     const { controller, rt, bash, triggers } = await startSession(t);
     await bash('cat README.md && echo note > notes.txt && mkdir -p _build && touch _build/generated.ex');

@@ -64,6 +64,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Isolated Pi reviews leave out other checkouts inside the project and no longer write their records into the project under review.
 - A failed record write no longer turns off the rules in Pi or stops `dsh` and OpenCode. The user is told once.
 - After a failed edit, the model sees the current lines near the place it tried to change.
+- The Elixir finish check accepts Mix commands that set options such as `MIX_OFFLINE=true`, redirect stderr with `2>&1` or join checks with `&&`. Before, it could refuse the finish until the retry limit and prevent the self-review.
 
 ### Documentation
 - Restructured [`README.md`](README.md) with a 5-second problem/behavior overview, Table of Contents, and links to [PathGuided](https://pathguided.com) and the [Workhorses research study](https://pathguided.com/reports/workhorses); added two-track onboarding in [`docs/getting-started.md`](docs/getting-started.md), extracted [`docs/cli-and-configuration.md`](docs/cli-and-configuration.md) and [`docs/v1-compatibility.md`](docs/v1-compatibility.md), linked all pack guides in [`packs/README.md`](packs/README.md), added a new-harness implementation guide to [`docs/adapters/README.md`](docs/adapters/README.md), and marked pre-ship feasibility spikes ([`dsh-spike.md`](docs/adapters/dsh-spike.md), [`opencode-spike.md`](docs/adapters/opencode-spike.md)) as historical records.
