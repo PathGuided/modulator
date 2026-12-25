@@ -4,7 +4,7 @@ The DeepSeek Harness adapter ([`src/adapters/dsh/`](../../src/adapters/dsh/index
 
 ## Capability manifest and fail-closed activation
 
-`buildDshAdapterCapabilities()` declares the four capabilities verified by the [headless runtime probes](./dsh-probe-results.md) and keeps the three unsupported capabilities strictly `false`:
+`buildDshAdapterCapabilities()` declares the four capabilities verified by the [headless runtime probes](./dsh-probe-results.md) and `isolated_review`, which the plugin adds. It keeps the two unsupported capabilities strictly `false`:
 
 | Flag | Value | `dsh` 0.3.0-rc.4 headless mechanism |
 | --- | --- | --- |
@@ -13,17 +13,17 @@ The DeepSeek Harness adapter ([`src/adapters/dsh/`](../../src/adapters/dsh/index
 | `change_output` | `true` | `tools/post-execute` applies `compact_output` or `store_and_reference`, preserving `isError` and writing offloaded artifacts strictly outside the repository checkout |
 | `refuse_call` | `true` | `tools/pre-execute` (`{ kind: 'deny' }`) plus monotonic `ctx.tools.guard()` across parent and spawned `subagent` sessions |
 | `refuse_finish` | `true` | Awaited serial `agent/turn-stopping` calls `agent.steer()` with combined unresolved finish refusals. In the `review` role, the last `assistant/message` session event, which the host commits before this hook, supplies the verdict |
-| `isolated_review` | `false` | Unverified snapshot isolation, child cancellation, and parent usage accounting |
+| `isolated_review` | `true` | `agent/turn-stopping` waits for a second `dsh --profile headless` process that reviews a copy of the project outside the checkout. See [Self-review of a build](#self-review-of-a-build) |
 | `cancel_observation` | `false` | Standalone plugin receives identical `aborted/disposed` events for `SIGINT` (`exit 130`) and `SIGTERM` (`exit 0`) |
 
-The bundled [universal pack](../../packs/universal/pack.json) activates without `fresh-self-review`, which requires `isolated_review`. Activation fails closed if a rule you asked for requires an unsupported capability:
+Activation fails closed if a rule you asked for requires an unsupported capability:
 
 - Any other pack containing a `change_input` rule (such as one using `widen_small_read`) fails activation. The exceptions are the bundled `limit-root-search-time`, `limit-test-time` and `limit-command-time`, including team overrides of them: the plugin turns them off, because `dsh` already limits foreground `bash` commands to 120 seconds by default.
 - Because Cordis catches synchronous throws inside `apply()` and continues booting, [`src/adapters/dsh/plugin.mjs`](../../src/adapters/dsh/plugin.mjs) writes the rejection to `stderr` and installs fail-closed barriers on `agent/created`, `agent/pre-step`, and `ctx.tools.guard()` so the session halts before any model request is sent.
 
 ## Compatible subset and configuration
 
-17 of the 23 bundled universal rules, and stack packs such as `typescript-node` and `elixir`, activate on `dsh` headless. The plugin [turns `fresh-self-review` off and names it](./README.md#bundled-rules-the-host-cannot-run) when it starts, so no automatic review runs after a build. `verify-after-edit` and `inspect-diff`, which makes the model read its diff before it finishes, are off by default. Without isolated review, no other rule checks that the diff was read. If you want that check, [turn it on](../../packs/universal/README.md#turn-on-inspect-diff). `verify-after-edit` sees only uncommitted changes in `dsh`, because the plugin does not track commits.
+18 of the 23 bundled universal rules, and stack packs such as `typescript-node` and `elixir`, activate on `dsh` headless. `verify-after-edit` and `inspect-diff`, which makes the model read its diff before it finishes, are off by default. If you want that check, [turn it on](../../packs/universal/README.md#turn-on-inspect-diff).
 
 ### Patch overlay for `dsh --patch`
 
@@ -55,6 +55,10 @@ Options can be set under `config:` on the inserted Cordis plugin entry, through 
 | `DSH_MODULATOR_STACK` / `MODULATOR_STACK` | `stacks` | Comma-separated stack names (e.g. `typescript-node,elixir`), or `none`. Default: [detected](../cli-and-configuration.md#automatic-stack-packs) | Loads bundled stack packs from `packs/stack/<name>/`. |
 | `DSH_MODULATOR_DISABLE_RULES` / `MODULATOR_DISABLE_RULES` | `disabled_rules` | Comma-separated rule IDs (e.g. `batch-calls`) | Explicitly disables named rules. |
 | `DSH_MODULATOR_STATE_DIR` / `MODULATOR_STATE_DIR` | `state_dir` | Default: `$XDG_STATE_HOME/modulator` or `$HOME/.local/state/modulator` *(reuses existing `pi-modulator`)* | Out-of-repo directory for `trust-store.json`, local JSONL `records/`, and offloaded `scratch/` artifacts. Activation fails closed if the scratch path resolves inside the repository checkout. |
+| `DSH_MODULATOR_REVIEW_MODEL` / `MODULATOR_REVIEW_MODEL` | `review_model` | `provider/model`, or a model of the build's provider. Default: the model of the build | Model that [reviews a build](#self-review-of-a-build). If a model ID contains a slash, include the provider: `openrouter/vendor/model`. |
+| `DSH_MODULATOR_SECOND_LOOK` / `MODULATOR_SECOND_LOOK` | `second_look` | `provider/model`. Default: off | Model that takes a [second look](#second-look) after the review. |
+| `DSH_MODULATOR_SPEC` / `MODULATOR_SPEC` | `spec` | Path, relative to the working directory. Default: none | Spec that the review and the second look compare the change with. |
+| `DSH_MODULATOR_BIN` | `bin` | `dsh` | Command that starts reviews. On Windows, set it to the JavaScript entry of `dsh`, because the plugin cannot start `dsh.cmd`. |
 
 A repository can set the same options in `.modulator/config.json`:
 
@@ -71,6 +75,41 @@ An invalid explicit mode or role stops activation. In a Git subdirectory, the pl
 Programmatic callers can inspect events via `onEvent`. Setting `captureEvents: true` also keeps a debug copy until disposal. Tool inputs and outputs can contain private data, so capture is off by default.
 
 The plugin does not ask the model to continue a reply that was cut off at the output limit, as Modulator does in Pi. `dsh` 0.3.0-rc.4 ends such a turn as `max-tokens` with exit code 1, even if a later reply completes the work.
+
+### Self-review of a build
+
+In the `build` role and `active` mode, `fresh-self-review` starts one review per session when the agent finishes with changes that were not reviewed. It does not run for [frontier models](../../packs/universal/README.md). It covers commits made during the build and uncommitted changes. The reviewer gets the user's messages and the spec, if you set one.
+
+1. The plugin copies the project to `<state_dir>/scratch/` and starts `dsh --profile headless` there.
+2. If the review finds a blocking defect, the plugin sends the findings to the agent, which continues. The agent can leave its code as it is and explain why a finding is wrong.
+3. The next finish with changed files is accepted. The repair is not reviewed again. If nothing changed, the plugin asks once more, then accepts the finish and lists the findings for you on `stderr`.
+
+A review that fails, returns no verdict or takes more than 15 minutes does not stop the build. The plugin writes the reason to `stderr` and records the review as failed, not as passed.
+
+What a review can and cannot do:
+
+- It works in the copy, which is deleted afterwards, also after an error or a cancellation. The plugin writes nothing to your checkout.
+- It runs with the `read-only` permission preset and never asks for approval. This preset limits writes, not what the process can read.
+- It cannot start another review. Its role is always `review`, even if your overlay sets `role: build`.
+- It loads the same `--patch` overlays as the build, so it can use the same providers.
+- Only the main agent is reviewed. The work of its subagents is part of that review.
+- `dsh` reports no prices, so a spending limit does not count reviews.
+- The review settings are ignored in a project's `.env` file. `dsh` itself refuses `DSH_*` names there.
+
+To turn reviews off, set `DSH_MODULATOR_DISABLE_RULES=fresh-self-review`.
+
+### Second look
+
+With `DSH_MODULATOR_SECOND_LOOK`, another model reads the task and the diff once per session, after the review passed or the agent repaired its findings. It names up to three sections of the spec that the change most likely still breaks. For a task without at least three section headings, it names requirements instead.
+
+The agent gets these as places to check, not as findings, and is told: "Leave code that already follows the specification as it is." It can finish without a change. The second look runs in its own read-only copy, for at most three minutes. If it fails, the plugin writes the reason to `stderr` and the build finishes. Without a completed self-review there is no second look.
+
+```sh
+MODULATOR_ROLE=build \
+DSH_MODULATOR_SECOND_LOOK=provider/other-model \
+DSH_MODULATOR_SPEC=docs/spec.md \
+dsh --profile headless --patch ./modulator-patch.yml "Implement docs/spec.md"
+```
 
 ### Structured reviews
 
@@ -135,7 +174,7 @@ Run from the repository root with Node.js 22.19 or later:
 
 ```sh
 # Offline unit and Cordis-mock tests (included in npm test)
-node --test test/dsh-adapter.test.mjs
+node --test test/dsh-adapter.test.mjs test/dsh-review.test.mjs
 
 # Live $0-API-cost end-to-end test using a disposable @deepseek-ai/dsh@0.3.0-rc.4 install
 # and a local 127.0.0.1 mock OpenAI SSE server
@@ -148,5 +187,5 @@ DSH_LIVE_ADAPTER=1 DSH_LIVE_DIR="$DSH_PROBE_DIR" node --test test/dsh-adapter.te
 ## Known limits
 
 - **Verified surface:** Headless `dsh --profile headless` with native tools on `@deepseek-ai/dsh@0.3.0-rc.4`. Interactive TUI, Web, SDK, and programmatic tool calling (`tool-registry-ptc`) remain unverified.
-- **Unsupported capabilities:** `change_input`, `isolated_review`, and `cancel_observation` remain `false`. External supervisors that enforce run deadlines must track their own timeout state and require a `final` JSON event with `reason.kind === "completed"` rather than relying on process exit code `0` after `SIGTERM`.
+- **Unsupported capabilities:** `change_input` and `cancel_observation` remain `false`. External supervisors that enforce run deadlines must track their own timeout state and require a `final` JSON event with `reason.kind === "completed"` rather than relying on process exit code `0` after `SIGTERM`.
 - **Developer preview:** `@deepseek-ai/dsh@0.3.0-rc.4` is a release candidate that declares `engines.node: "^24.22.3 || >=26.13.1"`. Keep the flat root package layout without adding `@deepseek-ai/dsh` to repository dependencies.
