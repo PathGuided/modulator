@@ -255,6 +255,18 @@ export const UNIVERSAL_BUILD_DETECTORS = Object.freeze([
   }),
 
   Object.freeze({
+    name: 'file_access_succeeded',
+    description: 'A native read, edit or write returned successfully for a named file.',
+    events: ['tool_result'],
+    supportsExpect: false,
+    run: (event) => {
+      if (isCancelledOrTimedOut(event)) return unknownResult();
+      return detectorResult((event.tool === 'read' || EDIT_TOOLS.has(event.tool)) &&
+        !!event.path && event.is_error === false);
+    },
+  }),
+
+  Object.freeze({
     name: 'edit_applied',
     description: 'Matches a successfully applied native edit or write tool result.',
     events: ['tool_result'],

@@ -24,7 +24,7 @@ import { basename, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
 import { canonicalizeRepoPath, checkStoreFile, isPathInsideDir, writeFileAtomic } from '../packs/local-files.mjs';
-import { disabledRuleOptions, parseStackChoice, pickEnv } from '../adapters/env.mjs';
+import { disabledRuleOptions, parseCommaList, parseStackChoice, pickEnv } from '../adapters/env.mjs';
 import { buildPiAdapterCapabilities } from '../adapters/pi/index.mjs';
 import { DSH_BUILT_IN_RULES, buildDshAdapterCapabilities, checkoutRoot } from '../adapters/dsh/index.mjs';
 import {
@@ -169,6 +169,7 @@ Commands:
         --model <id>           Filter by model after headless adapter activation checks
         --stack <a,b|none>     Comma-separated stack packs, or none (default: detected from project files)
         --pack <path>          Explicit extra rule pack JSON path (repeatable)
+        MODULATOR_OPINIONS     Load comma-separated style packs (see packs/opinion)
         --no-universal         Exclude bundled universal pack
         --packs-dir <path>     Override bundled packs directory
         --full-digest          Show full SHA-256 digests
@@ -425,6 +426,7 @@ function cmdExplain(flags, io) {
     repoPath,
     stacks,
     detectStacks: stacks === null,
+    opinions: parseCommaList(readAdapterEnv('OPINIONS', adapter.id)),
     includeUniversal,
     extraPackPaths,
     registry,

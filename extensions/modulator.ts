@@ -21,7 +21,7 @@ import {
 	parseSkillBlock,
 } from "@earendil-works/pi-coding-agent";
 import { Type } from "typebox";
-import { disabledRuleOptions, parseStackChoice, pickEnv } from "../src/adapters/env.mjs";
+import { disabledRuleOptions, parseCommaList, parseStackChoice, pickEnv } from "../src/adapters/env.mjs";
 import { buildReviewBrief } from "../src/adapters/review-brief.mjs";
 import { fileCheckRules, stackDigestRoles } from "../src/adapters/stack-session.mjs";
 import {
@@ -772,6 +772,7 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 				...(options.packsDir ? { packsDir: options.packsDir } : {}),
 				repoPath: ctx.cwd,
 				stacks: v2Stacks ?? [],
+				opinions: parseCommaList(pickEnv(process.env, "PI_MODULATOR_OPINIONS", "MODULATOR_OPINIONS")),
 				// The stack rules run only in build, so an isolated reviewer has no use for them.
 				detectStacks: v2Stacks === null && v2ReviewDepth === 0,
 				registry: v2Registry,
