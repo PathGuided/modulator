@@ -55,13 +55,15 @@ pi install ./modulator
 pi -e ./extensions/modulator.ts
 ```
 
-Modulator starts in the low-cost **`chat`** role, which only helps the agent recover from failed tool calls, trims long output, and blocks broad searches outside the repository. It leaves out the finish checks, workspace facts, edit and batching reminders, TypeScript and Elixir stack rules, and self-review. For coding work, start Pi in **`build`**:
+Modulator starts in the low-cost **`chat`** role, which only helps the agent recover from failed tool calls and trims long output. It leaves out the finish checks, workspace facts, edit and batching reminders, TypeScript and Elixir stack rules, and self-review. For coding work, start Pi in **`build`**:
 
 ```sh
 pi --modulator-role build
 ```
 
 > **Extra cost:** the first time the agent stops with uncommitted changes in the checkout or commits it made during the build, `build` can start one self-review session, which your model provider bills. Add `--modulator-no-review` to skip it. Self-review and some other `build` rules [do not apply to frontier models](#roles-and-model-billing).
+
+If you did not choose a role, Modulator shows one notice per session when the agent first edits a source file in a Git repository, because `chat` does not check that code. To stay in `chat` without the notice, start with `--modulator-role chat`.
 
 To start in `build` every time, add `export MODULATOR_ROLE=build` to your Bash or Zsh profile and start a new shell. `/modulator build` switches a session that is already open; the workspace facts then arrive with your next prompt. A new session returns to the role you started Pi with.
 
@@ -81,7 +83,7 @@ Inspect or change behavior at any time:
 Both headless plugins live in this repository with zero runtime npm dependencies (`src/adapters/dsh/plugin.mjs` and `src/adapters/opencode/plugin.mjs`) and accept shared `MODULATOR_*` environment variables (`MODULATOR_ROLE`, `MODULATOR_MODE`, `MODULATOR_STACK`, `MODULATOR_DISABLE_RULES`, `MODULATOR_STATE_DIR`). Follow the setup snippets in:
 - **[DeepSeek Harness (`dsh`) adapter guide](docs/adapters/dsh-adapter.md)** (`4/7` capabilities)
 - **[OpenCode adapter guide](docs/adapters/opencode-adapter.md)** (`2/7` capabilities, `3/7` on OpenCode 2.x)
-- **[Getting Started walkthrough](docs/getting-started.md)** (2-minute harness quickstarts + `$0` disposable sandbox lab)
+- **[Getting Started walkthrough](docs/getting-started.md)** (2-minute harness quickstarts, [what runs in each setup](docs/getting-started.md#what-runs-in-each-setup) + `$0` disposable sandbox lab)
 
 ### 4. Run one unattended build or review (experimental)
 
@@ -116,13 +118,13 @@ Adapters capture structured observations (file excerpts, directory entries, Git 
 - **Tell** appends bounded guidance to the stable start prefix or turn tail.
 - **Change** normalizes tool inputs (subject to adapter approval parity) or compacts/offloads oversized outputs outside the checkout while preserving errors.
 - **Refuse** blocks an unsafe tool call or holds completion open with unresolved obligations.
-- **Review** runs an isolated same-model review session against a copy of the build workspace.
+- **Review** runs an isolated review session against a copy of the build workspace, on the build's model unless you [choose another](docs/cli-and-configuration.md#environment-variables-and-cli-flags).
 
 ### Roles and model billing
 
 - **`chat` (default):** Runs only lightweight ergonomics and output-hygiene rules (`edit-mismatch`, `missing-path`, `recover-truncated-write`, `offload-large-output`, `shell-output-compact`, `block-root-traversal`). Adds zero start-prompt bytes and zero extra sessions.
 - **`build`:** Adds workspace facts, [time limits for shell commands](packs/universal/README.md#time-limits-for-commands), regression and diff-hygiene gates, workhorse batching/edit habits, optional stack checks, and `fresh-self-review`.
-  > **Cost & privacy note for `build`:** Finishing a `build` on an eligible workhorse model can start **one isolated same-model review session**, which makes additional billable requests and sends the attached spec, your messages in the session, the builder's report, the diff, and inspected files to your configured provider. Frontier model families are excluded from automatic self-review by default. Disable automatic review anytime with `--modulator-no-review`, `MODULATOR_NO_REVIEW=1` (or `PI_MODULATOR_NO_REVIEW=1`), or `/modulator review-off`. No rule then checks that the diff was read, unless you [turn on `inspect-diff`](packs/universal/README.md#turn-on-inspect-diff). If a due review is skipped for another reason, such as failing checks or a spent budget, Pi shows a warning with the reason (on stderr without a UI).
+  > **Cost & privacy note for `build`:** Finishing a `build` on an eligible workhorse model can start **one isolated review session**, on the build's model by default. It makes additional billable requests and sends the attached spec, your messages in the session, the builder's report, the diff, and inspected files to that model's provider. If you set [`--modulator-review-model`](docs/cli-and-configuration.md#environment-variables-and-cli-flags), the other model's provider bills the review and receives this data. Frontier model families are excluded from automatic self-review by default. Disable automatic review anytime with `--modulator-no-review`, `MODULATOR_NO_REVIEW=1` (or `PI_MODULATOR_NO_REVIEW=1`), or `/modulator review-off`. No rule then checks that the diff was read, unless you [turn on `inspect-diff`](packs/universal/README.md#turn-on-inspect-diff). If a due review is skipped for another reason, such as failing checks or a spent budget, Pi shows a warning with the reason (on stderr without a UI).
 - **`review`:** Gives the reviewer a [short brief](docs/cli-and-configuration.md#review-brief) of the changed files and the attached spec (Pi only), and runs read-only caller tracing, live-probe reminders, and verdict-consistency gates. With a role selected at startup (`--modulator-role build` or `MODULATOR_ROLE=build`), `start` rules run on Turn 0. After a switch, they arrive [with the next prompt](docs/cli-and-configuration.md#start-rules-after-a-role-switch).
 
 **Replies cut off at the output limit:** Pi can end the run when a reply reaches the model's output limit before it calls a tool, for example while the model is still reasoning. In `build` and `review`, Modulator asks the model to continue, at most twice per session. Each time is one extra billable request. It does this on every model, including in the self-review session, and not in `chat`, in `silent` mode or after a configured spending or time limit is reached. The thinking level does not change. If the reply is still cut off, the run stops with a warning, without finish checks or self-review.
@@ -132,7 +134,7 @@ Adapters capture structured observations (file excerpts, directory entries, Git 
 ### Three-layer rule precedence (`team > stack > universal`)
 
 1. **Team (`.modulator/pack.json` or `.modulator/rules.json`)** — repository-local rules bound to your canonical repository path and exact SHA-256 digest via `modulator trust approve`. Unapproved team packs are skipped with a warning; they can never grant tool permissions or raise spend ceilings. Inspect `.modulator/config.json` separately, as adapters read it without pack approval.
-2. **Stack ([loaded automatically](docs/cli-and-configuration.md#automatic-stack-packs), or named with `--modulator-stack` or `MODULATOR_STACK`)** — toolchain packs for **[TypeScript on Node](packs/stack/typescript-node/README.md)** (compiler digest verification + ESM relative import recovery) and **[Elixir](packs/stack/elixir/README.md)** (Mix compile / ExUnit checks).
+2. **Stack ([loaded automatically](docs/cli-and-configuration.md#automatic-stack-packs), or named with `--modulator-stack` or `MODULATOR_STACK`)** — toolchain packs for **[TypeScript on Node](packs/stack/typescript-node/README.md)** (compiler digest verification + ESM relative import recovery) and **[Elixir](packs/stack/elixir/README.md)** (Mix compile / ExUnit checks), and finish checks for **[Rust](packs/stack/rust/README.md)**, **[Go](packs/stack/go/README.md)**, **[pytest](packs/stack/python-pytest/README.md)** and **[mypy](packs/stack/python-mypy/README.md)**.
 3. **Universal ([`packs/universal/README.md`](packs/universal/README.md))** — 23 cross-language rules for `chat`, `build`, and `review` (`inspect-diff` and `verify-after-edit` are [off by default](packs/universal/README.md#rules-that-are-off-by-default)), authored under a strict [zero-hint policy](packs/README.md#zero-hint-policy).
 
 A matching rule ID in a higher layer replaces the entire lower-layer rule; duplicate IDs within the same layer fail validation. See the [Rule Packs guide](packs/README.md).
@@ -215,6 +217,7 @@ In local mock-server probes of both `dsh` and OpenCode, `silent` mode produced H
 ```sh
 npm test      # Unit, contract, pack, adapter, replay, distillation, and E2E tests
 npm run demo  # Zero-API-key walkthrough (trust approval, active vs. silent build, scorecard)
+npm run rehearse # What reaches the model in each setup, from scripted sessions without model calls
 npm run smoke # End-to-end Pi CLI install, extension/skills load, and CLI smoke test
 ```
 

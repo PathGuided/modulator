@@ -1174,6 +1174,15 @@ export function validateRule(rule, options = {}) {
                 ruleId,
               );
             }
+            if (det.requiresTrigger && rule.when?.detector !== det.requiresTrigger) {
+              addIssue(
+                issues,
+                CONTRACT_ERROR_CODES.UNSUPPORTED_EXPECT_DETECTOR,
+                `${ep}.detector`,
+                `${ep}.detector: "${x.detector}" needs "${det.requiresTrigger}" as when.detector in the same rule`,
+                ruleId,
+              );
+            }
             const paramIssues = registry.validateDetectorParams(x.detector, x.params, `${ep}.params`, ruleId);
             issues.push(...paramIssues);
           }

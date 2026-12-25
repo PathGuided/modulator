@@ -1,6 +1,7 @@
+import './clear-settings.mjs';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
@@ -452,6 +453,52 @@ test('Pi integration: study silences only the chosen rule', async () => {
   assert.match(result.toolResults[1].appendedTexts[0], /Nearby entries/);
 });
 
+// node --test --test-name-pattern='candidate pack' test/pi-integration.test.mjs
+test('Pi integration: a study candidate pack applies as an approved team pack and is deleted before the model starts', async () => {
+  const cli = (...args) => execFileSync(process.execPath, [CLI, ...args], { encoding: 'utf8' });
+  const packDir = mkdtempSync(join(tmpdir(), 'pi-mod-int-pack-'));
+  const packPath = join(packDir, 'candidate-pack.json');
+  const tell = 'Check the callers of the changed routes.';
+  let presentAtFirstCall;
+  try {
+    const result = await runInProcessPi({
+      prompt: 'Update the routes.',
+      env: {
+        PI_MODULATOR_ENGINE: 'v2', PI_MODULATOR_PROFILE: '', PI_MODULATOR_ROLE: 'build', PI_MODULATOR_NO_REVIEW: '1',
+        PI_MODULATOR_AB_STAGE: 'build', PI_MODULATOR_TIMING_ARM: 't2-trigger', PI_MODULATOR_AB_CANDIDATE_PACK: packPath,
+      },
+      setup: ({ dir, stateDir }) => {
+        const repoPack = join(dir, '.modulator', 'pack.json');
+        mkdirSync(join(dir, '.modulator'));
+        writeFileSync(repoPack, JSON.stringify({
+          schema_version: 'pathguided-modulator-rule-pack/v2', pack_id: 'test-candidate', layer: 'team', version: '0.1.0', owner: 'test',
+          rules: [{
+            id: 'check-callers', pack: 'team', description: 'Check callers after an edit.',
+            when: { event: 'tool_result', role: 'build', tool: ['edit'], detector: 'edit_applied' },
+            do: { tell }, limit: { per_session: 1 }, tags: [],
+          }],
+        }));
+        cli('rule', 'digest', repoPack, '--write');
+        cli('trust', 'approve', '--repo', dir, '--state-dir', stateDir);
+        renameSync(repoPack, packPath);
+      },
+      responses: [
+        () => {
+          presentAtFirstCall = existsSync(packPath);
+          return piAi.fauxAssistantMessage([piAi.fauxToolCall('edit', {
+            path: 'src/routes.mjs', edits: [{ oldText: "'/login'", newText: "'/signin'" }],
+          })], { stopReason: 'toolUse' });
+        },
+        () => piAi.fauxAssistantMessage('Done'),
+      ],
+    });
+    assert.equal(presentAtFirstCall, false);
+    assert.deepEqual(result.toolResults[0].appendedTexts, [tell]);
+  } finally {
+    rmSync(packDir, { recursive: true, force: true });
+  }
+});
+
 // node --test --test-name-pattern='hanging commands' test/pi-integration.test.mjs
 test('Pi integration: hanging commands are stopped at the limits a team pack sets', async () => {
   const cli = (...args) => execFileSync(process.execPath, [CLI, ...args], { encoding: 'utf8' });
@@ -534,6 +581,32 @@ test('Pi integration: an unread diff holds a build open only when a team pack tu
   assert.match(JSON.stringify(optedIn.toolResults[1].appendedTexts), reminder);
   assert.equal(optedIn.contexts.length, 4, 'the first finish was refused once');
   assert.match(JSON.stringify(optedIn.contexts.at(-1).messages), refusal);
+});
+
+// node --test --test-name-pattern='team file check' test/pi-integration.test.mjs
+test('Pi integration: a team file check refuses a finish until its command has passed', async () => {
+  const cli = (...args) => execFileSync(process.execPath, [CLI, ...args], { encoding: 'utf8' });
+  const use = (name, args) => () => piAi.fauxAssistantMessage([piAi.fauxToolCall(name, args)], { stopReason: 'toolUse' });
+  const run = await runInProcessPi({
+    prompt: 'Add a file.',
+    env: { PI_MODULATOR_ENGINE: 'v2', PI_MODULATOR_PROFILE: '', PI_MODULATOR_ROLE: 'build', PI_MODULATOR_NO_REVIEW: '1' },
+    setup: ({ dir, stateDir }) => {
+      const pack = JSON.parse(/```json\r?\n([\s\S]*?)```/.exec(readFileSync(new URL('../packs/README.md', import.meta.url), 'utf8'))[1]);
+      pack.rules[0].when.params.globs = ['src/**'];
+      pack.rules[0].expect.params.command_patterns = ['node --check *'];
+      mkdirSync(join(dir, '.modulator'));
+      writeFileSync(join(dir, '.modulator', 'pack.json'), JSON.stringify(pack));
+      cli('trust', 'approve', '--repo', dir, '--state-dir', stateDir);
+    },
+    responses: [
+      use('bash', { command: 'mkdir -p src && echo "export {};" > src/new.mjs' }),
+      () => piAi.fauxAssistantMessage('Done'),
+      use('bash', { command: 'node --check src/new.mjs' }),
+      () => piAi.fauxAssistantMessage('Done'),
+    ],
+  });
+  assert.match(JSON.stringify(run.contexts[2].messages), /The code changed after the last passing/);
+  assert.equal(run.contexts.length, 4, 'the finish after the check was accepted');
 });
 
 // node --test --test-name-pattern='without a UI' test/pi-integration.test.mjs

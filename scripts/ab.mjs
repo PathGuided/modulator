@@ -48,8 +48,8 @@ import { deflateRawSync } from 'node:zlib';
 import { spawnPi, stopPi } from '../src/adapters/pi/pi-process.mjs';
 import { reviewFinishFields } from '../src/adapters/pi/spawn-review.mjs';
 import { buildPiAdapterCapabilities } from '../src/adapters/pi/index.mjs';
-import { computePackDigest, validateRulePack } from '../src/contracts/index.mjs';
-import { timingRules } from '../src/core/timing.mjs';
+import { commandMatch, computePackDigest, validateRulePack } from '../src/contracts/index.mjs';
+import { timingExclusion, timingRules } from '../src/core/timing.mjs';
 import { createDefaultRegistry } from '../src/detectors/index.mjs';
 import { hangupStopsRun } from '../src/hangup.mjs';
 import {
@@ -64,6 +64,7 @@ import {
 import {
   assertPackNoPrivilegeExpansion,
   createTrustStore,
+  DEFAULT_BUNDLED_PACKS_DIR,
   discoverPacks,
   loadPackFile,
   resolvePacks,
@@ -163,7 +164,7 @@ Options:
   --stack LIST                  Comma-separated v2 stack packs (e.g. typescript-node,elixir)
   --disable-rule LIST           Comma-separated v2 rule IDs to disable (or target for rule-disabled arm)
   --silent-rule LIST            Comma-separated v2 rule IDs for silent evaluation (or rule-silent arm)
-  --candidate-pack PATH         Verified private team pack JSON to stage and approve per run in isolated task copies
+  --candidate-pack PATH         Verified private team pack JSON to approve per run; no working copy contains it
   --candidate-digest DIGEST     Optional SHA-256 digest pin (sha256:<64-hex> or <64-hex>) for --candidate-pack
   --no-review                   Disable extra isolated same-model Review calls in v2
   --frontier-model PROV/MODEL   Frontier reference model selector for p3-frontier arm
@@ -1008,11 +1009,11 @@ export function buildArmPiInvocation({
   disableRules = [],
   silentRules = [],
   noReview = false,
-  upfrontGuidancePath = null,
   yokedSchedulePath = null,
   yokedSeed = 0,
   recordsDir = null,
   stateDir = null,
+  candidatePackPath = null,
   thinking = null,
   tools = DEFAULT_PARITY_TOOLS,
   role = 'build',
@@ -1089,6 +1090,7 @@ export function buildArmPiInvocation({
       env.PI_MODULATOR_STATE_DIR = stateDir;
       env.PI_MODULATOR_AB_STAGE = role;
     }
+    if (candidatePackPath) env.PI_MODULATOR_AB_CANDIDATE_PACK = candidatePackPath;
     if (overrides.disabledRules.length > 0) {
       env.PI_MODULATOR_DISABLE_RULES = overrides.disabledRules.join(',');
     }
@@ -1097,9 +1099,6 @@ export function buildArmPiInvocation({
     }
     if (isTimingArm(normalizedArm)) {
       env.PI_MODULATOR_TIMING_ARM = normalizedArm;
-    }
-    if (upfrontGuidancePath && isUpfrontArm(normalizedArm)) {
-      env.PI_MODULATOR_UPFRONT_GUIDANCE = upfrontGuidancePath;
     }
     if (normalizedArm === 't4-yoked-reminder') {
       if (yokedSchedulePath) env.PI_MODULATOR_YOKED_SCHEDULE = yokedSchedulePath;
@@ -1307,7 +1306,25 @@ function exportTaskHead(repo, dest, modulatorOnly = false) {
   return true;
 }
 
-function copyRepository(repo, work) {
+// The model can read every file of its working copy, and the first commit keeps a deleted one.
+// Leave out the candidate pack, and the repository's own pack that it replaces.
+function dropPackCopies(repo, work, candidatePath) {
+  const root = physicalPath(work);
+  const source = physicalPath(repo);
+  const paths = new Set(['.modulator/pack.json']);
+  // A candidate can be a link in the task, or point to a file committed there.
+  const link = join(physicalPath(dirname(candidatePath)), basename(candidatePath));
+  for (const file of [link, physicalPath(candidatePath)]) {
+    if (isPathInside(file, source)) paths.add(relative(source, file));
+  }
+  for (const path of paths) {
+    const copy = join(root, path);
+    // A linked folder can lead to files of the original checkout.
+    if (isPathInside(physicalPath(dirname(copy)), root)) rmSync(copy, { force: true });
+  }
+}
+
+function copyRepository(repo, work, candidatePath = null) {
   const git = (...args) => runToolSync('git', args, { cwd: work, encoding: 'utf8' });
   mkdirSync(work, { recursive: true });
   if (!exportTaskHead(repo, work)) {
@@ -1316,6 +1333,7 @@ function copyRepository(repo, work) {
       filter: src => !src.endsWith('/.git') && !src.includes('/.git/'),
     });
   }
+  if (candidatePath) dropPackCopies(repo, work, candidatePath);
   git('init', '--quiet');
   git('add', '.');
   const commit = git(
@@ -1366,6 +1384,12 @@ function amendSyntheticBaseCommit(work) {
   }
 }
 
+/** Path of the user's upfront guidance file for a task, or null when the runner writes the text itself. */
+function upfrontGuidanceSource(flagPath, task, tasksDir) {
+  if (flagPath) return resolve(flagPath);
+  return task?.upfront_guidance ? resolve(tasksDir ?? process.cwd(), task.upfront_guidance) : null;
+}
+
 /**
  * Load fixed-text upfront guidance for Timing Hypothesis upfront arms (`t1-upfront`,
  * `t3-upfront-trigger`). Uses explicit `--upfront-guidance <path>` or `task.upfront_guidance`
@@ -1377,12 +1401,7 @@ export function loadUpfrontGuidanceText({
   tasksDir = null,
   studyRules = [],
 } = {}) {
-  let sourcePath = upfrontGuidancePath ? resolve(upfrontGuidancePath) : null;
-  if (!sourcePath && task?.upfront_guidance) {
-    sourcePath = isAbsolute(task.upfront_guidance)
-      ? task.upfront_guidance
-      : resolve(tasksDir ?? process.cwd(), task.upfront_guidance);
-  }
+  const sourcePath = upfrontGuidanceSource(upfrontGuidancePath, task, tasksDir);
   if (sourcePath) {
     if (!existsSync(sourcePath)) {
       throw new Error(`Upfront guidance file does not exist: ${sourcePath}`);
@@ -1428,43 +1447,6 @@ export function stageUpfrontAgentsMd(workDir, guidanceText) {
     sha256: sha256Hex(trimmed),
     appendedToExisting,
   };
-}
-
-/**
- * Stage `disabled_rules` into `<workDir>/.modulator/config.json` (merging cleanly with
- * any existing valid repo config) so v2 `discoverPacks` / `resolvePacks` enforces the
- * rule disablement natively inside Pi.
- */
-export function stageRepoDisabledRules(workDir, disabledRules = []) {
-  const cleaned = parseCommaList(disabledRules);
-  if (cleaned.length === 0) return null;
-
-  const modDir = join(workDir, '.modulator');
-  const configPath = join(modDir, 'config.json');
-  if (!requireRegularPath(modDir, true)) mkdirSync(modDir);
-
-  let existing = {};
-  if (requireRegularPath(configPath)) {
-    existing = JSON.parse(readFileSync(configPath, 'utf8'));
-    if (!existing || typeof existing !== 'object' || Array.isArray(existing)
-        || (Object.hasOwn(existing, 'disabled_rules') && !Array.isArray(existing.disabled_rules))) {
-      throw new Error('Invalid repository config at ' + configPath);
-    }
-  }
-
-  const mergedDisabled = [
-    ...new Set([
-      ...(Array.isArray(existing.disabled_rules) ? existing.disabled_rules : []),
-      ...cleaned,
-    ]),
-  ];
-  const nextConfig = {
-    schema_version: 'pathguided-modulator-config/v2',
-    ...existing,
-    disabled_rules: mergedDisabled,
-  };
-  writeFileSync(configPath, `${JSON.stringify(nextConfig, null, 2)}\n`, 'utf8');
-  return { configPath, disabledRules: mergedDisabled };
 }
 
 /**
@@ -1544,8 +1526,9 @@ export function loadVerifiedCandidatePack(packPath, {
 }
 
 /**
- * Stage a verified private candidate pack into `<workDir>/.modulator/pack.json` and approve
- * ONLY that exact `(canonicalWorkDir, packId, exactSha256Digest)` in an isolated per-run
+ * Stage a verified private candidate pack beside the per-run trust store, outside `workDir`,
+ * where the Pi extension loads and then deletes it. It replaces `<workDir>/.modulator/pack.json`.
+ * Approve ONLY that exact `(canonicalWorkDir, packId, exactSha256Digest)` in an isolated per-run
  * trust store (never mutating the user's global trust store).
  * Fails closed on symlinks, `.modulator/rules.json`, malformed existing packs, unrelated
  * existing `.modulator/pack.json` pack IDs, or candidates that drop existing repo rules.
@@ -1563,9 +1546,9 @@ export function stageCandidatePack(workDir, candidatePack, {
   }
 
   const modDir = join(workDir, '.modulator');
-  const packPath = join(modDir, 'pack.json');
+  const repoPackPath = join(modDir, 'pack.json');
   const rulesPath = join(modDir, 'rules.json');
-  const modDirExists = requireRegularPath(modDir, true);
+  requireRegularPath(modDir, true);
 
   if (lstatSync(rulesPath, { throwIfNoEntry: false })) {
     throw new Error(
@@ -1573,8 +1556,8 @@ export function stageCandidatePack(workDir, candidatePack, {
     );
   }
 
-  if (requireRegularPath(packPath)) {
-    const existing = loadPackFile(packPath, { expectedLayer: 'team', registry: createDefaultRegistry() });
+  if (requireRegularPath(repoPackPath)) {
+    const existing = loadPackFile(repoPackPath, { expectedLayer: 'team', registry: createDefaultRegistry() });
     if (!existing.ok) {
       throw new Error(`Task repository contains invalid .modulator/pack.json: ${existing.errors.join('; ')}`);
     }
@@ -1594,8 +1577,7 @@ export function stageCandidatePack(workDir, candidatePack, {
         );
       }
     }
-  } else if (!modDirExists) {
-    mkdirSync(modDir);
+    rmSync(repoPackPath);
   }
 
   const packToWrite = Object.hasOwn(candidatePack.pack, 'digest')
@@ -1608,7 +1590,10 @@ export function stageCandidatePack(workDir, candidatePack, {
     );
   }
 
-  writeFileSync(packPath, `${JSON.stringify(packToWrite, null, 2)}\n`, 'utf8');
+  const packPath = join(dirname(store.storePath), 'candidate-pack.json');
+  const packText = `${JSON.stringify(packToWrite, null, 2)}\n`;
+  mkdirSync(dirname(packPath), { recursive: true });
+  writeFileSync(packPath, packText, 'utf8');
 
   const approval = store.approve({
     repoPath: workDir,
@@ -1623,12 +1608,9 @@ export function stageCandidatePack(workDir, candidatePack, {
   }
 
   return {
+    ...candidatePack,
     packPath,
-    packId: candidatePack.packId,
-    version: candidatePack.version,
-    layer: candidatePack.layer,
-    digest: candidatePack.digest,
-    sourcePath: candidatePack.sourcePath,
+    packText,
     trustStorePath: store.storePath,
     repoPath: approval.entry.repo_path,
   };
@@ -1665,6 +1647,7 @@ export function computeArmRuleInventory({
     repoPath: workDir,
     stacks: parseCommaList(stacks),
     includeFailedTeamPacks: true,
+    extraPackPaths: candidatePack ? [candidatePack.packPath ?? candidatePack.sourcePath] : [],
     registry,
   });
   const mergedDisabled = [
@@ -1815,8 +1798,65 @@ export function computeArmRuleInventory({
     otherRulesSignature,
     studyRules,
     review,
+    resolution,
     ...(Object.keys(candidateRuleProvenance).length > 0 ? { candidateRuleProvenance } : {}),
   };
+}
+
+// Pi accepts an allowlist or changes to the user's defaults. Only rule out built-ins
+// that the selection definitely excludes. Extensions can enable their own tools.
+function excludesRuleTools(required, tools) {
+  if (!required || !tools) return false;
+  const entries = tools.split(',').map(name => name.trim()).filter(Boolean);
+  if (!entries.length) return false;
+  const excluded = name => {
+    if (/^[+-]/.test(entries[0])) {
+      return entries.findLast(entry => entry.slice(1) === name) === '-' + name;
+    }
+    return !entries.some(pattern => commandMatch(pattern, name));
+  };
+  return required.every(name => {
+    // Pi reports both shell tools to the engine as bash.
+    if (name === 'bash') return excluded('bash') && excluded('powershell');
+    return ['read', 'edit', 'write', ...PARITY_DISCOVERY_TOOLS].includes(name) && excluded(name);
+  });
+}
+
+/** List the candidate pack's rules that cannot fire for any of `roles` in this arm, each with its cause. */
+function candidateRulesLeftOut({ arm, candidatePack, resolution, silentRules, roles, tools }) {
+  const own = entry => entry.pack_digest === candidatePack.digest;
+  return candidatePack.pack.rules.flatMap(({ id }) => {
+    const rule = resolution.activeRules.find(entry => entry.rule.id === id && own(entry))?.rule;
+    const ruleRoles = rule?.when.role ? [rule.when.role].flat() : roles;
+    const reason = !rule ? resolution.explain.find(entry => entry.rule_id === id && own(entry))?.reason ?? 'it is not active'
+      : silentRules.includes(id) ? '--silent-rule stops it from acting'
+        : !ruleRoles.some(role => roles.includes(role)) ? `it runs only in the role ${ruleRoles.join(' or ')}`
+          : excludesRuleTools(rule.when.tool, tools) ? `--tools excludes every matching tool (${rule.when.tool.join(', ')})`
+            : isTimingArm(arm) ? timingExclusion(rule) : null;
+    return reason ? [{ id, reason }] : [];
+  });
+}
+
+/** Stop when an arm would run without any of the candidate's rules. Warn when it leaves some out. */
+function reportRulesLeftOut(checks, { packId }) {
+  const describe = rules => [...new Set(rules.map(({ id, reason }) => `${id} (${reason})`))].join('; ');
+  const working = new Set(checks.filter(check => check.leftOut.length < check.total).map(check => check.arm));
+  const idle = checks.filter(check => !working.has(check.arm));
+  if (idle.length) {
+    const arms = [...new Set(idle.map(check => check.arm))].join(', ');
+    throw new Error(`No rule under test from candidate pack "${packId}" can fire in ${arms}: ${describe(idle.flatMap(check => check.leftOut))}. Change the pack, or leave it out of this run.`);
+  }
+  const warnings = new Map();
+  for (const { arm, task, leftOut } of checks.filter(check => check.leftOut.length)) {
+    const rules = describe(leftOut);
+    const seen = warnings.get(rules) ?? { arms: new Set(), tasks: new Set() };
+    warnings.set(rules, seen);
+    seen.arms.add(arm);
+    seen.tasks.add(task);
+  }
+  for (const [rules, { arms, tasks }] of warnings) {
+    console.error(`WARNING: rules of candidate pack "${packId}" that cannot fire in ${[...arms].join(', ')} on ${[...tasks].join(', ')}: ${rules}.`);
+  }
 }
 
 function copyTaskModulatorDir(repo, destWork) {
@@ -1859,6 +1899,7 @@ export function preflightV2Runs({ opts, tasks, candidatePack = null }) {
   }
 
   const reviews = []; // Whether each task's rules-plus-review build could run a review.
+  const ruleChecks = []; // Which of the candidate's rules each arm leaves out, per task.
   const preflightRoot = mkdtempSync(join(realpathSync(tmpdir()), 'modulator-ab-preflight-'));
   try {
     for (let taskIdx = 0; taskIdx < tasks.length; taskIdx += 1) {
@@ -1870,9 +1911,10 @@ export function preflightV2Runs({ opts, tasks, candidatePack = null }) {
         copyTaskModulatorDir(task.repo, workDir);
 
         let trustStore = null;
+        let stagedCandidatePack = null;
         if (verifiedCandidatePack) {
           trustStore = createTrustStore({ stateDir });
-          stageCandidatePack(workDir, verifiedCandidatePack, { trustStore });
+          stagedCandidatePack = stageCandidatePack(workDir, verifiedCandidatePack, { trustStore });
         }
 
         const overrides = resolveArmRuleOverrides({
@@ -1880,11 +1922,8 @@ export function preflightV2Runs({ opts, tasks, candidatePack = null }) {
           disableRules: opts.disableRules,
           silentRules: opts.silentRules,
         });
-        if (overrides.disabledRules.length > 0) {
-          stageRepoDisabledRules(workDir, overrides.disabledRules);
-        }
 
-        const { review } = computeArmRuleInventory({
+        const { review, resolution } = computeArmRuleInventory({
           arm,
           workDir,
           stacks: opts.stacks,
@@ -1895,14 +1934,31 @@ export function preflightV2Runs({ opts, tasks, candidatePack = null }) {
           role: task.role,
           candidateRuleIds,
           trustStore,
-          candidatePack: verifiedCandidatePack,
+          candidatePack: stagedCandidatePack,
         });
+        // These arms compare against the rules, or use a guidance text given by the user.
+        const needsNoRule = ['t0-none', 'rule-disabled', 'rule-silent'].includes(arm)
+          || (arm === 't1-upfront' && (opts.upfrontGuidance || task.upfront_guidance));
+        if (stagedCandidatePack && !needsNoRule) {
+          const reviewsLater = task.role === 'build' && opts.reviewRepair && opts.reviewRepairArms.includes(arm);
+          const underTest = id => arm !== 'rule-enabled' || candidateRuleIds.includes(id);
+          ruleChecks.push({
+            arm, task: task.name,
+            total: stagedCandidatePack.ruleIds.filter(underTest).length,
+            leftOut: candidateRulesLeftOut({
+              arm, candidatePack: stagedCandidatePack, resolution, silentRules: overrides.silentRules, tools: opts.tools,
+              roles: reviewsLater ? [task.role, 'review'] : [task.role],
+            }).filter(({ id }) => underTest(id)),
+          });
+        }
         if (arm === 'p2-default-pack') reviews.push({ task: task.name, ...review });
       }
     }
   } finally {
     rmSync(preflightRoot, { recursive: true, force: true });
   }
+
+  if (verifiedCandidatePack) reportRulesLeftOut(ruleChecks, verifiedCandidatePack);
 
   const unreviewed = reviews.filter(review => !review.eligible);
   if (unreviewed.length) {
@@ -2347,6 +2403,7 @@ function buildRunForbiddenPaths({
   outDir = null,
   workDir = null,
   sandboxDenyRead = [],
+  studyFiles = null,
 }) {
   const workVariants = expandPathVariants(workDir);
   const stagedDirVariants = stagedSpec?.stagedDir ? expandPathVariants(stagedSpec.stagedDir) : [];
@@ -2370,6 +2427,17 @@ function buildRunForbiddenPaths({
 
   if (outDir && !isUnsafeBroadForbiddenRoot(outDir)) {
     entries.push({ path: outDir, label: 'out_dir' });
+  }
+
+  // The runner's process shows these paths and the location of this package to the model.
+  if (studyFiles) entries.push({ path: DEFAULT_BUNDLED_PACKS_DIR, label: 'bundled_packs' });
+  for (const [label, file] of Object.entries(studyFiles ?? {})) {
+    if (!file) continue;
+    const dir = dirname(file);
+    entries.push({ path: isUnsafeBroadForbiddenRoot(dir) ? file : dir, label });
+    // A file symlink can lead outside its parent's physical directory.
+    const target = safePhysicalPath(file);
+    if (!isPathInside(target, safePhysicalPath(dir))) entries.push({ path: target, label });
   }
 
   for (const denyPath of sandboxDenyRead ?? []) {
@@ -2419,16 +2487,31 @@ function extractCandidatePathAt(str, startIdx) {
   return str.slice(startIdx, end);
 }
 
+// An echo or printf argument, which only prints a value, or a variable as $NAME, ${NAME} or $env:NAME.
+const PRINT_OR_VARIABLE =
+  /(?:^|[;&|\n(\x60"'])\s*(?:echo|printf)\b[^;&|\n<>()\x60]*|(?<!\\)\$(?:\{(?:env:)?(\w+)\}|(?:env:)?(\w+))/gi;
+
+/** Put the values of the runner's variables into a command. This does not emulate a shell. */
+function expandRunnerVariables(command, variables) {
+  return command.replace(PRINT_OR_VARIABLE, (match, braced, plain) => {
+    const name = braced ?? plain;
+    // A command that sets the variable itself does not use the runner's value.
+    return name && Object.hasOwn(variables, name) && !command.includes(name + '=') ? variables[name] : match;
+  });
+}
+
 /**
  * Audit a run's `events.jsonl` tool calls for references to forbidden host paths
  * (original `task.spec` parent directory, `AB_TASK_DIR`/grader directories,
- * sibling `outDir` runs, or `--sandbox-deny-read` paths).
+ * sibling `outDir` runs, study files or `--sandbox-deny-read` paths). `variables` holds the
+ * environment values to use in commands.
  */
 export function auditRunContamination({
   eventsPath,
   workDir = null,
   stagedSpecPath = null,
   forbiddenPaths = [],
+  variables = {},
 } = {}) {
   const problems = new Set();
   let jsonlText = '';
@@ -2515,8 +2598,10 @@ export function auditRunContamination({
     const stringFields = collectArgStrings(args);
     const home = homedir();
 
-    for (const { field, value } of stringFields) {
+    for (const { field, value: rawValue } of stringFields) {
       const lowerField = String(field ?? '').toLowerCase();
+      const isCommand = lowerField === 'command' || lowerField === 'cmd';
+      const value = isCommand ? expandRunnerVariables(rawValue, variables) : rawValue;
       // 1. Direct path-field resolution (handles relative and ~ paths).
       if (AUDIT_PATH_FIELD_NAMES.has(lowerField)) {
         const expanded = expandLeadingTilde(value.trim());
@@ -2563,7 +2648,7 @@ export function auditRunContamination({
 
       // 3. Resolve whole command arguments, including worktree symlinks,
       // quoted names and traversal embedded in the middle of a path.
-      if (workDir && (lowerField === 'command' || lowerField === 'cmd' || value.includes('..'))) {
+      if (workDir && (isCommand || value.includes('..'))) {
         for (const token of pathTokens(value)) {
           const hit = matchForbidden(resolve(workDir, token));
           if (hit) recordSuspicious(hit);
@@ -3152,13 +3237,14 @@ function chargeReviews(metrics, observations) {
 
 async function runStages({
   opts, task, arm, work, dir, baseSha, stagedSpec,
-  upfrontGuidancePath = null, yokedSchedulePath = null, recordsDir = null, stateDir = null,
-  sandboxProfile = null,
+  yokedSchedulePath = null, recordsDir = null, stateDir = null,
+  candidatePack = null, sandboxProfile = null,
 }) {
   const specPath = stagedSpec?.stagedPath ?? null;
   const totalBudgetMs = opts.timeoutMs;
   const phases = {};
   const logs = [];
+  const runnerEnv = {};
   let lastRun = { code: null, signal: null };
   let reviewPayload;
   let selfReview = null;
@@ -3202,21 +3288,24 @@ async function runStages({
       disableRules: opts.disableRules,
       silentRules: opts.silentRules,
       noReview: opts.noReview,
-      upfrontGuidancePath,
       yokedSchedulePath,
       yokedSeed: opts.yokedSeed,
       recordsDir,
       stateDir,
+      candidatePackPath: candidatePack?.packPath,
       thinking: opts.thinking,
       tools: opts.tools,
     });
     effectiveModel = invocation.model;
     const { args, env } = invocation;
     if (stateDir) env.PI_MODULATOR_AB_STAGE = stage;
+    Object.assign(runnerEnv, env);
     const outFile = join(dir, primary ? 'events.jsonl' : stage + '-events.jsonl');
     const budget = remaining();
     if (!budget.allowed) return exhaustBudget(stage);
 
+    // The extension deletes the file before the model starts, so every stage needs a new one.
+    if (candidatePack) writeFileSync(candidatePack.packPath, candidatePack.packText, 'utf8');
     lastRun = await runPi({
       pi: opts.pi,
       cwd: work,
@@ -3226,6 +3315,8 @@ async function runStages({
       timeoutMs: budget.timeoutMs,
       sandboxProfile,
       heldBack: credentialsToHoldBack(process.env, effectiveModel, opts.passEnv),
+    }).finally(() => {
+      if (candidatePack) rmSync(candidatePack.packPath, { force: true });
     });
     if (lastRun.stderr) stderr = (stderr + '\n[' + stage + '] ' + lastRun.stderr).slice(-4000);
     const log = requireRegularPath(outFile) ? readFileSync(outFile, 'utf8') : '';
@@ -3329,7 +3420,7 @@ async function runStages({
   const timedOut = exitReason === 'timeout';
   return {
     metrics, phases, selfReview, lastRun, stderr, timedOut, exitReason, cutoffStage, cutoffReason,
-    effectiveModel, emptyStageLog: logs.some(log => !log),
+    effectiveModel, runnerEnv, emptyStageLog: logs.some(log => !log),
     infra: detectInfraError(metrics, { ...lastRun, timedOut }),
   };
 }
@@ -3422,13 +3513,11 @@ async function runAb(values) {
 
 async function runEntry({ opts, entry, work, dir, tasksDir, scheduleLength, verifiedCandidatePack = null }) {
   const { sequenceIndex, repeat: n, task, arm } = entry;
-  copyRepository(task.repo, work);
+  copyRepository(task.repo, work, verifiedCandidatePack?.sourcePath);
 
-  // Stage v2 study inputs (upfront AGENTS.md, verified candidate .modulator/pack.json,
-  // and/or .modulator/config.json disabled_rules) into the synthetic task-start commit
-  // BEFORE computing baseSha so git status is clean and study inputs never leak into candidate.patch!
+  // Stage the upfront AGENTS.md into the synthetic task-start commit BEFORE computing baseSha
+  // so git status is clean and study inputs never leak into candidate.patch!
   let stagedUpfront = null;
-  let stagedUpfrontSourcePath = null;
   let stagedCandidatePack = null;
   let stagedRuleOverrides = { disabledRules: [], silentRules: [] };
   let yokedScheduleSummary = null;
@@ -3455,9 +3544,6 @@ async function runEntry({ opts, entry, work, dir, tasksDir, scheduleLength, veri
         disableRules: opts.disableRules,
         silentRules: opts.silentRules,
       });
-      if (stagedRuleOverrides.disabledRules.length > 0) {
-        stageRepoDisabledRules(work, stagedRuleOverrides.disabledRules);
-      }
     }
 
     ruleInventory = computeArmRuleInventory({
@@ -3471,7 +3557,7 @@ async function runEntry({ opts, entry, work, dir, tasksDir, scheduleLength, veri
       role: task.role,
       candidateRuleIds: [...opts.disableRules, ...opts.silentRules],
       trustStore,
-      candidatePack: verifiedCandidatePack,
+      candidatePack: stagedCandidatePack,
     });
 
     if (isUpfrontArm(arm)) {
@@ -3483,12 +3569,9 @@ async function runEntry({ opts, entry, work, dir, tasksDir, scheduleLength, veri
       });
       stagedUpfront = stageUpfrontAgentsMd(work, guidance.text);
       stagedUpfront.matchesRules = ruleInventory.studyRules.every(({ rule }) => guidance.text.includes(rule.do.tell));
-      stagedUpfrontSourcePath = guidance.sourcePath ?? stagedUpfront.path;
     }
 
-    if (stagedUpfront || stagedRuleOverrides.disabledRules.length > 0 || stagedCandidatePack) {
-      amendSyntheticBaseCommit(work);
-    }
+    if (stagedUpfront) amendSyntheticBaseCommit(work);
 
     if (arm === 't4-yoked-reminder') {
       const pairedT2Dir = join(opts.outDir, task.name, `t2-trigger-${n}`);
@@ -3532,7 +3615,7 @@ async function runEntry({ opts, entry, work, dir, tasksDir, scheduleLength, veri
     process.stdout.write(`[${sequenceIndex}/${scheduleLength}] ${task.name} [${task.role}] · ${arm} · run ${n}: `);
     const {
       metrics: rawMetrics, phases, selfReview, lastRun, stderr, timedOut, exitReason, cutoffStage, cutoffReason,
-      effectiveModel, infra, emptyStageLog,
+      effectiveModel, infra, emptyStageLog, runnerEnv,
     } = await runStages({
       opts,
       task,
@@ -3541,10 +3624,10 @@ async function runEntry({ opts, entry, work, dir, tasksDir, scheduleLength, veri
       dir,
       baseSha,
       stagedSpec,
-      upfrontGuidancePath: stagedUpfrontSourcePath,
       yokedSchedulePath,
       recordsDir,
       stateDir,
+      candidatePack: stagedCandidatePack,
       sandboxProfile,
     });
 
@@ -3555,12 +3638,17 @@ async function runEntry({ opts, entry, work, dir, tasksDir, scheduleLength, veri
       outDir: opts.outDir,
       workDir: work,
       sandboxDenyRead: opts.sandboxDenyRead,
+      studyFiles: opts.engine === 'v2' ? {
+        candidate_pack: verifiedCandidatePack?.sourcePath,
+        upfront_guidance: upfrontGuidanceSource(opts.upfrontGuidance, task, tasksDir),
+      } : null,
     });
     const contaminationAudit = auditRunContamination({
       eventsPath: join(dir, 'events.jsonl'),
       workDir: work,
       stagedSpecPath: specPath,
       forbiddenPaths,
+      variables: { HOME: homedir(), TMPDIR: tmpdir(), PWD: work, ...runnerEnv },
     });
 
     if (emptyStageLog && !contaminationAudit.problems?.some(p => p === 'empty_events' || p === 'missing_events')) {

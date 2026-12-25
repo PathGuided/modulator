@@ -19,6 +19,8 @@ import {
   extractTestRunObservation,
   isGitDiffCommand,
   isMixCheck,
+  projectPath,
+  realPathFact,
   startFacts,
 } from '../pi/observations.mjs';
 import { powerShellToPosix, readPowerShellResult } from '../../shell-command.mjs';
@@ -157,9 +159,8 @@ export function readDshFinalMessage(data) {
 
 /**
  * Extract the target path from a `dsh` tool argument object.
- * Absolute paths inside `cwd` are normalized to checkout-relative POSIX paths so
- * glob-based pack rules match consistently; escaping paths are preserved verbatim
- * so refusal rules (such as `block-root-traversal`) still see them.
+ * `projectPath` makes the path of a project file relative to `cwd`, so rules match it.
+ * `dsh` expands `~` but, unlike Pi, not `@` or a Git Bash drive such as `/c/`.
  */
 export function extractPathFromInput(input, cwd = null) {
   if (!input || typeof input !== 'object') return undefined;
@@ -172,13 +173,8 @@ export function extractPathFromInput(input, cwd = null) {
     input.target;
   if (typeof candidate !== 'string' || candidate.trim().length === 0) return undefined;
   const trimmed = candidate.trim();
-  if (cwd && isAbsolute(trimmed)) {
-    const inside = resolveInsideCheckout(cwd, trimmed);
-    if (inside.ok && inside.relPath) {
-      return inside.relPath.slice(0, 4096);
-    }
-  }
-  return trimmed.slice(0, 4096);
+  const expand = (path) => path.startsWith('~') ? expandToolPath(path) : path;
+  return (cwd ? projectPath(cwd, trimmed, expand) : trimmed).slice(0, 4096);
 }
 
 export function extractCommandFromInput(toolName, input) {
@@ -430,6 +426,8 @@ export function captureObservationsForEvent({
   elixirContext = null,
   elixirStartDigest = null,
   powerShellMix,
+  fileChecks = [],
+  fileStartDigests = null,
   gitTimeoutMs = DEFAULT_GIT_TIMEOUT_MS,
 }) {
   const safeElapsed = Math.max(0, Math.floor(Number.isFinite(elapsedMs) ? elapsedMs : 0));
@@ -442,7 +440,7 @@ export function captureObservationsForEvent({
   }
 
   const missing = Array.isArray(extraMissing) ? [...extraMissing] : [];
-  const facts = extraFacts && typeof extraFacts === 'object' ? { ...extraFacts } : {};
+  const facts = { ...(extraFacts && typeof extraFacts === 'object' ? extraFacts : {}), ...(path && cwd ? realPathFact(cwd, path) : {}) };
   if (commandUnreadable) facts.command_unreadable = true;
   const fileExcerpts = [];
   const dirListings = [];
@@ -528,7 +526,8 @@ export function captureObservationsForEvent({
     } else if (tool === 'write' && !isError && path && path.endsWith('.json')) {
       const cap = captureFileExcerpt(cwd, path);
       if (cap.excerpt) {
-        fileExcerpts.push(cap.excerpt);
+        // Detectors match an excerpt by the event's path, which can go through a link.
+        fileExcerpts.push({ ...cap.excerpt, path });
       } else if (cap.missing) {
         missing.push(cap.missing);
       }
@@ -572,13 +571,14 @@ export function captureObservationsForEvent({
     }
   }
 
-  if (tsContext || elixirContext || powerShellMix) {
+  if (tsContext || elixirContext || powerShellMix || fileChecks.length) {
     captureStackObservations({
       cwd, eventType, finishStatus, tool, command: (stackCheck || isEsmError) ? command : null,
       isError, exitCode, cancelled, timedOut, outputExcerpt, outputText,
       outputTruncated: diffTruncated,
       tsContext, elixirContext, elixirStartDigest, powerShellMix, gitTimeoutMs, gitObs, cmdAnalysis: tsContext ? cmdAnalysis : null, isPendingEsmRerun,
       captureTestRun: stackCheck,
+      fileChecks, fileStartDigests, shellCommand: command,
       facts, missing, testRuns,
     });
   }

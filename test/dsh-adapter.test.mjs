@@ -8,6 +8,7 @@ import {
   readFileSync,
   realpathSync,
   rmSync,
+  symlinkSync,
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -39,11 +40,13 @@ import {
   captureGitObservation,
   createDshAdapter,
   createDshUserMessage,
+  extractPathFromInput,
   extractTestRunObservation,
   isPathOutsideCheckout,
   normalizeDshToolName,
   resolveDshPluginConfig,
 } from '../src/adapters/dsh/index.mjs';
+import { createCordisMock } from '../scripts/stand-in-hosts.mjs';
 import {
   normalizeWindowsStoredPathInMessage,
   storeAndReference,
@@ -77,7 +80,7 @@ function makeTempWorkspace(prefix = 'dsh-adapter-test-', manifest = {}) {
   mkdirSync(scratchDir, { recursive: true });
 
   const files = {
-    'package.json': `${JSON.stringify({ name: 'dsh-fixture', type: 'module', ...manifest })}\n`,
+    'package.json': `${JSON.stringify({ name: 'dsh-fixture', type: 'module', scripts: { typecheck: 'tsc --noEmit' }, ...manifest })}\n`,
     'src/app.ts': 'export function greet(name: string): string {\n  return `hello ${name}`;\n}\n',
     'sample.txt': 'line one\nline two\nline three\n',
   };
@@ -116,12 +119,6 @@ function makePack(packId, layer, rules, extra = {}) {
   return { ...base, digest: computePackDigest(base) };
 }
 
-/**
- * In-process Cordis runtime mock mirroring DeepSeek Harness (`dsh` 0.3.0-rc.4) hooks:
- * `ctx.systemPrompt.section()`, `ctx.tools.guard()`, `agent/created`, `agent/pre-step`,
- * `tools/pre-execute`, `tools/execute`, `tools/post-execute`, `agent/turn-stopping`,
- * and `session/event`.
- */
 // `dsh` cannot change tool input.
 const WIDEN_READ_RULE = {
   id: 'widen-small-read-test',
@@ -129,179 +126,6 @@ const WIDEN_READ_RULE = {
   when: { event: 'tool_call', role: 'build', tool: ['read'], detector: 'always' },
   do: { change: 'widen_small_read' },
 };
-
-function createCordisMock({ cwd, defaultModel = { provider: 'mocklocal', model: 'mock-model' } }) {
-  const sections = [];
-  const guards = [];
-  const listeners = new Map();
-
-  function addListener(eventName, fn) {
-    if (!listeners.has(eventName)) listeners.set(eventName, []);
-    listeners.get(eventName).push(fn);
-    return () => {
-      const list = listeners.get(eventName) ?? [];
-      const idx = list.indexOf(fn);
-      if (idx >= 0) list.splice(idx, 1);
-    };
-  }
-
-  const ctx = {
-    systemPrompt: {
-      section(def) {
-        sections.push(def);
-        return () => {
-          const idx = sections.indexOf(def);
-          if (idx >= 0) sections.splice(idx, 1);
-        };
-      },
-    },
-    tools: {
-      guard(fn) {
-        guards.push(fn);
-        return () => {
-          const idx = guards.indexOf(fn);
-          if (idx >= 0) guards.splice(idx, 1);
-        };
-      },
-    },
-    get: (name) => name === 'workingDirectory'
-      ? { get: (session) => session?.workingDirectory ?? session?.header?.cwd ?? cwd }
-      : undefined,
-    on: addListener,
-  };
-
-  function makeAgent(sessionId = 'sess-parent-1', agentCwd = cwd) {
-    const steered = [];
-    return {
-      id: sessionId,
-      options: { ...defaultModel },
-      session: { id: sessionId, header: { cwd: agentCwd } },
-      steered,
-      steer(msg) {
-        steered.push(msg);
-      },
-    };
-  }
-
-  async function emitSerial(eventName, payload) {
-    for (const fn of [...(listeners.get(eventName) ?? [])]) {
-      await fn(payload);
-    }
-  }
-
-  async function runChain(eventName, args, terminal) {
-    const chain = [...(listeners.get(eventName) ?? [])];
-    let idx = 0;
-    const next = async () => {
-      if (idx < chain.length) {
-        const fn = chain[idx++];
-        return fn(...args, next);
-      }
-      return terminal();
-    };
-    return next();
-  }
-
-  function assembleSystemPrompt(agent, modelSelection = defaultModel) {
-    return sections.map((sec) => ({
-      name: sec.name,
-      order: sec.order,
-      interpolate: sec.interpolate,
-      text:
-        typeof sec.text === 'function'
-          ? sec.text({ scope: agent, session: agent.session, modelSelection })
-          : sec.text,
-    }));
-  }
-
-  async function preStep(agent, modelSelection = defaultModel) {
-    return runChain('agent/pre-step', [{ agent, modelSelection }], async () => ({
-      kind: 'continue',
-      messages: [],
-    }));
-  }
-
-  async function invokeTool({
-    agent,
-    callId,
-    name,
-    args = {},
-    execute,
-    bypassPreExecute = false,
-  }) {
-    const token = Symbol(`exec:${callId}`);
-    const exec = { callId, token, name, arguments: Object.freeze(structuredClone(args)), agent };
-
-    let preDecision = { kind: 'allow' };
-    if (!bypassPreExecute) {
-      preDecision = await runChain('tools/pre-execute', [exec], async () => ({ kind: 'allow' }));
-    }
-
-    let deniedReason = preDecision?.kind === 'deny' ? preDecision.reason : null;
-    if (!deniedReason) {
-      for (const guard of guards) {
-        const res = guard(exec);
-        if (res !== undefined) {
-          deniedReason = typeof res === 'string' ? res : res.reason;
-          break;
-        }
-      }
-    }
-
-    let executed = false;
-    let rawResult;
-    if (deniedReason) {
-      rawResult = {
-        content: [{ type: 'text', text: deniedReason }],
-        isError: true,
-        error: { info: { code: 'TOOL_DENIED' } },
-      };
-    } else {
-      rawResult = await runChain('tools/execute', [exec], async () => {
-        executed = true;
-        return execute(structuredClone(args));
-      });
-    }
-
-    const postDecision = await runChain('tools/post-execute', [exec, rawResult], async () => ({
-      kind: 'accept',
-    }));
-
-    return {
-      executed,
-      deniedReason,
-      rawResult,
-      postDecision,
-      finalContent: postDecision?.content ?? rawResult.content,
-      finalIsError: Boolean(rawResult.isError),
-      additionalContexts: postDecision?.additionalContexts ?? [],
-    };
-  }
-
-  async function turnStopping(agent, turn = 1) {
-    await emitSerial('agent/turn-stopping', { agent, turn });
-    return agent.steered;
-  }
-
-  function emitSessionEvent(agent, event) {
-    for (const fn of [...(listeners.get('session/event') ?? [])]) {
-      fn(agent.session, event);
-    }
-  }
-
-  return {
-    ctx,
-    sections,
-    guards,
-    makeAgent,
-    emitSerial,
-    assembleSystemPrompt,
-    preStep,
-    invokeTool,
-    turnStopping,
-    emitSessionEvent,
-  };
-}
 
 describe('DeepSeek Harness (dsh) v2 Adapter & Cordis Plugin (offline)', () => {
   it('conforms to assertImplementsAdapter and validateAdapterCapabilities with truthful headless flags', (t) => {
@@ -688,6 +512,69 @@ describe('DeepSeek Harness (dsh) v2 Adapter & Cordis Plugin (offline)', () => {
     handle.dispose();
   });
 
+  // node --test --test-name-pattern='through a link' test/dsh-adapter.test.mjs
+  it('matches a file through a link by either name, checks it, and never reads through a link out of the project', async (t) => {
+    const ws = makeTempWorkspace();
+    t.after(() => ws.cleanup());
+    for (const dir of ['shared', '@types']) mkdirSync(join(ws.repoDir, dir));
+    symlinkSync(join(ws.repoDir, 'shared'), join(ws.repoDir, 'src/linked'), 'junction');
+    symlinkSync(ws.outer, join(ws.repoDir, 'out'), 'junction');
+    const events = [];
+    const cordis = createCordisMock({ cwd: ws.repoDir });
+    const handle = attachDshModulator(cordis.ctx, {
+      cwd: ws.repoDir, stateDir: ws.stateDir, role: 'build', mode: 'active', env: {}, onEvent: (event) => events.push(event),
+      disabledRules: DSH_COMPATIBLE_DISABLED_RULES, bundled: false,
+      extraPacks: [makePack('link-pack', 'stack', [
+        ...Object.entries({ linked: 'src/linked/**', real: 'shared/**', types: '@types/**', out: 'out/**' }).map(([id, path]) => ({
+          id, pack: 'stack', when: { event: 'tool_result', tool: ['write'], path }, do: { tell: `<${id}>` }, limit: { cooldown_turns: 0 },
+        })),
+        { id: 'cut', pack: 'stack', when: { event: 'tool_result', detector: 'file_incomplete' }, do: { tell: '<cut {file}>' }, limit: { cooldown_turns: 0 } },
+        { id: 'unchecked', pack: 'stack', when: { event: 'finish', detector: 'edits_unchecked' }, do: { refuse: 'Unchecked: {unchecked_files}.' } },
+      ])],
+    });
+    assert.equal(handle.ok, true, JSON.stringify(handle));
+    const agent = cordis.makeAgent('sess-links');
+    await cordis.emitSerial('agent/created', { agent });
+    let calls = 0;
+    const write = async (file_path, content = '{}') => {
+      await cordis.preStep(agent);
+      const res = await cordis.invokeTool({
+        agent, callId: `w${++calls}`, name: 'write', args: { file_path, content },
+        execute: async () => {
+          writeFileSync(resolve(ws.repoDir, file_path), content);
+          return { content: [{ type: 'text', text: 'ok' }], isError: false };
+        },
+      });
+      const text = res.additionalContexts.map((c) => extractMessageText(c.content)).join('\n');
+      return [...text.matchAll(/<([^>]+)>/g)].map(([, note]) => note).sort();
+    };
+    for (const path of ['src/linked/a.json', join(ws.repoDir, 'src/linked/a.json')]) {
+      assert.deepEqual(await write(path), ['linked', 'real'], path);
+    }
+    assert.deepEqual(await write('shared/a.json'), ['real']);
+    assert.deepEqual(await write('src/linked/cut.json', '{"x":'), ['cut src/linked/cut.json', 'linked']);
+    for (const path of ['@types/a.json', join(ws.repoDir, '@types/a.json')]) {
+      assert.deepEqual(await write(path, '{"x":'), ['cut ./@types/a.json', 'types'], path);
+    }
+    for (const path of ['out/a.json', join(ws.repoDir, 'out/a.json')]) {
+      assert.deepEqual(await write(path, '{"x":'), ['out'], path);
+      const { observations } = events.at(-1);
+      assert.equal(observations.file_excerpts, undefined);
+      assert.ok(observations.missing_observations.includes('file_excerpt_escapes_checkout'));
+    }
+    mkdirSync(join(ws.outer, 'shared'));
+    assert.deepEqual(await write(join(ws.outer, 'shared/a.json')), []);
+    // Unlike Pi, `dsh` does not read `/c/repo` as `C:/repo`.
+    if (process.platform === 'win32' && /^[a-z]:/i.test(ws.repoDir)) {
+      const drivePath = `/${ws.repoDir[0]}${ws.repoDir.slice(2).replaceAll('\\', '/')}`;
+      assert.match(extractPathFromInput({ path: `${drivePath}/shared/a.json` }, ws.repoDir), /^[a-z]:\\[a-z]\\/i);
+    }
+    await write(join(ws.repoDir, 'src/linked/a.js'), 'export const a = 1;\n');
+    const steered = await cordis.turnStopping(agent);
+    assert.match(JSON.stringify(steered), /Unchecked: shared\/a\.js\./);
+    handle.dispose();
+  });
+
   it('delivers tell on start, allowed tool_call, success result, and isError result while isolating denied calls', async (t) => {
     const ws = makeTempWorkspace();
     t.after(() => ws.cleanup());
@@ -1034,6 +921,44 @@ describe('DeepSeek Harness (dsh) v2 Adapter & Cordis Plugin (offline)', () => {
     assert.equal((await cordis.turnStopping(agent)).length, 1);
   });
 
+  // node --test --test-name-pattern='dsh team file check' test/dsh-adapter.test.mjs
+  it('a dsh team file check needs a finished, passing command on the current files', async (t) => {
+    const ws = makeTempWorkspace();
+    t.after(ws.cleanup);
+    const cwd = ws.repoDir;
+    const pack = JSON.parse(/```json\r?\n([\s\S]*?)```/.exec(readFileSync(new URL('../packs/README.md', import.meta.url), 'utf8'))[1]);
+    mkdirSync(join(cwd, '.modulator'), { recursive: true });
+    writeFileSync(join(cwd, '.modulator', 'pack.json'), JSON.stringify(pack));
+    createTrustStore({ stateDir: ws.stateDir }).approve({ repoPath: cwd, pack });
+    const cordis = createCordisMock({ cwd });
+    const handle = attachDshModulator(cordis.ctx, {
+      cwd, stateDir: ws.stateDir, role: 'build', mode: 'active', env: {}, stacks: [], disabledRules: DSH_COMPATIBLE_DISABLED_RULES,
+    });
+    t.after(() => handle.dispose());
+    const agent = cordis.makeAgent('file-check');
+    await cordis.preStep(agent);
+    let call = 0;
+    const bash = (command, { change, value = { kind: 'exited', exitCode: 0 } } = {}) => cordis.invokeTool({
+      agent, callId: `bash-${++call}`, name: 'bash', args: { command },
+      execute: async () => {
+        change?.();
+        return { content: [], isError: false, value };
+      },
+    });
+    const isOpen = () => handle.engine.getOpenObligations(agent.session.id).some(o => o.rule_id === 'test-before-finish');
+    const edit = text => () => writeFileSync(join(cwd, 'src/app.ts'), text);
+    await bash('./edit', { change: edit('export const a = 1;') });
+    assert.equal(isOpen(), true);
+    await bash('npm test', { value: { kind: 'exited', exitCode: 1 } });
+    await bash('npm test', { value: { kind: 'background' } });
+    await bash('npm test', { change: edit('export const a = 2;') });
+    assert.equal(isOpen(), true);
+    assert.equal((await cordis.turnStopping(agent)).length, 1);
+    await cordis.preStep(agent);
+    await bash('npm test');
+    assert.equal(isOpen(), false);
+  });
+
   // node --test --test-name-pattern='dsh pwsh gates' test/dsh-adapter.test.mjs
   it('dsh pwsh gates accept a passing check and nothing they cannot read', async (t) => {
     const ws = makeTempWorkspace();
@@ -1348,7 +1273,7 @@ describe('DeepSeek Harness (dsh) v2 Adapter & Cordis Plugin (offline)', () => {
           });
         }
         const run = {
-          printed, logged, agent, bash, ws,
+          printed, logged, agent, bash, ws, engine: handle.engine,
           async edit(content = `export const version = ${++calls};\n`) {
             const path = join(ws.repoDir, 'src/app.ts');
             await cordis.preStep(agent);
@@ -1543,6 +1468,77 @@ describe('DeepSeek Harness (dsh) v2 Adapter & Cordis Plugin (offline)', () => {
           assert.deepEqual(parent.printed, []);
         });
       }
+
+      // node --test --test-name-pattern='shared file check' test/dsh-adapter.test.mjs
+      async function startFileCheck(t) {
+        const readme = readFileSync(new URL('../packs/README.md', import.meta.url), 'utf8');
+        const [rule] = JSON.parse(/```json\r?\n([\s\S]*?)```/.exec(readme)[1]).rules;
+        rule.pack = 'stack';
+        rule.expect.params.command_patterns = ['npm run lint'];
+        const parent = await start(t, { stacks: [], extraPacks: [makePack('lint', 'stack', [rule])] });
+        return { parent, lint: (run, result) => run.bash('npm run lint', result) };
+      }
+
+      it('shared file check: a pass in the subagent counts for its parent', async (t) => {
+        const { parent, lint } = await startFileCheck(t);
+        await parent.edit();
+        const child = await parent.subagent('child');
+        const isOpen = () => parent.engine.getOpenObligations(parent.agent.id).some(o => o.rule_id === 'test-before-finish');
+        await child.bash('node --test', { output: '# pass 1\n# fail 0\n' });
+        assert.equal(isOpen(), true, 'another passing check of the subagent does not count');
+        await lint(child);
+        await parent.stop();
+        parent.end();
+        assert.deepEqual(refusals(parent), []);
+        assert.deepEqual(parent.printed, []);
+      });
+
+      it('shared file check: a pass in the parent counts for its subagent', async (t) => {
+        const { parent, lint } = await startFileCheck(t);
+        const child = await parent.subagent('child');
+        await child.edit();
+        await lint(parent);
+        await child.stop();
+        child.end();
+        assert.deepEqual(refusals(child), []);
+      });
+
+      it('shared file check: one that the subagent leaves open holds the parent until it passes', async (t) => {
+        const { parent, lint } = await startFileCheck(t);
+        const child = await parent.subagent('child');
+        await child.edit();
+        await child.giveUp();
+        assert.deepEqual(parent.printed, []);
+        await parent.stop();
+        assert.equal(refusals(parent).length, 1);
+        await lint(parent);
+        await parent.stop();
+        parent.end();
+        assert.deepEqual(parent.printed, []);
+      });
+
+      it('shared file check: a failed rerun takes the pass back for both', async (t) => {
+        const { parent, lint } = await startFileCheck(t);
+        const child = await parent.subagent('child');
+        await child.edit();
+        await parent.edit();
+        await lint(parent);
+        await lint(child, { exitCode: 1 });
+        await parent.stop();
+        await child.stop();
+        assert.equal(refusals(parent).length, 1);
+        assert.equal(refusals(child).length, 1);
+      });
+
+      it('shared file check: a command that cannot start in the subagent does not hold the parent', async (t) => {
+        const { parent, lint } = await startFileCheck(t);
+        await parent.edit();
+        const child = await parent.subagent('child');
+        await lint(child, { exitCode: 127 });
+        await parent.stop();
+        parent.end();
+        assert.deepEqual(refusals(parent), []);
+      });
 
       it('reach the top agent when the agent between them ended first', async (t) => {
         const top = await start(t);

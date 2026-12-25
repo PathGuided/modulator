@@ -1,8 +1,9 @@
 // Pure, deterministic helper utilities for Pi Modulator v2 detectors.
 // Zero external dependencies; never touches filesystem, git, clock, network, or models.
 
+import { createHash } from 'node:crypto';
 import { posix } from 'node:path';
-import { globMatch } from '../contracts/patterns.mjs';
+import { canonicalJson, globMatch } from '../contracts/patterns.mjs';
 import {
   isCurrentDirectoryTool, npxCommandIndex, parseNpmArgs, parseShellCommand, pnpmLocalOptionWidth, testCaseName, testCheckKey,
 } from '../shell-command.mjs';
@@ -108,17 +109,21 @@ export const RE_MIX_NO_RESULT =
 // Tests against an existing build still report regressions, but cannot verify edited source.
 export const RE_ELIXIR_NON_CHECK_CMD = new RegExp(RE_MIX_NO_RESULT.source + String.raw`|(?:^|\s)--no-compile(?=[=\s]|$)`);
 
-// Accept only a single simple Mix invocation. The shell parser removes wrappers
-// that preserve its exit status and normalizes the executable, leaving arguments intact.
+// Settings that change where Mix builds or whether it goes online, not what it checks.
+const RE_MIX_SETTING = /^(?:MIX_ENV|MIX_OFFLINE|HEX_OFFLINE|MIX_BUILD_PATH|MIX_BUILD_ROOT|MIX_DEPS_PATH)=[\w./:@+-]+$/;
+
+// Accept one simple Mix check, or several joined by `&&`. The shell parser removes wrappers
+// that preserve the exit status and `2>&1`, and marks a pipe or `;` that can hide a failure.
 export function mixCheckCommand(command, cwd) {
   const text = command?.trim();
-  if (!text || /[^\w./:=@+ \t-]/.test(text) || RE_ELIXIR_NON_CHECK_CMD.test(text)) return null;
-  const tokens = parseShellCommand(text, cwd)?.segments[0]?.tokens;
-  if (!tokens) return null;
-  const tool = tokens[tokens[0]?.startsWith('MIX_ENV=') ? 1 : 0];
-  if (!tool || isCurrentDirectoryTool(tool, cwd)) return null;
-  const check = tokens.join(' ');
-  return /^(?:MIX_ENV=\w+ )?(?:[\w./:+-]+\/)?mix (?:compile|test)(?: [\w./:=@+-]+)*$/.test(check) ? check : null;
+  if (!text || /[^\w./:=@+ \t-]/.test(text.replace(/ 2>&1(?=\s|$)| && /g, ' ')) || RE_ELIXIR_NON_CHECK_CMD.test(text)) return null;
+  const checks = parseShellCommand(text, cwd)?.segments.map(({ tokens, masked }) => {
+    const start = tokens.findIndex(token => !RE_MIX_SETTING.test(token));
+    if (masked || start < 0 || isCurrentDirectoryTool(tokens[start], cwd)) return null;
+    const check = tokens.slice(start).join(' ');
+    return /^(?:[\w./:+-]+\/)?mix (?:compile|test)(?: [\w./:=@+-]+)*$/.test(check) ? tokens.join(' ') : null;
+  });
+  return checks?.length && checks.every(Boolean) ? checks.join(' && ') : null;
 }
 
 export const RE_EXECUTION_CMD =
@@ -129,7 +134,7 @@ const RE_SHELL_HOUSEKEEPING =
   /^\s*(?:git|cd|mkdir|rm|mv|cp|touch|chmod|echo|printf|export|set|which|sleep|kill)\b/;
 
 // Code whose behavior a check can exercise. Documentation, data, styles and lock files are not here.
-const RE_SOURCE_FILE =
+export const RE_SOURCE_FILE =
   /\.(?:[cm]?[jt]sx?|vue|svelte|py|rb|rs|go|java|kt|scala|swift|cs|php|c|cc|cpp|h|hpp|exs?|pl|sql|sh)$/i;
 
 export const RE_DEFECT_LANGUAGE =
@@ -162,6 +167,11 @@ export function normalizePath(value) {
   if (!path) return '';
   const normalized = posix.normalize(path);
   return normalized.length > 1 ? normalized.replace(/\/$/, '') : normalized;
+}
+
+/** The path of an event, or of the origin of a check, as Git lists it. The model can reach the file through a link. */
+export function gitPath(event) {
+  return normalizePath(event.real_path ?? event.observations?.facts?.real_path ?? event.path);
 }
 
 /**
@@ -288,6 +298,34 @@ export function evaluateInputDigestChange(
   if (hasVerified) return detectorResult(current !== verified);
   if (hasBaseline) return detectorResult(current !== baseline);
   return detectorResult(false);
+}
+
+/**
+ * Start of the fact names for one `files_edited` rule. The adapters and the detectors derive it from
+ * the rule's parameters, so evidence recorded for other files or commands never answers this rule.
+ */
+export function fileCheckPrefix(whenParams, expectParams) {
+  const id = canonicalJson([whenParams ?? null, expectParams ?? null]);
+  return `files_${createHash('sha256').update(id).digest('hex').slice(0, 12)}`;
+}
+
+/**
+ * Evaluate a tool result for a trigger on stack inputs or on the files of a rule: a failed rerun
+ * took back a passed check, or the inputs changed and nothing verified them.
+ */
+export function evaluateInputs(event, prefix) {
+  const facts = event?.observations?.facts ?? {};
+  const current = facts[`${prefix}_input_digest`];
+  const baseline = facts[`${prefix}_baseline_input_digest`];
+  // A failed rerun can invalidate a previously satisfied check without another edit.
+  if (facts[`${prefix}_check_invalidated`] && current && baseline && current !== baseline) return detectorResult(true);
+  return evaluateInputDigestChange(event, {
+    current,
+    previous: facts[`${prefix}_previous_input_digest`],
+    baseline,
+    verified: facts[`${prefix}_last_verified_input_digest`],
+    missingKey: `${prefix}_input_digest`,
+  });
 }
 
 /**
@@ -497,19 +535,22 @@ export function sourceEditedSinceCheck(event, state) {
   const results = getHistoryEvents(state).filter((ev) => ev.type === 'tool_result' && !(ev.seq >= event.seq));
   const sources = (git) => [...(git?.changed_files ?? []), ...(git?.untracked_files ?? [])]
     .filter((file) => RE_SOURCE_FILE.test(file));
-  const { git } = event.observations;
+  const { git, facts } = event.observations;
   const files = new Set();
   for (const ev of results.slice(results.findLastIndex(isCheckAttempt) + 1)) {
     if (ev.is_error || ev.cancelled) continue;
     const seen = ev.observations?.git;
     // A later commit takes the file out of the uncommitted changes, but not out of the work.
     const changed = seen?.head_sha === git.head_sha ? sources(git) : [...sources(git), ...sources(seen)];
-    const path = EDIT_TOOLS.has(ev.tool) ? `/${normalizePath(ev.path)}` : null;
+    const path = EDIT_TOOLS.has(ev.tool) ? gitPath(ev) : null;
     const command = SHELL_TOOLS.has(ev.tool) ? readShellCommand(ev.command ?? '').edits : null;
-    for (const file of changed) {
-      // The model's path can be absolute or relative to a folder inside the repository.
-      if (path ? path.endsWith(`/${file}`) || `/${file}`.endsWith(path) : command?.includes(basenamePosix(file))) files.add(file);
-    }
+    const isEdited = (file) => {
+      if (path === null) return command?.includes(basenamePosix(file));
+      // Pi reports the folder of its session in the repository, so a relative path names one file.
+      if (facts?.session_folder && !/^(?:\/|[A-Za-z]:)/.test(path)) return file === normalizePath(`${facts.session_folder}/${path}`);
+      return `/${path}`.endsWith(`/${file}`) || `/${file}`.endsWith(`/${path}`);
+    };
+    for (const file of changed) if (isEdited(file)) files.add(file);
   }
   return [...files].sort();
 }

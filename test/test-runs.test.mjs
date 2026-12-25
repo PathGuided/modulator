@@ -104,6 +104,39 @@ test('a masked exit code needs runner totals at the end of the output', () => {
   assert.equal(extractTestRunObservation({ command: 'npm test | head', exitCode: 0, outputText: PASSED }).passed_cases, undefined);
 });
 
+// node --test --test-name-pattern='launchers of pytest' test/test-runs.test.mjs
+test('launchers of pytest count as test runs, with and without a pipe', () => {
+  const read = (command, outputText, exitCode = 0) => extractTestRunObservation({ command, outputText, exitCode, isError: exitCode > 0 })?.passed;
+  for (const command of [
+    'python -m pytest', 'python3.12 -m pytest -q', '.venv/bin/python -m pytest tests', 'python -X dev -W error -m pytest', 'python -Bum pytest',
+    'uv run pytest', 'uv run --frozen pytest', 'uv run --with x pytest', 'uv --quiet run --python 3.12 -- pytest', 'uv run -m pytest',
+    'uv run --extra=dev python -m pytest', 'poetry run pytest', 'poetry -C api run pytest', 'pdm run -p api pytest', 'pipenv run python -m pytest',
+    'cd api && PYTHONPATH=. timeout 60 uv run pytest',
+  ]) {
+    assert.equal(read(command, ''), true, command);
+    assert.equal(read(command, '', 1), false, command);
+    assert.equal(read(`${command} 2>&1 | tail -5`, '===== 5 passed in 0.12s ====='), true, command);
+    assert.equal(read(`${command} 2>&1 | tail -5`, '1 failed, 5 passed in 0.12s'), false, command);
+    assert.equal(read(`${command} 2>&1 | tail -5`, ''), null, command);
+  }
+  for (const command of [
+    'uv pip install pytest', 'python -m pip install pytest', 'uv add --dev pytest', 'uv run --with pytest python app.py', 'uv run ruff check pytest',
+    'python pytest', 'python -c pytest', 'python app.py -m pytest', 'python -V -m pytest', 'uv run --help pytest', 'poetry add pytest', 'uv run',
+  ]) assert.equal(read(command, '5 passed in 0.12s'), undefined, command);
+});
+
+// node --test --test-name-pattern='pytest project aliases' test/test-runs.test.mjs
+test('pytest project aliases share history without combining different projects', () => {
+  for (const [short, long, other] of [
+    ['poetry -C api run pytest', 'poetry --directory api run pytest', 'poetry --directory web run pytest'],
+    ['poetry -P api run pytest', 'poetry --project=api run pytest', 'poetry --project=web run pytest'],
+    ['pdm run -p api pytest', 'pdm run --project api pytest', 'pdm run --project web pytest'],
+  ]) {
+    assert.equal(testCheckKey(short), testCheckKey(long), short);
+    assert.notEqual(testCheckKey(short), testCheckKey(other), short);
+  }
+});
+
 // ESLint prints the same totals for `--max-warnings`, which fails on warnings.
 // node --test --test-name-pattern='lint totals' test/test-runs.test.mjs
 test('lint totals fail a run only when they count errors', () => {
@@ -524,6 +557,12 @@ test('a check that passed and then failed only once holds the finish, but not a 
     ['a fix that was not checked', [['a', pass], ['b', fail]], 'c', ['Regressed: login.']],
     ['a rerun that passes', [['a', pass], ['b', fail], ['c', pass]], 'c', []],
     ['output without test names', [['a', '5 passed in 0.1s', 'pytest -q'], ['b', 'FAILED a.py::test_x', 'pytest -q']], 'b', ['pytest -q']],
+    ['pytest as a module', [['a', '5 passed in 0.1s', 'python -m pytest -q'], ['b', 'FAILED a.py::test_x', 'python -m pytest -q']], 'b', ['python -m pytest -q']],
+    ['the same suite through another launcher', [['a', '5 passed in 0.1s', 'pytest -q'], ['b', 'FAILED a.py::test_x', '.venv/bin/pytest -q'],
+      ['c', '5 passed in 0.1s', 'uv run --frozen pytest -q']], 'c', []],
+    ['the suite of another folder', [['a', '5 passed in 0.1s', 'uv run --directory api pytest'], ['b', 'FAILED a.py::test_x', 'uv run --directory=api pytest'],
+      ['c', '5 passed in 0.1s', 'uv run --directory web pytest']], 'c', ['uv run --directory=api pytest']],
+    ['a launcher that has no pytest', [['a', '5 passed in 0.1s', 'uv run pytest'], ['b', '/usr/bin/python3: No module named pytest', 'python3 -m pytest']], 'b', []],
     ['a file that no longer loads', [['a', pass], ['b', '✖ a.test.mjs (9ms)']], 'b', ['node --test']],
     ['two commands', [['a', pass], ['a', '', 'npm run lint'], ['b', fail], ['b', 'Error', 'npm run lint']], 'b', ['login', 'npm run lint']],
     ['a second failure', [['a', pass], ['b', fail], ['b', fail]], 'b', ['login']],
@@ -542,13 +581,13 @@ test('a check that passed and then failed only once holds the finish, but not a 
       observations: { git: { diff_sha256: `sha256:${revision.repeat(64)}` }, ...fields.observations },
     });
     for (const [revision, outputText, command = 'node --test'] of runs) {
-      const exitCode = /✖|FAILED|^Error/m.test(outputText) ? 1 : 0;
+      const exitCode = /✖|FAILED|^Error|No module/m.test(outputText) ? 1 : 0;
       const isError = exitCode > 0;
       emit(revision, {
         type: 'tool_result', tool: 'bash', call_id: `c${turn}`, command, is_error: isError, exit_code: exitCode,
         observations: { test_runs: [
           extractTestRunObservation({ command, outputText, exitCode, isError, revisionSha256: `sha256:${revision.repeat(64)}` }),
-        ] },
+        ].filter(Boolean) },
       });
     }
     const told = engine.getRecords().filter(({ opportunity }) => opportunity.rule_id === 'green-checkpoint').length;
@@ -692,7 +731,7 @@ test('verify-after-edit adds nothing when another check already holds the finish
     ['a.ts', ['ts-typecheck-before-finish', 'diff-hygiene']],
     ['a.mjs', ['diff-hygiene', 'verify-after-edit']],
   ]) {
-    const cwd = repo(t, { test: 'node --test' });
+    const cwd = repo(t, { test: 'node --test', typecheck: 'tsc --noEmit' });
     writeFileSync(join(cwd, 'tsconfig.json'), '{ "include": ["*.ts"] }');
     const adapter = createPiAdapter({ cwd, registry, reviewRunner: async () => ({ verdict: 'pass', findings: [] }) });
     const engine = createEngine({ packs, registry, capabilities: adapter.getCapabilities(), mode: 'active' });
@@ -990,6 +1029,9 @@ test('commands without a limit get a time limit by kind of command', async (t) =
     [{ command: 'npm test && npm run rollback' }, undefined],
     [{ command: 'node --test test/rollback.test.mjs' }, 600],
     [{ command: 'pytest -k rollback' }, 600],
+    [{ command: 'uv run pytest -k rollback' }, 600],
+    [{ command: 'uv run timeout 900 pytest' }, undefined],
+    [{ command: 'uv run alembic upgrade head' }, undefined],
   ]) {
     const event = { toolName: 'bash', toolCallId: 'call', input: { ...input } };
     await controller.onToolCall(event);
@@ -1335,6 +1377,20 @@ test('local Windows launchers and shadowed package scripts cannot verify a proje
     `${path('env')} tsc.cmd --noEmit`, `npx.cmd ${path('tsc.cmd')} --noEmit`,
   ]) assert.notEqual(analyzeVerificationCommand(`cd app && ${command}`, { cwd })?.isTypecheck, true, command);
   assert.equal(pi.isMixCheck(`${path('mix.bat')} test`, app), false);
+});
+
+// node --test --test-name-pattern='Mix check can set' test/test-runs.test.mjs
+test('a Mix check can set Mix options, merge stderr and follow another check', () => {
+  for (const command of [
+    'MIX_ENV=test MIX_OFFLINE=true mix test', 'MIX_OFFLINE=true MIX_ENV=test mix test 2>&1',
+    'MIX_DEPS_PATH=/cache/deps MIX_BUILD_PATH=_build/test mix compile --no-deps-check',
+    'mix compile --warnings-as-errors && MIX_ENV=test mix test 2>&1',
+  ]) assert.equal(pi.isMixCheck(command), true, command);
+  for (const command of [
+    'MIX_EXS=other.exs mix test', 'PATH=/tmp mix test', 'MIX_ENV=test', 'mix compile; mix test',
+    'mix compile && mix test | tail', 'mix compile || mix test', 'mix test & mix compile', 'mix test > out.log',
+    'mix test && true', 'cd ../other && mix test', 'mix compile && mix test --no-compile', 'mix compile && ./mix test',
+  ]) assert.equal(pi.isMixCheck(command), false, command);
 });
 
 // node --test --test-name-pattern='wrapped Mix' test/test-runs.test.mjs

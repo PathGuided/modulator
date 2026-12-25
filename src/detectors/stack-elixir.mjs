@@ -8,7 +8,7 @@ import {
   RE_ELIXIR_NON_CHECK_CMD,
   collectTestRuns,
   detectorResult,
-  evaluateInputDigestChange,
+  evaluateInputs,
   getChangedFiles,
   getLatestDiffSha256,
   hasMissingObservation,
@@ -30,9 +30,9 @@ function getCurrentElixirDigest(event, state) {
 
 function mixCheckKey(run) {
   const command = run.command.trim();
-  if (RE_ELIXIR_NON_CHECK_CMD.test(command) || /[;&|\r\n`$<>]/.test(command)) return null;
+  if (RE_ELIXIR_NON_CHECK_CMD.test(command)) return null;
   const target = run.target?.trim();
-  if (target && /^(?:elixir|mix):(?:compile|test)(?::.+)?$/i.test(target)) return target;
+  if (target && !/[;&|\r\n`$<>]/.test(command) && /^(?:elixir|mix):(?:compile|test)(?::.+)?$/i.test(target)) return target;
   return mixCheckCommand(command);
 }
 
@@ -46,8 +46,8 @@ export const STACK_ELIXIR_DETECTORS = Object.freeze([
       const facts = event?.observations?.facts ?? {};
       if (facts.elixir_inputs_untracked) return unverifiableResult(facts.elixir_inputs_untracked);
       const currentDigest = facts.elixir_input_digest;
-      const baselineDigest = facts.elixir_baseline_input_digest ?? state?.elixirBaselineInputDigest;
-      const verifiedDigest = facts.elixir_last_verified_input_digest ?? state?.elixirLastVerifiedInputDigest;
+      const baselineDigest = facts.elixir_baseline_input_digest;
+      const verifiedDigest = facts.elixir_last_verified_input_digest;
 
       if (event?.type === 'tool_result') {
         if (!isCancelledOrTimedOut(event) && EDIT_TOOLS.has(event.tool) && event.is_error === false) {
@@ -55,17 +55,7 @@ export const STACK_ELIXIR_DETECTORS = Object.freeze([
             return detectorResult(true);
           }
         }
-        // A failed rerun can invalidate a previously satisfied check without another edit.
-        if (facts.elixir_check_invalidated && currentDigest && baselineDigest && currentDigest !== baselineDigest) {
-          return detectorResult(true);
-        }
-        return evaluateInputDigestChange(event, {
-          current: currentDigest,
-          previous: facts.elixir_previous_input_digest,
-          baseline: baselineDigest,
-          verified: verifiedDigest,
-          missingKey: 'elixir_input_digest',
-        });
+        return evaluateInputs(event, 'elixir');
       }
 
       if (isCancelledOrTimedOut(event)) return unknownResult();

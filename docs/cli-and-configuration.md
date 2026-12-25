@@ -45,6 +45,8 @@ modulator transforms --json
 modulator facts --json
 ```
 
+To hold a finish until a command has passed on the files you name, start from the example in [Require a command after editing files](../packs/README.md#require-a-command-after-editing-files).
+
 Scaffold a starter team pack, stamp its canonical SHA-256 digest after editing, and validate it against the JSON schema, trusted registry, adapter capability profile (`--adapter pi|dsh|opencode|opencode2`), privilege boundary, generalizability lint, and repository-level rule ID collisions:
 
 ```sh
@@ -142,12 +144,18 @@ When nobody has chosen stacks, Pi, DSH, OpenCode and `modulator explain` load th
 | --- | --- |
 | `mix.exs` | `elixir` |
 | `tsconfig.json`, or a `package.json` that lists `typescript` in `dependencies` or `devDependencies` | `typescript-node` |
+| `Cargo.toml` | [`rust`](../packs/stack/rust/README.md) |
+| `go.mod` | [`go`](../packs/stack/go/README.md) |
+| `pytest.ini`, or pytest configured or listed in `pyproject.toml`, or configured in `setup.cfg` or `tox.ini` | [`python-pytest`](../packs/stack/python-pytest/README.md) |
+| `mypy.ini` or `.mypy.ini`, or mypy configured in `pyproject.toml` or `setup.cfg` | [`python-mypy`](../packs/stack/python-mypy/README.md) |
 
 - **Where it looks:** the folder where Pi started, or the checkout root in DSH and OpenCode, and files tracked by Git up to three folders below it. It skips `node_modules`, `deps`, `_build`, `vendor`, `test`, `tests`, `fixtures`, `__fixtures__` and `examples`, links that leave the project, and files over 1 MiB. A malformed `package.json` is ignored.
 - For each filename above, detection checks the starting folder first, then up to 200 matching tracked paths in subfolders, ordered by depth and then by path. If your project falls outside that range, set `MODULATOR_STACK` explicitly or use `modulator explain --stack typescript-node` to inspect a specific stack.
 - **When the rules apply:** only in `build`. Changes are tracked from the moment the session enters `build`.
-- **Cost:** in `build`, Modulator hashes the project's TypeScript or Elixir files after each edit and shell command. In a test project with 2,000 TypeScript files this added about 0.3 seconds each time.
+- **Cost:** in `build`, Modulator hashes the files of each loaded stack after each edit and shell command. In a test project with 2,000 TypeScript files this added about 0.3 seconds each time.
 - **Large projects:** Modulator cannot verify a stack's finish check when the stack has more than 4,000 files or 16 MiB of input, or when its files could not be listed or read since the session started. It then turns that check off, also for a stack that you named. The finish is not refused for it, self-review and the other rules still run, and the check is never recorded as passed. In Pi, `/modulator status` and `/modulator explain` give the reason. If the project drops below the limit during the session, the check applies again.
+- **Projects without a TypeScript compiler:** the TypeScript finish check is also off when no task file (such as `package.json` or a `Makefile`) names a type checker and no compiler is in `node_modules` or on `PATH`. If your project checks types in another way, name the command in a `package.json` script. The check then applies again.
+- **Rust, Go and Python projects without the tool:** the check is off when its command is not installed, could not start or found no tests. It applies again once the command has worked.
 - **See what was loaded:** `modulator explain`, `/modulator explain` and `/modulator status` name the file that caused each pack to load.
 - **Turn it off:** set `"stacks": []` in `.modulator/config.json`, or use `none` as the value of `MODULATOR_STACK`, `--modulator-stack` or `/modulator stack`.
 
@@ -169,7 +177,7 @@ To target DSH or OpenCode even when those overrides are set, replace `<state_dir
 
 | Shared variable | Per-harness override | Pi CLI flag | Default | Purpose |
 | --- | --- | --- | --- | --- |
-| `MODULATOR_ROLE` | `PI_MODULATOR_ROLE`, `DSH_MODULATOR_ROLE`, `OPENCODE_MODULATOR_ROLE` | `--modulator-role <chat\|build\|review\|ambient\|off>` | `chat` (`ambient` in v1) | Select the active role at session start. Finish checks, stack rules, and self-review need `build`. |
+| `MODULATOR_ROLE` | `PI_MODULATOR_ROLE`, `DSH_MODULATOR_ROLE`, `OPENCODE_MODULATOR_ROLE` | `--modulator-role <chat\|build\|review\|ambient\|off>` | `chat` (`ambient` in v1) | Select the active role at session start. Finish checks, stack rules, and self-review need `build`. In Pi, [a notice](#notice-in-the-default-role) says so if you did not choose a role. |
 | `MODULATOR_MODE` | `PI_MODULATOR_MODE`, `DSH_MODULATOR_MODE`, `OPENCODE_MODULATOR_MODE` | `--modulator-mode <active\|silent\|off>` | `active` | Deliver rules, observe silently (`0` injected bytes), or disable hooks. |
 | `MODULATOR_STACK` | `PI_MODULATOR_STACK`, `DSH_MODULATOR_STACK`, `OPENCODE_MODULATOR_STACK` | `--modulator-stack <names\|none>` | [detected](#automatic-stack-packs) | Enable comma-separated bundled stack packs (e.g. `typescript-node,elixir`), or `none`. |
 | `MODULATOR_DISABLE_RULES` | `PI_MODULATOR_DISABLE_RULES`, `DSH_MODULATOR_DISABLE_RULES`, `OPENCODE_MODULATOR_DISABLE_RULES` | *(config / env)* | *(none)* | Disable comma-separated rule IDs after pack resolution, in addition to `disabled_rules` in `.modulator/config.json`. |
@@ -181,6 +189,7 @@ To target DSH or OpenCode even when those overrides are set, replace `<state_dir
 | Pi CLI flag | Environment variable | Default | Purpose |
 | --- | --- | --- | --- |
 | `--modulator-no-review` | `MODULATOR_NO_REVIEW=1` / `PI_MODULATOR_NO_REVIEW=1` | `0` | Skip automatic isolated review at `build` completion. No rule then checks that the diff was read, unless you [turn on `inspect-diff`](../packs/universal/README.md#turn-on-inspect-diff). |
+| `--modulator-review-model <provider/model>` | `MODULATOR_REVIEW_MODEL` / `PI_MODULATOR_REVIEW_MODEL` | *(the build's model)* | Use another model for the isolated review of a `build`. Pi must be signed in to its provider, which bills the review and receives the attached spec, your messages, the diff and the files that the reviewer reads. The build's model still decides whether the review runs: frontier models get none. |
 | `--modulator-spec <path>` | `MODULATOR_SPEC` / `PI_MODULATOR_SPEC` | *(none)* | Parse and attach a `spec.md` file at startup. The isolated review of a `build` receives its full text as attached; attach it again after editing it. The agent can `read` this file outside the checkout, but no file beside it, while it is attached and unchanged. |
 | `--modulator-engine <v2\|v1>` | `MODULATOR_ENGINE` / `PI_MODULATOR_ENGINE` | `v2` | Select the v2 pack engine or [archived v1 profile compatibility](v1-compatibility.md). |
 | *(env only)* | `MODULATOR_OFF=1` / `PI_MODULATOR_OFF=1` | `0` | Disable Pi extension hooks completely. |
@@ -209,6 +218,15 @@ To target DSH or OpenCode even when those overrides are set, replace `<state_dir
 | `/modulator spec [path]` | Parse and attach `spec.md` (omit `path` to clear). |
 | `/modulator load <id\|path\|url> [sha256]` | Load an [archived v1 profile](v1-compatibility.md) without restarting Pi. |
 | `/modulator ambient` | Switch to `ambient` role in v1 compatibility mode (maps to `chat` in v2). |
+
+### Notice in the default role
+
+Pi starts in `chat`, where the build checks are off. If nobody chose that role, Modulator shows one notice when the agent first changes a source file with `edit` or `write`. It names `/modulator build`, and `/modulator review-off` if a [self-review](../README.md#roles-and-model-billing) could run on the current model. Only you see the notice; the model does not.
+
+- Each session gets the notice at most once, also after a reload or resume.
+- There is no notice for documentation, data files, files that Git ignores, or files outside the Git repository. A file that the agent changes with a shell command does not cause it either.
+- To stay in `chat` without the notice, choose it: `--modulator-role chat`, `MODULATOR_ROLE=chat`, or `/modulator chat`. In `silent` and `off` mode there is no notice.
+- With `pi -p`, the notice goes to stderr and names the startup options instead. With `--mode json` there is none.
 
 ### Start rules after a role switch
 

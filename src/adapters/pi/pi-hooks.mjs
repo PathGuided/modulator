@@ -36,6 +36,8 @@ import {
   checkoutRoot,
   isGitDiffCommand,
   isPathOutsideCheckout,
+  projectPath,
+  resolveInsideCheckout,
   sha256Prefixed,
 } from './observations.mjs';
 import { citesSource, describeFinding, findingsToAnswer, quotesRequirement, REVIEW_OPT_OUT_REASON, withoutFindingDetails } from './isolated-review.mjs';
@@ -285,10 +287,11 @@ function extractTextFromContent(content) {
     .join('\n');
 }
 
-export function extractPathFromInput(input) {
+export function extractPathFromInput(input, cwd = null) {
   if (!input || typeof input !== 'object') return undefined;
   const candidate = input.path ?? input.file ?? input.file_path ?? input.target;
-  return typeof candidate === 'string' && candidate.length > 0 ? candidate.slice(0, 4096) : undefined;
+  if (typeof candidate !== 'string' || !candidate.length) return undefined;
+  return (cwd ? projectPath(cwd, candidate) : candidate).slice(0, 4096);
 }
 
 export function extractCommandFromInput(toolName, input) {
@@ -389,6 +392,7 @@ export function createPiHookController({
   retainEvents = true,
   observeTypeScript = true,
   observeElixir = true,
+  fileRules = [], // Active rules with `files_edited`.
   stackRoles = null, // Roles that need stack digests. Null means every role.
   initialSeq = 0,
   getActiveTools = null, // Names of the tools the model can call now. Omit when unknown.
@@ -627,12 +631,13 @@ export function createPiHookController({
   function watchStacks() {
     untrackedStacks.clear();
     watchingStacks = !stackRoles || stackRoles.has(role);
-    stackSession = createStackSession(watchingStacks ? { observeTypeScript, observeElixir } : {});
+    stackSession = createStackSession(watchingStacks ? { observeTypeScript, observeElixir, fileRules } : {});
   }
 
   function noteUntrackedStacks(facts = {}) {
-    for (const [stack, prefix] of [['TypeScript', 'ts'], ['Elixir', 'elixir']]) {
-      const reason = facts[`${prefix}_inputs_untracked`];
+    const files = stackSession.fileChecks.map(({ ruleId, prefix }) => [ruleId, prefix]);
+    for (const [stack, prefix] of [['TypeScript', 'ts'], ['Elixir', 'elixir'], ...files]) {
+      const reason = facts[`${prefix}_inputs_untracked`] ?? facts[`${prefix}_checker_missing`];
       if (reason) untrackedStacks.set(stack, reason);
       else if (facts[`${prefix}_input_digest`]) untrackedStacks.delete(stack);
     }
@@ -761,7 +766,7 @@ export function createPiHookController({
       maxElapsedMs,
       extraFacts: facts,
       // A role switch has already started watching the stack inputs.
-      ...(delivery.startAsMessage ? { tsContext: null, elixirContext: null } : stackSession.contexts()),
+      ...(delivery.startAsMessage ? { tsContext: null, elixirContext: null, fileChecks: [] } : stackSession.contexts()),
     });
 
     const startEvent = recordAndValidateEvent({
@@ -844,12 +849,18 @@ export function createPiHookController({
       if (event.observations) delete event.observations.elapsed_ms;
       if (event.review_result) delete event.review_result.usage;
       if (event.model) event.model = model;
+      if (event.path) {
+        // An older session, or one without events, has the path as the model wrote it.
+        const path = projectPath(sessionCwd, event.path);
+        for (const file of event.observations?.file_excerpts ?? []) if (file.path === event.path) file.path = path;
+        event.path = path;
+      }
       if (lastChangeIndex >= 0 && index >= lastChangeIndex && Object.keys(unrecorded).length) {
         if (saved === lastChange) {
           event.observations = { ...event.observations, facts: { ...event.observations?.facts, ...unrecorded } };
         }
         // A saved result or finish must not disable a check restored from readable inputs.
-        for (const stack of ['ts', 'elixir']) {
+        for (const stack of ['ts', 'elixir', ...stackSession.fileChecks.map(({ prefix }) => prefix)]) {
           if (unrecorded[`${stack}_input_digest`]) delete event.observations?.facts?.[`${stack}_inputs_untracked`];
         }
       }
@@ -1067,7 +1078,7 @@ export function createPiHookController({
       1,
       typeof event.turnCallCount === 'number' ? event.turnCallCount : Math.max(plannedTurnCallCount, callIdx + 1),
     );
-    const pathVal = extractPathFromInput(inputObj);
+    const pathVal = extractPathFromInput(inputObj, sessionCwd);
     const rawCommand = extractCommandFromInput(toolName, inputObj);
     const readable = readableCommand(hostTool, rawCommand);
     const commandVal = readable ?? rawCommand;
@@ -1131,7 +1142,7 @@ export function createPiHookController({
       const tracked = openCalls.get(callId);
       if (tracked) {
         tracked.input = structuredClone(deliveryCtx.toolInput);
-        tracked.path = extractPathFromInput(deliveryCtx.toolInput);
+        tracked.path = extractPathFromInput(deliveryCtx.toolInput, sessionCwd);
         tracked.command = extractCommandFromInput(toolName, deliveryCtx.toolInput);
         const updated = readableCommand(hostTool, tracked.command);
         tracked.startDigests = stackSession.beforeCall(sessionCwd, toolName, updated, hostTool === 'powershell');
@@ -1177,7 +1188,7 @@ export function createPiHookController({
     const hostTool = String(event.toolName ?? tracked?.hostTool ?? 'unknown').slice(0, 128);
     const toolName = shellToolName(hostTool);
     const inputObj = event.input && typeof event.input === 'object' ? event.input : tracked?.input ?? {};
-    const pathVal = extractPathFromInput(inputObj) ?? tracked?.path;
+    const pathVal = extractPathFromInput(inputObj, sessionCwd) ?? tracked?.path;
     const rawCommand = extractCommandFromInput(toolName, inputObj) ?? tracked?.command;
     const readable = readableCommand(hostTool, rawCommand);
     const commandVal = readable ?? rawCommand;
@@ -1394,6 +1405,7 @@ export function createPiHookController({
       extraFacts: {
         ...(event.review_brief ? { review_brief: event.review_brief } : {}),
         ...(adapter.getAllowReviewCalls() ? {} : { reviews_disabled: true }),
+        session_folder: resolveInsideCheckout(checkoutRoot(sessionCwd), sessionCwd, { literal: true }).relPath,
         ...shellFact(),
       },
       ...stackSession.contexts(),

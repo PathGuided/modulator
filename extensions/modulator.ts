@@ -8,7 +8,7 @@
 // `PI_MODULATOR_PROFILE`) or `--modulator-engine v1` is explicitly requested.
 
 import { randomUUID } from "node:crypto";
-import { mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { readFile, realpath } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { isAbsolute, join, resolve } from "node:path";
@@ -16,24 +16,27 @@ import { StringEnum } from "@earendil-works/pi-ai";
 import {
 	type ExtensionAPI,
 	type ExtensionContext,
+	type ToolResultEvent,
 	getAgentDir,
 	parseSkillBlock,
 } from "@earendil-works/pi-coding-agent";
 import { Type } from "typebox";
 import { disabledRuleOptions, parseStackChoice, pickEnv } from "../src/adapters/env.mjs";
 import { buildReviewBrief } from "../src/adapters/review-brief.mjs";
-import { stackDigestRoles } from "../src/adapters/stack-session.mjs";
+import { fileCheckRules, stackDigestRoles } from "../src/adapters/stack-session.mjs";
 import {
 	buildPiAdapterCapabilities,
 	checkoutRoot,
 	createPiAdapter,
 	createPiHookController,
+	isChangedInGit,
 	isPathOutsideCheckout,
 	sha256Prefixed,
 } from "../src/adapters/pi/index.mjs";
 import {
 	createPiEventStore,
 	defaultEventsDir,
+	extractPathFromInput,
 } from "../src/adapters/pi/pi-hooks.mjs";
 import {
 	REVIEW_TOOLS,
@@ -41,8 +44,9 @@ import {
 	reviewDiff,
 	runPiSubsessionReview,
 } from "../src/adapters/pi/spawn-review.mjs";
-import { piStudyOptions } from "../src/adapters/pi/study.mjs";
+import { piStudyOptions, studyCandidatePack } from "../src/adapters/pi/study.mjs";
 import { createEngine } from "../src/core/index.mjs";
+import { EDIT_TOOLS, RE_SOURCE_FILE } from "../src/detectors/helpers.mjs";
 import { createDefaultRegistry } from "../src/detectors/index.mjs";
 import { createModulatorSession } from "../src/engine.mjs";
 import { checkProtocolArtifact } from "../src/junior-protocol.mjs";
@@ -87,6 +91,9 @@ const REVIEW_CONTRACT_TOOLS = [
 	"modulator_artifact",
 	"modulator_complete_review",
 ] as const;
+
+// Marks a session whose user was told that chat runs no build checks. The model never sees it.
+const CHAT_NOTICE_ENTRY = "modulator-chat-notice";
 
 const THINKING_ORDER = [
 	"off",
@@ -431,9 +438,14 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 			default: "",
 		});
 		pi.registerFlag("modulator-no-review", {
-			description: "Disable extra isolated same-model Review calls",
+			description: "Disable the extra isolated Review calls, which use the build's model unless --modulator-review-model is set",
 			type: "boolean",
 			default: false,
+		});
+		pi.registerFlag("modulator-review-model", {
+			description: "Model for the isolated review of a build, as provider/model (default: the build's model)",
+			type: "string",
+			default: "",
 		});
 		pi.registerFlag("modulator-role", {
 			description: "Modulator role: chat (v2 default), build, review, ambient (v1), or off",
@@ -465,6 +477,7 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 
 		// v2 runtime state
 		let v2Role: V2Role = "chat";
+		let v2ChatChosen = false; // The user asked for chat, so it is not just the default.
 		let v2Mode: V2Mode = "active";
 		let v2Stacks: string[] | null = null; // Null when nobody chose, so detection applies.
 		let v2AllowReviewCalls = true;
@@ -696,6 +709,28 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 			else process.stderr.write(message + "\n");
 		};
 
+		/** Tell the user once per session that nothing checks the code the agent edits in the default role. */
+		const tellChecksOff = (event: ToolResultEvent, ctx: ExtensionContext) => {
+			if (engineKind !== "v2" || !v2Controller || v2Mode !== "active" || v2ReviewDepth > 0) return;
+			if (v2Role !== "chat" || v2ChatChosen || event.isError || !EDIT_TOOLS.has(event.toolName)) return;
+			// A program reads JSON output, for example the parent of a subagent.
+			if (ctx.mode === "json") return;
+			const path = extractPathFromInput(event.input);
+			if (!path || !RE_SOURCE_FILE.test(path)) return;
+			// Kept in the session's own entries, so reloading or resuming it does not repeat the notice.
+			if (ctx.sessionManager.getEntries().some((entry) => entry.type === "custom" && entry.customType === CHAT_NOTICE_ENTRY)) return;
+			if (!isChangedInGit(ctx.cwd, path)) return;
+
+			const [build, noReview] = ctx.hasUI
+				? ["/modulator build", "/modulator review-off"]
+				: ["--modulator-role build", "--modulator-no-review"];
+			// The active rules already leave out those that do not run on this model.
+			const reviews = v2Adapter?.getAllowReviewCalls() && v2Resolution.activeRules.some(({ rule }: any) => rule.do.review);
+			warn(ctx, `modulator: the build checks are off in chat. Use ${build} to turn them on${
+				reviews ? `; it can also run one self-review, billed by your model provider, unless you use ${noReview}` : ""}.`);
+			pi.appendEntry(CHAT_NOTICE_ENTRY);
+		};
+
 		const stopV2 = () => {
 			if (v2Adapter && v2Controller) {
 				const st = v2Controller.getState();
@@ -731,7 +766,9 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 			v2Registry = createDefaultRegistry();
 			v2TrustStore = createTrustStore({ storePath: trustStorePath, stateDir });
 
+			const candidatePack = studyCandidatePack();
 			const discovered = discoverPacks({
+				...(candidatePack ? { extraPackPaths: [candidatePack] } : {}),
 				...(options.packsDir ? { packsDir: options.packsDir } : {}),
 				repoPath: ctx.cwd,
 				stacks: v2Stacks ?? [],
@@ -740,6 +777,7 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 				registry: v2Registry,
 				includeFailedTeamPacks: true,
 			});
+			if (candidatePack) rmSync(candidatePack, { force: true });
 			v2Discovery = discovered;
 
 			// Apply `.modulator/config.json` mode only when CLI/env did not explicitly specify one.
@@ -749,9 +787,12 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 				v2Mode = discovered.config.mode as V2Mode;
 			}
 
+			const reviewModel = readStringOption(
+				pi, "modulator-review-model", "PI_MODULATOR_REVIEW_MODEL", "", "MODULATOR_REVIEW_MODEL",
+			).trim();
 			const reviewRunner = options.reviewRunner ?? ((params: any) =>
 				runPiSubsessionReview({
-					...params, thinking: pi.getThinkingLevel(), stateDir, recordsDir, task: buildReviewTask(activeSpec, ctx),
+					...params, ...(reviewModel ? { model: reviewModel } : {}), thinking: pi.getThinkingLevel(), stateDir, recordsDir, task: buildReviewTask(activeSpec, ctx),
 				}));
 			const probeCaps = buildPiAdapterCapabilities();
 
@@ -885,7 +926,8 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 				retainEvents: false,
 				observeElixir: Boolean(v2EventStore) || digestRoles.elixir.size > 0,
 				observeTypeScript: Boolean(v2EventStore) || digestRoles.typescript.size > 0,
-				stackRoles: v2EventStore ? null : new Set([...digestRoles.typescript, ...digestRoles.elixir]),
+				fileRules: fileCheckRules(resolution.activeRules),
+				stackRoles: v2EventStore ? null : new Set([...digestRoles.typescript, ...digestRoles.elixir, ...digestRoles.files]),
 				initialSeq: v2SessionNextSeq.get(sessionId) ?? 0,
 				getActiveTools: () => pi.getActiveTools(),
 				// The isolated reviewer of a build gets its context from that build.
@@ -1602,6 +1644,7 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 
 				const roleLower = rawRole.trim().toLowerCase();
 				v2Role = parseV2Role(rawRole, "chat");
+				v2ChatChosen = parseV2Role(rawRole, "build") === "chat";
 
 				let explicitMode: V2Mode | null = null;
 				if (offByEnv || roleLower === "off" || rawProfile.toLowerCase() === "off") {
@@ -1837,6 +1880,9 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 					: {}),
 			};
 		});
+
+		// Its own handler, because it must not change the result the model gets.
+		pi.on("tool_result", (event, ctx) => tellChecksOff(event, ctx));
 
 		pi.on("agent_before_settle", async (event, ctx) => {
 			lastCtx = ctx;
@@ -2143,6 +2189,7 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 					}
 					if (engineKind === "v2") {
 						v2Role = verb === "ambient" ? "chat" : verb;
+						v2ChatChosen = v2Role === "chat";
 						v2FinishAccepted = false;
 						if (v2Controller) {
 							await v2Controller.handleCommand(v2Role, ctx);

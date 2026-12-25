@@ -142,7 +142,9 @@ function evaluateRuleTrigger(resolvedRule, event, session, registry, obligations
 
   if (w.path) {
     const pats = Array.isArray(w.path) ? w.path : [w.path];
-    if (!event.path || !pats.some((p) => globMatch(p, event.path))) return { matched: false };
+    // A file behind a link has two names in the project. A rule can use either.
+    const paths = [event.path, event.observations?.facts?.real_path].filter(Boolean);
+    if (!paths.some((path) => pats.some((p) => globMatch(p, path)))) return { matched: false };
   }
 
   if (w.command) {
@@ -158,6 +160,7 @@ function evaluateRuleTrigger(resolvedRule, event, session, registry, obligations
     if (!det || typeof det.run !== 'function') return { matched: false };
     const stateView = createDetectorStateView(session, event, {
       obligationsMap,
+      rule,
       openOrigins: openOriginsOf(rule, obligationsMap),
     });
     const out = det.run(event, stateView, w.params);

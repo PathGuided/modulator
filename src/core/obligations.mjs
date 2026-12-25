@@ -120,6 +120,7 @@ export function armOrResetObligation({
     call_id: event.call_id ?? null,
     tool: event.tool ?? null,
     path: event.path ?? null,
+    real_path: event.observations?.facts?.real_path ?? null,
     command: detectorOrigin?.command ?? event.command ?? null,
     diff_sha256: originDiff,
     revision_sha256: originRevision,
@@ -246,7 +247,7 @@ export function evaluateObligationsForEvent({
       const { when } = resolvedRule.rule;
       const trigger = registry.getDetector(when.detector);
       const state = createDetectorStateView(session, event, {
-        obligationsMap, openOrigins: openOriginsOf(resolvedRule.rule, obligationsMap),
+        obligationsMap, rule: resolvedRule.rule, openOrigins: openOriginsOf(resolvedRule.rule, obligationsMap),
       });
       const outcome = trigger.run(event, state, when.params);
       const result = parseDetectorOutcome(outcome);
@@ -331,6 +332,7 @@ export function evaluateObligationsForEvent({
           const stateView = createDetectorStateView(session, evalEvent, {
             obligationsMap,
             superseded,
+            rule,
             origin: Object.freeze({ ...obl.origin }),
             obligationId: obl.obligationId,
           });

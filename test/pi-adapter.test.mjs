@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { execFileSync, execSync } from 'node:child_process';
 import { chmodSync, existsSync, linkSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync, symlinkSync, truncateSync, writeFileSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
-import { basename, dirname, join, relative, sep } from 'node:path';
+import { basename, delimiter, dirname, join, relative, sep } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import test from 'node:test';
 import { replayTrace } from '../src/replay/index.mjs';
@@ -105,7 +105,7 @@ function makeTempGitRepo() {
   mkdirSync(scratchDir, { recursive: true });
 
   const files = {
-    'package.json': '{"name":"adapter-fixture","type":"module"}\n',
+    'package.json': '{"name":"adapter-fixture","type":"module","scripts":{"typecheck":"tsc --noEmit"}}\n',
     'README.md': '# Adapter Fixture\n',
     'src/app.mjs': 'export function greet(name) {\n  return `hello ${name}`;\n}\n',
     'db/migrations/001_init.sql': 'CREATE TABLE users (\n  id SERIAL PRIMARY KEY\n);\n',
@@ -3117,6 +3117,24 @@ for (const [stack, ruleId, path, source, check, ...powerShellChecks] of [
     assert.equal(triggers()[0].response.status, 'unknown');
   });
 
+  // node --test --test-name-pattern='Mix options' test/pi-adapter.test.mjs
+  if (stack === 'elixir') test('Pi finishes an Elixir build after tests that set Mix options', async (t) => {
+    const { cwd, controller, bash, isOpen } = await startSession(t);
+    const run = (command, exitCode, text = '') => bash(command, () => ({ text, exitCode, isError: exitCode !== 0 }));
+    await bash('edit', () => {
+      writeFileSync(join(cwd, path), source);
+      return { text: '', exitCode: 0 };
+    });
+    await run('mix compile && MIX_ENV=test MIX_OFFLINE=true mix test', 2, '3 tests, 1 failure');
+    assert.equal(isOpen(), true);
+    assert.equal((await controller.onFinishAttempt()).refused, true);
+    // Old warnings fail this compile, but the tests pass on the same files.
+    await run('MIX_ENV=test mix compile --warnings-as-errors', 1);
+    await run('MIX_ENV=test MIX_OFFLINE=true mix test 2>&1', 0, '3 tests, 0 failures');
+    assert.equal(isOpen(), false);
+    assert.equal((await controller.onFinishAttempt()).accepted, true);
+  });
+
   test(`Pi bash gate for ${stack} requires a passing check on the changed inputs`, async (t) => {
     const { controller, rt, bash, triggers } = await startSession(t);
     await bash('cat README.md && echo note > notes.txt && mkdir -p _build && touch _build/generated.ex');
@@ -3913,6 +3931,50 @@ test('stack digests are taken only from the first role that needs them', async t
   assert.equal((await shell()).ts_input_digest, changed.ts_input_digest);
 });
 
+// node --test --test-name-pattern='no TypeScript compiler' test/pi-adapter.test.mjs
+test('a project with no TypeScript compiler gets its review instead of a finish check it cannot pass', async t => {
+  const env = makeTempTsEsmGitRepo({
+    'package.json': JSON.stringify({
+      name: 'typescript-demo', type: 'module', scripts: { test: 'node --test' },
+      devDependencies: { '@typescript-eslint/parser': '^8' },
+    }),
+  });
+  t.after(env.cleanup);
+  const { PATH } = process.env;
+  t.after(() => { process.env.PATH = PATH; });
+  process.env.PATH = PATH.split(delimiter).filter(dir => !['tsc', 'tsc.cmd', 'tsc.exe'].some(name => existsSync(join(dir, name)))).join(delimiter);
+  const registry = createDefaultRegistry();
+  let reviews = 0;
+  const adapter = createPiAdapter({
+    cwd: env.repoDir, scratchDir: env.scratchDir, registry,
+    reviewRunner: async () => { reviews += 1; return { verdict: 'pass', findings: [] }; },
+  });
+  const { packs } = loadBundledPacks({ stacks: ['typescript-node'], registry });
+  const engine = createEngine({ packs: packs.map(e => e.pack), registry, capabilities: adapter.getCapabilities(), mode: 'active' });
+  const controller = createPiHookController({ adapter, engine, cwd: env.repoDir, role: 'build', mode: 'active' });
+  await controller.onSessionStart({ session_id: 'no-compiler', role: 'build' });
+  let id = 0;
+  const write = async (path, text) => {
+    await controller.onTurnStart();
+    const event = { toolName: 'write', toolCallId: `w${++id}`, input: { path, content: text } };
+    await controller.onToolCall(event);
+    writeFileSync(join(env.repoDir, path), text);
+    await controller.onToolResult({ ...event, content: [{ type: 'text', text: '' }], isError: false });
+  };
+  const finish = () => controller.onFinishAttempt({ finish_kind: 'completion_tool' });
+
+  await write('src/report.ts', 'export const changed = 1;\n');
+  assert.equal((await finish()).accepted, true);
+  assert.equal(reviews, 1);
+  assert.deepEqual(controller.getState().untrackedStacks, { TypeScript: 'no TypeScript compiler installed or configured' });
+  const statuses = engine.getRecords().filter(r => r.opportunity.rule_id === 'ts-typecheck-before-finish').map(r => r.response.status);
+  assert.ok(!statuses.some(status => ['within_window', 'late'].includes(status)), 'the check is not recorded as passed');
+
+  // Declaring a compiler turns the check on, also before it is installed.
+  await write('package.json', '{"type":"module","devDependencies":{"typescript":"^5"}}\n');
+  assert.equal((await finish()).refused, true);
+});
+
 // node --test --test-name-pattern='too large to track' test/pi-adapter.test.mjs
 test('a stack too large to track neither holds a finish nor blocks its review or other checks', async t => {
   // Committed entries without files on disk, as in a sparse checkout, count toward the 4,000-file limit.
@@ -4300,4 +4362,121 @@ test('offload-large-output preserves error CS1002, exit_code=1, and stored path 
   assert.equal(normalizeWindowsStoredPathInMessage(mixedVariant, winStoredPath, 'win32'), normalizedWin);
   assert.equal(normalizeWindowsStoredPathInMessage(winRes.text, winStoredPath, 'linux'), winRes.text);
   assert.equal(normalizeWindowsStoredPathInMessage(winRes.text, winStoredPath, 'darwin'), winRes.text);
+});
+
+async function startPathRules({ cwd, scratchDir, rules, saved = null }) {
+  const registry = createDefaultRegistry();
+  const adapter = createPiAdapter({ cwd, scratchDir, registry, mode: 'active', enforceCheckoutBoundary: false });
+  const engine = createEngine({
+    packs: [makePack('path-rules', 'universal', rules.map((rule) => ({ pack: 'universal', limit: { cooldown_turns: 0 }, ...rule })))],
+    registry, capabilities: adapter.getCapabilities(), mode: 'active',
+  });
+  const events = [];
+  const controller = createPiHookController({ adapter, engine, cwd, role: 'build', onEvent: (event) => events.push(event) });
+  const rt = createScriptedPiRuntime({ cwd });
+  controller.attachToPi(rt.pi);
+  await rt.emit('session_start', { role: 'build', mode: 'active' });
+  if (saved) controller.restore(saved, saved.at(-1).turn);
+  let calls = 0;
+  const run = async (toolName, input) => {
+    await rt.emit('turn_start', { turnCallCount: 1 });
+    const outcome = await rt.invokeTool({ toolCallId: `path-${++calls}`, toolName, input, execute: async () => ({ text: 'ok' }) });
+    return outcome.blockReason ?? outcome.result.content.map(({ text }) => text).join('\n');
+  };
+  return { rt, events, run };
+}
+
+// node --test --test-name-pattern='path condition' test/pi-adapter.test.mjs
+test('a path condition matches a project file however the model wrote its path, and no other file', async (t) => {
+  const { outer, repoDir, scratchDir, cleanup } = makeTempGitRepo();
+  t.after(cleanup);
+  mkdirSync(join(repoDir, 'src/billing'));
+  mkdirSync(join(repoDir, 'shared'));
+  mkdirSync(join(repoDir, '@types'));
+  symlinkSync(join(repoDir, 'shared'), join(repoDir, 'src/linked'), 'junction');
+  symlinkSync(repoDir, join(outer, 'alias'), 'junction');
+  const patterns = { billing: 'src/billing/**', linked: 'src/linked/**', shared: 'shared/**', types: '@types/**', any: '**/src/billing/**' };
+  for (const event of ['tool_call', 'tool_result']) {
+    const { run, events } = await startPathRules({
+      cwd: repoDir, scratchDir,
+      rules: Object.entries(patterns).map(([id, path]) =>
+        ({ id, when: { event, role: 'build', tool: ['read', 'write'], path }, do: { tell: `<${id}>` } })),
+    });
+    // A read captures no Git state, so most paths use the faster tool.
+    const check = async (path, ids, tool = 'read') => {
+      const fired = [...(await run(tool, { path })).matchAll(/<(\w+)>/g)].map(([, id]) => id);
+      assert.deepEqual(fired.sort(), ids, `${event} ${path}`);
+    };
+    for (const path of ['src/billing/fees.js', join(repoDir, 'src/billing/fees.js')]) await check(path, ['any', 'billing'], 'write');
+    if (process.platform === 'win32' && /^[a-z]:/i.test(repoDir)) {
+      const drivePath = repoDir[0].toLowerCase() + repoDir.slice(2).replaceAll('\\', '/');
+      for (const prefix of ['/', '/mnt/', '/cygdrive/']) {
+        await check(prefix + drivePath + '/src/billing/fees.js', ['any', 'billing'], 'write');
+      }
+    }
+    for (const path of [
+      join(repoDir, 'src/billing/new/fees.js'),
+      `@${join(repoDir, 'src/billing/fees.js')}`,
+      join(realpathSync.native(repoDir), 'src/billing/fees.js'),
+      join(outer, 'alias/src/billing/fees.js'),
+      `${repoDir}/lib/../src/billing/fees.js`,
+      '../repo/src/billing/fees.js',
+    ]) await check(path, ['any', 'billing']);
+    for (const path of ['src/linked/a.js', join(repoDir, 'src/linked/a.js')]) await check(path, ['linked', 'shared']);
+    await check(join(repoDir, '@types/a.d.ts'), ['types']);
+
+    for (const path of [
+      '../repo-2/src/billing/fees.js', 'src/billing/../../../repo-2/src/billing/fees.js',
+      join(outer, 'repo-2/src/billing/fees.js'),
+    ]) await check(path, ['any']);
+    assert.equal(events.at(-1).path, join(outer, 'repo-2/src/billing/fees.js'), 'the record keeps an outside path');
+  }
+});
+
+test('a cut-off file is reported in a folder that starts with @ and behind a link', async (t) => {
+  const { repoDir, scratchDir, cleanup } = makeTempGitRepo();
+  t.after(cleanup);
+  mkdirSync(join(repoDir, '@types'));
+  writeFileSync(join(repoDir, '@types/a.json'), '{"x":');
+  const { run } = await startPathRules({
+    cwd: repoDir, scratchDir,
+    rules: [{ id: 'cut-off', when: { event: 'tool_result', detector: 'file_incomplete' }, do: { tell: 'Cut off: {file}' } }],
+  });
+  assert.match(await run('write', { path: join(repoDir, '@types/a.json'), content: '{"x":' }), /Cut off: \.\/@types\/a\.json/);
+  symlinkSync(join(repoDir, '@types'), join(repoDir, 'src/linked'), 'junction');
+  assert.match(await run('write', { path: 'src/linked/a.json', content: '{"x":' }), /Cut off: src\/linked\/a\.json/);
+});
+
+test('a continued session does not repeat a path rule that an absolute path already triggered', async (t) => {
+  const { repoDir, scratchDir, cleanup } = makeTempGitRepo();
+  t.after(cleanup);
+  const options = { cwd: repoDir, scratchDir, rules: [{
+    id: 'once', when: { event: 'tool_result', tool: ['write'], path: 'src/**' }, do: { tell: 'Once.' }, limit: { per_session: 1 },
+  }] };
+  const first = await startPathRules(options);
+  assert.match(await first.run('write', { path: 'src/a.js', content: 'x' }), /Once\./);
+  // Events saved by an earlier version, or built from messages, keep the path as written.
+  const saved = first.events.map((event) => event.path ? { ...event, path: join(repoDir, event.path) } : event);
+  const second = await startPathRules({ ...options, saved });
+  assert.doesNotMatch(await second.run('write', { path: 'src/b.js', content: 'x' }), /Once\./);
+});
+
+test('the finish names only the file that was edited when another changed file has the same name', async (t) => {
+  const { repoDir, scratchDir, cleanup } = makeTempGitRepo();
+  t.after(cleanup);
+  mkdirSync(join(repoDir, 'packages/api/src'), { recursive: true });
+  for (const [cwd, path, expected] of [
+    [repoDir, 'app.mjs', 'app.mjs'],
+    [join(repoDir, 'packages/api'), 'src/app.mjs', 'packages/api/src/app.mjs'],
+  ]) for (const spelling of [path, join(cwd, path)]) {
+    writeFileSync(join(repoDir, 'src/app.mjs'), 'export const changed = 1;\n');
+    writeFileSync(join(cwd, path), 'export const edited = 1;\n');
+    const { rt, run } = await startPathRules({
+      cwd, scratchDir,
+      rules: [{ id: 'unchecked', when: { event: 'finish', detector: 'edits_unchecked' }, do: { refuse: 'Unchecked: {unchecked_files}.' } }],
+    });
+    await run('write', { path: spelling, content: 'export const edited = 1;\n' });
+    const finish = await rt.emit('agent_before_settle', { messages: [] });
+    assert.match(JSON.stringify(finish), new RegExp(`Unchecked: ${expected}\\.`), spelling);
+  }
 });

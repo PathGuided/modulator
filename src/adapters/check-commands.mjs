@@ -65,7 +65,7 @@ function makeTargets(text) {
 }
 
 /** Tools that the file configures or lists as a dependency. */
-function pythonTools(source) {
+export function pythonTools(source) {
   const text = source.replace(/^[ \t]*#.*$/gm, '');
   return ['pytest', 'ruff', 'mypy', 'pyright'].filter(tool => [
     `^[ \\t]*\\[+tool\\.${tool}[.\\]]`, // [tool.pytest.ini_options]
