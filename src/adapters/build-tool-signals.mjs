@@ -107,12 +107,16 @@ function checksum(context) {
     'no removed or reused checksum for a changed archive';
 }
 
+function stripTomlValues(text) {
+  return text.replace(/#[^\n]*|("""|''')[\s\S]*?(?:\1|$)|"(?:\\.|[^"\\\n])*"|'[^'\n]*'/g,
+    token => token.startsWith('#') ? '' : '""');
+}
+
 // Read only the supported top-level Ruff options. Multiline strings may
 // contain entire example configurations. A conflicting setting, inherited
 // config or non-boolean value is insufficient to infer write behavior.
 function fixes(text, pyproject) {
-  const cleaned = text.replace(/#[^\n]*|("""|''')[\s\S]*?(?:\1|$)|"(?:\\.|[^"\\\n])*"|'[^'\n]*'/g,
-    token => token.startsWith('#') ? '' : '""');
+  const cleaned = stripTomlValues(text);
   let active = !pyproject;
   const options = new Map();
   for (const raw of cleaned.split('\n')) {
@@ -132,7 +136,14 @@ export function ruffProject(root, path) {
   const dir = posix.dirname(path);
   for (const name of ruffConfigs) {
     const file = posix.join(dir, name);
-    if (file === path) return fixes(read(root, file), name === 'pyproject.toml');
+    if (file === path) {
+      // F401 can affect package exports even in lint-only projects.
+      // The file reminder separately requires explicit automatic fixes.
+      const config = stripTomlValues(read(root, file));
+      return name === 'pyproject.toml'
+        ? /^[ \t]*\[tool\.ruff(?:\.[\w-]+)*\][ \t]*\r?$/m.test(config)
+        : Boolean(config.trim());
+    }
     const location = resolveInsideCheckout(root, file, { literal: true });
     if (!location.ok || location.relPath !== file || lstatSync(location.absPath, { throwIfNoEntry: false })) return false;
   }

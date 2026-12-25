@@ -177,7 +177,28 @@ test('Ruff respects competing configs and nested Python project boundaries', t =
   write('service/.ruff.toml', 'fix = false');
   assert.deepEqual(hits(source), []);
   assert.deepEqual(hits('service/ruff.toml'), []);
-  assert.equal(discover()['pathguided-stack-ruff'], undefined);
+  assert.equal(discover()['pathguided-stack-ruff'], 'service/.ruff.toml');
+});
+
+test('Ruff diagnostics need project configuration but no automatic writes', t => {
+  const { write, discover, hits } = project(t);
+  const config = 'service/pyproject.toml';
+  write(source, 'import csv');
+  for (const text of [
+    '[tool.ruff]\nline-length = 99', '[tool.ruff]\nfix = false',
+    '[tool.ruff.lint] # local checks\nselect = ["F"]',
+  ]) {
+    write(config, text);
+    assert.equal(discover()['pathguided-stack-ruff'], config);
+    assert.deepEqual(hits(source), []);
+  }
+  for (const text of [
+    '[tool.ruffle]', '# [tool.ruff]', '[project]\ndependencies = ["ruff"]',
+    "[project]\ndescription = '''\n[tool.ruff]\n'''",
+  ]) {
+    write(config, text);
+    assert.equal(discover()['pathguided-stack-ruff'], undefined);
+  }
 });
 
 test('development scenarios agree with actual mixed-checkout facts and deliver the named reminders offline', async t => {

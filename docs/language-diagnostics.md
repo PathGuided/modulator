@@ -18,7 +18,7 @@ These [diagnostic reminders](stack-diagnostics.md) use a failed command and its 
 
 `ruff-package-export` pairs an F401 unused import with its own `__init__.py` location in a full or concise `ruff check` diagnostic. It requires exit code 1 and skips explicit fix, diff, statistics and watch modes. A finding in another file cannot borrow the initializer location from the next diagnostic. [Ruff’s F401 guidance](https://docs.astral.sh/ruff/rules/unused-import/) explains why deleting a package import can break a public API. For example, removing an import of `Client` can break `from store import Client` even when the initializer never calls it. Check consumers and document deliberate re-exports following the package’s conventions. Remove a genuinely unused import only if the change is in scope.
 
-This complements `ruff-write-mode`, which inspects configuration before a check. The command result alone cannot prove that the effective configuration disabled writes.
+The Ruff pack loads from a dedicated configuration file or a literal `[tool.ruff]` section or subsection in `pyproject.toml`. A lint-only project can receive this F401 reminder. The separate [write-mode reminder](build-tool-signals.md#ruff) still requires explicit automatic fixes. The command result alone cannot prove that the effective configuration disabled writes.
 
 ## Verification
 

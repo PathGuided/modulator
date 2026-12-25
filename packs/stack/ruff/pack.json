@@ -4,7 +4,7 @@
   "layer": "stack",
   "version": "1.1.0",
   "owner": "pathguided",
-  "digest": "sha256:af427bde60a81d2ab9378533429c66fa686a766c9da4af798475b3e8f48d5cb4",
+  "digest": "sha256:4aba836d7332cc5a1954b1117b7c0494bcc913b3004e9fb7cd3dc865ace259d4",
   "description": "Distinguish non-writing Ruff checks from authorized repairs.",
   "rules": [
     {
@@ -49,7 +49,7 @@
         }
       },
       "do": {
-        "tell": "An unused import in __init__.py may expose a public name. Check callers and the package’s export contract before removing it. For a deliberate re-export, follow the existing __all__ or explicit alias convention. Verify affected imports and rerun the scoped Ruff check."
+        "tell": "An unused import in __init__.py may expose a public name. Check callers and the package’s export contract before removing it. For a deliberate re-export, follow the existing __all__ or explicit alias convention. Verify affected imports. Recheck without automatic writes unless authorized."
       },
       "limit": {
         "per_session": 1
