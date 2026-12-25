@@ -3,6 +3,7 @@ import json
 
 from test_summarize import ScoreFixture
 from report import render
+from summarize import save
 
 
 class ReportTest(ScoreFixture):
@@ -24,3 +25,17 @@ class ReportTest(ScoreFixture):
         matched = comparisons["neutral-runtime", "runtime"]
         self.assertEqual((matched["kept"], matched["gains"]), (1, 1))
         self.assertIn("</script>", matched["message"])
+
+    # python3 -B -m unittest discover -s research/behavior/verification -k current_rules_link
+    def test_current_rules_link_matches_the_exported_files(self):
+        db, _ = self.run_scores()
+        for matched in (False, True):
+            with self.subTest(matched=matched):
+                if matched:
+                    db.execute("INSERT INTO snapshot VALUES ('cart', 'cart-review', 'shop', 1, 'test', '', '')")
+                    db.commit()
+                folder = self.root / f"matched-{matched}"
+                save(db, folder)
+                html = render(db, {"cart-review": {"pack": "shop"}})
+                self.assertEqual((folder / "snapshot_rules.csv").exists(), matched)
+                self.assertEqual('href="snapshot_rules.csv"' in html, matched)
