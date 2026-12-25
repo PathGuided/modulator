@@ -741,17 +741,14 @@ test('v2 E2E: a cut-off source write is reported until an edit completes the fil
 });
 
 test('v2 E2E: complete or uncheckable JSON writes get no message and leave other expectations open', async t => {
-  const ws = makeTempGitRepo({ 'linked/data.json': '{}\n' });
+  const ws = makeTempGitRepo();
   t.after(ws.cleanup);
-  // Junctions keep this portable to Windows without extra privileges.
-  symlinkSync(join(ws.dir, 'linked'), join(ws.dir, 'alias'), 'junction');
   const writes = {
     'tsconfig.json': '{\n  // Keep "strict": see https://example.com/a,\n  "include": ["src/*"], /* tests, too */\n  "files": [],\n}\n',
     'bom.json': '\uFEFF{"a": 1}\n',
     'valid.json': '{"a": 1}\n',
     // Over the 1 MiB read limit in bytes, but small enough in characters to avoid compaction.
     'large.json': `["${'€'.repeat(350_000)}`,
-    'alias/data.json': '{"a": [1, 2,',
   };
   const run = await runV2PiSession({
     workspace: ws,
@@ -1892,6 +1889,32 @@ test('v2 build lists the review findings it fixed before one edit can answer sev
   assert.equal(done.details.ok, true, done.firstText);
   assert.deepEqual(done.details.reportedFixes, [1, 2]);
   assert.match(done.firstText, /not reviewed again: 1, 2/);
+});
+
+// node --test --test-name-pattern='model the user chose' test/v2-e2e.test.mjs
+test('a build is reviewed by the model the user chose for reviews, and by its own model otherwise', async t => {
+  const reviewedBy = async env => {
+    const ws = makeTempGitRepo();
+    t.after(ws.cleanup);
+    const log = join(ws.outer, 'args.json');
+    writeFileSync(join(ws.outer, 'pi'), `#!/usr/bin/env node
+require('node:fs').writeFileSync(${JSON.stringify(log)}, JSON.stringify(process.argv.slice(2)));
+const text = JSON.stringify({ verdict: 'pass', findings: [] });
+console.log(JSON.stringify({ type: 'message_end', message: { role: 'assistant', stopReason: 'stop', content: [{ type: 'text', text }] } }));
+`, { mode: 0o755 });
+    const run = await runV2PiSession({
+      workspace: ws,
+      env: { PI_MODULATOR_ROLE: 'build', PATH: ws.outer + delimiter + process.env.PATH, ...env },
+      prompts: ['Add the route'],
+      responses: [addRoute, () => piAi.fauxAssistantMessage([piAi.fauxToolCall('modulator_complete_build', { summary: 'Done' })], { stopReason: 'toolUse' })],
+    });
+    assert.equal(run.toolResults[1].details.reviewResult?.verdict, 'pass', run.toolResults[1].firstText);
+    const args = JSON.parse(readFileSync(log, 'utf8'));
+    return args[args.indexOf('--model') + 1];
+  };
+  const own = await reviewedBy({});
+  assert.notEqual(own, 'other/reviewer');
+  assert.equal(await reviewedBy({ PI_MODULATOR_REVIEW_MODEL: 'other/reviewer' }), 'other/reviewer');
 });
 
 // node --test --test-name-pattern='review receives' test/v2-e2e.test.mjs

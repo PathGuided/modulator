@@ -34,6 +34,14 @@ Resolution rules:
 - **`build`** adds workspace facts, time limits for shell commands, regression and diff-hygiene obligations, workhorse coding habits, stack verification checks, and gated isolated `Review` on finish.
 - **`review`** runs in an isolated snapshot or worktree with review-focused start facts, caller tracing, live-probe nudges, and verdict consistency checks.
 
+## Path Conditions
+
+Write the patterns in `when.path` relative to the folder where the agent session runs, normally the repository root: `src/billing/**`. They also match when the agent names a file in that folder by its absolute path.
+
+- A pattern that contains the absolute path of that folder does not match its files. Remove that part of the pattern.
+- A file behind a link has two paths in the project: with `src/linked` pointing to `shared`, both `src/linked/**` and `shared/**` match `src/linked/a.js`. If the link points outside the folder, only its name matches.
+- `src/billing/**` never matches a file outside the folder. A pattern that starts with `**/` can.
+
 ## Unresolved Checks and Self-Review
 
 A rule with `if_ignored.refuse` holds a finish open. When the refusal limit is reached, the finish is accepted with the check still unresolved. By default an unresolved check also skips the automatic self-review, because the code may be broken or unverified. Set `"blocks_review": false` beside `refuse` when the check does not say that. Of the bundled rules, only `inspect-diff` (off by default) does this: an unread diff is a reason to review.

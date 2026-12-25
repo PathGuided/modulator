@@ -8,7 +8,7 @@
 // `PI_MODULATOR_PROFILE`) or `--modulator-engine v1` is explicitly requested.
 
 import { randomUUID } from "node:crypto";
-import { mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { readFile, realpath } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { isAbsolute, join, resolve } from "node:path";
@@ -41,7 +41,7 @@ import {
 	reviewDiff,
 	runPiSubsessionReview,
 } from "../src/adapters/pi/spawn-review.mjs";
-import { piStudyOptions } from "../src/adapters/pi/study.mjs";
+import { piStudyOptions, studyCandidatePack } from "../src/adapters/pi/study.mjs";
 import { createEngine } from "../src/core/index.mjs";
 import { createDefaultRegistry } from "../src/detectors/index.mjs";
 import { createModulatorSession } from "../src/engine.mjs";
@@ -435,6 +435,11 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 			type: "boolean",
 			default: false,
 		});
+		pi.registerFlag("modulator-review-model", {
+			description: "Model for the isolated review of a build, as provider/model (default: the build's model)",
+			type: "string",
+			default: "",
+		});
 		pi.registerFlag("modulator-role", {
 			description: "Modulator role: chat (v2 default), build, review, ambient (v1), or off",
 			type: "string",
@@ -731,7 +736,9 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 			v2Registry = createDefaultRegistry();
 			v2TrustStore = createTrustStore({ storePath: trustStorePath, stateDir });
 
+			const candidatePack = studyCandidatePack();
 			const discovered = discoverPacks({
+				...(candidatePack ? { extraPackPaths: [candidatePack] } : {}),
 				...(options.packsDir ? { packsDir: options.packsDir } : {}),
 				repoPath: ctx.cwd,
 				stacks: v2Stacks ?? [],
@@ -740,6 +747,7 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 				registry: v2Registry,
 				includeFailedTeamPacks: true,
 			});
+			if (candidatePack) rmSync(candidatePack, { force: true });
 			v2Discovery = discovered;
 
 			// Apply `.modulator/config.json` mode only when CLI/env did not explicitly specify one.
@@ -749,9 +757,12 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 				v2Mode = discovered.config.mode as V2Mode;
 			}
 
+			const reviewModel = readStringOption(
+				pi, "modulator-review-model", "PI_MODULATOR_REVIEW_MODEL", "", "MODULATOR_REVIEW_MODEL",
+			).trim();
 			const reviewRunner = options.reviewRunner ?? ((params: any) =>
 				runPiSubsessionReview({
-					...params, thinking: pi.getThinkingLevel(), stateDir, recordsDir, task: buildReviewTask(activeSpec, ctx),
+					...params, ...(reviewModel ? { model: reviewModel } : {}), thinking: pi.getThinkingLevel(), stateDir, recordsDir, task: buildReviewTask(activeSpec, ctx),
 				}));
 			const probeCaps = buildPiAdapterCapabilities();
 

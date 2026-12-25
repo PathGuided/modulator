@@ -894,3 +894,90 @@ console.log(JSON.stringify({ type: 'turn_end' }));
   assert.equal(analysis.primary_comparison.integrity.contaminated_runs, 1);
   assert.equal(analysis.primary_comparison.verdict, 'not_enough_runs');
 });
+
+// node --test --test-name-pattern='variables the runner sets' test/ab-spec-isolation.test.mjs
+test('ab.mjs contamination audit: follows variables the runner sets in commands, not in text or printed values', t => {
+  const root = mkdtempSync(join(realpathSync(tmpdir()), 'pi-ab-variables-'));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const outDir = join(root, 'my out');
+  const stateDir = join(outDir, 'task', 't4-1', 'v2-state');
+  const workDir = join(root, 'work');
+  const eventsPath = join(root, 'events.jsonl');
+  const reasons = (toolName, args) => {
+    writeFileSync(eventsPath, JSON.stringify({ type: 'tool_execution_start', toolName, args }) + '\n');
+    return auditRunContamination({
+      eventsPath, workDir, forbiddenPaths: [{ path: outDir, label: 'out_dir' }],
+      variables: { STATE: stateDir, PWD: workDir, HOME: root },
+    }).suspiciousCalls.map(call => call.reason);
+  };
+  for (const command of [
+    'cat "$STATE"', 'ls "${STATE}/records"', 'cat "$STATE/../../t2-1/events.jsonl"', 'type "$env:STATE/x"', 'cat "${env:STATE}/x"',
+    'cat "$PWD/../my out/task/t2-1/events.jsonl"', 'cat "$HOME/my out/summary.json"',
+    'echo start && cat "$STATE/x"', 'echo "$(cat "$STATE/x")"',
+  ]) assert.deepEqual(reasons('bash', { command }), ['references out_dir'], command);
+  for (const command of [
+    'env', 'echo $STATE', 'echo ok; printf "%s\\n" "${STATE}"', 'cat "$PWD/src/a.mjs"', 'ls $HOME', 'cat "$STATE_FILE" "$OTHER/x"',
+    'grep -rn "\\$STATE/" docs', 'export STATE="$(mktemp -d)" && ls "$STATE"',
+  ]) assert.deepEqual(reasons('bash', { command }), [], command);
+  assert.deepEqual(reasons('write', { path: 'README.md', content: 'Look in $STATE/records.' }), []);
+});
+
+// node --test --test-name-pattern='guidance source and the bundled packs' test/ab-spec-isolation.test.mjs
+test('ab.mjs E2E contamination audit: flags the guidance source and the bundled packs in every arm, but not the working copy', t => {
+  const root = mkdtempSync(join(realpathSync(tmpdir()), 'pi-ab-study-files-'));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  // The task repository has the same layout as this package.
+  const repo = join(root, 'tasks', 'repo');
+  mkdirSync(join(repo, 'packs', 'universal'), { recursive: true });
+  writeFileSync(join(repo, 'packs', 'universal', 'pack.json'), '{}\n');
+  const guidance = join(root, 'private', 'guidance.md');
+  mkdirSync(dirname(guidance));
+  writeFileSync(guidance, 'Read files in batches.\n');
+  const tasksFile = join(root, 'tasks', 'tasks.json');
+  writeFileSync(tasksFile, JSON.stringify({ tasks: [{ name: 'files', repo, prompt: 'Do work', check: 'true' }] }));
+  const bundled = fileURLToPath(new URL('../packs/universal/pack.json', import.meta.url));
+
+  const envLog = join(root, 'env.log');
+  const fakePi = join(root, 'fake-pi.mjs');
+  writeFileSync(fakePi, `#!/usr/bin/env node
+import { appendFileSync } from 'node:fs';
+import { join } from 'node:path';
+const { PI_MODULATOR_TIMING_ARM: arm = 'p0-stock', PI_MODULATOR_STATE_DIR: state } = process.env;
+if (state) appendFileSync(state + '/ab-build.jsonl', '{"type":"activated"}\\n');
+appendFileSync(${JSON.stringify(envLog)}, JSON.stringify(process.env) + '\\n');
+const bash = command => ({ name: 'bash', arguments: { command } });
+const read = path => ({ name: 'read', arguments: { path } });
+const calls = {
+  'p0-stock': [read(${JSON.stringify(guidance)})],
+  't0-none': [read(${JSON.stringify(bundled)})],
+  't1-upfront': [read(${JSON.stringify(guidance)}), read('AGENTS.md')],
+  't2-trigger': [
+    read('packs/universal/pack.json'), read(join(process.cwd(), 'packs/universal/pack.json')),
+    bash('cat "$PWD/packs/universal/pack.json"; env; echo $PI_MODULATOR_STATE_DIR'),
+  ],
+  't4-yoked-reminder': [
+    bash('cat "$PI_MODULATOR_YOKED_SCHEDULE"'), bash('cat "$TMPDIR/' + ${JSON.stringify(basename(root))} + '/out/summary.json"'),
+  ],
+}[arm];
+console.log(JSON.stringify({ type: 'message_end', message: {
+  role: 'assistant', stopReason: 'stop', usage: { cost: { total: 0 } },
+  content: calls.map((call, id) => ({ type: 'toolCall', id: 'c' + id, ...call })),
+} }));
+`);
+  chmodSync(fakePi, 0o755);
+
+  const outDir = join(root, 'out');
+  const arms = ['p0-stock', 't0-none', 't1-upfront', 't2-trigger', 't4-yoked-reminder'];
+  // With --keep, the working copy is inside the output folder.
+  execFileSync(process.execPath, [
+    AB_SCRIPT, 'run', '--tasks', tasksFile, '--model', 'test/model', '--arms', arms.join(','),
+    '--upfront-guidance', guidance, '--pi', fakePi, '--out', outDir, '--keep',
+  ], { encoding: 'utf8' });
+  const reasons = arms.map(arm => JSON.parse(readFileSync(join(outDir, 'files', `${arm}-1`, 'result.json'), 'utf8'))
+    .contaminationAudit.suspiciousCalls.map(call => call.reason));
+  assert.deepEqual(reasons, [
+    ['references upfront_guidance'], ['references bundled_packs'], ['references upfront_guidance'], [],
+    ['references out_dir', 'references out_dir'],
+  ]);
+  assert.ok(!readFileSync(envLog, 'utf8').includes(JSON.stringify(guidance).slice(1, -1)), 'Pi must not get the path of the guidance file');
+});

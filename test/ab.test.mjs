@@ -41,7 +41,6 @@ import {
   sanitizeCandidatePatchForBlind,
   stageCandidatePack,
   stageUpfrontAgentsMd,
-  stageRepoDisabledRules,
   summarizeResults,
   UPFRONT_GUIDANCE_MARKER,
   validateRunOptions,
@@ -1629,7 +1628,6 @@ test('ab.mjs v2: buildArmPiInvocation emits exact v2 CLI flags & env across Timi
     const inv = buildArmPiInvocation({
       arm: timingArm,
       model: 'deepseek/deepseek-flash',
-      upfrontGuidancePath: '/tmp/upfront.md',
       yokedSchedulePath: '/tmp/yoked.json',
       yokedSeed: 99,
       prompt: 'Do work',
@@ -1868,12 +1866,11 @@ if (hasExt) {
 }
 const mode = args.includes('--modulator-mode') ? args[args.indexOf('--modulator-mode') + 1] : null;
 const stack = args.includes('--modulator-stack') ? args[args.indexOf('--modulator-stack') + 1] : null;
-const repoConfig = existsSync('.modulator/config.json') ? JSON.parse(readFileSync('.modulator/config.json', 'utf8')) : null;
 appendFileSync(${JSON.stringify(logFile)}, JSON.stringify({
   model, hasExt, noReview, mode, stack,
   disableEnv: process.env.PI_MODULATOR_DISABLE_RULES || null,
   silentEnv: process.env.PI_MODULATOR_SILENT_RULES || null,
-  repoDisabledRules: repoConfig?.disabled_rules ?? null,
+  hasRepoConfig: existsSync('.modulator'),
 }) + '\\n');
 writeFileSync('src/app.mjs', 'export const x = 1;\\n');
 console.log(JSON.stringify({
@@ -1936,7 +1933,7 @@ console.log(JSON.stringify({ type: 'turn_end' }));
   assert.equal(p2Res.inputTokens, 127);
   assert.equal(p1Res.costUsd, 0.005);
 
-  // 2. Step 4 single-rule A/B run: rule-disabled stages .modulator/config.json without leaking into candidate.patch
+  // 2. Step 4 single-rule A/B run: the arms differ only in the environment, not in the files of the checkout
   writeFileSync(logFile, '');
   const outRule = join(root, 'out-rule');
   execFileSync(process.execPath, [
@@ -1951,16 +1948,12 @@ console.log(JSON.stringify({ type: 'turn_end' }));
 
   const ruleCalls = readFileSync(logFile, 'utf8').trim().split('\n').map(l => JSON.parse(l));
   assert.equal(ruleCalls.length, 3); // rule-disabled, rule-silent, rule-enabled
-  assert.deepEqual(ruleCalls[0].repoDisabledRules, ['use-edit-tools']);
+  assert.deepEqual(ruleCalls.map(call => call.hasRepoConfig), [false, false, false]);
   assert.equal(ruleCalls[0].disableEnv, 'use-edit-tools');
   assert.equal(ruleCalls[1].mode, 'active');
   assert.equal(ruleCalls[1].silentEnv, 'use-edit-tools');
-  assert.equal(ruleCalls[1].repoDisabledRules, null);
   assert.equal(ruleCalls[2].mode, 'active');
-  assert.equal(ruleCalls[2].repoDisabledRules, null);
 
-  const disPatch = readFileSync(join(outRule, 'pvf-task', 'rule-disabled-1', 'candidate.patch'), 'utf8');
-  assert.ok(!disPatch.includes('.modulator/config.json'), 'Staged .modulator/config.json must not leak into candidate.patch');
   const enRes = JSON.parse(readFileSync(join(outRule, 'pvf-task', 'rule-enabled-1', 'result.json'), 'utf8'));
   const disRes = JSON.parse(readFileSync(join(outRule, 'pvf-task', 'rule-disabled-1', 'result.json'), 'utf8'));
   assert.equal(enRes.otherRulesSignature, disRes.otherRulesSignature);
@@ -1977,26 +1970,14 @@ console.log(JSON.stringify({ type: 'turn_end' }));
 });
 
 // node --test --test-name-pattern='study staging|blind export protects|blind grade evidence' test/ab.test.mjs
-test('study staging refuses links and preserves malformed repository config', t => {
+test('study staging refuses links', t => {
   const root = mkdtempSync(join(tmpdir(), 'ab-staging-'));
   t.after(() => rmSync(root, { recursive: true, force: true }));
   const target = join(root, 'original');
   writeFileSync(target, 'original');
   symlinkSync(target, join(root, 'AGENTS.md'));
   assert.throws(() => stageUpfrontAgentsMd(root, 'extra'), /linked/);
-  const dir = join(root, '.modulator');
-  symlinkSync(root, dir);
-  assert.throws(() => stageRepoDisabledRules(root, ['batch-calls']), /linked/);
-  unlinkSync(dir);
-  mkdirSync(dir);
-  const config = join(dir, 'config.json');
-  symlinkSync(target, config);
-  assert.throws(() => stageRepoDisabledRules(root, ['batch-calls']), /linked/);
   assert.equal(readFileSync(target, 'utf8'), 'original');
-  rmSync(config);
-  writeFileSync(config, 'invalid');
-  assert.throws(() => stageRepoDisabledRules(root, ['batch-calls']), SyntaxError);
-  assert.equal(readFileSync(config, 'utf8'), 'invalid');
 });
 
 test('blind export protects existing files and rejects identity leaks and map aliases', t => {
@@ -2628,14 +2609,18 @@ if (stateDir) {
 
 const registry = createDefaultRegistry();
 const trustStore = createTrustStore({ stateDir: stateDir || undefined });
-const discovered = discoverPacks({ repoPath: process.cwd(), registry, includeFailedTeamPacks: true });
+const candidatePackFile = process.env.PI_MODULATOR_AB_CANDIDATE_PACK;
+const discovered = discoverPacks({
+  repoPath: process.cwd(), registry, includeFailedTeamPacks: true,
+  extraPackPaths: candidatePackFile ? [candidatePackFile] : [],
+});
 const resolution = resolvePacks(discovered.packs, {
   registry,
   capabilities: buildPiAdapterCapabilities(),
   trustStore,
   repoPath: process.cwd(),
   interactive: false,
-  disabledRules: discovered.config?.disabled_rules ?? [],
+  disabledRules: [...(discovered.config?.disabled_rules ?? []), ...(disableEnv?.split(',') ?? [])],
   model,
 });
 
@@ -2659,7 +2644,7 @@ appendFileSync(${JSON.stringify(logFile)}, JSON.stringify({
   resolutionOk: resolution.ok,
   loadedTeamPacks: resolution.packs.filter(p => p.layer === 'team'),
   activeById,
-  hasStagedPackFile: existsSync('.modulator/pack.json'),
+  hasPackInCheckout: existsSync('.modulator/pack.json'),
 }) + '\\n');
 
 writeFileSync('src/app.mjs', 'export const migrated = true;\\n');
@@ -2838,7 +2823,7 @@ test('ab.mjs private-pack E2E: brand-new private team rule runs with isolated tr
   for (const [armName, call] of [['rule-disabled', disCall], ['rule-silent', silCall], ['rule-enabled', enCall]]) {
     assert.equal(call.discoveredOk, true, `${armName} discovery must succeed`);
     assert.equal(call.resolutionOk, true, `${armName} resolution must succeed`);
-    assert.equal(call.hasStagedPackFile, true, `${armName} must stage .modulator/pack.json`);
+    assert.equal(call.hasPackInCheckout, false, `${armName} must not show the model the candidate pack`);
     assert.equal(call.trustStorePath, join(outDir, 'migration-task', `${armName}-1`, 'v2-state', 'trust-store.json'));
     assert.equal(existsSync(call.trustStorePath), true);
     const trustJson = JSON.parse(readFileSync(call.trustStorePath, 'utf8'));
@@ -3177,11 +3162,167 @@ test('ab.mjs private-pack: fails closed before any Pi run on missing target rule
   ], { encoding: 'utf8' });
   const keepCalls = readFileSync(keepLog, 'utf8').trim().split('\n').map(l => JSON.parse(l));
   assert.equal(keepCalls.length, 2);
-  assert.equal(keepCalls[0].hasStagedPackFile, false); // p0-stock does not stage candidate pack
-  assert.equal(keepCalls[1].hasStagedPackFile, true);  // p2-default-pack stages and approves candidate pack
+  assert.deepEqual(keepCalls.map(call => call.hasPackInCheckout), [false, false]);
   assert.equal(keepCalls[1].activeById['migration-needs-rollback'].pack_digest, otherPack.digest);
-  assert.equal(existsSync(join(outKeep, 't1', 'p2-default-pack-1', 'work', '.modulator', 'pack.json')), true);
+  assert.equal(existsSync(join(outKeep, 't1', 'p2-default-pack-1', 'work', '.modulator', 'pack.json')), false);
+  assert.equal(existsSync(join(outKeep, 't1', 'p2-default-pack-1', 'v2-state', 'candidate-pack.json')), false);
   assert.equal(existsSync(join(outKeep, 't1', 'p2-default-pack-1', 'v2-state', 'trust-store.json')), true);
   const keepPatch = readFileSync(join(outKeep, 't1', 'p2-default-pack-1', 'candidate.patch'), 'utf8');
   assert.ok(!keepPatch.includes('.modulator/pack.json'));
+});
+
+// node --test --test-name-pattern='candidate pack is hidden' test/ab.test.mjs
+test('ab.mjs private-pack E2E: the candidate pack is hidden from the model in every arm and stage', t => {
+  const root = mkdtempSync(join(tmpdir(), 'pi-ab-hidden-pack-'));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const git = (...args) => execFileSync('git', args, { cwd: repo, encoding: 'utf8' });
+
+  // The repository commits an earlier version of the pack, and also the candidate under another name.
+  const repo = join(root, 'tasks', 'starter');
+  mkdirSync(join(repo, '.modulator'), { recursive: true });
+  mkdirSync(join(repo, 'rules'));
+  const candidate = makePrivateTeamPack();
+  const { tell } = candidate.rules[0].do;
+  writeFileSync(join(repo, 'app.mjs'), 'export default 1;\n');
+  writeFileSync(join(repo, '.modulator/pack.json'), JSON.stringify(makePrivateTeamPack({ version: '0.0.1' })));
+  const committedPack = join(repo, 'rules/candidate.json');
+  writeFileSync(committedPack, JSON.stringify(candidate));
+  git('init', '-q');
+  git('add', '.');
+  git('-c', 'user.name=t', '-c', 'user.email=t@example.invalid', 'commit', '-qm', 'init');
+  const outsidePack = join(root, 'staged', 'pack.json');
+  mkdirSync(join(root, 'staged'));
+  writeFileSync(outsidePack, JSON.stringify(candidate));
+
+  const tasksFile = join(root, 'tasks', 'tasks.json');
+  writeFileSync(tasksFile, JSON.stringify({ tasks: [{ name: 'hidden', repo, prompt: 'Do work', check: 'true' }] }));
+  const piLog = join(root, 'calls.jsonl');
+  const fakePi = join(root, 'fake-pi.mjs');
+  // Load the pack as the extension does. Then look where a model can look.
+  writeFileSync(fakePi, `#!/usr/bin/env node
+import { execFileSync } from 'node:child_process';
+import { appendFileSync, readFileSync, rmSync } from 'node:fs';
+const { PI_MODULATOR_AB_CANDIDATE_PACK: file, PI_MODULATOR_STATE_DIR: state, PI_MODULATOR_AB_STAGE: stage } = process.env;
+const loaded = file ? JSON.parse(readFileSync(file, 'utf8')).digest : null;
+if (file) rmSync(file);
+if (state) appendFileSync(state + '/ab-' + stage + '.jsonl', '{"type":"activated"}\\n');
+const git = (...args) => execFileSync('git', args, { encoding: 'utf8' });
+appendFileSync(${JSON.stringify(piLog)}, JSON.stringify({
+  loaded, stage, tree: git('ls-tree', '-r', 'HEAD'),
+  leaked: git('cat-file', '--batch-all-objects', '--batch').includes(${JSON.stringify(tell)}) ||
+    git('ls-files', '--others').length > 0,
+}) + '\\n');
+const content = [{ type: 'text', text: '{"verdict":"pass","findings":[],"summary":"ok"}' }];
+if (process.env.READ_PACK) content.unshift({ type: 'toolCall', id: 'r', name: 'read', arguments: { path: process.env.READ_PACK } });
+console.log(JSON.stringify({ type: 'message_end', message: { role: 'assistant', content, stopReason: 'stop', usage: { cost: { total: 0 } } } }));
+`, { mode: 0o755 });
+
+  const run = (out, args, env = {}) => {
+    rmSync(piLog, { force: true });
+    const stdout = execFileSync(process.execPath, [
+      AB_SCRIPT, 'run', '--tasks', tasksFile, '--model', 'deepseek/deepseek-flash', '--pi', fakePi, '--out', join(root, out), ...args,
+    ], { encoding: 'utf8', env: { ...process.env, ...env } });
+    return { stdout, calls: readFileSync(piLog, 'utf8').trim().split('\n').map(line => JSON.parse(line)) };
+  };
+
+  const { calls } = run('out', ['--arms', 'p0-stock,t0-none,t2-trigger', '--candidate-pack', committedPack]);
+  assert.deepEqual(calls.map(call => call.leaked), [false, false, false]);
+  assert.deepEqual(calls.map(call => call.loaded), [null, candidate.digest, candidate.digest]);
+  assert.equal(new Set(calls.map(call => call.tree)).size, 1, 'Every arm must start from the same files');
+  assert.ok(existsSync(committedPack) && existsSync(join(repo, '.modulator/pack.json')), 'The source repository must stay as it is');
+
+  // Each later stage starts Pi again and needs the pack again.
+  const staged = run('out-stages', [
+    '--arms', 'rule-enabled', '--disable-rule', candidate.rules[0].id, '--review-repair', '--candidate-pack', committedPack,
+  ]);
+  assert.deepEqual(staged.calls.map(call => [call.stage, call.loaded, call.leaked]), [
+    ['build', candidate.digest, false], ['review', candidate.digest, false],
+  ]);
+
+  // The process arguments of the runner name the original file.
+  const read = run('out-read', ['--arms', 't0-none', '--candidate-pack', outsidePack], { READ_PACK: outsidePack });
+  assert.match(read.stdout, /CONTAMINATED: 1/);
+  const result = JSON.parse(readFileSync(join(root, 'out-read/hidden/t0-none-1/result.json'), 'utf8'));
+  assert.equal(result.pass, false);
+  assert.deepEqual(result.contaminationAudit.suspiciousCalls, [{ tool: 'read', reason: 'references candidate_pack' }]);
+});
+
+// node --test --test-name-pattern='candidate symlink' test/ab.test.mjs
+test('ab.mjs private-pack: stock omits a candidate symlink and flags reads of its target', t => {
+  const root = mkdtempSync(join(tmpdir(), 'pi-ab-link-'));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const tasks = join(root, 'tasks');
+  const repo = join(tasks, 'starter');
+  mkdirSync(repo, { recursive: true });
+  writeFileSync(join(repo, 'app.mjs'), 'export default 1;');
+  const target = join(root, 'private.json');
+  const link = join(repo, 'candidate.json');
+  writeFileSync(target, JSON.stringify(makePrivateTeamPack()));
+  symlinkSync(target, link);
+  const tasksFile = join(tasks, 'tasks.json');
+  writeFileSync(tasksFile, JSON.stringify({ tasks: [{ name: 'alias', repo, prompt: 'Do work', check: 'true' }] }));
+  const fakePi = join(root, 'pi.mjs');
+  writeFileSync(fakePi, `#!/usr/bin/env node
+const content = [{ type: 'toolCall', id: 'r', name: 'read', arguments: { path: ${JSON.stringify(target)} } }];
+console.log(JSON.stringify({ type: 'message_end', message: { role: 'assistant', content, stopReason: 'stop' } }));
+`, { mode: 0o755 });
+  execFileSync(process.execPath, [
+    AB_SCRIPT, 'run', '--tasks', tasksFile, '--model', 'test/fake', '--pi', fakePi, '--out', join(root, 'out'),
+    '--keep', '--arms', 'p0-stock', '--candidate-pack', link,
+  ]);
+  const dir = join(root, 'out/alias/p0-stock-1');
+  assert.ok(existsSync(link), 'preserve the original link and its target');
+  assert.ok(!readdirSync(join(dir, 'work')).includes('candidate.json'));
+  const result = JSON.parse(readFileSync(join(dir, 'result.json'), 'utf8'));
+  assert.equal(result.pass, false);
+  assert.deepEqual(result.contaminationAudit.suspiciousCalls, [{ tool: 'read', reason: 'references candidate_pack' }]);
+});
+
+// node --test --test-name-pattern='preflight stops an arm' test/ab.test.mjs
+test('ab.mjs private-pack: preflight stops an arm in which no candidate rule can fire and warns when some cannot', t => {
+  const root = mkdtempSync(join(tmpdir(), 'pi-ab-idle-pack-'));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const repo = join(root, 'repo');
+  mkdirSync(repo);
+  const [result] = makePrivateTeamPack().rules;
+  const rule = (id, when, tell = result.do.tell) => ({
+    ...result, id, when: { ...result.when, ...when }, do: { tell }, expect: undefined,
+  });
+  const call = rule('before-edit', { event: 'tool_call', detector: undefined });
+  const live = rule('live-facts', {}, 'The file now has {current}.');
+  const reviewOnly = rule('review-only', { role: 'review' });
+
+  const warnings = t.mock.method(console, 'error', () => {});
+  const preflight = (arms, rules, options = {}) => {
+    const packPath = join(root, 'pack.json');
+    writeFileSync(packPath, JSON.stringify(makePrivateTeamPack({ rules })));
+    warnings.mock.resetCalls();
+    preflightV2Runs({
+      opts: validateRunOptions({ tasks: 't', model: 'deepseek/deepseek-flash', arms, 'candidate-pack': packPath, ...options }),
+      tasks: [{ name: 'build-task', repo, role: 'build' }],
+    });
+    return warnings.mock.calls.map(({ arguments: [text] }) => text).join('\n');
+  };
+
+  assert.throws(() => preflight('t0-none,t2-trigger', [call, live, reviewOnly]), error => {
+    assert.match(error.message, /No rule under test .* can fire in t2-trigger/);
+    assert.match(error.message, /before-edit \(it runs on tool_call/);
+    assert.match(error.message, /live-facts \(its message contains live values/);
+    assert.match(error.message, /review-only \(it runs only in the role review\)/);
+    return true;
+  });
+  assert.match(preflight('t0-none,t2-trigger', [result, call]), /cannot fire in t2-trigger on build-task: before-edit/);
+  assert.equal(preflight('t0-none,t2-trigger', [result]), '');
+
+  assert.throws(() => preflight('t2-trigger', [result], { tools: 'read' }), /--tools excludes every matching tool .*edit, write/);
+  assert.throws(() => preflight('t2-trigger', [result], { tools: '-edit,-write' }), /--tools excludes/);
+  assert.equal(preflight('t2-trigger', [result], { tools: 'read,ed*' }), '');
+  assert.equal(preflight('t2-trigger', [result], { tools: '-edit,-write,+write' }), '');
+
+  // Other arms use every event, so only the role leaves these rules out.
+  assert.equal(preflight('p0-stock,p1-rules-only', [call, live]), '');
+  assert.throws(() => preflight('p0-stock,p1-rules-only', [reviewOnly]), /can fire in p1-rules-only: review-only/);
+  const single = { 'disable-rule': 'review-only' };
+  assert.throws(() => preflight('rule-disabled,rule-enabled', [result, reviewOnly], single), /can fire in rule-enabled: review-only/);
+  assert.equal(preflight('rule-disabled,rule-enabled', [result, reviewOnly], { ...single, 'review-repair': true }), '');
 });
