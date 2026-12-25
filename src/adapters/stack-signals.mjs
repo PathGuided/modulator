@@ -12,6 +12,7 @@ import { toolingChecks } from './tooling-signals.mjs';
 import { buildToolChecks } from './build-tool-signals.mjs';
 import { mobileChecks } from './mobile-signals.mjs';
 import { schemaChecks } from './schema-signals.mjs';
+import { openapiChecks } from './openapi-signals.mjs';
 
 const SKIP = new Set([
   '.git', 'node_modules', 'vendor', 'deps', '_build', 'dist', '.next', '.expo',
@@ -148,6 +149,7 @@ const checks = [
   ...buildToolChecks,
   ...mobileChecks,
   ...schemaChecks,
+  ...openapiChecks,
   { signal: 'go-generate', path: /\.go$/, tools: ['read', 'edit', 'write'], check: generatedGo },
   { signal: 'prisma-client', path: /\.prisma$/, tools: ['edit', 'write'], check: prismaClient },
 ];

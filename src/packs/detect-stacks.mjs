@@ -6,6 +6,7 @@ import { tailwindProject } from '../adapters/tailwind-signals.mjs';
 import { stackDependencies } from '../adapters/framework-context.mjs';
 import { composeNames, pnpmManagerChange, toolingProjectChecks, toolingPath } from '../adapters/tooling-signals.mjs';
 import { djangoProject, railsProject } from '../adapters/schema-signals.mjs';
+import { openapiProject } from '../adapters/openapi-signals.mjs';
 import { flutterProject } from '../adapters/flutter-project.mjs';
 import { appleTargets, composeProject } from '../adapters/mobile-signals.mjs';
 import { pythonTools } from '../adapters/check-commands.mjs';
@@ -16,6 +17,7 @@ const NAMES = [
   'build.gradle.kts', 'build.gradle', 'Package.swift', 'pubspec.yaml',
   'mix.exs', 'tsconfig.json', 'package.json', 'Cargo.toml', 'go.mod',
   ...composeNames, '*.tf',
+  'openapitools.json',
   'manage.py', 'requirements.txt', 'Gemfile', 'gems.rb',
   ...gradleLaunchers, ...ruffConfigs, 'pytest.ini', 'setup.cfg', 'tox.ini', 'mypy.ini', '.mypy.ini',
 ];
@@ -128,6 +130,7 @@ export function detectStacks(root, currentEdit) {
     { stack: 'rust', file: find('Cargo.toml') },
     { stack: 'gradle', file: buildTool(gradleLaunchers, gradleProject) },
     { stack: 'ruff', file: buildTool(ruffConfigs, ruffProject) },
+    { stack: 'openapi', file: buildTool(['openapitools.json'], openapiProject) },
     { stack: 'go', file: find('go.mod') },
     // Only the tools that the project sets up. A Python file alone does not show how it is checked.
     {

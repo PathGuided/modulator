@@ -25,6 +25,7 @@ export const STACK_SIGNAL = Object.freeze({
       'swift-observed-object', 'flutter-check', 'flutter-generated',
       'django-schema', 'django-removal', 'rails-migration',
       'rails-removal', 'rails-snapshot-edit',
+      'openapi-binding-edit', 'openapi-input-edit',
     ], required: true },
     major: { type: 'integer', min: 1, max: 9999 },
   },

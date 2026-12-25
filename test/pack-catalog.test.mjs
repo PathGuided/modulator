@@ -52,6 +52,7 @@ const REQUIRED_PACKS = [
   'packs/stack/flutter/pack.json',
   'packs/stack/django/pack.json',
   'packs/stack/rails/pack.json',
+  'packs/stack/openapi/pack.json',
   'packs/stack/python-pytest/pack.json',
   'packs/stack/python-mypy/pack.json',
 ];
@@ -583,6 +584,8 @@ describe('Model exclusions protect frontier/high-cost models from workhorse habi
       'rails-migration',
       'rails-removal',
       'rails-snapshot-edit',
+      'openapi-binding-edit',
+      'openapi-input-edit',
       'python-pytest-before-finish',
       'python-mypy-before-finish',
     ];
