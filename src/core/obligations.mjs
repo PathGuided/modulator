@@ -182,6 +182,13 @@ export function markObligationDeliveryFailed({
   }
 }
 
+/** Origins of the checks that a rule still holds open. */
+export function openOriginsOf(rule, obligationsMap) {
+  return Object.freeze([...obligationsMap.values()]
+    .filter((obl) => obl.ruleId === rule.id && !obl.cleared)
+    .map((obl) => Object.freeze({ ...obl.origin })));
+}
+
 function checkExpectCommand(pattern, event, obligation, session, superseded) {
   if (event.is_error || (event.exit_code != null && event.exit_code !== 0)) return false;
 
@@ -230,21 +237,29 @@ export function evaluateObligationsForEvent({
   const hasMissingObs = missingObs.length > 0;
 
   // A background job can bring inputs back under the limit after the last
-  // tool result. Recheck only the triggers that could not inspect that result.
+  // tool result. Recheck the triggers that could not inspect that result, and
+  // those that look for something only at the finish.
   const isObserver = obligationsMap === session.observerObligations;
   const deferred = isObserver ? session.deferredObserverTriggers : session.deferredTriggers;
   if (event.type === 'finish' && event.finish_status === 'attempt' && !(mode === 'replay' && event.incomplete_reason)) {
     for (const resolvedRule of deferred) {
       const { when } = resolvedRule.rule;
       const trigger = registry.getDetector(when.detector);
-      const state = createDetectorStateView(session, event, { obligationsMap });
-      const result = parseDetectorOutcome(trigger.run(event, state, when.params));
+      const state = createDetectorStateView(session, event, {
+        obligationsMap, openOrigins: openOriginsOf(resolvedRule.rule, obligationsMap),
+      });
+      const outcome = trigger.run(event, state, when.params);
+      const result = parseDetectorOutcome(outcome);
       if (result.unknown) continue;
       deferred.delete(resolvedRule);
-      if (result.matched) {
+      if (!result.matched) continue;
+      for (const { facts, origin } of [outcome, ...(outcome.additionalMatches ?? [])]) {
+        // The rule can cover only some commands.
+        if (when.command && origin && ![when.command].flat().some((pattern) => commandMatch(pattern, origin.command))) continue;
         // Preserve the unknown result of any previous check.
         armOrResetObligation({
-          session, obligationsMap, supersededRevisionsMap, resolvedRule, event, recordStore, saveRecord, isObserver,
+          session, obligationsMap, supersededRevisionsMap, resolvedRule, event,
+          detectorOrigin: origin, detectorFacts: facts, recordStore, saveRecord, isObserver,
         });
       }
     }
