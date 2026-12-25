@@ -60,7 +60,7 @@ Options can be set under `config:` on the inserted Cordis plugin entry, through 
 | `DSH_MODULATOR_SPEC` / `MODULATOR_SPEC` | `spec` | Path, relative to the working directory. Default: none | Spec that the review and the second look compare the change with. |
 | `DSH_MODULATOR_BIN` | `bin` | `dsh` | Command that starts reviews. On Windows, set it to the JavaScript entry of `dsh`, because the plugin cannot start `dsh.cmd`. |
 
-A repository can set the same options in `.modulator/config.json`:
+Set `review_model`, `second_look`, `spec` and `bin` in the Cordis overlay or use their environment variables. The repository config (`.modulator/config.json`) accepts `mode`, `stacks` and `disabled_rules` among the options above. This config loads the TypeScript stack and disables one rule.
 
 ```json
 {
@@ -78,7 +78,7 @@ The plugin does not ask the model to continue a reply that was cut off at the ou
 
 ### Self-review of a build
 
-In the `build` role and `active` mode, `fresh-self-review` starts one review per session when the agent finishes with changes that were not reviewed. It does not run for [frontier models](../../packs/universal/README.md). It covers commits made during the build and uncommitted changes. The reviewer gets the user's messages and the spec, if you set one.
+In the `build` role and `active` mode, `fresh-self-review` starts one review per session when the agent finishes with changes that were not reviewed. It does not run for [frontier models](../../packs/universal/README.md). It covers commits made during the build and uncommitted changes. The build model reviews by default. Set `DSH_MODULATOR_REVIEW_MODEL` to choose another. Each provider bills its requests and receives the changes, your messages and any attached spec.
 
 1. The plugin copies the project to `<state_dir>/scratch/` and starts `dsh --profile headless` there.
 2. If the review finds a blocking defect, the plugin sends the findings to the agent, which continues. The agent can leave its code as it is and explain why a finding is wrong.

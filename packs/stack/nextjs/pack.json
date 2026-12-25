@@ -2,9 +2,9 @@
   "schema_version": "pathguided-modulator-rule-pack/v2",
   "pack_id": "pathguided-stack-nextjs",
   "layer": "stack",
-  "version": "1.0.0",
+  "version": "1.2.0",
   "owner": "pathguided",
-  "digest": "sha256:4de16e156ac700b4637e412c7d93c91dad974afcd78ee7bf49938a649bbbe471",
+  "digest": "sha256:e1f04c8732154374bb4962a07ae1b7a672581790263b8bb21737a738146b8630",
   "description": "Version-aware API guidance for Next.js projects.",
   "rules": [
     {
@@ -34,6 +34,58 @@
       "tags": [
         "nextjs",
         "documentation"
+      ]
+    },
+    {
+      "id": "next-boundary",
+      "pack": "stack",
+      "description": "Keep server imports separate from interactive client code.",
+      "when": {
+        "event": "tool_result",
+        "role": "build",
+        "tool": [
+          "read"
+        ],
+        "detector": "stack_signal",
+        "params": {
+          "signal": "next-boundary"
+        }
+      },
+      "do": {
+        "tell": "This App Router file has a server import. Keep server-only dependencies on the server. If interaction needs browser APIs, isolate it in a small client component and pass serializable data across the boundary."
+      },
+      "limit": {
+        "per_session": 1
+      },
+      "tags": [
+        "nextjs",
+        "guidance"
+      ]
+    },
+    {
+      "id": "next-client-hook",
+      "pack": "stack",
+      "description": "Limit the client boundary when a server render fails on a client hook.",
+      "when": {
+        "event": "tool_result",
+        "role": "build",
+        "tool": [
+          "bash"
+        ],
+        "detector": "stack_diagnostic",
+        "params": {
+          "diagnostic": "next-client-hook"
+        }
+      },
+      "do": {
+        "tell": "Trace the failing hook through the import chain. Keep server data access in the server component. Move the interactive part behind a small client boundary with serializable inputs, then rebuild the affected route."
+      },
+      "limit": {
+        "per_session": 1
+      },
+      "tags": [
+        "nextjs",
+        "recovery"
       ]
     }
   ]

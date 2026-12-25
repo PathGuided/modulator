@@ -1,6 +1,10 @@
 # pytest Stack Pack (`pathguided-stack-python-pytest`)
 
-Conservative stack pack for Python projects that set up pytest (`packs/stack/python-pytest/pack.json`). It has one rule and applies to `build`.
+Conservative stack pack for Python projects that set up pytest (`packs/stack/python-pytest/pack.json`). It applies to `build`.
+
+## `pytest-empty-selection`
+
+Recover from an empty test selection by checking collection and correcting the selector. See the [diagnostic evidence and limits](../../../docs/stack-diagnostics.md).
 
 ## `python-pytest-before-finish`
 
@@ -20,5 +24,7 @@ After a change to a `.py` or `.pyi` file or a `pyproject.toml`, the finish is he
 Limits: only the forms above count. After a pass in another form, such as `coverage run -m pytest`, `uvx pytest` or `nox`, the finish is still refused. A folder named without a slash, such as `pytest unit`, counts as the whole suite. An option with a slash in its value, such as `--cov=src/app`, does not count.
 
 Ruff has no rule of its own, because many projects configure it only for formatting. If your project must pass `ruff check`, add it with [your own rule](../../README.md#require-a-command-after-editing-files).
+
+**Multiple projects.** Run the check in each edited project that configures this tool, for example `cd services/api && pytest`. Another project's configuration alone cannot require this tool in a nested Python project with its own manifest. See [project coverage](../../../docs/project-checks.md).
 
 A command counts only if it exits with 0 while the files stay the same. [Require a command after editing files](../../README.md#require-a-command-after-editing-files) describes pipes, undone edits and large projects. To turn the rule off, use `none` or your own list of [stacks](../../../docs/cli-and-configuration.md#automatic-stack-packs), or add its ID to `disabled_rules` in `.modulator/config.json`.

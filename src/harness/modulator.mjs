@@ -125,6 +125,9 @@ export async function startModulator({
   return {
     controller,
     parentLimits: budgets.parent_task_limits,
+    // Restored review results are replayed into the same event list.
+    canReviewAgain: () => events.filter(event => event.review_result).length <
+      Math.min(REVIEW_PASSES, budgets.retries.max_review_passes_per_session),
     reviewRequired: mode === 'active' && resolution.activeRules.some(
       ({ pack_layer, rule }) => pack_layer === 'universal' && rule.id === 'fresh-self-review',
     ),

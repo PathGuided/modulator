@@ -2,9 +2,9 @@
   "schema_version": "pathguided-modulator-rule-pack/v2",
   "pack_id": "pathguided-stack-python-mypy",
   "layer": "stack",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "owner": "pathguided",
-  "digest": "sha256:df5dfdff3eee5079a19698e85043462f3d0ba76d5caa76850a3580dddcd750aa",
+  "digest": "sha256:3cea7f5de1162f7b7b126abd44cbbfe383c2edd658fad61fdfb701cd13ec6756",
   "description": "Conservative stack pack for Python projects that configure mypy.",
   "rules": [
     {
@@ -93,6 +93,32 @@
         "python",
         "mypy",
         "verification"
+      ]
+    },
+    {
+      "id": "mypy-untyped-import",
+      "pack": "stack",
+      "description": "Resolve an untyped dependency at its boundary.",
+      "when": {
+        "event": "tool_result",
+        "role": "build",
+        "tool": [
+          "bash"
+        ],
+        "detector": "stack_diagnostic",
+        "params": {
+          "diagnostic": "mypy-untyped-import"
+        }
+      },
+      "do": {
+        "tell": "Mypy found an installed dependency without type information. Check the interpreter and the dependency’s typing support or matching stub package. If the project needs an exception, scope it to the affected import. Keep unrelated type checks enabled and rerun mypy."
+      },
+      "limit": {
+        "per_session": 1
+      },
+      "tags": [
+        "python-mypy",
+        "recovery"
       ]
     }
   ]

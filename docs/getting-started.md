@@ -7,10 +7,12 @@ Choose the path that matches what you want to do first:
 
 **Contents**
 - [Track A: Use Modulator in your harness (2 minutes)](#track-a-use-modulator-in-your-harness-2-minutes)
+  - [Set up a project with `modulator init`](#set-up-a-project-with-modulator-init)
   - [Pi (`7/7` capabilities + 4 skills)](#pi-77-capabilities--4-skills)
-  - [DeepSeek Harness `dsh` (`4/7` capabilities, headless)](#deepseek-harness-dsh-47-capabilities-headless)
+  - [DeepSeek Harness `dsh` (`5/7` capabilities, headless)](#deepseek-harness-dsh-57-capabilities-headless)
   - [OpenCode (`2/7` capabilities, headless)](#opencode-27-capabilities-headless)
   - [What runs in each setup](#what-runs-in-each-setup)
+  - [See what a session did with `modulator summary`](#see-what-a-session-did-with-modulator-summary)
 - [Track B: `$0` disposable sandbox lab](#track-b-0-disposable-sandbox-lab)
   - [1. Prerequisites and temporary workspace](#1-prerequisites-and-temporary-workspace)
   - [2. Zero-cost offline verification (`$0`)](#2-zero-cost-offline-verification-0)
@@ -26,6 +28,33 @@ Choose the path that matches what you want to do first:
 ## Track A: Use Modulator in your harness (2 minutes)
 
 All three adapters share the same `.modulator/` repository files, out-of-repo SHA-256 trust store (`~/.local/state/modulator`), and `MODULATOR_*` environment variables (`MODULATOR_ROLE`, `MODULATOR_MODE`, `MODULATOR_STACK`, `MODULATOR_DISABLE_RULES`, `MODULATOR_STATE_DIR`).
+
+### Set up a project with `modulator init`
+
+You need the `modulator` command from a [source checkout](../README.md#install). Run it in your project:
+
+```sh
+modulator init --dry-run   # show the config without writing it
+modulator init
+```
+
+It detects the project's [stacks](cli-and-configuration.md#automatic-stack-packs), writes `.modulator/config.json`, and prints the commands that start each harness it finds on `PATH` (`pi`, `dsh`, `opencode`, `claude`). It does not start or install anything. For a TypeScript project, the config is:
+
+```json
+{
+  "schema_version": "pathguided-modulator-config/v2",
+  "stacks": ["typescript-node"],
+  "mode": "active"
+}
+```
+
+- **Existing config:** `init` does not change a config that differs from the new one. `--force` replaces the whole file and names the settings it removed.
+- **New stacks:** a `stacks` list replaces automatic detection. Run `modulator init --force` after you add a stack. Without a detected stack, `init` leaves the list out, so detection stays on.
+- **OpenCode:** it cannot hold a finish, so it does not start when the config names a stack with a finish check. The printed command turns those checks off with `OPENCODE_MODULATOR_DISABLE_RULES`.
+- **Another model for the review:** `--review-model <provider/model>` adds the model to the printed Pi, `dsh` and `modulator-harness` commands. The config cannot store it.
+- **An extra check after review:** `--second-look <provider/model>` adds a separate [second look](headless-harness.md) to the `modulator-harness` and [`dsh`](adapters/dsh-adapter.md#second-look) build commands. You can choose different models for the two steps. Pi only has one review, so its command uses `--review-model` if supplied and otherwise uses the model named by `--second-look`.
+- **Credentials:** to count providers, `init` parses Pi's `auth.json` and `models.json` on your machine and keeps only the provider names. It does not print or store anything else from them.
+- **Other options:** `--mode <active|silent|off>`, `--cwd <dir>` and `--json`.
 
 ### Pi (`7/7` capabilities + 4 skills)
 
@@ -66,9 +95,11 @@ When you want structured planning, implementation with completion gates, or an i
 
 > **Note on `build` charges:** `/skill:modulator-build` also starts `build`. Finishing a `build` on an eligible workhorse model runs one isolated same-model review session by default. [Some `build` rules, including this review, do not apply to frontier models](../README.md#roles-and-model-billing). Pass `--modulator-no-review`, set `MODULATOR_NO_REVIEW=1`, or run `/modulator review-off` to skip automatic review.
 
-### DeepSeek Harness `dsh` (`4/7` capabilities, headless)
+### DeepSeek Harness `dsh` (`5/7` capabilities, headless)
 
-Clone [`PathGuided/modulator`](https://github.com/PathGuided/modulator) and create a 3-line Cordis patch pointing at `src/adapters/dsh/plugin.mjs`. 17 of the 23 universal rules and the stack packs activate. `dsh` headless does not support `isolated_review`, so the plugin turns `fresh-self-review` off and says so when it starts. No automatic review runs after a build. `limit-root-search-time`, `limit-test-time` and `limit-command-time` are also off, because `dsh` already limits commands.
+Clone [`PathGuided/modulator`](https://github.com/PathGuided/modulator) and create a 3-line Cordis patch pointing at `src/adapters/dsh/plugin.mjs`. 18 of the 23 universal rules and the stack packs activate. The three time limits are off because `dsh` already limits commands.
+
+An active build with changes can start one [automatic review](adapters/dsh-adapter.md#self-review-of-a-build). The provider bills the review and receives your changes, messages and any attached spec. Set `DSH_MODULATOR_DISABLE_RULES=fresh-self-review` to skip it.
 
 ```yaml
 # modulator-patch.yml
@@ -111,7 +142,7 @@ If you name a stack with `MODULATOR_STACK`, activation stops, because each stack
 | Pi, as installed (`chat`) | Help after a failed edit, a missing path or a cut-off write, and shorter long output. Failing tests do not hold a finish. | Pi `1.10.0` | None |
 | Pi with `--modulator-role build` | Also workspace facts, reminders, time limits for commands, stack checks, held finishes and self-review. The model gets two more tools, `modulator_artifact` and `modulator_complete_build`. | Pi `1.10.0` | Self-review, held finishes, cut-off replies |
 | Pi with `/skill:modulator-build` | The same rules, because the skill switches the session to `build`. The skill also puts its own instructions, about 6.5 KB, in your prompt. They ask for a requirements matrix on complex specs. | Pi `1.10.0` | The same as `build` |
-| `dsh` with `MODULATOR_ROLE=build` | Like `build` in Pi, without self-review and without Modulator's time limits | `dsh` `0.3.0-rc.4`, headless | Held finishes |
+| `dsh` with `MODULATOR_ROLE=build` | Build checks and self-review with the host's command time limits | `dsh` `0.3.0-rc.4`, headless | Self-review, optional second look, held finishes |
 | OpenCode 1.x with `MODULATOR_ROLE=build` | Workspace facts, help after failed calls, reminders and refused searches outside the project. It does not mention tests that start to fail, and it cannot hold a finish or shorten output. | `1.18.31`, `opencode run` | None |
 | OpenCode 2.x with `MODULATOR_ROLE=build` | The same as 1.x, and shorter long output | `2.6.7` | None |
 
@@ -119,7 +150,7 @@ This table says which rules run. It does not say how much a setup improves resul
 
 The extra requests and how to avoid them:
 
-- **Self-review** starts at most one review session for each `build` session, on models that are [not excluded](../README.md#roles-and-model-billing). Turn it off with `--modulator-no-review`, `MODULATOR_NO_REVIEW=1` or `/modulator review-off`.
+- **Self-review** starts at most one review session for each `build` session, on models that are [not excluded](../README.md#roles-and-model-billing). In `dsh`, set `DSH_MODULATOR_DISABLE_RULES=fresh-self-review` to skip both review and second look. In Pi, turn review off with `--modulator-no-review`, `MODULATOR_NO_REVIEW=1` or `/modulator review-off`.
 - **Held finishes:** when a check is open, the model has to continue, up to a [limit](../packs/README.md#unresolved-checks-and-self-review). To stop one check from doing this, add its rule to [`MODULATOR_DISABLE_RULES`](cli-and-configuration.md#cross-harness-settings).
 - **Cut-off replies:** `build` in Pi continues a reply that reached the output limit, at most twice per session. `chat` does not.
 
@@ -131,6 +162,31 @@ npm run rehearse -- pi-build --model anthropic/claude-opus-5 # one setup, with a
 ```
 
 For each setup it lists the rules that reached the model with their text, the rules that did not trigger, and the rules that are off with the reason. Pi itself runs in the rehearsal. For `dsh` and OpenCode, the real plugin runs in a stand-in host, so use the [live checks](#5-live-harness-checks-in-the-sandbox-pi-dsh-opencode) to test your installed version.
+
+### See what a session did with `modulator summary`
+
+After a session, run:
+
+```sh
+modulator summary
+```
+
+```text
+Modulator session 01a2ac5a-c18e-7785-8df5-93c00c34f68a (latest)
+build, active | openrouter/deepseek/deepseek-v3.2 | 14 turns | 6m 12s | $0.0142
+Held:      finish held 1 time by ts-typecheck-before-finish (1 of 1 check later passed)
+Review:    needs-fix; 1 blocking finding
+Caught:    1 truncated write (1 later fixed)
+Output:    2 large stored outside the chat
+Skipped:   1 rule match (cooldown)
+```
+
+- **Which session:** the one with the newest record on this machine, from any project, because records do not name the project. Use `--session <id>` for another one, or `--file <path>` for an exported file.
+- **Review verdicts and findings:** records only show whether a review passed. To keep the verdict and the number of findings, start Pi with `MODULATOR_CAPTURE_EVENTS=1`. This stores [raw events](cli-and-configuration.md#local-storage-and-privacy), so read what they contain first.
+- **"Later passed" and "later fixed"** mean that the check passed after Modulator stepped in. They do not prove that Modulator was the reason.
+- **Turns, time and spend** run up to the last record. Spend is left out if the harness did not report it.
+- **DSH and OpenCode:** if you gave them their own state folder, pass it with `--state-dir`. `modulator-harness` stores no records, so its runs do not appear here.
+- `--json` prints the same counts for scripts.
 
 ---
 
@@ -197,7 +253,7 @@ node src/cli/modulator.mjs transforms
 node src/cli/modulator.mjs facts
 ```
 
-Compare how the three adapter profiles evaluate the unmodified universal + TypeScript packs. Pi (`7/7`) can run every rule. `dsh` (`4/7`) lists `fresh-self-review` as disabled by the adapter. `opencode` (`2/7`) fails closed with `UNSUPPORTED_CAPABILITY`, because the command names a stack whose finish check OpenCode cannot run:
+Compare how the three adapter profiles evaluate the unmodified universal + TypeScript packs. Pi (`7/7`) can run every rule. `dsh` (`5/7`) supports `fresh-self-review` and supplies its own command time limits. `opencode` (`2/7`) fails closed with `UNSUPPORTED_CAPABILITY`, because the command names a stack whose finish check OpenCode cannot run:
 
 ```sh
 expect_modulator_rejection() {
@@ -340,6 +396,7 @@ node -e 'console.log("- insert:\n    - id: modulator\n      name: " + JSON.strin
 (cd "$SANDBOX" && \
   MODULATOR_ROLE=build \
   MODULATOR_STACK=typescript-node \
+  DSH_MODULATOR_DISABLE_RULES=fresh-self-review \
   MODULATOR_STATE_DIR="$STATE" \
   "$DSH_BIN" --profile headless --patch "$WORK/modulator-patch.yml" \
     "Inspect the repository and summarize its layout.")

@@ -1,6 +1,8 @@
 #!/usr/bin/env node
 // Pure-ESM CLI for PathGuided Modulator (`modulator`, alias `pi-modulator`).
 // Subcommands:
+//   init       — Detect stacks and harnesses, write `.modulator/config.json`, and print how to start.
+//   summary    — Show what Modulator did in the latest session.
 //   detectors  — List all trusted detectors with events, params schema, expect support, and facts.
 //   transforms — List all built-in transforms with targets and params schema.
 //   facts      — List all built-in `{fact}` template placeholders and descriptions.
@@ -82,6 +84,8 @@ import {
   replayTrace,
   verifyReplayDeterminism,
 } from '../replay/index.mjs';
+import { checkInitFlags, cmdInit } from './init.mjs';
+import { cmdSummary } from './session-summary.mjs';
 
 const HELP_TEXT = `modulator — PathGuided Modulator CLI (alias: pi-modulator)
 
@@ -89,6 +93,28 @@ Usage:
   modulator <command> [subcommand] [options]
 
 Commands:
+  init [options]
+      Set up a project: detect its stacks, write .modulator/config.json, and print the commands
+      that start each harness found on PATH. Starts nothing and never shows credentials.
+      Options:
+        --cwd <dir>            Project directory (default: cwd; --repo also works)
+        --mode <active|silent|off> Mode to store in the config (default: active)
+        --review-model <provider/model> Add this review model to the printed commands
+        --second-look <provider/model>  Add a second look to dsh and modulator-harness build commands
+        --dry-run              Show the config without writing it
+        --force                Replace an existing config that differs
+        --json                 Emit structured JSON output
+
+  summary [options]
+      Show what Modulator did in the latest recorded session on this machine: held finishes,
+      reviews, repaired writes, stored outputs, skipped rules and spend.
+      Options:
+        --session <id>         Show this session instead of the latest
+        --file <path>          Read records from a JSONL or JSON file instead of the local store
+        --records-dir <path>   Override the local records directory
+        --state-dir <path>     Override out-of-repo state directory
+        --json                 Emit structured JSON output
+
   detectors [options]
       List every trusted detector in the default registry with supported events, params schema,
       expectation support, and provided facts.
@@ -253,7 +279,7 @@ Commands:
 const BOOLEAN_FLAGS = new Set([
   'help', 'json', 'no-universal', 'full-digest', 'include-revoked', 'all', 'verify-determinism',
   'scorecard', 'markdown', 'show-zero-suppressions', 'local-only', 'opt-in', 'no-redact', 'keep-file-excerpts',
-  'force', 'write',
+  'force', 'write', 'dry-run',
 ]);
 
 const ADAPTER_CAPABILITY_BUILDERS = Object.freeze({
@@ -291,6 +317,8 @@ function formatAdapterSummaryLines(adapter) {
 const packFlags = ['stack', 'pack', 'no-universal', 'packs-dir', 'trust-store'];
 const recordFlags = ['records-dir', 'local-only', 'provider', 'model', 'mode'];
 const commands = {
+  init: [1, 'cwd', 'mode', 'review-model', 'second-look', 'dry-run', 'force'],
+  summary: [1, 'session', 'file', 'records-dir'],
   detectors: [1],
   transforms: [1],
   facts: [1],
@@ -338,6 +366,10 @@ function parseCliArgs(argv) {
     seenFlags.add(name);
   }
 
+  if (command === 'init') checkInitFlags(flags);
+  if (command === 'summary' && flags.file && (flags['records-dir'] || flags['state-dir'])) {
+    throw new Error('Use either --file or a records location');
+  }
   if (command === 'trust' && [target, flags.pack, flags['pack-id'], flags.all].filter(Boolean).length > 1) {
     throw new Error('Choose one trust target by ID, path or --all');
   }
@@ -1041,6 +1073,18 @@ function cmdScorecard(positionals, flags, io) {
     io.stdout(renderScorecardText(scorecard, { showZeroSuppressions }));
   }
   return 0;
+}
+
+function cmdSessionSummary(flags, io) {
+  if (flags.file) return cmdSummary(flags, io, { records: readRecordsFromPath(flags.file), source: resolve(flags.file) });
+  const repoPath = resolve(flags.repo ?? process.cwd());
+  const store = makeRecordStore(flags, repoPath);
+  return cmdSummary(flags, io, {
+    records: store.readAll({ sessionId: flags.session }),
+    source: store.recordsDir,
+    eventsDir: resolve(readAdapterEnv('EVENTS_DIR') || join(store.stateDir, 'events')),
+    repoPath,
+  });
 }
 
 function cmdRecords(positionals, flags, io) {
@@ -2401,6 +2445,8 @@ export async function runCli(argv = process.argv.slice(2), io = {}) {
   }
 
   try {
+    if (command === 'init') return cmdInit(flags, out);
+    if (command === 'summary') return cmdSessionSummary(flags, out);
     if (command === 'detectors') return cmdDetectors(flags, out);
     if (command === 'transforms') return cmdTransforms(flags, out);
     if (command === 'facts') return cmdFacts(flags, out);

@@ -23,6 +23,7 @@ import {
 } from '../pi/isolated-review.mjs';
 import { captureReviewScope, markHead } from '../pi/session-commits.mjs';
 import { reviewFinishFields } from '../pi/spawn-review.mjs';
+import { stackFileFacts } from '../stack-signals.mjs';
 import { frameworkFacts } from '../framework-context.mjs';
 import { createStackSession, fileCheckRules, finishStackEvidence, stackDigestRoles } from '../stack-session.mjs';
 import { PARENT_LIMIT_REASONS, describeUnresolvedChecks } from '../unresolved-checks.mjs';
@@ -1072,7 +1073,10 @@ export function attachDshModulator(ctx, options = {}) {
       const observations = captureObservationsForEvent({
         cwd: st.cwd,
         eventType: 'tool_result',
-        extraFacts: frameworkFacts(engine, st.cwd, st.role, toolName, pathVal),
+        extraFacts: {
+          ...frameworkFacts(engine, st.cwd, st.role, toolName, pathVal),
+          ...stackFileFacts(engine, st.cwd, st.role, toolName, pathVal, inputObj),
+        },
         ...st.stackSession.contexts(tracked?.startDigests, exitCode, checked.exitCode),
         role: st.role,
         tool: toolName,

@@ -30,9 +30,16 @@ Resolution rules:
 | `pathguided-stack-expo` | `stack` | **[Guide](../docs/behavior-context.md)** · [`pack.json`](stack/expo/pack.json) | Confirm this app's Expo SDK before relying on router or native APIs. |
 | `pathguided-stack-elixir` | `stack` | **[Guide](stack/elixir/README.md)** · [`pack.json`](stack/elixir/pack.json) | Conservative starter pack for Elixir projects using Mix and ExUnit. |
 | `pathguided-stack-rust` | `stack` | **[Guide](stack/rust/README.md)** · [`pack.json`](stack/rust/pack.json) | A passing Cargo test, check or build before a finish. |
-| `pathguided-stack-go` | `stack` | **[Guide](stack/go/README.md)** · [`pack.json`](stack/go/pack.json) | A passing `go test`, `go vet` or `go build` for all packages before a finish. |
+| `pathguided-stack-go` | `stack` | **[Guide](stack/go/README.md)** · [`pack.json`](stack/go/pack.json) | Generated-file guidance and a passing `go test`, `go vet` or `go build` for all packages before a finish. |
+| `pathguided-stack-prisma` | `stack` | **[Guide](../docs/stack-signals.md)** · [`pack.json`](stack/prisma/pack.json) | Check client freshness and generation policy after a schema edit. |
 | `pathguided-stack-python-pytest` | `stack` | **[Guide](stack/python-pytest/README.md)** · [`pack.json`](stack/python-pytest/pack.json) | A passing pytest suite before a finish, in projects that set up pytest. |
 | `pathguided-stack-python-mypy` | `stack` | **[Guide](stack/python-mypy/README.md)** · [`pack.json`](stack/python-mypy/pack.json) | A passing mypy run before a finish, in projects that configure mypy. |
+
+### Optional Git guidance
+
+Select [`git`](stack/git/pack.json) explicitly, for example with `MODULATOR_STACK=go,git`. Include the other stacks you want because an explicit selection replaces automatic detection. Simply working in a Git checkout leaves this pack off.
+
+The [Git guide](stack/git/README.md) covers unresolved conflicts, mixed staged and unstaged work, changes present at build start, cleanup previews and rejected pushes. Each reminder uses evidence from a particular command result. The pack runs no commands and leaves decisions about ownership, integration and authorization to the user and project.
 
 ## Role Gating (`chat` vs. `build` / `review`)
 

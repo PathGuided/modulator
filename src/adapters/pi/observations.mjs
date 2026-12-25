@@ -29,6 +29,7 @@ import {
   exposeCommandSubstitutions, timingCommands,
 } from '../../shell-command.mjs';
 import { checkSourceEnd, sourceLanguage } from '../../source-end.mjs';
+import { observeProjects, projectScope, projectSnapshot } from '../project-coverage.mjs';
 import { describeChecks } from '../check-commands.mjs';
 
 const DEFAULT_MAX_FILE_EXCERPT_CHARS = 8192;
@@ -44,6 +45,7 @@ const MAX_OBSERVATION_BYTES = 16 * 1024 * 1024;
 const MAX_INPUT_FILES = 4000;
 // Limits that a project does not leave by retrying. Keyed by the end of the digest problem.
 const INPUT_LIMITS = {
+  too_many_projects: 'more than 200 project markers',
   too_many_files: `more than ${MAX_INPUT_FILES.toLocaleString('en-US')} input files`,
   too_large: `more than ${MAX_OBSERVATION_BYTES / 1024 / 1024} MiB of input files`,
 };
@@ -1185,18 +1187,20 @@ export function computeElixirInputDigest(cwd, options = {}) {
 
 function digestElixirInputs(listed) {
   return digestInputs(listed, 'elixir',
-    rel => !/(?:^|\/)(?:_build|deps)\//.test(rel) && matchesAnyGlob(rel, ELIXIR_INPUT_GLOBS));
+    rel => !/(?:^|\/)(?:_build|deps)\//.test(rel) && matchesAnyGlob(rel, ELIXIR_INPUT_GLOBS), 'elixir');
 }
 
-function digestInputs(listed, prefix, isInput) {
+function digestInputs(listed, prefix, isInput, tool) {
   if (listed === undefined) return { digest: null, files: [], missing: null };
   if (!listed) return { missing: `${prefix}_input_digest_incomplete` };
-  const inputs = [];
-  for (const relRaw of listed.files) {
-    const rel = relRaw.replace(/\\/g, '/');
-    if (rel && !hasIgnoredSegment(rel) && isInput(rel)) inputs.push(rel);
-  }
-  return hashInputFiles(canonicalPath(listed.root), inputs, prefix);
+  const paths = listed.files.map(rel => rel.replace(/\\/g, '/')).filter(rel => rel && !hasIgnoredSegment(rel));
+  const scope = tool && projectScope(tool, paths, isInput,
+    path => existsSync(join(listed.root, path)),
+    path => readSmallFileInsideCheckout(listed.root, path, 64 * 1024)?.text);
+  if (scope?.incomplete) return { missing: `${prefix}_input_digest_too_many_projects` };
+  const inputs = paths.filter(rel => isInput(rel) &&
+    (!scope || scope.owner(rel) || (tool === 'go' && posix.basename(rel) === 'go.work')));
+  return hashInputFiles(canonicalPath(listed.root), inputs, prefix, scope && projectSnapshot(scope));
 }
 
 // ---------------- File Checks (`files_edited` with `command_passed_for_head`) ----------------
@@ -1209,16 +1213,19 @@ export function digestBeforeFileCheck(cwd, checks, command) {
   const started = checks.filter(check => findFileCheck(check, command, cwd).found.length > 0);
   if (!started.length) return null;
   const listed = listWorkspaceFilesBounded(cwd);
-  return new Map(started.map(({ prefix, isInput }) => [prefix, digestInputs(listed, prefix, isInput).digest]));
+  return new Map(started.map(({ prefix, isInput, tool }) => [prefix, digestInputs(listed, prefix, isInput, tool).digest]));
 }
 
 /** The parts of a shell command that a file check accepts, and the number of commands in total. */
-function findFileCheck({ accepts, directory, projectFiles }, command, cwd, { finished = false } = {}) {
+function findFileCheck({ accepts, directory, projectFiles, projects, tool }, command, cwd, { finished = false } = {}) {
   const commands = (parseShellCommand(command, cwd)?.segments ?? []).filter(({ tokens }) => tokens[0] !== 'set');
   // A variable can hold an option such as `--no-run`.
   const accepted = new Set(commands.filter(({ tokens, expands }) => {
     if (expands) return false;
     const words = tokens.slice(tokens.findIndex(token => !RE_ENV_ASSIGN.test(token)));
+    // These options can point outside the command's apparent project.
+    if (tool === 'go' && words.some(word => /^-C(?:=|$)/.test(word))) return false;
+    if (tool === 'mypy' && words.slice(1).some(word => /(?:^|=)(?:\/|[a-z]:[/\\])|(?:^|[/\\=])\.\.(?:[/\\]|$)/i.test(word))) return false;
     const spellings = [words];
     // A pattern for `pytest` accepts every launcher that runs it for the project in this folder.
     const pytest = pytestInvocation(words);
@@ -1242,7 +1249,9 @@ function findFileCheck({ accepts, directory, projectFiles }, command, cwd, { fin
       folder = target?.ok && existsSync(target.absPath) ? target.relPath : null;
       return false;
     }
+    segment.folder = folder;
     return folder !== null && (directory ?? folder) === folder && accepted.has(segment) &&
+      (!finished || (!projects?.removed && (!projects?.required?.size || projects.required.has(folder)))) &&
       // The command itself can write the file, as Cargo does with `Cargo.lock`.
       (!finished || !projectFiles || projectFiles.some(name => existsSync(join(root, folder, name))));
   });
@@ -1293,16 +1302,16 @@ function fileCheckOutcome(check, { command, cwd, isError, exitCode, outputText, 
   const run = testRuns.findLast(item => item.command === command.trim());
   const suite = run?.passed && found.some(({ masked }) => masked) && analysis?.summaryCheck;
   const passing = found.filter(({ raw, masked }) => (succeeded && !masked) || (suite && raw === suite.raw));
-  if (passing.length) return { passed: true, allTests: passing.some(({ tokens }) => testScope(tokens) === 'all') };
+  if (passing.length) return { passing };
   if (!onlyChecks) return {};
   const [{ raw, tokens, masked, timeLimited }] = found;
   const program = tokens.find(token => !RE_ENV_ASSIGN.test(token));
   if (found.length === 1 && ((exitCode === 127 && !masked) || RE_TOOL_MISSING.test(outputText) || (exitCode === 5 && RE_NO_TESTS.test(outputText)) ||
-      outputText.split('\n').some(line => line.trimEnd().endsWith(` ${program}: command not found`)))) return { cannotRun: raw.slice(0, 200) };
+      outputText.split('\n').some(line => line.trimEnd().endsWith(` ${program}: command not found`)))) return { cannotRun: raw.slice(0, 200), folder: found[0].folder };
   // `timeout` exits with 124 or more when it stops the command.
   return {
     failed: run?.passed === false || (!succeeded && !masked && !(timeLimited && (exitCode ?? 124) >= 124)),
-    ranTests: found.some(item => testScope(item.tokens) !== 'none'),
+    attempted: found,
   };
 }
 
@@ -1317,9 +1326,15 @@ const LAUNCHERS = new Map(Object.entries({
  */
 function fileCheckMissing(check, cwd, root) {
   const { canRun, cannotRun } = check.shared;
+  const { required, passed, unavailable } = check.projects;
+  if (required?.size && unavailable.size && [...required].every(dir => passed.has(dir) || unavailable.has(dir))) {
+    return `no usable command for this check: \`${unavailable.values().next().value}\` could not start or found no tests`;
+  }
   if (canRun || !check.patterns.length) return null;
-  if (cannotRun) return `no usable command for this check: \`${cannotRun}\` could not start or found no tests`;
+  // Before the first edit a missing command may have come from any sibling.
+  if (cannotRun && !required?.size) return `no usable command for this check: \`${cannotRun}\` could not start or found no tests`;
   const folders = [cwd, root, join(root, check.directory ?? '')];
+  for (const dir of check.projects.required ?? []) folders.push(join(root, dir));
   const exists = program => program.includes('*') || programExists(program, program.includes('/') ? folders : undefined);
   const programs = [...new Set(check.patterns.map(pattern => pattern.split(' ')[0]))];
   // An installed `python3` or `uv` does not show that the tool it would run is installed too.
@@ -1331,11 +1346,22 @@ function fileCheckMissing(check, cwd, root) {
   return `no installed command for this check (${[...names].join(', ')})`;
 }
 
-export function isMixCheck(command, cwd) {
-  return mixCheckCommand(command, cwd) !== null;
+// A literal change to a Mix project inside this checkout followed by a
+// recognized check. Keep wrappers, pipes and status handling in mixCheckCommand.
+function mixFolder(command, cwd) {
+  if (mixCheckCommand(command, cwd)) return cwd ? resolveInsideCheckout(checkoutRoot(cwd), cwd).relPath : '.';
+  const cd = cwd && /^cd ([\w.\/-]+) && (.+)$/.exec(command?.trim());
+  if (!cd) return null;
+  const target = resolveInsideCheckout(checkoutRoot(cwd), resolve(cwd, cd[1]));
+  return target.ok && existsSync(join(target.absPath, 'mix.exs')) && mixCheckCommand(cd[2], target.absPath)
+    ? target.relPath : null;
 }
 
-function hashInputFiles(root, candidateFiles, stack) {
+export function isMixCheck(command, cwd) {
+  return mixFolder(command, cwd) !== null;
+}
+
+function hashInputFiles(root, candidateFiles, stack, projects) {
   const sorted = [...candidateFiles].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
   if (sorted.length > MAX_INPUT_FILES) {
     return { missing: `${stack}_input_digest_too_many_files` };
@@ -1361,7 +1387,9 @@ function hashInputFiles(root, candidateFiles, stack) {
     }
     if (stat.isSymbolicLink()) {
       try {
-        hash.update(JSON.stringify([rel, 'link', readlinkSync(inside.absPath)])).update('\0');
+        const link = JSON.stringify([rel, 'link', readlinkSync(inside.absPath)]);
+        hash.update(link).update('\0');
+        projects?.add(rel, link, '\0');
         existingFiles.push(rel);
       } catch {
         return { missing: `${stack}_input_digest_unreadable` };
@@ -1375,14 +1403,22 @@ function hashInputFiles(root, candidateFiles, stack) {
     remaining -= stat.size;
     try {
       const data = readFileSync(inside.absPath);
-      hash.update(JSON.stringify([rel, data.length])).update('\0').update(data).update('\0');
+      const header = JSON.stringify([rel, data.length]);
+      hash.update(header).update('\0').update(data).update('\0');
+      projects?.add(rel, header, '\0', data, '\0');
       existingFiles.push(rel);
     } catch {
       return { missing: `${stack}_input_digest_unreadable` };
     }
   }
 
-  return { digest: `sha256:${hash.digest('hex')}`, files: existingFiles };
+  const snapshot = projects?.finish();
+  if (snapshot && (snapshot.size > 1 || !snapshot.has('.'))) {
+    // Moving a project boundary can change which check is needed without
+    // changing a single source byte (for example, adding pytest.ini).
+    hash.update(JSON.stringify([...snapshot].sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0)));
+  }
+  return { digest: `sha256:${hash.digest('hex')}`, files: existingFiles, ...(snapshot && { projects: snapshot }) };
 }
 
 // ---------------- Command Classification ----------------
@@ -3104,10 +3140,11 @@ function reportInputProblem(stack, problem, context, facts, missing, hasInputs) 
 }
 
 /** Add the facts about one stack's or file check's inputs, and remember their digest. */
-function recordInputDigest(prefix, context, { digest, missing: problem }, eventType, facts, missing) {
+function recordInputDigest(prefix, context, { digest, projects, missing: problem }, eventType, facts, missing) {
   if (problem) {
     reportInputProblem(prefix, problem, context, facts, missing);
   } else if (digest) {
+    observeProjects(context.projects, projects, digest, eventType === 'start');
     // If the initial scan failed, the first readable sources are still unchecked.
     context.baselineDigest ??= eventType === 'start' ? digest : sha256Prefixed('');
     addInputFacts(prefix, context, digest, facts);
@@ -3117,6 +3154,11 @@ function recordInputDigest(prefix, context, { digest, missing: problem }, eventT
 }
 
 function addInputFacts(prefix, context, digest, facts) {
+  if (context.projects?.removed) facts[`${prefix}_inputs_untracked`] = 'the edited project no longer has a check folder';
+  if (context.projects?.required?.size) {
+    const dirs = [...context.projects.required];
+    if (dirs.length <= 200 && dirs.every(dir => dir.length <= 1024)) facts[`${prefix}_changed_projects`] = dirs;
+  }
   facts[`${prefix}_input_digest`] = digest;
   if (context.baselineDigest) facts[`${prefix}_baseline_input_digest`] = context.baselineDigest;
   if (context.lastVerifiedDigest) facts[`${prefix}_last_verified_input_digest`] = context.lastVerifiedDigest;
@@ -3189,7 +3231,7 @@ export function captureStackObservations({
   for (const check of fileChecks) {
     const { prefix } = check;
     if (observeInputs) {
-      recordInputDigest(prefix, check, digestInputs(listed, prefix, check.isInput), eventType, facts, missing);
+      recordInputDigest(prefix, check, digestInputs(listed, prefix, check.isInput, check.tool), eventType, facts, missing);
     } else if (eventType === 'tool_result' && check.lastDigest) {
       repeatInputDigest(prefix, check, facts);
     }
@@ -3306,7 +3348,9 @@ export function captureStackObservations({
       const knownMixFailure = powerShellMix?.command === command &&
         (isError || (exitCode != null && exitCode !== 0)) &&
         (!powerShellMix.needsSummary || hasExUnitFailures(outputText));
-      const mixCheck = elixirContext && ((knownMixFailure && powerShellMix.verifiesInputs) || isMixCheck(command, cwd));
+      const mixDir = elixirContext && (mixFolder(command, cwd) ??
+        (knownMixFailure && powerShellMix.verifiesInputs ? resolveInsideCheckout(repoRoot, cwd).relPath : null));
+      const mixCheck = mixDir != null && (!elixirContext.projects?.required?.size || elixirContext.projects.required.has(mixDir));
       const tr = captureTestRun
         ? extractTestRunObservation({
             command: runCommandForObs,
@@ -3323,7 +3367,7 @@ export function captureStackObservations({
             knownMixFailure,
           })
         : null;
-      if (mixCheck && facts.elixir_input_digest) {
+      if (mixCheck && facts.elixir_input_digest && !elixirContext.projects?.removed) {
         const digest = facts.elixir_input_digest;
         if (!elixirStartDigest || !Number.isSafeInteger(exitCode)) {
           missing.push('elixir_check_incomplete');
@@ -3337,8 +3381,15 @@ export function captureStackObservations({
           delete tr.cases_omitted;
           delete tr.failed_cases;
         }
+        const { required, passed } = elixirContext.projects ?? {};
+        const failed = !cancelled && !timedOut && tr?.passed === false;
+        if (stable && required?.size) {
+          if (failed) passed.delete(mixDir);
+          if (tr?.passed === true) passed.add(mixDir);
+        }
+        const covered = !required?.size || [...required].every(dir => passed.has(dir));
         recordCheck('elixir', elixirContext, {
-          stable, passed: tr?.passed === true, failed: !cancelled && !timedOut && tr?.passed === false,
+          stable, passed: tr?.passed === true && covered, failed,
         }, facts);
       }
       if (tr) {
@@ -3397,18 +3448,34 @@ export function captureStackObservations({
     const { prefix } = check;
     const digest = facts[`${prefix}_input_digest`];
     if (eventType === 'tool_result' && tool === 'bash' && shellCommand && cwd && digest && !cancelled && !timedOut) {
-      const { passed = false, failed = false, ranTests, allTests, cannotRun } =
+      const { passing, failed, attempted, cannotRun, folder: unavailableDir } =
         fileCheckOutcome(check, { command: shellCommand, cwd, isError, exitCode, outputText, testRuns });
-      if (cannotRun) check.shared.cannotRun = cannotRun;
-      if (passed || failed) {
+      if (cannotRun) {
+        if (!check.projects.required?.size) check.shared.cannotRun = cannotRun;
+        else if (!check.shared.failedTestDigests.has(digest + ':' + unavailableDir)) {
+          check.projects.unavailable.set(unavailableDir, cannotRun);
+        }
+      }
+      if (passing || failed) {
         check.shared.canRun = true;
         // A check that started before an edit says nothing about the files after it.
         const stable = fileStartDigests?.get(prefix) === digest;
-        // After tests failed, only a run of all tests answers for the same files.
         const { failedTestDigests } = check.shared;
-        if (stable && failed && ranTests) failedTestDigests.add(digest);
-        if (stable && passed && allTests) failedTestDigests.delete(digest);
-        recordCheck(prefix, check, { stable, passed: passed && !failedTestDigests.has(digest), failed }, facts);
+        const { required, passed } = check.projects;
+        for (const { folder, tokens } of stable ? passing ?? attempted : []) {
+          const key = required?.size ? digest + ':' + folder : digest;
+          // A successful build in a sibling cannot settle failed tests here.
+          const scope = testScope(tokens);
+          if (failed && scope !== 'none') failedTestDigests.add(key);
+          if (passing && scope === 'all') failedTestDigests.delete(key);
+          if (required?.size) {
+            check.projects.unavailable.delete(folder);
+            if (failed) passed.delete(folder);
+            else if (!failedTestDigests.has(key)) passed.add(folder);
+          }
+        }
+        const covered = required?.size ? [...required].every(dir => passed.has(dir)) : !failedTestDigests.has(digest);
+        recordCheck(prefix, check, { stable, passed: Boolean(passing && covered), failed }, facts);
       }
     }
     noteUnverifiedInputs(prefix, check, eventType, finishStatus, facts);
