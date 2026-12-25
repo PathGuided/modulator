@@ -50,6 +50,7 @@ function typescript(context) {
     ? declaresTypescript(pkg.text)
     : pkg.text.replace(nonCode, ' ').trimStart().startsWith('{') && checkJson(pkg.text).parse_ok !== false);
   if (!configured) return 'no owning TypeScript project';
+  if (!context.input) return 'requires the old and new edit text';
   return introduced(context, tsRisk) || 'no confirmed increase in TypeScript suppressions or casts';
 }
 
@@ -110,6 +111,7 @@ function rust(context) {
   if (!manifest?.relative.startsWith('src/') || !/^\s*\[package\]/m.test(manifest.text)) {
     return 'outside a Cargo package source tree';
   }
+  if (!context.input) return 'requires the old and new edit text';
   return introduced(context, rustRisk) || 'no confirmed new panic site in a Result function';
 }
 

@@ -26,7 +26,8 @@ function inspection(event) {
   return diff && (!diff.length || (diff.length === 1 && ['--cached', '--staged'].includes(diff[0])));
 }
 
-const shortXY = /^(?:[ MTARC][MTD]|[MTADRC] | [ARC])$/;
+// `m` and `?` in the second column mark changes inside a submodule.
+const shortXY = /^(?:[ MTARC][MTDm?]|[MTADRC] | [ARC])$/;
 const v2Conflict = /^(?:[0-7]{6} ){4}(?:(?:[a-f0-9]{40}|[a-f0-9]{64}) ){3}.+$/;
 const v2Change = /^(?:[0-7]{6} ){3}(?:(?:[a-f0-9]{40}|[a-f0-9]{64}) ){2}.+$/;
 
