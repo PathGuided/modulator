@@ -37,7 +37,7 @@ A seed script, migration helper or unrelated Ruby file stays quiet. The check sk
 
 ### When a deployment can still depend on old data
 
-An old worker can still read a column after a new server stops using it. A rollback that recreates an empty column cannot recover its previous values. `rails-removal` asks about readers, queued jobs and data recovery before anyone applies the migration. It detects an increase in direct `remove_column` or `drop_table` calls with simple literal identifiers in a conventionally indented `up` or `change` method. It skips `down`, nested blocks, helpers and raw SQL.
+An old worker can still read a column after a new server stops using it. A rollback that recreates an empty column cannot recover its previous values. `rails-removal` asks about readers, queued jobs and data recovery before anyone applies the migration. It detects an increase in direct `remove_column`, `remove_columns` or `drop_table` calls with simple literal identifiers in a conventionally indented `up` or `change` method. A simple trailing `if column_exists?(...)` or `if table_exists?(...)` still qualifies. The check skips other trailing conditions, `down`, nested blocks, helpers and raw SQL.
 
 ### When a snapshot changes directly
 

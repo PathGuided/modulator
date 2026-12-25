@@ -173,8 +173,12 @@ function railsRemovals(text) {
     if (method === undefined) continue;
     body ??= indent;
     if (indent !== body) continue;
-    if (/^drop_table[ \t(]+(?::\w+|"")(?=\s*(?:,|\)|$|do\b))/.test(statement) ||
-        /^remove_column[ \t(]+(?::\w+|"")\s*,\s*(?::\w+|"")(?=\s*(?:,|\)|$))/.test(statement)) count++;
+    // A postfix condition can restrict a removal to rollback. Simple
+    // existence guards still drop the data when the target is present.
+    const call = statement.replace(/\sif\s+(?:column|table)_exists\?\([^()]*\)$/, '');
+    if (/\s(?:if|unless)\s/.test(call)) continue;
+    if (/^drop_table[ \t(]+(?::\w+|"")(?=\s*(?:,|\)|$|do\b))/.test(call) ||
+        /^remove_columns?[ \t(]+(?::\w+|"")\s*,\s*(?::\w+|"")(?=\s*(?:,|\)|$))/.test(call)) count++;
   }
   return count;
 }
@@ -210,16 +214,15 @@ function railsCheck(signal) {
     if (ignored.test(path)) return 'outside application code';
     const project = owner('Gemfile', 'gems.rb');
     if (!project || !railsProject(project.text, path)) return 'no owning Rails application';
-    let selected = 'rails-migration';
     if (project.relative === 'db/schema.rb') {
       if (!schemaDefinition.test(rubyCode(source()))) return 'no Active Record schema';
-      if (tool === 'edit' && changedSnapshot(context)) selected = 'rails-snapshot-edit';
-    } else {
-      if (!/^db\/migrate\/\d{3,14}_\w+\.rb$/.test(project.relative)) return 'outside Rails migration directory';
-      if (!migrationClass.test(rubyCode(source()))) return 'no Active Record migration';
-      if (tool === 'edit' && introduced(context, railsRemovals)) selected = 'rails-removal';
+      if (signal === 'rails-migration') return true;
+      return (tool === 'edit' && changedSnapshot(context)) || 'different Rails operation';
     }
-    return signal === 'rails-migration' || selected === signal || 'different Rails operation';
+    if (!/^db\/migrate\/\d{3,14}_\w+\.rb$/.test(project.relative)) return 'outside Rails migration directory';
+    if (!migrationClass.test(rubyCode(source()))) return 'no Active Record migration';
+    if (signal === 'rails-migration') return true;
+    return (tool === 'edit' && introduced(context, railsRemovals)) || 'different Rails operation';
   };
 }
 

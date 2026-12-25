@@ -244,7 +244,9 @@ test('Rails reviews only new forward migration removals, once instead of a gener
     method + '\n    ' + body + '\n  end\nend\n';
   const column = 'remove_column :items, :tax, :decimal';
   const drop = 'drop_table("orders")';
-  for (const [method, op] of [['change', column], ['up', drop]]) {
+  const several = 'remove_columns :items, :tax, :subtotal, type: :decimal';
+  const guarded = 'remove_column :items, :tax if column_exists?(:items, :tax)';
+  for (const [method, op] of [['change', column], ['up', drop], ['up', several], ['up', guarded]]) {
     write(path, migrationFor(method, op));
     const input = { old_string: '', new_string: op };
     assert.deepEqual(inspect(path, 'edit', input), facts('rails-removal'));
@@ -257,6 +259,8 @@ test('Rails reviews only new forward migration removals, once instead of a gener
     ['change', 'reversible do |dir|\n      dir.down do\n        ' + column + '\n      end\n    end'],
     ['up', 'execute <<~SQL\n      ' + column + '\n    SQL'],
     ['change', 'remove_column name, column'], ['change', 'drop_table :orders if false'],
+    ['change', column + ' if reverting?'], ['change', drop + ' unless migrating_up?'],
+    ['down', several], ['change', 'remove_columns :items, *obsolete'],
     ['change', 'drop_table "order_#{suffix}"'],
   ]) {
     write(path, migrationFor(method, body));
