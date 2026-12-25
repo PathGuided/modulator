@@ -666,6 +666,7 @@ test('Flutter strict requires package-wide evidence in each owning folder and re
     'cd ../outside && flutter analyze', 'cd ../outside && fvm flutter analyze',
     'cd apps/mobile/lib && fvm flutter analyze', 'cd apps/mobile; fvm flutter analyze',
     'cd apps/mobile && fvm flutter analyze --help', 'cd apps/mobile && fvm flutter analyze ../other',
+    'cd apps/mobile && source env/bin/activate && fvm flutter analyze',
     'cd apps/mobile && fvm flutter analyze | cat', 'cd apps/mobile && fvm flutter analyze && echo ok',
   ]) {
     await s.bash(wrong, analyzed);
@@ -778,4 +779,52 @@ test('Flutter strict reports an absent pinned launcher as unverifiable even with
   assert.equal((await s.finish()).accepted, true);
   assert.match(s.controller.getState().untrackedStacks['flutter-check-before-finish'], /no installed Flutter launcher/);
   assert.ok(s.statuses().every(status => status === 'unknown'));
+});
+
+test('Flutter strict distinguishes a failed test dependency from an absent Flutter launcher', async t => {
+  installTools(t, 'flutter');
+  const s = await startSession(t, { stackPacks: bundled('flutter-strict'), files: flutterFiles });
+  await s.edit('lib/app.dart', 'changed');
+  await s.bash('flutter analyze', {
+    exitCode: 127, text: 'flutter: command not found', change: () => s.write('lib/app.dart', 'later'),
+  });
+  assert.equal((await s.finish()).refused, true, 'a stale launcher report cannot excuse the new input');
+  await s.bash('flutter analyze', analyzed);
+  await s.bash('flutter test', { exitCode: 1, text: 'Command not found: helper\n00:02 +1 -1: Some tests failed.' });
+  assert.equal((await s.finish()).refused, true);
+  await s.bash('flutter analyze', analyzed);
+  assert.ok(s.isOpen(), 'a child command failure is still a failed suite');
+  await s.bash('flutter test', tested);
+  assert.equal(s.isOpen(), false);
+  await s.bash('flutter test', { exitCode: 127, text: 'helper: command not found' });
+  assert.ok(s.isOpen(), 'a missing helper cannot excuse a failed test');
+  await s.bash('flutter test', tested);
+  await s.bash('flutter test', { exitCode: 1, text: 'No tests ran.\n00:03 +0 -1: Some tests failed.' });
+  assert.ok(s.isOpen(), 'an intermediate empty message cannot hide the failing summary');
+  await s.bash('flutter test', tested);
+  await s.bash('flutter test', { exitCode: 1, text: 'Error: Failed to load suite.\nNo tests ran.' });
+  assert.ok(s.isOpen(), 'a failure to load tests is not an empty suite');
+});
+
+test('Flutter strict requires rerunning a failed analysis on unchanged inputs', async t => {
+  installTools(t, 'flutter');
+  const s = await startSession(t, { stackPacks: bundled('flutter-strict'), files: flutterFiles });
+  await s.edit('lib/app.dart', 'changed');
+  await s.bash('flutter analyze', { exitCode: 1, text: '1 issue found.' });
+  await s.bash('flutter test', { exitCode: 127, text: 'flutter: command not found' });
+  assert.equal((await s.finish()).refused, true);
+  await s.bash('flutter test', tested);
+  assert.ok(s.isOpen());
+  await s.bash('flutter analyze', analyzed);
+  assert.equal(s.isOpen(), false);
+});
+
+test('Flutter strict keeps a package checkable after staging deletion of its last library source', async t => {
+  installTools(t, 'flutter');
+  const s = await startSession(t, { stackPacks: bundled('flutter-strict'), files: flutterFiles });
+  await s.bash('git rm lib/app.dart', { change: () => s.git('rm', 'lib/app.dart') });
+  assert.equal((await s.finish()).refused, true);
+  await s.bash('flutter analyze', analyzed);
+  assert.equal((await s.finish()).accepted, true);
+  assert.ok(s.statuses().includes('within_window'));
 });

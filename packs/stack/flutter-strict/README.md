@@ -12,7 +12,7 @@ The build rule `flutter-check-before-finish` can remind once per session. Later 
 
 ## What requires a check
 
-- A production Dart file under the owning package's `lib/` differs from the build's starting snapshot. Shell edits, renames and deletions count. Reverting the production edits removes the requirement.
+- A production Dart file under the owning package's `lib/` differs from the build's starting snapshot. Shell edits, renames and deletions count. Staging deletion of the last library source still requires a check while its Flutter package remains. Reverting the production edits removes the requirement.
 - The nearest `pubspec.yaml` must declare Flutter directly under `dependencies` with `sdk: flutter`. A plain Dart package or unrecognized manifest stops inheritance from a parent. The parser recognizes common block and inline forms, with no general YAML expansion.
 - Tests, examples, build output, generated directories, `*_test.dart` and common generated file suffixes such as `.g.dart` and `.freezed.dart` are excluded. Check the [manifest](pack.json) for the complete path list. Other generated library files can still count.
 - Changes confined to support files do not start a requirement. While production changes remain, the check also watches the packages' Dart tests under `test/`, their pubspecs, overrides, lockfiles, analysis options and FVM markers, including ancestor configuration. Changing these inputs during or after a check requires fresh evidence. Partial results from different snapshots cannot be combined.
@@ -37,7 +37,7 @@ A passing result needs all of the following.
 3. A final English summary of `No issues found!` for analysis or `All tests passed!` with a positive pass count for tests. Empty, skipped-only or missing results supply no proof.
 4. Identical watched inputs before and after the run. If dependency resolution updated a watched lockfile, check the resulting files again.
 
-A failing full test invalidates an earlier pass on those inputs. Analysis alone cannot clear that failure. A package with no tests can use analysis. A missing launcher leaves verification unavailable rather than recording a pass. Other runnable changed packages still need evidence. Report unverified work explicitly, including any verification reserved for the operator.
+Either full check can verify a package until one fails. On the same inputs, a failed analysis requires passing analysis and a failed full test requires passing tests. A package with no tests can use analysis. A missing launcher leaves verification unavailable, but a missing child program during a check counts as a failure. Other runnable changed packages still need evidence. Report unverified work explicitly, including any verification reserved for the operator.
 
 ## Evidence behind this profile
 

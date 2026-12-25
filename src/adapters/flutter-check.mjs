@@ -2,6 +2,7 @@
 // It never invokes Flutter, FVM or a package manager.
 import { posix } from 'node:path';
 import { stripVTControlCharacters } from 'node:util';
+import { splitShellCommand } from '../shell-command.mjs';
 import { flutterProject } from './flutter-project.mjs';
 
 const excluded = /(?:^|\/)(?:example|examples|test|tests|integration_test|build|generated|vendor|\.dart_tool)\//;
@@ -9,7 +10,7 @@ const excluded = /(?:^|\/)(?:example|examples|test|tests|integration_test|build|
 // Every pubspec stops inheritance, including a plain Dart or malformed one.
 // Include tests and configuration in the receipt digest, but keep them out
 // of the per-package source comparison that decides which packages need work.
-export function flutterScope(files, isInput, present, readConfig) {
+export function flutterScope(files, isInput, present, readConfig, baseline) {
   const roots = new Set();
   const owners = new Set();
   const supporting = new Set();
@@ -35,6 +36,14 @@ export function flutterScope(files, isInput, present, readConfig) {
     if (!flutter.get(dir)) continue;
     sources.set(file, dir);
     owners.add(dir);
+  }
+
+  // Staging the deletion of the last source also removes its path from
+  // git ls-files. Keep the existing package as an empty source snapshot
+  // while its pubspec still declares Flutter, including for pre-run scans.
+  for (const dir of baseline?.keys() ?? []) {
+    if (owners.has(dir) || !roots.has(dir)) continue;
+    if (flutterProject(readConfig(posix.join(dir, 'pubspec.yaml')) ?? '')) owners.add(dir);
   }
 
   const ancestors = new Map();
@@ -66,16 +75,23 @@ export function flutterScope(files, isInput, present, readConfig) {
 
 // One unmasked result per receipt. A chain of checks cannot attribute a
 // summary to one folder. The host's simple timeout wrapper is harmless.
-export function flutterCommand(segments) {
+export function flutterCommand(segments, command) {
   if (!segments.length || segments.length > 2 ||
       segments.some(s => s.expands || s.dynamicPath || s.masked || s.filters.length)) return false;
+  // The general parser can skip a sourced activation script. The strict
+  // profile requires every shell command to be accounted for.
+  if (splitShellCommand(command)?.commands.length !== segments.length) return false;
   if (segments.length === 2 && (segments[0].tokens[0] !== 'cd' || segments[0].tokens.length !== 2 ||
       !/^cd[ \t]/.test(segments[0].raw.trim()))) return false;
   return /^(?:g?timeout[ \t]+\d+(?:\.\d+)?[smhd]?[ \t]+)?(?:fvm[ \t]+)?flutter[ \t]+(?:analyze|test)(?:[ \t]+--no-pub)?$/.test(segments.at(-1).raw.trim());
 }
 
+function summary(output) {
+  return stripVTControlCharacters(output.slice(-4096)).trim().split(/[\r\n]/).at(-1).trim();
+}
+
 export function flutterProof(tokens, output = '') {
-  const last = stripVTControlCharacters(output.slice(-4096)).trim().split(/[\r\n]/).at(-1).trim();
+  const last = summary(output);
   return tokens.includes('test')
     ? /^(?:[\d:]+\s+)?\+[1-9]\d*(?:\s+~\d+)?: All tests passed!$/.test(last)
     : /^No issues found!(?: \(ran in [^)]+\))?$/.test(last);
@@ -84,5 +100,15 @@ export function flutterProof(tokens, output = '') {
 // No tests selected is neither a successful test nor a failed suite.
 // A package with no tests can still run the analyzer.
 export function flutterEmptySuite(output = '') {
-  return /^(?:No tests (?:ran|were found|found)|Test directory "test" (?:not found|does not appear to contain any test files))\.?$/m.test(output.slice(-4096));
+  if (/Some tests failed\.|\+\d+[^\r\n]* -[1-9]\d*:|\bError:/i.test(output.slice(-4096))) return false;
+  return /^(?:No tests (?:ran|were found|found)|Test directory "test" (?:not found|does not appear to contain any test files))\.?$/.test(summary(output));
+}
+
+// A failing child process can itself log a missing command or exit 127.
+// Only a shell diagnostic for the expected launcher excuses the check.
+export function flutterLauncherMissing(program, exitCode, output = '') {
+  if (exitCode !== 127 || output.length > 1024) return false;
+  const match = /^(?:[^:\r\n]+: )*(?:(flutter|fvm): (?:command )?not found|command not found: (flutter|fvm))$/i.exec(
+    stripVTControlCharacters(output).trim());
+  return Boolean(match && (match[1] ?? match[2]) === program);
 }

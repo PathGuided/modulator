@@ -33,8 +33,8 @@ function pythonConfig(name, text, tool) {
 
 // Python's packs share file globs. If the tool has local evidence, scope
 // it to those projects. With no evidence, keep explicit stack selection.
-export function projectScope(tool, files, isInput, present, readConfig) {
-  if (tool === 'flutter') return flutterScope(files, isInput, present, readConfig);
+export function projectScope(tool, files, isInput, present, readConfig, baseline) {
+  if (tool === 'flutter') return flutterScope(files, isInput, present, readConfig, baseline);
   const marker = { go: 'go.mod', rust: 'Cargo.toml', elixir: 'mix.exs' }[tool];
   const roots = new Set();
   const markers = [];

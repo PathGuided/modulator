@@ -29,7 +29,7 @@ import {
   exposeCommandSubstitutions, timingCommands,
 } from '../../shell-command.mjs';
 import { checkSourceEnd, sourceLanguage } from '../../source-end.mjs';
-import { flutterCommand, flutterEmptySuite, flutterProof } from '../flutter-check.mjs';
+import { flutterCommand, flutterEmptySuite, flutterLauncherMissing, flutterProof } from '../flutter-check.mjs';
 import { observeProjects, projectScope, projectSnapshot } from '../project-coverage.mjs';
 import { describeChecks } from '../check-commands.mjs';
 
@@ -1191,13 +1191,13 @@ function digestElixirInputs(listed) {
     rel => !/(?:^|\/)(?:_build|deps)\//.test(rel) && matchesAnyGlob(rel, ELIXIR_INPUT_GLOBS), 'elixir');
 }
 
-function digestInputs(listed, prefix, isInput, tool) {
+function digestInputs(listed, prefix, isInput, tool, baseline) {
   if (listed === undefined) return { digest: null, files: [], missing: null };
   if (!listed) return { missing: `${prefix}_input_digest_incomplete` };
   const paths = listed.files.map(rel => rel.replace(/\\/g, '/')).filter(rel => rel && !hasIgnoredSegment(rel));
   const scope = tool && projectScope(tool, paths, isInput,
     path => existsSync(join(listed.root, path)),
-    path => readSmallFileInsideCheckout(listed.root, path, 64 * 1024)?.text);
+    path => readSmallFileInsideCheckout(listed.root, path, 64 * 1024)?.text, baseline);
   if (scope?.incomplete) return { missing: `${prefix}_input_digest_too_many_projects` };
   const inputs = paths.filter(rel => isInput(rel) &&
     (!scope || scope.owner(rel) || (tool === 'go' && posix.basename(rel) === 'go.work')));
@@ -1217,13 +1217,14 @@ export function digestBeforeFileCheck(cwd, checks, command) {
   const started = checks.filter(check => findFileCheck(check, command, cwd).found.length > 0);
   if (!started.length) return null;
   const listed = listWorkspaceFilesBounded(cwd);
-  return new Map(started.map(({ prefix, isInput, tool }) => [prefix, digestInputs(listed, prefix, isInput, tool).digest]));
+  return new Map(started.map(({ prefix, isInput, tool, projects }) =>
+    [prefix, digestInputs(listed, prefix, isInput, tool, projects?.baseline).digest]));
 }
 
 /** The parts of a shell command that a file check accepts, and the number of commands in total. */
 function findFileCheck({ accepts, directory, projectFiles, projects, tool }, command, cwd, { finished = false } = {}) {
   const segments = parseShellCommand(command, cwd)?.segments ?? [];
-  if (tool === 'flutter' && !flutterCommand(segments)) return { found: [] };
+  if (tool === 'flutter' && !flutterCommand(segments, command)) return { found: [] };
   const commands = segments.filter(({ tokens }) => tokens[0] !== 'set');
   // A variable can hold an option such as `--no-run`.
   const accepted = new Set(commands.filter(({ tokens, expands }) => {
@@ -1315,13 +1316,20 @@ function fileCheckOutcome(check, { command, cwd, isError, exitCode, outputText, 
   const [{ raw, tokens, masked, timeLimited }] = found;
   const program = tokens.find(token => !RE_ENV_ASSIGN.test(token));
   if (check.tool === 'flutter' && tokens.includes('test') && flutterEmptySuite(outputText)) return {};
-  if (found.length === 1 && ((exitCode === 127 && !masked) || RE_TOOL_MISSING.test(outputText) || (exitCode === 5 && RE_NO_TESTS.test(outputText)) ||
-      outputText.split('\n').some(line => line.trimEnd().endsWith(` ${program}: command not found`)))) return { cannotRun: raw.slice(0, 200), folder: found[0].folder };
+  const missing = check.tool === 'flutter'
+    ? flutterLauncherMissing(program, exitCode, outputText)
+    : (exitCode === 127 && !masked) || RE_TOOL_MISSING.test(outputText) || (exitCode === 5 && RE_NO_TESTS.test(outputText)) ||
+      outputText.split('\n').some(line => line.trimEnd().endsWith(` ${program}: command not found`));
+  if (found.length === 1 && missing) return { cannotRun: raw.slice(0, 200), folder: found[0].folder };
   // `timeout` exits with 124 or more when it stops the command.
   return {
     failed: run?.passed === false || (!succeeded && !masked && !(timeLimited && (exitCode ?? 124) >= 124)),
     attempted: found,
   };
+}
+
+function unresolvedFailure(check, key) {
+  return check.shared.failedTestDigests.has(key) || check.shared.failedAnalyses?.has(key);
 }
 
 // Programs that run another one, each with the file that shows that the project uses it for this.
@@ -1341,6 +1349,8 @@ function fileCheckMissing(check, cwd, root) {
   }
   if (check.tool === 'flutter') {
     const pending = [...(required ?? [])].filter(dir => !passed.has(dir) && !unavailable.has(dir));
+    // PATH availability cannot turn a known failure into an unknown result.
+    if (pending.some(dir => unresolvedFailure(check, check.projects.digest + ':' + dir))) return null;
     const launchers = new Set(pending.map(dir => check.projects.launchers.get(dir)));
     if (pending.length && ![...launchers].some(program => programExists(program))) {
       return `no installed Flutter launcher for the remaining packages (${[...launchers].join(', ')})`;
@@ -3254,7 +3264,7 @@ export function captureStackObservations({
   for (const check of fileChecks) {
     const { prefix } = check;
     if (observeInputs) {
-      recordInputDigest(prefix, check, digestInputs(listed, prefix, check.isInput, check.tool), eventType, facts, missing);
+      recordInputDigest(prefix, check, digestInputs(listed, prefix, check.isInput, check.tool, check.projects?.baseline), eventType, facts, missing);
     } else if (eventType === 'tool_result' && check.lastDigest) {
       repeatInputDigest(prefix, check, facts);
     }
@@ -3473,28 +3483,35 @@ export function captureStackObservations({
     if (eventType === 'tool_result' && tool === 'bash' && shellCommand && cwd && digest && !cancelled && !timedOut) {
       const { passing, failed, attempted, cannotRun, folder: unavailableDir } =
         fileCheckOutcome(check, { command: shellCommand, cwd, isError, exitCode, outputText, testRuns });
-      if (cannotRun) {
+      // A check that started before an edit says nothing about the files after it.
+      const stable = fileStartDigests?.get(prefix) === digest;
+      if (cannotRun && (check.tool !== 'flutter' || stable)) {
         if (!check.projects.required?.size) check.shared.cannotRun = cannotRun;
-        else if (!check.shared.failedTestDigests.has(digest + ':' + unavailableDir)) {
+        else if (!unresolvedFailure(check, digest + ':' + unavailableDir)) {
           check.projects.unavailable.set(unavailableDir, cannotRun);
         }
       }
       if (passing || failed) {
         check.shared.canRun = true;
-        // A check that started before an edit says nothing about the files after it.
-        const stable = fileStartDigests?.get(prefix) === digest;
         const { failedTestDigests } = check.shared;
         const { required, passed } = check.projects;
         for (const { folder, tokens } of stable ? passing ?? attempted : []) {
           const key = required?.size ? digest + ':' + folder : digest;
           // A successful build in a sibling cannot settle failed tests here.
           const scope = check.tool === 'flutter' && tokens.includes('analyze') ? 'none' : testScope(tokens);
+          // Flutter accepts either full check until one of them fails.
+          // A pass on the other command cannot resolve that failure.
+          if (check.tool === 'flutter' && scope === 'none') {
+            const failures = check.shared.failedAnalyses ??= new Set();
+            if (failed) failures.add(key);
+            if (passing) failures.delete(key);
+          }
           if (failed && scope !== 'none') failedTestDigests.add(key);
           if (passing && scope === 'all') failedTestDigests.delete(key);
           if (required?.size) {
             check.projects.unavailable.delete(folder);
             if (failed) passed.delete(folder);
-            else if (!failedTestDigests.has(key)) passed.add(folder);
+            else if (!unresolvedFailure(check, key)) passed.add(folder);
           }
         }
         const covered = required?.size ? [...required].every(dir => passed.has(dir)) : !failedTestDigests.has(digest);
