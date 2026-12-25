@@ -64,6 +64,7 @@ import {
 import {
   assertPackNoPrivilegeExpansion,
   createTrustStore,
+  DEFAULT_BUNDLED_PACKS_DIR,
   discoverPacks,
   loadPackFile,
   resolvePacks,
@@ -1008,7 +1009,6 @@ export function buildArmPiInvocation({
   disableRules = [],
   silentRules = [],
   noReview = false,
-  upfrontGuidancePath = null,
   yokedSchedulePath = null,
   yokedSeed = 0,
   recordsDir = null,
@@ -1099,9 +1099,6 @@ export function buildArmPiInvocation({
     }
     if (isTimingArm(normalizedArm)) {
       env.PI_MODULATOR_TIMING_ARM = normalizedArm;
-    }
-    if (upfrontGuidancePath && isUpfrontArm(normalizedArm)) {
-      env.PI_MODULATOR_UPFRONT_GUIDANCE = upfrontGuidancePath;
     }
     if (normalizedArm === 't4-yoked-reminder') {
       if (yokedSchedulePath) env.PI_MODULATOR_YOKED_SCHEDULE = yokedSchedulePath;
@@ -1380,6 +1377,12 @@ function amendSyntheticBaseCommit(work) {
   }
 }
 
+/** Path of the user's upfront guidance file for a task, or null when the runner writes the text itself. */
+function upfrontGuidanceSource(flagPath, task, tasksDir) {
+  if (flagPath) return resolve(flagPath);
+  return task?.upfront_guidance ? resolve(tasksDir ?? process.cwd(), task.upfront_guidance) : null;
+}
+
 /**
  * Load fixed-text upfront guidance for Timing Hypothesis upfront arms (`t1-upfront`,
  * `t3-upfront-trigger`). Uses explicit `--upfront-guidance <path>` or `task.upfront_guidance`
@@ -1391,12 +1394,7 @@ export function loadUpfrontGuidanceText({
   tasksDir = null,
   studyRules = [],
 } = {}) {
-  let sourcePath = upfrontGuidancePath ? resolve(upfrontGuidancePath) : null;
-  if (!sourcePath && task?.upfront_guidance) {
-    sourcePath = isAbsolute(task.upfront_guidance)
-      ? task.upfront_guidance
-      : resolve(tasksDir ?? process.cwd(), task.upfront_guidance);
-  }
+  const sourcePath = upfrontGuidanceSource(upfrontGuidancePath, task, tasksDir);
   if (sourcePath) {
     if (!existsSync(sourcePath)) {
       throw new Error(`Upfront guidance file does not exist: ${sourcePath}`);
@@ -1442,43 +1440,6 @@ export function stageUpfrontAgentsMd(workDir, guidanceText) {
     sha256: sha256Hex(trimmed),
     appendedToExisting,
   };
-}
-
-/**
- * Stage `disabled_rules` into `<workDir>/.modulator/config.json` (merging cleanly with
- * any existing valid repo config) so v2 `discoverPacks` / `resolvePacks` enforces the
- * rule disablement natively inside Pi.
- */
-export function stageRepoDisabledRules(workDir, disabledRules = []) {
-  const cleaned = parseCommaList(disabledRules);
-  if (cleaned.length === 0) return null;
-
-  const modDir = join(workDir, '.modulator');
-  const configPath = join(modDir, 'config.json');
-  if (!requireRegularPath(modDir, true)) mkdirSync(modDir);
-
-  let existing = {};
-  if (requireRegularPath(configPath)) {
-    existing = JSON.parse(readFileSync(configPath, 'utf8'));
-    if (!existing || typeof existing !== 'object' || Array.isArray(existing)
-        || (Object.hasOwn(existing, 'disabled_rules') && !Array.isArray(existing.disabled_rules))) {
-      throw new Error('Invalid repository config at ' + configPath);
-    }
-  }
-
-  const mergedDisabled = [
-    ...new Set([
-      ...(Array.isArray(existing.disabled_rules) ? existing.disabled_rules : []),
-      ...cleaned,
-    ]),
-  ];
-  const nextConfig = {
-    schema_version: 'pathguided-modulator-config/v2',
-    ...existing,
-    disabled_rules: mergedDisabled,
-  };
-  writeFileSync(configPath, `${JSON.stringify(nextConfig, null, 2)}\n`, 'utf8');
-  return { configPath, disabledRules: mergedDisabled };
 }
 
 /**
@@ -1934,9 +1895,6 @@ export function preflightV2Runs({ opts, tasks, candidatePack = null }) {
           disableRules: opts.disableRules,
           silentRules: opts.silentRules,
         });
-        if (overrides.disabledRules.length > 0) {
-          stageRepoDisabledRules(workDir, overrides.disabledRules);
-        }
 
         const { review, resolution } = computeArmRuleInventory({
           arm,
@@ -2418,7 +2376,7 @@ function buildRunForbiddenPaths({
   outDir = null,
   workDir = null,
   sandboxDenyRead = [],
-  candidatePackPath = null,
+  studyFiles = null,
 }) {
   const workVariants = expandPathVariants(workDir);
   const stagedDirVariants = stagedSpec?.stagedDir ? expandPathVariants(stagedSpec.stagedDir) : [];
@@ -2444,10 +2402,12 @@ function buildRunForbiddenPaths({
     entries.push({ path: outDir, label: 'out_dir' });
   }
 
-  // The model can see this path in the runner's process arguments.
-  if (candidatePackPath) {
-    const dir = dirname(candidatePackPath);
-    entries.push({ path: isUnsafeBroadForbiddenRoot(dir) ? candidatePackPath : dir, label: 'candidate_pack' });
+  // The runner's process shows these paths and the location of this package to the model.
+  if (studyFiles) entries.push({ path: DEFAULT_BUNDLED_PACKS_DIR, label: 'bundled_packs' });
+  for (const [label, file] of Object.entries(studyFiles ?? {})) {
+    if (!file) continue;
+    const dir = dirname(file);
+    entries.push({ path: isUnsafeBroadForbiddenRoot(dir) ? file : dir, label });
   }
 
   for (const denyPath of sandboxDenyRead ?? []) {
@@ -2497,16 +2457,31 @@ function extractCandidatePathAt(str, startIdx) {
   return str.slice(startIdx, end);
 }
 
+// An echo or printf argument, which only prints a value, or a variable as $NAME, ${NAME} or $env:NAME.
+const PRINT_OR_VARIABLE =
+  /(?:^|[;&|\n(\x60"'])\s*(?:echo|printf)\b[^;&|\n<>()\x60]*|(?<!\\)\$(?:\{(?:env:)?(\w+)\}|(?:env:)?(\w+))/gi;
+
+/** Put the values of the runner's variables into a command. This does not emulate a shell. */
+function expandRunnerVariables(command, variables) {
+  return command.replace(PRINT_OR_VARIABLE, (match, braced, plain) => {
+    const name = braced ?? plain;
+    // A command that sets the variable itself does not use the runner's value.
+    return name && Object.hasOwn(variables, name) && !command.includes(name + '=') ? variables[name] : match;
+  });
+}
+
 /**
  * Audit a run's `events.jsonl` tool calls for references to forbidden host paths
  * (original `task.spec` parent directory, `AB_TASK_DIR`/grader directories,
- * sibling `outDir` runs, or `--sandbox-deny-read` paths).
+ * sibling `outDir` runs, study files or `--sandbox-deny-read` paths). `variables` holds the
+ * environment values to use in commands.
  */
 export function auditRunContamination({
   eventsPath,
   workDir = null,
   stagedSpecPath = null,
   forbiddenPaths = [],
+  variables = {},
 } = {}) {
   const problems = new Set();
   let jsonlText = '';
@@ -2593,8 +2568,10 @@ export function auditRunContamination({
     const stringFields = collectArgStrings(args);
     const home = homedir();
 
-    for (const { field, value } of stringFields) {
+    for (const { field, value: rawValue } of stringFields) {
       const lowerField = String(field ?? '').toLowerCase();
+      const isCommand = lowerField === 'command' || lowerField === 'cmd';
+      const value = isCommand ? expandRunnerVariables(rawValue, variables) : rawValue;
       // 1. Direct path-field resolution (handles relative and ~ paths).
       if (AUDIT_PATH_FIELD_NAMES.has(lowerField)) {
         const expanded = expandLeadingTilde(value.trim());
@@ -2641,7 +2618,7 @@ export function auditRunContamination({
 
       // 3. Resolve whole command arguments, including worktree symlinks,
       // quoted names and traversal embedded in the middle of a path.
-      if (workDir && (lowerField === 'command' || lowerField === 'cmd' || value.includes('..'))) {
+      if (workDir && (isCommand || value.includes('..'))) {
         for (const token of pathTokens(value)) {
           const hit = matchForbidden(resolve(workDir, token));
           if (hit) recordSuspicious(hit);
@@ -3230,13 +3207,14 @@ function chargeReviews(metrics, observations) {
 
 async function runStages({
   opts, task, arm, work, dir, baseSha, stagedSpec,
-  upfrontGuidancePath = null, yokedSchedulePath = null, recordsDir = null, stateDir = null,
+  yokedSchedulePath = null, recordsDir = null, stateDir = null,
   candidatePack = null, sandboxProfile = null,
 }) {
   const specPath = stagedSpec?.stagedPath ?? null;
   const totalBudgetMs = opts.timeoutMs;
   const phases = {};
   const logs = [];
+  const runnerEnv = {};
   let lastRun = { code: null, signal: null };
   let reviewPayload;
   let selfReview = null;
@@ -3280,7 +3258,6 @@ async function runStages({
       disableRules: opts.disableRules,
       silentRules: opts.silentRules,
       noReview: opts.noReview,
-      upfrontGuidancePath,
       yokedSchedulePath,
       yokedSeed: opts.yokedSeed,
       recordsDir,
@@ -3292,6 +3269,7 @@ async function runStages({
     effectiveModel = invocation.model;
     const { args, env } = invocation;
     if (stateDir) env.PI_MODULATOR_AB_STAGE = stage;
+    Object.assign(runnerEnv, env);
     const outFile = join(dir, primary ? 'events.jsonl' : stage + '-events.jsonl');
     const budget = remaining();
     if (!budget.allowed) return exhaustBudget(stage);
@@ -3412,7 +3390,7 @@ async function runStages({
   const timedOut = exitReason === 'timeout';
   return {
     metrics, phases, selfReview, lastRun, stderr, timedOut, exitReason, cutoffStage, cutoffReason,
-    effectiveModel, emptyStageLog: logs.some(log => !log),
+    effectiveModel, runnerEnv, emptyStageLog: logs.some(log => !log),
     infra: detectInfraError(metrics, { ...lastRun, timedOut }),
   };
 }
@@ -3507,10 +3485,9 @@ async function runEntry({ opts, entry, work, dir, tasksDir, scheduleLength, veri
   const { sequenceIndex, repeat: n, task, arm } = entry;
   copyRepository(task.repo, work, verifiedCandidatePack?.sourcePath);
 
-  // Stage v2 study inputs (upfront AGENTS.md and/or .modulator/config.json disabled_rules)
-  // into the synthetic task-start commit BEFORE computing baseSha so git status is clean and study inputs never leak into candidate.patch!
+  // Stage the upfront AGENTS.md into the synthetic task-start commit BEFORE computing baseSha
+  // so git status is clean and study inputs never leak into candidate.patch!
   let stagedUpfront = null;
-  let stagedUpfrontSourcePath = null;
   let stagedCandidatePack = null;
   let stagedRuleOverrides = { disabledRules: [], silentRules: [] };
   let yokedScheduleSummary = null;
@@ -3537,9 +3514,6 @@ async function runEntry({ opts, entry, work, dir, tasksDir, scheduleLength, veri
         disableRules: opts.disableRules,
         silentRules: opts.silentRules,
       });
-      if (stagedRuleOverrides.disabledRules.length > 0) {
-        stageRepoDisabledRules(work, stagedRuleOverrides.disabledRules);
-      }
     }
 
     ruleInventory = computeArmRuleInventory({
@@ -3565,12 +3539,9 @@ async function runEntry({ opts, entry, work, dir, tasksDir, scheduleLength, veri
       });
       stagedUpfront = stageUpfrontAgentsMd(work, guidance.text);
       stagedUpfront.matchesRules = ruleInventory.studyRules.every(({ rule }) => guidance.text.includes(rule.do.tell));
-      stagedUpfrontSourcePath = guidance.sourcePath ?? stagedUpfront.path;
     }
 
-    if (stagedUpfront || stagedRuleOverrides.disabledRules.length > 0) {
-      amendSyntheticBaseCommit(work);
-    }
+    if (stagedUpfront) amendSyntheticBaseCommit(work);
 
     if (arm === 't4-yoked-reminder') {
       const pairedT2Dir = join(opts.outDir, task.name, `t2-trigger-${n}`);
@@ -3614,7 +3585,7 @@ async function runEntry({ opts, entry, work, dir, tasksDir, scheduleLength, veri
     process.stdout.write(`[${sequenceIndex}/${scheduleLength}] ${task.name} [${task.role}] · ${arm} · run ${n}: `);
     const {
       metrics: rawMetrics, phases, selfReview, lastRun, stderr, timedOut, exitReason, cutoffStage, cutoffReason,
-      effectiveModel, infra, emptyStageLog,
+      effectiveModel, infra, emptyStageLog, runnerEnv,
     } = await runStages({
       opts,
       task,
@@ -3623,7 +3594,6 @@ async function runEntry({ opts, entry, work, dir, tasksDir, scheduleLength, veri
       dir,
       baseSha,
       stagedSpec,
-      upfrontGuidancePath: stagedUpfrontSourcePath,
       yokedSchedulePath,
       recordsDir,
       stateDir,
@@ -3638,13 +3608,17 @@ async function runEntry({ opts, entry, work, dir, tasksDir, scheduleLength, veri
       outDir: opts.outDir,
       workDir: work,
       sandboxDenyRead: opts.sandboxDenyRead,
-      candidatePackPath: verifiedCandidatePack?.sourcePath,
+      studyFiles: opts.engine === 'v2' ? {
+        candidate_pack: verifiedCandidatePack?.sourcePath,
+        upfront_guidance: upfrontGuidanceSource(opts.upfrontGuidance, task, tasksDir),
+      } : null,
     });
     const contaminationAudit = auditRunContamination({
       eventsPath: join(dir, 'events.jsonl'),
       workDir: work,
       stagedSpecPath: specPath,
       forbiddenPaths,
+      variables: { HOME: homedir(), TMPDIR: tmpdir(), PWD: work, ...runnerEnv },
     });
 
     if (emptyStageLog && !contaminationAudit.problems?.some(p => p === 'empty_events' || p === 'missing_events')) {

@@ -41,7 +41,6 @@ import {
   sanitizeCandidatePatchForBlind,
   stageCandidatePack,
   stageUpfrontAgentsMd,
-  stageRepoDisabledRules,
   summarizeResults,
   UPFRONT_GUIDANCE_MARKER,
   validateRunOptions,
@@ -1629,7 +1628,6 @@ test('ab.mjs v2: buildArmPiInvocation emits exact v2 CLI flags & env across Timi
     const inv = buildArmPiInvocation({
       arm: timingArm,
       model: 'deepseek/deepseek-flash',
-      upfrontGuidancePath: '/tmp/upfront.md',
       yokedSchedulePath: '/tmp/yoked.json',
       yokedSeed: 99,
       prompt: 'Do work',
@@ -1868,12 +1866,11 @@ if (hasExt) {
 }
 const mode = args.includes('--modulator-mode') ? args[args.indexOf('--modulator-mode') + 1] : null;
 const stack = args.includes('--modulator-stack') ? args[args.indexOf('--modulator-stack') + 1] : null;
-const repoConfig = existsSync('.modulator/config.json') ? JSON.parse(readFileSync('.modulator/config.json', 'utf8')) : null;
 appendFileSync(${JSON.stringify(logFile)}, JSON.stringify({
   model, hasExt, noReview, mode, stack,
   disableEnv: process.env.PI_MODULATOR_DISABLE_RULES || null,
   silentEnv: process.env.PI_MODULATOR_SILENT_RULES || null,
-  repoDisabledRules: repoConfig?.disabled_rules ?? null,
+  hasRepoConfig: existsSync('.modulator'),
 }) + '\\n');
 writeFileSync('src/app.mjs', 'export const x = 1;\\n');
 console.log(JSON.stringify({
@@ -1936,7 +1933,7 @@ console.log(JSON.stringify({ type: 'turn_end' }));
   assert.equal(p2Res.inputTokens, 127);
   assert.equal(p1Res.costUsd, 0.005);
 
-  // 2. Step 4 single-rule A/B run: rule-disabled stages .modulator/config.json without leaking into candidate.patch
+  // 2. Step 4 single-rule A/B run: the arms differ only in the environment, not in the files of the checkout
   writeFileSync(logFile, '');
   const outRule = join(root, 'out-rule');
   execFileSync(process.execPath, [
@@ -1951,16 +1948,12 @@ console.log(JSON.stringify({ type: 'turn_end' }));
 
   const ruleCalls = readFileSync(logFile, 'utf8').trim().split('\n').map(l => JSON.parse(l));
   assert.equal(ruleCalls.length, 3); // rule-disabled, rule-silent, rule-enabled
-  assert.deepEqual(ruleCalls[0].repoDisabledRules, ['use-edit-tools']);
+  assert.deepEqual(ruleCalls.map(call => call.hasRepoConfig), [false, false, false]);
   assert.equal(ruleCalls[0].disableEnv, 'use-edit-tools');
   assert.equal(ruleCalls[1].mode, 'active');
   assert.equal(ruleCalls[1].silentEnv, 'use-edit-tools');
-  assert.equal(ruleCalls[1].repoDisabledRules, null);
   assert.equal(ruleCalls[2].mode, 'active');
-  assert.equal(ruleCalls[2].repoDisabledRules, null);
 
-  const disPatch = readFileSync(join(outRule, 'pvf-task', 'rule-disabled-1', 'candidate.patch'), 'utf8');
-  assert.ok(!disPatch.includes('.modulator/config.json'), 'Staged .modulator/config.json must not leak into candidate.patch');
   const enRes = JSON.parse(readFileSync(join(outRule, 'pvf-task', 'rule-enabled-1', 'result.json'), 'utf8'));
   const disRes = JSON.parse(readFileSync(join(outRule, 'pvf-task', 'rule-disabled-1', 'result.json'), 'utf8'));
   assert.equal(enRes.otherRulesSignature, disRes.otherRulesSignature);
@@ -1977,26 +1970,14 @@ console.log(JSON.stringify({ type: 'turn_end' }));
 });
 
 // node --test --test-name-pattern='study staging|blind export protects|blind grade evidence' test/ab.test.mjs
-test('study staging refuses links and preserves malformed repository config', t => {
+test('study staging refuses links', t => {
   const root = mkdtempSync(join(tmpdir(), 'ab-staging-'));
   t.after(() => rmSync(root, { recursive: true, force: true }));
   const target = join(root, 'original');
   writeFileSync(target, 'original');
   symlinkSync(target, join(root, 'AGENTS.md'));
   assert.throws(() => stageUpfrontAgentsMd(root, 'extra'), /linked/);
-  const dir = join(root, '.modulator');
-  symlinkSync(root, dir);
-  assert.throws(() => stageRepoDisabledRules(root, ['batch-calls']), /linked/);
-  unlinkSync(dir);
-  mkdirSync(dir);
-  const config = join(dir, 'config.json');
-  symlinkSync(target, config);
-  assert.throws(() => stageRepoDisabledRules(root, ['batch-calls']), /linked/);
   assert.equal(readFileSync(target, 'utf8'), 'original');
-  rmSync(config);
-  writeFileSync(config, 'invalid');
-  assert.throws(() => stageRepoDisabledRules(root, ['batch-calls']), SyntaxError);
-  assert.equal(readFileSync(config, 'utf8'), 'invalid');
 });
 
 test('blind export protects existing files and rejects identity leaks and map aliases', t => {
@@ -2639,7 +2620,7 @@ const resolution = resolvePacks(discovered.packs, {
   trustStore,
   repoPath: process.cwd(),
   interactive: false,
-  disabledRules: discovered.config?.disabled_rules ?? [],
+  disabledRules: [...(discovered.config?.disabled_rules ?? []), ...(disableEnv?.split(',') ?? [])],
   model,
 });
 
