@@ -1,6 +1,10 @@
 # mypy Stack Pack (`pathguided-stack-python-mypy`)
 
-Conservative stack pack for Python projects that configure mypy (`packs/stack/python-mypy/pack.json`). It has one rule and applies to `build`.
+Conservative stack pack for Python projects that configure mypy (`packs/stack/python-mypy/pack.json`). It applies to `build`.
+
+## `mypy-untyped-import`
+
+Check the affected dependency’s typing support before relaxing any project-wide settings. See the [diagnostic evidence and limits](../../../docs/stack-diagnostics.md).
 
 ## `python-mypy-before-finish`
 

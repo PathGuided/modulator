@@ -2,6 +2,10 @@
 
 Conservative stack pack for Go modules (`packs/stack/go/pack.json`). It applies to `build`.
 
+## `go-module-drift`
+
+Review the active module and the proposed metadata changes when Go requests an update to go.mod. See the [diagnostic evidence and limits](../../../docs/stack-diagnostics.md).
+
 ## `go-generate`
 
 When a file has a [generated header](../../../docs/stack-signals.md), trace the generator and its inputs before editing. This reminder leaves the finish check below unchanged.
