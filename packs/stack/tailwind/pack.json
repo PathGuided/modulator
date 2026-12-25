@@ -4,7 +4,7 @@
   "layer": "stack",
   "version": "1.0.0",
   "owner": "pathguided",
-  "digest": "sha256:a5024de12ac34d92c916e5399c5e04e54a2817c2fc5097da344e11a630a2233a",
+  "digest": "sha256:5e527b592154f7f5eb27783139c8abfef3c84cfed7ed3eb19e666046ce582e79",
   "description": "Choose the right source of Tailwind utilities in an identified CLI input.",
   "rules": [
     {
@@ -51,7 +51,7 @@
         }
       },
       "do": {
-        "tell": "Tailwind ({framework_version}). For a new generated utility, use the matching @theme namespace in this input, such as --color-* for colors. Ordinary :root variables alone create no utilities. A JavaScript config needs explicit @config."
+        "tell": "Tailwind ({framework_version}). Check who consumes the token. Use a regular CSS variable in :root or its local scope for CSS-only use. Use the matching @theme namespace when utilities should exist. A JavaScript config needs explicit @config."
       },
       "limit": {
         "per_session": 1
