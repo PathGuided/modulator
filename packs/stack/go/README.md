@@ -1,6 +1,10 @@
 # Go Stack Pack (`pathguided-stack-go`)
 
-Conservative stack pack for Go modules (`packs/stack/go/pack.json`). It has one rule and applies to `build`.
+Conservative stack pack for Go modules (`packs/stack/go/pack.json`). It applies to `build`.
+
+## `go-generate`
+
+When a file has a [generated header](../../../docs/stack-signals.md), trace the generator and its inputs before editing. This reminder leaves the finish check below unchanged.
 
 ## `go-check-before-finish`
 

@@ -146,6 +146,7 @@ When nobody has chosen stacks, Pi, DSH, OpenCode and `modulator explain` load th
 | `tsconfig.json`, or a `package.json` that lists `typescript` in `dependencies` or `devDependencies` | `typescript-node` |
 | A `package.json` that lists `next` in `dependencies` or `devDependencies` | [`nextjs`](behavior-context.md) |
 | A `package.json` that lists `expo` in `dependencies` or `devDependencies` | [`expo`](behavior-context.md) |
+| A `package.json` that lists `prisma` or `@prisma/client` in `dependencies` or `devDependencies` | [`prisma`](stack-signals.md) |
 | `Cargo.toml` | [`rust`](../packs/stack/rust/README.md) |
 | `go.mod` | [`go`](../packs/stack/go/README.md) |
 | `pytest.ini`, or pytest configured or listed in `pyproject.toml`, or configured in `setup.cfg` or `tox.ini` | [`python-pytest`](../packs/stack/python-pytest/README.md) |
