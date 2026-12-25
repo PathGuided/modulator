@@ -49,6 +49,30 @@ test('each kind of project file gives its checks, in a fixed order', (t) => {
   ]);
 });
 
+// node --test --test-name-pattern='Python checks' test/check-commands.test.mjs
+test('Python checks come from the tool declaration or a dependency in the right table', t => {
+  for (const [project, expected] of [
+    ['[project]\ndependencies = ["demo @ https://example.org/pkg#egg=demo", "pytest>=8", "mypy"]', 'pytest, mypy'],
+    ["[project.optional-dependencies]\nqa = [\n  'pytest[testing] >= 8', # group\n]", 'pytest'],
+    ['[dependency-groups]\ndev = [{include-group = "pytest"}, "ruff"]', 'ruff'],
+    ['[tool.uv]\ndev-dependencies = ["pyright"]', 'pyright'],
+    ['[tool.hatch.envs.test]\nextra-dependencies = ["pytest"]', 'pytest'],
+    ["[project]\ndescription = '''\n[tool.pytest.ini_options]\n'''\n[tool.mypy]", 'mypy'],
+    ['[ tool . mypy ]\n[project . optional-dependencies]\nqa = ["pytest"]', 'pytest, mypy'],
+    ['[project]\ndependencies = ["pytest"}', ''],
+    ['[project]\ndescription = """\n[tool.mypy]\n[tool.pytest.ini_options]', ''],
+    ['[tool.pdm.dev-dependencies]\ntest = ["pytest"]', 'pytest'],
+    ['[tool.poetry.group.test.dependencies]\npytest = { version = "^8" }', 'pytest'],
+    ["[tool.poetry.dev-dependencies]\n'mypy' = '^1'", 'mypy'],
+    ['[tool.poetry.dependencies]\nruff = "*"', 'ruff'],
+    ['[project]\ndescription = """\n[tool.mypy]\n"""\n[project.scripts]\npytest = "tests:run"', ''],
+    ['[project]\ndependencies = ["pytest-cov"] # "pytest"\nkeywords = ["ruff", "mypy"]', ''],
+  ]) {
+    assert.deepEqual(lines(checkout(t, { 'pyproject.toml': project })),
+      expected ? ['pyproject.toml: ' + expected] : [], project);
+  }
+});
+
 test('the package manager comes from packageManager or one lockfile, and is left out when unclear', (t) => {
   const manifest = JSON.parse(scripts('test'));
   for (const [files, expected] of [

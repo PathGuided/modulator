@@ -227,6 +227,20 @@ describe('Pack discovery, `.modulator/` loading, and digest verification (loader
       assert.deepEqual(detected(dir), { ruff: 'pyproject.toml' });
     });
 
+    it('distinguishes Python dependency lists from examples and unrelated tool settings', () => {
+      const examples = [
+        '[project]', 'name = "pytest"', 'dependencies = ["pytest-cov"] # "pytest"',
+        'description = """', '[tool.mypy]', '[tool.pytest.ini_options]', '"""',
+        '[tool.ruff.lint.isort]', 'known-third-party = ["pytest"]',
+        '[project.scripts]', 'pytest = "demo:main"',
+      ].join('\n');
+      assert.deepEqual(detected(makeProject({
+        'pyproject.toml': examples,
+        'api/pyproject.toml': '[project.optional-dependencies]\nqa = [\n  "PyTest>=8", # suite\n]',
+        'worker/pyproject.toml': '[tool.mypy] # service',
+      })), { ruff: 'pyproject.toml', 'python-pytest': 'api/pyproject.toml', 'python-mypy': 'worker/pyproject.toml' });
+    });
+
     it('loads nothing for dependencies, sample projects, untracked folders, deep files or unreadable manifests', () => {
       const dir = makeProject({
         'package.json': '{"devDependencies": {"typescript"',

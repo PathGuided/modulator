@@ -515,7 +515,8 @@ test('multi-root Python edits use the checker configured in the owning project',
     files: {
       'a/pyproject.toml': '[dependency-groups]\ndev = ["mypy"]\n[tool.pytest.ini_options]', 'a/app.py': '',
       'b/pyproject.toml': '[tool.mypy]', 'b/app.py': '',
-      'a/plain/pyproject.toml': '[project]', 'a/plain/other.py': '',
+      'a/plain/pyproject.toml': '[project]\ndescription = """\n[tool.mypy]\n"""\n[tool.ruff.lint.isort]\nknown-third-party = ["pytest"]',
+      'a/plain/other.py': '',
     },
     stackPacks: bundled('python-pytest', 'python-mypy'),
   });

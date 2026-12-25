@@ -9,7 +9,7 @@ import { djangoProject, railsProject } from '../adapters/schema-signals.mjs';
 import { openapiProject } from '../adapters/openapi-signals.mjs';
 import { flutterProject } from '../adapters/flutter-project.mjs';
 import { appleTargets, composeProject } from '../adapters/mobile-signals.mjs';
-import { pythonTools } from '../adapters/check-commands.mjs';
+import { pythonProject } from '../adapters/python-project.mjs';
 import { readSmallFileInsideCheckout, runGit } from '../adapters/pi/observations.mjs';
 
 const NAMES = [
@@ -97,6 +97,11 @@ export function detectStacks(root, currentEdit) {
     return file && accepts(file.text, path, file.relPath);
   });
 
+  const python = new Map();
+  const pythonFile = tool => find('pyproject.toml', (text, path) => {
+    if (!python.has(path)) python.set(path, pythonProject(text));
+    return python.get(path)[tool];
+  });
   // The file checks reject a linked manifest, so it does not select a pack either.
   const django = name => find(name, (text, path, target) => target === path && djangoProject(name, text, path));
   const rails = name => find(name, (text, path, target) => target === path && railsProject(text, path));
@@ -174,12 +179,12 @@ export function detectStacks(root, currentEdit) {
     // Only the tools that the project sets up. A Python file alone does not show how it is checked.
     {
       stack: 'python-pytest',
-      file: find('pytest.ini') ?? find('pyproject.toml', text => pythonTools(text).split(', ').includes('pytest')) ??
+      file: find('pytest.ini') ?? pythonFile('pytest') ??
         find('setup.cfg', text => /^\[tool:pytest\]/m.test(text)) ?? find('tox.ini', text => /^\[pytest\]/m.test(text)),
     },
     {
       stack: 'python-mypy',
-      file: find('mypy.ini') ?? find('.mypy.ini') ?? find('pyproject.toml', text => /^[ \t]*\[tool\.mypy\]/m.test(text)) ??
+      file: find('mypy.ini') ?? find('.mypy.ini') ?? pythonFile('mypy') ??
         find('setup.cfg', text => /^\[mypy\]/m.test(text)),
     },
   ].filter(({ file }) => file);

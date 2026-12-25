@@ -20,6 +20,8 @@ If both modules changed, run the check in each module from the checkout root in 
 | [Elixir](../packs/stack/elixir/README.md) | Nearest `mix.exs`. Applications immediately under an umbrella's declared `apps_path: "apps"` share its root. | Run Mix in the project folder. A literal `cd services/api && mix test` is recognized in a shell. |
 | [TypeScript](../packs/stack/typescript-node/README.md) | The compiler's project arguments, configuration, references and explicit source files | Keep all changed targets in the same compiler command or script. TypeScript keeps its separate coverage logic, including checkout-wide package metadata. |
 
+For `pyproject.toml`, Modulator reads tool tables and dependency declarations. It recognizes project dependencies, optional groups, `dependency-groups` and common Poetry, uv, PDM and Hatch development lists. A comment, a multiline example or a Ruff import list mentioning pytest leaves the pytest check off. An entry for mypy in a dependency list can appear in the startup checks, while the mypy gate looks for `[tool.mypy]`. These are static checks of literal values. They skip unusual layouts and stop on an unfinished string or mismatched brackets.
+
 ## Interpreting missing evidence
 
 The runtime records changed folders in the rule's `*_changed_projects` observation when they fit the event limits. It can combine separate successful commands only while the rule's watched files stay the same. After a partial pass, a resumed session checks the affected projects again. If the saved session cannot identify the affected projects, the check can require every project.
