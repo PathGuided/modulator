@@ -174,6 +174,23 @@ test('native edits require a new, directly observed risk in the owning project',
   }
 });
 
+test('React guards distinguish early returns from ordinary calls without a semicolon', t => {
+  const { root, write } = project(t);
+  write('package.json', { dependencies: { react: '^19' } });
+  const code = guard => "import { useState } from 'react'\nfunction Panel(item) {\n" +
+    guard + '\nconst [open, setOpen] = useState(false)\nreturn open\n}';
+  function inspect(guard) {
+    const input = { oldText: code(''), newText: code(guard) };
+    return stackFileFacts({ usesDetector: () => true }, root, 'build', 'edit', write('Panel.jsx', input.newText), input);
+  }
+  for (const guard of ['if (!item) return null', 'if (!ready(item)) { return null; }', 'if (!item) {\n return null\n}']) {
+    assert.deepEqual(inspect(guard), { stack_signals: ['react-hook-order'] }, guard);
+  }
+  for (const guard of ['if (!item) log(item)', 'if (ready(item)) { notify() }', 'if (!item) log(item)\nnotify()']) {
+    assert.deepEqual(inspect(guard), {}, guard);
+  }
+});
+
 test('new edits do not inherit co-located examples, spread properties or a sibling framework', t => {
   const { root, write } = project(t);
   write('package.json', { dependencies: { react: '*', vue: '*', '@angular/core': '*', convex: '*' } });

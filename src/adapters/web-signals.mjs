@@ -41,6 +41,7 @@ function inPackage(name, match) {
 }
 
 const react = inPackage('react', text => {
+  if (!text.includes('valdi_core/src/Component')) return true;
   const { has } = imports(text);
   if (has('valdi_core/src/Component', 'Component') || has('valdi_core/src/Component', 'StatefulComponent')) return 'ambiguous TSX component';
   return true;
@@ -127,9 +128,11 @@ function hookCalls(text, accept) {
 
 function conditionalHooks(text) {
   return hookCalls(text, (code, call) => {
-    // Only immediate guards. Do not infer control flow across other statements.
-    const prefix = code.slice(Math.max(0, call.index - 384), call.index).replace(/\s+/g, ' ');
-    return /\bif *\([^{};]{1,180}\) *(?:\{ *|return\b[^;{}]*; *)?(?:(?:const|let|var) +(?:\w+|\[[\w, ]+\]) *= *)?$/.test(prefix);
+    // Keep line endings for semicolon-free returns. Match one balanced
+    // level inside the condition so a later log() cannot be part of it.
+    const prefix = code.slice(Math.max(0, call.index - 384), call.index)
+      .replace(/\b(?:const|let|var)\s+(?:\w+|\[[\w,\s]+\])\s*=\s*$/, '').trimEnd();
+    return /\bif\s*\((?:[^(){};]|\([^(){};]*\))*\)\s*(?:\{|\{\s*return\b[^;{}\r\n]*;?\s*\}|return\b[^;{}\r\n]*;?)?$/.test(prefix);
   });
 }
 
