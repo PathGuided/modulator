@@ -20,6 +20,7 @@ import {
   validateRulePack,
   validateRulePacksForActivation,
 } from '../contracts/index.mjs';
+import { profileRules } from './model-profiles.mjs';
 import { timingRules, resolveYokedMessages } from './timing.mjs';
 import {
   resolveFinishCandidates,
@@ -322,6 +323,7 @@ function normalizeSilentObserverRules({
  *   silentObserverRules?: Array<import('../contracts/types.mjs').RuleDefinition | Partial<import('../contracts/types.mjs').ResolvedRule>>,
  *   silentObserverPacks?: import('../contracts/types.mjs').RulePack[],
  *   silentRuleIds?: string[],
+ *   modelProfiles?: object[], // Validated, host- and context-selected profiles
  *   timingStudy?: {arm: string, queue: object[]},
  *   recordSink?: import('../contracts/types.mjs').RecordSinkInterface | null,
  * }} options
@@ -337,6 +339,7 @@ export function createEngine({
   silentObserverRules = [],
   silentObserverPacks = [],
   silentRuleIds = [],
+  modelProfiles = [],
   timingStudy = null,
   recordSink = null,
 } = {}) {
@@ -382,6 +385,11 @@ export function createEngine({
     skipUnapprovedTeamPacks,
   });
 
+  const reminders = timingStudy || !modelProfiles.length ? [] : profileRules(structuredClone(modelProfiles), {
+    registry, capabilities,
+    blocked: new Set([...disabledRules, ...silentRuleIds, ...activation.explain.map(r => r.rule_id),
+      ...observerRules.map(r => r.rule.id)]),
+  });
   const budgets = mergeBudgets(capabilities.budgets);
   const conflictResolution = mergeConflictResolution(capabilities.conflict_resolution);
 
@@ -937,6 +945,26 @@ export function createEngine({
         remainingGaps = finishResolution.remainingGaps;
       }
 
+      // Resolve additional reminders last, with only the remaining message
+      // budget. Never rearrange the normal rules or their obligations.
+      if (reminders.length && (event.type === 'start' || event.type === 'tool_result')) {
+        const candidates = [];
+        for (const resolvedRule of reminders) {
+          if (resolvedRule.profileModel !== session.model) continue;
+          const trig = evaluateRuleTrigger(resolvedRule, event, session, registry);
+          if (!trig.matched) continue;
+          const { rule, escalation } = resolvedRule;
+          const count = session.ruleState.get(rule.id)?.sessionCount ?? 0;
+          const info = describeActionForRule(rule, budgets);
+          const template = escalation && count >= escalation.after ? escalation.tell : info.template;
+          const rendered = renderTemplateForEvent(template, event, trig.detectorFacts);
+          candidates.push({ resolvedRule, ...info, message: rendered.text, proposed_bytes: rendered.bytes,
+            facts_unavailable: rendered.empty, detectorFacts: trig.detectorFacts });
+        }
+        const resolve = event.type === 'start' ? resolveStartCandidates : resolveToolResultCandidates;
+        if (candidates.length) resolvedOutcomes.push(...resolve({ candidates, session, event, budgets, conflictResolution }));
+      }
+
       // 6. Emit records, arm/reset obligations, and construct actions.
       const proposedActions = [];
       const emittedRecords = [];
@@ -1230,7 +1258,8 @@ export function createEngine({
     },
 
     explain() {
-      return structuredClone(activation.explain);
+      return structuredClone([...activation.explain, ...reminders.map(({ rule, profileModel, pack_id, pack_digest }) =>
+        ({ rule_id: rule.id, pack_id, pack_digest, model: profileModel, role: rule.when.role, status: 'conditional' }))]);
     },
   };
 }

@@ -4,6 +4,7 @@
 // and fails closed on the others. Never silently downgrades a refusal, transform, or review.
 // Pure Node >=22.19 ESM, zero external dependencies.
 
+import { loadModelProfiles } from '../../config/model-profiles.mjs';
 import { join, resolve } from 'node:path';
 import {
   CONTRACT_ERROR_CODES,
@@ -1543,6 +1544,7 @@ export async function createOpenCodePluginRuntime(ctx = {}, options = {}, env = 
   const selectedPacks = discovery.packs.filter((p) => loadedDigests.has(p.digest));
 
   const engine = createEngine({
+    modelProfiles: loadModelProfiles(effectiveCapabilities.adapter_id, repoPath, registry, env),
     packs: selectedPacks.map((p) => p.pack),
     approvedTeamDigests: selectedPacks.filter((p) => p.layer === 'team').map((p) => p.digest),
     disabledRules: [...mergedDisabledRules, ...resolution.builtInRules],

@@ -4,6 +4,7 @@
 // changes nothing, and is also the answer to a malformed event or an internal error.
 // Pure Node >=22.19 ESM, zero external dependencies.
 
+import { loadModelProfiles } from '../../config/model-profiles.mjs';
 import { randomUUID } from 'node:crypto';
 import { closeSync, fstatSync, openSync, readSync, realpathSync } from 'node:fs';
 import { isAbsolute, join, resolve } from 'node:path';
@@ -209,6 +210,7 @@ function activate(cfg, root, env, payload) {
     mode, repoRoot, resolution, adapter, recordStore,
     budgets: adapter.getCapabilities().budgets,
     newEngine: (recordSink) => createEngine({
+      modelProfiles: loadModelProfiles('claude-code', repoRoot, registry, env),
       ...enginePackOptions(discovered, resolution),
       disabledRules: [...disabledRules, ...resolution.builtInRules],
       registry, capabilities: adapter.getCapabilities(), mode, recordSink,

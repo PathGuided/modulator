@@ -1,5 +1,6 @@
 // Hermes provides tool and lifecycle hooks. The same host-independent controller
 // as modulator-harness supplies observations, budgets, notes and refusals.
+import { loadModelProfiles } from '../../config/model-profiles.mjs';
 import { homedir } from 'node:os';
 import { isAbsolute, join, resolve } from 'node:path';
 import { RUN_MODE_SET } from '../../contracts/index.mjs';
@@ -134,6 +135,7 @@ async function openSession({ cwd, session_id, model }, env, session) {
     budgets: resolution.effectiveBudgets.effective,
   });
   const engine = createEngine({
+    modelProfiles: loadModelProfiles('hermes', repoPath, registry, env, warn),
     ...enginePackOptions(discovery, resolution), registry, capabilities: adapter.getCapabilities(), mode, recordSink,
     disabledRules: [...disabled.disabledRules, ...resolution.builtInRules],
   });

@@ -1,0 +1,46 @@
+{
+  "id": "profile-example",
+  "design": "prospective",
+  "stage": "build",
+  "field": "Behavioral psychology",
+  "mechanism": "Pair a completion cue with a specific response.",
+  "hypothesis": "A conditional reminder prevents redundant dependency changes without omitting a required dependency.",
+  "trigger": "After reading package.json during a build.",
+  "arms": {
+    "base": "Ordinary build with no additional profile.",
+    "candidate": "Same build with the manifest reminder."
+  },
+  "primary": ["base", "candidate"],
+  "tasks": ["current-a", "missing-a", "current-b", "missing-b"],
+  "models": ["openrouter/meta/muse-ember-1.1", "openrouter/tencent/hy4.1-flash"],
+  "repeats": 1,
+  "seed": 41907,
+  "settings": "Example only. Pin routes, runner, sampling, time limits and price schedule before collecting results.",
+  "budgetUsd": 1,
+  "source": "Replace the illustrative task IDs with opaque IDs from an independent fixture set and record the runner revision.",
+  "outcome": "Independent grading of the final patch including required changes and preservation of completed work.",
+  "decision": "Assess each model separately. Advance only where its paired comparison meets all criteria.",
+  "limits": "Illustrative design. No measurements or enabled defaults.",
+  "criteria": { "minNetGains": 2, "minImprovedTasks": 2, "maxLosses": 0, "maxCostPerPassRatio": 1.1 },
+  "profile": {
+    "host": "pi",
+    "role": "build",
+    "routes": {
+      "openrouter/meta/muse-ember-1.1": { "provider": "meta", "revision": "example", "reasoning": "low" },
+      "openrouter/tencent/hy4.1-flash": { "provider": "tencent", "revision": "example", "reasoning": "low" }
+    },
+    "variants": {
+      "manifest": {
+        "id": "manifest-check",
+        "version": "1",
+        "formulation": "conditional",
+        "when": { "event": "tool_result", "tool": ["read"], "path": "**/package.json", "detector": "always" },
+        "tell": "If the owning manifest already declares the requested dependency, skip the install.",
+        "limit": { "per_session": 2, "cooldown_turns": 2 },
+        "escalation": { "after": 1, "tell": "Check the owning package and requested version before repeating an install." }
+      }
+    },
+    "arms": { "base": [], "candidate": ["manifest"] },
+    "revalidateDays": 30
+  }
+}
