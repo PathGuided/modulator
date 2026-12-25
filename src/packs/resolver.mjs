@@ -281,6 +281,15 @@ export function enforceToolPermissions(adapterAllowedTools, packOrConfig) {
   };
 }
 
+function modelConditionReason(condition, model, normalizedModel) {
+  const group = condition?.exclude_group;
+  // The pack does not list a group's models, so say when the group is the cause.
+  const cause = group && !matchesModelCondition({ exclude_group: group }, model)
+    ? `is in the excluded model group "${group}"`
+    : 'does not match rule model condition';
+  return `model "${model}" (normalized "${normalizedModel}") ${cause}`;
+}
+
 /**
  * Filter a list of resolved rules for a specific raw model ID using provider/router prefix
  * normalization and include/exclude matching (`exclude` always takes precedence over `include`).
@@ -301,7 +310,7 @@ export function filterRulesForModel(resolvedRules, model) {
     } else {
       excluded.push({
         resolved,
-        reason: `model "${model}" (normalized "${normalizedModel}") does not match rule model condition`,
+        reason: modelConditionReason(cond, model, normalizedModel),
       });
     }
   }
@@ -955,7 +964,7 @@ export function resolvePacks(packInputs, options = {}) {
         ...baseEntry,
         status: 'disabled',
         disabled_by: 'model_condition',
-        reason: `model "${rawModel}" (normalized "${normalizedModel}") does not match rule model condition`,
+        reason: modelConditionReason(entry.resolved.rule.when.model, rawModel, normalizedModel),
       });
       continue;
     }

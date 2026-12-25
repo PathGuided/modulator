@@ -85,7 +85,7 @@
  */
 
 /**
- * @typedef {string | { include?: string[], exclude?: string[] }} RuleModelCondition
+ * @typedef {string | { include?: string[], exclude?: string[], exclude_group?: 'frontier' }} RuleModelCondition
  */
 
 /**

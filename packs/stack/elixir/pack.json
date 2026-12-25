@@ -4,7 +4,7 @@
   "layer": "stack",
   "version": "1.0.0",
   "owner": "pathguided",
-  "digest": "sha256:7f4d76150de2da65d7c7f733d7de5e3f266361eecb5bb27c9d140ead0920cde0",
+  "digest": "sha256:552a540e59165e979f2287a483d6547a189200ff290c6ba079d43aa86d818978",
   "description": "Conservative starter stack pack for Elixir projects using Mix and ExUnit.",
   "rules": [
     {
@@ -15,23 +15,7 @@
         "event": "start",
         "role": "build",
         "model": {
-          "exclude": [
-            "claude-opus-*",
-            "claude-sonnet-*",
-            "claude-fable-*",
-            "claude-mythos-*",
-            "gpt-5*",
-            "gpt-6*",
-            "gpt-*-latest",
-            "o3*",
-            "o4*",
-            "gemini-2.5-pro*",
-            "gemini-3*-pro*",
-            "gemini-pro-latest",
-            "gemini-*argon*",
-            "gemini-*carbon*",
-            "gemini-*neon*"
-          ]
+          "exclude_group": "frontier"
         },
         "detector": "always"
       },

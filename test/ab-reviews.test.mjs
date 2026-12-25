@@ -12,7 +12,7 @@ import { readSelfReview, reviewActivityRows, summarizeReviewActivity, summarizeR
 
 const AB_SCRIPT = fileURLToPath(new URL('../scripts/ab.mjs', import.meta.url));
 const REVIEWED_MODEL = 'deepseek/deepseek-flash';
-const EXCLUDED_MODEL = 'openai/gpt-5-mini';
+const EXCLUDED_MODEL = 'openai/gpt-5.4-mini';
 
 function tempDir(t) {
   const dir = mkdtempSync(join(tmpdir(), 'ab-reviews-'));
@@ -27,7 +27,7 @@ test('review eligibility names the setting that prevents a review', t => {
 
   assert.deepEqual(review(), { eligible: true, reason: null });
   for (const [options, cause] of [
-    [{ model: EXCLUDED_MODEL }, /excludes the model openai\/gpt-5-mini/],
+    [{ model: EXCLUDED_MODEL }, /excludes the model openai\/gpt-5\.4-mini/],
     [{ noReview: true }, /--no-review/],
     [{ role: 'review' }, /review task/],
     [{ disableRules: ['fresh-self-review'] }, /--disable-rule/],
@@ -218,7 +218,7 @@ test('analysis withholds the review effect when no build was or could be reviewe
   // Results saved before reviews were counted still list the rules that were active.
   const excluded = analyze('excluded', { model: EXCLUDED_MODEL, activeRuleIds: ['edit-mismatch'] });
   assert.equal(excluded.review_effect.status, 'absent');
-  assert.match(excluded.review_effect.reason, /fresh-self-review was not active for the model openai\/gpt-5-mini \(12\)/);
+  assert.match(excluded.review_effect.reason, /fresh-self-review was not active for the model openai\/gpt-5\.4-mini \(12\)/);
   assert.equal(reviewComparison(excluded).verdict, 'not_enough_runs');
   assert.doesNotMatch(reviewComparison(excluded).label, /Review Lift/);
   assert.equal(reviewComparison(excluded).primary.pass_difference.tasks_gained, 11);

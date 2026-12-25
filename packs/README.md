@@ -124,7 +124,9 @@ modulator trust approve --pack-id my-team-checks
 
 ## Model Exclusions
 
-Rules tuned specifically for affordable workhorse habits (such as serial-call batching, shell-edit reminders, review inspection nudges, and default isolated self-review) exclude high-cost frontier model families via `when.model.exclude` after router/provider prefix normalization. Universal ergonomics, safety, regression guards, and compiler/typecheck obligations apply across all models. Teams can override any rule's `when.model` condition at the `team` layer.
+Rules tuned specifically for affordable workhorse habits (such as serial-call batching, shell-edit reminders, review inspection nudges, and default isolated self-review) exclude high-cost frontier models via `"model": { "exclude_group": "frontier" }` in `when`, after router/provider prefix normalization. Universal ergonomics, safety, regression guards, and compiler/typecheck obligations apply across all models. Teams can override any rule's `when.model` condition at the `team` layer.
+
+`frontier` is the only model group. The [universal guide](universal/README.md#workhorse-habit-rules-frontier-models-excluded-by-default) lists its models. The list is part of Modulator, not of the pack, so a team rule that uses the group follows the installed Modulator version without a new digest or approval. To fix the list in your pack instead, write the patterns in `when.model.exclude`. You can use both fields in one rule. Earlier Modulator versions reject a pack that contains `exclude_group`.
 
 ## Zero-Hint Policy
 
