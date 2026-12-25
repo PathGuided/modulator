@@ -11,7 +11,7 @@ import { parseReviewVerdict } from '../pi/spawn-review.mjs';
 
 export { createIsolatedWorkspace };
 
-/** Set in every reviewer. The hook does nothing while it is set, so a review cannot start another one. */
+/** Set in every reviewer and witness model. The hook does nothing while it is set, so a review cannot start another one. */
 export const REVIEW_DEPTH_ENV = 'MODULATOR_CLAUDE_REVIEW_DEPTH';
 export const DEFAULT_REVIEW_TIMEOUT_SECONDS = 240;
 
@@ -45,10 +45,9 @@ const VERDICT_SCHEMA = Object.freeze({
   },
 });
 
-/** Whether this process belongs to a review that the hook started. */
+/** Whether this process belongs to a review or a witness check. The shared variable is set by checks that run in Pi. */
 export function isInsideReview(env) {
-  const depth = env?.[REVIEW_DEPTH_ENV];
-  return depth !== undefined && depth !== '' && depth !== '0';
+  return [REVIEW_DEPTH_ENV, 'MODULATOR_REVIEW_DEPTH'].some((name) => !['', '0'].includes(env?.[name] ?? ''));
 }
 
 function reviewer(program, model) {

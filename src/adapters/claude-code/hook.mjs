@@ -14,6 +14,7 @@ import { createDefaultRegistry } from '../../detectors/index.mjs';
 import {
   createTrustStore, defaultStateDir, discoverPacks, enginePackOptions, resolvePacks,
 } from '../../packs/index.mjs';
+import { redactText } from '../../packs/record-store.mjs';
 import { disabledRuleOptions, parseCommaList, parseStackChoice, pickEnv } from '../env.mjs';
 import { frameworkFacts } from '../framework-context.mjs';
 import { stackFileFacts } from '../stack-signals.mjs';
@@ -38,11 +39,18 @@ import {
   readTranscriptPrompts,
 } from './observations.mjs';
 import { buildReviewTask, isInsideReview, readSpec, resolveReviewConfig, runClaudeCodeReview } from './spawn-review.mjs';
+import {
+  describeWitness, isBuildModel, MIN_WITNESS_MS, newWitnessDir, pruneWitnessDirs, removeWitnessDir, replayMessage,
+  replaySavedWitnesses, resolveWitnessConfig, searchWitnesses, witnessMessage,
+} from './witness.mjs';
 
 export const SECOND_LOOK_RULE_ID = 'second-look';
 const DEFAULT_MAX_FINISH_REFUSALS = 3;
 // Claude Code itself ends a turn after 8 refusals in a row.
 const HOST_MAX_FINISH_REFUSALS = 8;
+// The `timeout` of the Stop hook in the documented settings, and the part of it that saving the result needs.
+const DEFAULT_STOP_TIMEOUT_SECONDS = 600;
+const STOP_RESERVE_MS = 30_000;
 const MAX_PROMPTS = 50;
 const MAX_PROMPT_CHARS = 20_000;
 const MAX_TRANSCRIPT_BYTES = 32 * 1024 * 1024;
@@ -72,6 +80,10 @@ export function resolveHookConfig(env = process.env) {
   if (!Number.isInteger(maxFinishRefusals) || maxFinishRefusals < 0 || maxFinishRefusals > HOST_MAX_FINISH_REFUSALS) {
     throw new ActivationError(`CLAUDE_MODULATOR_MAX_FINISH_REFUSALS must be a whole number from 0 to ${HOST_MAX_FINISH_REFUSALS} (got "${rawMax}").`);
   }
+  const stopSeconds = Number(env.CLAUDE_MODULATOR_STOP_TIMEOUT_SECONDS?.trim() || DEFAULT_STOP_TIMEOUT_SECONDS);
+  if (!(stopSeconds >= 60 && stopSeconds <= 24 * 3600)) {
+    throw new ActivationError(`CLAUDE_MODULATOR_STOP_TIMEOUT_SECONDS must be from 60 to 86400 (got "${env.CLAUDE_MODULATOR_STOP_TIMEOUT_SECONDS}").`);
+  }
   let review;
   try {
     review = resolveReviewConfig(env);
@@ -86,8 +98,23 @@ export function resolveHookConfig(env = process.env) {
     stacks: parseStackChoice(pick('STACK')),
     opinions: parseCommaList(pick('OPINIONS')),
     maxFinishRefusals,
+    stopTimeoutMs: stopSeconds * 1000,
     ...review,
+    witness: { models: [], warnings: [] }, // `activate` fills this in, because it needs the checkout.
   };
+}
+
+/** Whether another model checks the work, which needs the user's messages and the commit where the session began. */
+const hasExtraChecks = (cfg) => Boolean(cfg.review || cfg.secondLook || cfg.witness.models.length);
+
+/**
+ * Add the witness check to the settings. Its evidence comes from another model and from running code, so it
+ * replaces a review by `claude` or `pi` for which the user chose no model. Any other review still runs first.
+ */
+function addWitnessCheck(cfg, env, checkout) {
+  if (cfg.role !== 'build' && !cfg.autoBuild) return;
+  cfg.witness = resolveWitnessConfig(env, { checkout });
+  if (cfg.witness.models.length && cfg.review?.kind !== 'custom' && !cfg.review?.model) cfg.review = null;
 }
 
 /**
@@ -142,6 +169,7 @@ function activate(cfg, root, env, payload) {
   });
   const mode = cfg.mode ?? parseMode(discovered.config?.mode, 'mode in .modulator/config.json') ?? 'active';
   if (mode === 'off') return { mode };
+  if (mode === 'active') addWitnessCheck(cfg, env, repoRoot);
   discovered.packs = discovered.packs.map((loaded) => withReviewRules(loaded, cfg));
 
   const limits = {
@@ -217,6 +245,9 @@ function newState(sessionId, cfg, root) {
     blocks: 0, // Refused finishes in a row.
     review: null, // The review that runs now: its process and the seq of its finish attempt.
     review_passes: 0,
+    witness: null, // Reproduced witnesses that wait for the repair. The probes are in the folder `dir`.
+    witness_run: null, // The search or replay that runs now: its process, and the folder of a search.
+    witness_used: [], // Models that already searched in this session.
     spent: { ms: 0, usd: 0 },
     told: [], // Notices that the user has seen.
   };
@@ -355,7 +386,7 @@ function openSession(st, { cfg, active }) {
   function ensureStarted() {
     if (st.started) return [];
     st.started = true;
-    if (cfg.review || cfg.secondLook) st.head_mark = markHead(st.root);
+    if (hasExtraChecks(cfg)) st.head_mark = markHead(st.root);
     const observations = observe({ eventType: 'start', ...stack.session.contexts() });
     st.start_diff = observations.git?.diff_sha256 ?? null;
     const { ctx } = submit('start', {
@@ -408,7 +439,7 @@ function onCompacted({ st, engine }) {
   return { contexts: [st.start_text] };
 }
 
-function onSessionStart(session, payload, { active }) {
+function onSessionStart(session, payload, { cfg, active }) {
   const { st } = session;
   // A resumed conversation still has the start text and the reminders.
   if (st.started) return payload.source === 'compact' ? onCompacted(session) : { contexts: [] };
@@ -417,7 +448,7 @@ function onSessionStart(session, payload, { active }) {
   }
   const contexts = session.ensureStarted();
   const { unsupportedRules, warnings } = active.resolution;
-  const notices = warnings.map((warning) => `modulator: ${warning}`);
+  const notices = [...warnings, ...cfg.witness.warnings.map((warning) => `${warning}.`)].map((warning) => `modulator: ${warning}`);
   if (unsupportedRules.length) {
     notices.push(`modulator: Claude Code hooks cannot run these rules, so they are off: ${unsupportedRules.join(', ')}.`);
   }
@@ -430,8 +461,8 @@ function onUserPromptSubmit(session, payload, { cfg }) {
   st.turn += 1;
   st.call_index = 0;
   st.calls = {}; // A call that the user interrupted gets no result.
-  // The prompt is saved only for a review, which needs to know what the user asked.
-  if ((cfg.review || cfg.secondLook) && typeof payload.prompt === 'string' && payload.prompt.trim()) {
+  // The prompt is saved only for a check by another model, which needs to know what the user asked.
+  if (hasExtraChecks(cfg) && typeof payload.prompt === 'string' && payload.prompt.trim()) {
     st.prompts = [...st.prompts, payload.prompt.slice(0, MAX_PROMPT_CHARS)].slice(-MAX_PROMPTS);
   }
   return { contexts };
@@ -544,9 +575,23 @@ function onToolResult(session, payload, { cfg, active }) {
 
 const finishKind = (st) => st.role === 'chat' ? 'reply' : 'stop';
 
+/** Tell the user which probes still fail, and delete the files of the witness check. */
+function closeWitnesses({ st }, { cfg }, notices, { current = true } = {}) {
+  if (!st.witness) return;
+  const { dir, model, failing } = st.witness;
+  if (failing.length) {
+    notices.push(`modulator: ${current ? `Claude finished although these probes of ${model} still fail.`
+      : `the turn ended before Modulator could run the probes of ${model} on the latest change. These failed before it.`
+    } Check whether the task requires what they expect: ${failing.join(' | ')}`);
+  }
+  removeWitnessDir(dir, cfg.stateDir);
+  st.witness = null;
+}
+
 /** End the turn. This retires what was open, so the next request starts without old checks. */
-function accept(session, attempt = null, notices = []) {
+function accept(session, context, attempt = null, notices = []) {
   const { st } = session;
+  closeWitnesses(session, context, notices, { current: false });
   session.submit('finish', {
     finish_status: 'accepted',
     finish_kind: finishKind(st),
@@ -565,7 +610,8 @@ function observeFinish(session, { cfg }) {
   });
   const { git } = observations;
   let problem = null;
-  if (st.role === 'build' && (cfg.review || cfg.secondLook)) {
+  let change = null; // An ID of the content that the session made. A commit alone does not change it.
+  if (st.role === 'build' && hasExtraChecks(cfg)) {
     const scope = st.head_mark && git?.head_sha && (git.dirty === false || git.diff_sha256)
       ? captureReviewScope(st.root, st.head_mark, git) : null;
     if (scope?.base) git.review_base_sha = scope.base;
@@ -577,41 +623,126 @@ function observeFinish(session, { cfg }) {
     // Changes from before the session are not the work of this session.
     const changed = Boolean(scope?.revision) &&
       (git.head_sha !== st.head_mark.head || (git.diff_sha256 ?? null) !== st.start_diff);
-    if (!changed) observations.facts = { ...observations.facts, reviews_disabled: true };
+    if (changed) change = scope.revision;
+    else observations.facts = { ...observations.facts, reviews_disabled: true };
   }
-  return { observations, problem };
+  return { observations, problem, change };
 }
 
 /**
- * Handle one finish attempt. Returns what the hook says, or `{ review }` for a review that must run
- * outside the lock before the finish can be decided.
+ * Choose what the witness check does at a finish whose other checks are resolved: run the frozen probes
+ * again after a change, or let the next model search. Returns null when nothing is left to do. A probe holds
+ * the build at most twice, and each model searches once per session, so this ends.
+ */
+function nextWitnessStep(session, context, { change, baseSha }, notices) {
+  const { st } = session;
+  const { cfg } = context;
+  if (!cfg.witness.models.length) return null;
+  const remainingMs = Math.min(
+    context.startedAt + cfg.stopTimeoutMs - STOP_RESERVE_MS - Date.now(),
+    (session.budgets.parent_task_limits?.max_elapsed_ms ?? Infinity) - st.spent.ms,
+  );
+  const step = { change, baseSha, remainingMs };
+  if (st.witness) {
+    if (st.witness.change !== change) {
+      st.witness_run = { pid: process.pid };
+      return { ...step, open: st.witness };
+    }
+    closeWitnesses(session, context, notices); // Claude read them and kept its code.
+  }
+  if (change === null) return null;
+  const used = st.witness_used ?? []; // A session file from before this check has no such list.
+  const model = cfg.witness.models.find(({ label }) => !used.includes(label));
+  if (!model) return null;
+  const maxSpendUsd = session.budgets.parent_task_limits?.max_spend_usd ?? Infinity;
+  const obstacle = st.spent.usd >= maxSpendUsd ? 'the spending limit was reached'
+    : remainingMs < MIN_WITNESS_MS ? 'too little of the time limit is left' : null;
+  if (obstacle) {
+    notices.push(noticeOnce(st, `witness ${model.label}`, `the witness check by ${model.label} did not run: ${obstacle}.`));
+    return null;
+  }
+  if (isBuildModel(model, st.model)) {
+    notices.push(noticeOnce(st, 'witness-model', `the witness check uses the build's model (${model.label}). Another model finds more.`));
+  }
+  const dir = newWitnessDir(cfg.stateDir);
+  st.witness_used = [...used, model.label];
+  st.witness_run = { pid: process.pid, dir };
+  return { ...step, model, dir, maxSpendUsd, prompts: reviewPrompts(st, context) };
+}
+
+/** Record a search or a replay. Returns the text that holds the finish, or null to continue it. */
+function recordWitnesses(session, context, step, result, notices) {
+  const { st } = session;
+  if (st.witness_run?.pid !== process.pid) { // Another process already gave this run up.
+    removeWitnessDir(step.dir, context.cfg.stateDir);
+    return null;
+  }
+  st.witness_run = null;
+  st.spent.ms += result.elapsedMs;
+  st.spent.usd += result.spendUsd ?? 0;
+  const { open, model } = step;
+  const { witnesses } = result;
+  const skipped = result.skipped ??
+    (witnesses.length && !open && st.spent.usd >= step.maxSpendUsd ? 'it reached the spending limit' : null);
+  if (skipped) {
+    notices.push(`modulator: the witness ${open ? 'replay' : `check by ${model.label}`} was skipped: ${redactText(skipped).text.replace(/\s+/g, ' ').slice(0, 300)}.`);
+  }
+  const failing = skipped || result.stopped ? [] : witnesses.map(describeWitness);
+
+  if (open) {
+    st.witness = { ...open, change: step.change, retried: true, failing };
+    if (failing.length && !open.retried) {
+      st.blocks += 1;
+      return replayMessage(witnesses, open.total);
+    }
+    closeWitnesses(session, context, notices);
+    return null;
+  }
+  if (!failing.length) {
+    removeWitnessDir(step.dir, context.cfg.stateDir);
+    return null;
+  }
+  st.witness = {
+    dir: step.dir, digest: result.digest, model: model.label, total: witnesses.length, change: step.change, retried: false, failing,
+  };
+  st.blocks += 1;
+  st.phase = 'witness';
+  return witnessMessage(model.label, witnesses);
+}
+
+/**
+ * Handle one finish attempt. Returns what the hook says, or `{ review }` or `{ witness }` for a check that
+ * must run outside the lock before the finish can be decided.
  */
 function attemptFinish(session, context, notices) {
   const { st, engine, mode } = session;
-  const { cfg, payload } = context;
+  const { cfg } = context;
   // A chat reply ends the turn, unless a rule of a pack that covers chat still holds it.
-  if (st.role === 'chat' && engine.getOpenObligations(st.session_id).length === 0) return accept(session);
+  if (st.role === 'chat' && engine.getOpenObligations(st.session_id).length === 0) return accept(session, context);
 
   if (st.blocks >= cfg.maxFinishRefusals && mode === 'active') {
     const open = [...new Set(engine.getOpenObligations(st.session_id).map(({ rule_id }) => rule_id))];
     if (open.length) {
       notices.push(`modulator: the turn ended after ${st.blocks} refused finishes. Still open: ${open.join(', ')}.`);
     }
-    return accept(session, null, notices);
+    return accept(session, context, null, notices);
   }
 
-  const { observations, problem } = observeFinish(session, context);
+  const { observations, problem, change } = observeFinish(session, context);
   const { event, decision, ctx } = session.submit('finish', {
     finish_status: 'attempt', finish_kind: finishKind(st), observations,
   });
-  if (mode !== 'active') return accept(session, observations);
+  if (mode !== 'active') return accept(session, context, observations);
 
   if (ctx.finishRefusal) {
     st.blocks += 1;
-    return { finishRefusal: ctx.finishRefusal, notice: notices.join('\n') || null };
+    return { finishRefusal: ctx.finishRefusal, notice: notices.filter(Boolean).join('\n') || null };
   }
-  if (ctx.review) {
+  const tellProblem = () => {
     if (problem) notices.push(noticeOnce(st, 'commits', `some commits of this session are not part of the review: ${problem}.`));
+  };
+  if (ctx.review) {
+    tellProblem();
     st.review = { pid: process.pid, seq: event.seq };
     const second = ctx.review.rule_id === SECOND_LOOK_RULE_ID;
     return {
@@ -626,14 +757,22 @@ function attemptFinish(session, context, notices) {
         budgetLimits: session.budgets.parent_task_limits,
         spentMs: st.spent.ms,
         spentUsd: st.spent.usd,
-        prompts: st.prompts.length ? st.prompts : promptsFromTranscript(payload.transcript_path),
+        prompts: reviewPrompts(st, context),
       },
     };
   }
+  if (st.role === 'build' && !decision.remaining_gaps?.length) {
+    const baseSha = observations.git?.review_base_sha ?? null;
+    const witness = nextWitnessStep(session, context, { change, baseSha }, notices);
+    if (witness?.model) tellProblem();
+    if (witness) return { witness };
+  }
   const unresolved = describeUnresolvedChecks(decision.remaining_gaps ?? [], observations.git?.diff_sha256);
   if (unresolved) notices.push(noticeOnce(st, unresolved.key, unresolved.message));
-  return accept(session, observations, notices);
+  return accept(session, context, observations, notices);
 }
+
+const reviewPrompts = (st, { payload }) => st.prompts.length ? st.prompts : promptsFromTranscript(payload.transcript_path);
 
 function promptsFromTranscript(path) {
   if (typeof path !== 'string' || !isAbsolute(path)) return [];
@@ -691,6 +830,29 @@ function recordReview(session, { second, config }, result, notices) {
   return null;
 }
 
+/** The spec and the user's messages, as another model gets them. */
+function describeTask({ root, env }, prompts, notices) {
+  const spec = readSpec(root, env.CLAUDE_MODULATOR_SPEC);
+  const problem = spec.problem && `modulator: the review ran without the spec, which ${spec.problem}: ${env.CLAUDE_MODULATOR_SPEC}`;
+  if (problem && !notices.includes(problem)) notices.push(problem);
+  return buildReviewTask({ spec: spec.text, prompts });
+}
+
+/** Run one step of the witness check outside the lock, and return what the hook says next. */
+async function runWitnessStep(context, step, notices) {
+  const { cfg, env, active } = context;
+  const shared = { repoRoot: active.repoRoot, baseSha: step.baseSha, remainingMs: step.remainingMs, env };
+  const result = step.open ? await replaySavedWitnesses({ ...shared, open: step.open }) : await searchWitnesses({
+    ...shared, dir: step.dir, stateDir: cfg.stateDir, model: step.model, task: describeTask(context, step.prompts, notices),
+  });
+  return context.inSession((session) => {
+    const reason = recordWitnesses(session, context, step, result, notices);
+    if (reason) return { finishRefusal: { reason }, notice: notices.filter(Boolean).join('\n') || null };
+    // Nobody reads the answer of a stopped hook, so start nothing else.
+    return result.stopped ? accept(session, context, null, notices) : attemptFinish(session, context, notices);
+  });
+}
+
 async function onStop(context) {
   const { cfg, payload, env, inSession } = context;
   const notices = [];
@@ -701,21 +863,32 @@ async function onStop(context) {
       if (isProcessAlive(session.st.review.pid)) return {}; // Its own hook decides.
       session.settleReview({ status: 'failed', injected_bytes: 0, failure_reason: 'The hook ended during the review' });
     }
+    if (session.st.witness_run) {
+      const { pid, dir } = session.st.witness_run;
+      if (isProcessAlive(pid)) return {};
+      session.st.witness_run = null; // A replay simply runs again.
+      if (dir) {
+        removeWitnessDir(dir, cfg.stateDir);
+        notices.push('modulator: the last witness check did not finish, because its hook ended. Its model does not search again in this session.');
+      }
+    }
     session.ensureStarted();
     if (payload.stop_hook_active !== true) session.st.blocks = 0;
     return attemptFinish(session, context, notices);
   });
-  // The pass limit of the engine ends this loop: each review is one pass.
-  while (step.review) {
+  // The pass limit of the engine ends this loop: each review is one pass. Each witness model searches once.
+  while (step.review || step.witness) {
+    if (step.witness) {
+      step = await runWitnessStep(context, step.witness, notices);
+      continue;
+    }
     const { review } = step;
-    const spec = readSpec(context.root, env.CLAUDE_MODULATOR_SPEC);
-    if (spec.problem) notices.push(`modulator: the review ran without the spec, which ${spec.problem}: ${env.CLAUDE_MODULATOR_SPEC}`);
     const result = await runClaudeCodeReview({
       ...review,
       cwd: context.root,
       scratchDir: join(cfg.stateDir, 'scratch'),
       sessionId: context.sessionId,
-      task: buildReviewTask({ spec: spec.text, prompts: review.prompts }),
+      task: describeTask(context, review.prompts, notices),
       timeoutMs: cfg.timeoutMs,
       env,
     });
@@ -752,6 +925,7 @@ export async function handleHook(payload, env = process.env) {
   if (typeof payload.session_id !== 'string' || !payload.session_id) return {};
   if (eventName.includes('Tool') && !normalizeClaudeToolName(payload.tool_name)) return {};
 
+  const startedAt = Date.now();
   let cfg = null;
   try {
     cfg = resolveHookConfig(env);
@@ -764,7 +938,7 @@ export async function handleHook(payload, env = process.env) {
 
     const sessionId = normalizeSessionId(payload.session_id);
     const store = createSessionStore({ stateDir: cfg.stateDir, repoRoot: active.repoRoot });
-    const context = { cfg, active, payload, env, root, sessionId };
+    const context = { cfg, active, payload, env, root, sessionId, startedAt };
     /** Run `work` with the session under its lock. What it returns is used only after the state is saved. */
     context.inSession = (work) => store.update(sessionId, (saved) => {
       let session;
@@ -783,7 +957,10 @@ export async function handleHook(payload, env = process.env) {
 
     const said = eventName === 'Stop' ? await onStop(context)
       : context.inSession((session) => HANDLERS[eventName](session, payload, context));
-    if (eventName === 'SessionStart') store.prune();
+    if (eventName === 'SessionStart') {
+      store.prune();
+      pruneWitnessDirs(cfg.stateDir);
+    }
     return active.mode === 'active' ? toHookOutput(eventName, said) : {};
   } catch (error) {
     if (error instanceof ActivationError) return refuseActivation(eventName, error.message, cfg?.mode);

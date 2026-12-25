@@ -49,7 +49,7 @@ export const CLAUDE_CODE_BUILT_IN_RULES = Object.freeze({
 });
 
 // Claude Code replaces a hook text over 10,000 characters with a file reference.
-const MAX_CONTEXT_CHARS = 9500;
+export const MAX_CONTEXT_CHARS = 9500;
 
 /**
  * Build a validated `AdapterCapabilities` manifest. Refuses a capability that hooks cannot provide,
