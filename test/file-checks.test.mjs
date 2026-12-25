@@ -574,6 +574,19 @@ test('multi-root checks keep a shared Cargo lock and standard Mix umbrella toget
   }
 });
 
+test('a sibling with no tests before the first edit cannot excuse the edited project', async t => {
+  installTools(t, 'pytest');
+  const s = await startSession(t, {
+    files: { 'a/pytest.ini': '', 'b/pytest.ini': '', 'b/app.py': '', 'b/test_app.py': 'def test_app(): pass' },
+    stackPacks: bundled('python-pytest'),
+  });
+  await s.bash('cd a && pytest', { exitCode: 5, text: 'no tests ran in 0.01s' });
+  await s.edit('b/app.py', 'value = 1');
+  assert.equal((await s.finish()).refused, true);
+  await s.bash('cd b && pytest');
+  assert.equal((await s.finish()).accepted, true);
+});
+
 test('a missing checker in one sibling cannot excuse another project', async t => {
   installTools(t, 'pytest');
   const s = await startSession(t, {

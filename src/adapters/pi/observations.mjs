@@ -1331,7 +1331,8 @@ function fileCheckMissing(check, cwd, root) {
     return `no usable command for this check: \`${unavailable.values().next().value}\` could not start or found no tests`;
   }
   if (canRun || !check.patterns.length) return null;
-  if (cannotRun) return `no usable command for this check: \`${cannotRun}\` could not start or found no tests`;
+  // Before the first edit a missing command may have come from any sibling.
+  if (cannotRun && !required?.size) return `no usable command for this check: \`${cannotRun}\` could not start or found no tests`;
   const folders = [cwd, root, join(root, check.directory ?? '')];
   for (const dir of check.projects.required ?? []) folders.push(join(root, dir));
   const exists = program => program.includes('*') || programExists(program, program.includes('/') ? folders : undefined);
