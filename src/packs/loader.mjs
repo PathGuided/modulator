@@ -727,6 +727,7 @@ export function discoverPacks({
   repoPath = null,
   stacks = [],
   detectStacks = false,
+  currentEdit = undefined,
   opinions = [],
   includeUniversal,
   requireUniversal = false,
@@ -806,7 +807,7 @@ export function discoverPacks({
 
   if (detectStacks && mergedStacks.length === 0 && repoResult && !Object.hasOwn(repoResult.config ?? {}, 'stacks') &&
       !extraPacks.some((p) => p.layer === 'stack')) {
-    for (const { stack, file } of detectProjectStacks(repoResult.repo_path)) {
+    for (const { stack, file } of detectProjectStacks(repoResult.repo_path, currentEdit)) {
       const found = loadBundledPacks({ packsDir, stacks: [stack], includeUniversal: false, registry });
       // Nobody asked for this pack, so a custom packs folder can leave it out.
       if (found.issues.some((issue) => issue.code === 'PACK_NOT_FOUND')) continue;

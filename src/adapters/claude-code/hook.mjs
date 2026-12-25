@@ -19,7 +19,7 @@ import { frameworkFacts } from '../framework-context.mjs';
 import { stackFileFacts } from '../stack-signals.mjs';
 import { formatReviewFindingsForBuilder, withoutFindingDetails } from '../pi/isolated-review.mjs';
 import {
-  captureObservationsForEvent, checkoutRoot, isGitDiffCommand, isPathOutsideCheckout, sha256Prefixed,
+  captureObservationsForEvent, checkoutRoot, isGitDiffCommand, isPathOutsideCheckout, resolveInsideCheckout, sha256Prefixed,
 } from '../pi/observations.mjs';
 import { captureReviewScope, markHead } from '../pi/session-commits.mjs';
 import { createAdapterRecordStore } from '../records.mjs';
@@ -112,8 +112,20 @@ function withReviewRules(loaded, cfg) {
   return { ...loaded, pack, digest: pack.digest };
 }
 
+// Each hook gets a new engine. A successful replacement can remove the
+// project evidence needed to evaluate that edit. Keep the input local to
+// discovery in this process, never in the saved session or replay events.
+function currentEdit(payload, root) {
+  if (payload.hook_event_name !== 'PostToolUse' || normalizeClaudeToolName(payload.tool_name) !== 'edit') return;
+  const call = readClaudeCall(payload, root);
+  const file = resolveInsideCheckout(root, call.path);
+  if (file.ok && /(?:^|\/)package\.json$/.test(file.relPath)) {
+    return { absPath: file.absPath, input: payload.tool_input };
+  }
+}
+
 /** Load the packs and create the engine, as the other adapters do at the start of a session. */
-function activate(cfg, root, env) {
+function activate(cfg, root, env, payload) {
   const repoRoot = checkoutRoot(root);
   if (!isPathOutsideCheckout(cfg.stateDir, repoRoot)) {
     throw new ActivationError(`MODULATOR_STATE_DIR must be outside the repository checkout (${repoRoot}): ${cfg.stateDir}`);
@@ -124,6 +136,7 @@ function activate(cfg, root, env) {
     stacks: cfg.stacks,
     opinions: cfg.opinions,
     detectStacks: cfg.stacks === null,
+    currentEdit: cfg.stacks === null ? currentEdit(payload, root) : undefined,
     registry,
     includeFailedTeamPacks: true,
   });
@@ -730,7 +743,7 @@ export async function handleHook(payload, env = process.env) {
     const candidate = env.CLAUDE_PROJECT_DIR?.trim() || payload.cwd;
     if (typeof candidate !== 'string' || !isAbsolute(candidate)) return {};
     const root = realpathSync.native(candidate);
-    const active = activate(cfg, root, env);
+    const active = activate(cfg, root, env, payload);
     if (active.mode === 'off') return {};
 
     const sessionId = normalizeSessionId(payload.session_id);

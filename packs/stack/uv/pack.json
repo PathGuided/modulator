@@ -1,0 +1,65 @@
+{
+  "schema_version": "pathguided-modulator-rule-pack/v2",
+  "pack_id": "pathguided-stack-uv",
+  "layer": "stack",
+  "version": "1.1.0",
+  "owner": "pathguided",
+  "digest": "sha256:8d4f79e4147c4f982677eef57e58dc760a76cd2afa9f8e83cdfbb4876c57e863",
+  "description": "Use the owning uv environment and check direct lockfile edits.",
+  "rules": [
+    {
+      "id": "python-env",
+      "pack": "stack",
+      "description": "Use the owning Python project’s uv environment for local checks.",
+      "when": {
+        "event": "tool_result",
+        "role": "build",
+        "tool": [
+          "read",
+          "edit",
+          "write"
+        ],
+        "detector": "stack_signal",
+        "params": {
+          "signal": "python-env"
+        }
+      },
+      "do": {
+        "tell": "This Python project uses uv. Follow local and CI policy. For permitted checks use the project’s uv environment and runner, with uv run --locked if the project uses a lockfile. Avoid global installs and unintended lock changes."
+      },
+      "limit": {
+        "per_session": 1
+      },
+      "tags": [
+        "uv",
+        "guidance"
+      ]
+    },
+    {
+      "id": "uv-lock-edit",
+      "pack": "stack",
+      "description": "Review direct edits to the resolved uv dependency graph.",
+      "when": {
+        "event": "tool_result",
+        "role": "build",
+        "tool": [
+          "edit"
+        ],
+        "detector": "stack_signal",
+        "params": {
+          "signal": "uv-lock-edit"
+        }
+      },
+      "do": {
+        "tell": "This edit touches uv.lock directly. Check whether the dependency change belongs in the manifest. Use the approved lock workflow or hand it off to its owner. Review the resulting diff for unintended upgrades and preserve unrelated pins."
+      },
+      "limit": {
+        "per_session": 1
+      },
+      "tags": [
+        "uv",
+        "guidance"
+      ]
+    }
+  ]
+}

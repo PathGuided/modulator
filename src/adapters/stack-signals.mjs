@@ -7,6 +7,9 @@ import { previousText } from './edit-evidence.mjs';
 import { webChecks } from './web-signals.mjs';
 import { languageChecks } from './language-signals.mjs';
 import { stackDependencies, versionFacts } from './framework-context.mjs';
+import { toolingChecks } from './tooling-signals.mjs';
+import { mobileChecks } from './mobile-signals.mjs';
+import { schemaChecks } from './schema-signals.mjs';
 
 const SKIP = new Set([
   '.git', 'node_modules', 'vendor', 'deps', '_build', 'dist', '.next', '.expo',
@@ -138,6 +141,9 @@ const checks = [
   ...webChecks,
   { signal: 'go-generated-edit', path: /\.go$/, tools: ['edit'], supersedes: 'go-generate', check: goGeneratedEdit },
   { signal: 'prisma-output-edit', path: /\.[cm]?[jt]s$/, tools: ['edit'], check: prismaOutput },
+  ...toolingChecks,
+  ...mobileChecks,
+  ...schemaChecks,
   { signal: 'go-generate', path: /\.go$/, tools: ['read', 'edit', 'write'], check: generatedGo },
   { signal: 'prisma-client', path: /\.prisma$/, tools: ['edit', 'write'], check: prismaClient },
 ];

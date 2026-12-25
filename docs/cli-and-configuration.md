@@ -151,6 +151,9 @@ When nobody has chosen stacks, Pi, DSH, OpenCode and `modulator explain` load th
 | `go.mod` | [`go`](../packs/stack/go/README.md) |
 | `pytest.ini`, or pytest configured or listed in `pyproject.toml`, or configured in `setup.cfg` or `tox.ini` | [`python-pytest`](../packs/stack/python-pytest/README.md) |
 | `mypy.ini` or `.mypy.ini`, or mypy configured in `pyproject.toml` or `setup.cfg` | [`python-mypy`](../packs/stack/python-mypy/README.md) |
+| `build.gradle.kts` or `build.gradle` with Android Compose enabled or an AndroidX Compose dependency | [`jetpack-compose`](mobile-signals.md) |
+| `Package.swift` with a declared Apple platform and a production target | [`swiftui`](mobile-signals.md) |
+| `pubspec.yaml` with a direct Flutter SDK dependency | [`flutter`](mobile-signals.md) |
 
 - **Where it looks:** the folder where Pi started, or the checkout root in DSH, OpenCode and Claude Code, and files tracked by Git up to three folders below it. It skips `node_modules`, `deps`, `_build`, `vendor`, `test`, `tests`, `fixtures`, `__fixtures__` and `examples`, links that leave the project, and files over 1 MiB. A malformed `package.json` is ignored.
 - For each filename above, detection checks the starting folder first, then up to 200 matching tracked paths in subfolders, ordered by depth and then by path. If your project falls outside that range, set `MODULATOR_STACK` explicitly or use `modulator explain --stack typescript-node` to inspect a specific stack.

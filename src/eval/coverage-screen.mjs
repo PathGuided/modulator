@@ -20,21 +20,53 @@ const reserve = usd => Math.ceil(usd * 1e9);
 const money = n => Number.isFinite(n) && n >= 0 && Number.isSafeInteger(reserve(n));
 const sumUsd = rows => Number(rows.reduce((sum, r) => sum + (r.costUsd ?? 0), 0).toPrecision(15));
 
+// Only a small, repository-relative Git snapshot can be supplied at start.
+// The engine validates the resulting event, including the SHA and Git types.
+// Never spread a fixture into the event envelope.
+const gitFields = new Set(['head_sha', 'branch', 'dirty', 'changed_files', 'untracked_files']);
+function startFields(task) {
+  if (!Object.hasOwn(task, 'startObservations')) return {};
+  const observations = task.startObservations;
+  const git = observations?.git;
+  const paths = [git?.changed_files, git?.untracked_files];
+  if (!git || Array.isArray(observations) || Object.keys(observations).length !== 1 ||
+      Object.keys(git).some(key => !gitFields.has(key)) || !label(git.head_sha) || !label(git.branch) ||
+      paths.some(list => !Array.isArray(list) || list.length > 256)) {
+    throw new Error('Invalid start observations for ' + task.id);
+  }
+  const files = [...git.changed_files, ...git.untracked_files];
+  if (git.dirty !== (files.length > 0) || new Set(files).size !== files.length ||
+      files.some(file => !label(file) || file.length > 256 || /[\\:\0]/.test(file) ||
+        file.split('/').some(part => !part || part === '.' || part === '..'))) {
+    throw new Error('Invalid start Git paths for ' + task.id);
+  }
+  return { observations };
+}
+
 function prepare(task, registry, model) {
-  const { id, stack, topic, ruleId, choices, history, events, required, expectTell } = task;
+  const { id, stack, topic, ruleId, choices, history, events, required, expectTell, startOnly = false } = task;
   if (![id, stack, topic, ruleId].every(label) || typeof expectTell !== 'boolean' ||
       !Array.isArray(history) || !history.length || !history.every(label) ||
-      !Array.isArray(events) || !events.length ||
+      typeof startOnly !== 'boolean' || !Array.isArray(events) ||
+      (startOnly ? events.length !== 0 : events.length === 0) ||
       !Array.isArray(choices) || choices.length !== letters.length || !choices.every(label) ||
       new Set(choices.map(c => c.trim().toLowerCase())).size !== letters.length || !choices.includes(required)) {
     throw new Error('Invalid decision scenario ' + id);
   }
   const fixture = loadProbe(task, registry);
   if (!fixture.rule.do.tell) throw new Error('Expected a Tell rule for ' + id);
+  if (startOnly && fixture.rule.when.event !== 'start') throw new Error('Expected a start rule for ' + id);
+  const initial = startFields(task);
   let message = null;
   for (const enabled of [false, true]) {
     const dispatch = createProbe(fixture, model, { enabled });
-    if (dispatch('start')) throw new Error('Unexpected start guidance for ' + id);
+    const start = dispatch('start', initial);
+    if (start) {
+      if (!startOnly || start.action_type !== 'tell' || !start.message) {
+        throw new Error('Unexpected start guidance for ' + id);
+      }
+      message = start.message;
+    }
     for (const [index, event] of events.entries()) {
       const { type, ...fields } = event;
       if (!['tool_call', 'tool_result'].includes(type) ||
