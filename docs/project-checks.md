@@ -24,6 +24,8 @@ If both modules changed, run the check in each module from the checkout root in 
 
 The runtime records changed folders in the rule's `*_changed_projects` observation when they fit the event limits. It can combine separate successful commands only while the rule's watched files stay the same. After a partial pass, a resumed session checks the affected projects again. If the saved session cannot identify the affected projects, the check can require every project.
 
+Pi also remembers failed tests across a resume. For example, if `go test ./...` failed in `api`, a successful build there still leaves the tests open on those inputs. A full passing test run in `api` clears the failure. Returning to earlier file contents also brings back any unresolved failures on that revision. Older session logs without test outcomes cannot distinguish an unrun check from a failed test.
+
 A renamed module needs a check at the new path. If the only edited project disappeared, the check becomes unavailable. It earns no pass and cannot hold the finish. Other edited projects still need their checks. An unavailable test suite in one project cannot satisfy a runnable check in another.
 
 The scan considers up to 200 project markers per rule and reads up to 64 KiB per configuration. An oversized project set leaves that check untracked. These are static approximations. Generated or ignored manifests, Cargo exclusions and default members, nonstandard Mix layouts, inherited Python settings and custom script targets can change what a command actually covers. Use a team rule with an explicit directory when the repository requires a different mapping.
@@ -33,5 +35,5 @@ The scan considers up to 200 project markers per rule and reads up to 64 KiB per
 From a Modulator checkout, run the focused scenarios below. They use real pack loading and disposable Git repositories with scripted tool results. They require no compiler, language runtime beyond Node or provider access.
 
 ```sh
-node --test --test-name-pattern='sibling|multi-root' test/file-checks.test.mjs
+node --test --test-name-pattern='sibling|multi-root|resume keeps failed' test/file-checks.test.mjs
 ```

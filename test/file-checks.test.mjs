@@ -568,6 +568,67 @@ test('multi-root checks preserve the edited project after a session is restored'
   assert.equal(resumed.isOpen(), false);
 });
 
+// node --test --test-name-pattern='resume keeps failed' test/file-checks.test.mjs
+test('multi-root resume keeps failed Go tests with the edited module until a full pass', async t => {
+  installTools(t, 'go');
+  const stackPacks = bundled('go');
+  const files = { ...nested('a', projects.go.files), ...nested('b', projects.go.files) };
+  const first = await startSession(t, { files, stackPacks });
+  await first.edit('a/main.go', 'one');
+  await first.edit('b/main.go', 'two');
+  await first.bash('cd a && go test ./...', { exitCode: 1 });
+  const edited = { ...files, 'a/main.go': 'one', 'b/main.go': 'two' };
+  const resumed = await startSession(t, { files: edited, stackPacks, saved: first.events });
+  await resumed.bash('cd b && go test ./...');
+  await resumed.bash('cd a && go build ./...');
+  assert.ok(resumed.isOpen(), 'neither a sibling test nor a build replaces the failed tests');
+  await resumed.bash('cd a && go test -run TestOne ./...');
+  assert.ok(resumed.isOpen(), 'a filtered run still leaves failed tests unresolved');
+  await resumed.bash('cd a && go test ./...');
+  assert.equal(resumed.isOpen(), false);
+
+  await resumed.bash('cd b && go test ./...', { exitCode: 1 });
+  const again = await startSession(t, { files: edited, stackPacks, saved: resumed.events });
+  await again.bash('cd b && go test ./...');
+  await again.bash('cd a && go build ./...');
+  assert.equal(again.isOpen(), false, 'the second resume retains the recovery in a');
+});
+
+test('resume keeps failed Rust tests only on the inputs that failed', async t => {
+  installTools(t, 'cargo');
+  const stackPacks = bundled('rust');
+  const { files, source } = projects.rust;
+  const first = await startSession(t, { files, stackPacks });
+  await first.edit(source, 'one');
+  await first.bash('cargo test', { exitCode: 1 });
+  await first.edit(source, 'two');
+  const resumed = await startSession(t, { files: { ...files, [source]: 'two' }, stackPacks, saved: first.events });
+  await resumed.bash('cargo check');
+  assert.equal(resumed.isOpen(), false, 'the failed test belongs to the previous revision');
+  await resumed.edit(source, 'one');
+  await resumed.bash('cargo check');
+  assert.ok(resumed.isOpen(), 'restoring the earlier inputs restores their failed test');
+  await resumed.bash('cargo test');
+  assert.equal(resumed.isOpen(), false);
+});
+
+test('resume keeps failed tests for a team check without project ownership', async t => {
+  const params = { expect: { command_patterns: ['npm *'] } };
+  const first = await startSession(t, { params });
+  await first.edit('src/app.js', 'two');
+  await first.bash('npm test', { exitCode: 1 });
+  const resumed = await startSession(t, { files: { 'src/app.js': 'two' }, params, saved: first.events });
+  await resumed.edit('src/app.js', 'a'.repeat(17 * 1024 * 1024));
+  assert.match(resumed.controller.getState().untrackedStacks[RULE.id], /more than 16 MiB/);
+  await resumed.edit('src/app.js', 'two');
+  await resumed.bash('npm test', { exitCode: 127, text: 'npm: command not found' });
+  assert.ok(resumed.isOpen(), 'a missing launcher cannot excuse a known failure');
+  await resumed.bash('npm run lint');
+  assert.ok(resumed.isOpen());
+  await resumed.bash('npm test');
+  assert.equal(resumed.isOpen(), false);
+});
+
 test('multi-root checks keep a shared Cargo lock and standard Mix umbrella together', async t => {
   installTools(t, 'cargo');
   for (const [stack, files, source, check, id] of [

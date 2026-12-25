@@ -1360,7 +1360,23 @@ function fileCheckOutcome(check, { command, cwd, isError, exitCode, outputText, 
 }
 
 function unresolvedFailure(check, key) {
-  return check.shared.failedTestDigests.has(key) || check.shared.failedAnalyses?.has(key);
+  return check.shared.failedTestDigests.has(key) || check.shared.failedAnalyses?.has(key) ||
+    check.restoredFailures?.has(sha256Prefixed(key));
+}
+
+// Save transitions as fixed-size hashes of the input digest and optional
+// owner. Even a long path fits without adding project names to the event.
+// One command chain can affect at most the 200 owners in a bounded scan.
+function recordTestOutcome(check, facts, key, scope, failed) {
+  if (failed && scope !== 'none' && !unresolvedFailure(check, key)) {
+    check.shared.failedTestDigests.add(key);
+    (facts[`${check.prefix}_failed_tests`] ??= []).push(sha256Prefixed(key));
+  } else if (!failed && scope === 'all' && unresolvedFailure(check, key)) {
+    const id = sha256Prefixed(key);
+    check.shared.failedTestDigests.delete(key);
+    check.restoredFailures?.delete(id);
+    (facts[`${check.prefix}_cleared_tests`] ??= []).push(id);
+  }
 }
 
 // Programs that run another one, each with the file that shows that the project uses it for this.
@@ -1389,6 +1405,12 @@ function fileCheckMissing(check, cwd, root) {
     return null;
   }
   if (canRun || !check.patterns.length) return null;
+  if (check.restoredFailures?.size) {
+    if (!required?.size && check.lastDigest && unresolvedFailure(check, check.lastDigest)) return null;
+    for (const dir of required ?? []) {
+      if (unresolvedFailure(check, check.projects.digest + ':' + dir)) return null;
+    }
+  }
   // Before the first edit a missing command may have come from any sibling.
   if (cannotRun && !required?.size) return `no usable command for this check: \`${cannotRun}\` could not start or found no tests`;
   const folders = [cwd, root, join(root, check.directory ?? '')];
@@ -3535,7 +3557,6 @@ export function captureStackObservations({
       }
       if (passing || failed) {
         check.shared.canRun = true;
-        const { failedTestDigests } = check.shared;
         const { required, passed } = check.projects;
         for (const { folder, tokens } of stable ? passing ?? attempted : []) {
           const key = required?.size ? digest + ':' + folder : digest;
@@ -3545,9 +3566,7 @@ export function captureStackObservations({
             applyFlutterResult(check.shared, result);
             if (folder.length <= 1024) facts[`${prefix}_flutter_result`] = result;
           } else {
-            const scope = testScope(tokens);
-            if (failed && scope !== 'none') failedTestDigests.add(key);
-            if (passing && scope === 'all') failedTestDigests.delete(key);
+            recordTestOutcome(check, facts, key, testScope(tokens), failed);
           }
           if (required?.size) {
             check.projects.unavailable.delete(folder);
@@ -3555,7 +3574,7 @@ export function captureStackObservations({
             else if (!unresolvedFailure(check, key)) passed.add(folder);
           }
         }
-        const covered = required?.size ? [...required].every(dir => passed.has(dir)) : !failedTestDigests.has(digest);
+        const covered = required?.size ? [...required].every(dir => passed.has(dir)) : !unresolvedFailure(check, digest);
         recordCheck(prefix, check, { stable, passed: Boolean(passing && covered), failed }, facts);
       }
     }

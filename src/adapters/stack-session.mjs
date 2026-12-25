@@ -184,6 +184,20 @@ export function createStackSession({ observeTypeScript, observeElixir, fileRules
       const factsOf = event => event?.observations?.facts ?? {};
       const start = factsOf(events.find(event => event.type === 'start'));
       const later = events.filter(event => event.type !== 'start').map(factsOf);
+      // A check can be open without any failed tests. Only replay explicit
+      // failure transitions, including those on inputs later edited away.
+      for (const check of fileChecks) {
+        if (check.tool === 'flutter') continue;
+        const { prefix } = check;
+        const outstanding = new Set();
+        for (const facts of later) {
+          const failed = facts[`${prefix}_failed_tests`];
+          const cleared = facts[`${prefix}_cleared_tests`];
+          if (Array.isArray(failed)) for (const key of failed) outstanding.add(key);
+          if (Array.isArray(cleared)) for (const key of cleared) outstanding.delete(key);
+        }
+        check.restoredFailures = outstanding.size ? outstanding : null;
+      }
       const unrecorded = {};
       for (const [state, stack, isInput] of [
         [ts, 'ts', path => matchesAnyGlob(path, TS_INPUT_GLOBS)],
