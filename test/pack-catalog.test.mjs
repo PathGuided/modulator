@@ -44,6 +44,8 @@ const REQUIRED_PACKS = [
   'packs/stack/pnpm/pack.json',
   'packs/stack/docker-compose/pack.json',
   'packs/stack/terraform/pack.json',
+  'packs/stack/django/pack.json',
+  'packs/stack/rails/pack.json',
   'packs/stack/python-pytest/pack.json',
   'packs/stack/python-mypy/pack.json',
 ];
@@ -557,6 +559,11 @@ describe('Model exclusions protect frontier/high-cost models from workhorse habi
       'pnpm-manager-change',
       'compose-port-binding',
       'terraform-address',
+      'django-schema',
+      'django-removal',
+      'rails-migration',
+      'rails-removal',
+      'rails-snapshot-edit',
       'python-pytest-before-finish',
       'python-mypy-before-finish',
     ];

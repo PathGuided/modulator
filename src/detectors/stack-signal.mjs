@@ -18,6 +18,8 @@ export const STACK_SIGNAL = Object.freeze({
       'vue-prop-mutation', 'convex-arguments', 'valdi-react-hook',
       'python-env', 'pnpm-choice', 'docker-compose', 'terraform-plan',
       'uv-lock-edit', 'pnpm-manager-change', 'compose-port-binding', 'terraform-address',
+      'django-schema', 'django-removal', 'rails-migration',
+      'rails-removal', 'rails-snapshot-edit',
     ], required: true },
     major: { type: 'integer', min: 1, max: 9999 },
   },
