@@ -288,17 +288,25 @@ const COMMANDS = {
     accepted: ['pytest', 'pytest -q tests/', 'python -m pytest -x', '.venv/bin/python -m pytest', 'uv run pytest', 'uv run --frozen pytest -q',
       'poetry run pytest --cov=app', 'source .venv/bin/activate && pytest', 'tox',
       'python -m pytest 2>&1 | tail -5', 'uv run pytest -q | tail -3',
+      'pytest --cache-clear --setup-show -q -rsm',
       '.venv/bin/python3 -m pytest', 'python3.12 -X dev -m pytest -q', '/opt/venv/bin/pytest', 'uv run --with pytest-cov python -m pytest'],
     rejected: ['pytest --collect-only', 'pytest --co -q', 'pytest tests/unit', 'pytest tests/unit/test_app.py', 'pytest test_app.py::test_a',
       'uv run pytest -k app', 'pytest -m "not slow"', 'pytest --lf', 'python app.py', 'cd tests/unit && pytest', 'tox -e lint', 'pip install pytest',
       'python3.12 -m pytest -k app', 'uv run --directory tests pytest', 'uv run --project=tests pytest', 'uv run --package a pytest',
-      'poetry -C tests run pytest', 'pdm run -p tests pytest'],
+      'poetry -C tests run pytest', 'pdm run -p tests pytest',
+      'pytest --cache-show', 'uv run pytest --funcargs', 'pytest --collectonly', 'pytest -V', 'pytest --pyargs app.tests',
+      'pytest -q -munit', 'python -m pytest -qkslow', 'pytest @selection.txt'],
   },
   'python-mypy': {
     files: { 'mypy.ini': '', 'app.py': '' },
     source: 'app.py',
-    accepted: ['mypy .', 'mypy src/app', 'uv run mypy', 'uv run --frozen mypy .', 'python3 -m mypy --strict .'],
-    rejected: ['mypy app.py', 'mypy -c "1"', 'mypy -m app', 'pip install mypy', 'mypy --version',
+    accepted: ['mypy .', 'mypy src/app', 'uv run mypy', 'uv run --frozen mypy .', 'python3 -m mypy --strict .',
+      'mypy -p app', 'mypy --install-types --non-interactive .', 'mypy --install-types --non-interactive --package=app',
+      'uv run mypy --install-types --config-file mypy.ini src/app'],
+    rejected: ['mypy --command "x=1"', 'python3 -m mypy -c1', 'mypy -mapp', 'mypy -h -v',
+      'uv run --frozen mypy --command=x', 'mypy --install-types', 'mypy --shadow-file src replacement .',
+      'mypy --install-types --config-file mypy.ini', 'python -m mypy --cache-dir cache --install-types --python-version 3.12',
+      'mypy app.py', 'mypy -c "1"', 'mypy -m app', 'pip install mypy', 'mypy --version',
       'uv run --directory other mypy .', 'uv run --project=other mypy .', 'uv run --frozen echo mypy', 'uv run --with mypy pytest'],
   },
 };
@@ -406,6 +414,7 @@ test('team rules keep trailing slashes in exact patterns and exclusions', async 
 test('a team pattern for pytest accepts every launcher, and a pattern for one launcher only that one', async t => {
   installTools(t, 'pytest', 'uv');
   for (const [params, accepted, rejected] of [
+    [{ command_patterns: ['pytest -munit'] }, ['python -m pytest -munit'], ['pytest -mint']],
     [{ command_patterns: ['pytest*'], exclude_command_patterns: ['pytest* -k*'] }, ['.venv/bin/python3 -m pytest -q'], ['uv run pytest -k app']],
     [{ command_patterns: ['pytest'], exclude_command_patterns: ['uv run*'] }, ['python -m pytest'], ['uv run pytest']],
     [{ command_patterns: ['uv run pytest'] }, ['uv run pytest'], ['pytest', 'python -m pytest', 'poetry run pytest', 'uv run --directory api pytest']],
@@ -504,7 +513,7 @@ test('multi-root Python edits use the checker configured in the owning project',
   installTools(t, 'pytest', 'mypy');
   const s = await startSession(t, {
     files: {
-      'a/pyproject.toml': '[tool.pytest.ini_options]', 'a/app.py': '',
+      'a/pyproject.toml': '[dependency-groups]\ndev = ["mypy"]\n[tool.pytest.ini_options]', 'a/app.py': '',
       'b/pyproject.toml': '[tool.mypy]', 'b/app.py': '',
       'a/plain/pyproject.toml': '[project]', 'a/plain/other.py': '',
     },

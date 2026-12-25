@@ -1221,6 +1221,30 @@ export function digestBeforeFileCheck(cwd, checks, command) {
     [prefix, digestInputs(listed, prefix, isInput, tool, projects?.baseline).digest]));
 }
 
+// Inspect tool arguments after the launcher. In particular, Python's -m
+// starts a module, while pytest's -m selects tests. Only cluster switches
+// without values so report options such as pytest -rsm stay eligible.
+const PYTEST_PARTIAL = /^(?:@|-[lqsvx]*[hVkm]|--(?:cache-show|funcargs|collectonly|setuponly|setupplan|pyargs)(?:=|$))/;
+const MYPY_PARTIAL = /^(?:@|-v*[hVcm]|--(?:command|shadow-file)(?:=|$))/;
+
+// With --install-types, mypy can exit successfully after consulting only its
+// stub cache. Option values such as the path after --config-file are not targets.
+const MYPY_VALUE_OPTIONS = new Set([
+  '--config-file', '--cache-dir', '--python-version', '--python-executable', '--platform',
+  '--always-true', '--always-false', '--exclude', '--untyped-calls-exclude', '--deprecated-calls-exclude',
+  '--enable-error-code', '--disable-error-code', '--enable-incomplete-feature', '--follow-imports',
+  '--custom-typing-module', '--custom-typeshed-dir', '--junit-xml', '--find-occurrences',
+  '-O', '--output', '-n', '--num-workers',
+]);
+function hasMypyTarget(args) {
+  for (let i = 0; i < args.length; i++) {
+    const arg = args[i];
+    if (MYPY_VALUE_OPTIONS.has(arg) || /^--[a-z-]+-report$/.test(arg)) i++;
+    else if (!arg.startsWith('-') || /^(?:-v*p|--package=).+/.test(arg)) return true;
+  }
+  return false;
+}
+
 /** The parts of a shell command that a file check accepts, and the number of commands in total. */
 function findFileCheck({ accepts, directory, projectFiles, projects, tool }, command, cwd, { finished = false } = {}) {
   const segments = parseShellCommand(command, cwd)?.segments ?? [];
@@ -1236,11 +1260,18 @@ function findFileCheck({ accepts, directory, projectFiles, projects, tool }, com
     const spellings = [words];
     // A pattern for `pytest` accepts every launcher that runs it for the project in this folder.
     const pytest = pytestInvocation(words);
+    if (tool === 'pytest' && pytest?.args.some(arg => PYTEST_PARTIAL.test(arg))) return false;
     if (pytest && !pytest.project.length) spellings.push(['pytest', ...pytest.args]);
     // An option may consume "mypy" as its value or select a different project.
-    if (words[0] === 'uv' && words[1] === 'run' && words[2]?.startsWith('--')) {
+    const uvOptions = words[0] === 'uv' && words[1] === 'run' && words[2]?.startsWith('--');
+    if (tool === 'mypy' || uvOptions) {
       const mypy = pythonToolInvocation(words, 'mypy');
-      if (mypy && !mypy.project.length) spellings.push(['uv', 'run', 'mypy', ...mypy.args]);
+      if (tool === 'mypy' && mypy) {
+        const { args } = mypy;
+        if (args.some(arg => MYPY_PARTIAL.test(arg)) ||
+            (args.includes('--install-types') && !hasMypyTarget(args))) return false;
+      }
+      if (uvOptions && mypy && !mypy.project.length) spellings.push(['uv', 'run', 'mypy', ...mypy.args]);
     }
     return accepts(spellings);
   }));
