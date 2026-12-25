@@ -82,6 +82,7 @@ Without `--spec`, the reviewer judges the change by the pull request's descripti
 | `--mode <active\|silent\|off>` | `MODULATOR_MODE` or `active` | `silent` and `off` turn off gates and self-review. |
 | `--protocol` | Off | [Require evidence for medium and hard builds](behavior-protocol.md), with planning and diff inspection on hard tasks. Pass again on `continue`. |
 | `--pi-tools` | Off | Give the model Pi's `read`, `edit` and `write` tools as well as `bash`. |
+| `--second-look <provider/model[:thinking]>` | Off | After the self-review passes, ask this model once which parts of the spec to check again. See [Second look](#second-look). Build and continue only. |
 
 ## Continue a session
 
@@ -136,7 +137,40 @@ If the model rejects every blocking finding and the reviewed code is unchanged, 
 
 By default, an active build needs a passing self-review of its current changes, or a rejection of each blocking finding. If the diff cannot be observed or the review limit prevents another pass after repairs, the build returns `blocked`, and `reason` says why the review was skipped. Use `--review-model` to choose a different reviewer.
 
+Each review is told to read every changed and new file in full and to keep going after its first finding, to check exact values, names, error paths and empty or missing cases against the request even when an existing helper or test accepts something else, to follow changed values to their callers and see how limits, ordering, retries, cancellation and filtering combine, and to report only concrete defects as blocking.
+
 The builder gets what the reviewer reported for each finding: the summary and, when given, the evidence, the harm, the suggested correction and further detail. Long text is cut and marked, and every finding keeps its number.
+
+## Second look
+
+`--second-look <provider/model[:thinking]>` adds one check by another model at the end of an active build:
+
+```sh
+modulator-harness build ../spec.md --model openrouter/deepseek/deepseek-v4.1-flash --second-look openai/gpt-5.5-mini
+```
+
+When the build would finish with green finish checks and a passing self-review of its current changes, including one after repairs, the harness sends the second-look model one request without tools. It contains the spec and the current change: `git diff HEAD` plus new untracked files, read once before the request. Neither the checkout nor the index changes.
+
+- If the spec has at least three section headings (numbered ones when there are at least three), the model names up to three sections whose rules the change most likely still breaks.
+- Otherwise, as for a short spec without headings, it names one to three requirements from the spec.
+
+The builder gets these as a targeted check, not as findings: re-read each part, fix what breaks the spec, and *leave code that already follows the specification as it is*. Nothing has to be rejected. If the builder then changes the code, the change is reviewed again as usual. The second look runs at most once per session, and `continue` does not repeat one that a saved session already received.
+
+Thinking above `high` (`xhigh`, `max`) is lowered to `high`, so a second look usually costs a cent or two. Its cost counts toward `--budget` and `cost_usd`, but not toward the builder's `usage`. The harness warns when it is the same model as `--model`.
+
+A second look never stops a passing build. If the request fails, times out (after at most three minutes or the remaining time), reaches the spending limit or names nothing, the build finishes as it would have without it. It is skipped without a request in `silent` and `off` modes, without a passing self-review (as when the builder rejected the findings), or when `--turns` leaves no turn to act on it.
+
+The result and `events.jsonl` (as a `second_look` event) record what happened:
+
+```json
+"second_look": {
+  "model": "openai/gpt-5.5-mini", "thinking": "high", "status": "delivered", "mode": "sections",
+  "picks": [{ "title": "3.2 Retries", "rule": "...", "why": "..." }],
+  "cost_usd": 0.012, "elapsed_ms": 8400
+}
+```
+
+`status` is `delivered`, `skipped` (with `reason`) or `failed` (with `error`). `mode` is `sections` or `requirements`, and requirement picks have `requirement` and `why`.
 
 ## Results
 
@@ -161,7 +195,7 @@ The result is printed as JSON and saved as `result.json` in `runs/` under the Mo
 
 Each run also has an `events.jsonl` file in the format of `pi --mode json`, so `modulator replay` can read it. Each self-review has its own file in a `review-N` folder. Compared with Pi:
 
-- It adds `harness_start`, `modulator` (each delivered rule action) and `harness_end` (the result).
+- It adds `harness_start`, `modulator` (each delivered rule action), `second_look` (with `--second-look`) and `harness_end` (the result).
 - It leaves out `message_start`, `message_update`, `tool_execution_*` and `agent_end`.
 
 | Outcome | Exit code | Meaning |

@@ -12,15 +12,26 @@ import { hangupStopsRun } from '../hangup.mjs';
 import { buildProtocol } from './behavior-protocol.mjs';
 import { startModulator } from './modulator.mjs';
 import { SESSION_VERSION } from './saved-session.mjs';
+import { SECOND_LOOK_MARK, runSecondLook } from './second-look.mjs';
 
 const MAX_REFUSED_FINISHES = 8;
 
 // Modulator accepts a check only when its own exit code is visible.
 const CHECK_HINT = 'A check counts only when its exit code is the command\'s: run it alone or join checks with `&&`, without `;` or pipes.';
 
+// A concise audit contract for reviews. It names no defect classes of a particular task.
+export const REVIEW_AUDIT_GUIDE = [
+  'Inspect every changed and newly added file in full before deciding; keep checking remaining files and requirements after finding the first defect.',
+  'Check each requirement in the request against the actual code: report concrete deviations from exact literal values, names, error or refusal paths, and null/empty/missing semantics, even when an existing helper or the builder\'s own tests accept a substitute.',
+  'Trace changed values across callers and producers, verify assertion operands resolve to real values, and check how rules behave in combination when limits, ordering, retries, cancellation, or filtering interact.',
+  'Report only concrete defects or unmet explicit requirements as blocking, with exact file, line, and evidence; leave code that already follows the request as it is.',
+].join('\n');
+
 const ROLE_PROMPT = {
   build: `Implement the spec you are given. Leave your changes uncommitted in the working tree; they are compared with the starting commit. When the work is done and checked, reply with a short report: what changed, which checks you ran and their results, and anything incomplete.`,
-  review: `Review the uncommitted change in this disposable copy: \`git status --short\` and \`git diff HEAD\`. Judge whether it does what was asked and what it breaks. Read the surrounding code and run what you need to confirm a finding. Do not fix anything. Reply at the end with only this JSON:
+  review: `Review the uncommitted change in this disposable copy: \`git status --short\` and \`git diff HEAD\`. Judge whether it does what was asked and what it breaks. Read the surrounding code and run what you need to confirm a finding. Do not fix anything.
+${REVIEW_AUDIT_GUIDE}
+Reply at the end with only this JSON:
 {"verdict": "pass" | "needs-fix", "summary": "...", "findings": [{"severity": "blocking" | "minor" | "advisory", "summary": "...", "file": "...", "line": 1, "evidence": "...", "harm": "...", "correction": "..."}]}
 Give the code or command output that shows the problem as "evidence", what goes wrong for a user or caller as "harm", and the smallest fix as "correction". Leave out what you do not know.
 Use "needs-fix" when there is at least one blocking finding.`,
@@ -86,12 +97,14 @@ const textOf = message => message.content.filter(block => block.type === 'text')
  * `spend` is shared with self-reviews, so one limit covers the whole run.
  * `saved` is a session from `readSession` to continue instead of starting `task`.
  * `maxTurns` stops the run after that many new turns. Self-review turns do not count.
+ * `secondLook` is the `{ complete, retry, model, thinking }` for one tool-less check by
+ * another model after the self-review passes. Its cost counts toward `spend`.
  */
 export async function runSession({
   role, task, cwd, repoPath = cwd, complete, model, contextWindow = null, mode = 'active', stacks = [],
   retry = request => request(), reviewer = { complete, retry, model, contextWindow }, createFileTools = null,
   stateDir, runDir, signal, spend, startedAt = Date.now(), minutes, reviewDepth = 0, onWarning = () => {},
-  saved = null, maxTurns = Infinity, protocol: enableProtocol = false,
+  saved = null, maxTurns = Infinity, protocol: enableProtocol = false, secondLook = null,
 }) {
   if (saved) ({ task } = saved);
   if (!isPathOutsideCheckout(runDir, cwd)) throw new Error(`Run directory must be outside the checkout: ${runDir}`);
@@ -99,7 +112,7 @@ export async function runSession({
   const sessionId = `${role}-${basename(runDir)}`;
   const transcriptPath = join(runDir, 'transcript.json');
   // Pi's `--mode json` events, so tools that read Pi transcripts read these too.
-  // Only `modulator`, `harness_start` and `harness_end` are not Pi events.
+  // Only `modulator`, `second_look`, `harness_start` and `harness_end` are not Pi events.
   const log = event => appendFileSync(join(runDir, 'events.jsonl'), JSON.stringify(event) + '\n', { mode: 0o600 });
   const logMessage = message => log({ type: 'message_end', message });
   const now = () => new Date().toISOString();
@@ -109,6 +122,9 @@ export async function runSession({
   const groups = new Set();
   const fileTools = createFileTools?.(cwd).filter(tool => role === 'build' || tool.declaration.name === 'read') ?? [];
   let reviews = 0;
+  let secondLookRecord = null;
+  const earlierSecondLook = saved?.messages.some(message =>
+    message.role === 'user' && typeof message.content === 'string' && message.content.startsWith(SECOND_LOOK_MARK));
 
   async function reviewRunner({ workspacePath, signal: reviewSignal, reviewDepth: depth, reviewBrief }) {
     const result = await runSession({
@@ -180,7 +196,8 @@ export async function runSession({
     if (role === 'build') saveSession(outcome);
     const result = {
       ...(protocol && { protocol: protocol.summary }),
-      outcome, reason, report, turns: turn - earlierTurns, usage, ...(saved && { unrestored_checks: unrestoredChecks }), ...rest,
+      outcome, reason, report, turns: turn - earlierTurns, usage, ...(saved && { unrestored_checks: unrestoredChecks }),
+      ...(secondLookRecord && { second_look: secondLookRecord }), ...rest,
     };
     log({ type: 'agent_settled', aborted: signal.aborted });
     log({ type: 'harness_end', timestamp: now(), result });
@@ -282,6 +299,35 @@ export async function runSession({
     logTurn();
   }
 
+  /**
+   * Finish a build that passed its checks, unless the second look first names
+   * parts to check. That happens once, and a failed second look does not stop it.
+   */
+  async function finish(fields, reviewSettled) {
+    if (secondLook && !secondLookRecord) {
+      const skipReason = mode !== 'active' ? `Modulator is in ${mode} mode.`
+        : !lastReview || !reviewSettled ? 'No self-review passed for the current changes.'
+          : earlierSecondLook ? 'The saved session already had a second look.'
+            : turn - earlierTurns >= maxTurns ? 'The turn limit leaves no turn to act on it.'
+              : spend.usd >= spend.limit ? `The spending limit of $${spend.limit.toFixed(2)} was reached.` : null;
+      const { message, ...record } = skipReason
+        ? { model: secondLook.model, status: 'skipped', reason: skipReason, cost_usd: 0 }
+        : await runSecondLook({
+          secondLook, task, cwd, spend, signal, sessionId: `${sessionId}-second-look`,
+          remainingMs: minutes * 60_000 - (Date.now() - startedAt),
+        });
+      secondLookRecord = record;
+      log({ type: 'second_look', timestamp: now(), ...record });
+      if (!message) onWarning(`Second look ${record.status}: ${record.reason ?? record.error}`);
+      if (signal.aborted && signal.reason?.name !== 'TimeoutError') return null;
+      if (message) {
+        say(message);
+        return null;
+      }
+    }
+    return end('finished', fields);
+  }
+
   /** Return a final result, or null after telling the model why it is not finished. */
   async function tryFinish(reply) {
     report = textOf(reply);
@@ -349,7 +395,7 @@ export async function runSession({
     const proof = protocol ? { protocol: { ...protocol.summary, ...evidence } } : {};
     // Rejecting every open finding settles the review only for the code it covered.
     if (attempt.rejectedFindings?.length && !attempt.changedSinceReview) {
-      return end('finished', { ...proof, reviewed: false, findings: lastReview.findings, rejected_findings: attempt.rejectedFindings });
+      return finish({ ...proof, reviewed: false, findings: lastReview.findings, rejected_findings: attempt.rejectedFindings }, false);
     }
     if (lastReview && lastReview.verdict !== 'pass') {
       return end('blocked', { reason: `The last self-review asked for fixes and no later review passed.${skipped}`, findings: lastReview.findings });
@@ -358,7 +404,7 @@ export async function runSession({
       return end('blocked', { reason: `The current changes did not receive the required self-review.${skipped}` });
     }
     const reviewed = lastReview?.verdict === 'pass' && Boolean(attempt.reviewResult || attempt.alreadyReviewed);
-    return end('finished', { ...proof, reviewed, findings: lastReview?.findings ?? [] });
+    return finish({ ...proof, reviewed, findings: lastReview?.findings ?? [] }, reviewed);
   }
 
   // Pi returns only the last response. Charge and record each provider attempt
