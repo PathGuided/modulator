@@ -108,7 +108,7 @@ modulator trust approve --pack-id my-team-checks
 
 **When the check is off.** The check does not hold the finish or skip the self-review when the files exceed the limit, when none of the commands is installed, or when the command could not start or found no tests. It is recorded as unknown and never as passed. In Pi, `/modulator status` gives the reason.
 
-**Where it works.** Pi, DSH and the headless harness. OpenCode cannot refuse a finish, so it rejects a team pack with such a rule.
+**Where it works.** Pi, DSH and the headless harness. In DSH, an agent and its subagents in the same folder share the result, and a check that a subagent leaves open moves to its parent. OpenCode cannot refuse a finish, so it rejects a team pack with such a rule.
 
 ## Model Exclusions
 

@@ -1386,7 +1386,7 @@ describe('DeepSeek Harness (dsh) v2 Adapter & Cordis Plugin (offline)', () => {
           });
         }
         const run = {
-          printed, logged, agent, bash, ws,
+          printed, logged, agent, bash, ws, engine: handle.engine,
           async edit(content = `export const version = ${++calls};\n`) {
             const path = join(ws.repoDir, 'src/app.ts');
             await cordis.preStep(agent);
@@ -1581,6 +1581,77 @@ describe('DeepSeek Harness (dsh) v2 Adapter & Cordis Plugin (offline)', () => {
           assert.deepEqual(parent.printed, []);
         });
       }
+
+      // node --test --test-name-pattern='shared file check' test/dsh-adapter.test.mjs
+      async function startFileCheck(t) {
+        const readme = readFileSync(new URL('../packs/README.md', import.meta.url), 'utf8');
+        const [rule] = JSON.parse(/```json\r?\n([\s\S]*?)```/.exec(readme)[1]).rules;
+        rule.pack = 'stack';
+        rule.expect.params.command_patterns = ['npm run lint'];
+        const parent = await start(t, { stacks: [], extraPacks: [makePack('lint', 'stack', [rule])] });
+        return { parent, lint: (run, result) => run.bash('npm run lint', result) };
+      }
+
+      it('shared file check: a pass in the subagent counts for its parent', async (t) => {
+        const { parent, lint } = await startFileCheck(t);
+        await parent.edit();
+        const child = await parent.subagent('child');
+        const isOpen = () => parent.engine.getOpenObligations(parent.agent.id).some(o => o.rule_id === 'test-before-finish');
+        await child.bash('node --test', { output: '# pass 1\n# fail 0\n' });
+        assert.equal(isOpen(), true, 'another passing check of the subagent does not count');
+        await lint(child);
+        await parent.stop();
+        parent.end();
+        assert.deepEqual(refusals(parent), []);
+        assert.deepEqual(parent.printed, []);
+      });
+
+      it('shared file check: a pass in the parent counts for its subagent', async (t) => {
+        const { parent, lint } = await startFileCheck(t);
+        const child = await parent.subagent('child');
+        await child.edit();
+        await lint(parent);
+        await child.stop();
+        child.end();
+        assert.deepEqual(refusals(child), []);
+      });
+
+      it('shared file check: one that the subagent leaves open holds the parent until it passes', async (t) => {
+        const { parent, lint } = await startFileCheck(t);
+        const child = await parent.subagent('child');
+        await child.edit();
+        await child.giveUp();
+        assert.deepEqual(parent.printed, []);
+        await parent.stop();
+        assert.equal(refusals(parent).length, 1);
+        await lint(parent);
+        await parent.stop();
+        parent.end();
+        assert.deepEqual(parent.printed, []);
+      });
+
+      it('shared file check: a failed rerun takes the pass back for both', async (t) => {
+        const { parent, lint } = await startFileCheck(t);
+        const child = await parent.subagent('child');
+        await child.edit();
+        await parent.edit();
+        await lint(parent);
+        await lint(child, { exitCode: 1 });
+        await parent.stop();
+        await child.stop();
+        assert.equal(refusals(parent).length, 1);
+        assert.equal(refusals(child).length, 1);
+      });
+
+      it('shared file check: a command that cannot start in the subagent does not hold the parent', async (t) => {
+        const { parent, lint } = await startFileCheck(t);
+        await parent.edit();
+        const child = await parent.subagent('child');
+        await lint(child, { exitCode: 127 });
+        await parent.stop();
+        parent.end();
+        assert.deepEqual(refusals(parent), []);
+      });
 
       it('reach the top agent when the agent between them ended first', async (t) => {
         const top = await start(t);

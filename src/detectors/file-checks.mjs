@@ -78,7 +78,8 @@ export const FILE_CHECK_DETECTORS = Object.freeze([
       if (event.type === 'finish' && state?.openOrigins?.length) return detectorResult(false);
       // Undone edits need no check, also when an earlier version was checked.
       if (fact('input_digest') === fact('baseline_input_digest')) return detectorResult(false);
-      return evaluateInputs(event, prefix);
+      const result = evaluateInputs(event, prefix);
+      return result.matched ? { ...result, origin: { baseline_digest: fact('baseline_input_digest') } } : result;
     },
   }),
 
@@ -107,7 +108,8 @@ export const FILE_CHECK_DETECTORS = Object.freeze([
       const current = fact('input_digest');
       if (!current) return unknownResult();
       if (fact('last_verified_input_digest') === current) return detectorResult(true);
-      if (fact('baseline_input_digest') === current) {
+      // The baseline of the session that opened the check. A DSH subagent has its own.
+      if (state?.origin?.baseline_digest === current) {
         return { matched: true, detail: 'The files have the same content as at the start of the session.' };
       }
       return detectorResult(false);

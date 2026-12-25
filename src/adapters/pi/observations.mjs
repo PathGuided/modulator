@@ -1115,8 +1115,12 @@ function hasTypeChecker(cwd, listed) {
     if (['typescript', '.bin/tsc'].some(name => existsSync(join(dir, 'node_modules', name)))) return true;
     if (dir === dirname(dir)) break;
   }
-  return (process.env.PATH ?? '').split(delimiter).some(dir =>
-    dir && ['tsc', 'tsc.cmd', 'tsc.exe'].some(name => existsSync(join(dir, name))));
+  return programExists('tsc');
+}
+
+/** Whether one of these folders holds the program. Without folders, looks on PATH. */
+function programExists(program, folders = (process.env.PATH ?? '').split(delimiter)) {
+  return folders.some(folder => folder && ['', '.exe', '.cmd', '.bat'].some(end => existsSync(resolve(folder, program + end))));
 }
 
 export function computeElixirInputDigest(cwd, options = {}) {
@@ -1206,12 +1210,12 @@ function fileCheckOutcome(check, { command, cwd, isError, exitCode, outputText, 
  * repository, or the only attempts could not start. When unsure, answer null so that the check stays on.
  */
 function fileCheckMissing(check, cwd, root) {
-  if (check.canRun || !check.patterns.length) return null;
-  if (check.cannotRun) return `no usable command for this check: \`${check.cannotRun}\` could not start or found no tests`;
+  const { canRun, cannotRun } = check.shared;
+  if (canRun || !check.patterns.length) return null;
+  if (cannotRun) return `no usable command for this check: \`${cannotRun}\` could not start or found no tests`;
   const programs = [...new Set(check.patterns.map(pattern => pattern.split(' ')[0]))];
   const exists = program => program.includes('*') ||
-    (program.includes('/') ? [cwd, root, join(root, check.directory ?? '')] : (process.env.PATH ?? '').split(delimiter))
-      .some(folder => folder && ['', '.exe', '.cmd', '.bat'].some(end => existsSync(resolve(folder, program + end))));
+    programExists(program, program.includes('/') ? [cwd, root, join(root, check.directory ?? '')] : undefined);
   return programs.some(exists) ? null : `no installed command for this check (${programs.join(', ')})`;
 }
 
@@ -3258,9 +3262,9 @@ export function captureStackObservations({
     if (eventType === 'tool_result' && tool === 'bash' && shellCommand && cwd && digest && !cancelled && !timedOut) {
       const { passed = false, failed = false, cannotRun } =
         fileCheckOutcome(check, { command: shellCommand, cwd, isError, exitCode, outputText, testRuns });
-      if (cannotRun) check.cannotRun = cannotRun;
+      if (cannotRun) check.shared.cannotRun = cannotRun;
       if (passed || failed) {
-        check.canRun = true;
+        check.shared.canRun = true;
         // A check that started before an edit says nothing about the files after it.
         recordCheck(prefix, check, { stable: fileStartDigests?.get(prefix) === digest, passed, failed }, facts);
       }
