@@ -16,6 +16,7 @@ import { StringEnum } from "@earendil-works/pi-ai";
 import {
 	type ExtensionAPI,
 	type ExtensionContext,
+	type ToolResultEvent,
 	getAgentDir,
 	parseSkillBlock,
 } from "@earendil-works/pi-coding-agent";
@@ -28,12 +29,14 @@ import {
 	checkoutRoot,
 	createPiAdapter,
 	createPiHookController,
+	isChangedInGit,
 	isPathOutsideCheckout,
 	sha256Prefixed,
 } from "../src/adapters/pi/index.mjs";
 import {
 	createPiEventStore,
 	defaultEventsDir,
+	extractPathFromInput,
 } from "../src/adapters/pi/pi-hooks.mjs";
 import {
 	REVIEW_TOOLS,
@@ -43,6 +46,7 @@ import {
 } from "../src/adapters/pi/spawn-review.mjs";
 import { piStudyOptions, studyCandidatePack } from "../src/adapters/pi/study.mjs";
 import { createEngine } from "../src/core/index.mjs";
+import { EDIT_TOOLS, RE_SOURCE_FILE } from "../src/detectors/helpers.mjs";
 import { createDefaultRegistry } from "../src/detectors/index.mjs";
 import { createModulatorSession } from "../src/engine.mjs";
 import { checkProtocolArtifact } from "../src/junior-protocol.mjs";
@@ -87,6 +91,9 @@ const REVIEW_CONTRACT_TOOLS = [
 	"modulator_artifact",
 	"modulator_complete_review",
 ] as const;
+
+// Marks a session whose user was told that chat runs no build checks. The model never sees it.
+const CHAT_NOTICE_ENTRY = "modulator-chat-notice";
 
 const THINKING_ORDER = [
 	"off",
@@ -470,6 +477,7 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 
 		// v2 runtime state
 		let v2Role: V2Role = "chat";
+		let v2ChatChosen = false; // The user asked for chat, so it is not just the default.
 		let v2Mode: V2Mode = "active";
 		let v2Stacks: string[] | null = null; // Null when nobody chose, so detection applies.
 		let v2AllowReviewCalls = true;
@@ -699,6 +707,27 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 		const warn = (ctx: ExtensionContext, message: string) => {
 			if (ctx.hasUI) ctx.ui.notify(message, "warning");
 			else process.stderr.write(message + "\n");
+		};
+
+		/** Tell the user once per session that nothing checks the code the agent edits in the default role. */
+		const tellChecksOff = (event: ToolResultEvent, ctx: ExtensionContext) => {
+			if (engineKind !== "v2" || !v2Controller || v2Mode !== "active" || v2ReviewDepth > 0) return;
+			if (v2Role !== "chat" || v2ChatChosen || event.isError || !EDIT_TOOLS.has(event.toolName)) return;
+			// A program reads JSON output, for example the parent of a subagent.
+			if (ctx.mode === "json") return;
+			const path = extractPathFromInput(event.input);
+			if (!path || !RE_SOURCE_FILE.test(path) || !isChangedInGit(ctx.cwd, path)) return;
+			// Kept in the session's own entries, so reloading or resuming it does not repeat the notice.
+			if (ctx.sessionManager.getEntries().some((entry) => entry.type === "custom" && entry.customType === CHAT_NOTICE_ENTRY)) return;
+
+			const [build, noReview] = ctx.hasUI
+				? ["/modulator build", "/modulator review-off"]
+				: ["--modulator-role build", "--modulator-no-review"];
+			// The active rules already leave out those that do not run on this model.
+			const reviews = v2Adapter?.getAllowReviewCalls() && v2Resolution.activeRules.some(({ rule }: any) => rule.do.review);
+			warn(ctx, `modulator: the build checks are off in chat. Use ${build} to turn them on${
+				reviews ? `; it can also run one self-review, billed by your model provider, unless you use ${noReview}` : ""}.`);
+			pi.appendEntry(CHAT_NOTICE_ENTRY);
 		};
 
 		const stopV2 = () => {
@@ -1614,6 +1643,7 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 
 				const roleLower = rawRole.trim().toLowerCase();
 				v2Role = parseV2Role(rawRole, "chat");
+				v2ChatChosen = parseV2Role(rawRole, "build") === "chat";
 
 				let explicitMode: V2Mode | null = null;
 				if (offByEnv || roleLower === "off" || rawProfile.toLowerCase() === "off") {
@@ -1849,6 +1879,9 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 					: {}),
 			};
 		});
+
+		// Its own handler, because it must not change the result the model gets.
+		pi.on("tool_result", (event, ctx) => tellChecksOff(event, ctx));
 
 		pi.on("agent_before_settle", async (event, ctx) => {
 			lastCtx = ctx;
@@ -2155,6 +2188,7 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 					}
 					if (engineKind === "v2") {
 						v2Role = verb === "ambient" ? "chat" : verb;
+						v2ChatChosen = v2Role === "chat";
 						v2FinishAccepted = false;
 						if (v2Controller) {
 							await v2Controller.handleCommand(v2Role, ctx);
