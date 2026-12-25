@@ -209,6 +209,32 @@ test('native edits require a new, directly observed risk in the owning project',
   }
 });
 
+// node --test --test-name-pattern='Convex handler' test/web-signals.test.mjs
+test('Convex handler syntax and context annotations do not replace runtime validators', t => {
+  const { root, write } = project(t);
+  write('package.json', { dependencies: { convex: '1' } });
+  function inspect(fields, before = query) {
+    const newText = query.replace('{}', '{' + fields + '}');
+    const file = write('convex/rows.ts', newText);
+    return stackFileFacts({ usesDetector: () => true }, root, 'build', 'edit', file, { oldText: before, newText });
+  }
+  const method = 'async handler(ctx, args) { return args.id }';
+  for (const fields of [
+    'handler: async (ctx: QueryCtx, args: { id: string }) => args.id',
+    'handler: function(ctx, args) { return args.id }',
+    'handler: async function({ db, auth }, { id }) { return db.get(id) }',
+    method,
+  ]) assert.deepEqual(inspect(fields), { stack_signals: ['convex-arguments'] }, fields);
+  assert.deepEqual(inspect(method, query.replace('{}', '{' + method + '}') + '\n'), {});
+  for (const fields of [
+    'args: { id: v.string() }, ' + method, method + ', ...input',
+    'async handler(ctx: QueryCtx) { return ctx.db }',
+    'handler: async ({ db, auth }) => auth.getUserIdentity()',
+    'handler: (ctx: Context<A, B>) => ctx.db',
+    'handler: ctx => "async handler(ctx, args) {}" /* handler: async (ctx, args) */',
+  ]) assert.deepEqual(inspect(fields), {}, fields);
+});
+
 test('React guards distinguish early returns from ordinary calls without a semicolon', t => {
   const { root, write } = project(t);
   write('package.json', { dependencies: { react: '^19' } });
