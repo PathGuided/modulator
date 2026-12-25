@@ -102,9 +102,18 @@ function appRouter({ owner }) {
   return true;
 }
 
+function boundaryCode(text) {
+  // A semicolon inside an example cannot start an import. Keep string
+  // boundaries so a previous import cannot swallow the next one's bindings.
+  return text.replace(nonCode, token => {
+    if (token.startsWith('/')) return ' ';
+    return /^["'](?:use client|server-only|next\/(?:headers|server))["']$/.test(token) ? token : '""';
+  });
+}
+
 function serverImport(code, headersOnly = false) {
-  if (/^[ \t]*import\s*["']server-only["']/m.test(code)) return true;
-  const imports = /^[ \t]*import\b([^;"']{1,240})\bfrom\s*["']next\/(headers|server)["']/gm;
+  if (/(?:^|;)[ \t]*import\s*["']server-only["']/m.test(code)) return true;
+  const imports = /(?:^|;)[ \t]*import\b([^;"']{1,240})\bfrom\s*["']next\/(headers|server)["']/gm;
   for (const [, clause, module] of code.matchAll(imports)) {
     if (headersOnly && module !== 'headers') continue;
     const binding = clause.trim();
@@ -118,14 +127,14 @@ function serverImport(code, headersOnly = false) {
 function serverPage(context) {
   const project = appRouter(context);
   if (project !== true) return project;
-  const code = context.source().replace(nonCode, token => /^["']/.test(token) ? token : ' ');
+  const code = boundaryCode(context.source());
   if (/^[ \t]*["']use client["']/m.test(code)) return 'already a client component';
   return serverImport(code) || 'no explicit server import';
 }
 
 // Catch either side of a conflict being added, without blaming a later edit.
 function clientConflict(text) {
-  const code = text.replace(nonCode, token => token.startsWith('/') ? ' ' : /^["']/.test(token) ? token : '@');
+  const code = boundaryCode(text);
   if (!/^\s*["']use client["'][ \t]*(?:;|\r?\n|$)/.test(code)) return 0;
   return serverImport(code, true) ? 1 : 0;
 }

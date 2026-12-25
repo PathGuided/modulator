@@ -291,13 +291,24 @@ test('Next.js flags either side of a newly introduced boundary conflict in an Ap
   assert.deepEqual(inspect(directive + 'import "server-only";'), conflict);
   assert.deepEqual(inspect(directive + header, { oldText: '', newText: header }), conflict);
   assert.deepEqual(inspect(directive + header, { oldText: 'headers', newText: 'cookies' }), {});
+  const inline = "'use client'; ";
+  assert.deepEqual(inspect(inline + header, { oldText: '', newText: inline }), conflict);
+  assert.deepEqual(inspect(inline + "import React from 'react'; /* guard */ import 'server-only';",
+    { oldText: '', newText: "import 'server-only';" }), conflict);
+  assert.deepEqual(inspect(inline + header, { oldText: 'headers', newText: 'cookies' }), {});
+  assert.deepEqual(inspect(directive + "import type { FC } from 'react'\n" + header), conflict);
   for (const code of [
     'const example =\n' + directive + header, directive + '// ' + header,
+    directive + 'const note = "Example; import \'server-only\'";',
+    directive + 'const note = `Example; import { cookies } from "next/headers"`;',
+    directive + 'import React from "react"; /* ; import "server-only"; */',
+    directive + 'import React from "react"; import { type Header } from "next/headers";',
     directive + 'import type { Header } from "next/headers";',
     directive + 'import { type Header } from "next/headers";',
     directive + 'import { NextResponse } from "next/server";',
     directive + 'export default function Form() {}',
   ]) assert.deepEqual(inspect(code), {}, code);
+  assert.deepEqual(facts(write(path, "import React from 'react'; " + header)), { stack_signals: ['next-boundary'] });
   assert.deepEqual(facts(write('apps/web/pages/page.tsx', directive + header), 'edit', input), {});
   write('apps/web/app/package.json', { dependencies: { next: '16', expo: '55' } });
   assert.deepEqual(inspect(directive + header), {});

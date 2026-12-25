@@ -148,7 +148,7 @@ function asyncEffects(text) {
 
 // Visit direct properties of a bounded object literal, skipping nested values.
 // A spread or computed property could supply or replace the evidence.
-function properties(code, start) {
+function properties(code, start, method) {
   const fields = new Map();
   let depth = 0;
   let begin = start;
@@ -157,7 +157,7 @@ function properties(code, start) {
     if (depth === 0 && (ch === ',' || ch === '}')) {
       const part = code.slice(begin, i).trim();
       if (part) {
-        const match = /^(\w+)\s*(?::\s*([\s\S]*))?$/.exec(part);
+        const match = /^(\w+)\s*(?::\s*([\s\S]*))?$/.exec(part) ?? method?.exec(part);
         if (!match || fields.has(match[1])) return null;
         fields.set(match[1], match[2] ?? '');
       }
@@ -205,14 +205,20 @@ function propMutations(text) {
 function unvalidatedHandlers(text, context) {
   const file = context.owner('package.json').relative;
   const { code, has } = imports(text);
+  const method = /^(?:async\s+)?(handler)\s*(\([\s\S]*)$/;
   let count = 0;
   for (const match of code.matchAll(/\bexport\s+const\s+\w+\s*=\s*(query|mutation|action)\s*\(\s*\{/g)) {
     const fn = match[1];
     if (!hasGeneratedBinding(has, fn, file)) continue;
-    const fields = properties(code, match.index + match[0].length);
+    const fields = properties(code, match.index + match[0].length, method);
     if (!fields || fields.has('args')) continue;
     const handler = fields.get('handler') ?? '';
-    if (/^(?:async\s*)?\(\s*\w+\s*,\s*(?:[A-Za-z$]|\{)/.test(handler)) count++;
+    const params = handler
+      .replace(/^(?:async\b\s*)?(?:function\b\s*(?:[\w$]+\s*)?)?/, '')
+      .replace(/^\(\s*\{[\w$,:\s]*\}/, '(context');
+    // Only accept a simple context type. A comma inside a generic or tuple
+    // would otherwise look like a second argument.
+    if (/^\(\s*[\w$]+\s*(?::\s*[\w$.]+\s*)?,\s*(?:[A-Za-z_$]|\{)/.test(params)) count++;
   }
   return count;
 }
