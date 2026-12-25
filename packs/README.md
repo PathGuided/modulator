@@ -39,7 +39,7 @@ Resolution rules:
 
 Select [`git`](stack/git/pack.json) explicitly, for example with `MODULATOR_STACK=go,git`. Include the other stacks you want because an explicit selection replaces automatic detection. Simply working in a Git checkout leaves this pack off.
 
-After a standalone `git status --short`, `-s`, `-sb`, `-bs`, `--porcelain` or `--porcelain=v1` reports changes, `git-history` reminds the agent once per build to distinguish its edits from existing work. Only the captured output excerpt is checked. This reminder cannot determine authorship or permission and never blocks a command. A team's policy governs any destructive action.
+The [Git guide](stack/git/README.md) covers unresolved conflicts, mixed staged and unstaged work, changes present at build start, cleanup previews and rejected pushes. Each reminder uses evidence from a particular command result. The pack runs no commands and leaves decisions about ownership, integration and authorization to the user and project.
 
 ## Role Gating (`chat` vs. `build` / `review`)
 
