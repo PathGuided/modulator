@@ -39,3 +39,4 @@ export {
   resolveRuleFromBundledPacks,
   sanitizeSecrets,
 } from './live-checkpoint-runner.mjs';
+export { runBehaviorSuite } from './behavior-suite.mjs';
