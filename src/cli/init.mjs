@@ -276,7 +276,7 @@ export function cmdInit(flags, io, env = process.env) {
   }
   if (secondLook) {
     if (hasPi) {
-      notes.push('In active mode, a build can ask for one second look after its review. Its provider bills the request and receives the task and changes. For every Pi session, set second_look_model in ~/.config/modulator/config.json.');
+      notes.push('In active mode, a build can ask for one second look, after its review or before a witness check that replaces it. Its provider bills the request and receives the task and changes. For every Pi session, set second_look_model in ~/.config/modulator/config.json.');
     } else if (!reviewsWithoutPi) {
       notes.push('Pi, dsh and Claude Code are not on PATH, so no command uses --second-look.');
     }

@@ -372,6 +372,15 @@ describe('Claude Code witness check', { concurrency: 4, skip }, () => {
     }
   });
 
+  it('runs after a second look when it replaces the review', async (t) => {
+    const session = createSession(t, [{ probes: [EMPTY] }], { CLAUDE_MODULATOR_REVIEW_CMD: 'claude', CLAUDE_MODULATOR_SECOND_LOOK: 'opus' });
+    await session.begin();
+    await session.edit(BUGGY);
+    assert.match((await session.stop()).reason, /^\[modulator witness\]/);
+    const launches = ['review', 'witness'].flatMap((kind) => session.launches(kind).map(({ model }) => [kind, model]));
+    assert.deepEqual(launches, [['review', 'opus'], ['witness', 'other/one']], 'the review by the default model is left out');
+  });
+
   it('never runs in chat, silent or off mode, inside a review, or without refusals', async (t) => {
     for (const env of [
       { CLAUDE_MODULATOR_ROLE: 'chat' }, { MODULATOR_MODE: 'silent' }, { MODULATOR_MODE: 'off' }, { MODULATOR_REVIEW_DEPTH: '1' },

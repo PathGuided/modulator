@@ -82,7 +82,7 @@ Without `--spec`, the reviewer judges the change by the pull request's descripti
 | `--mode <active\|silent\|off>` | `MODULATOR_MODE` or `active` | `silent` and `off` turn off gates and self-review. |
 | `--protocol` | Off | [Require evidence for medium and hard builds](behavior-protocol.md), with planning and diff inspection on hard tasks. Pass again on `continue`. |
 | `--pi-tools` | Off | Give the model Pi's `read`, `edit` and `write` tools as well as `bash`. |
-| `--second-look <provider/model[:thinking]>` | Off | After the self-review passes, ask this model once which parts of the spec to check again. See [Second look](#second-look). Build and continue only. |
+| `--second-look <provider/model[:thinking]>` | Off | Ask this model once which parts of the spec to check again. Runs after the self-review passes, or without one if a witness check replaces it. See [Second look](#second-look). Build and continue only. |
 | `--witness <provider/model[:thinking][,model2]>` | `MODULATOR_WITNESS` or off | Let one or two other models prove remaining defects with probes that run on your computer. See [Witness check](#witness-check). Build and continue only. |
 
 ## Continue a session
@@ -150,7 +150,7 @@ The builder gets what the reviewer reported for each finding: the summary and, w
 modulator-harness build ../spec.md --model openrouter/deepseek/deepseek-v4.1-flash --second-look openai/gpt-5.5-mini
 ```
 
-When the build would finish with green finish checks and a passing self-review of its current changes, including one after repairs, the harness sends the second-look model one request without tools. It contains the spec and the current change: `git diff HEAD` plus new untracked files, read once before the request. Neither the checkout nor the index changes.
+When the build would finish with green finish checks and a passing self-review of its current changes, including one after repairs (none is needed if a [witness check](#witness-check) replaces it), the harness sends the second-look model one request without tools. It contains the spec and the current change: `git diff HEAD` plus new untracked files, read once before the request. Neither the checkout nor the index changes.
 
 - If the spec has at least three section headings (numbered ones when there are at least three), the model names up to three sections whose rules the change most likely still breaks.
 - Otherwise, as for a short spec without headings, it names one to three requirements from the spec.
