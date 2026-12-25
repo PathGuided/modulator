@@ -1576,6 +1576,12 @@ export function createPiHookController({
     const diffSha256 = currentChange(git);
     const changed = diffSha256 !== undefined && diffSha256 !== review.lastDiff;
     const isRejected = number => review.rejected.some(r => r.number === number);
+    // Undoing a partial repair invalidates its fixes, but not the builder's rejections.
+    const repaired = diffSha256 !== undefined && diffSha256 !== review.reviewedDiff;
+    if (!repaired && review.fixed.length) {
+      review.open = findingsToAnswer(review.result).filter(number => !isRejected(number));
+      review.fixed = [];
+    }
     const problems = [];
     for (const { finding: number, requirement, evidence } of rejections) {
       if (!review.open.includes(number) || isRejected(number)) continue;
@@ -1595,11 +1601,9 @@ export function createPiHookController({
     }
     const failedRejection = number => rejections.some(r => r.finding === number);
     const unrejected = review.open.filter(number => !isRejected(number));
-    // Without a change since the review, nothing can have been fixed.
-    const repaired = diffSha256 !== undefined && diffSha256 !== review.reviewedDiff;
     const changeAnswersAll = changed && (fixHelp === null || unrejected.length === 1);
     const open = unrejected.filter(number => failedRejection(number) ||
-      !(changeAnswersAll || (repaired && fixes.includes(number))));
+      !repaired || !(changeAnswersAll || fixes.includes(number)));
     review.fixed.push(...unrejected.filter(number => !open.includes(number)));
 
     if (open.length === 0) {

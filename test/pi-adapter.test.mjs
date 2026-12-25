@@ -2723,6 +2723,17 @@ test('One change does not answer several review findings until the builder says 
   assert.equal((await finish()).stopped, true, 'an edit without an answer leaves both open');
 });
 
+// node --test --test-name-pattern='Reverting a partial repair' test/pi-adapter.test.mjs
+test('Reverting a partial repair reopens the reported fix and cannot answer the remaining finding', async t => {
+  const { edit, answer, finish } = await buildWithOpenFindings(t);
+  edit('export const greet = name => name && "bye";\n');
+  assert.equal((await answer([3])).refused, true);
+  edit('export const greet = () => "bye";\n');
+  const reverted = await finish();
+  assert.equal(reverted.stopped, true);
+  assert.match(reverted.reason, /Say hello[^]*Handle null/);
+});
+
 test('A changed diff answers the last open review finding unless the builder said it was not applied', async t => {
   const fixed = await buildWithOpenFindings(t);
   fixed.edit('export const greet = name => name && "bye";\n');
