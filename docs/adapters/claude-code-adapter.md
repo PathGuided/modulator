@@ -8,6 +8,7 @@ The Claude Code adapter in [`src/adapters/claude-code/`](../../src/adapters/clau
 - [Events and tools](#events-and-tools)
 - [Configuration](#configuration)
 - [Isolated review and second look](#isolated-review-and-second-look)
+- [Witness check](#witness-check)
 - [Loop safety](#loop-safety)
 - [Storage](#storage)
 - [What is verified](#what-is-verified)
@@ -82,10 +83,10 @@ The adapter turns these bundled rules off itself:
 | Event | What the adapter does |
 | --- | --- |
 | `SessionStart` | [Detects the stack](../cli-and-configuration.md#automatic-stack-packs), records the state of the checkout and adds the start text. [After a compaction](#after-a-compaction) it adds the same text again |
-| `UserPromptSubmit` | Starts a new turn. With a configured reviewer, saves the prompt as the task for the review |
+| `UserPromptSubmit` | Starts a new turn. With a configured reviewer or witness model, saves the prompt as the task for it |
 | `PreToolUse` | Runs `tool_call` rules, such as `block-root-traversal`, and can deny the call |
 | `PostToolUse`, `PostToolUseFailure` | Records edits, checks and errors, and adds reminders to the result |
-| `Stop` | Holds the finish while a required check is open, then runs the configured reviews |
+| `Stop` | Holds the finish while a required check is open, then runs the configured reviews and the [witness check](#witness-check) |
 
 `Bash`, `Read`, `Edit`, `MultiEdit`, `Write`, `Grep` and `Glob` map to `bash`, `read`, `edit`, `edit`, `write`, `grep` and `find`. Other tools, including `NotebookEdit`, PowerShell and MCP tools, are not observed. File checks compare the files themselves, so they also notice what another tool changed.
 
@@ -120,8 +121,12 @@ A `CLAUDE_MODULATOR_*` variable replaces the shared `MODULATOR_*` one. Set them 
 | `CLAUDE_MODULATOR_SECOND_LOOK` | `<model>`, `claude:<model>`, `pi:<model>` | none | Turns on the second look with this model |
 | `CLAUDE_MODULATOR_SPEC` | A file, relative to the project | none | Gives reviewers the spec |
 | `CLAUDE_MODULATOR_REVIEW_TIMEOUT_SECONDS` | `1` to `3600` | `240` | Time limit of each review |
+| `CLAUDE_MODULATOR_WITNESS` / `MODULATOR_WITNESS` | One or two models, separated by a comma | `witness_models` in [your own config](#choose-the-models), else none | Turns on the [witness check](#witness-check). An empty value turns it off |
+| `CLAUDE_MODULATOR_WITNESS_RUNNER` | `auto`, `pi`, `claude` | `auto` | The program that runs the witness models. `auto` uses Pi for `provider/model` names and `claude` for others |
+| `CLAUDE_MODULATOR_WITNESS_TIMEOUT_MS` / `MODULATOR_WITNESS_TIMEOUT_MS` | Milliseconds | `600000` | Time limit for each witness model, within the time that the `Stop` hook has left |
+| `CLAUDE_MODULATOR_STOP_TIMEOUT_SECONDS` | `60` to `86400` | `600` | Tells the witness check the `timeout` of your `Stop` hook |
 
-If you raise the review time limit, also raise the `timeout` of the `Stop` hook. It must cover both reviews.
+If you raise the review time limit, also raise the `timeout` of the `Stop` hook. It must cover both reviews and the witness check. Set `CLAUDE_MODULATOR_STOP_TIMEOUT_SECONDS` to the same number.
 
 ## Isolated review and second look
 
@@ -159,15 +164,59 @@ The program decides how the reviewer starts:
 
 Reviews need a Git repository with at least one commit.
 
+## Witness check
+
+One or two other models try to break the finished build. Each one works in a disposable copy of the project and writes up to three small probes. Modulator runs every probe again in a fresh copy and keeps only those that fail there. A probe that passes, or does not compile or load, is dropped. If none is left, Claude finishes without an interruption.
+
+```json
+{
+  "env": {
+    "CLAUDE_MODULATOR_ROLE": "build",
+    "CLAUDE_MODULATOR_WITNESS": "openai/gpt-5,opus"
+  }
+}
+```
+
+The check runs in the `build` role and `active` mode, after the finish checks and any review, if the session changed something:
+
+1. **A failing probe** blocks the finish. Claude gets the probe and its output as an observation to check against the task, and is told to leave correct code as it is.
+2. **After a change**, the next finish runs the same frozen probes on the new code. What still fails blocks once more, and only once. If Claude finishes with a failing probe, a message names it to you.
+3. **The second model** then checks the result without seeing the probes of the first. Each model searches once per session.
+
+A model that fails, times out or gives no usable answer never blocks. The finish is allowed, and a message gives the reason. No search starts with less than three minutes left in the `Stop` hook.
+
+The witness check replaces a `claude` or `pi` review for which you set no `CLAUDE_MODULATOR_REVIEW_MODEL`. A review with its own model, your own review program and the second look still run first.
+
+### Choose the models
+
+The first of these that is set applies: `CLAUDE_MODULATOR_WITNESS`, `MODULATOR_WITNESS`, `witness_models` in `~/.config/modulator/config.json`. That file takes only `provider/model` names, and [its other settings](../cli-and-configuration.md#your-own-defaults-for-pi) do not apply to Claude Code. A model can end with a thinking level, such as `openai/gpt-5:high`. `xhigh` and `max` are lowered to `high`.
+
+The models cost money and receive your code, so Modulator never reads them from `.modulator/config.json` or `.env`. An unusable setting turns the check off, with a message at the session start.
+
+| Runner | How it runs |
+| --- | --- |
+| `pi` | `pi --mode json -p` with file tools and a shell, and without extensions or a saved session. Needs a `provider/model` name and a sign-in in Pi |
+| `claude` | `claude -p` with `Bash`, `Read`, `Write`, `Grep` and `Glob`, and without hooks, MCP servers, project settings or a saved session. Drops an `anthropic/` prefix. Not on Windows |
+
+Choose models other than the one that does the work. The check warns you if one is the same.
+
+### Security
+
+- **The copies are not a sandbox.** The models and their probes run shell commands on your computer without asking. The copies keep ordinary edits out of your checkout, but a command can still reach other files and the network. Use models that you would also let run as an agent.
+- **Credentials:** environment variables that look like credentials are removed, except those of the model's provider. The probes get none.
+- **What each provider receives:** the spec, your messages, and the files and output that its model reads.
+- **Repositories you do not trust:** Claude Code can load `env` and hooks from a project's `.claude/settings.json` once you trust the folder. Read that file first, because it can also name witness models.
+
 ## Loop safety
 
 A wrong check must not trap a session. Several limits apply, and the first one that is reached lets Claude finish:
 
 - An unchanged state is refused once. A second attempt without a change ends the turn, and a message names the checks that are still open.
-- At most `CLAUDE_MODULATOR_MAX_FINISH_REFUSALS` finishes in a row are blocked, counting refusals and review findings. The count is saved between hook processes and starts again when `stop_hook_active` is `false`.
+- At most `CLAUDE_MODULATOR_MAX_FINISH_REFUSALS` finishes in a row are blocked, counting refusals, review findings and failing probes. The count is saved between hook processes and starts again when `stop_hook_active` is `false`.
 - If `stop_hook_active` is `true` and no saved session exists, the finish is allowed, because nothing would count the refusals.
 - The hook blocks only after it saved the refusal. If saving fails, the finish is allowed.
-- A reviewer runs with `MODULATOR_CLAUDE_REVIEW_DEPTH` set. The hook answers `{}` at once when it sees this variable, so a review cannot start another review.
+- A reviewer runs with `MODULATOR_CLAUDE_REVIEW_DEPTH` set, and a witness model with `MODULATOR_REVIEW_DEPTH`. The hook answers `{}` at once when it sees either variable, so a review cannot start another review.
+- A probe can block a finish at most twice: when it is found, and once after a repair.
 
 The hook always exits 0. It answers `{}` to malformed input, unknown events and internal errors, and writes the reason to stderr.
 
@@ -178,10 +227,11 @@ Nothing is written inside the checkout. The adapter resolves links and refuses a
 - `claude-code-sessions/` holds one JSON file per session, readable only by you. A lock per session keeps parallel hooks from overwriting each other, and a lock left by a killed hook is removed. Files that were not used for 30 days are deleted at the next session start.
 - `records/` holds the local records that every adapter writes.
 - `scratch/reviews/` holds the copy during a review.
+- `scratch/claude-witness/` holds the copies during a witness check, and the frozen probes until Claude finishes. If a session never finishes, its probes are deleted after 30 days, at the next session start.
 
-A session file contains commands, up to 4,096 characters of each command's output, paths and digests. It also keeps review findings. It contains no file contents, edit texts or search results, except for a short excerpt that a rule shows to Claude. Your prompts are saved only with a configured reviewer.
+A session file contains commands, up to 4,096 characters of each command's output, paths and digests. It also keeps review findings. It contains no file contents, edit texts or search results, except for a short excerpt that a rule shows to Claude. Your prompts are saved only with a configured reviewer or witness model.
 
-The hook masks common credentials such as API keys, password assignments and bearer tokens in shell commands and output before evaluating and saving events. Replay uses the same masked text. Other secrets can remain readable, including in saved prompts and findings. Keep the state folder private and inspect session files before sharing them.
+The hook masks common credentials such as API keys, password assignments and bearer tokens in shell commands and output before evaluating and saving events. Replay uses the same masked text. The hook also masks the output of witness probes in its files and messages. The probe files themselves stay exact, because a masked probe would test something else. Other secrets can remain readable, including in saved prompts and findings. Keep the state folder private and inspect session files before sharing them.
 
 Each hook starts a new Node.js process and replays the saved session. On an idle Apple silicon Mac one hook took about 0.23 seconds in a new session and 0.65 seconds after 2,000 calls.
 
@@ -189,5 +239,6 @@ Each hook starts a new Node.js process and replays the saved session. On an idle
 
 - [`test/claude-code-adapter.test.mjs`](../../test/claude-code-adapter.test.mjs) starts the real `hook.mjs` process with hook payloads in real Git checkouts, and uses a stand-in reviewer on `PATH`. The payload shapes come from Claude Code 2.1.358.
 - One headless session (`claude -p`, 2.1.358, macOS) with the generated settings obeyed the denied search, ran the tests, and passed a real `claude` review from the `Stop` hook.
+- [`test/claude-code-witness.test.mjs`](../../test/claude-code-witness.test.mjs) does the same for the witness check, with stand-ins for `pi` and `claude`. The real `claude` 2.1.358 also ran as the witness program against a local stand-in for the API, and could write and run a probe.
 
-Not verified: the interactive terminal UI, the desktop and IDE surfaces, Windows, a live compaction, a live finish refusal, and a live `pi` reviewer. `modulator explain` and the package exports do not know this adapter yet, so load it by path.
+Not verified: a witness check with a live model, the interactive terminal UI, the desktop and IDE surfaces, Windows, a live compaction, a live finish refusal, and a live `pi` reviewer. `modulator explain` and the package exports do not know this adapter yet, so load it by path.
