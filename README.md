@@ -204,13 +204,13 @@ Adapters collect evidence such as file excerpts, Git state, and compiler results
 pi --modulator-role build --modulator-witness provider/model-a,other-provider/model-b
 ```
 
-To use it in every Pi `build`, put this in `~/.config/modulator/config.json`, or let `modulator init --witness <models> --write-user-config` do it:
+To use it in every `build` in Pi and `dsh`, put this in `~/.config/modulator/config.json`, or let `modulator init --witness <models> --write-user-config` do it:
 
 ```json
 { "witness_models": ["provider/model-a", "other-provider/model-b"] }
 ```
 
-It replaces the review by the build's own model, unless you also choose a review model. Each witness provider bills a session with several requests. The model can run shell commands, and the copies are not a sandbox. See [cost, limits and safety](docs/cli-and-configuration.md#witness-check-in-pi). `init` adds the witness flag only to Pi commands. For `dsh`, Claude Code and `modulator-harness`, it can add the second look below.
+It replaces the review by the build's own model, unless you also choose a review model. Each witness provider bills a session with several requests. The model can run shell commands, and the copies are not a sandbox. See [cost, limits and safety](docs/cli-and-configuration.md#witness-check-in-pi). `init` adds the witness flag only to Pi commands. For one [`dsh`](docs/adapters/dsh-adapter.md#witness-check) or [`modulator-harness`](docs/headless-harness.md#witness-check) build, set the models yourself.
 
 A `build` can use one model for its isolated review and another for a second look, which runs once after the review passes or its findings are repaired. The second look is off until you name a model.
 
@@ -223,7 +223,7 @@ A `build` can use one model for its isolated review and another for a second loo
 
 OpenCode has no reviews. Each model's provider bills its requests and receives your changes and the task. In Pi and `dsh`, a frontier build model gets neither step by default.
 
-To use the same models in every Pi session, set `review_model`, `second_look_model` and `witness_models` in [`~/.config/modulator/config.json`](docs/cli-and-configuration.md#your-own-defaults-for-pi). Only Pi reads this file, and a repository cannot set these models.
+To use the same models in every Pi session, set `review_model`, `second_look_model` and `witness_models` in [`~/.config/modulator/config.json`](docs/cli-and-configuration.md#your-own-defaults-for-pi). `dsh` uses `witness_models` from this file too, and ignores the other two. A repository cannot set these models.
 
 ### Three-layer rule precedence (`team > stack > universal`)
 
