@@ -129,6 +129,20 @@ const view = 'import SwiftUI\nstruct Cart: View';
 const observed = '@ObservedObject private var model = CartModel()';
 const generator = '// GENERATED CODE - DO NOT MODIFY BY HAND';
 
+test('Compose distinguishes com.example packages from example Android projects', t => {
+  const { write, signals } = workspace(t);
+  const src = composable + ' { ' + state + ' }';
+  for (const root of ['app', 'example/app']) {
+    write(root + '/build.gradle.kts', gradle);
+    for (const dir of ['java', 'kotlin']) {
+      const file = write(root + '/src/main/' + dir + '/com/example/shop/Cart.kt', src);
+      assert.deepEqual(signals(file), root === 'app' ? ['compose-api'] : []);
+      const edit = { oldText: '', newText: state };
+      assert.deepEqual(signals(file, 'edit', edit), root === 'app' ? ['compose-state'] : []);
+    }
+  }
+});
+
 test('Compose state must be newly allocated in the composable itself', t => {
   const { write, signals } = workspace(t);
   write('build.gradle.kts', gradle);

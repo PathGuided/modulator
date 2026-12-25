@@ -162,7 +162,11 @@ function flutterGenerated({ owner, source }) {
 
 function production(check, { allowGenerated = false } = {}) {
   return context => {
-    if (/(?:^|\/)(?:example|\.build|\.dart_tool|Pods|build|Tests|androidTest|integration_test)\//.test(context.path) ||
+    // Kotlin package names such as com.example are inside the source set.
+    const project = context.path.endsWith('.kt')
+      ? context.path.replace(/(^|\/)src\/main\/(?:java|kotlin)\/.*$/, '$1')
+      : context.path;
+    if (/(?:^|\/)(?:example|\.build|\.dart_tool|Pods|build|Tests|androidTest|integration_test)\//.test(project) ||
         /Tests?\.(?:kt|swift)$/.test(context.path)) return 'outside production source';
     if (!allowGenerated && /(?:^|\/)generated\//.test(context.path)) return 'generated source';
     return check(context);
