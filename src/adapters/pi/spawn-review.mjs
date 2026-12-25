@@ -266,6 +266,51 @@ export async function runPiSubsessionReview(params) {
 }
 
 /**
+ * True if the working tree differs from `baseSha` (default: HEAD), including untracked files,
+ * without reading full diffs into memory or refreshing the Git index.
+ */
+export async function hasChange(root, { baseSha = null, signal } = {}) {
+  const git = (args, { matchLine }) => new Promise((resolve, reject) => {
+    if (signal?.aborted) return reject(signal.reason);
+    const child = spawn('git', args, {
+      cwd: root, signal, killSignal: 'SIGKILL', stdio: ['ignore', 'pipe', 'ignore'],
+      env: { ...process.env, GIT_OPTIONAL_LOCKS: '0' },
+    });
+    const sep = args.includes('-z') ? '\0' : '\n';
+    let buf = '';
+    let found = false;
+    child.once('error', reject);
+    child.stdout.once('error', reject);
+    child.stdout.setEncoding('utf8').on('data', chunk => {
+      if (found) return;
+      buf += chunk;
+      const parts = buf.split(sep);
+      buf = parts.pop() ?? '';
+      if (parts.some(matchLine)) {
+        found = true;
+        child.kill('SIGKILL');
+      }
+    });
+    child.once('close', (code, reason) => {
+      if (signal?.aborted) return reject(signal.reason);
+      if (found) return resolve(true);
+      if (code === 0) return resolve(matchLine(buf));
+      reject(new Error(`git ${args.includes('ls-files') ? 'ls-files' : 'diff'} failed (${code ?? reason})`));
+    });
+  });
+  // `--quiet` reports stat-dirty identical files when `diff.autoRefreshIndex=false`; `--numstat --summary`
+  // emits output only for actual content, binary, mode, or file-lifecycle changes.
+  if (await git(
+    ['-c', 'diff.autoRefreshIndex=false', 'diff', '--no-ext-diff', '--no-textconv', '--numstat', '--summary', baseSha ?? 'HEAD', '--'],
+    { matchLine: line => line.trim().length > 0 },
+  )) return true;
+  return git(
+    ['ls-files', '--others', '--exclude-standard', '-z'],
+    { matchLine: entry => Boolean(entry && !entry.endsWith('/')) },
+  );
+}
+
+/**
  * Everything the build changed since `baseSha` (default: HEAD), new files included, as one diff.
  * Reading stops as soon as there are more than `maxChars` characters, so a large generated
  * folder is never read in full. Changes nothing in the checkout, its index or its objects.
