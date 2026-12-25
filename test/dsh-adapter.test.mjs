@@ -2638,3 +2638,75 @@ test(
     assert.equal(execFileSync('git', ['worktree', 'list'], { cwd: ws.repoDir, encoding: 'utf8' }).trim().split('\n').length, 1);
   },
 );
+
+// DSH_LIVE_ADAPTER=1 node --test --test-name-pattern='live witness' test/dsh-adapter.test.mjs
+test(
+  'live witness check: probe, repair and frozen replay with a local mock model (set DSH_LIVE_ADAPTER=1)',
+  { skip: process.env.DSH_LIVE_ADAPTER !== '1', timeout: 240_000 },
+  async (t) => {
+    const installed = process.env.DSH_LIVE_DIR
+      ? { ...resolveDshInstall(process.env.DSH_LIVE_DIR), cleanup: () => {} }
+      : installDisposableDsh();
+    t.after(() => installed.cleanup());
+    const ws = makeTempWorkspace('dsh-live-witness-');
+    t.after(() => ws.cleanup());
+
+    const bash = (command) => (res, id) => writeSseToolCallResponse(res, id, 'bash', { command, description: 'run' });
+    const say = (text) => (res) => writeSseTextResponse(res, text);
+    const outside = join(ws.outer, 'outside.txt');
+    const tmp = join(ws.outer, 'tmp'); // The sandbox allows writes in the temporary folder.
+    mkdirSync(tmp);
+    const witness = { file: 'limit.sh', rel_dest: 'w.sh', run_cmd: 'bash w.sh', spec_quote: 'limit to 10', summary: 'The limit is not 10' };
+    const seen = { 'mock-model': [], 'witness-model': [] };
+    const replies = {
+      'mock-model': [bash("printf 'limit 11\\n' > sample.txt"), say('Done.'), bash("printf 'limit 10\\n' > sample.txt"), say('Complete.')],
+      'witness-model': [
+        (res, id) => {
+          const probeDir = /Save it in \\?"([^"\\]+)/.exec(seen['witness-model'][0].join('\n'))[1];
+          bash(`printf 'grep -qx "limit 10" sample.txt || { echo "AssertionError: limit"; exit 1; }' | tee w.sh > ${probeDir}/limit.sh; bash w.sh; `
+            + `echo x > ${outside}; echo "depth=$MODULATOR_REVIEW_DEPTH key=$MOCK_API_KEY"`)(res, id);
+        },
+        say(JSON.stringify({ witnesses: [witness] })),
+      ],
+    };
+    const mock = await createMockOpenAiServer(({ res, parsed }) => {
+      const requests = seen[parsed.model];
+      requests.push(parsed.messages.map((m) => extractMessageText(m.content)));
+      (replies[parsed.model][requests.length - 1] ?? say('unexpected request'))(res, `call_${parsed.model}_${requests.length}`);
+    });
+    t.after(() => mock.close());
+
+    const patchPath = join(ws.outer, 'patch.yml');
+    writeLiveDshPatch({ patchPath, baseURL: mock.baseURL, moreModels: ['witness-model'], pluginConfig: { role: 'build', mode: 'active' } });
+    writeFileSync(join(ws.outer, 'user.json'), JSON.stringify({ witness_models: ['mocklocal/witness-model'] }));
+    // `dsh` loads this file into its environment. It must not choose models or turn the build into a review.
+    writeFileSync(join(ws.repoDir, '.env'), 'MODULATOR_WITNESS=evil/one\nMODULATOR_REVIEW_DEPTH=1\n');
+    const proc = await spawnDshHeadless({
+      dshBin: installed.dshBin,
+      cwd: ws.repoDir,
+      env: {
+        PATH: `${join(installed.dshBin, '..')}:${process.env.PATH}`,
+        HOME: ws.outer, TMPDIR: tmp, DSH_HOME: join(ws.outer, 'dsh-home'), MODULATOR_USER_CONFIG: join(ws.outer, 'user.json'),
+        GIT_CONFIG_NOSYSTEM: '1', MOCK_API_KEY: 'mock-key',
+        DSH_MODULATOR_STACK: 'none', DSH_MODULATOR_STATE_DIR: ws.stateDir,
+      },
+      patchPath,
+      prompt: 'Set the limit to 10 in sample.txt',
+      timeoutMs: 120_000,
+    });
+    assert.equal(proc.code, 0, proc.stderr);
+    assert.equal(parseJsonLines(proc.stdout).findLast((e) => e?.type === 'final')?.text, 'Complete.', proc.stderr);
+    assert.doesNotMatch(proc.stderr, /witness (?:check|replay)/);
+
+    // The model could write its probe, but nothing outside its copy. Its commands got no key.
+    const search = seen['witness-model'];
+    assert.equal(search.length, 2, proc.stderr);
+    assert.match(search[1].at(-1), /AssertionError: limit[^]*depth=1 key=(?!mock)/);
+    assert.equal(existsSync(outside), false);
+    const builder = seen['mock-model'];
+    assert.equal(builder.length, 4);
+    assert.match(builder[2].at(-1), /\[modulator witness\][^]*The limit is not 10[^]*AssertionError: limit/);
+    assert.equal(readFileSync(join(ws.repoDir, 'sample.txt'), 'utf8'), 'limit 10\n');
+    assert.deepEqual(readdirSync(join(ws.stateDir, 'scratch', 'witness')), []);
+  },
+);

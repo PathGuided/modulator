@@ -57,10 +57,13 @@ Options can be set under `config:` on the inserted Cordis plugin entry, through 
 | `DSH_MODULATOR_STATE_DIR` / `MODULATOR_STATE_DIR` | `state_dir` | Default: `$XDG_STATE_HOME/modulator` or `$HOME/.local/state/modulator` *(reuses existing `pi-modulator`)* | Out-of-repo directory for `trust-store.json`, local JSONL `records/`, and offloaded `scratch/` artifacts. Activation fails closed if the scratch path resolves inside the repository checkout. |
 | `DSH_MODULATOR_REVIEW_MODEL` / `MODULATOR_REVIEW_MODEL` | `review_model` | `provider/model`, or a model of the build's provider. Default: the model of the build | Model that [reviews a build](#self-review-of-a-build). If a model ID contains a slash, include the provider: `openrouter/vendor/model`. |
 | `DSH_MODULATOR_SECOND_LOOK` / `MODULATOR_SECOND_LOOK` | `second_look` | `provider/model`. Default: off | Model that takes a [second look](#second-look) after the review. |
-| `DSH_MODULATOR_SPEC` / `MODULATOR_SPEC` | `spec` | Path, relative to the working directory. Default: none | Spec that the review and the second look compare the change with. |
-| `DSH_MODULATOR_BIN` | `bin` | `dsh` | Command that starts reviews. On Windows, set it to the JavaScript entry of `dsh`, because the plugin cannot start `dsh.cmd`. |
+| `DSH_MODULATOR_WITNESS` / `MODULATOR_WITNESS` | `witness` | One or two `provider/model[:thinking]` names, separated by a comma. Default: `witness_models` in [your own configuration](../cli-and-configuration.md#your-own-defaults-for-pi), otherwise off | Models that [test a finished build](#witness-check) with probes. An empty value turns the check off. |
+| `DSH_MODULATOR_WITNESS_HOST` | `witness_host` | `dsh` (default), `pi` | Program that runs the witness models. `pi` uses the providers and sign-ins of Pi. |
+| `DSH_MODULATOR_WITNESS_TIMEOUT_MS` / `MODULATOR_WITNESS_TIMEOUT_MS` | *(env only)* | `600000` | Time limit for each witness model, in milliseconds. |
+| `DSH_MODULATOR_SPEC` / `MODULATOR_SPEC` | `spec` | Path, relative to the working directory. Default: none | Spec that the review, the second look and the witness check compare the change with. |
+| `DSH_MODULATOR_BIN` | `bin` | `dsh` | Command that starts reviews and witness checks. On Windows, set it to the JavaScript entry of `dsh`, because the plugin cannot start `dsh.cmd`. |
 
-Set `review_model`, `second_look`, `spec` and `bin` in the Cordis overlay or use their environment variables. The repository config (`.modulator/config.json`) accepts `mode`, `stacks` and `disabled_rules` among the options above. This config loads the TypeScript stack and disables one rule.
+Set `review_model`, `second_look`, `witness`, `witness_host`, `spec` and `bin` in the Cordis overlay or use their environment variables. The repository config (`.modulator/config.json`) accepts `mode`, `stacks` and `disabled_rules` among the options above. This config loads the TypeScript stack and disables one rule.
 
 ```json
 {
@@ -102,7 +105,7 @@ To turn reviews off, set `DSH_MODULATOR_DISABLE_RULES=fresh-self-review`.
 
 With `DSH_MODULATOR_SECOND_LOOK`, another model reads the task and the diff once per session, after the review passed or the agent repaired its findings. It names up to three sections of the spec that the change most likely still breaks. For a task without at least three section headings, it names requirements instead.
 
-The agent gets these as places to check, not as findings, and is told: "Leave code that already follows the specification as it is." It can finish without a change. The second look runs in its own read-only copy, for at most three minutes. If it fails, the plugin writes the reason to `stderr` and the build finishes. Without a completed self-review there is no second look.
+The agent gets these as places to check, not as findings, and is told: "Leave code that already follows the specification as it is." It can finish without a change. The second look runs in its own read-only copy, for at most three minutes. If it fails, the plugin writes the reason to `stderr` and the build finishes. Without a completed self-review there is no second look, unless the [witness check](#witness-check) replaces the review.
 
 ```sh
 MODULATOR_ROLE=build \
@@ -110,6 +113,28 @@ DSH_MODULATOR_SECOND_LOOK=provider/other-model \
 DSH_MODULATOR_SPEC=docs/spec.md \
 dsh --profile headless --patch ./modulator-patch.yml "Implement docs/spec.md"
 ```
+
+### Witness check
+
+With `DSH_MODULATOR_WITNESS`, another model tries to break a finished build. It works in a disposable copy of the project and writes up to three small probes. The plugin then runs each probe again in a fresh copy and drops those that pass or do not load. If none is left, the build finishes without an interruption.
+
+```sh
+MODULATOR_ROLE=build \
+DSH_MODULATOR_WITNESS=provider/model-a,other-provider/model-b \
+DSH_MODULATOR_SPEC=docs/spec.md \
+dsh --profile headless --patch ./modulator-patch.yml "Implement docs/spec.md"
+```
+
+The agent gets the failing probes with their output as observations, and is told to leave code that already follows the specification as it is. After a change, the plugin runs the same probes again. Those that still fail hold the build once more, and only once. If the agent finishes with a failing probe, the plugin names it on `stderr`. A second model then checks the repaired change without seeing the first model's probes.
+
+- **When it runs:** in the `build` role and `active` mode, for a change in a Git repository, unless finish checks are still open. Each model searches once per session. Subagents get no check of their own.
+- **Self-review:** the witness check replaces the self-review by the build's own model. If you set `DSH_MODULATOR_REVIEW_MODEL`, that review runs first. A second look also runs before the witness check.
+- **If it fails** or takes too long, the plugin writes the reason to `stderr` and the build finishes, without a self-review. Each probe run can take 90 seconds. A probe that does not end in time counts as a failure.
+- **Access:** the model runs commands. With `dsh` as the host, the `workspace-write` preset limits its writes to the copy, the probe folder and the system's temporary folders. `dsh` removes variables that look like credentials from its commands. Pi has no such sandbox. The plugin runs the probes again without credentials, but also without a sandbox, so they can reach other files and the network. Use models that you would also let run as an agent.
+- **Copies:** they include installed dependencies, such as `node_modules`, but no other files that Git ignores. All copies and probes are deleted when the turn ends.
+- **Cost:** each provider bills a session with several requests. Running the probes again costs nothing.
+
+The names in `witness_models` also apply to Pi. If `dsh` does not know those providers, set `DSH_MODULATOR_WITNESS_HOST=pi` or name other models in `DSH_MODULATOR_WITNESS`. The plugin ignores witness settings in a project's `.env` file and a configuration file inside the project.
 
 ### Structured reviews
 
