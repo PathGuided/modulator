@@ -78,6 +78,28 @@ def menu_hash(item):
     return hashlib.sha256(data.encode("utf8")).hexdigest()
 
 
+def menu_assignments(items, seed, repeats):
+    """Replay runCoverageScreen. Prompt hashes alone cannot distinguish silent arms."""
+    # Mulberry32 from src/eval/stats.mjs, with unsigned 32-bit arithmetic.
+    mask = 0xffffffff
+    state = (seed & mask) or 1
+
+    def shuffle(values):
+        nonlocal state
+        result = list(values)
+        for i in range(len(result) - 1, 0, -1):
+            state = (state + 0x6d2b79f5) & mask
+            t = ((state ^ (state >> 15)) * (state | 1)) & mask
+            t = ((t + (t ^ (t >> 7)) * (t | 61)) ^ t) & mask
+            j = ((t ^ (t >> 14)) * (i + 1)) >> 32
+            result[i], result[j] = result[j], result[i]
+        return result
+
+    for repeat in range(1, repeats + 1):
+        for item in shuffle(items):
+            yield repeat, item["id"], shuffle(item["choices"]), shuffle(["off", "on"])
+
+
 def menu_rows(path, model, plan, receipts, db):
     data = json.loads(path.read_text(encoding="utf8"))
     require(not data["offline"] and not data["stopReason"] and data["model"] == model, "incomplete screen")
@@ -93,7 +115,8 @@ def menu_rows(path, model, plan, receipts, db):
     stages = plan["source"].split("+")
     paid = iter(r for r in receipts.values()
                 if "provider" in r and r["model"] == model and r["stage"] in stages)
-    for pair in data["pairs"]:
+    assignments = menu_assignments(data["items"], plan["seed"], plan["repeats"])
+    for pair, assignment in zip(data["pairs"], assignments, strict=True):
         item = items[pair["id"]]
         require(item["itemHash"] == pair["itemHash"], "changed item")
         choices = pair["choices"]
@@ -121,11 +144,26 @@ def menu_rows(path, model, plan, receipts, db):
             grades[row["arm"]] = passed
             yield (call["id"], item["id"], item["ruleId"], item["packDigest"],
                    pair["repeat"], row["arm"], item["expectTell"], passed, error or "", item["message"] or "")
+        require((pair["repeat"], pair["id"], choices, [r["arm"] for r in decisions]) == assignment,
+                "changed menu assignment")
         outcomes = {(True, True): "both_correct", (False, False): "both_wrong",
                     (True, False): "lost", (False, True): "gained"}
         expected = "incomplete" if any(r.get("error") for r in decisions) else outcomes[grades["off"], grades["on"]]
         require(pair["outcome"] == expected, "changed menu outcome")
     require(next(paid, None) is None, "unmatched menu receipt")
+
+
+def check_handoff_note(row, guidance):
+    # runHandoffTrial saves the delivered note separately from the whole prompt.
+    note, size = row["noteHash"], row["noteBytes"]
+    encoded = (guidance or "").encode("utf8")
+    expected = hashlib.sha256(encoded).hexdigest()
+    if row["arm"] == "baseline":
+        require(note is None and size == 0, "unexpected baseline handoff note")
+    elif row["arm"].startswith("neutral-"):
+        require(note and note != expected and size > 0, "missing or non-neutral handoff note")
+    else:
+        require(note == expected and size == len(encoded), "wrong handoff note")
 
 
 def free_rows(path, model, plan, receipts):
@@ -148,7 +186,11 @@ def free_rows(path, model, plan, receipts):
         if "guidanceShown" in row:
             shown = eligible and row["arm"] in {"runtime", "upfront", "candidate", "previous"}
             require(row["guidanceShown"] == shown, "wrong delivery")
+        if plan["design"] == "matched" and ("noteHash" in row or "noteBytes" in row):
+            check_handoff_note(row, guide["guidance"])
         require(isinstance(grade["accepted"], bool), "missing grade")
+        if plan["design"] in ("matched", "timing"):
+            require(grade["accepted"] == (not grade["problems"]), "inconsistent grade")
         yield (row["id"], row["taskId"], name, ",".join(digests), row["repetition"],
                row["arm"], eligible, grade["accepted"], ",".join(grade["problems"]), guide["guidance"] or "")
 

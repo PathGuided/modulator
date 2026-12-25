@@ -45,6 +45,20 @@ class ScoreFixture(unittest.TestCase):
 
 
 class VerificationTest(ScoreFixture):
+    # python3 -B -m unittest discover -s research/behavior/verification -k handoff
+    def test_handoff_rejects_swapped_neutral_and_runtime_notes(self):
+        for row, note in zip(self.rows, [b"", b"Review.", b"Monday.", b"Review.", b"Monday."]):
+            row.update(noteHash=hashlib.sha256(note).hexdigest() if note else None, noteBytes=len(note))
+        self.run_scores()
+        self.rows[1]["arm"], self.rows[2]["arm"] = "neutral-runtime", "runtime"
+        with self.assertRaisesRegex(ValueError, "handoff note"):
+            self.run_scores()
+
+    def test_handoff_rejects_passing_grade_with_problems(self):
+        self.rows[1]["grade"]["problems"] = ["premature-finish"]
+        with self.assertRaisesRegex(ValueError, "inconsistent grade"):
+            self.run_scores()
+
     def test_timing_pairs_use_the_corresponding_neutral_and_keep_all_costs(self):
         self.log.append(dict(id="retry", model=self.model, stage="test", cost=.01, promptHash="first"))
         db, missing = self.run_scores()
@@ -140,15 +154,18 @@ class VerificationTest(ScoreFixture):
         calls["on"]["promptHash"] = "off"
         check_sets(rows, plan, calls)
 
-    def test_interrupted_screen_reuses_only_verified_receipts_and_counts_cutoffs(self):
+    def menu_report(self, silent=False):
         self.plan.write_text("study\tsource\tmodel\tdesign\ttasks\trepeats\tseed\tcap\n"
                              "test\ttest+second\ttencent\tmenu\t1\t1\t12\t8000\n", encoding="utf8")
         self.log = self.log[:4]
         self.log[1]["reason"] = "length"
         self.log[2]["stage"] = "second"
-        menu = ["first", "second", "third", "fourth"]
-        item = dict(id="cart", stack="shop", topic="cart", choices=menu, required=menu[0], ruleId="cart-review", itemHash="hash",
-                    packDigest="pack", trigger="hit", expectTell=True, history=["Pick an action."], message="Check.")
+        # runCoverageScreen with seed 12 shuffles a single case into this order.
+        menu = ["third", "fourth", "first", "second"]
+        item = dict(id="cart", stack="shop", topic="cart", choices=["first", "second", "third", "fourth"],
+                    required="first", ruleId="cart-review", itemHash="hash", packDigest="pack",
+                    trigger="silent" if silent else "hit", expectTell=not silent,
+                    history=["Pick an action."], message=None if silent else "Check.")
         for i, arm in enumerate(["off", "on"]):
             prompt = menu_prompt(item, arm, menu)
             for call in self.log[2*i:2*i+2]:
@@ -160,6 +177,20 @@ class VerificationTest(ScoreFixture):
                                                          itemHash="hash", decisions=decisions, outcome="incomplete")])
         path = self.root / "second-tencent.json"
         path.write_text(json.dumps(report), encoding="utf8")
+        return path, report, decisions
+
+    # python3 -B -m unittest discover -s research/behavior/verification -k silent_menu
+    def test_silent_menu_rejects_reversed_arms_with_identical_prompts(self):
+        path, report, decisions = self.menu_report(silent=True)
+        db, _ = self.run_scores()
+        self.assertEqual(db.execute("SELECT gains, losses FROM effects").fetchone(), (1, 0))
+        decisions[0]["arm"], decisions[1]["arm"] = "on", "off"
+        path.write_text(json.dumps(report), encoding="utf8")
+        with self.assertRaisesRegex(ValueError, "menu assignment"):
+            self.run_scores()
+
+    def test_interrupted_screen_reuses_only_verified_receipts_and_counts_cutoffs(self):
+        path, report, decisions = self.menu_report()
         db, _ = self.run_scores()
         self.assertEqual(db.execute("SELECT gains, pairs_with_cutoffs, invalid_menu_pairs FROM effects").fetchone(),
                          (1, 1, 1))
