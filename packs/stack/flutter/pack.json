@@ -2,9 +2,9 @@
   "schema_version": "pathguided-modulator-rule-pack/v2",
   "pack_id": "pathguided-stack-flutter",
   "layer": "stack",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "owner": "pathguided",
-  "digest": "sha256:736cd5b75036d76064e81ce6ab192cc17d56e15752bc73281bb02f418c82ca8f",
+  "digest": "sha256:bd263a1fa1cd2d0653f4b404bbfa75ab22703d001c153c6e73ffd757ed874ced",
   "description": "Check the Flutter SDK workflow and protect generated bindings.",
   "rules": [
     {
@@ -58,6 +58,32 @@
       "tags": [
         "flutter",
         "guidance"
+      ]
+    },
+    {
+      "id": "flutter-async-context",
+      "pack": "stack",
+      "description": "Keep widget context checks tied to the object used after an asynchronous gap.",
+      "when": {
+        "event": "tool_result",
+        "role": "build",
+        "tool": [
+          "bash"
+        ],
+        "detector": "stack_diagnostic",
+        "params": {
+          "diagnostic": "flutter-async-context"
+        }
+      },
+      "do": {
+        "tell": "The analyzer flagged a BuildContext use after an async gap. Avoid retaining the context across the wait where possible. Otherwise check that the specific context is still mounted before using it, with the SDK’s supported API. Test navigation away during the wait."
+      },
+      "limit": {
+        "per_session": 1
+      },
+      "tags": [
+        "flutter",
+        "recovery"
       ]
     }
   ]
