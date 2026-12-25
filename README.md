@@ -1,5 +1,7 @@
 # Modulator (`@pathguided/modulator`)
 
+**Modulator should help a less capable model produce work that survives independent scrutiny.**
+
 Event-driven runtime rules, completion gates, and isolated review for coding agents—built by [PathGuided](https://pathguided.com) and evaluated in the [Workhorses research study](https://pathguided.com/reports/workhorses).
 
 `AGENTS.md` gives an agent static instructions at Turn 0. Over long sessions, low-cost models drift back to trained habits—patching source files through `bash`, skipping typechecks, or stopping with regressions—and upfront instructions cannot react to live tool errors. Modulator hooks into the agent loop to intervene only when an event occurs, adding **zero mid-session tokens on healthy turns**:
