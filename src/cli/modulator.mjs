@@ -27,7 +27,9 @@ import { canonicalizeRepoPath, checkStoreFile, isPathInsideDir, writeFileAtomic 
 import { disabledRuleOptions, parseStackChoice, pickEnv } from '../adapters/env.mjs';
 import { buildPiAdapterCapabilities } from '../adapters/pi/index.mjs';
 import { DSH_BUILT_IN_RULES, buildDshAdapterCapabilities, checkoutRoot } from '../adapters/dsh/index.mjs';
-import { OPENCODE_BUILT_IN_RULES, buildOpenCodeAdapterCapabilities } from '../adapters/opencode/index.mjs';
+import {
+  OPENCODE_2_BUILT_IN_RULES, OPENCODE_BUILT_IN_RULES, buildOpenCode2AdapterCapabilities, buildOpenCodeAdapterCapabilities,
+} from '../adapters/opencode/index.mjs';
 import {
   SCHEMA_VERSIONS,
   checkRuleCapabilities,
@@ -113,7 +115,7 @@ Commands:
                                canonical SHA-256 digest
         digest <path>          Compute canonical SHA-256 digest (use --write to stamp into file)
       Options:
-        --adapter <pi|dsh|opencode> Target adapter capability profile for rule validate (default: pi)
+        --adapter <pi|dsh|opencode|opencode2> Target adapter capability profile for rule validate (default: pi)
         --repo <path>          Repository path (default: cwd for init; optional context for validate)
         --id <pack-id>         Pack ID slug for rule init
         --force                Allow rule init to overwrite existing .modulator/pack.json
@@ -162,7 +164,7 @@ Commands:
       Show resolved active, overridden, disabled, and rejected rules with pack origins.
       Reads the stack, disabled-rule and storage variables of the chosen adapter. Flags override them.
       Options:
-        --adapter <pi|dsh|opencode> Target adapter capability profile (default: pi)
+        --adapter <pi|dsh|opencode|opencode2> Target adapter capability profile (default: pi)
         --repo <path>          Repository path (default: cwd for Pi, Git root for headless adapters)
         --model <id>           Filter by model after headless adapter activation checks
         --stack <a,b|none>     Comma-separated stack packs, or none (default: detected from project files)
@@ -257,8 +259,11 @@ const ADAPTER_CAPABILITY_BUILDERS = Object.freeze({
   pi: buildPiAdapterCapabilities,
   dsh: buildDshAdapterCapabilities,
   opencode: buildOpenCodeAdapterCapabilities,
+  opencode2: buildOpenCode2AdapterCapabilities,
 });
-const BUILT_IN_RULES = Object.freeze({ dsh: DSH_BUILT_IN_RULES, opencode: OPENCODE_BUILT_IN_RULES });
+const BUILT_IN_RULES = Object.freeze({
+  dsh: DSH_BUILT_IN_RULES, opencode: OPENCODE_BUILT_IN_RULES, opencode2: OPENCODE_2_BUILT_IN_RULES,
+});
 const SUPPORTED_ADAPTERS = Object.freeze(Object.keys(ADAPTER_CAPABILITY_BUILDERS));
 
 function resolveAdapterCapabilities(adapterName = 'pi') {
@@ -359,8 +364,13 @@ function parseStacks(rawStacks) {
 }
 
 // `explain` reads the variables of its adapter. Other commands have no adapter and use Pi's.
+// Both OpenCode generations load the same plugin folder, which reads the same variables.
+function adapterEnvName(name, adapterId) {
+  return `${adapterId === 'opencode2' ? 'OPENCODE' : adapterId.toUpperCase()}_MODULATOR_${name}`;
+}
+
 function readAdapterEnv(name, adapterId = 'pi') {
-  return pickEnv(process.env, `${adapterId.toUpperCase()}_MODULATOR_${name}`, `MODULATOR_${name}`)?.trim();
+  return pickEnv(process.env, adapterEnvName(name, adapterId), `MODULATOR_${name}`)?.trim();
 }
 
 function resolveStateDir(flags, adapterId) {
@@ -427,7 +437,7 @@ function cmdExplain(flags, io) {
     trustStore,
     repoPath,
     interactive: false,
-    ...disabledRuleOptions(discovered.config, process.env, `${adapter.id.toUpperCase()}_MODULATOR_DISABLE_RULES`),
+    ...disabledRuleOptions(discovered.config, process.env, adapterEnvName('DISABLE_RULES', adapter.id)),
     builtInRules: BUILT_IN_RULES[adapter.id],
     model,
     // Both headless plugins check enabled rules at startup before the model is known.
@@ -1140,6 +1150,7 @@ const BUILTIN_FACT_DESCRIPTIONS = Object.freeze({
   problems: 'Working-tree Git hygiene problems observed by the adapter (provided by diff_unclean).',
   repair: 'How to repair the incomplete file: complete its end, or write it again (provided by file_incomplete).',
   regressed: 'Summary of previously passing checks that regressed (provided by tests_regressed_twice).',
+  regressed_check: 'Command of the previously passing check that regressed (provided by tests_regressed_twice).',
   review_brief: 'Bounded review scope and diff summary supplied by the adapter at review start.',
   share: 'Formatted percentage share of session budget consumed (provided by budget_ahead_of_progress).',
 });
@@ -1472,7 +1483,7 @@ function cmdRuleInit(flags, io) {
 function cmdRuleValidate(positionals, flags, seenFlags, io) {
   const targetPath = positionals[0];
   if (!targetPath) {
-    io.stderr('Usage: modulator rule validate <path> [--adapter <pi|dsh|opencode>] [--repo <path>] [--json]\n');
+    io.stderr('Usage: modulator rule validate <path> [--adapter <pi|dsh|opencode|opencode2>] [--repo <path>] [--json]\n');
     return 2;
   }
 

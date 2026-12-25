@@ -6,7 +6,7 @@ Event-driven runtime rules, completion gates, and isolated review for coding age
 
 | When this happens during a session... | Modulator can... |
 | --- | --- |
-| An `edit` call misses its target lines | Append the current file excerpt (`edit-mismatch`) so the next turn recovers cleanly. |
+| An `edit` call misses its target lines | Append the current lines around the place it was aimed at (`edit-mismatch`) so the next turn recovers cleanly. |
 | A tool dumps >16 KiB of console output | Store the full log outside the checkout and return a compact error-preserving reference (`offload-large-output`). |
 | TypeScript or Elixir files change in a `build` | Refuse completion until a compiler or test check passes on the current revision. |
 | A `build` finishes on a workhorse model | Run one fresh-context review session on an isolated copy of the workspace (`fresh-self-review`). |
@@ -63,7 +63,7 @@ pi --modulator-role build
 
 > **Extra cost:** the first time the agent stops with uncommitted changes in the checkout or commits it made during the build, `build` can start one self-review session, which your model provider bills. Add `--modulator-no-review` to skip it. Self-review and some other `build` rules [do not apply to frontier models](#roles-and-model-billing).
 
-To start in `build` every time, add `export MODULATOR_ROLE=build` to your Bash or Zsh profile and start a new shell. `/modulator build` switches a session that is already open, but does not add the workspace facts, which are set at startup. A new session returns to the role you started Pi with.
+To start in `build` every time, add `export MODULATOR_ROLE=build` to your Bash or Zsh profile and start a new shell. `/modulator build` switches a session that is already open; the workspace facts then arrive with your next prompt. A new session returns to the role you started Pi with.
 
 Inspect or change behavior at any time:
 
@@ -80,7 +80,7 @@ Inspect or change behavior at any time:
 
 Both headless plugins live in this repository with zero runtime npm dependencies (`src/adapters/dsh/plugin.mjs` and `src/adapters/opencode/plugin.mjs`) and accept shared `MODULATOR_*` environment variables (`MODULATOR_ROLE`, `MODULATOR_MODE`, `MODULATOR_STACK`, `MODULATOR_DISABLE_RULES`, `MODULATOR_STATE_DIR`). Follow the setup snippets in:
 - **[DeepSeek Harness (`dsh`) adapter guide](docs/adapters/dsh-adapter.md)** (`4/7` capabilities)
-- **[OpenCode adapter guide](docs/adapters/opencode-adapter.md)** (`2/7` capabilities)
+- **[OpenCode adapter guide](docs/adapters/opencode-adapter.md)** (`2/7` capabilities, `3/7` on OpenCode 2.x)
 - **[Getting Started walkthrough](docs/getting-started.md)** (2-minute harness quickstarts + `$0` disposable sandbox lab)
 
 ### 4. Run one unattended build or review (experimental)
@@ -123,7 +123,7 @@ Adapters capture structured observations (file excerpts, directory entries, Git 
 - **`chat` (default):** Runs only lightweight ergonomics and output-hygiene rules (`edit-mismatch`, `missing-path`, `recover-truncated-write`, `offload-large-output`, `shell-output-compact`, `block-root-traversal`). Adds zero start-prompt bytes and zero extra sessions.
 - **`build`:** Adds workspace facts, [time limits for shell commands](packs/universal/README.md#time-limits-for-commands), regression and diff-hygiene gates, workhorse batching/edit habits, optional stack checks, and `fresh-self-review`.
   > **Cost & privacy note for `build`:** Finishing a `build` on an eligible workhorse model can start **one isolated same-model review session**, which makes additional billable requests and sends the attached spec, your messages in the session, the builder's report, the diff, and inspected files to your configured provider. Frontier model families are excluded from automatic self-review by default. Disable automatic review anytime with `--modulator-no-review`, `MODULATOR_NO_REVIEW=1` (or `PI_MODULATOR_NO_REVIEW=1`), or `/modulator review-off`. No rule then checks that the diff was read, unless you [turn on `inspect-diff`](packs/universal/README.md#turn-on-inspect-diff). If a due review is skipped for another reason, such as failing checks or a spent budget, Pi shows a warning with the reason (on stderr without a UI).
-- **`review`:** Runs read-only caller tracing, live-probe reminders, and verdict-consistency gates. Select initial roles at startup (`--modulator-role build` or `MODULATOR_ROLE=build`) so `start` rules run on Turn 0.
+- **`review`:** Gives the reviewer a [short brief](docs/cli-and-configuration.md#review-brief) of the changed files and the attached spec (Pi only), and runs read-only caller tracing, live-probe reminders, and verdict-consistency gates. With a role selected at startup (`--modulator-role build` or `MODULATOR_ROLE=build`), `start` rules run on Turn 0. After a switch, they arrive [with the next prompt](docs/cli-and-configuration.md#start-rules-after-a-role-switch).
 
 **Replies cut off at the output limit:** Pi can end the run when a reply reaches the model's output limit before it calls a tool, for example while the model is still reasoning. In `build` and `review`, Modulator asks the model to continue, at most twice per session. Each time is one extra billable request. It does this on every model, including in the self-review session, and not in `chat`, in `silent` mode or after a configured spending or time limit is reached. The thinking level does not change. If the reply is still cut off, the run stops with a warning, without finish checks or self-review.
 
@@ -174,13 +174,14 @@ To mine recurring failures from existing transcripts and test whether a candidat
 
 ## Harness Support and Extensibility
 
-Every adapter declares a 7-flag [capability manifest](schema/adapter-capabilities.schema.json). **Activation fails closed:** if an enabled rule requires a capability the host adapter lacks, activation stops before any model call rather than silently downgrading a refusal, transform, or isolated review into text advice. Check pack compatibility offline with `modulator explain --adapter <pi|dsh|opencode>` or `modulator rule validate <pack> --adapter <pi|dsh|opencode>`.
+Every adapter declares a 7-flag [capability manifest](schema/adapter-capabilities.schema.json). Rules of the bundled universal pack that a host cannot run are off, and the plugin names them when it starts. **Every rule you ask for fails closed:** if a team rule or a stack you name requires a capability the host adapter lacks, activation stops before any model call rather than silently downgrading a refusal, transform, or isolated review into text advice. Check pack compatibility offline with `modulator explain --adapter <pi|dsh|opencode|opencode2>` or `modulator rule validate <pack> --adapter <pi|dsh|opencode|opencode2>`.
 
 | Harness | Surface | Capabilities (`7`) | Default Universal Pack Compatibility |
 | --- | --- | --- | --- |
 | **[Pi](extensions/modulator.ts)** (`>= 1.9`) | Interactive + headless + 4 skills | **7 / 7** (`tell`, `change_input`, `change_output`, `refuse_call`, `refuse_finish`, `isolated_review`, `cancel_observation`) | 21/22 universal rules + TypeScript & Elixir stack packs activate out of the box; `inspect-diff` is off by default in every harness. |
-| **[DeepSeek Harness (`dsh`)](docs/adapters/dsh-adapter.md)** (`0.3.0-rc.4`) | Headless Cordis plugin | **4 / 7** (`tell`, `change_output`, `refuse_call`, `refuse_finish`) | 17/22 universal rules + TypeScript & Elixir stack packs activate when `fresh-self-review` is disabled. The three time-limit rules turn themselves off, because `dsh` already limits commands. |
-| **[OpenCode](docs/adapters/opencode-adapter.md)** (`1.18.31`) | Headless `opencode run` plugin | **2 / 7** (`tell`, `refuse_call`) | 10/22 universal rules activate when output-rewrite, finish-refusal, and review rules are disabled or replaced. The three time-limit rules turn themselves off, because OpenCode already limits commands. |
+| **[DeepSeek Harness (`dsh`)](docs/adapters/dsh-adapter.md)** (`0.3.0-rc.4`) | Headless Cordis plugin | **4 / 7** (`tell`, `change_output`, `refuse_call`, `refuse_finish`) | 17/22 universal rules + TypeScript & Elixir stack packs activate out of the box; `fresh-self-review` is off. The three time-limit rules turn themselves off, because `dsh` already limits commands. |
+| **[OpenCode](docs/adapters/opencode-adapter.md)** (`1.18.31`) | Headless `opencode run` plugin | **2 / 7** (`tell`, `refuse_call`) | 10/22 universal rules activate out of the box; output-rewrite, finish-refusal, and review rules are off. The three time-limit rules turn themselves off, because OpenCode already limits commands. |
+| **[OpenCode 2.x](docs/adapters/opencode-adapter.md#opencode-2x)** (`2.6.7`) | Terminal UI and `opencode run` plugin | **3 / 7** (`tell`, `change_output`, `refuse_call`) | 12/22 universal rules activate out of the box; finish-refusal and review rules are off. The three time-limit rules turn themselves off. |
 
 In local mock-server probes of both `dsh` and OpenCode, `silent` mode produced HTTP methods, URLs, and normalized request bodies byte-for-byte identical to the unmodulated host. See [`docs/adapters/README.md`](docs/adapters/README.md) for the capability matrix and instructions for **[adding a new harness adapter](docs/adapters/README.md#adding-a-new-harness-adapter)**.
 

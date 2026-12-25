@@ -3,7 +3,9 @@
 
 import { posix } from 'node:path';
 import { globMatch } from '../contracts/patterns.mjs';
-import { isCurrentDirectoryTool, npxCommandIndex, parseNpmArgs, parseShellCommand, pnpmLocalOptionWidth } from '../shell-command.mjs';
+import {
+  isCurrentDirectoryTool, npxCommandIndex, parseNpmArgs, parseShellCommand, pnpmLocalOptionWidth, testCaseName, testCheckKey,
+} from '../shell-command.mjs';
 
 export const LOOKUP_TOOLS = new Set(['read', 'grep', 'find', 'ls']);
 export const EDIT_TOOLS = new Set(['edit', 'write']);
@@ -19,7 +21,7 @@ export const RE_PATH_NOT_FOUND =
   /\bENOENT\b|No such file or directory|cannot access\b.*No such file|cannot stat\b.*No such file|file not found|path does not exist|does not exist:/i;
 
 export const RE_EDIT_MISMATCH =
-  /old\s?_?text|exact text|did not match|does not match|could not find\b[\s\S]{0,80}\b(?:replace|match|text)|not found in file|no match found/i;
+  /old\s?_?text|exact text|did not match|does not match|could not find oldstring\b|could not find\b[\s\S]{0,80}\b(?:replace|match|text)|not found in file|no match found/i;
 
 export const RE_TEST_FILE =
   /(?:^|\/)(?:tests?|__tests__|spec|specs)\/|(?:^|\/)[^/]+(?:\.test|\.spec|_test|_spec)\.[^./]+$/i;
@@ -589,6 +591,82 @@ export function collectTestRuns(event, state) {
 export function testRunPassed(run) {
   return run.passed === true && (run.exit_code == null || run.exit_code === 0) &&
     !run.failed_cases?.length;
+}
+
+export function caseNames(lines) {
+  return new Set((lines ?? []).map(testCaseName).filter(Boolean));
+}
+
+// The adapters report at most 400 passed and 50 failed cases per run, so the latest run always fits.
+const MAX_TEST_CHECKS = 200;
+const MAX_CASES_PER_CHECK = 500;
+
+function setNewest(map, key, value, limit) {
+  map.delete(key);
+  map.set(key, value);
+  if (map.size > limit) map.delete(map.keys().next().value);
+}
+
+/**
+ * Add one run with a known result to `checks`, which maps each check to its cases: failures of
+ * each case since it last passed, with null for the whole check, and the latest failing line.
+ * A name has an entry only after it passed in that check. Names are not compared across checks
+ * because another test file can contain a new test with the same name.
+ *
+ * `failing` tells that the latest run of a check that passed earlier failed, and `passedRevision`
+ * is the revision of its last pass. A failure that can only come from new tests does not count.
+ *
+ * Above a limit, the least recently run check or case is dropped. It then looks as if it never
+ * passed, so a regression can be missed but not invented.
+ */
+export function recordTestRun(checks, run) {
+  const key = testCheckKey(run.command);
+  // Detectors can hold a shallow copy of `checks`, so never change its entries in place.
+  const previous = checks.get(key);
+  const cases = new Map(previous?.cases);
+  const passedNames = caseNames(run.passed_cases);
+  const failedNames = new Map((run.failed_cases ?? []).map((line) => [testCaseName(line), line]));
+  failedNames.delete(null);
+  // Many runners do not name passing tests, and a file that cannot load names none of its tests.
+  const passedBefore = cases.has(null);
+  const noneStillPass = passedBefore && ![...cases.keys()].some((name) => passedNames.has(name));
+  const passed = testRunPassed(run);
+  if (passed) passedNames.add(null);
+  // A run that lists failed cases can contain only new tests that never passed.
+  else if (run.passed === false && !run.failed_cases?.length) failedNames.set(null, undefined);
+
+  for (const name of passedNames) {
+    if (!failedNames.has(name)) setNewest(cases, name, { count: 0 }, MAX_CASES_PER_CHECK);
+  }
+  for (const [name, line] of failedNames) {
+    // Two tests share this name, so an earlier pass can belong to the other one.
+    if (passedNames.has(name)) cases.delete(name);
+    else if (cases.has(name)) setNewest(cases, name, { count: cases.get(name).count + 1, line }, MAX_CASES_PER_CHECK);
+  }
+  // Individual tests can trade failures without the command ever passing.
+  const failing = passedBefore && !passed && (noneStillPass || [...cases.values()].some(({ count }) => count > 0));
+  const passedRevision = passed ? run.revision_sha256 : previous?.passedRevision;
+  setNewest(checks, key, { command: run.command, cases, failing, passedRevision }, MAX_TEST_CHECKS);
+
+  if (!passed) return;
+  // A narrow run often fails, and then the whole suite passes. That settles the narrow check
+  // too if the suite names every test that the narrow check is known to contain.
+  for (const [other, entry] of checks) {
+    const names = entry.failing ? [...entry.cases.keys()].filter((name) => name !== null) : [];
+    if (names.length && names.every((name) => passedNames.has(name))) {
+      checks.set(other, { ...entry, failing: false, coveredBySuite: true });
+    }
+  }
+}
+
+/**
+ * Checks and their cases, as described in `recordTestRun`, up to and including the current event.
+ * The engine supplies the earlier runs in `state.testChecks`. Without it, they come from history.
+ */
+export function collectTestChecks(event, state) {
+  const checks = new Map(state?.testChecks);
+  for (const { run } of collectTestRuns(event, state?.testChecks ? undefined : state)) recordTestRun(checks, run);
+  return checks;
 }
 
 // A rerun with an unknown revision must supersede a previous pass for the same

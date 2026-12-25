@@ -389,8 +389,9 @@ export function resolveFinishCandidates({
       const secondary = eligibleRefuses.slice(1);
       const combinedMessage = buildCombinedRefusalMessage(eligibleRefuses);
       const combinedBytes = Buffer.byteLength(combinedMessage, 'utf8');
-      const allRuleIds = eligibleRefuses.map((c) => c.resolvedRule.rule.id);
-      const otherRuleIds = secondary.map((c) => c.resolvedRule.rule.id);
+      // One rule can hold the finish for several checks.
+      const allRuleIds = [...new Set(eligibleRefuses.map((c) => c.resolvedRule.rule.id))];
+      const otherRuleIds = allRuleIds.slice(1);
 
       finishRefusalSelected = true;
       primaryRefusalRuleId = primary.resolvedRule.rule.id;

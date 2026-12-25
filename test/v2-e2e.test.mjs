@@ -100,6 +100,9 @@ async function runV2PiSession({
   prompts = [],
   responses = [],
   env = {},
+  ui = true,
+  sessionManager = piAgent.SessionManager.inMemory(),
+  beforePrompts = () => {},
 }) {
   const { dir, stateDir, agentDir } = workspace;
 
@@ -175,12 +178,13 @@ async function runV2PiSession({
       resourceLoader,
       model,
       thinkingLevel,
-      sessionManager: piAgent.SessionManager.inMemory(),
+      sessionManager,
     });
 
     const uiNotices = [];
     const uiStatus = new Map();
-    await session.bindExtensions({
+    // `pi -p` binds no UI.
+    await session.bindExtensions(!ui ? {} : {
       uiContext: {
         select: async () => undefined,
         confirm: async () => false,
@@ -227,6 +231,7 @@ async function runV2PiSession({
       }
     });
 
+    beforePrompts();
     for (const p of prompts) {
       await session.prompt(p);
     }
@@ -566,10 +571,14 @@ test('v2 E2E: active vs silent vs off mode — edit-mismatch, offload-large-outp
     assert.ok(firstFinish.firstText.includes('TypeScript source or tsconfig files changed'));
     assert.ok(firstFinish.details.ruleIds.includes('ts-typecheck-before-finish'));
 
-    // 6. Second finish attempt completes cleanly (no infinite refusal loop on same state)
+    // 6. The second attempt ends the build (no infinite refusal loop) and names the check that is still open
     const secondFinish = active.toolResults[5];
     assert.equal(secondFinish.toolName, 'modulator_complete_build');
     assert.equal(secondFinish.isError, false);
+    assert.equal(secondFinish.details.ok, true);
+    assert.deepEqual(secondFinish.details.unresolvedChecks.map((c) => c.ruleId), ['ts-typecheck-before-finish']);
+    assert.match(secondFinish.firstText, /Incomplete verification.*ts-typecheck-before-finish/s);
+    assert.equal(active.uiNotices.filter((n) => /Incomplete verification/.test(n.message)).length, 1);
 
     // Also verify CLI `scorecard` works directly on the live JSONL records written by the active Pi session!
     const liveScorecard = runCliProcess(['scorecard', '--state-dir', wsActive.stateDir, '--repo', wsActive.dir, '--json']);
@@ -607,6 +616,8 @@ test('v2 E2E: active vs silent vs off mode — edit-mismatch, offload-large-outp
     assert.equal(silent.toolResults[2].details.storedArtifactPath, undefined);
     // Finish NOT refused in silent mode (completes on first attempt!)
     assert.equal(silent.toolResults[4].toolName, 'modulator_complete_build');
+    assert.deepEqual(silent.uiNotices.filter((n) => /Incomplete verification/.test(n.message)), []);
+    assert.equal(silent.toolResults[4].details.unresolvedChecks, undefined);
     assert.equal(silent.toolResults[4].isError, false, 'silent mode must never refuse finish');
 
     // Proposed actions WERE recorded to local JSONL store with 0 injected bytes
@@ -761,6 +772,39 @@ test('v2 E2E: complete or uncheckable JSON writes get no message and leave other
     assert.deepEqual(result.appendedTexts, [], result.firstText);
   }
   assert.equal(run.records.find(r => r.opportunity.rule_id === 'edit-mismatch').response.status, 'within_window');
+});
+
+// node --test --test-name-pattern='failed edit late in a long file' test/v2-e2e.test.mjs
+test('v2 E2E: a failed edit late in a long file shows the lines it was aimed at', async t => {
+  const lines = Array.from({ length: 2000 }, (_, i) => `const setting${i} = load(${i});`);
+  lines.splice(1800, 0, 'export function refreshCache(state) {', '  return state.entries.get(state.key);', '}');
+  const edit = (oldText) => callTools(['edit', { path: 'src/long.mjs', edits: [{ oldText, newText: 'removed();' }] }]);
+  const run = async (mode) => {
+    const ws = makeTempGitRepo({ 'src/long.mjs': lines.join('\n') });
+    t.after(ws.cleanup);
+    return runV2PiSession({
+      workspace: ws,
+      prompts: ['Remove refreshCache'],
+      responses: [
+        edit('export function refreshCache(state) {\n  return state.entries.get(key);\n}'),
+        edit(lines.slice(1800, 1803).join('\n')),
+        finishReply,
+      ],
+      env: { PI_MODULATOR_MODE: mode },
+    });
+  };
+
+  const active = await run('active');
+  const note = active.toolResults[0].appendedTexts.join('\n');
+  assert.match(note, /\n1802:   return state\.entries\.get\(state\.key\);\n/);
+  assert.doesNotMatch(note, /setting0 /);
+  const record = active.records.find(r => r.opportunity.rule_id === 'edit-mismatch');
+  assert.equal(record.delivery.injected_bytes, Buffer.byteLength(note));
+  assert.equal(record.response.status, 'within_window');
+
+  const silent = await run('silent');
+  assert.deepEqual(silent.toolResults[0].appendedTexts, []);
+  assert.equal(silent.records.find(r => r.opportunity.rule_id === 'edit-mismatch').delivery.injected_bytes, 0);
 });
 
 test('v2 E2E: a truncated JSON file with comments is reported where it ends, not at its first comment', async t => {
@@ -1033,7 +1077,9 @@ test('v2 E2E: a configured review limit of zero turns reviews off without a skip
   });
   assert.equal(run.toolResults[1].details.ok, true, run.toolResults[1].firstText);
   assert.equal(run.toolResults[1].details.reviewSkipReason, null);
-  assert.deepEqual(run.uiNotices.filter(n => /self-review/.test(n.message)), []);
+  assert.deepEqual(run.toolResults[1].details.unresolvedChecks, []);
+  assert.equal(run.toolResults[1].firstText, 'Build completion accepted.');
+  assert.deepEqual(run.uiNotices.filter(n => /self-review|verification/.test(n.message)), []);
 });
 
 test('v2 CLI integration: explain, trust approve/check/list/revoke, replay, scorecard, records data-flow/export/prune', async () => {
@@ -1596,6 +1642,113 @@ test('review verdict requires a final answer or a successful tool and preserves 
   assert.equal(parsed.findings[0].path, 'src/app.ts');
 });
 
+const reviewReply = (verdict, findings = [], extra = {}) => JSON.stringify({ verdict, findings, summary: 'Reviewed.', ...extra });
+const DATA_LOSS = { severity: 'LOW', actionable: false, file: 'src/app.ts', title: 'Data loss on retry' };
+const TEST_FLAW = { severity: 'HIGH', actionable: true, file: 'test/app.test.ts', title: 'Assertion never runs' };
+const CODE_FLAW = { ...TEST_FLAW, file: 'src/app.ts' };
+
+/** Run a review without a parent, one text reply or completion call per step. */
+async function runStandaloneReview(t, steps, { env = {}, ...options } = {}) {
+  const ws = makeTempGitRepo();
+  t.after(ws.cleanup);
+  const eventsDir = join(ws.outer, 'events');
+  const run = await runV2PiSession({
+    workspace: ws,
+    prompts: ['Review the change'],
+    env: { PI_MODULATOR_ROLE: 'review', PI_MODULATOR_EVENTS_DIR: eventsDir, ...env },
+    responses: steps.map(step => () => typeof step === 'string'
+      ? piAi.fauxAssistantMessage(step)
+      : piAi.fauxAssistantMessage([piAi.fauxToolCall('modulator_complete_review', step)], { stopReason: 'toolUse' })),
+    ...options,
+  });
+  const finishes = !existsSync(eventsDir) ? [] : readdirSync(eventsDir)
+    .flatMap(name => readFileSync(join(eventsDir, name), 'utf8').trim().split('\n').map(line => JSON.parse(line)))
+    .filter(event => event.type === 'finish' && event.finish_status === 'attempt');
+  const refusals = run.records.filter(r => r.opportunity.action_type === 'refuse' && r.decision.status === 'selected');
+  return { ...run, finishes, refusals: refusals.map(r => [r.opportunity.rule_id, r.delivery.status]) };
+}
+
+// node --test --test-name-pattern='standalone review' test/v2-e2e.test.mjs
+test('standalone review checks a verdict the same way in the final answer and in the completion tool', async t => {
+  const findings = [DATA_LOSS];
+  const corrected = [{ ...DATA_LOSS, severity: 'HIGH', actionable: true }];
+  const viaTool = await runStandaloneReview(t, [{ verdict: 'pass', findings }, { verdict: 'needs-fix', findings: corrected }]);
+  assert.deepEqual(viaTool.refusals, [['escalate-advisory', 'delivered']]);
+
+  for (const ui of [true, false]) {
+    const viaAnswer = await runStandaloneReview(t, [reviewReply('pass', findings), reviewReply('needs-fix', corrected)], { ui });
+    assert.deepEqual(viaAnswer.refusals, viaTool.refusals);
+    assert.equal(viaAnswer.contexts.length, 2);
+    assert.match(JSON.stringify(viaAnswer.contexts[1].messages.at(-1)), /A defect is marked advisory/);
+    assert.deepEqual(viaAnswer.finishes.map(e => [e.finish_kind, e.verdict]), [['review_verdict', 'pass'], ['review_verdict', 'needs-fix']]);
+  }
+
+  const consistent = await runStandaloneReview(t, ['```json\n' + reviewReply('pass') + '\n```']);
+  assert.equal(consistent.contexts.length, 1);
+  assert.deepEqual(consistent.finishes.map(e => e.verdict), ['pass']);
+});
+
+test('standalone review treats only a complete JSON answer as a verdict', async t => {
+  const verdict = reviewReply('pass', [DATA_LOSS]);
+  for (const text of [
+    'Verdict: pass. Data loss on retry is advisory.',
+    `For example, a reviewer could answer:\n\`\`\`json\n${verdict}\n\`\`\``,
+    `> ${verdict}`,
+    verdict.slice(0, -20),
+    `\`\`\`json\n${verdict}\n\`\`\`\n\`\`\`json\n${reviewReply('needs-fix', [CODE_FLAW])}\n\`\`\``,
+    'The retry helper is called from two places.',
+  ]) {
+    const run = await runStandaloneReview(t, [text]);
+    assert.equal(run.contexts.length, 1, text);
+    assert.deepEqual(run.finishes.map(e => [e.finish_kind, e.verdict]), [['stop', undefined]], text);
+  }
+});
+
+test('standalone review does not let a reply replace a verdict the completion tool refused', async t => {
+  const refused = { verdict: 'pass', findings: [DATA_LOSS] };
+  // The reply repeats the verdict after every limit on refusals is used, so evaluating it would accept it.
+  const run = await runStandaloneReview(t, [refused, reviewReply('pass', [DATA_LOSS]), reviewReply('pass', [DATA_LOSS])]);
+  assert.equal(run.contexts.length, 3, 'one request to submit the verdict again');
+  assert.match(JSON.stringify(run.contexts[2].messages.at(-1)), /Submit your complete verdict with modulator_complete_review/);
+  assert.deepEqual(run.finishes.map(e => [e.finish_kind, e.verdict]), [['review_verdict', 'pass'], ['stop', undefined]]);
+
+  const prose = await runStandaloneReview(t, [refused, 'The verdict is pass.']);
+  assert.equal(prose.contexts.length, 2);
+  assert.deepEqual(prose.finishes.map(e => e.verdict), ['pass', undefined]);
+
+  // A later prompt does not clear the refusal. The tool accepting a verdict does.
+  const later = await runStandaloneReview(t, [
+    refused, 'Stopped.', reviewReply('pass'), { verdict: 'pass', findings: [] }, reviewReply('pass'),
+  ], { prompts: ['Review the change', 'Continue', 'Give me the verdict as JSON'] });
+  assert.equal(later.contexts.length, 5);
+  assert.deepEqual(later.finishes.map(e => e.finish_kind), ['review_verdict', 'stop', 'review_verdict', 'review_verdict']);
+});
+
+test('standalone review asks for at most one more reply and reports a check left open', async t => {
+  const steps = [reviewReply('pass', [DATA_LOSS]), reviewReply('needs-fix', [TEST_FLAW])];
+  const run = await runStandaloneReview(t, steps);
+  assert.equal(run.contexts.length, 2);
+  assert.deepEqual(run.refusals, [['escalate-advisory', 'delivered'], ['trace-test-flaw', 'failed']]);
+  assert.match(run.uiNotices.map(n => n.message).join('\n'), /ended with an unresolved check.*only cite test files/s);
+});
+
+test('standalone review adds no request in silent or off mode', async t => {
+  for (const mode of ['silent', 'off']) {
+    const run = await runStandaloneReview(t, [reviewReply('pass', [DATA_LOSS])], { env: { PI_MODULATOR_MODE: mode } });
+    assert.equal(run.contexts.length, 1);
+    assert.equal(run.finishes.length, mode === 'silent' ? 1 : 0);
+    assert.ok(run.records.every(r => r.delivery.injected_bytes === 0));
+  }
+});
+
+test('an isolated review leaves its final answer to the build that started it', async t => {
+  const run = await runStandaloneReview(t, [reviewReply('pass', [DATA_LOSS])], {
+    env: { PI_MODULATOR_REVIEW_DEPTH: '1', PI_MODULATOR_NO_REVIEW: '1' },
+  });
+  assert.equal(run.contexts.length, 1);
+  assert.deepEqual(run.finishes.map(e => [e.finish_kind, e.verdict]), [['stop', undefined]]);
+});
+
 // node --test --test-name-pattern='review cancellation' test/v2-e2e.test.mjs
 test('review cancellation stops a running child even when it ignores SIGTERM', { timeout: 5000 }, async t => {
   const ws = makeTempGitRepo();
@@ -1644,6 +1797,37 @@ const addRoute = () => piAi.fauxAssistantMessage([piAi.fauxToolCall('edit', {
   path: 'src/routes.mjs', edits: [{ oldText: "'/health',", newText: "'/health',\n  '/metrics'," }],
 })], { stopReason: 'toolUse' });
 
+// node --test --test-name-pattern='v2 build can read' test/v2-e2e.test.mjs
+test('v2 build can read the whole spec that is attached now, and no longer once it is replaced or cleared', async t => {
+  const ws = makeTempGitRepo();
+  t.after(ws.cleanup);
+  // Long enough that the same output from another file is stored and replaced by an extract.
+  const write = (name, last) => {
+    const path = join(ws.outer, name);
+    const text = `# ${name}\n\n## REQ-1\n\n${'Specified detail.\n'.repeat(400)}${last}`;
+    writeFileSync(path, text);
+    return { path, text };
+  };
+  const first = write('first.md', 'FIRST-LAST-LINE');
+  const second = write('second.md', 'SECOND-LAST-LINE');
+  const readBoth = () => piAi.fauxAssistantMessage(
+    [first, second].map(({ path }) => piAi.fauxToolCall('read', { path })), { stopReason: 'toolUse' });
+  const done = () => piAi.fauxAssistantMessage('Paused.');
+  const run = await runV2PiSession({
+    workspace: ws,
+    env: { PI_MODULATOR_ROLE: 'build', PI_MODULATOR_NO_REVIEW: '1', PI_MODULATOR_SPEC: first.path },
+    prompts: ['Read it', `/modulator spec ${second.path}`, 'Read it', '/modulator stack none', 'Read it', '/modulator spec', 'Read it'],
+    responses: [readBoth, done, readBoth, done, readBoth, done, readBoth, done],
+  });
+  const seen = run.toolResults.map(r => r.isError ? 'blocked' : r.firstText);
+  assert.deepEqual(seen, [
+    first.text, 'blocked',
+    'blocked', second.text,
+    'blocked', second.text,
+    'blocked', 'blocked',
+  ]);
+});
+
 // node --test --test-name-pattern='review stores nothing' test/v2-e2e.test.mjs
 test('v2 review stores nothing in the project it reviews, and keeps using folders outside it', async t => {
   // Stand-in reviewer: writes to each folder it receives, as the extension does.
@@ -1683,6 +1867,31 @@ console.log(JSON.stringify({ type: 'message_end', message: { role: 'assistant', 
     PI_MODULATOR_STATE_DIR: '../own-state', PI_MODULATOR_RECORDS_DIR: '../own-records', MODULATOR_EVENTS_DIR: 'events',
   } }), [true, true, false]);
   assert.deepEqual(await review({ cwd: 'src', folders: { PI_MODULATOR_RECORDS_DIR: 'records' } }), [false]);
+});
+
+// node --test --test-name-pattern='lists the review findings' test/v2-e2e.test.mjs
+test('v2 build lists the review findings it fixed before one edit can answer several', async t => {
+  const ws = makeTempGitRepo();
+  t.after(ws.cleanup);
+  const { PATH } = installPromptRecorder(ws, { verdict: 'needs-fix', findings: [
+    { severity: 'blocking', summary: 'The route has no handler' }, { severity: 'blocking', summary: 'The route has no test' },
+  ] });
+  const complete = args => () => piAi.fauxAssistantMessage([piAi.fauxToolCall('modulator_complete_build', { summary: 'Done', ...args })], { stopReason: 'toolUse' });
+  const run = await runV2PiSession({
+    workspace: ws,
+    env: { PI_MODULATOR_ROLE: 'build', PATH },
+    prompts: ['Add the route'],
+    responses: [addRoute, complete(), () => piAi.fauxAssistantMessage([piAi.fauxToolCall('edit', {
+      path: 'src/routes.mjs', edits: [{ oldText: "'/metrics',", newText: "'/metrics', // handled" }],
+    })], { stopReason: 'toolUse' }), complete({ fixed_findings: [1] }), complete({ fixed_findings: [2] })],
+  });
+  const [, review, , partial, done] = run.toolResults;
+  assert.match(review.firstText, /fixed_findings/);
+  assert.match(partial.firstText, /no test/);
+  assert.doesNotMatch(partial.firstText, /no handler/);
+  assert.equal(done.details.ok, true, done.firstText);
+  assert.deepEqual(done.details.reportedFixes, [1, 2]);
+  assert.match(done.firstText, /not reviewed again: 1, 2/);
 });
 
 // node --test --test-name-pattern='review receives' test/v2-e2e.test.mjs
@@ -2122,4 +2331,215 @@ process.exit(0);
     insideRun.uiNotices.some((n) => n.type === 'warning' && n.message.includes('local event store unavailable')),
     'expected warning when PI_MODULATOR_EVENTS_DIR is inside repo checkout',
   );
+});
+
+const reply = () => piAi.fauxAssistantMessage('ok');
+const sentText = (ctx) => JSON.stringify(ctx.messages.filter((message) => message.role === 'user'));
+const times = (text, part) => text.split(part).length - 1;
+const startEntries = (manager) => manager.getBranch().filter((entry) => entry.customType === 'modulator-start');
+
+// node --test --test-name-pattern='start rules' test/v2-e2e.test.mjs
+test('a role switch sends the start rules of build once, after the prompt, and leaves the system prompt alone', async () => {
+  const workspace = makeTempGitRepo({ 'mix.exs': 'defmodule Demo.MixProject do\nend\n' });
+  try {
+    const run = await runV2PiSession({
+      workspace,
+      prompts: ['one', '/modulator build', 'two', 'three', '/modulator chat', 'four', '/modulator build', 'five'],
+      responses: [reply, reply, reply, reply, reply],
+    });
+    const texts = run.contexts.map(sentText);
+    assert.deepEqual(texts.map((text) => times(text, 'node v')), [0, 1, 1, 1, 1]);
+    assert.deepEqual(texts.map((text) => times(text, 'Iterate with targeted `mix test')), [0, 1, 1, 1, 1]);
+    assert.equal(run.contexts[1].messages.at(-1).role, 'user', 'the message follows the prompt');
+    assert.ok(times(JSON.stringify(run.contexts[1].messages.at(-1)), 'node v'));
+    assert.equal(times(JSON.stringify(run.contexts.at(-1).messages.filter((m) => m.role === 'system')), 'modulator_start'), 0);
+    const delivered = run.records.filter((rec) => rec.opportunity.event_type === 'start' && rec.delivery.status === 'delivered');
+    assert.deepEqual(delivered.map((rec) => [rec.opportunity.rule_id, rec.delivery.prompt_position]).sort(), [
+      ['elixir-mix-exunit-guidance', 'turn_tail'], ['environment-facts', 'turn_tail'],
+    ]);
+  } finally {
+    workspace.cleanup();
+  }
+});
+
+test('start rules are not sent in silent or off mode, and arrive once the user activates the rules', async () => {
+  const workspace = makeTempGitRepo();
+  try {
+    const run = await runV2PiSession({
+      workspace,
+      prompts: ['/modulator silent', '/modulator build', 'one', '/modulator off', 'two', '/modulator active', 'three', 'four'],
+      responses: [reply, reply, reply, reply],
+    });
+    assert.deepEqual(run.contexts.map((ctx) => times(sentText(ctx), 'node v')), [0, 0, 1, 1]);
+
+    // Before the first prompt, the rules can still go into the system prompt. They arrive once either way.
+    for (const role of ['build', 'review']) {
+      for (const [mode, prompts] of [
+        ['silent', ['/modulator active', 'one', 'two']],
+        ['active', ['/modulator silent', '/modulator active', 'one', 'two']],
+      ]) {
+        const early = await runV2PiSession({
+          workspace, env: { MODULATOR_ROLE: role, MODULATOR_MODE: mode }, prompts, responses: [reply, reply],
+        });
+        assert.deepEqual(early.contexts.map((ctx) => times(JSON.stringify(ctx.messages), 'node v')), [1, 1], `${role}, ${mode} first`);
+      }
+      const late = await runV2PiSession({
+        workspace, env: { MODULATOR_ROLE: role, MODULATOR_MODE: 'silent' },
+        prompts: ['one', '/modulator active', 'two', 'three'], responses: [reply, reply, reply],
+      });
+      assert.deepEqual(late.contexts.map((ctx) => times(sentText(ctx), 'node v')), [0, 1, 1], `${role}, after the first prompt`);
+    }
+  } finally {
+    workspace.cleanup();
+  }
+});
+
+test('start rules in the conversation are not repeated after a pack reload, compaction, resume or fork', async () => {
+  const workspace = makeTempGitRepo();
+  try {
+    const manager = piAgent.SessionManager.create(workspace.dir, join(workspace.outer, 'sessions'));
+    const system = (ctx) => times(JSON.stringify(ctx.messages.filter((m) => m.role === 'system')), 'node v');
+    const first = await runV2PiSession({
+      workspace, sessionManager: manager,
+      prompts: ['/modulator build', 'one', '/modulator stack typescript-node', 'two'],
+      responses: [reply, reply],
+    });
+    assert.deepEqual(first.contexts.map((ctx) => times(sentText(ctx), 'node v') + system(ctx)), [1, 1]);
+    assert.equal(startEntries(manager).length, 1);
+    const beforeSwitch = manager.getEntries()[0].id;
+
+    // A resume in build sets the start prefix again; one in chat can switch to build again.
+    for (const [env, prompts] of [[{ MODULATOR_ROLE: 'build' }, ['three']], [{}, ['/skill:modulator-build', 'four']]]) {
+      const resumed = await runV2PiSession({
+        workspace, env, prompts, sessionManager: piAgent.SessionManager.open(manager.getSessionFile()),
+        responses: prompts.map(() => reply),
+      });
+      for (const ctx of resumed.contexts) assert.equal(times(sentText(ctx), 'node v') + system(ctx), 1);
+    }
+
+    const compacted = piAgent.SessionManager.open(manager.getSessionFile());
+    compacted.appendCompaction('Summary of the work so far.', compacted.getLeafId(), 1000);
+    const after = await runV2PiSession({
+      workspace, sessionManager: compacted, prompts: ['/modulator build', 'five'], responses: [reply],
+    });
+    assert.equal(times(sentText(after.contexts[0]), 'node v'), 0);
+    assert.equal(startEntries(compacted).length, 1);
+
+    const fork = piAgent.SessionManager.open(compacted.createBranchedSession(compacted.getLeafId()));
+    await runV2PiSession({ workspace, sessionManager: fork, prompts: ['/modulator build', 'six'], responses: [reply] });
+    assert.equal(startEntries(fork).length, 1);
+
+    // A branch from before the switch does not have the message yet.
+    const earlier = piAgent.SessionManager.open(manager.getSessionFile());
+    earlier.branch(beforeSwitch);
+    const other = await runV2PiSession({
+      workspace, sessionManager: earlier, prompts: ['/modulator build', 'seven'], responses: [reply],
+    });
+    assert.equal(times(sentText(other.contexts[0]), 'node v'), 1);
+  } finally {
+    workspace.cleanup();
+  }
+});
+
+test('review gets its start rules once after a session that started in build', async () => {
+  const workspace = makeTempGitRepo();
+  try {
+    const run = await runV2PiSession({
+      workspace, env: { MODULATOR_ROLE: 'build' },
+      prompts: ['one', '/modulator review', 'two', '/modulator build', 'three', '/modulator review', 'four'],
+      responses: [reply, reply, reply, reply],
+    });
+    assert.deepEqual(run.contexts.map((ctx) => times(sentText(ctx), 'node v')), [0, 1, 1, 1]);
+  } finally {
+    workspace.cleanup();
+  }
+});
+
+// node --test --test-name-pattern="project's checks" test/v2-e2e.test.mjs
+test("build and review learn the project's checks at start, also after a switch, and records do not keep them", async () => {
+  const workspace = makeTempGitRepo({
+    'package.json': JSON.stringify({ scripts: { dev: 'vite', 'test:units': 'vitest run', lint: 'eslint .' } }), 'yarn.lock': '',
+  });
+  const facts = `node ${process.version}; git clean on main\nChecks from project files (tools may be missing):\npackage.json scripts (yarn): lint, test:units`;
+  const inside = (ctx, system) => times(JSON.stringify(ctx.messages.filter((m) => (m.role === 'system') === system)), JSON.stringify(facts).slice(1, -1));
+  try {
+    for (const [env, prompts, system] of [
+      [{ MODULATOR_ROLE: 'build' }, ['one', 'two'], true],
+      [{ MODULATOR_ROLE: 'review' }, ['one', 'two'], true],
+      [{}, ['/modulator build', 'one', 'two'], false],
+      [{}, ['/modulator review', 'one', 'two'], false],
+    ]) {
+      const run = await runV2PiSession({ workspace, env, prompts, responses: [reply, reply] });
+      assert.deepEqual(run.contexts.map((ctx) => [inside(ctx, system), inside(ctx, !system)]), [[1, 0], [1, 0]], JSON.stringify([env, prompts]));
+      assert.ok(run.records.some((rec) => rec.opportunity.rule_id === 'environment-facts' && rec.delivery.status === 'delivered'));
+      assert.doesNotMatch(JSON.stringify(run.records), /test:units|yarn|package\.json/);
+    }
+    const chat = await runV2PiSession({ workspace, prompts: ['one'], responses: [reply] });
+    assert.equal(times(JSON.stringify(chat.contexts), 'test:units'), 0);
+  } finally {
+    workspace.cleanup();
+  }
+});
+
+const BRIEF = 'State of this checkout at the start of the review';
+const briefs = (ctx) => ctx.messages.filter((message) => message.role === 'user')
+  .flatMap((message) => typeof message.content === 'string' ? [message.content] : message.content.map((part) => part.text ?? ''))
+  .filter((text) => text.includes(BRIEF));
+
+// node --test --test-name-pattern='review brief' test/v2-e2e.test.mjs
+test('a review started in Pi gets one review brief, describing the checkout at its first prompt', async () => {
+  const workspace = makeTempGitRepo({ 'spec.md': '# Spec\n\n- REQ-1: The route list has /ready.\n' });
+  const routes = join(workspace.dir, 'src/routes.mjs');
+  const original = readFileSync(routes, 'utf8');
+  try {
+    for (const [env, prompts] of [
+      [{ MODULATOR_ROLE: 'review', MODULATOR_SPEC: 'spec.md' }, ['one', 'two']],
+      [{ MODULATOR_ROLE: 'review', MODULATOR_SPEC: 'spec.md', MODULATOR_MODE: 'silent' }, ['/modulator active', 'one', 'two']],
+      [{}, ['/modulator review spec.md', 'one', '/modulator chat', '/modulator review', 'two']],
+      [{}, ['/skill:modulator-review spec.md', 'two']],
+    ]) {
+      writeFileSync(routes, original);
+      const run = await runV2PiSession({
+        workspace, env, prompts,
+        // The session is open before this edit. A brief from session start would miss it.
+        beforePrompts: () => writeFileSync(routes, `${original}export const ready = '/ready';\n`),
+        responses: [reply, reply],
+      });
+      assert.deepEqual(run.contexts.map((ctx) => briefs(ctx).length), [1, 1], JSON.stringify(prompts));
+      const [text] = briefs(run.contexts[0]);
+      assert.match(text, /^\+1 -0 "src\/routes\.mjs"$/m);
+      assert.match(text, /^Spec: "spec\.md"/m);
+      const all = JSON.stringify(run.contexts[1].messages);
+      assert.equal(times(all, 'node v'), 1, 'the other start rules are not repeated');
+      const [record] = run.records.filter((rec) => rec.opportunity.rule_id === 'review-brief' && rec.delivery.status === 'delivered').slice(-1);
+      assert.equal(record.delivery.prompt_position, 'turn_tail');
+      assert.doesNotMatch(JSON.stringify(run.records), /routes\.mjs|spec\.md/, 'default records name no files');
+    }
+  } finally {
+    workspace.cleanup();
+  }
+});
+
+test('no review brief goes to a silent session, a build, an isolated reviewer or a resumed review', async () => {
+  const workspace = makeTempGitRepo();
+  try {
+    for (const env of [
+      { MODULATOR_ROLE: 'review', MODULATOR_MODE: 'silent' },
+      { MODULATOR_ROLE: 'build' },
+      { MODULATOR_ROLE: 'review', PI_MODULATOR_REVIEW_DEPTH: '1' },
+      { MODULATOR_ROLE: 'review', MODULATOR_DISABLE_RULES: 'review-brief' },
+    ]) {
+      const run = await runV2PiSession({ workspace, env, prompts: ['one'], responses: [reply] });
+      assert.equal(briefs(run.contexts[0]).length, 0, JSON.stringify(env));
+    }
+    const manager = piAgent.SessionManager.create(workspace.dir, join(workspace.outer, 'sessions'));
+    const env = { MODULATOR_ROLE: 'review' };
+    await runV2PiSession({ workspace, env, sessionManager: manager, prompts: ['one'], responses: [reply] });
+    const resumed = await runV2PiSession({
+      workspace, env, prompts: ['two'], responses: [reply], sessionManager: piAgent.SessionManager.open(manager.getSessionFile()),
+    });
+    assert.equal(briefs(resumed.contexts[0]).length, 1);
+  } finally {
+    workspace.cleanup();
+  }
 });

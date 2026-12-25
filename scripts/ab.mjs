@@ -46,6 +46,7 @@ import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { deflateRawSync } from 'node:zlib';
 import { spawnPi, stopPi } from '../src/adapters/pi/pi-process.mjs';
+import { reviewFinishFields } from '../src/adapters/pi/spawn-review.mjs';
 import { buildPiAdapterCapabilities } from '../src/adapters/pi/index.mjs';
 import { computePackDigest, validateRulePack } from '../src/contracts/index.mjs';
 import { timingRules } from '../src/core/timing.mjs';
@@ -86,8 +87,10 @@ import {
   reviewEligibility,
   reviewNeverPossible,
   reviewReasonLines,
+  reviewVerdictRows,
   selfReviewResult,
   summarizeReviewActivity,
+  summarizeReviewVerdicts,
 } from './ab-reviews.mjs';
 import {
   computeArmSummary,
@@ -184,6 +187,7 @@ Options:
   --review-repair               Run fresh-context review + bounded repair pass across eligible build arms under combined budget
   --review-repair-arms LIST     Optional comma-separated arm subset for --review-repair ablations
   --sandbox-deny-read PATH      Deny Pi read access to host PATH via macOS Seatbelt (repeatable or comma-separated; macOS only)
+  --pass-env NAME               Pass a credential variable to Pi that would be held back (repeatable or comma-separated)
   --keep                        Keep working copies and staged specs after grading
   --map PATH                    Path to blind-map.json (blind-export / blind-import; kept outside blind-dir)
   --grades PATH                 Path to blind grades.json (blind-import)
@@ -294,6 +298,7 @@ export function parseAbArgs(argv = process.argv.slice(2)) {
       'review-repair': { type: 'boolean' },
       'review-repair-arms': { type: 'string' },
       'sandbox-deny-read': { type: 'string', multiple: true },
+      'pass-env': { type: 'string', multiple: true },
       keep: { type: 'boolean' },
       map: { type: 'string' },
       grades: { type: 'string' },
@@ -556,6 +561,7 @@ export function validateRunOptions(values, envOpts = {}) {
   if (sandboxDenyRead.length > 0) {
     assertSandboxExecAvailable(envOpts);
   }
+  const passEnv = (values['pass-env'] ?? []).flatMap(raw => raw.split(',')).map(name => name.trim()).filter(Boolean);
 
   return {
     engine,
@@ -586,6 +592,7 @@ export function validateRunOptions(values, envOpts = {}) {
     reviewRepair,
     reviewRepairArms,
     sandboxDenyRead,
+    passEnv,
     keep: Boolean(values.keep),
   };
 }
@@ -861,27 +868,49 @@ function extractVerdictFromAssistantText(text) {
   return null;
 }
 
-export function extractReviewFindingsForRepair(jsonlText, { arm } = {}) {
+/**
+ * Read a review's verdict from its Pi events. `problem` tells an answer that was never given
+ * (`missing_verdict`) from one that cannot be used (`invalid_verdict`), or is null.
+ */
+export function readReviewSubmission(jsonlText, { arm, toolOnly = false } = {}) {
   let latestToolVerdict = null;
+  let triedTool = false;
+  let refused = false;
+  let finalMessage = null;
   let finalText = '';
   for (const ev of parseJsonl(jsonlText)) {
     const msg = ev?.type === 'message_end' ? ev.message : null;
     if (msg?.role === 'assistant') {
       // Only the final answer can supply a text verdict. Ignore intermediate tool calls.
+      finalMessage = msg;
       finalText = msg.stopReason === 'toolUse' || msg.stopReason === 'error'
         ? '' : textBlocks(msg.content).join('\n').trim();
     }
     const tool = ev?.type === 'tool_execution_end' ? ev : msg?.role === 'toolResult' ? msg : null;
-    if (tool?.toolName !== 'modulator_complete_review' || tool.isError) continue;
+    if (tool?.toolName !== 'modulator_complete_review') continue;
     const details = tool.result?.details ?? tool.details;
-    if (details?.ok === false || (arm && details?.ok !== true)) continue;
+    triedTool = true;
+    refused ||= details?.ok === false;
+    if (tool.isError || details?.ok === false || (arm && details?.ok !== true)) continue;
     const parsed = parseJsonVerdictObject(details);
     if (parsed) latestToolVerdict = { ...details, ...parsed };
   }
 
-  if (arm && isStockArm(arm)) return extractVerdictFromAssistantText(finalText);
-  if (arm) return latestToolVerdict;
-  return latestToolVerdict ?? extractVerdictFromAssistantText(finalText);
+  let payload = arm && isStockArm(arm) ? null : latestToolVerdict;
+  // Like Modulator itself, accept a reply that is only the JSON verdict unless the tool refused one.
+  if (!payload && (!arm || isStockArm(arm))) {
+    payload = extractVerdictFromAssistantText(finalText);
+  } else if (!payload && !toolOnly && !refused) {
+    // Use Pi's effective verdict, but keep the original finding fields for repair.
+    const finish = reviewFinishFields(finalMessage);
+    if (finish) payload = { ...extractVerdictFromAssistantText(finalText), verdict: finish.verdict };
+  }
+  const attempted = triedTool || /\bverdict\b["'`*]*\s*[:=]/i.test(finalText);
+  return { payload, problem: payload ? null : attempted ? 'invalid_verdict' : 'missing_verdict' };
+}
+
+export function extractReviewFindingsForRepair(jsonlText, options) {
+  return readReviewSubmission(jsonlText, options).payload;
 }
 
 export function hasActionableProductionFinding(reviewPayload) {
@@ -895,24 +924,26 @@ export function hasActionableProductionFinding(reviewPayload) {
   });
 }
 
-const VANILLA_VERDICT_INSTRUCTION =
-  'End your final response with a fenced ```json block of the exact shape ' +
-  '`{"verdict":"pass"|"needs-fix","summary":"...","findings":[{"severity":"HIGH"|"MED"|"LOW","file":"path","summary":"...","actionable":true}]}`.';
+const VERDICT_SHAPE =
+  '`{"verdict":"pass"|"needs-fix","summary":"...","findings":[{"severity":"HIGH"|"MED"|"LOW","file":"path","summary":"...","actionable":true}]}`';
+
+/** Ask every arm for the same verdict fields. Stock Pi has no completion tool, so it answers in text. */
+function verdictInstruction(arm) {
+  return isStockArm(arm)
+    ? `End your final response with a fenced \`\`\`json block of the exact shape ${VERDICT_SHAPE}.`
+    : `End by calling modulator_complete_review with arguments of the exact shape ${VERDICT_SHAPE}.`;
+}
 
 export function buildReviewPrompt({ arm, baseSha, specPath = null, taskPrompt = '', diffStatText = '' }) {
-  const normalizedArm = normalizeArmName(arm);
   const seamContextBlock = diffStatText
     ? `\n\nChanged files summary (\`git diff --stat ${baseSha}\`):\n\`\`\`\n${diffStatText.slice(0, 3000)}\n\`\`\``
     : '';
   const target = specPath ? 'the specification at ' + specPath : 'the original task';
   const taskContext = !specPath && taskPrompt ? '\n\nOriginal task:\n' + taskPrompt : '';
-  const verdict = isStockArm(normalizedArm)
-    ? VANILLA_VERDICT_INSTRUCTION
-    : 'Submit your verdict via modulator_complete_review.';
   return (
     `Perform a fresh-context code review of all changes since ${baseSha} (\`git diff ${baseSha}\` and any untracked files) against ${target}. ` +
     'Inspect callers/producers outside the diff and run independent live verification probes against untested edge/fault clauses. ' +
-    verdict + taskContext + seamContextBlock
+    verdictInstruction(arm) + taskContext + seamContextBlock
   );
 }
 
@@ -1082,6 +1113,27 @@ export function buildArmPiInvocation({
   return { args, env, model: effectiveModel };
 }
 
+const CREDENTIAL_NAME = /(?:^|_)(?:API_?KEY|KEY|TOKEN|SECRET|PASSWORD|PASSWD|PASSPHRASE|CREDENTIALS?|PAT|DSN|COOKIE)(?:_|$)|^SSH_AUTH_SOCK$/i;
+const URL_WITH_PASSWORD = /^[a-z][a-z0-9+.-]*:\/\/[^/\s:@]*:[^/\s@]+@/i;
+// Providers whose variables do not start with a word of the provider's name.
+const PROVIDER_ENV_WORDS = { google: 'gemini', vertex: 'google', bedrock: 'aws', gateway: 'ai', huggingface: 'hf' };
+
+/**
+ * Names of the variables that Pi must not get. A model can print its environment, which sends the
+ * values to its provider and saves them in the run's log. A credential is kept when its first word
+ * matches a word of the selected provider or its alias, such as OPENROUTER_API_KEY for openrouter/..., or when the user names it.
+ */
+export function credentialsToHoldBack(env, model, passEnv = []) {
+  const words = String(model ?? '').split('/', 1)[0].toLowerCase().split(/[^a-z0-9]+/).filter(Boolean);
+  words.push(...words.map(word => PROVIDER_ENV_WORDS[word]).filter(Boolean));
+  return Object.keys(env).filter(name => {
+    if (passEnv.includes(name)) return false;
+    if (!CREDENTIAL_NAME.test(name) && !URL_WITH_PASSWORD.test(env[name] ?? '')) return false;
+    const provider = name.toLowerCase().split('_')[0];
+    return !words.includes(provider);
+  }).sort();
+}
+
 function runPi({
   pi,
   cwd,
@@ -1091,8 +1143,10 @@ function runPi({
   timeoutMs,
   sandboxProfile = null,
   sandboxExecBin = DEFAULT_SANDBOX_EXEC_BIN,
+  heldBack = [],
 }) {
   const childEnv = { ...process.env, GIT_TERMINAL_PROMPT: '0', PWD: cwd };
+  for (const name of heldBack) delete childEnv[name];
   for (const name of Object.keys(childEnv)) {
     if (
       name.startsWith('PI_MODULATOR_') ||
@@ -2761,6 +2815,11 @@ export function printSummary(outDir) {
     console.table(reviewActivityRows(reviewActivity));
     for (const line of reviewReasonLines(reviewActivity)) console.log('  - ' + line);
   }
+  const reviewVerdicts = summarizeReviewVerdicts(results);
+  if (reviewVerdicts) {
+    console.log('Verdicts of review tasks:');
+    console.table(reviewVerdictRows(reviewVerdicts));
+  }
   const unaudited = results.filter(r => r.contaminationAudit == null).length;
   if (unaudited) console.log(unaudited + ' run(s) are unaudited.');
   const contaminated = results.filter(r => r.contaminationAudit?.clean === false);
@@ -2907,6 +2966,7 @@ export function buildSummaryData(outDir) {
     unauditedRuns: results.filter(r => r.contaminationAudit == null).length,
     arms: computeArmSummary(results),
     reviewActivity: summarizeReviewActivity(results),
+    reviewVerdicts: summarizeReviewVerdicts(results),
     table: summarizeResults(results),
     runs: results.map(r => {
       const split = splitActedAndArtifacts(r.acted, r.artifactRecords);
@@ -3121,11 +3181,12 @@ async function runStages({
   async function execute(stage, prompt) {
     const primary = stage === task.role;
     const role = stage === 'review' ? 'review' : 'build';
+    const requiresVerdict = role === 'review' && (!primary || (!task.check && task.expected_verdict));
     if ((isStockArm(arm) || opts.engine === 'v2') && specPath && (primary || stage === 'repair')) {
       prompt += '\n\nRead the specification at ' + specPath + '.';
     }
-    if (primary && role === 'review' && isStockArm(arm) && task.expected_verdict) {
-      prompt += '\n\n' + VANILLA_VERDICT_INSTRUCTION;
+    if (primary && requiresVerdict) {
+      prompt += '\n\n' + verdictInstruction(arm);
     }
     const invocation = buildArmPiInvocation({
       arm,
@@ -3164,6 +3225,7 @@ async function runStages({
       outFile,
       timeoutMs: budget.timeoutMs,
       sandboxProfile,
+      heldBack: credentialsToHoldBack(process.env, effectiveModel, opts.passEnv),
     });
     if (lastRun.stderr) stderr = (stderr + '\n[' + stage + '] ' + lastRun.stderr).slice(-4000);
     const log = requireRegularPath(outFile) ? readFileSync(outFile, 'utf8') : '';
@@ -3193,11 +3255,12 @@ async function runStages({
           && !['pass', 'needs-fix'].includes(row.verdict))) exitReason = 'review_failed';
     }
     if (role === 'review') {
-      reviewPayload = extractReviewFindingsForRepair(log, { arm });
+      const submission = readReviewSubmission(log, { arm });
+      reviewPayload = submission.payload;
       metrics.reviewVerdict = reviewPayload?.verdict ?? null;
       metrics.reviewFindingsCount = reviewPayload?.findings.length ?? 0;
-      if (!reviewPayload && exitReason === 'completed' && (!primary || task.expected_verdict)) {
-        exitReason = 'missing_verdict';
+      if (submission.problem && exitReason === 'completed' && requiresVerdict) {
+        exitReason = submission.problem;
       }
     }
     if (!specIntact(stagedSpec)) exitReason = 'spec_changed';
@@ -3315,6 +3378,14 @@ async function runAb(values) {
     interleave: opts.interleave,
     seed: opts.seed,
   });
+
+  const models = new Set(schedule.map(({ arm }) => arm === 'p3-frontier' ? opts.frontierModel : opts.model));
+  for (const model of models) {
+    const heldBack = credentialsToHoldBack(process.env, model, opts.passEnv);
+    if (heldBack.length > 0) {
+      process.stderr.write(`Not passed to Pi for ${model}, because they look like credentials for something else: ${heldBack.join(', ')}. If a run needs one, add --pass-env NAME.\n`);
+    }
+  }
 
   if (opts.sandboxDenyRead.length > 0) {
     try {
@@ -3743,7 +3814,10 @@ function blindArtifact(item, submissionId) {
     const eventsPath = join(item.runDir, 'events.jsonl');
     let reviewObj = null;
     if (requireRegularPath(eventsPath)) {
-      reviewObj = extractReviewFindingsForRepair(readFileSync(eventsPath, 'utf8'), { arm: item.arm });
+      // Older runs did not count a verdict in the reply. Reading one now would break their blind map.
+      reviewObj = extractReviewFindingsForRepair(readFileSync(eventsPath, 'utf8'), {
+        arm: item.arm, toolOnly: item.result.reviewVerdict == null,
+      });
     }
     const verdict = reviewObj?.verdict ?? null;
     const findings = Array.isArray(reviewObj?.findings)
@@ -4128,7 +4202,7 @@ export function importBlindGrades(outDir, { gradesPath, mapPath }) {
         || JSON.stringify(mapped.expected_check_ids) !== JSON.stringify(existing.expectedCheckIds ?? null)) {
       throw new Error('Assignment mismatch for ' + mapped.submission_id);
     }
-    const artifact = blindArtifact({ ...mapped, runDir }, mapped.submission_id);
+    const artifact = blindArtifact({ ...mapped, runDir, result: existing }, mapped.submission_id);
     if (mapped.artifact_sha256 !== artifact.artifactSha256 || mapped.valid_submission !== artifact.validSubmission
         || mapped.artifact_type !== artifact.artifactType) {
       throw new Error('Digest mismatch or invalid artifact for ' + mapped.submission_id);
@@ -4664,6 +4738,7 @@ export function analyzeAbResults(outDir, {
     primary_comparison: primaryComparison,
     secondary_comparisons: secondaryComparisons,
     review_activity: reviewActivity,
+    review_verdicts: summarizeReviewVerdicts(entries.map(e => e.run)),
     review_effect: reviewEffect,
     frontier_gates: frontierGates,
     survivorship,
@@ -4727,11 +4802,15 @@ export function renderAbAnalysisReport(analysis, { format = 'markdown' } = {}) {
     }
   }
 
-  if (analysis.review_activity) {
-    const rows = reviewActivityRows(analysis.review_activity);
+  const table = rows => {
     const row = cells => `| ${cells.join(' | ')} |`;
-    lines.push('## Reviews Inside the Build', '');
-    lines.push(row(Object.keys(rows[0])), row(Object.keys(rows[0]).map(() => '---')), ...rows.map(r => row(Object.values(r))), '');
+    return [row(Object.keys(rows[0])), row(Object.keys(rows[0]).map(() => '---')), ...rows.map(r => row(Object.values(r))), ''];
+  };
+  if (analysis.review_verdicts) {
+    lines.push('## Verdicts of Review Tasks', '', ...table(reviewVerdictRows(analysis.review_verdicts)));
+  }
+  if (analysis.review_activity) {
+    lines.push('## Reviews Inside the Build', '', ...table(reviewActivityRows(analysis.review_activity)));
     lines.push(...reviewReasonLines(analysis.review_activity).map(line => '- ' + line), '');
   }
 

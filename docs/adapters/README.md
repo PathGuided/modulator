@@ -1,10 +1,11 @@
 # Adapter Capabilities, Rule Activation & Adding Harnesses
 
-Every Modulator adapter declares seven boolean flags in its [capability manifest](../../schema/adapter-capabilities.schema.json). **Activation fails closed:** if an enabled rule requires a capability the adapter lacks, the entire activation fails before any model call rather than silently downgrading a refusal, transform, or isolated review into a text reminder.
+Every Modulator adapter declares seven boolean flags in its [capability manifest](../../schema/adapter-capabilities.schema.json). **Activation fails closed:** if a rule you asked for requires a capability the adapter lacks, the entire activation fails before any model call rather than silently downgrading a refusal, transform, or isolated review into a text reminder. Bundled rules that load without a request are [left out and named](#bundled-rules-the-host-cannot-run) instead.
 
 **Contents**
 - [Supported harnesses: Pi, DeepSeek Harness (`dsh`), and OpenCode](#supported-harnesses-pi-deepseek-harness-dsh-and-opencode)
 - [How activation fails closed](#how-activation-fails-closed)
+- [Bundled rules the host cannot run](#bundled-rules-the-host-cannot-run)
 - [Choosing a compatible subset](#choosing-a-compatible-subset)
 - [Adding a new harness adapter](#adding-a-new-harness-adapter)
 - [Repository layout](#repository-layout)
@@ -15,19 +16,19 @@ Every Modulator adapter declares seven boolean flags in its [capability manifest
 
 - **Pi (`src/adapters/pi/`, [`extensions/modulator.ts`](../../extensions/modulator.ts)):** Targets all 7/7 contract capabilities in the [Pi adapter](../../src/adapters/pi/index.mjs) and [capability fixture](../../test/fixtures/adapter-capabilities.valid.json), wiring `before_agent_start` for stable prompt sections, `tool_call` for call refusals and input transforms, `tool_result` for turn-tail notes and output compaction/offloading, and `agent_before_settle` for finish gates and isolated review.
 - **DeepSeek Harness (`dsh`, `src/adapters/dsh/`, [`dsh-adapter.md`](./dsh-adapter.md)):** Ships as a zero-dependency Cordis plugin ([`src/adapters/dsh/plugin.mjs`](../../src/adapters/dsh/plugin.mjs)) verified against `@deepseek-ai/dsh@0.3.0-rc.4` in `dsh --profile headless` using a local `$0` mock server ([probe results](./dsh-probe-results.md), [historical spike](./dsh-spike.md)). Headless native tools support `tell`, `change_output`, `refuse_call`, and `refuse_finish`; `change_input`, `isolated_review`, and standalone `cancel_observation` remain `false`, and TUI/Web/SDK/PTC surfaces remain unverified.
-- **OpenCode (`src/adapters/opencode/`, [`opencode-adapter.md`](./opencode-adapter.md)):** Ships as a zero-dependency plugin ([`src/adapters/opencode/plugin.mjs`](../../src/adapters/opencode/plugin.mjs)) verified against OpenCode `1.18.31` in headless `opencode run` ([probe results](./opencode-probe-results.md), [historical spike](./opencode-spike.md)). Headless runs support `tell` (via experimental transform hooks) and `refuse_call`; the remaining five flags remain `false`, and the TUI remains unverified.
+- **OpenCode (`src/adapters/opencode/`, [`opencode-adapter.md`](./opencode-adapter.md)):** Ships as a zero-dependency plugin ([`src/adapters/opencode/plugin.mjs`](../../src/adapters/opencode/plugin.mjs)) verified against OpenCode `1.18.31` in headless `opencode run` ([probe results](./opencode-probe-results.md), [historical spike](./opencode-spike.md)). Headless runs support `tell` (via experimental transform hooks) and `refuse_call`; the remaining five flags remain `false`, and the TUI remains unverified. The same folder also loads in OpenCode 2.x, verified on `2.6.7`, where it adds `change_output` ([details](./opencode-adapter.md#opencode-2x)).
 
-| Flag | When a rule needs it | Required adapter behavior | Pi (`>= 1.9`) | `dsh` 0.3.0-rc.4 headless | OpenCode 1.18.31 headless |
-| --- | --- | --- | --- | --- | --- |
-| `tell` | `do.tell` on `start`, `tool_call`, or `tool_result` | Keep the start prefix byte-stable and deliver later reminders at the turn tail, including after tool errors | `true` | `true` (native headless; producer-owned `source.kind`) | `true` (experimental transform hooks) |
-| `change_input` | `do.change` on `tool_call` | Subject transformed tool arguments to the exact same policy/approval checks as direct calls | `true` | `false` (args frozen before `tools/pre-execute`) | `false` |
-| `change_output` | `do.change` on `tool_result` | Preserve error status and write offloaded logs strictly outside the checkout | `true` | `true` (native headless; 64 KiB `bash` buffer caveat) | `false` |
-| `refuse_call` | `do.refuse` on `tool_call` | Abort tool execution before side effects and return the refusal reason | `true` | `true` (parent + `subagent` sessions) | `true` (parent + `task` sessions) |
-| `refuse_finish` | `do.refuse` on `finish` or any `if_ignored.refuse` | Hold turn settlement open synchronously and steer continuation with unresolved obligations | `true` | `true` (`agent/turn-stopping` + `steer()`) | `false` (no synchronous stop veto) |
-| `isolated_review` | `do.review` on `finish` | Run a same-model review on a frozen copy/worktree without mutating the builder checkout | `true` | `false` | `false` |
-| `cancel_observation` | Session tracing (independent of rule actions) | Distinguish user cancellation (`SIGINT`) from external timeout (`SIGTERM`) and accepted finish | `true` | `false` for standalone plugin | `false` for standalone plugin |
+| Flag | When a rule needs it | Required adapter behavior | Pi (`>= 1.9`) | `dsh` 0.3.0-rc.4 headless | OpenCode 1.18.31 headless | OpenCode 2.6.7 |
+| --- | --- | --- | --- | --- | --- | --- |
+| `tell` | `do.tell` on `start`, `tool_call`, or `tool_result` | Keep the start prefix byte-stable and deliver later reminders at the turn tail, including after tool errors | `true` | `true` (native headless; producer-owned `source.kind`) | `true` (experimental transform hooks) | `true` |
+| `change_input` | `do.change` on `tool_call` | Subject transformed tool arguments to the exact same policy/approval checks as direct calls | `true` | `false` (args frozen before `tools/pre-execute`) | `false` | `false` |
+| `change_output` | `do.change` on `tool_result` | Preserve error status and write offloaded logs strictly outside the checkout | `true` | `true` (native headless; 64 KiB `bash` buffer caveat) | `false` | `true` |
+| `refuse_call` | `do.refuse` on `tool_call` | Abort tool execution before side effects and return the refusal reason | `true` | `true` (parent + `subagent` sessions) | `true` (parent + `task` sessions) | `true` (parent + subagent sessions, script calls) |
+| `refuse_finish` | `do.refuse` on `finish` or any `if_ignored.refuse` | Hold turn settlement open synchronously and steer continuation with unresolved obligations | `true` | `true` (`agent/turn-stopping` + `steer()`) | `false` (no synchronous stop veto) | `false` (experimental hook only) |
+| `isolated_review` | `do.review` on `finish` | Run a same-model review on a frozen copy/worktree without mutating the builder checkout | `true` | `false` | `false` | `false` |
+| `cancel_observation` | Session tracing (independent of rule actions) | Distinguish user cancellation (`SIGINT`) from external timeout (`SIGTERM`) and accepted finish | `true` | `false` for standalone plugin | `false` for standalone plugin | `false` |
 
-The [limited test fixture](../../test/fixtures/adapter-capabilities.limited.json) intentionally exercises a different capability combination from the `dsh` and OpenCode manifests; use `modulator explain --adapter <pi|dsh|opencode>` (or the candidate manifests in [`dsh-spike.md`](./dsh-spike.md#candidate-manifest) and [`opencode-spike.md`](./opencode-spike.md#candidate-manifest)) to inspect exact per-host resolution.
+The [limited test fixture](../../test/fixtures/adapter-capabilities.limited.json) intentionally exercises a different capability combination from the `dsh` and OpenCode manifests; use `modulator explain --adapter <pi|dsh|opencode|opencode2>` (or the candidate manifests in [`dsh-spike.md`](./dsh-spike.md#candidate-manifest) and [`opencode-spike.md`](./opencode-spike.md#candidate-manifest)) to inspect exact per-host resolution.
 
 ---
 
@@ -40,15 +41,26 @@ The [contract validators](../../src/contracts/validators.mjs) separate per-rule 
 
 ---
 
+## Bundled rules the host cannot run
+
+The universal pack that ships with Modulator and [automatically detected stack packs](../cli-and-configuration.md#automatic-stack-packs) load without a request. `resolvePacks` leaves out their rules that need a missing capability and returns the IDs in `unsupportedRules`. A rule that is left out does nothing: it is not turned into advice.
+
+- The `dsh` and OpenCode plugins name these rules once when they start, for example `modulator: dsh cannot run these rules, so they are off: fresh-self-review.` The line goes to stderr, so JSON on stdout stays valid. In OpenCode's terminal UI, your first message shows it. `opencode run` on OpenCode 2.x does not show it. A rule you disabled yourself is not named.
+- `modulator explain --adapter <dsh|opencode|opencode2>` lists each one as disabled `by adapter`, with the missing capability.
+
+Everything else is a request, and activation still stops if the host cannot meet it: a rule in an approved team pack, including one that replaces a bundled rule under the same ID; a stack pack you name; a pack passed with `--pack`; and a universal pack in your own packs folder. To ask for a bundled rule and be sure that it runs, copy it into `.modulator/pack.json`.
+
+---
+
 ## Choosing a compatible subset
 
-When running on a headless adapter with fewer than 7 capabilities, disable or replace unsupported rules explicitly rather than relying on silent degradation:
+When a pack you asked for has a rule the adapter cannot run:
 
-- **Disable unsupported rules** in `.modulator/config.json` (`"disabled_rules": [...]`) or via `MODULATOR_DISABLE_RULES` (or `DSH_MODULATOR_DISABLE_RULES` / `OPENCODE_MODULATOR_DISABLE_RULES`). Disabling a rule removes its enforcement—for example, disabling `fresh-self-review` on `dsh` enables 17 universal rules and stack packs without post-build self-review.
-- **`limit-root-search-time`, `limit-test-time` and `limit-command-time` need no entry in the list.** They require `change_input`, but `dsh` and OpenCode already stop commands after 120 seconds by default, so both plugins turn them off themselves. `modulator explain` lists them as disabled `by adapter`.
+- **Disable the rule** in `.modulator/config.json` (`"disabled_rules": [...]`) or via `MODULATOR_DISABLE_RULES` (or `DSH_MODULATOR_DISABLE_RULES` / `OPENCODE_MODULATOR_DISABLE_RULES`). Disabling a rule removes its enforcement. Lists written when the bundled pack still needed them keep working.
+- **`limit-root-search-time`, `limit-test-time` and `limit-command-time` need no entry in the list.** They require `change_input`, but `dsh` and OpenCode already stop commands after 120 seconds by default, so both plugins turn them off themselves. `modulator explain` lists them as disabled `by adapter`; the startup line does not name them.
 - **Replace a finish-refusal rule with a reminder** by defining a rule with the same `id` in an approved `.modulator/pack.json` that runs on `tool_result` with `do.tell` only (no `if_ignored.refuse`). Note that `finish`-only rules such as `fresh-self-review` cannot be replaced with `do.tell` on `finish`, because the [event/action contract](../../src/contracts/constants.mjs) allows only `refuse` or `review` on `finish`.
 
-See [`dsh-adapter.md`](./dsh-adapter.md#compatible-subset-and-configuration) and [`opencode-adapter.md`](./opencode-adapter.md#compatible-subset-configuration) for copy-paste disablement lists.
+See [`opencode-adapter.md`](./opencode-adapter.md#compatible-subset-configuration) for the finish checks of each stack pack.
 
 ---
 
@@ -62,7 +74,7 @@ Modulator's core engine (`src/core/`), detectors (`src/detectors/`), transforms 
    - `silent` mode produces request bodies byte-for-byte identical to the unmodulated host.
    - Any unverified flag stays strictly `false`.
 2. **Implement the adapter interface (`src/adapters/<harness>/`).** Validate your adapter instance with `assertImplementsAdapter` ([`src/contracts/interfaces.mjs`](../../src/contracts/interfaces.mjs)). Normalize host tool names onto Modulator's canonical vocabulary (`read`, `edit`, `write`, `bash`, `find`, `grep`, `ls`) and capture structured observations (`file_excerpts`, `directory_listings`, `git_state`, `test_runs`) on [`ModulatorEvent`](../../schema/event.schema.json) objects so existing detectors work unchanged.
-3. **Enforce fail-closed activation and out-of-repo storage.** Load packs with `discoverPacks` and `resolvePacks` ([`src/packs/index.mjs`](../../src/packs/index.mjs)) using `defaultStateDir()` (`$XDG_STATE_HOME/modulator` or `~/.local/state/modulator`). Reject any state or scratch directory inside the target checkout (`assertOutsideRepo`). If the host catches exceptions thrown during plugin load, register pre-step and pre-tool barrier hooks so failed activation aborts before the first model call.
+3. **Enforce fail-closed activation and out-of-repo storage.** Load packs with `discoverPacks` and `resolvePacks` ([`src/packs/index.mjs`](../../src/packs/index.mjs)) using `defaultStateDir()` (`$XDG_STATE_HOME/modulator` or `~/.local/state/modulator`). Reject any state or scratch directory inside the target checkout (`assertOutsideRepo`). If the host catches exceptions thrown during plugin load, register pre-step and pre-tool barrier hooks so failed activation aborts before the first model call. Report `resolution.unsupportedRules` with `formatUnsupportedRules`, and pass `resolution.builtInRules` to the engine as disabled rules.
 4. **Support shared `MODULATOR_*` configuration and CLI inspection.** Read `MODULATOR_ROLE`, `MODULATOR_MODE`, `MODULATOR_STACK`, `MODULATOR_DISABLE_RULES`, and `MODULATOR_STATE_DIR` (allowing `<HARNESS>_MODULATOR_*` to override when set), export the adapter and plugin subpaths in [`package.json`](../../package.json), and register the capability builder in `ADAPTER_CAPABILITY_BUILDERS` inside [`src/cli/modulator.mjs`](../../src/cli/modulator.mjs) so `modulator explain --adapter <harness>` and `modulator rule validate --adapter <harness>` work offline.
 
 ---

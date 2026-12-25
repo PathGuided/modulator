@@ -52,7 +52,8 @@ function updateLinkedRecords(obligation, recordStore, saveRecord, mutator) {
 /**
  * Open or reset an obligation whenever its rule trigger matches — even if cooldown,
  * session limit, or a message cap suppresses the `tell`.
- * A newer matching edit supersedes old evidence cleanly.
+ * A newer matching edit supersedes old evidence cleanly. A trigger that names a `check` in its
+ * origin has one obligation for each check, so a newer one does not replace another check's.
  */
 export function armOrResetObligation({
   session,
@@ -61,6 +62,7 @@ export function armOrResetObligation({
   resolvedRule,
   event,
   detectorOrigin,
+  detectorFacts = null,
   recordId,
   recordStore,
   saveRecord,
@@ -70,15 +72,16 @@ export function armOrResetObligation({
   if (!rule.expect) return null;
 
   const excerptSha = event.observations?.file_excerpts?.find((file) => file.path === event.path)?.content_sha256;
-  const prev = obligationsMap.get(rule.id);
+  const key = detectorOrigin?.check ? `${rule.id} ${detectorOrigin.check}` : rule.id;
+  const prev = obligationsMap.get(key);
   if (prev) {
     // Remember any prior revision hash so stale test results from before this edit cannot pass.
     for (const oldRev of [prev.origin.diff_sha256, prev.origin.revision_sha256]) {
       if (!oldRev || oldRev === event.observations?.git?.diff_sha256 || oldRev === excerptSha) continue;
-      let supSet = supersededRevisionsMap.get(rule.id);
+      let supSet = supersededRevisionsMap.get(key);
       if (!supSet) {
         supSet = new Set();
-        supersededRevisionsMap.set(rule.id, supSet);
+        supersededRevisionsMap.set(key, supSet);
       }
       supSet.add(oldRev);
     }
@@ -102,9 +105,9 @@ export function armOrResetObligation({
   const anchorTurn = event.turn;
   const deadlineTurn = withinTurns !== null ? anchorTurn + withinTurns : null;
   const prefix = isObserver ? 'obs-obl' : 'obl';
-  const obligationId = boundedId(prefix, session.sessionId, rule.id, event.seq);
+  const obligationId = boundedId(prefix, session.sessionId, key, event.seq);
 
-  const supSet = supersededRevisionsMap.get(rule.id);
+  const supSet = supersededRevisionsMap.get(key);
   const eventDiff = event.observations?.git?.diff_sha256 ?? null;
   const fallbackDiff = session.lastDiffSha256 && !supSet?.has(session.lastDiffSha256) ? session.lastDiffSha256 : null;
   const originDiff = eventDiff ?? fallbackDiff;
@@ -117,15 +120,18 @@ export function armOrResetObligation({
     call_id: event.call_id ?? null,
     tool: event.tool ?? null,
     path: event.path ?? null,
-    command: event.command ?? null,
+    command: detectorOrigin?.command ?? event.command ?? null,
     diff_sha256: originDiff,
     revision_sha256: originRevision,
   };
 
   const obligation = {
     obligationId,
+    key,
     ruleId: rule.id,
     resolvedRule,
+    // Only the refusal needs them later. They can hold a file excerpt.
+    facts: rule.if_ignored ? detectorFacts : null,
     anchorTurn,
     withinTurns,
     deadlineTurn,
@@ -138,7 +144,7 @@ export function armOrResetObligation({
     sawUnmeasured: false,
   };
 
-  obligationsMap.set(rule.id, obligation);
+  obligationsMap.set(key, obligation);
   return obligation;
 }
 
@@ -174,6 +180,13 @@ export function markObligationDeliveryFailed({
     });
     return;
   }
+}
+
+/** Origins of the checks that a rule still holds open. */
+export function openOriginsOf(rule, obligationsMap) {
+  return Object.freeze([...obligationsMap.values()]
+    .filter((obl) => obl.ruleId === rule.id && !obl.cleared)
+    .map((obl) => Object.freeze({ ...obl.origin })));
 }
 
 function checkExpectCommand(pattern, event, obligation, session, superseded) {
@@ -224,21 +237,29 @@ export function evaluateObligationsForEvent({
   const hasMissingObs = missingObs.length > 0;
 
   // A background job can bring inputs back under the limit after the last
-  // tool result. Recheck only the triggers that could not inspect that result.
+  // tool result. Recheck the triggers that could not inspect that result, and
+  // those that look for something only at the finish.
   const isObserver = obligationsMap === session.observerObligations;
   const deferred = isObserver ? session.deferredObserverTriggers : session.deferredTriggers;
   if (event.type === 'finish' && event.finish_status === 'attempt' && !(mode === 'replay' && event.incomplete_reason)) {
     for (const resolvedRule of deferred) {
       const { when } = resolvedRule.rule;
       const trigger = registry.getDetector(when.detector);
-      const state = createDetectorStateView(session, event, { obligationsMap });
-      const result = parseDetectorOutcome(trigger.run(event, state, when.params));
+      const state = createDetectorStateView(session, event, {
+        obligationsMap, openOrigins: openOriginsOf(resolvedRule.rule, obligationsMap),
+      });
+      const outcome = trigger.run(event, state, when.params);
+      const result = parseDetectorOutcome(outcome);
       if (result.unknown) continue;
       deferred.delete(resolvedRule);
-      if (result.matched) {
+      if (!result.matched) continue;
+      for (const { facts, origin } of [outcome, ...(outcome.additionalMatches ?? [])]) {
+        // The rule can cover only some commands.
+        if (when.command && origin && ![when.command].flat().some((pattern) => commandMatch(pattern, origin.command))) continue;
         // Preserve the unknown result of any previous check.
         armOrResetObligation({
-          session, obligationsMap, supersededRevisionsMap, resolvedRule, event, recordStore, saveRecord, isObserver,
+          session, obligationsMap, supersededRevisionsMap, resolvedRule, event,
+          detectorOrigin: origin, detectorFacts: facts, recordStore, saveRecord, isObserver,
         });
       }
     }
@@ -296,7 +317,7 @@ export function evaluateObligationsForEvent({
     let outcome = { matched: false, unknown: false, unmeasured: false, detail: null };
     const replayGap = mode === 'replay' && event.incomplete_reason && applicable;
     if (applicable && !replayGap) {
-      const superseded = supersededRevisionsMap.get(rule.id);
+      const superseded = supersededRevisionsMap.get(obl.key);
       if (expect.detector) {
         if (!detector || typeof detector.run !== 'function') {
           outcome = {
@@ -505,6 +526,31 @@ export function getUnresolvedFinishObligations(obligationsMap) {
     }
   }
   return unresolved;
+}
+
+/**
+ * Open in `session` the finish obligations that are still open in `from`. One that is already open
+ * keeps its place, because the same check resolves both. Triggers that `from` had to look at again
+ * at its finish are left to the finish of `session`.
+ */
+export function adoptObligations({ from, session, event, recordStore, saveRecord }) {
+  for (const trigger of from.deferredTriggers) session.deferredTriggers.add(trigger);
+  for (const { key, resolvedRule, origin, facts } of getUnresolvedFinishObligations(from.obligations)) {
+    const own = session.obligations.get(key);
+    if (own && !own.cleared) continue;
+    const { path, command, tool, call_id, diff_sha256 } = origin;
+    armOrResetObligation({
+      session,
+      obligationsMap: session.obligations,
+      supersededRevisionsMap: session.supersededRevisions,
+      resolvedRule,
+      event: { ...event, path, command, tool, call_id, observations: { git: { diff_sha256 } } },
+      detectorOrigin: origin,
+      detectorFacts: facts,
+      recordStore,
+      saveRecord,
+    });
+  }
 }
 
 /**

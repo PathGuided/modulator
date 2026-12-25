@@ -10,6 +10,8 @@ import {
   RE_SHELL_REWRITE,
   SHELL_TOOLS,
   basenamePosix,
+  caseNames,
+  collectTestChecks,
   collectTestRuns,
   countLines,
   detectorResult,
@@ -40,6 +42,37 @@ function observedTestRevision(event) {
   const git = event?.observations?.git;
   if (git?.dirty !== false || git.diff_sha256) return git?.diff_sha256;
   return git.head_sha ? 'sha256:' + createHash('sha256').update(git.head_sha).digest('hex') : null;
+}
+
+function currentTestRevisions(event) {
+  const { ts_input_digest: ts, elixir_input_digest: elixir } = event.observations?.facts ?? {};
+  return [observedTestRevision(event), ts, elixir].filter(Boolean);
+}
+
+/**
+ * Checks that passed earlier and failed in their latest run, for a finish attempt. One failure
+ * while working is normal, so nothing reports it before the finish.
+ */
+function failedChecksAtFinish(event, state) {
+  // A reviewer does not answer for the builder's checks.
+  if (event.finish_status !== 'attempt' || event.role !== 'build') return detectorResult(false);
+  const held = new Set(state?.openOrigins?.map((origin) => origin.check));
+  const current = currentTestRevisions(event);
+  const matches = [];
+  for (const [check, { command, cases, failing, passedRevision }] of collectTestChecks(event, state)) {
+    // The same code also passed, so the test is flaky or the builder undid a trial change.
+    if (!failing || held.has(check) || current.includes(passedRevision)) continue;
+    const regressed = [...cases].filter(([name, { count }]) => name !== null && count > 0);
+    matches.push({
+      facts: { regressed: regressed.map(([name]) => name).sort().join(', ') || command, regressed_check: command },
+      origin: {
+        check, command, finish_only: true,
+        ...(regressed.length ? { regressed_cases: regressed.map(([, { line }]) => line) } : {}),
+      },
+    });
+  }
+  const [first, ...additionalMatches] = matches;
+  return first ? { matched: true, ...first, additionalMatches } : detectorResult(false);
 }
 
 function extractNearbyFact(event) {
@@ -74,10 +107,6 @@ function extractCurrentExcerptFact(event) {
     }
   }
   return null;
-}
-
-function caseNames(lines) {
-  return new Set((lines ?? []).map(testCaseName).filter(Boolean));
 }
 
 function checkOutputSize(event, minBytes, minLines) {
@@ -496,15 +525,17 @@ export const UNIVERSAL_BUILD_DETECTORS = Object.freeze([
 
   Object.freeze({
     name: 'tests_regressed_twice',
-    description: 'Matches when previously passing test checks fail repeatedly (`min_regressions`, default 2).',
+    description: 'Matches when previously passing test checks fail repeatedly (`min_regressions`, default 2). A rule with `if_ignored` also holds the finish when the latest run of such a check failed, even once.',
     events: ['tool_result'],
     supportsExpect: false,
-    providesFacts: ['regressed'],
+    providesFacts: ['regressed', 'regressed_check'],
     params: {
       min_regressions: { type: 'integer', min: 1, max: 20 },
     },
+    recheckAtFinish: true,
     run: (event, state, paramsOrOrigin) => {
       if (isCancelledOrTimedOut(event)) return unknownResult();
+      if (event?.type === 'finish') return failedChecksAtFinish(event, state);
       if (hasMissingObservation(event, ['test_runs'])) return unknownResult();
 
       const currentRuns = event?.observations?.test_runs;
@@ -513,60 +544,43 @@ export const UNIVERSAL_BUILD_DETECTORS = Object.freeze([
       }
 
       const minRegressions = extractParams(paramsOrOrigin).min_regressions ?? 2;
-      const allRuns = collectTestRuns(event, state);
-
-      // Per check: failures of each case since it last passed, with null for the whole check,
-      // and the latest failing line. A name has an entry only after it passed in that check.
-      // Names are not compared across checks because another test file can contain a new test
-      // with the same name.
-      const failsByCheck = new Map();
-      for (const { run } of allRuns) {
-        const check = testCheckKey(run.command);
-        if (!failsByCheck.has(check)) failsByCheck.set(check, new Map());
-        const fails = failsByCheck.get(check);
-        const passedNames = caseNames(run.passed_cases);
-        const failedLines = new Map((run.failed_cases ?? []).map((line) => [testCaseName(line), line]));
-        const failedNames = caseNames(run.failed_cases);
-        if (testRunPassed(run)) passedNames.add(null);
-        // A run that lists failed cases can contain only new tests that never passed.
-        else if (run.passed === false && !run.failed_cases?.length) failedNames.add(null);
-
-        for (const name of failedNames) {
-          // Two tests share this name, so an earlier pass can belong to the other one.
-          if (passedNames.has(name)) fails.delete(name);
-          else if (fails.has(name)) fails.set(name, { count: fails.get(name).count + 1, line: failedLines.get(name) });
-        }
-        for (const name of passedNames) {
-          if (!failedNames.has(name)) fails.set(name, { count: 0 });
-        }
-      }
-
-      const regressed = new Set();
-      const unresolved = new Map();
-      // A partial pass resets the failure count, but the open check still needs every
-      // regressed case to pass together on the revision that clears it.
-      const previous = state?.previousOrigin;
-      if (previous?.regressed_cases && testCheckKey(previous.command) === testCheckKey(event.command)) {
-        for (const line of previous.regressed_cases) unresolved.set(testCaseName(line), line);
-      }
+      const checks = collectTestChecks(event, state);
+      // A tool result may report several commands and need not have a command of its own.
+      const regressions = new Map();
       for (const run of currentRuns) {
         if (run.passed === null) continue;
-        const fails = failsByCheck.get(testCheckKey(run.command));
+        const check = testCheckKey(run.command);
+        const cases = checks.get(check)?.cases;
+        if (!cases) continue; // Later runs in this batch evicted the check.
         const failedNames = run.failed_cases?.length ? caseNames(run.failed_cases) : [null];
         for (const name of failedNames) {
-          if ((fails.get(name)?.count ?? 0) >= minRegressions) regressed.add(name ?? run.command);
-        }
-        // Include a case that regressed before this run and has not passed since. It can be missing here.
-        for (const [name, { count, line }] of fails) {
-          if (name !== null && count >= minRegressions) unresolved.set(name, line);
+          if ((cases.get(name)?.count ?? 0) < minRegressions) continue;
+          if (!regressions.has(check)) regressions.set(check, { command: run.command, names: new Set() });
+          regressions.get(check).names.add(name ?? run.command);
         }
       }
+      if (!regressions.size) return detectorResult(false);
 
-      if (regressed.size === 0) return detectorResult(false);
-      return {
-        ...detectorResult(true, { facts: { regressed: [...regressed].sort().join(', ') } }),
-        ...(unresolved.size > 0 ? { origin: { regressed_cases: [...unresolved.values()] } } : {}),
-      };
+      const matches = [];
+      for (const [check, { command, names }] of regressions) {
+        // A partial pass resets the failure count, but the open check still needs every
+        // regressed case to pass together on the revision that clears it.
+        const previous = state?.openOrigins?.find((origin) => origin.check === check);
+        const unresolved = new Map();
+        for (const line of previous?.regressed_cases ?? []) unresolved.set(testCaseName(line), line);
+        for (const [name, { count, line }] of checks.get(check).cases) {
+          if (name !== null && count >= minRegressions) unresolved.set(name, line);
+        }
+        matches.push({
+          facts: {
+            regressed: [...new Set([...names, ...unresolved.keys()])].sort().join(', '),
+            regressed_check: command,
+          },
+          origin: { check, command, ...(unresolved.size > 0 ? { regressed_cases: [...unresolved.values()] } : {}) },
+        });
+      }
+      const [first, ...additionalMatches] = matches;
+      return { matched: true, ...first, additionalMatches };
     },
   }),
 
@@ -579,19 +593,31 @@ export const UNIVERSAL_BUILD_DETECTORS = Object.freeze([
       if (isCancelledOrTimedOut(event)) return unknownResult();
       if (hasMissingObservation(event, ['test_runs'])) return unknownResult();
 
+      const origin = extractOrigin(state, paramsOrOrigin);
+      // A retry after a refused finish has the same exceptions as the first attempt.
+      // A repeated failure replaces this origin and still requires its own command.
+      if (origin?.finish_only && event.type === 'finish' && event.finish_status === 'attempt') {
+        const entry = collectTestChecks(event, state).get(origin.check);
+        if (entry?.coveredBySuite || (entry?.failing && currentTestRevisions(event).includes(entry.passedRevision))) {
+          return detectorResult(true);
+        }
+      }
       const currentRev = event.observations?.git?.dirty === false
         ? observedTestRevision(event) : getLatestDiffSha256(event, state);
       if (!currentRev) return unknownResult();
-      const origin = extractOrigin(state, paramsOrOrigin);
       const runs = collectTestRuns(event, state).filter(({ event: ev }) =>
         origin?.seq == null || ev.seq > origin.seq);
       if (runs.length === 0) return unknownResult();
 
       // Mix records the input digest used by the Elixir gate. Count that
       // evidence only if both the Git diff and the Elixir inputs still match.
-      const inputs = event.observations?.facts?.elixir_input_digest;
+      // The same applies to a compiler run and the TypeScript inputs.
+      const { elixir_input_digest: inputs, ts_input_digest: tsInputs } = event.observations?.facts ?? {};
       const revisions = runs.map(entry => {
         const { event: observed, run } = entry;
+        if (tsInputs && run.revision_sha256 === tsInputs && observedTestRevision(observed) === currentRev) {
+          return { ...entry, run: { ...run, revision_sha256: currentRev } };
+        }
         if (!inputs || run.revision_sha256 !== inputs || observedTestRevision(observed) !== currentRev) return entry;
         const facts = observed.observations.facts;
         if (facts?.elixir_input_digest !== inputs || !Object.hasOwn(facts, 'elixir_check_verified')) return entry;
@@ -600,12 +626,13 @@ export const UNIVERSAL_BUILD_DETECTORS = Object.freeze([
       });
       const latest = latestRunsForRevision(revisions, currentRev, (run) =>
         JSON.stringify([testCheckKey(run.command), run.target]));
-      const status = latestRunStatus(latest);
-      if (!status.matched) return status;
-      const relevant = origin?.command
-        ? latest.filter(({ run }) => testCheckKey(run.command) === testCheckKey(origin.command))
+      // Judge only the check that regressed. Another check that regressed is held separately.
+      const check = origin?.check ?? (origin?.command && testCheckKey(origin.command));
+      const relevant = check
+        ? latest.filter(({ run }) => testCheckKey(run.command) === check)
         : latest;
-      if (!relevant.length) return detectorResult(false);
+      const status = latestRunStatus(relevant);
+      if (!status.matched) return status;
       if (Array.isArray(origin?.regressed_cases) && origin.regressed_cases.length > 0) {
         const passedCases = caseNames(relevant.flatMap(({ run }) => run.passed_cases ?? []));
         const required = origin.regressed_cases.map(testCaseName);
@@ -790,7 +817,8 @@ export const UNIVERSAL_BUILD_DETECTORS = Object.freeze([
           : (Array.isArray(changed) && changed.length > 0) ||
             history.some((e) => e && e.type === 'tool_result' && EDIT_TOOLS.has(e.tool) && e.is_error === false);
 
-      const hasGreenTest = collectTestRuns(event, state).some(({ run }) => testRunPassed(run));
+      // A check has a null case only after a run of it passed.
+      const hasGreenTest = [...collectTestChecks(event, state).values()].some(({ cases }) => cases.has(null));
 
       if (hasEdits && hasGreenTest) {
         return detectorResult(false);
