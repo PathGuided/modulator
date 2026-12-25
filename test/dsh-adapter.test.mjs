@@ -1565,6 +1565,31 @@ describe('DeepSeek Harness (dsh) v2 Adapter & Cordis Plugin (offline)', () => {
         assert.deepEqual(refusals(parent), []);
       });
 
+      it('include one failure of a test that passed in the parent, until either agent passes it', async (t) => {
+        const parent = await start(t, { stacks: [] });
+        const test = 'node --test test/a.test.mjs';
+        const pass = (run) => run.bash(test, { output: '# pass 1\n# fail 0\n' });
+        const fail = (run) => run.bash(test, { exitCode: 1, output: '# pass 0\n# fail 1\n' });
+        await pass(parent);
+        const child = await parent.subagent('child');
+        await parent.stop();
+        parent.end();
+        await child.edit();
+        await fail(child);
+        child.end('aborted');
+        await parent.stop();
+        assert.match(refusals(parent)[0], /has not recovered: node --test test\/a\.test\.mjs/);
+
+        await parent.edit();
+        await fail(parent);
+        await child.edit();
+        await pass(child);
+        await parent.stop();
+        parent.end();
+        assert.equal(refusals(parent).length, 1);
+        assert.deepEqual(parent.printed, []);
+      });
+
       it('include a test that regressed and problems in the diff', async (t) => {
         const parent = await start(t, { stacks: [] });
         const test = 'node --test test/a.test.mjs';
