@@ -55,6 +55,16 @@ test('specific error codes distinguish an empty selection, a shadow replay and a
   assert.equal(match('expo-dependency-mismatch', 'expo-doctor', 'Error: expected version: beta'), false);
 });
 
+test('uv run reports stale locks with an error prefix before starting its child', () => {
+  const message = 'The lockfile at `uv.lock` needs to be updated, but `--locked` was provided. To update the lockfile, run `uv lock`.';
+  const check = (command, output_excerpt) => detector.run(
+    { tool: 'bash', command, output_excerpt, is_error: true, exit_code: 2 }, null, { diagnostic: 'uv-lock-stale' },
+  ).matched;
+  assert.ok(check('uv run --locked pytest', 'error: ' + message));
+  assert.equal(check('uv run pytest --locked', 'error: ' + message), false);
+  assert.equal(check('uv run --locked pytest', 'reported error: ' + message), false);
+});
+
 test('tool arguments identify the intended project operation and preserve command boundaries', () => {
   function match(diagnostic, command, output_excerpt) {
     return detector.run({ tool: 'bash', command, output_excerpt, exit_code: 1 }, null, { diagnostic }).matched;

@@ -72,7 +72,7 @@ function terraformAction([bin, ...args]) {
   return args[/^-chdir=.+/.test(args[0]) ? 1 : 0];
 }
 
-const staleLock = /^The lockfile at `(?:[^`\r\n]+\/)?uv\.lock` needs to be updated, but `(--check|--locked)` was provided\./m;
+const staleLock = /^(?:error: )?The lockfile at `(?:[^`\r\n]+\/)?uv\.lock` needs to be updated, but `(--check|--locked)` was provided\./m;
 function uvLockCheck([bin, action, ...args], _event, text) {
   if (bin !== 'uv') return false;
   const flag = staleLock.exec(text)?.[1];
