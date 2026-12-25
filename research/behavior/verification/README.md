@@ -21,7 +21,7 @@ In a silent control, the two or three prompts are byte-identical. Differences re
 - `original` and `expanded` cover the initial stack topics. `risks`, `recovery`, `build-tools`, `operations`, `session` and `extra` cover additional file operations, failures and session evidence.
 - `edits`, `commands`, `handoffs` and `fragments` request an answer without a menu. A `-long` suffix denotes a separate sensitivity run with a higher token limit. Keep these separate from the original attempts.
 - `plan-original` and `plan-revision` vary the Terraform reminder. The [Tailwind follow-up](theme.mjs) adds two font decisions to the two color cases. `remaining-work` and `check-freshness` compare reminder wording. These are development iterations on observed failures.
-- `refresh` repeats five cases whose final prompts changed during development. A matching pack digest alone cannot identify which version of an individual prompt ran.
+- `refresh` repeats five cases whose final prompts changed during development. A matching pack digest alone cannot identify which version of an individual prompt ran. The subsequent `cargo-menu` comparison repeats the one prompt affected by the Rust workspace example change. `cargo-actions` compares the previous and revised wording on the current and stale Rust check tasks.
 
 ## Rebuild a local analysis
 
@@ -46,6 +46,10 @@ Use `--partial` to inspect completed runs during collection. Missing scheduled r
 - `valid_choices.csv` excludes menu pairs with an invalid response. With `--screen`, `snapshot.csv` identifies the chosen studies and `snapshot_effects.csv` gives results for the matched menus at both denominators.
 
 One task can contribute to several contrasts. Count calls and charges from `requests` or `arms`, never by adding contrasts. Split on `eligible` before interpreting any difference. Repetitions of a public fixture measure response variation within that fixture. They do not create independent projects or a blind holdout.
+
+### Find rules with missed decisions
+
+With `--screen`, `snapshot_rules.csv` gives one row per eligible rule and model. Use `tasks_with_unguided_miss` to find distinct tasks where the model made at least one wrong choice without guidance. Repeated misses on a single task increase `unguided_misses` but count as one task. `gains`, `losses` and `both_missed` include only pairs with two valid choices. Look at the invalid and cutoff columns before treating zero errors as a perfect result. Extra inputs and costs cover all attempts. The three silent controls stay in `snapshot_effects.csv` and out of this table.
 
 ## Explore individual rules and source leads
 
