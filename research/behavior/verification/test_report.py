@@ -1,3 +1,4 @@
+import hashlib
 import json
 
 from test_summarize import ScoreFixture
@@ -8,6 +9,9 @@ class ReportTest(ScoreFixture):
     def test_report_preserves_guide_text_as_data_and_keeps_condition_counts(self):
         for row in self.rows:
             row["guide"]["guidance"] = "Review </script><div>cart</div>."
+            if row["arm"] in ("runtime", "upfront"):
+                note = row["guide"]["guidance"].encode()
+                row.update(noteHash=hashlib.sha256(note).hexdigest(), noteBytes=len(note))
         self.log[1]["reason"] = self.rows[0]["reason"] = "length"
         db, _ = self.run_scores()
         html = render(db, {"cart-review": {"pack": "shop"}})

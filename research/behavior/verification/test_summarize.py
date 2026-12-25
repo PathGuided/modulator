@@ -27,7 +27,10 @@ class ScoreFixture(unittest.TestCase):
             record = dict(**trial, inputTokens=100, outputTokens=5, provider="Tencent", costUsd=.001)
             self.log.append(dict(**record, elapsedMs=50, cost=.001, reason="stop"))
             passed = arm in ("runtime", "neutral-upfront")
+            note = b"" if arm == "baseline" else b"Monday." if arm.startswith("neutral-") else b"Review."
             self.rows.append(dict(**record, taskId="cart", arm=arm, repetition=1, seed=12, max_tokens=8000, settings=DECODE, reason="stop",
+                                  neutral="Monday.", noteBytes=len(note),
+                                  noteHash=hashlib.sha256(note).hexdigest() if note else None,
                                   grade=dict(accepted=passed, problems=[] if passed else ["wrong-scope"]),
                                   guide=dict(rule="cart-review", sourceDigest="test", guidance="Review.")))
 
@@ -47,11 +50,19 @@ class ScoreFixture(unittest.TestCase):
 class VerificationTest(ScoreFixture):
     # python3 -B -m unittest discover -s research/behavior/verification -k handoff
     def test_handoff_rejects_swapped_neutral_and_runtime_notes(self):
-        for row, note in zip(self.rows, [b"", b"Review.", b"Monday.", b"Review.", b"Monday."]):
-            row.update(noteHash=hashlib.sha256(note).hexdigest() if note else None, noteBytes=len(note))
         self.run_scores()
         self.rows[1]["arm"], self.rows[2]["arm"] = "neutral-runtime", "runtime"
         with self.assertRaisesRegex(ValueError, "handoff note"):
+            self.run_scores()
+
+    def test_neutral_handoff_requires_its_recorded_note_and_size(self):
+        self.rows[2]["neutral"] = "Sunday."
+        with self.assertRaisesRegex(ValueError, "wrong handoff note"):
+            self.run_scores()
+        self.rows[2]["neutral"] = "Monday."
+        self.rows[2].pop("noteBytes")
+        self.rows[2].pop("noteHash")
+        with self.assertRaisesRegex(ValueError, "missing handoff note"):
             self.run_scores()
 
     def test_handoff_rejects_passing_grade_with_problems(self):

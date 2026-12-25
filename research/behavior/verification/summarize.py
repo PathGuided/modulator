@@ -158,15 +158,17 @@ def menu_rows(path, model, plan, receipts, db):
 
 def check_handoff_note(row, guidance):
     # runHandoffTrial saves the delivered note separately from the whole prompt.
-    note, size = row["noteHash"], row["noteBytes"]
-    encoded = (guidance or "").encode("utf8")
-    expected = hashlib.sha256(encoded).hexdigest()
+    require("noteHash" in row and "noteBytes" in row, "missing handoff note evidence")
     if row["arm"] == "baseline":
-        require(note is None and size == 0, "unexpected baseline handoff note")
-    elif row["arm"].startswith("neutral-"):
-        require(note and note != expected and size > 0, "missing or non-neutral handoff note")
-    else:
-        require(note == expected and size == len(encoded), "wrong handoff note")
+        require(row["noteHash"] is None and row["noteBytes"] == 0, "unexpected baseline handoff note")
+        return
+    note = guidance
+    if row["arm"].startswith("neutral-"):
+        note = row.get("neutral")
+        require(note and note != guidance, "missing or non-neutral handoff note")
+    encoded = note.encode("utf8")
+    require(row["noteHash"] == hashlib.sha256(encoded).hexdigest() and
+            row["noteBytes"] == len(encoded), "wrong handoff note")
 
 
 def free_rows(path, model, plan, receipts):
@@ -189,11 +191,11 @@ def free_rows(path, model, plan, receipts):
         if "guidanceShown" in row:
             shown = eligible and row["arm"] in {"runtime", "upfront", "candidate", "previous"}
             require(row["guidanceShown"] == shown, "wrong delivery")
-        if plan["design"] == "matched" and ("noteHash" in row or "noteBytes" in row):
+        if plan["design"] == "matched" or "noteHash" in row or "noteBytes" in row:
             check_handoff_note(row, guide["guidance"])
         require(isinstance(grade["accepted"], bool), "missing grade")
-        if plan["design"] in ("matched", "timing"):
-            require(grade["accepted"] == (not grade["problems"]), "inconsistent grade")
+        require(isinstance(grade["problems"], list) and grade["accepted"] == (not grade["problems"]),
+                "inconsistent grade")
         yield (row["id"], row["taskId"], name, ",".join(digests), row["repetition"],
                row["arm"], eligible, grade["accepted"], ",".join(grade["problems"]), guide["guidance"] or "")
 
