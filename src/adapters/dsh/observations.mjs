@@ -429,6 +429,8 @@ export function captureObservationsForEvent({
   elixirContext = null,
   elixirStartDigest = null,
   powerShellMix,
+  fileChecks = [],
+  fileStartDigests = null,
   gitTimeoutMs = DEFAULT_GIT_TIMEOUT_MS,
 }) {
   const safeElapsed = Math.max(0, Math.floor(Number.isFinite(elapsedMs) ? elapsedMs : 0));
@@ -577,13 +579,14 @@ export function captureObservationsForEvent({
     }
   }
 
-  if (tsContext || elixirContext || powerShellMix) {
+  if (tsContext || elixirContext || powerShellMix || fileChecks.length) {
     captureStackObservations({
       cwd, eventType, finishStatus, tool, command: (stackCheck || isEsmError) ? command : null,
       isError, exitCode, cancelled, timedOut, outputExcerpt, outputText,
       outputTruncated: diffTruncated,
       tsContext, elixirContext, elixirStartDigest, powerShellMix, gitTimeoutMs, gitObs, cmdAnalysis: tsContext ? cmdAnalysis : null, isPendingEsmRerun,
       captureTestRun: stackCheck,
+      fileChecks, fileStartDigests, shellCommand: command,
       facts, missing, testRuns,
     });
   }

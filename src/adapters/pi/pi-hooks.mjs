@@ -387,6 +387,7 @@ export function createPiHookController({
   retainEvents = true,
   observeTypeScript = true,
   observeElixir = true,
+  fileRules = [], // Active rules with `files_edited`.
   stackRoles = null, // Roles that need stack digests. Null means every role.
   initialSeq = 0,
   getActiveTools = null, // Names of the tools the model can call now. Omit when unknown.
@@ -624,12 +625,13 @@ export function createPiHookController({
   function watchStacks() {
     untrackedStacks.clear();
     watchingStacks = !stackRoles || stackRoles.has(role);
-    stackSession = createStackSession(watchingStacks ? { observeTypeScript, observeElixir } : {});
+    stackSession = createStackSession(watchingStacks ? { observeTypeScript, observeElixir, fileRules } : {});
   }
 
   function noteUntrackedStacks(facts = {}) {
-    for (const [stack, prefix] of [['TypeScript', 'ts'], ['Elixir', 'elixir']]) {
-      const reason = facts[`${prefix}_inputs_untracked`];
+    const files = stackSession.fileChecks.map(({ ruleId, prefix }) => [ruleId, prefix]);
+    for (const [stack, prefix] of [['TypeScript', 'ts'], ['Elixir', 'elixir'], ...files]) {
+      const reason = facts[`${prefix}_inputs_untracked`] ?? facts[`${prefix}_checker_missing`];
       if (reason) untrackedStacks.set(stack, reason);
       else if (facts[`${prefix}_input_digest`]) untrackedStacks.delete(stack);
     }
@@ -758,7 +760,7 @@ export function createPiHookController({
       maxElapsedMs,
       extraFacts: facts,
       // A role switch has already started watching the stack inputs.
-      ...(delivery.startAsMessage ? { tsContext: null, elixirContext: null } : stackSession.contexts()),
+      ...(delivery.startAsMessage ? { tsContext: null, elixirContext: null, fileChecks: [] } : stackSession.contexts()),
     });
 
     const startEvent = recordAndValidateEvent({
@@ -846,7 +848,7 @@ export function createPiHookController({
           event.observations = { ...event.observations, facts: { ...event.observations?.facts, ...unrecorded } };
         }
         // A saved result or finish must not disable a check restored from readable inputs.
-        for (const stack of ['ts', 'elixir']) {
+        for (const stack of ['ts', 'elixir', ...stackSession.fileChecks.map(({ prefix }) => prefix)]) {
           if (unrecorded[`${stack}_input_digest`]) delete event.observations?.facts?.[`${stack}_inputs_untracked`];
         }
       }

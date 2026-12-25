@@ -536,6 +536,32 @@ test('Pi integration: an unread diff holds a build open only when a team pack tu
   assert.match(JSON.stringify(optedIn.contexts.at(-1).messages), refusal);
 });
 
+// node --test --test-name-pattern='team file check' test/pi-integration.test.mjs
+test('Pi integration: a team file check refuses a finish until its command has passed', async () => {
+  const cli = (...args) => execFileSync(process.execPath, [CLI, ...args], { encoding: 'utf8' });
+  const use = (name, args) => () => piAi.fauxAssistantMessage([piAi.fauxToolCall(name, args)], { stopReason: 'toolUse' });
+  const run = await runInProcessPi({
+    prompt: 'Add a file.',
+    env: { PI_MODULATOR_ENGINE: 'v2', PI_MODULATOR_PROFILE: '', PI_MODULATOR_ROLE: 'build', PI_MODULATOR_NO_REVIEW: '1' },
+    setup: ({ dir, stateDir }) => {
+      const pack = JSON.parse(/```json\r?\n([\s\S]*?)```/.exec(readFileSync(new URL('../packs/README.md', import.meta.url), 'utf8'))[1]);
+      pack.rules[0].when.params.globs = ['src/**'];
+      pack.rules[0].expect.params.command_patterns = ['node --check *'];
+      mkdirSync(join(dir, '.modulator'));
+      writeFileSync(join(dir, '.modulator', 'pack.json'), JSON.stringify(pack));
+      cli('trust', 'approve', '--repo', dir, '--state-dir', stateDir);
+    },
+    responses: [
+      use('bash', { command: 'mkdir -p src && echo "export {};" > src/new.mjs' }),
+      () => piAi.fauxAssistantMessage('Done'),
+      use('bash', { command: 'node --check src/new.mjs' }),
+      () => piAi.fauxAssistantMessage('Done'),
+    ],
+  });
+  assert.match(JSON.stringify(run.contexts[2].messages), /The code changed after the last passing/);
+  assert.equal(run.contexts.length, 4, 'the finish after the check was accepted');
+});
+
 // node --test --test-name-pattern='without a UI' test/pi-integration.test.mjs
 test('Pi integration: a session without a UI warns once on stderr when records cannot be saved', async t => {
   const written = [];

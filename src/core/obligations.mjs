@@ -246,7 +246,7 @@ export function evaluateObligationsForEvent({
       const { when } = resolvedRule.rule;
       const trigger = registry.getDetector(when.detector);
       const state = createDetectorStateView(session, event, {
-        obligationsMap, openOrigins: openOriginsOf(resolvedRule.rule, obligationsMap),
+        obligationsMap, rule: resolvedRule.rule, openOrigins: openOriginsOf(resolvedRule.rule, obligationsMap),
       });
       const outcome = trigger.run(event, state, when.params);
       const result = parseDetectorOutcome(outcome);
@@ -331,6 +331,7 @@ export function evaluateObligationsForEvent({
           const stateView = createDetectorStateView(session, evalEvent, {
             obligationsMap,
             superseded,
+            rule,
             origin: Object.freeze({ ...obl.origin }),
             obligationId: obl.obligationId,
           });

@@ -157,6 +157,7 @@ function evaluateRuleTrigger(resolvedRule, event, session, registry, obligations
     if (!det || typeof det.run !== 'function') return { matched: false };
     const stateView = createDetectorStateView(session, event, {
       obligationsMap,
+      rule,
       openOrigins: openOriginsOf(rule, obligationsMap),
     });
     const out = det.run(event, stateView, w.params);

@@ -40,6 +40,76 @@ Tag a rule `verification` when it holds the finish until a check passes. `verify
 
 A rule's own `limit` also ends its refusals, without a warning, because its author chose that number. [Unresolved checks in Pi](../docs/cli-and-configuration.md#unresolved-checks-in-pi) describes how scripts can read the open checks.
 
+## Require a Command After Editing Files
+
+A team pack can hold a finish until a command has passed on the current content of the files it names. Use `files_edited` as `when.detector` and `command_passed_for_head` as `expect.detector`. This complete pack asks for `npm test` after a change to the code or its tests:
+
+```json
+{
+  "schema_version": "pathguided-modulator-rule-pack/v2",
+  "pack_id": "my-team-checks",
+  "layer": "team",
+  "version": "0.1.0",
+  "owner": "my-team",
+  "description": "Checks that must pass before a build finishes.",
+  "rules": [
+    {
+      "id": "test-before-finish",
+      "pack": "team",
+      "description": "Require the test suite to pass on the current code.",
+      "when": {
+        "event": "tool_result",
+        "role": "build",
+        "detector": "files_edited",
+        "params": {
+          "globs": ["src/**", "test/**", "package.json"],
+          "exclude_globs": ["**/*.md"]
+        }
+      },
+      "do": {
+        "tell": "When your edits are done, run `npm test` and fix what fails."
+      },
+      "expect": {
+        "detector": "command_passed_for_head",
+        "params": { "command_patterns": ["npm test", "npm run test"] },
+        "within_turns": 10
+      },
+      "if_ignored": {
+        "refuse": "The code changed after the last passing `npm test`. Run it by itself, without a pipe, and fix what fails."
+      },
+      "limit": { "per_session": 1 },
+      "tags": ["team", "verification"]
+    }
+  ]
+}
+```
+
+Save it as `.modulator/pack.json`, then stamp, validate and approve it:
+
+```sh
+modulator rule digest .modulator/pack.json --write
+modulator rule validate .modulator/pack.json
+modulator trust approve --pack-id my-team-checks
+```
+
+**Files.** `globs` and `exclude_globs` are relative to the repository root. `*` matches within one folder and `**` across folders. Braces, `?`, `!` and absolute paths are errors.
+
+- Modulator compares file content, so changes made by a shell command, deletions and renames count too. A commit changes nothing, and undoing the edits closes the check.
+- Files that Git ignores are not seen. Neither is anything inside `node_modules`.
+- Each rule may cover at most 4,000 files and 16 MiB. Above that its check is off. Modulator reads all of the files after each edit and shell command, so name only those that the command checks. In a repository with 20,000 files, a rule for 2,000 of them added about 0.2 seconds each time.
+
+**Commands.** The latest run of a command in `command_patterns` on the current content decides. A later edit of a matching file, a failed rerun, or a check that was still running during an edit leaves the check open.
+
+- A pattern matches the whole command. `npm test` does not accept `npm test -- one.test.js`, but `npm test*` does. Use `exclude_command_patterns` for options that check nothing, such as `* --collect-only*`. `--help` and `--version` never count.
+- `cd <folder> &&`, `timeout`, `env` and variables before the command are ignored. Name wrappers such as `make test` or `uv run pytest` as patterns of their own.
+- Exit code 0 must come from the command. `npm test || true`, `npm test; echo done`, a background job and a command inside `$(...)` do not count. A pipe such as `npm test | tail` counts only with `set -o pipefail`, or when Modulator can read the test runner's own totals.
+- In a monorepo, give each package its own rule with its own `globs`, and set `directory` (such as `"services/api"`) if the command must run in that folder.
+- One passing command is enough. If two commands must both pass, write two rules.
+
+**When the check is off.** The check does not hold the finish or skip the self-review when the files exceed the limit, when none of the commands is installed, or when the command could not start or found no tests. It is recorded as unknown and never as passed. In Pi, `/modulator status` gives the reason.
+
+**Where it works.** Pi, DSH and the headless harness. OpenCode cannot refuse a finish, so it rejects a team pack with such a rule.
+
 ## Model Exclusions
 
 Rules tuned specifically for affordable workhorse habits (such as serial-call batching, shell-edit reminders, review inspection nudges, and default isolated self-review) exclude high-cost frontier model families via `when.model.exclude` after router/provider prefix normalization. Universal ergonomics, safety, regression guards, and compiler/typecheck obligations apply across all models. Teams can override any rule's `when.model` condition at the `team` layer.

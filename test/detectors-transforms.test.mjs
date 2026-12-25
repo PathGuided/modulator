@@ -125,6 +125,9 @@ describe('Trusted Detector & Transform Registry Factory', () => {
       // Stack Elixir
       'elixir_source_edited',
       'elixir_compile_or_test_passed_for_head',
+      // File checks for any stack
+      'files_edited',
+      'command_passed_for_head',
       // Team example
       'rollback_verified',
     ];
