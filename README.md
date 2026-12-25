@@ -13,6 +13,7 @@ Event-driven runtime rules, completion gates, and isolated review for coding age
 | TypeScript or Elixir files change in a `build` | Refuse completion until a compiler or test check passes on the current revision. |
 | A `build` finishes on a workhorse model | Run one fresh-context review session on an isolated copy of the workspace (`fresh-self-review`). |
 | A reviewed `build` is about to finish | Ask another model you choose to check it once more ([second look](#review-by-another-model), off by default). |
+| A `build` in Pi is about to finish | Let one or two other models try to break it, and pass on only the failures that Modulator reproduced ([witness check](#review-by-another-model), off by default). |
 | You trial a new `.modulator/pack.json` team rule | Observe triggers in `silent` mode (`0` injected bytes) and score whether the model complied. |
 
 Runs interactively in **[Pi](https://www.npmjs.com/package/@earendil-works/pi-coding-agent) (`>= 1.9`)** with four workflow skills (`spec`, `build`, `review`, `rule`), and headless as a zero-dependency plugin for **[DeepSeek Harness (`dsh`)](docs/adapters/dsh-adapter.md)** and **[OpenCode](docs/adapters/opencode-adapter.md)**. In **[Claude Code](docs/adapters/claude-code-adapter.md)** it runs through hooks. New harnesses connect to the same engine and `.modulator/` rule packs through a [7-capability adapter contract](docs/adapters/README.md#adding-a-new-harness-adapter).
@@ -54,7 +55,15 @@ modulator init             # write .modulator/config.json and print the start co
 modulator summary          # after a session: held finishes, reviews and spend
 ```
 
-`init` detects the project's stacks and prints the start commands for each harness it finds on `PATH`: Pi, `dsh`, OpenCode or Claude Code. It starts and installs nothing. Add `--review-model <provider/model>` or `--second-look <provider/model>` to include [review by another model](#review-by-another-model) in the commands. See [all `init` options](docs/getting-started.md#set-up-a-project-with-modulator-init).
+`init` detects the project's stacks and prints the start commands for each harness it finds on `PATH`: Pi, `dsh`, OpenCode or Claude Code. It starts and installs nothing. Add `--review-model <provider/model>` or `--second-look <provider/model>` to include [review by another model](#review-by-another-model) in the commands.
+
+In Pi, start with the [witness check](#review-by-another-model): another model writes probes against the finished build, and Modulator runs them itself. Save your choice once, and every Pi `build` uses it:
+
+```sh
+modulator init --witness <provider/model> --write-user-config
+```
+
+See [all `init` options](docs/getting-started.md#set-up-a-project-with-modulator-init).
 
 ### 3. Install in Pi (`7/7` capabilities + 4 skills)
 
@@ -189,6 +198,20 @@ Adapters collect evidence such as file excerpts, Git state, and compiler results
 
 ### Review by another model
 
+**In Pi, start with the witness check.** One or two other models each try to break the finished build in a disposable copy of the project. Modulator runs their probes again in a fresh copy, so the builder gets only reproduced failures. After the repair, it runs the same probes once more. The witness check is off until you name a model:
+
+```sh
+pi --modulator-role build --modulator-witness provider/model-a,other-provider/model-b
+```
+
+To use it in every Pi `build`, put this in `~/.config/modulator/config.json`, or let `modulator init --witness <models> --write-user-config` do it:
+
+```json
+{ "witness_models": ["provider/model-a", "other-provider/model-b"] }
+```
+
+It replaces the review by the build's own model, unless you also choose a review model. Each witness provider bills a session with several requests. The model can run shell commands, and the copies are not a sandbox. See [cost, limits and safety](docs/cli-and-configuration.md#witness-check-in-pi). `dsh`, Claude Code and `modulator-harness` do not have the witness check yet. They support the second look below.
+
 A `build` can use one model for its isolated review and another for a second look, which runs once after the review passes or its findings are repaired. The second look is off until you name a model.
 
 | Harness | Isolated review | Choose the review model | Turn on the second look |
@@ -200,7 +223,7 @@ A `build` can use one model for its isolated review and another for a second loo
 
 OpenCode has no reviews. Each model's provider bills its requests and receives your changes and the task. In Pi and `dsh`, a frontier build model gets neither step by default.
 
-To use the same models in every Pi session, set `review_model` and `second_look_model` in [`~/.config/modulator/config.json`](docs/cli-and-configuration.md#your-own-defaults-for-pi). Only Pi reads this file, and a repository cannot set these models.
+To use the same models in every Pi session, set `review_model`, `second_look_model` and `witness_models` in [`~/.config/modulator/config.json`](docs/cli-and-configuration.md#your-own-defaults-for-pi). Only Pi reads this file, and a repository cannot set these models.
 
 ### Three-layer rule precedence (`team > stack > universal`)
 

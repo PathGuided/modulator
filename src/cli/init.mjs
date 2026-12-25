@@ -1,11 +1,12 @@
 // `modulator init`: write a minimal `.modulator/config.json` and print the commands for each installed harness.
+// Models never go in that file. `--write-user-config` saves them in the user's own config instead.
 import { accessSync, constants, existsSync, readFileSync, statSync } from 'node:fs';
 import { homedir } from 'node:os';
-import { delimiter, isAbsolute, join, resolve } from 'node:path';
+import { delimiter, dirname, isAbsolute, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { checkoutRoot } from '../adapters/dsh/index.mjs';
 import { buildOpenCodeAdapterCapabilities } from '../adapters/opencode/index.mjs';
-import { RE_MODEL_REFERENCE } from '../config/user-config.mjs';
+import { RE_MODEL_REFERENCE, parseWitnessModels, userConfigPath } from '../config/user-config.mjs';
 import { checkRuleCapabilities } from '../contracts/index.mjs';
 import { detectStacks } from '../packs/detect-stacks.mjs';
 import {
@@ -14,6 +15,7 @@ import {
 import { canonicalizeRepoPath, checkStoreFile, isPathInsideDir, writeFileAtomic } from '../packs/local-files.mjs';
 
 const HARNESSES = Object.freeze({ pi: 'Pi', dsh: 'DeepSeek Harness', opencode: 'OpenCode', claude: 'Claude Code' });
+const MAX_USER_CONFIG_BYTES = 64 * 1024; // Pi ignores a larger file.
 const RE_PROVIDER = /^[A-Za-z0-9][\w.-]{0,63}$/;
 const sourcePath = (path) => fileURLToPath(new URL(path, import.meta.url));
 
@@ -24,6 +26,52 @@ export function checkInitFlags(flags) {
   for (const name of ['review-model', 'second-look']) {
     if (flags[name] !== undefined && !RE_MODEL_REFERENCE.test(flags[name])) throw new Error(`Expected --${name} <provider/model>`);
   }
+  if (flags.witness !== undefined && !parseWitnessModels(flags.witness)) {
+    throw new Error('Expected --witness <provider/model[,provider/model]> with one or two models');
+  }
+  if (flags['write-user-config'] && !Object.keys(userSettings(flags)).length) {
+    throw new Error('--write-user-config needs --witness, --second-look or --review-model');
+  }
+}
+
+/** The chosen models under their names in the user's own config. */
+function userSettings(flags) {
+  return {
+    ...(flags['review-model'] && { review_model: flags['review-model'] }),
+    ...(flags['second-look'] && { second_look_model: flags['second-look'] }),
+    ...(flags.witness && { witness_models: parseWitnessModels(flags.witness) }),
+  };
+}
+
+/**
+ * Work out the change to the user's own config, without writing it. Throws if Pi would not read the
+ * file or if it cannot be changed safely. Messages never quote the file.
+ */
+function planUserConfig(settings, root, env) {
+  const path = userConfigPath(env);
+  if (!path) throw new Error('MODULATOR_USER_CONFIG is empty, which turns the user config off. Unset it or give it a path.');
+  // Pi ignores a config inside the project, also when a link on the way leads out of it.
+  const checkout = checkoutRoot(root);
+  for (let at = path; ; at = dirname(at)) {
+    if (isPathInsideDir(at, checkout)) throw new Error(`Refused to write the user config inside the project: ${path}`);
+    if (dirname(at) === at) break;
+  }
+  const stat = checkStoreFile(path);
+  if (!stat) return { path, status: 'created', settings, text: `${JSON.stringify(settings, null, 2)}\n` };
+  if (stat.size > MAX_USER_CONFIG_BYTES) throw new Error(`${path} is too large to be a user config`);
+  const previous = readFileSync(path, 'utf8');
+  let data;
+  try {
+    data = JSON.parse(previous);
+  } catch {
+    throw new Error(`${path} is not valid JSON. Correct it, then run init again.`);
+  }
+  if (!data || typeof data !== 'object' || Array.isArray(data)) throw new Error(`${path} is not a JSON object. Correct it, then run init again.`);
+  const merged = { ...data, ...settings };
+  if (JSON.stringify(merged) === JSON.stringify(data)) return { path, status: 'unchanged', settings };
+  const backupPath = `${path}.bak`;
+  checkStoreFile(backupPath);
+  return { path, status: 'updated', settings, text: `${JSON.stringify(merged, null, 2)}\n`, previous, backupPath };
 }
 
 const shellQuote = (text) => /^[\w./:@+-]+$/.test(text) ? text : `'${text.replaceAll("'", `'\\''`)}'`;
@@ -66,15 +114,20 @@ function rulesOpenCodeCannotRun(stacks) {
     .map((rule) => rule.id);
 }
 
-function nextSteps(id, { config, reviewModel, secondLook, env }) {
+function nextSteps(id, { config, reviewModel, secondLook, witness, env }) {
   const task = '"Implement and verify the change"';
   if (id === 'pi') {
+    // The witness check takes the place of a review by the build's own model.
+    const checks = [
+      (reviewModel || !witness) && 'one review', secondLook && 'one second look',
+      witness && `one witness check by ${witness.length > 1 ? 'each of the two models' : witness[0]}`,
+    ].filter(Boolean).join(' and ');
     return {
       commands: [
         'pi install git:github.com/PathGuided/modulator',
-        `pi --modulator-role build${reviewModel ? ` --modulator-review-model ${reviewModel}` : ''}${secondLook ? ` --modulator-second-look ${secondLook}` : ''}`,
+        `pi --modulator-role build${reviewModel ? ` --modulator-review-model ${reviewModel}` : ''}${secondLook ? ` --modulator-second-look ${secondLook}` : ''}${witness ? ` --modulator-witness ${witness.join(',')}` : ''}`,
       ],
-      note: `Install once. The build role turns on finish checks${config.mode === 'active' ? ` and may start one review${secondLook ? ' and one second look' : ''}, billed by your provider` : ''}.`,
+      note: `Install once. The build role turns on finish checks${config.mode === 'active' ? ` and may start ${checks}, billed by your provider` : ''}.`,
     };
   }
   if (id === 'dsh') {
@@ -145,28 +198,40 @@ export function cmdInit(flags, io, env = process.env) {
   if (!isPathInsideDir(configPath, root)) throw new Error(`Refused to write outside the project: ${configPath}`);
 
   const stacks = detectStacks(root);
-  const config = {
+  const generated = {
     schema_version: 'pathguided-modulator-config/v2',
     // An empty list would turn automatic detection off for a stack that is added later.
     ...(stacks.length ? { stacks: stacks.map(({ stack }) => stack) } : {}),
     mode: flags.mode ?? 'active',
   };
-  const check = validateRepoConfig(config);
+  const check = validateRepoConfig(generated);
   if (!check.ok) throw new Error(`Generated config is invalid: ${check.errors.join('; ')}`);
-  const text = `${JSON.stringify(config, null, 2)}\n`;
+  const text = `${JSON.stringify(generated, null, 2)}\n`;
 
   const exists = Boolean(checkStoreFile(configPath));
   const unchanged = exists && readFileSync(configPath, 'utf8') === text;
   const dryRun = Boolean(flags['dry-run']);
-  if (exists && !unchanged && !flags.force && !dryRun) {
+  const settings = userSettings(flags);
+  const witness = settings.witness_models;
+  // Someone who adds a witness to a project that is already set up wants to keep its config.
+  const wantsModels = witness || flags['write-user-config'];
+  const own = exists && !unchanged && !flags.force && !flags.mode && wantsModels ? loadRepoConfig(root).config : null;
+  const config = own ? { ...own, mode: own.mode ?? 'active' } : generated;
+  if (exists && !unchanged && !own && !flags.force && !dryRun) {
     const error = `Refusing to overwrite ${configPath}. Use --dry-run to see the new config or --force to replace it.`;
     if (flags.json) io.stdout(`${JSON.stringify({ ok: false, status: 'refused', config_path: configPath, error }, null, 2)}\n`);
     else io.stderr(`${error}\n`);
     return 1;
   }
-  const dropped = unchanged ? [] : Object.keys(loadRepoConfig(root).config ?? {}).filter((key) => !Object.hasOwn(config, key));
-  const status = unchanged ? 'unchanged' : dryRun ? 'preview' : exists ? 'replaced' : 'created';
+  // Before the first write, so that a user config that cannot be changed leaves the project as it was.
+  const userConfig = flags['write-user-config'] ? planUserConfig(settings, root, env) : null;
+  const dropped = unchanged || own ? [] : Object.keys(loadRepoConfig(root).config ?? {}).filter((key) => !Object.hasOwn(generated, key));
+  const status = own ? 'kept' : unchanged ? 'unchanged' : dryRun ? 'preview' : exists ? 'replaced' : 'created';
   if (status === 'created' || status === 'replaced') writeFileAtomic(configPath, text);
+  if (userConfig?.text && !dryRun) {
+    if (userConfig.previous !== undefined) writeFileAtomic(userConfig.backupPath, userConfig.previous);
+    writeFileAtomic(userConfig.path, userConfig.text);
+  }
 
   const reviewModel = flags['review-model'];
   const secondLook = flags['second-look'];
@@ -174,15 +239,24 @@ export function cmdInit(flags, io, env = process.env) {
   const hasPi = found.some(({ id }) => id === 'pi');
   const reviewsWithoutPi = found.some(({ id }) => id === 'dsh' || id === 'claude');
   if (hasPi) found.push({ id: 'modulator-harness', name: 'modulator-harness', path: sourcePath('./harness.mjs') });
-  const harnesses = found.map((harness) => ({ ...harness, ...nextSteps(harness.id, { config, reviewModel, secondLook, env }) }));
+  const harnesses = found.map((harness) => ({ ...harness, ...nextSteps(harness.id, { config, reviewModel, secondLook, witness, env }) }));
   const providers = hasPi ? listPiProviders(env) : [];
 
   const notes = [];
   if (dropped.length) notes.push(`${dryRun ? 'Replacing the config would remove' : 'Removed'} these settings: ${dropped.join(', ')}.`);
-  if (stacks.length) notes.push('The stacks list replaces automatic detection. Run "modulator init --force" after you add a stack.');
+  if (stacks.length && !own) notes.push('The stacks list replaces automatic detection. Run "modulator init --force" after you add a stack.');
   const checkout = checkoutRoot(root);
   if (canonicalizeRepoPath(checkout) !== canonicalizeRepoPath(root)) {
     notes.push(`dsh, OpenCode and Claude Code read the config of the checkout root, ${checkout}, not of this folder.`);
+  }
+  if (witness) {
+    if (!hasPi) notes.push('Pi is not on PATH. Install it first, because only Pi runs the witness check.');
+    const others = found.filter(({ id }) => id !== 'pi').map(({ name }) => name);
+    if (others.length) {
+      notes.push(`Only Pi runs the witness check for now. The commands for ${others.join(', ')} leave it out. dsh, Claude Code and modulator-harness support --second-look.`);
+    }
+    if (config.mode !== 'active') notes.push(`The witness check does not run in ${config.mode} mode.`);
+    notes.push('Each witness provider bills its requests and receives the task, your messages, your changes and the files its model reads. The model can run shell commands in a copy of the project, which is not a sandbox.');
   }
   if (secondLook) {
     if (hasPi) {
@@ -197,15 +271,26 @@ export function cmdInit(flags, io, env = process.env) {
     } else if (!reviewsWithoutPi) {
       notes.push(`Pi, dsh and Claude Code are not on PATH, so no command uses ${reviewModel}.`);
     }
-  } else if (!secondLook && providers.length > 1) {
+  } else if (!secondLook && !witness && providers.length > 1) {
     const names = `${providers.slice(0, 4).join(', ')}${providers.length > 4 ? ', ...' : ''}`;
-    notes.push(`Pi has ${providers.length} providers (${names}). For a review by another model, add --modulator-review-model <provider/model>. Its provider bills the review and receives your code changes, spec and messages.`);
+    notes.push(`Pi has ${providers.length} providers (${names}). For a review by another model, add --modulator-review-model <provider/model>. Its provider bills the review and receives your code changes, spec and messages. To let another model test the finished build, run init with --witness <provider/model>.`);
   }
+
+  // Loads the extension from this checkout, so it also works before `pi install`.
+  const witnessCommand = witness
+    && `pi -e ${shellQuote(sourcePath('../../extensions/modulator.ts'))} --modulator-role build --modulator-witness ${witness.join(',')}`;
+  const userPath = userConfig?.path ?? userConfigPath(env);
+  const userStatus = userConfig && (dryRun && userConfig.text ? 'preview' : userConfig.status);
 
   if (flags.json) {
     io.stdout(`${JSON.stringify({
       ok: true, status, dry_run: dryRun, repo_path: root, config_path: configPath, config,
-      detected_stacks: stacks, harnesses, pi_providers: providers, review_model: reviewModel ?? null, second_look: secondLook ?? null, notes,
+      detected_stacks: stacks, harnesses, pi_providers: providers, review_model: reviewModel ?? null, second_look: secondLook ?? null,
+      witness: witness ? { models: witness, command: witnessCommand } : null,
+      user_config: witness || userConfig ? {
+        path: userPath, status: userStatus ?? 'not_written', settings, backup_path: (!dryRun && userConfig?.backupPath) || null,
+      } : null,
+      notes,
     }, null, 2)}\n`);
     return 0;
   }
@@ -213,8 +298,23 @@ export function cmdInit(flags, io, env = process.env) {
     created: `Created ${configPath}`,
     replaced: `Replaced ${configPath}`,
     unchanged: `${configPath} is up to date`,
+    kept: `Kept ${configPath} as it is`,
     preview: `Dry run. ${exists ? 'With --force, init would replace' : 'Init would create'} ${configPath}:\n${text.trimEnd()}`,
   }[status];
+  const snippet = JSON.stringify(settings);
+  const saved = userConfig ? {
+    created: [`Created ${userPath} with ${snippet}`],
+    updated: [`Updated ${userPath} with ${snippet}`, `  # The previous version is in ${userConfig.backupPath}.`],
+    unchanged: [`${userPath} already has ${snippet}`],
+    preview: [`Dry run. Init would ${userConfig.previous === undefined ? 'create' : 'update'} ${userPath} with ${snippet}`],
+  }[userStatus].concat('  # Every Pi build uses these models without a flag. Flags and environment variables come first.') : [];
+  const setup = witness ? [
+    '', 'Witness check (another model tries to break the finished build with probes that Modulator runs again)',
+    '  # For one session, without installing:', `  ${witnessCommand}`,
+    ...(userConfig ? [] : userPath
+      ? [`  # For every Pi build, add this to ${userPath}, or run init again with --write-user-config:`, `  ${snippet}`]
+      : ['  # MODULATOR_USER_CONFIG is empty, so Pi reads no user config. Unset it to save the models there.']),
+  ] : [];
   const cli = findCommand('modulator', env) ? 'modulator' : `node ${shellQuote(sourcePath('./modulator.mjs'))}`;
   io.stdout([
     title,
@@ -222,6 +322,8 @@ export function cmdInit(flags, io, env = process.env) {
     `Mode:   ${config.mode}`,
     ...harnesses.flatMap(({ name, commands, note }) => ['', name, ...commands.map((command) => `  ${command}`), `  # ${note}`]),
     ...(harnesses.length ? [] : ['', 'No harness found on PATH (looked for pi, dsh, opencode, claude). Install one, then run init again.']),
+    ...setup,
+    ...(saved.length ? ['', ...saved] : []),
     ...(notes.length ? ['', ...notes.map((note) => `Note: ${note}`)] : []),
     '',
     `After a session, run: ${cli} summary`,
