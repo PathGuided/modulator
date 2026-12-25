@@ -1237,7 +1237,7 @@ export function createPiHookController({
       extraFacts: {
         ...shellFact(),
         ...frameworkFacts(engine, sessionCwd, role, toolName, pathVal),
-        ...stackFileFacts(engine, sessionCwd, role, toolName, pathVal),
+        ...stackFileFacts(engine, sessionCwd, role, toolName, pathVal, inputObj),
       },
       ...stackSession.contexts(tracked?.startDigests, exitCode, checked.exitCode),
     });

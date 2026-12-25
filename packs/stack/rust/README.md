@@ -1,6 +1,10 @@
 # Rust Stack Pack (`pathguided-stack-rust`)
 
-Conservative stack pack for Rust projects that use Cargo (`packs/stack/rust/pack.json`). It has one rule and applies to `build`.
+Conservative stack pack for Rust projects that use Cargo (`packs/stack/rust/pack.json`). It applies to `build`.
+
+## `rust-error`
+
+A [native edit](../../../docs/stack-signals.md) that adds a panic site in a fallible function can prompt a review of how the caller should receive the error.
 
 ## `rust-check-before-finish`
 

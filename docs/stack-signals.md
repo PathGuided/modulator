@@ -18,3 +18,11 @@ For example, changing `apps/shop/prisma/schema.prisma` can affect queries in the
 - The `stack_signal` detector replays the adapter’s recorded signal IDs. It does not open files during replay. The signal list carries no source text.
 
 Run `node --test test/stack-signals.test.mjs` for offline examples of delivery, suppression and replay.
+
+## Type safety, fallible functions and server boundaries
+
+- **TypeScript** — `typescript-safety` compares the count of line directives `@ts-ignore` and `@ts-nocheck` and casts `as any` and `as unknown as` before and after a native edit in a TypeScript project. A replacement of one escape with another can go undetected.
+- **Rust** — `rust-error` looks for an increase in panic sites such as `unwrap()` or `expect()` inside functions returning `Result` in a Cargo package’s `src/` tree. It stops at the first ordinary test attribute or test module. It cannot decide whether a panic is justified.
+- **Next.js** — `next-boundary` looks for a server import when reading an App Router page or layout. It skips an explicit client component and ambiguous Expo routes. The [version reminder](behavior-context.md) may also apply.
+
+For the first two checks the adapter uses the current file and up to 16 exact replacements to reconstruct the previous text. Each replacement must have a single, nonempty match. Files and reconstructed inputs are limited to 131,072 UTF-16 code units. Missing edits, ambiguous anchors, whole-file writes and shell edits stay silent. The comparisons use lexical patterns. Macros, unusual quoting, nested functions and generated code can fool them. Only the signal ID goes into the signal list.
