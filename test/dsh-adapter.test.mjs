@@ -65,7 +65,9 @@ import {
 const REPO_ROOT = resolve(fileURLToPath(new URL('..', import.meta.url)));
 const PLUGIN_MODULE_PATH = resolve(REPO_ROOT, 'src/adapters/dsh/plugin.mjs');
 
-function makeTempWorkspace(prefix = 'dsh-adapter-test-') {
+const WITH_COMPILER = { devDependencies: { typescript: '^5.9.0' } };
+
+function makeTempWorkspace(prefix = 'dsh-adapter-test-', manifest = {}) {
   const outer = mkdtempSync(join(tmpdir(), prefix));
   const repoDir = join(outer, 'repo');
   const stateDir = join(outer, 'state');
@@ -75,7 +77,7 @@ function makeTempWorkspace(prefix = 'dsh-adapter-test-') {
   mkdirSync(scratchDir, { recursive: true });
 
   const files = {
-    'package.json': '{"name":"dsh-fixture","type":"module"}\n',
+    'package.json': `${JSON.stringify({ name: 'dsh-fixture', type: 'module', ...manifest })}\n`,
     'src/app.ts': 'export function greet(name: string): string {\n  return `hello ${name}`;\n}\n',
     'sample.txt': 'line one\nline two\nline three\n',
   };
@@ -1236,7 +1238,7 @@ describe('DeepSeek Harness (dsh) v2 Adapter & Cordis Plugin (offline)', () => {
   });
 
   it('holds build finish open via agent/turn-stopping + agent.steer() and gates chat role cleanly', async (t) => {
-    const ws = makeTempWorkspace();
+    const ws = makeTempWorkspace(undefined, WITH_COMPILER);
     t.after(() => ws.cleanup());
 
     // 1. Build role with `typescript-node` stack pack refuses finish until `tsc` passes.
@@ -1316,7 +1318,7 @@ describe('DeepSeek Harness (dsh) v2 Adapter & Cordis Plugin (offline)', () => {
   // node --test --test-name-pattern='unresolved checks' test/dsh-adapter.test.mjs
   describe('unresolved checks when a turn ends', () => {
     function start(t, options = {}) {
-      const ws = makeTempWorkspace();
+      const ws = makeTempWorkspace(undefined, WITH_COMPILER);
       t.after(() => ws.cleanup());
       const cordis = createCordisMock({ cwd: ws.repoDir });
       const logged = [];
