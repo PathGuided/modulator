@@ -41,9 +41,11 @@ class _Bridge:
             atexit.unregister(self.close)
 
     def request(self, payload):
+        # Encode first: a value that JSON cannot hold must not end the other sessions' process.
+        line = json.dumps(payload, allow_nan=False).encode() + b"\n"
         with self.lock:
             if self.process is None:
-                if payload["event"] == "end":
+                if payload["event"] in ("end", "compact"):
                     return {}
                 self.process = subprocess.Popen(
                     ["node", str(_BRIDGE)],
@@ -56,7 +58,7 @@ class _Bridge:
             timeout.daemon = True
             timeout.start()
             try:
-                proc.stdin.write(json.dumps(payload, allow_nan=False).encode() + b"\n")
+                proc.stdin.write(line)
                 proc.stdin.flush()
                 reply = json.loads(proc.stdout.readline())
                 if not isinstance(reply, dict):
@@ -97,7 +99,7 @@ def register(ctx):
     def send(event, session_id, **fields):
         if not session_id:
             return {}
-        if event != "end":
+        if event not in ("end", "compact"):
             try:
                 cwd = _workspace(ctx)
             except (OSError, ValueError, RuntimeError):
@@ -109,7 +111,8 @@ def register(ctx):
             reply = bridge.request({"event": event, "session_id": session_id, **fields})
         except (OSError, ValueError, TypeError):
             # Do not log prompts, tool arguments, results or exception details.
-            message = "Modulator bridge unavailable. Check the Node installation and Hermes plugin."
+            message = ("Modulator bridge unavailable. Check that Node.js 22.19 or later is on PATH, "
+                       "or start Hermes with HERMES_MODULATOR_MODE=off to work without Modulator.")
             _LOG.warning(message)
             return {"block": mode != "silent", "message": message} if event == "tool_call" else {}
         if reply.get("warning"):
@@ -145,9 +148,18 @@ def register(ctx):
         # Reset names the new session. The classic CLI finalizes the old one separately.
         send("end", old_session_id)
 
+    def subagent_stop(child_session_id=None, **_):
+        # Hermes does not finalize the sessions of its subagents.
+        send("end", child_session_id)
+
+    def compact(session_id=None, old_session_id="", kind="", **_):
+        send("compact", session_id, old_session_id=old_session_id, kind=kind)
+
     ctx.register_hook("pre_llm_call", start)
     ctx.register_hook("pre_tool_call", tool_call)
     ctx.register_hook("transform_tool_result", tool_result)
     ctx.register_hook("pre_verify", finish)
     ctx.register_hook("on_session_finalize", end)
     ctx.register_hook("on_session_reset", reset)
+    ctx.register_hook("subagent_stop", subagent_stop)
+    ctx.register_hook("post_compaction", compact)

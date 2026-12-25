@@ -13,6 +13,7 @@
     "pi",
     "deepseek-harness",
     "opencode",
+    "hermes-agent",
     "llm"
   ],
   "files": [

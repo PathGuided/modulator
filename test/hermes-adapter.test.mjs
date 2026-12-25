@@ -94,6 +94,12 @@ assert call(**args) is None
 os.environ["TERMINAL_ENV"] = "local"
 assert "typecheck" in ctx.hooks["pre_llm_call"](session_id="local", model="offline")["context"]
 assert "Scope this lookup" in call(**args)["message"]
+# A value that JSON cannot hold must not end the process that keeps the session.
+assert call(**dict(args, args={"path": ".", "limit": float("nan")}))["action"] == "block"
+assert ctx.hooks["pre_llm_call"](session_id="local", model="offline") is None
+ctx.hooks["post_compaction"](session_id="local", old_session_id="", kind="summarize", reason="manual")
+assert "typecheck" in ctx.hooks["pre_llm_call"](session_id="local", model="offline")["context"]
+ctx.hooks["subagent_stop"](parent_session_id="local", child_session_id="child")
 ctx.hooks["on_session_finalize"](session_id="local")
 `, plugin], { cwd, env: { ...process.env, ...env, HERMES_MODULATOR_MODE: 'active' }, encoding: 'utf8' });
   if (smoke.error?.code === 'ENOENT') return t.skip('python3 is unavailable');
@@ -131,4 +137,74 @@ test('only a completed foreground typecheck clears a Hermes build reminder', asy
     await send('tool_result', { ...check, result: JSON.stringify({ ...output, output: '' }) });
     assert.equal(Boolean((await send('finish')).block), shouldRefuse, JSON.stringify({ output, background }));
   }
+});
+
+async function editThenRun(t, args, result = { output: '', exit_code: 0, error: null }) {
+  const ws = workspace(t);
+  await ws.send('tool_call', write);
+  writeFileSync(join(ws.cwd, write.args.path), write.args.content);
+  await ws.send('tool_result', { ...write, result: '{"success":true}' });
+  for (const [index, step] of args(ws.cwd).entries()) {
+    const run = { tool_name: 'terminal', tool_call_id: `c${index}`, args: step.args };
+    await ws.send('tool_call', run);
+    await ws.send('tool_result', { ...run, result: JSON.stringify({ ...result, ...step.result }) });
+  }
+  return Boolean((await ws.send('finish')).block);
+}
+
+test('a Hermes typecheck counts only when it ran in this project', async t => {
+  const command = 'tsc --noEmit';
+  const cases = [
+    ['workdir elsewhere', cwd => [{ args: { command, workdir: join(cwd, '..') } }], true],
+    ['workdir is the project', cwd => [{ args: { command, workdir: cwd } }], false],
+    ['an earlier cd elsewhere', cwd => [
+      { args: { command: 'cd ..' }, result: { cwd: join(cwd, '..') } }, { args: { command } },
+    ], true],
+    ['a cd elsewhere and back', cwd => [
+      { args: { command: 'cd ..' }, result: { cwd: join(cwd, '..') } },
+      { args: { command: 'cd -' }, result: { cwd } }, { args: { command } },
+    ], false],
+  ];
+  await Promise.all(cases.map(async ([name, steps, refused]) =>
+    assert.equal(await editThenRun(t, steps), refused, name)));
+});
+
+test('a Hermes command without an outcome is not a failed check', async t => {
+  const cases = [
+    ['failed', { exit_code: 1 }, true],
+    ['yielded', { exit_code: null, status: 'yielded_to_background' }, false],
+    ['refused', { exit_code: -1, error: 'BLOCKED', status: 'blocked' }, false],
+    ['interrupted', { exit_code: 130, output: '[Command interrupted]' }, false],
+    ['timed out', { exit_code: 124, output: '[Command timed out after 180s]' }, false],
+  ];
+  await Promise.all(cases.map(async ([name, second, refused]) => {
+    const { send, cwd } = workspace(t);
+    rmSync(join(cwd, 'tsconfig.json'));
+    const edit = { tool_name: 'write_file', tool_call_id: 'w', args: { path: 'entry.js', content: 'let x = 1;' } };
+    for (const [id, result] of [['1', { exit_code: 0 }], ['2', second]]) {
+      const run = { tool_name: 'terminal', tool_call_id: id, args: { command: 'npm test' } };
+      await send('tool_call', run);
+      await send('tool_result', { ...run, result: JSON.stringify({ output: '', error: null, ...result }) });
+      if (id === '1') {
+        await send('tool_call', edit);
+        writeFileSync(join(cwd, 'entry.js'), edit.args.content);
+        await send('tool_result', { ...edit, result: '{"success":true}' });
+      }
+    }
+    assert.equal(Boolean((await send('finish')).block), refused, name);
+  }));
+});
+
+test('Hermes gets the start text once, and again after a compaction that can rename the session', async t => {
+  const { send, cwd } = workspace(t);
+  assert.match((await send('start')).message, /typecheck/);
+  assert.equal((await send('start')).message, undefined);
+  await send('tool_call', write);
+  writeFileSync(join(cwd, write.args.path), write.args.content);
+  await send('tool_result', { ...write, result: '{"success":true}' });
+  await send('compact', { kind: 'prune_tool_results' });
+  assert.equal((await send('start')).message, undefined);
+  await send('compact', { session_id: 'two', old_session_id: 'one', kind: 'summarize' });
+  assert.match((await send('start', { session_id: 'two' })).message, /typecheck/);
+  assert.equal((await send('finish', { session_id: 'two' })).block, true);
 });

@@ -1,6 +1,7 @@
 // Hermes provides tool and lifecycle hooks. The same host-independent controller
 // as modulator-harness supplies observations, budgets, notes and refusals.
-import { join, resolve } from 'node:path';
+import { homedir } from 'node:os';
+import { isAbsolute, join, resolve } from 'node:path';
 import { RUN_MODE_SET } from '../../contracts/index.mjs';
 import { createEngine } from '../../core/index.mjs';
 import { createDefaultRegistry } from '../../detectors/index.mjs';
@@ -22,38 +23,60 @@ export function buildHermesAdapterCapabilities() {
   });
 }
 
-function toolEvent({ tool_name, tool_call_id, args = {} }) {
+const shellQuote = text => `'${text.replaceAll("'", `'\\''`)}'`;
+
+/** Name the call as the shared controller knows it. `folder` is where Hermes resolves relative paths now. */
+function toolEvent({ tool_name, tool_call_id, args = {} }, { cwd, folder }) {
   const event = { toolCallId: tool_call_id || undefined, input: args };
+  const inFolder = path => resolve(folder, path.replace(/^~(?=\/|$)/, homedir()));
+  const input = typeof args.path === 'string' && folder !== cwd ? { ...args, path: inFolder(args.path) } : args;
   switch (tool_name) {
-    case 'terminal': return { ...event, toolName: 'bash' };
-    case 'read_file': return { ...event, toolName: 'read' };
-    case 'write_file': return { ...event, toolName: 'write' };
-    case 'search_files': return { ...event, toolName: args.target === 'files' ? 'find' : 'grep' };
+    case 'terminal': {
+      // A check that ran in another folder proves nothing about this project, so show where it ran.
+      const ranIn = typeof args.workdir === 'string' && args.workdir ? inFolder(args.workdir) : folder;
+      const moved = ranIn !== cwd && typeof args.command === 'string';
+      return { ...event, toolName: 'bash', input: moved ? { ...args, command: `cd ${shellQuote(ranIn)} && ${args.command}` } : args };
+    }
+    case 'read_file': return { ...event, toolName: 'read', input };
+    case 'write_file': return { ...event, toolName: 'write', input };
+    // Without a path, `target` ("files" or "content") would be read as one.
+    case 'search_files': return {
+      ...event, toolName: args.target === 'files' ? 'find' : 'grep', input: { ...input, path: input.path ?? (folder === cwd ? '.' : folder) },
+    };
     case 'patch': return {
       ...event, toolName: 'edit',
-      input: { ...args, oldText: args.old_string, newText: args.new_string },
+      input: { ...input, oldText: args.old_string, newText: args.new_string },
     };
     default: return { ...event, toolName: tool_name };
   }
 }
 
-async function toolResult(controller, request) {
-  const event = toolEvent(request);
+async function toolResult(session, request) {
+  const { controller } = session;
+  const event = toolEvent(request, session);
   const raw = request.result;
   let data;
   try { data = JSON.parse(raw); } catch { /* Some tools return plain text. */ }
   // A failed read can have an empty content field and a useful error string.
   const field = ['output', 'content', 'diff'].find(key => typeof data?.[key] === 'string' && data[key]);
   const text = field ? data[field] : raw;
+  const shell = event.toolName === 'bash';
   const exitCode = data?.exit_code;
-  // A background launch or a missing exit code cannot verify a command.
-  const isError = request.status === 'error' || Boolean(data?.error) || data?.success === false ||
-    (event.toolName === 'bash' && (exitCode !== 0 || event.input.background === true));
+  const failed = request.status === 'error' || Boolean(data?.error) || data?.success === false;
+  const timedOut = shell && exitCode === 124 && /Command timed out after \d+ ?s/.test(`${text}\n${data?.error ?? ''}`);
+  // Hermes adds a `status` only to a command that it refused, could not start or moved to the background. Such
+  // a command, or an interrupted one, neither passed nor failed.
+  const cancelled = shell && (event.input.background === true || typeof data?.status === 'string' || exitCode === -1 ||
+    (exitCode === 130 && text.includes('[Command interrupted]')) || (exitCode == null && !failed));
   const changed = await controller.onToolResult({
-    ...event, isError, exitCode, content: [{ type: 'text', text }],
+    ...event, cancelled, timedOut, content: [{ type: 'text', text }],
+    isError: !cancelled && (failed || (shell && exitCode !== 0)), exitCode: cancelled || timedOut ? null : exitCode,
   });
+  // Hermes reports a `cd` that stays in force for later commands and relative paths.
+  if (shell && !event.input.workdir && typeof data?.cwd === 'string' && isAbsolute(data.cwd)) session.folder = data.cwd;
   if (!changed) return {};
   const [first, ...notes] = changed.content.map(part => part.text);
+  if (notes.length && request.tool_call_id) session.noted.add(request.tool_call_id);
   if (data && typeof data === 'object' && !Array.isArray(data)) {
     // Keep guidance separate from file contents, diffs and command output.
     if (field) data[field] = first;
@@ -133,16 +156,17 @@ export function createHermesHandler(env = process.env) {
       sessions.delete(id);
       return {};
     }
+    if (event === 'compact') return compact(sessions, request);
     let session = sessions.get(id);
     try {
       if (!session || session.cwd !== cwd) {
-        session = { cwd, warnings: [] };
+        session = { cwd, folder: cwd, warnings: [], noted: new Set(), startSent: false };
         Object.assign(session, await openSession(request, env, session));
         sessions.set(id, session);
       }
-      const { controller, role, warnings } = session;
+      const { controller, warnings } = session;
       if (!controller) return {};
-      const reply = await dispatch(controller, role, request);
+      const reply = await dispatch(session, request);
       if (warnings.length) reply.warning = warnings.splice(0).join('\n');
       return reply;
     } catch (error) {
@@ -153,10 +177,32 @@ export function createHermesHandler(env = process.env) {
   };
 }
 
-async function dispatch(controller, role, request) {
+/**
+ * A compaction summarizes the start text and earlier reminders away, so allow both again. It can also give
+ * the conversation a new ID, which must keep its open checks.
+ */
+async function compact(sessions, { session_id: id, old_session_id: oldId, kind }) {
+  const session = sessions.get(oldId || id);
+  if (!session) return {};
+  if (oldId) sessions.delete(oldId);
+  sessions.set(id, session);
+  // These two shorten old tool results only. The rest of the conversation stays.
+  if (!session.controller || ['micro_summarize', 'prune_tool_results'].includes(kind)) return {};
+  const lost = [...session.noted].map(toolCallId => ({ type: 'message', message: { role: 'toolResult', toolCallId } }));
+  session.controller.onSessionCompact({}, { sessionManager: { getEntries: () => lost, buildContextEntries: () => [] } });
+  session.noted.clear();
+  session.startSent = false;
+  return {};
+}
+
+async function dispatch(session, request) {
+  const { controller, role } = session;
   switch (request.event) {
     case 'start': {
       if (request.model) await controller.onModelSelect({ model: request.model });
+      // Hermes saves this text with the user's message and sends it again on each later turn.
+      if (session.startSent) return {};
+      session.startSent = true;
       const start = {};
       await controller.onBeforeAgentStart(start);
       const message = Object.values(start.systemPromptOptions?.sections ?? {}).join('\n\n');
@@ -164,10 +210,10 @@ async function dispatch(controller, role, request) {
     }
     case 'tool_call': {
       await controller.onTurnStart();
-      const block = await controller.onToolCall(toolEvent(request));
+      const block = await controller.onToolCall(toolEvent(request, session));
       return block?.block ? { block: true, message: block.reason } : {};
     }
-    case 'tool_result': return toolResult(controller, request);
+    case 'tool_result': return toolResult(session, request);
     case 'finish': {
       const attempt = await controller.onFinishAttempt({ finish_kind: role === 'build' ? 'stop' : 'reply' });
       return attempt.refused ? { block: true, message: attempt.reason } : {};

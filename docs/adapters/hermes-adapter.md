@@ -26,8 +26,10 @@ Use `hermes plugins disable modulator` to turn the plugin off for the profile. T
 
 - The default `chat` role can supply project context, block a broad search and shorten large results. `build` adds checks such as requesting a typecheck after TypeScript changes.
 - The plugin maps `terminal`, `read_file`, `write_file`, `patch` and `search_files` to Modulator's shell and file tools. It leaves tool arguments alone. It keeps the exit status and error fields when shortening output. A JSON receipt can carry a separate `modulator_note`.
+- Project context is added to your first message, and again after Hermes compacts the conversation. Hermes keeps it in the history, so later messages do not repeat it.
+- A check counts only for the folder it ran in. The plugin follows the `workdir` argument and an earlier `cd`, so a typecheck in another project does not clear this one. A command that Hermes refused, interrupted, timed out or moved to the background counts as neither passed nor failed. Run it again in the foreground to clear an open check.
 - **Finish checks are limited.** Hermes calls `pre_verify` after a turn with recorded file edits and limits how often a plugin can request another turn. A shell-only change can escape this check. A continuation uses the current Hermes session and can incur normal provider charges. There is no isolated review, second look or witness check.
-- The plugin skips remote backends and hooks with no session ID or local workspace. It keeps each session's obligations in memory until reset, finalization or bridge exit. If the bridge cannot respond, active mode blocks the tool call and reports the failure. Use your normal sandbox and tool approval settings.
+- The plugin skips remote backends and hooks with no session ID or local workspace. It keeps each session's obligations in memory until reset, finalization or bridge exit. If the bridge cannot respond, for example because `node` is not on `PATH`, active mode blocks every tool call and reports the failure. Start with `HERMES_MODULATOR_MODE=off` to work without it. All sessions of one Hermes process share one bridge, which handles their calls one at a time. Use your normal sandbox and tool approval settings.
 
 ## Settings
 
@@ -37,4 +39,4 @@ The checkout's [project config and team pack](../cli-and-configuration.md) apply
 
 ## Verification
 
-Run `node --test test/hermes-adapter.test.mjs` from the Modulator checkout. The Python hook test requires `python3`. Local checks with Hermes Agent v1.1.1 and a loopback mock model exercised project context, blocked writes, output storage, reminders and a post-edit continuation. These checks used a local terminal backend.
+Run `node --test test/hermes-adapter.test.mjs` from the Modulator checkout. The Python hook test requires `python3`. Local checks with Hermes Agent v1.1.1 and a loopback mock model exercised project context across two turns, blocked writes, output storage, reminders and a post-edit continuation that ended only after a typecheck in the project. Compaction and subagent cleanup are tested through the plugin's hooks, not in a live Hermes session. These checks used a local terminal backend.

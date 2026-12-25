@@ -8,3 +8,5 @@ provides_hooks:
   - pre_verify
   - on_session_finalize
   - on_session_reset
+  - subagent_stop
+  - post_compaction
