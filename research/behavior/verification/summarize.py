@@ -12,6 +12,9 @@ from collections import defaultdict
 from contextlib import closing
 from pathlib import Path
 
+from report import topics
+from sources import link_sources
+
 
 HERE = Path(__file__).parent
 MODELS = {"tencent": "tencent/hy4.1-flash", "meta": "meta/muse-ember-1.1"}
@@ -331,6 +334,7 @@ def main():
     parser.add_argument("scores", type=Path, help="directory containing spend.jsonl and score files")
     parser.add_argument("--out", type=Path, help="new directory for SQLite and aggregate CSV files")
     parser.add_argument("--schedule", type=Path, default=HERE / "schedule.tsv")
+    parser.add_argument("--corpus", type=Path, help="verify and link topic locations in a local behavior.sqlite")
     parser.add_argument("--screen", type=Path, help="match the supplied offline --suite all report")
     parser.add_argument("--partial", action="store_true", help="preview only completed runs during collection")
     args = parser.parse_args()
@@ -338,6 +342,11 @@ def main():
     with closing(db):
         if args.screen:
             link_snapshot(db, args.screen)
+        if args.corpus:
+            metadata = topics(HERE / "topics.tsv")
+            rules = {r[0] for r in db.execute("SELECT DISTINCT rule FROM trials")}
+            require(rules <= set(metadata), "trial missing from topics")
+            link_sources(db, args.corpus, metadata)
         display(db, missing, args.out)
 
 

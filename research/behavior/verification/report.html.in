@@ -1,0 +1,270 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>Stack rule trials · Modulator</title>
+<style>
+:root{--ink:#152232;--sub:#495c6f;--line:#ccd6df;--tint:#f2f6fa;--link:#104fb0;--pos:#006657;--neg:#a13012}
+*{box-sizing:border-box}
+html{font:16px/1.5 system-ui,sans-serif;color:var(--ink);font-variant-numeric:tabular-nums}
+body{margin:0;border-top:5px solid var(--link)}
+main{max-width:1376px;margin:0 auto;padding:32px clamp(16px,4vw,56px) 60px}
+h1{margin:0;font-size:clamp(1.7rem,4vw,2.45rem);letter-spacing:-.035em;line-height:1.2}
+p{margin:.4rem 0;max-width:84ch}
+header{display:flex;flex-wrap:wrap;gap:12px;justify-content:space-between;align-items:center}
+.sub,small,footer{color:var(--sub)}
+.meta{text-align:right;font-size:.875rem}
+.meta strong{font-size:1.04rem;display:block}
+details{border-block:1px solid var(--line);margin-block:20px;font-size:.925rem}
+details p{margin:0 0 1em}
+summary,button,a{color:var(--link);cursor:pointer;font-weight:600}
+summary{line-height:44px}
+.filters{display:grid;grid-template-columns:1.5fr repeat(4,1fr) auto;gap:12px;align-items:end}
+select,input,button{min-height:44px;font:inherit;font-size:.9rem;background:white;border:1px solid #8c9eae;border-radius:4px;color:var(--ink);padding:6px 9px}
+button{font-weight:600;color:var(--link)}
+input,select{width:100%;margin-top:4px}
+label{font-weight:600;font-size:.835rem;min-width:0}
+button:hover,a:hover,summary:hover{text-decoration:underline}
+:focus-visible{outline:3px solid #004ca5;outline-offset:2px}
+#count{font-weight:600;margin-top:20px;margin-bottom:10px;font-size:.95rem}
+table{width:100%;border-spacing:0;font-size:.875rem}
+th,td{padding:10px;text-align:left;border-bottom:1px solid var(--line);vertical-align:middle;overflow-wrap:anywhere}
+th{position:sticky;top:0;font-size:.8rem;background:var(--tint);color:var(--sub);z-index:1}
+td:first-child,th:first-child{padding-left:0;width:24%}
+th:first-child{padding-left:10px}
+.number{text-align:right;white-space:nowrap}
+tr.item:hover,tr.item:has([aria-expanded=true]){background:#f7faff}
+button.toggle{background:none;display:block;text-align:left;border:0;font-size:.92rem;line-height:1.35;overflow-wrap:anywhere;width:100%;padding:6px 10px}
+button.toggle::before{content:"+";margin-right:7px}
+button.toggle[aria-expanded=true]::before{content:"−"}
+small{font-size:.8rem;display:block}
+.toggle small{font-weight:400}
+.up{color:var(--pos)}
+.down{color:var(--neg)}
+.difference{display:flex;align-items:center;justify-content:flex-end;gap:12px}
+.difference b{min-width:3ch}
+.scale{display:flex;width:104px;align-items:center}
+.scale span{width:50%;display:flex;height:10px}
+.scale i{display:block;height:100%}
+.scale .left{justify-content:flex-end;border-right:1px solid var(--ink)}
+.left i{background:var(--neg)}
+.right i{background:var(--pos)}
+.notes td:first-child{background:var(--tint);padding:16px clamp(12px,3vw,36px)}
+.notes p{max-width:96ch}
+.notes ul{padding-left:18px}
+.notes li{margin:.55rem 0}
+.notes b{font-weight:650}
+aside{background:var(--tint);padding:24px}
+footer{font-size:.85rem;margin-top:22px}
+footer a{display:inline-block;padding:12px 14px 12px 0}
+[hidden]{display:none!important}
+@media(max-width:1060px){
+.filters{grid-template-columns:repeat(3,1fr)}
+.scale{display:none}
+}
+@media(max-width:800px){
+main{padding-top:20px}
+.meta{text-align:left}
+.meta strong{font-size:.95rem}
+table,tbody{display:block}
+thead{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+tr.item{display:grid;grid-template-columns:1fr 1fr;gap:8px 16px;border-top:1px solid var(--line);padding:8px 0 14px}
+td,td:first-child{display:block;border:0;padding:0;min-width:0;width:auto}
+td:first-child{grid-column:1/-1}
+.number{text-align:left}
+td[data-name]::before{display:block;content:attr(data-name);color:var(--sub);font-size:.78rem;font-weight:600}
+.difference{justify-content:flex-start}
+.scale{display:flex}
+button.toggle{padding-left:0}
+.notes{display:block}
+}
+@media(max-width:570px){
+.filters{grid-template-columns:1fr 1fr;gap:8px}
+select,input,button{font-size:1rem}
+.scale{display:none}
+small{font-size:.77rem}
+}
+@media(max-width:370px){
+.filters{grid-template-columns:1fr}
+}
+</style>
+</head>
+<body>
+<main>
+<header>
+<div>
+<h1>Stack rule trials</h1>
+<p class="sub">Modulator · 25 December 2026</p>
+</div>
+<div id="totals" class="meta"></div>
+</header>
+<details>
+<summary>How to read the comparisons</summary>
+<p>Each row compares two conditions on the same synthetic tasks and repetitions for one model. Open the rule for the exact guidance, individual tasks and costs. A gain means only the second condition passed. A loss means only the first did. The bars show each share of paired attempts.</p>
+<p>Menu tasks offer four possible actions. Command and edit tasks grade a proposed next step without executing it. In token-matched comparisons a neutral message matches the reminder’s token count at the same point. Silent controls have identical prompts, so any difference there reflects variation between calls.</p>
+<p>Cutoffs mark pairs in which either answer reached its limit. A provider error counts as a failed attempt and appears in task details. Invalid menu responses count as failures here. The valid choices CSV omits pairs with an invalid choice. A prompt can appear in several comparisons. Use the arms CSV to count responses without double counting.</p>
+<p>Current menu selects tasks whose rule, guidance, history, options and scoring key match the offline snapshot on both models. Other studies include earlier wordings and additional tasks. Repeated examples do not estimate production impact. Strong baseline scores leave little room to show improvement. Project counts indicate related topics in a corpus of 10,000 files. Specific rules also reflect design decisions and observed failure modes. Wording and pack versions can change after a trial.</p>
+</details>
+<div class="filters" role="search" aria-label="Filter comparisons">
+<label>Search rules<input type="search" id="query" placeholder="Pack, rule or task"></label>
+<label>Model<select id="model"><option value="">Both models</option></select></label>
+<label>Task type<select id="design"><option value="">All tasks</option></select></label>
+<label>Comparison<select id="contrast">
+<option value="main">Primary</option><option value="current">Current menu</option><option value="all">All</option>
+<option value="runtime">At decision</option><option value="upfront">At start</option>
+<option value="neutral">Token matched</option><option value="silent">Silent controls</option>
+</select></label>
+<label>Result<select id="outcome">
+<option value="">Any result</option><option value="losses">Any loss</option><option value="gains">Any gain</option>
+<option value="flat">All passed</option><option value="miss">Both missed</option>
+<option value="cutoffs">Token cutoff</option><option value="invalid">Invalid choice</option><option value="errors">Provider error</option>
+</select></label>
+<button id="reset" type="button">Reset filters</button>
+</div>
+<p id="count" role="status" aria-live="polite"></p>
+<div id="results"></div>
+<noscript>Open the CSV files in this folder to view the results without JavaScript.</noscript>
+<footer>
+<p>Primary compares menu choices with guidance off and on, handoffs with neutral and actual notes at the decision, other tasks with and without a decision-time reminder, and earlier and revised wording. The totals at the top cover the full study, including calibration and interrupted calls in the cost.</p>
+<a href="by_rule.csv" download>Rule comparisons</a>
+<a href="valid_choices.csv" download>Valid choices</a>
+<a href="effects.csv" download>Study comparisons</a>
+<a href="arms.csv" download>Conditions</a>
+<a href="spend.csv" download>Cost ledger</a>
+</footer>
+</main>
+<script type="application/json" id="data"><!--scores--></script>
+<script>
+
+'use strict';
+const get = id => document.getElementById(id);
+const h = text => String(text).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')
+  .replaceAll('"','&quot;').replaceAll("'","&#39;");
+const models = {'tencent/hy4.1-flash':'HY4.1 Flash', 'meta/muse-ember-1.1':'Muse Ember 1.1'};
+const designs = {menu:'Menu',timing:'Edits & commands',matched:'Handoffs',fragments:'Code fragments',wording:'Wording'};
+const names = {baseline:'Baseline',off:'Off',on:'On',upfront:'Start',runtime:'At decision',previous:'Previous',candidate:'Candidate',
+  'neutral-upfront':'Neutral at start','neutral-runtime':'Neutral at decision'};
+const format = x => x.toLocaleString('en-US');
+const change = x => x > 0 ? '+' + x : String(x).replace('-', '−');
+const firstUpper = text => text[0].toUpperCase() + text.slice(1).replaceAll('-', ' ');
+function matches(row, filter) {
+  const a = row.reference, b = row.treatment;
+  if (filter === 'all') return true;
+  if (filter === 'current') return row.current;
+  if (filter === 'silent') return !row.eligible;
+  if (!row.eligible) return false;
+  if (filter === 'main') {
+    if (row.design === 'matched') return a === 'neutral-runtime' && b === 'runtime';
+    return a==='off' || a==='previous' || (a==='baseline' && b==='runtime');
+  }
+  if (filter === 'neutral') return a.startsWith('neutral-');
+  return a === 'baseline' && b === filter;
+}
+function outcome(row, filter) {
+  if (filter === 'flat') return row.before === row.n && row.after === row.n;
+  if (filter === 'miss') return row.n - row.before - row.gains > 0;
+  return !filter || row[filter] > 0;
+}
+function details(row) {
+  const c = row.context;
+  const topic = c.source==='existing' ? 'An existing pack served as a control.' :
+    `The ${c.source==='extension'?'extension search found':'catalog linked'} ${h(c.projects)} projects with the related cue “${h(c.cue)}”. This count applies to the topic.`;
+  const prompts = [...new Set(row.tasks.map(t => {
+    if (row.treatment.startsWith('neutral-')) return '<p>Neither condition received the rule. The second added a neutral message at the stated time.</p>';
+    if (!t.message) return '<p>The detector stayed silent for both prompts.</p>';
+    const previous = t.previous ? `<p><b>Previous guidance</b> · ${h(t.previous)}</p>` : '';
+    return previous + `<p><b>${previous?'Candidate':'Tested'} guidance</b> · ${h(t.message)}</p>`;
+  }))].join('');
+  const sensitivity = row.kept === row.n ? '' : row.kept
+    ? `<p><b>Excluding cutoffs, provider errors and invalid menu choices</b> · ${row.keptBefore}/${row.kept} → ${row.keptAfter}/${row.kept} passed</p>`
+    : '<p>No pairs remain after excluding cutoffs, provider errors and invalid menu choices.</p>';
+  const tasks = row.tasks.map(t => {
+    const errors = [t.left ? names[row.reference]+' · '+t.left : '',t.right ? names[row.treatment]+' · '+t.right : ''].filter(Boolean);
+    return `<li><b>${h(t.task)}</b> · ${t.before}/${t.n} → ${t.after}/${t.n} passed
+      · ${t.gains} gained · ${t.losses} lost
+      ${t.cutoffs?' · Cutoff pairs '+t.cutoffs:''}${t.invalid?' · Invalid menu pairs '+t.invalid:''}${t.errors?' · Provider errors '+t.errors:''}
+      ${errors.length?'<small>'+h(errors.join(' / ')).replaceAll(',',', ')+'</small>':''}</li>`;
+  }).join('');
+  return `<p><b>${h(c.technology)}</b> · Pack ${h(c.pack)} · ${h(designs[row.design])} · ${h(row.study)} · ${format(row.cap)} token limit</p>
+    ${prompts}<ul>${tasks}</ul>${sensitivity}
+    <p>Across ${row.n} pairs the second condition used ${change(row.tokens)} input tokens and changed cost by ${change(Number(row.usd.toFixed(6)))} USD.</p>
+    <p class="sub">${topic}</p>`;
+}
+function comparison(row) {
+  const direction = row.after - row.before;
+  const label = names[row.reference] + ' → ' + names[row.treatment];
+  const id = 'comparison-' + row.id;
+  return `<tr class="item">
+    <td><button class="toggle" type="button" aria-expanded="false" aria-controls="${id}">${h(row.rule)}
+      <small>${h(row.context.technology)} · ${row.tasks.length} ${row.tasks.length===1?'task':'tasks'}</small></button></td>
+    <td data-name="Model">${h(models[row.model])}<small>${h(firstUpper(row.study))}</small></td>
+    <td data-name="Comparison">${h(label)}<small>${row.eligible?(row.current?'Current menu':h(designs[row.design])):'Silent control'}</small></td>
+    <td data-name="Passed" class="number">${row.before}/${row.n} → <b>${row.after}/${row.n}</b></td>
+    <td data-name="Net passes" class="number"><div class="difference">
+      <div class="scale" aria-hidden="true"><span class="left"><i style="width:${100*row.losses/row.n}%"></i></span>
+      <span class="right"><i style="width:${100*row.gains/row.n}%"></i></span></div>
+      <b class="${direction>0?'up':direction<0?'down':''}">${change(direction)}</b></div>
+      <small>${row.gains} gained · ${row.losses} lost</small></td>
+    <td data-name="Cutoff pairs" class="number">${row.cutoffs}${row.invalid?'<small>'+row.invalid+' invalid</small>':''}</td>
+    </tr><tr class="notes" hidden id="${id}"><td colspan="6"></td></tr>`;
+}
+function show(data) {
+  const rows = data.groups;
+  if (!data.snapshot) get('contrast').querySelector('[value="current"]').remove();
+  if (!rows.length) {
+    get('count').textContent = 'No scored pairs in this archive. Check the study schedule and rebuild the export.';
+    return;
+  }
+  rows.forEach((row,i) => {
+    row.id=i;
+    row.context=data.context[row.rule];
+    row.search=[row.rule,row.context.pack,row.context.technology,row.context.cue,row.study,
+      ...row.tasks.flatMap(t=>[t.task,t.message,t.previous])].join(' ').toLowerCase();
+    for(const key of ['before','after','gains','losses','n','invalid','cutoffs','errors','tokens','usd','kept','keptBefore','keptAfter']) {
+      row[key]=row.tasks.reduce((sum,t)=>sum+t[key],0);
+    }
+  });
+  const active = keys => new Set(rows.map(r=>r[keys]));
+  const packs = new Set(rows.map(r=>r.context.pack));
+  get('totals').innerHTML=`<strong>${active('rule').size} rules · ${packs.size} packs · ${format(data.scored)} scored responses</strong>
+    ${format(data.receipts)} receipts · $${data.charged.toFixed(4)} billed · $${data.reserved.toFixed(3)} reserved without receipt`;
+  for(const [key,labels] of [['model',models],['design',designs]]) {
+    for(const value of active(key)) get(key).add(new Option(labels[value],value));
+  }
+  function draw() {
+    const terms = get('query').value.toLowerCase().trim().split(/\s+/);
+    const subset = rows.filter(r=>terms.every(term=>r.search.includes(term)) &&
+      (!get('model').value || r.model===get('model').value) && (!get('design').value || r.design===get('design').value) &&
+      matches(r,get('contrast').value) && outcome(r,get('outcome').value));
+    subset.sort((a,b)=>b.losses-a.losses || b.gains-a.gains || a.rule.localeCompare(b.rule));
+    const n = subset.length, k = new Set(subset.map(r=>r.rule)).size;
+    get('count').textContent=`${n} ${n===1?'comparison':'comparisons'} across ${k} ${k===1?'rule':'rules'} · Most losses first`;
+    get('results').innerHTML = !n ? '<aside>No comparisons match. Try a broader search or reset the filters.</aside>' :
+      `<table aria-label="Rule comparisons"><thead><tr><th scope="col">Rule and tasks</th><th scope="col">Model and study</th>
+      <th scope="col">Comparison</th><th scope="col" class="number">Passed</th><th scope="col" class="number">Net passes</th>
+      <th scope="col" class="number">Cutoff pairs</th></tr></thead><tbody>${subset.map(comparison).join('')}</tbody></table>`;
+  }
+  get('results').addEventListener('click',event=>{
+    const button=event.target.closest('button.toggle');
+    if(!button) return;
+    const id=button.getAttribute('aria-controls'), panel=get(id);
+    if(panel.hidden) panel.firstElementChild.innerHTML=details(rows[Number(id.split('-')[1])]);
+    panel.hidden=!panel.hidden;
+    button.setAttribute('aria-expanded',String(!panel.hidden));
+  });
+  get('reset').addEventListener('click',()=>{
+    document.querySelectorAll('select').forEach(field=>field.selectedIndex=0);
+    get('query').value='';
+    draw();
+    get('query').focus();
+  });
+  document.querySelector('.filters').addEventListener('input',draw);
+  draw();
+}
+try {show(JSON.parse(get('data').textContent))}
+catch {get('count').textContent='The report could not load. Open the comparison CSVs or rebuild from the saved scores.'}
+</script>
+</body>
+</html>

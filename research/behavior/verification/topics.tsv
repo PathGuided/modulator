@@ -1,0 +1,35 @@
+pack	technology	source	cue	projects	rules
+angular	Angular	catalog	angular-components	37	angular-components angular-import-scope
+convex	Convex	catalog	convex-docs	21	convex-docs convex-arguments
+django	Django	catalog	django-schema	10	django-schema django-removal django-migration-conflict
+docker-compose	Docker Compose	catalog	docker-compose	170	docker-compose compose-port-binding compose-stopped-service
+elixir	Elixir	catalog	elixir-check	26	elixir-mix-exunit-guidance elixir-compile-and-test-before-finish elixir-lock-mismatch elixir-test-path
+expo	Expo	catalog	expo-sdk	48	expo-api-reference expo-dependency-mismatch expo-native-dependency
+flutter	Flutter	catalog	flutter-check	25	flutter-check flutter-generated flutter-async-context
+flutter-strict	Flutter	catalog	flutter-check	25	flutter-check-before-finish
+git	Git	catalog	git-history	15	git-history git-mixed-index git-unmerged git-stage-review git-clean-preview git-push-rejected
+go	Go	catalog	go-check	199	go-check-before-finish go-module-drift
+go	Go	catalog	go-generate	13	go-generate go-generated-edit
+gradle	Gradle	extension	Gradle wrapper and common task prefix	42	gradle-wrapper gradle-wrapper-checksum
+jetpack-compose	Jetpack Compose	catalog	compose-api	27	compose-api compose-state
+nextjs	Next.js	catalog	next-docs	94	nextjs-api-reference
+nextjs	Next.js	catalog	next-boundary	32	next-boundary next-client-hook next-client-server
+openapi	OpenAPI	extension	OpenAPI and generation	27	openapi-binding-edit openapi-input-edit
+pnpm	pnpm	catalog	pnpm-choice	646	pnpm-choice pnpm-manager-change pnpm-workspace-root pnpm-frozen-install
+prisma	Prisma	catalog	prisma-client	23	prisma-client prisma-failed-migration prisma-shadow-database prisma-output-edit
+python-mypy	mypy	existing	Existing type-checking pack		python-mypy-before-finish mypy-untyped-import
+python-pytest	pytest	catalog	pytest-scope	506	python-pytest-before-finish pytest-empty-selection
+rails	Rails	catalog	rails-migration	4	rails-migration rails-removal rails-snapshot-edit rails-pending-migration rails-irreversible
+react	React	catalog	react-hooks	30	react-hooks react-hook-order react-async-effect
+ruff	Ruff	extension	Ruff lint with fixes	6	ruff-write-mode ruff-package-export
+rust	Rust	catalog	rust-check	217	rust-check-before-finish rust-lock-drift
+rust	Rust	catalog	rust-error	22	rust-error
+swiftui	SwiftUI	catalog	swift-ui	47	swift-ui swift-observed-object
+tailwind	Tailwind CSS	extension	Tailwind 3	13	tailwind-v3-entry
+tailwind	Tailwind CSS	extension	Tailwind 4	100	tailwind-v4-entry tailwind-v4-compat tailwind-config-removed
+terraform	Terraform	catalog	terraform-plan	1	terraform-plan terraform-address terraform-stale-plan terraform-state-lock
+typescript-node	TypeScript	catalog	typescript-check	256	ts-typecheck-before-finish ts-node-esm-import-extension
+typescript-node	TypeScript	catalog	typescript-safety	52	typescript-safety
+uv	uv	catalog	python-env	303	python-env uv-lock-edit uv-lock-stale
+valdi	Valdi	catalog	valdi-api	1	valdi-api valdi-react-hook
+vue	Vue	catalog	vue-api	187	vue-api vue-prop-mutation
