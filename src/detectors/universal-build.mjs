@@ -861,12 +861,9 @@ export const UNIVERSAL_BUILD_DETECTORS = Object.freeze([
     supportsExpect: false,
     run: (event) => {
       if (!['find', 'ls', 'grep'].includes(event?.tool)) return detectorResult(false);
-      const rawPath =
-        typeof event.path === 'string'
-          ? event.path.trim()
-          : typeof event.input?.path === 'string'
-            ? event.input.path.trim()
-            : '';
+      // The event's path can already be relative to the project. Judge what the model wrote.
+      const written = event.input?.path ?? event.path;
+      const rawPath = typeof written === 'string' ? written.trim() : '';
       if (!rawPath) return detectorResult(false);
       const norm = normalizePath(rawPath);
       return detectorResult(
