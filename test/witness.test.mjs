@@ -319,7 +319,16 @@ test('a search that cannot run gives a reason and leaves no files', { skip }, as
   assert.match(await reason({ change: ORIGINAL }), /no change/);
   assert.match(await reason({ remainingMs: 0 }), /time limit/);
   assert.match(await reason({ signal: AbortSignal.abort() }), /cancelled/);
-  assert.match(await reason({ setup: ws => ws.write('large.txt', 'x'.repeat(700_000)) }), /too large/);
+  assert.match(await reason({ task: 'x'.repeat(700_000) }), /too large/);
+});
+
+test('a large repository change is still checked by the witness adversary', { skip }, async t => {
+  const { ws, found } = await search(t, [EMPTY], { setup: ws => ws.write('large.txt', 'x'.repeat(700_000)) });
+  assert.equal(found.skipped, undefined);
+  assert.equal(found.witnesses.length, 1);
+  assert.equal(found.witnesses[0].run.status, 'failed');
+  found.dispose();
+  assert.deepEqual(filesIn(ws.scratch), []);
 });
 
 // ---------------- Pi sessions ----------------

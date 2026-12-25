@@ -11,7 +11,7 @@ import { promisify } from 'node:util';
 import { SECOND_LOOK_MAX_CHARS } from '../../harness/second-look.mjs';
 import { isPathInsideDir } from '../../packs/local-files.mjs';
 import { createIsolatedWorkspace, resolveExternalBaseDir } from '../pi/isolated-review.mjs';
-import { extraCheckModel, readChange } from '../pi/spawn-review.mjs';
+import { extraCheckModel, hasChange } from '../pi/spawn-review.mjs';
 import { parseWitnessReply, probeDestination, replayWitnesses, resolveProbeFile } from '../pi/witness.mjs';
 import { parseDshModel, runDsh } from './spawn-review.mjs';
 
@@ -118,8 +118,8 @@ export async function findDshWitnesses({
   const witnesses = [];
   try {
     limit.throwIfAborted();
-    const change = await readChange(root, { baseSha, maxChars: SECOND_LOOK_MAX_CHARS - task.length, signal: limit });
-    if (!change.trim()) return { skipped: 'there is no change to check' };
+    if (task.length > SECOND_LOOK_MAX_CHARS) return { skipped: 'the task is too large for one request' };
+    if (!await hasChange(root, { baseSha, signal: limit })) return { skipped: 'there is no change to check' };
     container = realpathSync.native(await mkdtemp(join(resolveExternalBaseDir(scratchDir, root, 'witness'), 'pass-')));
     const witnessDir = join(container, 'probes');
     await mkdir(witnessDir);
