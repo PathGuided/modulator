@@ -225,7 +225,7 @@ A `build` can use one model for its isolated review and another for a second loo
 
 OpenCode has none of these checks. Each model's provider bills its requests and receives your changes and the task. In Pi and `dsh`, a frontier build model gets no isolated review by default, and no second look unless the witness check replaces that review. The witness check runs for every build model.
 
-[Your own config](docs/cli-and-configuration.md#your-own-defaults-for-pi) is `~/.config/modulator/config.json`, with the settings `review_model`, `second_look_model` and `witness_models`. A repository cannot set these models. To skip the witness check in one session, [set its variable to an empty value](docs/cli-and-configuration.md#your-own-defaults-for-pi).
+[Your own config](docs/cli-and-configuration.md#your-own-defaults-for-pi) is `~/.config/modulator/config.json`, with the settings `review_model`, `second_look_model` and `witness_models`. `dsh` and Claude Code use `witness_models` from this file too, and ignore the other two. A repository's `.modulator/config.json` cannot set these models. To skip the witness check in one session, [set its variable to an empty value](docs/cli-and-configuration.md#your-own-defaults-for-pi).
 
 ### Three-layer rule precedence (`team > stack > universal`)
 

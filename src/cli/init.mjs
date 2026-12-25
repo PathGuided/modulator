@@ -270,6 +270,7 @@ export function cmdInit(flags, io, env = process.env) {
     if (!hasPi) notes.push('Pi is not on PATH. Install it before running the Pi witness command.');
     if (found.some(({ id }) => id === 'opencode')) notes.push('OpenCode has no witness check, so its command leaves the models out.');
     if (hasPi) notes.push('modulator-harness does not read the user config. Pass --witness or set MODULATOR_WITNESS for each build.');
+    notes.push('Witness models saved in the user config also run, and are billed, in dsh and Claude Code builds. DSH_MODULATOR_WITNESS="" and CLAUDE_MODULATOR_WITNESS="" turn them off there.');
     if (config.mode !== 'active') notes.push(`The witness check does not run in ${config.mode} mode.`);
     notes.push('Each witness provider bills its requests and receives the task, your messages, your changes and the files its model reads. The model can run shell commands in a copy of the project, which is not a sandbox.');
   }

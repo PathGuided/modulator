@@ -246,7 +246,7 @@ To use the same models in every session, put them in `~/.config/modulator/config
 }
 ```
 
-All settings are optional. `witness_models` is an array or a comma-separated string with one or two models. It turns the witness check on for each `build` in Pi, `dsh` and Claude Code. Only Pi reads `second_look_model`, which turns the second look on for each `build`, and `review_model`. OpenCode and `modulator-harness` do not read this file.
+All settings are optional. `witness_models` is an array or a comma-separated string with one or two models. **It turns on the billed witness check for each `build` in Pi, [`dsh`](adapters/dsh-adapter.md#witness-check) and [Claude Code](adapters/claude-code-adapter.md#witness-check).** Only Pi reads `second_look_model`, which turns the second look on for each `build`, and `review_model`; `dsh` and Claude Code ignore those two. OpenCode and `modulator-harness` do not read this file.
 
 A command-line flag or plugin option comes first, then the variable of the harness, such as `PI_MODULATOR_WITNESS`, the shared `MODULATOR_*` variable, and this file. An empty variable means no model, so you can turn the witness check off for one session:
 
