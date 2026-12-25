@@ -1550,10 +1550,9 @@ describe('DeepSeek Harness (dsh) v2 Adapter & Cordis Plugin (offline)', () => {
 
       it('include a test that regressed and problems in the diff', async (t) => {
         const parent = await start(t, { stacks: [] });
-        const child = await parent.subagent('child');
         const test = 'node --test test/a.test.mjs';
-        await child.edit();
-        await child.bash(test, { output: '# pass 1\n# fail 0\n' });
+        await parent.bash(test, { output: '# pass 1\n# fail 0\n' });
+        const child = await parent.subagent('child');
         for (let run = 0; run < 2; run += 1) {
           await child.edit('<<<<<<< ours\nexport const version = 0;\n');
           await child.bash(test, { exitCode: 1, output: '# pass 0\n# fail 1\n' });

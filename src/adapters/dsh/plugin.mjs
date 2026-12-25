@@ -458,8 +458,10 @@ export function attachDshModulator(ctx, options = {}) {
       const header = agent?.session?.header;
       const parentId = header?.origin === 'subagent' ? sanitizeSessionId(header.parentSession) : null;
       const parent = sessionStates.get(parentId);
-      // The same object for an agent and its subagents in one directory.
-      const verified = parent && sameDirectory(parent.cwd, sessionCwd) ? parent.verified : {};
+      // An agent and its subagents in one directory share what their checks found.
+      const sharesFiles = Boolean(parent) && sameDirectory(parent.cwd, sessionCwd);
+      const verified = sharesFiles ? parent.verified : {};
+      if (sharesFiles) engine.shareTestHistory(id, parentId);
       st = {
         id,
         cwd: sessionCwd,

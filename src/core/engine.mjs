@@ -1149,6 +1149,11 @@ export function createEngine({
       return open;
     },
 
+    /** Record the test runs of two sessions on the same files together. */
+    shareTestHistory(sessionId, otherSessionId) {
+      getOrCreateSession(sessionId).testHistory = getOrCreateSession(otherSessionId).testHistory;
+    },
+
     /**
      * Continue in the session of `event` with the finish checks that another session leaves open.
      * `event` gives only the session, turn and seq.
@@ -1204,6 +1209,7 @@ export class Engine {
     this.getRecords = instance.getRecords.bind(instance);
     this.getObserverRecords = instance.getObserverRecords.bind(instance);
     this.getOpenObligations = instance.getOpenObligations.bind(instance);
+    this.shareTestHistory = instance.shareTestHistory.bind(instance);
     this.adoptOpenChecks = instance.adoptOpenChecks.bind(instance);
     this.applySharedCheck = instance.applySharedCheck.bind(instance);
     this.getActivationWarnings = instance.getActivationWarnings.bind(instance);
