@@ -31,6 +31,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - In Pi and `dsh`, the start facts of a build or review name the project's checks, such as the test and lint scripts in `package.json`.
 - A Pi `review` starts with a short list of the changed files, the command that shows the full diff, and whether a spec is attached.
 - Pi and `dsh` warn the user when a run ends with checks still open.
+- `--modulator-review-model` lets Pi review a build with another model. That model's provider bills the review and receives the diff, the spec and your messages (`docs/cli-and-configuration.md`).
 
 ### Changed
 - Renamed the repository and package from `PathGuided/pi-modulator` (`@pathguided/pi-modulator`) to **`PathGuided/modulator`** (**`@pathguided/modulator`**) to reflect multi-harness support, while preserving the `pi-modulator` CLI alias and legacy state-directory detection.
@@ -44,6 +45,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `inspect-diff` is off by default. A team pack can turn it on (`packs/universal/README.md`).
 - `green-checkpoint` holds a finish when the latest run of a check that passed earlier in the session failed. It follows each command separately, also in long builds, and a regressed test counts as fixed only when that test passes again.
 - `scripts/ab.mjs` no longer passes unrelated credentials to the model under test. Use `--pass-env NAME` if a run needs one of them.
+- `scripts/ab.mjs` keeps the candidate pack out of the files and Git history of every arm, and stops before any model call when none of its rules can fire. The transcript audit flags more ways to reach study files. Do not compare runs from before and after this change.
 
 ### Fixed
 - An untracked link to a folder, such as a shared `node_modules`, no longer stops the isolated Pi review. Untracked links that lead outside the project or to a missing target are left out of the review copy, and the reviewer is told which ones.
@@ -56,6 +58,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Checks that a `dsh` subagent leaves open now hold the finish of the agent that started it.
 - After a role switch in an open Pi session, the start rules of `build` and `review` are sent with the next prompt. Before, they were lost.
 - Pi can read an attached spec that is outside the checkout.
+- A rule with a path condition also matches when the agent names the file by its absolute path (Pi) or through a linked folder (Pi, `dsh` and OpenCode). A pattern that contains the project's absolute path no longer matches: write it relative to the folder where the session runs (`packs/README.md`).
 - Isolated Pi reviews leave out other checkouts inside the project and no longer write their records into the project under review.
 - A failed record write no longer turns off the rules in Pi or stops `dsh` and OpenCode. The user is told once.
 - After a failed edit, the model sees the current lines near the place it tried to change.
