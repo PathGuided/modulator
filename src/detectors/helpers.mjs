@@ -124,6 +124,14 @@ export function mixCheckCommand(command, cwd) {
 export const RE_EXECUTION_CMD =
   /(?:^|[;&|]\s*)(?:[A-Z_][A-Z0-9_]*=\S+\s+)*(?:(?:\S*\/)?(?:node|npm|pnpm|yarn|bun|npx|tsx|tsc|vitest|jest|mocha|ava|tap|mix|elixir|iex|pytest|python3?|ruby|bundle|rspec|cargo|go|make|ctest|psql|initdb|pg_ctl|sqlite3|curl|sh|bash|zsh)\b|\.\/[^\s;&|]+)/;
 
+// Commands that manage files or Git and say nothing about whether the code works.
+const RE_SHELL_HOUSEKEEPING =
+  /^\s*(?:git|cd|mkdir|rm|mv|cp|touch|chmod|echo|printf|export|set|which|sleep|kill)\b/;
+
+// Code whose behavior a check can exercise. Documentation, data, styles and lock files are not here.
+const RE_SOURCE_FILE =
+  /\.(?:[cm]?[jt]sx?|vue|svelte|py|rb|rs|go|java|kt|scala|swift|cs|php|c|cc|cpp|h|hpp|exs?|pl|sql|sh)$/i;
+
 export const RE_DEFECT_LANGUAGE =
   /\b(?:crash(?:es|ed|ing)?|uncaught|unhandled|exception|panic|segfault|data\s+loss|corrupt(?:s|ed|ion)?|race\s+condition|deadlock|infinite\s+loop|memory\s+leak|sql\s+injection|xss|csrf|bypass(?:es|ed)?|vulnerab(?:le|ility)|violat(?:es|ed|ing)\s+(?:the\s+)?spec|breaks?\s+(?:the\s+)?(?:spec|contract|api|behavior|invariant)|wrong\s+(?:result|value|output|status|exit\s+code)|incorrect(?:ly)?|null\s+deref|undefined\s+behavior|fails?\s+(?:when|if|on|to)\b|broken\b|regression\b|defect\b|bug\b)/i;
 
@@ -447,6 +455,63 @@ export function isExecutionEvent(event) {
   return false;
 }
 
+const withoutHeredocs = (command) =>
+  command.replace(/<<-?[ \t]*(['"]?)(\w+)\1([^\n]*)\n(?:[\s\S]*?\n)?[ \t]*\2(?=[\s)]|$)/g, '$3');
+
+/**
+ * What a shell command does, read without the contents of its heredocs and quotes: `edits` is the
+ * text that can name the files it rewrites, or null, and `rest` is what runs after that edit.
+ */
+function readShellCommand(command) {
+  const outline = withoutHeredocs(command).replace(/"(?:\\.|[^"\\])*"|'[^']*'/g, '""');
+  const after = (match) => (match ? outline.slice(match.index + match[0].length) : '');
+  const rewrite = RE_SHELL_REWRITE.exec(outline);
+  if (rewrite) return { edits: withoutHeredocs(command), rest: after(rewrite) };
+  // An inline script that writes a file. The interpreter that runs it is not a check.
+  if (RE_SHELL_REWRITE.test(command)) return { edits: command, rest: after(RE_EXECUTION_CMD.exec(outline)) };
+  return { edits: null, rest: outline };
+}
+
+// Asks whether the model tried to check its work, so the result does not matter. An unknown
+// command counts, because it can be a build tool that is not listed anywhere here.
+function isCheckAttempt(event) {
+  if (event.observations?.test_runs?.length) return true;
+  if (!SHELL_TOOLS.has(event.tool)) return false;
+  if (typeof event.command !== 'string') return true;
+  const { edits, rest } = readShellCommand(event.command);
+  if (rest.split('\n').some((line) => RE_EXECUTION_CMD.test(line))) return true;
+  return edits === null && rest.split(/\n|&&|;/)
+    .some((text) => text.trim() && !RE_SHELL_LOOKUP.test(text) && !RE_SHELL_HOUSEKEEPING.test(text));
+}
+
+/**
+ * Source files that the model edited after its last attempt to run a check, for a finish attempt
+ * with a Git observation. Only files in the change count: Git leaves out ignored files, files
+ * outside the checkout, and edits that were undone. A shell command counts as an edit of the
+ * changed files that it names.
+ * @returns {string[]}
+ */
+export function sourceEditedSinceCheck(event, state) {
+  const results = getHistoryEvents(state).filter((ev) => ev.type === 'tool_result' && !(ev.seq >= event.seq));
+  const sources = (git) => [...(git?.changed_files ?? []), ...(git?.untracked_files ?? [])]
+    .filter((file) => RE_SOURCE_FILE.test(file));
+  const { git } = event.observations;
+  const files = new Set();
+  for (const ev of results.slice(results.findLastIndex(isCheckAttempt) + 1)) {
+    if (ev.is_error || ev.cancelled) continue;
+    const seen = ev.observations?.git;
+    // A later commit takes the file out of the uncommitted changes, but not out of the work.
+    const changed = seen?.head_sha === git.head_sha ? sources(git) : [...sources(git), ...sources(seen)];
+    const path = EDIT_TOOLS.has(ev.tool) ? `/${normalizePath(ev.path)}` : null;
+    const command = SHELL_TOOLS.has(ev.tool) ? readShellCommand(ev.command ?? '').edits : null;
+    for (const file of changed) {
+      // The model's path can be absolute or relative to a folder inside the repository.
+      if (path ? path.endsWith(`/${file}`) || `/${file}`.endsWith(path) : command?.includes(basenamePosix(file))) files.add(file);
+    }
+  }
+  return [...files].sort();
+}
+
 /**
  * Derive consecutive single-call turn streak ending at `event.turn` from state or history.
  * Returns `null` when neither precomputed state nor history is available.
@@ -613,17 +678,24 @@ function setNewest(map, key, value, limit) {
  * A name has an entry only after it passed in that check. Names are not compared across checks
  * because another test file can contain a new test with the same name.
  *
+ * `failing` tells that the latest run of a check that passed earlier failed, and `passedRevision`
+ * is the revision of its last pass. A failure that can only come from new tests does not count.
+ *
  * Above a limit, the least recently run check or case is dropped. It then looks as if it never
  * passed, so a regression can be missed but not invented.
  */
 export function recordTestRun(checks, run) {
   const key = testCheckKey(run.command);
-  // Detectors can hold a shallow copy of `checks`, so never change its cases in place.
-  const cases = new Map(checks.get(key)?.cases);
+  // Detectors can hold a shallow copy of `checks`, so never change its entries in place.
+  const previous = checks.get(key);
+  const cases = new Map(previous?.cases);
   const passedNames = caseNames(run.passed_cases);
   const failedNames = new Map((run.failed_cases ?? []).map((line) => [testCaseName(line), line]));
   failedNames.delete(null);
-  if (testRunPassed(run)) passedNames.add(null);
+  // Many runners do not name passing tests, and a file that cannot load names none of its tests.
+  const noneStillPass = cases.has(null) && ![...cases.keys()].some((name) => passedNames.has(name));
+  const passed = testRunPassed(run);
+  if (passed) passedNames.add(null);
   // A run that lists failed cases can contain only new tests that never passed.
   else if (run.passed === false && !run.failed_cases?.length) failedNames.set(null, undefined);
 
@@ -635,7 +707,17 @@ export function recordTestRun(checks, run) {
     if (passedNames.has(name)) cases.delete(name);
     else if (cases.has(name)) setNewest(cases, name, { count: cases.get(name).count + 1, line }, MAX_CASES_PER_CHECK);
   }
-  setNewest(checks, key, { cases }, MAX_TEST_CHECKS);
+  const failing = !passed && (noneStillPass || [...cases.values()].some(({ count }) => count > 0));
+  const passedRevision = passed ? run.revision_sha256 : previous?.passedRevision;
+  setNewest(checks, key, { command: run.command, cases, failing, passedRevision }, MAX_TEST_CHECKS);
+
+  if (!passed) return;
+  // A narrow run often fails, and then the whole suite passes. That settles the narrow check
+  // too if the suite names every test that the narrow check is known to contain.
+  for (const [other, entry] of checks) {
+    const names = entry.failing ? [...entry.cases.keys()].filter((name) => name !== null) : [];
+    if (names.length && names.every((name) => passedNames.has(name))) checks.set(other, { ...entry, failing: false });
+  }
 }
 
 /**

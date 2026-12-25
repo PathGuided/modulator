@@ -102,6 +102,7 @@ describe('Trusted Detector & Transform Registry Factory', () => {
       'diff_clean',
       'tests_passed_diff_unread',
       'diff_read',
+      'edits_unchecked',
       'diff_not_reviewed',
       'findings_resolved',
       'budget_ahead_of_progress',

@@ -25,13 +25,16 @@ On Windows, rules treat Pi's `powershell` tool and DeepSeek Harness's `pwsh` too
 - `limit-root-search-time` (`tool_call`, `build`) — stops a search of the whole disk (`find /`) after 2 minutes when the command has no time limit.
 - `limit-test-time` (`tool_call`, `build`) — stops tests, lint, type checks and inline scripts after 10 minutes when the command has no time limit. See [Time limits for commands](#time-limits-for-commands).
 - `limit-command-time` (`tool_call`, `build`) — stops other commands after 30 minutes when they have no time limit.
-- `green-checkpoint` (`tool_result`, `build`) — guards against finishing with unresolved regressions (`{regressed}`) in checks that passed earlier. It holds the finish for each regressed command (`{regressed_check}`) until that command recovers, within the refusal limits. `timeout`, `time`, `env` and output pipes do not make a run a different check.
+- `green-checkpoint` (`tool_result`, `build`) — guards against finishing with unresolved regressions (`{regressed}`) in checks that passed earlier. It warns the model at the second failure. It holds the finish for each regressed command (`{regressed_check}`) until that command recovers, within the refusal limits. `timeout`, `time`, `env` and output pipes do not make a run a different check.
+  - One failure does not interrupt the model, but it holds the finish if it was the command's latest run.
+  - A single failure does not hold the finish when the output shows that only new tests failed, when the command also passed on the current code, or when a later run of another command passed and names every test known from this one. Modulator cannot read the names of passing tests from `pytest`, `go test`, `cargo test` or `mix test`, so there only the second applies.
 - `diff-hygiene` (`tool_result`, `build`) — guards against finishing with one of these problems in uncommitted changes (`{problems}`):
   - An added line with a merge conflict marker (`<<<<<<<` or `>>>>>>>`).
   - An added line that starts a focused JavaScript or TypeScript test, such as `it.only(` or `fdescribe(`, in a test file.
   - An untracked `.orig`, `.rej` or `.bak` file beside the file it belongs to.
 
   Modulator reports the last two only in files changed since the session started. Lines that were already committed never count. Skipped tests, `todo!()`, `NotImplementedError`, lint suppressions and file names such as `debug.js` are often intended and are not reported.
+- `verify-after-edit` (`finish`, `build`) — **off by default;** see [Turn on `verify-after-edit`](#turn-on-verify-after-edit). Refuses one finish when source files (`{unchecked_files}`) changed after the last command that could check them.
 - `escalate-advisory` (`finish`, `review`, `pass`) — refuses a passing verdict when a substantive defect is marked advisory.
 
 ### Workhorse Habit Rules (Frontier Models Excluded by Default)
@@ -45,13 +48,50 @@ Excluded by default on `claude-opus-*`, `claude-sonnet-*`, `claude-fable-*`, `cl
 - `trace-test-flaw` (`finish`, `review`, `needs-fix`) — requires tracing production code when findings cite only test files.
 - `fresh-self-review` (`finish`, `build`) — launches an isolated same-model `Review` pass when the current changes have not been reviewed. In Pi, this includes commits made since the session started or switched to `build`; committing reviewed changes does not make them due again. If HEAD also moved to other history after those commits, for example by a merge or rebase, their diff would include other work. Pi then reviews only uncommitted changes and tells you that the commits were not reviewed. Resuming a session or reloading its stacks starts this tracking again. In Pi, the reviewer receives the attached spec, the user's messages, and the builder's report marked as not verified. An unresolved `green-checkpoint`, `diff-hygiene` or stack check prevents it. Pi tells you when a due review was skipped and why, unless you turned reviews off. After a `needs-fix` verdict the builder must fix or reject each blocking finding. It rejects one by quoting a conflicting requirement or citing source code that disproves the finding. Pi shows the user each rejection and marks factual conclusions as unverified. If a finding is neither fixed nor rejected, the build is refused once more and then stops without being accepted. Pi does not review the repair. When one finding is open, any change to the code counts as its fix. When several are open, the builder must list the ones it fixed, and Pi records them as reported, not verified. Committing the code unchanged fixes nothing.
 
-## Turn on `inspect-diff`
+## Rules that are off by default
+
+`verify-after-edit` and `inspect-diff` can add a step before a finish. To turn one on for a repository, add it to `.modulator/pack.json`, then [stamp, approve and check the pack](#stamp-and-approve-a-pack). Both work in Pi and `dsh`. In OpenCode they stop activation, because OpenCode cannot refuse a finish.
+
+### Turn on `verify-after-edit`
+
+`green-checkpoint` needs a check that ran. This rule covers a build that edits source files and then finishes without running anything. It is off by default because its cost and benefit have not been measured.
+
+The rule refuses one finish per session. The model answers by running a check or by saying why none applies, so a project without tests or build commands is not blocked. Afterwards the self-review runs as usual.
+
+- **Checks.** Tests, type checks, lint, builds and the program itself count, whatever their result. So does any shell command that Modulator does not know, such as a build tool. Lookups, Git and file commands such as `cat`, `git diff` and `mkdir` do not count.
+- **Edits.** Uncommitted changes to source files count, and in Pi also changes that the build committed. Documentation, JSON, YAML, styles, lock files, ignored files and files outside the checkout do not. A shell edit counts when the command, such as `sed -i`, names the changed file. The rule cannot tell that an edit changed only comments. It needs Git.
+- **Other rules.** It stays silent while another rule tagged `verification`, such as `green-checkpoint` or a stack check, already holds the finish, and in a Pi session without a shell tool. An open `diff-hygiene` problem is listed in the same refusal.
+
+```json
+{
+  "schema_version": "pathguided-modulator-rule-pack/v2",
+  "pack_id": "my-team",
+  "layer": "team",
+  "version": "1.0.0",
+  "owner": "my-team",
+  "rules": [
+    {
+      "id": "verify-after-edit",
+      "pack": "team",
+      "when": { "event": "finish", "role": "build", "detector": "edits_unchecked" },
+      "do": { "refuse": "You changed source files and then ran nothing that checks them: {unchecked_files}. Run `npm test`. If it does not apply, say why when you finish." },
+      "expect": { "detector": "executed" },
+      "limit": { "per_session": 1 },
+      "tags": ["verification"]
+    }
+  ]
+}
+```
+
+Name your repository's own command in the message, as above.
+
+### Turn on `inspect-diff`
 
 `inspect-diff` is off by default. In a build with automatic review, it makes the builder read its own diff just before `fresh-self-review` gives the same diff to a separate reviewer.
 
 **A build without automatic review therefore has neither check by default.** No rule asks the model to read its diff, and no separate reviewer reads it. This applies when you turn reviews off (`--modulator-no-review`, `MODULATOR_NO_REVIEW=1`, `/modulator review-off` or `disabled_rules`), and in `dsh` and OpenCode, which do not support isolated review. In Pi, the frontier models listed above get neither check by default.
 
-To turn the rule on for a repository, add it to `.modulator/pack.json`. It works in Pi and `dsh`. In OpenCode it stops activation, because OpenCode cannot refuse a finish.
+To turn it on, add this rule:
 
 ```json
 {

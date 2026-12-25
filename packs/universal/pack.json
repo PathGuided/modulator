@@ -4,7 +4,7 @@
   "layer": "universal",
   "version": "2.0.0",
   "owner": "pathguided",
-  "digest": "sha256:494067164fa7102d1a10de3996cc7974dc23cac2cc8602e0339a3f38f51976ce",
+  "digest": "sha256:07637bbcd25bc417fb5b60861e6b7557166e644a21d74477bd74626b5eac7094",
   "description": "Clean, hint-free universal defaults for chat, build, and review sessions. Provides low-cost recovery and output hygiene in chat, workhorse habit reminders with frontier model exclusions, and verification and gated isolated self-review in build and review.",
   "rules": [
     {
@@ -407,7 +407,7 @@
         "detector": "tests_green"
       },
       "if_ignored": {
-        "refuse": "This check passed earlier, then failed, and has not recovered: {regressed_check}. Regressed: {regressed}. Fix the cause and rerun the check. If it is blocked, report what prevents a rerun."
+        "refuse": "This check passed earlier, then failed, and has not recovered: {regressed_check}. Regressed: {regressed}. Fix the cause and rerun the check. If the failure is expected or the check cannot run, say why when you finish."
       },
       "limit": {
         "per_session": 1
@@ -441,6 +441,29 @@
       "tags": [
         "hygiene",
         "git"
+      ]
+    },
+    {
+      "id": "verify-after-edit",
+      "pack": "universal",
+      "enabled": false,
+      "description": "Refuse the first build finish when source files changed after the last command that could check them.",
+      "when": {
+        "event": "finish",
+        "role": "build",
+        "detector": "edits_unchecked"
+      },
+      "do": {
+        "refuse": "You changed source files and then ran nothing that checks them: {unchecked_files}. Run the most relevant check: tests, a type check, lint, a build or the program itself. If none applies, say why when you finish."
+      },
+      "expect": {
+        "detector": "executed"
+      },
+      "limit": {
+        "per_session": 1
+      },
+      "tags": [
+        "verification"
       ]
     },
     {

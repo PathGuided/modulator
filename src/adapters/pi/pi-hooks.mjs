@@ -467,6 +467,10 @@ export function createPiHookController({
     return Math.max(0, Math.floor(clock() - startedAtMs));
   }
 
+  function shellFact() {
+    return getActiveTools && { has_shell: getActiveTools().some((name) => SHELL_TOOLS.has(shellToolName(name))) };
+  }
+
   function nextSeq() {
     nextSessionSeq.set(sessionId, seq + 1);
     return seq++;
@@ -1211,9 +1215,7 @@ export function createPiHookController({
       diffReads,
       diffOutput: rawText,
       diffTruncated: Boolean(event.details?.truncation?.truncated),
-      extraFacts: getActiveTools && {
-        has_shell: getActiveTools().some((name) => SHELL_TOOLS.has(shellToolName(name))),
-      },
+      extraFacts: shellFact(),
       ...stackSession.contexts(tracked?.startDigests, exitCode, checked.exitCode),
     });
 
@@ -1386,6 +1388,7 @@ export function createPiHookController({
       extraFacts: {
         ...(event.review_brief ? { review_brief: event.review_brief } : {}),
         ...(adapter.getAllowReviewCalls() ? {} : { reviews_disabled: true }),
+        ...shellFact(),
       },
       ...stackSession.contexts(),
     });

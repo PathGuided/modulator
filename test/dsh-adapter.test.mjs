@@ -466,9 +466,9 @@ describe('DeepSeek Harness (dsh) v2 Adapter & Cordis Plugin (offline)', () => {
     assert.equal(inputOutcomes[0].status, 'failed');
     assert.match(inputOutcomes[0].failure_reason, /change_input/);
 
-    // 3. Without any list, 17/22 universal rules activate. The plugin turns off `fresh-self-review` because
+    // 3. Without any list, 17/23 universal rules activate. The plugin turns off `fresh-self-review` because
     // `dsh` has no isolated review, and the time-limit rules because `dsh` already limits bash commands.
-    // `inspect-diff` is off by default.
+    // `inspect-diff` and `verify-after-edit` are off by default.
     const cordis2 = createCordisMock({ cwd: ws.repoDir });
     const activated = attachDshModulator(cordis2.ctx, {
       cwd: ws.repoDir,
