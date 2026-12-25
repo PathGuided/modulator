@@ -12,7 +12,7 @@ import { fileCheckRules } from '../src/adapters/stack-session.mjs';
 import { computePackDigest, validateRulePack } from '../src/contracts/index.mjs';
 import { createEngine } from '../src/core/index.mjs';
 import { createDefaultRegistry } from '../src/detectors/index.mjs';
-import { loadBundledPacks } from '../src/packs/index.mjs';
+import { discoverPacks, loadBundledPacks } from '../src/packs/index.mjs';
 import { replayTrace } from '../src/replay/index.mjs';
 
 const README = readFileSync(new URL('../packs/README.md', import.meta.url), 'utf8');
@@ -636,4 +636,146 @@ test('multi-root partial passes need fresh evidence on resume', async t => {
   assert.ok(resumed.isOpen());
   await resumed.bash('cd a && go test ./...');
   assert.equal(resumed.isOpen(), false);
+});
+
+// node --test --test-name-pattern='Flutter' test/file-checks.test.mjs
+const flutterFiles = {
+  'pubspec.yaml': 'name: app\ndependencies:\n  flutter:\n    sdk: flutter\n',
+  'lib/app.dart': 'class App {}',
+  'test/app_test.dart': 'void main() {}',
+};
+const analyzed = { text: 'Analyzing app...\nNo issues found! (ran in 1.4s)\n' };
+const tested = { text: '00:01 +1: runs a test\r00:01 +2: All tests passed!\n' };
+
+test('Flutter strict requires package-wide evidence in each owning folder and respects ancestor FVM pins', async t => {
+  installTools(t, 'flutter', 'fvm');
+  const s = await startSession(t, {
+    stackPacks: bundled('flutter-strict'),
+    files: {
+      ...flutterFiles, ...nested('apps/mobile', flutterFiles), ...nested('other', flutterFiles),
+      'apps/.fvmrc': '{"flutter":"3.29.1"}',
+    },
+  });
+  const automatic = discoverPacks({ repoPath: s.cwd, registry, detectStacks: true, includeUniversal: false });
+  assert.ok(automatic.ok, automatic.errors.join('\n'));
+  assert.equal(automatic.packs.some(p => p.pack_id === 'pathguided-stack-flutter-strict'), false);
+  s.write('../outside/pubspec.yaml', flutterFiles['pubspec.yaml']);
+  await s.edit('apps/mobile/lib/app.dart', 'class Mobile {}');
+  for (const wrong of [
+    'flutter analyze', 'cd apps/mobile && flutter analyze', 'cd other && flutter analyze',
+    'cd ../outside && flutter analyze', 'cd ../outside && fvm flutter analyze',
+    'cd apps/mobile/lib && fvm flutter analyze', 'cd apps/mobile; fvm flutter analyze',
+    'cd apps/mobile && fvm flutter analyze --help', 'cd apps/mobile && fvm flutter analyze ../other',
+    'cd apps/mobile && fvm flutter analyze | cat', 'cd apps/mobile && fvm flutter analyze && echo ok',
+  ]) {
+    await s.bash(wrong, analyzed);
+    assert.ok(s.isOpen(), wrong);
+  }
+  assert.equal((await s.finish()).refused, true);
+  await s.bash('cd apps/mobile && fvm flutter analyze --no-pub', analyzed);
+  assert.equal(s.isOpen(), false);
+  await s.edit('lib/app.dart', 'class Root {}');
+  await s.bash('flutter test --no-pub', tested);
+  assert.ok(s.isOpen(), 'partial passes require the same inputs');
+  await s.bash('cd apps/mobile && fvm flutter test', tested);
+  assert.equal((await s.finish()).accepted, true);
+  const replayed = replayTrace({
+    events: s.controller.getEmittedEvents(),
+    engine: createEngine({ packs: bundled('flutter-strict'), registry, capabilities: s.capabilities, mode: 'active' }),
+  });
+  assert.deepEqual(replayed.records.map(r => r.response.status), s.statuses());
+});
+
+test('Flutter strict excludes non-Flutter owners and support-only changes, then invalidates a stale pass', async t => {
+  installTools(t, 'flutter', 'fvm');
+  const s = await startSession(t, {
+    stackPacks: bundled('flutter-strict'),
+    files: {
+      ...flutterFiles, 'lib/plain/pubspec.yaml': 'name: plain\n',
+      'lib/broken/pubspec.yaml': 'flutter: { sdk: flutter }',
+    },
+  });
+  for (const path of [
+    'test/app_test.dart', 'lib/plain/lib/child.dart', 'lib/broken/lib/child.dart', 'pubspec_overrides.yaml',
+    'lib/app.g.dart', 'lib/generated/messages.dart', 'example/lib/main.dart', 'bin/lib/tool.dart',
+  ]) {
+    await s.edit(path, 'updated');
+    assert.equal(s.isOpen(), false, path);
+  }
+  await s.edit('lib/app.dart', 'new');
+  await s.bash('flutter analyze', analyzed);
+  assert.equal(s.isOpen(), false);
+  await s.edit('test/app_test.dart', 'further change');
+  assert.ok(s.isOpen(), 'a changed test invalidates the old pass');
+  await s.bash('flutter test', tested);
+  assert.equal(s.isOpen(), false);
+  await s.edit('pubspec_overrides.yaml', 'dependency_overrides: {}');
+  assert.ok(s.isOpen(), 'a change to dependency overrides invalidates the pass');
+  await s.bash('flutter analyze', analyzed);
+  assert.equal(s.isOpen(), false);
+  await s.edit('.fvmrc', '{"flutter":"3.29.1"}');
+  await s.bash('flutter analyze', analyzed);
+  assert.ok(s.isOpen(), 'the previous SDK no longer qualifies');
+  await s.bash('fvm flutter analyze', analyzed);
+  assert.equal(s.isOpen(), false);
+  await s.edit('lib/app.dart', flutterFiles['lib/app.dart']);
+  assert.equal((await s.finish()).accepted, true, 'production edits were undone');
+});
+
+test('Flutter strict rejects empty, interrupted, failed, filtered and stale test runs', async t => {
+  installTools(t, 'flutter');
+  const s = await startSession(t, { stackPacks: bundled('flutter-strict'), files: flutterFiles });
+  await s.edit('lib/app.dart', 'changed');
+  for (const [command, result] of [
+    ['flutter analyze', {}], ['flutter test', {}],
+    ['flutter test', { text: '00:00 +0 ~3: All tests passed!' }],
+    ['flutter test', { exitCode: 1, text: 'No tests ran.' }],
+    ['flutter test -h', tested], ['flutter test test/app_test.dart', tested],
+    ['flutter test --name foo', tested], ['flutter test --version', tested],
+    ['flutter test', { ...tested, timedOut: true }], ['flutter test', { ...tested, cancelled: true }],
+    ['flutter test', { ...tested, change: () => s.write('lib/app.dart', 'concurrent') }],
+  ]) {
+    await s.bash(command, result);
+    assert.ok(s.isOpen(), command);
+  }
+  await s.bash('flutter analyze', analyzed);
+  assert.equal(s.isOpen(), false);
+  await s.bash('flutter test', { exitCode: 1, text: '00:01 +1 -1: Some tests failed.' });
+  await s.bash('flutter analyze', analyzed);
+  assert.ok(s.isOpen(), 'an analysis cannot clear a failing test suite');
+  await s.bash('flutter test', tested);
+  assert.equal(s.isOpen(), false);
+  await s.edit('lib/app.dart', 'new input');
+  assert.equal((await s.finish()).refused, true);
+});
+
+test('Flutter strict cannot turn a missing launcher into a pass or excuse a runnable sibling', async t => {
+  installTools(t, 'flutter', 'fvm');
+  const s = await startSession(t, {
+    stackPacks: bundled('flutter-strict'),
+    files: { ...flutterFiles, ...nested('app', flutterFiles), 'app/.fvmrc': '{"flutter":"stable"}' },
+  });
+  await s.edit('lib/app.dart', 'changed');
+  await s.edit('app/lib/app.dart', 'changed');
+  await s.bash('cd app && fvm flutter analyze', { exitCode: 127, text: 'fvm: command not found' });
+  assert.equal((await s.finish()).refused, true);
+  await s.bash('flutter analyze', analyzed);
+  assert.equal((await s.finish()).accepted, true);
+  assert.ok(s.statuses().includes('unknown'));
+  assert.equal(s.statuses().includes('within_window'), false);
+});
+
+test('Flutter strict reports an absent pinned launcher as unverifiable even with system Flutter available', async t => {
+  // Restrict PATH to the installed Git tool directory and our temporary
+  // Flutter stub. An actual FVM installation on the host cannot affect this test.
+  const gitTools = execFileSync('git', ['--exec-path'], { encoding: 'utf8' }).trim();
+  const s = await startSession(t, {
+    stackPacks: bundled('flutter-strict'), files: { ...flutterFiles, '.fvmrc': '{"flutter":"stable"}' },
+  });
+  installTools(t, 'flutter');
+  process.env.PATH = process.env.PATH.split(delimiter)[0] + delimiter + gitTools;
+  await s.edit('lib/app.dart', 'updated');
+  assert.equal((await s.finish()).accepted, true);
+  assert.match(s.controller.getState().untrackedStacks['flutter-check-before-finish'], /no installed Flutter launcher/);
+  assert.ok(s.statuses().every(status => status === 'unknown'));
 });

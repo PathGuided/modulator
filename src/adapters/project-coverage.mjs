@@ -2,9 +2,11 @@
 // infer project ownership. Team checks keep their declared directory policy.
 import { createHash } from 'node:crypto';
 import { posix } from 'node:path';
+import { flutterScope } from './flutter-check.mjs';
 import { pythonTools } from './check-commands.mjs';
 
 const stacks = new Map([
+  ['flutter-check-before-finish', 'flutter'],
   ['go-check-before-finish', 'go'],
   ['rust-check-before-finish', 'rust'],
   ['python-pytest-before-finish', 'pytest'],
@@ -32,6 +34,7 @@ function pythonConfig(name, text, tool) {
 // Python's packs share file globs. If the tool has local evidence, scope
 // it to those projects. With no evidence, keep explicit stack selection.
 export function projectScope(tool, files, isInput, present, readConfig) {
+  if (tool === 'flutter') return flutterScope(files, isInput, present, readConfig);
   const marker = { go: 'go.mod', rust: 'Cargo.toml', elixir: 'mix.exs' }[tool];
   const roots = new Set();
   const markers = [];
@@ -77,10 +80,11 @@ export function projectScope(tool, files, isInput, present, readConfig) {
   } };
 }
 
-export function projectSnapshot({ owners, owner }) {
+export function projectSnapshot({ owners, owner, supporting }) {
   const hashes = new Map([...owners].map(dir => [dir, createHash('sha256')]));
   return {
     add(path, ...parts) {
+      if (supporting?.has(path)) return;
       // A go.work edit can affect every module. Hash its bytes only once.
       const dir = posix.basename(path) === 'go.work' ? null : owner(path);
       if (!hashes.has(dir)) hashes.set(dir, createHash('sha256'));
