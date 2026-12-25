@@ -48,7 +48,7 @@ import { deflateRawSync } from 'node:zlib';
 import { spawnPi, stopPi } from '../src/adapters/pi/pi-process.mjs';
 import { reviewFinishFields } from '../src/adapters/pi/spawn-review.mjs';
 import { buildPiAdapterCapabilities } from '../src/adapters/pi/index.mjs';
-import { computePackDigest, validateRulePack } from '../src/contracts/index.mjs';
+import { commandMatch, computePackDigest, validateRulePack } from '../src/contracts/index.mjs';
 import { timingExclusion, timingRules } from '../src/core/timing.mjs';
 import { createDefaultRegistry } from '../src/detectors/index.mjs';
 import { hangupStopsRun } from '../src/hangup.mjs';
@@ -1310,7 +1310,14 @@ function exportTaskHead(repo, dest, modulatorOnly = false) {
 // Leave out the candidate pack, and the repository's own pack that it replaces.
 function dropPackCopies(repo, work, candidatePath) {
   const root = physicalPath(work);
-  for (const path of ['.modulator/pack.json', relative(physicalPath(repo), physicalPath(candidatePath))]) {
+  const source = physicalPath(repo);
+  const paths = new Set(['.modulator/pack.json']);
+  // A candidate can be a link in the task, or point to a file committed there.
+  const link = join(physicalPath(dirname(candidatePath)), basename(candidatePath));
+  for (const file of [link, physicalPath(candidatePath)]) {
+    if (isPathInside(file, source)) paths.add(relative(source, file));
+  }
+  for (const path of paths) {
     const copy = join(root, path);
     // A linked folder can lead to files of the original checkout.
     if (isPathInside(physicalPath(dirname(copy)), root)) rmSync(copy, { force: true });
@@ -1796,8 +1803,27 @@ export function computeArmRuleInventory({
   };
 }
 
+// Pi accepts an allowlist or changes to the user's defaults. Only rule out built-ins
+// that the selection definitely excludes. Extensions can enable their own tools.
+function excludesRuleTools(required, tools) {
+  if (!required || !tools) return false;
+  const entries = tools.split(',').map(name => name.trim()).filter(Boolean);
+  if (!entries.length) return false;
+  const excluded = name => {
+    if (/^[+-]/.test(entries[0])) {
+      return entries.findLast(entry => entry.slice(1) === name) === '-' + name;
+    }
+    return !entries.some(pattern => commandMatch(pattern, name));
+  };
+  return required.every(name => {
+    // Pi reports both shell tools to the engine as bash.
+    if (name === 'bash') return excluded('bash') && excluded('powershell');
+    return ['read', 'edit', 'write', ...PARITY_DISCOVERY_TOOLS].includes(name) && excluded(name);
+  });
+}
+
 /** List the candidate pack's rules that cannot fire for any of `roles` in this arm, each with its cause. */
-function candidateRulesLeftOut({ arm, candidatePack, resolution, silentRules, roles }) {
+function candidateRulesLeftOut({ arm, candidatePack, resolution, silentRules, roles, tools }) {
   const own = entry => entry.pack_digest === candidatePack.digest;
   return candidatePack.pack.rules.flatMap(({ id }) => {
     const rule = resolution.activeRules.find(entry => entry.rule.id === id && own(entry))?.rule;
@@ -1805,7 +1831,8 @@ function candidateRulesLeftOut({ arm, candidatePack, resolution, silentRules, ro
     const reason = !rule ? resolution.explain.find(entry => entry.rule_id === id && own(entry))?.reason ?? 'it is not active'
       : silentRules.includes(id) ? '--silent-rule stops it from acting'
         : !ruleRoles.some(role => roles.includes(role)) ? `it runs only in the role ${ruleRoles.join(' or ')}`
-          : isTimingArm(arm) ? timingExclusion(rule) : null;
+          : excludesRuleTools(rule.when.tool, tools) ? `--tools excludes every matching tool (${rule.when.tool.join(', ')})`
+            : isTimingArm(arm) ? timingExclusion(rule) : null;
     return reason ? [{ id, reason }] : [];
   });
 }
@@ -1919,7 +1946,7 @@ export function preflightV2Runs({ opts, tasks, candidatePack = null }) {
             arm, task: task.name,
             total: stagedCandidatePack.ruleIds.filter(underTest).length,
             leftOut: candidateRulesLeftOut({
-              arm, candidatePack: stagedCandidatePack, resolution, silentRules: overrides.silentRules,
+              arm, candidatePack: stagedCandidatePack, resolution, silentRules: overrides.silentRules, tools: opts.tools,
               roles: reviewsLater ? [task.role, 'review'] : [task.role],
             }).filter(({ id }) => underTest(id)),
           });
@@ -2408,6 +2435,9 @@ function buildRunForbiddenPaths({
     if (!file) continue;
     const dir = dirname(file);
     entries.push({ path: isUnsafeBroadForbiddenRoot(dir) ? file : dir, label });
+    // A file symlink can lead outside its parent's physical directory.
+    const target = safePhysicalPath(file);
+    if (!isPathInside(target, safePhysicalPath(dir))) entries.push({ path: target, label });
   }
 
   for (const denyPath of sandboxDenyRead ?? []) {

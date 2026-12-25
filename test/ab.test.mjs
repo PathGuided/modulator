@@ -3247,7 +3247,38 @@ console.log(JSON.stringify({ type: 'message_end', message: { role: 'assistant', 
   assert.deepEqual(result.contaminationAudit.suspiciousCalls, [{ tool: 'read', reason: 'references candidate_pack' }]);
 });
 
-// node --test --test-name-pattern='cannot fire' test/ab.test.mjs
+// node --test --test-name-pattern='candidate symlink' test/ab.test.mjs
+test('ab.mjs private-pack: stock omits a candidate symlink and flags reads of its target', t => {
+  const root = mkdtempSync(join(tmpdir(), 'pi-ab-link-'));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const tasks = join(root, 'tasks');
+  const repo = join(tasks, 'starter');
+  mkdirSync(repo, { recursive: true });
+  writeFileSync(join(repo, 'app.mjs'), 'export default 1;');
+  const target = join(root, 'private.json');
+  const link = join(repo, 'candidate.json');
+  writeFileSync(target, JSON.stringify(makePrivateTeamPack()));
+  symlinkSync(target, link);
+  const tasksFile = join(tasks, 'tasks.json');
+  writeFileSync(tasksFile, JSON.stringify({ tasks: [{ name: 'alias', repo, prompt: 'Do work', check: 'true' }] }));
+  const fakePi = join(root, 'pi.mjs');
+  writeFileSync(fakePi, `#!/usr/bin/env node
+const content = [{ type: 'toolCall', id: 'r', name: 'read', arguments: { path: ${JSON.stringify(target)} } }];
+console.log(JSON.stringify({ type: 'message_end', message: { role: 'assistant', content, stopReason: 'stop' } }));
+`, { mode: 0o755 });
+  execFileSync(process.execPath, [
+    AB_SCRIPT, 'run', '--tasks', tasksFile, '--model', 'test/fake', '--pi', fakePi, '--out', join(root, 'out'),
+    '--keep', '--arms', 'p0-stock', '--candidate-pack', link,
+  ]);
+  const dir = join(root, 'out/alias/p0-stock-1');
+  assert.ok(existsSync(link), 'preserve the original link and its target');
+  assert.ok(!readdirSync(join(dir, 'work')).includes('candidate.json'));
+  const result = JSON.parse(readFileSync(join(dir, 'result.json'), 'utf8'));
+  assert.equal(result.pass, false);
+  assert.deepEqual(result.contaminationAudit.suspiciousCalls, [{ tool: 'read', reason: 'references candidate_pack' }]);
+});
+
+// node --test --test-name-pattern='preflight stops an arm' test/ab.test.mjs
 test('ab.mjs private-pack: preflight stops an arm in which no candidate rule can fire and warns when some cannot', t => {
   const root = mkdtempSync(join(tmpdir(), 'pi-ab-idle-pack-'));
   t.after(() => rmSync(root, { recursive: true, force: true }));
@@ -3282,6 +3313,11 @@ test('ab.mjs private-pack: preflight stops an arm in which no candidate rule can
   });
   assert.match(preflight('t0-none,t2-trigger', [result, call]), /cannot fire in t2-trigger on build-task: before-edit/);
   assert.equal(preflight('t0-none,t2-trigger', [result]), '');
+
+  assert.throws(() => preflight('t2-trigger', [result], { tools: 'read' }), /--tools excludes every matching tool .*edit, write/);
+  assert.throws(() => preflight('t2-trigger', [result], { tools: '-edit,-write' }), /--tools excludes/);
+  assert.equal(preflight('t2-trigger', [result], { tools: 'read,ed*' }), '');
+  assert.equal(preflight('t2-trigger', [result], { tools: '-edit,-write,+write' }), '');
 
   // Other arms use every event, so only the role leaves these rules out.
   assert.equal(preflight('p0-stock,p1-rules-only', [call, live]), '');
