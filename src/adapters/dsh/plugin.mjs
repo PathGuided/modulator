@@ -15,6 +15,7 @@ import { parseCommaList, parseStackChoice, pickEnv } from '../env.mjs';
 import { createAdapterRecordStore } from '../records.mjs';
 import { withoutFindingDetails } from '../pi/isolated-review.mjs';
 import { reviewFinishFields } from '../pi/spawn-review.mjs';
+import { stackFileFacts } from '../stack-signals.mjs';
 import { frameworkFacts } from '../framework-context.mjs';
 import { createStackSession, fileCheckRules, finishStackEvidence, stackDigestRoles } from '../stack-session.mjs';
 import { describeUnresolvedChecks } from '../unresolved-checks.mjs';
@@ -833,7 +834,10 @@ export function attachDshModulator(ctx, options = {}) {
       const observations = captureObservationsForEvent({
         cwd: st.cwd,
         eventType: 'tool_result',
-        extraFacts: frameworkFacts(engine, st.cwd, st.role, toolName, pathVal),
+        extraFacts: {
+          ...frameworkFacts(engine, st.cwd, st.role, toolName, pathVal),
+          ...stackFileFacts(engine, st.cwd, st.role, toolName, pathVal),
+        },
         ...st.stackSession.contexts(tracked?.startDigests, exitCode, checked.exitCode),
         role: st.role,
         tool: toolName,

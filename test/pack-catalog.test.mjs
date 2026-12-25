@@ -32,6 +32,7 @@ const REQUIRED_PACKS = [
   'packs/stack/elixir/pack.json',
   'packs/stack/rust/pack.json',
   'packs/stack/go/pack.json',
+  'packs/stack/prisma/pack.json',
   'packs/stack/python-pytest/pack.json',
   'packs/stack/python-mypy/pack.json',
 ];
@@ -503,6 +504,8 @@ describe('Model exclusions protect frontier/high-cost models from workhorse habi
       'elixir-compile-and-test-before-finish',
       'rust-check-before-finish',
       'go-check-before-finish',
+      'go-generate',
+      'prisma-client',
       'python-pytest-before-finish',
       'python-mypy-before-finish',
     ];

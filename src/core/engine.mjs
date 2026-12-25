@@ -1191,8 +1191,9 @@ export function createEngine({
       return [...activation.warnings];
     },
 
-    usesDetector(name) {
-      const matches = ({ rule }) => rule.when.detector === name;
+    usesDetector(name, params = {}) {
+      const matches = ({ rule }) => rule.when.detector === name &&
+        Object.entries(params).every(([key, value]) => rule.when.params?.[key] === value);
       return activeRules.some(matches) || observerRules.some(matches);
     },
 

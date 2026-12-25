@@ -20,6 +20,7 @@ import {
   readFileSync,
 } from 'node:fs';
 import { join, resolve } from 'node:path';
+import { stackFileFacts } from '../stack-signals.mjs';
 import { frameworkFacts } from '../framework-context.mjs';
 import { canonicalizeRepoPath, withStoreLock } from '../../packs/local-files.mjs';
 import {
@@ -1233,7 +1234,11 @@ export function createPiHookController({
       // A later commit removes these paths from the working tree diff at finish.
       includeGit: trackShellEdits && role === 'build' && SHELL_TOOLS.has(toolName) &&
         !isError && !cancelled && RE_SHELL_REWRITE.test(checked.command ?? ''),
-      extraFacts: { ...shellFact(), ...frameworkFacts(engine, sessionCwd, role, toolName, pathVal) },
+      extraFacts: {
+        ...shellFact(),
+        ...frameworkFacts(engine, sessionCwd, role, toolName, pathVal),
+        ...stackFileFacts(engine, sessionCwd, role, toolName, pathVal),
+      },
       ...stackSession.contexts(tracked?.startDigests, exitCode, checked.exitCode),
     });
 
