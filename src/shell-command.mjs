@@ -602,6 +602,77 @@ function normalizeInvocation(tokens, cwd) {
   return words;
 }
 
+// Python project managers with `<name> run <command>`: their options that take a value, and those of
+// them that choose the project. An unknown option that takes a value hides the command.
+const PYTHON_MANAGERS = new Map([
+  ['uv', {
+    takesValue: new RegExp('^(?:-[wifPCp]|--(?:' + [
+      'extra', 'no-extra', 'group', 'no-group', 'only-group', 'env-file', 'with', 'with-editable', 'with-requirements', 'package',
+      'python-platform', 'index', 'default-index', 'index-url', 'extra-index-url', 'find-links', 'index-strategy', 'keyring-provider',
+      'upgrade-package', 'resolution', 'prerelease', 'fork-strategy', 'exclude-newer', 'exclude-newer-package', 'no-sources-package',
+      'reinstall-package', 'link-mode', 'config-setting', 'config-settings-package', 'no-build-isolation-package', 'no-build-package',
+      'no-binary-package', 'cache-dir', 'refresh-package', 'python', 'color', 'allow-insecure-host', 'directory', 'project', 'config-file',
+    ].join('|') + '))$'),
+    project: /^--(?:directory|project|package)$/,
+  }],
+  ['poetry', { takesValue: /^(?:-[CP]|--directory|--project)$/, project: /^(?:-[CP]|--directory|--project)$/ }],
+  ['pdm', { takesValue: /^(?:-[pc]|--project|--config|--venv)$/, project: /^(?:-p|--project)$/ }],
+  ['pipenv', { takesValue: /^--(?:python|pypi-mirror)$/, project: /^$/ }],
+]);
+
+/**
+ * Read a command that runs pytest directly, as a Python module or through a project manager. Returns
+ * pytest's `args` and the launcher options that choose the `project`, or null for any other command.
+ */
+export function pytestInvocation(words) {
+  const toolName = word => isCurrentDirectoryTool(word) ? '' : posix.basename(withoutToolExtension(word).replaceAll('\\', '/')).toLowerCase();
+  const project = [];
+  let index = 0;
+  const tool = words.length ? toolName(words[0]) : '';
+  const manager = PYTHON_MANAGERS.get(tool);
+  if (manager) {
+    let run = false;
+    for (index = 1; index < words.length; index += 1) {
+      const word = words[index];
+      if (!word.startsWith('-')) {
+        if (run) break;
+        if (word !== 'run') return null;
+        run = true;
+        continue;
+      }
+      if (word === '--') {
+        index += 1;
+        break;
+      }
+      const [, name, value] = /^(--[^=]+)=(.*)$/.exec(word) ?? [null, word];
+      // These print something, or read the next word as a script.
+      if (/^(?:-[hsV]|--(?:help|version|script|gui-script))$/.test(name) && !(tool === 'pdm' && name === '-s')) return null;
+      if (run && /^(?:-m|--module)$/.test(name)) {
+        return words[index + 1] === 'pytest' ? { project, args: words.slice(index + 2) } : null;
+      }
+      const separate = value === undefined && manager.takesValue.test(name);
+      if (manager.project.test(name)) project.push(name, value ?? words[index + 1]);
+      if (separate) index += 1;
+    }
+    if (!run) return null;
+  }
+  if (index >= words.length) return null;
+  const program = toolName(words[index]);
+  if (program === 'pytest') return { project, args: words.slice(index + 1) };
+  if (!/^(?:python[\d.]*|py)$/.test(program)) return null;
+  for (index += 1; index < words.length; index += 1) {
+    const module = /^-[bBdEIOPqRsSuvx]*m(.*)$/.exec(words[index]);
+    if (module) {
+      if (!module[1]) index += 1;
+      return (module[1] || words[index]) === 'pytest' ? { project, args: words.slice(index + 1) } : null;
+    }
+    // `-W` and `-X` take a value, and `py -3.12` chooses a version. Any other word ends the options.
+    if (/^-[bBdEIOPqRsSuvx]*[WX]$/.test(words[index])) index += 1;
+    else if (!/^-(?:[bBdEIOPqRsSuvx]+|[bBdEIOPqRsSuvx]*[WX].+|\d[\d.]*)$/.test(words[index])) return null;
+  }
+  return null;
+}
+
 // Remove wrappers that keep the exit code. Retain the original invocation
 // for shells where the launcher extension determines the result.
 export function unwrapCommand(words, cwd) {
@@ -765,7 +836,7 @@ export function filtersKeepAll(filters, lineCount) {
 
 /**
  * Key that is equal for commands running the same check, whatever wrappers,
- * redirections, output filters or `echo` markers surround it.
+ * redirections, output filters, `echo` markers or launchers of pytest surround it.
  */
 export function testCheckKey(command) {
   const checks = parseShellCommand(command)?.segments
@@ -787,7 +858,9 @@ export function testCheckKey(command) {
       if (/(?:^|\/)mix\.ps1$/i.test(tool) && !isCurrentDirectoryTool(tool)) {
         tokens[index] = tool.replace(/mix\.ps1$/i, 'mix');
       }
-      return tokens;
+      // Without a list of passing tests, a pass through another launcher could not settle a failure.
+      const pytest = pytestInvocation(tokens.slice(index));
+      return pytest ? [...tokens.slice(0, index), ...pytest.project, 'pytest', ...pytest.args] : tokens;
     });
   return checks?.length ? JSON.stringify(checks) : String(command).trim();
 }
