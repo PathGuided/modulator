@@ -240,7 +240,7 @@ test('a verified generated Go edit has its own reminder after a read and falls b
 });
 
 test('Prisma output needs the same package, generated header and literal output of a client generator', t => {
-  const { write, facts } = project(t);
+  const { root, write, facts } = project(t);
   write('apps/store/package.json', pkg);
   const file = 'apps/store/prisma/schema.prisma';
   const client = 'generator client {\n  provider = "prisma-client"\n  output = "../src/db"\n}\n';
@@ -267,6 +267,9 @@ test('Prisma output needs the same package, generated header and literal output 
     assert.deepEqual(facts(path, 'edit', input), {}, declaration);
   }
   write(file, client);
+  write('apps/other/package.json', pkg);
+  symlinkSync(join(root, 'apps/store/prisma'), join(root, 'apps/other/prisma'), 'junction');
+  assert.deepEqual(facts(write('apps/other/src/db/models/Order.ts', current), 'edit', input), {});
   write('apps/store/prisma/package.json', pkg);
   assert.deepEqual(facts(path, 'edit', input), {});
   write('apps/store/schema.prisma', client.replace('../src/db', './src/db'));

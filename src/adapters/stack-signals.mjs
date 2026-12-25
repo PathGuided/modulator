@@ -114,8 +114,9 @@ function prismaOutput(context) {
   if (!before || !banner.test(before) || before.trim() === current.trim()) return 'no confirmed change to existing Prisma output';
   for (const dir of ['.', 'prisma']) {
     const base = posix.join(pkg.dir, dir);
-    const schema = readSmallFileInsideCheckout(context.root, posix.join(base, 'schema.prisma'));
-    if (!schema) continue;
+    const schemaPath = posix.join(base, 'schema.prisma');
+    const schema = readSmallFileInsideCheckout(context.root, schemaPath);
+    if (schema?.relPath !== schemaPath) continue;
     if (dir !== '.' && lstatSync(join(context.root, base, 'package.json'), { throwIfNoEntry: false })) continue;
     for (const body of clientGenerators(schema.text)) {
       if (body.match(/^[ \t]*provider\s*=/gm)?.length !== 1 || body.match(/^[ \t]*output\s*=/gm)?.length !== 1) continue;
