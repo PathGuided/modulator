@@ -194,7 +194,7 @@ modulator-harness build ../spec.md --witness provider/model-a,other-provider/mod
 - **Limits:** each model searches once per run, also with `continue`, for at most ten minutes (`MODULATOR_WITNESS_TIMEOUT_MS`). Each probe run has 90 seconds, and one that does not end in time counts as a failure. Thinking above `high` is lowered to `high`.
 - **Cost:** a search is a session with several requests. It counts toward `--budget` and `cost_usd`, but not toward the builder's `usage`. The budget is checked before and after each search, not during it, so a search can exceed it. Running probes again costs nothing.
 - **When it is skipped:** if fewer than two builder turns, less than a minute, no budget, or no review for another edit is left, the passing build finishes as it is. An error or timeout does the same. As with a second look, a repair that has started can still reach a limit.
-- **Setup:** the `pi` command must be on your `PATH`. The run stops before any request if a setting is not one or two model names, or if Pi does not know a model or has no credentials for it. Choose models other than `--model`; the harness warns if one is the same.
+- **Setup:** the `pi` command must be on your `PATH`. Use the full model ID registered with the provider in Pi, including any nested path. The run stops before any request if the setting is invalid, the provider lacks credentials or the model is missing from that provider's list. Choose models other than `--model`. The harness warns if one is the same.
 
 The result and `events.jsonl` (as `witness` events for each search and replay) record what happened. This example is shortened:
 

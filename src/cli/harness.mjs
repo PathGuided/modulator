@@ -244,7 +244,9 @@ async function run(argv, openModel, cancel) {
   const secondLookModel = values['second-look'] ? await openModel(values['second-look'], root, { thinkingCap: 'high' }) : null;
   // Resolve these now, so that a wrong name or missing key stops the run before it costs anything.
   const witnessModels = [];
-  for (const name of witnessNames) witnessModels.push(await openModel(name, root, { thinkingCap: 'high' }));
+  for (const name of witnessNames) {
+    witnessModels.push(await openModel(name, root, { thinkingCap: 'high', requireRegistered: true }));
+  }
   for (const { warning, priced, label } of new Set([model, reviewModel, secondLookModel, ...witnessModels].filter(Boolean))) {
     if (warning) warn(warning);
     if (!priced) warn(`Pi has no price for ${label}, so its requests do not count toward the spending limit.`);

@@ -8,6 +8,7 @@ import { tmpdir } from 'node:os';
 import { delimiter, join } from 'node:path';
 import test from 'node:test';
 import { main } from '../src/cli/harness.mjs';
+import { resolveRegisteredModel } from '../src/harness/pi-model.mjs';
 import { readSession } from '../src/harness/saved-session.mjs';
 import { runSession } from '../src/harness/session.mjs';
 
@@ -389,7 +390,8 @@ test('the CLI runs the check, counts its cost and reports it', { skip }, async t
   const builder = scripted([write(BUGGY), text('Done.'), write(FIXED), text('Fixed.')]);
   const { code, stderr, result } = await runCli(t, repo, ['build', 'SPEC', '--witness', 'a/one:max, mock/workhorse'], { builder, opened });
   assert.equal(code, 0, stderr);
-  assert.deepEqual(opened.slice(1), [['a/one:max', { thinkingCap: 'high' }], ['mock/workhorse', { thinkingCap: 'high' }]]);
+  const options = { thinkingCap: 'high', requireRegistered: true };
+  assert.deepEqual(opened.slice(1), [['a/one:max', options], ['mock/workhorse', options]]);
   assert.deepEqual(result.witness.models, ['a/one:high', 'mock/workhorse']);
   assert.equal(result.review_model, null);
   assert.equal(cents(result.cost_usd), 8);
@@ -414,6 +416,14 @@ test('MODULATOR_WITNESS turns the check on', { skip }, async t => {
   setEnv(t, 'MODULATOR_WITNESS', 'env/model');
   const { result } = await runCli(t, repo, ['build', 'SPEC'], { builder: scripted([write(FIXED_ALL), text('Done.')]) });
   assert.deepEqual(result.witness.models, ['env/model']);
+});
+
+test('witness setup rejects unknown IDs and a matching ID on another provider', () => {
+  const gateway = { provider: 'gateway', id: 'acme/demo' };
+  const models = [{ provider: 'acme', id: 'other' }, gateway];
+  assert.equal(resolveRegisteredModel('acme/unknown', models).model, undefined);
+  assert.equal(resolveRegisteredModel('acme/demo', models).model, undefined);
+  assert.deepEqual(resolveRegisteredModel('gateway/acme/demo:high', models), { model: gateway, thinkingLevel: 'high' });
 });
 
 test('an unusable setting stops the run before any request', async t => {

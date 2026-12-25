@@ -1,6 +1,7 @@
 // Use the models, keys and logins already configured for Pi
 // (`~/.pi/agent/auth.json`, `models.json`, `settings.json`).
 import { loadHostPi } from '../adapters/pi/host-pi.mjs';
+import { splitThinking } from '../adapters/pi/spawn-review.mjs';
 
 const THINKING_LEVELS = ['off', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max'];
 
@@ -10,8 +11,20 @@ export function capThinkingLevel(level, cap) {
   return THINKING_LEVELS.indexOf(level) > THINKING_LEVELS.indexOf(cap) ? cap : level;
 }
 
+// Pi's CLI resolver can invent a custom ID or choose a gateway when the named provider lacks
+// credentials. A witness must be known on the requested provider before the builder starts.
+export function resolveRegisteredModel(reference, models) {
+  const find = name => models.find(({ provider, id }) =>
+    `${provider}/${id}`.toLowerCase() === name.toLowerCase());
+  // A registered ID can itself contain a colon. Prefer the literal ID, as Pi does.
+  const literal = find(reference);
+  if (literal) return { model: literal };
+  const { model, thinking } = splitThinking(reference);
+  return { model: thinking ? find(model) : undefined, thinkingLevel: thinking };
+}
+
 /** `thinkingCap` sets the highest thinking level used, whatever the reference or settings ask for. */
-export async function openPiModel(reference, cwd, { thinkingCap = null } = {}) {
+export async function openPiModel(reference, cwd, { thinkingCap = null, requireRegistered = false } = {}) {
   const { piAgent, piAi } = await loadHostPi();
   const runtime = await piAgent.ModelRuntime.create({ refreshOnCreate: false });
   // The checkout must not choose the model or endpoint for an unattended run.
@@ -20,7 +33,9 @@ export async function openPiModel(reference, cwd, { thinkingCap = null } = {}) {
   const wanted = reference ?? (fallback.every(Boolean) ? fallback.join('/') : null);
   if (!wanted) throw new Error('Pi has no default model. Pass --model <provider/model>.');
 
-  const { model, thinkingLevel, warning, error } = piAgent.resolveCliModel({ cliModel: wanted, modelRuntime: runtime });
+  const { model, thinkingLevel, warning, error } = requireRegistered
+    ? resolveRegisteredModel(wanted, runtime.getModels())
+    : piAgent.resolveCliModel({ cliModel: wanted, modelRuntime: runtime });
   if (!model) throw new Error(error ?? `Model "${wanted}" not found.`);
   if (!await runtime.checkAuth(model.provider)) throw new Error(`Pi has no credentials for provider "${model.provider}".`);
 
