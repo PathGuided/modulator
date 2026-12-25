@@ -1,0 +1,40 @@
+{
+  "schema_version": "pathguided-modulator-rule-pack/v2",
+  "pack_id": "pathguided-stack-nextjs",
+  "layer": "stack",
+  "version": "1.0.0",
+  "owner": "pathguided",
+  "digest": "sha256:4de16e156ac700b4637e412c7d93c91dad974afcd78ee7bf49938a649bbbe471",
+  "description": "Version-aware API guidance for Next.js projects.",
+  "rules": [
+    {
+      "id": "nextjs-api-reference",
+      "pack": "stack",
+      "description": "Consult the matching Next.js reference when working on this package’s routes or configuration.",
+      "when": {
+        "event": "tool_result",
+        "role": "build",
+        "tool": [
+          "read",
+          "edit",
+          "write"
+        ],
+        "detector": "framework_source",
+        "params": {
+          "framework": "nextjs"
+        }
+      },
+      "do": {
+        "tell": "Next.js ({framework_version}). Before relying on a routing API, check the installed next/dist/docs guide if available. Otherwise use a reference matching the project's Next.js version."
+      },
+      "limit": {
+        "per_session": 2,
+        "cooldown_turns": 8
+      },
+      "tags": [
+        "nextjs",
+        "documentation"
+      ]
+    }
+  ]
+}

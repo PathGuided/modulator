@@ -18,6 +18,7 @@ import {
   validateAdapterCapabilities,
   validateEvent,
 } from '../../contracts/index.mjs';
+import { frameworkFacts } from '../framework-context.mjs';
 import { parseCommaList, parseStackChoice, pickEnv } from '../env.mjs';
 import { transformOutput } from '../dsh/adapter.mjs';
 import { createAdapterRecordStore } from '../records.mjs';
@@ -993,6 +994,7 @@ export function createOpenCodeHookController({
     const observations = captureObservationsForEvent({
       cwd: st.cwd,
       eventType: 'tool_result',
+      extraFacts: frameworkFacts(engine, st.cwd, st.role, toolName, pathVal),
       role: st.role,
       tool: toolName,
       path: pathVal ?? null,

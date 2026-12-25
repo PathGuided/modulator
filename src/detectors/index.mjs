@@ -3,6 +3,7 @@
 
 import { createRegistry } from '../contracts/registry.mjs';
 import { BUILTIN_TRANSFORMS, registerBuiltinTransforms } from '../transforms/index.mjs';
+import { FRAMEWORK_SOURCE } from './framework.mjs';
 import { FILE_CHECK_DETECTORS } from './file-checks.mjs';
 import { STACK_ELIXIR_DETECTORS } from './stack-elixir.mjs';
 import { STACK_TYPESCRIPT_DETECTORS } from './stack-typescript.mjs';
@@ -21,12 +22,14 @@ export const BUILTIN_FACTS = Object.freeze([
   'parse_error',
   'share',
   'review_brief',
+  'framework_version',
 ]);
 
 export const BUILTIN_DETECTORS = Object.freeze([
   ...UNIVERSAL_BUILD_DETECTORS,
   ...UNIVERSAL_REVIEW_DETECTORS,
   ...FILE_CHECK_DETECTORS,
+  FRAMEWORK_SOURCE,
   ...STACK_TYPESCRIPT_DETECTORS,
   ...STACK_ELIXIR_DETECTORS,
   ...TEAM_EXAMPLE_DETECTORS,

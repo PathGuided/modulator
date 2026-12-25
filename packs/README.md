@@ -26,6 +26,8 @@ Resolution rules:
 | --- | --- | --- | --- |
 | `pathguided-universal` | `universal` | **[Guide](universal/README.md)** · [`pack.json`](universal/pack.json) | 23 cross-language rules for `chat`, `build`, and `review`. `inspect-diff` and `verify-after-edit` are [off by default](universal/README.md#rules-that-are-off-by-default). |
 | `pathguided-stack-typescript-node` | `stack` | **[Guide](stack/typescript-node/README.md)** · [`pack.json`](stack/typescript-node/pack.json) | TypeScript on Node.js typecheck enforcement and native ESM relative import recovery. |
+| `pathguided-stack-nextjs` | `stack` | **[Guide](../docs/behavior-context.md)** · [`pack.json`](stack/nextjs/pack.json) | Check the matching Next.js guide for this package's routing APIs. |
+| `pathguided-stack-expo` | `stack` | **[Guide](../docs/behavior-context.md)** · [`pack.json`](stack/expo/pack.json) | Confirm this app's Expo SDK before relying on router or native APIs. |
 | `pathguided-stack-elixir` | `stack` | **[Guide](stack/elixir/README.md)** · [`pack.json`](stack/elixir/pack.json) | Conservative starter pack for Elixir projects using Mix and ExUnit. |
 | `pathguided-stack-rust` | `stack` | **[Guide](stack/rust/README.md)** · [`pack.json`](stack/rust/pack.json) | A passing Cargo test, check or build before a finish. |
 | `pathguided-stack-go` | `stack` | **[Guide](stack/go/README.md)** · [`pack.json`](stack/go/pack.json) | A passing `go test`, `go vet` or `go build` for all packages before a finish. |
