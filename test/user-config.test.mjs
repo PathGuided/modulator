@@ -4,7 +4,7 @@ import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSyn
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import test from 'node:test';
-import { loadUserConfig, userConfigPath } from '../src/config/user-config.mjs';
+import { loadUserConfig, parseWitnessModels, userConfigPath } from '../src/config/user-config.mjs';
 import { loadRepoConfig } from '../src/packs/index.mjs';
 
 // One case: node --test --test-name-pattern='<name>' test/user-config.test.mjs
@@ -85,10 +85,24 @@ test('unusable content gives a warning without quoting the file, and valid setti
   assert.match(extra.warnings.join(), /"mode"/);
 });
 
+test('one or two witness models can be a string or an array', t => {
+  const ws = workspace(t);
+  const load = witness_models => ws.load({ MODULATOR_USER_CONFIG: ws.write('own.json', { ...MODELS, witness_models }) });
+  for (const [value, models] of [
+    ['a/one', ['a/one']], [' a/one:high , b/two ', ['a/one:high', 'b/two']], [['a/one'], ['a/one']], [['a/one', 'b/two:low'], ['a/one', 'b/two:low']],
+  ]) assert.deepEqual([load(value).config.witness_models, load(value).warnings], [models, []], JSON.stringify(value));
+  for (const value of ['', [], 'a/1,b/2,c/3', ['a/1', 'b/2', 'c/3'], 'a/one,', ['a/one', 7], ['a/1,b/2'], 'one', '--model/x', { a: 'a/one' }, null, 7]) {
+    const { config, warnings } = load(value);
+    assert.deepEqual([config, warnings.length], [MODELS, 1], JSON.stringify(value));
+    assert.match(warnings[0], /"witness_models".*one or two/);
+  }
+  assert.equal(parseWitnessModels(undefined), null);
+});
+
 test('the project config cannot name a model', t => {
   const ws = workspace(t);
-  ws.write('repo/.modulator/config.json', { schema_version: 'pathguided-modulator-config/v2', ...MODELS });
+  ws.write('repo/.modulator/config.json', { schema_version: 'pathguided-modulator-config/v2', ...MODELS, witness_models: ['a/one'] });
   assert.deepEqual(ws.load({ HOME: ws.outer }).config, {});
   const { config, errors } = loadRepoConfig(ws.checkout);
-  assert.ok(errors.length > 0 && !config?.review_model && !config?.second_look_model);
+  assert.ok(errors.length > 0 && !config?.review_model && !config?.second_look_model && !config?.witness_models);
 });

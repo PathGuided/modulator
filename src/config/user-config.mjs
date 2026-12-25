@@ -9,7 +9,20 @@ import { isPathInsideDir } from '../packs/local-files.mjs';
 /** `provider/model[:thinking]`, without characters that a shell would expand. */
 export const RE_MODEL_REFERENCE = /^[A-Za-z0-9][\w.-]*\/[A-Za-z0-9@][\w.:@/+-]*$/;
 export const USER_MODEL_KEYS = Object.freeze(['second_look_model', 'review_model']);
+const WITNESS_KEY = 'witness_models';
+const MAX_WITNESS_MODELS = 2;
 const MAX_BYTES = 64 * 1024;
+
+/**
+ * One or two `provider/model[:thinking]` names, from an array or from a string separated by commas.
+ * Null if there are more, or if any of them is not a model name.
+ */
+export function parseWitnessModels(value) {
+  const models = (typeof value === 'string' ? value.split(',') : Array.isArray(value) ? value : [])
+    .map(model => typeof model === 'string' ? model.trim() : '');
+  return models.length > 0 && models.length <= MAX_WITNESS_MODELS && models.every(model => RE_MODEL_REFERENCE.test(model))
+    ? models : null;
+}
 
 /** Where the preferences are. An empty `MODULATOR_USER_CONFIG` turns them off, which gives null. */
 export function userConfigPath(env = process.env) {
@@ -72,7 +85,12 @@ export function loadUserConfig({ checkout, env = process.env }) {
     if (RE_MODEL_REFERENCE.test(value)) config[key] = value;
     else warnings.push(`"${key}" in ${path} is ignored, because it is not a provider/model[:thinking] string`);
   }
-  const unknown = Object.keys(data).filter(key => !USER_MODEL_KEYS.includes(key));
+  if (Object.hasOwn(data, WITNESS_KEY)) {
+    const models = parseWitnessModels(data[WITNESS_KEY]);
+    if (models) config[WITNESS_KEY] = models;
+    else warnings.push(`"${WITNESS_KEY}" in ${path} is ignored, because it is not one or two provider/model[:thinking] names`);
+  }
+  const unknown = Object.keys(data).filter(key => key !== WITNESS_KEY && !USER_MODEL_KEYS.includes(key));
   if (unknown.length) warnings.push(`unknown settings in ${path} are ignored: ${unknown.map(key => JSON.stringify(key.slice(0, 64))).join(', ')}`);
   return result;
 }

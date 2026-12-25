@@ -11,6 +11,7 @@ Reference for the `modulator` CLI (`pi-modulator` remains installed as an alias)
 - [Environment variables and CLI flags](#environment-variables-and-cli-flags)
 - [Your own defaults for Pi](#your-own-defaults-for-pi)
 - [Second look in Pi](#second-look-in-pi)
+- [Witness check in Pi](#witness-check-in-pi)
 - [In-session `/modulator` commands (Pi)](#in-session-modulator-commands-pi)
 - [Screening and A/B evaluation scripts](#screening-and-ab-evaluation-scripts)
 - [Local storage and privacy](#local-storage-and-privacy)
@@ -219,6 +220,8 @@ To target DSH or OpenCode even when those overrides are set, replace `<state_dir
 | `--modulator-no-review` | `MODULATOR_NO_REVIEW=1` / `PI_MODULATOR_NO_REVIEW=1` | `0` | Skip automatic isolated review at `build` completion. No rule then checks that the diff was read, unless you [turn on `inspect-diff`](../packs/universal/README.md#turn-on-inspect-diff). |
 | `--modulator-review-model <provider/model[:thinking]>` | `MODULATOR_REVIEW_MODEL` / `PI_MODULATOR_REVIEW_MODEL` | *(the build's model)* | Use another model for the isolated review of a `build`. Pi must be signed in to its provider, which bills the review and receives the attached spec, your messages, the diff and the files that the reviewer reads. The build's model still decides whether the review runs: frontier models get none. |
 | `--modulator-second-look <provider/model[:thinking]>` | `MODULATOR_SECOND_LOOK` / `PI_MODULATOR_SECOND_LOOK` | *(none)* | Ask another model once, after the review, where a `build` may still be wrong. See [second look in Pi](#second-look-in-pi). |
+| `--modulator-witness <model[,model]>` | `MODULATOR_WITNESS` / `PI_MODULATOR_WITNESS` | *(none)* | Let one or two other models, each `provider/model[:thinking]`, test a finished `build` and report only failures that Modulator reproduced. See [witness check in Pi](#witness-check-in-pi). |
+| *(env only)* | `MODULATOR_WITNESS_TIMEOUT_MS` / `PI_MODULATOR_WITNESS_TIMEOUT_MS` | `600000` | Time limit for each witness model, in milliseconds. |
 | *(env only)* | `MODULATOR_USER_CONFIG` | `~/.config/modulator/config.json` | Use another file for [your own defaults](#your-own-defaults-for-pi). An empty value uses none. |
 | `--modulator-spec <path>` | `MODULATOR_SPEC` / `PI_MODULATOR_SPEC` | *(none)* | Parse and attach a `spec.md` file at startup. The isolated review of a `build` receives its full text as attached; attach it again after editing it. The agent can `read` this file outside the checkout, but no file beside it, while it is attached and unchanged. |
 | `--modulator-engine <v2\|v1>` | `MODULATOR_ENGINE` / `PI_MODULATOR_ENGINE` | `v2` | Select the v2 pack engine or [archived v1 profile compatibility](v1-compatibility.md). |
@@ -238,13 +241,14 @@ To use the same review models in every Pi session, put them in `~/.config/modula
 ```json
 {
   "second_look_model": "provider/other-model:high",
-  "review_model": "provider/review-model"
+  "review_model": "provider/review-model",
+  "witness_models": ["provider/witness-model", "other-provider/witness-model:high"]
 }
 ```
 
-Both settings are optional. Setting `second_look_model` turns the second look on for each Pi `build` session. A command-line flag comes first, then the `PI_MODULATOR_*` variable, the shared `MODULATOR_*` variable, and this file. An empty variable means no model: `PI_MODULATOR_SECOND_LOOK= pi` starts one session without a second look.
+All settings are optional. Setting `second_look_model` or `witness_models` turns that check on for each Pi `build` session. `witness_models` is an array or a comma-separated string with one or two models. A command-line flag comes first, then the `PI_MODULATOR_*` variable, the shared `MODULATOR_*` variable, and this file. An empty variable means no model: `PI_MODULATOR_SECOND_LOOK= pi` starts one session without a second look, and `PI_MODULATOR_WITNESS= pi` one without a witness check.
 
-These models cost money and receive your code, so a repository cannot choose them. Modulator does not read either setting from `.modulator/config.json`, and it ignores this file, with a warning, if it is inside the project. A value or setting that Modulator does not recognize gives a warning and is ignored. `dsh`, OpenCode, Claude Code and `modulator-harness` do not read this file.
+These models cost money and receive your code, so a repository cannot choose them. Modulator does not read these settings from `.modulator/config.json`, and it ignores this file, with a warning, if it is inside the project. A value or setting that Modulator does not recognize gives a warning and is ignored. `dsh`, OpenCode, Claude Code and `modulator-harness` do not read this file.
 
 ## Second look in Pi
 
@@ -258,6 +262,27 @@ The agent gets these as places to check, not as findings, and is told to leave c
 - **If it fails**, or a limit is reached, you get a warning and the build finishes normally.
 
 Choose a model other than the build's. Modulator warns if they are the same.
+
+## Witness check in Pi
+
+With `--modulator-witness`, another model tries to break a finished build. It works in a disposable copy of the project, where it reads the task and the change and writes up to three small probes in the project's own language. Modulator then runs each probe again in a fresh copy. A probe that passes, or that does not compile or load, is dropped. If none is left, the build finishes without an interruption.
+
+```sh
+pi --modulator-role build --modulator-spec spec.md --modulator-witness provider/other-model
+pi --modulator-role build --modulator-witness provider/model-a,other-provider/model-b
+```
+
+The agent gets the failing probes with their output as observations, and is told to check them against the specification and to leave code that already follows it as it is. When it finishes again after a change, Modulator runs the same probes on the new code. Those that still fail hold the build once more, and only once. If the agent finishes with a failing probe, you get a notice that names it. With two models, the second one then checks the repaired change without seeing the probes of the first.
+
+- **When it runs:** only in `active` mode and the `build` role, for a change in a Git repository, after all finish checks pass. Each model runs once per session. `--modulator-no-review` and `/modulator review-off` turn it off too.
+- **Self-review:** the witness check replaces the self-review by the build's own model. If you set a [review model](#pi-specific-and-storage-overrides), that review still runs first. A [second look](#second-look-in-pi) runs before the witness check.
+- **Cost:** each provider bills a session with several requests, and receives the spec, your messages, and the files and output that its model reads. This counts toward `max_spend_usd` and `max_elapsed_ms`. Running the probes again costs nothing.
+- **Limits:** ten minutes for each model, 90 seconds for each probe run, and 600,000 characters for the task and diff together. A probe that does not end in time counts as a failure. `xhigh` and `max` thinking are lowered to `high`.
+- **If it fails**, or a limit is reached, you get a warning and the build finishes normally, without a self-review.
+
+The model can run shell commands on your computer, and so can its probes. The copies keep their edits out of your project, but they are not a sandbox: a command can still reach other files and the network. The copies include installed dependencies, such as `node_modules`, but no other files that Git ignores. Environment variables that look like credentials are removed, except those of the model's provider, which the probes do not get either. Use models that you would also let run as an agent.
+
+Choose models other than the build's. Modulator warns if one is the same.
 
 ## In-session `/modulator` commands (Pi)
 
