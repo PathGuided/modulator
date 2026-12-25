@@ -216,7 +216,33 @@ When a Pi session starts in `build` or `review`, the rules for the `start` event
 
 - Each role gets this message once per conversation. Switching back and forth, reloading packs, compacting, resuming or forking does not repeat it.
 - A switch to `chat` sends nothing. In `silent` or `off` mode nothing is sent either; the message follows after `/modulator active`.
-- The message stays in the conversation. The bundled rules add about 30 bytes, plus 185 in `build` for an Elixir project. In `review`, the [review brief](#review-brief) adds up to 2 KB. Start rules from a team pack count as well, within the same `start` budget as at startup (8,192 bytes by default).
+- The message stays in the conversation. The bundled rules add about 30 bytes, 70 to 140 more for the [project's checks](#project-checks-at-start), and 185 in `build` for an Elixir project. In `review`, the [review brief](#review-brief) adds up to 2 KB. Start rules from a team pack count as well, within the same `start` budget as at startup (8,192 bytes by default).
+
+### Project checks at start
+
+In Pi and DSH, `environment-facts` also tells the model which checks the project's files show, so it does not have to look for them. For example:
+
+```text
+node v24.9.0; git clean on main
+Checks from project files (tools may be missing):
+package.json scripts (pnpm): test, typecheck, lint
+mix.exs: mix test
+Makefile targets: check
+```
+
+| File | What is listed |
+| --- | --- |
+| `package.json` | Names of scripts that check something, such as `test`, `lint` or `format:check`, and `build`. Not listed: names that suggest changes or a command that keeps running, such as `lint:fix` and `test:watch`, and the `test` script that `npm init` writes. The package manager comes from `packageManager` or the lockfile. |
+| `Cargo.toml` | `cargo check`, `cargo test` |
+| `go.mod` | `go vet ./...`, `go test ./...` |
+| `pyproject.toml` | `pytest`, `ruff`, `mypy` and `pyright`, if the file configures them or lists them as a dependency. `uv`, `poetry` or `pdm` comes from the lockfile. |
+| `mix.exs` | `mix test` |
+| `Makefile` | Names of targets, chosen like script names |
+
+- Modulator reads these files and runs nothing. It does not know whether the tools are installed or the checks pass. It never shows the commands inside a script.
+- In a subfolder, it uses the nearest file of each kind that has a check, up to the root of the checkout, and shows where it is, as in `../../package.json`. It does not look in folders below the one where the session starts.
+- The facts are at most 640 bytes, with up to six names per file. A file over 256 KiB, a link that leaves the checkout, or a name that is longer than 32 characters or has characters other than letters, digits, `_`, `-` and `:` is skipped. If reading takes more than 400 ms, no checks are listed.
+- The list is made once, at the start. If you change these files during the session, it stays as it was.
 
 ### Review brief
 
