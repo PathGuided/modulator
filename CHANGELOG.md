@@ -32,6 +32,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A Pi `review` starts with a short list of the changed files, the command that shows the full diff, and whether a spec is attached.
 - Pi and `dsh` warn the user when a run ends with checks still open.
 - `--modulator-review-model` lets Pi review a build with another model. That model's provider bills the review and receives the diff, the spec and your messages (`docs/cli-and-configuration.md`).
+- In Pi, a notice tells the user once per session when the agent first edits a source file in the default `chat` role, where the build checks are off. The model does not see it. Start with `--modulator-role chat` to stay in `chat` without the notice (`docs/cli-and-configuration.md`).
+- `npm run rehearse` runs a scripted session in each supported setup, without model calls, and shows which rules reach the model and which are off (`docs/getting-started.md`).
 
 ### Changed
 - Renamed the repository and package from `PathGuided/pi-modulator` (`@pathguided/pi-modulator`) to **`PathGuided/modulator`** (**`@pathguided/modulator`**) to reflect multi-harness support, while preserving the `pi-modulator` CLI alias and legacy state-directory detection.
