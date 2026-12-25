@@ -246,9 +246,9 @@ To use the same review models in every Pi session, put them in `~/.config/modula
 }
 ```
 
-All settings are optional. Setting `second_look_model` or `witness_models` turns that check on for each Pi `build` session. `witness_models` is an array or a comma-separated string with one or two models. A command-line flag comes first, then the `PI_MODULATOR_*` variable, the shared `MODULATOR_*` variable, and this file. An empty variable means no model: `PI_MODULATOR_SECOND_LOOK= pi` starts one session without a second look, and `PI_MODULATOR_WITNESS= pi` one without a witness check.
+All settings are optional. Setting `second_look_model` or `witness_models` turns that check on for each Pi `build` session. **`witness_models` also turns on the billed witness check in [`dsh`](adapters/dsh-adapter.md#witness-check) and [Claude Code](adapters/claude-code-adapter.md#witness-check) builds.** `DSH_MODULATOR_WITNESS=""` and `CLAUDE_MODULATOR_WITNESS=""` turn it off there. `witness_models` is an array or a comma-separated string with one or two models. In Pi, a command-line flag comes first, then the `PI_MODULATOR_*` variable, the shared `MODULATOR_*` variable, and this file. An empty variable means no model: `PI_MODULATOR_SECOND_LOOK= pi` starts one session without a second look, and `PI_MODULATOR_WITNESS= pi` one without a witness check.
 
-These models cost money and receive your code, so a repository cannot choose them. Modulator does not read these settings from `.modulator/config.json`, and it ignores this file, with a warning, if it is inside the project. A value or setting that Modulator does not recognize gives a warning and is ignored. `dsh`, OpenCode, Claude Code and `modulator-harness` do not read this file.
+These models cost money and receive your code, so a repository cannot choose them. Modulator does not read these settings from `.modulator/config.json`, and it ignores this file, with a warning, if it is inside the project. A value or setting that Modulator does not recognize gives a warning and is ignored. `dsh` and Claude Code ignore `review_model` and `second_look_model`. OpenCode and `modulator-harness` do not read this file.
 
 ## Second look in Pi
 
