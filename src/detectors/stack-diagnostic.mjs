@@ -10,6 +10,8 @@ function invocation(command) {
   const parsed = parseShellCommand(command);
   if (parsed?.segments.length !== 1) return null;
   const [segment] = parsed.segments;
+  // The parser skips virtual environment activation in a command chain.
+  if (segment.raw !== command.trim()) return null;
   if (segment.masked || segment.expands || segment.dynamicPath || segment.filters.length) return null;
   const words = segment.tokens.slice();
   while (/^[A-Za-z_]\w*=/.test(words[0])) words.shift();
@@ -35,8 +37,79 @@ const prismaMigration = words => {
   return bin === 'prisma' && action === 'migrate' && ['deploy', 'dev', 'status'].includes(mode);
 };
 
+// Keep options bound to their own command. For example, an argv value
+// passed to a container must not identify the service that failed to start.
+function afterOptions(words, takesValue, flags = []) {
+  let i = 0;
+  while (i < words.length && words[i].startsWith('-')) {
+    const [name, value] = words[i++].split('=', 2);
+    if (takesValue.includes(name)) {
+      if (value === '') return [];
+      if (value === undefined) {
+        if (!words[i] || words[i].startsWith('-')) return [];
+        i++;
+      }
+    } else if (!flags.includes(name) || value !== undefined) return [];
+  }
+  return words.slice(i);
+}
+
+function pnpmAction([bin, ...args]) {
+  if (bin !== 'pnpm') return null;
+  return afterOptions(args, ['-C', '--dir', '-F', '--filter'], ['-r', '--recursive'])[0];
+}
+
+const stopped = /^service "([\w.-]+)" is not running\b/m;
+function composeExec([bin, ...args], _event, text) {
+  if (bin === 'docker' && args[0] === 'compose') args.shift();
+  else if (bin !== 'docker-compose') return false;
+  const [action, ...options] = afterOptions(args, ['-f', '--file', '-p', '--project-name', '--profile', '--project-directory', '--env-file']);
+  if (action !== 'exec') return false;
+  const [service, cmd] = afterOptions(options, ['--index', '-u', '--user', '-w', '--workdir', '-e', '--env'], ['-T', '--no-tty']);
+  return Boolean(cmd && service === stopped.exec(text)?.[1]);
+}
+
+function terraformAction([bin, ...args]) {
+  if (bin !== 'terraform') return null;
+  return args[/^-chdir=.+/.test(args[0]) ? 1 : 0];
+}
+
+const staleLock = /^(?:error: )?The lockfile at `(?:[^`\r\n]+\/)?uv\.lock` needs to be updated, but `(--check|--locked)` was provided\./m;
+function uvLockCheck([bin, action, ...args], _event, text) {
+  if (bin !== 'uv') return false;
+  const flag = staleLock.exec(text)?.[1];
+  if (action === 'lock') return flag === '--check' && args.includes(flag);
+  if (flag !== '--locked') return false;
+  // For uv run, accept the leading switch only. A child may have its own --locked.
+  return (action === 'sync' && args.includes(flag)) || (action === 'run' && args[0] === flag);
+}
+
 const shadowError = /^(?:Error(?: code)?:\s*)?P3006\b/m;
 const diagnostics = {
+  'pnpm-workspace-root': {
+    output: /^\s*ERR_PNPM_ADDING_TO_ROOT\b/m,
+    command: words => pnpmAction(words) === 'add',
+  },
+  'pnpm-frozen-install': {
+    output: /^\s*ERR_PNPM_(?:FROZEN_LOCKFILE_WITH_)?OUTDATED_LOCKFILE\b/m,
+    command: words => ['install', 'i'].includes(pnpmAction(words)),
+  },
+  'uv-lock-stale': {
+    output: staleLock,
+    command: uvLockCheck,
+  },
+  'compose-stopped-service': {
+    output: stopped,
+    command: composeExec,
+  },
+  'terraform-stale-plan': {
+    output: /^[ \t│]*Error: Saved plan is stale\b/m,
+    command: words => terraformAction(words) === 'apply',
+  },
+  'terraform-state-lock': {
+    output: /^[ \t│]*Error: Error acquiring the state lock\b/m,
+    command: words => ['plan', 'apply', 'destroy', 'import', 'refresh'].includes(terraformAction(words)),
+  },
   'prisma-failed-migration': {
     output: /^(?:Error(?: code)?:\s*)?(?:P3009|P3018|MIGRATION\.EXECUTION_FAILED)\b/im,
     // A nested error during replay is not evidence about the target database.
