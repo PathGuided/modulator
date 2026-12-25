@@ -47,6 +47,8 @@ import { PARENT_LIMIT_REASONS, describeUnresolvedChecks } from '../unresolved-ch
 
 const RE_SESSION_ID = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/;
 const RE_PHASE = /^[a-z0-9][a-z0-9._:-]{0,63}$/;
+const CUT_OFF_ENTRY = 'modulator-cut-off-reply';
+const MAX_CUT_OFF_CONTINUATIONS = 2; // Per session. Each one is an extra paid request.
 // Pi reports a stopped command only as the last line of an error without an exit code.
 const RE_COMMAND_TIMED_OUT = /(?:^|\n)Command timed out after [\d.]+ seconds(?:\. The shell exited with code [^\n]*)?$/;
 
@@ -1698,6 +1700,35 @@ export function createPiHookController({
   }
 
   /**
+   * Ask for one more reply after the output limit cut one off. Pi has already retried where it
+   * can. The agent did not choose to stop, so this is not a finish attempt: finish checks and
+   * a paid self-review would judge unfinished work.
+   */
+  function continueCutOffReply(event, ctx) {
+    if (adapter.getMode() !== 'active') return undefined;
+    const limits = caps.budgets?.parent_task_limits;
+    const spentUsd = adapter.getSessionAccounting(sessionId).spentUsd + (pendingUsage.spend_usd ?? 0);
+    // Counted in the session's own entries, so reloading or resuming it does not reset the limit.
+    const used = ctx.sessionManager.getEntries().filter(entry => entry.customType === CUT_OFF_ENTRY).length;
+    // Without any output the context is full, and another request cannot help.
+    const noOutput = !finalMessage.content?.length && !finalMessage.usage?.output;
+    if (used >= MAX_CUT_OFF_CONTINUATIONS || noOutput || spentUsd >= (limits?.max_spend_usd ?? Infinity) ||
+        elapsedMs() >= (maxElapsedMs ?? Infinity)) {
+      warnUser(`The ${role} stopped before it finished, because the last reply reached the model's output limit.`, ctx);
+      return undefined;
+    }
+    return {
+      entries: [...(Array.isArray(event.entries) ? event.entries : []), {
+        type: 'custom_message',
+        customType: CUT_OFF_ENTRY,
+        content: 'Your last reply reached the output limit before it called a tool or finished. Keep your reasoning short. Make the next tool call now, or give your final answer if the work is done.',
+        display: false,
+      }],
+      continue: true,
+    };
+  }
+
+  /**
    * Pi `agent_before_settle` hook: translates an agent settle into a finish attempt.
    */
   async function onAgentBeforeSettle(event = {}, ctx = {}) {
@@ -1713,6 +1744,8 @@ export function createPiHookController({
       }
       return undefined;
     }
+    if (role !== 'chat' && finalMessage?.stopReason === 'length') return continueCutOffReply(event, ctx);
+
     const entries = Array.isArray(event.entries) ? event.entries : [];
     const continueWith = content => {
       settleContinued = true;
