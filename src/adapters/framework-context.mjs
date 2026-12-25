@@ -17,7 +17,7 @@ export function stackDependencies(text) {
     if ([pkg?.dependencies, pkg?.devDependencies].some(deps => Object.hasOwn(deps ?? {}, 'typescript'))) {
       dependencies.typescript = true;
     }
-    for (const name of ['next', 'expo', 'prisma', '@prisma/client']) {
+    for (const name of ['next', 'expo', 'prisma', '@prisma/client', 'react', '@angular/core', 'vue', 'convex', 'valdi_core']) {
       const value = pkg?.dependencies?.[name] ?? pkg?.devDependencies?.[name];
       if (typeof value === 'string' && value.trim()) dependencies[name] = value;
     }
