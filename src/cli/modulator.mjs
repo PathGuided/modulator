@@ -103,12 +103,13 @@ Commands:
         --review-model <provider/model> Add this review model to the printed commands
         --second-look <provider/model>  Add a second look by this model to the printed Pi, dsh, Claude Code
                                and modulator-harness build commands
-        --witness <provider/model[,provider/model]> Let one or two other models test a finished Pi build with
-                               probes that Modulator runs again. Prints the Pi command and the setting for
+        --witness <provider/model[,provider/model]> Let one or two other models test a finished build with
+                               probes that Modulator runs again. Adds them to the printed Pi, dsh, Claude Code
+                               and modulator-harness build commands, and prints the setting for
                                ~/.config/modulator/config.json. Keeps an existing project config as it is
-        --write-user-config    Save the chosen models in that file, for every Pi build. dsh and Claude Code
-                               builds use the witness models too. Keeps its other settings and a .bak
-                               copy, and refuses a file inside the project
+        --write-user-config    Save the chosen models in that file. Pi reads all of them, dsh and Claude Code
+                               only the witness models, and modulator-harness none. Keeps its other settings
+                               and a .bak copy, and refuses a file inside the project
         --dry-run              Show the changes without writing any file
         --force                Replace an existing project config that differs
         --json                 Emit structured JSON output
