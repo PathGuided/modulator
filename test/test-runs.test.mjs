@@ -125,6 +125,18 @@ test('launchers of pytest count as test runs, with and without a pipe', () => {
   ]) assert.equal(read(command, '5 passed in 0.12s'), undefined, command);
 });
 
+// node --test --test-name-pattern='pytest project aliases' test/test-runs.test.mjs
+test('pytest project aliases share history without combining different projects', () => {
+  for (const [short, long, other] of [
+    ['poetry -C api run pytest', 'poetry --directory api run pytest', 'poetry --directory web run pytest'],
+    ['poetry -P api run pytest', 'poetry --project=api run pytest', 'poetry --project=web run pytest'],
+    ['pdm run -p api pytest', 'pdm run --project api pytest', 'pdm run --project web pytest'],
+  ]) {
+    assert.equal(testCheckKey(short), testCheckKey(long), short);
+    assert.notEqual(testCheckKey(short), testCheckKey(other), short);
+  }
+});
+
 // ESLint prints the same totals for `--max-warnings`, which fails on warnings.
 // node --test --test-name-pattern='lint totals' test/test-runs.test.mjs
 test('lint totals fail a run only when they count errors', () => {

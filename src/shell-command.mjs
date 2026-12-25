@@ -612,8 +612,14 @@ const PYTHON_MANAGERS = new Map([
     ].join('|') + '))$'),
     project: /^--(?:directory|project|package)$/,
   }],
-  ['poetry', { takesValue: /^(?:-[CP]|--directory|--project)$/, project: /^(?:-[CP]|--directory|--project)$/ }],
-  ['pdm', { takesValue: /^(?:-[pc]|--project|--config|--venv)$/, project: /^(?:-p|--project)$/ }],
+  ['poetry', {
+    aliases: new Map([['-C', '--directory'], ['-P', '--project']]),
+    takesValue: /^(?:--directory|--project)$/, project: /^(?:--directory|--project)$/,
+  }],
+  ['pdm', {
+    aliases: new Map([['-p', '--project']]),
+    takesValue: /^(?:-c|--project|--config|--venv)$/, project: /^--project$/,
+  }],
   ['pipenv', { takesValue: /^--(?:python|pypi-mirror)$/, project: /^$/ }],
 ]);
 
@@ -641,7 +647,8 @@ export function pytestInvocation(words) {
         index += 1;
         break;
       }
-      const [, name, value] = /^(--[^=]+)=(.*)$/.exec(word) ?? [null, word];
+      const [, option, value] = /^(--[^=]+)=(.*)$/.exec(word) ?? [null, word];
+      const name = manager.aliases?.get(option) ?? option;
       // These print something, or read the next word as a script.
       if (/^(?:-[hsV]|--(?:help|version|script|gui-script))$/.test(name) && !(tool === 'pdm' && name === '-s')) return null;
       if (run && /^(?:-m|--module)$/.test(name)) {
