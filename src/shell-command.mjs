@@ -91,6 +91,9 @@ export function parseShellCommand(rawCommand, cwd, forwardedArgs) {
     const filters = piped.map(part => tokenizeShellSegment(part));
 
     const head = tokens.find((t) => !RE_ENV_ASSIGN.test(t));
+    // Activating a Python virtual environment only changes PATH.
+    if (['source', '.'].includes(tokens[0]) && tokens.length === 2 && !piped.length && !syntax.expands &&
+      /(?:^|\/)(?:bin|Scripts)\/activate$/.test(tokens[1])) continue;
     if (['exit', 'exec', 'return', 'source', '.', 'eval', 'alias', 'trap'].includes(head)) return null;
     // Compare absolute launcher paths with the directory of this segment.
     if (cwd && head === 'cd' && tokens.length === 2) cwd = resolve(cwd, tokens[1]);
@@ -111,7 +114,7 @@ export function parseShellCommand(rawCommand, cwd, forwardedArgs) {
       ),
     });
   }
-  return { segments };
+  return segments.length ? { segments } : null;
 }
 
 /**

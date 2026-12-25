@@ -53,7 +53,7 @@ function createFileChecks(rules, verified) {
   for (const { id, when, expect } of rules) {
     const run = expect?.detector === 'command_passed_for_head' ? expect.params : null;
     const [globs, excluded] = [when.params.globs, when.params.exclude_globs ?? []].map(list => list.map(globMatcher));
-    const { command_patterns: patterns = [], exclude_command_patterns: rejected = [], directory } = run ?? {};
+    const { command_patterns: patterns = [], exclude_command_patterns: rejected = [], directory, project_files: projectFiles } = run ?? {};
     const prefix = fileCheckPrefix(when.params, run);
     if (checks.has(prefix)) continue;
     // A command that works, or cannot start, does so for every session on the same files.
@@ -61,11 +61,13 @@ function createFileChecks(rules, verified) {
       verifiedDigest: null,
       canRun: false, // A command that the rule accepts has run, whatever its result.
       cannotRun: null, // The last such command that could not start.
+      failedTestDigest: null, // The files on which the last test run failed.
     };
     checks.set(prefix, {
       ruleId: id,
       prefix,
       patterns,
+      projectFiles,
       directory: directory && posix.normalize(directory).replace(/(?<=.)\/$/, ''),
       isInput: path => globs.some(matches => matches(path)) && !excluded.some(matches => matches(path)),
       accepts: command => patterns.some(pattern => commandMatch(pattern, command)) &&

@@ -23,6 +23,10 @@ Resolution rules:
 | `pathguided-universal` | `universal` | **[Guide](universal/README.md)** · [`pack.json`](universal/pack.json) | 23 cross-language rules for `chat`, `build`, and `review`. `inspect-diff` and `verify-after-edit` are [off by default](universal/README.md#rules-that-are-off-by-default). |
 | `pathguided-stack-typescript-node` | `stack` | **[Guide](stack/typescript-node/README.md)** · [`pack.json`](stack/typescript-node/pack.json) | TypeScript on Node.js typecheck enforcement and native ESM relative import recovery. |
 | `pathguided-stack-elixir` | `stack` | **[Guide](stack/elixir/README.md)** · [`pack.json`](stack/elixir/pack.json) | Conservative starter pack for Elixir projects using Mix and ExUnit. |
+| `pathguided-stack-rust` | `stack` | **[Guide](stack/rust/README.md)** · [`pack.json`](stack/rust/pack.json) | A passing Cargo test, check or build before a finish. |
+| `pathguided-stack-go` | `stack` | **[Guide](stack/go/README.md)** · [`pack.json`](stack/go/pack.json) | A passing `go test`, `go vet` or `go build` for all packages before a finish. |
+| `pathguided-stack-python-pytest` | `stack` | **[Guide](stack/python-pytest/README.md)** · [`pack.json`](stack/python-pytest/pack.json) | A passing pytest suite before a finish, in projects that set up pytest. |
+| `pathguided-stack-python-mypy` | `stack` | **[Guide](stack/python-mypy/README.md)** · [`pack.json`](stack/python-mypy/pack.json) | A passing mypy run before a finish, in projects that configure mypy. |
 
 ## Role Gating (`chat` vs. `build` / `review`)
 
@@ -42,7 +46,7 @@ A rule's own `limit` also ends its refusals, without a warning, because its auth
 
 ## Require a Command After Editing Files
 
-A team pack can hold a finish until a command has passed on the current content of the files it names. Use `files_edited` as `when.detector` and `command_passed_for_head` as `expect.detector`. This complete pack asks for `npm test` after a change to the code or its tests:
+A team pack can hold a finish until a command has passed on the current content of the files it names. Use `files_edited` as `when.detector` and `command_passed_for_head` as `expect.detector`. No bundled pack requires the `test` script of a Node project, because such a script can be slow, need services or already fail. This complete pack asks for it after a change to the code or its tests:
 
 ```json
 {
@@ -98,12 +102,12 @@ modulator trust approve --pack-id my-team-checks
 - Files that Git ignores are not seen. Neither is anything inside `node_modules`.
 - Each rule may cover at most 4,000 files and 16 MiB. Above that its check is off. Modulator reads all of the files after each edit and shell command, so name only those that the command checks. In a repository with 20,000 files, a rule for 2,000 of them added about 0.2 seconds each time.
 
-**Commands.** The latest run of a command in `command_patterns` on the current content decides. A later edit of a matching file, a failed rerun, or a check that was still running during an edit leaves the check open.
+**Commands.** The latest run of a command in `command_patterns` on the current content decides, except that a passing build or lint does not replace tests that failed on it. A later edit of a matching file, a failed rerun, or a check that was still running during an edit leaves the check open.
 
-- A pattern matches the whole command. `npm test` does not accept `npm test -- one.test.js`, but `npm test*` does. Use `exclude_command_patterns` for options that check nothing, such as `* --collect-only*`. `--help` and `--version` never count.
+- A pattern matches the whole command. `npm test` does not accept `npm test -- one.test.js`, but `npm test*` does. A slash at the end of an argument is ignored, so `pytest tests` also accepts `pytest tests/`. Use `exclude_command_patterns` for options that check nothing, such as `* --collect-only*`. `--help` and `--version` never count.
 - `cd <folder> &&`, `timeout`, `env` and variables before the command are ignored. Name wrappers such as `make test` or `uv run pytest` as patterns of their own.
 - Exit code 0 must come from the command. `npm test || true`, `npm test; echo done`, a background job and a command inside `$(...)` do not count. A pipe such as `npm test | tail` counts only with `set -o pipefail`, or when Modulator can read the test runner's own totals.
-- In a monorepo, give each package its own rule with its own `globs`, and set `directory` (such as `"services/api"`) if the command must run in that folder.
+- In a monorepo, give each package its own rule with its own `globs`, and set `directory` (such as `"services/api"`) if the command must run in that folder. Set `project_files` (such as `["go.mod"]`) if it must run in any folder that holds one of these files.
 - One passing command is enough. If two commands must both pass, write two rules.
 
 **When the check is off.** The check does not hold the finish or skip the self-review when the files exceed the limit, when none of the commands is installed, or when the command could not start or found no tests. It is recorded as unknown and never as passed. In Pi, `/modulator status` gives the reason.

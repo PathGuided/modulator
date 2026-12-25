@@ -1160,11 +1160,11 @@ export function digestBeforeFileCheck(cwd, checks, command) {
 }
 
 /** The parts of a shell command that a file check accepts, and the number of commands in total. */
-function findFileCheck({ accepts, directory }, command, cwd) {
+function findFileCheck({ accepts, directory, projectFiles }, command, cwd, { finished = false } = {}) {
   const commands = (parseShellCommand(command, cwd)?.segments ?? []).filter(({ tokens }) => tokens[0] !== 'set');
   // A variable can hold an option such as `--no-run`.
   const accepted = new Set(commands.filter(({ tokens, expands }) => !expands &&
-    accepts(tokens.slice(tokens.findIndex(token => !RE_ENV_ASSIGN.test(token))).join(' '))));
+    accepts(tokens.slice(tokens.findIndex(token => !RE_ENV_ASSIGN.test(token))).map(token => token.replace(/(?<=.)\/$/, '')).join(' '))));
   if (!accepted.size) return { found: [] };
   const root = canonicalPath(checkoutRoot(cwd));
   // Relative to the repository root. Null when a `cd` leaves the repository or cannot be followed.
@@ -1177,9 +1177,11 @@ function findFileCheck({ accepts, directory }, command, cwd) {
       folder = target?.ok && existsSync(target.absPath) ? target.relPath : null;
       return false;
     }
-    return folder !== null && (directory ?? folder) === folder && accepted.has(segment);
+    return folder !== null && (directory ?? folder) === folder && accepted.has(segment) &&
+      // The command itself can write the file, as Cargo does with `Cargo.lock`.
+      (!finished || !projectFiles || projectFiles.some(name => existsSync(join(root, folder, name))));
   });
-  return { found, isOnly: commands.filter(({ tokens }) => tokens[0] !== 'cd').length === 1 };
+  return { found, onlyChecks: commands.filter(({ tokens }) => tokens[0] !== 'cd').length === found.length };
 }
 
 // Output of a command that could not start its tool.
@@ -1188,22 +1190,29 @@ const RE_NO_TESTS = /^(?:=+ )?no tests ran in /m; // pytest, with exit code 5
 
 /** What a finished command shows about a file check: `passed`, `failed` or `cannotRun`. */
 function fileCheckOutcome(check, { command, cwd, isError, exitCode, outputText, testRuns }) {
-  const { found, isOnly } = findFileCheck(check, command, cwd);
+  const { found, onlyChecks } = findFileCheck(check, command, cwd, { finished: true });
   if (!found.length || (!Number.isSafeInteger(exitCode) && !isError)) return {};
   const succeeded = !isError && exitCode === 0;
-  if (succeeded && found.some(({ masked }) => !masked)) return { passed: true };
+  const analysis = analyzeVerificationCommand(command, { cwd });
+  const isTest = analysis?.testRunSegments.some(test => found.some(({ raw }) => raw === test.raw)) ?? false;
+  if (succeeded && found.some(({ masked }) => !masked)) return { passed: true, isTest };
   // With a pipe or `;` the exit code belongs to another command. A test runner's own totals can still tell.
   const run = testRuns.findLast(item => item.command === command.trim());
-  const suite = found.some(({ masked }) => masked) && analyzeVerificationCommand(command, { cwd })?.summaryCheck;
-  if (suite && run?.passed && found.some(({ raw }) => raw === suite.raw)) return { passed: true };
-  if (!isOnly) return {};
+  const suite = found.some(({ masked }) => masked) && analysis?.summaryCheck;
+  if (suite && run?.passed && found.some(({ raw }) => raw === suite.raw)) return { passed: true, isTest };
+  if (!onlyChecks) return {};
   const [{ raw, tokens, masked, timeLimited }] = found;
   const program = tokens.find(token => !RE_ENV_ASSIGN.test(token));
-  if ((exitCode === 127 && !masked) || RE_TOOL_MISSING.test(outputText) || (exitCode === 5 && RE_NO_TESTS.test(outputText)) ||
-      outputText.split('\n').some(line => line.trimEnd().endsWith(` ${program}: command not found`))) return { cannotRun: raw.slice(0, 200) };
+  if (found.length === 1 && ((exitCode === 127 && !masked) || RE_TOOL_MISSING.test(outputText) || (exitCode === 5 && RE_NO_TESTS.test(outputText)) ||
+      outputText.split('\n').some(line => line.trimEnd().endsWith(` ${program}: command not found`)))) return { cannotRun: raw.slice(0, 200) };
   // `timeout` exits with 124 or more when it stops the command.
-  return { failed: run?.passed === false || (!succeeded && !masked && !(timeLimited && (exitCode ?? 124) >= 124)) };
+  return { failed: run?.passed === false || (!succeeded && !masked && !(timeLimited && (exitCode ?? 124) >= 124)), isTest };
 }
+
+// Programs that run another one, each with the file that shows that the project uses it for this.
+const LAUNCHERS = new Map(Object.entries({
+  uv: 'uv.lock', poetry: 'poetry.lock', pdm: 'pdm.lock', pipenv: 'Pipfile.lock', tox: 'tox.ini', make: null, python: null, python3: null,
+}));
 
 /**
  * Why nothing here can run a file check, or null: none of its programs is on PATH or in the
@@ -1213,10 +1222,16 @@ function fileCheckMissing(check, cwd, root) {
   const { canRun, cannotRun } = check.shared;
   if (canRun || !check.patterns.length) return null;
   if (cannotRun) return `no usable command for this check: \`${cannotRun}\` could not start or found no tests`;
+  const folders = [cwd, root, join(root, check.directory ?? '')];
+  const exists = program => program.includes('*') || programExists(program, program.includes('/') ? folders : undefined);
   const programs = [...new Set(check.patterns.map(pattern => pattern.split(' ')[0]))];
-  const exists = program => program.includes('*') ||
-    programExists(program, program.includes('/') ? [cwd, root, join(root, check.directory ?? '')] : undefined);
-  return programs.some(exists) ? null : `no installed command for this check (${programs.join(', ')})`;
+  // An installed `python3` or `uv` does not show that the tool it would run is installed too.
+  const tools = programs.filter(program => !LAUNCHERS.has(posix.basename(program)));
+  if ((tools.length ? tools : programs).some(exists)) return null;
+  if (programs.some(program => LAUNCHERS.get(program) && exists(program) &&
+    folders.some(folder => existsSync(join(folder, LAUNCHERS.get(program)))))) return null;
+  const names = new Set((tools.length ? tools : programs).map(program => posix.basename(program)));
+  return `no installed command for this check (${[...names].join(', ')})`;
 }
 
 export function isMixCheck(command, cwd) {
@@ -3260,13 +3275,17 @@ export function captureStackObservations({
     const { prefix } = check;
     const digest = facts[`${prefix}_input_digest`];
     if (eventType === 'tool_result' && tool === 'bash' && shellCommand && cwd && digest && !cancelled && !timedOut) {
-      const { passed = false, failed = false, cannotRun } =
+      const { passed = false, failed = false, isTest, cannotRun } =
         fileCheckOutcome(check, { command: shellCommand, cwd, isError, exitCode, outputText, testRuns });
       if (cannotRun) check.shared.cannotRun = cannotRun;
       if (passed || failed) {
         check.shared.canRun = true;
         // A check that started before an edit says nothing about the files after it.
-        recordCheck(prefix, check, { stable: fileStartDigests?.get(prefix) === digest, passed, failed }, facts);
+        const stable = fileStartDigests?.get(prefix) === digest;
+        // A build or lint that passes does not answer tests that failed on the same files.
+        const testsFail = !isTest && check.shared.failedTestDigest === digest;
+        if (stable && isTest) check.shared.failedTestDigest = failed ? digest : null;
+        recordCheck(prefix, check, { stable, passed: passed && !testsFail, failed }, facts);
       }
     }
     noteUnverifiedInputs(prefix, check, eventType, finishStatus, facts);
