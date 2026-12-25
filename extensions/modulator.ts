@@ -21,6 +21,7 @@ import {
 } from "@earendil-works/pi-coding-agent";
 import { Type } from "typebox";
 import { disabledRuleOptions, parseStackChoice, pickEnv } from "../src/adapters/env.mjs";
+import { buildReviewBrief } from "../src/adapters/review-brief.mjs";
 import { stackDigestRoles } from "../src/adapters/stack-session.mjs";
 import {
 	buildPiAdapterCapabilities,
@@ -327,6 +328,12 @@ const completeBuildParameters = Type.Object({
 	notes: Type.Optional(
 		Type.String({
 			description: "Optional residual caveats or follow-up notes.",
+		}),
+	),
+	fixed_findings: Type.Optional(
+		Type.Array(Type.Number(), {
+			description:
+				"After a needs-fix review with several findings, the numbers of the findings that your changes fix.",
 		}),
 	),
 	rejected_findings: Type.Optional(
@@ -881,6 +888,10 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 				stackRoles: v2EventStore ? null : new Set([...digestRoles.typescript, ...digestRoles.elixir]),
 				initialSeq: v2SessionNextSeq.get(sessionId) ?? 0,
 				getActiveTools: () => pi.getActiveTools(),
+				// The isolated reviewer of a build gets its context from that build.
+				reviewBrief: v2ReviewDepth > 0 ? null : () => buildReviewBrief({
+					cwd: ctx.cwd, specPath: activeSpec?.path, specFailed: Boolean(specError),
+				}),
 				...(options.clock ? { clock: options.clock } : {}),
 			});
 
@@ -1253,6 +1264,7 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 							finish_kind: "completion_tool",
 							signal,
 							review_brief: reviewBrief,
+							fixed_findings: params.fixed_findings,
 							rejected_findings: params.rejected_findings,
 							// Prompt framing and generated labels are not user requirements.
 							requirements: params.rejected_findings?.length
@@ -1287,6 +1299,7 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 
 					v2FinishAccepted = true;
 					const rejected = result.rejectedFindings ?? [];
+					const fixed = result.reportedFixes ?? [];
 					v2MatrixIds = [];
 					return {
 						content: [{
@@ -1295,6 +1308,9 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 								result.incompleteVerification ?? "Build completion accepted.",
 								...(rejected.length
 									? [`Review findings not applied: ${rejected.map((r: any) => r.number).join(", ")}.`]
+									: []),
+								...(fixed.length
+									? [`Review findings you reported as fixed, not reviewed again: ${fixed.join(", ")}.`]
 									: []),
 							].join(result.incompleteVerification ? "\n" : " "),
 						}],
@@ -1305,6 +1321,7 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 							notes: params.notes,
 							reviewResult: result.reviewResult ?? null,
 							...(rejected.length ? { rejectedFindings: rejected } : {}),
+							...(fixed.length ? { reportedFixes: fixed } : {}),
 							reviewSkipReason: result.reviewSkipReason ?? null,
 							// ok means that the build ended. Checks listed here were not resolved.
 							...(result.unresolvedChecks ? { unresolvedChecks: result.unresolvedChecks } : {}),
@@ -1665,10 +1682,10 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 			return { action: "continue" as const };
 		});
 
-		pi.on("before_agent_start", async (event) => {
+		pi.on("before_agent_start", async (event, ctx) => {
 			if (engineKind === "v2") {
 				if (!v2Controller) return;
-				return await v2Controller.onBeforeAgentStart(event);
+				return await v2Controller.onBeforeAgentStart(event, ctx);
 			}
 
 			if (!v1Session) return;
