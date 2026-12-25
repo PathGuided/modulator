@@ -140,11 +140,29 @@ The list covers one finish. Once a finish ends, its open checks are closed, and 
 
 ## Automatic stack packs
 
-When nobody has chosen stacks, Pi, DSH, OpenCode and `modulator explain` load the bundled pack for each stack they find in the project:
+With no explicit stack selection, discovery uses local markers to choose [bundled packs](../packs/README.md#bundled-packs). An explicit list replaces discovery. Include every stack you want, for example `MODULATOR_STACK=go,git` or `MODULATOR_STACK=flutter,flutter-strict`. The [`git`](../packs/stack/git/README.md) and [`flutter-strict`](../packs/stack/flutter-strict/README.md) packs are opt-in.
+
+[OpenCode](adapters/opencode-adapter.md#bundled-pack-compatibility) can keep compatible reminders when it detects a stack automatically. For an explicit selection, disable any unsupported finish check.
+
+Start at the checkout root when the task spans packages. A host can discover a stack from the root while a file operation starts in a subdirectory. File checks stop at their working boundary and may miss a manifest above it. For a particular file, compare the operation and the owning package with [`modulator explain --file`](stack-explain.md).
+
+In the table, a JavaScript dependency means an entry in `dependencies` or `devDependencies` of `package.json`.
 
 | File | Pack |
 | --- | --- |
 | `mix.exs` | `elixir` |
+| `react`, `@angular/core`, `vue` or `convex` as a dependency | [`react`, `angular`, `vue` or `convex`](web-signals.md), respectively |
+| `valdi_core` as a dependency or a recognized Valdi Bazel declaration | [`valdi`](web-signals.md) |
+| A `tailwindcss` dependency and a single unambiguous CLI stylesheet input | [`tailwind`](../packs/stack/tailwind/README.md) |
+| `openapitools.json` with a supported local mapping and the generator CLI in the same package | [`openapi`](openapi-signals.md) |
+| Django entry point or dependency in `manage.py`, `pyproject.toml` or `requirements.txt` | [`django`](schema-guidance.md) |
+| Rails declared in `Gemfile` or `gems.rb` | [`rails`](schema-guidance.md) |
+| `package.json` with a versioned pnpm manager or adjacent pnpm lockfile | [`pnpm`](tooling-guidance.md) |
+| `pyproject.toml` with uv settings or a project section beside `uv.lock` | [`uv`](tooling-guidance.md) |
+| A standard base Compose file with service definitions | [`docker-compose`](tooling-guidance.md) |
+| A tracked `.tf` configuration with a recognized block | [`terraform`](tooling-guidance.md) |
+| Gradle launcher, wrapper JAR, versioned properties and build or settings file | [`gradle`](build-tool-signals.md) |
+| A dedicated Ruff configuration or a `tool.ruff` table or subtable in `pyproject.toml` | [`ruff`](build-tool-signals.md) |
 | `tsconfig.json`, or a `package.json` that lists `typescript` in `dependencies` or `devDependencies` | `typescript-node` |
 | A `package.json` that lists `next` in `dependencies` or `devDependencies` | [`nextjs`](behavior-context.md) |
 | A `package.json` that lists `expo` in `dependencies` or `devDependencies` | [`expo`](behavior-context.md) |
@@ -158,7 +176,7 @@ When nobody has chosen stacks, Pi, DSH, OpenCode and `modulator explain` load th
 | `pubspec.yaml` with a direct Flutter SDK dependency | [`flutter`](mobile-signals.md) |
 
 - **Where it looks:** the folder where Pi started, or the checkout root in DSH, OpenCode and Claude Code, and files tracked by Git up to three folders below it. It skips `node_modules`, `deps`, `_build`, `vendor`, `test`, `tests`, `fixtures`, `__fixtures__` and `examples`, links that leave the project, and files over 1 MiB. A malformed `package.json` is ignored.
-- For each filename above, detection checks the starting folder first, then up to 200 matching tracked paths in subfolders, ordered by depth and then by path. If your project falls outside that range, set `MODULATOR_STACK` explicitly or use `modulator explain --stack typescript-node` to inspect a specific stack.
+- Detection normally checks root markers first, then up to 200 tracked candidates per name or marker group, ordered by depth and path. Terraform configuration filenames come from the Git index even at the root. If your project falls outside that range, set `MODULATOR_STACK` explicitly or use `modulator explain --stack typescript-node` to inspect a specific stack.
 - Discovery also skips `package.json`, `tsconfig.json` and Valdi Bazel markers in `__tests__`, `dist`, `.next` and `.expo`. A link to one of these files cannot establish ownership. A tracked target in an eligible workspace package still counts at its own path.
 - **When the rules apply:** only in `build`. Changes are tracked from the moment the session enters `build`.
 - **Cost:** in `build`, Modulator hashes the files of each loaded stack with a finish check after each edit and shell command. In a test project with 2,000 TypeScript files this added about 0.3 seconds each time. The [Next.js and Expo reminders](behavior-context.md) only inspect package metadata for file tools.

@@ -6,6 +6,8 @@ Use `flutter-strict` when maintainers expect a local package-wide check after pr
 
 ## Enable the pack
 
+This profile requires a host that supports `refuse_finish`. Both [OpenCode adapters](../../../docs/adapters/opencode-adapter.md#bundled-pack-compatibility) lack that capability. Select the [advisory Flutter pack](../../../docs/mobile-signals.md) there.
+
 From the checkout root, inspect the rule with `modulator explain --stack flutter-strict`. To enable it for a host, set `MODULATOR_STACK=flutter-strict` before starting that host. Explicit stack selection replaces automatic discovery, so include other desired stacks in the comma-separated list. A Flutter dependency alone never enables this finish check.
 
 The build rule `flutter-check-before-finish` can remind once per session. Later changes still invalidate a pass. A missing current check can hold a completion attempt subject to the host's retry limits. The rule applies to all models and can be disabled by ID.
