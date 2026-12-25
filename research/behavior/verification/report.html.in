@@ -124,7 +124,7 @@ small{font-size:.77rem}
 <button id="reset" type="button">Reset filters</button>
 </div>
 <p id="count" role="status" aria-live="polite"></p>
-<p class="sub"><span id="scope"></span> <a href="snapshot_rules.csv" id="current-rules" download>Current rules CSV</a></p>
+<p class="sub"><span id="scope"></span> <!--current-rules--></p>
 <div id="results"></div>
 <noscript>Open the CSV files in this folder to view the results without JavaScript.</noscript>
 <footer>
@@ -215,7 +215,6 @@ function show(data) {
   const rows = data.groups;
   if (!data.snapshot) {
     get('contrast').querySelector('[value="current"]').remove();
-    get('current-rules').remove();
   }
   if (!rows.length) {
     get('count').textContent = 'No scored pairs in this archive. Check the study schedule and rebuild the export.';

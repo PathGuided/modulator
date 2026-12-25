@@ -7,6 +7,7 @@ from contextlib import closing
 from pathlib import Path
 
 HERE = Path(__file__).parent
+CURRENT_RULES = '<a href="snapshot_rules.csv" download>Current rules CSV</a>'
 
 
 def topics(path):
@@ -62,9 +63,12 @@ def payload(db, metadata):
 
 def render(db, metadata, template=HERE / "report.html.in"):
     source = template.read_text(encoding="utf8")
-    if source.count("<!--scores-->") != 1:
-        raise ValueError("expected one data slot")
-    data = json.dumps(payload(db, metadata), separators=(",", ":"), allow_nan=False)
+    if source.count("<!--scores-->") != 1 or source.count("<!--current-rules-->") != 1:
+        raise ValueError("expected one slot each for the data and the current rules link")
+    content = payload(db, metadata)
+    # summarize.py writes snapshot_rules.csv only for a matched snapshot.
+    source = source.replace("<!--current-rules-->", CURRENT_RULES if content["snapshot"] else "")
+    data = json.dumps(content, separators=(",", ":"), allow_nan=False)
     # Keep even literal markup in historical guidance inside the JSON block.
     return source.replace("<!--scores-->", data.replace("<", r"\u003c"))
 
