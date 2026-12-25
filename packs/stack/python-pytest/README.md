@@ -21,4 +21,6 @@ Limits: only the forms above count. After a pass in another form, such as `cover
 
 Ruff has no rule of its own, because many projects configure it only for formatting. If your project must pass `ruff check`, add it with [your own rule](../../README.md#require-a-command-after-editing-files).
 
+**Multiple projects.** Run the check in each edited project that configures this tool, for example `cd services/api && pytest`. Another project's configuration alone cannot require this tool in a nested Python project with its own manifest. See [project coverage](../../../docs/project-checks.md).
+
 A command counts only if it exits with 0 while the files stay the same. [Require a command after editing files](../../README.md#require-a-command-after-editing-files) describes pipes, undone edits and large projects. To turn the rule off, use `none` or your own list of [stacks](../../../docs/cli-and-configuration.md#automatic-stack-packs), or add its ID to `disabled_rules` in `.modulator/config.json`.

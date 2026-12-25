@@ -29,7 +29,7 @@ function packWith({ when = {}, expect = {} } = {}) {
   return pack;
 }
 
-async function startSession(t, { params, files = {}, review = false, stackPacks } = {}) {
+async function startSession(t, { params, files = {}, review = false, stackPacks, saved } = {}) {
   const outer = realpathSync(mkdtempSync(join(tmpdir(), 'file-checks-')));
   t.after(() => rmSync(outer, { recursive: true, force: true }));
   const cwd = join(outer, 'repo');
@@ -56,11 +56,15 @@ async function startSession(t, { params, files = {}, review = false, stackPacks 
   const engine = createEngine({
     packs: [...(review ? [universal] : []), ...packs], approvedTeamDigests: [pack.digest], registry, capabilities: adapter.getCapabilities(), mode: 'active',
   });
+  const events = [];
   const controller = createPiHookController({
-    adapter, engine, cwd, role: 'build', mode: 'active', observeTypeScript: false, observeElixir: false,
+    adapter, engine, cwd, role: 'build', mode: 'active', onEvent: event => events.push(event),
+    observeTypeScript: packs.some(p => p.pack_id === 'pathguided-stack-typescript-node'),
+    observeElixir: packs.some(p => p.pack_id === 'pathguided-stack-elixir'),
     fileRules: fileCheckRules(packs.flatMap(({ rules }) => rules.map(rule => ({ rule })))),
   });
   await controller.onSessionStart({ session_id: 'files', role: 'build' });
+  if (saved) controller.restore(saved, saved.at(-1).turn);
   let id = 0;
   const call = async (toolName, input, { change, exitCode = 0, text = '', ...result } = {}) => {
     await controller.onTurnStart();
@@ -70,11 +74,11 @@ async function startSession(t, { params, files = {}, review = false, stackPacks 
     await controller.onToolResult({ ...event, content: [{ type: 'text', text }], details: { exitCode }, isError: exitCode !== 0, ...result });
   };
   return {
-    cwd, controller, engine, reviews, write, git, pack, capabilities: adapter.getCapabilities(),
+    cwd, controller, engine, events, reviews, write, git, pack, capabilities: adapter.getCapabilities(),
     edit: (path, text) => call('edit', { path, edits: [] }, { change: () => write(path, text) }),
     bash: (command, result) => call('bash', { command }, result),
     finish: () => controller.onFinishAttempt({ finish_kind: 'completion_tool' }),
-    isOpen: () => engine.getOpenObligations('files').some(o => o.rule_id === packs[0].rules[0].id),
+    isOpen: (id = packs[0].rules[0].id) => engine.getOpenObligations('files').some(o => o.rule_id === id),
     statuses: () => engine.getRecords().filter(r => r.opportunity.rule_id === packs[0].rules[0].id).map(r => r.response.status),
   };
 }
@@ -458,4 +462,164 @@ test('a project whose tool is missing, or that has no tests, keeps its finish an
   const s = await startSession(t, { files: { ...python, 'uv.lock': '' }, stackPacks: without('python-pytest', 'pytest') });
   await s.edit('app.py', '1\n');
   assert.equal((await s.finish()).refused, true);
+});
+
+// node --test --test-name-pattern='sibling|multi-root' test/file-checks.test.mjs
+const projects = {
+  go: { files: { 'go.mod': 'module app', 'main.go': '' }, source: 'main.go', check: 'go test ./...' },
+  rust: { files: { 'Cargo.toml': '[package]', 'Cargo.lock': '', 'src/lib.rs': '' }, source: 'src/lib.rs', check: 'cargo test' },
+  'python-pytest': { files: { 'pytest.ini': '', 'app.py': '' }, source: 'app.py', check: 'pytest' },
+  'python-mypy': { files: { 'mypy.ini': '', 'app.py': '' }, source: 'app.py', check: 'mypy .' },
+  elixir: { files: { 'mix.exs': '', 'lib/app.ex': '' }, source: 'lib/app.ex', check: 'mix test' },
+  'typescript-node': { files: { 'tsconfig.json': '{}', 'src/app.ts': '' }, source: 'src/app.ts', check: 'tsc --noEmit' },
+};
+const nested = (folder, files) => Object.fromEntries(Object.entries(files).map(([name, body]) => [folder + '/' + name, body]));
+
+for (const [stack, { files, source, check }] of Object.entries(projects)) {
+  test(`the ${stack} pack rejects a passing sibling check`, async t => {
+    installTools(t, 'go', 'cargo', 'pytest', 'mypy', 'tsc');
+    const s = await startSession(t, {
+      files: { ...nested('a', files), ...nested('b', files) },
+      stackPacks: bundled(stack),
+    });
+    const id = stack === 'elixir' ? 'elixir-compile-and-test-before-finish' : undefined;
+    await s.edit('a/' + source, 'changed');
+    assert.ok(s.isOpen(id));
+    if (stack === 'go') await s.bash('cd a && go test -C ../b ./...');
+    if (stack === 'python-mypy') await s.bash('cd a && mypy ../b');
+    await s.bash('cd b && ' + check);
+    assert.ok(s.isOpen(id), 'sibling command cannot close the obligation');
+    assert.equal((await s.finish()).refused, true);
+    await s.bash('cd a && ' + check);
+    assert.equal(s.isOpen(id), false, 'a passing check of the edited project counts');
+    if (stack === 'elixir') {
+      await s.bash('cd b && mix test', { exitCode: 1 });
+      assert.equal(s.isOpen(id), false, 'a sibling failure cannot revoke this project’s pass');
+    }
+  });
+}
+
+test('multi-root Python edits use the checker configured in the owning project', async t => {
+  installTools(t, 'pytest', 'mypy');
+  const s = await startSession(t, {
+    files: {
+      'a/pyproject.toml': '[tool.pytest.ini_options]', 'a/app.py': '',
+      'b/pyproject.toml': '[tool.mypy]', 'b/app.py': '',
+      'a/plain/pyproject.toml': '[project]', 'a/plain/other.py': '',
+    },
+    stackPacks: bundled('python-pytest', 'python-mypy'),
+  });
+  await s.edit('a/plain/other.py', 'unrelated');
+  assert.equal(s.isOpen('python-pytest-before-finish'), false);
+  assert.equal(s.isOpen('python-mypy-before-finish'), false);
+  await s.edit('a/app.py', 'changed');
+  assert.ok(s.isOpen('python-pytest-before-finish'));
+  assert.equal(s.isOpen('python-mypy-before-finish'), false);
+  await s.bash('cd a && pytest');
+  await s.edit('b/app.py', 'changed');
+  assert.equal(s.isOpen('python-pytest-before-finish'), false);
+  assert.ok(s.isOpen('python-mypy-before-finish'));
+  await s.bash('cd b && mypy .');
+  assert.equal((await s.finish()).accepted, true);
+});
+
+test('multi-root checks accumulate only on the same inputs and failures stay with their owner', async t => {
+  installTools(t, 'go');
+  const files = projects.go.files;
+  const s = await startSession(t, {
+    files: { ...nested('a', files), ...nested('b', files) },
+    stackPacks: bundled('go'),
+  });
+  await s.edit('a/main.go', 'one');
+  await s.edit('b/main.go', 'two');
+  await s.bash('cd a && go test ./...', { exitCode: 1 });
+  await s.bash('cd b && go test ./...');
+  await s.bash('cd a && go build ./...');
+  assert.ok(s.isOpen(), 'another project cannot clear a test failure');
+  await s.bash('cd a && go test ./...');
+  assert.equal(s.isOpen(), false);
+  await s.edit('a/main.go', 'three');
+  await s.bash('cd a && go test ./...');
+  assert.ok(s.isOpen(), 'earlier partial checks went stale');
+  await s.bash('cd b && go test ./...');
+  assert.equal(s.isOpen(), false);
+});
+
+test('multi-root checks preserve the edited project after a session is restored', async t => {
+  installTools(t, 'go');
+  const files = { ...nested('a', projects.go.files), ...nested('b', projects.go.files) };
+  const stackPacks = bundled('go');
+  const first = await startSession(t, { files, stackPacks });
+  await first.edit('a/main.go', 'changed');
+  const resumed = await startSession(t, { files: { ...files, 'a/main.go': 'changed' }, stackPacks, saved: first.events });
+  await resumed.bash('cd b && go test ./...');
+  assert.ok(resumed.isOpen());
+  await resumed.bash('cd a && go test ./...');
+  assert.equal(resumed.isOpen(), false);
+});
+
+test('multi-root checks keep a shared Cargo lock and standard Mix umbrella together', async t => {
+  installTools(t, 'cargo');
+  for (const [stack, files, source, check, id] of [
+    ['rust', { 'Cargo.toml': '[workspace]\nmembers = ["crates/a"]', 'Cargo.lock': '',
+      'crates/a/Cargo.toml': '[package]', 'crates/a/src/lib.rs': '' }, 'crates/a/src/lib.rs', 'cargo test --workspace'],
+    ['elixir', { 'mix.exs': 'def project, do: [apps_path: "apps"]', 'apps/a/mix.exs': '', 'apps/a/lib/app.ex': '' },
+      'apps/a/lib/app.ex', 'mix test', 'elixir-compile-and-test-before-finish'],
+  ]) {
+    const s = await startSession(t, { files, stackPacks: bundled(stack) });
+    await s.edit(source, 'changed');
+    assert.ok(s.isOpen(id));
+    await s.bash(check);
+    assert.equal(s.isOpen(id), false);
+  }
+});
+
+test('a missing checker in one sibling cannot excuse another project', async t => {
+  installTools(t, 'pytest');
+  const s = await startSession(t, {
+    files: { ...nested('a', projects['python-pytest'].files), ...nested('b', projects['python-pytest'].files) },
+    stackPacks: bundled('python-pytest'),
+  });
+  await s.edit('a/app.py', 'changed');
+  await s.edit('b/app.py', 'changed');
+  await s.bash('cd a && pytest', { exitCode: 5, text: 'no tests ran in 0.01s' });
+  assert.equal((await s.finish()).refused, true);
+  await s.bash('cd b && pytest');
+  assert.equal((await s.finish()).accepted, true);
+  assert.equal(s.statuses().includes('within_window'), false, 'an unavailable test suite is never a green check');
+});
+
+test('multi-root removal leaves no impossible check, and a rename checks the new module', async t => {
+  installTools(t, 'go');
+  const files = { ...nested('a', projects.go.files), ...nested('b', projects.go.files) };
+  const stackPacks = bundled('go');
+  const removed = await startSession(t, { files, stackPacks });
+  await removed.bash('./delete', { change: () => rmSync(join(removed.cwd, 'a'), { recursive: true }) });
+  await removed.bash('cd b && go test ./...');
+  assert.equal((await removed.finish()).accepted, true);
+  assert.ok(removed.statuses().every(status => status === 'unknown'));
+
+  const renamed = await startSession(t, { files, stackPacks });
+  await renamed.bash('./move', { change: () => renameSync(join(renamed.cwd, 'a'), join(renamed.cwd, 'c')) });
+  await renamed.bash('cd b && go test ./...');
+  assert.ok(renamed.isOpen());
+  await renamed.bash('cd c && go test ./...');
+  assert.equal(renamed.isOpen(), false);
+});
+
+test('multi-root partial passes need fresh evidence on resume', async t => {
+  installTools(t, 'go');
+  const files = { ...nested('a', projects.go.files), ...nested('b', projects.go.files) };
+  const stackPacks = bundled('go');
+  const first = await startSession(t, { files, stackPacks });
+  await first.edit('a/main.go', 'one');
+  await first.edit('b/main.go', 'two');
+  await first.bash('cd a && go test ./...');
+  const resumed = await startSession(t, {
+    files: { ...files, 'a/main.go': 'one', 'b/main.go': 'two' }, stackPacks, saved: first.events,
+  });
+  await resumed.bash('cd b && go test ./...');
+  assert.ok(resumed.isOpen());
+  await resumed.bash('cd a && go test ./...');
+  assert.equal(resumed.isOpen(), false);
 });

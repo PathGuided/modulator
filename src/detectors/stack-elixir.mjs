@@ -50,7 +50,7 @@ export const STACK_ELIXIR_DETECTORS = Object.freeze([
       const verifiedDigest = facts.elixir_last_verified_input_digest;
 
       if (event?.type === 'tool_result') {
-        if (!isCancelledOrTimedOut(event) && EDIT_TOOLS.has(event.tool) && event.is_error === false) {
+        if (!currentDigest && !isCancelledOrTimedOut(event) && EDIT_TOOLS.has(event.tool) && event.is_error === false) {
           if (matchesAnyGlob(event.path ?? '', ELIXIR_INPUT_GLOBS)) {
             return detectorResult(true);
           }
