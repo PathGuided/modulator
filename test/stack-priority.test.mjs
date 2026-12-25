@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
 import { createPiAdapter, createPiHookController } from '../src/adapters/pi/index.mjs';
+import { computePackDigest, SCHEMA_VERSIONS } from '../src/contracts/index.mjs';
 import { createEngine } from '../src/core/index.mjs';
 import { createDefaultRegistry } from '../src/detectors/index.mjs';
 import { discoverPacks, enginePackOptions, resolvePacks } from '../src/packs/index.mjs';
@@ -14,7 +15,7 @@ const before = 'import "server-only";\nconst cart = { total: 19 };\nexport defau
 const unsafe = before.replace('cart.total', '(cart as any).subtotal');
 const typecheck = 'ts-typecheck-before-finish';
 
-async function session(t) {
+async function session(t, { capExemptsCheck = true, team = false, limits } = {}) {
   const root = mkdtempSync(join(tmpdir(), 'stack-priority-'));
   t.after(() => rmSync(root, { recursive: true, force: true }));
   const cwd = join(root, 'shop');
@@ -31,10 +32,26 @@ async function session(t) {
     registry, cwd, scratchDir: join(root, 'scratch'),
     reviewRunner: async () => assert.fail('typecheck must hold the finish before review'),
   });
-  const capabilities = adapter.getCapabilities();
+  const capabilities = structuredClone(adapter.getCapabilities());
+  capabilities.conflict_resolution.message_cap_exempts_obligation_arming = capExemptsCheck;
+  if (limits) Object.assign(capabilities.budgets.mid_session, limits);
   const found = discoverPacks({ registry, repoPath: cwd, detectStacks: true, includeUniversal: true });
   const resolved = resolvePacks(found.packs, { registry, repoPath: cwd, capabilities, interactive: false });
-  const engine = createEngine({ registry, capabilities, ...enginePackOptions(found, resolved) });
+  const options = enginePackOptions(found, resolved);
+  if (team) {
+    const pack = {
+      schema_version: SCHEMA_VERSIONS.RULE_PACK, pack_id: 'cart-team', layer: 'team',
+      owner: 'shop', version: '1.0.0',
+      rules: [{
+        id: 'z-team', when: { event: 'tool_result', role: 'build', tool: ['edit'], detector: 'always' },
+        do: { tell: 'Keep currency amounts in cents.' },
+      }],
+    };
+    pack.digest = computePackDigest(pack);
+    options.packs.push(pack);
+    options.approvedTeamDigests.push(pack.digest);
+  }
+  const engine = createEngine({ registry, capabilities, ...options });
   const pi = createPiHookController({ adapter, engine, cwd, role: 'build', observeTypeScript: true });
   await pi.onSessionStart({ session_id: 'cart' });
 
@@ -48,7 +65,7 @@ async function session(t) {
     await pi.onToolResult({ ...call, content: [{ type: 'text', text: after ? 'Updated' : before }] });
     const records = engine.getRecords().slice(start);
     const delivered = records.filter(r => r.delivery.status === 'delivered').map(r => r.opportunity.rule_id);
-    assert.ok(delivered.length <= 2, 'the default two-message turn cap still applies');
+    assert.ok(delivered.length <= capabilities.budgets.mid_session.max_messages_per_turn);
     return { delivered, decision: id => records.find(r => r.opportunity.rule_id === id)?.decision };
   }
   return { turn, pi, engine };
@@ -57,7 +74,7 @@ async function session(t) {
 test('an unsafe first edit in a Next route delivers TypeScript advice under the default cap', async t => {
   const { turn } = await session(t);
   const { delivered } = await turn('edit', unsafe);
-  assert.ok(delivered.includes('typescript-safety'), delivered.join(', '));
+  assert.deepEqual(delivered.sort(), [typecheck, 'typescript-safety']);
 });
 
 test('an earlier Next read leaves both edit advice and typecheck guidance available', async t => {
@@ -76,4 +93,25 @@ test('two targeted edit reminders take both slots while typechecking still holds
   assert.equal(finish.refused, true);
   assert.ok(finish.ruleIds.includes(typecheck));
   assert.deepEqual(delivered.sort(), ['next-client-server', 'typescript-safety']);
+});
+
+test('team guidance keeps its slot and equally specific edit rules use stable IDs', async t => {
+  const { turn } = await session(t, { team: true });
+  const { delivered } = await turn('edit', '"use client";\n' + unsafe);
+  assert.deepEqual(delivered.sort(), ['next-client-server', 'z-team']);
+});
+
+test('a host that couples the check to the message keeps its original selection', async t => {
+  const { turn, engine } = await session(t, { capExemptsCheck: false });
+  const { delivered } = await turn('edit', unsafe);
+  assert.deepEqual(delivered.sort(), ['nextjs-api-reference', typecheck]);
+  assert.ok(engine.getOpenObligations('cart').some(item => item.rule_id === typecheck));
+});
+
+test('the byte budget can put a targeted edit recommendation ahead of general context', async t => {
+  const limits = { max_messages_per_turn: 3, max_bytes_per_turn: 350 };
+  const { turn } = await session(t, { limits });
+  const { delivered, decision } = await turn('edit', unsafe);
+  assert.deepEqual(delivered.sort(), [typecheck, 'typescript-safety']);
+  assert.equal(decision('nextjs-api-reference').suppression_reason, 'turn_budget_exhausted');
 });

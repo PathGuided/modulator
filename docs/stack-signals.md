@@ -24,6 +24,12 @@ The Expo check recognizes simple numeric versions with optional `~` or `^` for `
 
 Prisma requires a literal relative output directory. A folder name like `generated/` alone cannot qualify. Custom banners and nested packages can prevent detection. Go changes to formatting inside the body can still qualify. Neither check identifies whether the edit was a sanctioned repair.
 
+## When several rules match the same edit
+
+An edit to a Next.js route can introduce an unsafe type assertion and trigger a typecheck. The default limit is two messages per turn. When an edit-only stack reminder competes for space, Modulator gives it a slot ahead of a verification reminder and general context for that edit. In this example the agent sees the type warning and the typecheck, even if this is its first contact with the route.
+
+If the same edit also creates a client and server conflict, the two edit-specific messages can take both slots. The typecheck still holds the finish until its requirement is met. Hosts that tie verification to message selection keep their original order. Team precedence and the stable rule ID order within each group still apply. Messages already sent earlier in the turn still count toward the limit.
+
 ## Limits and controls
 
 - The Go check recognizes a line starting with `// Code generated ` and ending with ` DO NOT EDIT.` in the leading comments within the first 16 KiB. It does not identify the generator executable.
