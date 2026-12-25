@@ -2,6 +2,7 @@
 import { posix } from 'node:path';
 import { bazelFiles, valdiBuild } from '../adapters/web-signals.mjs';
 import { gradleLaunchers, gradleProject, ruffConfigs, ruffProject } from '../adapters/build-tool-signals.mjs';
+import { tailwindProject } from '../adapters/tailwind-signals.mjs';
 import { stackDependencies } from '../adapters/framework-context.mjs';
 import { composeNames, pnpmManagerChange, toolingProjectChecks, toolingPath } from '../adapters/tooling-signals.mjs';
 import { djangoProject, railsProject } from '../adapters/schema-signals.mjs';
@@ -78,6 +79,7 @@ export function detectStacks(root, currentEdit) {
     const file = readSmallFileInsideCheckout(root, path);
     if (!file) continue;
     for (const name of Object.keys(stackDependencies(file.text))) {
+      if (name === 'tailwindcss' && !tailwindProject(file.text)) continue;
       const key = name === '@prisma/client' ? 'prisma' : name;
       if (!packages.has(key)) packages.set(key, path);
     }
@@ -113,6 +115,7 @@ export function detectStacks(root, currentEdit) {
     { stack: 'react', file: packages.get('react') },
     { stack: 'angular', file: packages.get('@angular/core') },
     { stack: 'vue', file: packages.get('vue') },
+    { stack: 'tailwind', file: packages.get('tailwindcss') },
     { stack: 'convex', file: packages.get('convex') },
     { stack: 'valdi', file: packages.get('valdi_core') ?? valdi() },
     { stack: 'prisma', file: packages.get('prisma') },
