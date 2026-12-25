@@ -39,6 +39,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Stack packs for Next.js and Expo load automatically. In a `build`, they remind the agent to check the API reference for the project's version when it opens or edits a route or configuration file. They never hold a finish. Setting `MODULATOR_STACK` replaces automatic loading (`docs/behavior-context.md`).
 - `modulator-harness build --protocol` requires a passing check on the final changes for medium and hard specs, and also a plan and a look at the final diff for hard ones. It is experimental and off by default (`docs/behavior-protocol.md`).
 - `node scripts/behavior-eval.mjs` runs a small development test of an agent's first choices and its recovery after a refused finish. It runs offline unless you supply a model (`docs/behavior-evaluation.md`).
+- `modulator init` detects a project's stacks, writes `.modulator/config.json` and prints the start command for each installed harness. It starts nothing and keeps an existing config that differs unless you add `--force` (`docs/getting-started.md`).
+- `modulator summary` shows what Modulator did in the latest session recorded on this machine, such as held finishes, self-reviews, repaired writes and spend. Use `--session <id>` for another session.
+- In a `build`, stack packs can remind the agent, once per session for each rule, when it opens or edits a generated Go file, changes a Prisma schema, adds a TypeScript suppression or unsafe cast, adds a possible panic to a Rust function that returns `Result`, or reads a Next.js page or layout with a server import. The reminders never hold a finish. The Prisma pack is new and loads automatically (`docs/stack-signals.md`).
+- An optional `git` stack pack reminds a build once to keep unrelated changes when `git status --short` shows a dirty checkout. It loads only when you name it, and naming stacks replaces automatic loading (`packs/README.md`).
 
 ### Changed
 - Renamed the repository and package from `PathGuided/pi-modulator` (`@pathguided/pi-modulator`) to **`PathGuided/modulator`** (**`@pathguided/modulator`**) to reflect multi-harness support, while preserving the `pi-modulator` CLI alias and legacy state-directory detection.
@@ -71,6 +75,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A failed record write no longer turns off the rules in Pi or stops `dsh` and OpenCode. The user is told once.
 - After a failed edit, the model sees the current lines near the place it tried to change.
 - The Elixir finish check accepts Mix commands that set options such as `MIX_OFFLINE=true`, redirect stderr with `2>&1` or join checks with `&&`. Before, it could refuse the finish until the retry limit and prevent the self-review.
+- In a repository with several projects, the Go, Rust, Python and Elixir finish checks need a passing command in each project that was edited. Before, a pass in another project counted. A test fixture with its own `go.mod` or `Cargo.toml` can count as a project. A nested Python package with its own `pyproject.toml` is not checked when only other projects in the repository configure the tool (`docs/project-checks.md`).
 - The TypeScript finish check accepts a typecheck that runs before piped tests, such as `npm run typecheck && npm test | tail`, and the refusal says that a piped typecheck does not count.
 
 ### Documentation
