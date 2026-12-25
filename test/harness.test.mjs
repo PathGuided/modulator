@@ -868,3 +868,129 @@ test('the CLI continues a changed checkout and reports the turn limit', async t 
   const open = async () => ({ label: 'mock/workhorse', priced: true, complete });
   assert.equal(await runCli(repo.cwd, join(repo.outer, 'state'), ['continue', sessionFile(repo), '--turns', '1'], open), 5);
 });
+
+// node --test --test-name-pattern='build protocol' test/harness.test.mjs
+function protocolRepo(t) {
+  // Nested node --test exits successfully without running files when it
+  // inherits the parent test runner's marker.
+  const marker = process.env.NODE_TEST_CONTEXT;
+  if (marker !== undefined) {
+    delete process.env.NODE_TEST_CONTEXT;
+    t.after(() => { process.env.NODE_TEST_CONTEXT = marker; });
+  }
+  return setup(t);
+}
+
+const ids = Array.from({ length: 8 }, (_, i) => `REQ-${i + 1}`);
+const taskWith = ids => ids.map(id => `- ${id}: Handle a different input.`).join('\n');
+const medium = taskWith(ids.slice(0, 3));
+const hard = taskWith(ids);
+const checkTask = text('Checked TASK: node --test add.test.mjs');
+
+test('build protocol requires the complete plan before bash and current receipts before review', async t => {
+  const repo = protocolRepo(t);
+  const plan = { scope: 'Change add.mjs and its unit tests', checks: Object.fromEntries(ids.map(id => [id, `Test case for ${id}`])) };
+  const proof = text(`Checked ${ids.join(' ')}: node --test add.test.mjs`);
+  const { complete, contexts } = scripted([
+    bash('touch early'), text({ ...plan, checks: {} }), call('write', { path: 'early', content: 'too early' }),
+    text(plan), manyTests, proof, runTests(), text('Checked REQ-1: node --test add.test.mjs'), proof,
+    bash('git diff HEAD'), proof, text(PASS),
+  ]);
+  const result = await build(repo, complete, { protocol: true, task: hard, createFileTools });
+  assert.equal(result.outcome, 'finished', result.reason);
+  assert.equal(existsSync(join(repo.cwd, 'early')), false);
+  assert.equal(lastResult(contexts[1]).isError, true);
+  assert.equal(lastResult(contexts[3]).isError, true);
+  assert.match(lastResult(contexts[6]).content, /No matching passing check/);
+  assert.match(lastResult(contexts[8]).content, /Missing evidence for REQ-2/);
+  assert.equal(result.reviewed, true);
+  assert.match(lastResult(contexts[9]).content, /git diff HEAD/);
+  assert.deepEqual(result.protocol.plan, plan);
+  assert.deepEqual(result.protocol.checks, [{ ids, command: 'node --test add.test.mjs', turn: 7 }]);
+});
+
+test('build protocol rejects a stale check and lets the builder disclose a blocker', async t => {
+  const repo = protocolRepo(t);
+  const { complete, contexts } = scripted([
+    manyTests, runTests(), fix('+'), checkTask, text('Unverified: Cannot repeat the check.'),
+  ]);
+  const result = await build(repo, complete, { protocol: true, task: medium });
+  assert.equal(result.outcome, 'blocked', result.reason);
+  assert.match(lastResult(contexts[4]).content, /No matching passing check/);
+  assert.match(result.report, /Cannot repeat/);
+  assert.equal(result.protocol.level, 'medium');
+  assert.equal(result.protocol.checks, undefined);
+});
+
+test('build protocol requires fresh evidence when continuing', async t => {
+  const repo = protocolRepo(t);
+  await build(repo, scripted([manyTests, runTests()]).complete, { protocol: true, task: medium, maxTurns: 2 });
+  const { complete, contexts } = scripted([checkTask, runTests(), checkTask, text(PASS)]);
+  const result = await resume(repo, complete, { protocol: true });
+  assert.equal(result.outcome, 'finished', result.reason);
+  assert.match(lastResult(contexts[1]).content, /No matching passing check/);
+  assert.equal(result.protocol.checks[0].turn, 4);
+});
+
+test('build protocol stays out of easy, unrequested and silent builds', async t => {
+  for (const options of [{ protocol: true }, { task: hard }, { protocol: true, task: hard, mode: 'silent' }]) {
+    const repo = protocolRepo(t);
+    configure(repo, { disabled_rules: ['fresh-self-review'] });
+    const { complete, contexts } = scripted([fix('+'), text('Done.')]);
+    const result = await build(repo, complete, options);
+    assert.equal(result.outcome, 'finished', result.reason);
+    assert.equal(result.protocol, undefined);
+    assert.doesNotMatch(contexts[0].systemPrompt, /Checked TASK|JSON plan/);
+  }
+});
+
+test('build protocol refuses filtered output and a test that changes the diff while it runs', async t => {
+  const repo = protocolRepo(t);
+  const filtered = 'node --test add.test.mjs | tail';
+  const writes = bash(`echo "import { writeFileSync } from 'node:fs'; writeFileSync('created', 'changed');" > add.test.mjs`);
+  const { complete, contexts } = scripted([
+    writes, runTests(), checkTask, bash(filtered), text(`Checked TASK: ${filtered}`), text('Unverified: Tests write to the checkout.'),
+  ]);
+  const result = await build(repo, complete, { protocol: true, task: medium });
+  assert.equal(result.outcome, 'blocked', result.reason);
+  for (const i of [3, 5]) assert.match(lastResult(contexts[i]).content, /No matching passing check/);
+});
+
+test('build protocol blocks completion if another writer changes a reviewed file', async t => {
+  const repo = protocolRepo(t);
+  const { complete } = scripted([manyTests, runTests(), checkTask, () => {
+    writeFileSync(join(repo.cwd, 'add.test.mjs'), 'throw new Error();');
+    return text(PASS);
+  }]);
+  const result = await build(repo, complete, { protocol: true, task: medium });
+  assert.equal(result.outcome, 'blocked', result.reason);
+  assert.match(result.reason, /revision changed|diff changed/);
+});
+
+test('the build protocol CLI option enables the gate and refuses standalone reviews', async t => {
+  const { outer, cwd } = setup(t);
+  const state = join(outer, 'state');
+  const spec = join(outer, 'spec.md');
+  writeFileSync(spec, medium);
+  const { complete } = scripted([fix('+'), text('Unverified: No check available.')]);
+  const open = async () => ({ label: 'mock/workhorse', priced: true, complete });
+  await assert.rejects(runCli(cwd, state, ['review', 'main..main', '--protocol'], open), /--protocol applies to build/);
+  assert.equal(await runCli(cwd, state, ['build', spec, '--protocol', '--mode', 'active'], open), 3);
+  const [run] = readdirSync(join(state, 'runs'));
+  const result = JSON.parse(readFileSync(join(state, 'runs', run, 'result.json'), 'utf8'));
+  assert.equal(result.protocol.level, 'medium');
+  assert.match(result.report, /No check available/);
+});
+
+test('build protocol invalidates a passing command when it fails again on the same patch', async t => {
+  const repo = protocolRepo(t);
+  const flaky = bash(`echo "import { writeFileSync } from 'node:fs'; writeFileSync('../once', '', {flag:'wx'});" > add.test.mjs`);
+  const { complete, contexts } = scripted([
+    flaky, runTests(), runTests(), checkTask, text('Unverified: The check is flaky.'),
+  ]);
+  const result = await build(repo, complete, { protocol: true, task: medium });
+  assert.equal(lastResult(contexts[2]).isError, false);
+  assert.equal(lastResult(contexts[3]).isError, true);
+  assert.match(lastResult(contexts[4]).content, /No matching passing check/);
+  assert.equal(result.outcome, 'blocked', result.reason);
+});

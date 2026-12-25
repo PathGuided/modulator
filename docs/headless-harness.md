@@ -80,6 +80,7 @@ Without `--spec`, the reviewer judges the change by the pull request's descripti
 | `--turns <n>` | No limit | Stop after this many new turns. Self-review turns do not count. |
 | `--stack <name>` | None | Add a stack pack. You can repeat it. |
 | `--mode <active\|silent\|off>` | `MODULATOR_MODE` or `active` | `silent` and `off` turn off gates and self-review. |
+| `--protocol` | Off | [Require evidence for medium and hard builds](behavior-protocol.md), with planning and diff inspection on hard tasks. Pass again on `continue`. |
 | `--pi-tools` | Off | Give the model Pi's `read`, `edit` and `write` tools as well as `bash`. |
 
 ## Continue a session

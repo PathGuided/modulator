@@ -9,6 +9,7 @@ import { resolveInsideCheckout } from '../adapters/pi/observations.mjs';
 import { reviewFinishFields } from '../adapters/pi/spawn-review.mjs';
 import { BASH_TOOL, killGroups, runBash } from './bash.mjs';
 import { hangupStopsRun } from '../hangup.mjs';
+import { buildProtocol } from './behavior-protocol.mjs';
 import { startModulator } from './modulator.mjs';
 import { SESSION_VERSION } from './saved-session.mjs';
 
@@ -25,14 +26,15 @@ Give the code or command output that shows the problem as "evidence", what goes 
 Use "needs-fix" when there is at least one blocking finding.`,
 };
 
-function systemPrompt({ role, cwd, transcriptPath, startText, fileTools }) {
+function systemPrompt({ role, cwd, transcriptPath, startText, fileTools, protocol }) {
   const names = fileTools.map(tool => tool.declaration.name);
   return [
     `You are working alone in ${cwd}. Nobody will answer questions or approve steps, so decide and continue.`,
     `${names.length ? `Your tools are bash, ${names.join(', ')}. Use ${names.join(', ')} for files in that directory and bash for anything else.` : 'Your only tool is bash.'} Each command starts in a fresh shell in that directory. Set timeout_s for slow commands, and redirect the output of anything you leave running in the background. Exit codes are reported for you. ${CHECK_HINT}`,
     `This conversation is stored in ${transcriptPath} and re-read after your commands run. You may edit it${names.length ? ' with bash' : ''} to shorten or remove old content you no longer need. Keep it a valid JSON array and keep every tool call paired with its result. The status line after each result shows the context size, cost and time used.`,
-    `A reply without a tool call ends the task.`,
+    protocol?.planning ? `After the plan is accepted, a reply without a tool call ends the task.` : `A reply without a tool call ends the task.`,
     ROLE_PROMPT[role],
+    protocol?.instructions,
     startText,
   ].filter(Boolean).join('\n\n');
 }
@@ -89,7 +91,7 @@ export async function runSession({
   role, task, cwd, repoPath = cwd, complete, model, contextWindow = null, mode = 'active', stacks = [],
   retry = request => request(), reviewer = { complete, retry, model, contextWindow }, createFileTools = null,
   stateDir, runDir, signal, spend, startedAt = Date.now(), minutes, reviewDepth = 0, onWarning = () => {},
-  saved = null, maxTurns = Infinity,
+  saved = null, maxTurns = Infinity, protocol: enableProtocol = false,
 }) {
   if (saved) ({ task } = saved);
   if (!isPathOutsideCheckout(runDir, cwd)) throw new Error(`Run directory must be outside the checkout: ${runDir}`);
@@ -134,7 +136,8 @@ export async function runSession({
     const remaining = Math.max(0, parentLimits.max_elapsed_ms - (Date.now() - startedAt));
     signal = AbortSignal.any([signal, AbortSignal.timeout(remaining)]);
   }
-  const system = systemPrompt({ role, cwd, transcriptPath, startText, fileTools });
+  const protocol = enableProtocol && role === 'build' && mode === 'active' ? buildProtocol(task, cwd) : null;
+  const system = systemPrompt({ role, cwd, transcriptPath, startText, fileTools, protocol });
   let messages = saved?.messages ?? [{ role: 'user', content: task, timestamp: Date.now() }];
   const earlierTurns = saved?.turns ?? 0;
   let turn = earlierTurns;
@@ -176,6 +179,7 @@ export async function runSession({
     save();
     if (role === 'build') saveSession(outcome);
     const result = {
+      ...(protocol && { protocol: protocol.summary }),
       outcome, reason, report, turns: turn - earlierTurns, usage, ...(saved && { unrestored_checks: unrestoredChecks }), ...rest,
     };
     log({ type: 'agent_settled', aborted: signal.aborted });
@@ -215,6 +219,7 @@ export async function runSession({
   async function runCall(call, truncatedReply) {
     const reject = text => ({ content: [{ type: 'text', text }], isError: true });
     if (truncatedReply) return reject('Your reply was cut off, so this command was not run. Send it again in smaller parts.');
+    if (protocol?.planning && call.name !== 'read') return reject('Submit your JSON plan before using bash or editing files.');
     const fileTool = fileTools.find(tool => tool.declaration.name === call.name);
     if (fileTool) return runFileCall(fileTool, call);
     const input = { ...call.arguments };
@@ -225,6 +230,7 @@ export async function runSession({
     const block = await controller.onToolCall(event);
     if (block?.block) return reject(block.reason);
     const timeoutS = Number.isFinite(input.timeout_s) ? Math.min(86400, Math.max(1, input.timeout_s)) : 120;
+    const before = protocol?.before(input.command);
     const run = await runBash({ command: input.command, timeoutS, cwd, signal, groups });
     const isError = run.exitCode !== 0;
     const content = [{ type: 'text', text: run.text }];
@@ -232,6 +238,7 @@ export async function runSession({
       ...event, content, isError, exitCode: run.exitCode, timedOut: run.timedOut, cancelled: run.cancelled,
       details: { truncation: { truncated: run.truncated } },
     });
+    protocol?.after(input.command, before, events.at(-1));
     // Added last so rules see only what the command printed.
     return {
       content: [...(changed?.content ?? content), ...(isError ? [] : [{ type: 'text', text: 'Exit code 0' }])],
@@ -292,12 +299,25 @@ export async function runSession({
       return end(review.verdict, { findings: review.review_result.findings });
     }
 
+    if (protocol && /^[ \t]*Unverified:[ \t]*\S/im.test(report)) {
+      return end('blocked', { reason: 'The builder reported incomplete verification.' });
+    }
+    if (protocol?.planning) {
+      const problem = protocol.submit(report);
+      report = '';
+      if (problem) return refuse(problem);
+      say('Plan accepted. Proceed with the build and run the checks for your final changes.');
+      return null;
+    }
+
     // A commit would leave Modulator and the reviewer with an empty diff.
     if (git(cwd, 'rev-parse', 'HEAD') !== baseSha) {
       return refuse(`HEAD moved from the starting commit. Run \`git reset --soft ${baseSha}\` so your changes are uncommitted, then finish.`);
     }
     if (!git(cwd, 'status', '--porcelain')) return end('blocked', { reason: 'The model finished without changing anything.' });
 
+    const evidence = protocol?.assess(report);
+    if (evidence?.problem) return refuse(evidence.problem);
     const { brief, rejections } = splitReport(report);
     const attempt = await controller.onFinishAttempt({
       finish_kind: 'stop', signal, review_brief: brief,
@@ -321,9 +341,13 @@ export async function runSession({
     if (gates.length) {
       return end('blocked', { reason: `Finish checks still open: ${gates.join(', ')}.${skipped}`, findings: lastReview?.findings });
     }
+    if (protocol && protocol.currentRevision() !== evidence.revision) {
+      return end('blocked', { reason: 'The diff changed or became unreadable during the finish check.' });
+    }
+    const proof = protocol ? { protocol: { ...protocol.summary, ...evidence } } : {};
     // Rejecting every open finding settles the review only for the code it covered.
     if (attempt.rejectedFindings?.length && !attempt.changedSinceReview) {
-      return end('finished', { reviewed: false, findings: lastReview.findings, rejected_findings: attempt.rejectedFindings });
+      return end('finished', { ...proof, reviewed: false, findings: lastReview.findings, rejected_findings: attempt.rejectedFindings });
     }
     if (lastReview && lastReview.verdict !== 'pass') {
       return end('blocked', { reason: `The last self-review asked for fixes and no later review passed.${skipped}`, findings: lastReview.findings });
@@ -332,7 +356,7 @@ export async function runSession({
       return end('blocked', { reason: `The current changes did not receive the required self-review.${skipped}` });
     }
     const reviewed = lastReview?.verdict === 'pass' && Boolean(attempt.reviewResult || attempt.alreadyReviewed);
-    return end('finished', { reviewed, findings: lastReview?.findings ?? [] });
+    return end('finished', { ...proof, reviewed, findings: lastReview?.findings ?? [] });
   }
 
   // Pi returns only the last response. Charge and record each provider attempt
