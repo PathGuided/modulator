@@ -15,7 +15,7 @@ import {
 import { canonicalizeRepoPath, checkStoreFile, isPathInsideDir, writeFileAtomic } from '../packs/local-files.mjs';
 
 const HARNESSES = Object.freeze({ pi: 'Pi', dsh: 'DeepSeek Harness', opencode: 'OpenCode', claude: 'Claude Code' });
-const MAX_USER_CONFIG_BYTES = 64 * 1024; // Pi ignores a larger file.
+const MAX_USER_CONFIG_BYTES = 64 * 1024; // A larger file is ignored.
 const RE_PROVIDER = /^[A-Za-z0-9][\w.-]{0,63}$/;
 const sourcePath = (path) => fileURLToPath(new URL(path, import.meta.url));
 
@@ -44,13 +44,13 @@ function userSettings(flags) {
 }
 
 /**
- * Work out the change to the user's own config, without writing it. Throws if Pi would not read the
+ * Work out the change to the user's own config, without writing it. Throws if the harnesses would not read the
  * file or if it cannot be changed safely. Messages never quote the file.
  */
 function planUserConfig(settings, root, env) {
   const path = userConfigPath(env);
   if (!path) throw new Error('MODULATOR_USER_CONFIG is empty, which turns the user config off. Unset it or give it a path.');
-  // Pi ignores a config inside the project, also when a link on the way leads out of it.
+  // The harnesses ignore a config inside the project, also when a link on the way leads out of it.
   const checkout = checkoutRoot(root);
   for (let at = path; ; at = dirname(at)) {
     if (isPathInsideDir(at, checkout)) throw new Error(`Refused to write the user config inside the project: ${path}`);
@@ -123,14 +123,18 @@ function piBuildArgs(reviewModel, secondLook, witness) {
   ].filter(Boolean).join(' ');
 }
 
+/** What a build may start in active mode. The witness check replaces a review by the build's own model. */
+function describeChecks({ reviewModel, secondLook, witness }) {
+  return [
+    (reviewModel || !witness) && 'one review', secondLook && 'one second look',
+    witness && `one witness check by ${witness.length > 1 ? 'each of the two models' : witness[0]}`,
+  ].filter(Boolean).join(' and ');
+}
+
 function nextSteps(id, { config, reviewModel, secondLook, witness, env }) {
   const task = '"Implement and verify the change"';
   if (id === 'pi') {
-    // The witness check takes the place of a review by the build's own model.
-    const checks = [
-      (reviewModel || !witness) && 'one review', secondLook && 'one second look',
-      witness && `one witness check by ${witness.length > 1 ? 'each of the two models' : witness[0]}`,
-    ].filter(Boolean).join(' and ');
+    const checks = describeChecks({ reviewModel, secondLook, witness });
     return {
       commands: [
         'pi install git:github.com/PathGuided/modulator',
@@ -144,6 +148,7 @@ function nextSteps(id, { config, reviewModel, secondLook, witness, env }) {
       'MODULATOR_ROLE=build',
       reviewModel && `DSH_MODULATOR_REVIEW_MODEL=${reviewModel}`,
       secondLook && `DSH_MODULATOR_SECOND_LOOK=${secondLook}`,
+      witness && `DSH_MODULATOR_WITNESS=${witness.join(',')}`,
     ].filter(Boolean).join(' ');
     const lines = ['- insert:', '    - id: modulator', `      name: ${JSON.stringify(sourcePath('../adapters/dsh/plugin.mjs'))}`];
     return {
@@ -151,10 +156,11 @@ function nextSteps(id, { config, reviewModel, secondLook, witness, env }) {
         `printf '%s\\n' ${lines.map(shellQuote).join(' ')} > "$HOME/modulator-patch.yml"`,
         `${settings} dsh --profile headless --patch "$HOME/modulator-patch.yml" ${task}`,
       ],
-      note: 'Create the patch file once. In active mode, a build with changes may start one automatic review'
-        + (secondLook ? ' and a separate second look' : '')
-        + '. Each provider bills its requests and receives your changes, messages and any attached spec.'
-        + ' Set DSH_MODULATOR_DISABLE_RULES=fresh-self-review to skip automatic review and any second look.',
+      note: `Create the patch file once. In active mode, a build with changes may start ${describeChecks({ reviewModel, secondLook, witness })}.`
+        + ' Each provider bills its requests and receives your changes, messages and any attached spec.'
+        // Without a review by the build's own model, that rule has nothing to turn off.
+        + (reviewModel || !witness ? ' Set DSH_MODULATOR_DISABLE_RULES=fresh-self-review to skip automatic review and any second look.' : '')
+        + (witness ? ' If dsh does not have the witness provider, add DSH_MODULATOR_WITNESS_HOST=pi to use the one in Pi.' : ''),
     };
   }
   if (id === 'opencode') {
@@ -167,13 +173,15 @@ function nextSteps(id, { config, reviewModel, secondLook, witness, env }) {
     };
   }
   if (id === 'claude') {
-    // Claude Code takes the model name alone. Another provider's model reviews through Pi.
+    // Claude Code takes the model name alone. Another provider's model reviews through Pi. The adapter
+    // runs every provider/model witness through Pi.
     const reviewer = (model) => model.startsWith('anthropic/') ? ['claude', model.slice('anthropic/'.length)] : ['pi', model];
     const [program, model] = reviewModel ? reviewer(reviewModel) : [];
-    const throughPi = [reviewModel, secondLook].filter((name) => name && reviewer(name)[0] === 'pi');
+    const throughPi = [...new Set([...[reviewModel, secondLook].filter((name) => name && reviewer(name)[0] === 'pi'), ...witness ?? []])];
     const settings = [
       program && `CLAUDE_MODULATOR_REVIEW_CMD=${program} CLAUDE_MODULATOR_REVIEW_MODEL=${model}`,
       secondLook && `CLAUDE_MODULATOR_SECOND_LOOK=${reviewer(secondLook).join(':')}`,
+      witness && `CLAUDE_MODULATOR_WITNESS=${witness.join(',')}`,
     ].filter(Boolean).join(' ');
     const adapter = pathToFileURL(sourcePath('../adapters/claude-code/index.mjs')).href;
     const print = `import(${JSON.stringify(adapter)}).then(m => console.log(JSON.stringify(m.buildClaudeSettingsSnippet({ role: "build" }), null, 2)))`;
@@ -183,17 +191,17 @@ function nextSteps(id, { config, reviewModel, secondLook, witness, env }) {
         `${settings ? `${settings} ` : ''}claude --settings "$HOME/modulator-claude.json"`,
       ],
       note: 'Create the settings file once. It adds hooks for the sessions you start with it. '
-        + (!settings ? 'Reviews are off. Add --review-model or --second-look to turn them on.'
-          : config.mode === 'active' ? 'Each review is billed by its provider and receives your changes and messages.'
-            : `Reviews do not run in ${config.mode} mode.`)
-        + (throughPi.length && !findCommand('pi', env) ? ` ${throughPi.join(' and ')} would review through Pi, which is not on PATH, so install Pi first.` : ''),
+        + (!settings ? 'Reviews are off. Add --review-model, --second-look or --witness to let a model check each build.'
+          : config.mode === 'active' ? 'Each check by a model is billed by its provider, which receives your changes and messages.'
+            : `Checks by a model do not run in ${config.mode} mode.`)
+        + (throughPi.length && !findCommand('pi', env) ? ` ${throughPi.join(' and ')} would run through Pi, which is not on PATH, so install Pi first.` : ''),
     };
   }
   const harness = findCommand('modulator-harness', env) ? 'modulator-harness' : `node ${shellQuote(sourcePath('./harness.mjs'))}`;
   const mode = config.mode === 'active' ? '' : ` --mode ${config.mode}`; // The harness does not read the mode in the config.
   return {
     commands: [
-      `${harness} build ../spec.md${mode}${reviewModel ? ` --review-model ${reviewModel}` : ''}${secondLook ? ` --second-look ${secondLook}` : ''}`,
+      `${harness} build ../spec.md${mode}${reviewModel ? ` --review-model ${reviewModel}` : ''}${secondLook ? ` --second-look ${secondLook}` : ''}${witness ? ` --witness ${witness.join(',')}` : ''}`,
       `${harness} review main..HEAD${mode}`,
     ],
     note: 'Unattended, experimental, and uses your Pi models. A build needs a clean checkout, so commit .modulator/config.json first.',
@@ -259,11 +267,9 @@ export function cmdInit(flags, io, env = process.env) {
     notes.push(`dsh, OpenCode and Claude Code read the config of the checkout root, ${checkout}, not of this folder.`);
   }
   if (witness) {
-    if (!hasPi) notes.push('Pi is not on PATH. Install it before running the witness command.');
-    const others = found.filter(({ id }) => id !== 'pi').map(({ name }) => name);
-    if (others.length) {
-      notes.push(`init adds the witness flag only to Pi commands. The commands for ${others.join(', ')} leave it out. dsh, Claude Code and modulator-harness support --second-look.`);
-    }
+    if (!hasPi) notes.push('Pi is not on PATH. Install it before running the Pi witness command.');
+    if (found.some(({ id }) => id === 'opencode')) notes.push('OpenCode has no witness check, so its command leaves the models out.');
+    if (hasPi) notes.push('modulator-harness does not read the user config. Pass --witness or set MODULATOR_WITNESS for each build.');
     if (config.mode !== 'active') notes.push(`The witness check does not run in ${config.mode} mode.`);
     notes.push('Each witness provider bills its requests and receives the task, your messages, your changes and the files its model reads. The model can run shell commands in a copy of the project, which is not a sandbox.');
   }
@@ -316,13 +322,16 @@ export function cmdInit(flags, io, env = process.env) {
     updated: [`Updated ${userPath} with ${snippet}`, `  # The previous version is in ${userConfig.backupPath}.`],
     unchanged: [`${userPath} already has ${snippet}`],
     preview: [`Dry run. Init would ${userConfig.previous === undefined ? 'create' : 'update'} ${userPath} with ${snippet}`],
-  }[userStatus].concat('  # Every Pi build uses these models without a flag. Flags and environment variables come first.') : [];
+  }[userStatus].concat(
+    `  # Every ${witness ? 'Pi, dsh and Claude Code' : 'Pi'} build uses these models without a flag. Flags and environment variables come first.`,
+    witness && (reviewModel || secondLook) ? '  # Only Pi reads the review and second-look models there.' : [],
+  ) : [];
   const setup = witness ? [
     '', 'Witness check (another model tries to break the finished build with probes that Modulator runs again)',
-    '  # For one session, without installing:', `  ${witnessCommand}`,
+    '  # For one Pi session, without installing:', `  ${witnessCommand}`,
     ...(userConfig ? [] : userPath
-      ? [`  # For every Pi build, add this to ${userPath}, or run init again with --write-user-config:`, `  ${snippet}`]
-      : ['  # MODULATOR_USER_CONFIG is empty, so Pi reads no user config. Unset it to save the models there.']),
+      ? [`  # For every Pi, dsh and Claude Code build, add this to ${userPath}, or run init again with --write-user-config:`, `  ${snippet}`]
+      : ['  # MODULATOR_USER_CONFIG is empty, so no harness reads a user config. Unset it to save the models there.']),
   ] : [];
   const cli = findCommand('modulator', env) ? 'modulator' : `node ${shellQuote(sourcePath('./modulator.mjs'))}`;
   io.stdout([

@@ -194,7 +194,7 @@ Any choice of stacks replaces detection: a `stacks` list in the config (even an 
 
 ## Environment variables and CLI flags
 
-Shared `MODULATOR_*` environment variables work across the `modulator` CLI, Pi, DeepSeek Harness (`dsh`), and OpenCode. Harness-prefixed variables (`PI_MODULATOR_*`, `DSH_MODULATOR_*`, `OPENCODE_MODULATOR_*`) override the shared variables when you want different settings per host. A prefixed variable that is set to an empty value also replaces the shared one. OpenCode 1.x and 2.x (`opencode2`) both read `OPENCODE_MODULATOR_*`.
+Shared `MODULATOR_*` environment variables work across the `modulator` CLI, Pi, DeepSeek Harness (`dsh`), and OpenCode. Harness-prefixed variables (`PI_MODULATOR_*`, `DSH_MODULATOR_*`, `OPENCODE_MODULATOR_*`, and `CLAUDE_MODULATOR_*` for the [Claude Code hooks](adapters/claude-code-adapter.md)) override the shared variables when you want different settings per host. A prefixed variable that is set to an empty value also replaces the shared one. OpenCode 1.x and 2.x (`opencode2`) both read `OPENCODE_MODULATOR_*`.
 
 In a shell, `modulator explain --adapter <pi|dsh|opencode|opencode2>` reads the stack, disabled-rule and storage variables of the named adapter. `--stack` replaces the stack variable. Either source adds to `stacks` in `.modulator/config.json`. Without any of them, it shows the [automatic stack packs](#automatic-stack-packs).
 
@@ -211,6 +211,9 @@ To target DSH or OpenCode even when those overrides are set, replace `<state_dir
 | `MODULATOR_STACK` | `PI_MODULATOR_STACK`, `DSH_MODULATOR_STACK`, `OPENCODE_MODULATOR_STACK` | `--modulator-stack <names\|none>` | [detected](#automatic-stack-packs) | Enable comma-separated bundled stack packs (e.g. `typescript-node,elixir`), or `none`. |
 | `MODULATOR_DISABLE_RULES` | `PI_MODULATOR_DISABLE_RULES`, `DSH_MODULATOR_DISABLE_RULES`, `OPENCODE_MODULATOR_DISABLE_RULES` | *(config / env)* | *(none)* | Disable comma-separated rule IDs after pack resolution, in addition to `disabled_rules` in `.modulator/config.json`. |
 | `MODULATOR_STATE_DIR` | `PI_MODULATOR_STATE_DIR`, `DSH_MODULATOR_STATE_DIR`, `OPENCODE_MODULATOR_STATE_DIR` | `--state-dir` *(CLI)* | `$XDG_STATE_HOME/modulator` or `~/.local/state/modulator` *(falls back to existing `pi-modulator`)* | Out-of-repo directory for `trust-store.json`, `records/`, and `scratch/`. |
+| `MODULATOR_WITNESS` | `PI_MODULATOR_WITNESS`, `DSH_MODULATOR_WITNESS`, `CLAUDE_MODULATOR_WITNESS` | `--modulator-witness <model[,model]>` | `witness_models` in [your own config](#your-own-defaults-for-pi), otherwise off | Let one or two other models, each `provider/model[:thinking]`, test a finished `build` and report only failures that Modulator reproduced. See [the guide for each harness](#witness-check-in-pi). `modulator-harness` reads the shared variable or `--witness`, not your own config. |
+| `MODULATOR_WITNESS_TIMEOUT_MS` | `PI_MODULATOR_WITNESS_TIMEOUT_MS`, `DSH_MODULATOR_WITNESS_TIMEOUT_MS`, `CLAUDE_MODULATOR_WITNESS_TIMEOUT_MS` | *(env only)* | `600000` | Time limit for each witness model, in milliseconds. |
+| `MODULATOR_USER_CONFIG` | — | *(env only)* | `~/.config/modulator/config.json` | Use another file for [your own defaults](#your-own-defaults-for-pi) in Pi, `dsh` and Claude Code. An empty value uses none. |
 | `MODULATOR_SHADOW=1` | — | — | `0` | Observe proposed actions without injecting messages or blocking calls (`silent` in v2, `shadow` in v1). |
 
 ### Pi-specific and storage overrides
@@ -220,9 +223,6 @@ To target DSH or OpenCode even when those overrides are set, replace `<state_dir
 | `--modulator-no-review` | `MODULATOR_NO_REVIEW=1` / `PI_MODULATOR_NO_REVIEW=1` | `0` | Skip automatic isolated review at `build` completion. No rule then checks that the diff was read, unless you [turn on `inspect-diff`](../packs/universal/README.md#turn-on-inspect-diff). |
 | `--modulator-review-model <provider/model[:thinking]>` | `MODULATOR_REVIEW_MODEL` / `PI_MODULATOR_REVIEW_MODEL` | *(the build's model)* | Use another model for the isolated review of a `build`. Pi must be signed in to its provider, which bills the review and receives the attached spec, your messages, the diff and the files that the reviewer reads. The build's model still decides whether the review runs: frontier models get none. |
 | `--modulator-second-look <provider/model[:thinking]>` | `MODULATOR_SECOND_LOOK` / `PI_MODULATOR_SECOND_LOOK` | *(none)* | Ask another model once, after the review, where a `build` may still be wrong. See [second look in Pi](#second-look-in-pi). |
-| `--modulator-witness <model[,model]>` | `MODULATOR_WITNESS` / `PI_MODULATOR_WITNESS` | *(none)* | Let one or two other models, each `provider/model[:thinking]`, test a finished `build` and report only failures that Modulator reproduced. See [witness check in Pi](#witness-check-in-pi). |
-| *(env only)* | `MODULATOR_WITNESS_TIMEOUT_MS` / `PI_MODULATOR_WITNESS_TIMEOUT_MS` | `600000` | Time limit for each witness model, in milliseconds. |
-| *(env only)* | `MODULATOR_USER_CONFIG` | `~/.config/modulator/config.json` | Use another file for [your own defaults](#your-own-defaults-for-pi). An empty value uses none. |
 | `--modulator-spec <path>` | `MODULATOR_SPEC` / `PI_MODULATOR_SPEC` | *(none)* | Parse and attach a `spec.md` file at startup. The isolated review of a `build` receives its full text as attached; attach it again after editing it. The agent can `read` this file outside the checkout, but no file beside it, while it is attached and unchanged. |
 | `--modulator-engine <v2\|v1>` | `MODULATOR_ENGINE` / `PI_MODULATOR_ENGINE` | `v2` | Select the v2 pack engine or [archived v1 profile compatibility](v1-compatibility.md). |
 | *(env only)* | `MODULATOR_OFF=1` / `PI_MODULATOR_OFF=1` | `0` | Disable Pi extension hooks completely. |
@@ -236,7 +236,7 @@ To target DSH or OpenCode even when those overrides are set, replace `<state_dir
 
 ## Your own defaults for Pi
 
-To use the same review models in every Pi session, put them in `~/.config/modulator/config.json` (or `$XDG_CONFIG_HOME/modulator/config.json`):
+To use the same models in every session, put them in `~/.config/modulator/config.json` (or `$XDG_CONFIG_HOME/modulator/config.json`):
 
 ```json
 {
@@ -246,9 +246,19 @@ To use the same review models in every Pi session, put them in `~/.config/modula
 }
 ```
 
-All settings are optional. Setting `second_look_model` or `witness_models` turns that check on for each Pi `build` session. `witness_models` is an array or a comma-separated string with one or two models. A command-line flag comes first, then the `PI_MODULATOR_*` variable, the shared `MODULATOR_*` variable, and this file. An empty variable means no model: `PI_MODULATOR_SECOND_LOOK= pi` starts one session without a second look, and `PI_MODULATOR_WITNESS= pi` one without a witness check.
+All settings are optional. `witness_models` is an array or a comma-separated string with one or two models. It turns the witness check on for each `build` in Pi, `dsh` and Claude Code. Only Pi reads `second_look_model`, which turns the second look on for each `build`, and `review_model`. OpenCode and `modulator-harness` do not read this file.
 
-These models cost money and receive your code, so a repository cannot choose them. Modulator does not read these settings from `.modulator/config.json`, and it ignores this file, with a warning, if it is inside the project. A value or setting that Modulator does not recognize gives a warning and is ignored. `dsh`, OpenCode, Claude Code and `modulator-harness` do not read this file.
+A command-line flag or plugin option comes first, then the variable of the harness, such as `PI_MODULATOR_WITNESS`, the shared `MODULATOR_*` variable, and this file. An empty variable means no model, so you can turn the witness check off for one session:
+
+```sh
+PI_MODULATOR_WITNESS="" pi --modulator-role build
+MODULATOR_ROLE=build DSH_MODULATOR_WITNESS="" dsh --profile headless --patch "$HOME/modulator-patch.yml" "Implement and verify the change"
+CLAUDE_MODULATOR_WITNESS="" claude --settings "$HOME/modulator-claude.json"
+```
+
+In the same way, `PI_MODULATOR_SECOND_LOOK=""` starts one Pi session without a second look.
+
+These models cost money and receive your code, so a repository cannot choose them. Modulator does not read these settings from `.modulator/config.json`, and it ignores this file, with a warning, if it is inside the project. A value or setting that Modulator does not recognize gives a warning and is ignored.
 
 ## Second look in Pi
 
@@ -264,6 +274,8 @@ The agent gets these as places to check, not as findings, and is told to leave c
 Choose a model other than the build's. Modulator warns if they are the same.
 
 ## Witness check in Pi
+
+This section describes Pi. The check works the same way in [`dsh`](adapters/dsh-adapter.md#witness-check) (`DSH_MODULATOR_WITNESS`), [Claude Code](adapters/claude-code-adapter.md#witness-check) (`CLAUDE_MODULATOR_WITNESS`) and [`modulator-harness`](headless-harness.md#witness-check) (`--witness`). Their guides describe what differs, such as the program that runs the models.
 
 With `--modulator-witness`, another model tries to break a finished build. It works in a disposable copy of the project, where it reads the task and the change and writes up to three small probes in the project's own language. Modulator then runs each probe again in a fresh copy. A probe that passes, or that does not compile or load, is dropped. If none is left, the build finishes without an interruption.
 

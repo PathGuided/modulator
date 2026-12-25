@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os';
 import { delimiter, dirname, join } from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { resolveReviewConfig } from '../src/adapters/claude-code/index.mjs';
+import { resolveReviewConfig, resolveWitnessConfig } from '../src/adapters/claude-code/index.mjs';
 import { resolveDshPluginConfig } from '../src/adapters/dsh/plugin.mjs';
 import { SCHEMA_VERSIONS } from '../src/contracts/index.mjs';
 import { runCli } from '../src/cli/modulator.mjs';
@@ -224,7 +224,6 @@ test('init --witness gives Pi commands and a setting that Pi accepts, and keeps 
     assert.equal(result.harnesses[0].commands.at(-1), `pi ${flag}`);
     const [, extension] = /^pi -e '?(.+?)'? --modulator-role/.exec(result.witness.command);
     assert.ok(existsSync(extension) && result.witness.command.endsWith(flag), result.witness.command);
-    assert.ok(result.harnesses.slice(1).every(({ commands }) => !commands.join().includes('acme/one')), 'only Pi has the check');
     assert.deepEqual(Object.keys(JSON.parse(readFileSync(ws.config, 'utf8'))), ['schema_version', 'mode']);
 
     const { path, status, settings } = result.user_config;
@@ -234,6 +233,41 @@ test('init --witness gives Pi commands and a setting that Pi accepts, and keeps 
     assert.deepEqual([loaded.config, loaded.warnings], [{ witness_models: models }, []]);
     assert.ok(ws.run(['init', '--witness', value]).stdout.includes(JSON.stringify(settings)), 'the text output has the setting to paste');
   }
+});
+
+test('init --witness gives dsh, Claude Code and modulator-harness commands that their own settings accept', t => {
+  const ws = workspace(t);
+  ws.install('pi', 'dsh', 'opencode', 'claude');
+  for (const [value, models] of [['acme/one:high', ['acme/one:high']], ['acme/one, other/two', ['acme/one', 'other/two']]]) {
+    const { harnesses, notes } = ws.run(['init', '--dry-run', '--json', '--witness', value]).json();
+    const commands = id => harnesses.find(harness => harness.id === id).commands;
+    const env = (id, start) => Object.fromEntries(commands(id).at(-1).split(start)[0].trim().split(' ').map(pair => pair.split('=')));
+
+    const dsh = env('dsh', ' dsh --profile');
+    assert.equal(dsh.DSH_MODULATOR_WITNESS, models.join(','));
+    assert.equal(resolveDshPluginConfig({ cwd: ws.repo }, dsh).witness, models.join(','));
+
+    const claude = env('claude', ' claude --settings');
+    assert.equal(claude.CLAUDE_MODULATOR_WITNESS, models.join(','));
+    const resolved = resolveWitnessConfig(claude, { checkout: ws.repo });
+    assert.deepEqual(resolved.warnings, []);
+    assert.deepEqual(resolved.models.map(({ runner, model, thinking }) => [runner, thinking ? `${model}:${thinking}` : model]), models.map(model => ['pi', model]));
+
+    const [build, review] = commands('modulator-harness');
+    assert.ok(build.endsWith(` build ../spec.md --witness ${models.join(',')}`), build);
+    assert.doesNotMatch(review, /--witness/, 'the harness refuses the flag for a review');
+    assert.doesNotMatch(commands('opencode').join(), /acme/);
+    assert.ok(notes.some(note => note.startsWith('OpenCode has no witness check')));
+  }
+});
+
+test('init --witness says which Claude Code witnesses need Pi, and offers the dsh review switch only with a review', t => {
+  const ws = workspace(t);
+  ws.install('dsh', 'claude');
+  const note = (id, ...args) => ws.run(['init', '--dry-run', '--json', '--witness', 'anthropic/one', ...args]).json().harnesses.find(h => h.id === id).note;
+  assert.match(note('claude'), /anthropic\/one would run through Pi, which is not on PATH/);
+  assert.doesNotMatch(note('dsh'), /fresh-self-review/);
+  assert.match(note('dsh', '--review-model', 'acme/review'), /fresh-self-review/);
 });
 
 test('init --witness keeps the selected review and second look in the one-session command', t => {
