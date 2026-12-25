@@ -23,6 +23,8 @@ These rules compare the current file with the [reconstructed previous text](stac
 | `convex-arguments` | A public Convex handler takes a second argument without a visible [runtime argument validator](https://docs.convex.dev/functions/validation). | Internal functions, a handler that only takes a context or a validator provided through an object spread. |
 | `valdi-react-hook` | A newly introduced React hook in a Valdi component file can indicate a renderer mix-up. Check ownership before changing the lifecycle. | An instance method with a similar name. A separate React component in the same file can still be a false positive. |
 
+For Vue `push` and `pop`, the prop needs a recognizable array declaration because navigation objects have methods with the same names. Untyped arrays can go undetected. Valdi checks the workspace, build and package declarations together in the nearest marked directory. A nested project cannot acquire a match solely from a parent declaration.
+
 The comparisons recognize common syntax. A one-for-one replacement, a local alias or a complex guard may evade them. The object checks skip computed keys and spreads. They cannot prove a component is correct. No rule here blocks a finish or executes a command.
 
 ## Version evidence and scope

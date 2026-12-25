@@ -93,10 +93,15 @@ const convex = inPackage('convex', (text, file) => {
 });
 
 function valdi({ owner, source }) {
-  const build = owner(...bazelFiles, 'package.json');
-  if (!build || !(build.name === 'package.json' ? stackDependencies(build.text).valdi_core : valdiBuild(build.text))) {
-    return 'no owning Valdi target';
-  }
+  const markers = [...bazelFiles, 'package.json'];
+  const nearest = owner(...markers);
+  // A workspace file and the actual build target can be siblings. A
+  // package boundary still prevents inheriting an unrelated ancestor.
+  if (!nearest || !markers.some(name => {
+    const marker = owner(name);
+    if (marker?.dir !== nearest.dir) return false;
+    return name === 'package.json' ? Boolean(stackDependencies(marker.text).valdi_core) : valdiBuild(marker.text);
+  })) return 'no owning Valdi target';
   const text = source();
   if (!text || text.length > 256 * 1024) return 'unavailable or oversized source';
   const { code, has } = imports(text);
@@ -178,10 +183,20 @@ function moduleImports(text) {
 function propMutations(text) {
   let count = 0;
   for (const code of setupScripts(text)) {
-    const aliases = new Set();
-    for (const [, name] of code.matchAll(/\bconst\s+(\w+)\s*=\s*defineProps\s*[<(]/g)) aliases.add(name);
-    for (const [, name] of code.matchAll(/(?<![\w$.])(\w+)\s*\.\s*\w+\s*(?:=(?![=>])|\.\s*(?:sort|reverse|splice|push|pop|shift|unshift)\s*\()/g)) {
-      if (aliases.has(name)) count++;
+    const aliases = new Map();
+    for (const [, name, fields] of code.matchAll(/\bconst\s+(\w+)\s*=\s*defineProps\s*[<(]\s*(?:\{([^{}]{0,4096})\})?/g)) {
+      const arrays = new Set();
+      // A router or a history object may also offer push and pop. For
+      // those methods require an array field in this declaration.
+      for (const [, field] of (fields ?? '').matchAll(/(?:^|[,;\n])\s*(\w+)\??\s*:\s*(?:Array\b|[\w.]+\s*\[\s*\])/g)) {
+        arrays.add(field);
+      }
+      aliases.set(name, arrays);
+    }
+    for (const [, name, field, method] of code.matchAll(/(?<![\w$.])(\w+)\s*\.\s*(\w+)\s*(?:=(?![=>])|\.\s*(sort|reverse|splice|push|pop|shift|unshift)\s*\()/g)) {
+      if (!aliases.has(name)) continue;
+      if ((method === 'push' || method === 'pop') && !aliases.get(name).has(field)) continue;
+      count++;
     }
   }
   return count;

@@ -92,6 +92,41 @@ test('a dependency and a matching API must agree even for shared TSX', t => {
   assert.deepEqual(facts(write('convex/admin/orders.ts', query.replace('./_', '../_'))).stack_signals, ['convex-docs']);
 });
 
+test('navigation methods need positive array evidence before consuming the Vue reminder', t => {
+  const { write, root } = project(t);
+  write('package.json', { dependencies: { vue: '^3' } });
+  function edit(declaration, call) {
+    const before = '<script setup>const p = defineProps' + declaration + ';';
+    const input = { oldText: before, newText: before + ' const go = () => ' + call };
+    const path = write('Panel.vue', input.newText + '</script>');
+    return stackFileFacts({ usesDetector: () => true }, root, 'build', 'edit', path, input);
+  }
+  assert.deepEqual(edit('(["router"])', 'p.router.push("/x")'), {});
+  assert.deepEqual(edit('<{history: History, items: string[]}>()', 'p.history.pop()'), {});
+  for (const value of ['<{items: string[]}>()', '<{items: Array<Item>}>()', '({ items: Array })']) {
+    assert.deepEqual(edit(value, 'p.items.push(item)'), { stack_signals: ['vue-prop-mutation'] });
+  }
+});
+
+test('Valdi considers markers together only within the nearest project directory', t => {
+  const { write, root, facts } = project(t);
+  write('WORKSPACE', 'workspace(name="valdi")');
+  write('app/WORKSPACE', 'workspace(name="mobile")');
+  write('app/BUILD.bazel', 'valdi_module(name="cart")');
+  write('other/BUILD', 'filegroup(name="ts")');
+  write('other/package.json', { dependencies: { valdi_core: '*' } });
+  write('plain/BUILD', 'filegroup(name="ts")');
+  for (const name of ['app', 'other', 'plain']) {
+    const path = write(name + '/src/Row.tsx', row);
+    const hit = name !== 'plain';
+    assert.deepEqual(facts(path), hit ? { stack_signals: ['valdi-api'] } : {}, name);
+    const input = { oldText: row, newText: row + '\n' + hook };
+    write(path, input.newText);
+    const observed = stackFileFacts({ usesDetector: () => true }, root, 'build', 'edit', path, input);
+    assert.deepEqual(observed, hit ? { stack_signals: ['valdi-react-hook'] } : {}, name);
+  }
+});
+
 test('installed-major predicates use the matching component only and replay without filesystem access', t => {
   const { write, root, facts, registry } = project(t);
   write('app/package.json', { devDependencies: { '@angular/core': '~19.2.0' } });
