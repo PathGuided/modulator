@@ -8,6 +8,7 @@ import { webChecks } from './web-signals.mjs';
 import { languageChecks } from './language-signals.mjs';
 import { stackDependencies, versionFacts } from './framework-context.mjs';
 import { toolingChecks } from './tooling-signals.mjs';
+import { buildToolChecks } from './build-tool-signals.mjs';
 import { mobileChecks } from './mobile-signals.mjs';
 import { schemaChecks } from './schema-signals.mjs';
 
@@ -142,6 +143,7 @@ const checks = [
   { signal: 'go-generated-edit', path: /\.go$/, tools: ['edit'], supersedes: 'go-generate', check: goGeneratedEdit },
   { signal: 'prisma-output-edit', path: /\.[cm]?[jt]s$/, tools: ['edit'], check: prismaOutput },
   ...toolingChecks,
+  ...buildToolChecks,
   ...mobileChecks,
   ...schemaChecks,
   { signal: 'go-generate', path: /\.go$/, tools: ['read', 'edit', 'write'], check: generatedGo },

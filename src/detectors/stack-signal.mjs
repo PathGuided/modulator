@@ -18,6 +18,7 @@ export const STACK_SIGNAL = Object.freeze({
       'vue-prop-mutation', 'convex-arguments', 'valdi-react-hook',
       'python-env', 'pnpm-choice', 'docker-compose', 'terraform-plan',
       'uv-lock-edit', 'pnpm-manager-change', 'compose-port-binding', 'terraform-address',
+      'gradle-wrapper', 'gradle-wrapper-checksum', 'ruff-write-mode',
       'compose-api', 'compose-state', 'swift-ui',
       'swift-observed-object', 'flutter-check', 'flutter-generated',
       'django-schema', 'django-removal', 'rails-migration',
