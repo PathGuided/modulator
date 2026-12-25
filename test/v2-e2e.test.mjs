@@ -2516,6 +2516,32 @@ test('a compaction that removes the start message makes the next prompt carry it
   }
 });
 
+test('a compaction after a reload or resume restores the start rules that an earlier message gave', async () => {
+  const workspace = makeTempGitRepo();
+  // One rule without a limit and one that may speak once per session.
+  const count = (ctx) => ['node v', 'use the smallest clear solution'].map((part) => times(JSON.stringify(ctx.messages), part));
+  const replies = Array.from({ length: 12 }, () => reply); // Pi can ask for two summaries.
+  const run = async (options) => {
+    const { contexts } = await runV2PiSession({ workspace, responses: replies, ...options });
+    return contexts.filter(({ messages }) => !JSON.stringify(messages[0]).includes('context summarization assistant')).map(count);
+  };
+  const env = { MODULATOR_OPINIONS: 'minimal-changes', PI_MODULATOR_NO_REVIEW: '1' };
+  try {
+    keepRecentTokens(workspace, 1);
+    const manager = piAgent.SessionManager.create(workspace.dir, join(workspace.outer, 'sessions'));
+    assert.deepEqual(await run({
+      env, sessionManager: manager,
+      prompts: ['/modulator build', 'one', '/modulator stack typescript-node', 'two', compact, 'three', 'four'],
+    }), Array(4).fill([1, 1]), 'reload');
+    assert.deepEqual(await run({
+      env: { ...env, MODULATOR_ROLE: 'build' }, sessionManager: piAgent.SessionManager.open(manager.getSessionFile()),
+      prompts: ['five', compact, 'six', 'seven'],
+    }), Array(3).fill([1, 1]), 'resume');
+  } finally {
+    workspace.cleanup();
+  }
+});
+
 test('a compaction makes a once-per-session reminder available again only if it left the context', async () => {
   const workspace = makeTempGitRepo();
   try {

@@ -391,12 +391,15 @@ export function createEngine({
    */
   function forgetReminders(session, seqs) {
     for (const seq of seqs) session.compactedReminders.add(seq);
-    const sent = [...records.values()].filter(({ session_id, opportunity, delivery }) =>
-      session_id === session.sessionId && opportunity.action_type === 'tell' &&
-      ['proposed', 'delivered'].includes(delivery.status));
+    const selected = [...records.values()].filter(({ session_id, opportunity, decision }) =>
+      session_id === session.sessionId && opportunity.action_type === 'tell' && decision.status === 'selected');
     const isObserver = (rec) => observerRecords.has(rec.record_id);
-    const kept = sent.filter(({ opportunity }) => !session.compactedReminders.has(opportunity.seq));
-    for (const rec of sent) {
+    const isCompacted = (rec) => session.compactedReminders.has(rec.opportunity.seq);
+    // The system prompt survives a compaction. Outside active mode nobody can tell where a start rule went.
+    const inSystemPrompt = (rec) => rec.mode === 'active' && rec.delivery.prompt_position === 'start_prefix';
+    const kept = selected.filter((rec) => rec.delivery.status !== 'failed' && (!isCompacted(rec) || inSystemPrompt(rec)));
+    // A failed delivery counts here: after a resume, the text came from an earlier message.
+    for (const rec of selected.filter(isCompacted)) {
       const { rule_id: ruleId } = rec.opportunity;
       if (kept.some((other) => other.opportunity.rule_id === ruleId && isObserver(other) === isObserver(rec))) continue;
       (isObserver(rec) ? session.observerRuleState : session.ruleState).delete(ruleId);

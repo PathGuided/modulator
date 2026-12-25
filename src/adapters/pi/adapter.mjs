@@ -647,7 +647,8 @@ export function createPiAdapter(options = {}) {
             });
             continue;
           }
-          sessionState.startSent.push({ seq: event.seq, bytes: addedBytes, tokens });
+          // A compaction can remove a message, but not the system prompt.
+          sessionState.startSent.push({ seq: ctx.startAsMessage ? event.seq : null, bytes: addedBytes, tokens });
           if (ctx.startAsMessage) {
             ctx.turnTailMessages.push(message);
             outcomes.push({ ...id, status: 'delivered', injected_bytes: addedBytes, prompt_position: 'turn_tail' });

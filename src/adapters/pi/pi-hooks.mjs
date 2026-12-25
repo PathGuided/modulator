@@ -456,6 +456,8 @@ export function createPiHookController({
   let pendingTurnTailMessages = [];
   // Role to the IDs of its start rules in the system prompt.
   let systemPromptRules = new Map();
+  // The start event of a reload or resume that found this role's start rules in an earlier message.
+  let inheritedStart = null;
   // Roles that need no message with start rules, for example because they have none.
   let startedRoles = new Set();
   let pendingUsage = {};
@@ -738,6 +740,7 @@ export function createPiHookController({
     plannedTurnCallCount = 1;
     pendingTurnTailMessages = [];
     startedRoles = new Set();
+    inheritedStart = null;
     systemPromptRules = new Map(adapter.getMode() === 'active' ? [[role, new Set()]] : []);
     openCalls.clear();
     adapter.resetSession(sessionId, sessionCwd);
@@ -757,9 +760,11 @@ export function createPiHookController({
 
     // The start message of an earlier run or pack reload can still be in the conversation.
     const sent = startMessages(ctx.sessionManager?.buildContextEntries?.()).filter(message => message.role === role);
-    return emitStart(currentMode, ctx, {
+    const result = await emitStart(currentMode, ctx, {
       facts: event.facts, delivery: { sentStartRules: new Set(sent.flatMap(message => message.rule_ids)) },
     });
+    if (sent.length) inheritedStart = { role, seq: result.event.seq };
+    return result;
   }
 
   // The v2 event contract carries mode only on start. Re-entering a mode
@@ -822,7 +827,8 @@ export function createPiHookController({
    */
   async function startSwitchedRole(ctx) {
     const brief = role === 'review' ? reviewBrief : null;
-    if (!started || role === 'chat' || startedRoles.has(role) || (systemPromptRules.has(role) && !brief)) return null;
+    const inSystemPrompt = systemPromptRules.has(role) && inheritedStart?.role !== role;
+    if (!started || role === 'chat' || startedRoles.has(role) || (inSystemPrompt && !brief)) return null;
     const context = ctx.sessionManager?.buildContextEntries?.();
     if (startMessages(context).some(message => message.role === role)) return null;
     const { outcomes, messages } = await emitStart(adapter.getMode(), ctx, {
@@ -849,13 +855,15 @@ export function createPiHookController({
     if (!started || !sessionManager?.buildContextEntries) return;
     const saved = reminderCarriers(sessionManager.getEntries());
     const inContext = reminderCarriers(sessionManager.buildContextEntries());
+    const isLost = carrier => saved.has(carrier) && !inContext.has(carrier);
     const lost = engine.getRecords().filter(({ session_id, role: from, opportunity, delivery }) => {
       if (session_id !== sessionId || opportunity.action_type !== 'tell' || delivery.prompt_position === 'start_prefix' ||
           !['proposed', 'delivered'].includes(delivery.status)) return false;
-      const carrier = opportunity.event_type === 'start' ? `start:${from}` : `call:${opportunity.call_id}`;
-      return saved.has(carrier) && !inContext.has(carrier);
+      return isLost(opportunity.event_type === 'start' ? `start:${from}` : `call:${opportunity.call_id}`);
     });
-    compactedReminders = [...new Set(lost.map(({ opportunity }) => opportunity.seq))];
+    const seqs = lost.map(({ opportunity }) => opportunity.seq);
+    if (inheritedStart && isLost(`start:${inheritedStart.role}`)) seqs.push(inheritedStart.seq);
+    compactedReminders = [...new Set(seqs)];
     adapter.forgetStartRules(sessionId, compactedReminders);
     startedRoles.clear();
   }
