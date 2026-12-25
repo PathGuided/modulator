@@ -171,6 +171,10 @@ test('the Claude Code commands from init create working hook settings and pass o
     const config = resolveReviewConfig(Object.fromEntries(assignments.map(pair => pair.split('='))));
     const chosen = reviewer => reviewer && [reviewer.kind, reviewer.model];
     assert.deepEqual([chosen(config.review), chosen(config.secondLook)], [review, secondLook], args.join(' '));
+
+    const { harnesses: [{ note }], notes } = ws.run(['init', '--dry-run', '--json', ...args]).json();
+    assert.deepEqual(notes, [], 'the command uses each option');
+    assert.equal(/Pi, which is not on PATH/.test(note), [review, secondLook].some(reviewer => reviewer?.[0] === 'pi'), note);
   }
 });
 
