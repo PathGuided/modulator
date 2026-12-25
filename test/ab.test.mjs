@@ -1334,6 +1334,8 @@ const prompt = process.argv.at(-1);
 const review = prompt.includes('fresh-context code review');
 if (process.env.PI_MODULATOR_OFF || process.env.MODULATOR_SHADOW || process.env.PI_MODULATOR_SPEC) process.exit(7);
 if (process.env.SEARCH_API_KEY || !process.env.TEST_API_KEY) process.exit(7);
+// Unset would read personal review models from ~/.config/modulator and could bill for a second look.
+if (process.env.MODULATOR_USER_CONFIG !== '') process.exit(7);
 if (!process.argv.includes('--modulator-role')) {
   if (prompt.includes(process.env.TEST_SPEC)) process.exit(8);
   const match = /Read the specification at ([^\\n]+)\\.(?:\\n|$)/.exec(prompt);
@@ -1354,6 +1356,7 @@ console.log(JSON.stringify({ type: 'message_end', message: {
   ], {
     env: {
       ...process.env, TEST_SPEC: spec, PI_MODULATOR_OFF: '1', MODULATOR_SHADOW: '1', PI_MODULATOR_SPEC: 'wrong',
+      MODULATOR_USER_CONFIG: join(root, 'personal.json'),
       TEST_API_KEY: 'provider', SEARCH_API_KEY: 'unrelated', // `--model test`
     },
   });
