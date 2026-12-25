@@ -8,6 +8,8 @@ The [holdout contract](grader-and-holdout-contract.md) defines blind grading, th
 
 ## Document Map
 
+[Log an intervention trial](../../research/trials/README.md) to register a hypothesis, compare paired decisions or record a past result with its limitations.
+
 | Document | Purpose |
 | --- | --- |
 | [Independent grading pilot](independent-pilot.md) | Compare final patches from stock Pi, static guidance, runtime rules and isolated review on two public tasks where local tests miss defects. |

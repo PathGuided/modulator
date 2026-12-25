@@ -42,6 +42,8 @@ Consider an agent that has already run the right tests. Will a reminder help it 
 
 We [compare the same decisions with and without guidance](research/behavior/verification/findings.md), count both gains and regressions, and measure the cost. The [test of an intervention](docs/evaluation/README.md) is whether it helps the model deliver better work on unfamiliar tasks.
 
+[Explore proposed interventions](research/interventions/README.md) or [record a trial](research/trials/README.md).
+
 ## Install
 
 Requires Node.js `>= 22.19.0` (plus Pi `>= 1.9` when running inside Pi). The package installs directly from GitHub or a local checkout rather than the public npm registry.

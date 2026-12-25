@@ -1,0 +1,24 @@
+{
+  "id": "example",
+  "design": "prospective",
+  "stage": "decision",
+  "field": "Decision theory",
+  "mechanism": "An explicit stopping criterion may prevent unnecessary checks.",
+  "hypothesis": "Fewer redundant jobs on current code without more early finishes on stale code.",
+  "trigger": "When the agent decides whether to close a handoff.",
+  "arms": {
+    "silence": "",
+    "reminder": "Reuse a full pass only when it covers the current inputs in the edited project."
+  },
+  "primary": ["silence", "reminder"],
+  "tasks": ["go-current", "go-stale"],
+  "models": ["meta/muse-ember-1.1", "tencent/hy4.1-flash"],
+  "repeats": 1,
+  "seed": 41907,
+  "settings": "Example only. OpenRouter via Meta and Tencent respectively, low reasoning, temperature 0.3, 8000 output tokens, no retries.",
+  "budgetUsd": 0.04,
+  "source": "56a0a17, research/behavior/actions. Append arm text to the baseline prompt.",
+  "outcome": "First proposal accepted by gradeAction. Cutoffs and invalid replies count as misses.",
+  "decision": "Stop on provider failure. Advance only with fewer redundant jobs on both models and no new failures. Otherwise hold.",
+  "limits": "Illustrative plan only. Two variants of a synthetic handoff cannot establish patch quality."
+}

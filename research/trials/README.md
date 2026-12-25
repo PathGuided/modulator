@@ -1,0 +1,55 @@
+# Trial framework
+
+**Goal.** Find out when changing a coding agent's working conditions improves the work it delivers, what the change costs and when the agent does better without it.
+
+The first milestone is to take one candidate from an observed failure through a controlled decision study to independent grading of finished patches on unfamiliar tasks. An intervention advances only when it meets its recorded decision rule. A negative result, an inconclusive comparison or a cheaper way to get the same result is worth recording.
+
+The [intervention catalog](../interventions/README.md) describes ideas. This framework describes how to test them. Each idea can have many trials with different tasks, models or treatments. The registry reads their plans and scores offline. It has no provider, price, prompt or task dependencies. A study supplies its own runner and independent grader.
+
+## Handoff for another agent
+
+> Log your trial under `research/interventions/<idea>/trials/` following `research/trials/README.md`. Use the existing evidence, including failed attempts and costs. Label past work retrospective and link the original study. If only summary data survives, use `history.md`. Do not rerun paid work to fill gaps. Run `node research/trials/registry.mjs` and report the entry path, decision and largest uncertainty.
+
+## Log a trial
+
+From the repository root, run `node research/trials/registry.mjs` to list trials, validate plans and compare results. It works offline. Search the list for the failure and mechanism before repeating work. Each trial owns one folder under `research/interventions/<idea>/trials/`. Choose a unique descriptive name so concurrent entries can merge independently. Use a new folder for a replication or revised treatment and cite the earlier entry.
+
+**To log existing work**, copy the structure of [check-freshness/history.md](../interventions/stopping-criteria/trials/check-freshness/history.md). Include the original source, model and route, problem, intervention, control, task count, repeats, gains and regressions, failed attempts, cost, limitations and next decision where available. Mark missing information unknown. A past trial with complete paired outcomes can instead use the scored format with `design` set to `retrospective`. Never infer paired outcomes from totals.
+
+**To start a new study**, copy [the plan template](plan.example.json) into a new folder. Set `id` to the folder name. Record the plan before observing replies. Preserve its printed hash with the run. A hash detects changes against a saved copy. It cannot establish when the plan was written.
+
+1. Name the observed failure, the field and the mechanism you are borrowing. Explain why it might transfer and what result would count against it. Include a nearby case where the correct action reverses.
+2. Specify the trigger, exact treatments, baseline and primary comparison in control-first order. Include silence where practical. A general reminder controls for some effects of extra attention. Use matched text if input length matters.
+3. Fix the task order, repeats, assignment seed, model routes, settings, source revision, grader, budget, stop conditions and decision rule. Count failures, false alarms, regressions and cost. Keep the grader independent of treatment labels.
+4. Record the result in the same folder. Run the registry again. Keep private inputs, replies, credentials, receipts and active holdout material out of the repository. Only share approved, anonymized findings. Use opaque task identifiers where needed.
+
+Use `offline` for deterministic rehearsal, `decision` for immediate actions, `build` for finished development tasks and `holdout` for independent evaluation under the [grading contract](../../docs/evaluation/grader-and-holdout-contract.md). A screen can nominate a candidate. Before changing defaults, compare final patches, total cost per pass and regressions on fresh tasks under the [evaluation protocol](../../docs/evaluation/README.md). Repeats on one task do not create independent tasks.
+
+## Run a paired comparison
+
+These commands operate offline. Replace the example with the study plan. Set `OUTCOMES` to the private JSON file your runner writes outside the checkout.
+
+```sh
+plan=research/trials/plan.example.json
+node research/trials/paired.mjs schedule "$plan"
+node research/trials/paired.mjs score "$plan" "$OUTCOMES"
+node --test research/trials/paired.test.mjs
+```
+
+The schedule returns a `planHash` and `jobs`. Each model receives a separate block for every repeat, with task and arm combinations shuffled inside the block. The seed fixes assignment order only. For the current low-cost studies, use Muse Ember 1.1 and HY4.1 Flash through OpenRouter. Record actual model and provider, sampling settings, caps and charges. The framework never contacts a provider. The study runner owns authorization, budget enforcement before each call and interruption handling.
+
+Pass the selected treatment to the model and the unlabeled response to the study grader. Keep the original schedule hash. The runner returns a JSON object with `planHash`, UTC start date `date` (YYYY-MM-DD) and `outcomes`. Each outcome copies the four job fields and adds the grade and cost. A single graded job looks like this.
+
+```json
+{"model":"meta/muse-ember-1.1","repeat":1,"task":"go-current","arm":"silence","mark":"P","usd":0.00025}
+```
+
+The scorer checks every planned assignment exactly once regardless of completion order. It rejects missing prices, unknown assignments and over-budget comparisons. If a study has different pairing or blinding requirements, follow its own protocol and log the permitted summary.
+
+## Read or write a scorecard
+
+Use the output of the scoring command above as the starting point for `result.json`. Add `finding`, `next` and `decision` (`advance`, `hold` or `retire`). Describe the observed failure modes and why the decision follows from the plan. For a stopped run, use `decision: "incomplete"`, record `knownUsd` and any unknown costs in the finding, and omit scores.
+
+A scored result contains the `planHash`, UTC start date (`date`) and one row in `scores` per model and arm. Each row has `model`, `arm`, total billed `usd` and `marks`. Write one mark for each task in plan order, then repeat for the next block. For instance, `PFIC` on two tasks means a pass and a failure on the first repeat, then an invalid reply and a cutoff. Only P counts as a pass. The registry pairs outcomes by position and compares each arm with the first arm in `primary`. Inspect cutoffs and invalid responses before interpreting any gain as a behavioral change.
+
+For a study with only aggregate data, use the historical note format. Never publish hidden task outcomes or invent per-task scores to satisfy the registry.
