@@ -242,7 +242,8 @@ async function runV2PiSession({
 
     beforePrompts();
     for (const p of prompts) {
-      await session.prompt(p);
+      if (typeof p === 'function') await p(session);
+      else await session.prompt(p);
     }
 
     const recordStore = createRecordStore({ stateDir, repoPath: dir });
@@ -2707,7 +2708,7 @@ test('start rules are not sent in silent or off mode, and arrive once the user a
   }
 });
 
-test('start rules in the conversation are not repeated after a pack reload, compaction, resume or fork', async () => {
+test('start rules in the conversation are not repeated after a pack reload, resume or fork', async () => {
   const workspace = makeTempGitRepo();
   try {
     const manager = piAgent.SessionManager.create(workspace.dir, join(workspace.outer, 'sessions'));
@@ -2735,12 +2736,13 @@ test('start rules in the conversation are not repeated after a pack reload, comp
     const after = await runV2PiSession({
       workspace, sessionManager: compacted, prompts: ['/modulator build', 'five'], responses: [reply],
     });
-    assert.equal(times(sentText(after.contexts[0]), 'node v'), 0);
-    assert.equal(startEntries(compacted).length, 1);
+    // The compaction took the message out of the context, so the next prompt carries it again.
+    assert.equal(times(sentText(after.contexts[0]), 'node v'), 1);
+    assert.equal(startEntries(compacted).length, 2);
 
     const fork = piAgent.SessionManager.open(compacted.createBranchedSession(compacted.getLeafId()));
     await runV2PiSession({ workspace, sessionManager: fork, prompts: ['/modulator build', 'six'], responses: [reply] });
-    assert.equal(startEntries(fork).length, 1);
+    assert.equal(startEntries(fork).length, 2);
 
     // A branch from before the switch does not have the message yet.
     const earlier = piAgent.SessionManager.open(manager.getSessionFile());
@@ -2749,6 +2751,84 @@ test('start rules in the conversation are not repeated after a pack reload, comp
       workspace, sessionManager: earlier, prompts: ['/modulator build', 'seven'], responses: [reply],
     });
     assert.equal(times(sentText(other.contexts[0]), 'node v'), 1);
+  } finally {
+    workspace.cleanup();
+  }
+});
+
+const compact = (session) => session.compact();
+const keepRecentTokens = (workspace, tokens) =>
+  writeFileSync(join(workspace.agentDir, 'settings.json'), JSON.stringify({ compaction: { keepRecentTokens: tokens } }));
+const readFile = (path) => () => piAi.fauxAssistantMessage([piAi.fauxToolCall('read', { path })], { stopReason: 'toolUse' });
+
+// node --test --test-name-pattern='compaction' test/v2-e2e.test.mjs
+test('a compaction that removes the start message makes the next prompt carry it once, every time', async () => {
+  const workspace = makeTempGitRepo();
+  try {
+    keepRecentTokens(workspace, 1);
+    // The start budget allows 8 messages. Those that a compaction removed must not count.
+    const rounds = 8;
+    const run = await runV2PiSession({
+      workspace,
+      prompts: [
+        ...Array.from({ length: rounds }, () => ['/modulator build', 'one', compact, '/modulator chat', 'hello']).flat(),
+        '/modulator build', 'two', 'three',
+      ],
+      responses: Array.from({ length: rounds * 4 + 2 }, () => reply), // Pi can ask for two summaries.
+    });
+    const prompts = run.contexts.filter(({ messages }) => !JSON.stringify(messages[0]).includes('context summarization assistant'));
+    assert.deepEqual(prompts.map((ctx) => times(sentText(ctx), 'node v')), [...Array(rounds).fill([1, 0]).flat(), 1, 1]);
+  } finally {
+    workspace.cleanup();
+  }
+});
+
+test('a compaction after a reload or resume restores the start rules that an earlier message gave', async () => {
+  const workspace = makeTempGitRepo();
+  // One rule without a limit and one that may speak once per session.
+  const count = (ctx) => ['node v', 'use the smallest clear solution'].map((part) => times(JSON.stringify(ctx.messages), part));
+  const replies = Array.from({ length: 12 }, () => reply); // Pi can ask for two summaries.
+  const run = async (options) => {
+    const { contexts } = await runV2PiSession({ workspace, responses: replies, ...options });
+    return contexts.filter(({ messages }) => !JSON.stringify(messages[0]).includes('context summarization assistant')).map(count);
+  };
+  const env = { MODULATOR_OPINIONS: 'minimal-changes', PI_MODULATOR_NO_REVIEW: '1' };
+  try {
+    keepRecentTokens(workspace, 1);
+    const manager = piAgent.SessionManager.create(workspace.dir, join(workspace.outer, 'sessions'));
+    assert.deepEqual(await run({
+      env, sessionManager: manager,
+      prompts: ['/modulator build', 'one', '/modulator stack typescript-node', 'two', compact, 'three', 'four'],
+    }), Array(4).fill([1, 1]), 'reload');
+    assert.deepEqual(await run({
+      env: { ...env, MODULATOR_ROLE: 'build' }, sessionManager: piAgent.SessionManager.open(manager.getSessionFile()),
+      prompts: ['five', compact, 'six', 'seven'],
+    }), Array(3).fill([1, 1]), 'resume');
+  } finally {
+    workspace.cleanup();
+  }
+});
+
+test('a compaction makes a once-per-session reminder available again only if it left the context', async () => {
+  const workspace = makeTempGitRepo();
+  try {
+    // Pi keeps the last long prompt and what follows it.
+    keepRecentTokens(workspace, 200);
+    const run = await runV2PiSession({
+      workspace,
+      env: { MODULATOR_ROLE: 'build', MODULATOR_OPINIONS: 'functional-js', PI_MODULATOR_NO_REVIEW: '1' },
+      prompts: ['zero', 'x'.repeat(8000), 'one', compact, 'two', 'y'.repeat(8000), compact, 'three', 'four'],
+      responses: [
+        reply, reply, readFile('src/routes.mjs'), reply,
+        reply, // Summary. The reminder of "one" stays in the context.
+        readFile('src/routes.mjs'), reply, reply,
+        reply, // Summary. The reminder is gone.
+        readFile('src/routes.mjs'), reply, readFile('src/routes.mjs'), reply,
+      ],
+    });
+    const reads = run.toolResults.filter(({ toolName }) => toolName === 'read');
+    assert.deepEqual(reads.map(({ allTexts }) => times(allTexts.join(), 'Style preference for JavaScript')), [1, 0, 1, 0]);
+    assert.equal(times(JSON.stringify(run.contexts.at(-1).messages), 'Style preference for JavaScript'), 1);
   } finally {
     workspace.cleanup();
   }

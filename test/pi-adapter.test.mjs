@@ -4393,7 +4393,7 @@ test('offload-large-output preserves error CS1002, exit_code=1, and stored path 
   assert.equal(normalizeWindowsStoredPathInMessage(winRes.text, winStoredPath, 'darwin'), winRes.text);
 });
 
-async function startPathRules({ cwd, scratchDir, rules, saved = null }) {
+async function startPathRules({ cwd, scratchDir, rules, saved = null, sessionManager = null }) {
   const registry = createDefaultRegistry();
   const adapter = createPiAdapter({ cwd, scratchDir, registry, mode: 'active', enforceCheckoutBoundary: false });
   const engine = createEngine({
@@ -4403,6 +4403,7 @@ async function startPathRules({ cwd, scratchDir, rules, saved = null }) {
   const events = [];
   const controller = createPiHookController({ adapter, engine, cwd, role: 'build', onEvent: (event) => events.push(event) });
   const rt = createScriptedPiRuntime({ cwd });
+  if (sessionManager) rt.ctx.sessionManager = sessionManager;
   controller.attachToPi(rt.pi);
   await rt.emit('session_start', { role: 'build', mode: 'active' });
   if (saved) controller.restore(saved, saved.at(-1).turn);
@@ -4412,8 +4413,129 @@ async function startPathRules({ cwd, scratchDir, rules, saved = null }) {
     const outcome = await rt.invokeTool({ toolCallId: `path-${++calls}`, toolName, input, execute: async () => ({ text: 'ok' }) });
     return outcome.blockReason ?? outcome.result.content.map(({ text }) => text).join('\n');
   };
-  return { rt, events, run };
+  return { rt, events, run, engine };
 }
+
+/** A Pi session with the results of `calls`. A compaction removes all but `kept` from the context. */
+function compactedSession(calls, kept) {
+  const entries = ids => ids.map(toolCallId => ({ type: 'message', message: { role: 'toolResult', toolCallId } }));
+  return { getSessionId: () => 'pi-sess-001', getEntries: () => entries(calls), buildContextEntries: () => entries(kept) };
+}
+
+// node --test --test-name-pattern='compaction' test/pi-adapter.test.mjs
+test('after a compaction only removed reminders can repeat, and replayed and restored events agree', async (t) => {
+  const { repoDir, scratchDir, cleanup } = makeTempGitRepo();
+  t.after(cleanup);
+  const read = { event: 'tool_result', role: 'build', tool: ['read'] };
+  const rules = [
+    { id: 'once', when: read, do: { tell: '<once>' }, limit: { per_session: 1 } },
+    { id: 'twice', when: read, do: { tell: '<twice>' }, limit: { per_session: 2, cooldown_turns: 0 } },
+    { id: 'refused', when: { event: 'tool_call', role: 'build', tool: ['write'] }, do: { refuse: '<refused>' }, limit: { per_session: 1 } },
+  ];
+  const fired = (output) => [...output.matchAll(/<(\w+)>/g)].map(([, id]) => id).sort();
+  const compact = (rt, calls, kept) => {
+    rt.ctx.sessionManager = compactedSession(calls, kept);
+    return rt.emit('session_compact');
+  };
+
+  const { rt, events, run, engine } = await startPathRules({ cwd: repoDir, scratchDir, rules });
+  const outputs = [];
+  const step = async (tool) => outputs.push(fired(await run(tool, { path: 'src/x.js' })));
+  await step('read'); // path-1
+  await step('read'); // path-2
+  await step('write'); // path-3
+  await compact(rt, ['path-1', 'path-2', 'path-3'], ['path-2', 'path-3']);
+  await step('read'); // path-4: a copy of "twice" is still in the context
+  await compact(rt, ['path-1', 'path-2', 'path-3', 'path-4'], []);
+  await step('read');
+  await step('write');
+  await step('read');
+  assert.deepEqual(outputs, [
+    ['once', 'twice'], ['twice'], ['refused'],
+    ['once'],
+    ['once', 'twice'], [], ['twice'],
+  ]);
+
+  const selected = (records) => records.filter(({ decision }) => decision.status === 'selected')
+    .map(({ opportunity }) => [opportunity.rule_id, opportunity.turn]);
+  const registry = createDefaultRegistry();
+  const replay = replayTrace({
+    events,
+    engine: createEngine({
+      packs: [makePack('path-rules', 'universal', rules.map((rule) => ({ pack: 'universal', ...rule })))],
+      registry, capabilities: createPiAdapter({ cwd: repoDir, scratchDir, registry }).getCapabilities(), mode: 'replay',
+    }),
+  });
+  assert.deepEqual(selected(replay.records), selected(engine.getRecords()));
+
+  // The restored events get other sequence numbers.
+  const saved = events.map((event) => ({
+    ...event, seq: event.seq + 20,
+    ...(event.compacted_reminders ? { compacted_reminders: event.compacted_reminders.map((seq) => seq + 20) } : {}),
+  }));
+  const restored = await startPathRules({ cwd: repoDir, scratchDir, rules, saved });
+  assert.deepEqual(selected(restored.engine.getRecords()), selected(engine.getRecords()));
+  // A later compaction still finds the reminders from before the restore.
+  assert.deepEqual(fired(await restored.run('read', { path: 'src/x.js' })), []);
+  await compact(restored.rt, ['path-5', 'path-7'], []);
+  assert.deepEqual(fired(await restored.run('read', { path: 'src/x.js' })), ['once', 'twice']);
+});
+
+test('after a compaction an inherited start rule is sent again, and one in the system prompt is not', async (t) => {
+  const { repoDir, scratchDir, cleanup } = makeTempGitRepo();
+  t.after(cleanup);
+  const rules = ['inherited', 'system'].map((id) =>
+    ({ id, when: { event: 'start', role: ['build', 'review'] }, do: { tell: `<${id}>` }, limit: { per_session: 1 } }));
+  let saved = [{ type: 'custom_message', customType: 'modulator-start', details: { role: 'build', rule_ids: ['inherited'] } }];
+  let context = saved;
+  const { rt } = await startPathRules({
+    cwd: repoDir, scratchDir, rules,
+    sessionManager: { getSessionId: () => 'pi-sess-001', getEntries: () => saved, buildContextEntries: () => context },
+  });
+  const prompt = async () => {
+    const event = {};
+    const result = await rt.emit('before_agent_start', event);
+    assert.equal(event.systemPromptOptions.sections.modulator_start, '<system>');
+    if (result?.message) {
+      const entry = { type: 'custom_message', ...result.message };
+      [saved, context] = [[...saved, entry], [...context, entry]];
+    }
+    return result?.message.content ?? null;
+  };
+  const compact = async () => {
+    context = [];
+    await rt.emit('session_compact');
+  };
+  assert.equal(await prompt(), null, 'the earlier message is still in the context');
+  await compact();
+  assert.equal(await prompt(), '<inherited>');
+  assert.equal(await prompt(), null);
+  await compact();
+  await rt.runCommand('modulator', 'review');
+  assert.equal(await prompt(), '<inherited>');
+});
+
+test('a compaction in silent or off mode sends nothing, and a reminder that was not saved yet is not lost', async (t) => {
+  const { repoDir, scratchDir, cleanup } = makeTempGitRepo();
+  t.after(cleanup);
+  const rules = [{ id: 'once', when: { event: 'tool_result', tool: ['read'] }, do: { tell: '<once>' }, limit: { per_session: 1 } }];
+  for (const mode of ['active', 'silent', 'off']) {
+    const { rt, run } = await startPathRules({ cwd: repoDir, scratchDir, rules });
+    const read = () => run('read', { path: 'src/x.js' });
+    assert.match(await read(), /<once>/);
+    rt.ctx.sessionManager = compactedSession([], []);
+    await rt.emit('session_compact');
+    assert.doesNotMatch(await read(), /<once>/, 'not saved yet');
+
+    await rt.runCommand('modulator', mode);
+    rt.ctx.sessionManager = compactedSession(['path-1', 'path-2'], []);
+    assert.equal(await rt.emit('session_compact'), undefined);
+    if (mode !== 'active') assert.doesNotMatch(await read(), /<once>/);
+    await rt.runCommand('modulator', 'active');
+    // Silent mode counts the reminder that it would have sent.
+    assert.equal(/<once>/.test(await read()), mode !== 'silent', mode);
+  }
+});
 
 // node --test --test-name-pattern='path condition' test/pi-adapter.test.mjs
 test('a path condition matches a project file however the model wrote its path, and no other file', async (t) => {

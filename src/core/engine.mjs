@@ -44,6 +44,7 @@ import {
   buildTraceForEvent,
   createDetectorStateView,
   createSessionState,
+  estimateTokens,
   getOrCreateRuleState,
   hasInterruptingReason,
   updateSessionFromEvent,
@@ -383,6 +384,36 @@ export function createEngine({
 
   const budgets = mergeBudgets(capabilities.budgets);
   const conflictResolution = mergeConflictResolution(capabilities.conflict_resolution);
+
+  /**
+   * Apply a compaction. Once no copy of a rule's reminder is left in the context, its limit and cooldown
+   * start again. Only `tell` rules have reminders, so refusals, reviews and open checks keep their state.
+   */
+  function forgetReminders(session, seqs) {
+    for (const seq of seqs) session.compactedReminders.add(seq);
+    const selected = [...records.values()].filter(({ session_id, opportunity, decision }) =>
+      session_id === session.sessionId && opportunity.action_type === 'tell' && decision.status === 'selected');
+    const isObserver = (rec) => observerRecords.has(rec.record_id);
+    const isCompacted = (rec) => session.compactedReminders.has(rec.opportunity.seq);
+    // The system prompt survives a compaction. Outside active mode nobody can tell where a start rule went.
+    const inSystemPrompt = (rec) => rec.mode === 'active' && rec.delivery.prompt_position === 'start_prefix';
+    const kept = selected.filter((rec) => rec.delivery.status !== 'failed' && (!isCompacted(rec) || inSystemPrompt(rec)));
+    // A failed delivery counts here: after a resume, the text came from an earlier message.
+    for (const rec of selected.filter(isCompacted)) {
+      const { rule_id: ruleId } = rec.opportunity;
+      if (kept.some((other) => other.opportunity.rule_id === ruleId && isObserver(other) === isObserver(rec))) continue;
+      (isObserver(rec) ? session.observerRuleState : session.ruleState).delete(ruleId);
+    }
+    // The start budget limits the start text in the context. The budget of a turn stays spent.
+    const start = kept.filter((rec) => rec.opportunity.event_type === 'start' && !isObserver(rec));
+    const sum = (count) => start.reduce((total, rec) => total + count(rec.delivery.proposed_bytes), 0);
+    session.startBudgetUsed = {
+      bytes: sum((bytes) => bytes),
+      tokens: sum(estimateTokens),
+      messages: start.length,
+      consumers: start.map((rec) => rec.opportunity.rule_id),
+    };
+  }
 
   function shouldArmExpectation(actionType, status, reason) {
     if (status === 'selected') return true;
@@ -731,6 +762,7 @@ export function createEngine({
       updateSessionFromEvent(session, event, {
         chargeReviewsAndRetries: budgets.parent_task_limits.charge_reviews_and_retries !== false,
       });
+      if (event.compacted_reminders) forgetReminders(session, event.compacted_reminders);
 
       const currentMode = effectiveModeForSession(session);
       if (currentMode === 'off') {

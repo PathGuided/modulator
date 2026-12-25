@@ -246,6 +246,7 @@ const EVENT_ALLOWED = new Set([
   'timestamp',
   'redacted',
   'incomplete_reason',
+  'compacted_reminders',
 ]);
 
 const FORBIDDEN_BY_EVENT_TYPE = {
@@ -683,6 +684,15 @@ export function validateEvent(event) {
   }
   if (Object.hasOwn(event, 'incomplete_reason')) {
     checkNonEmptyString(event.incomplete_reason, 500, 'event.incomplete_reason', issues);
+  }
+  if (Object.hasOwn(event, 'compacted_reminders')) {
+    const path = 'event.compacted_reminders';
+    if (!Array.isArray(event.compacted_reminders)) {
+      addIssue(issues, CONTRACT_ERROR_CODES.INVALID_TYPE, path, `${path}: expected array`);
+    } else {
+      event.compacted_reminders.forEach((seq, idx) =>
+        checkIntRange(seq, 0, Number.MAX_SAFE_INTEGER, `${path}[${idx}]`, issues));
+    }
   }
 
   return makeResult(issues);
