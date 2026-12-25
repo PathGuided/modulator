@@ -8,6 +8,7 @@ import {
   readFileSync,
   realpathSync,
   rmSync,
+  symlinkSync,
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -39,6 +40,7 @@ import {
   captureGitObservation,
   createDshAdapter,
   createDshUserMessage,
+  extractPathFromInput,
   extractTestRunObservation,
   isPathOutsideCheckout,
   normalizeDshToolName,
@@ -685,6 +687,69 @@ describe('DeepSeek Harness (dsh) v2 Adapter & Cordis Plugin (offline)', () => {
     assert.equal(await write('formatted.rs', 'fn test() {', 'fn test() { // other text\n'), '');
     assert.equal(await write('whole.rs', 'fn test() {}'), '');
     assert.match(await write('cut.rs', 'fn test() {'), /^cut\.rs appears truncated .*"\{" on line 1/);
+    handle.dispose();
+  });
+
+  // node --test --test-name-pattern='through a link' test/dsh-adapter.test.mjs
+  it('matches a file through a link by either name, checks it, and never reads through a link out of the project', async (t) => {
+    const ws = makeTempWorkspace();
+    t.after(() => ws.cleanup());
+    for (const dir of ['shared', '@types']) mkdirSync(join(ws.repoDir, dir));
+    symlinkSync(join(ws.repoDir, 'shared'), join(ws.repoDir, 'src/linked'), 'junction');
+    symlinkSync(ws.outer, join(ws.repoDir, 'out'), 'junction');
+    const events = [];
+    const cordis = createCordisMock({ cwd: ws.repoDir });
+    const handle = attachDshModulator(cordis.ctx, {
+      cwd: ws.repoDir, stateDir: ws.stateDir, role: 'build', mode: 'active', env: {}, onEvent: (event) => events.push(event),
+      disabledRules: DSH_COMPATIBLE_DISABLED_RULES, bundled: false,
+      extraPacks: [makePack('link-pack', 'stack', [
+        ...Object.entries({ linked: 'src/linked/**', real: 'shared/**', types: '@types/**', out: 'out/**' }).map(([id, path]) => ({
+          id, pack: 'stack', when: { event: 'tool_result', tool: ['write'], path }, do: { tell: `<${id}>` }, limit: { cooldown_turns: 0 },
+        })),
+        { id: 'cut', pack: 'stack', when: { event: 'tool_result', detector: 'file_incomplete' }, do: { tell: '<cut {file}>' }, limit: { cooldown_turns: 0 } },
+        { id: 'unchecked', pack: 'stack', when: { event: 'finish', detector: 'edits_unchecked' }, do: { refuse: 'Unchecked: {unchecked_files}.' } },
+      ])],
+    });
+    assert.equal(handle.ok, true, JSON.stringify(handle));
+    const agent = cordis.makeAgent('sess-links');
+    await cordis.emitSerial('agent/created', { agent });
+    let calls = 0;
+    const write = async (file_path, content = '{}') => {
+      await cordis.preStep(agent);
+      const res = await cordis.invokeTool({
+        agent, callId: `w${++calls}`, name: 'write', args: { file_path, content },
+        execute: async () => {
+          writeFileSync(resolve(ws.repoDir, file_path), content);
+          return { content: [{ type: 'text', text: 'ok' }], isError: false };
+        },
+      });
+      const text = res.additionalContexts.map((c) => extractMessageText(c.content)).join('\n');
+      return [...text.matchAll(/<([^>]+)>/g)].map(([, note]) => note).sort();
+    };
+    for (const path of ['src/linked/a.json', join(ws.repoDir, 'src/linked/a.json')]) {
+      assert.deepEqual(await write(path), ['linked', 'real'], path);
+    }
+    assert.deepEqual(await write('shared/a.json'), ['real']);
+    assert.deepEqual(await write('src/linked/cut.json', '{"x":'), ['cut src/linked/cut.json', 'linked']);
+    for (const path of ['@types/a.json', join(ws.repoDir, '@types/a.json')]) {
+      assert.deepEqual(await write(path, '{"x":'), ['cut ./@types/a.json', 'types'], path);
+    }
+    for (const path of ['out/a.json', join(ws.repoDir, 'out/a.json')]) {
+      assert.deepEqual(await write(path, '{"x":'), ['out'], path);
+      const { observations } = events.at(-1);
+      assert.equal(observations.file_excerpts, undefined);
+      assert.ok(observations.missing_observations.includes('file_excerpt_escapes_checkout'));
+    }
+    mkdirSync(join(ws.outer, 'shared'));
+    assert.deepEqual(await write(join(ws.outer, 'shared/a.json')), []);
+    // Unlike Pi, `dsh` does not read `/c/repo` as `C:/repo`.
+    if (process.platform === 'win32' && /^[a-z]:/i.test(ws.repoDir)) {
+      const drivePath = `/${ws.repoDir[0]}${ws.repoDir.slice(2).replaceAll('\\', '/')}`;
+      assert.match(extractPathFromInput({ path: `${drivePath}/shared/a.json` }, ws.repoDir), /^[a-z]:\\[a-z]\\/i);
+    }
+    await write(join(ws.repoDir, 'src/linked/a.js'), 'export const a = 1;\n');
+    const steered = await cordis.turnStopping(agent);
+    assert.match(JSON.stringify(steered), /Unchecked: shared\/a\.js\./);
     handle.dispose();
   });
 

@@ -305,6 +305,7 @@ export function updateSessionFromEvent(session, event, { chargeReviewsAndRetries
     call_id: event.call_id ?? null,
     tool: event.tool ?? null,
     path: event.path ?? null,
+    real_path: event.observations?.facts?.real_path ?? null,
     command: event.command ?? null,
     turn_call_count: event.turn_call_count,
     cancelled: event.cancelled,

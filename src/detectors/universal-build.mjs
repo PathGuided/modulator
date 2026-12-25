@@ -24,6 +24,7 @@ import {
   getLatestDiffSha256,
   getSingleCallStreak,
   getSingleLookupStreak,
+  gitPath,
   hasMissingObservation,
   isCancelledOrTimedOut,
   isLookupEvent,
@@ -245,11 +246,9 @@ export const UNIVERSAL_BUILD_DETECTORS = Object.freeze([
         return detectorResult(false);
       }
       const origin = extractOrigin(state, paramsOrOrigin);
-      const originPath = normalizePath(origin?.path ?? '');
-      const eventPath = normalizePath(event?.path ?? '');
-      if (originPath) {
-        if (!eventPath) return unknownResult();
-        return detectorResult(eventPath === originPath);
+      if (origin?.path) {
+        if (!event.path) return unknownResult();
+        return detectorResult(gitPath(event) === gitPath(origin));
       }
       return unknownResult();
     },
@@ -512,7 +511,8 @@ export const UNIVERSAL_BUILD_DETECTORS = Object.freeze([
       }
 
       const origin = extractOrigin(state, paramsOrOrigin);
-      const targetPath = normalizePath(origin?.path ?? event?.path ?? '');
+      const sameFile = origin?.path && event?.path && gitPath(event) === gitPath(origin);
+      const targetPath = normalizePath((sameFile ? event.path : origin?.path ?? event?.path) ?? '');
       if (!targetPath) return unknownResult();
       const match = excerpts.find((ex) => normalizePath(ex?.path) === targetPath);
 
