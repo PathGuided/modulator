@@ -6,6 +6,7 @@ import { tmpdir } from 'node:os';
 import { delimiter, dirname, join } from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
+import { resolveReviewConfig } from '../src/adapters/claude-code/spawn-review.mjs';
 import { resolveDshPluginConfig } from '../src/adapters/dsh/plugin.mjs';
 import { SCHEMA_VERSIONS } from '../src/contracts/index.mjs';
 import { runCli } from '../src/cli/modulator.mjs';
@@ -168,20 +169,37 @@ test('init routes dsh review and second look independently without Pi', t => {
   }
 });
 
-test('init passes the chosen review model and mode to the commands, never to the config', t => {
+test('init passes the chosen review model, second look and mode to the commands, never to the config', t => {
   const ws = workspace(t);
   ws.install('pi');
-  for (const [args, piModel] of [
-    [['--review-model', 'acme/review'], 'acme/review'],
-    [['--second-look', 'acme/extra:high'], 'acme/extra:high'],
-    [['--review-model', 'acme/review', '--second-look', 'acme/extra:high'], 'acme/review'],
+  for (const args of [
+    ['--review-model', 'acme/review'],
+    ['--second-look', 'acme/extra:high'],
+    ['--review-model', 'acme/review', '--second-look', 'acme/extra:high'],
   ]) {
     const { harnesses, config } = ws.run(['init', '--dry-run', '--json', '--mode', 'silent', ...args]).json();
     const [pi, harness] = harnesses;
-    assert.ok(pi.commands.at(-1).endsWith('--modulator-review-model ' + piModel));
+    assert.equal(pi.commands.at(-1), ['pi --modulator-role build', ...args].join(' ').replaceAll(' --review-', ' --modulator-review-').replaceAll(' --second-', ' --modulator-second-'));
     assert.ok(harness.commands[0].endsWith('--mode silent ' + args.join(' ')), harness.commands[0]);
     assert.deepEqual(Object.keys(config), ['schema_version', 'mode']);
   }
+});
+
+// node --test --test-name-pattern='Claude Code command' test/cli-init.test.mjs
+test('the Claude Code command from init prints settings that its adapter reads, with Pi models only if Pi is there', { skip: process.platform === 'win32' }, t => {
+  const ws = workspace(t);
+  const settings = () => {
+    const { harnesses } = ws.run(['init', '--dry-run', '--json', '--review-model', 'acme/review', '--second-look', 'acme/extra']).json();
+    const [command] = harnesses.find(h => h.id === 'claude').commands;
+    return JSON.parse(execFileSync('/bin/sh', ['-c', command], { cwd: ws.outer, encoding: 'utf8' }));
+  };
+  ws.install('claude');
+  const alone = settings();
+  assert.ok(existsSync(alone.hooks.Stop[0].hooks[0].args[0]));
+  assert.deepEqual(alone.env, { CLAUDE_MODULATOR_ROLE: 'build' });
+  ws.install('pi');
+  const { review, secondLook } = resolveReviewConfig(settings().env);
+  assert.deepEqual([review.kind, review.model, secondLook.kind, secondLook.model], ['pi', 'acme/review', 'pi', 'acme/extra']);
 });
 
 test('init reports Pi provider names and never a credential', t => {

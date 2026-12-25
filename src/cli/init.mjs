@@ -5,6 +5,7 @@ import { delimiter, isAbsolute, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { checkoutRoot } from '../adapters/dsh/index.mjs';
 import { buildOpenCodeAdapterCapabilities } from '../adapters/opencode/index.mjs';
+import { RE_MODEL_REFERENCE } from '../config/user-config.mjs';
 import { checkRuleCapabilities } from '../contracts/index.mjs';
 import { detectStacks } from '../packs/detect-stacks.mjs';
 import {
@@ -13,7 +14,6 @@ import {
 import { canonicalizeRepoPath, checkStoreFile, isPathInsideDir, writeFileAtomic } from '../packs/local-files.mjs';
 
 const HARNESSES = Object.freeze({ pi: 'Pi', dsh: 'DeepSeek Harness', opencode: 'OpenCode', claude: 'Claude Code' });
-const RE_MODEL = /^[A-Za-z0-9][\w.-]*\/[A-Za-z0-9][\w.:@/+-]*$/; // No character that a shell would expand.
 const RE_PROVIDER = /^[A-Za-z0-9][\w.-]{0,63}$/;
 const sourcePath = (path) => fileURLToPath(new URL(path, import.meta.url));
 
@@ -22,7 +22,7 @@ export function checkInitFlags(flags) {
   if (flags['state-dir'] !== undefined) throw new Error('Invalid option for init: --state-dir');
   if (flags.cwd !== undefined && flags.repo !== undefined) throw new Error('Use either --cwd or --repo');
   for (const name of ['review-model', 'second-look']) {
-    if (flags[name] !== undefined && !RE_MODEL.test(flags[name])) throw new Error(`Expected --${name} <provider/model>`);
+    if (flags[name] !== undefined && !RE_MODEL_REFERENCE.test(flags[name])) throw new Error(`Expected --${name} <provider/model>`);
   }
 }
 
@@ -69,13 +69,12 @@ function rulesOpenCodeCannotRun(stacks) {
 function nextSteps(id, { config, reviewModel, secondLook, env }) {
   const task = '"Implement and verify the change"';
   if (id === 'pi') {
-    const piReviewer = reviewModel ?? secondLook;
     return {
       commands: [
         'pi install git:github.com/PathGuided/modulator',
-        `pi --modulator-role build${piReviewer ? ` --modulator-review-model ${piReviewer}` : ''}`,
+        `pi --modulator-role build${reviewModel ? ` --modulator-review-model ${reviewModel}` : ''}${secondLook ? ` --modulator-second-look ${secondLook}` : ''}`,
       ],
-      note: `Install once. The build role turns on finish checks${config.mode === 'active' ? ' and may start one review, billed by your provider' : ''}.`,
+      note: `Install once. The build role turns on finish checks${config.mode === 'active' ? ` and may start one review${secondLook ? ' and one second look' : ''}, billed by your provider` : ''}.`,
     };
   }
   if (id === 'dsh') {
@@ -106,7 +105,17 @@ function nextSteps(id, { config, reviewModel, secondLook, env }) {
     };
   }
   if (id === 'claude') {
-    return { commands: [], note: 'Modulator has no Claude Code adapter in this version. modulator-harness can review commits made with it, if Pi is installed.' };
+    // A provider/model name is one of Pi's, so these reviewers run through Pi.
+    const hasPi = Boolean(findCommand('pi', env));
+    const settings = JSON.stringify({ role: 'build', ...(hasPi && secondLook ? { secondLook: `pi:${secondLook}` } : {}) });
+    const reviewer = hasPi && reviewModel
+      ? `Object.assign(s.env, ${JSON.stringify({ CLAUDE_MODULATOR_REVIEW_CMD: 'pi', CLAUDE_MODULATOR_REVIEW_MODEL: reviewModel })}); ` : '';
+    const adapter = pathToFileURL(sourcePath('../adapters/claude-code/index.mjs')).href;
+    const script = `import { buildClaudeSettingsSnippet } from ${JSON.stringify(adapter)}; const s = buildClaudeSettingsSnippet(${settings}); ${reviewer}console.log(JSON.stringify(s, null, 2));`;
+    return {
+      commands: [`node --input-type=module -e ${shellQuote(script)}`],
+      note: 'Prints the hooks to merge into .claude/settings.json, or into ~/.claude/settings.json for all projects. Reviews are off unless a review model or second look is set. See docs/adapters/claude-code-adapter.md.',
+    };
   }
   const harness = findCommand('modulator-harness', env) ? 'modulator-harness' : `node ${shellQuote(sourcePath('./harness.mjs'))}`;
   const mode = config.mode === 'active' ? '' : ` --mode ${config.mode}`; // The harness does not read the mode in the config.
@@ -167,17 +176,14 @@ export function cmdInit(flags, io, env = process.env) {
   }
   if (secondLook) {
     if (hasPi) {
-      notes.push('The harness can ask for a second look after a passing review in active mode. Its provider bills the request and receives the task and changes.');
-      notes.push(reviewModel
-        ? 'Pi has one review and uses --review-model.'
-        : `Pi has no separate second look. Its command uses ${secondLook} for the review instead.`);
+      notes.push('In active mode, a build can ask for one second look after its review. Its provider bills the request and receives the task and changes. For every Pi session, set second_look_model in ~/.config/modulator/config.json.');
     } else if (!hasDsh) {
       notes.push('Neither Pi nor dsh is on PATH, so no command uses --second-look.');
     }
   }
   if (reviewModel) {
     if (hasPi) {
-      notes.push('The config cannot store a review model. Pass the flag, or set PI_MODULATOR_REVIEW_MODEL for Pi. Its provider bills the review and receives your code changes, spec and messages.');
+      notes.push('The project config cannot store a review model. Pass the flag, or set review_model in ~/.config/modulator/config.json for every Pi session. Its provider bills the review and receives your code changes, spec and messages.');
     } else if (!hasDsh) {
       notes.push(`Neither Pi nor dsh is on PATH, so no command uses ${reviewModel}.`);
     }

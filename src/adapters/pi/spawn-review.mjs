@@ -4,6 +4,9 @@ import { spawn } from 'node:child_process';
 import { clipFindingText, clipText, findingDetails } from './isolated-review.mjs';
 import { isPathOutsideCheckout } from './observations.mjs';
 import { spawnPi, stopPi } from './pi-process.mjs';
+import {
+  SECOND_LOOK_MAX_CHARS, SECOND_LOOK_TIMEOUT_MS, formatSecondLookMessage, parseSecondLookPicks, specSections,
+} from '../../harness/second-look.mjs';
 import { join } from 'node:path';
 import { createInterface } from 'node:readline';
 import { fileURLToPath } from 'node:url';
@@ -125,12 +128,75 @@ export function reviewFinishFields(message, reviewerSessionId) {
   };
 }
 
-export function runPiSubsessionReview(params) {
+/**
+ * Split `provider/model:thinking`. Pi reads the suffix as part of the model ID when it also
+ * gets `--thinking`, so the two are always passed apart.
+ */
+export function splitThinking(reference) {
+  const [, model, thinking = null] = /^(.*?)(?::(off|minimal|low|medium|high|xhigh|max))?$/s.exec(reference);
+  return { model, thinking };
+}
+
+/**
+ * Run Pi once with `input` as its prompt, and pass each finished message to `onMessage`.
+ * Resolves to `{ code, reason, stderr, usage }`, or to `{ launchError }`. Never rejects.
+ */
+function runPiOnce(args, { cwd, env, input, signal, onMessage }) {
+  return new Promise(resolve => {
+    let child;
+    try {
+      child = spawnPi('pi', args, {
+        cwd, env, detached: process.platform !== 'win32', stdio: ['pipe', 'pipe', 'pipe'],
+      });
+    } catch (error) {
+      return resolve({ launchError: error.message });
+    }
+    // Pi reads its prompt from stdin. A spec can exceed the argument size limit,
+    // and the reviewer cannot read files outside its copy.
+    child.stdin.on('error', () => {}); // An early exit is reported on close.
+    child.stdin.end(input);
+    const abort = () => stopPi(child);
+    signal?.addEventListener('abort', abort, { once: true });
+    let stderr = '';
+    let usage;
+    const lines = createInterface({ input: child.stdout, crlfDelay: Infinity });
+    lines.on('line', line => {
+      let event;
+      try { event = JSON.parse(line); } catch { return; }
+      if (event?.type !== 'message_end') return;
+      const msg = event.message;
+      if (msg?.role === 'assistant') {
+        const u = msg.usage ?? {};
+        usage ??= { input_tokens: 0, output_tokens: 0, cache_read_tokens: 0, cache_write_tokens: 0, spend_usd: 0 };
+        usage.input_tokens += Number(u.input_tokens ?? u.input) || 0;
+        usage.output_tokens += Number(u.output_tokens ?? u.output) || 0;
+        usage.cache_read_tokens += Number(u.cache_read_tokens ?? u.cacheRead) || 0;
+        usage.cache_write_tokens += Number(u.cache_write_tokens ?? u.cacheWrite) || 0;
+        const spend = u.spend_usd ?? u.cost?.total;
+        if (usage.spend_usd !== null && Number.isFinite(spend) && spend >= 0) usage.spend_usd += spend;
+        else usage.spend_usd = null;
+      }
+      onMessage(msg);
+    });
+    child.stderr.setEncoding('utf8');
+    child.stderr.on('data', chunk => { stderr = (stderr + chunk).slice(-500); });
+    child.once('error', error => {
+      signal?.removeEventListener('abort', abort);
+      resolve({ launchError: error.message });
+    });
+    child.once('close', (code, reason) => {
+      signal?.removeEventListener('abort', abort);
+      resolve({ code, reason, stderr: stderr.trim(), usage });
+    });
+  });
+}
+
+export async function runPiSubsessionReview(params) {
   const { signal, workspacePath, model, thinking, reviewDepth, task, reviewBrief, prompt } = params;
   const cancelled = { verdict: 'cancelled', findings: [], error: 'Isolated review cancelled' };
-  if (signal?.aborted) return Promise.resolve(cancelled);
+  if (signal?.aborted) return cancelled;
   if (!model || model === 'unknown-model') {
-    return Promise.resolve({ verdict: 'failed', findings: [], error: 'Missing builder model' });
+    return { verdict: 'failed', findings: [], error: 'Missing builder model' };
   }
   const args = [
     '--mode', 'json', '--no-session', '--no-approve', '--no-extensions', '-e', extension,
@@ -169,60 +235,145 @@ export function runPiSubsessionReview(params) {
     PI_MODULATOR_RECORDS_DIR: outsideProject(params.recordsDir, 'records'),
   });
 
-  return new Promise(resolve => {
-    let child;
-    try {
-      child = spawnPi('pi', args, {
-        cwd: workspacePath, env, detached: process.platform !== 'win32', stdio: ['pipe', 'pipe', 'pipe'],
-      });
-    } catch (error) {
-      return resolve({ verdict: 'failed', findings: [], error: 'Failed to launch Pi review: ' + error.message });
-    }
-    // Pi reads its prompt from stdin. A spec can exceed the argument size limit,
-    // and the reviewer cannot read files outside its copy.
-    child.stdin.on('error', () => {}); // An early exit is reported on close.
-    child.stdin.end(input);
-    const abort = () => stopPi(child);
-    signal?.addEventListener('abort', abort, { once: true });
-    let stderr = '';
-    let verdict = null;
-    let usedTool = false;
-    let usage;
-    const lines = createInterface({ input: child.stdout, crlfDelay: Infinity });
-    lines.on('line', line => {
-      let event;
-      try { event = JSON.parse(line); } catch { return; }
-      if (event?.type !== 'message_end') return;
-      const msg = event.message;
-      if (msg?.role === 'assistant') {
-        const u = msg.usage ?? {};
-        usage ??= { input_tokens: 0, output_tokens: 0, cache_read_tokens: 0, cache_write_tokens: 0, spend_usd: 0 };
-        usage.input_tokens += Number(u.input_tokens ?? u.input) || 0;
-        usage.output_tokens += Number(u.output_tokens ?? u.output) || 0;
-        usage.cache_read_tokens += Number(u.cache_read_tokens ?? u.cacheRead) || 0;
-        usage.cache_write_tokens += Number(u.cache_write_tokens ?? u.cacheWrite) || 0;
-        const spend = u.spend_usd ?? u.cost?.total;
-        if (usage.spend_usd !== null && Number.isFinite(spend) && spend >= 0) usage.spend_usd += spend;
-        else usage.spend_usd = null;
-      }
+  let verdict = null;
+  let usedTool = false;
+  const { launchError, code, reason, stderr, usage } = await runPiOnce(args, {
+    cwd: workspacePath, env, input, signal,
+    onMessage(msg) {
       if (msg?.role === 'toolResult' && msg.toolName === 'modulator_complete_review') usedTool = true;
       // After a refused completion, only a successful resubmission may pass.
       verdict = usedTool && msg?.role !== 'toolResult' ? null : parseReviewVerdict(msg);
-    });
-    child.stderr.setEncoding('utf8');
-    child.stderr.on('data', chunk => { stderr = (stderr + chunk).slice(-500); });
-    child.once('error', err => {
-      signal?.removeEventListener('abort', abort);
-      resolve({ verdict: 'failed', findings: [], error: 'Failed to launch Pi review: ' + err.message });
-    });
-    child.once('close', (code, reason) => {
-      signal?.removeEventListener('abort', abort);
-      if (signal?.aborted) return resolve(cancelled);
-      const result = code === 0 && verdict ? verdict : {
-        verdict: 'failed', findings: [],
-        error: code === 0 ? 'Missing valid final review verdict' : `Pi review exited (${code ?? reason}) ${stderr.trim()}`,
-      };
-      resolve(usage ? { ...result, usage } : result);
-    });
+    },
   });
+  if (launchError !== undefined) {
+    return { verdict: 'failed', findings: [], error: 'Failed to launch Pi review: ' + launchError };
+  }
+  if (signal?.aborted) return cancelled;
+  const result = code === 0 && verdict ? verdict : {
+    verdict: 'failed', findings: [],
+    error: code === 0 ? 'Missing valid final review verdict' : `Pi review exited (${code ?? reason}) ${stderr}`,
+  };
+  return usage ? { ...result, usage } : result;
+}
+
+/**
+ * Everything the build changed since `baseSha` (default: HEAD), new files included, as one diff.
+ * Reading stops as soon as there are more than `maxChars` characters, so a large generated
+ * folder is never read in full. Changes nothing in the checkout, its index or its objects.
+ */
+export async function readChange(root, { baseSha = null, maxChars = SECOND_LOOK_MAX_CHARS, signal } = {}) {
+  const flags = ['--no-ext-diff', '--no-textconv', '--no-color'];
+  let left = maxChars;
+  function git(args, okCodes = [0]) {
+    return new Promise((resolve, reject) => {
+      const child = spawn('git', args, {
+        cwd: root, signal, killSignal: 'SIGKILL', stdio: ['ignore', 'pipe', 'ignore'],
+        env: { ...process.env, GIT_OPTIONAL_LOCKS: '0' },
+      });
+      let text = '';
+      child.once('error', reject);
+      child.stdout.once('error', reject);
+      child.stdout.setEncoding('utf8').on('data', chunk => {
+        text += chunk;
+        if (text.length <= left) return;
+        child.kill('SIGKILL');
+        reject(new Error('the task and the change are too large for one request'));
+      });
+      child.once('close', (code, reason) => {
+        if (okCodes.includes(code)) resolve(text);
+        else reject(new Error(`git ${args.includes('ls-files') ? 'ls-files' : 'diff'} failed (${code ?? reason})`));
+      });
+    });
+  }
+  // Without this setting, `git diff` writes refreshed file times to the index. With it, a file
+  // that was only touched gets a header without a change, which is removed here.
+  const tracked = (await git(['-c', 'diff.autoRefreshIndex=false', 'diff', ...flags, baseSha ?? 'HEAD', '--']))
+    .replace(/^diff --git .*\n(?=diff --git |(?![^]))/gm, '');
+  const parts = [tracked];
+  left -= tracked.length;
+  // Each new file adds its path to the diff more than once, so a list over the limit is already too much.
+  const untracked = await git(['ls-files', '--others', '--exclude-standard', '-z']);
+  for (const path of untracked.split('\0')) {
+    if (!path || path.endsWith('/')) continue; // Another checkout inside this one.
+    const diff = await git(['diff', ...flags, '--no-index', '--', '/dev/null', path], [0, 1]);
+    left -= diff.length;
+    parts.push(diff);
+  }
+  return parts.join('');
+}
+
+/**
+ * The one prompt of a second look. With at least three headings in the attached spec, the model
+ * names sections of it. Otherwise it names requirements from the task, which holds the user's messages.
+ */
+function secondLookPrompt({ spec, task, diff }) {
+  const sections = specSections(spec);
+  const bySection = sections.length >= 3;
+  const source = bySection ? 'specification' : 'task';
+  return {
+    mode: bySection ? 'sections' : 'requirements',
+    prompt: [
+      `Below are a ${source} and an engineer's change that implements it. The change has already passed initial checks, so focus only on subtle or combined requirements that may still be broken.`,
+      'You have no tools and cannot open files. Everything you need is below, so answer in this one reply.',
+      ...(bySection ? [
+        'Choose the 3 sections of the specification whose rules this change most likely still breaks. Read the code carefully against the rules, including exact values, error paths, and how rules combine. Do not choose a section only because it is long or important. Copy each title exactly from this list:',
+        sections.map(section => `- ${section}`).join('\n'),
+        'Reply with JSON only, most likely first: {"sections":[{"title":"...","rule":"the rule most likely broken","why":"what in the code may break it"}]}',
+      ] : [
+        'Choose the 1 to 3 requirements or behaviors in the task that this change most likely still breaks. Read the code carefully against the task, including exact values, error paths, and how requirements combine. Do not choose a requirement only because it is long or important. Quote each requirement from the task as closely as you can.',
+        'Reply with JSON only, most likely first: {"requirements":[{"requirement":"...","why":"what in the code may break it"}]}',
+      ]),
+      `<task>\n${task}\n</task>`,
+      `<change>\n${diff}\n</change>`,
+      'Now reply once with the JSON described at the top, and nothing after it.',
+    ].join('\n\n'),
+  };
+}
+
+/**
+ * Ask another model once, without tools, where a change that passed its review most likely still
+ * breaks the task. Resolves to `{ message, picks }` for the builder or to `{ skipped }` with the
+ * reason, both with `usage` if a request was made. Never rejects.
+ */
+export async function runPiSecondLook({
+  root, baseSha = null, model: reference, thinking: buildThinking = null, spec = null, task = '',
+  remainingMs = Infinity, signal = null,
+}) {
+  const { model, thinking: chosen } = splitThinking(reference);
+  const wanted = chosen ?? buildThinking;
+  const thinking = ['xhigh', 'max'].includes(wanted) ? 'high' : wanted;
+  if (!task.trim()) return { skipped: 'there is no spec and no user message to compare the change with' };
+  const timeoutMs = Math.floor(Math.min(SECOND_LOOK_TIMEOUT_MS, remainingMs));
+  if (!(timeoutMs > 0)) return { skipped: 'the time limit was reached' };
+  const timeout = AbortSignal.timeout(timeoutMs);
+  const limit = signal ? AbortSignal.any([signal, timeout]) : timeout;
+  const stopped = () => signal?.aborted ? 'it was cancelled' : `it took more than ${timeoutMs} ms`;
+
+  let request;
+  try {
+    limit.throwIfAborted();
+    const diff = await readChange(root, { baseSha, maxChars: SECOND_LOOK_MAX_CHARS - task.length, signal: limit });
+    if (!diff.trim()) return { skipped: 'there is no change to look at' };
+    request = secondLookPrompt({ spec, task, diff });
+  } catch (error) {
+    return { skipped: limit.aborted ? stopped() : error.message };
+  }
+
+  let picks = null;
+  const { launchError, code, reason, stderr, usage } = await runPiOnce([
+    '--mode', 'json', '--no-session', '--no-approve', '--no-extensions', '--no-mcp', '--no-skills',
+    '--no-prompt-templates', '--no-themes', '--no-context-files', '--no-tools', '--model', model,
+    ...(thinking ? ['--thinking', thinking] : []), '-p',
+  ], {
+    cwd: root, input: request.prompt, signal: limit,
+    onMessage(message) {
+      if (message?.role === 'assistant') picks = parseSecondLookPicks(message, request.mode);
+    },
+  });
+  const spent = usage ? { usage } : {};
+  if (limit.aborted) return { skipped: stopped(), ...spent };
+  if (launchError !== undefined) return { skipped: `Pi did not start: ${launchError}`, ...spent };
+  if (code !== 0) return { skipped: `Pi exited (${code ?? reason}) ${stderr}`.trim(), ...spent };
+  if (!picks) return { skipped: `the reply named no ${request.mode}`, ...spent };
+  return { model, mode: request.mode, picks, message: formatSecondLookMessage({ model, mode: request.mode, picks }), ...spent };
 }
