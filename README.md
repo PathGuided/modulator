@@ -212,7 +212,7 @@ The [table below](#review-settings-by-harness) has the setting for each harness.
 
 It replaces the review by the build's own model, unless you also choose a review model. Each witness provider bills a session with several requests. The model can run shell commands, and the copies are not a sandbox. See [cost, limits and safety](docs/cli-and-configuration.md#witness-check-in-pi). `init --witness` adds the models to the commands of all four harnesses in the table.
 
-A `build` can use one model for its isolated review and another for a second look, which runs once after the review passes or its findings are repaired. The second look is off until you name a model.
+A `build` can use one model for its isolated review and another for a second look, which runs once after the review passes or its findings are repaired. If a witness check replaces the review, the second look still runs, before the witness check. It is off until you name a model.
 
 #### Review settings by harness
 
