@@ -19,6 +19,7 @@ Event-driven runtime rules, completion gates, and isolated review for coding age
 Runs interactively in **[Pi](https://www.npmjs.com/package/@earendil-works/pi-coding-agent) (`>= 1.9`)** with four workflow skills (`spec`, `build`, `review`, `rule`), and headless as a zero-dependency plugin for **[DeepSeek Harness (`dsh`)](docs/adapters/dsh-adapter.md)** and **[OpenCode](docs/adapters/opencode-adapter.md)**. In **[Claude Code](docs/adapters/claude-code-adapter.md)** it runs through hooks. New harnesses connect to the same engine and `.modulator/` rule packs through a [7-capability adapter contract](docs/adapters/README.md#adding-a-new-harness-adapter).
 
 **Contents**
+- [An empirical science of coding-agent intervention](#an-empirical-science-of-coding-agent-intervention)
 - [Install and Quickstart](#install)
 - [How It Complements `AGENTS.md`](#how-it-complements-agentsmd)
 - [How Modulator Intervenes](#how-modulator-intervenes)
@@ -30,6 +31,16 @@ Runs interactively in **[Pi](https://www.npmjs.com/package/@earendil-works/pi-co
 - [Documentation Map](#documentation-map)
 
 ---
+
+## An empirical science of coding-agent intervention
+
+Our broader ambition is to develop an empirical science of coding-agent intervention. Much of the industry focuses on making individual models more intelligent. Modulator asks a complementary question.
+
+**How much additional capability and reliability can we obtain from an existing model by scientifically designing the conditions under which it works?**
+
+Consider an agent that has already run the right tests. Will a reminder help it recognize that it can stop, or prompt it to repeat the work? What happens if the code has changed since the tests passed?
+
+We [compare the same decisions with and without guidance](research/behavior/verification/findings.md), count both gains and regressions, and measure the cost. The [test of an intervention](docs/evaluation/README.md) is whether it helps the model deliver better work on unfamiliar tasks.
 
 ## Install
 
