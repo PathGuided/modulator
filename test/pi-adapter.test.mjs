@@ -4393,7 +4393,7 @@ test('offload-large-output preserves error CS1002, exit_code=1, and stored path 
   assert.equal(normalizeWindowsStoredPathInMessage(winRes.text, winStoredPath, 'darwin'), winRes.text);
 });
 
-async function startPathRules({ cwd, scratchDir, rules, saved = null, sessionManager = null }) {
+async function startPathRules({ cwd, scratchDir, rules, saved = null, sessionManager = null, mode = 'active' }) {
   const registry = createDefaultRegistry();
   const adapter = createPiAdapter({ cwd, scratchDir, registry, mode: 'active', enforceCheckoutBoundary: false });
   const engine = createEngine({
@@ -4405,7 +4405,7 @@ async function startPathRules({ cwd, scratchDir, rules, saved = null, sessionMan
   const rt = createScriptedPiRuntime({ cwd });
   if (sessionManager) rt.ctx.sessionManager = sessionManager;
   controller.attachToPi(rt.pi);
-  await rt.emit('session_start', { role: 'build', mode: 'active' });
+  await rt.emit('session_start', { role: 'build', mode });
   if (saved) controller.restore(saved, saved.at(-1).turn);
   let calls = 0;
   const run = async (toolName, input) => {
@@ -4513,6 +4513,30 @@ test('after a compaction an inherited start rule is sent again, and one in the s
   await compact();
   await rt.runCommand('modulator', 'review');
   assert.equal(await prompt(), '<inherited>');
+});
+
+test('switching a resumed session from silent to active does not repeat start rules that are still in the context', async (t) => {
+  const { repoDir, scratchDir, cleanup } = makeTempGitRepo();
+  t.after(cleanup);
+  const rules = ['inherited', 'system'].map((id) =>
+    ({ id, when: { event: 'start', role: ['build'] }, do: { tell: `<${id}>` } }));
+  const saved = [{ type: 'custom_message', customType: 'modulator-start', details: { role: 'build', rule_ids: ['inherited'] } }];
+  let context = saved;
+  const { rt } = await startPathRules({
+    cwd: repoDir, scratchDir, rules, mode: 'silent',
+    sessionManager: { getSessionId: () => 'pi-sess-001', getEntries: () => saved, buildContextEntries: () => context },
+  });
+  const prompt = async () => {
+    const event = {};
+    const result = await rt.emit('before_agent_start', event);
+    return [event.systemPromptOptions?.sections.modulator_start, result?.message?.content];
+  };
+  await rt.runCommand('modulator', 'active');
+  assert.deepEqual(await prompt(), ['<system>', undefined]);
+
+  context = [];
+  await rt.emit('session_compact');
+  assert.deepEqual(await prompt(), ['<system>', '<inherited>']);
 });
 
 test('a compaction in silent or off mode sends nothing, and a reminder that was not saved yet is not lost', async (t) => {
