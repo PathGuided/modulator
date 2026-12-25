@@ -1665,10 +1665,10 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 			return { action: "continue" as const };
 		});
 
-		pi.on("before_agent_start", async (event) => {
+		pi.on("before_agent_start", async (event, ctx) => {
 			if (engineKind === "v2") {
 				if (!v2Controller) return;
-				return await v2Controller.onBeforeAgentStart(event);
+				return await v2Controller.onBeforeAgentStart(event, ctx);
 			}
 
 			if (!v1Session) return;
