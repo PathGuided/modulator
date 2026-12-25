@@ -1017,10 +1017,10 @@ describe('OpenCode v2 Adapter — Hook Delivery, Prefix Stability, Refusal, Sile
     const root = makeTempDir('oc-links-');
     t.after(() => rmSync(root, { recursive: true, force: true }));
     const directory = join(root, 'repo');
-    initGitRepo(directory, { 'src/a.txt': 'a\n', 'shared/a.txt': 'a\n', '@types/a.txt': 'a\n', 'locked/a.txt': 'a\n' });
+    initGitRepo(directory, { 'src/a.txt': 'a\n', 'shared/a.txt': 'a\n', '@types/a.txt': 'a\n', 'src/locked/a.txt': 'a\n' });
     mkdirSync(join(root, 'shared'));
     symlinkSync(join(directory, 'shared'), join(directory, 'src/linked'), 'junction');
-    symlinkSync(join(directory, 'locked'), join(directory, 'src/open'), 'junction');
+    symlinkSync(join(directory, 'src/locked'), join(directory, 'src/open'), 'junction');
     symlinkSync(root, join(directory, 'out'), 'junction');
     const rule = (id, when, action = { tell: `<${id}>` }) => ({
       id, pack: 'team', description: id, when: { event: 'tool_result', ...when }, do: action, limit: { cooldown_turns: 0 },
@@ -1032,7 +1032,7 @@ describe('OpenCode v2 Adapter — Hook Delivery, Prefix Stability, Refusal, Sile
         ...Object.entries({ linked: 'src/linked/**', real: 'shared/**', types: '@types/**', out: 'out/**' })
           .map(([id, path]) => rule(id, { tool: ['write'], path })),
         rule('cut', { detector: 'file_incomplete' }, { tell: '<cut {file}>' }),
-        rule('locked', { event: 'tool_call', tool: ['write'], path: 'locked/**' }, { refuse: 'Locked folder.' }),
+        rule('locked', { event: 'tool_call', tool: ['write'], path: 'src/locked/**' }, { refuse: 'Locked folder.' }),
       ],
     });
     mkdirSync(join(directory, '.modulator'));
@@ -1054,7 +1054,7 @@ describe('OpenCode v2 Adapter — Hook Delivery, Prefix Stability, Refusal, Sile
       await hooks['tool.execute.after']({ ...call, args }, output);
       return [...output.output.matchAll(/<([^>]+)>/g)].map(([, note]) => note).sort();
     };
-    for (const path of ['src/linked/a.json', join(directory, 'src/linked/a.json')]) {
+    for (const path of ['src/linked/a.json', 'src//linked/a.json', join(directory, 'src/linked/a.json')]) {
       assert.deepEqual(await write(path), ['linked', 'real'], path);
     }
     assert.deepEqual(await write('shared/a.json'), ['real']);
@@ -1068,7 +1068,7 @@ describe('OpenCode v2 Adapter — Hook Delivery, Prefix Stability, Refusal, Sile
       assert.ok(observations.missing_observations.includes('file_excerpt_escapes_checkout'));
     }
     assert.deepEqual(await write(join(root, 'shared/a.json')), []);
-    for (const path of ['src/open/a.json', join(directory, 'src/open/a.json')]) {
+    for (const path of ['src/./locked/a.json', 'src/open/a.json', join(directory, 'src/open/a.json')]) {
       await assert.rejects(write(path), /Locked folder/, path);
     }
     await hooks.dispose();

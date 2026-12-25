@@ -222,7 +222,7 @@ export function projectPath(cwd, path, expand = toolPath) {
   const literal = (rel) => (/^(?:[@~]|file:\/\/)/.test(rel) ? './' : '') + rel;
   try {
     const expanded = expand(path);
-    if (expanded === path && !isAbsolute(path) && !path.split(/[\\/]/).includes('..')) return literal(path);
+    // Normalize redundant separators and dot segments without following links.
     const abs = resolve(cwd, expanded);
     let rel = relative(cwd, abs);
     if (outside(rel)) {
