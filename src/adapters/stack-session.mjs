@@ -48,7 +48,7 @@ export function fileCheckRules(activeRules) {
 }
 
 /** What a session tracks for each different `files_edited` rule. Rules with the same parameters share it. */
-function createFileChecks(rules) {
+function createFileChecks(rules, verified) {
   const checks = new Map();
   for (const { id, when, expect } of rules) {
     const run = expect?.detector === 'command_passed_for_head' ? expect.params : null;
@@ -56,6 +56,12 @@ function createFileChecks(rules) {
     const { command_patterns: patterns = [], exclude_command_patterns: rejected = [], directory } = run ?? {};
     const prefix = fileCheckPrefix(when.params, run);
     if (checks.has(prefix)) continue;
+    // A command that works, or cannot start, does so for every session on the same files.
+    const shared = verified[prefix] ??= {
+      verifiedDigest: null,
+      canRun: false, // A command that the rule accepts has run, whatever its result.
+      cannotRun: null, // The last such command that could not start.
+    };
     checks.set(prefix, {
       ruleId: id,
       prefix,
@@ -66,9 +72,9 @@ function createFileChecks(rules) {
         !/\s--(?:help|version)(?=[\s=]|$)/.test(command) && !rejected.some(pattern => commandMatch(pattern, command)),
       baselineDigest: null,
       lastDigest: null,
-      lastVerifiedDigest: null,
-      canRun: false, // A command that the rule accepts has run, whatever its result.
-      cannotRun: null, // The last such command that could not start.
+      get lastVerifiedDigest() { return shared.verifiedDigest; },
+      set lastVerifiedDigest(digest) { shared.verifiedDigest = digest; },
+      shared,
     });
   }
   return [...checks.values()];
@@ -103,7 +109,7 @@ export function finishStackEvidence(attempt) {
 
 /** Sessions that work on the same files can share `verified`, so a check that passes in one counts in all. */
 export function createStackSession({ observeTypeScript, observeElixir, fileRules = [] }, verified = {}) {
-  const fileChecks = createFileChecks(fileRules);
+  const fileChecks = createFileChecks(fileRules, verified);
   const ts = observeTypeScript ? {
     baselineDigest: null,
     lastDigest: null,
