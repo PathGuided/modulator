@@ -22,7 +22,7 @@ For example, an app under `apps/shop` with a pnpm pin qualifies when its manifes
 
 These checks run only on edits. The last three compare the saved file with the prior text reconstructed from exact replacements. They skip ambiguous replacements, deletions without surrounding text, files over 131,072 UTF-16 code units and edits with more than 16 replacements. The Compose check skips variables, duplicate bindings and long syntax. The Terraform check skips heredocs and recognizes simple, unindexed addresses with `from` first in the migration block.
 
-On a matching Compose or Terraform edit, the specific rule takes precedence. The broader rule stays available for a later ordinary operation. Disabling the specific rule restores the broader reminder on that edit. Each rule retains its own session limit, so a repeated risky edit can be silent. The uv and pnpm edit checks already qualify on different evidence from the ordinary manifest reminders.
+On a matching Compose or Terraform edit, the specific rule takes precedence. In an Expo app, a native dependency change also takes precedence over the general pnpm reminder. A simultaneous switch of package manager still gets its own warning. The broader rule stays available for a later ordinary operation. Disabling the specific rule restores the broader reminder on that edit. Each rule retains its own session limit, so a repeated risky edit can be silent. The uv and pnpm edit checks already qualify on different evidence from the ordinary manifest reminders.
 
 ## Scope and limits
 

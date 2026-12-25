@@ -116,6 +116,23 @@ test('a manager switch requires a newly conflicting manager and its own prior pn
   assert.deepEqual(change(js), []);
 });
 
+test('an Expo dependency edit takes priority over pnpm setup but cannot hide a manager change', t => {
+  const { root, write } = project(t);
+  const manifest = (camera, packageManager = 'pnpm@10') => JSON.stringify({
+    packageManager, dependencies: { expo: '~55.0.0', 'react-native': '0.83.1', 'expo-camera': camera },
+  });
+  const oldText = manifest('~17.0.0');
+  write('pnpm-lock.yaml', 'lockfileVersion: 9');
+  function signals(newText, enabled) {
+    const file = write('package.json', newText);
+    const rows = inspectStackFile(root, file, 'edit', enabled, { oldText, newText });
+    return rows.filter(row => row.matched).map(row => row.signal);
+  }
+  assert.deepEqual(signals(manifest('~17.0.1')), ['expo-native-dependency']);
+  assert.deepEqual(signals(manifest('~17.0.1'), id => id !== 'expo-native-dependency'), ['pnpm-choice']);
+  assert.deepEqual(signals(manifest('~17.0.1', 'yarn@4')), ['expo-native-dependency', 'pnpm-manager-change']);
+});
+
 test('direct uv lock edits require package records next to an active manifest', t => {
   const { write, match } = project(t);
   const path = write('uv.lock', lock);
