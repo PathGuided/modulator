@@ -75,7 +75,7 @@ function makeTempWorkspace(prefix = 'dsh-adapter-test-') {
   mkdirSync(scratchDir, { recursive: true });
 
   const files = {
-    'package.json': '{"name":"dsh-fixture","type":"module"}\n',
+    'package.json': '{"name":"dsh-fixture","type":"module","scripts":{"typecheck":"tsc --noEmit"}}\n',
     'src/app.ts': 'export function greet(name: string): string {\n  return `hello ${name}`;\n}\n',
     'sample.txt': 'line one\nline two\nline three\n',
   };

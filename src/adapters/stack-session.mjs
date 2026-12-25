@@ -16,6 +16,7 @@ const UNKNOWN_INPUTS = sha256Prefixed('');
 const FINISH_STACK_FACT_KEYS = Object.freeze([
   'ts_input_digest',
   'ts_inputs_untracked',
+  'ts_checker_missing',
   'ts_baseline_input_digest',
   'ts_last_verified_input_digest',
   'ts_typecheck_verified',

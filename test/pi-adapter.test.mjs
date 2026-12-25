@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { execFileSync, execSync } from 'node:child_process';
 import { chmodSync, existsSync, linkSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync, symlinkSync, truncateSync, writeFileSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
-import { basename, dirname, join, relative, sep } from 'node:path';
+import { basename, delimiter, dirname, join, relative, sep } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import test from 'node:test';
 import { replayTrace } from '../src/replay/index.mjs';
@@ -105,7 +105,7 @@ function makeTempGitRepo() {
   mkdirSync(scratchDir, { recursive: true });
 
   const files = {
-    'package.json': '{"name":"adapter-fixture","type":"module"}\n',
+    'package.json': '{"name":"adapter-fixture","type":"module","scripts":{"typecheck":"tsc --noEmit"}}\n',
     'README.md': '# Adapter Fixture\n',
     'src/app.mjs': 'export function greet(name) {\n  return `hello ${name}`;\n}\n',
     'db/migrations/001_init.sql': 'CREATE TABLE users (\n  id SERIAL PRIMARY KEY\n);\n',
@@ -3911,6 +3911,45 @@ test('stack digests are taken only from the first role that needs them', async t
   // A check that runs after the build can still answer an obligation from it.
   await controller.handleCommand('chat');
   assert.equal((await shell()).ts_input_digest, changed.ts_input_digest);
+});
+
+// node --test --test-name-pattern='no TypeScript compiler' test/pi-adapter.test.mjs
+test('a project with no TypeScript compiler gets its review instead of a finish check it cannot pass', async t => {
+  const env = makeTempTsEsmGitRepo({ 'package.json': '{"type":"module","scripts":{"test":"node --test"}}\n' });
+  t.after(env.cleanup);
+  const { PATH } = process.env;
+  t.after(() => { process.env.PATH = PATH; });
+  process.env.PATH = PATH.split(delimiter).filter(dir => !['tsc', 'tsc.cmd', 'tsc.exe'].some(name => existsSync(join(dir, name)))).join(delimiter);
+  const registry = createDefaultRegistry();
+  let reviews = 0;
+  const adapter = createPiAdapter({
+    cwd: env.repoDir, scratchDir: env.scratchDir, registry,
+    reviewRunner: async () => { reviews += 1; return { verdict: 'pass', findings: [] }; },
+  });
+  const { packs } = loadBundledPacks({ stacks: ['typescript-node'], registry });
+  const engine = createEngine({ packs: packs.map(e => e.pack), registry, capabilities: adapter.getCapabilities(), mode: 'active' });
+  const controller = createPiHookController({ adapter, engine, cwd: env.repoDir, role: 'build', mode: 'active' });
+  await controller.onSessionStart({ session_id: 'no-compiler', role: 'build' });
+  let id = 0;
+  const write = async (path, text) => {
+    await controller.onTurnStart();
+    const event = { toolName: 'write', toolCallId: `w${++id}`, input: { path, content: text } };
+    await controller.onToolCall(event);
+    writeFileSync(join(env.repoDir, path), text);
+    await controller.onToolResult({ ...event, content: [{ type: 'text', text: '' }], isError: false });
+  };
+  const finish = () => controller.onFinishAttempt({ finish_kind: 'completion_tool' });
+
+  await write('src/report.ts', 'export const changed = 1;\n');
+  assert.equal((await finish()).accepted, true);
+  assert.equal(reviews, 1);
+  assert.deepEqual(controller.getState().untrackedStacks, { TypeScript: 'no TypeScript compiler installed or configured' });
+  const statuses = engine.getRecords().filter(r => r.opportunity.rule_id === 'ts-typecheck-before-finish').map(r => r.response.status);
+  assert.ok(!statuses.some(status => ['within_window', 'late'].includes(status)), 'the check is not recorded as passed');
+
+  // Declaring a compiler turns the check on, also before it is installed.
+  await write('package.json', '{"type":"module","devDependencies":{"typescript":"^5"}}\n');
+  assert.equal((await finish()).refused, true);
 });
 
 // node --test --test-name-pattern='too large to track' test/pi-adapter.test.mjs

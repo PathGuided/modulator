@@ -6,7 +6,7 @@ import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { accessSync, constants, existsSync, lstatSync, readdirSync, readFileSync, readlinkSync, realpathSync } from 'node:fs';
 import { homedir } from 'node:os';
-import { basename, dirname, isAbsolute, join, posix, relative, resolve, sep } from 'node:path';
+import { basename, delimiter, dirname, isAbsolute, join, posix, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describeEditTarget, noEditTarget } from '../../edit-target.mjs';
 import { canonicalJson, globMatch } from '../../contracts/patterns.mjs';
@@ -1066,6 +1066,33 @@ function digestTsInputs(listed, force) {
     outDirs,
     missing: null,
   };
+}
+
+const RE_TYPE_CHECKER = /typescript|\btsc\b|tsgo|type-?s?-?check|check-?types/i;
+const RE_TASK_FILE = /^(?:package\.json|makefile|justfile|taskfile\.ya?ml|turbo\.json|nx\.json|project\.json)$/i;
+const RE_OTHER_TYPE_CHECK = /^(?:deno\.jsonc?|\.pnp\.c?js)$/i;
+
+/**
+ * True unless nothing shows how to check types here: no task file names a checker, and no compiler
+ * is installed in a parent `node_modules` or on PATH. When unsure, answer true so that the check stays on.
+ */
+function hasTypeChecker(cwd, listed) {
+  for (const rel of listed.files) {
+    const base = posix.basename(rel);
+    if (RE_OTHER_TYPE_CHECK.test(base)) return true;
+    if (!RE_TASK_FILE.test(base) || hasIgnoredSegment(rel)) continue;
+    try {
+      if (RE_TYPE_CHECKER.test(readFileSync(join(listed.root, rel), 'utf8'))) return true;
+    } catch (error) {
+      if (error.code !== 'ENOENT') return true; // A deleted file names nothing.
+    }
+  }
+  for (let dir = resolve(cwd); ; dir = dirname(dir)) {
+    if (['typescript', '.bin/tsc'].some(name => existsSync(join(dir, 'node_modules', name)))) return true;
+    if (dir === dirname(dir)) break;
+  }
+  return (process.env.PATH ?? '').split(delimiter).some(dir =>
+    dir && ['tsc', 'tsc.cmd', 'tsc.exe'].some(name => existsSync(join(dir, name))));
 }
 
 export function computeElixirInputDigest(cwd, options = {}) {
@@ -2913,6 +2940,7 @@ export function captureStackObservations({
         facts.ts_previous_input_digest = tsContext.lastDigest;
       }
       facts.ts_input_digest = tsDigestInfo.digest;
+      if (!hasTypeChecker(cwd, listed)) facts.ts_checker_missing = 'no TypeScript compiler installed or configured';
       // A late first scan cannot establish that the sources are unchanged.
       const baseline = tsContext?.baselineDigest ?? (eventType === 'start' ? tsDigestInfo.digest : sha256Prefixed(''));
       facts.ts_baseline_input_digest = baseline;
