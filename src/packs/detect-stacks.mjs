@@ -4,11 +4,14 @@ import { bazelFiles, valdiBuild } from '../adapters/web-signals.mjs';
 import { stackDependencies } from '../adapters/framework-context.mjs';
 import { composeNames, pnpmManagerChange, toolingProjectChecks, toolingPath } from '../adapters/tooling-signals.mjs';
 import { djangoProject, railsProject } from '../adapters/schema-signals.mjs';
+import { flutterProject } from '../adapters/flutter-project.mjs';
+import { appleTargets, composeProject } from '../adapters/mobile-signals.mjs';
 import { pythonTools } from '../adapters/check-commands.mjs';
 import { readSmallFileInsideCheckout, runGit } from '../adapters/pi/observations.mjs';
 
 const NAMES = [
   ...bazelFiles,
+  'build.gradle.kts', 'build.gradle', 'Package.swift', 'pubspec.yaml',
   'mix.exs', 'tsconfig.json', 'package.json', 'Cargo.toml', 'go.mod',
   ...composeNames, '*.tf',
   'manage.py', 'requirements.txt', 'Gemfile', 'gems.rb',
@@ -42,10 +45,11 @@ function listTracked(root) {
  * @returns {Array<{ stack: string, file: string }>}
  */
 export function detectStacks(root, currentEdit) {
+  const nearestFirst = (a, b) => a.split('/').length - b.split('/').length || (a < b ? -1 : 1);
   const tracked = listTracked(root)
     .filter((path) => !/\p{Cc}/u.test(path)) // The path is printed, so it must not control the terminal.
     .filter((path) => !posix.dirname(path).split('/').some((folder) => SKIPPED_FOLDERS.has(folder)))
-    .sort((a, b) => a.split('/').length - b.split('/').length || (a < b ? -1 : 1));
+    .sort(nearestFirst);
   // The reader refuses links that leave the project, special files and files over 1 MiB.
   const candidates = (name) => [name, ...tracked.filter((path) => posix.basename(path) === name).slice(0, MAX_FILES_PER_NAME)];
   const find = (name, accepts = () => true) => candidates(name).find((path) => {
@@ -54,6 +58,8 @@ export function detectStacks(root, currentEdit) {
   });
 
   const django = name => find(name, (text, path) => djangoProject(name, text, path));
+  const compose = ['build.gradle.kts', 'build.gradle'].map(name => find(name, composeProject))
+    .filter(Boolean).sort(nearestFirst)[0];
 
   // Check each package once, keeping the nearest evidence for each stack.
   const packages = new Map();
@@ -101,6 +107,9 @@ export function detectStacks(root, currentEdit) {
     { stack: 'prisma', file: packages.get('prisma') },
     { stack: 'django', file: django('manage.py') ?? django('pyproject.toml') ?? django('requirements.txt') },
     { stack: 'rails', file: find('Gemfile', railsProject) ?? find('gems.rb', railsProject) },
+    { stack: 'jetpack-compose', file: compose },
+    { stack: 'swiftui', file: find('Package.swift', text => appleTargets(text).length > 0) },
+    { stack: 'flutter', file: find('pubspec.yaml', flutterProject) },
     { stack: 'elixir', file: find('mix.exs') },
     { stack: 'rust', file: find('Cargo.toml') },
     { stack: 'go', file: find('go.mod') },
