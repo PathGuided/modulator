@@ -4,6 +4,7 @@
 
 import { homedir } from 'node:os';
 import { join } from 'node:path';
+import { redactText } from '../../packs/record-store.mjs';
 import { captureOutputSummary, projectPath, sha256Prefixed } from '../pi/observations.mjs';
 
 // The session file keeps every event, so excerpts stay short. Checks read the full output first.
@@ -55,8 +56,9 @@ function globRoot(pattern) {
  */
 function canonicalInput(tool, input) {
   if (tool === 'bash') {
+    // Both input.command and the top-level command reach the replay log.
     return {
-      ...(typeof input.command === 'string' ? { command: input.command.slice(0, 32768) } : {}),
+      ...(typeof input.command === 'string' ? { command: redactText(input.command).text.slice(0, 32768) } : {}),
       ...(Number.isFinite(input.timeout) ? { timeout: input.timeout } : {}),
       ...(input.run_in_background === true ? { run_in_background: true } : {}),
     };
@@ -99,6 +101,19 @@ function textOf(value) {
   return '';
 }
 
+// Keep the original size for output limits. Redact before clipping so a cut through a token
+// cannot hide its format from the redactor. Observations and replay use the same safe text.
+function commandOutput(raw) {
+  const summary = captureOutputSummary(raw, MAX_EXCERPT_CHARS);
+  const text = redactText(raw).text;
+  return {
+    ...summary,
+    text,
+    output_excerpt: text.slice(0, MAX_EXCERPT_CHARS),
+    truncated: summary.truncated || text.length > MAX_EXCERPT_CHARS,
+  };
+}
+
 /**
  * Read the outcome of a finished call. Claude Code sends a failed call, and so every command with a
  * nonzero exit code, as `PostToolUseFailure`. The code is then only in the text: `Exit code 2\n...`.
@@ -116,8 +131,8 @@ export function readClaudeResult(payload, call) {
       exitCode: call.tool === 'bash' && code && !timedOut && !cancelled ? Number(code) : null,
       timedOut,
       cancelled,
-      text,
-      ...captureOutputSummary(annotateError(text, call.tool), MAX_EXCERPT_CHARS),
+      ...(call.tool === 'bash' ? commandOutput(text)
+        : { text, ...captureOutputSummary(annotateError(text, call.tool), MAX_EXCERPT_CHARS) }),
     };
   }
 
@@ -134,12 +149,11 @@ export function readClaudeResult(payload, call) {
   const unproven = call.background || !response || typeof response !== 'object' || response.backgroundTaskId ||
     response.returnCodeInterpretation || response.interrupted === true;
   const cut = Boolean(response?.persistedOutputPath);
-  const summary = captureOutputSummary(text, MAX_EXCERPT_CHARS);
+  const summary = commandOutput(text);
   return {
     ...result,
     exitCode: unproven ? null : 0,
     cancelled: response?.interrupted === true,
-    text,
     stdout: textOf(response?.stdout ?? response),
     cut,
     ...summary,

@@ -327,6 +327,19 @@ describe('Claude Code hook process', { concurrency: 4 }, () => {
     });
   }
 
+  it('keeps credentials out of replayed commands and successful and failed shell output', async (t) => {
+    const session = createSession(t, { env: BUILD });
+    await session.start();
+    await session.bash('OPENAI_API_KEY=example-command-key env', { output: 'PASSWORD=example-password\nready' });
+    await session.bash('pytest', { code: 1, output: 'FAILED\nBearer example-bearer-token' });
+    const state = session.state();
+    assert.doesNotMatch(JSON.stringify(state), /example-command-key|example-password|example-bearer-token/);
+    const results = state.entries.filter(({ event }) => event.type === 'tool_result');
+    assert.deepEqual(results.map(({ event }) => event.exit_code), [0, 1]);
+    assert.match(results[0].event.output_excerpt, /ready/);
+    assert.match(results[1].event.output_excerpt, /FAILED/);
+  });
+
   it('asks for the check of each edited project', async (t) => {
     const project = (name) => Object.entries(STACK_FILES.python).map(([path, text]) => [`${name}/${path}`, text]);
     const session = createSession(t, { files: Object.fromEntries(['api', 'web', 'idle'].flatMap(project)), env: BUILD });

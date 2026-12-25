@@ -173,6 +173,8 @@ Nothing is written inside the checkout. The adapter resolves links and refuses a
 
 A session file contains commands, up to 4,096 characters of each command's output, paths and digests. It also keeps review findings. It contains no file contents, edit texts or search results, except for a short excerpt that a rule shows to Claude. Your prompts are saved only with a configured reviewer.
 
+The hook masks common credentials such as API keys, password assignments and bearer tokens in shell commands and output before evaluating and saving events. Replay uses the same masked text. Other secrets can remain readable, including in saved prompts and findings. Keep the state folder private and inspect session files before sharing them.
+
 Each hook starts a new Node.js process and replays the saved session. On an idle Apple silicon Mac one hook took about 0.23 seconds in a new session and 0.65 seconds after 2,000 calls.
 
 ## What is verified
