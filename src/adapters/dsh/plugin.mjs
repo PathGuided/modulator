@@ -175,11 +175,11 @@ const USER_ONLY_SETTINGS = [
  * `dsh` copies the project's `.env` into its own environment. It refuses `DSH_*` names there, but not the
  * shared names. Settings that only the user may choose are taken from their other sources.
  */
-function withoutProjectReviewSettings(ctx, env) {
+function withoutProjectSettings(ctx, env, keys) {
   const launch = ctx?.get?.('launchEnvironment');
   if (typeof launch?.getFrom !== 'function') return env;
   const trusted = { ...env };
-  for (const key of USER_ONLY_SETTINGS) {
+  for (const key of keys) {
     const found = launch.getFrom(key, ['process', 'user-env']);
     if (found) trusted[key] = found.value;
     else delete trusted[key];
@@ -277,7 +277,7 @@ export function resolveDshPluginConfig(options = {}, env = process.env) {
  * capability (`resolution.unsupportedRules`). Fails closed under Guarantee 2 if any other enabled rule needs one.
  */
 export function attachDshModulator(ctx, options = {}) {
-  const env = withoutProjectReviewSettings(ctx, options.env ?? process.env);
+  const env = withoutProjectSettings(ctx, options.env ?? process.env, USER_ONLY_SETTINGS);
   const cfg = resolveDshPluginConfig(options, env);
   const clock = typeof options.clock === 'function' ? options.clock : () => Date.now();
   const strictActivation = options.strictActivation !== false;
@@ -892,7 +892,9 @@ export function attachDshModulator(ctx, options = {}) {
       const host = reviewHost(); // Refuses to start a real host from a stand-in.
       return cfg.witnessHost === 'pi'
         ? await findWitnesses({ // `pi` comes from the PATH.
-          ...params, reviewDepth: cfg.reviewDepth, env: { ...env, PI_MODULATOR_WITNESS_TIMEOUT_MS: String(cfg.witnessTimeoutMs) },
+          ...params, reviewDepth: cfg.reviewDepth,
+          // Pi and its providers read their own settings, including PI_CODING_AGENT_DIR and endpoint URLs.
+          env: { ...withoutProjectSettings(ctx, env, Object.keys(env)), PI_MODULATOR_WITNESS_TIMEOUT_MS: String(cfg.witnessTimeoutMs) },
         })
         : await findDshWitnesses({ ...params, host, timeoutMs: cfg.witnessTimeoutMs });
     } catch (error) {

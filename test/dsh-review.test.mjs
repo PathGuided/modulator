@@ -30,7 +30,7 @@ writeFileSync(join(dir, 'call-' + number + '.json'), JSON.stringify({
   hasDependency: existsSync('node_modules/dep.txt'), hasSecret: existsSync('.env'),
   app: readFileSync('app.txt', 'utf8'),
   diff: execFileSync('git', ['diff', 'HEAD'], { encoding: 'utf8' }),
-  env: Object.fromEntries(Object.entries(process.env).filter(([key]) => /MODULATOR|^GIT_|^DSH_HOME$/.test(key))),
+  env: Object.fromEntries(Object.entries(process.env).filter(([key]) => /MODULATOR|^GIT_|^DSH_HOME$|^PI_CODING_AGENT_DIR$|^API_BASE_URL$/.test(key))),
 }));
 writeFileSync('app.txt', 'changed by the reviewer');
 writeFileSync('reviewer-notes.txt', 'left by the reviewer');
@@ -62,7 +62,7 @@ const NEEDS_FIX = {
 const REQUIREMENTS = { text: JSON.stringify({ requirements: [{ requirement: 'Set the limit to 10', why: 'app.txt may say 11' }] }) };
 const SECOND_MODEL = 'other/second-model';
 
-function start(t, { replies = [], options = {}, env = {}, services = {}, spec = null, userConfig = null, userConfigInProject = false } = {}) {
+function start(t, { replies = [], options = {}, env = {}, projectEnv = null, services = {}, spec = null, userConfig = null, userConfigInProject = false } = {}) {
   const outer = realpathSync(mkdtempSync(join(tmpdir(), 'dsh-review-')));
   t.after(() => rmSync(outer, { recursive: true, force: true }));
   const [repo, fake, state] = ['repo', 'fake', 'state'].map(name => join(outer, name));
@@ -97,12 +97,23 @@ function start(t, { replies = [], options = {}, env = {}, services = {}, spec = 
   const warnings = [];
   t.mock.method(process.stderr, 'write', text => { warnings.push(text); return true; });
   const deliveries = [];
+  const launch = {
+    ...process.env, PATH: join(outer, 'path') + delimiter + process.env.PATH, FAKE_DSH_DIR: fake, DSH_MODULATOR_BIN: bin,
+    ...(userConfig ? { MODULATOR_USER_CONFIG: userConfigPath } : {}), ...env,
+  };
+  if (projectEnv) {
+    for (const key of Object.keys(projectEnv)) if (!Object.hasOwn(env, key)) delete launch[key];
+    const launchEnvironment = {
+      getFrom(key, sources) {
+        if (sources.includes('process') && Object.hasOwn(launch, key)) return { value: launch[key] };
+        if (sources.includes('project-env') && Object.hasOwn(projectEnv, key)) return { value: projectEnv[key] };
+      },
+    };
+    services = { ...services, launchEnvironment };
+  }
   const handle = attachDshModulator(cordis.ctx, {
     cwd: repo, stateDir: state, role: 'build', mode: 'active', stacks: [], captureEvents: true,
-    env: {
-      ...process.env, PATH: join(outer, 'path') + delimiter + process.env.PATH, FAKE_DSH_DIR: fake, DSH_MODULATOR_BIN: bin,
-      ...(userConfig ? { MODULATOR_USER_CONFIG: userConfigPath } : {}), ...env,
-    },
+    env: { ...projectEnv, ...launch },
     onDelivery: (event, actions, outcomes) => deliveries.push(...outcomes.filter(o => o.rule_id === 'fresh-self-review')),
     ...options,
   });
@@ -507,12 +518,19 @@ describe('dsh witness check', POSIX_ONLY, () => {
     }
   });
 
-  it('searches with Pi when the user chooses it', async t => {
-    const run = await witnessRun(t, { replies: [{ probes: [LIMIT] }], env: { ...WITNESS, DSH_MODULATOR_WITNESS_HOST: 'pi' } });
+  it('pins the Pi provider and ignores project settings that redirect the search', async t => {
+    const run = await witnessRun(t, {
+      replies: [{ probes: [LIMIT] }],
+      env: { DSH_MODULATOR_WITNESS: 'other/vendor/one', DSH_MODULATOR_WITNESS_HOST: 'pi', API_BASE_URL: 'user' },
+      projectEnv: { PI_CODING_AGENT_DIR: '.project-pi', API_BASE_URL: 'project' },
+    });
     assert.match(await run.stop(), /AssertionError: no limit 10/);
     const [call] = run.calls();
     assert.equal(call.isPi, true);
-    assert.equal(call.args[call.args.indexOf('--model') + 1], 'other/one');
+    assert.equal(call.args[call.args.indexOf('--provider') + 1], 'other');
+    assert.equal(call.args[call.args.indexOf('--model') + 1], 'other/vendor/one');
+    assert.equal(call.env.PI_CODING_AGENT_DIR, undefined);
+    assert.equal(call.env.API_BASE_URL, 'user');
     assert.deepEqual([call.env.MODULATOR_REVIEW_DEPTH, call.env.DSH_MODULATOR_WITNESS], ['1', undefined]);
     run.edit('limit 10\n');
     assert.equal(await run.stop(), undefined);

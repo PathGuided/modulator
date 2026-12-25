@@ -397,6 +397,8 @@ export async function findWitnesses({
     const { launchError, code, reason, stderr, usage } = await runPiOnce([
       '--mode', 'json', '--no-session', '--no-approve', '--no-extensions', '--no-mcp', '--no-skills',
       '--no-prompt-templates', '--no-themes', '--no-context-files', '--tools', 'read,bash,write,grep,find,ls',
+      // Pi can treat a qualified name alone as a model ID on another signed-in provider.
+      ...(model.includes('/') ? ['--provider', model.split('/', 1)[0]] : []),
       '--model', model, ...(thinking ? ['--thinking', thinking] : []), '-p',
     ], {
       cwd: adversary.path, input: searchPrompt({ task, witnessDir }), signal: AbortSignal.any([limit, searchTimeout]),
