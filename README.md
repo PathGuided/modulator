@@ -80,7 +80,7 @@ Inspect or change behavior at any time:
 
 Both headless plugins live in this repository with zero runtime npm dependencies (`src/adapters/dsh/plugin.mjs` and `src/adapters/opencode/plugin.mjs`) and accept shared `MODULATOR_*` environment variables (`MODULATOR_ROLE`, `MODULATOR_MODE`, `MODULATOR_STACK`, `MODULATOR_DISABLE_RULES`, `MODULATOR_STATE_DIR`). Follow the setup snippets in:
 - **[DeepSeek Harness (`dsh`) adapter guide](docs/adapters/dsh-adapter.md)** (`4/7` capabilities)
-- **[OpenCode adapter guide](docs/adapters/opencode-adapter.md)** (`2/7` capabilities)
+- **[OpenCode adapter guide](docs/adapters/opencode-adapter.md)** (`2/7` capabilities, `3/7` on OpenCode 2.x)
 - **[Getting Started walkthrough](docs/getting-started.md)** (2-minute harness quickstarts + `$0` disposable sandbox lab)
 
 ### 4. Run one unattended build or review (experimental)
@@ -172,13 +172,14 @@ To mine recurring failures from existing transcripts and test whether a candidat
 
 ## Harness Support and Extensibility
 
-Every adapter declares a 7-flag [capability manifest](schema/adapter-capabilities.schema.json). Rules of the bundled universal pack that a host cannot run are off, and the plugin names them when it starts. **Every rule you ask for fails closed:** if a team rule or a stack you name requires a capability the host adapter lacks, activation stops before any model call rather than silently downgrading a refusal, transform, or isolated review into text advice. Check pack compatibility offline with `modulator explain --adapter <pi|dsh|opencode>` or `modulator rule validate <pack> --adapter <pi|dsh|opencode>`.
+Every adapter declares a 7-flag [capability manifest](schema/adapter-capabilities.schema.json). Rules of the bundled universal pack that a host cannot run are off, and the plugin names them when it starts. **Every rule you ask for fails closed:** if a team rule or a stack you name requires a capability the host adapter lacks, activation stops before any model call rather than silently downgrading a refusal, transform, or isolated review into text advice. Check pack compatibility offline with `modulator explain --adapter <pi|dsh|opencode|opencode2>` or `modulator rule validate <pack> --adapter <pi|dsh|opencode|opencode2>`.
 
 | Harness | Surface | Capabilities (`7`) | Default Universal Pack Compatibility |
 | --- | --- | --- | --- |
 | **[Pi](extensions/modulator.ts)** (`>= 1.9`) | Interactive + headless + 4 skills | **7 / 7** (`tell`, `change_input`, `change_output`, `refuse_call`, `refuse_finish`, `isolated_review`, `cancel_observation`) | 21/23 universal rules + TypeScript & Elixir stack packs activate out of the box; `inspect-diff` and `verify-after-edit` are off by default in every harness. |
 | **[DeepSeek Harness (`dsh`)](docs/adapters/dsh-adapter.md)** (`0.3.0-rc.4`) | Headless Cordis plugin | **4 / 7** (`tell`, `change_output`, `refuse_call`, `refuse_finish`) | 17/23 universal rules + TypeScript & Elixir stack packs activate out of the box; `fresh-self-review` is off. The three time-limit rules turn themselves off, because `dsh` already limits commands. |
 | **[OpenCode](docs/adapters/opencode-adapter.md)** (`1.18.31`) | Headless `opencode run` plugin | **2 / 7** (`tell`, `refuse_call`) | 10/23 universal rules activate out of the box; output-rewrite, finish-refusal, and review rules are off. The three time-limit rules turn themselves off, because OpenCode already limits commands. |
+| **[OpenCode 2.x](docs/adapters/opencode-adapter.md#opencode-2x)** (`2.6.7`) | Terminal UI and `opencode run` plugin | **3 / 7** (`tell`, `change_output`, `refuse_call`) | 12/23 universal rules activate out of the box; finish-refusal and review rules are off. The three time-limit rules turn themselves off. |
 
 In local mock-server probes of both `dsh` and OpenCode, `silent` mode produced HTTP methods, URLs, and normalized request bodies byte-for-byte identical to the unmodulated host. See [`docs/adapters/README.md`](docs/adapters/README.md) for the capability matrix and instructions for **[adding a new harness adapter](docs/adapters/README.md#adding-a-new-harness-adapter)**.
 

@@ -97,6 +97,8 @@ MODULATOR_ROLE=build \
 opencode run "Inspect the repository and summarize its layout."
 ```
 
+OpenCode 2.x needs the folder instead of the file, in your global config. See [OpenCode 2.x](./adapters/opencode-adapter.md#opencode-2x).
+
 If you name a stack with `MODULATOR_STACK`, activation stops, because each stack pack has a finish check. Leave the stack to [automatic detection](./cli-and-configuration.md#automatic-stack-packs), or disable that check. See the [OpenCode adapter guide](./adapters/opencode-adapter.md) for replacing finish-refusal stack rules with `tool_result` reminders in `.modulator/pack.json`.
 
 ---
