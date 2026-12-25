@@ -2,9 +2,9 @@
   "schema_version": "pathguided-modulator-rule-pack/v2",
   "pack_id": "pathguided-stack-rust",
   "layer": "stack",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "owner": "pathguided",
-  "digest": "sha256:73c6f6180b3467f65caf8525496015044f7fc8c292266abbc852ceccc0b77bf3",
+  "digest": "sha256:f73bb11f2c7d1c88d7b7896ee189c84a9996c1897d850a6d1d4ce152818de116",
   "description": "Conservative stack pack for Rust projects that use Cargo.",
   "rules": [
     {
@@ -27,7 +27,7 @@
         }
       },
       "do": {
-        "tell": "Rust code or a Cargo manifest changed. Before finishing, run `cargo test` for the whole workspace, or `cargo check --all-targets` if the tests cannot run here."
+        "tell": "For each changed Cargo workspace, reuse a passing full check on the latest inputs. A check of a sibling or an earlier revision leaves it unverified. Where coverage is missing, run the permitted workspace check, such as `cargo test` or `cargo check --all-targets`."
       },
       "expect": {
         "detector": "command_passed_for_head",
