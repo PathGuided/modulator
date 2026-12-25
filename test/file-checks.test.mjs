@@ -870,3 +870,59 @@ test('Flutter resume retains a staged deletion until the source is restored', as
   });
   assert.equal(restored.isOpen(), false, 'resuming again keeps the original production baseline');
 });
+
+// node --test --test-name-pattern='all seven stack checks' test/file-checks.test.mjs
+test('all seven stack checks survive a shared finish attempt and clear independently', async t => {
+  installTools(t, 'go', 'cargo', 'pytest', 'mypy', 'tsc', 'mix', 'flutter');
+  const stackPacks = bundled(...Object.keys(projects), 'flutter', 'flutter-strict');
+  const checks = [
+    ['ts-typecheck-before-finish', 'tsc --noEmit'],
+    ['elixir-compile-and-test-before-finish', 'cd console && mix test'],
+    ['go-check-before-finish', 'cd api && go test ./...'],
+    ['rust-check-before-finish', 'cd core && cargo test --workspace'],
+    ['python-pytest-before-finish', 'cd worker && pytest', { text: PYTEST_PASSED }],
+    ['python-mypy-before-finish', 'cd worker && mypy .'],
+    ['flutter-check-before-finish', 'cd mobile && flutter analyze', analyzed],
+  ];
+  const s = await startSession(t, {
+    stackPacks, review: true,
+    files: {
+      ...projects['typescript-node'].files,
+      ...nested('console', projects.elixir.files),
+      ...nested('api', projects.go.files),
+      ...nested('core', projects.rust.files),
+      ...nested('mobile', flutterFiles),
+      ...nested('worker', { 'pyproject.toml': '[tool.mypy]\n[tool.pytest.ini_options]', 'app.py': '' }),
+    },
+  });
+  const ids = checks.map(([id]) => id);
+  const pending = () => ids.filter(id => s.isOpen(id));
+  const found = discoverPacks({ registry, repoPath: s.cwd, detectStacks: true, includeUniversal: false });
+  assert.ok(found.ok, found.errors.join('\n'));
+  const automatic = found.packs.flatMap(({ pack }) => pack.rules.filter(rule => rule.if_ignored?.refuse).map(rule => rule.id));
+  assert.deepEqual(automatic.toSorted(), ids.filter(id => id !== 'flutter-check-before-finish').toSorted());
+  await s.edit('notes.txt', 'No source change');
+  assert.deepEqual(pending(), []);
+  for (const file of ['src/app.ts', 'console/lib/app.ex', 'api/main.go', 'core/src/lib.rs', 'worker/app.py', 'mobile/lib/app.dart']) {
+    await s.edit(file, 'changed');
+  }
+  assert.deepEqual(pending(), ids);
+  await s.bash('cd worker && pytest --cache-show');
+  await s.bash('cd api && go test ./...', { exitCode: 1 });
+  await s.bash('cd api && go build ./...');
+  const refusal = await s.finish();
+  assert.equal(refusal.refused, true);
+  assert.deepEqual(refusal.ruleIds.toSorted(), ids.toSorted());
+  for (const id of ids) assert.ok(refusal.reason.includes(id), id);
+  assert.deepEqual(s.reviews, [], 'the outstanding checks precede review');
+  for (const [index, [, command, result]] of checks.entries()) {
+    await s.bash(command, result);
+    assert.deepEqual(pending(), ids.slice(index + 1), command);
+  }
+  await s.edit('worker/app.py', 'revised');
+  assert.deepEqual(pending(), ['python-pytest-before-finish', 'python-mypy-before-finish']);
+  await s.bash('cd worker && mypy .');
+  await s.bash('cd worker && pytest', { text: PYTEST_PASSED });
+  assert.equal((await s.finish()).accepted, true);
+  assert.deepEqual(s.reviews, ['pass']);
+});
