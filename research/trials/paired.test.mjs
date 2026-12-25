@@ -45,3 +45,29 @@ test('Partial trials preserve known spend without contributing paired results', 
   assert.deepEqual(summarize(plan, result), []);
   assert.throws(() => summarize(plan, { ...result, scores: [] }), /partial costs/);
 });
+
+test('Scoring and registration require a real UTC calendar date', () => {
+  const { plan, run } = fixture();
+  const result = { ...score(plan, { ...run, date: '2024-02-29' }), finding: 'Tie', next: 'Repeat', decision: 'hold' };
+  assert.equal(summarize(plan, result).length, 4);
+  for (const date of ['2025-02-29', '2026-13-01', ['2026-01-01']]) {
+    assert.throws(() => score(plan, { ...run, date }), /UTC start date/);
+    assert.throws(() => summarize(plan, { ...result, date }), /UTC start date/);
+  }
+});
+
+test('An exact-budget trial costs the same in any completion order', () => {
+  const plan = { ...fixture().plan, repeats: 1250, budgetUsd: 1000 };
+  const { jobs, planHash } = assignments(plan);
+  const outcomes = jobs.map((job, i) => ({ ...job, mark: 'P', usd: i % 2 ? 0.01 : 0.19 }));
+  const run = { planHash, date: '2026-12-25', outcomes };
+  const result = score(plan, run);
+  outcomes.sort((a, b) => a.usd - b.usd);
+  assert.deepEqual(score(plan, run), result);
+  const report = { ...result, finding: 'Tie', next: 'Repeat', decision: 'hold' };
+  assert.equal(summarize(plan, report).length, 4);
+  outcomes[0].usd += 0.01;
+  assert.throws(() => score(plan, run), /Budget exceeded/);
+  report.scores[0].usd += 0.01;
+  assert.throws(() => summarize(plan, report), /Budget exceeded/);
+});

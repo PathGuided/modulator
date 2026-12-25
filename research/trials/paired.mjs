@@ -1,7 +1,7 @@
 // Offline assignment and scoring. Only the study-specific runner sees model replies.
 import { readFileSync } from 'node:fs';
 import { createSeededRng } from '../../src/eval/stats.mjs';
-import { checkPlan, digest } from './registry.mjs';
+import { checkBudget, checkDate, checkPlan, digest, sumUsd } from './registry.mjs';
 
 export function assignments(plan) {
   checkPlan(plan);
@@ -26,22 +26,20 @@ const key = ({ model, repeat, task, arm }) => JSON.stringify([model, repeat, tas
 export function score(plan, run) {
   checkPlan(plan);
   if (run.planHash !== digest(plan)) throw new Error('Plan changed');
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(run.date)) throw new Error('Expected UTC start date');
+  checkDate(run.date);
   const rows = new Map();
-  let total = 0;
   for (const row of run.outcomes) {
     if (rows.has(key(row))) throw new Error('Duplicate assignment');
     if (!['P', 'F', 'I', 'C'].includes(row.mark) || !Number.isFinite(row.usd) || row.usd < 0) {
       throw new Error('Missing outcome or cost');
     }
     rows.set(key(row), row);
-    total += row.usd;
   }
-  if (total > plan.budgetUsd + 1e-10) throw new Error('Budget exceeded');
   const scores = [];
   for (const model of plan.models) {
     for (const arm of Object.keys(plan.arms)) {
-      let marks = '', usd = 0;
+      let marks = '';
+      const charges = [];
       for (let repeat = 1; repeat <= plan.repeats; repeat++) {
         for (const task of plan.tasks) {
           const id = key({ model, repeat, task, arm });
@@ -49,13 +47,14 @@ export function score(plan, run) {
           if (!row) throw new Error('Missing assignment ' + id);
           rows.delete(id);
           marks += row.mark;
-          usd += row.usd;
+          charges.push(row);
         }
       }
-      scores.push({ model, arm, marks, usd: Number(usd.toFixed(12)) });
+      scores.push({ model, arm, marks, usd: sumUsd(charges) });
     }
   }
   if (rows.size) throw new Error('Unexpected assignment');
+  checkBudget(plan, scores);
   return { planHash: run.planHash, date: run.date, scores };
 }
 
