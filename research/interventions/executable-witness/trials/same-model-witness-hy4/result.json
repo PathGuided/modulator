@@ -1,0 +1,21 @@
+{
+  "planHash": "14dfdc6f27f640f664e123dcca0a24fc70723a84174eed9df17c5ec69f29c481",
+  "date": "2026-12-25",
+  "scores": [
+    {
+      "model": "openrouter-fireworks/tencent/hy4-flash",
+      "arm": "baseline",
+      "marks": "FFFFFFFFFFFFPPPPPP",
+      "usd": 0
+    },
+    {
+      "model": "openrouter-fireworks/tencent/hy4-flash",
+      "arm": "witness-self",
+      "marks": "FFPFFFFFFPFPPPPPPP",
+      "usd": 0.2236
+    }
+  ],
+  "finding": "witness-self rescued 3/12 failures (25.0%, 3x static review 1/12) with 0/6 passing controls broken (0/6 even edited!) at $0.0124/run (65% cheaper than static review). Earned PR #304 (--witness self and init --witness auto fallback).",
+  "next": "Use cross-family witness whenever two providers are available; fall back to self on single-provider setups.",
+  "decision": "advance"
+}

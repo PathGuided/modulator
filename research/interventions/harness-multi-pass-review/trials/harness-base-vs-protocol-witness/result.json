@@ -1,0 +1,39 @@
+{
+  "planHash": "96d22aeea6b9172fac66227f2c103329f9d06d8faf65f90bca9cfc4b04444bc0",
+  "date": "2026-12-25",
+  "scores": [
+    {
+      "model": "openrouter-tencent/tencent/hy4.1-flash",
+      "arm": "stock",
+      "marks": "CPPFCP",
+      "usd": 0.1778
+    },
+    {
+      "model": "openrouter-tencent/tencent/hy4.1-flash",
+      "arm": "main",
+      "marks": "PFFFCP",
+      "usd": 0.3106
+    },
+    {
+      "model": "openrouter-tencent/tencent/hy4.1-flash",
+      "arm": "harness-base",
+      "marks": "PPPFPP",
+      "usd": 0.3602
+    },
+    {
+      "model": "openrouter-tencent/tencent/hy4.1-flash",
+      "arm": "protocol",
+      "marks": "PPPFPP",
+      "usd": 0.32
+    },
+    {
+      "model": "openrouter-tencent/tencent/hy4.1-flash",
+      "arm": "protocol-witness",
+      "marks": "PFFFPP",
+      "usd": 0.3191
+    }
+  ],
+  "finding": "harness-base (without --protocol!) scored 5/6 (83.3%, +3/-0 over Pi main 2/6), proving --protocol was not the main single-model driver. Transcript inspection showed the reviewer wrote and ran live probe scripts in review-2 and verified repairs in review-3. Meanwhile, protocol-witness dropped to 3/6 because --witness silently set replacesReview: true, turning off the 3-pass bash self-review.",
+  "next": "Complete Pi parity ablation (M19) separating REVIEW_AUDIT_GUIDE + multi-pass from disposable-copy bash, and evaluate cost/latency tradeoffs before changing Pi defaults.",
+  "decision": "advance"
+}

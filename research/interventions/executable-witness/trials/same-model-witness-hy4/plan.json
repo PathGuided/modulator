@@ -1,0 +1,48 @@
+{
+  "id": "same-model-witness-hy4",
+  "design": "retrospective",
+  "stage": "build",
+  "field": "Immunology (two-signal verification) under single-provider constraints",
+  "mechanism": "Allow the build model itself to run the isolated two-signal witness search when no second provider is configured.",
+  "hypothesis": "Same-model executable witness rescues more failures than single-pass static review while keeping 0/6 passing-control breakage.",
+  "trigger": "Post-build scrutiny on 12 failing and 6 passing JS/TS builds.",
+  "arms": {
+    "baseline": "Starting pre-scrutiny patch state (12 failing builds, 6 passing controls).",
+    "witness-self": "Shipped two-signal executable witness using the same model family as the builder."
+  },
+  "primary": [
+    "baseline",
+    "witness-self"
+  ],
+  "tasks": [
+    "js-f01",
+    "js-f02",
+    "js-f03",
+    "js-f04",
+    "js-f05",
+    "js-f06",
+    "js-f07",
+    "js-f08",
+    "js-f09",
+    "js-f10",
+    "js-f11",
+    "js-f12",
+    "js-g01",
+    "js-g02",
+    "js-g03",
+    "js-g04",
+    "js-g05",
+    "js-g06"
+  ],
+  "models": [
+    "openrouter-fireworks/tencent/hy4-flash"
+  ],
+  "repeats": 1,
+  "seed": 2026122506,
+  "settings": "OpenRouter Fireworks route, high reasoning, isolated sandbox, shipped two-signal probe verification.",
+  "budgetUsd": 0.5,
+  "source": "ed2451f (modulator main) evaluated on 18 fixed JS/TS candidate patches (12 fails + 6 passing controls).",
+  "outcome": "Independent offline acceptance grader pass (P) or failure (F).",
+  "decision": "Advance --witness self as a single-provider fallback if it rescues >= 3/12 failures (3x static review 1/12) with 0/6 regressions.",
+  "limits": "Substantially weaker than cross-family witness (3/12 vs 7/12 on the same 12 failures) due to same-model cognitive monoculture; from-scratch rep-1 follow-up on HY4.1 Flash scored 2/6."
+}

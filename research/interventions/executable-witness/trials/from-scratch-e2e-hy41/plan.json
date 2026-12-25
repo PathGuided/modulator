@@ -1,0 +1,39 @@
+{
+  "id": "from-scratch-e2e-hy41",
+  "design": "retrospective",
+  "stage": "build",
+  "field": "Immunology (two-signal verification) and cross-family adversarial testing",
+  "mechanism": "Require an executable behavioral counterexample verified in a fresh disposable copy before interrupting a finished build.",
+  "hypothesis": "Cross-family executable witnesses increase full-task pass rate from scratch over vanilla builds and static self-review without increasing wall-clock time or breaking passing tasks.",
+  "trigger": "After finish gates pass on an uncommitted build.",
+  "arms": {
+    "stock": "Vanilla Pi build with no extensions or review rules.",
+    "main": "Shipped Modulator build mode with single-pass read-only fresh-self-review.",
+    "jit-splice": "Modulator build mode with static review disabled and a single zero-LLM finish-time sequence-splice/perturbation nudge.",
+    "protocol": "modulator-harness build --pi-tools --protocol (pre-flight plan, verified receipts, 3-pass bash self-review).",
+    "main-witness": "Shipped Modulator build mode with --modulator-witness meta/muse-ember-1.1 replacing static self-review."
+  },
+  "primary": [
+    "stock",
+    "main-witness"
+  ],
+  "tasks": [
+    "dev-ts-1",
+    "dev-ts-2",
+    "dev-js-1",
+    "dev-js-2",
+    "dev-js-3",
+    "dev-ex-1"
+  ],
+  "models": [
+    "openrouter-tencent/tencent/hy4.1-flash"
+  ],
+  "repeats": 2,
+  "seed": 2026122508,
+  "settings": "OpenRouter Tencent route, high reasoning, 35m wall-clock cutoff per build, isolated sandbox, interleaved arm rotation per task-repeat. Witness model: openrouter-meta/meta/muse-ember-1.1.",
+  "budgetUsd": 3,
+  "source": "705c623 (modulator main) evaluated on 6 multi-stack private development benchmarks (2 TypeScript, 3 Node ESM, 1 Elixir/OTP) x 2 repeats = 60 clean from-scratch builds.",
+  "outcome": "Independent offline acceptance grader pass (P), behavioral failure (F), or 35m wall-clock cutoff (C).",
+  "decision": "Advance if main-witness improves pass rate over both stock and main with zero paired regressions against stock.",
+  "limits": "Development benchmarks (not sealed holdouts); single builder family in this trial (replicated on Muse Ember 1.1 in from-scratch-e2e-ember)."
+}

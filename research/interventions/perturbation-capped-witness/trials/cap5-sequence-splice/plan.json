@@ -1,0 +1,48 @@
+{
+  "id": "cap5-sequence-splice",
+  "design": "retrospective",
+  "stage": "build",
+  "field": "Stateful fuzzing and dynamic perturbation testing",
+  "mechanism": "Increase probe cap (3 -> 5) and explicitly prompt for chained sequence splicing and fault injection.",
+  "hypothesis": "Higher probe cap plus perturbation guidance rescues >= 9/12 JS/TS failures (vs 7/12 for shipped cap=3) with 0/6 broken.",
+  "trigger": "Post-build witness search on 12 failing and 6 passing JS/TS patches.",
+  "arms": {
+    "baseline": "Starting patches (12 JS/TS failures + 6 passing controls).",
+    "perturb-cap5": "Cross-family Muse Ember 1.1 witness with MAX_WITNESSES=5 and dynamic perturbation prompt."
+  },
+  "primary": [
+    "baseline",
+    "perturb-cap5"
+  ],
+  "tasks": [
+    "js-f01",
+    "js-f02",
+    "js-f03",
+    "js-f04",
+    "js-f05",
+    "js-f06",
+    "js-f07",
+    "js-f08",
+    "js-f09",
+    "js-f10",
+    "js-f11",
+    "js-f12",
+    "js-g01",
+    "js-g02",
+    "js-g03",
+    "js-g04",
+    "js-g05",
+    "js-g06"
+  ],
+  "models": [
+    "openrouter-fireworks/tencent/hy4-flash"
+  ],
+  "repeats": 1,
+  "seed": 2026122510,
+  "settings": "OpenRouter Fireworks (builder repair) + Meta (witness), high reasoning, MAX_WITNESSES=5.",
+  "budgetUsd": 0.8,
+  "source": "ed2451f (modulator main) with cap=5 and perturbation prompt across 18 JS/TS patches.",
+  "outcome": "Independent offline acceptance grader pass (P) or failure (F).",
+  "decision": "Advance only if >= 9/12 rescued with 0/6 broken; otherwise keep shipped MAX_WITNESSES=3.",
+  "limits": "Evaluated on JS/TS patch cohort only."
+}

@@ -1,0 +1,21 @@
+{
+  "planHash": "9869da56cc5263f82e22f7065a508be1cdce7259214e1a6445df5ac20eba7e61",
+  "date": "2026-12-25",
+  "scores": [
+    {
+      "model": "openrouter-meta/meta/muse-ember-1.1",
+      "arm": "main-witness",
+      "marks": "PPFFPP",
+      "usd": 0.3648
+    },
+    {
+      "model": "openrouter-meta/meta/muse-ember-1.1",
+      "arm": "harness-review-witness",
+      "marks": "FPPFPP",
+      "usd": 0.5944
+    }
+  ],
+  "finding": "harness-review-witness tied main-witness at 4/6 (+1/-1: passed dev-js-1 where all other Ember arms failed, but missed dev-ts-1) at +63% cost ($0.0991 vs $0.0608/run) and +3.7m latency.",
+  "next": "Hold pending HY4.1 Flash companion run; do not make two-stage stacking default for Muse Ember 1.1.",
+  "decision": "hold"
+}

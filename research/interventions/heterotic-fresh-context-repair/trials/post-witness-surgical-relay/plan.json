@@ -1,0 +1,39 @@
+{
+  "id": "post-witness-surgical-relay",
+  "design": "retrospective",
+  "stage": "build",
+  "field": "Evolutionary biology (heterosis / hybrid vigor) and neuroscience (sleep consolidation)",
+  "mechanism": "Clear working-memory fixation and model monoculture simultaneously by handing finished diffs to a 0-token fresh-context cross-family surgical repairer.",
+  "hypothesis": "Fresh-context cross-family surgical relay rescues >= 2/6 brutal post-witness residual failures (JS + Rust) with 0/3 passing controls broken.",
+  "trigger": "Post-build fresh-context takeover on finished uncommitted patches.",
+  "arms": {
+    "baseline": "Starting patches (6 post-witness failures across JS and Rust + 3 passing JS/TS controls).",
+    "heterotic-relay": "0-token fresh-context cross-family model (opposite of builder) instructed to prove any defect by execution before editing."
+  },
+  "primary": [
+    "baseline",
+    "heterotic-relay"
+  ],
+  "tasks": [
+    "js-f01",
+    "js-f02",
+    "js-f03",
+    "js-f04",
+    "rs-f01",
+    "rs-f02",
+    "js-g01",
+    "ts-g02",
+    "ts-g03"
+  ],
+  "models": [
+    "cross-family-hy41-ember"
+  ],
+  "repeats": 1,
+  "seed": 2026122518,
+  "settings": "OpenRouter Tencent/Meta cross-family pairing, high reasoning, vanilla Pi (no modulator extension), 18m cutoff.",
+  "budgetUsd": 0.4,
+  "source": "Cross-disciplinary pilot on 6 post-witness failures from M8/M16b/M9 + 3 passing controls (9 runs).",
+  "outcome": "Independent offline acceptance grader pass (P) or failure (F).",
+  "decision": "Advance if >= 2/6 full post-witness rescues with 0/3 controls broken; hold if partial signal at low cost.",
+  "limits": "Evaluated only on residual failures that already survived cross-family witness (not tested as a first-line replacement for witness)."
+}

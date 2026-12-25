@@ -1,0 +1,21 @@
+{
+  "planHash": "e360118748e01acec46bb6f0256610658e4babd3b9785b0f8f26f2b121d8b8c1",
+  "date": "2026-12-25",
+  "scores": [
+    {
+      "model": "cross-family-hy41-ember",
+      "arm": "baseline",
+      "marks": "FFFFFFPPP",
+      "usd": 0
+    },
+    {
+      "model": "cross-family-hy41-ember",
+      "arm": "fmea-witness",
+      "marks": "FFFFFFPPP",
+      "usd": 0.2869
+    }
+  ],
+  "finding": "0/6 full rescues ($0.0319/run, 6.8m; partially improved js-f01 from 10/12 to 11/12) with 0/3 passing controls broken. Phase-1 checklists accurately extracted exact precedence invariants, yet post-hoc 3-probe witnesses still plateaued on deep residual bugs.",
+  "next": "Retire Phase-1 FMEA injection in witness.mjs; test inverting the arrow of time with pre-build cross-family contract tests instead.",
+  "decision": "retire"
+}

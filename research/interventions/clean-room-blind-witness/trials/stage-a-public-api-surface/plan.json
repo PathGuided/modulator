@@ -1,0 +1,33 @@
+{
+  "id": "stage-a-public-api-surface",
+  "design": "retrospective",
+  "stage": "build",
+  "field": "Aerospace N-version clean-room verification and double-blind clinical trials",
+  "mechanism": "Eliminate builder-diff anchoring by blinding the witness adversary to implementation logic while supplying exact public API signatures.",
+  "hypothesis": "Clean-room blind probes rescue failures missed by white-box witnesses and break same-model anchoring.",
+  "trigger": "Post-build verification on failing JS/TS patches.",
+  "arms": {
+    "baseline": "Starting failing build patches.",
+    "blind-witness": "Clean-room adversary seeing only spec + base HEAD + extracted PUBLIC_API_SURFACE.md, followed by two-signal replay and repair."
+  },
+  "primary": [
+    "baseline",
+    "blind-witness"
+  ],
+  "tasks": [
+    "js-f01",
+    "js-f05"
+  ],
+  "models": [
+    "openrouter-tencent/tencent/hy4.1-flash",
+    "openrouter-meta/meta/muse-ember-1.1"
+  ],
+  "repeats": 1,
+  "seed": 2026122511,
+  "settings": "OpenRouter Tencent and Meta routes, high reasoning, Stage-A screen (2 failing tasks x 2 witness models = 4 runs).",
+  "budgetUsd": 0.25,
+  "source": "ed2451f (modulator main) with clean-room API-surface extractor.",
+  "outcome": "Independent offline acceptance grader pass (P) or failure (F), plus probe compile validity rate.",
+  "decision": "Proceed to full 18-build confirmation only if Stage-A rescues >= 1/2 per arm; retire immediately if 0/4.",
+  "limits": "Stage-A screen only (stopped early on 0/4 per decision rule)."
+}

@@ -1,0 +1,39 @@
+{
+  "id": "unanchored-checklist-post-witness",
+  "design": "retrospective",
+  "stage": "build",
+  "field": "Aerospace FMEA and silicon formal property extraction",
+  "mechanism": "Decouple unanchored spec-invariant extraction from white-box diff inspection to combat branch-precedence blindness without losing visibility of missing guards.",
+  "hypothesis": "Arming white-box cross-family witness with an unanchored FMEA checklist rescues >= 2/6 hardest post-witness failures across Go, Rust, and JS with 0/3 controls broken.",
+  "trigger": "Pre-search tool-less FMEA call injected into witness searchPrompt.",
+  "arms": {
+    "baseline": "Starting patches (6 post-witness failures across Go, Rust, JS + 3 passing JS/TS controls).",
+    "fmea-witness": "Phase-1 tool-less FMEA checklist + shipped white-box cross-family executable witness."
+  },
+  "primary": [
+    "baseline",
+    "fmea-witness"
+  ],
+  "tasks": [
+    "go-f01",
+    "go-f02",
+    "rs-f01",
+    "rs-f02",
+    "js-f01",
+    "js-f02",
+    "js-g01",
+    "ts-g02",
+    "ts-g03"
+  ],
+  "models": [
+    "cross-family-hy41-ember"
+  ],
+  "repeats": 1,
+  "seed": 2026122522,
+  "settings": "OpenRouter Tencent/Meta cross-family pairing, medium thinking for Phase-1 FMEA extraction, high thinking for witness/repair, offline Go/Rust/Node toolchains.",
+  "budgetUsd": 0.6,
+  "source": "a035709 (modulator main) with Phase-1 FMEA checklist injection in src/adapters/pi/witness.mjs across 9 builds.",
+  "outcome": "Independent offline acceptance grader pass (P) or failure (F).",
+  "decision": "Advance if >= 2/6 brutal post-witness failures rescued with 0/3 controls broken; retire otherwise.",
+  "limits": "Tested specifically on residual failures that already survived standard cross-family witness (very high difficulty floor)."
+}

@@ -1,0 +1,21 @@
+{
+  "planHash": "6baab717d40c437e2fbc13b7ebc3b1c6ba49b5e8bf073879fda763600084807a",
+  "date": "2026-12-25",
+  "scores": [
+    {
+      "model": "cross-family-hy41-ember",
+      "arm": "baseline",
+      "marks": "FFFFFFPPP",
+      "usd": 0
+    },
+    {
+      "model": "cross-family-hy41-ember",
+      "arm": "heterotic-relay",
+      "marks": "FFPFFFPPP",
+      "usd": 0.1683
+    }
+  ],
+  "finding": "Rescued 1/6 brutal post-witness failures completely (js-f03 in 6.3m / $0.0156), eliminated half the remaining failing requirements on 2 more (js-f01, js-f02), made 0/2 edits on Rust, and broke 0/3 passing controls at just $0.0187/run (avg 3.6m). Below the >= 2/6 full-rescue standalone bar.",
+  "next": "Hold as a low-cost surgical pattern; candidate for a future test specifically triggered when frozen witness replay stays red after in-session repair.",
+  "decision": "hold"
+}
