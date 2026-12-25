@@ -41,7 +41,7 @@ import {
 import { citesSource, describeFinding, findingsToAnswer, quotesRequirement, REVIEW_OPT_OUT_REASON, withoutFindingDetails } from './isolated-review.mjs';
 import { reviewFinishFields } from './spawn-review.mjs';
 import { createStackSession, finishStackEvidence } from '../stack-session.mjs';
-import { SHELL_TOOLS } from '../../detectors/helpers.mjs';
+import { RE_SHELL_REWRITE, SHELL_TOOLS } from '../../detectors/helpers.mjs';
 import { powerShellToPosix, readPowerShellResult } from '../../shell-command.mjs';
 import { PARENT_LIMIT_REASONS, describeUnresolvedChecks } from '../unresolved-checks.mjs';
 
@@ -412,6 +412,7 @@ export function createPiHookController({
   }
 
   const caps = adapter.getCapabilities();
+  const trackShellEdits = engine.usesDetector?.('edits_unchecked') ?? true;
   const maxElapsedMs = caps.budgets?.parent_task_limits?.max_elapsed_ms ?? null;
 
   let sessionCwd = cwd;
@@ -1215,6 +1216,9 @@ export function createPiHookController({
       diffReads,
       diffOutput: rawText,
       diffTruncated: Boolean(event.details?.truncation?.truncated),
+      // A later commit removes these paths from the working tree diff at finish.
+      includeGit: trackShellEdits && role === 'build' && SHELL_TOOLS.has(toolName) &&
+        !isError && !cancelled && RE_SHELL_REWRITE.test(checked.command ?? ''),
       extraFacts: shellFact(),
       ...stackSession.contexts(tracked?.startDigests, exitCode, checked.exitCode),
     });

@@ -475,10 +475,12 @@ function readShellCommand(command) {
 // Asks whether the model tried to check its work, so the result does not matter. An unknown
 // command counts, because it can be a build tool that is not listed anywhere here.
 function isCheckAttempt(event) {
-  if (event.observations?.test_runs?.length) return true;
-  if (!SHELL_TOOLS.has(event.tool)) return false;
+  const recordedRun = Boolean(event.observations?.test_runs?.length);
+  if (!SHELL_TOOLS.has(event.tool)) return recordedRun;
   if (typeof event.command !== 'string') return true;
   const { edits, rest } = readShellCommand(event.command);
+  // A recorded run can precede the edit in the same call, as in `pytest && sed -i ...`.
+  if (recordedRun && edits === null) return true;
   if (rest.split('\n').some((line) => RE_EXECUTION_CMD.test(line))) return true;
   return edits === null && rest.split(/\n|&&|;/)
     .some((text) => text.trim() && !RE_SHELL_LOOKUP.test(text) && !RE_SHELL_HOUSEKEEPING.test(text));
