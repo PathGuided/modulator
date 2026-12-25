@@ -4393,7 +4393,7 @@ test('offload-large-output preserves error CS1002, exit_code=1, and stored path 
   assert.equal(normalizeWindowsStoredPathInMessage(winRes.text, winStoredPath, 'darwin'), winRes.text);
 });
 
-async function startPathRules({ cwd, scratchDir, rules, saved = null }) {
+async function startPathRules({ cwd, scratchDir, rules, saved = null, sessionManager = null }) {
   const registry = createDefaultRegistry();
   const adapter = createPiAdapter({ cwd, scratchDir, registry, mode: 'active', enforceCheckoutBoundary: false });
   const engine = createEngine({
@@ -4403,6 +4403,7 @@ async function startPathRules({ cwd, scratchDir, rules, saved = null }) {
   const events = [];
   const controller = createPiHookController({ adapter, engine, cwd, role: 'build', onEvent: (event) => events.push(event) });
   const rt = createScriptedPiRuntime({ cwd });
+  if (sessionManager) rt.ctx.sessionManager = sessionManager;
   controller.attachToPi(rt.pi);
   await rt.emit('session_start', { role: 'build', mode: 'active' });
   if (saved) controller.restore(saved, saved.at(-1).turn);
@@ -4474,6 +4475,44 @@ test('after a compaction only removed reminders can repeat, and replayed and res
   }));
   const restored = await startPathRules({ cwd: repoDir, scratchDir, rules, saved });
   assert.deepEqual(selected(restored.engine.getRecords()), selected(engine.getRecords()));
+  // A later compaction still finds the reminders from before the restore.
+  assert.deepEqual(fired(await restored.run('read', { path: 'src/x.js' })), []);
+  await compact(restored.rt, ['path-5', 'path-7'], []);
+  assert.deepEqual(fired(await restored.run('read', { path: 'src/x.js' })), ['once', 'twice']);
+});
+
+test('after a compaction an inherited start rule is sent again, and one in the system prompt is not', async (t) => {
+  const { repoDir, scratchDir, cleanup } = makeTempGitRepo();
+  t.after(cleanup);
+  const rules = ['inherited', 'system'].map((id) =>
+    ({ id, when: { event: 'start', role: ['build', 'review'] }, do: { tell: `<${id}>` }, limit: { per_session: 1 } }));
+  let saved = [{ type: 'custom_message', customType: 'modulator-start', details: { role: 'build', rule_ids: ['inherited'] } }];
+  let context = saved;
+  const { rt } = await startPathRules({
+    cwd: repoDir, scratchDir, rules,
+    sessionManager: { getSessionId: () => 'pi-sess-001', getEntries: () => saved, buildContextEntries: () => context },
+  });
+  const prompt = async () => {
+    const event = {};
+    const result = await rt.emit('before_agent_start', event);
+    assert.equal(event.systemPromptOptions.sections.modulator_start, '<system>');
+    if (result?.message) {
+      const entry = { type: 'custom_message', ...result.message };
+      [saved, context] = [[...saved, entry], [...context, entry]];
+    }
+    return result?.message.content ?? null;
+  };
+  const compact = async () => {
+    context = [];
+    await rt.emit('session_compact');
+  };
+  assert.equal(await prompt(), null, 'the earlier message is still in the context');
+  await compact();
+  assert.equal(await prompt(), '<inherited>');
+  assert.equal(await prompt(), null);
+  await compact();
+  await rt.runCommand('modulator', 'review');
+  assert.equal(await prompt(), '<inherited>');
 });
 
 test('a compaction in silent or off mode sends nothing, and a reminder that was not saved yet is not lost', async (t) => {
