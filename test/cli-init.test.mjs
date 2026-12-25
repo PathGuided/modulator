@@ -10,6 +10,7 @@ import { resolveReviewConfig } from '../src/adapters/claude-code/index.mjs';
 import { resolveDshPluginConfig } from '../src/adapters/dsh/plugin.mjs';
 import { SCHEMA_VERSIONS } from '../src/contracts/index.mjs';
 import { runCli } from '../src/cli/modulator.mjs';
+import { loadUserConfig } from '../src/config/user-config.mjs';
 import { createRecordStore, loadRepoConfig } from '../src/packs/index.mjs';
 
 // One case: node --test --test-name-pattern='<name>' test/cli-init.test.mjs
@@ -104,6 +105,7 @@ test('init rejects invalid flags and writes nothing', async t => {
   for (const args of [
     ['--bogus'], ['extra'], ['--mode', 'loud'], ['--mode', 'off', '--mode', 'active'], ['--state-dir', ws.state], ['--stack', 'go'],
     ['--cwd', ws.repo, '--repo', ws.repo], ['--review-model', 'no-provider'], ['--review-model', 'a/b;touch x'], ['--second-look', 'a/$(x)'],
+    ['--witness', 'no-provider'], ['--witness', 'a/b,'], ['--witness', 'a/b,c/$(x)'], ['--witness', 'a/b,c/d,e/f'], ['--write-user-config'],
   ]) {
     // In this process, because a new one for each case takes seconds. The folder keeps a wrongly accepted flag out of the checkout.
     const folder = args.includes('--cwd') || args.includes('--repo') ? [] : ['--cwd', ws.repo];
@@ -210,6 +212,96 @@ test('init passes the chosen review model, second look and mode to the commands,
     assert.ok(harness.commands[0].endsWith('--mode silent ' + args.join(' ')), harness.commands[0]);
     assert.deepEqual(Object.keys(config), ['schema_version', 'mode']);
   }
+});
+
+// node --test --test-name-pattern='init --witness' test/cli-init.test.mjs
+test('init --witness gives Pi commands and a setting that Pi accepts, and keeps models out of the project config', t => {
+  const ws = workspace(t);
+  ws.install('pi', 'dsh', 'claude');
+  for (const [value, models] of [['acme/one:high', ['acme/one:high']], ['acme/one, other/two', ['acme/one', 'other/two']]]) {
+    const result = ws.run(['init', '--json', '--witness', value]).json();
+    const flag = `--modulator-role build --modulator-witness ${models.join(',')}`;
+    assert.equal(result.harnesses[0].commands.at(-1), `pi ${flag}`);
+    const [, extension] = /^pi -e '?(.+?)'? --modulator-role/.exec(result.witness.command);
+    assert.ok(existsSync(extension) && result.witness.command.endsWith(flag), result.witness.command);
+    assert.ok(result.harnesses.slice(1).every(({ commands }) => !commands.join().includes('acme/one')), 'only Pi has the check');
+    assert.deepEqual(Object.keys(JSON.parse(readFileSync(ws.config, 'utf8'))), ['schema_version', 'mode']);
+
+    const { path, status, settings } = result.user_config;
+    assert.deepEqual([path, status, existsSync(path)], [join(ws.home, '.config', 'modulator', 'config.json'), 'not_written', false]);
+    ws.write('pasted.json', JSON.stringify(settings));
+    const loaded = loadUserConfig({ checkout: ws.repo, env: { MODULATOR_USER_CONFIG: join(ws.outer, 'pasted.json') } });
+    assert.deepEqual([loaded.config, loaded.warnings], [{ witness_models: models }, []]);
+    assert.ok(ws.run(['init', '--witness', value]).stdout.includes(JSON.stringify(settings)), 'the text output has the setting to paste');
+  }
+});
+
+test('init --witness keeps the selected review and second look in the one-session command', t => {
+  const ws = workspace(t);
+  const { witness } = ws.run(['init', '--json', '--witness', 'acme/check', '--review-model', 'acme/review', '--second-look', 'acme/look']).json();
+  const args = witness.command.split(' ');
+  for (const [flag, model] of [['review-model', 'acme/review'], ['second-look', 'acme/look'], ['witness', 'acme/check']]) {
+    assert.equal(args[args.indexOf(`--modulator-${flag}`) + 1], model, flag);
+  }
+});
+
+test('init --write-user-config saves the models where Pi reads them and keeps other settings', t => {
+  const ws = workspace(t);
+  const path = join(ws.home, '.config', 'modulator', 'config.json');
+  const init = (...args) => ws.run(['init', '--json', '--write-user-config', ...args]).json().user_config;
+  assert.equal(init('--witness', 'acme/one', '--dry-run').status, 'preview');
+  assert.equal(existsSync(join(ws.home, '.config')), false);
+  assert.equal(init('--witness', 'acme/one').status, 'created');
+  assert.equal(init('--witness', 'acme/one').status, 'unchanged');
+
+  const before = '{"second_look_model":"acme/look","mine":{"a":1},"witness_models":["acme/one"]}';
+  writeFileSync(path, before);
+  assert.equal(init('--witness', 'acme/two', '--dry-run').status, 'preview');
+  assert.equal(readFileSync(path, 'utf8'), before);
+  const updated = init('--witness', 'acme/two,other/three', '--review-model', 'acme/review');
+  assert.deepEqual([updated.status, readFileSync(updated.backup_path, 'utf8')], ['updated', before]);
+  assert.deepEqual(JSON.parse(readFileSync(path, 'utf8')), {
+    second_look_model: 'acme/look', mine: { a: 1 }, witness_models: ['acme/two', 'other/three'], review_model: 'acme/review',
+  });
+});
+
+test('init --write-user-config follows MODULATOR_USER_CONFIG and refuses a file that Pi would ignore or that it cannot keep', { skip: process.platform === 'win32' }, t => {
+  const ws = workspace(t);
+  const init = path => ws.run(['init', '--witness', 'acme/one', '--write-user-config'], { MODULATOR_USER_CONFIG: path });
+  const refuses = (path, reason) => {
+    const { code, stderr } = init(path);
+    assert.equal(code, 1, path);
+    assert.match(stderr, reason);
+    assert.equal(existsSync(ws.config), false, 'nothing is written after a refusal');
+  };
+  execFileSync('git', ['init', '-q', ws.repo]);
+  symlinkSync(ws.home, join(ws.repo, 'link'));
+  refuses(join(ws.repo, 'mine.json'), /inside the project/);
+  refuses(join(ws.repo, 'link', 'mine.json'), /inside the project/);
+  refuses('', /MODULATOR_USER_CONFIG is empty/);
+  ws.write('home/broken.json', `{"key": ${SECRET}`);
+  refuses(join(ws.home, 'broken.json'), /not valid JSON/);
+  assert.ok(!init(join(ws.home, 'broken.json')).stderr.includes(SECRET));
+  ws.write('home/list.json', '[]');
+  refuses(join(ws.home, 'list.json'), /not a JSON object/);
+  symlinkSync(join(ws.home, 'list.json'), join(ws.home, 'linked.json'));
+  refuses(join(ws.home, 'linked.json'), /symlinks/);
+
+  const own = join(ws.home, 'own.json');
+  assert.equal(init(own).code, 0);
+  assert.deepEqual(JSON.parse(readFileSync(own, 'utf8')), { witness_models: ['acme/one'] });
+  assert.equal(existsSync(join(ws.home, '.config')), false);
+});
+
+test('init --witness keeps the config of a project that is already set up, unless it is told to change it', t => {
+  const own = JSON.stringify({ schema_version: 'pathguided-modulator-config/v2', mode: 'silent', disabled_rules: ['batch-calls'] });
+  const ws = workspace(t, { '.modulator/config.json': own });
+  const init = (...args) => ws.run(['init', '--json', '--witness', 'acme/one', ...args]).json();
+  const kept = init('--write-user-config');
+  assert.deepEqual([kept.status, kept.config.mode, kept.user_config.status], ['kept', 'silent', 'created']);
+  assert.equal(init('--mode', 'active').status, 'refused');
+  assert.equal(readFileSync(ws.config, 'utf8'), own);
+  assert.equal(init('--force').status, 'replaced');
 });
 
 test('init reports Pi provider names and never a credential', t => {
@@ -336,6 +428,56 @@ test('summary separates a silent session from one that acted, and counts a secon
   assert.deepEqual([quiet.observed_only, quiet.finish_holds.count, quiet.reviews.runs], [true, 1, 0]);
   const mixed = summary('mixed');
   assert.deepEqual([mixed.observed_only, mixed.failed_calls.caught, mixed.reviews.passed, mixed.second_look_repairs], [false, 0, 1, 1]);
+});
+
+// The order and phases of these events are those of real Pi sessions. See the witness check in src/adapters/pi/pi-hooks.mjs.
+// node --test --test-name-pattern='witness check held' test/cli-init.test.mjs
+test('summary counts how often the witness check held the finish', t => {
+  const ws = workspace(t);
+  const summary = (session, records, steps) => {
+    store(ws, records.map(item => record({ session, ...item })));
+    if (steps) {
+      mkdirSync(join(ws.state, 'events'), { recursive: true, mode: 0o700 });
+      writeFileSync(join(ws.state, 'events', `${session}.events.jsonl`), steps.map(([phase, status], seq) => `${JSON.stringify({
+        schema_version: SCHEMA_VERSIONS.EVENT, session_id: session, phase, role: phase.startsWith('review') ? 'review' : 'build', turn: 1, seq,
+        ...(status ? { type: 'finish', finish_status: status, finish_kind: 'completion_tool' }
+          : { type: 'tool_call', call_id: `c${seq}`, tool: 'write', input: {} }),
+        observations: {},
+      })}\n`).join(''), { mode: 0o600 });
+    }
+    const { witness } = ws.run(['summary', '--json', '--session', session]).json().session;
+    return { ...witness, text: ws.run(['summary', '--session', session]).stdout };
+  };
+  const skippedReview = { ...review, suppressed: 'rule_disabled' };
+  const start = [{ ...skippedReview, seq: 1 }];
+  const later = [...start, { ...skippedReview, seq: 3, phase: 'witness' }];
+  const facts = ({ held, finish_holds: holds, later_finished: finished }) => [held, holds, finished];
+
+  const repaired = summary('repaired', later, [
+    ['build'], ['build', 'attempt'], ['witness'], ['witness', 'attempt'], ['witness'], ['witness', 'attempt'], ['witness', 'accepted'],
+  ]);
+  assert.deepEqual(facts(repaired), [true, 2, true]);
+  assert.match(repaired.text, /Witness: +finish held 2 times by reproduced counterexamples; the build later finished/);
+
+  const steps = {
+    reviewed: [[['build'], ['build', 'attempt'], ['review-1', 'attempt'], ['witness'], ['witness', 'cancelled']], [true, 1, false]],
+    unchanged: [[['build'], ['build', 'attempt'], ['witness', 'attempt'], ['witness', 'accepted']], [true, 1, true]],
+  };
+  for (const [name, [events, expected]] of Object.entries(steps)) assert.deepEqual(facts(summary(name, later, events)), expected, name);
+
+  // A stack check held the second attempt, not a witness.
+  const ruleHold = { rule: 'ts-typecheck-before-finish', ...hold, seq: 3, phase: 'witness', obligation: 'ts' };
+  assert.deepEqual(facts(summary('rule', [...start, ruleHold], [
+    ['build'], ['build', 'attempt'], ['witness'], ['witness', 'attempt'], ['witness'], ['witness', 'attempt'], ['witness', 'accepted'],
+  ])), [true, 1, true]);
+
+  const clean = summary('clean', start, [['build'], ['build', 'attempt'], ['build', 'accepted']]);
+  assert.deepEqual(facts(clean), [false, 0, null]);
+  assert.doesNotMatch(clean.text, /Witness/);
+
+  const uncaptured = summary('uncaptured', later);
+  assert.deepEqual(facts(uncaptured), [true, null, null]);
+  assert.match(uncaptured.text, /Witness: .*MODULATOR_CAPTURE_EVENTS=1/);
 });
 
 test('summary handles a file, an empty store, an unknown session and damaged records', t => {

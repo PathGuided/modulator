@@ -103,13 +103,18 @@ Commands:
         --review-model <provider/model> Add this review model to the printed commands
         --second-look <provider/model>  Add a second look by this model to the printed Pi, dsh, Claude Code
                                and modulator-harness build commands
-        --dry-run              Show the config without writing it
-        --force                Replace an existing config that differs
+        --witness <provider/model[,provider/model]> Let one or two other models test a finished Pi build with
+                               probes that Modulator runs again. Prints the Pi command and the setting for
+                               ~/.config/modulator/config.json. Keeps an existing project config as it is
+        --write-user-config    Save the chosen models in that file, for every Pi build. Keeps its other
+                               settings and a .bak copy, and refuses a file inside the project
+        --dry-run              Show the changes without writing any file
+        --force                Replace an existing project config that differs
         --json                 Emit structured JSON output
 
   summary [options]
       Show what Modulator did in the latest recorded session on this machine: held finishes,
-      reviews, repaired writes, stored outputs, skipped rules and spend.
+      reviews, witness checks, repaired writes, stored outputs, skipped rules and spend.
       Options:
         --session <id>         Show this session instead of the latest
         --file <path>          Read records from a JSONL or JSON file instead of the local store
@@ -283,7 +288,7 @@ Commands:
 const BOOLEAN_FLAGS = new Set([
   'help', 'json', 'no-universal', 'full-digest', 'include-revoked', 'all', 'verify-determinism',
   'scorecard', 'markdown', 'show-zero-suppressions', 'local-only', 'opt-in', 'no-redact', 'keep-file-excerpts',
-  'force', 'write', 'dry-run',
+  'force', 'write', 'dry-run', 'write-user-config',
 ]);
 
 const ADAPTER_CAPABILITY_BUILDERS = Object.freeze({
@@ -321,7 +326,7 @@ function formatAdapterSummaryLines(adapter) {
 const packFlags = ['stack', 'pack', 'no-universal', 'packs-dir', 'trust-store'];
 const recordFlags = ['records-dir', 'local-only', 'provider', 'model', 'mode'];
 const commands = {
-  init: [1, 'cwd', 'mode', 'review-model', 'second-look', 'dry-run', 'force'],
+  init: [1, 'cwd', 'mode', 'review-model', 'second-look', 'witness', 'write-user-config', 'dry-run', 'force'],
   summary: [1, 'session', 'file', 'records-dir'],
   detectors: [1],
   transforms: [1],

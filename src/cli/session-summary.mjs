@@ -3,6 +3,8 @@ import { createPiEventStore } from '../adapters/pi/pi-hooks.mjs';
 import { validateRecord } from '../contracts/index.mjs';
 import { latestRecords } from '../eval/records.mjs';
 
+// A build is in this phase from the first time that the witness check holds its finish.
+const WITNESS_PHASE = 'witness';
 const PASSED = new Set(['within_window', 'late_pass']);
 const passed = (record) => PASSED.has(record.response.status);
 const unique = (items) => [...new Set(items)];
@@ -22,6 +24,29 @@ function latestSession(records) {
     if (!latest || time >= latest.time) latest = { id: record.session_id, time };
   }
   return latest?.id;
+}
+
+/**
+ * How often reproduced counterexamples held the finish. Neither the records nor the events have a field
+ * for this, only the phase. A search that finds nothing leaves no trace, and a hold by a second model
+ * looks like one by a replay, so this does not count searches, probes or replays.
+ * `refused` has the numbers of the finish attempts that a rule held.
+ */
+function summarizeWitness(records, events, refused) {
+  const attempts = [];
+  let open = null;
+  for (const event of [...events].sort((a, b) => a.seq - b.seq)) {
+    if (event.role === 'review') continue; // The verdict on the attempt that is still open.
+    // An attempt that was sent back has more work or another attempt after it, not an end of the build.
+    if (open && [undefined, 'attempt'].includes(event.finish_status) && event.phase === WITNESS_PHASE && !refused.has(open.seq)) attempts.push(open);
+    if (event.finish_status === 'accepted' && attempts.length) attempts.at(-1).accepted = true;
+    open = event.finish_status === 'attempt' ? { seq: event.seq, accepted: false } : null;
+  }
+  return {
+    held: attempts.length > 0 || records.some(({ phase }) => phase === WITNESS_PHASE),
+    finish_holds: events.length ? attempts.length : null,
+    later_finished: attempts.length ? attempts.at(-1).accepted : null,
+  };
 }
 
 /** Add up running totals. They start again at zero when the packs are reloaded during a session. */
@@ -91,6 +116,7 @@ export function summarizeSession(input, events = []) {
     },
     // A second look that asks for changes puts the build into a phase of this name.
     second_look_repairs: unique(records.map(({ phase }) => phase).filter((phase) => phase.startsWith('second-look'))).length,
+    witness: summarizeWitness(records, events, new Set(holds.map(({ opportunity }) => opportunity.seq))),
     truncated_writes: { caught: truncated.length, later_fixed: truncated.filter(passed).length },
     failed_calls: { caught: failedCalls.length, later_fixed: failedCalls.filter(passed).length },
     outputs: { stored: stored.length, shortened: outputs.length - stored.length },
@@ -120,6 +146,11 @@ function describeReviews({ runs, passed: passes, verdicts, blocking_findings: bl
   return `Review:    ${plural(runs, 'run')}, ${passes} passed (set MODULATOR_CAPTURE_EVENTS=1 to keep verdicts and findings)`;
 }
 
+function describeWitness({ finish_holds: count, later_finished: finished }) {
+  if (!count) return 'Witness:   finish held by a reproduced counterexample (set MODULATOR_CAPTURE_EVENTS=1 to count the holds)';
+  return `Witness:   finish held ${plural(count, 'time')} by reproduced counterexamples${finished ? '; the build later finished' : ''}`;
+}
+
 export function formatSummary(s, { latest = false } = {}) {
   const repairs = [
     s.truncated_writes.caught && `${plural(s.truncated_writes.caught, 'truncated write')} (${s.truncated_writes.later_fixed} later fixed)`,
@@ -133,6 +164,7 @@ export function formatSummary(s, { latest = false } = {}) {
   const actions = [
     s.finish_holds.count && `Held:      finish held ${plural(s.finish_holds.count, 'time')} by ${list(s.finish_holds.rules)} (${s.finish_holds.later_passed} of ${plural(s.finish_holds.checks, 'check')} later passed)`,
     reviewed,
+    s.witness.held && describeWitness(s.witness),
     repairs.length && `Caught:    ${repairs.join(', ')}`,
     stored + shortened && `Output:    ${[stored && `${stored} large stored outside the chat`, shortened && `${shortened} shortened`].filter(Boolean).join(', ')}`,
     Object.keys(s.other_actions).length && `Other:     ${list(s.other_actions)}`,
