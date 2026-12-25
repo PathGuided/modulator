@@ -33,7 +33,7 @@
       "usd": 0.5801
     }
   ],
-  "finding": "main-witness reached 9/12 (75.0%, 0 cutoffs, avg 17.3m, $0.0483/run) versus stock 4/12 (33.3%, 4 cutoffs, avg 20.2m, $0.0289/run) and default Pi main 4/12 (33.3%, 1 cutoff, avg 21.8m, $0.0522/run): +5/-0 paired gains over both stock and main (one-sided exact McNemar p=0.0312), 14% faster than stock and 8% cheaper than main. protocol reached 7/12 (+4/-1). jit-splice tied stock at 4/12 while being the first arm to pass dev-js-2.",
+  "finding": "main-witness reached 9/12 (75.0%, 0 cutoffs, avg 17.3m, $0.0483/run) versus stock 4/12 (33.3%, 4 cutoffs, avg 20.2m, $0.0289/run) and default Pi main 4/12 (33.3%, 1 cutoff, avg 21.8m, $0.0522/run). main-witness was 14% faster than stock and 8% cheaper than main. Across two repeats of six tasks, main-witness gained five passes with no losses against each baseline. The gains covered three distinct tasks against stock and four against main. protocol reached 7/12 (+4/-1). jit-splice tied stock at 4/12 while being the first arm to pass dev-js-2.",
   "next": "Keep cross-family executable witness as the flagship accuracy mode and verify on blind holdout repositories.",
   "decision": "advance"
 }
