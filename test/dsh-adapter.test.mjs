@@ -27,7 +27,7 @@ import {
 } from '../src/contracts/index.mjs';
 import { createEngine } from '../src/core/index.mjs';
 import { createDefaultRegistry } from '../src/detectors/index.mjs';
-import { createTrustStore, loadBundledPacks } from '../src/packs/index.mjs';
+import { createTrustStore } from '../src/packs/index.mjs';
 import {
   DSH_COMPATIBLE_DISABLED_RULES,
   DSH_MESSAGE_SOURCE_KIND,
@@ -67,6 +67,9 @@ import {
 
 const REPO_ROOT = resolve(fileURLToPath(new URL('..', import.meta.url)));
 const PLUGIN_MODULE_PATH = resolve(REPO_ROOT, 'src/adapters/dsh/plugin.mjs');
+
+// A finished build would start a review process. `dsh-review.test.mjs` covers that.
+const WITHOUT_REVIEW = [...DSH_COMPATIBLE_DISABLED_RULES, 'fresh-self-review'];
 
 const WITH_COMPILER = { devDependencies: { typescript: '^5.9.0' } };
 
@@ -141,15 +144,15 @@ describe('DeepSeek Harness (dsh) v2 Adapter & Cordis Plugin (offline)', () => {
     assert.equal(caps.capabilities.change_output, true);
     assert.equal(caps.capabilities.refuse_call, true);
     assert.equal(caps.capabilities.refuse_finish, true);
-    assert.equal(caps.capabilities.isolated_review, false);
+    assert.equal(caps.capabilities.isolated_review, true);
     assert.equal(caps.capabilities.cancel_observation, false);
     assert.equal(caps.storage.artifact_dir_outside_checkout, true);
     assert.equal(caps.storage.local_records_default, true);
-    assert.equal(caps.budgets.retries.max_review_passes_per_session, 0);
-    assert.equal(caps.budgets.retries.max_review_depth, 0);
+    assert.equal(caps.budgets.retries.max_review_passes_per_session, 1);
+    assert.equal(caps.budgets.retries.max_review_depth, 1);
 
     // Guarantee 2 fail-closed: refuses attempts to falsely enable unsupported dsh flags.
-    for (const flag of ['change_input', 'isolated_review', 'cancel_observation']) {
+    for (const flag of ['change_input', 'cancel_observation']) {
       assert.throws(
         () => buildDshAdapterCapabilities({ capabilities: { [flag]: true } }),
         new RegExp(`unsupported capability "${flag}"`),
@@ -292,8 +295,8 @@ describe('DeepSeek Harness (dsh) v2 Adapter & Cordis Plugin (offline)', () => {
     assert.equal(inputOutcomes[0].status, 'failed');
     assert.match(inputOutcomes[0].failure_reason, /change_input/);
 
-    // 3. Without any list, 17/23 universal rules activate. The plugin turns off `fresh-self-review` because
-    // `dsh` has no isolated review, and the time-limit rules because `dsh` already limits bash commands.
+    // 3. Without any list, 18/23 universal rules activate. The plugin turns off the time-limit rules
+    // because `dsh` already limits bash commands.
     // `inspect-diff` and `verify-after-edit` are off by default.
     const cordis2 = createCordisMock({ cwd: ws.repoDir });
     const activated = attachDshModulator(cordis2.ctx, {
@@ -305,10 +308,10 @@ describe('DeepSeek Harness (dsh) v2 Adapter & Cordis Plugin (offline)', () => {
     });
     assert.equal(activated.ok, true);
     assert.equal(activated.active, true);
-    assert.equal(activated.resolution.activeRules.length, 17);
+    assert.equal(activated.resolution.activeRules.length, 18);
     assert.equal(
       activated.resolution.activeRules.some((r) => r.rule.id === 'fresh-self-review'),
-      false,
+      true,
     );
     activated.dispose();
   });
@@ -317,7 +320,7 @@ describe('DeepSeek Harness (dsh) v2 Adapter & Cordis Plugin (offline)', () => {
     const ws = makeTempWorkspace();
     t.after(() => ws.cleanup());
     const cwd = join(ws.repoDir, 'src');
-    const options = { cwd, stateDir: ws.stateDir, env: {}, disabledRules: DSH_COMPATIBLE_DISABLED_RULES };
+    const options = { cwd, stateDir: ws.stateDir, env: {}, disabledRules: WITHOUT_REVIEW };
     const cordis = createCordisMock({ cwd });
     const failed = applyCordisPlugin(cordis.ctx, { ...options, mode: 'silnet' });
     assert.equal(failed.ok, false);
@@ -342,7 +345,7 @@ describe('DeepSeek Harness (dsh) v2 Adapter & Cordis Plugin (offline)', () => {
     const stderr = t.mock.method(process.stderr, 'write', () => true);
 
     const cordis = createCordisMock({ cwd: ws.repoDir });
-    attachDshModulator(cordis.ctx, { ...options, disabledRules: DSH_COMPATIBLE_DISABLED_RULES });
+    attachDshModulator(cordis.ctx, { ...options, disabledRules: WITHOUT_REVIEW });
     for (const id of ['parent', 'child']) {
       const agent = cordis.makeAgent(id);
       assert.equal((await cordis.preStep(agent)).kind, 'continue');
@@ -368,7 +371,7 @@ describe('DeepSeek Harness (dsh) v2 Adapter & Cordis Plugin (offline)', () => {
     const cordis = createCordisMock({ cwd: ws.repoDir });
     const handle = attachDshModulator(cordis.ctx, {
       cwd: ws.repoDir, stateDir: ws.stateDir, role: 'chat', captureEvents: true,
-      disabledRules: DSH_COMPATIBLE_DISABLED_RULES, env: {},
+      disabledRules: WITHOUT_REVIEW, env: {},
     });
     const agent = cordis.makeAgent('host-outcome');
     await cordis.preStep(agent);
@@ -424,7 +427,7 @@ describe('DeepSeek Harness (dsh) v2 Adapter & Cordis Plugin (offline)', () => {
       role: 'build',
       mode: 'silent',
       stacks: ['typescript-node'],
-      disabledRules: DSH_COMPATIBLE_DISABLED_RULES,
+      disabledRules: WITHOUT_REVIEW,
       env: {},
     });
     assert.equal(silentHandle.ok, true);
@@ -490,7 +493,7 @@ describe('DeepSeek Harness (dsh) v2 Adapter & Cordis Plugin (offline)', () => {
     const cordis = createCordisMock({ cwd: ws.repoDir });
     const handle = attachDshModulator(cordis.ctx, {
       cwd: ws.repoDir, stateDir: ws.stateDir, role: 'chat', mode: 'active',
-      disabledRules: DSH_COMPATIBLE_DISABLED_RULES, env: {},
+      disabledRules: WITHOUT_REVIEW, env: {},
     });
     const agent = cordis.makeAgent('sess-cut-write');
     await cordis.emitSerial('agent/created', { agent });
@@ -523,7 +526,7 @@ describe('DeepSeek Harness (dsh) v2 Adapter & Cordis Plugin (offline)', () => {
     const cordis = createCordisMock({ cwd: ws.repoDir });
     const handle = attachDshModulator(cordis.ctx, {
       cwd: ws.repoDir, stateDir: ws.stateDir, role: 'build', mode: 'active', env: {}, onEvent: (event) => events.push(event),
-      disabledRules: DSH_COMPATIBLE_DISABLED_RULES, bundled: false,
+      disabledRules: WITHOUT_REVIEW, bundled: false,
       extraPacks: [makePack('link-pack', 'stack', [
         ...Object.entries({ linked: 'src/linked/**', real: 'shared/**', types: '@types/**', out: 'out/**' }).map(([id, path]) => ({
           id, pack: 'stack', when: { event: 'tool_result', tool: ['write'], path }, do: { tell: `<${id}>` }, limit: { cooldown_turns: 0 },
@@ -601,7 +604,7 @@ describe('DeepSeek Harness (dsh) v2 Adapter & Cordis Plugin (offline)', () => {
       stateDir: ws.stateDir,
       role: 'build',
       mode: 'active',
-      disabledRules: DSH_COMPATIBLE_DISABLED_RULES,
+      disabledRules: WITHOUT_REVIEW,
       extraPacks: [callTellPack],
       env: {},
     });
@@ -703,7 +706,7 @@ describe('DeepSeek Harness (dsh) v2 Adapter & Cordis Plugin (offline)', () => {
     writeFileSync(join(ws.repoDir, 'long.mjs'), lines.join('\n'));
     const cordis = createCordisMock({ cwd: ws.repoDir });
     const handle = attachDshModulator(cordis.ctx, {
-      cwd: ws.repoDir, stateDir: ws.stateDir, mode: 'active', disabledRules: DSH_COMPATIBLE_DISABLED_RULES, env: {},
+      cwd: ws.repoDir, stateDir: ws.stateDir, mode: 'active', disabledRules: WITHOUT_REVIEW, env: {},
     });
     const agent = cordis.makeAgent('sess-late-edit');
     await cordis.emitSerial('agent/created', { agent });
@@ -734,7 +737,7 @@ describe('DeepSeek Harness (dsh) v2 Adapter & Cordis Plugin (offline)', () => {
           cwd: ws.repoDir,
           stateDir: ws.stateDir,
           scratchDir: join(ws.repoDir, '.bad-scratch'),
-          disabledRules: DSH_COMPATIBLE_DISABLED_RULES,
+          disabledRules: WITHOUT_REVIEW,
           env: {},
         }),
       /strictly outside repository checkout/,
@@ -746,7 +749,7 @@ describe('DeepSeek Harness (dsh) v2 Adapter & Cordis Plugin (offline)', () => {
       stateDir: ws.stateDir,
       role: 'build',
       mode: 'active',
-      disabledRules: DSH_COMPATIBLE_DISABLED_RULES,
+      disabledRules: WITHOUT_REVIEW,
       env: {},
     });
     const agent = cordis.makeAgent('sess-out-1');
@@ -816,7 +819,7 @@ describe('DeepSeek Harness (dsh) v2 Adapter & Cordis Plugin (offline)', () => {
       stateDir: ws.stateDir,
       role: 'build',
       mode: 'active',
-      disabledRules: DSH_COMPATIBLE_DISABLED_RULES,
+      disabledRules: WITHOUT_REVIEW,
       env: {},
     });
 
@@ -880,7 +883,7 @@ describe('DeepSeek Harness (dsh) v2 Adapter & Cordis Plugin (offline)', () => {
     const cordis = createCordisMock({ cwd });
     const handle = attachDshModulator(cordis.ctx, {
       cwd, stateDir: ws.stateDir, role: 'build', mode: 'active', env: {},
-      stacks: ['typescript-node', 'elixir'], disabledRules: DSH_COMPATIBLE_DISABLED_RULES,
+      stacks: ['typescript-node', 'elixir'], disabledRules: WITHOUT_REVIEW,
     });
     t.after(() => handle.dispose());
     const agent = cordis.makeAgent('bash-stack-checks');
@@ -932,7 +935,7 @@ describe('DeepSeek Harness (dsh) v2 Adapter & Cordis Plugin (offline)', () => {
     createTrustStore({ stateDir: ws.stateDir }).approve({ repoPath: cwd, pack });
     const cordis = createCordisMock({ cwd });
     const handle = attachDshModulator(cordis.ctx, {
-      cwd, stateDir: ws.stateDir, role: 'build', mode: 'active', env: {}, stacks: [], disabledRules: DSH_COMPATIBLE_DISABLED_RULES,
+      cwd, stateDir: ws.stateDir, role: 'build', mode: 'active', env: {}, stacks: [], disabledRules: WITHOUT_REVIEW,
     });
     t.after(() => handle.dispose());
     const agent = cordis.makeAgent('file-check');
@@ -967,7 +970,7 @@ describe('DeepSeek Harness (dsh) v2 Adapter & Cordis Plugin (offline)', () => {
     const cordis = createCordisMock({ cwd });
     const handle = attachDshModulator(cordis.ctx, {
       cwd, stateDir: ws.stateDir, role: 'build', mode: 'active', env: {}, captureEvents: true,
-      stacks: ['typescript-node', 'elixir'], disabledRules: DSH_COMPATIBLE_DISABLED_RULES,
+      stacks: ['typescript-node', 'elixir'], disabledRules: WITHOUT_REVIEW,
     });
     t.after(() => handle.dispose());
     const agent = cordis.makeAgent('pwsh-stack-checks');
@@ -1055,7 +1058,7 @@ describe('DeepSeek Harness (dsh) v2 Adapter & Cordis Plugin (offline)', () => {
     createTrustStore({ stateDir: ws.stateDir }).approve({ repoPath: cwd, pack: teamPack });
     const cordis = createCordisMock({ cwd });
     const handle = attachDshModulator(cordis.ctx, {
-      cwd, stateDir: ws.stateDir, role: 'build', mode: 'active', env: {}, disabledRules: DSH_COMPATIBLE_DISABLED_RULES,
+      cwd, stateDir: ws.stateDir, role: 'build', mode: 'active', env: {}, disabledRules: WITHOUT_REVIEW,
     });
     t.after(() => handle.dispose());
     const agent = cordis.makeAgent('diff-read');
@@ -1095,7 +1098,7 @@ describe('DeepSeek Harness (dsh) v2 Adapter & Cordis Plugin (offline)', () => {
     const cordis = createCordisMock({ cwd });
     const handle = attachDshModulator(cordis.ctx, {
       cwd, stateDir: ws.stateDir, role: 'build', mode: 'silent', env: {},
-      stacks: ['typescript-node', 'elixir'], disabledRules: DSH_COMPATIBLE_DISABLED_RULES,
+      stacks: ['typescript-node', 'elixir'], disabledRules: WITHOUT_REVIEW,
     });
     t.after(() => handle.dispose());
     const agent = cordis.makeAgent('silent-stack-miss');
@@ -1133,7 +1136,7 @@ describe('DeepSeek Harness (dsh) v2 Adapter & Cordis Plugin (offline)', () => {
     const handle = attachDshModulator(cordis.ctx, {
       cwd, stateDir: ws.stateDir, role: 'build', mode: 'active', env: {},
       stacks: ['typescript-node'],
-      disabledRules: [...DSH_COMPATIBLE_DISABLED_RULES, 'ts-typecheck-before-finish'],
+      disabledRules: [...WITHOUT_REVIEW, 'ts-typecheck-before-finish'],
     });
     t.after(() => handle.dispose());
     const agent = cordis.makeAgent('dsh-esm-recovery');
@@ -1176,7 +1179,7 @@ describe('DeepSeek Harness (dsh) v2 Adapter & Cordis Plugin (offline)', () => {
       role: 'build',
       mode: 'active',
       stacks: ['typescript-node'],
-      disabledRules: DSH_COMPATIBLE_DISABLED_RULES,
+      disabledRules: WITHOUT_REVIEW,
       env: {},
     });
     const buildAgent = cordisBuild.makeAgent('sess-build-finish');
@@ -1231,7 +1234,7 @@ describe('DeepSeek Harness (dsh) v2 Adapter & Cordis Plugin (offline)', () => {
       role: 'chat',
       mode: 'active',
       stacks: ['typescript-node'],
-      disabledRules: DSH_COMPATIBLE_DISABLED_RULES,
+      disabledRules: WITHOUT_REVIEW,
       env: {},
     });
     const chatAgent = cordisChat.makeAgent('sess-chat-1');
@@ -1252,7 +1255,7 @@ describe('DeepSeek Harness (dsh) v2 Adapter & Cordis Plugin (offline)', () => {
       cordis.ctx.logger = { warn: (...args) => logged.push(args.join(' ')) };
       const handle = attachDshModulator(cordis.ctx, {
         cwd: ws.repoDir, stateDir: ws.stateDir, role: 'build', mode: 'active', stacks: ['typescript-node'],
-        disabledRules: DSH_COMPATIBLE_DISABLED_RULES, env: {}, ...options,
+        disabledRules: WITHOUT_REVIEW, env: {}, ...options,
       });
       t.after(() => handle.dispose());
       const printed = [];
@@ -1746,7 +1749,7 @@ describe('DeepSeek Harness (dsh) v2 Adapter & Cordis Plugin (offline)', () => {
       stateDir: ws.stateDir,
       role: 'build',
       mode: 'active',
-      disabledRules: DSH_COMPATIBLE_DISABLED_RULES,
+      disabledRules: WITHOUT_REVIEW,
       env: {},
     });
     assert.equal(unapprovedHandle.ok, true);
@@ -1779,7 +1782,7 @@ describe('DeepSeek Harness (dsh) v2 Adapter & Cordis Plugin (offline)', () => {
       stateDir: ws.stateDir,
       role: 'build',
       mode: 'active',
-      disabledRules: DSH_COMPATIBLE_DISABLED_RULES,
+      disabledRules: WITHOUT_REVIEW,
       env: {},
     });
     assert.equal(approvedHandle.ok, true);
@@ -1826,7 +1829,7 @@ describe('DeepSeek Harness (dsh) v2 Adapter & Cordis Plugin (offline)', () => {
       stateDir: ws.stateDir,
       role: 'build',
       mode: 'active',
-      disabledRules: DSH_COMPATIBLE_DISABLED_RULES,
+      disabledRules: WITHOUT_REVIEW,
       env: {},
     });
     assert.equal(
@@ -1921,7 +1924,7 @@ describe('DeepSeek Harness (dsh) v2 Adapter & Cordis Plugin (offline)', () => {
         stateDir: ws.stateDir,
         role: 'build',
         mode,
-        disabledRules: [...DSH_COMPATIBLE_DISABLED_RULES, 'offload-large-output'],
+        disabledRules: [...WITHOUT_REVIEW, 'offload-large-output'],
         env: {},
       });
       t.after(() => handle.dispose());
@@ -1980,7 +1983,7 @@ describe('DeepSeek Harness (dsh) v2 Adapter & Cordis Plugin (offline)', () => {
         stateDir: ws.stateDir,
         role: 'build',
         mode: 'active',
-        disabledRules: DSH_COMPATIBLE_DISABLED_RULES,
+        disabledRules: WITHOUT_REVIEW,
         env: {},
       });
       t.after(() => handle.dispose());
@@ -2057,7 +2060,7 @@ describe('DeepSeek Harness (dsh) v2 Adapter & Cordis Plugin (offline)', () => {
         stateDir: ws.stateDir,
         role: 'build',
         mode: 'active',
-        disabledRules: DSH_COMPATIBLE_DISABLED_RULES,
+        disabledRules: WITHOUT_REVIEW,
         env: {},
       });
       t.after(() => handle.dispose());
@@ -2096,7 +2099,7 @@ describe('DeepSeek Harness (dsh) v2 Adapter & Cordis Plugin (offline)', () => {
       stateDir: wsSilent.stateDir,
       role: 'build',
       mode: 'silent',
-      disabledRules: DSH_COMPATIBLE_DISABLED_RULES,
+      disabledRules: WITHOUT_REVIEW,
       env: {},
     });
     t.after(() => silentHandle.dispose());
@@ -2140,7 +2143,7 @@ describe('DeepSeek Harness (dsh) v2 Adapter & Cordis Plugin (offline)', () => {
 // Optional: DSH_LIVE_DIR=/path/to/disposable/dsh-install to skip npm install
 // ---------------------------------------------------------------------------
 
-function writeLiveDshPatch({ patchPath, baseURL, includePlugin = true }) {
+function writeLiveDshPatch({ patchPath, baseURL, includePlugin = true, moreModels = [], pluginConfig = null }) {
   const lines = [
     '- id: llm-pi-ai',
     '  config:',
@@ -2155,6 +2158,7 @@ function writeLiveDshPatch({ patchPath, baseURL, includePlugin = true }) {
     '            name: Mock Model',
     '            contextWindow: 128000',
     '            maxTokens: 4096',
+    ...moreModels.map((id) => `          - { id: ${id}, name: ${id}, contextWindow: 128000, maxTokens: 4096 }`),
     '- id: agent-default-model',
     '  config:',
     '    provider: mocklocal',
@@ -2170,6 +2174,7 @@ function writeLiveDshPatch({ patchPath, baseURL, includePlugin = true }) {
     lines.push('- insert:');
     lines.push('    - id: modulator');
     lines.push(`      name: ${JSON.stringify(PLUGIN_MODULE_PATH)}`);
+    if (pluginConfig) lines.push(`      config: ${JSON.stringify(pluginConfig)}`);
   }
   writeFileSync(patchPath, `${lines.join('\n')}\n`, 'utf8');
 }
@@ -2233,7 +2238,7 @@ test(
     }).trim(), PINNED_DSH_VERSION);
 
     // ------------------------------------------------------------------
-    // Case 1: Fail-closed activation when an approved team pack asks for `fresh-self-review`
+    // Case 1: Fail-closed activation when an approved team pack asks for `change_input`
     // ------------------------------------------------------------------
     {
       const ws = makeTempWorkspace('dsh-live-failclosed-');
@@ -2255,9 +2260,7 @@ test(
         DSH_MODULATOR_MODE: 'active',
         DSH_MODULATOR_STATE_DIR: ws.stateDir,
       };
-      const review = loadBundledPacks({ registry: createDefaultRegistry() }).packs[0].pack.rules
-        .find((rule) => rule.id === 'fresh-self-review');
-      const team = makePack('team-review', 'team', [{ ...review, pack: 'team' }]);
+      const team = makePack('team-input', 'team', [{ ...WIDEN_READ_RULE, pack: 'team' }]);
       mkdirSync(join(ws.repoDir, '.modulator'), { recursive: true });
       writeFileSync(join(ws.repoDir, '.modulator', 'pack.json'), JSON.stringify(team));
       createTrustStore({ stateDir: ws.stateDir }).approve({ repoPath: ws.repoDir, pack: team });
@@ -2270,7 +2273,7 @@ test(
       });
       assert.equal(proc.timedOut, false);
       assert.notEqual(proc.code, 0, `Expected fail-closed non-zero exit, got 0. stdout=${proc.stdout}`);
-      assert.match(proc.stdout + proc.stderr, /fresh-self-review|isolated_review/);
+      assert.match(proc.stdout + proc.stderr, /change_input/);
       assert.equal(mock.requests.length, 0, 'Fail-closed activation must happen before any model request');
     }
 
@@ -2356,6 +2359,7 @@ test(
         DSH_MODULATOR_ROLE: 'build',
         DSH_MODULATOR_MODE: 'active',
         DSH_MODULATOR_STACK: 'typescript-node',
+        DSH_MODULATOR_DISABLE_RULES: 'fresh-self-review',
         DSH_MODULATOR_STATE_DIR: ws.stateDir,
       };
 
@@ -2369,7 +2373,7 @@ test(
 
       assert.equal(proc.timedOut, false, `Timed out. stderr=${proc.stderr}`);
       assert.equal(proc.code, 0, `Expected exit 0, got ${proc.code}. stderr=${proc.stderr}\nstdout=${proc.stdout}`);
-      assert.equal(proc.stderr.match(/dsh cannot run these rules/g)?.length, 1, proc.stderr);
+      assert.doesNotMatch(proc.stderr, /dsh cannot run these rules/);
       for (const line of proc.stdout.trim().split('\n')) JSON.parse(line);
       const stdoutEvents = parseJsonLines(proc.stdout);
       const finalEvent = stdoutEvents.findLast((e) => e?.type === 'final');
@@ -2557,5 +2561,80 @@ test(
       silentRecords.every((r) => r.mode === 'silent' && r.delivery.injected_bytes === 0),
       'All silent-mode records must have mode=silent and injected_bytes=0',
     );
+  },
+);
+
+// DSH_LIVE_ADAPTER=1 node --test --test-name-pattern='live self-review' test/dsh-adapter.test.mjs
+test(
+  'live self-review: findings, repair and second look with a local mock model (set DSH_LIVE_ADAPTER=1)',
+  { skip: process.env.DSH_LIVE_ADAPTER !== '1', timeout: 240_000 },
+  async (t) => {
+    const installed = process.env.DSH_LIVE_DIR
+      ? { ...resolveDshInstall(process.env.DSH_LIVE_DIR), cleanup: () => {} }
+      : installDisposableDsh();
+    t.after(() => installed.cleanup());
+    const ws = makeTempWorkspace('dsh-live-review-');
+    t.after(() => ws.cleanup());
+
+    const bash = (command) => (res, id) => writeSseToolCallResponse(res, id, 'bash', { command, description: 'run' });
+    const say = (value) => (res) => writeSseTextResponse(res, typeof value === 'string' ? value : JSON.stringify(value));
+    const replies = {
+      'mock-model': [bash("printf 'limit 11\\n' > sample.txt"), say('Done.'), bash("printf 'limit 10\\n' > sample.txt"), say('Repaired.'), say('Complete.')],
+      'review-model': [
+        bash('git status --short -uall && git diff HEAD'),
+        bash('echo overwritten > sample.txt'),
+        say({ verdict: 'needs-fix', summary: 's', findings: [{ severity: 'HIGH', file: 'sample.txt', line: 1, summary: 'The limit must be 10' }] }),
+      ],
+      'look-model': [say({ requirements: [{ requirement: 'Set the limit to 10', why: 'It was 11' }] })],
+    };
+    const seen = { 'mock-model': [], 'review-model': [], 'look-model': [] };
+    const mock = await createMockOpenAiServer(({ res, parsed }) => {
+      const requests = seen[parsed.model];
+      requests.push(parsed.messages.map((m) => extractMessageText(m.content)));
+      (replies[parsed.model][requests.length - 1] ?? say('unexpected request'))(res, `call_${parsed.model}_${requests.length}`);
+    });
+    t.after(() => mock.close());
+
+    const patchPath = join(ws.outer, 'patch.yml');
+    // The overlay also applies in the review, where its role must not start another build.
+    writeLiveDshPatch({
+      patchPath, baseURL: mock.baseURL, moreModels: ['review-model', 'look-model'], pluginConfig: { role: 'build', mode: 'active' },
+    });
+    // `dsh` loads this file into its environment. It must not choose what the review reads.
+    writeFileSync(join(ws.repoDir, '.env'), 'MODULATOR_SPEC=package.json\n');
+    const proc = await spawnDshHeadless({
+      dshBin: installed.dshBin,
+      cwd: ws.repoDir,
+      env: {
+        PATH: `${join(installed.dshBin, '..')}:${process.env.PATH}`,
+        HOME: ws.outer, TMPDIR: ws.outer, DSH_HOME: join(ws.outer, 'dsh-home'),
+        GIT_CONFIG_NOSYSTEM: '1', MOCK_API_KEY: 'mock-key',
+        DSH_MODULATOR_STACK: 'none', DSH_MODULATOR_STATE_DIR: ws.stateDir,
+        DSH_MODULATOR_REVIEW_MODEL: 'review-model', DSH_MODULATOR_SECOND_LOOK: 'mocklocal/look-model',
+      },
+      patchPath,
+      prompt: 'Set the limit to 10 in sample.txt',
+      timeoutMs: 120_000,
+    });
+    assert.equal(proc.code, 0, proc.stderr);
+    assert.equal(parseJsonLines(proc.stdout).findLast((e) => e?.type === 'final')?.text, 'Complete.', proc.stderr);
+    assert.doesNotMatch(proc.stderr, /did not get a self-review|second look was skipped/);
+    const last = (requests, n) => requests[n].at(-1);
+
+    // The reviewer read the request and the change, and its write was refused.
+    const review = seen['review-model'];
+    assert.equal(review.length, 3, proc.stderr);
+    assert.ok(review[0].some((text) => /Review the change in this copy[^]*Set the limit to 10 in sample\.txt/.test(text)));
+    assert.ok(!review[0].some((text) => text.includes('<spec>')));
+    assert.match(review[1].join('\n'), /\+limit 11/);
+    assert.match(review[2].at(-2), /not permitted|denied|read-only/i); // A note of the plugin follows it.
+
+    assert.match(last(seen['mock-model'], 2), /The limit must be 10/);
+    assert.equal(seen['look-model'].length, 1);
+    assert.match(seen['look-model'][0].join('\n'), /Set the limit to 10 in sample\.txt[^]*\+limit 10/);
+    assert.match(last(seen['mock-model'], 4), /\[modulator second-look\][^]*Leave code that already follows the specification as it is/);
+    assert.equal(seen['mock-model'].length, 5);
+    assert.equal(readFileSync(join(ws.repoDir, 'sample.txt'), 'utf8'), 'limit 10\n');
+    assert.equal(execFileSync('git', ['worktree', 'list'], { cwd: ws.repoDir, encoding: 'utf8' }).trim().split('\n').length, 1);
   },
 );

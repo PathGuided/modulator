@@ -185,7 +185,7 @@ test('pi-modulator explain --adapter pi|dsh|opencode reports capabilities and th
   // 2. dsh and OpenCode start with the bundled pack and no list. The rules they cannot run are off, with the reason.
   // A list written when activation still required one gives the same active rules.
   for (const [adapter, build, name, unsupported] of [
-    ['dsh', dshIndexModule.buildDshAdapterCapabilities, /Adapter: dsh \(DeepSeek Harness/, ['fresh-self-review']],
+    ['dsh', dshIndexModule.buildDshAdapterCapabilities, /Adapter: dsh \(DeepSeek Harness/, []],
     ['opencode', opencodeIndexModule.buildOpenCodeAdapterCapabilities, /Adapter: opencode \(OpenCode Adapter\)/, OPENCODE_INCOMPATIBLE_UNIVERSAL_RULES],
     ['opencode2', opencodeIndexModule.buildOpenCode2AdapterCapabilities, /Adapter: opencode2 \(OpenCode 2 Adapter\)/,
       OPENCODE_INCOMPATIBLE_UNIVERSAL_RULES.filter((id) => !['offload-large-output', 'shell-output-compact'].includes(id))],
@@ -208,12 +208,14 @@ test('pi-modulator explain --adapter pi|dsh|opencode reports capabilities and th
       byAdapter(json.explain).filter((r) => /does not support/.test(r.reason)).map((r) => r.rule_id).sort(),
       unsupported,
     );
-    assert.match(byAdapter(json.explain).find((r) => r.rule_id === 'fresh-self-review').reason, /isolated_review/);
 
     const text = runCliProcess(['explain', '--adapter', adapter, ...baseArgs]).stdout;
     assert.match(text, name);
-    assert.match(text, /unsupported=\[.*isolated_review.*\]/);
-    assert.match(text, /fresh-self-review .*\(by adapter\): the adapter does not support isolated_review/);
+    if (unsupported.includes('fresh-self-review')) {
+      assert.match(byAdapter(json.explain).find((r) => r.rule_id === 'fresh-self-review').reason, /isolated_review/);
+      assert.match(text, /unsupported=\[.*isolated_review.*\]/);
+      assert.match(text, /fresh-self-review .*\(by adapter\): the adapter does not support isolated_review/);
+    }
 
     const listed = explain(unsupported).explain;
     assert.deepEqual(listed.grouped.active, json.explain.grouped.active);
@@ -250,7 +252,7 @@ test('each headless plugin names the rules it leaves out in one stderr line, unl
     },
   };
   for (const [adapter, line, list] of [
-    ['dsh', /^modulator: dsh cannot run these rules, so they are off: fresh-self-review\. See .*\n$/, ['fresh-self-review']],
+    ['dsh', /^$/, []], // It can run every bundled rule that it does not replace itself.
     ['opencode', /^modulator: OpenCode cannot run these rules, so they are off: diff-hygiene, escalate-advisory, fresh-self-review, green-checkpoint, offload-large-output, shell-output-compact, trace-test-flaw, triage-findings, ts-typecheck-before-finish\. See .*\n$/,
       [...OPENCODE_INCOMPATIBLE_UNIVERSAL_RULES, 'ts-typecheck-before-finish']],
   ]) {
@@ -281,7 +283,7 @@ test('headless explain checks root policy before applying model conditions', (t)
   writeFileSync(join(ws.repo, '.modulator', 'pack.json'), JSON.stringify(team));
   const approve = runCliProcess(['trust', 'approve', '--repo', ws.repo, '--state-dir', ws.stateDir]);
   assert.equal(approve.code, 0, approve.stderr);
-  for (const adapter of ['dsh', 'opencode']) {
+  for (const adapter of ['opencode']) {
     const explain = () => runCliProcess([
       'explain', '--adapter', adapter, '--model', 'claude-sonnet-4', '--state-dir', ws.stateDir, '--json',
     ], { cwd });
@@ -414,15 +416,17 @@ test('pi-modulator rule validate enforces adapter capability profiles for pi, ds
     )}\n`,
   );
 
-  // Accepted on pi
-  const piReviewRes = runCliProcess([
-    'rule', 'validate', isolatedReviewPackPath, '--adapter', 'pi', '--json',
-  ]);
-  assert.equal(piReviewRes.code, 0, piReviewRes.stderr);
-  assert.equal(JSON.parse(piReviewRes.stdout).ok, true);
+  // Accepted on pi and dsh
+  for (const adapter of ['pi', 'dsh']) {
+    const accepted = runCliProcess([
+      'rule', 'validate', isolatedReviewPackPath, '--adapter', adapter, '--json',
+    ]);
+    assert.equal(accepted.code, 0, accepted.stderr);
+    assert.equal(JSON.parse(accepted.stdout).ok, true);
+  }
 
-  // Rejected on both dsh and opencode
-  for (const adapter of ['dsh', 'opencode']) {
+  // Rejected on opencode
+  for (const adapter of ['opencode']) {
     const res = runCliProcess([
       'rule', 'validate', isolatedReviewPackPath, '--adapter', adapter, '--json',
     ]);
@@ -448,7 +452,7 @@ test('pi-modulator rule validate enforces adapter capability profiles for pi, ds
     { ...review, id: 'other-review' },
   ], { disabled_rules: ['other-review'] });
   writeFileSync(isolatedReviewPackPath, JSON.stringify(disabledPack));
-  const disabled = runCliProcess(['rule', 'validate', isolatedReviewPackPath, '--adapter', 'dsh', '--json']);
+  const disabled = runCliProcess(['rule', 'validate', isolatedReviewPackPath, '--adapter', 'opencode', '--json']);
   assert.equal(disabled.code, 0, disabled.stderr);
   const report = JSON.parse(disabled.stdout);
   assert.equal(report.checks.adapter_capabilities, true);

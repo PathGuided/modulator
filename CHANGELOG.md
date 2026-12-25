@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- After upgrading, an active `dsh` build with changes can start one billed review by default. The provider receives your changes, messages and any attached spec. Set `DSH_MODULATOR_DISABLE_RULES=fresh-self-review` to opt out. The `dsh` command printed by `modulator init` honors `--review-model` and `--second-look` separately.
 - Experimental `modulator-harness` (`src/cli/harness.mjs`), an unattended runner with one `bash` tool: `build <spec.md>` implements a spec in a clean checkout and `review <PR or base..head>` reviews a change in a temporary clone, against a spec with `--spec`. Every build is self-reviewed, on another model with `--review-model`. It uses the models and credentials configured for Pi, enforces spending and time limits, and reports `blocked` when a finish gate or self-review finding is still open (`docs/headless-harness.md`).
 - v2 rule engine (`src/core/`) that evaluates validated JSON rules, resolves competing actions, enforces separate initial and mid-session byte budgets, and records whether expectations passed on time, passed late, missed, or remained unknown.
 - Bundled universal pack (`packs/universal/pack.json`, 23 rules across `chat`, `build`, and `review`) and optional TypeScript (`packs/stack/typescript-node/pack.json`) and Elixir (`packs/stack/elixir/pack.json`) stack packs, with Pi observation hooks collecting `ts_input_digest` and compiler execution evidence across `tsc` and supported package scripts.

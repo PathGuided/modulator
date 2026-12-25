@@ -79,13 +79,21 @@ function nextSteps(id, { config, reviewModel, secondLook, env }) {
     };
   }
   if (id === 'dsh') {
+    const settings = [
+      'MODULATOR_ROLE=build',
+      reviewModel && `DSH_MODULATOR_REVIEW_MODEL=${reviewModel}`,
+      secondLook && `DSH_MODULATOR_SECOND_LOOK=${secondLook}`,
+    ].filter(Boolean).join(' ');
     const lines = ['- insert:', '    - id: modulator', `      name: ${JSON.stringify(sourcePath('../adapters/dsh/plugin.mjs'))}`];
     return {
       commands: [
         `printf '%s\\n' ${lines.map(shellQuote).join(' ')} > "$HOME/modulator-patch.yml"`,
-        `MODULATOR_ROLE=build dsh --profile headless --patch "$HOME/modulator-patch.yml" ${task}`,
+        `${settings} dsh --profile headless --patch "$HOME/modulator-patch.yml" ${task}`,
       ],
-      note: 'Create the patch file once. dsh runs no automatic review.',
+      note: 'Create the patch file once. In active mode, a build with changes may start one automatic review'
+        + (secondLook ? ' and a separate second look' : '')
+        + '. Each provider bills its requests and receives your changes, messages and any attached spec.'
+        + ' Set DSH_MODULATOR_DISABLE_RULES=fresh-self-review to skip automatic review and any second look.',
     };
   }
   if (id === 'opencode') {
@@ -145,6 +153,7 @@ export function cmdInit(flags, io, env = process.env) {
   const secondLook = flags['second-look'];
   const found = Object.keys(HARNESSES).map((id) => ({ id, name: HARNESSES[id], path: findCommand(id, env) })).filter(({ path }) => path);
   const hasPi = found.some(({ id }) => id === 'pi');
+  const hasDsh = found.some(({ id }) => id === 'dsh');
   if (hasPi) found.push({ id: 'modulator-harness', name: 'modulator-harness', path: sourcePath('./harness.mjs') });
   const harnesses = found.map((harness) => ({ ...harness, ...nextSteps(harness.id, { config, reviewModel, secondLook, env }) }));
   const providers = hasPi ? listPiProviders(env) : [];
@@ -160,16 +169,18 @@ export function cmdInit(flags, io, env = process.env) {
     if (hasPi) {
       notes.push('The harness can ask for a second look after a passing review in active mode. Its provider bills the request and receives the task and changes.');
       notes.push(reviewModel
-        ? 'Pi has one review and uses --review-model. Only the harness uses --second-look.'
+        ? 'Pi has one review and uses --review-model.'
         : `Pi has no separate second look. Its command uses ${secondLook} for the review instead.`);
-    } else {
-      notes.push('Pi is not on PATH, so no command uses --second-look.');
+    } else if (!hasDsh) {
+      notes.push('Neither Pi nor dsh is on PATH, so no command uses --second-look.');
     }
   }
   if (reviewModel) {
-    notes.push(hasPi
-      ? 'The config cannot store a review model. Pass the flag, or set MODULATOR_REVIEW_MODEL for Pi. Its provider bills the review and receives your code changes, spec and messages.'
-      : `Only Pi and modulator-harness can review with another model, and Pi is not on PATH, so ${reviewModel} is not used.`);
+    if (hasPi) {
+      notes.push('The config cannot store a review model. Pass the flag, or set PI_MODULATOR_REVIEW_MODEL for Pi. Its provider bills the review and receives your code changes, spec and messages.');
+    } else if (!hasDsh) {
+      notes.push(`Neither Pi nor dsh is on PATH, so no command uses ${reviewModel}.`);
+    }
   } else if (!secondLook && providers.length > 1) {
     const names = `${providers.slice(0, 4).join(', ')}${providers.length > 4 ? ', ...' : ''}`;
     notes.push(`Pi has ${providers.length} providers (${names}). For a review by another model, add --modulator-review-model <provider/model>. Its provider bills the review and receives your code changes, spec and messages.`);

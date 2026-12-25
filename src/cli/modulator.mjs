@@ -100,7 +100,7 @@ Commands:
         --cwd <dir>            Project directory (default: cwd; --repo also works)
         --mode <active|silent|off> Mode to store in the config (default: active)
         --review-model <provider/model> Add this review model to the printed commands
-        --second-look <provider/model>  Add a second look to the printed harness build command
+        --second-look <provider/model>  Add a second look to dsh and modulator-harness build commands
         --dry-run              Show the config without writing it
         --force                Replace an existing config that differs
         --json                 Emit structured JSON output

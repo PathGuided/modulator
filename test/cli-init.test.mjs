@@ -6,6 +6,7 @@ import { tmpdir } from 'node:os';
 import { delimiter, dirname, join } from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
+import { resolveDshPluginConfig } from '../src/adapters/dsh/plugin.mjs';
 import { SCHEMA_VERSIONS } from '../src/contracts/index.mjs';
 import { runCli } from '../src/cli/modulator.mjs';
 import { createRecordStore, loadRepoConfig } from '../src/packs/index.mjs';
@@ -147,6 +148,24 @@ test('the dsh command from init creates a patch that names the plugin', { skip: 
   execFileSync('/bin/sh', ['-c', command], { env: { HOME: ws.home } });
   const [, name] = /name: (".*")/.exec(readFileSync(join(ws.home, 'modulator-patch.yml'), 'utf8'));
   assert.ok(existsSync(JSON.parse(name)));
+});
+
+// node --test --test-name-pattern='init routes dsh' test/cli-init.test.mjs
+test('init routes dsh review and second look independently without Pi', t => {
+  const ws = workspace(t);
+  ws.install('dsh');
+  for (const [args, expected] of [
+    [['--review-model', 'acme/review'], ['acme/review', null]],
+    [['--second-look', 'other/extra'], [null, 'other/extra']],
+    [['--review-model', 'acme/review', '--second-look', 'other/extra'], ['acme/review', 'other/extra']],
+  ]) {
+    const { harnesses } = ws.run(['init', '--dry-run', '--json', ...args]).json();
+    const command = harnesses.find(h => h.id === 'dsh').commands.at(-1);
+    const assignments = command.split(' dsh ')[0].split(' ');
+    const env = Object.fromEntries(assignments.map(pair => pair.split('=')));
+    const { reviewModel, secondLook } = resolveDshPluginConfig({ cwd: ws.repo }, env);
+    assert.deepEqual([reviewModel, secondLook], expected);
+  }
 });
 
 test('init passes the chosen review model and mode to the commands, never to the config', t => {
