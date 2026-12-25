@@ -236,9 +236,17 @@ Pi starts in `chat`, where the build checks are off. If nobody chose that role, 
 
 When a Pi session starts in `build` or `review`, the rules for the `start` event go into the system prompt: `environment-facts` and, in an Elixir project, `elixir-mix-exunit-guidance`. If you switch role in an open session, Modulator sends the rules of the new role in a hidden message after your next prompt instead. Many providers accept only one system prompt, at the start of the request, so changing it would discard the prompt cache for the whole conversation.
 
-- Each role gets this message once per conversation. Switching back and forth, reloading packs, compacting, resuming or forking does not repeat it.
+- Each role gets this message once. Switching back and forth, reloading packs, resuming or forking does not repeat it while it is in the model's context. If a compaction removes it, the next prompt in that role carries it again.
 - A switch to `chat` sends nothing. In `silent` or `off` mode nothing is sent either; the message follows after `/modulator active`.
 - The message stays in the conversation. The bundled rules add about 30 bytes, 70 to 140 more for the [project's checks](#project-checks-at-start), and 185 in `build` for an Elixir project. In `review`, the [review brief](#review-brief) adds up to 2 KB. Start rules from a team pack count as well, within the same `start` budget as at startup (8,192 bytes by default).
+
+### Reminders after a compaction
+
+When Pi compacts a conversation, the model loses the messages that the summary replaces, including reminders at the end of tool results. A rule with a `limit` or a cooldown can then send its reminder again the next time it applies.
+
+- The compaction itself sends nothing, and a rule waits as long as any copy of its reminder is still in the context.
+- A repeated reminder counts toward the limits for one turn, like any other.
+- Open finish checks, refusal limits and the limit on self-reviews do not change, so a compaction cannot cause another self-review.
 
 ### Project checks at start
 
@@ -277,7 +285,7 @@ When you start a review in Pi, with `--modulator-role review`, `/modulator revie
 
 The message says that you decide what to review, so you can still ask for a pull request or a single file. It does not contain the diff. It is at most 2,048 bytes; if files do not fit, it gives their number and a command that lists them. If Git cannot determine something within 3 seconds, for example because a shallow clone lacks the merge base, the message says so.
 
-You get one brief per conversation, and it is not updated. If you change the code or attach a spec afterwards, tell the model or start a new session. To turn the brief off, [disable the rule](#environment-variables-and-cli-flags) `review-brief`. The isolated reviewer of a `build` and `modulator-harness review` do not use it.
+You get one brief per conversation, and it is not updated. Only if a [compaction](#reminders-after-a-compaction) removes it, your next prompt carries a new one. If you change the code or attach a spec afterwards, tell the model or start a new session. To turn the brief off, [disable the rule](#environment-variables-and-cli-flags) `review-brief`. The isolated reviewer of a `build` and `modulator-harness review` do not use it.
 
 ### Verdicts in a review
 

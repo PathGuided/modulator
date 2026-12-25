@@ -4412,8 +4412,91 @@ async function startPathRules({ cwd, scratchDir, rules, saved = null }) {
     const outcome = await rt.invokeTool({ toolCallId: `path-${++calls}`, toolName, input, execute: async () => ({ text: 'ok' }) });
     return outcome.blockReason ?? outcome.result.content.map(({ text }) => text).join('\n');
   };
-  return { rt, events, run };
+  return { rt, events, run, engine };
 }
+
+/** A Pi session with the results of `calls`. A compaction removes all but `kept` from the context. */
+function compactedSession(calls, kept) {
+  const entries = ids => ids.map(toolCallId => ({ type: 'message', message: { role: 'toolResult', toolCallId } }));
+  return { getSessionId: () => 'pi-sess-001', getEntries: () => entries(calls), buildContextEntries: () => entries(kept) };
+}
+
+// node --test --test-name-pattern='compaction' test/pi-adapter.test.mjs
+test('after a compaction only removed reminders can repeat, and replayed and restored events agree', async (t) => {
+  const { repoDir, scratchDir, cleanup } = makeTempGitRepo();
+  t.after(cleanup);
+  const read = { event: 'tool_result', role: 'build', tool: ['read'] };
+  const rules = [
+    { id: 'once', when: read, do: { tell: '<once>' }, limit: { per_session: 1 } },
+    { id: 'twice', when: read, do: { tell: '<twice>' }, limit: { per_session: 2, cooldown_turns: 0 } },
+    { id: 'refused', when: { event: 'tool_call', role: 'build', tool: ['write'] }, do: { refuse: '<refused>' }, limit: { per_session: 1 } },
+  ];
+  const fired = (output) => [...output.matchAll(/<(\w+)>/g)].map(([, id]) => id).sort();
+  const compact = (rt, calls, kept) => {
+    rt.ctx.sessionManager = compactedSession(calls, kept);
+    return rt.emit('session_compact');
+  };
+
+  const { rt, events, run, engine } = await startPathRules({ cwd: repoDir, scratchDir, rules });
+  const outputs = [];
+  const step = async (tool) => outputs.push(fired(await run(tool, { path: 'src/x.js' })));
+  await step('read'); // path-1
+  await step('read'); // path-2
+  await step('write'); // path-3
+  await compact(rt, ['path-1', 'path-2', 'path-3'], ['path-2', 'path-3']);
+  await step('read'); // path-4: a copy of "twice" is still in the context
+  await compact(rt, ['path-1', 'path-2', 'path-3', 'path-4'], []);
+  await step('read');
+  await step('write');
+  await step('read');
+  assert.deepEqual(outputs, [
+    ['once', 'twice'], ['twice'], ['refused'],
+    ['once'],
+    ['once', 'twice'], [], ['twice'],
+  ]);
+
+  const selected = (records) => records.filter(({ decision }) => decision.status === 'selected')
+    .map(({ opportunity }) => [opportunity.rule_id, opportunity.turn]);
+  const registry = createDefaultRegistry();
+  const replay = replayTrace({
+    events,
+    engine: createEngine({
+      packs: [makePack('path-rules', 'universal', rules.map((rule) => ({ pack: 'universal', ...rule })))],
+      registry, capabilities: createPiAdapter({ cwd: repoDir, scratchDir, registry }).getCapabilities(), mode: 'replay',
+    }),
+  });
+  assert.deepEqual(selected(replay.records), selected(engine.getRecords()));
+
+  // The restored events get other sequence numbers.
+  const saved = events.map((event) => ({
+    ...event, seq: event.seq + 20,
+    ...(event.compacted_reminders ? { compacted_reminders: event.compacted_reminders.map((seq) => seq + 20) } : {}),
+  }));
+  const restored = await startPathRules({ cwd: repoDir, scratchDir, rules, saved });
+  assert.deepEqual(selected(restored.engine.getRecords()), selected(engine.getRecords()));
+});
+
+test('a compaction in silent or off mode sends nothing, and a reminder that was not saved yet is not lost', async (t) => {
+  const { repoDir, scratchDir, cleanup } = makeTempGitRepo();
+  t.after(cleanup);
+  const rules = [{ id: 'once', when: { event: 'tool_result', tool: ['read'] }, do: { tell: '<once>' }, limit: { per_session: 1 } }];
+  for (const mode of ['active', 'silent', 'off']) {
+    const { rt, run } = await startPathRules({ cwd: repoDir, scratchDir, rules });
+    const read = () => run('read', { path: 'src/x.js' });
+    assert.match(await read(), /<once>/);
+    rt.ctx.sessionManager = compactedSession([], []);
+    await rt.emit('session_compact');
+    assert.doesNotMatch(await read(), /<once>/, 'not saved yet');
+
+    await rt.runCommand('modulator', mode);
+    rt.ctx.sessionManager = compactedSession(['path-1', 'path-2'], []);
+    assert.equal(await rt.emit('session_compact'), undefined);
+    if (mode !== 'active') assert.doesNotMatch(await read(), /<once>/);
+    await rt.runCommand('modulator', 'active');
+    // Silent mode counts the reminder that it would have sent.
+    assert.equal(/<once>/.test(await read()), mode !== 'silent', mode);
+  }
+});
 
 // node --test --test-name-pattern='path condition' test/pi-adapter.test.mjs
 test('a path condition matches a project file however the model wrote its path, and no other file', async (t) => {

@@ -2171,6 +2171,39 @@ describe('Off mode, non-interfering per-rule silent observer, delivery callbacks
     assert.equal(engine.getOpenObligations('sess-test-1').length, 0);
   });
 
+  it('keeps open checks, refusal limits and the review allowance when a compaction removes reminders', () => {
+    const capabilities = loadFixture('adapter-capabilities.valid.json');
+    // High session ceilings, so that only each rule's own limit can stop a repeat.
+    Object.assign(capabilities.budgets.retries, {
+      max_finish_refusals_per_session: 10, max_refusals_per_unresolved_state: 10, max_review_passes_per_session: 5,
+    });
+    const run = (rules, compacted) => {
+      const engine = createEngine({ packs: [makePack('universal', 'compaction', rules)], registry: createStubRegistry(), capabilities });
+      engine.evaluate(makeEvent());
+      engine.evaluate(makeEvent({ seq: 1, turn: 1, type: 'tool_result', call_id: 'c1', tool: 'edit', path: 'a.js', is_error: false }));
+      const open = engine.getOpenObligations('sess-test-1');
+      const actions = [2, 3, 4].map((seq) => engine.evaluate(makeEvent({
+        seq, turn: seq, type: 'finish', finish_status: 'attempt', finish_kind: 'completion_tool',
+        ...(compacted ? { compacted_reminders: Array.from({ length: seq }, (_, earlier) => earlier) } : {}),
+      })).actions.map(({ action_type }) => action_type));
+      assert.deepEqual(engine.getOpenObligations('sess-test-1'), open);
+      return actions;
+    };
+    const limit = { per_session: 1 };
+    const finish = { event: 'finish', role: 'build' };
+    for (const [rule, expected] of [
+      [{ id: 'refuse-once', when: finish, do: { refuse: 'Look again.' }, limit }, [['refuse'], [], []]],
+      [{ id: 'review-once', when: finish, do: { review: 'Review.' }, limit }, [['review'], [], []]],
+      [{
+        id: 'check-first', when: { event: 'tool_result', tool: ['edit'] }, do: { tell: 'Run the check.' },
+        expect: { command: 'npm test' }, if_ignored: { refuse: 'The check did not run.' }, limit,
+      }, [['refuse'], ['refuse'], ['refuse']]],
+    ]) {
+      assert.deepEqual(run([rule], true), expected, rule.id);
+      assert.deepEqual(run([rule], false), expected, `${rule.id}, no compaction`);
+    }
+  });
+
   it('replays identical ordered inputs byte-for-byte deterministically across independent engine instances', () => {
     const registry = createStubRegistry();
     const capabilities = loadFixture('adapter-capabilities.valid.json');

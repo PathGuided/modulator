@@ -242,6 +242,15 @@ function startMessages(entries = []) {
       ? [entry.details] : []);
 }
 
+/** What can hold a reminder in a list of Pi session entries: the tool results and the start messages. */
+function reminderCarriers(entries) {
+  return new Set([
+    ...startMessages(entries).map(({ role }) => `start:${role}`),
+    ...entries.flatMap(({ type, message }) =>
+      type === 'message' && message.role === 'toolResult' ? [`call:${boundedCallId(message.toolCallId)}`] : []),
+  ]);
+}
+
 // A shared prefix must not merge two long provider call IDs.
 export function boundedCallId(id) {
   const value = String(id);
@@ -450,6 +459,7 @@ export function createPiHookController({
   // Roles that need no message with start rules, for example because they have none.
   let startedRoles = new Set();
   let pendingUsage = {};
+  let compactedReminders = []; // Events whose reminders a compaction removed. The next event reports them.
   let startMetadata = {};
   let engineMode = null;
   let cancellationRecorded = false;
@@ -501,6 +511,8 @@ export function createPiHookController({
     if (Object.keys(pendingUsage).length) event.usage = pendingUsage;
     else delete event.usage;
     pendingUsage = {};
+    if (compactedReminders.length) event.compacted_reminders = compactedReminders;
+    compactedReminders = [];
     if (event.review_result) event.review_result = withoutFindingDetails(event.review_result);
     const check = validateEvent(event);
     if (!check.ok) {
@@ -706,6 +718,7 @@ export function createPiHookController({
     turn = 0;
     seq = Math.max(nextSessionSeq.get(sessionId) ?? 0, started ? 0 : (Number.isSafeInteger(initialSeq) && initialSeq >= 0 ? initialSeq : 0));
     pendingUsage = {};
+    compactedReminders = [];
     cancellationRecorded = false;
     repairRound = 0;
     reviewRound = 0;
@@ -810,15 +823,14 @@ export function createPiHookController({
   async function startSwitchedRole(ctx) {
     const brief = role === 'review' ? reviewBrief : null;
     if (!started || role === 'chat' || startedRoles.has(role) || (systemPromptRules.has(role) && !brief)) return null;
-    // Unlike the context, the branch keeps a message that a compaction summarized.
-    const branch = ctx.sessionManager?.getBranch?.();
-    if (startMessages(branch).some(message => message.role === role)) return null;
+    const context = ctx.sessionManager?.buildContextEntries?.();
+    if (startMessages(context).some(message => message.role === role)) return null;
     const { outcomes, messages } = await emitStart(adapter.getMode(), ctx, {
       facts: brief ? { review_brief: brief() } : null,
       delivery: { startAsMessage: true, sentStartRules: systemPromptRules.get(role) },
     });
-    // Pi saves the message only when the run starts, so with a branch an aborted run gets it again.
-    if (!messages.length || !branch) startedRoles.add(role);
+    // Pi saves the message only when the run starts, so with a session an aborted run gets it again.
+    if (!messages.length || !context) startedRoles.add(role);
     if (!messages.length) return null;
     return {
       customType: START_MESSAGE_TYPE,
@@ -826,6 +838,26 @@ export function createPiHookController({
       display: false,
       details: { role, rule_ids: outcomes.filter(({ status }) => status === 'delivered').map(({ rule_id }) => rule_id) },
     };
+  }
+
+  /**
+   * Find the reminders that a compaction removed from the context. The rules can send them again at their
+   * next trigger. A copy that Pi has not saved, for example because the call still runs, is not lost.
+   * Reminders in the system prompt survive a compaction.
+   */
+  function onSessionCompact(_event = {}, { sessionManager } = {}) {
+    if (!started || !sessionManager?.buildContextEntries) return;
+    const saved = reminderCarriers(sessionManager.getEntries());
+    const inContext = reminderCarriers(sessionManager.buildContextEntries());
+    const lost = engine.getRecords().filter(({ session_id, role: from, opportunity, delivery }) => {
+      if (session_id !== sessionId || opportunity.action_type !== 'tell' || delivery.prompt_position === 'start_prefix' ||
+          !['proposed', 'delivered'].includes(delivery.status)) return false;
+      const carrier = opportunity.event_type === 'start' ? `start:${from}` : `call:${opportunity.call_id}`;
+      return saved.has(carrier) && !inContext.has(carrier);
+    });
+    compactedReminders = [...new Set(lost.map(({ opportunity }) => opportunity.seq))];
+    adapter.forgetStartRules(sessionId, compactedReminders);
+    startedRoles.clear();
   }
 
   /**
@@ -844,6 +876,7 @@ export function createPiHookController({
     const history = events.filter(event => event.type !== 'start');
     const lastChangeIndex = history.lastIndexOf(lastChange);
     const diffs = [];
+    const seqs = new Map(); // Saved sequence number to the one in this run.
     let readCurrentDiff = false;
     for (const [index, saved] of history.entries()) {
       // Earlier cost and time do not count toward this run's limits.
@@ -868,6 +901,10 @@ export function createPiHookController({
       }
       event.session_id = sessionId;
       event.seq = nextSeq();
+      seqs.set(saved.seq, event.seq);
+      if (event.compacted_reminders) {
+        event.compacted_reminders = event.compacted_reminders.flatMap(seq => seqs.get(seq) ?? []);
+      }
       recordAndValidateEvent(event);
       const { actions } = engine.evaluate(event);
       const reviewRan = history[index + 1]?.review_result;
@@ -1878,6 +1915,7 @@ export function createPiHookController({
       openCalls.clear();
       started = false;
     });
+    pi.on('session_compact', (event, ctx) => onSessionCompact(event, ctx));
     pi.on('model_select', (event, ctx) => onModelSelect(event, ctx));
     pi.on('input', (event, ctx) => onInput(event, ctx));
     pi.on('before_agent_start', (event, ctx) => onBeforeAgentStart(event, ctx));
@@ -1911,6 +1949,7 @@ export function createPiHookController({
   return {
     attachToPi,
     onSessionStart,
+    onSessionCompact,
     restore,
     onModelSelect,
     onInput,

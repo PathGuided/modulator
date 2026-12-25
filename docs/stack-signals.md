@@ -1,6 +1,6 @@
 # Guidance at a file operation
 
-A project may load several [stack packs](../packs/README.md). In a build, Pi, DSH and OpenCode check the actual file and its nearest project before showing any of these reminders. Each rule can speak once per session. A reminder neither runs a generator nor gives permission to run it.
+A project may load several [stack packs](../packs/README.md). In a build, Pi, DSH and OpenCode check the actual file and its nearest project before showing any of these reminders. Each rule can speak once per session, and in Pi again after a [compaction](cli-and-configuration.md#reminders-after-a-compaction) removed its reminder. A reminder neither runs a generator nor gives permission to run it.
 
 | Rule | When it can help | When it stays quiet |
 | --- | --- | --- |

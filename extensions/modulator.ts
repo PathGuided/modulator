@@ -1683,6 +1683,10 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 			stopV2();
 		});
 
+		pi.on("session_compact", async (event, ctx) => {
+			if (engineKind === "v2") v2Controller?.onSessionCompact(event, ctx);
+		});
+
 		pi.on("model_select", async (event, ctx) => {
 			lastCtx = ctx;
 			if (engineKind === "v2") {
