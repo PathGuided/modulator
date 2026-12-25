@@ -1,0 +1,27 @@
+{
+  "planHash": "56f592b61d41b05c3fe45722cabcd51dd133118aab6ca892c19b26b820ef59ed",
+  "date": "2026-12-25",
+  "scores": [
+    {
+      "model": "openrouter-tencent/tencent/hy4.1-flash",
+      "arm": "baseline",
+      "marks": "FFFFFFPPP",
+      "usd": 0
+    },
+    {
+      "model": "openrouter-tencent/tencent/hy4.1-flash",
+      "arm": "antigen-self",
+      "marks": "PFFFFFPPP",
+      "usd": 0.1331
+    },
+    {
+      "model": "openrouter-tencent/tencent/hy4.1-flash",
+      "arm": "antigen-cross",
+      "marks": "PPFFFFPPP",
+      "usd": 0.1658
+    }
+  ],
+  "finding": "antigen-self rescued 1/6 (js-f01, missed by plain self-witness; 0/3 controls broken or edited, $0.0148/run). antigen-cross rescued 2/6 (js-f01, js-f02 — matching unguided cross-family witness; 0/3 broken, $0.0184/run). Both fell below pre-registered promotion bars.",
+  "next": "Retire pre-witness mutagenesis screen; do not add mutant-execution complexity to witness.mjs.",
+  "decision": "retire"
+}

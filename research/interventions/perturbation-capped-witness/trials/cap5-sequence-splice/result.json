@@ -1,0 +1,21 @@
+{
+  "planHash": "97875af4d9bcf493c8601e7aed0c9b7b027a1b01db73d2f14cb1e19a7b4784a4",
+  "date": "2026-12-25",
+  "scores": [
+    {
+      "model": "openrouter-fireworks/tencent/hy4-flash",
+      "arm": "baseline",
+      "marks": "FFFFFFFFFFFFPPPPPP",
+      "usd": 0
+    },
+    {
+      "model": "openrouter-fireworks/tencent/hy4-flash",
+      "arm": "perturb-cap5",
+      "marks": "FPPPFPFFPPFPPPPPPP",
+      "usd": 0.4247
+    }
+  ],
+  "finding": "Rescued 7/12 (58.3%, exact tie with shipped cap=3 — trading 2 rescues for 2 misses) with 0/6 broken ($0.0236/run, 5.4m), while triggering extra probe churn on 4/6 passing controls.",
+  "next": "Retire cap=5 perturbation variant; keep shipped MAX_WITNESSES=3.",
+  "decision": "retire"
+}

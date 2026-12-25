@@ -1,0 +1,21 @@
+{
+  "planHash": "1b8954980f00cf9be0d74f500208a3a132b5a6303a943bb1cd84127ca2adad88",
+  "date": "2026-12-25",
+  "scores": [
+    {
+      "model": "cross-family-hy41-ember",
+      "arm": "baseline",
+      "marks": "FFFFFPPPFF",
+      "usd": 0
+    },
+    {
+      "model": "cross-family-hy41-ember",
+      "arm": "three-shard-witness",
+      "marks": "PFPFFPPPFF",
+      "usd": 0.4858
+    }
+  ],
+  "finding": "Rescued 2/7 monolithic misses (js-f04 and js-f06; 0/2 Rust) with 0/3 passing controls broken, avg 4.1m, $0.0486/run (~2x monolithic cost) and extra probe churn on 2/3 passing controls. Just below the >= 3/7 promotion bar.",
+  "next": "Retire section sharding to avoid 2x cost and added complexity; keep monolithic witness.",
+  "decision": "retire"
+}

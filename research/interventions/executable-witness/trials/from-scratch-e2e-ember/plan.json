@@ -1,0 +1,37 @@
+{
+  "id": "from-scratch-e2e-ember",
+  "design": "retrospective",
+  "stage": "build",
+  "field": "Immunology (two-signal verification) and cross-family adversarial testing",
+  "mechanism": "Swap builder and witness families to confirm bi-directional lift rather than one-way model hierarchy.",
+  "hypothesis": "Cross-family executable witness using HY4.1 Flash lifts Muse Ember 1.1 from-scratch builds with zero regressions against stock.",
+  "trigger": "After finish gates pass on an uncommitted build.",
+  "arms": {
+    "stock": "Vanilla Pi build with no extensions or review rules.",
+    "protocol": "modulator-harness build --pi-tools --protocol with same-model Muse Ember 1.1 self-review.",
+    "main-witness": "Shipped Modulator build mode with --modulator-witness tencent/hy4.1-flash."
+  },
+  "primary": [
+    "stock",
+    "main-witness"
+  ],
+  "tasks": [
+    "dev-ts-1",
+    "dev-ts-2",
+    "dev-js-1",
+    "dev-js-2",
+    "dev-js-3",
+    "dev-ex-1"
+  ],
+  "models": [
+    "openrouter-meta/meta/muse-ember-1.1"
+  ],
+  "repeats": 1,
+  "seed": 2026122516,
+  "settings": "OpenRouter Meta route, high reasoning, 35m wall-clock cutoff per build, isolated sandbox, interleaved arm rotation. Witness model: openrouter-tencent/tencent/hy4.1-flash.",
+  "budgetUsd": 1.5,
+  "source": "705c623 (modulator main) evaluated on the same 6 multi-stack development tasks as from-scratch-e2e-hy41 (18 clean builds).",
+  "outcome": "Independent offline acceptance grader pass (P), behavioral failure (F), or 35m cutoff (C).",
+  "decision": "Advance if main-witness improves pass rate over stock with zero regressions.",
+  "limits": "Single repeat on 6 development tasks; combined with from-scratch-e2e-hy41 gives 13/18 vs 7/18 (+6/-0, two-sided exact McNemar p=0.0312)."
+}

@@ -1,0 +1,40 @@
+{
+  "id": "three-shard-monolithic-misses",
+  "design": "retrospective",
+  "stage": "build",
+  "field": "Radiology anatomical-region partitioning (satisfaction-of-search elimination)",
+  "mechanism": "Run three concurrent witness agents each scoped to a disjoint slice of spec sections, merging verified probes.",
+  "hypothesis": "Three-shard parallel witness rescues >= 3/7 monolithic-witness misses (5 JS/TS + 2 Rust) with 0/3 passing controls broken.",
+  "trigger": "Post-build verification on monolithic-witness misses and passing controls.",
+  "arms": {
+    "baseline": "Starting patches (7 failures missed by monolithic cross-family witness + 3 passing controls).",
+    "three-shard-witness": "Three parallel section-sharded cross-family witness searches feeding two-signal verification and builder repair."
+  },
+  "primary": [
+    "baseline",
+    "three-shard-witness"
+  ],
+  "tasks": [
+    "js-f04",
+    "js-f05",
+    "js-f06",
+    "js-f07",
+    "js-f08",
+    "js-g01",
+    "js-g02",
+    "js-g03",
+    "rs-f01",
+    "rs-f02"
+  ],
+  "models": [
+    "cross-family-hy41-ember"
+  ],
+  "repeats": 1,
+  "seed": 2026122515,
+  "settings": "OpenRouter Tencent/Meta cross-family pairing, high reasoning, 3 parallel shards per run.",
+  "budgetUsd": 0.8,
+  "source": "ed2451f (modulator main) with deterministic 3-shard spec splitter across 10 builds.",
+  "outcome": "Independent offline acceptance grader pass (P) or failure (F).",
+  "decision": "Advance if >= 3/7 monolithic misses rescued with 0/3 broken at <= $0.08/run; otherwise retire.",
+  "limits": "Targeted stress set of monolithic misses rather than random builds."
+}

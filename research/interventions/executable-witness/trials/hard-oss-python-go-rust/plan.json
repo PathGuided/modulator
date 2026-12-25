@@ -1,0 +1,35 @@
+{
+  "id": "hard-oss-python-go-rust",
+  "design": "retrospective",
+  "stage": "build",
+  "field": "Immunology (two-signal verification) across compiled and dynamic languages",
+  "mechanism": "Run cross-family executable witnesses on finished stock patches from real Python, Go, and Rust OSS repositories.",
+  "hypothesis": "Cross-family executable witness rescues failures across non-JS stacks without breaking any passing Python, Go, or Rust builds.",
+  "trigger": "Post-build scrutiny on uncommitted stock patches.",
+  "arms": {
+    "stage1-stock": "Starting stock build outcome before scrutiny (baseline spend recorded here).",
+    "main-review": "Shipped Modulator main same-model review with automatic Python/Go/Rust stack packs (scrutiny spend only).",
+    "witness-cross": "Shipped Modulator main with --modulator-witness using the opposite model family (scrutiny spend only)."
+  },
+  "primary": [
+    "stage1-stock",
+    "witness-cross"
+  ],
+  "tasks": [
+    "oss-py-1",
+    "oss-go-1",
+    "oss-rs-1"
+  ],
+  "models": [
+    "openrouter-tencent/tencent/hy4.1-flash",
+    "openrouter-meta/meta/muse-ember-1.1"
+  ],
+  "repeats": 2,
+  "seed": 2026122509,
+  "settings": "OpenRouter Tencent and Meta routes, high reasoning, offline toolchains (PIP_NO_INDEX=1, GOPROXY=off, CARGO_NET_OFFLINE=true), 30m build / 25m scrutiny cutoffs.",
+  "budgetUsd": 1.5,
+  "source": "ed2451f (modulator main) evaluated on 3 hard 6-REQ real OSS dev tasks (Python pytest+mypy, Go -race+vet, Rust cargo test --offline) x 2 repeats x 2 builders = 36 runs.",
+  "outcome": "Independent offline acceptance grader pass (P) or failure (F).",
+  "decision": "Advance if witness-cross beats main-review with zero passing-control regressions.",
+  "limits": "All 4 Rust builds failed one shared lazy-open telemetry interpretation; small task count (3 OSS repos)."
+}

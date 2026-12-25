@@ -1,0 +1,21 @@
+{
+  "planHash": "e0683978c2287e88c77bbfc0dc36750f24ce6b692b994b61141c1cd3b8336861",
+  "date": "2026-12-25",
+  "scores": [
+    {
+      "model": "openrouter-tencent/tencent/hy4.1-flash",
+      "arm": "baseline",
+      "marks": "FPP",
+      "usd": 0
+    },
+    {
+      "model": "openrouter-tencent/tencent/hy4.1-flash",
+      "arm": "deepseek-pass2",
+      "marks": "FPP",
+      "usd": 0.7829
+    }
+  ],
+  "finding": "0/1 clipped failure rescued and 0/2 passing controls broken at $0.2610/run (avg 7.6m — 14x costlier than peer workhorse witnesses). Earlier offline audit on M2->M2b showed clipping gating skips 0/6 clean controls, but DeepSeek Pass-2 did not justify its cost here.",
+  "next": "Retire expensive 3rd-family DeepSeek clipping escalation; keep explicit user-configured two-model witness lists.",
+  "decision": "retire"
+}

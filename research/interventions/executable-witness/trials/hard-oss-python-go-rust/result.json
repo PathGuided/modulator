@@ -1,0 +1,45 @@
+{
+  "planHash": "c3634834318a553a6cdd9f2d0a3484013c5a2387279dc8b9c51a70781833c82e",
+  "date": "2026-12-25",
+  "scores": [
+    {
+      "model": "openrouter-tencent/tencent/hy4.1-flash",
+      "arm": "stage1-stock",
+      "marks": "PFFPPF",
+      "usd": 0.2183
+    },
+    {
+      "model": "openrouter-tencent/tencent/hy4.1-flash",
+      "arm": "main-review",
+      "marks": "PFFPPF",
+      "usd": 0.1304
+    },
+    {
+      "model": "openrouter-tencent/tencent/hy4.1-flash",
+      "arm": "witness-cross",
+      "marks": "PPFPPF",
+      "usd": 0.1543
+    },
+    {
+      "model": "openrouter-meta/meta/muse-ember-1.1",
+      "arm": "stage1-stock",
+      "marks": "PPFPPF",
+      "usd": 0.2673
+    },
+    {
+      "model": "openrouter-meta/meta/muse-ember-1.1",
+      "arm": "main-review",
+      "marks": "PPFPPF",
+      "usd": 0.1457
+    },
+    {
+      "model": "openrouter-meta/meta/muse-ember-1.1",
+      "arm": "witness-cross",
+      "marks": "PPFPPF",
+      "usd": 0.0999
+    }
+  ],
+  "finding": "witness-cross lifted combined pass rate from 7/12 to 8/12 (+1/-0, rescuing a Go -race failure that main-review missed) while breaking 0/7 passing Python/Go controls and spending less total scrutiny cost ($0.2542 vs $0.2761 for main-review).",
+  "next": "Expand to larger multi-package OSS compound tasks and blind holdouts.",
+  "decision": "advance"
+}

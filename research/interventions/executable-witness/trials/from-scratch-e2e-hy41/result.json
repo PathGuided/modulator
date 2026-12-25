@@ -1,0 +1,39 @@
+{
+  "planHash": "caeae2e96debd8fa8a47040d3b4797492422fc36e3f677ca51469e92e05ea282",
+  "date": "2026-12-25",
+  "scores": [
+    {
+      "model": "openrouter-tencent/tencent/hy4.1-flash",
+      "arm": "stock",
+      "marks": "CPPFCPCFFFCP",
+      "usd": 0.3469
+    },
+    {
+      "model": "openrouter-tencent/tencent/hy4.1-flash",
+      "arm": "main",
+      "marks": "PFFFCPFFFFPP",
+      "usd": 0.626
+    },
+    {
+      "model": "openrouter-tencent/tencent/hy4.1-flash",
+      "arm": "jit-splice",
+      "marks": "PFFFPPFFFPFF",
+      "usd": 0.4294
+    },
+    {
+      "model": "openrouter-tencent/tencent/hy4.1-flash",
+      "arm": "protocol",
+      "marks": "PPPFPPPPFFFF",
+      "usd": 0.6315
+    },
+    {
+      "model": "openrouter-tencent/tencent/hy4.1-flash",
+      "arm": "main-witness",
+      "marks": "PPPFPPPPFFPP",
+      "usd": 0.5801
+    }
+  ],
+  "finding": "main-witness reached 9/12 (75.0%, 0 cutoffs, avg 17.3m, $0.0483/run) versus stock 4/12 (33.3%, 4 cutoffs, avg 20.2m, $0.0289/run) and default Pi main 4/12 (33.3%, 1 cutoff, avg 21.8m, $0.0522/run): +5/-0 paired gains over both stock and main (one-sided exact McNemar p=0.0312), 14% faster than stock and 8% cheaper than main. protocol reached 7/12 (+4/-1). jit-splice tied stock at 4/12 while being the first arm to pass dev-js-2.",
+  "next": "Keep cross-family executable witness as the flagship accuracy mode and verify on blind holdout repositories.",
+  "decision": "advance"
+}

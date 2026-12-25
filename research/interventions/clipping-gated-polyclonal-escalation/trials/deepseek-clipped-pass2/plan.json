@@ -1,0 +1,33 @@
+{
+  "id": "deepseek-clipped-pass2",
+  "design": "retrospective",
+  "stage": "build",
+  "field": "Signal processing (clipping detection) and immunology (polyclonal escalation)",
+  "mechanism": "Gate Pass-2 witness escalation by a third orthogonal model family strictly on Pass-1 clipping (w1 == 3).",
+  "hypothesis": "Escalating clipped builds to DeepSeek V4.1 Flash rescues clipped residual failures with 0/2 regressions on clipped passing builds.",
+  "trigger": "Pass-1 cross-family witness delivered MAX_WITNESSES (3) failing probes.",
+  "arms": {
+    "baseline": "Post-Pass-1 clipped builds (1 residual failure + 2 passing controls that also clipped at w1 == 3).",
+    "deepseek-pass2": "Shipped --modulator-witness openrouter/deepseek/deepseek-v4.1-flash on clipped builds."
+  },
+  "primary": [
+    "baseline",
+    "deepseek-pass2"
+  ],
+  "tasks": [
+    "js-clipped-fail-1",
+    "js-clipped-pass-1",
+    "ts-clipped-pass-2"
+  ],
+  "models": [
+    "openrouter-tencent/tencent/hy4.1-flash"
+  ],
+  "repeats": 1,
+  "seed": 2026122517,
+  "settings": "OpenRouter Tencent builder, DeepSeek V4.1 Flash Pass-2 witness, high reasoning, 18m cutoff.",
+  "budgetUsd": 1.2,
+  "source": "a035709 (modulator main) on 3 clipped builds from from-scratch-e2e-hy41.",
+  "outcome": "Independent offline acceptance grader pass (P) or failure (F).",
+  "decision": "Advance if 1/1 clipped failure rescued with 0/2 broken at acceptable cost; retire otherwise.",
+  "limits": "Small sample (3 clipped builds), but cost per run ($0.2610, 14x peer models) immediately disqualified this route."
+}

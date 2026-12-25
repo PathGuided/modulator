@@ -1,0 +1,33 @@
+{
+  "planHash": "270464fc194713a19dbfef3c10ebb1e68326cbe63cea3782fe27b845b0bf913e",
+  "date": "2026-12-25",
+  "scores": [
+    {
+      "model": "openrouter-tencent/tencent/hy4.1-flash",
+      "arm": "baseline",
+      "marks": "FF",
+      "usd": 0
+    },
+    {
+      "model": "openrouter-tencent/tencent/hy4.1-flash",
+      "arm": "blind-witness",
+      "marks": "FF",
+      "usd": 0.0576
+    },
+    {
+      "model": "openrouter-meta/meta/muse-ember-1.1",
+      "arm": "baseline",
+      "marks": "FF",
+      "usd": 0
+    },
+    {
+      "model": "openrouter-meta/meta/muse-ember-1.1",
+      "arm": "blind-witness",
+      "marks": "FF",
+      "usd": 0.0395
+    }
+  ],
+  "finding": "0/4 rescues ($0.0971 total) despite 100% (15/15) black-box probe compile validity from PUBLIC_API_SURFACE.md. White-box visibility of missing guards and weak branches is essential (white-box Muse Ember rescued js-f01 cleanly in earlier trials).",
+  "next": "Retire clean-room blinding for post-build witnesses; keep white-box diff inspection.",
+  "decision": "retire"
+}

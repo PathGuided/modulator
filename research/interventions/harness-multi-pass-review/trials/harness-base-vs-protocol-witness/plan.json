@@ -1,0 +1,39 @@
+{
+  "id": "harness-base-vs-protocol-witness",
+  "design": "retrospective",
+  "stage": "build",
+  "field": "Software forensics and control-loop design",
+  "mechanism": "Isolate whether modulator-harness single-model gains came from --protocol or from its 3-pass bash-enabled fresh-self-review, and test what happens when --witness replaces that review.",
+  "hypothesis": "If --protocol drives the lift, protocol will beat harness-base; if upgraded multi-pass bash review drives it, harness-base will match protocol and surpass single-pass read-only Pi main.",
+  "trigger": "Full build lifecycle from clean base commit.",
+  "arms": {
+    "stock": "Vanilla Pi build.",
+    "main": "Pi Modulator default (1-pass read-only fresh-self-review, no REVIEW_AUDIT_GUIDE).",
+    "harness-base": "modulator-harness build --pi-tools (no --protocol, no --witness; 3-pass bash fresh-self-review + REVIEW_AUDIT_GUIDE).",
+    "protocol": "modulator-harness build --pi-tools --protocol.",
+    "protocol-witness": "modulator-harness build --pi-tools --protocol --witness meta/muse-ember-1.1 (replacesReview: true, disabling 3-pass bash review)."
+  },
+  "primary": [
+    "main",
+    "harness-base"
+  ],
+  "tasks": [
+    "dev-ts-1",
+    "dev-ts-2",
+    "dev-js-1",
+    "dev-js-2",
+    "dev-js-3",
+    "dev-ex-1"
+  ],
+  "models": [
+    "openrouter-tencent/tencent/hy4.1-flash"
+  ],
+  "repeats": 1,
+  "seed": 2026122516,
+  "settings": "OpenRouter Tencent route, high reasoning, 35m wall-clock cutoff. protocol-witness ran on merged PR #308 (a035709) after fixing the protocol diff compaction deadlock.",
+  "budgetUsd": 2,
+  "source": "705c623 (stock/main/harness-base/protocol) and a035709 (protocol-witness) on 6 multi-stack development tasks.",
+  "outcome": "Independent offline acceptance grader pass (P), failure (F), or 35m cutoff (C).",
+  "decision": "Diagnose root cause of harness_base vs Pi main gap and ablate backporting its components into Pi.",
+  "limits": "Single repeat on HY4.1 Flash; same-model multi-pass review did not lift Muse Ember 1.1 in from-scratch-e2e-ember."
+}

@@ -1,0 +1,40 @@
+{
+  "id": "surviving-mutant-targets",
+  "design": "retrospective",
+  "stage": "build",
+  "field": "Genetics (mutagenesis) and immunology (antigen presentation)",
+  "mechanism": "Identify test-suite blind spots deterministically ($0.00) via surviving 1-line mutants and present them to the witness adversary.",
+  "hypothesis": "Presenting surviving mutants lifts same-model witness rescues to >= 2/6 or cross-family witness rescues to >= 4/6 on tough failures with 0/3 broken.",
+  "trigger": "Pre-witness $0.00 mutagenesis screen (<= 25s) followed by witness search.",
+  "arms": {
+    "baseline": "Starting patches (6 tough JS/TS failures + 3 passing controls).",
+    "antigen-self": "Same-model HY4.1 Flash witness armed with surviving mutants.",
+    "antigen-cross": "Cross-family Muse Ember 1.1 witness armed with surviving mutants."
+  },
+  "primary": [
+    "baseline",
+    "antigen-cross"
+  ],
+  "tasks": [
+    "js-f01",
+    "js-f02",
+    "js-f05",
+    "js-f06",
+    "js-f07",
+    "js-f08",
+    "js-g01",
+    "js-g03",
+    "js-g05"
+  ],
+  "models": [
+    "openrouter-tencent/tencent/hy4.1-flash"
+  ],
+  "repeats": 1,
+  "seed": 2026122514,
+  "settings": "OpenRouter Tencent/Meta routes, high reasoning, up to 4 surviving mutants found in <= 25s per build.",
+  "budgetUsd": 0.6,
+  "source": "ed2451f (modulator main) with deterministic 1-line mutagenesis screen across 18 runs.",
+  "outcome": "Independent offline acceptance grader pass (P) or failure (F).",
+  "decision": "Advance if antigen-self >= 2/6 OR antigen-cross >= 4/6 with 0/3 broken; otherwise retire.",
+  "limits": "Stage-A ($0.00) screen hit exact failing source lines on js-f01 and js-f06 in 6-17s, but live witness models still under-converted mutant locations into passing repairs."
+}

@@ -1,0 +1,36 @@
+{
+  "id": "ember-review-then-witness",
+  "design": "retrospective",
+  "stage": "build",
+  "field": "Immunology (innate + adaptive immunity in series)",
+  "mechanism": "Keep multi-pass bash self-review active ahead of cross-family executable witness instead of letting witness replace review.",
+  "hypothesis": "Running same-model multi-pass review before cross-family witness beats standalone cross-family witness on Muse Ember 1.1.",
+  "trigger": "Build finish gates in modulator-harness with both --review-model and --witness.",
+  "arms": {
+    "main-witness": "Pi Modulator with cross-family --modulator-witness tencent/hy4.1-flash only.",
+    "harness-review-witness": "modulator-harness with --review-model meta/muse-ember-1.1 --witness tencent/hy4.1-flash."
+  },
+  "primary": [
+    "main-witness",
+    "harness-review-witness"
+  ],
+  "tasks": [
+    "dev-ts-1",
+    "dev-ts-2",
+    "dev-js-1",
+    "dev-js-2",
+    "dev-js-3",
+    "dev-ex-1"
+  ],
+  "models": [
+    "openrouter-meta/meta/muse-ember-1.1"
+  ],
+  "repeats": 1,
+  "seed": 2026122521,
+  "settings": "OpenRouter Meta route (builder/reviewer), Tencent route (witness), high reasoning, 35m cutoff.",
+  "budgetUsd": 1.5,
+  "source": "a035709 (modulator main) on 6 multi-stack development tasks.",
+  "outcome": "Independent offline acceptance grader pass (P) or failure (F).",
+  "decision": "Advance if harness-review-witness beats main-witness (>= 5/6) on Muse Ember 1.1; hold or retire otherwise.",
+  "limits": "Single repeat on one builder family; HY4.1 Flash companion arm still completing."
+}

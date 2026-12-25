@@ -1,0 +1,27 @@
+{
+  "planHash": "662d1dec996b93ba69b86009bbe940362a8411b7a11ac6c736c973fddb5878a2",
+  "date": "2026-12-25",
+  "scores": [
+    {
+      "model": "openrouter-meta/meta/muse-ember-1.1",
+      "arm": "stock",
+      "marks": "PFFFPP",
+      "usd": 0.3077
+    },
+    {
+      "model": "openrouter-meta/meta/muse-ember-1.1",
+      "arm": "protocol",
+      "marks": "PFFFPP",
+      "usd": 0.4777
+    },
+    {
+      "model": "openrouter-meta/meta/muse-ember-1.1",
+      "arm": "main-witness",
+      "marks": "PPFFPP",
+      "usd": 0.3648
+    }
+  ],
+  "finding": "main-witness reached 4/6 (66.7%, avg 11.4m, $0.0608/run) vs stock 3/6 (50.0%, 6.5m, $0.0513/run) and same-model protocol 3/6 (50.0%, 10.6m, $0.0796/run). Same-model review on Muse Ember 1.1 added +0 pp at +55% cost, while cross-family witness delivered +1/-0 with zero regressions.",
+  "next": "Confirm bi-directional lift on larger unseen real-world OSS and sealed holdout suites.",
+  "decision": "advance"
+}
