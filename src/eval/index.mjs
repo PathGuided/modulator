@@ -40,3 +40,4 @@ export {
   sanitizeSecrets,
 } from './live-checkpoint-runner.mjs';
 export { runBehaviorSuite } from './behavior-suite.mjs';
+export { coverageScenarios, runCoverageScreen } from './coverage-screen.mjs';
