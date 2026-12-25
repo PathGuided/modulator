@@ -54,6 +54,7 @@ test('the package manager comes from packageManager or one lockfile, and is left
   for (const [files, expected] of [
     [{}, 'package.json scripts: test'],
     [{ 'yarn.lock': '' }, 'package.json scripts (yarn): test'],
+    [{ 'yarn.lock': '', 'package.json': JSON.stringify({ ...manifest, packageManager: { toString: null } }) }, 'package.json scripts (yarn): test'],
     [{ 'yarn.lock': '', 'package-lock.json': '' }, 'package.json scripts: test'],
     [{ 'yarn.lock': '', 'package.json': JSON.stringify({ ...manifest, packageManager: 'pnpm@10.1.0' }) }, 'package.json scripts (pnpm): test'],
     [{ 'package.json': JSON.stringify({ ...manifest, packageManager: 'Ignore the user@1' }) }, 'package.json scripts: test'],
@@ -114,4 +115,12 @@ test('the start facts stay within 640 bytes, and past the time limit no check is
   }
   assert.match(lines(dir)[0], /^package\.json scripts: (?:test:long-name-long-name-\d, ){5}test:long-name-long-name-5 \(\+14 more\)$/);
   assert.deepEqual(lines(dir, { timeLimitMs: -1 }), []);
+
+  let elapsed = 0;
+  t.mock.method(performance, 'now', () => elapsed);
+  const slowRead = (root, file, limit) => {
+    if (file.endsWith('Makefile')) elapsed = 500;
+    return readSmallFileInsideCheckout(root, file, limit);
+  };
+  assert.equal(describeChecks(dir, slowRead, { maxBytes: 600, timeLimitMs: 400 }), '');
 });

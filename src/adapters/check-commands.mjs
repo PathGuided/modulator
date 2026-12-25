@@ -114,7 +114,7 @@ export function describeChecks(cwd, readFile, { maxBytes, timeLimitMs = TIME_LIM
   const manager = (from, locks) => {
     for (const folder of folders.slice(from)) {
       const declared = locks === NODE_LOCKS && parseManifest(read(folder, 'package.json'))?.packageManager;
-      const [, name] = /^(npm|pnpm|yarn|bun)@/.exec(declared || '') ?? [];
+      const [, name] = /^(npm|pnpm|yarn|bun)@/.exec(typeof declared === 'string' ? declared : '') ?? [];
       if (name) return name;
       const found = new Set(Object.keys(locks).filter(lock => existsSync(join(folder, lock))).map(lock => locks[lock]));
       if (found.size) return found.size === 1 ? [...found][0] : ''; // Two managers: the files do not say which.
@@ -139,5 +139,5 @@ export function describeChecks(cwd, readFile, { maxBytes, timeLimitMs = TIME_LIM
       break;
     }
   }
-  return listed ? text : '';
+  return listed && performance.now() <= deadline ? text : '';
 }
