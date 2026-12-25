@@ -1,0 +1,783 @@
+#!/usr/bin/env node
+// Claude Code hook command for Modulator. Claude Code starts it once per lifecycle event, with the event
+// as JSON on stdin, and reads the answer as JSON from stdout. It always exits 0: an answer of `{}`
+// changes nothing, and is also the answer to a malformed event or an internal error.
+// Pure Node >=22.19 ESM, zero external dependencies.
+
+import { randomUUID } from 'node:crypto';
+import { closeSync, fstatSync, openSync, readSync, realpathSync } from 'node:fs';
+import { isAbsolute, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { computePackDigest, RUN_MODE_SET, SCHEMA_VERSIONS, validateEvent } from '../../contracts/index.mjs';
+import { createEngine } from '../../core/index.mjs';
+import { createDefaultRegistry } from '../../detectors/index.mjs';
+import {
+  createTrustStore, defaultStateDir, discoverPacks, enginePackOptions, resolvePacks,
+} from '../../packs/index.mjs';
+import { disabledRuleOptions, parseCommaList, parseStackChoice, pickEnv } from '../env.mjs';
+import { frameworkFacts } from '../framework-context.mjs';
+import { stackFileFacts } from '../stack-signals.mjs';
+import { formatReviewFindingsForBuilder, withoutFindingDetails } from '../pi/isolated-review.mjs';
+import {
+  captureObservationsForEvent, checkoutRoot, isGitDiffCommand, isPathOutsideCheckout, sha256Prefixed,
+} from '../pi/observations.mjs';
+import { captureReviewScope, markHead } from '../pi/session-commits.mjs';
+import { createAdapterRecordStore } from '../records.mjs';
+import { createStackSession, fileCheckRules, finishStackEvidence, stackDigestRoles } from '../stack-session.mjs';
+import { describeUnresolvedChecks } from '../unresolved-checks.mjs';
+import {
+  buildClaudeCodeAdapterCapabilities,
+  CLAUDE_CODE_BUILT_IN_RULES,
+  createClaudeCodeAdapter,
+  createSessionStore,
+  isProcessAlive,
+  toHookOutput,
+} from './adapter.mjs';
+import {
+  HOOK_EVENTS, normalizeClaudeToolName, normalizeSessionId, readClaudeCall, readClaudeModel, readClaudeResult,
+  readTranscriptPrompts,
+} from './observations.mjs';
+import { buildReviewTask, isInsideReview, readSpec, resolveReviewConfig, runClaudeCodeReview } from './spawn-review.mjs';
+
+export const SECOND_LOOK_RULE_ID = 'second-look';
+const DEFAULT_MAX_FINISH_REFUSALS = 3;
+// Claude Code itself ends a turn after 8 refusals in a row.
+const HOST_MAX_FINISH_REFUSALS = 8;
+const MAX_PROMPTS = 50;
+const MAX_PROMPT_CHARS = 20_000;
+const MAX_TRANSCRIPT_BYTES = 32 * 1024 * 1024;
+
+/** A setting that the user must correct. The hook then stops the session's work instead of ignoring it. */
+class ActivationError extends Error {}
+
+// ---------------- Configuration ----------------
+
+function parseMode(raw, name) {
+  const value = String(raw ?? '').trim().toLowerCase();
+  if (!value) return null;
+  if (value === 'shadow') return 'silent';
+  if (!RUN_MODE_SET.has(value)) throw new ActivationError(`Invalid ${name} "${raw}". Use active, silent or off.`);
+  return value;
+}
+
+/** Read the settings. A `CLAUDE_MODULATOR_*` variable replaces the shared `MODULATOR_*` one. */
+export function resolveHookConfig(env = process.env) {
+  const pick = (name) => pickEnv(env, `CLAUDE_MODULATOR_${name}`, `MODULATOR_${name}`);
+  const role = String(pick('ROLE') ?? '').trim().toLowerCase() || 'chat';
+  if (!['chat', 'build', 'ambient'].includes(role)) {
+    throw new ActivationError(`Invalid CLAUDE_MODULATOR_ROLE "${pick('ROLE')}". Use chat or build. Reviews start from the build role.`);
+  }
+  const rawMax = env.CLAUDE_MODULATOR_MAX_FINISH_REFUSALS?.trim();
+  const maxFinishRefusals = rawMax ? Number(rawMax) : DEFAULT_MAX_FINISH_REFUSALS;
+  if (!Number.isInteger(maxFinishRefusals) || maxFinishRefusals < 0 || maxFinishRefusals > HOST_MAX_FINISH_REFUSALS) {
+    throw new ActivationError(`CLAUDE_MODULATOR_MAX_FINISH_REFUSALS must be a whole number from 0 to ${HOST_MAX_FINISH_REFUSALS} (got "${rawMax}").`);
+  }
+  let review;
+  try {
+    review = resolveReviewConfig(env);
+  } catch (error) {
+    throw new ActivationError(error.message);
+  }
+  return {
+    role: role === 'ambient' ? 'chat' : role,
+    autoBuild: env.CLAUDE_MODULATOR_AUTO_BUILD?.trim() === '1',
+    mode: parseMode(pick('MODE'), 'MODULATOR_MODE'),
+    stateDir: resolve(pick('STATE_DIR')?.trim() || defaultStateDir()),
+    stacks: parseStackChoice(pick('STACK')),
+    opinions: parseCommaList(pick('OPINIONS')),
+    maxFinishRefusals,
+    ...review,
+  };
+}
+
+/**
+ * Fit the bundled universal pack to the configured reviews. Naming a reviewer is an explicit choice, so
+ * the review also runs for the models that the pack leaves out by default. The files stay as they are.
+ */
+function withReviewRules(loaded, cfg) {
+  if (loaded.layer !== 'universal' || !(cfg.review || cfg.secondLook)) return loaded;
+  const pack = structuredClone(loaded.pack);
+  const review = pack.rules.find((rule) => rule.id === 'fresh-self-review');
+  if (!review) return loaded;
+  delete review.when.model;
+  if (cfg.secondLook) {
+    pack.rules.push({
+      ...structuredClone(review),
+      id: SECOND_LOOK_RULE_ID,
+      description: 'Run one isolated review with a second model on build finish, after the first review.',
+      when: { event: 'finish', role: 'build', detector: 'always' },
+    });
+  }
+  pack.digest = computePackDigest(pack);
+  return { ...loaded, pack, digest: pack.digest };
+}
+
+/** Load the packs and create the engine, as the other adapters do at the start of a session. */
+function activate(cfg, root, env) {
+  const repoRoot = checkoutRoot(root);
+  if (!isPathOutsideCheckout(cfg.stateDir, repoRoot)) {
+    throw new ActivationError(`MODULATOR_STATE_DIR must be outside the repository checkout (${repoRoot}): ${cfg.stateDir}`);
+  }
+  const registry = createDefaultRegistry();
+  const discovered = discoverPacks({
+    repoPath: repoRoot,
+    stacks: cfg.stacks,
+    opinions: cfg.opinions,
+    detectStacks: cfg.stacks === null,
+    registry,
+    includeFailedTeamPacks: true,
+  });
+  const mode = cfg.mode ?? parseMode(discovered.config?.mode, 'mode in .modulator/config.json') ?? 'active';
+  if (mode === 'off') return { mode };
+  discovered.packs = discovered.packs.map((loaded) => withReviewRules(loaded, cfg));
+
+  const limits = {
+    capabilities: { isolated_review: Boolean(cfg.review || cfg.secondLook) },
+    budgets: {
+      retries: {
+        max_finish_refusals_per_session: cfg.maxFinishRefusals,
+        max_review_passes_per_session: Number(Boolean(cfg.review)) + Number(Boolean(cfg.secondLook)),
+      },
+    },
+  };
+  const chosen = disabledRuleOptions(discovered.config, env, 'CLAUDE_MODULATOR_DISABLE_RULES');
+  const adapterRules = [...Object.keys(CLAUDE_CODE_BUILT_IN_RULES), ...(cfg.review ? [] : ['fresh-self-review'])];
+  const disabledRules = [...new Set([...chosen.disabledRules, ...adapterRules])];
+  const resolution = resolvePacks(discovered.packs, {
+    registry,
+    capabilities: buildClaudeCodeAdapterCapabilities(limits),
+    trustStore: createTrustStore({ stateDir: cfg.stateDir }),
+    repoPath: repoRoot,
+    interactive: false,
+    disabledRules,
+    disabledRulesSource: (id) => adapterRules.includes(id) ? 'the Claude Code adapter' : chosen.disabledRulesSource(id),
+    repoBudgets: discovered.config?.budgets ?? null,
+    sessionId: 'claude-code-activation',
+  });
+  if (!discovered.ok || !resolution.ok) {
+    throw new ActivationError([...new Set([...discovered.errors, ...resolution.errors])].join('; '));
+  }
+
+  const adapter = createClaudeCodeAdapter({
+    mode, capabilities: limits.capabilities, budgets: structuredClone(resolution.effectiveBudgets.effective),
+  });
+  const recordStore = createAdapterRecordStore({
+    stateDir: cfg.stateDir, repoPath: repoRoot, localOnly: Boolean(discovered.config?.local_only), mode,
+  });
+  return {
+    mode, repoRoot, resolution, adapter, recordStore,
+    budgets: adapter.getCapabilities().budgets,
+    newEngine: (recordSink) => createEngine({
+      ...enginePackOptions(discovered, resolution),
+      disabledRules: [...disabledRules, ...resolution.builtInRules],
+      registry, capabilities: adapter.getCapabilities(), mode, recordSink,
+    }),
+  };
+}
+
+// ---------------- Session ----------------
+
+function newState(sessionId, cfg, root) {
+  return {
+    version: 1,
+    session_id: sessionId,
+    activation_id: randomUUID(),
+    root,
+    role: cfg.role,
+    phase: cfg.role === 'build' ? 'build-1' : 'chat',
+    model: 'unknown-model',
+    started_at: Date.now(),
+    started: false,
+    start_text: '',
+    start_diff: null,
+    head_mark: null,
+    seq: 0,
+    turn: 0,
+    call_index: 0,
+    calls: {}, // Calls that started and have no result yet.
+    turn_has_result: false,
+    entries: [], // Every event with the delivery outcomes of its actions.
+    stack: null,
+    diff_reads: [],
+    prompts: [],
+    blocks: 0, // Refused finishes in a row.
+    review: null, // The review that runs now: its process and the seq of its finish attempt.
+    review_passes: 0,
+    spent: { ms: 0, usd: 0 },
+    told: [], // Notices that the user has seen.
+  };
+}
+
+// The stack session keeps Maps and Sets, which JSON turns into `{}`. Convert all of them, so that a
+// new one in the shared stack code survives too.
+const toJson = (value) => {
+  if (value instanceof Map) return { $map: [...value].map(toJson) };
+  if (value instanceof Set) return { $set: [...value].map(toJson) };
+  if (Array.isArray(value)) return value.map(toJson);
+  return value && typeof value === 'object'
+    ? Object.fromEntries(Object.entries(value).map(([key, item]) => [key, toJson(item)])) : value;
+};
+const fromJson = (value) => {
+  if (Array.isArray(value)) return value.map(fromJson);
+  if (!value || typeof value !== 'object') return value;
+  if (Array.isArray(value.$map)) return new Map(value.$map.map(fromJson));
+  if (Array.isArray(value.$set)) return new Set(value.$set.map(fromJson));
+  return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, fromJson(item)]));
+};
+
+function restoreStack(options, saved) {
+  const verified = fromJson(saved?.verified ?? {});
+  const session = createStackSession(options, verified);
+  const { tsContext, elixirContext, fileChecks } = session.contexts();
+  if (tsContext && saved?.ts) {
+    const { baselineDigest, lastDigest, pendingEsmError, hadInputs } = saved.ts;
+    if (hadInputs) tsContext.onTsState({ type: 'untracked', hasInputs: true });
+    tsContext.onTsState({ type: 'baseline', digest: baselineDigest });
+    tsContext.onTsState({ type: 'digest', digest: lastDigest });
+    tsContext.onTsState({ type: 'esm_error', pendingEsmError });
+  }
+  if (elixirContext && saved?.elixir) Object.assign(elixirContext, saved.elixir);
+  for (const check of fileChecks) Object.assign(check, saved?.files?.[check.prefix]);
+  return { session, verified };
+}
+
+function saveStack({ session, verified }) {
+  const { tsContext, elixirContext, fileChecks } = session.contexts();
+  const digests = ({ baselineDigest, lastDigest }) => ({ baselineDigest, lastDigest });
+  return {
+    verified: toJson(verified),
+    ts: tsContext && { ...digests(tsContext), pendingEsmError: tsContext.pendingEsmError, hadInputs: tsContext.hadInputs },
+    elixir: elixirContext && digests(elixirContext),
+    files: Object.fromEntries(fileChecks.map((check) => [check.prefix, digests(check)])),
+  };
+}
+
+/**
+ * Continue a session in this process. The engine keeps its state in memory only and gives the same
+ * decisions for the same events, so replaying the saved events rebuilds its limits, cooldowns and open checks.
+ * This takes longer as the session grows: about 0.4 s more per hook after 2000 calls. If that becomes too
+ * slow, drop old events that have no record, edit or test run.
+ */
+function openSession(st, { cfg, active }) {
+  const { adapter, budgets, mode, recordStore, resolution } = active;
+  let replaying = true;
+  const engine = active.newEngine({
+    readAll: (filter) => recordStore.readAll(filter),
+    write(record) {
+      if (replaying) return; // The process that first saw the event wrote it.
+      const scoped = structuredClone(record);
+      scoped.record_id = sha256Prefixed(st.activation_id + scoped.record_id);
+      if (scoped.opportunity?.obligation_id) {
+        scoped.opportunity.obligation_id = sha256Prefixed(st.activation_id + scoped.opportunity.obligation_id);
+      }
+      recordStore.write(scoped);
+    },
+  });
+
+  // With automatic build, inputs from before the first edit are needed after it.
+  const roles = [st.role, ...(cfg.autoBuild ? ['build'] : [])];
+  const digestRoles = stackDigestRoles(resolution.activeRules);
+  const observed = (set) => roles.some((role) => set.has(role));
+  const stack = restoreStack({
+    observeTypeScript: observed(digestRoles.typescript),
+    observeElixir: observed(digestRoles.elixir),
+    fileRules: observed(digestRoles.files) ? fileCheckRules(resolution.activeRules) : [],
+  }, st.stack);
+  const diffReads = new Map(st.diff_reads);
+  const maxElapsedMs = budgets.parent_task_limits?.max_elapsed_ms ?? null;
+
+  let runningReview = null;
+  for (const { event, outcomes = [] } of st.entries) {
+    const { actions } = engine.evaluate(event);
+    const settled = actions.flatMap((action) => {
+      const saved = outcomes.find((outcome) => outcome.rule_id === action.rule_id);
+      if (!saved && action.action_type === 'review' && st.review?.seq === event.seq) {
+        runningReview = { action, event };
+        return [];
+      }
+      return [{
+        ...(saved ?? { status: 'failed', injected_bytes: 0, failure_reason: 'The rules changed during the session' }),
+        record_id: action.record_id, rule_id: action.rule_id,
+      }];
+    });
+    if (settled.length) engine.reportDelivery(settled);
+  }
+  replaying = false;
+
+  const elapsedMs = () => Math.max(0, Date.now() - st.started_at);
+
+  function saveOutcomes(entry, outcomes) {
+    if (!outcomes.length) return;
+    engine.reportDelivery(outcomes);
+    entry.outcomes = [...(entry.outcomes ?? []), ...outcomes.map(({ record_id, ...outcome }) => outcome)];
+  }
+
+  /** Evaluate a new event, save it with its outcomes and return what the hook should say. */
+  function submit(type, fields) {
+    const event = {
+      schema_version: SCHEMA_VERSIONS.EVENT,
+      session_id: st.session_id, phase: st.phase, role: st.role, turn: st.turn, seq: st.seq++,
+      type, model: st.model, call_id: null,
+      ...fields,
+      timestamp: new Date().toISOString(),
+    };
+    const check = validateEvent(event);
+    if (!check.ok) throw new Error(`Invalid ${type} event:\n- ${check.errors.join('\n- ')}`);
+    const decision = engine.evaluate(event);
+    const ctx = adapter.createDeliveryContext();
+    const entry = { event };
+    saveOutcomes(entry, adapter.applyDecision(decision, event, ctx));
+    st.entries.push(entry);
+    return { event, decision, ctx };
+  }
+
+  const observe = (fields) => captureObservationsForEvent({
+    cwd: st.root, role: st.role, elapsedMs: elapsedMs(), maxElapsedMs, ...fields,
+  });
+
+  /** Record the start once. Returns the text for the model, which only the first event can carry. */
+  function ensureStarted() {
+    if (st.started) return [];
+    st.started = true;
+    if (cfg.review || cfg.secondLook) st.head_mark = markHead(st.root);
+    const observations = observe({ eventType: 'start', ...stack.session.contexts() });
+    st.start_diff = observations.git?.diff_sha256 ?? null;
+    const { ctx } = submit('start', {
+      turn: 0,
+      start: { mode, parent_session_id: null, review_depth: 0, prompt_prefix_sha256: sha256Prefixed('{}') },
+      observations,
+    });
+    st.start_text = ctx.contexts.join('\n\n');
+    return ctx.contexts;
+  }
+
+  return {
+    st, engine, stack, diffReads, mode, budgets, submit, observe, ensureStarted,
+    get runningReview() { return runningReview; },
+    settleReview(outcome) {
+      st.review = null;
+      if (!runningReview) return; // The rules changed, and no longer ask for this review.
+      const { action, event } = runningReview;
+      runningReview = null;
+      saveOutcomes(st.entries.find((entry) => entry.event.seq === event.seq),
+        [{ record_id: action.record_id, rule_id: action.rule_id, ...outcome }]);
+    },
+    save() {
+      st.stack = saveStack(stack);
+      st.diff_reads = [...diffReads];
+      return st;
+    },
+  };
+}
+
+// ---------------- Hook events ----------------
+
+/** Tell the user something once per session. */
+function noticeOnce(st, key, text) {
+  if (!text || st.told.includes(key)) return null;
+  st.told.push(key);
+  return `modulator: ${text}`;
+}
+
+function onSessionStart(session, payload, { active }) {
+  const { st } = session;
+  // Compaction drops the start text from the conversation. A resumed conversation still has it.
+  if (st.started) return { contexts: payload.source === 'compact' && session.mode === 'active' ? [st.start_text] : [] };
+  for (const record of active.resolution.auditRecords ?? []) {
+    try { active.recordStore.write({ ...record, mode: session.mode, role: st.role }); } catch { /* The rules still apply. */ }
+  }
+  const contexts = session.ensureStarted();
+  const { unsupportedRules, warnings } = active.resolution;
+  const notices = warnings.map((warning) => `modulator: ${warning}`);
+  if (unsupportedRules.length) {
+    notices.push(`modulator: Claude Code hooks cannot run these rules, so they are off: ${unsupportedRules.join(', ')}.`);
+  }
+  return { contexts, notice: notices.join('\n') || null };
+}
+
+function onUserPromptSubmit(session, payload, { cfg }) {
+  const { st } = session;
+  const contexts = session.ensureStarted();
+  st.turn += 1;
+  st.call_index = 0;
+  st.calls = {}; // A call that the user interrupted gets no result.
+  // The prompt is saved only for a review, which needs to know what the user asked.
+  if ((cfg.review || cfg.secondLook) && typeof payload.prompt === 'string' && payload.prompt.trim()) {
+    st.prompts = [...st.prompts, payload.prompt.slice(0, MAX_PROMPT_CHARS)].slice(-MAX_PROMPTS);
+  }
+  return { contexts };
+}
+
+/** The folder of a shell command. Claude Code keeps a `cd` into a subfolder for the next command. */
+function shellFolder(st, payload, active) {
+  const cwd = typeof payload.cwd === 'string' && isAbsolute(payload.cwd) ? payload.cwd : st.root;
+  return isPathOutsideCheckout(cwd, active.repoRoot) ? null : cwd;
+}
+
+function onPreToolUse(session, payload, { active }) {
+  const { st } = session;
+  const contexts = session.ensureStarted();
+  const call = readClaudeCall(payload, st.root);
+  // Hooks do not show turns. A call that starts after a result begins the next one. Open calls alone
+  // cannot tell, because a call that the user's permissions deny never gets a result.
+  if (st.turn_has_result || Object.keys(st.calls).length === 0) {
+    st.turn += 1;
+    st.call_index = 0;
+    st.turn_has_result = false;
+  }
+  const cwd = call.tool === 'bash' ? shellFolder(st, payload, active) : st.root;
+  const command = cwd && call.command; // A command in another project proves nothing about this one.
+  const position = { call_index: st.call_index, turn_call_count: st.call_index + 1 };
+  st.call_index += 1;
+  const { ctx } = session.submit('tool_call', {
+    call_id: call.callId,
+    tool: call.tool,
+    input: call.input,
+    ...(call.path ? { path: call.path } : {}),
+    ...(call.command ? { command: call.command } : {}),
+    ...position,
+    observations: session.observe({ eventType: 'tool_call', cwd: cwd ?? st.root, tool: call.tool, path: call.path, command }),
+  });
+  if (!ctx.block) {
+    st.calls[call.callId] = {
+      cwd, turn: st.turn, position,
+      digests: toJson(session.stack.session.beforeCall(cwd, call.tool, command)),
+    };
+  }
+  return { contexts: [...contexts, ...ctx.contexts], block: ctx.block };
+}
+
+function onToolResult(session, payload, { cfg, active }) {
+  const { st, engine, diffReads } = session;
+  const contexts = session.ensureStarted();
+  const call = readClaudeCall(payload, st.root);
+  const result = readClaudeResult(payload, call);
+  const started = st.calls[call.callId];
+  delete st.calls[call.callId];
+  st.turn_has_result = true;
+
+  const inProject = call.path && !isPathOutsideCheckout(resolve(st.root, call.path), st.root);
+  if (cfg.autoBuild && st.role === 'chat' && inProject && !result.isError && ['edit', 'write'].includes(call.tool)) {
+    st.role = 'build';
+    st.phase = 'build-1';
+  }
+
+  const cwd = call.tool !== 'bash' ? st.root : started ? started.cwd : shellFolder(st, payload, active);
+  const command = cwd && call.command;
+  const observations = session.observe({
+    eventType: 'tool_result',
+    cwd: cwd ?? st.root,
+    extraFacts: {
+      ...frameworkFacts(engine, st.root, st.role, call.tool, call.path),
+      ...stackFileFacts(engine, st.root, st.role, call.tool, call.path, payload.tool_input),
+    },
+    ...session.stack.session.contexts(fromJson(started?.digests), result.exitCode),
+    tool: call.tool,
+    path: call.path,
+    writtenContent: payload.tool_input?.content,
+    command,
+    commandUnreadable: Boolean(call.command) && !command,
+    isError: result.isError,
+    exitCode: result.exitCode,
+    cancelled: result.cancelled,
+    timedOut: result.timedOut,
+    outputExcerpt: result.output_excerpt,
+    outputText: result.text,
+    toolInput: payload.tool_input,
+    diffReads,
+    diffOutput: command && isGitDiffCommand(command) ? result.stdout ?? null : null,
+    diffTruncated: Boolean(result.cut),
+  });
+  // Rules read only the parse result of a written file. Its text must not reach the saved session.
+  if (!result.isError) for (const excerpt of observations.file_excerpts ?? []) excerpt.content = '';
+  const { ctx } = session.submit('tool_result', {
+    turn: started?.turn ?? st.turn,
+    call_id: call.callId,
+    tool: call.tool,
+    ...(call.path ? { path: call.path } : {}),
+    ...(call.command ? { command: call.command } : {}),
+    ...(started?.position ?? {}),
+    is_error: result.isError,
+    exit_code: result.exitCode,
+    output_excerpt: result.output_excerpt,
+    output_bytes: result.output_bytes,
+    output_lines: result.output_lines,
+    truncated: result.truncated,
+    ...(result.cancelled ? { cancelled: true } : {}),
+    ...(result.timedOut ? { timed_out: true } : {}),
+    observations,
+  });
+  return { contexts: [...contexts, ...ctx.contexts] };
+}
+
+const finishKind = (st) => st.role === 'chat' ? 'reply' : 'stop';
+
+/** End the turn. This retires what was open, so the next request starts without old checks. */
+function accept(session, attempt = null, notices = []) {
+  const { st } = session;
+  session.submit('finish', {
+    finish_status: 'accepted',
+    finish_kind: finishKind(st),
+    observations: { ...session.observe({ eventType: 'finish', finishStatus: 'accepted' }), ...finishStackEvidence(attempt) },
+  });
+  st.blocks = 0;
+  st.calls = {};
+  return { notice: notices.filter(Boolean).join('\n') || null };
+}
+
+/** Take the snapshot for a finish attempt, with the changes that a review must cover. */
+function observeFinish(session, { cfg }) {
+  const { st } = session;
+  const observations = session.observe({
+    eventType: 'finish', finishStatus: 'attempt', diffReads: session.diffReads, ...session.stack.session.contexts(),
+  });
+  const { git } = observations;
+  let problem = null;
+  if (st.role === 'build' && (cfg.review || cfg.secondLook)) {
+    const scope = st.head_mark && git?.head_sha && (git.dirty === false || git.diff_sha256)
+      ? captureReviewScope(st.root, st.head_mark, git) : null;
+    if (scope?.base) git.review_base_sha = scope.base;
+    if (scope?.revision) git.review_sha256 = scope.revision;
+    if (scope?.problem) {
+      git.unreviewable_commits = true;
+      problem = scope.problem;
+    }
+    // Changes from before the session are not the work of this session.
+    const changed = Boolean(scope?.revision) &&
+      (git.head_sha !== st.head_mark.head || (git.diff_sha256 ?? null) !== st.start_diff);
+    if (!changed) observations.facts = { ...observations.facts, reviews_disabled: true };
+  }
+  return { observations, problem };
+}
+
+/**
+ * Handle one finish attempt. Returns what the hook says, or `{ review }` for a review that must run
+ * outside the lock before the finish can be decided.
+ */
+function attemptFinish(session, context, notices) {
+  const { st, engine, mode } = session;
+  const { cfg, payload } = context;
+  // A chat reply ends the turn, unless a rule of a pack that covers chat still holds it.
+  if (st.role === 'chat' && engine.getOpenObligations(st.session_id).length === 0) return accept(session);
+
+  if (st.blocks >= cfg.maxFinishRefusals && mode === 'active') {
+    const open = [...new Set(engine.getOpenObligations(st.session_id).map(({ rule_id }) => rule_id))];
+    if (open.length) {
+      notices.push(`modulator: the turn ended after ${st.blocks} refused finishes. Still open: ${open.join(', ')}.`);
+    }
+    return accept(session, null, notices);
+  }
+
+  const { observations, problem } = observeFinish(session, context);
+  const { event, decision, ctx } = session.submit('finish', {
+    finish_status: 'attempt', finish_kind: finishKind(st), observations,
+  });
+  if (mode !== 'active') return accept(session, observations);
+
+  if (ctx.finishRefusal) {
+    st.blocks += 1;
+    return { finishRefusal: ctx.finishRefusal, notice: notices.join('\n') || null };
+  }
+  if (ctx.review) {
+    if (problem) notices.push(noticeOnce(st, 'commits', `some commits of this session are not part of the review: ${problem}.`));
+    st.review = { pid: process.pid, seq: event.seq };
+    const second = ctx.review.rule_id === SECOND_LOOK_RULE_ID;
+    return {
+      review: {
+        second,
+        config: second ? cfg.secondLook : cfg.review ?? cfg.secondLook,
+        message: ctx.review.message,
+        baseSha: observations.git?.review_base_sha ?? null,
+        model: st.model,
+        reviewPasses: st.review_passes,
+        maxReviewPasses: session.budgets.retries.max_review_passes_per_session,
+        budgetLimits: session.budgets.parent_task_limits,
+        spentMs: st.spent.ms,
+        spentUsd: st.spent.usd,
+        prompts: st.prompts.length ? st.prompts : promptsFromTranscript(payload.transcript_path),
+      },
+    };
+  }
+  const unresolved = describeUnresolvedChecks(decision.remaining_gaps ?? [], observations.git?.diff_sha256);
+  if (unresolved) notices.push(noticeOnce(st, unresolved.key, unresolved.message));
+  return accept(session, observations, notices);
+}
+
+function promptsFromTranscript(path) {
+  if (typeof path !== 'string' || !isAbsolute(path)) return [];
+  let fd;
+  try {
+    fd = openSync(path, 'r');
+    const { size } = fstatSync(fd);
+    const buffer = Buffer.alloc(Math.min(size, MAX_TRANSCRIPT_BYTES));
+    const length = readSync(fd, buffer, 0, buffer.length, size - buffer.length);
+    return readTranscriptPrompts(buffer.toString('utf8', 0, length))
+      .slice(-MAX_PROMPTS).map((text) => text.slice(0, MAX_PROMPT_CHARS));
+  } catch {
+    return []; // The review then judges the change without the request.
+  } finally {
+    if (fd !== undefined) closeSync(fd);
+  }
+}
+
+/** Record the result of a review. Returns the finish refusal for findings, or null to continue the finish. */
+function recordReview(session, { second, config }, result, notices) {
+  const { st } = session;
+  const label = `${second ? 'second look' : 'review'} (${[config.program, config.model].filter(Boolean).join(', ')})`;
+  const verdict = result.review_result;
+  if (!session.runningReview) return null; // Another process already gave this review up.
+  session.settleReview(result.delivered
+    ? { status: 'delivered', injected_bytes: 0 }
+    : { status: 'failed', injected_bytes: 0, failure_reason: String(result.failure_reason ?? 'The review failed').slice(0, 1000) });
+  st.spent.ms += result.elapsed_ms ?? 0;
+  st.spent.usd += result.spend_usd ?? 0;
+  if (verdict) {
+    st.review_passes += 1;
+    const decided = ['pass', 'needs-fix'].includes(verdict.verdict);
+    const attempt = st.entries.findLast(({ event }) => event.type === 'finish' && event.finish_status === 'attempt').event;
+    session.submit('finish', {
+      phase: `review-${st.review_passes}`,
+      role: 'review',
+      finish_status: ['cancelled', 'timeout'].includes(verdict.verdict) ? verdict.verdict : 'attempt',
+      finish_kind: 'review_verdict',
+      ...(decided ? { verdict: verdict.verdict } : { incomplete_reason: `The review ended with "${verdict.verdict}"` }),
+      review_result: withoutFindingDetails(verdict),
+      observations: {
+        elapsed_ms: attempt.observations.elapsed_ms,
+        ...(attempt.observations.git ? { git: attempt.observations.git } : {}),
+        ...finishStackEvidence(attempt.observations),
+      },
+    });
+  }
+  if (verdict?.verdict === 'needs-fix') {
+    st.blocks += 1;
+    st.phase = `repair-${st.review_passes}`;
+    return { reason: `${second ? 'A second model reviewed this change. ' : ''}${formatReviewFindingsForBuilder(verdict)}` };
+  }
+  notices.push(result.ok ? `modulator: the ${label} passed.`
+    : `modulator: the ${label} did not finish, so this change is not reviewed: ${String(result.failure_reason).replace(/\s+/g, ' ').slice(0, 300)}`);
+  return null;
+}
+
+async function onStop(context) {
+  const { cfg, payload, env, inSession } = context;
+  const notices = [];
+  let step = inSession((session) => {
+    // After a refusal the state must exist. Without it nothing counts the refusals, so allow the finish.
+    if (!session.st.started && payload.stop_hook_active === true) return {};
+    if (session.st.review) {
+      if (isProcessAlive(session.st.review.pid)) return {}; // Its own hook decides.
+      session.settleReview({ status: 'failed', injected_bytes: 0, failure_reason: 'The hook ended during the review' });
+    }
+    session.ensureStarted();
+    if (payload.stop_hook_active !== true) session.st.blocks = 0;
+    return attemptFinish(session, context, notices);
+  });
+  // The pass limit of the engine ends this loop: each review is one pass.
+  while (step.review) {
+    const { review } = step;
+    const spec = readSpec(context.root, env.CLAUDE_MODULATOR_SPEC);
+    if (spec.problem) notices.push(`modulator: the review ran without the spec, which ${spec.problem}: ${env.CLAUDE_MODULATOR_SPEC}`);
+    const result = await runClaudeCodeReview({
+      ...review,
+      cwd: context.root,
+      scratchDir: join(cfg.stateDir, 'scratch'),
+      sessionId: context.sessionId,
+      task: buildReviewTask({ spec: spec.text, prompts: review.prompts }),
+      timeoutMs: cfg.timeoutMs,
+      env,
+    });
+    step = inSession((session) => {
+      const finishRefusal = recordReview(session, review, result, notices);
+      if (finishRefusal) return { finishRefusal, notice: notices.filter(Boolean).join('\n') || null };
+      return attemptFinish(session, context, notices);
+    });
+  }
+  return step;
+}
+
+const HANDLERS = {
+  SessionStart: onSessionStart,
+  UserPromptSubmit: onUserPromptSubmit,
+  PreToolUse: onPreToolUse,
+  PostToolUse: onToolResult,
+  PostToolUseFailure: onToolResult,
+};
+
+/** What to do when a setting is wrong: say so, and let no work happen under rules that are not in force. */
+function refuseActivation(eventName, message, mode) {
+  const reason = `Modulator could not start, so its checks are not in force: ${message}\n` +
+    'Correct the setting, or set MODULATOR_MODE=off to work without Modulator.';
+  if (eventName === 'SessionStart') return toHookOutput(eventName, { notice: reason });
+  if (mode === 'silent' || !['UserPromptSubmit', 'PreToolUse'].includes(eventName)) return {};
+  return toHookOutput(eventName, { block: { reason } });
+}
+
+/** Answer one hook event. Returns the JSON for Claude Code. */
+export async function handleHook(payload, env = process.env) {
+  const eventName = payload?.hook_event_name;
+  if (isInsideReview(env) || !HOOK_EVENTS.includes(eventName)) return {};
+  if (typeof payload.session_id !== 'string' || !payload.session_id) return {};
+  if (eventName.includes('Tool') && !normalizeClaudeToolName(payload.tool_name)) return {};
+
+  let cfg = null;
+  try {
+    cfg = resolveHookConfig(env);
+    if (cfg.mode === 'off') return {};
+    const candidate = env.CLAUDE_PROJECT_DIR?.trim() || payload.cwd;
+    if (typeof candidate !== 'string' || !isAbsolute(candidate)) return {};
+    const root = realpathSync.native(candidate);
+    const active = activate(cfg, root, env);
+    if (active.mode === 'off') return {};
+
+    const sessionId = normalizeSessionId(payload.session_id);
+    const store = createSessionStore({ stateDir: cfg.stateDir, repoRoot: active.repoRoot });
+    const context = { cfg, active, payload, env, root, sessionId };
+    /** Run `work` with the session under its lock. What it returns is used only after the state is saved. */
+    context.inSession = (work) => store.update(sessionId, (saved) => {
+      let session;
+      try {
+        // A session that moved to another project starts again there.
+        if (saved?.root === root) session = openSession(saved, context);
+      } catch (error) {
+        process.stderr.write(`modulator: the saved session cannot be continued and starts again (${error.message})\n`);
+      }
+      session ??= openSession(newState(sessionId, cfg, root), context);
+      const model = readClaudeModel(payload);
+      if (model && !payload.agent_id) session.st.model = model; // A subagent can use another model.
+      const value = work(session);
+      return { state: session.save(), value };
+    });
+
+    const said = eventName === 'Stop' ? await onStop(context)
+      : context.inSession((session) => HANDLERS[eventName](session, payload, context));
+    if (eventName === 'SessionStart') store.prune();
+    return active.mode === 'active' ? toHookOutput(eventName, said) : {};
+  } catch (error) {
+    if (error instanceof ActivationError) return refuseActivation(eventName, error.message, cfg?.mode);
+    process.stderr.write(`modulator: the ${eventName} hook failed and changed nothing (${error?.stack ?? error})\n`);
+    return {};
+  }
+}
+
+async function main() {
+  let output = {};
+  try {
+    const chunks = [];
+    for await (const chunk of process.stdin) chunks.push(chunk);
+    output = await handleHook(JSON.parse(Buffer.concat(chunks).toString('utf8')));
+  } catch (error) {
+    process.stderr.write(`modulator: ignored a hook event that is not valid JSON (${error.message})\n`);
+  }
+  process.stdout.write(`${JSON.stringify(output)}\n`);
+}
+
+function isEntryPoint() {
+  try {
+    return realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url));
+  } catch {
+    return false;
+  }
+}
+
+if (isEntryPoint()) await main();
