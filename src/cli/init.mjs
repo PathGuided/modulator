@@ -264,7 +264,7 @@ export function cmdInit(flags, io, env = process.env) {
     if (others.length) {
       notes.push(`init adds the witness flag only to Pi commands. The commands for ${others.join(', ')} leave it out. dsh, Claude Code and modulator-harness support --second-look.`);
     }
-    notes.push('Witness models saved in the user config also run, and are billed, in dsh builds. DSH_MODULATOR_WITNESS="" turns them off there.');
+    notes.push('Witness models saved in the user config also run, and are billed, in dsh and Claude Code builds. DSH_MODULATOR_WITNESS="" and CLAUDE_MODULATOR_WITNESS="" turn them off there.');
     if (config.mode !== 'active') notes.push(`The witness check does not run in ${config.mode} mode.`);
     notes.push('Each witness provider bills its requests and receives the task, your messages, your changes and the files its model reads. The model can run shell commands in a copy of the project, which is not a sandbox.');
   }

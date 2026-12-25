@@ -106,9 +106,9 @@ Commands:
         --witness <provider/model[,provider/model]> Let one or two other models test a finished Pi build with
                                probes that Modulator runs again. Prints the Pi command and the setting for
                                ~/.config/modulator/config.json. Keeps an existing project config as it is
-        --write-user-config    Save the chosen models in that file, for every Pi build. dsh builds use the
-                               witness models too. Keeps its other settings and a .bak copy, and refuses
-                               a file inside the project
+        --write-user-config    Save the chosen models in that file, for every Pi build. dsh and Claude Code
+                               builds use the witness models too. Keeps its other settings and a .bak
+                               copy, and refuses a file inside the project
         --dry-run              Show the changes without writing any file
         --force                Replace an existing project config that differs
         --json                 Emit structured JSON output
