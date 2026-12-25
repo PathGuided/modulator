@@ -1,6 +1,9 @@
 // node --test test/coverage-screen.test.mjs test/behavior-suite.test.mjs
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { readdirSync, readFileSync } from 'node:fs';
 import test from 'node:test';
+import { fileURLToPath } from 'node:url';
 import { coverageScenarios, runCoverageScreen } from '../src/eval/index.mjs';
 
 const [stale, current] = coverageScenarios;
@@ -9,6 +12,44 @@ const reply = { model: 'fixture', provider: 'local', costUsd: 0.01, choice: 'A' 
 const screen = overrides => runCoverageScreen({
   model: 'fixture', provider: 'local', settings: { temperature: 0 },
   maxCalls: 100, maxUsd: 1, maxUsdPerCall: 0.01, scenarios: [stale], choose: () => reply, ...overrides,
+});
+
+function cli(...args) {
+  const script = fileURLToPath(new URL('../scripts/coverage-screen.mjs', import.meta.url));
+  return JSON.parse(execFileSync(process.execPath, [script, ...args], { encoding: 'utf8' }));
+}
+
+test('the CLI still defaults to the original nine decisions', async () => {
+  const report = cli();
+  assert.equal(report.items.length, 9);
+  assert.deepEqual(report, await runCoverageScreen({ scenarios: coverageScenarios }));
+});
+
+test('the offline all suite hits every bundled stack rule and keeps the three controls silent', () => {
+  const report = cli('--suite', 'all');
+  assert.equal(report.offline, true);
+  assert.equal(report.costUsd, 0);
+  assert.equal(report.items.length, 152);
+  assert.equal(new Set(report.items.map(item => item.id)).size, report.items.length);
+  const controls = new Set(['typescript-current', 'go-handwritten', 'prisma-sibling']);
+  assert.deepEqual(new Set(report.items.filter(item => !item.expectTell).map(item => item.id)), controls);
+  const hits = new Set();
+  for (const item of report.items) {
+    assert.equal(item.trigger, item.expectTell ? 'hit' : 'silent', item.id);
+    if (item.expectTell) hits.add(item.stack + '/' + item.ruleId);
+  }
+  // Check the actual bundled rules independently of the scenario lists.
+  const stacks = new URL('../packs/stack/', import.meta.url);
+  const rules = readdirSync(stacks, { withFileTypes: true }).filter(dir => dir.isDirectory()).flatMap(dir => {
+    const pack = JSON.parse(readFileSync(new URL(dir.name + '/pack.json', stacks), 'utf8'));
+    return pack.rules.map(rule => dir.name + '/' + rule.id);
+  });
+  assert.deepEqual([...hits].sort(), rules.sort());
+  assert.equal(hits.size, 86);
+  assert.equal(report.pairs.length, report.items.length);
+  for (const { id, decisions: [a, b] } of report.pairs) {
+    assert.equal(a.promptHash === b.promptHash, controls.has(id), id);
+  }
 });
 
 test('the rehearsal isolates each of the eight packs and keeps a current compiler check silent', async () => {

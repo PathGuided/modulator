@@ -3,11 +3,26 @@
 import { parseArgs } from 'node:util';
 import { coverageScenarios, runCoverageScreen } from '../src/eval/coverage-screen.mjs';
 import { stackScenarios } from '../src/eval/stack-scenarios.mjs';
+import { buildToolScenarios } from '../src/eval/build-tool-scenarios.mjs';
+import { diagnosticScenarios } from '../src/eval/diagnostic-scenarios.mjs';
+import { lifetimeScenarios } from '../src/eval/lifetime-scenarios.mjs';
+import { openapiScenarios } from '../src/eval/openapi-scenarios.mjs';
+import { remedyScenarios } from '../src/eval/remedy-scenarios.mjs';
+import { retryScenarios } from '../src/eval/retry-scenarios.mjs';
+import { riskScenarios } from '../src/eval/risk-scenarios.mjs';
+import { sessionScenarios } from '../src/eval/session-scenarios.mjs';
+import { tailwindScenarios } from '../src/eval/tailwind-scenarios.mjs';
 
+const catalog = [...coverageScenarios, ...stackScenarios];
 const suites = new Map([
   ['original', coverageScenarios],
   ['stack', stackScenarios],
-  ['catalog', [...coverageScenarios, ...stackScenarios]],
+  ['catalog', catalog],
+  ['all', [
+    ...catalog, ...buildToolScenarios, ...diagnosticScenarios, ...lifetimeScenarios,
+    ...openapiScenarios, ...remedyScenarios, ...retryScenarios, ...riskScenarios,
+    ...sessionScenarios, ...tailwindScenarios,
+  ]],
 ]);
 
 const { values } = parseArgs({
