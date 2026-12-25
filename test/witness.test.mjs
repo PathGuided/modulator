@@ -4,7 +4,7 @@ import './clear-settings.mjs';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import {
-  existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, symlinkSync, utimesSync, writeFileSync,
+  existsSync, linkSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync, symlinkSync, unlinkSync, utimesSync, writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { delimiter, dirname, join } from 'node:path';
@@ -228,6 +228,23 @@ test('probes that pass, cannot load or replace a project file are dropped, and r
   assert.deepEqual(filesIn(other.scratch), [], 'nothing stays behind');
 });
 
+test('replay cannot overwrite a file through a replaced probe or folder', { skip }, async t => {
+  const { ws, found, replay } = await search(t, [EMPTY]);
+  const { path } = found.witnesses[0];
+  const target = join(ws.dir, 'src/total.mjs');
+  for (const link of [symlinkSync, linkSync]) {
+    unlinkSync(path);
+    link(target, path);
+    assert.equal((await replay()).witnesses.length, 1);
+    assert.equal(readFileSync(target, 'utf8'), BUGGY);
+  }
+  renameSync(dirname(path), dirname(path) + '-old');
+  symlinkSync(ws.dir, dirname(path));
+  assert.match((await replay()).skipped, /probe folder changed/);
+  assert.equal(existsSync(join(ws.dir, EMPTY.file)), false);
+  found.dispose();
+});
+
 test('a probe saved only in the copy, or with the path of the copy in it, still runs', { skip }, async t => {
   const { found } = await search(t, [
     { ...EMPTY, file: 'nested.mjs', saveIn: '{repo}', rel_dest: '', run_cmd: 'cd {repo} && node nested.mjs' },
@@ -249,6 +266,18 @@ test('a probe that hangs is a witness, and what it started is stopped', { skip }
 });
 
 // ---------------- Isolation ----------------
+
+test('only the selected provider gets its own credentials and probes get none', () => {
+  const env = { PGPASSWORD: 'db', MYSQL_PWD: 'db', GITHUB_TOKEN: 'unrelated', COPILOT_GITHUB_TOKEN: 'copilot',
+    AZURE_CLIENT_SECRET: 'unrelated', OPENAI_API_KEY: 'unrelated', AZURE_OPENAI_API_KEY: 'azure' };
+  const included = model => {
+    const filtered = isolatedEnv(env, '/copy', model);
+    return Object.keys(env).filter(name => name in filtered);
+  };
+  assert.deepEqual(included('github-copilot/one'), ['COPILOT_GITHUB_TOKEN']);
+  assert.deepEqual(included('azure/one'), ['AZURE_OPENAI_API_KEY']);
+  assert.deepEqual(included(null), []);
+});
 
 test('copies hold the changes and dependencies but no ignored secrets, and the checkout and its index stay as they were', { skip }, async t => {
   const usesDependency = { ...EMPTY, code: `import 'dep';\n${EMPTY.code}` };
@@ -555,8 +584,10 @@ test('an unusable setting gives a notice and leaves the normal review, and the b
 
 test('each model searches once per session, also after a reload, and a later unchecked build is reported', { skip }, async t => {
   const run = await build(t, {
+    env: { PI_MODULATOR_WITNESS: 'other/one:low,other/one:high' },
     prompts: [TASK, '/modulator stack none', 'Now rename it'], responses: [edit(FIXED), complete(), edit(FIXED_ALL), complete()],
   });
+  assert.equal(run.searches[0].thinking, 'low');
   assert.deepEqual([run.searches.length, run.reviews.length], [1, 0]);
   assert.equal(run.finishes[1].details.ok, true);
   assert.match(run.notices.at(-1), /did not get a self-review: each witness model checks only one build per session/);

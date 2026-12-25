@@ -4,7 +4,7 @@
 // fail there on behavior. After the builder's repair it runs the same frozen probes once more.
 // The copies protect the checkout from ordinary edits. They are not an OS sandbox.
 import { execFile } from 'node:child_process';
-import { constants, existsSync, realpathSync, rmSync } from 'node:fs';
+import { constants, existsSync, realpathSync, rmSync, unlinkSync, writeFileSync } from 'node:fs';
 import { cp, mkdir, mkdtemp, readFile, realpath, rm, stat, writeFile } from 'node:fs/promises';
 import { basename, dirname, isAbsolute, join, relative, resolve, win32 } from 'node:path';
 import { promisify } from 'node:util';
@@ -29,21 +29,43 @@ const POSIX = process.platform !== 'win32';
 
 // ---------------- Environment ----------------
 
-const CREDENTIAL_NAME = /(?:^|_)(?:API_?KEY|KEY|TOKEN|SECRET|PASSWORD|PASSWD|PASSPHRASE|CREDENTIALS?|PAT|DSN|COOKIE)(?:_|$)|^SSH_AUTH_SOCK$/i;
+const CREDENTIAL_NAME = /(?:^|_)(?:API_?KEY|KEY|TOKEN|SECRET|PASSWORD|PASSWD|PASSPHRASE|CREDENTIALS?|PAT|DSN|COOKIE)(?:_|$)|^(?:SSH_AUTH_SOCK|PGPASSWORD|PGPASSFILE|MYSQL_PWD)$/i;
 const URL_WITH_PASSWORD = /^[a-z][a-z0-9+.-]*:\/\/[^/\s:@]*:[^/\s@]+@/i;
-// Providers whose variables do not start with a word of the provider's name.
-const PROVIDER_ENV_WORDS = { google: 'gemini', vertex: 'google', bedrock: 'aws', gateway: 'ai', huggingface: 'hf' };
+// Pi providers with credentials other than the usual PROVIDER_API_KEY or PROVIDER_TOKEN.
+const PROVIDER_CREDENTIALS = new Map([
+  ['anthropic', ['ANTHROPIC_API_KEY', 'ANTHROPIC_AUTH_TOKEN', 'ANTHROPIC_OAUTH_TOKEN', 'ANTHROPIC_IDENTITY_TOKEN_FILE']],
+  ['azure', ['AZURE_OPENAI_API_KEY']],
+  ['azure-openai-responses', ['AZURE_OPENAI_API_KEY']],
+  ['github-copilot', ['COPILOT_GITHUB_TOKEN']],
+  ['google', ['GEMINI_API_KEY']],
+  ['google-vertex', ['GOOGLE_CLOUD_API_KEY', 'GOOGLE_APPLICATION_CREDENTIALS']],
+  ['amazon-bedrock', ['AWS_ACCESS_KEY_ID', 'AWS_SECRET_ACCESS_KEY', 'AWS_SESSION_TOKEN', 'AWS_BEARER_TOKEN_BEDROCK',
+    'AWS_WEB_IDENTITY_TOKEN_FILE', 'AWS_CONTAINER_CREDENTIALS_RELATIVE_URI', 'AWS_CONTAINER_CREDENTIALS_FULL_URI']],
+  ['vercel-ai-gateway', ['AI_GATEWAY_API_KEY']],
+  ['huggingface', ['HF_TOKEN']],
+  ['moonshotai', ['MOONSHOT_API_KEY']],
+  ['moonshotai-cn', ['MOONSHOT_API_KEY']],
+  ['opencode-go', ['OPENCODE_API_KEY']],
+  ['kimi-coding', ['KIMI_API_KEY']],
+  ['qwen-token-plan', ['QWEN_TOKEN_PLAN_TEAM_API_KEY', 'QWEN_TOKEN_PLAN_API_KEY']],
+  ['qwen-token-plan-cn', ['QWEN_TOKEN_PLAN_TEAM_CN_API_KEY', 'QWEN_TOKEN_PLAN_CN_API_KEY']],
+  ['qwen-token-plan-individual', ['QWEN_TOKEN_PLAN_INDIVIDUAL_API_KEY', 'QWEN_TOKEN_PLAN_API_KEY']],
+  ['qwen-token-plan-individual-cn', ['QWEN_TOKEN_PLAN_INDIVIDUAL_CN_API_KEY', 'QWEN_TOKEN_PLAN_CN_API_KEY']],
+  ['cloudflare-workers-ai', ['CLOUDFLARE_API_KEY']],
+  ['cloudflare-ai-gateway', ['CLOUDFLARE_API_KEY']],
+]);
 
 /**
  * The environment for a process in a copy. It names neither the builder's checkout nor its Git index,
  * and has no Modulator settings. Credentials are left out, except those of the provider of `model`.
  */
 export function isolatedEnv(env, cwd, model = null) {
-  const words = model ? model.split('/', 1)[0].toLowerCase().split(/[^a-z0-9]+/).filter(Boolean) : [];
-  words.push(...words.map(word => PROVIDER_ENV_WORDS[word]).filter(Boolean));
+  const provider = model?.split('/', 1)[0].toLowerCase();
+  const prefix = provider?.toUpperCase().replace(/[^A-Z0-9]+/g, '_');
+  const allowed = !provider ? [] : PROVIDER_CREDENTIALS.get(provider) ?? [prefix + '_API_KEY', prefix + '_TOKEN'];
   const kept = Object.entries(env).filter(([name, value]) =>
     !/^(?:GIT_|(?:PI_|DSH_|OPENCODE_|CLAUDE_)?MODULATOR_)|^(?:OLDPWD|INIT_CWD)$/.test(name) &&
-    ((!CREDENTIAL_NAME.test(name) && !URL_WITH_PASSWORD.test(value ?? '')) || words.includes(name.toLowerCase().split('_')[0])));
+    !URL_WITH_PASSWORD.test(value ?? '') && (!CREDENTIAL_NAME.test(name) || allowed.includes(name)));
   // An editable Python install leads to the checkout, which must not get bytecode files.
   return { ...Object.fromEntries(kept), PWD: cwd, PYTHONDONTWRITEBYTECODE: '1' };
 }
@@ -129,7 +151,7 @@ async function copyProject({ root, baseSha, scratchDir, signal }) {
 function probeFileInside(path, dirs) {
   try {
     const real = realpathSync.native(path);
-    return dirs.some(dir => isPathInsideDir(real, dir)) ? real : null;
+    return dirs.some(dir => realpathSync.native(dir) === dir && isPathInsideDir(real, dir)) ? real : null;
   } catch {
     return null;
   }
@@ -145,7 +167,7 @@ export async function resolveProbeFile({ file, relDest = '' }, { witnessDir, adv
   for (const candidate of candidates.filter(Boolean)) {
     const real = probeFileInside(candidate, [witnessDir, advRepo]);
     const info = real && await stat(real);
-    if (info?.isFile() && info.size <= MAX_PROBE_BYTES) return real;
+    if (info?.isFile() && info.nlink === 1 && info.size <= MAX_PROBE_BYTES) return real;
   }
   return null;
 }
@@ -220,8 +242,21 @@ function runCommand(command, { cwd, env, timeoutMs, signal }) {
   });
 }
 
+// The model and builder can both reach this path. Its parent was canonical when we froze it.
+// Recreate the directory entry so neither a symlink nor a hard link can redirect the write.
+function restoreProbe({ path, code }) {
+  if (realpathSync.native(dirname(path)) !== dirname(path)) throw new Error('The probe folder changed');
+  try {
+    unlinkSync(path);
+  } catch (error) {
+    if (error.code !== 'ENOENT') throw error;
+  }
+  writeFileSync(path, code, { flag: 'wx', mode: 0o755 });
+}
+
 /** Run one frozen probe in its own fresh copy. The first run must not replace a file of the project. */
 async function runProbe(probe, { root, baseSha, scratchDir, signal, env, probeTimeoutMs, firstRun = false }) {
+  restoreProbe(probe);
   const copy = await copyProject({ root, baseSha, scratchDir, signal });
   try {
     if (probe.relDest) {
@@ -230,8 +265,6 @@ async function runProbe(probe, { root, baseSha, scratchDir, signal, env, probeTi
       await mkdir(dirname(dest), { recursive: true });
       await writeFile(dest, probe.code, { mode: 0o755 });
     }
-    // The builder can reach this file, so the text kept in memory is what counts.
-    await writeFile(probe.path, probe.code, { mode: 0o755 });
     const result = await runCommand(probe.runCmd, {
       cwd: copy.path, env: isolatedEnv(env, copy.path), timeoutMs: probeTimeoutMs, signal,
     });

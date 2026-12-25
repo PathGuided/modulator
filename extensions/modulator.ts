@@ -869,10 +869,20 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 			});
 			const witnessModels = v2ReviewDepth > 0 ? [] : getWitnessModels();
 			// Kept in the session's own entries, so reloading or resuming it does not repeat a paid search.
-			const searched = new Set(ctx.sessionManager.getEntries().flatMap((entry) =>
-				entry.type === "custom" && entry.customType === WITNESS_ENTRY ? [(entry.data as { model?: string })?.model] : []));
+			const searched = new Set<string>();
+			for (const entry of ctx.sessionManager.getEntries()) {
+				if (entry.type !== "custom" || entry.customType !== WITNESS_ENTRY) continue;
+				const reference = (entry.data as { model?: string })?.model;
+				if (typeof reference === "string") searched.add(splitThinking(reference).model);
+			}
 			const witness = witnessModels.length === 0 ? null : {
-				models: witnessModels.filter((reference) => !searched.has(reference)),
+				// Keep the first thinking level requested for each provider/model.
+				models: witnessModels.filter((reference) => {
+					const { model } = splitThinking(reference);
+					if (searched.has(model)) return false;
+					searched.add(model);
+					return true;
+				}),
 				replacesReview: !reviewModel,
 				async search({ buildModel, ...params }: any) {
 					pi.appendEntry(WITNESS_ENTRY, { model: params.model });

@@ -475,7 +475,7 @@ export function createPiHookController({
   let secondLookUsed = false; // Once per session, whatever came of it.
   let extraCheckAbort = null; // Stops the second look or witness check that is running.
   let nextWitnessModel = 0; // Each model looks for witnesses once per session.
-  let openWitnesses = null; // Verified probes that the builder got: { found, change, retried }.
+  let openWitnesses = null; // Keep all frozen probes for replay and the latest failures for an unchanged finish.
   let witnessSearched = false; // A search ran since the last accepted finish.
   let witnessedChange; // The change that finish accepted.
   let lastReviewFailure = null;
@@ -1820,7 +1820,7 @@ export function createPiHookController({
 
     if (openWitnesses) {
       const { found, retried } = openWitnesses;
-      let failing = found.witnesses;
+      let failing = openWitnesses.failing;
       // Without a change since the last message, the result is known and the builder made its decision.
       if (change !== openWitnesses.change) {
         const replay = await runExtraCheck('witness replay', event, ctx, git, params => witness.replay(found, params));
@@ -1830,6 +1830,7 @@ export function createPiHookController({
         if (failing.length && !retried) {
           openWitnesses.retried = true;
           openWitnesses.change = change;
+          openWitnesses.failing = failing;
           return hold(formatReplayMessage({ witnesses: failing }, found.witnesses.length), { model: found.model, witnesses: failing }, true);
         }
       }
@@ -1849,7 +1850,7 @@ export function createPiHookController({
         return found;
       });
       if (result.witnesses?.length) {
-        openWitnesses = { found: result, change, retried: false };
+        openWitnesses = { found: result, failing: result.witnesses, change, retried: false };
         return hold(formatWitnessMessage(result), result, false);
       }
       found?.dispose?.();
