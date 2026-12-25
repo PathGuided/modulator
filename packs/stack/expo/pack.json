@@ -2,9 +2,9 @@
   "schema_version": "pathguided-modulator-rule-pack/v2",
   "pack_id": "pathguided-stack-expo",
   "layer": "stack",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "owner": "pathguided",
-  "digest": "sha256:cf1f33d6fd20352ed9d83936eee7935d1709f9741ba88a378147586f09a43ad0",
+  "digest": "sha256:ccdb74b33943d8dc0a6efe5653b19a8d2ba12cbc6eeaa96923e495b0ac940fb3",
   "description": "Version-aware API guidance for Expo projects.",
   "rules": [
     {
@@ -60,6 +60,32 @@
       "tags": [
         "expo",
         "recovery"
+      ]
+    },
+    {
+      "id": "expo-native-dependency",
+      "pack": "stack",
+      "description": "Check an edited native module against the app’s Expo SDK and configuration.",
+      "when": {
+        "event": "tool_result",
+        "role": "build",
+        "tool": [
+          "edit"
+        ],
+        "detector": "stack_signal",
+        "params": {
+          "signal": "expo-native-dependency"
+        }
+      },
+      "do": {
+        "tell": "Expo ({framework_version}). Check the changed native module against this app’s SDK and lockfile. Review its permission and config plugin requirements for the project’s native workflow. Confirm whether the development build needs refreshing. Leave installs and rebuilds to the owner unless authorized."
+      },
+      "limit": {
+        "per_session": 1
+      },
+      "tags": [
+        "expo",
+        "guidance"
       ]
     }
   ]

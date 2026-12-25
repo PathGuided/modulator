@@ -4,6 +4,18 @@ export function isReleaseVersion(value) {
   return typeof value === 'string' && /^(?:0|[1-9]\d{0,3})(?:\.(?:0|[1-9]\d{0,4})){2}$/.test(value);
 }
 
+export function matchVersion(facts, requiredMajor) {
+  // A declared semver range does not prove which major is installed.
+  const version = facts.installed_version;
+  const installed = isReleaseVersion(version);
+  if (requiredMajor != null && (!installed || Number(version.split('.')[0]) !== requiredMajor)) return detectorResult(false);
+  const major = facts.declared_major;
+  let label = 'version unknown';
+  if (installed) label = `installed ${version}`;
+  else if (Number.isInteger(major) && major >= 1 && major <= 9999) label = `declared major ${major}, installation unconfirmed`;
+  return detectorResult(true, { facts: { framework_version: label } });
+}
+
 export const FRAMEWORK_SOURCE = Object.freeze({
   name: 'framework_source',
   description: 'A file tool succeeded on a framework route, entry point or configuration in its owning package.',
@@ -20,14 +32,6 @@ export const FRAMEWORK_SOURCE = Object.freeze({
     if (!event.path || !['read', 'edit', 'write'].includes(event.tool)) return detectorResult(false);
     if (!params?.framework || facts?.js_framework !== params.framework) return detectorResult(false);
 
-    // A declared semver range does not prove which major is installed.
-    const version = facts.installed_version;
-    const installed = isReleaseVersion(version);
-    if (params.major != null && (!installed || Number(version.split('.')[0]) !== params.major)) return detectorResult(false);
-    const major = facts.declared_major;
-    let label = 'version unknown';
-    if (installed) label = `installed ${version}`;
-    else if (Number.isInteger(major) && major >= 1 && major <= 9999) label = `declared major ${major}, installation unconfirmed`;
-    return detectorResult(true, { facts: { framework_version: label } });
+    return matchVersion(facts, params.major);
   },
 });
