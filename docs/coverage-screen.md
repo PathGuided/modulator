@@ -43,3 +43,12 @@ The runner reserves two calls at the per-call ceiling before starting a pair. Bu
 - `summary` counts gains (wrong off, right on), losses (right off, wrong on), unchanged results, incomplete pairs and unstarted pairs for each item. Review triggers separately. For silent or missed triggers the two prompts are identical, so differences measure variation in the chooser. Never credit these to guidance.
 
 To add a case, follow `next-route` in the scenario module. Supply a unique ID, topic, stack, rule ID, public history, four distinct choices, one required choice, `expectTell` and synthetic v2 tool events. The runner adds the session and start event. Place the decision immediately after the last tool event. Earlier guidance fails validation. Add a close negative using a different owning package or a current check and give each policy variant its own scoring key.
+
+## Decisions that depend on the start of a session
+
+The [session cases](../src/eval/session-scenarios.mjs) include a repository-wide Git add, Flutter package verification, Node ESM import failures and the first Mix test to run. Pass `sessionScenarios` as the `scenarios` option to `runCoverageScreen`. The runner validates all scenarios before calling the chooser.
+
+- A Git stage review depends on files that were uncommitted before work started. Supply `startObservations.git` with a head SHA, branch, dirty flag and two lists of relative paths, `changed_files` and `untracked_files`. Each list accepts up to 256 paths. A path can appear only once. The dirty flag must agree with the lists.
+- For guidance delivered at startup itself, set `startOnly: true`, use a start rule and supply `events: []`. The model must be eligible for the rule. Elixir startup guidance excludes frontier models. Expect silence for an excluded model and count it separately from an intervention.
+
+These inputs describe fictional checkouts. The runner owns the event type, phase, role, sequence and session ID. A start message arriving before a later decision is still an error.

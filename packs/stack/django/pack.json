@@ -1,0 +1,64 @@
+{
+  "schema_version": "pathguided-modulator-rule-pack/v2",
+  "pack_id": "pathguided-stack-django",
+  "layer": "stack",
+  "version": "1.1.0",
+  "owner": "pathguided",
+  "digest": "sha256:0c835b12136f5f06597c6a4381362e39c433670758fb727a31bf9a1eef55c421",
+  "description": "Check migration ownership and scope after changing Django models.",
+  "rules": [
+    {
+      "id": "django-schema",
+      "pack": "stack",
+      "description": "Check migration ownership and scope after changing Django models.",
+      "when": {
+        "event": "tool_result",
+        "role": "build",
+        "tool": [
+          "edit",
+          "write"
+        ],
+        "detector": "stack_signal",
+        "params": {
+          "signal": "django-schema"
+        }
+      },
+      "do": {
+        "tell": "Check whether this Django model change needs a migration and who owns it. If authorized, use the project workflow to generate and inspect a migration for the affected app only. If maintainers handle generation, report the pending schema change. Applying a migration needs separate authorization."
+      },
+      "limit": {
+        "per_session": 1
+      },
+      "tags": [
+        "django",
+        "guidance"
+      ]
+    },
+    {
+      "id": "django-removal",
+      "pack": "stack",
+      "description": "Review data preservation when a Django migration adds a field or model removal.",
+      "when": {
+        "event": "tool_result",
+        "role": "build",
+        "tool": [
+          "edit"
+        ],
+        "detector": "stack_signal",
+        "params": {
+          "signal": "django-removal"
+        }
+      },
+      "do": {
+        "tell": "Check whether this Django removal was meant to rename a field or model. A remove-and-add pair can lose existing values. If data must survive, review a rename or staged copy with the migration owner. Confirm authorization before applying anything."
+      },
+      "limit": {
+        "per_session": 1
+      },
+      "tags": [
+        "django",
+        "guidance"
+      ]
+    }
+  ]
+}

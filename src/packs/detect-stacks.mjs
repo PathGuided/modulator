@@ -2,12 +2,16 @@
 import { posix } from 'node:path';
 import { bazelFiles, valdiBuild } from '../adapters/web-signals.mjs';
 import { stackDependencies } from '../adapters/framework-context.mjs';
+import { composeNames, pnpmManagerChange, toolingProjectChecks, toolingPath } from '../adapters/tooling-signals.mjs';
+import { djangoProject, railsProject } from '../adapters/schema-signals.mjs';
 import { pythonTools } from '../adapters/check-commands.mjs';
 import { readSmallFileInsideCheckout, runGit } from '../adapters/pi/observations.mjs';
 
 const NAMES = [
   ...bazelFiles,
   'mix.exs', 'tsconfig.json', 'package.json', 'Cargo.toml', 'go.mod',
+  ...composeNames, '*.tf',
+  'manage.py', 'requirements.txt', 'Gemfile', 'gems.rb',
   'pyproject.toml', 'pytest.ini', 'setup.cfg', 'tox.ini', 'mypy.ini', '.mypy.ini',
 ];
 const MAX_FOLDERS_DOWN = 3; // Reaches apps/web/assets in a Phoenix umbrella project.
@@ -21,6 +25,7 @@ const SKIPPED_FOLDERS = new Set([
 function listTracked(root) {
   const patterns = NAMES.flatMap((name) =>
     Array.from({ length: MAX_FOLDERS_DOWN }, (_, i) => `:(glob)${'*/'.repeat(i + 1)}${name}`));
+  patterns.push(':(glob)*.tf');
   try {
     return runGit(root, ['ls-files', '-z', '--', ...patterns]).split('\0').filter(Boolean);
   } catch {
@@ -33,9 +38,10 @@ function listTracked(root) {
  * Looks at the root folder and at tracked files up to three folders down.
  *
  * @param {string} root
+ * @param {{absPath:string, input:object}} [currentEdit] A completed native edit in a per-event hook.
  * @returns {Array<{ stack: string, file: string }>}
  */
-export function detectStacks(root) {
+export function detectStacks(root, currentEdit) {
   const tracked = listTracked(root)
     .filter((path) => !/\p{Cc}/u.test(path)) // The path is printed, so it must not control the terminal.
     .filter((path) => !posix.dirname(path).split('/').some((folder) => SKIPPED_FOLDERS.has(folder)))
@@ -44,8 +50,10 @@ export function detectStacks(root) {
   const candidates = (name) => [name, ...tracked.filter((path) => posix.basename(path) === name).slice(0, MAX_FILES_PER_NAME)];
   const find = (name, accepts = () => true) => candidates(name).find((path) => {
     const file = readSmallFileInsideCheckout(root, path);
-    return file && accepts(file.text);
+    return file && accepts(file.text, path);
   });
+
+  const django = name => find(name, (text, path) => djangoProject(name, text, path));
 
   // Check each package once, keeping the nearest evidence for each stack.
   const packages = new Map();
@@ -63,7 +71,25 @@ export function detectStacks(root) {
       if (file) return file;
     }
   };
+  // Use the same project evidence as the file operation. Arbitrary .tf
+  // filenames come only from the index, including those at the root.
+  const toolingPaths = ['package.json', 'pyproject.toml', ...composeNames, ...tracked].filter(toolingPath);
+  const tooling = toolingProjectChecks.map(({ stack, path: pattern, check }) => {
+    const matches = toolingPaths.filter(path => pattern.test(path)).slice(0, MAX_FILES_PER_NAME);
+    const file = matches.find(path => {
+      const data = readSmallFileInsideCheckout(root, path);
+      if (data?.relPath !== path) return false;
+      const context = { path, absPath: data.absPath, source: () => data.text };
+      if (check(context) === true) return true;
+      // A manager switch invalidates ordinary pnpm discovery. Require the
+      // same lock and replacement evidence as the post-edit reminder.
+      return stack === 'pnpm' && currentEdit?.absPath === data.absPath &&
+        pnpmManagerChange.check({ ...context, input: currentEdit.input }) === true;
+    });
+    return { stack, file };
+  });
   return [
+    ...tooling,
     { stack: 'typescript-node', file: find('tsconfig.json') ?? packages.get('typescript') },
     { stack: 'nextjs', file: packages.get('next') },
     { stack: 'expo', file: packages.get('expo') },
@@ -73,6 +99,8 @@ export function detectStacks(root) {
     { stack: 'convex', file: packages.get('convex') },
     { stack: 'valdi', file: packages.get('valdi_core') ?? valdi() },
     { stack: 'prisma', file: packages.get('prisma') },
+    { stack: 'django', file: django('manage.py') ?? django('pyproject.toml') ?? django('requirements.txt') },
+    { stack: 'rails', file: find('Gemfile', railsProject) ?? find('gems.rb', railsProject) },
     { stack: 'elixir', file: find('mix.exs') },
     { stack: 'rust', file: find('Cargo.toml') },
     { stack: 'go', file: find('go.mod') },

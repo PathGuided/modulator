@@ -167,6 +167,6 @@ export const languageChecks = [
   { signal: 'typescript-safety', path: /\.[cm]?tsx?$/, tools: ['edit'], check: typescript },
   { signal: 'rust-error', path: /\.rs$/, tools: ['edit'], check: rust },
   { signal: 'next-client-server', path: /(?:^|\/)(?:page|layout)\.[jt]sx?$/, tools: ['edit'], check: nextClientServer },
-  { signal: 'expo-native-dependency', path: /(?:^|\/)package\.json$/, tools: ['edit'], dependency: 'expo', check: expoDependency },
+  { signal: 'expo-native-dependency', supersedes: 'pnpm-choice', path: /(?:^|\/)package\.json$/, tools: ['edit'], dependency: 'expo', check: expoDependency },
   { signal: 'next-boundary', path: /\.[jt]sx?$/, tools: ['read'], check: serverPage },
 ];
