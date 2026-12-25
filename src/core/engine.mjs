@@ -1075,7 +1075,7 @@ export function createEngine({
         next.delivery.status = out.status;
         next.delivery.injected_bytes = out.injected_bytes;
         next.cost.direct.injected_bytes = out.injected_bytes;
-        for (const field of ['failure_reason', 'stored_artifact_path', 'input_rewrite']) {
+        for (const field of ['failure_reason', 'stored_artifact_path', 'input_rewrite', 'prompt_position']) {
           if (Object.hasOwn(out, field)) {
             next.delivery[field] = structuredClone(out[field]);
           }

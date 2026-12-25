@@ -693,7 +693,8 @@ export function recordTestRun(checks, run) {
   const failedNames = new Map((run.failed_cases ?? []).map((line) => [testCaseName(line), line]));
   failedNames.delete(null);
   // Many runners do not name passing tests, and a file that cannot load names none of its tests.
-  const noneStillPass = cases.has(null) && ![...cases.keys()].some((name) => passedNames.has(name));
+  const passedBefore = cases.has(null);
+  const noneStillPass = passedBefore && ![...cases.keys()].some((name) => passedNames.has(name));
   const passed = testRunPassed(run);
   if (passed) passedNames.add(null);
   // A run that lists failed cases can contain only new tests that never passed.
@@ -707,7 +708,8 @@ export function recordTestRun(checks, run) {
     if (passedNames.has(name)) cases.delete(name);
     else if (cases.has(name)) setNewest(cases, name, { count: cases.get(name).count + 1, line }, MAX_CASES_PER_CHECK);
   }
-  const failing = !passed && (noneStillPass || [...cases.values()].some(({ count }) => count > 0));
+  // Individual tests can trade failures without the command ever passing.
+  const failing = passedBefore && !passed && (noneStillPass || [...cases.values()].some(({ count }) => count > 0));
   const passedRevision = passed ? run.revision_sha256 : previous?.passedRevision;
   setNewest(checks, key, { command: run.command, cases, failing, passedRevision }, MAX_TEST_CHECKS);
 
@@ -716,7 +718,9 @@ export function recordTestRun(checks, run) {
   // too if the suite names every test that the narrow check is known to contain.
   for (const [other, entry] of checks) {
     const names = entry.failing ? [...entry.cases.keys()].filter((name) => name !== null) : [];
-    if (names.length && names.every((name) => passedNames.has(name))) checks.set(other, { ...entry, failing: false });
+    if (names.length && names.every((name) => passedNames.has(name))) {
+      checks.set(other, { ...entry, failing: false, coveredBySuite: true });
+    }
   }
 }
 
