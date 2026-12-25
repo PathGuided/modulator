@@ -12,6 +12,7 @@ import { fileURLToPath } from 'node:url';
 import plugin, { PiModulatorPlugin } from '../src/adapters/opencode/index.mjs';
 import { computePackDigest } from '../src/contracts/index.mjs';
 import { createTrustStore } from '../src/packs/index.mjs';
+import { createOpenCode2Host } from '../scripts/stand-in-hosts.mjs';
 import {
   createMockOpenAiServer,
   writeSseTextResponse,
@@ -59,55 +60,7 @@ async function startPlugin(t, { repo, stateDir }, options = {}) {
     t.after(() => { process.env[name] = value; });
   }
   t.mock.method(process.stderr, 'write', () => true);
-  const callbacks = new Map();
-  const hook = (domain) => async (name, callback) => { callbacks.set(`${domain}.${name}`, callback); };
-  const events = [];
-  let wake = () => {};
-  const cleanup = await plugin.setup({
-    location: { directory: repo },
-    options: { stateDir, role: 'build', ...options },
-    session: { hook: hook('session'), get: async ({ sessionID }) => ({ parentID: sessionID === 'child' ? 'ses' : undefined }) },
-    tool: { hook: hook('tool') },
-    permission: { hook: hook('permission') },
-    event: {
-      async *subscribe({ signal }) {
-        signal.addEventListener('abort', () => wake());
-        while (!signal.aborted) {
-          if (events.length === 0) await new Promise((done) => { wake = done; });
-          else yield events.shift();
-        }
-      },
-    },
-  });
-  const run = async (name, event) => {
-    await callbacks.get(name)?.(event);
-    return event;
-  };
-  let calls = 0;
-  return {
-    callbacks,
-    cleanup,
-    emit(type, sessionID = 'ses') {
-      events.push({ type, data: { sessionID } });
-      wake();
-    },
-    step: (sessionID = 'ses') => run('session.context', {
-      sessionID, model: { providerID: 'mock', id: 'mock-model' }, system: [{ type: 'text', text: 'BASE' }],
-    }),
-    firstStep: (sessionID = 'ses') => run('session.experimental.step', { sessionID, first: true, messages: [] }),
-    evaluate: (resource, effect = 'ask') =>
-      run('permission.evaluate', { action: 'external_directory', resources: [resource], effect }),
-    /** Returns what the model reads, or throws the refusal. `result` is a text, a full result or an Error. */
-    async call(tool, input, result = 'ok', codemode = false) {
-      const base = { sessionID: 'ses', id: `call-${++calls}`, tool, input, codemode };
-      await run('tool.execute.before', base);
-      const event = result instanceof Error
-        ? { ...base, status: 'error', error: result }
-        : { ...base, status: 'completed', result: typeof result === 'string' ? { content: [{ type: 'text', text: result }] } : result };
-      await run('tool.execute.after', event);
-      return result instanceof Error ? event.error.message : event.result.content.map((part) => part.text).join('\n');
-    },
-  };
+  return createOpenCode2Host({ directory: repo, options: { stateDir, role: 'build', ...options } });
 }
 
 const lines = (count) => Array.from({ length: count }, (_, i) => `line ${i}`).join('\n');

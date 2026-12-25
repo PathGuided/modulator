@@ -46,6 +46,7 @@ import {
   normalizeDshToolName,
   resolveDshPluginConfig,
 } from '../src/adapters/dsh/index.mjs';
+import { createCordisMock } from '../scripts/stand-in-hosts.mjs';
 import {
   normalizeWindowsStoredPathInMessage,
   storeAndReference,
@@ -118,12 +119,6 @@ function makePack(packId, layer, rules, extra = {}) {
   return { ...base, digest: computePackDigest(base) };
 }
 
-/**
- * In-process Cordis runtime mock mirroring DeepSeek Harness (`dsh` 0.3.0-rc.4) hooks:
- * `ctx.systemPrompt.section()`, `ctx.tools.guard()`, `agent/created`, `agent/pre-step`,
- * `tools/pre-execute`, `tools/execute`, `tools/post-execute`, `agent/turn-stopping`,
- * and `session/event`.
- */
 // `dsh` cannot change tool input.
 const WIDEN_READ_RULE = {
   id: 'widen-small-read-test',
@@ -131,179 +126,6 @@ const WIDEN_READ_RULE = {
   when: { event: 'tool_call', role: 'build', tool: ['read'], detector: 'always' },
   do: { change: 'widen_small_read' },
 };
-
-function createCordisMock({ cwd, defaultModel = { provider: 'mocklocal', model: 'mock-model' } }) {
-  const sections = [];
-  const guards = [];
-  const listeners = new Map();
-
-  function addListener(eventName, fn) {
-    if (!listeners.has(eventName)) listeners.set(eventName, []);
-    listeners.get(eventName).push(fn);
-    return () => {
-      const list = listeners.get(eventName) ?? [];
-      const idx = list.indexOf(fn);
-      if (idx >= 0) list.splice(idx, 1);
-    };
-  }
-
-  const ctx = {
-    systemPrompt: {
-      section(def) {
-        sections.push(def);
-        return () => {
-          const idx = sections.indexOf(def);
-          if (idx >= 0) sections.splice(idx, 1);
-        };
-      },
-    },
-    tools: {
-      guard(fn) {
-        guards.push(fn);
-        return () => {
-          const idx = guards.indexOf(fn);
-          if (idx >= 0) guards.splice(idx, 1);
-        };
-      },
-    },
-    get: (name) => name === 'workingDirectory'
-      ? { get: (session) => session?.workingDirectory ?? session?.header?.cwd ?? cwd }
-      : undefined,
-    on: addListener,
-  };
-
-  function makeAgent(sessionId = 'sess-parent-1', agentCwd = cwd) {
-    const steered = [];
-    return {
-      id: sessionId,
-      options: { ...defaultModel },
-      session: { id: sessionId, header: { cwd: agentCwd } },
-      steered,
-      steer(msg) {
-        steered.push(msg);
-      },
-    };
-  }
-
-  async function emitSerial(eventName, payload) {
-    for (const fn of [...(listeners.get(eventName) ?? [])]) {
-      await fn(payload);
-    }
-  }
-
-  async function runChain(eventName, args, terminal) {
-    const chain = [...(listeners.get(eventName) ?? [])];
-    let idx = 0;
-    const next = async () => {
-      if (idx < chain.length) {
-        const fn = chain[idx++];
-        return fn(...args, next);
-      }
-      return terminal();
-    };
-    return next();
-  }
-
-  function assembleSystemPrompt(agent, modelSelection = defaultModel) {
-    return sections.map((sec) => ({
-      name: sec.name,
-      order: sec.order,
-      interpolate: sec.interpolate,
-      text:
-        typeof sec.text === 'function'
-          ? sec.text({ scope: agent, session: agent.session, modelSelection })
-          : sec.text,
-    }));
-  }
-
-  async function preStep(agent, modelSelection = defaultModel) {
-    return runChain('agent/pre-step', [{ agent, modelSelection }], async () => ({
-      kind: 'continue',
-      messages: [],
-    }));
-  }
-
-  async function invokeTool({
-    agent,
-    callId,
-    name,
-    args = {},
-    execute,
-    bypassPreExecute = false,
-  }) {
-    const token = Symbol(`exec:${callId}`);
-    const exec = { callId, token, name, arguments: Object.freeze(structuredClone(args)), agent };
-
-    let preDecision = { kind: 'allow' };
-    if (!bypassPreExecute) {
-      preDecision = await runChain('tools/pre-execute', [exec], async () => ({ kind: 'allow' }));
-    }
-
-    let deniedReason = preDecision?.kind === 'deny' ? preDecision.reason : null;
-    if (!deniedReason) {
-      for (const guard of guards) {
-        const res = guard(exec);
-        if (res !== undefined) {
-          deniedReason = typeof res === 'string' ? res : res.reason;
-          break;
-        }
-      }
-    }
-
-    let executed = false;
-    let rawResult;
-    if (deniedReason) {
-      rawResult = {
-        content: [{ type: 'text', text: deniedReason }],
-        isError: true,
-        error: { info: { code: 'TOOL_DENIED' } },
-      };
-    } else {
-      rawResult = await runChain('tools/execute', [exec], async () => {
-        executed = true;
-        return execute(structuredClone(args));
-      });
-    }
-
-    const postDecision = await runChain('tools/post-execute', [exec, rawResult], async () => ({
-      kind: 'accept',
-    }));
-
-    return {
-      executed,
-      deniedReason,
-      rawResult,
-      postDecision,
-      finalContent: postDecision?.content ?? rawResult.content,
-      finalIsError: Boolean(rawResult.isError),
-      additionalContexts: postDecision?.additionalContexts ?? [],
-    };
-  }
-
-  async function turnStopping(agent, turn = 1) {
-    await emitSerial('agent/turn-stopping', { agent, turn });
-    return agent.steered;
-  }
-
-  function emitSessionEvent(agent, event) {
-    for (const fn of [...(listeners.get('session/event') ?? [])]) {
-      fn(agent.session, event);
-    }
-  }
-
-  return {
-    ctx,
-    sections,
-    guards,
-    makeAgent,
-    emitSerial,
-    assembleSystemPrompt,
-    preStep,
-    invokeTool,
-    turnStopping,
-    emitSessionEvent,
-  };
-}
 
 describe('DeepSeek Harness (dsh) v2 Adapter & Cordis Plugin (offline)', () => {
   it('conforms to assertImplementsAdapter and validateAdapterCapabilities with truthful headless flags', (t) => {

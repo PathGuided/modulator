@@ -10,6 +10,7 @@ Choose the path that matches what you want to do first:
   - [Pi (`7/7` capabilities + 4 skills)](#pi-77-capabilities--4-skills)
   - [DeepSeek Harness `dsh` (`4/7` capabilities, headless)](#deepseek-harness-dsh-47-capabilities-headless)
   - [OpenCode (`2/7` capabilities, headless)](#opencode-27-capabilities-headless)
+  - [What runs in each setup](#what-runs-in-each-setup)
 - [Track B: `$0` disposable sandbox lab](#track-b-0-disposable-sandbox-lab)
   - [1. Prerequisites and temporary workspace](#1-prerequisites-and-temporary-workspace)
   - [2. Zero-cost offline verification (`$0`)](#2-zero-cost-offline-verification-0)
@@ -34,7 +35,7 @@ Requires Node.js `>= 22.19.0` and [Pi](https://www.npmjs.com/package/@earendil-w
 pi install git:github.com/PathGuided/modulator
 ```
 
-Modulator defaults to the **`chat`** role (recovery, output-compaction, and search-scope rules only; zero start-prompt bytes and zero automatic review sessions). Finish checks, stack rules, and self-review need the **`build`** role. For coding work, start Pi in your repository with:
+Modulator defaults to the **`chat`** role (recovery and output-compaction rules only; zero start-prompt bytes and zero automatic review sessions). Finish checks, stack rules, and self-review need the **`build`** role. For coding work, start Pi in your repository with:
 
 ```sh
 pi --modulator-role build
@@ -61,7 +62,7 @@ When you want structured planning, implementation with completion gates, or an i
 /skill:modulator-review .modulator/specs/add-rate-limit-headers/spec.md HEAD~1..HEAD
 ```
 
-> **Note on `build` charges:** Finishing a `build` on an eligible workhorse model runs one isolated same-model review session by default. [Some `build` rules, including this review, do not apply to frontier models](../README.md#roles-and-model-billing). Pass `--modulator-no-review`, set `MODULATOR_NO_REVIEW=1`, or run `/modulator review-off` to skip automatic review.
+> **Note on `build` charges:** `/skill:modulator-build` also starts `build`. Finishing a `build` on an eligible workhorse model runs one isolated same-model review session by default. [Some `build` rules, including this review, do not apply to frontier models](../README.md#roles-and-model-billing). Pass `--modulator-no-review`, set `MODULATOR_NO_REVIEW=1`, or run `/modulator review-off` to skip automatic review.
 
 ### DeepSeek Harness `dsh` (`4/7` capabilities, headless)
 
@@ -100,6 +101,34 @@ opencode run "Inspect the repository and summarize its layout."
 OpenCode 2.x needs the folder instead of the file, in your global config. See [OpenCode 2.x](./adapters/opencode-adapter.md#opencode-2x).
 
 If you name a stack with `MODULATOR_STACK`, activation stops, because each stack pack has a finish check. Leave the stack to [automatic detection](./cli-and-configuration.md#automatic-stack-packs), or disable that check. See the [OpenCode adapter guide](./adapters/opencode-adapter.md) for replacing finish-refusal stack rules with `tool_result` reminders in `.modulator/pack.json`.
+
+### What runs in each setup
+
+| Setup | What runs in a coding session | Hooks checked on | Extra billed requests |
+| --- | --- | --- | --- |
+| Pi, as installed (`chat`) | Help after a failed edit, a missing path or a cut-off write, and shorter long output. Failing tests do not hold a finish. | Pi `1.10.0` | None |
+| Pi with `--modulator-role build` | Also workspace facts, reminders, time limits for commands, stack checks, held finishes and self-review. The model gets two more tools, `modulator_artifact` and `modulator_complete_build`. | Pi `1.10.0` | Self-review, held finishes, cut-off replies |
+| Pi with `/skill:modulator-build` | The same rules, because the skill switches the session to `build`. The skill also puts its own instructions, about 6.5 KB, in your prompt. They ask for a requirements matrix on complex specs. | Pi `1.10.0` | The same as `build` |
+| `dsh` with `MODULATOR_ROLE=build` | Like `build` in Pi, without self-review and without Modulator's time limits | `dsh` `0.3.0-rc.4`, headless | Held finishes |
+| OpenCode 1.x with `MODULATOR_ROLE=build` | Workspace facts, help after failed calls, reminders and refused searches outside the project. It does not mention tests that start to fail, and it cannot hold a finish or shorten output. | `1.18.31`, `opencode run` | None |
+| OpenCode 2.x with `MODULATOR_ROLE=build` | The same as 1.x, and shorter long output | `2.6.7` | None |
+
+This table says which rules run. It does not say how much a setup improves results.
+
+The extra requests and how to avoid them:
+
+- **Self-review** starts at most one review session for each `build` session, on models that are [not excluded](../README.md#roles-and-model-billing). Turn it off with `--modulator-no-review`, `MODULATOR_NO_REVIEW=1` or `/modulator review-off`.
+- **Held finishes:** when a check is open, the model has to continue, up to a [limit](../packs/README.md#unresolved-checks-and-self-review). To stop one check from doing this, add its rule to [`MODULATOR_DISABLE_RULES`](cli-and-configuration.md#cross-harness-settings).
+- **Cut-off replies:** `build` in Pi continues a reply that reached the output limit, at most twice per session. `chat` does not.
+
+To see this for yourself, run a scripted session from a source checkout. It makes no model calls and needs no API key, `dsh` or OpenCode. The Pi setups need an installed Pi.
+
+```sh
+npm run rehearse                                            # all setups
+npm run rehearse -- pi-build --model anthropic/claude-opus-5 # one setup, with another model's rules
+```
+
+For each setup it lists the rules that reached the model with their text, the rules that did not trigger, and the rules that are off with the reason. Pi itself runs in the rehearsal. For `dsh` and OpenCode, the real plugin runs in a stand-in host, so use the [live checks](#5-live-harness-checks-in-the-sandbox-pi-dsh-opencode) to test your installed version.
 
 ---
 
