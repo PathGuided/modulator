@@ -7,10 +7,12 @@ Choose the path that matches what you want to do first:
 
 **Contents**
 - [Track A: Use Modulator in your harness (2 minutes)](#track-a-use-modulator-in-your-harness-2-minutes)
+  - [Set up a project with `modulator init`](#set-up-a-project-with-modulator-init)
   - [Pi (`7/7` capabilities + 4 skills)](#pi-77-capabilities--4-skills)
   - [DeepSeek Harness `dsh` (`4/7` capabilities, headless)](#deepseek-harness-dsh-47-capabilities-headless)
   - [OpenCode (`2/7` capabilities, headless)](#opencode-27-capabilities-headless)
   - [What runs in each setup](#what-runs-in-each-setup)
+  - [See what a session did with `modulator summary`](#see-what-a-session-did-with-modulator-summary)
 - [Track B: `$0` disposable sandbox lab](#track-b-0-disposable-sandbox-lab)
   - [1. Prerequisites and temporary workspace](#1-prerequisites-and-temporary-workspace)
   - [2. Zero-cost offline verification (`$0`)](#2-zero-cost-offline-verification-0)
@@ -26,6 +28,32 @@ Choose the path that matches what you want to do first:
 ## Track A: Use Modulator in your harness (2 minutes)
 
 All three adapters share the same `.modulator/` repository files, out-of-repo SHA-256 trust store (`~/.local/state/modulator`), and `MODULATOR_*` environment variables (`MODULATOR_ROLE`, `MODULATOR_MODE`, `MODULATOR_STACK`, `MODULATOR_DISABLE_RULES`, `MODULATOR_STATE_DIR`).
+
+### Set up a project with `modulator init`
+
+You need the `modulator` command from a [source checkout](../README.md#install). Run it in your project:
+
+```sh
+modulator init --dry-run   # show the config without writing it
+modulator init
+```
+
+It detects the project's [stacks](cli-and-configuration.md#automatic-stack-packs), writes `.modulator/config.json`, and prints the commands that start each harness it finds on `PATH` (`pi`, `dsh`, `opencode`, `claude`). It does not start or install anything. For a TypeScript project, the config is:
+
+```json
+{
+  "schema_version": "pathguided-modulator-config/v2",
+  "stacks": ["typescript-node"],
+  "mode": "active"
+}
+```
+
+- **Existing config:** `init` does not change a config that differs from the new one. `--force` replaces the whole file and names the settings it removed.
+- **New stacks:** a `stacks` list replaces automatic detection. Run `modulator init --force` after you add a stack. Without a detected stack, `init` leaves the list out, so detection stays on.
+- **OpenCode:** it cannot hold a finish, so it does not start when the config names a stack with a finish check. The printed command turns those checks off with `OPENCODE_MODULATOR_DISABLE_RULES`.
+- **Another model for the review:** `--review-model <provider/model>` adds the model to the printed Pi and `modulator-harness` commands. The config cannot store it. `--second-look` does the same, because this version has no separate second look. If Pi has two or more providers, `init` suggests this.
+- **Credentials:** to count providers, `init` parses Pi's `auth.json` and `models.json` on your machine and keeps only the provider names. It does not print or store anything else from them.
+- **Other options:** `--mode <active|silent|off>`, `--cwd <dir>` and `--json`.
 
 ### Pi (`7/7` capabilities + 4 skills)
 
@@ -131,6 +159,31 @@ npm run rehearse -- pi-build --model anthropic/claude-opus-5 # one setup, with a
 ```
 
 For each setup it lists the rules that reached the model with their text, the rules that did not trigger, and the rules that are off with the reason. Pi itself runs in the rehearsal. For `dsh` and OpenCode, the real plugin runs in a stand-in host, so use the [live checks](#5-live-harness-checks-in-the-sandbox-pi-dsh-opencode) to test your installed version.
+
+### See what a session did with `modulator summary`
+
+After a session, run:
+
+```sh
+modulator summary
+```
+
+```text
+Modulator session 01a2ac5a-c18e-7785-8df5-93c00c34f68a (latest)
+build, active | openrouter/deepseek/deepseek-v3.2 | 14 turns | 6m 12s | $0.0142
+Held:      finish held 1 time by ts-typecheck-before-finish (1 of 1 check later passed)
+Review:    needs-fix; 1 blocking finding
+Caught:    1 truncated write (1 later fixed)
+Output:    2 large stored outside the chat
+Skipped:   1 rule match (cooldown)
+```
+
+- **Which session:** the one with the newest record on this machine, from any project, because records do not name the project. Use `--session <id>` for another one, or `--file <path>` for an exported file.
+- **Review verdicts and findings:** records only show whether a review passed. To keep the verdict and the number of findings, start Pi with `MODULATOR_CAPTURE_EVENTS=1`. This stores [raw events](cli-and-configuration.md#local-storage-and-privacy), so read what they contain first.
+- **"Later passed" and "later fixed"** mean that the check passed after Modulator stepped in. They do not prove that Modulator was the reason.
+- **Turns, time and spend** run up to the last record. Spend is left out if the harness did not report it.
+- **DSH and OpenCode:** if you gave them their own state folder, pass it with `--state-dir`. `modulator-harness` stores no records, so its runs do not appear here.
+- `--json` prints the same counts for scripts.
 
 ---
 
