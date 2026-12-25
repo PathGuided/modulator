@@ -210,7 +210,7 @@ To use it in every Pi `build`, put this in `~/.config/modulator/config.json`, or
 { "witness_models": ["provider/model-a", "other-provider/model-b"] }
 ```
 
-It replaces the review by the build's own model, unless you also choose a review model. Each witness provider bills a session with several requests. The model can run shell commands, and the copies are not a sandbox. See [cost, limits and safety](docs/cli-and-configuration.md#witness-check-in-pi). `dsh`, Claude Code and `modulator-harness` do not have the witness check yet. They support the second look below.
+It replaces the review by the build's own model, unless you also choose a review model. Each witness provider bills a session with several requests. The model can run shell commands, and the copies are not a sandbox. See [cost, limits and safety](docs/cli-and-configuration.md#witness-check-in-pi). `init` adds the witness flag only to Pi commands. For `dsh`, Claude Code and `modulator-harness`, it can add the second look below.
 
 A `build` can use one model for its isolated review and another for a second look, which runs once after the review passes or its findings are repaired. The second look is off until you name a model.
 

@@ -236,6 +236,15 @@ test('init --witness gives Pi commands and a setting that Pi accepts, and keeps 
   }
 });
 
+test('init --witness keeps the selected review and second look in the one-session command', t => {
+  const ws = workspace(t);
+  const { witness } = ws.run(['init', '--json', '--witness', 'acme/check', '--review-model', 'acme/review', '--second-look', 'acme/look']).json();
+  const args = witness.command.split(' ');
+  for (const [flag, model] of [['review-model', 'acme/review'], ['second-look', 'acme/look'], ['witness', 'acme/check']]) {
+    assert.equal(args[args.indexOf(`--modulator-${flag}`) + 1], model, flag);
+  }
+});
+
 test('init --write-user-config saves the models where Pi reads them and keeps other settings', t => {
   const ws = workspace(t);
   const path = join(ws.home, '.config', 'modulator', 'config.json');

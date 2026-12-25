@@ -114,6 +114,15 @@ function rulesOpenCodeCannotRun(stacks) {
     .map((rule) => rule.id);
 }
 
+function piBuildArgs(reviewModel, secondLook, witness) {
+  return [
+    '--modulator-role build',
+    reviewModel && `--modulator-review-model ${reviewModel}`,
+    secondLook && `--modulator-second-look ${secondLook}`,
+    witness && `--modulator-witness ${witness.join(',')}`,
+  ].filter(Boolean).join(' ');
+}
+
 function nextSteps(id, { config, reviewModel, secondLook, witness, env }) {
   const task = '"Implement and verify the change"';
   if (id === 'pi') {
@@ -125,7 +134,7 @@ function nextSteps(id, { config, reviewModel, secondLook, witness, env }) {
     return {
       commands: [
         'pi install git:github.com/PathGuided/modulator',
-        `pi --modulator-role build${reviewModel ? ` --modulator-review-model ${reviewModel}` : ''}${secondLook ? ` --modulator-second-look ${secondLook}` : ''}${witness ? ` --modulator-witness ${witness.join(',')}` : ''}`,
+        `pi ${piBuildArgs(reviewModel, secondLook, witness)}`,
       ],
       note: `Install once. The build role turns on finish checks${config.mode === 'active' ? ` and may start ${checks}, billed by your provider` : ''}.`,
     };
@@ -250,10 +259,10 @@ export function cmdInit(flags, io, env = process.env) {
     notes.push(`dsh, OpenCode and Claude Code read the config of the checkout root, ${checkout}, not of this folder.`);
   }
   if (witness) {
-    if (!hasPi) notes.push('Pi is not on PATH. Install it first, because only Pi runs the witness check.');
+    if (!hasPi) notes.push('Pi is not on PATH. Install it before running the witness command.');
     const others = found.filter(({ id }) => id !== 'pi').map(({ name }) => name);
     if (others.length) {
-      notes.push(`Only Pi runs the witness check for now. The commands for ${others.join(', ')} leave it out. dsh, Claude Code and modulator-harness support --second-look.`);
+      notes.push(`init adds the witness flag only to Pi commands. The commands for ${others.join(', ')} leave it out. dsh, Claude Code and modulator-harness support --second-look.`);
     }
     if (config.mode !== 'active') notes.push(`The witness check does not run in ${config.mode} mode.`);
     notes.push('Each witness provider bills its requests and receives the task, your messages, your changes and the files its model reads. The model can run shell commands in a copy of the project, which is not a sandbox.');
@@ -278,7 +287,7 @@ export function cmdInit(flags, io, env = process.env) {
 
   // Loads the extension from this checkout, so it also works before `pi install`.
   const witnessCommand = witness
-    && `pi -e ${shellQuote(sourcePath('../../extensions/modulator.ts'))} --modulator-role build --modulator-witness ${witness.join(',')}`;
+    && `pi -e ${shellQuote(sourcePath('../../extensions/modulator.ts'))} ${piBuildArgs(reviewModel, secondLook, witness)}`;
   const userPath = userConfig?.path ?? userConfigPath(env);
   const userStatus = userConfig && (dryRun && userConfig.text ? 'preview' : userConfig.status);
 
