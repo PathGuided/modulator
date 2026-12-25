@@ -30,6 +30,7 @@ import {
   latestRunsForRevision,
   latestRunStatus,
   normalizePath,
+  sourceEditedSinceCheck,
   testRunPassed,
   unknownResult,
 } from './helpers.mjs';
@@ -723,6 +724,30 @@ export const UNIVERSAL_BUILD_DETECTORS = Object.freeze([
       if (git.dirty === false && git.diff_lines === 0) return detectorResult(true);
       if (typeof git.diff_sha256 !== 'string' || !git.diff_sha256) return unknownResult();
       return detectorResult(git.diff_read_sha256 === git.diff_sha256);
+    },
+  }),
+
+  Object.freeze({
+    name: 'edits_unchecked',
+    description: 'Matches a finish attempt when source files changed after the last command that could check them: tests, a type check, lint, a build or the program. The result of that command does not matter. Never matches while another verification rule holds the finish.',
+    events: ['finish'],
+    supportsExpect: false,
+    providesFacts: ['unchecked_files'],
+    run: (event, state) => {
+      if (isCancelledOrTimedOut(event)) return unknownResult();
+      if (event?.finish_status !== 'attempt') return detectorResult(false);
+      const git = event.observations?.git;
+      if (!git || hasMissingObservation(event, ['git'])) return unknownResult();
+      // Without a shell the model cannot run anything. Only Pi reports its tools.
+      if (event.observations.facts?.has_shell === false || state?.openVerification) return detectorResult(false);
+      // Hosts that do not track the build's commits report only uncommitted changes.
+      if (git.dirty === false && !git.review_sha256) return detectorResult(false);
+      const files = sourceEditedSinceCheck(event, state);
+      if (files.length === 0) return detectorResult(false);
+      const shown = files.slice(0, 5).join(', ');
+      return detectorResult(true, {
+        facts: { unchecked_files: files.length > 5 ? `${shown} and ${files.length - 5} more` : shown },
+      });
     },
   }),
 

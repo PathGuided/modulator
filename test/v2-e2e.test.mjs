@@ -1943,6 +1943,59 @@ test('v2 review receives every user request when no spec is attached and the bui
   assert.doesNotMatch(prompt, /Batched Parallel Discovery/, 'the build skill is not the user request');
 });
 
+// node --test --test-name-pattern='v2 reply cut off' test/v2-e2e.test.mjs
+const cutOffReply = () => piAi.fauxAssistantMessage([piAi.fauxThinking('Considering the options.')], { stopReason: 'length' });
+
+test('v2 reply cut off at the output limit is continued, and only the real finish is reviewed', async t => {
+  const ws = makeTempGitRepo();
+  t.after(ws.cleanup);
+  const { PATH, readPrompt } = installPromptRecorder(ws);
+  let reviewedEarly;
+  const run = await runV2PiSession({
+    workspace: ws, env: { PI_MODULATOR_ROLE: 'build', PATH }, prompts: ['Add a /metrics route'],
+    responses: [addRoute, cutOffReply, () => {
+      reviewedEarly = existsSync(join(ws.outer, 'review-prompt.txt'));
+      return finishReply();
+    }],
+  });
+  assert.equal(run.contexts.length, 3);
+  assert.match(JSON.stringify(run.contexts[2].messages.at(-1)), /reached the output limit/);
+  assert.equal(reviewedEarly, false, 'the cut-off reply must not start a review');
+  assert.ok(readPrompt());
+  assert.deepEqual(run.uiNotices, []);
+});
+
+test('v2 reply cut off again and again is continued twice per session, also after the rule packs reload', async t => {
+  const ws = makeTempGitRepo();
+  t.after(ws.cleanup);
+  const { PATH } = installPromptRecorder(ws);
+  const run = await runV2PiSession({
+    workspace: ws, env: { PI_MODULATOR_ROLE: 'build', PATH },
+    prompts: ['Add a /metrics route', '/modulator stack none', 'Continue'],
+    responses: [addRoute, ...Array(6).fill(cutOffReply)],
+  });
+  assert.equal(run.contexts.length, 5, 'edit, cut-off reply, two continuations, then one reply to the second prompt');
+  assert.equal(run.uiNotices.filter(n => /stopped before it finished/.test(n.message)).length, 2);
+  assert.equal(existsSync(join(ws.outer, 'review-prompt.txt')), false, 'unfinished work is not reviewed');
+});
+
+for (const [name, env, budgets, reply = cutOffReply] of [
+  ['before any output, because the context is full,', { PI_MODULATOR_ROLE: 'build' }, null,
+    () => piAi.fauxAssistantMessage([], { stopReason: 'length' })],
+  ['in chat', { PI_MODULATOR_ROLE: 'chat' }],
+  ['in silent mode', { PI_MODULATOR_ROLE: 'build', PI_MODULATOR_MODE: 'silent' }],
+  ['after the spending limit', { PI_MODULATOR_ROLE: 'build' }, { parent_task_limits: { max_spend_usd: 0 } }],
+]) {
+  test(`v2 reply cut off ${name} starts no extra request`, async t => {
+    const ws = makeTempGitRepo({
+      '.modulator/config.json': JSON.stringify({ schema_version: 'pathguided-modulator-config/v2', ...(budgets && { budgets }) }),
+    });
+    t.after(ws.cleanup);
+    const run = await runV2PiSession({ workspace: ws, env, prompts: ['Look around'], responses: [reply, finishReply] });
+    assert.equal(run.contexts.length, 1);
+  });
+}
+
 // node --test --test-name-pattern='v2 build can reject' test/v2-e2e.test.mjs
 test('v2 build can reject a finding with the user words, and otherwise ends unaccepted', async t => {
   const review = { verdict: 'needs-fix', findings: [{ severity: 'HIGH', summary: 'Remove the /metrics route' }] };
@@ -2397,6 +2450,32 @@ test('review gets its start rules once after a session that started in build', a
       responses: [reply, reply, reply, reply],
     });
     assert.deepEqual(run.contexts.map((ctx) => times(sentText(ctx), 'node v')), [0, 1, 1, 1]);
+  } finally {
+    workspace.cleanup();
+  }
+});
+
+// node --test --test-name-pattern="project's checks" test/v2-e2e.test.mjs
+test("build and review learn the project's checks at start, also after a switch, and records do not keep them", async () => {
+  const workspace = makeTempGitRepo({
+    'package.json': JSON.stringify({ scripts: { dev: 'vite', 'test:units': 'vitest run', lint: 'eslint .' } }), 'yarn.lock': '',
+  });
+  const facts = `node ${process.version}; git clean on main\nChecks from project files (tools may be missing):\npackage.json scripts (yarn): lint, test:units`;
+  const inside = (ctx, system) => times(JSON.stringify(ctx.messages.filter((m) => (m.role === 'system') === system)), JSON.stringify(facts).slice(1, -1));
+  try {
+    for (const [env, prompts, system] of [
+      [{ MODULATOR_ROLE: 'build' }, ['one', 'two'], true],
+      [{ MODULATOR_ROLE: 'review' }, ['one', 'two'], true],
+      [{}, ['/modulator build', 'one', 'two'], false],
+      [{}, ['/modulator review', 'one', 'two'], false],
+    ]) {
+      const run = await runV2PiSession({ workspace, env, prompts, responses: [reply, reply] });
+      assert.deepEqual(run.contexts.map((ctx) => [inside(ctx, system), inside(ctx, !system)]), [[1, 0], [1, 0]], JSON.stringify([env, prompts]));
+      assert.ok(run.records.some((rec) => rec.opportunity.rule_id === 'environment-facts' && rec.delivery.status === 'delivered'));
+      assert.doesNotMatch(JSON.stringify(run.records), /test:units|yarn|package\.json/);
+    }
+    const chat = await runV2PiSession({ workspace, prompts: ['one'], responses: [reply] });
+    assert.equal(times(JSON.stringify(chat.contexts), 'test:units'), 0);
   } finally {
     workspace.cleanup();
   }

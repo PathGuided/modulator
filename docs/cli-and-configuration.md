@@ -45,7 +45,7 @@ modulator transforms --json
 modulator facts --json
 ```
 
-Scaffold a starter team pack, stamp its canonical SHA-256 digest after editing, and validate it against the JSON schema, trusted registry, adapter capability profile (`--adapter pi|dsh|opencode`), privilege boundary, generalizability lint, and repository-level rule ID collisions:
+Scaffold a starter team pack, stamp its canonical SHA-256 digest after editing, and validate it against the JSON schema, trusted registry, adapter capability profile (`--adapter pi|dsh|opencode|opencode2`), privilege boundary, generalizability lint, and repository-level rule ID collisions:
 
 ```sh
 modulator rule init --repo . --id my-team
@@ -123,7 +123,7 @@ All adapters read `.modulator/config.json` independently of `.modulator/pack.jso
 }
 ```
 
-Use `modulator explain --repo . --adapter <pi|dsh|opencode>` (or `/modulator explain` inside Pi) to inspect the effective rules after config and pack resolution.
+Use `modulator explain --repo . --adapter <pi|dsh|opencode|opencode2>` (or `/modulator explain` inside Pi) to inspect the effective rules after config and pack resolution.
 
 ## Unresolved checks in Pi
 
@@ -157,9 +157,9 @@ Any choice of stacks replaces detection: a `stacks` list in the config (even an 
 
 ## Environment variables and CLI flags
 
-Shared `MODULATOR_*` environment variables work across the `modulator` CLI, Pi, DeepSeek Harness (`dsh`), and OpenCode. Harness-prefixed variables (`PI_MODULATOR_*`, `DSH_MODULATOR_*`, `OPENCODE_MODULATOR_*`) override the shared variables when you want different settings per host. A prefixed variable that is set to an empty value also replaces the shared one.
+Shared `MODULATOR_*` environment variables work across the `modulator` CLI, Pi, DeepSeek Harness (`dsh`), and OpenCode. Harness-prefixed variables (`PI_MODULATOR_*`, `DSH_MODULATOR_*`, `OPENCODE_MODULATOR_*`) override the shared variables when you want different settings per host. A prefixed variable that is set to an empty value also replaces the shared one. OpenCode 1.x and 2.x (`opencode2`) both read `OPENCODE_MODULATOR_*`.
 
-In a shell, `modulator explain --adapter <pi|dsh|opencode>` reads the stack, disabled-rule and storage variables of the named adapter. `--stack` replaces the stack variable. Either source adds to `stacks` in `.modulator/config.json`. Without any of them, it shows the [automatic stack packs](#automatic-stack-packs).
+In a shell, `modulator explain --adapter <pi|dsh|opencode|opencode2>` reads the stack, disabled-rule and storage variables of the named adapter. `--stack` replaces the stack variable. Either source adds to `stacks` in `.modulator/config.json`. Without any of them, it shows the [automatic stack packs](#automatic-stack-packs).
 
 The `trust`, `records` and `scorecard` commands use Pi's storage variables. For example, `PI_MODULATOR_STATE_DIR` takes precedence over `MODULATOR_STATE_DIR`. Use `--state-dir` to change the default folder. A separate trust-store or records variable such as `PI_MODULATOR_TRUST_STORE` or `MODULATOR_RECORDS_DIR` still overrides that default.
 
@@ -216,7 +216,33 @@ When a Pi session starts in `build` or `review`, the rules for the `start` event
 
 - Each role gets this message once per conversation. Switching back and forth, reloading packs, compacting, resuming or forking does not repeat it.
 - A switch to `chat` sends nothing. In `silent` or `off` mode nothing is sent either; the message follows after `/modulator active`.
-- The message stays in the conversation. The bundled rules add about 30 bytes, plus 185 in `build` for an Elixir project. In `review`, the [review brief](#review-brief) adds up to 2 KB. Start rules from a team pack count as well, within the same `start` budget as at startup (8,192 bytes by default).
+- The message stays in the conversation. The bundled rules add about 30 bytes, 70 to 140 more for the [project's checks](#project-checks-at-start), and 185 in `build` for an Elixir project. In `review`, the [review brief](#review-brief) adds up to 2 KB. Start rules from a team pack count as well, within the same `start` budget as at startup (8,192 bytes by default).
+
+### Project checks at start
+
+In Pi and DSH, `environment-facts` also tells the model which checks the project's files show, so it does not have to look for them. For example:
+
+```text
+node v24.9.0; git clean on main
+Checks from project files (tools may be missing):
+package.json scripts (pnpm): test, typecheck, lint
+mix.exs: mix test
+Makefile targets: check
+```
+
+| File | What is listed |
+| --- | --- |
+| `package.json` | Names of scripts that check something, such as `test`, `lint` or `format:check`, and `build`. Not listed: names that suggest changes or a command that keeps running, such as `lint:fix` and `test:watch`, and the `test` script that `npm init` writes. The package manager comes from `packageManager` or the lockfile. |
+| `Cargo.toml` | `cargo check`, `cargo test` |
+| `go.mod` | `go vet ./...`, `go test ./...` |
+| `pyproject.toml` | `pytest`, `ruff`, `mypy` and `pyright`, if the file configures them or lists them as a dependency. `uv`, `poetry` or `pdm` comes from the lockfile. |
+| `mix.exs` | `mix test` |
+| `Makefile` | Names of targets, chosen like script names |
+
+- Modulator reads these files and runs nothing. It does not know whether the tools are installed or the checks pass. It never shows the commands inside a script.
+- In a subfolder, it uses the nearest file of each kind that has a check, up to the root of the checkout, and shows where it is, as in `../../package.json`. It does not look in folders below the one where the session starts.
+- The facts are at most 640 bytes, with up to six names per file. A file over 256 KiB, a link that leaves the checkout, or a name that is longer than 32 characters or has characters other than letters, digits, `_`, `-` and `:` is skipped. If reading takes more than 400 ms, no checks are listed.
+- The list is made once, at the start. If you change these files during the session, it stays as it was.
 
 ### Review brief
 

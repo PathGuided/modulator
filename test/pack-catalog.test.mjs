@@ -59,7 +59,7 @@ function createCatalogFixture() {
   const expectation = (name, events) => ({ name, events, supportsExpect: true, run: unavailable });
 
   return createRegistry({
-    facts: ['facts', 'nearby', 'current', 'regressed', 'regressed_check', 'problems', 'file', 'parse_error', 'review_brief'],
+    facts: ['facts', 'nearby', 'current', 'regressed', 'regressed_check', 'problems', 'file', 'parse_error', 'review_brief', 'unchecked_files'],
     detectors: [
       trigger('always'),
       trigger('broad_traversal_blocked', ['tool_call']),
@@ -77,6 +77,7 @@ function createCatalogFixture() {
       trigger('nothing_executed', result, { min: integer(1, 1000) }),
       trigger('blocking_findings_over', finish, { max: integer(1, 100) }),
       trigger('only_test_findings', finish),
+      trigger('edits_unchecked', finish),
       trigger('defect_marked_advisory', finish),
       trigger('diff_not_reviewed', finish),
       trigger('ts_source_edited', both),
@@ -213,7 +214,7 @@ describe('Bundled pack catalog schema, digest, and activation validation', () =>
     assert.equal(combined.ok, true, combined.errors.join('; '));
     const active = combined.activeRules.map(({ rule }) => rule.id);
     const off = packs.flatMap((pack) => pack.rules).map(({ id }) => id).filter((id) => !active.includes(id));
-    assert.deepEqual(off, ['inspect-diff'], 'the only bundled rule that is off by default');
+    assert.deepEqual(off, ['verify-after-edit', 'inspect-diff'], 'the only bundled rules that are off by default');
 
     // Deterministic ordering: stack rules precede universal rules, then stable rule ID
     const layers = combined.activeRules.map((r) => r.pack_layer);
@@ -477,6 +478,7 @@ describe('Model exclusions protect frontier/high-cost models from workhorse habi
       'limit-root-search-time',
       'limit-test-time',
       'limit-command-time',
+      'verify-after-edit',
       'ts-typecheck-before-finish',
       'ts-node-esm-import-extension',
       'elixir-compile-and-test-before-finish',

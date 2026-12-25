@@ -529,6 +529,31 @@ export function getUnresolvedFinishObligations(obligationsMap) {
 }
 
 /**
+ * Open in `session` the finish obligations that are still open in `from`. One that is already open
+ * keeps its place, because the same check resolves both. Triggers that `from` had to look at again
+ * at its finish are left to the finish of `session`.
+ */
+export function adoptObligations({ from, session, event, recordStore, saveRecord }) {
+  for (const trigger of from.deferredTriggers) session.deferredTriggers.add(trigger);
+  for (const { key, resolvedRule, origin, facts } of getUnresolvedFinishObligations(from.obligations)) {
+    const own = session.obligations.get(key);
+    if (own && !own.cleared) continue;
+    const { path, command, tool, call_id, diff_sha256 } = origin;
+    armOrResetObligation({
+      session,
+      obligationsMap: session.obligations,
+      supersededRevisionsMap: session.supersededRevisions,
+      resolvedRule,
+      event: { ...event, path, command, tool, call_id, observations: { git: { diff_sha256 } } },
+      detectorOrigin: origin,
+      detectorFacts: facts,
+      recordStore,
+      saveRecord,
+    });
+  }
+}
+
+/**
  * Return true if any open obligation exists (used for chat ordinary-reply gating).
  */
 export function hasOpenObligations(obligationsMap) {

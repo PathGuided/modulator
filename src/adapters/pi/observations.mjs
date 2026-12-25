@@ -29,6 +29,7 @@ import {
   exposeCommandSubstitutions, timingCommands,
 } from '../../shell-command.mjs';
 import { checkSourceEnd, sourceLanguage } from '../../source-end.mjs';
+import { describeChecks } from '../check-commands.mjs';
 
 const DEFAULT_MAX_FILE_EXCERPT_CHARS = 8192;
 const MAX_SCHEMA_FILE_EXCERPT_CHARS = 32768;
@@ -47,6 +48,7 @@ const INPUT_LIMITS = {
   too_large: `more than ${MAX_OBSERVATION_BYTES / 1024 / 1024} MiB of input files`,
 };
 const MAX_SMALL_CONFIG_BYTES = 1024 * 1024;
+const MAX_START_FACTS_BYTES = 640; // The provider reads them again on every turn.
 const MAX_TSCONFIG_EXTENDS_DEPTH = 10;
 const MAX_SCRIPT_RESOLVE_DEPTH = 3;
 
@@ -629,6 +631,13 @@ export function readSmallFileInsideCheckout(root, targetPath, maxBytes = MAX_SMA
   } catch {
     return null;
   }
+}
+
+/** The `facts` of a start event: the runtime, the Git state and the project's checks. */
+export function startFacts(cwd, git) {
+  const state = [`node ${process.version}`, ...(git?.branch ? [`git ${git.dirty ? 'dirty' : 'clean'} on ${git.branch}`] : [])].join('; ');
+  const checks = describeChecks(cwd, readSmallFileInsideCheckout, { maxBytes: MAX_START_FACTS_BYTES - Buffer.byteLength(state) - 1 });
+  return [state, checks].filter(Boolean).join('\n');
 }
 
 /**
@@ -2775,13 +2784,7 @@ export function captureObservationsForEvent({
   }
 
   if (eventType === 'start' && cwd) {
-    const parts = [`node ${process.version}`];
-    if (gitObs?.branch) {
-      parts.push(`git ${gitObs.dirty ? 'dirty' : 'clean'} on ${gitObs.branch}`);
-    }
-    if (!Object.hasOwn(facts, 'facts')) {
-      facts.facts = parts.join('; ');
-    }
+    if (!Object.hasOwn(facts, 'facts')) facts.facts = startFacts(cwd, gitObs);
   }
 
   if (eventType === 'tool_result' && cwd) {

@@ -23,7 +23,7 @@ The bundled [universal pack](../../packs/universal/pack.json) activates without 
 
 ## Compatible subset and configuration
 
-17 of the 22 bundled universal rules, and stack packs such as `typescript-node` and `elixir`, activate on `dsh` headless. The plugin [turns `fresh-self-review` off and names it](./README.md#bundled-rules-the-host-cannot-run) when it starts, so no automatic review runs after a build. `inspect-diff`, which makes the model read its diff before it finishes, is off by default. Without isolated review, no other rule checks that the diff was read. If you want that check, [turn it on](../../packs/universal/README.md#turn-on-inspect-diff).
+17 of the 23 bundled universal rules, and stack packs such as `typescript-node` and `elixir`, activate on `dsh` headless. The plugin [turns `fresh-self-review` off and names it](./README.md#bundled-rules-the-host-cannot-run) when it starts, so no automatic review runs after a build. `verify-after-edit` and `inspect-diff`, which makes the model read its diff before it finishes, are off by default. Without isolated review, no other rule checks that the diff was read. If you want that check, [turn it on](../../packs/universal/README.md#turn-on-inspect-diff). `verify-after-edit` sees only uncommitted changes in `dsh`, because the plugin does not track commits.
 
 ### Patch overlay for `dsh --patch`
 
@@ -70,6 +70,8 @@ An invalid explicit mode or role stops activation. In a Git subdirectory, the pl
 
 Programmatic callers can inspect events via `onEvent`. Setting `captureEvents: true` also keeps a debug copy until disposal. Tool inputs and outputs can contain private data, so capture is off by default.
 
+The plugin does not ask the model to continue a reply that was cut off at the output limit, as Modulator does in Pi. `dsh` 0.3.0-rc.4 ends such a turn as `max-tokens` with exit code 1, even if a later reply completes the work.
+
 ### Structured reviews
 
 In the `review` role, `escalate-advisory`, `trace-test-flaw` and `triage-findings` check the verdict and findings of the final answer. They run only if that answer is one JSON object, optionally in a single code fence, so ask for this format in your prompt:
@@ -95,7 +97,17 @@ The plugin writes the warning when the host logs `turn/end` with the reason `com
 - The turn was cancelled, failed or was cut off by the token limit. The host reports these itself.
 - Every open check sets `"blocks_review": false`.
 - The mode is `silent`.
-- The session belongs to a subagent, because its parent agent continues. Checks are tracked for each session, so the parent's own finish does not list a check that the subagent left open.
+- The session belongs to a subagent and its parent agent takes over the open checks.
+
+When a turn of a subagent ends, also after a cancellation or an error, its open checks move to the agent that started it. If that agent has already ended, they move to the next one above. They then hold the finish of that agent under its own refusal limits, so more subagents do not add refusals beyond those limits. A parent that finishes while a subagent still works is not held for it. The result of the subagent starts another turn of the parent, and the checks count there.
+
+An agent and its subagents in the same directory share the results of checks. A check that passes in one of them resolves it for all, as long as the files have not changed since. A subagent that only read files, or that passed its checks, therefore adds nothing to the finish of its parent.
+
+There are limits:
+
+- If a subagent works in another directory, such as a separate worktree, the parent cannot check those files. The plugin then writes the warning when the subagent completes its turn.
+- If a subagent ends after its parent and the host does not start another turn of the parent, nobody is told about the open checks.
+- Subagents that run in another process, such as Codex, are not visible to the plugin.
 
 `dsh` 0.3.0-rc.4 has no service that lets a plugin show a notice to the user. In the web profile, the warning therefore appears in the terminal that runs `dsh`, not in the browser. This release includes no terminal UI. If an installed one has the terminal in raw mode, the plugin sends the warning to the host's logger instead, so that it does not write over the screen. The host does not print that log by itself.
 

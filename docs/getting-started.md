@@ -65,7 +65,7 @@ When you want structured planning, implementation with completion gates, or an i
 
 ### DeepSeek Harness `dsh` (`4/7` capabilities, headless)
 
-Clone [`PathGuided/modulator`](https://github.com/PathGuided/modulator) and create a 3-line Cordis patch pointing at `src/adapters/dsh/plugin.mjs`. 17 of the 22 universal rules and the stack packs activate. `dsh` headless does not support `isolated_review`, so the plugin turns `fresh-self-review` off and says so when it starts. No automatic review runs after a build. `limit-root-search-time`, `limit-test-time` and `limit-command-time` are also off, because `dsh` already limits commands.
+Clone [`PathGuided/modulator`](https://github.com/PathGuided/modulator) and create a 3-line Cordis patch pointing at `src/adapters/dsh/plugin.mjs`. 17 of the 23 universal rules and the stack packs activate. `dsh` headless does not support `isolated_review`, so the plugin turns `fresh-self-review` off and says so when it starts. No automatic review runs after a build. `limit-root-search-time`, `limit-test-time` and `limit-command-time` are also off, because `dsh` already limits commands.
 
 ```yaml
 # modulator-patch.yml
@@ -96,6 +96,8 @@ Point `opencode.json` at `src/adapters/opencode/plugin.mjs` via a `file://` URL.
 MODULATOR_ROLE=build \
 opencode run "Inspect the repository and summarize its layout."
 ```
+
+OpenCode 2.x needs the folder instead of the file, in your global config. See [OpenCode 2.x](./adapters/opencode-adapter.md#opencode-2x).
 
 If you name a stack with `MODULATOR_STACK`, activation stops, because each stack pack has a finish check. Leave the stack to [automatic detection](./cli-and-configuration.md#automatic-stack-packs), or disable that check. See the [OpenCode adapter guide](./adapters/opencode-adapter.md) for replacing finish-refusal stack rules with `tool_result` reminders in `.modulator/pack.json`.
 
