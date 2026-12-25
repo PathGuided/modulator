@@ -1379,6 +1379,20 @@ test('local Windows launchers and shadowed package scripts cannot verify a proje
   assert.equal(pi.isMixCheck(`${path('mix.bat')} test`, app), false);
 });
 
+// node --test --test-name-pattern='Mix check can set' test/test-runs.test.mjs
+test('a Mix check can set Mix options, merge stderr and follow another check', () => {
+  for (const command of [
+    'MIX_ENV=test MIX_OFFLINE=true mix test', 'MIX_OFFLINE=true MIX_ENV=test mix test 2>&1',
+    'MIX_DEPS_PATH=/cache/deps MIX_BUILD_PATH=_build/test mix compile --no-deps-check',
+    'mix compile --warnings-as-errors && MIX_ENV=test mix test 2>&1',
+  ]) assert.equal(pi.isMixCheck(command), true, command);
+  for (const command of [
+    'MIX_EXS=other.exs mix test', 'PATH=/tmp mix test', 'MIX_ENV=test', 'mix compile; mix test',
+    'mix compile && mix test | tail', 'mix compile || mix test', 'mix test & mix compile', 'mix test > out.log',
+    'mix test && true', 'cd ../other && mix test', 'mix compile && mix test --no-compile', 'mix compile && ./mix test',
+  ]) assert.equal(pi.isMixCheck(command), false, command);
+});
+
 // node --test --test-name-pattern='wrapped Mix' test/test-runs.test.mjs
 test('a wrapped Mix launcher needs an unmasked exit status', () => {
   assert.equal(pi.isMixCheck('env MIX_ENV=test timeout 60 mix.bat test'), true);

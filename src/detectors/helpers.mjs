@@ -109,17 +109,21 @@ export const RE_MIX_NO_RESULT =
 // Tests against an existing build still report regressions, but cannot verify edited source.
 export const RE_ELIXIR_NON_CHECK_CMD = new RegExp(RE_MIX_NO_RESULT.source + String.raw`|(?:^|\s)--no-compile(?=[=\s]|$)`);
 
-// Accept only a single simple Mix invocation. The shell parser removes wrappers
-// that preserve its exit status and normalizes the executable, leaving arguments intact.
+// Settings that change where Mix builds or whether it goes online, not what it checks.
+const RE_MIX_SETTING = /^(?:MIX_ENV|MIX_OFFLINE|HEX_OFFLINE|MIX_BUILD_PATH|MIX_BUILD_ROOT|MIX_DEPS_PATH)=[\w./:@+-]+$/;
+
+// Accept one simple Mix check, or several joined by `&&`. The shell parser removes wrappers
+// that preserve the exit status and `2>&1`, and marks a pipe or `;` that can hide a failure.
 export function mixCheckCommand(command, cwd) {
   const text = command?.trim();
-  if (!text || /[^\w./:=@+ \t-]/.test(text) || RE_ELIXIR_NON_CHECK_CMD.test(text)) return null;
-  const tokens = parseShellCommand(text, cwd)?.segments[0]?.tokens;
-  if (!tokens) return null;
-  const tool = tokens[tokens[0]?.startsWith('MIX_ENV=') ? 1 : 0];
-  if (!tool || isCurrentDirectoryTool(tool, cwd)) return null;
-  const check = tokens.join(' ');
-  return /^(?:MIX_ENV=\w+ )?(?:[\w./:+-]+\/)?mix (?:compile|test)(?: [\w./:=@+-]+)*$/.test(check) ? check : null;
+  if (!text || /[^\w./:=@+ \t-]/.test(text.replace(/ 2>&1(?=\s|$)| && /g, ' ')) || RE_ELIXIR_NON_CHECK_CMD.test(text)) return null;
+  const checks = parseShellCommand(text, cwd)?.segments.map(({ tokens, masked }) => {
+    const start = tokens.findIndex(token => !RE_MIX_SETTING.test(token));
+    if (masked || start < 0 || isCurrentDirectoryTool(tokens[start], cwd)) return null;
+    const check = tokens.slice(start).join(' ');
+    return /^(?:[\w./:+-]+\/)?mix (?:compile|test)(?: [\w./:=@+-]+)*$/.test(check) ? tokens.join(' ') : null;
+  });
+  return checks?.length && checks.every(Boolean) ? checks.join(' && ') : null;
 }
 
 export const RE_EXECUTION_CMD =
