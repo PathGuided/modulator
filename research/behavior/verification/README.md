@@ -1,5 +1,7 @@
 # Compare stack reminders with the next action
 
+Read the [results on HY4.1 Flash and Muse Ember 1.1](findings.md) for the decision screens, open-ended trials and changes to guidance.
+
 The [corpus study](../README.md) identified problems that maintainers write about. A model can already handle a common problem, and an extra instruction can make a correct response worse. These experiments compare responses to the same task with different guidance. Use a separate check for whether the detector selected the right moment.
 
 ## What the trials measure

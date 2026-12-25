@@ -1,6 +1,6 @@
 # From AGENTS.md to a behavior experiment
 
-What did maintainers want agents to do differently? When could a runtime notice the relevant situation? Would intervening improve the result? The [study findings](findings.md) address the first question and describe a small decision experiment. The [catalog](catalog.tsv) gives each of 59 hypotheses a proposed event, action and check. Nothing here installs rules or authorizes a command.
+What did maintainers want agents to do differently? When could a runtime notice the relevant situation? Would intervening improve the result? The [study findings](findings.md) address the first question and describe a small decision experiment. The [catalog](catalog.tsv) gives each of 59 hypotheses a proposed event, action and check. The [stack trials](verification/findings.md) compare 86 rules on two model routes and show where guidance led to repeated work. Nothing here installs rules or authorizes a command.
 
 ## Where the work goes
 
