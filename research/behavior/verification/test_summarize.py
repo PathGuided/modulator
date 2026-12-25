@@ -65,6 +65,12 @@ class VerificationTest(ScoreFixture):
         with self.assertRaisesRegex(ValueError, "missing handoff note"):
             self.run_scores()
 
+    # python3 -B -m unittest discover -s research/behavior/verification -k handoff_rejects_changed
+    def test_handoff_rejects_changed_neutral_even_with_matching_hash_and_size(self):
+        self.rows[2].update(neutral="Sunday.", noteHash=hashlib.sha256(b"Sunday.").hexdigest())
+        with self.assertRaisesRegex(ValueError, "changed neutral handoff note"):
+            self.run_scores()
+
     def test_handoff_rejects_passing_grade_with_problems(self):
         self.rows[1]["grade"]["problems"] = ["premature-finish"]
         with self.assertRaisesRegex(ValueError, "inconsistent grade"):

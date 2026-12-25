@@ -172,6 +172,8 @@ def check_handoff_note(row, guidance):
 
 
 def free_rows(path, model, plan, receipts):
+    # Each matched score file covers one model, with one rule per handoff stack.
+    neutral_by_rule = {}
     for row in lines(path):
         require(row["model"] == model and row["seed"] == plan["seed"] and
                 row["settings"] == DECODE and row["max_tokens"] == plan["cap"], "wrong settings")
@@ -193,6 +195,9 @@ def free_rows(path, model, plan, receipts):
             require(row["guidanceShown"] == shown, "wrong delivery")
         if plan["design"] == "matched" or "noteHash" in row or "noteBytes" in row:
             check_handoff_note(row, guide["guidance"])
+        if plan["design"] == "matched" and row["arm"].startswith("neutral-"):
+            frozen = neutral_by_rule.setdefault(name, row["neutral"])
+            require(row["neutral"] == frozen, "changed neutral handoff note")
         require(isinstance(grade["accepted"], bool), "missing grade")
         require(isinstance(grade["problems"], list) and grade["accepted"] == (not grade["problems"]),
                 "inconsistent grade")
