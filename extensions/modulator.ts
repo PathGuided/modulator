@@ -435,6 +435,11 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 			type: "boolean",
 			default: false,
 		});
+		pi.registerFlag("modulator-review-model", {
+			description: "Model for the isolated review of a build, as provider/model (default: the build's model)",
+			type: "string",
+			default: "",
+		});
 		pi.registerFlag("modulator-role", {
 			description: "Modulator role: chat (v2 default), build, review, ambient (v1), or off",
 			type: "string",
@@ -752,9 +757,12 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 				v2Mode = discovered.config.mode as V2Mode;
 			}
 
+			const reviewModel = readStringOption(
+				pi, "modulator-review-model", "PI_MODULATOR_REVIEW_MODEL", "", "MODULATOR_REVIEW_MODEL",
+			).trim();
 			const reviewRunner = options.reviewRunner ?? ((params: any) =>
 				runPiSubsessionReview({
-					...params, thinking: pi.getThinkingLevel(), stateDir, recordsDir, task: buildReviewTask(activeSpec, ctx),
+					...params, ...(reviewModel ? { model: reviewModel } : {}), thinking: pi.getThinkingLevel(), stateDir, recordsDir, task: buildReviewTask(activeSpec, ctx),
 				}));
 			const probeCaps = buildPiAdapterCapabilities();
 
