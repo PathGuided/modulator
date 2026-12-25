@@ -2,9 +2,9 @@
   "schema_version": "pathguided-modulator-rule-pack/v2",
   "pack_id": "pathguided-stack-elixir",
   "layer": "stack",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "owner": "pathguided",
-  "digest": "sha256:552a540e59165e979f2287a483d6547a189200ff290c6ba079d43aa86d818978",
+  "digest": "sha256:9157096e15347308147ea6fe57ff4b8131e4e65558f4a8633fe47c3916ff93d3",
   "description": "Conservative starter stack pack for Elixir projects using Mix and ExUnit.",
   "rules": [
     {
@@ -61,6 +61,58 @@
         "mix",
         "exunit",
         "verification"
+      ]
+    },
+    {
+      "id": "elixir-lock-mismatch",
+      "pack": "stack",
+      "description": "Distinguish a stale fetched dependency from a request to upgrade it.",
+      "when": {
+        "event": "tool_result",
+        "role": "build",
+        "tool": [
+          "bash"
+        ],
+        "detector": "stack_diagnostic",
+        "params": {
+          "diagnostic": "elixir-lock-mismatch"
+        }
+      },
+      "do": {
+        "tell": "Mix reports a dependency out of sync with its lock. Check the active project, environment and any shared umbrella lock. If fetching is permitted, restore the locked versions through the project workflow and verify mix.lock stayed intact. An upgrade can unlock transitive dependencies. Rerun the failed check."
+      },
+      "limit": {
+        "per_session": 1
+      },
+      "tags": [
+        "elixir",
+        "recovery"
+      ]
+    },
+    {
+      "id": "elixir-test-path",
+      "pack": "stack",
+      "description": "Recover an unmatched ExUnit file path in the correct Mix project.",
+      "when": {
+        "event": "tool_result",
+        "role": "build",
+        "tool": [
+          "bash"
+        ],
+        "detector": "stack_diagnostic",
+        "params": {
+          "diagnostic": "elixir-test-path"
+        }
+      },
+      "do": {
+        "tell": "Mix could not find the requested test file. Locate it and check the working directory against the owning mix.exs. From an umbrella root include the child app path. From the child use its local test path. Rerun the intended file and confirm its tests ran."
+      },
+      "limit": {
+        "per_session": 1
+      },
+      "tags": [
+        "elixir",
+        "recovery"
       ]
     }
   ]
