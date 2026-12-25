@@ -25,7 +25,7 @@ import { commandAndArgs, isTestFilePath, splitCommands, tokenizeShell } from '..
 import {
   filtersKeepAll, filtersKeepEnd, hasExUnitFailures, listsPassedCases, normalizeToolNames, npmOptionWidth, npmPrefixOption,
   npxCommandIndex, parseNpmArgs, parseShellCommand, pnpmLocalOptionWidth, readTestSummary,
-  testCaseName, unwrapCommand, withoutToolExtension,
+  pytestInvocation, testCaseName, unwrapCommand, withoutToolExtension,
   exposeCommandSubstitutions, timingCommands,
 } from '../../shell-command.mjs';
 import { checkSourceEnd, sourceLanguage } from '../../source-end.mjs';
@@ -1826,10 +1826,11 @@ function classifyDirectCommandTokens(tokens, segCwd, repoRoot, rawText, depth = 
     const umbrella = Boolean(segCwd && existsSync(join(segCwd, 'apps')));
     return { kind: 'test_run', raw: rawText, summaryIsFinal: !umbrella, isMix: true };
   }
-  if (DIRECT_TEST_RUNNERS.has(headBase)) {
+  const pytest = pytestInvocation(rest);
+  if (pytest || DIRECT_TEST_RUNNERS.has(headBase)) {
     // Reject invalid tokens for legacy parity
-    if (rest.slice(1).every((t) => RE_SAFE_TOKEN.test(t) || t.includes(' '))) {
-      return { kind: 'test_run', raw: rawText };
+    if ((pytest?.args ?? rest.slice(1)).every((t) => RE_SAFE_TOKEN.test(t) || t.includes(' '))) {
+      return { kind: 'test_run', raw: rawText, isPytest: Boolean(pytest) };
     }
   }
 
@@ -2403,6 +2404,9 @@ export function extractTestRunObservation({
     passed = readTestSummary(lines);
     if (passed && !(succeeded && analysis.summaryCheck)) passed = null;
   }
+  // The launcher found no pytest, so no test ran.
+  if (passed === false && !cancelled && !timedOut && analysis?.testRunSegments.length > 0 && analysis.testRunSegments.every(run => run.isPytest) &&
+      (exitCode === 127 || RE_TOOL_MISSING.test(text)) && readTestSummary(lines) === null) passed = null;
 
   const casesOmitted = passed === true && (outputTruncated || passedCases.length > MAX_PASSED_CASES ||
     analysis?.keepsAllOutput(text.trimEnd().split('\n').length) === false || !listsPassedCases(lines, passedCases));
