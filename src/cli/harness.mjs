@@ -32,6 +32,7 @@ Options:
   --spec <file>                        Requirements to review the change against (review only)
   --stack <name>                       Add a stack pack, such as typescript-node (repeatable)
   --mode <active|silent|off>           Modulator mode (default: MODULATOR_MODE or active)
+  --protocol                           Require current check evidence and a plan for hard tasks (build or continue)
   --pi-tools                           Give the model Pi's read, edit and write tools as well as bash
 
 "build" needs a clean checkout and leaves its changes there, uncommitted.
@@ -172,6 +173,7 @@ async function run(argv, openModel, cancel) {
     options: {
       model: { type: 'string' }, 'review-model': { type: 'string' }, spec: { type: 'string' }, budget: { type: 'string', default: '5' }, minutes: { type: 'string', default: '60' }, turns: { type: 'string' },
       stack: { type: 'string', multiple: true, default: [] }, mode: { type: 'string', default: process.env.MODULATOR_MODE || 'active' },
+      protocol: { type: 'boolean', default: false },
       'pi-tools': { type: 'boolean', default: false },
       help: { type: 'boolean', short: 'h' },
     },
@@ -184,6 +186,7 @@ async function run(argv, openModel, cancel) {
   }
   if (!['build', 'review'].includes(role) || !target || positionals.length > 2) throw new Error(`Expected "build <spec.md>", "continue <session.json>" or "review <PR>". See --help.`);
   if (!['active', 'silent', 'off'].includes(values.mode)) throw new Error('--mode must be active, silent or off.');
+  if (role === 'review' && values.protocol) throw new Error('--protocol applies to build and continue.');
   if (role === 'review' && values['review-model']) throw new Error('--review-model applies to build. Use --model to choose the reviewer.');
   if (role === 'build' && values.spec !== undefined) throw new Error('--spec applies to review. Give a build its spec as "build <spec.md>".');
   const reviewSpec = values.spec === undefined ? null : readTask(values.spec);
@@ -242,7 +245,7 @@ async function run(argv, openModel, cancel) {
         role, task, cwd, repoPath: root, complete: model.complete, retry: model.retry, model: model.label, contextWindow: model.contextWindow,
         reviewer: { complete: reviewModel.complete, retry: reviewModel.retry, model: reviewModel.label, contextWindow: reviewModel.contextWindow },
         mode: values.mode, stacks: values.stack, stateDir, runDir, spend, minutes, onWarning: warn,
-        createFileTools, saved, maxTurns, signal, startedAt,
+        createFileTools, saved, maxTurns, signal, startedAt, protocol: values.protocol,
       });
     } catch (error) {
       if (!signal.aborted) throw error;

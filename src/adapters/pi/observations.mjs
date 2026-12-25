@@ -1936,7 +1936,7 @@ function classifyDirectCommandTokens(tokens, segCwd, repoRoot, rawText, depth = 
     if (skip.test(rest.join(' '))) return { kind: 'other', raw: rawText };
     // An umbrella project keeps testing after one app fails, and each app prints its own totals.
     const umbrella = Boolean(segCwd && existsSync(join(segCwd, 'apps')));
-    return { kind: 'test_run', raw: rawText, summaryIsFinal: !umbrella, isMix: true };
+    return { kind: 'test_run', raw: rawText, summaryIsFinal: !umbrella, isMix: true, isMixCompile: rest[1] === 'compile' };
   }
   const pytest = pytestInvocation(rest);
   if (pytest || DIRECT_TEST_RUNNERS.has(headBase)) {
