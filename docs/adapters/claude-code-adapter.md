@@ -198,7 +198,7 @@ The models cost money and receive your code, so Modulator never reads them from 
 | `pi` | `pi --mode json -p` with file tools and a shell, and without extensions or a saved session. Needs a `provider/model` name and a sign-in in Pi |
 | `claude` | `claude -p` with `Bash`, `Read`, `Write`, `Grep` and `Glob`, and without hooks, MCP servers, project settings or a saved session. Drops an `anthropic/` prefix. Not on Windows |
 
-Choose models other than the one that does the work. The check warns you if one is the same.
+Choose models other than the one that does the work, best of another family. The check warns you if you name the same one. If you have only one model, `self` uses the session's own model on purpose, without that warning.
 
 ### Security
 
