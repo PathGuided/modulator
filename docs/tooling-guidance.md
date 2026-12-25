@@ -1,6 +1,6 @@
 # Project tooling reminders
 
-These [stack signals](stack-signals.md) offer guidance after a successful native file operation during a build. Each rule can appear once per session. They never execute commands, install dependencies, grant access or block completion. Follow explicit project and CI instructions first.
+These [stack signals](stack-signals.md) offer guidance after a successful native file operation during a build. Each rule can appear once per session, or again after a [compaction](cli-and-configuration.md#reminders-after-a-compaction) removed it. They never execute commands, install dependencies, grant access or block completion. Follow explicit project and CI instructions first.
 
 | Pack and rule | Local evidence | Decision |
 | --- | --- | --- |
