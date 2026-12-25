@@ -435,9 +435,10 @@ test('a team rule accepts any command but a known build or lint after its tests 
 });
 
 test('a project whose tool is missing, or that has no tests, keeps its finish and its review', async t => {
-  // The same pack for a tool that no computer has.
+  // The finish check of the same pack, for a tool that no computer has.
   const without = (stack, tool) => bundled(stack).map((pack) => {
-    const changed = JSON.parse(JSON.stringify(pack).replaceAll(tool, 'absent-tool'));
+    const check = { ...pack, rules: pack.rules.filter(({ expect }) => expect) };
+    const changed = JSON.parse(JSON.stringify(check).replaceAll(tool, 'absent-tool'));
     return { ...changed, digest: computePackDigest(changed) };
   });
   installTools(t, 'python3', 'uv', 'make', 'pytest');
