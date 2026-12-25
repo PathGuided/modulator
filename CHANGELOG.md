@@ -34,6 +34,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `--modulator-review-model` lets Pi review a build with another model. That model's provider bills the review and receives the diff, the spec and your messages (`docs/cli-and-configuration.md`).
 - In Pi, a notice tells the user once per session when the agent first edits a source file in the default `chat` role, where the build checks are off. The model does not see it. Start with `--modulator-role chat` to stay in `chat` without the notice (`docs/cli-and-configuration.md`).
 - `npm run rehearse` runs a scripted session in each supported setup, without model calls, and shows which rules reach the model and which are off (`docs/getting-started.md`).
+- Rules can use `"model": { "exclude_group": "frontier" }` instead of listing model names. The list comes from the installed Modulator version, and versions without it reject a pack that uses the group (`packs/README.md`).
 
 ### Changed
 - Renamed the repository and package from `PathGuided/pi-modulator` (`@pathguided/pi-modulator`) to **`PathGuided/modulator`** (**`@pathguided/modulator`**) to reflect multi-harness support, while preserving the `pi-modulator` CLI alias and legacy state-directory detection.
@@ -45,6 +46,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Updated `scripts/smoke-test.sh` to verify all four bundled skills (`modulator-spec`, `modulator-build`, `modulator-review`, `modulator-rule`) and the v2 CLI discovery, authoring, explain, and data-flow commands in an isolated agent directory.
 - `dsh` and OpenCode start without a list of disabled rules. Bundled rules that the host cannot run are turned off and named at startup. A team rule that the host cannot run still stops activation.
 - `inspect-diff` is off by default. A team pack can turn it on (`packs/universal/README.md`).
+- GPT-5 mini, GPT-5 nano and GPT-6 Luna no longer count as frontier models, so the bundled workhorse rules apply to them. In Pi, a `build` on them can now start a self-review, which the provider bills. Add `--modulator-no-review` to skip it.
 - `green-checkpoint` holds a finish when the latest run of a check that passed earlier in the session failed. It follows each command separately, also in long builds, and a regressed test counts as fixed only when that test passes again.
 - `scripts/ab.mjs` no longer passes unrelated credentials to the model under test. Use `--pass-env NAME` if a run needs one of them.
 - `scripts/ab.mjs` keeps the candidate pack out of the files and Git history of every arm, and stops before any model call when none of its rules can fire. The transcript audit flags more ways to reach study files. Do not compare runs from before and after this change.
