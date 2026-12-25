@@ -3165,6 +3165,33 @@ for (const [stack, ruleId, path, source, check, ...powerShellChecks] of [
     assert.equal((await controller.onFinishAttempt()).accepted, true);
   });
 
+  // node --test --test-name-pattern='before piped tests' test/pi-adapter.test.mjs
+  if (stack === 'typescript-node') test('Pi accepts a typecheck before piped tests only if exit code 0 proves it', async (t) => {
+    const { cwd, controller, bash, isOpen } = await startSession(t);
+    const run = (command, exitCode = 0, change) => bash(command, () => {
+      change?.();
+      return { text: 'Tests  5 passed (5)', exitCode, isError: exitCode !== 0 };
+    });
+    const tests = 'npx vitest run 2>&1 | tail -20';
+    const edit = text => () => writeFileSync(join(cwd, path), text);
+    await run('edit', 0, edit(source));
+    for (const command of [
+      tests, `${check} | tail -3 && ${tests}`, `${check}; ${tests}`, `${tests} && ${check} | tail`, `${check} || true && ${tests}`,
+      `cd .. && ${check} && ${tests}`, `cd missing; ${check} && ${tests}`, `pushd missing; ${check} && ${tests}`,
+      `tsc --version && ${tests}`,
+    ]) {
+      await run(command);
+      assert.equal(isOpen(), true, command);
+    }
+    await run(`${check} && ${tests}`, 2);
+    assert.equal(isOpen(), true, 'a failure can come from the typecheck');
+    await run(`${check} && ${tests}`, 0, edit(`${source}\n`));
+    assert.equal(isOpen(), true, 'the source changed while the check ran');
+    await run(`${check} && ${tests}`);
+    assert.equal(isOpen(), false);
+    assert.equal((await controller.onFinishAttempt()).accepted, true);
+  });
+
   // Pi drops the exit code when another extension replaces the output of a command.
   // node --test --test-name-pattern='without an exit code' test/pi-adapter.test.mjs
   test(`Pi bash gate for ${stack} accepts a passing check without an exit code`, async (t) => {

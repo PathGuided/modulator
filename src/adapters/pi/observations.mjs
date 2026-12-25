@@ -2078,8 +2078,15 @@ export function analyzeVerificationCommand(command, options = {}) {
     return null;
   }
 
-  // Compiler evidence needs an exit code that covers the whole command.
-  if (chain.segments.some((seg) => seg.masked)) {
+  // Compiler evidence needs an exit code that covers the whole command. In `tsc && npm test | tail`,
+  // exit code 0 still shows that `tsc` passed, but says nothing about the tests. An earlier masked
+  // command could be a failed `cd`, so the typecheck must come first.
+  let provenTypecheckSegments = [];
+  const firstMasked = chain.segments.findIndex((seg) => seg.masked);
+  if (firstMasked >= 0) {
+    if (!escapedCheckout) {
+      provenTypecheckSegments = tsTypecheckSegments.filter((info) => chain.segments.indexOf(info.seg) < firstMasked);
+    }
     testRunSegments = [...testRunSegments, ...tsTypecheckSegments];
     tsTypecheckSegments = [];
   }
@@ -2109,6 +2116,7 @@ export function analyzeVerificationCommand(command, options = {}) {
     escapedCheckout,
     hasNonCheckTs,
     tsTypecheckSegments,
+    provenTypecheckSegments,
     testRunSegments,
     isTypecheck: tsTypecheckSegments.length > 0 && !escapedCheckout,
     isTestRun: checks.length > 0,
@@ -3270,6 +3278,22 @@ export function captureStackObservations({
           tsContext?.onTsState?.({ type: 'typecheck_passed', digest: endDigest });
         } else if (!passed && exitCodeDecides(cmdAnalysis, false, exitCode)) {
           tsContext?.onTsState?.({ type: 'typecheck_failed', digest: endDigest });
+        }
+      } else if (cmdAnalysis?.provenTypecheckSegments.length > 0 && tsDigest && gitObs && !isError && exitCode === 0 &&
+          !cancelled && !timedOut && tsContext?.startDigest === tsDigest) {
+        const segments = cmdAnalysis.provenTypecheckSegments;
+        const changedFiles = [...(gitObs.changed_files ?? []), ...(gitObs.untracked_files ?? [])];
+        if (evaluateTsTypecheckCoverage(repoRoot, segments, changedFiles).covers && !isNonCheckTsCommand(segments[0].raw)) {
+          Object.assign(facts, {
+            ts_typecheck_verified: true,
+            ts_typecheck_digest: tsDigest,
+            ts_typecheck_start_digest: tsDigest,
+            ts_typecheck_end_digest: tsDigest,
+            ts_typecheck_covers_changed_projects: true,
+            ts_typecheck_command: segments[0].raw.slice(0, 4096),
+            ts_last_verified_input_digest: tsDigest,
+          });
+          tsContext.onTsState?.({ type: 'typecheck_passed', digest: tsDigest });
         }
       } else if (cmdAnalysis?.escapedCheckout && cmdAnalysis.tsTypecheckSegments.length > 0 && tsDigest) {
         facts.ts_typecheck_verified = false;
