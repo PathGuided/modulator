@@ -55,14 +55,19 @@ const PROVIDER_CREDENTIALS = new Map([
   ['cloudflare-ai-gateway', ['CLOUDFLARE_API_KEY']],
 ]);
 
+/** The environment variables that can hold a credential of `provider`. */
+export function credentialNames(provider) {
+  const prefix = provider.toUpperCase().replace(/[^A-Z0-9]+/g, '_');
+  return PROVIDER_CREDENTIALS.get(provider) ?? [prefix + '_API_KEY', prefix + '_TOKEN'];
+}
+
 /**
  * The environment for a process in a copy. It names neither the builder's checkout nor its Git index,
  * and has no Modulator settings. Credentials are left out, except those of the provider of `model`.
  */
 export function isolatedEnv(env, cwd, model = null) {
   const provider = model?.split('/', 1)[0].toLowerCase();
-  const prefix = provider?.toUpperCase().replace(/[^A-Z0-9]+/g, '_');
-  const allowed = !provider ? [] : PROVIDER_CREDENTIALS.get(provider) ?? [prefix + '_API_KEY', prefix + '_TOKEN'];
+  const allowed = provider ? credentialNames(provider) : [];
   const kept = Object.entries(env).filter(([name, value]) =>
     !/^(?:GIT_|(?:PI_|DSH_|OPENCODE_|CLAUDE_)?MODULATOR_)|^(?:OLDPWD|INIT_CWD)$/.test(name) &&
     !URL_WITH_PASSWORD.test(value ?? '') && (!CREDENTIAL_NAME.test(name) || allowed.includes(name)));

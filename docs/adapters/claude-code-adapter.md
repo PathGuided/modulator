@@ -121,7 +121,7 @@ A `CLAUDE_MODULATOR_*` variable replaces the shared `MODULATOR_*` one. Set them 
 | `CLAUDE_MODULATOR_SECOND_LOOK` | `<model>`, `claude:<model>`, `pi:<model>` | none | Turns on the second look with this model |
 | `CLAUDE_MODULATOR_SPEC` | A file, relative to the project | none | Gives reviewers the spec |
 | `CLAUDE_MODULATOR_REVIEW_TIMEOUT_SECONDS` | `1` to `3600` | `240` | Time limit of each review |
-| `CLAUDE_MODULATOR_WITNESS` / `MODULATOR_WITNESS` | One or two models, separated by a comma | `witness_models` in [your own config](#choose-the-models), else none | Turns on the [witness check](#witness-check). An empty value turns it off |
+| `CLAUDE_MODULATOR_WITNESS` / `MODULATOR_WITNESS` | One or two models, separated by a comma. `self` is the session's own model | `witness_models` in [your own config](#choose-the-models), else none | Turns on the [witness check](#witness-check). An empty value turns it off |
 | `CLAUDE_MODULATOR_WITNESS_RUNNER` | `auto`, `pi`, `claude` | `auto` | The program that runs the witness models. `auto` uses Pi for `provider/model` names and `claude` for others |
 | `CLAUDE_MODULATOR_WITNESS_TIMEOUT_MS` / `MODULATOR_WITNESS_TIMEOUT_MS` | Milliseconds | `600000` | Time limit for each witness model, within the time that the `Stop` hook has left |
 | `CLAUDE_MODULATOR_STOP_TIMEOUT_SECONDS` | `60` to `86400` | `600` | Tells the witness check the `timeout` of your `Stop` hook |

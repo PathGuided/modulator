@@ -29,7 +29,7 @@ import { stackFileFacts } from '../stack-signals.mjs';
 import { frameworkFacts } from '../framework-context.mjs';
 import { createStackSession, fileCheckRules, finishStackEvidence, stackDigestRoles } from '../stack-session.mjs';
 import { PARENT_LIMIT_REASONS, describeUnresolvedChecks } from '../unresolved-checks.mjs';
-import { loadUserConfig, parseWitnessModels } from '../../config/user-config.mjs';
+import { loadUserConfig, parseWitnessModels, resolveWitnessModel } from '../../config/user-config.mjs';
 import { createEngine } from '../../core/index.mjs';
 import { createDefaultRegistry } from '../../detectors/index.mjs';
 import {
@@ -552,7 +552,8 @@ export function attachDshModulator(ctx, options = {}) {
         reviewPasses: 0,
         openReview: null,
         secondLookUsed: false,
-        nextWitnessModel: 0, // Each model searches once per session.
+        nextWitnessModel: 0,
+        witnessed: new Set(), // Each model searches once per session.
         openWitnesses: null, // All frozen probes for the replay, and those that failed last.
         reviewSkipTold: false,
         started: false,
@@ -869,7 +870,7 @@ export function attachDshModulator(ctx, options = {}) {
       setting = config.witness_models?.join(',') ?? null;
     }
     const models = setting ? parseWitnessModels(setting) : [];
-    if (!models) warnUser('The witness check is off, because its setting is not one or two provider/model[:thinking] names separated by a comma.');
+    if (!models) warnUser('The witness check is off, because its setting is not one or two provider/model[:thinking] or self names separated by a comma.');
     const validHost = ['dsh', 'pi'].includes(cfg.witnessHost);
     if (models?.length && !validHost) warnUser(`The witness check is off, because its host must be dsh or pi, not "${oneLine(cfg.witnessHost, 100)}".`);
     const names = (models ?? []).map(model => splitThinking(model).model);
@@ -939,7 +940,17 @@ export function attachDshModulator(ctx, options = {}) {
 
     const models = getWitnessModels();
     while (change !== null && st.nextWitnessModel < models.length) {
-      const model = models[st.nextWitnessModel++];
+      const reference = models[st.nextWitnessModel++];
+      // `self` keeps the builder's reasoning effort, except a level that witness checks lower: the model may not have the lower one.
+      const effort = st.selection?.reasoningEffort;
+      const model = resolveWitnessModel(reference, st.model, /^(?:minimal|low|medium|high)$/.test(effort) ? effort : null);
+      if (!model) {
+        tellSkipped(`witness check by ${reference}`, 'dsh did not report the provider and model of the build');
+        continue;
+      }
+      const { model: name } = splitThinking(model);
+      if (st.witnessed.has(name)) continue;
+      st.witnessed.add(name);
       const found = await searchWitnesses(st, model, project());
       if (signal.aborted) {
         found.dispose?.();

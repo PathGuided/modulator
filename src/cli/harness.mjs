@@ -9,9 +9,10 @@ import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { isPathOutsideCheckout } from '../adapters/pi/index.mjs';
-import { parseWitnessModels } from '../config/user-config.mjs';
+import { splitThinking } from '../adapters/pi/spawn-review.mjs';
+import { isSelfReference, parseWitnessModels } from '../config/user-config.mjs';
 import { hangupStopsRun } from '../hangup.mjs';
-import { openPiFileTools, openPiModel } from '../harness/pi-model.mjs';
+import { capThinkingLevel, openPiFileTools, openPiModel } from '../harness/pi-model.mjs';
 import { readSession } from '../harness/saved-session.mjs';
 import { runSession } from '../harness/session.mjs';
 import { defaultStateDir } from '../packs/index.mjs';
@@ -42,7 +43,7 @@ Options:
                                        When the build passes its checks, let one or two other models prove
                                        remaining defects with probes that run on this computer. Replaces the
                                        self-review unless --review-model is set (build or continue;
-                                       default: MODULATOR_WITNESS)
+                                       default: MODULATOR_WITNESS). "self" is the build model
 
 "build" needs a clean checkout and leaves its changes there, uncommitted.
 "continue" needs a checkout that already contains the saved session's changes.
@@ -204,7 +205,7 @@ async function run(argv, openModel, cancel) {
   const witnessSetting = role === 'build' ? values.witness ?? (process.env.MODULATOR_WITNESS?.trim() || null) : null;
   const witnessNames = witnessSetting === null ? [] : parseWitnessModels(witnessSetting);
   if (!witnessNames) {
-    throw new Error(`${values.witness === undefined ? 'MODULATOR_WITNESS' : '--witness'} needs one or two provider/model[:thinking] names separated by a comma, got "${witnessSetting}".`);
+    throw new Error(`${values.witness === undefined ? 'MODULATOR_WITNESS' : '--witness'} needs one or two provider/model[:thinking] or self names separated by a comma, got "${witnessSetting}".`);
   }
   if (role === 'review' && values['review-model']) throw new Error('--review-model applies to build. Use --model to choose the reviewer.');
   if (role === 'build' && values.spec !== undefined) throw new Error('--spec applies to review. Give a build its spec as "build <spec.md>".');
@@ -244,17 +245,25 @@ async function run(argv, openModel, cancel) {
   const secondLookModel = values['second-look'] ? await openModel(values['second-look'], root, { thinkingCap: 'high' }) : null;
   // Resolve these now, so that a wrong name or missing key stops the run before it costs anything.
   const witnessModels = [];
+  const openedWitnesses = [];
   for (const name of witnessNames) {
-    witnessModels.push(await openModel(name, root, { thinkingCap: 'high', requireRegistered: true }));
+    let opened;
+    if (isSelfReference(name)) { // The build already opened this model.
+      opened = { label: model.label, thinking: capThinkingLevel(splitThinking(name).thinking ?? model.thinking, 'high'), self: true };
+    } else {
+      opened = await openModel(name, root, { thinkingCap: 'high', requireRegistered: true });
+      openedWitnesses.push(opened);
+    }
+    if (!witnessModels.some(({ label }) => label === opened.label)) witnessModels.push(opened); // Each model searches once.
   }
-  for (const { warning, priced, label } of new Set([model, reviewModel, secondLookModel, ...witnessModels].filter(Boolean))) {
+  for (const { warning, priced, label } of new Set([model, reviewModel, secondLookModel, ...openedWitnesses].filter(Boolean))) {
     if (warning) warn(warning);
     if (!priced) warn(`Pi has no price for ${label}, so its requests do not count toward the spending limit.`);
   }
   if (secondLookModel?.label === model.label) {
     warn(`--second-look uses the build model (${model.label}). A different model gives a more independent look.`);
   }
-  if (witnessModels.some(({ label }) => label === model.label)) {
+  if (witnessModels.some(({ label, self }) => label === model.label && !self)) {
     warn(`--witness uses the build model (${model.label}). A different model gives a more independent check.`);
   }
   const witness = witnessModels.length ? {
@@ -306,7 +315,7 @@ async function run(argv, openModel, cancel) {
     await model.close?.();
     if (reviewModel !== model) await reviewModel.close?.();
     await secondLookModel?.close?.();
-    for (const opened of witnessModels) await opened.close?.();
+    for (const opened of openedWitnesses) await opened.close?.();
   }
 }
 

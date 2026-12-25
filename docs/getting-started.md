@@ -55,9 +55,11 @@ It detects the project's [stacks](cli-and-configuration.md#automatic-stack-packs
 - **OpenCode:** it cannot hold a finish, so it does not start when the config names a stack with a finish check. The printed command turns those checks off with `OPENCODE_MODULATOR_DISABLE_RULES`.
 - **Another model for the review:** `--review-model <provider/model>` adds the model to the printed Pi, `dsh`, Claude Code and `modulator-harness` commands. The project config cannot store it, but [your own config](#save-your-own-review-and-witness-models) can, for Pi.
 - **Probes by another model:** `--witness <provider/model[,provider/model]>` adds the [witness check](cli-and-configuration.md#witness-check-in-pi) by one or two models to the printed Pi, `dsh`, Claude Code and `modulator-harness` build commands. `init` also prints the setting for your own config. It is the cross-model check to try first, because the builder gets only failures that Modulator reproduced. Each provider bills its requests, and the model can run shell commands in a copy that is not a sandbox. If you save the models, Pi, `dsh` and Claude Code builds use them too. OpenCode has no witness check.
+- **Let `init` choose the witness:** `--witness auto` looks for a provider that has a credential in Pi's configuration or a standard variable such as `OPENAI_API_KEY`, and takes a model of another family than your build's. It needs Pi or `dsh` to run that model. If there is none, it uses `self`. The output gives the choice and the reason, also as `witness_auto` with `--json`. Check the model before you save it, because its provider bills each search.
+- **One model only:** `--witness self` lets the build's own model write the probes in a new session, in every harness that has the check. Use `self:<thinking>` to set its thinking level. A model of another family is the stronger check.
 - **Save the models once:** `--write-user-config` puts the models you name in [your own config](#save-your-own-review-and-witness-models). It keeps the other settings there, saves the previous version as `config.json.bak`, and refuses a file inside the project.
 - **An extra check after review:** `--second-look <provider/model>` adds a separate second look to the [Pi](cli-and-configuration.md#second-look-in-pi), [`dsh`](adapters/dsh-adapter.md#second-look), [Claude Code](adapters/claude-code-adapter.md#isolated-review-and-second-look) and [`modulator-harness`](headless-harness.md#second-look) build commands. OpenCode has no reviews. You can choose different models for the two steps. The provider of each model bills its requests and receives your changes and the task.
-- **Credentials:** to count providers, `init` parses Pi's `auth.json` and `models.json` on your machine and keeps only the provider names. It does not print or store anything else from them.
+- **Credentials:** to count providers, `init` parses Pi's `auth.json` and `models.json` on your machine and keeps only the provider names. `--witness auto` also reads the listed model names, the default model in `settings.json`, and whether a provider has a key there or in its environment variable. `init` does not print or store any credential.
 - **Other options:** `--mode <active|silent|off>`, `--cwd <dir>` and `--json`.
 
 ### Save your own review and witness models
@@ -65,8 +67,9 @@ It detects the project's [stacks](cli-and-configuration.md#automatic-stack-packs
 To avoid passing the models each time you start a harness, save them once:
 
 ```sh
-modulator init --witness provider/model-a,other-provider/model-b --write-user-config --dry-run   # preview
-modulator init --witness provider/model-a,other-provider/model-b --write-user-config
+modulator init --witness auto --write-user-config --dry-run   # preview the choice
+modulator init --witness auto --write-user-config
+modulator init --witness provider/model-a,other-provider/model-b --write-user-config   # or name them
 ```
 
 You can also edit `~/.config/modulator/config.json` yourself. All settings are optional:
@@ -79,7 +82,7 @@ You can also edit `~/.config/modulator/config.json` yourself. All settings are o
 }
 ```
 
-`witness_models` turns on the billed [witness check](cli-and-configuration.md#witness-check-in-pi) for each `build` in Pi, `dsh` and Claude Code. It replaces the review by the build's own model, unless you choose a review model. Only Pi reads the other two settings; `dsh` and Claude Code ignore them, and OpenCode and `modulator-harness` do not read this file. In Pi, `second_look_model` turns on a billed second look for each `build` that gets a review or a witness check. Flags and environment variables override this file, and a repository's `.modulator/config.json` cannot set these models.
+`witness_models` takes one or two names, each `provider/model[:thinking]` or `self[:thinking]`. It turns on the billed [witness check](cli-and-configuration.md#witness-check-in-pi) for each `build` in Pi, `dsh` and Claude Code. It replaces the review by the build's own model, unless you choose a review model. Only Pi reads the other two settings; `dsh` and Claude Code ignore them, and OpenCode and `modulator-harness` do not read this file. In Pi, `second_look_model` turns on a billed second look for each `build` that gets a review or a witness check. Flags and environment variables override this file, and a repository's `.modulator/config.json` cannot set these models.
 
 | Harness | Witness check for one session | Reads `witness_models` | Skip it for one session |
 | --- | --- | --- | --- |

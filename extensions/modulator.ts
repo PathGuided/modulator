@@ -48,7 +48,7 @@ import {
 } from "../src/adapters/pi/spawn-review.mjs";
 import { piStudyOptions, studyCandidatePack } from "../src/adapters/pi/study.mjs";
 import { findWitnesses, replayWitnesses } from "../src/adapters/pi/witness.mjs";
-import { loadUserConfig, parseWitnessModels } from "../src/config/user-config.mjs";
+import { isSelfReference, loadUserConfig, parseWitnessModels, resolveWitnessModel } from "../src/config/user-config.mjs";
 import { createEngine } from "../src/core/index.mjs";
 import { EDIT_TOOLS, RE_SOURCE_FILE } from "../src/detectors/helpers.mjs";
 import { createDefaultRegistry } from "../src/detectors/index.mjs";
@@ -477,7 +477,7 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 			default: "",
 		});
 		pi.registerFlag("modulator-witness", {
-			description: "One or two models, as provider/model[:thinking] separated by a comma, that test a finished build in a disposable copy and report only failures that Modulator reproduced. Replaces the self-review unless --modulator-review-model is set (default: none)",
+			description: "One or two models, as provider/model[:thinking] or self (the build's own model) separated by a comma, that test a finished build in a disposable copy and report only failures that Modulator reproduced. Replaces the self-review unless --modulator-review-model is set (default: none)",
 			type: "string",
 			default: "",
 		});
@@ -751,7 +751,7 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 			v2UserConfigTold = true;
 			for (const warning of v2UserConfig?.warnings ?? []) warn(ctx, `modulator: ${warning}.`);
 			if (getWitnessSetting() && !getWitnessModels().length) {
-				warn(ctx, "modulator: the witness check is off, because its setting is not one or two provider/model[:thinking] names separated by a comma.");
+				warn(ctx, "modulator: the witness check is off, because its setting is not one or two provider/model[:thinking] or self names separated by a comma.");
 			}
 		};
 
@@ -876,19 +876,20 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 				if (typeof reference === "string") searched.add(splitThinking(reference).model);
 			}
 			const witness = witnessModels.length === 0 ? null : {
-				// Keep the first thinking level requested for each provider/model.
-				models: witnessModels.filter((reference) => {
-					const { model } = splitThinking(reference);
-					if (searched.has(model)) return false;
-					searched.add(model);
-					return true;
-				}),
+				models: witnessModels,
 				replacesReview: !reviewModel,
-				async search({ buildModel, ...params }: any) {
-					pi.appendEntry(WITNESS_ENTRY, { model: params.model });
-					warnSameModel("witness check", params.model, buildModel);
+				async search({ buildModel, model: reference, ...params }: any) {
+					// The build's model can change during the session, so `self` is resolved at each search.
+					const self = isSelfReference(reference);
+					const model = resolveWitnessModel(reference, buildModel, pi.getThinkingLevel());
+					if (!model) return { skipped: "Pi did not report the provider and model of the build" };
+					const { model: name } = splitThinking(model);
+					if (searched.has(name)) return null;
+					searched.add(name);
+					pi.appendEntry(WITNESS_ENTRY, { model });
+					if (!self) warnSameModel("witness check", model, buildModel);
 					const found: any = await findWitnesses({
-						...params, scratchDir, thinking: pi.getThinkingLevel(), reviewDepth: v2ReviewDepth,
+						...params, model, scratchDir, thinking: pi.getThinkingLevel(), reviewDepth: v2ReviewDepth,
 						task: buildReviewTask(activeSpec, ctx),
 					});
 					// The probes are outside the checkout. Let the agent read them in full.

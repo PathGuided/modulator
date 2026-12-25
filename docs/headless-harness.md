@@ -83,7 +83,7 @@ Without `--spec`, the reviewer judges the change by the pull request's descripti
 | `--protocol` | Off | [Require evidence for medium and hard builds](behavior-protocol.md), with planning and diff inspection on hard tasks. Pass again on `continue`. |
 | `--pi-tools` | Off | Give the model Pi's `read`, `edit` and `write` tools as well as `bash`. |
 | `--second-look <provider/model[:thinking]>` | Off | Ask this model once which parts of the spec to check again. Runs after the self-review passes, or without one if a witness check replaces it. See [Second look](#second-look). Build and continue only. |
-| `--witness <provider/model[:thinking][,model2]>` | `MODULATOR_WITNESS` or off | Let one or two other models prove remaining defects with probes that run on your computer. See [Witness check](#witness-check). Build and continue only. |
+| `--witness <provider/model[:thinking][,model2]>` | `MODULATOR_WITNESS` or off | Let one or two other models, or the build model with `self`, prove remaining defects with probes that run on your computer. See [Witness check](#witness-check). Build and continue only. |
 
 ## Continue a session
 

@@ -57,11 +57,13 @@ modulator summary          # after a session: held finishes, reviews and spend
 
 `init` detects the project's stacks and prints the start commands for each harness it finds on `PATH`: Pi, `dsh`, OpenCode or Claude Code. It starts and installs nothing. Add `--review-model <provider/model>` or `--second-look <provider/model>` to include [review by another model](#review-by-another-model) in the commands.
 
-For a check by another model, start with the [witness check](#review-by-another-model): the model writes probes against the finished build, and Modulator runs them itself. Save your choice once, and every `build` in Pi, `dsh` and Claude Code uses it:
+For a check by another model, start with the [witness check](#review-by-another-model): the model writes probes against the finished build, and Modulator runs them itself. Let `init` choose the model and save it once, and every `build` in Pi, `dsh` and Claude Code uses it:
 
 ```sh
-modulator init --witness <provider/model> --write-user-config
+modulator init --witness auto --write-user-config
 ```
+
+`auto` picks a model of another family than your build's from the providers you already have credentials for, and says why. With one family, it saves `self`: a new session of the build's own model writes the probes. You can also name the model with `--witness <provider/model>` or `--witness self`. The check makes extra requests, which the provider bills.
 
 See [all `init` options](docs/getting-started.md#set-up-a-project-with-modulator-init).
 
@@ -204,13 +206,15 @@ Adapters collect evidence such as file excerpts, Git state, and compiler results
 pi --modulator-role build --modulator-witness provider/model-a,other-provider/model-b
 ```
 
-The [table below](#review-settings-by-harness) has the setting for each harness. To use the check in every `build` in Pi, `dsh` and Claude Code, put this in `~/.config/modulator/config.json`, or let `modulator init --witness <models> --write-user-config` do it:
+The [table below](#review-settings-by-harness) has the setting for each harness. To use the check in every `build` in Pi, `dsh` and Claude Code, put this in `~/.config/modulator/config.json`, or let `modulator init --witness auto --write-user-config` do it:
 
 ```json
 { "witness_models": ["provider/model-a", "other-provider/model-b"] }
 ```
 
-It replaces the review by the build's own model, unless you also choose a review model. Each witness provider bills a session with several requests. The model can run shell commands, and the copies are not a sandbox. See [cost, limits and safety](docs/cli-and-configuration.md#witness-check-in-pi). `init --witness` adds the models to the commands of all four harnesses in the table.
+A model of another family is the stronger check, so prefer one if you can. If you have only one model, use `self` (or `self:<thinking>`) in place of a name. The build's own model then writes the probes in a new session.
+
+The check replaces the review by the build's own model, unless you also choose a review model. Each witness provider bills a session with several requests. The model can run shell commands, and the copies are not a sandbox. See [cost, limits and safety](docs/cli-and-configuration.md#witness-check-in-pi). `init --witness` adds the models to the commands of all four harnesses in the table.
 
 A `build` can use one model for its isolated review and another for a second look, which runs once after the review passes or its findings are repaired. If a witness check replaces the review, the second look still runs, before the witness check. It is off until you name a model.
 

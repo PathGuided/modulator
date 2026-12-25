@@ -211,7 +211,7 @@ To target DSH or OpenCode even when those overrides are set, replace `<state_dir
 | `MODULATOR_STACK` | `PI_MODULATOR_STACK`, `DSH_MODULATOR_STACK`, `OPENCODE_MODULATOR_STACK` | `--modulator-stack <names\|none>` | [detected](#automatic-stack-packs) | Enable comma-separated bundled stack packs (e.g. `typescript-node,elixir`), or `none`. |
 | `MODULATOR_DISABLE_RULES` | `PI_MODULATOR_DISABLE_RULES`, `DSH_MODULATOR_DISABLE_RULES`, `OPENCODE_MODULATOR_DISABLE_RULES` | *(config / env)* | *(none)* | Disable comma-separated rule IDs after pack resolution, in addition to `disabled_rules` in `.modulator/config.json`. |
 | `MODULATOR_STATE_DIR` | `PI_MODULATOR_STATE_DIR`, `DSH_MODULATOR_STATE_DIR`, `OPENCODE_MODULATOR_STATE_DIR` | `--state-dir` *(CLI)* | `$XDG_STATE_HOME/modulator` or `~/.local/state/modulator` *(falls back to existing `pi-modulator`)* | Out-of-repo directory for `trust-store.json`, `records/`, and `scratch/`. |
-| `MODULATOR_WITNESS` | `PI_MODULATOR_WITNESS`, `DSH_MODULATOR_WITNESS`, `CLAUDE_MODULATOR_WITNESS` | `--modulator-witness <model[,model]>` | `witness_models` in [your own config](#your-own-defaults-for-pi), otherwise off | Let one or two other models, each `provider/model[:thinking]`, test a finished `build` and report only failures that Modulator reproduced. See [the guide for each harness](#witness-check-in-pi). `modulator-harness` reads the shared variable or `--witness`, not your own config. |
+| `MODULATOR_WITNESS` | `PI_MODULATOR_WITNESS`, `DSH_MODULATOR_WITNESS`, `CLAUDE_MODULATOR_WITNESS` | `--modulator-witness <model[,model]>` | `witness_models` in [your own config](#your-own-defaults-for-pi), otherwise off | Let one or two other models, each `provider/model[:thinking]` or `self[:thinking]` for the build's own model, test a finished `build` and report only failures that Modulator reproduced. See [the guide for each harness](#witness-check-in-pi). `modulator-harness` reads the shared variable or `--witness`, not your own config. |
 | `MODULATOR_WITNESS_TIMEOUT_MS` | `PI_MODULATOR_WITNESS_TIMEOUT_MS`, `DSH_MODULATOR_WITNESS_TIMEOUT_MS`, `CLAUDE_MODULATOR_WITNESS_TIMEOUT_MS` | *(env only)* | `600000` | Time limit for each witness model, in milliseconds. |
 | `MODULATOR_USER_CONFIG` | — | *(env only)* | `~/.config/modulator/config.json` | Use another file for [your own defaults](#your-own-defaults-for-pi) in Pi, `dsh` and Claude Code. An empty value uses none. |
 | `MODULATOR_SHADOW=1` | — | — | `0` | Observe proposed actions without injecting messages or blocking calls (`silent` in v2, `shadow` in v1). |
@@ -246,7 +246,7 @@ To use the same models in every session, put them in `~/.config/modulator/config
 }
 ```
 
-All settings are optional. `witness_models` is an array or a comma-separated string with one or two models. **It turns on the billed witness check for each `build` in Pi, [`dsh`](adapters/dsh-adapter.md#witness-check) and [Claude Code](adapters/claude-code-adapter.md#witness-check).** Only Pi reads `second_look_model`, which turns the second look on for each `build`, and `review_model`; `dsh` and Claude Code ignore those two. OpenCode and `modulator-harness` do not read this file.
+All settings are optional. `witness_models` is an array or a comma-separated string with one or two models. `self` stands for the build's own model. **It turns on the billed witness check for each `build` in Pi, [`dsh`](adapters/dsh-adapter.md#witness-check) and [Claude Code](adapters/claude-code-adapter.md#witness-check).** Only Pi reads `second_look_model`, which turns the second look on for each `build`, and `review_model`; `dsh` and Claude Code ignore those two. OpenCode and `modulator-harness` do not read this file.
 
 A command-line flag or plugin option comes first, then the variable of the harness, such as `PI_MODULATOR_WITNESS`, the shared `MODULATOR_*` variable, and this file. An empty variable means no model, so you can turn the witness check off for one session:
 
@@ -296,7 +296,7 @@ The agent gets the failing probes with their output as observations, and is told
 
 The model can run shell commands on your computer, and so can its probes. The copies keep their edits out of your project, but they are not a sandbox: a command can still reach other files and the network. The copies include installed dependencies, such as `node_modules`, but no other files that Git ignores. Environment variables that look like credentials are removed, except those of the model's provider, which the probes do not get either. Use models that you would also let run as an agent.
 
-Choose models other than the build's. Modulator warns if one is the same.
+Choose models other than the build's, best of another family. Modulator warns if you name the same one. If you have only one model, `self` or `self:<thinking>` uses the session's current model on purpose, without that warning.
 
 ## In-session `/modulator` commands (Pi)
 

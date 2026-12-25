@@ -592,8 +592,20 @@ describe('dsh witness check', POSIX_ONLY, () => {
     assert.deepEqual(await used(WITNESS, { witness: ['overlay/one'] }), ['overlay/one']);
     // A model that is named twice searches once.
     assert.deepEqual(await used({ DSH_MODULATOR_WITNESS: 'other/one:low,other/one:high' }), ['other/one']);
+    // `self` is the build's own model, and searches once under both names.
+    assert.deepEqual(await used({ DSH_MODULATOR_WITNESS: 'self' }), ['mocklocal/mock-model']);
+    assert.deepEqual(await used({ DSH_MODULATOR_WITNESS: 'mocklocal/mock-model,self' }), ['mocklocal/mock-model']);
     // An empty value turns the check off, which brings the normal review back.
     assert.deepEqual(await used({ ...shared, DSH_MODULATOR_WITNESS: '' }), ['review']);
+  });
+
+  it('uses the model and effort of the build for self from the configuration of the user, without a warning', async t => {
+    for (const [name, effort] of [['self', 'high'], ['self:low', 'low']]) {
+      const run = await witnessRun(t, { replies: [{ probes: [] }], env: {}, userConfig: { witness_models: [name] } });
+      assert.equal(await run.stop(), undefined);
+      assert.deepEqual(run.calls().map(modelOf), [{ provider: 'mocklocal', model: 'mock-model', reasoningEffort: effort }]);
+      assert.deepEqual(run.warnings, []);
+    }
   });
 
   it("ignores settings from the project's .env file and configuration inside the project", async t => {

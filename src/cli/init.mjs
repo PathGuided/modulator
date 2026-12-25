@@ -1,22 +1,21 @@
 // `modulator init`: write a minimal `.modulator/config.json` and print the commands for each installed harness.
 // Models never go in that file. `--write-user-config` saves them in the user's own config instead.
 import { accessSync, constants, existsSync, readFileSync, statSync } from 'node:fs';
-import { homedir } from 'node:os';
 import { delimiter, dirname, isAbsolute, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { checkoutRoot } from '../adapters/dsh/index.mjs';
 import { buildOpenCodeAdapterCapabilities } from '../adapters/opencode/index.mjs';
-import { RE_MODEL_REFERENCE, parseWitnessModels, userConfigPath } from '../config/user-config.mjs';
+import { RE_MODEL_REFERENCE, isSelfReference, parseWitnessModels, userConfigPath } from '../config/user-config.mjs';
 import { checkRuleCapabilities } from '../contracts/index.mjs';
 import { detectStacks } from '../packs/detect-stacks.mjs';
 import {
-  MODULATOR_CONFIG_FILE, MODULATOR_DIR_NAME, loadBundledPacks, loadRepoConfig, redactText, validateRepoConfig,
+  MODULATOR_CONFIG_FILE, MODULATOR_DIR_NAME, loadBundledPacks, loadRepoConfig, validateRepoConfig,
 } from '../packs/index.mjs';
 import { canonicalizeRepoPath, checkStoreFile, isPathInsideDir, writeFileAtomic } from '../packs/local-files.mjs';
+import { chooseWitness, listPiProviders } from './witness-auto.mjs';
 
 const HARNESSES = Object.freeze({ pi: 'Pi', dsh: 'DeepSeek Harness', opencode: 'OpenCode', claude: 'Claude Code' });
 const MAX_USER_CONFIG_BYTES = 64 * 1024; // A larger file is ignored.
-const RE_PROVIDER = /^[A-Za-z0-9][\w.-]{0,63}$/;
 const sourcePath = (path) => fileURLToPath(new URL(path, import.meta.url));
 
 /** Check the values that `init` prints inside shell commands. */
@@ -26,10 +25,10 @@ export function checkInitFlags(flags) {
   for (const name of ['review-model', 'second-look']) {
     if (flags[name] !== undefined && !RE_MODEL_REFERENCE.test(flags[name])) throw new Error(`Expected --${name} <provider/model>`);
   }
-  if (flags.witness !== undefined && !parseWitnessModels(flags.witness)) {
-    throw new Error('Expected --witness <provider/model[,provider/model]> with one or two models');
+  if (flags.witness !== undefined && flags.witness !== 'auto' && !parseWitnessModels(flags.witness)) {
+    throw new Error('Expected --witness <provider/model[,provider/model]> with one or two models, --witness self or --witness auto');
   }
-  if (flags['write-user-config'] && !Object.keys(userSettings(flags)).length) {
+  if (flags['write-user-config'] && !['witness', 'second-look', 'review-model'].some((name) => flags[name])) {
     throw new Error('--write-user-config needs --witness, --second-look or --review-model');
   }
 }
@@ -91,20 +90,6 @@ function findCommand(name, env) {
   return null;
 }
 
-/** Names of the providers in Pi's configuration. The files also hold credentials, so nothing else leaves this function. */
-export function listPiProviders(env = process.env) {
-  const dir = env.PI_CODING_AGENT_DIR || join(env.HOME || homedir(), '.pi', 'agent');
-  const namesIn = (file, select) => {
-    try {
-      return Object.keys(select(JSON.parse(readFileSync(join(dir, file), 'utf8'))) ?? {});
-    } catch {
-      return []; // The error is dropped because a JSON error quotes the text around it.
-    }
-  };
-  const names = [...namesIn('auth.json', (auth) => auth), ...namesIn('models.json', (models) => models.providers)];
-  return [...new Set(names)].filter((name) => RE_PROVIDER.test(name) && !redactText(name).redacted).sort();
-}
-
 /** Rules in these stack packs that stop OpenCode from starting when the config names the stack. */
 function rulesOpenCodeCannotRun(stacks) {
   const capabilities = buildOpenCodeAdapterCapabilities();
@@ -127,7 +112,7 @@ function piBuildArgs(reviewModel, secondLook, witness) {
 function describeChecks({ reviewModel, secondLook, witness }) {
   return [
     (reviewModel || !witness) && 'one review', secondLook && 'one second look',
-    witness && `one witness check by ${witness.length > 1 ? 'each of the two models' : witness[0]}`,
+    witness && `one witness check by ${witness.length > 1 ? 'each of the two models' : isSelfReference(witness[0]) ? "the build's own model" : witness[0]}`,
   ].filter(Boolean).join(' and ');
 }
 
@@ -160,7 +145,7 @@ function nextSteps(id, { config, reviewModel, secondLook, witness, env }) {
         + ' Each provider bills its requests and receives your changes, messages and any attached spec.'
         // Without a review by the build's own model, that rule has nothing to turn off.
         + (reviewModel || !witness ? ' Set DSH_MODULATOR_DISABLE_RULES=fresh-self-review to skip automatic review and any second look.' : '')
-        + (witness ? ' If dsh does not have the witness provider, add DSH_MODULATOR_WITNESS_HOST=pi to use the one in Pi.' : ''),
+        + (witness?.some((name) => !isSelfReference(name)) ? ' If dsh does not have the witness provider, add DSH_MODULATOR_WITNESS_HOST=pi to use the one in Pi.' : ''),
     };
   }
   if (id === 'opencode') {
@@ -174,10 +159,10 @@ function nextSteps(id, { config, reviewModel, secondLook, witness, env }) {
   }
   if (id === 'claude') {
     // Claude Code takes the model name alone. Another provider's model reviews through Pi. The adapter
-    // runs every provider/model witness through Pi.
+    // runs every provider/model witness through Pi, and `self` with Claude Code.
     const reviewer = (model) => model.startsWith('anthropic/') ? ['claude', model.slice('anthropic/'.length)] : ['pi', model];
     const [program, model] = reviewModel ? reviewer(reviewModel) : [];
-    const throughPi = [...new Set([...[reviewModel, secondLook].filter((name) => name && reviewer(name)[0] === 'pi'), ...witness ?? []])];
+    const throughPi = [...new Set([...[reviewModel, secondLook].filter((name) => name && reviewer(name)[0] === 'pi'), ...(witness ?? []).filter((name) => !isSelfReference(name))])];
     const settings = [
       program && `CLAUDE_MODULATOR_REVIEW_CMD=${program} CLAUDE_MODULATOR_REVIEW_MODEL=${model}`,
       secondLook && `CLAUDE_MODULATOR_SECOND_LOOK=${reviewer(secondLook).join(':')}`,
@@ -208,7 +193,7 @@ function nextSteps(id, { config, reviewModel, secondLook, witness, env }) {
   };
 }
 
-export function cmdInit(flags, io, env = process.env) {
+export async function cmdInit(flags, io, env = process.env) {
   const root = resolve(flags.cwd ?? flags.repo ?? process.cwd());
   if (!existsSync(root) || !statSync(root).isDirectory()) throw new Error(`Project directory does not exist: ${root}`);
   const configPath = join(root, MODULATOR_DIR_NAME, MODULATOR_CONFIG_FILE);
@@ -228,7 +213,9 @@ export function cmdInit(flags, io, env = process.env) {
   const exists = Boolean(checkStoreFile(configPath));
   const unchanged = exists && readFileSync(configPath, 'utf8') === text;
   const dryRun = Boolean(flags['dry-run']);
-  const settings = userSettings(flags);
+  const found = Object.keys(HARNESSES).map((id) => ({ id, name: HARNESSES[id], path: findCommand(id, env) })).filter(({ path }) => path);
+  const auto = flags.witness === 'auto' ? await chooseWitness({ env, harnesses: found.map(({ id }) => id) }) : null;
+  const settings = userSettings(auto ? { ...flags, witness: auto.model } : flags);
   const witness = settings.witness_models;
   // Someone who adds a witness to a project that is already set up wants to keep its config.
   const wantsModels = witness || flags['write-user-config'];
@@ -252,7 +239,6 @@ export function cmdInit(flags, io, env = process.env) {
 
   const reviewModel = flags['review-model'];
   const secondLook = flags['second-look'];
-  const found = Object.keys(HARNESSES).map((id) => ({ id, name: HARNESSES[id], path: findCommand(id, env) })).filter(({ path }) => path);
   const hasPi = found.some(({ id }) => id === 'pi');
   const reviewsWithoutPi = found.some(({ id }) => id === 'dsh' || id === 'claude');
   if (hasPi) found.push({ id: 'modulator-harness', name: 'modulator-harness', path: sourcePath('./harness.mjs') });
@@ -289,7 +275,7 @@ export function cmdInit(flags, io, env = process.env) {
     }
   } else if (!secondLook && !witness && providers.length > 1) {
     const names = `${providers.slice(0, 4).join(', ')}${providers.length > 4 ? ', ...' : ''}`;
-    notes.push(`Pi has ${providers.length} providers (${names}). For a review by another model, add --modulator-review-model <provider/model>. Its provider bills the review and receives your code changes, spec and messages. To let another model test the finished build, run init with --witness <provider/model>.`);
+    notes.push(`Pi has ${providers.length} providers (${names}). For a review by another model, add --modulator-review-model <provider/model>. Its provider bills the review and receives your code changes, spec and messages. To let another model test the finished build, run init with --witness auto or --witness <provider/model>.`);
   }
 
   // Loads the extension from this checkout, so it also works before `pi install`.
@@ -303,6 +289,7 @@ export function cmdInit(flags, io, env = process.env) {
       ok: true, status, dry_run: dryRun, repo_path: root, config_path: configPath, config,
       detected_stacks: stacks, harnesses, pi_providers: providers, review_model: reviewModel ?? null, second_look: secondLook ?? null,
       witness: witness ? { models: witness, command: witnessCommand } : null,
+      witness_auto: auto,
       user_config: witness || userConfig ? {
         path: userPath, status: userStatus ?? 'not_written', settings, backup_path: (!dryRun && userConfig?.backupPath) || null,
       } : null,
@@ -328,7 +315,8 @@ export function cmdInit(flags, io, env = process.env) {
     witness && (reviewModel || secondLook) ? '  # Only Pi reads the review and second-look models there.' : [],
   ) : [];
   const setup = witness ? [
-    '', 'Witness check (another model tries to break the finished build with probes that Modulator runs again)',
+    '', `Witness check (${witness.every(isSelfReference) ? "a new session of the build's own model" : 'another model'} tries to break the finished build with probes that Modulator runs again)`,
+    ...(auto ? [`  # --witness auto chose ${auto.model}. ${auto.reason}`] : []),
     '  # For one Pi session, without installing:', `  ${witnessCommand}`,
     ...(userConfig ? [] : userPath
       ? [`  # For every Pi, dsh and Claude Code build, add this to ${userPath}, or run init again with --write-user-config:`, `  ${snippet}`]

@@ -40,7 +40,7 @@ import {
 } from './observations.mjs';
 import { buildReviewTask, isInsideReview, readSpec, resolveReviewConfig, runClaudeCodeReview } from './spawn-review.mjs';
 import {
-  describeWitness, isBuildModel, MIN_WITNESS_MS, newWitnessDir, pruneWitnessDirs, removeWitnessDir, replayMessage,
+  describeWitness, isBuildModel, MIN_WITNESS_MS, newWitnessDir, pickWitness, pruneWitnessDirs, removeWitnessDir, replayMessage,
   replaySavedWitnesses, resolveWitnessConfig, searchWitnesses, witnessMessage,
 } from './witness.mjs';
 
@@ -651,8 +651,14 @@ function nextWitnessStep(session, context, { change, baseSha }, notices) {
     closeWitnesses(session, context, notices); // Claude read them and kept its code.
   }
   if (change === null) return null;
-  const used = st.witness_used ?? []; // A session file from before this check has no such list.
-  const model = cfg.witness.models.find(({ label }) => !used.includes(label));
+  let used = st.witness_used ?? []; // A session file from before this check has no such list.
+  const pick = () => pickWitness(cfg.witness.models, { used, buildModel: st.model, env: context.env });
+  let model = pick();
+  if (model?.unknown) {
+    notices.push(noticeOnce(st, 'witness-self', 'the witness check by the build\'s own model did not run, because Claude Code did not report that model.'));
+    used = [...used, model.label];
+    model = pick();
+  }
   if (!model) return null;
   const maxSpendUsd = session.budgets.parent_task_limits?.max_spend_usd ?? Infinity;
   const obstacle = st.spent.usd >= maxSpendUsd ? 'the spending limit was reached'
@@ -661,7 +667,7 @@ function nextWitnessStep(session, context, { change, baseSha }, notices) {
     notices.push(noticeOnce(st, `witness ${model.label}`, `the witness check by ${model.label} did not run: ${obstacle}.`));
     return null;
   }
-  if (isBuildModel(model, st.model)) {
+  if (!model.self && isBuildModel(model, st.model)) {
     notices.push(noticeOnce(st, 'witness-model', `the witness check uses the build's model (${model.label}). Another model finds more.`));
   }
   const dir = newWitnessDir(cfg.stateDir);

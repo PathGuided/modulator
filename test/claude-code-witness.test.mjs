@@ -11,7 +11,7 @@ import { delimiter, dirname, join } from 'node:path';
 import { describe, it } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { isInsideReview, resolveWitnessConfig, sessionFileName } from '../src/adapters/claude-code/index.mjs';
-import { newWitnessDir, pruneWitnessDirs, removeWitnessDir } from '../src/adapters/claude-code/witness.mjs';
+import { newWitnessDir, pickWitness, pruneWitnessDirs, removeWitnessDir } from '../src/adapters/claude-code/witness.mjs';
 
 const HOOK = fileURLToPath(new URL('../src/adapters/claude-code/hook.mjs', import.meta.url));
 const skip = process.platform === 'win32' && 'the stand-ins are POSIX scripts';
@@ -171,13 +171,34 @@ describe('Claude Code witness settings', () => {
     assert.deepEqual(runners('anthropic/claude-opus-4-1', 'claude'), [['claude', 'claude-opus-4-1', null]]);
     assert.deepEqual(runners('a/one:low,a/one:high', 'pi'), [['pi', 'a/one', 'low']], 'one search for each model');
     for (const [models, runner, reason] of [
-      ['a/1,b/2,c/3', undefined, /one or two model names/], ['a/one;rm', undefined, /one or two/], ['--help', undefined, /one or two/],
+      ['a/1,b/2,c/3', undefined, /one or two model names/], ['self/foo', undefined, /one or two model names/], ['a/one;rm', undefined, /one or two/], ['--help', undefined, /one or two/],
       ['a/one', 'docker', /WITNESS_RUNNER/], ['sonnet', 'pi', /provider\/model/],
     ]) {
       const { models: none, warnings } = read({ CLAUDE_MODULATOR_WITNESS: models, CLAUDE_MODULATOR_WITNESS_RUNNER: runner });
       assert.deepEqual(none, []);
       assert.match(warnings.join(), reason);
     }
+  });
+
+  it('replaces self with the model that Claude Code reports, once and for either runner', { skip }, () => {
+    const pick = (setting, buildModel, { runner, used = [], env = {} } = {}) => {
+      const { models, warnings } = read({ CLAUDE_MODULATOR_WITNESS: setting, CLAUDE_MODULATOR_WITNESS_RUNNER: runner });
+      assert.deepEqual(warnings, []);
+      return pickWitness(models, { used, buildModel, env });
+    };
+    const opus = 'claude-opus-4-1[1m]';
+    const chosen = ({ runner, model, thinking, self }) => [runner, model, thinking, self];
+    assert.deepEqual(chosen(pick('self:low', opus)), ['claude', opus, 'low', true]);
+    assert.deepEqual(chosen(pick('self', opus, { runner: 'pi' })), ['pi', 'anthropic/claude-opus-4-1', null, true]);
+    assert.equal(pick('self', 'claude-x', { runner: 'pi', env: { CLAUDE_CODE_USE_BEDROCK: '1' } }).model, 'amazon-bedrock/claude-x');
+    assert.equal(pick('self', opus, { used: [`claude:${opus}`] }), undefined);
+    assert.equal(pick('self,opus', opus).self, undefined, 'a name for the same model comes first');
+    assert.equal(pick('self,opus', opus, { used: ['claude:opus'] }), undefined);
+    const explicit = 'anthropic/claude-opus-4-1';
+    assert.equal(pick(`self,${explicit}`, opus).label, explicit);
+    assert.equal(pick(`self,${explicit}`, opus, { used: [explicit] }), undefined);
+    assert.deepEqual(pick('self', 'unknown-model'), { label: 'self', unknown: true });
+    assert.deepEqual(read({ MODULATOR_USER_CONFIG: undefined, HOME: tmpdir(), MODULATOR_WITNESS: 'self' }).models.map(({ label }) => label), ['self']);
   });
 
   it('does nothing inside a review of either harness', () => {
@@ -406,6 +427,28 @@ describe('Claude Code witness check', { concurrency: 4, skip }, () => {
     await session.edit(BUGGY);
     assert.match((await session.stop()).reason, /mine\/one/);
     assert.deepEqual(session.launches().map(({ model }) => model), ['mine/one']);
+  });
+
+  it('checks with its own model for self, without a warning, and says when that model is not known', async (t) => {
+    const run = async (setting, model) => {
+      const session = createSession(t, [{ probes: [EMPTY] }], { CLAUDE_MODULATOR_WITNESS: setting });
+      await session.hook('SessionStart', { source: 'startup', ...(model && { model }) });
+      await session.hook('UserPromptSubmit', { prompt: TASK });
+      await session.edit(BUGGY);
+      const answer = await session.stop();
+      return { answer, launches: session.launches().map(({ program, model: by }) => [program, by]) };
+    };
+    const own = await run('self', 'claude-opus-4-1');
+    assert.deepEqual(own.launches, [['claude', 'claude-opus-4-1']]);
+    assert.match(own.answer.reason, /A separate verifier \(claude:claude-opus-4-1\)/);
+    assert.equal(own.answer.systemMessage, undefined);
+    assert.match((await run('claude-opus-4-1', 'claude-opus-4-1')).answer.systemMessage, /uses the build's model/);
+
+    const unknown = await run('self,other/one');
+    assert.deepEqual(unknown.launches, [['pi', 'other/one']]);
+    assert.match(unknown.answer.systemMessage, /build's own model did not run, because Claude Code did not report/);
+    const alone = await run('self');
+    assert.deepEqual([alone.launches, alone.answer.decision], [[], undefined]);
   });
 
   it('masks credentials in what it saves and shows, and still runs the exact probe', async (t) => {
