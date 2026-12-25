@@ -58,10 +58,13 @@ test('a start-only Tell appears once on the enabled arm and still honors model e
 
 test('Git replay binds the start snapshot to the item without exposing hidden fields to the chooser', async () => {
   const alternate = { ...initial, untracked_files: ['private-note.txt'] };
-  const replay = start => simulate([{ ...git, startObservations: { git: start } }], 'fixture',
-    prompt => assert.doesNotMatch(prompt, /private-note|a{40}/));
+  // The screen catches errors from the chooser, so check its prompts afterwards.
+  const prompts = [];
+  const replay = start => simulate([{ ...git, startObservations: { git: start } }], 'fixture', prompt => prompts.push(prompt));
   const original = await replay(initial);
   const other = await replay(alternate);
+  assert.equal(prompts.length, 4);
+  for (const prompt of prompts) assert.doesNotMatch(prompt, /private-note|a{40}/);
   assert.equal(other.items[0].trigger, 'hit');
   assert.notEqual(original.items[0].itemHash, other.items[0].itemHash);
   assert.deepEqual(original.pairs[0].decisions.map(d => d.promptHash), other.pairs[0].decisions.map(d => d.promptHash));

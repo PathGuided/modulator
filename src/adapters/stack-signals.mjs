@@ -189,6 +189,7 @@ export function inspectStackFile(root, file, tool, enabled = () => true, input) 
       if (content === undefined) content = readSmallFileInsideCheckout(root, relPath)?.text ?? null;
       return content ?? fallback;
     },
+    header: () => header(absPath),
   };
   const superseded = new Map();
   const rows = applicable.map(({ signal, path, tools, check, dependency, supersedes }) => {

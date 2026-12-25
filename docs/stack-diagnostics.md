@@ -38,7 +38,7 @@ The Django check accepts literal manage.py calls and recognized Django CLI launc
 
 ## Limits
 
-The command must resolve to a supported standalone invocation. The detector understands common Python runners and explicit JavaScript tool invocations such as `pnpm exec prisma migrate deploy`. It cannot determine what an opaque package script ran. It skips pipelines, compound commands, dynamic arguments, redacted commands, cancellations and timeouts. It checks at most 4,096 command characters and the first 16,384 characters of the available excerpt. Missing exit codes can prevent a match. Localized output and newer diagnostics may go unrecognized.
+The command must resolve to a supported standalone invocation. The detector understands common Python runners and explicit JavaScript tool invocations such as `pnpm exec prisma migrate deploy`. It cannot determine what an opaque package script ran. It skips pipelines, compound commands (including `source .venv/bin/activate && pytest`), dynamic arguments, redacted commands, cancellations and timeouts. It checks at most 4,096 command characters and the first 16,384 characters of the available excerpt. Missing exit codes can prevent a match. Localized output and newer diagnostics may go unrecognized.
 
 A diagnostic can be misleading. The advice contains no shell output and grants no authority to modify a database, dependencies or files. No command is executed or rewritten. Disable a rule by ID in `disabled_rules` to leave the pack’s other checks active.
 
