@@ -119,6 +119,8 @@ async function runV2PiSession({
     PI_MODULATOR_OFF: '',
     PI_MODULATOR_NO_REVIEW: '',
     PI_MODULATOR_REVIEW_DEPTH: '',
+    PI_MODULATOR_REVIEW_MODEL: '',
+    MODULATOR_REVIEW_MODEL: '',
     PI_MODULATOR_PRESERVE_TOOLS: '',
     MODULATOR_SHADOW: '',
     MODULATOR_DISABLE_RULES: '',
@@ -1912,8 +1914,7 @@ console.log(JSON.stringify({ type: 'message_end', message: { role: 'assistant', 
     const args = JSON.parse(readFileSync(log, 'utf8'));
     return args[args.indexOf('--model') + 1];
   };
-  const own = await reviewedBy({});
-  assert.notEqual(own, 'other/reviewer');
+  assert.equal(await reviewedBy({}), 'openrouter/deepseek/deepseek-v3.2');
   assert.equal(await reviewedBy({ PI_MODULATOR_REVIEW_MODEL: 'other/reviewer' }), 'other/reviewer');
 });
 

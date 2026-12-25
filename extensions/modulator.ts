@@ -431,7 +431,7 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 			default: "",
 		});
 		pi.registerFlag("modulator-no-review", {
-			description: "Disable extra isolated same-model Review calls",
+			description: "Disable the extra isolated Review calls, which use the build's model unless --modulator-review-model is set",
 			type: "boolean",
 			default: false,
 		});
