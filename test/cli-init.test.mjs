@@ -196,17 +196,17 @@ test('init routes dsh review and second look independently without Pi', t => {
   }
 });
 
-test('init passes the chosen review model and mode to the commands, never to the config', t => {
+test('init passes the chosen review model, second look and mode to the commands, never to the config', t => {
   const ws = workspace(t);
   ws.install('pi');
-  for (const [args, piModel] of [
-    [['--review-model', 'acme/review'], 'acme/review'],
-    [['--second-look', 'acme/extra:high'], 'acme/extra:high'],
-    [['--review-model', 'acme/review', '--second-look', 'acme/extra:high'], 'acme/review'],
+  for (const args of [
+    ['--review-model', 'acme/review'],
+    ['--second-look', 'acme/extra:high'],
+    ['--review-model', 'acme/review', '--second-look', 'acme/extra:high'],
   ]) {
     const { harnesses, config } = ws.run(['init', '--dry-run', '--json', '--mode', 'silent', ...args]).json();
     const [pi, harness] = harnesses;
-    assert.ok(pi.commands.at(-1).endsWith('--modulator-review-model ' + piModel));
+    assert.equal(pi.commands.at(-1), ['pi --modulator-role build', ...args].join(' ').replaceAll(' --review-', ' --modulator-review-').replaceAll(' --second-', ' --modulator-second-'));
     assert.ok(harness.commands[0].endsWith('--mode silent ' + args.join(' ')), harness.commands[0]);
     assert.deepEqual(Object.keys(config), ['schema_version', 'mode']);
   }

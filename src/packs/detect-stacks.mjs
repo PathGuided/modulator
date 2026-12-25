@@ -1,6 +1,7 @@
 // Find the bundled stack packs that match a project's files.
 import { posix } from 'node:path';
 import { bazelFiles, valdiBuild } from '../adapters/web-signals.mjs';
+import { gradleLaunchers, gradleProject, ruffConfigs, ruffProject } from '../adapters/build-tool-signals.mjs';
 import { stackDependencies } from '../adapters/framework-context.mjs';
 import { composeNames, pnpmManagerChange, toolingProjectChecks, toolingPath } from '../adapters/tooling-signals.mjs';
 import { djangoProject, railsProject } from '../adapters/schema-signals.mjs';
@@ -15,7 +16,7 @@ const NAMES = [
   'mix.exs', 'tsconfig.json', 'package.json', 'Cargo.toml', 'go.mod',
   ...composeNames, '*.tf',
   'manage.py', 'requirements.txt', 'Gemfile', 'gems.rb',
-  'pyproject.toml', 'pytest.ini', 'setup.cfg', 'tox.ini', 'mypy.ini', '.mypy.ini',
+  ...gradleLaunchers, ...ruffConfigs, 'pytest.ini', 'setup.cfg', 'tox.ini', 'mypy.ini', '.mypy.ini',
 ];
 const MAX_FOLDERS_DOWN = 3; // Reaches apps/web/assets in a Phoenix umbrella project.
 const MAX_FILES_PER_NAME = 200;
@@ -60,6 +61,16 @@ export function detectStacks(root, currentEdit) {
   const django = name => find(name, (text, path) => djangoProject(name, text, path));
   const compose = ['build.gradle.kts', 'build.gradle'].map(name => find(name, composeProject))
     .filter(Boolean).sort(nearestFirst)[0];
+  const buildTool = (names, accepts) => {
+    const nested = tracked.filter(path => names.includes(posix.basename(path))).slice(0, MAX_FILES_PER_NAME);
+    return [...names, ...nested].find(path => {
+      try {
+        return accepts(root, path);
+      } catch {
+        return false;
+      }
+    });
+  };
 
   // Check each package once, keeping the nearest evidence for each stack.
   const packages = new Map();
@@ -112,6 +123,8 @@ export function detectStacks(root, currentEdit) {
     { stack: 'flutter', file: find('pubspec.yaml', flutterProject) },
     { stack: 'elixir', file: find('mix.exs') },
     { stack: 'rust', file: find('Cargo.toml') },
+    { stack: 'gradle', file: buildTool(gradleLaunchers, gradleProject) },
+    { stack: 'ruff', file: buildTool(ruffConfigs, ruffProject) },
     { stack: 'go', file: find('go.mod') },
     // Only the tools that the project sets up. A Python file alone does not show how it is checked.
     {

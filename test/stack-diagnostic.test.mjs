@@ -12,6 +12,12 @@ import { loadBundledPacks } from '../src/packs/index.mjs';
 const registry = createDefaultRegistry();
 const detector = registry.getDetector('stack_diagnostic');
 const cases = [
+  ['pnpm', 'pnpm-workspace-root', 'pnpm add tslib', ' ERR_PNPM_ADDING_TO_ROOT  Running this command will add the dependency to the workspace root', 'pnpm install'],
+  ['pnpm', 'pnpm-frozen-install', 'pnpm --filter web install --frozen-lockfile', 'ERR_PNPM_OUTDATED_LOCKFILE', 'npm install'],
+  ['uv', 'uv-lock-stale', 'uv lock --check', 'The lockfile at `uv.lock` needs to be updated, but `--check` was provided.', 'uv lock'],
+  ['docker-compose', 'compose-stopped-service', 'docker compose -f compose.yml -p shop exec -T worker ls /tmp', 'service "worker" is not running', 'docker compose exec web ls'],
+  ['terraform', 'terraform-stale-plan', 'terraform -chdir=shop apply approved.tfplan', '│ Error: Saved plan is stale', 'terraform plan'],
+  ['terraform', 'terraform-state-lock', 'terraform plan -out=preview', 'Error: Error acquiring the state lock', 'terraform init'],
   ['prisma', 'prisma-failed-migration', 'pnpm exec prisma migrate deploy', 'Error: P3009', 'prisma generate'],
   ['prisma', 'prisma-shadow-database', 'npx --no-install prisma migrate dev', 'Error: P3006', 'prisma migrate deploy'],
   ['expo', 'expo-dependency-mismatch', 'npx expo install --check', '  react-native@0.80.0 - expected version: 0.79.5', 'expo start'],
@@ -47,6 +53,41 @@ test('specific error codes distinguish an empty selection, a shadow replay and a
   assert.equal(match('pytest-empty-selection', 'pytest', 'no tests ran', 4), false);
   assert.equal(match('mypy-untyped-import', 'mypy src', 'error: Cannot find module "pkg" [import-not-found]'), false);
   assert.equal(match('expo-dependency-mismatch', 'expo-doctor', 'Error: expected version: beta'), false);
+});
+
+test('uv run reports stale locks with an error prefix before starting its child', () => {
+  const message = 'The lockfile at `uv.lock` needs to be updated, but `--locked` was provided. To update the lockfile, run `uv lock`.';
+  const check = (command, output_excerpt) => detector.run(
+    { tool: 'bash', command, output_excerpt, is_error: true, exit_code: 2 }, null, { diagnostic: 'uv-lock-stale' },
+  ).matched;
+  assert.ok(check('uv run --locked pytest', 'error: ' + message));
+  assert.equal(check('uv run pytest --locked', 'error: ' + message), false);
+  assert.equal(check('uv run --locked pytest', 'reported error: ' + message), false);
+});
+
+test('tool arguments identify the intended project operation and preserve command boundaries', () => {
+  function match(diagnostic, command, output_excerpt) {
+    return detector.run({ tool: 'bash', command, output_excerpt, exit_code: 1 }, null, { diagnostic }).matched;
+  }
+  const frozen = 'ERR_PNPM_FROZEN_LOCKFILE_WITH_OUTDATED_LOCKFILE';
+  assert.ok(match('pnpm-frozen-install', 'pnpm -C shop i', frozen));
+  assert.equal(match('pnpm-frozen-install', 'pnpm run install', frozen), false);
+  assert.equal(match('pnpm-workspace-root', 'pnpm --filter add build', 'ERR_PNPM_ADDING_TO_ROOT'), false);
+  const locked = 'The lockfile at `uv.lock` needs to be updated, but `--locked` was provided.';
+  assert.ok(match('uv-lock-stale', 'uv sync --locked', locked));
+  assert.ok(match('uv-lock-stale', 'uv run --locked pytest', locked));
+  for (const cmd of ['uv run pytest --locked', 'uv lock --check', 'uv sync --frozen',
+    'source .venv/bin/activate && uv sync --locked']) {
+    assert.equal(match('uv-lock-stale', cmd, locked), false, cmd);
+  }
+  const stopped = 'service "api" is not running';
+  assert.ok(match('compose-stopped-service', 'docker-compose --project-name=demo exec -u admin api ls', stopped));
+  for (const cmd of ['docker compose run api ls', 'docker compose exec web api ls',
+    'docker compose --profile exec run api ls', 'docker compose exec --user api web ls']) {
+    assert.equal(match('compose-stopped-service', cmd, stopped), false, cmd);
+  }
+  assert.equal(match('terraform-stale-plan', 'terraform apply approved.tfplan', 'Error: Saved plan file is corrupt'), false);
+  assert.equal(match('terraform-state-lock', 'tofu plan', 'Error: Error acquiring the state lock'), false);
 });
 
 test('Pi gives one recovery message per diagnostic without repeating output or creating a finish obligation', async t => {

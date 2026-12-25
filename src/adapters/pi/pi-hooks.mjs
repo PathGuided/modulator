@@ -414,6 +414,7 @@ export function createPiHookController({
   rejectionHelp = 'Call modulator_complete_build with rejected_findings. For a requirement conflict, use { "finding": <number>, "requirement": "<exact words from the spec or the user>" }. For a factual error, use { "finding": <number>, "evidence": "<path>:<line>: <exact source text, 8+ characters>" }. The user must verify your interpretation.',
   // Null where every repair is reviewed again, so that the builder need not list its fixes.
   fixHelp = 'If you had several findings to answer, list the numbers of the ones you fixed in fixed_findings when you call modulator_complete_build.',
+  secondLookRunner = null, // Asks another model once where a reviewed build may still be wrong.
   onReviewSkipped = (message) => process.stderr.write(`modulator: ${message}\n`),
   onWarning = onReviewSkipped,
 } = {}) {
@@ -467,6 +468,9 @@ export function createPiHookController({
   let cancellationRecorded = false;
   // The review whose findings the builder has not answered yet.
   let openReview = null;
+  let answeredReview = null; // How the builder answered a review, kept while a second look is open.
+  let secondLookUsed = false; // Once per session, whatever came of it.
+  let secondLookAbort = null;
   let lastReviewFailure = null;
   let finalMessage = null; // The last assistant message. Settling does not receive it.
   let verdictRefused = false; // The completion tool refused a verdict and has not accepted one since.
@@ -564,6 +568,11 @@ export function createPiHookController({
     if (!Object.keys(adapter.getStartPrefixSections(sessionId)).length) systemPromptRules.clear();
     pendingTurnTailMessages = [];
     adapter.abortInFlightReviews(sessionId, new Error(reason));
+    abortSecondLook();
+  }
+
+  function abortSecondLook() {
+    secondLookAbort?.abort();
   }
 
   function formatStatusLine() {
@@ -725,6 +734,8 @@ export function createPiHookController({
     repairRound = 0;
     reviewRound = 0;
     openReview = null;
+    answeredReview = null;
+    secondLookUsed = false;
     lastReviewFailure = null;
     finalMessage = null;
     verdictRefused = false;
@@ -1575,6 +1586,9 @@ export function createPiHookController({
         await evaluateAndDeliver(reviewEvent, verdictCtx);
 
         if (!verdictCtx.finishRefusal && !reviewOut.needsRepair && rr.verdict === 'pass') {
+          const rejected = event.rejected_findings?.length || openReview?.rejected.length;
+          const secondLook = rejected ? null : await takeSecondLook(event, ctx, decision, observations.git);
+          if (secondLook) return { ...secondLook, reviewResult: rr, decision, outcomes };
           recordAccepted(observations);
           return {
             accepted: true,
@@ -1645,6 +1659,16 @@ export function createPiHookController({
       pendingTurnTailMessages.push(...deliveryCtx.turnTailMessages);
     }
 
+    if (answer?.changedSinceReview && !answer.rejectedFindings.length) {
+      const secondLook = await takeSecondLook(event, ctx, decision, observations.git);
+      if (secondLook) {
+        answeredReview = answer;
+        return { ...secondLook, decision, outcomes };
+      }
+    }
+    const reviewAnswer = answer ?? answeredReview;
+    answeredReview = null;
+
     // One rule may have hit its own limit while another was still eligible.
     const reviewsDisabled = observations.facts?.reviews_disabled === true;
     const optedOut = role === 'build' && reviewsDisabled && decision.records?.some(rec =>
@@ -1659,9 +1683,65 @@ export function createPiHookController({
       refused: false,
       ...(optedOut ? { reviewSkipped: true, reason: REVIEW_OPT_OUT_REASON, reviewResult: null } : {}),
       ...(reviewSkipReason ? { reviewSkipReason } : {}),
-      ...answer,
+      ...reviewAnswer,
       decision,
       outcomes,
+    };
+  }
+
+  /**
+   * Ask the second model once where the reviewed change may still be wrong. Resolves to a result
+   * that sends its picks to the builder, or to null when the build can end. A second look that
+   * fails or finds nothing never holds a build that passed.
+   */
+  async function takeSecondLook(event, ctx, decision, git) {
+    if (!secondLookRunner || secondLookUsed || role !== 'build' || adapter.getMode() !== 'active' ||
+        !adapter.getAllowReviewCalls() || startMetadata.review_depth > 0 || decision.remaining_gaps?.length) return null;
+    secondLookUsed = true;
+    const limits = caps.budgets?.parent_task_limits ?? {};
+    const maxSpendUsd = limits.max_spend_usd ?? Infinity;
+    const accounting = adapter.getSessionAccounting(sessionId);
+    const spentUsd = accounting.spentUsd + (pendingUsage.spend_usd ?? 0);
+    const skip = reason => {
+      warnUser(`The second look was skipped: ${reason.replace(/\s+/g, ' ').slice(0, 500)}.`, ctx);
+      return null;
+    };
+    if (spentUsd >= maxSpendUsd) return skip('the spending limit was reached');
+
+    const session = sessionId;
+    const finishSignal = event.signal ?? ctx.signal ?? null;
+    const ownAbort = new AbortController();
+    secondLookAbort = ownAbort;
+    let look;
+    try {
+      look = await secondLookRunner({
+        root: checkoutRoot(sessionCwd),
+        baseSha: git?.review_base_sha ?? null,
+        buildModel: model,
+        remainingMs: (maxElapsedMs ?? Infinity) - Math.max(elapsedMs(), accounting.spentMs),
+        signal: finishSignal ? AbortSignal.any([finishSignal, ownAbort.signal]) : ownAbort.signal,
+      });
+    } catch (error) {
+      look = { skipped: String(error?.message ?? error) };
+    } finally {
+      secondLookAbort = null;
+    }
+    if (sessionId !== session) return { accepted: false, refused: true, reason: 'Session changed during the second look' };
+    // Charged to the build with its next event.
+    if (limits.charge_reviews_and_retries !== false) addUsage(look?.usage);
+    if (cancellationRecorded || finishSignal?.aborted) {
+      return { accepted: false, refused: true, reason: 'Cancelled during the second look' };
+    }
+    if (!look || ownAbort.signal.aborted || adapter.getMode() !== 'active' || role !== 'build') return null;
+    if (!look.message) return skip(look.skipped ?? 'it gave no answer');
+    if (spentUsd + (look.usage?.spend_usd ?? 0) >= maxSpendUsd) return skip('it reached the spending limit');
+
+    openReview = null;
+    phase = 'second-look';
+    updateUiStatus(ctx);
+    return {
+      accepted: false, refused: true, reason: look.message,
+      secondLook: { model: look.model, mode: look.mode, picks: look.picks },
     };
   }
 
@@ -1971,6 +2051,7 @@ export function createPiHookController({
     onAgentBeforeSettle,
     onCancelOrTimeout,
     handleCommand,
+    abortSecondLook,
     getState() {
       return {
         sessionId,
