@@ -2,9 +2,9 @@
   "schema_version": "pathguided-modulator-rule-pack/v2",
   "pack_id": "pathguided-stack-ruff",
   "layer": "stack",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "owner": "pathguided",
-  "digest": "sha256:50d8a5d82ad3b050732a225308cd6a8e99d3a5d7907c39b1028cd1dffce724e2",
+  "digest": "sha256:af427bde60a81d2ab9378533429c66fa686a766c9da4af798475b3e8f48d5cb4",
   "description": "Distinguish non-writing Ruff checks from authorized repairs.",
   "rules": [
     {
@@ -31,6 +31,32 @@
       "tags": [
         "ruff",
         "guidance"
+      ]
+    },
+    {
+      "id": "ruff-package-export",
+      "pack": "stack",
+      "description": "Protect public package imports when Ruff reports an unused import in a package initializer.",
+      "when": {
+        "event": "tool_result",
+        "role": "build",
+        "tool": [
+          "bash"
+        ],
+        "detector": "stack_diagnostic",
+        "params": {
+          "diagnostic": "ruff-package-export"
+        }
+      },
+      "do": {
+        "tell": "An unused import in __init__.py may expose a public name. Check callers and the package’s export contract before removing it. For a deliberate re-export, follow the existing __all__ or explicit alias convention. Verify affected imports and rerun the scoped Ruff check."
+      },
+      "limit": {
+        "per_session": 1
+      },
+      "tags": [
+        "ruff",
+        "recovery"
       ]
     }
   ]
