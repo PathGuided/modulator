@@ -182,6 +182,11 @@ function outside(rel) {
 // Match Pi's file tool expansion before checking the checkout boundary.
 function toolPath(path) {
   const value = path.replace(/[\u00a0\u2000-\u200a\u202f\u205f\u3000]/g, ' ').replace(/^@/, '');
+  // Pi accepts Git Bash, WSL and Cygwin drive paths on Windows.
+  if (sep === '\\' && !value.includes('\\')) {
+    const drive = /^\/(?:mnt\/|cygdrive\/)?([a-z])(?:\/(.*))?$/i.exec(value);
+    if (drive) return `${drive[1].toUpperCase()}:/${drive[2] ?? ''}`;
+  }
   if (value === '~') return homedir();
   if (value.startsWith('~/') || (sep === '\\' && value.startsWith('~\\'))) {
     return join(homedir(), value.slice(2));
@@ -203,6 +208,34 @@ export function resolveInsideCheckout(cwd, candidatePath, { literal = false } = 
     return { ok: true, reason: null, absPath, relPath: rel.split(sep).join('/') || '.' };
   } catch {
     return invalid;
+  }
+}
+
+/**
+ * The path of a tool call as rules match it: relative to `cwd` for a file inside it, whichever way the
+ * model wrote it. A link inside the project keeps its name. Other paths stay as written.
+ */
+export function projectPath(cwd, path) {
+  try {
+    const expanded = toolPath(path);
+    if (expanded === path && !isAbsolute(path) && !path.split(/[\\/]/).includes('..')) return path;
+    const abs = resolve(cwd, expanded);
+    let rel = relative(cwd, abs);
+    if (outside(rel)) {
+      // The folder can have another spelling: through a link, such as /tmp on macOS, or in another case.
+      const root = canonicalPath(cwd);
+      const parents = [];
+      for (let dir = abs; dir !== parents[0]; dir = dirname(dir)) parents.unshift(dir);
+      const start = parents.find((dir) => canonicalPath(dir) === root);
+      const found = start ? relative(start, abs) : relative(root, canonicalPath(abs));
+      if (!outside(found)) rel = found;
+      else if (isAbsolute(expanded)) return path;
+    }
+    const posixRel = rel.split(sep).join('/') || '.';
+    // Readers of the result expand it again, and `@types/a.ts` would lose its `@`.
+    return (/^[@~]/.test(posixRel) ? './' : '') + posixRel + (rel && /[\\/]$/.test(path) ? '/' : '');
+  } catch {
+    return path;
   }
 }
 
@@ -2991,8 +3024,7 @@ export function captureObservationsForEvent({
       // Without an excerpt the detector already answers "unknown". Reporting a missing observation
       // here would also mark every other open expectation as unmeasured.
       const { excerpt } = captureFileExcerpt(cwd, path);
-      // Detectors match an excerpt by the event's path, which Pi leaves as the model wrote it.
-      // The paths differ in another way only when the write went through a link: skip those.
+      // Detectors match an excerpt by the event's path. Skip a path that goes through a link.
       if (excerpt && toPosixRel(cwd, resolve(cwd, toolPath(path))) === excerpt.path) {
         fileExcerpts.push({ ...excerpt, path });
       }

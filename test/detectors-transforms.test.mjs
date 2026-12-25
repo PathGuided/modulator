@@ -576,6 +576,10 @@ describe('Universal Build & Chat Detectors', () => {
     for (const path of ['/.', '///', './..', 'src/..', 'src\\..', 'C:/']) {
       assert.equal(run('broad_traversal_blocked', { type: 'tool_call', tool: 'find', input: { path } }).matched, true, path);
     }
+    // The adapter can report such a path relative to the project.
+    for (const path of ['/', '~', 'src/../..']) {
+      assert.equal(run('broad_traversal_blocked', { type: 'tool_call', tool: 'find', path: '.', input: { path } }).matched, true, path);
+    }
     const write = makeToolResult({
       tool: 'write', path: 'src/a.ts',
       observations: { file_excerpts: [{ path: 'src/b.ts', content: 'x', parse_ok: false }] },

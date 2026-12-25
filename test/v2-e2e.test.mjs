@@ -1946,6 +1946,25 @@ test('v2 review receives every user request when no spec is attached and the bui
 // node --test --test-name-pattern='v2 reply cut off' test/v2-e2e.test.mjs
 const cutOffReply = () => piAi.fauxAssistantMessage([piAi.fauxThinking('Considering the options.')], { stopReason: 'length' });
 
+// node --test --test-name-pattern='after a review verdict' test/v2-e2e.test.mjs
+test('v2 reply cut off after a review verdict is not read as the verdict', async t => {
+  const ws = makeTempGitRepo();
+  t.after(ws.cleanup);
+  const eventsDir = join(ws.outer, 'cut-off-events');
+  const verdict = JSON.stringify({ verdict: 'pass', findings: [], summary: 'Checked.' });
+  const run = await runV2PiSession({
+    workspace: ws,
+    env: { PI_MODULATOR_ROLE: 'review', PI_MODULATOR_CAPTURE_EVENTS: '1', PI_MODULATOR_EVENTS_DIR: eventsDir },
+    prompts: ['Review the last commit'],
+    responses: Array(4).fill(() => piAi.fauxAssistantMessage(verdict, { stopReason: 'length' })),
+  });
+  assert.equal(run.contexts.length, 3);
+  const events = readdirSync(eventsDir).flatMap(name => readFileSync(join(eventsDir, name), 'utf8').trim().split('\n').map(JSON.parse));
+  assert.ok(events.some(event => event.type === 'start'));
+  assert.deepEqual(events.filter(event => event.type === 'finish'), []);
+  assert.equal(run.uiNotices.length, 1, 'one warning when the review stops');
+});
+
 test('v2 reply cut off at the output limit is continued, and only the real finish is reviewed', async t => {
   const ws = makeTempGitRepo();
   t.after(ws.cleanup);

@@ -526,19 +526,22 @@ export function sourceEditedSinceCheck(event, state) {
   const results = getHistoryEvents(state).filter((ev) => ev.type === 'tool_result' && !(ev.seq >= event.seq));
   const sources = (git) => [...(git?.changed_files ?? []), ...(git?.untracked_files ?? [])]
     .filter((file) => RE_SOURCE_FILE.test(file));
-  const { git } = event.observations;
+  const { git, facts } = event.observations;
   const files = new Set();
   for (const ev of results.slice(results.findLastIndex(isCheckAttempt) + 1)) {
     if (ev.is_error || ev.cancelled) continue;
     const seen = ev.observations?.git;
     // A later commit takes the file out of the uncommitted changes, but not out of the work.
     const changed = seen?.head_sha === git.head_sha ? sources(git) : [...sources(git), ...sources(seen)];
-    const path = EDIT_TOOLS.has(ev.tool) ? `/${normalizePath(ev.path)}` : null;
+    const path = EDIT_TOOLS.has(ev.tool) ? normalizePath(ev.path) : null;
     const command = SHELL_TOOLS.has(ev.tool) ? readShellCommand(ev.command ?? '').edits : null;
-    for (const file of changed) {
-      // The model's path can be absolute or relative to a folder inside the repository.
-      if (path ? path.endsWith(`/${file}`) || `/${file}`.endsWith(path) : command?.includes(basenamePosix(file))) files.add(file);
-    }
+    const isEdited = (file) => {
+      if (path === null) return command?.includes(basenamePosix(file));
+      // Pi reports the folder of its session in the repository, so a relative path names one file.
+      if (facts?.session_folder && !/^(?:\/|[A-Za-z]:)/.test(path)) return file === normalizePath(`${facts.session_folder}/${path}`);
+      return `/${path}`.endsWith(`/${file}`) || `/${file}`.endsWith(`/${path}`);
+    };
+    for (const file of changed) if (isEdited(file)) files.add(file);
   }
   return [...files].sort();
 }

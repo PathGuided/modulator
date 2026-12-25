@@ -4345,3 +4345,118 @@ test('offload-large-output preserves error CS1002, exit_code=1, and stored path 
   assert.equal(normalizeWindowsStoredPathInMessage(winRes.text, winStoredPath, 'linux'), winRes.text);
   assert.equal(normalizeWindowsStoredPathInMessage(winRes.text, winStoredPath, 'darwin'), winRes.text);
 });
+
+async function startPathRules({ cwd, scratchDir, rules, saved = null }) {
+  const registry = createDefaultRegistry();
+  const adapter = createPiAdapter({ cwd, scratchDir, registry, mode: 'active', enforceCheckoutBoundary: false });
+  const engine = createEngine({
+    packs: [makePack('path-rules', 'universal', rules.map((rule) => ({ pack: 'universal', limit: { cooldown_turns: 0 }, ...rule })))],
+    registry, capabilities: adapter.getCapabilities(), mode: 'active',
+  });
+  const events = [];
+  const controller = createPiHookController({ adapter, engine, cwd, role: 'build', onEvent: (event) => events.push(event) });
+  const rt = createScriptedPiRuntime({ cwd });
+  controller.attachToPi(rt.pi);
+  await rt.emit('session_start', { role: 'build', mode: 'active' });
+  if (saved) controller.restore(saved, saved.at(-1).turn);
+  let calls = 0;
+  const run = async (toolName, input) => {
+    await rt.emit('turn_start', { turnCallCount: 1 });
+    const outcome = await rt.invokeTool({ toolCallId: `path-${++calls}`, toolName, input, execute: async () => ({ text: 'ok' }) });
+    return outcome.blockReason ?? outcome.result.content.map(({ text }) => text).join('\n');
+  };
+  return { rt, events, run };
+}
+
+// node --test --test-name-pattern='path condition' test/pi-adapter.test.mjs
+test('a path condition matches a project file however the model wrote its path, and no other file', async (t) => {
+  const { outer, repoDir, scratchDir, cleanup } = makeTempGitRepo();
+  t.after(cleanup);
+  mkdirSync(join(repoDir, 'src/billing'));
+  mkdirSync(join(repoDir, 'shared'));
+  mkdirSync(join(repoDir, '@types'));
+  symlinkSync(join(repoDir, 'shared'), join(repoDir, 'src/linked'), 'junction');
+  symlinkSync(repoDir, join(outer, 'alias'), 'junction');
+  const patterns = { billing: 'src/billing/**', linked: 'src/linked/**', types: '@types/**', any: '**/src/billing/**' };
+  for (const event of ['tool_call', 'tool_result']) {
+    const { run, events } = await startPathRules({
+      cwd: repoDir, scratchDir,
+      rules: Object.entries(patterns).map(([id, path]) =>
+        ({ id, when: { event, role: 'build', tool: ['read', 'write'], path }, do: { tell: `<${id}>` } })),
+    });
+    // A read captures no Git state, so most paths use the faster tool.
+    const check = async (path, ids, tool = 'read') => {
+      const fired = [...(await run(tool, { path })).matchAll(/<(\w+)>/g)].map(([, id]) => id);
+      assert.deepEqual(fired.sort(), ids, `${event} ${path}`);
+    };
+    for (const path of ['src/billing/fees.js', join(repoDir, 'src/billing/fees.js')]) await check(path, ['any', 'billing'], 'write');
+    if (process.platform === 'win32' && /^[a-z]:/i.test(repoDir)) {
+      const drivePath = repoDir[0].toLowerCase() + repoDir.slice(2).replaceAll('\\', '/');
+      for (const prefix of ['/', '/mnt/', '/cygdrive/']) {
+        await check(prefix + drivePath + '/src/billing/fees.js', ['any', 'billing'], 'write');
+      }
+    }
+    for (const path of [
+      join(repoDir, 'src/billing/new/fees.js'),
+      `@${join(repoDir, 'src/billing/fees.js')}`,
+      join(realpathSync.native(repoDir), 'src/billing/fees.js'),
+      join(outer, 'alias/src/billing/fees.js'),
+      `${repoDir}/lib/../src/billing/fees.js`,
+      '../repo/src/billing/fees.js',
+    ]) await check(path, ['any', 'billing']);
+    for (const path of ['src/linked/a.js', join(repoDir, 'src/linked/a.js')]) await check(path, ['linked']);
+    await check(join(repoDir, '@types/a.d.ts'), ['types']);
+
+    for (const path of [
+      '../repo-2/src/billing/fees.js', 'src/billing/../../../repo-2/src/billing/fees.js',
+      join(outer, 'repo-2/src/billing/fees.js'),
+    ]) await check(path, ['any']);
+    assert.equal(events.at(-1).path, join(outer, 'repo-2/src/billing/fees.js'), 'the record keeps an outside path');
+  }
+});
+
+test('an absolute path to a file in a folder that starts with @ reads that file', async (t) => {
+  const { repoDir, scratchDir, cleanup } = makeTempGitRepo();
+  t.after(cleanup);
+  mkdirSync(join(repoDir, '@types'));
+  writeFileSync(join(repoDir, '@types/a.json'), '{"x":');
+  const { run } = await startPathRules({
+    cwd: repoDir, scratchDir,
+    rules: [{ id: 'cut-off', when: { event: 'tool_result', detector: 'file_incomplete' }, do: { tell: 'Cut off: {file}' } }],
+  });
+  assert.match(await run('write', { path: join(repoDir, '@types/a.json'), content: '{"x":' }), /Cut off: \.\/@types\/a\.json/);
+});
+
+test('a continued session does not repeat a path rule that an absolute path already triggered', async (t) => {
+  const { repoDir, scratchDir, cleanup } = makeTempGitRepo();
+  t.after(cleanup);
+  const options = { cwd: repoDir, scratchDir, rules: [{
+    id: 'once', when: { event: 'tool_result', tool: ['write'], path: 'src/**' }, do: { tell: 'Once.' }, limit: { per_session: 1 },
+  }] };
+  const first = await startPathRules(options);
+  assert.match(await first.run('write', { path: 'src/a.js', content: 'x' }), /Once\./);
+  // Events saved by an earlier version, or built from messages, keep the path as written.
+  const saved = first.events.map((event) => event.path ? { ...event, path: join(repoDir, event.path) } : event);
+  const second = await startPathRules({ ...options, saved });
+  assert.doesNotMatch(await second.run('write', { path: 'src/b.js', content: 'x' }), /Once\./);
+});
+
+test('the finish names only the file that was edited when another changed file has the same name', async (t) => {
+  const { repoDir, scratchDir, cleanup } = makeTempGitRepo();
+  t.after(cleanup);
+  mkdirSync(join(repoDir, 'packages/api/src'), { recursive: true });
+  for (const [cwd, path, expected] of [
+    [repoDir, 'app.mjs', 'app.mjs'],
+    [join(repoDir, 'packages/api'), 'src/app.mjs', 'packages/api/src/app.mjs'],
+  ]) for (const spelling of [path, join(cwd, path)]) {
+    writeFileSync(join(repoDir, 'src/app.mjs'), 'export const changed = 1;\n');
+    writeFileSync(join(cwd, path), 'export const edited = 1;\n');
+    const { rt, run } = await startPathRules({
+      cwd, scratchDir,
+      rules: [{ id: 'unchecked', when: { event: 'finish', detector: 'edits_unchecked' }, do: { refuse: 'Unchecked: {unchecked_files}.' } }],
+    });
+    await run('write', { path: spelling, content: 'export const edited = 1;\n' });
+    const finish = await rt.emit('agent_before_settle', { messages: [] });
+    assert.match(JSON.stringify(finish), new RegExp(`Unchecked: ${expected}\\.`), spelling);
+  }
+});
