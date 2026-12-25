@@ -25,6 +25,7 @@ import {
 import { basename, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
+import { explainStackFile, formatStackFile } from './stack-explain.mjs';
 import { canonicalizeRepoPath, checkStoreFile, isPathInsideDir, writeFileAtomic } from '../packs/local-files.mjs';
 import { disabledRuleOptions, parseCommaList, parseStackChoice, pickEnv } from '../adapters/env.mjs';
 import { buildPiAdapterCapabilities } from '../adapters/pi/index.mjs';
@@ -193,6 +194,8 @@ Commands:
         --adapter <pi|dsh|opencode|opencode2> Target adapter capability profile (default: pi)
         --repo <path>          Repository path (default: cwd for Pi, Git root for headless adapters)
         --model <id>           Filter by model after headless adapter activation checks
+        --file <path>          Show build rule evidence for one existing file under --repo
+        --operation <name>     Inspect read (default), edit or write without changing the file
         --stack <a,b|none>     Comma-separated stack packs, or none (default: detected from project files)
         --pack <path>          Explicit extra rule pack JSON path (repeatable)
         MODULATOR_OPINIONS     Load comma-separated style packs (see packs/opinion)
@@ -322,7 +325,7 @@ const commands = {
   detectors: [1],
   transforms: [1],
   facts: [1],
-  explain: [1, ...packFlags, 'full-digest', 'model', 'adapter'],
+  explain: [1, ...packFlags, 'full-digest', 'model', 'adapter', 'file', 'operation'],
   replay: [2, ...packFlags, 'run', 'verify-determinism', 'scorecard', 'out'],
   scorecard: [2, 'records-dir', 'markdown', 'show-zero-suppressions'],
   'trust approve': [3, 'trust-store', 'pack', 'pack-id', 'approved-by'],
@@ -375,6 +378,10 @@ function parseCliArgs(argv) {
   }
   if (command === 'trust' && target !== undefined && !target.trim()) throw new Error('Empty trust target');
   if (flags.format && !['json', 'jsonl'].includes(flags.format)) throw new Error('Expected --format json or jsonl');
+  if (flags.operation && !flags.file) throw new Error('--operation requires --file');
+  if (flags.operation && !['read', 'edit', 'write'].includes(flags.operation)) {
+    throw new Error('Expected --operation read, edit or write');
+  }
   if (flags.mode && !['active', 'silent', 'off'].includes(flags.mode)) throw new Error('Invalid --mode');
   if (flags.adapter !== undefined && !Object.hasOwn(ADAPTER_CAPABILITY_BUILDERS, flags.adapter)) {
     throw new Error(
@@ -478,6 +485,15 @@ function cmdExplain(flags, io) {
     checkCapabilitiesBeforeModel: headless,
     repoBudgets: discovered.config?.budgets ?? null,
   });
+
+  if (flags.file) {
+    const report = explainStackFile({
+      root: repoPath, file: flags.file, operation: flags.operation, adapter: adapter.id,
+      discovered, resolution, registry,
+    });
+    io.stdout(flags.json ? `${JSON.stringify(report, null, 2)}\n` : formatStackFile(report));
+    return report.ok ? 0 : 1;
+  }
 
   const combinedErrors = [...discovered.errors, ...resolution.errors.filter((e) => !discovered.errors.includes(e))];
   const seenIssueKeys = new Set();
