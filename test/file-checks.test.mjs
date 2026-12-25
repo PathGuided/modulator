@@ -283,9 +283,12 @@ const COMMANDS = {
     source: 'app.py',
     accepted: ['pytest', 'pytest -q tests/', 'python -m pytest -x', '.venv/bin/python -m pytest', 'uv run pytest', 'uv run --frozen pytest -q',
       'poetry run pytest --cov=app', 'source .venv/bin/activate && pytest', 'tox',
-      'python -m pytest 2>&1 | tail -5', 'uv run pytest -q | tail -3'],
+      'python -m pytest 2>&1 | tail -5', 'uv run pytest -q | tail -3',
+      '.venv/bin/python3 -m pytest', 'python3.12 -X dev -m pytest -q', '/opt/venv/bin/pytest', 'uv run --with pytest-cov python -m pytest'],
     rejected: ['pytest --collect-only', 'pytest --co -q', 'pytest tests/unit', 'pytest tests/unit/test_app.py', 'pytest test_app.py::test_a',
-      'uv run pytest -k app', 'pytest -m "not slow"', 'pytest --lf', 'python app.py', 'cd tests/unit && pytest', 'tox -e lint', 'pip install pytest'],
+      'uv run pytest -k app', 'pytest -m "not slow"', 'pytest --lf', 'python app.py', 'cd tests/unit && pytest', 'tox -e lint', 'pip install pytest',
+      'python3.12 -m pytest -k app', 'uv run --directory tests pytest', 'uv run --project=tests pytest', 'uv run --package a pytest',
+      'poetry -C tests run pytest', 'pdm run -p tests pytest'],
   },
   'python-mypy': {
     files: { 'mypy.ini': '', 'app.py': '' },
@@ -369,6 +372,26 @@ for (const [stack, { all, some }] of Object.entries(AFTER_FAILED_TESTS)) {
     for (const command of some) await check(command, true);
   });
 }
+
+test('a team pattern for pytest accepts every launcher, and a pattern for one launcher only that one', async t => {
+  installTools(t, 'pytest', 'uv');
+  for (const [params, accepted, rejected] of [
+    [{ command_patterns: ['pytest*'], exclude_command_patterns: ['pytest* -k*'] }, ['.venv/bin/python3 -m pytest -q'], ['uv run pytest -k app']],
+    [{ command_patterns: ['pytest'], exclude_command_patterns: ['uv run*'] }, ['python -m pytest'], ['uv run pytest']],
+    [{ command_patterns: ['uv run pytest'] }, ['uv run pytest'], ['pytest', 'python -m pytest', 'poetry run pytest', 'uv run --directory api pytest']],
+  ]) {
+    const s = await startSession(t, { params: { expect: params } });
+    await s.edit('src/app.js', '2\n');
+    for (const command of rejected) {
+      await s.bash(command);
+      assert.equal(s.isOpen(), true, command);
+    }
+    for (const command of accepted) {
+      await s.bash(command);
+      assert.equal(s.isOpen(), false, command);
+    }
+  }
+});
 
 test('a team rule accepts any command but a known build or lint after its tests failed', async t => {
   const s = await startSession(t, { params: { expect: { command_patterns: ['npm *', 'make *', 'uv run *'] } } });

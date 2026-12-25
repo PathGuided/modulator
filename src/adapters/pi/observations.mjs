@@ -1163,8 +1163,14 @@ export function digestBeforeFileCheck(cwd, checks, command) {
 function findFileCheck({ accepts, directory, projectFiles }, command, cwd, { finished = false } = {}) {
   const commands = (parseShellCommand(command, cwd)?.segments ?? []).filter(({ tokens }) => tokens[0] !== 'set');
   // A variable can hold an option such as `--no-run`.
-  const accepted = new Set(commands.filter(({ tokens, expands }) => !expands &&
-    accepts(tokens.slice(tokens.findIndex(token => !RE_ENV_ASSIGN.test(token))).map(token => token.replace(/(?<=.)\/$/, '')).join(' '))));
+  const accepted = new Set(commands.filter(({ tokens, expands }) => {
+    if (expands) return false;
+    const words = tokens.slice(tokens.findIndex(token => !RE_ENV_ASSIGN.test(token))).map(token => token.replace(/(?<=.)\/$/, ''));
+    // A pattern for `pytest` accepts every launcher that runs it for the project in this folder.
+    const pytest = pytestInvocation(words);
+    const plain = pytest && !pytest.project.length ? [['pytest', ...pytest.args].join(' ')] : [];
+    return accepts([words.join(' '), ...plain]);
+  }));
   if (!accepted.size) return { found: [] };
   const root = canonicalPath(checkoutRoot(cwd));
   // Relative to the repository root. Null when a `cd` leaves the repository or cannot be followed.

@@ -70,8 +70,9 @@ function createFileChecks(rules, verified) {
       projectFiles,
       directory: directory && posix.normalize(directory).replace(/(?<=.)\/$/, ''),
       isInput: path => globs.some(matches => matches(path)) && !excluded.some(matches => matches(path)),
-      accepts: command => patterns.some(pattern => commandMatch(pattern, command)) &&
-        !/\s--(?:help|version)(?=[\s=]|$)/.test(command) && !rejected.some(pattern => commandMatch(pattern, command)),
+      // `spellings` are the ways to write one command.
+      accepts: spellings => spellings.some(command => patterns.some(pattern => commandMatch(pattern, command))) &&
+        !spellings.some(command => /\s--(?:help|version)(?=[\s=]|$)/.test(command) || rejected.some(pattern => commandMatch(pattern, command))),
       baselineDigest: null,
       lastDigest: null,
       get lastVerifiedDigest() { return shared.verifiedDigest; },
