@@ -16,14 +16,14 @@ export const FRAMEWORK_SOURCE = Object.freeze({
   providesFacts: ['framework_version'],
   run(event, _state, params) {
     const facts = event.observations?.facts;
-    if (event.is_error || isCancelledOrTimedOut(event) || (event.exit_code != null && event.exit_code !== 0)) return false;
-    if (!event.path || !['read', 'edit', 'write'].includes(event.tool)) return false;
-    if (!params?.framework || facts?.js_framework !== params.framework) return false;
+    if (event.is_error || isCancelledOrTimedOut(event) || (event.exit_code != null && event.exit_code !== 0)) return detectorResult(false);
+    if (!event.path || !['read', 'edit', 'write'].includes(event.tool)) return detectorResult(false);
+    if (!params?.framework || facts?.js_framework !== params.framework) return detectorResult(false);
 
     // A declared semver range does not prove which major is installed.
     const version = facts.installed_version;
     const installed = isReleaseVersion(version);
-    if (params.major != null && (!installed || Number(version.split('.')[0]) !== params.major)) return false;
+    if (params.major != null && (!installed || Number(version.split('.')[0]) !== params.major)) return detectorResult(false);
     const major = facts.declared_major;
     let label = 'version unknown';
     if (installed) label = `installed ${version}`;
