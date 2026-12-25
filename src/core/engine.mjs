@@ -760,7 +760,7 @@ export function createEngine({
   return {
     version: ENGINE_VERSION,
 
-    evaluate(event) {
+    evaluate(event, { skipModelProfiles = false } = {}) {
       const evCheck = validateEvent(event);
       if (!evCheck.ok) {
         throw new Error(`Invalid event:\n- ${evCheck.errors.join('\n- ')}`);
@@ -947,7 +947,7 @@ export function createEngine({
 
       // Resolve additional reminders last, with only the remaining message
       // budget. Never rearrange the normal rules or their obligations.
-      if (reminders.length && (event.type === 'start' || event.type === 'tool_result')) {
+      if (!skipModelProfiles && reminders.length && (event.type === 'start' || event.type === 'tool_result')) {
         const candidates = [];
         for (const resolvedRule of reminders) {
           if (resolvedRule.profileModel !== session.model) continue;
@@ -1251,10 +1251,14 @@ export function createEngine({
       return [...activation.warnings];
     },
 
-    usesDetector(name, params = {}) {
+    // Adapters can restrict fact collection to the current route. A null
+    // model requests only ordinary rules and observers.
+    usesDetector(name, params = {}, { model, role } = {}) {
       const matches = ({ rule }) => rule.when.detector === name &&
         Object.entries(params).every(([key, value]) => rule.when.params?.[key] === value);
-      return activeRules.some(matches) || observerRules.some(matches);
+      return activeRules.some(matches) || observerRules.some(matches) ||
+        reminders.some(r => (model === undefined || r.profileModel === model) &&
+          (role === undefined || r.rule.when.role === role) && matches(r));
     },
 
     explain() {

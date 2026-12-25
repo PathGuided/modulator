@@ -69,7 +69,7 @@ export MODULATOR_PROFILE_CONTEXT="$PROVIDER/$REVISION/$REASONING"
 node src/cli/modulator.mjs explain --adapter pi --model "$MODEL" --json
 ```
 
-Use an absolute path to a regular file up to 1 MiB, with no linked file or checkout-controlled path. Copy the exact context from the candidate report. The launcher declares provider, revision and reasoning because hosts do not consistently report them. Keep this declaration synchronized with routing and reasoning changes. The host, role and raw model label must match. Session model changes affect subsequent selections. Previously injected messages can remain in context.
+Use an absolute path to a regular file up to 1 MiB, with no linked file or checkout-controlled path. Copy the exact context from the candidate report. The launcher declares provider, revision and reasoning because hosts do not consistently report them. Keep this declaration synchronized with routing and reasoning changes. The host, role and raw model label must match. Session model changes affect subsequent selections. Previously injected messages can remain in context. Claude Code subagents share ordinary session checks. They skip the parent’s profile because their inference settings can differ.
 
 Supported host labels are `pi`, `harness`, `dsh`, `opencode`, `opencode2`, `hermes` and `claude-code`. Use `explain` on hosts supported by that command to see conditional reminder IDs and digests. The engine records each selection using the profile digest. Ordinary rules resolve first on each event. Profile reminders share remaining message budgets and cooldowns. Timing studies and Pi A/B runs ignore personal profiles.
 

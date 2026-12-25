@@ -154,7 +154,7 @@ const checks = [
   { signal: 'prisma-client', path: /\.prisma$/, tools: ['edit', 'write'], check: prismaClient },
 ];
 
-export function inspectStackFile(root, file, tool, enabled = () => true, input) {
+export function inspectStackFile(root, file, tool, enabled = () => true, input, canSupersede = () => true) {
   const applicable = checks.filter(c => enabled(c.signal));
   if (!applicable.length) return [];
   const { ok, relPath, absPath } = resolveInsideCheckout(root, file);
@@ -200,7 +200,7 @@ export function inspectStackFile(root, file, tool, enabled = () => true, input) 
       if (result !== true) return { signal, matched: false, reason: result };
       const hit = { signal, matched: true, reason: 'matched' };
       if (dependency) hit.version = context.version(dependency);
-      if (supersedes) superseded.set(supersedes, signal);
+      if (supersedes && canSupersede(signal, supersedes)) superseded.set(supersedes, signal);
       return hit;
     } catch {
       return { signal, matched: false, reason: 'unavailable project evidence' };
@@ -214,10 +214,14 @@ export function inspectStackFile(root, file, tool, enabled = () => true, input) 
     : row);
 }
 
-export function stackFileFacts(engine, root, role, tool, path, input) {
+export function stackFileFacts(engine, root, role, tool, path, input, model) {
   if (role !== 'build' || !path || !['read', 'edit', 'write'].includes(tool) ||
-      !engine.usesDetector?.('stack_signal')) return {};
-  const checks = inspectStackFile(root, path, tool, signal => engine.usesDetector('stack_signal', { signal }), input);
+      !engine.usesDetector?.('stack_signal', {}, { model, role })) return {};
+  const enabled = signal => engine.usesDetector('stack_signal', { signal }, { model, role });
+  const ordinary = signal => engine.usesDetector('stack_signal', { signal }, { model: null });
+  // A more specific profile signal must never remove an ordinary pack's fallback.
+  const checks = inspectStackFile(root, path, tool, enabled, input,
+    (signal, fallback) => ordinary(signal) || !ordinary(fallback));
   return signalFacts(checks);
 }
 

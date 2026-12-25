@@ -42,14 +42,14 @@ export function compose(entries, asOf) {
     const history = trials.map(t => ({ ...evidence(t), ...t.assessment }));
     const candidate = { target, context: contextOf(target), interventions, history, status: 'research only' };
     candidates.push(candidate);
-    const eligible = trials.filter(({ plan, result }) => plan.design === 'prospective' &&
-      ['build','holdout'].includes(plan.stage) && !plan.profile.arms[plan.primary[0]].length && result.date <= asOf);
-    // A newer negative or withheld decision requires new confirmation. Never
-    // break ties between contradicting studies by filesystem order.
-    const blockedThrough = eligible.filter(t => t.assessment.decision !== 'advance')
+    // Any hold or retirement of this exact treatment vetoes older evidence,
+    // even when the study's stage or control cannot qualify it for deployment.
+    const current = trials.filter(t => t.result.date <= asOf);
+    const blockedThrough = current.filter(t => t.assessment.decision !== 'advance')
       .map(t => t.result.date).sort().at(-1);
-    const positive = eligible.filter(t => t.assessment.decision === 'advance' &&
-      (!blockedThrough || t.result.date > blockedThrough));
+    const positive = current.filter(({ plan, result, assessment }) => assessment.decision === 'advance' &&
+      (!blockedThrough || result.date > blockedThrough) && plan.design === 'prospective' &&
+      ['build','holdout'].includes(plan.stage) && !plan.profile.arms[plan.primary[0]].length);
     const builds = positive.filter(t => t.plan.stage === 'build');
     if (!builds.length) {
       if (blockedThrough) candidate.status = 'held';

@@ -1207,8 +1207,8 @@ export function attachDshModulator(ctx, options = {}) {
         cwd: st.cwd,
         eventType: 'tool_result',
         extraFacts: {
-          ...frameworkFacts(engine, st.cwd, st.role, toolName, pathVal),
-          ...stackFileFacts(engine, st.cwd, st.role, toolName, pathVal, inputObj),
+          ...frameworkFacts(engine, st.cwd, st.role, toolName, pathVal, st.model),
+          ...stackFileFacts(engine, st.cwd, st.role, toolName, pathVal, inputObj, st.model),
         },
         ...st.stackSession.contexts(tracked?.startDigests, exitCode, checked.exitCode),
         role: st.role,

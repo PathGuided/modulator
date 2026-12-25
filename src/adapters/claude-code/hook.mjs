@@ -305,7 +305,10 @@ function saveStack({ session, verified }) {
  * This takes longer as the session grows: about 0.4 s more per hook after 2000 calls. If that becomes too
  * slow, drop old events that have no record, edit or test run.
  */
-function openSession(st, { cfg, active }) {
+function openSession(st, { cfg, active, payload }) {
+  // Subagents share the parent's checks, but their inference route is
+  // independent. Preserve that distinction when replaying the session.
+  const subagent = Boolean(payload.agent_id);
   const { adapter, budgets, mode, recordStore, resolution } = active;
   let replaying = true;
   const engine = active.newEngine({
@@ -334,8 +337,8 @@ function openSession(st, { cfg, active }) {
   const maxElapsedMs = budgets.parent_task_limits?.max_elapsed_ms ?? null;
 
   let runningReview = null;
-  for (const { event, outcomes = [] } of st.entries) {
-    const { actions } = engine.evaluate(event);
+  for (const { event, outcomes = [], subagent: wasSubagent } of st.entries) {
+    const { actions } = engine.evaluate(event, { skipModelProfiles: wasSubagent });
     const settled = actions.flatMap((action) => {
       const saved = outcomes.find((outcome) => outcome.rule_id === action.rule_id);
       if (!saved && action.action_type === 'review' && st.review?.seq === event.seq) {
@@ -371,9 +374,9 @@ function openSession(st, { cfg, active }) {
     };
     const check = validateEvent(event);
     if (!check.ok) throw new Error(`Invalid ${type} event:\n- ${check.errors.join('\n- ')}`);
-    const decision = engine.evaluate(event);
+    const decision = engine.evaluate(event, { skipModelProfiles: subagent });
     const ctx = adapter.createDeliveryContext();
-    const entry = { event };
+    const entry = { event, ...(subagent ? { subagent } : {}) };
     saveOutcomes(entry, adapter.applyDecision(decision, event, ctx));
     st.entries.push(entry);
     st.compacted_reminders = [];
@@ -531,8 +534,8 @@ function onToolResult(session, payload, { cfg, active }) {
     eventType: 'tool_result',
     cwd: cwd ?? st.root,
     extraFacts: {
-      ...frameworkFacts(engine, st.root, st.role, call.tool, call.path),
-      ...stackFileFacts(engine, st.root, st.role, call.tool, call.path, payload.tool_input),
+      ...frameworkFacts(engine, st.root, st.role, call.tool, call.path, payload.agent_id ? null : st.model),
+      ...stackFileFacts(engine, st.root, st.role, call.tool, call.path, payload.tool_input, payload.agent_id ? null : st.model),
     },
     ...session.stack.session.contexts(fromJson(started?.digests), result.exitCode),
     tool: call.tool,
