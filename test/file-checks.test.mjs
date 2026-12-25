@@ -260,6 +260,9 @@ function installTools(t, ...names) {
   });
 }
 
+// A pipe hides the exit code, so these totals must show the result.
+const PYTEST_PASSED = '===== 5 passed in 0.12s =====\n';
+
 const COMMANDS = {
   rust: {
     files: { 'Cargo.toml': '', 'Cargo.lock': '', 'src/lib.rs': '', 'crates/a/Cargo.toml': '', 'crates/a/src/lib.rs': '' },
@@ -279,7 +282,8 @@ const COMMANDS = {
     files: { 'pyproject.toml': '', 'app.py': '', 'tests/unit/test_app.py': '' },
     source: 'app.py',
     accepted: ['pytest', 'pytest -q tests/', 'python -m pytest -x', '.venv/bin/python -m pytest', 'uv run pytest', 'uv run --frozen pytest -q',
-      'poetry run pytest --cov=app', 'source .venv/bin/activate && pytest', 'tox'],
+      'poetry run pytest --cov=app', 'source .venv/bin/activate && pytest', 'tox',
+      'python -m pytest 2>&1 | tail -5', 'uv run pytest -q | tail -3'],
     rejected: ['pytest --collect-only', 'pytest --co -q', 'pytest tests/unit', 'pytest tests/unit/test_app.py', 'pytest test_app.py::test_a',
       'uv run pytest -k app', 'pytest -m "not slow"', 'pytest --lf', 'python app.py', 'cd tests/unit && pytest', 'tox -e lint', 'pip install pytest'],
   },
@@ -303,7 +307,7 @@ for (const [stack, { files, source, accepted, rejected }] of Object.entries(COMM
       assert.equal(s.isOpen(), true, command);
     }
     for (const command of accepted) {
-      await s.bash(command);
+      await s.bash(command, { text: PYTEST_PASSED });
       assert.equal(s.isOpen(), false, command);
       await s.edit(source, `# ${++content}\n`);
     }
@@ -354,7 +358,7 @@ for (const [stack, { all, some }] of Object.entries(AFTER_FAILED_TESTS)) {
     const s = await startSession(t, { files, stackPacks: bundled(stack) });
     await s.edit(source, '1\n');
     const check = async (command, open) => {
-      await s.bash(command);
+      await s.bash(command, { text: PYTEST_PASSED });
       assert.equal(s.isOpen(), open, command);
     };
     for (const command of all) {

@@ -1196,7 +1196,7 @@ const RE_CARGO_FLAG = /^(?:--|-[qrv]+|--(?:quiet|release|verbose|workspace|all|a
 
 /**
  * How much of the tests a command runs: `none` for a build or lint, `some` for a selection by name,
- * otherwise `all`. When unsure, answer `all`, so that a full run always replaces failed tests.
+ * otherwise `all`. When unsure, answer `all`: a missed selection does less harm than holding a full run.
  */
 function testScope(tokens) {
   const words = tokens.slice(tokens.findIndex(token => !RE_ENV_ASSIGN.test(token)));

@@ -15,7 +15,9 @@ After a change to a `.py` or `.pyi` file or a `pyproject.toml`, the finish is he
 - **A project without tests** is not held: pytest then reports that no tests ran, which turns the check off.
 - **If pytest is not installed**, the check is off. Modulator looks for `pytest` on `PATH` and in `.venv` and `venv`, and accepts `uv`, `poetry`, `pdm`, `pipenv` or `tox` if it is installed and the project has its lock or configuration file. The check also turns on once one of the commands has worked.
 
-Limits: a folder named without a slash, such as `pytest unit`, counts as the whole suite. An option with a slash in its value, such as `--cov=src/app`, does not count.
+**With an output pipe**, such as `python -m pytest 2>&1 | tail -5`, a run counts if pytest's totals are visible. It does not count through `head` or `grep`, and neither does a piped `tox` or `make test`.
+
+Limits: only the forms above count. After a pass in another form, such as `python3.12 -m pytest`, `.venv/bin/python3 -m pytest` or `coverage run -m pytest`, the finish is still refused. A folder named without a slash, such as `pytest unit`, counts as the whole suite. An option with a slash in its value, such as `--cov=src/app`, does not count.
 
 Ruff has no rule of its own, because many projects configure it only for formatting. If your project must pass `ruff check`, add it with [your own rule](../../README.md#require-a-command-after-editing-files).
 
