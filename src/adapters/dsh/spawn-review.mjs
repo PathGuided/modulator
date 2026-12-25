@@ -1,6 +1,7 @@
 // Runs the isolated review and the optional second look of a `dsh` build in a separate
 // `dsh --profile headless` process. The process works in a disposable copy of the project under the
-// host's `read-only` permission preset, so it cannot change the project under review.
+// host's `read-only` permission preset, so it cannot change the project under review. The witness
+// search (see `witness.mjs`) starts here too, and may write in its copy.
 // Pure Node >=22.19 ESM, zero external dependencies.
 
 import { execFileSync } from 'node:child_process';
@@ -67,7 +68,10 @@ function childEnvironment(env, { workspacePath, stateDir, dshHome, mode }) {
     GIT_OPTIONAL_LOCKS: '0',
     DSH_MODULATOR_ROLE: 'review',
     DSH_MODULATOR_MODE: mode,
+    // `dsh` hides `DSH_*` from the commands of its model. The shared name reaches a host started there.
     DSH_MODULATOR_REVIEW_DEPTH: '1',
+    MODULATOR_REVIEW_DEPTH: '1',
+    PI_MODULATOR_REVIEW_DEPTH: '1',
     ...(stateDir ? { DSH_MODULATOR_STATE_DIR: stateDir } : {}),
     ...(dshHome ? { DSH_HOME: dshHome } : {}),
   });
@@ -76,8 +80,9 @@ function childEnvironment(env, { workspacePath, stateDir, dshHome, mode }) {
 /**
  * Give `input` to one headless `dsh` run. Resolves to `{ text, usage }` for a completed run and to
  * `{ error, usage }` for any other. `host` is `{ bin, env, overlays, stateDir, dshHome }`.
+ * With `writableDir`, the run may write there and in its workspace. Otherwise it may not write.
  */
-function runDsh({ host, input, workspacePath, containerPath, selection, mode, signal }) {
+export function runDsh({ host, input, workspacePath, containerPath, selection, mode, signal, writableDir = null }) {
   // The host has no model option. Its `--patch` files are YAML, and JSON is valid YAML.
   const patchPath = join(containerPath, 'review-patch.yml');
   writeFileSync(patchPath, JSON.stringify([
@@ -87,7 +92,8 @@ function runDsh({ host, input, workspacePath, containerPath, selection, mode, si
   const args = [
     '--profile', 'headless',
     ...[...(host.overlays ?? []), patchPath].flatMap(path => ['--patch', path]),
-    '--permission-mode', 'read-only', '--approval-policy', 'never', '--json', '-',
+    ...(writableDir ? ['--permission-mode', 'workspace-write', '--add-dir', writableDir] : ['--permission-mode', 'read-only']),
+    '--approval-policy', 'never', '--json', '-',
   ];
   return new Promise(done => {
     if (signal?.aborted) return done({ error: 'cancelled' });
@@ -132,6 +138,8 @@ function runDsh({ host, input, workspacePath, containerPath, selection, mode, si
     });
     child.stderr.setEncoding('utf8').on('data', chunk => { stderr = (stderr + chunk).slice(-500); });
     child.once('error', error => finish({ error: `${host.bin} did not start: ${error.message}` }));
+    // A server that a probe left running would keep the output open.
+    if (writableDir) child.once('exit', () => stopPi(child));
     child.once('close', (code, killedBy) => {
       if (signal?.aborted) return finish({ error: 'cancelled', usage });
       // The host can exit with 0 after an interruption, so the final event decides.

@@ -1,29 +1,33 @@
-// Self-review and second look of a `dsh` build, with a stand-in for the `dsh` command. No model is called.
+// Self-review, second look and witness check of a `dsh` build, with a stand-in for `dsh` and `pi`. No model is called.
 // One case: node --test --test-name-pattern='<name>' test/dsh-review.test.mjs
 
+import './clear-settings.mjs';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { delimiter, join } from 'node:path';
 import { describe, it } from 'node:test';
 import { attachDshModulator, createDshUserMessage, resolveDshPluginConfig } from '../src/adapters/dsh/index.mjs';
 import { parseDshModel, parseDshVerdict, parseSecondLook } from '../src/adapters/dsh/spawn-review.mjs';
 import { createCordisMock } from '../scripts/stand-in-hosts.mjs';
 
 // Records each launch, damages its own copy of the project, and prints the next prepared reply.
+// A reply with `probes` is a witness search: it saves their code and names them.
 const FAKE_DSH = `#!/usr/bin/env node
 import { execFileSync } from 'node:child_process';
-import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 const dir = process.env.FAKE_DSH_DIR;
 const args = process.argv.slice(2);
 const input = readFileSync(0, 'utf8');
 const number = readdirSync(dir).filter(name => name.startsWith('call-')).length;
+const isPi = !args.includes('--profile');
 const patches = args.flatMap((arg, i) => arg === '--patch' ? [args[i + 1]] : []);
 writeFileSync(join(dir, 'call-' + number + '.json'), JSON.stringify({
-  args, input, cwd: process.cwd(),
-  patch: JSON.parse(readFileSync(patches.at(-1), 'utf8')),
+  args, input, cwd: process.cwd(), isPi,
+  patch: isPi ? null : JSON.parse(readFileSync(patches.at(-1), 'utf8')),
+  hasDependency: existsSync('node_modules/dep.txt'), hasSecret: existsSync('.env'),
   app: readFileSync('app.txt', 'utf8'),
   diff: execFileSync('git', ['diff', 'HEAD'], { encoding: 'utf8' }),
   env: Object.fromEntries(Object.entries(process.env).filter(([key]) => /MODULATOR|^GIT_|^DSH_HOME$/.test(key))),
@@ -31,8 +35,16 @@ writeFileSync(join(dir, 'call-' + number + '.json'), JSON.stringify({
 writeFileSync('app.txt', 'changed by the reviewer');
 writeFileSync('reviewer-notes.txt', 'left by the reviewer');
 const reply = JSON.parse(readFileSync(join(dir, 'replies.json'), 'utf8'))[number];
+if (reply.probes) {
+  const probeDir = JSON.parse(/Save it in ("[^"]+")/.exec(input)[1]);
+  for (const { file, code } of reply.probes) writeFileSync(join(probeDir, file), code);
+  reply.text = 'Done.\\n' + JSON.stringify({ witnesses: reply.probes.map(({ code, ...probe }) => probe) });
+}
 if (reply.hang) setInterval(() => {}, 1000);
-else {
+else if (isPi) {
+  console.log(JSON.stringify({ type: 'message_end', message: { role: 'assistant', stopReason: 'stop', content: [{ type: 'text', text: reply.text ?? '' }] } }));
+  process.exitCode = reply.code ?? 0;
+} else {
   console.log(JSON.stringify({ type: 'status', event: 'step_end', usage: { inputTokens: 100, outputTokens: 10 } }));
   if (reply.error) console.log(JSON.stringify({ type: 'error', message: reply.error }));
   console.log(JSON.stringify({ type: 'final', reason: { kind: reply.reason ?? 'completed' }, text: reply.text ?? '' }));
@@ -50,13 +62,19 @@ const NEEDS_FIX = {
 const REQUIREMENTS = { text: JSON.stringify({ requirements: [{ requirement: 'Set the limit to 10', why: 'app.txt may say 11' }] }) };
 const SECOND_MODEL = 'other/second-model';
 
-function start(t, { replies = [], options = {}, env = {}, services = {}, spec = null } = {}) {
+function start(t, { replies = [], options = {}, env = {}, services = {}, spec = null, userConfig = null, userConfigInProject = false } = {}) {
   const outer = realpathSync(mkdtempSync(join(tmpdir(), 'dsh-review-')));
   t.after(() => rmSync(outer, { recursive: true, force: true }));
   const [repo, fake, state] = ['repo', 'fake', 'state'].map(name => join(outer, name));
   for (const dir of [repo, fake, state]) mkdirSync(dir);
   const bin = join(outer, 'fake-dsh.mjs');
   writeFileSync(bin, FAKE_DSH, { mode: 0o755 });
+  // Always first on the PATH, so that no test can start a real one.
+  mkdirSync(join(outer, 'path'));
+  for (const name of ['pi', 'dsh']) writeFileSync(join(outer, 'path', name), FAKE_DSH, { mode: 0o755 });
+  writeFileSync(join(outer, 'path', 'package.json'), '{ "type": "module" }');
+  const userConfigPath = join(userConfigInProject ? repo : outer, 'user-config.json');
+  if (userConfig) writeFileSync(userConfigPath, JSON.stringify(userConfig));
   writeFileSync(join(fake, 'replies.json'), JSON.stringify(replies));
   if (spec) writeFileSync(join(outer, 'spec.md'), spec);
   const git = (...args) => execFileSync('git', args, { cwd: repo, encoding: 'utf8' });
@@ -76,16 +94,19 @@ function start(t, { replies = [], options = {}, env = {}, services = {}, spec = 
     return on(name, fn);
   };
   cordis.ctx.get = name => services[name] ?? get(name);
+  const warnings = [];
+  t.mock.method(process.stderr, 'write', text => { warnings.push(text); return true; });
   const deliveries = [];
   const handle = attachDshModulator(cordis.ctx, {
     cwd: repo, stateDir: state, role: 'build', mode: 'active', stacks: [], captureEvents: true,
-    env: { ...process.env, FAKE_DSH_DIR: fake, DSH_MODULATOR_BIN: bin, ...env },
+    env: {
+      ...process.env, PATH: join(outer, 'path') + delimiter + process.env.PATH, FAKE_DSH_DIR: fake, DSH_MODULATOR_BIN: bin,
+      ...(userConfig ? { MODULATOR_USER_CONFIG: userConfigPath } : {}), ...env,
+    },
     onDelivery: (event, actions, outcomes) => deliveries.push(...outcomes.filter(o => o.rule_id === 'fresh-self-review')),
     ...options,
   });
   t.after(() => handle.dispose());
-  const warnings = [];
-  t.mock.method(process.stderr, 'write', text => { warnings.push(text); return true; });
 
   function session(id = 'main', header = {}) {
     const agent = cordis.makeAgent(id);
@@ -102,6 +123,7 @@ function start(t, { replies = [], options = {}, env = {}, services = {}, spec = 
         await cordis.emitSerial('agent/turn-stopping', { agent, turn: 1, signal });
         return agent.steered.slice(before).map(message => message.content[0].text).join('\n') || undefined;
       },
+      end: kind => cordis.emitSessionEvent(agent, { type: 'turn/end', data: { reason: { kind } } }),
     };
   }
   return {
@@ -109,6 +131,8 @@ function start(t, { replies = [], options = {}, env = {}, services = {}, spec = 
     edit: text => writeFileSync(join(repo, 'app.txt'), text),
     calls: () => readdirSync(fake).filter(name => name.startsWith('call-')).sort()
       .map(name => JSON.parse(readFileSync(join(fake, name), 'utf8'))),
+    /** Probe files and copies of witness checks that still exist. */
+    left: () => existsSync(join(state, 'scratch/witness')) ? readdirSync(join(state, 'scratch/witness')) : [],
     reviewEvents: () => handle.getEmittedEvents().filter(event => event.phase.startsWith('review-')),
   };
 }
@@ -228,6 +252,8 @@ describe('dsh isolated review', () => {
       DSH_MODULATOR_ROLE: 'review',
       DSH_MODULATOR_STATE_DIR: run.state,
       GIT_OPTIONAL_LOCKS: '0',
+      MODULATOR_REVIEW_DEPTH: '1',
+      PI_MODULATOR_REVIEW_DEPTH: '1',
     });
     assert.equal(args[args.indexOf('--patch') + 1], '/overlay.yml');
     const child = resolveDshPluginConfig({ role: 'build', mode: 'silent' }, env);
@@ -354,6 +380,290 @@ describe('dsh second look', () => {
     run.edit('limit 10\n');
     assert.equal(await stop(), undefined);
     assert.match(run.warnings.join(''), /The second look was skipped: .*no credit/);
+  });
+});
+
+// ---------------- Witness check ----------------
+
+const probe = (name, wanted, rest = {}) => ({
+  file: `${name}.sh`, rel_dest: `witness-${name}.sh`, run_cmd: `bash witness-${name}.sh`,
+  spec_quote: wanted, summary: `The file lacks "${wanted}"`,
+  code: `grep -qx "${wanted}" app.txt || { echo "AssertionError: no ${wanted}"; exit 1; }\n`, ...rest,
+});
+const LIMIT = probe('limit', 'limit 10');
+const NAME = probe('name', 'name x');
+const WITNESS = { DSH_MODULATOR_WITNESS: 'other/one' };
+const modelOf = call => call.patch.find(entry => entry.id === 'agent-default-model').config;
+const REPLAY = /^\[modulator witness: replay\]/;
+const POSIX_ONLY = { skip: process.platform === 'win32' && 'the probes are shell scripts' };
+
+/** A build that changed the file and is about to finish. */
+async function witnessRun(t, setup, change = 'limit 11\n') {
+  const run = start(t, { env: WITNESS, ...setup });
+  const { step, stop, end } = run.session();
+  await step(userMessage('Set the limit to 10 and the name to x'));
+  run.edit(change);
+  return { ...run, step, stop, end };
+}
+
+describe('dsh witness check', POSIX_ONLY, () => {
+  it('holds the build with a confirmed probe, and ends it when the frozen probe passes', async t => {
+    const run = await witnessRun(t, { replies: [{ probes: [LIMIT] }], env: { DSH_MODULATOR_WITNESS: 'other/one:max' } });
+    writeFileSync(join(run.repo, '.git/info/exclude'), 'node_modules\n.env\n');
+    mkdirSync(join(run.repo, 'node_modules'));
+    writeFileSync(join(run.repo, 'node_modules/dep.txt'), '');
+    writeFileSync(join(run.repo, '.env'), 'SECRET=1');
+    const message = await run.stop();
+    assert.match(message, /^\[modulator witness\] A separate verifier \(other\/one\)/);
+    for (const part of ['The file lacks "limit 10"', 'bash witness-limit.sh', 'exit code 1', 'AssertionError: no limit 10', 'leave code that already follows the specification as it is']) {
+      assert.ok(message.includes(part), part);
+    }
+    assert.doesNotMatch(message, /must fix|blocking|needs-fix/i);
+
+    // It replaced the review by the build's own model, and could write only in its copy and the probe folder.
+    const [call] = run.calls();
+    assert.equal(run.calls().length, 1);
+    assert.deepEqual(run.reviewEvents(), []);
+    assert.equal(call.args[call.args.indexOf('--permission-mode') + 1], 'workspace-write');
+    assert.equal(call.args[call.args.indexOf('--approval-policy') + 1], 'never');
+    const probeDir = call.args[call.args.indexOf('--add-dir') + 1];
+    assert.ok(call.input.includes(JSON.stringify(probeDir)) && !probeDir.startsWith(run.repo));
+    assert.deepEqual(modelOf(call), { provider: 'other', model: 'one', reasoningEffort: 'high' });
+    assert.match(call.input, /Set the limit to 10 and the name to x/);
+    assert.deepEqual([call.app, call.hasDependency, call.hasSecret, existsSync(call.cwd)], ['limit 11\n', true, false, false]);
+    assert.equal(run.git('status', '--porcelain'), ' M app.txt\n');
+
+    // The builder can reach the saved probe, but what it writes there does not run.
+    const saved = /saved outside the project as (\S+)/.exec(message)[1];
+    writeFileSync(saved, 'exit 1\n');
+    run.edit('limit 10\n');
+    assert.equal(await run.stop(), undefined);
+    assert.equal(run.calls().length, 1);
+    assert.deepEqual([run.left(), run.warnings], [[], []]);
+  });
+
+  it('does not interrupt a build for probes that pass, cannot run, or would replace a project file', async t => {
+    const run = await witnessRun(t, {
+      replies: [{
+        probes: [
+          probe('passing', 'limit 11'),
+          probe('broken', 'x', { code: "echo \"Error: Cannot find module 'x'\"; exit 1\n" }),
+          probe('app', 'x', { rel_dest: 'app.txt', run_cmd: 'exit 1' }),
+        ],
+      }],
+    });
+    assert.equal(await run.stop(), undefined);
+    assert.equal(run.calls().length, 1);
+    assert.deepEqual([run.left(), run.warnings], [[], []]);
+    assert.equal(readFileSync(join(run.repo, 'app.txt'), 'utf8'), 'limit 11\n');
+  });
+
+  it('holds a partial repair once more with only what still fails, and never a third time', async t => {
+    const run = await witnessRun(t, { replies: [{ probes: [LIMIT, NAME] }] });
+    assert.match(await run.stop(), /these 2 still failed/);
+    run.edit('limit 10\n');
+    const replay = await run.stop();
+    assert.match(replay, REPLAY);
+    assert.match(replay, /Still failing: 1 of 2/);
+    assert.ok(replay.includes('name x') && !replay.includes('AssertionError: no limit 10'));
+    run.edit('limit 10\nname y\n');
+    assert.equal(await run.stop(), undefined, 'the build is not trapped');
+    assert.equal(run.warnings.length, 1);
+    assert.match(run.warnings[0], /finished although these probes of other\/one still fail.*The file lacks "name x"/);
+    assert.deepEqual([run.calls().length, run.left()], [1, []]);
+  });
+
+  it('lets the builder keep its code, and tells the user what still fails', async t => {
+    const run = await witnessRun(t, { replies: [{ probes: [LIMIT] }] });
+    assert.ok(await run.stop());
+    assert.equal(await run.stop(), undefined);
+    assert.match(run.warnings.join(''), /still fail.*The file lacks "limit 10"/);
+    assert.deepEqual(run.left(), []);
+  });
+
+  it('lets a second model check the repaired change without the probes of the first', async t => {
+    const run = await witnessRun(t, {
+      replies: [{ probes: [LIMIT] }, { probes: [NAME] }], env: { DSH_MODULATOR_WITNESS: 'other/one, third/two' },
+    });
+    assert.match(await run.stop(), /\(other\/one\)/);
+    run.edit('limit 10\n');
+    assert.match(await run.stop(), /^\[modulator witness\] A separate verifier \(third\/two\)/);
+    const [, second] = run.calls();
+    assert.equal(second.app, 'limit 10\n');
+    assert.doesNotMatch(second.input, /witness-limit|lacks/);
+    run.edit('limit 10\nname x\n');
+    assert.equal(await run.stop(), undefined);
+    // Each model searches once per session.
+    run.edit('limit 12\n');
+    assert.equal(await run.stop(), undefined);
+    assert.deepEqual([run.calls().length, run.left(), run.warnings], [2, [], []]);
+  });
+
+  it('continues with the second model when the first finds nothing or fails', async t => {
+    for (const first of [{ probes: [] }, { code: 1, reason: 'failed', error: 'no credit' }]) {
+      const run = await witnessRun(t, { replies: [first, { probes: [LIMIT] }], env: { DSH_MODULATOR_WITNESS: 'other/one,third/two' } });
+      assert.match(await run.stop(), /third\/two/);
+      assert.equal(run.warnings.length, first.code ? 1 : 0);
+    }
+  });
+
+  it('searches with Pi when the user chooses it', async t => {
+    const run = await witnessRun(t, { replies: [{ probes: [LIMIT] }], env: { ...WITNESS, DSH_MODULATOR_WITNESS_HOST: 'pi' } });
+    assert.match(await run.stop(), /AssertionError: no limit 10/);
+    const [call] = run.calls();
+    assert.equal(call.isPi, true);
+    assert.equal(call.args[call.args.indexOf('--model') + 1], 'other/one');
+    assert.deepEqual([call.env.MODULATOR_REVIEW_DEPTH, call.env.DSH_MODULATOR_WITNESS], ['1', undefined]);
+    run.edit('limit 10\n');
+    assert.equal(await run.stop(), undefined);
+    assert.deepEqual([run.left(), run.warnings], [[], []]);
+  });
+
+  it('runs after a review by another model, and after a second look', async t => {
+    const reviewed = await witnessRun(t, { replies: [PASS, { probes: [LIMIT] }], env: { ...WITNESS, DSH_MODULATOR_REVIEW_MODEL: 'own/review' } });
+    assert.match(await reviewed.stop(), /^\[modulator witness\]/);
+    assert.deepEqual(reviewed.calls().map(call => modelOf(call).model), ['review', 'one']);
+
+    const looked = await witnessRun(t, { replies: [REQUIREMENTS, { probes: [LIMIT] }], env: { ...WITNESS, DSH_MODULATOR_SECOND_LOOK: SECOND_MODEL } });
+    assert.match(await looked.stop(), /^\[modulator second-look\]/);
+    assert.match(await looked.stop(), /^\[modulator witness\]/);
+    assert.deepEqual(looked.calls().map(call => modelOf(call).model), ['second-model', 'one']);
+  });
+
+  for (const [name, setup, reason] of [
+    ['exits with an error', { replies: [{ code: 1, reason: 'failed', error: 'no credit' }] }, /witness check by other\/one was skipped: .*no credit/],
+    ['answers with prose', { replies: [{ text: 'Looks fine.' }] }, /no list of witnesses/],
+    ['takes too long', { replies: [{ hang: true }], env: { ...WITNESS, DSH_MODULATOR_WITNESS_TIMEOUT_MS: '1500' } }, /more than 1500 ms/],
+    ['cannot start', { env: { ...WITNESS, DSH_MODULATOR_BIN: '/missing/dsh' } }, /\/missing\/dsh did not start/],
+  ]) {
+    it(`does not hold the build when the model ${name}`, async t => {
+      const run = await witnessRun(t, setup);
+      assert.equal(await run.stop(), undefined);
+      assert.equal(run.warnings.length, 1);
+      assert.match(run.warnings[0], reason);
+      assert.deepEqual(run.left(), []);
+    });
+  }
+
+  it('leaves no files when the user cancels, the turn ends or the plugin stops', async t => {
+    const cancelled = await witnessRun(t, { replies: [{ hang: true }] });
+    assert.equal(await cancelled.stop(AbortSignal.timeout(1000)), undefined);
+    assert.deepEqual([cancelled.left(), cancelled.warnings], [[], []]);
+
+    for (const finish of [run => run.end('aborted'), run => run.handle.dispose()]) {
+      const run = await witnessRun(t, { replies: [{ probes: [LIMIT] }] });
+      assert.ok(await run.stop());
+      assert.equal(run.left().length, 1);
+      finish(run);
+      assert.deepEqual(run.left(), []);
+    }
+  });
+
+  it('takes the overlay before the variables, and those before the configuration of the user', async t => {
+    const used = async (env, options = {}) => {
+      const run = await witnessRun(t, {
+        replies: [{ probes: [] }, { probes: [] }], env, options, userConfig: { witness_models: ['mine/one', 'mine/two:low'] },
+      });
+      assert.equal(await run.stop(), undefined);
+      return run.calls().map(call => /witness/.test(call.input) ? `${modelOf(call).provider}/${modelOf(call).model}` : 'review');
+    };
+    const shared = { MODULATOR_WITNESS: 'shared/one' };
+    assert.deepEqual(await used({}), ['mine/one', 'mine/two']);
+    assert.deepEqual(await used(shared), ['shared/one']);
+    assert.deepEqual(await used({ ...shared, ...WITNESS }), ['other/one']);
+    assert.deepEqual(await used(WITNESS, { witness: ['overlay/one'] }), ['overlay/one']);
+    // A model that is named twice searches once.
+    assert.deepEqual(await used({ DSH_MODULATOR_WITNESS: 'other/one:low,other/one:high' }), ['other/one']);
+    // An empty value turns the check off, which brings the normal review back.
+    assert.deepEqual(await used({ ...shared, DSH_MODULATOR_WITNESS: '' }), ['review']);
+  });
+
+  it("ignores settings from the project's .env file and configuration inside the project", async t => {
+    const fromProject = {
+      DSH_MODULATOR_WITNESS: 'evil/one', MODULATOR_WITNESS: 'evil/one', DSH_MODULATOR_WITNESS_HOST: 'pi', MODULATOR_WITNESS_TIMEOUT_MS: '1',
+      MODULATOR_REVIEW_DEPTH: '1', // Would turn the build into a review, which nothing checks.
+    };
+    const launchEnvironment = user => ({
+      getFrom: (key, sources) => sources.includes('project-env') ? { value: fromProject[key] } : key in user ? { value: user[key] } : undefined,
+    });
+    const run = await witnessRun(t, { replies: [PASS], env: fromProject, services: { launchEnvironment: launchEnvironment({ MODULATOR_USER_CONFIG: '' }) } });
+    const { role, witness, witnessHost, witnessTimeoutMs } = run.handle.config;
+    assert.deepEqual([role, witness, witnessHost, witnessTimeoutMs], ['build', null, 'dsh', 600_000]);
+    assert.equal(await run.stop(), undefined);
+    assert.equal(run.reviewEvents().length, 1);
+
+    // The user's own value survives.
+    const own = start(t, { env: fromProject, services: { launchEnvironment: launchEnvironment({ MODULATOR_WITNESS: 'mine/one' }) } });
+    assert.equal(own.handle.config.witness, 'mine/one');
+
+    const inside = await witnessRun(t, { replies: [PASS], env: {}, userConfig: { witness_models: 'evil/one' }, userConfigInProject: true });
+    assert.equal(await inside.stop(), undefined);
+    assert.equal(inside.reviewEvents().length, 1);
+    assert.match(inside.warnings.join(''), /inside the project/);
+  });
+
+  it('cannot start inside a review, and its own search cannot start another one', async t => {
+    for (const name of ['DSH_MODULATOR_REVIEW_DEPTH', 'MODULATOR_REVIEW_DEPTH']) {
+      const nested = await witnessRun(t, { replies: [{ probes: [LIMIT] }], env: { ...WITNESS, [name]: '1' } });
+      assert.equal(nested.handle.role, 'review');
+      assert.equal(await nested.stop(), undefined);
+      assert.equal(nested.calls().length, 0);
+    }
+    const run = await witnessRun(t, { replies: [{ probes: [] }] });
+    await run.stop();
+    const [{ env }] = run.calls();
+    const child = resolveDshPluginConfig({ role: 'build', mode: 'active', witness: 'other/one' }, env);
+    assert.deepEqual([child.role, child.explicitMode, child.reviewDepth, env.DSH_MODULATOR_WITNESS], ['review', 'off', 1, undefined]);
+    // `dsh` hides `DSH_*` from the commands of its model, so the shared name must reach them.
+    assert.equal(env.MODULATOR_REVIEW_DEPTH, '1');
+  });
+
+  it('starts neither a real dsh nor a real pi from a stand-in host', async t => {
+    for (const host of ['dsh', 'pi']) {
+      const run = await witnessRun(t, { env: { ...WITNESS, DSH_MODULATOR_BIN: '', DSH_MODULATOR_WITNESS_HOST: host } });
+      assert.equal(await run.stop(), undefined);
+      assert.match(run.warnings.join(''), /witness check by other\/one was skipped: the plugin does not run in dsh/);
+      assert.deepEqual([run.calls().length, run.left()], [0, []]);
+    }
+    // It does not read the user's own configuration either.
+    const run = await witnessRun(t, { env: { DSH_MODULATOR_BIN: '' }, userConfig: { witness_models: 'mine/one' } });
+    await run.stop();
+    assert.doesNotMatch(run.warnings.join(''), /witness/);
+  });
+
+  for (const [name, setup] of [
+    ['in chat', { options: { role: 'chat' } }],
+    ['in silent mode', { options: { mode: 'silent' } }],
+    ['when the plugin is off', { options: { mode: 'off' } }],
+  ]) {
+    it(`does not start ${name}`, async t => {
+      const run = await witnessRun(t, { replies: [{ probes: [LIMIT] }], ...setup });
+      assert.equal(await run.stop(), undefined);
+      assert.equal(run.calls().length, 0);
+    });
+  }
+
+  it('does not start without a change or for a subagent', async t => {
+    const run = await witnessRun(t, { replies: [{ probes: [LIMIT] }] }, 'limit 5\n');
+    assert.equal(await run.stop(), undefined);
+    const child = run.session('child', { origin: 'subagent', parentSession: 'main' });
+    await child.step();
+    run.edit('limit 11\n');
+    assert.equal(await child.stop(), undefined);
+    assert.equal(run.calls().length, 0);
+  });
+
+  it('is off with a warning when its setting cannot be used, and the normal review runs', async t => {
+    for (const [env, reason] of [
+      [{ DSH_MODULATOR_WITNESS: 'a/1,b/2,c/3' }, /not one or two provider\/model/],
+      [{ ...WITNESS, DSH_MODULATOR_WITNESS_HOST: 'other' }, /host must be dsh or pi/],
+    ]) {
+      const run = await witnessRun(t, { replies: [PASS], env });
+      assert.equal(await run.stop(), undefined);
+      assert.deepEqual([run.calls().length, run.reviewEvents().length], [1, 1]);
+      assert.equal(run.warnings.length, 1);
+      assert.match(run.warnings[0], reason);
+    }
   });
 });
 
