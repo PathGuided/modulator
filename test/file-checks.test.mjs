@@ -271,7 +271,7 @@ const COMMANDS = {
   rust: {
     files: { 'Cargo.toml': '', 'Cargo.lock': '', 'src/lib.rs': '', 'crates/a/Cargo.toml': '', 'crates/a/src/lib.rs': '' },
     source: 'src/lib.rs',
-    accepted: ['cargo test', 'cargo test --no-run', 'cargo check --all-targets', 'cargo clippy --workspace -- -D warnings',
+    accepted: ['cargo test', 'cargo test --no-run', 'cargo test --workspace', 'cargo check --all-targets', 'cargo check --workspace --all-targets', 'cargo clippy --workspace -- -D warnings',
       'cargo build 2>&1', 'RUST_BACKTRACE=1 cargo test -- --test-threads=1', 'make test'],
     rejected: ['cargo test -p a', 'cargo check --lib', 'cargo test --test api', 'cargo test --help', 'cargo fmt', 'cargo --version',
       'cd crates/a && cargo test', 'cargo test | tail -3', 'cargo test || true'],
