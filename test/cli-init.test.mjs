@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os';
 import { delimiter, dirname, join } from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { resolveReviewConfig } from '../src/adapters/claude-code/spawn-review.mjs';
+import { resolveReviewConfig } from '../src/adapters/claude-code/index.mjs';
 import { resolveDshPluginConfig } from '../src/adapters/dsh/plugin.mjs';
 import { SCHEMA_VERSIONS } from '../src/contracts/index.mjs';
 import { runCli } from '../src/cli/modulator.mjs';
@@ -151,6 +151,33 @@ test('the dsh command from init creates a patch that names the plugin', { skip: 
   assert.ok(existsSync(JSON.parse(name)));
 });
 
+// node --test --test-name-pattern='Claude Code' test/cli-init.test.mjs
+test('the Claude Code commands from init create working hook settings and pass on the chosen reviewers', { skip: process.platform === 'win32' }, t => {
+  const ws = workspace(t);
+  ws.install('claude');
+  const commands = (...args) => ws.run(['init', '--dry-run', '--json', ...args]).json().harnesses.find(h => h.id === 'claude').commands;
+  execFileSync('/bin/sh', ['-c', commands()[0]], { env: { HOME: ws.home, PATH: dirname(process.execPath) } });
+  const settings = JSON.parse(readFileSync(join(ws.home, 'modulator-claude.json'), 'utf8'));
+  assert.equal(settings.env.CLAUDE_MODULATOR_ROLE, 'build');
+  assert.ok(existsSync(settings.hooks.Stop[0].hooks[0].args[0]));
+
+  for (const [args, review, secondLook] of [
+    [[], null, null],
+    [['--review-model', 'anthropic/one'], ['claude', 'one'], null],
+    [['--second-look', 'acme/two'], null, ['pi', 'acme/two']],
+    [['--review-model', 'acme/one', '--second-look', 'anthropic/two'], ['pi', 'acme/one'], ['claude', 'two']],
+  ]) {
+    const assignments = commands(...args)[1].split('claude --settings')[0].trim().split(' ').filter(Boolean);
+    const config = resolveReviewConfig(Object.fromEntries(assignments.map(pair => pair.split('='))));
+    const chosen = reviewer => reviewer && [reviewer.kind, reviewer.model];
+    assert.deepEqual([chosen(config.review), chosen(config.secondLook)], [review, secondLook], args.join(' '));
+
+    const { harnesses: [{ note }], notes } = ws.run(['init', '--dry-run', '--json', ...args]).json();
+    assert.deepEqual(notes, [], 'the command uses each option');
+    assert.equal(/Pi, which is not on PATH/.test(note), [review, secondLook].some(reviewer => reviewer?.[0] === 'pi'), note);
+  }
+});
+
 // node --test --test-name-pattern='init routes dsh' test/cli-init.test.mjs
 test('init routes dsh review and second look independently without Pi', t => {
   const ws = workspace(t);
@@ -183,23 +210,6 @@ test('init passes the chosen review model, second look and mode to the commands,
     assert.ok(harness.commands[0].endsWith('--mode silent ' + args.join(' ')), harness.commands[0]);
     assert.deepEqual(Object.keys(config), ['schema_version', 'mode']);
   }
-});
-
-// node --test --test-name-pattern='Claude Code command' test/cli-init.test.mjs
-test('the Claude Code command from init prints settings that its adapter reads, with Pi models only if Pi is there', { skip: process.platform === 'win32' }, t => {
-  const ws = workspace(t);
-  const settings = () => {
-    const { harnesses } = ws.run(['init', '--dry-run', '--json', '--review-model', 'acme/review', '--second-look', 'acme/extra']).json();
-    const [command] = harnesses.find(h => h.id === 'claude').commands;
-    return JSON.parse(execFileSync('/bin/sh', ['-c', command], { cwd: ws.outer, encoding: 'utf8' }));
-  };
-  ws.install('claude');
-  const alone = settings();
-  assert.ok(existsSync(alone.hooks.Stop[0].hooks[0].args[0]));
-  assert.deepEqual(alone.env, { CLAUDE_MODULATOR_ROLE: 'build' });
-  ws.install('pi');
-  const { review, secondLook } = resolveReviewConfig(settings().env);
-  assert.deepEqual([review.kind, review.model, secondLook.kind, secondLook.model], ['pi', 'acme/review', 'pi', 'acme/extra']);
 });
 
 test('init reports Pi provider names and never a credential', t => {

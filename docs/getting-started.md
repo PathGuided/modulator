@@ -51,8 +51,8 @@ It detects the project's [stacks](cli-and-configuration.md#automatic-stack-packs
 - **Existing config:** `init` does not change a config that differs from the new one. `--force` replaces the whole file and names the settings it removed.
 - **New stacks:** a `stacks` list replaces automatic detection. Run `modulator init --force` after you add a stack. Without a detected stack, `init` leaves the list out, so detection stays on.
 - **OpenCode:** it cannot hold a finish, so it does not start when the config names a stack with a finish check. The printed command turns those checks off with `OPENCODE_MODULATOR_DISABLE_RULES`.
-- **Another model for the review:** `--review-model <provider/model>` adds the model to the printed Pi, `dsh` and `modulator-harness` commands. The config cannot store it.
-- **An extra check after review:** `--second-look <provider/model>` adds a separate [second look](headless-harness.md) to the `modulator-harness` and [`dsh`](adapters/dsh-adapter.md#second-look) build commands. You can choose different models for the two steps. Pi only has one review, so its command uses `--review-model` if supplied and otherwise uses the model named by `--second-look`.
+- **Another model for the review:** `--review-model <provider/model>` adds the model to the printed Pi, `dsh`, Claude Code and `modulator-harness` commands. The config cannot store it.
+- **An extra check after review:** `--second-look <provider/model>` adds a separate [second look](headless-harness.md) to the `modulator-harness`, [`dsh`](adapters/dsh-adapter.md#second-look) and [Claude Code](adapters/claude-code-adapter.md#isolated-review-and-second-look) build commands. You can choose different models for the two steps. Pi only has one review, so its command uses `--review-model` if supplied and otherwise uses the model named by `--second-look`.
 - **Credentials:** to count providers, `init` parses Pi's `auth.json` and `models.json` on your machine and keeps only the provider names. It does not print or store anything else from them.
 - **Other options:** `--mode <active|silent|off>`, `--cwd <dir>` and `--json`.
 
@@ -116,6 +116,16 @@ dsh --profile headless --patch ./modulator-patch.yml "Implement and verify the c
 
 See the [`dsh` adapter guide](./adapters/dsh-adapter.md) for YAML config keys and tool-mapping details.
 
+### Claude Code (`3/7` capabilities, `4/7` with a reviewer)
+
+`modulator init` prints two commands. The first writes the hook settings to a file in your home folder, and the second starts Claude Code with them:
+
+```sh
+claude --settings "$HOME/modulator-claude.json"
+```
+
+In the `build` role, a finish is held while a required check is open. Reviews are off until you choose a reviewer, because each one is billed. To load the hooks in every session of a project, put them in `.claude/settings.json` instead. See the [Claude Code adapter guide](./adapters/claude-code-adapter.md).
+
 ### OpenCode (`2/7` capabilities, headless)
 
 Point `opencode.json` at `src/adapters/opencode/plugin.mjs` via a `file://` URL. OpenCode does not support `change_output`, `refuse_finish` or `isolated_review`, so the plugin turns the bundled rules that need them off and names them when it starts. In particular, nothing holds a `build` open until its checks pass:
@@ -143,6 +153,7 @@ If you name a stack with `MODULATOR_STACK`, activation stops, because each stack
 | Pi with `--modulator-role build` | Also workspace facts, reminders, time limits for commands, stack checks, held finishes and self-review. The model gets two more tools, `modulator_artifact` and `modulator_complete_build`. | Pi `1.10.0` | Self-review, held finishes, cut-off replies |
 | Pi with `/skill:modulator-build` | The same rules, because the skill switches the session to `build`. The skill also puts its own instructions, about 6.5 KB, in your prompt. They ask for a requirements matrix on complex specs. | Pi `1.10.0` | The same as `build` |
 | `dsh` with `MODULATOR_ROLE=build` | Build checks and self-review with the host's command time limits | `dsh` `0.3.0-rc.4`, headless | Self-review, optional second look, held finishes |
+| Claude Code with the hooks and the `build` role | Workspace facts, help after failed calls, reminders, stack checks and held finishes. It cannot shorten output. | `2.1.358`, `claude -p` | Held finishes; self-review and second look only if you turn them on |
 | OpenCode 1.x with `MODULATOR_ROLE=build` | Workspace facts, help after failed calls, reminders and refused searches outside the project. It does not mention tests that start to fail, and it cannot hold a finish or shorten output. | `1.18.31`, `opencode run` | None |
 | OpenCode 2.x with `MODULATOR_ROLE=build` | The same as 1.x, and shorter long output | `2.6.7` | None |
 

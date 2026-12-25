@@ -1,5 +1,8 @@
-// The adapter interprets local files. A replay needs only the signal IDs.
+// The adapter interprets local files. Replay uses tags and optional version facts.
+import { matchVersion } from './framework.mjs';
 import { detectorResult, isCancelledOrTimedOut } from './helpers.mjs';
+
+const versioned = new Set(['expo-native-dependency', 'react-hooks', 'angular-components', 'vue-api', 'convex-docs']);
 
 export const STACK_SIGNAL = Object.freeze({
   name: 'stack_signal',
@@ -8,17 +11,33 @@ export const STACK_SIGNAL = Object.freeze({
   supportsExpect: false,
   params: {
     signal: { type: 'enum', values: [
-      'go-generate', 'prisma-client',
-      'typescript-safety', 'rust-error', 'next-boundary',
+      'go-generate', 'go-generated-edit', 'prisma-client', 'prisma-output-edit',
+      'typescript-safety', 'rust-error', 'next-boundary', 'next-client-server', 'expo-native-dependency',
+      'react-hooks', 'angular-components', 'vue-api', 'convex-docs', 'valdi-api',
+      'react-hook-order', 'react-async-effect', 'angular-import-scope',
+      'vue-prop-mutation', 'convex-arguments', 'valdi-react-hook',
+      'python-env', 'pnpm-choice', 'docker-compose', 'terraform-plan',
+      'uv-lock-edit', 'pnpm-manager-change', 'compose-port-binding', 'terraform-address',
+      'django-schema', 'django-removal', 'rails-migration',
+      'rails-removal', 'rails-snapshot-edit',
     ], required: true },
+    major: { type: 'integer', min: 1, max: 9999 },
   },
+  providesFacts: ['framework_version'],
   run(event, _state, params) {
-    const signals = event.observations?.facts?.stack_signals;
-    return detectorResult(Boolean(
-      event.path && ['read', 'edit', 'write'].includes(event.tool) &&
+    const facts = event.observations?.facts;
+    const signals = facts?.stack_signals;
+    if (!(
+      typeof params?.signal === 'string' && event.path && ['read', 'edit', 'write'].includes(event.tool) &&
       !event.is_error && !isCancelledOrTimedOut(event) &&
       (event.exit_code == null || event.exit_code === 0) &&
       Array.isArray(signals) && signals.includes(params?.signal)
-    ));
+    )) return detectorResult(false);
+    if (!versioned.has(params.signal)) return detectorResult(params.major == null);
+    const prefix = params.signal.replaceAll('-', '_');
+    return matchVersion({
+      installed_version: facts[prefix + '_installed_version'],
+      declared_major: facts[prefix + '_declared_major'],
+    }, params.major);
   },
 });

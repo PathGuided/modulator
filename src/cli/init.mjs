@@ -105,16 +105,26 @@ function nextSteps(id, { config, reviewModel, secondLook, env }) {
     };
   }
   if (id === 'claude') {
-    // A provider/model name is one of Pi's, so these reviewers run through Pi.
-    const hasPi = Boolean(findCommand('pi', env));
-    const settings = JSON.stringify({ role: 'build', ...(hasPi && secondLook ? { secondLook: `pi:${secondLook}` } : {}) });
-    const reviewer = hasPi && reviewModel
-      ? `Object.assign(s.env, ${JSON.stringify({ CLAUDE_MODULATOR_REVIEW_CMD: 'pi', CLAUDE_MODULATOR_REVIEW_MODEL: reviewModel })}); ` : '';
+    // Claude Code takes the model name alone. Another provider's model reviews through Pi.
+    const reviewer = (model) => model.startsWith('anthropic/') ? ['claude', model.slice('anthropic/'.length)] : ['pi', model];
+    const [program, model] = reviewModel ? reviewer(reviewModel) : [];
+    const throughPi = [reviewModel, secondLook].filter((name) => name && reviewer(name)[0] === 'pi');
+    const settings = [
+      program && `CLAUDE_MODULATOR_REVIEW_CMD=${program} CLAUDE_MODULATOR_REVIEW_MODEL=${model}`,
+      secondLook && `CLAUDE_MODULATOR_SECOND_LOOK=${reviewer(secondLook).join(':')}`,
+    ].filter(Boolean).join(' ');
     const adapter = pathToFileURL(sourcePath('../adapters/claude-code/index.mjs')).href;
-    const script = `import { buildClaudeSettingsSnippet } from ${JSON.stringify(adapter)}; const s = buildClaudeSettingsSnippet(${settings}); ${reviewer}console.log(JSON.stringify(s, null, 2));`;
+    const print = `import(${JSON.stringify(adapter)}).then(m => console.log(JSON.stringify(m.buildClaudeSettingsSnippet({ role: "build" }), null, 2)))`;
     return {
-      commands: [`node --input-type=module -e ${shellQuote(script)}`],
-      note: 'Prints the hooks to merge into .claude/settings.json, or into ~/.claude/settings.json for all projects. Reviews are off unless a review model or second look is set. See docs/adapters/claude-code-adapter.md.',
+      commands: [
+        `node -e ${shellQuote(print)} > "$HOME/modulator-claude.json"`,
+        `${settings ? `${settings} ` : ''}claude --settings "$HOME/modulator-claude.json"`,
+      ],
+      note: 'Create the settings file once. It adds hooks for the sessions you start with it. '
+        + (!settings ? 'Reviews are off. Add --review-model or --second-look to turn them on.'
+          : config.mode === 'active' ? 'Each review is billed by its provider and receives your changes and messages.'
+            : `Reviews do not run in ${config.mode} mode.`)
+        + (throughPi.length && !findCommand('pi', env) ? ` ${throughPi.join(' and ')} would review through Pi, which is not on PATH, so install Pi first.` : ''),
     };
   }
   const harness = findCommand('modulator-harness', env) ? 'modulator-harness' : `node ${shellQuote(sourcePath('./harness.mjs'))}`;
@@ -162,7 +172,7 @@ export function cmdInit(flags, io, env = process.env) {
   const secondLook = flags['second-look'];
   const found = Object.keys(HARNESSES).map((id) => ({ id, name: HARNESSES[id], path: findCommand(id, env) })).filter(({ path }) => path);
   const hasPi = found.some(({ id }) => id === 'pi');
-  const hasDsh = found.some(({ id }) => id === 'dsh');
+  const reviewsWithoutPi = found.some(({ id }) => id === 'dsh' || id === 'claude');
   if (hasPi) found.push({ id: 'modulator-harness', name: 'modulator-harness', path: sourcePath('./harness.mjs') });
   const harnesses = found.map((harness) => ({ ...harness, ...nextSteps(harness.id, { config, reviewModel, secondLook, env }) }));
   const providers = hasPi ? listPiProviders(env) : [];
@@ -172,20 +182,20 @@ export function cmdInit(flags, io, env = process.env) {
   if (stacks.length) notes.push('The stacks list replaces automatic detection. Run "modulator init --force" after you add a stack.');
   const checkout = checkoutRoot(root);
   if (canonicalizeRepoPath(checkout) !== canonicalizeRepoPath(root)) {
-    notes.push(`dsh and OpenCode read the config of the checkout root, ${checkout}, not of this folder.`);
+    notes.push(`dsh, OpenCode and Claude Code read the config of the checkout root, ${checkout}, not of this folder.`);
   }
   if (secondLook) {
     if (hasPi) {
       notes.push('In active mode, a build can ask for one second look after its review. Its provider bills the request and receives the task and changes. For every Pi session, set second_look_model in ~/.config/modulator/config.json.');
-    } else if (!hasDsh) {
-      notes.push('Neither Pi nor dsh is on PATH, so no command uses --second-look.');
+    } else if (!reviewsWithoutPi) {
+      notes.push('Pi, dsh and Claude Code are not on PATH, so no command uses --second-look.');
     }
   }
   if (reviewModel) {
     if (hasPi) {
       notes.push('The project config cannot store a review model. Pass the flag, or set review_model in ~/.config/modulator/config.json for every Pi session. Its provider bills the review and receives your code changes, spec and messages.');
-    } else if (!hasDsh) {
-      notes.push(`Neither Pi nor dsh is on PATH, so no command uses ${reviewModel}.`);
+    } else if (!reviewsWithoutPi) {
+      notes.push(`Pi, dsh and Claude Code are not on PATH, so no command uses ${reviewModel}.`);
     }
   } else if (!secondLook && providers.length > 1) {
     const names = `${providers.slice(0, 4).join(', ')}${providers.length > 4 ? ', ...' : ''}`;
