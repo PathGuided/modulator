@@ -264,11 +264,11 @@ Before you trust a folder in Claude Code, [check the project's `.claude/settings
 
 ## Second look in Pi
 
-With `--modulator-second-look`, a second model reads the task and the diff once per session, after the isolated review passed or the agent repaired all its findings. It has no tools. It names the three sections of the attached spec that the change most likely still breaks, or one to three requirements from your messages if there is no spec with at least three headings.
+With `--modulator-second-look`, a second model reads the task and the diff once per session, after the isolated review passed or the agent repaired all its findings. If a [witness check](#witness-check-in-pi) replaces that review, the second look runs before the witness check instead. It has no tools. It names the three sections of the attached spec that the change most likely still breaks, or one to three requirements from your messages if there is no spec with at least three headings.
 
 The agent gets these as places to check, not as findings, and is told to leave code that already follows the specification as it is.
 
-- **When it runs:** only in `active` mode and the `build` role, after a completed review. There is none if reviews are off, if the build's model gets no review, if the agent rejected a finding, or if a finish check is unresolved.
+- **When it runs:** only in `active` mode and the `build` role, after a completed review or in place of one that a witness check replaces. There is none if reviews are off, if the agent rejected a finding, or if a finish check is unresolved. If the build's model gets no review, there is a second look only with a witness check that replaces the review.
 - **Cost:** its provider bills one request and receives the spec, your messages and the diff, including new files that Git does not ignore. The request counts toward `max_spend_usd` and `max_elapsed_ms`. The edits that follow use the normal spending and time limits too, and get another review only if the review limit allows one.
 - **Limits:** three minutes, and 600,000 characters for the task and diff together. `xhigh` and `max` thinking are lowered to `high`. Without a thinking level in the model name, it uses the session's level.
 - **If it fails**, or a limit is reached, you get a warning and the build finishes normally.
