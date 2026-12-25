@@ -3,6 +3,7 @@ import { posix } from 'node:path';
 import { bazelFiles, valdiBuild } from '../adapters/web-signals.mjs';
 import { stackDependencies } from '../adapters/framework-context.mjs';
 import { composeNames, pnpmManagerChange, toolingProjectChecks, toolingPath } from '../adapters/tooling-signals.mjs';
+import { djangoProject, railsProject } from '../adapters/schema-signals.mjs';
 import { pythonTools } from '../adapters/check-commands.mjs';
 import { readSmallFileInsideCheckout, runGit } from '../adapters/pi/observations.mjs';
 
@@ -10,6 +11,7 @@ const NAMES = [
   ...bazelFiles,
   'mix.exs', 'tsconfig.json', 'package.json', 'Cargo.toml', 'go.mod',
   ...composeNames, '*.tf',
+  'manage.py', 'requirements.txt', 'Gemfile', 'gems.rb',
   'pyproject.toml', 'pytest.ini', 'setup.cfg', 'tox.ini', 'mypy.ini', '.mypy.ini',
 ];
 const MAX_FOLDERS_DOWN = 3; // Reaches apps/web/assets in a Phoenix umbrella project.
@@ -48,8 +50,10 @@ export function detectStacks(root, currentEdit) {
   const candidates = (name) => [name, ...tracked.filter((path) => posix.basename(path) === name).slice(0, MAX_FILES_PER_NAME)];
   const find = (name, accepts = () => true) => candidates(name).find((path) => {
     const file = readSmallFileInsideCheckout(root, path);
-    return file && accepts(file.text);
+    return file && accepts(file.text, path);
   });
+
+  const django = name => find(name, (text, path) => djangoProject(name, text, path));
 
   // Check each package once, keeping the nearest evidence for each stack.
   const packages = new Map();
@@ -95,6 +99,8 @@ export function detectStacks(root, currentEdit) {
     { stack: 'convex', file: packages.get('convex') },
     { stack: 'valdi', file: packages.get('valdi_core') ?? valdi() },
     { stack: 'prisma', file: packages.get('prisma') },
+    { stack: 'django', file: django('manage.py') ?? django('pyproject.toml') ?? django('requirements.txt') },
+    { stack: 'rails', file: find('Gemfile', railsProject) ?? find('gems.rb', railsProject) },
     { stack: 'elixir', file: find('mix.exs') },
     { stack: 'rust', file: find('Cargo.toml') },
     { stack: 'go', file: find('go.mod') },
