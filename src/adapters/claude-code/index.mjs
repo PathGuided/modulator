@@ -37,6 +37,8 @@ export {
   runClaudeCodeReview,
 } from './spawn-review.mjs';
 
+export { resolveWitnessConfig } from './witness.mjs';
+
 export { handleHook, resolveHookConfig, SECOND_LOOK_RULE_ID } from './hook.mjs';
 
 /** The hook program of this checkout, for `buildClaudeSettingsSnippet`. */
