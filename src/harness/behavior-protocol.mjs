@@ -19,8 +19,9 @@ function skipsChecks({ seg }) {
 
 function testsPassed(run, output) {
   const lines = output.replace(/\x1b\[[0-9;]*m/g, '').split(/\r?\n/);
-  if (lines.some(line => /^(?:[#ℹ] pass\s+0$|test result: ok\. 0 passed|0 (?:tests|examples),)/.test(line.trim()))) return false;
-  const summary = readTestSummary(lines);
+  if (lines.some(line => /^(?:[#ℹ] pass\s+0$|0 (?:tests|examples),)/.test(line.trim()))) return false;
+  // Cargo reports each target separately. Empty doctests neither prove nor erase a pass.
+  const summary = readTestSummary(lines.filter(line => !/^test result: ok\. 0 passed\b/.test(line.trim())));
   return summary ?? run.passed_cases?.some(testCaseName);
 }
 
@@ -76,7 +77,8 @@ export function buildProtocol(task, cwd) {
       if (!check || check.escapedCheckout || check.checksMasked) return null;
       if ([...check.testRunSegments, ...check.tsTypecheckSegments].some(skipsChecks)) return null;
       const digest = revision();
-      return digest && { digest, compiler: check.isTypecheck };
+      const mixCompile = check.testRunSegments.length > 0 && check.testRunSegments.every(run => run.isMixCompile);
+      return digest && { digest, compiler: check.isTypecheck || mixCompile };
     },
 
     after(command, before, event, output) {

@@ -1028,6 +1028,27 @@ test('build protocol distinguishes collection and dry runs from real checks', t 
   }
 });
 
+// node --test --test-name-pattern='build protocol accepts Cargo' test/harness.test.mjs
+test('build protocol accepts Cargo passes alongside empty targets and silent Mix compilation', t => {
+  const repo = setup(t);
+  writeFileSync(join(repo.cwd, 'add.mjs'), 'export const add = (a, b) => a + b;');
+  const protocol = buildProtocol(medium, repo.cwd);
+  const pass = 'test result: ok. 1 passed; 0 failed';
+  const empty = 'test result: ok. 0 passed; 0 failed';
+  for (const [command, text, accepted] of [
+    ['cargo test', pass + '\n' + empty, true],
+    ['cargo test', empty, false],
+    ['cargo test', pass + '\ntest result: FAILED. 0 passed; 1 failed', false],
+    ['mix compile', '', true],
+    ['mix test', '', false],
+  ]) {
+    const before = protocol.before(command);
+    const observations = { git: { diff_sha256: before.digest }, test_runs: [{ command, passed: true }] };
+    protocol.after(command, before, { type: 'tool_result', tool: 'bash', command, exit_code: 0, observations }, { text });
+    assert.equal(Boolean(protocol.assess('Checked TASK: ' + command).checks), accepted, command + ' ' + text);
+  }
+});
+
 test('build protocol never credits unseen files from a truncated diff or its cached result', async t => {
   const repo = protocolRepo(t);
   // Isolate the harness output cap from the adapter's shorter excerpts.
