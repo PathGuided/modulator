@@ -58,7 +58,7 @@ pi install ./modulator
 pi -e ./extensions/modulator.ts
 ```
 
-Modulator starts in the low-cost **`chat`** role, which only helps the agent recover from failed tool calls and trims long output. It leaves out the finish checks, workspace facts, edit and batching reminders, TypeScript and Elixir stack rules, and self-review. For coding work, start Pi in **`build`**:
+Modulator starts in the low-cost **`chat`** role, which only helps the agent recover from failed tool calls and trims long output. It leaves out the finish checks, workspace facts, edit and batching reminders, stack checks, and self-review. For coding work, start Pi in **`build`**:
 
 ```sh
 pi --modulator-role build
@@ -177,7 +177,7 @@ Adapters collect evidence such as file excerpts, Git state, and compiler results
 ### Three-layer rule precedence (`team > stack > universal`)
 
 1. **Team (`.modulator/pack.json` or `.modulator/rules.json`)** — repository-local rules bound to your canonical repository path and exact SHA-256 digest via `modulator trust approve`. Unapproved team packs are skipped with a warning; they can never grant tool permissions or raise spend ceilings. Inspect `.modulator/config.json` separately, as adapters read it without pack approval.
-2. **Stack ([loaded automatically](docs/cli-and-configuration.md#automatic-stack-packs), or named with `--modulator-stack` or `MODULATOR_STACK`)** — toolchain packs for **[TypeScript on Node](packs/stack/typescript-node/README.md)** (compiler digest verification + ESM relative import recovery) and **[Elixir](packs/stack/elixir/README.md)** (Mix compile / ExUnit checks), and finish checks for **[Rust](packs/stack/rust/README.md)**, **[Go](packs/stack/go/README.md)**, **[pytest](packs/stack/python-pytest/README.md)** and **[mypy](packs/stack/python-mypy/README.md)**.
+2. **Stack** — [language, framework and tooling packs](packs/README.md#bundled-packs) use local project evidence. For example, a Prisma schema edit can prompt a client refresh check, a failed migration can prompt recovery guidance and a Go module edit can require a current passing check. See [what loads automatically](docs/cli-and-configuration.md#automatic-stack-packs) and [explain one file operation](docs/stack-explain.md).
 3. **Universal ([`packs/universal/README.md`](packs/universal/README.md))** — 23 cross-language rules for `chat`, `build`, and `review` (`inspect-diff` and `verify-after-edit` are [off by default](packs/universal/README.md#rules-that-are-off-by-default)), authored under a strict [zero-hint policy](packs/README.md#zero-hint-policy).
 
 A matching rule ID in a higher layer replaces the entire lower-layer rule; duplicate IDs within the same layer fail validation. See the [Rule Packs guide](packs/README.md).
@@ -223,8 +223,8 @@ Every adapter declares a 7-flag [capability manifest](schema/adapter-capabilitie
 
 | Harness | Surface | Capabilities (`7`) | Default Universal Pack Compatibility |
 | --- | --- | --- | --- |
-| **[Pi](extensions/modulator.ts)** (`>= 1.9`) | Interactive + headless + 4 skills | **7 / 7** (`tell`, `change_input`, `change_output`, `refuse_call`, `refuse_finish`, `isolated_review`, `cancel_observation`) | 21/23 universal rules + TypeScript & Elixir stack packs activate out of the box; `inspect-diff` and `verify-after-edit` are off by default in every harness. |
-| **[DeepSeek Harness (`dsh`)](docs/adapters/dsh-adapter.md)** (`0.3.0-rc.4`) | Headless Cordis plugin | **5 / 7** (`tell`, `change_output`, `refuse_call`, `refuse_finish`, `isolated_review`) | 18/23 universal rules, including `fresh-self-review`, plus the TypeScript and Elixir stack packs activate by default. The three time-limit rules turn themselves off, because `dsh` already limits commands. |
+| **[Pi](extensions/modulator.ts)** (`>= 1.9`) | Interactive + headless + 4 skills | **7 / 7** (`tell`, `change_input`, `change_output`, `refuse_call`, `refuse_finish`, `isolated_review`, `cancel_observation`) | 21/23 universal rules activate alongside [detected stacks](docs/cli-and-configuration.md#automatic-stack-packs). `inspect-diff` and `verify-after-edit` are off by default in every harness. |
+| **[DeepSeek Harness (`dsh`)](docs/adapters/dsh-adapter.md)** (`0.3.0-rc.4`) | Headless Cordis plugin | **5 / 7** (`tell`, `change_output`, `refuse_call`, `refuse_finish`, `isolated_review`) | 18/23 universal rules, including `fresh-self-review`, plus [detected stacks](docs/cli-and-configuration.md#automatic-stack-packs) activate by default. The three time-limit rules turn themselves off, because `dsh` already limits commands. |
 | **[OpenCode](docs/adapters/opencode-adapter.md)** (`1.18.31`) | Headless `opencode run` plugin | **2 / 7** (`tell`, `refuse_call`) | 10/23 universal rules activate out of the box; output-rewrite, finish-refusal, and review rules are off. The three time-limit rules turn themselves off, because OpenCode already limits commands. |
 | **[OpenCode 2.x](docs/adapters/opencode-adapter.md#opencode-2x)** (`2.6.7`) | Terminal UI and `opencode run` plugin | **3 / 7** (`tell`, `change_output`, `refuse_call`) | 12/23 universal rules activate out of the box; finish-refusal and review rules are off. The three time-limit rules turn themselves off. |
 | **[Claude Code](docs/adapters/claude-code-adapter.md)** (`2.1.358`) | Lifecycle hooks | **3 / 7** (`tell`, `refuse_call`, `refuse_finish`), **4 / 7** with a configured reviewer (`isolated_review`) | 14/23 universal rules activate out of the box, 15 with a reviewer, plus the stack packs. The time-limit and long-output rules turn themselves off, because Claude Code already limits both. |

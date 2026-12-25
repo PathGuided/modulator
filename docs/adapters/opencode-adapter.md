@@ -66,7 +66,7 @@ The bundled universal pack ([packs/universal/pack.json](../../packs/universal/pa
 
 Activation [fails closed](./README.md#how-activation-fails-closed) with an `UNSUPPORTED_CAPABILITY` error if a team rule or a stack you name requires an unsupported flag. The error gives an `OPENCODE_MODULATOR_DISABLE_RULES` value that turns those rules off. Because OpenCode `1.18.31` catches and swallows exceptions thrown during plugin initialization, `PiModulatorPlugin` writes the activation failure to `stderr` and registers fail-closed barrier hooks (`chat.message`, `chat.params`, `chat.headers`, `command.execute.before`, `experimental.chat.system.transform`, `experimental.chat.messages.transform`, and `tool.execute.before`) so `opencode run` exits nonzero with zero model requests instead of continuing unmodulated. Programmatic callers of `createOpenCodePluginRuntime()` receive the thrown error directly.
 
-A stack pack that loads automatically does not stop activation: the plugin leaves out and names its unsupported finish check and loads the other rule. If you name the stack yourself, activation still fails until you disable that check.
+When a stack loads automatically, the plugin names and skips unsupported finish checks and keeps the other compatible rules. Naming that stack explicitly requires you to disable its unsupported check. The separate strict Flutter profile has only a finish check. Select the [advisory Flutter pack](../mobile-signals.md) instead.
 
 Use `computeOpenCodeCompatibleDisables(packs)` to inspect any combination of universal, stack, and team packs:
 
@@ -89,11 +89,17 @@ console.log(JSON.stringify(computeOpenCodeCompatibleDisables(bundled.packs), nul
 | `pathguided-universal` | `green-checkpoint`, `diff-hygiene`, `inspect-diff` and `verify-after-edit` (only if a team pack [turns them on](../../packs/universal/README.md#rules-that-are-off-by-default)), `triage-findings`, `trace-test-flaw`, `escalate-advisory` | `refuse_finish` | (same as above) |
 | `pathguided-universal` | `fresh-self-review` | `isolated_review` | (same as above) |
 | `pathguided-universal` | None: the plugin turns off `limit-root-search-time`, `limit-test-time` and `limit-command-time` itself, because OpenCode already limits `bash` commands to 120 seconds by default | `change_input` | (same as above) |
-| `pathguided-stack-typescript-node` | `ts-typecheck-before-finish` | `refuse_finish` | `ts-node-esm-import-extension` |
-| `pathguided-stack-elixir` | `elixir-compile-and-test-before-finish` | `refuse_finish` | `elixir-mix-exunit-guidance` |
-| `pathguided-stack-rust`, `pathguided-stack-go`, `pathguided-stack-python-pytest`, `pathguided-stack-python-mypy` | All: each has only a finish check | `refuse_finish` | None |
+| `pathguided-stack-elixir` | `elixir-compile-and-test-before-finish` | `refuse_finish` | `elixir-mix-exunit-guidance`, `elixir-lock-mismatch`, `elixir-test-path` |
+| `pathguided-stack-flutter-strict` | `flutter-check-before-finish` | `refuse_finish` | None |
+| `pathguided-stack-go` | `go-check-before-finish` | `refuse_finish` | `go-generate`, `go-module-drift`, `go-generated-edit` |
+| `pathguided-stack-python-mypy` | `python-mypy-before-finish` | `refuse_finish` | `mypy-untyped-import` |
+| `pathguided-stack-python-pytest` | `python-pytest-before-finish` | `refuse_finish` | `pytest-empty-selection` |
+| `pathguided-stack-rust` | `rust-check-before-finish` | `refuse_finish` | `rust-error`, `rust-lock-drift` |
+| `pathguided-stack-typescript-node` | `ts-typecheck-before-finish` | `refuse_finish` | `ts-node-esm-import-extension`, `typescript-safety` |
 
-To name a stack pack yourself, disable its finish check:
+The other [bundled stack packs](../../packs/README.md#bundled-packs) use advisory rules that OpenCode can load. A loaded rule still needs a matching event and enough evidence from the host.
+
+For example, to select TypeScript explicitly and keep its editing guidance, disable the finish check for this host.
 
 ```sh
 export MODULATOR_ROLE=build
