@@ -42,9 +42,12 @@ import {
 	REVIEW_TOOLS,
 	mapCompletionFindingsToV2,
 	reviewDiff,
+	runPiSecondLook,
 	runPiSubsessionReview,
+	splitThinking,
 } from "../src/adapters/pi/spawn-review.mjs";
 import { piStudyOptions, studyCandidatePack } from "../src/adapters/pi/study.mjs";
+import { loadUserConfig } from "../src/config/user-config.mjs";
 import { createEngine } from "../src/core/index.mjs";
 import { EDIT_TOOLS, RE_SOURCE_FILE } from "../src/detectors/helpers.mjs";
 import { createDefaultRegistry } from "../src/detectors/index.mjs";
@@ -94,6 +97,9 @@ const REVIEW_CONTRACT_TOOLS = [
 
 // Marks a session whose user was told that chat runs no build checks. The model never sees it.
 const CHAT_NOTICE_ENTRY = "modulator-chat-notice";
+
+// Marks a session that had its second look, also after a reload or resume. The model never sees it.
+const SECOND_LOOK_ENTRY = "modulator-second-look";
 
 const THINKING_ORDER = [
 	"off",
@@ -161,6 +167,20 @@ function readStringOption(
 		return envStr;
 	}
 	return flagStr || defaultValue;
+}
+
+/** A flag replaces the environment, which replaces the user's own config. An empty flag or variable means none. */
+function readModelOption(
+	pi: ExtensionAPI,
+	flagName: string,
+	envName: string,
+	sharedEnvName: string,
+	userDefault: string | undefined,
+): string | null {
+	const flagValue = pi.getFlag(flagName);
+	const flagStr = typeof flagValue === "string" ? flagValue.trim() : "";
+	if (flagStr || cliFlagWasPassed(flagName)) return flagStr || null;
+	return (readEnvWithFallback(envName, sharedEnvName) ?? userDefault)?.trim() || null;
 }
 
 function readBooleanOption(
@@ -447,6 +467,11 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 			type: "string",
 			default: "",
 		});
+		pi.registerFlag("modulator-second-look", {
+			description: "Second model, as provider/model[:thinking], that is asked once after the review of a build where the change may still be wrong (default: none)",
+			type: "string",
+			default: "",
+		});
 		pi.registerFlag("modulator-role", {
 			description: "Modulator role: chat (v2 default), build, review, ambient (v1), or off",
 			type: "string",
@@ -498,6 +523,8 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 		// Requirement IDs of the matrix recorded for the current build; a certification must cover them.
 		let v2MatrixIds: string[] = [];
 		let previousReviewPasses = 0;
+		let v2UserConfig: ReturnType<typeof loadUserConfig> | null = null;
+		let v2UserConfigTold = false;
 		const v2SessionNextSeq = new Map<string, number>();
 		const v2StoredOutputs = new Map<string, Set<string>>();
 
@@ -709,6 +736,20 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 			else process.stderr.write(message + "\n");
 		};
 
+		/** Tell the user once per session, when a build starts, which of their own settings cannot be used. */
+		const tellUserConfigProblems = (ctx: ExtensionContext) => {
+			if (v2UserConfigTold || v2Role !== "build" || v2Mode !== "active") return;
+			v2UserConfigTold = true;
+			for (const warning of v2UserConfig?.warnings ?? []) warn(ctx, `modulator: ${warning}.`);
+		};
+
+		const getReviewModel = () => readModelOption(
+			pi, "modulator-review-model", "PI_MODULATOR_REVIEW_MODEL", "MODULATOR_REVIEW_MODEL", v2UserConfig?.config.review_model,
+		);
+		const getSecondLookModel = () => readModelOption(
+			pi, "modulator-second-look", "PI_MODULATOR_SECOND_LOOK", "MODULATOR_SECOND_LOOK", v2UserConfig?.config.second_look_model,
+		);
+
 		/** Tell the user once per session that nothing checks the code the agent edits in the default role. */
 		const tellChecksOff = (event: ToolResultEvent, ctx: ExtensionContext) => {
 			if (engineKind !== "v2" || !v2Controller || v2Mode !== "active" || v2ReviewDepth > 0) return;
@@ -735,6 +776,7 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 			if (v2Adapter && v2Controller) {
 				const st = v2Controller.getState();
 				const sid = st.sessionId;
+				v2Controller.abortSecondLook();
 				v2SessionNextSeq.set(sid, Math.max(v2SessionNextSeq.get(sid) ?? 0, st.seq));
 				previousReviewPasses += v2Adapter.getSessionAccounting(sid).reviewPasses;
 				v2Adapter.abortInFlightReviews(sid, new Error("Session ended or packs changed"));
@@ -788,13 +830,25 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 				v2Mode = discovered.config.mode as V2Mode;
 			}
 
-			const reviewModel = readStringOption(
-				pi, "modulator-review-model", "PI_MODULATOR_REVIEW_MODEL", "", "MODULATOR_REVIEW_MODEL",
-			).trim();
+			const reviewModel = getReviewModel();
+			const reviewer = reviewModel ? splitThinking(reviewModel) : null;
 			const reviewRunner = options.reviewRunner ?? ((params: any) =>
 				runPiSubsessionReview({
-					...params, ...(reviewModel ? { model: reviewModel } : {}), thinking: pi.getThinkingLevel(), stateDir, recordsDir, task: buildReviewTask(activeSpec, ctx),
+					...params, ...(reviewer ? { model: reviewer.model } : {}), thinking: reviewer?.thinking ?? pi.getThinkingLevel(), stateDir, recordsDir, task: buildReviewTask(activeSpec, ctx),
 				}));
+			const secondLookModel = v2ReviewDepth > 0 ? null : getSecondLookModel();
+			const secondLookRunner = secondLookModel && (async ({ buildModel, ...params }: any) => {
+				if (ctx.sessionManager.getEntries().some((entry) => entry.type === "custom" && entry.customType === SECOND_LOOK_ENTRY)) return null;
+				pi.appendEntry(SECOND_LOOK_ENTRY);
+				// A program reads JSON output, for example the parent of a subagent.
+				if (splitThinking(secondLookModel).model === buildModel && (ctx.hasUI || ctx.mode !== "json")) {
+					warn(ctx, `modulator: the second look uses the build's model (${buildModel}). Another model gives a more independent check.`);
+				}
+				return runPiSecondLook({
+					...params, model: secondLookModel, thinking: pi.getThinkingLevel(),
+					spec: activeSpec?.markdown ?? null, task: buildReviewTask(activeSpec, ctx),
+				});
+			});
 			const probeCaps = buildPiAdapterCapabilities();
 
 			const disabledOptions = disabledRuleOptions(discovered.config, process.env, "PI_MODULATOR_DISABLE_RULES");
@@ -931,6 +985,7 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 				stackRoles: v2EventStore ? null : new Set([...digestRoles.typescript, ...digestRoles.elixir, ...digestRoles.files]),
 				initialSeq: v2SessionNextSeq.get(sessionId) ?? 0,
 				getActiveTools: () => pi.getActiveTools(),
+				secondLookRunner,
 				// The isolated reviewer of a build gets its context from that build.
 				reviewBrief: v2ReviewDepth > 0 ? null : () => buildReviewBrief({
 					cwd: ctx.cwd, specPath: activeSpec?.path, specFailed: Boolean(specError),
@@ -1115,6 +1170,8 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 					`mode: ${v2Mode}${v2AllowReviewCalls ? "" : " (review calls disabled)"}`,
 					`role: ${st?.role ?? v2Role} (phase: ${st?.phase ?? v2Role})`,
 					`model: ${modelLabel}`,
+					...(getReviewModel() ? [`review_model: ${getReviewModel()}`] : []),
+					...(getSecondLookModel() ? [`second_look: ${getSecondLookModel()}`] : []),
 					`packs: ${packsSummary || "none"}`,
 					`active_rules: ${v2Resolution?.activeRules?.length ?? 0}`,
 					...untrackedStackLines(),
@@ -1333,6 +1390,7 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 								ruleIds: result.ruleIds ?? [],
 								reviewResult: result.reviewResult ?? null,
 								enteredRepairPhase: result.enteredRepairPhase ?? null,
+								...(result.secondLook ? { secondLook: result.secondLook } : {}),
 								...(result.unresolvedChecks ? { unresolvedChecks: result.unresolvedChecks } : {}),
 							},
 							isError: true,
@@ -1656,8 +1714,11 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 					explicitMode = "silent";
 				}
 				v2Mode = explicitMode ?? "active";
+				v2UserConfig = v2ReviewDepth > 0 ? null : loadUserConfig({ checkout: checkoutRoot(ctx.cwd) });
+				v2UserConfigTold = false;
 
 				await initializeV2(ctx, { explicitMode });
+				tellUserConfigProblems(ctx);
 				return;
 			}
 
@@ -1714,6 +1775,7 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 					v2FinishAccepted = false;
 					v2MatrixIds = [];
 					await v2Controller?.onInput({ text }, ctx);
+					tellUserConfigProblems(ctx);
 					syncActiveTools();
 					showStatus(ctx);
 				} else {
@@ -2197,6 +2259,7 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 						} else {
 							await initializeV2(ctx, { explicitMode: v2Mode });
 						}
+						tellUserConfigProblems(ctx);
 						syncActiveTools();
 						showStatus(ctx);
 						return;
