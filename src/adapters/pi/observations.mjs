@@ -182,6 +182,11 @@ function outside(rel) {
 // Match Pi's file tool expansion before checking the checkout boundary.
 function toolPath(path) {
   const value = path.replace(/[\u00a0\u2000-\u200a\u202f\u205f\u3000]/g, ' ').replace(/^@/, '');
+  // Pi accepts Git Bash, WSL and Cygwin drive paths on Windows.
+  if (sep === '\\' && !value.includes('\\')) {
+    const drive = /^\/(?:mnt\/|cygdrive\/)?([a-z])(?:\/(.*))?$/i.exec(value);
+    if (drive) return `${drive[1].toUpperCase()}:/${drive[2] ?? ''}`;
+  }
   if (value === '~') return homedir();
   if (value.startsWith('~/') || (sep === '\\' && value.startsWith('~\\'))) {
     return join(homedir(), value.slice(2));

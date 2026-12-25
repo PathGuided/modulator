@@ -4390,6 +4390,12 @@ test('a path condition matches a project file however the model wrote its path, 
       assert.deepEqual(fired.sort(), ids, `${event} ${path}`);
     };
     for (const path of ['src/billing/fees.js', join(repoDir, 'src/billing/fees.js')]) await check(path, ['any', 'billing'], 'write');
+    if (process.platform === 'win32' && /^[a-z]:/i.test(repoDir)) {
+      const drivePath = repoDir[0].toLowerCase() + repoDir.slice(2).replaceAll('\\', '/');
+      for (const prefix of ['/', '/mnt/', '/cygdrive/']) {
+        await check(prefix + drivePath + '/src/billing/fees.js', ['any', 'billing'], 'write');
+      }
+    }
     for (const path of [
       join(repoDir, 'src/billing/new/fees.js'),
       `@${join(repoDir, 'src/billing/fees.js')}`,
