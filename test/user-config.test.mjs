@@ -4,7 +4,7 @@ import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSyn
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import test from 'node:test';
-import { loadUserConfig, parseWitnessModels, userConfigPath } from '../src/config/user-config.mjs';
+import { loadUserConfig, parseWitnessModels, resolveWitnessModel, userConfigPath } from '../src/config/user-config.mjs';
 import { loadRepoConfig } from '../src/packs/index.mjs';
 
 // One case: node --test --test-name-pattern='<name>' test/user-config.test.mjs
@@ -97,6 +97,32 @@ test('one or two witness models can be a string or an array', t => {
     assert.match(warnings[0], /"witness_models".*one or two/);
   }
   assert.equal(parseWitnessModels(undefined), null);
+});
+
+test('self is a witness name, also with a thinking level, and a model that is named twice stays once', t => {
+  const ws = workspace(t);
+  for (const [value, models] of [
+    ['self', ['self']], ['self:high', ['self:high']], ['a/one,self', ['a/one', 'self']], [['self'], ['self']],
+    ['self,self:high', ['self']], ['a/one:low, a/one:high', ['a/one:low']], ['a/one:free,a/one', ['a/one:free', 'a/one']],
+  ]) {
+    assert.deepEqual(parseWitnessModels(value), models, JSON.stringify(value));
+    const { config, warnings } = ws.load({ MODULATOR_USER_CONFIG: ws.write('own.json', { witness_models: value }) });
+    assert.deepEqual([config, warnings], [{ witness_models: models }, []], JSON.stringify(value));
+  }
+  for (const value of ['self/foo', 'self/foo:high', 'self:loud', 'self:', 'Self', 'a/one,self/foo', 'self,self,self']) {
+    assert.equal(parseWitnessModels(value), null, value);
+  }
+  // Only a witness check knows a build model.
+  assert.deepEqual(ws.load({ MODULATOR_USER_CONFIG: ws.write('own.json', { review_model: 'self', second_look_model: 'self' }) }).config, {});
+});
+
+test('self resolves to the model of the build, and its own thinking level comes first', () => {
+  const build = 'gateway/~acme/one';
+  assert.equal(resolveWitnessModel('self', build), build);
+  assert.equal(resolveWitnessModel('self', build, 'low'), `${build}:low`);
+  assert.equal(resolveWitnessModel('self:high', build, 'low'), `${build}:high`);
+  assert.equal(resolveWitnessModel('other/one', build, 'low'), 'other/one');
+  for (const unknown of [null, 'unknown-model']) assert.equal(resolveWitnessModel('self', unknown), null);
 });
 
 test('the project config cannot name a model', t => {

@@ -9,19 +9,43 @@ import { isPathInsideDir } from '../packs/local-files.mjs';
 /** `provider/model[:thinking]`, without characters that a shell would expand. */
 export const RE_MODEL_REFERENCE = /^[A-Za-z0-9][\w.-]*\/[A-Za-z0-9@][\w.:@/+-]*$/;
 export const USER_MODEL_KEYS = Object.freeze(['second_look_model', 'review_model']);
+// `self` is the build's own model. `self/x` would look like a provider with that name.
+const RE_SELF_REFERENCE = /^self(?::(off|minimal|low|medium|high|xhigh|max))?$/;
+const RE_THINKING_SUFFIX = /:(?:off|minimal|low|medium|high|xhigh|max)$/;
 const WITNESS_KEY = 'witness_models';
 const MAX_WITNESS_MODELS = 2;
 const MAX_BYTES = 64 * 1024;
 
+/** Whether a witness entry names the build's own model, as `self` or `self:<thinking>`. */
+export const isSelfReference = reference => RE_SELF_REFERENCE.test(reference);
+
+/** Whether `name` can be a witness: `provider/model[:thinking]` or `self[:thinking]`. */
+export const isWitnessReference = name =>
+  isSelfReference(name) || (RE_MODEL_REFERENCE.test(name) && !name.startsWith('self/'));
+
 /**
- * One or two `provider/model[:thinking]` names, from an array or from a string separated by commas.
- * Null if there are more, or if any of them is not a model name.
+ * One or two `provider/model[:thinking]` or `self[:thinking]` names, from an array or from a string separated
+ * by commas. A model that is named twice stays once, with its first thinking level.
+ * Null if there are more, or if any of them is not such a name.
  */
 export function parseWitnessModels(value) {
   const models = (typeof value === 'string' ? value.split(',') : Array.isArray(value) ? value : [])
     .map(model => typeof model === 'string' ? model.trim() : '');
-  return models.length > 0 && models.length <= MAX_WITNESS_MODELS && models.every(model => RE_MODEL_REFERENCE.test(model))
-    ? models : null;
+  if (!models.length || models.length > MAX_WITNESS_MODELS || !models.every(isWitnessReference)) return null;
+  const names = models.map(model => model.replace(RE_THINKING_SUFFIX, ''));
+  return models.filter((_, i) => names.indexOf(names[i]) === i);
+}
+
+/**
+ * Replace `self[:thinking]` with `buildModel`, a `provider/model` name. `thinking` is the level to use when the
+ * entry has none. Any other reference stays as it is. Null if the build's model is not known.
+ */
+export function resolveWitnessModel(reference, buildModel, thinking = null) {
+  const self = RE_SELF_REFERENCE.exec(reference);
+  if (!self) return reference;
+  if (!/^[^/\s]+\/\S+$/.test(buildModel ?? '')) return null;
+  const level = self[1] ?? thinking;
+  return level ? `${buildModel}:${level}` : buildModel;
 }
 
 /** Where the preferences are. An empty `MODULATOR_USER_CONFIG` turns them off, which gives null. */
@@ -88,7 +112,7 @@ export function loadUserConfig({ checkout, env = process.env }) {
   if (Object.hasOwn(data, WITNESS_KEY)) {
     const models = parseWitnessModels(data[WITNESS_KEY]);
     if (models) config[WITNESS_KEY] = models;
-    else warnings.push(`"${WITNESS_KEY}" in ${path} is ignored, because it is not one or two provider/model[:thinking] names`);
+    else warnings.push(`"${WITNESS_KEY}" in ${path} is ignored, because it is not one or two provider/model[:thinking] or self names`);
   }
   const unknown = Object.keys(data).filter(key => key !== WITNESS_KEY && !USER_MODEL_KEYS.includes(key));
   if (unknown.length) warnings.push(`unknown settings in ${path} are ignored: ${unknown.map(key => JSON.stringify(key.slice(0, 64))).join(', ')}`);

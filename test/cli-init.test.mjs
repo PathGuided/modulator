@@ -10,6 +10,7 @@ import { resolveReviewConfig, resolveWitnessConfig } from '../src/adapters/claud
 import { resolveDshPluginConfig } from '../src/adapters/dsh/plugin.mjs';
 import { SCHEMA_VERSIONS } from '../src/contracts/index.mjs';
 import { runCli } from '../src/cli/modulator.mjs';
+import { chooseWitness, modelFamily } from '../src/cli/witness-auto.mjs';
 import { loadUserConfig } from '../src/config/user-config.mjs';
 import { createRecordStore, loadRepoConfig } from '../src/packs/index.mjs';
 
@@ -105,7 +106,8 @@ test('init rejects invalid flags and writes nothing', async t => {
   for (const args of [
     ['--bogus'], ['extra'], ['--mode', 'loud'], ['--mode', 'off', '--mode', 'active'], ['--state-dir', ws.state], ['--stack', 'go'],
     ['--cwd', ws.repo, '--repo', ws.repo], ['--review-model', 'no-provider'], ['--review-model', 'a/b;touch x'], ['--second-look', 'a/$(x)'],
-    ['--witness', 'no-provider'], ['--witness', 'a/b,'], ['--witness', 'a/b,c/$(x)'], ['--witness', 'a/b,c/d,e/f'], ['--write-user-config'],
+    ['--witness', 'no-provider'], ['--witness', 'a/b,'], ['--witness', 'a/b,c/$(x)'], ['--witness', 'a/b,c/d,e/f'],
+    ['--witness', 'self/foo'], ['--witness', 'auto,a/b'], ['--witness', 'auto:high'], ['--write-user-config'],
   ]) {
     // In this process, because a new one for each case takes seconds. The folder keeps a wrongly accepted flag out of the checkout.
     const folder = args.includes('--cwd') || args.includes('--repo') ? [] : ['--cwd', ws.repo];
@@ -268,6 +270,129 @@ test('init --witness says which Claude Code witnesses need Pi, and offers the ds
   assert.match(note('claude'), /anthropic\/one would run through Pi, which is not on PATH/);
   assert.doesNotMatch(note('dsh'), /fresh-self-review/);
   assert.match(note('dsh', '--review-model', 'acme/review'), /fresh-self-review/);
+});
+
+test('init --witness self runs in each harness without a second model', t => {
+  const ws = workspace(t);
+  ws.install('dsh', 'claude');
+  const init = (...args) => ws.run(['init', '--json', '--witness', 'self:high', ...args]).json();
+  const { harnesses, user_config: saved, witness_auto: auto } = init('--write-user-config');
+  const [dsh, claude] = harnesses;
+  assert.match(dsh.commands.at(-1), /DSH_MODULATOR_WITNESS=self:high /);
+  assert.match(claude.commands.at(-1), /CLAUDE_MODULATOR_WITNESS=self:high /);
+  assert.doesNotMatch(claude.note, /through Pi/, 'Claude Code checks itself');
+  assert.doesNotMatch(dsh.note, /WITNESS_HOST/);
+  assert.equal(auto, null);
+  assert.deepEqual(JSON.parse(readFileSync(saved.path, 'utf8')), { witness_models: ['self:high'] });
+  assert.match(ws.run(['init', '--witness', 'self']).stdout, /a new session of the build's own model tries to break/);
+});
+
+// node --test --test-name-pattern='witness auto' test/cli-init.test.mjs
+const key = { type: 'api_key', key: SECRET };
+/** Write Pi's own files. Their folder is the one that `init` reads by default. */
+function configurePi(ws, { auth = {}, models = {}, settings = {} }) {
+  for (const [name, data] of Object.entries({ auth, models: { providers: models }, settings })) {
+    ws.write(`home/.pi/agent/${name}.json`, JSON.stringify(data));
+  }
+  const env = { HOME: ws.home };
+  return { env, choose: (catalog = null, more = {}, harnesses = ['pi']) => chooseWitness({ env: { ...env, ...more }, harnesses, loadCatalog: async () => catalog }) };
+}
+const pi = (provider, model) => ({ defaultProvider: provider, defaultModel: model });
+
+test('witness auto chooses a configured model of another family than the build', async t => {
+  const ws = workspace(t);
+  for (const [name, { files, env, harnesses, model }] of Object.entries({
+    'two direct providers': { files: { auth: { anthropic: key, deepseek: key }, settings: pi('deepseek', 'deepseek-flash') }, model: 'anthropic/claude-sonnet-5-5' },
+    'the other way round': { files: { auth: { anthropic: key, deepseek: key }, settings: pi('anthropic', 'claude-opus-5-5') }, model: 'deepseek/deepseek-v4-pro' },
+    'keys in the environment': { files: {}, env: { OPENAI_API_KEY: SECRET, DEEPSEEK_API_KEY: SECRET }, harnesses: ['dsh'], model: 'openai/gpt-6.2-sol' },
+    'the same family from two providers': { files: { auth: { anthropic: key }, settings: pi('openrouter', 'anthropic/claude-sonnet-5.5') }, env: { OPENROUTER_API_KEY: SECRET }, model: 'openrouter/moonshotai/kimi-k2.7-code' },
+    'one gateway with several families': { files: { auth: { openrouter: key }, settings: pi('openrouter', 'moonshotai/kimi-k3') }, model: 'openrouter/z-ai/glm-5.3' },
+    'a provider that the user added': {
+      files: { auth: { deepseek: key }, models: { own: { apiKey: SECRET, models: [{ id: 'deepseek-local' }, { id: 'mystery' }, { id: 'hy4-flash' }] } }, settings: pi('deepseek', 'deepseek-flash') },
+      model: 'own/hy4-flash',
+    },
+  })) {
+    const choice = await configurePi(ws, files).choose(null, env, harnesses);
+    assert.deepEqual([choice.model, choice.fallback], [model, false], name);
+    assert.notEqual(choice.family, choice.build_family, name);
+    assert.ok(!JSON.stringify(choice).includes(SECRET), name);
+  }
+});
+
+test('witness auto uses self when no usable model of another family is configured', async t => {
+  const ws = workspace(t);
+  for (const [name, { files, env, harnesses }] of Object.entries({
+    'one provider': { files: { auth: { deepseek: key }, settings: pi('deepseek', 'deepseek-flash') } },
+    'one family from two providers': { files: { auth: { openai: key, 'openai-codex': key }, settings: pi('openai', 'gpt-6-sol') } },
+    'one provider and no default model': { files: { auth: { anthropic: key } } },
+    'a second provider without a credential': { files: { auth: { deepseek: key }, models: { mistral: { models: [{ id: 'mistral-large-4' }] } }, settings: pi('deepseek', 'x') } },
+    'an empty variable': { files: { auth: { deepseek: key }, settings: pi('deepseek', 'x') }, env: { OPENAI_API_KEY: '' } },
+    'no provider': { files: {} },
+    'no program that can run another provider': { files: { auth: { anthropic: key, deepseek: key } }, harnesses: ['claude'] },
+  })) {
+    const choice = await configurePi(ws, files).choose(null, env, harnesses);
+    assert.deepEqual([choice.model, choice.fallback], ['self', true], name);
+    assert.match(choice.reason, /build's own model checks the build\..* second model family/, name);
+  }
+});
+
+test('witness auto checks a name against the models of the installed Pi', async t => {
+  const ws = workspace(t);
+  const { choose } = configurePi(ws, { auth: { anthropic: key, mistral: key }, settings: pi('deepseek', 'deepseek-flash') });
+  const pick = async catalog => {
+    const { model, verified } = await choose(catalog);
+    return [model, verified];
+  };
+  assert.deepEqual(await pick(['anthropic/claude-sonnet-5-5']), ['anthropic/claude-sonnet-5-5', true]);
+  assert.deepEqual(await pick(['anthropic/claude-sonnet-9', 'anthropic/claude-sonnet-10-1', 'anthropic/claude-opus-11']), ['anthropic/claude-sonnet-10-1', true]);
+  assert.deepEqual(await pick(['mistral/mistral-medium-latest']), ['mistral/mistral-medium-latest', true]);
+  assert.deepEqual(await pick(['other/model']), ['self', null]);
+  assert.deepEqual(await pick(null), ['anthropic/claude-sonnet-5-5', false]);
+});
+
+test('witness auto knows a family from the name of the model, not of its host', () => {
+  for (const [reference, family] of [
+    ['openrouter/anthropic/claude-sonnet-5', 'Claude'], ['groq/openai/gpt-oss-120b', 'GPT'], ['openai/o3', 'GPT'], ['mistral/zai-glm-5-3', 'GLM'],
+    ['x/meta/muse-ember-1.1', 'Meta'], ['x/tencent/hy4-flash', 'Hy'], ['google/gemini-4-argon', 'Gemini'], ['x/qwen3.8-max', 'Qwen'], ['x/MiniMax-M3', 'MiniMax'],
+    ['kimi-coding/k3', 'Kimi'], ['openrouter/stealth/space', null], ['openrouter/auto', null],
+  ]) assert.equal(modelFamily(reference), family, reference);
+});
+
+test('init --witness auto saves and explains the choice, and never shows a credential', { skip: process.platform === 'win32' }, t => {
+  const ws = workspace(t);
+  ws.install('pi', 'claude');
+  const env = { OPENROUTER_API_KEY: SECRET };
+  const init = (...args) => {
+    const result = ws.run(['init', '--witness', 'auto', ...args], env);
+    assert.equal(result.code, 0, result.stderr);
+    assert.ok(!`${result.stdout}${result.stderr}`.includes(SECRET));
+    return result;
+  };
+  const saved = join(ws.home, '.config', 'modulator', 'config.json');
+  // A credential in the place of a name must not be shown or saved either.
+  configurePi(ws, {
+    auth: { anthropic: key, deepseek: key, [SECRET]: key }, settings: pi('deepseek', 'deepseek-flash'),
+    models: { own: { apiKey: SECRET, models: [{ id: SECRET }] }, [SECRET]: { apiKey: SECRET, models: [{ id: 'gpt-6' }] } },
+  });
+  const chosen = init('--json', '--write-user-config').json();
+  assert.deepEqual(chosen.witness.models, ['anthropic/claude-sonnet-5-5']);
+  const { model, fallback, family, build_model: build, build_family: buildFamily, reason } = chosen.witness_auto;
+  assert.deepEqual([model, fallback, family, build, buildFamily], ['anthropic/claude-sonnet-5-5', false, 'Claude', 'deepseek/deepseek-flash', 'DeepSeek']);
+  assert.match(reason, /Claude model, and builds use DeepSeek/);
+  assert.equal(readFileSync(saved, 'utf8'), '{\n  "witness_models": [\n    "anthropic/claude-sonnet-5-5"\n  ]\n}\n');
+  assert.match(init().stdout, /--witness auto chose anthropic\/claude-sonnet-5-5\. It is a Claude model/);
+
+  configurePi(ws, { auth: { deepseek: key }, settings: pi('deepseek', 'deepseek-flash') });
+  delete env.OPENROUTER_API_KEY;
+  const only = init('--json', '--write-user-config').json();
+  assert.deepEqual([only.witness.models, only.witness_auto.fallback], [['self'], true]);
+  assert.deepEqual(loadUserConfig({ checkout: ws.repo, env: { MODULATOR_USER_CONFIG: saved } }).config, { witness_models: ['self'] });
+  assert.match(init('--dry-run').stdout, /--witness auto chose self\. .*Add a second model family for a stronger check/);
+
+  // A JSON parse error quotes the text around the mistake.
+  for (const file of ['auth', 'models', 'settings']) ws.write(`home/.pi/agent/${file}.json`, `{"anthropic": ${SECRET}`);
+  assert.equal(init('--json').json().witness_auto.model, 'self');
+  assert.equal(existsSync(join(ws.outer, 'harness-ran')), false);
 });
 
 test('init --witness keeps the selected review and second look in the one-session command', t => {

@@ -398,6 +398,25 @@ test('the CLI runs the check, counts its cost and reports it', { skip }, async t
   assert.match(stderr, /--witness uses the build model \(mock\/workhorse\)/);
 });
 
+test('self is the build model with its thinking level, needs no second model and gives no warning', { skip }, async t => {
+  const repo = setup(t);
+  installPi(t, repo, [{}, {}, {}]);
+  const run = async (witness, model = 'mock/workhorse:low') => {
+    const opened = [];
+    const builder = scripted([write(FIXED_ALL), text('Done.')]);
+    const { code, stderr, result } = await runCli(t, repo, ['build', 'SPEC', '--model', model, '--witness', witness], { builder, opened });
+    assert.equal(code, 0, stderr);
+    git(repo.cwd, 'checkout', '-q', '.');
+    rmSync(join(repo.outer, 'state'), { recursive: true });
+    return { models: result.witness.models, warned: /uses the build model/.test(stderr), opened: opened.map(([reference]) => reference) };
+  };
+  assert.deepEqual(await run('self'), { models: ['mock/workhorse:low'], warned: false, opened: ['mock/workhorse:low'] });
+  assert.deepEqual((await run('self:max')).models, ['mock/workhorse:high']);
+  // The same model under both names searches once. Naming it is what gives the warning.
+  const named = await run('mock/workhorse,self');
+  assert.deepEqual([named.models, named.warned], [['mock/workhorse'], true]);
+});
+
 test('the option comes before MODULATOR_WITNESS, and --review-model keeps the review', { skip }, async t => {
   const repo = setup(t);
   installPi(t, repo, [{}]);
@@ -430,7 +449,7 @@ test('an unusable setting stops the run before any request', async t => {
   const repo = setup(t);
   const opened = [];
   const refuse = (argv, message) => assert.rejects(runCli(t, repo, argv, { opened }), message);
-  for (const value of ['', ' ', 'model', 'a/b,', 'a/b,c/d,e/f', 'a/b,$(id)/x', '/b']) {
+  for (const value of ['', ' ', 'model', 'a/b,', 'a/b,c/d,e/f', 'a/b,$(id)/x', '/b', 'self/b', 'self:loud']) {
     for (const command of ['build', 'continue']) await refuse([command, 'SPEC', '--witness', value], /--witness needs one or two/);
   }
   await refuse(['review', 'main..main', '--witness', 'a/b'], /--witness applies to build and continue/);

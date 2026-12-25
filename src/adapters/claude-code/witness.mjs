@@ -8,7 +8,7 @@ import { randomUUID } from 'node:crypto';
 import { lstatSync, mkdirSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { basename, delimiter, dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { loadUserConfig, parseWitnessModels, RE_MODEL_REFERENCE } from '../../config/user-config.mjs';
+import { isSelfReference, isWitnessReference, loadUserConfig, parseWitnessModels } from '../../config/user-config.mjs';
 import { assertOutsideRepo, writeFileAtomic } from '../../packs/local-files.mjs';
 import { redactText } from '../../packs/record-store.mjs';
 import { pickEnv } from '../env.mjs';
@@ -31,12 +31,12 @@ export const MIN_WITNESS_MS = VERIFY_MS + 60_000;
 
 // ---------------- Settings ----------------
 
-// Claude Code's own names, such as `opus` or `claude-opus-4-1`, have no provider.
+// Claude Code's own names, such as `opus` or `claude-opus-4-1`, have no provider. `self` is the build's own model.
 const RE_CLAUDE_MODEL = /^[A-Za-z0-9][\w.:@+[\]-]*$/;
 
 function parseModels(value) {
   const names = value.split(',').map((name) => name.trim());
-  return names.length <= 2 && names.every((name) => RE_MODEL_REFERENCE.test(name) || RE_CLAUDE_MODEL.test(name)) ? names : null;
+  return names.length <= 2 && names.every((name) => isWitnessReference(name) || RE_CLAUDE_MODEL.test(name)) ? names : null;
 }
 
 /**
@@ -68,9 +68,14 @@ export function resolveWitnessConfig(env, { checkout }) {
   const models = new Map(); // Each model looks once, with the first thinking level that is given for it.
   for (const name of names) {
     const { model, thinking } = extraCheckModel(name);
+    const self = isSelfReference(name);
     const runner = wanted !== 'auto' ? wanted : model.includes('/') ? 'pi' : 'claude';
-    if (runner === 'pi' && !model.includes('/')) return off(`Pi needs a provider/model name (got "${name}")`);
+    if (runner === 'pi' && !self && !model.includes('/')) return off(`Pi needs a provider/model name (got "${name}")`);
     if (runner === 'claude' && process.platform === 'win32') return off('it cannot start claude on Windows');
+    if (self) { // The session knows its model only later. See `pickWitness`.
+      if (!models.has('self')) models.set('self', { label: 'self', runner, model: null, thinking, self });
+      continue;
+    }
     const own = runner === 'claude' ? model.replace(/^anthropic\//, '') : model;
     const label = runner === 'claude' ? `claude:${own}` : own;
     if (!models.has(label)) models.set(label, { label, runner, model: own, thinking });
@@ -82,6 +87,26 @@ export function resolveWitnessConfig(env, { checkout }) {
 export function isBuildModel({ model }, buildModel) {
   const name = model.replace(/^anthropic\//, '');
   return buildModel === name || (/^[a-z]+$/.test(name) && buildModel.startsWith(`claude-${name}-`));
+}
+
+/** Replace `self` with the model that Claude Code reported for the session, or null if it reported none. */
+function resolveSelf(chosen, buildModel, env) {
+  if (!buildModel || buildModel === 'unknown-model') return null;
+  if (chosen.runner === 'claude') return { ...chosen, model: buildModel, label: `claude:${buildModel}` };
+  // Pi does not know the suffix for the long context window, as in `claude-opus-4-1[1m]`.
+  const model = `${claudeProvider(env)}/${buildModel.replace(/\[\w+\]$/, '')}`;
+  return { ...chosen, model, label: model };
+}
+
+/**
+ * The next model that has not searched in this session, or undefined. `self` is left out if the settings also
+ * name the build's model, and `{ unknown: true }` stands for it while that model is not known.
+ */
+export function pickWitness(models, { used, buildModel, env }) {
+  const named = models.some((model) => !model.self && isBuildModel(model, buildModel));
+  return models.filter((model) => !(model.self && named))
+    .map((model) => model.self ? resolveSelf(model, buildModel, env) ?? { label: model.label, unknown: true } : model)
+    .find(({ label }) => !used.includes(label));
 }
 
 // ---------------- Environment ----------------

@@ -106,7 +106,9 @@ Commands:
         --witness <provider/model[,provider/model]> Let one or two other models test a finished build with
                                probes that Modulator runs again. Adds them to the printed Pi, dsh, Claude Code
                                and modulator-harness build commands, and prints the setting for
-                               ~/.config/modulator/config.json. Keeps an existing project config as it is
+                               ~/.config/modulator/config.json. Keeps an existing project config as it is.
+                               "self" is the build's own model. "auto" chooses a model of another family from
+                               the providers you have credentials for, or "self" if there is none
         --write-user-config    Save the chosen models in that file. Pi reads all of them, dsh and Claude Code
                                only the witness models, and modulator-harness none. Keeps its other settings
                                and a .bak copy, and refuses a file inside the project
@@ -2469,7 +2471,7 @@ export async function runCli(argv = process.argv.slice(2), io = {}) {
   }
 
   try {
-    if (command === 'init') return cmdInit(flags, out);
+    if (command === 'init') return await cmdInit(flags, out);
     if (command === 'summary') return cmdSessionSummary(flags, out);
     if (command === 'detectors') return cmdDetectors(flags, out);
     if (command === 'transforms') return cmdTransforms(flags, out);

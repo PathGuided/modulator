@@ -29,7 +29,14 @@ Every Modulator adapter declares seven boolean flags in its [capability manifest
 | `isolated_review` | `do.review` on `finish` | Review a frozen copy without mutating the builder checkout | `true` | `true` (separate `dsh` process) | `true` only with a configured reviewer | `false` | `false` |
 | `cancel_observation` | Session tracing (independent of rule actions) | Distinguish user cancellation (`SIGINT`) from external timeout (`SIGTERM`) and accepted finish | `true` | `false` for standalone plugin | `false` | `false` for standalone plugin | `false` |
 
-The witness check has no flag of its own, because no rule asks for it: you turn it on by naming a model. OpenCode does not have it.
+The witness check has no flag of its own, because no rule asks for it: you turn it on by naming a model. OpenCode does not have it. `modulator init --witness auto --write-user-config` chooses and saves a model for Pi, `dsh` and Claude Code. In all four harnesses with the check, including `modulator-harness`, the name `self` stands for the build's own model:
+
+| Harness | Setting | What `self` runs |
+| --- | --- | --- |
+| Pi | `--modulator-witness self` | The session's current model, in Pi |
+| `dsh` | `DSH_MODULATOR_WITNESS=self` | The session's current model, in `dsh`, or in Pi with `DSH_MODULATOR_WITNESS_HOST=pi` |
+| Claude Code | `CLAUDE_MODULATOR_WITNESS=self` | The model that Claude Code reported for the session, with `claude`. If it reported none, the check is skipped with a notice |
+| `modulator-harness` | `--witness self` | The `--model` of the build, in Pi |
 
 The [limited test fixture](../../test/fixtures/adapter-capabilities.limited.json) intentionally exercises a different capability combination from the `dsh` and OpenCode manifests; use `modulator explain --adapter <pi|dsh|opencode|opencode2>` (or the candidate manifests in [`dsh-spike.md`](./dsh-spike.md#candidate-manifest) and [`opencode-spike.md`](./opencode-spike.md#candidate-manifest)) to inspect exact per-host resolution.
 

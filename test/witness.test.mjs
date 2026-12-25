@@ -582,6 +582,27 @@ test('an unusable setting gives a notice and leaves the normal review, and the b
   assert.match(same.notices.join(), /witness check uses the build's model/);
 });
 
+// node --test --test-name-pattern='self is the build' test/witness.test.mjs
+test('self is the build\'s own model, searches once and gives no warning', { skip }, async t => {
+  const own = 'openrouter/deepseek/deepseek-v3.2';
+  const used = async (setting, prompts, responses = [edit(FIXED), complete()]) => {
+    const run = await build(t, { env: { PI_MODULATOR_WITNESS: setting }, responses, ...(prompts && { prompts }) });
+    assert.equal(run.reviews.length, 0, 'it replaces the self-review');
+    assert.equal(run.finishes[0].details.ok, true, run.finishes[0].text);
+    return { ...run, models: run.searches.map(launch => [launch.model, launch.thinking]) };
+  };
+  const plain = await used('self');
+  assert.deepEqual([plain.models.map(([model]) => model), plain.notices], [[own], []]);
+  assert.deepEqual((await used('self:low')).models, [[own, 'low']]);
+
+  // The same model under both names searches once. Naming it is what gives the warning.
+  const named = await used(`${own}:low,self:high`);
+  assert.deepEqual(named.models, [[own, 'low']]);
+  assert.match(named.notices.join(), /witness check uses the build's model/);
+  const reloaded = await used('self:low', [TASK, '/modulator stack none', 'Now rename it'], [edit(FIXED), complete(), edit(FIXED_ALL), complete()]);
+  assert.deepEqual(reloaded.models, [[own, 'low']]);
+});
+
 test('each model searches once per session, also after a reload, and a later unchecked build is reported', { skip }, async t => {
   const run = await build(t, {
     env: { PI_MODULATOR_WITNESS: 'other/one:low,other/one:high' },
