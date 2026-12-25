@@ -271,14 +271,13 @@ export async function runSession({
     const run = await runBash({ command: input.command, timeoutS, cwd, signal, groups });
     const isError = run.exitCode !== 0;
     const content = [{ type: 'text', text: run.text }];
-    const preserveProtocolDiff = Boolean(protocol && !isError && !run.truncated && isGitDiffCommand(input.command));
     const changed = await controller.onToolResult({
       ...event, content, isError, exitCode: run.exitCode, timedOut: run.timedOut, cancelled: run.cancelled,
       details: { truncation: { truncated: run.truncated } },
+      // The protocol credits only a diff that the builder saw in full.
+      keepText: Boolean(protocol && !isError && !run.truncated && isGitDiffCommand(input.command)),
     });
-    const delivered = preserveProtocolDiff
-      ? [...content, ...(changed?.content?.slice(1) ?? [])]
-      : (changed?.content ?? content);
+    const delivered = changed?.content ?? content;
     protocol?.after(input.command, before, events.at(-1), {
       text: run.text, truncated: run.truncated || delivered[0]?.text !== run.text,
     });

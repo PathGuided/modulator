@@ -1364,6 +1364,7 @@ export function createPiHookController({
         text: rawText,
         content: originalContent,
         isError,
+        keepText: event.keepText === true,
       },
     });
 

@@ -1097,4 +1097,10 @@ test('build protocol keeps git diff output intact past compaction and offload li
   assert.equal(result.reviewed, true);
   assert.match(resultText(contexts[4]), /line_339/, 'the builder receives the uncompacted diff under protocol');
   assert.doesNotMatch(resultText(contexts[4]), /\[compacted:|\[output stored outside checkout/);
+  // The log must not claim a change that the builder never saw.
+  const changes = readFileSync(join(repo.outer, 'run', 'events.jsonl'), 'utf8').trim().split('\n').map(line => JSON.parse(line))
+    .filter(({ type, event }) => type === 'modulator' && event === 'tool_result')
+    .flatMap(({ actions, outcomes }) => outcomes.filter(({ record_id }) => actions.some(action => action.record_id === record_id && action.action_type === 'change')));
+  assert.ok(changes.length > 0, 'an output rule matched the diff');
+  for (const { status, failure_reason } of changes) assert.deepEqual([status, failure_reason], ['failed', 'The harness needs this text unchanged']);
 });

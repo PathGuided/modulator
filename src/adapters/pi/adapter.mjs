@@ -860,6 +860,15 @@ export function createPiAdapter(options = {}) {
             });
             continue;
           }
+          if (ctx.toolResult?.keepText) {
+            outcomes.push({
+              ...id,
+              status: 'failed',
+              injected_bytes: 0,
+              failure_reason: 'The harness needs this text unchanged',
+            });
+            continue;
+          }
           if (outputChanged) {
             outcomes.push({
               ...id,
