@@ -86,6 +86,19 @@ In the `review` role, `escalate-advisory`, `trace-test-flaw` and `triage-finding
 
 Any other answer supplies no verdict: prose, JSON with text around it, invalid JSON, or an answer cut off by the token limit. The three checks then do not run, even though `explain` lists them as active, and the turn ends without a request for the JSON format.
 
+### Unresolved checks
+
+[Refusals are limited](../../packs/README.md#unresolved-checks-and-self-review), so a turn can complete while a finish check is still open. The plugin then writes one "Incomplete verification" warning to `stderr`, with the open checks and the limit that stopped the refusals. The warning does not reach the model or start another step, and `--json` output on `stdout` is unchanged. The exit code is also unchanged: a completed turn exits with 0.
+
+The plugin writes the warning when the host logs `turn/end` with the reason `completed`, because another plugin can still continue the turn before that. There is no warning in these cases:
+
+- The turn was cancelled, failed or was cut off by the token limit. The host reports these itself.
+- Every open check sets `"blocks_review": false`.
+- The mode is `silent`.
+- The session belongs to a subagent, because its parent agent continues. Checks are tracked for each session, so the parent's own finish does not list a check that the subagent left open.
+
+`dsh` 0.3.0-rc.4 has no service that lets a plugin show a notice to the user. In the web profile, the warning therefore appears in the terminal that runs `dsh`, not in the browser. This release includes no terminal UI. If an installed one has the terminal in raw mode, the plugin sends the warning to the host's logger instead, so that it does not write over the screen. The host does not print that log by itself.
+
 ## Repository trust and local records
 
 Repository-local packs in `.modulator/pack.json` and `.modulator/rules.json` are verified against the SHA-256 trust store (`<state_dir>/trust-store.json`) bound to the canonical repository path and exact pack digest:

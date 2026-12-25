@@ -43,13 +43,10 @@ import { reviewFinishFields } from './spawn-review.mjs';
 import { createStackSession, finishStackEvidence } from '../stack-session.mjs';
 import { SHELL_TOOLS } from '../../detectors/helpers.mjs';
 import { powerShellToPosix, readPowerShellResult } from '../../shell-command.mjs';
+import { PARENT_LIMIT_REASONS, describeUnresolvedChecks } from '../unresolved-checks.mjs';
 
 const RE_SESSION_ID = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/;
 const RE_PHASE = /^[a-z0-9][a-z0-9._:-]{0,63}$/;
-const PARENT_LIMIT_REASONS = {
-  cost_budget_exhausted: 'the spending limit for this task was reached',
-  time_budget_exhausted: 'the time limit for this task was reached',
-};
 // Pi reports a stopped command only as the last line of an error without an exit code.
 const RE_COMMAND_TIMED_OUT = /(?:^|\n)Command timed out after [\d.]+ seconds(?:\. The shell exited with code [^\n]*)?$/;
 
@@ -398,6 +395,8 @@ export function createPiHookController({
   onDelivery = null,
   onFinishResult = null,
   rejectionHelp = 'Call modulator_complete_build with rejected_findings. For a requirement conflict, use { "finding": <number>, "requirement": "<exact words from the spec or the user>" }. For a factual error, use { "finding": <number>, "evidence": "<path>:<line>: <exact source text, 8+ characters>" }. The user must verify your interpretation.',
+  // Null where every repair is reviewed again, so that the builder need not list its fixes.
+  fixHelp = 'If you had several findings to answer, list the numbers of the ones you fixed in fixed_findings when you call modulator_complete_build.',
   onReviewSkipped = (message) => process.stderr.write(`modulator: ${message}\n`),
   onWarning = onReviewSkipped,
 } = {}) {
@@ -583,11 +582,7 @@ export function createPiHookController({
     warnUser(`The current changes did not get a self-review: ${reason}.`, ctx);
   }
 
-  /**
-   * Refusals are limited, so a finish can end while its checks are still open. List those
-   * checks in the result. Warn the user once unless every one of them says nothing about
-   * whether the code works (`blocks_review: false`).
-   */
+  /** List the checks that a finish left open in its result, and warn the user once about them. */
   function reportUnresolvedChecks(result, ctx) {
     const { decision, reviewSkipReason } = result;
     if (adapter.getMode() !== 'active' || !(result.accepted || result.stopped)) return;
@@ -595,21 +590,19 @@ export function createPiHookController({
     result.unresolvedChecks = gaps.map(gap => ({
       ruleId: gap.rule_id, reason: gap.reason, message: gap.message, blocksReview: gap.blocks_review,
     }));
-    if (!gaps.some(gap => gap.blocks_review)) {
+    const unresolved = describeUnresolvedChecks(gaps, lastObservedRevision);
+    if (!unresolved) {
       unresolvedTold = null;
       if (reviewSkipReason) tellReviewSkipped(reviewSkipReason, ctx);
       return;
     }
-    const why = PARENT_LIMIT_REASONS[gaps[0].reason] ?? 'the limit on refusing to finish was reached';
     result.incompleteVerification = [
-      `Incomplete verification: the agent finished with unresolved checks because ${why}.`,
-      ...gaps.map(gap => `- ${gap.rule_id}: ${gap.message}`),
+      unresolved.message,
       ...(reviewSkipReason ? ['The current changes did not get a self-review.'] : []),
     ].join('\n');
     if (reviewSkipReason) reviewSkipsTold.add(lastObservedRevision);
-    const key = JSON.stringify([lastObservedRevision, gaps.map(gap => [gap.rule_id, gap.obligation_id])]);
-    if (key !== unresolvedTold) warnUser(result.incompleteVerification, ctx);
-    unresolvedTold = key;
+    if (unresolved.key !== unresolvedTold) warnUser(result.incompleteVerification, ctx);
+    unresolvedTold = unresolved.key;
   }
 
   function warnUser(message, ctx) {
@@ -1535,7 +1528,7 @@ export function createPiHookController({
           refused: true,
           reason: [
             verdictCtx.finishRefusal?.reason, reviewOut.repairPrompt,
-            rr.verdict === 'needs-fix' && `Reject incorrect findings with evidence. ${rejectionHelp}`,
+            rr.verdict === 'needs-fix' && [fixHelp, `Reject incorrect findings with evidence. ${rejectionHelp}`].filter(Boolean).join(' '),
           ].filter(Boolean).join('\n') ||
             reviewOut.failure_reason || 'Isolated review did not pass.',
           reviewResult: rr,
@@ -1603,7 +1596,7 @@ export function createPiHookController({
   function unanswered(result, reviewedDiff) {
     return {
       result, reviewedDiff, lastDiff: reviewedDiff,
-      open: findingsToAnswer(result), rejected: [], refused: false, stopped: false,
+      open: findingsToAnswer(result), rejected: [], fixed: [], refused: false, stopped: false,
     };
   }
 
@@ -1615,15 +1608,22 @@ export function createPiHookController({
 
   /**
    * Check that each finding of the last review was answered. Nothing reviews a
-   * repair here, so a changed diff answers every finding the builder does not
-   * reject. Refuses once, then stops without accepting: a builder that cannot
-   * answer must not loop, and must not finish either.
+   * repair here. A changed diff answers the last open finding, but with several
+   * open it does not show which ones it fixes, so the builder must say. Refuses
+   * once, then stops without accepting: a builder that cannot answer must not
+   * loop, and must not finish either.
    */
-  function answerOpenReview({ rejected_findings: rejections = [], requirements = '' }, git, ctx) {
+  function answerOpenReview({ rejected_findings: rejections = [], fixed_findings: fixes = [], requirements = '' }, git, ctx) {
     const review = openReview;
     const diffSha256 = currentChange(git);
     const changed = diffSha256 !== undefined && diffSha256 !== review.lastDiff;
     const isRejected = number => review.rejected.some(r => r.number === number);
+    // Undoing a partial repair invalidates its fixes, but not the builder's rejections.
+    const repaired = diffSha256 !== undefined && diffSha256 !== review.reviewedDiff;
+    if (!repaired && review.fixed.length) {
+      review.open = findingsToAnswer(review.result).filter(number => !isRejected(number));
+      review.fixed = [];
+    }
     const problems = [];
     for (const { finding: number, requirement, evidence } of rejections) {
       if (!review.open.includes(number) || isRejected(number)) continue;
@@ -1641,8 +1641,12 @@ export function createPiHookController({
         problems.push(`Finding ${number} was not rejected: "${requirement}" is not in the spec or the user's messages. Quote the requirement's own words, not only its ID.`);
       }
     }
-    const open = review.open.filter(number => !isRejected(number) &&
-      (!changed || rejections.some(r => r.finding === number)));
+    const failedRejection = number => rejections.some(r => r.finding === number);
+    const unrejected = review.open.filter(number => !isRejected(number));
+    const changeAnswersAll = changed && (fixHelp === null || unrejected.length === 1);
+    const open = unrejected.filter(number => failedRejection(number) ||
+      !repaired || !(changeAnswersAll || fixes.includes(number)));
+    review.fixed.push(...unrejected.filter(number => !open.includes(number)));
 
     if (open.length === 0) {
       const { result, rejected } = review;
@@ -1653,7 +1657,7 @@ export function createPiHookController({
         });
         tellUser(ctx, `modulator: the build finished without applying these review findings. Check each rejection.\n${details.join('\n')}`);
       }
-      return { rejectedFindings: rejected, changedSinceReview: diffSha256 !== review.reviewedDiff };
+      return { rejectedFindings: rejected, reportedFixes: review.fixed, changedSinceReview: diffSha256 !== review.reviewedDiff };
     }
 
     // A later attempt must answer what is still open, not repeat this change.
@@ -1666,7 +1670,7 @@ export function createPiHookController({
         accepted: false, refused: true,
         reason: [
           'Cannot finish yet. These review findings are neither fixed nor rejected:', list, ...problems,
-          `Fix each correct finding. ${rejectionHelp}`,
+          ['Fix each correct finding.', fixHelp, rejectionHelp].filter(Boolean).join(' '),
           'If you finish again without doing either, the build stops and the user is told that these findings are open.',
         ].join('\n'),
       };

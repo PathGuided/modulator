@@ -330,6 +330,12 @@ const completeBuildParameters = Type.Object({
 			description: "Optional residual caveats or follow-up notes.",
 		}),
 	),
+	fixed_findings: Type.Optional(
+		Type.Array(Type.Number(), {
+			description:
+				"After a needs-fix review with several findings, the numbers of the findings that your changes fix.",
+		}),
+	),
 	rejected_findings: Type.Optional(
 		Type.Array(
 			Type.Object({
@@ -1258,6 +1264,7 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 							finish_kind: "completion_tool",
 							signal,
 							review_brief: reviewBrief,
+							fixed_findings: params.fixed_findings,
 							rejected_findings: params.rejected_findings,
 							// Prompt framing and generated labels are not user requirements.
 							requirements: params.rejected_findings?.length
@@ -1292,6 +1299,7 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 
 					v2FinishAccepted = true;
 					const rejected = result.rejectedFindings ?? [];
+					const fixed = result.reportedFixes ?? [];
 					v2MatrixIds = [];
 					return {
 						content: [{
@@ -1300,6 +1308,9 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 								result.incompleteVerification ?? "Build completion accepted.",
 								...(rejected.length
 									? [`Review findings not applied: ${rejected.map((r: any) => r.number).join(", ")}.`]
+									: []),
+								...(fixed.length
+									? [`Review findings you reported as fixed, not reviewed again: ${fixed.join(", ")}.`]
 									: []),
 							].join(result.incompleteVerification ? "\n" : " "),
 						}],
@@ -1310,6 +1321,7 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 							notes: params.notes,
 							reviewResult: result.reviewResult ?? null,
 							...(rejected.length ? { rejectedFindings: rejected } : {}),
+							...(fixed.length ? { reportedFixes: fixed } : {}),
 							reviewSkipReason: result.reviewSkipReason ?? null,
 							// ok means that the build ended. Checks listed here were not resolved.
 							...(result.unresolvedChecks ? { unresolvedChecks: result.unresolvedChecks } : {}),
