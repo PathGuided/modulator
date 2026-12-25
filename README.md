@@ -63,6 +63,8 @@ pi --modulator-role build
 
 > **Extra cost:** the first time the agent stops with uncommitted changes in the checkout or commits it made during the build, `build` can start one self-review session, which your model provider bills. Add `--modulator-no-review` to skip it. Self-review and some other `build` rules [do not apply to frontier models](#roles-and-model-billing).
 
+If you did not choose a role, Modulator shows one notice per session when the agent first edits a source file in a Git repository, because `chat` does not check that code. To stay in `chat` without the notice, start with `--modulator-role chat`.
+
 To start in `build` every time, add `export MODULATOR_ROLE=build` to your Bash or Zsh profile and start a new shell. `/modulator build` switches a session that is already open; the workspace facts then arrive with your next prompt. A new session returns to the role you started Pi with.
 
 Inspect or change behavior at any time:

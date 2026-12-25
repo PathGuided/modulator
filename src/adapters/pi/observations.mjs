@@ -418,6 +418,16 @@ export function checkoutRoot(cwd) {
   }
 }
 
+/** Whether Git lists a file as changed or new. False for an ignored file and outside a repository. */
+export function isChangedInGit(cwd, path) {
+  try {
+    const { relPath } = resolveInsideCheckout(cwd, path);
+    return runGit(cwd, ['--literal-pathspecs', 'status', '--porcelain', '--untracked-files=normal', '--', relPath]) !== '';
+  } catch {
+    return false;
+  }
+}
+
 /**
  * Whether an untracked path from Git is another checkout inside this one, such as
  * a linked worktree or a clone. When Git lists every untracked file, it ends a path

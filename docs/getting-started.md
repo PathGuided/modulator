@@ -40,7 +40,9 @@ Modulator defaults to the **`chat`** role (recovery, output-compaction, and sear
 pi --modulator-role build
 ```
 
-To make this the default, add `export MODULATOR_ROLE=build` to your Bash or Zsh profile and start a new shell. Run these commands inside Pi:
+If you did not choose a role, Modulator shows one notice per session when the agent first edits a source file, because `chat` does not check that code. See [the default role](cli-and-configuration.md#notice-in-the-default-role).
+
+To make `build` the default, add `export MODULATOR_ROLE=build` to your Bash or Zsh profile and start a new shell. Run these commands inside Pi:
 
 ```text
 /modulator status

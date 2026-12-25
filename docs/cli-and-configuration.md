@@ -177,7 +177,7 @@ To target DSH or OpenCode even when those overrides are set, replace `<state_dir
 
 | Shared variable | Per-harness override | Pi CLI flag | Default | Purpose |
 | --- | --- | --- | --- | --- |
-| `MODULATOR_ROLE` | `PI_MODULATOR_ROLE`, `DSH_MODULATOR_ROLE`, `OPENCODE_MODULATOR_ROLE` | `--modulator-role <chat\|build\|review\|ambient\|off>` | `chat` (`ambient` in v1) | Select the active role at session start. Finish checks, stack rules, and self-review need `build`. |
+| `MODULATOR_ROLE` | `PI_MODULATOR_ROLE`, `DSH_MODULATOR_ROLE`, `OPENCODE_MODULATOR_ROLE` | `--modulator-role <chat\|build\|review\|ambient\|off>` | `chat` (`ambient` in v1) | Select the active role at session start. Finish checks, stack rules, and self-review need `build`. In Pi, [a notice](#notice-in-the-default-role) says so if you did not choose a role. |
 | `MODULATOR_MODE` | `PI_MODULATOR_MODE`, `DSH_MODULATOR_MODE`, `OPENCODE_MODULATOR_MODE` | `--modulator-mode <active\|silent\|off>` | `active` | Deliver rules, observe silently (`0` injected bytes), or disable hooks. |
 | `MODULATOR_STACK` | `PI_MODULATOR_STACK`, `DSH_MODULATOR_STACK`, `OPENCODE_MODULATOR_STACK` | `--modulator-stack <names\|none>` | [detected](#automatic-stack-packs) | Enable comma-separated bundled stack packs (e.g. `typescript-node,elixir`), or `none`. |
 | `MODULATOR_DISABLE_RULES` | `PI_MODULATOR_DISABLE_RULES`, `DSH_MODULATOR_DISABLE_RULES`, `OPENCODE_MODULATOR_DISABLE_RULES` | *(config / env)* | *(none)* | Disable comma-separated rule IDs after pack resolution, in addition to `disabled_rules` in `.modulator/config.json`. |
@@ -218,6 +218,15 @@ To target DSH or OpenCode even when those overrides are set, replace `<state_dir
 | `/modulator spec [path]` | Parse and attach `spec.md` (omit `path` to clear). |
 | `/modulator load <id\|path\|url> [sha256]` | Load an [archived v1 profile](v1-compatibility.md) without restarting Pi. |
 | `/modulator ambient` | Switch to `ambient` role in v1 compatibility mode (maps to `chat` in v2). |
+
+### Notice in the default role
+
+Pi starts in `chat`, where the build checks are off. If nobody chose that role, Modulator shows one notice when the agent first changes a source file with `edit` or `write`. It names `/modulator build`, and `/modulator review-off` if a [self-review](../README.md#roles-and-model-billing) could run on the current model. Only you see the notice; the model does not.
+
+- Each session gets the notice at most once, also after a reload or resume.
+- There is no notice for documentation, data files, files that Git ignores, or files outside the Git repository. A file that the agent changes with a shell command does not cause it either.
+- To stay in `chat` without the notice, choose it: `--modulator-role chat`, `MODULATOR_ROLE=chat`, or `/modulator chat`. In `silent` and `off` mode there is no notice.
+- With `pi -p`, the notice goes to stderr and names the startup options instead. With `--mode json` there is none.
 
 ### Start rules after a role switch
 
