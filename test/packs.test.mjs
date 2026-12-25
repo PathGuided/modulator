@@ -239,6 +239,37 @@ describe('Pack discovery, `.modulator/` loading, and digest verification (loader
       assert.deepEqual(detected(dir), {});
     });
 
+    it('ignores test packages and framework output before counting monorepo candidates', () => {
+      const files = {
+        '.next/package.json': '{"dependencies":{"next":"15"}}',
+        '.expo/app/package.json': '{"dependencies":{"expo":"53"}}',
+        'dist/tsconfig.json': '{}',
+        'dist/BUILD.bazel': 'valdi_module(name="preview")',
+        'docs/site/package.json': '{"dependencies":{"vue":"3"}}',
+      };
+      for (let i = 0; i < 200; i++) {
+        files['__tests__/case-' + i + '/package.json'] = '{"dependencies":{"react":"19"}}';
+      }
+      assert.deepEqual(detected(makeProject(files)), { vue: 'docs/site/package.json' });
+    });
+
+    it('keeps linked package markers from borrowing ignored or neighboring project evidence', () => {
+      const markers = {
+        'package.json': '{"dependencies":{"react":"19"}}',
+        'tsconfig.json': '{}',
+        'BUILD.bazel': 'valdi_module(name="invoice")',
+      };
+      for (const folder of ['examples', 'apps/billing']) {
+        const dir = makeProject(Object.fromEntries(Object.entries(markers).map(([name, text]) =>
+          [folder + '/' + name, text])));
+        for (const name of Object.keys(markers)) symlinkSync(join(dir, folder, name), join(dir, name));
+        assert.deepEqual(detected(dir), folder === 'examples' ? {} : {
+          react: 'apps/billing/package.json', 'typescript-node': 'apps/billing/tsconfig.json',
+          valdi: 'apps/billing/BUILD.bazel',
+        });
+      }
+    });
+
     it('does not report a path that contains terminal control characters', { skip: process.platform === 'win32' }, () => {
       assert.deepEqual(detected(makeProject({ 'a\u001b[2Jb/mix.exs': MIX })), {});
     });

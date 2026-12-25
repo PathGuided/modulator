@@ -30,6 +30,17 @@ const SKIPPED_FOLDERS = new Set([
   'node_modules', 'deps', '_build', 'vendor', 'test', 'tests', 'fixtures', '__fixtures__', 'examples',
 ]);
 
+// Match the source scope in stack-signals and framework-context. Filter
+// these directories before the candidate limit so generated packages and
+// test cases cannot crowd out their owning applications.
+const PACKAGE_MARKERS = new Set(['package.json', 'tsconfig.json', ...bazelFiles]);
+const PACKAGE_EXCLUSIONS = new Set(['__tests__', 'dist', '.next', '.expo']);
+function eligibleMarker(path) {
+  const marker = PACKAGE_MARKERS.has(posix.basename(path));
+  return !posix.dirname(path).split('/').some(folder =>
+    SKIPPED_FOLDERS.has(folder) || (marker && PACKAGE_EXCLUSIONS.has(folder)));
+}
+
 // Git answers from its index, so ignored files never appear and no folder is walked.
 function listTracked(root) {
   const patterns = NAMES.flatMap((name) =>
@@ -49,8 +60,11 @@ function manifestReader(root) {
   let remaining = MAX_SHARED_MANIFEST_BYTES;
   return (path, { retain = true } = {}) => {
     if (files.has(path)) return files.get(path);
-    const file = readSmallFileInsideCheckout(root, path);
-    if (retain && SHARED_MANIFESTS.has(posix.basename(path))) {
+    const name = posix.basename(path);
+    let file = readSmallFileInsideCheckout(root, path);
+    // A linked marker cannot supply an owner to the file adapter.
+    if (file && file.relPath !== path && PACKAGE_MARKERS.has(name)) file = null;
+    if (retain && SHARED_MANIFESTS.has(name)) {
       const bytes = file ? Buffer.byteLength(file.text) : 0;
       if (bytes <= remaining) {
         files.set(path, file);
@@ -74,7 +88,7 @@ export function detectStacks(root, currentEdit) {
   const nearestFirst = (a, b) => a.split('/').length - b.split('/').length || (a < b ? -1 : 1);
   const tracked = listTracked(root)
     .filter((path) => !/\p{Cc}/u.test(path)) // The path is printed, so it must not control the terminal.
-    .filter((path) => !posix.dirname(path).split('/').some((folder) => SKIPPED_FOLDERS.has(folder)))
+    .filter(eligibleMarker)
     .sort(nearestFirst);
   // The reader refuses links that leave the project, special files and files over 1 MiB.
   const candidates = (name) => [name, ...tracked.filter((path) => posix.basename(path) === name).slice(0, MAX_FILES_PER_NAME)];
