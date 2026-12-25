@@ -828,3 +828,36 @@ test('Flutter strict keeps a package checkable after staging deletion of its las
   assert.equal((await s.finish()).accepted, true);
   assert.ok(s.statuses().includes('within_window'));
 });
+
+// node --test --test-name-pattern='Flutter resume' test/file-checks.test.mjs
+test('Flutter resume preserves the failed check kind on unchanged inputs', async t => {
+  installTools(t, 'flutter');
+  const stackPacks = bundled('flutter-strict');
+  const first = await startSession(t, { stackPacks, files: flutterFiles });
+  await first.edit('lib/app.dart', 'changed');
+  await first.bash('flutter analyze', { exitCode: 1, text: '1 issue found.' });
+  const files = { ...flutterFiles, 'lib/app.dart': 'changed' };
+  const resumed = await startSession(t, { stackPacks, files, saved: first.events });
+  await resumed.bash('flutter test', tested);
+  assert.ok(resumed.isOpen(), 'the analysis still needs to pass');
+  await resumed.bash('flutter analyze', analyzed);
+  assert.equal(resumed.isOpen(), false);
+});
+
+test('Flutter resume retains a staged deletion until the source is restored', async t => {
+  installTools(t, 'flutter');
+  const stackPacks = bundled('flutter-strict');
+  const first = await startSession(t, { stackPacks, files: flutterFiles });
+  await first.bash('git rm lib/app.dart', { change: () => first.git('rm', 'lib/app.dart') });
+  const files = { ...flutterFiles };
+  delete files['lib/app.dart'];
+  const resumed = await startSession(t, { stackPacks, files, saved: first.events });
+  assert.equal((await resumed.finish()).refused, true);
+  await resumed.edit('test/app_test.dart', 'updated');
+  await resumed.edit('lib/app.dart', flutterFiles['lib/app.dart']);
+  assert.equal(resumed.isOpen(), false, 'a test edit alone needs no check');
+  const restored = await startSession(t, {
+    stackPacks, files: { ...flutterFiles, 'test/app_test.dart': 'updated' }, saved: resumed.events,
+  });
+  assert.equal(restored.isOpen(), false, 'resuming again keeps the original production baseline');
+});

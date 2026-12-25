@@ -9,6 +9,7 @@ import {
   sha256Prefixed,
 } from './pi/observations.mjs';
 import { projectTool } from './project-coverage.mjs';
+import { restoreFlutterState } from './flutter-check.mjs';
 import { commandMatch, globMatcher } from '../contracts/patterns.mjs';
 import { ELIXIR_INPUT_GLOBS, fileCheckPrefix, matchesAnyGlob, RE_ELIXIR_NON_CHECK_CMD, RE_MIX_NO_RESULT, TS_INPUT_GLOBS } from '../detectors/helpers.mjs';
 import { powerShellMixInfo } from '../shell-command.mjs';
@@ -189,7 +190,7 @@ export function createStackSession({ observeTypeScript, observeElixir, fileRules
         [elixir, 'elixir', path => matchesAnyGlob(path, ELIXIR_INPUT_GLOBS)],
         ...fileChecks.map(check => [check, check.prefix, check.isInput]),
       ]) {
-        const current = state?.lastDigest; // From the start of this run.
+        let current = state?.lastDigest; // From the start of this run.
         if (!current) continue;
         const [input, baseline, verified] = ['input', 'baseline_input', 'last_verified_input'].map(name => `${stack}_${name}_digest`);
         const recorded = later.filter(facts => facts[input]);
@@ -198,7 +199,9 @@ export function createStackSession({ observeTypeScript, observeElixir, fileRules
           const last = recorded.at(-1) ?? start;
           // Do not infer a clean sibling from a pre-coverage trace or an
           // unrecorded edit. Partial passes never cross a session boundary.
-          if (state.projects?.baseline && state.baselineDigest !== current) {
+          if (state.tool === 'flutter' && restoreFlutterState(state, start, later)) {
+            current = state.lastDigest;
+          } else if (state.projects?.baseline && state.baselineDigest !== current) {
             const affected = last[`${stack}_changed_projects`];
             const roots = state.projects.baseline;
             if (last[input] === current && Array.isArray(affected) && affected.some(dir => roots.has(dir))) {

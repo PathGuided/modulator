@@ -5,6 +5,39 @@ import { stripVTControlCharacters } from 'node:util';
 import { splitShellCommand } from '../shell-command.mjs';
 import { flutterProject } from './flutter-project.mjs';
 
+// Replay only the failures still owed on each snapshot. Partial passes
+// must be earned together in the current session.
+export function applyFlutterResult(shared, [digest, folder, kind, outcome]) {
+  const failures = kind === 'analyze' ? (shared.failedAnalyses ??= new Set()) : shared.failedTestDigests;
+  const key = digest + ':' + folder;
+  if (outcome === 'failed') failures.add(key);
+  if (outcome === 'passed') failures.delete(key);
+}
+
+export function restoreFlutterState(check, start, later) {
+  const { prefix, projects } = check;
+  // Resume replaces the start event. Prefer the baseline carried forward
+  // by the first recorded edit or command, even after multiple resumes.
+  const original = later.find(facts => facts[`${prefix}_baseline_projects`]);
+  const saved = original ?? start;
+  const dirs = saved[`${prefix}_baseline_projects`];
+  const hashes = saved[`${prefix}_baseline_sources`];
+  if (!Array.isArray(dirs) || !Array.isArray(hashes) || dirs.length !== hashes.length) return false;
+  check.savedBaseline = Boolean(original);
+  const current = projects.baseline;
+  projects.baseline = new Map(dirs.map((dir, index) => [dir, hashes[index]]));
+  projects.digest = null;
+  // As in the live scan, support-only edits must not open a check.
+  if (current?.size === dirs.length && dirs.every(dir => current.get(dir) === projects.baseline.get(dir))) {
+    check.lastDigest = check.baselineDigest;
+  }
+  for (const facts of later) {
+    const result = facts[`${prefix}_flutter_result`];
+    if (Array.isArray(result)) applyFlutterResult(check.shared, result);
+  }
+  return true;
+}
+
 const excluded = /(?:^|\/)(?:example|examples|test|tests|integration_test|build|generated|vendor|\.dart_tool)\//;
 
 // Every pubspec stops inheritance, including a plain Dart or malformed one.

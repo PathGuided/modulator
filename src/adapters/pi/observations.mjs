@@ -29,7 +29,7 @@ import {
   exposeCommandSubstitutions, timingCommands,
 } from '../../shell-command.mjs';
 import { checkSourceEnd, sourceLanguage } from '../../source-end.mjs';
-import { flutterCommand, flutterEmptySuite, flutterLauncherMissing, flutterProof } from '../flutter-check.mjs';
+import { applyFlutterResult, flutterCommand, flutterEmptySuite, flutterLauncherMissing, flutterProof } from '../flutter-check.mjs';
 import { observeProjects, projectScope, projectSnapshot } from '../project-coverage.mjs';
 import { describeChecks } from '../check-commands.mjs';
 
@@ -3174,6 +3174,17 @@ function recordInputDigest(prefix, context, { digest, projects, launchers, missi
     observeProjects(context.projects, projects, digest, eventType === 'start');
     if (launchers) {
       context.projects.launchers = launchers;
+      // Resume replaces the start event. Keep the original source hashes
+      // on the first recorded change as well, so later resumes retain them.
+      if (eventType === 'start' || (eventType === 'tool_result' && !context.savedBaseline)) {
+        const baseline = context.projects.baseline;
+        const dirs = [...baseline.keys()];
+        if (dirs.every(dir => dir.length <= 1024)) {
+          facts[`${prefix}_baseline_projects`] = dirs;
+          facts[`${prefix}_baseline_sources`] = [...baseline.values()];
+          if (eventType === 'tool_result') context.savedBaseline = true;
+        }
+      }
       // A support file changes the receipt, but cannot open a Flutter
       // obligation unless production sources differ from the baseline.
       if (!context.projects.required.size && !context.projects.removed) digest = context.baselineDigest ?? digest;
@@ -3498,16 +3509,15 @@ export function captureStackObservations({
         for (const { folder, tokens } of stable ? passing ?? attempted : []) {
           const key = required?.size ? digest + ':' + folder : digest;
           // A successful build in a sibling cannot settle failed tests here.
-          const scope = check.tool === 'flutter' && tokens.includes('analyze') ? 'none' : testScope(tokens);
-          // Flutter accepts either full check until one of them fails.
-          // A pass on the other command cannot resolve that failure.
-          if (check.tool === 'flutter' && scope === 'none') {
-            const failures = check.shared.failedAnalyses ??= new Set();
-            if (failed) failures.add(key);
-            if (passing) failures.delete(key);
+          if (check.tool === 'flutter') {
+            const result = [digest, folder, tokens.includes('analyze') ? 'analyze' : 'test', failed ? 'failed' : 'passed'];
+            applyFlutterResult(check.shared, result);
+            if (folder.length <= 1024) facts[`${prefix}_flutter_result`] = result;
+          } else {
+            const scope = testScope(tokens);
+            if (failed && scope !== 'none') failedTestDigests.add(key);
+            if (passing && scope === 'all') failedTestDigests.delete(key);
           }
-          if (failed && scope !== 'none') failedTestDigests.add(key);
-          if (passing && scope === 'all') failedTestDigests.delete(key);
           if (required?.size) {
             check.projects.unavailable.delete(folder);
             if (failed) passed.delete(folder);
