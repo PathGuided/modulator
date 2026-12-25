@@ -5,7 +5,7 @@ import { appendFileSync, mkdirSync, readFileSync, statSync, writeFileSync } from
 import { basename, join } from 'node:path';
 import { isPathOutsideCheckout } from '../adapters/pi/index.mjs';
 import { listFindings } from '../adapters/pi/isolated-review.mjs';
-import { captureGitObservation, resolveInsideCheckout } from '../adapters/pi/observations.mjs';
+import { captureGitObservation, isGitDiffCommand, resolveInsideCheckout } from '../adapters/pi/observations.mjs';
 import { reviewFinishFields } from '../adapters/pi/spawn-review.mjs';
 import { BASH_TOOL, killGroups, runBash } from './bash.mjs';
 import { hangupStopsRun } from '../hangup.mjs';
@@ -271,16 +271,20 @@ export async function runSession({
     const run = await runBash({ command: input.command, timeoutS, cwd, signal, groups });
     const isError = run.exitCode !== 0;
     const content = [{ type: 'text', text: run.text }];
+    const preserveProtocolDiff = Boolean(protocol && !isError && !run.truncated && isGitDiffCommand(input.command));
     const changed = await controller.onToolResult({
       ...event, content, isError, exitCode: run.exitCode, timedOut: run.timedOut, cancelled: run.cancelled,
       details: { truncation: { truncated: run.truncated } },
     });
+    const delivered = preserveProtocolDiff
+      ? [...content, ...(changed?.content?.slice(1) ?? [])]
+      : (changed?.content ?? content);
     protocol?.after(input.command, before, events.at(-1), {
-      text: run.text, truncated: run.truncated || (changed?.content ?? content)[0]?.text !== run.text,
+      text: run.text, truncated: run.truncated || delivered[0]?.text !== run.text,
     });
     // Added last so rules see only what the command printed.
     return {
-      content: [...(changed?.content ?? content), ...(isError ? [] : [{ type: 'text', text: 'Exit code 0' }])],
+      content: [...delivered, ...(isError ? [] : [{ type: 'text', text: 'Exit code 0' }])],
       isError, details: { exitCode: run.exitCode },
     };
   }
