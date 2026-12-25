@@ -3,6 +3,7 @@
 import { closeSync, lstatSync, openSync, readSync } from 'node:fs';
 import { join, posix } from 'node:path';
 import { readSmallFileInsideCheckout, resolveInsideCheckout } from './pi/observations.mjs';
+import { languageChecks } from './language-signals.mjs';
 import { stackDependencies } from './framework-context.mjs';
 
 const SKIP = new Set([
@@ -71,11 +72,12 @@ function prismaClient({ owner, source }) {
 }
 
 const checks = [
+  ...languageChecks,
   { signal: 'go-generate', path: /\.go$/, tools: ['read', 'edit', 'write'], check: generatedGo },
   { signal: 'prisma-client', path: /\.prisma$/, tools: ['edit', 'write'], check: prismaClient },
 ];
 
-export function inspectStackFile(root, file, tool, enabled = () => true) {
+export function inspectStackFile(root, file, tool, enabled = () => true, input) {
   const applicable = checks.filter(c => enabled(c.signal));
   if (!applicable.length) return [];
   const { ok, relPath, absPath } = resolveInsideCheckout(root, file);
@@ -85,6 +87,8 @@ export function inspectStackFile(root, file, tool, enabled = () => true) {
   const owners = new Map();
   let content;
   const context = {
+    root,
+    input,
     path: relPath,
     absPath,
     tool,
@@ -110,10 +114,10 @@ export function inspectStackFile(root, file, tool, enabled = () => true) {
   });
 }
 
-export function stackFileFacts(engine, root, role, tool, path) {
+export function stackFileFacts(engine, root, role, tool, path, input) {
   if (role !== 'build' || !path || !['read', 'edit', 'write'].includes(tool) ||
       !engine.usesDetector?.('stack_signal')) return {};
-  const checks = inspectStackFile(root, path, tool, signal => engine.usesDetector('stack_signal', { signal }));
+  const checks = inspectStackFile(root, path, tool, signal => engine.usesDetector('stack_signal', { signal }), input);
   const signals = checks.filter(c => c.matched).map(c => c.signal);
   return signals.length ? { stack_signals: signals } : {};
 }

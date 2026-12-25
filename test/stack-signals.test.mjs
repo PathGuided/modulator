@@ -131,3 +131,68 @@ test('DSH and OpenCode deliver a generated-file signal from a native read', asyn
   await host.step();
   assert.match(await host.call('read', { path }), /Go file is generated/);
 });
+
+test('TypeScript compares native replacements without crediting a pre-existing cast or example', t => {
+  const { root, write } = project(t);
+  write('tsconfig.json', '{"compilerOptions":{"strict":true}}');
+  const path = 'src/model.ts';
+  const newText = 'const order = value as unknown as Order;';
+  const oldText = 'const order = decode(value);';
+  write(path, newText);
+  const inspect = input => stackFileFacts({ usesDetector: () => true }, root, 'build', 'edit', path, input);
+  for (const input of [
+    { edits: [{ oldText, newText }] }, { old_string: oldText, new_string: newText },
+    { oldString: oldText, newString: newText },
+  ]) assert.deepEqual(inspect(input).stack_signals, ['typescript-safety']);
+  assert.deepEqual(inspect({ oldText: newText.replace('order', 'item'), newText }), {});
+  assert.deepEqual(inspect({ oldText, newText: 'const x = y as any;' }), {});
+  write(path, 'const sample = "as any";');
+  assert.deepEqual(inspect({ oldText: '', newText: 'as any' }), {});
+  write(path, '// @ts-ignore\nrun();\n');
+  assert.deepEqual(inspect({ oldText: '', newText: '// @ts-ignore\n' }).stack_signals, ['typescript-safety']);
+  for (const child of [{}, { dependencies: { typescript: null } }, { devDependencies: { typescript: '' } }]) {
+    write('src/package.json', child);
+    assert.deepEqual(inspect({ oldText: '', newText: '// @ts-ignore\n' }), {});
+  }
+  write('src/package.json', { devDependencies: { typescript: '^5' } });
+  assert.deepEqual(inspect({ oldText: '', newText: '// @ts-ignore\n' }).stack_signals, ['typescript-safety']);
+});
+
+test('Rust checks a new panic in a fallible function and skips test and unrelated code', t => {
+  const { root, write } = project(t);
+  write('Cargo.toml', '[package]\nname = "invoice"');
+  const edit = { oldText: 'input.parse()?', newText: 'input.parse().unwrap()' };
+  const body = 'fn decode(input: &str) -> Result<u32, Error> { Ok(input.parse().unwrap()) }';
+  const inspect = (path, text) => stackFileFacts({ usesDetector: () => true }, root, 'build', 'edit',
+    write(path, text), edit);
+  assert.deepEqual(inspect('src/lib.rs', body).stack_signals, ['rust-error']);
+  assert.deepEqual(inspect('src/lib.rs', '#[cfg(test)]\nmod tests {\n' + body + '\n}'), {});
+  assert.deepEqual(inspect('src/lib.rs', 'fn test() -> u32 { input.parse().unwrap() }'), {});
+  assert.deepEqual(inspect('src/lib.rs', 'fn parse() -> Result<(), Error> {\n// input.parse().unwrap()\nOk(())\n}'), {});
+  for (const prefix of ['#[cfg(test)] mod tests;', '#[cfg(test)] mod tests { fn check() {} }', '#[test] fn check() {}']) {
+    assert.deepEqual(inspect('src/lib.rs', prefix + '\n' + body).stack_signals, ['rust-error']);
+  }
+  assert.deepEqual(inspect('src/lib.rs', '#[tokio::test]\n' + body), {});
+  assert.deepEqual(inspect('src/lib.rs', 'fn parse() -> Result<(), Error> { /* a /* b */ input.parse().unwrap() */ Ok(()) }'), {});
+  assert.deepEqual(inspect('tests/lib.rs', body), {});
+  assert.deepEqual(inspect('build.rs', body), {});
+});
+
+test('a Next server import qualifies only in an unambiguous App Router page or layout', t => {
+  const { write, facts } = project(t);
+  const code = 'import "server-only";\nexport default async function Orders() {}';
+  write('package.json', { dependencies: { next: '16' } });
+  const path = write('src/app/orders/page.tsx', code);
+  assert.deepEqual(facts(path).stack_signals, ['next-boundary']);
+  assert.deepEqual(facts(path, 'edit'), {});
+  assert.deepEqual(facts(write('pages/orders.tsx', code)), {});
+  assert.deepEqual(facts(write(path, '"use client";\n' + code)), {});
+  assert.deepEqual(facts(write(path, '// import "server-only";')), {});
+  for (const example of ['import type { NextRequest } from "next/server"', 'import { type NextRequest } from "next/server"']) {
+    assert.deepEqual(facts(write(path, example)), {});
+  }
+  assert.deepEqual(facts(write(path, 'import {\n  cookies,\n  headers,\n} from "next/headers"')).stack_signals, ['next-boundary']);
+  assert.deepEqual(facts(write(path, 'import { type NextRequest, NextResponse } from "next/server"')).stack_signals, ['next-boundary']);
+  write('package.json', { dependencies: { next: '^16', expo: '55' } });
+  assert.deepEqual(facts(write(path, code)), {});
+});

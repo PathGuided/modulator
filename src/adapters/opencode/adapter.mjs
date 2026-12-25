@@ -997,7 +997,7 @@ export function createOpenCodeHookController({
       eventType: 'tool_result',
       extraFacts: {
         ...frameworkFacts(engine, st.cwd, st.role, toolName, pathVal),
-        ...stackFileFacts(engine, st.cwd, st.role, toolName, pathVal),
+        ...stackFileFacts(engine, st.cwd, st.role, toolName, pathVal, args),
       },
       role: st.role,
       tool: toolName,

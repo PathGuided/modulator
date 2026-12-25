@@ -7,7 +7,10 @@ export const STACK_SIGNAL = Object.freeze({
   events: ['tool_result'],
   supportsExpect: false,
   params: {
-    signal: { type: 'enum', values: ['go-generate', 'prisma-client'], required: true },
+    signal: { type: 'enum', values: [
+      'go-generate', 'prisma-client',
+      'typescript-safety', 'rust-error', 'next-boundary',
+    ], required: true },
   },
   run(event, _state, params) {
     const signals = event.observations?.facts?.stack_signals;

@@ -2,9 +2,9 @@
   "schema_version": "pathguided-modulator-rule-pack/v2",
   "pack_id": "pathguided-stack-nextjs",
   "layer": "stack",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "owner": "pathguided",
-  "digest": "sha256:4de16e156ac700b4637e412c7d93c91dad974afcd78ee7bf49938a649bbbe471",
+  "digest": "sha256:f6fcac8349f9ce7aa82fb1f12bfaaa2a5d3b278c6c2ae1434196ace04c30c70d",
   "description": "Version-aware API guidance for Next.js projects.",
   "rules": [
     {
@@ -34,6 +34,32 @@
       "tags": [
         "nextjs",
         "documentation"
+      ]
+    },
+    {
+      "id": "next-boundary",
+      "pack": "stack",
+      "description": "Keep server imports separate from interactive client code.",
+      "when": {
+        "event": "tool_result",
+        "role": "build",
+        "tool": [
+          "read"
+        ],
+        "detector": "stack_signal",
+        "params": {
+          "signal": "next-boundary"
+        }
+      },
+      "do": {
+        "tell": "This App Router file has a server import. Keep server-only dependencies on the server. If interaction needs browser APIs, isolate it in a small client component and pass serializable data across the boundary."
+      },
+      "limit": {
+        "per_session": 1
+      },
+      "tags": [
+        "nextjs",
+        "guidance"
       ]
     }
   ]
