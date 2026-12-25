@@ -44,6 +44,11 @@ function observedTestRevision(event) {
   return git.head_sha ? 'sha256:' + createHash('sha256').update(git.head_sha).digest('hex') : null;
 }
 
+function currentTestRevisions(event) {
+  const { ts_input_digest: ts, elixir_input_digest: elixir } = event.observations?.facts ?? {};
+  return [observedTestRevision(event), ts, elixir].filter(Boolean);
+}
+
 /**
  * Checks that passed earlier and failed in their latest run, for a finish attempt. One failure
  * while working is normal, so nothing reports it before the finish.
@@ -52,8 +57,7 @@ function failedChecksAtFinish(event, state) {
   // A reviewer does not answer for the builder's checks.
   if (event.finish_status !== 'attempt' || event.role !== 'build') return detectorResult(false);
   const held = new Set(state?.openOrigins?.map((origin) => origin.check));
-  const { ts_input_digest: ts, elixir_input_digest: elixir } = event.observations?.facts ?? {};
-  const current = [observedTestRevision(event), ts, elixir].filter(Boolean);
+  const current = currentTestRevisions(event);
   const matches = [];
   for (const [check, { command, cases, failing, passedRevision }] of collectTestChecks(event, state)) {
     // The same code also passed, so the test is flaky or the builder undid a trial change.
@@ -61,7 +65,10 @@ function failedChecksAtFinish(event, state) {
     const regressed = [...cases].filter(([name, { count }]) => name !== null && count > 0);
     matches.push({
       facts: { regressed: regressed.map(([name]) => name).sort().join(', ') || command, regressed_check: command },
-      origin: { check, command, ...(regressed.length ? { regressed_cases: regressed.map(([, { line }]) => line) } : {}) },
+      origin: {
+        check, command, finish_only: true,
+        ...(regressed.length ? { regressed_cases: regressed.map(([, { line }]) => line) } : {}),
+      },
     });
   }
   const [first, ...additionalMatches] = matches;
@@ -586,10 +593,18 @@ export const UNIVERSAL_BUILD_DETECTORS = Object.freeze([
       if (isCancelledOrTimedOut(event)) return unknownResult();
       if (hasMissingObservation(event, ['test_runs'])) return unknownResult();
 
+      const origin = extractOrigin(state, paramsOrOrigin);
+      // A retry after a refused finish has the same exceptions as the first attempt.
+      // A repeated failure replaces this origin and still requires its own command.
+      if (origin?.finish_only && event.type === 'finish' && event.finish_status === 'attempt') {
+        const entry = collectTestChecks(event, state).get(origin.check);
+        if (entry?.coveredBySuite || (entry?.failing && currentTestRevisions(event).includes(entry.passedRevision))) {
+          return detectorResult(true);
+        }
+      }
       const currentRev = event.observations?.git?.dirty === false
         ? observedTestRevision(event) : getLatestDiffSha256(event, state);
       if (!currentRev) return unknownResult();
-      const origin = extractOrigin(state, paramsOrOrigin);
       const runs = collectTestRuns(event, state).filter(({ event: ev }) =>
         origin?.seq == null || ev.seq > origin.seq);
       if (runs.length === 0) return unknownResult();

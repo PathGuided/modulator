@@ -529,6 +529,7 @@ test('a check that passed and then failed only once holds the finish, but not a 
     ['a second failure', [['a', pass], ['b', fail], ['b', fail]], 'b', ['login']],
     ['a new failing test', [['a', pass], ['b', `${pass}\n✖ signup (1ms)`]], 'b', []],
     ['a check that never passed', [['b', fail]], 'b', []],
+    ['tests trade failures without a green run', [['a', '✔ login (1ms)\n✖ logout (1ms)'], ['b', fail]], 'b', []],
     ['a failure without an edit', [['a', pass], ['a', fail]], 'a', []],
     ['a trial change that was undone', [['a', pass], ['b', fail]], 'a', []],
     ['a whole suite that names the narrow tests', [['a', pass, narrow], ['b', fail, narrow], ['c', `✔ signup (1ms)\n${pass}`]], 'c', []],
@@ -559,6 +560,43 @@ test('a check that passed and then failed only once holds the finish, but not a 
     const second = finish();
     assert.equal(second.actions.some(({ action_type }) => action_type === 'refuse'), false, `${name}: one refusal for each state`);
     assert.equal(second.remaining_gaps?.length ?? 0, held.length, name);
+  }
+});
+
+// node --test --test-name-pattern='green-checkpoint retry' test/test-runs.test.mjs
+test('a green-checkpoint retry accepts restored code or suite coverage only for a single failure', () => {
+  const registry = createDefaultRegistry();
+  const packs = loadBundledPacks({ registry }).packs.map(({ pack }) => pack);
+  const capabilities = createPiAdapter({ registry, reviewRunner: async () => ({}) }).getCapabilities();
+  for (const [recovery, repeat, stillOpen] of [
+    ['undo', false, false],
+    ['undo', true, true],
+    ['suite', false, false],
+    ['suite', true, true],
+  ]) {
+    const engine = createEngine({ packs, registry, capabilities, mode: 'active' });
+    let seq = 0;
+    const emit = (revision, fields) => engine.evaluate({
+      schema_version: SCHEMA_VERSIONS.EVENT, session_id: 's', phase: 'build', role: 'build', turn: ++seq, seq, ...fields,
+      observations: { git: { diff_sha256: `sha256:${revision.repeat(64)}` }, ...fields.observations },
+    });
+    const run = (revision, passed, command = 'node --test a.test.mjs') => emit(revision, {
+      type: 'tool_result', tool: 'bash', call_id: `c${seq}`, command, is_error: !passed, exit_code: passed ? 0 : 1,
+      observations: { test_runs: [extractTestRunObservation({
+        command, outputText: passed ? '✔ login (1ms)' : '✖ login (1ms)', exitCode: passed ? 0 : 1,
+        isError: !passed, revisionSha256: `sha256:${revision.repeat(64)}`,
+      })] },
+    });
+    const finish = (revision) => emit(revision, { type: 'finish', finish_status: 'attempt', finish_kind: 'completion_tool' });
+    const open = () => engine.getOpenObligations('s').some(({ rule_id }) => rule_id === 'green-checkpoint');
+    run('a', true);
+    run('b', false);
+    finish('b');
+    assert.equal(open(), true);
+    if (repeat) run('b', false);
+    if (recovery === 'suite') run('c', true, 'node --test');
+    finish(recovery === 'suite' ? 'c' : 'a');
+    assert.equal(open(), stillOpen, `${recovery}, repeated failure: ${repeat}`);
   }
 });
 
