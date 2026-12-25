@@ -45,6 +45,8 @@ modulator transforms --json
 modulator facts --json
 ```
 
+To hold a finish until a command has passed on the files you name, start from the example in [Require a command after editing files](../packs/README.md#require-a-command-after-editing-files).
+
 Scaffold a starter team pack, stamp its canonical SHA-256 digest after editing, and validate it against the JSON schema, trusted registry, adapter capability profile (`--adapter pi|dsh|opencode|opencode2`), privilege boundary, generalizability lint, and repository-level rule ID collisions:
 
 ```sh

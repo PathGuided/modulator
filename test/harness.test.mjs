@@ -330,6 +330,25 @@ test('the TypeScript gate blocks a bash edit that was never type-checked', async
   assert.match(result.reason, /ts-typecheck-before-finish/);
 });
 
+// node --test --test-name-pattern='team file check' test/harness.test.mjs
+test('a team file check blocks a build until its command passes', async t => {
+  for (const [check, outcome] of [['true', 'blocked'], ['node --check add.mjs', 'finished']]) {
+    const repo = setup(t);
+    const pack = JSON.parse(/```json\r?\n([\s\S]*?)```/.exec(readFileSync(new URL('../packs/README.md', import.meta.url), 'utf8'))[1]);
+    pack.rules[0].when.params.globs = ['*.mjs'];
+    pack.rules[0].expect.params.command_patterns = ['node --check *'];
+    mkdirSync(join(repo.cwd, '.modulator'));
+    writeFileSync(join(repo.cwd, '.modulator', 'pack.json'), JSON.stringify(pack));
+    git(repo.cwd, 'add', '.');
+    git(repo.cwd, 'commit', '-qm', 'Add a team check');
+    createTrustStore({ stateDir: join(repo.outer, 'state') }).approve({ repoPath: repo.cwd, pack });
+    const replies = outcome === 'blocked' ? [text('Done.'), text('Still done.')] : [text('Done.'), text(PASS)];
+    const result = await build(repo, scripted([fix('+'), bash(check), ...replies]).complete);
+    assert.equal(result.outcome, outcome, result.reason);
+    if (outcome === 'blocked') assert.match(result.reason, /test-before-finish/);
+  }
+});
+
 test('a model the review rule skips in Pi is still reviewed, on the review model', async t => {
   const builder = scripted([fix('+'), text('Done.')]);
   const reviewer = scripted([text(PASS)]);

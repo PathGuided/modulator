@@ -1127,15 +1127,92 @@ export function computeElixirInputDigest(cwd, options = {}) {
 }
 
 function digestElixirInputs(listed) {
+  return digestInputs(listed, 'elixir',
+    rel => !/(?:^|\/)(?:_build|deps)\//.test(rel) && matchesAnyGlob(rel, ELIXIR_INPUT_GLOBS));
+}
+
+function digestInputs(listed, prefix, isInput) {
   if (listed === undefined) return { digest: null, files: [], missing: null };
-  if (!listed) return { missing: 'elixir_input_digest_incomplete' };
+  if (!listed) return { missing: `${prefix}_input_digest_incomplete` };
   const inputs = [];
   for (const relRaw of listed.files) {
     const rel = relRaw.replace(/\\/g, '/');
-    if (!rel || hasIgnoredSegment(rel) || /(?:^|\/)(?:_build|deps)\//.test(rel)) continue;
-    if (matchesAnyGlob(rel, ELIXIR_INPUT_GLOBS)) inputs.push(rel);
+    if (rel && !hasIgnoredSegment(rel) && isInput(rel)) inputs.push(rel);
   }
-  return hashInputFiles(canonicalPath(listed.root), inputs, 'elixir');
+  return hashInputFiles(canonicalPath(listed.root), inputs, prefix);
+}
+
+// ---------------- File Checks (`files_edited` with `command_passed_for_head`) ----------------
+
+/**
+ * Digest the files of each file check that has a command in `command`, before that command runs.
+ * Returns a map from the check's prefix to its digest, or null when no check accepts the command.
+ */
+export function digestBeforeFileCheck(cwd, checks, command) {
+  const started = checks.filter(check => findFileCheck(check, command, cwd).found.length > 0);
+  if (!started.length) return null;
+  const listed = listWorkspaceFilesBounded(cwd);
+  return new Map(started.map(({ prefix, isInput }) => [prefix, digestInputs(listed, prefix, isInput).digest]));
+}
+
+/** The parts of a shell command that a file check accepts, and the number of commands in total. */
+function findFileCheck({ accepts, directory }, command, cwd) {
+  const commands = (parseShellCommand(command, cwd)?.segments ?? []).filter(({ tokens }) => tokens[0] !== 'set');
+  // A variable can hold an option such as `--no-run`.
+  const accepted = new Set(commands.filter(({ tokens, expands }) => !expands &&
+    accepts(tokens.slice(tokens.findIndex(token => !RE_ENV_ASSIGN.test(token))).join(' '))));
+  if (!accepted.size) return { found: [] };
+  const root = canonicalPath(checkoutRoot(cwd));
+  // Relative to the repository root. Null when a `cd` leaves the repository or cannot be followed.
+  let folder = resolveInsideCheckout(root, canonicalPath(cwd), { literal: true }).relPath;
+  const found = commands.filter((segment) => {
+    const { tokens, expands, dynamicPath } = segment;
+    if (['cd', 'pushd', 'popd'].includes(tokens[0])) {
+      const target = folder !== null && tokens[0] === 'cd' && tokens.length === 2 && !expands && !dynamicPath &&
+        resolveInsideCheckout(root, resolve(root, folder, tokens[1]));
+      folder = target?.ok && existsSync(target.absPath) ? target.relPath : null;
+      return false;
+    }
+    return folder !== null && (directory ?? folder) === folder && accepted.has(segment);
+  });
+  return { found, isOnly: commands.filter(({ tokens }) => tokens[0] !== 'cd').length === 1 };
+}
+
+// Output of a command that could not start its tool.
+const RE_TOOL_MISSING = /^(?:\S*python[\d.]*(?:\.exe)?: No module named \S+|error: no such command: .+|error: Failed to spawn: .+|Command not found: .+)$/m;
+const RE_NO_TESTS = /^(?:=+ )?no tests ran in /m; // pytest, with exit code 5
+
+/** What a finished command shows about a file check: `passed`, `failed` or `cannotRun`. */
+function fileCheckOutcome(check, { command, cwd, isError, exitCode, outputText, testRuns }) {
+  const { found, isOnly } = findFileCheck(check, command, cwd);
+  if (!found.length || (!Number.isSafeInteger(exitCode) && !isError)) return {};
+  const succeeded = !isError && exitCode === 0;
+  if (succeeded && found.some(({ masked }) => !masked)) return { passed: true };
+  // With a pipe or `;` the exit code belongs to another command. A test runner's own totals can still tell.
+  const run = testRuns.findLast(item => item.command === command.trim());
+  const suite = found.some(({ masked }) => masked) && analyzeVerificationCommand(command, { cwd })?.summaryCheck;
+  if (suite && run?.passed && found.some(({ raw }) => raw === suite.raw)) return { passed: true };
+  if (!isOnly) return {};
+  const [{ raw, tokens, masked, timeLimited }] = found;
+  const program = tokens.find(token => !RE_ENV_ASSIGN.test(token));
+  if ((exitCode === 127 && !masked) || RE_TOOL_MISSING.test(outputText) || (exitCode === 5 && RE_NO_TESTS.test(outputText)) ||
+      outputText.split('\n').some(line => line.trimEnd().endsWith(` ${program}: command not found`))) return { cannotRun: raw.slice(0, 200) };
+  // `timeout` exits with 124 or more when it stops the command.
+  return { failed: run?.passed === false || (!succeeded && !masked && !(timeLimited && (exitCode ?? 124) >= 124)) };
+}
+
+/**
+ * Why nothing here can run a file check, or null: none of its programs is on PATH or in the
+ * repository, or the only attempts could not start. When unsure, answer null so that the check stays on.
+ */
+function fileCheckMissing(check, cwd, root) {
+  if (check.canRun || !check.patterns.length) return null;
+  if (check.cannotRun) return `no usable command for this check: \`${check.cannotRun}\` could not start or found no tests`;
+  const programs = [...new Set(check.patterns.map(pattern => pattern.split(' ')[0]))];
+  const exists = program => program.includes('*') ||
+    (program.includes('/') ? [cwd, root, join(root, check.directory ?? '')] : (process.env.PATH ?? '').split(delimiter))
+      .some(folder => folder && ['', '.exe', '.cmd', '.bat'].some(end => existsSync(resolve(folder, program + end))));
+  return programs.some(exists) ? null : `no installed command for this check (${programs.join(', ')})`;
 }
 
 export function isMixCheck(command, cwd) {
@@ -2760,6 +2837,8 @@ export function captureObservationsForEvent({
   elixirContext,
   elixirStartDigest,
   powerShellMix,
+  fileChecks,
+  fileStartDigests,
 }) {
   const safeElapsed = Math.max(0, Math.floor(Number.isFinite(elapsedMs) ? elapsedMs : 0));
   const observations = {
@@ -2870,6 +2949,7 @@ export function captureObservationsForEvent({
     cwd, eventType, finishStatus, tool, command, isError, exitCode, cancelled, timedOut, outputExcerpt, outputText,
     outputTruncated: diffTruncated,
     tsContext, elixirContext, elixirStartDigest, powerShellMix, gitTimeoutMs, gitObs, cmdAnalysis, isPendingEsmRerun,
+    fileChecks, fileStartDigests,
     facts, missing, testRuns,
   });
 
@@ -2898,6 +2978,59 @@ function reportInputProblem(stack, problem, context, facts, missing, hasInputs) 
   }
 }
 
+/** Add the facts about one stack's or file check's inputs, and remember their digest. */
+function recordInputDigest(prefix, context, { digest, missing: problem }, eventType, facts, missing) {
+  if (problem) {
+    reportInputProblem(prefix, problem, context, facts, missing);
+  } else if (digest) {
+    // If the initial scan failed, the first readable sources are still unchecked.
+    context.baselineDigest ??= eventType === 'start' ? digest : sha256Prefixed('');
+    addInputFacts(prefix, context, digest, facts);
+    if (eventType === 'tool_result' && context.lastDigest) facts[`${prefix}_previous_input_digest`] = context.lastDigest;
+    context.lastDigest = digest;
+  }
+}
+
+function addInputFacts(prefix, context, digest, facts) {
+  facts[`${prefix}_input_digest`] = digest;
+  if (context.baselineDigest) facts[`${prefix}_baseline_input_digest`] = context.baselineDigest;
+  if (context.lastVerifiedDigest) facts[`${prefix}_last_verified_input_digest`] = context.lastVerifiedDigest;
+}
+
+// An event that cannot change the inputs keeps the last digest.
+function repeatInputDigest(prefix, context, facts) {
+  addInputFacts(prefix, context, context.lastDigest, facts);
+  facts[`${prefix}_previous_input_digest`] = context.lastDigest;
+}
+
+/**
+ * Record a check that ran on the current inputs. A pass counts only when the inputs were the same
+ * before and after it. A failure on inputs that passed earlier takes that pass back.
+ */
+function recordCheck(prefix, context, { stable, passed, failed }, facts) {
+  const digest = facts[`${prefix}_input_digest`];
+  facts[`${prefix}_check_verified`] = stable && passed;
+  if (stable && passed) {
+    facts[`${prefix}_check_digest`] = digest;
+    facts[`${prefix}_last_verified_input_digest`] = digest;
+    context.lastVerifiedDigest = digest;
+  } else if (stable && failed && digest === context.lastVerifiedDigest) {
+    facts[`${prefix}_check_invalidated`] = true;
+    context.lastVerifiedDigest = null;
+    delete facts[`${prefix}_last_verified_input_digest`];
+  }
+}
+
+// Say explicitly that nothing verified the current inputs yet, so a session without a check
+// resolves as a miss and not as unknown.
+function noteUnverifiedInputs(prefix, context, eventType, finishStatus, facts) {
+  const digest = facts[`${prefix}_input_digest`];
+  if ((eventType === 'tool_result' || (eventType === 'finish' && finishStatus === 'attempt')) && digest &&
+      !Object.hasOwn(facts, `${prefix}_check_verified`) && context.lastVerifiedDigest !== digest) {
+    facts[`${prefix}_check_verified`] = false;
+  }
+}
+
 // Pi and dsh share input snapshots and verification evidence. Host-specific
 // error handling, Git observations and output capture stay in each adapter.
 export function captureStackObservations({
@@ -2905,6 +3038,7 @@ export function captureStackObservations({
   outputTruncated = false,
   tsContext, elixirContext, elixirStartDigest, powerShellMix, gitTimeoutMs, gitObs, cmdAnalysis, isPendingEsmRerun,
   captureTestRun = true,
+  fileChecks = [], fileStartDigests = null, shellCommand = command,
   facts, missing, testRuns,
 }) {
   const observeInputs = cwd && (eventType === 'start' ||
@@ -2915,33 +3049,24 @@ export function captureStackObservations({
     (observeInputs || (cwd && eventType === 'tool_result' && tsContext?.pendingEsmError));
 
   // Both stacks should see the same tracked and untracked paths for this event.
-  const listed = needsTsDigest || (elixirContext && observeInputs)
+  const listed = needsTsDigest || ((elixirContext || fileChecks.length) && observeInputs)
     ? listWorkspaceFilesBounded(cwd, gitTimeoutMs, {
-        ignoreDirs: needsTsDigest ? null : new Set(['deps']),
+        ignoreDirs: needsTsDigest || fileChecks.length ? null : new Set(['deps']),
       })
     : null;
 
   if (elixirContext && observeInputs) {
-    const { digest, missing: problem } = digestElixirInputs(listed);
-    if (problem) {
-      reportInputProblem('elixir', problem, elixirContext, facts, missing);
-    } else if (digest) {
-      // If the initial scan failed, the first readable sources are still unchecked.
-      elixirContext.baselineDigest ??= eventType === 'start' ? digest : sha256Prefixed('');
-      facts.elixir_input_digest = digest;
-      if (elixirContext.baselineDigest) facts.elixir_baseline_input_digest = elixirContext.baselineDigest;
-      if (elixirContext.lastVerifiedDigest) facts.elixir_last_verified_input_digest = elixirContext.lastVerifiedDigest;
-      if (eventType === 'tool_result' && elixirContext.lastDigest) {
-        facts.elixir_previous_input_digest = elixirContext.lastDigest;
-      }
-      elixirContext.lastDigest = digest;
-    }
+    recordInputDigest('elixir', elixirContext, digestElixirInputs(listed), eventType, facts, missing);
   } else if (eventType === 'tool_result' && elixirContext?.lastDigest) {
-    facts.elixir_input_digest = elixirContext.lastDigest;
-    facts.elixir_previous_input_digest = elixirContext.lastDigest;
-    if (elixirContext.baselineDigest) facts.elixir_baseline_input_digest = elixirContext.baselineDigest;
-    if (elixirContext.lastVerifiedDigest) {
-      facts.elixir_last_verified_input_digest = elixirContext.lastVerifiedDigest;
+    repeatInputDigest('elixir', elixirContext, facts);
+  }
+
+  for (const check of fileChecks) {
+    const { prefix } = check;
+    if (observeInputs) {
+      recordInputDigest(prefix, check, digestInputs(listed, prefix, check.isInput), eventType, facts, missing);
+    } else if (eventType === 'tool_result' && check.lastDigest) {
+      repeatInputDigest(prefix, check, facts);
     }
   }
 
@@ -3063,7 +3188,6 @@ export function captureStackObservations({
           missing.push('elixir_check_incomplete');
         }
         const stable = Boolean(elixirStartDigest && digest === elixirStartDigest);
-        const passed = Boolean(stable && tr?.passed === true);
         // A check spanning an edit says nothing about the resulting revision.
         if (!stable && tr) {
           tr.passed = null;
@@ -3072,16 +3196,9 @@ export function captureStackObservations({
           delete tr.cases_omitted;
           delete tr.failed_cases;
         }
-        facts.elixir_check_verified = passed;
-        if (passed) {
-          facts.elixir_check_digest = digest;
-          facts.elixir_last_verified_input_digest = digest;
-          elixirContext.lastVerifiedDigest = digest;
-        } else if (stable && !cancelled && !timedOut && tr?.passed === false && digest === elixirContext.lastVerifiedDigest) {
-          facts.elixir_check_invalidated = true;
-          elixirContext.lastVerifiedDigest = null;
-          delete facts.elixir_last_verified_input_digest;
-        }
+        recordCheck('elixir', elixirContext, {
+          stable, passed: tr?.passed === true, failed: !cancelled && !timedOut && tr?.passed === false,
+        }, facts);
       }
       if (tr) {
         if (isPendingEsmRerun && !facts.ts_inputs_untracked && (!tsDigest || tsContext.startDigest !== tsDigest)) {
@@ -3134,15 +3251,23 @@ export function captureStackObservations({
     }
   }
 
-  if (
-    elixirContext &&
-    (eventType === 'tool_result' || (eventType === 'finish' && finishStatus === 'attempt')) &&
-    typeof facts.elixir_input_digest === 'string' &&
-    facts.elixir_input_digest.length > 0 &&
-    !Object.hasOwn(facts, 'elixir_check_verified') &&
-    elixirContext.lastVerifiedDigest !== facts.elixir_input_digest
-  ) {
-    facts.elixir_check_verified = false;
+  if (elixirContext) noteUnverifiedInputs('elixir', elixirContext, eventType, finishStatus, facts);
+  for (const check of fileChecks) {
+    const { prefix } = check;
+    const digest = facts[`${prefix}_input_digest`];
+    if (eventType === 'tool_result' && tool === 'bash' && shellCommand && cwd && digest && !cancelled && !timedOut) {
+      const { passed = false, failed = false, cannotRun } =
+        fileCheckOutcome(check, { command: shellCommand, cwd, isError, exitCode, outputText, testRuns });
+      if (cannotRun) check.cannotRun = cannotRun;
+      if (passed || failed) {
+        check.canRun = true;
+        // A check that started before an edit says nothing about the files after it.
+        recordCheck(prefix, check, { stable: fileStartDigests?.get(prefix) === digest, passed, failed }, facts);
+      }
+    }
+    noteUnverifiedInputs(prefix, check, eventType, finishStatus, facts);
+    const reason = listed && fileCheckMissing(check, cwd, listed.root);
+    if (reason) facts[`${prefix}_checker_missing`] = reason;
   }
 
   // When observing a full session (`tsContext` present) and TS inputs are cleanly digested,

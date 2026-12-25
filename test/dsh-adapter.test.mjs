@@ -1034,6 +1034,44 @@ describe('DeepSeek Harness (dsh) v2 Adapter & Cordis Plugin (offline)', () => {
     assert.equal((await cordis.turnStopping(agent)).length, 1);
   });
 
+  // node --test --test-name-pattern='dsh team file check' test/dsh-adapter.test.mjs
+  it('a dsh team file check needs a finished, passing command on the current files', async (t) => {
+    const ws = makeTempWorkspace();
+    t.after(ws.cleanup);
+    const cwd = ws.repoDir;
+    const pack = JSON.parse(/```json\r?\n([\s\S]*?)```/.exec(readFileSync(new URL('../packs/README.md', import.meta.url), 'utf8'))[1]);
+    mkdirSync(join(cwd, '.modulator'), { recursive: true });
+    writeFileSync(join(cwd, '.modulator', 'pack.json'), JSON.stringify(pack));
+    createTrustStore({ stateDir: ws.stateDir }).approve({ repoPath: cwd, pack });
+    const cordis = createCordisMock({ cwd });
+    const handle = attachDshModulator(cordis.ctx, {
+      cwd, stateDir: ws.stateDir, role: 'build', mode: 'active', env: {}, stacks: [], disabledRules: DSH_COMPATIBLE_DISABLED_RULES,
+    });
+    t.after(() => handle.dispose());
+    const agent = cordis.makeAgent('file-check');
+    await cordis.preStep(agent);
+    let call = 0;
+    const bash = (command, { change, value = { kind: 'exited', exitCode: 0 } } = {}) => cordis.invokeTool({
+      agent, callId: `bash-${++call}`, name: 'bash', args: { command },
+      execute: async () => {
+        change?.();
+        return { content: [], isError: false, value };
+      },
+    });
+    const isOpen = () => handle.engine.getOpenObligations(agent.session.id).some(o => o.rule_id === 'test-before-finish');
+    const edit = text => () => writeFileSync(join(cwd, 'src/app.ts'), text);
+    await bash('./edit', { change: edit('export const a = 1;') });
+    assert.equal(isOpen(), true);
+    await bash('npm test', { value: { kind: 'exited', exitCode: 1 } });
+    await bash('npm test', { value: { kind: 'background' } });
+    await bash('npm test', { change: edit('export const a = 2;') });
+    assert.equal(isOpen(), true);
+    assert.equal((await cordis.turnStopping(agent)).length, 1);
+    await cordis.preStep(agent);
+    await bash('npm test');
+    assert.equal(isOpen(), false);
+  });
+
   // node --test --test-name-pattern='dsh pwsh gates' test/dsh-adapter.test.mjs
   it('dsh pwsh gates accept a passing check and nothing they cannot read', async (t) => {
     const ws = makeTempWorkspace();

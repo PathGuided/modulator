@@ -1,8 +1,9 @@
 // Pure, deterministic helper utilities for Pi Modulator v2 detectors.
 // Zero external dependencies; never touches filesystem, git, clock, network, or models.
 
+import { createHash } from 'node:crypto';
 import { posix } from 'node:path';
-import { globMatch } from '../contracts/patterns.mjs';
+import { canonicalJson, globMatch } from '../contracts/patterns.mjs';
 import {
   isCurrentDirectoryTool, npxCommandIndex, parseNpmArgs, parseShellCommand, pnpmLocalOptionWidth, testCaseName, testCheckKey,
 } from '../shell-command.mjs';
@@ -288,6 +289,34 @@ export function evaluateInputDigestChange(
   if (hasVerified) return detectorResult(current !== verified);
   if (hasBaseline) return detectorResult(current !== baseline);
   return detectorResult(false);
+}
+
+/**
+ * Start of the fact names for one `files_edited` rule. The adapters and the detectors derive it from
+ * the rule's parameters, so evidence recorded for other files or commands never answers this rule.
+ */
+export function fileCheckPrefix(whenParams, expectParams) {
+  const id = canonicalJson([whenParams ?? null, expectParams ?? null]);
+  return `files_${createHash('sha256').update(id).digest('hex').slice(0, 12)}`;
+}
+
+/**
+ * Evaluate a tool result for a trigger on stack inputs or on the files of a rule: a failed rerun
+ * took back a passed check, or the inputs changed and nothing verified them.
+ */
+export function evaluateInputs(event, prefix) {
+  const facts = event?.observations?.facts ?? {};
+  const current = facts[`${prefix}_input_digest`];
+  const baseline = facts[`${prefix}_baseline_input_digest`];
+  // A failed rerun can invalidate a previously satisfied check without another edit.
+  if (facts[`${prefix}_check_invalidated`] && current && baseline && current !== baseline) return detectorResult(true);
+  return evaluateInputDigestChange(event, {
+    current,
+    previous: facts[`${prefix}_previous_input_digest`],
+    baseline,
+    verified: facts[`${prefix}_last_verified_input_digest`],
+    missingKey: `${prefix}_input_digest`,
+  });
 }
 
 /**

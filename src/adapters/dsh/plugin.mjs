@@ -15,7 +15,7 @@ import { parseStackChoice, pickEnv } from '../env.mjs';
 import { createAdapterRecordStore } from '../records.mjs';
 import { withoutFindingDetails } from '../pi/isolated-review.mjs';
 import { reviewFinishFields } from '../pi/spawn-review.mjs';
-import { createStackSession, finishStackEvidence, stackDigestRoles } from '../stack-session.mjs';
+import { createStackSession, fileCheckRules, finishStackEvidence, stackDigestRoles } from '../stack-session.mjs';
 import { describeUnresolvedChecks } from '../unresolved-checks.mjs';
 import { createEngine } from '../../core/index.mjs';
 import { createDefaultRegistry } from '../../detectors/index.mjs';
@@ -423,6 +423,7 @@ export function attachDshModulator(ctx, options = {}) {
   const stackOptions = {
     observeTypeScript: digestRoles.typescript.has(cfg.role),
     observeElixir: digestRoles.elixir.has(cfg.role),
+    fileRules: digestRoles.files.has(cfg.role) ? fileCheckRules(resolution.activeRules) : [],
   };
   const maxElapsedMs = adapter.getCapabilities().budgets?.parent_task_limits?.max_elapsed_ms ?? null;
   const sessionStates = new Map();

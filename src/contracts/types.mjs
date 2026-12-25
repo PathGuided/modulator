@@ -212,7 +212,9 @@
  * @property {boolean} [supportsExpect]
  * @property {boolean} [recheckAtFinish] Also run a `tool_result` trigger on the next finish attempt.
  *   Each match, including `additionalMatches`, then opens a check without a message.
+ * @property {string} [requiresTrigger] The `when.detector` that a rule must use with this expectation detector.
  * @property {Record<string, ParamSpec>} [params]
+ * @property {(params: object) => Array<{ path: string, message: string }>} [checkParams] Problems that the specs cannot express.
  * @property {readonly string[]} [providesFacts]
  * @property {(event: ModulatorEvent, state: object, paramsOrOrigin?: object) => boolean | { matched: boolean, unverifiable?: boolean, facts?: Record<string, string|number|boolean|string[]>, origin?: object }} [run]
  *   The `origin` fields from a trigger reach its expectation detector as part of the origin.

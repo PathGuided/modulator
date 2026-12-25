@@ -22,7 +22,7 @@ import {
 import { Type } from "typebox";
 import { disabledRuleOptions, parseStackChoice, pickEnv } from "../src/adapters/env.mjs";
 import { buildReviewBrief } from "../src/adapters/review-brief.mjs";
-import { stackDigestRoles } from "../src/adapters/stack-session.mjs";
+import { fileCheckRules, stackDigestRoles } from "../src/adapters/stack-session.mjs";
 import {
 	buildPiAdapterCapabilities,
 	checkoutRoot,
@@ -885,7 +885,8 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 				retainEvents: false,
 				observeElixir: Boolean(v2EventStore) || digestRoles.elixir.size > 0,
 				observeTypeScript: Boolean(v2EventStore) || digestRoles.typescript.size > 0,
-				stackRoles: v2EventStore ? null : new Set([...digestRoles.typescript, ...digestRoles.elixir]),
+				fileRules: fileCheckRules(resolution.activeRules),
+				stackRoles: v2EventStore ? null : new Set([...digestRoles.typescript, ...digestRoles.elixir, ...digestRoles.files]),
 				initialSeq: v2SessionNextSeq.get(sessionId) ?? 0,
 				getActiveTools: () => pi.getActiveTools(),
 				// The isolated reviewer of a build gets its context from that build.
