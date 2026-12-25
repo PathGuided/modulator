@@ -50,7 +50,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Isolated Pi reviews no longer start with the text `[unavailable]`. A message that holds only facts nobody observed is recorded as suppressed (`facts_unavailable`) instead of being sent.
 - Preserved matched thinking settings and recorded DeepSeek tool-turn `reasoning_content` across paired control and treatment checkpoint continuations in `scripts/screen-checkpoints.mjs` and `src/eval/live-checkpoint-runner.mjs` (`--thinking`, `--reasoning-content-compat`). Automatic mode can include reasoning for DeepSeek models or hosts and when thinking is enabled. Use `--reasoning-content-compat never` to strip it for strict endpoints.
 - The TypeScript finish check is off in projects where nothing shows how to check types. Before, it could refuse the finish until the retry limit and prevent the self-review.
-- After a self-review with findings, the builder gets the evidence and the suggested correction, and an edit alone no longer marks the findings as answered.
+- After a self-review with findings, the builder gets the evidence and the suggested correction, and an edit alone no longer answers several open findings. When only one is open, a code change still counts as its fix.
 - Standalone reviews in Pi and `dsh` have their verdict checked when the model answers in JSON without the completion tool.
 - Pytest started through `python -m`, `uv`, `poetry`, `pdm` or `pipenv` is recognized as a test run. Before, `green-checkpoint` missed failures in these runs.
 - Checks that a `dsh` subagent leaves open now hold the finish of the agent that started it.
