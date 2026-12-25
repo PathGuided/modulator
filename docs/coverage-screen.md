@@ -1,5 +1,7 @@
 # Compare the next decision with one stack rule off and on
 
+See the [paired results for all 86 stack rules](../research/behavior/verification/findings.md) and the [offline study reader](../research/behavior/verification/README.md) to compare this rehearsal with recorded model choices.
+
 Run from the repository root with Node 22.19 or later.
 
 ```sh

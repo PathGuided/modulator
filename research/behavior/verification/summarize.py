@@ -12,6 +12,9 @@ from collections import defaultdict
 from contextlib import closing
 from pathlib import Path
 
+from report import topics
+from sources import link_sources
+
 
 HERE = Path(__file__).parent
 MODELS = {"tencent": "tencent/hy4.1-flash", "meta": "meta/muse-ember-1.1"}
@@ -155,18 +158,22 @@ def menu_rows(path, model, plan, receipts, db):
 
 def check_handoff_note(row, guidance):
     # runHandoffTrial saves the delivered note separately from the whole prompt.
-    note, size = row["noteHash"], row["noteBytes"]
-    encoded = (guidance or "").encode("utf8")
-    expected = hashlib.sha256(encoded).hexdigest()
+    require("noteHash" in row and "noteBytes" in row, "missing handoff note evidence")
     if row["arm"] == "baseline":
-        require(note is None and size == 0, "unexpected baseline handoff note")
-    elif row["arm"].startswith("neutral-"):
-        require(note and note != expected and size > 0, "missing or non-neutral handoff note")
-    else:
-        require(note == expected and size == len(encoded), "wrong handoff note")
+        require(row["noteHash"] is None and row["noteBytes"] == 0, "unexpected baseline handoff note")
+        return
+    note = guidance
+    if row["arm"].startswith("neutral-"):
+        note = row.get("neutral")
+        require(note and note != guidance, "missing or non-neutral handoff note")
+    encoded = note.encode("utf8")
+    require(row["noteHash"] == hashlib.sha256(encoded).hexdigest() and
+            row["noteBytes"] == len(encoded), "wrong handoff note")
 
 
 def free_rows(path, model, plan, receipts):
+    # Each matched score file covers one model, with one rule per handoff stack.
+    neutral_by_rule = {}
     for row in lines(path):
         require(row["model"] == model and row["seed"] == plan["seed"] and
                 row["settings"] == DECODE and row["max_tokens"] == plan["cap"], "wrong settings")
@@ -186,11 +193,14 @@ def free_rows(path, model, plan, receipts):
         if "guidanceShown" in row:
             shown = eligible and row["arm"] in {"runtime", "upfront", "candidate", "previous"}
             require(row["guidanceShown"] == shown, "wrong delivery")
-        if plan["design"] == "matched" and ("noteHash" in row or "noteBytes" in row):
+        if plan["design"] == "matched" or "noteHash" in row or "noteBytes" in row:
             check_handoff_note(row, guide["guidance"])
+        if plan["design"] == "matched" and row["arm"].startswith("neutral-"):
+            frozen = neutral_by_rule.setdefault(name, row["neutral"])
+            require(row["neutral"] == frozen, "changed neutral handoff note")
         require(isinstance(grade["accepted"], bool), "missing grade")
-        if plan["design"] in ("matched", "timing"):
-            require(grade["accepted"] == (not grade["problems"]), "inconsistent grade")
+        require(isinstance(grade["problems"], list) and grade["accepted"] == (not grade["problems"]),
+                "inconsistent grade")
         yield (row["id"], row["taskId"], name, ",".join(digests), row["repetition"],
                row["arm"], eligible, grade["accepted"], ",".join(grade["problems"]), guide["guidance"] or "")
 
@@ -331,6 +341,7 @@ def main():
     parser.add_argument("scores", type=Path, help="directory containing spend.jsonl and score files")
     parser.add_argument("--out", type=Path, help="new directory for SQLite and aggregate CSV files")
     parser.add_argument("--schedule", type=Path, default=HERE / "schedule.tsv")
+    parser.add_argument("--corpus", type=Path, help="verify and link topic locations in a local behavior.sqlite")
     parser.add_argument("--screen", type=Path, help="match the supplied offline --suite all report")
     parser.add_argument("--partial", action="store_true", help="preview only completed runs during collection")
     args = parser.parse_args()
@@ -338,6 +349,11 @@ def main():
     with closing(db):
         if args.screen:
             link_snapshot(db, args.screen)
+        if args.corpus:
+            metadata = topics(HERE / "topics.tsv")
+            rules = {r[0] for r in db.execute("SELECT DISTINCT rule FROM trials")}
+            require(rules <= set(metadata), "trial missing from topics")
+            link_sources(db, args.corpus, metadata)
         display(db, missing, args.out)
 
 

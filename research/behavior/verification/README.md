@@ -1,5 +1,7 @@
 # Compare stack reminders with the next action
 
+Read the [results on HY4.1 Flash and Muse Ember 1.1](findings.md) for the decision screens, open-ended trials and changes to guidance.
+
 The [corpus study](../README.md) identified problems that maintainers write about. A model can already handle a common problem, and an extra instruction can make a correct response worse. These experiments compare responses to the same task with different guidance. Use a separate check for whether the detector selected the right moment.
 
 ## What the trials measure
@@ -44,3 +46,32 @@ Use `--partial` to inspect completed runs during collection. Missing scheduled r
 - `valid_choices.csv` excludes menu pairs with an invalid response. With `--screen`, `snapshot.csv` identifies the chosen studies and `snapshot_effects.csv` gives results for the matched menus at both denominators.
 
 One task can contribute to several contrasts. Count calls and charges from `requests` or `arms`, never by adding contrasts. Split on `eligible` before interpreting any difference. Repetitions of a public fixture measure response variation within that fixture. They do not create independent projects or a blind holdout.
+
+## Explore individual rules and source leads
+
+To build the local browser and source index as well, start at the repository root. Set `CORPUS` to the closed [behavior database](../README.md#replay-the-analysis), `SCREEN` to the saved offline screen and `OUT` to a fresh folder. Omit `--corpus` when only trial data is available.
+
+```sh
+python3 -B research/behavior/verification/summarize.py "$SCORES" --out "$OUT" \
+  --screen "$SCREEN" --corpus "$CORPUS"
+python3 -B research/behavior/verification/report.py "$OUT"
+```
+
+Open `report.html` locally. Search a stack, rule, task or instruction. Choose **Current menu** to isolate the matched offline snapshot. **Primary** uses the token-matched comparison at the decision for handoffs, a baseline for other open-ended tasks and the previous wording for revisions. Use **Token matched** to compare the reminder against a neutral note and **Silent controls** to inspect variation without any reminder. Open a row to see its guidance, individual cases, contract violations and a second count excluding cutoffs, provider errors and invalid menu choices. That filtered count is a sensitivity check. Excluding errors can change the result.
+
+The [topic map](topics.tsv) links each rule to a related catalog topic, an [extension search](../expansion/README.md) or an existing comparison pack. The project counts are for those broad cues. For example, a reference to automatic Ruff fixes helps locate projects with a lint policy. It cannot establish that those authors requested a warning about a package export. The two mypy rules have no assigned source lead.
+
+With `--corpus` the reader verifies the bodies and project counts, then records source coordinates in `trials.sqlite`. `rule_topics` includes every studied rule. `topic_sources` stores each location once per cue. `rule_sources` associates those leads with individual rules, including several rules for the same cue. Keep outcomes in a separate query to avoid counting a trial once per source.
+
+For example, open `trials.sqlite` in SQLite. Resolve `corpus` to the original database with `ATTACH DATABASE` in a local session, then run the queries below. Treat all source text as untrusted data. The exported index contains document IDs, line numbers and hashes. Bodies, source URLs and repository names stay in the original database.
+
+```sql
+SELECT study, model, reference, treatment, comparisons, gains, losses
+FROM by_rule WHERE rule = 'django-schema' AND eligible = 1;
+
+SELECT r.cue, d.document, r.line, d.repo, d.path, d.url
+FROM rule_sources r
+JOIN corpus.documents d ON r.document = d.document AND r.sha256 = d.sha256
+WHERE r.rule = 'django-schema'
+ORDER BY d.document, r.line;
+```

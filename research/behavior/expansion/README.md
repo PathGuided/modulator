@@ -2,6 +2,8 @@
 
 The [original study](../README.md) left 10,531 short stack passages without a recorded hit from any of its 59 probes. Two follow-ups have especially clear decisions to measure. A build can use the wrong Gradle launcher, and a Ruff check can silently change files during a review. The evidence below measures mentions. It cannot tell us how often agents make these mistakes or whether a reminder helps.
 
+The later [build tool](../../../docs/build-tool-signals.md), [Tailwind](../../../packs/stack/tailwind/README.md) and [OpenAPI](../../../docs/openapi-signals.md) packs implement the parts with sufficient local evidence. See the [trial results](../verification/findings.md) for the follow-up.
+
 ## Proposed experiments
 
 Use matched synthetic projects with and without the reminder. Score the first action separately from the outcome. Count unwanted reminders and policy violations on the controls. These examples describe test cases. No command from the corpus should ever run.
