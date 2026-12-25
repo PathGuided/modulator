@@ -200,11 +200,13 @@ function scoped({ check, ...descriptor }) {
   };
 }
 
-// These checks need edit evidence and cannot contribute to pack discovery.
+// A hook that reopens a project after a successful native edit can also
+// check the exact replacement during discovery for that one event.
+export const pnpmManagerChange = scoped({ signal: 'pnpm-manager-change', path: packageJson, tools: ['edit'], check: managerChange });
 export const toolingChecks = [
   ...toolingProjectChecks,
   scoped({ signal: 'uv-lock-edit', path: /(?:^|\/)uv\.lock$/, tools: ['edit'], check: uvLock }),
-  scoped({ signal: 'pnpm-manager-change', path: packageJson, tools: ['edit'], check: managerChange }),
+  pnpmManagerChange,
   scoped({ signal: 'compose-port-binding', supersedes: 'docker-compose', path: composeFile, tools: ['edit'], check: composePort }),
   scoped({ signal: 'terraform-address', supersedes: 'terraform-plan', path: terraformFile, tools: ['edit'], check: terraformAddress }),
 ];

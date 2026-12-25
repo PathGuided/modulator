@@ -24,6 +24,8 @@ These checks run only on edits. The last three compare the saved file with the p
 
 On a matching Compose or Terraform edit, the specific rule takes precedence. In an Expo app, a native dependency change also takes precedence over the general pnpm reminder. A simultaneous switch of package manager still gets its own warning. The broader rule stays available for a later ordinary operation. Disabling the specific rule restores the broader reminder on that edit. Each rule retains its own session limit, so a repeated risky edit can be silent. The uv and pnpm edit checks already qualify on different evidence from the ordinary manifest reminders.
 
+Claude Code reloads packs for each hook. A successful manifest edit can remove the evidence that previously identified pnpm. For that result alone, automatic discovery checks the exact replacement and the remaining lockfile on the same eligible manifest. The next hook uses the current files again. Neither version of the manifest is saved with the event.
+
 ## Scope and limits
 
 - Discovery checks root manifests and Compose files plus tracked candidates up to three folders down. Terraform discovery uses tracked files even at the root. It skips example, dependency and output folders before selecting up to 200 candidates per tool. Explicit stack selection replaces discovery. Use `modulator explain` to see which packs loaded.

@@ -2,7 +2,7 @@
 import { posix } from 'node:path';
 import { bazelFiles, valdiBuild } from '../adapters/web-signals.mjs';
 import { stackDependencies } from '../adapters/framework-context.mjs';
-import { composeNames, toolingProjectChecks, toolingPath } from '../adapters/tooling-signals.mjs';
+import { composeNames, pnpmManagerChange, toolingProjectChecks, toolingPath } from '../adapters/tooling-signals.mjs';
 import { pythonTools } from '../adapters/check-commands.mjs';
 import { readSmallFileInsideCheckout, runGit } from '../adapters/pi/observations.mjs';
 
@@ -36,9 +36,10 @@ function listTracked(root) {
  * Looks at the root folder and at tracked files up to three folders down.
  *
  * @param {string} root
+ * @param {{absPath:string, input:object}} [currentEdit] A completed native edit in a per-event hook.
  * @returns {Array<{ stack: string, file: string }>}
  */
-export function detectStacks(root) {
+export function detectStacks(root, currentEdit) {
   const tracked = listTracked(root)
     .filter((path) => !/\p{Cc}/u.test(path)) // The path is printed, so it must not control the terminal.
     .filter((path) => !posix.dirname(path).split('/').some((folder) => SKIPPED_FOLDERS.has(folder)))
@@ -73,7 +74,13 @@ export function detectStacks(root) {
     const matches = toolingPaths.filter(path => pattern.test(path)).slice(0, MAX_FILES_PER_NAME);
     const file = matches.find(path => {
       const data = readSmallFileInsideCheckout(root, path);
-      return data?.relPath === path && check({ path, absPath: data.absPath, source: () => data.text }) === true;
+      if (data?.relPath !== path) return false;
+      const context = { path, absPath: data.absPath, source: () => data.text };
+      if (check(context) === true) return true;
+      // A manager switch invalidates ordinary pnpm discovery. Require the
+      // same lock and replacement evidence as the post-edit reminder.
+      return stack === 'pnpm' && currentEdit?.absPath === data.absPath &&
+        pnpmManagerChange.check({ ...context, input: currentEdit.input }) === true;
     });
     return { stack, file };
   });
