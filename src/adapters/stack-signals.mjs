@@ -118,6 +118,10 @@ export function stackFileFacts(engine, root, role, tool, path, input) {
   if (role !== 'build' || !path || !['read', 'edit', 'write'].includes(tool) ||
       !engine.usesDetector?.('stack_signal')) return {};
   const checks = inspectStackFile(root, path, tool, signal => engine.usesDetector('stack_signal', { signal }), input);
+  return signalFacts(checks);
+}
+
+export function signalFacts(checks) {
   const signals = checks.filter(c => c.matched).map(c => c.signal);
   return signals.length ? { stack_signals: signals } : {};
 }

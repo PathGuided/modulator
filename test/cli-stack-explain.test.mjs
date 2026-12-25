@@ -141,3 +141,13 @@ test('an unapproved local rule never supplies evidence or arbitrary terminal out
   const text = await invoke('--file', 'api.go');
   assert.doesNotMatch(text.stdout + text.stderr, /private text|\x1b/);
 });
+
+test('an existing type escape is insufficient evidence of a new edit', async t => {
+  const { write, report } = fixture(t);
+  write('tsconfig.json', '{}');
+  write('src/row.ts', 'const row = data as any;');
+  const result = await report('src/row.ts', '--operation', 'edit');
+  const risk = result.rules.find(row => row.rule_id === 'typescript-safety');
+  assert.equal(risk.status, 'silent');
+  assert.equal(risk.reason, 'requires the old and new edit text');
+});

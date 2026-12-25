@@ -1,6 +1,6 @@
 import { lstatSync } from 'node:fs';
 import { frameworkFacts } from '../adapters/framework-context.mjs';
-import { inspectStackFile } from '../adapters/stack-signals.mjs';
+import { inspectStackFile, signalFacts } from '../adapters/stack-signals.mjs';
 import { projectPath, resolveInsideCheckout } from '../adapters/pi/observations.mjs';
 import { globMatch } from '../contracts/index.mjs';
 
@@ -18,16 +18,6 @@ function resolveFile(root, file) {
   } catch {
     return null;
   }
-}
-
-function signalFacts(checks) {
-  const hits = checks.filter(check => check.matched);
-  const facts = { stack_signals: hits.map(hit => hit.signal) };
-  for (const { signal, version } of hits) {
-    const prefix = signal.replaceAll('-', '_');
-    for (const [key, value] of Object.entries(version ?? {})) facts[prefix + '_' + key] = value;
-  }
-  return facts;
 }
 
 function explainRule(when, target, input, checks, registry) {
