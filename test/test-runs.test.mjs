@@ -692,7 +692,7 @@ test('verify-after-edit adds nothing when another check already holds the finish
     ['a.ts', ['ts-typecheck-before-finish', 'diff-hygiene']],
     ['a.mjs', ['diff-hygiene', 'verify-after-edit']],
   ]) {
-    const cwd = repo(t, { test: 'node --test' });
+    const cwd = repo(t, { test: 'node --test', typecheck: 'tsc --noEmit' });
     writeFileSync(join(cwd, 'tsconfig.json'), '{ "include": ["*.ts"] }');
     const adapter = createPiAdapter({ cwd, registry, reviewRunner: async () => ({ verdict: 'pass', findings: [] }) });
     const engine = createEngine({ packs, registry, capabilities: adapter.getCapabilities(), mode: 'active' });

@@ -632,7 +632,7 @@ export function createPiHookController({
 
   function noteUntrackedStacks(facts = {}) {
     for (const [stack, prefix] of [['TypeScript', 'ts'], ['Elixir', 'elixir']]) {
-      const reason = facts[`${prefix}_inputs_untracked`];
+      const reason = facts[`${prefix}_inputs_untracked`] ?? facts[`${prefix}_checker_missing`];
       if (reason) untrackedStacks.set(stack, reason);
       else if (facts[`${prefix}_input_digest`]) untrackedStacks.delete(stack);
     }

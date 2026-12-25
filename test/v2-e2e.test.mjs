@@ -49,7 +49,7 @@ function makeTempGitRepo(extraFiles = {}) {
   mkdirSync(agentDir, { recursive: true });
 
   const files = {
-    'package.json': JSON.stringify({ name: 'v2-e2e-fixture', type: 'module' }, null, 2) + '\n',
+    'package.json': JSON.stringify({ name: 'v2-e2e-fixture', type: 'module', scripts: { typecheck: 'tsc --noEmit' } }, null, 2) + '\n',
     'README.md': '# V2 E2E Fixture\n',
     'src/routes.mjs': "export const routes = [\n  '/',\n  '/health',\n];\n",
     'src/app.ts': 'export function add(a: number, b: number): number {\n  return a + b;\n}\n',
