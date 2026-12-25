@@ -95,7 +95,17 @@ The plugin writes the warning when the host logs `turn/end` with the reason `com
 - The turn was cancelled, failed or was cut off by the token limit. The host reports these itself.
 - Every open check sets `"blocks_review": false`.
 - The mode is `silent`.
-- The session belongs to a subagent, because its parent agent continues. Checks are tracked for each session, so the parent's own finish does not list a check that the subagent left open.
+- The session belongs to a subagent and its parent agent takes over the open checks.
+
+When a turn of a subagent ends, also after a cancellation or an error, its open checks move to the agent that started it. If that agent has already ended, they move to the next one above. They then hold the finish of that agent under its own refusal limits, so more subagents do not add refusals beyond those limits. A parent that finishes while a subagent still works is not held for it. The result of the subagent starts another turn of the parent, and the checks count there.
+
+An agent and its subagents in the same directory share the results of checks. A check that passes in one of them resolves it for all, as long as the files have not changed since. A subagent that only read files, or that passed its checks, therefore adds nothing to the finish of its parent.
+
+There are limits:
+
+- If a subagent works in another directory, such as a separate worktree, the parent cannot check those files. The plugin then writes the warning when the subagent completes its turn.
+- If a subagent ends after its parent and the host does not start another turn of the parent, nobody is told about the open checks.
+- Subagents that run in another process, such as Codex or Claude Code, are not visible to the plugin.
 
 `dsh` 0.3.0-rc.4 has no service that lets a plugin show a notice to the user. In the web profile, the warning therefore appears in the terminal that runs `dsh`, not in the browser. This release includes no terminal UI. If an installed one has the terminal in raw mode, the plugin sends the warning to the host's logger instead, so that it does not write over the screen. The host does not print that log by itself.
 

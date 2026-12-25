@@ -1482,6 +1482,21 @@ describe('DeepSeek Harness (dsh) v2 Adapter & Cordis Plugin (offline)', () => {
         child.end('aborted');
         await parent.stop();
         assert.equal(refusals(parent).length, 1);
+
+        await child.bash('ls');
+        child.end('aborted');
+        await parent.stop();
+        assert.equal(refusals(parent).length, 1, 'the same open check does not hold the parent again');
+      });
+
+      it('are named when the subagent ends after the last look at the checks of its parent', async (t) => {
+        const parent = await start(t);
+        const child = await parent.subagent('child');
+        await child.edit();
+        await parent.stop();
+        await child.giveUp();
+        parent.end();
+        assert.equal(parent.printed.length, 1);
       });
 
       it('do not hold a parent that finishes while the subagent still works', async (t) => {
