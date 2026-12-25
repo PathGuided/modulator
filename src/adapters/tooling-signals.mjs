@@ -133,7 +133,7 @@ function portBindings(text) {
         bindings.set(key, bindings.has(key) ? null : item[2] === '127.0.0.1');
       }
     }
-    parents.push({ indent, key: /^([\w.-]+):$/.exec(value)?.[1] });
+    parents.push({ indent, key: /^([\w.-]+):(?:\s+&[\w.-]+)?$/.exec(value)?.[1] });
   }
   return bindings;
 }

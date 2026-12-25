@@ -156,6 +156,9 @@ test('Compose compares the same literal published port, service, target and prot
   const ordinary = ['docker-compose'];
   const exposed = ['compose-port-binding'];
   assert.deepEqual(change(localPort, openPort), exposed);
+  const anchored = text => text.replace('worker:', 'worker: &defaults');
+  assert.deepEqual(change(anchored(localPort), anchored(openPort)), exposed);
+  assert.deepEqual(change(anchored(localPort), anchored(openPort).replace('worker:', 'other:')), ordinary);
   const aligned = text => text.replace('      - ', '    - ');
   assert.deepEqual(change(aligned(localPort), aligned(openPort)), exposed);
   assert.deepEqual(change(aligned(localPort), aligned(openPort).replace('ports:', 'volumes:')), ordinary);
