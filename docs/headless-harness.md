@@ -53,7 +53,7 @@ modulator-harness build ../spec.md --model openrouter/deepseek/deepseek-v4.1-fla
 - Run it inside the Git checkout to change. The checkout must have a commit and no uncommitted or untracked files. Commit the spec or keep it outside the checkout.
 - Install dependencies first, so that the model can run your checks.
 - State the required behavior and the commands that check it. Nobody can answer questions during the run.
-- For TypeScript or Elixir projects, add `--stack typescript-node` or `--stack elixir`. The build then needs a passing compiler or test check.
+- For TypeScript or Elixir projects, add `--stack typescript-node` or `--stack elixir`. For Rust, Go or Python, use `rust`, `go`, `python-pytest` or `python-mypy`. The build then needs a passing compiler or test check.
 
 Changes stay in the checkout, uncommitted. Review and commit them yourself. A run that did not finish also leaves its partial changes.
 

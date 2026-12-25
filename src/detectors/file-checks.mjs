@@ -86,7 +86,7 @@ export const FILE_CHECK_DETECTORS = Object.freeze([
   Object.freeze({
     name: 'command_passed_for_head',
     description:
-      'Expectation detector for `files_edited`: one command that matches `command_patterns` and no `exclude_command_patterns` exited with 0 on the current content of the files. `cd`, `env`, `timeout` and variables before the command are ignored. `directory` requires it to run in that folder of the repository.',
+      'Expectation detector for `files_edited`: one command that matches `command_patterns` and no `exclude_command_patterns` exited with 0 on the current content of the files. `cd`, `env`, `timeout` and variables before the command are ignored. `directory` requires it to run in that folder of the repository, and `project_files` in a folder that holds one of these files.',
     events: ['tool_result', 'finish'],
     supportsExpect: true,
     requiresTrigger: 'files_edited',
@@ -94,9 +94,11 @@ export const FILE_CHECK_DETECTORS = Object.freeze([
       command_patterns: { type: 'string_array', required: true },
       exclude_command_patterns: { type: 'string_array' },
       directory: { type: 'string' },
+      project_files: { type: 'string_array' },
     },
     checkParams: (params) => [
       ...problemsIn(params, ['command_patterns'], commandProblem),
+      ...problemsIn(params, ['project_files'], name => /[\\/*]/.test(name) ? 'name a file without a folder or "*", such as "go.mod"' : null),
       ...(params.directory && (globProblem(params.directory.replace(/\/$/, '')) || params.directory.includes('*'))
         ? [{ path: 'directory', message: `${JSON.stringify(params.directory)}: name one folder relative to the repository root, such as "services/api"` }]
         : []),

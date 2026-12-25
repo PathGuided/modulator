@@ -169,6 +169,30 @@ describe('Pack discovery, `.modulator/` loading, and digest verification (loader
       assert.deepEqual(detected(newProject), { 'typescript-node': 'package.json' });
     });
 
+    it('loads a pack for Cargo, a Go module and each Python tool that the project sets up', () => {
+      const mixed = makeProject({
+        'api/go.mod': 'module example.com/api\n', 'core/Cargo.toml': '[package]\nname = "core"\n',
+        'ml/pyproject.toml': '[tool.pytest.ini_options]\n[tool.mypy]\nstrict = true\n',
+      });
+      assert.deepEqual(detected(mixed), {
+        rust: 'core/Cargo.toml', go: 'api/go.mod', 'python-pytest': 'ml/pyproject.toml', 'python-mypy': 'ml/pyproject.toml',
+      });
+      assert.deepEqual(detected(makeProject({ 'setup.cfg': '[tool:pytest]\n[mypy]\n' })), {
+        'python-pytest': 'setup.cfg', 'python-mypy': 'setup.cfg',
+      });
+      assert.deepEqual(detected(makeProject({ 'pyproject.toml': '[dependency-groups]\ndev = ["pytest>=8", "mypy"]\n' })), {
+        'python-pytest': 'pyproject.toml',
+      }, 'mypy without a configuration does not say what to check');
+    });
+
+    it('loads no Python pack for a project that sets up neither pytest nor mypy', () => {
+      const dir = makeProject({
+        'app.py': '', 'tests/test_app.py': '', 'setup.cfg': '[metadata]\nname = app\n', 'tox.ini': '[tox]\n',
+        'pyproject.toml': '# [tool.pytest.ini_options]\n# [tool.mypy]\n[project]\ndependencies = ["pytest-cov"]\n[tool.ruff]\n',
+      });
+      assert.deepEqual(detected(dir), {});
+    });
+
     it('loads nothing for dependencies, sample projects, untracked folders, deep files or unreadable manifests', () => {
       const dir = makeProject({
         'package.json': '{"devDependencies": {"typescript"',

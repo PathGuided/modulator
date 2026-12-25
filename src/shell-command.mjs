@@ -91,6 +91,9 @@ export function parseShellCommand(rawCommand, cwd, forwardedArgs) {
     const filters = piped.map(part => tokenizeShellSegment(part));
 
     const head = tokens.find((t) => !RE_ENV_ASSIGN.test(t));
+    // Activating a Python virtual environment only changes PATH.
+    if (['source', '.'].includes(tokens[0]) && tokens.length === 2 && !piped.length && !syntax.expands &&
+      /(?:^|\/)(?:bin|Scripts)\/activate$/.test(tokens[1])) continue;
     if (['exit', 'exec', 'return', 'source', '.', 'eval', 'alias', 'trap'].includes(head)) return null;
     // Compare absolute launcher paths with the directory of this segment.
     if (cwd && head === 'cd' && tokens.length === 2) cwd = resolve(cwd, tokens[1]);
@@ -111,7 +114,7 @@ export function parseShellCommand(rawCommand, cwd, forwardedArgs) {
       ),
     });
   }
-  return { segments };
+  return segments.length ? { segments } : null;
 }
 
 /**
@@ -628,6 +631,11 @@ const PYTHON_MANAGERS = new Map([
  * pytest's `args` and the launcher options that choose the `project`, or null for any other command.
  */
 export function pytestInvocation(words) {
+  return pythonToolInvocation(words, 'pytest');
+}
+
+/** Identify the program after launcher options, keeping project selectors separate from tool arguments. */
+export function pythonToolInvocation(words, target) {
   const toolName = word => isCurrentDirectoryTool(word) ? '' : posix.basename(withoutToolExtension(word).replaceAll('\\', '/')).toLowerCase();
   const project = [];
   let index = 0;
@@ -652,7 +660,7 @@ export function pytestInvocation(words) {
       // These print something, or read the next word as a script.
       if (/^(?:-[hsV]|--(?:help|version|script|gui-script))$/.test(name) && !(tool === 'pdm' && name === '-s')) return null;
       if (run && /^(?:-m|--module)$/.test(name)) {
-        return words[index + 1] === 'pytest' ? { project, args: words.slice(index + 2) } : null;
+        return words[index + 1] === target ? { project, args: words.slice(index + 2) } : null;
       }
       const separate = value === undefined && manager.takesValue.test(name);
       if (manager.project.test(name)) project.push(name, value ?? words[index + 1]);
@@ -662,13 +670,13 @@ export function pytestInvocation(words) {
   }
   if (index >= words.length) return null;
   const program = toolName(words[index]);
-  if (program === 'pytest') return { project, args: words.slice(index + 1) };
+  if (program === target) return { project, args: words.slice(index + 1) };
   if (!/^(?:python[\d.]*|py)$/.test(program)) return null;
   for (index += 1; index < words.length; index += 1) {
     const module = /^-[bBdEIOPqRsSuvx]*m(.*)$/.exec(words[index]);
     if (module) {
       if (!module[1]) index += 1;
-      return (module[1] || words[index]) === 'pytest' ? { project, args: words.slice(index + 1) } : null;
+      return (module[1] || words[index]) === target ? { project, args: words.slice(index + 1) } : null;
     }
     // `-W` and `-X` take a value, and `py -3.12` chooses a version. Any other word ends the options.
     if (/^-[bBdEIOPqRsSuvx]*[WX]$/.test(words[index])) index += 1;
