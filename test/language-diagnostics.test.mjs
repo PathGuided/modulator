@@ -74,6 +74,11 @@ test('Mix requires a real dependency entry and distinguishes outdated options an
 test('the unmatched file must be the test Mix was asked to run', () => {
   const check = (cmd, output = missing) => matches('elixir-test-path', cmd, output);
   assert.ok(check('mix test test/export_test.exs', missing.replace('apps/shop/', '')));
+  const relative = missing.replace(path, './test/export_test.exs:38');
+  assert.ok(check('mix test ./test/export_test.exs:38', relative));
+  assert.ok(check('mix test ./test/export_test.exs', relative.replace(':38', '')));
+  assert.equal(check('mix test test/export_test.exs:38', relative), false);
+  assert.equal(check('mix test ../test/export_test.exs', missing.replace(path, '../test/export_test.exs')), false);
   assert.equal(check('mix test test/export_test.exs'), false);
   assert.equal(check('mix test --only ' + path), false);
   assert.equal(check('mix test ' + path, 'There are no tests to run'), false);

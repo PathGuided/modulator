@@ -18,7 +18,7 @@ function lockedCargo(words) {
 }
 
 const mix = name => /^mix(?:\.bat)?$/.test(name);
-const missingTest = /^(?:\*\* \(Mix\) )?Paths given to "mix test" did not match any directory\/file: ((?:apps\/[\w-]+\/)?test\/(?:[\w-]+\/)*[\w-]+_test\.exs(?::\d+)?)$/m;
+const missingTest = /^(?:\*\* \(Mix\) )?Paths given to "mix test" did not match any directory\/file: ((?:\.\/)?(?:apps\/[\w-]+\/)?test\/(?:[\w-]+\/)*[\w-]+_test\.exs(?::\d+)?)$/m;
 
 // In full output the location must immediately follow this F401. An unused
 // import elsewhere and an unrelated package diagnostic must not combine.
