@@ -18,7 +18,7 @@ The first command shows which rules would load. The second starts a build. If th
 | [test-first](test-first/pack.json) | Reproduce the failure with a test before implementation when feasible | Session start |
 | [defensive-boundaries](defensive-boundaries/pack.json) | Validate inputs at trust boundaries | Session start |
 
-All six choices are off by default. They use **Tell** at most once each per session under the normal prompt budgets. In Pi, one can repeat after a [compaction](../../docs/cli-and-configuration.md#reminders-after-a-compaction) removed it. They never block a call or completion. Paths use lowercase extension globs. A shell command alone does not trigger a file preference. Start in the build role to receive start guidance.
+All six choices are off by default. They use **Tell** at most once each per session under the normal prompt budgets. In Pi and Claude Code, one can repeat after a [compaction](../../docs/cli-and-configuration.md#reminders-after-a-compaction) removed it. They never block a call or completion. Paths use lowercase extension globs. A shell command alone does not trigger a file preference. Start in the build role to receive start guidance.
 
 ## Selection and precedence
 

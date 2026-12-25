@@ -284,6 +284,8 @@ When Pi compacts a conversation, the model loses the messages that the summary r
 - A repeated reminder counts toward the limits for one turn, like any other.
 - Open finish checks, refusal limits and the limit on self-reviews do not change, so a compaction cannot cause another self-review.
 
+Claude Code sessions [do the same](adapters/claude-code-adapter.md#after-a-compaction), except that the adapter cannot see which reminders are still in the context.
+
 ### Project checks at start
 
 In Pi and DSH, `environment-facts` also tells the model which checks the project's files show, so it does not have to look for them. For example:
