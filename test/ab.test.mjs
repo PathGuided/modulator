@@ -1365,7 +1365,7 @@ console.log(JSON.stringify({ type: 'message_end', message: {
 test('ab.mjs: holds back credentials unless they belong to the model provider or are named', () => {
   const env = {
     PATH: '/bin', HOME: '/home/dev', KEYBOARD: 'us', MONKEY: '1', AWS_REGION: 'eu', PROXY_URL: 'http://proxy:8080',
-    OPENROUTER_API_KEY: 'x', GEMINI_API_KEY: 'x', AWS_SECRET_ACCESS_KEY: 'x', HF_TOKEN: 'x', SEARCH_API_KEY: 'x',
+    OPENROUTER_API_KEY: 'x', OPEN_API_KEY: 'x', GOOGLE_API_KEY: 'x', GEMINI_API_KEY: 'x', AWS_SECRET_ACCESS_KEY: 'x', HF_TOKEN: 'x', SEARCH_API_KEY: 'x',
     SSH_AUTH_SOCK: '/tmp/agent', DATABASE_URL: 'postgres://user:pass@db/app',
   };
   const kept = (model, passEnv) => {
@@ -1373,7 +1373,8 @@ test('ab.mjs: holds back credentials unless they belong to the model provider or
     return Object.keys(env).slice(6).filter(name => !held.includes(name));
   };
   assert.deepEqual(kept('openrouter/tencent/model-1'), ['OPENROUTER_API_KEY']);
-  assert.deepEqual(kept('google/gemini-4-flash'), ['GEMINI_API_KEY']);
+  assert.deepEqual(kept('openrouter/google/gemini-2.5-pro'), ['OPENROUTER_API_KEY']);
+  assert.deepEqual(kept('google/gemini-4-flash'), ['GOOGLE_API_KEY', 'GEMINI_API_KEY']);
   assert.deepEqual(kept('amazon-bedrock/model'), ['AWS_SECRET_ACCESS_KEY']);
   assert.deepEqual(kept('huggingface/model'), ['HF_TOKEN']);
   assert.deepEqual(kept('local/model', ['DATABASE_URL']), ['DATABASE_URL']);

@@ -1121,16 +1121,16 @@ const PROVIDER_ENV_WORDS = { google: 'gemini', vertex: 'google', bedrock: 'aws',
 /**
  * Names of the variables that Pi must not get. A model can print its environment, which sends the
  * values to its provider and saves them in the run's log. A credential is kept when its first word
- * appears in the model ID, such as OPENROUTER_API_KEY for openrouter/..., or when the user names it.
+ * matches a word of the selected provider or its alias, such as OPENROUTER_API_KEY for openrouter/..., or when the user names it.
  */
 export function credentialsToHoldBack(env, model, passEnv = []) {
-  const words = String(model ?? '').toLowerCase().split(/[^a-z0-9]+/).filter(Boolean);
+  const words = String(model ?? '').split('/', 1)[0].toLowerCase().split(/[^a-z0-9]+/).filter(Boolean);
   words.push(...words.map(word => PROVIDER_ENV_WORDS[word]).filter(Boolean));
   return Object.keys(env).filter(name => {
     if (passEnv.includes(name)) return false;
     if (!CREDENTIAL_NAME.test(name) && !URL_WITH_PASSWORD.test(env[name] ?? '')) return false;
     const provider = name.toLowerCase().split('_')[0];
-    return !words.some(word => word === provider || (provider.length > 3 && word.startsWith(provider)));
+    return !words.includes(provider);
   }).sort();
 }
 
@@ -3225,7 +3225,7 @@ async function runStages({
       outFile,
       timeoutMs: budget.timeoutMs,
       sandboxProfile,
-      heldBack: credentialsToHoldBack(process.env, args[args.indexOf('--model') + 1], opts.passEnv),
+      heldBack: credentialsToHoldBack(process.env, effectiveModel, opts.passEnv),
     });
     if (lastRun.stderr) stderr = (stderr + '\n[' + stage + '] ' + lastRun.stderr).slice(-4000);
     const log = requireRegularPath(outFile) ? readFileSync(outFile, 'utf8') : '';
@@ -3379,9 +3379,12 @@ async function runAb(values) {
     seed: opts.seed,
   });
 
-  const heldBack = credentialsToHoldBack(process.env, opts.model, opts.passEnv);
-  if (heldBack.length > 0) {
-    process.stderr.write(`Not passed to Pi, because they look like credentials for something else: ${heldBack.join(', ')}. If a run needs one, add --pass-env NAME.\n`);
+  const models = new Set(schedule.map(({ arm }) => arm === 'p3-frontier' ? opts.frontierModel : opts.model));
+  for (const model of models) {
+    const heldBack = credentialsToHoldBack(process.env, model, opts.passEnv);
+    if (heldBack.length > 0) {
+      process.stderr.write(`Not passed to Pi for ${model}, because they look like credentials for something else: ${heldBack.join(', ')}. If a run needs one, add --pass-env NAME.\n`);
+    }
   }
 
   if (opts.sandboxDenyRead.length > 0) {
