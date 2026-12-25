@@ -691,6 +691,7 @@ describe('DeepSeek Harness (dsh) v2 Adapter & Cordis Plugin (offline)', () => {
   it('delivers tell on start, allowed tool_call, success result, and isError result while isolating denied calls', async (t) => {
     const ws = makeTempWorkspace();
     t.after(() => ws.cleanup());
+    writeFileSync(join(ws.repoDir, 'package.json'), JSON.stringify({ scripts: { test: 'node --test' } }));
 
     const callTellPack = makePack('call-tell-pack', 'stack', [
       {
@@ -728,6 +729,7 @@ describe('DeepSeek Harness (dsh) v2 Adapter & Cordis Plugin (offline)', () => {
     assert.equal(sys1[0].name, 'modulator:start');
     assert.equal(sys1[0].interpolate, false);
     assert.match(sys1[0].text, /node v\d+/);
+    assert.match(sys1[0].text, /^package\.json scripts: test$/m);
     const sys2 = cordis.assembleSystemPrompt(agent);
     assert.equal(sys2[0].text, sys1[0].text);
 
