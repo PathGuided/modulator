@@ -182,7 +182,7 @@ Use randomized pairs on fresh tasks held out from mining and screening. Hold all
 
 Get explicit operator authorization for the provider, data sent, spend limit and exact reviewed `CANDIDATE_DIGEST` before starting paid A/B runs. Keep the candidate staged outside `$REPO/.modulator/pack.json` (at `$WORK/.modulator/pack.json`) and invoke `node scripts/ab.mjs` from the trusted Modulator package root.
 
-`scripts/ab.mjs run` validates `--candidate-pack` against `--candidate-digest`, stages that pack in each isolated task copy with a run-local approval, and checks candidate rule provenance across arms so only `rule-enabled` activates `$RULE_ID`. Stop on a digest mismatch, conflict or missing evidence. Use a fresh `--out` directory for each candidate. Review task scripts and enforce the authorized budget externally. Use `blind-export` and `blind-import` before analysis for blind grading. For a bundled rule, omit both candidate flags.
+`scripts/ab.mjs run` validates `--candidate-pack` against `--candidate-digest`, loads that pack from outside each isolated task copy with a run-local approval, and checks candidate rule provenance across arms so only `rule-enabled` activates `$RULE_ID`. Stop on a digest mismatch, conflict or missing evidence. Use a fresh `--out` directory for each candidate. Review task scripts and enforce the authorized budget externally. Use `blind-export` and `blind-import` before analysis for blind grading. For a bundled rule, omit both candidate flags.
 
 ```sh
 node scripts/ab.mjs run --tasks "$TASKS" --model "$MODEL" \

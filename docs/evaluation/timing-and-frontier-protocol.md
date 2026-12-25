@@ -36,6 +36,8 @@ All five arms use the **same affordable model**, the **same enabled tools**, and
 
 Use only static `tell` messages. Disable refusals (including `if_ignored`), tool mutations, live excerpts and other interventions in every arm. Keep the repository's own instructions, task text, adapter, tools and passive telemetry identical. Verify in rehearsal that observation alone changes neither model inputs nor permitted actions.
 
+The development runner applies this to `--candidate-pack` too: the timing arms use only `tool_result` rules with a fixed `do.tell` text. Before any model call, it stops if none of the pack's rules can fire in an arm that needs them, and names each rule with the cause. If only some rules are left out, it prints a warning. The same check covers `p1-rules-only`, `p2-default-pack` and the rule under test in `rule-enabled`, which use every rule event but still leave out rules for another role or model.
+
 | Arm ID | Upfront `AGENTS.md` | Mid-Session Delivery | What It Isolates |
 | --- | --- | --- | --- |
 | `T0-none` | None added | None | Unassisted baseline with passive telemetry. |

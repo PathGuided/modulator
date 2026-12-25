@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
@@ -450,6 +450,52 @@ test('Pi integration: study silences only the chosen rule', async () => {
   });
   assert.deepEqual(result.toolResults[0].appendedTexts, []);
   assert.match(result.toolResults[1].appendedTexts[0], /Nearby entries/);
+});
+
+// node --test --test-name-pattern='candidate pack' test/pi-integration.test.mjs
+test('Pi integration: a study candidate pack applies as an approved team pack and is deleted before the model starts', async () => {
+  const cli = (...args) => execFileSync(process.execPath, [CLI, ...args], { encoding: 'utf8' });
+  const packDir = mkdtempSync(join(tmpdir(), 'pi-mod-int-pack-'));
+  const packPath = join(packDir, 'candidate-pack.json');
+  const tell = 'Check the callers of the changed routes.';
+  let presentAtFirstCall;
+  try {
+    const result = await runInProcessPi({
+      prompt: 'Update the routes.',
+      env: {
+        PI_MODULATOR_ENGINE: 'v2', PI_MODULATOR_PROFILE: '', PI_MODULATOR_ROLE: 'build', PI_MODULATOR_NO_REVIEW: '1',
+        PI_MODULATOR_AB_STAGE: 'build', PI_MODULATOR_TIMING_ARM: 't2-trigger', PI_MODULATOR_AB_CANDIDATE_PACK: packPath,
+      },
+      setup: ({ dir, stateDir }) => {
+        const repoPack = join(dir, '.modulator', 'pack.json');
+        mkdirSync(join(dir, '.modulator'));
+        writeFileSync(repoPack, JSON.stringify({
+          schema_version: 'pathguided-modulator-rule-pack/v2', pack_id: 'test-candidate', layer: 'team', version: '0.1.0', owner: 'test',
+          rules: [{
+            id: 'check-callers', pack: 'team', description: 'Check callers after an edit.',
+            when: { event: 'tool_result', role: 'build', tool: ['edit'], detector: 'edit_applied' },
+            do: { tell }, limit: { per_session: 1 }, tags: [],
+          }],
+        }));
+        cli('rule', 'digest', repoPack, '--write');
+        cli('trust', 'approve', '--repo', dir, '--state-dir', stateDir);
+        renameSync(repoPack, packPath);
+      },
+      responses: [
+        () => {
+          presentAtFirstCall = existsSync(packPath);
+          return piAi.fauxAssistantMessage([piAi.fauxToolCall('edit', {
+            path: 'src/routes.mjs', edits: [{ oldText: "'/login'", newText: "'/signin'" }],
+          })], { stopReason: 'toolUse' });
+        },
+        () => piAi.fauxAssistantMessage('Done'),
+      ],
+    });
+    assert.equal(presentAtFirstCall, false);
+    assert.deepEqual(result.toolResults[0].appendedTexts, [tell]);
+  } finally {
+    rmSync(packDir, { recursive: true, force: true });
+  }
 });
 
 // node --test --test-name-pattern='hanging commands' test/pi-integration.test.mjs

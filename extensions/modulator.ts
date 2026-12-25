@@ -8,7 +8,7 @@
 // `PI_MODULATOR_PROFILE`) or `--modulator-engine v1` is explicitly requested.
 
 import { randomUUID } from "node:crypto";
-import { mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { readFile, realpath } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { isAbsolute, join, resolve } from "node:path";
@@ -41,7 +41,7 @@ import {
 	reviewDiff,
 	runPiSubsessionReview,
 } from "../src/adapters/pi/spawn-review.mjs";
-import { piStudyOptions } from "../src/adapters/pi/study.mjs";
+import { piStudyOptions, studyCandidatePack } from "../src/adapters/pi/study.mjs";
 import { createEngine } from "../src/core/index.mjs";
 import { createDefaultRegistry } from "../src/detectors/index.mjs";
 import { createModulatorSession } from "../src/engine.mjs";
@@ -731,7 +731,9 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 			v2Registry = createDefaultRegistry();
 			v2TrustStore = createTrustStore({ storePath: trustStorePath, stateDir });
 
+			const candidatePack = studyCandidatePack();
 			const discovered = discoverPacks({
+				...(candidatePack ? { extraPackPaths: [candidatePack] } : {}),
 				...(options.packsDir ? { packsDir: options.packsDir } : {}),
 				repoPath: ctx.cwd,
 				stacks: v2Stacks ?? [],
@@ -740,6 +742,7 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 				registry: v2Registry,
 				includeFailedTeamPacks: true,
 			});
+			if (candidatePack) rmSync(candidatePack, { force: true });
 			v2Discovery = discovered;
 
 			// Apply `.modulator/config.json` mode only when CLI/env did not explicitly specify one.

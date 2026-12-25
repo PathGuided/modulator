@@ -4,6 +4,14 @@ import { appendFileSync, constants, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { isPathOutsideCheckout } from './observations.mjs';
 
+/**
+ * Path of the pack that the A/B runner compares, or null. The runner keeps it outside the working
+ * copy. Delete the file after loading it: the model can print this variable.
+ */
+export function studyCandidatePack(env = process.env) {
+  return (env.PI_MODULATOR_AB_STAGE && env.PI_MODULATOR_AB_CANDIDATE_PACK) || null;
+}
+
 export function piStudyOptions({ stateDir, cwd, env = process.env }) {
   const stage = env.PI_MODULATOR_AB_STAGE;
   if (!stage) return null;
