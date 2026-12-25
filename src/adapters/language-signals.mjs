@@ -133,6 +133,7 @@ function clientConflict(text) {
 function nextClientServer(context) {
   const project = appRouter(context);
   if (project !== true) return project;
+  if (!context.input) return 'requires the old and new edit text';
   return introduced(context, clientConflict) || 'no new client and server import conflict';
 }
 
@@ -144,6 +145,7 @@ const nativeModules = [
 ];
 
 function expoDependency(context) {
+  if (!context.input) return 'requires the old and new edit text';
   const before = previousText(context);
   if (!before) return 'no verified dependency edit';
   const old = JSON.parse(before);

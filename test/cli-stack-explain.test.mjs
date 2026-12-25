@@ -159,6 +159,17 @@ test('an unapproved local rule never supplies evidence or arbitrary terminal out
   assert.doesNotMatch(text.stdout + text.stderr, /private text|\x1b/);
 });
 
+// node --test --test-name-pattern='missing edit history' test/cli-stack-explain.test.mjs
+test('missing edit history leaves an existing Next.js conflict unclassified', async t => {
+  const { write, report } = fixture(t);
+  write('package.json', { dependencies: { next: '^16' } });
+  write('app/page.tsx', "'use client';\nimport 'server-only';");
+  const result = await report('app/page.tsx', '--operation', 'edit');
+  const conflict = result.rules.find(row => row.rule_id === 'next-client-server');
+  assert.equal(conflict.status, 'silent');
+  assert.equal(conflict.reason, 'requires the old and new edit text');
+});
+
 test('an existing type escape is insufficient evidence of a new edit', async t => {
   const { write, report } = fixture(t);
   write('tsconfig.json', '{}');
