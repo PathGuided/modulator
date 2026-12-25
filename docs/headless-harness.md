@@ -74,7 +74,7 @@ Without `--spec`, the reviewer judges the change by the pull request's descripti
 | Option | Default | Use |
 | --- | --- | --- |
 | `--model <provider/model[:thinking]>` | Pi's default model | Model for the build or review. |
-| `--review-model <provider/model>` | Same as `--model` | Different model for a build's self-reviews. |
+| `--review-model <provider/model>` | Same as `--model` | Different model for a build's self-reviews. With `--witness`, self-reviews run only if you set this. |
 | `--budget <usd>` | `5` | Spending limit, self-reviews included. |
 | `--minutes <n>` | `60` | Time limit. |
 | `--turns <n>` | No limit | Stop after this many new turns. Self-review turns do not count. |
@@ -83,6 +83,7 @@ Without `--spec`, the reviewer judges the change by the pull request's descripti
 | `--protocol` | Off | [Require evidence for medium and hard builds](behavior-protocol.md), with planning and diff inspection on hard tasks. Pass again on `continue`. |
 | `--pi-tools` | Off | Give the model Pi's `read`, `edit` and `write` tools as well as `bash`. |
 | `--second-look <provider/model[:thinking]>` | Off | After the self-review passes, ask this model once which parts of the spec to check again. See [Second look](#second-look). Build and continue only. |
+| `--witness <provider/model[:thinking][,model2]>` | `MODULATOR_WITNESS` or off | Let one or two other models prove remaining defects with probes that run on your computer. See [Witness check](#witness-check). Build and continue only. |
 
 ## Continue a session
 
@@ -172,6 +173,44 @@ The result and `events.jsonl` (as a `second_look` event) record what happened:
 
 `status` is `delivered`, `skipped` (with `reason`) or `failed` (with `error`). `mode` is `sections` or `requirements`, and requirement picks have `requirement` and `why`.
 
+## Witness check
+
+`--witness <provider/model[:thinking][,model2]>` lets one or two other models try to break a build that would otherwise finish. It is the check that Pi has as [`--modulator-witness`](cli-and-configuration.md#witness-check-in-pi):
+
+```sh
+modulator-harness build ../spec.md --witness provider/other-model
+modulator-harness build ../spec.md --witness provider/model-a,other-provider/model-b:high
+```
+
+> **The model and its probes run shell commands with your permissions.** They work in disposable copies, which keep ordinary edits out of your checkout but are not a sandbox: a command can still reach other files and the network. The copies include installed dependencies but no other files that Git ignores. Environment variables that look like credentials are removed, except that the model keeps those of its own provider. Use a container for specs and models you do not trust.
+
+1. After all finish checks pass in `active` mode, the model reads the spec and the change in a copy of the project and writes up to three small probes.
+2. The harness runs each probe again in a fresh copy. A probe that passes, or that does not compile or load, is dropped. If none is left, the build finishes without an interruption.
+3. The builder gets the failing probes with their output as observations, marked `[modulator witness]`. It is told to check them against the spec and to leave code that already follows it as it is.
+4. When the builder finishes again after a change, the harness runs the same probes on the new code. Those that still fail are sent back once more, and only once. The build can finish with a failing probe. The harness then prints a warning that names it.
+5. A second model then checks the result in the same way, without seeing the first model's probes.
+
+- **Self-review:** the witness check replaces the self-review by the build's own model, so `reviewed` is `false` and `review_model` is `null`. With `--review-model`, that review runs first, and each repair is reviewed again. A second look runs before the witness check.
+- **Limits:** each model searches once per run, also with `continue`, for at most ten minutes (`MODULATOR_WITNESS_TIMEOUT_MS`). Each probe run has 90 seconds, and one that does not end in time counts as a failure. Thinking above `high` is lowered to `high`.
+- **Cost:** a search is a session with several requests. It counts toward `--budget` and `cost_usd`, but not toward the builder's `usage`. The budget is checked before and after each search, not during it, so a search can exceed it. Running probes again costs nothing.
+- **When it is skipped:** if fewer than two builder turns, less than a minute, no budget, or no review for another edit is left, the passing build finishes as it is. An error or timeout does the same. As with a second look, a repair that has started can still reach a limit.
+- **Setup:** the `pi` command must be on your `PATH`. The run stops before any request if a setting is not one or two model names, or if Pi does not know a model or has no credentials for it. Choose models other than `--model`; the harness warns if one is the same.
+
+The result and `events.jsonl` (as `witness` events for each search and replay) record what happened. This example is shortened:
+
+```json
+"witness": {
+  "models": ["provider/other-model:high"], "cost_usd": 0.08,
+  "checks": [{
+    "model": "provider/other-model:high", "status": "delivered", "outcome": "passed",
+    "witnesses": [{ "summary": "An empty list throws", "quote": "0 for an empty list", "command": "node witness-empty.mjs", "status": "failed" }],
+    "replays": [{ "still_failing": 0 }], "still_failing": [], "cost_usd": 0.08
+  }]
+}
+```
+
+`status` is `delivered`, `none` (no confirmed failure) or `skipped` (with `reason`). `outcome` of delivered probes is `passed`, `failing`, `unknown` if they could not be run again, or `open` if the run ended before that. The probes and copies are deleted when the run ends.
+
 ## Results
 
 The report, any findings and the cost are in one JSON object. This example is shortened:
@@ -195,7 +234,7 @@ The result is printed as JSON and saved as `result.json` in `runs/` under the Mo
 
 Each run also has an `events.jsonl` file in the format of `pi --mode json`, so `modulator replay` can read it. Each self-review has its own file in a `review-N` folder. Compared with Pi:
 
-- It adds `harness_start`, `modulator` (each delivered rule action), `second_look` (with `--second-look`) and `harness_end` (the result).
+- It adds `harness_start`, `modulator` (each delivered rule action), `second_look` (with `--second-look`), `witness` (with `--witness`) and `harness_end` (the result).
 - It leaves out `message_start`, `message_update`, `tool_execution_*` and `agent_end`.
 
 | Outcome | Exit code | Meaning |
@@ -209,7 +248,7 @@ Each run also has an `events.jsonl` file in the format of `pi --mode json`, so `
 | `turn-limit` | 5 | The run made the number of new turns set with `--turns`. A build keeps its partial changes. |
 | `cancelled` | 130 | You stopped the run. |
 
-The spending limit is checked before each request, including retries and self-reviews, so the last request can go over it. Tighter spending, time and review limits in `.modulator/config.json` apply. Requests to a model without a price in Pi do not count toward the spending limit, so set a time limit for those.
+The spending limit is checked before each request, including retries and self-reviews, so the last request can go over it. A [witness check](#witness-check) is one session, checked only before and after. Tighter spending, time and review limits in `.modulator/config.json` apply. Requests to a model without a price in Pi do not count toward the spending limit, so set a time limit for those.
 
 ## Common problems
 
@@ -236,4 +275,4 @@ Universal rules, stack packs (`--stack`), `.modulator/` team packs and trust app
 
 ## Security
 
-Commands run with your permissions and network access. Environment variables that look like credentials are removed from them, but files such as Pi's `auth.json` stay readable. Use a container or a separate user account for specs and pull requests you do not trust.
+Commands run with your permissions and network access. Environment variables that look like credentials are removed from them, but files such as Pi's `auth.json` stay readable. This also applies to the probes of a [witness check](#witness-check). Use a container or a separate user account for specs and pull requests you do not trust.
