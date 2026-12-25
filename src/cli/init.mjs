@@ -106,7 +106,25 @@ function nextSteps(id, { config, reviewModel, secondLook, env }) {
     };
   }
   if (id === 'claude') {
-    return { commands: [], note: 'Modulator has no Claude Code adapter in this version. modulator-harness can review commits made with it, if Pi is installed.' };
+    // Claude Code takes the model name alone. Another provider's model reviews through Pi.
+    const reviewer = (model) => model.startsWith('anthropic/') ? ['claude', model.slice('anthropic/'.length)] : ['pi', model];
+    const [program, model] = reviewModel ? reviewer(reviewModel) : [];
+    const settings = [
+      program && `CLAUDE_MODULATOR_REVIEW_CMD=${program} CLAUDE_MODULATOR_REVIEW_MODEL=${model}`,
+      secondLook && `CLAUDE_MODULATOR_SECOND_LOOK=${reviewer(secondLook).join(':')}`,
+    ].filter(Boolean).join(' ');
+    const adapter = pathToFileURL(sourcePath('../adapters/claude-code/index.mjs')).href;
+    const print = `import(${JSON.stringify(adapter)}).then(m => console.log(JSON.stringify(m.buildClaudeSettingsSnippet({ role: "build" }), null, 2)))`;
+    return {
+      commands: [
+        `node -e ${shellQuote(print)} > "$HOME/modulator-claude.json"`,
+        `${settings ? `${settings} ` : ''}claude --settings "$HOME/modulator-claude.json"`,
+      ],
+      note: 'Create the settings file once. It adds hooks for the sessions you start with it. '
+        + (settings
+          ? 'Each review is billed by its provider and receives your changes and messages.'
+          : 'Reviews are off. Add --review-model or --second-look to turn them on.'),
+    };
   }
   const harness = findCommand('modulator-harness', env) ? 'modulator-harness' : `node ${shellQuote(sourcePath('./harness.mjs'))}`;
   const mode = config.mode === 'active' ? '' : ` --mode ${config.mode}`; // The harness does not read the mode in the config.

@@ -6,6 +6,7 @@ import { tmpdir } from 'node:os';
 import { delimiter, dirname, join } from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
+import { resolveReviewConfig } from '../src/adapters/claude-code/index.mjs';
 import { resolveDshPluginConfig } from '../src/adapters/dsh/plugin.mjs';
 import { SCHEMA_VERSIONS } from '../src/contracts/index.mjs';
 import { runCli } from '../src/cli/modulator.mjs';
@@ -148,6 +149,29 @@ test('the dsh command from init creates a patch that names the plugin', { skip: 
   execFileSync('/bin/sh', ['-c', command], { env: { HOME: ws.home } });
   const [, name] = /name: (".*")/.exec(readFileSync(join(ws.home, 'modulator-patch.yml'), 'utf8'));
   assert.ok(existsSync(JSON.parse(name)));
+});
+
+// node --test --test-name-pattern='Claude Code' test/cli-init.test.mjs
+test('the Claude Code commands from init create working hook settings and pass on the chosen reviewers', { skip: process.platform === 'win32' }, t => {
+  const ws = workspace(t);
+  ws.install('claude');
+  const commands = (...args) => ws.run(['init', '--dry-run', '--json', ...args]).json().harnesses.find(h => h.id === 'claude').commands;
+  execFileSync('/bin/sh', ['-c', commands()[0]], { env: { HOME: ws.home, PATH: dirname(process.execPath) } });
+  const settings = JSON.parse(readFileSync(join(ws.home, 'modulator-claude.json'), 'utf8'));
+  assert.equal(settings.env.CLAUDE_MODULATOR_ROLE, 'build');
+  assert.ok(existsSync(settings.hooks.Stop[0].hooks[0].args[0]));
+
+  for (const [args, review, secondLook] of [
+    [[], null, null],
+    [['--review-model', 'anthropic/one'], ['claude', 'one'], null],
+    [['--second-look', 'acme/two'], null, ['pi', 'acme/two']],
+    [['--review-model', 'acme/one', '--second-look', 'anthropic/two'], ['pi', 'acme/one'], ['claude', 'two']],
+  ]) {
+    const assignments = commands(...args)[1].split('claude --settings')[0].trim().split(' ').filter(Boolean);
+    const config = resolveReviewConfig(Object.fromEntries(assignments.map(pair => pair.split('='))));
+    const chosen = reviewer => reviewer && [reviewer.kind, reviewer.model];
+    assert.deepEqual([chosen(config.review), chosen(config.secondLook)], [review, secondLook], args.join(' '));
+  }
 });
 
 // node --test --test-name-pattern='init routes dsh' test/cli-init.test.mjs

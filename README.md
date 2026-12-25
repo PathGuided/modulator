@@ -14,7 +14,7 @@ Event-driven runtime rules, completion gates, and isolated review for coding age
 | A `build` finishes on a workhorse model | Run one fresh-context review session on an isolated copy of the workspace (`fresh-self-review`). |
 | You trial a new `.modulator/pack.json` team rule | Observe triggers in `silent` mode (`0` injected bytes) and score whether the model complied. |
 
-Runs interactively in **[Pi](https://www.npmjs.com/package/@earendil-works/pi-coding-agent) (`>= 1.9`)** with four workflow skills (`spec`, `build`, `review`, `rule`), and headless as a zero-dependency plugin for **[DeepSeek Harness (`dsh`)](docs/adapters/dsh-adapter.md)** and **[OpenCode](docs/adapters/opencode-adapter.md)**. New harnesses connect to the same engine and `.modulator/` rule packs through a [7-capability adapter contract](docs/adapters/README.md#adding-a-new-harness-adapter).
+Runs interactively in **[Pi](https://www.npmjs.com/package/@earendil-works/pi-coding-agent) (`>= 1.9`)** with four workflow skills (`spec`, `build`, `review`, `rule`), and headless as a zero-dependency plugin for **[DeepSeek Harness (`dsh`)](docs/adapters/dsh-adapter.md)** and **[OpenCode](docs/adapters/opencode-adapter.md)**. In **[Claude Code](docs/adapters/claude-code-adapter.md)** it runs through hooks. New harnesses connect to the same engine and `.modulator/` rule packs through a [7-capability adapter contract](docs/adapters/README.md#adding-a-new-harness-adapter).
 
 **Contents**
 - [Install and Quickstart](#install)
@@ -86,6 +86,7 @@ Inspect or change behavior at any time:
 Both headless plugins live in this repository with zero runtime npm dependencies (`src/adapters/dsh/plugin.mjs` and `src/adapters/opencode/plugin.mjs`) and accept shared `MODULATOR_*` environment variables (`MODULATOR_ROLE`, `MODULATOR_MODE`, `MODULATOR_STACK`, `MODULATOR_DISABLE_RULES`, `MODULATOR_STATE_DIR`). Follow the setup snippets in:
 - **[DeepSeek Harness (`dsh`) adapter guide](docs/adapters/dsh-adapter.md)** (`5/7` capabilities). An active build can start a billed review. Set `DSH_MODULATOR_DISABLE_RULES=fresh-self-review` to skip it.
 - **[OpenCode adapter guide](docs/adapters/opencode-adapter.md)** (`2/7` capabilities, `3/7` on OpenCode 2.x)
+- **[Claude Code adapter guide](docs/adapters/claude-code-adapter.md)** (`3/7` capabilities, `4/7` with a reviewer). Reviews are off by default.
 - **[Getting Started walkthrough](docs/getting-started.md)** (2-minute harness quickstarts, [what runs in each setup](docs/getting-started.md#what-runs-in-each-setup) + `$0` disposable sandbox lab)
 
 ### 4. Run one unattended build or review (experimental)
@@ -226,6 +227,7 @@ Every adapter declares a 7-flag [capability manifest](schema/adapter-capabilitie
 | **[DeepSeek Harness (`dsh`)](docs/adapters/dsh-adapter.md)** (`0.3.0-rc.4`) | Headless Cordis plugin | **5 / 7** (`tell`, `change_output`, `refuse_call`, `refuse_finish`, `isolated_review`) | 18/23 universal rules, including `fresh-self-review`, plus the TypeScript and Elixir stack packs activate by default. The three time-limit rules turn themselves off, because `dsh` already limits commands. |
 | **[OpenCode](docs/adapters/opencode-adapter.md)** (`1.18.31`) | Headless `opencode run` plugin | **2 / 7** (`tell`, `refuse_call`) | 10/23 universal rules activate out of the box; output-rewrite, finish-refusal, and review rules are off. The three time-limit rules turn themselves off, because OpenCode already limits commands. |
 | **[OpenCode 2.x](docs/adapters/opencode-adapter.md#opencode-2x)** (`2.6.7`) | Terminal UI and `opencode run` plugin | **3 / 7** (`tell`, `change_output`, `refuse_call`) | 12/23 universal rules activate out of the box; finish-refusal and review rules are off. The three time-limit rules turn themselves off. |
+| **[Claude Code](docs/adapters/claude-code-adapter.md)** (`2.1.358`) | Lifecycle hooks | **3 / 7** (`tell`, `refuse_call`, `refuse_finish`), **4 / 7** with a configured reviewer (`isolated_review`) | 14/23 universal rules activate out of the box, 15 with a reviewer, plus the stack packs. The time-limit and long-output rules turn themselves off, because Claude Code already limits both. |
 
 In local mock-server probes of both `dsh` and OpenCode, `silent` mode produced HTTP methods, URLs, and normalized request bodies byte-for-byte identical to the unmodulated host. See [`docs/adapters/README.md`](docs/adapters/README.md) for the capability matrix and instructions for **[adding a new harness adapter](docs/adapters/README.md#adding-a-new-harness-adapter)**.
 
