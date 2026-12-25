@@ -55,7 +55,7 @@ pi install ./modulator
 pi -e ./extensions/modulator.ts
 ```
 
-Modulator starts in the low-cost **`chat`** role, which only helps the agent recover from failed tool calls, trims long output, and blocks broad searches outside the repository. It leaves out the finish checks, workspace facts, edit and batching reminders, TypeScript and Elixir stack rules, and self-review. For coding work, start Pi in **`build`**:
+Modulator starts in the low-cost **`chat`** role, which only helps the agent recover from failed tool calls and trims long output. It leaves out the finish checks, workspace facts, edit and batching reminders, TypeScript and Elixir stack rules, and self-review. For coding work, start Pi in **`build`**:
 
 ```sh
 pi --modulator-role build
@@ -83,7 +83,7 @@ Inspect or change behavior at any time:
 Both headless plugins live in this repository with zero runtime npm dependencies (`src/adapters/dsh/plugin.mjs` and `src/adapters/opencode/plugin.mjs`) and accept shared `MODULATOR_*` environment variables (`MODULATOR_ROLE`, `MODULATOR_MODE`, `MODULATOR_STACK`, `MODULATOR_DISABLE_RULES`, `MODULATOR_STATE_DIR`). Follow the setup snippets in:
 - **[DeepSeek Harness (`dsh`) adapter guide](docs/adapters/dsh-adapter.md)** (`4/7` capabilities)
 - **[OpenCode adapter guide](docs/adapters/opencode-adapter.md)** (`2/7` capabilities, `3/7` on OpenCode 2.x)
-- **[Getting Started walkthrough](docs/getting-started.md)** (2-minute harness quickstarts + `$0` disposable sandbox lab)
+- **[Getting Started walkthrough](docs/getting-started.md)** (2-minute harness quickstarts, [what runs in each setup](docs/getting-started.md#what-runs-in-each-setup) + `$0` disposable sandbox lab)
 
 ### 4. Run one unattended build or review (experimental)
 
@@ -217,6 +217,7 @@ In local mock-server probes of both `dsh` and OpenCode, `silent` mode produced H
 ```sh
 npm test      # Unit, contract, pack, adapter, replay, distillation, and E2E tests
 npm run demo  # Zero-API-key walkthrough (trust approval, active vs. silent build, scorecard)
+npm run rehearse # What reaches the model in each setup, from scripted sessions without model calls
 npm run smoke # End-to-end Pi CLI install, extension/skills load, and CLI smoke test
 ```
 
