@@ -28,6 +28,7 @@ import {
   resolveToolResultCandidates,
 } from './conflicts.mjs';
 import {
+  adoptObligations,
   armOrResetObligation,
   evaluateObligationsForEvent,
   finalizeObligationsOnFinish,
@@ -1148,6 +1149,38 @@ export function createEngine({
       return open;
     },
 
+    /**
+     * Continue in the session of `event` with the finish checks that another session leaves open.
+     * `event` gives only the session, turn and seq.
+     */
+    adoptOpenChecks(fromSessionId, event) {
+      const from = sessions.get(fromSessionId);
+      const session = sessions.get(event.session_id);
+      if (!from || !session) return;
+      adoptObligations({
+        from, session, event, recordStore: records, saveRecord: (rec) => saveRecordToMap(records, rec),
+      });
+    },
+
+    /**
+     * Resolve a session's open finish checks with a check that ran in another session on the same
+     * files. The event does not count as work in this session and triggers no rule.
+     */
+    applySharedCheck(event) {
+      const session = sessions.get(event.session_id);
+      if (!session) return;
+      evaluateObligationsForEvent({
+        session,
+        obligationsMap: new Map(getUnresolvedFinishObligations(session.obligations).map((obl) => [obl.key, obl])),
+        supersededRevisionsMap: session.supersededRevisions,
+        event,
+        registry,
+        recordStore: records,
+        saveRecord: (rec) => saveRecordToMap(records, rec),
+        mode: effectiveModeForSession(session),
+      });
+    },
+
     getActivationWarnings() {
       return [...activation.warnings];
     },
@@ -1171,6 +1204,8 @@ export class Engine {
     this.getRecords = instance.getRecords.bind(instance);
     this.getObserverRecords = instance.getObserverRecords.bind(instance);
     this.getOpenObligations = instance.getOpenObligations.bind(instance);
+    this.adoptOpenChecks = instance.adoptOpenChecks.bind(instance);
+    this.applySharedCheck = instance.applySharedCheck.bind(instance);
     this.getActivationWarnings = instance.getActivationWarnings.bind(instance);
     this.explain = instance.explain.bind(instance);
   }

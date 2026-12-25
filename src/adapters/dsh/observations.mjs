@@ -45,7 +45,7 @@ export function sha256Prefixed(data) {
 }
 
 // Resolve the nearest existing path component, including dangling symlinks.
-function canonicalPath(path) {
+export function canonicalPath(path) {
   let current = resolve(path);
   const tail = [];
   while (!lstatSync(current, { throwIfNoEntry: false })) {
