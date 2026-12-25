@@ -1,11 +1,10 @@
 // OpenCode Modulator v2 Adapter core.
 // Conforms to AdapterInterface (`getCapabilities`, `applyDecision`) and Guarantee 2 fail-closed:
-// declares only empirically verified headless OpenCode capabilities (`tell`, `refuse_call`)
-// and fails closed on `change_input`, `change_output`, `refuse_finish`, `isolated_review`,
-// and `cancel_observation`. Never silently downgrades a refusal, transform, or review.
+// declares only capabilities verified on the real host (`tell` and `refuse_call`, plus `change_output` on 2.x)
+// and fails closed on the others. Never silently downgrades a refusal, transform, or review.
 // Pure Node >=22.19 ESM, zero external dependencies.
 
-import { resolve } from 'node:path';
+import { join, resolve } from 'node:path';
 import {
   CONTRACT_ERROR_CODES,
   DEFAULT_BUDGETS,
@@ -20,6 +19,7 @@ import {
   validateEvent,
 } from '../../contracts/index.mjs';
 import { parseCommaList, parseStackChoice, pickEnv } from '../env.mjs';
+import { transformOutput } from '../dsh/adapter.mjs';
 import { createAdapterRecordStore } from '../records.mjs';
 import { createEngine } from '../../core/index.mjs';
 import { createDefaultRegistry } from '../../detectors/index.mjs';
@@ -64,22 +64,25 @@ export const OPENCODE_BUILT_IN_RULES = Object.freeze({
   'limit-test-time': HAS_TIME_LIMIT,
 });
 
-const UNSUPPORTED_CAPABILITY_FLAGS = Object.freeze([
-  'change_input',
-  'change_output',
-  'refuse_finish',
-  'isolated_review',
-  'cancel_observation',
-]);
+/** What differs between the OpenCode generations. `plugin-v2.mjs` holds the 2.x values. */
+const OPENCODE_1_HOST = Object.freeze({
+  adapter_id: 'opencode',
+  display_name: 'OpenCode Adapter',
+  capabilities: OPENCODE_VERIFIED_CAPABILITIES,
+  builtInRules: OPENCODE_BUILT_IN_RULES,
+});
+
+// Tells from calls that a script made. They wait for the next result that the model itself reads.
+const NESTED_TELLS = Symbol('nested');
 
 /**
  * Build a validated `AdapterCapabilities` object for the OpenCode v2 adapter.
  * Rejects attempts to advertise unverified capabilities as `true` (Guarantee 2).
  */
-export function buildOpenCodeAdapterCapabilities(overrides = {}) {
+export function buildOpenCodeAdapterCapabilities(overrides = {}, host = OPENCODE_1_HOST) {
   const requestedCaps = overrides.capabilities ?? {};
-  for (const flag of UNSUPPORTED_CAPABILITY_FLAGS) {
-    if (requestedCaps[flag] === true) {
+  for (const [flag, verified] of Object.entries(host.capabilities)) {
+    if (!verified && requestedCaps[flag] === true) {
       throw new Error(
         `OpenCode adapter does not support capability "${flag}"; refuse to advertise an unverified capability`,
       );
@@ -88,14 +91,12 @@ export function buildOpenCodeAdapterCapabilities(overrides = {}) {
 
   const caps = {
     schema_version: SCHEMA_VERSIONS.ADAPTER_CAPABILITIES,
-    adapter_id: overrides.adapter_id ?? 'opencode',
+    adapter_id: overrides.adapter_id ?? host.adapter_id,
     adapter_version: overrides.adapter_version ?? '2.0.0',
-    display_name: overrides.display_name ?? 'OpenCode Adapter',
-    capabilities: {
-      ...OPENCODE_VERIFIED_CAPABILITIES,
-      ...(typeof requestedCaps.tell === 'boolean' ? { tell: requestedCaps.tell } : {}),
-      ...(typeof requestedCaps.refuse_call === 'boolean' ? { refuse_call: requestedCaps.refuse_call } : {}),
-    },
+    display_name: overrides.display_name ?? host.display_name,
+    capabilities: Object.fromEntries(Object.entries(host.capabilities).map(
+      ([flag, verified]) => [flag, verified && requestedCaps[flag] !== false],
+    )),
     storage: {
       artifact_dir_outside_checkout: true,
       local_records_default: true,
@@ -242,7 +243,7 @@ export function computeOpenCodeCompatibleDisables(
 /**
  * Create the OpenCode Modulator v2 Adapter conforming to `assertImplementsAdapter`.
  */
-export function createOpenCodeAdapter(options = {}) {
+export function createOpenCodeAdapter(options = {}, host = OPENCODE_1_HOST) {
   const defaultCwd = resolve(options.cwd ?? process.cwd());
   let mode = RUN_MODE_SET.has(options.mode) ? options.mode : 'active';
 
@@ -255,7 +256,7 @@ export function createOpenCodeAdapter(options = {}) {
         storage: options.storage ?? options.capabilities.storage,
         budgets: options.budgets ?? options.capabilities.budgets,
         conflict_resolution: options.conflict_resolution ?? options.capabilities.conflict_resolution,
-      })
+      }, host)
     : buildOpenCodeAdapterCapabilities({
         adapter_id: options.adapter_id,
         adapter_version: options.adapter_version,
@@ -264,7 +265,7 @@ export function createOpenCodeAdapter(options = {}) {
         storage: options.storage,
         budgets: options.budgets,
         conflict_resolution: options.conflict_resolution,
-      });
+      }, host);
 
   const sessions = new Map();
   let lastEffects = null;
@@ -319,6 +320,8 @@ export function createOpenCodeAdapter(options = {}) {
       block: null,
       appendedToolNotes: [],
       turnTailMessages: [],
+      nested: false,
+      toolResult: null,
       ...overrides,
     };
   }
@@ -419,7 +422,35 @@ export function createOpenCodeAdapter(options = {}) {
         continue;
       }
 
-      // ---------------- CHANGE (fail-closed) ----------------
+      // ---------------- CHANGE ----------------
+      if (action.action_type === 'change' && action.target === 'output' && event?.type === 'tool_result' &&
+          caps.change_output) {
+        try {
+          if (ctx.nested) throw new Error('a script reads this output, not the model');
+          if (ctx.toolResult.storedPath !== undefined) throw new Error('another rule already changed this output');
+          const transformDef = options.registry?.getTransform?.(action.transform);
+          if (!transformDef?.targets.includes('output')) throw new Error(`unknown transform "${action.transform}"`);
+          const { finalText, storedPath } = transformOutput({
+            action, transformDef, event, cwd: sessionState.cwd, scratchDir: options.scratchDir,
+            originalText: ctx.toolResult.text, originalIsError: event.is_error,
+          });
+          ctx.toolResult = { text: finalText, storedPath };
+          outcomes.push({
+            ...id,
+            status: 'delivered',
+            injected_bytes: Buffer.byteLength(finalText, 'utf8'),
+            ...(storedPath ? { stored_artifact_path: storedPath } : {}),
+          });
+        } catch (err) {
+          outcomes.push({
+            ...id,
+            status: 'failed',
+            injected_bytes: 0,
+            failure_reason: `Output not changed: ${err?.message ?? err}`.slice(0, 1000),
+          });
+        }
+        continue;
+      }
       if (action.action_type === 'change') {
         const missingFlag =
           action.target === 'input' || event?.type === 'tool_call' ? 'change_input' : 'change_output';
@@ -522,6 +553,11 @@ export function createOpenCodeAdapter(options = {}) {
           continue;
         }
 
+        if (event?.type === 'tool_result' && ctx.nested) {
+          outcomes.push(queueTell(sessionState, NESTED_TELLS, id, message, bytes));
+          continue;
+        }
+
         if (event?.type === 'tool_result') {
           ctx.appendedToolNotes.push(message);
           outcomes.push({
@@ -588,6 +624,14 @@ export function createOpenCodeAdapter(options = {}) {
     },
 
     settleTells,
+
+    /** Keep a nested call's tells for the next result that the model reads. */
+    deferTells(sessionId, callId) {
+      const { pendingTells } = ensureSessionState(sessionId);
+      const list = pendingTells.get(callId) ?? [];
+      pendingTells.delete(callId);
+      if (list.length > 0) pendingTells.set(NESTED_TELLS, [...(pendingTells.get(NESTED_TELLS) ?? []), ...list]);
+    },
 
     failPendingTells(sessionId, reason) {
       const state = ensureSessionState(sessionId);
@@ -940,6 +984,7 @@ export function createOpenCodeHookController({
     isError,
     exitCode,
     outputTruncated = false,
+    nested = false,
   }) {
     const pathVal = extractOpenCodePath(args, st.cwd) ?? tracked?.path;
     const commandVal = extractOpenCodeCommand(toolName, args) ?? tracked?.command;
@@ -995,18 +1040,24 @@ export function createOpenCodeHookController({
       timestamp: makeTimestamp(),
     });
 
-    const deliveryCtx = adapter.createDeliveryContext();
+    const deliveryCtx = adapter.createDeliveryContext({ nested, toolResult: { text: rawText } });
     await evaluateAndDeliver(v2Event, deliveryCtx);
 
     if (adapter.getMode() !== 'active') {
       settleSessionTells(st.sessionId, callId, 'Adapter not in active mode');
-      return [];
+      return { notes: [], ...deliveryCtx.toolResult };
     }
 
-    const pendingCallNotes = settleSessionTells(st.sessionId, callId);
-    return [...pendingCallNotes, ...deliveryCtx.appendedToolNotes].filter(
-      (n) => typeof n === 'string' && n.length > 0,
-    );
+    if (nested) adapter.deferTells(st.sessionId, callId);
+    const pendingCallNotes = nested
+      ? []
+      : [...settleSessionTells(st.sessionId, NESTED_TELLS), ...settleSessionTells(st.sessionId, callId)];
+    return {
+      notes: [...pendingCallNotes, ...deliveryCtx.appendedToolNotes].filter(
+        (n) => typeof n === 'string' && n.length > 0,
+      ),
+      ...deliveryCtx.toolResult,
+    };
   }
 
   // ---------------- OpenCode Hook Implementations ----------------
@@ -1152,7 +1203,7 @@ export function createOpenCodeHookController({
     const exitCode = Number.isSafeInteger(rawExit) ? rawExit : null;
     const isError = (exitCode !== null && exitCode !== 0) || output?.metadata?.error === true;
 
-    const notes = await evaluateToolResult(st, {
+    const { notes, text, storedPath } = await evaluateToolResult(st, {
       callId,
       toolName,
       args: argsObj,
@@ -1161,12 +1212,13 @@ export function createOpenCodeHookController({
       isError,
       exitCode,
       outputTruncated: output?.metadata?.truncated === true,
+      nested: input.nested === true,
     });
 
-    if (currentMode !== 'active' || notes.length === 0) return;
+    if (currentMode !== 'active' || (notes.length === 0 && text === rawText)) return;
 
-    const combined = notes.join('\n\n');
-    output.output = rawText.length > 0 ? `${rawText}\n\n${combined}` : combined;
+    output.output = [text, ...notes].filter((part) => part.length > 0).join('\n\n');
+    if (storedPath) output.storedPath = storedPath;
   }
 
   async function onMessagesTransform(_input = {}, output = {}) {
@@ -1212,7 +1264,7 @@ export function createOpenCodeHookController({
             : (tracked?.input ?? {});
         const rawErr = typeof part.state?.error === 'string' ? part.state.error : String(part.state?.error ?? '');
 
-        const notes = await evaluateToolResult(st, {
+        const { notes } = await evaluateToolResult(st, {
           callId,
           toolName,
           args: argsObj,
@@ -1319,7 +1371,7 @@ export function createOpenCodeHookController({
  * local JSONL record store, Engine, Adapter, and Hook Controller).
  * Fails closed on invalid config, unsupported capabilities (Guarantee 2), or broken packs.
  */
-export async function createOpenCodePluginRuntime(ctx = {}, options = {}, env = process.env) {
+export async function createOpenCodePluginRuntime(ctx = {}, options = {}, env = process.env, host = OPENCODE_1_HOST) {
   const config = resolveOpenCodePluginConfig(ctx, options, env);
 
   // Visible off switch: return no-op hooks without activating rules or mutating anything.
@@ -1339,7 +1391,7 @@ export async function createOpenCodePluginRuntime(ctx = {}, options = {}, env = 
 
   const repoPath = checkoutRoot(config.cwd);
   const registry = options.registry ?? createDefaultRegistry();
-  const baseCapabilities = options.capabilities ?? buildOpenCodeAdapterCapabilities();
+  const baseCapabilities = options.capabilities ?? buildOpenCodeAdapterCapabilities({}, host);
 
   const discovery = discoverPacks({
     packsDir: config.packsDir,
@@ -1402,7 +1454,7 @@ export async function createOpenCodePluginRuntime(ctx = {}, options = {}, env = 
     interactive: false,
     disabledRules: mergedDisabledRules,
     disabledRulesSource: 'opencode-config',
-    builtInRules: OPENCODE_BUILT_IN_RULES,
+    builtInRules: host.builtInRules,
     repoBudgets: discovery.config?.budgets ?? null,
     sessionId: 'opencode-activation',
   });
@@ -1428,7 +1480,7 @@ export async function createOpenCodePluginRuntime(ctx = {}, options = {}, env = 
   const effectiveCapabilities = buildOpenCodeAdapterCapabilities({
     ...baseCapabilities,
     budgets: resolution.effectiveBudgets.effective,
-  });
+  }, host);
 
   const loadedDigests = new Set(
     resolution.packs.filter((p) => p.status === 'loaded').map((p) => p.digest),
@@ -1449,7 +1501,9 @@ export async function createOpenCodePluginRuntime(ctx = {}, options = {}, env = 
     cwd: config.cwd,
     mode: effectiveMode,
     capabilities: effectiveCapabilities,
-  });
+    registry,
+    scratchDir: join(config.stateDir, 'scratch'),
+  }, host);
 
   const controller = createOpenCodeHookController({
     adapter,

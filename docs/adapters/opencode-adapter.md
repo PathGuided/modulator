@@ -1,6 +1,13 @@
 # OpenCode Adapter and Plugin
 
-The OpenCode adapter in [`src/adapters/opencode/`](../../src/adapters/opencode/index.mjs) runs the Modulator engine inside OpenCode using only Node.js built-in modules and zero external npm dependencies. It supports `tell` and `refuse_call`. Bundled rules that require any other capability are off, and activation fails closed if a rule you asked for requires one.
+The OpenCode adapter in [`src/adapters/opencode/`](../../src/adapters/opencode/index.mjs) runs the Modulator engine inside OpenCode using only Node.js built-in modules and zero external npm dependencies. It works on OpenCode 1.x and 2.x. It supports `tell` and `refuse_call`, and on 2.x also `change_output`. Bundled rules that require any other capability are off, and activation fails closed if a rule you asked for requires one.
+
+| OpenCode | Verified on | Config | Adapter name in the CLI |
+| --- | --- | --- | --- |
+| 1.x | `1.18.31` | Plugin folder or `plugin.mjs` | `opencode` |
+| 2.x | `2.6.7` | Plugin folder only | `opencode2` |
+
+The sections below describe 1.x. [OpenCode 2.x](#opencode-2x) lists what differs there.
 
 ## Declared capabilities and scope
 
@@ -27,6 +34,8 @@ Load [`src/adapters/opencode/plugin.mjs`](../../src/adapters/opencode/plugin.mjs
   "plugin": ["file:///path/to/modulator/src/adapters/opencode/plugin.mjs"]
 }
 ```
+
+To use one config for both OpenCode versions, name the folder instead: `"plugin": ["/path/to/modulator/src/adapters/opencode"]`.
 
 ### Environment variables
 
@@ -84,6 +93,43 @@ export OPENCODE_MODULATOR_DISABLE_RULES=ts-typecheck-before-finish
 
 Alternatively, place the rule ID in `.modulator/config.json` under `disabled_rules`. Disabling a rule deliberately removes its enforcement; to retain a reminder without finish refusal (for example, after TypeScript edits), replace the rule in an approved `.modulator/pack.json` with a `tool_result` rule that uses only `do.tell`.
 
+## OpenCode 2.x
+
+OpenCode 2.x loads a local plugin only from a folder. Name the folder, not `plugin.mjs`, in your **global** config (`~/.config/opencode/opencode.json`):
+
+```json
+{
+  "plugins": ["/path/to/modulator/src/adapters/opencode"]
+}
+```
+
+In 2.x the model can move a session to another folder. OpenCode then loads the plugins of that folder's config. If only the project's `opencode.json` names Modulator, the moved session continues without it and without a message. The global config prevents this.
+
+The environment variables, role, mode, packs, trust and records work as on 1.x. Check a pack with `modulator explain --adapter opencode2` or `modulator rule validate <pack> --adapter opencode2`.
+
+| Flag | Value on 2.x | Behavior |
+| --- | --- | --- |
+| `tell` | `true` | The `context` hook adds the start message to the system prompt of each request. Later notes go at the end of the tool result or tool error. |
+| `refuse_call` | `true` | The `execute.before` hook refuses the call before it runs, also in subagent sessions and for calls that a script makes through `execute`. |
+| `change_output` | `true` | The model gets the shorter output, and the original goes to a file in `scratch/` in the state directory. The plugin allows reads of the folders it stored outputs in, so OpenCode does not ask about them. A `deny` in your permissions still applies. |
+| `change_input`, `cancel_observation` | `false` | Not verified. |
+| `refuse_finish` | `false` | OpenCode offers only an experimental hook for this, and a plugin cannot detect whether that hook exists. |
+| `isolated_review` | `false` | Needs a held finish and a separate copy of the project. |
+
+**Rules that are off.** The finish checks and `fresh-self-review` do not run, so nothing holds a `build` open until its checks pass. `offload-large-output` and `shell-output-compact` do run. The time-limit rules are off because OpenCode moves a shell command to the background after 120 seconds.
+
+**Where you see messages.** The terminal UI names the rules that are off with your first message. This uses the experimental `experimental.step` hook, which also adds the text `Modulator is active.` to the model's input. `opencode run` does not show that notice; use `modulator explain --adapter opencode2`. If activation fails, each prompt stops with the reason, in the terminal UI and in `opencode run`, and no request reaches the model.
+
+**Tool names.** Rules for `bash` apply to the 2.x `shell` tool. Rules for `edit` apply to `patch`, once for each file that the patch names.
+
+**Scripts.** When a script makes a call through `execute`, the script reads the result, not the model. The plugin therefore does not change that result. It adds notes about it to the next result that the model reads.
+
+Limits:
+
+- Path rules read a relative path from the project folder. They do not follow the `workdir` argument of `shell`.
+- Another plugin that loads later can still change a call after Modulator checked it.
+- Commands that you type yourself with `!` are not tool calls, so no rule applies to them.
+
 ## Repository `.modulator/` trust and local records
 
 Repository packs in `.modulator/pack.json` and `.modulator/rules.json` are checked against the out-of-repo SHA-256 trust store (`trust-store.json` in `OPENCODE_MODULATOR_STATE_DIR`) in non-interactive mode. Use `modulator trust` with `--trust-store <state_dir>/trust-store.json`, replacing `<state_dir>` with the OpenCode state directory. This selects the OpenCode store even when the shell sets a different trust store for Pi.
@@ -111,4 +157,10 @@ Run the opt-in live `$0` local-mock suite against the installed OpenCode binary 
 OPENCODE_LIVE_ADAPTER=1 node --test test/opencode-adapter.test.mjs
 ```
 
-The live suite loads `src/adapters/opencode/plugin.mjs` directly inside headless `opencode run` against a `127.0.0.1` mock OpenAI SSE server, verifying fail-closed rejection (nonzero exit, `stderr` diagnostic, and zero model requests when a named stack needs an unsupported rule), start-prefix stability, turn-tail `tell` delivery on both returned and thrown tool results, `refuse_call` side-effect prevention across parent and `task` child sessions, local JSONL persistence, and byte-identical silent-mode requests compared to `opencode run --pure`.
+For OpenCode 2.x, the offline tests and the live check are in one file. Without `OPENCODE2_LIVE_ADAPTER`, the live check is skipped:
+
+```sh
+OPENCODE2_LIVE_ADAPTER=1 OPENCODE2_BIN=/path/to/opencode node --test test/opencode-v2-adapter.test.mjs
+```
+
+The 1.x live suite loads `src/adapters/opencode/plugin.mjs` directly inside headless `opencode run` against a `127.0.0.1` mock OpenAI SSE server, verifying fail-closed rejection (nonzero exit, `stderr` diagnostic, and zero model requests when a named stack needs an unsupported rule), start-prefix stability, turn-tail `tell` delivery on both returned and thrown tool results, `refuse_call` side-effect prevention across parent and `task` child sessions, local JSONL persistence, and byte-identical silent-mode requests compared to `opencode run --pure`.
