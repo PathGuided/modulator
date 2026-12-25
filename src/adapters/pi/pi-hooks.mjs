@@ -390,6 +390,7 @@ export function createPiHookController({
   stackRoles = null, // Roles that need stack digests. Null means every role.
   initialSeq = 0,
   getActiveTools = null, // Names of the tools the model can call now. Omit when unknown.
+  reviewBrief = null, // Describes the change for a review the user starts. Omit for other reviews.
   onEvent = null,
   onDelivery = null,
   onFinishResult = null,
@@ -789,13 +790,19 @@ export function createPiHookController({
   /**
    * Start rules of a role the user switched to, once per role. They go in a message after the prompt:
    * for providers that take one system prompt, a new section would change the cached start of the conversation.
+   * The review brief always goes here, also after a start in `review`: the checkout can change before the first
+   * prompt, and a resumed session would get a different system prompt.
    */
   async function startSwitchedRole(ctx) {
-    if (!started || role === 'chat' || startedRoles.has(role) || systemPromptRules.has(role)) return null;
+    const brief = role === 'review' ? reviewBrief : null;
+    if (!started || role === 'chat' || startedRoles.has(role) || (systemPromptRules.has(role) && !brief)) return null;
     // Unlike the context, the branch keeps a message that a compaction summarized.
     const branch = ctx.sessionManager?.getBranch?.();
     if (startMessages(branch).some(message => message.role === role)) return null;
-    const { outcomes, messages } = await emitStart(adapter.getMode(), ctx, { delivery: { startAsMessage: true } });
+    const { outcomes, messages } = await emitStart(adapter.getMode(), ctx, {
+      facts: brief ? { review_brief: brief() } : null,
+      delivery: { startAsMessage: true, sentStartRules: systemPromptRules.get(role) },
+    });
     // Pi saves the message only when the run starts, so with a branch an aborted run gets it again.
     if (!messages.length || !branch) startedRoles.add(role);
     if (!messages.length) return null;
