@@ -55,3 +55,11 @@ async function compare(phase, render, choose) {
 Render each snapshot once through discovery and the target rule. File keys are relative to the synthetic repository. `handoffMessages` exposes the exact input for offline inspection. `choose({messages})` returns text or `{text, totalTokens}`. The caller owns provider usage, timing, transport failures and spend limits. The result stores hashes and categories without raw completions. Prompt bytes measure serialized JSON size.
 
 The grader only sees the task ID and response. It accepts common direct commands, including package filters and package-local pnpm calls, Python launchers, and Docker service or container access where permitted. It checks fixture-specific command shapes without parsing all possible flags or validating tool behavior. The fixed transcript simulates timing. It cannot measure autonomous evidence gathering, execution success, recovery or finished code quality.
+
+## First comparison
+
+The fixed pilot uses one repetition with seed 27187. The primary schedule uses five repetitions with seed 72359, or 225 independent completions per model. Run the models separately with 8,000 output tokens including reasoning, low reasoning effort, temperature 0.3, no tools or automatic retries. Use only `tencent/hy4.1-flash` on Tencent and `meta/muse-ember-1.1` on Meta. Check the returned model, provider and billed amount on each call.
+
+The pilot found a difference of up to four input tokens between the calendar notes and actual reminders. For both models append ` Confirm the date.` to the Compose neutral text. For Ember only, append ` Confirm.` to the pnpm and Django neutrals. The leading space is intentional. A separate input-length check with these changes matched each pair at both positions. Exclude all pilot and calibration calls from primary outcomes. Recheck token equality on the recorded primary responses.
+
+Use the pack revisions from the first comparison, including the original `pnpm-choice`, `django-schema` and `docker-compose` texts. Check the saved pack digest and message hash before comparing a later revision. The primary schedule is fixed even if earlier rows have low acceptance. Count an unsupported but valid command as a failure in the main result and keep any independent adjudication separate.
