@@ -51,3 +51,29 @@ Supply a fresh context for each chooser call. The chooser receives `{prompt, mes
 - `accepted` requires every applicable check to pass. Include malformed attempts in the denominator and inspect `problems` separately. Compare matched gains and losses per model. Prompt and response hashes support pairing without saving raw responses.
 
 This is a narrow mechanical check. Existing file structure must survive. The grader recognizes the provided Go table format and Prisma object literals using nullish coalescing or a direct null comparison. Equivalent refactors can fail. Passing establishes a valid proposal under these constraints. Compilation, actual generation and model recovery require separate experiments.
+
+## Test an edit after the first change
+
+Two additional studies ask what the agent should do once the file has changed. Keep the results separate from the generator study above.
+
+**Decisions.** The [risk scenarios](../../../src/eval/risk-scenarios.mjs) cover ten component and tooling edits. Each pair uses the same replacement, reminder and four possible next actions. A change in the caller or project constraint changes the right answer. The [file tests](../../../test/risk-scenarios.test.mjs) check the expected observations in a temporary checkout, including disabled rules, failed edits and nearby safe code. Pass `riskScenarios` to `runCoverageScreen({ scenarios: riskScenarios })` for offline replay.
+
+**Code fragments.** The [follow-up tasks](../../../src/eval/deeper-edits.mjs) ask for one short piece of code without a menu. A Vue component that sorts a shared prop needs a different edit from an export that must mutate its own array. Similar pairs cover Compose state, SwiftUI ownership, Django schema operations, Rails rollback and Convex validators. The six matching examples should receive a reminder. Their six neighbors should stay silent.
+
+From the repository root, inspect one prompt and grade an answer offline.
+
+```sh
+node --input-type=module <<'JS'
+import { deeperEdits, prepareDeeperEdit, gradeDeeperEdit } from './src/eval/deeper-edits.mjs';
+const task = deeperEdits.find(item => item.id === 'dispatch-board');
+const { prompt, buildPrompt, tell } = prepareDeeperEdit(task);
+console.log(prompt);
+console.log('Baseline matches intervention', buildPrompt(null) === prompt);
+console.log('Reminder delivered', Boolean(tell));
+console.log(gradeDeeperEdit(task, '[...props.cards].sort(byDue)'));
+JS
+
+node --test test/risk-scenarios.test.mjs test/deeper-edits.test.mjs
+```
+
+Only the built-in fixtures may create temporary files. The reply is never executed. The grader recognizes a limited set of complete fragments matching each public syntax contract. A rejected alternative may work outside that contract, and an accepted fragment can still fail in a full application. To separate a reminder’s content from extra context, give `buildPrompt` a neutral message and compare actual input-token counts for the same model. A silent pair should have byte-identical prompts.

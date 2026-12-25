@@ -2,9 +2,9 @@
   "schema_version": "pathguided-modulator-rule-pack/v2",
   "pack_id": "pathguided-stack-docker-compose",
   "layer": "stack",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "owner": "pathguided",
-  "digest": "sha256:1790557ad263e7aa7562e8efe87586c242ddaec68d6550023d402f247cdf4c5d",
+  "digest": "sha256:7ffc9140791f079c5e6667a6bff5daea962fb9902775462c0644c66e68bbd208",
   "description": "Identify the right Compose service and review port exposure.",
   "rules": [
     {
@@ -59,6 +59,32 @@
       "tags": [
         "docker-compose",
         "guidance"
+      ]
+    },
+    {
+      "id": "compose-stopped-service",
+      "pack": "stack",
+      "description": "Check project identity and service state before choosing another container.",
+      "when": {
+        "event": "tool_result",
+        "role": "build",
+        "tool": [
+          "bash"
+        ],
+        "detector": "stack_diagnostic",
+        "params": {
+          "diagnostic": "compose-stopped-service"
+        }
+      },
+      "do": {
+        "tell": "Compose could not exec in the selected service. Check the project, configuration files, profiles and service status. A new container may lack the original process state or files. Confirm what the task requires and whether starting anything is allowed."
+      },
+      "limit": {
+        "per_session": 1
+      },
+      "tags": [
+        "docker-compose",
+        "recovery"
       ]
     }
   ]

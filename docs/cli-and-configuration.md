@@ -9,6 +9,8 @@ Reference for the `modulator` CLI (`pi-modulator` remains installed as an alias)
 - [Managing pack approvals](#managing-pack-approvals)
 - [Repository `.modulator/config.json`](#repository-modulatorconfigjson)
 - [Environment variables and CLI flags](#environment-variables-and-cli-flags)
+- [Your own defaults for Pi](#your-own-defaults-for-pi)
+- [Second look in Pi](#second-look-in-pi)
 - [In-session `/modulator` commands (Pi)](#in-session-modulator-commands-pi)
 - [Screening and A/B evaluation scripts](#screening-and-ab-evaluation-scripts)
 - [Local storage and privacy](#local-storage-and-privacy)
@@ -151,6 +153,9 @@ When nobody has chosen stacks, Pi, DSH, OpenCode and `modulator explain` load th
 | `go.mod` | [`go`](../packs/stack/go/README.md) |
 | `pytest.ini`, or pytest configured or listed in `pyproject.toml`, or configured in `setup.cfg` or `tox.ini` | [`python-pytest`](../packs/stack/python-pytest/README.md) |
 | `mypy.ini` or `.mypy.ini`, or mypy configured in `pyproject.toml` or `setup.cfg` | [`python-mypy`](../packs/stack/python-mypy/README.md) |
+| `build.gradle.kts` or `build.gradle` with Android Compose enabled or an AndroidX Compose dependency | [`jetpack-compose`](mobile-signals.md) |
+| `Package.swift` with a declared Apple platform and a production target | [`swiftui`](mobile-signals.md) |
+| `pubspec.yaml` with a direct Flutter SDK dependency | [`flutter`](mobile-signals.md) |
 
 - **Where it looks:** the folder where Pi started, or the checkout root in DSH, OpenCode and Claude Code, and files tracked by Git up to three folders below it. It skips `node_modules`, `deps`, `_build`, `vendor`, `test`, `tests`, `fixtures`, `__fixtures__` and `examples`, links that leave the project, and files over 1 MiB. A malformed `package.json` is ignored.
 - For each filename above, detection checks the starting folder first, then up to 200 matching tracked paths in subfolders, ordered by depth and then by path. If your project falls outside that range, set `MODULATOR_STACK` explicitly or use `modulator explain --stack typescript-node` to inspect a specific stack.
@@ -193,7 +198,9 @@ To target DSH or OpenCode even when those overrides are set, replace `<state_dir
 | Pi CLI flag | Environment variable | Default | Purpose |
 | --- | --- | --- | --- |
 | `--modulator-no-review` | `MODULATOR_NO_REVIEW=1` / `PI_MODULATOR_NO_REVIEW=1` | `0` | Skip automatic isolated review at `build` completion. No rule then checks that the diff was read, unless you [turn on `inspect-diff`](../packs/universal/README.md#turn-on-inspect-diff). |
-| `--modulator-review-model <provider/model>` | `MODULATOR_REVIEW_MODEL` / `PI_MODULATOR_REVIEW_MODEL` | *(the build's model)* | Use another model for the isolated review of a `build`. Pi must be signed in to its provider, which bills the review and receives the attached spec, your messages, the diff and the files that the reviewer reads. The build's model still decides whether the review runs: frontier models get none. |
+| `--modulator-review-model <provider/model[:thinking]>` | `MODULATOR_REVIEW_MODEL` / `PI_MODULATOR_REVIEW_MODEL` | *(the build's model)* | Use another model for the isolated review of a `build`. Pi must be signed in to its provider, which bills the review and receives the attached spec, your messages, the diff and the files that the reviewer reads. The build's model still decides whether the review runs: frontier models get none. |
+| `--modulator-second-look <provider/model[:thinking]>` | `MODULATOR_SECOND_LOOK` / `PI_MODULATOR_SECOND_LOOK` | *(none)* | Ask another model once, after the review, where a `build` may still be wrong. See [second look in Pi](#second-look-in-pi). |
+| *(env only)* | `MODULATOR_USER_CONFIG` | `~/.config/modulator/config.json` | Use another file for [your own defaults](#your-own-defaults-for-pi). An empty value uses none. |
 | `--modulator-spec <path>` | `MODULATOR_SPEC` / `PI_MODULATOR_SPEC` | *(none)* | Parse and attach a `spec.md` file at startup. The isolated review of a `build` receives its full text as attached; attach it again after editing it. The agent can `read` this file outside the checkout, but no file beside it, while it is attached and unchanged. |
 | `--modulator-engine <v2\|v1>` | `MODULATOR_ENGINE` / `PI_MODULATOR_ENGINE` | `v2` | Select the v2 pack engine or [archived v1 profile compatibility](v1-compatibility.md). |
 | *(env only)* | `MODULATOR_OFF=1` / `PI_MODULATOR_OFF=1` | `0` | Disable Pi extension hooks completely. |
@@ -204,6 +211,34 @@ To target DSH or OpenCode even when those overrides are set, replace `<state_dir
 | `--modulator-profile <id\|path\|url\|off>` | `PI_MODULATOR_PROFILE` | *(none)* | Load an [archived v1 profile](v1-compatibility.md) (or `off` to disable modulation). |
 | `--modulator-sha256 <hex>` | `PI_MODULATOR_SHA256` | *(none)* | Pin expected SHA-256 hex digest for an archived v1 profile. |
 | *(env only)* | `PI_OFFLINE=1` | `0` | Restrict archived v1 remote profile loading to the local cache. |
+
+## Your own defaults for Pi
+
+To use the same review models in every Pi session, put them in `~/.config/modulator/config.json` (or `$XDG_CONFIG_HOME/modulator/config.json`):
+
+```json
+{
+  "second_look_model": "provider/other-model:high",
+  "review_model": "provider/review-model"
+}
+```
+
+Both settings are optional. Setting `second_look_model` turns the second look on for each Pi `build` session. A command-line flag comes first, then the `PI_MODULATOR_*` variable, the shared `MODULATOR_*` variable, and this file. An empty variable means no model: `PI_MODULATOR_SECOND_LOOK= pi` starts one session without a second look.
+
+These models cost money and receive your code, so a repository cannot choose them. Modulator does not read either setting from `.modulator/config.json`, and it ignores this file, with a warning, if it is inside the project. A value or setting that Modulator does not recognize gives a warning and is ignored. `dsh`, OpenCode, Claude Code and `modulator-harness` do not read this file.
+
+## Second look in Pi
+
+With `--modulator-second-look`, a second model reads the task and the diff once per session, after the isolated review passed or the agent repaired all its findings. It has no tools. It names the three sections of the attached spec that the change most likely still breaks, or one to three requirements from your messages if there is no spec with at least three headings.
+
+The agent gets these as places to check, not as findings, and is told to leave code that already follows the specification as it is.
+
+- **When it runs:** only in `active` mode and the `build` role, after a completed review. There is none if reviews are off, if the build's model gets no review, if the agent rejected a finding, or if a finish check is unresolved.
+- **Cost:** its provider bills one request and receives the spec, your messages and the diff, including new files that Git does not ignore. The request counts toward `max_spend_usd` and `max_elapsed_ms`. The edits that follow use the normal spending and time limits too, and get another review only if the review limit allows one.
+- **Limits:** three minutes, and 600,000 characters for the task and diff together. `xhigh` and `max` thinking are lowered to `high`. Without a thinking level in the model name, it uses the session's level.
+- **If it fails**, or a limit is reached, you get a warning and the build finishes normally.
+
+Choose a model other than the build's. Modulator warns if they are the same.
 
 ## In-session `/modulator` commands (Pi)
 

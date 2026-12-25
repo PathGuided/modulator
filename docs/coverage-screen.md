@@ -4,10 +4,23 @@ Run from the repository root with Node 22.19 or later.
 
 ```sh
 node scripts/coverage-screen.mjs --seed 42 --repeats 1
-node --test test/coverage-screen.test.mjs test/behavior-suite.test.mjs
+node scripts/coverage-screen.mjs --suite catalog
+node --test test/stack-scenarios.test.mjs test/coverage-screen.test.mjs test/behavior-suite.test.mjs
 ```
 
-The script prints JSON. It always chooses A offline, makes no model requests and never runs menu commands. One repeat covers nine synthetic cases in 18 decisions. Expect eight delivered reminders and silence on the current TypeScript check. The script exits nonzero for a missed or unexpected trigger.
+The script prints JSON. It always chooses A offline, makes no model requests and never runs menu commands. With the default `original` suite, one repeat covers nine synthetic cases in 18 decisions. Expect eight delivered reminders and silence on the current TypeScript check. The script exits nonzero for a missed or unexpected trigger.
+
+## Which decisions to rehearse
+
+| Suite | Decisions per arm | What changes |
+| --- | ---: | --- |
+| `original` | 9 | Current versus stale verification and framework API evidence. |
+| `stack` | 26 | [Additional cases](../src/eval/stack-scenarios.mjs) include generated code, state ownership, migrations, developer tooling and Git. |
+| `catalog` | 35 | Both suites cover all 27 stack hypotheses in the [behavior catalog](../research/behavior/catalog.tsv) plus a mypy control. |
+
+For example, one project allows local Go generation and another reserves generation for its release job. The available actions and the reminder are identical. A model that always starts the generator fails the second case. The same design covers Prisma clients, Django migrations and Terraform planning. Two sibling files in the additional suite should receive no reminder at all.
+
+The [integration test](../test/stack-scenarios.test.mjs) constructs a temporary checkout, discovers the packs, reproduces the file signals from local evidence and checks that disabling a rule suppresses its signal. A replay alone can pass with incorrect assumptions about the file detector. Neither test establishes whether a reminder improves the finished change.
 
 ## What the screen measures
 

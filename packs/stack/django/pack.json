@@ -2,9 +2,9 @@
   "schema_version": "pathguided-modulator-rule-pack/v2",
   "pack_id": "pathguided-stack-django",
   "layer": "stack",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "owner": "pathguided",
-  "digest": "sha256:0c835b12136f5f06597c6a4381362e39c433670758fb727a31bf9a1eef55c421",
+  "digest": "sha256:4a25aa91c892c95711157c0483ecdbc194620c792009fc3d4f43eef5765885d6",
   "description": "Check migration ownership and scope after changing Django models.",
   "rules": [
     {
@@ -58,6 +58,32 @@
       "tags": [
         "django",
         "guidance"
+      ]
+    },
+    {
+      "id": "django-migration-conflict",
+      "pack": "stack",
+      "description": "Review divergent migration leaves before attempting a merge.",
+      "when": {
+        "event": "tool_result",
+        "role": "build",
+        "tool": [
+          "bash"
+        ],
+        "detector": "stack_diagnostic",
+        "params": {
+          "diagnostic": "django-migration-conflict"
+        }
+      },
+      "do": {
+        "tell": "Django found competing migration leaves. Compare their dependencies, operation order and data effects. If the branches are independent, use the project’s approved merge workflow and inspect the result. If they overlap, resolve the conflict with the owner before applying anything."
+      },
+      "limit": {
+        "per_session": 1
+      },
+      "tags": [
+        "django",
+        "recovery"
       ]
     }
   ]

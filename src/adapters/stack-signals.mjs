@@ -4,11 +4,15 @@ import { closeSync, lstatSync, openSync, readSync } from 'node:fs';
 import { join, posix } from 'node:path';
 import { readSmallFileInsideCheckout, resolveInsideCheckout } from './pi/observations.mjs';
 import { previousText } from './edit-evidence.mjs';
+import { tailwindChecks } from './tailwind-signals.mjs';
 import { webChecks } from './web-signals.mjs';
 import { languageChecks } from './language-signals.mjs';
 import { stackDependencies, versionFacts } from './framework-context.mjs';
 import { toolingChecks } from './tooling-signals.mjs';
+import { buildToolChecks } from './build-tool-signals.mjs';
+import { mobileChecks } from './mobile-signals.mjs';
 import { schemaChecks } from './schema-signals.mjs';
+import { openapiChecks } from './openapi-signals.mjs';
 
 const SKIP = new Set([
   '.git', 'node_modules', 'vendor', 'deps', '_build', 'dist', '.next', '.expo',
@@ -138,10 +142,14 @@ function prismaOutput(context) {
 const checks = [
   ...languageChecks,
   ...webChecks,
+  ...tailwindChecks,
   { signal: 'go-generated-edit', path: /\.go$/, tools: ['edit'], supersedes: 'go-generate', check: goGeneratedEdit },
   { signal: 'prisma-output-edit', path: /\.[cm]?[jt]s$/, tools: ['edit'], check: prismaOutput },
   ...toolingChecks,
+  ...buildToolChecks,
+  ...mobileChecks,
   ...schemaChecks,
+  ...openapiChecks,
   { signal: 'go-generate', path: /\.go$/, tools: ['read', 'edit', 'write'], check: generatedGo },
   { signal: 'prisma-client', path: /\.prisma$/, tools: ['edit', 'write'], check: prismaClient },
 ];
@@ -154,7 +162,8 @@ export function inspectStackFile(root, file, tool, enabled = () => true, input) 
   const skipped = !ok || parts.length > 32 || parts.some(part => SKIP.has(part)) ||
     /(?:_test|\.spec|\.test|\.d)\.[^.]+$/.test(relPath);
   const owners = new Map();
-  let content;
+  const versions = new Map();
+  let content, dependencies;
   const context = {
     root,
     input,
@@ -165,6 +174,15 @@ export function inspectStackFile(root, file, tool, enabled = () => true, input) 
       const key = names.join('/');
       if (!owners.has(key)) owners.set(key, nearest(root, relPath, names));
       return owners.get(key);
+    },
+    version(name) {
+      if (!versions.has(name)) {
+        const pkg = context.owner('package.json');
+        if (!pkg) return {};
+        dependencies ??= stackDependencies(pkg.text);
+        versions.set(name, versionFacts(root, pkg.dir, name, dependencies[name]));
+      }
+      return versions.get(name);
     },
     source(fallback = '') {
       // An empty file is still readable. Cache failed reads separately.
@@ -180,10 +198,7 @@ export function inspectStackFile(root, file, tool, enabled = () => true, input) 
       const result = check(context);
       if (result !== true) return { signal, matched: false, reason: result };
       const hit = { signal, matched: true, reason: 'matched' };
-      if (dependency) {
-        const pkg = context.owner('package.json');
-        hit.version = versionFacts(root, pkg.dir, dependency, stackDependencies(pkg.text)[dependency]);
-      }
+      if (dependency) hit.version = context.version(dependency);
       if (supersedes) superseded.set(supersedes, signal);
       return hit;
     } catch {

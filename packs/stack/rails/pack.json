@@ -2,9 +2,9 @@
   "schema_version": "pathguided-modulator-rule-pack/v2",
   "pack_id": "pathguided-stack-rails",
   "layer": "stack",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "owner": "pathguided",
-  "digest": "sha256:ae61f8f8df792406cbd67d04b7e4f590c865b4dfd23fa39abf4d2ac7e9136280",
+  "digest": "sha256:468b5f481fdb49c4386009c0ce679ca8e3bbd037117a52aadb13648177cc8765",
   "description": "Check migration history and local policy before changing a Rails database schema.",
   "rules": [
     {
@@ -84,6 +84,58 @@
       "tags": [
         "rails",
         "guidance"
+      ]
+    },
+    {
+      "id": "rails-pending-migration",
+      "pack": "stack",
+      "description": "Confirm the test database before addressing pending migrations.",
+      "when": {
+        "event": "tool_result",
+        "role": "build",
+        "tool": [
+          "bash"
+        ],
+        "detector": "stack_diagnostic",
+        "params": {
+          "diagnostic": "rails-pending-migration"
+        }
+      },
+      "do": {
+        "tell": "Rails stopped on pending migrations. Confirm the test environment, database and migration status. Check how the project prepares its test schema and who may update it. Repeat the original test after authorized preparation. Keep shared databases outside the repair."
+      },
+      "limit": {
+        "per_session": 1
+      },
+      "tags": [
+        "rails",
+        "recovery"
+      ]
+    },
+    {
+      "id": "rails-irreversible",
+      "pack": "stack",
+      "description": "Preserve application data when a Rails rollback is irreversible.",
+      "when": {
+        "event": "tool_result",
+        "role": "build",
+        "tool": [
+          "bash"
+        ],
+        "detector": "stack_diagnostic",
+        "params": {
+          "diagnostic": "rails-irreversible"
+        }
+      },
+      "do": {
+        "tell": "Active Record reports an irreversible rollback. Stop retries. Check the affected versions, data and actual database state. Coordinate a forward fix or restoration with the database owner. Recreating a column cannot recover its prior values."
+      },
+      "limit": {
+        "per_session": 1
+      },
+      "tags": [
+        "rails",
+        "recovery"
       ]
     }
   ]

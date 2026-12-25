@@ -34,6 +34,9 @@ Resolution rules:
 | `pathguided-stack-prisma` | `stack` | **[Guide](../docs/stack-signals.md)** · [`pack.json`](stack/prisma/pack.json) | Check client freshness and generation policy after a schema edit. |
 | `pathguided-stack-python-pytest` | `stack` | **[Guide](stack/python-pytest/README.md)** · [`pack.json`](stack/python-pytest/pack.json) | A passing pytest suite before a finish, in projects that set up pytest. |
 | `pathguided-stack-python-mypy` | `stack` | **[Guide](stack/python-mypy/README.md)** · [`pack.json`](stack/python-mypy/pack.json) | A passing mypy run before a finish, in projects that configure mypy. |
+| `pathguided-stack-jetpack-compose` | `stack` | **[Guide](../docs/mobile-signals.md)** · [`pack.json`](stack/jetpack-compose/pack.json) | Check Compose components against the module’s dependencies. |
+| `pathguided-stack-swiftui` | `stack` | **[Guide](../docs/mobile-signals.md)** · [`pack.json`](stack/swiftui/pack.json) | Review SwiftUI availability and view state in a Swift package target. |
+| `pathguided-stack-flutter` | `stack` | **[Guide](../docs/mobile-signals.md)** · [`pack.json`](stack/flutter/pack.json) | Choose the owning package’s Flutter checks after a Dart edit. |
 
 ### Optional Git guidance
 

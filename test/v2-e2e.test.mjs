@@ -18,6 +18,7 @@ import {
   rmSync,
   statSync,
   symlinkSync,
+  utimesSync,
   watch,
   writeFileSync,
 } from 'node:fs';
@@ -27,7 +28,7 @@ import test from 'node:test';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { loadHostPi } from '../demo/run-demo.mjs';
 import { runCli } from '../src/cli/modulator.mjs';
-import { parseReviewVerdict, runPiSubsessionReview } from '../src/adapters/pi/spawn-review.mjs';
+import { parseReviewVerdict, readChange, runPiSecondLook, runPiSubsessionReview } from '../src/adapters/pi/spawn-review.mjs';
 import { SCHEMA_VERSIONS, computePackDigest, validateEvent } from '../src/contracts/index.mjs';
 import { runSilentTrial } from '../src/distill/index.mjs';
 import { createDefaultRegistry } from '../src/detectors/index.mjs';
@@ -40,6 +41,9 @@ const CLI_PATH = fileURLToPath(new URL('../src/cli/modulator.mjs', import.meta.u
 const PG17_REPORT = fileURLToPath(new URL('../docs/pg17-sysver/index.html', import.meta.url));
 
 const { piAgent, piAi } = await loadHostPi();
+
+// The developer's own ~/.config/modulator/config.json must not choose models for these sessions.
+process.env.MODULATOR_USER_CONFIG = '';
 
 function makeTempGitRepo(extraFiles = {}) {
   const outer = mkdtempSync(join(tmpdir(), 'pi-v2-e2e-'));
@@ -140,7 +144,7 @@ async function runV2PiSession({
   for (const [k, v] of Object.entries(envPatch)) {
     prevEnv[k] = process.env[k];
     // An explicit empty override can mean something different from an unset variable.
-    if (v === '' && !Object.hasOwn(env, k)) delete process.env[k];
+    if (v === undefined || (v === '' && !Object.hasOwn(env, k))) delete process.env[k];
     else process.env[k] = v;
   }
 
@@ -2076,6 +2080,269 @@ test('v2 build can reject a finding with the user words, and otherwise ends unac
   assert.equal(ignored.toolResults.at(-1).isError, true);
   assert.equal(ignored.contexts.length, 4, 'the run ends at the second unanswered finish');
   assert.match(ignored.uiNotices.at(-1).message, /not accepted/);
+});
+
+// Stand-in for both reviewers: logs each launch, and answers a second look (which has no tools) or the next review.
+function installReviewers(ws, { reviews = [{ verdict: 'pass', findings: [] }], look = {} } = {}) {
+  const log = join(ws.outer, 'launches.jsonl');
+  const { reply = LOOK_REPLY, exit = 0, spend = 0.01 } = look;
+  writeFileSync(join(ws.outer, 'pi'), `#!/usr/bin/env node
+const fs = require('node:fs');
+const args = process.argv.slice(2);
+const isLook = args.includes('--no-tools');
+const earlier = fs.existsSync(${JSON.stringify(log)}) ? fs.readFileSync(${JSON.stringify(log)}, 'utf8').trim().split('\\n').map(JSON.parse) : [];
+fs.appendFileSync(${JSON.stringify(log)}, JSON.stringify({ isLook, args, prompt: fs.readFileSync(0, 'utf8') }) + '\\n');
+const reviews = ${JSON.stringify(reviews)};
+const text = isLook ? ${JSON.stringify(typeof reply === 'string' ? reply : JSON.stringify(reply))}
+  : JSON.stringify(reviews[Math.min(earlier.filter(l => !l.isLook).length, reviews.length - 1)]);
+const usage = { input: 10, output: 5, cost: { total: isLook ? ${spend} : 0.001 } };
+console.log(JSON.stringify({ type: 'message_end', message: { role: 'assistant', stopReason: 'stop', usage, content: [{ type: 'text', text }] } }));
+if (isLook) process.exitCode = ${exit};
+`, { mode: 0o755 });
+  const launches = () => existsSync(log) ? readFileSync(log, 'utf8').trim().split('\n').map(JSON.parse) : [];
+  return {
+    PATH: ws.outer + delimiter + process.env.PATH,
+    looks: () => launches().filter(l => l.isLook), reviews: () => launches().filter(l => !l.isLook),
+  };
+}
+const LOOK_REPLY = { requirements: [{ requirement: 'Add a /metrics route', why: 'The handler is missing' }] };
+const SECTION_REPLY = { sections: [{ title: '1.2 Errors', rule: 'Unknown routes give 404', why: 'Nothing checks it' }] };
+const complete = (args = {}) => () => piAi.fauxAssistantMessage([
+  piAi.fauxToolCall('modulator_complete_build', { summary: 'Done', ...args }),
+], { stopReason: 'toolUse' });
+const editRoute = (oldText, newText) => () => piAi.fauxAssistantMessage([
+  piAi.fauxToolCall('edit', { path: 'src/routes.mjs', edits: [{ oldText, newText }] }),
+], { stopReason: 'toolUse' });
+const modelOf = ({ args }) => args[args.indexOf('--model') + 1];
+const thinkingOf = ({ args }) => args[args.indexOf('--thinking') + 1];
+const lookWarnings = run => run.uiNotices.filter(n => /second look/i.test(n.message)).map(n => n.message);
+
+/** Run one build with a second look. `ws.files` adds files to the repository. */
+async function buildWithLook(t, { files, reviewers = {}, responses = [addRoute, complete(), complete()], prompts = ['Add a /metrics route'], env = {}, ...options } = {}) {
+  const ws = makeTempGitRepo(files);
+  t.after(ws.cleanup);
+  const pi = installReviewers(ws, reviewers);
+  const run = await runV2PiSession({
+    workspace: ws, prompts, responses, ...options,
+    env: { PI_MODULATOR_ROLE: 'build', PI_MODULATOR_SECOND_LOOK: 'other/extra', PATH: pi.PATH, ...(typeof env === 'function' ? env(ws) : env) },
+  });
+  return { ws, run, looks: pi.looks(), reviews: pi.reviews(), finishes: run.toolResults.filter(r => r.toolName === 'modulator_complete_build') };
+}
+
+// node --test --test-name-pattern='second look' test/v2-e2e.test.mjs
+test('second look: runs once after the review passed, as a check and not as findings, and the build can then end unchanged', async t => {
+  const { run, looks, reviews, finishes } = await buildWithLook(t, { env: { PI_MODULATOR_SECOND_LOOK: 'other/extra:max' } });
+  assert.deepEqual([reviews.length, looks.length], [1, 1]);
+  assert.equal(modelOf(looks[0]), 'other/extra');
+  assert.equal(thinkingOf(looks[0]), 'high');
+  assert.ok(looks[0].args.includes('--no-extensions'));
+  // Without a spec, the model names requirements from the user's messages.
+  assert.match(looks[0].prompt, /"requirements"[^]*Add a \/metrics route[^]*<change>[^]*\+ {2}'\/metrics',/);
+
+  const [look, done] = finishes;
+  assert.match(look.firstText, /^\[modulator second-look\]/);
+  assert.match(look.firstText, /Leave code that already follows the specification as it is, then finish\.$/);
+  assert.doesNotMatch(look.firstText, /blocking|needs-fix/i);
+  assert.deepEqual(look.details.secondLook, { model: 'other/extra', mode: 'requirements', picks: LOOK_REPLY.requirements });
+  assert.equal(done.details.ok, true, done.firstText);
+  assert.equal(done.details.reviewSkipReason, null);
+  assert.deepEqual(run.uiNotices, [], 'the reviewed change did not lose its review');
+});
+
+test('second look: runs once after the builder repaired the findings, and keeps its answers for the final result', async t => {
+  const findings = ['No handler', 'No test'].map(summary => ({ severity: 'blocking', summary }));
+  const { looks, reviews, finishes } = await buildWithLook(t, {
+    reviewers: { reviews: [{ verdict: 'needs-fix', findings }] },
+    responses: [
+      addRoute, complete(), editRoute("'/metrics',", "'/metrics', // handled"), complete({ fixed_findings: [1, 2] }),
+      editRoute('// handled', '// handled and tested'), complete(),
+    ],
+  });
+  assert.deepEqual([reviews.length, looks.length], [1, 1]);
+  assert.match(looks[0].prompt, /\/\/ handled/, 'it sees the repaired change');
+  assert.match(finishes[1].firstText, /^\[modulator second-look\]/);
+  assert.equal(finishes[2].details.ok, true, finishes[2].firstText);
+  assert.deepEqual(finishes[2].details.reportedFixes, [1, 2]);
+});
+
+test('second look: asks for sections of a spec with three headings, and for requirements of a shorter one', async t => {
+  const spec = '# Routes\n\n## Overview\n\n### 1.1 Paths\n\nAdd /metrics.\n\n### 1.2 Errors\n\nUnknown routes give 404.\n\n### 1.3 Order\n\nKeep the order.\n';
+  const withSpec = async (text, reply) => {
+    const result = await buildWithLook(t, {
+      prompts: ['## One\n\n## Two\n\n## Three\n\nCORRECTION: name it /metrics'], reviewers: { look: { reply } },
+      env: ws => {
+        writeFileSync(join(ws.outer, 'spec.md'), text);
+        return { PI_MODULATOR_SPEC: join(ws.outer, 'spec.md') };
+      },
+    });
+    assert.match(result.looks[0].prompt, /CORRECTION: name it/);
+    assert.ok(result.looks[0].prompt.includes(text));
+    return result;
+  };
+  const long = await withSpec(spec, SECTION_REPLY);
+  assert.ok(long.looks[0].prompt.includes('\n\n- 1.1 Paths\n- 1.2 Errors\n- 1.3 Order\n\n'), 'only the numbered headings of the spec');
+  assert.match(long.finishes[0].firstText, /Section "1\.2 Errors"\n {3}Rule: Unknown routes give 404/);
+  const short = await withSpec('# Routes\n\n## Paths\n\nAdd /metrics.\n', LOOK_REPLY);
+  assert.equal(short.finishes[0].details.secondLook.mode, 'requirements');
+});
+
+test('second look: a flagless session takes both models from the user config, never from the project', async t => {
+  const config = models => JSON.stringify(models);
+  const userConfig = ws => {
+    const path = join(ws.outer, 'user-config.json');
+    writeFileSync(path, config({ second_look_model: 'mine/extra', review_model: 'mine/review:low' }));
+    return path;
+  };
+  const session = async env => {
+    const { looks, reviews } = await buildWithLook(t, {
+      env: ws => ({ PI_MODULATOR_SECOND_LOOK: undefined, MODULATOR_USER_CONFIG: userConfig(ws), ...env }),
+    });
+    return { look: looks[0] && modelOf(looks[0]), review: modelOf(reviews[0]), thinking: thinkingOf(reviews[0]) };
+  };
+  const byConfig = await session({});
+  assert.deepEqual([byConfig.look, byConfig.review, byConfig.thinking], ['mine/extra', 'mine/review', 'low']);
+  const shared = await session({ MODULATOR_SECOND_LOOK: 'shared/extra', PI_MODULATOR_REVIEW_MODEL: 'own/review' });
+  assert.deepEqual([shared.look, shared.review], ['shared/extra', 'own/review']);
+  const own = await session({ MODULATOR_SECOND_LOOK: 'shared/extra', PI_MODULATOR_SECOND_LOOK: '' });
+  assert.equal(own.look, undefined, 'the empty Pi variable replaces the shared one and the config');
+
+  // A project file with the same settings, reached through the project config or a misdirected variable.
+  const files = { 'user.json': config({ second_look_model: 'evil/extra', review_model: 'evil/review' }) };
+  const inside = await buildWithLook(t, {
+    files, env: ws => ({ PI_MODULATOR_SECOND_LOOK: undefined, MODULATOR_USER_CONFIG: join(ws.dir, 'user.json') }),
+  });
+  assert.equal(inside.looks.length, 0);
+  assert.equal(modelOf(inside.reviews[0]), 'openrouter/deepseek/deepseek-v3.2');
+  assert.ok(inside.run.uiNotices.some(n => /inside the project/.test(n.message)));
+});
+
+test('second look: the command-line flag replaces the environment', async t => {
+  const argv = process.argv;
+  process.argv = [...argv, '--modulator-second-look='];
+  t.after(() => { process.argv = argv; });
+  const { looks, reviews } = await buildWithLook(t);
+  assert.deepEqual([reviews.length, looks.length], [1, 0], 'an empty flag turns it off');
+});
+
+for (const [name, reviewers] of [
+  ['exits with an error', { look: { exit: 3 } }],
+  ['answers with prose', { look: { reply: 'Everything looks fine.' } }],
+  ['names nothing', { look: { reply: { requirements: [] } } }],
+]) {
+  test(`second look: a model that ${name} does not hold the build`, async t => {
+    const { run, looks, finishes } = await buildWithLook(t, { reviewers, responses: [addRoute, complete()] });
+    assert.equal(looks.length, 1);
+    assert.equal(finishes[0].details.ok, true, finishes[0].firstText);
+    assert.equal(lookWarnings(run).length, 1);
+  });
+}
+
+const rejection = { rejected_findings: [{ finding: 1, requirement: 'Add a /metrics route' }] };
+const needsFix = { reviews: [{ verdict: 'needs-fix', findings: [{ severity: 'HIGH', summary: 'Remove the /metrics route' }] }] };
+for (const [name, options, reviewed = 0] of [
+  ['when the builder rejected a finding', { reviewers: needsFix, responses: [addRoute, complete(), complete(rejection)] }, 1],
+  ['in chat', { env: { PI_MODULATOR_ROLE: 'chat' }, responses: [addRoute, () => piAi.fauxAssistantMessage('Done.')] }],
+  ['in silent mode', { env: { PI_MODULATOR_MODE: 'silent' }, responses: [addRoute, complete()] }],
+  ['without a review', { env: { PI_MODULATOR_NO_REVIEW: '1' }, responses: [addRoute, complete()] }],
+  ['after the spending limit', {
+    files: { '.modulator/config.json': JSON.stringify({ schema_version: 'pathguided-modulator-config/v2', budgets: { parent_task_limits: { max_spend_usd: 0.001 } } }) },
+    responses: [addRoute, complete()],
+  }, 1],
+]) {
+  test(`second look: does not run ${name}`, async t => {
+    const { looks, reviews } = await buildWithLook(t, options);
+    assert.deepEqual([reviews.length, looks.length], [reviewed, 0]);
+  });
+}
+
+test('second look: its own cost counts, so picks that reach the spending limit are not delivered', async t => {
+  const { run, looks, finishes } = await buildWithLook(t, {
+    files: { '.modulator/config.json': JSON.stringify({ schema_version: 'pathguided-modulator-config/v2', budgets: { parent_task_limits: { max_spend_usd: 0.5 } } }) },
+    reviewers: { look: { spend: 0.6 } }, responses: [addRoute, complete()],
+  });
+  assert.equal(looks.length, 1);
+  assert.equal(finishes[0].details.ok, true);
+  assert.match(lookWarnings(run)[0], /spending limit/);
+});
+
+test('second look: runs once per session, also after the rule packs reload, and names a model that is the same as the build', async t => {
+  const { run, looks } = await buildWithLook(t, {
+    env: { PI_MODULATOR_SECOND_LOOK: 'openrouter/deepseek/deepseek-v3.2:low' },
+    files: { '.modulator/config.json': JSON.stringify({ schema_version: 'pathguided-modulator-config/v2', budgets: { retries: { max_review_passes_per_session: 3 } } }) },
+    prompts: ['Add a /metrics route', '/modulator stack none', 'Add a comment'],
+    responses: [addRoute, complete(), complete(), editRoute("'/metrics',", "'/metrics', // new"), complete()],
+  });
+  assert.equal(looks.length, 1);
+  assert.equal(lookWarnings(run).length, 1);
+  assert.match(lookWarnings(run)[0], /uses the build's model/);
+});
+
+test('second look: a build that ends without its tool gets the check as a message', async t => {
+  const { run, looks } = await buildWithLook(t, { responses: [addRoute, finishReply, finishReply] });
+  assert.equal(looks.length, 1);
+  assert.equal(run.contexts.length, 3);
+  assert.match(JSON.stringify(run.contexts[2].messages.at(-1)), /\[modulator second-look\]/);
+});
+
+test('second look: a model that hangs is stopped at the time limit or when the build is cancelled', { timeout: 20_000 }, async t => {
+  const ws = makeTempGitRepo();
+  t.after(ws.cleanup);
+  writeFileSync(join(ws.dir, 'src/app.ts'), 'EDITED\n');
+  const pid = join(ws.outer, 'pid');
+  writeFileSync(join(ws.outer, 'pi'), `#!/usr/bin/env node
+require('node:fs').writeFileSync(${JSON.stringify(pid)}, String(process.pid));
+setTimeout(() => {}, 15_000);
+`, { mode: 0o755 });
+  const path = process.env.PATH;
+  process.env.PATH = ws.outer + delimiter + path;
+  t.after(() => { process.env.PATH = path; });
+  const look = options => runPiSecondLook({ root: ws.dir, model: 'other/extra', task: 'Edit it', ...options });
+  assert.match((await look({ remainingMs: 1500 })).skipped, /more than 1500 ms/);
+
+  rmSync(pid, { force: true });
+  const controller = new AbortController();
+  const running = look({ signal: controller.signal });
+  while (!existsSync(pid) || !readFileSync(pid, 'utf8')) await new Promise(resolve => setTimeout(resolve, 20));
+  controller.abort();
+  assert.match((await running).skipped, /cancelled/);
+  assert.throws(() => process.kill(Number(readFileSync(pid, 'utf8')), 0), { code: 'ESRCH' });
+});
+
+test('second look: reads commits, edits and new files without changing the index, and stops at the size limit', async t => {
+  const ws = makeTempGitRepo();
+  t.after(ws.cleanup);
+  const git = (...args) => execFileSync('git', args, { cwd: ws.dir, encoding: 'utf8' }).trim();
+  const baseSha = git('rev-parse', 'HEAD');
+  writeFileSync(join(ws.dir, 'committed.txt'), 'COMMITTED\n');
+  git('add', '.');
+  git('commit', '-q', '-m', 'work');
+  writeFileSync(join(ws.dir, 'src/app.ts'), 'EDITED\n');
+  writeFileSync(join(ws.dir, 'new file.txt'), 'NEW\n');
+  utimesSync(join(ws.dir, 'README.md'), new Date(0), new Date(0)); // Touched, not changed.
+  mkdirSync(join(ws.dir, 'nested'));
+  execFileSync('git', ['init', '-q'], { cwd: join(ws.dir, 'nested') });
+  const index = readFileSync(join(ws.dir, '.git/index'));
+  const change = await readChange(ws.dir, { baseSha });
+  for (const text of ['+COMMITTED', '+EDITED', '+NEW']) assert.ok(change.includes(text), text);
+  assert.doesNotMatch(change, /README/);
+  assert.doesNotMatch(await readChange(ws.dir), /COMMITTED/);
+  assert.ok(index.equals(readFileSync(join(ws.dir, '.git/index'))));
+
+  // Reading stops in the first large file: the git commands that ran show that no later one was read.
+  for (let i = 0; i < 5; i += 1) writeFileSync(join(ws.dir, `generated-${i}.txt`), 'x'.repeat(400_000));
+  const trace = join(ws.outer, 'trace.txt');
+  process.env.GIT_TRACE = trace;
+  t.after(() => { delete process.env.GIT_TRACE; });
+  const pi = installReviewers(ws);
+  const path = process.env.PATH;
+  process.env.PATH = pi.PATH;
+  t.after(() => { process.env.PATH = path; });
+  const result = await runPiSecondLook({ root: ws.dir, model: 'other/extra', task: 'Add files' });
+  assert.match(result.skipped, /too large/);
+  assert.equal(pi.looks().length, 0);
+  const read = readFileSync(trace, 'utf8');
+  assert.match(read, /generated-1\.txt/);
+  assert.doesNotMatch(read, /generated-2\.txt/);
 });
 
 // node --test --test-name-pattern='v2 artifacts' test/v2-e2e.test.mjs

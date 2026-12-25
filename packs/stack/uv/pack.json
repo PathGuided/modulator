@@ -2,9 +2,9 @@
   "schema_version": "pathguided-modulator-rule-pack/v2",
   "pack_id": "pathguided-stack-uv",
   "layer": "stack",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "owner": "pathguided",
-  "digest": "sha256:8d4f79e4147c4f982677eef57e58dc760a76cd2afa9f8e83cdfbb4876c57e863",
+  "digest": "sha256:ee8a0ffe8918924d7a4f6eb607eed0d50f3a730540a87a3529f27898b5143c07",
   "description": "Use the owning uv environment and check direct lockfile edits.",
   "rules": [
     {
@@ -59,6 +59,32 @@
       "tags": [
         "uv",
         "guidance"
+      ]
+    },
+    {
+      "id": "uv-lock-stale",
+      "pack": "stack",
+      "description": "Separate a stale uv lock from an environment failure.",
+      "when": {
+        "event": "tool_result",
+        "role": "build",
+        "tool": [
+          "bash"
+        ],
+        "detector": "stack_diagnostic",
+        "params": {
+          "diagnostic": "uv-lock-stale"
+        }
+      },
+      "do": {
+        "tell": "uv reports stale lock data. Check the owning workspace, Python constraints and dependency edits. Keep the freshness check in place. If authorized, regenerate with the project’s uv version, review the diff and repeat the original check. Otherwise report the mismatch."
+      },
+      "limit": {
+        "per_session": 1
+      },
+      "tags": [
+        "uv",
+        "recovery"
       ]
     }
   ]
