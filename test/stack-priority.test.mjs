@@ -81,7 +81,8 @@ test('an earlier Next read leaves both edit advice and typecheck guidance availa
   const { turn } = await session(t);
   assert.ok((await turn('read')).delivered.includes('nextjs-api-reference'));
   const { delivered } = await turn('edit', unsafe);
-  assert.deepEqual(delivered.sort(), [typecheck, 'typescript-safety']);
+  // The Next reminder is on cooldown, so both others fit and keep their usual order.
+  assert.deepEqual(delivered, [typecheck, 'typescript-safety']);
 });
 
 test('two targeted edit reminders take both slots while typechecking still holds the finish', async t => {

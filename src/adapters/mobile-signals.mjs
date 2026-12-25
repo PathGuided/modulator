@@ -153,10 +153,10 @@ function flutter({ owner, source }) {
   return (dart.trim() !== '' && !/^\/\/\s*generated (?:code|by)\b/im.test(dart)) || 'generated or unreadable Dart source';
 }
 
-function flutterGenerated({ owner, source }) {
+function flutterGenerated({ owner, header }) {
   const pkg = owner('pubspec.yaml');
   if (!pkg?.relative.startsWith('lib/') || !flutterProject(pkg.text)) return 'outside a Flutter library';
-  return /^\/\/[ \t]*GENERATED CODE(?: - DO NOT MODIFY BY HAND|\. Do not modify\.)$/i.test(source().split('\n', 1)[0].trim()) ||
+  return /^\/\/[ \t]*GENERATED CODE(?: - DO NOT MODIFY BY HAND|\. Do not modify\.)$/i.test(header().split('\n', 1)[0].trim()) ||
     'no generator warning in the header';
 }
 

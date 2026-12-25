@@ -58,7 +58,7 @@ Two additional studies ask what the agent should do once the file has changed. K
 
 **Decisions.** The [risk scenarios](../../../src/eval/risk-scenarios.mjs) cover ten component and tooling edits. Each pair uses the same replacement, reminder and four possible next actions. A change in the caller or project constraint changes the right answer. The [file tests](../../../test/risk-scenarios.test.mjs) check the expected observations in a temporary checkout, including disabled rules, failed edits and nearby safe code. Pass `riskScenarios` to `runCoverageScreen({ scenarios: riskScenarios })` for offline replay.
 
-**Code fragments.** The [follow-up tasks](../../../src/eval/deeper-edits.mjs) ask for one short piece of code without a menu. A Vue component that sorts a shared prop needs a different edit from an export that must mutate its own array. Similar pairs cover Compose state, SwiftUI ownership, Django schema operations, Rails rollback and Convex validators. The six matching examples should receive a reminder. Their six neighbors should stay silent.
+**Code fragments.** The [follow-up tasks](../../../src/eval/deeper-edits.mjs) ask for one short piece of code without a menu. A Vue component that sorts a shared prop needs a different edit from an export that must mutate its own array. Similar pairs cover Compose state, SwiftUI ownership, Django schema operations, Rails rollback and Convex validators. The six matching examples should receive a reminder. Their six neighbors should stay silent for the selected rule. Another rule in the same pack can still apply.
 
 From the repository root, inspect one prompt and grade an answer offline.
 

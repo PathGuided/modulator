@@ -282,6 +282,15 @@ describe('Pack discovery, `.modulator/` loading, and digest verification (loader
       assert.deepEqual(detected(dir), {});
     });
 
+    it('does not load Django or Rails for a manifest that links to a sample project', () => {
+      const dir = makeProject({
+        'examples/manage.py': 'from django.core.management import execute_from_command_line\n', 'examples/Gemfile': 'gem "rails"\n',
+      });
+      symlinkSync(join(dir, 'examples/manage.py'), join(dir, 'manage.py'));
+      symlinkSync(join(dir, 'examples/Gemfile'), join(dir, 'Gemfile'));
+      assert.deepEqual(detected(dir), {});
+    });
+
     it('uses the literal tracked filename when it starts with @', () => {
       const dir = makeProject({ '@app/tsconfig.json': '{}' });
       assert.deepEqual(detected(dir), { 'typescript-node': '@app/tsconfig.json' });

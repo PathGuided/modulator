@@ -94,10 +94,12 @@ export function detectStacks(root, currentEdit) {
   const candidates = (name) => [name, ...tracked.filter((path) => posix.basename(path) === name).slice(0, MAX_FILES_PER_NAME)];
   const find = (name, accepts = () => true) => candidates(name).find((path) => {
     const file = read(path);
-    return file && accepts(file.text, path);
+    return file && accepts(file.text, path, file.relPath);
   });
 
-  const django = name => find(name, (text, path) => djangoProject(name, text, path));
+  // The file checks reject a linked manifest, so it does not select a pack either.
+  const django = name => find(name, (text, path, target) => target === path && djangoProject(name, text, path));
+  const rails = name => find(name, (text, path, target) => target === path && railsProject(text, path));
   const compose = ['build.gradle.kts', 'build.gradle'].map(name => find(name, composeProject))
     .filter(Boolean).sort(nearestFirst)[0];
   const buildTool = (names, accepts) => {
@@ -159,7 +161,7 @@ export function detectStacks(root, currentEdit) {
     { stack: 'valdi', file: packages.get('valdi_core') ?? valdi() },
     { stack: 'prisma', file: packages.get('prisma') },
     { stack: 'django', file: django('manage.py') ?? django('pyproject.toml') ?? django('requirements.txt') },
-    { stack: 'rails', file: find('Gemfile', railsProject) ?? find('gems.rb', railsProject) },
+    { stack: 'rails', file: rails('Gemfile') ?? rails('gems.rb') },
     { stack: 'jetpack-compose', file: compose },
     { stack: 'swiftui', file: find('Package.swift', text => appleTargets(text).length > 0) },
     { stack: 'flutter', file: find('pubspec.yaml', flutterProject) },

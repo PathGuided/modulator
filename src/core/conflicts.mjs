@@ -255,11 +255,13 @@ function editPriority(candidate) {
   return when.tool?.length === 1 && when.tool[0] === 'edit' ? 0 : 2;
 }
 
-function prioritizeEditAdvice(tells, used, mid, conflictResolution) {
+function prioritizeEditAdvice(tells, session, turn, used, mid, conflictResolution) {
   if (conflictResolution?.message_cap_exempts_obligation_arming === false) return;
-  if (used.messages + tells.length <= mid.max_messages_per_turn &&
-      tells.reduce((total, c) => total + c.proposed_bytes, used.bytes) <= mid.max_bytes_per_turn) return;
-  if (!tells.some(c => editPriority(c) === 0)) return;
+  // A rule at its own limit takes no space.
+  const eligible = tells.filter(c => !checkRuleLimits(c, session, turn, mid.default_cooldown_turns, true));
+  if (used.messages + eligible.length <= mid.max_messages_per_turn &&
+      eligible.reduce((total, c) => total + c.proposed_bytes, used.bytes) <= mid.max_bytes_per_turn) return;
+  if (!eligible.some(c => editPriority(c) === 0)) return;
   tells.sort((a, b) => {
     const left = editPriority(a);
     const right = editPriority(b);
@@ -305,7 +307,7 @@ export function resolveToolResultCandidates({ candidates, session, event, budget
 
   const turnBudget = getOrCreateTurnBudget(session, event.turn);
   const mid = budgets.mid_session;
-  if (event.tool === 'edit') prioritizeEditAdvice(tellCandidates, turnBudget, mid, conflictResolution);
+  if (event.tool === 'edit') prioritizeEditAdvice(tellCandidates, session, event.turn, turnBudget, mid, conflictResolution);
   for (const cand of tellCandidates) {
     const limitSuppression = checkRuleLimits(cand, session, event.turn, mid.default_cooldown_turns, true);
     if (limitSuppression) {

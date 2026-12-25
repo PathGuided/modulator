@@ -205,6 +205,7 @@ test('Flutter generated binding edits need a matching filename, leading warning 
   assert.deepEqual(signals(path, 'read'), []);
   assert.deepEqual(signals(path, 'write'), []);
   assert.deepEqual(signals(write('lib/cart.pb.dart', '// Generated code. Do not modify.\n' + dart), 'edit'), ['flutter-generated']);
+  assert.deepEqual(signals(write('lib/large.g.dart', text + '\n// '.padEnd(1100 * 1024, 'x')), 'edit'), ['flutter-generated'], 'over the source limit');
   assert.deepEqual(signals(write(path, dart + text), 'edit'), []);
   assert.deepEqual(signals(write('lib/cart.dart', text), 'edit'), []);
   assert.deepEqual(signals(write('test/cart.g.dart', text), 'edit'), []);
