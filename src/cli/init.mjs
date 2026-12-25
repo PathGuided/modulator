@@ -1,0 +1,199 @@
+// `modulator init`: write a minimal `.modulator/config.json` and print the commands for each installed harness.
+import { accessSync, constants, existsSync, readFileSync, statSync } from 'node:fs';
+import { homedir } from 'node:os';
+import { delimiter, isAbsolute, join, resolve } from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import { checkoutRoot } from '../adapters/dsh/index.mjs';
+import { buildOpenCodeAdapterCapabilities } from '../adapters/opencode/index.mjs';
+import { checkRuleCapabilities } from '../contracts/index.mjs';
+import { detectStacks } from '../packs/detect-stacks.mjs';
+import {
+  MODULATOR_CONFIG_FILE, MODULATOR_DIR_NAME, loadBundledPacks, loadRepoConfig, redactText, validateRepoConfig,
+} from '../packs/index.mjs';
+import { canonicalizeRepoPath, checkStoreFile, isPathInsideDir, writeFileAtomic } from '../packs/local-files.mjs';
+
+const HARNESSES = Object.freeze({ pi: 'Pi', dsh: 'DeepSeek Harness', opencode: 'OpenCode', claude: 'Claude Code' });
+const RE_MODEL = /^[A-Za-z0-9][\w.-]*\/[A-Za-z0-9][\w.:@/+-]*$/; // No character that a shell would expand.
+const RE_PROVIDER = /^[A-Za-z0-9][\w.-]{0,63}$/;
+const sourcePath = (path) => fileURLToPath(new URL(path, import.meta.url));
+
+/** Check the values that `init` prints inside shell commands. */
+export function checkInitFlags(flags) {
+  if (flags['state-dir'] !== undefined) throw new Error('Invalid option for init: --state-dir');
+  if (flags.cwd !== undefined && flags.repo !== undefined) throw new Error('Use either --cwd or --repo');
+  for (const name of ['review-model', 'second-look']) {
+    if (flags[name] !== undefined && !RE_MODEL.test(flags[name])) throw new Error(`Expected --${name} <provider/model>`);
+  }
+  // Both choose the model of the one review that a build gets.
+  if (flags['review-model'] && flags['second-look'] && flags['review-model'] !== flags['second-look']) {
+    throw new Error('A build gets one review, so --review-model and --second-look cannot name different models');
+  }
+}
+
+const shellQuote = (text) => /^[\w./:@+-]+$/.test(text) ? text : `'${text.replaceAll("'", `'\\''`)}'`;
+
+/** Find a command on PATH without running it. */
+function findCommand(name, env) {
+  const path = Object.entries(env).find(([key]) => key.toUpperCase() === 'PATH')?.[1] ?? '';
+  const names = process.platform === 'win32' ? ['.exe', '.cmd', '.bat'].map((ext) => name + ext) : [name];
+  for (const dir of path.split(delimiter).filter(isAbsolute)) {
+    for (const file of names.map((entry) => join(dir, entry))) {
+      try {
+        accessSync(file, constants.X_OK);
+        if (statSync(file).isFile()) return file;
+      } catch { /* Not here. */ }
+    }
+  }
+  return null;
+}
+
+/** Names of the providers in Pi's configuration. The files also hold credentials, so nothing else leaves this function. */
+export function listPiProviders(env = process.env) {
+  const dir = env.PI_CODING_AGENT_DIR || join(env.HOME || homedir(), '.pi', 'agent');
+  const namesIn = (file, select) => {
+    try {
+      return Object.keys(select(JSON.parse(readFileSync(join(dir, file), 'utf8'))) ?? {});
+    } catch {
+      return []; // The error is dropped because a JSON error quotes the text around it.
+    }
+  };
+  const names = [...namesIn('auth.json', (auth) => auth), ...namesIn('models.json', (models) => models.providers)];
+  return [...new Set(names)].filter((name) => RE_PROVIDER.test(name) && !redactText(name).redacted).sort();
+}
+
+/** Rules in these stack packs that stop OpenCode from starting when the config names the stack. */
+function rulesOpenCodeCannotRun(stacks) {
+  const capabilities = buildOpenCodeAdapterCapabilities();
+  return loadBundledPacks({ stacks, includeUniversal: false }).packs
+    .flatMap(({ pack }) => pack.rules)
+    .filter((rule) => rule.enabled !== false && !checkRuleCapabilities(rule, capabilities).ok)
+    .map((rule) => rule.id);
+}
+
+function nextSteps(id, { config, reviewModel, env }) {
+  const task = '"Implement and verify the change"';
+  if (id === 'pi') {
+    return {
+      commands: [
+        'pi install git:github.com/PathGuided/modulator',
+        `pi --modulator-role build${reviewModel ? ` --modulator-review-model ${reviewModel}` : ''}`,
+      ],
+      note: `Install once. The build role turns on finish checks${config.mode === 'active' ? ' and may start one review, billed by your provider' : ''}.`,
+    };
+  }
+  if (id === 'dsh') {
+    const lines = ['- insert:', '    - id: modulator', `      name: ${JSON.stringify(sourcePath('../adapters/dsh/plugin.mjs'))}`];
+    return {
+      commands: [
+        `printf '%s\\n' ${lines.map(shellQuote).join(' ')} > "$HOME/modulator-patch.yml"`,
+        `MODULATOR_ROLE=build dsh --profile headless --patch "$HOME/modulator-patch.yml" ${task}`,
+      ],
+      note: 'Create the patch file once. dsh runs no automatic review.',
+    };
+  }
+  if (id === 'opencode') {
+    const off = rulesOpenCodeCannotRun(config.stacks ?? []);
+    const plugin = pathToFileURL(sourcePath('../adapters/opencode/plugin.mjs')).href;
+    return {
+      commands: [`${off.length ? `OPENCODE_MODULATOR_DISABLE_RULES=${off.join(',')} ` : ''}MODULATOR_ROLE=build opencode run ${task}`],
+      note: `First add to opencode.json: "plugin": [${JSON.stringify(plugin)}]. OpenCode 2.x: see docs/adapters/opencode-adapter.md.${
+        off.length ? ' OpenCode cannot hold a finish, so it needs those stack checks off to start.' : ''}`,
+    };
+  }
+  if (id === 'claude') {
+    return { commands: [], note: 'Modulator has no Claude Code adapter in this version. modulator-harness can review commits made with it, if Pi is installed.' };
+  }
+  const harness = findCommand('modulator-harness', env) ? 'modulator-harness' : `node ${shellQuote(sourcePath('./harness.mjs'))}`;
+  const mode = config.mode === 'active' ? '' : ` --mode ${config.mode}`; // The harness does not read the mode in the config.
+  return {
+    commands: [
+      `${harness} build ../spec.md${mode}${reviewModel ? ` --review-model ${reviewModel}` : ''}`,
+      `${harness} review main..HEAD${mode}`,
+    ],
+    note: 'Unattended, experimental, and uses your Pi models. A build needs a clean checkout, so commit .modulator/config.json first.',
+  };
+}
+
+export function cmdInit(flags, io, env = process.env) {
+  const root = resolve(flags.cwd ?? flags.repo ?? process.cwd());
+  if (!existsSync(root) || !statSync(root).isDirectory()) throw new Error(`Project directory does not exist: ${root}`);
+  const configPath = join(root, MODULATOR_DIR_NAME, MODULATOR_CONFIG_FILE);
+  if (!isPathInsideDir(configPath, root)) throw new Error(`Refused to write outside the project: ${configPath}`);
+
+  const stacks = detectStacks(root);
+  const config = {
+    schema_version: 'pathguided-modulator-config/v2',
+    // An empty list would turn automatic detection off for a stack that is added later.
+    ...(stacks.length ? { stacks: stacks.map(({ stack }) => stack) } : {}),
+    mode: flags.mode ?? 'active',
+  };
+  const check = validateRepoConfig(config);
+  if (!check.ok) throw new Error(`Generated config is invalid: ${check.errors.join('; ')}`);
+  const text = `${JSON.stringify(config, null, 2)}\n`;
+
+  const exists = Boolean(checkStoreFile(configPath));
+  const unchanged = exists && readFileSync(configPath, 'utf8') === text;
+  const dryRun = Boolean(flags['dry-run']);
+  if (exists && !unchanged && !flags.force && !dryRun) {
+    const error = `Refusing to overwrite ${configPath}. Use --dry-run to see the new config or --force to replace it.`;
+    if (flags.json) io.stdout(`${JSON.stringify({ ok: false, status: 'refused', config_path: configPath, error }, null, 2)}\n`);
+    else io.stderr(`${error}\n`);
+    return 1;
+  }
+  const dropped = unchanged ? [] : Object.keys(loadRepoConfig(root).config ?? {}).filter((key) => !Object.hasOwn(config, key));
+  const status = unchanged ? 'unchanged' : dryRun ? 'preview' : exists ? 'replaced' : 'created';
+  if (status === 'created' || status === 'replaced') writeFileAtomic(configPath, text);
+
+  const reviewModel = flags['review-model'] ?? flags['second-look'];
+  const found = Object.keys(HARNESSES).map((id) => ({ id, name: HARNESSES[id], path: findCommand(id, env) })).filter(({ path }) => path);
+  const hasPi = found.some(({ id }) => id === 'pi');
+  if (hasPi) found.push({ id: 'modulator-harness', name: 'modulator-harness', path: sourcePath('./harness.mjs') });
+  const harnesses = found.map((harness) => ({ ...harness, ...nextSteps(harness.id, { config, reviewModel, env }) }));
+  const providers = hasPi ? listPiProviders(env) : [];
+
+  const notes = [];
+  if (dropped.length) notes.push(`${dryRun ? 'Replacing the config would remove' : 'Removed'} these settings: ${dropped.join(', ')}.`);
+  if (stacks.length) notes.push('The stacks list replaces automatic detection. Run "modulator init --force" after you add a stack.');
+  const checkout = checkoutRoot(root);
+  if (canonicalizeRepoPath(checkout) !== canonicalizeRepoPath(root)) {
+    notes.push(`dsh and OpenCode read the config of the checkout root, ${checkout}, not of this folder.`);
+  }
+  if (flags['second-look']) {
+    notes.push(`This version has no separate second look. The commands use ${flags['second-look']} as the review model instead.`);
+  }
+  if (reviewModel) {
+    notes.push(hasPi
+      ? 'The config cannot store a review model. Pass the flag, or set MODULATOR_REVIEW_MODEL for Pi. Its provider bills the review and receives your code changes, spec and messages.'
+      : `Only Pi and modulator-harness can review with another model, and Pi is not on PATH, so ${reviewModel} is not used.`);
+  } else if (providers.length > 1) {
+    const names = `${providers.slice(0, 4).join(', ')}${providers.length > 4 ? ', ...' : ''}`;
+    notes.push(`Pi has ${providers.length} providers (${names}). For a second look by another model, add --modulator-review-model <provider/model>. Its provider bills the review and receives your code changes, spec and messages.`);
+  }
+
+  if (flags.json) {
+    io.stdout(`${JSON.stringify({
+      ok: true, status, dry_run: dryRun, repo_path: root, config_path: configPath, config,
+      detected_stacks: stacks, harnesses, pi_providers: providers, review_model: reviewModel ?? null, notes,
+    }, null, 2)}\n`);
+    return 0;
+  }
+  const title = {
+    created: `Created ${configPath}`,
+    replaced: `Replaced ${configPath}`,
+    unchanged: `${configPath} is up to date`,
+    preview: `Dry run. ${exists ? 'With --force, init would replace' : 'Init would create'} ${configPath}:\n${text.trimEnd()}`,
+  }[status];
+  const cli = findCommand('modulator', env) ? 'modulator' : `node ${shellQuote(sourcePath('./modulator.mjs'))}`;
+  io.stdout([
+    title,
+    `Stacks: ${stacks.map(({ stack, file }) => `${stack} (${file})`).join(', ') || 'none found, so the general rules apply'}`,
+    `Mode:   ${config.mode}`,
+    ...harnesses.flatMap(({ name, commands, note }) => ['', name, ...commands.map((command) => `  ${command}`), `  # ${note}`]),
+    ...(harnesses.length ? [] : ['', 'No harness found on PATH (looked for pi, dsh, opencode, claude). Install one, then run init again.']),
+    ...(notes.length ? ['', ...notes.map((note) => `Note: ${note}`)] : []),
+    '',
+    `After a session, run: ${cli} summary`,
+    '',
+  ].join('\n'));
+  return 0;
+}
