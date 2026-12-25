@@ -16,6 +16,8 @@ After a change to a `.rs` file or a `Cargo.toml`, the finish is held until one o
 - **After tests failed on the same files**, only a run of all tests counts. `cargo build`, `check` and `clippy` do not replace it. Neither does a test run with `--no-run`, a test name (before or after `--`), `--skip`, `--ignored` or a nextest filter. `--exact` matters only together with a name.
 - **If Cargo is not installed**, the check is off.
 
-Limits: a test name directly after an option that Modulator does not know is read as the value of that option, so the run counts as complete. `cargo test --all-targets` leaves out documentation tests, but also counts. `cargo check` and `cargo build` do not compile the tests, so an error in a test file can remain. With several separate workspaces in one repository, a pass in any of them counts.
+Limits: a test name directly after an option that Modulator does not know is read as the value of that option, so the run counts as complete. `cargo test --all-targets` leaves out documentation tests, but also counts. `cargo check` and `cargo build` do not compile the tests, so an error in a test file can remain.
+
+**Multiple workspaces.** Run the check in each edited project. Modulator groups nested manifests under a Cargo workspace with a shared lock. Use `cargo test --workspace` to include all members, especially when the root package or configured default members would narrow a plain test run. See [project coverage](../../../docs/project-checks.md).
 
 A command counts only if it exits with 0 while the files stay the same. [Require a command after editing files](../../README.md#require-a-command-after-editing-files) describes pipes, undone edits and large projects. To turn the rule off, use `none` or your own list of [stacks](../../../docs/cli-and-configuration.md#automatic-stack-packs), or add its ID to `disabled_rules` in `.modulator/config.json`.

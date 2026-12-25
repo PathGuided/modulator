@@ -2,6 +2,10 @@
 
 Conservative starter stack pack for Elixir projects using Mix and ExUnit (`packs/stack/elixir/pack.json`).
 
+## Multiple projects
+
+Run a check in each edited Mix project, for example `cd services/api && mix test`. With the standard `apps_path: "apps"` umbrella layout, check the whole umbrella at its root. See [project coverage](../../../docs/project-checks.md).
+
 ## Rules
 
 1. **`elixir-mix-exunit-guidance`** (`start`, `role: "build"`, frontier models excluded)
