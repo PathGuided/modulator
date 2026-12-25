@@ -1,0 +1,46 @@
+# Compare stack reminders with the next action
+
+The [corpus study](../README.md) identified problems that maintainers write about. A model can already handle a common problem, and an extra instruction can make a correct response worse. These experiments compare responses to the same task with different guidance. Use a separate check for whether the detector selected the right moment.
+
+## What the trials measure
+
+| Design | Task | What changes | Primary outcome |
+| --- | --- | --- | --- |
+| Menu | [Select the next action](../../../docs/coverage-screen.md) from four shuffled options. | One rule off and on. Both arms have the same menu order. | Expected choice among valid pairs. Report invalid responses as well. |
+| Timing | [Edit a project](../edits/README.md) or [propose a verification action](../actions/README.md). | No message, the message at the start or the message after the tool observation. | First response meets the public task contract. |
+| Matched | [Resume a handoff](../handoffs/README.md) and propose a command or finish. | Add a neutral message of equal input-token length at each position. | Compare decision-time guidance with decision-time neutral text for the same task and repeat. |
+| Fragments | [Write a short code fragment](../edits/README.md#test-an-edit-after-the-first-change). | Baseline and decision-time guidance, plus matched neutral text on eligible edits. | Complete fragment matches the required form. |
+| Wording | Revisit selected verification and handoff failures. | Previous versus candidate guidance at the same point. | Direction of paired changes, including regressions on neighboring tasks. |
+
+In a silent control, the two or three prompts are byte-identical. Differences reflect sampling or service variation. The grader never runs a proposed command. A pass does not establish correctness of a full patch.
+
+[The schedule](schedule.tsv) fixes the cases per condition, repetitions, seed, output cap and expected silent count. Each model uses a separate route. The models are `tencent/hy4.1-flash` and `meta/muse-ember-1.1`, through Tencent and Meta respectively. The saved settings request temperature 0.3 and low reasoning effort. No immutable model revision was returned. Seeds fix assignments and option order, not model output.
+
+- `original` and `expanded` cover the initial stack topics. `risks`, `recovery`, `build-tools`, `operations`, `session` and `extra` cover additional file operations, failures and session evidence.
+- `edits`, `commands`, `handoffs` and `fragments` request an answer without a menu. A `-long` suffix denotes a separate sensitivity run with a higher token limit. Keep these separate from the original attempts.
+- `plan-original` and `plan-revision` vary the Terraform reminder. The [Tailwind follow-up](theme.mjs) adds two font decisions to the two color cases. `remaining-work` and `check-freshness` compare reminder wording. These are development iterations on observed failures.
+- `refresh` repeats five cases whose final prompts changed during development. A matching pack digest alone cannot identify which version of an individual prompt ran.
+
+## Rebuild a local analysis
+
+Use Python 3.10 or later. Set `SCORES` to the frozen scores directory and `OUT` to a new directory outside the checkout. Paths in this example start at the repository root. The scripts make no network calls and need no credentials. The local archive is separate from the repository.
+
+```sh
+python3 -B -m unittest discover -s research/behavior/verification
+python3 -B research/behavior/verification/summarize.py "$SCORES" --out "$OUT"
+```
+
+Optionally pass `--screen "$SCREEN"` with the complete offline screen from the same snapshot. This requires one common study on both model routes for each task. It matches the rule, stack, history, delivered text, trigger, options and expected answer. A change to another rule in the same pack can change the digest without affecting the task. The check does not establish that the detector still behaves identically in a real repository.
+
+The score directory contains `spend.jsonl` plus one file per source and route. A menu file is a JSON report from `runCoverageScreen`. Other files contain one scored JSON object per line. A plus sign in a menu source joins a verified prefix and its resumed requests. Read the combined report under the last name. Every selected request must match its recorded prompt hash, usage, route and cost. For menus the reader reconstructs the shuffled prompts and checks the serial receipt order on each route. For other tasks it checks the recorded identifiers and grades. It cannot independently regrade answers whose text was discarded.
+
+Use `--partial` to inspect completed runs during collection. Missing scheduled runs prevent export. Calibration, interrupted requests and superseded trials remain in the ledger. An unmatched reservation has an unknown final charge. Report it separately.
+
+## Read the exports
+
+- `trials.sqlite` contains individual graded responses in `scores` and matched observations in `pairs`. Use `guidance` to inspect the tested rule text even for a baseline. The `arm` field tells you what the model actually received.
+- `arms.csv` gives responses, cost per accepted answer, token use and elapsed time per condition. `spend.csv` includes every recorded request, including setup.
+- `effects.csv` and `by_rule.csv` count all scheduled attempts. A gain means the second condition alone passed. A loss means only the first passed. Invalid choices and failed responses count as misses. Token cutoffs and provider errors are flagged separately.
+- `valid_choices.csv` excludes menu pairs with an invalid response. With `--screen`, `snapshot.csv` identifies the chosen studies and `snapshot_effects.csv` gives results for the matched menus at both denominators.
+
+One task can contribute to several contrasts. Count calls and charges from `requests` or `arms`, never by adding contrasts. Split on `eligible` before interpreting any difference. Repetitions of a public fixture measure response variation within that fixture. They do not create independent projects or a blind holdout.
