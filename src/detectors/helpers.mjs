@@ -130,7 +130,7 @@ const RE_SHELL_HOUSEKEEPING =
   /^\s*(?:git|cd|mkdir|rm|mv|cp|touch|chmod|echo|printf|export|set|which|sleep|kill)\b/;
 
 // Code whose behavior a check can exercise. Documentation, data, styles and lock files are not here.
-const RE_SOURCE_FILE =
+export const RE_SOURCE_FILE =
   /\.(?:[cm]?[jt]sx?|vue|svelte|py|rb|rs|go|java|kt|scala|swift|cs|php|c|cc|cpp|h|hpp|exs?|pl|sql|sh)$/i;
 
 export const RE_DEFECT_LANGUAGE =

@@ -13,6 +13,7 @@ import {
   mkdtempSync,
   readdirSync,
   readFileSync,
+  renameSync,
   rmSync,
   statSync,
   symlinkSync,
@@ -101,6 +102,7 @@ async function runV2PiSession({
   responses = [],
   env = {},
   ui = true,
+  mode,
   sessionManager = piAgent.SessionManager.inMemory(),
   beforePrompts = () => {},
 }) {
@@ -186,7 +188,7 @@ async function runV2PiSession({
     const uiNotices = [];
     const uiStatus = new Map();
     // `pi -p` binds no UI.
-    await session.bindExtensions(!ui ? {} : {
+    await session.bindExtensions(!ui ? { mode } : {
       uiContext: {
         select: async () => undefined,
         confirm: async () => false,
@@ -2584,5 +2586,93 @@ test('no review brief goes to a silent session, a build, an isolated reviewer or
     assert.equal(briefs(resumed.contexts[0]).length, 1);
   } finally {
     workspace.cleanup();
+  }
+});
+
+const writes = (path) => () => piAi.fauxAssistantMessage(
+  [piAi.fauxToolCall('write', { path, content: `// ${path}\n` })], { stopReason: 'toolUse' },
+);
+const buildNotices = (run) => run.uiNotices.map((n) => n.message).filter((text) => text.includes('/modulator build'));
+
+// node --test --test-name-pattern='default chat role' test/v2-e2e.test.mjs
+test('the first source edit in the default chat role tells the user once per session, and never the model', async () => {
+  const workspace = makeTempGitRepo();
+  try {
+    const manager = piAgent.SessionManager.create(workspace.dir, join(workspace.outer, 'sessions'));
+    const first = await runV2PiSession({
+      workspace, sessionManager: manager, prompts: ['one', 'two'],
+      responses: [writes('notes.md'), writes('src/a.mjs'), writes('src/b.mjs'), reply, writes('src/c.mjs'), reply],
+    });
+    assert.equal(buildNotices(first).length, 1);
+    assert.match(buildNotices(first)[0], /review-off/);
+    for (const ctx of first.contexts) assert.equal(times(JSON.stringify(ctx), buildNotices(first)[0]), 0);
+    assert.equal(first.toolResults.flatMap((result) => result.appendedTexts).length, 0);
+
+    const resumed = await runV2PiSession({
+      workspace, sessionManager: piAgent.SessionManager.open(manager.getSessionFile()),
+      prompts: ['three'], responses: [writes('src/d.mjs'), reply],
+    });
+    assert.equal(buildNotices(resumed).length, 0, 'resumed session');
+    assert.equal(times(JSON.stringify(resumed.contexts), 'modulator-chat-notice'), 0);
+
+    // A new session gets its own notice. It names the self-review only if one can run.
+    for (const options of [
+      { modelId: 'anthropic/claude-opus-4.8' },
+      { env: { PI_MODULATOR_NO_REVIEW: '1' } },
+      { prompts: ['/modulator review-off', 'one'] },
+    ]) {
+      const run = await runV2PiSession({ workspace, prompts: ['one'], responses: [writes('src/e.mjs'), reply], ...options });
+      assert.equal(buildNotices(run).length, 1, JSON.stringify(options));
+      assert.doesNotMatch(buildNotices(run)[0], /review/, JSON.stringify(options));
+    }
+  } finally {
+    workspace.cleanup();
+  }
+});
+
+test('the notice of the default chat role stays away from a chosen role and from edits that no build would check', async () => {
+  const workspace = makeTempGitRepo({ '.gitignore': 'out/\n' });
+  const failedEdit = () => piAi.fauxAssistantMessage([
+    piAi.fauxToolCall('edit', { path: 'src/new.mjs', edits: [{ oldText: 'not in the file', newText: 'x' }] }),
+  ], { stopReason: 'toolUse' });
+  const git = join(workspace.dir, '.git');
+  try {
+    for (const [name, options] of Object.entries({
+      'chat in the environment': { env: { PI_MODULATOR_ROLE: 'chat' } },
+      'chat by command': { prompts: ['/modulator chat', 'one'] },
+      'build before the first edit': { prompts: ['/modulator build', 'one'], env: { PI_MODULATOR_NO_REVIEW: '1' } },
+      'silent mode': { env: { PI_MODULATOR_MODE: 'silent' } },
+      'off mode': { env: { PI_MODULATOR_MODE: 'off' } },
+      'documentation': { responses: [writes('docs/guide.md'), reply] },
+      'an ignored file': { responses: [writes('out/bundle.mjs'), reply] },
+      'a folder without Git': {
+        beforePrompts: () => renameSync(git, `${git}-away`),
+        responses: [writes('src/new.mjs'), () => { renameSync(`${git}-away`, git); return reply(); }],
+      },
+      'a refused edit': { responses: [writes('../elsewhere.mjs'), reply] },
+      'a failed edit': { responses: [failedEdit, reply] },
+    })) {
+      const run = await runV2PiSession({ workspace, prompts: ['one'], responses: [writes('src/new.mjs'), reply], ...options });
+      assert.equal(run.toolResults.length, 1, name);
+      assert.equal(run.toolResults[0].isError, /failed|refused/.test(name), name);
+      assert.deepEqual(buildNotices(run), [], name);
+    }
+  } finally {
+    workspace.cleanup();
+  }
+});
+
+test('without a UI, the notice of the default chat role goes to stderr, and JSON mode has none', async (t) => {
+  const workspace = makeTempGitRepo();
+  t.after(workspace.cleanup);
+  const printed = [];
+  t.mock.method(process.stderr, 'write', (text) => printed.push(String(text)));
+  for (const [mode, count] of [['print', 1], ['json', 0]]) {
+    printed.length = 0;
+    const run = await runV2PiSession({
+      workspace, ui: false, mode, prompts: ['one'], responses: [writes('src/new.mjs'), reply],
+    });
+    assert.equal(printed.filter((text) => text.includes('--modulator-role build')).length, count, mode);
+    assert.equal(run.events.filter((event) => event.type === 'entry_appended').length, count, mode);
   }
 });
