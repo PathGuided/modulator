@@ -2,9 +2,9 @@
   "schema_version": "pathguided-modulator-rule-pack/v2",
   "pack_id": "pathguided-stack-go",
   "layer": "stack",
-  "version": "1.2.0",
+  "version": "1.3.0",
   "owner": "pathguided",
-  "digest": "sha256:20d2070d931b6806ae676e077a4eaca94d2d1649c4f1ae6af78c7c96f72345db",
+  "digest": "sha256:cb6848e44c55fc56bc739a390898aa7ae528b748ab575835f2b0a70cfe8775bf",
   "description": "Conservative stack pack for Go modules.",
   "rules": [
     {
@@ -120,6 +120,32 @@
       "tags": [
         "go",
         "recovery"
+      ]
+    },
+    {
+      "id": "go-generated-edit",
+      "pack": "stack",
+      "description": "Recover a direct change to existing generated Go code.",
+      "when": {
+        "event": "tool_result",
+        "role": "build",
+        "tool": [
+          "edit"
+        ],
+        "detector": "stack_signal",
+        "params": {
+          "signal": "go-generated-edit"
+        }
+      },
+      "do": {
+        "tell": "Review your edit to generated Go code before it gets overwritten. Trace the changed symbol back to the template, schema or generator input. Preserve other work and move your fix there if appropriate. Regenerate only if authorized, otherwise hand off the pending step."
+      },
+      "limit": {
+        "per_session": 1
+      },
+      "tags": [
+        "go",
+        "guidance"
       ]
     }
   ]
