@@ -61,6 +61,23 @@ test('read and edit inspect the current Prisma schema without publishing its con
   assert.equal(nested.rules.find(r => r.rule_id === 'prisma-client').reason, 'no Prisma dependency in this package');
 });
 
+test('an unreadable Prisma schema leaves generator evidence unavailable', async t => {
+  const { write, report } = fixture(t);
+  write('package.json', { dependencies: { prisma: '^6' } });
+  const inspect = async text => {
+    const path = write('schema.prisma', text);
+    const result = await report(path, '--operation', 'edit');
+    return result.rules.find(r => r.rule_id === 'prisma-client');
+  };
+  const tooLarge = await inspect('// private-data' + 'x'.repeat(1024 * 1024));
+  assert.equal(tooLarge.status, 'unavailable');
+  assert.match(tooLarge.reason, /unreadable.*1 MiB/);
+  assert.doesNotMatch(JSON.stringify(tooLarge), /private-data/);
+  const empty = await inspect('');
+  assert.equal(empty.status, 'silent');
+  assert.equal(empty.reason, 'no Prisma client generator');
+});
+
 test('stack selection and disabled rules take priority over a real generated header', async t => {
   const { write, report } = fixture(t);
   write('go.mod', 'module example.test/demo\n');

@@ -97,7 +97,9 @@ function prismaClient({ owner, source }) {
   const pkg = prismaPackage(owner);
   if (typeof pkg === 'string') return pkg;
   if (!/^(?:prisma\/)?schema\.prisma$/.test(pkg.relative)) return 'outside default schema locations';
-  return !clientGenerators(source()).next().done || 'no Prisma client generator';
+  const text = source(null);
+  if (text === null) return 'unavailable Prisma schema (unreadable or larger than 1 MiB)';
+  return !clientGenerators(text).next().done || 'no Prisma client generator';
 }
 
 // Require a generated banner and a literal destination in the same package.
@@ -155,9 +157,10 @@ export function inspectStackFile(root, file, tool, enabled = () => true, input) 
       if (!owners.has(key)) owners.set(key, nearest(root, relPath, names));
       return owners.get(key);
     },
-    source() {
-      content ??= readSmallFileInsideCheckout(root, relPath)?.text ?? '';
-      return content;
+    source(fallback = '') {
+      // An empty file is still readable. Cache failed reads separately.
+      if (content === undefined) content = readSmallFileInsideCheckout(root, relPath)?.text ?? null;
+      return content ?? fallback;
     },
   };
   const superseded = new Map();
