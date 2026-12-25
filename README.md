@@ -233,6 +233,7 @@ In local mock-server probes of both `dsh` and OpenCode, `silent` mode produced H
 
 ## Research, Benchmarks, and PostgreSQL 17 Case Study
 
+- **[Mining behavioral guidance from 10,000 projects](research/behavior/README.md)** shows how to trace a proposed intervention to source lines, separate preferences from project policy and test whether timing changes a decision.
 - **[PathGuided](https://pathguided.com) & the [Workhorses Research Study](https://pathguided.com/reports/workhorses):** Evaluates runtime modulation and isolated verification across low-cost workhorse models and frontier baselines on 28 real-world software engineering tasks across TypeScript, Node.js, Elixir, and Rust.
 - **[PostgreSQL 17 System-Versioned Temporal Tables (`examples/pg17-sysver/`)](examples/pg17-sysver/README.md):** Reproducible historical v0.1 run (`n=1`, `deepseek/deepseek-flash`, `--thinking max`) implementing SQL:2011 system-versioned temporal tables across ~1.7M lines of PostgreSQL 17.12 C, graded by an external 28-check `--enable-cassert` suite:
   - **Interactive report:** [pathguided.github.io/modulator/pg17-sysver/](https://pathguided.github.io/modulator/pg17-sysver/) · **Full transcripts:** [Release `proof-pg17-sysver-v1`](https://github.com/PathGuided/modulator/releases/tag/proof-pg17-sysver-v1) · **`$0` v2 replay:** `node scripts/pg17-replay.mjs` ([report](docs/replay/pg17-v2-replay.md))
