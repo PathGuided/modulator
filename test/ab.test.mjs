@@ -19,6 +19,7 @@ import {
   computeArmRuleInventory,
   computeStageBudget,
   createSeededRng,
+  credentialsToHoldBack,
   DEFAULT_PARITY_TOOLS,
   detectInfraError,
   evaluateFailClosedBlindGrade,
@@ -1333,6 +1334,7 @@ import { readFileSync } from 'node:fs';
 const prompt = process.argv.at(-1);
 const review = prompt.includes('fresh-context code review');
 if (process.env.PI_MODULATOR_OFF || process.env.MODULATOR_SHADOW || process.env.PI_MODULATOR_SPEC) process.exit(7);
+if (process.env.SEARCH_API_KEY || !process.env.TEST_API_KEY) process.exit(7);
 if (!process.argv.includes('--modulator-role')) {
   if (prompt.includes(process.env.TEST_SPEC)) process.exit(8);
   const match = /Read the specification at ([^\\n]+)\\.(?:\\n|$)/.exec(prompt);
@@ -1351,10 +1353,32 @@ console.log(JSON.stringify({ type: 'message_end', message: {
     AB_SCRIPT, 'run', '--tasks', manifest, '--model', 'test', '--arms', arms, '--pi', pi,
     '--review-repair', '--timeout-min', '0', '--out', out,
   ], {
-    env: { ...process.env, TEST_SPEC: spec, PI_MODULATOR_OFF: '1', MODULATOR_SHADOW: '1', PI_MODULATOR_SPEC: 'wrong' },
+    env: {
+      ...process.env, TEST_SPEC: spec, PI_MODULATOR_OFF: '1', MODULATOR_SHADOW: '1', PI_MODULATOR_SPEC: 'wrong',
+      TEST_API_KEY: 'provider', SEARCH_API_KEY: 'unrelated', // `--model test`
+    },
   });
   return collectResults(out);
 }
+
+// node --test --test-name-pattern='holds back credentials' test/ab.test.mjs
+test('ab.mjs: holds back credentials unless they belong to the model provider or are named', () => {
+  const env = {
+    PATH: '/bin', HOME: '/home/dev', KEYBOARD: 'us', MONKEY: '1', AWS_REGION: 'eu', PROXY_URL: 'http://proxy:8080',
+    OPENROUTER_API_KEY: 'x', GEMINI_API_KEY: 'x', AWS_SECRET_ACCESS_KEY: 'x', HF_TOKEN: 'x', SEARCH_API_KEY: 'x',
+    SSH_AUTH_SOCK: '/tmp/agent', DATABASE_URL: 'postgres://user:pass@db/app',
+  };
+  const kept = (model, passEnv) => {
+    const held = credentialsToHoldBack(env, model, passEnv);
+    return Object.keys(env).slice(6).filter(name => !held.includes(name));
+  };
+  assert.deepEqual(kept('openrouter/tencent/model-1'), ['OPENROUTER_API_KEY']);
+  assert.deepEqual(kept('google/gemini-4-flash'), ['GEMINI_API_KEY']);
+  assert.deepEqual(kept('amazon-bedrock/model'), ['AWS_SECRET_ACCESS_KEY']);
+  assert.deepEqual(kept('huggingface/model'), ['HF_TOKEN']);
+  assert.deepEqual(kept('local/model', ['DATABASE_URL']), ['DATABASE_URL']);
+  assert.ok(credentialsToHoldBack(env, 'local/model').every(name => !['PATH', 'HOME', 'KEYBOARD', 'MONKEY', 'AWS_REGION', 'PROXY_URL'].includes(name)));
+});
 
 // node --test --test-name-pattern='standalone vanilla' test/ab.test.mjs
 test('ab.mjs: standalone vanilla review reads the external spec and grades the final JSON verdict', t => {
