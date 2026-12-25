@@ -7,6 +7,7 @@ import { FRAMEWORK_SOURCE } from './framework.mjs';
 import { FILE_CHECK_DETECTORS } from './file-checks.mjs';
 import { STACK_ELIXIR_DETECTORS } from './stack-elixir.mjs';
 import { STACK_TYPESCRIPT_DETECTORS } from './stack-typescript.mjs';
+import { GIT_STATUS_CHANGES } from './git-status.mjs';
 import { TEAM_EXAMPLE_DETECTORS } from './team-examples.mjs';
 import { UNIVERSAL_BUILD_DETECTORS } from './universal-build.mjs';
 import { UNIVERSAL_REVIEW_DETECTORS } from './universal-review.mjs';
@@ -32,6 +33,7 @@ export const BUILTIN_DETECTORS = Object.freeze([
   FRAMEWORK_SOURCE,
   ...STACK_TYPESCRIPT_DETECTORS,
   ...STACK_ELIXIR_DETECTORS,
+  GIT_STATUS_CHANGES,
   ...TEAM_EXAMPLE_DETECTORS,
 ]);
 

@@ -34,6 +34,12 @@ Resolution rules:
 | `pathguided-stack-python-pytest` | `stack` | **[Guide](stack/python-pytest/README.md)** · [`pack.json`](stack/python-pytest/pack.json) | A passing pytest suite before a finish, in projects that set up pytest. |
 | `pathguided-stack-python-mypy` | `stack` | **[Guide](stack/python-mypy/README.md)** · [`pack.json`](stack/python-mypy/pack.json) | A passing mypy run before a finish, in projects that configure mypy. |
 
+### Optional Git guidance
+
+Select [`git`](stack/git/pack.json) explicitly, for example with `MODULATOR_STACK=go,git`. Include the other stacks you want because an explicit selection replaces automatic detection. Simply working in a Git checkout leaves this pack off.
+
+After a standalone `git status --short`, `-s`, `-sb`, `-bs`, `--porcelain` or `--porcelain=v1` reports changes, `git-history` reminds the agent once per build to distinguish its edits from existing work. Only the captured output excerpt is checked. This reminder cannot determine authorship or permission and never blocks a command. A team's policy governs any destructive action.
+
 ## Role Gating (`chat` vs. `build` / `review`)
 
 - **`chat`** receives only low-cost recovery and output-hygiene rules (`edit-mismatch`, `missing-path`, `recover-truncated-write`, `offload-large-output`, `shell-output-compact`, and workspace-root traversal safety). It never incurs start prompt bloat, heavy finish gates, `if_ignored` finish refusals, or isolated `Review` sessions.
