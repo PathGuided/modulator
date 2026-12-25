@@ -25,7 +25,7 @@ import { commandAndArgs, isTestFilePath, splitCommands, tokenizeShell } from '..
 import {
   filtersKeepAll, filtersKeepEnd, hasExUnitFailures, listsPassedCases, normalizeToolNames, npmOptionWidth, npmPrefixOption,
   npxCommandIndex, parseNpmArgs, parseShellCommand, pnpmLocalOptionWidth, readTestSummary,
-  pytestInvocation, testCaseName, unwrapCommand, withoutToolExtension,
+  pytestInvocation, pythonToolInvocation, testCaseName, unwrapCommand, withoutToolExtension,
   exposeCommandSubstitutions, timingCommands,
 } from '../../shell-command.mjs';
 import { checkSourceEnd, sourceLanguage } from '../../source-end.mjs';
@@ -1165,11 +1165,17 @@ function findFileCheck({ accepts, directory, projectFiles }, command, cwd, { fin
   // A variable can hold an option such as `--no-run`.
   const accepted = new Set(commands.filter(({ tokens, expands }) => {
     if (expands) return false;
-    const words = tokens.slice(tokens.findIndex(token => !RE_ENV_ASSIGN.test(token))).map(token => token.replace(/(?<=.)\/$/, ''));
+    const words = tokens.slice(tokens.findIndex(token => !RE_ENV_ASSIGN.test(token)));
+    const spellings = [words];
     // A pattern for `pytest` accepts every launcher that runs it for the project in this folder.
     const pytest = pytestInvocation(words);
-    const plain = pytest && !pytest.project.length ? [['pytest', ...pytest.args].join(' ')] : [];
-    return accepts([words.join(' '), ...plain]);
+    if (pytest && !pytest.project.length) spellings.push(['pytest', ...pytest.args]);
+    // An option may consume "mypy" as its value or select a different project.
+    if (words[0] === 'uv' && words[1] === 'run' && words[2]?.startsWith('--')) {
+      const mypy = pythonToolInvocation(words, 'mypy');
+      if (mypy && !mypy.project.length) spellings.push(['uv', 'run', 'mypy', ...mypy.args]);
+    }
+    return accepts(spellings);
   }));
   if (!accepted.size) return { found: [] };
   const root = canonicalPath(checkoutRoot(cwd));
@@ -3325,9 +3331,10 @@ export function captureStackObservations({
         // A check that started before an edit says nothing about the files after it.
         const stable = fileStartDigests?.get(prefix) === digest;
         // After tests failed, only a run of all tests answers for the same files.
-        const testsFail = !allTests && check.shared.failedTestDigest === digest;
-        if (stable && (allTests || ranTests)) check.shared.failedTestDigest = failed ? digest : null;
-        recordCheck(prefix, check, { stable, passed: passed && !testsFail, failed }, facts);
+        const { failedTestDigests } = check.shared;
+        if (stable && failed && ranTests) failedTestDigests.add(digest);
+        if (stable && passed && allTests) failedTestDigests.delete(digest);
+        recordCheck(prefix, check, { stable, passed: passed && !failedTestDigests.has(digest), failed }, facts);
       }
     }
     noteUnverifiedInputs(prefix, check, eventType, finishStatus, facts);

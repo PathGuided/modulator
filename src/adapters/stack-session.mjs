@@ -61,7 +61,7 @@ function createFileChecks(rules, verified) {
       verifiedDigest: null,
       canRun: false, // A command that the rule accepts has run, whatever its result.
       cannotRun: null, // The last such command that could not start.
-      failedTestDigest: null, // The files on which tests failed, until all tests pass on them.
+      failedTestDigests: new Set(), // Restoring earlier content also restores its outstanding failures.
     };
     checks.set(prefix, {
       ruleId: id,
@@ -71,8 +71,19 @@ function createFileChecks(rules, verified) {
       directory: directory && posix.normalize(directory).replace(/(?<=.)\/$/, ''),
       isInput: path => globs.some(matches => matches(path)) && !excluded.some(matches => matches(path)),
       // `spellings` are the ways to write one command.
-      accepts: spellings => spellings.some(command => patterns.some(pattern => commandMatch(pattern, command))) &&
-        !spellings.some(command => /\s--(?:help|version)(?=[\s=]|$)/.test(command) || rejected.some(pattern => commandMatch(pattern, command))),
+      accepts: spellings => {
+        let accepted = false;
+        for (const args of spellings) {
+          const original = args.join(' ');
+          const normalized = args.map(arg => arg.replace(/(?<=.)\/$/, '')).join(' ');
+          // A trailing slash is optional unless a pattern explicitly asks for one.
+          // For example, `pytest* */*` rejects nested paths but allows `pytest tests/`.
+          const matches = pattern => commandMatch(pattern, /\/(?: |$)/.test(pattern) ? original : normalized);
+          if (/\s--(?:help|version)(?=[\s=]|$)/.test(normalized) || rejected.some(matches)) return false;
+          if (patterns.some(matches)) accepted = true;
+        }
+        return accepted;
+      },
       baselineDigest: null,
       lastDigest: null,
       get lastVerifiedDigest() { return shared.verifiedDigest; },

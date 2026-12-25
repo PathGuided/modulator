@@ -4,7 +4,7 @@
   "layer": "stack",
   "version": "1.0.0",
   "owner": "pathguided",
-  "digest": "sha256:49ca0e80e61cf1be321cf0fd2c1c4dfb4ddf0e3d8668482e9de2c412062a09c1",
+  "digest": "sha256:df5dfdff3eee5079a19698e85043462f3d0ba76d5caa76850a3580dddcd750aa",
   "description": "Conservative stack pack for Python projects that configure mypy.",
   "rules": [
     {
@@ -55,8 +55,6 @@
             ".venv/bin/python -m mypy *",
             "uv run mypy",
             "uv run mypy *",
-            "uv run --* mypy",
-            "uv run --* mypy *",
             "uv run python -m mypy",
             "uv run python -m mypy *",
             "poetry run mypy",

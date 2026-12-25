@@ -293,8 +293,9 @@ const COMMANDS = {
   'python-mypy': {
     files: { 'mypy.ini': '', 'app.py': '' },
     source: 'app.py',
-    accepted: ['mypy .', 'mypy src/app', 'uv run mypy', 'python3 -m mypy --strict .'],
-    rejected: ['mypy app.py', 'mypy -c "1"', 'mypy -m app', 'pip install mypy', 'mypy --version'],
+    accepted: ['mypy .', 'mypy src/app', 'uv run mypy', 'uv run --frozen mypy .', 'python3 -m mypy --strict .'],
+    rejected: ['mypy app.py', 'mypy -c "1"', 'mypy -m app', 'pip install mypy', 'mypy --version',
+      'uv run --directory other mypy .', 'uv run --project=other mypy .', 'uv run --frozen echo mypy', 'uv run --with mypy pytest'],
   },
 };
 
@@ -372,6 +373,31 @@ for (const [stack, { all, some }] of Object.entries(AFTER_FAILED_TESTS)) {
     for (const command of some) await check(command, true);
   });
 }
+
+test('restoring files with failed Go tests still requires a full pass on those files', async t => {
+  installTools(t, 'go');
+  const s = await startSession(t, { files: COMMANDS.go.files, stackPacks: bundled('go') });
+  await s.edit('main.go', 'A');
+  await s.bash('go test ./...', { exitCode: 1 });
+  await s.edit('main.go', 'B');
+  await s.bash('go test ./...');
+  await s.edit('main.go', 'A');
+  await s.bash('go build ./...');
+  assert.equal(s.isOpen(), true);
+  await s.bash('go test ./...');
+  assert.equal(s.isOpen(), false);
+});
+
+test('team rules keep trailing slashes in exact patterns and exclusions', async t => {
+  installTools(t, 'pytest');
+  const expect = { command_patterns: ['pytest tests/', 'pytest tests/unit*'], exclude_command_patterns: ['pytest tests/unit/'] };
+  const s = await startSession(t, { params: { expect } });
+  await s.edit('src/app.js', '2');
+  await s.bash('python -m pytest tests/unit/');
+  assert.equal(s.isOpen(), true);
+  await s.bash('pytest tests/');
+  assert.equal(s.isOpen(), false);
+});
 
 test('a team pattern for pytest accepts every launcher, and a pattern for one launcher only that one', async t => {
   installTools(t, 'pytest', 'uv');
