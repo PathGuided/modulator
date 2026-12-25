@@ -336,8 +336,29 @@ describe('Claude Code hook process', { concurrency: 4 }, () => {
     assert.doesNotMatch(JSON.stringify(state), /example-command-key|example-password|example-bearer-token/);
     const results = state.entries.filter(({ event }) => event.type === 'tool_result');
     assert.deepEqual(results.map(({ event }) => event.exit_code), [0, 1]);
+    assert.ok(results.every(({ event }) => event.redacted));
     assert.match(results[0].event.output_excerpt, /ready/);
     assert.match(results[1].event.output_excerpt, /FAILED/);
+  });
+
+  it('delivers the pytest failure reminder only for unmasked command evidence', async (t) => {
+    const session = createSession(t, { env: BUILD });
+    await session.start();
+    const command = 'pytest -k checkout';
+    const output = '12 deselected / 0 selected\nno tests ran';
+    const reminder = /Pytest ran no selected tests/;
+    const masked = await session.bash(command, { code: 5, output: 'PASSWORD=fixture-value\n' + output });
+    assert.doesNotMatch(contextOf(masked), reminder);
+    const secret = await session.bash('PASSWORD=fixture-value ' + command, { code: 5, output });
+    assert.doesNotMatch(contextOf(secret), reminder);
+    const failure = await session.bash(command, { code: 5, output });
+    assert.equal(failure.hookSpecificOutput.hookEventName, 'PostToolUseFailure');
+    assert.match(contextOf(failure), reminder);
+    const state = session.state();
+    assert.doesNotMatch(JSON.stringify(state), /fixture-value/);
+    const events = state.entries.map(entry => entry.event).filter(event => event.tool === 'bash');
+    assert.deepEqual(events.map(event => Boolean(event.redacted)), [false, true, true, true, false, false]);
+    assert.deepEqual(events.filter(event => event.type === 'tool_result').map(event => event.exit_code), [5, 5, 5]);
   });
 
   it('asks for the check of each edited project', async (t) => {
@@ -366,6 +387,31 @@ describe('Claude Code hook process', { concurrency: 4 }, () => {
     const state = session.state();
     assert.deepEqual(state.entries.at(-1).event.observations.facts.stack_signals, ['typescript-safety']);
     assert.doesNotMatch(JSON.stringify(state), /load\(\)/);
+  });
+
+  it('uses native MultiEdit replacements only for the successful edit without persisting them', async (t) => {
+    const session = createSession(t, { files: STACK_FILES.typescript, env: BUILD });
+    await session.start();
+    const file_path = join(session.repo, 'src/app.ts');
+    const edits = [
+      { old_string: '1;', new_string: 'lookupAmount();' },
+      { old_string: 'lookupAmount();', new_string: 'fetchAmount() as any;' },
+    ];
+    const call = { tool_name: 'MultiEdit', tool_input: { file_path, edits } };
+    const failed = { ...call, tool_use_id: 'attempt' };
+    await session.hook('PreToolUse', failed);
+    const error = await session.hook('PostToolUseFailure', { ...failed, error: 'Edit failed.' });
+    assert.doesNotMatch(contextOf(error), /unsafe assertion/);
+    const retry = { ...call, tool_use_id: 'retry' };
+    await session.hook('PreToolUse', retry);
+    session.write('src/app.ts', 'export const answer: number = fetchAmount() as any;\n');
+    const output = await session.hook('PostToolUse', { ...retry, tool_response: { filePath: file_path } });
+    assert.match(contextOf(output), /unsafe assertion/);
+    const state = session.state();
+    const last = state.entries.at(-1).event;
+    assert.equal(last.tool, 'edit');
+    assert.deepEqual(last.observations.facts.stack_signals, ['typescript-safety']);
+    assert.doesNotMatch(JSON.stringify(state), /lookupAmount|fetchAmount/);
   });
 
   it('records passing and failing test commands with their real exit codes', async (t) => {

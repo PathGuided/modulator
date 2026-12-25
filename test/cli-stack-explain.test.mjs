@@ -61,6 +61,23 @@ test('read and edit inspect the current Prisma schema without publishing its con
   assert.equal(nested.rules.find(r => r.rule_id === 'prisma-client').reason, 'no Prisma dependency in this package');
 });
 
+test('an unreadable Prisma schema leaves generator evidence unavailable', async t => {
+  const { write, report } = fixture(t);
+  write('package.json', { dependencies: { prisma: '^6' } });
+  const inspect = async text => {
+    const path = write('schema.prisma', text);
+    const result = await report(path, '--operation', 'edit');
+    return result.rules.find(r => r.rule_id === 'prisma-client');
+  };
+  const tooLarge = await inspect('// private-data' + 'x'.repeat(1024 * 1024));
+  assert.equal(tooLarge.status, 'unavailable');
+  assert.match(tooLarge.reason, /unreadable.*1 MiB/);
+  assert.doesNotMatch(JSON.stringify(tooLarge), /private-data/);
+  const empty = await inspect('');
+  assert.equal(empty.status, 'silent');
+  assert.equal(empty.reason, 'no Prisma client generator');
+});
+
 test('stack selection and disabled rules take priority over a real generated header', async t => {
   const { write, report } = fixture(t);
   write('go.mod', 'module example.test/demo\n');
@@ -140,6 +157,17 @@ test('an unapproved local rule never supplies evidence or arbitrary terminal out
   assert.doesNotMatch(JSON.stringify(result), /private text|local-test/);
   const text = await invoke('--file', 'api.go');
   assert.doesNotMatch(text.stdout + text.stderr, /private text|\x1b/);
+});
+
+// node --test --test-name-pattern='missing edit history' test/cli-stack-explain.test.mjs
+test('missing edit history leaves an existing Next.js conflict unclassified', async t => {
+  const { write, report } = fixture(t);
+  write('package.json', { dependencies: { next: '^16' } });
+  write('app/page.tsx', "'use client';\nimport 'server-only';");
+  const result = await report('app/page.tsx', '--operation', 'edit');
+  const conflict = result.rules.find(row => row.rule_id === 'next-client-server');
+  assert.equal(conflict.status, 'silent');
+  assert.equal(conflict.reason, 'requires the old and new edit text');
 });
 
 test('an existing type escape is insufficient evidence of a new edit', async t => {

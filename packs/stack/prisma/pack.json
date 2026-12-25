@@ -2,9 +2,9 @@
   "schema_version": "pathguided-modulator-rule-pack/v2",
   "pack_id": "pathguided-stack-prisma",
   "layer": "stack",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "owner": "pathguided",
-  "digest": "sha256:0d1b7cb646e010785ae3821945673465fc220bfc81e6ccdb9f933b6b6c10fe4f",
+  "digest": "sha256:d7b729030797d05bcfe9caefec7351095867abff2b45e76f5ade733b551ff430",
   "description": "Check whether a schema edit requires refreshing the Prisma client.",
   "rules": [
     {
@@ -84,6 +84,32 @@
       "tags": [
         "prisma",
         "recovery"
+      ]
+    },
+    {
+      "id": "prisma-output-edit",
+      "pack": "stack",
+      "description": "Check a direct edit inside the Prisma client generator output.",
+      "when": {
+        "event": "tool_result",
+        "role": "build",
+        "tool": [
+          "edit"
+        ],
+        "detector": "stack_signal",
+        "params": {
+          "signal": "prisma-output-edit"
+        }
+      },
+      "do": {
+        "tell": "A later Prisma generation can overwrite this edit. Trace the affected type or query back to the owning schema or caller. Preserve unrelated changes, correct the source if appropriate and use the project’s generation workflow only if authorized. If CI owns generation, report what remains."
+      },
+      "limit": {
+        "per_session": 1
+      },
+      "tags": [
+        "prisma",
+        "guidance"
       ]
     }
   ]
