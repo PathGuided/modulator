@@ -394,6 +394,8 @@ export function createPiHookController({
   onDelivery = null,
   onFinishResult = null,
   rejectionHelp = 'Call modulator_complete_build with rejected_findings. For a requirement conflict, use { "finding": <number>, "requirement": "<exact words from the spec or the user>" }. For a factual error, use { "finding": <number>, "evidence": "<path>:<line>: <exact source text, 8+ characters>" }. The user must verify your interpretation.',
+  // Null where every repair is reviewed again, so that the builder need not list its fixes.
+  fixHelp = 'If you had several findings to answer, list the numbers of the ones you fixed in fixed_findings when you call modulator_complete_build.',
   onReviewSkipped = (message) => process.stderr.write(`modulator: ${message}\n`),
   onWarning = onReviewSkipped,
 } = {}) {
@@ -1519,7 +1521,7 @@ export function createPiHookController({
           refused: true,
           reason: [
             verdictCtx.finishRefusal?.reason, reviewOut.repairPrompt,
-            rr.verdict === 'needs-fix' && `Reject incorrect findings with evidence. ${rejectionHelp}`,
+            rr.verdict === 'needs-fix' && [fixHelp, `Reject incorrect findings with evidence. ${rejectionHelp}`].filter(Boolean).join(' '),
           ].filter(Boolean).join('\n') ||
             reviewOut.failure_reason || 'Isolated review did not pass.',
           reviewResult: rr,
@@ -1587,7 +1589,7 @@ export function createPiHookController({
   function unanswered(result, reviewedDiff) {
     return {
       result, reviewedDiff, lastDiff: reviewedDiff,
-      open: findingsToAnswer(result), rejected: [], refused: false, stopped: false,
+      open: findingsToAnswer(result), rejected: [], fixed: [], refused: false, stopped: false,
     };
   }
 
@@ -1599,15 +1601,22 @@ export function createPiHookController({
 
   /**
    * Check that each finding of the last review was answered. Nothing reviews a
-   * repair here, so a changed diff answers every finding the builder does not
-   * reject. Refuses once, then stops without accepting: a builder that cannot
-   * answer must not loop, and must not finish either.
+   * repair here. A changed diff answers the last open finding, but with several
+   * open it does not show which ones it fixes, so the builder must say. Refuses
+   * once, then stops without accepting: a builder that cannot answer must not
+   * loop, and must not finish either.
    */
-  function answerOpenReview({ rejected_findings: rejections = [], requirements = '' }, git, ctx) {
+  function answerOpenReview({ rejected_findings: rejections = [], fixed_findings: fixes = [], requirements = '' }, git, ctx) {
     const review = openReview;
     const diffSha256 = currentChange(git);
     const changed = diffSha256 !== undefined && diffSha256 !== review.lastDiff;
     const isRejected = number => review.rejected.some(r => r.number === number);
+    // Undoing a partial repair invalidates its fixes, but not the builder's rejections.
+    const repaired = diffSha256 !== undefined && diffSha256 !== review.reviewedDiff;
+    if (!repaired && review.fixed.length) {
+      review.open = findingsToAnswer(review.result).filter(number => !isRejected(number));
+      review.fixed = [];
+    }
     const problems = [];
     for (const { finding: number, requirement, evidence } of rejections) {
       if (!review.open.includes(number) || isRejected(number)) continue;
@@ -1625,8 +1634,12 @@ export function createPiHookController({
         problems.push(`Finding ${number} was not rejected: "${requirement}" is not in the spec or the user's messages. Quote the requirement's own words, not only its ID.`);
       }
     }
-    const open = review.open.filter(number => !isRejected(number) &&
-      (!changed || rejections.some(r => r.finding === number)));
+    const failedRejection = number => rejections.some(r => r.finding === number);
+    const unrejected = review.open.filter(number => !isRejected(number));
+    const changeAnswersAll = changed && (fixHelp === null || unrejected.length === 1);
+    const open = unrejected.filter(number => failedRejection(number) ||
+      !repaired || !(changeAnswersAll || fixes.includes(number)));
+    review.fixed.push(...unrejected.filter(number => !open.includes(number)));
 
     if (open.length === 0) {
       const { result, rejected } = review;
@@ -1637,7 +1650,7 @@ export function createPiHookController({
         });
         tellUser(ctx, `modulator: the build finished without applying these review findings. Check each rejection.\n${details.join('\n')}`);
       }
-      return { rejectedFindings: rejected, changedSinceReview: diffSha256 !== review.reviewedDiff };
+      return { rejectedFindings: rejected, reportedFixes: review.fixed, changedSinceReview: diffSha256 !== review.reviewedDiff };
     }
 
     // A later attempt must answer what is still open, not repeat this change.
@@ -1650,7 +1663,7 @@ export function createPiHookController({
         accepted: false, refused: true,
         reason: [
           'Cannot finish yet. These review findings are neither fixed nor rejected:', list, ...problems,
-          `Fix each correct finding. ${rejectionHelp}`,
+          ['Fix each correct finding.', fixHelp, rejectionHelp].filter(Boolean).join(' '),
           'If you finish again without doing either, the build stops and the user is told that these findings are open.',
         ].join('\n'),
       };
