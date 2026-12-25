@@ -716,9 +716,10 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 			// A program reads JSON output, for example the parent of a subagent.
 			if (ctx.mode === "json") return;
 			const path = extractPathFromInput(event.input);
-			if (!path || !RE_SOURCE_FILE.test(path) || !isChangedInGit(ctx.cwd, path)) return;
+			if (!path || !RE_SOURCE_FILE.test(path)) return;
 			// Kept in the session's own entries, so reloading or resuming it does not repeat the notice.
 			if (ctx.sessionManager.getEntries().some((entry) => entry.type === "custom" && entry.customType === CHAT_NOTICE_ENTRY)) return;
+			if (!isChangedInGit(ctx.cwd, path)) return;
 
 			const [build, noReview] = ctx.hasUI
 				? ["/modulator build", "/modulator review-off"]
