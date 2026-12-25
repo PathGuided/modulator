@@ -117,7 +117,8 @@ process.exitCode = search.exit ?? 0;
       write(path, text);
       return session.hook('PostToolUse', { ...call, tool_response: { type: 'update', filePath: join(repo, path) } });
     },
-    launches: (kind = 'witness') => (existsSync(log) ? readFileSync(log, 'utf8').trim().split('\n').map(JSON.parse) : []).filter((entry) => entry.kind === kind),
+    /** The launches of one kind, or all with `null`, in the order in which they ran. */
+    launches: (kind = 'witness') => (existsSync(log) ? readFileSync(log, 'utf8').trim().split('\n').map(JSON.parse) : []).filter((entry) => !kind || entry.kind === kind),
     state: () => JSON.parse(readFileSync(join(stateDir, 'claude-code-sessions', sessionFileName('session-1')), 'utf8')),
     /** Files of the witness check that are left. */
     left: () => filesIn(join(stateDir, 'scratch')),
@@ -377,7 +378,7 @@ describe('Claude Code witness check', { concurrency: 4, skip }, () => {
     await session.begin();
     await session.edit(BUGGY);
     assert.match((await session.stop()).reason, /^\[modulator witness\]/);
-    const launches = ['review', 'witness'].flatMap((kind) => session.launches(kind).map(({ model }) => [kind, model]));
+    const launches = session.launches(null).map(({ kind, model }) => [kind, model]);
     assert.deepEqual(launches, [['review', 'opus'], ['witness', 'other/one']], 'the review by the default model is left out');
   });
 
