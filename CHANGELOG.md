@@ -24,6 +24,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Headless OpenCode (1.18.31) v2 adapter and zero-dependency plugin (`src/adapters/opencode/plugin.mjs`, `docs/adapters/opencode-adapter.md`) supporting `tell` (via experimental transform hooks) and `refuse_call` (parent and `task` sessions) with fail-closed activation barriers on unsupported capabilities, repository SHA-256 trust verification, and local JSONL records.
 - The OpenCode plugin also runs on OpenCode 2.x, where it can shorten tool output as well. It cannot hold a finish on either version.
 - Team packs can require a command to pass after certain files change, with the detectors `files_edited` and `command_passed_for_head`. A later edit of those files opens the check again (`packs/README.md` has a complete example).
+- Stack packs for Rust, Go and Python (pytest and mypy) load automatically, like the TypeScript and Elixir packs, and can hold a build until one check has passed on the current code. Turn all stack packs off with `"stacks": []` in `.modulator/config.json`, or one rule by adding its ID to `disabled_rules`.
 - `verify-after-edit` asks once for a check when source files changed after the last one. It is off by default (`packs/universal/README.md`).
 - `diff-hygiene` also finds focused tests such as `test.only`, conflict markers and leftover backup files in the changes of a build.
 - Pi builds and reviews continue after a reply that was cut off at the model's output limit, at most twice per session. Each continuation is an extra billable request.
@@ -51,6 +52,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The TypeScript finish check is off in projects where nothing shows how to check types. Before, it could refuse the finish until the retry limit and prevent the self-review.
 - After a self-review with findings, the builder gets the evidence and the suggested correction, and an edit alone no longer marks the findings as answered.
 - Standalone reviews in Pi and `dsh` have their verdict checked when the model answers in JSON without the completion tool.
+- Pytest started through `python -m`, `uv`, `poetry`, `pdm` or `pipenv` is recognized as a test run. Before, `green-checkpoint` missed failures in these runs.
 - Checks that a `dsh` subagent leaves open now hold the finish of the agent that started it.
 - After a role switch in an open Pi session, the start rules of `build` and `review` are sent with the next prompt. Before, they were lost.
 - Pi can read an attached spec that is outside the checkout.
