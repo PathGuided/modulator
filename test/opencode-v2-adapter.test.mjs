@@ -160,6 +160,31 @@ test('OpenCode 2.x: calls that a script makes follow the rules, and their notes 
   await host.cleanup();
 });
 
+test('OpenCode 2.x: a finished compaction lets a reminder repeat, and leaves the limit of a refusal', async (t) => {
+  const files = makeRepo(t);
+  const limit = { per_session: 1 };
+  const pack = writeTeamPack(files.repo, [
+    { id: 'after-seed', when: { event: 'tool_result', tool: ['bash'], command: '*seed*', detector: 'always' }, do: { tell: 'Seeded.' }, limit },
+    { id: 'no-deploy', when: { event: 'tool_call', tool: ['bash'], command: '*deploy*', detector: 'always' }, do: { refuse: 'Do not deploy.' }, limit },
+  ]);
+  createTrustStore({ stateDir: files.stateDir }).approve({ repoPath: files.repo, packId: pack.pack_id, digest: pack.digest });
+  const host = await startPlugin(t, files);
+  await host.step();
+  const seed = () => host.call('shell', { command: 'make seed' });
+  const settle = () => new Promise((done) => setImmediate(done));
+  await assert.rejects(host.call('shell', { command: 'make deploy' }), /Do not deploy/);
+  assert.equal(await seed(), 'ok\n\nSeeded.');
+  host.emit('session.compaction.failed');
+  await settle();
+  assert.equal(await seed(), 'ok');
+  host.emit('session.compaction.ended');
+  await settle();
+  assert.equal(await seed(), 'ok\n\nSeeded.');
+  assert.equal(await seed(), 'ok');
+  assert.equal(await host.call('shell', { command: 'make deploy' }), 'ok');
+  await host.cleanup();
+});
+
 test('OpenCode 2.x: a path rule applies to each file that a patch names', async (t) => {
   const files = makeRepo(t);
   const pack = writeTeamPack(files.repo, [

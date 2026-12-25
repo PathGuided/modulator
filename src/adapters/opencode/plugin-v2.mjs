@@ -114,6 +114,7 @@ async function attach(ctx, runtime) {
   const events = ctx.event.subscribe({
     types: [
       'session.step.ended',
+      'session.compaction.ended',
       'session.execution.succeeded',
       'session.execution.failed',
       'session.execution.interrupted',
@@ -137,7 +138,10 @@ async function attach(ctx, runtime) {
                 },
               },
             }
-          : { type: 'session.idle', properties: { sessionID: data.sessionID } },
+          : {
+              type: type === 'session.compaction.ended' ? 'session.compacted' : 'session.idle',
+              properties: { sessionID: data.sessionID },
+            },
       });
     }
   })().catch(() => {});

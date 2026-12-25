@@ -824,6 +824,9 @@ export function createOpenCodeHookController({
         blockedCalls: new Set(),
         completedCalls: new Set(),
         deliveredErrorNotes: new Map(),
+        clearedCalls: new Set(),
+        // After a compaction, the calls whose results the model still sees. The next event reports the lost reminders.
+        keptCalls: null,
       };
       sessionMap.set(sid, st);
     } else if (modelHint) {
@@ -860,6 +863,41 @@ export function createOpenCodeHookController({
     if (messageId) st.usageByMessage.set(messageId, previous);
   }
 
+  /**
+   * List the events whose reminders left the context, so that the rules can send them again at their next trigger.
+   * The start text is in the system prompt, which survives a compaction. An open call has not shown its reminders yet.
+   */
+  function takeLostReminders(st) {
+    const { keptCalls } = st;
+    if (!keptCalls) return [];
+    st.keptCalls = null;
+    return [...new Set(engine.getRecords()
+      .filter(({ session_id, opportunity, delivery }) =>
+        session_id === st.sessionId && opportunity.action_type === 'tell' && opportunity.event_type !== 'start' &&
+        ['proposed', 'delivered'].includes(delivery.status) &&
+        !keptCalls.has(opportunity.call_id) && !st.openCalls.has(opportunity.call_id))
+      .map(({ opportunity }) => opportunity.seq))];
+  }
+
+  /** After a compaction or when OpenCode clears old outputs, note which results are in the next model request. */
+  function noteKeptCalls(messages) {
+    const st = sessionMap.get(sanitizeSessionId(messages[0]?.info?.sessionID));
+    if (!st) return;
+    const shown = new Set();
+    let cleared = false;
+    for (const part of messages.flatMap((msg) => msg?.parts ?? [])) {
+      if (part?.type !== 'tool') continue;
+      const callId = boundedCallId(part.callID);
+      if (!part.state?.time?.compacted) {
+        shown.add(callId);
+      } else if (!st.clearedCalls.has(callId)) {
+        st.clearedCalls.add(callId);
+        cleared = true;
+      }
+    }
+    if (cleared || st.keptCalls) st.keptCalls = shown;
+  }
+
   function recordAndValidateEvent(st, event) {
     addUsage(st, event.usage);
     if (Object.keys(st.pendingUsage).length > 0) {
@@ -868,6 +906,8 @@ export function createOpenCodeHookController({
       delete event.usage;
     }
     st.pendingUsage = {};
+    const lost = takeLostReminders(st);
+    if (lost.length > 0) event.compacted_reminders = lost;
 
     const check = validateEvent(event);
     if (!check.ok) {
@@ -1231,6 +1271,7 @@ export function createOpenCodeHookController({
     const currentMode = adapter.getMode();
     if (currentMode === 'off') return;
     if (!Array.isArray(output?.messages)) return;
+    noteKeptCalls(output.messages);
 
     for (const msg of output.messages) {
       const msgSessionId = msg?.info?.sessionID ?? null;
@@ -1311,6 +1352,13 @@ export function createOpenCodeHookController({
           }, info.id);
         }
       }
+      return;
+    }
+
+    if (ev.type === 'session.compacted') {
+      const st = sessionMap.get(sanitizeSessionId(ev.properties?.sessionID));
+      // Until the next model request shows which results remain, none count as kept.
+      if (st) st.keptCalls = new Set();
       return;
     }
 
