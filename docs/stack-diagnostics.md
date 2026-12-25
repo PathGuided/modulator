@@ -25,6 +25,17 @@ A file reminder can arrive before the agent knows what went wrong. The `stack_di
 
 These rules require a failed direct invocation. They recognize a subset of literal CLI options, including common pnpm filters, Compose project selection and Terraform’s `-chdir=` form. A failure inside an arbitrary script provides too little evidence. No rule can inspect the actual lock owner, workspace policy, container or approval record.
 
+## Framework failures
+
+| Rule | Evidence | Decision |
+| --- | --- | --- |
+| `django-migration-conflict` | Django migration commands identify multiple leaves in one migration graph | Compare branch dependencies and effects before deciding whether [a merge migration](https://docs.djangoproject.com/en/5.2/ref/django-admin/#cmdoption-makemigrations-merge) is appropriate. A conflicting data operation needs its own resolution. |
+| `rails-pending-migration` | A Rails test or system test stops on a pending migration | Check the [test database and schema setup](https://guides.rubyonrails.org/testing.html#the-test-database) and the team’s permissions. A pending test schema alone gives no authority to change a shared database. |
+| `rails-irreversible` | A rollback, down or redo operation reports an [irreversible migration](https://guides.rubyonrails.org/active_record_migrations.html#throwing-an-error-to-prevent-reverts) | Stop retries and confirm database state with the owner. Compare a forward fix with restoration from verified data. |
+| `flutter-async-context` | A Dart or Flutter analyzer failure includes a located [context lifetime diagnostic](https://dart.dev/tools/diagnostics/use_build_context_synchronously) | Review the async boundary and the mounted state of the context actually used. A check on an unrelated widget cannot protect that use. |
+
+The Django check accepts literal manage.py calls and recognized Django CLI launchers. The Rails checks support a Rails executable or binstub, including an explicit Bundler invocation. Flutter and Dart accept direct or FVM analyzer commands. A successful analysis containing an informational lint stays quiet. The Flutter reminder belongs to the advisory pack. A separately enabled verification requirement uses its own evidence.
+
 ## Limits
 
 The command must resolve to a supported standalone invocation. The detector understands common Python runners and explicit JavaScript tool invocations such as `pnpm exec prisma migrate deploy`. It cannot determine what an opaque package script ran. It skips pipelines, compound commands, dynamic arguments, redacted commands, cancellations and timeouts. It checks at most 4,096 command characters and the first 16,384 characters of the available excerpt. Missing exit codes can prevent a match. Localized output and newer diagnostics may go unrecognized.

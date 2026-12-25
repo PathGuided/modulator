@@ -2,9 +2,11 @@
 import { posix } from 'node:path';
 import { bazelFiles, valdiBuild } from '../adapters/web-signals.mjs';
 import { gradleLaunchers, gradleProject, ruffConfigs, ruffProject } from '../adapters/build-tool-signals.mjs';
+import { tailwindProject } from '../adapters/tailwind-signals.mjs';
 import { stackDependencies } from '../adapters/framework-context.mjs';
 import { composeNames, pnpmManagerChange, toolingProjectChecks, toolingPath } from '../adapters/tooling-signals.mjs';
 import { djangoProject, railsProject } from '../adapters/schema-signals.mjs';
+import { openapiProject } from '../adapters/openapi-signals.mjs';
 import { flutterProject } from '../adapters/flutter-project.mjs';
 import { appleTargets, composeProject } from '../adapters/mobile-signals.mjs';
 import { pythonTools } from '../adapters/check-commands.mjs';
@@ -15,6 +17,7 @@ const NAMES = [
   'build.gradle.kts', 'build.gradle', 'Package.swift', 'pubspec.yaml',
   'mix.exs', 'tsconfig.json', 'package.json', 'Cargo.toml', 'go.mod',
   ...composeNames, '*.tf',
+  'openapitools.json',
   'manage.py', 'requirements.txt', 'Gemfile', 'gems.rb',
   ...gradleLaunchers, ...ruffConfigs, 'pytest.ini', 'setup.cfg', 'tox.ini', 'mypy.ini', '.mypy.ini',
 ];
@@ -78,6 +81,7 @@ export function detectStacks(root, currentEdit) {
     const file = readSmallFileInsideCheckout(root, path);
     if (!file) continue;
     for (const name of Object.keys(stackDependencies(file.text))) {
+      if (name === 'tailwindcss' && !tailwindProject(file.text)) continue;
       const key = name === '@prisma/client' ? 'prisma' : name;
       if (!packages.has(key)) packages.set(key, path);
     }
@@ -113,6 +117,7 @@ export function detectStacks(root, currentEdit) {
     { stack: 'react', file: packages.get('react') },
     { stack: 'angular', file: packages.get('@angular/core') },
     { stack: 'vue', file: packages.get('vue') },
+    { stack: 'tailwind', file: packages.get('tailwindcss') },
     { stack: 'convex', file: packages.get('convex') },
     { stack: 'valdi', file: packages.get('valdi_core') ?? valdi() },
     { stack: 'prisma', file: packages.get('prisma') },
@@ -125,6 +130,7 @@ export function detectStacks(root, currentEdit) {
     { stack: 'rust', file: find('Cargo.toml') },
     { stack: 'gradle', file: buildTool(gradleLaunchers, gradleProject) },
     { stack: 'ruff', file: buildTool(ruffConfigs, ruffProject) },
+    { stack: 'openapi', file: buildTool(['openapitools.json'], openapiProject) },
     { stack: 'go', file: find('go.mod') },
     // Only the tools that the project sets up. A Python file alone does not show how it is checked.
     {

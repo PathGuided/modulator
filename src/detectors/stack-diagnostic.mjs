@@ -3,6 +3,8 @@
 // from a command name or a failing exit code in isolation.
 import { stripVTControlCharacters } from 'node:util';
 import { parseShellCommand, pythonToolInvocation } from '../shell-command.mjs';
+import { languageDiagnostics } from './language-diagnostics.mjs';
+import { frameworkDiagnostics } from './framework-diagnostics.mjs';
 import { detectorResult, isCancelledOrTimedOut } from './helpers.mjs';
 
 function invocation(command) {
@@ -110,6 +112,8 @@ const diagnostics = {
     output: /^[ \t│]*Error: Error acquiring the state lock\b/m,
     command: words => ['plan', 'apply', 'destroy', 'import', 'refresh'].includes(terraformAction(words)),
   },
+  ...languageDiagnostics,
+  ...frameworkDiagnostics,
   'prisma-failed-migration': {
     output: /^(?:Error(?: code)?:\s*)?(?:P3009|P3018|MIGRATION\.EXECUTION_FAILED)\b/im,
     // A nested error during replay is not evidence about the target database.
