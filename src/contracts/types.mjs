@@ -82,6 +82,7 @@
  * @property {string} [timestamp]
  * @property {boolean} [redacted]
  * @property {string} [incomplete_reason]
+ * @property {number[]} [compacted_reminders] Sequence numbers of earlier events whose reminders a compaction removed.
  */
 
 /**

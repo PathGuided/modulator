@@ -71,6 +71,7 @@ export function createSessionState(sessionId) {
     },
     turnBudgets: new Map(),
     ruleState: new Map(),
+    compactedReminders: new Set(), // Sequence numbers of events whose reminders left the context.
     retryCounts: {
       toolRefusals: 0,
       finishRefusals: 0,
