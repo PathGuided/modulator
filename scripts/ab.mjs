@@ -1165,6 +1165,8 @@ function runPi({
       delete childEnv[name];
     }
   }
+  // Empty, not unset: unset reads the developer's own models from ~/.config/modulator/config.json.
+  childEnv.MODULATOR_USER_CONFIG = '';
   Object.assign(childEnv, env);
 
   // Write stdout directly to disk. A descendant holding a pipe open must not
