@@ -34,6 +34,7 @@ import {
   getUnresolvedFinishObligations,
   linkRecordToObligation,
   markObligationDeliveryFailed,
+  openOriginsOf,
 } from './obligations.mjs';
 import {
   boundedId,
@@ -154,18 +155,15 @@ function evaluateRuleTrigger(resolvedRule, event, session, registry, obligations
   if (w.detector) {
     const det = registry.getDetector(w.detector);
     if (!det || typeof det.run !== 'function') return { matched: false };
-    const openOrigins = [...obligationsMap.values()]
-      .filter((obl) => obl.ruleId === rule.id && !obl.cleared)
-      .map((obl) => Object.freeze({ ...obl.origin }));
     const stateView = createDetectorStateView(session, event, {
       obligationsMap,
-      openOrigins: Object.freeze(openOrigins),
+      openOrigins: openOriginsOf(rule, obligationsMap),
     });
     const out = det.run(event, stateView, w.params);
-    if (event.type === 'tool_result' && rule.expect && det.events?.includes('finish')) {
+    if (event.type === 'tool_result' && rule.expect && (det.recheckAtFinish || det.events?.includes('finish'))) {
       const deferred = obligationsMap === session.observerObligations
         ? session.deferredObserverTriggers : session.deferredTriggers;
-      if (out?.unverifiable) deferred.add(resolvedRule);
+      if (out?.unverifiable || (det.recheckAtFinish && rule.if_ignored)) deferred.add(resolvedRule);
       else deferred.delete(resolvedRule);
     }
     if (typeof out === 'boolean') {
@@ -1077,7 +1075,7 @@ export function createEngine({
         next.delivery.status = out.status;
         next.delivery.injected_bytes = out.injected_bytes;
         next.cost.direct.injected_bytes = out.injected_bytes;
-        for (const field of ['failure_reason', 'stored_artifact_path', 'input_rewrite']) {
+        for (const field of ['failure_reason', 'stored_artifact_path', 'input_rewrite', 'prompt_position']) {
           if (Object.hasOwn(out, field)) {
             next.delivery[field] = structuredClone(out[field]);
           }

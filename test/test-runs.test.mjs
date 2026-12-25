@@ -510,6 +510,134 @@ test('regressions in two commands each hold the finish until that command recove
   }
 });
 
+// node --test --test-name-pattern='failed only once' test/test-runs.test.mjs
+test('a check that passed and then failed only once holds the finish, but not a session at work', () => {
+  const registry = createDefaultRegistry();
+  const packs = loadBundledPacks({ registry }).packs.map(({ pack }) => pack);
+  const capabilities = createPiAdapter({ registry, reviewRunner: async () => ({}) }).getCapabilities();
+  const pass = '✔ login (1ms)\n✔ logout (1ms)';
+  const fail = '✖ login (1ms)\n✔ logout (1ms)';
+  const narrow = 'node --test a.test.mjs';
+  // Each run is [revision, output, command]. The last item is the revision at the finish.
+  for (const [name, runs, finalRevision, held] of [
+    ['one regressed test', [['a', pass], ['b', fail]], 'b', ['Regressed: login.']],
+    ['a fix that was not checked', [['a', pass], ['b', fail]], 'c', ['Regressed: login.']],
+    ['a rerun that passes', [['a', pass], ['b', fail], ['c', pass]], 'c', []],
+    ['output without test names', [['a', '5 passed in 0.1s', 'pytest -q'], ['b', 'FAILED a.py::test_x', 'pytest -q']], 'b', ['pytest -q']],
+    ['a file that no longer loads', [['a', pass], ['b', '✖ a.test.mjs (9ms)']], 'b', ['node --test']],
+    ['two commands', [['a', pass], ['a', '', 'npm run lint'], ['b', fail], ['b', 'Error', 'npm run lint']], 'b', ['login', 'npm run lint']],
+    ['a second failure', [['a', pass], ['b', fail], ['b', fail]], 'b', ['login']],
+    ['a new failing test', [['a', pass], ['b', `${pass}\n✖ signup (1ms)`]], 'b', []],
+    ['a check that never passed', [['b', fail]], 'b', []],
+    ['tests trade failures without a green run', [['a', '✔ login (1ms)\n✖ logout (1ms)'], ['b', fail]], 'b', []],
+    ['a failure without an edit', [['a', pass], ['a', fail]], 'a', []],
+    ['a trial change that was undone', [['a', pass], ['b', fail]], 'a', []],
+    ['a whole suite that names the narrow tests', [['a', pass, narrow], ['b', fail, narrow], ['c', `✔ signup (1ms)\n${pass}`]], 'c', []],
+    ['a whole suite that lacks a narrow test', [['a', pass, narrow], ['b', fail, narrow], ['c', '✔ login (1ms)']], 'c', [narrow]],
+  ]) {
+    const engine = createEngine({ packs, registry, capabilities, mode: 'active' });
+    let turn = 0;
+    const emit = (revision, fields) => engine.evaluate({
+      schema_version: SCHEMA_VERSIONS.EVENT, session_id: 's', phase: 'build', role: 'build', turn: ++turn, seq: turn, ...fields,
+      observations: { git: { diff_sha256: `sha256:${revision.repeat(64)}` }, ...fields.observations },
+    });
+    for (const [revision, outputText, command = 'node --test'] of runs) {
+      const exitCode = /✖|FAILED|^Error/m.test(outputText) ? 1 : 0;
+      const isError = exitCode > 0;
+      emit(revision, {
+        type: 'tool_result', tool: 'bash', call_id: `c${turn}`, command, is_error: isError, exit_code: exitCode,
+        observations: { test_runs: [
+          extractTestRunObservation({ command, outputText, exitCode, isError, revisionSha256: `sha256:${revision.repeat(64)}` }),
+        ] },
+      });
+    }
+    const told = engine.getRecords().filter(({ opportunity }) => opportunity.rule_id === 'green-checkpoint').length;
+    assert.equal(told, name === 'a second failure' ? 1 : 0, `${name}: before the finish`);
+    const finish = () => emit(finalRevision, { type: 'finish', finish_status: 'attempt', finish_kind: 'completion_tool' });
+    const message = finish().actions.find(({ action_type }) => action_type === 'refuse')?.message ?? '';
+    assert.equal(message.match(/This check passed earlier/g)?.length ?? 0, held.length, name);
+    for (const expected of held) assert.ok(message.includes(expected), `${name}: ${message}`);
+    const second = finish();
+    assert.equal(second.actions.some(({ action_type }) => action_type === 'refuse'), false, `${name}: one refusal for each state`);
+    assert.equal(second.remaining_gaps?.length ?? 0, held.length, name);
+  }
+});
+
+// node --test --test-name-pattern='green-checkpoint retry' test/test-runs.test.mjs
+test('a green-checkpoint retry accepts restored code or suite coverage only for a single failure', () => {
+  const registry = createDefaultRegistry();
+  const packs = loadBundledPacks({ registry }).packs.map(({ pack }) => pack);
+  const capabilities = createPiAdapter({ registry, reviewRunner: async () => ({}) }).getCapabilities();
+  for (const [recovery, repeat, stillOpen] of [
+    ['undo', false, false],
+    ['undo', true, true],
+    ['suite', false, false],
+    ['suite', true, true],
+  ]) {
+    const engine = createEngine({ packs, registry, capabilities, mode: 'active' });
+    let seq = 0;
+    const emit = (revision, fields) => engine.evaluate({
+      schema_version: SCHEMA_VERSIONS.EVENT, session_id: 's', phase: 'build', role: 'build', turn: ++seq, seq, ...fields,
+      observations: { git: { diff_sha256: `sha256:${revision.repeat(64)}` }, ...fields.observations },
+    });
+    const run = (revision, passed, command = 'node --test a.test.mjs') => emit(revision, {
+      type: 'tool_result', tool: 'bash', call_id: `c${seq}`, command, is_error: !passed, exit_code: passed ? 0 : 1,
+      observations: { test_runs: [extractTestRunObservation({
+        command, outputText: passed ? '✔ login (1ms)' : '✖ login (1ms)', exitCode: passed ? 0 : 1,
+        isError: !passed, revisionSha256: `sha256:${revision.repeat(64)}`,
+      })] },
+    });
+    const finish = (revision) => emit(revision, { type: 'finish', finish_status: 'attempt', finish_kind: 'completion_tool' });
+    const open = () => engine.getOpenObligations('s').some(({ rule_id }) => rule_id === 'green-checkpoint');
+    run('a', true);
+    run('b', false);
+    finish('b');
+    assert.equal(open(), true);
+    if (repeat) run('b', false);
+    if (recovery === 'suite') run('c', true, 'node --test');
+    finish(recovery === 'suite' ? 'c' : 'a');
+    assert.equal(open(), stillOpen, `${recovery}, repeated failure: ${repeat}`);
+  }
+});
+
+// node --test --test-name-pattern='finish right after' test/test-runs.test.mjs
+test('a Pi build cannot finish right after a passing check fails', async (t) => {
+  const cwd = repo(t, { test: 'node --test' });
+  const { controller } = controllerFor(cwd);
+  const observe = async (content, text, exitCode) => {
+    writeFileSync(join(cwd, 'a.mjs'), content);
+    await controller.onToolResult({
+      toolName: 'bash', input: { command: 'npm test' }, exitCode, isError: exitCode > 0, content: [{ type: 'text', text }],
+    });
+  };
+  const finish = () => controller.onFinishAttempt({ finish_kind: 'completion_tool' });
+  await observe('1', '✔ login (1ms)', 0);
+  await observe('2', '✖ login (1ms)', 1);
+  assert.deepEqual((await finish()).ruleIds, ['green-checkpoint']);
+  await observe('3', '✔ login (1ms)', 0);
+  assert.equal((await finish()).accepted, true);
+});
+
+// node --test --test-name-pattern='regressed typecheck' test/test-runs.test.mjs
+test('a regressed typecheck clears when the compiler passes again', async (t) => {
+  const cwd = repo(t, { typecheck: 'tsc --noEmit' });
+  writeFileSync(join(cwd, 'tsconfig.json'), '{ "include": ["*.ts"] }');
+  const { controller, engine } = controllerFor(cwd, { stacks: ['typescript-node'] });
+  const open = () => engine.getOpenObligations(controller.getEmittedEvents()[0].session_id)
+    .some(({ rule_id }) => rule_id === 'green-checkpoint');
+  let calls = 0;
+  // A compiler run is recorded with the digest of the TypeScript inputs, not of the Git diff.
+  for (const [content, exitCode, expected] of [['1', 0, false], ['2', 1, false], ['2', 1, true], ['3', 0, false]]) {
+    writeFileSync(join(cwd, 'a.ts'), content);
+    const call = { toolCallId: `c${++calls}`, toolName: 'bash', input: { command: 'npm run typecheck' } };
+    await controller.onToolCall(call);
+    await controller.onToolResult({
+      ...call, exitCode, isError: exitCode > 0, content: [{ type: 'text', text: '' }],
+    });
+    assert.equal(open(), expected, `${content}: exit ${exitCode}`);
+  }
+});
+
 // node --test --test-name-pattern='batched checks' test/test-runs.test.mjs
 test('batched checks without an outer command recover independently', () => {
   const registry = createDefaultRegistry();
