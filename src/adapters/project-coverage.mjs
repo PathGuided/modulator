@@ -25,7 +25,10 @@ function nearest(path, roots) {
 
 const pythonMarker = /^(?:pyproject\.toml|setup\.py|pytest\.ini|setup\.cfg|tox\.ini|\.?mypy\.ini)$/;
 function pythonConfig(name, text, tool) {
-  if (name === 'pyproject.toml') return pythonTools(text).split(', ').includes(tool);
+  // As in stack discovery, listing mypy as a dependency does not configure a check.
+  if (name === 'pyproject.toml') return tool === 'mypy'
+    ? /^[ \t]*\[tool\.mypy\]/m.test(text)
+    : pythonTools(text).split(', ').includes(tool);
   if (tool === 'mypy') return /^\.?mypy\.ini$/.test(name) || (name === 'setup.cfg' && /^\s*\[mypy\]/m.test(text));
   return name === 'pytest.ini' || (name === 'setup.cfg' && /^\s*\[tool:pytest\]/m.test(text)) ||
     (name === 'tox.ini' && /^\s*\[pytest\]/m.test(text));

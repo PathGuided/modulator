@@ -1221,6 +1221,12 @@ export function digestBeforeFileCheck(cwd, checks, command) {
     [prefix, digestInputs(listed, prefix, isInput, tool, projects?.baseline).digest]));
 }
 
+// Inspect tool arguments after the launcher. In particular, Python's -m
+// starts a module, while pytest's -m selects tests. Only cluster switches
+// without values so report options such as pytest -rsm stay eligible.
+const PYTEST_PARTIAL = /^(?:@|-[lqsvx]*[hVkm]|--(?:cache-show|funcargs|collectonly|setuponly|setupplan|pyargs)(?:=|$))/;
+const MYPY_PARTIAL = /^(?:@|-v*[hVcm]|--(?:command|shadow-file)(?:=|$))/;
+
 /** The parts of a shell command that a file check accepts, and the number of commands in total. */
 function findFileCheck({ accepts, directory, projectFiles, projects, tool }, command, cwd, { finished = false } = {}) {
   const segments = parseShellCommand(command, cwd)?.segments ?? [];
@@ -1236,11 +1242,18 @@ function findFileCheck({ accepts, directory, projectFiles, projects, tool }, com
     const spellings = [words];
     // A pattern for `pytest` accepts every launcher that runs it for the project in this folder.
     const pytest = pytestInvocation(words);
+    if (tool === 'pytest' && pytest?.args.some(arg => PYTEST_PARTIAL.test(arg))) return false;
     if (pytest && !pytest.project.length) spellings.push(['pytest', ...pytest.args]);
     // An option may consume "mypy" as its value or select a different project.
-    if (words[0] === 'uv' && words[1] === 'run' && words[2]?.startsWith('--')) {
+    const uvOptions = words[0] === 'uv' && words[1] === 'run' && words[2]?.startsWith('--');
+    if (tool === 'mypy' || uvOptions) {
       const mypy = pythonToolInvocation(words, 'mypy');
-      if (mypy && !mypy.project.length) spellings.push(['uv', 'run', 'mypy', ...mypy.args]);
+      if (tool === 'mypy' && mypy) {
+        const { args } = mypy;
+        if (args.some(arg => MYPY_PARTIAL.test(arg)) ||
+            (args.includes('--install-types') && args.every(arg => arg.startsWith('-')))) return false;
+      }
+      if (uvOptions && mypy && !mypy.project.length) spellings.push(['uv', 'run', 'mypy', ...mypy.args]);
     }
     return accepts(spellings);
   }));
