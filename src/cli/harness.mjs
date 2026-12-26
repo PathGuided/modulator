@@ -11,6 +11,7 @@ import { parseArgs } from 'node:util';
 import { checkGitEnvironment } from '../adapters/env.mjs';
 import { isPathOutsideCheckout } from '../adapters/pi/index.mjs';
 import { splitThinking } from '../adapters/pi/spawn-review.mjs';
+import { resolveWorkloadThinking } from '../config/family-policy.mjs';
 import { isSelfReference, parseWitnessModels } from '../config/user-config.mjs';
 import { hangupStopsRun } from '../hangup.mjs';
 import { capThinkingLevel, openPiFileTools, openPiModel } from '../harness/pi-model.mjs';
@@ -232,19 +233,30 @@ async function run(argv, openModel, cancel) {
     if (status) throw new Error('The checkout has uncommitted changes. Commit them or use a new worktree.');
   }
   const createFileTools = values['pi-tools'] ? await openPiFileTools() : null;
-  const model = await openModel(values.model, root);
-  const reviewModel = values['review-model'] ? await openModel(values['review-model'], root) : model;
+  const model = await openModel(values.model, root, { workload: role === 'review' ? 'review' : 'build' });
+  const forWorkload = workload => {
+    const { thinking, changed } = resolveWorkloadThinking(model.label, workload, model.thinking);
+    return changed && model.withThinking ? model.withThinking(thinking) : model;
+  };
+  const reviewModel = values['review-model']
+    ? await openModel(values['review-model'], root, { workload: 'review' })
+    : role === 'build' ? forWorkload('review') : model;
+  const repairModel = role === 'build' ? forWorkload('repair') : model;
   // One short answer is enough, so a high thinking level only adds cost.
-  const secondLookModel = values['second-look'] ? await openModel(values['second-look'], root, { thinkingCap: 'high' }) : null;
+  const secondLookModel = values['second-look'] ? await openModel(values['second-look'], root, { thinkingCap: 'high', workload: 'second_look' }) : null;
   // Resolve these now, so that a wrong name or missing key stops the run before it costs anything.
   const witnessModels = [];
   const openedWitnesses = [];
   for (const name of witnessNames) {
     let opened;
     if (isSelfReference(name)) { // The build already opened this model.
-      opened = { label: model.label, thinking: capThinkingLevel(splitThinking(name).thinking ?? model.thinking, 'high'), self: true };
+      const explicitWitnessThinking = splitThinking(name).thinking;
+      const resolvedWitnessThinking = resolveWorkloadThinking(model.label, 'witness', model.thinking, {
+        explicitThinking: explicitWitnessThinking,
+      }).thinking;
+      opened = { label: model.label, thinking: capThinkingLevel(resolvedWitnessThinking ?? model.thinking, 'high'), self: true };
     } else {
-      opened = await openModel(name, root, { thinkingCap: 'high', requireRegistered: true });
+      opened = await openModel(name, root, { thinkingCap: 'high', requireRegistered: true, workload: 'witness' });
       openedWitnesses.push(opened);
     }
     if (!witnessModels.some(({ label }) => label === opened.label)) witnessModels.push(opened); // Each model searches once.
@@ -281,6 +293,7 @@ async function run(argv, openModel, cancel) {
       warn(`${command} with ${model.label}, events in ${runDir}`);
       session = await runSession({
         role, task, cwd, repoPath: root, complete: model.complete, retry: model.retry, model: model.label, contextWindow: model.contextWindow,
+        repairComplete: repairModel.complete,
         reviewer: { complete: reviewModel.complete, retry: reviewModel.retry, model: reviewModel.label, contextWindow: reviewModel.contextWindow },
         mode: values.mode, stacks: values.stack, stateDir, runDir, spend, minutes, onWarning: warn,
         createFileTools, saved, maxTurns, signal, startedAt, protocol: values.protocol,
@@ -306,7 +319,7 @@ async function run(argv, openModel, cancel) {
   } finally {
     rmSync(workspace, { recursive: true, force: true });
     await model.close?.();
-    if (reviewModel !== model) await reviewModel.close?.();
+    if (values['review-model']) await reviewModel.close?.();
     await secondLookModel?.close?.();
     for (const opened of openedWitnesses) await opened.close?.();
   }

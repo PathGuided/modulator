@@ -640,7 +640,9 @@ function cmdExplain(flags, io) {
     }, { fullDigest: Boolean(flags['full-digest']) });
     const adapterLines = formatAdapterSummaryLines(adapter);
     if (familyPolicy) {
-      const names = familyPolicy.active.map((p) => `${p.id} (${p.source})`).join(', ') || 'none';
+      const featureNames = familyPolicy.active.map((p) => `${p.id} (${p.source})`);
+      const reasoningNames = (familyPolicy.workload_thinking ?? []).map((p) => `${p.workload}:${p.rule} (${p.source})`);
+      const names = [...featureNames, ...reasoningNames].join(', ') || 'none';
       adapterLines.push(`Model family policy (${familyPolicy.family ?? 'unknown'}${familyPolicy.enabled ? '' : ', off'}): ${names}`);
     }
     if (process.env.MODULATOR_MODEL_PROFILES) {

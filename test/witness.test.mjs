@@ -597,13 +597,16 @@ test('an unusable setting gives a notice and leaves the normal review, and the b
 test('self is the build\'s own model, searches once and gives no warning', { skip }, async t => {
   const own = 'openrouter/deepseek/deepseek-v3.2';
   const used = async (setting, prompts, responses = [edit(FIXED), complete()]) => {
-    const run = await build(t, { env: { PI_MODULATOR_WITNESS: setting }, responses, ...(prompts && { prompts }) });
+    const run = await build(t, {
+      env: { PI_MODULATOR_WITNESS: setting, MODULATOR_BUILD_THINKING: 'high', MODULATOR_WITNESS_THINKING: 'off' },
+      responses, ...(prompts && { prompts }),
+    });
     assert.equal(run.reviews.length, 0, 'it replaces the self-review');
     assert.equal(run.finishes[0].details.ok, true, run.finishes[0].text);
     return { ...run, models: run.searches.map(launch => [launch.model, launch.thinking]) };
   };
   const plain = await used('self');
-  assert.deepEqual([plain.models.map(([model]) => model), plain.notices], [[own], []]);
+  assert.deepEqual([plain.models, plain.notices], [[[own, 'off']], []]);
   assert.deepEqual((await used('self:low')).models, [[own, 'low']]);
 
   // The same model under both names searches once. Naming it is what gives the warning.

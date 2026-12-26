@@ -48,6 +48,7 @@ import {
 } from "../src/adapters/pi/spawn-review.mjs";
 import { piStudyOptions, studyCandidatePack } from "../src/adapters/pi/study.mjs";
 import { findWitnesses, replayWitnesses } from "../src/adapters/pi/witness.mjs";
+import { resolveWorkloadThinking } from "../src/config/family-policy.mjs";
 import { loadModelProfiles } from "../src/config/model-profiles.mjs";
 import { isSelfReference, loadUserConfig, parseWitnessModels, resolveWitnessModel } from "../src/config/user-config.mjs";
 import { createEngine } from "../src/core/index.mjs";
@@ -146,6 +147,15 @@ function cliFlagWasPassed(flagName: string): boolean {
 	const long = `--${flagName}`;
 	const prefix = `${long}=`;
 	return process.argv.some((arg) => arg === long || arg.startsWith(prefix));
+}
+
+// Pi exposes the effective level but does not tell extensions whether --model supplied it.
+function modelHasThinkingSuffix(model: ExtensionContext["model"]): boolean {
+	if (!model || cliFlagWasPassed("thinking")) return false;
+	const index = process.argv.lastIndexOf("--model");
+	if (index < 0) return false;
+	const { model: name, thinking } = splitThinking(process.argv[index + 1] ?? "");
+	return Boolean(thinking && (name === model.id || name === formatModelLabel(model)));
 }
 
 function readEnvWithFallback(primary: string, fallback = primary): string | undefined {
@@ -542,6 +552,9 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 		let v2RecordsProblem: string | null = null; // Where and why this activation saves no records.
 		let v2RecordsWarned = false; // Once per session, although packs can reload.
 		let v2FinishAccepted = false;
+		let restoreRoleThinking: (() => void) | null = null;
+		let restoreRepairThinking: (() => void) | null = null;
+		let explicitModelRole: V2Role | null = null;
 		// Requirement IDs of the matrix recorded for the current build; a certification must cover them.
 		let v2MatrixIds: string[] = [];
 		let previousReviewPasses = 0;
@@ -815,6 +828,40 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 			v2Controller = null;
 			v2Engine = null;
 			v2Adapter = null;
+			clearWorkloadThinking();
+		};
+
+		// A review child already received the parent's final choice via --thinking.
+		const applyV2WorkloadThinking = (ctx: ExtensionContext | null, workload: "build" | "review" | "repair") => {
+			if (!ctx?.model || v2ReviewDepth > 0 || v2Mode !== "active" || typeof pi.setThinkingLevel !== "function") return null;
+			if (workload === explicitModelRole) return null;
+			const current = pi.getThinkingLevel();
+			const resolved = resolveWorkloadThinking(formatModelLabel(ctx.model), workload, current);
+			if (!resolved.changed || !resolved.thinking) return null;
+			pi.setThinkingLevel(resolved.thinking as ThinkingLevelName);
+			const applied = pi.getThinkingLevel();
+			// Pi clamps to model capabilities. Preserve any later manual change.
+			return () => {
+				if (current !== applied && pi.getThinkingLevel() === applied) pi.setThinkingLevel(current);
+			};
+		};
+
+		const endRepairThinking = () => {
+			restoreRepairThinking?.();
+			restoreRepairThinking = null;
+		};
+
+		const clearWorkloadThinking = () => {
+			endRepairThinking();
+			restoreRoleThinking?.();
+			restoreRoleThinking = null;
+		};
+
+		const syncRoleThinking = (ctx: ExtensionContext) => {
+			clearWorkloadThinking();
+			if (v2Controller && (v2Role === "build" || v2Role === "review")) {
+				restoreRoleThinking = applyV2WorkloadThinking(ctx, v2Role);
+			}
 		};
 
 		const configureV2 = async (
@@ -861,10 +908,15 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 
 			const reviewModel = getReviewModel();
 			const reviewer = reviewModel ? splitThinking(reviewModel) : null;
-			const reviewRunner = options.reviewRunner ?? ((params: any) =>
-				runPiSubsessionReview({
-					...params, ...(reviewer ? { model: reviewer.model } : {}), thinking: reviewer?.thinking ?? pi.getThinkingLevel(), stateDir, recordsDir, task: buildReviewTask(activeSpec, ctx),
-				}));
+			const reviewRunner = options.reviewRunner ?? ((params: any) => {
+				const targetModel = reviewer ? reviewer.model : (params.model ?? formatModelLabel(ctx.model));
+				const reviewThinking = resolveWorkloadThinking(targetModel, "review", pi.getThinkingLevel(), {
+					explicitThinking: reviewer?.thinking ?? null,
+				}).thinking;
+				return runPiSubsessionReview({
+					...params, ...(reviewer ? { model: reviewer.model } : {}), thinking: reviewThinking, stateDir, recordsDir, task: buildReviewTask(activeSpec, ctx),
+				});
+			});
 			const warnSameModel = (check: string, reference: string, buildModel: string) => {
 				// A program reads JSON output, for example the parent of a subagent.
 				if (splitThinking(reference).model !== buildModel || (!ctx.hasUI && ctx.mode === "json")) return;
@@ -894,7 +946,7 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 				async search({ buildModel, model: reference, ...params }: any) {
 					// The build's model can change during the session, so `self` is resolved at each search.
 					const self = isSelfReference(reference);
-					const model = resolveWitnessModel(reference, buildModel, pi.getThinkingLevel());
+					const model = resolveWitnessModel(reference, buildModel);
 					if (!model) return { skipped: "Pi did not report the provider and model of the build" };
 					const { model: name } = splitThinking(model);
 					if (searched.has(name)) return null;
@@ -1039,6 +1091,15 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 				process.env.PI_MODULATOR_REMINDER_CHANNEL === "tool_result";
 			v2Controller = createPiHookController({
 				...study?.hooks,
+				// Both a completion tool and a plain final reply can start or finish a repair.
+				onFinishResult(result: any) {
+					study?.hooks.onFinishResult(result);
+					if (result.enteredRepairPhase) {
+						restoreRepairThinking ??= applyV2WorkloadThinking(lastCtx, "repair");
+					} else if (result.accepted) {
+						endRepairThinking();
+					}
+				},
 				adapter: v2Adapter,
 				engine: v2Engine,
 				cwd: ctx.cwd,
@@ -1092,6 +1153,7 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 				},
 				ctx,
 			);
+			syncRoleThinking(ctx);
 			study?.activated();
 		};
 
@@ -1793,6 +1855,7 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 
 				const roleLower = rawRole.trim().toLowerCase();
 				v2Role = parseV2Role(rawRole, "chat");
+				explicitModelRole = modelHasThinkingSuffix(ctx.model) ? v2Role : null;
 				v2ChatChosen = parseV2Role(rawRole, "build") === "chat";
 
 				let explicitMode: V2Mode | null = null;
@@ -1841,7 +1904,13 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 		pi.on("model_select", async (event, ctx) => {
 			lastCtx = ctx;
 			if (engineKind === "v2") {
+				// Pi has already installed the new model's own level.
+				const repairing = restoreRepairThinking !== null;
+				restoreRoleThinking = restoreRepairThinking = null;
+				explicitModelRole = null;
 				await v2Controller?.onModelSelect(event, ctx);
+				syncRoleThinking(ctx);
+				if (repairing) restoreRepairThinking = applyV2WorkloadThinking(ctx, "repair");
 				refreshV2ExplainForModel(ctx);
 				showStatus(ctx);
 				return;
@@ -1869,6 +1938,7 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 					v2FinishAccepted = false;
 					v2MatrixIds = [];
 					await v2Controller?.onInput({ text }, ctx);
+					syncRoleThinking(ctx);
 					tellUserConfigProblems(ctx);
 					syncActiveTools();
 					showStatus(ctx);
@@ -2134,6 +2204,7 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 						v2Mode = verb;
 						if (v2Controller) {
 							await v2Controller.handleCommand(verb, ctx);
+							syncRoleThinking(ctx);
 						} else {
 							await initializeV2(ctx, { explicitMode: verb });
 						}
@@ -2351,6 +2422,7 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 						v2FinishAccepted = false;
 						if (v2Controller) {
 							await v2Controller.handleCommand(v2Role, ctx);
+							syncRoleThinking(ctx);
 						} else {
 							await initializeV2(ctx, { explicitMode: v2Mode });
 						}

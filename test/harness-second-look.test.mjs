@@ -334,7 +334,7 @@ test('the CLI opens the second-look model with capped thinking and reports its c
   };
   const { code, stderr } = await runCli(cwd, state, ['build', spec, '--second-look', 'mock/other:xhigh'], openModel);
   assert.equal(code, 0, stderr);
-  assert.deepEqual(opened, [[undefined, undefined], ['mock/other:xhigh', { thinkingCap: 'high' }]]);
+  assert.deepEqual(opened, [[undefined, { workload: 'build' }], ['mock/other:xhigh', { thinkingCap: 'high', workload: 'second_look' }]]);
   assert.doesNotMatch(stderr, /uses the build model/);
   const [run] = readdirSync(join(state, 'runs'));
   const result = JSON.parse(readFileSync(join(state, 'runs', run, 'result.json'), 'utf8'));

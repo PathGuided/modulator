@@ -10,6 +10,7 @@ import {
 import { join } from 'node:path';
 import { createInterface } from 'node:readline';
 import { fileURLToPath } from 'node:url';
+import { resolveWorkloadThinking } from '../../config/family-policy.mjs';
 
 const extension = fileURLToPath(new URL('../../../extensions/modulator.ts', import.meta.url));
 export const REVIEW_TOOLS = ['read', 'grep', 'find', 'ls', 'modulator_review_diff', 'modulator_complete_review'];
@@ -155,11 +156,13 @@ export function splitThinking(reference) {
   return { model, thinking };
 }
 
-/** Model and thinking level of an extra check. Without its own level it uses the build's, and never more than `high`. */
-export function extraCheckModel(reference, buildThinking = null) {
+/** Model and thinking level of an extra check. Without its own level it uses the build's (adjusted by workload policy when set), and never more than `high`. */
+export function extraCheckModel(reference, buildThinking = null, { workload = null, env = process.env } = {}) {
   const { model, thinking } = splitThinking(reference);
-  const wanted = thinking ?? buildThinking;
-  return { model, thinking: ['xhigh', 'max'].includes(wanted) ? 'high' : wanted };
+  const resolved = workload
+    ? resolveWorkloadThinking(model, workload, buildThinking, { env, explicitThinking: thinking }).thinking
+    : (thinking ?? buildThinking);
+  return { model, thinking: ['xhigh', 'max'].includes(resolved) ? 'high' : resolved };
 }
 
 /**
@@ -410,9 +413,9 @@ function secondLookPrompt({ spec, task, diff }) {
  */
 export async function runPiSecondLook({
   root, baseSha = null, model: reference, thinking: buildThinking = null, spec = null, task = '',
-  remainingMs = Infinity, signal = null,
+  remainingMs = Infinity, signal = null, env = process.env,
 }) {
-  const { model, thinking } = extraCheckModel(reference, buildThinking);
+  const { model, thinking } = extraCheckModel(reference, buildThinking, { workload: 'second_look', env });
   if (!task.trim()) return { skipped: 'there is no spec and no user message to compare the change with' };
   const timeoutMs = Math.floor(Math.min(SECOND_LOOK_TIMEOUT_MS, remainingMs));
   if (!(timeoutMs > 0)) return { skipped: 'the time limit was reached' };
