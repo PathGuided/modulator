@@ -1,0 +1,52 @@
+{
+  "id": "paired-invariants",
+  "design": "prospective",
+  "stage": "decision",
+  "field": "Axiomatic program semantics and cognitive search (Dijkstra 1975 weakest preconditions wp(S, R); Newell & Simon 1972 backward goal chaining)",
+  "mechanism": "Invert static invariant review from forward entry-to-exit symbolic execution to backward exit-to-entry weakest-precondition chaining: formulate negated postconditions ¬Ik at commit and error-return sinks, substitute assignments and Math.min/max clamps backward to entry parameters, and require a concrete legal entry witness satisfying wp(C, ¬Ik) before rejecting.",
+  "hypothesis": "Backward weakest-precondition tracing isolates narrow backward-reachable invariant violations hidden behind multi-branch forward fan-out while proving decoy un-clamped sinks unreachable on safe twins, outperforming both direct review and length-matched forward branch tracing.",
+  "trigger": "Static code review or verification of branching stateful modules (120-180 lines with helpers, loops, partial rollbacks, and clamps) against explicit preconditions and postcondition invariants.",
+  "arms": {
+    "direct": "Standard static review of Input Preconditions, Postcondition Invariants I1..I6, and Module C -> JSON {verdict, invariant}.",
+    "forward-branch-trace": "Matched active CoT control: trace execution forward from function entry through each helper call, loop, and branch in sequence (~800-word cap) before outputting JSON {verdict, invariant}.",
+    "backward-wp-trace": "Dijkstra backward weakest-precondition chaining: start from each error/commit sink, propagate negated postconditions wp(S, ¬Ik) backward through assignments and guards to entry parameters (~800-word cap), and reject only when a concrete legal entry input satisfies the backward chain."
+  },
+  "primary": [
+    "forward-branch-trace",
+    "backward-wp-trace"
+  ],
+  "tasks": [
+    "quorum-lease-bug",
+    "quorum-lease-ok",
+    "escrow-waterfall-bug",
+    "escrow-waterfall-ok",
+    "dag-pipeline-bug",
+    "dag-pipeline-ok",
+    "rate-token-broker-bug",
+    "rate-token-broker-ok",
+    "snapshot-gc-compactor-bug",
+    "snapshot-gc-compactor-ok",
+    "circuit-failover-router-bug",
+    "circuit-failover-router-ok"
+  ],
+  "models": [
+    "meta/muse-ember-1.1",
+    "tencent/hy4.1-flash",
+    "deepseek/deepseek-v4.1-flash-1214",
+    "mistralai/mistral-5-nano"
+  ],
+  "repeats": 1,
+  "seed": 519403,
+  "budgetUsd": 0.35,
+  "settings": "OpenRouter pinned routes with allow_fallbacks: false (meta, tencent/fp8, pareto-inference/fp8, mistral/contributor) and strict provider attribution check. Single user-only turn per job, temperature 0.2, max_tokens 24000. Reasoning effort: minimal for Meta and Mistral, low for DeepSeek, none for Tencent HY4.1 Flash (calibrated on 2 disjoint portfolio-margin tasks at 50.0% baseline pass rate with 0 cutoffs). 3 concurrent workers.",
+  "source": "Prospective balanced twin study after disjoint 2-task scratch calibration (settlePortfolioLegs -bug/-ok; 4/8 baseline passes, 0 cutoffs). Six strictly disjoint 122-140 line stateful modules paired (-bug, -ok) across consensus leases, escrow waterfalls, DAG retry caches, token brokers, MVCC WAL compaction, and circuit-breaker canary routers. Exhaustive execution in check.mjs verifies 0 violations on all six -ok tasks and unique violations uniformly spanning I1..I6 on the six -bug tasks.",
+  "outcome": "P requires exact match on both verdict (accept vs reject) and violated invariant (null on -ok; exact I1..I6 on -bug). False accepts, false rejects on -ok, and rejections blaming a non-violated invariant earn F. Malformed JSON earns I; length finish_reason earns C.",
+  "criteria": {
+    "minNetGains": 2,
+    "minImprovedTasks": 2,
+    "maxLosses": 1,
+    "maxCostPerPassRatio": 1.45
+  },
+  "decision": "Evaluate per model against forward-branch-trace under registered criteria (net valid gains >= 2 across >= 2 distinct tasks, <= 1 regression, cost-per-pass <= 1.45x active control). Advance models achieving promising status; hold inconclusive positive/neutral models; retire models where backward tracing is harmful or dominated.",
+  "limits": "Self-contained 122-140 line synchronous JavaScript state-transition modules with explicit preconditions and 6 formal postconditions. Does not directly measure multi-file repository discovery where preconditions and invariants are unstated."
+}

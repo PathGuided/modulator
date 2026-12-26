@@ -1,0 +1,114 @@
+{
+  "planHash": "fc781a1501bcc83cde3c5317e8477f40218cf526266859bd8a0ba3ddc32a4e0b",
+  "date": "2026-12-26",
+  "scores": [
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "unit-test-gate",
+      "marks": "PPPPFFPP",
+      "usd": 0.023406836,
+      "elapsedMs": 125159
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "adversarial-hand-tests",
+      "marks": "PPPPPPPP",
+      "usd": 0.028000284,
+      "elapsedMs": 148747
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "naive-refinement-fuzz",
+      "marks": "FPPPPPPP",
+      "usd": 0.014981572,
+      "elapsedMs": 86918
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "unit-test-gate",
+      "marks": "FFFPFFFF",
+      "usd": 0.0108258185,
+      "elapsedMs": 227283
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "adversarial-hand-tests",
+      "marks": "FPFPFFFF",
+      "usd": 0.014995264,
+      "elapsedMs": 298965
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "naive-refinement-fuzz",
+      "marks": "FPPPFFPF",
+      "usd": 0.0078511565,
+      "elapsedMs": 154785
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "unit-test-gate",
+      "marks": "FPPPPCPP",
+      "usd": 0.0273317454,
+      "elapsedMs": 786378
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "adversarial-hand-tests",
+      "marks": "FPPFPPPP",
+      "usd": 0.034519556448000005,
+      "elapsedMs": 939703
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "naive-refinement-fuzz",
+      "marks": "PPPPPPPP",
+      "usd": 0.0227987622,
+      "elapsedMs": 711537
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "unit-test-gate",
+      "marks": "CPFCCCPP",
+      "usd": 0.022044852,
+      "elapsedMs": 678990
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "adversarial-hand-tests",
+      "marks": "PPPPPPPP",
+      "usd": 0.021755886000000002,
+      "elapsedMs": 627552
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "naive-refinement-fuzz",
+      "marks": "PPPPPCPP",
+      "usd": 0.015373026,
+      "elapsedMs": 462087
+    }
+  ],
+  "finding": "Hoare/Lamport brute-force differential fuzzing inside runTests(Impl) achieved 100% defect-catch sensitivity on non-cutoff builds (12/12 Turn-1 defects caught, 0 escaped) and 0.0% false-alarm rate (0/19 vs 14/24 false alarms and 2 spoiled passes under adversarial-hand-tests), advancing on Tencent HY4.1 Flash (4/8 vs 2/8, -73.8% cost/pass) and DeepSeek V4.1 Flash (8/8 vs 6/8, -50.5% cost/pass) while cutting pooled cost-per-pass by 43.2% ($0.00235 vs $0.00414).",
+  "next": "Advance naive-refinement-fuzz to a build-stage Modulator finish-gate evaluation on HY4.1 Flash and DeepSeek V4.1 Flash; hold Ember 1.1 and Mistral 5 Nano (where cost-per-pass dropped 38.9% and 19.2% and unit-test-gate improved 6->7 and 3->7, but adversarial-hand-tests reached 8/8).",
+  "byModel": {
+    "meta/muse-ember-1.1": {
+      "decision": "hold",
+      "finding": "Ember passed 7/8 under naive-refinement-fuzz ($0.01498, $0.00214/pass; 4/4 Turn-1 defects caught, 3 rescued, 0 false alarms) versus 8/8 under adversarial-hand-tests ($0.02800, $0.00350/pass; 4 false alarms) and 6/8 under unit-test-gate ($0.02341, $0.00390/pass).",
+      "next": "Test allowing up to 2 local VM counterexample repair turns on Ember 1.1 where cost-per-pass is already 38.9% lower than adversarial hand tests."
+    },
+    "tencent/hy4.1-flash": {
+      "decision": "advance",
+      "finding": "HY4.1 Flash doubled passes from 2/8 under adversarial-hand-tests ($0.01500, 3 false alarms, 1 spoiled pass, 0 rescues) and 1/8 under unit-test-gate ($0.01083) to 4/8 under naive-refinement-fuzz ($0.00785; +2 valid F->P gains, 0 losses, 7/7 Turn-1 defects caught, 3 rescued, 0 false alarms), reducing cost per pass by 73.8% ($0.00196 vs $0.00750).",
+      "next": "Advance brute-force refinement differential fuzzing to multi-file stateful build tasks on Tencent HY4.1 Flash."
+    },
+    "deepseek/deepseek-v4.1-flash-1214": {
+      "decision": "advance",
+      "finding": "DeepSeek V4.1 Flash rose from 6/8 under both adversarial-hand-tests ($0.03452; 1 escaped defect, 2 false alarms, 1 spoiled pass) and unit-test-gate ($0.02733) to 8/8 under naive-refinement-fuzz ($0.02280; +2 valid F->P gains on coalescing-interval-map and limit-order-book, 0 losses, 0 false alarms), reducing cost per pass by 50.5% ($0.00285 vs $0.00575).",
+      "next": "Advance brute-force refinement differential fuzzing to build-stage evaluation on DeepSeek V4.1 Flash."
+    },
+    "mistralai/mistral-5-nano": {
+      "decision": "hold",
+      "finding": "Mistral 5 Nano passed 7/8 under naive-refinement-fuzz ($0.01537, $0.00220/pass; 7/7 on completed builds with 1/1 Turn-1 defect rescued, 0 false alarms, 1 Turn-1 cutoff) versus 8/8 under adversarial-hand-tests ($0.02176, $0.00272/pass; 5 false alarms) and 3/8 under unit-test-gate ($0.02204; 4 cutoffs).",
+      "next": "Hold pending prompt-conciseness tuning on Mistral 5 Nano to eliminate the single Turn-1 cutoff while preserving its 19.2% cost-per-pass reduction."
+    }
+  }
+}
