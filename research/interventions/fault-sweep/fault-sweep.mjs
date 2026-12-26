@@ -21,7 +21,7 @@ const here = dirname(fileURLToPath(import.meta.url));
 
 function step(scenario, name, dir, env, out = '-', attempt = 1) {
   return new Promise(done => {
-    const child = spawn(process.execPath, ['--import', join(here, 'fault-preload.mjs'), join(here, 'fault-child.mjs'), scenario, name, dir, out, String(attempt)],
+    const child = spawn(process.execPath, ['--import', new URL('./fault-preload.mjs', import.meta.url).href, join(here, 'fault-child.mjs'), scenario, name, dir, out, String(attempt)],
       { env: { ...process.env, FAULT_ROOT: dir, FAULT_MODE: 'count', ...env }, stdio: ['ignore', 'ignore', 'pipe'] });
     let err = '';
     child.stderr.on('data', chunk => { err = (err + chunk).slice(-4000); });
@@ -64,10 +64,11 @@ export async function sweep(scenarioPath, { max = 40, jobs = 6 } = {}) {
     }
     const calls = clean.calls;
     const picked = calls.length <= max ? calls : Array.from({ length: max }, (_, i) => calls[Math.floor(i * calls.length / max)]);
-    const folders = [...new Set(calls.map(c => c.path.split(sep).slice(0, -1).join(sep)).filter(Boolean))].slice(0, 12);
+    const parents = calls.flatMap(c => c.paths).map(path => path.split(sep).slice(0, -1).join(sep));
+    const folders = [...new Set(parents.filter(Boolean))].slice(0, 12);
     const faults = [
-      ...picked.map(c => ({ label: `call ${c.k} failed once (${c.op} ${c.path})`, env: { FAULT_MODE: 'fail', FAULT_K: String(c.k) } })),
-      ...picked.map(c => ({ label: `process killed before call ${c.k} (${c.op} ${c.path})`, env: { FAULT_MODE: 'kill', FAULT_K: String(c.k) } })),
+      ...picked.map(c => ({ label: `call ${c.k} failed once (${c.op} ${c.paths[0]})`, env: { FAULT_MODE: 'fail', FAULT_K: String(c.k) } })),
+      ...picked.map(c => ({ label: `process killed before call ${c.k} (${c.op} ${c.paths[0]})`, env: { FAULT_MODE: 'kill', FAULT_K: String(c.k) } })),
       ...folders.map(f => ({ label: `every change under ${f}/ failed during the first run`, env: { FAULT_MODE: 'dir', FAULT_DIR: f } })),
     ];
     const findings = [];

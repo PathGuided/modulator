@@ -20,27 +20,36 @@ const under = p => typeof p === 'string' || p instanceof URL || Buffer.isBuffer(
 const denied = (op, path) => Object.assign(new Error(`EACCES: permission denied, ${op} '${path}'`), { code: 'EACCES', errno: -13, syscall: op, path });
 
 // Returns an error to raise, or null. Called before the real operation runs.
-function visit(op, path) {
-  const rel = root && under(path);
-  if (!rel) return null;
+function visit(op, ...targets) {
+  if (!root) return null;
+  const relativePaths = targets.map(under);
+  const paths = relativePaths.filter(Boolean);
+  if (!paths.length) return null;
   seen += 1;
-  if (log) appendLog(log, JSON.stringify({ k: seen, op, path: rel }) + '\n');
-  if (mode === 'dir') return rel === dir || rel.startsWith(dir + sep) ? denied(op, String(path)) : null;
+  if (log) appendLog(log, JSON.stringify({ k: seen, op, paths }) + '\n');
+  if (mode === 'dir') {
+    const blocked = relativePaths.findIndex(rel => rel === dir || rel?.startsWith(dir + sep));
+    return blocked < 0 ? null : denied(op, String(targets[blocked]));
+  }
   if (seen !== target) return null;
   if (mode === 'kill') process.kill(process.pid, 'SIGKILL');
-  return mode === 'fail' ? denied(op, String(path)) : null;
+  return mode === 'fail' ? denied(op, String(targets[0])) : null;
 }
 
 const PATH_OPS = ['writeFile', 'appendFile', 'rename', 'mkdir', 'rm', 'rmdir', 'unlink', 'copyFile', 'link', 'symlink', 'truncate', 'chmod', 'utimes', 'mkdtemp'];
-const where = (op, args) => (['rename', 'copyFile', 'link', 'symlink'].includes(op) ? args[1] : args[0]);
+function visitPath(op, args) {
+  // A rename removes one directory entry and creates another in a single call.
+  if (op === 'rename') return visit(op, args[1], args[0]);
+  return visit(op, ['copyFile', 'link', 'symlink'].includes(op) ? args[1] : args[0]);
+}
 const writes = flags => typeof flags === 'string' ? /[wa+]/.test(flags) : typeof flags === 'number' && (flags & 3) !== 0;
 const HANDLE_OPS = ['write', 'writeFile', 'appendFile', 'sync', 'datasync', 'truncate', 'writev'];
 
 for (const op of PATH_OPS) {
   const real = fs.promises[op];
-  if (real) fs.promises[op] = async (...args) => { const e = visit(op, where(op, args)); if (e) throw e; return real(...args); };
+  if (real) fs.promises[op] = async (...args) => { const e = visitPath(op, args); if (e) throw e; return real(...args); };
   const realSync = fs[op + 'Sync'];
-  if (realSync) fs[op + 'Sync'] = (...args) => { const e = visit(op, where(op, args)); if (e) throw e; return realSync(...args); };
+  if (realSync) fs[op + 'Sync'] = (...args) => { const e = visitPath(op, args); if (e) throw e; return realSync(...args); };
 }
 const realOpen = fs.promises.open;
 fs.promises.open = async (path, flags = 'r', ...rest) => {

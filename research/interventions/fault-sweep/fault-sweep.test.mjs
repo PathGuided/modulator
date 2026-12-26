@@ -23,11 +23,11 @@ const replaces = head + `export function run(dir) {
   renameSync(join(dir, 'data.json.tmp'), join(dir, 'data.json'));
 }`;
 
-async function sweepOf(source) {
+async function sweepOf(source, options) {
   const folder = mkdtempSync(join(tmpdir(), 'fault-sweep-test-'));
   try {
     writeFileSync(join(folder, 'scenario.mjs'), source);
-    return await sweep(join(folder, 'scenario.mjs'));
+    return await sweep(join(folder, 'scenario.mjs'), options);
   } finally {
     rmSync(folder, { recursive: true, force: true });
   }
@@ -45,6 +45,31 @@ test('a store that marks work done before storing it loses records after a faile
 
 test('a store that replaces its file in one step has no findings', async () => {
   assert.deepEqual((await sweepOf(replaces)).findings, []);
+});
+
+// node --test --test-name-pattern='cross-folder rename' research/interventions/fault-sweep/fault-sweep.test.mjs
+test('a cross-folder rename counts once and can be denied by either folder', async () => {
+  const { calls, faults, findings } = await sweepOf(`
+    import { mkdir, rename, writeFile } from 'node:fs/promises';
+    import { existsSync } from 'node:fs';
+    import { join } from 'node:path';
+    export async function setup(dir) {
+      await mkdir(join(dir, 'pending'));
+      await mkdir(join(dir, 'sent'));
+      await writeFile(join(dir, 'pending', 'record'), '1');
+    }
+    export async function run(dir, attempt) {
+      // Deliberately skip recovery so every blocked move is observable.
+      if (attempt === 1) await rename(join(dir, 'pending', 'record'), join(dir, 'sent', 'record'));
+    }
+    export const observe = dir => existsSync(join(dir, 'sent', 'record'));
+  `, { max: 0 }); // Only the two folder faults are needed here.
+  assert.equal(calls, 1);
+  assert.equal(faults, 2);
+  for (const folder of ['pending', 'sent']) {
+    const finding = findings.find(f => f.fault === `every change under ${folder}/ failed during the first run`);
+    assert.equal(finding?.got, false, folder);
+  }
 });
 
 test('a scenario whose observation changes between clean runs is refused', async () => {
