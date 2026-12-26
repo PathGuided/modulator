@@ -28,7 +28,29 @@ export function trialProfiles(plan, { model, arm }) {
   return interventions.length ? [{ target: targetFor(plan, model), interventions }] : [];
 }
 
+// An effort study changes one inference setting within a fixed route. Reminder
+// profiles instead require that setting to stay fixed across both arms.
+function checkEffort(plan) {
+  const e = plan.effort;
+  if (plan.profile !== undefined || Object.keys(plan.arms).length !== 2 ||
+      !exactKeys(e, ['workload','maxTokens','temperature','routes']) ||
+      typeof e.workload !== 'string' || !/^[a-z0-9]+(-[a-z0-9]+)*$/.test(e.workload) ||
+      !Number.isSafeInteger(e.maxTokens) || e.maxTokens < 1 ||
+      !Number.isFinite(e.temperature) || e.temperature < 0 || e.temperature > 2 ||
+      !exactKeys(e.routes, plan.models)) throw new Error('Invalid reasoning effort comparison');
+  const order = ['none','minimal','low','medium','high','xhigh','max'];
+  for (const model of plan.models) {
+    const route = e.routes[model];
+    if (!exactKeys(route, ['pin','provider','levels']) ||
+        ![route.pin, route.provider].every(s => typeof s === 'string' && s.trim()) ||
+        !exactKeys(route.levels, plan.primary)) throw new Error('Incomplete reasoning route for ' + model);
+    const [base, reduced] = plan.primary.map(arm => order.indexOf(route.levels[arm]));
+    if (reduced < 0 || base <= reduced) throw new Error('Expected higher then lower reasoning effort for ' + model);
+  }
+}
+
 export function checkStudy(plan) {
+  if (plan.effort !== undefined) checkEffort(plan);
   const c = plan.criteria;
   if (c !== undefined && (!exactKeys(c, ['minNetGains','minImprovedTasks','maxLosses','maxCostPerPassRatio']) ||
       !Number.isInteger(c.minNetGains) || c.minNetGains < 1 ||

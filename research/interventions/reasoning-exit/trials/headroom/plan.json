@@ -1,0 +1,66 @@
+{
+  "id": "headroom",
+  "design": "prospective",
+  "stage": "build",
+  "field": "Treatment effect heterogeneity",
+  "mechanism": "Change reasoning effort alone within each model and workload at a fixed total response allowance.",
+  "hypothesis": "With twice the response allowance, low reasoning should recover passes and narrow the advantage of minimal on Ember and Nano. Minimal may still cost less per pass.",
+  "trigger": "Rewrite the whole public TypeScript module after a contract change.",
+  "arms": {
+    "low": "Low reasoning.",
+    "reduced": "Lowest supported reasoning effort on the same route."
+  },
+  "primary": [
+    "low",
+    "reduced"
+  ],
+  "models": [
+    "meta/muse-ember-1.1",
+    "mistralai/mistral-5-nano"
+  ],
+  "tasks": [
+    "ticket-owner",
+    "ticket-reopen",
+    "ticket-snooze",
+    "ticket-escalate",
+    "row-layout",
+    "merge-keys",
+    "archive-level",
+    "batch-index",
+    "audio-gain",
+    "caption-source",
+    "poster-offset",
+    "encoder-rate"
+  ],
+  "seed": 830212,
+  "repeats": 1,
+  "budgetUsd": 0.05,
+  "settings": "OpenRouter with only the indicated pin and no fallbacks. Fresh isolated user calls with identical prompts within each pair. Up to three workers per model. Stop dispatch on route, transport or billing error. No retries.",
+  "effort": {
+    "workload": "typescript-union-full",
+    "maxTokens": 3072,
+    "temperature": 0.3,
+    "routes": {
+      "meta/muse-ember-1.1": {
+        "pin": "meta",
+        "provider": "Meta",
+        "levels": {
+          "low": "low",
+          "reduced": "minimal"
+        }
+      },
+      "mistralai/mistral-5-nano": {
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "levels": {
+          "low": "low",
+          "reduced": "minimal"
+        }
+      }
+    }
+  },
+  "source": "Fresh calls on the same constraint-loss/novel fixtures and prompts as reasoning-exit/declarations. Select the two routes where minimal recovered every cutoff. This tests sensitivity to the requested cap on known tasks.",
+  "outcome": "Pass a type-only module through TypeScript 5.9.3 project and external consumer checks. Count all five healthy originals separately.",
+  "decision": "Advance reduced effort for replication per model only with at least 10/12 passes, every clean case passed, zero paired losses and either two more passes at no higher USD per pass or at least 25% lower USD per pass. Include all charges. Missing costs per pass hold. Separate cutoff recovery from corrections.",
+  "limits": "One new draw per condition. Selected routes. Different caps are in separate time blocks. Only compare effort within each block. Host costs and latency excluded."
+}
