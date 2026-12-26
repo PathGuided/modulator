@@ -1,0 +1,68 @@
+import { readFileSync } from 'node:fs';
+import { score } from '../../trials/paired.mjs';
+import { sumUsd, digest } from '../../trials/registry.mjs';
+import { tasks } from './screen.mjs';
+
+const read = file => JSON.parse(readFileSync(new URL(file, import.meta.url)));
+const plan = id => read('./trials/' + id + '/plan.json');
+const correct = mark => Number(mark === 'P');
+const net = r => correct(r.mark) - correct(r.initial);
+const state = r => r.surprise ? 'identity' : r.drift ? 'flags' : 'quiet';
+
+// Estimate incremental passes per dollar using ONLY the first two families.
+// Add two neutral observations to shrink estimates supported by few examples.
+function rank(train, test) {
+  const value = row => {
+    const peers = train.filter(r => state(r) === state(row) && r.calls.length === 2);
+    if (!peers.length || row.calls.length < 2) return -Infinity;
+    const effect = peers.reduce((s, r) => s + net(r), 0) / (peers.length + 2);
+    return effect / (sumUsd(peers.map(r => r.calls[1])) / peers.length);
+  };
+  return [...test].sort((a, b) => value(b) - value(a)).slice(0, 6).map(r => r.task);
+}
+
+export function analyze(log) {
+  const a = plan('surprise'), b = plan('value');
+  if (log.planHash !== digest(a) || log.outcomes.length !== a.models.length * tasks.length) throw new Error('Unmatched study');
+  const policy = { surprise: [], value: [] };
+  const summary = [];
+  for (const model of a.models) {
+    const rows = tasks.map(task => log.outcomes.find(r => r.model === model && r.task === task));
+    for (const r of rows) {
+      if (!r || ![1,2].includes(r.calls.length) || r.calls.some(c => c.model !== model || c.usd <= 0) ||
+          Math.abs(sumUsd(r.calls) - r.usd) > 1e-10) throw new Error('Incomplete call trace');
+    }
+    const train = rows.slice(0,12), test = rows.slice(12);
+    const selected = rank(train, test);
+    const tracks = [
+      [a, rows, { always: () => true, surprise: r => r.surprise, combined: r => r.surprise || r.drift, never: () => false }],
+      [b, test, { alternating: (_, i) => i % 2 === 0, value: r => selected.includes(r.task), always: () => true, never: () => false }],
+    ];
+    for (const [p, block, methods] of tracks) {
+      const base = block.reduce((s, r) => s + correct(r.initial), 0);
+      const expected = base + block.reduce((s,r) => s + net(r), 0) / 2;
+      for (const [arm, review] of Object.entries(methods)) {
+        const decisions = block.map((r, i) => {
+          const called = review(r, i) && r.calls.length > 1;
+          const mark = called ? r.mark : r.initial;
+          const usd = called ? r.usd : r.calls[0].usd;
+          return { task: r.task, model, arm, repeat: 1, mark, usd, called,
+            lost: r.mark === 'P' && mark !== 'P', missed: !called && mark === 'F' };
+        });
+        policy[p.id].push(...decisions);
+        const passes = decisions.filter(r => r.mark === 'P').length;
+        summary.push({ study:p.id, model, arm, passes, reviews:decisions.filter(r=>r.called).length,
+          skippedWrong:decisions.filter(r=>r.missed).length, lossesVsAlways:decisions.filter(r=>r.lost).length,
+          usd:sumUsd(decisions), perPass:sumUsd(decisions)/passes,
+          ...(p===b ? { expectedRandom:expected } : {}) });
+      }
+    }
+  }
+  const cards = [a,b].map(p => score(p,{ date:log.date, planHash:digest(p), outcomes:policy[p.id] }));
+  return { cards, summary, calls:log.outcomes.flatMap(r=>r.calls).length, billed:sumUsd(log.outcomes) };
+}
+
+if (import.meta.main) {
+  const data = analyze(read(process.argv[2] ?? './trials/surprise/traces.json'));
+  console.log(JSON.stringify(data,null,2));
+}
