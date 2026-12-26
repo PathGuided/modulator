@@ -1,9 +1,11 @@
 import assert from 'node:assert/strict';
-import { cases } from '../test-recognition/transfer.mjs';
+import { cases as twins } from '../test-recognition/transfer.mjs';
+import { cases as varied } from './replication.mjs';
 import { study } from '../test-recognition/screen.mjs';
 
+export const sets = {twins,varied};
+const cases = [...twins,...varied];
 const direct = study(cases);
-export const tasks = cases.map(c=>c.id);
 const fixture = id => cases.find(c=>c.id===id);
 export const kinds = ['correct','buggy'];
 
