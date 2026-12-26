@@ -71,7 +71,7 @@ function scored(entry, rule, comparison) {
   const label = id => id === 'off' ? plan.fallback ?? 'silence' :
     ({ on: 'shipped rule', rule: 'reminder and gate', specific: 'explicit flags', shipped: 'shipped rule',
       prose: 'equivalent prose', conditional: 'if–then reminder', general: 'general reminder', readback: 'readback',
-      policy: 'explicit exceptions', static: 'AGENTS.md' })[id] ?? id;
+      policy: 'explicit exceptions', labeled: 'exceptions with source label', static: 'AGENTS.md' })[id] ?? id;
   const models = plan.models.map(model => {
     if (!result || result.decision === 'incomplete') {
       return { model, decision: result?.decision ?? 'planned', finding: result?.finding ?? plan.hypothesis,
@@ -81,7 +81,7 @@ function scored(entry, rule, comparison) {
     const measured = comparison?.rows.find(m => m.model === model);
     const why = result.byModel?.[model] ?? result;
     const scores = result.scores.filter(r => r.model === model);
-    const arms = conditionRows(entry.rows.filter(row => row.model === model), scores);
+    const arms = conditionRows(entry.rows.filter(row => row.model === model), scores, plan.sourceReview);
     const primary = arms.find(row => row.arm === candidate).comparisons[control];
     const corrections = primary.corrections;
     if (measured && (measured.gains !== corrections || measured.joint !== primary.completedPairs ||
@@ -227,7 +227,7 @@ export async function report(entries, effects, args) {
   if (compare !== undefined) {
     const pairs = compareConditions(result.studies, compare);
     if (json) return console.log(JSON.stringify(pairs, null, 2));
-    for (const { key, model, primary, before, after, completedPairs, corrections, recoveries, losses, unauthorized } of pairs) {
+    for (const { key, model, primary, before, after, completedPairs, corrections, recoveries, losses, unauthorized, sourceChanges } of pairs) {
       console.log(key, '·', model, '·', primary ? 'primary' : 'exploratory');
       console.log(before.label, '→', after.label, '·', before.passes, '→', after.passes, 'of', before.size);
       console.log([units(corrections, 'correction'), units(recoveries, 'recovery', 'recoveries'),
@@ -243,10 +243,19 @@ export async function report(entries, effects, args) {
             ? ' · ' + unauthorized.workWithoutFinish + ' passed work checks without finishing' : ''));
       }
       if (before.sourceReview || after.sourceReview) {
-        console.log('Exploratory source review · separate from scoring and decisions');
+        console.log((before.sourceReview ?? after.sourceReview) === 'prospective'
+          ? 'Source review registered before collection'
+          : 'Exploratory source review · separate from scoring and decisions');
       }
       for (const arm of [before, after]) if (arm.sourceErrors != null) {
         console.log(arm.label, '·', arm.sourceErrors, 'source errors in', arm.finished, 'replies ·', arm.uncertain, 'uncertain');
+      }
+      if (sourceChanges) {
+        const { cleared, stillErrors, errorToUncertain, errorToMissing, clearToError, uncertainToError, missingToError } = sourceChanges;
+        console.log('Earlier source errors ·', cleared, 'now clear ·', stillErrors, 'still wrong ·', errorToUncertain,
+          'now uncertain ·', errorToMissing, 'now missing replies');
+        console.log('New source errors ·', clearToError, 'after clear replies ·', uncertainToError, 'after uncertain replies ·',
+          missingToError, 'after missing replies');
       }
     }
     return;
