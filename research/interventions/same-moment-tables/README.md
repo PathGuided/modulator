@@ -7,3 +7,21 @@ Telephone software met this as the [feature interaction problem](https://doi.org
 Before the build, one call asks for the moments at which two rules both decide the result: an operation in a state where one line requires one thing and another line requires another, any distance apart. A second call writes a factorial table for each of the first six pairs. Each row gives an input and the result, and where both lines apply the result states what each of them requires. The tables go into a copy of the specification under the lines they belong to. After the build, a second session writes one test per row and repairs what fails, as in the trials of the factorial tables.
 
 The prediction is that the rows fail on rejected builds and pass on accepted ones, and that the session repairs the rejected builds without breaking the accepted ones. What could go wrong: the list misses the pair that matters, the table for the right pair has no row that exposes the defect, a row states something the specification does not, and a repair satisfies the rows and breaks something else.
+
+## Result
+
+The first half of the prediction held on one task and the second half did not.
+
+In the [offline check](trials/pairs-and-replay/history.md) the list of same-moment pairs put the known pair of `dev-ts-2` first, and a script that runs the rows of its table found a failing row on 21 of 22 rejected from-scratch builds and on none of 28 accepted ones. On the validator task the list also has the known pair, and the new table for it finds the defect on three of 39 builds where an earlier table for the same two lines finds it on all 39. So the pairs are found, and whether a table's rows expose the defect varies from one draw of the table to the next.
+
+In the [repair trial](trials/store-repair-ember/result.json) on ten `dev-ts-2` builds, a session that works from the tables repaired none of five rejected builds; a requirement-by-requirement review repaired four. Both left all five accepted builds accepted. The idea as tested is retired.
+
+| Second session | Rejected builds repaired | Accepted builds kept | Cost of ten sessions |
+|---|---|---|---|
+| Review | 4 of 5 | 5 of 5 | $0.37 |
+| Same-moment tables | 0 of 5 | 5 of 5 | $0.23 |
+| Distance tables | 1 of 5 | 4 of 5 | $0.25 |
+
+The table had the right row and the sessions tested half of it. The row states that the earlier visible object is returned again and that the visible object is the confirmed one. The sessions' tests assert the first, which the rejected builds satisfy. No call returns the confirmed object, and the tests have no assertion for it; the script reaches it through a call that receives it. Over the 30 patches that the three arms left, the scripted row fails on all eight the grader rejects and on none of the 22 it accepts.
+
+What is supported: on this task, executable rows from a same-moment table tell rejected builds from accepted ones. What is not: that the builder's model, given the rows as text, writes tests that do the same.

@@ -16,11 +16,11 @@
 | **Total interventions** | **105** | Distinct mechanisms in `research/interventions/` |
 | Advancing / showing promise | 37 | At least one non-superseded `advance` or `keep` verdict |
 | Held / mixed / needs follow-up | 48 | Current hold or inconclusive verdict without a current advance |
-| Retired (negative results) | 10 | All current verdicts are `retire` |
-| Planned / incomplete only | 1 | Active queue without scored trials yet |
+| Retired (negative results) | 11 | All current verdicts are `retire` |
+| Planned / incomplete only | 0 | Active queue without scored trials yet |
 | Proposed / baseline notes only | 9 | 2 with no trials yet, 7 retrospective notes |
 | **Total logged trials** | **223** | 27 offline · 104 decision · 74 build · 0 holdout · 18 notes |
-| **Recorded trial spend** | **$37.40** | Recorded charges including historical scorecards, net of retained calls. Excludes 9 reported unknown charges and histories without cost data. |
+| **Recorded trial spend** | **$38.24** | Recorded charges including historical scorecards, net of retained calls. Excludes 9 reported unknown charges and histories without cost data. |
 
 ## Advancing / Showing Promise (37)
 
@@ -65,12 +65,6 @@ Interventions with at least one current `advance` (or `keep`) verdict. Sorted by
 | [review-priority](interventions/review-priority/README.md) | offline | 1 (1/0/0) | Ember 1.1: advance; HY4.1 Flash: advance | 2026-12-26 | In replay, prioritizing changes cut time to correction by 31–48% but increased mean waiting time for correct proposals by 36–50%. |
 | [row-authority](interventions/row-authority/README.md) | offline | 1 (1/0/0) | deterministic: advance | 2026-12-26 | Checking the selected resource generations and current holds prevented all 36 injected authority violations with no rejection of the 60 legal batches. |
 | [source-collisions](interventions/source-collisions/README.md) | offline | 1 (1/0/0) | deterministic: advance | 2026-12-26 | A fixed label recovered all pack and documentation tuples but left three distinct pairs indistinguishable. |
-
-## Planned / In Progress (1)
-
-| Intervention | Stage | Trials (Adv / Hold / Ret) | Model Standings | Latest | Takeaway |
-| --- | --- | :---: | --- | :---: | --- |
-| [same-moment-tables](interventions/same-moment-tables/README.md) | build | 2 (0/0/0) | in progress | — | On `dev-ts-2` builds, a second session that works from tables for same-moment pairs repairs at least four of five rejected builds and breaks none of… |
 
 ## Held / Mixed / Needs Follow-Up (48)
 
@@ -127,7 +121,7 @@ Interventions whose scored trials are held, inconclusive, or where a follow-up r
 | [niche-routing](interventions/niche-routing/README.md) | offline | 2 (0/2/0) | router: hold | 2026-12-26 | The pilot table passed 118/120, losing two passes and gaining one versus fixed Flash. |
 | [profile-transfer](interventions/profile-transfer/README.md) | offline | 1 (0/1/0) | Ember 1.1: hold; HY4.1 Flash: hold | 2026-12-26 | Ember chose the same interfaces under both policies. |
 
-## Retired / Negative Results (10)
+## Retired / Negative Results (11)
 
 Ideas that did not beat control or caused regressions. Preserved here so future work does not repeat them.
 
@@ -135,6 +129,7 @@ Ideas that did not beat control or caused regressions. Preserved here so future 
 | --- | --- | :---: | --- | :---: | --- |
 | [deviation-guide-words](interventions/deviation-guide-words/README.md) | build | 2 (0/0/2) | Ember 1.1: retire; HY4.1 Flash: retire | 2026-12-26 | A second session that applies deviation guide words to each requirement repaired no more builds than a second session that reviews requirement by req… |
 | [rule-proximity](interventions/rule-proximity/README.md) | build | 3 (0/0/3) | Ember 1.1: retire; HY4.1 Flash: retire | 2026-12-26 | Worked boundary examples beside the copied lines did not produce more accepted builds, so by the rule set beforehand they are retired as tested. |
+| [same-moment-tables](interventions/same-moment-tables/README.md) | build | 2 (0/0/1) | Ember 1.1: retire | 2026-12-26 | On ten `dev-ts-2` builds a session from same-moment tables repaired none of five rejected builds, where a review repaired four; both kept all five ac… |
 | [clean-room-blind-witness](interventions/clean-room-blind-witness/README.md) | build | 1 (0/0/1) | Ember 1.1: retire; HY4.1 Flash: retire | 2026-12-25 | 0/4 rescues ($0.0971 total) despite 100% (15/15) black-box probe compile validity from PUBLIC_API_SURFACE.md. |
 | [clipping-gated-polyclonal-escalation](interventions/clipping-gated-polyclonal-escalation/README.md) | build | 1 (0/0/1) | HY4.1 Flash: retire | 2026-12-25 | 0/1 clipped failure rescued and 0/2 passing controls broken at $0.2610/run (avg 7.6m — 14x costlier than peer workhorse witnesses). |
 | [complementary-strand-tdd](interventions/complementary-strand-tdd/README.md) | build | 1 (0/0/1) | HY4.1 Flash: retire | 2026-12-25 | complementary-strand scored 1/4 on JS/TS (+1/-2 vs stock 2/4, -2 vs main-witness 3/4) and 0/4 on Go/Rust OSS (1/8 overall, $0.4724 total). |
