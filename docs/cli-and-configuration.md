@@ -55,7 +55,8 @@ modulator check-spec spec.md --items /tmp/items.json --answers /tmp/answers.json
 - `--model <provider/model[:thinking]|auto>`: model to inspect the spec (recommended: the build model; default: `auto`). Runs Pi with `--no-tools` in an empty temporary directory with foreign credentials scrubbed.
 - `--max-items <1..12>`: maximum two-way ambiguities to list (default: `12`).
 - `--items <path>`: reuse saved `--json` output from an earlier run offline without another model call.
-- `--answers <path>` + `--out <path>`: apply author choices (`"A"`, `"B"`, `"skip"`, or custom text) and write a spec copy with `## Settled readings` prepended (requires `--force` to overwrite an existing file).
+- `--answers <path>` requires the `--items` file you reviewed. A new inspection can change the order of the items or swap A and B. Map item numbers to `"A"`, `"B"`, `"skip"`, or custom text.
+- `--out <path>` writes a spec copy with the selected readings prepended under `## Settled readings`. It requires `--answers` and only overwrites an existing file with `--force`.
 
 ## Standalone witness check (`modulator witness`)
 

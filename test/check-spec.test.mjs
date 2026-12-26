@@ -1,6 +1,6 @@
 import './clear-settings.mjs';
 import assert from 'node:assert/strict';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, readlinkSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { delimiter, join } from 'node:path';
 import test from 'node:test';
@@ -93,6 +93,52 @@ test('resolveSettledAnswers and prependSettledReadings apply author choices idem
   assert.match(buildAmbiguityPrompt(spec, { maxItems: 5 }), /at most 5 sentences/);
 });
 
+// node --test --test-name-pattern='requires saved items' test/check-spec.test.mjs
+test('check-spec requires saved items before applying numbered answers or calling a model', async (t) => {
+  const dir = makeTempDir(t);
+  const spec = join(dir, 'spec.md');
+  writeFileSync(spec, 'Retry up to three times.');
+  let calls = 0;
+  await assert.rejects(cmdCheckSpec([spec], { model: 'example/model', answers: join(dir, 'answers.json') }, {}, {
+    env: {},
+    runModel: async () => { calls++; return { items: [] }; },
+  }), /--answers requires --items/);
+  assert.equal(calls, 0);
+});
+
+// node --test --test-name-pattern='keeps private input' test/check-spec.test.mjs
+test('check-spec keeps private input out of validation errors', async (t) => {
+  const dir = makeTempDir(t);
+  const spec = join(dir, 'spec.md');
+  const items = join(dir, 'items.json');
+  const bad = join(dir, 'invalid.json');
+  writeFileSync(spec, 'Retry up to three times.');
+  writeFileSync(items, '{"items":[]}');
+  writeFileSync(bad, 'xSecret42');
+  for (const args of [['--model', 'xSecret42'], ['--items', bad], ['--items', items, '--answers', bad]]) {
+    let output = '';
+    const code = await runCli(['check-spec', spec, ...args, '--json'], { stdout: text => { output += text; } });
+    assert.equal(code, 1);
+    assert.doesNotMatch(JSON.parse(output).error, /xSecret42/);
+  }
+});
+
+// node --test --test-name-pattern='dangling output' test/check-spec.test.mjs
+test('check-spec preserves a dangling output symlink unless forced', { skip: process.platform === 'win32' }, async (t) => {
+  const dir = makeTempDir(t);
+  const spec = join(dir, 'spec.md');
+  const flags = { items: join(dir, 'items.json'), answers: join(dir, 'answers.json'), out: join(dir, 'copy.md') };
+  writeFileSync(spec, 'Retry up to three times.');
+  writeFileSync(flags.items, '{"items":[]}');
+  writeFileSync(flags.answers, '{}');
+  symlinkSync('missing.md', flags.out);
+  const io = { stdout() {} };
+  await assert.rejects(cmdCheckSpec([spec], flags, io), /already exists/);
+  assert.equal(readlinkSync(flags.out), 'missing.md');
+  await cmdCheckSpec([spec], { ...flags, force: true }, io);
+  assert.equal(readFileSync(flags.out, 'utf8'), 'Retry up to three times.');
+});
+
 test('modulator check-spec CLI runs --no-tools Pi with scrubbed credentials and writes settled spec offline', async (t) => {
   const dir = makeTempDir(t);
   const specPath = join(dir, 'spec.md');
@@ -158,6 +204,7 @@ console.log(JSON.stringify({
 
   const seen = JSON.parse(readFileSync(capture, 'utf8'));
   assert.ok(seen.argv.includes('--no-tools'));
+  assert.equal(seen.argv[seen.argv.indexOf('--provider') + 1], 'openai');
   assert.equal(seen.foreignKey, null);
   assert.equal(seen.modelKey, 'openai-ok');
 

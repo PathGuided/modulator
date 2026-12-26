@@ -144,7 +144,7 @@ Commands:
         --max-items <1..12>    Maximum ambiguities to list (default: 12)
         --timeout-ms <ms>      Time limit for the model call (default: 180000)
         --items <path>         Reuse saved --json output from an earlier check-spec run (offline)
-        --answers <path>       JSON map of item number to "A", "B", "skip", or custom text
+        --answers <path>       JSON map of item number to "A", "B", "skip", or custom text (requires --items)
         --out <path>           Write spec copy with ## Settled readings prepended (requires --answers)
         --force                Allow overwriting an existing --out file
         --json                 Emit structured JSON output

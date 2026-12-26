@@ -3,9 +3,9 @@
 // Implements the interactive pre-build check supported by `research/interventions/settled-readings`:
 // never auto-votes silently; presents concrete A/B situations and the model's default assumption
 // for the author to settle before running a build.
-import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join, resolve } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import { isolatedEnv } from '../adapters/pi/witness.mjs';
 import { THINKING_PREFIX, extraCheckModel, parseModelJson, runPiOnce } from '../adapters/pi/spawn-review.mjs';
 import { RE_MODEL_REFERENCE } from '../config/user-config.mjs';
@@ -30,6 +30,27 @@ function readUtf8File(filePath, label) {
   }
   if (!text.trim()) throw new Error(`${label} ${full} is empty.`);
   return { path: full, text };
+}
+
+function readJsonFile(filePath, label) {
+  const { path, text } = readUtf8File(filePath, label);
+  try {
+    return JSON.parse(text);
+  } catch {
+    // JSON.parse errors can include excerpts from the file.
+    throw new Error(`Invalid ${label} ${path}.`);
+  }
+}
+
+function writeSettledSpec(path, text, force) {
+  if (force) return writeFileAtomic(path, text);
+  mkdirSync(dirname(path), { recursive: true, mode: 0o700 });
+  try {
+    writeFileSync(path, text, { flag: 'wx', mode: 0o600 });
+  } catch (error) {
+    if (error.code !== 'EEXIST') throw error;
+    throw new Error(`Output file already exists: ${path}. Pass --force to overwrite.`);
+  }
 }
 
 function readMaxItems(value) {
@@ -196,7 +217,8 @@ async function queryModelForAmbiguities({ specText, modelReference, maxItems, ti
   const args = [
     '--mode', 'json', '--no-session', '--no-approve', '--no-extensions', '--no-tools',
     '--no-mcp', '--no-skills', '--no-prompt-templates', '--no-themes', '--no-context-files',
-    '--model', model, ...(thinking ? ['--thinking', thinking] : []), '-p',
+    // Another provider may recognize the entire qualified name as a model ID.
+    '--provider', model.split('/', 1)[0], '--model', model, ...(thinking ? ['--thinking', thinking] : []), '-p',
   ];
 
   let finalText = null;
@@ -231,7 +253,7 @@ async function queryModelForAmbiguities({ specText, modelReference, maxItems, ti
   }
 }
 
-function formatTextReport(result) {
+function formatTextReport(result, savedItems) {
   const lines = [
     `Spec ambiguity check: ${result.spec}`,
     ...(result.model ? [`Model: ${result.model}`] : []),
@@ -256,7 +278,8 @@ function formatTextReport(result) {
   if (result.out) {
     lines.push(`Wrote settled spec: ${result.out}`);
   } else if (result.items.length > 0) {
-    lines.push('Next: create an answers JSON (e.g. {"1":"A","2":"B"}) and run with --answers <file> --out <settled.md> to prepend settled readings.');
+    if (!savedItems) lines.push('Run again with --json > items.json and review the saved list. The order and choices may change.');
+    lines.push('Use the numbers in the saved list to write answers.json (e.g. {"1":"A","2":"B"}). Then run with --items <saved-list> --answers answers.json --out <settled.md>.');
   }
   return `${lines.join('\n')}\n`;
 }
@@ -276,6 +299,9 @@ export async function cmdCheckSpec(positionals, flags, io, { env = process.env, 
   if (flags.out && !flags.answers) {
     throw new Error('--out requires --answers <json> so only author-settled readings are written.');
   }
+  if (flags.answers && !flags.items) {
+    throw new Error('--answers requires --items <json>. Save the inspection with --json and answer the numbered items in that file.');
+  }
 
   const maxItems = readMaxItems(flags['max-items']);
   const timeoutMs = readTimeout(flags['timeout-ms']);
@@ -286,16 +312,10 @@ export async function cmdCheckSpec(positionals, flags, io, { env = process.env, 
   let costUsd = null;
 
   if (flags.items) {
-    const saved = readUtf8File(flags.items, 'items JSON');
-    let parsed;
-    try {
-      parsed = JSON.parse(saved.text);
-    } catch (error) {
-      throw new Error(`Invalid items JSON ${saved.path}: ${error.message}`);
-    }
+    const parsed = readJsonFile(flags.items, 'items JSON');
     const rawItems = Array.isArray(parsed) ? parsed : parsed?.items;
     items = parseAmbiguityList(JSON.stringify({ items: rawItems }), { maxItems });
-    if (items === null) throw new Error(`Items JSON ${saved.path} does not contain a valid "items" array.`);
+    if (items === null) throw new Error(`Items JSON ${resolve(flags.items)} does not contain a valid "items" array.`);
     modelUsed = typeof parsed?.model === 'string' ? parsed.model : null;
   } else {
     let chosen = flags.model ? String(flags.model).trim() : 'auto';
@@ -306,7 +326,7 @@ export async function cmdCheckSpec(positionals, flags, io, { env = process.env, 
       }
       chosen = picked.model;
     } else if (!RE_MODEL_REFERENCE.test(chosen)) {
-      throw new Error(`Invalid --model "${chosen}". Expected <provider/model[:thinking]> or auto.`);
+      throw new Error('Invalid --model. Expected <provider/model[:thinking]> or auto.');
     }
     modelUsed = chosen;
 
@@ -340,21 +360,10 @@ export async function cmdCheckSpec(positionals, flags, io, { env = process.env, 
   let settled = [];
   let outPath = null;
   if (flags.answers) {
-    const answersFile = readUtf8File(flags.answers, 'answers JSON');
-    let answersObj;
-    try {
-      answersObj = JSON.parse(answersFile.text);
-    } catch (error) {
-      throw new Error(`Invalid answers JSON ${answersFile.path}: ${error.message}`);
-    }
-    settled = resolveSettledAnswers(items, answersObj);
+    settled = resolveSettledAnswers(items, readJsonFile(flags.answers, 'answers JSON'));
     if (flags.out) {
       outPath = resolve(flags.out);
-      if (existsSync(outPath) && !flags.force) {
-        throw new Error(`Output file already exists: ${outPath}. Pass --force to overwrite.`);
-      }
-      const updated = prependSettledReadings(spec.text, settled);
-      writeFileAtomic(outPath, updated);
+      writeSettledSpec(outPath, prependSettledReadings(spec.text, settled), flags.force);
     }
   }
 
@@ -371,7 +380,7 @@ export async function cmdCheckSpec(positionals, flags, io, { env = process.env, 
   if (flags.json) {
     io.stdout(`${JSON.stringify(result, null, 2)}\n`);
   } else {
-    io.stdout(formatTextReport(result));
+    io.stdout(formatTextReport(result, flags.items));
   }
   return 0;
 }
