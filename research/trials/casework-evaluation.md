@@ -1,6 +1,8 @@
 # Which agent tools should we test next?
 
-**Try a read-only batch preview in Casework first.** Both models saved nearly half or more of their cost per correct answer in the selector replication. The next question is whether those savings survive discovery, preview, execution and repair on real tasks. Test copy by reference separately on copy-heavy tasks. Keep model selection, trial plans and patch grading in Modulator.
+**Follow-up.** The [file build results](casework-builds.md) now supersede the recommendations below. Both routes remain on hold.
+
+**Initial recommendation.** Try a read-only batch preview in Casework first. Both models saved nearly half or more of their cost per correct answer in the selector replication. The next question is whether those savings survive discovery, preview, execution and repair on real tasks. Test copy by reference separately on copy-heavy tasks. Keep model selection, trial plans and patch grading in Modulator.
 
 These are research recommendations. No tool was installed, no model profile changed and the offline probes made no provider requests.
 

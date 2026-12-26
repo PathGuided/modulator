@@ -30,3 +30,7 @@ The [third trial](trials/mixed-edits/plan.json) used real rule text from twelve 
 From the repository root, run `node research/interventions/reference-edits/efficiency.mjs` to check each task's charges against the registry totals and report both the cost threshold and the sensitivity check. Run `node --test research/interventions/reference-edits/editor.test.mjs` to check the editor offline.
 
 For a fresh trial, follow the [paired protocol](../../trials/README.md). Use the root screen.mjs for the pilot and each trial's own screen.mjs for the later studies. The mixed cases require the pack revision listed in their plan. Submit `messages(job.task, plan.arms[job.arm])` to the specified model. Count any cutoff as C. Otherwise call `compile(job.task, reply, job.arm)`, then pass just the task ID and returned documents to `grade`. Preserve the result, billed cost and elapsed milliseconds for every job. Reconcile charges and output tokens in task order before interpreting savings. Never replace a previous trial's measurements.
+
+## File exports
+
+The [Casework build trials](../../trials/casework-builds.md) include preview, authorization and a separate check of the exported file. The earlier single-turn efficiency gains did not replicate at the registered threshold in this workflow.

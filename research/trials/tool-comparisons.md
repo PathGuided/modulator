@@ -36,3 +36,7 @@ The registry records accuracy decisions. A hold can coexist with a replicated ef
 ## Repeating a comparison
 
 Use the [paired protocol](README.md) with the plan for the selected phase. From the intervention's `screen.mjs`, call `messages(job.task, plan.arms[job.arm])` and submit that conversation once. For an edit or a scheduling study, call `compile(job.task, reply, job.arm)` to simulate the selected interface. Send only the task ID and the compiled result to `grade`. For logs and measurements send the task ID and raw reply directly. Score an output cutoff as C regardless of content. Preserve the UTC start date and schedule hash, and reconcile actual route, cost, tokens and time per assignment. Keep new runs in separate trial folders.
+
+## File exports
+
+The [Casework build trials](casework-builds.md) include preview, authorization and a separate check of the exported file. The earlier single-turn efficiency gains did not replicate at the registered threshold in this workflow.

@@ -26,3 +26,7 @@ Selectors met the efficiency threshold on both models in both phases. Both metho
 A cheaper joint pass means both answers passed and the tool cost less on that task. Cost per pass includes charges for misses. The registry evaluates accuracy. The plans separately specify the efficiency and completion thresholds. See the per-task charges in [pilot order](trials/pilot/charges.json) and [replication order](trials/replication/charges.json).
 
 The benefit here is lower spend for the same observed result. The one additional pilot pass on Flash followed a cutoff. This does not establish a lower rate of mistaken edits.
+
+## File exports
+
+The [Casework build trials](../../trials/casework-builds.md) include preview, authorization and a separate check of the exported file. The earlier single-turn efficiency gains did not replicate at the registered threshold in this workflow.

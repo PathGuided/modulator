@@ -14,6 +14,8 @@ The [paired tool comparisons](tool-comparisons.md) also track cost per correct o
 
 The [Casework evaluation](casework-evaluation.md) ranks six candidate operations and shows how to probe their behavior and graders before a live trial.
 
+The [Casework build trials](casework-builds.md) report what happened when agents previewed changes and authorized file exports. They also cover diagnostic planning and which verification shortcuts missed faults.
+
 ## Handoff for another agent
 
 > Log your trial under `research/interventions/<idea>/trials/` following `research/trials/README.md`. Use the existing evidence, including failed attempts and costs. Label past work retrospective and link the original study. If only summary data survives, use `history.md`. Do not rerun paid work to fill gaps. Run `node research/trials/registry.mjs` and report the entry path, decision and largest uncertainty.
