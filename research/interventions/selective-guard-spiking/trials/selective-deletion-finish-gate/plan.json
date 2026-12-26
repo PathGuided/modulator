@@ -1,0 +1,44 @@
+{
+  "id": "selective-deletion-finish-gate",
+  "design": "prospective",
+  "stage": "decision",
+  "field": "Industrial mutation testing and arid-node suppression (Petrovic & Ivankovic, Google ICSE-SEIP 2018; Offutt & Kurtz statement/guard deletion dominance)",
+  "mechanism": "At the greenfield build+test finish gate, replace noisy 12-mutant micro-spiking (< / <= / +-1 / rounding / boolean flips) with Google ICSE-2018 selective deletion spiking (selective-spiker.mjs, <= 4 spikes: 1 blank control + up to 3 spatially diversified non-arid domain guard-clause and effectful state-mutation deletions). Accept finish immediately in 1 turn whenever runTests(solve) kills all <= 4 deletion spikes, and trigger Turn 2 repair only when runTests throws or an entire guard/effect deletion survives.",
+  "hypothesis": "Suppressing < / <= / +-1 / rounding micro-spikes and arid fast-path nodes unlocks genuine 1-turn early exits where 12-spike micro-spiking suffers ~100% equivalent-mutant false alarms—either lowering USD cost per pass by >=20% against noisy-micro-spiking without accuracy loss (and >=3/10 early 1-turn accepts) or increasing net passes by >=2 over noisy-micro-spiking while remaining non-inferior to plain-test-gate.",
+  "trigger": "At finish-gate evaluation of greenfield JavaScript functions operating on pre-populated stateful host instances with cached views and half-open/open query seams.",
+  "arms": {
+    "plain-test-gate": "Standard finish gate: accept in 1 turn if runTests(solve) passes in node:vm; refuse once with the thrown error for Turn 2 repair if runTests(solve) fails.",
+    "noisy-micro-spiking": "PR #424 12-spike micro-mutation baseline (< / <= / +-1 / Math.floor / boolean / guard spikes): accept in 1 turn only if runTests(solve) passes and 0/12 micro-spikes survive; otherwise refuse once for Turn 2 repair.",
+    "google-selective-deletion-spiking": "Google ICSE-2018 arid-suppressed deletion spiker (selective-spiker.mjs, <= 4 spikes: blank control + up to 3 spatially spread domain guard and state-mutation deletions): accept in 1 turn if runTests(solve) passes and 0 deletion spikes survive; otherwise refuse once for Turn 2 repair."
+  },
+  "primary": [
+    "noisy-micro-spiking",
+    "google-selective-deletion-spiking"
+  ],
+  "tasks": [
+    "royalty-waterfall-ledger",
+    "coldchain-pharma-vials",
+    "margin-collateral-vault",
+    "cdn-origin-shield",
+    "rail-interlocking-blocks",
+    "feature-flag-hierarchy",
+    "clinical-trial-cohort",
+    "saas-seat-proration",
+    "mesh-service-discovery",
+    "carbon-offset-vintage"
+  ],
+  "models": [
+    "meta/muse-ember-1.1",
+    "tencent/hy4.1-flash",
+    "deepseek/deepseek-v4.1-flash-1214",
+    "mistralai/mistral-5-nano"
+  ],
+  "seed": 749103,
+  "repeats": 1,
+  "settings": "OpenRouter with allow_fallbacks: false, pinned strictly to meta, tencent/fp8, pareto-inference/fp8, and mistral/contributor respectively. Minimum supported reasoning effort per endpoint (minimal on Muse Ember 1.1 and Mistral 5 Nano; none on Tencent HY4.1 Flash and DeepSeek V4.1 Flash 1214). Fresh independent sessions at temperature 0, max_tokens 24000, fenced ```js``` extraction, bounded concurrency 2.",
+  "budgetUsd": 0.35,
+  "source": "Ten prospective greenfield pre-populated host-integration tasks (220 hidden oracle vectors total), strictly disjoint from assay-spiking (PR #424) and scratch calibration probes (PoolVaultHost, PagerLedgerHost, BondedLotStore, TopologyHost, PagerIncidentHost). Calibrated beforehand on two disjoint pre-populated host tasks (62.5% plain-test-gate pass rate, 0/4 noisy early exits vs 2/4 selective early exits).",
+  "outcome": "Grade final extracted solve(host, req) against 22 hidden vectors per task inspecting both solve's returned results and the pre-populated host instance's post-run cached views/state. Mark P iff all 22 vectors match deepStrictEqual, C on final-turn length cutoff, I on missing/uncompilable JS, F on runtime error or mismatch. Track Turn-1 passes, Turn-2 rescues/spoils, early 1-turn accepts (earlyAccepts), surviving spikes, total calls, and USD per pass.",
+  "decision": "Evaluate per model route independently. Advance google-selective-deletion-spiking iff cutoffs === 0, passes >= plain-test-gate.passes, losses <= 1 against both noisy-micro-spiking and plain-test-gate, earlyAccepts > noisy-micro-spiking.earlyAccepts, and EITHER (a) netGainsVsNoisy >= 2 with non-increasing cost per pass OR (b) passes >= noisy-micro-spiking.passes with >=20% cost-per-pass savings vs noisy-micro-spiking and earlyAccepts >= 3. Retire if netGainsVsNoisy <= -2, netGainsVsPlain <= -2, or passes < min(plain-test-gate.passes, noisy-micro-spiking.passes); otherwise hold.",
+  "limits": "Ten single-module JavaScript tasks integrating with pre-populated in-memory host classes at repeats: 1 (120 assignments). Whole-guard and state-mutation deletions suppress equivalent boundary noise by construction, which deliberately trades off fine-grained off-by-one (< vs <=) sensitivity in exchange for 1-turn early-exit precision."
+}
