@@ -1,0 +1,31 @@
+{
+  "date": "2026-12-26",
+  "stage": "build",
+  "source": "research/trials/stack-replications.md",
+  "follows": "uv-environment/uv-environment",
+  "aggregate": "uv-independent",
+  "scope": "rule",
+  "rules": [
+    "python-env"
+  ],
+  "control": "Silence",
+  "candidate": "Shipped uv reminder",
+  "limits": "One runner choice per synthetic project. Local policies included approved refreshes and archived runs. The alternative wording was exploratory.",
+  "topics": [
+    "lockfile"
+  ],
+  "models": [
+    {
+      "model": "meta/muse-ember-1.1",
+      "decision": "hold",
+      "finding": "Ember stopped more stale checks but blocked additional approved refreshes and an archived run. The losses exceeded the limit.",
+      "next": "Compare a replacement that names the exceptions directly with the shipped message."
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "decision": "hold",
+      "finding": "Flash caught more stale locks. Two extra passes recovered cutoffs and the completed corrections fell short of the threshold.",
+      "next": "Check whether explicit exceptions improve completed operations on fresh projects."
+    }
+  ]
+}

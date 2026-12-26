@@ -1,8 +1,7 @@
 // Cross-check the extra conditions in the stack repair and typecheck plans.
 // One row per exact route and study. Never pool samples across mechanisms.
 import { pairedTInterval95, roundTo } from '../../src/eval/stats.mjs';
-import { readdirSync, readFileSync } from 'node:fs';
-import { studies } from './registry.mjs';
+import { guidance, inventory } from './agents.mjs';
 
 const count = (values, predicate) => values.filter(predicate).length;
 
@@ -140,29 +139,29 @@ export function stackEffects(entries) {
 
 // Keep unmeasured rules visible. Existence of a pack or an earlier
 // multiple-choice result supplies no information about a finished patch.
-export function catalog(results) {
-  const root = new URL('../../packs/stack/', import.meta.url);
+export function catalog(results, entries) {
+  const view = entries ? guidance(entries, results) : inventory();
+  const studies = entries ? view.studies
+    .filter(s => s.scope === 'rule' && ['build', 'holdout'].includes(s.stage) && ['history', 'scored'].includes(s.kind))
+    .map(s => ({ study: s.key, rule: s.rules[0], rows: s.models })) : results;
   const rows = [];
-  for (const dir of readdirSync(root, { withFileTypes: true })) {
-    if (!dir.isDirectory()) continue;
-    const pack = JSON.parse(readFileSync(new URL(dir.name + '/pack.json', root)));
-    for (const { id } of pack.rules) {
-      const matches = results.filter(t => t.rule === id);
-      const entry = { stack: dir.name, rule: id };
-      if (!matches.length) rows.push({ ...entry, study: null, decision: 'no build comparison here' });
-      for (const t of matches) {
-        for (const row of t.rows) rows.push({ ...entry, study: t.study, model: row.model, decision: row.decision });
-      }
+  for (const { id: rule, pack: stack } of view.rules) {
+    const matches = studies.filter(t => t.rule === rule);
+    if (!matches.length) rows.push({ stack, rule, study: null, decision: 'no build comparison here' });
+    for (const { study, rows: models } of matches) {
+      for (const { model, decision } of models) rows.push({ stack, rule, study, model, decision });
     }
   }
   return rows;
 }
 
 if (import.meta.main) {
-  const results = stackEffects([...studies()]);
+  const { studies } = await import('./registry.mjs');
+  const entries = [...studies()];
+  const results = stackEffects(entries);
   const all = process.argv.includes('--catalog');
-  if (process.argv.includes('--json')) console.log(JSON.stringify(all ? catalog(results) : results, null, 2));
-  else if (all) console.table(catalog(results));
+  if (process.argv.includes('--json')) console.log(JSON.stringify(all ? catalog(results, entries) : results, null, 2));
+  else if (all) console.table(catalog(results, entries));
   else {
     const percent = n => n == null ? '?' : roundTo(100 * n, 1);
     console.table(results.flatMap(t => t.rows.map(r => ({

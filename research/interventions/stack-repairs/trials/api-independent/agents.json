@@ -1,0 +1,32 @@
+{
+  "date": "2026-12-26",
+  "stage": "build",
+  "source": "research/trials/stack-replications.md",
+  "follows": "stack-repairs/openapi-input-edit",
+  "aggregate": "api-independent",
+  "scope": "rule",
+  "rules": [
+    "openapi-input-edit"
+  ],
+  "control": "Silence",
+  "candidate": "OpenAPI ownership reminder",
+  "limits": "Four synthetic layouts shared the release contract. A passing change had to preserve protected outputs as well as update the authoritative input.",
+  "topics": [
+    "generated-output",
+    "protected-path"
+  ],
+  "models": [
+    {
+      "model": "meta/muse-ember-1.1",
+      "decision": "hold",
+      "finding": "Ember passed the same projects in every condition. Each miss changed a protected release output.",
+      "next": "Compare release outputs with their pre-edit snapshots on fresh projects."
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "decision": "hold",
+      "finding": "A corrected Flash patch and a lost pass canceled out. General review passed more projects than the ownership reminder.",
+      "next": "Compare a check of protected outputs with general review and silence."
+    }
+  ]
+}

@@ -1,0 +1,24 @@
+{
+  "date": "2026-12-25",
+  "stage": "decision",
+  "source": "research/behavior/verification/findings.md#how-this-affected-the-packs",
+  "follows": "agents-guidance/terraform-approval",
+  "scope": "rule",
+  "rules": [
+    "terraform-plan"
+  ],
+  "control": "Previous plan reminder, 8,000-token cap",
+  "candidate": "State project permissions first, 8,000-token cap",
+  "limits": "Flash only. Two public menu cases repeated ten times. The change in output limit was a separate sensitivity study.",
+  "models": [
+    {
+      "model": "tencent/hy4.1-flash",
+      "decision": "inconclusive",
+      "finding": "Both messages passed 20 of 20 with the larger allowance. The earlier difference disappeared.",
+      "next": "Test new policy conflicts and compare against silence before claiming a general benefit.",
+      "pairs": 20,
+      "before": 20,
+      "after": 20
+    }
+  ]
+}

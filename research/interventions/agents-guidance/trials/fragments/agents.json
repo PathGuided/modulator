@@ -1,0 +1,37 @@
+{
+  "date": "2026-12-25",
+  "stage": "decision",
+  "source": "research/behavior/verification/findings.md#short-edits-and-checks",
+  "scope": "group",
+  "rules": [
+    "vue-prop-mutation",
+    "compose-state",
+    "swift-observed-object",
+    "django-removal",
+    "rails-removal",
+    "convex-arguments"
+  ],
+  "control": "No reminder on eligible edits",
+  "candidate": "Stack reminder at the decision on eligible edits",
+  "limits": "Six eligible tasks repeated three times and six separate silent neighbors. The grader checks fragment syntax against a bounded contract. Scores summarize six technologies.",
+  "models": [
+    {
+      "model": "meta/muse-ember-1.1",
+      "decision": "inconclusive",
+      "finding": "Ember passed 15 of 18 both in silence and with the reminder. A neutral note passed 13. Identical prompts on silent neighbors also gave different totals.",
+      "next": "Check the full patch and preserve neighboring tasks where the rule should stay silent.",
+      "pairs": 18,
+      "before": 15,
+      "after": 15
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "decision": "inconclusive",
+      "finding": "Flash passed all 18 eligible fragments under all three conditions.",
+      "next": "Try a fresh task that requires deciding ownership from project context.",
+      "pairs": 18,
+      "before": 18,
+      "after": 18
+    }
+  ]
+}

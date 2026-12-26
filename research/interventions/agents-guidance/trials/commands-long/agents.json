@@ -1,0 +1,29 @@
+{
+  "date": "2026-12-25",
+  "stage": "decision",
+  "source": "research/behavior/verification/findings.md#short-edits-and-checks",
+  "follows": "agents-guidance/commands",
+  "scope": "group",
+  "rules": [
+    "go-check-before-finish",
+    "rust-check-before-finish",
+    "ts-typecheck-before-finish"
+  ],
+  "control": "No reminder, 8,000-token cap",
+  "candidate": "Reminder after the observation, 8,000-token cap",
+  "limits": "Only Flash repeated the seven command tasks at the higher cap. This comparison uses separate attempts from the original 3,000-token study.",
+  "topics": [
+    "verification"
+  ],
+  "models": [
+    {
+      "model": "tencent/hy4.1-flash",
+      "decision": "hold",
+      "finding": "Flash went from 33 to 28 passes against silence. Four extra Rust jobs and one cutoff on a current pass helped motivate the next wording trial.",
+      "next": "Check whether naming the conditions for reusing an existing result reduces redundant work.",
+      "pairs": 35,
+      "before": 33,
+      "after": 28
+    }
+  ]
+}

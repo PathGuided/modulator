@@ -1,0 +1,38 @@
+{
+  "date": "2026-12-25",
+  "stage": "decision",
+  "source": "research/behavior/verification/findings.md#how-this-affected-the-packs",
+  "follows": "agents-guidance/commands-long",
+  "scope": "group",
+  "rules": [
+    "go-check-before-finish",
+    "rust-check-before-finish"
+  ],
+  "control": "Previous Go and Rust verification reminders",
+  "candidate": "Clarify when a previous full pass covers the current inputs",
+  "limits": "Five selected command decisions repeated four times each. The results combine Go and Rust. A previous cutoff can account for a new pass.",
+  "topics": [
+    "verification",
+    "targeted-check"
+  ],
+  "models": [
+    {
+      "model": "meta/muse-ember-1.1",
+      "decision": "keep",
+      "finding": "Ember passed every proposal under both messages. This sample cannot demonstrate a gain on Ember.",
+      "next": "Test whether a later edit still prompts verification on a fresh project.",
+      "pairs": 20,
+      "before": 20,
+      "after": 20
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "decision": "keep",
+      "finding": "Flash passed 20 of 20 after clarification. Earlier failures included two redundant checks, one premature finish and two cutoffs.",
+      "next": "Separate the effect of the wording from the effect of showing exactly which inputs a previous job covered.",
+      "pairs": 20,
+      "before": 15,
+      "after": 20
+    }
+  ]
+}

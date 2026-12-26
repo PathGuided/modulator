@@ -1,0 +1,28 @@
+{
+  "date": null,
+  "stage": "decision",
+  "source": "research/behavior/findings.md#did-the-intervention-help",
+  "scope": "group",
+  "rules": [
+    "ts-typecheck-before-finish",
+    "python-pytest-before-finish"
+  ],
+  "control": "No reminder",
+  "candidate": "Show the project check policy at the decision",
+  "limits": "The two pytest tasks showed the same baseline inputs with opposite answer keys. The study reports Luna by name only. No gate intervened.",
+  "topics": [
+    "verification",
+    "targeted-check"
+  ],
+  "models": [
+    {
+      "model": "Luna",
+      "decision": "inconclusive",
+      "finding": "Luna made 4 of 15 compliant first choices without a reminder, 13 upfront and 15 at the decision. All 15 gated first choices also passed without a refusal.",
+      "next": "Make the policy visible in every condition and include a case where no reminder is warranted.",
+      "pairs": 15,
+      "before": 4,
+      "after": 15
+    }
+  ]
+}

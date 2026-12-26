@@ -1,0 +1,124 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { test } from 'node:test';
+import { fileURLToPath } from 'node:url';
+import { historyRecord, replicationRows, validateCounts } from './agent-history.mjs';
+import { guidance } from './agents.mjs';
+import { studies } from './registry.mjs';
+import { catalog, stackEffects } from './stack-effects.mjs';
+
+const text = name => readFileSync(new URL(name, import.meta.url), 'utf8');
+const records = [...studies()];
+const effects = stackEffects(records);
+const ember = 'meta/muse-ember-1.1';
+const flash = 'tencent/hy4.1-flash';
+
+// node --test --test-name-pattern='the registry' research/trials/agents.test.mjs
+test('the registry retains a pilot advance and its failed repeat on the same route', () => {
+  const cli = fileURLToPath(new URL('./registry.mjs', import.meta.url));
+  const args = [cli, '--agents', '--json', '--rule', 'terraform-address', '--model', ember];
+  const view = JSON.parse(execFileSync(process.execPath, args));
+  const [pilot, repeat] = ['terraform-address', 'terraform-replication'].map(
+    trial => view.studies.find(s => s.key === 'stack-repairs/' + trial));
+  assert.equal(repeat.follows, pilot.key);
+  assert.equal(pilot.models[0].decision, 'advance');
+  assert.deepEqual(repeat.models.map(m => [m.model, m.decision, m.before, m.after]), [[ember, 'hold', 18, 17]]);
+  assert.ok(repeat.models[0].finding && repeat.models[0].next);
+  const catalogRows = catalog(effects, records);
+  assert.ok(catalogRows.some(r => r.study === repeat.key && r.model === ember && r.decision === 'hold'));
+});
+
+// node --test --test-name-pattern='group totals' research/trials/agents.test.mjs
+test('group totals and an editorial decision do not create single-rule build evidence', () => {
+  const record = records.find(r => r.key === 'stopping-criteria/check-freshness');
+  const longer = records.find(r => r.key === record.agents.follows);
+  const commands = records.find(r => r.key === longer.agents.follows);
+  const view = guidance([record, longer, commands], [], { rule: 'go-check-before-finish', model: flash });
+  assert.deepEqual(view.rules[0].direct, []);
+  assert.deepEqual(view.rules[0].builds, []);
+  assert.deepEqual(view.studies.map(s => s.key), [commands.key, longer.key, record.key]);
+  assert.ok(view.studies.every(s => s.scope === 'group'));
+  assert.equal(view.studies[2].models[0].decision, 'keep');
+  assert.equal(view.studies[2].models[0].gains, undefined);
+  assert.equal(record.result, undefined);
+  assert.throws(() => guidance([record], []), /previous trial/);
+});
+
+// node --test --test-name-pattern='missing proposals' research/trials/agents.test.mjs
+test('missing proposals, untested preferences and pre-existing controls remain distinguishable', () => {
+  const edits = guidance(records, effects, { pack: 'go', model: ember }).studies.find(s => s.key === 'agents-guidance/edits');
+  assert.equal(edits.models[0].before, undefined);
+  const preference = guidance([], [], { topic: 'functional-design' });
+  assert.equal(preference.topics[0].class, 'O');
+  assert.deepEqual(preference.studies, []);
+  const control = guidance([], [], { rule: 'mypy-untyped-import' }).rules[0];
+  assert.equal(control.topic.source, 'existing');
+  assert.equal(control.topic.projects, null);
+  assert.throws(() => guidance(records, effects, { model: 'tencent/hy4-flash' }), /Unknown model/);
+});
+
+// node --test --test-name-pattern='a recovered cutoff' research/trials/agents.test.mjs
+test('a recovered cutoff is not a completed correction, even when the new message always passed', () => {
+  const rows = replicationRows(text('stack-replications.csv'));
+  const note = JSON.parse(text('../interventions/uv-environment/trials/uv-policy-validation/agents.json'));
+  const byModel = historyRecord(note, rows).models;
+  assert.deepEqual(byModel.map(m => [m.model, m.corrections, m.recoveries, m.losses]),
+    [[ember, 10, 0, 0], [flash, 0, 1, 0]]);
+  const row = rows.find(r => r.study === note.aggregate && r.model === flash);
+  assert.throws(() => historyRecord(note, [...rows, row]), /replication row/);
+  row.pass_screen = 'yes';
+  assert.throws(() => historyRecord(note, rows), /Decision/);
+  row.pass_screen = 'no';
+  row.completed_pairs = row.pairs;
+  assert.throws(() => historyRecord(note, rows), /completed pairs/);
+});
+
+// node --test --test-name-pattern='a plausible net' research/trials/agents.test.mjs
+test('a plausible net gain cannot mask impossible overlap or missing pair counts', () => {
+  assert.throws(() => validateCounts({ pairs: 8, before: 7, after: 8, gains: 2, losses: 1 }), /gains/);
+  assert.throws(() => validateCounts({ pairs: 8, before: 0, after: 2, gains: 2 }), /gains/);
+  assert.throws(() => validateCounts({ after: 0 }), /pass counts/);
+});
+
+// node --test --test-name-pattern='an interruption' research/trials/agents.test.mjs
+test('an interruption keeps its known charge and never borrows a score from the retained repeat', () => {
+  const view = guidance(records, effects, { rule: 'pnpm-workspace-root', model: flash });
+  const original = view.studies.find(s => s.kind === 'incomplete');
+  assert.ok(original.knownUsd > original.retainedUsd);
+  assert.equal(original.models[0].before, undefined);
+  assert.ok(!view.rules[0].builds.includes(original.key));
+  assert.ok(view.studies.some(s => s.follows === original.key && s.kind === 'scored'));
+});
+
+// node --test --test-name-pattern='intersecting' research/trials/agents.test.mjs
+test('intersecting a project concern with a pack includes the pilot as well as its repeat', () => {
+  const result = guidance(records, effects, { topic: 'lockfile', pack: 'uv' });
+  const [rule] = result.rules;
+  assert.equal(rule.id, 'python-env');
+  assert.ok(rule.builds.includes('uv-environment/uv-environment'));
+  assert.ok(rule.builds.includes('uv-environment/uv-policy-validation'));
+  assert.equal(result.studies.some(s => s.scope === 'all-stack'), false);
+  const universal = guidance(records, effects, { class: 'U', pack: 'go' });
+  assert.ok(universal.studies.some(s => s.key === 'stopping-criteria/check-freshness'));
+  assert.ok(universal.rules.every(r => r.pack === 'go'));
+  assert.deepEqual(guidance(records, effects, { topic: 'lockfile', pack: 'go' }).studies, []);
+});
+
+// node --test --test-name-pattern='topic comparison' research/trials/agents.test.mjs
+test('a topic comparison can follow a group study without being attributed to its rules', () => {
+  const view = guidance(records, effects, { topic: 'handoff' });
+  const topic = view.studies.find(s => s.key === 'if-then-handoff/required-work');
+  assert.equal(topic.follows, 'agents-guidance/handoffs');
+  assert.equal(topic.scope, 'topic');
+  assert.deepEqual(topic.rules, []);
+  assert.ok(view.rules.every(r => !r.direct.includes(topic.key)));
+  assert.ok(!guidance(records, effects, { rule: 'pnpm-choice' }).studies.some(s => s.key === topic.key));
+});
+
+// node --test --test-name-pattern='cycle' research/trials/agents.test.mjs
+test('a cycle cannot invent an order for two follow-ups', () => {
+  const pair = structuredClone(records.filter(r => ['agents-guidance/commands', 'agents-guidance/commands-long'].includes(r.key)));
+  pair.find(r => r.key === 'agents-guidance/commands').agents.follows = 'agents-guidance/commands-long';
+  assert.throws(() => guidance(pair, []), /Circular/);
+});
