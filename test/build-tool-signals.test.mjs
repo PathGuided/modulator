@@ -148,6 +148,8 @@ test('Ruff recognizes explicit automatic fixes and ignores comments, examples, i
   const path = 'service/pyproject.toml';
   for (const text of [
     '[tool.ruff]\nfix = true # apply', '[project]\nname="service"\n[tool.ruff]\nfix-only=true',
+    '[tool.ruff]\nfix = false\nfix-only = true', '[tool.ruff]\nfix-only=true\nfix=false',
+    '[tool.ruff]\nfix-only = false\nfix = true',
   ]) {
     assert.deepEqual(hits(write(path, text)), []);
     assert.deepEqual(hits(source), ['ruff-write-mode']);
@@ -155,6 +157,7 @@ test('Ruff recognizes explicit automatic fixes and ignores comments, examples, i
   }
   for (const text of [
     '[tool.ruff.lint]\nfix=true', '[tool.ruff]\nunsafe-fixes=true', '[tool.ruff]\nfix=false',
+    '[tool.ruff]\nfix=false\nfix-only=false', '[tool.ruff]\nfix=false\nfix-only=true\nfix-only=false',
     '[tool.ruff]\n# fix = true', '[tool.ruff]\nfix="true"', '[tool.ruff]\nfix=true\nfix=false',
     '[tool.ruff]\nfix=true\nextend="../ruff.toml"', '[tool.other]\nfix=true',
     '[project]\ndescription="""\n[tool.ruff]\nfix=true\n"""', '[tool.ruff]\n[tool.other]\nfix=true',
