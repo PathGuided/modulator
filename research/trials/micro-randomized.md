@@ -6,7 +6,7 @@ The design comes from mobile health, where it measures whether a prompt on a pho
 
 ## What can be randomized
 
-A rule qualifies when it sends a `tell` after a tool result, has an `expect` detector and has no `if_ignored` escalation. The expectation is the outcome: it is met when the detector fires within `within_turns` of the decision point. The engine refuses a plan that names any other rule.
+A rule qualifies when it sends a `tell` after a tool result, sets a positive `expect.within_turns` and has no `if_ignored` escalation. The outcome measures whether the agent meets the expectation within that many turns of the decision point. The engine rejects plans with unbounded expectations, and the scorer rejects records that lack a positive window.
 
 Only moments where the reminder would have been sent are decision points. A moment suppressed by a cooldown, a session limit or the message budget is not drawn. Every arm is treated like the longest wording when the engine decides whether the reminder fits, and a withheld reminder still counts against the limit and starts the cooldown. The arms therefore meet the same decision points, and a compaction does not reset a randomized rule.
 

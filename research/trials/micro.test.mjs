@@ -16,7 +16,7 @@ test('a point counts the first batched turn in its window, also after a later tr
     record(12, 6, 'within_window', 7, 'cooldown'),
     record(30, 20, 'incomplete', null, 'study_withheld'), // withheld; nothing batched by turn 23
     record(31, 24, 'late_pass', 24, 'cooldown'),
-    record(40, 30, 'incomplete'), // a timed-out call at turn 31 hides what happened in the window
+    record(40, 30, 'incomplete'), // a missing observation at turn 31 hides what happened in the window
     record(41, 31, 'unknown', null, 'cooldown'),
     record(50, 39, 'within_window', 40), // the session ends at turn 41, inside the window
     { ...record(60, 41, 'none'), opportunity: { rule_id: 'other', turn: 41, seq: 60 } },
@@ -34,6 +34,23 @@ test('a point counts the first batched turn in its window, also after a later tr
   // A logged finish turn extends the session past its last record.
   const finished = decisionPoints([...log, { type: 'finish', turn: 45 }], records.map(r => ({ session_id: 's1', ...r })));
   assert.equal(finished.at(-1).y, 1);
+});
+
+test('an interrupted expectation stays unreadable even if the session continues', () => {
+  const log = [{ type: 'micro', rule_id: 'batch-calls', arm: 'none', turn: 5, seq: 10 },
+    { type: 'finish', turn: 12 }];
+  for (const reason of ['timeout', 'cancelled']) {
+    const interrupted = { ...record(10, 5, 'incomplete', null, 'study_withheld'),
+      trace: { incomplete_reasons: [reason] } };
+    assert.equal(decisionPoints(log, [interrupted])[0].y, null, reason);
+  }
+});
+
+test('an unbounded expectation cannot be scored as a zero-turn window', () => {
+  const log = [{ type: 'micro', rule_id: 'batch-calls', arm: 'shipped', turn: 5, seq: 10 }];
+  const success = record(10, 5, 'within_window', 6);
+  success.response.expected_within_turns = null;
+  assert.throws(() => decisionPoints(log, [success]), /expected_within_turns/);
 });
 
 test('the comparison finds a real difference and stays quiet without one', () => {

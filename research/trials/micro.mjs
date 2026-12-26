@@ -4,6 +4,7 @@
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { hasInterruptingReason } from '../../src/core/state.mjs';
 
 const jsonl = file => readFileSync(file, 'utf8').split('\n').filter(Boolean).map(line => JSON.parse(line));
 
@@ -26,9 +27,15 @@ export function decisionPoints(log, records) {
     const sameRule = all.filter(r => r.opportunity.rule_id === rule);
     const record = sameRule.find(r => r.opportunity.seq === seq);
     if (!record) throw new Error(`No record for ${rule} at seq ${seq}`);
-    const end = turn + record.response.expected_within_turns;
+    const window = record.response.expected_within_turns;
+    if (!Number.isSafeInteger(window) || window < 1) {
+      throw new Error(`Expected positive expected_within_turns for ${rule} at seq ${seq}`);
+    }
+    const end = turn + window;
     const inWindow = sameRule.filter(r => r.opportunity.turn >= turn && r.opportunity.turn <= end);
-    const unreadable = end > lastTurn || inWindow.some(r => r.response.status === 'unknown' || r.response.observed_at_turn === turn);
+    // Superseded and interrupted expectations can both be incomplete. Only the latter lose evidence.
+    const unreadable = end > lastTurn || inWindow.some(r =>
+      hasInterruptingReason(r.trace) || r.response.status === 'unknown' || r.response.observed_at_turn === turn);
     const met = sameRule.some(({ response: { observed_at_turn: at } }) => at > turn && at <= end);
     const prior = sent[rule] ?? 0;
     if (record.decision.status === 'selected') sent[rule] = prior + 1;

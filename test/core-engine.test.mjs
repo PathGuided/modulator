@@ -249,6 +249,13 @@ it('a micro-randomized reminder is withheld, sent as shipped or reworded, with t
     microRandomize: { seed: 's1', rules: { rerun: { arms, limit: { per_sesion: 40 } } } },
   }), /invalid limit/);
 
+  const unbounded = { ...rule, expect: { command: 'npm test' } };
+  assert.throws(() => createEngine({
+    packs: [makePack('universal', 'micro-unbounded', [unbounded])], registry: createStubRegistry(),
+    capabilities: createStubAdapterCapabilities(),
+    microRandomize: { seed: 's1', rules: { rerun: { arms } } },
+  }), /within_turns/);
+
   const escalating = { ...rule, id: 'gate', if_ignored: { refuse: 'Run the checks first.' } };
   assert.throws(() => createEngine({
     packs: [makePack('universal', 'micro-gate', [escalating])], registry: createStubRegistry(),

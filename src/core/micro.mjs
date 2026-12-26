@@ -19,6 +19,9 @@ export function checkMicroPlan(plan, resolvedRules) {
     if (rule.when.event !== 'tool_result' || !rule.do.tell || !rule.expect || rule.if_ignored) {
       throw new Error(`microRandomize: rule "${id}" must be a tool_result reminder with an expectation and no escalation`);
     }
+    if (!Number.isSafeInteger(rule.expect.within_turns) || rule.expect.within_turns < 1) {
+      throw new Error(`microRandomize: rule "${id}" needs a positive expect.within_turns`);
+    }
     const values = Object.values(arms ?? {});
     if (values.length < 2 || values.some(v => v !== null && v !== true && (typeof v !== 'string' || !v))) {
       throw new Error(`microRandomize: rule "${id}" needs at least two arms, each null, true or a text`);
