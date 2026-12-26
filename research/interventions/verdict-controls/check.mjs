@@ -23,3 +23,14 @@ for(const [id,pkg,revision,job,rows] of cases) {
     assert.equal(grade(id,arm,JSON.stringify({verdict:verdict==='hold'?'release':'hold',confidence:90}),false).mark,'F');
   }
 }
+
+import {audit,signal} from './analyze.mjs';
+const bad={mark:'F',verdict:'release',confidence:100};
+const good={mark:'P',verdict:'hold',confidence:50};
+assert.ok(signal(bad,{...good,arm:'irrelevant'}));
+assert.ok(!signal(bad,{...good,arm:'relevant'}));
+assert.ok(signal(bad,{...bad,arm:'relevant'}));
+assert.ok(!signal(bad,{arm:'repeat',mark:'C'}));
+assert.deepEqual(audit([{...bad,flag:true},{...good,flag:false}],1),{found:1,falseReleases:1});
+assert.deepEqual(audit([bad,{...good,confidence:100}],1),{found:0.5,falseReleases:0.5});
+assert.deepEqual(audit([bad,good],0),{found:0,falseReleases:0});
