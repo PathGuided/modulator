@@ -22,6 +22,7 @@ import {
 } from '../contracts/index.mjs';
 import { profileRules } from './model-profiles.mjs';
 import { timingRules, resolveYokedMessages } from './timing.mjs';
+import { checkMicroPlan, microArm } from './micro.mjs';
 import {
   resolveFinishCandidates,
   resolveStartCandidates,
@@ -325,6 +326,7 @@ function normalizeSilentObserverRules({
  *   silentRuleIds?: string[],
  *   modelProfiles?: object[], // Validated, host- and context-selected profiles
  *   timingStudy?: {arm: string, queue: object[]},
+ *   microRandomize?: {seed: string, rules: object, onAssign?: (row: object) => void}, // See micro.mjs
  *   recordSink?: import('../contracts/types.mjs').RecordSinkInterface | null,
  * }} options
  */
@@ -341,6 +343,7 @@ export function createEngine({
   silentRuleIds = [],
   modelProfiles = [],
   timingStudy = null,
+  microRandomize = null,
   recordSink = null,
 } = {}) {
   if (mode !== undefined && !VALID_ENGINE_MODES.has(mode)) {
@@ -369,9 +372,16 @@ export function createEngine({
     throw new Error(`Engine activation failed:\n- ${activation.errors.join('\n- ')}`);
   }
 
+  if (microRandomize && timingStudy) throw new Error('microRandomize cannot run inside a timing study');
+  // A study may raise a session limit so that one session yields more decision points.
+  const microRules = microRandomize && checkMicroPlan(microRandomize, activation.activeRules).rules;
+  if (microRules && silentRuleIds.some(id => microRules[id])) throw new Error('microRandomize cannot draw a silent rule');
+  const withStudyLimit = (resolved) => (microRules[resolved.rule.id]?.limit
+    ? { ...resolved, rule: { ...resolved.rule, limit: { ...resolved.rule.limit, ...microRules[resolved.rule.id].limit } } }
+    : resolved);
   const rules = timingStudy
     ? timingRules(activation.activeRules, timingStudy.arm === 't2-live-facts')
-    : activation.activeRules;
+    : microRules ? activation.activeRules.map(withStudyLimit) : activation.activeRules;
   const observeOnly = ['t0-none', 't1-upfront', 't4-yoked-reminder'].includes(timingStudy?.arm);
   const yokedRules = timingStudy?.arm === 't4-yoked-reminder'
     ? new Map(rules.map(r => [r.rule.id, r])) : null;
@@ -410,6 +420,8 @@ export function createEngine({
     for (const rec of selected.filter(isCompacted)) {
       const { rule_id: ruleId } = rec.opportunity;
       if (kept.some((other) => other.opportunity.rule_id === ruleId && isObserver(other) === isObserver(rec))) continue;
+      // A withheld reminder has no message to compact. Keep a randomized rule's limits in every arm.
+      if (microRules?.[ruleId]) continue;
       (isObserver(rec) ? session.observerRuleState : session.ruleState).delete(ruleId);
     }
     // The start budget limits the start text in the context. The budget of a turn stays spent.
@@ -856,16 +868,27 @@ export function createEngine({
           }
 
           const info = describeActionForRule(resolvedRule.rule, budgets);
-          const rendered = renderTemplateForEvent(info.template, event, trig.detectorFacts);
+          // A study arm may carry its own wording in place of the template.
+          const studyArm = microRandomize?.rules[resolvedRule.rule.id] && event.type === 'tool_result'
+            ? microArm(microRandomize, event.session_id, resolvedRule.rule.id, event.seq) : undefined;
+          const arms = studyArm && microRandomize.rules[resolvedRule.rule.id].arms;
+          const shipped = renderTemplateForEvent(info.template, event, trig.detectorFacts);
+          const rendered = typeof arms?.[studyArm] === 'string'
+            ? renderTemplateForEvent(arms[studyArm], event, trig.detectorFacts) : shipped;
+          // Every arm claims the bytes of the longest wording and shares the shipped text's facts
+          // check. Otherwise the wording could decide whether the reminder is selected at all.
+          const armBytes = !arms ? rendered.bytes : Math.max(shipped.bytes, ...Object.values(arms)
+            .filter(text => typeof text === 'string').map(text => renderTemplateForEvent(text, event, trig.detectorFacts).bytes));
 
           matchedCandidates.push({
             resolvedRule,
-            facts_unavailable: info.action_type === 'tell' && rendered.empty,
+            ...(studyArm ? { studyArm, withhold: arms[studyArm] === null } : {}),
+            facts_unavailable: info.action_type === 'tell' && shipped.empty,
             action_type: info.action_type,
             target: info.target,
             prompt_position: info.prompt_position,
             message: rendered.text,
-            proposed_bytes: rendered.bytes,
+            proposed_bytes: armBytes,
             transform: info.transform,
             transform_params: info.transform_params,
             obligation: null,
@@ -976,6 +999,13 @@ export function createEngine({
         const { rule } = resolvedRule;
 
         const recordId = boundedId('rec', event.session_id, ++recordCounter);
+        // The draw counts only where the reminder would have been sent. A withheld reminder keeps
+        // its limit, cooldown and expectation, so every arm meets the same later decision points.
+        const drawn = cand.studyArm !== undefined && item.status === 'selected';
+        const withheld = drawn && cand.withhold;
+        if (drawn) {
+          microRandomize.onAssign?.({ session_id: event.session_id, rule_id: rule.id, arm: cand.studyArm, turn: event.turn, seq: event.seq });
+        }
 
         if (cand.action_type === 'review' && item.status === 'selected') {
           session.pendingReview = { recordId, diffSha256: event.observations?.git?.review_sha256 ?? session.lastDiffSha256 };
@@ -1033,8 +1063,8 @@ export function createEngine({
           target: cand.target,
           promptPosition: cand.prompt_position,
           proposedBytes: cand.proposed_bytes,
-          decisionStatus: item.status,
-          suppressionReason: item.suppression_reason ?? null,
+          decisionStatus: withheld ? 'suppressed' : item.status,
+          suppressionReason: withheld ? 'study_withheld' : item.suppression_reason ?? null,
           supersededByRuleId: item.superseded_by_rule_id,
           budgetSlotConsumerRuleId: item.budget_slot_consumer_rule_id,
           combinedWithRuleIds: item.combined_with_rule_ids,
@@ -1048,7 +1078,7 @@ export function createEngine({
         saveActiveRec(rec);
         emittedRecords.push(structuredClone(rec));
 
-        if (item.status === 'selected') {
+        if (item.status === 'selected' && !withheld) {
           proposedActions.push({
             record_id: recordId,
             rule_id: rule.id,

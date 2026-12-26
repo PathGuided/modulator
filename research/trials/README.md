@@ -22,6 +22,10 @@ The [Casework build trials](casework-builds.md) report what happened when agents
 
 [Checking CI shard migrations](../interventions/conservation-checks/README.md) compares review triggers, job lists and executable moves. It includes a replication on ordered fallback priorities.
 
+## Measure a reminder at the moment it fires
+
+A paired comparison scores whole sessions. To learn whether one reminder changes the agent's next few turns, randomize each firing instead. [Micro-randomized trials for reminders](micro-randomized.md) describes the plan, the Pi study variable and the offline scorer.
+
 ## Handoff for another agent
 
 > Log your trial under `research/interventions/<idea>/trials/` following `research/trials/README.md`. Use the existing evidence, including failed attempts and costs. Label past work retrospective and link the original study. If only summary data survives, use `history.md`. Do not rerun paid work to fill gaps. Run `node research/trials/registry.mjs` and report the entry path, decision and largest uncertainty.
