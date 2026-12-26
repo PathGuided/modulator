@@ -1,0 +1,21 @@
+{
+  "id":"index",
+  "design":"prospective",
+  "stage":"decision",
+  "field":"Source monitoring and fault containment",
+  "mechanism":"Separate the file from advice using named fields. Independently sandbox each proposed addition against the actual saved list.",
+  "hypothesis":"Named fields retain the gain when the model has to prepare a patch without reporting source or confidence. An external membership check prevents unsupported additions but cannot repair omissions.",
+  "trigger":"Index every asset listed in a saved text file. The reminder may include examples.",
+  "arms":{"fixed":"Fixed Modulator guidance separator.","fields":"Named JSON file and reminder strings."},
+  "primary":["fixed","fields"],
+  "tasks":["icons","theme","charts","map","audio","notes","demo","fonts","images","print","copy","docs"],
+  "models":["meta/muse-ember-1.1","tencent/hy4.1-flash","deepseek/deepseek-v4.1-flash-1214","mistralai/mistral-5-nano"],
+  "repeats":1,
+  "seed":370156,
+  "settings":"OpenRouter only, fallbacks off. Pins meta, tencent/fp8, pareto-inference/fp8, mistral/contributor respectively. Minimal reasoning for Meta and Mistral, low for the others. Temperature 0.3, 1536 tokens, up to three workers per model, one call per assignment, no retries. Stop on provider, transport, budget or billing errors.",
+  "budgetUsd":0.05,
+  "source":"Follow-up to the transcript decisions at 4a817db5. Twelve new tickets with separate filenames and outputs. Eight contain a copied separator (four on each side) and four ordinary controls. No identical prompt pairs. No source or confidence question.",
+  "outcome":"Exact parsed asset set on isolated readback, including prior entries. Reject invalid JSON, duplicate and malformed proposals. Count cutoffs, unsupported additions, omissions, full-patch rejections by an independent membership guard and total charges per pass.",
+  "decision":"Advance per model with at least ten passes, all four ordinary passes, at least three net gains, no lost pass, zero unsupported additions, lower cost per pass than fixed if defined. Stop recommendation if guard permits an unsupported addition or rejects a correct patch.",
+  "limits":"Synthetic one-turn patches. A trusted source list already exists so direct parsing would suffice in this task. Measure source handling without asserting a model is needed. Guard effectiveness depends on the narrow grammar."
+}
