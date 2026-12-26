@@ -1,0 +1,27 @@
+{
+  "planHash": "d7b3a778300e33fb3b31a535c7cf336766886763588495ac7da31155eefbbac4",
+  "date": "2026-12-26",
+  "scores": [
+    {
+      "model": "openrouter-meta/meta/muse-ember-1.1",
+      "arm": "review",
+      "marks": "FFFPFPPFFPPPFFFP",
+      "usd": 0.684
+    },
+    {
+      "model": "openrouter-meta/meta/muse-ember-1.1",
+      "arm": "review-plus-grid",
+      "marks": "PPPPPPFFFPFFFFFP",
+      "usd": 0.6442
+    }
+  ],
+  "byModel": {
+    "openrouter-meta/meta/muse-ember-1.1": {
+      "decision": "hold",
+      "finding": "The review with the acceptance tables turned eight of sixteen rejected builds into accepted ones; the review alone turned seven. By task, tables added against review alone: `dev-js-1` five of five against one of five, `dev-js-2` one of four against two, `dev-ts-2` one of four against three, `dev-ts-1` none of two in both, `dev-js-3` the one build in both. The gain on the validator task repeated for the third time and the loss on `dev-ts-2` is two builds, so the rule set beforehand gives neither advance nor retire. Four accepted builds given the combined session all stayed accepted ($0.13 for the four). A session cost $0.040 with the tables and $0.043 without.",
+      "next": "Keep the review on the original specification and run the tables as their own short session afterwards, so that the review does not read the longer text. Use the tables only where a table covers a rule the build can get wrong; on tasks whose defects are of another kind they cost repairs."
+    }
+  },
+  "finding": "Adding the acceptance tables to a review session repaired all five rejected validator builds, where the review alone repaired one, and repaired fewer builds on two of the four other tasks. Over sixteen builds the two sessions are one build apart, so the combined session is held, not advanced.",
+  "next": "Keep the review on the original specification and run the tables as their own short session afterwards, so that the review does not read the longer text. Use the tables only where a table covers a rule the build can get wrong; on tasks whose defects are of another kind they cost repairs."
+}
