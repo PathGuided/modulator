@@ -1,0 +1,37 @@
+{
+  "id": "pooled-verification",
+  "design": "retrospective",
+  "stage": "offline",
+  "field": "Coding theory — Hamming codes and non-adaptive group testing (Dorfman 1943) applied to host-side fault localization",
+  "mechanism": "Assign each function a binary index. Run one pool for each bit set across indices, plus an all-functions pool to distinguish index zero from a clean module. Decode the failing bit pools and confirm the suspect individually.",
+  "hypothesis": "The original target at N=8 was correct localization at all eight positions with at least 50% fewer runs than individual testing. The modified protocol adds a pool to handle clean modules.",
+  "trigger": "An eight-function module is clean or has one injected fault detected by its function's test.",
+  "arms": {
+    "individual-testing": "Test each of the 8 functions independently. 8 test runs. Baseline.",
+    "hamming-pooled": "Run three bit pools and one all-functions pool. If a fault is detected, run one individual confirmation."
+  },
+  "primary": [
+    "individual-testing",
+    "hamming-pooled"
+  ],
+  "criteria": {
+    "minNetGains": 1,
+    "minImprovedTasks": 1,
+    "maxLosses": 0,
+    "maxCostPerPassRatio": 1
+  },
+  "tasks": [
+    "string-utils-eight-functions"
+  ],
+  "models": [
+    "offline/deterministic"
+  ],
+  "repeats": 1,
+  "seed": 0,
+  "settings": "Use the oracle as a clean control. In eight separate copies, replace one function at a time with a constant wrong answer. Count one run per individual test, pool or confirmation. No model calls.",
+  "budgetUsd": 0,
+  "source": "PR #470, commit f1d43f4c77b85827fbdf59944f700ff3136c9a1b, hamming-syndrome/check.mjs and services.mjs. Original plan digest 9f99e32d21ccac11c74fd26146cc5bd3880047377ffcdcd2c62ebf8c7691d901. The recorded implementation added an all-functions pool to the planned three bit pools plus confirmation.",
+  "outcome": "One mark per arm for the module. Pass if the clean control passes and each single fault is correctly localized, including confirmation for the pooled arm. Report logical run counts separately.",
+  "decision": "The original rule required retirement for any mislocalization or savings below 50%. The changed protocol is descriptive only. Hold it for separate evaluation without claiming the original target was met.",
+  "limits": "Single detectable fault, independent functions and synthetic inputs. A pool can execute multiple function tests. Logical runs do not measure compute or elapsed time. Only N=8 was evaluated end to end."
+}

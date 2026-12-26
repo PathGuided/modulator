@@ -43,21 +43,17 @@ function deepEqual(a, b) {
   try { return JSON.stringify(a) === JSON.stringify(b); } catch { return false; }
 }
 
-async function resolveMaybePromise(v) {
-  if (v && typeof v.then === 'function') {
-    try { return await v; } catch (e) { return { __threw: String(e?.message || e) }; }
-  }
-  return v;
-}
-
 async function compareStep(oracleFn, candidateFn) {
-  let or, ca, orThrew = false, caThrew = false;
-  try { or = await resolveMaybePromise(oracleFn()); } catch (e) { orThrew = true; or = { __threw: String(e?.message || e) }; }
-  try { ca = await resolveMaybePromise(candidateFn()); } catch (e) { caThrew = true; ca = { __threw: String(e?.message || e) }; }
-  if (orThrew !== caThrew) return { ok: false, kind: 'throw-mismatch', orThrew, caThrew, or, ca };
-  if (orThrew) return { ok: true };
-  if (deepEqual(ca, or)) return { ok: true };
-  return { ok: false, kind: 'value-mismatch', expected: or, actual: ca };
+  // A broken oracle must stop the check, never count as a candidate pass.
+  const expected = await oracleFn();
+  let actual;
+  try {
+    actual = await candidateFn();
+  } catch (error) {
+    return { ok: false, kind: 'throw-mismatch', expected, actual: { threw: String(error) } };
+  }
+  if (deepEqual(actual, expected)) return { ok: true };
+  return { ok: false, kind: 'value-mismatch', expected, actual };
 }
 
 // ---------------------------------------------------------------------------
@@ -101,13 +97,18 @@ export const SERVICES = [
       s => s.allow('a', 0),
       s => s.allow('a', 0),
       s => s.allow('a', 100),
-      s => { s.allow('b', 0); return s.allow('b', 10000); },
+      s => {
+        s.allow('b', 0);
+        return Array.from({ length: 6 }, () => s.allow('b', 10000));
+      },
     ],
     sandboxExtra: {},
   },
 
   {
     id: 'sliding-window-counter',
+    // Each scenario starts its own clock.
+    independentSteps: true,
     spec: `Implement createModule() returning a sliding window counter with:
 - hit(now): records a hit at time 'now' (ms), returns count in window (now-1000, now].
 - Hits at exactly now-1000 are EXPIRED (exclusive left boundary).`,
@@ -191,9 +192,9 @@ export const SERVICES = [
   {
     id: 'event-dispatcher',
     spec: `Implement createModule() returning an event dispatcher with:
-- on(event, handler, priority): registers handler. Higher priority runs first.
-- emit(event, data): calls handlers in priority order, returns results array.
-- cancel() prevents LOWER-priority handlers. Same-priority handlers NOT affected.`,
+- on(event, handler, priority): registers handler. Higher priority runs first. Break ties in registration order.
+- emit(event, data): calls each handler(data, cancel) in priority order and returns the results array.
+- cancel() prevents LOWER-priority handlers for this emit only. Same-priority handlers NOT affected.`,
     checks: [
       { id: 'CHK-priority-order', desc: 'Handlers run in priority order', step: 0 },
       { id: 'CHK-cancel-lower', desc: 'cancel() blocks lower priority', step: 1 },
@@ -228,7 +229,12 @@ export const SERVICES = [
       s => { s.on('e', (d) => 'low', 1); s.on('e', (d) => 'high', 10); s.on('e', (d) => 'mid', 5); return s.emit('e', {}); },
       s => { s.on('e2', (d, c) => { c(); return 'first'; }, 10); s.on('e2', (d) => 'second', 5); s.on('e2', (d) => 'third', 1); return s.emit('e2', {}); },
       s => { s.on('e3', (d, c) => { c(); return 'a'; }, 5); s.on('e3', (d) => 'b', 5); s.on('e3', (d) => 'c', 5); s.on('e3', (d) => 'lower', 1); return s.emit('e3', {}); },
-      s => s.emit('e2', {}),
+      s => {
+        s.on('scope', (data, cancel) => { if (data.stop) cancel(); return 'first'; }, 10);
+        s.on('scope', () => 'second', 1);
+        s.emit('scope', { stop: true });
+        return s.emit('scope', { stop: false });
+      },
       s => { s.on('e4', (d) => 'x', 5); s.on('e4', (d) => 'y', 5); return s.emit('e4', {}); },
     ],
     sandboxExtra: {},
@@ -238,24 +244,27 @@ export const SERVICES = [
 // Grade: run all steps, return which checks failed
 for (const svc of SERVICES) {
   svc.gradeWithChecks = async (candidateCode) => {
+    const ungraded = (kind, error) => ({
+      ok: false, kind, failedChecks: [], checkResults: [], detail: String(error),
+    });
     let factory;
     try {
       factory = loadModuleFactory(candidateCode, svc.sandboxExtra);
     } catch (e) {
-      return { ok: false, kind: 'load-error', failedChecks: svc.checks.map(c => c.id), detail: String(e) };
+      return ungraded('load-error', e);
     }
-    let mod;
-    try { mod = factory(); } catch (e) {
-      return { ok: false, kind: 'init-throw', failedChecks: svc.checks.map(c => c.id), detail: String(e) };
-    }
+    let mod, oracleMod;
 
     // Run oracle to get expected values
     const oracleFactory = loadModuleFactory(svc.oracleCode, svc.sandboxExtra);
-    const oracleMod = oracleFactory();
 
     const failedChecks = [];
     const checkResults = [];
     for (let i = 0; i < svc.steps.length; i++) {
+      if (i === 0 || svc.independentSteps) {
+        try { mod = factory(); } catch (error) { return ungraded('init-throw', error); }
+        oracleMod = oracleFactory();
+      }
       const res = await compareStep(() => svc.steps[i](oracleMod), () => svc.steps[i](mod));
       const check = svc.checks.find(c => c.step === i);
       if (!res.ok) {
@@ -309,24 +318,20 @@ export function buildTurn2Prompt(svc, turn1Code, gradeResult, arm) {
     '',
   ];
 
-  switch (arm) {
-    case 'no-feedback':
-      base.push('## Grader Feedback');
-      base.push('Some checks failed. Review the specification carefully and fix the issues.');
-      break;
-    case 'raw-check-ids':
-      base.push('## Grader Feedback');
-      base.push(`Failed checks: ${gradeResult.failedChecks.join(', ')}`);
-      for (const cr of gradeResult.checkResults.filter(r => !r.ok)) {
-        base.push(`  - ${cr.checkId}: ${svc.checks.find(c => c.id === cr.checkId)?.desc || 'failed'}`);
-      }
-      break;
-    case 'check-with-values':
-      base.push('## Grader Feedback');
-      for (const cr of gradeResult.checkResults.filter(r => !r.ok)) {
-        base.push(`  - ${cr.checkId}: expected ${JSON.stringify(cr.expected)}, got ${JSON.stringify(cr.actual)}`);
-      }
-      break;
+  base.push('## Grader Feedback');
+  if (arm === 'no-feedback') {
+    base.push('Some checks failed. Review the specification carefully and fix the issues.');
+  } else if (['load-error', 'init-throw'].includes(gradeResult.kind)) {
+    base.push(`No check results available (${gradeResult.kind}).`);
+  } else if (arm === 'raw-check-ids') {
+    base.push(`Failed checks: ${gradeResult.failedChecks.join(', ')}`);
+    for (const cr of gradeResult.checkResults.filter(r => !r.ok)) {
+      base.push(`  - ${cr.checkId}: ${svc.checks.find(c => c.id === cr.checkId)?.desc || 'failed'}`);
+    }
+  } else if (arm === 'check-with-values') {
+    for (const cr of gradeResult.checkResults.filter(r => !r.ok)) {
+      base.push(`  - ${cr.checkId}: expected ${JSON.stringify(cr.expected)}, got ${JSON.stringify(cr.actual)}`);
+    }
   }
 
   base.push('');

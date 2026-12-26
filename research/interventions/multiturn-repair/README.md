@@ -1,52 +1,29 @@
 # Can specific diagnostic feedback improve multi-turn code repair?
 
-**Incomplete (timed out). Partial data: 0 successful Turn-2 repairs across all feedback arms.** When Turn 1 fails, Turn 2 also fails regardless of whether feedback is generic, raw check IDs, or check IDs with expected/actual values. The bottleneck is diagnostic ability, not feedback specificity.
+**Incomplete.** The run timed out after 600 seconds. The partial logs show no successful second-turn repair. They cannot establish whether specific feedback helps or why the repairs failed.
 
-## Concept
+## Design
 
-Two-turn repair trial testing whether specific grader feedback improves repair success over generic "review and fix" prompts. Informed by prior Finding 46 (E9: section naming 12/22 vs 0/22) and trial #466 (raw check IDs 50% vs section-mapped 37.5% in single-turn synthesis).
+The first prompt asks for a JavaScript module. When it fails the grader, a second prompt includes the specification, the previous code and one of three kinds of feedback.
 
-## Arms
+- `no-feedback` asks for a review and a fix without naming checks.
+- `raw-check-ids` lists failed checks and their descriptions.
+- `check-with-values` gives check IDs and expected and actual values.
 
-- **`no-feedback`**: "Some checks failed. Review the specification carefully and fix the issues."
-- **`raw-check-ids`**: Lists failed check IDs with descriptions (e.g., "CHK-refill: Tokens refill based on elapsed time")
-- **`check-with-values`**: Lists failed check IDs with expected vs actual values
+[Earlier work](../check-to-section/README.md) reported 12 repairs in 22 attempts when given the correct section and zero in 22 with a wrong section. The [original plan](trials/raw-check-feedback/plan.json) incorrectly calls the latter comparator generic. In a separate single-turn experiment, raw IDs yielded 8 passes in 16 attempts and section mapping yielded 6 in 16.
 
-## Partial Results
+## What the interruption left unresolved
 
-Trial timed out at 600s. Data from scratch logs:
+The notes report first-turn passes on the token bucket and lease manager and failures on the sliding counter and dispatcher. The repair notes include invalid answers and cutoffs. They list three generic-feedback outcomes for the counter despite only two planned assignments. The number of distinct attempts is unknown. The [incomplete result](trials/raw-check-feedback/result.json) records the known cost of $0.035 and omits grades under the [stopped-run policy](../../trials/README.md).
 
-| Task | Turn 1 | Turn 2 (all arms) |
-|------|--------|-------------------|
-| `token-bucket-limiter` | P (all) | — (no repair needed) |
-| `lease-manager` | P (all) | — (no repair needed) |
-| `sliding-window-counter` | F (all) | F/I/C (0 repairs) |
-| `event-dispatcher` | F (all) | F/C (0 repairs) |
+One run crashed while preparing feedback. The original grader could omit check results on load or initialization failure and lose the expected value when a method threw. The counter also carried future hits into earlier windows, and the dispatcher prompt left the handler arguments unspecified. The refill and cancellation checks could miss excess tokens and cancellation persisting across emits. These limitations prevent conclusions about task difficulty or diagnostic ability.
 
-**0 successful repairs** across ~11 Turn-2 attempts where Turn 1 failed.
+## Offline checks
 
-## Key Finding
-
-**The bottleneck is diagnostic ability, not feedback specificity.** Models that produce broken code on Turn 1 cannot repair it on Turn 2 even when told exactly which checks failed and what the expected vs actual values are. Specific feedback doesn't help when the model can't diagnose the root cause.
-
-This contrasts with Finding 46 (E9: 12/22 repair success) which was on **real repository tasks**. Synthetic single-file JS modules may be bimodal: either too easy (Turn 1 passes) or too hard (Turn 2 can't repair). Real repository bugs may be more "repairable" because they involve smaller, more localized changes.
-
-## Limitations
-
-1. **Incomplete**: Timed out before all model-task-arm combinations completed
-2. **Bimodal task difficulty**: No "medium" tasks where Turn 1 fails but Turn 2 can succeed
-3. **Synthetic tasks**: Single-file JS modules may not reflect real repository repair dynamics
-4. **Two models only**: hy4.1-flash and deepseek-v4.1-flash (cheapest tiers)
-5. **Bug in runner**: One sliding-window run crashed with "Cannot read properties of undefined" — `checkResults` was undefined in some edge case
-
-## Next Steps
-
-1. Use real repository tasks (like E9) instead of synthetic modules
-2. Design synthetic tasks with "repairable" bugs (subtle but fixable with targeted feedback)
-3. Fix the runner bug and complete the trial
-
-## Offline reproduction
+The current fixtures correct those problems. Each counter scenario starts fresh. The dispatcher specification explains how to cancel an emit. The grader probes the sixth request after refill and a second emit without cancellation. Both diagnostic prompts report when code could not load or initialize. The values prompt includes thrown errors.
 
 ```sh
 node research/interventions/multiturn-repair/check.mjs
 ```
+
+This checks the fixtures and prompts locally. It does not replay the interrupted run. Register a new trial before using the corrected fixtures to compare feedback, and retain a receipt and outcome for each assignment.

@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import {
   SERVICES,
+  SERVICE_BY_ID,
   ARM_GUIDANCE,
   buildTurn1Prompt,
   buildTurn2Prompt,
@@ -62,6 +63,55 @@ for (const svc of SERVICES) {
   const extracted = extractJsCode('```js\n' + svc.oracleCode + '\n```');
   assert.ok(extracted.includes('createModule'), `${svc.id}: extractJsCode failed`);
 }
+
+const counter = SERVICE_BY_ID.get('sliding-window-counter');
+for (const [code, kind] of [
+  ['function createModule(', 'load-error'],
+  ['function createModule() { throw Error("init"); }', 'init-throw'],
+]) {
+  const grade = await counter.gradeWithChecks(code);
+  assert.equal(grade.ok, false);
+  assert.equal(grade.kind, kind);
+  assert.deepEqual(grade.failedChecks, []);
+  for (const arm of ['raw-check-ids', 'check-with-values']) {
+    const feedback = buildTurn2Prompt(counter, code, grade, arm);
+    assert.ok(feedback.includes(kind));
+    assert.ok(!feedback.includes('CHK-'));
+  }
+}
+
+// A throwing candidate exposes the expected counts for each independent clock.
+const throwing = 'function createModule() { return { hit() { throw Error("broken hit"); } }; }';
+const thrown = await counter.gradeWithChecks(throwing);
+assert.deepEqual(thrown.checkResults.map(r => r.expected), [1, 1, 2, 1, [1, 2, 2, 2, 2]]);
+const feedback = buildTurn2Prompt(counter, throwing, thrown, 'check-with-values');
+assert.match(feedback, /CHK-boundary-inclusive: expected 2, got .*broken hit/);
+
+const bucket = SERVICE_BY_ID.get('token-bucket-limiter');
+const uncapped = await bucket.grade('function createModule() { return { allow() { return true; } }; }');
+assert.ok(uncapped.failedChecks.includes('CHK-refill-cap'));
+
+const dispatcher = SERVICE_BY_ID.get('event-dispatcher');
+const sticky = await dispatcher.grade(`function createModule() {
+  const handlers = new Map();
+  const cancelled = new Map();
+  return {
+    on(event, fn, priority) {
+      const list = handlers.get(event) || [];
+      list.push({ fn, priority });
+      handlers.set(event, list);
+    },
+    emit(event, data) {
+      const results = [];
+      for (const { fn, priority } of handlers.get(event).sort((a,b) => b.priority - a.priority)) {
+        if (priority < cancelled.get(event)) break;
+        results.push(fn(data, () => cancelled.set(event, priority)));
+      }
+      return results;
+    },
+  };
+}`);
+assert.deepEqual(sticky.failedChecks, ['CHK-cancel-scope']);
 
 console.log(`OK: ${SERVICES.length} services verified for multi-turn repair trial.`);
 for (const svc of SERVICES) {

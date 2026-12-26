@@ -13,13 +13,13 @@
 
 | Category | Count | Notes |
 | --- | ---: | --- |
-| **Total interventions** | **148** | Distinct mechanisms in `research/interventions/` |
+| **Total interventions** | **150** | Distinct mechanisms in `research/interventions/` |
 | Advancing / showing promise | 50 | At least one non-superseded `advance` or `keep` verdict |
-| Held / mixed / needs follow-up | 75 | Current hold or inconclusive verdict without a current advance |
+| Held / mixed / needs follow-up | 77 | Current hold or inconclusive verdict without a current advance |
 | Retired (negative results) | 11 | All current verdicts are `retire` |
 | Planned / incomplete only | 1 | Active queue without scored trials yet |
 | Proposed / baseline notes only | 11 | 2 with no trials yet, 9 retrospective notes |
-| **Total logged trials** | **283** | 27 offline · 140 decision · 88 build · 0 holdout · 28 notes |
+| **Total logged trials** | **285** | 28 offline · 140 decision · 89 build · 0 holdout · 28 notes |
 | **Recorded trial spend** | **$43.14** | Recorded charges including historical scorecards, net of retained calls. Excludes 9 reported unknown charges and histories without cost data. |
 
 ## Advancing / Showing Promise (50)
@@ -83,9 +83,9 @@ Interventions with at least one current `advance` (or `keep`) verdict. Sorted by
 
 | Intervention | Stage | Trials (Adv / Hold / Ret) | Model Standings | Latest | Takeaway |
 | --- | --- | :---: | --- | :---: | --- |
-| [multiturn-repair](interventions/multiturn-repair/README.md) | build | 1 (0/0/0) | in progress | 2026-12-26 | INCOMPLETE (timed out at 600s). |
+| [multiturn-repair](interventions/multiturn-repair/README.md) | build | 1 (0/0/0) | in progress | 2026-12-26 | The run timed out after 600 seconds. |
 
-## Held / Mixed / Needs Follow-Up (75)
+## Held / Mixed / Needs Follow-Up (77)
 
 Interventions whose scored trials are held, inconclusive, or where a follow-up replication did not repeat an earlier pilot win.
 
@@ -104,6 +104,7 @@ Interventions whose scored trials are held, inconclusive, or where a follow-up r
 | [ruff-write-mode](interventions/ruff-write-mode/README.md) | build | 3 (0/2/0) | Ember 1.1: hold; HY4.1 Flash: hold | 2026-12-26 | Ember used fewer calls but lost an authorized repair by omitting the remaining diagnostics. |
 | [same-moment-tables](interventions/same-moment-tables/README.md) | build | 5 (0/1/1) | Ember 1.1: hold/retire | 2026-12-26 | On ten `dev-ts-2` builds a session from same-moment tables repaired none of five rejected builds, where a review repaired four; both kept all five ac… |
 | [scc-rule-interactions](interventions/scc-rule-interactions/README.md) | build | 1 (0/1/0) | DeepSeek V4.1: retire; Ember 1.1: hold; HY4.1 Flash: hold; Mistral 5 Nano: retire | 2026-12-26 | Grouped rules gained no passes and lost two across 16 pairs. |
+| [schmitt-hysteresis](interventions/schmitt-hysteresis/README.md) | build | 1 (0/1/0) | HY4.1 Flash: hold | 2026-12-26 | Hysteresis passed 6/6 tasks versus 5/6 for fixed-cheap. |
 | [stack-repairs](interventions/stack-repairs/README.md) | build | 10 (1/8/0) | Ember 1.1: hold; HY4.1 Flash: hold | 2026-12-26 | Ember passed the same projects in every condition. |
 | [teach-back-questions](interventions/teach-back-questions/README.md) | build | 1 (0/1/0) | Ember 1.1: hold | 2026-12-26 | Questions in place of acceptance tables gave ten accepted builds of fifteen against nine from the original specification, with no gain on the validat… |
 | [typecheck-repairs](interventions/typecheck-repairs/README.md) | build | 1 (0/1/0) | Ember 1.1: hold; HY4.1 Flash: hold | 2026-12-26 | The engine refused no submissions in 480 sessions. |
@@ -163,6 +164,7 @@ Interventions whose scored trials are held, inconclusive, or where a follow-up r
 | [behavioral-battery](interventions/behavioral-battery/README.md) | offline | 1 (0/1/0) | DeepSeek V4.1: hold; Ember 1.1: hold; HY4.1 Flash: hold; Mistral 5 Nano: hold | 2026-12-26 | Mean gain per route was 4 for higher risk and 5 for lower risk. |
 | [blind-coverage](interventions/blind-coverage/README.md) | offline | 1 (0/1/0) | paired-routes: hold | 2026-12-26 | Requiring both nominations, different routes caught 1.42 versus 2.75 faults for the same route at 1,024 tokens and 2.50 versus 3.50 at 2,560. |
 | [budget-triage](interventions/budget-triage/README.md) | offline | 1 (0/1/0) | DeepSeek V4.1: hold; Ember 1.1: hold; HY4.1 Flash: hold; Mistral 5 Nano: hold | 2026-12-26 | Switching after two early contracts detected 11 faults versus 11.75 expected with random allocation across the four routes. |
+| [hamming-syndrome](interventions/hamming-syndrome/README.md) | offline | 1 (0/1/0) | deterministic: hold | 2026-12-26 | Pooling localized all eight faults in five logical runs each versus eight individually, missing the 50% reduction target. |
 | [incident-memory](interventions/incident-memory/README.md) | offline | 1 (0/1/0) | deterministic: hold | 2026-12-26 | At six probes per candidate, the mixed suite detected 11 of 16 seeded faults versus 10 for ordinary regression. |
 | [niche-routing](interventions/niche-routing/README.md) | offline | 2 (0/2/0) | router: hold | 2026-12-26 | The pilot table passed 118/120, losing two passes and gaining one versus fixed Flash. |
 | [profile-transfer](interventions/profile-transfer/README.md) | offline | 1 (0/1/0) | Ember 1.1: hold; HY4.1 Flash: hold | 2026-12-26 | Ember chose the same interfaces under both policies. |

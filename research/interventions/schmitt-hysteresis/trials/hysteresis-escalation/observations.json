@@ -1,0 +1,301 @@
+{
+  "date": "2026-12-26",
+  "results": [
+    {
+      "task": "easy-string-reverse-words",
+      "difficulty": "easy",
+      "policy": "fixed-cheap",
+      "passed": true,
+      "attempts": 1,
+      "totalUsd": 0.00000933,
+      "history": [
+        {
+          "model": "tencent/hy4.1-flash",
+          "mark": "P",
+          "usd": 0.00000933
+        }
+      ]
+    },
+    {
+      "task": "easy-array-chunk",
+      "difficulty": "easy",
+      "policy": "fixed-cheap",
+      "passed": true,
+      "attempts": 1,
+      "totalUsd": 0.000016989,
+      "history": [
+        {
+          "model": "tencent/hy4.1-flash",
+          "mark": "P",
+          "usd": 0.000016989
+        }
+      ]
+    },
+    {
+      "task": "medium-token-bucket-boundary",
+      "difficulty": "medium",
+      "policy": "fixed-cheap",
+      "passed": true,
+      "attempts": 1,
+      "totalUsd": 0.000026746,
+      "history": [
+        {
+          "model": "tencent/hy4.1-flash",
+          "mark": "P",
+          "usd": 0.000026746
+        }
+      ]
+    },
+    {
+      "task": "medium-sliding-window-boundary",
+      "difficulty": "medium",
+      "policy": "fixed-cheap",
+      "passed": false,
+      "attempts": 3,
+      "totalUsd": 0.000054118499999999994,
+      "history": [
+        {
+          "model": "tencent/hy4.1-flash",
+          "mark": "I",
+          "usd": 0.000022114
+        },
+        {
+          "model": "tencent/hy4.1-flash",
+          "mark": "I",
+          "usd": 0.0000160725
+        },
+        {
+          "model": "tencent/hy4.1-flash",
+          "mark": "I",
+          "usd": 0.000015932
+        }
+      ]
+    },
+    {
+      "task": "hard-lease-renewal-interaction",
+      "difficulty": "hard",
+      "policy": "fixed-cheap",
+      "passed": true,
+      "attempts": 1,
+      "totalUsd": 0.0000324715,
+      "history": [
+        {
+          "model": "tencent/hy4.1-flash",
+          "mark": "P",
+          "usd": 0.0000324715
+        }
+      ]
+    },
+    {
+      "task": "hard-event-dispatcher-cancellation",
+      "difficulty": "hard",
+      "policy": "fixed-cheap",
+      "passed": true,
+      "attempts": 2,
+      "totalUsd": 0.0000805445,
+      "history": [
+        {
+          "model": "tencent/hy4.1-flash",
+          "mark": "F",
+          "usd": 0.0000392185
+        },
+        {
+          "model": "tencent/hy4.1-flash",
+          "mark": "P",
+          "usd": 0.000041326
+        }
+      ]
+    },
+    {
+      "task": "easy-string-reverse-words",
+      "difficulty": "easy",
+      "policy": "immediate-escalate",
+      "passed": true,
+      "attempts": 1,
+      "totalUsd": 0.0000094705,
+      "history": [
+        {
+          "model": "tencent/hy4.1-flash",
+          "mark": "P",
+          "usd": 0.0000094705
+        }
+      ]
+    },
+    {
+      "task": "easy-array-chunk",
+      "difficulty": "easy",
+      "policy": "immediate-escalate",
+      "passed": true,
+      "attempts": 1,
+      "totalUsd": 0.00001727,
+      "history": [
+        {
+          "model": "tencent/hy4.1-flash",
+          "mark": "P",
+          "usd": 0.00001727
+        }
+      ]
+    },
+    {
+      "task": "medium-token-bucket-boundary",
+      "difficulty": "medium",
+      "policy": "immediate-escalate",
+      "passed": true,
+      "attempts": 1,
+      "totalUsd": 0.0000288535,
+      "history": [
+        {
+          "model": "tencent/hy4.1-flash",
+          "mark": "P",
+          "usd": 0.0000288535
+        }
+      ]
+    },
+    {
+      "task": "medium-sliding-window-boundary",
+      "difficulty": "medium",
+      "policy": "immediate-escalate",
+      "passed": true,
+      "attempts": 2,
+      "totalUsd": 0.0001484454,
+      "history": [
+        {
+          "model": "tencent/hy4.1-flash",
+          "mark": "I",
+          "usd": 0.000022395
+        },
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "mark": "P",
+          "usd": 0.0001260504
+        }
+      ]
+    },
+    {
+      "task": "hard-lease-renewal-interaction",
+      "difficulty": "hard",
+      "policy": "immediate-escalate",
+      "passed": true,
+      "attempts": 1,
+      "totalUsd": 0.000027762,
+      "history": [
+        {
+          "model": "tencent/hy4.1-flash",
+          "mark": "P",
+          "usd": 0.000027762
+        }
+      ]
+    },
+    {
+      "task": "hard-event-dispatcher-cancellation",
+      "difficulty": "hard",
+      "policy": "immediate-escalate",
+      "passed": true,
+      "attempts": 1,
+      "totalUsd": 0.0000386565,
+      "history": [
+        {
+          "model": "tencent/hy4.1-flash",
+          "mark": "P",
+          "usd": 0.0000386565
+        }
+      ]
+    },
+    {
+      "task": "easy-string-reverse-words",
+      "difficulty": "easy",
+      "policy": "hysteresis",
+      "passed": true,
+      "attempts": 1,
+      "totalUsd": 0.0000094705,
+      "history": [
+        {
+          "model": "tencent/hy4.1-flash",
+          "mark": "P",
+          "usd": 0.0000094705
+        }
+      ]
+    },
+    {
+      "task": "easy-array-chunk",
+      "difficulty": "easy",
+      "policy": "hysteresis",
+      "passed": true,
+      "attempts": 1,
+      "totalUsd": 0.000016708,
+      "history": [
+        {
+          "model": "tencent/hy4.1-flash",
+          "mark": "P",
+          "usd": 0.000016708
+        }
+      ]
+    },
+    {
+      "task": "medium-token-bucket-boundary",
+      "difficulty": "medium",
+      "policy": "hysteresis",
+      "passed": true,
+      "attempts": 1,
+      "totalUsd": 0.0000291345,
+      "history": [
+        {
+          "model": "tencent/hy4.1-flash",
+          "mark": "P",
+          "usd": 0.0000291345
+        }
+      ]
+    },
+    {
+      "task": "medium-sliding-window-boundary",
+      "difficulty": "medium",
+      "policy": "hysteresis",
+      "passed": true,
+      "attempts": 2,
+      "totalUsd": 0.000034112,
+      "history": [
+        {
+          "model": "tencent/hy4.1-flash",
+          "mark": "I",
+          "usd": 0.0000191635
+        },
+        {
+          "model": "tencent/hy4.1-flash",
+          "mark": "P",
+          "usd": 0.0000149485
+        }
+      ]
+    },
+    {
+      "task": "hard-lease-renewal-interaction",
+      "difficulty": "hard",
+      "policy": "hysteresis",
+      "passed": true,
+      "attempts": 1,
+      "totalUsd": 0.0000281835,
+      "history": [
+        {
+          "model": "tencent/hy4.1-flash",
+          "mark": "P",
+          "usd": 0.0000281835
+        }
+      ]
+    },
+    {
+      "task": "hard-event-dispatcher-cancellation",
+      "difficulty": "hard",
+      "policy": "hysteresis",
+      "passed": true,
+      "attempts": 1,
+      "totalUsd": 0.0000397805,
+      "history": [
+        {
+          "model": "tencent/hy4.1-flash",
+          "mark": "P",
+          "usd": 0.0000397805
+        }
+      ]
+    }
+  ],
+  "totalUsd": 0.0006480464000000001
+}
