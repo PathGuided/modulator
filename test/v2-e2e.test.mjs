@@ -821,7 +821,7 @@ test('v2 E2E: a failed edit late in a long file shows the lines it was aimed at'
 
   const active = await run('active');
   assert.deepEqual(active.toolResults[0].appendedTexts, []);
-  const note = active.toolResults[0].reminders.join('\n').replace(/^\[Modulator\] /, '');
+  const note = active.toolResults[0].reminders.join('\n').replace(/^\[Modulator\] /, '').replace(/^> /gm, '');
   assert.match(note, /\n1802:   return state\.entries\.get\(state\.key\);\n/);
   assert.doesNotMatch(note, /setting0 /);
   const record = active.records.find(r => r.opportunity.rule_id === 'edit-mismatch');

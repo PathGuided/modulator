@@ -549,7 +549,7 @@ test('a failed Pi edit shows the model the current file and a corrected edit fin
   assert.match(resultText(contexts[1]), /a - b/);
   assert.equal(lastToolResult(contexts[2]).isError, true);
   assert.doesNotMatch(resultText(contexts[2]), /Current excerpt:/);
-  assert.match(steerText(contexts[2]), /\[Modulator\] .*Current excerpt:\nThe whole file .*\n1: export const add = \(a, b\) => a - b;/s);
+  assert.match(steerText(contexts[2]), /\[Modulator\] .*Current excerpt:\n> The whole file .*\n> 1: export const add = \(a, b\) => a - b;/s);
   assert.equal(lastToolResult(contexts[3]).isError, false);
   assert.match(readFileSync(join(repo.cwd, 'add.mjs'), 'utf8'), /a \+ b/);
 });
@@ -644,6 +644,23 @@ const manyTests = bash(`printf '%s\\n' "import test from 'node:test'; test('ok',
 const runTests = () => bash('node --test add.test.mjs');
 const READ_DIFF = /your current diff has not been inspected/;
 const read = messages => messages.map(({ role, content }) => ({ role, content }));
+
+// node --test --test-name-pattern='cancelled batch' test/harness.test.mjs
+test('a cancelled batch with a pending reminder leaves a resumable session', async t => {
+  const repo = setup(t);
+  const cancel = new AbortController();
+  const tools = cwd => createFileTools(cwd).map(tool => tool.declaration.name === 'read'
+    ? { ...tool, execute() { cancel.abort(); throw cancel.signal.reason; } }
+    : tool);
+  const complete = async () => ({
+    ...calls(call('read', { path: 'missing.mjs' }), call('read', { path: 'add.mjs' })),
+    stopReason: 'toolUse',
+  });
+  const result = await build(repo, complete, { signal: cancel.signal, createFileTools: tools });
+  assert.equal(result.outcome, 'cancelled');
+  const saved = readSession(sessionFile(repo), PI_TOOLS);
+  assert.deepEqual(saved.messages.map(m => m.role), ['user']);
+});
 
 test('a session continued twice keeps its open checks and does not repeat a reminder', async t => {
   const repo = setup(t);

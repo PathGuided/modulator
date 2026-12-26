@@ -114,10 +114,10 @@ function describeResult(result) {
 }
 
 /** One line of text per step, with a label that says whose words they are. */
-function stepsOf(messages) {
+function stepsOf(messages, reminders) {
   const results = new Map(messages.filter(({ role }) => role === 'toolResult').map(message => [message.toolCallId, message]));
   return messages.flatMap(message => {
-    if (message.role === 'toolResult') return [];
+    if (message.role === 'toolResult' || reminders?.has(message)) return [];
     if (isRecord(message)) return blocksOf(message).slice(1, -1).map(({ text }) => text);
     return blocksOf(message).flatMap(block => {
       if (block.type === 'thinking') {
@@ -133,8 +133,6 @@ function stepsOf(messages) {
       }
       if (!block.text?.trim()) return [];
       if (message.role === 'assistant') return [`[you] ${block.text.trim()}`];
-      // Mid-session Modulator notes are compactable; rules can re-fire after shortening.
-      if (/^\[Modulator\] /.test(block.text.trimStart())) return [];
       return [protectedMessage(block.text) ? block.text : `[message] ${block.text}`];
     });
   });
@@ -174,7 +172,7 @@ function cutResults(messages, max) {
  * The result is the first message, then `inserted`, then the last `kept` messages.
  * `tokens` estimates the size up to the last reply, as a provider would have reported it.
  */
-export function compact(messages, { window, role = 'build', note = '', changed = null }) {
+export function compact(messages, { window, role = 'build', note = '', changed = null, reminders }) {
   const chars = (window || ASSUMED_WINDOW) * CHARS_PER_TOKEN;
   const replies = messages.flatMap(({ role: from }, index) => from === 'assistant' ? [index] : []);
   if (!replies.length) return null;
@@ -186,7 +184,7 @@ export function compact(messages, { window, role = 'build', note = '', changed =
   const shortened = recent.some((message, index) => message !== messages[cut + index]);
   if (old.every(isRecord) && !shortened) return null;
 
-  const all = stepsOf(old);
+  const all = stepsOf(old, reminders);
   if (note.trim()) all.push(`[you] Note before the steps above were shortened:\n${note.trim()}`);
   const steps = leaveOutOldest(all, chars * RECORD_MAX);
   const earlier = Number(old.filter(isRecord).map(message => blocksOf(message)[0].text.match(LEFT_OUT)?.[1])[0] ?? 0);

@@ -99,10 +99,11 @@ test('a shortened session can be continued', async t => {
   assert.equal(second.contexts[0].messages[0].content, TASK);
 });
 
+// node --test --test-name-pattern='repeat a reminder' test/harness-compaction.test.mjs
 test('a rule may repeat a reminder that shortening removed, and its check stays open', async t => {
   const reminder = /your current diff has not been inspected/;
   const newTests = `printf '%s\\n' "import test from 'node:test'; test('ok', () => {});" > add.test.mjs && for i in $(seq 50); do echo "// $i" >> add.test.mjs; done`;
-  const run = async contextWindow => {
+  const run = async (contextWindow, resume = false) => {
     const repo = setup(t);
     const universal = JSON.parse(readFileSync(new URL('../packs/universal/pack.json', import.meta.url), 'utf8'));
     // This rule is off by default. A team pack turns it on.
@@ -115,21 +116,32 @@ test('a rule may repeat a reminder that shortening removed, and its check stays 
     createTrustStore({ stateDir: join(repo.outer, 'state') }).approve({ repoPath: repo.cwd, pack });
 
     const check = () => bash('node --test add.test.mjs');
+    const firstLong = long('FIRST');
+    // Reload the same messages from the editable transcript before shortening.
+    if (resume) firstLong.arguments.command += '; echo >> ../run-2/transcript.json';
     const { complete, contexts } = scripted([
-      bash(newTests), check(), long('FIRST'), long('SECOND'), check(), text('Done.'), text('Still done.'), PASS,
+      bash(newTests), check(), firstLong, long('SECOND'), check(), text('Done.'), text('Still done.'), PASS,
     ]);
-    const result = await build(repo, complete, { contextWindow });
+    const options = { contextWindow };
+    if (resume) {
+      await build(repo, complete, { contextWindow, maxTurns: 2 });
+      options.saved = readSession(join(repo.outer, 'run', 'session.json'), ['bash']);
+      options.runDir = join(repo.outer, 'run-2');
+    }
+    const result = await build(repo, complete, options);
     const lastResult = all(contexts[5].messages.at(-1));
-    return { result, first: all(contexts[2].messages.at(-1)), again: lastResult, shortened: compactions(repo).length };
+    const shortened = compactions(repo, resume ? 'run-2' : 'run').length;
+    return { result, first: all(contexts[2].messages.at(-1)), again: lastResult, shortened };
   };
-  const [short, wide] = await Promise.all([run(WINDOW), run(200_000)]);
-  assert.deepEqual([short.shortened, wide.shortened], [1, 0]);
-  for (const { first, result } of [short, wide]) {
+  const [short, wide, resumed] = await Promise.all([run(WINDOW), run(200_000), run(WINDOW, true)]);
+  assert.deepEqual([short.shortened, wide.shortened, resumed.shortened], [1, 0, 1]);
+  for (const { first, result } of [short, wide, resumed]) {
     assert.match(first, reminder);
     assert.equal(result.outcome, 'blocked');
     assert.match(result.reason, /inspect-diff/);
   }
   assert.match(short.again, reminder);
+  assert.match(resumed.again, reminder);
   assert.doesNotMatch(wide.again, reminder);
 });
 
@@ -181,6 +193,7 @@ test('what a person wrote and the notes outlast repeated shortening', () => {
     { role: 'user', content: TASK },
     call('ask', '', 'ask'), result('ask', '[operator] Decision on "Rename add?": choice 2, "Keep".', 'ask'),
     { role: 'user', content: '[important] Keep the public API.' },
+    { role: 'user', content: [text('[Modulator] Keep the opt-out available.')] },
     { role: 'user', content: '[modulator second-look] Check the return type.' },
     { role: 'user', content: '[operator] Never use the network.' },
   ];
@@ -197,6 +210,7 @@ test('what a person wrote and the notes outlast repeated shortening', () => {
   const record = messages[1].content.map(block => block.text);
   assert.equal(messages[0].content, TASK);
   assert.ok(record.some(step => step.endsWith('[important] Keep the public API.')));
+  assert.ok(record.includes('[message] [Modulator] Keep the opt-out available.'));
   assert.ok(record.includes('[modulator second-look] Check the return type.'));
   assert.ok(record.includes('[operator] Never use the network.'));
   assert.ok(record.includes('[operator] Decision on "Rename add?": choice 2, "Keep".'));

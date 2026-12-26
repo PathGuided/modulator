@@ -259,9 +259,12 @@ function reminderCarriers(entries) {
 }
 
 function formatSteerReminder(notes) {
-  return notes
-    .map((text) => (/^\[modulator\b/i.test(text.trimStart()) ? text : `[Modulator] ${text}`))
-    .join('\n\n');
+  // A filename or excerpt can contain line breaks and another apparent reminder.
+  // Only the start of each queued note may introduce a new instruction.
+  return notes.map(text => {
+    const quoted = text.replace(/\r\n|[\r\n\u2028\u2029]/g, '\n> ');
+    return /^\[modulator\b/i.test(quoted.trimStart()) ? quoted : `[Modulator] ${quoted}`;
+  }).join('\n\n');
 }
 
 // A shared prefix must not merge two long provider call IDs.
