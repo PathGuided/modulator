@@ -616,15 +616,25 @@ function accept(session, context, attempt = null, notices = []) {
 /** Take the snapshot for a finish attempt, with the changes that a review must cover. */
 function observeFinish(session, { cfg }) {
   const { st } = session;
-  const observations = session.observe({
-    eventType: 'finish', finishStatus: 'attempt', diffReads: session.diffReads, ...session.stack.session.contexts(),
-  });
+  const checked = st.role === 'build' && hasExtraChecks(cfg);
+  const read = () => {
+    const observations = session.observe({
+      eventType: 'finish', finishStatus: 'attempt', diffReads: session.diffReads, ...session.stack.session.contexts(),
+    });
+    const { git } = observations;
+    const scope = checked && st.head_mark && git?.head_sha && (git.dirty === false || git.diff_sha256)
+      ? captureReviewScope(st.root, st.head_mark, git) : null;
+    return { observations, scope };
+  };
+  let { observations, scope } = read();
+  // An unreadable reflog leaves HEAD as a fallback base for uncommitted edits.
+  const isUnread = () => Boolean(checked && st.head_mark?.head && !scope?.base);
+  const incompleteHistory = st.head_mark?.head && scope?.problem && !scope.commits;
+  if (isUnread() || incompleteHistory) ({ observations, scope } = read());
   const { git } = observations;
   let problem = null;
   let change = null; // An ID of the content that the session made. A commit alone does not change it.
-  if (st.role === 'build' && hasExtraChecks(cfg)) {
-    const scope = st.head_mark && git?.head_sha && (git.dirty === false || git.diff_sha256)
-      ? captureReviewScope(st.root, st.head_mark, git) : null;
+  if (checked) {
     if (scope?.base) git.review_base_sha = scope.base;
     if (scope?.revision) git.review_sha256 = scope.revision;
     if (scope?.problem) {
@@ -637,7 +647,7 @@ function observeFinish(session, { cfg }) {
     if (changed) change = scope.revision;
     else observations.facts = { ...observations.facts, reviews_disabled: true };
   }
-  return { observations, problem, change };
+  return { observations, problem, change, unread: isUnread() };
 }
 
 /**
@@ -745,7 +755,7 @@ function attemptFinish(session, context, notices) {
     return accept(session, context, null, notices);
   }
 
-  const { observations, problem, change } = observeFinish(session, context);
+  const { observations, problem, change, unread } = observeFinish(session, context);
   const { event, decision, ctx } = session.submit('finish', {
     finish_status: 'attempt', finish_kind: finishKind(st), observations,
   });
@@ -755,11 +765,10 @@ function attemptFinish(session, context, notices) {
     st.blocks += 1;
     return { finishRefusal: ctx.finishRefusal, notice: notices.filter(Boolean).join('\n') || null };
   }
-  const tellProblem = () => {
-    if (problem) notices.push(noticeOnce(st, 'commits', `some commits of this session are not part of the review: ${problem}.`));
-  };
+  if (problem && !unread) {
+    notices.push(noticeOnce(st, 'commits', `some commits of this session are not part of the review: ${problem}.`));
+  }
   if (ctx.review) {
-    tellProblem();
     st.review = { pid: process.pid, seq: event.seq };
     const second = ctx.review.rule_id === SECOND_LOOK_RULE_ID;
     return {
@@ -781,9 +790,9 @@ function attemptFinish(session, context, notices) {
   if (st.role === 'build' && !decision.remaining_gaps?.length) {
     const baseSha = observations.git?.review_base_sha ?? null;
     const witness = nextWitnessStep(session, context, { change, baseSha }, notices);
-    if (witness?.model) tellProblem();
     if (witness) return { witness };
   }
+  if (unread) notices.push('modulator: Git could not read the changes at this finish, so a review or witness check that was still due did not run.');
   const unresolved = describeUnresolvedChecks(decision.remaining_gaps ?? [], observations.git?.diff_sha256);
   if (unresolved) notices.push(noticeOnce(st, unresolved.key, unresolved.message));
   return accept(session, context, observations, notices);

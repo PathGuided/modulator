@@ -394,6 +394,30 @@ describe('Claude Code witness check', { concurrency: 4, skip }, () => {
     }
   });
 
+  // node --test --test-name-pattern='reads the changes again' test/claude-code-witness.test.mjs
+  for (const command of ['status', 'log']) {
+    it(`reads the changes again when Git ${command} fails, and says so when they stay unreadable`, async (t) => {
+      for (const recovers of [true, false]) {
+        const session = createSession(t, [{ probes: [EMPTY] }]);
+        const failing = join(session.outer, 'failing');
+        writeFileSync(join(session.bin, 'git'), `#!/bin/sh
+if [ "$1" = ${command} ] && [ -f "${failing}" ]; then
+  ${recovers ? `rm "${failing}"` : ':'}
+  exit 1
+fi
+PATH="\${PATH#*:}" exec git "$@"
+`, { mode: 0o755 });
+        await session.begin();
+        await session.edit(BUGGY);
+        if (command === 'log') session.git('commit', '-qam', 'work');
+        writeFileSync(failing, '');
+        const answer = await session.stop();
+        assert.deepEqual([session.launches().length, answer.decision === 'block'], recovers ? [1, true] : [0, false]);
+        if (!recovers) assert.match(answer.systemMessage, command === 'log' ? /no complete record/ : /could not read the changes/);
+      }
+    });
+  }
+
   it('runs after a second look when it replaces the review', async (t) => {
     const session = createSession(t, [{ probes: [EMPTY] }], { CLAUDE_MODULATOR_REVIEW_CMD: 'claude', CLAUDE_MODULATOR_SECOND_LOOK: 'opus' });
     await session.begin();
