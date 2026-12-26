@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
-import { tasks,fixture,expected,applyMoves } from './operations.mjs';
+import { applyMoves } from './moves.mjs';
+import { tasks,fixture,expected } from './operations.mjs';
 
 const programs = [
   [['hot','AC'],['hot','BD'],['!hot','CD']],

@@ -1,3 +1,4 @@
+import { applyMoves } from './moves.mjs';
 import { shuffle, alarms } from './shards.mjs';
 import { readFileSync,writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -29,29 +30,6 @@ export function expected({rule,rows}) {
     jobs['ABCD'.indexOf(cases[rule][1+key][j])])));
 }
 
-// Closed vocabulary, bounded length. Never execute model-provided code.
-const guards=['hot','slow','!hot','!slow','all'];
-export function applyMoves(rows,moves) {
-  if (!Array.isArray(moves)||moves.length>8||moves.some(m=>!Array.isArray(m)||m.length!==2||
-    !guards.includes(m[0])||typeof m[1]!=='string'||
-    !(['L','R'].includes(m[1])||(/^[ABCD]{2}$/.test(m[1])&&m[1][0]!==m[1][1])))) return null;
-  const shards=[[],[],[],[]];
-  for (const {key,jobs} of rows) {
-    const ids=[...jobs];
-    const active=[key>=2,key%2===1,key<2,key%2===0,true];
-    for (const [guard,op] of moves) {
-      if (!active[guards.indexOf(guard)]) continue;
-      if (op==='L') ids.push(ids.shift());
-      else if (op==='R') ids.unshift(ids.pop());
-      else {
-        const [a,b]=[...op].map(x=>'ABCD'.indexOf(x));
-        [ids[a],ids[b]]=[ids[b],ids[a]];
-      }
-    }
-    ids.forEach((id,j)=>shards[j].push(id));
-  }
-  return shards;
-}
 export function prompt({rule,rows},arm) {
   return [
     'Rewrite shards.json. Each service row shows job IDs on shards A B C D, with hot and slow flags (1=yes).',
