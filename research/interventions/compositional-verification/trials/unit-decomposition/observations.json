@@ -1,0 +1,77 @@
+{
+  "date": "2026-12-26",
+  "results": [
+    {
+      "task": "event-dispatcher-compositional",
+      "model": "tencent/hy4.1-flash",
+      "arm": "monolithic",
+      "mark": "P",
+      "usd": 0.000043888,
+      "calls": 1,
+      "failures": []
+    },
+    {
+      "task": "event-dispatcher-compositional",
+      "model": "tencent/hy4.1-flash",
+      "arm": "compositional",
+      "mark": "P",
+      "usd": 0.000111248,
+      "calls": 3,
+      "failures": []
+    },
+    {
+      "task": "lease-manager-compositional",
+      "model": "tencent/hy4.1-flash",
+      "arm": "monolithic",
+      "mark": "P",
+      "usd": 0.0000327525,
+      "calls": 1,
+      "failures": []
+    },
+    {
+      "task": "lease-manager-compositional",
+      "model": "tencent/hy4.1-flash",
+      "arm": "compositional",
+      "mark": "I",
+      "usd": 0.0000885595,
+      "calls": 3
+    },
+    {
+      "task": "event-dispatcher-compositional",
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "monolithic",
+      "mark": "P",
+      "usd": 0.0003413133,
+      "calls": 1,
+      "failures": []
+    },
+    {
+      "task": "event-dispatcher-compositional",
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "compositional",
+      "mark": "P",
+      "usd": 0.000700524,
+      "calls": 3,
+      "failures": []
+    },
+    {
+      "task": "lease-manager-compositional",
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "monolithic",
+      "mark": "P",
+      "usd": 0.0000741699,
+      "calls": 1,
+      "failures": []
+    },
+    {
+      "task": "lease-manager-compositional",
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "compositional",
+      "mark": "P",
+      "usd": 0.0003341214,
+      "calls": 3,
+      "failures": []
+    }
+  ],
+  "totalUsd": 0.0017265766
+}

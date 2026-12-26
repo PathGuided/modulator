@@ -13,13 +13,13 @@
 
 | Category | Count | Notes |
 | --- | ---: | --- |
-| **Total interventions** | **163** | Distinct mechanisms in `research/interventions/` |
+| **Total interventions** | **164** | Distinct mechanisms in `research/interventions/` |
 | Advancing / showing promise | 57 | At least one non-superseded `advance` or `keep` verdict |
 | Held / mixed / needs follow-up | 82 | Current hold or inconclusive verdict without a current advance |
-| Retired (negative results) | 12 | All current verdicts are `retire` |
+| Retired (negative results) | 13 | All current verdicts are `retire` |
 | Planned / incomplete only | 1 | Active queue without scored trials yet |
 | Proposed / baseline notes only | 11 | 2 with no trials yet, 9 retrospective notes |
-| **Total logged trials** | **299** | 28 offline · 148 decision · 95 build · 0 holdout · 28 notes |
+| **Total logged trials** | **300** | 28 offline · 148 decision · 96 build · 0 holdout · 28 notes |
 | **Recorded trial spend** | **$43.94** | Recorded charges including historical scorecards, net of retained calls. Excludes 9 reported unknown charges and histories without cost data. |
 
 ## Advancing / Showing Promise (57)
@@ -181,12 +181,13 @@ Interventions whose scored trials are held, inconclusive, or where a follow-up r
 | [niche-routing](interventions/niche-routing/README.md) | offline | 2 (0/2/0) | router: hold | 2026-12-26 | The pilot table passed 118/120, losing two passes and gaining one versus fixed Flash. |
 | [profile-transfer](interventions/profile-transfer/README.md) | offline | 1 (0/1/0) | Ember 1.1: hold; HY4.1 Flash: hold | 2026-12-26 | Ember chose the same interfaces under both policies. |
 
-## Retired / Negative Results (12)
+## Retired / Negative Results (13)
 
 Ideas that did not beat control or caused regressions. Preserved here so future work does not repeat them.
 
 | Intervention | Stage | Trials (Adv / Hold / Ret) | Model Standings | Latest | Takeaway |
 | --- | --- | :---: | --- | :---: | --- |
+| [compositional-verification](interventions/compositional-verification/README.md) | build | 1 (0/0/1) | DeepSeek V4.1: retire; HY4.1 Flash: retire | 2026-12-26 | Composition cost 3.3× as much per pass overall, with 3/4 passes versus 4/4 for single-call generation. |
 | [deviation-guide-words](interventions/deviation-guide-words/README.md) | build | 2 (0/0/2) | Ember 1.1: retire; HY4.1 Flash: retire | 2026-12-26 | A second session that applies deviation guide words to each requirement repaired no more builds than a second session that reviews requirement by req… |
 | [rule-proximity](interventions/rule-proximity/README.md) | build | 3 (0/0/3) | Ember 1.1: retire; HY4.1 Flash: retire | 2026-12-26 | Worked boundary examples beside the copied lines did not produce more accepted builds, so by the rule set beforehand they are retired as tested. |
 | [schmitt-replication](interventions/schmitt-replication/README.md) | build | 1 (0/0/1) | HY4.1 Flash: retire | 2026-12-26 | Hysteresis cost 3.42 times as much per pass at zero with both policies passing 6/8. |
@@ -228,6 +229,7 @@ Spend shows new recorded charges. Retained calls count toward the original run. 
 | 2026-12-26 | [cegis/cegis-loop](interventions/cegis/trials/cegis-loop/result.json) | build | HY4.1 Flash: hold (3→2/4); DeepSeek V4.1: hold (4→4/4) | $0.0034 | Both models passed the dispatcher on the second counterexample turn and on the first generic turn. |
 | 2026-12-26 | [charnov-context-reset/einstellung-repair](interventions/charnov-context-reset/trials/einstellung-repair/result.json) | build | Ember 1.1: hold (10→10/10); HY4.1 Flash: advance (7→10/10); DeepSeek V4.1: hold (8→9/10); Mistral 5 Nano: hold (10→10/10) | $0.05 | Across 40 paired Turn-3 repairs per arm (4 models x 10 tasks), charnov-fact-reset solved 39/40 tasks versus 35/40 for c… |
 | 2026-12-26 | [check-to-section/section-feedback](interventions/check-to-section/trials/section-feedback/result.json) | build | HY4.1 Flash: hold (1→1/4); DeepSeek V4.1: retire (1→1/4); Mistral 5 Nano: hold (1→2/4); Ember 1.1: hold (1→2/4) | $0.04 | Section mapping passed 6/16 attempts, compared with 4/16 without feedback, 7/16 with generic feedback and 8/16 with raw… |
+| 2026-12-26 | [compositional-verification/unit-decomposition](interventions/compositional-verification/trials/unit-decomposition/result.json) | build | HY4.1 Flash: retire (2→1/2); DeepSeek V4.1: retire (2→2/2) | $0.0017 | Composition cost 3.3× as much per pass overall, with 3/4 passes versus 4/4 for single-call generation. |
 | 2026-12-26 | [constraint-loss/novel](interventions/constraint-loss/trials/novel/result.json) | build | Ember 1.1: hold (12→12/12); HY4.1 Flash: advance (10→12/12); DeepSeek V4.1: hold (10→10/12); Mistral 5 Nano: hold (11→11/12) | $0.0046 | The field disappearance check qualified on 1 of four routes. |
 | 2026-12-26 | [consumer-triage/repair](interventions/consumer-triage/trials/repair/result.json) | build | Ember 1.1: hold (28→27/28); HY4.1 Flash: hold (2→0/28); DeepSeek V4.1: hold (21→24/28); Mistral 5 Nano: hold (28→27/28) | $0.03 | Compiler-directed review qualified on 0 of four routes. |
 | 2026-12-26 | [defect-scenario-sessions/three-tasks-ember](interventions/defect-scenario-sessions/trials/three-tasks-ember/result.json) | build | Ember 1.1: hold (8→9/12) | $2.29 | Over twelve fresh builds of three tasks, a session from acceptance tables, a session on failed writes and one review le… |
@@ -241,4 +243,3 @@ Spend shows new recorded charges. Retained calls count toward the original run. 
 | 2026-12-26 | [factorial-grids/side-file-spec-ember](interventions/factorial-grids/trials/side-file-spec-ember/result.json) | build | Ember 1.1: retire (9→8/15) | $1.52 | Moving the acceptance tables to a file beside the specification kept neither property that was wanted: the validator ta… |
 | 2026-12-26 | [factorial-grids/validator-repair-ember](interventions/factorial-grids/trials/validator-repair-ember/result.json) | build | Ember 1.1: advance (2→6/6) | $0.50 | Six of six builds were accepted after a second session that turns the acceptance tables into tests against two of six a… |
 | 2026-12-26 | [factorial-grids/validator-repair-ember-new-builds](interventions/factorial-grids/trials/validator-repair-ember-new-builds/result.json) | build | Ember 1.1: advance (1→4/6) | $0.50 | Table sessions repaired all three rejected builds with failing rows. |
-| 2026-12-26 | [factorial-grids/validator-spec-ember](interventions/factorial-grids/trials/validator-spec-ember/result.json) | build | Ember 1.1: advance (0→3/3) | $0.35 | Three of three builds from the specification with factorial acceptance tables were accepted against none of three from… |
