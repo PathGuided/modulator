@@ -16,7 +16,7 @@ All trials used one model, `openrouter-meta/meta/muse-ember-1.1`. Counts are bui
 |---|---|---|---|
 | [Validator, tables in the specification](trials/validator-spec-ember/result.json) | 3 of 3 | 0 of 3 from the original | Advance |
 | [Validator, second session works only from the tables](trials/validator-repair-ember/result.json) | 6 of 6 | 2 of 6 after a review | Advance |
-| [Validator, the same on six builds no earlier trial used](trials/validator-repair-ember-new-builds/result.json) | 4 of 6 | 1 of 6 after a review | Advance |
+| [Validator, six builds from other trials receiving their first repair session with tables](trials/validator-repair-ember-new-builds/result.json) | 4 of 6 | 1 of 6 after a review | Advance |
 | [Four other tasks, tables in the specification](trials/other-tasks-spec-ember/result.json) | 5 of 12 | 11 of 12 from the original | Retire |
 | [Four other tasks, second session works only from the tables](trials/other-tasks-repair-ember/result.json) | 0 of 11 | 6 of 11 after a review | Retire |
 | [Five tasks, review with the tables added](trials/review-plus-grid-ember/result.json) | 8 of 16 | 7 of 16 after a review | Hold |
@@ -26,4 +26,6 @@ All three validator builds passed with tables in the specification. The first tw
 
 Two properties of the tables held on every task where they were checked. The rows are mostly right: 36 of 42 on the validator and 53 of 59 on `dev-ts-2` agree with the reference solution. And a builder reads them once, at the start, wherever they are: no side-file session returned to the file while it worked on a rule.
 
-What is supported: for this model, a second session that works from factorial tables repairs a defect of the kind the tables describe, at about two minutes and $0.02 to $0.04 a build. What is not supported: giving the tables to every build. Whether a build has a defect of this kind shows when the rows are run on it: in the third repair trial the rows failed on exactly the builds that the table session then repaired, as they had in the [replay on saved builds](trials/saved-builds-replay/history.md). That trial used a script written against the reference solution to run the rows; in use, the session's own tests have to do it.
+In the third validator repair trial, the three builds that failed a table row were exactly the three the table session repaired. Across all six builds, table sessions took 2.3 to 4.5 minutes and cost $0.021 to $0.041 per build. The earlier [replay on saved builds](trials/saved-builds-replay/history.md) measured flags alone. It flagged 42 of 43 builds rejected on the changing-package check and one of six accepted builds.
+
+The six-build trial used a script written against the reference solution to check the rows before the sessions. In practice the session would have to write its own tests to find failing rows. The repair result is limited to one model and one validator task. It does not support giving tables to every build.
