@@ -1,0 +1,46 @@
+{
+  "planHash": "70d0947bc8460edb199b1f9e13c01eea20453fcd6b730321257830e872aafc64",
+  "date": "2026-12-26",
+  "scores": [
+    { "model": "tencent/hy4.1-flash", "arm": "no-feedback", "usd": 0.000290816, "marks": "FPFF" },
+    { "model": "tencent/hy4.1-flash", "arm": "generic-feedback", "usd": 0.000278135, "marks": "FPPF" },
+    { "model": "tencent/hy4.1-flash", "arm": "check-ids", "usd": 0.00027659, "marks": "IPPF" },
+    { "model": "tencent/hy4.1-flash", "arm": "section-map", "usd": 0.000293609, "marks": "FPFF" },
+    { "model": "deepseek/deepseek-v4.1-flash-1214", "arm": "no-feedback", "usd": 0.007568075, "marks": "FPCF" },
+    { "model": "deepseek/deepseek-v4.1-flash-1214", "arm": "generic-feedback", "usd": 0.004643552, "marks": "FFPF" },
+    { "model": "deepseek/deepseek-v4.1-flash-1214", "arm": "check-ids", "usd": 0.004148793, "marks": "FPPF" },
+    { "model": "deepseek/deepseek-v4.1-flash-1214", "arm": "section-map", "usd": 0.003163228, "marks": "FFPF" },
+    { "model": "mistralai/mistral-5-nano", "arm": "no-feedback", "usd": 0.001390842, "marks": "FFPF" },
+    { "model": "mistralai/mistral-5-nano", "arm": "generic-feedback", "usd": 0.001262322, "marks": "FPPF" },
+    { "model": "mistralai/mistral-5-nano", "arm": "check-ids", "usd": 0.002737194, "marks": "FPPF" },
+    { "model": "mistralai/mistral-5-nano", "arm": "section-map", "usd": 0.001412016, "marks": "FPPF" },
+    { "model": "meta/muse-ember-1.1", "arm": "no-feedback", "usd": 0.001455226, "marks": "FFPF" },
+    { "model": "meta/muse-ember-1.1", "arm": "generic-feedback", "usd": 0.001994576, "marks": "FPPF" },
+    { "model": "meta/muse-ember-1.1", "arm": "check-ids", "usd": 0.002265546, "marks": "FPPF" },
+    { "model": "meta/muse-ember-1.1", "arm": "section-map", "usd": 0.002118896, "marks": "FPPF" }
+  ],
+  "finding": "Section-mapped feedback (37.5% overall) UNDERPERFORMS raw check IDs (50.0%) and generic feedback (43.8%). The $0-LLM check-to-section mapping does not improve synthesis accuracy over simpler alternatives. Two of four tasks were floor effects (all models fail all arms). Any feedback is better than none (25.0%), but the specific section mapping adds cognitive load without benefit. Raw check IDs perform best — models may use them as anchors for self-diagnosis without the indirection of section references.",
+  "next": "Do not pursue section-mapped feedback for single-turn synthesis. If feedback is provided, raw check IDs are simpler and more effective. The E9/E11a gains (section naming 12/22, Ember picking 19/22) were in multi-turn repair contexts with live grader feedback — single-turn simulated feedback may not capture the same dynamics. Future work: test check-to-section mapping in genuine multi-turn repair with live grader integration.",
+  "byModel": {
+    "tencent/hy4.1-flash": {
+      "decision": "hold",
+      "finding": "section-map (1/4) ties no-feedback (1/4) but underperforms check-ids (2/4) and generic-feedback (2/4). The section mapping adds text without improving accuracy. cursor-pagination and lru-cache-ttl are floor effects (all arms fail).",
+      "next": "Do not use section-mapped feedback for this model. Raw check IDs or generic feedback are simpler and equally or more effective."
+    },
+    "deepseek/deepseek-v4.1-flash-1214": {
+      "decision": "hold",
+      "finding": "section-map (1/4) ties no-feedback (1/4) and generic-feedback (1/4), underperforms check-ids (2/4). One cursor-pagination cutoff in no-feedback arm. Net: section mapping provides no benefit over simpler feedback.",
+      "next": "Do not use section-mapped feedback for this model. Check-ids performed best (2/4)."
+    },
+    "mistralai/mistral-5-nano": {
+      "decision": "hold",
+      "finding": "section-map (2/4) improves over no-feedback (1/4) by +1 gain, but ties generic-feedback (2/4) and check-ids (2/4). Does not meet advance criteria (needs >=2 net gains). Section mapping provides no unique benefit.",
+      "next": "Hold. Any structured feedback helps vs none, but section mapping is not better than simpler alternatives."
+    },
+    "meta/muse-ember-1.1": {
+      "decision": "hold",
+      "finding": "section-map (2/4) improves over no-feedback (1/4) by +1 gain, but ties generic-feedback (2/4) and check-ids (2/4). Does not meet advance criteria. Ember shows the same pattern as Mistral — feedback helps, but section mapping adds nothing unique.",
+      "next": "Hold. The $0-LLM section mapping does not justify its complexity over raw check IDs."
+    }
+  }
+}

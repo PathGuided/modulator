@@ -1,0 +1,964 @@
+{
+  "planHash": "70d0947bc8460edb199b1f9e13c01eea20453fcd6b730321257830e872aafc64",
+  "date": "2026-12-26",
+  "outcomes": [
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "cursor-pagination",
+      "arm": "generic-feedback",
+      "mark": "F",
+      "usd": 0.0000670545,
+      "call": {
+        "input": 274,
+        "output": 409
+      },
+      "failureKind": "throw-mismatch",
+      "failureStep": 0,
+      "provider": "Tencent"
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "debounce-control",
+      "arm": "section-map",
+      "mark": "F",
+      "usd": 0.0000887615,
+      "call": {
+        "input": 276,
+        "output": 563
+      },
+      "failureKind": "value-mismatch",
+      "failureStep": 1,
+      "provider": "Tencent"
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "lru-cache-ttl",
+      "arm": "generic-feedback",
+      "mark": "F",
+      "usd": 0.000075946,
+      "call": {
+        "input": 235,
+        "output": 482
+      },
+      "failureKind": "throw-mismatch",
+      "failureStep": 0,
+      "provider": "Tencent"
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "config-merger",
+      "arm": "check-ids",
+      "mark": "P",
+      "usd": 0.000058698,
+      "call": {
+        "input": 248,
+        "output": 356
+      },
+      "failureKind": null,
+      "failureStep": null,
+      "provider": "Tencent"
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "lru-cache-ttl",
+      "arm": "check-ids",
+      "mark": "F",
+      "usd": 0.000079564,
+      "call": {
+        "input": 234,
+        "output": 508
+      },
+      "failureKind": "throw-mismatch",
+      "failureStep": 0,
+      "provider": "Tencent"
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "cursor-pagination",
+      "arm": "section-map",
+      "mark": "F",
+      "usd": 0.00007815,
+      "call": {
+        "input": 306,
+        "output": 480
+      },
+      "failureKind": "throw-mismatch",
+      "failureStep": 0,
+      "provider": "Tencent"
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "config-merger",
+      "arm": "section-map",
+      "mark": "P",
+      "usd": 0.0000546895,
+      "call": {
+        "input": 282,
+        "output": 319
+      },
+      "failureKind": null,
+      "failureStep": null,
+      "provider": "Tencent"
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "debounce-control",
+      "arm": "check-ids",
+      "mark": "P",
+      "usd": 0.000062176,
+      "call": {
+        "input": 243,
+        "output": 382
+      },
+      "failureKind": null,
+      "failureStep": null,
+      "provider": "Tencent"
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "cursor-pagination",
+      "arm": "no-feedback",
+      "mark": "F",
+      "usd": 0.0000653325,
+      "call": {
+        "input": 248,
+        "output": 449
+      },
+      "failureKind": "throw-mismatch",
+      "failureStep": 0,
+      "provider": "Tencent"
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "debounce-control",
+      "arm": "no-feedback",
+      "mark": "F",
+      "usd": 0.0000912935,
+      "call": {
+        "input": 219,
+        "output": 641
+      },
+      "failureKind": "value-mismatch",
+      "failureStep": 3,
+      "provider": "Tencent"
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "debounce-control",
+      "arm": "generic-feedback",
+      "mark": "P",
+      "usd": 0.0000825835,
+      "call": {
+        "input": 244,
+        "output": 527
+      },
+      "failureKind": null,
+      "failureStep": null,
+      "provider": "Tencent"
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "config-merger",
+      "arm": "no-feedback",
+      "mark": "P",
+      "usd": 0.0000610895,
+      "call": {
+        "input": 224,
+        "output": 379
+      },
+      "failureKind": null,
+      "failureStep": null,
+      "provider": "Tencent"
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "config-merger",
+      "arm": "generic-feedback",
+      "mark": "P",
+      "usd": 0.000052551,
+      "call": {
+        "input": 249,
+        "output": 312
+      },
+      "failureKind": null,
+      "failureStep": null,
+      "provider": "Tencent"
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "lru-cache-ttl",
+      "arm": "section-map",
+      "mark": "F",
+      "usd": 0.000072008,
+      "call": {
+        "input": 267,
+        "output": 446
+      },
+      "failureKind": "value-mismatch",
+      "failureStep": 0,
+      "provider": "Tencent"
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "lru-cache-ttl",
+      "arm": "no-feedback",
+      "mark": "F",
+      "usd": 0.0000731,
+      "call": {
+        "input": 209,
+        "output": 514
+      },
+      "failureKind": "throw-mismatch",
+      "failureStep": 0,
+      "provider": "Tencent"
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "cursor-pagination",
+      "arm": "check-ids",
+      "mark": "I",
+      "usd": 0.000076152,
+      "call": {
+        "input": 273,
+        "output": 474
+      },
+      "failureKind": "load-error",
+      "provider": "Tencent"
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "lru-cache-ttl",
+      "arm": "generic-feedback",
+      "mark": "F",
+      "usd": 0.000649467,
+      "call": {
+        "input": 242,
+        "output": 2897
+      },
+      "failureKind": "value-mismatch",
+      "failureStep": 2,
+      "provider": "Pareto Inference"
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "config-merger",
+      "arm": "no-feedback",
+      "mark": "P",
+      "usd": 0.0010451862,
+      "call": {
+        "input": 234,
+        "output": 4701
+      },
+      "failureKind": null,
+      "failureStep": null,
+      "provider": "Pareto Inference"
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "debounce-control",
+      "arm": "check-ids",
+      "mark": "P",
+      "usd": 0.001182546,
+      "call": {
+        "input": 252,
+        "output": 5322
+      },
+      "failureKind": null,
+      "failureStep": null,
+      "provider": "Pareto Inference"
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "config-merger",
+      "arm": "section-map",
+      "mark": "F",
+      "usd": 0.0008266293,
+      "call": {
+        "input": 293,
+        "output": 3691
+      },
+      "failureKind": "value-mismatch",
+      "failureStep": 0,
+      "provider": "Pareto Inference"
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "lru-cache-ttl",
+      "arm": "no-feedback",
+      "mark": "F",
+      "usd": 0.0005317065,
+      "call": {
+        "input": 217,
+        "output": 2367
+      },
+      "failureKind": "value-mismatch",
+      "failureStep": 2,
+      "provider": "Pareto Inference"
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "debounce-control",
+      "arm": "section-map",
+      "mark": "P",
+      "usd": 0.0006638508,
+      "call": {
+        "input": 284,
+        "output": 2952
+      },
+      "failureKind": null,
+      "failureStep": null,
+      "provider": "Pareto Inference"
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "config-merger",
+      "arm": "check-ids",
+      "mark": "P",
+      "usd": 0.0011499903,
+      "call": {
+        "input": 259,
+        "output": 5172
+      },
+      "failureKind": null,
+      "failureStep": null,
+      "provider": "Pareto Inference"
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "lru-cache-ttl",
+      "arm": "section-map",
+      "mark": "F",
+      "usd": 0.0004602267,
+      "call": {
+        "input": 275,
+        "output": 2027
+      },
+      "failureKind": "value-mismatch",
+      "failureStep": 2,
+      "provider": "Pareto Inference"
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "lru-cache-ttl",
+      "arm": "check-ids",
+      "mark": "F",
+      "usd": 0.0007416441,
+      "call": {
+        "input": 241,
+        "output": 3317
+      },
+      "failureKind": "value-mismatch",
+      "failureStep": 2,
+      "provider": "Pareto Inference"
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "debounce-control",
+      "arm": "generic-feedback",
+      "mark": "P",
+      "usd": 0.0015045345,
+      "call": {
+        "input": 253,
+        "output": 6788
+      },
+      "failureKind": null,
+      "failureStep": null,
+      "provider": "Pareto Inference"
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "config-merger",
+      "arm": "generic-feedback",
+      "mark": "F",
+      "usd": 0.0011311596,
+      "call": {
+        "input": 260,
+        "output": 5086
+      },
+      "failureKind": "value-mismatch",
+      "failureStep": 0,
+      "provider": "Pareto Inference"
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "debounce-control",
+      "arm": "no-feedback",
+      "mark": "C",
+      "usd": 0.0052828623,
+      "call": {
+        "input": 227,
+        "output": 24000
+      },
+      "failureKind": "load-error",
+      "provider": "Pareto Inference"
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "cursor-pagination",
+      "arm": "check-ids",
+      "mark": "F",
+      "usd": 0.0010746126,
+      "call": {
+        "input": 278,
+        "output": 4824
+      },
+      "failureKind": "throw-mismatch",
+      "failureStep": 0,
+      "provider": "Pareto Inference"
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "cursor-pagination",
+      "arm": "no-feedback",
+      "mark": "F",
+      "usd": 0.0007083198,
+      "call": {
+        "input": 254,
+        "output": 3162
+      },
+      "failureKind": "value-mismatch",
+      "failureStep": 0,
+      "provider": "Pareto Inference"
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "lru-cache-ttl",
+      "arm": "generic-feedback",
+      "mark": "F",
+      "usd": 0.000352206,
+      "call": {
+        "input": 223,
+        "output": 2857
+      },
+      "failureKind": "value-mismatch",
+      "failureStep": 2,
+      "provider": "Mistral"
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "config-merger",
+      "arm": "generic-feedback",
+      "mark": "P",
+      "usd": 0.0002976,
+      "call": {
+        "input": 240,
+        "output": 2396
+      },
+      "failureKind": null,
+      "failureStep": null,
+      "provider": "Mistral"
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "cursor-pagination",
+      "arm": "generic-feedback",
+      "mark": "F",
+      "usd": 0.000266562,
+      "call": {
+        "input": 261,
+        "output": 2130
+      },
+      "failureKind": "throw-mismatch",
+      "failureStep": 0,
+      "provider": "Mistral"
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "cursor-pagination",
+      "arm": "generic-feedback",
+      "mark": "F",
+      "usd": 0.0013583907,
+      "call": {
+        "input": 279,
+        "output": 6116
+      },
+      "failureKind": "value-mismatch",
+      "failureStep": 0,
+      "provider": "Pareto Inference"
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "lru-cache-ttl",
+      "arm": "section-map",
+      "mark": "F",
+      "usd": 0.000349872,
+      "call": {
+        "input": 256,
+        "output": 2826
+      },
+      "failureKind": "value-mismatch",
+      "failureStep": 2,
+      "provider": "Mistral"
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "debounce-control",
+      "arm": "generic-feedback",
+      "mark": "P",
+      "usd": 0.000345954,
+      "call": {
+        "input": 237,
+        "output": 2800
+      },
+      "failureKind": null,
+      "failureStep": null,
+      "provider": "Mistral"
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "cursor-pagination",
+      "arm": "no-feedback",
+      "mark": "F",
+      "usd": 0.000572472,
+      "call": {
+        "input": 236,
+        "output": 4688
+      },
+      "failureKind": "throw-mismatch",
+      "failureStep": 0,
+      "provider": "Mistral"
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "lru-cache-ttl",
+      "arm": "no-feedback",
+      "mark": "F",
+      "usd": 0.000292236,
+      "call": {
+        "input": 198,
+        "output": 2366
+      },
+      "failureKind": "value-mismatch",
+      "failureStep": 2,
+      "provider": "Mistral"
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "lru-cache-ttl",
+      "arm": "check-ids",
+      "mark": "F",
+      "usd": 0.000405204,
+      "call": {
+        "input": 222,
+        "output": 3299
+      },
+      "failureKind": "value-mismatch",
+      "failureStep": 2,
+      "provider": "Mistral"
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "debounce-control",
+      "arm": "section-map",
+      "mark": "P",
+      "usd": 0.000296094,
+      "call": {
+        "input": 267,
+        "output": 2374
+      },
+      "failureKind": null,
+      "failureStep": null,
+      "provider": "Mistral"
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "debounce-control",
+      "arm": "check-ids",
+      "mark": "P",
+      "usd": 0.001069992,
+      "call": {
+        "input": 236,
+        "output": 8834
+      },
+      "failureKind": null,
+      "failureStep": null,
+      "provider": "Mistral"
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "config-merger",
+      "arm": "section-map",
+      "mark": "P",
+      "usd": 0.000236424,
+      "call": {
+        "input": 272,
+        "output": 1875
+      },
+      "failureKind": null,
+      "failureStep": null,
+      "provider": "Mistral"
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "cursor-pagination",
+      "arm": "section-map",
+      "mark": "F",
+      "usd": 0.0012125214,
+      "call": {
+        "input": 310,
+        "output": 5444
+      },
+      "failureKind": "value-mismatch",
+      "failureStep": 0,
+      "provider": "Pareto Inference"
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "debounce-control",
+      "arm": "no-feedback",
+      "mark": "P",
+      "usd": 0.000255864,
+      "call": {
+        "input": 212,
+        "output": 2058
+      },
+      "failureKind": null,
+      "failureStep": null,
+      "provider": "Mistral"
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "config-merger",
+      "arm": "check-ids",
+      "mark": "P",
+      "usd": 0.000294318,
+      "call": {
+        "input": 239,
+        "output": 2369
+      },
+      "failureKind": null,
+      "failureStep": null,
+      "provider": "Mistral"
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "cursor-pagination",
+      "arm": "check-ids",
+      "mark": "F",
+      "usd": 0.00096768,
+      "call": {
+        "input": 260,
+        "output": 7973
+      },
+      "failureKind": "throw-mismatch",
+      "failureStep": 0,
+      "provider": "Mistral"
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "config-merger",
+      "arm": "no-feedback",
+      "mark": "F",
+      "usd": 0.00027027,
+      "call": {
+        "input": 215,
+        "output": 2177
+      },
+      "failureKind": "value-mismatch",
+      "failureStep": 0,
+      "provider": "Mistral"
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "repeat": 1,
+      "task": "cursor-pagination",
+      "arm": "generic-feedback",
+      "mark": "F",
+      "usd": 0.0006468,
+      "call": {
+        "input": 255,
+        "output": 1797
+      },
+      "failureKind": "value-mismatch",
+      "failureStep": 0,
+      "provider": "Meta"
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "repeat": 1,
+      "task": "config-merger",
+      "arm": "check-ids",
+      "mark": "P",
+      "usd": 0.00048265,
+      "call": {
+        "input": 230,
+        "output": 1333
+      },
+      "failureKind": null,
+      "failureStep": null,
+      "provider": "Meta"
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "cursor-pagination",
+      "arm": "section-map",
+      "mark": "F",
+      "usd": 0.000529626,
+      "call": {
+        "input": 293,
+        "output": 4311
+      },
+      "failureKind": "throw-mismatch",
+      "failureStep": 0,
+      "provider": "Mistral"
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "repeat": 1,
+      "task": "cursor-pagination",
+      "arm": "no-feedback",
+      "mark": "F",
+      "usd": 0.000506962,
+      "call": {
+        "input": 230,
+        "output": 1425
+      },
+      "failureKind": "value-mismatch",
+      "failureStep": 0,
+      "provider": "Meta"
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "repeat": 1,
+      "task": "debounce-control",
+      "arm": "no-feedback",
+      "mark": "P",
+      "usd": 0.00027538,
+      "call": {
+        "input": 204,
+        "output": 746
+      },
+      "failureKind": null,
+      "failureStep": null,
+      "provider": "Meta"
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "repeat": 1,
+      "task": "config-merger",
+      "arm": "no-feedback",
+      "mark": "F",
+      "usd": 0.000277782,
+      "call": {
+        "input": 206,
+        "output": 775
+      },
+      "failureKind": "value-mismatch",
+      "failureStep": 0,
+      "provider": "Meta"
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "repeat": 1,
+      "task": "debounce-control",
+      "arm": "generic-feedback",
+      "mark": "P",
+      "usd": 0.000372142,
+      "call": {
+        "input": 229,
+        "output": 1040
+      },
+      "failureKind": null,
+      "failureStep": null,
+      "provider": "Meta"
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "repeat": 1,
+      "task": "debounce-control",
+      "arm": "check-ids",
+      "mark": "P",
+      "usd": 0.000393422,
+      "call": {
+        "input": 228,
+        "output": 1101
+      },
+      "failureKind": null,
+      "failureStep": null,
+      "provider": "Meta"
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "repeat": 1,
+      "task": "cursor-pagination",
+      "arm": "section-map",
+      "mark": "F",
+      "usd": 0.000706952,
+      "call": {
+        "input": 287,
+        "output": 1985
+      },
+      "failureKind": "value-mismatch",
+      "failureStep": 0,
+      "provider": "Meta"
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "repeat": 1,
+      "task": "debounce-control",
+      "arm": "section-map",
+      "mark": "P",
+      "usd": 0.000358842,
+      "call": {
+        "input": 259,
+        "output": 996
+      },
+      "failureKind": null,
+      "failureStep": null,
+      "provider": "Meta"
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "repeat": 1,
+      "task": "lru-cache-ttl",
+      "arm": "section-map",
+      "mark": "F",
+      "usd": 0.00056693,
+      "call": {
+        "input": 249,
+        "output": 1570
+      },
+      "failureKind": "value-mismatch",
+      "failureStep": 2,
+      "provider": "Meta"
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "repeat": 1,
+      "task": "lru-cache-ttl",
+      "arm": "generic-feedback",
+      "mark": "F",
+      "usd": 0.000502552,
+      "call": {
+        "input": 217,
+        "output": 1415
+      },
+      "failureKind": "value-mismatch",
+      "failureStep": 2,
+      "provider": "Meta"
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "repeat": 1,
+      "task": "cursor-pagination",
+      "arm": "check-ids",
+      "mark": "F",
+      "usd": 0.000708492,
+      "call": {
+        "input": 254,
+        "output": 1996
+      },
+      "failureKind": "value-mismatch",
+      "failureStep": 0,
+      "provider": "Meta"
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "repeat": 1,
+      "task": "config-merger",
+      "arm": "generic-feedback",
+      "mark": "P",
+      "usd": 0.000473082,
+      "call": {
+        "input": 231,
+        "output": 1328
+      },
+      "failureKind": null,
+      "failureStep": null,
+      "provider": "Meta"
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "repeat": 1,
+      "task": "lru-cache-ttl",
+      "arm": "no-feedback",
+      "mark": "F",
+      "usd": 0.000395102,
+      "call": {
+        "input": 192,
+        "output": 1113
+      },
+      "failureKind": "value-mismatch",
+      "failureStep": 2,
+      "provider": "Meta"
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "repeat": 1,
+      "task": "lru-cache-ttl",
+      "arm": "check-ids",
+      "mark": "F",
+      "usd": 0.000680982,
+      "call": {
+        "input": 216,
+        "output": 1925
+      },
+      "failureKind": "value-mismatch",
+      "failureStep": 2,
+      "provider": "Meta"
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "repeat": 1,
+      "task": "config-merger",
+      "arm": "section-map",
+      "mark": "P",
+      "usd": 0.000486172,
+      "call": {
+        "input": 263,
+        "output": 1359
+      },
+      "failureKind": null,
+      "failureStep": null,
+      "provider": "Meta"
+    }
+  ]
+}
