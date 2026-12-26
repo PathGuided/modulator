@@ -1,0 +1,1804 @@
+{
+  "planHash": "f0782dbd8c08bc3a87b555ce2b8a53193df792a3a91ca2c471513a8eb7df20c8",
+  "date": "2026-12-26",
+  "outcomes": [
+    {
+      "model": "meta/muse-ember-1.1",
+      "repeat": 1,
+      "task": "shard-ring-migration",
+      "arm": "direct",
+      "mark": "P",
+      "failureKind": null,
+      "usd": 0.00072163,
+      "elapsedMs": 3463,
+      "call": {
+        "model": "meta/muse-ember-1.1",
+        "pin": "meta",
+        "provider": "Meta",
+        "usd": 0.00072163,
+        "input": 1159,
+        "output": 1830,
+        "reasoningTokens": 188
+      }
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "repeat": 1,
+      "task": "subscription-seat-reorg",
+      "arm": "shadow-frame-commit",
+      "mark": "P",
+      "failureKind": null,
+      "usd": 0.00092176,
+      "elapsedMs": 5198,
+      "call": {
+        "model": "meta/muse-ember-1.1",
+        "pin": "meta",
+        "provider": "Meta",
+        "usd": 0.00092176,
+        "input": 1128,
+        "output": 2408,
+        "reasoningTokens": 504
+      }
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "repeat": 1,
+      "task": "subscription-seat-reorg",
+      "arm": "direct",
+      "mark": "P",
+      "failureKind": null,
+      "usd": 0.00094066,
+      "elapsedMs": 5379,
+      "call": {
+        "model": "meta/muse-ember-1.1",
+        "pin": "meta",
+        "provider": "Meta",
+        "usd": 0.00094066,
+        "input": 1053,
+        "output": 2477,
+        "reasoningTokens": 590
+      }
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "repeat": 1,
+      "task": "cdn-purge-invalidation",
+      "arm": "shadow-frame-commit",
+      "mark": "P",
+      "failureKind": null,
+      "usd": 0.00067522,
+      "elapsedMs": 3670,
+      "call": {
+        "model": "meta/muse-ember-1.1",
+        "pin": "meta",
+        "provider": "Meta",
+        "usd": 0.00067522,
+        "input": 1046,
+        "output": 1720,
+        "reasoningTokens": 318
+      }
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "repeat": 1,
+      "task": "clearinghouse-netting",
+      "arm": "manual-rollback-advice",
+      "mark": "P",
+      "failureKind": null,
+      "usd": 0.00071736,
+      "elapsedMs": 4390,
+      "call": {
+        "model": "meta/muse-ember-1.1",
+        "pin": "meta",
+        "provider": "Meta",
+        "usd": 0.00071736,
+        "input": 1218,
+        "output": 1806,
+        "reasoningTokens": 364
+      }
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "repeat": 1,
+      "task": "shard-ring-migration",
+      "arm": "manual-rollback-advice",
+      "mark": "P",
+      "failureKind": null,
+      "usd": 0.00078722,
+      "elapsedMs": 4100,
+      "call": {
+        "model": "meta/muse-ember-1.1",
+        "pin": "meta",
+        "provider": "Meta",
+        "usd": 0.00078722,
+        "input": 1196,
+        "output": 2010,
+        "reasoningTokens": 349
+      }
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "repeat": 1,
+      "task": "cdn-purge-invalidation",
+      "arm": "manual-rollback-advice",
+      "mark": "P",
+      "failureKind": null,
+      "usd": 0.00065471,
+      "elapsedMs": 3575,
+      "call": {
+        "model": "meta/muse-ember-1.1",
+        "pin": "meta",
+        "provider": "Meta",
+        "usd": 0.00065471,
+        "input": 1008,
+        "output": 1669,
+        "reasoningTokens": 200
+      }
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "repeat": 1,
+      "task": "rbac-cascade-grant",
+      "arm": "manual-rollback-advice",
+      "mark": "P",
+      "failureKind": null,
+      "usd": 0.00063924,
+      "elapsedMs": 3658,
+      "call": {
+        "model": "meta/muse-ember-1.1",
+        "pin": "meta",
+        "provider": "Meta",
+        "usd": 0.00063924,
+        "input": 967,
+        "output": 1633,
+        "reasoningTokens": 381
+      }
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "repeat": 1,
+      "task": "gang-lease-swap",
+      "arm": "direct",
+      "mark": "P",
+      "failureKind": null,
+      "usd": 0.00082782,
+      "elapsedMs": 4263,
+      "call": {
+        "model": "meta/muse-ember-1.1",
+        "pin": "meta",
+        "provider": "Meta",
+        "usd": 0.00082782,
+        "input": 1256,
+        "output": 2114,
+        "reasoningTokens": 400
+      }
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "repeat": 1,
+      "task": "dag-workflow-batch",
+      "arm": "shadow-frame-commit",
+      "mark": "P",
+      "failureKind": null,
+      "usd": 0.00098203,
+      "elapsedMs": 5114,
+      "call": {
+        "model": "meta/muse-ember-1.1",
+        "pin": "meta",
+        "provider": "Meta",
+        "usd": 0.00098203,
+        "input": 1269,
+        "output": 2552,
+        "reasoningTokens": 360
+      }
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "repeat": 1,
+      "task": "shard-ring-migration",
+      "arm": "shadow-frame-commit",
+      "mark": "P",
+      "failureKind": null,
+      "usd": 0.00083888,
+      "elapsedMs": 4271,
+      "call": {
+        "model": "meta/muse-ember-1.1",
+        "pin": "meta",
+        "provider": "Meta",
+        "usd": 0.00083888,
+        "input": 1234,
+        "output": 2150,
+        "reasoningTokens": 365
+      }
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "repeat": 1,
+      "task": "bom-kit-assembly",
+      "arm": "shadow-frame-commit",
+      "mark": "P",
+      "failureKind": null,
+      "usd": 0.001015,
+      "elapsedMs": 6168,
+      "call": {
+        "model": "meta/muse-ember-1.1",
+        "pin": "meta",
+        "provider": "Meta",
+        "usd": 0.001015,
+        "input": 1245,
+        "output": 2651,
+        "reasoningTokens": 624
+      }
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "repeat": 1,
+      "task": "clearinghouse-netting",
+      "arm": "direct",
+      "mark": "P",
+      "failureKind": null,
+      "usd": 0.00072352,
+      "elapsedMs": 4134,
+      "call": {
+        "model": "meta/muse-ember-1.1",
+        "pin": "meta",
+        "provider": "Meta",
+        "usd": 0.00072352,
+        "input": 1181,
+        "output": 1831,
+        "reasoningTokens": 390
+      }
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "repeat": 1,
+      "task": "cdn-purge-invalidation",
+      "arm": "direct",
+      "mark": "P",
+      "failureKind": null,
+      "usd": 0.00060172,
+      "elapsedMs": 3073,
+      "call": {
+        "model": "meta/muse-ember-1.1",
+        "pin": "meta",
+        "provider": "Meta",
+        "usd": 0.00060172,
+        "input": 971,
+        "output": 1525,
+        "reasoningTokens": 304
+      }
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "repeat": 1,
+      "task": "clearinghouse-netting",
+      "arm": "shadow-frame-commit",
+      "mark": "P",
+      "failureKind": null,
+      "usd": 0.00080682,
+      "elapsedMs": 4804,
+      "call": {
+        "model": "meta/muse-ember-1.1",
+        "pin": "meta",
+        "provider": "Meta",
+        "usd": 0.00080682,
+        "input": 1256,
+        "output": 2054,
+        "reasoningTokens": 355
+      }
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "repeat": 1,
+      "task": "dag-workflow-batch",
+      "arm": "manual-rollback-advice",
+      "mark": "P",
+      "failureKind": null,
+      "usd": 0.00088522,
+      "elapsedMs": 5637,
+      "call": {
+        "model": "meta/muse-ember-1.1",
+        "pin": "meta",
+        "provider": "Meta",
+        "usd": 0.00088522,
+        "input": 1231,
+        "output": 2283,
+        "reasoningTokens": 388
+      }
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "repeat": 1,
+      "task": "bom-kit-assembly",
+      "arm": "direct",
+      "mark": "P",
+      "failureKind": null,
+      "usd": 0.00091665,
+      "elapsedMs": 5319,
+      "call": {
+        "model": "meta/muse-ember-1.1",
+        "pin": "meta",
+        "provider": "Meta",
+        "usd": 0.00091665,
+        "input": 1170,
+        "output": 2385,
+        "reasoningTokens": 510
+      }
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "repeat": 1,
+      "task": "rbac-cascade-grant",
+      "arm": "direct",
+      "mark": "P",
+      "failureKind": null,
+      "usd": 0.0006377,
+      "elapsedMs": 4022,
+      "call": {
+        "model": "meta/muse-ember-1.1",
+        "pin": "meta",
+        "provider": "Meta",
+        "usd": 0.0006377,
+        "input": 930,
+        "output": 1636,
+        "reasoningTokens": 386
+      }
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "repeat": 1,
+      "task": "dag-workflow-batch",
+      "arm": "direct",
+      "mark": "P",
+      "failureKind": null,
+      "usd": 0.00087213,
+      "elapsedMs": 4283,
+      "call": {
+        "model": "meta/muse-ember-1.1",
+        "pin": "meta",
+        "provider": "Meta",
+        "usd": 0.00087213,
+        "input": 1194,
+        "output": 2253,
+        "reasoningTokens": 299
+      }
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "repeat": 1,
+      "task": "gang-lease-swap",
+      "arm": "shadow-frame-commit",
+      "mark": "P",
+      "failureKind": null,
+      "usd": 0.00086212,
+      "elapsedMs": 4656,
+      "call": {
+        "model": "meta/muse-ember-1.1",
+        "pin": "meta",
+        "provider": "Meta",
+        "usd": 0.00086212,
+        "input": 1331,
+        "output": 2197,
+        "reasoningTokens": 233
+      }
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "repeat": 1,
+      "task": "gang-lease-swap",
+      "arm": "manual-rollback-advice",
+      "mark": "P",
+      "failureKind": null,
+      "usd": 0.00087276,
+      "elapsedMs": 4980,
+      "call": {
+        "model": "meta/muse-ember-1.1",
+        "pin": "meta",
+        "provider": "Meta",
+        "usd": 0.00087276,
+        "input": 1293,
+        "output": 2235,
+        "reasoningTokens": 404
+      }
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "repeat": 1,
+      "task": "rbac-cascade-grant",
+      "arm": "shadow-frame-commit",
+      "mark": "P",
+      "failureKind": null,
+      "usd": 0.00073605,
+      "elapsedMs": 4389,
+      "call": {
+        "model": "meta/muse-ember-1.1",
+        "pin": "meta",
+        "provider": "Meta",
+        "usd": 0.00073605,
+        "input": 1005,
+        "output": 1902,
+        "reasoningTokens": 515
+      }
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "repeat": 1,
+      "task": "bom-kit-assembly",
+      "arm": "manual-rollback-advice",
+      "mark": "P",
+      "failureKind": null,
+      "usd": 0.00088459,
+      "elapsedMs": 4790,
+      "call": {
+        "model": "meta/muse-ember-1.1",
+        "pin": "meta",
+        "provider": "Meta",
+        "usd": 0.00088459,
+        "input": 1207,
+        "output": 2286,
+        "reasoningTokens": 438
+      }
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "repeat": 1,
+      "task": "subscription-seat-reorg",
+      "arm": "manual-rollback-advice",
+      "mark": "P",
+      "failureKind": null,
+      "usd": 0.0009737,
+      "elapsedMs": 5391,
+      "call": {
+        "model": "meta/muse-ember-1.1",
+        "pin": "meta",
+        "provider": "Meta",
+        "usd": 0.0009737,
+        "input": 1090,
+        "output": 2564,
+        "reasoningTokens": 649
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "gang-lease-swap",
+      "arm": "direct",
+      "mark": "C",
+      "usd": 0.00341701,
+      "elapsedMs": 138773,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.00341701,
+        "input": 1286,
+        "output": 24000,
+        "reasoningTokens": 24000
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "subscription-seat-reorg",
+      "arm": "direct",
+      "mark": "C",
+      "usd": 0.00341015,
+      "elapsedMs": 139486,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.00341015,
+        "input": 1090,
+        "output": 24000,
+        "reasoningTokens": 24000
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "subscription-seat-reorg",
+      "arm": "manual-rollback-advice",
+      "mark": "P",
+      "failureKind": null,
+      "usd": 0.0025770155,
+      "elapsedMs": 110686,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.0025770155,
+        "input": 1127,
+        "output": 18061,
+        "reasoningTokens": 16058
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "shard-ring-migration",
+      "arm": "direct",
+      "mark": "C",
+      "usd": 0.003414455,
+      "elapsedMs": 119626,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.003414455,
+        "input": 1213,
+        "output": 24000,
+        "reasoningTokens": 24000
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "cdn-purge-invalidation",
+      "arm": "manual-rollback-advice",
+      "mark": "C",
+      "usd": 0.00340861,
+      "elapsedMs": 107926,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.00340861,
+        "input": 1046,
+        "output": 24000,
+        "reasoningTokens": 24000
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "cdn-purge-invalidation",
+      "arm": "shadow-frame-commit",
+      "mark": "C",
+      "usd": 0.00340994,
+      "elapsedMs": 79613,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.00340994,
+        "input": 1084,
+        "output": 24000,
+        "reasoningTokens": 24000
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "clearinghouse-netting",
+      "arm": "direct",
+      "mark": "C",
+      "usd": 0.00341547,
+      "elapsedMs": 131489,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.00341547,
+        "input": 1242,
+        "output": 24000,
+        "reasoningTokens": 24000
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "bom-kit-assembly",
+      "arm": "manual-rollback-advice",
+      "mark": "C",
+      "usd": 0.00341652,
+      "elapsedMs": 159766,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.00341652,
+        "input": 1272,
+        "output": 24000,
+        "reasoningTokens": 24000
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "bom-kit-assembly",
+      "arm": "shadow-frame-commit",
+      "mark": "C",
+      "usd": 0.00341785,
+      "elapsedMs": 189120,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.00341785,
+        "input": 1310,
+        "output": 24000,
+        "reasoningTokens": 24000
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "clearinghouse-netting",
+      "arm": "shadow-frame-commit",
+      "mark": "C",
+      "usd": 0.003418095,
+      "elapsedMs": 91145,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.003418095,
+        "input": 1317,
+        "output": 24000,
+        "reasoningTokens": 24000
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "shard-ring-migration",
+      "arm": "manual-rollback-advice",
+      "mark": "C",
+      "usd": 0.00341575,
+      "elapsedMs": 129820,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.00341575,
+        "input": 1250,
+        "output": 24000,
+        "reasoningTokens": 24000
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "rbac-cascade-grant",
+      "arm": "manual-rollback-advice",
+      "mark": "C",
+      "usd": 0.003407875,
+      "elapsedMs": 154702,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.003407875,
+        "input": 1025,
+        "output": 24000,
+        "reasoningTokens": 24000
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "dag-workflow-batch",
+      "arm": "direct",
+      "mark": "C",
+      "usd": 0.003415715,
+      "elapsedMs": 117600,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.003415715,
+        "input": 1249,
+        "output": 24000,
+        "reasoningTokens": 24000
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "dag-workflow-batch",
+      "arm": "shadow-frame-commit",
+      "mark": "C",
+      "usd": 0.00341834,
+      "elapsedMs": 120737,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.00341834,
+        "input": 1324,
+        "output": 24000,
+        "reasoningTokens": 24000
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "clearinghouse-netting",
+      "arm": "manual-rollback-advice",
+      "mark": "C",
+      "usd": 0.003416765,
+      "elapsedMs": 105015,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.003416765,
+        "input": 1279,
+        "output": 24000,
+        "reasoningTokens": 24000
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "dag-workflow-batch",
+      "arm": "manual-rollback-advice",
+      "mark": "C",
+      "usd": 0.00341701,
+      "elapsedMs": 111876,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.00341701,
+        "input": 1286,
+        "output": 24000,
+        "reasoningTokens": 24000
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "gang-lease-swap",
+      "arm": "manual-rollback-advice",
+      "mark": "C",
+      "usd": 0.003418305,
+      "elapsedMs": 130019,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.003418305,
+        "input": 1323,
+        "output": 24000,
+        "reasoningTokens": 24000
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "subscription-seat-reorg",
+      "arm": "shadow-frame-commit",
+      "mark": "C",
+      "usd": 0.003412775,
+      "elapsedMs": 157956,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.003412775,
+        "input": 1165,
+        "output": 24000,
+        "reasoningTokens": 24000
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "bom-kit-assembly",
+      "arm": "direct",
+      "mark": "C",
+      "usd": 0.003415225,
+      "elapsedMs": 166719,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.003415225,
+        "input": 1235,
+        "output": 24000,
+        "reasoningTokens": 24000
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "shard-ring-migration",
+      "arm": "shadow-frame-commit",
+      "mark": "C",
+      "usd": 0.00341708,
+      "elapsedMs": 126299,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.00341708,
+        "input": 1288,
+        "output": 24000,
+        "reasoningTokens": 24000
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "cdn-purge-invalidation",
+      "arm": "direct",
+      "mark": "C",
+      "usd": 0.003407315,
+      "elapsedMs": 91129,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.003407315,
+        "input": 1009,
+        "output": 24000,
+        "reasoningTokens": 24000
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "rbac-cascade-grant",
+      "arm": "direct",
+      "mark": "C",
+      "usd": 0.00340658,
+      "elapsedMs": 105904,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.00340658,
+        "input": 988,
+        "output": 24000,
+        "reasoningTokens": 24000
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "rbac-cascade-grant",
+      "arm": "shadow-frame-commit",
+      "mark": "C",
+      "usd": 0.003409205,
+      "elapsedMs": 97548,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.003409205,
+        "input": 1063,
+        "output": 24000,
+        "reasoningTokens": 24000
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "gang-lease-swap",
+      "arm": "shadow-frame-commit",
+      "mark": "C",
+      "usd": 0.003419635,
+      "elapsedMs": 129200,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.003419635,
+        "input": 1361,
+        "output": 24000,
+        "reasoningTokens": 24000
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "bom-kit-assembly",
+      "arm": "direct",
+      "mark": "C",
+      "usd": 0.0053400681,
+      "elapsedMs": 167262,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0053400681,
+        "input": 1269,
+        "output": 24000,
+        "reasoningTokens": 22537
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "shard-ring-migration",
+      "arm": "shadow-frame-commit",
+      "mark": "P",
+      "failureKind": null,
+      "usd": 0.0017473572,
+      "elapsedMs": 48078,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0017473572,
+        "input": 1328,
+        "output": 7625,
+        "reasoningTokens": 5688
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "gang-lease-swap",
+      "arm": "shadow-frame-commit",
+      "mark": "P",
+      "failureKind": null,
+      "usd": 0.0019349505,
+      "elapsedMs": 62891,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0019349505,
+        "input": 1405,
+        "output": 8460,
+        "reasoningTokens": 6563
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "subscription-seat-reorg",
+      "arm": "manual-rollback-advice",
+      "mark": "P",
+      "failureKind": null,
+      "usd": 0.0023159565,
+      "elapsedMs": 55851,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0023159565,
+        "input": 1161,
+        "output": 10256,
+        "reasoningTokens": 8423
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "dag-workflow-batch",
+      "arm": "shadow-frame-commit",
+      "mark": "P",
+      "failureKind": null,
+      "usd": 0.0022755501,
+      "elapsedMs": 69366,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0022755501,
+        "input": 1353,
+        "output": 10024,
+        "reasoningTokens": 8152
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "dag-workflow-batch",
+      "arm": "manual-rollback-advice",
+      "mark": "P",
+      "failureKind": null,
+      "usd": 0.0016142247,
+      "elapsedMs": 50411,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0016142247,
+        "input": 1315,
+        "output": 7022,
+        "reasoningTokens": 5128
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "gang-lease-swap",
+      "arm": "direct",
+      "mark": "P",
+      "failureKind": null,
+      "usd": 0.0015678342,
+      "elapsedMs": 47491,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0015678342,
+        "input": 1330,
+        "output": 6807,
+        "reasoningTokens": 5015
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "shard-ring-migration",
+      "arm": "manual-rollback-advice",
+      "mark": "P",
+      "failureKind": null,
+      "usd": 0.0021150774,
+      "elapsedMs": 65211,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0021150774,
+        "input": 1290,
+        "output": 9309,
+        "reasoningTokens": 7560
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "clearinghouse-netting",
+      "arm": "shadow-frame-commit",
+      "mark": "P",
+      "failureKind": null,
+      "usd": 0.002587437,
+      "elapsedMs": 77357,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.002587437,
+        "input": 1342,
+        "output": 11447,
+        "reasoningTokens": 9913
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "bom-kit-assembly",
+      "arm": "shadow-frame-commit",
+      "mark": "P",
+      "failureKind": null,
+      "usd": 0.0040876344,
+      "elapsedMs": 121692,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0040876344,
+        "input": 1344,
+        "output": 18278,
+        "reasoningTokens": 16339
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "gang-lease-swap",
+      "arm": "manual-rollback-advice",
+      "mark": "P",
+      "failureKind": null,
+      "usd": 0.0021882591,
+      "elapsedMs": 69741,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0021882591,
+        "input": 1367,
+        "output": 9623,
+        "reasoningTokens": 7825
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "rbac-cascade-grant",
+      "arm": "manual-rollback-advice",
+      "mark": "P",
+      "failureKind": null,
+      "usd": 0.0013852368,
+      "elapsedMs": 48290,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0013852368,
+        "input": 1068,
+        "output": 6041,
+        "reasoningTokens": 4724
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "cdn-purge-invalidation",
+      "arm": "direct",
+      "mark": "P",
+      "failureKind": null,
+      "usd": 0.0009031599,
+      "elapsedMs": 25145,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0009031599,
+        "input": 1043,
+        "output": 3852,
+        "reasoningTokens": 2612
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "cdn-purge-invalidation",
+      "arm": "shadow-frame-commit",
+      "mark": "P",
+      "failureKind": null,
+      "usd": 0.0008576478,
+      "elapsedMs": 18909,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0008576478,
+        "input": 1118,
+        "output": 3626,
+        "reasoningTokens": 2190
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "cdn-purge-invalidation",
+      "arm": "manual-rollback-advice",
+      "mark": "P",
+      "failureKind": null,
+      "usd": 0.0007418088,
+      "elapsedMs": 22125,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0007418088,
+        "input": 1080,
+        "output": 3108,
+        "reasoningTokens": 1900
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "subscription-seat-reorg",
+      "arm": "shadow-frame-commit",
+      "mark": "P",
+      "failureKind": null,
+      "usd": 0.0030130767,
+      "elapsedMs": 88881,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0030130767,
+        "input": 1199,
+        "output": 13421,
+        "reasoningTokens": 11358
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "subscription-seat-reorg",
+      "arm": "direct",
+      "mark": "P",
+      "failureKind": null,
+      "usd": 0.0035518104,
+      "elapsedMs": 99150,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0035518104,
+        "input": 1124,
+        "output": 15893,
+        "reasoningTokens": 14173
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "rbac-cascade-grant",
+      "arm": "shadow-frame-commit",
+      "mark": "C",
+      "usd": 0.0053311194,
+      "elapsedMs": 128497,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0053311194,
+        "input": 1106,
+        "output": 24000,
+        "reasoningTokens": 24000
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "shard-ring-migration",
+      "arm": "direct",
+      "mark": "P",
+      "failureKind": null,
+      "usd": 0.0010187793,
+      "elapsedMs": 26025,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0010187793,
+        "input": 1253,
+        "output": 4326,
+        "reasoningTokens": 2575
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "bom-kit-assembly",
+      "arm": "manual-rollback-advice",
+      "mark": "P",
+      "failureKind": null,
+      "usd": 0.0030786822,
+      "elapsedMs": 93561,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0030786822,
+        "input": 1306,
+        "output": 13693,
+        "reasoningTokens": 11850
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "dag-workflow-batch",
+      "arm": "direct",
+      "mark": "P",
+      "failureKind": null,
+      "usd": 0.0017604234,
+      "elapsedMs": 51641,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0017604234,
+        "input": 1278,
+        "output": 7697,
+        "reasoningTokens": 5840
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "clearinghouse-netting",
+      "arm": "manual-rollback-advice",
+      "mark": "P",
+      "failureKind": null,
+      "usd": 0.0011447748,
+      "elapsedMs": 32841,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0011447748,
+        "input": 1304,
+        "output": 4887,
+        "reasoningTokens": 3402
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "clearinghouse-netting",
+      "arm": "direct",
+      "mark": "P",
+      "failureKind": null,
+      "usd": 0.0014576499,
+      "elapsedMs": 43502,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0014576499,
+        "input": 1267,
+        "output": 6321,
+        "reasoningTokens": 4902
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "rbac-cascade-grant",
+      "arm": "direct",
+      "mark": "P",
+      "failureKind": null,
+      "usd": 0.0012521043,
+      "elapsedMs": 39704,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0012521043,
+        "input": 1031,
+        "output": 5444,
+        "reasoningTokens": 4152
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "shard-ring-migration",
+      "arm": "direct",
+      "mark": "P",
+      "failureKind": null,
+      "usd": 0.000488328,
+      "elapsedMs": 9957,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.000488328,
+        "input": 1184,
+        "output": 3655,
+        "reasoningTokens": 2154
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "subscription-seat-reorg",
+      "arm": "direct",
+      "mark": "P",
+      "failureKind": null,
+      "usd": 0.00094908,
+      "elapsedMs": 24417,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.00094908,
+        "input": 1060,
+        "output": 7538,
+        "reasoningTokens": 5926
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "rbac-cascade-grant",
+      "arm": "shadow-frame-commit",
+      "mark": "P",
+      "failureKind": null,
+      "usd": 0.000597714,
+      "elapsedMs": 15974,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.000597714,
+        "input": 1017,
+        "output": 4625,
+        "reasoningTokens": 3442
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "shard-ring-migration",
+      "arm": "shadow-frame-commit",
+      "mark": "P",
+      "failureKind": null,
+      "usd": 0.000557202,
+      "elapsedMs": 12420,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.000557202,
+        "input": 1261,
+        "output": 4202,
+        "reasoningTokens": 2442
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "cdn-purge-invalidation",
+      "arm": "manual-rollback-advice",
+      "mark": "P",
+      "failureKind": null,
+      "usd": 0.000408252,
+      "elapsedMs": 8969,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.000408252,
+        "input": 1026,
+        "output": 3043,
+        "reasoningTokens": 1767
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "gang-lease-swap",
+      "arm": "shadow-frame-commit",
+      "mark": "P",
+      "failureKind": null,
+      "usd": 0.001120566,
+      "elapsedMs": 26710,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.001120566,
+        "input": 1343,
+        "output": 8868,
+        "reasoningTokens": 6752
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "clearinghouse-netting",
+      "arm": "direct",
+      "mark": "P",
+      "failureKind": null,
+      "usd": 0.000551994,
+      "elapsedMs": 15023,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.000551994,
+        "input": 1197,
+        "output": 4181,
+        "reasoningTokens": 2834
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "cdn-purge-invalidation",
+      "arm": "shadow-frame-commit",
+      "mark": "P",
+      "failureKind": null,
+      "usd": 0.000361452,
+      "elapsedMs": 9076,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.000361452,
+        "input": 1066,
+        "output": 2639,
+        "reasoningTokens": 1331
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "dag-workflow-batch",
+      "arm": "shadow-frame-commit",
+      "mark": "P",
+      "failureKind": null,
+      "usd": 0.001138572,
+      "elapsedMs": 29568,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.001138572,
+        "input": 1286,
+        "output": 9038,
+        "reasoningTokens": 7263
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "bom-kit-assembly",
+      "arm": "shadow-frame-commit",
+      "mark": "C",
+      "usd": 0.002932752,
+      "elapsedMs": 86074,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.002932752,
+        "input": 1256,
+        "output": 24000,
+        "reasoningTokens": 23999
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "bom-kit-assembly",
+      "arm": "direct",
+      "mark": "P",
+      "failureKind": null,
+      "usd": 0.001118838,
+      "elapsedMs": 29080,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.001118838,
+        "input": 1179,
+        "output": 8911,
+        "reasoningTokens": 7063
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "rbac-cascade-grant",
+      "arm": "manual-rollback-advice",
+      "mark": "P",
+      "failureKind": null,
+      "usd": 0.001534674,
+      "elapsedMs": 39113,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.001534674,
+        "input": 977,
+        "output": 12447,
+        "reasoningTokens": 11245
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "subscription-seat-reorg",
+      "arm": "shadow-frame-commit",
+      "mark": "P",
+      "failureKind": null,
+      "usd": 0.002158554,
+      "elapsedMs": 63346,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.002158554,
+        "input": 1137,
+        "output": 17590,
+        "reasoningTokens": 15753
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "clearinghouse-netting",
+      "arm": "shadow-frame-commit",
+      "mark": "P",
+      "failureKind": null,
+      "usd": 0.000557028,
+      "elapsedMs": 15036,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.000557028,
+        "input": 1274,
+        "output": 4196,
+        "reasoningTokens": 2707
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "shard-ring-migration",
+      "arm": "manual-rollback-advice",
+      "mark": "P",
+      "failureKind": null,
+      "usd": 0.000438402,
+      "elapsedMs": 9534,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.000438402,
+        "input": 1221,
+        "output": 3226,
+        "reasoningTokens": 1800
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "subscription-seat-reorg",
+      "arm": "manual-rollback-advice",
+      "mark": "P",
+      "failureKind": null,
+      "usd": 0.000564114,
+      "elapsedMs": 18335,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.000564114,
+        "input": 1097,
+        "output": 4317,
+        "reasoningTokens": 2665
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "gang-lease-swap",
+      "arm": "manual-rollback-advice",
+      "mark": "P",
+      "failureKind": null,
+      "usd": 0.001032966,
+      "elapsedMs": 26048,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.001032966,
+        "input": 1303,
+        "output": 8152,
+        "reasoningTokens": 6473
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "dag-workflow-batch",
+      "arm": "direct",
+      "mark": "P",
+      "failureKind": null,
+      "usd": 0.000692778,
+      "elapsedMs": 16907,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.000692778,
+        "input": 1209,
+        "output": 5350,
+        "reasoningTokens": 3643
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "cdn-purge-invalidation",
+      "arm": "direct",
+      "mark": "P",
+      "failureKind": null,
+      "usd": 0.000373458,
+      "elapsedMs": 8911,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.000373458,
+        "input": 989,
+        "output": 2766,
+        "reasoningTokens": 1576
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "rbac-cascade-grant",
+      "arm": "direct",
+      "mark": "P",
+      "failureKind": null,
+      "usd": 0.00049284,
+      "elapsedMs": 11713,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.00049284,
+        "input": 940,
+        "output": 3778,
+        "reasoningTokens": 2691
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "clearinghouse-netting",
+      "arm": "manual-rollback-advice",
+      "mark": "P",
+      "failureKind": null,
+      "usd": 0.000767868,
+      "elapsedMs": 19700,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.000767868,
+        "input": 1234,
+        "output": 5967,
+        "reasoningTokens": 4562
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "bom-kit-assembly",
+      "arm": "manual-rollback-advice",
+      "mark": "P",
+      "failureKind": null,
+      "usd": 0.001233192,
+      "elapsedMs": 34332,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.001233192,
+        "input": 1216,
+        "output": 9851,
+        "reasoningTokens": 8087
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "gang-lease-swap",
+      "arm": "direct",
+      "mark": "P",
+      "failureKind": null,
+      "usd": 0.000536412,
+      "elapsedMs": 14732,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.000536412,
+        "input": 1266,
+        "output": 4027,
+        "reasoningTokens": 2461
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "dag-workflow-batch",
+      "arm": "manual-rollback-advice",
+      "mark": "P",
+      "failureKind": null,
+      "usd": 0.001448772,
+      "elapsedMs": 37216,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.001448772,
+        "input": 1246,
+        "output": 11637,
+        "reasoningTokens": 10022
+      }
+    }
+  ]
+}
