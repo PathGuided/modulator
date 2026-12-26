@@ -1,0 +1,114 @@
+{
+  "planHash": "41beaf165a3c79b1a5fcbc6d5d83252201030b1eabfdfa20fc4d45b0c4fd6bb2",
+  "date": "2026-12-26",
+  "scores": [
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "immediate-edit-loop",
+      "marks": "PPFPPPPP",
+      "usd": 0.015320819999999999,
+      "elapsedMs": 81809
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "confirming-stage-probe",
+      "marks": "PPPPPPPP",
+      "usd": 0.008968114000000001,
+      "elapsedMs": 52459
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "shannon-bisection-probe",
+      "marks": "PPFPPPPP",
+      "usd": 0.010164744,
+      "elapsedMs": 62639
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "immediate-edit-loop",
+      "marks": "FPFPPPPF",
+      "usd": 0.006031143,
+      "elapsedMs": 115967
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "confirming-stage-probe",
+      "marks": "FPFPPPPF",
+      "usd": 0.003609678,
+      "elapsedMs": 79006
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "shannon-bisection-probe",
+      "marks": "FPFPPPPF",
+      "usd": 0.0038423875,
+      "elapsedMs": 84698
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "immediate-edit-loop",
+      "marks": "CPCPPPPP",
+      "usd": 0.028298947248000004,
+      "elapsedMs": 2034538
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "confirming-stage-probe",
+      "marks": "PPFPPPCP",
+      "usd": 0.01597925988,
+      "elapsedMs": 893961
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "shannon-bisection-probe",
+      "marks": "PPPPPPCP",
+      "usd": 0.027165468672,
+      "elapsedMs": 1343785
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "immediate-edit-loop",
+      "marks": "CPCPPPPC",
+      "usd": 0.01703579,
+      "elapsedMs": 397900
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "confirming-stage-probe",
+      "marks": "PPCPPPPP",
+      "usd": 0.008658314,
+      "elapsedMs": 196918
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "shannon-bisection-probe",
+      "marks": "PPPPPPPP",
+      "usd": 0.01183885,
+      "elapsedMs": 273253
+    }
+  ],
+  "finding": "Trisection passed 27/32 jobs, confirming probes 26/32 and immediate edits 23/32. All five gains over immediate edits recovered cutoffs, with one loss to a cutoff. Across 96 jobs (191 calls, $0.156914), all 32 confirming probes called the faulty stage. Only 21 called that stage alone and 18 of those completed successfully. The MVCC reference also reads a stale head in the hidden cases, limiting interpretation of that comparison.",
+  "next": "Hold on single-file pipelines except for DeepSeek V4.1, where the registered criteria retire this version. Preserve native sets and check the MVCC reference before testing multi-file pipelines.",
+  "byModel": {
+    "meta/muse-ember-1.1": {
+      "decision": "hold",
+      "finding": "Tied immediate edits at 7/8 passes while cutting cost per pass by 33.7%. Both arms missed mvcc-snapshot-gc under the historical grader. Confirming probes scored 8/8.",
+      "next": "Hold for single-file pipelines and compare lightweight probes with trisection on multi-file tasks."
+    },
+    "tencent/hy4.1-flash": {
+      "decision": "hold",
+      "finding": "Exact 5/8 tie across all three arms (FPFPPPPF, 0 cutoffs under effort: none), while shannon-bisection-probe lowered cost per pass by 36.3% ($0.001206 -> $0.000768, 0.64x) and confirming-stage-probe by 40.1% ($0.000722).",
+      "next": "Hold. All eight confirming probes called multiple stages, including the faulty one. Three called all six stages."
+    },
+    "deepseek/deepseek-v4.1-flash-1214": {
+      "decision": "retire",
+      "finding": "Trisection reached 7/8 versus 6/8 for each control, at 0.82x the cost per pass of immediate edits. The gain over confirmation was on mvcc-snapshot-gc. Both gains over immediate edits recovered cutoffs. A failed cache probe preceded a cutoff on dag-build-cache-invalidator, giving one loss and zero valid gains under the registered criteria.",
+      "next": "Retire JSON-cloning stage-boundary wrappers on single-file DeepSeek V4.1 repairs; preserve native JS object references if re-testing bisection on multi-file pipelines."
+    },
+    "mistralai/mistral-5-nano": {
+      "decision": "hold",
+      "finding": "Reached 8/8 (100%, 0 cutoffs) under shannon-bisection-probe versus 5/8 under immediate-edit-loop (3 cutoffs) and 7/8 under confirming-stage-probe (1 cutoff), cutting cost per pass by 56.6% vs immediate-edit-loop ($0.003407 -> $0.001480, 0.43x). Held as inconclusive because all +3 gains over immediate-edit-loop recovered length cutoffs (C->P) rather than F->P functional failures.",
+      "next": "Hold until tested on multi-file pipelines with non-cutoff F->P stage-localization headroom."
+    }
+  }
+}

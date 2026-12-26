@@ -1,0 +1,48 @@
+{
+  "id": "oracle-free-engines",
+  "design": "prospective",
+  "stage": "decision",
+  "field": "Metamorphic software testing (T. Y. Chen, S. C. Cheung & S. M. Yiu 1998 HKUST-CS98-01; Segura et al. 2016 IEEE TSE; Chen et al. 2018 ACM Computing Surveys)",
+  "mechanism": "At a decoupled post-build finish gate on combinatorial, graph, scheduling, packing, and apportionment engines where no simple O(N) brute-force test oracle exists, Call 1 synthesizes solve(instance) identically across arms, Call 2 synthesizes a standalone runTests(solve) executing 100 seeded random small instances against 3 exact domain Metamorphic Relations (MR1 permutation/relabeling invariance, MR2 scaling/shift equivariance, MR3 monotonic constraint relaxation) in node:vm (800ms timeout), and Call 3 performs 1 repair turn only if runTests throws a concrete (x, T(x), solve(x), solve(T(x))) violation.",
+  "hypothesis": "Executed domain metamorphic equations (MR1 invariance, MR2 equivariance, MR3 monotonicity) catch suboptimal greedy heuristics, missing Pareto dimensions, and origin-bias defects that produce valid feasible outputs (and therefore escape a matched 100-input random feasibility-and-bounds fuzzer), lifting exact hidden-oracle pass rates without brute-force oracle overhead.",
+  "trigger": "At the builder finish gate for combinatorial optimization, weighted routing, scheduling, geometric interval packing, or constrained apportionment algorithms where brute-force test oracles scale exponentially or require duplicating the solver.",
+  "arms": {
+    "hand-unit-gate": "Decoupled post-build standard finish gate: Call 1 synthesizes solve(instance); Call 2 synthesizes runTests(solve) with hand-written unit and edge-case assertions; host executes runTests(solve) in node:vm (800ms timeout) and invokes Call 3 repair once only if runTests throws.",
+    "random-bounds-fuzz": "Decoupled post-build matched 100-input random-generator active control: Call 1 synthesizes solve(instance); Call 2 synthesizes runTests(solve) with 5 unit tests plus a seeded 100-input random generator asserting non-crash, schema validity, and analytical feasibility bounds; same node:vm gate and 1-turn Call 3 repair on throw.",
+    "metamorphic-relation-fuzz": "Decoupled post-build T.Y. Chen metamorphic fuzzer: Call 1 synthesizes solve(instance); Call 2 synthesizes runTests(solve) with 5 unit tests plus a seeded 100-input random generator testing MR1 (permutation/relabeling invariance), MR2 (scaling/shift equivariance), and MR3 (monotonic constraint relaxation) on (x, T(x)) pairs and throwing the violating pair; same node:vm gate and 1-turn Call 3 repair on throw."
+  },
+  "primary": [
+    "random-bounds-fuzz",
+    "metamorphic-relation-fuzz"
+  ],
+  "tasks": [
+    "tree-makespan-crashing",
+    "desk-switch-arbitrage-walk",
+    "mode-turnaround-interval-vouchers",
+    "quantized-tier-apportionment",
+    "rail-spur-shuttle-convoy",
+    "voltage-island-shifter-cut",
+    "cloud-lease-breakfee-cover",
+    "station-entryfee-refueling-path"
+  ],
+  "models": [
+    "meta/muse-ember-1.1",
+    "tencent/hy4.1-flash",
+    "deepseek/deepseek-v4.1-flash-1214",
+    "mistralai/mistral-5-nano"
+  ],
+  "repeats": 1,
+  "seed": 827319,
+  "budgetUsd": 0.42,
+  "settings": "OpenRouter pinned single-provider routes with allow_fallbacks: false (meta, tencent/fp8, pareto-inference/fp8, mistral/contributor) and strict provider attribution check. Temperature 0.2, max_tokens 24000, fenced js output only. Reasoning effort: minimal for Meta and Mistral, low for DeepSeek, none for Tencent HY4.1 Flash (calibrated on disjoint scratch engines to eliminate 24k hidden-think cutoffs). Decoupled 2-call baseline/gate synthesis (Call 1 solve, Call 2 runTests) plus 1 conditional repair call (Call 3) only when runTests(solve) throws in node:vm within 800ms, 2 concurrent workers.",
+  "source": "Prospective study following disjoint scratch calibration (cal2-s2-circular-ring-rebalance and cal6-s2-fare-window-transit; 5/8 baseline pass rate) and adopting decoupled post-build test synthesis to prevent single-call co-synthesis length cutoffs. Distinct from the earlier static-review note research/interventions/metamorphic-verification/. Eight strictly disjoint polynomial optimization engines verified offline in check.mjs against small-N exhaustive brute-force enumerators (200 exact cross-checks) and realistic suboptimal decoys that pass 100 random bounds checks while violating metamorphic relations.",
+  "outcome": "P requires the final accepted solve(instance) to agree exactly with the exhaustive-verified reference solver across all schema examples and all 120 seeded hidden instances in node:vm (800ms per evaluation). C if any call in the job hits finish_reason === 'length'; I if required fenced js is missing on Call 1 (or Call 3 when triggered); F otherwise. Sum all calls in the job (2 or 3) into job usd. Record Call-1 counterfactual hidden grade, gate trigger rate, true catches, false alarms, rescues, and spoils.",
+  "criteria": {
+    "minNetGains": 2,
+    "minImprovedTasks": 2,
+    "maxLosses": 1,
+    "maxCostPerPassRatio": 1.45
+  },
+  "decision": "Evaluate per model against random-bounds-fuzz under registered criteria (net valid gains >= 2 across >= 2 distinct tasks, <= 1 regression, cost-per-pass <= 1.45x active control) while also reporting comparisons against hand-unit-gate. Advance models achieving promising status; hold models with inconclusive status; retire models with harmful status.",
+  "limits": "Self-contained synchronous polynomial-time optimization algorithms in JavaScript with crisp mathematical contracts admitting invariant, equivariant, and monotonic input transformations (repeats: 1, max 1 repair turn). Does not cover heuristic approximations without exact relational laws, stochastic objectives, or external I/O systems."
+}

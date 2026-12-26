@@ -1,0 +1,48 @@
+{
+  "id": "six-stage-pipelines",
+  "design": "prospective",
+  "stage": "decision",
+  "field": "Information theory and binary fault isolation (Claude Shannon 1948 maximum-entropy partitioning; Edward J. Gauss 1982 Wolf-Fence debugging; John R. Platt 1964 Strong Inference)",
+  "mechanism": "Under an equal 2-call + 1-VM-turn interactive debugging budget on 6-stage pipelines (stage1 -> stage2 -> stage3 -> stage4 -> stage5 -> stage6), forbid Turn-1 code edits and execute a stage-boundary trisection probe in node:vm logging intermediate representations after Stage 2 and Stage 4 on the failing input plus 1 minimal contrasting input (700-char cap) before Turn-2 repair.",
+  "hypothesis": "Executed stage-boundary trisection recovers log2(3) ~= 1.58 bits of stage-localization information masked by downstream aggregation (Shannon Data Processing Inequality), reducing false diagnostic closure on visible-passing band-aids and increasing hidden 40-case contract pass rates relative to both immediate 2-turn edit-test-repair and single-stage hypothesis probing.",
+  "trigger": "When an end-to-end integration test fails across a multi-stage data, compiler, protocol, or storage pipeline (4+ chained transformations) where downstream aggregation masks which intermediate stage first violated its boundary invariant.",
+  "arms": {
+    "immediate-edit-loop": "Equal-budget 2-call baseline: Turn 1 proposes a repaired fenced js 6-stage pipeline immediately; host runs the 1 failing integration test + 3 passing smoke tests in node:vm (500ms timeout) and feeds the pass/fail report into Turn 2 for final fenced js pipeline submission.",
+    "confirming-stage-probe": "Equal-budget 2-call single-hypothesis probe control: Turn 1 is forbidden from editing code and writes function probe(pipeline) inspecting its single most-likely suspect stage; host executes probe(pipeline) in node:vm (500ms timeout, 700-char output cap) and feeds the result into Turn 2 for final fenced js pipeline repair.",
+    "shannon-bisection-probe": "Equal-budget 2-call stage-boundary trisection probe: Turn 1 is forbidden from editing code and writes function probe(pipeline) stepping the failing input plus 1 minimal contrast through stage1..stage6 and returning intermediate boundary checks after Stage 2 and Stage 4; host executes probe(pipeline) in node:vm (500ms timeout, identical 700-char cap) and feeds the snapshots into Turn 2 for final fenced js pipeline repair."
+  },
+  "primary": [
+    "immediate-edit-loop",
+    "shannon-bisection-probe"
+  ],
+  "tasks": [
+    "cgroup-memory-reparent",
+    "git-pack-delta-chain",
+    "mvcc-snapshot-gc",
+    "sliding-rebate-ledger",
+    "weighted-fair-packet-scheduler",
+    "columnar-rle-predicate-engine",
+    "dag-build-cache-invalidator",
+    "amm-concentrated-tick-fee"
+  ],
+  "models": [
+    "meta/muse-ember-1.1",
+    "tencent/hy4.1-flash",
+    "deepseek/deepseek-v4.1-flash-1214",
+    "mistralai/mistral-5-nano"
+  ],
+  "repeats": 1,
+  "seed": 618034,
+  "budgetUsd": 0.42,
+  "settings": "OpenRouter pinned single-provider routes with allow_fallbacks: false (meta, tencent/fp8, pareto-inference/fp8, mistral/contributor) and strict provider attribution check. Temperature 0.2, max_tokens 24000, fenced js output only. Reasoning effort: minimal for Meta and Mistral, low for DeepSeek, none for Tencent HY4.1 Flash (calibrated on disjoint scratch pipelines to eliminate 24k hidden-think cutoffs). Strictly 2 LLM calls and 1 node:vm turn (500ms timeout, identical 700-char probe output cap across both probe arms) per job, 2 concurrent workers.",
+  "source": "Prospective study following disjoint scratch calibration (cal6-s1-pipe-reroute-billing and cal6-s1-ssa-modifier-compiler; 0 cutoffs, verified premature-closure decoy trap on Turn-1 public-passing repair). Eight strictly disjoint 6-stage pipelines (~160-225 lines each) verified offline in check.mjs so each task contains a subtle upstream Stage-2/3 fault, a concrete band-aid decoy passing all 4 public tests while failing >=20/40 hidden cases, and a clean reference oracle passing 100% of public and hidden suites.",
+  "outcome": "P requires the Turn-2 final 6-stage pipeline to pass all 4 public tests AND all 40 hidden contract inputs in node:vm (500ms per evaluation). C if Turn 1 or Turn 2 hits finish_reason === 'length'; I if Turn 2 lacks a valid fenced js block; F otherwise. Sum Turn 1 and Turn 2 charges into job usd. Also record Turn-1 counterfactual grade (for immediate-edit-loop), public-only decoy trap rate, and probed stage sets (for probe arms).",
+  "criteria": {
+    "minNetGains": 2,
+    "minImprovedTasks": 2,
+    "maxLosses": 1,
+    "maxCostPerPassRatio": 1.45
+  },
+  "decision": "Evaluate per model against immediate-edit-loop under registered criteria (net valid gains >= 2 across >= 2 distinct tasks, <= 1 regression, cost-per-pass <= 1.45x baseline) while also reporting paired comparisons against confirming-stage-probe. Advance models with promising status; hold models with inconclusive status; retire models with harmful status.",
+  "limits": "Self-contained synchronous 6-stage JavaScript pipelines (~160-225 lines) with pure JSON-serializable stage boundaries and 2-call interactive budget (repeats: 1). Does not measure asynchronous distributed services, non-serializable FFI handles, or open-ended multi-turn debugging budgets (>2 turns)."
+}

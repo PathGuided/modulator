@@ -1,0 +1,114 @@
+{
+  "planHash": "6a88bdb7c50ad60634da75602cc30425ce56c12e623230617b2929a3c6c78ccd",
+  "date": "2026-12-26",
+  "scores": [
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "hand-unit-gate",
+      "marks": "PPPPPPPP",
+      "usd": 0.017685122,
+      "elapsedMs": 109299
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "random-bounds-fuzz",
+      "marks": "PPPPPPPP",
+      "usd": 0.009527904,
+      "elapsedMs": 65312
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "metamorphic-relation-fuzz",
+      "marks": "PPPPPPPP",
+      "usd": 0.00955745,
+      "elapsedMs": 65713
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "hand-unit-gate",
+      "marks": "FPPPFFPC",
+      "usd": 0.0111211175,
+      "elapsedMs": 280668
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "random-bounds-fuzz",
+      "marks": "FPPPFFPP",
+      "usd": 0.004706185,
+      "elapsedMs": 120867
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "metamorphic-relation-fuzz",
+      "marks": "FPPPFPPP",
+      "usd": 0.004666237,
+      "elapsedMs": 125131
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "hand-unit-gate",
+      "marks": "PPPCPPPC",
+      "usd": 0.022817057076,
+      "elapsedMs": 849049
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "random-bounds-fuzz",
+      "marks": "PPPPPPPF",
+      "usd": 0.015769403532,
+      "elapsedMs": 698308
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "metamorphic-relation-fuzz",
+      "marks": "PPPPPPPF",
+      "usd": 0.0138198672,
+      "elapsedMs": 593776
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "hand-unit-gate",
+      "marks": "PCPPPPPP",
+      "usd": 0.012494136,
+      "elapsedMs": 363086
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "random-bounds-fuzz",
+      "marks": "PFPPPPFP",
+      "usd": 0.006915168,
+      "elapsedMs": 190209
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "metamorphic-relation-fuzz",
+      "marks": "PPPPPPPP",
+      "usd": 0.008146344,
+      "elapsedMs": 214222
+    }
+  ],
+  "finding": "Metamorphic fuzzing passed 29/32 jobs, random bounds checks 26/32 and hand-written tests 25/32. Across 96 jobs (227 calls, $0.137226), metamorphic fuzzing cost 51.3% less per pass than hand-written tests and 12.1% less than bounds checks. It retained all 29 passing drafts and rescued none. Bounds checks and hand-written tests each lost one passing draft on Call 3. Hand-written tests lost two more on Call 2. Independent drafts limit causal comparisons.",
+  "next": "Advance Mistral 5 Nano (+2/-0 F->P valid gains over random-bounds-fuzz at 0.88x cost/pass, promising status) to a shared-Call-1 holdout replication isolating Call-3 rescue vs zero-spoilage retention; hold Ember 1.1 (8/8 ceiling), HY4.1 Flash (+1/-0 at 0.83x cost/pass), and DeepSeek V4.1 (7/8 tie at 0.88x cost/pass).",
+  "byModel": {
+    "meta/muse-ember-1.1": {
+      "decision": "hold",
+      "finding": "Scored 8/8 across all three arms (Call-1 ceiling: 8/8, 7/8, 8/8), while programmatic fuzzing cut total USD by 46.0% relative to hand-unit-gate ($0.017685 -> $0.009557) and lowered false-alarm gate triggers from 5/8 to 3/8 with zero spoils.",
+      "next": "Hold; evaluate on harder multi-module optimization tasks with lower Call-1 baseline accuracy."
+    },
+    "tencent/hy4.1-flash": {
+      "decision": "hold",
+      "finding": "Improved from 4/8 ($0.011121, 1 cutoff, 1 spoil) under hand-unit-gate and 5/8 ($0.004706) under random-bounds-fuzz to 6/8 ($0.004666) under metamorphic-relation-fuzz (+1/-0 valid gain vs active control at 0.83x cost/pass; +2/-0 vs hand-unit-gate at 0.28x cost/pass). Metamorphic fuzzing caught both remaining Call-1 failures (tree-makespan-crashing and rail-spur-shuttle-convoy, reducing hidden errors on the latter from 120/120 to 22/120), short of the +2 net-gain threshold.",
+      "next": "Hold as promising directional signal; test pairing thrown metamorphic counterexamples with structured DP-state diagnosis on Call 3."
+    },
+    "deepseek/deepseek-v4.1-flash-1214": {
+      "decision": "hold",
+      "finding": "Tied random bounds at 7/8 with 12.4% lower cost per pass. Hand-written tests scored 6/8 with two Call-2 cutoffs. All three initial refueling drafts missed 25/120 cases. The reference allows purchases at the destination to meet the arrival minimum. The wording leaves that interpretation open.",
+      "next": "Hold. Clarify whether the arrival minimum applies before refueling at the destination and include an example that distinguishes the two interpretations."
+    },
+    "mistralai/mistral-5-nano": {
+      "decision": "advance",
+      "finding": "Metamorphic fuzzing scored 8/8 versus 6/8 for bounds checks at 0.88x cost per pass. The bounds arm lost a passing desk-switch-arbitrage-walk draft on Call 3 and started with a failing cloud-lease-breakfee-cover draft. The metamorphic arm passed both on Call 1.",
+      "next": "Advance to an independent holdout trial sharing identical frozen Call-1 drafts across arms to isolate Call-3 rescue rate from Call-1 sampling variance before runtime profile installation."
+    }
+  }
+}
