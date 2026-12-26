@@ -1,0 +1,246 @@
+{
+  "planHash": "3689a364169b205689ca4753449ba6160e07eed6c0d41b702e5b64a25c39f4b6",
+  "date": "2026-12-26",
+  "scores": [
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "direct",
+      "marks": "PPPPPPPPPPPPPPPPPPPPPPPPPPPP",
+      "usd": 0.004287702
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "routed",
+      "marks": "PPPPPPPPPPPPPPPPPPPPFPPPPPPP",
+      "usd": 0.003704252
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "direct",
+      "marks": "CCCCCPCCCCCCCCCCCCCCCCCCPCCC",
+      "usd": 0.0061978960000000005
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "routed",
+      "marks": "CCCCCCCCCCCCCCCCCCCCCCCCCCCC",
+      "usd": 0.006284159
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "direct",
+      "marks": "PPPCCPPPPPCCPCPPPPPPFCPPPPPP",
+      "usd": 0.0063511614
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "routed",
+      "marks": "PPPPPCPPPCCPPPPPPPPPCPPPPPPP",
+      "usd": 0.0050083074
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "direct",
+      "marks": "PPPPPPPPPPPPPPPPPPPPPPPPPPPP",
+      "usd": 0.0012638460000000001
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "routed",
+      "marks": "PPPPPPPPPPPPPPPPPPPPFPPPPPPP",
+      "usd": 0.001336332
+    }
+  ],
+  "byModel": {
+    "meta/muse-ember-1.1": {
+      "direct": {
+        "passes": 28,
+        "usd": 0.004287702,
+        "perPass": 0.00015313221428571428,
+        "visible": 12,
+        "silent": 6,
+        "healthy": 10,
+        "calls": 28,
+        "cutoffs": 0,
+        "invalid": 0,
+        "localOnly": 0
+      },
+      "routed": {
+        "passes": 27,
+        "usd": 0.003704252,
+        "perPass": 0.0001371945185185185,
+        "visible": 12,
+        "silent": 6,
+        "healthy": 9,
+        "calls": 28,
+        "cutoffs": 0,
+        "invalid": 0,
+        "localOnly": 1
+      },
+      "skip": {
+        "passes": 22,
+        "usd": 0.001430862,
+        "perPass": 0.00006503918181818182,
+        "visible": 12,
+        "silent": 0,
+        "healthy": 10,
+        "calls": 12,
+        "cutoffs": 0,
+        "invalid": 0,
+        "localOnly": 6
+      },
+      "gains": [],
+      "losses": [
+        "flight-seat"
+      ],
+      "decision": "hold",
+      "finding": "Routing moved accepted declarations from 28 to 27 of 28. Skipping locally clean projects gave 22.",
+      "next": "Look for independent evidence of a broken contract before discarding a compiling draft."
+    },
+    "tencent/hy4.1-flash": {
+      "direct": {
+        "passes": 2,
+        "usd": 0.0061978960000000005,
+        "perPass": 0.0030989480000000002,
+        "visible": 1,
+        "silent": 1,
+        "healthy": 0,
+        "calls": 28,
+        "cutoffs": 26,
+        "invalid": 0,
+        "localOnly": 0
+      },
+      "routed": {
+        "passes": 0,
+        "usd": 0.006284159,
+        "perPass": null,
+        "visible": 0,
+        "silent": 0,
+        "healthy": 0,
+        "calls": 28,
+        "cutoffs": 28,
+        "invalid": 0,
+        "localOnly": 0
+      },
+      "skip": {
+        "passes": 10,
+        "usd": 0.002713141,
+        "perPass": 0.0002713141,
+        "visible": 0,
+        "silent": 0,
+        "healthy": 10,
+        "calls": 12,
+        "cutoffs": 12,
+        "invalid": 0,
+        "localOnly": 6
+      },
+      "gains": [],
+      "losses": [
+        "cache-lifetime",
+        "metric-key"
+      ],
+      "decision": "hold",
+      "finding": "Routing moved accepted declarations from 2 to 0 of 28. Skipping locally clean projects gave 10.",
+      "next": "Look for independent evidence of a broken contract before discarding a compiling draft."
+    },
+    "deepseek/deepseek-v4.1-flash-1214": {
+      "direct": {
+        "passes": 21,
+        "usd": 0.0063511614,
+        "perPass": 0.00030243625714285714,
+        "visible": 9,
+        "silent": 6,
+        "healthy": 6,
+        "calls": 28,
+        "cutoffs": 6,
+        "invalid": 0,
+        "localOnly": 1
+      },
+      "routed": {
+        "passes": 24,
+        "usd": 0.0050083074,
+        "perPass": 0.000208679475,
+        "visible": 9,
+        "silent": 6,
+        "healthy": 9,
+        "calls": 28,
+        "cutoffs": 4,
+        "invalid": 0,
+        "localOnly": 0
+      },
+      "skip": {
+        "passes": 19,
+        "usd": 0.0025268274,
+        "perPass": 0.00013299091578947367,
+        "visible": 9,
+        "silent": 0,
+        "healthy": 10,
+        "calls": 12,
+        "cutoffs": 3,
+        "invalid": 0,
+        "localOnly": 6
+      },
+      "gains": [
+        "preview-density",
+        "queue-envelope",
+        "shard-range",
+        "catalog-tags",
+        "badge-code"
+      ],
+      "losses": [
+        "cache-lifetime",
+        "audit-source"
+      ],
+      "decision": "hold",
+      "finding": "Routing moved accepted declarations from 21 to 24 of 28. Skipping locally clean projects gave 19.",
+      "next": "Look for independent evidence of a broken contract before discarding a compiling draft."
+    },
+    "mistralai/mistral-5-nano": {
+      "direct": {
+        "passes": 28,
+        "usd": 0.0012638460000000001,
+        "perPass": 0.00004513735714285715,
+        "visible": 12,
+        "silent": 6,
+        "healthy": 10,
+        "calls": 28,
+        "cutoffs": 0,
+        "invalid": 0,
+        "localOnly": 0
+      },
+      "routed": {
+        "passes": 27,
+        "usd": 0.001336332,
+        "perPass": 0.00004949377777777778,
+        "visible": 12,
+        "silent": 6,
+        "healthy": 9,
+        "calls": 28,
+        "cutoffs": 0,
+        "invalid": 0,
+        "localOnly": 1
+      },
+      "skip": {
+        "passes": 22,
+        "usd": 0.000446016,
+        "perPass": 0.000020273454545454543,
+        "visible": 12,
+        "silent": 0,
+        "healthy": 10,
+        "calls": 12,
+        "cutoffs": 0,
+        "invalid": 0,
+        "localOnly": 6
+      },
+      "gains": [],
+      "losses": [
+        "flight-seat"
+      ],
+      "decision": "hold",
+      "finding": "Routing moved accepted declarations from 28 to 27 of 28. Skipping locally clean projects gave 22.",
+      "next": "Look for independent evidence of a broken contract before discarding a compiling draft."
+    }
+  },
+  "finding": "Compiler-directed review qualified on 0 of four routes.",
+  "next": "Check whether the compiler distinguishes a needed edit from an edit that only adds risk."
+}
