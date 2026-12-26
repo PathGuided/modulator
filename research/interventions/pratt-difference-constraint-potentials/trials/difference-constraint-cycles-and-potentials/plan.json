@@ -1,0 +1,50 @@
+{
+  "id": "difference-constraint-cycles-and-potentials",
+  "design": "prospective",
+  "stage": "decision",
+  "field": "Operations research and linear programming duality (Vaughan R. Pratt, MIT AI Memo 1977: Two Easy Theories Whose Combination is Hard / difference-constraint feasibility x_v - x_u <= w_uv; Richard Bellman 1958 & Lester R. Ford 1956: universal super-source potential relaxation and negative-cycle witness extraction)",
+  "mechanism": "Prescribe a two-stage Pratt difference-constraint graph architecture before synthesis: (1) canonicalize every upper/lower window, equality, and virtual-reference anchor bound to `x[v] - x[u] <= w` as directed edge `u -> v` of weight `w` (forbidding topological-sort / DAG cycle rejection on valid two-way bounded windows), (2) run universal super-source Bellman-Ford (`pot.fill(0)` across all `V` vertices for `V` sweeps) to detect contradictory negative cycles even in disconnected subgroups and extract exact simple witness cycles via `V`-step predecessor backtracking, and (3) compute component-shifted anchored feasible assignments or exact earliest (`-dRev`) and latest (`dMax`) potentials via reversed and forward shortest paths from the anchor/reference vertex.",
+  "hypothesis": "Across 10 coupled relative-timing, UI anchor-layout, FX log-arbitrage, VLSI useful-skew, clock-offset, crew-duty, AV lip-sync, clinical protocol, cold-chain, and MVCC staleness tasks, explicit Pratt difference-constraint canonicalization and universal super-source Bellman-Ford relaxation improves pass rates by >=2 net gains over direct generation within bounded extra cost/latency while matching or exceeding a matched prose feasibility reminder.",
+  "trigger": "An agent implements a solver, verifier, or scheduler over coupled pairwise difference bounds (`minLag <= x[v] - x[u] <= maxLag`), equalities, pinned anchors, or multiplicative log-ratio arbitrage bands.",
+  "arms": {
+    "direct": "Exact domain specification and exported JavaScript API without graph-duality or Bellman-Ford guidance.",
+    "constraint-feasibility-advice": "Matched-attention active control reminding the model to handle coupled minimum and maximum relative bounds, equalities, pinned anchors, and disconnected variable groups—accepting feasible two-way bounded windows while detecting unsatisfiable contradictory cycles without infinite loops.",
+    "pratt-supersource-bellman-potentials": "Explicit Pratt difference-constraint canonicalization (`x[v] - x[u] <= w` -> edge `u -> v` weight `w` with virtual reference `REF`), universal super-source `pot.fill(0)` `V`-sweep negative-cycle detection and `V`-step witness backtracking, and component-shifted / forward-latest / reversed-earliest potential evaluation."
+  },
+  "primary": [
+    "direct",
+    "pratt-supersource-bellman-potentials"
+  ],
+  "criteria": {
+    "minNetGains": 2,
+    "minImprovedTasks": 2,
+    "maxLosses": 1,
+    "maxExtraUsdPerAttempt": 0.004,
+    "maxExtraMeanMs": 25000
+  },
+  "tasks": [
+    "pert-bidirectional-lag-scheduler",
+    "ui-anchor-flexbox-strip-layout",
+    "fx-log-arbitrage-cycle-detector",
+    "vlsi-useful-clock-skew-verifier",
+    "distributed-sensor-clock-offset-reconciler",
+    "airline-turnaround-duty-leg-scheduler",
+    "av-multitrack-lipsync-drift-solver",
+    "clinical-multidose-protocol-planner",
+    "coldchain-curing-and-dwell-planner",
+    "mvcc-commit-timestamp-staleness-assigner"
+  ],
+  "models": [
+    "tencent/hy4.1-flash",
+    "deepseek/deepseek-v4.1-flash-1214",
+    "mistralai/mistral-5-nano"
+  ],
+  "seed": 413907,
+  "repeats": 1,
+  "settings": "OpenRouter with allow_fallbacks: false, pinned strictly to tencent/fp8, pareto-inference/fp8, and mistral/contributor across the three lower-cost pinned endpoints. Reasoning effort: none (off) for Tencent HY4.1 Flash and DeepSeek V4.1 Flash, and minimal (mandatory lowest) for Mistral 5 Nano. Single-turn calls at temperature 0.2, max_tokens 32000, fenced ```js``` output, bounded concurrency 2.",
+  "budgetUsd": 0.14,
+  "source": "Ten prospective coupled difference-constraint and log-potential JavaScript tasks (PERT bidirectional lag scheduling, 1D UI anchor strip & floating modal layout, FX log-arbitrage & fair-rate potentials, VLSI intentional useful clock skew, distributed sensor tightest offset intervals, airline crew turnaround & duty span, AV multi-track lip-sync, clinical earliest/latest multi-dose windows, cold-chain curing & dwell scheduling, and distributed MVCC commit-timestamp bounded staleness), strictly disjoint from reserved calibration tasks (orbital satellite thruster burns and microfluidic pressure networks).",
+  "outcome": "A pass (P) requires valid standalone-script fenced JS passing a single-realm IIFE-isolated node:vm verifier (timeout 400ms) across feasible positive-weight bidirectional 2-cycles/4-cycles, backward upper-bound pull-ups, disconnected subgroup normalization, and disconnected contradictory negative-cycle witness extraction. Report P/F/I/C marks, failure taxonomy (`false_infeasible_on_valid_cycle`, `missed_contradictory_negative_cycle`, `inequality_or_optimum_violation`, `runtime_or_api_error`), token usage, latency, and USD cost per pass.",
+  "decision": "Evaluate pratt-supersource-bellman-potentials against direct using registered per-model criteria (minNetGains: 2, minImprovedTasks: 2, maxLosses: 1, maxExtraUsdPerAttempt: 0.004, maxExtraMeanMs: 25000) and require non-inferiority against constraint-feasibility-advice (passes >= advice.passes) to advance. Retire if lossesVsDirect > maxLosses or lossesVsDirect > validGainsVsDirect; otherwise hold.",
+  "limits": "Single-file JavaScript modules (10 tasks, repeats: 1, 90 calls across 3 low-cost workhorse endpoints). Applies strictly to unimodular difference-constraint systems (`x[v] - x[u] <= w` or multiplicative `exp(p[v] - p[u])`); general two-variable linear inequalities (`a*x[v] + b*x[u] <= w` with `|a|, |b| != 1` or sum constraints `x[u] + x[v] <= w`) violate shortest-path potential duality and require TVPI or Simplex solvers."
+}

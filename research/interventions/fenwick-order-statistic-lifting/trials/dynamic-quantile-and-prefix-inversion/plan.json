@@ -1,0 +1,50 @@
+{
+  "id": "dynamic-quantile-and-prefix-inversion",
+  "design": "prospective",
+  "stage": "decision",
+  "field": "Succinct cumulative-frequency data structures (Peter M. Fenwick, Software: Practice and Experience 1994: A New Data Structure for Cumulative Frequency Tables — 1-based Binary-Indexed Tree `i += i & -i` and single-pass O(log M) bitwise binary-lifting prefix inversion)",
+  "mechanism": "Prescribe a unified 1-based Float64Array Fenwick BIT and O(log M) bit-lifting architecture before generation: (1) shift all 0-based buckets or coordinate-compressed ranks to `idx1 = coord + 1 in 1 .. M` so `idx1 === 0` never enters `i += i & -i` (eliminating `0 & -0 === 0` infinite loops), (2) invert cumulative thresholds in one O(log M) bit-lifting loop using strict `< rank` for 1-based discrete ranks/quantiles and non-strict `<= x` for continuous half-open `[0, totalWeight)` draws (jumping automatically across 0-weight plateaus without O(M) scans or O(log^2 M) binary searches), and (3) pair `cntTree` and `sumTree` for O(log M) partial-bucket trimmed-mean and order-book VWAP slicing.",
+  "hypothesis": "Across 10 high-throughput dynamic quantile, trimmed-mean, weighted roulette without replacement, order-book VWAP, k-th free seat/block allocation, coordinate-compressed leaderboard, and sliding-window inversion/median tasks (M = 65,536, Q = 20,000), explicit 1-based Fenwick bit-lifting improves pass rates by >=2 net gains over direct generation within bounded extra cost/latency while matching or beating a matched O(log M) prose efficiency reminder.",
+  "trigger": "An agent implements a dynamic histogram quantile/trimmed-mean monitor, weighted sampler without replacement, price-tick order-book VWAP sweeper, k-th free slot allocator, live rank leaderboard, or sliding-window median/inversion tracker.",
+  "arms": {
+    "direct": "Exact functional and 20,000-operation throughput specification with exported JavaScript API, without Fenwick BIT or bit-lifting guidance.",
+    "logarithmic-prefix-tree-advice": "Matched-attention active control reminding the model to maintain O(log M) updates and O(log M) prefix/quantile lookups without O(M) linear scans or sorting per query across 20,000+ interleaved operations, handling zero-weight buckets and 1-based vs 0-based boundaries carefully.",
+    "fenwick-1based-bit-lifting": "Explicit 1-based Float64Array(M + 1) Fenwick BIT (`idx1 = coord + 1`), single-pass O(log M) bit-lifting with `< rank` (discrete rank) vs `<= x` (half-open interval) zero-plateau polarity, and dual-tree (`cntTree` + `sumTree`) partial-bucket prefix slicing."
+  },
+  "primary": [
+    "direct",
+    "fenwick-1based-bit-lifting"
+  ],
+  "criteria": {
+    "minNetGains": 2,
+    "minImprovedTasks": 2,
+    "maxLosses": 1,
+    "maxExtraUsdPerAttempt": 0.004,
+    "maxExtraMeanMs": 25000
+  },
+  "tasks": [
+    "rpc-latency-histogram-trimmed-quantiles",
+    "weighted-roulette-without-replacement",
+    "limit-order-book-vwap-sweeper",
+    "seat-reservation-kth-free-allocator",
+    "compressed-score-live-leaderboard",
+    "sliding-window-inversion-and-median-stream",
+    "progressive-quota-tier-cumulative-locator",
+    "fair-raffle-ticket-burn-engine",
+    "genomic-coverage-depth-rank-index",
+    "storage-extent-free-block-locator"
+  ],
+  "models": [
+    "tencent/hy4.1-flash",
+    "deepseek/deepseek-v4.1-flash-1214",
+    "mistralai/mistral-5-nano"
+  ],
+  "seed": 826419,
+  "repeats": 1,
+  "settings": "OpenRouter with allow_fallbacks: false, pinned strictly to tencent/fp8, pareto-inference/fp8, and mistral/contributor across the three lower-cost pinned endpoints. Reasoning effort: none (off) for Tencent HY4.1 Flash and DeepSeek V4.1 Flash, and minimal (mandatory lowest) for Mistral 5 Nano. Single-turn calls at temperature 0.2, max_tokens 32000, fenced ```js``` output, bounded concurrency 2.",
+  "budgetUsd": 0.14,
+  "source": "Ten prospective dynamic order-statistic and cumulative-inversion JavaScript modules (RPC microsecond latency quantiles & trimmed mean, dynamic weighted roulette without replacement, ask order-book VWAP sweeper, venue k-th free seat & ordinal index, coordinate-compressed signed-score leaderboard, sliding-window inversion & lower-median stream, multi-tenant token cumulative locator, multi-ticket raffle single-ticket burn & disqualification pool, genomic coverage depth rank-band mean index, and storage extent offset-relative k-th free block locator), strictly disjoint from reserved calibration tasks (network packet byte-size sketch and GPU VRAM page-frame pool) and testing the exact order-statistic reversal regime of `lemire-monotonic-deque-window`.",
+  "outcome": "A pass (P) requires valid standalone-script fenced JS passing a 2-gate single-realm IIFE-isolated node:vm verifier (timeout 450ms): Gate 1 tests bucket-0 updates, multi-thousand-slot zero-weight plateaus, dynamic bucket zeroing, exact half-open boundary hits, and mid-bucket partial splits; Gate 2 executes M = 65,536, Q = 20,000 interleaved updates and upper-tail (>=0.95) queries where O(log M) bit-lifting runs in <120ms and O(M) scans exceed 450ms. Report P/F/I/C marks, failure taxonomy (`linear_scan_or_zero_index_timeout`, `zero_plateau_or_boundary_inversion_bug`, `partial_bucket_or_rank_mismatch`, `runtime_or_api_error`), token usage, latency, and USD cost per pass.",
+  "decision": "Evaluate fenwick-1based-bit-lifting against direct using registered per-model criteria (minNetGains: 2, minImprovedTasks: 2, maxLosses: 1, maxExtraUsdPerAttempt: 0.004, maxExtraMeanMs: 25000) and require non-inferiority against logarithmic-prefix-tree-advice (passes >= advice.passes) to advance. Retire if lossesVsDirect > maxLosses or lossesVsDirect > validGainsVsDirect; otherwise hold.",
+  "limits": "Single-file JavaScript modules (10 tasks, repeats: 1, 90 calls across 3 low-cost workhorse endpoints). Fenwick trees require an invertible group operation (`+` with `-delta`); dynamic range-maximum or range-minimum queries under arbitrary value decreases lack an additive inverse and require a 2M-node Segment Tree instead."
+}

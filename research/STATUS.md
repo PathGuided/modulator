@@ -13,16 +13,16 @@
 
 | Category | Count | Notes |
 | --- | ---: | --- |
-| **Total interventions** | **172** | Distinct mechanisms in `research/interventions/` |
-| Advancing / showing promise | 60 | At least one non-superseded `advance` or `keep` verdict |
+| **Total interventions** | **174** | Distinct mechanisms in `research/interventions/` |
+| Advancing / showing promise | 61 | At least one non-superseded `advance` or `keep` verdict |
 | Held / mixed / needs follow-up | 86 | Current hold or inconclusive verdict without a current advance |
-| Retired (negative results) | 14 | All current verdicts are `retire` |
+| Retired (negative results) | 15 | All current verdicts are `retire` |
 | Planned / incomplete only | 1 | Active queue without scored trials yet |
 | Proposed / baseline notes only | 11 | 2 with no trials yet, 9 retrospective notes |
-| **Total logged trials** | **310** | 28 offline · 152 decision · 102 build · 0 holdout · 28 notes |
-| **Recorded trial spend** | **$44.45** | Recorded charges including historical scorecards, net of retained calls. Excludes 9 reported unknown charges and histories without cost data. |
+| **Total logged trials** | **312** | 28 offline · 154 decision · 102 build · 0 holdout · 28 notes |
+| **Recorded trial spend** | **$44.53** | Recorded charges including historical scorecards, net of retained calls. Excludes 9 reported unknown charges and histories without cost data. |
 
-## Advancing / Showing Promise (60)
+## Advancing / Showing Promise (61)
 
 Interventions with at least one current `advance` (or `keep`) verdict. Sorted by highest stage reached (`build` before `decision` before `offline`), then most recent date.
 
@@ -69,6 +69,7 @@ Interventions with at least one current `advance` (or `keep`) verdict. Sorted by
 | [named-entry](interventions/named-entry/README.md) | decision | 3 (1/1/0) | Ember 1.1: advance; HY4.1 Flash: hold | 2026-12-26 | Retrospective selection of the complete model block. |
 | [observer-residuals](interventions/observer-residuals/README.md) | decision | 1 (1/0/0) | DeepSeek V4.1: retire; Ember 1.1: advance; HY4.1 Flash: hold; Mistral 5 Nano: retire | 2026-12-26 | Emitting only the First Non-Zero Innovation Residual (observer.mjs) from public contract invariants tests fault isolation against terminal step-24 er… |
 | [parnas-tables](interventions/parnas-tables/README.md) | decision | 2 (1/1/0) | DeepSeek V4.1: advance; Ember 1.1: retire; HY4.1 Flash: retire; Mistral 5 Nano: retire | 2026-12-26 | Direct synthesis passed 17/40 (42.5%) on fresh happy-path-first tasks across four routes. |
+| [pratt-difference-constraint-potentials](interventions/pratt-difference-constraint-potentials/README.md) | decision | 1 (1/0/0) | DeepSeek V4.1: advance; HY4.1 Flash: advance; Mistral 5 Nano: retire | 2026-12-26 | Across 30 coupled difference-constraint evaluations, Pratt super-source Bellman-Ford potentials scored 22/30 vs 17/30 on direct and 16/30 on constrai… |
 | [refinement-model-fuzzing](interventions/refinement-model-fuzzing/README.md) | decision | 1 (1/0/0) | DeepSeek V4.1: advance; Ember 1.1: hold; HY4.1 Flash: advance; Mistral 5 Nano: hold | 2026-12-26 | Fuzzing triggered repairs on 12/12 first-turn failures and 0/19 passes under the recorded grader, which missed order matching and subtree headroom. |
 | [retrieval-exemplars](interventions/retrieval-exemplars/README.md) | decision | 1 (1/0/0) | Ember 1.1: advance; HY4.1 Flash: advance | 2026-12-26 | Exact entry retrieval on explicit references. |
 | [reusable-expectations](interventions/reusable-expectations/README.md) | decision | 3 (3/0/0) | DeepSeek V4.1: advance; Ember 1.1: advance; HY4.1 Flash: advance + hold; Mistral 5 Nano: hold | 2026-12-26 | Reusable judgments qualified on 2 of 4 routes. |
@@ -188,7 +189,7 @@ Interventions whose scored trials are held, inconclusive, or where a follow-up r
 | [niche-routing](interventions/niche-routing/README.md) | offline | 2 (0/2/0) | router: hold | 2026-12-26 | The pilot table passed 118/120, losing two passes and gaining one versus fixed Flash. |
 | [profile-transfer](interventions/profile-transfer/README.md) | offline | 1 (0/1/0) | Ember 1.1: hold; HY4.1 Flash: hold | 2026-12-26 | Ember chose the same interfaces under both policies. |
 
-## Retired / Negative Results (14)
+## Retired / Negative Results (15)
 
 Ideas that did not beat control or caused regressions. Preserved here so future work does not repeat them.
 
@@ -208,6 +209,7 @@ Ideas that did not beat control or caused regressions. Preserved here so future 
 | [perturbation-capped-witness](interventions/perturbation-capped-witness/README.md) | build | 1 (0/0/1) | hy4-flash: retire | 2026-12-25 | Rescued 7/12 (58.3%, exact tie with shipped cap=3 — trading 2 rescues for 2 misses) with 0/6 broken ($0.0236/run, 5.4m), while triggering extra probe… |
 | [section-sharded-witness](interventions/section-sharded-witness/README.md) | build | 1 (0/0/1) | cross-family-hy41-ember: retire | 2026-12-25 | Rescued 2/7 monolithic misses (js-f04 and js-f06; 0/2 Rust) with 0/3 passing controls broken, avg 4.1m, $0.0486/run (~2x monolithic cost) and extra p… |
 | [clean-room-oracle-fuzz](interventions/clean-room-oracle-fuzz/README.md) | decision | 1 (0/0/1) | DeepSeek V4.1: retire; Ember 1.1: retire; HY4.1 Flash: retire; Mistral 5 Nano: retire | 2026-12-26 | Blind oracle fuzzing passed 30/48 jobs versus 41/48 with code-visible probes and 29/48 with blind probes. |
+| [fenwick-order-statistic-lifting](interventions/fenwick-order-statistic-lifting/README.md) | decision | 1 (0/0/1) | DeepSeek V4.1: retire; HY4.1 Flash: retire; Mistral 5 Nano: retire | 2026-12-26 | Across 30 dynamic order-statistic and prefix-inversion evaluations (M = 65,536, Q = 20,000), 1-based Fenwick BIT + O(log M) bit-lifting scored 14/30… |
 
 ## Proposed & Baseline Notes (11)
 
