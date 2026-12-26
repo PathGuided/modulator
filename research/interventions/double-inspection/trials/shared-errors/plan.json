@@ -1,0 +1,26 @@
+{
+  "id": "shared-errors",
+  "design": "prospective",
+  "stage": "offline",
+  "field": "Double inspection and common cause failures",
+  "mechanism": "Two checkers derive inventories separately and defer when their verdicts disagree. Shared omissions can defeat agreement even with different inventories.",
+  "hypothesis": "Verdict agreement can halve wrong approvals at modest escalation volume with independent mistakes. Correlated omissions will erode that advantage.",
+  "trigger": "Review the final contents of a release using trusted permissions and two potentially mistaken lists of obligations.",
+  "arms": {
+    "single": "Use checker A.",
+    "veto": "Require both approvals, reject otherwise.",
+    "vote": "Decide only on matching verdicts, otherwise abstain.",
+    "inventory": "Decide only on matching requirement sets, otherwise abstain."
+  },
+  "primary": ["single","vote"],
+  "tasks": ["independent","shared-event","shared-omission","copied"],
+  "models": ["offline/deterministic"],
+  "repeats": 1,
+  "seed": 92816,
+  "settings": "Enumerate all 64 subsets on each of three six-item tickets. Reject forbidden items before all other rules. Each checker is correct half the time, else swaps a uniformly selected required and optional item. Cross independent draws, then couple the error event alone, the event and dropped item, or the entire draw. Use 576 equal weight units per pair distribution per subset, identical inputs across arms.",
+  "budgetUsd": 0,
+  "source": "Follow-up to obligation-check/subsets at 73d79fd0. Fresh fixtures and separately specified valid selections in inspect.mjs. Scenarios are dependence assumptions, not fitted frequencies.",
+  "outcome": "Count approvals of incomplete and forbidden sets, rejections of valid sets and abstentions on incomplete and valid sets separately. P per scenario requires all forbidden rejected, at least 50% fewer incomplete approvals than single, no more false rejections and abstention on at most 20% of permitted cases, pooled across tickets. Abstention is unresolved.",
+  "decision": "Advance verdict agreement to measurement on genuinely separate inventory sources only if it passes under independence and shared-event coupling, never approves forbidden items, and strictly reduces wrong approvals under shared omissions. Otherwise hold. Report the copied limit regardless.",
+  "limits": "Synthetic unit weights, exact deterministic checkers and trusted authority. Faults exchange a single obligation and optional item. No task prevalence, escalation outcomes, review costs or estimates of actual model dependence."
+}
