@@ -10,7 +10,7 @@ import { join, resolve } from 'node:path';
 import { createInterface } from 'node:readline';
 import { clipText, createIsolatedWorkspace } from '../pi/isolated-review.mjs';
 import { spawnPi, stopPi } from '../pi/pi-process.mjs';
-import { parseModelJson, parseReviewVerdict } from '../pi/spawn-review.mjs';
+import { parseModelJson, parseReviewVerdict, withoutThinking } from '../pi/spawn-review.mjs';
 
 export const DSH_REVIEW_TIMEOUT_MS = 15 * 60_000;
 export const DSH_SECOND_LOOK_TIMEOUT_MS = 3 * 60_000;
@@ -187,6 +187,10 @@ function jsonObjects(text) {
 
 /** Read the verdict of a reply. Two different verdicts, or none, leave the review without a result. */
 export function parseDshVerdict(text) {
+  return onlyVerdict(text) ?? onlyVerdict(withoutThinking(text));
+}
+
+function onlyVerdict(text) {
   const verdicts = jsonObjects(text).map(object => parseReviewVerdict({
     role: 'assistant', stopReason: 'stop', content: [{ type: 'text', text: JSON.stringify(object) }],
   })).filter(Boolean);

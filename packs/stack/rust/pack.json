@@ -4,7 +4,7 @@
   "layer": "stack",
   "version": "1.2.2",
   "owner": "pathguided",
-  "digest": "sha256:2b3e3af36c293e616c73f568c4df661fa6f6567c3da76817fdb65507f1861520",
+  "digest": "sha256:88d2c04eb011299574f67e880804c2edb8acfc8e39cd6f553fe4530f0d8f325f",
   "description": "Conservative stack pack for Rust projects that use Cargo.",
   "rules": [
     {
@@ -67,7 +67,7 @@
         "within_turns": 10
       },
       "if_ignored": {
-        "refuse": "The current Rust code has no passing check. In the folder with `Cargo.lock`, run `cargo test --workspace`, or `cargo check --workspace --all-targets` if the tests cannot run here. Run it without a pipe, and fix what your changes broke."
+        "refuse": "The current Rust code has no passing check. In the folder with `Cargo.lock`, run `cargo test --workspace`, or `cargo check --workspace --all-targets` if the tests cannot run here. Run it without a pipe or `; echo`, and fix what your changes broke."
       },
       "limit": {
         "per_session": 1

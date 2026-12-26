@@ -258,6 +258,7 @@ describe('Claude Code observations', () => {
     assert.equal(verdictOf(pi('length')), null);
     assert.equal(verdictOf(JSON.stringify({ type: 'result', is_error: true, result: json })), null);
     assert.equal(verdictOf('Looks good, I pass it.'), null);
+    assert.equal(verdictOf(`{"verdict":"needs-fix","findings":[]}\nOnly the JSON.</think>${json}`), 'pass');
     // Models quote code in a finding and escape its backticks, which JSON does not let them do.
     assert.equal(verdictOf('{"verdict":"needs-fix","findings":[{"severity":"HIGH","summary":"Use \\`x\\`"}]}'), 'needs-fix');
   });

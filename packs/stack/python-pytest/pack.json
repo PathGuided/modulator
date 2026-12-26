@@ -4,7 +4,7 @@
   "layer": "stack",
   "version": "1.1.0",
   "owner": "pathguided",
-  "digest": "sha256:89f0b0e7b05ac5b28fd23360edcfc0847ce36269566bc1b03e5e2b2da75910fc",
+  "digest": "sha256:aae46f49b50cd0fbb151bb0a97ed82e32562d2622977420e2648a731d5ac4fa7",
   "description": "Conservative stack pack for Python projects that configure pytest.",
   "rules": [
     {
@@ -81,7 +81,7 @@
         "within_turns": 10
       },
       "if_ignored": {
-        "refuse": "The current Python code has no passing test run. Run the whole suite with `pytest` or the project's own runner (for example `uv run pytest`), without a pipe, and fix what your changes broke."
+        "refuse": "The current Python code has no passing test run. Run the whole suite with `pytest` or the project's own runner (for example `uv run pytest`), without a pipe or `; echo`, and fix what your changes broke."
       },
       "limit": {
         "per_session": 1

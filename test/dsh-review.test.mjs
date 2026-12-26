@@ -707,6 +707,8 @@ describe('dsh review replies', () => {
     assert.equal(parseDshVerdict(`The code \`if (a) { b }\` is fine.\n${verdict('pass')}\nDone.`).verdict, 'pass');
     assert.equal(parseDshVerdict(`${verdict('pass')}\n${verdict('needs-fix', [{ severity: 'HIGH', summary: 'x' }])}`), null);
     assert.equal(parseDshVerdict('pass'), null);
+    // The end of the thinking, with a draft in it, can come before the answer.
+    assert.equal(parseDshVerdict(`${verdict('needs-fix')}\nOnly the JSON.</think:6124c78e>${verdict('pass')}`).verdict, 'pass');
   });
 
   it('keeps the findings of a verdict that escapes a character JSON does not let it escape', () => {
