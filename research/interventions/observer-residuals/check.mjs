@@ -11,7 +11,7 @@ import {
   buildRepairPrompt,
   gradeRepair,
   readTrialJson,
-  runUnitTestsInVm,
+  verifyUnitTests,
 } from './tasks.mjs';
 
 // 1. Unit tests for observer.mjs (zero-residual run, runtime throw capture, first-divergence isolation)
@@ -67,8 +67,8 @@ for (const task of TASKS) {
   assert.equal(task.ops24.length, 24, `${task.id}: expected 24 integration steps`);
 
   // Both oracle and buggy pass the 2 provided happy-path unit tests!
-  runUnitTestsInVm(task.oracleCode, task.unitTestsCode);
-  runUnitTestsInVm(task.buggyCode, task.unitTestsCode);
+  verifyUnitTests(task, task.oracleCode);
+  verifyUnitTests(task, task.buggyCode);
 
   // Buggy triggers first non-zero innovation residual at an intermediate step t* in 6..14
   const fr = task.buggyRun.firstResidual;
@@ -101,6 +101,25 @@ for (const task of TASKS) {
   assert.equal(gradeRepair(task.id, '```js\n' + task.oracleCode + '\n```', true).mark, 'C');
   assert.equal(gradeRepair(task.id, 'no code block here', false).mark, 'I');
   assert.equal(gradeRepair(task.id, '```js\nfunction wrongName() {}\n```', false).mark, 'I');
+}
+
+const escrow = TASKS.find(t => t.id === 'escrow-slash');
+assert.equal(gradeRepair(escrow.id, escrow.oracleCode).mark, 'I');
+const brokenFunding = escrow.oracleCode.replace('const total = amount', 'if (initialSupply === 500) return false; const total = amount');
+assert.equal(gradeRepair(escrow.id, '```js\n' + brokenFunding + '\n```').failureKind, 'broke_unit_tests');
+
+// Conservation and matching aggregates alone can hide invalid bounds.
+for (const [id, changes] of [
+  ['escrow-slash', { feeVault: -1, walletAvail: 1 }],
+  ['shard-rebalance', { nodePinnedSum: 1, tenantPinnedSum: 1 }],
+  ['shard-rebalance', { nodePinnedSum: -1, tenantPinnedSum: -1 }],
+  ['wal-compactor', { checkpointLsn: -1 }],
+]) {
+  const task = TASKS.find(t => t.id === id);
+  const state = { ...task.buggyRun.initialState, ...changes };
+  const result = task.invariants.find(inv => inv.id === 'INV-2').check(state);
+  assert.equal(result.ok, false, id);
+  assert.notEqual(result.residual, 0, id);
 }
 
 console.log('observer-residuals check.mjs: all observer unit tests, 8 stateful task invariants, unit tests, and node:vm graders passed.');

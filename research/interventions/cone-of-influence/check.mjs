@@ -156,6 +156,10 @@ for (const task of TASKS) {
   assert.equal(gradeReview(task.id, '{"verdict":"reject","clause":null}', false).mark, 'I');
 }
 
+assert.equal(gradeReview('billing-ok', '{"verdict":"accept"}').mark, 'I');
+assert.equal(gradeReview('billing-ok', 'OK {"verdict":"accept","clause":null}').mark, 'I');
+assert.equal(gradeReview('billing-ok', '{"verdict":"accept","clause":null,"extra":1}').mark, 'I');
+
 // 3. Executable behavioral proofs in node:vm for EVERY task (both full-module AND cone-slice!)
 function assertBothModulesMatch(taskId, driver) {
   const task = TASKS.find(t => t.id === taskId);
@@ -309,7 +313,9 @@ function assertBothModulesMatch(taskId, driver) {
   });
   assert.equal(out.allowed, false);
   assert.equal(out.reason, 'route_exhausted');
-  assert.equal(out.remainingBurst, 70, 'ratelimit-bug must demonstrate C5 non-atomic burst leak (70 instead of 100)');
+  assert.equal(out.remainingBurst, 70, 'the leak also violates C6 by reporting the deducted balance');
+  assert.equal(gradeReview('ratelimit-bug', '{"verdict":"reject","clause":"C6"}').mark, 'P');
+  assert.equal(gradeReview('ratelimit-bug', '{"verdict":"reject","clause":"C4"}').errorKind, 'wrong_clause');
 }
 
 // 3.10 ratelimit-ok: satisfies C1..C6 (atomic batch deduction; rejected route call leaves burst untouched at 100!)

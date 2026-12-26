@@ -473,12 +473,18 @@ export const TASKS_A = [
         id: 'INV-2',
         name: 'Seller active count bijection',
         check(after) {
+          for (const field of ['treasury', 'feeVault', 'slashedPool', 'walletAvail', 'walletCredits', 'lockedPrincipal', 'lockedFee']) {
+            if (after[field] < 0) {
+              return { ok: false, expected: '>= 0', actual: after[field], residual: after[field], detail: `${field} must be non-negative` };
+            }
+          }
           return after.activeDeals === after.sellerActiveSum
             ? { ok: true }
             : { ok: false, expected: after.activeDeals, actual: after.sellerActiveSum, residual: after.sellerActiveSum - after.activeDeals, detail: 'sellerActiveSum must equal activeDeals' };
         },
       },
     ],
+    unitTestInstances: ['v1', 'v2'],
     unitTestsCode: [
       'const v1 = createEscrowVault(500); v1.fundWallet("b", 200, 10); v1.openDeal("d1", "b", "s", 100, 500); v1.partialRelease("d1", 40); v1.settleDeal("d1");',
       'const v2 = createEscrowVault(500); v2.fundWallet("b", 150, 5); v2.openDeal("d2", "b", "s", 80, 500); v2.cancelDeal("d2");',
@@ -552,6 +558,14 @@ export const TASKS_A = [
         id: 'INV-2',
         name: 'Node assigned and pinned sums match tenants',
         check(after) {
+          if (after.nodePinnedSum < 0 || after.nodePinnedSum > after.nodeAssignedSum) {
+            const bound = after.nodePinnedSum < 0 ? 0 : after.nodeAssignedSum;
+            return {
+              ok: false, expected: bound, actual: after.nodePinnedSum,
+              residual: after.nodePinnedSum - bound,
+              detail: '0 <= nodePinnedSum <= nodeAssignedSum',
+            };
+          }
           if (after.nodeAssignedSum !== after.tenantSlotSum || after.nodePinnedSum !== after.tenantPinnedSum) {
             return {
               ok: false,
@@ -565,6 +579,7 @@ export const TASKS_A = [
         },
       },
     ],
+    unitTestInstances: ['a1', 'a2'],
     unitTestsCode: [
       'const a1 = createShardAllocator(100); a1.addNode("n1", 60); a1.placeTenant("t1", "n1", 20, false); a1.scaleTenant("t1", 35);',
       'const a2 = createShardAllocator(100); a2.addNode("n1", 50); a2.addNode("n2", 50); a2.placeTenant("t1", "n1", 20, true); a2.setTenantPin("t1", false); a2.evacuateNode("n1", "n2");',
@@ -654,6 +669,7 @@ export const TASKS_A = [
         },
       },
     ],
+    unitTestInstances: ['b1', 'b2'],
     unitTestsCode: [
       'const b1 = createMarginBook(50); b1.deposit("t1", 500); b1.deposit("t2", 500); b1.placeBid("o1", "t1", 5, 40); b1.placeAsk("o2", "t2", 5, 40); b1.matchCross("o1", "o2", 5);',
       'const b2 = createMarginBook(50); b2.deposit("t1", 300); b2.placeBid("o1", "t1", 4, 50); b2.cancelOrder("o1");',
@@ -736,19 +752,28 @@ export const TASKS_A = [
         id: 'INV-2',
         name: 'Indexed live key bytes bounded by liveBytes',
         check(after) {
-          if (after.indexedByteSum > after.liveBytes || after.checkpointLsn >= after.nextLsn) {
+          if (after.checkpointLsn < 0 || after.checkpointLsn >= after.nextLsn) {
+            const bound = after.checkpointLsn < 0 ? 0 : after.nextLsn - 1;
+            return {
+              ok: false, expected: bound, actual: after.checkpointLsn,
+              residual: after.checkpointLsn - bound,
+              detail: '0 <= checkpointLsn < nextLsn',
+            };
+          }
+          if (after.indexedByteSum > after.liveBytes) {
             return {
               ok: false,
               expected: `indexedByteSum <= ${after.liveBytes}`,
               actual: after.indexedByteSum,
               residual: after.indexedByteSum - after.liveBytes,
-              detail: 'indexedByteSum <= liveBytes && checkpointLsn < nextLsn',
+              detail: 'indexedByteSum <= liveBytes',
             };
           }
           return { ok: true };
         },
       },
     ],
+    unitTestInstances: ['w1', 'w2'],
     unitTestsCode: [
       'const w1 = createWalBuffer(200); w1.appendPut("k1", 40); w1.appendPut("k2", 50); w1.rollSegment(); w1.appendPut("k1", 30); w1.compactSegment("seg-1");',
       'const w2 = createWalBuffer(200); w2.appendPut("a", 30); w2.rollSegment(); w2.advanceCheckpoint();',

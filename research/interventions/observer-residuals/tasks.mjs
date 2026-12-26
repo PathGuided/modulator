@@ -38,19 +38,23 @@ export function runUnitTestsInVm(code, unitTestsCode) {
   const ctx = vm.createContext({
     Math, Map, Set, Object, Array, Number, String, Boolean, Error, TypeError, RangeError, structuredClone,
   });
-  vm.runInContext(`${clean}\n${unitTestsCode}`, ctx, { timeout: 2000 });
+  return vm.runInContext(`${clean}\n${unitTestsCode}`, ctx, { timeout: 2000 });
+}
+
+// Compare both final snapshots without adding oracle data to the prompts.
+export function verifyUnitTests(task, code) {
+  const snapshots = task.unitTestInstances.map(name => `${name}.snapshot()`);
+  const script = `${task.unitTestsCode}\n;[${snapshots.join(', ')}]`;
+  const run = source => structuredClone(runUnitTestsInVm(source, script));
+  if (!isDeepStrictEqual(run(code), run(task.oracleCode))) {
+    throw new Error(`${task.id}: unit scenario snapshot mismatch`);
+  }
 }
 
 export function extractJsCode(text) {
-  const raw = String(text ?? '').trim();
-  if (!raw) return null;
-  const blocks = [...raw.matchAll(/```(?:js|javascript|mjs)?\s*\n([\s\S]*?)```/gi)].map(m => m[1].trim());
-  for (let i = blocks.length - 1; i >= 0; i--) {
-    if (/\bfunction\b|=>/.test(blocks[i])) return blocks[i];
-  }
-  if (blocks.length) return blocks[blocks.length - 1];
-  if (/\bfunction\s+[A-Za-z0-9_$]+\s*\(/.test(raw)) return raw;
-  return null;
+  const match = String(text ?? '').trim().match(/^```(?:js|javascript|mjs)[ \t]*\r?\n([\s\S]*?)\r?\n```$/i);
+  if (!match || /^```/m.test(match[1])) return null;
+  return match[1].trim() || null;
 }
 
 export const TASKS = [...TASKS_A, ...TASKS_B].map(raw => {
@@ -152,7 +156,7 @@ export function gradeRepair(taskId, text, cutoff = false) {
   }
 
   try {
-    runUnitTestsInVm(code, task.unitTestsCode);
+    verifyUnitTests(task, code);
   } catch {
     return { mark: 'F', failureKind: 'broke_unit_tests' };
   }

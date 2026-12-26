@@ -438,6 +438,7 @@ export const TASKS_B = [
         },
       },
     ],
+    unitTestInstances: ['p1', 'p2'],
     unitTestsCode: [
       'const p1 = createVestingPool(500); p1.createGrant("g1", 200, 10, 100); p1.advanceClock(50); p1.claimVested("g1", 60);',
       'const p2 = createVestingPool(500); p2.createGrant("g2", 200, 20, 100); p2.advanceClock(30); p2.partialRevoke("g2", 50, 0);',
@@ -517,6 +518,7 @@ export const TASKS_B = [
         },
       },
     ],
+    unitTestInstances: ['g1', 'g2'],
     unitTestsCode: [
       'const g1 = createApiCreditGateway(500); g1.issueCredits("a1", 100, 20); g1.startStream("s1", "a1", 50); g1.topUpStream("s1", 30); g1.meterUsage("s1", 60); g1.closeStream("s1");',
       'const g2 = createApiCreditGateway(500); g2.issueCredits("a2", 80, 30); g2.expirePromo("a2");',
@@ -603,6 +605,7 @@ export const TASKS_B = [
         },
       },
     ],
+    unitTestInstances: ['c1', 'c2'],
     unitTestsCode: [
       'const c1 = createFairQueueCluster(200); c1.registerQueue("q1", 60, 50); c1.launchTask("t1", "q1", 80); c1.resizeTask("t1", 50); c1.finishTask("t1");',
       'const c2 = createFairQueueCluster(200); c2.registerQueue("a", 50, 50); c2.registerQueue("b", 50, 50); c2.launchTask("t1", "a", 70); c2.migrateTask("t1", "b");',
@@ -689,6 +692,7 @@ export const TASKS_B = [
         },
       },
     ],
+    unitTestInstances: ['w1', 'w2'],
     unitTestsCode: [
       'const w1 = createLotWarehouse(200); w1.receiveBondedLot("L1", 80); w1.clearCustoms("L1"); w1.placeHold("L1", 50); w1.shipFromHold("L1", 50);',
       'const w2 = createLotWarehouse(200); w2.receiveBondedLot("L2", 60); w2.placeHold("L2", 20); w2.releaseHold("L2", 20); w2.scrapDamaged("L2", 10);',

@@ -1,6 +1,6 @@
 # Can a state-invariant observer isolate multi-step bugs from their first non-zero innovation residual?
 
-**`Ember 1.1` advanced from 5/8 to 7/8 verified repairs (zero regressions, 31.5% lower cost per pass), while `HY4.1 Flash` held (4/8 → 5/8, 37.6% lower cost per pass) and `DeepSeek V4.1` (8/8 → 6/8) and `Mistral 5 Nano` (8/8 → 7/8) retired.** Across 96 prospective calls ($0.107164 total), wrapping test execution in a zero-LLM public-invariant observer ([`observer.mjs`](observer.mjs)) outperformed both terminal step-24 errors and full 24-step trace dumps on shallow-reasoning and cutoff-prone routes, cut reasoning tokens by 20.8–72.8% across all four models, and exposed a concrete control-theoretic failure mode: when a corrupted internal field is unobserved by the public snapshot until a later step ($t^* > t_{\text{fault}}$), reporting $t^*$ can anchor stronger reasoning models onto a symptomatic fix at the readout transition.
+**`Ember 1.1` advanced from 5/8 to 7/8 recorded passes (zero regressions, 31.5% lower cost per pass), while `HY4.1 Flash` held (4/8 → 5/8, 37.6% lower cost per pass) and `DeepSeek V4.1` (8/8 → 6/8) and `Mistral 5 Nano` (8/8 → 7/8) retired.** Across 96 prospective calls ($0.107164 total), wrapping test execution in a zero-LLM public-invariant observer ([`observer.mjs`](observer.mjs)) outperformed both terminal step-24 errors and full 24-step trace dumps on shallow-reasoning and cutoff-prone routes, cut reasoning tokens by 20.8–72.8% across all four models, and showed how a public snapshot can reveal a fault several steps after the underlying mutation.
 
 ## 1. Observed failure and evidence
 
@@ -36,17 +36,21 @@ The [frozen plan](trials/first-innovation/plan.json) (`planHash` `50648af4d1da21
 | DeepSeek V4.1 (`pareto-inference/fp8`) | 8/8 | 8/8 | 6/8 | 18,397 → 28,089 → 11,468 | $0.000788 → $0.000818 | 1.04× | `retire` |
 | Mistral 5 Nano (`mistral/contributor`) | 8/8 | 8/8 | 7/8 | 32,869 → 41,714 → 8,924 | $0.000658 → $0.000353 | 0.54× | `retire` |
 
-Total spend across the 96 calls was **$0.107164** ($0.036055 `terminal-error`, $0.043780 `full-trace-dump`, and $0.027328 `first-residual`), with zero invalid code blocks (`I = 0`) across all routes.
+Total spend across the 96 calls was **$0.107164** ($0.036055 `terminal-error`, $0.043780 `full-trace-dump`, and $0.027328 `first-residual`), with zero replies marked invalid (`I = 0`) across all routes.
 
 ### Route-by-route mechanism breakdown
 
 - **`meta/muse-ember-1.1` (`advance`, `promising`)**: Gained `+2` valid repairs (`orderbook-amend` at $t^* = 10$ and `circuit-credits` at $t^* = 9$, the latter missed by both `terminal-error` and `full-trace-dump`) with `0` losses, reducing total USD by 4.1% and cost per pass by **31.5%** (`0.68×`).
 - **`tencent/hy4.1-flash` (`hold`, `inconclusive`)**: Beat `full-trace-dump` by `+3` gains / `−1` loss (`3/8 → 5/8`) and reduced cost per pass by **37.6%** vs `terminal-error`, but its `+1` gain over `terminal-error` (`escrow-slash`) recovered a 24k reasoning cutoff (`C → P`), which [`decisions.mjs`](../../trials/decisions.mjs) rightly excludes from `validGains`.
-- **`deepseek/deepseek-v4.1-flash-1214` and `mistralai/mistral-5-nano` (`retire`, `harmful`)**: Both routes already solved **8/8** under `terminal-error` by spending 18.4k and 32.9k reasoning tokens auditing the 75–103 line modules end-to-end. Under `first-residual`, both cut reasoning tokens sharply (−37.7% on DeepSeek; **−72.8%** and **−46.4% cost/pass** on Nano), **but** both failed `escrow-slash` (`hidden_sequence_mismatch` in [`observations.json`](trials/first-innovation/observations.json)). In `escrow-slash`, `partialRelease` (step 6) failed to decrement internal fields `d.cashLocked` and `d.creditUsed`, which were not exposed in `snapshot()` until `cancelDeal` refunded them at step $t^* = 9$. Seeing $t^* = 9$ (`cancelDeal`), both models shortened their audit and applied a local arithmetic patch inside `cancelDeal` that satisfied the 24-step scenario (`creditUsed >= releaseFee`) but failed the hidden sequence where `releaseFee > creditUsed`.
+- **`deepseek/deepseek-v4.1-flash-1214` and `mistralai/mistral-5-nano` (`retire`, `harmful`)**: Both routes scored **8/8** under `terminal-error`, using 18.4k and 32.9k reasoning tokens respectively. Under `first-residual`, both cut reasoning tokens sharply (−37.7% on DeepSeek; **−72.8%** and **−46.4% cost/pass** on Nano), **but** both failed `escrow-slash` (`hidden_sequence_mismatch` in [`observations.json`](trials/first-innovation/observations.json)). In `escrow-slash`, `partialRelease` (step 6) failed to decrement internal fields `d.cashLocked` and `d.creditUsed`, which were not exposed in `snapshot()` until `cancelDeal` refunded them at step $t^* = 9$. Both replies passed the 24-step scenario and failed a hidden sequence. The logs omit the repair code and the failing sequence ID. A local fix in `cancelDeal` is one possible explanation.
 
 ## 5. Limitations and offline reproduction
 
 First-innovation residual filtering requires domain invariants expressed over observable snapshot fields and single-turn repair on 75–103 line modules (`repeats: 1`). For routes that already solve small modules by full static audit, emitting $t^*$ without noting earlier unverified transitions on the same entity risks premature anchoring when internal state is partially unobservable.
+
+The original grader accepted some unfenced replies, checked the two unit scenarios only for exceptions, and omitted bounds on escrow balances, pinned slots and checkpoint positions. The current grader requires fenced JavaScript, compares each unit scenario’s final snapshot with the oracle, and checks those bounds after each transition. The saved marks and decisions describe the original run. Without the raw repairs, we cannot determine whether stricter grading would change them.
+
+The offline checks use repository fixtures. Run any future grading of untrusted replies in a disposable environment with an external time limit. The VM shares host objects and its timeout does not cover every call.
 
 Run these offline checks from the repository root:
 

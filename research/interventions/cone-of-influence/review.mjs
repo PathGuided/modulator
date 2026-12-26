@@ -63,25 +63,9 @@ export function buildReviewPrompt(taskId, arm) {
 }
 
 export function parseVerdictJson(text) {
-  const trimmed = String(text ?? '').trim();
-  if (!trimmed) return null;
-  const fenced = [...trimmed.matchAll(/```(?:json)?\s*\n([\s\S]*?)```/gi)];
-  for (let i = fenced.length - 1; i >= 0; i--) {
-    try {
-      return JSON.parse(fenced[i][1].trim());
-    } catch {}
-  }
-  const stripped = trimmed.replace(/^```(?:json)?\s*|\s*```$/gi, '').trim();
   try {
-    return JSON.parse(stripped);
+    return JSON.parse(text);
   } catch {
-    const first = stripped.indexOf('{');
-    const last = stripped.lastIndexOf('}');
-    if (first !== -1 && last > first) {
-      try {
-        return JSON.parse(stripped.slice(first, last + 1));
-      } catch {}
-    }
     return null;
   }
 }
@@ -95,8 +79,10 @@ export function gradeReview(taskId, text, cutoff = false) {
   if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
     return { mark: 'I' };
   }
-  const verdict = parsed.verdict;
-  const rawClause = parsed.clause ?? null;
+  if (Object.keys(parsed).length !== 2 || !Object.hasOwn(parsed, 'clause')) {
+    return { mark: 'I' };
+  }
+  const { verdict, clause: rawClause } = parsed;
 
   if (verdict !== 'accept' && verdict !== 'reject') {
     return { mark: 'I' };
@@ -119,7 +105,7 @@ export function gradeReview(taskId, text, cutoff = false) {
   if (verdict === 'accept') {
     return { mark: 'F', verdict: 'accept', clause: null, errorKind: 'false_accept' };
   }
-  if (rawClause === task.expectedClause) {
+  if (rawClause === task.expectedClause || task.otherViolatedClauses.includes(rawClause)) {
     return { mark: 'P', verdict: 'reject', clause: rawClause, errorKind: null };
   }
   return { mark: 'F', verdict: 'reject', clause: rawClause, errorKind: 'wrong_clause' };
