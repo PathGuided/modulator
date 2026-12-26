@@ -185,7 +185,7 @@ Options:
   --seed VALUE                  Deterministic PRNG seed for paired randomized arm (and interleaved task) ordering
   --thinking LEVEL              Starting thinking level passed to pi
   --out PATH                    Output directory (run/blind-export) or destination file (visualize/bundle/analyze)
-  --timeout-min N               Combined per-run wall-clock budget in minutes across all stages (default: 30; 0 disables)
+  --timeout-min N               Stop a run after N minutes across all stages (default: no limit)
   --pi PATH                     Path to pi executable (default: pi)
   --review-repair               Run fresh-context review + bounded repair pass across eligible build arms under combined budget
   --review-repair-arms LIST     Optional comma-separated arm subset for --review-repair ablations
@@ -552,7 +552,7 @@ export function validateRunOptions(values, envOpts = {}) {
   if (!Number.isInteger(repeats) || repeats < 1) {
     throw new Error(`Invalid --repeats ${JSON.stringify(values.repeats)}; expected positive integer`);
   }
-  const timeoutMin = Number(values['timeout-min'] ?? 30);
+  const timeoutMin = Number(values['timeout-min'] ?? 0);
   if (!Number.isFinite(timeoutMin) || timeoutMin < 0) {
     throw new Error(`Invalid --timeout-min ${JSON.stringify(values['timeout-min'])}; expected non-negative number (0 disables timeout)`);
   }
@@ -1230,24 +1230,24 @@ function runPi({
 // Give a detached run's setup and grading commands their own process groups.
 // Retrying a grader can repeat side effects or reuse an interrupted report.
 function runToolSync(command, args, options) {
-  return spawnSync(command, args, { ...options, detached: !hangupStopsRun });
+  return spawnSync(command, args, { maxBuffer: Infinity, ...options, detached: !hangupStopsRun });
 }
 
-// A check can run for minutes. spawnSync would block the signal handlers, so
+const CHECK_LOG_BYTES = 16 * 1024 * 1024;
+
+// A check can run for hours. spawnSync would block the signal handlers, so
 // Ctrl+C could not reach a check in its own process group.
-function runCheck(command, { cwd, env, timeout }) {
+function runCheck(command, { cwd, env }) {
   // Keep the group addressable even if Ctrl+C makes the shell exit first.
   const detached = process.platform !== 'win32';
   const child = spawn('sh', ['-c', command], { cwd, env, detached, stdio: ['ignore', 'pipe', 'pipe'] });
   return new Promise((resolvePromise, reject) => {
-    const output = { stdout: [], stderr: [] };
-    let bytes = 0;
+    const output = { stdout: { chunks: [], bytes: 0 }, stderr: { chunks: [], bytes: 0 } };
     let cancelled = false;
     let grace;
     function finish(status) {
       child.off('close', finish);
       if (cancelled) stopPi(child); // Whatever ignored the signal or outlived the shell.
-      clearTimeout(timer);
       clearTimeout(grace);
       process.off('SIGINT', cancel);
       process.off('SIGTERM', cancel);
@@ -1257,13 +1257,9 @@ function runCheck(command, { cwd, env, timeout }) {
       if (cancelled) reject(new Error('A/B run cancelled'));
       else resolvePromise({
         status,
-        stdout: Buffer.concat(output.stdout).toString('utf8'),
-        stderr: Buffer.concat(output.stderr).toString('utf8'),
+        stdout: Buffer.concat(output.stdout.chunks).toString('utf8'),
+        stderr: Buffer.concat(output.stderr.chunks).toString('utf8'),
       });
-    }
-    function stop() {
-      stopPi(child);
-      finish(null);
     }
     // Forward the signal to the POSIX group and give the check time to clean up.
     function cancel(signal) {
@@ -1273,19 +1269,26 @@ function runCheck(command, { cwd, env, timeout }) {
       if (!detached) return;
       try { process.kill(-child.pid, signal); } catch { /* The group already exited. */ }
     }
-    const timer = setTimeout(stop, timeout);
     process.on('SIGINT', cancel);
     process.on('SIGTERM', cancel);
     if (hangupStopsRun) process.on('SIGHUP', cancel);
     for (const name of ['stdout', 'stderr']) {
       child[name].on('data', chunk => {
-        output[name].push(chunk);
-        bytes += chunk.length;
-        if (bytes > 1024 * 1024) stop(); // spawnSync counts both streams together.
+        // Never block a check that prints a lot, but keep only the end of its log.
+        const log = output[name];
+        log.chunks.push(chunk);
+        log.bytes += chunk.length;
+        while (log.bytes - log.chunks[0].length >= CHECK_LOG_BYTES) log.bytes -= log.chunks.shift().length;
       });
     }
     child.once('error', () => finish(null));
     child.once('close', finish);
+    // A server the check left running would hold its output open and the run would never end.
+    child.once('exit', status => {
+      if (cancelled) return;
+      stopPi(child);
+      grace = setTimeout(() => finish(status), 2000);
+    });
   });
 }
 
@@ -2768,7 +2771,6 @@ export function gradeRun({
     const check = execCheck(task.check, {
       cwd: workDir,
       encoding: 'utf8',
-      timeout: 10 * 60_000,
       env: {
         ...process.env,
         AB_TASK_DIR: tasksDir,

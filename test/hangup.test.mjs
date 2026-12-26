@@ -148,12 +148,20 @@ test('Ctrl+C during a check stops a child that outlives its shell', posixOnly, a
   assert.deepEqual(collectResults(join(root, 'out')), []);
 });
 
-test('the check output limit counts bytes across both streams', posixOnly, async t => {
-  const { root, exited } = startAb(t, false, {}, setup(t),
-    `node -e 'process.stdout.write("ü".repeat(350000)); process.stderr.write("ü".repeat(350000))'`);
+// node --test --test-name-pattern='prints a lot' test/hangup.test.mjs
+test('a check that prints a lot and leaves a server running still passes', posixOnly, async t => {
+  const { root, pids, child, exited } = startAb(t, false, {}, setup(t), `
+    sleep 30 &
+    echo $! > "$TEST_DIR/server"
+    node -e 'process.stdout.write("x".repeat(3000000)); process.stderr.write("last line")'
+  `);
   writeFileSync(join(root, 'finish-pi'), '');
+  const server = await pidFrom(join(root, 'server'), child);
+  pids.push(server);
   await exited;
-  assert.deepEqual(collectResults(join(root, 'out')).map(result => result.pass), [false]);
+  await assertStopped(server);
+  assert.deepEqual(collectResults(join(root, 'out')).map(result => result.pass), [true]);
+  assert.match(readFileSync(join(root, 'out', 'task', 'vanilla-1', 'check.log'), 'utf8'), /last line$/);
 });
 
 // node --test --test-name-pattern='hangup during Git setup' test/hangup.test.mjs
