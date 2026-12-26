@@ -128,9 +128,9 @@ test('init finds harnesses on PATH without running them', t => {
   const ws = workspace(t);
   assert.deepEqual(ws.run(['init', '--dry-run', '--json']).json().harnesses, []);
   assert.equal(ws.run(['init', '--dry-run']).code, 0);
-  ws.install('pi', 'dsh', 'opencode', 'kilo', 'claude', 'codex', 'agy', 'hermes');
+  ws.install('pi', 'dsh', 'opencode', 'kilo', 'claude', 'codex', 'agy', 'omp', 'hermes');
   const ids = ws.run(['init', '--dry-run', '--json'], { PATH: ['', 'relative', ws.bin].join(delimiter) }).json().harnesses.map(({ id }) => id);
-  assert.deepEqual(ids, ['pi', 'dsh', 'opencode', 'kilo', 'claude', 'codex', 'agy', 'hermes', 'modulator-harness']);
+  assert.deepEqual(ids, ['pi', 'dsh', 'opencode', 'kilo', 'claude', 'codex', 'agy', 'omp', 'hermes', 'modulator-harness']);
   assert.equal(existsSync(join(ws.outer, 'harness-ran')), false);
 });
 
@@ -163,6 +163,16 @@ test('the dsh command from init creates a patch that names the plugin', { skip: 
   execFileSync('/bin/sh', ['-c', command], { env: { HOME: ws.home } });
   const [, name] = /name: (".*")/.exec(readFileSync(join(ws.home, 'modulator-patch.yml'), 'utf8'));
   assert.ok(existsSync(JSON.parse(name)));
+});
+
+test('the omp command from init loads the extension that omp also finds in the package', t => {
+  const ws = workspace(t);
+  ws.install('omp');
+  const [{ commands: [command] }] = ws.run(['init', '--json']).json().harnesses;
+  const [, path] = / -e '?(.+?)'?$/.exec(command);
+  const root = new URL('../', import.meta.url);
+  const { omp } = JSON.parse(readFileSync(new URL('package.json', root), 'utf8'));
+  assert.deepEqual(omp.extensions.map((entry) => fileURLToPath(new URL(entry, root))), [path]);
 });
 
 test('the agy command from init writes a plugin that runs the hook program for each event', { skip: process.platform === 'win32' }, t => {

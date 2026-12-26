@@ -47,6 +47,8 @@
     "./adapters/claude-code": "./src/adapters/claude-code/index.mjs",
     "./adapters/codex": "./src/adapters/codex/index.mjs",
     "./adapters/agy": "./src/adapters/agy/index.mjs",
+    "./adapters/omp": "./src/adapters/omp/index.mjs",
+    "./adapters/omp/extension": "./src/adapters/omp/extension.mjs",
     "./adapters/dsh": "./src/adapters/dsh/index.mjs",
     "./adapters/dsh/plugin": "./src/adapters/dsh/plugin.mjs",
     "./adapters/opencode": "./src/adapters/opencode/index.mjs",
@@ -74,6 +76,11 @@
     ],
     "skills": [
       "./skills"
+    ]
+  },
+  "omp": {
+    "extensions": [
+      "./src/adapters/omp/extension.mjs"
     ]
   },
   "peerDependencies": {
