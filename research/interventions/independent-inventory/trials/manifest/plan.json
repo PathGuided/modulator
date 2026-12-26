@@ -1,0 +1,42 @@
+{
+  "id": "manifest",
+  "design": "prospective",
+  "stage": "decision",
+  "field": "Inventory reconciliation and independent inspection",
+  "mechanism": "Extract an explicit list of obligations before seeing the work, then check proposed releases by deterministic membership.",
+  "hypothesis": "Separating interpretation from application improves correct batches or reduces cost without admitting new errors. Seeing the proposals could influence interpretation.",
+  "trigger": "Review six proposed versions of one release against a written request.",
+  "arms": {
+    "direct": "Give verdicts for the six packages.",
+    "blind": "Classify six items without seeing any proposals, then use the checker.",
+    "visible": "Classify the same items with the proposals visible, then use the same checker."
+  },
+  "primary": [
+    "direct",
+    "blind"
+  ],
+  "tasks": [
+    "desktopstable",
+    "desktoppreview",
+    "sdkpublic",
+    "sdkinternal",
+    "pluginonline",
+    "pluginoffline",
+    "serverupgrade",
+    "serverfresh"
+  ],
+  "models": [
+    "meta/muse-ember-1.1",
+    "tencent/hy4.1-flash",
+    "deepseek/deepseek-v4.1-flash-1214",
+    "mistralai/mistral-5-nano"
+  ],
+  "seed": 90976,
+  "repeats": 1,
+  "settings": "OpenRouter with fallbacks disabled, pinned to meta, tencent/fp8, pareto-inference/fp8 and mistral/contributor respectively. Minimal reasoning for Meta and Mistral and low for others. Independent calls at temperature 0.3, max_tokens 2048, up to three workers per route, no retries. Stop on provider, billing, transport or budget errors.",
+  "budgetUsd": 0.06,
+  "source": "Eight synthetic requests and answer keys from a separate author before seeing arms or proposals. Four pairs share six proposed packages. See tickets.json and screen.mjs. No model writes or executes code.",
+  "outcome": "One pass per ticket requires six exact verdicts. Report invalid replies, cutoffs, false accepts and rejects, opportunities to change a verdict when a condition changes, classification errors and total model charges per complete batch. A missing answer is not a valid rejection.",
+  "decision": "Compare blind and visible separately with direct on each route. Advance for independent replication with >=7/8 complete batches, zero false approvals, no lost batch and either >=2 gains with no cost increase per pass or >=25% savings per pass. Stop recommendation if a perfect inventory fails to reproduce the independent key.",
+  "limits": "Six independent membership requirements, small synthetic releases and one draw per arm. Costs exclude the local checker. Only direct versus blind is primary. The visible control probes exposure, and cannot isolate input length from anchoring."
+}
