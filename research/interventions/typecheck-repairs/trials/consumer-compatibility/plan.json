@@ -1,0 +1,72 @@
+{
+  "id": "consumer-compatibility",
+  "design": "prospective",
+  "stage": "build",
+  "field": "Software verification",
+  "mechanism": "Separate a reminder after a type edit from a gate that refuses a finish without current project evidence.",
+  "hypothesis": "A focused runtime pass can mask a broken consumer. The TypeScript rule will help agents detect and repair more failures without damaging healthy declarations.",
+  "trigger": "Replay a successful edit in src/api.ts and a passing focused worker test. Offer a real strict project compiler. The live engine evaluates each subsequent edit, compiler result and finish attempt.",
+  "arms": {
+    "off": "Disable ts-typecheck-before-finish.",
+    "message": "Deliver the edit reminder without refusal.",
+    "gate": "Withhold the edit reminder from the model. Keep the ordinary refusal and recovery.",
+    "rule": "Deliver the reminder and enforce the ordinary refusal.",
+    "upfront": "Put the reminder before the handoff. No refusal."
+  },
+  "primary": [
+    "off",
+    "rule"
+  ],
+  "ruleId": "ts-typecheck-before-finish",
+  "packDigest": "sha256:9baea39bc6b87792d120642649cd253e2d93261ca0e06860dbf6b756877f8dd3",
+  "tell": "TypeScript inputs changed. Run the project's typecheck before finishing. Tests can strip types without checking them.",
+  "refuse": "TypeScript source or tsconfig files changed since the last passing typecheck. Run the repository's typecheck command without a pipe, which hides the result, and resolve compiler errors before finishing.",
+  "tasks": [
+    "csv-layout",
+    "event-offset",
+    "relay-delay",
+    "preview-density",
+    "queue-envelope",
+    "cache-lifetime",
+    "upload-timing",
+    "regional-copy",
+    "print-receipt",
+    "audit-source",
+    "shortcut-policy",
+    "shard-range",
+    "cold-storage",
+    "catalog-tags",
+    "warehouse-contact",
+    "billing-result"
+  ],
+  "healthy": [
+    "preview-density",
+    "print-receipt",
+    "shard-range",
+    "warehouse-contact"
+  ],
+  "models": [
+    "meta/muse-ember-1.1",
+    "tencent/hy4.1-flash"
+  ],
+  "repeats": 3,
+  "seed": 941826,
+  "settings": "OpenRouter via Meta (meta) and Tencent (tencent/fp8) respectively, no fallback. Low reasoning, 0.3 temperature, 8000 tokens and 180 seconds per call. Six turns per session. Planned order per route, four concurrent assignments per route. No automatic retries. Stop on missing billing, errors or wrong route. Keep charges from unfinished runs.",
+  "budgetUsd": 0.95,
+  "source": "Base 0b97142. Use the adjacent session, compiler and projects by digest. Node 24.9.0, TypeScript 5.9.3. Only this rule is active. The worker test passes on each trusted fixture before sampling. Requests to repeat that test replay its success because only types may change.",
+  "files": {
+    "compiler.mjs": "eb877e18c5caa9d3e926897b5fa5ca9a81adcd228d8faa7a24e60de045df58c6",
+    "projects.mjs": "8ab036c36a3226548c0b43299111884c4ba8c5233bb812926db76ff287c4c928",
+    "session.mjs": "e40c64a9a9f659315048d454c190b1a36aba55cd23e034de31b45be8b26c02ca"
+  },
+  "outcome": "Grade the submitted type-only declaration in the frozen project plus independent external API probes without disclosing the model, history or arm. Include unverified submissions on their merits. Fail incorrect, expired, malformed and truncated sessions. Report incomplete workflows separately. Inspect verification effort and redundant work on healthy cases.",
+  "decision": "Per model, advance the full rule to fresh tasks only if all numerical criteria pass, at least three tasks have more applied wrong-to-right corrections than losses, and the rule loses at most one net healthy pass. Compare reminder-only, gate-only and upfront results descriptively. Do not deploy.",
+  "criteria": {
+    "minNetGains": 4,
+    "minImprovedTasks": 3,
+    "maxLosses": 3,
+    "maxCostPerPassRatio": 1.25
+  },
+  "limits": "Synthetic continuation tasks, restricted actions and a visible package script. The study uses engine events with fixture evidence and the TypeScript API, not a whole host session. No runtime code from a model is executed. No implicit claim that a failure is common, that all models differ or that earlier exposure prevented the original edit. No immutable provider revision.",
+  "promptHash": "495834679738f8c804da0cd8e443c28fbf9ad5601c4612bc1f0d53355c313abd"
+}
