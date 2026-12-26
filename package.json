@@ -53,6 +53,8 @@
     "./adapters/dsh/plugin": "./src/adapters/dsh/plugin.mjs",
     "./adapters/opencode": "./src/adapters/opencode/index.mjs",
     "./adapters/opencode/plugin": "./src/adapters/opencode/plugin.mjs",
+    "./adapters/kilo": "./src/adapters/kilo/index.mjs",
+    "./adapters/kilo/plugin": "./src/adapters/kilo/plugin.mjs",
     "./replay": "./src/replay/index.mjs",
     "./eval": "./src/eval/index.mjs",
     "./distill": "./src/distill/index.mjs",

@@ -20,6 +20,8 @@ export const OPENCODE_2_BUILT_IN_RULES = Object.freeze({
 });
 
 const OPENCODE_2_HOST = Object.freeze({
+  name: 'OpenCode',
+  envPrefix: 'OPENCODE_MODULATOR',
   adapter_id: 'opencode2',
   display_name: 'OpenCode 2 Adapter',
   capabilities: Object.freeze({ ...OPENCODE_VERIFIED_CAPABILITIES, change_output: true, refuse_finish: true }),

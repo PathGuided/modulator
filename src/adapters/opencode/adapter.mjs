@@ -5,8 +5,9 @@
 // and fails closed on the others. Never silently downgrades a refusal, transform, or review.
 // Pure Node >=22.19 ESM, zero external dependencies.
 
-import { loadModelProfiles } from '../../config/model-profiles.mjs';
 import { join, resolve } from 'node:path';
+import { isMainThread } from 'node:worker_threads';
+import { loadModelProfiles } from '../../config/model-profiles.mjs';
 import {
   CONTRACT_ERROR_CODES,
   DEFAULT_BUDGETS,
@@ -36,6 +37,7 @@ import {
   createTrustStore,
   defaultStateDir,
   discoverPacks,
+  formatUnsupportedRules,
   resolvePacks,
 } from '../../packs/index.mjs';
 import {
@@ -72,8 +74,10 @@ export const OPENCODE_BUILT_IN_RULES = Object.freeze({
   'limit-test-time': HAS_TIME_LIMIT,
 });
 
-/** What differs between the OpenCode generations. `plugin-v2.mjs` holds the 2.x values. */
+/** What differs between the hosts. `plugin-v2.mjs` holds the values of OpenCode 2.x, and `../kilo/` those of Kilo Code. */
 const OPENCODE_1_HOST = Object.freeze({
+  name: 'OpenCode',
+  envPrefix: 'OPENCODE_MODULATOR',
   adapter_id: 'opencode',
   display_name: 'OpenCode Adapter',
   capabilities: OPENCODE_VERIFIED_CAPABILITIES,
@@ -92,7 +96,7 @@ export function buildOpenCodeAdapterCapabilities(overrides = {}, host = OPENCODE
   for (const [flag, verified] of Object.entries(host.capabilities)) {
     if (!verified && requestedCaps[flag] === true) {
       throw new Error(
-        `OpenCode adapter does not support capability "${flag}"; refuse to advertise an unverified capability`,
+        `${host.name} adapter does not support capability "${flag}"; refuse to advertise an unverified capability`,
       );
     }
   }
@@ -139,7 +143,7 @@ export function buildOpenCodeAdapterCapabilities(overrides = {}, host = OPENCODE
 
   const check = validateAdapterCapabilities(caps);
   if (!check.ok) {
-    throw new Error(`Invalid OpenCode adapter capabilities:\n- ${check.errors.join('\n- ')}`);
+    throw new Error(`Invalid ${host.name} adapter capabilities:\n- ${check.errors.join('\n- ')}`);
   }
   return caps;
 }
@@ -724,32 +728,33 @@ function normalizeUsage(usage) {
  * Parse and validate plugin configuration from OpenCode context, explicit options, and env vars.
  * Fails closed on invalid role or mode values.
  */
-export function resolveOpenCodePluginConfig(ctx = {}, options = {}, env = process.env) {
+export function resolveOpenCodePluginConfig(ctx = {}, options = {}, env = process.env, host = OPENCODE_1_HOST) {
+  const readEnv = (name) => pickEnv(env, `${host.envPrefix}_${name}`, `MODULATOR_${name}`);
   const cwd = resolve(options.cwd ?? ctx?.directory ?? ctx?.worktree ?? process.cwd());
 
-  const rawRole = options.role ?? pickEnv(env, 'OPENCODE_MODULATOR_ROLE', 'MODULATOR_ROLE') ?? 'chat';
+  const rawRole = options.role ?? readEnv('ROLE') ?? 'chat';
   if (!ROLE_SET.has(rawRole)) {
     throw new Error(
-      `Invalid OPENCODE_MODULATOR_ROLE "${rawRole}": expected chat, build, or review`,
+      `Invalid ${host.envPrefix}_ROLE "${rawRole}": expected chat, build, or review`,
     );
   }
 
-  const rawMode = options.mode ?? pickEnv(env, 'OPENCODE_MODULATOR_MODE', 'MODULATOR_MODE') ?? null;
+  const rawMode = options.mode ?? readEnv('MODE') ?? null;
   if (rawMode !== null && !RUN_MODE_SET.has(rawMode)) {
     throw new Error(
-      `Invalid OPENCODE_MODULATOR_MODE "${rawMode}": expected active, silent, or off`,
+      `Invalid ${host.envPrefix}_MODE "${rawMode}": expected active, silent, or off`,
     );
   }
 
-  const envStacks = parseStackChoice(pickEnv(env, 'OPENCODE_MODULATOR_STACK', 'MODULATOR_STACK'));
+  const envStacks = parseStackChoice(readEnv('STACK'));
   const optStacks = Array.isArray(options.stacks) ? options.stacks : null;
   const stacks = optStacks || envStacks ? [...new Set([...(optStacks ?? []), ...(envStacks ?? [])])] : null;
 
-  const envDisabled = parseCommaList(pickEnv(env, 'OPENCODE_MODULATOR_DISABLE_RULES', 'MODULATOR_DISABLE_RULES'));
+  const envDisabled = parseCommaList(readEnv('DISABLE_RULES'));
   const optDisabled = Array.isArray(options.disabledRules) ? options.disabledRules : [];
   const disabledRules = [...new Set([...optDisabled, ...envDisabled])];
 
-  const rawStateEnv = pickEnv(env, 'OPENCODE_MODULATOR_STATE_DIR', 'MODULATOR_STATE_DIR');
+  const rawStateEnv = readEnv('STATE_DIR');
   const stateDir = resolve(
     options.stateDir ??
       (typeof rawStateEnv === 'string' && rawStateEnv.trim()
@@ -1516,7 +1521,7 @@ export function createOpenCodeHookController({
  * Fails closed on invalid config, unsupported capabilities (Guarantee 2), or broken packs.
  */
 export async function createOpenCodePluginRuntime(ctx = {}, options = {}, env = process.env, host = OPENCODE_1_HOST) {
-  const config = resolveOpenCodePluginConfig(ctx, options, env);
+  const config = resolveOpenCodePluginConfig(ctx, options, env, host);
 
   // Visible off switch: return no-op hooks without activating rules or mutating anything.
   if (config.mode === 'off') {
@@ -1525,7 +1530,7 @@ export async function createOpenCodePluginRuntime(ctx = {}, options = {}, env = 
       role: config.role,
       config,
       hooks: {},
-      adapter: createOpenCodeAdapter({ cwd: config.cwd, mode: 'off' }),
+      adapter: createOpenCodeAdapter({ cwd: config.cwd, mode: 'off' }, host),
       engine: null,
       resolution: null,
       recordSink: null,
@@ -1541,7 +1546,7 @@ export async function createOpenCodePluginRuntime(ctx = {}, options = {}, env = 
     packsDir: config.packsDir,
     repoPath,
     stacks: config.stacks,
-    opinions: parseCommaList(pickEnv(env, 'OPENCODE_MODULATOR_OPINIONS', 'MODULATOR_OPINIONS')),
+    opinions: parseCommaList(pickEnv(env, `${host.envPrefix}_OPINIONS`, 'MODULATOR_OPINIONS')),
     detectStacks: config.stacks === null,
     includeUniversal: config.includeUniversal,
     registry,
@@ -1553,7 +1558,7 @@ export async function createOpenCodePluginRuntime(ctx = {}, options = {}, env = 
   const nonTeamErrors = discovery.issues.filter((issue) => !reRepoTeamFile.test(String(issue.path ?? '')));
   if (nonTeamErrors.length > 0) {
     throw new Error(
-      `OpenCode modulator pack discovery failed:\n- ${nonTeamErrors.map((i) => i.message).join('\n- ')}`,
+      `${host.name} modulator pack discovery failed:\n- ${nonTeamErrors.map((i) => i.message).join('\n- ')}`,
     );
   }
 
@@ -1564,7 +1569,7 @@ export async function createOpenCodePluginRuntime(ctx = {}, options = {}, env = 
       role: config.role,
       config: { ...config, mode: 'off' },
       hooks: {},
-      adapter: createOpenCodeAdapter({ cwd: config.cwd, mode: 'off' }),
+      adapter: createOpenCodeAdapter({ cwd: config.cwd, mode: 'off' }, host),
       engine: null,
       resolution: null,
       recordSink: null,
@@ -1573,7 +1578,7 @@ export async function createOpenCodePluginRuntime(ctx = {}, options = {}, env = 
   }
 
   if (!isPathOutsideCheckout(config.stateDir, repoPath)) {
-    throw new Error('OpenCode state directory must be outside the repository checkout');
+    throw new Error(`${host.name} state directory must be outside the repository checkout`);
   }
   const trustStore = options.trustStore ?? createTrustStore({ stateDir: config.stateDir });
   const recordSink =
@@ -1615,10 +1620,10 @@ export async function createOpenCodePluginRuntime(ctx = {}, options = {}, env = 
       .map((i) => i.rule_id);
     // The variable replaces the current list, so the suggestion keeps the rules that are already in it.
     const hint = unsupported.length === 0 ? '' :
-      `\n\nTo run the other rules on OpenCode, disable or replace these rules:\n` +
-      `  OPENCODE_MODULATOR_DISABLE_RULES=${[...new Set([...config.disabledRules, ...unsupported])].sort().join(',')}`;
+      `\n\nTo run the other rules on ${host.name}, disable or replace these rules:\n` +
+      `  ${host.envPrefix}_DISABLE_RULES=${[...new Set([...config.disabledRules, ...unsupported])].sort().join(',')}`;
     throw new Error(
-      `OpenCode modulator activation failed closed:\n- ${resolution.errors.join('\n- ')}${hint}`,
+      `${host.name} modulator activation failed closed:\n- ${resolution.errors.join('\n- ')}${hint}`,
     );
   }
 
@@ -1705,3 +1710,43 @@ export function createOpenCodeFailClosedBarrierHooks(error) {
     'tool.execute.before': fail,
   };
 }
+
+/**
+ * A plugin function for a host with the plugin interface of OpenCode 1.x.
+ * Catches activation failures to write a stderr diagnostic and install fail-closed
+ * barrier hooks so the host cannot silently drop the plugin and continue unmodulated.
+ */
+export const createOpenCodePlugin = (host = OPENCODE_1_HOST) => async (ctx, options = {}) => {
+  try {
+    const runtime = await createOpenCodePluginRuntime(ctx, options, process.env, host);
+    const notice = runtime.resolution &&
+      formatUnsupportedRules(runtime.resolution, { host: host.name, adapter: host.adapter_id });
+    if (!notice) return runtime.hooks;
+    if (isMainThread) {
+      process.stderr.write(notice);
+      return runtime.hooks;
+    }
+    // The terminal UI runs plugins in a worker and draws on the same terminal, so stderr would damage its screen.
+    // It drops a toast sent before the screen is up, so the first message shows it.
+    let shown = false;
+    return {
+      ...runtime.hooks,
+      async 'chat.message'(...args) {
+        if (!shown) {
+          shown = true;
+          const body = { title: 'Modulator', message: notice.trim(), variant: 'info', duration: 15_000 };
+          ctx.client?.tui?.showToast({ body })?.catch(() => {});
+        }
+        return runtime.hooks['chat.message'](...args);
+      },
+    };
+  } catch (error) {
+    const err = error instanceof Error ? error : new Error(String(error));
+    const reportError =
+      typeof options?.onActivationError === 'function'
+        ? options.onActivationError
+        : (message) => process.stderr.write(`${message}\n`);
+    reportError(err.message);
+    return createOpenCodeFailClosedBarrierHooks(err);
+  }
+};

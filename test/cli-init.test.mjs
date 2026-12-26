@@ -128,9 +128,9 @@ test('init finds harnesses on PATH without running them', t => {
   const ws = workspace(t);
   assert.deepEqual(ws.run(['init', '--dry-run', '--json']).json().harnesses, []);
   assert.equal(ws.run(['init', '--dry-run']).code, 0);
-  ws.install('pi', 'dsh', 'opencode', 'claude', 'codex', 'agy', 'omp', 'hermes');
+  ws.install('pi', 'dsh', 'opencode', 'kilo', 'claude', 'codex', 'agy', 'omp', 'hermes');
   const ids = ws.run(['init', '--dry-run', '--json'], { PATH: ['', 'relative', ws.bin].join(delimiter) }).json().harnesses.map(({ id }) => id);
-  assert.deepEqual(ids, ['pi', 'dsh', 'opencode', 'claude', 'codex', 'agy', 'omp', 'hermes', 'modulator-harness']);
+  assert.deepEqual(ids, ['pi', 'dsh', 'opencode', 'kilo', 'claude', 'codex', 'agy', 'omp', 'hermes', 'modulator-harness']);
   assert.equal(existsSync(join(ws.outer, 'harness-ran')), false);
 });
 
@@ -144,6 +144,16 @@ test('the OpenCode command from init starts with the config that init wrote', t 
     assert.equal(explain({}), without, 'only OpenCode 1.x refuses these stacks without the variable');
     assert.equal(explain({ OPENCODE_MODULATOR_DISABLE_RULES: rules }), 0);
   }
+});
+
+test('the Kilo Code command from init starts with the config that init wrote', t => {
+  const ws = workspace(t, { 'tsconfig.json': '{}' });
+  ws.install('kilo');
+  const [{ commands: [command], note }] = ws.run(['init', '--json']).json().harnesses;
+  const [, name, rules] = /^(\w+)=(\S+) /.exec(command);
+  assert.equal(ws.run(['explain', '--adapter', 'kilo']).code, 1);
+  assert.equal(ws.run(['explain', '--adapter', 'kilo'], { [name]: rules }).code, 0);
+  assert.ok(existsSync(new URL(JSON.parse(/"plugin": \[(".*?")\]/.exec(note)[1]))));
 });
 
 test('the dsh command from init creates a patch that names the plugin', { skip: process.platform === 'win32' }, t => {
