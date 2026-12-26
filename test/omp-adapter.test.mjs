@@ -153,9 +153,16 @@ describe('omp extension', () => {
     const pack = { schema_version: SCHEMA_VERSIONS.RULE_PACK, pack_id: 'team-pack', layer: 'team', version: '1.0.0', owner: 'team', description: 'Team.', rules: [rule] };
     const session = createSession(t, { files: { ...FILES, '.modulator/pack.json': JSON.stringify(pack) } });
     createTrustStore({ stateDir: session.stateDir }).approve({ repoPath: session.cwd, pack });
-    const answer = await session.call('edit', { input: '@@:open src/app.ts\n@@:open generated/api.ts\n' });
-    assert.equal(answer.block, true);
-    assert.match(answer.reason, /Generated file/);
+    for (const input of [
+      { input: '@@:open src/app.ts\n@@:open generated/api.ts\n' },
+      { input: '*** Begin Patch\n*** Update File: src/app.ts\n*** Move to: generated/api.ts\n@@\n-1\n+2\n*** End Patch' },
+      { path: 'src/app.ts', edits: [{ op: 'update', rename: 'generated/api.ts', diff: '@@\n-1\n+2\n' }] },
+      { path: 'src/app.ts', paths: ['src/app.ts'], input: '[src/app.ts#AB12]\nMV generated/api.ts' },
+    ]) {
+      const answer = await session.call('edit', input);
+      assert.equal(answer?.block, true, JSON.stringify(input));
+      assert.match(answer.reason, /Generated file/);
+    }
   });
 
   it('refuses every call while a setting is wrong, and says why', async (t) => {

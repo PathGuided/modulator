@@ -1,18 +1,32 @@
 // Translates the extension events of omp to the Claude Code events that the shared hook code reads.
-// Pure ESM without imports, because omp loads it in Bun.
+// Keep this module and its imports compatible with Bun, which loads the extension.
+
+import { patchPaths } from '../patch-paths.mjs';
 
 /** A path without the line selector that omp's `read` accepts: `src/a.ts:10-20`, `src/a.ts:raw`. */
 const RE_SELECTOR = /(?::(?:raw|img|conflicts|-?L?\d+(?:(?:-|\.\.|\+)L?\d*)?(?:,-?L?\d+(?:(?:-|\.\.|\+)L?\d*)?)*))+$/;
 /** `proc://`, `agent://`, `https://` and the other sources that are not files of the project. */
 const RE_URL = /^[a-z][a-z\d+.-]*:\/\//i;
-/** The lines that name a file in the patch text of the `sloppy` and `apply_patch` edit modes. */
-const RE_PATCH_FILE = /^(?:@@:open|\*\*\* (?:Add|Update|Delete) File:)[ \t]+(.+?)[ \t]*$/gm;
 
+/** Include move destinations as well as the files named by the edit sections. */
 function editPaths(input) {
-  if (Array.isArray(input.paths) && input.paths.length) return input.paths;
-  if (typeof input.path === 'string') return [input.path];
   const patch = typeof input.input === 'string' ? input.input : '';
-  return [...new Set([...patch.matchAll(RE_PATCH_FILE)].map(([, path]) => path))];
+  const sections = [...patch.matchAll(/^@@:open[ \t]+(.+?)[ \t]*$/gm)];
+  if (sections.length) return [...new Set(sections.map(([, path]) => path))];
+  if (Array.isArray(input.paths) && input.paths.length) {
+    // omp supplies the hashline section paths, but an MV row names a separate destination.
+    const paths = new Set(input.paths);
+    for (const [, dest] of patch.matchAll(/^MV[ \t]+(.+?)[ \t]*$/gm)) paths.add(dest);
+    return [...paths];
+  }
+  if (typeof input.path === 'string') {
+    const paths = new Set([input.path]);
+    if (Array.isArray(input.edits)) {
+      for (const edit of input.edits) if (typeof edit?.rename === 'string') paths.add(edit.rename);
+    }
+    return [...paths];
+  }
+  return patchPaths(patch, { preserveUpdateContext: true });
 }
 
 /** The calls that Modulator observes, as Claude Code tool names and inputs. One edit can change several files. */
