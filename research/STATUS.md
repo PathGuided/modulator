@@ -13,16 +13,16 @@
 
 | Category | Count | Notes |
 | --- | ---: | --- |
-| **Total interventions** | **156** | Distinct mechanisms in `research/interventions/` |
-| Advancing / showing promise | 53 | At least one non-superseded `advance` or `keep` verdict |
-| Held / mixed / needs follow-up | 79 | Current hold or inconclusive verdict without a current advance |
+| **Total interventions** | **158** | Distinct mechanisms in `research/interventions/` |
+| Advancing / showing promise | 54 | At least one non-superseded `advance` or `keep` verdict |
+| Held / mixed / needs follow-up | 80 | Current hold or inconclusive verdict without a current advance |
 | Retired (negative results) | 12 | All current verdicts are `retire` |
 | Planned / incomplete only | 1 | Active queue without scored trials yet |
 | Proposed / baseline notes only | 11 | 2 with no trials yet, 9 retrospective notes |
-| **Total logged trials** | **291** | 28 offline · 143 decision · 92 build · 0 holdout · 28 notes |
-| **Recorded trial spend** | **$43.45** | Recorded charges including historical scorecards, net of retained calls. Excludes 9 reported unknown charges and histories without cost data. |
+| **Total logged trials** | **294** | 28 offline · 146 decision · 92 build · 0 holdout · 28 notes |
+| **Recorded trial spend** | **$43.65** | Recorded charges including historical scorecards, net of retained calls. Excludes 9 reported unknown charges and histories without cost data. |
 
-## Advancing / Showing Promise (53)
+## Advancing / Showing Promise (54)
 
 Interventions with at least one current `advance` (or `keep`) verdict. Sorted by highest stage reached (`build` before `decision` before `offline`), then most recent date.
 
@@ -51,6 +51,7 @@ Interventions with at least one current `advance` (or `keep`) verdict. Sorted by
 | [evidence-removal](interventions/evidence-removal/README.md) | decision | 1 (1/0/0) | DeepSeek V4.1: advance; Ember 1.1: advance; HY4.1 Flash: advance; Mistral 5 Nano: advance | 2026-12-26 | 32 of 32 eligible cases passed both removal checks. |
 | [executed-metamorphic-fuzz](interventions/executed-metamorphic-fuzz/README.md) | decision | 1 (1/0/0) | DeepSeek V4.1: hold; Ember 1.1: hold; HY4.1 Flash: hold; Mistral 5 Nano: advance | 2026-12-26 | Metamorphic fuzzing passed 29/32 jobs, random bounds checks 26/32 and hand-written tests 25/32. |
 | [failure-groups](interventions/failure-groups/README.md) | decision | 2 (1/1/0) | Ember 1.1: advance + hold; HY4.1 Flash: hold | 2026-12-26 | Ember met both accuracy and efficiency thresholds. |
+| [glover-tabu-repair-memory](interventions/glover-tabu-repair-memory/README.md) | decision | 2 (1/1/0) | DeepSeek V4.1: hold; HY4.1 Flash: advance; Mistral 5 Nano: hold | 2026-12-26 | HY4.1 Flash passed 7/10 with the ledger vs 5/10 memoryless, but the net gain drops to one without the disputed wash-sale task. |
 | [greybox-oracle-witness](interventions/greybox-oracle-witness/README.md) | decision | 1 (1/0/0) | DeepSeek V4.1: advance; Ember 1.1: hold; HY4.1 Flash: retire; Mistral 5 Nano: advance | 2026-12-26 | Post-build witnessing comparing grey-box branch-targeted NaiveOracle differential testing against Modulator shipped white-box 3-probe witnessing and… |
 | [harel-hierarchical-statecharts](interventions/harel-hierarchical-statecharts/README.md) | decision | 1 (1/0/0) | DeepSeek V4.1: advance; HY4.1 Flash: hold; Mistral 5 Nano: retire | 2026-12-26 | The Harel prompt passed 24/30 controller tasks, compared with 13/30 for direct and 8/30 for flat-mealy-enum. |
 | [head-differential-witness](interventions/head-differential-witness/README.md) | decision | 3 (1/0/1) | DeepSeek V4.1: retire; HY4.1 Flash: advance; Mistral 5 Nano: retire | 2026-12-26 | On HY4.1 Flash, the differential gate passed 7/10 versus 5/10 for static preservation. |
@@ -88,7 +89,7 @@ Interventions with at least one current `advance` (or `keep`) verdict. Sorted by
 | --- | --- | :---: | --- | :---: | --- |
 | [multiturn-repair](interventions/multiturn-repair/README.md) | build | 1 (0/0/0) | in progress | 2026-12-26 | The run timed out after 600 seconds. |
 
-## Held / Mixed / Needs Follow-Up (79)
+## Held / Mixed / Needs Follow-Up (80)
 
 Interventions whose scored trials are held, inconclusive, or where a follow-up replication did not repeat an earlier pilot win.
 
@@ -152,6 +153,7 @@ Interventions whose scored trials are held, inconclusive, or where a follow-up r
 | [negative-control-probes](interventions/negative-control-probes/README.md) | decision | 1 (0/1/0) | DeepSeek V4.1: hold; Ember 1.1: hold; HY4.1 Flash: hold; Mistral 5 Nano: hold | 2026-12-26 | Across 40 model-task pairs per arm, full-contract passes shifted from 35/40 (direct-fix) and 35/40 (positive-repro-trace) to 35/40 (negative-control-… |
 | [ocap-structural-attenuation](interventions/ocap-structural-attenuation/README.md) | decision | 1 (0/1/0) | DeepSeek V4.1: hold; HY4.1 Flash: hold; Mistral 5 Nano: retire | 2026-12-26 | Pooled dual-axis capability passes across 30 cells/arm: 21/30 direct (benign 21/30, confinement 26/30), 17/30 input-sanitization-advice (benign 19/30… |
 | [pairwise-collisions](interventions/pairwise-collisions/README.md) | decision | 1 (0/1/0) | DeepSeek V4.1: hold; Ember 1.1: hold; HY4.1 Flash: retire; Mistral 5 Nano: hold | 2026-12-26 | Pairwise traces passed 14/48 tasks against 15/48 for single-factor traces across 144 calls ($0.096146, zero cutoffs). |
+| [petri-place-invariants](interventions/petri-place-invariants/README.md) | decision | 1 (0/1/0) | DeepSeek V4.1: hold; HY4.1 Flash: retire; Mistral 5 Nano: hold | 2026-12-26 | Consistency advice passed 24/30 vs 22/30 for Petri firing at $0.0213 vs $0.0518. |
 | [product-catalog](interventions/product-catalog/README.md) | decision | 2 (0/2/0) | Ember 1.1: hold; HY4.1 Flash: hold | 2026-12-26 | Ember met the efficiency threshold. |
 | [prosecutor-judge](interventions/prosecutor-judge/README.md) | decision | 1 (0/1/0) | DeepSeek V4.1: hold; Ember 1.1: hold; HY4.1 Flash: hold; Mistral 5 Nano: hold | 2026-12-26 | Prosecutor-Judge separation did not clear the advancement thresholds over matched two-call double-neutral review on the 4 tested routes (229 pinned c… |
 | [returned-result-review](interventions/returned-result-review/README.md) | decision | 4 (0/1/0) | DeepSeek V4.1: hold; Ember 1.1: hold; HY4.1 Flash: hold; Mistral 5 Nano: hold | 2026-12-26 | The rule in the plan is met by no model. |

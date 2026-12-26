@@ -1,0 +1,88 @@
+{
+  "planHash": "9c9b87ddde4dc1ca36fa6bd31c5b37927d0d632edcebc0264bc424ce0f3fd4ca",
+  "date": "2026-12-26",
+  "scores": [
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "full-history-failfast",
+      "marks": "PPPPPPPPPP",
+      "usd": 0.001632914,
+      "elapsedMs": 40403
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "memoryless-charnov-failfast",
+      "marks": "PPPPPPPPPP",
+      "usd": 0.001487361,
+      "elapsedMs": 41365
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "glover-tabu-syndrome-reset",
+      "marks": "PPPPPPPPPP",
+      "usd": 0.0014602535,
+      "elapsedMs": 39011
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "full-history-failfast",
+      "marks": "PPPPPPCPPP",
+      "usd": 0.009425798568,
+      "elapsedMs": 501394
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "memoryless-charnov-failfast",
+      "marks": "PPPPPPCPPP",
+      "usd": 0.009396082295999999,
+      "elapsedMs": 449720
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "glover-tabu-syndrome-reset",
+      "marks": "PPPPPPCPPP",
+      "usd": 0.010853874936000001,
+      "elapsedMs": 502974
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "full-history-failfast",
+      "marks": "PPPPPPCPPP",
+      "usd": 0.005844506,
+      "elapsedMs": 157739
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "memoryless-charnov-failfast",
+      "marks": "PPPPPPPPPP",
+      "usd": 0.007478184,
+      "elapsedMs": 185202
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "glover-tabu-syndrome-reset",
+      "marks": "PPPPPPCPPP",
+      "usd": 0.008684484,
+      "elapsedMs": 229761
+    }
+  ],
+  "finding": "With inline specifications, 84/90 assignments passed on Turn 1 and four hit the Turn 1 length limit. Both Turn 2 calls followed the same wash-sale Probe_B2 failure. The prompt excludes only sold shares while the oracle excludes the entire source segment, limiting interpretation of both repairs. Total spend was $0.0563.",
+  "next": "Follow up immediately with prospective trial code-only-turn2-oscillation ($0.09 budget, keeping combined study spend <= $0.16): evaluate Turn 2 directly from the controlled coupled-trap entry state (Attempt 0 = C0 [FAIL Probe_A] -> Attempt 1 = oscillatingPatch1 [PASS Probe_A, FAIL Probe_B1]) in realistic brownfield test-driven repair without an inline specification cheat-sheet, isolating Turn-2 2-cycle oscillation when Turn 2 actually fires.",
+  "byModel": {
+    "tencent/hy4.1-flash": {
+      "decision": "hold",
+      "finding": "Solved 10/10 tasks in Turn 1 across all three arms ($0.00146-$0.00163); Turn 2 fired 0/30 times when full coupled specification rules were visible inline in Turn 1 (status: inconclusive).",
+      "next": "Test Turn-2 oscillation directly from the coupled-trap entry state without inline specification spoilers in follow-up trial code-only-turn2-oscillation."
+    },
+    "deepseek/deepseek-v4.1-flash-1214": {
+      "decision": "hold",
+      "finding": "Solved 9/10 tasks in Turn 1 across all three arms (hitting a Turn-1 24k CoT cutoff on interval-tax-wash-sale across all 3 arms); Turn 2 fired 0/30 times (status: inconclusive).",
+      "next": "Test Turn-2 oscillation directly from the coupled-trap entry state without inline specification spoilers in follow-up trial code-only-turn2-oscillation."
+    },
+    "mistralai/mistral-5-nano": {
+      "decision": "retire",
+      "finding": "Each arm passed nine tasks on Turn 1. Full history hit the Turn 1 limit on wash sales. After Probe_B2, memoryless passed and the ledger hit the Turn 2 limit (one loss). The prompt and oracle disagree on the unsold shares.",
+      "next": "Test Turn-2 anti-oscillation directly across all 10 tasks in follow-up trial code-only-turn2-oscillation where Turn 2 fires on 100% of assignments."
+    }
+  }
+}
