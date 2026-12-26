@@ -9,7 +9,7 @@ import { historyRecord, replicationRows, validateCounts } from './agent-history.
 import { guidance, inventory } from './agents.mjs';
 import { fixedInstructions, placements } from './agent-placement.mjs';
 import { compareConditions } from './agent-conditions.mjs';
-import { digest, studies } from './registry.mjs';
+import { checkPlan, digest, studies, summarize } from './registry.mjs';
 import { catalog, stackEffects } from './stack-effects.mjs';
 
 const text = name => readFileSync(new URL(name, import.meta.url), 'utf8');
@@ -231,4 +231,26 @@ test('fixed project instructions require the registered control and matching del
   assert.throws(() => fixedInstructions({ ...plan, projectInstructions: projectInstructions.trim() }, { scores }), /delivery/);
   scores[1].sessionsWithInstructions--;
   assert.throws(() => fixedInstructions(plan, { scores }), /delivery/);
+});
+
+// node --test --test-name-pattern='registry checks fixed instructions' research/trials/agents.test.mjs
+test('registry checks fixed instructions before scoring and requires receipts even for cutoffs', () => {
+  const plan = { ...JSON.parse(text('plan.example.json')), repeats: 2, ruleId: 'go-check-before-finish',
+    incremental: { base: 'silence', candidate: 'reminder' }, projectInstructions: 'Check the current inputs.\n' };
+  plan.arms.extra = 'Inspect the last run.';
+  assert.throws(() => checkPlan({ ...plan, projectInstructions: '' }), /registered rule/);
+  const entry = { planHash: digest(plan), date: '2026-12-25', finding: 'Cutoffs', next: 'Inspect the run' };
+  assert.deepEqual(summarize(plan, { ...entry, decision: 'incomplete', knownUsd: 0 }), []);
+
+  const instructionHash = createHash('sha256').update(plan.projectInstructions).digest('hex');
+  const scores = plan.models.flatMap(model => Object.keys(plan.arms).map(arm => ({
+    model, arm, marks: 'PPPC', usd: 0, instructionHash, sessionsWithInstructions: 4,
+  })));
+  const result = { ...entry, decision: 'hold', scores };
+  assert.equal(summarize(plan, result).length, 6);
+  scores.at(-1).sessionsWithInstructions = 3;
+  assert.throws(() => summarize(plan, result), /AGENTS\.md delivery/);
+  scores.at(-1).sessionsWithInstructions = 4;
+  delete scores[0].instructionHash;
+  assert.throws(() => summarize(plan, result), /AGENTS\.md delivery/);
 });
