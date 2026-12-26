@@ -10,6 +10,8 @@ The prediction is that builds stop failing hidden checks about failed writes and
 
 In the paid test the models wrote usable scenarios, but the sweep repaired no more builds than a second session told to write the same tests by hand ([Ember](trials/repair-ember/result.json), [HY4.1 Flash](trials/repair-hy41/result.json)). That second session repaired the targeted hidden check on all eight builds and turned two rejected Ember builds into accepted ones. The tool is retired as tested. The instruction is the finding to follow up.
 
+The follow-up used six Ember builds of the same task that these trials had not seen ([result](trials/fault-review-new-builds-ember/result.json)). On the three rejected only on the hidden check for a write that failed once, the session with this instruction turned all three into accepted builds and a session that reviews requirement by requirement turned none. A fourth build, rejected on a different collection check, was repaired by the review and not by this session, which is why the plan's rule holds the result. Both accepted builds stayed accepted in both arms. Before the sessions, the hand-written scenario of the [replay](trials/saved-builds-replay/history.md) was swept over these builds and nine new builds of a second model: it reported findings on four of the six rejected on the failed-write check and on none of the nine others.
+
 For renames, the version used in these trials considered only the destination when testing folder failures. The current sweep also checks the source folder because moving a file removes its original directory entry.
 
 Run the tool's tests with `node --test research/interventions/fault-sweep/fault-sweep.test.mjs`.
