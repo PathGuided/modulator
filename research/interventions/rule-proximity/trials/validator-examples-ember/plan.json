@@ -1,0 +1,31 @@
+{
+  "id": "validator-examples-ember",
+  "design": "prospective",
+  "stage": "build",
+  "field": "Educational psychology (worked-example effect) with human factors (proximity compatibility principle)",
+  "mechanism": "A copied line tells the builder that two rules meet. A worked case at the boundary shows what the two rules give together, in exact counts and codes, and what one rule alone would give. The builder can check its code against that case.",
+  "hypothesis": "More builds of the validator task are accepted from the specification with copied lines and worked examples than from the original one.",
+  "trigger": "Before the build starts. Six calls of the builder's own model: one lists the pairs, five derive two boundary cases for each pair. A script writes the annotated specification.",
+  "arms": {
+    "original": "",
+    "examples": "Step 1, pairs: Below is a software specification with line numbers. Some rules are stated in one place but change how a rule in another place must be implemented: an exception, an extra condition, a different way of counting, an ordering, a limit that also applies elsewhere. A developer who implements the second rule from its own section alone would get it wrong.\n\nList every such pair whose two lines are at least 15 lines apart. For each pair give:\n- target: the line number of the rule that is affected,\n- source: the line number of the line stated elsewhere that changes it,\n- why: one sentence that says what the developer would get wrong.\n\nDo not list pairs where the target line already states the change or points to it. Answer with a JSON array only, most consequential pairs first, at most 25 pairs.\n\nA script copies each source line, word for word, under its target line as a quoted note that starts with \"Also applies here\" and names the heading the line came from. Pairs that name a blank line, a heading or lines fewer than 15 apart are skipped.\n\nStep 2, examples, five pairs per call: Below is a software specification with line numbers, then a list of line pairs. In each pair the second line changes how the rule on the first line must be implemented.\n\nFor each pair, work out two concrete cases in which both lines apply at once. Case A: the smallest input where the rule on the first line still takes effect under the combined reading, exactly at its boundary (for a limit: the count that just reaches it when counted the way the second line says). Case B: the smallest input where the first line read alone would take effect but the combined reading says it does not. Derive each result step by step from the text of the specification only. Then state the result as exact values: counts, codes, order, fields. Also state what an implementation that applies the first line alone would return for the same input. In both cases the second line must actually apply and the result must differ from what the first line alone would return; a case where the two agree shows nothing, so leave it out. If the specification does not determine a result, set determined to false instead of guessing.\n\nAnswer with a JSON array only, no other text, one object per pair: {\"target\": n, \"source\": n, \"determined\": true|false, \"cases\": [{\"input\": \"...\", \"result\": \"...\", \"wrong_result\": \"...\"}, {\"input\": \"...\", \"result\": \"...\", \"wrong_result\": \"...\"}]}.\n\nA script writes each case under the copied line as a quoted note that starts with \"Worked example\", with the input, the result and what the rule alone would give. Pairs marked as not determined get no example. One note at the top of the file says that the examples were derived from the specification, not from an implementation, and that the specification text decides when they disagree."
+  },
+  "primary": [
+    "original",
+    "examples"
+  ],
+  "tasks": [
+    "dev-js-1"
+  ],
+  "models": [
+    "openrouter-meta/meta/muse-ember-1.1"
+  ],
+  "repeats": 3,
+  "seed": 7,
+  "settings": "OpenRouter pinned route, high reasoning, 22-minute limit per build, isolated sandbox, plain Pi without Modulator, same build prompt in both arms. The pairs are the ones listed for the screen of copied lines alone. Both arms of a repeat start together.",
+  "budgetUsd": 0.6,
+  "source": "This branch. Builds start from the task's base repository. The annotated specification replaces the original file; the build prompt names the same path in both arms.",
+  "outcome": "Hidden acceptance grader on the finished patch. A mark is P when the build is accepted. Also reported: the hidden check that most saved builds failed, and cost including the six preparation calls.",
+  "decision": "Advance when the examples arm has at least two more accepted builds than the original arm. Retire when it has no more accepted builds than the original arm. Otherwise hold.",
+  "limits": "Written after the first pair of the screen of copied lines alone: both of those builds failed the same assertion, so a copied line was not enough in that build. Three builds per arm on one task and one model. The examples nearly double the specification, from 5,200 to 9,300 words. Nobody checked the examples against a correct implementation before the builds; a wrong example can mislead the builder. The author knew which assertion most builds fail; neither prompt names a task, section or rule."
+}
