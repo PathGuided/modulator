@@ -14,9 +14,9 @@ must decide whether the returned snapshot array matches the specification on eve
 - On the disjoint scratch calibration (`calib-session-ledger`, `calib-slot-merge`, 18 cells across
   3 models), unguided `direct-trace` passed `12/18` (`66.7%`) with `0` token cutoffs. The misses
   were wrong or missed output indexes, not false alarms (`6/6` clean cases accepted).
-- In the trial itself, `direct-trace` passed `59/72` (`81.9%`) with `0` cutoffs; all `24/24` clean
-  cases were accepted across arms and the failures were concentrated on mutated implementations
-  (`direct-trace` localized `27/48` bug cases, mostly wrong indexes).
+- In the trial, `direct-trace` passed `59/72` cases (`81.9%`) with no cutoffs. It accepted all
+  `24` clean implementations and localized `35/48` bugs. Of the 13 failures, eight reported the
+  wrong index and five missed the bug.
 
 The tested failure is that reviewers cannot reliably read a mutated half-open/inclusive boundary
 out of a trace: the implementation differs in one comparison or endpoint rule, and the reviewer
@@ -77,21 +77,19 @@ verified in `check.mjs`); no raw model prose is stored in the repository.
 | `tencent/hy4.1-flash` (`tencent/fp8`, `none`) | `19/24` (`$0.00147`) | **`20/24`** (`$0.00269`) | `17/24` (`$0.00179`) | `8+11` → `7+13` → `8+9` | `+2 / -5` (`2` valid) | `+0 / -2` | `$0.000134` → `$0.000105` (`0.78×`) | **`retire`** |
 | `deepseek/deepseek-v4.1-flash-1214` (`pareto-inference/fp8`, `none`) | `16/24` (`$0.00202`) | `16/24` (`$0.00371`) | `15/24` (`$0.00253`) | `8+8` → `8+8` → `8+7` | `+3 / -4` (`3` valid) | `+1 / -2` | `$0.000232` → `$0.000169` (`0.73×`) | **`retire`** |
 | `mistralai/mistral-5-nano` (`mistral/contributor`, `minimal`) | **`24/24`** (`$0.00301`) | **`24/24`** (`$0.00458`) | **`24/24`** (`$0.00327`) | `8+16` → `8+16` → `8+16` | `+0 / -0` | `+0 / -0` | `$0.000191` → `$0.000136` (`0.71×`) | **`hold`** |
-| **Pooled (72 episodes / arm)** | **`59/72` (`81.9%`, `$0.00651`)** | **`60/72` (`83.3%`, `$0.01097`)** | **`56/72` (`77.8%`, `$0.00759`)** | `24+27` → `23+29` → `24+24` | `+5 / -9` | `+1 / -4` | `$0.000183` → `$0.000135` (`0.74×`) | **2 `retire`, 1 `hold`** |
+| **Pooled (72 episodes / arm)** | **`59/72` (`81.9%`, `$0.00651`)** | **`60/72` (`83.3%`, `$0.01097`)** | **`56/72` (`77.8%`, `$0.00759`)** | `24+35` → `23+37` → `24+32` | `+5 / -9` | `+1 / -4` | `$0.000183` → `$0.000136` (`0.74×`) | **2 `retire`, 1 `hold`** |
 
 ### What changed on paired cases
 
-- **Clean cases were at ceiling.** All arms accepted `24/24` clean implementations `24/24`? No:
-  pooled clean was `24/24` per arm across models? Wait the split row records per-model clean sums:
-  `tencent 8+8+8`, `deepseek 8+8+8`, `mistral 8+8+8`, so pooled clean is `24/24` per arm except
-  Tencent checklist `7/8` (one false alarm), i.e. pooled clean right is `23/24` for the checklist
-  arm. All other clean cells were accepted.
-- **Tencent HY4.1 Flash**: direct `11/16` bug cases, checklist `13/16` (cost `$0.000134/pass`),
-  interval review `9/16` (cost `$0.000105/pass`): the interval block improved `2` valid bug cases
-  but lost `5` cases against the checklist (`2` gains, `5` losses), and was `2` below direct.
-- **DeepSeek V4.1 Flash**: direct `8/16`, checklist `8/16`, interval review `7/16`; gains of `3`
-  valid cases were outweighed by `4` losses, and both prompted arms were below or equal to direct.
-  The two `' 0 cutoffs / 0 invalid `'` across all arms.
+All 216 replies were valid and none hit the token limit.
+
+- **Clean cases.** Direct and interval review each accepted `24/24` clean implementations.
+  The checklist accepted `23/24`, with one false alarm on Tencent’s `interval-merge-progress-clean`.
+- **Tencent HY4.1 Flash.** Direct review localized `11/16` bugs, the checklist `13/16` and
+  interval review `9/16`. Compared with the checklist, interval review corrected the false alarm
+  and localized one additional bug (`shift-coverage-sweep-bug2`), but lost five bug cases.
+- **DeepSeek V4.1 Flash.** Direct review and the checklist each localized `8/16` bugs.
+  Interval review gained three bug cases and lost four against the checklist, finishing at `7/16`.
 - **Mistral 5 Nano**: all arms passed `24/24` (`8/8` clean + `16/16` bug). The trial is at the
   ceiling for this route; no intervention outcome can be read from it.
 - **Calibration vs trial**: the disjoint scratch calibration was `12/18` (`66.7%`, `0` cutoffs)
@@ -104,8 +102,8 @@ verified in `check.mjs`); no raw model prose is stored in the repository.
 
 The interval-algebra review block is not a reliable improvement over a generic clause-and-trace
 checklist or unguided trace review in this format. It was cheaper per pass than the verbose
-checklist on all three routes (`0.71×–0.78×`) and recovered some valid bug cases (`+2` Tencent,
-`+3` DeepSeek), but it lost more passing control cases than it gained (`-5`, `-4`). A follow-up
+checklist on all three routes (`0.71×–0.78×`) and recovered four bug cases (one on
+Tencent and three on DeepSeek) plus one clean case. It lost nine bug cases. A follow-up
 would need a harder route/task mix (no Mistral ceiling, more late-index mutations) before testing a
 combined generic + interval checklist.
 

@@ -139,7 +139,7 @@
       },
       "decision": "retire",
       "finding": "Passes out of 24: direct-trace 19 (8/8 clean, 11/16 bug, 0 C, 0 I), spec-trace-checklist 20 (7/8 clean, 13/16 bug, 0 C, 0 I), interval-algebra-review 17 (8/8 clean, 9/16 bug; +2 valid / -5 vs checklist, +0/-2 vs direct, cost/pass ratio 0.78x).",
-      "next": "Retire the control-law invariant review block on this route because it lost passes below the length-matched checklist or direct baseline."
+      "next": "Retire interval-algebra review on this route because it passed fewer cases than the length-matched checklist."
     },
     "deepseek/deepseek-v4.1-flash-1214": {
       "direct-trace": {
@@ -213,7 +213,7 @@
       },
       "decision": "retire",
       "finding": "Passes out of 24: direct-trace 16 (8/8 clean, 8/16 bug, 0 C, 0 I), spec-trace-checklist 16 (8/8 clean, 8/16 bug, 0 C, 0 I), interval-algebra-review 15 (8/8 clean, 7/16 bug; +3 valid / -4 vs checklist, +1/-2 vs direct, cost/pass ratio 0.73x).",
-      "next": "Retire the control-law invariant review block on this route because it lost passes below the length-matched checklist or direct baseline."
+      "next": "Retire interval-algebra review on this route because it passed fewer cases than the length-matched checklist."
     },
     "mistralai/mistral-5-nano": {
       "direct-trace": {
@@ -287,9 +287,9 @@
       },
       "decision": "hold",
       "finding": "Passes out of 24: direct-trace 24 (8/8 clean, 16/16 bug, 0 C, 0 I), spec-trace-checklist 24 (8/8 clean, 16/16 bug, 0 C, 0 I), interval-algebra-review 24 (8/8 clean, 16/16 bug; +0 valid / -0 vs checklist, +0/-0 vs direct, cost/pass ratio 0.71x).",
-      "next": "Hold the control-law invariant review block on this route; inspect per-case failure kinds before another prompted review replication."
+      "next": "Hold interval-algebra review on this route until a harder case set leaves room for improvement."
     }
   },
   "finding": "Pooled passes across models: direct-trace 59/72, spec-trace-checklist 60/72, interval-algebra-review 56/72. Scored against deterministic reference-vs-implementation truth over 24 review cases (8 clean, 16 single-mutation).",
-  "next": "Use the per-model verdicts to decide whether to carry the control-law invariant review block to a build-stage replication."
+  "next": "Use the per-model verdicts to decide whether to replicate interval-algebra review at the build stage."
 }

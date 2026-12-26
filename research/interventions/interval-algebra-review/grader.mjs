@@ -1,4 +1,4 @@
-// Deterministic grader for control-law-invariant-review.
+// Deterministic grader for interval-algebra-review.
 // Reads the final JSON object of a review reply and scores `verdict` + `firstMismatchIndex`
 // against the deterministic reference-vs-implementation comparison truth for that case.
 // No model prose, provider output or code is stored here or in the trial observations.

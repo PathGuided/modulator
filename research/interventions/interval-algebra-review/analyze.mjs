@@ -145,10 +145,10 @@ export function analyze(log, trialId = TRIAL_ID) {
       finding: `Passes out of 24: direct-trace ${direct.passes} (${direct.cleanPasses}/${direct.cleanCount} clean, ${direct.bugPasses}/${direct.bugCount} bug, ${direct.cutoffs} C, ${direct.invalid} I), spec-trace-checklist ${checklist.passes} (${checklist.cleanPasses}/${checklist.cleanCount} clean, ${checklist.bugPasses}/${checklist.bugCount} bug, ${checklist.cutoffs} C, ${checklist.invalid} I), interval-algebra-review ${control.passes} (${control.cleanPasses}/${control.cleanCount} clean, ${control.bugPasses}/${control.bugCount} bug; +${control.validGains} valid / -${control.losses} vs checklist, +${control.gainsVsDirect}/-${control.lossesVsDirect} vs direct, cost/pass ratio ${ratioStr}).`,
       next:
         decision === 'advance'
-          ? 'Carry the control-law invariant review block into a build-stage multi-file controller review replication across the lower-cost routes.'
+          ? 'Replicate interval-algebra review on multi-file interval code in a build-stage trial.'
           : decision === 'retire'
-            ? 'Retire the control-law invariant review block on this route because it lost passes below the length-matched checklist or direct baseline.'
-            : 'Hold the control-law invariant review block on this route; inspect per-case failure kinds before another prompted review replication.',
+            ? 'Retire interval-algebra review on this route because it passed fewer cases than the length-matched checklist.'
+            : 'Hold interval-algebra review on this route until a harder case set leaves room for improvement.',
     };
   }
 
@@ -161,7 +161,7 @@ export function analyze(log, trialId = TRIAL_ID) {
     ...card,
     byModel,
     finding: `Pooled passes across models: ${pooled.join(', ')}. Scored against deterministic reference-vs-implementation truth over 24 review cases (8 clean, 16 single-mutation).`,
-    next: 'Use the per-model verdicts to decide whether to carry the control-law invariant review block to a build-stage replication.',
+    next: 'Use the per-model verdicts to decide whether to replicate interval-algebra review at the build stage.',
   };
 
   summarize(plan, result);
