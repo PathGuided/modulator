@@ -1,0 +1,50 @@
+{
+  "id": "shotgun-parsing",
+  "design": "prospective",
+  "stage": "build",
+  "field": "Language-theoretic security (Momot et al. IEEE SecDev 2016 total input recognizers; King 2019 parse-don't-validate)",
+  "mechanism": "Structure multi-method polymorphic-input services into a strict two-layer LangSec boundary: pure entry canonicalizers validate and normalize all raw primitive aliases, units, -0, undefined defaults, and complete batches into canonical representations stored in prototype-safe Map/Set containers before any core state method reads or mutates domain state.",
+  "hypothesis": "Centralizing input recognition into a dedicated pure entry firewall reduces cross-method shotgun-parsing inconsistencies, prototype-key collisions, coercion leaks, and partial batch mutations beyond both direct synthesis and a matched defensive-validation-everywhere active control.",
+  "trigger": "Implementing a multi-method stateful JavaScript service accepting polymorphic identifiers, paths, numeric/duration strings, batch arrays, and optional falsy overrides.",
+  "arms": {
+    "direct": "Implement createService() directly from the service specification.",
+    "defensive-everywhere": "Matched active control: explicit instruction to validate, sanitize, and normalize inputs carefully inside every method and helper before operating on state (naming whitespace/case, coercions, -0, prototype collisions, and batch atomicity).",
+    "canonical-recognizer-firewall": "LangSec two-layer boundary architecture: implement pure entry canonicalizers at the top boundary over Map/Set state containers and restrict all core domain logic exclusively to already-canonicalized values."
+  },
+  "primary": [
+    "defensive-everywhere",
+    "canonical-recognizer-firewall"
+  ],
+  "criteria": {
+    "minNetGains": 2,
+    "minImprovedTasks": 2,
+    "maxLosses": 1,
+    "maxCostPerPassRatio": 1.25
+  },
+  "tasks": [
+    "webhook-topic-router",
+    "sku-promo-checkout",
+    "dns-zone-records",
+    "metric-tag-aggregator",
+    "route-header-policy",
+    "job-lease-checkpoint",
+    "package-channel-registry",
+    "double-entry-journal-poster",
+    "typed-config-vault",
+    "room-booking-rsvp"
+  ],
+  "models": [
+    "meta/muse-ember-1.1",
+    "tencent/hy4.1-flash",
+    "deepseek/deepseek-v4.1-flash-1214",
+    "mistralai/mistral-5-nano"
+  ],
+  "repeats": 1,
+  "seed": 617482,
+  "settings": "OpenRouter pinned to meta, tencent/fp8, pareto-inference/fp8, and mistral/contributor in model order with allow_fallbacks: false. Reasoning effort minimal on Meta and Mistral, none on Tencent, low on DeepSeek. Temperature 0.2, max_tokens 24000, single-turn fenced JS output parsed via extractJsCode, seeded assignment order via paired.mjs, bounded concurrency 3, no retries on graded outputs. Stop on provider mismatch, transport error, or budget overrun.",
+  "budgetUsd": 0.35,
+  "source": "From main at e9ffe6cb. Ten newly authored disjoint polymorphic-input JavaScript services and strict canonicalization oracles in services.mjs, verified offline by check.mjs after disjoint 2-task scratch calibration.",
+  "outcome": "P requires createService() to match the reference canonical oracle across every polymorphic, prototype-key, -0, coercion-rejection, falsy-default, and batch-rollback step in node:vm (distinguishing -0 from +0 via Object.is).",
+  "decision": "Advance canonical-recognizer-firewall per model only when it meets the registered primary criteria against defensive-everywhere (>=2 net F->P gains across >=2 tasks, <=1 lost pass, <=1.25x cost per pass) and achieves at least as many passes as direct. Retire on harmful net regression (>1 lost pass or losses > validGains against defensive-everywhere); otherwise hold.",
+  "limits": "Ten self-contained single-file JavaScript services with one single-turn synthesis call per model-task-arm cell; multi-file repositories with pre-existing legacy types require refactoring existing internal call sites to accept canonicalized types."
+}

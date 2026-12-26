@@ -8,6 +8,7 @@ import { tmpdir } from 'node:os';
 import { delimiter, join } from 'node:path';
 import { describe, it } from 'node:test';
 import { fileURLToPath } from 'node:url';
+import { REVIEW_AUDIT_GUIDE } from '../src/harness/review.mjs';
 import { assertImplementsAdapter, SCHEMA_VERSIONS, validateAdapterCapabilities } from '../src/contracts/index.mjs';
 import {
   buildClaudeCodeAdapterCapabilities,
@@ -728,6 +729,7 @@ describe('Claude Code hook process', { concurrency: 4 }, () => {
     assert.match(refused.systemMessage, /review \(claude, sonnet\) passed/);
     assert.deepEqual(reviews().map(({ args }) => args.at(-1)), ['sonnet', 'opus']);
     assert.match(reviews()[0].prompt, /Request from the transcript/);
+    assert.ok(reviews()[0].prompt.includes(REVIEW_AUDIT_GUIDE));
 
     await session.edit('app.py', 'x = 4\n');
     assert.deepEqual(await session.stop(true), {});

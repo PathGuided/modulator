@@ -5,6 +5,7 @@
 import { dirname, resolve } from 'node:path';
 import { formatUnsupportedRules } from '../../packs/index.mjs';
 import { patchPaths } from '../patch-paths.mjs';
+import { formatModulatorNotes } from '../reminder-format.mjs';
 import {
   OPENCODE_VERIFIED_CAPABILITIES,
   buildOpenCodeAdapterCapabilities,
@@ -89,26 +90,32 @@ async function attach(ctx, runtime) {
     const original = failed
       ? String(event.error?.message ?? event.error)
       : content.filter((part) => part.type === 'text').map((part) => part.text).join('\n');
-    const output = { output: original, metadata: failed ? { error: true } : event.result.metadata };
+    const output = { output: original, metadata: failed ? { error: true } : event.result.metadata, modulatorNotes: [] };
     for (const [index, { tool, args }] of readCalls(event.tool, event.input).entries()) {
       await hooks['tool.execute.after'](
-        { sessionID: event.sessionID, callID: callId(event, index), tool, args, nested: event.codemode },
+        { sessionID: event.sessionID, callID: callId(event, index), tool, args, nested: event.codemode, separateNotes: true },
         output,
       );
     }
     if (output.storedPath) storedOutputs.add(dirname(output.storedPath));
-    if (output.output === original) return;
+    const formattedNotes = formatModulatorNotes(output.modulatorNotes);
+    const textChanged = output.output !== original;
+    if (!textChanged && !formattedNotes) return;
     // OpenCode shortens a long output before this hook runs and names the file with all of it.
     const fullOutput = event.result?.output?.fullOutputPath;
-    if (fullOutput && !output.output.includes(fullOutput)) {
+    if (textChanged && fullOutput && !output.output.includes(fullOutput)) {
       output.output += `\n\n[OpenCode shortened this output first. All of it is in ${fullOutput}]`;
     }
     if (failed) {
-      event.error = { message: output.output, error: event.error?.error, metadata: event.error?.metadata };
+      const message = [output.output, formattedNotes].filter((part) => part.length > 0).join('\n\n');
+      event.error = { message, error: event.error?.error, metadata: event.error?.metadata };
     } else {
+      const baseParts = textChanged
+        ? [{ type: 'text', text: output.output }, ...content.filter((part) => part.type !== 'text')]
+        : [...content];
       event.result = {
         ...event.result,
-        content: [{ type: 'text', text: output.output }, ...content.filter((part) => part.type !== 'text')],
+        content: formattedNotes ? [...baseParts, { type: 'text', text: formattedNotes }] : baseParts,
       };
     }
   });

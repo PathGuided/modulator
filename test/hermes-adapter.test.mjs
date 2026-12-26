@@ -39,6 +39,12 @@ test('Hermes keeps edits and finish checks in their own session and releases the
   const receipt = JSON.parse((await send('tool_result', { ...write, result: '{"success":true}' })).result);
   assert.equal(receipt.success, true);
   assert.match(receipt.modulator_note, /typecheck/);
+  // Plain-text (non-JSON) tool results receive unambiguous [Modulator] attribution.
+  const plainSession = { session_id: 'plain-note', model: 'offline' };
+  await send('start', plainSession);
+  await send('tool_call', { ...write, ...plainSession });
+  const plain = (await send('tool_result', { ...write, ...plainSession, result: 'Saved entry.ts' })).result;
+  assert.match(plain, /^Saved entry\.ts\n\n\[Modulator\] [\s\S]*typecheck/);
   assert.equal((await send('finish', { session_id: 'two' })).block, undefined);
   const finish = await send('finish');
   assert.equal(finish.block, true);

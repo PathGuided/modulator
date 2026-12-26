@@ -50,6 +50,7 @@ import { createStackSession, finishStackEvidence } from '../stack-session.mjs';
 import { RE_SHELL_REWRITE, SHELL_TOOLS } from '../../detectors/helpers.mjs';
 import { powerShellToPosix, readPowerShellResult } from '../../shell-command.mjs';
 import { PARENT_LIMIT_REASONS, describeUnresolvedChecks } from '../unresolved-checks.mjs';
+import { formatModulatorNotes } from '../reminder-format.mjs';
 
 const RE_SESSION_ID = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/;
 const RE_PHASE = /^[a-z0-9][a-z0-9._:-]{0,63}$/;
@@ -256,15 +257,6 @@ function reminderCarriers(entries) {
       return type === 'message' && message.role === 'toolResult' ? [`call:${boundedCallId(message.toolCallId)}`] : [];
     }),
   ]);
-}
-
-function formatSteerReminder(notes) {
-  // A filename or excerpt can contain line breaks and another apparent reminder.
-  // Only the start of each queued note may introduce a new instruction.
-  return notes.map(text => {
-    const quoted = text.replace(/\r\n|[\r\n\u2028\u2029]/g, '\n> ');
-    return /^\[modulator\b/i.test(quoted.trimStart()) ? quoted : `[Modulator] ${quoted}`;
-  }).join('\n\n');
 }
 
 // A shared prefix must not merge two long provider call IDs.
@@ -1135,7 +1127,7 @@ export function createPiHookController({
     plannedTurnCallCount = 1;
     if (pendingUserSteerMessages.length > 0 && adapter.getMode() === 'active' && typeof onUserSteer === 'function') {
       const queued = pendingUserSteerMessages.splice(0);
-      const content = formatSteerReminder(queued.map((item) => item.text));
+      const content = formatModulatorNotes(queued.map((item) => item.text));
       const callIds = [...new Set(queued.map((item) => item.callId).filter(Boolean))];
       onUserSteer(content, { call_ids: callIds });
     } else {

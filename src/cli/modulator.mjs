@@ -2,6 +2,7 @@
 // Pure-ESM CLI for PathGuided Modulator (`modulator`, alias `pi-modulator`).
 // Subcommands:
 //   init       — Detect stacks and harnesses, write `.modulator/config.json`, and print how to start.
+//   check-spec — Surface two-way spec ambiguities before a build and optionally prepend settled readings.
 //   witness    — Let another model test a change in any Git checkout with probes that Modulator runs again.
 //   summary    — Show what Modulator did in the latest session.
 //   detectors  — List all trusted detectors with events, params schema, expect support, and facts.
@@ -102,6 +103,7 @@ import {
 import { checkInitFlags, cmdInit } from './init.mjs';
 import { cmdSummary } from './session-summary.mjs';
 import { cmdWitness } from './witness.mjs';
+import { cmdCheckSpec } from './check-spec.mjs';
 
 const HELP_TEXT = `modulator — PathGuided Modulator CLI (alias: pi-modulator)
 
@@ -129,6 +131,22 @@ Commands:
                                and a .bak copy, and refuses a file inside the project
         --dry-run              Show the changes without writing any file
         --force                Replace an existing project config that differs
+        --json                 Emit structured JSON output
+
+  check-spec (<spec-path> | --spec <path>) [options]
+      List up to 12 sentences in a specification that two careful developers would implement differently,
+      with concrete A/B situations and the model's default assumption, so the author can settle them
+      before starting a build. Never auto-votes silently.
+      Options:
+        --spec <path>          Specification file to inspect (or pass as positional argument)
+        --model <provider/model[:thinking]|auto> Model to inspect the spec (recommended: the build model;
+                               default: auto)
+        --max-items <1..12>    Maximum ambiguities to list (default: 12)
+        --timeout-ms <ms>      Time limit for the model call (default: 180000)
+        --items <path>         Reuse saved --json output from an earlier check-spec run (offline)
+        --answers <path>       JSON map of item number to "A", "B", "skip", or custom text (requires --items)
+        --out <path>           Write spec copy with ## Settled readings prepended (requires --answers)
+        --force                Allow overwriting an existing --out file
         --json                 Emit structured JSON output
 
   witness (--spec <path> | --prompt <text>) [options]
@@ -389,6 +407,7 @@ const packFlags = ['stack', 'pack', 'no-universal', 'packs-dir', 'trust-store'];
 const recordFlags = ['records-dir', 'local-only', 'provider', 'model', 'mode'];
 const commands = {
   init: [1, 'cwd', 'mode', 'review-model', 'second-look', 'witness', 'write-user-config', 'dry-run', 'force'],
+  'check-spec': [2, 'spec', 'model', 'max-items', 'timeout-ms', 'items', 'answers', 'out', 'force'],
   witness: [1, 'spec', 'prompt', 'model', 'base', 'cwd', 'timeout-ms', 'save-probes'],
   summary: [1, 'session', 'file', 'records-dir'],
   detectors: [1],
@@ -2547,6 +2566,7 @@ export async function runCli(argv = process.argv.slice(2), io = {}) {
 
   try {
     if (command === 'init') return await cmdInit(flags, out);
+    if (command === 'check-spec') return await cmdCheckSpec(rest, flags, out);
     if (command === 'witness') return await cmdWitness(flags, out);
     if (command === 'summary') return cmdSessionSummary(flags, out);
     if (command === 'detectors') return cmdDetectors(flags, out);

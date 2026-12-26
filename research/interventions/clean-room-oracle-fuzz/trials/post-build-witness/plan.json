@@ -1,0 +1,52 @@
+{
+  "id": "post-build-witness",
+  "design": "prospective",
+  "stage": "decision",
+  "field": "IBM Clean-Room Software Engineering (Harlan Mills, Dyer & Linger 1987) & Hoare/Lamport Refinement Differential Testing (Hoare 1972; Lamport 1994; McKeeman 1998)",
+  "mechanism": "Replace white-box 3-probe static code witnessing (--witness self) and retired blind 3-probe static witnessing with a Clean-Room Blind Reference-Oracle Differential Witness that sees only (Spec, PublicSignature) and emits a 15-35 line unoptimized NaiveOracle plus a 200-trace seeded PRNG differential fuzzer, invoking Call-2 repair only when a concrete divergence trace is thrown.",
+  "hypothesis": "Blinding the witness to CandidateImpl while shifting its task from guessing 3 static hand-computed unit probes to executing a 200-trace brute-force NaiveOracle differential fuzzer breaks both code-anchoring and static-probe path sparsity: catching and rescuing subtle multi-step stateful bugs missed by code-visible-3probe-witness and blind-3probe-witness while keeping false alarms near zero on valid optimized builds.",
+  "trigger": "Post-build verification witness gate on stateful or indexed data-structure and algorithmic implementations with an explicit public class/module contract.",
+  "arms": {
+    "code-visible-3probe-witness": "Shipped white-box witness baseline (--witness self): Call 1 sees (Spec, CandidateImpl) and writes function runWitness(Impl) with up to 3 deterministic probes; host executes against CandidateImpl in node:vm and runs Call 2 repair only if runWitness throws.",
+    "blind-3probe-witness": "Clean-room static-probe active control: Call 1 sees only (Spec, PublicSignature) (blinded to CandidateImpl) and writes function runWitness(Impl) with up to 3 deterministic probes; Call 2 repairs CandidateImpl only if runWitness throws.",
+    "clean-room-oracle-fuzz": "Clean-Room Reference-Oracle Differential Witness: Call 1 sees only (Spec, PublicSignature) (blinded to CandidateImpl) and writes a 15-35 line brute-force NaiveOracle + 200-trace seeded PRNG differential fuzzer inside function runWitness(Impl); Call 2 repairs CandidateImpl given the first minimal diverging trace only if runWitness throws."
+  },
+  "primary": [
+    "code-visible-3probe-witness",
+    "clean-room-oracle-fuzz"
+  ],
+  "tasks": [
+    "wfq-packet-scheduler-bug",
+    "reversible-sequence-treap-bug",
+    "expiring-work-lease-queue-bug",
+    "sparse-cross-matrix-bug",
+    "skyline-dominance-index-bug",
+    "consistent-hash-cap-ring-bug",
+    "sparse-booking-calendar-bug",
+    "nested-tx-secindex-bug",
+    "max-subarray-segtree-bug",
+    "fenwick-zero-budget-ok",
+    "ring-minmax-mean-ok",
+    "lazy-xor-popcount-ok"
+  ],
+  "models": [
+    "meta/muse-ember-1.1",
+    "tencent/hy4.1-flash",
+    "deepseek/deepseek-v4.1-flash-1214",
+    "mistralai/mistral-5-nano"
+  ],
+  "repeats": 1,
+  "seed": 2026122607,
+  "settings": "Pinned OpenRouter providers (allow_fallbacks: false): meta/muse-ember-1.1 @ Meta (effort: minimal), tencent/hy4.1-flash @ Tencent fp8 (effort: none to prevent 24k think-cutoff), deepseek/deepseek-v4.1-flash-1214 @ Pareto Inference fp8 (effort: low), mistralai/mistral-5-nano @ Mistral (effort: minimal); temperature: 0, maxTokens: 24000, fenced js extraction, node:vm witness timeout 600ms, 2-gate independent grader (200-trace hidden oracle + <=160ms large-N complexity gate).",
+  "budgetUsd": 0.38,
+  "criteria": {
+    "minNetGains": 2,
+    "minImprovedTasks": 2,
+    "maxLosses": 1,
+    "maxCostPerPassRatio": 1.5
+  },
+  "source": "5811c9ea (modulator main) follow-up to clean-room-blind-witness (retired 0/4) and refinement-model-fuzzing.",
+  "outcome": "Independent two-gate pass (P) requiring both 100% agreement with a 200-trace hidden specification oracle and passing a large-N node:vm asymptotic complexity benchmark (<=160ms, rejecting O(N) naive cheats); otherwise F, I (no extractable JS block), or C (length cutoff).",
+  "decision": "Advance per model if clean-room-oracle-fuzz achieves >= +2 net valid gains across >= 2 distinct tasks over code-visible-3probe-witness with <= 1 loss and <= 1.5x cost per pass; hold when positive or cost-neutral without crossing all thresholds; retire if harmful.",
+  "limits": "Evaluates self-contained single-class stateful/indexed JS algorithms where a brute-force reference oracle fits in 15-35 lines; tasks without a compact reference state model (parsers, wire codecs, structural diff/patchers) are evaluated separately in adjoint-roundtrip-fuzz."
+}

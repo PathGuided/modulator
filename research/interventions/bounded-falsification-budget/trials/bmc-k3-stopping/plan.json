@@ -1,0 +1,46 @@
+{
+  "id": "bmc-k3-stopping",
+  "design": "prospective",
+  "stage": "decision",
+  "field": "Formal verification (Bounded Model Checking, Biere et al. 1999) and anytime reasoning stopping rules (Zilberstein 1996)",
+  "mechanism": "Reframe single-call static specification review from unbounded universal correctness proving to depth-bounded concrete falsification (BMC(k = 3)): select at most k = 3 highest-risk cross-helper transition boundaries, test 1 concrete in-domain input vector on each, require a concrete violating input vector to reject, and stop immediately with accept if all 3 checks hold rather than attempting an exhaustive universal proof.",
+  "hypothesis": "Replacing unbounded correctness verification and generic conciseness nudges with an explicit BMC(k = 3) concrete-counterexample stopping rule eliminates universal-proof reasoning loops and 24k-token cutoffs on valid (-ok) multi-helper modules—either increasing net correct verdicts by >=2 over both controls or cutting cost per correct verdict by >=25% over both controls—without increasing false approvals on defective (-bug) modules.",
+  "trigger": "Single-call static code review of a 4-to-5-helper JavaScript module against a six-clause behavioral contract where sandbox execution is unavailable.",
+  "arms": {
+    "unbounded-direct": "Standard single-call specification-versus-code review returning JSON {verdict, clause}.",
+    "brief-verdict-nudge": "Matched single-call conciseness active control instructing the reviewer to keep analysis concise and avoid repetition before returning JSON {verdict, clause}.",
+    "bmc-k3-falsifier": "Single-call depth-bounded falsifier (k = 3) testing at most 3 concrete in-domain input vectors at high-risk cross-helper boundaries, requiring a concrete counterexample to reject and halting immediately with accept if none of the 3 fails."
+  },
+  "primary": [
+    "brief-verdict-nudge",
+    "bmc-k3-falsifier"
+  ],
+  "tasks": [
+    "ring-buffer-bug",
+    "ring-buffer-ok",
+    "dependency-lock-bug",
+    "dependency-lock-ok",
+    "tiered-commission-bug",
+    "tiered-commission-ok",
+    "ttl-lru-cache-bug",
+    "ttl-lru-cache-ok",
+    "window-aggregator-bug",
+    "window-aggregator-ok",
+    "saga-compensator-bug",
+    "saga-compensator-ok"
+  ],
+  "models": [
+    "meta/muse-ember-1.1",
+    "tencent/hy4.1-flash",
+    "deepseek/deepseek-v4.1-flash-1214",
+    "mistralai/mistral-5-nano"
+  ],
+  "seed": 914207,
+  "repeats": 1,
+  "settings": "OpenRouter with allow_fallbacks: false, pinned strictly to meta, tencent/fp8, pareto-inference/fp8, and mistral/contributor respectively. Standard pinned reasoning effort: minimal for Meta and Mistral, low for Tencent and DeepSeek. Fresh independent single-turn calls at temperature 0.2, max_tokens 24000, bounded concurrency 2. Enforce live provider attribution and budgetUsd ceiling.",
+  "budgetUsd": 0.3,
+  "source": "Twelve prospective tasks across six disjoint multi-helper domains (ring-buffer, dependency-lock, tiered-commission, ttl-lru-cache, window-aggregator, saga-compensator), balanced 6 buggy (-bug) and 6 valid non-standard (-ok), strictly disjoint from Track A domains and scratch traffic-shaper calibration. Every fixture is verified offline in check.mjs via 1,800+ node:vm runs against independent reference oracles.",
+  "outcome": "A pass (P) requires exact JSON verdict ('accept' with clause null on -ok tasks; 'reject' with exact violated clause C1..C6 on -bug tasks). Track passes, false accepts, false rejects, wrong-clause rejections, invalid replies (I), length cutoffs (C), input/output/reasoning tokens, total USD, and USD per correct verdict across all three arms.",
+  "decision": "Evaluate per model route independently. Advance bmc-k3-falsifier iff it achieves >=10/12 correct verdicts with 0 cutoffs, does not increase false approvals (falseAccepts <= min(unbounded-direct, brief-verdict-nudge)), incurs <=1 task loss against each control, and beats BOTH unbounded-direct and brief-verdict-nudge either by >=2 net pass gains with non-increasing cost per pass or by >=25% cost-per-pass reduction with non-inferior accuracy (passes >= max(unbounded-direct, brief-verdict-nudge)). Retire if false approvals increase by >=2 over either control or net passes drop by >=2 against either control; otherwise hold.",
+  "limits": "Single-file 4-to-5-helper modules (100-185 lines) with explicit six-clause contracts; single draw per task/arm/model (144 calls). Bugs requiring >3 rare boundary probes or deep algebraic invariants could slip past k = 3 concrete checks."
+}

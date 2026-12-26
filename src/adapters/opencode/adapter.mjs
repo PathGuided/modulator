@@ -27,6 +27,7 @@ import { withoutFindingDetails } from '../pi/isolated-review.mjs';
 import { reviewFinishFields } from '../pi/spawn-review.mjs';
 import { createStackSession, fileCheckRules, finishStackEvidence, stackDigestRoles } from '../stack-session.mjs';
 import { describeUnresolvedChecks } from '../unresolved-checks.mjs';
+import { formatModulatorNotes } from '../reminder-format.mjs';
 import { parseCommaList, parseStackChoice, pickEnv } from '../env.mjs';
 import { transformOutput } from '../dsh/adapter.mjs';
 import { createAdapterRecordStore } from '../records.mjs';
@@ -1296,7 +1297,15 @@ export function createOpenCodeHookController({
 
     if (currentMode !== 'active' || (notes.length === 0 && text === rawText)) return;
 
-    output.output = [text, ...notes].filter((part) => part.length > 0).join('\n\n');
+    if (input.separateNotes === true) {
+      output.output = text;
+      if (notes.length > 0) {
+        output.modulatorNotes = [...(Array.isArray(output.modulatorNotes) ? output.modulatorNotes : []), ...notes];
+      }
+    } else {
+      const formattedNotes = formatModulatorNotes(notes);
+      output.output = [text, formattedNotes].filter((part) => part.length > 0).join('\n\n');
+    }
     if (storedPath) output.storedPath = storedPath;
   }
 
@@ -1356,7 +1365,7 @@ export function createOpenCodeHookController({
 
         if (currentMode !== 'active' || notes.length === 0) continue;
 
-        const combined = notes.join('\n\n');
+        const combined = formatModulatorNotes(notes);
         const suffix = rawErr.length > 0 ? `\n\n${combined}` : combined;
         st.deliveredErrorNotes.set(callId, suffix);
         part.state.error = `${rawErr}${suffix}`;
