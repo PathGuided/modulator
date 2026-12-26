@@ -1,0 +1,296 @@
+{
+  "planHash": "15ae57895034bb82d3595f015af36e1b4c99fa880f2fe5fd4f74a5f1b6017923",
+  "date": "2026-12-26",
+  "scores": [
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "direct-trace",
+      "marks": "PFPFPFPFPFPPPFPFPFPF",
+      "usd": 0.0018493165,
+      "elapsedMs": 57510
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "spec-trace-checklist",
+      "marks": "PPPPPPPPPPPPPPPFPPPP",
+      "usd": 0.004591198,
+      "elapsedMs": 114902
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "control-law-invariant-review",
+      "marks": "PFPFPFPFPFPPPPPFPFPF",
+      "usd": 0.002024607,
+      "elapsedMs": 59364
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "direct-trace",
+      "marks": "PFPFPFPFPFPFPFPFPFPF",
+      "usd": 0.00241037352,
+      "elapsedMs": 43889
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "spec-trace-checklist",
+      "marks": "PPPFPFPFPFPFPFPFPFPF",
+      "usd": 0.005038967952,
+      "elapsedMs": 100034
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "control-law-invariant-review",
+      "marks": "PFPFPFPFPFPPPFPFPFPF",
+      "usd": 0.002644106976,
+      "elapsedMs": 52522
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "direct-trace",
+      "marks": "PPPPPPPPPPPPPPPPPPPF",
+      "usd": 0.0040764,
+      "elapsedMs": 80634
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "spec-trace-checklist",
+      "marks": "PPPPPPPPPPPPPFPPPFPP",
+      "usd": 0.00527352,
+      "elapsedMs": 111556
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "control-law-invariant-review",
+      "marks": "PPPPPPPPPPPPPFPPPPPP",
+      "usd": 0.00427848,
+      "elapsedMs": 84792
+    }
+  ],
+  "byModel": {
+    "tencent/hy4.1-flash": {
+      "direct-trace": {
+        "passes": 11,
+        "cleanPasses": 10,
+        "cleanCount": 10,
+        "bugPasses": 1,
+        "bugCount": 10,
+        "cutoffs": 0,
+        "invalid": 0,
+        "failures": 9,
+        "falseAlarms": 0,
+        "missedBugs": 5,
+        "wrongIndex": 4,
+        "usd": 0.0018493165,
+        "perPass": 0.00016811968181818182
+      },
+      "spec-trace-checklist": {
+        "passes": 19,
+        "cleanPasses": 10,
+        "cleanCount": 10,
+        "bugPasses": 9,
+        "bugCount": 10,
+        "cutoffs": 0,
+        "invalid": 0,
+        "failures": 1,
+        "falseAlarms": 0,
+        "missedBugs": 1,
+        "wrongIndex": 0,
+        "usd": 0.004591198,
+        "perPass": 0.00024164200000000003,
+        "gains": 8,
+        "validGains": 8,
+        "losses": 0,
+        "cleanGains": 0,
+        "bugGains": 8
+      },
+      "control-law-invariant-review": {
+        "passes": 12,
+        "cleanPasses": 10,
+        "cleanCount": 10,
+        "bugPasses": 2,
+        "bugCount": 10,
+        "cutoffs": 0,
+        "invalid": 0,
+        "failures": 8,
+        "falseAlarms": 0,
+        "missedBugs": 3,
+        "wrongIndex": 5,
+        "usd": 0.002024607,
+        "perPass": 0.00016871724999999998,
+        "gains": 0,
+        "validGains": 0,
+        "losses": 7,
+        "cleanGains": 0,
+        "bugGains": 0,
+        "gainsVsDirect": 1,
+        "validGainsVsDirect": 1,
+        "lossesVsDirect": 0
+      },
+      "assessment": {
+        "status": "harmful",
+        "validGains": 0,
+        "losses": 7,
+        "improvedTasks": 0,
+        "costPerPassRatioVsChecklist": 0.6982116105643885,
+        "reasons": [
+          "net gains",
+          "distinct improved tasks",
+          "regressions"
+        ]
+      },
+      "decision": "retire",
+      "finding": "Passes out of 20: direct-trace 11 (10/10 clean, 1/10 bug, 0 C, 0 I), spec-trace-checklist 19 (10/10 clean, 9/10 bug, 0 C, 0 I), control-law-invariant-review 12 (10/10 clean, 2/10 bug; +0 valid / -7 vs checklist, +1/-0 vs direct, cost/pass ratio 0.70x).",
+      "next": "Retire the control-law invariant review block on this route because it lost passes below the length-matched checklist or direct baseline."
+    },
+    "deepseek/deepseek-v4.1-flash-1214": {
+      "direct-trace": {
+        "passes": 10,
+        "cleanPasses": 10,
+        "cleanCount": 10,
+        "bugPasses": 0,
+        "bugCount": 10,
+        "cutoffs": 0,
+        "invalid": 0,
+        "failures": 10,
+        "falseAlarms": 0,
+        "missedBugs": 1,
+        "wrongIndex": 9,
+        "usd": 0.00241037352,
+        "perPass": 0.000241037352
+      },
+      "spec-trace-checklist": {
+        "passes": 11,
+        "cleanPasses": 10,
+        "cleanCount": 10,
+        "bugPasses": 1,
+        "bugCount": 10,
+        "cutoffs": 0,
+        "invalid": 0,
+        "failures": 9,
+        "falseAlarms": 0,
+        "missedBugs": 4,
+        "wrongIndex": 5,
+        "usd": 0.005038967952,
+        "perPass": 0.0004580879956363636,
+        "gains": 1,
+        "validGains": 1,
+        "losses": 0,
+        "cleanGains": 0,
+        "bugGains": 1
+      },
+      "control-law-invariant-review": {
+        "passes": 11,
+        "cleanPasses": 10,
+        "cleanCount": 10,
+        "bugPasses": 1,
+        "bugCount": 10,
+        "cutoffs": 0,
+        "invalid": 0,
+        "failures": 9,
+        "falseAlarms": 0,
+        "missedBugs": 1,
+        "wrongIndex": 8,
+        "usd": 0.002644106976,
+        "perPass": 0.00024037336145454544,
+        "gains": 1,
+        "validGains": 1,
+        "losses": 1,
+        "cleanGains": 0,
+        "bugGains": 1,
+        "gainsVsDirect": 1,
+        "validGainsVsDirect": 1,
+        "lossesVsDirect": 0
+      },
+      "assessment": {
+        "status": "inconclusive",
+        "validGains": 1,
+        "losses": 1,
+        "improvedTasks": 1,
+        "costPerPassRatioVsChecklist": 0.52473185009056,
+        "reasons": [
+          "net gains",
+          "distinct improved tasks"
+        ]
+      },
+      "decision": "hold",
+      "finding": "Passes out of 20: direct-trace 10 (10/10 clean, 0/10 bug, 0 C, 0 I), spec-trace-checklist 11 (10/10 clean, 1/10 bug, 0 C, 0 I), control-law-invariant-review 11 (10/10 clean, 1/10 bug; +1 valid / -1 vs checklist, +1/-0 vs direct, cost/pass ratio 0.52x).",
+      "next": "Hold the control-law invariant review block on this route; inspect per-case failure kinds before another prompted review replication."
+    },
+    "mistralai/mistral-5-nano": {
+      "direct-trace": {
+        "passes": 19,
+        "cleanPasses": 10,
+        "cleanCount": 10,
+        "bugPasses": 9,
+        "bugCount": 10,
+        "cutoffs": 0,
+        "invalid": 0,
+        "failures": 1,
+        "falseAlarms": 0,
+        "missedBugs": 1,
+        "wrongIndex": 0,
+        "usd": 0.0040764,
+        "perPass": 0.00021454736842105264
+      },
+      "spec-trace-checklist": {
+        "passes": 18,
+        "cleanPasses": 10,
+        "cleanCount": 10,
+        "bugPasses": 8,
+        "bugCount": 10,
+        "cutoffs": 0,
+        "invalid": 0,
+        "failures": 2,
+        "falseAlarms": 0,
+        "missedBugs": 2,
+        "wrongIndex": 0,
+        "usd": 0.00527352,
+        "perPass": 0.00029297333333333335,
+        "gains": 1,
+        "validGains": 1,
+        "losses": 2,
+        "cleanGains": 0,
+        "bugGains": 1
+      },
+      "control-law-invariant-review": {
+        "passes": 19,
+        "cleanPasses": 10,
+        "cleanCount": 10,
+        "bugPasses": 9,
+        "bugCount": 10,
+        "cutoffs": 0,
+        "invalid": 0,
+        "failures": 1,
+        "falseAlarms": 0,
+        "missedBugs": 1,
+        "wrongIndex": 0,
+        "usd": 0.0042784799999999994,
+        "perPass": 0.0002251831578947368,
+        "gains": 1,
+        "validGains": 1,
+        "losses": 0,
+        "cleanGains": 0,
+        "bugGains": 1,
+        "gainsVsDirect": 1,
+        "validGainsVsDirect": 1,
+        "lossesVsDirect": 1
+      },
+      "assessment": {
+        "status": "inconclusive",
+        "validGains": 1,
+        "losses": 0,
+        "improvedTasks": 1,
+        "costPerPassRatioVsChecklist": 0.7686131544215749,
+        "reasons": [
+          "net gains",
+          "distinct improved tasks"
+        ]
+      },
+      "decision": "hold",
+      "finding": "Passes out of 20: direct-trace 19 (10/10 clean, 9/10 bug, 0 C, 0 I), spec-trace-checklist 18 (10/10 clean, 8/10 bug, 0 C, 0 I), control-law-invariant-review 19 (10/10 clean, 9/10 bug; +1 valid / -0 vs checklist, +1/-1 vs direct, cost/pass ratio 0.77x).",
+      "next": "Hold the control-law invariant review block on this route; inspect per-case failure kinds before another prompted review replication."
+    }
+  },
+  "finding": "Pooled passes across models: direct-trace 40/60, spec-trace-checklist 48/60, control-law-invariant-review 42/60. Scored against deterministic reference-vs-implementation truth over 20 review cases (10 clean, 10 single-mutation).",
+  "next": "Use the per-model verdicts to decide whether to carry the control-law invariant review block to a build-stage replication."
+}

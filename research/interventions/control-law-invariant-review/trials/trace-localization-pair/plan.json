@@ -1,0 +1,59 @@
+{
+  "id": "trace-localization-pair",
+  "design": "prospective",
+  "stage": "decision",
+  "field": "Control theory and formal verification (Åström & Rundqwist 1985 / Åström & Hägglund 2006 anti-windup; Schmitt 1938 hysteresis; Little 1961 queuing; Jacobson 1988 AIMD; Turner 1986 GCRA)",
+  "mechanism": "Append a control-law invariant review block to a single-call static review of a controller implementation and one input trace: the reviewer checks saturation-before-integration and back-calculation guards, dual-threshold hysteresis latches with dwell, Little's-law capacity and watermark ordering, and slew/AIMD/GCRA ledger rules, writes an event-by-event trace of those state variables, and locates the first diverging snapshot index.",
+  "hypothesis": "Compared with a length-matched generic specification clause-and-trace checklist, the control-law invariant review block increases exact verdict plus first-mismatch-index accuracy by >=2 net cases per model at <=1.35x cost per pass while remaining non-inferior to unguided trace review.",
+  "trigger": "After a controller implementation and one concrete input trace exist, before accepting the implementation.",
+  "arms": {
+    "direct-trace": "Unguided review: asks whether the implementation produces exactly the specified snapshots for the given input and requires a trace line per event index plus a final JSON verdict and first-mismatch index.",
+    "spec-trace-checklist": "Length-matched active control (primary[0]): adds a generic specification clause-and-trace checklist (input/snapshot fields, comparison bounds, order of operations, resets, event-by-event walk) before the same trace-and-JSON format.",
+    "control-law-invariant-review": "Treatment (primary[1]): adds a control-law invariant review checklist (Åström anti-windup, Schmitt-trigger hysteresis, Little's-law backpressure, slew/AIMD/GCRA ledger rules) and walks those state variables to the first divergent snapshot before the same trace-and-JSON format."
+  },
+  "primary": [
+    "spec-trace-checklist",
+    "control-law-invariant-review"
+  ],
+  "tasks": [
+    "autoscaler-conditional-integration-clean",
+    "autoscaler-conditional-integration-bug",
+    "furnace-pid-back-calculation-clean",
+    "furnace-pid-back-calculation-bug",
+    "thermostat-schmitt-stages-clean",
+    "thermostat-schmitt-stages-bug",
+    "queue-littles-law-watermarks-clean",
+    "queue-littles-law-watermarks-bug",
+    "token-bucket-debt-clamp-clean",
+    "token-bucket-debt-clamp-bug",
+    "retry-storm-token-budget-clean",
+    "retry-storm-token-budget-bug",
+    "congestion-aimd-cooldown-clean",
+    "congestion-aimd-cooldown-bug",
+    "admission-slew-integrator-clean",
+    "admission-slew-integrator-bug",
+    "circuit-breaker-window-hysteresis-clean",
+    "circuit-breaker-window-hysteresis-bug",
+    "gcra-virtual-scheduling-clean",
+    "gcra-virtual-scheduling-bug"
+  ],
+  "models": [
+    "tencent/hy4.1-flash",
+    "deepseek/deepseek-v4.1-flash-1214",
+    "mistralai/mistral-5-nano"
+  ],
+  "seed": 731492,
+  "repeats": 1,
+  "settings": "OpenRouter with allow_fallbacks: false, pinned strictly to tencent/fp8, pareto-inference/fp8, and mistral/contributor respectively (omitting higher-cost meta/muse-ember-1.1 per portfolio cost-allocation gate). Minimum-supported reasoning effort per endpoint (none on Tencent HY4.1 Flash and DeepSeek V4.1 Flash 1214; minimal on Mistral 5 Nano). Single independent call per case at temperature 0, max_tokens 24000, bounded concurrency 3.",
+  "budgetUsd": 0.2,
+  "criteria": {
+    "minNetGains": 2,
+    "minImprovedTasks": 2,
+    "maxLosses": 1,
+    "maxCostPerPassRatio": 1.35
+  },
+  "source": "Twenty prospective review cases across ten comment-free JavaScript controller families (autoscaler, PID furnace, thermostat, bounded queue, token bucket, retry controller, AIMD congestion window, admission slew integrator, circuit breaker, GCRA limiter), one clean and one single-mutation case each, strictly disjoint from the scratch calibration tasks (calib-valve-regulator, calib-probe-thermostat) and from prior controller studies (harel-hierarchical-statecharts, mealy-typestate-automaton, schedule-boundaries). Truth is computed deterministically in cases.mjs and verified in check.mjs by executing reference and case code on the case input.",
+  "outcome": "Mark P iff the parsed final JSON verdict and firstMismatchIndex exactly match deterministic reference-vs-implementation execution on the case input; mark C on finish_reason === \"length\" cutoff; mark I on missing or invalid JSON; mark F otherwise (false_alarm, missed_bug, wrong_index).",
+  "decision": "Evaluate per model route against spec-trace-checklist under registered criteria (minNetGains: 2, minImprovedTasks: 2, maxLosses: 1, maxCostPerPassRatio: 1.35), additionally requiring non-inferior passes against direct-trace to advance; retire if losses > validGains against spec-trace-checklist or control-law-invariant-review passes < Math.min(direct-trace.passes, spec-trace-checklist.passes); otherwise hold.",
+  "limits": "Twenty single-call frozen review cases (repeats: 1, 180 cells across three lower-cost pinned OpenRouter endpoints). The reviewer has no execution tools, so index localization depends on mental simulation and reasoning setting; case complexity is limited to 2-4 snapshot fields."
+}
