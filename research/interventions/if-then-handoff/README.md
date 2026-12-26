@@ -18,3 +18,9 @@ The [plan](trials/required-work/plan.json) required both models to finish correc
 The table counts **correct finishes when the work was already complete**. Each column includes two repetitions each of a dependency and a migration. HY4.1 Flash hit the output limit once under each reminder on the dependency. The other misses were unnecessary commands.
 
 On the two companion tasks where a change was required, both models proposed an accepted command every time (24/24 across all conditions). No proposed commands ran. The 48 OpenRouter requests cost $0.025415056 on Meta and Tencent. These are repeated decisions on public examples, with no evidence about the quality of finished patches.
+
+## Replication on fresh handoffs
+
+The [replication plan](trials/fresh-handoffs/plan.json) required two corrections over prose per model. With each reminder, both models finished all four completed tasks correctly and chose all four required commands. Prose left no room to improve, so [both models remain on hold](trials/fresh-handoffs/result.json).
+
+With silence, Ember proposed one unnecessary command on the completed migration and Flash passed all eight cases. These tickets supplied the exact authorized command, which may have made the decisions easier. A follow-up could leave command selection to the agent. The 48 OpenRouter requests cost $0.0077319675.
