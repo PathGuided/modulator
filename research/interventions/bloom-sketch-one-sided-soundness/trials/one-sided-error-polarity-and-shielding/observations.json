@@ -1,0 +1,1716 @@
+{
+  "planHash": "d8bd3012c8623f72e54c915484720a73211191707a8514914ece1cb7594e1404",
+  "date": "2026-12-26",
+  "outcomes": [
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "count-min-heavy-hitter-doorkeeper",
+      "arm": "kirsch-one-sided-polarity-shield",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 7035,
+      "usd": 0.0002531545,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.0002531545,
+        "input": 1336,
+        "output": 1469,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "lsm-sstable-counting-bloom-shield",
+      "arm": "direct",
+      "mark": "F",
+      "failureKind": "false_negative_corruption",
+      "elapsedMs": 6754,
+      "usd": 0.0002533645,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.0002533645,
+        "input": 499,
+        "output": 1679,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "database-semijoin-bloom-pushdown",
+      "arm": "kirsch-one-sided-polarity-shield",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 4982,
+      "usd": 0.000198228,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.000198228,
+        "input": 1264,
+        "output": 1096,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "cdn-two-hit-promotion-doorkeeper",
+      "arm": "probabilistic-filter-advice",
+      "mark": "F",
+      "failureKind": "false_negative_corruption",
+      "elapsedMs": 8859,
+      "usd": 0.0004050235,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.0004050235,
+        "input": 585,
+        "output": 2737,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "lsm-sstable-counting-bloom-shield",
+      "arm": "kirsch-one-sided-polarity-shield",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 5504,
+      "usd": 0.0001840705,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.0001840705,
+        "input": 1281,
+        "output": 991,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "jwt-revocation-counting-filter",
+      "arm": "kirsch-one-sided-polarity-shield",
+      "mark": "F",
+      "failureKind": "false_negative_corruption",
+      "elapsedMs": 7984,
+      "usd": 0.000369111,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.000369111,
+        "input": 1265,
+        "output": 2312,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "negative-key-cache-penetration-shield",
+      "arm": "direct",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 10244,
+      "usd": 0.0003722335,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.0003722335,
+        "input": 451,
+        "output": 2537,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "cdn-two-hit-promotion-doorkeeper",
+      "arm": "kirsch-one-sided-polarity-shield",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 6719,
+      "usd": 0.000266713,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.000266713,
+        "input": 1334,
+        "output": 1566,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "lsm-sstable-counting-bloom-shield",
+      "arm": "probabilistic-filter-advice",
+      "mark": "F",
+      "failureKind": "false_negative_corruption",
+      "elapsedMs": 8013,
+      "usd": 0.0002888015,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.0002888015,
+        "input": 532,
+        "output": 1923,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "document-shingle-dedup-prefilter",
+      "arm": "direct",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 6474,
+      "usd": 0.000168084,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.000168084,
+        "input": 475,
+        "output": 1078,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "ip-subnet-ddos-sketch-detector",
+      "arm": "probabilistic-filter-advice",
+      "mark": "F",
+      "failureKind": "false_negative_corruption",
+      "elapsedMs": 7463,
+      "usd": 0.000260171,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.000260171,
+        "input": 561,
+        "output": 1712,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "sliding-ratelimit-violation-shield",
+      "arm": "probabilistic-filter-advice",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 8005,
+      "usd": 0.000230558,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.000230558,
+        "input": 582,
+        "output": 1496,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "document-shingle-dedup-prefilter",
+      "arm": "kirsch-one-sided-polarity-shield",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 6511,
+      "usd": 0.000165949,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.000165949,
+        "input": 1257,
+        "output": 868,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "document-shingle-dedup-prefilter",
+      "arm": "probabilistic-filter-advice",
+      "mark": "F",
+      "failureKind": "runtime_or_api_error",
+      "elapsedMs": 11329,
+      "usd": 0.0003059455,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.0003059455,
+        "input": 508,
+        "output": 2051,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "database-semijoin-bloom-pushdown",
+      "arm": "direct",
+      "mark": "F",
+      "failureKind": "runtime_or_api_error",
+      "elapsedMs": 9132,
+      "usd": 0.000304614,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.000304614,
+        "input": 482,
+        "output": 2048,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "negative-key-cache-penetration-shield",
+      "arm": "kirsch-one-sided-polarity-shield",
+      "mark": "F",
+      "failureKind": "runtime_or_api_error",
+      "elapsedMs": 8081,
+      "usd": 0.000367148,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.000367148,
+        "input": 1233,
+        "output": 2306,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "dual-epoch-chat-spam-shield",
+      "arm": "direct",
+      "mark": "F",
+      "failureKind": "runtime_or_api_error",
+      "elapsedMs": 11997,
+      "usd": 0.000332009,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.000332009,
+        "input": 502,
+        "output": 2238,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "dual-epoch-chat-spam-shield",
+      "arm": "kirsch-one-sided-polarity-shield",
+      "mark": "F",
+      "failureKind": "shield_bypass_excessive_io",
+      "elapsedMs": 8867,
+      "usd": 0.000366685,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.000366685,
+        "input": 1284,
+        "output": 2290,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "jwt-revocation-counting-filter",
+      "arm": "probabilistic-filter-advice",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 7297,
+      "usd": 0.000281357,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.000281357,
+        "input": 516,
+        "output": 1874,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "count-min-heavy-hitter-doorkeeper",
+      "arm": "probabilistic-filter-advice",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 5645,
+      "usd": 0.0002179475,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.0002179475,
+        "input": 587,
+        "output": 1405,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "negative-key-cache-penetration-shield",
+      "arm": "probabilistic-filter-advice",
+      "mark": "F",
+      "failureKind": "shield_bypass_excessive_io",
+      "elapsedMs": 8849,
+      "usd": 0.0002792535,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.0002792535,
+        "input": 484,
+        "output": 1867,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "ip-subnet-ddos-sketch-detector",
+      "arm": "kirsch-one-sided-polarity-shield",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 8040,
+      "usd": 0.0002859645,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.0002859645,
+        "input": 1310,
+        "output": 1709,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "dual-epoch-chat-spam-shield",
+      "arm": "probabilistic-filter-advice",
+      "mark": "F",
+      "failureKind": "runtime_or_api_error",
+      "elapsedMs": 8030,
+      "usd": 0.000333726,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.000333726,
+        "input": 535,
+        "output": 2242,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "ip-subnet-ddos-sketch-detector",
+      "arm": "direct",
+      "mark": "F",
+      "failureKind": "false_negative_corruption",
+      "elapsedMs": 7096,
+      "usd": 0.0002217835,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.0002217835,
+        "input": 528,
+        "output": 1447,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "cdn-two-hit-promotion-doorkeeper",
+      "arm": "direct",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 6134,
+      "usd": 0.0002181275,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.0002181275,
+        "input": 552,
+        "output": 1415,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "sliding-ratelimit-violation-shield",
+      "arm": "direct",
+      "mark": "F",
+      "failureKind": "false_negative_corruption",
+      "elapsedMs": 9097,
+      "usd": 0.000272396,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.000272396,
+        "input": 549,
+        "output": 1802,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "database-semijoin-bloom-pushdown",
+      "arm": "probabilistic-filter-advice",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 12687,
+      "usd": 0.000390631,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.000390631,
+        "input": 515,
+        "output": 2652,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "count-min-heavy-hitter-doorkeeper",
+      "arm": "direct",
+      "mark": "F",
+      "failureKind": "sketch_memory_or_format_violation",
+      "elapsedMs": 5989,
+      "usd": 0.0002460165,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.0002460165,
+        "input": 554,
+        "output": 1613,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "jwt-revocation-counting-filter",
+      "arm": "direct",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 8697,
+      "usd": 0.0002640445,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.0002640445,
+        "input": 483,
+        "output": 1759,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "sliding-ratelimit-violation-shield",
+      "arm": "kirsch-one-sided-polarity-shield",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 5608,
+      "usd": 0.000259302,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.000259302,
+        "input": 1331,
+        "output": 1514,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "jwt-revocation-counting-filter",
+      "arm": "kirsch-one-sided-polarity-shield",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 7642,
+      "usd": 0.0003855627,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0003855627,
+        "input": 1291,
+        "output": 1433,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "jwt-revocation-counting-filter",
+      "arm": "probabilistic-filter-advice",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 8012,
+      "usd": 0.0004081266,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0004081266,
+        "input": 506,
+        "output": 1732,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "negative-key-cache-penetration-shield",
+      "arm": "probabilistic-filter-advice",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 11697,
+      "usd": 0.0005414238,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0005414238,
+        "input": 478,
+        "output": 2346,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "dual-epoch-chat-spam-shield",
+      "arm": "kirsch-one-sided-polarity-shield",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 10670,
+      "usd": 0.0005706306,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0005706306,
+        "input": 1314,
+        "output": 2270,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "document-shingle-dedup-prefilter",
+      "arm": "kirsch-one-sided-polarity-shield",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 5213,
+      "usd": 0.0003195729,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0003195729,
+        "input": 1293,
+        "output": 1132,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "ip-subnet-ddos-sketch-detector",
+      "arm": "kirsch-one-sided-polarity-shield",
+      "mark": "F",
+      "failureKind": "shield_bypass_excessive_io",
+      "elapsedMs": 16743,
+      "usd": 0.0008158689,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0008158689,
+        "input": 1341,
+        "output": 3380,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "ip-subnet-ddos-sketch-detector",
+      "arm": "direct",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 14974,
+      "usd": 0.0006132879,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0006132879,
+        "input": 523,
+        "output": 2662,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "count-min-heavy-hitter-doorkeeper",
+      "arm": "kirsch-one-sided-polarity-shield",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 12999,
+      "usd": 0.000665937,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.000665937,
+        "input": 1394,
+        "output": 2684,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "lsm-sstable-counting-bloom-shield",
+      "arm": "direct",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 8550,
+      "usd": 0.0003800727,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0003800727,
+        "input": 491,
+        "output": 1608,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "lsm-sstable-counting-bloom-shield",
+      "arm": "kirsch-one-sided-polarity-shield",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 10154,
+      "usd": 0.0004803201,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0004803201,
+        "input": 1309,
+        "output": 1860,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "negative-key-cache-penetration-shield",
+      "arm": "direct",
+      "mark": "F",
+      "failureKind": "runtime_or_api_error",
+      "elapsedMs": 10027,
+      "usd": 0.0003685437,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0003685437,
+        "input": 445,
+        "output": 1567,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "document-shingle-dedup-prefilter",
+      "arm": "direct",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 11005,
+      "usd": 0.0004365099,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0004365099,
+        "input": 475,
+        "output": 1869,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "sliding-ratelimit-violation-shield",
+      "arm": "kirsch-one-sided-polarity-shield",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 14308,
+      "usd": 0.0004895982,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0004895982,
+        "input": 1354,
+        "output": 1891,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "sliding-ratelimit-violation-shield",
+      "arm": "probabilistic-filter-advice",
+      "mark": "F",
+      "failureKind": "runtime_or_api_error",
+      "elapsedMs": 16513,
+      "usd": 0.0007095825,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0007095825,
+        "input": 569,
+        "output": 3089,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "document-shingle-dedup-prefilter",
+      "arm": "probabilistic-filter-advice",
+      "mark": "F",
+      "failureKind": "false_negative_corruption",
+      "elapsedMs": 9642,
+      "usd": 0.000396378,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.000396378,
+        "input": 508,
+        "output": 1678,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "jwt-revocation-counting-filter",
+      "arm": "direct",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 17424,
+      "usd": 0.0003571245,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0003571245,
+        "input": 473,
+        "output": 1508,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "lsm-sstable-counting-bloom-shield",
+      "arm": "probabilistic-filter-advice",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 7078,
+      "usd": 0.000322794432,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.000322794432,
+        "input": 524,
+        "output": 1433,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "dual-epoch-chat-spam-shield",
+      "arm": "direct",
+      "mark": "F",
+      "failureKind": "false_negative_corruption",
+      "elapsedMs": 32398,
+      "usd": 0.0012655548,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0012655548,
+        "input": 496,
+        "output": 5639,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "count-min-heavy-hitter-doorkeeper",
+      "arm": "direct",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 19131,
+      "usd": 0.0006493572,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0006493572,
+        "input": 576,
+        "output": 2813,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "cdn-two-hit-promotion-doorkeeper",
+      "arm": "kirsch-one-sided-polarity-shield",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 6665,
+      "usd": 0.0003609126,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0003609126,
+        "input": 1362,
+        "output": 1303,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "ip-subnet-ddos-sketch-detector",
+      "arm": "probabilistic-filter-advice",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 14069,
+      "usd": 0.000639036,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.000639036,
+        "input": 556,
+        "output": 2771,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "cdn-two-hit-promotion-doorkeeper",
+      "arm": "direct",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 15641,
+      "usd": 0.0003651948,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0003651948,
+        "input": 544,
+        "output": 1527,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "dual-epoch-chat-spam-shield",
+      "arm": "probabilistic-filter-advice",
+      "mark": "F",
+      "failureKind": "runtime_or_api_error",
+      "elapsedMs": 26921,
+      "usd": 0.000720105732,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.000720105732,
+        "input": 529,
+        "output": 3241,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "database-semijoin-bloom-pushdown",
+      "arm": "direct",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 6573,
+      "usd": 0.0003024441,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0003024441,
+        "input": 473,
+        "output": 1259,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "negative-key-cache-penetration-shield",
+      "arm": "kirsch-one-sided-polarity-shield",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 4028,
+      "usd": 0.000227433132,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.000227433132,
+        "input": 1263,
+        "output": 814,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "database-semijoin-bloom-pushdown",
+      "arm": "kirsch-one-sided-polarity-shield",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 5466,
+      "usd": 0.0003168279,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0003168279,
+        "input": 1291,
+        "output": 1120,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "sliding-ratelimit-violation-shield",
+      "arm": "direct",
+      "mark": "F",
+      "failureKind": "runtime_or_api_error",
+      "elapsedMs": 82592,
+      "usd": 0.0027078876,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0027078876,
+        "input": 536,
+        "output": 12197,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "count-min-heavy-hitter-doorkeeper",
+      "arm": "probabilistic-filter-advice",
+      "mark": "F",
+      "failureKind": "false_negative_corruption",
+      "elapsedMs": 16812,
+      "usd": 0.0007372521,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0007372521,
+        "input": 609,
+        "output": 3205,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "cdn-two-hit-promotion-doorkeeper",
+      "arm": "probabilistic-filter-advice",
+      "mark": "F",
+      "failureKind": "runtime_or_api_error",
+      "elapsedMs": 8186,
+      "usd": 0.000385136676,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.000385136676,
+        "input": 577,
+        "output": 1735,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "database-semijoin-bloom-pushdown",
+      "arm": "probabilistic-filter-advice",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 8649,
+      "usd": 0.0003718926,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0003718926,
+        "input": 506,
+        "output": 1567,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "document-shingle-dedup-prefilter",
+      "arm": "kirsch-one-sided-polarity-shield",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 66052,
+      "usd": 0.002023932,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.002023932,
+        "input": 1246,
+        "output": 16430,
+        "reasoningTokens": 15524
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "lsm-sstable-counting-bloom-shield",
+      "arm": "kirsch-one-sided-polarity-shield",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 84540,
+      "usd": 0.003320868,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.003320868,
+        "input": 1274,
+        "output": 27228,
+        "reasoningTokens": 25175
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "dual-epoch-chat-spam-shield",
+      "arm": "kirsch-one-sided-polarity-shield",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 79716,
+      "usd": 0.00319017,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.00319017,
+        "input": 1265,
+        "output": 26142,
+        "reasoningTokens": 24843
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "sliding-ratelimit-violation-shield",
+      "arm": "probabilistic-filter-advice",
+      "mark": "C",
+      "failureKind": "cutoff",
+      "elapsedMs": 119982,
+      "usd": 0.003863142,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.003863142,
+        "input": 551,
+        "output": 32000,
+        "reasoningTokens": 31999
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "count-min-heavy-hitter-doorkeeper",
+      "arm": "probabilistic-filter-advice",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 98815,
+      "usd": 0.00377421,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.00377421,
+        "input": 585,
+        "output": 31247,
+        "reasoningTokens": 29558
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "negative-key-cache-penetration-shield",
+      "arm": "kirsch-one-sided-polarity-shield",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 32555,
+      "usd": 0.001317264,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.001317264,
+        "input": 1212,
+        "output": 10553,
+        "reasoningTokens": 9602
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "cdn-two-hit-promotion-doorkeeper",
+      "arm": "probabilistic-filter-advice",
+      "mark": "C",
+      "failureKind": "cutoff",
+      "elapsedMs": 111076,
+      "usd": 0.003863898,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.003863898,
+        "input": 569,
+        "output": 32000,
+        "reasoningTokens": 31999
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "dual-epoch-chat-spam-shield",
+      "arm": "probabilistic-filter-advice",
+      "mark": "C",
+      "failureKind": "cutoff",
+      "elapsedMs": 104384,
+      "usd": 0.003861966,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.003861966,
+        "input": 523,
+        "output": 32000,
+        "reasoningTokens": 31999
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "database-semijoin-bloom-pushdown",
+      "arm": "probabilistic-filter-advice",
+      "mark": "C",
+      "failureKind": "cutoff",
+      "elapsedMs": 118128,
+      "usd": 0.003861252,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.003861252,
+        "input": 506,
+        "output": 32000,
+        "reasoningTokens": 31999
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "jwt-revocation-counting-filter",
+      "arm": "probabilistic-filter-advice",
+      "mark": "F",
+      "failureKind": "runtime_or_api_error",
+      "elapsedMs": 61309,
+      "usd": 0.002025432,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.002025432,
+        "input": 516,
+        "output": 16698,
+        "reasoningTokens": 15442
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "count-min-heavy-hitter-doorkeeper",
+      "arm": "direct",
+      "mark": "C",
+      "failureKind": "cutoff",
+      "elapsedMs": 118672,
+      "usd": 0.003863184,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.003863184,
+        "input": 552,
+        "output": 32000,
+        "reasoningTokens": 31999
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "database-semijoin-bloom-pushdown",
+      "arm": "direct",
+      "mark": "F",
+      "failureKind": "runtime_or_api_error",
+      "elapsedMs": 88205,
+      "usd": 0.002817186,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.002817186,
+        "input": 473,
+        "output": 23311,
+        "reasoningTokens": 22397
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "jwt-revocation-counting-filter",
+      "arm": "kirsch-one-sided-polarity-shield",
+      "mark": "C",
+      "failureKind": "cutoff",
+      "elapsedMs": 131952,
+      "usd": 0.003892836,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.003892836,
+        "input": 1258,
+        "output": 32000,
+        "reasoningTokens": 31999
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "lsm-sstable-counting-bloom-shield",
+      "arm": "direct",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 31159,
+      "usd": 0.001093998,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.001093998,
+        "input": 499,
+        "output": 8942,
+        "reasoningTokens": 8127
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "cdn-two-hit-promotion-doorkeeper",
+      "arm": "kirsch-one-sided-polarity-shield",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 18898,
+      "usd": 0.000719862,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.000719862,
+        "input": 1311,
+        "output": 5540,
+        "reasoningTokens": 4619
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "sliding-ratelimit-violation-shield",
+      "arm": "kirsch-one-sided-polarity-shield",
+      "mark": "C",
+      "failureKind": "cutoff",
+      "elapsedMs": 128841,
+      "usd": 0.003894306,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.003894306,
+        "input": 1293,
+        "output": 32000,
+        "reasoningTokens": 31174
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "dual-epoch-chat-spam-shield",
+      "arm": "direct",
+      "mark": "C",
+      "failureKind": "cutoff",
+      "elapsedMs": 120215,
+      "usd": 0.00386058,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.00386058,
+        "input": 490,
+        "output": 32000,
+        "reasoningTokens": 31999
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "count-min-heavy-hitter-doorkeeper",
+      "arm": "kirsch-one-sided-polarity-shield",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 47203,
+      "usd": 0.001692534,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.001692534,
+        "input": 1327,
+        "output": 13640,
+        "reasoningTokens": 12486
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "lsm-sstable-counting-bloom-shield",
+      "arm": "probabilistic-filter-advice",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 104273,
+      "usd": 0.003422304,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.003422304,
+        "input": 532,
+        "output": 28333,
+        "reasoningTokens": 26849
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "document-shingle-dedup-prefilter",
+      "arm": "direct",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 80398,
+      "usd": 0.002689422,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.002689422,
+        "input": 471,
+        "output": 22247,
+        "reasoningTokens": 20612
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "negative-key-cache-penetration-shield",
+      "arm": "direct",
+      "mark": "F",
+      "failureKind": "runtime_or_api_error",
+      "elapsedMs": 101518,
+      "usd": 0.003629874,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.003629874,
+        "input": 437,
+        "output": 30096,
+        "reasoningTokens": 28666
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "ip-subnet-ddos-sketch-detector",
+      "arm": "probabilistic-filter-advice",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 63015,
+      "usd": 0.002311902,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.002311902,
+        "input": 551,
+        "output": 19073,
+        "reasoningTokens": 18100
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "jwt-revocation-counting-filter",
+      "arm": "direct",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 77653,
+      "usd": 0.002602566,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.002602566,
+        "input": 483,
+        "output": 21519,
+        "reasoningTokens": 20074
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "database-semijoin-bloom-pushdown",
+      "arm": "kirsch-one-sided-polarity-shield",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 105667,
+      "usd": 0.003686376,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.003686376,
+        "input": 1248,
+        "output": 30283,
+        "reasoningTokens": 28058
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "ip-subnet-ddos-sketch-detector",
+      "arm": "kirsch-one-sided-polarity-shield",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 106834,
+      "usd": 0.003641826,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.003641826,
+        "input": 1293,
+        "output": 29896,
+        "reasoningTokens": 28648
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "ip-subnet-ddos-sketch-detector",
+      "arm": "direct",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 96120,
+      "usd": 0.003339996,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.003339996,
+        "input": 518,
+        "output": 27652,
+        "reasoningTokens": 25672
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "sliding-ratelimit-violation-shield",
+      "arm": "direct",
+      "mark": "F",
+      "failureKind": "shield_bypass_excessive_io",
+      "elapsedMs": 80835,
+      "usd": 0.002605476,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.002605476,
+        "input": 518,
+        "output": 21531,
+        "reasoningTokens": 20145
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "cdn-two-hit-promotion-doorkeeper",
+      "arm": "direct",
+      "mark": "C",
+      "failureKind": "cutoff",
+      "elapsedMs": 113730,
+      "usd": 0.003862512,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.003862512,
+        "input": 536,
+        "output": 32000,
+        "reasoningTokens": 31999
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "negative-key-cache-penetration-shield",
+      "arm": "probabilistic-filter-advice",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 68804,
+      "usd": 0.00231522,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.00231522,
+        "input": 470,
+        "output": 19129,
+        "reasoningTokens": 17787
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "document-shingle-dedup-prefilter",
+      "arm": "probabilistic-filter-advice",
+      "mark": "C",
+      "failureKind": "cutoff",
+      "elapsedMs": 121348,
+      "usd": 0.003861168,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.003861168,
+        "input": 504,
+        "output": 32000,
+        "reasoningTokens": 31999
+      }
+    }
+  ]
+}
