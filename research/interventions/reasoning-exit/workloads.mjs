@@ -23,6 +23,8 @@ export const workloads = {
   },
 };
 
+workloads.headroom = workloads.declarations;
+
 export function request(plan, {model, task, arm}) {
   const {routes, maxTokens, temperature} = plan.effort;
   const {pin, levels} = routes[model];
