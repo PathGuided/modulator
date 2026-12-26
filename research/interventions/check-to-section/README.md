@@ -1,6 +1,6 @@
 # Can $0-LLM check-to-section mapping replace model-based fault localization?
 
-**Hold on all 4 models. Section-mapped feedback (37.5%) UNDERPERFORMS raw check IDs (50.0%) and generic feedback (43.8%).** Across 64 prospective calls ($0.0353, 1 cutoff), the $0-LLM check-to-section mapping did not improve synthesis accuracy over simpler alternatives. Any feedback beats none (25.0%), but the specific section mapping adds cognitive load without benefit.
+**Retire section-mapped feedback for DeepSeek and hold for the other three models.** Across 64 calls ($0.0353), section mapping produced 6 passes out of 16, compared with 4 for no feedback, 7 for generic feedback and 8 for raw check IDs. No model met the threshold to advance.
 
 **Deterministic host-side mapping from acceptance check IDs to spec sections, providing targeted feedback at zero marginal cost — automating what prior work (Finding 46/E9) did manually and what Finding 48/E11a does at $0.013/call with a model.**
 
@@ -39,7 +39,7 @@ Four arms use identical model routes, sampling parameters (`temperature: 0.2`, `
 
 ## Trial design (`trials/section-feedback`)
 
-Four original JavaScript modules, each with 4 numbered spec sections and 5 acceptance checks. Each task simulates a prior attempt that failed 2 specific checks, mapped to 2 specific sections:
+Four original JavaScript modules, each with 4 numbered spec sections and 5 simulated check IDs. The grader runs a separate sequence of verification steps. Each task simulates a prior attempt that failed 2 specific checks, mapped to 2 specific sections:
 
 | Task | Prior Failed Checks | Mapped Sections |
 |------|--------------------|-----------------|
@@ -50,7 +50,7 @@ Four original JavaScript modules, each with 4 numbered spec sections and 5 accep
 
 ## Prospective results (`trials/section-feedback`)
 
-64 calls across 4 models × 4 tasks × 4 arms. **$0.0353 total, 1 cutoff.**
+64 calls across 4 models × 4 tasks × 4 arms. **$0.0353 total, 1 cutoff, 1 invalid reply.**
 
 ### Overall arm totals
 
@@ -66,22 +66,22 @@ Four original JavaScript modules, each with 4 numbered spec sections and 5 accep
 | Model | no-feedback | generic | check-ids | section-map | Verdict |
 |-------|------------|---------|-----------|-------------|---------|
 | `tencent/hy4.1-flash` | 1/4 | 2/4 | 2/4 | 1/4 | hold |
-| `deepseek/deepseek-v4.1-flash-1214` | 1/4 | 1/4 | 2/4 | 1/4 | hold |
+| `deepseek/deepseek-v4.1-flash-1214` | 1/4 | 1/4 | 2/4 | 1/4 | retire |
 | `mistralai/mistral-5-nano` | 1/4 | 2/4 | 2/4 | 2/4 | hold |
 | `meta/muse-ember-1.1` | 1/4 | 2/4 | 2/4 | 2/4 | hold |
 
-### Key findings
+### How the decision follows from the plan
 
-1. **Raw check IDs outperform section-mapped feedback** (50.0% vs 37.5%). The section mapping adds indirection without benefit — models may use raw check IDs as anchors for self-diagnosis more effectively than section references.
-2. **Any feedback beats none** (25.0% no-feedback vs 37.5-50.0% with feedback). The prior attempt report itself is valuable regardless of format.
-3. **Two floor-effect tasks**: `cursor-pagination` and `lru-cache-ttl` failed in all 16 arms each — too hard for single-turn synthesis regardless of feedback.
-4. **E9/E11a context difference**: Those gains (12/22 section naming, 19/22 Ember picking) were in multi-turn repair with live grader feedback. Single-turn simulated feedback may not capture the same dynamics.
+The primary comparison pairs section mapping with no feedback on the same task. Only a failed implementation becoming a pass (F→P) counts as a valid gain. DeepSeek lost its config-merger pass. Its new pass on debounce-control recovered a cutoff (C→P), leaving one loss and zero valid gains. The plan retires the intervention when losses exceed valid gains.
 
-### Why the intervention underperformed
+Tencent had no gains or losses. Mistral and Ember each gained one pass on config-merger. Advancing requires at least two net gains across at least two tasks.
 
-- The 'Focus on these sections' instruction may cause models to neglect other sections
-- Section references add reading load without adding actionable information beyond what raw check IDs provide
-- The simulated prior-attempt feedback lacks the interactive diagnostic loop of real multi-turn repair
+### Limits of the comparison
+
+- No arm passed cursor-pagination. The first step calls an unspecified `add` method and compares the opaque cursor with the oracle's exact encoding. Fifteen attempts failed at that step and one reply was invalid.
+- No arm passed lru-cache-ttl. Twelve attempts failed at the expiry step, which supplies an explicit clock argument missing from the prompt. The grader skips the zero-capacity case.
+- These interface assumptions could account for failures on both tasks. The counts alone cannot establish task difficulty or whether section references increased cognitive load. The prompts simulated a prior attempt. Live multi-turn repair remains untested here.
+- The plan specifies a three-second timeout per step. The grader applies it only when loading code. Use external isolation and time limits before grading any new untrusted submissions.
 
 ## Offline reproduction
 

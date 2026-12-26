@@ -1,0 +1,51 @@
+{
+  "id": "shared-c0-witnesses",
+  "design": "prospective",
+  "stage": "decision",
+  "field": "Boundary-value uniqueness in functional equations and metamorphic testing (Augustin-Louis Cauchy 1821 Cours d'Analyse / initial-boundary uniqueness; T. Y. Chen et al. 1998 HKUST-CS98-01)",
+  "mechanism": "Evaluate post-build verification witnesses on 12 frozen shared candidate builds C0 (zero Call-1 draft variance across arms). Call 1 synthesizes runWitness(solve) combining 4 strictly degenerate N in {0, 1} base-case boundary anchors (forbidding N >= 2 hand-computed literals so multi-step arithmetic hallucinations cannot occur) with a 100-input seeded random Metamorphic Relation fuzzer (MR1 invariance, MR2 equivariance, MR3 monotonicity) executed in node:vm (800ms timeout); Call 2 repairs C0 only when runWitness throws.",
+  "hypothesis": "Just as differential and functional equations D(f) = 0 determine a unique solution only when paired with boundary conditions f(dOmega) = g0, anchoring metamorphic induction on degenerate N in {0, 1} base cases catches self-consistent sub-specification omissions to which pure homogeneous MRs are algebraically blind, while preserving zero multi-step oracle hallucinations on valid controls relative to 3-probe hand-computed witnesses.",
+  "trigger": "At the post-build witness gate on combinatorial optimization, graph routing, dynamic programming, and scheduling implementations where multi-step brute-force oracles are unavailable or error-prone.",
+  "arms": {
+    "multistep-hand-witness": "Shipped 3-probe hand-computed witness control: Call 1 inspects (Spec, C0) and writes runWitness(solve) with 3 multi-element (N >= 3) hand-computed counterexample assertions; host runs runWitness(C0) in node:vm (800ms timeout) and invokes Call 2 repair only if runWitness throws.",
+    "pure-homogeneous-mr-witness": "Primary active MR control: Call 1 inspects (Spec, C0) and writes runWitness(solve) with a 100-input seeded random generator checking ONLY homogeneous relational Metamorphic Equations solve(T(x)) === g(solve(x)) (MR1, MR2, MR3) with zero hardcoded literal expected outputs; same node:vm gate and conditional Call 2 repair.",
+    "cauchy-anchored-mr-witness": "Cauchy boundary-anchored metamorphic witness: Call 1 inspects (Spec, C0) and writes runWitness(solve) combining (a) 4 strictly degenerate N in {0, 1} single-element/empty boundary-condition assertions (forbidding hand-computed expectations for N >= 2) plus (b) a 100-input seeded random MR1/MR2/MR3 fuzzer; same node:vm gate and conditional Call 2 repair."
+  },
+  "primary": [
+    "pure-homogeneous-mr-witness",
+    "cauchy-anchored-mr-witness"
+  ],
+  "tasks": [
+    "capped-voucher-hop-walk",
+    "dual-line-color-setup",
+    "adjacent-ingot-fusion",
+    "ray-depot-batch-dispatch",
+    "terminal-charger-checkout",
+    "mandatory-portfolio-retainer",
+    "self-loop-transit-walk",
+    "singleton-sensor-span-cover",
+    "bipartite-activation-matching",
+    "tree-distance2-independent-set",
+    "two-day-cooldown-trading",
+    "dag-bounded-penalty-skips"
+  ],
+  "models": [
+    "tencent/hy4.1-flash",
+    "deepseek/deepseek-v4.1-flash-1214",
+    "mistralai/mistral-5-nano"
+  ],
+  "repeats": 1,
+  "seed": 491527,
+  "budgetUsd": 0.36,
+  "settings": "OpenRouter pinned single-provider routes with allow_fallbacks: false (tencent/fp8, pareto-inference/fp8, mistral/contributor) and strict provider attribution check (meta/muse-ember-1.1 excluded beforehand per cost-allocation rule). Temperature 0.2, max_tokens 24000, fenced js output only. Reasoning effort: none for Tencent HY4.1 Flash, low for DeepSeek V4.1, minimal for Mistral 5 Nano. Up to 2 calls per job against frozen shared C0 builds (Call 1 runWitness; Call 2 repair only if runWitness(C0) throws in node:vm within 800ms), 2 concurrent workers.",
+  "source": "Prospective follow-up to executed-metamorphic-fuzz (PR #447), where DeepSeek's post-arrival refueling omission exposed the homogeneous-MR boundary gap and Call-1 sampling variance partially confounded decoupled arms. Calibrated beforehand on 2 strictly disjoint scratch C0 tasks (cal-s1-conveyor-loop-audit and cal-s1-ridge-tailwind-jumps; 4/6 baseline passes across the 3 endpoints, 0 cutoffs). All 12 disjoint C0 builds (4 inductive-buggy, 4 homogeneous-subspec-buggy, 4 valid-control) are verified offline in check.mjs against 240 exhaustive brute-force checks.",
+  "outcome": "P requires the final accepted solver (unmodified C0 if runWitness passes, or Call-2 repaired solve if runWitness throws) to match the exhaustive-verified reference solver on all degenerate boundary cases AND all 100 seeded multi-step hidden instances in node:vm (800ms timeout). C if Call 1 or Call 2 hits finish_reason === 'length'; I if required fenced js is missing on Call 2; F otherwise. Sum Call 1 and (if triggered) Call 2 charges into job usd. Record per-bucket catch rates (inductive vs homogeneous-subspec), false alarms and spoils on valid-control C0 builds, and rescues.",
+  "criteria": {
+    "minNetGains": 2,
+    "minImprovedTasks": 2,
+    "maxLosses": 1,
+    "maxCostPerPassRatio": 1.45
+  },
+  "decision": "Evaluate per model against pure-homogeneous-mr-witness under registered criteria (net valid gains >= 2 across >= 2 distinct tasks, <= 1 regression, cost-per-pass <= 1.45x active control) while also reporting accuracy, false alarms, and spoilage against multistep-hand-witness. Advance models achieving promising status; hold models with inconclusive status; retire models with harmful status.",
+  "limits": "Evaluates 12 frozen shared single-file JavaScript optimization candidates (repeats: 1, max 1 repair call) across three controlled C0 fault strata (4 inductive-buggy, 4 homogeneous-subspec-buggy, 4 valid controls). Does not measure multi-file repositories or defects that violate neither N <= 1 degenerate base cases nor algebraic MRs (e.g. an N === 3 hardcoded special-case clause)."
+}

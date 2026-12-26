@@ -31,15 +31,16 @@ for (const model of models) {
   for (const baseArm of ['no-feedback', 'generic-feedback', 'check-ids']) {
     const baseRows = obs.outcomes.filter(r => r.model === model && r.arm === baseArm);
     const baseMap = new Map(baseRows.map(r => [r.task, r]));
-    let gains = 0, losses = 0;
+    let validGains = 0, cutoffRecoveries = 0, losses = 0;
     for (const r of smRows) {
       const b = baseMap.get(r.task);
       if (!b) continue;
-      if (pass(r) && !pass(b)) gains++;
+      if (pass(r) && b.mark === 'F') validGains++;
+      if (pass(r) && b.mark === 'C') cutoffRecoveries++;
       if (!pass(r) && pass(b)) losses++;
     }
-    if (gains > 0 || losses > 0) {
-      console.log(`  ${model.split('/')[1].padEnd(30)} vs ${baseArm.padEnd(20)} +${gains} / -${losses}`);
+    if (validGains || cutoffRecoveries || losses) {
+      console.log(`  ${model.split('/')[1].padEnd(30)} vs ${baseArm.padEnd(20)} valid gains=${validGains}, losses=${losses}, cutoff recoveries=${cutoffRecoveries}`);
     }
   }
 }

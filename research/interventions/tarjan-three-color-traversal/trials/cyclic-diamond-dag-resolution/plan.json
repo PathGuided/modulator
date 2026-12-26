@@ -1,0 +1,49 @@
+{
+  "id": "cyclic-diamond-dag-resolution",
+  "design": "prospective",
+  "stage": "decision",
+  "field": "Graph Theory & Monotone Dataflow Analysis (Robert Tarjan, SIAM J. Comput. 1972: Depth-First Search and Linear Graph Algorithms)",
+  "mechanism": "Enforces Tarjan's 3-color visitation invariant (0 = UNVISITED, 1 = VISITING active ancestor grey-set, 2 = VISITED completed black-set) paired with a call-scoped post-order memo map returning explicit cycle/error records without uncaught exception stack-dirtying, separating true ancestor back-edges from benign O(1) diamond cross-edges.",
+  "hypothesis": "Across 10 domain-framed recursive hierarchy and dependency resolution tasks containing both multi-node cycles and 28-layer (2^28-path) shared diamond DAGs, tarjan-three-color-postorder eliminates exponential per-path Set(ancestors) timeouts, 1-color diamond false-cycle bugs, and dirty VISITING state leaks, significantly increasing exact pass rates over direct synthesis (primary baseline) and matched prose advice (cycle-safe-recursion-advice).",
+  "trigger": "Recursive graph, dependency, inheritance, formula, schema, module, symlink, workflow, or BOM evaluators whose per-node output is a context-free post-order function of its reachable subgraph.",
+  "tasks": [
+    "config-extends-precedence",
+    "build-target-failure-rollup",
+    "rbac-allow-deny-hierarchy",
+    "spreadsheet-formula-cycle-eval",
+    "json-schema-ref-allof-resolver",
+    "symlink-quota-canonical-tree",
+    "feature-prerequisite-evaluator",
+    "module-wildcard-reexport-resolver",
+    "workflow-critical-slack-dag",
+    "bom-subassembly-cost-rollup"
+  ],
+  "models": [
+    "tencent/hy4.1-flash",
+    "deepseek/deepseek-v4.1-flash-1214",
+    "mistralai/mistral-5-nano"
+  ],
+  "repeats": 1,
+  "seed": 2026122671,
+  "budgetUsd": 0.14,
+  "arms": {
+    "direct": "1 call (primary baseline): exact domain problem specification and function signature only.",
+    "cycle-safe-recursion-advice": "1 call (matched-attention prose control): adds general defensive reminder to guard carefully against circular references/cycles and redundant work on large shared graphs.",
+    "tarjan-three-color-postorder": "1 call (treatment): enforces explicit Tarjan 3-color (0=UNVISITED, 1=VISITING, 2=VISITED) post-order memoization returning structured cycle records without uncaught throws."
+  },
+  "primary": [
+    "direct",
+    "tarjan-three-color-postorder"
+  ],
+  "criteria": {
+    "minNetGains": 2,
+    "minImprovedTasks": 2,
+    "maxLosses": 1,
+    "maxCostPerPassRatio": 1.35
+  },
+  "settings": "Pinned single-provider OpenRouter routes (allow_fallbacks: false) across the 3 low-cost workhorse endpoints: tencent/hy4.1-flash -> tencent/fp8 (Tencent, reasoning: none), deepseek/deepseek-v4.1-flash-1214 -> pareto-inference/fp8 (Pareto Inference, reasoning: none), mistralai/mistral-5-nano -> mistral/contributor (Mistral, reasoning: minimal). Single call per cell (temperature 0.2, maxTokens 24000, fenced js block) graded inside an IIFE-isolated node:vm sandbox (350ms timeout per case, input-immutability check) across 61 test cases per task including a 28-layer (57-node, 2^28-path) shared diamond DAG scale gate.",
+  "source": "Frozen blind node:vm grader and 3-arm prompt builder in research/interventions/tarjan-three-color-traversal/evaluator.mjs (sha256 e1508781b32dc07a05767c81cfe1c6092b5c8502310ce95a3f1a41c389a82de6) and 10 disjoint hierarchy/DAG tasks + reference & naive-exponential implementations in tasks-part1.mjs (sha256 da43d7958045c0d63e1f06054a0952bc926a7024a9503effcb4b5fc99d2d94d0), tasks-part2.mjs (sha256 43b21ae59be9bc04ba2a219dd432a02a584a520ede36590b74c82c868db117b3), and tasks.mjs (sha256 e1a702c175c521f18ec73e9f5806e99ed710c7b1f6e2c9ee74080ec73df6ac86), calibrated beforehand on disjoint scratch probes (50.0% direct baseline, 0 cutoffs).",
+  "outcome": "Binary exact pass (P) across all 60 seeded cyclic/diamond/edge-case graphs and the 28-layer shared diamond DAG within 350ms without mutating input; otherwise functional/timeout/mutation failure (F), compile/missing-function invalid (I), or max_tokens cutoff (C), plus live OpenRouter USD spend and latency.",
+  "decision": "Per-model verdict in result.byModel against primary baseline direct (and audited against active prose control cycle-safe-recursion-advice): advance iff status is promising (>= +2 net valid F->P gains across >= 2 distinct tasks, <= 1 regression, cost-per-pass <= 1.35x direct) AND strictly beats or ties cycle-safe-recursion-advice; hold if neutral or sub-threshold positive; retire if net harmful.",
+  "limits": "Applies only to context-free bottom-up subgraph evaluations; reverses on path-dependent or caller-scoped graph queries (e.g. budget-constrained simple paths or dynamic downward variable scoping) where keying memo solely by nodeId conflates distinct incoming path prefixes."
+}

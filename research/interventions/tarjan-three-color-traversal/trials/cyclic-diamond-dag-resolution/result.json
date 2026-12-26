@@ -1,0 +1,88 @@
+{
+  "planHash": "de85f1b961bcbb97da0066cab7c8604f5c73c12e5ec96f2c9fc8a89fe8981e2e",
+  "date": "2026-12-26",
+  "scores": [
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "direct",
+      "marks": "FFPPPPPPPP",
+      "usd": 0.0011929129999999999,
+      "elapsedMs": 34960
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "cycle-safe-recursion-advice",
+      "marks": "FPPPPPPFPP",
+      "usd": 0.0013427225,
+      "elapsedMs": 44868
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "tarjan-three-color-postorder",
+      "marks": "PFPPPPPFPP",
+      "usd": 0.001490756,
+      "elapsedMs": 46844
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "direct",
+      "marks": "FPPFFFPFPP",
+      "usd": 0.0019635665760000002,
+      "elapsedMs": 39513
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "cycle-safe-recursion-advice",
+      "marks": "PPPPPPPPPP",
+      "usd": 0.002408585976,
+      "elapsedMs": 51351
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "tarjan-three-color-postorder",
+      "marks": "PPPPPFPFPP",
+      "usd": 0.00250513092,
+      "elapsedMs": 54859
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "direct",
+      "marks": "PPPFPPPFPP",
+      "usd": 0.00460794,
+      "elapsedMs": 109786
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "cycle-safe-recursion-advice",
+      "marks": "PCPPPPPPPF",
+      "usd": 0.01039746,
+      "elapsedMs": 278613
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "tarjan-three-color-postorder",
+      "marks": "PPPPPPPFPF",
+      "usd": 0.01018074,
+      "elapsedMs": 242249
+    }
+  ],
+  "finding": "Across 90 builds ($0.0361), DeepSeek passed 5/10 tasks directly, 8/10 with the three-color template and 10/10 with the brief reminder. Diamond timeouts fell from five to one with the template. The reminder result is consistent with a benefit from highlighting shared work, but does not establish why the direct builds failed. Tencent and Mistral each passed 8/10 with every arm.",
+  "next": "Hold tarjan-three-color-postorder across all 3 models under the active-control gate (cycle-safe-recursion-advice beat tarjan-three-color-postorder 10/10 vs 8/10 on deepseek/deepseek-v4.1-flash-1214 and tied 8/10 on tencent/hy4.1-flash and mistralai/mistral-5-nano). Next trial should evaluate the lightweight 1-sentence cycle-safe-recursion-advice micro-cue directly as primary[1] on deepseek/deepseek-v4.1-flash-1214, or refine Tarjan guidance to enforce node-agnostic memo payloads and Set deduplication.",
+  "byModel": {
+    "tencent/hy4.1-flash": {
+      "decision": "hold",
+      "finding": "Tied both direct and cycle-safe-recursion-advice at 8/10 (+1/-1 vs direct, $0.0015 vs $0.0012), recording zero runtime errors (1 in direct, 2 in advice, rescuing config-extends-precedence F->P) while trading 1 functional edge-case slip on module-wildcard-reexport-resolver.",
+      "next": "Hold; evaluate only on deeper cyclic state-propagation tasks where tencent/hy4.1-flash direct baseline is <= 50%."
+    },
+    "deepseek/deepseek-v4.1-flash-1214": {
+      "decision": "hold",
+      "finding": "Qualified as promising against direct (5/10 -> 8/10, +3/-0, 0.80x cost-per-pass, $0.0025 vs $0.0020, cutting 28-layer diamond timeouts from 5/10 to 1/10), but held under the pre-registered active-control gate because 1-sentence cycle-safe-recursion-advice reached 10/10 ($0.0024); tarjan-three-color-postorder lost 2 tasks to child-ID envelope forwarding in memoized error records (module-wildcard-reexport-resolver) and un-deduplicated array concatenation inside memoized nodes (symlink-quota-canonical-tree).",
+      "next": "Test 1-sentence cycle-safe-recursion-advice directly as primary[1] on an independent holdout DAG/cycle corpus for deepseek/deepseek-v4.1-flash-1214."
+    },
+    "mistralai/mistral-5-nano": {
+      "decision": "hold",
+      "finding": "Tied direct and cycle-safe-recursion-advice at 8/10 (+1/-1 vs direct, $0.0102 vs $0.0046, 0 cutoffs vs 1 cutoff in advice), rescuing spreadsheet-formula-cycle-eval from a 28-layer diamond timeout while regressing on bom-subassembly-cost-rollup at 2.21x direct cost.",
+      "next": "Hold on Mistral. The template and direct each passed 8/10 tasks. The template used 2.46x as many reasoning tokens."
+    }
+  }
+}
