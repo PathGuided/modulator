@@ -43,7 +43,7 @@ for (const arm of Object.keys(plan.arms)) {
   const buggy = rows.filter(o => o.isBuggyCandidate);
   const clean = rows.filter(o => !o.isBuggyCandidate);
   const validWit = rows.filter(o => o.validWitness).length;
-  const trueCatches = buggy.filter(o => o.validWitness && o.witnessTriggered).length;
+  const bugTriggers = buggy.filter(o => o.validWitness && o.witnessTriggered).length;
   const rescues = buggy.filter(o => o.mark === 'P').length;
   const falseAlarms = clean.filter(o => o.validWitness && o.witnessTriggered).length;
   const spoils = clean.filter(o => o.mark !== 'P').length;
@@ -53,8 +53,8 @@ for (const arm of Object.keys(plan.arms)) {
   armAgg.push({
     arm,
     passes: `${totalPasses}/${rows.length}`,
-    witnessCompileOk: `${validWit}/${rows.length}`,
-    bugCatches: `${trueCatches}/${buggy.length}`,
+    callableWitnesses: `${validWit}/${rows.length}`,
+    bugTriggers: `${bugTriggers}/${buggy.length}`,
     bugRescues: `${rescues}/${buggy.length}`,
     cleanFalseAlarms: `${falseAlarms}/${clean.length}`,
     cleanSpoils: `${spoils}/${clean.length}`,
@@ -78,7 +78,7 @@ for (const model of plan.models) {
       model,
       arm,
       passes: `${passes}/12`,
-      bugCatches: `${buggy.filter(o => o.validWitness && o.witnessTriggered).length}/9`,
+      bugTriggers: `${buggy.filter(o => o.validWitness && o.witnessTriggered).length}/9`,
       bugRescues: `${buggy.filter(o => o.mark === 'P').length}/9`,
       falseAlarms: `${clean.filter(o => o.validWitness && o.witnessTriggered).length}/3`,
       spoils: `${clean.filter(o => o.mark !== 'P').length}/3`,

@@ -1,27 +1,27 @@
 {
   "planHash": "3bf0fa3ccbf5ddf23a07cd153b208b86a6fcf8501cca9d3514fc5a9aebef6e6d",
   "date": "2026-12-26",
-  "finding": "Clean-room reference-oracle differential fuzzing (clean-room-oracle-fuzz) improved over retired blind static 3-probe witnessing (30/48 vs 29/48 passes, 26/36 vs 23/36 bug catches, 1/12 vs 3/12 false alarms, 0/12 spoils, -26.9% cost), and eliminated the 41.7% (5/12) false-alarm rate of white-box 3-probe witnessing down to 8.3% (1/12, 0 spoils) at -41.1% lower cost ($0.03522 vs $0.05980), but lost head-to-head against white-box code-visible-3probe-witness on total passes across all 4 models (30/48 vs 41/48; 26/36 vs 33/36 bug catches) because uniform blind random traces miss narrow compound state preconditions (e.g., ack -> re-enqueue -> longer-TTL re-claim before prior lease expiry) that white-box code inspection reads directly.",
-  "next": "Retire clean-room blinding for post-build witnesses across all 4 models; keep Modulator --witness white-box (code-visible) so probe/trace generation targets the implementation's actual branch guards and lazy-deletion queues, while borrowing NaiveOracle differential assertions solely to eliminate white-box hand-computation false alarms.",
+  "finding": "Blind oracle fuzzing passed 30/48 jobs versus 41/48 with code-visible probes and 29/48 with blind probes. It triggered on 1/12 valid controls versus 5/12 with code visible. Three timing failures used inputs beyond the stated limits, including the only lost pass on a valid control.",
+  "next": "Retire blind oracle fuzzing on all four routes. Test whether code-visible trace selection paired with reference assertions can reduce false alarms.",
   "byModel": {
     "meta/muse-ember-1.1": {
       "decision": "retire",
-      "finding": "Scored 8/12 ($0.00824) vs 12/12 on code-visible-3probe-witness ($0.01463) and 8/12 on blind-3probe-witness ($0.01361): 0 spoils on valid controls and -43.7% total cost, but blind 200-trace random sampling missed 4 compound-precondition bugs caught by white-box inspection (0 gains, 4 losses).",
+      "finding": "Muse passed 8/12 versus 12/12 with visible code and 8/12 with blind probes. The oracle witness stayed silent on four buggy candidates and triggered on one valid control that still passed.",
       "next": "Retire clean-room witness blinding on Muse Ember 1.1; retain code-visible witnessing."
     },
     "tencent/hy4.1-flash": {
       "decision": "retire",
-      "finding": "Scored 5/12 ($0.00438, 0 false alarms, 0 spoils) vs 7/12 on code-visible-3probe-witness ($0.00503, which spoiled 1/3 valid controls via false alarm) and 6/12 on blind-3probe-witness ($0.00780): rescued wfq-packet-scheduler-bug and preserved lazy-xor-popcount-ok (+2 gains), but failed repair on 6 of 8 caught bugs (-4 losses).",
+      "finding": "HY passed 5/12 versus 7/12 with visible code and 6/12 with blind probes. Six of eight triggered bug repairs failed. The gain on the XOR control came from a code-visible timing failure outside the specified input range.",
       "next": "Retire clean-room witness blinding on HY4.1 Flash; pair code-visible trace targeting with NaiveOracle assertions to prevent white-box false-alarm spoilage."
     },
     "deepseek/deepseek-v4.1-flash-1214": {
       "decision": "retire",
-      "finding": "Scored 9/12 ($0.01583, 0 false alarms, 0 spoils) vs 11/12 on code-visible-3probe-witness ($0.02620) and 8/12 on blind-3probe-witness ($0.01641): rescued max-subarray-segtree-bug (+1 gain) where white-box failed repair, but blind random walks missed expiring-work-lease-queue-bug and failed repair on 2 caught bugs (-3 losses).",
+      "finding": "DeepSeek passed 9/12 versus 11/12 with visible code and 8/12 with blind probes. The witness missed the lease queue. Two triggered repairs failed timing, including the sequence benchmark outside its input range.",
       "next": "Retire clean-room witness blinding on DeepSeek V4.1 Flash; keep white-box code visibility."
     },
     "mistralai/mistral-5-nano": {
       "decision": "retire",
-      "finding": "Scored 8/12 ($0.00677, 0 cutoffs, 0 false alarms, 0 spoils) vs 11/12 on code-visible-3probe-witness ($0.01394, 1 Call-1 cutoff, 2 false alarms) and 7/12 on blind-3probe-witness ($0.01036): rescued reversible-sequence-treap-bug where white-box cut off, but blind random walks missed 4 compound-guard bugs caught by white-box inspection (-4 losses).",
+      "finding": "Mistral passed 8/12 versus 11/12 with visible code and 7/12 with blind probes. It gained a pass over a sequence cutoff but missed four bugs the code-visible arm repaired.",
       "next": "Retire clean-room witness blinding on Mistral 5 Nano; retain code-visible witnessing."
     }
   },

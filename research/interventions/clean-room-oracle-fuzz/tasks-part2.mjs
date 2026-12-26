@@ -1420,14 +1420,17 @@ Complexity requirement: \`n = 20,000\` and \`5,000\` wide \`rangeXor\`/\`rangeAr
       }
       return traces;
     },
-    benchScript: `(function(Impl) {
+    // The original trial exceeded the constructor limit. Keep its workload
+    // for historical inspection only. New checks use more calls on valid inputs.
+    benchScript: `(function(Impl, historical = false) {
       let s = 1313131 >>> 0;
       const rnd = () => { s = (Math.imul(s, 1664525) + 1013904223) >>> 0; return s; };
-      const n = 34000;
+      const n = historical ? 34000 : 25000;
+      const calls = historical ? 7500 : 11000;
       const init = Array.from({ length: n }, (_, i) => (i * 257) & 65535);
       const ds = new Impl(init);
       let acc = 0;
-      for (let q = 0; q < 7500; q++) {
+      for (let q = 0; q < calls; q++) {
         const l = rnd() % 300, r = n - (rnd() % 300);
         const m = q % 3;
         if (m === 0) ds.rangeXor(l, r, (rnd() & 65535));

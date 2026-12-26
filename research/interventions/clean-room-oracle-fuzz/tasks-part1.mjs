@@ -625,14 +625,17 @@ Complexity requirement: \`18,000\` elements and \`4,500\` wide \`reverseRange\`/
       }
       return traces;
     },
-    benchScript: `(function(Impl) {
+    // The original trial exceeded the constructor limit. Keep its workload
+    // for historical inspection only. New checks use more calls on valid inputs.
+    benchScript: `(function(Impl, historical = false) {
       let s = 2020202 >>> 0;
       const rnd = () => { s = (Math.imul(s, 1664525) + 1013904223) >>> 0; return s; };
-      const n = 60000;
+      const n = historical ? 60000 : 25000;
+      const calls = historical ? 6000 : 12000;
       const init = Array.from({ length: n }, (_, i) => (i % 61) - 30);
       const ds = new Impl(init);
       let acc = 0;
-      for (let q = 0; q < 6000; q++) {
+      for (let q = 0; q < calls; q++) {
         const len = ds.length();
         const l = rnd() % 200, r = len - (rnd() % 200);
         const m = q % 4;
@@ -641,7 +644,11 @@ Complexity requirement: \`18,000\` elements and \`4,500\` wide \`reverseRange\`/
         else if (m === 2) acc += ds.rangeSum(l, r);
         else {
           if (q & 4) ds.insertAt(rnd() % 50, (q % 31) - 15);
-          else acc += ds.deleteRange(rnd() % 50, 51);
+          else {
+            // Balance each insert with one deletion so wide ranges stay valid.
+            const start = rnd() % 50;
+            acc += ds.deleteRange(start, historical ? 51 : start + 1);
+          }
         }
       }
       return acc;

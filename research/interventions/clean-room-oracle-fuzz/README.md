@@ -5,7 +5,7 @@
 Post-build witnessing in `@pathguided/modulator` faces a sharp two-sided failure documented across prior trials:
 
 1. **Blind static unit probes miss deep stateful defects (`0/4` rescues):** In [`clean-room-blind-witness`](../clean-room-blind-witness/README.md) (`trials/stage-a-public-api-surface`), blinding the witness to builder implementation code and asking for **3 static hand-computed counterexample probes** was retired with **`0/4` rescues**. Without seeing the implementation, 3 static probes rarely land on the exact multi-step state transition where an optimized structure diverges.
-2. **White-box 3-probe witnesses hallucinate hand-computed outputs and occasionally anchor on plausible cleanup code:** Showing the witness `CandidateImpl` (`--witness self`) risks same-family code anchoring on bugs that look like intentional state cleanup (e.g., deleting a drained flow's virtual finish time in Start-Time Fair Queueing), while hand-computed assertions suffer high **Oracle-Hallucination False-Alarm Rates** on valid builds (`5/12 = 41.7%` false alarms on valid optimized controls in this trial, spoiling 1 working build).
+2. **White-box 3-probe witnesses hallucinate hand-computed outputs and occasionally anchor on plausible cleanup code:** Showing the witness `CandidateImpl` (`--witness self`) risks same-family code anchoring on bugs that look like intentional state cleanup (e.g., deleting a drained flow's virtual finish time in Start-Time Fair Queueing), while hand-computed assertions suffer high **Oracle-Hallucination False-Alarm Rates** on valid builds (`5/12 = 41.7%` false alarms on valid optimized controls in this trial, with one subsequent timing failure outside the input contract).
 
 ## 2. Which concept explains the failure?
 
@@ -15,7 +15,7 @@ Post-build witnessing in `@pathguided/modulator` faces a sharp two-sided failure
 
 ## 3. What changes for the agent, at what moment, and what stays fixed?
 
-At the **post-build witness stage** (evaluating 12 fixed candidate builds `CandidateImpl` that already pass smoke unit tests: `9` subtle stateful/indexed `*-bug` builds and `3` valid `<35ms` optimized `*-ok` controls):
+At the **post-build witness stage** (evaluating 12 fixed candidate builds `CandidateImpl` that already pass smoke unit tests: `9` subtle stateful/indexed `*-bug` builds and `3` valid optimized `*-ok` controls):
 
 - **`code-visible-3probe-witness` (shipped white-box baseline, `primary[0]`):** Call 1 sees `(Spec, CandidateImpl)` and writes `function runWitness(Impl)` with up to 3 deterministic counterexample probes.
 - **`blind-3probe-witness` (clean-room static-probe control):** Call 1 sees **only `(Spec, PublicSignature)`** (blinded to `CandidateImpl`) and writes `function runWitness(Impl)` with up to 3 deterministic counterexample probes.
@@ -26,7 +26,7 @@ At the **post-build witness stage** (evaluating 12 fixed candidate builds `Candi
 
 - **Prediction:** `clean-room-oracle-fuzz` should outperform `blind-3probe-witness` in bug catches and cut false alarms below both 3-probe arms, testing whether 200 randomized traces suffice to overcome implementation blindness against `code-visible-3probe-witness`.
 - **Where it could cause harm:**
-  1. **Black-box state-space bottlenecking:** Uniform random traces synthesized without seeing `CandidateImpl`'s internal lazy-deletion heaps or version checks may have vanishingly low probability ($<10^{-5}$) of hitting narrow compound temporal preconditions (such as acking, re-enqueuing, and re-claiming the same job ID with a longer TTL before its first lease expires), causing `clean-room-oracle-fuzz` to stay silent on bugs that white-box code inspection spots immediately.
+  1. **Black-box state-space bottlenecking:** Uniform random traces synthesized without seeing `CandidateImpl`'s internal lazy-deletion heaps or version checks may miss a stale heap entry after a job is leased again before the original expiry.
   2. Domains without a compact 15–35 line brute-force state model (parsers, wire codecs, structural diff/patch engines) cannot cheaply write `NaiveOracle`; those domains are evaluated separately in [`adjoint-roundtrip-fuzz`](../adjoint-roundtrip-fuzz/README.md).
 
 ---
@@ -49,20 +49,33 @@ At the **post-build witness stage** (evaluating 12 fixed candidate builds `Candi
 
 ### Mechanistic witness diagnostics (36 buggy candidates + 12 valid optimized controls per arm)
 
-| Arm | Witness Compile OK | Bug Catches (`9` bugs × 4) | Bug Rescues (`9` bugs × 4) | False Alarms on Valid Controls (`3` ok × 4) | Valid Builds Spoiled | Cutoffs | Total Calls | Total USD (`USD / pass`) |
+| Arm | Callable Witnesses | Triggers on Bugs (`9` bugs × 4) | Bug Rescues (`9` bugs × 4) | False Alarms on Valid Controls (`3` ok × 4) | Valid Builds Failing Final Gate | Cutoffs | Total Calls | Total USD (`USD / pass`) |
 | --- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
 | `code-visible-3probe-witness` | 47/48 (`97.9%`) | **33/36 (`91.7%`)** | **30/36 (`83.3%`)** | 5/12 (`41.7%`) | 1/12 (`8.3%`) | 1 | 86 | `$0.05980` (`$0.00146`) |
 | `blind-3probe-witness` | **48/48 (`100.0%`)** | 23/36 (`63.9%`) | 17/36 (`47.2%`) | 3/12 (`25.0%`) | **0/12 (`0.0%`)** | **0** | 74 | `$0.04818` (`$0.00166`) |
 | `clean-room-oracle-fuzz` | **48/48 (`100.0%`)** | 26/36 (`72.2%`) | 18/36 (`50.0%`) | **1/12 (`8.3%`)** | **0/12 (`0.0%`)** | **0** | 75 | **`$0.03522` (`$0.00117`)** |
 
-### Key scientific findings
+### What the witnesses detected
 
-1. **Why implementation blinding must be retired (`30/48` vs `41/48`):** Even with `48/48` (`100%`) valid `NaiveOracle` synthesis and 200 random traces per witness, **blinding the witness to `CandidateImpl` suffers severe black-box state-space bottlenecking** on compound precondition bugs. On `expiring-work-lease-queue-bug`, `clean-room-oracle-fuzz` wrote a 100% accurate `NaiveOracle` on all 4 models yet triggered `0/4` times (`code-visible-3probe-witness` rescued `4/4`): hitting the stale lease-heap entry required acking a leased job, re-enqueuing the same `jobId`, and re-claiming it with a longer TTL *before* the original lease timestamp expired ($p < 10^{-5}$ under uniform short-TTL random walks, whereas white-box inspection immediately read the missing version tag in `_reap`).
-2. **Where `NaiveOracle` differential evaluation outperformed both 3-probe arms:**
-   - Against retired `blind-3probe-witness`, `clean-room-oracle-fuzz` increased bug catches (`23/36 -> 26/36`), cut false alarms by `3x` (`3/12 -> 1/12`), reduced total spend by **`-26.9%`**, and achieved the **lowest cost per pass of all 3 arms (`$0.00117` vs `$0.00146` white-box and `$0.00166` blind-3probe)**.
-   - On `wfq-packet-scheduler-bug`—where deleting `lastFinish[flow]` upon queue drain looks like intentional cleanup to a white-box reader—`clean-room-oracle-fuzz` caught and rescued **`4/4` (`100%`)** across all 4 models (vs `3/4` white-box, `2/4` blind-3probe).
-   - Across the 12 valid control runs, white-box `code-visible-3probe-witness` raised **`5/12` (`41.7%`) false alarms** from hand-computed probe arithmetic (spoiling `lazy-xor-popcount-ok` on HY4.1 Flash), whereas `clean-room-oracle-fuzz` cut false alarms to **`1/12` (`8.3%`) with `0/12` spoiled builds**.
-3. **Architectural implication for `--modulator-witness`:** Retire clean-room blinding (`retire` on all 4 models), keep `--witness` **code-visible** so trace generation targets actual branch guards and lazy-deletion queues, and evaluate those white-box traces against a `NaiveOracle` rather than hand-computed probe expectations.
+All 48 oracle witnesses defined a callable `runWitness`. The executor counts any throw during invocation as a trigger. It does not check the generated oracle for accuracy, count the traces it ran or establish which defect caused a throw.
+
+On the lease queue, the blind oracle witnesses triggered **0/4** times and code-visible probes led to **4/4** passing repairs. A stale heap entry can release a newer lease early. One way to reach that state is to call `nack` and claim the same job again with a later expiry before the old lease expires. Acknowledging and re-enqueuing the same ID also works. The records cannot tell us which paths the witnesses sampled.
+
+On the packet scheduler, blind oracle fuzzing led to four passing repairs, compared with three for visible probes and two for blind probes. Overall, blind oracle fuzzing cost 41.1% less than visible probes but passed eleven fewer jobs. A follow-up could give the witness access to the code for trace selection and use a reference implementation to compute expected values.
+
+### Timing limits on the recorded results
+
+The sequence and XOR specifications cap constructor inputs at 25,000 elements. The trial used 60,000 and 34,000 respectively. Three repairs passed the functional checks and failed those timing gates.
+
+| Task | Model | Arm |
+| --- | --- | --- |
+| Reversible sequence | HY4.1 Flash | Blind probes |
+| Reversible sequence | DeepSeek V4.1 Flash | Blind oracle fuzzing |
+| Lazy XOR | HY4.1 Flash | Code-visible probes |
+
+The XOR row accounts for the only recorded loss on a valid control. These timings cannot establish failure within the specified domain. The original marks remain in the scorecards. Excluding both tasks across all arms leaves 36/40 passes for visible probes and 24/40 each for blind probes and blind oracle fuzzing.
+
+The current offline checks use 25,000 elements and increase the operation count to keep the timing gate sensitive to linear scans. They check the reference and control implementations without regrading historical responses. For these two tasks the second argument to `benchScript` selects the original workload when set to `true`.
 
 ### Limitations & offline verification
 

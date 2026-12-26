@@ -6,7 +6,7 @@ Brute-force reference-oracle differential fuzzing (`refinement-model-fuzzing` an
 
 When agents instead fall back to hand-written unit assertions (`unit-example-gate` or `adversarial-corner-tests`), two failures recur:
 1. **Combinatorial escaping & precedence blind spots:** 6–12 hand-picked examples miss interactions such as right-nested `a AND (b AND c)` associativity vs left-nested `(a AND b) AND c`, raw `/` inside a percent-encoded URL route parameter (`decodeURIComponent` before `.split('/')`), UTF-8 byte length vs UTF-16 `.length` in binary framing, embedded `\n` inside length-prefixed text patch hunks, and overlapping `dist < len` LZ77 runs.
-2. **Poor Turn-2 repair signal (`1/10` rescue rate on `adversarial-corner-tests`):** Hand-crafted adversarial corner tests frequently fail on brittle expected wire strings without isolating the algebraic asymmetry, converting only `1` of `10` caught Turn-1 defects into a passing Turn-2 repair across all 40 jobs in `trials/dual-codecs/`.
+2. **Limited repair success.** In `trials/dual-codecs/`, ten failing first turns triggered the adversarial gate. Only one passed after repair.
 
 ## 2. Which concept explains the failure?
 
@@ -21,7 +21,7 @@ At the **Modulator `finish` self-test gate** on 10 dual-operation module tasks (
 - **`unit-example-gate` (standard finish-gate baseline):** Turn 1 implements the required dual functions + `function runTests(mod)` with standard unit tests.
 - **`adversarial-corner-tests` (matched active control, `primary[0]`):** Turn 1 implements the required dual functions + `function runTests(mod)` containing **12 hand-crafted adversarial corner-case unit assertions** covering escaping, delimiter/keyword collisions, empty-vs-null, 53-bit integers, multi-byte UTF-8/`0xff` bytes, and malformed-input rejection.
 - **`adjoint-roundtrip-fuzz` (treatment, `primary[1]`):** Turn 1 implements the required dual functions + `function runTests(mod)` containing a **150-input seeded structural value generator** testing **only oracle-free round-trip invertibility, canonical re-encoding idempotence, diff/patch groupoid inversion, and malformed-input rejection**—with zero reference oracle.
-- **What stays fixed across all 3 arms:** The 10 dual-operation specifications, the `node:vm` finish gate (`600ms` timeout), the conditional Turn-2 repair rule (Turn 2 runs **only** if `runTests(mod)` throws, using the exact same Turn-2 repair prompt across all 3 arms), pinned OpenRouter routes (`allow_fallbacks: false`), `temperature: 0`, `maxTokens: 24000`, and the exhaustive hidden bidirectional grader (`180` seeded traces + compactness + immutability + malformed rejection).
+- **What stays fixed across all 3 arms:** The 10 dual-operation specifications, the `node:vm` finish gate (`600ms` timeout), the shared Turn-2 repair prompt, pinned OpenRouter routes (`allow_fallbacks: false`), `temperature: 0`, `maxTokens: 24000`, and the hidden bidirectional grader (`180` seeded traces + compactness + immutability + malformed rejection).
 
 ## 4. What improvement do we predict, and where could it cause harm?
 
@@ -43,26 +43,35 @@ At the **Modulator `finish` self-test gate** on 10 dual-operation module tasks (
 | Model (Pinned Provider) | `unit-example-gate` | `adversarial-corner-tests` | `adjoint-roundtrip-fuzz` | Primary Total Gains / Losses (`valid F->P`) | Cost / Pass (`control` -> `treatment`) | Decision |
 | --- | :---: | :---: | :---: | :---: | :---: | :---: |
 | `meta/muse-ember-1.1` (`Meta`) | 5/10 (`50.0%`) | 5/10 (`50.0%`) | **6/10 (`60.0%`)** | `+2 / -1` (`+2 valid`) | `$0.00453` -> **`$0.00402` (`-11.3%`)** | **`hold`** |
-| `tencent/hy4.1-flash` (`Tencent fp8`) | **4/10 (`40.0%`)** | 2/10 (`20.0%`, 1C) | 2/10 (`20.0%`, 2C) | `+1 / -1` (`+1 valid`) | `$0.00889` -> `$0.00975` (`+9.7%`) | **`retire`** |
+| `tencent/hy4.1-flash` (`Tencent fp8`) | **4/10 (`40.0%`)** | 2/10 (`20.0%`, 1C) | 2/10 (`20.0%`, 2C) | `+1 / -1` (`+1 valid`) | `$0.00889` -> `$0.00975` (`+9.7%`) | **`hold`** |
 | `deepseek/deepseek-v4.1-flash-1214` (`Pareto fp8`) | 0/10 (`0.0%`, 8C) | 2/10 (`20.0%`, 7C) | **3/10 (`30.0%`, 6C)** | `+1 / -0` (`+0 valid`, `+1` vs C) | `$0.02406` -> **`$0.01864` (`-22.5%`)** | **`hold`** |
-| `mistralai/mistral-5-nano` (`Mistral`) | 4/10 (`40.0%`, 3C) | 4/10 (`40.0%`, 6C) | **5/10 (`50.0%`, 4C)** | `+2 / -1` (`+0 valid`, `+2` vs C) | `$0.00656` -> **`$0.00656` (`0.0%`)** | **`hold`** |
+| `mistralai/mistral-5-nano` (`Mistral`) | 4/10 (`40.0%`, 3C) | 4/10 (`40.0%`, 6C) | **5/10 (`50.0%`, 4C)** | `+2 / -1` (`+0 valid`, `+2` vs C) | `$0.00656` -> **`$0.00656` (`0.0%`)** | **`retire`** |
 | **Pooled (40 jobs / arm)** | **13/40 (`32.5%`)** | **13/40 (`32.5%`)** | **16/40 (`40.0%`)** | **`+6 raw / -3 losses` (`+3 valid`)** | **`$0.00883` -> `$0.00827` (`-6.3%`)** | **3 `hold`, 1 `retire`** |
 
 ### Mechanistic finish-gate diagnostics (40 jobs / arm across all 4 models)
 
-| Arm | Turn-1 Passes (Before Gate) | Final Passes (After Gate) | Gate Triggers | True Defect Catches | False Alarms | Turn-2 Rescues (`!t1 -> P`) | Turn-2 Spoils (`t1 -> !P`) | Cutoffs | Total Calls | Total USD (`USD / pass`) |
+| Arm | Turn-1 Passes (Before Gate) | Final Passes (After Gate) | Gate Triggers | Triggers on Failing First Turns | Triggers on Passing First Turns (% of triggers) | Turn-2 Rescues (`!t1 -> P`) | Turn-2 Spoils (`t1 -> !P`) | Cutoffs | Total Calls | Total USD (`USD / pass`) |
 | --- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
 | `unit-example-gate` | 10/40 (`25.0%`) | 13/40 (`32.5%`) | 15 | 11 | **4 (`26.7%`)** | 3 | **0** | **11** | **55** | **`$0.10895`** (`$0.00838`) |
 | `adversarial-corner-tests` | 12/40 (`30.0%`) | 13/40 (`32.5%`) | 15 | 10 | 5 (`33.3%`) | 1 | **0** | 14 | **55** | `$0.11476` (`$0.00883`) |
 | `adjoint-roundtrip-fuzz` | **13/40 (`32.5%`)** | **16/40 (`40.0%`)** | **20** | **13** | 7 (`35.0%`) | **5** | 2 | 12 | 60 | `$0.13229` (**`$0.00827`**) |
 
-### Key scientific findings
+The plan allowed repairs when `runTests` threw. The observations show a second call for every recorded trigger. They do not identify the exception or confirm that the test body ran. Of the triggers on failing first turns, `turn1Compiled` was false for 6 unit, 5 adversarial and 5 round-trip cases, including two unit rescues and the only adversarial rescue. The gate can also report a false compilation flag when a test throws.
 
-1. **5× higher Turn-2 rescue conversion than `adversarial-corner-tests` (`5` rescues vs `1` rescue) and directional gains on 3 of 4 models (`16/40` vs `13/40`):** On `meta/muse-ember-1.1`, `adjoint-roundtrip-fuzz` caught `2` real Turn-1 defects (`escaped-csv-typed-table` and `filter-query-dsl-codec`) and rescued **both (`2/2 = 100%`)**, cutting cost per pass by `-11.3%` (`$0.00402` vs `$0.00453`, while `adversarial-corner-tests` rescued `0/2`). Across all 4 models, throwing a concrete round-trip/idempotence counterexample rescued `5` defective Turn-1 builds (`escaped-csv-typed-table`, `filter-query-dsl-codec`, `uri-query-nested-codec`, `lz-backref-byte-codec`) with **zero reference oracle**.
-2. **Why single-turn co-generation stopped 1 net gain short of `advance`:**
-   - *Turn-1 token competition on reasoning endpoints:* Implementing both halves of a parser/serializer/diff-patcher plus its test suite in a single Turn-1 generation caused `deepseek/deepseek-v4.1-flash-1214` (`effort: low`) to average `~21,956` reasoning tokens (`6` cutoffs on `adjoint-roundtrip-fuzz` vs `7` on `adversarial-corner-tests` and `8` on `unit-example-gate`) and caused `4` vs `6` cutoffs on `mistralai/mistral-5-nano`. On `tencent/hy4.1-flash` (`effort: none`), adding a complex Turn-1 test harness degraded Turn-1 codec quality relative to lightweight `unit-example-gate` (`4/10 -> 2/10`).
-   - *Residual literal-expectation leakage (`1` spoil on Muse Ember 1.1):* Muse Ember 1.1's lone regression (`serialized-text-diff-patch`, which kept its net gain at `+1` vs the `+2` `advance` threshold) happened because its fuzzer hardcoded a wrong literal wire string `idExpected = "PATCH1\n"` for non-empty `diffText(a, a)` instead of asserting pure algebraic identity `applyTextPatch(a, diffText(a, a)) === a`.
-3. **Next architectural test:** Decouple `adjoint-roundtrip-fuzz` into a dedicated **post-build finish-gate call** (after Turn 1 emits only the dual codec) and prohibit literal wire-string expectations inside algebraic law assertions.
+### What changed after repair
+
+The round-trip gate recovered **5 of 13** failing first turns that triggered it (38.5%). Adversarial tests recovered **1 of 10** (10%). Two passing first turns regressed under round-trip testing, on serialized text for Muse and a second-turn cutoff on S-expressions for HY.
+
+| Model | Round-trip repairs that passed | Final gains over adversarial tests | Final losses |
+| --- | --- | --- | --- |
+| Muse Ember 1.1 | CSV, URI query | CSV, filter query | Serialized text |
+| HY4.1 Flash | LZ | Filter query | CSV |
+| DeepSeek V4.1 Flash | Serialized text | CSV (control cutoff) | None |
+| Mistral 5 Nano | Bencode | URI query and bencode (both control cutoffs) | Path router |
+
+The table applies the [registered rule](trials/dual-codecs/plan.json) to the primary comparison. The original recommendation retired HY and held Mistral. HY tied its primary control with one valid gain and one loss, so it holds. Its two first-turn passes also matched the unit baseline, which reached four after repair. Mistral loses one pass with zero valid gains under the [registry criteria](../../trials/model-profiles.md), so it retires.
+
+DeepSeek averaged 20,183 first-turn reasoning tokens across the ten treatment jobs. Six first turns cut off, compared with seven for adversarial tests. Mistral had four versus six. A separate post-build gate could test whether sharing the token budget contributes to cutoffs. The recorded outcomes cannot isolate that effect or identify which assertions caused regressions.
 
 ### Limitations & offline verification
 

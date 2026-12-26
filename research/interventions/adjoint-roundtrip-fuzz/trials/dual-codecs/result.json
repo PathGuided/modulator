@@ -1,28 +1,28 @@
 {
   "planHash": "59552d34e2140aab5101feddd6054db1f11c0d5fc50a6eab5153902a9cfea2c0",
   "date": "2026-12-26",
-  "finding": "Oracle-free adjoint round-trip fuzzing (adjoint-roundtrip-fuzz) achieved the highest pooled pass rate (16/40 = 40.0% vs 13/40 = 32.5% on both adversarial-corner-tests and unit-example-gate), improved raw pass counts on 3 of 4 models (Muse Ember 1.1 5->6/10, DeepSeek V4.1 2->3/10, Mistral 5 Nano 4->5/10), delivered 5x more Turn-2 rescues than adversarial-corner-tests (5 vs 1), and achieved the lowest pooled cost per pass ($0.00827 vs $0.00883, -6.3%), but remained below the pre-registered +2 net F->P gain threshold per model due to single-turn co-generation cutoffs on DeepSeek/Mistral and 1 mixed literal-string false-alarm spoil on Muse Ember 1.1.",
-  "next": "Hold on Muse Ember 1.1, DeepSeek V4.1 Flash, and Mistral 5 Nano (retire single-turn bundled generation on HY4.1 Flash): test decoupling adjoint-roundtrip-fuzz into a separate post-build finish-gate call so generator synthesis does not compete with dual-codec reasoning tokens, and forbid literal wire-string expectations inside algebraic law checks.",
+  "finding": "Round-trip fuzzing passed 16/40 jobs versus 13/40 for each control. Five of 13 failing first turns that triggered the gate passed after repair, compared with one of ten for adversarial tests. No model met the advancement criteria.",
+  "next": "Hold for Muse Ember, HY4.1 Flash and DeepSeek. Retire this version for Mistral under the registered rule. Test a separate post-build gate to measure the effect of sharing the generation budget.",
   "byModel": {
     "meta/muse-ember-1.1": {
       "decision": "hold",
-      "finding": "Scored 6/10 ($0.02409, $0.00402/pass, 0 cutoffs) vs 5/10 on adversarial-corner-tests ($0.02263, $0.00453/pass, 0 rescues) and 5/10 on unit-example-gate ($0.02050): rescued 2/2 caught Turn-1 bugs (+2 valid gains on escaped-csv-typed-table and filter-query-dsl-codec, -11.3% cost/pass), but 1 mixed literal-string assertion on serialized-text-diff-patch spoiled a valid Turn-1 build (+1 net gain vs +2 threshold).",
+      "finding": "Muse passed 6/10 versus 5/10 with adversarial tests. CSV and URI passed after repair. The paired gains were CSV and filter, offset by a loss on serialized text. Cost per pass fell from $0.00453 to $0.00402.",
       "next": "Hold on Muse Ember 1.1; forbid literal wire-string assertions inside the fuzzer and re-test as a decoupled post-build gate."
     },
     "tencent/hy4.1-flash": {
-      "decision": "retire",
-      "finding": "Scored 2/10 ($0.01949, 2 cutoffs) vs 2/10 on adversarial-corner-tests ($0.01777, 1 cutoff) and 4/10 on unit-example-gate ($0.01162, 0 cutoffs): rescued lz-backref-byte-codec (+1 valid gain) but lost escaped-csv-typed-table (-1 loss), and bundling heavy test synthesis into Turn 1 at effort=none halved passes relative to lightweight unit-example-gate.",
-      "next": "Retire single-turn bundled adjoint fuzzing on HY4.1 Flash."
+      "decision": "hold",
+      "finding": "HY passed 2/10 in both primary arms. A gain on filter offset a loss on CSV. Both arms repaired LZ. Cost per pass rose from $0.00889 to $0.00975. The original retirement recommendation compared with the unit baseline (4/10), while the registered primary result is neutral.",
+      "next": "Hold. Compare any follow-up against the cheaper unit baseline as well as adversarial tests."
     },
     "deepseek/deepseek-v4.1-flash-1214": {
       "decision": "hold",
-      "finding": "Scored 3/10 ($0.05591, $0.01864/pass, 6 cutoffs) vs 2/10 on adversarial-corner-tests ($0.04812, $0.02406/pass, 7 cutoffs) and 0/10 on unit-example-gate ($0.05441, 8 cutoffs): highest pass rate, 0 losses, 1 Turn-2 rescue, and -22.5% lower cost per pass, but ~22k reasoning-token Turn-1 cutoffs when co-generating dual codecs + tests capped valid F->P gains.",
+      "finding": "DeepSeek passed 3/10 versus 2/10 with adversarial tests. CSV passed where the control cut off, giving no valid gain. The treatment repaired serialized text. Six first turns cut off.",
       "next": "Hold on DeepSeek V4.1 Flash; separate post-build fuzzer synthesis from Turn-1 dual-codec implementation to eliminate single-turn token competition."
     },
     "mistralai/mistral-5-nano": {
-      "decision": "hold",
-      "finding": "Scored 5/10 ($0.03280, $0.00656/pass, 4 cutoffs, 0 spoils) vs 4/10 on adversarial-corner-tests ($0.02624, $0.00656/pass, 6 cutoffs, 0 rescues) and 4/10 on unit-example-gate ($0.02242, 3 cutoffs): +2 raw gains on escaped-csv-typed-table and uri-query-nested-codec vs 1 Turn-1 cutoff loss on path-template-router-codec, but gains over control cutoffs do not count as F->P validGains.",
-      "next": "Hold on Mistral 5 Nano; decouple fuzzer generation into a dedicated post-build gate turn to avoid Turn-1 output cutoffs."
+      "decision": "retire",
+      "finding": "Mistral passed 5/10 versus 4/10 with adversarial tests. Gains on URI and bencode both replaced cutoffs. Losing the router pass leaves zero valid gains and one loss. The original hold based on raw passes conflicts with the harmful classification.",
+      "next": "Retire the bundled version. Evaluate a separate finish gate in a new trial."
     }
   },
   "scores": [

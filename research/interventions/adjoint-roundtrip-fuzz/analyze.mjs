@@ -37,16 +37,29 @@ console.table(assessments.map(r => ({
   reasons: r.reasons.join('; '),
 })));
 
+// These fields describe observed outcomes. A trigger alone does not
+// identify the failing assertion or even establish that a test ran.
+function gateOutcomes(rows) {
+  const triggered = rows.filter(o => o.gateTriggered);
+  const failed = triggered.filter(o => !o.turn1Ok);
+  const passing = triggered.filter(o => o.turn1Ok);
+  const rescues = failed.filter(o => o.mark === 'P');
+  return {
+    gateTriggers: triggered.length,
+    triggeredOnFail: failed.length,
+    failedWithoutCompileFlag: failed.filter(o => !o.turn1Compiled).length,
+    triggeredOnPass: passing.length,
+    rescues: rescues.length,
+    rescuedWithoutCompileFlag: rescues.filter(o => !o.turn1Compiled).length,
+    spoils: passing.filter(o => o.mark !== 'P').length,
+  };
+}
+
 const armAgg = [];
 for (const arm of Object.keys(plan.arms)) {
   const rows = obs.observations.filter(o => o.arm === arm);
   const turn1Pass = rows.filter(o => o.turn1Ok).length;
   const finalPass = rows.filter(o => o.mark === 'P').length;
-  const triggered = rows.filter(o => o.gateTriggered).length;
-  const trueCatches = rows.filter(o => !o.turn1Ok && o.gateTriggered).length;
-  const falseAlarms = rows.filter(o => o.turn1Ok && o.gateTriggered).length;
-  const rescues = rows.filter(o => !o.turn1Ok && o.mark === 'P').length;
-  const spoils = rows.filter(o => o.turn1Ok && o.mark !== 'P').length;
   const cutoffs = rows.filter(o => o.mark === 'C').length;
   const calls = rows.reduce((a, r) => a + r.calls, 0);
   const usd = rows.reduce((a, r) => a + r.usd, 0);
@@ -54,12 +67,7 @@ for (const arm of Object.keys(plan.arms)) {
     arm,
     turn1Passes: `${turn1Pass}/${rows.length}`,
     finalPasses: `${finalPass}/${rows.length}`,
-    gateTriggers: triggered,
-    trueCatches,
-    falseAlarms,
-    falseAlarmRate: triggered ? `${((100 * falseAlarms) / triggered).toFixed(1)}%` : '0.0%',
-    rescues,
-    spoils,
+    ...gateOutcomes(rows),
     cutoffs,
     calls,
     usd: Number(usd.toFixed(5)),
@@ -75,22 +83,13 @@ for (const model of plan.models) {
     const rows = obs.observations.filter(o => o.model === model && o.arm === arm);
     const turn1Pass = rows.filter(o => o.turn1Ok).length;
     const finalPass = rows.filter(o => o.mark === 'P').length;
-    const triggered = rows.filter(o => o.gateTriggered).length;
-    const trueCatches = rows.filter(o => !o.turn1Ok && o.gateTriggered).length;
-    const falseAlarms = rows.filter(o => o.turn1Ok && o.gateTriggered).length;
-    const rescues = rows.filter(o => !o.turn1Ok && o.mark === 'P').length;
-    const spoils = rows.filter(o => o.turn1Ok && o.mark !== 'P').length;
     const usd = rows.reduce((a, r) => a + r.usd, 0);
     byModelArm.push({
       model,
       arm,
       turn1: `${turn1Pass}/10`,
       final: `${finalPass}/10`,
-      triggers: triggered,
-      trueCatches,
-      falseAlarms,
-      rescues,
-      spoils,
+      ...gateOutcomes(rows),
       cutoffs: rows.filter(o => o.mark === 'C').length,
       calls: rows.reduce((a, r) => a + r.calls, 0),
       usd: Number(usd.toFixed(5)),
