@@ -1,0 +1,48 @@
+{
+  "planHash": "b2183610bee2ed12d194eb92dc12a944db532122035800f0bcaa24c944a94673",
+  "date": "2026-12-26",
+  "scores": [
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "literal",
+      "marks": "PPFPPPPP",
+      "usd": 0.00267766,
+      "elapsedMs": 19648
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "reference",
+      "marks": "PPPPPPPP",
+      "usd": 0.001399454,
+      "elapsedMs": 11442
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "literal",
+      "marks": "PPPPPPPP",
+      "usd": 0.0016074605,
+      "elapsedMs": 60594
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "reference",
+      "marks": "PPPPPPPP",
+      "usd": 0.000866873,
+      "elapsedMs": 37162
+    }
+  ],
+  "finding": "References met the separate efficiency threshold on both models. Accuracy gains did not reach two tasks on either route. See efficiency.json for paired costs and completion token counts in plan order.",
+  "next": "Repeat the efficiency comparison on the independently written tasks frozen before this run.",
+  "byModel": {
+    "meta/muse-ember-1.1": {
+      "decision": "hold",
+      "finding": "References passed eight versus seven and corrected form-copy. All seven joint passes were cheaper, with cost per pass down 54.3%.",
+      "next": "Repeat the efficiency comparison on the independently written tasks frozen before this run."
+    },
+    "tencent/hy4.1-flash": {
+      "decision": "hold",
+      "finding": "Both tools passed all eight. References were cheaper on seven tasks and reduced cost per pass by 46.1%.",
+      "next": "Repeat the efficiency comparison on the independently written tasks frozen before this run."
+    }
+  }
+}

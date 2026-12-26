@@ -1,0 +1,45 @@
+{
+  "id": "manifest-copy",
+  "design": "prospective",
+  "stage": "build",
+  "field": "Human factors and medication safety",
+  "mechanism": "Remove a manual transcription step by giving the editor a reference to a source field in an immutable snapshot.",
+  "hypothesis": "Allowing references reduces OpenRouter charges per accepted multi-file configuration patch with no lost passes.",
+  "trigger": "When presenting flat JSON files for an exact value transfer.",
+  "arms": {
+    "literal": "Use a JSON string for the new value. Example for entering text into field 4: [[4,\"new text\"]].",
+    "reference": "Use a source field number to copy its original value exactly, or a JSON string for a literal. Example for copying field 7 into field 4: [[4,7]]."
+  },
+  "primary": [
+    "literal",
+    "reference"
+  ],
+  "tasks": [
+    "event-topics",
+    "tenant-ids",
+    "form-copy",
+    "path-filters",
+    "feature-flags",
+    "export-templates",
+    "asset-revision",
+    "package-pins"
+  ],
+  "models": [
+    "meta/muse-ember-1.1",
+    "tencent/hy4.1-flash"
+  ],
+  "repeats": 1,
+  "seed": 175312,
+  "settings": "OpenRouter Meta and Tencent respectively. Fresh conversations, temperature 0.3, low reasoning, 8000 output tokens, four concurrent jobs in scheduled order, no fallback or retries. Stop dispatch on route, transport, billing or budget error. Report interrupted runs unscored.",
+  "budgetUsd": 0.12,
+  "source": "Base 2b84fd2. Under research/interventions/reference-edits use editor.mjs a83323b0304f8ee2be91329f1c6bc9228191fd789e2a8a1d18b6a35c271b7b8b, pilot.mjs ef06c1e327cdd800d16a1827ee36c44d28161dc5a8c84d9318d67785df403c1a and screen.mjs cf2860f88e7bbf9f1120c6c0fbfd9d3ef7aed7787ff8b85a42fc7aca8b549ddb (SHA-256). Use messages(task, arm text), compile each response with its tool, then grade the resulting files without the arm.",
+  "outcome": "P only for a complete exact match of all documents including unchanged fields. F for wrong documents. I for invalid edits and C for cutoff. Cost per pass includes all charges. Count cheaper jobs only where both patches pass.",
+  "criteria": {
+    "minNetGains": 2,
+    "minImprovedTasks": 2,
+    "maxLosses": 0,
+    "maxCostPerPassRatio": 1
+  },
+  "decision": "Apply the registry criteria for accuracy advancement. Separately replicate efficiency on an independently authored 12-task development set if references pass at least 7/8 with no lost passes, reduce cost per pass at least 25% and cost less on at least 6 jointly passing tasks. Keep accuracy decisions separate. On replication require at least 11/12 passes, no losses, at least 25% lower spend per pass and at least 10 cheaper joint passes out of 12. No runtime promotion.",
+  "limits": "Single-turn synthetic configuration patches. Both tools see the same numbered fields and can address destinations by number. No shell or script generation. Cost includes model tokens only. A screen for efficiency can succeed at ceiling accuracy. One sample per task and arm. Provider versions may change."
+}

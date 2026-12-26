@@ -1,0 +1,48 @@
+{
+  "planHash": "284a908da038b52c4ead8339d8dec730b7e8dea6976ca128326d3910e4b29dbb",
+  "date": "2026-12-26",
+  "scores": [
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "control",
+      "marks": "PPPPPP",
+      "usd": 0.0059750440000000005,
+      "elapsedMs": 39300
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "targeted",
+      "marks": "PPPPPP",
+      "usd": 0.005444728,
+      "elapsedMs": 37222
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "control",
+      "marks": "PPCPPP",
+      "usd": 0.0050384495,
+      "elapsedMs": 180097
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "targeted",
+      "marks": "PPPPPP",
+      "usd": 0.0044406105,
+      "elapsedMs": 143560
+    }
+  ],
+  "finding": "This comparison is exploratory because the quota grading error left both models’ calibration eligibility unverified. Both routes gave correct comparisons on every completed response. One Flash control hit its token limit on watermark. The registered scoring rule excludes that recovery from valid gains.",
+  "next": "Use open-ended reviews where the reviewer must discover which inputs to test.",
+  "byModel": {
+    "meta/muse-ember-1.1": {
+      "decision": "hold",
+      "finding": "Ember passed all six in both arms. There were no paired corrections.",
+      "next": "Use open-ended reviews where the reviewer must discover which inputs to test."
+    },
+    "tencent/hy4.1-flash": {
+      "decision": "hold",
+      "finding": "Flash passed six with prediction first and five with code visible. The single control cutoff prevents attributing the extra pass to a corrected judgment.",
+      "next": "Use open-ended reviews where the reviewer must discover which inputs to test."
+    }
+  }
+}

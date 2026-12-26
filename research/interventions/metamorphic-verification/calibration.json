@@ -1,0 +1,10 @@
+{
+  "tasks": ["crates", "capacity", "ladder", "watch"],
+  "models": ["meta/muse-ember-1.1", "tencent/hy4.1-flash"],
+  "repeats": 1,
+  "guidance": "",
+  "budgetUsd": 0.03,
+  "source": "Based on 2b84fd2. Use adjacent screen.mjs (SHA-256 205e88819561ce5d3279fee991bcabc1999777496434683c2097709b71dd4e05) with messages(task, '') and grade(task, reply).",
+  "settings": "Fresh OpenRouter requests via Meta and Tencent respectively. Submit in listed model order then task order, up to two concurrent, temperature 0.3, low reasoning, 8000 output tokens. No tools, fallbacks or retries. Stop dispatch on error, unverified route or billing, or insufficient budget.",
+  "gate": "Require a complete calibration. Qualify each model independently with at least one P and one F. An invalid or out-of-domain answer (I) or cutoff (C) cannot satisfy either condition. If neither model qualifies, stop. Otherwise copy candidate.json into trials/<id>/plan.json, filtering only models to the qualifying subset in original order. Freeze before running the paired comparison. Never pool calibration answers with trial outcomes."
+}

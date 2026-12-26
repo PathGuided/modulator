@@ -1,0 +1,25 @@
+{
+  "id": "routing-repair",
+  "design": "prospective",
+  "stage": "decision",
+  "field": "Educational psychology",
+  "mechanism": "Graduated assistance. Offer a problem-solving strategy only after a public check detects a failed attempt.",
+  "hypothesis": "A hint about covering exceptions first increases exact migrations of ordered routing rules compared with a generic second attempt.",
+  "trigger": "After a first reply fails format, rule capacity or one of twelve disclosed smoke checks. A cutoff ends the assignment. No second attempt after a public pass.",
+  "arms": {
+    "control": "Check the task carefully again. Review the worker configuration requirements, the legacy routing dump and your previous answer. Make any corrections needed to preserve all routes within the available space.",
+    "targeted": "Cover exceptions first. Cross out keys already handled by earlier rules. Widen each next mask with stars wherever all remaining keys it matches agree. Leave unmatched standard jobs to the fallback."
+  },
+  "primary": ["control", "targeted"],
+  "tasks": ["compiler-cache", "pdf-thumbnail", "archive-publish", "feed-refresh", "worker-bundle", "schema-export"],
+  "models": ["meta/muse-ember-1.1", "tencent/hy4.1-flash"],
+  "repeats": 1,
+  "seed": 84091,
+  "settings": "OpenRouter via Meta for Muse Ember 1.1 and Tencent for HY4.1 Flash. No fallback. Temperature 0.3, low reasoning, 8000 output tokens per call. Two concurrent jobs in scheduled order. Each job starts fresh, then repeats the conversation with up to 4000 characters of the first reply and the arm text only if needsHelp returns true. No tools or retries. Stop dispatch on errors or unverified billing.",
+  "budgetUsd": 0.18,
+  "source": "Base 2b84fd2. Use research/interventions/graduated-assistance/screen.mjs SHA-256 398b8d75e239c0fe962ec072744391a646d23f50d00e9e1f8e135198ab77ad3f. Materialize candidate.json with only models qualifying under calibration.json before scheduling.",
+  "outcome": "Grade the final reply per job against all 32 keys and the slot limit. Any cutoff is C, malformed or over 4000 characters is I, valid syntax with excess slots or wrong routes is F. Sum charges across turns. Report how often help triggered in each arm.",
+  "decision": "Assess each model separately. Advance to new tasks only if all criteria hold and at least two gains over valid control failures occur on tasks where both arms actually retried. Otherwise hold. Leave incomplete runs unscored.",
+  "criteria": { "minNetGains": 2, "minImprovedTasks": 2, "maxLosses": 0, "maxCostPerPassRatio": 1.1 },
+  "limits": "One sample per policy on six synthetic tables. First replies are independent across arms, so differences can precede any hint. Public checks can miss errors. This measures bounded configuration repair, with no evidence on finished patches or immutable provider revisions."
+}

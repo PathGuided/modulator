@@ -1,0 +1,49 @@
+{
+  "id": "project-copy",
+  "design": "prospective",
+  "stage": "build",
+  "field": "Human factors and medication safety",
+  "mechanism": "Remove a manual transcription step by giving the editor a reference to a source field in an immutable snapshot.",
+  "hypothesis": "Allowing references reduces OpenRouter charges per accepted multi-file configuration patch with no lost passes.",
+  "trigger": "When presenting flat JSON files for an exact value transfer.",
+  "arms": {
+    "literal": "Use a JSON string for the new value. Example for entering text into field 4: [[4,\"new text\"]].",
+    "reference": "Use a source field number to copy its original value exactly, or a JSON string for a literal. Example for copying field 7 into field 4: [[4,7]]."
+  },
+  "primary": [
+    "literal",
+    "reference"
+  ],
+  "tasks": [
+    "editor-theme",
+    "event-names",
+    "store-rollout",
+    "quebec-receipt",
+    "import-patterns",
+    "image-manifests",
+    "alert-templates",
+    "widget-selectors",
+    "regional-queues",
+    "generator-paths",
+    "package-exports",
+    "offline-onboarding"
+  ],
+  "models": [
+    "meta/muse-ember-1.1",
+    "tencent/hy4.1-flash"
+  ],
+  "repeats": 1,
+  "seed": 513214,
+  "settings": "OpenRouter Meta and Tencent respectively. Fresh conversations, temperature 0.3, low reasoning, 8000 output tokens, four concurrent jobs in scheduled order, no fallback or retries. Stop dispatch on route, transport, billing or budget error. Report interrupted runs unscored.",
+  "budgetUsd": 0.16,
+  "source": "Replicate ../manifest-copy/plan.json with independent development fixtures frozen at f29be80. Under research/interventions/reference-edits use confirmation.mjs e0f37cbd3b3d2ebc32a6b4f24060f6911fa37f7684835c0590c9a5f03fd0fb90 and editor.mjs a83323b0304f8ee2be91329f1c6bc9228191fd789e2a8a1d18b6a35c271b7b8b with adjacent screen.mjs 5c0a28e1b5e7137115914e4f00c0ded4955902e6d282b01b956dcd0fd87407c5 (SHA-256). Use messages(task, arm text), compile each response with its tool, then grade the resulting files without the arm.",
+  "outcome": "P only for a complete exact match of all documents including unchanged fields. F for wrong documents. I for invalid edits and C for cutoff. Cost per pass includes all charges. Count cheaper jobs only where both patches pass.",
+  "criteria": {
+    "minNetGains": 2,
+    "minImprovedTasks": 2,
+    "maxLosses": 0,
+    "maxCostPerPassRatio": 1
+  },
+  "decision": "Apply registry criteria to accuracy per model. For the separate efficiency comparison frozen in the pilot, require at least 11/12 reference passes, no paired losses, at least 25% lower cost per pass and at least 10 cheaper joint passes out of 12. Hold accuracy unless all registry criteria pass. No automatic profile activation.",
+  "limits": "Single-turn synthetic configuration patches. Both tools see the same numbered fields and can address destinations by number. No shell or script generation. Cost includes model tokens only. A screen for efficiency can succeed at ceiling accuracy. One sample per task and arm. Provider versions may change. Independent development fixtures cover two short controls and ten larger changes. They are public examples, outside the formal repository holdout protocol."
+}
