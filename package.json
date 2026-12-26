@@ -49,6 +49,8 @@
     "./adapters/agy": "./src/adapters/agy/index.mjs",
     "./adapters/omp": "./src/adapters/omp/index.mjs",
     "./adapters/omp/extension": "./src/adapters/omp/extension.mjs",
+    "./adapters/cline": "./src/adapters/cline/index.mjs",
+    "./adapters/cline/plugin": "./src/adapters/cline/plugin.js",
     "./adapters/dsh": "./src/adapters/dsh/index.mjs",
     "./adapters/dsh/plugin": "./src/adapters/dsh/plugin.mjs",
     "./adapters/opencode": "./src/adapters/opencode/index.mjs",
@@ -82,6 +84,18 @@
   "omp": {
     "extensions": [
       "./src/adapters/omp/extension.mjs"
+    ]
+  },
+  "cline": {
+    "plugins": [
+      {
+        "paths": [
+          "./src/adapters/cline/plugin.js"
+        ],
+        "capabilities": [
+          "hooks"
+        ]
+      }
     ]
   },
   "peerDependencies": {

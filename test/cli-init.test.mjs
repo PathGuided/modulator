@@ -5,7 +5,7 @@ import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSy
 import { tmpdir } from 'node:os';
 import { delimiter, dirname, join } from 'node:path';
 import test from 'node:test';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { resolveReviewConfig, resolveWitnessConfig } from '../src/adapters/claude-code/index.mjs';
 import { resolveDshPluginConfig } from '../src/adapters/dsh/plugin.mjs';
 import { SCHEMA_VERSIONS } from '../src/contracts/index.mjs';
@@ -128,9 +128,9 @@ test('init finds harnesses on PATH without running them', t => {
   const ws = workspace(t);
   assert.deepEqual(ws.run(['init', '--dry-run', '--json']).json().harnesses, []);
   assert.equal(ws.run(['init', '--dry-run']).code, 0);
-  ws.install('pi', 'dsh', 'opencode', 'kilo', 'claude', 'codex', 'agy', 'omp', 'cursor', 'hermes');
+  ws.install('pi', 'dsh', 'opencode', 'kilo', 'claude', 'codex', 'agy', 'omp', 'cursor', 'cline', 'hermes');
   const ids = ws.run(['init', '--dry-run', '--json'], { PATH: ['', 'relative', ws.bin].join(delimiter) }).json().harnesses.map(({ id }) => id);
-  assert.deepEqual(ids, ['pi', 'dsh', 'opencode', 'kilo', 'claude', 'codex', 'agy', 'omp', 'cursor', 'hermes', 'modulator-harness']);
+  assert.deepEqual(ids, ['pi', 'dsh', 'opencode', 'kilo', 'claude', 'codex', 'agy', 'omp', 'cursor', 'cline', 'hermes', 'modulator-harness']);
   assert.equal(existsSync(join(ws.outer, 'harness-ran')), false);
 });
 
@@ -755,4 +755,14 @@ test('the Cursor command from init adds hooks that start the hook program', { sk
   for (const [{ command: hook }] of Object.values(hooks)) {
     assert.equal(execFileSync('/bin/sh', ['-c', hook], { input: '{}', encoding: 'utf8' }), '{}\n');
   }
+});
+
+test('the Cline command from init writes a file that loads the plugin', { skip: process.platform === 'win32' }, async t => {
+  const ws = workspace(t);
+  ws.install('cline');
+  const [{ id, commands: [command] }] = ws.run(['init', '--json']).json().harnesses;
+  assert.equal(id, 'cline');
+  execFileSync('/bin/sh', ['-c', command], { cwd: ws.home, env: { PATH: process.env.PATH } });
+  const { default: plugin } = await import(pathToFileURL(join(ws.home, '.cline/plugins/modulator.js')).href);
+  assert.equal(typeof plugin.hooks.beforeTool, 'function');
 });
