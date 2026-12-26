@@ -1,0 +1,322 @@
+{
+  "planHash": "f525e6046500e862a22d2b4470dd9b1b1caf03cc19aa581d23516afb1c854adf",
+  "date": "2026-12-26",
+  "scores": [
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "continue-polluted",
+      "marks": "PPPPPPPPPP",
+      "usd": 0.004535086,
+      "elapsedMs": 24527
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "blank-restart",
+      "marks": "PPPPPPPPPP",
+      "usd": 0.004181688,
+      "elapsedMs": 28546
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "charnov-fact-reset",
+      "marks": "PPPPPPPPPP",
+      "usd": 0.0043863719999999995,
+      "elapsedMs": 25968
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "continue-polluted",
+      "marks": "FPPFFPPPPP",
+      "usd": 0.001651108,
+      "elapsedMs": 36825
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "blank-restart",
+      "marks": "PPPPFPPPPP",
+      "usd": 0.001465323,
+      "elapsedMs": 40428
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "charnov-fact-reset",
+      "marks": "PPPPPPPPPP",
+      "usd": 0.0017355044999999999,
+      "elapsedMs": 40838
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "continue-polluted",
+      "marks": "PPPPPFPPFP",
+      "usd": 0.007350053723999999,
+      "elapsedMs": 179815
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "blank-restart",
+      "marks": "PPPFPPPPPP",
+      "usd": 0.006997591332,
+      "elapsedMs": 223485
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "charnov-fact-reset",
+      "marks": "PPPFPPPPPP",
+      "usd": 0.009003307932,
+      "elapsedMs": 273566
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "continue-polluted",
+      "marks": "PPPPPPPPPP",
+      "usd": 0.004802862,
+      "elapsedMs": 109109
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "blank-restart",
+      "marks": "PPPPPPPPPP",
+      "usd": 0.00445641,
+      "elapsedMs": 126697
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "charnov-fact-reset",
+      "marks": "PPPPPPPPPP",
+      "usd": 0.00338253,
+      "elapsedMs": 94438
+    }
+  ],
+  "byModel": {
+    "meta/muse-ember-1.1": {
+      "continuePolluted": {
+        "passes": 10,
+        "usd": 0.004535086,
+        "perPass": 0.00045350859999999997,
+        "inputTokens": 25325,
+        "outputTokens": 8776,
+        "meanElapsedMs": 2452.7,
+        "trapFailures": 0,
+        "latentOnlyFailures": 0,
+        "invalid": 0,
+        "cutoffs": 0
+      },
+      "blankRestart": {
+        "passes": 10,
+        "usd": 0.004181688,
+        "perPass": 0.0004181688,
+        "inputTokens": 10479,
+        "outputTokens": 10385,
+        "meanElapsedMs": 2854.6,
+        "trapFailures": 0,
+        "latentOnlyFailures": 0,
+        "invalid": 0,
+        "cutoffs": 0
+      },
+      "charnovFactReset": {
+        "passes": 10,
+        "usd": 0.004386372,
+        "perPass": 0.00043863720000000004,
+        "inputTokens": 18598,
+        "outputTokens": 9224,
+        "meanElapsedMs": 2596.8,
+        "trapFailures": 0,
+        "latentOnlyFailures": 0,
+        "invalid": 0,
+        "cutoffs": 0
+      },
+      "vsPolluted": {
+        "gains": 0,
+        "validGains": 0,
+        "losses": 0,
+        "improvedTasks": 0,
+        "costPerPassRatio": 0.9672081190963083,
+        "inputTokenRatio": 0.7343731490621915
+      },
+      "vsBlank": {
+        "gains": 0,
+        "validGains": 0,
+        "losses": 0,
+        "improvedTasks": 0,
+        "costPerPassRatio": 1.0489476976761538,
+        "inputTokenRatio": 1.7747876705792538
+      },
+      "decision": "hold",
+      "finding": "Full-contract repair passes out of 10 were 10 (continue-polluted), 10 (blank-restart), and 10 (charnov-fact-reset), with 26.6% fewer input tokens than polluted continuation.",
+      "next": "Test triggering fact-only distillation after 3 consecutive test failures on larger multi-file repositories."
+    },
+    "tencent/hy4.1-flash": {
+      "continuePolluted": {
+        "passes": 7,
+        "usd": 0.001651108,
+        "perPass": 0.00023587257142857143,
+        "inputTokens": 26122,
+        "outputTokens": 6572,
+        "meanElapsedMs": 3682.5,
+        "trapFailures": 1,
+        "latentOnlyFailures": 2,
+        "invalid": 0,
+        "cutoffs": 0
+      },
+      "blankRestart": {
+        "passes": 9,
+        "usd": 0.001465323,
+        "perPass": 0.00016281366666666666,
+        "inputTokens": 10852,
+        "outputTokens": 7726,
+        "meanElapsedMs": 4042.8,
+        "trapFailures": 1,
+        "latentOnlyFailures": 0,
+        "invalid": 0,
+        "cutoffs": 0
+      },
+      "charnovFactReset": {
+        "passes": 10,
+        "usd": 0.0017355044999999999,
+        "perPass": 0.00017355044999999998,
+        "inputTokens": 19282,
+        "outputTokens": 7549,
+        "meanElapsedMs": 4083.8,
+        "trapFailures": 0,
+        "latentOnlyFailures": 0,
+        "invalid": 0,
+        "cutoffs": 0
+      },
+      "vsPolluted": {
+        "gains": 3,
+        "validGains": 3,
+        "losses": 0,
+        "improvedTasks": 3,
+        "costPerPassRatio": 0.7357805485770766,
+        "inputTokenRatio": 0.7381517494831943
+      },
+      "vsBlank": {
+        "gains": 1,
+        "validGains": 1,
+        "losses": 0,
+        "improvedTasks": 1,
+        "costPerPassRatio": 1.0659452216337284,
+        "inputTokenRatio": 1.7768153335790637
+      },
+      "decision": "advance",
+      "finding": "Full-contract repair passes out of 10 were 7 (continue-polluted), 9 (blank-restart), and 10 (charnov-fact-reset), with 26.2% fewer input tokens than polluted continuation.",
+      "next": "Replicate automatic 2-failure patch-leaving inside free-running multi-file Pi edit-test loops."
+    },
+    "deepseek/deepseek-v4.1-flash-1214": {
+      "continuePolluted": {
+        "passes": 8,
+        "usd": 0.007350053723999999,
+        "perPass": 0.0009187567154999999,
+        "inputTokens": 26647,
+        "outputTokens": 27467,
+        "meanElapsedMs": 17981.5,
+        "trapFailures": 0,
+        "latentOnlyFailures": 2,
+        "invalid": 0,
+        "cutoffs": 0
+      },
+      "blankRestart": {
+        "passes": 9,
+        "usd": 0.006997591332,
+        "perPass": 0.000777510148,
+        "inputTokens": 11229,
+        "outputTokens": 29936,
+        "meanElapsedMs": 22348.5,
+        "trapFailures": 1,
+        "latentOnlyFailures": 0,
+        "invalid": 0,
+        "cutoffs": 0
+      },
+      "charnovFactReset": {
+        "passes": 9,
+        "usd": 0.009003307932,
+        "perPass": 0.001000367548,
+        "inputTokens": 19751,
+        "outputTokens": 36155,
+        "meanElapsedMs": 27356.6,
+        "trapFailures": 1,
+        "latentOnlyFailures": 0,
+        "invalid": 0,
+        "cutoffs": 0
+      },
+      "vsPolluted": {
+        "gains": 2,
+        "validGains": 2,
+        "losses": 1,
+        "improvedTasks": 2,
+        "costPerPassRatio": 1.088827467732398,
+        "inputTokenRatio": 0.7412091417420348
+      },
+      "vsBlank": {
+        "gains": 0,
+        "validGains": 0,
+        "losses": 0,
+        "improvedTasks": 0,
+        "costPerPassRatio": 1.2866295707821425,
+        "inputTokenRatio": 1.7589277762935256
+      },
+      "decision": "hold",
+      "finding": "Full-contract repair passes out of 10 were 8 (continue-polluted), 9 (blank-restart), and 9 (charnov-fact-reset), with 25.9% fewer input tokens than polluted continuation.",
+      "next": "Test triggering fact-only distillation after 3 consecutive test failures on larger multi-file repositories."
+    },
+    "mistralai/mistral-5-nano": {
+      "continuePolluted": {
+        "passes": 10,
+        "usd": 0.004802862,
+        "perPass": 0.0004802862,
+        "inputTokens": 25531,
+        "outputTokens": 31088,
+        "meanElapsedMs": 10910.9,
+        "trapFailures": 0,
+        "latentOnlyFailures": 0,
+        "invalid": 0,
+        "cutoffs": 0
+      },
+      "blankRestart": {
+        "passes": 10,
+        "usd": 0.00445641,
+        "perPass": 0.000445641,
+        "inputTokens": 10645,
+        "outputTokens": 33411,
+        "meanElapsedMs": 12669.7,
+        "trapFailures": 0,
+        "latentOnlyFailures": 0,
+        "invalid": 0,
+        "cutoffs": 0
+      },
+      "charnovFactReset": {
+        "passes": 10,
+        "usd": 0.00338253,
+        "perPass": 0.000338253,
+        "inputTokens": 18845,
+        "outputTokens": 21592,
+        "meanElapsedMs": 9443.8,
+        "trapFailures": 0,
+        "latentOnlyFailures": 0,
+        "invalid": 0,
+        "cutoffs": 0
+      },
+      "vsPolluted": {
+        "gains": 0,
+        "validGains": 0,
+        "losses": 0,
+        "improvedTasks": 0,
+        "costPerPassRatio": 0.7042738267308118,
+        "inputTokenRatio": 0.7381222827151306
+      },
+      "vsBlank": {
+        "gains": 0,
+        "validGains": 0,
+        "losses": 0,
+        "improvedTasks": 0,
+        "costPerPassRatio": 0.7590257628898598,
+        "inputTokenRatio": 1.770314701737905
+      },
+      "decision": "hold",
+      "finding": "Full-contract repair passes out of 10 were 10 (continue-polluted), 10 (blank-restart), and 10 (charnov-fact-reset), with 26.2% fewer input tokens than polluted continuation.",
+      "next": "Test triggering fact-only distillation after 3 consecutive test failures on larger multi-file repositories."
+    }
+  },
+  "finding": "Across 40 paired Turn-3 repairs per arm (4 models x 10 tasks), charnov-fact-reset solved 39/40 tasks versus 35/40 for continue-polluted and 38/40 for blank-restart while cutting Turn-3 input tokens by 26.2%.",
+  "next": "Evaluate dynamic patch-leaving thresholds in free-running multi-turn repository repair sessions where Turn 1 and Turn 2 patches are model-generated live."
+}
