@@ -1,0 +1,52 @@
+{
+  "id": "spec-admissibility-filter",
+  "design": "prospective",
+  "stage": "decision",
+  "field": "Judicial expert-evidence gatekeeping (Daubert v. Merrell Dow Pharmaceuticals, 509 U.S. 579, 1993) and Popperian counterexample verification",
+  "mechanism": "Insert a C0-blinded specification-admissibility gatekeeper between node:vm candidate-throw filtering and builder repair: after filtering witness probes that throw on C0, judge each throwing probe strictly against Spec alone (without C0 in context) and strike down INADMISSIBLE false-alarm probes before builder repair.",
+  "hypothesis": "Adding a C0-blinded Daubert admissibility gate over Modulator's C0-only sandbox witness eliminates false-alarm witness spoilage on tricky carve-out valid builds and reduces mixed-probe repair regressions on 1-way-green collision-buggy builds, increasing net full-oracle passes within a 1.4x cost-per-pass budget.",
+  "trigger": "Whenever >= 1 executable witness probe throws against candidate C0 in node:vm, prior to invoking builder repair.",
+  "arms": {
+    "unfiltered-witness": "Call 1 adversarial fault-hunting witness writes 3 executable JavaScript probes (probe1, probe2, probe3) against (Spec, C0). Without running a node:vm sandbox filter, all parsed probes are delivered directly to Call 2 builder repair (if 0 probes parse, C0 is retained untouched at 1-call cost).",
+    "c0-sandbox-witness": "Modulator's shipped C0-only executable witness architecture: Call 1 writes 3 executable probes against (Spec, C0); host node:vm executes each probe against C0 at zero token cost and drops passing, non-calling, timed-out, or invalid probes. If >= 1 probe throws on C0, all throwing probes are delivered to Call 2 builder repair; otherwise C0 is retained untouched at 1-call cost.",
+    "daubert-adjudicated-witness": "Dual Filter (node:vm C0 throw + blinded spec-only Daubert admissibility gate): identical Call 1 witness and zero-token node:vm C0 filter as c0-sandbox-witness. Whenever >= 1 probe throws on C0, Call 2 runs a blinded Daubert gatekeeper seeing ONLY (Spec, ThrowingProbes) with zero access to C0, classifying each probe as ADMISSIBLE (strictly required by Spec) or INADMISSIBLE (misreads a carve-out, boundary, or precedence rule). INADMISSIBLE probes are dropped; only if >= 1 ADMISSIBLE probe survives does Call 3 run the identical builder repair prompt (otherwise C0 is retained untouched at 2-call cost)."
+  },
+  "primary": [
+    "c0-sandbox-witness",
+    "daubert-adjudicated-witness"
+  ],
+  "tasks": [
+    "escrow-chargeback-waterfall",
+    "airline-crew-fdp-legality",
+    "smart-grid-v2g-island",
+    "flash-ftl-wear-leveling",
+    "hospital-triage-divert",
+    "satellite-reaction-wheel",
+    "nuclear-xenon-rod-worth",
+    "pharmaceutical-lyophilizer",
+    "automated-warehouse-agv",
+    "telecom-5g-slice-preempt",
+    "water-treatment-chloramine",
+    "customs-bonded-drawback"
+  ],
+  "models": [
+    "meta/muse-ember-1.1",
+    "tencent/hy4.1-flash",
+    "deepseek/deepseek-v4.1-flash-1214",
+    "mistralai/mistral-5-nano"
+  ],
+  "repeats": 1,
+  "seed": 1993579,
+  "budgetUsd": 0.45,
+  "settings": "OpenRouter with allow_fallbacks: false via single-provider pins meta (meta/muse-ember-1.1, reasoning minimal), tencent/fp8 (tencent/hy4.1-flash, reasoning none), pareto-inference/fp8 (deepseek/deepseek-v4.1-flash-1214, reasoning none), and mistral/contributor (mistralai/mistral-5-nano, reasoning minimal) — each route's minimum supported thinking level per docs/current-pinned-providers.md. Temperature 0.2, max_tokens 24000, fresh single-turn requests per call, up to 3 concurrent workers in seeded assignment order, strict provider attribution and live USD cost verification across 1-, 2-, and 3-call arms.",
+  "source": "Base 4c4315d5. Uses research/interventions/daubert-witness-gate/cases.mjs (SHA-256 1bb99d2906e578885c52ce536aab75ae82bda2ea4eaddf1a00155a9842dd3826) and screen.mjs (SHA-256 8ac256fb31cf1c6f433b6ac524d6666e3de0c3f7132d166a022eb01d166e973b): 6 subtle 1-way-green t=2-buggy C0 builds plus 6 tricky late-carve-out 100%-valid C0 controls. Calibrated beforehand on two strictly disjoint tasks (maritime canal lock & CCP clearinghouse margin, 62.5% c0-sandbox-witness pass rate, 50.0% false-alarm throwing probe rate, 0 cutoffs).",
+  "outcome": "Mark C if any invoked call in an assignment hits a length cutoff. Otherwise: in unfiltered-witness, parse probe1..probe3 and if >= 1 parses deliver all parsed probes to Call 2 builder repair (else retain C0 at 1-call cost); in c0-sandbox-witness, run probe1..probe3 against C0 in node:vm (250ms timeout) and if >= 1 throws deliver all throwing probes to Call 2 builder repair (else retain C0 at 1-call cost); in daubert-adjudicated-witness, run the identical node:vm C0 filter, if >= 1 throws invoke the C0-blinded Daubert gate (Call 2), drop INADMISSIBLE probes, and only if >= 1 ADMISSIBLE probe remains invoke Call 3 builder repair (else retain C0 at 2-call cost). Grade the final candidate via gradeCode / gradeReply against ~144 multi-step sequences per task in node:vm (300ms timeout), summing all live call USDs and elapsedMs per assignment.",
+  "criteria": {
+    "minNetGains": 2,
+    "minImprovedTasks": 2,
+    "maxLosses": 1,
+    "maxCostPerPassRatio": 1.4
+  },
+  "decision": "Assess each model independently against c0-sandbox-witness. Advance a model if daubert-adjudicated-witness satisfies all registered criteria against c0-sandbox-witness and achieves at least as many passes as unfiltered-witness. Retire a model if daubert-adjudicated-witness incurs strictly more losses than valid gains against c0-sandbox-witness. Hold otherwise.",
+  "limits": "Twelve single-module stateful JavaScript candidate builds (6 1-way-green collision-buggy builds and 6 valid carve-out controls) using same-model witness, blinded Daubert gate, and repair to isolate the admissibility filter without cross-model routing confounds. Single draw per cell (repeats = 1) at temperature 0.2."
+}

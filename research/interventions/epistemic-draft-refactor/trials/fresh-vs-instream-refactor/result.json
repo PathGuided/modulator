@@ -1,0 +1,114 @@
+{
+  "planHash": "5b9530c1bff4b06575b0f965430533774fe47a17a2c2203c06968545a6e03869",
+  "date": "2026-12-26",
+  "finding": "Across 12 happy-path-first multi-column stateful reducers (144 paired assignments / 192 live API calls, $0.115223 total, 1 cutoff out of 144 jobs), same-model fresh-context epistemic refactoring (26/48 passes, $0.052028) did not outperform single-call two-draft self-revision (29/48, $0.042340) or 1-call direct synthesis (28/48, $0.020855). Tracking Draft 1 -> Draft 2 transitions revealed why: although the same four endpoints repaired 97.9% (47/48) of exogenous human-seeded defects in a fresh static review pass (collision-pair-witness), a fresh-context Call 2 inspecting the model's OWN Call-1 draft rescued only 1 of 23 failed Call-1 drafts across all four models (25/48 -> 26/48, with 0/48 spoiled and identical collision vector totals on HY4.1 Flash 1,565 -> 1,565, DeepSeek V4.1 Flash 1,517 -> 1,517, and Mistral 5 Nano 1,558 -> 1,558). Removing Call-1 reasoning carryover is insufficient when Call 2 shares the same model weights and prose-interpretation blindspot.",
+  "next": "Retire same-model fresh-context unexecuted draft-then-refactor on Muse Ember 1.1, DeepSeek V4.1 Flash, and Mistral 5 Nano, and hold on HY4.1 Flash. Breaking endogenous clause-interpretation lock-in requires either cross-family model diversity (heterotic review/witness) or real test/oracle execution rather than same-model fresh-context static refactoring.",
+  "byModel": {
+    "meta/muse-ember-1.1": {
+      "decision": "retire",
+      "finding": "fresh-epistemic-refactor scored 5/12 vs 6/12 for both single-call-two-draft and direct (+1 gain / 2 losses vs single-call-two-draft, +80.4% cost/pass): Call 2 rescued 1 of 8 failed Call-1 drafts (4/12 -> 5/12, 1,485 -> 1,495/1,680 collision vectors) while doubling total spend over direct ($0.016836 vs $0.008217).",
+      "next": "Retire same-model fresh-context static refactoring on Muse Ember 1.1; pair fresh-context review with a second model family or live execution signal."
+    },
+    "tencent/hy4.1-flash": {
+      "decision": "hold",
+      "finding": "fresh-epistemic-refactor tied single-call-two-draft at 7/12 (+1 gain / 1 loss) while both trailed 1-call direct (8/12 at $0.002153 vs $0.005339): Call 2 rescued 0 of 5 failed Call-1 drafts (7/12 -> 7/12, 1,565 -> 1,565/1,680 collision vectors), confirming endogenous same-model rubber-stamping.",
+      "next": "Hold on HY4.1 Flash; keep single-call direct synthesis unless an external test runner or cross-family witness supplies new information."
+    },
+    "deepseek/deepseek-v4.1-flash-1214": {
+      "decision": "retire",
+      "finding": "fresh-epistemic-refactor scored 6/12 vs 7/12 for both single-call-two-draft and direct (+1 gain / 2 losses vs single-call-two-draft, 2.69x direct spend: $0.009390 vs $0.003496): Call 2 rescued 0 of 6 failed Call-1 drafts (6/12 -> 6/12, 1,517 -> 1,517/1,680 collision vectors).",
+      "next": "Retire same-model unexecuted fresh-context refactoring on DeepSeek V4.1 Flash."
+    },
+    "mistralai/mistral-5-nano": {
+      "decision": "retire",
+      "finding": "fresh-epistemic-refactor scored 8/12 (0 cutoffs, $0.020463) vs 9/12 in single-call-two-draft (1 cutoff, $0.020395; 0 gains / 1 loss) and 7/12 in direct ($0.006988): Call 2 rescued 0 of 4 failed Call-1 drafts (8/12 -> 8/12, 1,558 -> 1,558/1,680 collision vectors), whereas single-call-two-draft emitted a fast rough Draft 1 (3/12) and self-corrected 6 tasks in Draft 2 (9/12).",
+      "next": "Retire 2-call same-model fresh-context refactoring on Mistral 5 Nano in favor of 1-call direct or cross-family review."
+    }
+  },
+  "scores": [
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "direct",
+      "marks": "FPPFPPFFPFPF",
+      "usd": 0.008217188,
+      "elapsedMs": 53886
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "single-call-two-draft",
+      "marks": "FFPFPPFPPFPF",
+      "usd": 0.011202238,
+      "elapsedMs": 64944
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "fresh-epistemic-refactor",
+      "marks": "FFPPFPFFPFPF",
+      "usd": 0.016836023999999998,
+      "elapsedMs": 106947
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "direct",
+      "marks": "FFPPPPFPPFPP",
+      "usd": 0.0021531415,
+      "elapsedMs": 62461
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "single-call-two-draft",
+      "marks": "FFFPPPFPPFPP",
+      "usd": 0.0040055515,
+      "elapsedMs": 111559
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "fresh-epistemic-refactor",
+      "marks": "FFPFPPFPPFPP",
+      "usd": 0.0053393435,
+      "elapsedMs": 126951
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "direct",
+      "marks": "FFPFPPFPPFPP",
+      "usd": 0.00349598808,
+      "elapsedMs": 73128
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "single-call-two-draft",
+      "marks": "PFPFPPFFPFPP",
+      "usd": 0.00673706448,
+      "elapsedMs": 138200
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "fresh-epistemic-refactor",
+      "marks": "FFPFPPFPPFPF",
+      "usd": 0.009390137724,
+      "elapsedMs": 181658
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "direct",
+      "marks": "FFPPPPFPPFPF",
+      "usd": 0.006988374,
+      "elapsedMs": 186741
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "single-call-two-draft",
+      "marks": "PPPPPPCPPFPF",
+      "usd": 0.020395206,
+      "elapsedMs": 530917
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "fresh-epistemic-refactor",
+      "marks": "PPPPFPFPPFPF",
+      "usd": 0.020462934000000002,
+      "elapsedMs": 530015
+    }
+  ]
+}
