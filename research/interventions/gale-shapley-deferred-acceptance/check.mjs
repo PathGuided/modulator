@@ -2,6 +2,10 @@ import assert from 'node:assert/strict';
 import { TASKS, buildGaleShapleyPrompt, gradeGaleShapleySubmission } from './tasks.mjs';
 
 assert.equal(TASKS.length, 10, 'Expected 10 prospective tasks');
+// Run with node research/interventions/gale-shapley-deferred-acceptance/check.mjs
+assert.equal(gradeGaleShapleySubmission(TASKS[0], 'return;').pass, false,
+  'A top-level return must not bypass grading');
+
 const seenIds = new Set();
 const seenFns = new Set();
 

@@ -61,6 +61,7 @@ Frozen plan hash: `d7fb6b4c0176617455804a72c795f5271064fae377131353e0ef86bc4418f
 ## Limitations
 
 - Evaluates single-unit proposer demand with responsive integer receptor capacities ($|P|, |R| \le 25$ per test vector); does not cover matching with contracts, indifferences without strict tie-breakers (Erdil & Ergin 2008), or multi-seat couple bundles.
+- After the trial, the grader began evaluating submissions separately so a top-level return cannot skip the checks. The saved observations contain grades without submission source. The analysis reproduces the original scorecard, but the submissions could not be regraded.
 
 ## Offline Reproduction
 

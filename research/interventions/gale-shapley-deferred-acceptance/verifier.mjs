@@ -1,6 +1,6 @@
 // Blind Axiom + Unique Proposer-Optimal Deferred-Acceptance Verifier (verifier.mjs).
 // Evaluates many-to-one constrained stable matching submissions inside a single-realm
-// IIFE-isolated node:vm sandbox (< 50ms per task), distinguishing Individual Rationality
+// node:vm context, distinguishing Individual Rationality
 // violations, Quota/Roster violations, Blocking-Pair Instability, and Non-Proposer-Optimal
 // stable equilibria (e.g., receptor-proposing DA on multi-equilibrium preference cycles).
 
@@ -20,8 +20,6 @@ export function evaluateStableMatchingCandidate(code, fnName, verifierSource, ti
 
   const boot = `(function() {
     "use strict";
-    const require = () => ({});
-    ${clean}
     if (typeof ${fnName} !== "function") {
       throw new Error("[RuntimeOrApi] Missing function ${fnName}");
     }
@@ -29,7 +27,11 @@ export function evaluateStableMatchingCandidate(code, fnName, verifierSource, ti
   })();`;
 
   try {
-    vm.runInContext(boot, ctx, { timeout: timeoutMs });
+    // A top-level return must fail parsing instead of exiting the grader.
+    vm.runInContext(`"use strict";\nconst require = () => ({});\n${clean}`, ctx, { timeout: timeoutMs });
+    if (vm.runInContext(boot, ctx, { timeout: timeoutMs }) !== true) {
+      throw new Error('[RuntimeOrApi] Matching checks did not complete');
+    }
     return { pass: true, failureKind: null, detail: 'ok' };
   } catch (err) {
     const msg = String(err?.message ?? err);

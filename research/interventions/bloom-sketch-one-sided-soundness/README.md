@@ -59,13 +59,14 @@ Frozen plan hash: `d8bd3012c8623f72e54c915484720a73211191707a8514914ece1cb7594e1
 
 ### Key Scientific Insights
 
-1. **52%–59% Cost-Per-Pass Reduction & `15/30 -> 24/30` (`80.0%`) Pooled Lift Across Two-Realm Rehydration:** Across all three endpoints, `kirsch-one-sided-polarity-shield` raised total passes by `+9` over `direct` (`15/30 -> 24/30`) and `+11` over `probabilistic-filter-advice` (`13/30 -> 24/30`). On `DeepSeek V4.1` (`ADVANCE`, `7/10 -> 9/10` vs `direct`, `5/10 -> 9/10` vs `advice`), it eliminated `100%` of false-negative corruptions and runtime errors while cutting mean latency by **`57.0%`** (`21.8s -> 9.4s`) and cost/pass to **`0.48x`**.
+1. **41%–55% Lower Cost Per Pass Than Direct & `15/30 -> 24/30` (`80.0%`) Pooled Lift Across Two-Realm Rehydration:** Across all three endpoints, `kirsch-one-sided-polarity-shield` raised total passes by `+9` over `direct` (`15/30 -> 24/30`) and `+11` over `probabilistic-filter-advice` (`13/30 -> 24/30`). On `DeepSeek V4.1` (`ADVANCE`, `7/10 -> 9/10` vs `direct`, `5/10 -> 9/10` vs `advice`), it eliminated `100%` of false-negative corruptions and runtime errors while cutting mean latency by **`57.0%`** (`21.8s -> 9.4s`) and cost/pass to **`0.48x`**.
 2. **Prose Filter Warnings Harm Both `DeepSeek V4.1` (`7/10 -> 5/10`) and `Mistral 5 Nano` (`3 -> 5` cutoffs):** Asking models to *"balance false-positive rates, memory limits, deletions/expiration, and backing-store verification"* without specifying concrete TypedArray layouts caused `DeepSeek V4.1` to regress `-2` tasks and pushed `Mistral 5 Nano` to `50%` (`5/10`) 32k-token reasoning cutoffs (`$0.0332` total).
 3. **Single-Recipe Dispatch for `effort = none` Routes (`HY4.1 Flash` Buffer-Aliasing Lesson):** On `jwt-revocation-counting-filter`, `HY4.1 Flash` allocated `new Uint16Array(raw.buffer, 0, CBF_M)`, `new Uint32Array(raw.buffer, 0, ...)`, and `new Float64Array(raw.buffer, 0, 4)` simultaneously over offset `0` of `raw.buffer`. Adding an explicit single-choice guard (*"Select ONLY ONE of the three sketch layouts below matching the task; never alias multiple views onto `raw.buffer`"*), or dispatching by task family, prevents multi-recipe over-application.
 
 ## Limitations
 
 - Single-turn JavaScript synthesis with a fixed `16 KiB` serialized sketch budget and `<= 15%` negative-probe I/O threshold; does not evaluate concurrent lock-free shared-memory TypedArray updates (`Atomics` over `SharedArrayBuffer`) or SIMD-blocked Cuckoo/Xor filters.
+- After the trial, the grader began evaluating submissions separately so a top-level return cannot skip the checks. This also prevents a submission’s local variables from colliding with the grader’s variables. The saved observations contain grades without submission source. The analysis reproduces the original scorecard, but the submissions could not be regraded.
 
 ## Offline Reproduction
 

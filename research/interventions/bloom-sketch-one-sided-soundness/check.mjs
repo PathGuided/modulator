@@ -2,6 +2,10 @@ import assert from 'node:assert/strict';
 import { TASKS, buildBloomSketchPrompt, gradeBloomSketchSubmission } from './tasks.mjs';
 
 assert.equal(TASKS.length, 10, 'Expected 10 prospective tasks');
+// Run with node research/interventions/bloom-sketch-one-sided-soundness/check.mjs
+assert.equal(gradeBloomSketchSubmission(TASKS[0], 'return {};').pass, false,
+  'A top-level return must not bypass grading');
+
 const seenIds = new Set();
 const seenFns = new Set();
 
@@ -23,7 +27,8 @@ for (const task of TASKS) {
     `Algorithm-name spoiler leaked into baseline spec on ${task.id}`
   );
 
-  const oracleRes = gradeBloomSketchSubmission(task, task.oracleCode);
+  // A submission can use the same variable names as the grader.
+  const oracleRes = gradeBloomSketchSubmission(task, 'const out = 1;\n' + task.oracleCode);
   assert.equal(oracleRes.pass, true, `${task.id}: oracleCode failed 2-realm verifier: ${oracleRes.detail}`);
   assert.equal(oracleRes.failureKind, null);
 

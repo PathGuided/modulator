@@ -21,11 +21,12 @@ export function evaluateSketchCandidate(code, fnName, taskConfig, timeoutMs = 50
   const maxBytes = taskConfig.maxSketchBytes ?? 16384;
 
   try {
+    // Compile the submission as a script so it cannot return from either grading phase.
+    const submission = new vm.Script(`"use strict";\nconst require = () => ({});\n${clean}`);
     const ctx1 = vm.createContext({ structuredClone, TextEncoder, TextDecoder });
+    submission.runInContext(ctx1, { timeout: timeoutMs });
     const boot1 = `(function() {
       "use strict";
-      const require = () => ({});
-      ${clean}
       if (typeof ${fnName} !== "function") {
         throw new Error("[RuntimeOrApi] Missing function ${fnName}");
       }
@@ -45,16 +46,17 @@ export function evaluateSketchCandidate(code, fnName, taskConfig, timeoutMs = 50
     const p1 = vm.runInContext(boot1, ctx1, { timeout: timeoutMs });
 
     const ctx2 = vm.createContext({ structuredClone, TextEncoder, TextDecoder });
+    submission.runInContext(ctx2, { timeout: timeoutMs });
     const boot2 = `(function() {
       "use strict";
-      const require = () => ({});
-      ${clean}
       const rehydratedSketch = new Uint8Array(${JSON.stringify(p1.bytes)});
       const backingState = ${p1.backingJson};
       return (${taskConfig.phase2Source})(${fnName}, rehydratedSketch, backingState);
     })();`;
 
-    vm.runInContext(boot2, ctx2, { timeout: timeoutMs });
+    if (vm.runInContext(boot2, ctx2, { timeout: timeoutMs }) !== true) {
+      throw new Error('[RuntimeOrApi] Sketch checks did not complete');
+    }
     return { pass: true, failureKind: null, detail: 'ok' };
   } catch (err) {
     const msg = String(err?.message ?? err);
