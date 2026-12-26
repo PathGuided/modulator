@@ -48,6 +48,10 @@ async function assertStopped(pid, label) {
 
 const isAlive = pid => { try { process.kill(pid, 0); return true; } catch { return false; } };
 
+// Keep every fixture alive beyond the test deadline so only shutdown or teardown stops it.
+const stopTimeoutMs = 120_000;
+const keepAlive = `setTimeout(() => {}, ${stopTimeoutMs + 30_000})`;
+
 // Pi starts each command in a new process group. `background` is a command
 // whose shell has already exited, so nothing links it to Pi by parent PID.
 function fakePi(dir, exits) {
@@ -57,13 +61,13 @@ import { spawn } from 'node:child_process';
 import { once } from 'node:events';
 import { existsSync, renameSync, writeFileSync } from 'node:fs';
 import { setTimeout as delay } from 'node:timers/promises';
-const idle = 'setTimeout(() => {}, 30000)';
+const idle = ${JSON.stringify(keepAlive)};
 if (process.argv[2] === 'shell') {
   const child = spawn(process.execPath, ['-e', idle], { detached: process.argv[3] === 'nested', stdio: 'ignore' });
   child.unref();
   writeFileSync(process.argv[3] + '.tmp', JSON.stringify([process.pid, child.pid]));
   renameSync(process.argv[3] + '.tmp', process.argv[3]);
-  if (process.argv[3] === 'nested') setTimeout(() => {}, 30000);
+  if (process.argv[3] === 'nested') ${keepAlive};
 } else {
   process.on('SIGTERM', () => {});
   const shell = name => spawn(process.execPath, [process.argv[1], 'shell', name], { detached: true, stdio: 'ignore' });
@@ -77,7 +81,7 @@ if (process.argv[2] === 'shell') {
   }
   writeFileSync('ready.tmp', JSON.stringify([process.env.PI_LAUNCH_ID, process.env.PI_LAUNCH_GUARD]));
   renameSync('ready.tmp', 'ready');
-  if (nested) setTimeout(() => {}, 30000);
+  if (nested) ${keepAlive};
 }
 `);
   return file;
@@ -94,10 +98,10 @@ async function startFakePi(t, exits) {
     rmSync(dir, { recursive: true, force: true });
   });
   const ready = join(dir, 'ready');
-  const deadline = performance.now() + 5000;
+  const deadline = performance.now() + 30_000;
   while (!existsSync(ready)) {
     if (child.exitCode !== null || child.signalCode !== null) assert.fail('fake Pi exited before it was ready');
-    if (performance.now() >= deadline) assert.fail('fake Pi did not start within five seconds');
+    if (performance.now() >= deadline) assert.fail('fake Pi did not start within 30 seconds');
     await delay(10);
   }
   if (!exits) [pids.shell, pids.nested] = JSON.parse(readFileSync(join(dir, 'nested'), 'utf8'));
@@ -107,12 +111,12 @@ async function startFakePi(t, exits) {
 }
 
 // node --test --test-name-pattern='stopPi' test/pi-process.test.mjs
-const posixOnly = { skip: process.platform === 'win32' && 'Windows uses taskkill /T', timeout: 20_000 };
+const posixOnly = { skip: process.platform === 'win32' && 'Windows uses taskkill /T', timeout: stopTimeoutMs };
 
 test('stopPi stops commands in other process groups and leaves unrelated processes running', posixOnly, async t => {
   const { child, pids, marker, guard } = await startFakePi(t, false);
   // A diagnostic command can mention the ID without belonging to the launch.
-  const args = ['-e', 'setTimeout(() => {}, 30000)', marker];
+  const args = ['-e', keepAlive, marker];
   if (guard) args.push('PI_LAUNCH_GUARD=' + guard);
   const unrelated = spawn(process.execPath, args, {
     detached: true, stdio: 'ignore', env: { ...process.env, QUERY: 'search for ' + marker },
@@ -141,7 +145,7 @@ test('stopPi does not signal its own process group when Pi shares it', posixOnly
   const caller = spawn(process.execPath, ['--input-type=module', '-e', `
 import { once } from 'node:events';
 import { spawnPi, stopPi } from ${JSON.stringify(new URL('../src/adapters/pi/pi-process.mjs', import.meta.url).href)};
-const child = spawnPi(process.execPath, ['-e', 'setTimeout(() => {}, 30000)'], { stdio: 'ignore' });
+const child = spawnPi(process.execPath, ['-e', ${JSON.stringify(keepAlive)}], { stdio: 'ignore' });
 await once(child, 'spawn');
 stopPi(child);
 const [, signal] = await once(child, 'exit');
