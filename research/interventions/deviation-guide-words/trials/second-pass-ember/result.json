@@ -1,0 +1,27 @@
+{
+  "planHash": "dfc4edec53341f5a795e13ad0f8c905ad0f0b30b875090e4ab41123f8e73ce98",
+  "date": "2026-12-26",
+  "scores": [
+    {
+      "model": "openrouter-meta/meta/muse-ember-1.1",
+      "arm": "review",
+      "marks": "PPFPFF",
+      "usd": 0.2743
+    },
+    {
+      "model": "openrouter-meta/meta/muse-ember-1.1",
+      "arm": "guide-words",
+      "marks": "FPFPFF",
+      "usd": 0.2066
+    }
+  ],
+  "byModel": {
+    "openrouter-meta/meta/muse-ember-1.1": {
+      "decision": "retire",
+      "finding": "Guide words turned two of six rejected builds into accepted ones and the requirement-by-requirement review three. Both arms repaired one `dev-ts-2` build and the `dev-js-3` build; only the review repaired the other `dev-ts-2` build. Neither arm repaired the `dev-ts-1` build or either `dev-js-1` build: all three still failed the hidden check they failed before. Neither arm added a failing check. Guide-word sessions cost $0.035 each against $0.046. Four builds that were accepted before stayed accepted after a guide-word session; those sessions cost $0.13 more.",
+      "next": "Keep the plain review as the second pass for this model. The builds neither arm repairs fail where two rules of the specification meet; test a second pass that states what the two rules give together."
+    }
+  },
+  "finding": "A second session that applies deviation guide words to each requirement repaired no more builds than a second session that reviews requirement by requirement, so by the rule set beforehand it is retired.",
+  "next": "The builds that neither second pass repairs fail at interactions between rules. Test checks that cross two rules."
+}
