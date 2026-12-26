@@ -1,0 +1,326 @@
+{
+  "planHash": "d8e4c40603e172b6bf47978c365e2e1b5d7cf01772f26a16f253ca4278b32040",
+  "date": "2026-12-26",
+  "scores": [
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "direct",
+      "marks": "PPPFFFFPPP",
+      "usd": 0.00836757,
+      "elapsedMs": 55856
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "defensive-everywhere",
+      "marks": "PPPFFFFFPP",
+      "usd": 0.009264716,
+      "elapsedMs": 65135
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "canonical-recognizer-firewall",
+      "marks": "PPPFFFFPPP",
+      "usd": 0.009406978,
+      "elapsedMs": 62746
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "direct",
+      "marks": "FPFFFFFFPF",
+      "usd": 0.00232439,
+      "elapsedMs": 69308
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "defensive-everywhere",
+      "marks": "FPFFFFFPFF",
+      "usd": 0.00270894,
+      "elapsedMs": 75627
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "canonical-recognizer-firewall",
+      "marks": "FPFFFFFFFF",
+      "usd": 0.0029451135,
+      "elapsedMs": 77943
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "direct",
+      "marks": "FPCFFFPCPP",
+      "usd": 0.029039319864,
+      "elapsedMs": 962722
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "defensive-everywhere",
+      "marks": "CPCCCCPCCC",
+      "usd": 0.047731720176,
+      "elapsedMs": 1844181
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "canonical-recognizer-firewall",
+      "marks": "CPCFFFPFPC",
+      "usd": 0.0410391774,
+      "elapsedMs": 1269071
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "direct",
+      "marks": "FPPFFFFFFP",
+      "usd": 0.009373152,
+      "elapsedMs": 267652
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "defensive-everywhere",
+      "marks": "FPPFFFPPFP",
+      "usd": 0.017040852,
+      "elapsedMs": 505262
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "canonical-recognizer-firewall",
+      "marks": "FPPFFFPPFP",
+      "usd": 0.013415232,
+      "elapsedMs": 382435
+    }
+  ],
+  "byModel": {
+    "meta/muse-ember-1.1": {
+      "direct": {
+        "passes": 6,
+        "usd": 0.00836757,
+        "perPass": 0.001394595,
+        "coercionOrCollisionLeaks": 0,
+        "validInputRejections": 3,
+        "canonicalDrift": 1,
+        "loadErrors": 0,
+        "invalid": 0,
+        "cutoffs": 0,
+        "inputTokens": 5155,
+        "outputTokens": 23432
+      },
+      "defensiveEverywhere": {
+        "passes": 5,
+        "usd": 0.009264716,
+        "perPass": 0.0018529431999999998,
+        "coercionOrCollisionLeaks": 0,
+        "validInputRejections": 1,
+        "canonicalDrift": 4,
+        "loadErrors": 0,
+        "invalid": 0,
+        "cutoffs": 0,
+        "inputTokens": 5695,
+        "outputTokens": 25815
+      },
+      "canonicalRecognizerFirewall": {
+        "passes": 6,
+        "usd": 0.009406978,
+        "perPass": 0.0015678296666666667,
+        "coercionOrCollisionLeaks": 0,
+        "validInputRejections": 1,
+        "canonicalDrift": 3,
+        "loadErrors": 0,
+        "invalid": 0,
+        "cutoffs": 0,
+        "inputTokens": 6885,
+        "outputTokens": 26006
+      },
+      "vsDefensive": {
+        "gains": 1,
+        "validGains": 1,
+        "losses": 0,
+        "improvedTasks": 1,
+        "costPerPassRatio": 0.8461293722692994
+      },
+      "vsDirect": {
+        "gains": 0,
+        "validGains": 0,
+        "losses": 0,
+        "improvedTasks": 0,
+        "costPerPassRatio": 1.1242186202206854
+      },
+      "decision": "hold",
+      "finding": "Polymorphic service passes out of 10 were 6 (direct, 0 cutoffs), 5 (defensive-everywhere, 0 cutoffs), and 6 (canonical-recognizer-firewall, 0 cutoffs).",
+      "next": "Pair the entry canonicalizer boundary with an executable property check on the generated canonicalizers."
+    },
+    "tencent/hy4.1-flash": {
+      "direct": {
+        "passes": 2,
+        "usd": 0.00232439,
+        "perPass": 0.001162195,
+        "coercionOrCollisionLeaks": 0,
+        "validInputRejections": 5,
+        "canonicalDrift": 3,
+        "loadErrors": 0,
+        "invalid": 0,
+        "cutoffs": 0,
+        "inputTokens": 5394,
+        "outputTokens": 15200
+      },
+      "defensiveEverywhere": {
+        "passes": 2,
+        "usd": 0.00270894,
+        "perPass": 0.00135447,
+        "coercionOrCollisionLeaks": 0,
+        "validInputRejections": 5,
+        "canonicalDrift": 3,
+        "loadErrors": 0,
+        "invalid": 0,
+        "cutoffs": 0,
+        "inputTokens": 5944,
+        "outputTokens": 17800
+      },
+      "canonicalRecognizerFirewall": {
+        "passes": 1,
+        "usd": 0.0029451135,
+        "perPass": 0.0029451135,
+        "coercionOrCollisionLeaks": 0,
+        "validInputRejections": 7,
+        "canonicalDrift": 2,
+        "loadErrors": 0,
+        "invalid": 0,
+        "cutoffs": 0,
+        "inputTokens": 7124,
+        "outputTokens": 19187
+      },
+      "vsDefensive": {
+        "gains": 0,
+        "validGains": 0,
+        "losses": 1,
+        "improvedTasks": 0,
+        "costPerPassRatio": 2.1743659881724953
+      },
+      "vsDirect": {
+        "gains": 0,
+        "validGains": 0,
+        "losses": 1,
+        "improvedTasks": 0,
+        "costPerPassRatio": 2.5340958272923215
+      },
+      "decision": "retire",
+      "finding": "Polymorphic service passes out of 10 were 2 (direct, 0 cutoffs), 2 (defensive-everywhere, 0 cutoffs), and 1 (canonical-recognizer-firewall, 0 cutoffs).",
+      "next": "Retire this prompt on this route. More builds first failed by rejecting valid input."
+    },
+    "deepseek/deepseek-v4.1-flash-1214": {
+      "direct": {
+        "passes": 4,
+        "usd": 0.029039319864,
+        "perPass": 0.007259829966,
+        "coercionOrCollisionLeaks": 0,
+        "validInputRejections": 2,
+        "canonicalDrift": 2,
+        "loadErrors": 0,
+        "invalid": 0,
+        "cutoffs": 2,
+        "inputTokens": 5810,
+        "outputTokens": 130973
+      },
+      "defensiveEverywhere": {
+        "passes": 2,
+        "usd": 0.047731720176,
+        "perPass": 0.023865860088,
+        "coercionOrCollisionLeaks": 0,
+        "validInputRejections": 0,
+        "canonicalDrift": 0,
+        "loadErrors": 0,
+        "invalid": 0,
+        "cutoffs": 8,
+        "inputTokens": 6380,
+        "outputTokens": 215888
+      },
+      "canonicalRecognizerFirewall": {
+        "passes": 3,
+        "usd": 0.0410391774,
+        "perPass": 0.0136797258,
+        "coercionOrCollisionLeaks": 0,
+        "validInputRejections": 1,
+        "canonicalDrift": 3,
+        "loadErrors": 0,
+        "invalid": 0,
+        "cutoffs": 3,
+        "inputTokens": 7630,
+        "outputTokens": 184974
+      },
+      "vsDefensive": {
+        "gains": 1,
+        "validGains": 0,
+        "losses": 0,
+        "improvedTasks": 0,
+        "costPerPassRatio": 0.5731922398589065
+      },
+      "vsDirect": {
+        "gains": 0,
+        "validGains": 0,
+        "losses": 1,
+        "improvedTasks": 0,
+        "costPerPassRatio": 1.884303883708893
+      },
+      "decision": "hold",
+      "finding": "Polymorphic service passes out of 10 were 4 (direct, 2 cutoffs), 2 (defensive-everywhere, 8 cutoffs), and 3 (canonical-recognizer-firewall, 3 cutoffs).",
+      "next": "Pair the entry canonicalizer boundary with an executable property check on the generated canonicalizers."
+    },
+    "mistralai/mistral-5-nano": {
+      "direct": {
+        "passes": 3,
+        "usd": 0.009373152,
+        "perPass": 0.0031243839999999996,
+        "coercionOrCollisionLeaks": 0,
+        "validInputRejections": 3,
+        "canonicalDrift": 4,
+        "loadErrors": 0,
+        "invalid": 0,
+        "cutoffs": 0,
+        "inputTokens": 5276,
+        "outputTokens": 76263
+      },
+      "defensiveEverywhere": {
+        "passes": 5,
+        "usd": 0.017040852,
+        "perPass": 0.0034081703999999996,
+        "coercionOrCollisionLeaks": 0,
+        "validInputRejections": 2,
+        "canonicalDrift": 3,
+        "loadErrors": 0,
+        "invalid": 0,
+        "cutoffs": 0,
+        "inputTokens": 5806,
+        "outputTokens": 139975
+      },
+      "canonicalRecognizerFirewall": {
+        "passes": 5,
+        "usd": 0.013415232,
+        "perPass": 0.0026830464,
+        "coercionOrCollisionLeaks": 0,
+        "validInputRejections": 2,
+        "canonicalDrift": 3,
+        "loadErrors": 0,
+        "invalid": 0,
+        "cutoffs": 0,
+        "inputTokens": 7016,
+        "outputTokens": 109338
+      },
+      "vsDefensive": {
+        "gains": 0,
+        "validGains": 0,
+        "losses": 0,
+        "improvedTasks": 0,
+        "costPerPassRatio": 0.7872395112638735
+      },
+      "vsDirect": {
+        "gains": 2,
+        "validGains": 2,
+        "losses": 0,
+        "improvedTasks": 2,
+        "costPerPassRatio": 0.8587441236416523
+      },
+      "decision": "hold",
+      "finding": "Polymorphic service passes out of 10 were 3 (direct, 0 cutoffs), 5 (defensive-everywhere, 0 cutoffs), and 5 (canonical-recognizer-firewall, 0 cutoffs).",
+      "next": "Pair the entry canonicalizer boundary with an executable property check on the generated canonicalizers."
+    }
+  },
+  "finding": "With ambiguous header trimming in one task, canonical-recognizer-firewall passed 15/40 services versus 14/40 for defensive-everywhere and 15/40 for direct, cutting defensive-everywhere cost per pass on 3 of 4 routes and reducing DeepSeek cutoffs from 8/10 to 3/10 without improving single-shot accuracy over direct.",
+  "next": "Pair LangSec entry-recognizer separation with a focused unit/property harness on the generated canonicalizers before core state methods run."
+}

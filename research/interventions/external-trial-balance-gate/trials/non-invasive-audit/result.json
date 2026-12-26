@@ -1,0 +1,374 @@
+{
+  "planHash": "c20acb2a61ea8b540a3df9005fa9da746d693f1e6a75933054b5229893692d66",
+  "date": "2026-12-26",
+  "scores": [
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "build-smoke-only",
+      "marks": "PPFFPPPF",
+      "usd": 0.008009912
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "external-return-harness",
+      "marks": "PPPFPPPP",
+      "usd": 0.025288866
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "external-trial-balance",
+      "marks": "PPFFPPPP",
+      "usd": 0.03052958
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "build-smoke-only",
+      "marks": "FPPFPFFP",
+      "usd": 0.004111145
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "external-return-harness",
+      "marks": "FPFFFFFP",
+      "usd": 0.010255744
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "external-trial-balance",
+      "marks": "FFFFPFFP",
+      "usd": 0.0108984045
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "build-smoke-only",
+      "marks": "PPPFPPPP",
+      "usd": 0.01677457422
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "external-return-harness",
+      "marks": "PPPFPPPP",
+      "usd": 0.048679173396
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "external-trial-balance",
+      "marks": "PPPFPPPP",
+      "usd": 0.055882077552
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "build-smoke-only",
+      "marks": "PPPFPPPP",
+      "usd": 0.008162388
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "external-return-harness",
+      "marks": "CPFFPPPP",
+      "usd": 0.027999912000000002
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "external-trial-balance",
+      "marks": "PPPFPPPP",
+      "usd": 0.032948597999999996
+    }
+  ],
+  "byModel": {
+    "meta/muse-ember-1.1": {
+      "buildSmokeOnly": {
+        "passes": 5,
+        "turn1Passes": 4,
+        "rescues": 1,
+        "spoils": 0,
+        "usd": 0.008009912000000001,
+        "perPass": 0.0016019824000000002,
+        "totalCalls": 9,
+        "repairsTriggered": 1,
+        "fallbackUsed": 0,
+        "verifierBroken": 0,
+        "unexpectedThrows": 0,
+        "mismatches": 3,
+        "invalid": 0,
+        "cutoffs": 0,
+        "inputTokens": 7186,
+        "outputTokens": 22178
+      },
+      "externalReturnHarness": {
+        "passes": 7,
+        "turn1Passes": 4,
+        "rescues": 3,
+        "spoils": 0,
+        "usd": 0.025288866,
+        "perPass": 0.0036126951428571428,
+        "totalCalls": 23,
+        "repairsTriggered": 7,
+        "fallbackUsed": 0,
+        "verifierBroken": 0,
+        "unexpectedThrows": 0,
+        "mismatches": 1,
+        "invalid": 0,
+        "cutoffs": 0,
+        "inputTokens": 32501,
+        "outputTokens": 66750
+      },
+      "externalTrialBalance": {
+        "passes": 6,
+        "turn1Passes": 4,
+        "rescues": 2,
+        "spoils": 0,
+        "usd": 0.03052958,
+        "perPass": 0.005088263333333333,
+        "totalCalls": 22,
+        "repairsTriggered": 6,
+        "fallbackUsed": 0,
+        "verifierBroken": 0,
+        "unexpectedThrows": 0,
+        "mismatches": 2,
+        "invalid": 0,
+        "cutoffs": 0,
+        "inputTokens": 29164,
+        "outputTokens": 82366
+      },
+      "vsReturnHarness": {
+        "gains": 0,
+        "validGains": 0,
+        "losses": 1,
+        "improvedTasks": 0,
+        "costPerPassRatio": 1.4084397194138059
+      },
+      "vsSmokeOnly": {
+        "gains": 1,
+        "validGains": 1,
+        "losses": 0,
+        "improvedTasks": 1,
+        "costPerPassRatio": 3.1762292353107826
+      },
+      "decision": "retire",
+      "finding": "Original passes out of 8 (including the flawed FX task) were 5 (build-smoke-only), 7 (external-return-harness, +3/-0 Turn-1 rescues/spoils), and 6 (external-trial-balance, +2/-0 Turn-1 rescues/spoils, 0 final cutoffs, 0 unexpected throws).",
+      "next": "Retire this gate on this route. The return harness had one more pass on independent builds."
+    },
+    "tencent/hy4.1-flash": {
+      "buildSmokeOnly": {
+        "passes": 4,
+        "turn1Passes": 2,
+        "rescues": 2,
+        "spoils": 0,
+        "usd": 0.004111145,
+        "perPass": 0.00102778625,
+        "totalCalls": 13,
+        "repairsTriggered": 5,
+        "fallbackUsed": 0,
+        "verifierBroken": 0,
+        "unexpectedThrows": 0,
+        "mismatches": 4,
+        "invalid": 0,
+        "cutoffs": 0,
+        "inputTokens": 19373,
+        "outputTokens": 24740
+      },
+      "externalReturnHarness": {
+        "passes": 2,
+        "turn1Passes": 1,
+        "rescues": 2,
+        "spoils": 1,
+        "usd": 0.010255744,
+        "perPass": 0.005127872,
+        "totalCalls": 24,
+        "repairsTriggered": 8,
+        "fallbackUsed": 0,
+        "verifierBroken": 0,
+        "unexpectedThrows": 1,
+        "mismatches": 5,
+        "invalid": 0,
+        "cutoffs": 0,
+        "inputTokens": 34948,
+        "outputTokens": 65128
+      },
+      "externalTrialBalance": {
+        "passes": 2,
+        "turn1Passes": 1,
+        "rescues": 1,
+        "spoils": 0,
+        "usd": 0.0108984045,
+        "perPass": 0.00544920225,
+        "totalCalls": 24,
+        "repairsTriggered": 8,
+        "fallbackUsed": 1,
+        "verifierBroken": 0,
+        "unexpectedThrows": 0,
+        "mismatches": 6,
+        "invalid": 0,
+        "cutoffs": 0,
+        "inputTokens": 36570,
+        "outputTokens": 69237
+      },
+      "vsReturnHarness": {
+        "gains": 1,
+        "validGains": 1,
+        "losses": 1,
+        "improvedTasks": 1,
+        "costPerPassRatio": 1.06266346936897
+      },
+      "vsSmokeOnly": {
+        "gains": 0,
+        "validGains": 0,
+        "losses": 2,
+        "improvedTasks": 0,
+        "costPerPassRatio": 5.301882808803874
+      },
+      "decision": "hold",
+      "finding": "Original passes out of 8 (including the flawed FX task) were 4 (build-smoke-only), 2 (external-return-harness, +2/-1 Turn-1 rescues/spoils), and 2 (external-trial-balance, +1/-0 Turn-1 rescues/spoils, 0 final cutoffs, 0 unexpected throws).",
+      "next": "Keep Turn-1 build/test decoupling and non-invasive containment, and trigger external verification selectively rather than unconditionally on every build."
+    },
+    "deepseek/deepseek-v4.1-flash-1214": {
+      "buildSmokeOnly": {
+        "passes": 7,
+        "turn1Passes": 6,
+        "rescues": 1,
+        "spoils": 0,
+        "usd": 0.01677457422,
+        "perPass": 0.002396367745714286,
+        "totalCalls": 10,
+        "repairsTriggered": 2,
+        "fallbackUsed": 0,
+        "verifierBroken": 0,
+        "unexpectedThrows": 0,
+        "mismatches": 1,
+        "invalid": 0,
+        "cutoffs": 0,
+        "inputTokens": 11451,
+        "outputTokens": 73681
+      },
+      "externalReturnHarness": {
+        "passes": 7,
+        "turn1Passes": 6,
+        "rescues": 1,
+        "spoils": 0,
+        "usd": 0.048679173396,
+        "perPass": 0.006954167628000001,
+        "totalCalls": 19,
+        "repairsTriggered": 3,
+        "fallbackUsed": 1,
+        "verifierBroken": 0,
+        "unexpectedThrows": 0,
+        "mismatches": 1,
+        "invalid": 0,
+        "cutoffs": 0,
+        "inputTokens": 22445,
+        "outputTokens": 216343
+      },
+      "externalTrialBalance": {
+        "passes": 7,
+        "turn1Passes": 5,
+        "rescues": 2,
+        "spoils": 0,
+        "usd": 0.055882077552,
+        "perPass": 0.007983153936,
+        "totalCalls": 20,
+        "repairsTriggered": 4,
+        "fallbackUsed": 1,
+        "verifierBroken": 0,
+        "unexpectedThrows": 0,
+        "mismatches": 1,
+        "invalid": 0,
+        "cutoffs": 0,
+        "inputTokens": 25068,
+        "outputTokens": 248456
+      },
+      "vsReturnHarness": {
+        "gains": 0,
+        "validGains": 0,
+        "losses": 0,
+        "improvedTasks": 0,
+        "costPerPassRatio": 1.1479668542726704
+      },
+      "vsSmokeOnly": {
+        "gains": 0,
+        "validGains": 0,
+        "losses": 0,
+        "improvedTasks": 0,
+        "costPerPassRatio": 3.331355944961803
+      },
+      "decision": "hold",
+      "finding": "Original passes out of 8 (including the flawed FX task) were 7 (build-smoke-only), 7 (external-return-harness, +1/-0 Turn-1 rescues/spoils), and 7 (external-trial-balance, +2/-0 Turn-1 rescues/spoils, 0 final cutoffs, 0 unexpected throws).",
+      "next": "Keep Turn-1 build/test decoupling and non-invasive containment, and trigger external verification selectively rather than unconditionally on every build."
+    },
+    "mistralai/mistral-5-nano": {
+      "buildSmokeOnly": {
+        "passes": 7,
+        "turn1Passes": 7,
+        "rescues": 0,
+        "spoils": 0,
+        "usd": 0.008162388,
+        "perPass": 0.0011660554285714286,
+        "totalCalls": 8,
+        "repairsTriggered": 0,
+        "fallbackUsed": 0,
+        "verifierBroken": 0,
+        "unexpectedThrows": 0,
+        "mismatches": 1,
+        "invalid": 0,
+        "cutoffs": 0,
+        "inputTokens": 5014,
+        "outputTokens": 66265
+      },
+      "externalReturnHarness": {
+        "passes": 5,
+        "turn1Passes": 5,
+        "rescues": 1,
+        "spoils": 1,
+        "usd": 0.027999912000000002,
+        "perPass": 0.0055999824,
+        "totalCalls": 19,
+        "repairsTriggered": 3,
+        "fallbackUsed": 0,
+        "verifierBroken": 1,
+        "unexpectedThrows": 0,
+        "mismatches": 2,
+        "invalid": 0,
+        "cutoffs": 1,
+        "inputTokens": 19916,
+        "outputTokens": 226362
+      },
+      "externalTrialBalance": {
+        "passes": 7,
+        "turn1Passes": 5,
+        "rescues": 2,
+        "spoils": 0,
+        "usd": 0.032948597999999996,
+        "perPass": 0.004706942571428571,
+        "totalCalls": 20,
+        "repairsTriggered": 4,
+        "fallbackUsed": 0,
+        "verifierBroken": 4,
+        "unexpectedThrows": 0,
+        "mismatches": 1,
+        "invalid": 0,
+        "cutoffs": 0,
+        "inputTokens": 22759,
+        "outputTokens": 266606
+      },
+      "vsReturnHarness": {
+        "gains": 2,
+        "validGains": 1,
+        "losses": 0,
+        "improvedTasks": 1,
+        "costPerPassRatio": 0.8405281008434189
+      },
+      "vsSmokeOnly": {
+        "gains": 0,
+        "validGains": 0,
+        "losses": 0,
+        "improvedTasks": 0,
+        "costPerPassRatio": 4.036637072386169
+      },
+      "decision": "hold",
+      "finding": "Original passes out of 8 (including the flawed FX task) were 7 (build-smoke-only), 5 (external-return-harness, +1/-1 Turn-1 rescues/spoils), and 7 (external-trial-balance, +2/-0 Turn-1 rescues/spoils, 0 final cutoffs, 0 unexpected throws).",
+      "next": "Keep Turn-1 build/test decoupling and non-invasive containment, and trigger external verification selectively rather than unconditionally on every build."
+    }
+  },
+  "finding": "Excluding the flawed FX oracle, trial balance passed 22/28, return checks 21/28 and smoke 23/28. All 12 original FX grades were snapshot mismatches. The recorded scores retain those grades.",
+  "next": "Repeat FX grading with an oracle that preserves the snapshot on rejected calls before interpreting FX failures."
+}

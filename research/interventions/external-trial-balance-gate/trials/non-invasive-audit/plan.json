@@ -1,0 +1,48 @@
+{
+  "id": "non-invasive-audit",
+  "design": "prospective",
+  "stage": "build",
+  "field": "Forensic accounting (Pacioli 1494 double-entry trial balance) and aerospace fault-containment (Lions 1996 Ariane-5 non-invasive diagnostic separation)",
+  "mechanism": "Decouple initial module synthesis from verification: Call 1 synthesizes only createEngine (including a read-only inspect() view); Call 2 synthesizes a clean-room standalone external verifyEngine(createEngine) harness checking double-entry conservation, index consistency, and error-rollback atomicity via inspect() across 12 multi-step sequences; Call 3 repairs createEngine only if a real verification error fires, while never compiling diagnostic assertions inside production mutating methods.",
+  "hypothesis": "Separating trial-balance verification into an external post-build harness eliminates both the 24k single-turn CoT co-synthesis cutoffs and the inline false-positive runtime crashes observed in double-entry-contracts, yielding more 40-sequence oracle passes than both smoke-only finish gating and a matched external 12-scenario black-box return-value harness.",
+  "trigger": "Post-build finish-gate verification of multi-representation stateful JavaScript engines exposing a read-only inspect() summary.",
+  "arms": {
+    "build-smoke-only": "Call 1 synthesizes createEngine alone; host runs 3 public smoke checks (+ inspect shape check) and triggers at most 1 repair call if smoke verification fails.",
+    "external-return-harness": "Matched post-build active control: Call 1 synthesizes createEngine; Call 2 synthesizes a clean-room standalone verifyEngine(createEngine) testing 12 multi-step black-box return-value scenarios; Call 3 repairs createEngine if smoke or verifyEngine throws (falling back non-invasively to Call 1 if Call 1 passed smoke and Call 3 regresses smoke).",
+    "external-trial-balance": "Decoupled Pacioli + Ariane-5 non-invasive audit: Call 1 synthesizes createEngine; Call 2 synthesizes a clean-room standalone verifyEngine(createEngine) checking double-entry conservation and rollback atomicity via inspect() after every step of 12 multi-step stress sequences; Call 3 repairs createEngine under the identical non-invasive fallback rule."
+  },
+  "primary": [
+    "external-return-harness",
+    "external-trial-balance"
+  ],
+  "criteria": {
+    "minNetGains": 2,
+    "minImprovedTasks": 2,
+    "maxLosses": 1,
+    "maxCostPerPassRatio": 1.35
+  },
+  "tasks": [
+    "maker-rebate-orderbook",
+    "dirty-page-buffer-pool",
+    "dag-credit-scheduler",
+    "fx-cross-escrow",
+    "shard-replica-placer",
+    "hardlink-quota-fs",
+    "lp-share-withdraw-pool",
+    "oncall-swap-roster"
+  ],
+  "models": [
+    "meta/muse-ember-1.1",
+    "tencent/hy4.1-flash",
+    "deepseek/deepseek-v4.1-flash-1214",
+    "mistralai/mistral-5-nano"
+  ],
+  "repeats": 1,
+  "seed": 839104,
+  "settings": "OpenRouter pinned to meta, tencent/fp8, pareto-inference/fp8, and mistral/contributor in model order with allow_fallbacks: false. Reasoning effort minimal on Meta and Mistral, none on Tencent, low on DeepSeek. Temperature 0.2, max_tokens 24000, fenced JS output parsed via extractJsCode, independent self-contained calls per assignment scheduled via paired.mjs with bounded concurrency 3. Stop on provider mismatch, transport error, or budget overrun.",
+  "budgetUsd": 0.42,
+  "source": "From main at e9ffe6cb, following up on double-entry-contracts/stateful-engines. Eight newly authored disjoint stateful JavaScript engines and 40-sequence conservation oracles in engines.mjs, verified offline by check.mjs after disjoint 2-task scratch calibration.",
+  "outcome": "P requires the final createEngine implementation to match the independent reference oracle across all 40 multi-step adversarial and seeded-random sequences (exact return values, atomic error rollback, and exact inspect() conservation totals) with zero uncaught exceptions.",
+  "decision": "Advance external-trial-balance per model only when it meets the registered primary criteria against external-return-harness (>=2 net F->P gains across >=2 tasks, <=1 lost pass, <=1.35x model cost per pass) and achieves at least as many passes as build-smoke-only. Retire on harmful net regression (>1 lost pass or losses > validGains against external-return-harness); otherwise hold.",
+  "limits": "Eight single-file JavaScript engines with an explicit read-only inspect() contract and one draw per model-task-arm cell; real repositories without an existing state snapshot helper require generating a read-only adapter before external trial-balance auditing."
+}
