@@ -55,3 +55,16 @@ The [package export grader](ruff.mjs) runs a pinned Ruff check on standard input
 The graders accept bounded formats. An equivalent expression outside the supported grammar can still fail. A failed row check alone cannot distinguish lost data from missing fields or an unsupported migration. Treat check failures as reasons to inspect a submission before attributing harm.
 
 A cutoff or twice-invalid patch is a miss. A correction only earns credit toward advancement when a valid failing patch becomes a pass. Count every lost pass, including malformed submissions. Compare charges for the whole condition per accepted patch. Apply the additional controls in each plan before advancing either model. A positive result warrants testing on fresh projects. It does not qualify a runtime profile or estimate how frequently the triggering edit occurs in ordinary work.
+
+## Check the reference moves
+
+The [replication report](../../trials/terraform-replication.md) separates model scores from a check on the projects themselves. With Terraform 1.5.7 on the path, run from the repository root
+
+```sh
+node research/interventions/stack-repairs/terraform-preview.mjs
+node research/interventions/stack-repairs/terraform-preview.mjs ledger-archive
+```
+
+The [preview](terraform-preview.mjs) builds an isolated synthetic state using the built-in `terraform_data` resource. It checks old and new addresses, planned actions and exported IDs against each fixture. Where the reference requires a move, a second plan omits just those moves and counts the additional deleted IDs in `lost`. The `replacements` column counts intentional deletions, including retirements during consolidation.
+
+Each plan runs in a disposable directory with a clean CLI configuration, refresh disabled and no external provider or remote state. Nothing is applied. This command accepts an optional public project name. Keep model submissions out of Terraform.
