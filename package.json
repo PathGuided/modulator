@@ -113,6 +113,7 @@
     "rehearse": "node scripts/rehearse-setups.mjs",
     "ab": "node scripts/ab.mjs",
     "visualize": "node scripts/visualize-ab.mjs",
+    "research:status": "node research/trials/registry.mjs --status --write",
     "smoke": "scripts/smoke-test.sh"
   },
   "engines": {

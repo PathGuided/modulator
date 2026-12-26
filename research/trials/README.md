@@ -4,7 +4,7 @@
 
 The first milestone is to take one candidate from an observed failure through a controlled decision study to independent grading of finished patches on unfamiliar tasks. An intervention advances only when it meets its recorded decision rule. A negative result, an inconclusive comparison or a cheaper way to get the same result is worth recording.
 
-The [intervention catalog](../interventions/README.md) describes ideas. This framework describes how to test them. Each idea can have many trials with different tasks, models or treatments. The registry reads their plans and scores offline. It has no provider, price, prompt or task dependencies. A study supplies its own runner and independent grader.
+The [intervention catalog](../interventions/README.md) describes ideas. This framework describes how to test them. Each idea can have many trials with different tasks, models or treatments. See the generated [Research Status Index](../STATUS.md) for an at-a-glance standing across every intervention (`node research/trials/registry.mjs --status --write`). The registry reads their plans and scores offline. It has no provider, price, prompt or task dependencies. A study supplies its own runner and independent grader.
 
 The [AGENTS.md trial history](agents.md) connects source topics to experiments and model decisions. Run `node research/trials/registry.mjs --agents --rule python-env` to trace the uv reminder through its follow-ups.
 
