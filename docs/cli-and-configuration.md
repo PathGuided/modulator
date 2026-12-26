@@ -6,6 +6,7 @@ Reference for the `modulator` CLI (`pi-modulator` remains installed as an alias)
 
 **Contents**
 - [Local CLI (`modulator`)](#local-cli-modulator)
+- [Pre-build ambiguity check (`modulator check-spec`)](#pre-build-ambiguity-check-modulator-check-spec)
 - [Standalone witness check (`modulator witness`)](#standalone-witness-check-modulator-witness)
 - [Authoring and validating `.modulator/` rule packs](#authoring-and-validating-modulator-rule-packs)
 - [Distilling and evaluating candidate rules locally](#distilling-and-evaluating-candidate-rules-locally)
@@ -40,6 +41,21 @@ modulator scorecard --markdown
 ```sh
 modulator replay docs/pg17-sysver/index.html --run vanilla-1 --verify-determinism --scorecard
 ```
+
+## Pre-build ambiguity check (`modulator check-spec`)
+
+`modulator check-spec` inspects a specification before a build and lists up to 12 sentences that two careful developers would implement differently, with a concrete situation, observable outcomes under reading A and reading B, and which reading the model would choose if left unsettled. It never auto-votes silently: the author picks the intended readings and optionally writes a spec copy with a `## Settled readings` block prepended.
+
+```bash
+modulator check-spec spec.md --model provider/build-model --json > /tmp/items.json
+# Review the numbered items and write answers (e.g. {"1":"A","2":"B"} or custom text):
+modulator check-spec spec.md --items /tmp/items.json --answers /tmp/answers.json --out spec.settled.md
+```
+
+- `--model <provider/model[:thinking]|auto>`: model to inspect the spec (recommended: the build model; default: `auto`). Runs Pi with `--no-tools` in an empty temporary directory with foreign credentials scrubbed.
+- `--max-items <1..12>`: maximum two-way ambiguities to list (default: `12`).
+- `--items <path>`: reuse saved `--json` output from an earlier run offline without another model call.
+- `--answers <path>` + `--out <path>`: apply author choices (`"A"`, `"B"`, `"skip"`, or custom text) and write a spec copy with `## Settled readings` prepended (requires `--force` to overwrite an existing file).
 
 ## Standalone witness check (`modulator witness`)
 
