@@ -1,0 +1,42 @@
+{
+  "id": "shadow-commit",
+  "design": "prospective",
+  "stage": "decision",
+  "field": "Database transaction recovery (Lorie 1977 System R shadow paging) and compiler SSA form (Cytron et al. 1991)",
+  "mechanism": "Instruct the agent to separate multi-entity transactional state-machine methods into (1) a pure read-only pre-validation and shadow-delta computation phase over cloned/staged records without touching live Maps, Sets, Arrays, or counters, and (2) an unconditional atomic commit phase after all guards pass, avoiding error-prone in-place mutation and non-invertible manual rollback.",
+  "hypothesis": "Two-phase shadow-frame commit reduces partial-state mutation leaks on mid-operation guard failures compared with matched manual-rollback atomicity advice (and direct implementation), improving passing implementations by >=2 valid net gains or reducing cost per passing module by >=25% without regressions.",
+  "trigger": "Implementing an atomic multi-step batch/chain operation inside a stateful JavaScript module containing coupled Maps, Sets, high-watermarks, FIFO/LRU queues, and monotonic sequence counters.",
+  "arms": {
+    "direct": "Implement the specified transactional batch method directly without extra atomicity structure guidance.",
+    "manual-rollback-advice": "Matched active atomicity control instructing the coder to roll back all partial changes to maps, arrays, and counters whenever a mid-operation guard fails.",
+    "shadow-frame-commit": "System R shadow-paging / SSA two-phase rule: compute and validate all shadow deltas without mutating live collections, then commit unconditionally."
+  },
+  "primary": [
+    "manual-rollback-advice",
+    "shadow-frame-commit"
+  ],
+  "tasks": [
+    "clearinghouse-netting",
+    "dag-workflow-batch",
+    "gang-lease-swap",
+    "bom-kit-assembly",
+    "rbac-cascade-grant",
+    "shard-ring-migration",
+    "subscription-seat-reorg",
+    "cdn-purge-invalidation"
+  ],
+  "models": [
+    "meta/muse-ember-1.1",
+    "tencent/hy4.1-flash",
+    "deepseek/deepseek-v4.1-flash-1214",
+    "mistralai/mistral-5-nano"
+  ],
+  "seed": 604819,
+  "repeats": 1,
+  "settings": "OpenRouter with allow_fallbacks: false, pinned strictly to meta, tencent/fp8, pareto-inference/fp8, and mistral/contributor respectively. Minimal reasoning effort for Meta and Mistral and low for Tencent and DeepSeek. Fresh single-turn calls at temperature 0.2, max_tokens 24000, fenced ```js``` output parsed by extractJsCode, bounded concurrency 3.",
+  "budgetUsd": 0.35,
+  "source": "Eight prospective transactional JavaScript state-machine tasks across disjoint systems domains (clearinghouse netting, DAG workflow scheduling, gang preemption, BOM kit assembly, RBAC delegation, shard rebalance, workspace seat billing, CDN manifest staging), strictly disjoint from calibration domains (airline PNR and chemical reactor).",
+  "outcome": "A pass (P) requires valid fenced JS passing every mid-batch abort snapshot check (verifying zero leaked Set additions, Math.max watermarks, FIFO/LRU order shifts, auto-vivified Map keys, or sequence bumps) and every committed intra-batch dependent sequence in node:vm. Report P/F/I/C marks, partial_mutation_leak_on_abort counts, tokens, total USD, and cost per pass.",
+  "decision": "Compare shadow-frame-commit against manual-rollback-advice (primary) and report comparisons against direct on each route. Advance if shadow-frame-commit achieves >=6/8 passes, >= direct.passes, losses <= 1 vs manual-rollback-advice, and either >=2 valid net gains (F -> P minus losses >= 2 at <=1.25x cost/pass, excluding control cutoffs) or non-inferior accuracy (passes >= manual-rollback-advice.passes, losses === 0, cutoffs === 0) with >=25% cost-per-pass savings. Retire if shadow-frame-commit scores fewer passes than manual-rollback-advice; otherwise hold.",
+  "limits": "Single-turn in-memory JavaScript collections (~70-line starter modules, repeats: 1, 96 total calls). Cloning shadow collections adds O(k) memory overhead proportional to touched entities and does not address external I/O side effects."
+}
