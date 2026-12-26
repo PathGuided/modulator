@@ -76,12 +76,13 @@ function exercise(adapter, arm, offset) {
   const sequence = steps.slice(offset).concat(steps.slice(0, offset));
   let history, expected, first = null, tokens = 0;
   for (const [i, step] of sequence.entries()) {
-    if (arm === 'mixed' && (i === 8 || i === 9)) {
+    if ((arm === 'mixed' && (i === 8 || i === 9)) || (arm === 'sensitivity' && i === 11)) {
       const prior = sequence.slice(0, i);
       history = [task, ...prior.flatMap(s => s.messages)];
       expected = prior.map(s => s.decision);
     }
-    if (!i || arm === 'fresh' || (arm === 'mixed' && i >= 10) || (arm === 'blocks' && i % 4 === 0)) {
+    if (!i || arm === 'fresh' || (arm === 'sensitivity' && i === 1) ||
+         (arm === 'mixed' && i >= 10) || (arm === 'blocks' && i % 4 === 0)) {
       history = [task];
       expected = [];
     }
@@ -96,7 +97,8 @@ function exercise(adapter, arm, offset) {
   return { first, tokens };
 }
 
-const mixed = process.argv.includes('--mixed');
+const sensitivity = process.argv.includes('--sensitivity');
+const mixed = sensitivity || process.argv.includes('--mixed');
 const trial = mixed ? 'mixed' : 'restarts';
 const plan = JSON.parse(readFileSync(new URL('trials/' + trial + '/plan.json', import.meta.url)));
 if (mixed) Object.assign(faults, extra);
@@ -113,13 +115,23 @@ for (const task of plan.tasks) {
   assert.equal(someFailure, Object.hasOwn(faults, task), task);
 }
 const card = score(plan, { planHash, outcomes, date: new Date().toISOString().slice(0, 10) });
-const diagnostics = card.scores.map(({ arm }) => {
+// Keep post hoc checks outside the registered assignments and scorecard.
+const arms = card.scores.map(row => row.arm);
+if (sensitivity) {
+  arms.push('sensitivity');
+  for (const { task, repeat } of jobs.filter(job => job.arm === 'prefix')) {
+    const result = exercise(candidates[task], 'sensitivity', repeat - 1);
+    outcomes.push({ task, repeat, arm: 'sensitivity', ...result });
+  }
+}
+const diagnostics = arms.map(arm => {
   const rows = outcomes.filter(o => o.arm === arm);
   if (mixed) {
     const counts = Object.keys(faults).map(name => [name, rows.filter(o => o.task === name && o.first !== null).length]);
     const baseline = outcomes.filter(o => o.arm === 'prefix');
     return {
       arm, detections: Object.fromEntries(counts),
+      falseAlarms: rows.filter(o => Object.hasOwn(clean, o.task) && o.first !== null).length,
       losses: baseline.filter(b => b.first !== null && rows.some(o => o.repeat === b.repeat && o.task === b.task && o.first === null)).length,
       tokens: rows.filter(o => o.task === 'current').sort((a, b) => a.repeat - b.repeat).map(o => o.tokens),
     };

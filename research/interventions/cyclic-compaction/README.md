@@ -36,3 +36,11 @@ The mixed schedule caught 12 of 14 faults consistently, compared with 6 for raw 
 **Hold as a substitute.** The mixed schedule missed clipping after 40 raw messages on all twelve rotations. Its longest raw input stopped exactly at that limit. Eight cycles also missed clipping after 24 stored steps, which continuous cycling exposed. Retain the longest raw case and the longest uninterrupted cycle when checking a change to conversation retention. The added cost of checking both remains unmeasured.
 
 The [scorecard](trials/mixed/result.json) stores decisions in rotation then candidate order. Run `node evaluate.mjs --mixed` for per-fault counts and input estimates. The initial results informed this follow-up and both studies share the same author and compactor. They support keeping different stress cases in a verification suite. They cannot show how often these defects occur or how a model would respond.
+
+## Post hoc sensitivity check
+
+After seeing these results, I tried one isolated start, ten uninterrupted cycles beginning at the next turn and one final compaction of all twelve raw turns. Run `node evaluate.mjs --sensitivity` to add this schedule to the diagnostics. The registered scorecard stays unchanged.
+
+At the same twelve calls, this schedule caught 13 of 14 defects on every rotation, kept every raw-prefix detection and produced no false alarms. It restored coverage of long raw histories while using a mean of 22,787 estimated tokens, 34.5% below raw prefixes. Ten cycles still missed clipping after 24 stored steps. Continuous cycling caught that defect.
+
+The two adjacent starts always include one array because the fixture alternates formats. That advantage could disappear on a different sequence. This schedule was chosen after inspecting the failures. Keep the original decisions and evaluate it on independent histories with irregular message formats and new defects before adopting it.
