@@ -5,7 +5,7 @@ import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { historyRecord, replicationRows, validateCounts } from './agent-history.mjs';
 import { guidance } from './agents.mjs';
-import { studies } from './registry.mjs';
+import { digest, studies } from './registry.mjs';
 import { catalog, stackEffects } from './stack-effects.mjs';
 
 const text = name => readFileSync(new URL(name, import.meta.url), 'utf8');
@@ -121,4 +121,31 @@ test('a cycle cannot invent an order for two follow-ups', () => {
   const pair = structuredClone(records.filter(r => ['agents-guidance/commands', 'agents-guidance/commands-long'].includes(r.key)));
   pair.find(r => r.key === 'agents-guidance/commands').agents.follows = 'agents-guidance/commands-long';
   assert.throws(() => guidance(pair, []), /Circular/);
+});
+
+// node --test --test-name-pattern='unscored plan' research/trials/agents.test.mjs
+test('a replication can link to an unscored plan and a mistyped digest is rejected', () => {
+  const { plan } = records.find(r => r.key === 'uv-environment/uv-environment');
+  const parent = { key: 'uv-environment/uv-environment', plan, planHash: digest(plan) };
+  const repeat = { key: 'uv-environment/repeat', plan: { ...plan, id: 'repeat', replicates: parent.planHash } };
+  const view = guidance([repeat, parent], [], { topic: 'lockfile' });
+  assert.deepEqual(view.studies.map(s => s.key), [parent.key, repeat.key]);
+  assert.equal(view.studies[1].follows, parent.key);
+  assert.deepEqual(view.rules[0].builds, []);
+  repeat.plan.replicates = '0'.repeat(64);
+  assert.throws(() => guidance([parent, repeat], []), /Unknown replicated plan/);
+});
+
+// node --test --test-name-pattern='secondary controls' research/trials/agents.test.mjs
+test('secondary controls retain their intervention identity when another arm is primary', () => {
+  const view = guidance(records, effects);
+  for (const key of ['ruff-authorization', 'ruff-uninterrupted']) {
+    const trial = view.studies.find(s => s.key === 'ruff-write-mode/' + key);
+    assert.equal(trial.armLabels.shipped, trial.control);
+    assert.notEqual(trial.armLabels.off, trial.control);
+    assert.equal(trial.armLabels.off, 'silence');
+  }
+  const terraform = view.studies.find(s => s.key === 'stack-repairs/terraform-address');
+  assert.equal(terraform.armLabels.off, 'terraform-plan');
+  assert.notEqual(terraform.armLabels.off, terraform.armLabels.silence);
 });

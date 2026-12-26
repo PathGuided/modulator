@@ -84,8 +84,9 @@ function scored(entry, rule, comparison) {
     stage: plan.stage, design: plan.design, date: result?.date ?? null,
     kind: !result ? 'planned' : result.decision === 'incomplete' ? 'incomplete' : 'scored',
     source: 'research/interventions/' + key.replace('/', '/trials/') + (result ? '/result.json' : '/plan.json'),
-    planHash: result?.planHash, control: label(control), candidate: label(candidate),
+    planHash: result?.planHash ?? entry.planHash, control: label(control), candidate: label(candidate),
     mechanism: plan.mechanism, hypothesis: plan.hypothesis, trigger: plan.trigger, arms: plan.arms,
+    armLabels: Object.fromEntries(Object.keys(plan.arms).map(id => [id, label(id)])),
     limits: plan.limits, models,
     follows: plan.interruption ? key.split('/')[0] + '/' + plan.interruption.study : plan.follows ?? earlier.get(key)?.follows,
     ...(result?.decision === 'incomplete' && { knownUsd: result.knownUsd, retainedUsd: result.retainedUsd }),
@@ -144,7 +145,11 @@ export function guidance(entries, effects, filters = {}) {
         !row.topics.every(id => topics.some(t => t.id === id)))) throw Error('Unknown catalog topic in ' + row.key);
     const plan = plans.get(row.key);
     const previous = plan?.replicates ?? plan?.profile?.replicates;
-    if (previous && !row.follows && hashes.has(previous)) row.follows = hashes.get(previous);
+    if (previous !== undefined) {
+      const key = hashes.get(previous);
+      if (!key) throw Error('Unknown replicated plan for ' + row.key);
+      row.follows ??= key;
+    }
   }
   for (const [key, values] of [
     ['rule', known], ['pack', rules.map(r => r.pack)], ['topic', topics.map(t => t.id)],
@@ -191,13 +196,18 @@ export function guidance(entries, effects, filters = {}) {
 
 const units = (n, one, plural = one + 's') => n + ' ' + (n === 1 ? one : plural);
 
-export function report(entries, effects, args) {
+export async function report(entries, effects, args) {
   const fields = ['pack', 'rule', 'class', 'topic', 'model', 'decision', 'stage'];
-  const { values: { agents, json, ...filters } } = parseArgs({ args, options: {
-    agents: { type: 'boolean' }, json: { type: 'boolean' },
+  const { values: { agents, json, html, ...filters } } = parseArgs({ args, options: {
+    agents: { type: 'boolean' }, json: { type: 'boolean' }, html: { type: 'boolean' },
     ...Object.fromEntries(fields.map(key => [key, { type: 'string' }])),
   } });
   const result = guidance(entries, effects, filters);
+  if (html) {
+    if (json || Object.keys(filters).length) throw Error('Use --agents --html alone and filter inside the report');
+    const { render } = await import('./agents-report.mjs');
+    return console.log(render(result));
+  }
   if (json) return console.log(JSON.stringify(result, null, 2));
   const { topics, rules, studies } = result;
   const builds = rules.filter(r => r.builds.length).length;
