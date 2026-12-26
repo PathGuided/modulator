@@ -1,0 +1,33 @@
+{
+  "planHash": "ecbcc70e8915e3e29c95a4c3ee6413689e172f0a1b368edddcdc10bfd954d9c5",
+  "date": "2026-12-26",
+  "scores": [
+    {
+      "model": "offline/deterministic",
+      "arm": "prefix",
+      "marks": "PPFFFFPPPPPF",
+      "usd": 0
+    },
+    {
+      "model": "offline/deterministic",
+      "arm": "cycle",
+      "marks": "PPPPPPPPPFFF",
+      "usd": 0
+    },
+    {
+      "model": "offline/deterministic",
+      "arm": "fresh",
+      "marks": "PPFFFFPPPFFP",
+      "usd": 0
+    },
+    {
+      "model": "offline/deterministic",
+      "arm": "blocks",
+      "marks": "PPPPFPPPPFFF",
+      "usd": 0
+    }
+  ],
+  "decision": "hold",
+  "finding": "Cycling detected seven of ten faults with no false alarms. It caught four that fresh prefixes missed but lost two that needed multiple raw messages. The two controls passed all four arms.",
+  "next": "Check a mixed schedule with fresh starts and long raw prefixes alongside compaction cycles at the same number of calls."
+}
