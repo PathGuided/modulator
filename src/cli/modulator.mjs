@@ -31,7 +31,8 @@ import { canonicalizeRepoPath, checkStoreFile, isPathInsideDir, writeFileAtomic 
 import { disabledRuleOptions, parseCommaList, parseStackChoice, pickEnv } from '../adapters/env.mjs';
 import { buildPiAdapterCapabilities } from '../adapters/pi/index.mjs';
 import { buildHermesAdapterCapabilities } from '../adapters/hermes/index.mjs';
-import { buildClaudeCodeAdapterCapabilities, claudeCodeDisabledRules, resolveReviewConfig } from '../adapters/claude-code/index.mjs';
+import { buildClaudeCodeAdapterCapabilities, claudeCodeDisabledRules, resolveHookConfig } from '../adapters/claude-code/index.mjs';
+import { prepareClaudeReviews } from '../adapters/claude-code/hook.mjs';
 import { DSH_BUILT_IN_RULES, buildDshAdapterCapabilities, checkoutRoot } from '../adapters/dsh/index.mjs';
 import {
   OPENCODE_2_BUILT_IN_RULES, OPENCODE_BUILT_IN_RULES, buildOpenCode2AdapterCapabilities, buildOpenCodeAdapterCapabilities,
@@ -78,6 +79,7 @@ import {
   defaultRecordsDir,
   defaultStateDir,
   discoverPacks,
+  loadRepoConfig,
   enginePackOptions,
   formatExplain,
   loadPackFile,
@@ -328,21 +330,29 @@ const ADAPTER_CAPABILITY_BUILDERS = Object.freeze({
   opencode: buildOpenCodeAdapterCapabilities,
   opencode2: buildOpenCode2AdapterCapabilities,
   hermes: buildHermesAdapterCapabilities,
-  // Claude Code can review only with a reviewer that the user set.
-  'claude-code': () => {
-    const { review, secondLook } = resolveReviewConfig();
-    return buildClaudeCodeAdapterCapabilities({ capabilities: { isolated_review: Boolean(review || secondLook) } });
-  },
+  'claude-code': buildClaudeCodeAdapterCapabilities,
 });
 const BUILT_IN_RULES = Object.freeze({
   dsh: DSH_BUILT_IN_RULES, opencode: OPENCODE_BUILT_IN_RULES, opencode2: OPENCODE_2_BUILT_IN_RULES,
 });
 const SUPPORTED_ADAPTERS = Object.freeze(Object.keys(ADAPTER_CAPABILITY_BUILDERS));
 
-function resolveAdapterCapabilities(adapterName = 'pi') {
-  const capabilities = ADAPTER_CAPABILITY_BUILDERS[adapterName]();
+function resolveAdapterCapabilities(adapterName = 'pi', repoPath, discovered) {
+  let limits;
+  let adapterRules = {};
+  if (adapterName === 'claude-code') {
+    const root = checkoutRoot(repoPath ?? process.cwd());
+    const config = discovered ? discovered.config : loadRepoConfig(root).config;
+    const cfg = resolveHookConfig();
+    const prepared = prepareClaudeReviews(cfg, process.env, root, config, discovered?.packs);
+    if (discovered) discovered.packs = prepared.packs;
+    limits = prepared.limits;
+    adapterRules = claudeCodeDisabledRules(cfg);
+  }
+  const capabilities = ADAPTER_CAPABILITY_BUILDERS[adapterName](limits);
   return {
     id: adapterName,
+    adapterRules,
     adapter_id: capabilities.adapter_id,
     display_name: capabilities.display_name,
     capabilities,
@@ -492,33 +502,33 @@ function makeRecordStore(flags, repoPath) {
 }
 
 function cmdExplain(flags, io) {
-  const adapter = resolveAdapterCapabilities(flags.adapter);
-  const headless = adapter.id !== 'pi';
+  const adapterId = flags.adapter ?? 'pi';
+  const headless = adapterId !== 'pi';
   const repoPath = flags.repo ? resolve(flags.repo) : headless ? checkoutRoot(process.cwd()) : process.cwd();
-  const stacks = parseStackChoice([flags.stack ?? readAdapterEnv('STACK', adapter.id)].flat().join(','));
+  const stacks = parseStackChoice([flags.stack ?? readAdapterEnv('STACK', adapterId)].flat().join(','));
   const extraPackPaths = (flags.pack ?? []).map((p) => resolve(p));
   const includeUniversal = flags['no-universal'] ? false : undefined;
   const packsDir = flags['packs-dir'] ? resolve(flags['packs-dir']) : DEFAULT_BUNDLED_PACKS_DIR;
   const model = typeof flags.model === 'string' && flags.model.trim() ? flags.model.trim() : null;
 
   const registry = createDefaultRegistry();
-  const trustStore = makeTrustStore(flags, adapter.id);
-  const capabilities = adapter.capabilities;
+  const trustStore = makeTrustStore(flags, adapterId);
 
   const discovered = discoverPacks({
     packsDir,
     repoPath,
     stacks,
     detectStacks: stacks === null,
-    opinions: parseCommaList(readAdapterEnv('OPINIONS', adapter.id)),
+    opinions: parseCommaList(readAdapterEnv('OPINIONS', adapterId)),
     includeUniversal,
     extraPackPaths,
     registry,
     includeFailedTeamPacks: true,
   });
 
-  const chosen = disabledRuleOptions(discovered.config, process.env, adapterEnvName('DISABLE_RULES', adapter.id));
-  const adapterRules = adapter.id === 'claude-code' ? claudeCodeDisabledRules(resolveReviewConfig()) : {};
+  const chosen = disabledRuleOptions(discovered.config, process.env, adapterEnvName('DISABLE_RULES', adapterId));
+  const adapter = resolveAdapterCapabilities(adapterId, repoPath, discovered);
+  const { capabilities, adapterRules } = adapter;
   const resolution = resolvePacks(discovered.packs, {
     registry,
     capabilities,
@@ -1609,8 +1619,8 @@ function cmdRuleValidate(positionals, flags, seenFlags, io) {
     return 2;
   }
 
-  const adapter = resolveAdapterCapabilities(flags.adapter);
   const repoPath = seenFlags.has('repo') ? resolve(flags.repo) : null;
+  const adapter = resolveAdapterCapabilities(flags.adapter, repoPath);
   const packPath = repoPath ? resolve(repoPath, targetPath) : resolve(targetPath);
 
   const { value: pack } = readJsonFileStrict(packPath, 'Rule pack file');

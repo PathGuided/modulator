@@ -425,6 +425,13 @@ test('pi-modulator rule validate enforces adapter capability profiles for pi, ds
     assert.equal(JSON.parse(accepted.stdout).ok, true);
   }
 
+  // A witness replaces the default Claude reviewer in an active build.
+  const witness = runCliProcess(['rule', 'validate', isolatedReviewPackPath, '--adapter', 'claude-code', '--repo', ws.repo, '--json'], {
+    env: { CLAUDE_MODULATOR_ROLE: 'build', CLAUDE_MODULATOR_REVIEW_CMD: 'claude', CLAUDE_MODULATOR_WITNESS: 'self', CLAUDE_MODULATOR_WITNESS_RUNNER: 'pi' },
+  });
+  assert.equal(witness.code, 1, witness.stderr);
+  assert.deepEqual(JSON.parse(witness.stdout).rule_diagnostics[0].missing_capabilities, ['isolated_review']);
+
   // Rejected on opencode
   for (const adapter of ['opencode']) {
     const res = runCliProcess([
@@ -498,8 +505,8 @@ test('unknown --adapter value fails closed with nonzero exit and --help document
 test('explain --adapter claude-code turns the review on only with a reviewer', (t) => {
   const ws = makeTempWorkspace('modulator-explain-claude-');
   t.after(ws.cleanup);
-  const explain = (env) => {
-    const res = runCliProcess(['explain', '--adapter', 'claude-code', '--repo', ws.repo, '--state-dir', ws.stateDir, '--json'], { env });
+  const explain = (env, ...args) => {
+    const res = runCliProcess(['explain', '--adapter', 'claude-code', ...args, '--repo', ws.repo, '--state-dir', ws.stateDir, '--json'], { env });
     assert.equal(res.code, 0, res.stderr);
     const { adapter, explain: { grouped } } = JSON.parse(res.stdout);
     return { review: adapter.capabilities.isolated_review, active: grouped.active.map((r) => r.rule_id) };
@@ -508,7 +515,9 @@ test('explain --adapter claude-code turns the review on only with a reviewer', (
   assert.equal(plain.review, false);
   assert.ok(plain.active.includes('green-checkpoint') && !plain.active.includes('fresh-self-review') && !plain.active.includes('batch-calls'));
   assert.ok(explain({ CLAUDE_MODULATOR_REVIEW_MODEL: 'sonnet' }).active.includes('fresh-self-review'));
-  assert.ok(!explain({ CLAUDE_MODULATOR_SECOND_LOOK: 'opus' }).active.includes('fresh-self-review'));
+  assert.ok(explain({ CLAUDE_MODULATOR_REVIEW_MODEL: 'sonnet' }, '--model', 'claude-opus-4-6').active.includes('fresh-self-review'));
+  const second = explain({ CLAUDE_MODULATOR_SECOND_LOOK: 'opus' });
+  assert.ok(second.active.includes('second-look') && !second.active.includes('fresh-self-review'));
 });
 
 test('harness-neutral MODULATOR_* environment variables and defaultStateDir legacy fallback work across adapters and CLI', (t) => {
