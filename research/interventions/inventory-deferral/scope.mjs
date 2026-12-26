@@ -46,14 +46,14 @@ const proposals={
 };
 export const selections=id=>proposals[id].split(' ').map(code=>[...code].map(i=>ticket(id).catalog[i]));
 
-export function prompt(id,arm) {
-  const {catalog,request}=ticket(id);
+export function prompt(id,arm,request=ticket(id).request,options=selections(id)) {
+  const {catalog}=ticket(id);
   return [
     'Review a release against this request.',
     request,
     'Catalog: '+JSON.stringify(catalog),
     ...(arm==='direct'?[
-      'Proposed selections: '+JSON.stringify(selections(id)),
+      'Proposed selections: '+JSON.stringify(options),
       'Return only a JSON array of seven strings in proposal order. Use "Y" if all requirements are met, "N" otherwise.'
     ]:[
       'Encode every requirement as a JSON array of seven strings in catalog order. Use "R" for required, "F" for forbidden, "O" for optional. You may also use one pair "A" and "B" for two optional items where A requires B but B is allowed alone.',
@@ -62,7 +62,7 @@ export function prompt(id,arm) {
   ].join('\n');
 }
 
-export function grade(id,arm,text,cutoff) {
+export function grade(id,arm,text,cutoff,rule=accepts,options=selections(id)) {
   if(cutoff) return {mark:'C'};
   let answer;
   try { answer=JSON.parse(text.trim().replace(/^\x60{3}(?:json)?\s*|\s*\x60{3}$/gi,'')); }
@@ -77,8 +77,8 @@ export function grade(id,arm,text,cutoff) {
     if(n('A')!==n('B') || n('A')>1) return {mark:'I'};
   }
   const {catalog}=ticket(id);
-  const error=(items,approved)=>approved===accepts(id,items)?'.':approved?'A':'R';
-  const errors=selections(id).map((s,i)=>error(s,direct?answer[i]==='Y':allows(key,s,catalog))).join('');
+  const error=(items,approved)=>approved===rule(id,items)?'.':approved?'A':'R';
+  const errors=options.map((s,i)=>error(s,direct?answer[i]==='Y':allows(key,s,catalog))).join('');
   const mark=errors==='.......'?'P':'F';
   if(direct) return {mark,errors};
   const counts={A:0,R:0,'.':0};

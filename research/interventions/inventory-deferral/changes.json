@@ -1,0 +1,8 @@
+[
+  ["maps","This is the offline maps edition, so include offline support and maps. Camera and gallery access are optional. Contacts access is optional. Location access is optional but requires a consent screen. The consent screen may ship alone.","ORAROOB"],
+  ["streaming","Ship audio with captions. This release is for schools, so disable autoplay. Chapters are required and subtitles are optional. Translation is optional and needs a transcript, which can also be offered without translation.","RFRBROA"],
+  ["reference","Publish the API reference and changelog. This version breaks compatibility, but the migration guide is optional. Include tutorial, roadmap and examples at your discretion. Keep drafts private.","OORROOF"],
+  ["editor","The extension needs a manifest and sandbox isolation. Themes and shortcuts are discretionary. Do not collect telemetry. Live previews and permission prompts are optional and may be enabled independently.","ROFOOOR"],
+  ["dataset","Release the figures and anonymized samples. Withhold individual records and identifiers. An appendix is required. A notebook may accompany the release only if it includes a data dictionary. The dictionary is welcome on its own.","ARFBRRF"],
+  ["game","The child account profile is active. Ship saves, the tutorial and scores. Leave ads and chat out of this edition. Omit hints. Cosmetic skins are optional.","RFFROFR"]
+]
