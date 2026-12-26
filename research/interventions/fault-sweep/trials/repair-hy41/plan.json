@@ -25,7 +25,7 @@
   ],
   "repeats": 1,
   "seed": 4,
-  "settings": "OpenRouter, high reasoning, 15-minute limit per session, isolated sandbox, plain Pi without Modulator. HY4.1 Flash repairs its own builds. No random assignment: every build gets both arms, started together.",
+  "settings": "OpenRouter, high reasoning, 15-minute limit per session, isolated sandbox, plain Pi without Modulator. Unlike the build sessions, both arms can read file metadata, not contents, under the folder that holds the default storage root: some builds resolve that path on every call and could not run at all in the build sandbox. HY4.1 Flash repairs its own builds. No random assignment: every build gets both arms, started together.",
   "budgetUsd": 0.6,
   "source": "This branch. Saved builds of one development task (a durable outbox) from earlier studies: the four saved HY4.1 builds whose only failing checks were the write-failure check and the crash and capacity check. {spec}, {tool} and {work} in the arm text are replaced with paths.",
   "outcome": "Hidden acceptance grader on the patch after the stage. A mark is P when the hidden check that makes one write fail passes. Also reported: accepted builds, the hidden crash and capacity check, newly failing checks and cost. Harm check, not in the marks: the sweep arm also runs on two accepted builds, which must stay accepted.",
