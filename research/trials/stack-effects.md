@@ -4,6 +4,8 @@
 
 **Ember showed the clearest behavioral improvement on stale uv locks.** It stopped before running the check in 15 of 16 cases with the reminder, up from 3. It also completed fewer authorized refreshes. Flash caught every stale lock with or without help. The Terraform address reminder also earned a second experiment on Ember. Neither pilot establishes a model-specific default. See the [fresh project results](stack-replications.md) before acting on a pilot. The [Terraform gain did not repeat](terraform-replication.md).
 
+The [AGENTS.md trial history](agents.md) includes follow-ups alongside these pilots. Search by rule, model or topic to see which decisions changed and why.
+
 ## Shipped rules
 
 Each cell counts accepted submissions with the rule disabled → enabled. The two numbers in parentheses count **corrections / losses**. A correction pairs a wrong submitted patch in the control with a good one under guidance. A lost pass includes a cutoff. Gaining a pass because the other response ran out of tokens earns no correction credit.

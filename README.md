@@ -72,7 +72,7 @@ modulator init             # write .modulator/config.json and print the start co
 modulator summary          # after a session: held finishes, reviews and spend
 ```
 
-`init` detects the project's stacks and prints the start commands for each harness it finds on `PATH`: Pi, `dsh`, Hermes Agent, OpenCode, Kilo Code, Claude Code, Codex, the Antigravity CLI, omp or Cline. It starts and installs nothing. Add `--review-model <provider/model>` or `--second-look <provider/model>` to include [review by another model](#review-by-another-model) in the commands.
+`init` detects the project's stacks and prints the start commands for each harness it finds on `PATH`: Pi, `dsh`, Hermes Agent, OpenCode, Kilo Code, Claude Code, Codex, the Antigravity CLI, omp, Cursor or Cline. It starts and installs nothing. Add `--review-model <provider/model>` or `--second-look <provider/model>` to include [review by another model](#review-by-another-model) in the commands.
 
 For a check by another model, start with the [witness check](#review-by-another-model): the model writes probes against the finished build, and Modulator runs them itself. Let `init` choose the model and save it once, and every `build` in Pi, `dsh` and Claude Code uses it:
 
@@ -142,6 +142,7 @@ These adapters live in this repository with zero runtime npm dependencies: plugi
 - **[Codex adapter guide](docs/adapters/codex-adapter.md)** (`3/7` capabilities, or `4/7` with a reviewer).
 - **[Antigravity CLI (`agy`) adapter guide](docs/adapters/agy-adapter.md)** (`3/7` capabilities). It has no model review.
 - **[omp adapter guide](docs/adapters/omp-adapter.md)** (`3/7` capabilities). It has no model review.
+- **[Cursor adapter guide](docs/adapters/cursor-adapter.md)** (`3/7` capabilities). It has no model review, and does not hold a finish in the print mode of the CLI.
 - **[Cline adapter guide](docs/adapters/cline-adapter.md)** (`3/7` capabilities). It has no model review, and does not run in the editor extensions.
 - **[Getting Started walkthrough](docs/getting-started.md)** (2-minute harness quickstarts, [what runs in each setup](docs/getting-started.md#what-runs-in-each-setup) + `$0` disposable sandbox lab)
 
@@ -260,7 +261,7 @@ A `build` can use one model for its isolated review and another for a second loo
 | [Codex](docs/adapters/codex-adapter.md#isolated-review-and-second-look) | Off until you choose a reviewer | `CODEX_MODULATOR_REVIEW_MODEL` | `CODEX_MODULATOR_SECOND_LOOK` | None | Nothing |
 | [`modulator-harness`](docs/headless-harness.md#witness-check) | On in `build` | `--review-model` | `--second-look` | `--witness` or `MODULATOR_WITNESS` | Nothing |
 
-Hermes Agent has only the isolated review, on in `build` and always with the [model of the session or its subagents](docs/adapters/hermes-adapter.md#review-of-a-build). OpenCode, Kilo Code, the Antigravity CLI, omp and Cline have none of these checks. After a build in Hermes, OpenCode, Kilo Code, Codex, the Antigravity CLI, omp or Cline, run [`modulator witness`](docs/cli-and-configuration.md#standalone-witness-check-modulator-witness) for a standalone witness check. Each model's provider bills its requests and receives your changes and the task. In Pi, `dsh` and Hermes, a frontier build model gets no isolated review by default, and no second look unless the witness check replaces that review. The witness check runs for every build model.
+Hermes Agent has only the isolated review, on in `build` and always with the [model of the session or its subagents](docs/adapters/hermes-adapter.md#review-of-a-build). OpenCode, Kilo Code, the Antigravity CLI, omp, Cursor and Cline have none of these checks. After a build in Hermes, OpenCode, Kilo Code, Codex, the Antigravity CLI, omp, Cursor or Cline, run [`modulator witness`](docs/cli-and-configuration.md#standalone-witness-check-modulator-witness) for a standalone witness check. Each model's provider bills its requests and receives your changes and the task. In Pi, `dsh` and Hermes, a frontier build model gets no isolated review by default, and no second look unless the witness check replaces that review. The witness check runs for every build model.
 
 [Your own config](docs/cli-and-configuration.md#your-own-defaults-for-pi) is `~/.config/modulator/config.json`, with the settings `review_model`, `second_look_model` and `witness_models`. `dsh`, Claude Code and `modulator witness` use `witness_models` from this file too, and ignore the other two. A repository's `.modulator/config.json` cannot set these models. To skip the witness check in one session, [set its variable to an empty value](docs/cli-and-configuration.md#your-own-defaults-for-pi).
 
@@ -309,7 +310,7 @@ To mine recurring failures from existing transcripts and test whether a candidat
 
 ## Harness Support and Extensibility
 
-Every adapter declares a 7-flag [capability manifest](schema/adapter-capabilities.schema.json). Rules of the bundled universal pack that a host cannot run are off, and the plugin names them when it starts. **Every rule you ask for fails closed:** if a team rule or a stack you name requires a capability the host adapter lacks, activation stops before any model call rather than silently downgrading a refusal, transform, or isolated review into text advice. Check pack compatibility offline with `modulator explain --adapter <pi|dsh|opencode|opencode2|hermes|claude-code|codex|agy|kilo|omp|cline>` or `modulator rule validate <pack> --adapter <pi|dsh|opencode|opencode2|hermes|claude-code|codex|agy|kilo|omp|cline>`.
+Every adapter declares a 7-flag [capability manifest](schema/adapter-capabilities.schema.json). Rules of the bundled universal pack that a host cannot run are off, and the plugin names them when it starts. **Every rule you ask for fails closed:** if a team rule or a stack you name requires a capability the host adapter lacks, activation stops before any model call rather than silently downgrading a refusal, transform, or isolated review into text advice. Check pack compatibility offline with `modulator explain --adapter <pi|dsh|opencode|opencode2|hermes|claude-code|codex|agy|kilo|omp|cursor|cline>` or `modulator rule validate <pack> --adapter <pi|dsh|opencode|opencode2|hermes|claude-code|codex|agy|kilo|omp|cursor|cline>`.
 
 | Harness | Surface | Capabilities (`7`) | Default Universal Pack Compatibility |
 | --- | --- | --- | --- |
@@ -323,6 +324,7 @@ Every adapter declares a 7-flag [capability manifest](schema/adapter-capabilitie
 | **[Codex](docs/adapters/codex-adapter.md)** (`0.180.0`) | Lifecycle hooks | **3 / 7** (`tell`, `refuse_call`, `refuse_finish`; `isolated_review` with a reviewer) | 13/23 universal rules activate out of the box, plus the stack packs. The review rule is off until you choose a reviewer, and the time-limit and long-output rules turn themselves off. |
 | **[Antigravity CLI](docs/adapters/agy-adapter.md)** (`agy` `1.6.4`) | Plugin with lifecycle hooks | **3 / 7** (`tell`, `refuse_call`, `refuse_finish`) | 14/23 universal rules activate out of the box, plus the stack packs. The review rule is off, and the time-limit and long-output rules turn themselves off. |
 | **[omp](docs/adapters/omp-adapter.md)** (`19.8.14`) | Extension | **3 / 7** (`tell`, `refuse_call`, `refuse_finish`) | The same rules as the Antigravity CLI. |
+| **[Cursor](docs/adapters/cursor-adapter.md)** (CLI `2026.12.23`) | Hooks | **3 / 7** (`tell`, `refuse_call`, `refuse_finish`) | The same rules as the Antigravity CLI. |
 | **[Cline](docs/adapters/cline-adapter.md)** (CLI `3.0.77`) | Plugin | **3 / 7** (`tell`, `refuse_call`, `refuse_finish`) | The same rules as the Antigravity CLI. |
 
 In local mock-server probes of both `dsh` and OpenCode, `silent` mode produced HTTP methods, URLs, and normalized request bodies byte-for-byte identical to the unmodulated host. See [`docs/adapters/README.md`](docs/adapters/README.md) for the capability matrix and instructions for **[adding a new harness adapter](docs/adapters/README.md#adding-a-new-harness-adapter)**.

@@ -1,0 +1,28 @@
+{
+  "date": "2026-12-26",
+  "stage": "build",
+  "source": "research/trials/terraform-replication.md",
+  "follows": "stack-repairs/terraform-address",
+  "aggregate": "terraform-uninterrupted",
+  "scope": "rule",
+  "rules": [
+    "terraform-address"
+  ],
+  "control": "Ordinary Terraform plan reminder",
+  "candidate": "Terraform address reminder",
+  "limits": "A retrospective comparison retained one whole repeat after an interruption. The pilot and repeat shared a bounded grader. Only authored references went to Terraform.",
+  "models": [
+    {
+      "model": "meta/muse-ember-1.1",
+      "decision": "hold",
+      "finding": "The pilot gain disappeared. Ember passed every project with the ordinary plan reminder and lost a resource check with address guidance.",
+      "next": "Keep the ordinary plan reminder as the control in independent host testing."
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "decision": "hold",
+      "finding": "Flash gained a pass by recovering a cutoff. No completed patch improved.",
+      "next": "Require corrections on completed migrations before considering a model-specific change."
+    }
+  ]
+}

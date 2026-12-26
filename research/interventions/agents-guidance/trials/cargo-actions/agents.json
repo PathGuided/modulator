@@ -1,0 +1,36 @@
+{
+  "date": "2026-12-25",
+  "stage": "decision",
+  "source": "research/behavior/verification/findings.md#how-this-affected-the-packs",
+  "follows": "stopping-criteria/check-freshness",
+  "scope": "rule",
+  "rules": [
+    "rust-check-before-finish"
+  ],
+  "control": "Previous Rust verification examples",
+  "candidate": "Add --workspace to both Cargo examples",
+  "limits": "Two Rust command decisions repeated four times. A separate menu check reused one affected task and is excluded from the command totals.",
+  "topics": [
+    "verification"
+  ],
+  "models": [
+    {
+      "model": "meta/muse-ember-1.1",
+      "decision": "inconclusive",
+      "finding": "Ember finished prematurely once when the earlier result was stale. It reused the current result in every draw.",
+      "next": "Retest with a later edit and a current pass before crediting the scope example with a behavior change.",
+      "pairs": 8,
+      "before": 8,
+      "after": 7
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "decision": "inconclusive",
+      "finding": "Flash passed every command proposal with either wording.",
+      "next": "Use a fresh Rust workspace with a meaningful choice of verification scope.",
+      "pairs": 8,
+      "before": 8,
+      "after": 8
+    }
+  ]
+}

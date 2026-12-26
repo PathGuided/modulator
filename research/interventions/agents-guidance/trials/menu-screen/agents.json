@@ -1,0 +1,34 @@
+{
+  "date": "2026-12-25",
+  "stage": "decision",
+  "source": "research/behavior/verification/findings.md#all-stack-rules-on-both-routes",
+  "scope": "all-stack",
+  "rules": [],
+  "control": "Choose from four actions with the rule disabled",
+  "candidate": "Enable the selected rule for the same history and menu",
+  "limits": "The 149 eligible decisions have different repeat counts. These totals summarize the full screen across 86 rules. Silent controls and valid-only results have separate denominators.",
+  "models": [
+    {
+      "model": "meta/muse-ember-1.1",
+      "decision": "inconclusive",
+      "finding": "Ember gained a Tailwind decision and lost a Jetpack Compose state decision and an authorized Ruff repair. The three misses shared by both conditions involved Rails recovery and migration decisions.",
+      "next": "Test an open task that requires recognizing which project condition controls the decision.",
+      "pairs": 523,
+      "before": 519,
+      "after": 518,
+      "gains": 1,
+      "losses": 2
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "decision": "inconclusive",
+      "finding": "All seven changed pairs contained a cutoff. Flash passed all 516 pairs with two valid choices in both conditions.",
+      "next": "Use tasks where a completed wrong answer can improve and keep cutoffs visible.",
+      "pairs": 523,
+      "before": 519,
+      "after": 520,
+      "gains": 4,
+      "losses": 3
+    }
+  ]
+}

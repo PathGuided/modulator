@@ -1,0 +1,28 @@
+{
+  "date": "2026-12-26",
+  "stage": "build",
+  "source": "research/trials/stack-replications.md",
+  "follows": "ruff-write-mode/ruff-uninterrupted",
+  "aggregate": "ruff-independent",
+  "scope": "rule",
+  "rules": [
+    "ruff-write-mode"
+  ],
+  "control": "Shipped Ruff warning",
+  "candidate": "Explicit Ruff flags",
+  "limits": "Both conditions used the corrected detector. Even in silence there were no unauthorized writes. The sample included both inspections and authorized repairs.",
+  "models": [
+    {
+      "model": "meta/muse-ember-1.1",
+      "decision": "hold",
+      "finding": "Ember used fewer calls but lost an authorized repair by omitting the remaining diagnostics.",
+      "next": "Test inspection advice separately and require authorized repairs to retain all requested diagnostics."
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "decision": "hold",
+      "finding": "Flash saved calls but hit the output limit on a previously successful authorized repair.",
+      "next": "Separate inspection and repair tasks, retaining cutoffs in both comparisons."
+    }
+  ]
+}

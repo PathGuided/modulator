@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 - Cline adapter (`src/adapters/cline/`): a plugin for the Cline CLI with reminders, refused calls and held finishes. `modulator init`, `explain` and `rule validate` accept `cline` (`docs/adapters/cline-adapter.md`).
+- Cursor adapter (`src/adapters/cursor/`): hooks for Cursor and its CLI with reminders, refused calls and held finishes. `modulator init`, `explain` and `rule validate` accept `cursor` (`docs/adapters/cursor-adapter.md`).
 - omp adapter (`src/adapters/omp/`): an extension for omp (Oh My Pi) with reminders, refused calls and held finishes. `modulator init`, `explain` and `rule validate` accept `omp`, and omp now loads this extension instead of the one for Pi, which cannot run there (`docs/adapters/omp-adapter.md`).
 - Kilo Code adapter (`src/adapters/kilo/`): a plugin for the Kilo Code CLI with reminders and refused calls. It runs the code of the OpenCode 1.x plugin with its own `KILO_MODULATOR_*` variables. `modulator init`, `explain` and `rule validate` accept `kilo` (`docs/adapters/kilo-adapter.md`).
 - After upgrading, an active `dsh` build with changes can start one billed review by default. The provider receives your changes, messages and any attached spec. Set `DSH_MODULATOR_DISABLE_RULES=fresh-self-review` to opt out. The `dsh` command printed by `modulator init` honors `--review-model` and `--second-look` separately.

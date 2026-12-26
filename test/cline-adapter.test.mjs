@@ -2,12 +2,12 @@
 import './clear-settings.mjs';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, it } from 'node:test';
 import { readClaudeCall, readClaudeResult } from '../src/adapters/claude-code/observations.mjs';
-import { readClineToolEvents } from '../src/adapters/cline/index.mjs';
+import { readClineToolEvents, writeClinePlugin } from '../src/adapters/cline/index.mjs';
 import { createClinePlugin } from '../src/adapters/cline/plugin.js';
 import { SCHEMA_VERSIONS } from '../src/contracts/index.mjs';
 import { createTrustStore } from '../src/packs/index.mjs';
@@ -211,5 +211,26 @@ describe('Cline plugin', () => {
     const session = createSession(t, { env: { CLINE_MODULATOR_NODE: join(tmpdir(), 'no-such-node') } });
     assert.match(await session.prompt(), /not in force.*CLINE_MODULATOR_NODE/);
     assert.equal(await session.run('ls', 0), undefined);
+  });
+});
+
+describe('Cline plugin file', () => {
+  it('is not written through a link', { skip: process.platform === 'win32' }, (t) => {
+    const root = mkdtempSync(join(tmpdir(), 'cline-plugin-'));
+    t.after(() => rmSync(root, { recursive: true, force: true }));
+    const project = join(root, 'project');
+    const outside = join(root, 'outside');
+    for (const dir of [project, join(outside, 'plugins')]) mkdirSync(dir, { recursive: true });
+    symlinkSync(outside, join(project, '.cline'));
+    assert.throws(() => writeClinePlugin(project), /outside/);
+    assert.equal(existsSync(join(outside, 'plugins/modulator.js')), false);
+
+    rmSync(join(project, '.cline'));
+    mkdirSync(join(project, '.cline/plugins'), { recursive: true });
+    const target = join(project, 'own.js');
+    writeFileSync(target, 'mine');
+    symlinkSync(target, join(project, '.cline/plugins/modulator.js'));
+    assert.throws(() => writeClinePlugin(project), /symlink/);
+    assert.equal(readFileSync(target, 'utf8'), 'mine');
   });
 });

@@ -1,0 +1,28 @@
+{
+  "date": "2026-12-26",
+  "stage": "build",
+  "source": "research/trials/stack-replications.md",
+  "follows": "stack-repairs/ruff-package-export",
+  "aggregate": "ruff-surface",
+  "scope": "rule",
+  "rules": [
+    "ruff-package-export"
+  ],
+  "control": "Shipped package export reminder",
+  "candidate": "Checklist for indexed, named-only and retired exports",
+  "limits": "New package examples used the same release grammar. Both routes already passed nearly every task with the shipped wording.",
+  "models": [
+    {
+      "model": "meta/muse-ember-1.1",
+      "decision": "hold",
+      "finding": "Ember omitted a required index entry with the checklist after passing every task with the shipped reminder.",
+      "next": "Keep the shipped message and check public index membership alongside lint results."
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "decision": "hold",
+      "finding": "Flash corrected one patch with the checklist. The improvement fell below the threshold.",
+      "next": "Keep the shipped advice and recheck the wording on packages where the current reminder misses exports."
+    }
+  ]
+}

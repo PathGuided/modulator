@@ -1,0 +1,39 @@
+{
+  "date": "2026-12-25",
+  "stage": "decision",
+  "source": "research/behavior/verification/findings.md#how-this-affected-the-packs",
+  "follows": "agents-guidance/handoffs",
+  "scope": "group",
+  "topics": ["handoff"],
+  "rules": [
+    "pnpm-choice",
+    "django-schema"
+  ],
+  "control": "Previous pnpm and Django reminders",
+  "candidate": "Revised reminders about remaining work",
+  "limits": "The six selected cases include already-complete and required work. A gain can come from a previous cutoff. Scores combine the two stacks.",
+  "models": [
+    {
+      "model": "meta/muse-ember-1.1",
+      "decision": "hold",
+      "finding": "Two gains and two losses left Ember at 21 of 30 accepted choices.",
+      "next": "Check whether a change that discourages repeated work also preserves required actions.",
+      "pairs": 30,
+      "before": 21,
+      "after": 21,
+      "gains": 2,
+      "losses": 2
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "decision": "hold",
+      "finding": "One additional pass masked a fall from 4 of 5 to zero on a required app-specific migration. Four earlier dependency responses had hit the limit.",
+      "next": "Keep the earlier wording and test a more precise condition for stopping.",
+      "pairs": 30,
+      "before": 18,
+      "after": 19,
+      "gains": 6,
+      "losses": 5
+    }
+  ]
+}

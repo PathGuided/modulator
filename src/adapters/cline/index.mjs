@@ -1,9 +1,9 @@
 // The adapter for Cline. It runs the hook code of the Claude Code adapter with the settings below.
 // Pure Node >=22.19 ESM, zero external dependencies.
 
-import { mkdirSync, writeFileSync } from 'node:fs';
-import { dirname, isAbsolute } from 'node:path';
+import { isAbsolute, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { checkStoreFile, isPathInsideDir, writeFileAtomic } from '../../packs/local-files.mjs';
 import { buildClaudeCodeAdapterCapabilities } from '../claude-code/adapter.mjs';
 
 export { readClineToolEvents } from './observations.mjs';
@@ -35,10 +35,15 @@ export const CLINE_HOST = Object.freeze({
 export const buildClineAdapterCapabilities = (options = {}) =>
   buildClaudeCodeAdapterCapabilities({ ...options, host: CLINE_HOST });
 
-/** Write a plugin file that loads the plugin of this installation. Cline does not find a default export that comes from another file. */
-export function writeClinePlugin(file) {
-  if (typeof file !== 'string' || !isAbsolute(file)) throw new TypeError('The plugin file must be an absolute path');
-  mkdirSync(dirname(file), { recursive: true });
+/**
+ * Write `.cline/plugins/modulator.js` in a project or home folder. The file loads the plugin of this installation.
+ * It uses the named export, because Cline does not find a default export that comes from another file.
+ */
+export function writeClinePlugin(root) {
+  if (typeof root !== 'string' || !isAbsolute(root)) throw new TypeError('The folder must be an absolute path');
+  const file = join(root, '.cline', 'plugins', 'modulator.js');
+  if (!isPathInsideDir(file, root)) throw new Error(`Refused to write a plugin outside ${root}: ${file}`);
+  checkStoreFile(file);
   const plugin = fileURLToPath(new URL('./plugin.js', import.meta.url));
-  writeFileSync(file, `// Loads Modulator. Written by the command from \`modulator init\`.\nexport { modulator as default } from ${JSON.stringify(plugin)};\n`);
+  writeFileAtomic(file, `// Loads Modulator. Written by the command from \`modulator init\`.\nexport { modulator as default } from ${JSON.stringify(plugin)};\n`);
 }
