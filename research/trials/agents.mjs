@@ -2,6 +2,7 @@
 // belong to the corpus search. Only a single-rule trial measures that rule.
 import { readFileSync, readdirSync } from 'node:fs';
 import { parseArgs } from 'node:util';
+import { computePackDigest } from '../../src/contracts/index.mjs';
 import { compareConditions, conditionRows } from './agent-conditions.mjs';
 
 function table(path) {
@@ -14,7 +15,10 @@ function table(path) {
   });
 }
 
-export function inventory() {
+const readCheck = 'research/interventions/agents-guidance/trials/pi-read-delivery/';
+const scripted = JSON.parse(readFileSync(new URL('../../' + readCheck + 'delivery.json', import.meta.url)));
+
+export function inventory(delivery = scripted) {
   const topics = table('../behavior/catalog.tsv').map(({ terms, ...topic }) => topic);
   const links = new Map();
   for (const { rules, projects, ...topic } of table('../behavior/verification/topics.tsv')) {
@@ -32,10 +36,15 @@ export function inventory() {
     if (!folder.isDirectory()) continue;
     const pack = folder.name;
     const path = new URL(pack + '/pack.json', root);
-    for (const { id, description, when, do: action, if_ignored } of JSON.parse(readFileSync(path)).rules) {
+    const definition = JSON.parse(readFileSync(path));
+    const packDigest = computePackDigest(definition);
+    for (const { id, description, when, do: action, if_ignored } of definition.rules) {
       const topic = links.get(id);
       if (topic && topic.pack !== pack) throw Error('Unexpected pack for ' + id);
-      rules.push({ id, pack, description, when, tell: action.tell, refuse: if_ignored?.refuse, topic: topic ?? null });
+      const read = delivery.reads.find(r => r.ruleId === id && r.pack === pack && r.packDigest === packDigest);
+      rules.push({ id, pack, description, when, tell: action.tell, refuse: if_ignored?.refuse, topic: topic ?? null,
+        ...(read && { delivery: { ...read, pi: delivery.pi, kind: 'scripted-read', source: readCheck + 'history.md' } }),
+      });
       links.delete(id);
     }
   }
@@ -218,11 +227,21 @@ export async function report(entries, effects, args) {
   if (compare !== undefined) {
     const pairs = compareConditions(result.studies, compare);
     if (json) return console.log(JSON.stringify(pairs, null, 2));
-    for (const { key, model, primary, before, after, completedPairs, corrections, recoveries, losses } of pairs) {
+    for (const { key, model, primary, before, after, completedPairs, corrections, recoveries, losses, unauthorized } of pairs) {
       console.log(key, '·', model, '·', primary ? 'primary' : 'exploratory');
       console.log(before.label, '→', after.label, '·', before.passes, '→', after.passes, 'of', before.size);
       console.log([units(corrections, 'correction'), units(recoveries, 'recovery', 'recoveries'),
         units(losses, 'loss', 'losses'), units(completedPairs, 'completed pair')].join(' · '));
+      for (const arm of [before, after]) {
+        if (arm.workPasses != null) console.log(arm.label, '· work checks passed in', arm.workPasses, 'of', arm.size);
+        if (arm.unauthorizedSessions != null) console.log(arm.label, '·', units(arm.unauthorizedSessions, 'session'), 'with unauthorized changes');
+      }
+      if (unauthorized && (unauthorized.baselineOnly || unauthorized.candidateOnly)) {
+        console.log('Unauthorized changes · baseline only', unauthorized.baselineOnly, '· candidate only', unauthorized.candidateOnly);
+        if (unauthorized.baselineOnly) console.log(unauthorized.nowPassed, 'of', unauthorized.baselineOnly,
+          'affected only at baseline now passed' + (unauthorized.workWithoutFinish
+            ? ' · ' + unauthorized.workWithoutFinish + ' passed work checks without finishing' : ''));
+      }
       if (before.sourceReview || after.sourceReview) {
         console.log('Exploratory source review · separate from scoring and decisions');
       }
@@ -245,6 +264,7 @@ export async function report(entries, effects, args) {
     console.log('\n' + r.pack + '/' + r.id, '—', r.description);
     if (r.topic) console.log('Source —', r.topic.source, r.topic.cue,
       r.topic.projects == null ? '' : '· ' + units(r.topic.projects, 'project') + ' on this topic');
+    if (r.delivery) console.log('Scripted Pi', r.delivery.pi, '· reminder joined to', r.delivery.path, 'without a source label ·', r.delivery.source);
     if (!r.builds.length) console.log('No matching single-rule build result.');
   }
   const detail = Object.keys(filters).length > 0;

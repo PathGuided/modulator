@@ -3,8 +3,10 @@ import { readFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
+import { computePackDigest } from '../../src/contracts/index.mjs';
 import { historyRecord, replicationRows, validateCounts } from './agent-history.mjs';
-import { guidance } from './agents.mjs';
+import { guidance, inventory } from './agents.mjs';
+import { compareConditions } from './agent-conditions.mjs';
 import { digest, studies } from './registry.mjs';
 import { catalog, stackEffects } from './stack-effects.mjs';
 
@@ -148,4 +150,36 @@ test('secondary controls retain their intervention identity when another arm is 
   const terraform = view.studies.find(s => s.key === 'stack-repairs/terraform-address');
   assert.equal(terraform.armLabels.off, 'terraform-plan');
   assert.notEqual(terraform.armLabels.off, terraform.armLabels.silence);
+});
+
+// node --test --test-name-pattern='saved files' research/trials/agents.test.mjs
+test('saved files can accompany passes on one route and cutoffs on another', () => {
+  const uv = guidance(records, effects, { rule: 'python-env' });
+  const paired = compareConditions(uv.studies, 'silence,static');
+  const byRoute = model => paired.find(r => r.model === model);
+  for (const model of [ember, flash]) {
+    const { before, after, unauthorized } = byRoute(model);
+    assert.deepEqual([before.unauthorizedSessions, after.unauthorizedSessions], [2, 0]);
+    assert.deepEqual([unauthorized.baselineOnly, unauthorized.candidateOnly], [2, 0]);
+  }
+  assert.equal(byRoute(ember).unauthorized.nowPassed, 2);
+  assert.equal(byRoute(flash).unauthorized.nowPassed, 0);
+  assert.equal(byRoute(flash).unauthorized.workWithoutFinish, 2);
+  const ruff = guidance(records, effects, { rule: 'ruff-write-mode', model: flash });
+  const [result] = compareConditions(ruff.studies, 'off,shipped');
+  assert.deepEqual(result.unauthorized, { baselineOnly: 3, candidateOnly: 0, nowPassed: 3 });
+});
+
+// node --test --test-name-pattern='scripted delivery' research/trials/agents.test.mjs
+test('scripted delivery is tied to its pack digest and cannot add model evidence', () => {
+  const { rules: [rule], studies } = guidance([], [], { rule: 'next-boundary' });
+  const packDigest = computePackDigest(JSON.parse(text('../../packs/stack/nextjs/pack.json')));
+  const record = { ruleId: rule.id, pack: rule.pack, packDigest, otherReminders: 1 };
+  const lookup = entry => inventory({ pi: '1.10.0', reads: [entry] }).rules.find(r => r.id === rule.id).delivery;
+  assert.equal(lookup(record).kind, 'scripted-read');
+  assert.equal(lookup(record).otherReminders, 1);
+  assert.deepEqual(rule.builds, []);
+  assert.deepEqual(rule.direct, []);
+  assert.deepEqual(studies, []);
+  assert.equal(lookup({ ...record, packDigest: 'sha256:' + 'a'.repeat(64) }), undefined);
 });
