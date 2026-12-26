@@ -29,7 +29,7 @@ import { createStackSession, fileCheckRules, finishStackEvidence, stackDigestRol
 import { describeUnresolvedChecks } from '../unresolved-checks.mjs';
 import {
   buildClaudeCodeAdapterCapabilities,
-  CLAUDE_CODE_BUILT_IN_RULES,
+  claudeCodeDisabledRules,
   createClaudeCodeAdapter,
   createSessionStore,
   isProcessAlive,
@@ -140,6 +140,23 @@ function withReviewRules(loaded, cfg) {
   return { ...loaded, pack, digest: pack.digest };
 }
 
+// The CLI and the hooks must agree on which reviews the adapter can run.
+export function prepareClaudeReviews(cfg, env, repoRoot, config, packs = []) {
+  const mode = cfg.mode ?? parseMode(config?.mode, 'mode in .modulator/config.json') ?? 'active';
+  if (mode === 'active') addWitnessCheck(cfg, env, repoRoot);
+
+  const limits = {
+    capabilities: { isolated_review: Boolean(cfg.review || cfg.secondLook) },
+    budgets: {
+      retries: {
+        max_finish_refusals_per_session: cfg.maxFinishRefusals,
+        max_review_passes_per_session: Number(Boolean(cfg.review)) + Number(Boolean(cfg.secondLook)),
+      },
+    },
+  };
+  return { mode, limits, packs: packs.map((loaded) => withReviewRules(loaded, cfg)) };
+}
+
 // Each hook gets a new engine. A successful replacement can remove the
 // project evidence needed to evaluate that edit. Keep the input local to
 // discovery in this process, never in the saved session or replay events.
@@ -168,22 +185,11 @@ function activate(cfg, root, env, payload) {
     registry,
     includeFailedTeamPacks: true,
   });
-  const mode = cfg.mode ?? parseMode(discovered.config?.mode, 'mode in .modulator/config.json') ?? 'active';
+  const { mode, limits, packs } = prepareClaudeReviews(cfg, env, repoRoot, discovered.config, discovered.packs);
   if (mode === 'off') return { mode };
-  if (mode === 'active') addWitnessCheck(cfg, env, repoRoot);
-  discovered.packs = discovered.packs.map((loaded) => withReviewRules(loaded, cfg));
-
-  const limits = {
-    capabilities: { isolated_review: Boolean(cfg.review || cfg.secondLook) },
-    budgets: {
-      retries: {
-        max_finish_refusals_per_session: cfg.maxFinishRefusals,
-        max_review_passes_per_session: Number(Boolean(cfg.review)) + Number(Boolean(cfg.secondLook)),
-      },
-    },
-  };
+  discovered.packs = packs;
   const chosen = disabledRuleOptions(discovered.config, env, 'CLAUDE_MODULATOR_DISABLE_RULES');
-  const adapterRules = [...Object.keys(CLAUDE_CODE_BUILT_IN_RULES), ...(cfg.review ? [] : ['fresh-self-review'])];
+  const adapterRules = Object.keys(claudeCodeDisabledRules(cfg));
   const disabledRules = [...new Set([...chosen.disabledRules, ...adapterRules])];
   const resolution = resolvePacks(discovered.packs, {
     registry,

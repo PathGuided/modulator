@@ -10,6 +10,7 @@ export {
   CLAUDE_CODE_ADAPTER_VERSION,
   CLAUDE_CODE_BUILT_IN_RULES,
   CLAUDE_CODE_CAPABILITIES,
+  claudeCodeDisabledRules,
   createClaudeCodeAdapter,
   createSessionStore,
   sessionFileName,
