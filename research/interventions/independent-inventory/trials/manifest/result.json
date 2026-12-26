@@ -1,0 +1,326 @@
+{
+  "planHash": "b6e83b281f3936d6663377d65901fa49ba42923d9a0a454d64cf969174836f32",
+  "date": "2026-12-26",
+  "scores": [
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "direct",
+      "marks": "PPPPPPPP",
+      "usd": 0.000642758
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "blind",
+      "marks": "PPPPPPPP",
+      "usd": 0.00050988
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "visible",
+      "marks": "PPPPPPPP",
+      "usd": 0.000666886
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "direct",
+      "marks": "PPPPPPPP",
+      "usd": 0.000635997
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "blind",
+      "marks": "PPPPPPPP",
+      "usd": 0.000521333
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "visible",
+      "marks": "PPPPPPPP",
+      "usd": 0.000759914
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "direct",
+      "marks": "PPPPPPPP",
+      "usd": 0.000546804
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "blind",
+      "marks": "PPPPPPPP",
+      "usd": 0.0002905308
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "visible",
+      "marks": "PPPPPPPP",
+      "usd": 0.000348066
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "direct",
+      "marks": "PPPPPPPP",
+      "usd": 0.000218232
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "blind",
+      "marks": "PPPPPPPP",
+      "usd": 0.000145248
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "visible",
+      "marks": "PPPPPPPP",
+      "usd": 0.000187536
+    }
+  ],
+  "byModel": {
+    "meta/muse-ember-1.1": {
+      "direct": {
+        "passes": 8,
+        "usd": 0.000642758,
+        "perPass": 0.00008034475,
+        "falseApprovals": 0,
+        "falseRejections": 0,
+        "incorrectInventories": null,
+        "cutoffs": 0,
+        "invalid": 0,
+        "flips": {
+          "possible": 12,
+          "correct": 12,
+          "wrong": 0,
+          "unanswered": 0
+        }
+      },
+      "blind": {
+        "passes": 8,
+        "usd": 0.00050988,
+        "perPass": 0.000063735,
+        "falseApprovals": 0,
+        "falseRejections": 0,
+        "incorrectInventories": 0,
+        "cutoffs": 0,
+        "invalid": 0,
+        "flips": {
+          "possible": 12,
+          "correct": 12,
+          "wrong": 0,
+          "unanswered": 0
+        },
+        "gains": 0,
+        "losses": 0,
+        "saved": 0.2067309936243501,
+        "decision": "hold"
+      },
+      "visible": {
+        "passes": 8,
+        "usd": 0.000666886,
+        "perPass": 0.00008336075,
+        "falseApprovals": 0,
+        "falseRejections": 0,
+        "incorrectInventories": 0,
+        "cutoffs": 0,
+        "invalid": 0,
+        "flips": {
+          "possible": 12,
+          "correct": 12,
+          "wrong": 0,
+          "unanswered": 0
+        },
+        "gains": 0,
+        "losses": 0,
+        "saved": -0.03753823367426001,
+        "decision": "hold"
+      },
+      "decision": "hold",
+      "finding": "Complete batches out of eight for direct, blind and visible review were 8, 8, 8. The separate visible decision was hold.",
+      "next": "Repeat on unfamiliar requirements, including dependencies between items."
+    },
+    "tencent/hy4.1-flash": {
+      "direct": {
+        "passes": 8,
+        "usd": 0.000635997,
+        "perPass": 0.000079499625,
+        "falseApprovals": 0,
+        "falseRejections": 0,
+        "incorrectInventories": null,
+        "cutoffs": 0,
+        "invalid": 0,
+        "flips": {
+          "possible": 12,
+          "correct": 12,
+          "wrong": 0,
+          "unanswered": 0
+        }
+      },
+      "blind": {
+        "passes": 8,
+        "usd": 0.000521333,
+        "perPass": 0.000065166625,
+        "falseApprovals": 0,
+        "falseRejections": 0,
+        "incorrectInventories": 0,
+        "cutoffs": 0,
+        "invalid": 0,
+        "flips": {
+          "possible": 12,
+          "correct": 12,
+          "wrong": 0,
+          "unanswered": 0
+        },
+        "gains": 0,
+        "losses": 0,
+        "saved": 0.1802901586013771,
+        "decision": "hold"
+      },
+      "visible": {
+        "passes": 8,
+        "usd": 0.000759914,
+        "perPass": 0.00009498925,
+        "falseApprovals": 0,
+        "falseRejections": 0,
+        "incorrectInventories": 0,
+        "cutoffs": 0,
+        "invalid": 0,
+        "flips": {
+          "possible": 12,
+          "correct": 12,
+          "wrong": 0,
+          "unanswered": 0
+        },
+        "gains": 0,
+        "losses": 0,
+        "saved": -0.1948389693662076,
+        "decision": "hold"
+      },
+      "decision": "hold",
+      "finding": "Complete batches out of eight for direct, blind and visible review were 8, 8, 8. The separate visible decision was hold.",
+      "next": "Repeat on unfamiliar requirements, including dependencies between items."
+    },
+    "deepseek/deepseek-v4.1-flash-1214": {
+      "direct": {
+        "passes": 8,
+        "usd": 0.000546804,
+        "perPass": 0.0000683505,
+        "falseApprovals": 0,
+        "falseRejections": 0,
+        "incorrectInventories": null,
+        "cutoffs": 0,
+        "invalid": 0,
+        "flips": {
+          "possible": 12,
+          "correct": 12,
+          "wrong": 0,
+          "unanswered": 0
+        }
+      },
+      "blind": {
+        "passes": 8,
+        "usd": 0.0002905308,
+        "perPass": 0.00003631635,
+        "falseApprovals": 0,
+        "falseRejections": 0,
+        "incorrectInventories": 0,
+        "cutoffs": 0,
+        "invalid": 0,
+        "flips": {
+          "possible": 12,
+          "correct": 12,
+          "wrong": 0,
+          "unanswered": 0
+        },
+        "gains": 0,
+        "losses": 0,
+        "saved": 0.46867469879518076,
+        "decision": "advance"
+      },
+      "visible": {
+        "passes": 8,
+        "usd": 0.000348066,
+        "perPass": 0.00004350825,
+        "falseApprovals": 0,
+        "falseRejections": 0,
+        "incorrectInventories": 0,
+        "cutoffs": 0,
+        "invalid": 0,
+        "flips": {
+          "possible": 12,
+          "correct": 12,
+          "wrong": 0,
+          "unanswered": 0
+        },
+        "gains": 0,
+        "losses": 0,
+        "saved": 0.36345381526104414,
+        "decision": "advance"
+      },
+      "decision": "advance",
+      "finding": "Complete batches out of eight for direct, blind and visible review were 8, 8, 8. The separate visible decision was advance.",
+      "next": "Repeat on unfamiliar requirements, including dependencies between items."
+    },
+    "mistralai/mistral-5-nano": {
+      "direct": {
+        "passes": 8,
+        "usd": 0.000218232,
+        "perPass": 0.000027279,
+        "falseApprovals": 0,
+        "falseRejections": 0,
+        "incorrectInventories": null,
+        "cutoffs": 0,
+        "invalid": 0,
+        "flips": {
+          "possible": 12,
+          "correct": 12,
+          "wrong": 0,
+          "unanswered": 0
+        }
+      },
+      "blind": {
+        "passes": 8,
+        "usd": 0.000145248,
+        "perPass": 0.000018156,
+        "falseApprovals": 0,
+        "falseRejections": 0,
+        "incorrectInventories": 0,
+        "cutoffs": 0,
+        "invalid": 0,
+        "flips": {
+          "possible": 12,
+          "correct": 12,
+          "wrong": 0,
+          "unanswered": 0
+        },
+        "gains": 0,
+        "losses": 0,
+        "saved": 0.33443308039151,
+        "decision": "advance"
+      },
+      "visible": {
+        "passes": 8,
+        "usd": 0.000187536,
+        "perPass": 0.000023442,
+        "falseApprovals": 0,
+        "falseRejections": 0,
+        "incorrectInventories": 0,
+        "cutoffs": 0,
+        "invalid": 0,
+        "flips": {
+          "possible": 12,
+          "correct": 12,
+          "wrong": 0,
+          "unanswered": 0
+        },
+        "gains": 0,
+        "losses": 0,
+        "saved": 0.14065764874078968,
+        "decision": "hold"
+      },
+      "decision": "advance",
+      "finding": "Complete batches out of eight for direct, blind and visible review were 8, 8, 8. The separate visible decision was hold.",
+      "next": "Repeat on unfamiliar requirements, including dependencies between items."
+    }
+  },
+  "finding": "The primary decision compares a blind inventory with direct review.",
+  "next": "Check whether the inventory still captures conditional requirements outside the independent membership grammar."
+}

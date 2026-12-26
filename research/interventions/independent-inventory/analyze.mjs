@@ -1,0 +1,84 @@
+import assert from 'node:assert/strict';
+import {score} from '../../trials/paired.mjs';
+import {sumUsd} from '../../trials/registry.mjs';
+import {tickets,read,truth,applyInventory,requiredKey,routes,candidates} from './screen.mjs';
+
+const plan = read('plan');
+const pass = row => row.mark==='P';
+const count = (xs,f) => xs.filter(f).length;
+assert.deepEqual(plan.tasks,tickets.map(t=>t.id));
+for (const {id} of tickets) assert.deepEqual(applyInventory(id,requiredKey(id)),truth(id));
+
+function summary(rows) {
+  const passes=count(rows,pass);
+  const usd=sumUsd(rows);
+  const errors=rows.map(r=>r.errors||'').join('');
+  const flips={possible:0,correct:0,wrong:0,unanswered:0};
+  for (let i=0;i<plan.tasks.length;i+=2) {
+    const [a,b]=plan.tasks.slice(i,i+2);
+    assert.deepEqual(candidates(a),candidates(b));
+    const [left,right]=[a,b].map(task=>rows.find(r=>r.task===task).errors);
+    truth(a).forEach((value,j)=>{
+      if(value===truth(b)[j]) return;
+      flips.possible++;
+      if(!left||!right) flips.unanswered++;
+      else if(left[j]==='.' && right[j]==='.') flips.correct++;
+      else flips.wrong++;
+    });
+  }
+  return {passes,usd,perPass:passes?usd/passes:null,
+    falseApprovals:count([...errors],c=>c==='A'),falseRejections:count([...errors],c=>c==='R'),
+    incorrectInventories:rows[0].arm==='direct'?null:count(rows,r=>r.classificationErrors>0),
+    cutoffs:count(rows,r=>r.mark==='C'),invalid:count(rows,r=>r.mark==='I'),flips};
+}
+
+export function analyze(log) {
+  const card=score(plan,log);
+  const byModel={};
+  for(const [model,pin,provider] of Object.values(routes)) {
+    const rows=log.outcomes.filter(r=>r.model===model);
+    for (const r of rows) {
+      assert.equal(r.call.model,model);
+      assert.equal(r.call.provider,provider);
+      assert.equal(r.call.pin,pin);
+      assert.ok(r.usd>0 && r.usd===r.call.usd);
+      if (['C','I'].includes(r.mark)) {
+        assert.equal(r.errors,undefined);
+        continue;
+      }
+      assert.match(r.errors,/^[.AR]{6}$/);
+      assert.equal(pass(r),r.errors==='......');
+      const target=truth(r.task);
+      for (const [j,c] of [...r.errors].entries()) if(c!=='.') assert.equal(c,target[j]?'R':'A');
+      if (r.arm!=='direct') {
+        assert.ok(Number.isInteger(r.classificationErrors)&&r.classificationErrors>=0&&r.classificationErrors<=6);
+        if(!r.classificationErrors) assert.ok(pass(r));
+      }
+    }
+    const arm=name=>rows.filter(r=>r.arm===name);
+    const direct=summary(arm('direct'));
+    const compare=name=>{
+      const group=arm(name);
+      const report=summary(group);
+      const prior=r=>arm('direct').find(p=>p.task===r.task);
+      const gains=count(group,r=>pass(r)&&!pass(prior(r)));
+      const losses=count(group,r=>!pass(r)&&pass(prior(r)));
+      const saved=direct.perPass && report.perPass ? 1-report.perPass/direct.perPass : null;
+      const advance=report.passes>=7 && !report.falseApprovals && !losses && saved!==null &&
+        ((gains>=2 && saved>=0)||saved>=0.25);
+      return {...report,gains,losses,saved,decision:advance?'advance':'hold'};
+    };
+    const blind=compare('blind'),visible=compare('visible');
+    byModel[model]={direct,blind,visible,decision:blind.decision,
+      finding:'Complete batches out of eight for direct, blind and visible review were '+
+        [direct,blind,visible].map(x=>x.passes).join(', ')+'. The separate visible decision was '+visible.decision+'.',
+      next:'Repeat on unfamiliar requirements, including dependencies between items.'};
+  }
+  return {...card,byModel,finding:'The primary decision compares a blind inventory with direct review.',
+    next:'Check whether the inventory still captures conditional requirements outside the independent membership grammar.'};
+}
+if(import.meta.main) {
+  const result=analyze(read('observations'));
+  assert.deepEqual(result,read('result'));
+  for(const [model,r] of Object.entries(result.byModel)) console.log(model,JSON.stringify(r));
+}
