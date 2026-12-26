@@ -1,0 +1,48 @@
+{
+  "planHash": "b2d286a42026ce1274c33a03d075975bf2222e9c4d7abc88f9621764862136b3",
+  "date": "2026-12-26",
+  "scores": [
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "control",
+      "marks": "PPPPPPFPPPPF",
+      "usd": 0.01214892,
+      "elapsedMs": 58992
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "tool",
+      "marks": "PPPPPPPPPPPP",
+      "usd": 0.00533134,
+      "elapsedMs": 30872
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "control",
+      "marks": "PPPPPFPPPPPP",
+      "usd": 0.008820673499999999,
+      "elapsedMs": 218675
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "tool",
+      "marks": "PPPPPPPPPPPP",
+      "usd": 0.002832044,
+      "elapsedMs": 85486
+    }
+  ],
+  "finding": "Both models met the efficiency threshold on new logs. Neither reached the five corrections required for accuracy.",
+  "next": "Check the value of grouping against the repetition rate in real logs. Preserve raw events for timing questions.",
+  "byModel": {
+    "meta/muse-ember-1.1": {
+      "decision": "hold",
+      "finding": "Grouping raised acceptance from 10 to 12 and lowered cost per pass by 63.4%. The corrections were on archive and sort.",
+      "next": "Check the value of grouping against the repetition rate in real logs. Preserve raw events for timing questions."
+    },
+    "tencent/hy4.1-flash": {
+      "decision": "hold",
+      "finding": "Grouping corrected parse and lowered cost per pass by 70.6%. The pilot regression still prevents a replicated claim.",
+      "next": "Check the value of grouping against the repetition rate in real logs. Preserve raw events for timing questions."
+    }
+  }
+}
