@@ -1,0 +1,33 @@
+{
+  "planHash": "da02bef078ef795054fff76bd43a58560ddbf6198b394bf591a37e23bf3c8e33",
+  "date": "2026-12-25",
+  "scores": [
+    {
+      "model": "openrouter-tencent/tencent/hy4.1-flash",
+      "arm": "stock",
+      "marks": "FF",
+      "usd": 0.0869
+    },
+    {
+      "model": "openrouter-tencent/tencent/hy4.1-flash",
+      "arm": "main-witness",
+      "marks": "FF",
+      "usd": 0.1616
+    },
+    {
+      "model": "openrouter-meta/meta/muse-ember-1.1",
+      "arm": "stock",
+      "marks": "FF",
+      "usd": 0.1334
+    },
+    {
+      "model": "openrouter-meta/meta/muse-ember-1.1",
+      "arm": "main-witness",
+      "marks": "FF",
+      "usd": 0.1652
+    }
+  ],
+  "finding": "All builds across both families achieved 6-7/8 checks (HY4.1 avg 6.5/8, Ember avg 7.0/8) and 0/8 full passes because every run missed one shared branch-precedence edge case in dry-run planning. Witness fired on 3/4 witness runs and repaired a separate middleware defect on HY4.1 r1 (6/8 -> 7/8).",
+  "next": "Hold as a high-difficulty large-OSS benchmark to test multi-model differential verification and future interventions.",
+  "decision": "hold"
+}

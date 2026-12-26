@@ -1,0 +1,21 @@
+{
+  "planHash": "63c07acbbaceed872f539acf535f03bbfa89e4311af092c30c2951ea7fb1618a",
+  "date": "2026-12-25",
+  "scores": [
+    {
+      "model": "openrouter-tencent/tencent/hy4.1-flash",
+      "arm": "main-witness",
+      "marks": "PPPFPP",
+      "usd": 0.2915
+    },
+    {
+      "model": "openrouter-tencent/tencent/hy4.1-flash",
+      "arm": "harness-review-witness",
+      "marks": "FPPFFP",
+      "usd": 0.4269
+    }
+  ],
+  "finding": "harness-review-witness dropped to 3/6 (+0/-2 vs main-witness 5/6, avg 29.8m, $0.0712/run), hitting the 33m harness time budget on dev-ts-1 and dev-js-3. Combined with ember-review-then-witness (4/6 tie at +63% cost), sequential stacking loses to single-stage cross-family witness on accuracy, speed, and cost.",
+  "next": "Retire sequential review+witness stacking.",
+  "decision": "retire"
+}

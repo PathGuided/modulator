@@ -1,0 +1,35 @@
+{
+  "id": "cross-model-prebuild-contracts",
+  "design": "retrospective",
+  "stage": "build",
+  "field": "Molecular biology (complementary DNA strand synthesis) and cross-model TDD",
+  "mechanism": "Use an unanchored cross-family model to author public-API contract tests before implementation starts so the builder gets red/green feedback from turn 1.",
+  "hypothesis": "Pre-build cross-family contract tests achieve >= 3/4 passes on hard JS/TS tasks without any post-hoc witness (and cut wall-clock time).",
+  "trigger": "Stage-0 pre-build contract test generation followed by vanilla Pi Stage-1 build.",
+  "arms": {
+    "stock": "Vanilla Pi from-scratch build.",
+    "main-witness": "Pi Modulator with post-build cross-family --modulator-witness meta/muse-ember-1.1.",
+    "complementary-strand": "Stage-0 Muse Ember 1.1 contract test file + Stage-1 vanilla Pi HY4.1 Flash build (no post-hoc witness)."
+  },
+  "primary": [
+    "stock",
+    "complementary-strand"
+  ],
+  "tasks": [
+    "dev-ts-1",
+    "dev-ts-2",
+    "dev-js-1",
+    "dev-js-2"
+  ],
+  "models": [
+    "openrouter-tencent/tencent/hy4.1-flash"
+  ],
+  "repeats": 1,
+  "seed": 2026122523,
+  "settings": "OpenRouter Tencent (builder) and Meta (Stage-0 strand) routes, high reasoning, 10m Stage-0 / 30m Stage-1 cutoffs.",
+  "budgetUsd": 0.7,
+  "source": "Cross-disciplinary pilot on 4 hard JS/TS development tasks (plus 4 Go/Rust OSS runs scoring 0/4 at $0.2755: 7/8 and 5/8 on Go large compound, 6/7 twice on Rust).",
+  "outcome": "Independent offline acceptance grader pass (P), failure (F), or wall-clock cutoff (C).",
+  "decision": "Advance if complementary-strand reaches >= 3/4 on JS/TS or >= 1/4 on Go/Rust OSS; retire otherwise.",
+  "limits": "Evaluated standalone without stacking post-build witness; pre-code tests missed the specific edge cases builders actually implemented wrong."
+}

@@ -1,0 +1,36 @@
+{
+  "id": "hy41-review-then-witness",
+  "design": "retrospective",
+  "stage": "build",
+  "field": "Immunology (innate + adaptive immunity in series)",
+  "mechanism": "Run 3-pass bash self-review ahead of cross-family executable witness in modulator-harness (--review-model <self> --witness <other>).",
+  "hypothesis": "Two-stage stacking beats standalone harness-base (5/6) and standalone Pi main-witness (5/6 rep-1) on HY4.1 Flash.",
+  "trigger": "Build finish gates in modulator-harness with replacesReview: false.",
+  "arms": {
+    "main-witness": "Pi Modulator with cross-family --modulator-witness meta/muse-ember-1.1 only.",
+    "harness-review-witness": "modulator-harness with --review-model tencent/hy4.1-flash --witness meta/muse-ember-1.1."
+  },
+  "primary": [
+    "main-witness",
+    "harness-review-witness"
+  ],
+  "tasks": [
+    "dev-ts-1",
+    "dev-ts-2",
+    "dev-js-1",
+    "dev-js-2",
+    "dev-js-3",
+    "dev-ex-1"
+  ],
+  "models": [
+    "openrouter-tencent/tencent/hy4.1-flash"
+  ],
+  "repeats": 1,
+  "seed": 2026122521,
+  "settings": "OpenRouter Tencent (builder/reviewer) and Meta (witness) routes, high reasoning, 35m cutoff.",
+  "budgetUsd": 1,
+  "source": "a035709 (modulator main) on 6 multi-stack development tasks.",
+  "outcome": "Independent offline acceptance grader pass (P) or failure (F).",
+  "decision": "Advance if >= 5/6 and beats standalone arms; retire sequential stacking otherwise.",
+  "limits": "33m harness budget was exhausted by running 3-pass self-review before witness on long builds."
+}

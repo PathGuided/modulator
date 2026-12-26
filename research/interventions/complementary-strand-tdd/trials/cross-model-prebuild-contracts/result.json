@@ -1,0 +1,27 @@
+{
+  "planHash": "11c2ce85be3501a73dc3375bada44481a6ad7a24a2424d68ec5b8750b455b97b",
+  "date": "2026-12-25",
+  "scores": [
+    {
+      "model": "openrouter-tencent/tencent/hy4.1-flash",
+      "arm": "stock",
+      "marks": "CPPF",
+      "usd": 0.1113
+    },
+    {
+      "model": "openrouter-tencent/tencent/hy4.1-flash",
+      "arm": "main-witness",
+      "marks": "PPPF",
+      "usd": 0.1771
+    },
+    {
+      "model": "openrouter-tencent/tencent/hy4.1-flash",
+      "arm": "complementary-strand",
+      "marks": "PFFF",
+      "usd": 0.1969
+    }
+  ],
+  "finding": "complementary-strand scored 1/4 on JS/TS (+1/-2 vs stock 2/4, -2 vs main-witness 3/4) and 0/4 on Go/Rust OSS (1/8 overall, $0.4724 total). Notably, it cut Pass-1 build time sharply (avg 11.6m on JS/TS vs 20.2m stock; passed dev-ts-1 in 13.4m/$0.0396), yet pre-code contract tests consistently missed the 1-2 subtle implementation bugs that white-box post-build witnesses catch.",
+  "next": "Retire standalone pre-build cross-model TDD; white-box visibility of the actual implementation remains decisive.",
+  "decision": "retire"
+}
