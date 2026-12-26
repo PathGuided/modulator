@@ -53,6 +53,14 @@ export const DEFAULT_WORKLOAD_THINKING_POLICIES = Object.freeze([
     evidence: 'PR #445 (12/12 at low vs 1/12 at none) & PR #448 (18/18 at low vs 2/18 at none)',
   },
   {
+    id: 'deepseek-build-min-low',
+    families: ['DeepSeek'],
+    workloads: ['build'],
+    min: 'low',
+    summary: 'Keep DeepSeek build reasoning at least low to avoid no-thinking turn churn and pass-rate drops.',
+    evidence: 'M39 6-repo Pi build curve on deepseek-v4.1-flash-1214 (low 4/6, $0.0691/pass, 33.7 turns vs off 3/6, $0.1169/pass, 110.0 turns; high 4/6, $0.0847/pass)',
+  },
+  {
     id: 'hy-review-min-low',
     families: ['Hy'],
     workloads: ['review', 'second_look'],
