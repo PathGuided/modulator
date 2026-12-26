@@ -1,0 +1,27 @@
+{
+  "planHash": "b338912f63a5b036b3a70ed9c8a37d465ef5d84929ae310bdc85e9429a807e84",
+  "date": "2026-12-26",
+  "scores": [
+    {
+      "model": "offline/deterministic",
+      "arm": "regression",
+      "marks": "PPPFFFPPPPPPPFFFPPPP",
+      "usd": 0
+    },
+    {
+      "model": "offline/deterministic",
+      "arm": "mixed",
+      "marks": "PPPPPFFPPPPPPPPFPPFF",
+      "usd": 0
+    },
+    {
+      "model": "offline/deterministic",
+      "arm": "focused",
+      "marks": "PPPPPPPFPPPPPPPPFFFF",
+      "usd": 0
+    }
+  ],
+  "decision": "hold",
+  "finding": "At six probes per candidate, the mixed suite detected 11 of 16 seeded faults versus 10 for ordinary regression. Four gains came with three losses. All four healthy controls passed every arm.",
+  "next": "Keep ordinary regression checks. If new incident probes are added, compare against adding the same number of diverse probes on independently authored changes."
+}
