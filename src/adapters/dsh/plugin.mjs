@@ -9,6 +9,7 @@ import { loadModelProfiles } from '../../config/model-profiles.mjs';
 import { randomUUID } from 'node:crypto';
 import { join, resolve } from 'node:path';
 import {
+  ISOLATED_REVIEW_PHASE,
   ROLE_SET,
   RUN_MODE_SET,
   SCHEMA_VERSIONS,
@@ -133,9 +134,9 @@ function boundedCallId(id) {
   return value.length > 128 ? sha256Prefixed(value) : value;
 }
 
-function defaultPhaseForRole(role) {
+function defaultPhaseForRole(role, reviewDepth = 0) {
   if (role === 'build') return 'build-1';
-  if (role === 'review') return 'review-1';
+  if (role === 'review') return reviewDepth > 0 ? ISOLATED_REVIEW_PHASE : 'review-1';
   return 'chat';
 }
 
@@ -547,7 +548,7 @@ export function attachDshModulator(ctx, options = {}) {
         verified,
         ended: false,
         role: cfg.role,
-        phase: defaultPhaseForRole(cfg.role),
+        phase: defaultPhaseForRole(cfg.role, cfg.reviewDepth),
         model: formatModelLabel(modelSelection ?? agent?.options),
         selection: modelSelection ?? agent?.options ?? null,
         // Only the agent of the user is reviewed. Its subagents return their work to it.

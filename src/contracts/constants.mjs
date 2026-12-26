@@ -62,6 +62,9 @@ export const MODEL_GROUPS = deepFreeze({
 
 export const CANONICAL_PHASES = deepFreeze(['chat', 'build', 'review', 'repair']);
 
+/** The phase of a review session that a build started, unlike one that the user started. */
+export const ISOLATED_REVIEW_PHASE = 'isolated-review';
+
 export const EVENT_TYPES = deepFreeze(['start', 'tool_call', 'tool_result', 'finish']);
 export const EVENT_TYPE_SET = new Set(EVENT_TYPES);
 

@@ -1,12 +1,19 @@
 // `modulator summary`: what Modulator did in one session, from its local records.
 import { createPiEventStore } from '../adapters/pi/pi-hooks.mjs';
-import { validateRecord } from '../contracts/index.mjs';
+import { ISOLATED_REVIEW_PHASE, validateRecord } from '../contracts/index.mjs';
 import { latestRecords } from '../eval/records.mjs';
 
 // A build is in this phase from the first time that the witness check holds its finish.
 const WITNESS_PHASE = 'witness';
 const PASSED = new Set(['within_window', 'late_pass']);
 const passed = (record) => PASSED.has(record.response.status);
+/** An edit after a held finish replaces the open check with a newer one, whose result then counts for both. */
+function laterPassed(record, records) {
+  const seq = Number(/^Superseded by .*\(seq (\d+)\)/.exec(record.response.detail ?? '')?.[1]);
+  const newer = seq > record.opportunity.seq && records.find(({ opportunity: o }) =>
+    o.seq === seq && o.rule_id === record.opportunity.rule_id);
+  return newer ? laterPassed(newer, records) : passed(record);
+}
 const unique = (items) => [...new Set(items)];
 
 function countBy(items, keyOf) {
@@ -15,10 +22,14 @@ function countBy(items, keyOf) {
   return counts;
 }
 
-/** The session with the newest record. Stored records get a new timestamp with each update. */
+/**
+ * The session with the newest record. Stored records get a new timestamp with each update.
+ * A review that a build started ends after the last record of that build, so it counts only without any other session.
+ */
 function latestSession(records) {
   let latest = null;
-  for (const record of records) {
+  const own = records.filter(({ phase }) => phase !== ISOLATED_REVIEW_PHASE);
+  for (const record of own.length ? own : records) {
     // Records in a file can lack timestamps. The last one in the file then counts as the newest.
     const time = Date.parse(record.trace.timestamp ?? '') || 0;
     if (!latest || time >= latest.time) latest = { id: record.session_id, time };
@@ -69,6 +80,9 @@ function sumTotals(records) {
 export function summarizeSession(input, events = []) {
   const records = latestRecords(input).sort((a, b) => a.opportunity.seq - b.opportunity.seq);
   const modes = unique(records.map(({ mode }) => mode));
+  // A host can start a session before it names the model.
+  const models = unique(records.map(({ opportunity }) => opportunity.model));
+  const knownModels = models.filter((model) => model !== 'unknown-model');
   // Silent mode proposes actions and sends none. Count those only if the session was never active.
   const observedOnly = !modes.includes('active');
   const acted = records.filter(({ decision, delivery }) =>
@@ -103,11 +117,11 @@ export function summarizeSession(input, events = []) {
     session_id: records[0].session_id,
     roles: unique(records.map(({ role }) => role)),
     modes,
-    models: unique(records.map(({ opportunity }) => opportunity.model)),
+    models: knownModels.length ? knownModels : models,
     last_recorded_at: records.map(({ trace }) => trace.timestamp).filter(Boolean).sort().at(-1) ?? null,
     ...sumTotals(records),
     observed_only: observedOnly,
-    finish_holds: { count: holds.length, rules: countBy(heldBy, ruleOf), checks: checks.size, later_passed: [...checks.values()].filter(passed).length },
+    finish_holds: { count: holds.length, rules: countBy(heldBy, ruleOf), checks: checks.size, later_passed: [...checks.values()].filter((record) => laterPassed(record, records)).length },
     reviews: {
       runs: Math.max(reviews.length, verdictsKnown ? verdicts.length : 0),
       passed: verdictsKnown ? verdicts.filter(({ verdict }) => verdict === 'pass').length : reviews.filter(passed).length,

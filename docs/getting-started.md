@@ -235,7 +235,7 @@ Output:    2 large stored outside the chat
 Skipped:   1 rule match (cooldown)
 ```
 
-- **Which session:** the one with the newest record on this machine, from any project, because records do not name the project. Use `--session <id>` for another one, or `--file <path>` for an exported file.
+- **Which session:** the one with the newest record on this machine, from any project, because records do not name the project. A review that a build started is part of that build, so its own session is not chosen. Use `--session <id>` for another one, or `--file <path>` for an exported file.
 - **Review verdicts and findings:** records only show whether a review passed. To keep the verdict and the number of findings, start Pi with `MODULATOR_CAPTURE_EVENTS=1`. This stores [raw events](cli-and-configuration.md#local-storage-and-privacy), so read what they contain first.
 - **Witness check:** a `Witness:` line appears if a reproduced counterexample held the finish. With `MODULATOR_CAPTURE_EVENTS=1` it also says how many times. Session records do not hold the number of searches, probes or cleared replays, and a search that found nothing leaves no line. If the agent finished although a probe still failed, Pi showed a notice at the end of the build.
 - **"Later passed" and "later fixed"** mean that the check passed after Modulator stepped in. They do not prove that Modulator was the reason.

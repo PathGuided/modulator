@@ -269,6 +269,9 @@ describe('dsh isolated review', () => {
     assert.equal(args[args.indexOf('--patch') + 1], '/overlay.yml');
     const child = resolveDshPluginConfig({ role: 'build', mode: 'silent' }, env);
     assert.deepEqual([child.role, child.explicitMode, child.reviewDepth], ['review', 'active', 1]);
+    const review = start(t, { env, options: { captureEvents: true } });
+    await review.session().step();
+    assert.deepEqual([...new Set(review.handle.getEmittedEvents().map(event => event.phase))], ['isolated-review']);
   });
 
   it('uses another model for the review when one is set', async t => {
