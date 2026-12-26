@@ -1,0 +1,290 @@
+{
+  "planHash": "d7c7876a473123b0e898183fdde5f452d51c28ba2863baa8e5c3713099a9fd83",
+  "date": "2026-12-26",
+  "scores": [
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "full-module",
+      "marks": "PPPPPPPPPPPP",
+      "usd": 0.00381119,
+      "elapsedMs": 14626
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "diff-hunk",
+      "marks": "PPPPPPPPPPFP",
+      "usd": 0.0020426,
+      "elapsedMs": 19624
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "cone-slice",
+      "marks": "PPPPPPPPPPPP",
+      "usd": 0.002234802,
+      "elapsedMs": 16533
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "full-module",
+      "marks": "PPPPPPPPPPPP",
+      "usd": 0.012666401,
+      "elapsedMs": 434417
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "diff-hunk",
+      "marks": "PPPPFPPPPPFP",
+      "usd": 0.0148391285,
+      "elapsedMs": 569397
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "cone-slice",
+      "marks": "PPPPPPPPPFPF",
+      "usd": 0.0106472165,
+      "elapsedMs": 424443
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "full-module",
+      "marks": "PPPPPPPPPFPP",
+      "usd": 0.006455917188,
+      "elapsedMs": 136171
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "diff-hunk",
+      "marks": "PPPPPFPFPPFP",
+      "usd": 0.011692276992,
+      "elapsedMs": 402664
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "cone-slice",
+      "marks": "PPPPPPPPPFPP",
+      "usd": 0.0065205300960000006,
+      "elapsedMs": 178276
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "full-module",
+      "marks": "PPPPPPPPPPPP",
+      "usd": 0.002700792,
+      "elapsedMs": 17803
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "diff-hunk",
+      "marks": "PPPPPPPPPPFP",
+      "usd": 0.0024251760000000002,
+      "elapsedMs": 59973
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "cone-slice",
+      "marks": "PPPPPPPFPPPP",
+      "usd": 0.001975002,
+      "elapsedMs": 22025
+    }
+  ],
+  "byModel": {
+    "meta/muse-ember-1.1": {
+      "full-module": {
+        "passes": 12,
+        "usd": 0.00381119,
+        "perPass": 0.00031759916666666664,
+        "falseAccepts": 0,
+        "falseRejects": 0,
+        "wrongClause": 0,
+        "cutoffs": 0,
+        "invalid": 0,
+        "inputTokens": 54739,
+        "outputTokens": 1686
+      },
+      "diff-hunk": {
+        "passes": 11,
+        "usd": 0.0020426,
+        "perPass": 0.00018569090909090907,
+        "falseAccepts": 1,
+        "falseRejects": 0,
+        "wrongClause": 0,
+        "cutoffs": 0,
+        "invalid": 0,
+        "inputTokens": 12800,
+        "outputTokens": 3276
+      },
+      "cone-slice": {
+        "passes": 12,
+        "usd": 0.002234802,
+        "perPass": 0.0001862335,
+        "falseAccepts": 0,
+        "falseRejects": 0,
+        "wrongClause": 0,
+        "cutoffs": 0,
+        "invalid": 0,
+        "inputTokens": 32566,
+        "outputTokens": 1985,
+        "gainsVsFull": 0,
+        "lossesVsFull": 0,
+        "netGainsVsFull": 0,
+        "gainsVsHunk": 1,
+        "lossesVsHunk": 0,
+        "netGainsVsHunk": 1,
+        "savedVsFull": 0.4136209425402564,
+        "inputSavedVsFull": 0.40506768483165567
+      },
+      "decision": "hold",
+      "finding": "Correct verdicts out of 12 were 12 (full-module), 11 (diff-hunk), and 12 (cone-slice), with 41.4% change in cost per correct verdict vs full-module.",
+      "next": "Test 2-hop callee closure and multi-file export resolution on larger modules."
+    },
+    "tencent/hy4.1-flash": {
+      "full-module": {
+        "passes": 12,
+        "usd": 0.012666401,
+        "perPass": 0.0010555334166666667,
+        "falseAccepts": 0,
+        "falseRejects": 0,
+        "wrongClause": 0,
+        "cutoffs": 0,
+        "invalid": 0,
+        "inputTokens": 56964,
+        "outputTokens": 75962
+      },
+      "diff-hunk": {
+        "passes": 10,
+        "usd": 0.0148391285,
+        "perPass": 0.00148391285,
+        "falseAccepts": 1,
+        "falseRejects": 0,
+        "wrongClause": 1,
+        "cutoffs": 0,
+        "invalid": 0,
+        "inputTokens": 13406,
+        "outputTokens": 102277
+      },
+      "cone-slice": {
+        "passes": 10,
+        "usd": 0.0106472165,
+        "perPass": 0.00106472165,
+        "falseAccepts": 0,
+        "falseRejects": 2,
+        "wrongClause": 0,
+        "cutoffs": 0,
+        "invalid": 0,
+        "inputTokens": 34113,
+        "outputTokens": 67283,
+        "gainsVsFull": 0,
+        "lossesVsFull": 2,
+        "netGainsVsFull": -2,
+        "gainsVsHunk": 2,
+        "lossesVsHunk": 2,
+        "netGainsVsHunk": 0,
+        "savedVsFull": -0.008704824677506995,
+        "inputSavedVsFull": 0.4011480935327575
+      },
+      "decision": "retire",
+      "finding": "Correct verdicts out of 12 were 12 (full-module), 10 (diff-hunk), and 10 (cone-slice), with -0.9% change in cost per correct verdict vs full-module.",
+      "next": "Do not use 1-hop lexical slicing on this route without transitive callee expansion."
+    },
+    "deepseek/deepseek-v4.1-flash-1214": {
+      "full-module": {
+        "passes": 11,
+        "usd": 0.006455917188,
+        "perPass": 0.0005869015625454546,
+        "falseAccepts": 0,
+        "falseRejects": 1,
+        "wrongClause": 0,
+        "cutoffs": 0,
+        "invalid": 0,
+        "inputTokens": 58293,
+        "outputTokens": 15672
+      },
+      "diff-hunk": {
+        "passes": 9,
+        "usd": 0.011692276992,
+        "perPass": 0.0012991418879999999,
+        "falseAccepts": 1,
+        "falseRejects": 2,
+        "wrongClause": 0,
+        "cutoffs": 0,
+        "invalid": 0,
+        "inputTokens": 13776,
+        "outputTokens": 50364
+      },
+      "cone-slice": {
+        "passes": 11,
+        "usd": 0.0065205300960000006,
+        "perPass": 0.0005927754632727273,
+        "falseAccepts": 0,
+        "falseRejects": 1,
+        "wrongClause": 0,
+        "cutoffs": 0,
+        "invalid": 0,
+        "inputTokens": 34784,
+        "outputTokens": 22063,
+        "gainsVsFull": 0,
+        "lossesVsFull": 0,
+        "netGainsVsFull": 0,
+        "gainsVsHunk": 3,
+        "lossesVsHunk": 1,
+        "netGainsVsHunk": 2,
+        "savedVsFull": -0.01000832354542891,
+        "inputSavedVsFull": 0.40329027499013603
+      },
+      "decision": "hold",
+      "finding": "Correct verdicts out of 12 were 11 (full-module), 9 (diff-hunk), and 11 (cone-slice), with -1.0% change in cost per correct verdict vs full-module.",
+      "next": "Test 2-hop callee closure and multi-file export resolution on larger modules."
+    },
+    "mistralai/mistral-5-nano": {
+      "full-module": {
+        "passes": 12,
+        "usd": 0.002700792,
+        "perPass": 0.000225066,
+        "falseAccepts": 0,
+        "falseRejects": 0,
+        "wrongClause": 0,
+        "cutoffs": 0,
+        "invalid": 0,
+        "inputTokens": 55756,
+        "outputTokens": 2992
+      },
+      "diff-hunk": {
+        "passes": 11,
+        "usd": 0.0024251760000000002,
+        "perPass": 0.00022047054545454547,
+        "falseAccepts": 1,
+        "falseRejects": 0,
+        "wrongClause": 0,
+        "cutoffs": 0,
+        "invalid": 0,
+        "inputTokens": 12988,
+        "outputTokens": 15664
+      },
+      "cone-slice": {
+        "passes": 11,
+        "usd": 0.001975002,
+        "perPass": 0.00017954563636363638,
+        "falseAccepts": 0,
+        "falseRejects": 1,
+        "wrongClause": 0,
+        "cutoffs": 0,
+        "invalid": 0,
+        "inputTokens": 33101,
+        "outputTokens": 4873,
+        "gainsVsFull": 0,
+        "lossesVsFull": 1,
+        "netGainsVsFull": -1,
+        "gainsVsHunk": 1,
+        "lossesVsHunk": 1,
+        "netGainsVsHunk": 0,
+        "savedVsFull": 0.20225339960884192,
+        "inputSavedVsFull": 0.4063239830690867
+      },
+      "decision": "hold",
+      "finding": "Correct verdicts out of 12 were 12 (full-module), 11 (diff-hunk), and 11 (cone-slice), with 20.2% change in cost per correct verdict vs full-module.",
+      "next": "Test 2-hop callee closure and multi-file export resolution on larger modules."
+    }
+  },
+  "finding": "Deterministic 1-hop Cone-of-Influence slicing (slicer.mjs) compares cross-function patch review accuracy and cost per correct verdict against full-module review and ±5-line diff hunks.",
+  "next": "Evaluate multi-hop and cross-file dependency cones in full coding-agent review gates."
+}

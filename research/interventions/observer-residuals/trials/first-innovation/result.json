@@ -1,0 +1,284 @@
+{
+  "planHash": "50648af4d1da21df8a4ae935f0ad622a7d8fa0d96de338a9f9f26bbe1a12acf9",
+  "date": "2026-12-26",
+  "scores": [
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "terminal-error",
+      "marks": "FPFPPFPP",
+      "usd": 0.004707396,
+      "elapsedMs": 30838
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "full-trace-dump",
+      "marks": "FPPPPFPP",
+      "usd": 0.005322058,
+      "elapsedMs": 28210
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "first-residual",
+      "marks": "FPPPPPPP",
+      "usd": 0.004512376,
+      "elapsedMs": 29080
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "terminal-error",
+      "marks": "CPPPCFCP",
+      "usd": 0.0197752855,
+      "elapsedMs": 732026
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "full-trace-dump",
+      "marks": "CPPCCPCC",
+      "usd": 0.0222830435,
+      "elapsedMs": 639757
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "first-residual",
+      "marks": "PPPPCFCP",
+      "usd": 0.0154336445,
+      "elapsedMs": 567541
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "terminal-error",
+      "marks": "PPPPPPPP",
+      "usd": 0.0063055768319999995,
+      "elapsedMs": 185854
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "full-trace-dump",
+      "marks": "PPPPPPPP",
+      "usd": 0.009246222864,
+      "elapsedMs": 258409
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "first-residual",
+      "marks": "FPFPPPPP",
+      "usd": 0.0049101462,
+      "elapsedMs": 132732
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "terminal-error",
+      "marks": "PPPPPPPP",
+      "usd": 0.0052672380000000005,
+      "elapsedMs": 145912
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "full-trace-dump",
+      "marks": "PPPPPPPP",
+      "usd": 0.006928992,
+      "elapsedMs": 188511
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "first-residual",
+      "marks": "FPPPPPPP",
+      "usd": 0.002472204,
+      "elapsedMs": 56643
+    }
+  ],
+  "byModel": {
+    "meta/muse-ember-1.1": {
+      "terminal-error": {
+        "passes": 5,
+        "usd": 0.004707396,
+        "perPass": 0.0009414792,
+        "failures": 3,
+        "cutoffs": 0,
+        "invalid": 0,
+        "inputTokens": 10534,
+        "outputTokens": 11632,
+        "reasoningTokens": 4380
+      },
+      "full-trace-dump": {
+        "passes": 6,
+        "usd": 0.005322058,
+        "perPass": 0.0008870096666666667,
+        "failures": 2,
+        "cutoffs": 0,
+        "invalid": 0,
+        "inputTokens": 24669,
+        "outputTokens": 10778,
+        "reasoningTokens": 3548
+      },
+      "first-residual": {
+        "passes": 7,
+        "usd": 0.004512376,
+        "perPass": 0.0006446251428571429,
+        "failures": 1,
+        "cutoffs": 0,
+        "invalid": 0,
+        "inputTokens": 12518,
+        "outputTokens": 10678,
+        "reasoningTokens": 3471,
+        "validGainsVsTerminal": 2,
+        "lossesVsTerminal": 0,
+        "improvedTasksVsTerminal": 2,
+        "gainsVsFullTrace": 1,
+        "lossesVsFullTrace": 0,
+        "status": "promising",
+        "reasons": []
+      },
+      "decision": "advance",
+      "finding": "Repairs passing all multi-sequence checks out of 8 were 5 (terminal-error), 6 (full-trace-dump), and 7 (first-residual), at 0.68x cost per pass vs terminal-error (promising).",
+      "next": "Advance zero-token first-innovation invariant observers to multi-turn test-runner tool_result transforms."
+    },
+    "tencent/hy4.1-flash": {
+      "terminal-error": {
+        "passes": 4,
+        "usd": 0.0197752855,
+        "perPass": 0.004943821375,
+        "failures": 1,
+        "cutoffs": 3,
+        "invalid": 0,
+        "inputTokens": 11113,
+        "outputTokens": 137981,
+        "reasoningTokens": 133400
+      },
+      "full-trace-dump": {
+        "passes": 3,
+        "usd": 0.022283043500000002,
+        "perPass": 0.007427681166666668,
+        "failures": 0,
+        "cutoffs": 5,
+        "invalid": 0,
+        "inputTokens": 25937,
+        "outputTokens": 152137,
+        "reasoningTokens": 149090
+      },
+      "first-residual": {
+        "passes": 5,
+        "usd": 0.0154336445,
+        "perPass": 0.0030867289,
+        "failures": 1,
+        "cutoffs": 2,
+        "invalid": 0,
+        "inputTokens": 13203,
+        "outputTokens": 106559,
+        "reasoningTokens": 100920,
+        "validGainsVsTerminal": 0,
+        "lossesVsTerminal": 0,
+        "improvedTasksVsTerminal": 0,
+        "gainsVsFullTrace": 3,
+        "lossesVsFullTrace": 1,
+        "status": "inconclusive",
+        "reasons": [
+          "net gains",
+          "distinct improved tasks"
+        ]
+      },
+      "decision": "hold",
+      "finding": "Repairs passing all multi-sequence checks out of 8 were 4 (terminal-error), 3 (full-trace-dump), and 5 (first-residual), at 0.62x cost per pass vs terminal-error (inconclusive).",
+      "next": "Replicate on larger multi-module stateful test suites where terminal errors hide invariant breaks."
+    },
+    "deepseek/deepseek-v4.1-flash-1214": {
+      "terminal-error": {
+        "passes": 8,
+        "usd": 0.006305576832,
+        "perPass": 0.000788197104,
+        "failures": 0,
+        "cutoffs": 0,
+        "invalid": 0,
+        "inputTokens": 11420,
+        "outputTokens": 25953,
+        "reasoningTokens": 18397
+      },
+      "full-trace-dump": {
+        "passes": 8,
+        "usd": 0.009246222864,
+        "perPass": 0.001155777858,
+        "failures": 0,
+        "cutoffs": 0,
+        "invalid": 0,
+        "inputTokens": 26548,
+        "outputTokens": 35656,
+        "reasoningTokens": 28089
+      },
+      "first-residual": {
+        "passes": 6,
+        "usd": 0.0049101462,
+        "perPass": 0.0008183576999999999,
+        "failures": 2,
+        "cutoffs": 0,
+        "invalid": 0,
+        "inputTokens": 13554,
+        "outputTokens": 18971,
+        "reasoningTokens": 11468,
+        "validGainsVsTerminal": 0,
+        "lossesVsTerminal": 2,
+        "improvedTasksVsTerminal": 0,
+        "gainsVsFullTrace": 0,
+        "lossesVsFullTrace": 2,
+        "status": "harmful",
+        "reasons": [
+          "net gains",
+          "distinct improved tasks",
+          "regressions"
+        ]
+      },
+      "decision": "retire",
+      "finding": "Repairs passing all multi-sequence checks out of 8 were 8 (terminal-error), 8 (full-trace-dump), and 6 (first-residual), at 1.04x cost per pass vs terminal-error (harmful).",
+      "next": "Retire first-residual truncation on this route; check whether subsequent residuals are required."
+    },
+    "mistralai/mistral-5-nano": {
+      "terminal-error": {
+        "passes": 8,
+        "usd": 0.0052672380000000005,
+        "perPass": 0.0006584047500000001,
+        "failures": 0,
+        "cutoffs": 0,
+        "invalid": 0,
+        "inputTokens": 10839,
+        "outputTokens": 40100,
+        "reasoningTokens": 32869
+      },
+      "full-trace-dump": {
+        "passes": 8,
+        "usd": 0.006928992,
+        "perPass": 0.000866124,
+        "failures": 0,
+        "cutoffs": 0,
+        "invalid": 0,
+        "inputTokens": 25256,
+        "outputTokens": 48902,
+        "reasoningTokens": 41714
+      },
+      "first-residual": {
+        "passes": 7,
+        "usd": 0.002472204,
+        "perPass": 0.000353172,
+        "failures": 1,
+        "cutoffs": 0,
+        "invalid": 0,
+        "inputTokens": 12882,
+        "outputTokens": 16093,
+        "reasoningTokens": 8924,
+        "validGainsVsTerminal": 0,
+        "lossesVsTerminal": 1,
+        "improvedTasksVsTerminal": 0,
+        "gainsVsFullTrace": 0,
+        "lossesVsFullTrace": 1,
+        "status": "harmful",
+        "reasons": [
+          "net gains",
+          "distinct improved tasks"
+        ]
+      },
+      "decision": "retire",
+      "finding": "Repairs passing all multi-sequence checks out of 8 were 8 (terminal-error), 8 (full-trace-dump), and 7 (first-residual), at 0.54x cost per pass vs terminal-error (harmful).",
+      "next": "Retire first-residual truncation on this route; check whether subsequent residuals are required."
+    }
+  },
+  "finding": "Emitting only the First Non-Zero Innovation Residual (observer.mjs) from public contract invariants tests fault isolation against terminal step-24 errors and full 24-step state dumps.",
+  "next": "Evaluate automatic public-invariant derivation and multi-residual reporting in Modulator tool_result transforms."
+}

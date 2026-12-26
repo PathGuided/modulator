@@ -1,0 +1,46 @@
+{
+  "id": "cone-review",
+  "design": "prospective",
+  "stage": "decision",
+  "field": "Formal model checking (Cone of Influence reduction), program slicing, and visual/attentional crowding",
+  "mechanism": "Deterministically slice the post-patch JavaScript module locally in Node.js (zero extra LLM tokens) to the 1-hop Cone of Influence of the modified function(s)—retaining only changed declarations, directly referenced module helpers/constants, and co-mutators of referenced module-level shared state while omitting unrelated sibling declarations.",
+  "hypothesis": "Replacing the full 350-410 line module with its deterministic 1-hop Cone-of-Influence slice preserves cross-function contract dependencies that local ±5-line unified diff hunks sever, while reducing flanker crowding and lowering model cost per correct review verdict by at least 25% without accuracy loss (or improving net correct verdicts).",
+  "trigger": "Isolated patch review of a modified entry point inside a multi-function JavaScript module against a six-clause behavioral specification.",
+  "arms": {
+    "full-module": "Review specification, unified diff, and the full 350-410 line post-patch module.",
+    "diff-hunk": "Review specification and the standard ±5-line unified diff hunk alone (naive compression control).",
+    "cone-slice": "Review specification, unified diff, and the deterministic 1-hop Cone-of-Influence slice from slicer.mjs."
+  },
+  "primary": [
+    "full-module",
+    "cone-slice"
+  ],
+  "tasks": [
+    "billing-bug",
+    "billing-ok",
+    "lease-bug",
+    "lease-ok",
+    "routing-bug",
+    "routing-ok",
+    "authz-bug",
+    "authz-ok",
+    "ratelimit-bug",
+    "ratelimit-ok",
+    "warehouse-bug",
+    "warehouse-ok"
+  ],
+  "models": [
+    "meta/muse-ember-1.1",
+    "tencent/hy4.1-flash",
+    "deepseek/deepseek-v4.1-flash-1214",
+    "mistralai/mistral-5-nano"
+  ],
+  "seed": 418902,
+  "repeats": 1,
+  "settings": "OpenRouter with allow_fallbacks: false, pinned strictly to meta, tencent/fp8, pareto-inference/fp8, and mistral/contributor respectively. Reasoning effort minimal for Meta and Mistral and low for Tencent and DeepSeek. Fresh independent single-turn calls at temperature 0.2, max_tokens 24000, bounded concurrency 3. Enforce live provider attribution and budgetUsd ceiling.",
+  "budgetUsd": 0.25,
+  "source": "Twelve prospective tasks across six disjoint software domains (billing, lease, routing, authz, ratelimit, warehouse), balanced 6 buggy (-bug) and 6 valid (-ok), strictly disjoint from calibration domains (telemetry and artifact GC). Verified offline in check.mjs via executable node:vm witnesses.",
+  "outcome": "A pass (P) requires exact JSON verdict ('accept' with clause null on -ok tasks; 'reject' with exact violated clause C1..C6 on -bug tasks). Report passes, false accepts, false rejects, wrong-clause rejections, invalid replies (I), length cutoffs (C), input/output tokens, total USD, and USD per correct verdict across all three arms.",
+  "decision": "Evaluate per model route independently. Advance cone-slice if it achieves >=9/12 correct verdicts with 0 cutoffs, exceeds diff-hunk by >=2 correct verdicts, and beats full-module either by >=2 net gains (gains - losses >= 2, losses <= 1, non-increasing cost per pass) or by >=25% cost-per-pass savings with non-inferior accuracy (passes >= full-module.passes and losses <= 1). Retire if cone-slice regresses by >=2 net passes against full-module or scores below diff-hunk; otherwise hold.",
+  "limits": "1-hop static lexical slicing captures direct module-level callees, constants, and shared-state co-mutators, but cannot follow 2+-hop pure helper chains, cross-file imports, dynamic property dispatch, or reflection. Single draw per task/arm/model (144 total calls)."
+}
