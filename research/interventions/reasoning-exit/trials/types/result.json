@@ -1,0 +1,205 @@
+{
+  "planHash": "410e5125493ef32f08b81b96d168c3554d525f0d41fc2c8811f8a35ab52e1e25",
+  "date": "2026-12-26",
+  "scores": [
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "low",
+      "marks": "CCCCCPCCCCCCCCCCCCCCCCCCPCCP",
+      "usd": 0.005984301
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "off",
+      "marks": "PPPPPPPPFPFPPPPPPPPPFPPPPPFP",
+      "usd": 0.0003218945
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "low",
+      "marks": "PPPCPPPCPPFPCCPPPPPPPCPPPPPP",
+      "usd": 0.0059479758
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "off",
+      "marks": "PFFPPCPPFPFPFPPFPPPPFPPPPPPP",
+      "usd": 0.0007981362
+    }
+  ],
+  "byModel": {
+    "tencent/hy4.1-flash": {
+      "low": {
+        "calls": 28,
+        "passes": 3,
+        "usd": 0.005984301,
+        "perPass": 0.001994767,
+        "healthy": 0,
+        "cutoffs": 25,
+        "invalid": 0,
+        "localOnly": 0,
+        "gains": [],
+        "losses": []
+      },
+      "off": {
+        "calls": 28,
+        "passes": 24,
+        "usd": 0.0003218945,
+        "perPass": 0.000013412270833333333,
+        "healthy": 8,
+        "cutoffs": 0,
+        "invalid": 0,
+        "localOnly": 2,
+        "gains": [
+          "csv-layout",
+          "event-offset",
+          "relay-delay",
+          "preview-density",
+          "queue-envelope",
+          "upload-timing",
+          "regional-copy",
+          "audit-source",
+          "shard-range",
+          "cold-storage",
+          "catalog-tags",
+          "warehouse-contact",
+          "billing-result",
+          "map-center",
+          "invoice-unit",
+          "sensor-series",
+          "css-variable",
+          "badge-code",
+          "search-cursor",
+          "paint-rgb",
+          "archive-codec"
+        ],
+        "losses": []
+      },
+      "cascade": {
+        "calls": 30,
+        "passes": 24,
+        "usd": 0.0007623735,
+        "perPass": 0.0000317655625,
+        "healthy": 8,
+        "cutoffs": 2,
+        "invalid": 0,
+        "localOnly": 2,
+        "gains": [
+          "csv-layout",
+          "event-offset",
+          "relay-delay",
+          "preview-density",
+          "queue-envelope",
+          "upload-timing",
+          "regional-copy",
+          "audit-source",
+          "shard-range",
+          "cold-storage",
+          "catalog-tags",
+          "warehouse-contact",
+          "billing-result",
+          "map-center",
+          "invoice-unit",
+          "sensor-series",
+          "css-variable",
+          "badge-code",
+          "search-cursor",
+          "paint-rgb",
+          "archive-codec"
+        ],
+        "losses": []
+      },
+      "random": {
+        "escalations": 2,
+        "passes": 22.5,
+        "usd": 0.0007493445714285714
+      },
+      "escalated": [
+        "print-receipt",
+        "shortcut-policy"
+      ],
+      "fast": false,
+      "adaptive": false,
+      "decision": "hold",
+      "finding": "Low reasoning, off and escalation passed 3, 24, 24 of 28.",
+      "next": "Measure how often a low-effort repair silently changes an external contract."
+    },
+    "deepseek/deepseek-v4.1-flash-1214": {
+      "low": {
+        "calls": 28,
+        "passes": 22,
+        "usd": 0.0059479758,
+        "perPass": 0.00027036253636363635,
+        "healthy": 8,
+        "cutoffs": 5,
+        "invalid": 0,
+        "localOnly": 1,
+        "gains": [],
+        "losses": []
+      },
+      "off": {
+        "calls": 28,
+        "passes": 20,
+        "usd": 0.0007981362,
+        "perPass": 0.00003990681,
+        "healthy": 8,
+        "cutoffs": 1,
+        "invalid": 0,
+        "localOnly": 2,
+        "gains": [
+          "preview-density",
+          "regional-copy",
+          "catalog-tags",
+          "badge-code"
+        ],
+        "losses": [
+          "event-offset",
+          "relay-delay",
+          "cache-lifetime",
+          "print-receipt",
+          "billing-result",
+          "flight-seat"
+        ]
+      },
+      "cascade": {
+        "calls": 34,
+        "passes": 25,
+        "usd": 0.0022720914,
+        "perPass": 0.000090883656,
+        "healthy": 9,
+        "cutoffs": 0,
+        "invalid": 0,
+        "localOnly": 3,
+        "gains": [
+          "preview-density",
+          "regional-copy",
+          "catalog-tags",
+          "badge-code"
+        ],
+        "losses": [
+          "flight-seat"
+        ]
+      },
+      "random": {
+        "escalations": 6,
+        "passes": 20.428571428571427,
+        "usd": 0.002072702442857143
+      },
+      "escalated": [
+        "event-offset",
+        "relay-delay",
+        "cache-lifetime",
+        "print-receipt",
+        "shortcut-policy",
+        "billing-result"
+      ],
+      "fast": false,
+      "adaptive": false,
+      "decision": "hold",
+      "finding": "Low reasoning, off and escalation passed 22, 20, 25 of 28.",
+      "next": "Measure how often a low-effort repair silently changes an external contract."
+    }
+  },
+  "finding": "At least one lower-effort policy qualified on 0 of two routes.",
+  "next": "Evaluate completion and external compatibility separately on new projects."
+}

@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
-import {assignments,score} from '../../trials/paired.mjs';
+import {targets} from './sensitivity.mjs';
+import {verify,verifySupplement} from './receipts.mjs';
 import {sumUsd} from '../../trials/registry.mjs';
 import {routes} from '../source-twins/probe.mjs';
 import {tasks,diagnostics,read} from './screen.mjs';
@@ -46,27 +47,7 @@ function compare(rows) {
 export function replay(plan,log) {
   assert.deepEqual(plan.tasks,tasks);
   assert.deepEqual(plan.models,Object.values(routes).map(r=>r[0]));
-  const {jobs} = assignments(plan);
-  const card = score(plan,log);
-  const observed = new Map();
-  for (const [i,row] of log.outcomes.entries()) {
-    const {call,usd,mark,hash,typeOnly,project,consumers,...job} = row;
-    assert.deepEqual(job,jobs[i]);
-    const [model,pin,provider] = Object.values(routes).find(r=>r[0]===row.model);
-    assert.deepEqual([call.model,call.pin,call.provider,call.usd],[model,pin,provider,usd]);
-    assert.ok(usd>0 && Number.isInteger(call.input) && call.input>0 && Number.isInteger(call.output) && call.output>0);
-    if (['I','C'].includes(mark)) {
-      assert.deepEqual([hash,typeOnly,project,consumers],Array(4).fill(undefined));
-      continue;
-    }
-    assert.match(hash,/^[a-f0-9]{64}$/);
-    const flags = [typeOnly,project,consumers];
-    assert.ok(flags.every(x=>typeof x==='boolean'));
-    assert.equal(mark,flags.every(Boolean)?'P':'F');
-    const key = row.task+':'+hash;
-    if (observed.has(key)) assert.deepEqual(observed.get(key),flags);
-    observed.set(key,flags);
-  }
+  const card = verify(plan,log);
   const byModel = Object.fromEntries(plan.models.map(model=>[model,compare(log.outcomes.filter(r=>r.model===model))]));
   const qualified = count(Object.values(byModel),r=>r.decision==='advance');
   return {...card,byModel,finding:'Compiler-directed review qualified on '+qualified+' of four routes.',
@@ -74,6 +55,7 @@ export function replay(plan,log) {
 }
 
 if (import.meta.main) {
+  assert.equal(verifySupplement(read('repair','observations'),targets,read('repair','sensitivity')),0);
   const card = replay(read('repair','plan'),read('repair','observations'));
   assert.deepEqual(card,read('repair','result'));
   console.log(card.finding);

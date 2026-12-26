@@ -1,0 +1,61 @@
+{
+  "planHash": "428dc43c24b41164ecaa033a2632aa6e03d04117253acbd0c5bf9ee05cd1a7af",
+  "date": "2026-12-26",
+  "scores": [
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "full",
+      "marks": "PPPPPPPPPPPPPPPPPPPPPPPPPPPP",
+      "usd": 0.001363446
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "keep",
+      "marks": "PPPPPPPPPPPPPPPPPPPPPPPPPPFP",
+      "usd": 0.001182438
+    }
+  ],
+  "byModel": {
+    "mistralai/mistral-5-nano": {
+      "full": {
+        "passes": 28,
+        "usd": 0.001363446,
+        "perPass": 0.0000486945,
+        "protected": 10,
+        "widened": 18,
+        "retained": 6,
+        "healthyUsd": 0.000425046,
+        "changedUsd": 0.0009384,
+        "cutoffs": 0,
+        "invalid": 0,
+        "localOnly": 0
+      },
+      "keep": {
+        "passes": 27,
+        "usd": 0.001182438,
+        "perPass": 0.000043794,
+        "protected": 10,
+        "widened": 17,
+        "retained": 10,
+        "healthyUsd": 0.000334626,
+        "changedUsd": 0.000847812,
+        "cutoffs": 0,
+        "invalid": 0,
+        "localOnly": 0
+      },
+      "keepVsFull": {
+        "gains": [],
+        "losses": [
+          "delivery-mode"
+        ],
+        "ratio": 0.8993623509841975,
+        "qualifies": false
+      },
+      "decision": "hold",
+      "finding": "Full and optional KEEP passed 28 and 27 of 28.",
+      "next": "Estimate how often an actual change can be retained before selecting the response format."
+    }
+  },
+  "finding": "Full and optional KEEP passed 28 and 27 of 28.",
+  "next": "Estimate how often an actual change can be retained before selecting the response format."
+}

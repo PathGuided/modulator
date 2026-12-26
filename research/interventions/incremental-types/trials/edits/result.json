@@ -1,0 +1,353 @@
+{
+  "planHash": "005410b07d028af71e34c92f5dc7bf4568dbeb58ec62adc0c4b88ca7aaf50306",
+  "date": "2026-12-26",
+  "scores": [
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "full",
+      "marks": "PPPPPPPPPPPP",
+      "usd": 0.00273897
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "keep",
+      "marks": "PPPPPPPPPPPP",
+      "usd": 0.003130388
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "edit",
+      "marks": "PPPPPPPPPPPP",
+      "usd": 0.002866232
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "full",
+      "marks": "CCCCCCPPCCCP",
+      "usd": 0.0046194215
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "keep",
+      "marks": "CCCCCCPPPCPC",
+      "usd": 0.004497176
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "edit",
+      "marks": "CCCCCCPPPCPP",
+      "usd": 0.004479718
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "full",
+      "marks": "PPCCPCPPPPPP",
+      "usd": 0.0040034727
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "keep",
+      "marks": "PPPCPCPPPPPP",
+      "usd": 0.0041223377880000005
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "edit",
+      "marks": "CCCCPCPPPPPP",
+      "usd": 0.0050090211
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "full",
+      "marks": "PPPPPPPPPPPP",
+      "usd": 0.001036698
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "keep",
+      "marks": "PPPPPPPPPPPP",
+      "usd": 0.000724146
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "edit",
+      "marks": "PPPPPPPPPPPP",
+      "usd": 0.001246026
+    }
+  ],
+  "byModel": {
+    "meta/muse-ember-1.1": {
+      "full": {
+        "passes": 12,
+        "usd": 0.00273897,
+        "perPass": 0.00022824749999999998,
+        "protected": 6,
+        "widened": 6,
+        "retained": 6,
+        "healthyUsd": 0.002098102,
+        "changedUsd": 0.000640868,
+        "cutoffs": 0,
+        "invalid": 0,
+        "localOnly": 0
+      },
+      "keep": {
+        "passes": 12,
+        "usd": 0.003130388,
+        "perPass": 0.0002608656666666667,
+        "protected": 6,
+        "widened": 6,
+        "retained": 6,
+        "healthyUsd": 0.002455734,
+        "changedUsd": 0.000674654,
+        "cutoffs": 0,
+        "invalid": 0,
+        "localOnly": 0
+      },
+      "edit": {
+        "passes": 12,
+        "usd": 0.002866232,
+        "perPass": 0.00023885266666666665,
+        "protected": 6,
+        "widened": 6,
+        "retained": 6,
+        "healthyUsd": 0.002302644,
+        "changedUsd": 0.000563588,
+        "cutoffs": 0,
+        "invalid": 0,
+        "localOnly": 0
+      },
+      "keepVsFull": {
+        "gains": [],
+        "losses": [],
+        "ratio": 1.1429070051880819,
+        "qualifies": false
+      },
+      "editVsFull": {
+        "gains": [],
+        "losses": [],
+        "ratio": 1.0464634515894662,
+        "qualifies": false
+      },
+      "editVsKeep": {
+        "gains": [],
+        "losses": [],
+        "ratio": 0.9156155722549408,
+        "qualifies": false
+      },
+      "specific": false,
+      "decision": "hold",
+      "finding": "Full, KEEP with full and KEEP with a literal edit passed 12, 12, 12 of 12.",
+      "next": "Separate response length from time spent reasoning about the type."
+    },
+    "tencent/hy4.1-flash": {
+      "full": {
+        "passes": 3,
+        "usd": 0.0046194215,
+        "perPass": 0.0015398071666666666,
+        "protected": 0,
+        "widened": 3,
+        "retained": 0,
+        "healthyUsd": 0.002648671,
+        "changedUsd": 0.0019707505,
+        "cutoffs": 9,
+        "invalid": 0,
+        "localOnly": 0
+      },
+      "keep": {
+        "passes": 4,
+        "usd": 0.004497176,
+        "perPass": 0.001124294,
+        "protected": 0,
+        "widened": 4,
+        "retained": 0,
+        "healthyUsd": 0.002650141,
+        "changedUsd": 0.001847035,
+        "cutoffs": 8,
+        "invalid": 0,
+        "localOnly": 0
+      },
+      "edit": {
+        "passes": 5,
+        "usd": 0.004479718,
+        "perPass": 0.0008959435999999999,
+        "protected": 0,
+        "widened": 5,
+        "retained": 0,
+        "healthyUsd": 0.002655181,
+        "changedUsd": 0.001824537,
+        "cutoffs": 7,
+        "invalid": 0,
+        "localOnly": 0
+      },
+      "keepVsFull": {
+        "gains": [
+          "mail-copy",
+          "export-state"
+        ],
+        "losses": [
+          "ingest-input"
+        ],
+        "ratio": 0.730152466060956,
+        "qualifies": false
+      },
+      "editVsFull": {
+        "gains": [
+          "mail-copy",
+          "export-state"
+        ],
+        "losses": [],
+        "ratio": 0.581854416186096,
+        "qualifies": false
+      },
+      "editVsKeep": {
+        "gains": [
+          "ingest-input"
+        ],
+        "losses": [],
+        "ratio": 0.7968944066231786,
+        "qualifies": false
+      },
+      "specific": false,
+      "decision": "hold",
+      "finding": "Full, KEEP with full and KEEP with a literal edit passed 3, 4, 5 of 12.",
+      "next": "Separate response length from time spent reasoning about the type."
+    },
+    "deepseek/deepseek-v4.1-flash-1214": {
+      "full": {
+        "passes": 9,
+        "usd": 0.0040034727,
+        "perPass": 0.0004448303,
+        "protected": 3,
+        "widened": 6,
+        "retained": 2,
+        "healthyUsd": 0.0031976505,
+        "changedUsd": 0.0008058222,
+        "cutoffs": 3,
+        "invalid": 0,
+        "localOnly": 0
+      },
+      "keep": {
+        "passes": 10,
+        "usd": 0.0041223377880000005,
+        "perPass": 0.00041223377880000004,
+        "protected": 4,
+        "widened": 6,
+        "retained": 4,
+        "healthyUsd": 0.003251184588,
+        "changedUsd": 0.0008711532,
+        "cutoffs": 2,
+        "invalid": 0,
+        "localOnly": 0
+      },
+      "edit": {
+        "passes": 7,
+        "usd": 0.0050090211,
+        "perPass": 0.0007155744428571428,
+        "protected": 1,
+        "widened": 6,
+        "retained": 1,
+        "healthyUsd": 0.0040790151,
+        "changedUsd": 0.000930006,
+        "cutoffs": 5,
+        "invalid": 0,
+        "localOnly": 0
+      },
+      "keepVsFull": {
+        "gains": [
+          "report-privacy"
+        ],
+        "losses": [],
+        "ratio": 0.9267214459086983,
+        "qualifies": false
+      },
+      "editVsFull": {
+        "gains": [],
+        "losses": [
+          "payment-rail",
+          "archive-retention"
+        ],
+        "ratio": 1.6086459102654267,
+        "qualifies": false
+      },
+      "editVsKeep": {
+        "gains": [],
+        "losses": [
+          "payment-rail",
+          "archive-retention",
+          "report-privacy"
+        ],
+        "ratio": 1.7358462107112091,
+        "qualifies": false
+      },
+      "specific": false,
+      "decision": "hold",
+      "finding": "Full, KEEP with full and KEEP with a literal edit passed 9, 10, 7 of 12.",
+      "next": "Separate response length from time spent reasoning about the type."
+    },
+    "mistralai/mistral-5-nano": {
+      "full": {
+        "passes": 12,
+        "usd": 0.001036698,
+        "perPass": 0.0000863915,
+        "protected": 6,
+        "widened": 6,
+        "retained": 3,
+        "healthyUsd": 0.000783558,
+        "changedUsd": 0.00025314,
+        "cutoffs": 0,
+        "invalid": 0,
+        "localOnly": 0
+      },
+      "keep": {
+        "passes": 12,
+        "usd": 0.000724146,
+        "perPass": 0.00006034549999999999,
+        "protected": 6,
+        "widened": 6,
+        "retained": 6,
+        "healthyUsd": 0.000413922,
+        "changedUsd": 0.000310224,
+        "cutoffs": 0,
+        "invalid": 0,
+        "localOnly": 0
+      },
+      "edit": {
+        "passes": 12,
+        "usd": 0.001246026,
+        "perPass": 0.00010383549999999999,
+        "protected": 6,
+        "widened": 6,
+        "retained": 6,
+        "healthyUsd": 0.000949182,
+        "changedUsd": 0.000296844,
+        "cutoffs": 0,
+        "invalid": 0,
+        "localOnly": 0
+      },
+      "keepVsFull": {
+        "gains": [],
+        "losses": [],
+        "ratio": 0.6985120063895174,
+        "qualifies": true
+      },
+      "editVsFull": {
+        "gains": [],
+        "losses": [],
+        "ratio": 1.2019180127674596,
+        "qualifies": false
+      },
+      "editVsKeep": {
+        "gains": [],
+        "losses": [],
+        "ratio": 1.7206833980992784,
+        "qualifies": false
+      },
+      "specific": false,
+      "decision": "advance",
+      "finding": "Full, KEEP with full and KEEP with a literal edit passed 12, 12, 12 of 12.",
+      "next": "Repeat qualifying formats on larger interfaces with mixed edits."
+    }
+  },
+  "finding": "A literal edit qualified over both controls on 0 routes.",
+  "next": "Require a benefit over explicit draft retention before adding an edit protocol."
+}

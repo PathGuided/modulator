@@ -1,0 +1,260 @@
+{
+  "planHash": "925c1f4774920249b92880399839e76e591a84010662cf4921f194226f6f97d4",
+  "date": "2026-12-26",
+  "scores": [
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "proposed",
+      "marks": "PPPPPPPPPPPP",
+      "usd": 0.00275156
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "blanket",
+      "marks": "PFPPPPFPPPFP",
+      "usd": 0
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "lost",
+      "marks": "PPPPPPPPPPPP",
+      "usd": 0
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "proposed",
+      "marks": "PPPPPPPPFFPP",
+      "usd": 0.0001690545
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "blanket",
+      "marks": "PFPPPPFPPPFP",
+      "usd": 0
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "lost",
+      "marks": "PPPPPPPPPPPP",
+      "usd": 0
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "proposed",
+      "marks": "PPPPFPPPPFPP",
+      "usd": 0.0002906406
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "blanket",
+      "marks": "PFPPFPFPPPFP",
+      "usd": 0
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "lost",
+      "marks": "PPPPFPPPPFPP",
+      "usd": 0
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "proposed",
+      "marks": "PPPPPPPPPCPP",
+      "usd": 0.00136827
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "blanket",
+      "marks": "PFPPPPFPPCFP",
+      "usd": 0
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "lost",
+      "marks": "PPPPPPPPPCPP",
+      "usd": 0
+    }
+  ],
+  "byModel": {
+    "meta/muse-ember-1.1": {
+      "usd": 0.0027515599999999997,
+      "proposed": {
+        "passes": 12,
+        "healthy": 5,
+        "repaired": 7,
+        "vetoed": [],
+        "gains": [],
+        "losses": [],
+        "perPass": 0.00022929666666666665
+      },
+      "blanket": {
+        "passes": 9,
+        "healthy": 5,
+        "repaired": 4,
+        "vetoed": [
+          "poster-offset",
+          "ticket-reopen",
+          "archive-level"
+        ],
+        "gains": [],
+        "losses": [
+          "poster-offset",
+          "ticket-reopen",
+          "archive-level"
+        ],
+        "perPass": 0.00030572888888888883
+      },
+      "lost": {
+        "passes": 12,
+        "healthy": 5,
+        "repaired": 7,
+        "vetoed": [],
+        "gains": [],
+        "losses": [],
+        "perPass": 0.00022929666666666665
+      },
+      "decision": "hold",
+      "finding": "Of 12, proposed passed 12, blanket 9 and disappearance 12.",
+      "next": "Check which restrictions change branch or meaning without changing occurrence counts."
+    },
+    "tencent/hy4.1-flash": {
+      "usd": 0.0001690545,
+      "proposed": {
+        "passes": 10,
+        "healthy": 3,
+        "repaired": 7,
+        "vetoed": [],
+        "gains": [],
+        "losses": [],
+        "perPass": 0.00001690545
+      },
+      "blanket": {
+        "passes": 9,
+        "healthy": 5,
+        "repaired": 4,
+        "vetoed": [
+          "poster-offset",
+          "caption-source",
+          "archive-level",
+          "ticket-reopen",
+          "audio-gain"
+        ],
+        "gains": [
+          "caption-source",
+          "audio-gain"
+        ],
+        "losses": [
+          "poster-offset",
+          "archive-level",
+          "ticket-reopen"
+        ],
+        "perPass": 0.000018783833333333335
+      },
+      "lost": {
+        "passes": 12,
+        "healthy": 5,
+        "repaired": 7,
+        "vetoed": [
+          "caption-source",
+          "audio-gain"
+        ],
+        "gains": [
+          "caption-source",
+          "audio-gain"
+        ],
+        "losses": [],
+        "perPass": 0.000014087875000000001
+      },
+      "decision": "advance",
+      "finding": "Of 12, proposed passed 10, blanket 9 and disappearance 12.",
+      "next": "Test an independent task sample including legitimate field removals."
+    },
+    "deepseek/deepseek-v4.1-flash-1214": {
+      "usd": 0.0002906406,
+      "proposed": {
+        "passes": 10,
+        "healthy": 3,
+        "repaired": 7,
+        "vetoed": [],
+        "gains": [],
+        "losses": [],
+        "perPass": 0.00002906406
+      },
+      "blanket": {
+        "passes": 8,
+        "healthy": 4,
+        "repaired": 4,
+        "vetoed": [
+          "poster-offset",
+          "ticket-reopen",
+          "archive-level",
+          "caption-source"
+        ],
+        "gains": [
+          "caption-source"
+        ],
+        "losses": [
+          "poster-offset",
+          "ticket-reopen",
+          "archive-level"
+        ],
+        "perPass": 0.000036330075
+      },
+      "lost": {
+        "passes": 10,
+        "healthy": 3,
+        "repaired": 7,
+        "vetoed": [],
+        "gains": [],
+        "losses": [],
+        "perPass": 0.00002906406
+      },
+      "decision": "hold",
+      "finding": "Of 12, proposed passed 10, blanket 8 and disappearance 10.",
+      "next": "Check which restrictions change branch or meaning without changing occurrence counts."
+    },
+    "mistralai/mistral-5-nano": {
+      "usd": 0.00136827,
+      "proposed": {
+        "passes": 11,
+        "healthy": 4,
+        "repaired": 7,
+        "vetoed": [],
+        "gains": [],
+        "losses": [],
+        "perPass": 0.0001243881818181818
+      },
+      "blanket": {
+        "passes": 8,
+        "healthy": 4,
+        "repaired": 4,
+        "vetoed": [
+          "archive-level",
+          "ticket-reopen",
+          "poster-offset"
+        ],
+        "gains": [],
+        "losses": [
+          "archive-level",
+          "ticket-reopen",
+          "poster-offset"
+        ],
+        "perPass": 0.00017103375
+      },
+      "lost": {
+        "passes": 11,
+        "healthy": 4,
+        "repaired": 7,
+        "vetoed": [],
+        "gains": [],
+        "losses": [],
+        "perPass": 0.0001243881818181818
+      },
+      "decision": "hold",
+      "finding": "Of 12, proposed passed 11, blanket 8 and disappearance 11.",
+      "next": "Check which restrictions change branch or meaning without changing occurrence counts."
+    }
+  },
+  "finding": "The field disappearance check qualified on 1 of four routes.",
+  "next": "Add legitimate field deletions and equivalent rewrites to the next comparison."
+}

@@ -30,3 +30,7 @@ The tasks are synthetic. One submission per condition leaves sampling uncertaint
 ## Reproduce
 
 From this directory, run `node replay.mjs` for charges, assignments, grades and decisions. Logs retain submission digests and compiler flags. Raw replies are private, so the replay cannot recompile them. With TypeScript 5.9.3 available to the [checker](../typecheck-repairs/compiler.mjs), run `node qualify.mjs` to rerun the fixture smoke tests, visible diagnostics and external audits of all initial and reference files. This study uses the current fixtures directly. The older pilot’s standalone preflight checks a reminder-pack digest that has since changed, and fails before running its fixtures.
+
+### Additional consumer audit
+
+After registration, [four extra tests](sensitivity.mjs) exposed gaps in the original checks. For example, an inline tuple could be contextually typed as mutable. A separately declared read-only tuple caught that incompatibility. The extra consumers also check explicitly undefined cursors and an unprefixed metric key. All four deliberately weakened examples passed the first grader and failed the additional checks. The strengthened checks changed none of [25 actual submissions](trials/repair/sensitivity.json) across these four tasks. Seven calls had no module to recheck. The original scores stand.
