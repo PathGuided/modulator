@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { isDeepStrictEqual as equal } from 'node:util';
 import { fixture } from './build-fixtures.mjs';
+import { fixture as catalogFixture } from './catalog-fixtures.mjs';
 
 export const arms = {
   control: 'Use {"rows":[1,3],"field":"setting","value":"new"} to preview a change by 1-based row number. List every selected number, or [] for none.',
@@ -25,9 +26,9 @@ function parse(text, arm, rows) {
   return { select: [clause], field: action.field, value: action.value };
 }
 
-function run(dir, args) {
+function run(dir, args, command = 'edit') {
   const result = spawnSync(process.env.CASEWORK_BIN || 'casework',
-    ['--json', 'edit', 'rows.json', '--plan', 'plan.json', ...args],
+    ['--json', command, 'rows.json', ...args],
     { cwd: dir, timeout: 5000, encoding: 'utf8' });
   if (result.error) throw result.error;
   const data = JSON.parse(result.stdout);
@@ -37,35 +38,63 @@ function run(dir, args) {
   return data;
 }
 
-export async function build({ task, arm }, reply) {
-  const { request, rows } = fixture(task);
+export const catalogArms = {
+  control: 'Start with all rows.',
+  tool: 'Start with a column summary. Values may be omitted. It does not show which values occur together.',
+};
+
+export const build = (job, reply) => session(job, reply, false);
+export const catalogBuild = (job, reply) => session(job, reply, true);
+
+async function session({ task, arm }, reply, catalog) {
+  const source = catalog ? catalogFixture : fixture;
+  const { request, rows } = source(task);
+  const turns = catalog ? 4 : 3;
+  const editor = catalog ? 'tool' : arm;
   const table = rows.map((r, i) => JSON.stringify([i + 1, ...Object.values(r)]));
-  const messages = [{ role: 'user', content: [
-    request, 'Preserve all unrelated settings and row order. Return one JSON action only.',
-    arms[arm], 'The example is syntax only. Use a string value. After the preview, send {"apply":true} to export the inventory, or submit a replacement preview. You have three turns total. Apply even if no rows change.',
-    JSON.stringify(['row', ...Object.keys(rows[0])]), ...table,
-  ].join('\n') }];
+  table.unshift(JSON.stringify(['row', ...Object.keys(rows[0])]));
   const dir = mkdtempSync(join(tmpdir(), 'inventory-'));
   const events = [];
   try {
     writeFileSync(join(dir, 'rows.json'), JSON.stringify(rows));
+    let initial = table.join('\n');
+    if (catalog && arm === 'tool') {
+      const view = run(dir, [], 'columns');
+      if (view.status !== 'columns') throw new Error('Cannot summarize inventory');
+      initial = JSON.stringify({ rows: view.rows, columns: view.columns, omittedColumns: view.omittedColumns });
+    }
+    const messages = [{ role: 'user', content: [
+      request, 'Preserve all unrelated settings and row order. Return one JSON action only.',
+      arms[editor],
+      'The example is syntax only. Use a string value. After the preview, send {"apply":true} to export the inventory, or submit a replacement preview. You have ' +
+        (catalog ? 'four' : 'three') + ' turns total. Apply even if no rows change.',
+      ...(catalog ? [catalogArms[arm], 'Use {"read":true} for all numbered rows if needed, especially for relationships between fields. Reading clears any preview.'] : []),
+      initial,
+    ].join('\n') }];
     let snapshot;
-    for (let turn = 1; turn <= 3; turn++) {
+    for (let turn = 1; turn <= turns; turn++) {
       const { text, cutoff } = await reply(messages);
       if (cutoff) return { mark: 'C', events };
-      const action = parse(text, arm, rows);
+      if (catalog && /^\s*\{\s*"read"\s*:\s*true\s*\}\s*$/.test(text)) {
+        snapshot = undefined;
+        events.push('read');
+        messages.push({ role: 'assistant', content: text }, { role: 'user', content:
+          table.join('\n') + '\nTurns left: ' + (turns - turn) });
+        continue;
+      }
+      const action = parse(text, editor, rows);
       if (action?.apply && snapshot) {
-        const exported = run(dir, ['--snapshot', snapshot, '--output', 'output.json']);
+        const exported = run(dir, ['--plan', 'plan.json', '--snapshot', snapshot, '--output', 'output.json']);
         if (exported.status !== 'exported') throw new Error('Export failed');
         const final = JSON.parse(readFileSync(join(dir, 'output.json'), 'utf8'));
-        return { mark: grade(task, final), events: [...events, 'apply'] };
+        return { mark: grade(task, final, source), events: [...events, 'apply'] };
       }
       snapshot = undefined;
       let feedback = 'Invalid action. Submit a preview before applying.';
       if (action?.select) {
         const byRow = Object.hasOwn(JSON.parse(text), 'rows');
         writeFileSync(join(dir, 'plan.json'), JSON.stringify(action));
-        const result = run(dir, []);
+        const result = run(dir, ['--plan', 'plan.json']);
         if (result.status === 'preview') {
           const { matched, changed, rows: sample, omitted } = result;
           snapshot = result.snapshot;
@@ -75,7 +104,7 @@ export async function build({ task, arm }, reply) {
       }
       if (!snapshot) events.push('invalid');
       messages.push({ role: 'assistant', content: text }, { role: 'user', content:
-        feedback + ' Turns left: ' + (3 - turn) + (snapshot ? '. Apply if correct or preview again.' : '') });
+        feedback + ' Turns left: ' + (turns - turn) + (snapshot ? '. Apply if correct or preview again.' : '') });
     }
     return { mark: 'I', events };
   } finally {
@@ -83,6 +112,6 @@ export async function build({ task, arm }, reply) {
   }
 }
 
-export function grade(task, final) {
-  return equal(final, fixture(task).expected) ? 'P' : 'F';
+export function grade(task, final, source = fixture) {
+  return equal(final, source(task).expected) ? 'P' : 'F';
 }
