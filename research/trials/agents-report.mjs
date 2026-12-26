@@ -231,7 +231,7 @@ function browse({ topics, rules, studies }) {
   }
 
   function ruleDetails({ rule, stack: technology, visible: chosen }) {
-    const { topic, id, when, pack } = rule;
+    const { topic, id, when, pack, delivery } = rule;
     const origin = topic?.source === 'existing' ? 'Existing control'
       : topic?.source === 'catalog' ? 'AGENTS.md catalog' : topic ? 'AGENTS.md extension' : 'Origin unknown';
     const cue = topic?.source === 'catalog' && catalog.get(topic.cue);
@@ -239,6 +239,11 @@ function browse({ topics, rules, studies }) {
     const details = disclosure('Rule and trigger',
       note('Trigger'), paragraph([when.role, when.event, when.tool?.join(', '), when.detector].filter(Boolean).join(' · ')),
       note('Reminder'), paragraph(rule.tell), rule.refuse ? note('Refusal') : null, rule.refuse ? paragraph(rule.refuse) : null,
+      delivery ? note('Scripted read · Pi ' + delivery.pi) : null,
+      delivery ? paragraph('Pi joined this reminder to ', node('code', '', delivery.path),
+        ' without a source label. Disabling the rule removed its text. ',
+        delivery.otherReminders ? count(delivery.otherReminders, 'other reminder') + ' remained. ' : null,
+        link(delivery.source, 'Offline check')) : null,
       topic ? note('Source topic') : null, topic ? paragraph(cue?.hypothesis || topic.cue) : null,
       cue ? paragraph(cue.proposed_check) : null, link('packs/stack/' + pack + '/pack.json', 'Pack definition'));
     const individual = chosen.filter(s => s.scope === 'rule');
@@ -366,6 +371,19 @@ function browse({ topics, rules, studies }) {
     if (!s.models.some(m => m.arms?.length)) return disclosure('Planned wording', ...messages);
     if (s.primary) control.value = s.primary[0];
     const sourceReview = rows.some(({ arms }) => arms.some(a => a?.sourceErrors != null));
+    const hasChanges = rows.some(r => r.arms.some(a => a?.unauthorizedSessions != null));
+    const showChanges = note();
+    function changes(a, paired) {
+      if (a.unauthorizedSessions == null) return null;
+      const total = 'Unauthorized changes in ' + a.unauthorizedSessions + '/' + a.size;
+      if (!paired || !(paired.baselineOnly || paired.candidateOnly)) return note(total);
+      const { baselineOnly, candidateOnly, nowPassed, workWithoutFinish } = paired;
+      return disclosure(total,
+        baselineOnly ? note(count(baselineOnly, 'session'), ' had unauthorized changes only at baseline. ',
+          nowPassed, ' of those passed here.') : null,
+        workWithoutFinish ? note(workWithoutFinish, ' met work checks here but ended early.') : null,
+        candidateOnly ? note(count(candidateOnly, 'session'), ' had unauthorized changes only here.') : null);
+    }
     function scores(a) {
       if (a?.passes == null) return node('td', '', '—');
       const change = a.comparisons?.[control.value];
@@ -375,10 +393,18 @@ function browse({ topics, rules, studies }) {
         a.perPassUsd != null ? text(' · $' + a.perPassUsd.toFixed(6) + '/pass') : null,
         difference, note(count(a.cutoffs, 'cutoff'), a.invalid ? ' · ' + a.invalid + ' invalid' : null,
           change ? ' · ' + count(change.completedPairs, 'completed pair') : null),
+        a.workPasses != null ? note('Work checks passed in ', a.workPasses, '/', a.size) : null,
+        changes(a, change?.unauthorized),
         sourceReview && a.sourceErrors != null ? note(count(a.sourceErrors, 'source error'), ' in ',
           count(a.finished, 'reply', 'replies'), ' · ' + a.uncertain + ' uncertain') : null);
     }
     function update() {
+      const expand = rows.some(({ arms }) => arms.some(a => {
+        const pair = a?.comparisons?.[control.value]?.unauthorized;
+        return pair && (pair.baselineOnly || pair.candidateOnly);
+      }));
+      showChanges.textContent = 'Unauthorized changes count affected sessions once.' +
+        (expand ? ' Expand a count to inspect differences from the baseline.' : '');
       body.replaceChildren(...rows.map(({ key, label, arms }) => node('tr', key === control.value ? 'baseline' : '',
         node('th', '', label, label === key ? null : note(key)), ...arms.map(scores))));
     }
@@ -389,6 +415,7 @@ function browse({ topics, rules, studies }) {
       node('div', 'controls', node('label', '', 'Compare against', control),
         note('Changing the baseline explores the same assignments. Decisions below use the original comparison.')),
       table,
+      hasChanges ? paragraph(showChanges) : null,
       sourceReview ? paragraph('Exploratory source review · A source error means a finished reply credited instructions to a file that lacked them. This review followed scoring and left decisions unchanged.') : null,
       messages.length ? disclosure('Exact wording', ...messages) : null);
     details.open = keys.has('static');
@@ -511,7 +538,9 @@ thead th { font-size: 13px; color: var(--muted); font-weight: 500 }
 .controls label { display: block }
 .baseline { background: var(--selected) }
 td > span { color: var(--muted); font-size: 13px }
-table + p { font-size: 13px; color: var(--muted); margin-top: 10px }
+td summary { padding: 6px 0; font-size: 13px }
+td details[open] { margin-bottom: 6px }
+table ~ p { font-size: 13px; color: var(--muted); margin-top: 10px }
 .related { flex-wrap: wrap; gap: 0 8px }
 #back, [data-view=all] aside { display: none }
 [data-view=all] main { display: block; overflow: auto }

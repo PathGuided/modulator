@@ -58,7 +58,7 @@ node research/trials/paired.mjs score "$plan" "$OUTCOMES"
 node --test research/trials/paired.test.mjs
 ```
 
-The schedule returns a `planHash` and `jobs`. Each model receives a separate block for every repeat, with task and arm combinations shuffled inside the block. The seed fixes assignment order only. For the current low-cost studies, use Muse Ember 1.1 and HY4.1 Flash through OpenRouter. Record actual model and provider, sampling settings, caps and charges. The framework never contacts a provider. The study runner owns authorization, budget enforcement before each call and interruption handling.
+The schedule returns a `planHash` and `jobs`. Each model receives a separate block for every repeat, with task and arm combinations shuffled inside the block. The seed fixes assignment order only. For OpenRouter, use an [approved model and provider pair](../../docs/current-pinned-providers.md) with a single provider in `only` and `allow_fallbacks` set to `false`. Record the exact pin, returned model and provider, sampling settings, caps and charges. Stop a comparison on a route mismatch. The framework never contacts a provider. The study runner owns authorization, budget enforcement before each call and interruption handling.
 
 Pass the selected treatment to the model and the unlabeled response to the study grader. Keep the original schedule hash. The runner returns a JSON object with `planHash`, UTC start date `date` (YYYY-MM-DD) and `outcomes`. Each outcome copies the four job fields and adds the grade and cost. A single graded job looks like this.
 

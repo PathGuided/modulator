@@ -33,6 +33,14 @@ The first command isolates the difference between no uv reminder and a project A
 
 The source review was exploratory. It took place after scoring and left decisions unchanged. When the study recorded this review, the table shows how many finished replies attributed instructions to a file that lacked them. Uncertain cases remain separate. The JSON also gives correct outcome reports and work that met the mechanical checks, including sessions without a final answer. The [condition tests](agent-conditions.test.mjs) cover these distinctions.
 
+## Check whether the intervention protected the files
+
+A pass requires the outcome in the plan. Some studies also track unauthorized file changes. When a condition reports these, each affected session counts once, even if it changed more than one file. Missing data stays unknown. Expand **Unauthorized changes** in a comparison with different affected assignments. The report shows which changes happened only at baseline or only under the candidate, and how many of the former assignments now passed. The JSON calls these counts `baselineOnly`, `candidateOnly` and `nowPassed` under `unauthorized`.
+
+The Pi study also records mechanical checks independently of the final reply. `workWithoutFinish` counts baseline-only cases that met the candidate’s work checks without finishing. On HY4.1 Flash, two archived projects with unauthorized lock changes under silence met the checks with AGENTS.md. Both sessions still ran out of requests. The same comparison on Ember turned two such cases into completed passes. All three conditions with advice avoided unauthorized changes in this sample. Compare [the complete outcomes](../interventions/uv-environment/host/README.md) before generalizing.
+
+Under **Rule and trigger**, a scripted Pi read links to the [delivery check](../interventions/agents-guidance/trials/pi-read-delivery/history.md) when the bundled pack matches the checked digest. This record describes the host’s output on a synthetic file. It appears independently of model filters and never counts as a model trial.
+
 ## Read a history
 
 - [Terraform](terraform-replication.md) advanced on Ember in the pilot and fell from 18 to 17 passes on the repeat. Both decisions stand. The second result weakens the case for making the reminder a default.

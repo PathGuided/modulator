@@ -58,3 +58,22 @@ test('alternative conditions come from one model and cannot inherit a primary de
   scores[1].model = 'other';
   assert.throws(() => conditionRows(rows, scores), /share a model/);
 });
+
+// node --test --test-name-pattern='unauthorized changes' research/trials/agent-conditions.test.mjs
+test('unauthorized changes use matched assignments and distinguish unrecorded outcomes from a clean run', () => {
+  const { rows, scores } = outcomes();
+  Object.assign(scores[1], { changedWithoutPermission: [0, 1, 2], work: 'FFFFPP' });
+  Object.assign(scores[2], { changedWithoutPermission: [4], work: 'PPPPFP' });
+  const [unknown, before, after] = conditionRows(rows, scores);
+  assert.equal(unknown.unauthorizedSessions, undefined);
+  assert.equal(before.unauthorizedSessions, 3);
+  assert.equal(after.unauthorizedSessions, 1);
+  assert.equal(after.comparisons.shipped.unauthorized, undefined);
+  assert.deepEqual(after.comparisons.silence.unauthorized, {
+    baselineOnly: 3, candidateOnly: 1, nowPassed: 3, workWithoutFinish: 0,
+  });
+  scores[2].changedWithoutPermission = [4, 5];
+  assert.throws(() => conditionRows(rows, scores), /unauthorized change/);
+  scores[2].changedWithoutPermission = [4, 4];
+  assert.throws(() => conditionRows(rows, scores), /unauthorized change/);
+});
