@@ -19,7 +19,7 @@
 | Retired (negative results) | 11 | All current verdicts are `retire` |
 | Planned / incomplete only | 0 | Active queue without scored trials yet |
 | Proposed / baseline notes only | 11 | 2 with no trials yet, 9 retrospective notes |
-| **Total logged trials** | **256** | 27 offline · 119 decision · 85 build · 0 holdout · 25 notes |
+| **Total logged trials** | **257** | 27 offline · 119 decision · 85 build · 0 holdout · 26 notes |
 | **Recorded trial spend** | **$40.94** | Recorded charges including historical scorecards, net of retained calls. Excludes 9 reported unknown charges and histories without cost data. |
 
 ## Advancing / Showing Promise (42)
@@ -169,7 +169,7 @@ Ideas that did not beat control or caused regressions. Preserved here so future 
 | [metamorphic-verification](interventions/metamorphic-verification/README.md) | 0 | — | Metamorphic verification — No trials logged yet. |
 | [removal-sampling-witness](interventions/removal-sampling-witness/README.md) | 1 | — | Estimate the defects left from what each witness pass catches — Does the witness catch fall as hidden failures run out? |
 | [repeated-and-crossover-panels](interventions/repeated-and-crossover-panels/README.md) | 1 | — | Panels for results that must stay the same and for what a failed step leaves behind — Do repeated-measures and crossover panels flag the builds a hidden grader rejects? |
-| [returned-result-review](interventions/returned-result-review/README.md) | 2 | — | Review a generated check after it fails, with the returned result beside it — Shown what an implementation returned, do the models tell a wrong row from a real defect? |
+| [returned-result-review](interventions/returned-result-review/README.md) | 3 | — | Review a generated check after it fails, with the returned result beside it — Shown what an implementation returned, do the models tell a wrong row from a real defect? |
 | [sequential-trial-stopping](interventions/sequential-trial-stopping/README.md) | 1 | — | Stop a paired trial as soon as the outcome is clear — Would a sequential test have shortened the recorded trials? |
 | [verifier-abstention](interventions/verifier-abstention/README.md) | 2 | — | Can confidence guide a limited audit? — Which errors reach a limited audit? |
 | [zero-token-runtime-traps](interventions/zero-token-runtime-traps/README.md) | 1 | — | Zero-token deterministic runtime traps (strict replay, red-on-old, escrow rollback) — Offline screen of zero-token deterministic traps |
