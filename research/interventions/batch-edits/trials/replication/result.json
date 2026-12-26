@@ -1,0 +1,48 @@
+{
+  "planHash": "f33a283e75c570c4b6c874d7c5bb4b4028045b3f95d32642b70ec0ebc955adb4",
+  "date": "2026-12-26",
+  "scores": [
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "control",
+      "marks": "PPPPPPPPPPPP",
+      "usd": 0.00606137,
+      "elapsedMs": 28878
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "tool",
+      "marks": "PPPPPPPPPPPP",
+      "usd": 0.00262115,
+      "elapsedMs": 15395
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "control",
+      "marks": "PPPPPPPPPPPP",
+      "usd": 0.004190528,
+      "elapsedMs": 103784
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "tool",
+      "marks": "PPPPPPPPPPPP",
+      "usd": 0.002161032,
+      "elapsedMs": 66025
+    }
+  ],
+  "finding": "Every edit produced the exact target state. Selectors cost less on every task on each model.",
+  "next": "Check the selector on real configuration patches with an explicit change preview and protection against stale inventories.",
+  "byModel": {
+    "meta/muse-ember-1.1": {
+      "decision": "hold",
+      "finding": "Both methods passed 12/12. Selectors cut cost per pass by 56.8%.",
+      "next": "Check the selector on real configuration patches with an explicit change preview and protection against stale inventories."
+    },
+    "tencent/hy4.1-flash": {
+      "decision": "hold",
+      "finding": "Both methods passed 12/12. Selectors cut cost per pass by 48.4%.",
+      "next": "Check the selector on real configuration patches with an explicit change preview and protection against stale inventories."
+    }
+  }
+}
