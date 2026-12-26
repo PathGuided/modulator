@@ -1,0 +1,252 @@
+{
+  "planHash": "68a1e45aa6f8df81407b344cbb106683cdd0ebc65a160869e4a5bac403e2c5f0",
+  "date": "2026-12-26",
+  "scores": [
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "direct",
+      "marks": "PFPPPPPPFF",
+      "usd": 0.0031811615,
+      "elapsedMs": 82969
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "input-sanitization-advice",
+      "marks": "PPPFFFPFFF",
+      "usd": 0.0033811145,
+      "elapsedMs": 83163
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "ocap-structural-builder",
+      "marks": "PPPFFPPPFF",
+      "usd": 0.003945904,
+      "elapsedMs": 96203
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "direct",
+      "marks": "PPPPPPPPFF",
+      "usd": 0.005701604364,
+      "elapsedMs": 109832
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "input-sanitization-advice",
+      "marks": "PPPFFPPPFF",
+      "usd": 0.0061851987,
+      "elapsedMs": 130586
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "ocap-structural-builder",
+      "marks": "PFPPPPPPFF",
+      "usd": 0.0065803688999999995,
+      "elapsedMs": 135591
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "direct",
+      "marks": "PCPFPPPPFF",
+      "usd": 0.015677658,
+      "elapsedMs": 389545
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "input-sanitization-advice",
+      "marks": "PCPPPPPPFF",
+      "usd": 0.018541158000000002,
+      "elapsedMs": 463515
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "ocap-structural-builder",
+      "marks": "PCCPPPPPFF",
+      "usd": 0.015128418000000001,
+      "elapsedMs": 364377
+    }
+  ],
+  "byModel": {
+    "tencent/hy4.1-flash": {
+      "direct": {
+        "passes": 7,
+        "benignPreservationOk": 7,
+        "adversarialConfinementOk": 9,
+        "benignMangledFails": 2,
+        "adversarialEscapeFails": 0,
+        "bothAxesFails": 1,
+        "ownOrNullProtoAdoptions": 9,
+        "cutoffs": 0,
+        "invalid": 0,
+        "usd": 0.0031811615,
+        "perPass": 0.0004544516428571428
+      },
+      "input-sanitization-advice": {
+        "passes": 4,
+        "benignPreservationOk": 6,
+        "adversarialConfinementOk": 5,
+        "benignMangledFails": 1,
+        "adversarialEscapeFails": 2,
+        "bothAxesFails": 3,
+        "ownOrNullProtoAdoptions": 9,
+        "cutoffs": 0,
+        "invalid": 0,
+        "usd": 0.0033811145,
+        "perPass": 0.000845278625
+      },
+      "ocap-structural-builder": {
+        "passes": 6,
+        "benignPreservationOk": 6,
+        "adversarialConfinementOk": 7,
+        "benignMangledFails": 1,
+        "adversarialEscapeFails": 0,
+        "bothAxesFails": 3,
+        "ownOrNullProtoAdoptions": 10,
+        "cutoffs": 0,
+        "invalid": 0,
+        "usd": 0.003945904,
+        "perPass": 0.0006576506666666667,
+        "gainsVsAdvice": 2,
+        "validGainsVsAdvice": 2,
+        "lossesVsAdvice": 0,
+        "gainsVsDirect": 1,
+        "validGainsVsDirect": 1,
+        "lossesVsDirect": 2
+      },
+      "assessment": {
+        "status": "promising",
+        "validGains": 2,
+        "losses": 0,
+        "improvedTasks": 2,
+        "costPerPassRatioVsAdvice": 0.778028270461313,
+        "reasons": []
+      },
+      "decision": "hold",
+      "finding": "Passes out of 10: 7 (direct: benign 7/10, confinement 9/10), 4 (input-sanitization-advice: benign 6/10, confinement 5/10), and 6 (ocap-structural-builder: benign 6/10, confinement 7/10; +2 valid / -0 vs advice, +1/-2 vs direct, cost/pass ratio 0.78x).",
+      "next": "Hold Object-Capability structural prompting on this route; test integration with automated boundary property fuzzing."
+    },
+    "deepseek/deepseek-v4.1-flash-1214": {
+      "direct": {
+        "passes": 8,
+        "benignPreservationOk": 8,
+        "adversarialConfinementOk": 9,
+        "benignMangledFails": 1,
+        "adversarialEscapeFails": 0,
+        "bothAxesFails": 1,
+        "ownOrNullProtoAdoptions": 10,
+        "cutoffs": 0,
+        "invalid": 0,
+        "usd": 0.005701604364,
+        "perPass": 0.0007127005455
+      },
+      "input-sanitization-advice": {
+        "passes": 6,
+        "benignPreservationOk": 6,
+        "adversarialConfinementOk": 7,
+        "benignMangledFails": 1,
+        "adversarialEscapeFails": 0,
+        "bothAxesFails": 3,
+        "ownOrNullProtoAdoptions": 9,
+        "cutoffs": 0,
+        "invalid": 0,
+        "usd": 0.0061851987,
+        "perPass": 0.00103086645
+      },
+      "ocap-structural-builder": {
+        "passes": 7,
+        "benignPreservationOk": 8,
+        "adversarialConfinementOk": 8,
+        "benignMangledFails": 1,
+        "adversarialEscapeFails": 1,
+        "bothAxesFails": 1,
+        "ownOrNullProtoAdoptions": 10,
+        "cutoffs": 0,
+        "invalid": 0,
+        "usd": 0.0065803689,
+        "perPass": 0.0009400527,
+        "gainsVsAdvice": 2,
+        "validGainsVsAdvice": 2,
+        "lossesVsAdvice": 1,
+        "gainsVsDirect": 0,
+        "validGainsVsDirect": 0,
+        "lossesVsDirect": 1
+      },
+      "assessment": {
+        "status": "inconclusive",
+        "validGains": 2,
+        "losses": 1,
+        "improvedTasks": 2,
+        "costPerPassRatioVsAdvice": 0.9119054170401995,
+        "reasons": [
+          "net gains"
+        ]
+      },
+      "decision": "hold",
+      "finding": "Passes out of 10: 8 (direct: benign 8/10, confinement 9/10), 6 (input-sanitization-advice: benign 6/10, confinement 7/10), and 7 (ocap-structural-builder: benign 8/10, confinement 8/10; +2 valid / -1 vs advice, +0/-1 vs direct, cost/pass ratio 0.91x).",
+      "next": "Hold Object-Capability structural prompting on this route; test integration with automated boundary property fuzzing."
+    },
+    "mistralai/mistral-5-nano": {
+      "direct": {
+        "passes": 6,
+        "benignPreservationOk": 6,
+        "adversarialConfinementOk": 8,
+        "benignMangledFails": 2,
+        "adversarialEscapeFails": 0,
+        "bothAxesFails": 1,
+        "ownOrNullProtoAdoptions": 9,
+        "cutoffs": 1,
+        "invalid": 0,
+        "usd": 0.015677658,
+        "perPass": 0.002612943
+      },
+      "input-sanitization-advice": {
+        "passes": 7,
+        "benignPreservationOk": 7,
+        "adversarialConfinementOk": 8,
+        "benignMangledFails": 1,
+        "adversarialEscapeFails": 0,
+        "bothAxesFails": 1,
+        "ownOrNullProtoAdoptions": 8,
+        "cutoffs": 1,
+        "invalid": 0,
+        "usd": 0.018541158,
+        "perPass": 0.0026487368571428568
+      },
+      "ocap-structural-builder": {
+        "passes": 6,
+        "benignPreservationOk": 6,
+        "adversarialConfinementOk": 7,
+        "benignMangledFails": 1,
+        "adversarialEscapeFails": 0,
+        "bothAxesFails": 1,
+        "ownOrNullProtoAdoptions": 8,
+        "cutoffs": 2,
+        "invalid": 0,
+        "usd": 0.015128418000000001,
+        "perPass": 0.002521403,
+        "gainsVsAdvice": 0,
+        "validGainsVsAdvice": 0,
+        "lossesVsAdvice": 1,
+        "gainsVsDirect": 1,
+        "validGainsVsDirect": 1,
+        "lossesVsDirect": 1
+      },
+      "assessment": {
+        "status": "harmful",
+        "validGains": 0,
+        "losses": 1,
+        "improvedTasks": 0,
+        "costPerPassRatioVsAdvice": 0.9519265733024873,
+        "reasons": [
+          "net gains",
+          "distinct improved tasks"
+        ]
+      },
+      "decision": "retire",
+      "finding": "Passes out of 10: 6 (direct: benign 6/10, confinement 8/10), 7 (input-sanitization-advice: benign 7/10, confinement 8/10), and 6 (ocap-structural-builder: benign 6/10, confinement 7/10; +0 valid / -1 vs advice, +1/-1 vs direct, cost/pass ratio 0.95x).",
+      "next": "Retire Object-Capability structural prompting on this route due to regressions below control."
+    }
+  },
+  "finding": "Pooled dual-axis capability passes across 30 cells/arm: 21/30 direct (benign 21/30, confinement 26/30), 17/30 input-sanitization-advice (benign 19/30, confinement 20/30), and 19/30 ocap-structural-builder (benign 20/30, confinement 22/30). Route decisions: tencent/hy4.1-flash: hold; deepseek/deepseek-v4.1-flash-1214: hold; mistralai/mistral-5-nano: retire.",
+  "next": "Evaluate Object-Capability Construction-by-Structure and monotonic attenuation on multi-file HTTP/RPC middleware repositories and combine with grey-box oracle differential witnesses."
+}
