@@ -4,10 +4,8 @@
 
 When coding models synthesize stateful distributed services exposing **multiple distinct mutation RPC methods** (`6` RPC methods per service + read inspector + transactional `drainOutbox()`) under realistic at-least-once delivery—where network retries arrive with fresh transport headers (`env = { idempotencyKey, epoch, traceId, sentAtMs }`), nested request objects arrive with permuted key orders, callers reuse sealed keys across different RPC methods, and multi-entity transfers or multi-item batches encounter stale fencing epochs or transient backpressure—per-method reliability checks drift and inflate reasoning cost:
 
-1. **Replay-header & fencing/rollback leaks on non-thinking `HY4.1 Flash` (`2/10` `direct`, `3/10` `distributed-retry-advice`)**:
-   In `trials/rpc-envelope-fencing-isolation/observations.json`, `Tencent HY4.1 Flash` (`effort: none`) passed `9/10` benign functional workflows on both `direct` and `distributed-retry-advice`, yet passed only **`2/10`** (`direct`) and **`3/10`** (`distributed-retry-advice`) overall: `6/10` builds failed idempotent replay correlation (`replayPrecedenceOk = 4/10` on `direct`, `3/10` on `advice`—either fingerprinting mutable retry headers `traceId`/`sentAtMs`/`epoch`, checking `epoch` or lock state *before* sealed receipts, or failing to preserve `originalTraceId` with `replayed: true`), and `2/10` leaked partial `Set`/`Map` mutations or `fencingEpoch` advances during rejected batch/cross-entity calls (`fencingRollbackOk = 8/10`).
-2. **$O(M \times K)$ reasoning inflation & CoT cutoff under generic distributed advice on `Mistral 5 Nano`**:
-   Appending generic multi-clause reliability advice (`distributed-retry-advice`: *"Carefully handle duplicate idempotency keys across retries, payload conflicts, stale fencing epochs, all-or-nothing batch validation, outbox deduplication, detached snapshots, and retriable vs terminal errors consistently across all RPC methods"*) increased `Mistral 5 Nano` spend by **`+18.0%`** (`$0.01645 -> $0.01941`) and induced a **24,000-token length cutoff** on `rail-freight-yard-siding-rpc` (`10/10 -> 9/10`) as the model audited 7 cross-cutting properties across 6 separate RPC handlers ($7 \times 6 = 42$ obligations).
+1. HY4.1 Flash passed nine benign workflows in each baseline arm. It passed the replay probe on four direct builds and three advice builds, and the fencing and rollback probe on eight builds in each arm. The retained probe flags identify failed checks without recording the cause.
+2. Mistral 5 Nano spent $0.01645 on direct and $0.01941 on advice. Its advice reply for `rail-freight-yard-siding-rpc` reached the 24,000-token cutoff before grading.
 
 ## Which concept might explain the failure?
 
@@ -34,17 +32,17 @@ In [Life Beyond Distributed Transactions: An Apostate's Opinion](https://www.cid
 - **Prediction**: Pre-registered in `trials/rpc-envelope-fencing-isolation/plan.json` (`planHash = 513da842813e86678888d932fe71620d267ba3712b8710a9317f6c0daff67e60`): `>= 2` net valid task gains (`minImprovedTasks: 2`, `maxLosses: 1`) over `distributed-retry-advice` at `<= 1.35x` cost per pass while remaining non-inferior to `direct`.
 - **Where it could cause harm**:
   1. **Task-level variance on `effort: none` models**: While `helland-envelope-middleware` achieved `10/10` benign, `10/10` conflict, and `10/10` fencing/rollback passes on `HY4.1 Flash` (`+4 valid / -2` vs `advice`, `+3 / -0` vs `direct`), `2` paired losses on `replayPrecedenceOk` exceeded `maxLosses: 1`, holding the intervention on `HY4.1 Flash`.
-  2. **Ceiling overhead on strong `direct` routes & copy-on-write memory cost**: When a model already achieves `10/10` (`DeepSeek V4.1` with lightweight advice, `Mistral 5 Nano` `direct`), prescriptive middleware adds prompt tokens (`+3.8%` cost on DeepSeek vs `advice`, though `-34.9%` cheaper per pass on Nano by preventing `O(M*K)` CoT bloat), and full `structuredClone(this.entities)` copy-on-write staging does not scale to large in-memory heaps without structural sharing or database transactions.
+  2. **Ceiling overhead on strong `direct` routes & copy-on-write memory cost**: When a model already achieves `10/10` (`DeepSeek V4.1` with lightweight advice, `Mistral 5 Nano` `direct`), prescriptive middleware adds prompt tokens (`+3.8%` cost on DeepSeek vs `advice`, though `-34.9%` cheaper per pass on Nano in this trial), and full `structuredClone(this.entities)` copy-on-write staging does not scale to large in-memory heaps without structural sharing or database transactions.
 
 ---
 
 ## Trial Results (`trials/rpc-envelope-fencing-isolation/`)
 
-Pre-registered prospective 10-service benchmark (`4` orthogonal probes/service = `120` probe checks per arm, `repeats: 1`, `90` total cells, `0` invalid replies, total spend **`$0.087900`** against `$0.20` budget).
+Pre-registered prospective 10-service benchmark (`4` orthogonal probes/service = `120` planned probes per arm, `repeats: 1`, `90` total cells, `0` invalid replies, total spend **`$0.087900`** against `$0.20` budget).
 
 ### Paired Scorecard & Four-Probe Decomposition
 
-Each build is graded across `[Benign, Replay+HeaderIsolation, CrossMethodConflict, MultiEntityFencing+BatchRollback]`; `mark === 'P'` requires all four probes to pass.
+Direct and middleware each ran 120 probes. Advice ran 116 because the Mistral cutoff skipped all four probes for one build. The table counts passing probes across all assigned builds. Each complete reply is graded across `[Benign, Replay+HeaderIsolation, CrossMethodConflict, MultiEntityFencing+BatchRollback]`; `mark === 'P'` requires all four probes to pass.
 
 | Model (Pinned Provider, Effort) | `direct` | `distributed-retry-advice` (`primary[0]`) | `helland-envelope-middleware` (`primary[1]`) | Probes (`direct` $\to$ `advice` $\to$ `helland`: Benign / Replay / Conflict / Fence+Rollback) | Paired $\Delta$ vs `advice` (vs `direct`) | Cost / Pass (`advice` $\to$ `helland`, Ratio) | Decision |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
@@ -57,13 +55,14 @@ Each build is graded across `[Benign, Replay+HeaderIsolation, CrossMethodConflic
 
 1. **`30/30 (100%)` Fencing, Batch-Rollback, Cross-Method Conflict, and Benign Functional Reliability Under Outer Middleware**:
    Across all 30 `helland-envelope-middleware` builds (`30/30` `structuredClone` adoption vs `0/30` on `direct` and `0/30` on `distributed-retry-advice`), **benign functional correctness (`30/30`), cross-method identical-payload conflict detection (`30/30`), and multi-entity monotonic fencing + `Set`/`Map` batch rollback (`30/30`) achieved 100.0% pass rates across every model and every service**, with **zero paired losses against `direct` (`+4 / -0` pooled)**.
-2. **Additive $O(M + K)$ Reasoning Compression on `Mistral 5 Nano` (`-34.9%` Cost/Pass, `-26.4%` Latency, `0` Cutoffs)**:
-   While generic `distributed-retry-advice` forced `Mistral 5 Nano` to verify 7 reliability rules separately across 6 RPC methods (`$0.01941`, `507.6s`, `1` 24k cutoff), factoring those rules into one `_executeRpc` wrapper swept `10/10` at **`$0.01403` (`373.6s`)**—cheaper and faster than **both** `distributed-retry-advice` (`-34.9%` cost/pass, `-26.4%` latency) and unguided `direct` (`-14.7%` cost/pass, `-20.1%` latency).
+2. **Lower measured cost and elapsed time on Mistral 5 Nano**
+   Middleware passed 10/10 tasks at $0.01403 and 373.6 seconds total. Advice passed 9/10 at $0.01941 and 507.6 seconds including the cutoff. Middleware cost 34.9% less per pass and took 26.4% less time. The trial did not measure how the model divided its reasoning among handlers.
 3. **Honest Pre-Registered `hold` Diagnostics**:
    On `HY4.1 Flash`, `helland-envelope-middleware` doubled `direct` passes (`2/10 -> 5/10`, `+3 / -0`, `-62.3%` cost/pass) and beat `distributed-retry-advice` (`3/10 -> 5/10`, `+4 valid / -2`, `-42.3%` cost/pass), holding strictly on `losses: 2 > maxLosses: 1` due to `replayPrecedenceOk` variability (`5/10`), while `DeepSeek V4.1` and `Mistral 5 Nano` saturated `10/10`.
 
 ## Limitations
 
+- The rollback probes use single-item batches. Only two services explicitly check the replayed sequence number, and none compare replayed views. A pass covers the specific assertions in the four probes.
 - In-memory single-class JavaScript RPC simulations (`10` tasks × `3` arms × `3` models = `90` cells, `repeats: 1`), omitting `meta/muse-ember-1.1` under the low-cost trio allocation.
 - `DeepSeek V4.1` (`9/10` `direct`, `10/10` `advice`) and `Mistral 5 Nano` (`10/10` `direct`) reached accuracy ceiling on single-file 6-RPC synthesis; harder multi-file brownfield repositories (`10+` routes across separate controller/repository files) are required to test accuracy lift above ceiling on those two routes.
 

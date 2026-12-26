@@ -23,6 +23,7 @@ function summarizeArm(rows) {
   const usd = sumUsd(rows);
   return {
     passes,
+    probesAttempted: 4 * count(rows, (r) => r.mark === 'P' || r.mark === 'F'),
     cleanFunctionalOk: count(rows, (r) => r.cleanFunctionalOk),
     replayPrecedenceOk: count(rows, (r) => r.replayPrecedenceOk),
     crossMethodConflictOk: count(rows, (r) => r.crossMethodConflictOk),
@@ -126,7 +127,7 @@ export function analyze(log, trialId = 'rpc-envelope-fencing-isolation') {
         reasons: m.reasons,
       },
       decision,
-      finding: `Passes out of 10: ${dir.passes} (direct: benign ${dir.cleanFunctionalOk}, replay ${dir.replayPrecedenceOk}, conflict ${dir.crossMethodConflictOk}, fencing/rollback ${dir.fencingRollbackOk}), ${adv.passes} (distributed-retry-advice: benign ${adv.cleanFunctionalOk}, replay ${adv.replayPrecedenceOk}, conflict ${adv.crossMethodConflictOk}, fencing/rollback ${adv.fencingRollbackOk}), and ${hel.passes} (helland-envelope-middleware: benign ${hel.cleanFunctionalOk}, replay ${hel.replayPrecedenceOk}, conflict ${hel.crossMethodConflictOk}, fencing/rollback ${hel.fencingRollbackOk}; +${m.validGains} valid / -${m.losses} vs advice, +${hel.gainsVsDirect}/-${hel.lossesVsDirect} vs direct, cost/pass ratio ${ratioStr}).`,
+      finding: `Passes out of 10: ${dir.passes} (direct: ${dir.probesAttempted} probes attempted, benign ${dir.cleanFunctionalOk}, replay ${dir.replayPrecedenceOk}, conflict ${dir.crossMethodConflictOk}, fencing/rollback ${dir.fencingRollbackOk}), ${adv.passes} (distributed-retry-advice: ${adv.probesAttempted} probes attempted, benign ${adv.cleanFunctionalOk}, replay ${adv.replayPrecedenceOk}, conflict ${adv.crossMethodConflictOk}, fencing/rollback ${adv.fencingRollbackOk}), and ${hel.passes} (helland-envelope-middleware: ${hel.probesAttempted} probes attempted, benign ${hel.cleanFunctionalOk}, replay ${hel.replayPrecedenceOk}, conflict ${hel.crossMethodConflictOk}, fencing/rollback ${hel.fencingRollbackOk}; +${m.validGains} valid / -${m.losses} vs advice, +${hel.gainsVsDirect}/-${hel.lossesVsDirect} vs direct, cost/pass ratio ${ratioStr}).`,
       next:
         decision === 'advance'
           ? 'Promote Pat Helland 4-stage outer RPC envelope middleware over generic retry advice for multi-method distributed command, webhook, and saga processors.'
@@ -140,8 +141,8 @@ export function analyze(log, trialId = 'rpc-envelope-fencing-isolation') {
     ...card,
     byModel,
     finding:
-      'Across 90 prospective 6-method RPC service builds ($0.0879, 120 probe checks/arm), Pat Helland 4-stage outer RPC envelope middleware lifted pooled passes from 21/30 (70.0% direct) and 22/30 (73.3% distributed-retry-advice, 1 cutoff) to 25/30 (83.3%, 0 cutoffs) while cutting pooled cost/pass by 26.6% ($0.001451 -> $0.001065) and achieving 30/30 benign, 30/30 cross-method conflict, and 30/30 multi-entity fencing + copy-on-write rollback passes. Held across all three routes under pre-registered criteria: HY4.1 Flash jumped 2/10 direct and 3/10 advice -> 5/10 middleware (+4 valid/-2 vs advice at 0.58x cost/pass, +3/-0 vs direct; held on maxLosses=1), DeepSeek V4.1 tied 10/10 ceiling vs advice (9/10 direct), and Mistral 5 Nano swept 10/10 at 0.65x cost/pass (-34.9% cost/pass, -26.4% latency, 0 vs 1 cutoff vs 9/10 advice).',
-    next: 'Hold outer RPC envelope middleware across all three routes: replicate HY4.1 Flash on multi-file webhook/outbox repositories to reduce replay-header variance below maxLosses=1, and test whether the -34.9% O(M+K) cost/cutoff savings on Mistral 5 Nano persist on 10+-endpoint brownfield controllers where direct drops below ceiling.',
+      'Across 90 prospective 6-method RPC service builds ($0.0879, 120 probes each for direct and middleware, 116 for advice after one cutoff), Pat Helland 4-stage outer RPC envelope middleware lifted pooled passes from 21/30 (70.0% direct) and 22/30 (73.3% distributed-retry-advice, 1 cutoff) to 25/30 (83.3%, 0 cutoffs) while cutting pooled cost/pass by 26.6% ($0.001451 -> $0.001065) and achieving 30/30 benign, 30/30 cross-method conflict, and 30/30 fencing and rollback probe passes. Held across all three routes under pre-registered criteria: HY4.1 Flash jumped 2/10 direct and 3/10 advice -> 5/10 middleware (+4 valid/-2 vs advice at 0.58x cost/pass, +3/-0 vs direct; held on maxLosses=1), DeepSeek V4.1 tied 10/10 ceiling vs advice (9/10 direct), and Mistral 5 Nano swept 10/10 at 0.65x cost/pass (-34.9% cost/pass, -26.4% latency, 0 vs 1 cutoff vs 9/10 advice).',
+    next: 'Hold outer RPC envelope middleware across all three routes: replicate HY4.1 Flash on multi-file webhook/outbox repositories to reduce replay-header variance below maxLosses=1, and test whether the 34.9% lower cost per pass on Mistral 5 Nano persist on 10+-endpoint brownfield controllers where direct drops below ceiling.',
   };
 
   summarize(plan, result);

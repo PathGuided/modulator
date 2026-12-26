@@ -70,6 +70,7 @@
     "tencent/hy4.1-flash": {
       "direct": {
         "passes": 2,
+        "probesAttempted": 40,
         "cleanFunctionalOk": 9,
         "replayPrecedenceOk": 4,
         "crossMethodConflictOk": 10,
@@ -86,6 +87,7 @@
       },
       "distributed-retry-advice": {
         "passes": 3,
+        "probesAttempted": 40,
         "cleanFunctionalOk": 9,
         "replayPrecedenceOk": 3,
         "crossMethodConflictOk": 9,
@@ -102,6 +104,7 @@
       },
       "helland-envelope-middleware": {
         "passes": 5,
+        "probesAttempted": 40,
         "cleanFunctionalOk": 10,
         "replayPrecedenceOk": 5,
         "crossMethodConflictOk": 10,
@@ -133,12 +136,13 @@
         ]
       },
       "decision": "hold",
-      "finding": "Passes out of 10: 2 (direct: benign 9, replay 4, conflict 10, fencing/rollback 8), 3 (distributed-retry-advice: benign 9, replay 3, conflict 9, fencing/rollback 8), and 5 (helland-envelope-middleware: benign 10, replay 5, conflict 10, fencing/rollback 10; +4 valid / -2 vs advice, +3/-0 vs direct, cost/pass ratio 0.58x).",
+      "finding": "Passes out of 10: 2 (direct: 40 probes attempted, benign 9, replay 4, conflict 10, fencing/rollback 8), 3 (distributed-retry-advice: 40 probes attempted, benign 9, replay 3, conflict 9, fencing/rollback 8), and 5 (helland-envelope-middleware: 40 probes attempted, benign 10, replay 5, conflict 10, fencing/rollback 10; +4 valid / -2 vs advice, +3/-0 vs direct, cost/pass ratio 0.58x).",
       "next": "Hold 4-stage outer envelope middleware prompting on this route; evaluate SQL-backed transactional outbox adapters."
     },
     "deepseek/deepseek-v4.1-flash-1214": {
       "direct": {
         "passes": 9,
+        "probesAttempted": 40,
         "cleanFunctionalOk": 10,
         "replayPrecedenceOk": 9,
         "crossMethodConflictOk": 10,
@@ -155,6 +159,7 @@
       },
       "distributed-retry-advice": {
         "passes": 10,
+        "probesAttempted": 40,
         "cleanFunctionalOk": 10,
         "replayPrecedenceOk": 10,
         "crossMethodConflictOk": 10,
@@ -171,6 +176,7 @@
       },
       "helland-envelope-middleware": {
         "passes": 10,
+        "probesAttempted": 40,
         "cleanFunctionalOk": 10,
         "replayPrecedenceOk": 10,
         "crossMethodConflictOk": 10,
@@ -203,12 +209,13 @@
         ]
       },
       "decision": "hold",
-      "finding": "Passes out of 10: 9 (direct: benign 10, replay 9, conflict 10, fencing/rollback 10), 10 (distributed-retry-advice: benign 10, replay 10, conflict 10, fencing/rollback 10), and 10 (helland-envelope-middleware: benign 10, replay 10, conflict 10, fencing/rollback 10; +0 valid / -0 vs advice, +1/-0 vs direct, cost/pass ratio 1.04x).",
+      "finding": "Passes out of 10: 9 (direct: 40 probes attempted, benign 10, replay 9, conflict 10, fencing/rollback 10), 10 (distributed-retry-advice: 40 probes attempted, benign 10, replay 10, conflict 10, fencing/rollback 10), and 10 (helland-envelope-middleware: 40 probes attempted, benign 10, replay 10, conflict 10, fencing/rollback 10; +0 valid / -0 vs advice, +1/-0 vs direct, cost/pass ratio 1.04x).",
       "next": "Hold 4-stage outer envelope middleware prompting on this route; evaluate SQL-backed transactional outbox adapters."
     },
     "mistralai/mistral-5-nano": {
       "direct": {
         "passes": 10,
+        "probesAttempted": 40,
         "cleanFunctionalOk": 10,
         "replayPrecedenceOk": 10,
         "crossMethodConflictOk": 10,
@@ -225,6 +232,7 @@
       },
       "distributed-retry-advice": {
         "passes": 9,
+        "probesAttempted": 36,
         "cleanFunctionalOk": 9,
         "replayPrecedenceOk": 9,
         "crossMethodConflictOk": 9,
@@ -241,6 +249,7 @@
       },
       "helland-envelope-middleware": {
         "passes": 10,
+        "probesAttempted": 40,
         "cleanFunctionalOk": 10,
         "replayPrecedenceOk": 10,
         "crossMethodConflictOk": 10,
@@ -273,10 +282,10 @@
         ]
       },
       "decision": "hold",
-      "finding": "Passes out of 10: 10 (direct: benign 10, replay 10, conflict 10, fencing/rollback 10), 9 (distributed-retry-advice: benign 9, replay 9, conflict 9, fencing/rollback 9), and 10 (helland-envelope-middleware: benign 10, replay 10, conflict 10, fencing/rollback 10; +0 valid / -0 vs advice, +0/-0 vs direct, cost/pass ratio 0.65x).",
+      "finding": "Passes out of 10: 10 (direct: 40 probes attempted, benign 10, replay 10, conflict 10, fencing/rollback 10), 9 (distributed-retry-advice: 36 probes attempted, benign 9, replay 9, conflict 9, fencing/rollback 9), and 10 (helland-envelope-middleware: 40 probes attempted, benign 10, replay 10, conflict 10, fencing/rollback 10; +0 valid / -0 vs advice, +0/-0 vs direct, cost/pass ratio 0.65x).",
       "next": "Hold 4-stage outer envelope middleware prompting on this route; evaluate SQL-backed transactional outbox adapters."
     }
   },
-  "finding": "Across 90 prospective 6-method RPC service builds ($0.0879, 120 probe checks/arm), Pat Helland 4-stage outer RPC envelope middleware lifted pooled passes from 21/30 (70.0% direct) and 22/30 (73.3% distributed-retry-advice, 1 cutoff) to 25/30 (83.3%, 0 cutoffs) while cutting pooled cost/pass by 26.6% ($0.001451 -> $0.001065) and achieving 30/30 benign, 30/30 cross-method conflict, and 30/30 multi-entity fencing + copy-on-write rollback passes. Held across all three routes under pre-registered criteria: HY4.1 Flash jumped 2/10 direct and 3/10 advice -> 5/10 middleware (+4 valid/-2 vs advice at 0.58x cost/pass, +3/-0 vs direct; held on maxLosses=1), DeepSeek V4.1 tied 10/10 ceiling vs advice (9/10 direct), and Mistral 5 Nano swept 10/10 at 0.65x cost/pass (-34.9% cost/pass, -26.4% latency, 0 vs 1 cutoff vs 9/10 advice).",
-  "next": "Hold outer RPC envelope middleware across all three routes: replicate HY4.1 Flash on multi-file webhook/outbox repositories to reduce replay-header variance below maxLosses=1, and test whether the -34.9% O(M+K) cost/cutoff savings on Mistral 5 Nano persist on 10+-endpoint brownfield controllers where direct drops below ceiling."
+  "finding": "Across 90 prospective 6-method RPC service builds ($0.0879, 120 probes each for direct and middleware, 116 for advice after one cutoff), Pat Helland 4-stage outer RPC envelope middleware lifted pooled passes from 21/30 (70.0% direct) and 22/30 (73.3% distributed-retry-advice, 1 cutoff) to 25/30 (83.3%, 0 cutoffs) while cutting pooled cost/pass by 26.6% ($0.001451 -> $0.001065) and achieving 30/30 benign, 30/30 cross-method conflict, and 30/30 fencing and rollback probe passes. Held across all three routes under pre-registered criteria: HY4.1 Flash jumped 2/10 direct and 3/10 advice -> 5/10 middleware (+4 valid/-2 vs advice at 0.58x cost/pass, +3/-0 vs direct; held on maxLosses=1), DeepSeek V4.1 tied 10/10 ceiling vs advice (9/10 direct), and Mistral 5 Nano swept 10/10 at 0.65x cost/pass (-34.9% cost/pass, -26.4% latency, 0 vs 1 cutoff vs 9/10 advice).",
+  "next": "Hold outer RPC envelope middleware across all three routes: replicate HY4.1 Flash on multi-file webhook/outbox repositories to reduce replay-header variance below maxLosses=1, and test whether the 34.9% lower cost per pass on Mistral 5 Nano persist on 10+-endpoint brownfield controllers where direct drops below ceiling."
 }

@@ -18,6 +18,12 @@ export function readTrialJson(name, trialId = 'exact-rational-hamilton-basis') {
 const pass = (r) => r.mark === 'P';
 const count = (xs, fn) => xs.filter(fn).length;
 
+// The grader stops at the first failure. An F adds one attempted vector
+// beyond the passing prefix. Invalid and cut-off replies execute none.
+function describeArm(name, arm) {
+  return `${name} passed ${arm.passes}/10 tasks (${arm.totalVectorsPassed} consecutive passes summed across tasks, ${arm.vectorsAttempted} vectors attempted, ${arm.numericalDriftFails} output mismatch${arm.numericalDriftFails === 1 ? '' : 'es'}, ${arm.bigIntAdoptions} builds with BigInt markers)`;
+}
+
 function summarizeArm(rows) {
   const passes = count(rows, pass);
   const usd = sumUsd(rows);
@@ -25,6 +31,7 @@ function summarizeArm(rows) {
   return {
     passes,
     totalVectorsPassed,
+    vectorsAttempted: totalVectorsPassed + count(rows, (r) => r.mark === 'F'),
     numericalDriftFails: count(rows, (r) => r.failureKind === 'numerical_drift'),
     bigintTypeMixFails: count(rows, (r) => r.failureKind === 'bigint_type_mix_or_serialize'),
     runtimeThrows: count(rows, (r) => r.failureKind === 'runtime_throw'),
@@ -123,7 +130,7 @@ export function analyze(log, trialId = 'exact-rational-hamilton-basis') {
         reasons: m.reasons,
       },
       decision,
-      finding: `Passes out of 10: ${dir.passes} (direct: ${dir.totalVectorsPassed}/1200 vectors, ${dir.numericalDriftFails} drift fails, ${dir.bigIntAdoptions}/10 BigInt), ${cau.passes} (floating-point-caution: ${cau.totalVectorsPassed}/1200 vectors, ${cau.numericalDriftFails} drift fails, ${cau.bigIntAdoptions}/10 BigInt), and ${gol.passes} (goldberg-bigint-hamilton-basis: ${gol.totalVectorsPassed}/1200 vectors, ${gol.numericalDriftFails} drift fails, ${gol.bigIntAdoptions}/10 BigInt; +${m.validGains} valid / -${m.losses} vs caution, +${gol.gainsVsDirect}/-${gol.lossesVsDirect} vs direct, cost/pass ratio ${ratioStr}).`,
+      finding: `${describeArm('Direct', dir)}. ${describeArm('Caution', cau)}. ${describeArm('Rational guidance', gol)}. Rational guidance had +${m.validGains} valid / -${m.losses} vs caution and +${gol.gainsVsDirect}/-${gol.lossesVsDirect} vs direct. Cost per pass relative to caution was ${ratioStr}.`,
       next:
         decision === 'advance'
           ? 'Promote Goldberg-Fourier-Hamilton exact BigInt rational basis prompting over generic floating-point caution for financial settlement, metering, and apportionment synthesis.'
@@ -137,8 +144,8 @@ export function analyze(log, trialId = 'exact-rational-hamilton-basis') {
     ...card,
     byModel,
     finding:
-      'Across 90 prospective builds ($0.0497, 0 cutoffs, 3,600 vector checks/arm), generic floating-point-caution backfired (17/30 direct -> 13/30 caution) by triggering improvised BigInt/Number type-mixing throws on HY4.1 Flash (4/10 -> 0/10) and Mistral 5 Nano (8/10 -> 5/10), while lifting DeepSeek V4.1 (5/10 -> 8/10). Explicit Goldberg-Fourier-Hamilton BigInt rational basis eliminated 100% of BigInt type-mix crashes (0/30) and lifted pooled passes to 22/30 (73.3%, 2,651/3,600 vectors): jumping HY4.1 Flash to 7/10 (+7/0 vs caution, +5/-2 vs direct at 0.57x direct cost/pass; held mechanically because 0/10 control has undefined cost/pass), tying 8/10 on DeepSeek V4.1 (+4/-1 vs 5/10 direct at 0.73x direct and 0.88x caution cost/pass; retired vs caution), and recovering Mistral 5 Nano to 7/10 (+3/-1 vs caution at 0.71x cost/pass; held below 8/10 direct).',
-    next: 'Retain domain-gated Goldberg-Fourier-Hamilton BigInt rational basis specifically for HY4.1 Flash (where generic floating-point caution collapses 4/10 -> 0/10 via BigInt/Number type-mix crashes, and replicate against direct as primary[0] so cost/pass ratio is finite), use lightweight floating-point caution on DeepSeek V4.1 Flash (5/10 -> 8/10), and leave Mistral 5 Nano unguided (8/10 direct) on exact decimal settlement tasks.',
+      'Across 90 builds ($0.0497), rational guidance passed 22/30 tasks, compared with 17/30 for direct and 13/30 for caution. The grader stops at the first failure in each build. Exceptions mentioning BigInt occurred in 0 rational, 2 direct and 5 caution builds. HY4.1 Flash passed 7/10 with rational guidance but had no caution passes for a cost comparison. DeepSeek tied caution at 8/10 with one valid gain and two losses. Mistral passed 7/10, below 8/10 for direct.',
+    next: 'Compare rational guidance with direct as the primary control on HY4.1 Flash. Retain caution on DeepSeek and direct on Mistral for follow-up comparisons.',
   };
 
   summarize(plan, result);

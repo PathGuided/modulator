@@ -71,6 +71,7 @@
       "direct": {
         "passes": 4,
         "totalVectorsPassed": 483,
+        "vectorsAttempted": 489,
         "numericalDriftFails": 4,
         "bigintTypeMixFails": 2,
         "runtimeThrows": 0,
@@ -83,6 +84,7 @@
       "floating-point-caution": {
         "passes": 0,
         "totalVectorsPassed": 2,
+        "vectorsAttempted": 12,
         "numericalDriftFails": 4,
         "bigintTypeMixFails": 3,
         "runtimeThrows": 3,
@@ -95,6 +97,7 @@
       "goldberg-bigint-hamilton-basis": {
         "passes": 7,
         "totalVectorsPassed": 848,
+        "vectorsAttempted": 851,
         "numericalDriftFails": 3,
         "bigintTypeMixFails": 0,
         "runtimeThrows": 0,
@@ -121,13 +124,14 @@
         ]
       },
       "decision": "hold",
-      "finding": "Passes out of 10: 4 (direct: 483/1200 vectors, 4 drift fails, 10/10 BigInt), 0 (floating-point-caution: 2/1200 vectors, 4 drift fails, 10/10 BigInt), and 7 (goldberg-bigint-hamilton-basis: 848/1200 vectors, 3 drift fails, 10/10 BigInt; +7 valid / -0 vs caution, +5/-2 vs direct, cost/pass ratio n/a).",
+      "finding": "Direct passed 4/10 tasks (483 consecutive passes summed across tasks, 489 vectors attempted, 4 output mismatches, 10 builds with BigInt markers). Caution passed 0/10 tasks (2 consecutive passes summed across tasks, 12 vectors attempted, 4 output mismatches, 10 builds with BigInt markers). Rational guidance passed 7/10 tasks (848 consecutive passes summed across tasks, 851 vectors attempted, 3 output mismatches, 10 builds with BigInt markers). Rational guidance had +7 valid / -0 vs caution and +5/-2 vs direct. Cost per pass relative to caution was n/a.",
       "next": "Hold exact BigInt rational basis prompting on this route; evaluate multi-file TypeScript ledger modules."
     },
     "deepseek/deepseek-v4.1-flash-1214": {
       "direct": {
         "passes": 5,
         "totalVectorsPassed": 624,
+        "vectorsAttempted": 629,
         "numericalDriftFails": 5,
         "bigintTypeMixFails": 0,
         "runtimeThrows": 0,
@@ -140,6 +144,7 @@
       "floating-point-caution": {
         "passes": 8,
         "totalVectorsPassed": 960,
+        "vectorsAttempted": 961,
         "numericalDriftFails": 1,
         "bigintTypeMixFails": 0,
         "runtimeThrows": 0,
@@ -152,6 +157,7 @@
       "goldberg-bigint-hamilton-basis": {
         "passes": 8,
         "totalVectorsPassed": 963,
+        "vectorsAttempted": 965,
         "numericalDriftFails": 2,
         "bigintTypeMixFails": 0,
         "runtimeThrows": 0,
@@ -180,13 +186,14 @@
         ]
       },
       "decision": "retire",
-      "finding": "Passes out of 10: 5 (direct: 624/1200 vectors, 5 drift fails, 5/10 BigInt), 8 (floating-point-caution: 960/1200 vectors, 1 drift fails, 10/10 BigInt), and 8 (goldberg-bigint-hamilton-basis: 963/1200 vectors, 2 drift fails, 10/10 BigInt; +1 valid / -2 vs caution, +4/-1 vs direct, cost/pass ratio 0.88x).",
+      "finding": "Direct passed 5/10 tasks (624 consecutive passes summed across tasks, 629 vectors attempted, 5 output mismatches, 5 builds with BigInt markers). Caution passed 8/10 tasks (960 consecutive passes summed across tasks, 961 vectors attempted, 1 output mismatch, 10 builds with BigInt markers). Rational guidance passed 8/10 tasks (963 consecutive passes summed across tasks, 965 vectors attempted, 2 output mismatches, 10 builds with BigInt markers). Rational guidance had +1 valid / -2 vs caution and +4/-1 vs direct. Cost per pass relative to caution was 0.88x.",
       "next": "Retire exact BigInt rational basis prompting on this route due to regressions below control."
     },
     "mistralai/mistral-5-nano": {
       "direct": {
         "passes": 8,
         "totalVectorsPassed": 960,
+        "vectorsAttempted": 962,
         "numericalDriftFails": 0,
         "bigintTypeMixFails": 0,
         "runtimeThrows": 2,
@@ -199,6 +206,7 @@
       "floating-point-caution": {
         "passes": 5,
         "totalVectorsPassed": 601,
+        "vectorsAttempted": 606,
         "numericalDriftFails": 3,
         "bigintTypeMixFails": 2,
         "runtimeThrows": 0,
@@ -211,6 +219,7 @@
       "goldberg-bigint-hamilton-basis": {
         "passes": 7,
         "totalVectorsPassed": 840,
+        "vectorsAttempted": 843,
         "numericalDriftFails": 2,
         "bigintTypeMixFails": 0,
         "runtimeThrows": 1,
@@ -235,10 +244,10 @@
         "reasons": []
       },
       "decision": "hold",
-      "finding": "Passes out of 10: 8 (direct: 960/1200 vectors, 0 drift fails, 10/10 BigInt), 5 (floating-point-caution: 601/1200 vectors, 3 drift fails, 10/10 BigInt), and 7 (goldberg-bigint-hamilton-basis: 840/1200 vectors, 2 drift fails, 10/10 BigInt; +3 valid / -1 vs caution, +2/-3 vs direct, cost/pass ratio 0.71x).",
+      "finding": "Direct passed 8/10 tasks (960 consecutive passes summed across tasks, 962 vectors attempted, 0 output mismatches, 10 builds with BigInt markers). Caution passed 5/10 tasks (601 consecutive passes summed across tasks, 606 vectors attempted, 3 output mismatches, 10 builds with BigInt markers). Rational guidance passed 7/10 tasks (840 consecutive passes summed across tasks, 843 vectors attempted, 2 output mismatches, 10 builds with BigInt markers). Rational guidance had +3 valid / -1 vs caution and +2/-3 vs direct. Cost per pass relative to caution was 0.71x.",
       "next": "Hold exact BigInt rational basis prompting on this route; evaluate multi-file TypeScript ledger modules."
     }
   },
-  "finding": "Across 90 prospective builds ($0.0497, 0 cutoffs, 3,600 vector checks/arm), generic floating-point-caution backfired (17/30 direct -> 13/30 caution) by triggering improvised BigInt/Number type-mixing throws on HY4.1 Flash (4/10 -> 0/10) and Mistral 5 Nano (8/10 -> 5/10), while lifting DeepSeek V4.1 (5/10 -> 8/10). Explicit Goldberg-Fourier-Hamilton BigInt rational basis eliminated 100% of BigInt type-mix crashes (0/30) and lifted pooled passes to 22/30 (73.3%, 2,651/3,600 vectors): jumping HY4.1 Flash to 7/10 (+7/0 vs caution, +5/-2 vs direct at 0.57x direct cost/pass; held mechanically because 0/10 control has undefined cost/pass), tying 8/10 on DeepSeek V4.1 (+4/-1 vs 5/10 direct at 0.73x direct and 0.88x caution cost/pass; retired vs caution), and recovering Mistral 5 Nano to 7/10 (+3/-1 vs caution at 0.71x cost/pass; held below 8/10 direct).",
-  "next": "Retain domain-gated Goldberg-Fourier-Hamilton BigInt rational basis specifically for HY4.1 Flash (where generic floating-point caution collapses 4/10 -> 0/10 via BigInt/Number type-mix crashes, and replicate against direct as primary[0] so cost/pass ratio is finite), use lightweight floating-point caution on DeepSeek V4.1 Flash (5/10 -> 8/10), and leave Mistral 5 Nano unguided (8/10 direct) on exact decimal settlement tasks."
+  "finding": "Across 90 builds ($0.0497), rational guidance passed 22/30 tasks, compared with 17/30 for direct and 13/30 for caution. The grader stops at the first failure in each build. Exceptions mentioning BigInt occurred in 0 rational, 2 direct and 5 caution builds. HY4.1 Flash passed 7/10 with rational guidance but had no caution passes for a cost comparison. DeepSeek tied caution at 8/10 with one valid gain and two losses. Mistral passed 7/10, below 8/10 for direct.",
+  "next": "Compare rational guidance with direct as the primary control on HY4.1 Flash. Retain caution on DeepSeek and direct on Mistral for follow-up comparisons."
 }
