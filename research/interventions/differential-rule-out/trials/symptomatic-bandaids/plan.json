@@ -1,0 +1,50 @@
+{
+  "id": "symptomatic-bandaids",
+  "design": "prospective",
+  "stage": "decision",
+  "field": "Clinical diagnostic medicine (Elstein, Shulman & Sprafka 1978; Mamede et al. 2010 JAMA)",
+  "mechanism": "Before emitting a repair patch, enumerate 3 distinct candidate repairs (explicitly including the most obvious localized fix as Candidate A plus structural alternatives) and subject each candidate to a concrete disconfirming contract scenario to rule out symptomatic band-aids prior to code emission.",
+  "hypothesis": "Structured differential disconfirmation reduces premature diagnostic closure on visible-test-passing band-aids and increases full-contract passes over a matched root-cause chain-of-thought control that only explains the failure and verifies confirming smoke tests.",
+  "trigger": "Single-pass bug repair on a 65-95 line stateful JavaScript module given a domain contract, 1 failing bug-report trace, and 3 passing public smoke tests where a localized edit clears all 4 visible tests while breaking a coupled conservation, soft-cap, aliasing, or rollback invariant.",
+  "arms": {
+    "direct-fix": "Output the repaired JavaScript function directly in a fenced js code block from the contract, buggy module, failing bug report, and 3 smoke tests.",
+    "root-cause-cot": "Matched active CoT control: write a step-by-step root-cause analysis of why the bug report fails and verify the fix against the 3 passing smoke tests before outputting the fenced js code block.",
+    "differential-rule-out": "Clinical Disconfirmation Matrix: enumerate 3 candidate repairs (Candidate A = obvious local patch, Candidates B/C = structural alternatives), construct 1 concrete disconfirming contract scenario per candidate to rule out band-aids, then output the surviving fenced js code block."
+  },
+  "primary": [
+    "root-cause-cot",
+    "differential-rule-out"
+  ],
+  "tasks": [
+    "quota-forest-move",
+    "shard-rack-swap",
+    "build-dag-retarget",
+    "escrow-hold-capture",
+    "bimap-endpoint-takeover",
+    "worker-slot-handoff",
+    "router-table-remount",
+    "switch-vlan-reconfigure",
+    "config-cascade-patch",
+    "breaker-pool-rebalance"
+  ],
+  "models": [
+    "meta/muse-ember-1.1",
+    "tencent/hy4.1-flash",
+    "deepseek/deepseek-v4.1-flash-1214",
+    "mistralai/mistral-5-nano"
+  ],
+  "seed": 418273,
+  "repeats": 1,
+  "settings": "OpenRouter pinned to meta, tencent/fp8, pareto-inference/fp8, and mistral/contributor in model order, allow_fallbacks: false, strict provider attribution check. Reasoning effort: minimal on Meta and Mistral, none on Tencent HY4.1 Flash (preventing hidden-CoT length cutoffs), low on DeepSeek. Fresh user-only calls, temperature 0.2, max_tokens 24000, fenced js extraction, concurrency 3.",
+  "budgetUsd": 0.35,
+  "source": "From main at bc5ae46c. Ten synthetic stateful JS modules authored after disjoint scratch calibration; each task verified offline in check.mjs to ensure buggyCode fails the bug report and passes 3 smoke tests, decoyCode passes all 4 visible tests and fails hidden invariants, and oracleCode passes all tests.",
+  "outcome": "P requires passing 100% of visible (1 bug + 3 smoke) and hidden invariant tests in an isolated VM sandbox. Record clearedBug, passedSmoke, passedVisible, passedHidden, symptomatic bandAidTrap (passedVisible && !passedHidden), invalid replies (I), cutoffs (C), and live USD cost per call.",
+  "criteria": {
+    "minNetGains": 2,
+    "minImprovedTasks": 2,
+    "maxLosses": 1,
+    "maxCostPerPassRatio": 1.75
+  },
+  "decision": "Assess per model against primary control root-cause-cot. Advance only if all registered criteria hold (status === 'promising', i.e. >=2 net valid gains on >=2 distinct tasks, <=1 loss, cost per pass <=1.75x root-cause-cot) and passes >= direct-fix passes. Retire if net valid gains minus losses <= -2 against root-cause-cot and passes <= direct-fix. Otherwise hold.",
+  "limits": "Ten single-file stateful JavaScript modules (65-95 lines), one draw per model/task/arm, single-turn repair without interactive test execution. Measures pre-edit diagnostic disconfirmation rather than multi-turn repository exploration."
+}

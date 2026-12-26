@@ -1,0 +1,50 @@
+{
+  "id": "collateral-regressions",
+  "design": "prospective",
+  "stage": "decision",
+  "field": "Causal epidemiology (Lipsitch, Tchetgen Tchetgen & Cohen, Epidemiology 2010: negative control exposures and outcomes)",
+  "mechanism": "Before emitting a bug-repair patch, construct 2 paired epidemiological negative-control inputs matching all surface covariates of the failing bug report except flipping one causal contract predicate so the opposite/pre-patch branch must stay preserved, and trace the candidate edit against both negative controls.",
+  "hypothesis": "Paired negative-control tracing detects over-broad guard relaxations and precedence inversions that positive reproduction tracing misses, increasing full-contract passes over a matched positive-reproduction active control.",
+  "trigger": "Single-pass bug repair on a boundary, permission, sanitizer, retry, or cache-invalidation JavaScript module where the failing bug report co-presents multiple surface attributes alongside the true causal trigger.",
+  "arms": {
+    "direct-fix": "Output the repaired JavaScript function directly in a fenced js code block from the contract, buggy module, failing bug report, and 3 smoke tests.",
+    "positive-repro-trace": "Matched active reproduction control: write 2 additional positive reproduction variants that also trigger the bug and trace the fix across them and the 3 smoke tests before outputting the fenced js code block.",
+    "negative-control-pair": "Epidemiological negative-control probes: construct 2 paired negative controls matching every surface attribute of the failing bug report except flipping one causal contract condition so pre-patch rejection/isolation must remain preserved; trace the edit across the bug report and both negative controls before outputting the fenced js code block."
+  },
+  "primary": [
+    "positive-repro-trace",
+    "negative-control-pair"
+  ],
+  "tasks": [
+    "jwt-audience-leeway",
+    "semver-hotfix-gate",
+    "glob-secret-ignore",
+    "retry-backoff-classifier",
+    "csv-formula-escape",
+    "tenant-cache-purge",
+    "oauth-redirect-match",
+    "feature-flag-override",
+    "ingress-health-exempt",
+    "merge-patch-acl"
+  ],
+  "models": [
+    "meta/muse-ember-1.1",
+    "tencent/hy4.1-flash",
+    "deepseek/deepseek-v4.1-flash-1214",
+    "mistralai/mistral-5-nano"
+  ],
+  "seed": 739104,
+  "repeats": 1,
+  "settings": "OpenRouter pinned to meta, tencent/fp8, pareto-inference/fp8, and mistral/contributor in model order, allow_fallbacks: false, strict provider attribution check. Reasoning effort: minimal on Meta and Mistral, none on Tencent HY4.1 Flash (preventing hidden-CoT length cutoffs), low on DeepSeek. Fresh user-only calls, temperature 0.2, max_tokens 24000, fenced js extraction, concurrency 3.",
+  "budgetUsd": 0.35,
+  "source": "From main at bc5ae46c. Ten synthetic boundary/security/policy JS modules authored after disjoint scratch calibration; each task verified offline in check.mjs to ensure buggyCode fails the bug report and passes 3 smoke tests, decoyCode passes all 4 visible tests plus positive-generalization tests while failing negative-control tests, and oracleCode passes 100%.",
+  "outcome": "P requires passing 100% of visible (1 bug + 3 smoke), positive-generalization, and epidemiological negative-control tests in an isolated VM sandbox. Record clearedBug, passedSmoke, passedVisible, passedPosGen, passedNegCtrl, collateralShift (passedVisible && !passedNegCtrl), invalid replies (I), cutoffs (C), and live USD cost per call.",
+  "criteria": {
+    "minNetGains": 2,
+    "minImprovedTasks": 2,
+    "maxLosses": 1,
+    "maxCostPerPassRatio": 1.75
+  },
+  "decision": "Assess per model against primary control positive-repro-trace. Advance only if all registered criteria hold (status === 'promising', i.e. >=2 net valid gains on >=2 distinct tasks, <=1 loss, cost per pass <=1.75x positive-repro-trace) and passes >= direct-fix passes. Retire if net valid gains minus losses <= -2 against positive-repro-trace and passes <= direct-fix. Otherwise hold.",
+  "limits": "Ten single-file JavaScript policy/boundary modules, one draw per model/task/arm, single-turn repair without an interactive test runner. Measures pre-patch negative-control test construction rather than repository-wide regression suites."
+}

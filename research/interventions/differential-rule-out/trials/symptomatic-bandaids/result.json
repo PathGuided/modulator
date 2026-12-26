@@ -1,0 +1,322 @@
+{
+  "planHash": "d9f28fc5e715ef44199f823ac0b7ec7a545531a8d7655423d96915121a9a794a",
+  "date": "2026-12-26",
+  "scores": [
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "direct-fix",
+      "marks": "PPPFFPPPPP",
+      "usd": 0.004230046,
+      "elapsedMs": 28520
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "root-cause-cot",
+      "marks": "PPPFFPFPPP",
+      "usd": 0.0060890879999999994,
+      "elapsedMs": 44199
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "differential-rule-out",
+      "marks": "PFPFFPPPPP",
+      "usd": 0.00723589,
+      "elapsedMs": 57265
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "direct-fix",
+      "marks": "PFPFPPFPPF",
+      "usd": 0.0017200545000000001,
+      "elapsedMs": 48823
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "root-cause-cot",
+      "marks": "FFPFFFFPPF",
+      "usd": 0.0026946525000000002,
+      "elapsedMs": 91308
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "differential-rule-out",
+      "marks": "PFPFFPFPPP",
+      "usd": 0.003122552,
+      "elapsedMs": 104905
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "direct-fix",
+      "marks": "PPPFPPPPPP",
+      "usd": 0.00567691254,
+      "elapsedMs": 195115
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "root-cause-cot",
+      "marks": "PPPFFPPPPP",
+      "usd": 0.0104184828,
+      "elapsedMs": 359644
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "differential-rule-out",
+      "marks": "PPPFPPPPPP",
+      "usd": 0.016058034792,
+      "elapsedMs": 609423
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "direct-fix",
+      "marks": "PPPFPPPPPP",
+      "usd": 0.003579732,
+      "elapsedMs": 89203
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "root-cause-cot",
+      "marks": "PPPFPPPPPP",
+      "usd": 0.00657707,
+      "elapsedMs": 175147
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "differential-rule-out",
+      "marks": "PPPFPPPPPP",
+      "usd": 0.012751146,
+      "elapsedMs": 371510
+    }
+  ],
+  "byModel": {
+    "meta/muse-ember-1.1": {
+      "directFix": {
+        "passes": 8,
+        "size": 10,
+        "usd": 0.004230046,
+        "perPass": 0.00052875575,
+        "clearedBug": 10,
+        "passedVisible": 10,
+        "bandAidTraps": 2,
+        "invalid": 0,
+        "cutoffs": 0,
+        "meanOutTokens": 1131
+      },
+      "rootCauseCot": {
+        "passes": 7,
+        "size": 10,
+        "usd": 0.0060890879999999994,
+        "perPass": 0.0008698697142857142,
+        "clearedBug": 10,
+        "passedVisible": 10,
+        "bandAidTraps": 3,
+        "invalid": 0,
+        "cutoffs": 0,
+        "meanOutTokens": 1637
+      },
+      "differentialRuleOut": {
+        "passes": 7,
+        "size": 10,
+        "usd": 0.00723589,
+        "perPass": 0.0010336985714285713,
+        "clearedBug": 9,
+        "passedVisible": 9,
+        "bandAidTraps": 2,
+        "invalid": 0,
+        "cutoffs": 0,
+        "meanOutTokens": 1892
+      },
+      "vsRootCauseCot": {
+        "gains": 1,
+        "validGains": 1,
+        "losses": 1,
+        "netValidGains": 0,
+        "improvedTasks": 1,
+        "costRatio": 1.188337235395514
+      },
+      "vsDirectFix": {
+        "gains": 0,
+        "validGains": 0,
+        "losses": 1,
+        "netValidGains": -1,
+        "improvedTasks": 0,
+        "costRatio": 1.9549642182209295
+      },
+      "decision": "hold",
+      "finding": "Full-contract passes out of 10 (direct-fix / root-cause-cot / differential-rule-out): 8, 7, 7; symptomatic band-aid traps: 2, 3, 2 (vs root-cause-cot: +1/-1).",
+      "next": "Hold default adoption on this route; test selective triggering only after an initial patch fails hidden or invariant checks."
+    },
+    "tencent/hy4.1-flash": {
+      "directFix": {
+        "passes": 6,
+        "size": 10,
+        "usd": 0.0017200545000000001,
+        "perPass": 0.00028667575,
+        "clearedBug": 10,
+        "passedVisible": 10,
+        "bandAidTraps": 4,
+        "invalid": 0,
+        "cutoffs": 0,
+        "meanOutTokens": 892
+      },
+      "rootCauseCot": {
+        "passes": 3,
+        "size": 10,
+        "usd": 0.0026946525,
+        "perPass": 0.0008982174999999999,
+        "clearedBug": 10,
+        "passedVisible": 9,
+        "bandAidTraps": 6,
+        "invalid": 0,
+        "cutoffs": 0,
+        "meanOutTokens": 1576
+      },
+      "differentialRuleOut": {
+        "passes": 6,
+        "size": 10,
+        "usd": 0.003122552,
+        "perPass": 0.0005204253333333333,
+        "clearedBug": 8,
+        "passedVisible": 8,
+        "bandAidTraps": 2,
+        "invalid": 0,
+        "cutoffs": 0,
+        "meanOutTokens": 1853
+      },
+      "vsRootCauseCot": {
+        "gains": 3,
+        "validGains": 3,
+        "losses": 0,
+        "netValidGains": 3,
+        "improvedTasks": 3,
+        "costRatio": 0.5793979001002912
+      },
+      "vsDirectFix": {
+        "gains": 1,
+        "validGains": 1,
+        "losses": 1,
+        "netValidGains": 0,
+        "improvedTasks": 1,
+        "costRatio": 1.815379687097124
+      },
+      "decision": "advance",
+      "finding": "Full-contract passes out of 10 (direct-fix / root-cause-cot / differential-rule-out): 6, 3, 6; symptomatic band-aid traps: 4, 6, 2 (vs root-cause-cot: +3/-0).",
+      "next": "Validate differential disconfirmation inside multi-turn Pi repair sessions after a failing test run."
+    },
+    "deepseek/deepseek-v4.1-flash-1214": {
+      "directFix": {
+        "passes": 9,
+        "size": 10,
+        "usd": 0.00567691254,
+        "perPass": 0.00063076806,
+        "clearedBug": 10,
+        "passedVisible": 10,
+        "bandAidTraps": 1,
+        "invalid": 0,
+        "cutoffs": 0,
+        "meanOutTokens": 2431
+      },
+      "rootCauseCot": {
+        "passes": 8,
+        "size": 10,
+        "usd": 0.0104184828,
+        "perPass": 0.00130231035,
+        "clearedBug": 10,
+        "passedVisible": 10,
+        "bandAidTraps": 2,
+        "invalid": 0,
+        "cutoffs": 0,
+        "meanOutTokens": 4549
+      },
+      "differentialRuleOut": {
+        "passes": 9,
+        "size": 10,
+        "usd": 0.016058034792,
+        "perPass": 0.001784226088,
+        "clearedBug": 10,
+        "passedVisible": 10,
+        "bandAidTraps": 1,
+        "invalid": 0,
+        "cutoffs": 0,
+        "meanOutTokens": 7147
+      },
+      "vsRootCauseCot": {
+        "gains": 1,
+        "validGains": 1,
+        "losses": 0,
+        "netValidGains": 1,
+        "improvedTasks": 1,
+        "costRatio": 1.3700467695737808
+      },
+      "vsDirectFix": {
+        "gains": 0,
+        "validGains": 0,
+        "losses": 0,
+        "netValidGains": 0,
+        "improvedTasks": 0,
+        "costRatio": 2.828656365384132
+      },
+      "decision": "hold",
+      "finding": "Full-contract passes out of 10 (direct-fix / root-cause-cot / differential-rule-out): 9, 8, 9; symptomatic band-aid traps: 1, 2, 1 (vs root-cause-cot: +1/-0).",
+      "next": "Hold default adoption on this route; test selective triggering only after an initial patch fails hidden or invariant checks."
+    },
+    "mistralai/mistral-5-nano": {
+      "directFix": {
+        "passes": 9,
+        "size": 10,
+        "usd": 0.003579732,
+        "perPass": 0.000397748,
+        "clearedBug": 10,
+        "passedVisible": 10,
+        "bandAidTraps": 1,
+        "invalid": 0,
+        "cutoffs": 0,
+        "meanOutTokens": 2524
+      },
+      "rootCauseCot": {
+        "passes": 9,
+        "size": 10,
+        "usd": 0.00657707,
+        "perPass": 0.0007307855555555555,
+        "clearedBug": 10,
+        "passedVisible": 10,
+        "bandAidTraps": 1,
+        "invalid": 0,
+        "cutoffs": 0,
+        "meanOutTokens": 5051
+      },
+      "differentialRuleOut": {
+        "passes": 9,
+        "size": 10,
+        "usd": 0.012751146,
+        "perPass": 0.0014167939999999999,
+        "clearedBug": 10,
+        "passedVisible": 10,
+        "bandAidTraps": 1,
+        "invalid": 0,
+        "cutoffs": 0,
+        "meanOutTokens": 10115
+      },
+      "vsRootCauseCot": {
+        "gains": 0,
+        "validGains": 0,
+        "losses": 0,
+        "netValidGains": 0,
+        "improvedTasks": 0,
+        "costRatio": 1.9387274272586426
+      },
+      "vsDirectFix": {
+        "gains": 0,
+        "validGains": 0,
+        "losses": 0,
+        "netValidGains": 0,
+        "improvedTasks": 0,
+        "costRatio": 3.5620392811528903
+      },
+      "decision": "hold",
+      "finding": "Full-contract passes out of 10 (direct-fix / root-cause-cot / differential-rule-out): 9, 9, 9; symptomatic band-aid traps: 1, 1, 1 (vs root-cause-cot: +0/-0).",
+      "next": "Hold default adoption on this route; test selective triggering only after an initial patch fails hidden or invariant checks."
+    }
+  },
+  "finding": "Across 40 model-task pairs per arm, full-contract passes rose from 32/40 (direct-fix) and 27/40 (root-cause-cot) to 31/40 (differential-rule-out), while visible-only symptomatic band-aid traps shifted from 8/40 and 12/40 to 6/40 (1/4 routes met advancement criteria).",
+  "next": "Test conditional activation in multi-turn coding sessions when a localized repair touches a shared stateful invariant."
+}
