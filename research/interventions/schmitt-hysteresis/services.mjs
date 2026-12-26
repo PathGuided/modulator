@@ -373,12 +373,12 @@ export const POLICIES = {
       if (history.length === 0) return MODELS[0];
       const last = history[history.length - 1];
       const currentTier = MODELS.indexOf(last.model);
-      
+
       if (last.pass) {
         // Success: de-escalate one tier (lower threshold = 1 success)
         return MODELS[Math.max(0, currentTier - 1)];
       }
-      
+
       // Failure: check consecutive failures at current tier
       let consecutiveFailures = 0;
       for (let i = history.length - 1; i >= 0; i--) {
@@ -388,12 +388,12 @@ export const POLICIES = {
           break;
         }
       }
-      
+
       // Upper threshold = 2 consecutive failures → escalate
       if (consecutiveFailures >= 2) {
         return MODELS[Math.min(currentTier + 1, MODELS.length - 1)];
       }
-      
+
       // Stay at current tier
       return last.model;
     },

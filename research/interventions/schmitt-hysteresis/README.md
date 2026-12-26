@@ -1,6 +1,8 @@
 # Can Schmitt-trigger hysteresis reduce model escalation costs without losing pass rate?
 
-**Advance: hysteresis achieves 100% pass rate (6/6) at 42% lower cost per pass than immediate escalation ($0.000026 vs $0.000045).** Across 6 tasks × 3 escalation policies with up to 3 attempts each ($0.00065 total), dual-threshold escalation (escalate after 2 consecutive failures, de-escalate after 1 success) matches immediate escalation's pass rate while avoiding unnecessary upgrades.
+**Hold.** Hysteresis passed six tasks and fixed-cheap passed five. The only difference was an invalid final reply from fixed-cheap. That leaves zero qualifying gains and zero improved tasks under the [registered criteria](trials/hysteresis-escalation/plan.json).
+
+Hysteresis and immediate escalation both passed all six tasks. Hysteresis cost 42% less per pass in this sample. Only one task reached a retry in those two arms, and the candidate never switched tiers.
 
 > **Distinction from [antiwindup-backpressure-control](../antiwindup-backpressure-control/README.md):** That intervention applies Schmitt trigger hysteresis as *prompt-level guidance* — teaching the model to implement hysteresis in the code it writes (e.g., hi/lo watermarks in a rate limiter). This intervention applies Schmitt trigger hysteresis as *model routing policy* — deciding which model tier processes each repair attempt. Different mechanism, same source metaphor.
 
@@ -22,9 +24,9 @@ This is an engineering analogy, not a claim about model internals. The question 
 
 Three escalation policies across 6 tasks (2 easy, 2 medium, 2 hard), each with up to 3 attempts at temperature 0.5:
 
-- **`fixed-cheap` (floor):** Always hy4.1-flash ($4.66/1B). Baseline cost floor, expected pass rate ceiling.
+- **`fixed-cheap` (floor):** Always hy4.1-flash ($4.66/1B). Control for the primary comparison.
 - **`immediate-escalate` (ceiling):** Escalate on every failure: hy4.1 → deepseek ($6.10/1B) → ember ($9.36/1B). Baseline cost ceiling.
-- **`hysteresis` (candidate):** Start at hy4.1. Escalate after 2 consecutive failures at a tier. De-escalate after 1 success. Prevents oscillation.
+- **`hysteresis` (candidate):** Start at hy4.1. Escalate after 2 consecutive failures at a tier. The policy would step down after one success, but the trial stops on the first pass.
 
 **Held constant:** task specifications, grading, max attempts (3), temperature (0.5), output contract.
 
@@ -34,13 +36,15 @@ Three escalation policies across 6 tasks (2 easy, 2 medium, 2 hard), each with u
 
 ## Results (`trials/hysteresis-escalation`)
 
-6 tasks × 3 policies, up to 3 attempts each. **$0.00065 total.**
+The [attempt histories](trials/hysteresis-escalation/observations.json) record 23 calls across 18 assignments, totaling **$0.0006480464**. Costs per pass include unsuccessful attempts.
 
-| Policy | Pass | Cost | Cost/Pass | Avg Attempts |
+| Policy | Pass | Cost | Cost/pass | Avg attempts |
 |--------|------|------|-----------|--------------|
-| `fixed-cheap` | 5/6 (83.3%) | $0.00022 | $0.000044 | 1.50 |
-| `immediate-escalate` | 6/6 (100%) | $0.00027 | $0.000045 | 1.17 |
-| **`hysteresis`** | **6/6 (100%)** | **$0.00016** | **$0.000026** | **1.17** |
+| `fixed-cheap` | 5/6 | $0.0002201995 | $0.00004404 | 1.50 |
+| `immediate-escalate` | 6/6 | $0.0002704579 | $0.00004508 | 1.17 |
+| `hysteresis` | 6/6 | $0.0001573890 | $0.00002623 | 1.17 |
+
+Hysteresis cost 0.596× as much per pass as fixed-cheap, within the 2× limit. On `medium-sliding-window-boundary`, fixed-cheap returned three invalid replies. The [scoring rule](../../trials/decisions.mjs) counts only a graded failure followed by a pass across arms (`F → P`) as a valid gain. This pair was `I → P`. There were no losses.
 
 ### Per-difficulty breakdown
 
@@ -50,28 +54,19 @@ Three escalation policies across 6 tasks (2 easy, 2 medium, 2 hard), each with u
 | `immediate-escalate` | 2/2 | 2/2 | 2/2 |
 | `hysteresis` | 2/2 | 2/2 | 2/2 |
 
-### Key finding: the cost savings mechanism
+### Where the cost difference arose
 
-On `medium-sliding-window-boundary`, hy4.1 produced invalid code (load-error) on attempt 1:
-- **immediate-escalate:** escalated to deepseek ($0.000126) which succeeded
-- **hysteresis:** retried hy4.1 ($0.000015) which succeeded on attempt 2 (temperature variation)
-
-That single task cost **8.4x more** with immediate escalation. Hysteresis avoided the unnecessary upgrade by giving the cheap model a second chance.
+On the sliding-window task, both immediate escalation and hysteresis received an invalid first reply. DeepSeek passed the retry for $0.0001260504. HY4.1 also passed the retry for $0.0000149485. Immediate escalation cost 8.43× as much for the retry and 4.35× as much for the complete task ($0.0001484454 versus $0.000034112).
 
 ### Limitations
 
-1. **Small sample:** 6 tasks, 3 policies. Need replication with more tasks.
-2. **Difficulty calibration was off:** hy4.1 solved the 'hard' tasks on first attempt. The cost savings came from medium tasks, not hard ones.
-3. **Temperature 0.5:** Introduces retry variation that may not reflect production (typically temperature 0). At temperature 0, retry may produce identical output, eliminating the hysteresis benefit.
-4. **Single differentiating task:** The cost savings are concentrated in one task (medium-sliding-window). More medium-difficulty tasks needed to confirm the effect.
-5. **Only 3 tiers:** More model tiers would create more complex hysteresis dynamics.
+- Six tasks, one run per arm and temperature 0.5 leave room for sampling variation. Fixed-cheap and hysteresis both used HY4.1 on every call. Their difference in passes cannot establish a benefit from switching tiers.
+- Both harder tasks passed on the first attempt in the two escalation arms. Fixed-cheap needed a second attempt on the event dispatcher.
+- Only immediate escalation switched models. No call reached Ember. Stopping on success precludes observing de-escalation, and the three-attempt limit leaves no call after a third failure.
 
 ### Next steps
 
-1. Replicate with 12+ tasks and better difficulty calibration
-2. Test at production temperature (0) to see if the effect persists
-3. Optimize the hysteresis threshold (N=2 vs N=3 consecutive failures)
-4. Test with more model tiers (4+)
+Replicate at temperature 0 on at least 12 tasks, including tasks that require two retries. To compare thresholds of two and three failures, allow a fourth attempt. To test de-escalation, use a design that continues after success.
 
 ## Offline reproduction
 

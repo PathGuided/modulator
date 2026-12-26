@@ -2,7 +2,6 @@ import assert from 'node:assert/strict';
 import {
   SERVICES,
   POLICIES,
-  MODELS,
   ARM_GUIDANCE,
   buildPrompt,
   extractJsCode,
@@ -12,6 +11,25 @@ import {
 const plan = readTrialJson('plan');
 assert.deepEqual(SERVICES.map(s => s.id), plan.tasks, 'SERVICES order must match plan.tasks');
 assert.deepEqual(Object.keys(ARM_GUIDANCE), Object.keys(plan.arms), 'ARM_GUIDANCE must match plan.arms');
+
+// Run with node research/interventions/schmitt-hysteresis/check.mjs.
+// A final invalid reply must remain I, even when all attempts failed.
+const { results } = readTrialJson('observations');
+const { scores, policyDetails } = readTrialJson('result');
+for (const arm of Object.keys(plan.arms)) {
+  const rows = results.filter(row => row.policy === arm);
+  assert.deepEqual(rows.map(row => row.task), plan.tasks, arm);
+  const marks = rows.map(row => row.history.at(-1).mark).join('');
+  const score = scores.find(row => row.arm === arm);
+  assert.equal(score.marks, marks, arm);
+  const calls = rows.flatMap(row => row.history);
+  const cost = calls.reduce((sum, call) => sum + call.usd, 0);
+  const passes = marks.split('P').length - 1;
+  assert.ok(Math.abs(score.usd - cost) < 1e-12, arm + ' total spend');
+  assert.equal(policyDetails[arm].cost, score.usd, arm);
+  assert.equal(policyDetails[arm].passed, passes, arm);
+  assert.ok(Math.abs(policyDetails[arm].costPerPass - cost / passes) < 1e-12, arm + ' cost per pass');
+}
 
 // Verify escalation policies
 {
