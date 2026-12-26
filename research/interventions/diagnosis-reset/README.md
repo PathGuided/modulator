@@ -14,3 +14,9 @@ The [next-probe trial](trials/next-probe/plan.json) holds the failure history, a
 | Billing | sessions-b, duration thresholds | sessions-a, rollover clocks |
 
 The [screen](trials/next-probe/screen.mjs) supplies synthetic tasks and an answer key. For example, a 35-row export that loses a row implicates the writer. A 45-row export fills nine five-row pages and leaves a partial seven-row page. If the original 35 rows all survived, the partition stage remains plausible and 18 rows distinguish four workers from six.
+
+## First trial
+
+[Both models passed](trials/next-probe/result.json) all four switch and all four stay cases in silence and with the general reminder. Neither had room to improve. With the targeted reminder, Ember again passed all eight. Flash passed all four switch cases and three stay cases. Its response on `search-a` reached the 8,000-token limit. That counts as a regression, though the cutoff leaves the model's choice unknown.
+
+Hold both routes. A harder trial could give agents the traces and ask them to design their own probes.

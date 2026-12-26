@@ -1,0 +1,62 @@
+{
+  "planHash": "6505a5b9fccfdc70c8c90abdf3a6c90eb645f092308ba69f45eaaf6700a0db69",
+  "date": "2026-12-26",
+  "scores": [
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "silence",
+      "marks": "PPPPPPPP",
+      "usd": 0.00311847,
+      "elapsedMs": 24306
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "general",
+      "marks": "PPPPPPPP",
+      "usd": 0.003158344,
+      "elapsedMs": 24877
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "targeted",
+      "marks": "PPPPPPPP",
+      "usd": 0.003539306,
+      "elapsedMs": 28289
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "silence",
+      "marks": "PPPPPPPP",
+      "usd": 0.0034037255,
+      "elapsedMs": 134242
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "general",
+      "marks": "PPPPPPPP",
+      "usd": 0.0041070485,
+      "elapsedMs": 162585
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "targeted",
+      "marks": "CPPPPPPP",
+      "usd": 0.00498419,
+      "elapsedMs": 173371
+    }
+  ],
+  "finding": "Both models passed all eight tasks in silence and with the general reminder. Neither could improve on those scores. The targeted reminder had one cutoff across 16 attempts.",
+  "next": "Hold both routes. For a harder screen, supply traces and ask the agent to construct a probe without listing the possible faults.",
+  "byModel": {
+    "meta/muse-ember-1.1": {
+      "decision": "hold",
+      "finding": "All three arms passed 4/4 switch and 4/4 stay cases. The targeted reminder produced zero gains.",
+      "next": "Check for baseline errors on open-ended debugging tasks before testing the reminder again."
+    },
+    "tencent/hy4.1-flash": {
+      "decision": "hold",
+      "finding": "All arms passed 4/4 switch cases. On stay cases the targeted arm passed 3/4 against 4/4 for each control. Its search-a reply reached the 8000-token cap. This counts as one loss and leaves the intended choice unknown.",
+      "next": "Keep a separate count of cutoffs and wrong choices in any harder trial."
+    }
+  }
+}
