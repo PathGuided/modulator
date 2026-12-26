@@ -12,6 +12,7 @@ The [holdout contract](grader-and-holdout-contract.md) defines blind grading, th
 
 | Document | Purpose |
 | --- | --- |
+| [Current pinned OpenRouter providers](../current-pinned-providers.md) | Officially supported pinned OpenRouter testing endpoints (`allow_fallbacks: false`), live pricing (`$/1B`), and verification rules for intervention trials. |
 | [Independent grading pilot](independent-pilot.md) | Compare final patches from stock Pi, static guidance, runtime rules and isolated review on two public tasks where local tests miss defects. |
 | [Behavior probes](../behavior-evaluation.md) | Rehearse a TypeScript verification gate and opposite pytest policies offline, then measure first decisions and recovery separately with a model chooser. |
 | [`timing-and-frontier-protocol.md`](timing-and-frontier-protocol.md) | Pre-registered experimental designs testing the **timing hypothesis** (5 fixed-text arms + separate live-facts test) and **product vs. frontier** value (4 arms including a rules-only ablation), with formulas, task-clustered uncertainty, margins, stopping rules, and `"not enough runs"` verdict criteria. |
