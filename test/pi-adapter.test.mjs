@@ -4733,3 +4733,73 @@ test('the finish names only the file that was edited when another changed file h
     assert.match(JSON.stringify(finish), new RegExp(`Unchecked: ${expected}\\.`), spelling);
   }
 });
+
+test('user_steer separates mid-session reminders from tool_result, respects silent mode, and tracks compaction carriers', async (t) => {
+  const { repoDir, scratchDir, cleanup } = makeTempGitRepo();
+  t.after(cleanup);
+  const registry = createDefaultRegistry();
+  const adapter = createPiAdapter({ cwd: repoDir, scratchDir, registry, mode: 'active', enforceCheckoutBoundary: false });
+  const engine = createEngine({
+    packs: [makePack('steer-rules', 'universal', [
+      { pack: 'universal', id: 'once', when: { event: 'tool_result', role: 'build', tool: ['read'] }, do: { tell: 'Keep reads clean.' }, limit: { per_session: 1, cooldown_turns: 0 } },
+    ])],
+    registry, capabilities: adapter.getCapabilities(), mode: 'active',
+  });
+  const steered = [];
+  const controller = createPiHookController({
+    adapter, engine, cwd: repoDir, role: 'build',
+    onUserSteer: (content, details) => steered.push({ content, details }),
+  });
+  const rt = createScriptedPiRuntime({ cwd: repoDir });
+  controller.attachToPi(rt.pi);
+  await rt.emit('session_start', { role: 'build', mode: 'active' });
+
+  // Active firing: tool_result stays 100% verbatim untouched; steer flushes on turn_end.
+  await rt.emit('turn_start', { turnCallCount: 1 });
+  const r1 = await rt.invokeTool({ toolCallId: 'steer-1', toolName: 'read', input: { path: 'src/a.js' }, execute: async () => ({ text: 'FILE_BODY_ONLY' }) });
+  assert.deepEqual(r1.result.content, [{ type: 'text', text: 'FILE_BODY_ONLY' }]);
+  assert.equal(steered.length, 0, 'not sent before turn_end');
+  await rt.emit('turn_end');
+  assert.equal(steered.length, 1);
+  assert.equal(steered[0].content, '[Modulator] Keep reads clean.');
+  assert.deepEqual(steered[0].details, { call_ids: ['steer-1'] });
+
+  // Limit prevents duplicate firing while the custom_message remains in context.
+  rt.ctx.sessionManager = {
+    getSessionId: () => 'pi-sess-001',
+    getEntries: () => [{ type: 'custom_message', customType: 'modulator-reminder', details: { call_ids: ['steer-1'] } }],
+    buildContextEntries: () => [{ type: 'custom_message', customType: 'modulator-reminder', details: { call_ids: ['steer-1'] } }],
+  };
+  await rt.emit('session_compact');
+  await rt.emit('turn_start', { turnCallCount: 1 });
+  await rt.invokeTool({ toolCallId: 'steer-2', toolName: 'read', input: { path: 'src/a.js' }, execute: async () => ({ text: 'FILE_BODY_2' }) });
+  await rt.emit('turn_end');
+  assert.equal(steered.length, 1, 'still in context so not repeated');
+
+  // Compaction drops the modulator-reminder custom_message -> rule re-arms cleanly!
+  rt.ctx.sessionManager = {
+    getSessionId: () => 'pi-sess-001',
+    getEntries: () => [{ type: 'custom_message', customType: 'modulator-reminder', details: { call_ids: ['steer-1'] } }],
+    buildContextEntries: () => [],
+  };
+  await rt.emit('session_compact');
+  await rt.emit('turn_start', { turnCallCount: 1 });
+  const r3 = await rt.invokeTool({ toolCallId: 'steer-3', toolName: 'read', input: { path: 'src/a.js' }, execute: async () => ({ text: 'FILE_BODY_3' }) });
+  assert.deepEqual(r3.result.content, [{ type: 'text', text: 'FILE_BODY_3' }]);
+  await rt.emit('turn_end');
+  assert.equal(steered.length, 2);
+  assert.deepEqual(steered[1].details, { call_ids: ['steer-3'] });
+
+  // Silent mode: zero steer deliveries even after compaction.
+  await rt.runCommand('modulator', 'silent');
+  rt.ctx.sessionManager = {
+    getSessionId: () => 'pi-sess-001',
+    getEntries: () => [{ type: 'custom_message', customType: 'modulator-reminder', details: { call_ids: ['steer-3'] } }],
+    buildContextEntries: () => [],
+  };
+  await rt.emit('session_compact');
+  await rt.emit('turn_start', { turnCallCount: 1 });
+  await rt.invokeTool({ toolCallId: 'steer-4', toolName: 'read', input: { path: 'src/a.js' }, execute: async () => ({ text: 'FILE_BODY_4' }) });
+  await rt.emit('turn_end');
+  assert.equal(steered.length, 2, 'silent mode never steers');
+});

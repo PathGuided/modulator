@@ -224,6 +224,7 @@ async function runV2PiSession({
 
     const events = [];
     const toolResults = [];
+    const reminderMessages = [];
     session.subscribe((event) => {
       events.push(event);
       if (event.type === 'message_end' && event.message.role === 'toolResult') {
@@ -235,9 +236,16 @@ async function runV2PiSession({
           isError: Boolean(event.message.isError),
           firstText: texts[0] ?? '',
           appendedTexts: texts.slice(1),
+          reminders: [],
           allTexts: texts,
           details: event.message.details ?? {},
         });
+      } else if (event.type === 'message_end' && event.message.role === 'custom' && event.message.customType === 'modulator-reminder') {
+        const text = typeof event.message.content === 'string'
+          ? event.message.content
+          : (event.message.content ?? []).filter((b) => b?.type === 'text').map((b) => String(b.text ?? '')).join('\n');
+        reminderMessages.push({ turnIndex: toolResults.length - 1, text, details: event.message.details ?? {} });
+        if (toolResults.length > 0) toolResults.at(-1).reminders.push(text);
       }
     });
 
@@ -256,6 +264,7 @@ async function runV2PiSession({
       contexts,
       events,
       toolResults,
+      reminderMessages,
       uiNotices,
       uiStatus,
       records,
@@ -407,9 +416,10 @@ test('v2 E2E: universal + stack + unapproved/approved/tampered .modulator/ team 
     assert.ok(explainNotice1.message.includes('batch-calls'));
     assert.ok(explainNotice1.message.includes('unapproved_pack'));
 
-    // Universal missing-path fired (NOT team override)
+    // Universal missing-path fired via separated user_steer (NOT team override, and 0 tool_result leaks)
+    assert.deepEqual(unapprovedRun.toolResults[0].appendedTexts, []);
     assert.ok(
-      unapprovedRun.toolResults[0].appendedTexts.some((t) => t.includes('Nearby entries:') && !t.includes('[acme-team]')),
+      unapprovedRun.toolResults[0].reminders.some((t) => t.includes('Nearby entries:') && !t.includes('[acme-team]')),
       'unapproved team override must NOT fire',
     );
     // Audit record persisted for unapproved team pack
@@ -438,8 +448,9 @@ test('v2 E2E: universal + stack + unapproved/approved/tampered .modulator/ team 
     assert.ok(explainNotice2);
     assert.ok(explainNotice2.message.includes('overridden by acme-team-pack'));
     assert.ok(explainNotice2.message.includes('team-edit-reminder <- acme-team-pack@1.0.0 [team]'));
+    assert.deepEqual(approvedRun.toolResults[0].appendedTexts, []);
     assert.ok(
-      approvedRun.toolResults[0].appendedTexts.some((t) => t.includes('[acme-team] Missing path!')),
+      approvedRun.toolResults[0].reminders.some((t) => t.includes('[acme-team] Missing path!')),
       'approved team pack override must deliver custom message',
     );
 
@@ -471,8 +482,9 @@ test('v2 E2E: universal + stack + unapproved/approved/tampered .modulator/ team 
       tamperedRun.uiNotices.some((n) => n.type === 'warning' && n.message.includes('changed digest')),
       'expected digest_changed warning on unapproved team pack modification',
     );
+    assert.deepEqual(tamperedRun.toolResults[0].appendedTexts, []);
     assert.ok(
-      tamperedRun.toolResults[0].appendedTexts.every((t) => !t.includes('[tampered-team]')),
+      tamperedRun.toolResults[0].reminders.every((t) => !t.includes('[tampered-team]')),
       'modified unapproved team pack must NOT fire',
     );
   } finally {
@@ -547,10 +559,11 @@ test('v2 E2E: active vs silent vs off mode — edit-mismatch, offload-large-outp
       'expected environment-facts start section in active build mode',
     );
 
-    // 1. edit-mismatch delivered current file excerpt
+    // 1. edit-mismatch delivered current file excerpt via separated user_steer
     assert.equal(active.toolResults[0].isError, true);
+    assert.deepEqual(active.toolResults[0].appendedTexts, []);
     assert.ok(
-      active.toolResults[0].appendedTexts.some((t) => t.includes('Current excerpt:') && t.includes("'/health'")),
+      active.toolResults[0].reminders.some((t) => t.includes('Current excerpt:') && t.includes("'/health'")),
       'expected edit-mismatch current file excerpt',
     );
 
@@ -569,9 +582,10 @@ test('v2 E2E: active vs silent vs off mode — edit-mismatch, offload-large-outp
     assert.ok(!largeRes.details.storedArtifactPath.startsWith(wsActive.dir), 'artifact must be outside repo checkout');
     assert.ok(largeRes.firstText.includes('FATAL_BOOM_MARKER'), 'offloaded pointer must preserve error lines');
 
-    // 4. ts-typecheck-before-finish armed and delivered reminder on TS edit
+    // 4. ts-typecheck-before-finish armed and delivered reminder on TS edit via separated user_steer
+    assert.deepEqual(active.toolResults[3].appendedTexts, []);
     assert.ok(
-      active.toolResults[3].appendedTexts.some((t) => t.includes('TypeScript inputs changed')),
+      active.toolResults[3].reminders.some((t) => t.includes('TypeScript inputs changed')),
       'expected ts-typecheck-before-finish reminder on src/app.ts edit',
     );
 
@@ -711,8 +725,9 @@ for (const role of ['chat', 'build']) {
       callTools(['write', { path: 'other.json', content: '{}' }]),
       finishReply,
     ]);
-    assert.deepEqual(unrelated.toolResults.map(r => r.appendedTexts), [
-      ['data.json appears truncated or syntactically incomplete (Unexpected end of JSON input). Rewrite the complete file cleanly.'],
+    assert.deepEqual(unrelated.toolResults.map(r => r.appendedTexts), [[], []]);
+    assert.deepEqual(unrelated.toolResults.map(r => r.reminders), [
+      ['[Modulator] data.json appears truncated or syntactically incomplete (Unexpected end of JSON input). Rewrite the complete file cleanly.'],
       [],
     ]);
     assert.equal(response(unrelated), 'unknown', 'writing another file does not follow the message');
@@ -724,7 +739,8 @@ for (const role of ['chat', 'build']) {
       callTools(['write', { path: file, content: complete }]),
       finishReply,
     ]);
-    assert.deepEqual(corrected.toolResults.map(r => r.appendedTexts.length), [1, 0, 0]);
+    assert.deepEqual(corrected.toolResults.map(r => r.appendedTexts.length), [0, 0, 0]);
+    assert.deepEqual(corrected.toolResults.map(r => r.reminders.length), [1, 0, 0]);
     assert.equal(response(corrected), 'within_window');
   });
 }
@@ -743,9 +759,10 @@ test('v2 E2E: a cut-off source write is reported until an edit completes the fil
       finishReply,
     ],
   });
-  assert.deepEqual(run.toolResults.map(r => r.appendedTexts), [
+  assert.deepEqual(run.toolResults.map(r => r.appendedTexts), [[], [], []]);
+  assert.deepEqual(run.toolResults.map(r => r.reminders), [
     [],
-    ['src/render.mjs appears truncated or syntactically incomplete (the file ends before the "{" on line 1 is closed). If it was cut off, keep the existing text and add only the rest.'],
+    ['[Modulator] src/render.mjs appears truncated or syntactically incomplete (the file ends before the "{" on line 1 is closed). If it was cut off, keep the existing text and add only the rest.'],
     [],
   ]);
   assert.equal(run.records.findLast(r => r.opportunity.rule_id === 'recover-truncated-write').response.status, 'within_window');
@@ -803,7 +820,8 @@ test('v2 E2E: a failed edit late in a long file shows the lines it was aimed at'
   };
 
   const active = await run('active');
-  const note = active.toolResults[0].appendedTexts.join('\n');
+  assert.deepEqual(active.toolResults[0].appendedTexts, []);
+  const note = active.toolResults[0].reminders.join('\n').replace(/^\[Modulator\] /, '');
   assert.match(note, /\n1802:   return state\.entries\.get\(state\.key\);\n/);
   assert.doesNotMatch(note, /setting0 /);
   const record = active.records.find(r => r.opportunity.rule_id === 'edit-mismatch');
@@ -812,6 +830,7 @@ test('v2 E2E: a failed edit late in a long file shows the lines it was aimed at'
 
   const silent = await run('silent');
   assert.deepEqual(silent.toolResults[0].appendedTexts, []);
+  assert.deepEqual(silent.toolResults[0].reminders, []);
   assert.equal(silent.records.find(r => r.opportunity.rule_id === 'edit-mismatch').delivery.injected_bytes, 0);
 });
 
@@ -826,7 +845,8 @@ test('v2 E2E: a truncated JSON file with comments is reported where it ends, not
       finishReply,
     ],
   });
-  assert.match(run.toolResults[0].appendedTexts.join('\n'), /tsconfig\.json appears truncated .*(?:end of JSON|after array element)/);
+  assert.deepEqual(run.toolResults[0].appendedTexts, []);
+  assert.match(run.toolResults[0].reminders.join('\n'), /tsconfig\.json appears truncated .*(?:end of JSON|after array element)/);
 });
 
 test('v2 E2E: isolated worktree Review runs outside builder checkout, returns findings for repair, and cleans up', async () => {
@@ -1043,7 +1063,7 @@ test('v2 E2E: MODULATOR_DISABLE_RULES adds to the config in Pi, PI_MODULATOR_DIS
       env,
     });
     return {
-      guided: toolResults[0].appendedTexts.length > 0,
+      guided: toolResults[0].reminders.length > 0,
       explain: uiNotices.map(n => n.message).find(m => m.includes('Disabled Rules')),
     };
   };
@@ -1390,7 +1410,9 @@ test('Pi loads the matching stack pack without configuration, applies it in buil
   });
   const [chatEdit, buildEdit, refused] = run.toolResults;
   assert.deepEqual(chatEdit.appendedTexts, []);
-  assert.ok(buildEdit.appendedTexts.some((text) => text.includes('TypeScript inputs changed')));
+  assert.deepEqual(chatEdit.reminders, []);
+  assert.deepEqual(buildEdit.appendedTexts, []);
+  assert.ok(buildEdit.reminders.some((text) => text.includes('TypeScript inputs changed')));
   assert.ok(refused.details.ruleIds.includes('ts-typecheck-before-finish'));
   const packs = run.uiNotices.filter(({ message }) => message.startsWith('engine: v2'))
     .map(({ message }) => message.match(/loaded because of ([^\]]+)/)?.[1]);
@@ -1475,8 +1497,9 @@ test('v2 keeps its rules and warns once when the records folder cannot be writte
   ]) {
     const run = await start(recordsDir, breakFolder);
     assert.equal(run.toolResults.length, 2);
-    for (const { appendedTexts } of run.toolResults) {
-      assert.ok(appendedTexts.some(text => text.includes('That path does not exist')), recordsDir);
+    for (const { appendedTexts, reminders } of run.toolResults) {
+      assert.deepEqual(appendedTexts, [], recordsDir);
+      assert.ok(reminders.some(text => text.includes('That path does not exist')), recordsDir);
     }
     assert.deepEqual(warnings(run).map(({ type, message }) => [type, message.includes(recordsDir)]), [['warning', true]]);
     const status = run.uiNotices.find(({ message }) => message.startsWith('engine: v2')).message;
@@ -1561,9 +1584,9 @@ test('v2 child review can see a whole diff larger than one result, past a line l
 
   const parts = [];
   const next = ctx => {
-    const last = ctx.messages.at(-1);
+    const last = ctx.messages.findLast(m => m.role === 'toolResult');
     let offset = 0;
-    if (last.role === 'toolResult') {
+    if (last?.role === 'toolResult') {
       const text = last.content[0].text;
       const more = /\n\[Characters \d+-\d+ of \d+\. The rest of the diff is not shown\. Call modulator_review_diff with offset=(\d+) to see it\.\]$/.exec(text);
       parts.push(more ? text.slice(0, more.index) : text);
@@ -1627,7 +1650,8 @@ test('v2 review is told to run a command only when it has a shell', async t => {
       ],
     });
     assert.equal(run.toolResults.length, 6);
-    return run.toolResults.flatMap(r => r.appendedTexts).filter(text => text.includes('live command')).length;
+    assert.deepEqual(run.toolResults.flatMap(r => r.appendedTexts), []);
+    return run.reminderMessages.filter(({ text }) => text.includes('live command')).length;
   };
   assert.equal(await probeNotes({ PI_MODULATOR_REVIEW_DEPTH: '1' }), 0, 'the isolated reviewer has no shell');
   assert.equal(await probeNotes({}), 1, 'a review session the user starts has one');
@@ -2835,7 +2859,8 @@ test('a compaction makes a once-per-session reminder available again only if it 
       ],
     });
     const reads = run.toolResults.filter(({ toolName }) => toolName === 'read');
-    assert.deepEqual(reads.map(({ allTexts }) => times(allTexts.join(), 'Style preference for JavaScript')), [1, 0, 1, 0]);
+    assert.deepEqual(reads.map(({ appendedTexts }) => appendedTexts.length), [0, 0, 0, 0]);
+    assert.deepEqual(reads.map(({ reminders }) => times(reminders.join(), 'Style preference for JavaScript')), [1, 0, 1, 0]);
     assert.equal(times(JSON.stringify(run.contexts.at(-1).messages), 'Style preference for JavaScript'), 1);
   } finally {
     workspace.cleanup();

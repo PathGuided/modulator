@@ -133,6 +133,8 @@ function stepsOf(messages) {
       }
       if (!block.text?.trim()) return [];
       if (message.role === 'assistant') return [`[you] ${block.text.trim()}`];
+      // Mid-session Modulator notes are compactable; rules can re-fire after shortening.
+      if (/^\[Modulator\] /.test(block.text.trimStart())) return [];
       return [protectedMessage(block.text) ? block.text : `[message] ${block.text}`];
     });
   });

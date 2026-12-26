@@ -142,6 +142,7 @@ async function runInProcessPi({
 
     const events = [];
     const toolResults = [];
+    const reminderMessages = [];
     session.subscribe(event => {
       events.push(event);
       if (event.type === 'message_end' && event.message.role === 'toolResult') {
@@ -151,6 +152,15 @@ async function runInProcessPi({
           isError: Boolean(event.message.isError),
           firstText: texts[0] ?? '',
           appendedTexts: texts.slice(1),
+          details: event.message.details ?? {},
+        });
+      } else if (event.type === 'message_end' && event.message.role === 'custom' && event.message.customType === 'modulator-reminder') {
+        const text = typeof event.message.content === 'string'
+          ? event.message.content
+          : (event.message.content ?? []).filter(b => b?.type === 'text').map(b => String(b.text ?? '')).join('\n');
+        reminderMessages.push({
+          turnIndex: toolResults.length - 1,
+          text,
           details: event.message.details ?? {},
         });
       }
@@ -165,6 +175,7 @@ async function runInProcessPi({
       observations: existsSync(studyLog) ? readFileSync(studyLog, 'utf8').trim().split('\n').map(JSON.parse) : [],
       events,
       toolResults,
+      reminderMessages,
       metrics: metricsFromEvents(events),
       activeTools: session.getActiveToolNames(),
       gitStatus: execFileSync('git', ['status', '--porcelain'], { cwd: dir, encoding: 'utf8' }),
@@ -424,14 +435,18 @@ test('Pi integration: study replays exact trigger text after the current and pre
   const msg = trigger.observations.find(row => row.rule_id === 'missing-path');
   assert.equal(msg?.status, 'delivered');
   assert.equal(msg.text, 'That path does not exist.');
-  assert.deepEqual(trigger.toolResults[0].appendedTexts, [msg.text]);
+  assert.deepEqual(trigger.toolResults[0].appendedTexts, []);
+  assert.deepEqual(trigger.reminderMessages.map(m => [m.turnIndex, m.text]), [[0, `[Modulator] ${msg.text}`]]);
   const replay = await run('t4-yoked-reminder', [{ ...msg, due_turn: msg.source_turn }]);
-  assert.deepEqual(replay.toolResults.map(r => r.appendedTexts), [[], [], [msg.text]]);
+  assert.deepEqual(replay.toolResults.map(r => r.appendedTexts), [[], [], []]);
+  assert.deepEqual(replay.reminderMessages.map(m => [m.turnIndex, m.text]), [[2, `[Modulator] ${msg.text}`]]);
   assert.equal(replay.observations.find(row => row.rule_id === 'missing-path').source_turn, 3);
   const live = await run('t2-live-facts');
-  assert.match(live.toolResults[0].appendedTexts[0], /Nearby entries/);
+  assert.deepEqual(live.toolResults[0].appendedTexts, []);
+  assert.match(live.reminderMessages[0]?.text ?? '', /Nearby entries/);
   const passive = await run('t0-none');
   assert.deepEqual(passive.toolResults.map(r => r.appendedTexts), [[], [], []]);
+  assert.deepEqual(passive.reminderMessages, []);
   assert.deepEqual(trigger.activeTools, passive.activeTools);
 });
 
@@ -450,7 +465,10 @@ test('Pi integration: study silences only the chosen rule', async () => {
     ],
   });
   assert.deepEqual(result.toolResults[0].appendedTexts, []);
-  assert.match(result.toolResults[1].appendedTexts[0], /Nearby entries/);
+  assert.deepEqual(result.toolResults[1].appendedTexts, []);
+  assert.equal(result.reminderMessages.length, 1);
+  assert.equal(result.reminderMessages[0].turnIndex, 1);
+  assert.match(result.reminderMessages[0].text, /Nearby entries/);
 });
 
 // node --test --test-name-pattern='candidate pack' test/pi-integration.test.mjs
@@ -493,7 +511,8 @@ test('Pi integration: a study candidate pack applies as an approved team pack an
       ],
     });
     assert.equal(presentAtFirstCall, false);
-    assert.deepEqual(result.toolResults[0].appendedTexts, [tell]);
+    assert.deepEqual(result.toolResults[0].appendedTexts, []);
+    assert.deepEqual(result.reminderMessages.map(m => m.text), [`[Modulator] ${tell}`]);
   } finally {
     rmSync(packDir, { recursive: true, force: true });
   }
@@ -578,7 +597,8 @@ test('Pi integration: an unread diff holds a build open only when a team pack tu
     cli('rule', 'digest', packPath, '--write');
     cli('trust', 'approve', '--repo', dir, '--state-dir', stateDir);
   });
-  assert.match(JSON.stringify(optedIn.toolResults[1].appendedTexts), reminder);
+  assert.deepEqual(optedIn.toolResults[1].appendedTexts, []);
+  assert.match(optedIn.reminderMessages.map(m => m.text).join('\n'), reminder);
   assert.equal(optedIn.contexts.length, 4, 'the first finish was refused once');
   assert.match(JSON.stringify(optedIn.contexts.at(-1).messages), refusal);
 });
@@ -625,7 +645,8 @@ test('Pi integration: a session without a UI warns once on stderr when records c
     ],
   });
   t.mock.restoreAll();
-  assert.ok(run.toolResults[0].appendedTexts.some(text => text.includes('That path does not exist')));
+  assert.deepEqual(run.toolResults[0].appendedTexts, []);
+  assert.ok(run.reminderMessages.some(m => m.text.includes('That path does not exist')));
   const warnings = written.filter(text => text.includes('records are not being saved'));
   assert.equal(warnings.length, 1);
   assert.ok(warnings[0].includes(file));

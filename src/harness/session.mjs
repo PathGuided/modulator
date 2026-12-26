@@ -11,6 +11,7 @@ import { BASH_TOOL, killGroups, runBash } from './bash.mjs';
 import { hangupStopsRun } from '../hangup.mjs';
 import { buildProtocol } from './behavior-protocol.mjs';
 import { changedFiles, compact, compactAt, estimateTokens, isTooLong, noteRequest } from './compaction.mjs';
+import { REMINDER_MESSAGE_TYPE } from '../adapters/pi/pi-hooks.mjs';
 import { startModulator } from './modulator.mjs';
 import { REVIEW_PROMPT, splitReport } from './review.mjs';
 import { SESSION_VERSION } from './saved-session.mjs';
@@ -126,10 +127,19 @@ export async function runSession({
     };
   }
 
+  const steerDetails = new WeakMap();
   log({ type: 'session', version: 3, id: sessionId, timestamp: now(), cwd });
   const { controller, startText, openGates, reviewRequired, canReviewAgain, parentLimits, events, unrestoredChecks, lastReview: restoredReview } = await startModulator({
     role, mode, cwd, repoPath, stacks, stateDir, scratchDir: join(runDir, 'scratch'), model, sessionId, reviewDepth, reviewRunner, onWarning,
     fileTools: fileTools.length > 0, saved, selfReview: !reviewReplaced,
+    onUserSteer: process.env.PI_MODULATOR_REMINDER_CHANNEL === 'tool_result'
+      ? null
+      : (text, details) => {
+          const message = { role: 'user', content: [{ type: 'text', text }], timestamp: Date.now() };
+          if (details) steerDetails.set(message, details);
+          messages.push(message);
+          logMessage(message);
+        },
     onDelivery: (event, actions, outcomes) => log({ type: 'modulator', timestamp: now(), event: event.type, actions, outcomes }),
   });
   if (parentLimits.max_spend_usd != null) spend.limit = Math.min(spend.limit, parentLimits.max_spend_usd);
@@ -475,7 +485,9 @@ export async function runSession({
       // A refused request has already started a turn but added no reply.
       const completed = reason === 'refused' ? turn - 1 : turn;
       compactedTurns = completed - messages.filter(message => message.role === 'assistant').length;
-      const entries = list => () => list.map(message => ({ type: 'message', message }));
+      const entries = list => () => list.map(message => steerDetails.has(message)
+        ? { type: 'custom_message', customType: REMINDER_MESSAGE_TYPE, details: steerDetails.get(message), message }
+        : { type: 'message', message });
       // Rules may repeat the reminders that are gone.
       controller.onSessionCompact({}, { sessionManager: { getEntries: entries(before), buildContextEntries: entries(messages) } });
       save();

@@ -321,7 +321,7 @@ async function complete(_model, context) {
     await new Promise((r) => setTimeout(r, ${delayMs}));
   }
 
-  const isTreatment = prompt.includes('Batch independent reads') || prompt.includes('npm run db:test-rollback');
+  const isTreatment = prompt.includes('one tool call per turn') || prompt.includes('npm run db:test-rollback');
   const customStopReason = ${JSON.stringify(stopReason)};
   const customErrorMessage = ${JSON.stringify(errorMessage)};
   let content;
@@ -386,7 +386,7 @@ describe('Prompt-Prefix Identity, URL/Pricing Helpers & Continuation Evaluator',
     assert.equal(control.promptPrefixSha256, treatment.promptPrefixSha256);
     assert.equal(control.injectedMessage, null);
     assert.equal(control.injectedBytes, 0);
-    assert.ok(treatment.injectedMessage.includes('Batch independent reads'));
+    assert.ok(treatment.injectedMessage.includes('one tool call per turn'));
     assert.ok(treatment.injectedBytes > 0);
     assert.equal(treatment.messages.length, control.messages.length + 1);
     assert.equal(
@@ -1211,7 +1211,7 @@ describe('OpenAI-Compatible Live Checkpoint Runner (local 127.0.0.1 mock HTTP se
         body: jsonBody,
       });
       const lastMsg = jsonBody.messages.at(-1);
-      const isTreatment = lastMsg?.role === 'user' && String(lastMsg.content).includes('Batch independent reads');
+      const isTreatment = lastMsg?.role === 'user' && String(lastMsg.content).includes('one tool call per turn');
 
       const toolCalls = isTreatment
         ? [
@@ -1283,7 +1283,7 @@ describe('OpenAI-Compatible Live Checkpoint Runner (local 127.0.0.1 mock HTTP se
       JSON.stringify(ctrlMsgs),
     );
     assert.equal(treatMsgs.at(-1).role, 'user');
-    assert.ok(treatMsgs.at(-1).content.includes('Batch independent reads'));
+    assert.ok(treatMsgs.at(-1).content.includes('one tool call per turn'));
 
     assert.equal(ctrl.prompt_prefix_sha256, treat.prompt_prefix_sha256);
     assert.equal(ctrl.outcome, 'miss');
@@ -1488,7 +1488,7 @@ describe('OpenAI-Compatible Live Checkpoint Runner (local 127.0.0.1 mock HTTP se
     let serverHits = 0;
     const { v1BaseUrl } = await startMockServer(({ res, jsonBody }) => {
       serverHits += 1;
-      const isTreatment = String(jsonBody.messages.at(-1)?.content ?? '').includes('Batch independent reads');
+      const isTreatment = String(jsonBody.messages.at(-1)?.content ?? '').includes('one tool call per turn');
       res.writeHead(200, { 'content-type': 'application/json' });
       res.end(
         JSON.stringify({
@@ -1713,7 +1713,7 @@ describe('OpenAI-Compatible Live Checkpoint Runner (local 127.0.0.1 mock HTTP se
         }
       }
 
-      const isTreatment = msgs.at(-1)?.role === 'user' && String(msgs.at(-1)?.content ?? '').includes('Batch independent reads');
+      const isTreatment = msgs.at(-1)?.role === 'user' && String(msgs.at(-1)?.content ?? '').includes('one tool call per turn');
       const toolCalls = isTreatment
         ? [
             { id: 'c1', type: 'function', function: { name: 'read', arguments: '{"path":"src/a.mjs"}' } },
@@ -1963,7 +1963,7 @@ describe('OpenAI-Compatible Live Checkpoint Runner (local 127.0.0.1 mock HTTP se
         res.end(JSON.stringify({ error: { message: 'Unknown message property: reasoning_content' } }));
         return;
       }
-      const isTreatment = jsonBody.messages.at(-1)?.role === 'user' && String(jsonBody.messages.at(-1).content).includes('Batch independent reads');
+      const isTreatment = jsonBody.messages.at(-1)?.role === 'user' && String(jsonBody.messages.at(-1).content).includes('one tool call per turn');
       res.writeHead(200, { 'content-type': 'application/json' });
       res.end(JSON.stringify({
         model: jsonBody.model,
@@ -2102,7 +2102,7 @@ describe('Isolated Pi CLI Checkpoint Runner (fake Pi shim)', () => {
       assert.equal(entry.hasModulatorEnv, false);
     }
     assert.ok(logs[1].prompt.startsWith(logs[0].prompt), 'treatment prompt must keep exact control prefix');
-    assert.ok(logs[1].prompt.slice(logs[0].prompt.length).includes('Batch independent reads'));
+    assert.ok(logs[1].prompt.slice(logs[0].prompt.length).includes('one tool call per turn'));
 
     // Timeout enforcement on hung Pi shim
     const slowLog = join(dir, 'slow.jsonl');
@@ -2533,7 +2533,7 @@ describe('CLI Integration (node scripts/screen-checkpoints.mjs --runner openai-c
           return;
         }
       }
-      const isTreatment = msgs.at(-1)?.role === 'user' && String(msgs.at(-1).content).includes('Batch independent reads');
+      const isTreatment = msgs.at(-1)?.role === 'user' && String(msgs.at(-1).content).includes('one tool call per turn');
       res.writeHead(200, { 'content-type': 'application/json' });
       res.end(JSON.stringify({
         model: jsonBody.model,
@@ -2634,7 +2634,7 @@ describe('CLI Integration (node scripts/screen-checkpoints.mjs --runner openai-c
         res.end(JSON.stringify({ error: { message: 'Unexpected DeepSeek-only field' } }));
         return;
       }
-      const isTreatment = jsonBody.messages.at(-1)?.role === 'user' && String(jsonBody.messages.at(-1).content).includes('Batch independent reads');
+      const isTreatment = jsonBody.messages.at(-1)?.role === 'user' && String(jsonBody.messages.at(-1).content).includes('one tool call per turn');
       res.writeHead(200, { 'content-type': 'application/json' });
       res.end(JSON.stringify({
         model: jsonBody.model,

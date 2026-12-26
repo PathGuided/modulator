@@ -49,7 +49,7 @@ function reviewEveryBuild(loaded) {
  * - `cleanup()`, which removes the copy. It is always called, and its result is not awaited.
  */
 export async function startModulator({
-  role, mode, cwd, repoPath, stacks, stateDir, scratchDir, model, sessionId, reviewDepth, reviewRunner, onDelivery, onWarning,
+  role, mode, cwd, repoPath, stacks, stateDir, scratchDir, model, sessionId, reviewDepth, reviewRunner, onDelivery, onWarning, onUserSteer = null,
   fileTools = false, saved = null, selfReview = true, createReviewWorkspace,
 }) {
   const registry = createDefaultRegistry();
@@ -92,7 +92,7 @@ export async function startModulator({
   let openGates = [];
   const events = [];
   const controller = createPiHookController({
-    adapter, engine, cwd, role, mode, reviewDepth, onDelivery, onWarning,
+    adapter, engine, cwd, role, mode, reviewDepth, onDelivery, onWarning, onUserSteer,
     retainEvents: false,
     fixHelp: null,
     rejectionHelp: 'Write one line per rejection in your final reply. For a requirement conflict use Rejected <number>: "<exact words from the task>". For a factual error use Rejected <number> evidence: <path>:<line>: <exact source text, 8+ characters>. The user must verify your interpretation.',
