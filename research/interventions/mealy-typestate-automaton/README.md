@@ -29,7 +29,7 @@ Predicted to outperform both `boolean-reset-hygiene` (primary active control) an
 
 ## First trial results (`multi-cycle-lifecycles`)
 
-Prospective 10-task, 3-arm decision trial (`planHash` `8e9674d9700a03320038d28d6145e502f491c2b157be54646d26d1b0012d89a2`, 120 cells, 2,050 multi-cycle event traces per arm, `$0.1210` total spend vs `$0.35` budget, `0` invalid outputs) across all four pinned OpenRouter routes (`allow_fallbacks: false`), primary comparison `boolean-reset-hygiene` vs `mealy-typestate-enum`:
+Prospective 10-task, 3-arm decision trial (`planHash` `8e9674d9700a03320038d28d6145e502f491c2b157be54646d26d1b0012d89a2`, 120 cells, 2,050 multi-cycle event traces per arm, `$0.1210` total spend vs `$0.35` budget, `2` runtime exceptions scored as invalid (`I`), `7` cutoffs (`C`)) across all four pinned OpenRouter routes (`allow_fallbacks: false`), primary comparison `boolean-reset-hygiene` vs `mealy-typestate-enum`:
 
 | Model (Pinned Route) | `direct` | `boolean-reset-hygiene` | `mealy-typestate-enum` | `F->P` vs `hygiene` | `F->P` vs `direct` | Moore Viol (`D/H/M`) | Timer Leaks (`D/H/M`) | Verdict |
 | --- | ---: | ---: | ---: | ---: | ---: | :---: | :---: | --- |
@@ -41,10 +41,21 @@ Prospective 10-task, 3-arm decision trial (`planHash` `8e9674d9700a03320038d28d6
 
 *\*On `mistralai/mistral-5-nano`, `6/6 (100%)` non-cutoff `mealy-typestate-enum` controllers passed all 205 traces; both losses vs `boolean-reset-hygiene` were `P -> C` `24,000`-token cutoffs caused by mandatory `minimal` reasoning token growth (`11,490 -> 13,027 -> 18,299` mean reasoning tokens).*
 
+### Scoring limitations
+
+The direct Tencent Kafka controller and the Mealy DeepSeek NVMe controller threw runtime exceptions. Both count as invalid under the registered outcome rule.
+
+Two frozen prompts allow conflicting interpretations on scored traces.
+
+- For `pcie-dma-ring-engine`, the prompt lists live operation and reset as the states that accept `UNQUIESCE`. The oracle also restores bus mastering from the paused state on four traces.
+- For `oauth-refresh-circuit-pool`, the prompt specifies both `UNMOUNTING_REJECT` and `UNAVAILABLE` for an API call during a refresh with a pending unmount. The oracle expects `UNMOUNTING_REJECT` on two traces.
+
+A single mismatch fails the entire controller. The scores retain the original oracle decisions. The records do not establish whether prompt interpretation contributed to regressions on these two tasks.
+
 ### Key mechanistic findings
 
 1. **100% architectural adoption & 70% reduction in Moore hardware interlock violations:** `36/36 (100%)` of non-cutoff `mealy-typestate-enum` replies implemented a centralized `transition(...)` helper (`0/40` in `direct`, `0/40` in `boolean-reset-hygiene`). Centralizing hardware actuator updates as a pure Moore function of `nextState` cut primary-failure interlock violations from **`10` (`boolean-reset-hygiene`) and `6` (`direct`) down to `3`** (`7 -> 2` on HY4.1 Flash; `3 -> 1` on DeepSeek V4.1 Flash). Notably, imperative `boolean-reset-hygiene` **worsened** hardware interlock violations (`6 -> 10`) because non-thinking models blindly reset already-off actuators on every transition.
-2. **Harel's (1987) flat-automaton superstate gap on cross-phase timers:** Both predicted harms in `README.md` materialized. When a lifecycle includes a background periodic timer (such as a session heartbeat, MMIO health check, or visibility-lease renewal) that must stay armed without resetting its cadence across sub-mode transitions (`LIVE <-> PAUSED <-> COMMITTING/FLR`), forbidding auxiliary sub-flags and atomically disposing `modeCtx` inside every 1D `transition(nextState, nextCtx)` caused models to accidentally cancel, re-arm, or orphan cross-phase timers (`timer_leak` rose `3 -> 8`, and Muse Ember 1.1 regressed `9/10 -> 7/10` despite fixing `nvme-wear-gc-controller`). As Harel (*Statecharts*, 1987) showed for sequential circuits, shared cross-phase timers belong to a parent **superstate**, not a flat 1D leaf state's disposable `modeCtx`.
+2. **Harel's (1987) flat-automaton superstate gap on cross-phase timers:** Both predicted harms in `README.md` materialized. When a lifecycle includes a background periodic timer (such as a session heartbeat, MMIO health check, or visibility-lease renewal) that must stay armed without resetting its cadence across sub-mode transitions (`LIVE <-> PAUSED <-> COMMITTING/FLR`), forbidding auxiliary sub-flags and atomically disposing `modeCtx` inside every 1D `transition(nextState, nextCtx)` may have led models to cancel, re-arm, or orphan cross-phase timers (`timer_leak` rose `3 -> 8`, and Muse Ember 1.1 regressed `9/10 -> 7/10` despite fixing `nvme-wear-gc-controller`). As Harel (*Statecharts*, 1987) showed for sequential circuits, shared cross-phase timers belong to a parent **superstate**, not a flat 1D leaf state's disposable `modeCtx`.
 3. **Mandatory-reasoning token tax on `mistralai/mistral-5-nano`:** Constructing an explicit 1D product enum and `(state, event.type)` table inflated `Mistral 5 Nano`'s mandatory `minimal` reasoning trace by `+59.3%` over `direct` (`11,490 -> 18,299` reasoning tokens), increasing `24,000`-token cutoffs from `1 -> 4` even though every completed `mealy-typestate-enum` response (`6/6`) passed `205/205` traces cleanly.
 4. **Actionable design synthesis:** Only `deepseek/deepseek-v4.1-flash-1214` (`reasoning: none`) gained over `boolean-reset-hygiene` (`3/10 -> 4/10`, `+3/-2` `F->P`, rescuing `gpu-mig-slice-scheduler`, `stripe-webhook-idempotency-worker`, and `optical-dwdm-amplifier-link`). Future work should decouple the **pure Moore actuator-posture synchronizer** (which reliably eliminated redundant/out-of-order hardware toggles) from flat 1D `modeCtx` timer disposal.
 

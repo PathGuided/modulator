@@ -26,7 +26,7 @@
     {
       "model": "tencent/hy4.1-flash",
       "arm": "direct",
-      "marks": "FFFFFPFPPF",
+      "marks": "FIFFFPFPPF",
       "usd": 0.0035692755,
       "elapsedMs": 138112
     },
@@ -61,7 +61,7 @@
     {
       "model": "deepseek/deepseek-v4.1-flash-1214",
       "arm": "mealy-typestate-enum",
-      "marks": "FFFFFFPPPP",
+      "marks": "FFFFIFPPPP",
       "usd": 0.0077128241399999995,
       "elapsedMs": 197562
     },
@@ -87,7 +87,7 @@
       "elapsedMs": 609024
     }
   ],
-  "finding": "Across 40 paired cells per arm (2,050 multi-cycle traces per arm, $0.1210 total spend), 36/36 non-cutoff mealy-typestate-enum submissions adopted a centralized transition(...) helper (vs 0/40 direct and 0/40 boolean-reset-hygiene) and slashed Moore hardware interlock violations by 70% vs boolean-reset-hygiene (10 -> 3; direct had 6). However, overall accuracy declined from 24/40 (60.0% direct) and 21/40 (52.5% boolean-reset-hygiene) to 18/40 (45.0% mealy-typestate-enum) for two structural reasons: (1) Harel's (1987) flat-automaton superstate gap—forbidding auxiliary sub-flags and atomically disposing modeCtx on every 1D enum change disrupted cross-phase periodic timers (heartbeats/leases spanning live/paused/barrier substates) and expanded product branches, regressing Muse Ember 1.1 (9/10 -> 7/10) and keeping HY4.1 Flash at 1/10 (vs 3/10 direct); and (2) on mandatory-reasoning Mistral 5 Nano, synthesizing the explicit product table inflated internal reasoning tokens by +59% (11.5k -> 18.3k), quadrupling 24k cutoffs (1 -> 4, 8/10 -> 6/10, though 6/6 completed replies passed). Only DeepSeek V4.1 Flash (reasoning:none) improved over boolean-reset-hygiene (3/10 -> 4/10, +3/-2 F->P, matching 4/10 direct).",
+  "finding": "Across 40 paired cells per arm (2,050 multi-cycle traces per arm, $0.1210 total spend), 36/36 non-cutoff mealy-typestate-enum submissions adopted a centralized transition(...) helper (vs 0/40 direct and 0/40 boolean-reset-hygiene) and slashed Moore hardware interlock violations by 70% vs boolean-reset-hygiene (10 -> 3; direct had 6). However, overall accuracy declined from 24/40 (60.0% direct) and 21/40 (52.5% boolean-reset-hygiene) to 18/40 (45.0% mealy-typestate-enum). Two submissions threw runtime exceptions and count as invalid. Timer leaks rose from 3 with boolean-reset-hygiene to 8 with the enum. Disposing modeCtx on each transition may have disrupted periodic timers that span phases. Ambiguous PCIe and OAuth instructions also affect six scored traces, so the scores cannot isolate the cause of those regressions. On Mistral 5 Nano, mean reasoning tokens rose from 11.5k to 18.3k and cutoffs rose from 1 to 4 compared with direct synthesis. All six completed enum submissions passed. Only DeepSeek V4.1 Flash (reasoning:none) improved over boolean-reset-hygiene (3/10 -> 4/10, +3/-2 F->P, matching 4/10 direct).",
   "next": "Retire flat 1D mealy-typestate-enum on Meta Muse Ember 1.1, Tencent HY4.1 Flash, and Mistral 5 Nano, and hold on DeepSeek V4.1 Flash 1214; decouple the pure Moore actuator-posture synchronizer (which cut interlock violations 10 -> 3) from flat 1D modeCtx timer replacement by testing Harel hierarchical superstate timer ownership.",
   "byModel": {
     "meta/muse-ember-1.1": {

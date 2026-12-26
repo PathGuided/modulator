@@ -64,6 +64,9 @@ if (existsSync(obsPath) || existsSync(resPath)) {
   assert.equal(obs.outcomes.length, plan.models.length * plan.tasks.length * Object.keys(plan.arms).length * plan.repeats);
 
   for (const row of obs.outcomes) {
+    if (row.failureKind === 'runtime_throw') {
+      assert.equal(row.mark, 'I', `Runtime exception must be invalid for ${row.model} / ${row.arm} / ${row.task}`);
+    }
     const expectedRoute = PINNED_PROVIDERS[row.model];
     assert.ok(expectedRoute, `Unknown model ${row.model}`);
     assert.ok(row.call && typeof row.call === 'object', 'Expected call receipt');

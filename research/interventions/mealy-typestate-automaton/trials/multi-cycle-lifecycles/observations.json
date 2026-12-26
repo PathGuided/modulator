@@ -1032,7 +1032,7 @@
       "repeat": 1,
       "task": "kafka-rebalance-consumer",
       "arm": "direct",
-      "mark": "F",
+      "mark": "I",
       "usd": 0.000381742,
       "elapsedMs": 68130,
       "call": {
@@ -1857,7 +1857,7 @@
       "repeat": 1,
       "task": "nvme-wear-gc-controller",
       "arm": "mealy-typestate-enum",
-      "mark": "F",
+      "mark": "I",
       "usd": 0.0010955295,
       "elapsedMs": 22861,
       "call": {
