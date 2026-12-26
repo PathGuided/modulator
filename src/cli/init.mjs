@@ -14,7 +14,7 @@ import {
 import { canonicalizeRepoPath, checkStoreFile, isPathInsideDir, writeFileAtomic } from '../packs/local-files.mjs';
 import { chooseWitness, listPiProviders } from './witness-auto.mjs';
 
-const HARNESSES = Object.freeze({ pi: 'Pi', dsh: 'DeepSeek Harness', opencode: 'OpenCode', kilo: 'Kilo Code', claude: 'Claude Code', codex: 'Codex', agy: 'Antigravity CLI', cursor: 'Cursor', hermes: 'Hermes Agent' });
+const HARNESSES = Object.freeze({ pi: 'Pi', dsh: 'DeepSeek Harness', opencode: 'OpenCode', kilo: 'Kilo Code', claude: 'Claude Code', codex: 'Codex', agy: 'Antigravity CLI', omp: 'omp', cursor: 'Cursor', hermes: 'Hermes Agent' });
 const MAX_USER_CONFIG_BYTES = 64 * 1024; // A larger file is ignored.
 const sourcePath = (path) => fileURLToPath(new URL(path, import.meta.url));
 
@@ -215,6 +215,13 @@ function nextSteps(id, { config, reviewModel, secondLook, witness, env }) {
         + 'The Antigravity CLI has no model review through Modulator.',
     };
   }
+  if (id === 'omp') {
+    return {
+      commands: [`OMP_MODULATOR_ROLE=build omp -e ${shellQuote(sourcePath('../adapters/omp/extension.mjs'))}`],
+      note: 'The extension runs in this session only. It needs Node.js 22.19 or later as "node", or its path in OMP_MODULATOR_NODE. '
+        + 'omp has no model review through Modulator.',
+    };
+  }
   if (id === 'cursor') {
     const adapter = pathToFileURL(sourcePath('../adapters/cursor/index.mjs')).href;
     const write = `import(${JSON.stringify(adapter)}).then(m => m.writeCursorHooks(process.argv[1]))`;
@@ -294,12 +301,12 @@ export async function cmdInit(flags, io, env = process.env) {
   if (stacks.length && !own) notes.push('The stacks list replaces automatic detection. Run "modulator init --force" after you add a stack.');
   const checkout = checkoutRoot(root);
   if (canonicalizeRepoPath(checkout) !== canonicalizeRepoPath(root)) {
-    notes.push(`dsh, Hermes, OpenCode, Kilo Code, Claude Code, Codex, the Antigravity CLI and Cursor read the config at the checkout root, ${checkout}.`);
+    notes.push(`dsh, Hermes, OpenCode, Kilo Code, Claude Code, Codex, the Antigravity CLI, omp and Cursor read the config at the checkout root, ${checkout}.`);
   }
   if (witness) {
     if (!hasPi) notes.push('Pi is not on PATH. Install it before running the Pi witness command.');
     for (const { id, name } of found) {
-      if (['opencode', 'kilo', 'codex', 'agy', 'cursor'].includes(id)) notes.push(`${name} has no witness check, so its command leaves the models out.`);
+      if (['opencode', 'kilo', 'codex', 'agy', 'omp', 'cursor'].includes(id)) notes.push(`${name} has no witness check, so its command leaves the models out.`);
     }
     if (hasPi) notes.push('modulator-harness does not read the user config. Pass --witness or set MODULATOR_WITNESS for each build.');
     notes.push('Witness models saved in the user config also run, and are billed, in dsh and Claude Code builds. DSH_MODULATOR_WITNESS="" and CLAUDE_MODULATOR_WITNESS="" turn them off there.');
@@ -374,7 +381,7 @@ export async function cmdInit(flags, io, env = process.env) {
     `Stacks: ${stacks.map(({ stack, file }) => `${stack} (${file})`).join(', ') || 'none found, so the general rules apply'}`,
     `Mode:   ${config.mode}`,
     ...harnesses.flatMap(({ name, commands, note }) => ['', name, ...commands.map((command) => `  ${command}`), `  # ${note}`]),
-    ...(harnesses.length ? [] : ['', 'No harness found on PATH (looked for pi, dsh, opencode, kilo, claude, codex, agy, cursor, hermes). Install one, then run init again.']),
+    ...(harnesses.length ? [] : ['', 'No harness found on PATH (looked for pi, dsh, opencode, kilo, claude, codex, agy, omp, cursor, hermes). Install one, then run init again.']),
     ...setup,
     ...(saved.length ? ['', ...saved] : []),
     ...(notes.length ? ['', ...notes.map((note) => `Note: ${note}`)] : []),

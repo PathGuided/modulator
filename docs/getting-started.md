@@ -43,7 +43,7 @@ modulator init --dry-run   # show the config without writing it
 modulator init
 ```
 
-It detects the project's [stacks](cli-and-configuration.md#automatic-stack-packs), writes `.modulator/config.json`, and prints the commands that start each harness it finds on `PATH` (`pi`, `dsh`, `opencode`, `kilo`, `claude`, `codex`, `agy`, `cursor`, `hermes`). It does not start or install anything. For a TypeScript project, the config is:
+It detects the project's [stacks](cli-and-configuration.md#automatic-stack-packs), writes `.modulator/config.json`, and prints the commands that start each harness it finds on `PATH` (`pi`, `dsh`, `opencode`, `kilo`, `claude`, `codex`, `agy`, `omp`, `cursor`, `hermes`). It does not start or install anything. For a TypeScript project, the config is:
 
 ```json
 {

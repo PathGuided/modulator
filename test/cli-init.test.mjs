@@ -128,9 +128,9 @@ test('init finds harnesses on PATH without running them', t => {
   const ws = workspace(t);
   assert.deepEqual(ws.run(['init', '--dry-run', '--json']).json().harnesses, []);
   assert.equal(ws.run(['init', '--dry-run']).code, 0);
-  ws.install('pi', 'dsh', 'opencode', 'kilo', 'claude', 'codex', 'agy', 'cursor', 'hermes');
+  ws.install('pi', 'dsh', 'opencode', 'kilo', 'claude', 'codex', 'agy', 'omp', 'cursor', 'hermes');
   const ids = ws.run(['init', '--dry-run', '--json'], { PATH: ['', 'relative', ws.bin].join(delimiter) }).json().harnesses.map(({ id }) => id);
-  assert.deepEqual(ids, ['pi', 'dsh', 'opencode', 'kilo', 'claude', 'codex', 'agy', 'cursor', 'hermes', 'modulator-harness']);
+  assert.deepEqual(ids, ['pi', 'dsh', 'opencode', 'kilo', 'claude', 'codex', 'agy', 'omp', 'cursor', 'hermes', 'modulator-harness']);
   assert.equal(existsSync(join(ws.outer, 'harness-ran')), false);
 });
 
@@ -165,16 +165,14 @@ test('the dsh command from init creates a patch that names the plugin', { skip: 
   assert.ok(existsSync(JSON.parse(name)));
 });
 
-test('the Cursor command from init adds hooks that start the hook program', { skip: process.platform === 'win32' }, t => {
+test('the omp command from init loads the extension that omp also finds in the package', t => {
   const ws = workspace(t);
-  ws.install('cursor-agent');
-  const [{ id, commands: [command] }] = ws.run(['init', '--json']).json().harnesses;
-  assert.equal(id, 'cursor');
-  execFileSync('/bin/sh', ['-c', command], { cwd: ws.home, env: { PATH: process.env.PATH } });
-  const { hooks } = JSON.parse(readFileSync(join(ws.home, '.cursor/hooks.json'), 'utf8'));
-  for (const [{ command: hook }] of Object.values(hooks)) {
-    assert.equal(execFileSync('/bin/sh', ['-c', hook], { input: '{}', encoding: 'utf8' }), '{}\n');
-  }
+  ws.install('omp');
+  const [{ commands: [command] }] = ws.run(['init', '--json']).json().harnesses;
+  const [, path] = / -e '?(.+?)'?$/.exec(command);
+  const root = new URL('../', import.meta.url);
+  const { omp } = JSON.parse(readFileSync(new URL('package.json', root), 'utf8'));
+  assert.deepEqual(omp.extensions.map((entry) => fileURLToPath(new URL(entry, root))), [path]);
 });
 
 test('the agy command from init writes a plugin that runs the hook program for each event', { skip: process.platform === 'win32' }, t => {
@@ -745,4 +743,16 @@ test('summary handles a file, an empty store, an unknown session and damaged rec
   ws.write('export.jsonl', '{"session_id":"x"}\n');
   assert.equal(ws.run(['summary', '--file', file]).code, 1);
   assert.equal(ws.run(['summary', '--last']).code, 2);
+});
+
+test('the Cursor command from init adds hooks that start the hook program', { skip: process.platform === 'win32' }, t => {
+  const ws = workspace(t);
+  ws.install('cursor-agent');
+  const [{ id, commands: [command] }] = ws.run(['init', '--json']).json().harnesses;
+  assert.equal(id, 'cursor');
+  execFileSync('/bin/sh', ['-c', command], { cwd: ws.home, env: { PATH: process.env.PATH } });
+  const { hooks } = JSON.parse(readFileSync(join(ws.home, '.cursor/hooks.json'), 'utf8'));
+  for (const [{ command: hook }] of Object.values(hooks)) {
+    assert.equal(execFileSync('/bin/sh', ['-c', hook], { input: '{}', encoding: 'utf8' }), '{}\n');
+  }
 });
