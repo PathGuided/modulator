@@ -1,0 +1,31 @@
+{
+  "id": "validator-screen-ember",
+  "design": "prospective",
+  "stage": "build",
+  "field": "Human factors (proximity compatibility principle in display design)",
+  "mechanism": "A builder implements each rule from the section that states it. A line elsewhere that changes the rule is read once at the start and is far away when the rule is written. Copying that line under the rule puts the two where they are combined.",
+  "hypothesis": "More builds of the validator task are accepted from the annotated specification than from the original one.",
+  "trigger": "Before the build starts. One call of the builder's own model lists the pairs and a script writes the annotated specification.",
+  "arms": {
+    "original": "",
+    "annotated": "Below is a software specification with line numbers. Some rules are stated in one place but change how a rule in another place must be implemented: an exception, an extra condition, a different way of counting, an ordering, a limit that also applies elsewhere. A developer who implements the second rule from its own section alone would get it wrong.\n\nList every such pair whose two lines are at least 15 lines apart. For each pair give:\n- target: the line number of the rule that is affected,\n- source: the line number of the line stated elsewhere that changes it,\n- why: one sentence that says what the developer would get wrong.\n\nDo not list pairs where the target line already states the change or points to it. Answer with a JSON array only, most consequential pairs first, at most 25 pairs.\n\nA script copies each source line, word for word, under its target line as a quoted note that starts with \"Also applies here\" and names the heading the line came from. Pairs that name a blank line, a heading or lines fewer than 15 apart are skipped."
+  },
+  "primary": [
+    "original",
+    "annotated"
+  ],
+  "tasks": [
+    "dev-js-1"
+  ],
+  "models": [
+    "openrouter-meta/meta/muse-ember-1.1"
+  ],
+  "repeats": 3,
+  "seed": 6,
+  "settings": "OpenRouter pinned route, high reasoning, 22-minute limit per build, isolated sandbox, plain Pi without Modulator, same build prompt in both arms. Muse Ember 1.1 lists the pairs for its own builds, once, before any build. Both arms of a repeat start together.",
+  "budgetUsd": 0.45,
+  "source": "This branch. Builds start from the task's base repository. The annotated specification replaces the original file; the build prompt names the same path in both arms.",
+  "outcome": "Hidden acceptance grader on the finished patch. A mark is P when the build is accepted. Also reported: the hidden check that most saved builds failed, and cost.",
+  "decision": "Advance for this model when the annotated arm has at least two more accepted builds than the original arm. Retire when it has no more accepted builds than the original arm. Otherwise hold.",
+  "limits": "A coarse screen: three builds per arm on one development task, chosen because it is the task with the fewest accepted builds. The author knew which assertion most builds fail before writing the pair-listing prompt; the prompt names no task, section or rule, and the same prompt is meant for every specification. Whether the notes hurt tasks that are usually accepted is not tested here."
+}
