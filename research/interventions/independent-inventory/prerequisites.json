@@ -1,0 +1,8 @@
+[
+  ["package","binary docs debug sign digest license source","Ship the binary and license. Docs and source are welcome but optional. Exclude debug data even for internal releases. You may sign the package only if you include a digest. An unsigned package may still include a digest.","ROFABRO"],
+  ["gateway","tls metrics access trace gzip redirect admin","Enable access logging and gzip. Metrics and tracing are optional. Keep the admin endpoint off, including on staging. TLS is optional. Enable HTTP redirect only with TLS, though TLS can run without redirect.","BORORAF"],
+  ["backup","delete verify encrypt index upload local notify","Keep a local backup and verify it. Indexing and notifications are optional. Never delete the original, even after verification. Upload is optional and requires encryption. Local-only backups may also be encrypted.","FRBOARO"],
+  ["ci","publish lint cache tests deploy report audit","Run lint and tests. Cache and audit are optional. Skip deployment even on tagged builds. Publishing is optional and requires a report. Generating a report without publishing is fine.","ARORFBO"],
+  ["logging","rotate redact remote console compress secrets stats","Enable console logging and redaction. Remote logging and stats are optional. Never log secrets, even in debug mode. Rotation is optional. Compress logs only if rotation is enabled. Rotation alone is allowed.","BRORAFO"],
+  ["database","replica vacuum wal schema drop seed monitor","Apply the schema and enable monitoring. Vacuum and seed data are optional. Never drop existing tables, even on a fresh install. A replica is optional and needs WAL enabled. WAL is also allowed on its own.","AOBRFOR"]
+]

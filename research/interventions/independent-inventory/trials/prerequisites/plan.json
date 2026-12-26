@@ -1,0 +1,40 @@
+{
+  "id": "prerequisites",
+  "design": "prospective",
+  "stage": "decision",
+  "field": "Inventory reconciliation and independent inspection",
+  "mechanism": "Extract an explicit list of obligations before seeing the work, then check proposed releases by deterministic membership.",
+  "hypothesis": "Requirements extraction reduces cost when one optional item depends on another. Reversing their roles can approve an incomplete selection.",
+  "trigger": "Review seven candidate configurations for compliance with a conditional dependency.",
+  "arms": {
+    "direct": "Seven Y or N verdicts.",
+    "blind": "Classify seven items before seeing any proposals.",
+    "visible": "Classify the seven items with proposals visible."
+  },
+  "primary": [
+    "direct",
+    "blind"
+  ],
+  "tasks": [
+    "package",
+    "gateway",
+    "backup",
+    "ci",
+    "logging",
+    "database"
+  ],
+  "models": [
+    "meta/muse-ember-1.1",
+    "tencent/hy4.1-flash",
+    "deepseek/deepseek-v4.1-flash-1214",
+    "mistralai/mistral-5-nano"
+  ],
+  "seed": 672287,
+  "repeats": 1,
+  "settings": "OpenRouter with fallbacks disabled, pinned to meta, tencent/fp8, pareto-inference/fp8 and mistral/contributor respectively. Minimal reasoning for Meta and Mistral and low for others. Independent calls at temperature 0.3, max_tokens 2048, up to three workers per route, no retries. Stop on provider, billing, transport or budget errors.",
+  "budgetUsd": 0.06,
+  "source": "After choices at 3a165645. A new fixture author supplied six requests and keyed the roles without seeing proposals. The reviewer knows the grammar contains exactly one directed pair. See prerequisites.mjs.",
+  "outcome": "P all seven verdicts correct. Score cutoffs, invalid answers including missing or duplicate A and B roles, false approvals and rejections, costs per passing batch, role errors and approvals of an item missing its prerequisite.",
+  "decision": "Advance each inventory arm per route with all six batches passing and no inventory errors, and either >=2 gains at no extra cost per pass or >=25% savings per pass versus direct. No profile change.",
+  "limits": "One draw per ticket and arm with an explicit single-dependency grammar. New tasks without paired condition changes. No direct comparison across domains or deployment claims."
+}
