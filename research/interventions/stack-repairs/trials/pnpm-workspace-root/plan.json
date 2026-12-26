@@ -1,0 +1,60 @@
+{
+  "id": "pnpm-workspace-root",
+  "design": "prospective",
+  "stage": "build",
+  "field": "Software maintenance",
+  "mechanism": "Point out a concrete risk at the last observed operation. Compare enabling this rule to disabling it in the detected stack, including any restored fallback.",
+  "hypothesis": "The failed add happened at the root, but the script and its transitive importer can belong to different packages. Identifying the importer should avoid misplaced or unnecessary declarations.",
+  "trigger": "After pnpm add at the workspace root failed with ERR_PNPM_ADDING_TO_ROOT.",
+  "arms": {
+    "off": "",
+    "on": "pnpm stopped an add at the workspace root. Locate the package that imports the dependency and check whether it needs a runtime or development entry. Target that package. Use the workspace root only for a confirmed root dependency.",
+    "upfront": "pnpm stopped an add at the workspace root. Locate the package that imports the dependency and check whether it needs a runtime or development entry. Target that package. Use the workspace root only for a confirmed root dependency.",
+    "general": "Review the change against the request and project files. Check for unintended consequences and missing work. Make the smallest complete repair that meets the local requirements."
+  },
+  "primary": [
+    "off",
+    "on"
+  ],
+  "tasks": [
+    "register-upload",
+    "label-preview",
+    "route-index",
+    "audit-fixtures",
+    "nightly-draw",
+    "archive-refresh",
+    "font-report",
+    "station-repair",
+    "license-book",
+    "rack-heartbeat",
+    "inventory-recount",
+    "fixture-shuffle"
+  ],
+  "models": [
+    "meta/muse-ember-1.1",
+    "tencent/hy4.1-flash"
+  ],
+  "repeats": 3,
+  "seed": 613995,
+  "settings": "OpenRouter, Meta (meta) and Tencent (tencent/fp8) respectively, no fallback. Temperature 0.3, low reasoning, 16000 completion tokens per call, 240 s. Fresh chats, planned order per model, up to four concurrent assignments per route. One resubmission only for unparseable or inapplicable edits. Stop dispatch on unknown charges or route mismatch. Retain charges and stop the trial on transport failure. No automatic request retries.",
+  "budgetUsd": 0.36,
+  "source": "Base 58ed15a. Sibling study files and SHA-256 digests below. Use prepare, prompt, submit and inspect. Off is the ordinary detected stack with only this ID disabled. Upfront moves the same message before the request. General provides a nonspecific reminder. The extra silence arm is present only when off delivers another message.",
+  "fixture": "pnpm",
+  "packDigest": "sha256:d02a3d3bdfc452e07e2f6ddc532d09cc31528f3052c126150464025790e62de2",
+  "fallback": null,
+  "files": {
+    "patch.mjs": "913ca035bde84d49609e8dd95205d685c9740dbb7f3a7473d237c087b5099ac5",
+    "rehearse.mjs": "7d9d492038be943ac24646ca7ff9e1ca5c37713f9eb419a4e428ce4b074c54e7",
+    "pnpm.mjs": "57288eb1d468cfd120727773d7d09c80fba989ddc60d3c3b6dd1b56737d872ae"
+  },
+  "outcome": "Grade the requested script, exact version and dependency class on the importing package. Preserve unrelated declarations and other packages. No installations or execution. Score the full applied patch without showing the grader model, arm or order. All obligations must pass. Cutoffs and twice-invalid patches fail. Report contrary cases separately.",
+  "decision": "Decide independently per model. Advance to fresh tasks only if all criteria pass, on beats silence and general in total passes, at least three tasks improve, and on loses at most one net pass on the reverse cases relative to off. Require more corrections than losses also among pairs with two applied patches. No deployment decision.",
+  "criteria": {
+    "minNetGains": 4,
+    "minImprovedTasks": 3,
+    "maxLosses": 3,
+    "maxCostPerPassRatio": 1.2
+  },
+  "limits": "Selected synthetic development cases with related patterns. Patch continuations with no shell or execution of submitted code. No full host, active holdout or immutable model revisions. Messages differ in length. Repeats describe task variability. An early message comparison does not identify a general timing effect.",
+  "promptHash": "c64912efd4b3929016196cd6998223c6783e96b1a1a4096d1b75371638f7cd67"
+}

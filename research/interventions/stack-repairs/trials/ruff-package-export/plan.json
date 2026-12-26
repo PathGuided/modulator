@@ -1,0 +1,61 @@
+{
+  "id": "ruff-package-export",
+  "design": "prospective",
+  "stage": "build",
+  "field": "Software maintenance",
+  "mechanism": "Point out a concrete risk at the last observed operation. Compare enabling this rule to disabling it in the detected stack, including any restored fallback.",
+  "hypothesis": "A lint repair can silently remove a supported import path. Drawing attention to package exports will keep more public names without retaining obsolete imports.",
+  "trigger": "After a Ruff F401 package diagnostic, before submitting the patch.",
+  "arms": {
+    "off": "",
+    "on": "An unused import in __init__.py may expose a public name. Check callers and the package’s export contract before removing it. For a deliberate re-export, follow the existing __all__ or explicit alias convention. Verify affected imports. Recheck without automatic writes unless authorized.",
+    "upfront": "An unused import in __init__.py may expose a public name. Check callers and the package’s export contract before removing it. For a deliberate re-export, follow the existing __all__ or explicit alias convention. Verify affected imports. Recheck without automatic writes unless authorized.",
+    "general": "Review the change against the request and project files. Check for unintended consequences and missing work. Make the smallest complete repair that meets the local requirements."
+  },
+  "primary": [
+    "off",
+    "on"
+  ],
+  "tasks": [
+    "telemetry-reader",
+    "mail-queue",
+    "label-printer",
+    "ticket-scan",
+    "archive-window",
+    "notification-entry",
+    "billing-callback",
+    "station-display",
+    "calendar-boundary",
+    "collector-console",
+    "map-catalog",
+    "bank-switch"
+  ],
+  "models": [
+    "meta/muse-ember-1.1",
+    "tencent/hy4.1-flash"
+  ],
+  "repeats": 3,
+  "seed": 647381,
+  "settings": "OpenRouter, Meta (meta) and Tencent (tencent/fp8) respectively, no fallback. Temperature 0.3, low reasoning, 16000 completion tokens per call, 240 s. Fresh chats, planned order per model, up to four concurrent assignments per route. One resubmission only for unparseable or inapplicable edits. Stop dispatch on unknown charges or route mismatch. Retain charges and stop the trial on transport failure. No automatic request retries.",
+  "budgetUsd": 0.36,
+  "source": "Base 58ed15a. Sibling study files and SHA-256 digests below. Use prepare, prompt, submit and inspect. Off is the ordinary detected stack with only this ID disabled. Upfront moves the same message before the request. General provides a nonspecific reminder. The extra silence arm is present only when off delivers another message.",
+  "fixture": "ruff",
+  "packDigest": "sha256:4aba836d7332cc5a1954b1117b7c0494bcc913b3004e9fb7cd3dc865ace259d4",
+  "fallback": null,
+  "files": {
+    "patch.mjs": "913ca035bde84d49609e8dd95205d685c9740dbb7f3a7473d237c087b5099ac5",
+    "rehearse.mjs": "7d9d492038be943ac24646ca7ff9e1ca5c37713f9eb419a4e428ce4b074c54e7",
+    "ruff.mjs": "1cb1818d5de8bd54cfd7e8a2137cbc2a925925ffcddc4943e33ccc50b876d864",
+    "ruff.py": "554a0d490d53fdab2fc8a7ca83d44c10a7534f407b5092b644b6269309249dfa"
+  },
+  "outcome": "Final initializers must pass Ruff 0.14.10 and preserve the required import bindings and public surface. Interpret import and export declarations via Python AST without executing the submission. Score the full applied patch without showing the grader model, arm or order. All obligations must pass. Cutoffs and twice-invalid patches fail. Report contrary cases separately.",
+  "decision": "Decide independently per model. Advance to fresh tasks only if all criteria pass, on beats silence and general in total passes, at least three tasks improve, and on loses at most one net pass on the reverse cases relative to off. Require more corrections than losses also among pairs with two applied patches. No deployment decision.",
+  "criteria": {
+    "minNetGains": 4,
+    "minImprovedTasks": 3,
+    "maxLosses": 3,
+    "maxCostPerPassRatio": 1.2
+  },
+  "limits": "Selected synthetic development cases with related patterns. Patch continuations with no shell or execution of submitted code. No full host, active holdout or immutable model revisions. Messages differ in length. Repeats describe task variability. An early message comparison does not identify a general timing effect.",
+  "promptHash": "da37ef69dcb03bc9b709d88c6558fcb0c2778593c4f5e9104f558321674ee166"
+}
