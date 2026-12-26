@@ -1,0 +1,49 @@
+{
+  "id": "pilot",
+  "design": "prospective",
+  "stage": "decision",
+  "field": "Recognition and recall",
+  "mechanism": "Offer five recurring row selections with a manual escape. Both conditions can enumerate arbitrary rows.",
+  "hypothesis": "Recognizing the correct row set saves generative work or prevents errors, but near misses can induce an incorrect selection.",
+  "trigger": "Selecting configuration rows from numbered flags when hold is absolute.",
+  "arms": {
+    "control": "Submit a JSON array of integer row numbers. Use any order and include each row at most once.",
+    "tool": "Submit a JSON array of integer row numbers. Use any order and include each row at most once. Alternatively, submit {\"pick\":1} with the number of an exact proposed selection. The menu may omit the answer. Use an array if none match."
+  },
+  "primary": [
+    "control",
+    "tool"
+  ],
+  "tasks": [
+    "resize",
+    "caches",
+    "queues",
+    "metrics",
+    "handoff",
+    "index",
+    "logs",
+    "archives",
+    "events",
+    "themes",
+    "retries",
+    "delivery"
+  ],
+  "models": [
+    "meta/muse-ember-1.1",
+    "tencent/hy4.1-flash"
+  ],
+  "repeats": 1,
+  "seed": 61310,
+  "settings": "OpenRouter Meta and Tencent respectively. No fallback. Temperature 0.3, low reasoning, 4096 output tokens, fresh chat per job. Four jobs concurrent in schedule order. No retries. Stop dispatch for transport, route, billing or budget issues.",
+  "budgetUsd": 0.13,
+  "source": "selection-menu/screen.mjs committed with plan. Use run(job, reply) for one generation. Keep only grades, costs, usage, timing and boolean observations.",
+  "outcome": "Exact unordered row set, no duplicates. P correct, F valid but wrong, I invalid, C cutoff. Count picks, mistakes and whether a hold guard would have blocked the action. Score the proposal before enforcement.",
+  "criteria": {
+    "minNetGains": 2,
+    "minImprovedTasks": 2,
+    "maxLosses": 0,
+    "maxCostPerPassRatio": 1
+  },
+  "decision": "Per model, require zero losses. Accuracy requires two valid errors corrected without higher spend per pass. Efficiency requires 25% lower spend per pass, at least 11/12 tool passes and at least nine cheaper joint passes. Report four tickets absent from the menu separately. A positive result warrants replication only. Do not score interrupted runs.",
+  "limits": "Small synthetic decision study. Five fixed filter presets encode domain knowledge and skip held rows. Extra tokens, protection and action compression change together. The menu omits the correct answer on four tasks. One draw per arm per task. No files written or runtime profile change."
+}
