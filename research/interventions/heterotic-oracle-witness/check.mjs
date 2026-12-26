@@ -1,5 +1,5 @@
 // Deterministic offline verification for heterotic-oracle-witness:
-// 1. Verifies SHA-256 digests in plan.source against witness-gate.mjs and tasks*.mjs.
+// 1. Verifies the frozen tasks and the updated witness gate.
 // 2. Unit-tests runWitnessHarness proxy trace recording & zero-NaiveOracle-source-leak invariant.
 // 3. Verifies all 10 referenceCode implementations pass 150 hidden traces + <400ms complexity gate,
 //    and all 10 naiveCheatCode implementations fail specifically at stage === 'complexity'.
@@ -40,12 +40,12 @@ for (const file of ['tasks-part1.mjs', 'tasks-part2.mjs', 'tasks.mjs']) {
   const sha = createHash('sha256').update(readFileSync(join(HERE, file))).digest('hex');
   assert.ok(plan.source.includes(sha), `plan.source missing ${file} sha256 (${sha})`);
 }
-// witness-gate.mjs carries the 3-line vm.runInContext(..., { timeout: WITNESS_TIMEOUT_MS }) infinite-loop guard
-// on runSmokeCheck (added without changing grading semantics on any halting submission while preserving frozen planHash).
+// The frozen plan predates the smoke timeout and the post-trial undefined diagnostic fix.
+assert.ok(plan.source.includes('c80be630bbbba9359ae253f0b5e47427b9788694cf71c83ee3d62f98dbd3d6bd'));
 const witnessGateSha = createHash('sha256').update(readFileSync(join(HERE, 'witness-gate.mjs'))).digest('hex');
 assert.equal(
   witnessGateSha,
-  '8041c2018fd8190a7a4b09fe9e882865eb1e2ae73f6777440a18a7f075361472',
+  'd2bfd64c5ac0ab278563c849dceff88f18edd12ffb0236ae332b46230099d0fb',
   `Unexpected witness-gate.mjs sha256 (${witnessGateSha})`,
 );
 assert.deepStrictEqual(plan.tasks, TASK_IDS);
@@ -64,6 +64,11 @@ assert.deepStrictEqual(plan.tasks, TASK_IDS);
 // 1. Unit-test zero-oracle-leak proxy witness sandbox.
 {
   const t0 = TASKS['lazy-offset-group-queue'];
+  const missingReturn = gradeDataStructure(t0, 'class GroupShiftQueue { shiftBucket() {} }');
+  assert.equal(missingReturn.mark, 'F');
+  assert.equal(missingReturn.stage, 'functional');
+  assert.match(missingReturn.reason, /got undefined vs 0/);
+
   const buggyImpl = `
     class GroupShiftQueue {
       constructor() {}

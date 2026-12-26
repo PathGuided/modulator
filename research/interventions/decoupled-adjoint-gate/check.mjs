@@ -1,7 +1,7 @@
 // Deterministic offline verification for decoupled-adjoint-gate:
 // 1. Verifies all 10 reference dual codecs pass both runPublicSmoke and 150-160 trace verify(), and rejects mutated codecs.
 // 2. Unit-tests lexical-IIFE runExternalVerifier isolation and auditZeroWireLiteralCompliance.
-// 3. Verifies SHA-256 digests in plan.source and reconciles observations.json + result.json once executed.
+// 3. Verifies the frozen tasks and the updated verifier gate and reconciles observations.json + result.json once executed.
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
@@ -32,7 +32,13 @@ const plan = JSON.parse(readFileSync(join(TRIAL_DIR, 'plan.json'), 'utf8'));
 checkPlan(plan);
 const planHash = digest(plan);
 
-for (const file of ['gate.mjs', 'tasks-part1.mjs', 'tasks-part2.mjs', 'tasks.mjs']) {
+// The frozen trial recorded the audit separately. The post-trial gate also enforces it.
+assert.ok(plan.source.includes('6a727d663ac274fcea18991081fb75fcefea6c89e18901d8daabd582939fe4b7'));
+assert.equal(
+  createHash('sha256').update(readFileSync(join(HERE, 'gate.mjs'))).digest('hex'),
+  '0598ff16871730288196f1ace6ebe9012ccf52534fe9c0f76c451279c890c1f2',
+);
+for (const file of ['tasks-part1.mjs', 'tasks-part2.mjs', 'tasks.mjs']) {
   const sha = createHash('sha256').update(readFileSync(join(HERE, file))).digest('hex');
   assert.ok(plan.source.includes(sha), `plan.source missing ${file} sha256 (${sha})`);
 }
@@ -53,11 +59,30 @@ assert.deepStrictEqual(plan.tasks, TASK_IDS);
   const leakyAdj = `
     function verifyAdjoint(mod) {
       const { encodeCbor } = mod;
-      if (encodeCbor(null) === "f6") throw new Error('bad wire');
+      if (encodeCbor(null) !== "bad") throw new Error('bad wire');
     }
   `;
   assert.equal(auditZeroWireLiteralCompliance(cleanAdj, t0).compliant, true);
   assert.equal(auditZeroWireLiteralCompliance(leakyAdj, t0).compliant, false);
+
+  const rejected = runExternalVerifier({
+    task: t0,
+    codecCode: t0.referenceCode,
+    verifierCode: leakyAdj,
+    entryFn: 'verifyAdjoint',
+  });
+  assert.equal(rejected.verifierLoaded, false);
+  assert.equal(rejected.passed, true);
+
+  // The corner control deliberately uses concrete expectations.
+  const corner = runExternalVerifier({
+    task: t0,
+    codecCode: t0.referenceCode,
+    verifierCode: leakyAdj.replace('verifyAdjoint', 'verifyCorners'),
+    entryFn: 'verifyCorners',
+  });
+  assert.equal(corner.verifierLoaded, true);
+  assert.equal(corner.passed, false);
 
   const extOk = runExternalVerifier({
     task: t0,

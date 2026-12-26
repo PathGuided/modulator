@@ -63,7 +63,10 @@ for (const model of plan.models) {
     adjoint: `${byArm['decoupled-pure-adjoint'].marks.split('P').length - 1}/10 [R${adjRescues}/S${adjSpoils}/FA${adjFalseAlarms}] ($${byArm['decoupled-pure-adjoint'].usd.toFixed(4)})`,
     vsCornerF2P: `+${vsCorner.validGains}/-${vsCorner.losses}`,
     vsSmokeF2P: `+${vsSmoke.validGains}/-${vsSmoke.losses}`,
-    zeroWire: `${zeroWireOk}/10`,
+    adjLoaded: adjRows.filter(r => r.verifierLoaded).length,
+    adjRecoveredAfterSmokeFailure: adjRows.filter(r => !r.turn1SmokeOk && r.turn1Mark === 'F' && r.mark === 'P').length,
+    cornerCutoffRecoveries: corRows.filter(r => r.turn1Mark === 'C' && r.mark === 'P').length,
+    wireAudit: `${zeroWireOk}/10`,
     status: assess.status,
     decision: result.byModel[model].decision,
   });

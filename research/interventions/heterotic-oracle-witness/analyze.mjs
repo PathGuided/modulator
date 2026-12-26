@@ -58,7 +58,9 @@ for (const model of plan.models) {
   );
   const mInbred = armMech(obs.outcomes.filter(r => r.model === model && r.arm === 'inbred-self-3probe'));
   const mCross3 = armMech(obs.outcomes.filter(r => r.model === model && r.arm === 'heterotic-cross-3probe'));
-  const mOracle = armMech(obs.outcomes.filter(r => r.model === model && r.arm === 'heterotic-oracle-fuzz'));
+  const oracleRows = obs.outcomes.filter(r => r.model === model && r.arm === 'heterotic-oracle-fuzz');
+  const mOracle = armMech(oracleRows);
+  const functional = oracleRows.filter(r => r.turn1Stage === 'functional');
 
   const vsInbred = pairStats(byArm['inbred-self-3probe'].marks, byArm['heterotic-oracle-fuzz'].marks);
   const vsCross3 = pairStats(byArm['heterotic-cross-3probe'].marks, byArm['heterotic-oracle-fuzz'].marks);
@@ -70,6 +72,8 @@ for (const model of plan.models) {
     inbredSelf3: `${mInbred.finalPass}/10 (T1:${mInbred.t1Pass} R${mInbred.rescues}/S${mInbred.spoils}/FA${mInbred.falseAlarms}) $${byArm['inbred-self-3probe'].usd.toFixed(4)}`,
     cross3Probe: `${mCross3.finalPass}/10 (T1:${mCross3.t1Pass} R${mCross3.rescues}/S${mCross3.spoils}/FA${mCross3.falseAlarms}) $${byArm['heterotic-cross-3probe'].usd.toFixed(4)}`,
     heteroticOracle: `${mOracle.finalPass}/10 (T1:${mOracle.t1Pass} R${mOracle.rescues}/S${mOracle.spoils}/FA${mOracle.falseAlarms}) $${byArm['heterotic-oracle-fuzz'].usd.toFixed(4)}`,
+    oracleFunctional: `${functional.filter(r => r.witnessLoaded && r.witnessTriggered).length}/${functional.length}`,
+    oracleCutoffs: oracleRows.filter(r => r.turn1Stage === 'cutoff').length,
     vsInbredF2P: `+${vsInbred.validGains}/-${vsInbred.losses}`,
     vsCross3F2P: `+${vsCross3.validGains}/-${vsCross3.losses}`,
     status: assess.status,

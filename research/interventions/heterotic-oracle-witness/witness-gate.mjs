@@ -298,7 +298,7 @@ export function gradeDataStructure(task, rawCode, cutoff = false) {
             mark: 'F',
             pass: false,
             stage: 'functional',
-            reason: `val_mismatch_t${tIdx}_s${sIdx}_${method}: got ${JSON.stringify(candVal).slice(0, 80)} vs ${JSON.stringify(expNorm).slice(0, 80)}`,
+            reason: `val_mismatch_t${tIdx}_s${sIdx}_${method}: got ${(JSON.stringify(candVal) ?? 'undefined').slice(0, 80)} vs ${(JSON.stringify(expNorm) ?? 'undefined').slice(0, 80)}`,
           };
         }
       }

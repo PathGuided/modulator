@@ -87,27 +87,27 @@
       "elapsedMs": 1123433
     }
   ],
-  "finding": "Decoupling Turn-1 codec synthesis from Call-2 external verification eliminated 100% (0/90) of Turn-1 cutoffs across Muse, HY4.1 Flash, and DeepSeek (down from 6/10 on DeepSeek in PR #434) and halved Mistral 5 Nano Turn-1 cutoffs (4/10 -> 2/10). Enforcing the strict zero-wire-literal rule achieved 39/40 (97.5%) compliance, completely eliminated Turn-2 spoilage across all 40 builds (0 spoils vs 3 spoils in decoupled-corner-harness), and produced 4 genuine F->P Turn-2 rescues. However, model-synthesized domain generators still fired 13/24 benign false alarms by asserting strict identity decode(encode(x)) === x on non-canonical ASTs (instead of Galois closure decode(encode(y)) === y on y = decode(encode(x))) and random bit-flips on dense binary payloads.",
-  "next": "Hold decoupled-pure-adjoint on meta/muse-ember-1.1 (10/10 vs 8/10 corner-harness, 0 spoils vs 2 spoils, held under the >= 1 Turn-2 rescue rule because Turn-1 already hit 10/10), deepseek/deepseek-v4.1-flash-1214 (7/10 vs 6/10 smoke-only, 2 rescues, 16% cheaper than corner-harness), and mistralai/mistral-5-nano (8/10, 1 rescue, 0 spoils vs 1 spoil); retire on tencent/hy4.1-flash (3/10 vs 6/10 corner-harness due to Turn-1 FP8 sampling variance T1 2/10 vs 6/10). Next iteration should test the Galois-closure retraction law on y = decode(encode(x)) without dense-payload bit-flip assertions.",
+  "finding": "The adjoint arm passed 28/40 builds versus 29/40 for corner tests. None of its 24 passing drafts regressed, compared with 3 of 28 for corner tests. All four adjoint recoveries had already failed smoke, so the results do not isolate an added repair from the verifier. The audit passed 39/40 outputs and 35 verifiers loaded. The gate fired on 13/24 passing drafts.",
+  "next": "Hold on Muse, DeepSeek and Mistral. Retire on HY4.1 Flash. Compare verifiers on shared first drafts and record which checks trigger repairs.",
   "byModel": {
     "meta/muse-ember-1.1": {
       "decision": "hold",
-      "finding": "Beat decoupled-corner-harness 10/10 vs 8/10 (+2/-0, $0.0261 vs $0.0276, 10/10 zero-wire-literal compliance) by eliminating decoupled-corner-harness's 2 wire-literal Turn-2 spoils (cron-recurrence-canon-codec, bitpack-nullable-rowpage-codec); held rather than advanced per pre-registered >= 1 Turn-2 rescue rule because Turn-1 already scored 10/10 (matching decoupled-smoke-only 10/10 at $0.0097).",
+      "finding": "Muse passed 10/10 against 8/10 for corner tests. All ten drafts already passed before repair, so the required verifier rescue was absent.",
       "next": "Hold until re-evaluated on a harder multi-layer protocol suite where meta/muse-ember-1.1 Turn-1 pass rate is <= 65%."
     },
     "tencent/hy4.1-flash": {
       "decision": "retire",
-      "finding": "Scored 3/10 vs 6/10 on decoupled-corner-harness (+0/-3, $0.0100 vs $0.0101): mechanistic Turn-1 audit shows identical Turn-1 prompts passed 2/10 in both smoke-only and pure-adjoint vs 6/10 in corner-harness due to tencent/fp8 sampling variance, while within-arm Turn-2 lift was +1 in pure-adjoint (rescuing myers-token-edit-groupoid F->P, 0 spoils) vs +0 in corner-harness (0 rescues).",
+      "finding": "HY4.1 Flash passed 3/10 against 6/10 for corner tests. Its first drafts passed 2/10 against 6/10. The token editor passed after a smoke failure and repair.",
       "next": "Retire standalone post-build adjoint repair on tencent/hy4.1-flash; evaluate only on shared frozen Turn-1 artifacts if revisited."
     },
     "deepseek/deepseek-v4.1-flash-1214": {
       "decision": "hold",
-      "finding": "Cured 100% of PR #434 Turn-1 co-synthesis cutoffs (6/10 -> 0/10), achieved 10/10 zero-wire-literal compliance, rescued 2 Turn-1 bugs (myers-token-edit-groupoid, sql-where-predicate-codec; T1 5/10 -> Final 7/10, 0 spoils) to beat decoupled-smoke-only (6/10) and tie decoupled-corner-harness (7/10, +1/-1) at 16.0% lower spend ($0.0172 vs $0.0205).",
-      "next": "Hold; test Galois-closure canonicalized retraction (y = decode(encode(x))) to eliminate the 5/5 non-canonical-generator false alarms and cut Call-3 overhead."
+      "finding": "DeepSeek tied corner tests at 7/10 and spent 16% less. The token editor and SQL predicate codec passed after smoke failures and repairs.",
+      "next": "Hold and test whether generating canonical inputs reduces the five false alarms."
     },
     "mistralai/mistral-5-nano": {
       "decision": "hold",
-      "finding": "Halved PR #434 Turn-1 cutoffs (4/10 -> 2/10), achieved 9/10 zero-wire-literal compliance, rescued zigzag-timeseries-frame-codec (T1 7/10 -> Final 8/10) with 0 spoils (vs 1 spoil on rfc8941-structured-dict-codec in decoupled-corner-harness), tying smoke-only and corner-harness at 8/10 ($0.0427 vs $0.0416).",
+      "finding": "Mistral tied both controls at 8/10 with two first-call cutoffs. The time-series frame passed after a smoke failure and repair.",
       "next": "Hold; reduce Turn-1 specification/AST verbosity or raise reasoning token budget before re-testing on mistralai/mistral-5-nano."
     }
   }

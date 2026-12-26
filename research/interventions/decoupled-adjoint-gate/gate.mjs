@@ -1,5 +1,5 @@
 // Decoupled post-build dual-codec verification gate, lexical-IIFE node:vm sandbox,
-// strict zero-wire-literal auditor, and arm prompt builders for decoupled-adjoint-gate.
+// direct wire-literal comparison audit, and arm prompt builders for decoupled-adjoint-gate.
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
 
@@ -167,6 +167,17 @@ export function runExternalVerifier({ task, codecCode, verifierCode, entryFn }) 
   }
   if (!verifierCode || typeof verifierCode !== 'string' || !verifierCode.trim()) {
     return { codecCompiled: true, verifierLoaded: false, passed: true, error: 'Empty verifier ignored' };
+  }
+  if (entryFn === 'verifyAdjoint') {
+    const audit = auditZeroWireLiteralCompliance(verifierCode, task);
+    if (!audit.compliant) {
+      return {
+        codecCompiled: true,
+        verifierLoaded: false,
+        passed: true,
+        error: 'Wire literal ignored: ' + audit.matchedPattern,
+      };
+    }
   }
   const cleanedV = normalizeJsSubmission(verifierCode);
   let verifyFn;

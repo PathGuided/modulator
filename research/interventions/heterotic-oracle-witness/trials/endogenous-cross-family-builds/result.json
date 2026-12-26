@@ -87,7 +87,7 @@
       "elapsedMs": 443175
     }
   ],
-  "finding": "Naive cross-family 3-probe witnessing (heterotic-cross-3probe) suffers severe epistemic outbreeding depression—hand-computed false alarms on valid Turn-1 builds explode 2.4x from 31.6% (6/19) to 75.0% (15/20), dropping pooled passes 25/40 -> 22/40. Adding a small-domain NaiveOracle differential fuzzer (heterotic-oracle-fuzz) collapses cross-family false alarms 16.7x to 4.5% (1/22, 0 spoils), catches 14/14 (100%) functional/cutoff Turn-1 failures (missing only 3 functionally-exact O(N) complexity-only drafts), cuts total spend 13.4% below inbred-self-3probe ($0.0691 -> $0.0599), and lifts meta/muse-ember-1.1 to 10/10 (+2/-0 vs both inbred-self-3probe and heterotic-cross-3probe at 49.1% lower cost).",
+  "finding": "The cross-family oracle arm passed 26/40 builds versus 25/40 for same-model probes and 22/40 for cross-family probes. False alarms on passing drafts were 1/22, 6/19 and 15/20 respectively. The oracle arm triggered on all 13 functional failures with a loaded witness. One cutoff triggered repair before the witness loaded. Three unflagged failures exceeded the scale timeout. Muse passed 10/10 versus 8/10 for both controls.",
   "next": "Advance heterotic-oracle-fuzz (partnered with deepseek/deepseek-v4.1-flash-1214) to a shared-Turn-1 holdout trial on meta/muse-ember-1.1 to separate post-build rescue from Turn-1 provider variance; hold on mistralai/mistral-5-nano (33.6% cost cut, ceiling-limited at 9/10) and tencent/hy4.1-flash (repair-capacity-limited at 2/10); retire on deepseek/deepseek-v4.1-flash-1214 unless paired with a large-N asymptotic timing probe inside verifyOracle.",
   "byModel": {
     "meta/muse-ember-1.1": {
@@ -102,7 +102,7 @@
     },
     "deepseek/deepseek-v4.1-flash-1214": {
       "decision": "retire",
-      "finding": "Scored 5/10 vs 6/10 on inbred-self-3probe (+0/-1, $0.0148 vs $0.0117), while recovering +3 over heterotic-cross-3probe (2/10 -> 5/10, 0 spoils) and rescuing range-xor-lock-segtree (F->P); 2 Turn-1 failures (lfu-pinned-aging-vault, persistent-branch-array) were functionally-exact O(N) implementations invisible to small-domain (n <= 12) NaiveOracle equivalence.",
+      "finding": "Scored 5/10 vs 6/10 on inbred-self-3probe (+0/-1, $0.0148 vs $0.0117), while recovering +3 over heterotic-cross-3probe (2/10 -> 5/10, 0 spoils) and rescuing range-xor-lock-segtree (F->P); 2 Turn-1 failures (lfu-pinned-aging-vault, persistent-branch-array) passed the functional traces but exceeded the scale timeout without triggering a repair.",
       "next": "Retire small-domain-only cross-family oracle witnessing for deepseek/deepseek-v4.1-flash-1214 unless combined with a wall-clock asymptotic scaling probe."
     },
     "mistralai/mistral-5-nano": {
