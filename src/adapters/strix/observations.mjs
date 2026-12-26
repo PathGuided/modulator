@@ -10,8 +10,26 @@ import { patchPaths } from '../patch-paths.mjs';
 const WORKSPACE = '/workspace';
 const shellQuote = (text) => /^[\w./:@+-]+$/.test(text) ? text : `'${text.replaceAll("'", `'\\''`)}'`;
 const escapeRegExp = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-/** Replace a folder in a text, but not a longer name that starts with it. */
-const replaceFolder = (text, from, to) => text.replace(new RegExp(`${escapeRegExp(from)}(?![\\w-]|\\.\\w)`, 'g'), () => to);
+/** A folder in a text, but not a longer name that starts with it. */
+const folderPattern = (folder) => `${escapeRegExp(folder)}(?![\\w-]|\\.\\w)`;
+const replaceFolder = (text, from, to) => text.replace(new RegExp(folderPattern(from), 'g'), () => to);
+
+/** Replace the mount in a command. The project path stays one argument, also when it contains spaces. */
+function translateCommand(command, { mount, project }) {
+  let quote = '';
+  return command.replace(new RegExp(`\\\\[^]|["']|${folderPattern(mount)}`, 'g'), (match) => {
+    if (match.startsWith('\\')) {
+      if (quote === "'" && match.endsWith("'")) quote = ''; // A backslash does not escape in single quotes.
+      return match;
+    }
+    if (match === '"' || match === "'") {
+      quote = quote ? (quote === match ? '' : quote) : match;
+      return match;
+    }
+    if (quote === '"') return project.replace(/["$`\\]/g, '\\$&');
+    return quote ? project.replaceAll("'", `'\\''`) : shellQuote(project);
+  });
+}
 
 const parse = (text) => {
   try { return JSON.parse(text); } catch { return null; }
@@ -30,11 +48,10 @@ function readCommand({ cmd, workdir }, event) {
   const cd = /^(\s*cd\s+)(["']?)([^\s"';&|]+)\2(?=\s|[;&|]|$)/.exec(cmd);
   const target = cd && posix.resolve(folder, cd[3]);
   const directory = target && hostPath(target, folder, event);
-  const translate = (text) => replaceFolder(text, event.mount, event.project);
   // A host parent folder can contain spaces even when the mount has none.
   const command = directory !== target
-    ? cd[1] + shellQuote(directory) + translate(cmd.slice(cd[0].length))
-    : translate(cmd);
+    ? cd[1] + shellQuote(directory) + translateCommand(cmd.slice(cd[0].length), event)
+    : translateCommand(cmd, event);
   const cwd = folder === WORKSPACE && command !== cmd ? event.project : hostPath('.', folder, event);
   return { cwd, tool_name: 'Bash', tool_input: { command } };
 }
