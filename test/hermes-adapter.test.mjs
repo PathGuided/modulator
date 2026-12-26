@@ -366,8 +366,12 @@ def fire(name, **event):
 class Service:
     reloading = False
     cancelled = False
+    launched = set()
     def launch(self, request):
         assert request["allowed_toolsets"] == ["file"]
+        # Hermes refuses an ID that this session used before, also after the session was resumed.
+        assert request.get("correlation_id") not in self.launched
+        self.launched |= {request["correlation_id"]} if "correlation_id" in request else set()
         fire("subagent_start", child_session_id="child")
         copy = request["goal"].split("absolute paths inside ")[1].rstrip(".")
         os.symlink(cwd, os.path.join(copy, "link"))
@@ -427,6 +431,12 @@ assert len(fire("pre_verify", attempt=0, **session)) == 1
 assert "found no problem" in json.loads(tools["modulator_review"]({}, session_id="main"))["review"]
 assert fire("pre_verify", attempt=1, **session) == []
 fire("subagent_stop", child_session_id="child")
+fire("on_session_finalize", session_id="main")
+# The user resumes the session and changes the file again.
+fire("pre_llm_call", user_message="Change entry.js", **session)
+open("entry.js", "w").write("3")
+assert len(fire("pre_verify", attempt=0, **session)) == 1
+assert "found no problem" in json.loads(tools["modulator_review"]({}, session_id="main"))["review"]
 fire("on_session_finalize", session_id="main")
 service = Context.subagent_lifecycle
 service.reloading = True
