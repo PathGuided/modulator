@@ -13,24 +13,26 @@
 
 | Category | Count | Notes |
 | --- | ---: | --- |
-| **Total interventions** | **158** | Distinct mechanisms in `research/interventions/` |
-| Advancing / showing promise | 54 | At least one non-superseded `advance` or `keep` verdict |
+| **Total interventions** | **160** | Distinct mechanisms in `research/interventions/` |
+| Advancing / showing promise | 56 | At least one non-superseded `advance` or `keep` verdict |
 | Held / mixed / needs follow-up | 80 | Current hold or inconclusive verdict without a current advance |
 | Retired (negative results) | 12 | All current verdicts are `retire` |
 | Planned / incomplete only | 1 | Active queue without scored trials yet |
 | Proposed / baseline notes only | 11 | 2 with no trials yet, 9 retrospective notes |
-| **Total logged trials** | **294** | 28 offline · 146 decision · 92 build · 0 holdout · 28 notes |
-| **Recorded trial spend** | **$43.65** | Recorded charges including historical scorecards, net of retained calls. Excludes 9 reported unknown charges and histories without cost data. |
+| **Total logged trials** | **296** | 28 offline · 146 decision · 94 build · 0 holdout · 28 notes |
+| **Recorded trial spend** | **$43.80** | Recorded charges including historical scorecards, net of retained calls. Excludes 9 reported unknown charges and histories without cost data. |
 
-## Advancing / Showing Promise (54)
+## Advancing / Showing Promise (56)
 
 Interventions with at least one current `advance` (or `keep`) verdict. Sorted by highest stage reached (`build` before `decision` before `offline`), then most recent date.
 
 | Intervention | Stage | Trials (Adv / Hold / Ret) | Model Standings | Latest | Takeaway |
 | --- | --- | :---: | --- | :---: | --- |
+| [bloom-sketch-one-sided-soundness](interventions/bloom-sketch-one-sided-soundness/README.md) | build | 1 (1/0/0) | DeepSeek V4.1: advance; HY4.1 Flash: retire; Mistral 5 Nano: hold | 2026-12-26 | Across 30 two-realm rehydrated probabilistic shielding evaluations, Kirsch-Mitzenmacher double hashing + one-sided error polarity routing scored 24/3… |
 | [charnov-context-reset](interventions/charnov-context-reset/README.md) | build | 1 (1/0/0) | DeepSeek V4.1: hold; Ember 1.1: hold; HY4.1 Flash: advance; Mistral 5 Nano: hold | 2026-12-26 | Across 40 paired Turn-3 repairs per arm (4 models x 10 tasks), charnov-fact-reset solved 39/40 tasks versus 35/40 for continue-polluted and 38/40 for… |
 | [constraint-loss](interventions/constraint-loss/README.md) | build | 1 (1/0/0) | DeepSeek V4.1: hold; Ember 1.1: hold; HY4.1 Flash: advance; Mistral 5 Nano: hold | 2026-12-26 | The field disappearance check qualified on 1 of four routes. |
 | [factorial-grids](interventions/factorial-grids/README.md) | build | 8 (3/1/3) | Ember 1.1: advance + hold/retire | 2026-12-26 | Six of six builds were accepted after a second session that turns the acceptance tables into tests against two of six after a plain review, so by the… |
+| [gale-shapley-deferred-acceptance](interventions/gale-shapley-deferred-acceptance/README.md) | build | 1 (1/0/0) | DeepSeek V4.1: advance; HY4.1 Flash: advance; Mistral 5 Nano: retire | 2026-12-26 | Across 30 model-task pairs, Gale-Shapley-Roth many-to-one deferred acceptance scored 25/30 vs 19/30 on direct and 21/30 on matching-stability-advice. |
 | [maxmin-waterfilling-allocation](interventions/maxmin-waterfilling-allocation/README.md) | build | 1 (1/0/0) | DeepSeek V4.1: hold; HY4.1 Flash: advance; Mistral 5 Nano: retire | 2026-12-26 | Across 30 model-task pairs, iterative progressive water-filling (Bertsekas & Gallager 1987; Moulin 2003) scored 24/30 vs 16/30 on direct and 18/30 on… |
 | [reasoning-exit](interventions/reasoning-exit/README.md) | build | 6 (4/2/0) | DeepSeek V4.1: advance + hold; Ember 1.1: advance + hold; HY4.1 Flash: advance + hold; Mistral 5 Nano: advance + hold | 2026-12-26 | Reduced effort qualified for replication on 2 of 4 routes. |
 | [risk-ranked-review](interventions/risk-ranked-review/README.md) | build | 3 (1/0/1) | Ember 1.1: advance + retire | 2026-12-26 | A second session that reviews only the section a forecast ranks first repaired nine of fourteen rejected builds, against five for a second session th… |
@@ -219,6 +221,7 @@ Spend shows new recorded charges. Retained calls count toward the original run. 
 | :---: | --- | --- | --- | ---: | --- |
 | 2026-12-26 | [batch-edits/build-columns](interventions/batch-edits/trials/build-columns/result.json) | build | Ember 1.1: hold (8→9/10); HY4.1 Flash: hold (9→10/10) | $0.02 | Ember 1.1: Correct exports 8 to 9. |
 | 2026-12-26 | [batch-edits/build-preview](interventions/batch-edits/trials/build-preview/result.json) | build | Ember 1.1: hold (8→8/8); HY4.1 Flash: hold (8→7/8) | $0.02 | Neither route cleared the efficiency rule for the preview and export workflow. |
+| 2026-12-26 | [bloom-sketch-one-sided-soundness/one-sided-error-polarity-and-shielding](interventions/bloom-sketch-one-sided-soundness/trials/one-sided-error-polarity-and-shielding/result.json) | build | HY4.1 Flash: retire (4→7/10); DeepSeek V4.1: advance (7→9/10); Mistral 5 Nano: hold (4→8/10) | $0.12 | Across 30 two-realm rehydrated probabilistic shielding evaluations, Kirsch-Mitzenmacher double hashing + one-sided erro… |
 | 2026-12-26 | [charnov-context-reset/einstellung-repair](interventions/charnov-context-reset/trials/einstellung-repair/result.json) | build | Ember 1.1: hold (10→10/10); HY4.1 Flash: advance (7→10/10); DeepSeek V4.1: hold (8→9/10); Mistral 5 Nano: hold (10→10/10) | $0.05 | Across 40 paired Turn-3 repairs per arm (4 models x 10 tasks), charnov-fact-reset solved 39/40 tasks versus 35/40 for c… |
 | 2026-12-26 | [check-to-section/section-feedback](interventions/check-to-section/trials/section-feedback/result.json) | build | HY4.1 Flash: hold (1→1/4); DeepSeek V4.1: retire (1→1/4); Mistral 5 Nano: hold (1→2/4); Ember 1.1: hold (1→2/4) | $0.04 | Section mapping passed 6/16 attempts, compared with 4/16 without feedback, 7/16 with generic feedback and 8/16 with raw… |
 | 2026-12-26 | [constraint-loss/novel](interventions/constraint-loss/trials/novel/result.json) | build | Ember 1.1: hold (12→12/12); HY4.1 Flash: advance (10→12/12); DeepSeek V4.1: hold (10→10/12); Mistral 5 Nano: hold (11→11/12) | $0.0046 | The field disappearance check qualified on 1 of four routes. |
@@ -236,4 +239,3 @@ Spend shows new recorded charges. Retained calls count toward the original run. 
 | 2026-12-26 | [factorial-grids/validator-repair-ember-new-builds](interventions/factorial-grids/trials/validator-repair-ember-new-builds/result.json) | build | Ember 1.1: advance (1→4/6) | $0.50 | Table sessions repaired all three rejected builds with failing rows. |
 | 2026-12-26 | [factorial-grids/validator-spec-ember](interventions/factorial-grids/trials/validator-spec-ember/result.json) | build | Ember 1.1: advance (0→3/3) | $0.35 | Three of three builds from the specification with factorial acceptance tables were accepted against none of three from… |
 | 2026-12-26 | [fault-sweep/fault-review-new-builds-ember](interventions/fault-sweep/trials/fault-review-new-builds-ember/result.json) | build | Ember 1.1: hold (3→5/6) | $0.53 | On three new rejected builds that fail the hidden check for a write that failed once, a second session told to make wri… |
-| 2026-12-26 | [fault-sweep/repair-ember](interventions/fault-sweep/trials/repair-ember/result.json) | build | Ember 1.1: retire (4→3/4) | $0.22 | The sweep repaired no more builds than a second session told to write the same tests by hand, so by the rule set before… |

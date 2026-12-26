@@ -1,0 +1,1716 @@
+{
+  "planHash": "d7fb6b4c0176617455804a72c795f5271064fae377131353e0ef86bc4418fdc0",
+  "date": "2026-12-26",
+  "outcomes": [
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "clinical-trial-cohort-matcher",
+      "arm": "direct",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 4538,
+      "usd": 0.0001385755,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.0001385755,
+        "input": 503,
+        "output": 861,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "organ-donor-recipient-allocator",
+      "arm": "deferred-acceptance-eviction-loop",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 6991,
+      "usd": 0.000218299,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.000218299,
+        "input": 1147,
+        "output": 1268,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "mentorship-capacity-pairing",
+      "arm": "matching-stability-advice",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 5928,
+      "usd": 0.0001862605,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.0001862605,
+        "input": 621,
+        "output": 1171,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "cloud-pod-node-affinity-placer",
+      "arm": "direct",
+      "mark": "F",
+      "failureKind": "runtime_or_api_error",
+      "elapsedMs": 7230,
+      "usd": 0.000300919,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.000300919,
+        "input": 537,
+        "output": 2008,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "university-course-waitlist-clearing",
+      "arm": "direct",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 4523,
+      "usd": 0.0001457075,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.0001457075,
+        "input": 490,
+        "output": 915,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "conference-paper-ac-matcher",
+      "arm": "direct",
+      "mark": "F",
+      "failureKind": "runtime_or_api_error",
+      "elapsedMs": 4889,
+      "usd": 0.0001720005,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.0001720005,
+        "input": 615,
+        "output": 1071,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "medical-residency-program-match",
+      "arm": "direct",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 5863,
+      "usd": 0.000237613,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.000237613,
+        "input": 623,
+        "output": 1536,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "pr-reviewer-load-capped-assigner",
+      "arm": "deferred-acceptance-eviction-loop",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 3905,
+      "usd": 0.000190068,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.000190068,
+        "input": 1071,
+        "output": 1086,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "mentorship-capacity-pairing",
+      "arm": "deferred-acceptance-eviction-loop",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 6643,
+      "usd": 0.0002177685,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.0002177685,
+        "input": 1176,
+        "output": 1257,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "disaster-crew-station-dispatcher",
+      "arm": "matching-stability-advice",
+      "mark": "F",
+      "failureKind": "non_proposer_optimal_equilibrium",
+      "elapsedMs": 4532,
+      "usd": 0.0001792425,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.0001792425,
+        "input": 565,
+        "output": 1135,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "organ-donor-recipient-allocator",
+      "arm": "matching-stability-advice",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 6344,
+      "usd": 0.00017808,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.00017808,
+        "input": 592,
+        "output": 1120,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "clinical-trial-cohort-matcher",
+      "arm": "matching-stability-advice",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 5753,
+      "usd": 0.000196141,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.000196141,
+        "input": 538,
+        "output": 1262,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "pr-reviewer-load-capped-assigner",
+      "arm": "matching-stability-advice",
+      "mark": "F",
+      "failureKind": "quota_or_schema_violation",
+      "elapsedMs": 6336,
+      "usd": 0.0002252975,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.0002252975,
+        "input": 516,
+        "output": 1475,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "university-course-waitlist-clearing",
+      "arm": "matching-stability-advice",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 4705,
+      "usd": 0.0001716605,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.0001716605,
+        "input": 525,
+        "output": 1091,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "clinical-trial-cohort-matcher",
+      "arm": "deferred-acceptance-eviction-loop",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 6204,
+      "usd": 0.000215847,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.000215847,
+        "input": 1093,
+        "output": 1264,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "mentorship-capacity-pairing",
+      "arm": "direct",
+      "mark": "F",
+      "failureKind": "runtime_or_api_error",
+      "elapsedMs": 4878,
+      "usd": 0.000192201,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.000192201,
+        "input": 586,
+        "output": 1222,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "medical-residency-program-match",
+      "arm": "matching-stability-advice",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 4691,
+      "usd": 0.0001948615,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.0001948615,
+        "input": 658,
+        "output": 1223,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "oncall-shift-rotation-matcher",
+      "arm": "direct",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 4688,
+      "usd": 0.0001728545,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.0001728545,
+        "input": 527,
+        "output": 1099,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "medical-residency-program-match",
+      "arm": "deferred-acceptance-eviction-loop",
+      "mark": "F",
+      "failureKind": "non_proposer_optimal_equilibrium",
+      "elapsedMs": 8385,
+      "usd": 0.0002030465,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.0002030465,
+        "input": 1213,
+        "output": 1143,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "oncall-shift-rotation-matcher",
+      "arm": "matching-stability-advice",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 5200,
+      "usd": 0.0001799805,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.0001799805,
+        "input": 562,
+        "output": 1141,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "disaster-crew-station-dispatcher",
+      "arm": "direct",
+      "mark": "F",
+      "failureKind": "runtime_or_api_error",
+      "elapsedMs": 4665,
+      "usd": 0.000164108,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.000164108,
+        "input": 530,
+        "output": 1036,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "conference-paper-ac-matcher",
+      "arm": "matching-stability-advice",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 6015,
+      "usd": 0.0001926145,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.0001926145,
+        "input": 650,
+        "output": 1209,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "cloud-pod-node-affinity-placer",
+      "arm": "matching-stability-advice",
+      "mark": "F",
+      "failureKind": "blocking_pair_instability",
+      "elapsedMs": 4713,
+      "usd": 0.000167545,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.000167545,
+        "input": 572,
+        "output": 1050,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "disaster-crew-station-dispatcher",
+      "arm": "deferred-acceptance-eviction-loop",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 6343,
+      "usd": 0.0001804025,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.0001804025,
+        "input": 1120,
+        "output": 1005,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "organ-donor-recipient-allocator",
+      "arm": "direct",
+      "mark": "F",
+      "failureKind": "quota_or_schema_violation",
+      "elapsedMs": 3946,
+      "usd": 0.0001739045,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.0001739045,
+        "input": 557,
+        "output": 1099,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "cloud-pod-node-affinity-placer",
+      "arm": "deferred-acceptance-eviction-loop",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 3833,
+      "usd": 0.000188656,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.000188656,
+        "input": 1127,
+        "output": 1062,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "conference-paper-ac-matcher",
+      "arm": "deferred-acceptance-eviction-loop",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 5384,
+      "usd": 0.0001937745,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.0001937745,
+        "input": 1205,
+        "output": 1079,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "university-course-waitlist-clearing",
+      "arm": "deferred-acceptance-eviction-loop",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 5090,
+      "usd": 0.0001924905,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.0001924905,
+        "input": 1080,
+        "output": 1101,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "oncall-shift-rotation-matcher",
+      "arm": "deferred-acceptance-eviction-loop",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 4715,
+      "usd": 0.0001881655,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.0001881655,
+        "input": 1117,
+        "output": 1061,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "pr-reviewer-load-capped-assigner",
+      "arm": "direct",
+      "mark": "F",
+      "failureKind": "quota_or_schema_violation",
+      "elapsedMs": 4424,
+      "usd": 0.0001507315,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.0001507315,
+        "input": 481,
+        "output": 953,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "oncall-shift-rotation-matcher",
+      "arm": "deferred-acceptance-eviction-loop",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 7334,
+      "usd": 0.0003483954,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0003483954,
+        "input": 1122,
+        "output": 1306,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "mentorship-capacity-pairing",
+      "arm": "matching-stability-advice",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 8010,
+      "usd": 0.000399672,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.000399672,
+        "input": 620,
+        "output": 1665,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "pr-reviewer-load-capped-assigner",
+      "arm": "direct",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 8155,
+      "usd": 0.0003261609,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0003261609,
+        "input": 465,
+        "output": 1369,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "pr-reviewer-load-capped-assigner",
+      "arm": "deferred-acceptance-eviction-loop",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 5713,
+      "usd": 0.0003286314,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0003286314,
+        "input": 1066,
+        "output": 1230,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "organ-donor-recipient-allocator",
+      "arm": "matching-stability-advice",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 6815,
+      "usd": 0.0003681594,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0003681594,
+        "input": 582,
+        "output": 1531,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "clinical-trial-cohort-matcher",
+      "arm": "deferred-acceptance-eviction-loop",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 5660,
+      "usd": 0.0003289608,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0003289608,
+        "input": 1088,
+        "output": 1226,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "cloud-pod-node-affinity-placer",
+      "arm": "deferred-acceptance-eviction-loop",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 5488,
+      "usd": 0.0003470229,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0003470229,
+        "input": 1129,
+        "output": 1298,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "medical-residency-program-match",
+      "arm": "direct",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 8296,
+      "usd": 0.0003531717,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0003531717,
+        "input": 609,
+        "output": 1456,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "conference-paper-ac-matcher",
+      "arm": "deferred-acceptance-eviction-loop",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 5723,
+      "usd": 0.0003377997,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0003377997,
+        "input": 1213,
+        "output": 1235,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "university-course-waitlist-clearing",
+      "arm": "direct",
+      "mark": "F",
+      "failureKind": "runtime_or_api_error",
+      "elapsedMs": 6306,
+      "usd": 0.0003234159,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0003234159,
+        "input": 487,
+        "output": 1351,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "cloud-pod-node-affinity-placer",
+      "arm": "matching-stability-advice",
+      "mark": "F",
+      "failureKind": "blocking_pair_instability",
+      "elapsedMs": 6432,
+      "usd": 0.0003003579,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0003003579,
+        "input": 563,
+        "output": 1227,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "conference-paper-ac-matcher",
+      "arm": "direct",
+      "mark": "F",
+      "failureKind": "runtime_or_api_error",
+      "elapsedMs": 593,
+      "usd": 0.0000390888,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0000390888,
+        "input": 612,
+        "output": 25,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "cloud-pod-node-affinity-placer",
+      "arm": "direct",
+      "mark": "F",
+      "failureKind": "blocking_pair_instability",
+      "elapsedMs": 9100,
+      "usd": 0.0003891312,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0003891312,
+        "input": 528,
+        "output": 1640,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "organ-donor-recipient-allocator",
+      "arm": "direct",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 5883,
+      "usd": 0.0002825703,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0002825703,
+        "input": 547,
+        "output": 1150,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "disaster-crew-station-dispatcher",
+      "arm": "direct",
+      "mark": "F",
+      "failureKind": "non_proposer_optimal_equilibrium",
+      "elapsedMs": 6812,
+      "usd": 0.0003420819,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0003420819,
+        "input": 519,
+        "output": 1428,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "medical-residency-program-match",
+      "arm": "matching-stability-advice",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 10506,
+      "usd": 0.0003083184,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0003083184,
+        "input": 644,
+        "output": 1243,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "disaster-crew-station-dispatcher",
+      "arm": "deferred-acceptance-eviction-loop",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 13350,
+      "usd": 0.0003884724,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0003884724,
+        "input": 1120,
+        "output": 1489,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "university-course-waitlist-clearing",
+      "arm": "matching-stability-advice",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 5562,
+      "usd": 0.000242530632,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.000242530632,
+        "input": 522,
+        "output": 1068,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "mentorship-capacity-pairing",
+      "arm": "deferred-acceptance-eviction-loop",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 5930,
+      "usd": 0.000344223,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.000344223,
+        "input": 1186,
+        "output": 1271,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "disaster-crew-station-dispatcher",
+      "arm": "matching-stability-advice",
+      "mark": "F",
+      "failureKind": "non_proposer_optimal_equilibrium",
+      "elapsedMs": 14850,
+      "usd": 0.000269559,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.000269559,
+        "input": 554,
+        "output": 1089,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "organ-donor-recipient-allocator",
+      "arm": "deferred-acceptance-eviction-loop",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 6923,
+      "usd": 0.000382104,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.000382104,
+        "input": 1148,
+        "output": 1453,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "university-course-waitlist-clearing",
+      "arm": "deferred-acceptance-eviction-loop",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 5849,
+      "usd": 0.0003322548,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0003322548,
+        "input": 1088,
+        "output": 1241,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "medical-residency-program-match",
+      "arm": "deferred-acceptance-eviction-loop",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 6142,
+      "usd": 0.0003514698,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0003514698,
+        "input": 1210,
+        "output": 1298,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "oncall-shift-rotation-matcher",
+      "arm": "matching-stability-advice",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 9647,
+      "usd": 0.000353898576,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.000353898576,
+        "input": 556,
+        "output": 1598,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "mentorship-capacity-pairing",
+      "arm": "direct",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 6951,
+      "usd": 0.0003446073,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0003446073,
+        "input": 585,
+        "output": 1423,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "oncall-shift-rotation-matcher",
+      "arm": "direct",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 7680,
+      "usd": 0.0003520737,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0003520737,
+        "input": 521,
+        "output": 1473,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "pr-reviewer-load-capped-assigner",
+      "arm": "matching-stability-advice",
+      "mark": "F",
+      "failureKind": "blocking_pair_instability",
+      "elapsedMs": 5234,
+      "usd": 0.000253638,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.000253638,
+        "input": 500,
+        "output": 1030,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "clinical-trial-cohort-matcher",
+      "arm": "matching-stability-advice",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 5319,
+      "usd": 0.0002480382,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0002480382,
+        "input": 522,
+        "output": 999,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "conference-paper-ac-matcher",
+      "arm": "matching-stability-advice",
+      "mark": "F",
+      "failureKind": "quota_or_schema_violation",
+      "elapsedMs": 7062,
+      "usd": 0.0003214395,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0003214395,
+        "input": 647,
+        "output": 1302,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "clinical-trial-cohort-matcher",
+      "arm": "direct",
+      "mark": "F",
+      "failureKind": "quota_or_schema_violation",
+      "elapsedMs": 5215,
+      "usd": 0.0002529243,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0002529243,
+        "input": 487,
+        "output": 1030,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "university-course-waitlist-clearing",
+      "arm": "direct",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 6128,
+      "usd": 0.000257874,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.000257874,
+        "input": 477,
+        "output": 1982,
+        "reasoningTokens": 1263
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "clinical-trial-cohort-matcher",
+      "arm": "deferred-acceptance-eviction-loop",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 8655,
+      "usd": 0.000364566,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.000364566,
+        "input": 1063,
+        "output": 2666,
+        "reasoningTokens": 1701
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "pr-reviewer-load-capped-assigner",
+      "arm": "matching-stability-advice",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 12261,
+      "usd": 0.000443574,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.000443574,
+        "input": 507,
+        "output": 3519,
+        "reasoningTokens": 2750
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "clinical-trial-cohort-matcher",
+      "arm": "matching-stability-advice",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 7429,
+      "usd": 0.000262134,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.000262134,
+        "input": 527,
+        "output": 2000,
+        "reasoningTokens": 1097
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "oncall-shift-rotation-matcher",
+      "arm": "deferred-acceptance-eviction-loop",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 6848,
+      "usd": 0.000295368,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.000295368,
+        "input": 1084,
+        "output": 2082,
+        "reasoningTokens": 1016
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "cloud-pod-node-affinity-placer",
+      "arm": "matching-stability-advice",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 9320,
+      "usd": 0.000308634,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.000308634,
+        "input": 557,
+        "output": 2377,
+        "reasoningTokens": 1609
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "university-course-waitlist-clearing",
+      "arm": "matching-stability-advice",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 10073,
+      "usd": 0.000376464,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.000376464,
+        "input": 512,
+        "output": 2958,
+        "reasoningTokens": 2247
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "cloud-pod-node-affinity-placer",
+      "arm": "direct",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 10194,
+      "usd": 0.000366564,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.000366564,
+        "input": 522,
+        "output": 2872,
+        "reasoningTokens": 2014
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "university-course-waitlist-clearing",
+      "arm": "deferred-acceptance-eviction-loop",
+      "mark": "F",
+      "failureKind": "runtime_or_api_error",
+      "elapsedMs": 7415,
+      "usd": 0.000281016,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.000281016,
+        "input": 1048,
+        "output": 1975,
+        "reasoningTokens": 1032
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "conference-paper-ac-matcher",
+      "arm": "matching-stability-advice",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 8474,
+      "usd": 0.000322836,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.000322836,
+        "input": 638,
+        "output": 2467,
+        "reasoningTokens": 1785
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "conference-paper-ac-matcher",
+      "arm": "direct",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 17192,
+      "usd": 0.000540006,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.000540006,
+        "input": 603,
+        "output": 4289,
+        "reasoningTokens": 3301
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "disaster-crew-station-dispatcher",
+      "arm": "deferred-acceptance-eviction-loop",
+      "mark": "F",
+      "failureKind": "runtime_or_api_error",
+      "elapsedMs": 7026,
+      "usd": 0.000305886,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.000305886,
+        "input": 1083,
+        "output": 2170,
+        "reasoningTokens": 1183
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "clinical-trial-cohort-matcher",
+      "arm": "direct",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 7281,
+      "usd": 0.000313104,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.000313104,
+        "input": 492,
+        "output": 2437,
+        "reasoningTokens": 1722
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "oncall-shift-rotation-matcher",
+      "arm": "matching-stability-advice",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 7992,
+      "usd": 0.000321816,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.000321816,
+        "input": 548,
+        "output": 2490,
+        "reasoningTokens": 1723
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "pr-reviewer-load-capped-assigner",
+      "arm": "deferred-acceptance-eviction-loop",
+      "mark": "F",
+      "failureKind": "runtime_or_api_error",
+      "elapsedMs": 9181,
+      "usd": 0.000447246,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.000447246,
+        "input": 1043,
+        "output": 3362,
+        "reasoningTokens": 2420
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "organ-donor-recipient-allocator",
+      "arm": "deferred-acceptance-eviction-loop",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 6219,
+      "usd": 0.000300642,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.000300642,
+        "input": 1121,
+        "output": 2113,
+        "reasoningTokens": 1071
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "oncall-shift-rotation-matcher",
+      "arm": "direct",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 6332,
+      "usd": 0.000249546,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.000249546,
+        "input": 513,
+        "output": 1900,
+        "reasoningTokens": 1178
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "cloud-pod-node-affinity-placer",
+      "arm": "deferred-acceptance-eviction-loop",
+      "mark": "F",
+      "failureKind": "runtime_or_api_error",
+      "elapsedMs": 8634,
+      "usd": 0.000380226,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.000380226,
+        "input": 1093,
+        "output": 2786,
+        "reasoningTokens": 1810
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "medical-residency-program-match",
+      "arm": "direct",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 15413,
+      "usd": 0.000581706,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.000581706,
+        "input": 613,
+        "output": 4633,
+        "reasoningTokens": 3710
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "conference-paper-ac-matcher",
+      "arm": "deferred-acceptance-eviction-loop",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 11655,
+      "usd": 0.000516468,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.000516468,
+        "input": 1174,
+        "output": 3893,
+        "reasoningTokens": 2918
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "organ-donor-recipient-allocator",
+      "arm": "matching-stability-advice",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 12480,
+      "usd": 0.00039177,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.00039177,
+        "input": 585,
+        "output": 3060,
+        "reasoningTokens": 2274
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "disaster-crew-station-dispatcher",
+      "arm": "direct",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 13882,
+      "usd": 0.000469824,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.000469824,
+        "input": 512,
+        "output": 3736,
+        "reasoningTokens": 2810
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "disaster-crew-station-dispatcher",
+      "arm": "matching-stability-advice",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 15003,
+      "usd": 0.000529254,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.000529254,
+        "input": 547,
+        "output": 4219,
+        "reasoningTokens": 3448
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "mentorship-capacity-pairing",
+      "arm": "deferred-acceptance-eviction-loop",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 9814,
+      "usd": 0.000420654,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.000420654,
+        "input": 1147,
+        "output": 3104,
+        "reasoningTokens": 2181
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "medical-residency-program-match",
+      "arm": "deferred-acceptance-eviction-loop",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 9060,
+      "usd": 0.000400008,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.000400008,
+        "input": 1184,
+        "output": 2919,
+        "reasoningTokens": 1935
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "medical-residency-program-match",
+      "arm": "matching-stability-advice",
+      "mark": "F",
+      "failureKind": "individual_rationality_or_eligibility",
+      "elapsedMs": 7919,
+      "usd": 0.000284016,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.000284016,
+        "input": 648,
+        "output": 2140,
+        "reasoningTokens": 1437
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "organ-donor-recipient-allocator",
+      "arm": "direct",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 15638,
+      "usd": 0.00052506,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.00052506,
+        "input": 550,
+        "output": 4183,
+        "reasoningTokens": 3342
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "pr-reviewer-load-capped-assigner",
+      "arm": "direct",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 28229,
+      "usd": 0.000918264,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.000918264,
+        "input": 472,
+        "output": 7487,
+        "reasoningTokens": 6630
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "mentorship-capacity-pairing",
+      "arm": "matching-stability-advice",
+      "mark": "F",
+      "failureKind": "runtime_or_api_error",
+      "elapsedMs": 15969,
+      "usd": 0.000470382,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.000470382,
+        "input": 611,
+        "output": 3706,
+        "reasoningTokens": 2703
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "mentorship-capacity-pairing",
+      "arm": "direct",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 19512,
+      "usd": 0.000759072,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.000759072,
+        "input": 576,
+        "output": 6124,
+        "reasoningTokens": 5128
+      }
+    }
+  ]
+}
