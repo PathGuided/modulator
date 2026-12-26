@@ -1,0 +1,195 @@
+{
+  "planHash": "baee0624485b365138e3e1a01e797ceb2298d491f0031937452c1bc8b658fe42",
+  "date": "2026-12-26",
+  "scores": [
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "direct",
+      "marks": "PPPPPPPPPP",
+      "usd": 0.00222264
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "reuse",
+      "marks": "PPPPPPPPPP",
+      "usd": 0.00092589
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "direct",
+      "marks": "PCPCCPCCCC",
+      "usd": 0.0023707695
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "reuse",
+      "marks": "PPPPPPPPCP",
+      "usd": 0.000986056
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "direct",
+      "marks": "PPPPPPPPPP",
+      "usd": 0.0013094748
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "reuse",
+      "marks": "PPPPPPPPPP",
+      "usd": 0.0006064254
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "direct",
+      "marks": "PPPFFFFCPP",
+      "usd": 0.001095708
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "reuse",
+      "marks": "PPPPPPPPPP",
+      "usd": 0.000340146
+    }
+  ],
+  "byModel": {
+    "meta/muse-ember-1.1": {
+      "direct": {
+        "passes": 10,
+        "usd": 0.00222264,
+        "perPass": 0.000222264,
+        "marks": "PPPPPPPPPP",
+        "falseAlarms": 0,
+        "detections": 10,
+        "bothWrong": 0,
+        "cutoffs": 0,
+        "invalid": 0
+      },
+      "reuse": {
+        "passes": 10,
+        "usd": 0.00092589,
+        "perPass": 0.00009258899999999999,
+        "marks": "PPPPPPPPPP",
+        "falseAlarms": 0,
+        "detections": 10,
+        "bothWrong": 0,
+        "cutoffs": 0,
+        "invalid": 0
+      },
+      "gains": [],
+      "losses": [],
+      "exact": 10,
+      "ratio": 0.4165721844293272,
+      "decision": "advance",
+      "finding": "Complete pairs changed from 10 to 10 of ten. 10 masks were fully correct.",
+      "next": "Measure reuse on executable regression tests across real revisions."
+    },
+    "tencent/hy4.1-flash": {
+      "direct": {
+        "passes": 3,
+        "usd": 0.0023707695,
+        "perPass": 0.0007902565000000001,
+        "marks": "PCPCCPCCCC",
+        "falseAlarms": 0,
+        "detections": 5,
+        "bothWrong": 0,
+        "cutoffs": 7,
+        "invalid": 0
+      },
+      "reuse": {
+        "passes": 9,
+        "usd": 0.000986056,
+        "perPass": 0.00010956177777777777,
+        "marks": "PPPPPPPPCP",
+        "falseAlarms": 0,
+        "detections": 9,
+        "bothWrong": 0,
+        "cutoffs": 1,
+        "invalid": 0
+      },
+      "gains": [
+        "basins",
+        "change",
+        "sessions",
+        "train",
+        "pixels",
+        "repairs"
+      ],
+      "losses": [],
+      "exact": 9,
+      "ratio": 0.13864078027549,
+      "decision": "advance",
+      "finding": "Complete pairs changed from 3 to 9 of ten. 9 masks were fully correct.",
+      "next": "Measure reuse on executable regression tests across real revisions."
+    },
+    "deepseek/deepseek-v4.1-flash-1214": {
+      "direct": {
+        "passes": 10,
+        "usd": 0.0013094748,
+        "perPass": 0.00013094748,
+        "marks": "PPPPPPPPPP",
+        "falseAlarms": 0,
+        "detections": 10,
+        "bothWrong": 0,
+        "cutoffs": 0,
+        "invalid": 0
+      },
+      "reuse": {
+        "passes": 10,
+        "usd": 0.0006064254,
+        "perPass": 0.00006064254,
+        "marks": "PPPPPPPPPP",
+        "falseAlarms": 0,
+        "detections": 10,
+        "bothWrong": 0,
+        "cutoffs": 0,
+        "invalid": 0
+      },
+      "gains": [],
+      "losses": [],
+      "exact": 10,
+      "ratio": 0.4631058192185142,
+      "decision": "advance",
+      "finding": "Complete pairs changed from 10 to 10 of ten. 10 masks were fully correct.",
+      "next": "Measure reuse on executable regression tests across real revisions."
+    },
+    "mistralai/mistral-5-nano": {
+      "direct": {
+        "passes": 5,
+        "usd": 0.001095708,
+        "perPass": 0.0002191416,
+        "marks": "PPPFFFFCPP",
+        "falseAlarms": 0,
+        "detections": 5,
+        "bothWrong": 0,
+        "cutoffs": 1,
+        "invalid": 0
+      },
+      "reuse": {
+        "passes": 10,
+        "usd": 0.000340146,
+        "perPass": 0.0000340146,
+        "marks": "PPPPPPPPPP",
+        "falseAlarms": 0,
+        "detections": 10,
+        "bothWrong": 0,
+        "cutoffs": 0,
+        "invalid": 0
+      },
+      "gains": [
+        "change",
+        "sessions",
+        "checksum",
+        "train",
+        "pixels"
+      ],
+      "losses": [],
+      "exact": 10,
+      "ratio": 0.15521744844429355,
+      "decision": "advance",
+      "finding": "Complete pairs changed from 5 to 10 of ten. 10 masks were fully correct.",
+      "next": "Measure reuse on executable regression tests across real revisions."
+    }
+  },
+  "finding": "Reusable judgments qualified on 4 of 4 routes.",
+  "next": "Stress changes in contract and test inputs before considering reference reuse."
+}
