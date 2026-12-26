@@ -1,0 +1,114 @@
+{
+  "planHash": "c4806f9a69cf2d63c4e3ff8c757dd3ff5cd16393d969f96c54a18435933c4128",
+  "date": "2026-12-26",
+  "finding": "Across 12 stateful candidate builds (9 1-way-green collision-buggy C0 builds + 3 oracle-valid C0 controls; 144 paired assignments / 225 live API calls, $0.102665 total), both 1-call static-self-repair ($0.015893) and freeform-executable-witness ($0.042364) hit 47/48 (97.9%) full-oracle passes, and all three arms preserved every valid control (36/36). Freeform probes triggered repair on 36/36 buggy builds and produced an oracle-confirmed counterexample on 34/36. Pairwise probes triggered on 35/36 and confirmed 33/36. Pairwise t=2 witness targeting improved counterexample precision on HY4.1 Flash (cutting false-alarm probes from 11 to 5 and lifting precision from 57.7% to 77.3% at 11/12 passes) and reduced valid-control false triggers from 6/12 to 4/12 panel-wide, but incurred 1 loss each on Muse Ember (Markdown bullets emitted inside the ```js fence dropped 3 valid probes on kafka-consumer-rebalance) and DeepSeek V4.1 Flash (an over-aggressive false-alarm t=2 probe threw on C0, bypassed C0-only VM filtering, and misled Call 2 repair from 140/140 to 139/140).",
+  "next": "Hold pairwise-collision-witness on HY4.1 Flash and Mistral 5 Nano, and retire the single-turn bullet+code prompt variant on Muse Ember and DeepSeek V4.1 Flash. A C0-only sandbox filter drops execution hallucinations (probes that pass on C0) but cannot filter specification-oracle hallucinations (false-alarm probes that throw on both C0 and the true oracle); keep single-module review single-call or evaluate witness targeting only on multi-file repository diffs where 1-call static review fails.",
+  "byModel": {
+    "meta/muse-ember-1.1": {
+      "decision": "retire",
+      "finding": "pairwise-collision-witness scored 11/12 vs 12/12 for both freeform-executable-witness and static-self-repair (0 gains / 1 loss, valid-control false triggers reduced from 2/3 to 1/3): on kafka-consumer-rebalance, requesting pre-code collision bullets alongside JS probes caused the model to place Markdown bullets inside the ```js block, triggering a VM SyntaxError that left buggy C0 unrepaired.",
+      "next": "Retire the combined Markdown-bullet + code witness prompt on Muse Ember 1.1; on single-module candidates, 1-call static-self-repair achieved 12/12 at 41.7% of freeform witness cost ($0.006275 vs $0.015042)."
+    },
+    "tencent/hy4.1-flash": {
+      "decision": "hold",
+      "finding": "pairwise-collision-witness tied freeform-executable-witness and static-self-repair at 11/12 (0 gains / 0 losses, both witness arms triggered on 9/9 buggy builds, 3/3 valid controls preserved) while cutting false-alarm probes by more than half (from 11 down to 5) and lifting true counterexamples from 15 to 17 (probe precision 57.7% -> 77.3%); confirmed recall rose from 7/9 to 8/9. Only stripe-subscription-proration remained unsolved across all arms.",
+      "next": "Hold on HY4.1 Flash; t=2 collision targeting markedly improves HY4.1 witness probe precision, though 1-call static-self-repair matched 11/12 at 40.6% of witness cost on single-function modules."
+    },
+    "deepseek/deepseek-v4.1-flash-1214": {
+      "decision": "retire",
+      "finding": "pairwise-collision-witness increased true counterexample probes from 18 to 20 (9/9 buggy recall, 3/3 valid controls preserved) but also increased false-alarm boundary probes from 1 to 3, regressing 12/12 -> 11/12 (0 gains / 1 loss): on kafka-consumer-rebalance, a false-alarm probe demanding replaced:true after graceUntil expiry threw on C0, passed the C0-only VM filter, and induced Call 2 to corrupt 1 collision vector (139/140).",
+      "next": "Retire forced 3-collision witness prompting on DeepSeek V4.1 Flash; C0-only reproduction filtering cannot block false-alarm assertions that throw on C0."
+    },
+    "mistralai/mistral-5-nano": {
+      "decision": "hold",
+      "finding": "All three arms scored 12/12 (9/9 buggy builds repaired, 3/3 valid controls preserved, 0 cutoffs). Both witness arms triggered on 9/9 buggy builds. Confirmed recall fell from 9/9 to 8/9. pairwise-collision-witness reduced valid-control false triggers from 2/3 to 1/3 (22 vs 23 total calls) but increased false-alarm probes across all tasks (4 -> 8) and spend (+21.4%, $0.015572 vs $0.012828; static-self-repair cost $0.003793).",
+      "next": "Hold on Mistral 5 Nano; evaluate t=2 witness targeting only on multi-file workspaces where 1-call static review and freeform witness fall below ceiling."
+    }
+  },
+  "scores": [
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "static-self-repair",
+      "marks": "PPPPPPPPPPPP",
+      "usd": 0.00627461,
+      "elapsedMs": 35975
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "freeform-executable-witness",
+      "marks": "PPPPPPPPPPPP",
+      "usd": 0.015041952,
+      "elapsedMs": 89140
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "pairwise-collision-witness",
+      "marks": "PFPPPPPPPPPP",
+      "usd": 0.013320296,
+      "elapsedMs": 87165
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "static-self-repair",
+      "marks": "PPPPPFPPPPPP",
+      "usd": 0.0026107605,
+      "elapsedMs": 56926
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "freeform-executable-witness",
+      "marks": "PPPPPFPPPPPP",
+      "usd": 0.006091958,
+      "elapsedMs": 170746
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "pairwise-collision-witness",
+      "marks": "PPPPPFPPPPPP",
+      "usd": 0.0064348875,
+      "elapsedMs": 148261
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "static-self-repair",
+      "marks": "PPPPPPPPPPPP",
+      "usd": 0.003215040624,
+      "elapsedMs": 67992
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "freeform-executable-witness",
+      "marks": "PPPPPPPPPPPP",
+      "usd": 0.008401889412,
+      "elapsedMs": 149024
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "pairwise-collision-witness",
+      "marks": "PFPPPPPPPPPP",
+      "usd": 0.009080824535999999,
+      "elapsedMs": 174463
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "static-self-repair",
+      "marks": "PPPPPPPPPPPP",
+      "usd": 0.003792616,
+      "elapsedMs": 89478
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "freeform-executable-witness",
+      "marks": "PPPPPPPPPPPP",
+      "usd": 0.012827818,
+      "elapsedMs": 294407
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "pairwise-collision-witness",
+      "marks": "PPPPPPPPPPPP",
+      "usd": 0.015571878,
+      "elapsedMs": 375893
+    }
+  ]
+}
