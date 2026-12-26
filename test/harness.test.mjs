@@ -465,6 +465,31 @@ async function runCli(cwd, state, argv, openModel) {
   }
 }
 
+// node --test --test-name-pattern='harness workload levels' test/harness.test.mjs
+test('harness workload levels keep repairs separate from both reviews', async t => {
+  const { outer, cwd } = setup(t);
+  const spec = join(outer, 'spec.md');
+  writeFileSync(spec, 'Make add() add.');
+  const { complete } = scripted([fix('*'), text('Done.'), text(REJECT), fix('+'), text('Fixed.'), bash('git diff HEAD'), text(PASS)]);
+  const levels = [];
+  const handle = thinking => ({
+    label: 'mock/deepseek', thinking, priced: true, withThinking: handle,
+    complete(context) {
+      levels.push(thinking);
+      return complete(context);
+    },
+  });
+  const previous = process.env;
+  t.after(() => { process.env = previous; });
+  process.env = {
+    ...previous, PI_MODULATOR_FAMILY_POLICY: 'on', PI_MODULATOR_REPAIR_THINKING: 'high',
+    PI_MODULATOR_REVIEW_THINKING: '', MODULATOR_REVIEW_THINKING: '', MODULATOR_WITNESS: '',
+  };
+  const code = await runCli(cwd, join(outer, 'state'), ['build', spec, '--mode', 'active'], () => handle('off'));
+  assert.equal(code, 0);
+  assert.deepEqual(levels, ['off', 'off', 'low', 'high', 'high', 'low', 'low']);
+});
+
 test('review refuses to write run state inside the original checkout', async t => {
   const { cwd } = setup(t);
   const state = join(cwd, 'private-runs');

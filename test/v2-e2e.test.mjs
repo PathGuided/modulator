@@ -3183,3 +3183,72 @@ process.stdout.write(JSON.stringify({
   assert.deepEqual(observedLevels, [['build', 'high'], ['repair', 'off']]);
   assert.equal(repairRun.session.thinkingLevel, 'high');
 });
+
+// node --test --test-name-pattern='Pi workload' test/v2-e2e.test.mjs
+test('Pi workload overrides leave explicit reviewer levels intact in the parent and child', async t => {
+  const workspace = makeTempGitRepo();
+  t.after(workspace.cleanup);
+  const { PATH, reviews } = installReviewers(workspace);
+  const model = 'openrouter/deepseek/deepseek-v3.2';
+  await runV2PiSession({
+    workspace, prompts: ['Add a /metrics route'], responses: [addRoute, complete()],
+    env: { PATH, PI_MODULATOR_ROLE: 'build', MODULATOR_REVIEW_MODEL: model + ':off', MODULATOR_REVIEW_THINKING: 'high' },
+  });
+  const level = thinkingOf(reviews()[0]);
+  assert.equal(level, 'off');
+  const child = await runV2PiSession({
+    workspace, thinkingLevel: level,
+    env: { PI_MODULATOR_ROLE: 'review', PI_MODULATOR_REVIEW_DEPTH: '1', MODULATOR_REVIEW_THINKING: 'high' },
+  });
+  assert.equal(child.session.thinkingLevel, 'off');
+});
+
+test('Pi workload review respects a direct model suffix', async t => {
+  const workspace = makeTempGitRepo();
+  t.after(workspace.cleanup);
+  const model = 'openrouter/deepseek/deepseek-v3.2';
+  const argv = process.argv;
+  t.after(() => { process.argv = argv; });
+  process.argv = [...argv, '--model', model + ':off'];
+  const direct = await runV2PiSession({
+    workspace, thinkingLevel: 'off', env: { PI_MODULATOR_ROLE: 'review', MODULATOR_REVIEW_THINKING: 'high' },
+  });
+  assert.equal(direct.session.thinkingLevel, 'off');
+});
+
+test('Pi workload levels follow interactive roles and return to the original level outside active mode', async t => {
+  const workspace = makeTempGitRepo();
+  t.after(workspace.cleanup);
+  const levels = [];
+  const observe = session => { levels.push(session.thinkingLevel); };
+  await runV2PiSession({
+    workspace, thinkingLevel: 'off', env: { MODULATOR_BUILD_THINKING: 'high' },
+    prompts: [
+      '/modulator review', observe, '/modulator silent', observe, '/modulator active', observe,
+      '/skill:modulator-build Inspect routes', observe, '/modulator chat', observe,
+    ],
+    responses: [reply],
+  });
+  assert.deepEqual(levels, ['low', 'off', 'low', 'high', 'off']);
+});
+
+test('Pi workload repair starts and ends on plain final replies', async t => {
+  const workspace = makeTempGitRepo();
+  t.after(workspace.cleanup);
+  const { PATH } = installReviewers(workspace, { reviews: [
+    { verdict: 'needs-fix', findings: [{ severity: 'blocking', path: 'src/routes.mjs', line: 4, summary: 'Needs guard' }] },
+  ] });
+  let active;
+  let repairLevel;
+  const { session } = await runV2PiSession({
+    workspace, thinkingLevel: 'high',
+    env: { PATH, PI_MODULATOR_ROLE: 'build', MODULATOR_REPAIR_THINKING: 'off' },
+    prompts: [session => { active = session; return session.prompt('Add a /metrics route'); }],
+    responses: [addRoute, reply, () => {
+      repairLevel = active.thinkingLevel;
+      return editRoute("'/metrics',", "'/metrics', // guarded")();
+    }, reply],
+  });
+  assert.equal(repairLevel, 'off');
+  assert.equal(session.thinkingLevel, 'high');
+});

@@ -234,15 +234,14 @@ async function run(argv, openModel, cancel) {
   }
   const createFileTools = values['pi-tools'] ? await openPiFileTools() : null;
   const model = await openModel(values.model, root, { workload: role === 'review' ? 'review' : 'build' });
-  let reviewModel;
-  if (values['review-model']) {
-    reviewModel = await openModel(values['review-model'], root, { workload: 'review' });
-  } else {
-    const reviewThinking = resolveWorkloadThinking(model.label, 'review', model.thinking).thinking;
-    reviewModel = (reviewThinking && reviewThinking !== model.thinking && typeof model.withThinking === 'function')
-      ? model.withThinking(reviewThinking)
-      : model;
-  }
+  const forWorkload = workload => {
+    const { thinking, changed } = resolveWorkloadThinking(model.label, workload, model.thinking);
+    return changed && model.withThinking ? model.withThinking(thinking) : model;
+  };
+  const reviewModel = values['review-model']
+    ? await openModel(values['review-model'], root, { workload: 'review' })
+    : role === 'build' ? forWorkload('review') : model;
+  const repairModel = role === 'build' ? forWorkload('repair') : model;
   // One short answer is enough, so a high thinking level only adds cost.
   const secondLookModel = values['second-look'] ? await openModel(values['second-look'], root, { thinkingCap: 'high', workload: 'second_look' }) : null;
   // Resolve these now, so that a wrong name or missing key stops the run before it costs anything.
@@ -294,6 +293,7 @@ async function run(argv, openModel, cancel) {
       warn(`${command} with ${model.label}, events in ${runDir}`);
       session = await runSession({
         role, task, cwd, repoPath: root, complete: model.complete, retry: model.retry, model: model.label, contextWindow: model.contextWindow,
+        repairComplete: repairModel.complete,
         reviewer: { complete: reviewModel.complete, retry: reviewModel.retry, model: reviewModel.label, contextWindow: reviewModel.contextWindow },
         mode: values.mode, stacks: values.stack, stateDir, runDir, spend, minutes, onWarning: warn,
         createFileTools, saved, maxTurns, signal, startedAt, protocol: values.protocol,
@@ -319,7 +319,7 @@ async function run(argv, openModel, cancel) {
   } finally {
     rmSync(workspace, { recursive: true, force: true });
     await model.close?.();
-    if (reviewModel !== model) await reviewModel.close?.();
+    if (values['review-model']) await reviewModel.close?.();
     await secondLookModel?.close?.();
     for (const opened of openedWitnesses) await opened.close?.();
   }

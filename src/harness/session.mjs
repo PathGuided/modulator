@@ -73,6 +73,7 @@ const textOf = message => message.content.filter(block => block.type === 'text')
  *
  * `complete(context, { signal, sessionId })` returns a Pi AssistantMessage.
  * `retry(request, signal)` applies the model's retry policy to individual requests.
+ * `repairComplete` uses the build model at the repair level after a rejected review.
  * `reviewer` is the `{ complete, retry, model, contextWindow }` used for self-reviews.
  * `createFileTools(cwd)` adds Pi's file tools to bash. A review gets only `read`, as in Pi.
  * `spend` is shared with self-reviews, so one limit covers the whole run.
@@ -84,7 +85,7 @@ const textOf = message => message.content.filter(block => block.type === 'text')
  * after the finish gates pass. With `replacesReview` an active build has no self-review.
  */
 export async function runSession({
-  role, task, cwd, repoPath = cwd, complete, model, contextWindow = null, mode = 'active', stacks = [],
+  role, task, cwd, repoPath = cwd, complete, repairComplete = complete, model, contextWindow = null, mode = 'active', stacks = [],
   retry = request => request(), reviewer = { complete, retry, model, contextWindow }, createFileTools = null,
   stateDir, runDir, signal, spend, startedAt = Date.now(), minutes, reviewDepth = 0, onWarning = () => {},
   saved = null, maxTurns = Infinity, protocol: enableProtocol = false, secondLook = null, witness = null,
@@ -447,7 +448,8 @@ export async function runSession({
   async function send(conversation) {
     signal.throwIfAborted();
     if (spend.usd >= spend.limit) throw new Error('Spending limit reached before retry.');
-    const reply = await complete({ systemPrompt: system, messages: conversation, tools: [BASH_TOOL, ...fileTools.map(tool => tool.declaration)] }, { signal, sessionId });
+    const request = lastReview?.verdict === 'needs-fix' ? repairComplete : complete;
+    const reply = await request({ systemPrompt: system, messages: conversation, tools: [BASH_TOOL, ...fileTools.map(tool => tool.declaration)] }, { signal, sessionId });
     for (const key of ['input', 'output', 'cacheRead', 'cacheWrite']) usage[key] += reply.usage?.[key] ?? 0;
     const cost = reply.usage?.cost?.total ?? 0;
     usage.cost.total += cost;
