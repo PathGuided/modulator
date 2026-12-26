@@ -53,7 +53,7 @@ It detects the project's [stacks](cli-and-configuration.md#automatic-stack-packs
 
 - **Existing config:** `init` does not change a config that differs from the new one. `--force` replaces the whole file and names the settings it removed. With `--witness` or `--write-user-config`, `init` keeps that config and continues.
 - **New stacks:** a `stacks` list replaces automatic detection. Run `modulator init --force` after you add a stack. Without a detected stack, `init` leaves the list out, so detection stays on.
-- **OpenCode:** it cannot hold a finish, so it does not start when the config names a stack with a finish check. The printed command turns those checks off with `OPENCODE_MODULATOR_DISABLE_RULES`.
+- **OpenCode:** 1.x cannot hold a finish, so it does not start when the config names a stack with a finish check. The printed command turns those checks off with `OPENCODE_MODULATOR_DISABLE_RULES`. Leave that variable out on OpenCode 2.x, which can run them.
 - **Another model for the review:** `--review-model <provider/model>` adds the model to the printed Pi, `dsh`, Claude Code and `modulator-harness` commands. The project config cannot store it, but [your own config](#save-your-own-review-and-witness-models) can, for Pi.
 - **Probes by another model:** `--witness <provider/model[,provider/model]>` adds the [witness check](cli-and-configuration.md#witness-check-in-pi) by one or two models to the printed Pi, `dsh`, Claude Code and `modulator-harness` build commands. `init` also prints the setting for your own config. It is the cross-model check to try first, because the builder gets only failures that Modulator reproduced. Each provider bills its requests, and the model can run shell commands in a copy that is not a sandbox. If you save the models, Pi, `dsh` and Claude Code builds use them too. OpenCode has no witness check.
 - **Let `init` choose the witness:** `--witness auto` looks for a provider that has a credential in Pi's configuration or a standard variable such as `OPENAI_API_KEY`, and takes a model of another family than your build's. It needs Pi or `dsh` to run that model. If there is none, it uses `self`. The output gives the choice and the reason, also as `witness_auto` with `--json`. Check the model before you save it, because its provider bills each search.
@@ -170,7 +170,7 @@ In the `build` role, a finish is held while a required check is open. Reviews ar
 
 ### OpenCode (`2/7` capabilities, headless)
 
-Point `opencode.json` at `src/adapters/opencode/plugin.mjs` via a `file://` URL. OpenCode does not support `change_output`, `refuse_finish` or `isolated_review`, so the plugin turns the bundled rules that need them off and names them when it starts. In particular, nothing holds a `build` open until its checks pass:
+Point `opencode.json` at `src/adapters/opencode/plugin.mjs` via a `file://` URL. OpenCode 1.x does not support `change_output`, `refuse_finish` or `isolated_review`, so the plugin turns the bundled rules that need them off and names them when it starts. In particular, nothing holds a `build` open until its checks pass:
 
 ```json
 {
@@ -183,9 +183,9 @@ MODULATOR_ROLE=build \
 opencode run "Inspect the repository and summarize its layout."
 ```
 
-OpenCode 2.x needs the folder instead of the file, in your global config. See [OpenCode 2.x](./adapters/opencode-adapter.md#opencode-2x).
+OpenCode 2.x can hold a finish and shorten output. It needs the folder instead of the file, in your global config. See [OpenCode 2.x](./adapters/opencode-adapter.md#opencode-2x).
 
-If you name a stack with `MODULATOR_STACK`, activation stops, because each stack pack has a finish check. Leave the stack to [automatic detection](./cli-and-configuration.md#automatic-stack-packs), or disable that check. See the [OpenCode adapter guide](./adapters/opencode-adapter.md) for replacing finish-refusal stack rules with `tool_result` reminders in `.modulator/pack.json`.
+If you name a stack with `MODULATOR_STACK` on 1.x, activation stops when that stack pack has a finish check. Leave the stack to [automatic detection](./cli-and-configuration.md#automatic-stack-packs), or disable that check. See the [OpenCode adapter guide](./adapters/opencode-adapter.md) for replacing finish-refusal stack rules with `tool_result` reminders in `.modulator/pack.json`.
 
 ### What runs in each setup
 
@@ -198,7 +198,7 @@ If you name a stack with `MODULATOR_STACK`, activation stops, because each stack
 | Claude Code with the hooks and the `build` role | Workspace facts, help after failed calls, reminders, stack checks and held finishes. It cannot shorten output. | `2.1.358`, `claude -p` | Held finishes; self-review, second look and witness check only if you turn them on |
 | Hermes Agent with the `build` role | Workspace facts, reminders, shorter long output, refused searches, stack checks, held finishes and self-review | `1.1.1` | Self-review, held finishes |
 | OpenCode 1.x with `MODULATOR_ROLE=build` | Workspace facts, help after failed calls, reminders and refused searches outside the project. It does not mention tests that start to fail, and it cannot hold a finish or shorten output. | `1.18.31`, `opencode run` | None |
-| OpenCode 2.x with `MODULATOR_ROLE=build` | The same as 1.x, and shorter long output | `2.6.7` | None |
+| OpenCode 2.x with `MODULATOR_ROLE=build` | The same as 1.x, and shorter long output, stack checks and held finishes | `2.6.7` | Held finishes |
 
 This table says which rules run. It does not say how much a setup improves results.
 

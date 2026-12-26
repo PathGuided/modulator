@@ -169,7 +169,7 @@ function nextSteps(id, { config, reviewModel, secondLook, witness, env }) {
     return {
       commands: [`${off.length ? `OPENCODE_MODULATOR_DISABLE_RULES=${off.join(',')} ` : ''}MODULATOR_ROLE=build opencode run ${task}`],
       note: `First add to opencode.json: "plugin": [${JSON.stringify(plugin)}]. OpenCode 2.x: see docs/adapters/opencode-adapter.md.${
-        off.length ? ' OpenCode cannot hold a finish, so it needs those stack checks off to start.' : ''}`,
+        off.length ? ' OpenCode 1.x cannot hold a finish, so it needs those stack checks off to start. Leave the variable out on 2.x.' : ''}`,
     };
   }
   if (id === 'claude') {

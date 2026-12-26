@@ -139,9 +139,9 @@ test('the OpenCode command from init starts with the config that init wrote', t 
   ws.install('opencode');
   const [{ commands: [command] }] = ws.run(['init', '--json']).json().harnesses;
   const [, rules] = /^OPENCODE_MODULATOR_DISABLE_RULES=(\S+) /.exec(command);
-  for (const adapter of ['opencode', 'opencode2']) {
+  for (const [adapter, without] of [['opencode', 1], ['opencode2', 0]]) {
     const explain = env => ws.run(['explain', '--adapter', adapter], env).code;
-    assert.equal(explain({}), 1, 'OpenCode refuses these stacks without the variable');
+    assert.equal(explain({}), without, 'only OpenCode 1.x refuses these stacks without the variable');
     assert.equal(explain({ OPENCODE_MODULATOR_DISABLE_RULES: rules }), 0);
   }
 });

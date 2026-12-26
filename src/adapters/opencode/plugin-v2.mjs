@@ -21,9 +21,21 @@ export const OPENCODE_2_BUILT_IN_RULES = Object.freeze({
 const OPENCODE_2_HOST = Object.freeze({
   adapter_id: 'opencode2',
   display_name: 'OpenCode 2 Adapter',
-  capabilities: Object.freeze({ ...OPENCODE_VERIFIED_CAPABILITIES, change_output: true }),
+  capabilities: Object.freeze({ ...OPENCODE_VERIFIED_CAPABILITIES, change_output: true, refuse_finish: true }),
   builtInRules: OPENCODE_2_BUILT_IN_RULES,
 });
+
+// OpenCode accepts a hook name that it does not know, so only the version shows that the finish hook exists.
+const FINISH_HOOK_SINCE = [2, 6, 7];
+
+function hasFinishHook(version) {
+  const parts = /^(\d+)\.(\d+)\.(\d+)$/.exec(version ?? '')?.slice(1).map(Number);
+  if (parts?.[0] !== FINISH_HOOK_SINCE[0]) return false;
+  return (parts[1] - FINISH_HOOK_SINCE[1] || parts[2] - FINISH_HOOK_SINCE[2]) >= 0;
+}
+
+const hostFor = (version) => hasFinishHook(version) ? OPENCODE_2_HOST
+  : { ...OPENCODE_2_HOST, capabilities: { ...OPENCODE_2_HOST.capabilities, refuse_finish: false } };
 
 export function buildOpenCode2AdapterCapabilities(overrides = {}) {
   return buildOpenCodeAdapterCapabilities(overrides, OPENCODE_2_HOST);
@@ -56,7 +68,6 @@ async function attach(ctx, runtime) {
   const sessions = new Set();
   const storedOutputs = new Set();
 
-  // Experimental hooks may change in any 2.x release, so no rule depends on one.
   await ctx.session.hook('context', async (event) => {
     sessions.add(event.sessionID);
     const output = { system: [] };
@@ -146,25 +157,60 @@ async function attach(ctx, runtime) {
     }
   })().catch(() => {});
 
+  // What the user must read with the next step of a session. OpenCode 2.x runs plugins in a server, and shows its
+  // stderr to nobody, so the same text also goes to the server log.
+  const notices = new Map();
+  const parentOf = async (sessionID) =>
+    (await ctx.session.get({ sessionID }).catch(() => null))?.parentID ?? null;
+
+  const checksFinish = runtime.adapter.getCapabilities().capabilities.refuse_finish;
+  if (checksFinish) await ctx.session.hook('experimental.idle', async ({ sessionID }) => {
+    if (!sessions.has(sessionID)) return;
+    try {
+      const { refusal, unresolved } = await runtime.controller.finish({
+        sessionID,
+        parentID: await parentOf(sessionID),
+        finalMessage: runtime.role === 'review' ? await readFinalMessage(ctx, sessionID) : null,
+      });
+      if (refusal) {
+        await ctx.session.synthetic({ sessionID, text: refusal, description: 'Modulator: open checks before the end' });
+      } else if (unresolved) {
+        process.stderr.write(`modulator: ${unresolved}\n`);
+        notices.set(sessionID, unresolved);
+      }
+    } catch (error) {
+      process.stderr.write(`modulator: the finish checks failed: ${error?.message ?? error}\n`);
+    }
+  });
+
   const notice = formatUnsupportedRules(runtime.resolution, { host: 'OpenCode 2', adapter: 'opencode2' }).trim();
-  if (notice) {
-    // OpenCode 2.x runs plugins in a server, and shows its stderr to nobody. This text goes to the server log.
-    process.stderr.write(`${notice}\n`);
-    // Only the description of a step message is visible to the user. The model reads the text.
-    const told = new Set();
-    if (mode === 'active') await ctx.session.hook('experimental.step', async (event) => {
-      if (!event.first || told.has(event.sessionID)) return;
-      told.add(event.sessionID);
-      const session = await ctx.session.get({ sessionID: event.sessionID }).catch(() => null);
-      if (!session?.parentID) event.messages.push({ text: 'Modulator is active.', description: notice });
-    });
-  }
+  if (notice) process.stderr.write(`${notice}\n`);
+  // Only the description of a step message is visible to the user. The model reads the text.
+  const told = new Set();
+  if (mode === 'active' && (notice || checksFinish)) await ctx.session.hook('experimental.step', async (event) => {
+    const { sessionID } = event;
+    if (!event.first) return;
+    if (notices.has(sessionID)) {
+      event.messages.push({ text: 'The last turn ended with unresolved checks.', description: notices.get(sessionID) });
+      notices.delete(sessionID);
+    }
+    if (!notice || told.has(sessionID)) return;
+    told.add(sessionID);
+    if (!await parentOf(sessionID)) event.messages.push({ text: 'Modulator is active.', description: notice });
+  });
 
   return async () => {
     stop.abort();
     await reading;
     await hooks.dispose();
   };
+}
+
+/** The last answer, which holds the verdict of a review. */
+async function readFinalMessage(ctx, sessionID) {
+  const last = (await ctx.session.context({ sessionID })).findLast(({ type }) => type === 'assistant');
+  if (!last) return null;
+  return { role: 'assistant', stopReason: last.finish, content: last.content.filter(({ type }) => type === 'text') };
 }
 
 function callId(event, index) {
@@ -187,7 +233,7 @@ async function attachBarrier(ctx, error) {
 export async function setupOpenCode2(ctx) {
   let runtime;
   try {
-    runtime = await createOpenCodePluginRuntime(ctx.location, ctx.options, process.env, OPENCODE_2_HOST);
+    runtime = await createOpenCodePluginRuntime(ctx.location, ctx.options, process.env, hostFor(ctx.app?.version));
     if (runtime.mode === 'off') return undefined;
     return await attach(ctx, runtime);
   } catch (error) {
