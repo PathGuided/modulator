@@ -1,0 +1,49 @@
+{
+  "id": "adaptive-group-testing-localization",
+  "design": "prospective",
+  "stage": "decision",
+  "field": "Biostatistics & combinatorial group testing (Robert Dorfman, Annals of Mathematical Statistics 1943: The Detection of Defective Members of Large Populations; Frank K. Hwang, J. Amer. Statist. Assoc. 1972: Generalized Binary-Splitting Pool Assays)",
+  "mechanism": "Before dispatching a single-turn repair prompt on a modular K=16 stage pipeline failing end-to-end invariant checks, run Hwang's (1972) adaptive binary-splitting group-test harness locally in node:vm (<=10 sub-millisecond pooled subset assays against the public conservation and subset-audit invariants, 0 LLM tokens, zero reference-code access) to prepend a compact Dorfman Group-Test Certificate certifying negative pools (14/16 units) CLEAN ('preserve verbatim') and isolating the d=2 defective units with their exact single-unit discrepancy witnesses.",
+  "hypothesis": "On ~240-280 line 16-stage double-entry conservation and 3-bucket subset-audit JavaScript modules where d=2 low-prevalence defective stages corrupt integration batches while 3-4 healthy stages perform legitimate intra-subset transfers, replacing 10 unpooled all-16-unit sub-batch failure reports with <=10 Dorfman-Hwang pooled subset assays eliminates collateral healthy-unit corruption and increases verified repair pass rates by >=2 net gains at <=1.35x cost per pass.",
+  "trigger": "A modular multi-stage pipeline, rule table, or feature-masked handler registry (K >= 8 composable units) fails an integration batch invariant or property assertion.",
+  "arms": {
+    "end-to-end-composite-failure": "Buggy 16-stage module (~240-280 lines), domain invariant specification, and 1 failing end-to-end 64-record integration batch report with all 16 stages active.",
+    "unpooled-subbatch-failures": "Matched 10-probe test-execution budget control: same module and specification plus 10 failing 8-record sub-batch invariant reports (10 VM probes) where all 16 stages remain active without orthogonal unit-subset pooling.",
+    "dorfman-binary-splitting-certificate": "Zero-LLM Dorfman-Hwang adaptive binary-splitting pool assay (`dorfman.mjs`, <=10 pooled VM subset probes against public invariants, 0 reference-code access) certifying negative pools (14/16 units) CLEAN ('preserve verbatim') and isolating the 2 defective units with minimal single-unit discrepancy witnesses."
+  },
+  "primary": [
+    "unpooled-subbatch-failures",
+    "dorfman-binary-splitting-certificate"
+  ],
+  "criteria": {
+    "minNetGains": 2,
+    "minImprovedTasks": 2,
+    "maxLosses": 1,
+    "maxCostPerPassRatio": 1.35
+  },
+  "tasks": [
+    "freight-ocean-demurrage-16stage",
+    "cloud-gpu-prepaid-credits-16stage",
+    "clinical-claim-adjudication-16stage",
+    "adtech-escrow-pacing-16stage",
+    "mortgage-servicing-impound-16stage",
+    "microgrid-carbon-rec-16stage",
+    "reinsurance-treaty-bordereaux-16stage",
+    "airline-miles-interline-16stage",
+    "card-acquirer-chargeback-16stage",
+    "music-royalty-mechanical-16stage"
+  ],
+  "models": [
+    "tencent/hy4.1-flash",
+    "deepseek/deepseek-v4.1-flash-1214",
+    "mistralai/mistral-5-nano"
+  ],
+  "seed": 19431972,
+  "repeats": 1,
+  "settings": "OpenRouter with allow_fallbacks: false, pinned strictly to tencent/fp8, pareto-inference/fp8, and mistral/contributor across the three lower-cost pinned endpoints (omitting meta/muse-ember-1.1 per cost-distribution policy). Reasoning effort: none (off) for Tencent HY4.1 Flash and DeepSeek V4.1 Flash to eliminate reasoning-length cutoffs, and minimal (mandatory) for Mistral 5 Nano. Fresh single-turn repair calls at temperature 0.2, max_tokens 24000, fenced ```js``` output, bounded concurrency 2.",
+  "budgetUsd": 0.14,
+  "source": "Ten prospective ~240-280 line 16-stage double-entry conservation & 3-bucket subset-audit JavaScript engines spanning maritime freight, cloud GPU credits, clinical claims, adtech RTB escrow, mortgage servicing, microgrid RECs, reinsurance treaties, airline interline miles, payment card acquiring, and music mechanical royalties (d=2 non-adjacent defects covering all 16 stage indices U_0..U_15), strictly disjoint from scratch calibration domains (clearinghouse margin, supply-chain SKU lots, bonded warehouse lots).",
+  "outcome": "A pass (P) requires valid fenced JS passing all 16 singleton stage checks on 64 hidden records AND 24 hidden multi-stage/full-pipeline combinations (384 hidden records) against both public invariants and the clean reference in single-realm IIFE-isolated node:vm (timeout 400ms). Track P/F/I/C marks, collateral_clean_unit_corruption counts, defectiveFixedCount, token usage, and USD cost per pass.",
+  "decision": "Evaluate dorfman-binary-splitting-certificate against unpooled-subbatch-failures using registered per-model criteria (minNetGains: 2, minImprovedTasks: 2, maxLosses: 1, maxCostPerPassRatio: 1.35) and require non-inferiority against end-to-end-composite-failure (passes >= end-to-end-composite-failure.passes) to advance. Retire if losses > maxLosses or losses > validGains; otherwise hold.",
+  "limits": "Single-file synchronous 16-stage pipelines with stage-composable invariants (10 tasks, repeats: 1, 90 calls across 3 lower-cost pinned endpoints). Nearby reversal regime: tightly coupled epistatic / super-additive interaction faults where U_i passes 100% alone and U_j passes 100% alone and the defect manifests only when U_i and U_j execute together in the same pool (group-testing dilution / non-monotone pool failure where disjoint half-pools both test negative)."
+}
