@@ -163,7 +163,7 @@ export function* studies(root = catalog) {
       }
       const path = join(dir, 'result.json');
       if (!existsSync(path)) {
-        yield { key, title, plan, status: 'planned' };
+        yield { key, title, plan, planHash: digest(plan), status: 'planned' };
         continue;
       }
       const result = JSON.parse(readFileSync(path));
@@ -178,7 +178,7 @@ if (import.meta.main) {
   if (process.argv.includes('--agents')) {
     const { report } = await import('./agents.mjs');
     const { stackEffects } = await import('./stack-effects.mjs');
-    report(entries, stackEffects(entries), process.argv.slice(2));
+    await report(entries, stackEffects(entries), process.argv.slice(2));
   } else if (process.argv.includes('--json')) console.log(JSON.stringify(entries, null, 2));
   else for (const { key, title, note, plan, status, result, rows, models, agents } of entries) {
     console.log(key, title, status, note ?? '');
