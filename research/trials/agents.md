@@ -17,6 +17,22 @@ To browse the complete history, redirect `node research/trials/registry.mjs --ag
 
 The last command returns the inventory and matching model observations. Rule and pack searches keep unmeasured rules visible. A model, stage or decision filter narrows the evidence for each rule. An empty result under a filter says nothing about other models or studies. Model names match the recorded route exactly. Some early studies lack a precise route.
 
+## Change the baseline
+
+In the offline report, select a scored trial, open its conditions and change **Compare against**. The highlighted row is the baseline. Each other row compares the same assignments on the same model. Use the short condition IDs under the names for the terminal commands.
+
+```sh
+node research/trials/registry.mjs --agents --rule python-env --compare silence,static
+node research/trials/registry.mjs --agents --compare static,policy --json
+node research/trials/registry.mjs --agents --rule ruff-write-mode --compare off,shipped
+```
+
+The first command isolates the difference between no uv reminder and a project AGENTS.md in the [Pi study](../interventions/uv-environment/host/README.md). Ember gained four passes and lost three. Flash recovered four cutoffs and lost seven passes. The second command compares the same wording in the project file and in the triggered reminder. The third checks Ruff’s shipped reminder against silence. In other trials `off` can leave a fallback active. Always check the condition names.
+
+`--compare` accepts two distinct IDs in baseline,candidate order. It includes only scored studies with both conditions and marks any alternative pairing exploratory. Summary-only histories have no individual marks to compare. The registered decision and any `--decision` filter always refer to the primary comparison. Costs include unsuccessful attempts. A condition with no passes has no cost per pass.
+
+The source review was exploratory. It took place after scoring and left decisions unchanged. When the study recorded this review, the table shows how many finished replies attributed instructions to a file that lacked them. Uncertain cases remain separate. The JSON also gives correct outcome reports and work that met the mechanical checks, including sessions without a final answer. The [condition tests](agent-conditions.test.mjs) cover these distinctions.
+
 ## Read a history
 
 - [Terraform](terraform-replication.md) advanced on Ember in the pilot and fell from 18 to 17 passes on the repeat. Both decisions stand. The second result weakens the case for making the reminder a default.

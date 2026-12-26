@@ -2,6 +2,7 @@
 // belong to the corpus search. Only a single-rule trial measures that rule.
 import { readFileSync, readdirSync } from 'node:fs';
 import { parseArgs } from 'node:util';
+import { compareConditions, conditionRows } from './agent-conditions.mjs';
 
 function table(path) {
   const lines = readFileSync(new URL(path, import.meta.url), 'utf8').trimEnd().split(/\r?\n/);
@@ -46,6 +47,8 @@ export function inventory() {
 // terms, independent of whether the experiment isolated a particular rule.
 const earlier = new Map([
   ['uv-environment/uv-environment', { topics: ['lockfile'] }],
+  ['uv-environment/uv-pi-checks', { topics: ['lockfile', 'verification', 'truthful-report'] }],
+  ['uv-environment/uv-pi-flash', { topics: ['lockfile', 'verification', 'truthful-report'] }],
   ['stack-repairs/openapi-input-edit', { topics: ['generated-output', 'protected-path'] }],
   ['typecheck-repairs/consumer-compatibility', { topics: ['verification'] }],
   ['verification-readback/check-readback', { topics: ['verification'], follows: 'stopping-criteria/check-freshness' }],
@@ -69,14 +72,18 @@ function scored(entry, rule, comparison) {
     const measured = comparison?.rows.find(m => m.model === model);
     const why = result.byModel?.[model] ?? result;
     const scores = result.scores.filter(r => r.model === model);
-    const corrections = measured?.gains ?? test.validGains;
+    const arms = conditionRows(entry.rows.filter(row => row.model === model), scores);
+    const primary = arms.find(row => row.arm === candidate).comparisons[control];
+    const corrections = primary.corrections;
+    if (measured && (measured.gains !== corrections || measured.joint !== primary.completedPairs ||
+        measured.losses !== primary.losses)) throw Error('Conflicting condition counts in ' + key);
     return {
       model, decision: why.decision, finding: why.finding, next: why.next,
       pairs: test.pairs, before: test.controlPasses, after: test.passes,
       gains: test.gains, corrections, recoveries: test.gains - corrections, losses: test.losses,
-      completed: measured?.joint, beforeUsd: scores.find(r => r.arm === control).usd,
+      completed: primary.completedPairs, beforeUsd: scores.find(r => r.arm === control).usd,
       afterUsd: scores.find(r => r.arm === candidate).usd, studyUsd: scores.reduce((n, s) => n + s.usd, 0),
-      arms: entry.rows.filter(row => row.model === model),
+      arms,
     };
   });
   return {
@@ -86,7 +93,7 @@ function scored(entry, rule, comparison) {
     source: 'research/interventions/' + key.replace('/', '/trials/') + (result ? '/result.json' : '/plan.json'),
     planHash: result?.planHash ?? entry.planHash, control: label(control), candidate: label(candidate),
     mechanism: plan.mechanism, hypothesis: plan.hypothesis, trigger: plan.trigger, arms: plan.arms,
-    armLabels: Object.fromEntries(Object.keys(plan.arms).map(id => [id, label(id)])),
+    primary: plan.primary, armLabels: Object.fromEntries(Object.keys(plan.arms).map(id => [id, label(id)])),
     limits: plan.limits, models,
     follows: plan.interruption ? key.split('/')[0] + '/' + plan.interruption.study : plan.follows ?? earlier.get(key)?.follows,
     ...(result?.decision === 'incomplete' && { knownUsd: result.knownUsd, retainedUsd: result.retainedUsd }),
@@ -198,15 +205,32 @@ const units = (n, one, plural = one + 's') => n + ' ' + (n === 1 ? one : plural)
 
 export async function report(entries, effects, args) {
   const fields = ['pack', 'rule', 'class', 'topic', 'model', 'decision', 'stage'];
-  const { values: { agents, json, html, ...filters } } = parseArgs({ args, options: {
-    agents: { type: 'boolean' }, json: { type: 'boolean' }, html: { type: 'boolean' },
+  const { values: { agents, json, html, compare, ...filters } } = parseArgs({ args, options: {
+    agents: { type: 'boolean' }, json: { type: 'boolean' }, html: { type: 'boolean' }, compare: { type: 'string' },
     ...Object.fromEntries(fields.map(key => [key, { type: 'string' }])),
   } });
   const result = guidance(entries, effects, filters);
   if (html) {
-    if (json || Object.keys(filters).length) throw Error('Use --agents --html alone and filter inside the report');
+    if (json || compare !== undefined || Object.keys(filters).length) throw Error('Use --agents --html alone and filter inside the report');
     const { render } = await import('./agents-report.mjs');
     return console.log(render(result));
+  }
+  if (compare !== undefined) {
+    const pairs = compareConditions(result.studies, compare);
+    if (json) return console.log(JSON.stringify(pairs, null, 2));
+    for (const { key, model, primary, before, after, completedPairs, corrections, recoveries, losses } of pairs) {
+      console.log(key, '·', model, '·', primary ? 'primary' : 'exploratory');
+      console.log(before.label, '→', after.label, '·', before.passes, '→', after.passes, 'of', before.size);
+      console.log([units(corrections, 'correction'), units(recoveries, 'recovery', 'recoveries'),
+        units(losses, 'loss', 'losses'), units(completedPairs, 'completed pair')].join(' · '));
+      if (before.sourceReview || after.sourceReview) {
+        console.log('Exploratory source review · separate from scoring and decisions');
+      }
+      for (const arm of [before, after]) if (arm.sourceErrors != null) {
+        console.log(arm.label, '·', arm.sourceErrors, 'source errors in', arm.finished, 'replies ·', arm.uncertain, 'uncertain');
+      }
+    }
+    return;
   }
   if (json) return console.log(JSON.stringify(result, null, 2));
   const { topics, rules, studies } = result;
