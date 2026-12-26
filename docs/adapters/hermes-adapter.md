@@ -38,7 +38,7 @@ Use `hermes plugins disable modulator` to turn the plugin off for the profile.
 
 ## Review of a build
 
-In the `build` role and `active` mode, `fresh-self-review` starts at most one review per session when the agent finishes with changes that were not reviewed. It does not run for [frontier models](../../packs/universal/README.md).
+In the `build` role and `active` mode, `fresh-self-review` starts at most one review per session when the agent finishes with changes that were not reviewed. A session that you close and resume can get another review. It does not run for [frontier models](../../packs/universal/README.md).
 
 1. The plugin copies the project as it is at that moment and asks the agent to call the `modulator_review` tool. Files that Git ignores are not copied. While the review is open, other tool calls are refused.
 2. The tool runs a Hermes subagent and returns its findings. The subagent uses the model, provider and credentials of the session, or the ones under `delegation` in your Hermes config. Your provider bills it, and it receives your messages and the change.

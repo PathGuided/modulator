@@ -307,7 +307,8 @@ def register(ctx):
     def run_reviewer(task):
         """Run one reviewer with the model and credentials of this session. Returns the fields of its result."""
         service = ctx.subagent_lifecycle
-        request = {"goal": task["goal"], "correlation_id": task["id"], "allowed_toolsets": ["file"]}
+        # No correlation_id: Hermes refuses one it saw before, and a resumed session counts its reviews from 1 again.
+        request = {"goal": task["goal"], "allowed_toolsets": ["file"]}
         if unloading.is_set():
             return {"cancelled": True}
         guard = (task["folder"], unloading)
