@@ -32,7 +32,7 @@ Two other places do not work as well in Codex 0.180:
 | `tell` | `true` | `additionalContext` on `SessionStart`, `PreToolUse` and `PostToolUse` |
 | `refuse_call` | `true` | `PreToolUse` with `permissionDecision: "deny"` and the reason |
 | `refuse_finish` | `true`, except in a session [without a session file](#exit-codes) | `Stop` with `decision: "block"` and the reason |
-| `isolated_review` | `false` | Not implemented. After a build, you can run [`modulator witness`](../cli-and-configuration.md#standalone-witness-check-modulator-witness) |
+| `isolated_review` | `false`, or `true` when a [reviewer is set](#isolated-review-and-second-look) | A separate reviewer process in a copy of the workspace |
 | `change_input` | `false` | Not implemented |
 | `change_output` | `false` | Not implemented |
 | `cancel_observation` | `false` | Not implemented |
@@ -59,6 +59,25 @@ Codex hooks do not report the exit code of a command. The adapter reads it from 
 - **If the exit code is missing**, the command does not count as a passed check, and Modulator says so once. A finish can then be held although the check passed, within the [limits below](#limits-on-held-finishes).
 - **With `codex exec --ephemeral`** there is no session file. The bundled finish checks are then off, and the start message names them.
 
+## Isolated review and second look
+
+Reviews are off by default because each one starts a model and costs money or quota. To review each build, and then review it again with a second model:
+
+```sh
+CODEX_MODULATOR_ROLE=build CODEX_MODULATOR_REVIEW_CMD=codex CODEX_MODULATOR_SECOND_LOOK=claude:opus \
+  codex -c "hooks=$(cat "$HOME/modulator-codex.toml")"
+```
+
+If you saved `modulator-codex.toml` before Modulator could review in Codex, run the first setup command again and trust the hooks again. The old file stops a finish check after 60 seconds, which is too short for a review.
+
+Reviews work [as in Claude Code](./claude-code-adapter.md#isolated-review-and-second-look): the reviewer gets a copy of the workspace, the diff, your messages and the spec if you set one. Findings hold the finish once. A review that gives no verdict never counts as a pass, and a message says so.
+
+`codex` runs as `codex exec` in a read-only sandbox, without hooks, MCP servers, apps, plugins, web search, project instructions or a saved session. It keeps the model provider in your Codex settings. The sandbox stops writes and network access, but its commands can read other files on your computer.
+
+In a session [without a session file](#exit-codes), no review runs, because its findings could not hold the finish.
+
+There is no witness check inside a Codex session. After a build, you can run [`modulator witness`](../cli-and-configuration.md#standalone-witness-check-modulator-witness).
+
 ## Configuration
 
 A `CODEX_MODULATOR_*` variable replaces the shared `MODULATOR_*` one. Set them in the shell that starts Codex.
@@ -73,6 +92,11 @@ A `CODEX_MODULATOR_*` variable replaces the shared `MODULATOR_*` one. Set them i
 | `CODEX_MODULATOR_DISABLE_RULES` / `MODULATOR_DISABLE_RULES` | Rule IDs | none | Turns rules off, together with those in `.modulator/config.json` |
 | `CODEX_MODULATOR_STATE_DIR` / `MODULATOR_STATE_DIR` | A folder outside the checkout | `$XDG_STATE_HOME/modulator`, else `~/.local/state/modulator` | Holds sessions, records and approvals |
 | `CODEX_MODULATOR_MAX_FINISH_REFUSALS` | `0` to `8` | `3` | Most refused finishes in a row, and most finish checks that can refuse per session |
+| `CODEX_MODULATOR_REVIEW_CMD` | A program, without arguments | none | Turns on the review with `codex`, `claude`, `pi` or your own program |
+| `CODEX_MODULATOR_REVIEW_MODEL` | A model name | the session's model for `codex` | Turns on the review with this model |
+| `CODEX_MODULATOR_SECOND_LOOK` | `<model>`, `codex:<model>`, `claude:<model>`, `pi:<model>` | none | Turns on the second look with this model |
+| `CODEX_MODULATOR_REVIEW_TIMEOUT_SECONDS` | `1` to `3600` | `240` | Time limit of each review. Codex stops the finish hook after 600 seconds |
+| `CODEX_MODULATOR_SPEC` | A file, relative to the project | none | Gives reviewers the spec |
 
 `modulator explain --adapter codex` shows the rules that apply.
 
@@ -88,6 +112,7 @@ Nothing is written inside the checkout. `codex-sessions/` in the state folder ho
 
 - [`test/codex-adapter.test.mjs`](../../test/codex-adapter.test.mjs) starts the real `hook.mjs` in Git checkouts with payloads in the format of Codex 0.180.0.
 - Live `codex exec` 0.180.0 sessions on macOS with an open-weight model: a finish held until the type check passed, and a second change in a resumed session. In another session, which was stopped before the build was done, Codex compacted the conversation five times and the hooks kept running.
+- A live `codex exec` build with a review by `codex` and the same open-weight model. The review ran after the type check and passed. Findings that hold a finish are covered only by the tests, with a stand-in reviewer.
 - In the terminal UI of 0.180.0, against a local stand-in for the model: the hook review at the first start, remembered trust, the start message, and your own hooks next to these.
 
-Not verified: a session with an OpenAI model, subagents, the desktop and IDE surfaces, and Windows.
+Not verified: a session with an OpenAI model, a review from the terminal UI, subagents, the desktop and IDE surfaces, and Windows.

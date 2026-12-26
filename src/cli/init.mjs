@@ -172,42 +172,36 @@ function nextSteps(id, { config, reviewModel, secondLook, witness, env }) {
         off.length ? ' OpenCode 1.x cannot hold a finish, so it needs those stack checks off to start. Leave the variable out on 2.x.' : ''}`,
     };
   }
-  if (id === 'claude') {
-    // Claude Code takes the model name alone. Another provider's model reviews through Pi. The adapter
-    // runs every provider/model witness through Pi, and `self` with Claude Code.
-    const reviewer = (model) => model.startsWith('anthropic/') ? ['claude', model.slice('anthropic/'.length)] : ['pi', model];
+  if (id === 'claude' || id === 'codex') {
+    const claude = id === 'claude';
+    const prefix = claude ? 'CLAUDE_MODULATOR' : 'CODEX_MODULATOR';
+    // Each program takes the names of its own models alone. Another provider's model reviews through Pi. The
+    // Claude Code adapter runs every provider/model witness through Pi, and `self` with Claude Code.
+    const provider = claude ? 'anthropic/' : 'openai/';
+    const reviewer = (model) => model.startsWith(provider) ? [id, model.slice(provider.length)] : ['pi', model];
     const [program, model] = reviewModel ? reviewer(reviewModel) : [];
-    const throughPi = [...new Set([...[reviewModel, secondLook].filter((name) => name && reviewer(name)[0] === 'pi'), ...(witness ?? []).filter((name) => !isSelfReference(name))])];
+    const witnesses = claude ? witness : null;
+    const throughPi = [...new Set([...[reviewModel, secondLook].filter((name) => name && reviewer(name)[0] === 'pi'), ...(witnesses ?? []).filter((name) => !isSelfReference(name))])];
     const settings = [
-      program && `CLAUDE_MODULATOR_REVIEW_CMD=${program} CLAUDE_MODULATOR_REVIEW_MODEL=${model}`,
-      secondLook && `CLAUDE_MODULATOR_SECOND_LOOK=${reviewer(secondLook).join(':')}`,
-      witness && `CLAUDE_MODULATOR_WITNESS=${witness.join(',')}`,
-    ].filter(Boolean).join(' ');
-    const adapter = pathToFileURL(sourcePath('../adapters/claude-code/index.mjs')).href;
-    const print = `import(${JSON.stringify(adapter)}).then(m => console.log(JSON.stringify(m.buildClaudeSettingsSnippet({ role: "build" }), null, 2)))`;
+      program && `${prefix}_REVIEW_CMD=${program} ${prefix}_REVIEW_MODEL=${model}`,
+      secondLook && `${prefix}_SECOND_LOOK=${reviewer(secondLook).join(':')}`,
+      witnesses && `${prefix}_WITNESS=${witnesses.join(',')}`,
+    ].filter(Boolean).map((setting) => `${setting} `).join('');
+    const adapter = pathToFileURL(sourcePath(`../adapters/${claude ? 'claude-code' : 'codex'}/index.mjs`)).href;
+    const text = claude ? 'JSON.stringify(m.buildClaudeSettingsSnippet({ role: "build" }), null, 2)' : 'm.buildCodexHooks()';
+    const print = `import(${JSON.stringify(adapter)}).then(m => console.log(${text}))`;
     return {
       commands: [
-        `node -e ${shellQuote(print)} > "$HOME/modulator-claude.json"`,
-        `${settings ? `${settings} ` : ''}claude --settings "$HOME/modulator-claude.json"`,
+        `node -e ${shellQuote(print)} > "$HOME/modulator-${claude ? 'claude.json' : 'codex.toml'}"`,
+        claude ? `${settings}claude --settings "$HOME/modulator-claude.json"`
+          : `CODEX_MODULATOR_ROLE=build ${settings}codex -c "hooks=$(cat "$HOME/modulator-codex.toml")"`,
       ],
       note: 'Create the settings file once. It adds hooks for the sessions you start with it. '
-        + (!settings ? 'Reviews are off. Add --review-model, --second-look or --witness to let a model check each build.'
+        + (claude ? '' : 'Codex asks you to trust them at the first start. Trust them before you use codex exec, which skips untrusted hooks without a message. ')
+        + (!settings ? `Reviews are off. Add ${claude ? '--review-model, --second-look or --witness' : '--review-model or --second-look'} to let a model check each build.`
           : config.mode === 'active' ? 'Each check by a model is billed by its provider, which receives your changes and messages.'
             : `Checks by a model do not run in ${config.mode} mode.`)
         + (throughPi.length && !findCommand('pi', env) ? ` ${throughPi.join(' and ')} would run through Pi, which is not on PATH, so install Pi first.` : ''),
-    };
-  }
-  if (id === 'codex') {
-    const adapter = pathToFileURL(sourcePath('../adapters/codex/index.mjs')).href;
-    const print = `import(${JSON.stringify(adapter)}).then(m => console.log(m.buildCodexHooks()))`;
-    return {
-      commands: [
-        `node -e ${shellQuote(print)} > "$HOME/modulator-codex.toml"`,
-        'CODEX_MODULATOR_ROLE=build codex -c "hooks=$(cat "$HOME/modulator-codex.toml")"',
-      ],
-      note: 'Create the settings file once. It adds hooks for the sessions you start with it. Codex asks you to trust them at the first start. '
-        + 'Trust them before you use codex exec, which skips untrusted hooks without a message. '
-        + 'Codex has no model review through Modulator.',
     };
   }
   if (id === 'agy') {
@@ -278,7 +272,7 @@ export async function cmdInit(flags, io, env = process.env) {
   const reviewModel = flags['review-model'];
   const secondLook = flags['second-look'];
   const hasPi = found.some(({ id }) => id === 'pi');
-  const reviewsWithoutPi = found.some(({ id }) => id === 'dsh' || id === 'claude');
+  const reviewsWithoutPi = found.some(({ id }) => ['dsh', 'claude', 'codex'].includes(id));
   if (hasPi) found.push({ id: 'modulator-harness', name: 'modulator-harness', path: sourcePath('./harness.mjs') });
   const harnesses = found.map((harness) => ({ ...harness, ...nextSteps(harness.id, { config, reviewModel, secondLook, witness, env }) }));
   const providers = hasPi ? listPiProviders(env) : [];
@@ -304,14 +298,14 @@ export async function cmdInit(flags, io, env = process.env) {
     if (hasPi) {
       notes.push('In active mode, a build can ask for one second look, after its review or before a witness check that replaces it. Its provider bills the request and receives the task and changes. For every Pi session, set second_look_model in ~/.config/modulator/config.json.');
     } else if (!reviewsWithoutPi) {
-      notes.push('Pi, dsh and Claude Code are not on PATH, so no command uses --second-look.');
+      notes.push('Pi, dsh, Claude Code and Codex are not on PATH, so no command uses --second-look.');
     }
   }
   if (reviewModel) {
     if (hasPi) {
       notes.push('The project config cannot store a review model. Pass the flag, or set review_model in ~/.config/modulator/config.json for every Pi session. Its provider bills the review and receives your code changes, spec and messages.');
     } else if (!reviewsWithoutPi) {
-      notes.push(`Pi, dsh and Claude Code are not on PATH, so no command uses ${reviewModel}.`);
+      notes.push(`Pi, dsh, Claude Code and Codex are not on PATH, so no command uses ${reviewModel}.`);
     }
   } else if (!secondLook && !witness && providers.length > 1) {
     const names = `${providers.slice(0, 4).join(', ')}${providers.length > 4 ? ', ...' : ''}`;

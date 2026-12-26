@@ -31,10 +31,10 @@ import { canonicalizeRepoPath, checkStoreFile, isPathInsideDir, writeFileAtomic 
 import { disabledRuleOptions, parseCommaList, parseStackChoice, pickEnv } from '../adapters/env.mjs';
 import { buildPiAdapterCapabilities } from '../adapters/pi/index.mjs';
 import { buildHermesAdapterCapabilities } from '../adapters/hermes/index.mjs';
-import { buildClaudeCodeAdapterCapabilities, claudeCodeDisabledRules, resolveHookConfig } from '../adapters/claude-code/index.mjs';
-import { prepareClaudeReviews } from '../adapters/claude-code/hook.mjs';
+import { buildClaudeCodeAdapterCapabilities, resolveHookConfig } from '../adapters/claude-code/index.mjs';
+import { CLAUDE_CODE_HOST, prepareClaudeReviews } from '../adapters/claude-code/hook.mjs';
+import { buildCodexAdapterCapabilities, CODEX_BUILT_IN_RULES, CODEX_HOST } from '../adapters/codex/index.mjs';
 import { AGY_BUILT_IN_RULES, buildAgyAdapterCapabilities } from '../adapters/agy/index.mjs';
-import { buildCodexAdapterCapabilities, CODEX_BUILT_IN_RULES } from '../adapters/codex/index.mjs';
 import { DSH_BUILT_IN_RULES, buildDshAdapterCapabilities, checkoutRoot } from '../adapters/dsh/index.mjs';
 import {
   OPENCODE_2_BUILT_IN_RULES, OPENCODE_BUILT_IN_RULES, buildOpenCode2AdapterCapabilities, buildOpenCodeAdapterCapabilities,
@@ -344,14 +344,15 @@ const SUPPORTED_ADAPTERS = Object.freeze(Object.keys(ADAPTER_CAPABILITY_BUILDERS
 function resolveAdapterCapabilities(adapterName = 'pi', repoPath, discovered) {
   let limits;
   let adapterRules = {};
-  if (adapterName === 'claude-code') {
+  const host = { 'claude-code': CLAUDE_CODE_HOST, codex: CODEX_HOST }[adapterName];
+  if (host) {
     const root = checkoutRoot(repoPath ?? process.cwd());
     const config = discovered ? discovered.config : loadRepoConfig(root).config;
-    const cfg = resolveHookConfig();
-    const prepared = prepareClaudeReviews(cfg, process.env, root, config, discovered?.packs);
+    const cfg = resolveHookConfig(process.env, host);
+    const prepared = prepareClaudeReviews(cfg, process.env, root, config, discovered?.packs, host);
     if (discovered) discovered.packs = prepared.packs;
     limits = prepared.limits;
-    adapterRules = claudeCodeDisabledRules(cfg);
+    adapterRules = host.disabledRules?.(cfg) ?? {};
   }
   const capabilities = ADAPTER_CAPABILITY_BUILDERS[adapterName](limits);
   return {

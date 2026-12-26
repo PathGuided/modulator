@@ -14,7 +14,7 @@ import { computePackDigest, RUN_MODE_SET, SCHEMA_VERSIONS, validateEvent } from 
 import { createEngine } from '../../core/index.mjs';
 import { createDefaultRegistry } from '../../detectors/index.mjs';
 import {
-  createTrustStore, defaultStateDir, discoverPacks, enginePackOptions, resolvePacks,
+  createTrustStore, defaultStateDir, discoverPacks, enginePackOptions, loadRepoConfig, resolvePacks,
 } from '../../packs/index.mjs';
 import { redactText } from '../../packs/record-store.mjs';
 import { disabledRuleOptions, parseCommaList, parseStackChoice, pickEnv } from '../env.mjs';
@@ -62,7 +62,9 @@ export const CLAUDE_CODE_HOST = Object.freeze({
   id: 'claude-code',
   name: 'Claude Code',
   envPrefix: 'CLAUDE_MODULATOR',
-  modelChecks: true, // Reviews and the witness check.
+  modelChecks: true, // Reviews.
+  reviewer: 'claude', // The program that reviews if the user names none.
+  witnessCheck: true,
   disabledRules: claudeCodeDisabledRules,
   projectDir: (env) => env.CLAUDE_PROJECT_DIR,
   /** Capabilities that depend on the session. */
@@ -103,7 +105,7 @@ export function resolveHookConfig(env = process.env, host = CLAUDE_CODE_HOST) {
   }
   let review = { review: null, secondLook: null };
   try {
-    if (host.modelChecks) review = resolveReviewConfig(env);
+    if (host.modelChecks) review = resolveReviewConfig(env, host);
   } catch (error) {
     throw new ActivationError(error.message);
   }
@@ -159,7 +161,7 @@ function withReviewRules(loaded, cfg) {
 // The CLI and the hooks must agree on which reviews the adapter can run.
 export function prepareClaudeReviews(cfg, env, repoRoot, config, packs = [], host = CLAUDE_CODE_HOST) {
   const mode = cfg.mode ?? parseMode(config?.mode, 'mode in .modulator/config.json') ?? 'active';
-  if (mode === 'active' && host.modelChecks) addWitnessCheck(cfg, env, repoRoot);
+  if (mode === 'active' && host.witnessCheck) addWitnessCheck(cfg, env, repoRoot);
 
   const limits = {
     capabilities: { isolated_review: Boolean(cfg.review || cfg.secondLook) },
@@ -875,9 +877,10 @@ function recordReview(session, { second, config }, result, notices) {
 }
 
 /** The spec and the user's messages, as another model gets them. */
-function describeTask({ root, env }, prompts, notices) {
-  const spec = readSpec(root, env.CLAUDE_MODULATOR_SPEC);
-  const problem = spec.problem && `modulator: the review ran without the spec, which ${spec.problem}: ${env.CLAUDE_MODULATOR_SPEC}`;
+function describeTask({ root, env, host }, prompts, notices) {
+  const path = env[`${host.envPrefix}_SPEC`];
+  const spec = readSpec(root, path);
+  const problem = spec.problem && `modulator: the review ran without the spec, which ${spec.problem}: ${path}`;
   if (problem && !notices.includes(problem)) notices.push(problem);
   return buildReviewTask({ spec: spec.text, prompts });
 }
@@ -935,6 +938,8 @@ async function onStop(context) {
       task: describeTask(context, review.prompts, notices),
       timeoutMs: cfg.timeoutMs,
       env,
+      envPrefix: context.host.envPrefix,
+      reviewer: context.host.reviewer,
     });
     step = inSession((session) => {
       const finishRefusal = recordReview(session, review, result, notices);
@@ -954,11 +959,11 @@ const HANDLERS = {
 };
 
 /** What to do when a setting is wrong: say so, and let no work happen under rules that are not in force. */
-function refuseActivation(eventName, message, mode) {
+function refuseActivation(eventName, message) {
   const reason = `Modulator could not start, so its checks are not in force: ${message}\n` +
     'Correct the setting, or set MODULATOR_MODE=off to work without Modulator.';
   if (eventName === 'SessionStart') return toHookOutput(eventName, { notice: reason });
-  if (mode === 'silent' || !['UserPromptSubmit', 'PreToolUse'].includes(eventName)) return {};
+  if (!['UserPromptSubmit', 'PreToolUse'].includes(eventName)) return {};
   return toHookOutput(eventName, { block: { reason } });
 }
 
@@ -983,13 +988,15 @@ export async function handleHook(payload, env = process.env, host = CLAUDE_CODE_
   if (!events.length) return {};
 
   const startedAt = Date.now();
-  let cfg = null;
+  let mode, root;
   try {
-    cfg = resolveHookConfig(env, host);
-    if (cfg.mode === 'off') return {};
+    // Invalid reviewer settings must never block a prompt when the hook is off or silent.
+    mode = parseMode(pickEnv(env, `${host.envPrefix}_MODE`, 'MODULATOR_MODE'), 'MODULATOR_MODE');
+    if (mode === 'off') return {};
     const candidate = host.projectDir(env)?.trim() || payload.cwd;
     if (typeof candidate !== 'string' || !isAbsolute(candidate)) return {};
-    const root = realpathSync.native(candidate);
+    root = realpathSync.native(candidate);
+    const cfg = resolveHookConfig(env, host);
     const active = activate(cfg, root, env, { host, payload, events });
     if (active.mode === 'off') return {};
 
@@ -1023,7 +1030,11 @@ export async function handleHook(payload, env = process.env, host = CLAUDE_CODE_
     }
     return active.mode === 'active' ? toHookOutput(eventName, said) : {};
   } catch (error) {
-    if (error instanceof ActivationError) return refuseActivation(eventName, error.message, cfg?.mode);
+    if (error instanceof ActivationError) {
+      if (root && !mode) mode = loadRepoConfig(checkoutRoot(root)).config?.mode;
+      if (mode === 'off' || mode === 'silent') return {};
+      return refuseActivation(eventName, error.message);
+    }
     process.stderr.write(`modulator: the ${eventName} hook failed and changed nothing (${error?.stack ?? error})\n`);
     return {};
   }
