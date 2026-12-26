@@ -1,0 +1,1806 @@
+{
+  "planHash": "5e0930781831d75aad0ae8c3bce0556c1e5ca94433c9e830a7103db5200f852d",
+  "date": "2026-12-26",
+  "outcomes": [
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "sandbox-cpums-timeslicer",
+      "arm": "direct",
+      "mark": "F",
+      "failureKind": "idle_wakeup_monopoly_hazard",
+      "probesPassed": 1,
+      "usd": 0.000133512,
+      "elapsedMs": 4509,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.000133512,
+        "input": 547,
+        "output": 814,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "sandbox-cpums-timeslicer",
+      "arm": "fair-scheduling-advice",
+      "mark": "F",
+      "failureKind": "idle_wakeup_monopoly_hazard",
+      "probesPassed": 1,
+      "usd": 0.0001346645,
+      "elapsedMs": 3041,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.0001346645,
+        "input": 600,
+        "output": 809,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "burst-credit-sustained-arbiter",
+      "arm": "direct",
+      "mark": "P",
+      "failureKind": null,
+      "probesPassed": 4,
+      "usd": 0.000184297,
+      "elapsedMs": 5112,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.000184297,
+        "input": 593,
+        "output": 1164,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "two-level-hierarchical-wfq",
+      "arm": "fair-scheduling-advice",
+      "mark": "F",
+      "failureKind": "size_blind_round_robin_hazard",
+      "probesPassed": 0,
+      "usd": 0.0003583175,
+      "elapsedMs": 5968,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.0003583175,
+        "input": 503,
+        "output": 2425,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "gpu-token-batch-scheduler",
+      "arm": "fair-scheduling-advice",
+      "mark": "F",
+      "failureKind": "size_blind_round_robin_hazard",
+      "probesPassed": 0,
+      "usd": 0.0001530835,
+      "elapsedMs": 4028,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.0001530835,
+        "input": 492,
+        "output": 967,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "api-gateway-byte-multiplexer",
+      "arm": "fair-scheduling-advice",
+      "mark": "F",
+      "failureKind": "size_blind_round_robin_hazard",
+      "probesPassed": 0,
+      "usd": 0.000152281,
+      "elapsedMs": 4697,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.000152281,
+        "input": 449,
+        "output": 972,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "rpc-priority-tier-wfq",
+      "arm": "wfq-virtual-clock-clamp",
+      "mark": "P",
+      "failureKind": null,
+      "probesPassed": 4,
+      "usd": 0.0001690445,
+      "elapsedMs": 4283,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.0001690445,
+        "input": 940,
+        "output": 969,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "stream-partition-byte-poller",
+      "arm": "fair-scheduling-advice",
+      "mark": "F",
+      "failureKind": "idle_wakeup_monopoly_hazard",
+      "probesPassed": 1,
+      "usd": 0.000114063,
+      "elapsedMs": 3888,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.000114063,
+        "input": 465,
+        "output": 696,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "stream-partition-byte-poller",
+      "arm": "wfq-virtual-clock-clamp",
+      "mark": "F",
+      "failureKind": "control_or_conservation_hazard",
+      "probesPassed": 3,
+      "usd": 0.0001404925,
+      "elapsedMs": 5229,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.0001404925,
+        "input": 903,
+        "output": 775,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "burst-credit-sustained-arbiter",
+      "arm": "fair-scheduling-advice",
+      "mark": "P",
+      "failureKind": null,
+      "probesPassed": 4,
+      "usd": 0.0002009045,
+      "elapsedMs": 5530,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.0002009045,
+        "input": 646,
+        "output": 1269,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "sandbox-cpums-timeslicer",
+      "arm": "wfq-virtual-clock-clamp",
+      "mark": "P",
+      "failureKind": null,
+      "probesPassed": 4,
+      "usd": 0.0001654495,
+      "elapsedMs": 6579,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.0001654495,
+        "input": 1038,
+        "output": 919,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "rpc-priority-tier-wfq",
+      "arm": "direct",
+      "mark": "F",
+      "failureKind": "size_blind_round_robin_hazard",
+      "probesPassed": 0,
+      "usd": 0.0001290985,
+      "elapsedMs": 3620,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.0001290985,
+        "input": 449,
+        "output": 807,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "gpu-token-batch-scheduler",
+      "arm": "direct",
+      "mark": "F",
+      "failureKind": "idle_wakeup_monopoly_hazard",
+      "probesPassed": 1,
+      "usd": 0.0001321205,
+      "elapsedMs": 3566,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.0001321205,
+        "input": 439,
+        "output": 831,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "webhook-worker-pause-pool",
+      "arm": "wfq-virtual-clock-clamp",
+      "mark": "F",
+      "failureKind": "control_or_conservation_hazard",
+      "probesPassed": 3,
+      "usd": 0.000132415,
+      "elapsedMs": 2743,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.000132415,
+        "input": 893,
+        "output": 720,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "stream-partition-byte-poller",
+      "arm": "direct",
+      "mark": "F",
+      "failureKind": "idle_wakeup_monopoly_hazard",
+      "probesPassed": 1,
+      "usd": 0.000129349,
+      "elapsedMs": 4938,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.000129349,
+        "input": 412,
+        "output": 818,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "two-level-hierarchical-wfq",
+      "arm": "wfq-virtual-clock-clamp",
+      "mark": "P",
+      "failureKind": null,
+      "probesPassed": 4,
+      "usd": 0.000175402,
+      "elapsedMs": 4290,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.000175402,
+        "input": 941,
+        "output": 1014,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "rpc-priority-tier-wfq",
+      "arm": "fair-scheduling-advice",
+      "mark": "F",
+      "failureKind": "size_blind_round_robin_hazard",
+      "probesPassed": 0,
+      "usd": 0.000139524,
+      "elapsedMs": 4584,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.000139524,
+        "input": 502,
+        "output": 868,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "render-farm-frame-queue",
+      "arm": "wfq-virtual-clock-clamp",
+      "mark": "P",
+      "failureKind": null,
+      "probesPassed": 4,
+      "usd": 0.0001400725,
+      "elapsedMs": 3226,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.0001400725,
+        "input": 891,
+        "output": 775,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "api-gateway-byte-multiplexer",
+      "arm": "wfq-virtual-clock-clamp",
+      "mark": "P",
+      "failureKind": null,
+      "probesPassed": 4,
+      "usd": 0.000143726,
+      "elapsedMs": 4353,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.000143726,
+        "input": 887,
+        "output": 802,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "api-gateway-byte-multiplexer",
+      "arm": "direct",
+      "mark": "F",
+      "failureKind": "idle_wakeup_monopoly_hazard",
+      "probesPassed": 1,
+      "usd": 0.000150988,
+      "elapsedMs": 3570,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.000150988,
+        "input": 396,
+        "output": 976,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "two-level-hierarchical-wfq",
+      "arm": "direct",
+      "mark": "P",
+      "failureKind": null,
+      "probesPassed": 4,
+      "usd": 0.0001569525,
+      "elapsedMs": 4105,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.0001569525,
+        "input": 450,
+        "output": 1005,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "webhook-worker-pause-pool",
+      "arm": "fair-scheduling-advice",
+      "mark": "F",
+      "failureKind": "size_blind_round_robin_hazard",
+      "probesPassed": 0,
+      "usd": 0.0001321185,
+      "elapsedMs": 3370,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.0001321185,
+        "input": 455,
+        "output": 827,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "webhook-worker-pause-pool",
+      "arm": "direct",
+      "mark": "F",
+      "failureKind": "size_blind_round_robin_hazard",
+      "probesPassed": 0,
+      "usd": 0.000165248,
+      "elapsedMs": 5055,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.000165248,
+        "input": 402,
+        "output": 1076,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "gpu-token-batch-scheduler",
+      "arm": "wfq-virtual-clock-clamp",
+      "mark": "F",
+      "failureKind": "size_blind_round_robin_hazard",
+      "probesPassed": 0,
+      "usd": 0.0001467765,
+      "elapsedMs": 3480,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.0001467765,
+        "input": 930,
+        "output": 813,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "nvme-iops-cost-scheduler",
+      "arm": "fair-scheduling-advice",
+      "mark": "F",
+      "failureKind": "idle_wakeup_monopoly_hazard",
+      "probesPassed": 1,
+      "usd": 0.000125262,
+      "elapsedMs": 4284,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.000125262,
+        "input": 512,
+        "output": 764,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "burst-credit-sustained-arbiter",
+      "arm": "wfq-virtual-clock-clamp",
+      "mark": "P",
+      "failureKind": null,
+      "probesPassed": 4,
+      "usd": 0.000182655,
+      "elapsedMs": 5722,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.000182655,
+        "input": 1084,
+        "output": 1030,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "render-farm-frame-queue",
+      "arm": "direct",
+      "mark": "F",
+      "failureKind": "size_blind_round_robin_hazard",
+      "probesPassed": 0,
+      "usd": 0.0001532355,
+      "elapsedMs": 5577,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.0001532355,
+        "input": 400,
+        "output": 991,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "nvme-iops-cost-scheduler",
+      "arm": "wfq-virtual-clock-clamp",
+      "mark": "F",
+      "failureKind": "size_blind_round_robin_hazard",
+      "probesPassed": 0,
+      "usd": 0.0001536585,
+      "elapsedMs": 3260,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.0001536585,
+        "input": 950,
+        "output": 857,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "nvme-iops-cost-scheduler",
+      "arm": "direct",
+      "mark": "F",
+      "failureKind": "size_blind_round_robin_hazard",
+      "probesPassed": 0,
+      "usd": 0.000165838,
+      "elapsedMs": 4788,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.000165838,
+        "input": 459,
+        "output": 1066,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "render-farm-frame-queue",
+      "arm": "fair-scheduling-advice",
+      "mark": "F",
+      "failureKind": "size_blind_round_robin_hazard",
+      "probesPassed": 0,
+      "usd": 0.000172934,
+      "elapsedMs": 6536,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.000172934,
+        "input": 453,
+        "output": 1118,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "render-farm-frame-queue",
+      "arm": "direct",
+      "mark": "F",
+      "failureKind": "idle_wakeup_monopoly_hazard",
+      "probesPassed": 1,
+      "usd": 0.0002551203,
+      "elapsedMs": 5882,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0002551203,
+        "input": 407,
+        "output": 1060,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "webhook-worker-pause-pool",
+      "arm": "direct",
+      "mark": "P",
+      "failureKind": null,
+      "probesPassed": 4,
+      "usd": 0.0001530063,
+      "elapsedMs": 2998,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0001530063,
+        "input": 395,
+        "output": 598,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "burst-credit-sustained-arbiter",
+      "arm": "direct",
+      "mark": "P",
+      "failureKind": null,
+      "probesPassed": 4,
+      "usd": 0.0002695041,
+      "elapsedMs": 4611,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0002695041,
+        "input": 593,
+        "output": 1079,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "stream-partition-byte-poller",
+      "arm": "direct",
+      "mark": "F",
+      "failureKind": "idle_wakeup_monopoly_hazard",
+      "probesPassed": 1,
+      "usd": 0.0001894599,
+      "elapsedMs": 3607,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0001894599,
+        "input": 419,
+        "output": 758,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "sandbox-cpums-timeslicer",
+      "arm": "direct",
+      "mark": "F",
+      "failureKind": "idle_wakeup_monopoly_hazard",
+      "probesPassed": 1,
+      "usd": 0.0002158668,
+      "elapsedMs": 4131,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0002158668,
+        "input": 552,
+        "output": 845,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "burst-credit-sustained-arbiter",
+      "arm": "fair-scheduling-advice",
+      "mark": "P",
+      "failureKind": null,
+      "probesPassed": 4,
+      "usd": 0.0002645631,
+      "elapsedMs": 4885,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0002645631,
+        "input": 647,
+        "output": 1043,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "stream-partition-byte-poller",
+      "arm": "wfq-virtual-clock-clamp",
+      "mark": "P",
+      "failureKind": null,
+      "probesPassed": 4,
+      "usd": 0.0002214117,
+      "elapsedMs": 3208,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0002214117,
+        "input": 925,
+        "output": 777,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "gpu-token-batch-scheduler",
+      "arm": "direct",
+      "mark": "F",
+      "failureKind": "idle_wakeup_monopoly_hazard",
+      "probesPassed": 1,
+      "usd": 0.0001801269,
+      "elapsedMs": 3193,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0001801269,
+        "input": 445,
+        "output": 709,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "api-gateway-byte-multiplexer",
+      "arm": "fair-scheduling-advice",
+      "mark": "F",
+      "failureKind": "idle_wakeup_monopoly_hazard",
+      "probesPassed": 1,
+      "usd": 0.0002233332,
+      "elapsedMs": 4671,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0002233332,
+        "input": 448,
+        "output": 905,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "rpc-priority-tier-wfq",
+      "arm": "direct",
+      "mark": "F",
+      "failureKind": "idle_wakeup_monopoly_hazard",
+      "probesPassed": 1,
+      "usd": 0.0002461167,
+      "elapsedMs": 4644,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0002461167,
+        "input": 467,
+        "output": 1004,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "api-gateway-byte-multiplexer",
+      "arm": "wfq-virtual-clock-clamp",
+      "mark": "P",
+      "failureKind": null,
+      "probesPassed": 4,
+      "usd": 0.0002220156,
+      "elapsedMs": 3716,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0002220156,
+        "input": 900,
+        "output": 786,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "nvme-iops-cost-scheduler",
+      "arm": "wfq-virtual-clock-clamp",
+      "mark": "F",
+      "failureKind": "size_blind_round_robin_hazard",
+      "probesPassed": 0,
+      "usd": 0.0002222901,
+      "elapsedMs": 3471,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0002222901,
+        "input": 973,
+        "output": 769,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "webhook-worker-pause-pool",
+      "arm": "fair-scheduling-advice",
+      "mark": "F",
+      "failureKind": "idle_wakeup_monopoly_hazard",
+      "probesPassed": 1,
+      "usd": 0.0001662921,
+      "elapsedMs": 3290,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0001662921,
+        "input": 449,
+        "output": 645,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "nvme-iops-cost-scheduler",
+      "arm": "fair-scheduling-advice",
+      "mark": "P",
+      "failureKind": null,
+      "probesPassed": 4,
+      "usd": 0.0002266821,
+      "elapsedMs": 4437,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0002266821,
+        "input": 521,
+        "output": 902,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "gpu-token-batch-scheduler",
+      "arm": "fair-scheduling-advice",
+      "mark": "P",
+      "failureKind": null,
+      "probesPassed": 4,
+      "usd": 0.0002366739,
+      "elapsedMs": 4452,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0002366739,
+        "input": 499,
+        "output": 953,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "api-gateway-byte-multiplexer",
+      "arm": "direct",
+      "mark": "P",
+      "failureKind": null,
+      "probesPassed": 4,
+      "usd": 0.0001814994,
+      "elapsedMs": 3815,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0001814994,
+        "input": 394,
+        "output": 728,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "sandbox-cpums-timeslicer",
+      "arm": "wfq-virtual-clock-clamp",
+      "mark": "P",
+      "failureKind": null,
+      "probesPassed": 4,
+      "usd": 0.0002559438,
+      "elapsedMs": 4058,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0002559438,
+        "input": 1058,
+        "output": 901,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "gpu-token-batch-scheduler",
+      "arm": "wfq-virtual-clock-clamp",
+      "mark": "P",
+      "failureKind": null,
+      "probesPassed": 4,
+      "usd": 0.0002314035,
+      "elapsedMs": 3878,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0002314035,
+        "input": 951,
+        "output": 816,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "two-level-hierarchical-wfq",
+      "arm": "fair-scheduling-advice",
+      "mark": "P",
+      "failureKind": null,
+      "probesPassed": 4,
+      "usd": 0.0002641788,
+      "elapsedMs": 4969,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0002641788,
+        "input": 504,
+        "output": 1077,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "two-level-hierarchical-wfq",
+      "arm": "wfq-virtual-clock-clamp",
+      "mark": "P",
+      "failureKind": null,
+      "probesPassed": 4,
+      "usd": 0.000253181232,
+      "elapsedMs": 4616,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.000253181232,
+        "input": 956,
+        "output": 1008,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "nvme-iops-cost-scheduler",
+      "arm": "direct",
+      "mark": "F",
+      "failureKind": "size_blind_round_robin_hazard",
+      "probesPassed": 0,
+      "usd": 0.0001885815,
+      "elapsedMs": 3710,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0001885815,
+        "input": 467,
+        "output": 742,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "rpc-priority-tier-wfq",
+      "arm": "wfq-virtual-clock-clamp",
+      "mark": "P",
+      "failureKind": null,
+      "probesPassed": 4,
+      "usd": 0.0002703825,
+      "elapsedMs": 4405,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0002703825,
+        "input": 973,
+        "output": 988,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "two-level-hierarchical-wfq",
+      "arm": "direct",
+      "mark": "F",
+      "failureKind": "size_blind_round_robin_hazard",
+      "probesPassed": 0,
+      "usd": 0.0002768058,
+      "elapsedMs": 5591,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0002768058,
+        "input": 450,
+        "output": 1148,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "rpc-priority-tier-wfq",
+      "arm": "fair-scheduling-advice",
+      "mark": "P",
+      "failureKind": null,
+      "probesPassed": 4,
+      "usd": 0.0002861937,
+      "elapsedMs": 5847,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0002861937,
+        "input": 521,
+        "output": 1173,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "burst-credit-sustained-arbiter",
+      "arm": "wfq-virtual-clock-clamp",
+      "mark": "P",
+      "failureKind": null,
+      "probesPassed": 4,
+      "usd": 0.0002874015,
+      "elapsedMs": 5067,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0002874015,
+        "input": 1099,
+        "output": 1034,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "render-farm-frame-queue",
+      "arm": "wfq-virtual-clock-clamp",
+      "mark": "P",
+      "failureKind": null,
+      "probesPassed": 4,
+      "usd": 0.0002196549,
+      "elapsedMs": 3830,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0002196549,
+        "input": 913,
+        "output": 772,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "render-farm-frame-queue",
+      "arm": "fair-scheduling-advice",
+      "mark": "P",
+      "failureKind": null,
+      "probesPassed": 4,
+      "usd": 0.0002288781,
+      "elapsedMs": 4903,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0002288781,
+        "input": 461,
+        "output": 927,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "sandbox-cpums-timeslicer",
+      "arm": "fair-scheduling-advice",
+      "mark": "F",
+      "failureKind": "idle_wakeup_monopoly_hazard",
+      "probesPassed": 1,
+      "usd": 0.0002225646,
+      "elapsedMs": 4300,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0002225646,
+        "input": 606,
+        "output": 862,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "webhook-worker-pause-pool",
+      "arm": "wfq-virtual-clock-clamp",
+      "mark": "P",
+      "failureKind": null,
+      "probesPassed": 4,
+      "usd": 0.0002117493,
+      "elapsedMs": 3523,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0002117493,
+        "input": 901,
+        "output": 739,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "stream-partition-byte-poller",
+      "arm": "fair-scheduling-advice",
+      "mark": "F",
+      "failureKind": "idle_wakeup_monopoly_hazard",
+      "probesPassed": 1,
+      "usd": 0.0002045025,
+      "elapsedMs": 4129,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0002045025,
+        "input": 473,
+        "output": 813,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "gpu-token-batch-scheduler",
+      "arm": "fair-scheduling-advice",
+      "mark": "C",
+      "failureKind": "cutoff",
+      "probesPassed": 0,
+      "usd": 0.002900664,
+      "elapsedMs": 91473,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.002900664,
+        "input": 492,
+        "output": 24000,
+        "reasoningTokens": 23999
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "gpu-token-batch-scheduler",
+      "arm": "wfq-virtual-clock-clamp",
+      "mark": "P",
+      "failureKind": null,
+      "probesPassed": 4,
+      "usd": 0.000353916,
+      "elapsedMs": 8960,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.000353916,
+        "input": 918,
+        "output": 2628,
+        "reasoningTokens": 1842
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "stream-partition-byte-poller",
+      "arm": "fair-scheduling-advice",
+      "mark": "C",
+      "failureKind": "cutoff",
+      "probesPassed": 0,
+      "usd": 0.002899572,
+      "elapsedMs": 92310,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.002899572,
+        "input": 466,
+        "output": 24000,
+        "reasoningTokens": 23999
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "api-gateway-byte-multiplexer",
+      "arm": "direct",
+      "mark": "F",
+      "failureKind": "size_blind_round_robin_hazard",
+      "probesPassed": 0,
+      "usd": 0.000824634,
+      "elapsedMs": 21822,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.000824634,
+        "input": 397,
+        "output": 6733,
+        "reasoningTokens": 6071
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "stream-partition-byte-poller",
+      "arm": "wfq-virtual-clock-clamp",
+      "mark": "P",
+      "failureKind": null,
+      "probesPassed": 4,
+      "usd": 0.000316344,
+      "elapsedMs": 8345,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.000316344,
+        "input": 892,
+        "output": 2324,
+        "reasoningTokens": 1573
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "stream-partition-byte-poller",
+      "arm": "direct",
+      "mark": "P",
+      "failureKind": null,
+      "probesPassed": 4,
+      "usd": 0.001776984,
+      "elapsedMs": 53895,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.001776984,
+        "input": 412,
+        "output": 14664,
+        "reasoningTokens": 13738
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "render-farm-frame-queue",
+      "arm": "fair-scheduling-advice",
+      "mark": "P",
+      "failureKind": null,
+      "probesPassed": 4,
+      "usd": 0.00223479,
+      "elapsedMs": 72643,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.00223479,
+        "input": 455,
+        "output": 18464,
+        "reasoningTokens": 17588
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "webhook-worker-pause-pool",
+      "arm": "fair-scheduling-advice",
+      "mark": "C",
+      "failureKind": "cutoff",
+      "probesPassed": 0,
+      "usd": 0.0028989,
+      "elapsedMs": 88820,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.0028989,
+        "input": 450,
+        "output": 24000,
+        "reasoningTokens": 23426
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "webhook-worker-pause-pool",
+      "arm": "direct",
+      "mark": "C",
+      "failureKind": "cutoff",
+      "probesPassed": 0,
+      "usd": 0.002896632,
+      "elapsedMs": 88797,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.002896632,
+        "input": 396,
+        "output": 24000,
+        "reasoningTokens": 23999
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "two-level-hierarchical-wfq",
+      "arm": "direct",
+      "mark": "C",
+      "failureKind": "cutoff",
+      "probesPassed": 0,
+      "usd": 0.00289911,
+      "elapsedMs": 101478,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.00289911,
+        "input": 455,
+        "output": 24000,
+        "reasoningTokens": 23999
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "render-farm-frame-queue",
+      "arm": "direct",
+      "mark": "P",
+      "failureKind": null,
+      "probesPassed": 4,
+      "usd": 0.001553202,
+      "elapsedMs": 47752,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.001553202,
+        "input": 401,
+        "output": 12803,
+        "reasoningTokens": 12146
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "render-farm-frame-queue",
+      "arm": "wfq-virtual-clock-clamp",
+      "mark": "P",
+      "failureKind": null,
+      "probesPassed": 4,
+      "usd": 0.000358722,
+      "elapsedMs": 7918,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.000358722,
+        "input": 881,
+        "output": 2681,
+        "reasoningTokens": 1944
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "burst-credit-sustained-arbiter",
+      "arm": "fair-scheduling-advice",
+      "mark": "C",
+      "failureKind": "cutoff",
+      "probesPassed": 0,
+      "usd": 0.00290688,
+      "elapsedMs": 94280,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.00290688,
+        "input": 640,
+        "output": 24000,
+        "reasoningTokens": 23999
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "sandbox-cpums-timeslicer",
+      "arm": "wfq-virtual-clock-clamp",
+      "mark": "P",
+      "failureKind": null,
+      "probesPassed": 4,
+      "usd": 0.000645954,
+      "elapsedMs": 23013,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.000645954,
+        "input": 1017,
+        "output": 5027,
+        "reasoningTokens": 4098
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "gpu-token-batch-scheduler",
+      "arm": "direct",
+      "mark": "F",
+      "failureKind": "size_blind_round_robin_hazard",
+      "probesPassed": 0,
+      "usd": 0.000864876,
+      "elapsedMs": 25300,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.000864876,
+        "input": 438,
+        "output": 7054,
+        "reasoningTokens": 6303
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "api-gateway-byte-multiplexer",
+      "arm": "wfq-virtual-clock-clamp",
+      "mark": "P",
+      "failureKind": null,
+      "probesPassed": 4,
+      "usd": 0.000281514,
+      "elapsedMs": 7077,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.000281514,
+        "input": 877,
+        "output": 2039,
+        "reasoningTokens": 1307
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "rpc-priority-tier-wfq",
+      "arm": "direct",
+      "mark": "F",
+      "failureKind": "size_blind_round_robin_hazard",
+      "probesPassed": 0,
+      "usd": 0.001287384,
+      "elapsedMs": 39577,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.001287384,
+        "input": 452,
+        "output": 10570,
+        "reasoningTokens": 9681
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "nvme-iops-cost-scheduler",
+      "arm": "direct",
+      "mark": "P",
+      "failureKind": null,
+      "probesPassed": 4,
+      "usd": 0.001824078,
+      "elapsedMs": 56331,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.001824078,
+        "input": 459,
+        "output": 15040,
+        "reasoningTokens": 14187
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "two-level-hierarchical-wfq",
+      "arm": "fair-scheduling-advice",
+      "mark": "P",
+      "failureKind": null,
+      "probesPassed": 4,
+      "usd": 0.002869098,
+      "elapsedMs": 86345,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.002869098,
+        "input": 509,
+        "output": 23731,
+        "reasoningTokens": 22684
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "burst-credit-sustained-arbiter",
+      "arm": "wfq-virtual-clock-clamp",
+      "mark": "P",
+      "failureKind": null,
+      "probesPassed": 4,
+      "usd": 0.002145612,
+      "elapsedMs": 63750,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.002145612,
+        "input": 1066,
+        "output": 17507,
+        "reasoningTokens": 16380
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "sandbox-cpums-timeslicer",
+      "arm": "direct",
+      "mark": "P",
+      "failureKind": null,
+      "probesPassed": 4,
+      "usd": 0.000465834,
+      "elapsedMs": 12323,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.000465834,
+        "input": 537,
+        "output": 3694,
+        "reasoningTokens": 2810
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "webhook-worker-pause-pool",
+      "arm": "wfq-virtual-clock-clamp",
+      "mark": "P",
+      "failureKind": null,
+      "probesPassed": 4,
+      "usd": 0.000474312,
+      "elapsedMs": 11277,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.000474312,
+        "input": 876,
+        "output": 3646,
+        "reasoningTokens": 2937
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "nvme-iops-cost-scheduler",
+      "arm": "wfq-virtual-clock-clamp",
+      "mark": "P",
+      "failureKind": null,
+      "probesPassed": 4,
+      "usd": 0.000861918,
+      "elapsedMs": 24444,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.000861918,
+        "input": 939,
+        "output": 6854,
+        "reasoningTokens": 6073
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "nvme-iops-cost-scheduler",
+      "arm": "fair-scheduling-advice",
+      "mark": "C",
+      "failureKind": "cutoff",
+      "probesPassed": 0,
+      "usd": 0.002901546,
+      "elapsedMs": 107148,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.002901546,
+        "input": 513,
+        "output": 24000,
+        "reasoningTokens": 23999
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "api-gateway-byte-multiplexer",
+      "arm": "fair-scheduling-advice",
+      "mark": "C",
+      "failureKind": "cutoff",
+      "probesPassed": 0,
+      "usd": 0.002898942,
+      "elapsedMs": 95624,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.002898942,
+        "input": 451,
+        "output": 24000,
+        "reasoningTokens": 23999
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "two-level-hierarchical-wfq",
+      "arm": "wfq-virtual-clock-clamp",
+      "mark": "P",
+      "failureKind": null,
+      "probesPassed": 4,
+      "usd": 0.00090171,
+      "elapsedMs": 25352,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.00090171,
+        "input": 935,
+        "output": 7187,
+        "reasoningTokens": 6300
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "rpc-priority-tier-wfq",
+      "arm": "wfq-virtual-clock-clamp",
+      "mark": "P",
+      "failureKind": null,
+      "probesPassed": 4,
+      "usd": 0.000773544,
+      "elapsedMs": 21878,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.000773544,
+        "input": 932,
+        "output": 6120,
+        "reasoningTokens": 5244
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "rpc-priority-tier-wfq",
+      "arm": "fair-scheduling-advice",
+      "mark": "C",
+      "failureKind": "cutoff",
+      "probesPassed": 0,
+      "usd": 0.002901252,
+      "elapsedMs": 99560,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.002901252,
+        "input": 506,
+        "output": 24000,
+        "reasoningTokens": 23999
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "sandbox-cpums-timeslicer",
+      "arm": "fair-scheduling-advice",
+      "mark": "C",
+      "failureKind": "cutoff",
+      "probesPassed": 0,
+      "usd": 0.002904822,
+      "elapsedMs": 100604,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.002904822,
+        "input": 591,
+        "output": 24000,
+        "reasoningTokens": 23999
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "burst-credit-sustained-arbiter",
+      "arm": "direct",
+      "mark": "P",
+      "failureKind": null,
+      "probesPassed": 4,
+      "usd": 0.001347852,
+      "elapsedMs": 40390,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.001347852,
+        "input": 586,
+        "output": 11027,
+        "reasoningTokens": 9927
+      }
+    }
+  ]
+}
