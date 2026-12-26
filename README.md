@@ -42,7 +42,9 @@ Consider an agent that has already run the right tests. Will a reminder help it 
 
 We [compare the same decisions with and without guidance](research/behavior/verification/findings.md), count both gains and regressions, and measure the cost. The [test of an intervention](docs/evaluation/README.md) is whether it helps the model deliver better work on unfamiliar tasks.
 
-An intervention can help one model and hinder another. We [assess each model separately](research/trials/model-profiles.md) and require independent validation before a set of reminders can become an opt-in runtime profile.
+A uv reminder helped Ember 1.1 stop on stale locks but sometimes blocked approved updates. In a [follow-up on 24 projects](research/trials/stack-replications.md#test-of-the-exception-wording), spelling out when to allow exceptions took Ember from 14 to 24 passes. HY4.1 Flash went from 23 to 24 when a response that had hit the token limit completed. We deliberately included 15 projects that needed an exception.
+
+We [assess each model separately](research/trials/model-profiles.md) and require independent validation before a set of reminders can become an opt-in runtime profile.
 
 [Explore proposed interventions](research/interventions/README.md) or [record a trial](research/trials/README.md).
 
