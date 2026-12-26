@@ -93,16 +93,20 @@ export function parseModelJson(text) {
   }
 }
 
+/** Some providers leave a draft ending in `</think>` or `</think:id>` before the answer. */
+export const THINKING_PREFIX = /^[\s\S]*<\/think(?::[^>]*)?>/;
+
 function parseFinalMessage(message) {
   if (message.stopReason !== 'stop' || !Array.isArray(message.content) ||
       message.content.some(b => b?.type === 'toolCall')) return null;
   const text = message.content.filter(b => b?.type === 'text').map(b => b.text).join('\n').trim();
-  const fence = /^```(?:json)?\s*([\s\S]*?)\s*```$/i.exec(text);
-  try {
-    return parseModelJson(fence?.[1] ?? text);
-  } catch {
-    return null;
+  for (const answer of [text, text.replace(THINKING_PREFIX, '').trim()]) {
+    const fence = /^```(?:json)?\s*([\s\S]*?)\s*```$/i.exec(answer);
+    try {
+      return parseModelJson(fence?.[1] ?? answer);
+    } catch { /* Not JSON. */ }
   }
+  return null;
 }
 
 export function parseReviewVerdict(message) {
@@ -228,7 +232,7 @@ export async function runPiSubsessionReview(params) {
     '--modulator-mode', 'active', '--model', model,
     ...(thinking ? ['--thinking', thinking] : []), '-p',
   ];
-  const request = prompt?.replace('[unavailable]', '').trim(); // The shipped rule has no text here.
+  const request = prompt === '[unavailable]' ? null : prompt; // The shipped rule without a build report.
   const input = [
     'Review the changes in this isolated workspace. Use modulator_review_diff for status and diff, then inspect files and callers.',
     task && 'Judge whether the change does what the user asked, given below, and what it breaks. Do not ask for a change that contradicts it.',

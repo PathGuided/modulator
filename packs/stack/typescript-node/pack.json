@@ -4,7 +4,7 @@
   "layer": "stack",
   "version": "1.1.0",
   "owner": "pathguided",
-  "digest": "sha256:9baea39bc6b87792d120642649cd253e2d93261ca0e06860dbf6b756877f8dd3",
+  "digest": "sha256:d9a688a2d4861578c0f01800c3c765978dbd959104c1fc2fa3d9b0687c67ad68",
   "description": "TypeScript on Node.js stack pack enforcing head-verified typechecking before build finish and clean Node ESM relative import extension recovery.",
   "rules": [
     {
@@ -29,7 +29,7 @@
         "within_turns": 10
       },
       "if_ignored": {
-        "refuse": "TypeScript source or tsconfig files changed since the last passing typecheck. Run the repository's typecheck command without a pipe, which hides the result, and resolve compiler errors before finishing."
+        "refuse": "TypeScript source or tsconfig files changed since the last passing typecheck. Run the repository's typecheck command without a pipe or `; echo`, which hide the result, and resolve compiler errors before finishing."
       },
       "limit": {
         "per_session": 1

@@ -1642,6 +1642,11 @@ test('review verdict requires a final answer or a successful tool and preserves 
     assert.equal(parseReviewVerdict(assistant(reason, text)), null);
   }
   assert.equal(parseReviewVerdict(assistant('stop', 'Example:\n```json\n' + text + '\n```')), null);
+  // Seen with HY4.1 Flash: a draft and the end of the thinking came before the answer.
+  const draft = JSON.stringify({ verdict: 'needs-fix', findings: [] });
+  assert.equal(parseReviewVerdict(assistant('stop', `${draft}\n\nOnly the JSON.</think:6124c78e>${text}`))?.verdict, 'pass');
+  const quoting = JSON.stringify({ ...result, summary: 'Strips </think> tags.' });
+  assert.equal(parseReviewVerdict(assistant('stop', quoting))?.summary, 'Strips </think> tags.');
   const tool = { role: 'toolResult', toolName: 'modulator_complete_review', details: { ...result, ok: true } };
   assert.equal(parseReviewVerdict({ ...tool, isError: true }), null);
   const parsed = parseReviewVerdict(assistant('stop', text));
@@ -1941,7 +1946,7 @@ test('v2 review receives a whole spec larger than one argument without storing i
     env: { PI_MODULATOR_ROLE: 'build', PI_MODULATOR_SPEC: specPath, PI_MODULATOR_CAPTURE_EVENTS: '1', PATH },
     prompts: ['Implement the spec, but name the route USER-CORRECTION'],
     responses: [addRoute, () => piAi.fauxAssistantMessage([piAi.fauxToolCall('modulator_complete_build', {
-      summary: 'BUILDER-SUMMARY', tests_run: ['node --test'], notes: 'BUILDER-NOTES',
+      summary: 'BUILDER-SUMMARY', tests_run: ['node --test'], notes: 'BUILDER-NOTES\n',
     })], { stopReason: 'toolUse' })],
   });
   assert.equal(run.toolResults[1].details.reviewResult?.verdict, 'pass');
@@ -1950,6 +1955,7 @@ test('v2 review receives a whole spec larger than one argument without storing i
   assert.ok(prompt.includes('USER-CORRECTION'));
   assert.match(prompt.slice(prompt.indexOf('</user_message>')),
     /not verified:\n[^]*BUILDER-SUMMARY[^]*node --test[^]*BUILDER-NOTES/);
+  assert.equal(prompt.split('BUILDER-NOTES').length, 2, 'the report appears once');
   for (const dir of ['events', 'records']) {
     const files = readdirSync(join(ws.stateDir, dir)).filter(name => name.endsWith('.jsonl'));
     assert.ok(files.length > 0);

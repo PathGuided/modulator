@@ -10,7 +10,7 @@ import { join, resolve } from 'node:path';
 import { createInterface } from 'node:readline';
 import { clipText, createIsolatedWorkspace } from '../pi/isolated-review.mjs';
 import { spawnPi, stopPi } from '../pi/pi-process.mjs';
-import { parseModelJson, parseReviewVerdict } from '../pi/spawn-review.mjs';
+import { parseModelJson, parseReviewVerdict, THINKING_PREFIX } from '../pi/spawn-review.mjs';
 
 export const DSH_REVIEW_TIMEOUT_MS = 15 * 60_000;
 export const DSH_SECOND_LOOK_TIMEOUT_MS = 3 * 60_000;
@@ -176,7 +176,7 @@ function jsonObjects(text) {
     let next = start + 1;
     if (end > 0) {
       try {
-        found.push(parseModelJson(text.slice(start, end + 1)));
+        found.push({ object: parseModelJson(text.slice(start, end + 1)), start, end });
         next = end + 1;
       } catch { /* Not JSON, for example quoted code. */ }
     }
@@ -187,7 +187,23 @@ function jsonObjects(text) {
 
 /** Read the verdict of a reply. Two different verdicts, or none, leave the review without a result. */
 export function parseDshVerdict(text) {
-  const verdicts = jsonObjects(text).map(object => parseReviewVerdict({
+  const objects = jsonObjects(text);
+  const verdict = onlyVerdict(objects);
+  if (verdict) return verdict;
+
+  // Search the gaps from the end so a quoted tag cannot discard a conflicting finding.
+  let right = text.length;
+  for (let i = objects.length - 1; i >= 0; i--) {
+    if (THINKING_PREFIX.test(text.slice(objects[i].end + 1, right))) {
+      return onlyVerdict(objects.slice(i + 1));
+    }
+    right = objects[i].start;
+  }
+  return null;
+}
+
+function onlyVerdict(objects) {
+  const verdicts = objects.map(({ object }) => parseReviewVerdict({
     role: 'assistant', stopReason: 'stop', content: [{ type: 'text', text: JSON.stringify(object) }],
   })).filter(Boolean);
   return new Set(verdicts.map(verdict => JSON.stringify(verdict))).size === 1 ? verdicts[0] : null;
@@ -271,7 +287,7 @@ function secondLookPrompt({ kind, sections, task, diff }) {
 /** Up to three complete picks of a second look, or null. */
 export function parseSecondLook(text, kind) {
   const names = Object.entries(SECOND_LOOK[kind].fields);
-  const picks = jsonObjects(text).map(object => object[kind]).find(Array.isArray) ?? [];
+  const picks = jsonObjects(text).map(({ object }) => object[kind]).find(Array.isArray) ?? [];
   // The other model's text is not trusted. On one line it cannot pass for another message.
   const valid = picks
     .filter(pick => names.every(([name]) => typeof pick?.[name] === 'string' && pick[name].trim()))
