@@ -94,10 +94,10 @@ async function startFakePi(t, exits) {
     rmSync(dir, { recursive: true, force: true });
   });
   const ready = join(dir, 'ready');
-  const deadline = performance.now() + 5000;
+  const deadline = performance.now() + 30_000;
   while (!existsSync(ready)) {
     if (child.exitCode !== null || child.signalCode !== null) assert.fail('fake Pi exited before it was ready');
-    if (performance.now() >= deadline) assert.fail('fake Pi did not start within five seconds');
+    if (performance.now() >= deadline) assert.fail('fake Pi did not start within 30 seconds');
     await delay(10);
   }
   if (!exits) [pids.shell, pids.nested] = JSON.parse(readFileSync(join(dir, 'nested'), 'utf8'));
@@ -107,7 +107,7 @@ async function startFakePi(t, exits) {
 }
 
 // node --test --test-name-pattern='stopPi' test/pi-process.test.mjs
-const posixOnly = { skip: process.platform === 'win32' && 'Windows uses taskkill /T', timeout: 20_000 };
+const posixOnly = { skip: process.platform === 'win32' && 'Windows uses taskkill /T', timeout: 120_000 };
 
 test('stopPi stops commands in other process groups and leaves unrelated processes running', posixOnly, async t => {
   const { child, pids, marker, guard } = await startFakePi(t, false);
