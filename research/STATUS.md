@@ -13,14 +13,14 @@
 
 | Category | Count | Notes |
 | --- | ---: | --- |
-| **Total interventions** | **164** | Distinct mechanisms in `research/interventions/` |
+| **Total interventions** | **166** | Distinct mechanisms in `research/interventions/` |
 | Advancing / showing promise | 57 | At least one non-superseded `advance` or `keep` verdict |
-| Held / mixed / needs follow-up | 82 | Current hold or inconclusive verdict without a current advance |
+| Held / mixed / needs follow-up | 84 | Current hold or inconclusive verdict without a current advance |
 | Retired (negative results) | 13 | All current verdicts are `retire` |
 | Planned / incomplete only | 1 | Active queue without scored trials yet |
 | Proposed / baseline notes only | 11 | 2 with no trials yet, 9 retrospective notes |
-| **Total logged trials** | **300** | 28 offline · 148 decision · 96 build · 0 holdout · 28 notes |
-| **Recorded trial spend** | **$43.94** | Recorded charges including historical scorecards, net of retained calls. Excludes 9 reported unknown charges and histories without cost data. |
+| **Total logged trials** | **302** | 28 offline · 150 decision · 96 build · 0 holdout · 28 notes |
+| **Recorded trial spend** | **$44.03** | Recorded charges including historical scorecards, net of retained calls. Excludes 9 reported unknown charges and histories without cost data. |
 
 ## Advancing / Showing Promise (57)
 
@@ -92,7 +92,7 @@ Interventions with at least one current `advance` (or `keep`) verdict. Sorted by
 | --- | --- | :---: | --- | :---: | --- |
 | [multiturn-repair](interventions/multiturn-repair/README.md) | build | 1 (0/0/0) | in progress | 2026-12-26 | The run timed out after 600 seconds. |
 
-## Held / Mixed / Needs Follow-Up (82)
+## Held / Mixed / Needs Follow-Up (84)
 
 Interventions whose scored trials are held, inconclusive, or where a follow-up replication did not repeat an earlier pilot win.
 
@@ -151,6 +151,7 @@ Interventions whose scored trials are held, inconclusive, or where a follow-up r
 | [if-then-handoff](interventions/if-then-handoff/README.md) | decision | 2 (0/2/0) | Ember 1.1: hold; HY4.1 Flash: hold | 2026-12-26 | Both models passed all eight decisions with prose and with conditional wording. |
 | [independent-prediction](interventions/independent-prediction/README.md) | decision | 1 (0/1/0) | Ember 1.1: hold; HY4.1 Flash: hold | 2026-12-26 | This comparison is exploratory because the quota grading error left both models’ calibration eligibility unverified. |
 | [interval-algebra-review](interventions/interval-algebra-review/README.md) | decision | 1 (0/1/0) | DeepSeek V4.1: retire; HY4.1 Flash: retire; Mistral 5 Nano: hold | 2026-12-26 | Pooled passes across models: direct-trace 59/72, spec-trace-checklist 60/72, interval-algebra-review 56/72. |
+| [knuth-bendix-normal-form](interventions/knuth-bendix-normal-form/README.md) | decision | 1 (0/1/0) | DeepSeek V4.1: hold; HY4.1 Flash: hold; Mistral 5 Nano: retire | 2026-12-26 | Pooled two-sided equivalence & soundness passes across 30 cells/arm: 24/30 direct (completeness 24/30, soundness 28/30), 24/30 equivalence-edge-case-… |
 | [manifest-actions](interventions/manifest-actions/README.md) | decision | 1 (0/1/0) | Ember 1.1: hold; HY4.1 Flash: hold | 2026-12-26 | Each candidate was applied to a copy of the historical manifest. |
 | [manifest-context](interventions/manifest-context/README.md) | decision | 1 (0/1/0) | Ember 1.1: hold; HY4.1 Flash: hold | 2026-12-26 | Each candidate was applied to a copy of the historical manifest. |
 | [mealy-typestate-automaton](interventions/mealy-typestate-automaton/README.md) | decision | 1 (0/1/0) | DeepSeek V4.1: hold; Ember 1.1: retire; HY4.1 Flash: retire; Mistral 5 Nano: retire | 2026-12-26 | Across 40 paired cells per arm (2,050 multi-cycle traces per arm, $0.1210 total spend), 36/36 non-cutoff mealy-typestate-enum submissions adopted a c… |
@@ -165,6 +166,7 @@ Interventions whose scored trials are held, inconclusive, or where a follow-up r
 | [review-allocation](interventions/review-allocation/README.md) | decision | 4 (0/4/0) | Ember 1.1: hold; HY4.1 Flash: hold | 2026-12-26 | Shared-trace simulation. |
 | [selection-menu](interventions/selection-menu/README.md) | decision | 1 (0/1/0) | Ember 1.1: hold; HY4.1 Flash: hold | 2026-12-26 | One additional pass per model with increased cost per pass. |
 | [selective-guard-spiking](interventions/selective-guard-spiking/README.md) | decision | 1 (0/1/0) | DeepSeek V4.1: retire; Ember 1.1: hold; HY4.1 Flash: hold; Mistral 5 Nano: retire | 2026-12-26 | Google ICSE-2018 selective guard/effect-deletion spiking cut surviving mutants 3.2x (3.33 -> 1.05) and raised 1-turn early exits from 4/21 to 7/22 ov… |
+| [semijoin-preaggregation-planning](interventions/semijoin-preaggregation-planning/README.md) | decision | 1 (0/1/0) | DeepSeek V4.1: hold; HY4.1 Flash: hold; Mistral 5 Nano: hold | 2026-12-26 | The original grader allowed 1,400 ms for eight queries, leaving the registered 220 ms limit unverified. |
 | [shadow-paging-commits](interventions/shadow-paging-commits/README.md) | decision | 1 (0/1/0) | DeepSeek V4.1: retire; Ember 1.1: hold; HY4.1 Flash: retire; Mistral 5 Nano: retire | 2026-12-26 | Two-phase shadow-frame commit (System R shadow paging / SSA compute-then-commit) compares multi-collection transactional atomicity against matched ma… |
 | [shared-falsifiers](interventions/shared-falsifiers/README.md) | decision | 2 (0/2/0) | DeepSeek V4.1: hold; Ember 1.1: hold; HY4.1 Flash: hold; Mistral 5 Nano: hold | 2026-12-26 | Independent tests detected 14 seeded faults versus 7 for ratified tests in 24 comparisons. |
 | [tarjan-three-color-traversal](interventions/tarjan-three-color-traversal/README.md) | decision | 1 (0/1/0) | DeepSeek V4.1: hold; HY4.1 Flash: hold; Mistral 5 Nano: hold | 2026-12-26 | Across 90 builds ($0.0361), DeepSeek passed 5/10 tasks directly, 8/10 with the three-color template and 10/10 with the brief reminder. |

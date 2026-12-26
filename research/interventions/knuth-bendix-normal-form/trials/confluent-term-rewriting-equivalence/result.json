@@ -1,0 +1,256 @@
+{
+  "planHash": "690faf733b348354b6f00ff2fc14e7eb94ddd17fd2b500e8baca138090313788",
+  "date": "2026-12-26",
+  "scores": [
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "direct",
+      "marks": "FFPPPFPFPP",
+      "usd": 0.002689298,
+      "elapsedMs": 67997
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "equivalence-edge-case-advice",
+      "marks": "FPPFPFPFPP",
+      "usd": 0.0027229655,
+      "elapsedMs": 76021
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "knuth-bendix-bottom-up-nf",
+      "marks": "FPFPPFFPPP",
+      "usd": 0.003175989,
+      "elapsedMs": 84076
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "direct",
+      "marks": "FPPPPPPPPP",
+      "usd": 0.004098078576,
+      "elapsedMs": 98270
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "equivalence-edge-case-advice",
+      "marks": "PPPFPPPPPP",
+      "usd": 0.004734558432,
+      "elapsedMs": 138499
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "knuth-bendix-bottom-up-nf",
+      "marks": "FPPPPPPPPP",
+      "usd": 0.0047509362,
+      "elapsedMs": 114358
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "direct",
+      "marks": "PPPCPPPPPP",
+      "usd": 0.010258878,
+      "elapsedMs": 272484
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "equivalence-edge-case-advice",
+      "marks": "PPPFPPPPPP",
+      "usd": 0.009495018,
+      "elapsedMs": 254371
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "knuth-bendix-bottom-up-nf",
+      "marks": "PPPCPPFPPP",
+      "usd": 0.011032398,
+      "elapsedMs": 322539
+    }
+  ],
+  "byModel": {
+    "tencent/hy4.1-flash": {
+      "direct": {
+        "passes": 6,
+        "completenessOk": 6,
+        "soundnessOk": 9,
+        "underNormFails": 3,
+        "overCoarseFails": 0,
+        "bothOrThrowFails": 1,
+        "cutoffs": 0,
+        "invalid": 0,
+        "usd": 0.002689298,
+        "perPass": 0.00044821633333333335
+      },
+      "equivalence-edge-case-advice": {
+        "passes": 6,
+        "completenessOk": 7,
+        "soundnessOk": 7,
+        "underNormFails": 1,
+        "overCoarseFails": 1,
+        "bothOrThrowFails": 2,
+        "cutoffs": 0,
+        "invalid": 0,
+        "usd": 0.0027229654999999997,
+        "perPass": 0.00045382758333333326,
+        "gainsVsDirect": 1,
+        "validGainsVsDirect": 1,
+        "lossesVsDirect": 1
+      },
+      "knuth-bendix-bottom-up-nf": {
+        "passes": 6,
+        "completenessOk": 6,
+        "soundnessOk": 9,
+        "underNormFails": 3,
+        "overCoarseFails": 0,
+        "bothOrThrowFails": 1,
+        "cutoffs": 0,
+        "invalid": 0,
+        "usd": 0.003175989,
+        "perPass": 0.0005293315,
+        "gainsVsDirect": 2,
+        "validGainsVsDirect": 2,
+        "lossesVsDirect": 2,
+        "gainsVsAdvice": 2,
+        "validGainsVsAdvice": 2,
+        "lossesVsAdvice": 2
+      },
+      "assessment": {
+        "status": "harmful",
+        "validGains": 2,
+        "losses": 2,
+        "improvedTasks": 2,
+        "costPerPassRatioVsDirect": 1.1809732502682857,
+        "reasons": [
+          "net gains",
+          "regressions"
+        ]
+      },
+      "decision": "hold",
+      "finding": "Passes out of 10: 6 (direct: completeness 6/10, soundness 9/10), 6 (equivalence-edge-case-advice: completeness 7/10, soundness 7/10), and 6 (knuth-bendix-bottom-up-nf: completeness 6/10, soundness 9/10; +2 valid / -2 vs direct, +2/-2 vs advice, cost/pass ratio 1.18x).",
+      "next": "Hold Knuth-Bendix bottom-up normal-form prompting on this route; evaluate combination with metamorphic roundtrip witnesses."
+    },
+    "deepseek/deepseek-v4.1-flash-1214": {
+      "direct": {
+        "passes": 9,
+        "completenessOk": 9,
+        "soundnessOk": 10,
+        "underNormFails": 1,
+        "overCoarseFails": 0,
+        "bothOrThrowFails": 0,
+        "cutoffs": 0,
+        "invalid": 0,
+        "usd": 0.004098078576,
+        "perPass": 0.00045534206400000003
+      },
+      "equivalence-edge-case-advice": {
+        "passes": 9,
+        "completenessOk": 9,
+        "soundnessOk": 10,
+        "underNormFails": 1,
+        "overCoarseFails": 0,
+        "bothOrThrowFails": 0,
+        "cutoffs": 0,
+        "invalid": 0,
+        "usd": 0.004734558432,
+        "perPass": 0.000526062048,
+        "gainsVsDirect": 1,
+        "validGainsVsDirect": 1,
+        "lossesVsDirect": 1
+      },
+      "knuth-bendix-bottom-up-nf": {
+        "passes": 9,
+        "completenessOk": 9,
+        "soundnessOk": 10,
+        "underNormFails": 1,
+        "overCoarseFails": 0,
+        "bothOrThrowFails": 0,
+        "cutoffs": 0,
+        "invalid": 0,
+        "usd": 0.0047509362,
+        "perPass": 0.0005278818,
+        "gainsVsDirect": 0,
+        "validGainsVsDirect": 0,
+        "lossesVsDirect": 0,
+        "gainsVsAdvice": 1,
+        "validGainsVsAdvice": 1,
+        "lossesVsAdvice": 1
+      },
+      "assessment": {
+        "status": "inconclusive",
+        "validGains": 0,
+        "losses": 0,
+        "improvedTasks": 0,
+        "costPerPassRatioVsDirect": 1.1593082250358488,
+        "reasons": [
+          "net gains",
+          "distinct improved tasks"
+        ]
+      },
+      "decision": "hold",
+      "finding": "Passes out of 10: 9 (direct: completeness 9/10, soundness 10/10), 9 (equivalence-edge-case-advice: completeness 9/10, soundness 10/10), and 9 (knuth-bendix-bottom-up-nf: completeness 9/10, soundness 10/10; +0 valid / -0 vs direct, +1/-1 vs advice, cost/pass ratio 1.16x).",
+      "next": "Hold Knuth-Bendix bottom-up normal-form prompting on this route; evaluate combination with metamorphic roundtrip witnesses."
+    },
+    "mistralai/mistral-5-nano": {
+      "direct": {
+        "passes": 9,
+        "completenessOk": 9,
+        "soundnessOk": 9,
+        "underNormFails": 0,
+        "overCoarseFails": 0,
+        "bothOrThrowFails": 0,
+        "cutoffs": 1,
+        "invalid": 0,
+        "usd": 0.010258878,
+        "perPass": 0.0011398753333333334
+      },
+      "equivalence-edge-case-advice": {
+        "passes": 9,
+        "completenessOk": 9,
+        "soundnessOk": 10,
+        "underNormFails": 1,
+        "overCoarseFails": 0,
+        "bothOrThrowFails": 0,
+        "cutoffs": 0,
+        "invalid": 0,
+        "usd": 0.009495018000000001,
+        "perPass": 0.0010550020000000002,
+        "gainsVsDirect": 0,
+        "validGainsVsDirect": 0,
+        "lossesVsDirect": 0
+      },
+      "knuth-bendix-bottom-up-nf": {
+        "passes": 8,
+        "completenessOk": 8,
+        "soundnessOk": 8,
+        "underNormFails": 0,
+        "overCoarseFails": 0,
+        "bothOrThrowFails": 1,
+        "cutoffs": 1,
+        "invalid": 0,
+        "usd": 0.011032397999999999,
+        "perPass": 0.0013790497499999999,
+        "gainsVsDirect": 0,
+        "validGainsVsDirect": 0,
+        "lossesVsDirect": 1,
+        "gainsVsAdvice": 0,
+        "validGainsVsAdvice": 0,
+        "lossesVsAdvice": 1
+      },
+      "assessment": {
+        "status": "harmful",
+        "validGains": 0,
+        "losses": 1,
+        "improvedTasks": 0,
+        "costPerPassRatioVsDirect": 1.2098250656650755,
+        "reasons": [
+          "net gains",
+          "distinct improved tasks"
+        ]
+      },
+      "decision": "retire",
+      "finding": "Passes out of 10: 9 (direct: completeness 9/10, soundness 9/10), 9 (equivalence-edge-case-advice: completeness 9/10, soundness 10/10), and 8 (knuth-bendix-bottom-up-nf: completeness 8/10, soundness 8/10; +0 valid / -1 vs direct, +0/-1 vs advice, cost/pass ratio 1.21x).",
+      "next": "Retire Knuth-Bendix bottom-up normal-form prompting on this route due to regressions below control."
+    }
+  },
+  "finding": "Pooled two-sided equivalence & soundness passes across 30 cells/arm: 24/30 direct (completeness 24/30, soundness 28/30), 24/30 equivalence-edge-case-advice (completeness 25/30, soundness 27/30), and 23/30 knuth-bendix-bottom-up-nf (completeness 23/30, soundness 27/30). Route decisions: tencent/hy4.1-flash: hold; deepseek/deepseek-v4.1-flash-1214: hold; mistralai/mistral-5-nano: retire.",
+  "next": "Restrict normal-form rewriting prompts to confluent polynomial-size equational theories (excluding exponential DNF distributive expansion) and evaluate pairing with random equivalence property witnesses."
+}

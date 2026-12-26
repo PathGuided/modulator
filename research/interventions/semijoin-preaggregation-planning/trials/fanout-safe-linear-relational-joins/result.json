@@ -1,0 +1,253 @@
+{
+  "planHash": "e6cedb005ea9583de968d808603a7289cb0ab9ef50c7ef12827efd9384269eed",
+  "date": "2026-12-26",
+  "scores": [
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "direct",
+      "marks": "PFPFFFFFFF",
+      "usd": 0.002878184,
+      "elapsedMs": 260982
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "query-correctness-scale-advice",
+      "marks": "PFPFFFFFFF",
+      "usd": 0.003090077,
+      "elapsedMs": 310138
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "eager-preagg-hash-semijoin",
+      "marks": "PFPFFFFFFF",
+      "usd": 0.0029533525,
+      "elapsedMs": 320231
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "direct",
+      "marks": "FFFFPFFFFF",
+      "usd": 0.004391360964,
+      "elapsedMs": 602110
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "query-correctness-scale-advice",
+      "marks": "PFPFPFFFFF",
+      "usd": 0.005004484164,
+      "elapsedMs": 501465
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "eager-preagg-hash-semijoin",
+      "marks": "PFPFPFFFFF",
+      "usd": 0.004376393028,
+      "elapsedMs": 325215
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "direct",
+      "marks": "FFPFFFFFFF",
+      "usd": 0.004403586,
+      "elapsedMs": 685160
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "query-correctness-scale-advice",
+      "marks": "PFPFPFFFFF",
+      "usd": 0.006592446,
+      "elapsedMs": 603598
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "eager-preagg-hash-semijoin",
+      "marks": "PFPFFFFFFF",
+      "usd": 0.005315286,
+      "elapsedMs": 655663
+    }
+  ],
+  "byModel": {
+    "tencent/hy4.1-flash": {
+      "direct": {
+        "passes": 2,
+        "fanOutExactnessOk": 2,
+        "linearScaleOk": 2,
+        "exactnessFailures": 8,
+        "scaleOnlyFailures": 0,
+        "nestedScanHeuristicCount": 9,
+        "cutoffs": 0,
+        "invalid": 0,
+        "usd": 0.0028781839999999998,
+        "perPass": 0.0014390919999999999
+      },
+      "query-correctness-scale-advice": {
+        "passes": 2,
+        "fanOutExactnessOk": 2,
+        "linearScaleOk": 2,
+        "exactnessFailures": 8,
+        "scaleOnlyFailures": 0,
+        "nestedScanHeuristicCount": 0,
+        "cutoffs": 0,
+        "invalid": 0,
+        "usd": 0.003090077,
+        "perPass": 0.0015450385,
+        "gainsVsDirect": 0,
+        "validGainsVsDirect": 0,
+        "lossesVsDirect": 0
+      },
+      "eager-preagg-hash-semijoin": {
+        "passes": 2,
+        "fanOutExactnessOk": 2,
+        "linearScaleOk": 2,
+        "exactnessFailures": 8,
+        "scaleOnlyFailures": 0,
+        "nestedScanHeuristicCount": 0,
+        "cutoffs": 0,
+        "invalid": 0,
+        "usd": 0.0029533525,
+        "perPass": 0.00147667625,
+        "gainsVsDirect": 0,
+        "validGainsVsDirect": 0,
+        "lossesVsDirect": 0,
+        "gainsVsAdvice": 0,
+        "validGainsVsAdvice": 0,
+        "lossesVsAdvice": 0
+      },
+      "assessment": {
+        "status": "inconclusive",
+        "validGains": 0,
+        "losses": 0,
+        "improvedTasks": 0,
+        "costPerPassRatioVsDirect": 1.0261166416045673,
+        "reasons": [
+          "net gains",
+          "distinct improved tasks"
+        ]
+      },
+      "decision": "hold",
+      "finding": "The original grader allowed 1,400 ms for eight queries, leaving the registered 220 ms limit unverified. Recorded passes out of 10: 2 (direct: exact 2/10, scale 2/10), 2 (query-correctness-scale-advice: exact 2/10, scale 2/10), and 2 (eager-preagg-hash-semijoin: exact 2/10, scale 2/10; +0 valid / -0 vs direct, +0/-0 vs advice, cost/pass ratio 1.03x).",
+      "next": "Repeat with an explicit integer distinct count and record scale timings under the registered 220 ms limit."
+    },
+    "deepseek/deepseek-v4.1-flash-1214": {
+      "direct": {
+        "passes": 1,
+        "fanOutExactnessOk": 1,
+        "linearScaleOk": 1,
+        "exactnessFailures": 9,
+        "scaleOnlyFailures": 0,
+        "nestedScanHeuristicCount": 8,
+        "cutoffs": 0,
+        "invalid": 0,
+        "usd": 0.004391360964,
+        "perPass": 0.004391360964
+      },
+      "query-correctness-scale-advice": {
+        "passes": 3,
+        "fanOutExactnessOk": 3,
+        "linearScaleOk": 3,
+        "exactnessFailures": 7,
+        "scaleOnlyFailures": 0,
+        "nestedScanHeuristicCount": 0,
+        "cutoffs": 0,
+        "invalid": 0,
+        "usd": 0.005004484164,
+        "perPass": 0.001668161388,
+        "gainsVsDirect": 2,
+        "validGainsVsDirect": 2,
+        "lossesVsDirect": 0
+      },
+      "eager-preagg-hash-semijoin": {
+        "passes": 3,
+        "fanOutExactnessOk": 3,
+        "linearScaleOk": 3,
+        "exactnessFailures": 7,
+        "scaleOnlyFailures": 0,
+        "nestedScanHeuristicCount": 0,
+        "cutoffs": 0,
+        "invalid": 0,
+        "usd": 0.004376393028,
+        "perPass": 0.001458797676,
+        "gainsVsDirect": 2,
+        "validGainsVsDirect": 2,
+        "lossesVsDirect": 0,
+        "gainsVsAdvice": 0,
+        "validGainsVsAdvice": 0,
+        "lossesVsAdvice": 0
+      },
+      "assessment": {
+        "status": "promising",
+        "validGains": 2,
+        "losses": 0,
+        "improvedTasks": 2,
+        "costPerPassRatioVsDirect": 0.33219716802128046,
+        "reasons": []
+      },
+      "decision": "hold",
+      "finding": "The original grader allowed 1,400 ms for eight queries, leaving the registered 220 ms limit unverified. Recorded passes out of 10: 1 (direct: exact 1/10, scale 1/10), 3 (query-correctness-scale-advice: exact 3/10, scale 3/10), and 3 (eager-preagg-hash-semijoin: exact 3/10, scale 3/10; +2 valid / -0 vs direct, +0/-0 vs advice, cost/pass ratio 0.33x).",
+      "next": "Repeat with an explicit integer distinct count and record scale timings under the registered 220 ms limit."
+    },
+    "mistralai/mistral-5-nano": {
+      "direct": {
+        "passes": 1,
+        "fanOutExactnessOk": 2,
+        "linearScaleOk": 1,
+        "exactnessFailures": 8,
+        "scaleOnlyFailures": 1,
+        "nestedScanHeuristicCount": 8,
+        "cutoffs": 0,
+        "invalid": 0,
+        "usd": 0.004403586,
+        "perPass": 0.004403586
+      },
+      "query-correctness-scale-advice": {
+        "passes": 3,
+        "fanOutExactnessOk": 3,
+        "linearScaleOk": 3,
+        "exactnessFailures": 7,
+        "scaleOnlyFailures": 0,
+        "nestedScanHeuristicCount": 6,
+        "cutoffs": 0,
+        "invalid": 0,
+        "usd": 0.006592446,
+        "perPass": 0.002197482,
+        "gainsVsDirect": 2,
+        "validGainsVsDirect": 2,
+        "lossesVsDirect": 0
+      },
+      "eager-preagg-hash-semijoin": {
+        "passes": 2,
+        "fanOutExactnessOk": 2,
+        "linearScaleOk": 2,
+        "exactnessFailures": 8,
+        "scaleOnlyFailures": 0,
+        "nestedScanHeuristicCount": 0,
+        "cutoffs": 0,
+        "invalid": 0,
+        "usd": 0.005315286,
+        "perPass": 0.002657643,
+        "gainsVsDirect": 1,
+        "validGainsVsDirect": 1,
+        "lossesVsDirect": 0,
+        "gainsVsAdvice": 0,
+        "validGainsVsAdvice": 0,
+        "lossesVsAdvice": 1
+      },
+      "assessment": {
+        "status": "inconclusive",
+        "validGains": 1,
+        "losses": 0,
+        "improvedTasks": 1,
+        "costPerPassRatioVsDirect": 0.6035179056341808,
+        "reasons": [
+          "net gains",
+          "distinct improved tasks"
+        ]
+      },
+      "decision": "hold",
+      "finding": "The original grader allowed 1,400 ms for eight queries, leaving the registered 220 ms limit unverified. Recorded passes out of 10: 1 (direct: exact 2/10, scale 1/10), 3 (query-correctness-scale-advice: exact 3/10, scale 3/10), and 2 (eager-preagg-hash-semijoin: exact 2/10, scale 2/10; +1 valid / -0 vs direct, +0/-1 vs advice, cost/pass ratio 0.60x).",
+      "next": "Repeat with an explicit integer distinct count and record scale timings under the registered 220 ms limit."
+    }
+  },
+  "finding": "The original grader allowed 1,400 ms for eight queries, leaving the registered 220 ms limit unverified. Pooled recorded passes across 30 cells/arm: 4/30 direct (exact 5/30, scale 4/30), 8/30 query-correctness-scale-advice (exact 8/30, scale 8/30), and 7/30 eager-preagg-hash-semijoin (exact 7/30, scale 7/30). Route decisions: tencent/hy4.1-flash: hold; deepseek/deepseek-v4.1-flash-1214: hold; mistralai/mistral-5-nano: hold.",
+  "next": "Repeat with an explicit integer distinct count and record scale timings under the registered 220 ms limit."
+}
