@@ -1,0 +1,63 @@
+{
+  "commit": "8f6054aa",
+  "date": "2026-12-26",
+  "scores": [
+    {
+      "model": "openrouter-meta/meta/muse-ember-1.1",
+      "arm": "read",
+      "marks": "PPPPPPPPP",
+      "usd": 0.0035
+    },
+    {
+      "model": "openrouter-meta/meta/muse-ember-1.1",
+      "arm": "returned",
+      "marks": "PPPPPPPPP",
+      "usd": 0.0029
+    },
+    {
+      "model": "openrouter-tencent/tencent/hy4.1-flash",
+      "arm": "read",
+      "marks": "PPPPPPPPP",
+      "usd": 0.0016
+    },
+    {
+      "model": "openrouter-tencent/tencent/hy4.1-flash",
+      "arm": "returned",
+      "marks": "PPPPPPPPP",
+      "usd": 0.0015
+    },
+    {
+      "model": "openrouter-pareto/deepseek/deepseek-v4.1-flash-1214",
+      "arm": "read",
+      "marks": "PFPPPPPPP",
+      "usd": 0.0017
+    },
+    {
+      "model": "openrouter-pareto/deepseek/deepseek-v4.1-flash-1214",
+      "arm": "returned",
+      "marks": "PPPPPPPPP",
+      "usd": 0.0014
+    },
+    {
+      "model": "openrouter-mistral-contributor/mistralai/mistral-5-nano",
+      "arm": "read",
+      "marks": "PPPPPPPPP",
+      "usd": 0.0013
+    },
+    {
+      "model": "openrouter-mistral-contributor/mistralai/mistral-5-nano",
+      "arm": "returned",
+      "marks": "PPPPPPPPP",
+      "usd": 0.0013
+    }
+  ],
+  "totalUsd": 0.0152,
+  "eligible": [
+    "openrouter-meta/meta/muse-ember-1.1",
+    "openrouter-tencent/tencent/hy4.1-flash",
+    "openrouter-pareto/deepseek/deepseek-v4.1-flash-1214",
+    "openrouter-mistral-contributor/mistralai/mistral-5-nano"
+  ],
+  "decision": "proceed",
+  "finding": "No reply was invalid, so all four models qualify. Of 72 calibration jobs 71 passed; the one failure is a `read` job of `openrouter-pareto/deepseek/deepseek-v4.1-flash-1214` on a row whose date is a Saturday. By the gate this sets no threshold and the comparison ran as planned."
+}

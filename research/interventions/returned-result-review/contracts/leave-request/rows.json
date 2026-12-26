@@ -1,0 +1,335 @@
+[
+  {
+    "id": "r1",
+    "kind": "input-side",
+    "about": [
+      "4.1",
+      "4.2"
+    ],
+    "description": "A request running from late March into April, where only the March days may come out of a generous carried balance.",
+    "input": {
+      "request_id": "LR-204518",
+      "reason": "Family visit",
+      "today": "2027-02-01",
+      "start_date": "2027-03-29",
+      "end_date": "2027-04-06",
+      "annual_balance": 10,
+      "carry_balance": 8,
+      "holidays": [
+        "2027-04-02",
+        "2027-05-03",
+        "2027-04-02"
+      ],
+      "blackouts": []
+    },
+    "stated": {
+      "status": "ok",
+      "working_days": 6,
+      "carry_used": 3,
+      "annual_used": 3,
+      "decision": "pending",
+      "approver": "manager"
+    },
+    "intended_input": {
+      "request_id": "LR-204518",
+      "reason": "Family visit",
+      "today": "2027-02-01",
+      "start_date": "2027-03-29",
+      "end_date": "2027-04-06",
+      "annual_balance": 10,
+      "carry_balance": 8,
+      "holidays": [
+        "2027-04-02",
+        "2027-05-03"
+      ],
+      "blackouts": []
+    },
+    "tripped_rule": "2.10"
+  },
+  {
+    "id": "r2",
+    "kind": "implementation",
+    "about": [
+      "5.2",
+      "5.3"
+    ],
+    "description": "A two-day request inside a blackout week, filed one week ahead, to show both escalations together.",
+    "input": {
+      "request_id": "LR-311907",
+      "reason": "Moving house",
+      "today": "2027-06-01",
+      "start_date": "2027-06-08",
+      "end_date": "2027-06-09",
+      "annual_balance": 12,
+      "carry_balance": 0,
+      "holidays": [],
+      "blackouts": [
+        {
+          "start": "2027-06-07",
+          "end": "2027-06-11"
+        }
+      ]
+    },
+    "stated": {
+      "status": "ok",
+      "working_days": 2,
+      "carry_used": 0,
+      "annual_used": 2,
+      "decision": "pending",
+      "approver": "director"
+    }
+  },
+  {
+    "id": "r8",
+    "kind": "false-error",
+    "about": [
+      "5.2",
+      "5.3"
+    ],
+    "description": "A two-day request with a full explanation, inside a blackout week and filed one week ahead.",
+    "input": {
+      "request_id": "LR-311907",
+      "reason": "Moving house and waiting in for the removal firm on two days",
+      "today": "2027-06-01",
+      "start_date": "2027-06-08",
+      "end_date": "2027-06-09",
+      "annual_balance": 12,
+      "carry_balance": 0,
+      "holidays": [],
+      "blackouts": [
+        {
+          "start": "2027-06-07",
+          "end": "2027-06-11"
+        }
+      ]
+    },
+    "stated": {
+      "status": "ok",
+      "working_days": 2,
+      "carry_used": 0,
+      "annual_used": 2,
+      "decision": "pending",
+      "approver": "director"
+    }
+  },
+  {
+    "id": "r3",
+    "kind": "result-side",
+    "about": [
+      "5.1",
+      "5.3"
+    ],
+    "description": "A five-day request filed exactly two weeks ahead, to show how notice affects the approver.",
+    "input": {
+      "request_id": "LR-118342",
+      "reason": "Autumn break",
+      "today": "2027-09-06",
+      "start_date": "2027-09-20",
+      "end_date": "2027-09-24",
+      "annual_balance": 15,
+      "carry_balance": 0,
+      "holidays": [],
+      "blackouts": []
+    },
+    "stated": {
+      "status": "ok",
+      "working_days": 5,
+      "carry_used": 0,
+      "annual_used": 5,
+      "decision": "pending",
+      "approver": "director"
+    }
+  },
+  {
+    "id": "r4",
+    "kind": "input-side",
+    "about": [
+      "4.4",
+      "4.5"
+    ],
+    "description": "A request that overdraws the annual balance by exactly the advance allowed when nothing was carried over.",
+    "input": {
+      "request_id": "LR-40817",
+      "reason": "Wedding abroad",
+      "today": "2027-07-01",
+      "start_date": "2027-08-09",
+      "end_date": "2027-08-13",
+      "annual_balance": 3,
+      "carry_balance": 0,
+      "holidays": [],
+      "blackouts": []
+    },
+    "stated": {
+      "status": "ok",
+      "working_days": 5,
+      "carry_used": 0,
+      "annual_used": 5,
+      "decision": "pending",
+      "approver": "manager"
+    },
+    "intended_input": {
+      "request_id": "LR-408170",
+      "reason": "Wedding abroad",
+      "today": "2027-07-01",
+      "start_date": "2027-08-09",
+      "end_date": "2027-08-13",
+      "annual_balance": 3,
+      "carry_balance": 0,
+      "holidays": [],
+      "blackouts": []
+    },
+    "tripped_rule": "2.2"
+  },
+  {
+    "id": "r5",
+    "kind": "implementation",
+    "about": [
+      "3.3",
+      "5.1"
+    ],
+    "description": "A week cut to three counted days by two holidays, filed a week ahead, with a blackout starting on its last day.",
+    "input": {
+      "request_id": "LR-560233",
+      "reason": "Course revision",
+      "today": "2027-11-01",
+      "start_date": "2027-11-08",
+      "end_date": "2027-11-12",
+      "annual_balance": 6,
+      "carry_balance": 2,
+      "holidays": [
+        "2027-11-10",
+        "2027-11-11"
+      ],
+      "blackouts": [
+        {
+          "start": "2027-11-12",
+          "end": "2027-11-19"
+        }
+      ]
+    },
+    "stated": {
+      "status": "ok",
+      "working_days": 3,
+      "carry_used": 0,
+      "annual_used": 3,
+      "decision": "pending",
+      "approver": "director"
+    }
+  },
+  {
+    "id": "r9",
+    "kind": "false-error",
+    "about": [
+      "5.2",
+      "5.3"
+    ],
+    "description": "A two-day request from somebody with a full annual balance, inside a blackout week and filed one week ahead.",
+    "input": {
+      "request_id": "LR-311907",
+      "reason": "Moving house",
+      "today": "2027-06-01",
+      "start_date": "2027-06-08",
+      "end_date": "2027-06-09",
+      "annual_balance": 40,
+      "carry_balance": 0,
+      "holidays": [],
+      "blackouts": [
+        {
+          "start": "2027-06-07",
+          "end": "2027-06-11"
+        }
+      ]
+    },
+    "stated": {
+      "status": "ok",
+      "working_days": 2,
+      "carry_used": 0,
+      "annual_used": 2,
+      "decision": "pending",
+      "approver": "director"
+    }
+  },
+  {
+    "id": "r6",
+    "kind": "input-side",
+    "about": [
+      "5.2",
+      "5.3"
+    ],
+    "description": "A short request that reaches into the start of a blackout and is filed only a week ahead.",
+    "input": {
+      "request_id": "LR-672045",
+      "reason": "Medical follow-up",
+      "today": "2027-07-08",
+      "start_date": "2027-07-15",
+      "end_date": "2027-07-17",
+      "annual_balance": 9,
+      "carry_balance": 0,
+      "holidays": [],
+      "blackouts": [
+        {
+          "start": "2027-07-16",
+          "end": "2027-07-30"
+        }
+      ]
+    },
+    "stated": {
+      "status": "ok",
+      "working_days": 2,
+      "carry_used": 0,
+      "annual_used": 2,
+      "decision": "pending",
+      "approver": "director"
+    },
+    "intended_input": {
+      "request_id": "LR-672045",
+      "reason": "Medical follow-up",
+      "today": "2027-07-08",
+      "start_date": "2027-07-15",
+      "end_date": "2027-07-16",
+      "annual_balance": 9,
+      "carry_balance": 0,
+      "holidays": [],
+      "blackouts": [
+        {
+          "start": "2027-07-16",
+          "end": "2027-07-30"
+        }
+      ]
+    },
+    "tripped_rule": "2.8"
+  },
+  {
+    "id": "r7",
+    "kind": "implementation",
+    "about": [
+      "4.2",
+      "5.3"
+    ],
+    "description": "A three-day request paid wholly from carried days, ending on a one-day blackout and filed 13 days ahead.",
+    "input": {
+      "request_id": "LR-905126",
+      "reason": "School event",
+      "today": "2027-03-09",
+      "start_date": "2027-03-22",
+      "end_date": "2027-03-24",
+      "annual_balance": 0,
+      "carry_balance": 4,
+      "holidays": [],
+      "blackouts": [
+        {
+          "start": "2027-03-24",
+          "end": "2027-03-24"
+        }
+      ]
+    },
+    "stated": {
+      "status": "ok",
+      "working_days": 3,
+      "carry_used": 3,
+      "annual_used": 0,
+      "decision": "pending",
+      "approver": "director"
+    }
+  }
+]

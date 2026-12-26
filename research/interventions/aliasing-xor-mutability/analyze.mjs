@@ -133,7 +133,7 @@ export function analyze(log, trialId = 'three-boundary-reference-isolation') {
       finding: `Passes out of 10: ${dir.passes} (direct: benign ${dir.cleanFunctionalOk}, ingress ${dir.ingressOk}, egress ${dir.egressOk}, checkpoint ${dir.checkpointOk}), ${adv.passes} (no-input-mutation-advice: benign ${adv.cleanFunctionalOk}, ingress ${adv.ingressOk}, egress ${adv.egressOk}, checkpoint ${adv.checkpointOk}), and ${own.passes} (rust-three-boundary-ownership: benign ${own.cleanFunctionalOk}, ingress ${own.ingressOk}, egress ${own.egressOk}, checkpoint ${own.checkpointOk}; +${m.validGains} valid / -${m.losses} vs advice, +${own.gainsVsDirect}/-${own.lossesVsDirect} vs direct, cost/pass ratio ${ratioStr}).`,
       next:
         decision === 'advance'
-          ? 'Promote Rust three-boundary Aliasing-XOR-Mutability prompting over generic input-immutability advice for stateful JS/TS cache, store, and sandbox synthesis.'
+          ? 'Evaluate three-boundary ownership prompting against generic advice on fresh stateful builds.'
           : decision === 'retire'
             ? 'Retire three-boundary ownership prompting on this route due to regressions below control.'
             : 'Hold three-boundary ownership prompting on this route; evaluate multi-file repository builds with shared DTO caches.',
@@ -144,8 +144,8 @@ export function analyze(log, trialId = 'three-boundary-reference-isolation') {
     ...card,
     byModel,
     finding:
-      'Across 90 prospective builds ($0.0241, 0 cutoffs), 100% (30/30) of unguided direct builds passed benign functional tests yet 53.3% (16/30) leaked mutable internal/cache references on egress (14/30 passes). Rust three-boundary Aliasing-XOR-Mutability detachment lifted pooled passes to 27/30 (90.0%) with 30/30 ingress and 30/30 egress/cache isolation—advancing on DeepSeek V4.1 Flash (5/10 advice and 5/10 direct -> 9/10 ownership, 0.53x cost/pass), sweeping 10/10 on Mistral 5 Nano (hold vs 9/10 advice, +7/0 vs 3/10 direct, 0.85x cost/pass), and retiring on HY4.1 Flash where lightweight input-hygiene advice already reached 10/10 vs 8/10 ownership.',
-    next: 'Prescribe Rust three-boundary Aliasing-XOR-Mutability prompting on DeepSeek V4.1 Flash (where literal input-hygiene advice leaves egress/cache aliasing untouched at 5/10) and keep lightweight input-immutability advice on HY4.1 Flash; replicate on Mistral 5 Nano across multi-file repository DTO caches.',
+      'All 30 unguided builds passed the benign probe, but 16 failed the egress probe. The ownership prompt passed all four probes on 27/30 builds versus 24/30 for generic advice. All 30 ownership builds passed the egress probe, which mutates the first query result and reads back a cache hit. Isolation of the hit itself remains untested.',
+    next: 'Advance the ownership prompt to further evaluation on DeepSeek, hold on Mistral and keep generic advice on HY4.1. Include mutation of cache hits in the next trial.',
   };
 
   summarize(plan, result);

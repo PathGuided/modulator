@@ -1,6 +1,6 @@
 // Prompt templates for the 3 single-call finish-gate refusal arms of duhem-quine-finish-gate:
-// 1. `standard-finish-refusal` (shipped Modulator finish refusal baseline)
-// 2. `careful-spec-recheck-refusal` (primary[0] — length- and pre-code-scratchpad-matched active control)
+// 1. `standard-finish-refusal` (study baseline)
+// 2. `careful-spec-recheck-refusal` (primary[0] — same 120-word allowance, shorter prompt)
 // 3. `duhem-quine-symmetric-refusal` (primary[1] — zero-extra-call Duhem-Quine symmetric finish refusal)
 
 const SUBMISSION_FOOTER = `Return the complete standalone \`submission.js\` file (defining top-level \`function solve(input)\` with all helper functions AND top-level \`function runTests(solve)\` with real non-vacuous assertions so \`runTests(solve)\` passes cleanly in \`node:vm\`) inside a single fenced \`\`\`js ... \`\`\` block.`;

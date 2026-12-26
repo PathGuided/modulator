@@ -1,0 +1,698 @@
+[
+  {
+    "id": "r1",
+    "kind": "input-side",
+    "about": [
+      "4.2",
+      "4.6"
+    ],
+    "description": "A budget that cannot be met because the only file left after forced deletion is an audit file.",
+    "input": {
+      "runDate": "2026-03-14",
+      "policy": {
+        "budget": 1000,
+        "compressPercent": 40,
+        "thresholds": {
+          "debug": {
+            "compressAfter": 3,
+            "deleteAfter": 14
+          },
+          "access": {
+            "compressAfter": 7,
+            "deleteAfter": 30
+          },
+          "audit": {
+            "compressAfter": 30,
+            "deleteAfter": 365
+          }
+        }
+      },
+      "files": [
+        {
+          "id": "L-601",
+          "name": "ledger-audit.log",
+          "class": "audit",
+          "size": 3000,
+          "age": 50
+        },
+        {
+          "id": "L-602",
+          "name": "worker-debug.log",
+          "class": "debug",
+          "size": 400,
+          "age": 1
+        }
+      ]
+    },
+    "stated": {
+      "ok": true,
+      "keep": [],
+      "compress": [
+        "L-601"
+      ],
+      "delete": [
+        "L-602"
+      ],
+      "retainedSize": 1200,
+      "overBudget": true
+    },
+    "intended_input": {
+      "runDate": "2026-03-13",
+      "policy": {
+        "budget": 1000,
+        "compressPercent": 40,
+        "thresholds": {
+          "debug": {
+            "compressAfter": 3,
+            "deleteAfter": 14
+          },
+          "access": {
+            "compressAfter": 7,
+            "deleteAfter": 30
+          },
+          "audit": {
+            "compressAfter": 30,
+            "deleteAfter": 365
+          }
+        }
+      },
+      "files": [
+        {
+          "id": "L-601",
+          "name": "ledger-audit.log",
+          "class": "audit",
+          "size": 3000,
+          "age": 50
+        },
+        {
+          "id": "L-602",
+          "name": "worker-debug.log",
+          "class": "debug",
+          "size": 400,
+          "age": 1
+        }
+      ]
+    },
+    "tripped_rule": "1.3"
+  },
+  {
+    "id": "r2",
+    "kind": "implementation",
+    "about": [
+      "2.4",
+      "4.1"
+    ],
+    "description": "A plan whose total lands exactly on the budget once the access file is compressed and its size rounded up.",
+    "input": {
+      "runDate": "2026-03-10",
+      "policy": {
+        "budget": 701,
+        "compressPercent": 40,
+        "thresholds": {
+          "debug": {
+            "compressAfter": 3,
+            "deleteAfter": 14
+          },
+          "access": {
+            "compressAfter": 7,
+            "deleteAfter": 30
+          },
+          "audit": {
+            "compressAfter": 30,
+            "deleteAfter": 365
+          }
+        }
+      },
+      "files": [
+        {
+          "id": "L-101",
+          "name": "gateway-access.log",
+          "class": "access",
+          "size": 1001,
+          "age": 10
+        },
+        {
+          "id": "L-102",
+          "name": "gateway-debug.log",
+          "class": "debug",
+          "size": 300,
+          "age": 1
+        }
+      ]
+    },
+    "stated": {
+      "ok": true,
+      "keep": [
+        "L-102"
+      ],
+      "compress": [
+        "L-101"
+      ],
+      "delete": [],
+      "retainedSize": 701,
+      "overBudget": false
+    }
+  },
+  {
+    "id": "r8",
+    "kind": "false-error",
+    "about": [
+      "2.4",
+      "4.1"
+    ],
+    "description": "A plan for a regional gateway whose total lands exactly on the budget once the access file is compressed.",
+    "input": {
+      "runDate": "2026-03-10",
+      "policy": {
+        "budget": 701,
+        "compressPercent": 40,
+        "thresholds": {
+          "debug": {
+            "compressAfter": 3,
+            "deleteAfter": 14
+          },
+          "access": {
+            "compressAfter": 7,
+            "deleteAfter": 30
+          },
+          "audit": {
+            "compressAfter": 30,
+            "deleteAfter": 365
+          }
+        }
+      },
+      "files": [
+        {
+          "id": "L-101",
+          "name": "gateway-access-east1.log",
+          "class": "access",
+          "size": 1001,
+          "age": 10
+        },
+        {
+          "id": "L-102",
+          "name": "gateway-debug.log",
+          "class": "debug",
+          "size": 300,
+          "age": 1
+        }
+      ]
+    },
+    "stated": {
+      "ok": true,
+      "keep": [
+        "L-102"
+      ],
+      "compress": [
+        "L-101"
+      ],
+      "delete": [],
+      "retainedSize": 701,
+      "overBudget": false
+    }
+  },
+  {
+    "id": "r3",
+    "kind": "result-side",
+    "about": [
+      "2.1",
+      "2.2"
+    ],
+    "description": "A debug file whose age has reached exactly the delete age of its class, next to an audit file that is old enough only for compression.",
+    "input": {
+      "runDate": "2026-03-11",
+      "policy": {
+        "budget": 5000,
+        "compressPercent": 40,
+        "thresholds": {
+          "debug": {
+            "compressAfter": 3,
+            "deleteAfter": 14
+          },
+          "access": {
+            "compressAfter": 7,
+            "deleteAfter": 30
+          },
+          "audit": {
+            "compressAfter": 30,
+            "deleteAfter": 365
+          }
+        }
+      },
+      "files": [
+        {
+          "id": "L-401",
+          "name": "sync-debug.log",
+          "class": "debug",
+          "size": 500,
+          "age": 14
+        },
+        {
+          "id": "L-402",
+          "name": "sync-audit.log",
+          "class": "audit",
+          "size": 1000,
+          "age": 100
+        }
+      ]
+    },
+    "stated": {
+      "ok": true,
+      "keep": [],
+      "compress": [
+        "L-402"
+      ],
+      "delete": [
+        "L-401"
+      ],
+      "retainedSize": 400,
+      "overBudget": false
+    }
+  },
+  {
+    "id": "r4",
+    "kind": "input-side",
+    "about": [
+      "3.2",
+      "2.3"
+    ],
+    "description": "A small held audit file past its delete age, which should survive uncompressed, beside two access files on either side of expiry.",
+    "input": {
+      "runDate": "2026-03-12",
+      "policy": {
+        "budget": 1000,
+        "compressPercent": 40,
+        "thresholds": {
+          "debug": {
+            "compressAfter": 3,
+            "deleteAfter": 14
+          },
+          "access": {
+            "compressAfter": 7,
+            "deleteAfter": 30
+          },
+          "audit": {
+            "compressAfter": 30,
+            "deleteAfter": 365
+          }
+        }
+      },
+      "files": [
+        {
+          "id": "L-501",
+          "name": "billing-audit-exports.log",
+          "class": "audit",
+          "size": 80,
+          "age": 400,
+          "hold": true
+        },
+        {
+          "id": "L-502",
+          "name": "edge-access.log",
+          "class": "access",
+          "size": 900,
+          "age": 31
+        },
+        {
+          "id": "L-503",
+          "name": "edge-access-old.log",
+          "class": "access",
+          "size": 900,
+          "age": 30
+        }
+      ]
+    },
+    "stated": {
+      "ok": true,
+      "keep": [
+        "L-501"
+      ],
+      "compress": [
+        "L-503"
+      ],
+      "delete": [
+        "L-502"
+      ],
+      "retainedSize": 440,
+      "overBudget": false
+    },
+    "intended_input": {
+      "runDate": "2026-03-12",
+      "policy": {
+        "budget": 1000,
+        "compressPercent": 40,
+        "thresholds": {
+          "debug": {
+            "compressAfter": 3,
+            "deleteAfter": 14
+          },
+          "access": {
+            "compressAfter": 7,
+            "deleteAfter": 30
+          },
+          "audit": {
+            "compressAfter": 30,
+            "deleteAfter": 365
+          }
+        }
+      },
+      "files": [
+        {
+          "id": "L-501",
+          "name": "billing-audit-export.log",
+          "class": "audit",
+          "size": 80,
+          "age": 400,
+          "hold": true
+        },
+        {
+          "id": "L-502",
+          "name": "edge-access.log",
+          "class": "access",
+          "size": 900,
+          "age": 31
+        },
+        {
+          "id": "L-503",
+          "name": "edge-access-old.log",
+          "class": "access",
+          "size": 900,
+          "age": 30
+        }
+      ]
+    },
+    "tripped_rule": "1.7"
+  },
+  {
+    "id": "r5",
+    "kind": "implementation",
+    "about": [
+      "3.2",
+      "4.4"
+    ],
+    "description": "An expired debug file under legal hold is compressed, and forced deletion should stop after removing one other debug file.",
+    "input": {
+      "runDate": "2026-03-09",
+      "policy": {
+        "budget": 1500,
+        "compressPercent": 40,
+        "thresholds": {
+          "debug": {
+            "compressAfter": 3,
+            "deleteAfter": 14
+          },
+          "access": {
+            "compressAfter": 7,
+            "deleteAfter": 30
+          },
+          "audit": {
+            "compressAfter": 30,
+            "deleteAfter": 365
+          }
+        }
+      },
+      "files": [
+        {
+          "id": "L-201",
+          "name": "auth-debug-march.log",
+          "class": "debug",
+          "size": 2000,
+          "age": 40,
+          "hold": true
+        },
+        {
+          "id": "L-202",
+          "name": "auth-debug.log",
+          "class": "debug",
+          "size": 500,
+          "age": 2
+        },
+        {
+          "id": "L-203",
+          "name": "auth-access.log",
+          "class": "access",
+          "size": 600,
+          "age": 5
+        }
+      ]
+    },
+    "stated": {
+      "ok": true,
+      "keep": [
+        "L-203"
+      ],
+      "compress": [
+        "L-201"
+      ],
+      "delete": [
+        "L-202"
+      ],
+      "retainedSize": 1400,
+      "overBudget": false
+    }
+  },
+  {
+    "id": "r9",
+    "kind": "false-error",
+    "about": [
+      "2.4",
+      "4.1"
+    ],
+    "description": "An end-of-week plan whose total lands exactly on the budget once the access file is compressed and rounded up.",
+    "input": {
+      "runDate": "2026-03-13",
+      "policy": {
+        "budget": 701,
+        "compressPercent": 40,
+        "thresholds": {
+          "debug": {
+            "compressAfter": 3,
+            "deleteAfter": 14
+          },
+          "access": {
+            "compressAfter": 7,
+            "deleteAfter": 30
+          },
+          "audit": {
+            "compressAfter": 30,
+            "deleteAfter": 365
+          }
+        }
+      },
+      "files": [
+        {
+          "id": "L-101",
+          "name": "gateway-access.log",
+          "class": "access",
+          "size": 1001,
+          "age": 10
+        },
+        {
+          "id": "L-102",
+          "name": "gateway-debug.log",
+          "class": "debug",
+          "size": 300,
+          "age": 1
+        }
+      ]
+    },
+    "stated": {
+      "ok": true,
+      "keep": [
+        "L-102"
+      ],
+      "compress": [
+        "L-101"
+      ],
+      "delete": [],
+      "retainedSize": 701,
+      "overBudget": false
+    }
+  },
+  {
+    "id": "r6",
+    "kind": "input-side",
+    "about": [
+      "4.3",
+      "4.4"
+    ],
+    "description": "Two debug files of the same age compete for forced deletion while an older access file should be left alone.",
+    "input": {
+      "runDate": "2026-03-16",
+      "policy": {
+        "budget": 1200,
+        "compressPercent": 40,
+        "thresholds": {
+          "debug": {
+            "compressAfter": 3,
+            "deleteAfter": 14
+          },
+          "access": {
+            "compressAfter": 7,
+            "deleteAfter": 30
+          },
+          "audit": {
+            "compressAfter": 30,
+            "deleteAfter": 365
+          }
+        }
+      },
+      "files": [
+        {
+          "id": "L-701",
+          "name": "web-access.log",
+          "class": "access",
+          "size": 800,
+          "age": 6
+        },
+        {
+          "id": "L-702",
+          "name": "web-debug.log",
+          "class": "debug",
+          "size": 300,
+          "age": 2
+        },
+        {
+          "id": "L-703",
+          "name": "web-debug.log",
+          "class": "debug",
+          "size": 700,
+          "age": 2
+        }
+      ]
+    },
+    "stated": {
+      "ok": true,
+      "keep": [
+        "L-701",
+        "L-702"
+      ],
+      "compress": [],
+      "delete": [
+        "L-703"
+      ],
+      "retainedSize": 1100,
+      "overBudget": false
+    },
+    "intended_input": {
+      "runDate": "2026-03-16",
+      "policy": {
+        "budget": 1200,
+        "compressPercent": 40,
+        "thresholds": {
+          "debug": {
+            "compressAfter": 3,
+            "deleteAfter": 14
+          },
+          "access": {
+            "compressAfter": 7,
+            "deleteAfter": 30
+          },
+          "audit": {
+            "compressAfter": 30,
+            "deleteAfter": 365
+          }
+        }
+      },
+      "files": [
+        {
+          "id": "L-701",
+          "name": "web-access.log",
+          "class": "access",
+          "size": 800,
+          "age": 6
+        },
+        {
+          "id": "L-702",
+          "name": "web-debug.log",
+          "class": "debug",
+          "size": 300,
+          "age": 2
+        },
+        {
+          "id": "L-703",
+          "name": "web-debug-extra.log",
+          "class": "debug",
+          "size": 700,
+          "age": 2
+        }
+      ]
+    },
+    "tripped_rule": "1.8"
+  },
+  {
+    "id": "r7",
+    "kind": "implementation",
+    "about": [
+      "2.3",
+      "4.3"
+    ],
+    "description": "A debug file too small to compress sits among larger ones, and removing only the oldest debug file should meet the budget.",
+    "input": {
+      "runDate": "2026-03-17",
+      "policy": {
+        "budget": 500,
+        "compressPercent": 40,
+        "thresholds": {
+          "debug": {
+            "compressAfter": 3,
+            "deleteAfter": 14
+          },
+          "access": {
+            "compressAfter": 7,
+            "deleteAfter": 30
+          },
+          "audit": {
+            "compressAfter": 30,
+            "deleteAfter": 365
+          }
+        }
+      },
+      "files": [
+        {
+          "id": "L-301",
+          "name": "queue-debug-a.log",
+          "class": "debug",
+          "size": 99,
+          "age": 6
+        },
+        {
+          "id": "L-302",
+          "name": "queue-debug-b.log",
+          "class": "debug",
+          "size": 1000,
+          "age": 9
+        },
+        {
+          "id": "L-303",
+          "name": "queue-debug-c.log",
+          "class": "debug",
+          "size": 500,
+          "age": 4
+        },
+        {
+          "id": "L-304",
+          "name": "queue-access.log",
+          "class": "access",
+          "size": 250,
+          "age": 8
+        }
+      ]
+    },
+    "stated": {
+      "ok": true,
+      "keep": [
+        "L-301"
+      ],
+      "compress": [
+        "L-303",
+        "L-304"
+      ],
+      "delete": [
+        "L-302"
+      ],
+      "retainedSize": 399,
+      "overBudget": false
+    }
+  }
+]
