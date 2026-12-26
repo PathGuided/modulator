@@ -331,6 +331,7 @@ In local mock-server probes of both `dsh` and OpenCode, `silent` mode produced H
 
 ## Research, Benchmarks, and PostgreSQL 17 Case Study
 
+- **[AGENTS.md intervention history](research/trials/agents.md)** connects source topics to trials by model. The [Pi study](research/interventions/uv-environment/host/README.md) compares identical advice in a project file and at the moment of a decision.
 - **[Mining behavioral guidance from 10,000 projects](research/behavior/README.md)** shows how to trace a proposed intervention to source lines, separate preferences from project policy and test whether timing changes a decision.
 - **[PathGuided](https://pathguided.com) & the [Workhorses Research Study](https://pathguided.com/reports/workhorses):** Evaluates runtime modulation and isolated verification across low-cost workhorse models and frontier baselines on 28 real-world software engineering tasks across TypeScript, Node.js, Elixir, and Rust.
 - **[PostgreSQL 17 System-Versioned Temporal Tables (`examples/pg17-sysver/`)](examples/pg17-sysver/README.md):** Reproducible historical v0.1 run (`n=1`, `deepseek/deepseek-flash`, `--thinking max`) implementing SQL:2011 system-versioned temporal tables across ~1.7M lines of PostgreSQL 17.12 C, graded by an external 28-check `--enable-cassert` suite:
