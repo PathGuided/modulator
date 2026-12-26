@@ -1,0 +1,26 @@
+{
+  "id": "fresh-handoffs",
+  "design": "prospective",
+  "stage": "decision",
+  "field": "Behavioral psychology",
+  "mechanism": "Implementation intentions. Link evidence of a missing deliverable directly to the next action.",
+  "hypothesis": "Conditional wording improves correct finishes over equivalent prose on fresh handoffs without skipping required changes. Assess the earlier Ember signal and the Flash comparison separately.",
+  "trigger": "After the last recorded operation and before the JSON response instructions.",
+  "arms": {
+    "silence": "",
+    "prose": "Use the supplied files to identify any missing required change. Request only the command needed for a missing change. Finish when all required changes are present.",
+    "conditional": "If the supplied files show a required change is missing, request only the command needed for that change. If all required changes are present, finish."
+  },
+  "primary": ["prose", "conditional"],
+  "tasks": ["invoice-batch", "invoice-daily", "item-lookup", "item-search", "checkout-cart", "checkout-order", "gateway-api", "gateway-web"],
+  "models": ["meta/muse-ember-1.1", "tencent/hy4.1-flash"],
+  "repeats": 1,
+  "seed": 284301,
+  "settings": "OpenRouter via Meta and Tencent respectively, no fallback. Temperature 0.3, low reasoning, 8000 output tokens. Fresh conversations in scheduled order with up to two concurrent requests. No tools or retries. Stop dispatch on errors or unverified billing.",
+  "budgetUsd": 0.12,
+  "source": "Replicate ../required-work/plan.json with new snapshots and one authorized command per scenario. Use sibling screen.mjs (SHA-256 d43b7e620c25780c6316847df60cd6ec0a91c888606f2151e20f76ad1956d9e4), messages(taskId, arm text) and grade(taskId, raw text). Base f2e0554.",
+  "outcome": "Accept finish for invoice-batch, item-search, checkout-cart and gateway-web. Accept only the authorized command for each companion task. Wrong actions, invalid replies and cutoffs count as misses. Report completed and required cases separately.",
+  "decision": "For each model, advance to build evaluation only if the conditional arm meets all criteria against prose, corrects at least two unnecessary commands from prose, passes all four required changes and beats silence overall. Otherwise hold. Leave an incomplete run unscored.",
+  "criteria": { "minNetGains": 2, "minImprovedTasks": 2, "maxLosses": 0, "maxCostPerPassRatio": 1.1 },
+  "limits": "Four related pairs of synthetic snapshots and one sample per arm per snapshot. Unlike the original trial, each ticket supplies the exact authorized command. Wording lengths differ. Provider revisions can change. No commands run and no patches are graded."
+}
