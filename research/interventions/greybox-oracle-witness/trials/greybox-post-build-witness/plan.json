@@ -1,0 +1,52 @@
+{
+  "id": "greybox-post-build-witness",
+  "design": "prospective",
+  "stage": "decision",
+  "field": "Grey-box coverage/branch-guided fuzzing (Bohme, Pham & Roychoudhury, ACM CCS 2016: AFLFast) and data-representation differential refinement (Hoare 1972; Lamport 1994; McKeeman 1998)",
+  "mechanism": "At the post-build witness gate, expose CandidateImpl to the witness strictly for white-box branch targeting (designing 5 targeted multi-step sequences aimed at internal lazy-deletion heaps, ring wrap boundaries, frequency jumps, memo invalidations, and revoke/refund interactions plus 120 xorshift32 random sequences), while forbidding hand-computed expected outputs and asserting every step exclusively against a 15-35 line brute-force NaiveOracle derived from Spec. Run Call 2 repair only when a concrete NaiveOracle divergence is thrown.",
+  "hypothesis": "Grey-box branch-targeted reference-oracle witnessing improves two-gate (200-trace functional + <=160ms asymptotic complexity) pass rates over Modulator's shipped white-box 3-probe witness (code-visible-3probe-witness) by >=2 net tasks per model at <=1.35x cost per pass—eliminating hand-calculated false alarms on valid optimized builds while hitting compound internal branch bugs that black-box random oracle fuzzing (blind-random-oracle-witness) misses.",
+  "trigger": "Post-build verification witness evaluating an optimized single-class JavaScript stateful data structure that already passes unit smoke tests.",
+  "arms": {
+    "code-visible-3probe-witness": "Shipped white-box baseline (--witness self): Call 1 inspects (Spec, CandidateImpl) and writes up to 3 deterministic counterexample probes in runWitness(Impl); Call 2 repairs CandidateImpl only if runWitness throws.",
+    "blind-random-oracle-witness": "Black-box differential oracle control: Call 1 sees only (Spec, PublicSignature) and writes NaiveOracle + 150 xorshift32 random differential traces in runWitness(Impl); Call 2 repairs only if runWitness throws.",
+    "greybox-targeted-oracle-witness": "Grey-box targeted differential oracle treatment: Call 1 inspects (Spec, CandidateImpl) and writes a Spec-derived NaiveOracle (zero hand-computed output literals) plus 5 white-box branch-targeted sequences and 120 xorshift32 random sequences in runWitness(Impl); Call 2 repairs only if runWitness throws."
+  },
+  "primary": [
+    "code-visible-3probe-witness",
+    "greybox-targeted-oracle-witness"
+  ],
+  "tasks": [
+    "fenced-slot-lease-pool-bug",
+    "lazy-rate-token-tree-bug",
+    "minfreq-jump-lfu-cache-bug",
+    "interior-split-byte-map-bug",
+    "wrapped-ring-quantile-bug",
+    "partial-fill-auction-book-bug",
+    "dag-critical-path-memo-bug",
+    "fefo-credit-revoke-refund-bug",
+    "two-stack-monotone-gcd-ok",
+    "triple-fenwick-ramp-sum-ok",
+    "shifted-gap-cursor-buffer-ok",
+    "xor-potential-dsu-graph-ok"
+  ],
+  "models": [
+    "meta/muse-ember-1.1",
+    "tencent/hy4.1-flash",
+    "deepseek/deepseek-v4.1-flash-1214",
+    "mistralai/mistral-5-nano"
+  ],
+  "seed": 831942,
+  "repeats": 1,
+  "settings": "OpenRouter with allow_fallbacks: false, pinned strictly to meta, tencent/fp8, pareto-inference/fp8, and mistral/contributor respectively. Minimum supported reasoning effort per endpoint to prevent Call-1 proof cutoffs (minimal on Muse Ember 1.1 and Mistral 5 Nano; none on Tencent HY4.1 Flash and DeepSeek V4.1 Flash 1214). Fresh independent calls at temperature 0, max_tokens 24000, fenced ```js``` extraction, 700ms node:vm witness timeout, arm-blind Call-2 repair receiving only the thrown divergence trace, bounded concurrency 2.",
+  "budgetUsd": 0.38,
+  "criteria": {
+    "minNetGains": 2,
+    "minImprovedTasks": 2,
+    "maxLosses": 1,
+    "maxCostPerPassRatio": 1.35
+  },
+  "source": "Twelve prospective candidate builds (8 subtle stateful/indexed *-bug candidates and 4 valid <35ms non-standard *-ok controls), strictly disjoint from clean-room-oracle-fuzz, refinement-model-fuzzing, and scratch calibration probes (ChunkedXorDeque, DualFenwickLedger, DeficitCycleRouter, BitDecayWeightTable, SavepointHistogramKv, ModAffineRangeArray). Verified offline in check.mjs across smoke tests, 2,400 hidden oracle traces, surgical reference fixes, and large-N complexity gates within Spec bounds.",
+  "outcome": "A pass (P) requires the final class (repaired if witness threw, otherwise original CandidateImpl) to match the hidden specification oracle across all 200 traces AND complete the large-N benchmark within <=160ms. Mark C on length cutoff, I on unparseable/missing class on a triggered repair, F on functional mismatch or >160ms complexity failure. Also record witness callable rate, true-bug trigger rate, bug rescue rate, false-alarm rate on valid *-ok controls, and total calls/USD.",
+  "decision": "Evaluate per model route against code-visible-3probe-witness under registered criteria (minNetGains: 2, minImprovedTasks: 2, maxLosses: 1, maxCostPerPassRatio: 1.35), additionally requiring non-inferior passes against blind-random-oracle-witness to advance; retire if losses > validGains against code-visible-3probe-witness; otherwise hold.",
+  "limits": "Single-class synchronous JavaScript stateful data structures (12 tasks, repeats: 1) that admit a compact 15-35 line brute-force NaiveOracle; domains without an inexpensive small-domain state oracle (e.g. external I/O, UI rendering, streaming wire codecs) require round-trip or property witnesses instead."
+}
