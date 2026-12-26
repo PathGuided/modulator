@@ -1,0 +1,33 @@
+{
+  "planHash": "57b09dc94120d343f85177fa636301cd4aba8f2a6fd8b662d9cb171e075317c0",
+  "date": "2026-12-26",
+  "scores": [
+    {
+      "model": "offline/deterministic",
+      "arm": "replay",
+      "marks": "PPPPPPPPPPPPPPPPPPPPPPFFFFFPFFFFPFFFPFFPFPPPFPFFPFPFFPFPPPPFPPP",
+      "usd": 0
+    },
+    {
+      "model": "offline/deterministic",
+      "arm": "cover",
+      "marks": "PPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPP",
+      "usd": 0
+    },
+    {
+      "model": "offline/deterministic",
+      "arm": "full",
+      "marks": "PPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPP",
+      "usd": 0
+    },
+    {
+      "model": "offline/deterministic",
+      "arm": "combined",
+      "marks": "PPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPP",
+      "usd": 0
+    }
+  ],
+  "decision": "advance",
+  "finding": "Adding probes covering each modeled cause prevented 23 false approvals across 45 incomplete repairs without blocking any of 18 complete repairs. The combined check matched the full catalog on all 63 cases at 1089 versus 3885 synthetic work units. Detection of these faults follows from the supplied coverage assumptions.",
+  "next": "Advance only to an independent offline study with unseen faults, fallible predictions and actual patches. Do not change runtime verification policy."
+}

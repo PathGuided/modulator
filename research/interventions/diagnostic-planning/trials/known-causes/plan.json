@@ -1,0 +1,54 @@
+{
+  "id": "known-causes",
+  "design": "prospective",
+  "stage": "offline",
+  "field": "Information theory and operations research",
+  "mechanism": "Choose an informative diagnostic test per unit of work, updating the remaining hypotheses after each result.",
+  "hypothesis": "Greedy entropy divided by probe cost lowers total work compared with the cheapest distinguishing probe, without losing diagnoses.",
+  "trigger": "Several candidate causes remain and their predicted binary outcomes are available.",
+  "arms": {
+    "fixed": "First separating probe in fixture order.",
+    "cheap": "Cheapest separating probe.",
+    "entropy": "Maximum binary entropy of the predicted outcome under a uniform prior.",
+    "ratio": "Maximum entropy divided by probe cost.",
+    "optimal": "Minimum total cost across remaining causes by exact recursion over separating probes."
+  },
+  "primary": [
+    "cheap",
+    "ratio"
+  ],
+  "tasks": [
+    "archive-clean",
+    "archive-two",
+    "archive-three",
+    "archive-four",
+    "archive-five",
+    "archive-six",
+    "archive-eight",
+    "importer-clean",
+    "importer-sku",
+    "importer-units",
+    "importer-region",
+    "importer-tenant",
+    "importer-archive",
+    "importer-price",
+    "build-clean",
+    "build-auth",
+    "build-stock",
+    "build-locale",
+    "build-icons",
+    "build-theme",
+    "build-docs"
+  ],
+  "models": [
+    "offline/deterministic"
+  ],
+  "repeats": 1,
+  "seed": 93272,
+  "settings": "No provider or model. Run every assignment once with a clean candidate and six equally weighted single faults per family. Use fixture order for ties and stop at one candidate. Each probe costs one setup unit plus the number of input rows or modules in the requested build tree. Repeat with setup 0 and 32 for sensitivity.",
+  "budgetUsd": 0,
+  "source": "Framework at 1ae2183. In this intervention concatenate fixtures.mjs, planner.mjs, evaluate.mjs in order, SHA-256 0862c246c3a7362dfc4abeedc02aa4e519d137ea920ab65be231896ff990733a. Run node evaluate.mjs.",
+  "outcome": "P for the exact injected cause or clean control confirmed by the remaining probes, F otherwise. Compare total search work, probe count and worst path. Separate stress check with every pair of defects under ratio counts contradictions from unused probes. Exclude verification and planner work from cost.",
+  "decision": "Nominate ratio for further offline study only at 15% lower total work than cheap, all 21 correct and no family with more than 10% higher work. Otherwise hold. Other arms and setup costs are exploratory. Stop on prediction table error.",
+  "limits": "Constructed programs, known deterministic signatures, uniform causes and synthetic work units. No evidence of time, token, dollar or model gains. Double faults violate the diagnostic assumptions and cannot yield a correct single label."
+}
