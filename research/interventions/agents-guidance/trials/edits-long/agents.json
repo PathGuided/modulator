@@ -1,0 +1,28 @@
+{
+  "date": "2026-12-25",
+  "stage": "decision",
+  "source": "research/behavior/verification/findings.md#short-edits-and-checks",
+  "follows": "agents-guidance/edits",
+  "scope": "group",
+  "rules": [
+    "go-generate",
+    "prisma-client"
+  ],
+  "control": "No reminder on eligible edits, 8,000-token cap",
+  "candidate": "Reminder after the file operation on eligible edits, 8,000-token cap",
+  "limits": "Flash only. Four eligible tasks repeated five times. Three silent controls enter the overall total only. The grader assessed proposed edits in memory.",
+  "topics": [
+    "generated-output"
+  ],
+  "models": [
+    {
+      "model": "tencent/hy4.1-flash",
+      "decision": "inconclusive",
+      "finding": "All three settings passed 20 of 20 eligible edits. The remaining differences were on silent controls with identical prompts.",
+      "next": "Test whether completed projects preserve protected outputs and respect who can run generation.",
+      "pairs": 20,
+      "before": 20,
+      "after": 20
+    }
+  ]
+}

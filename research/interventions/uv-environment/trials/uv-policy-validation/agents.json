@@ -1,0 +1,31 @@
+{
+  "date": "2026-12-26",
+  "stage": "build",
+  "source": "research/trials/stack-replications.md",
+  "follows": "uv-environment/uv-independent",
+  "aggregate": "uv-policy-validation",
+  "scope": "rule",
+  "rules": [
+    "python-env"
+  ],
+  "control": "Shipped uv reminder",
+  "candidate": "Replacement spelling out uv exceptions",
+  "limits": "The study replaced the whole reminder and deliberately selected many exceptions. One runner decision cannot establish the effect in a full host.",
+  "topics": [
+    "lockfile"
+  ],
+  "models": [
+    {
+      "model": "meta/muse-ember-1.1",
+      "decision": "advance",
+      "finding": "Ember allowed the approved refreshes, replayed an archived lock and stopped a stale check without losing a pass.",
+      "next": "Test the replacement in an independent host evaluation on unseen projects."
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "decision": "hold",
+      "finding": "The extra Flash pass recovered a cutoff on an approved refresh. Every completed pair passed both ways.",
+      "next": "Keep the shipped wording unless a fresh comparison identifies completed mistakes the replacement can fix."
+    }
+  ]
+}

@@ -1,0 +1,37 @@
+{
+  "date": "2026-12-25",
+  "stage": "decision",
+  "source": "research/behavior/verification/findings.md#short-edits-and-checks",
+  "scope": "group",
+  "rules": [
+    "go-check-before-finish",
+    "rust-check-before-finish",
+    "ts-typecheck-before-finish"
+  ],
+  "control": "No reminder, 3,000-token cap",
+  "candidate": "Reminder after the observation, 3,000-token cap",
+  "limits": "Seven verification handoffs, five repeats per condition. Commands were proposals. The report includes all attempts in the totals and gives no paired gains or losses.",
+  "topics": [
+    "verification"
+  ],
+  "models": [
+    {
+      "model": "meta/muse-ember-1.1",
+      "decision": "inconclusive",
+      "finding": "Ember passed 34 of 35 both without guidance and at the decision. The upfront version passed 32.",
+      "next": "Use fresh tasks with a later edit or a current pass to test when a new check is necessary.",
+      "pairs": 35,
+      "before": 34,
+      "after": 34
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "decision": "inconclusive",
+      "finding": "Flash passed four fewer attempts than in silence. The three conditions had 36 cutoffs in total.",
+      "next": "Read the 8,000-token comparison separately before attributing the difference to guidance.",
+      "pairs": 35,
+      "before": 26,
+      "after": 22
+    }
+  ]
+}

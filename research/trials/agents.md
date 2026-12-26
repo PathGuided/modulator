@@ -1,0 +1,40 @@
+# What have we tried from AGENTS.md?
+
+Search the [trial registry](README.md) before rewriting a reminder. The same rule can help on one model, block a legitimate exception, then show no improvement on a fresh project. Each comparison keeps its own control, model, outcome, explanation, limits and next step.
+
+Run these offline from the repository root.
+
+```sh
+node research/trials/registry.mjs --agents
+node research/trials/registry.mjs --agents --rule terraform-address --model meta/muse-ember-1.1
+node research/trials/registry.mjs --agents --pack uv --topic lockfile --model tencent/hy4.1-flash
+node research/trials/registry.mjs --agents --topic verification --stage decision
+node research/trials/registry.mjs --agents --topic functional-design
+node research/trials/registry.mjs --agents --class T --stage build --decision hold --json
+```
+
+The last command returns the inventory and matching model observations. Rule and pack searches keep unmeasured rules visible. A model, stage or decision filter narrows the evidence for each rule. An empty result under a filter says nothing about other models or studies. Model names match the recorded route exactly. Some early studies lack a precise route.
+
+## Read a history
+
+- [Terraform](terraform-replication.md) advanced on Ember in the pilot and fell from 18 to 17 passes on the repeat. Both decisions stand. The second result weakens the case for making the reminder a default.
+- [Explicit uv exceptions](stack-replications.md) corrected ten completed Ember mistakes in a bounded runner comparison. Flash gained one pass after a cutoff. The Flash result gives no evidence that the message changed a completed wrong answer.
+- [Verification](../interventions/agents-guidance/README.md) connects Go and Rust reminders, a longer output allowance, a clarification and later checks. A comparison across several languages leaves the effect on any single language open.
+- A preference such as functional design has a proposed check even without a trial. Test adherence only where the user chose that preference.
+
+The [catalog](../behavior/catalog.tsv) classifies hypotheses as universal candidates (`U`), technology-specific (`T`), opinion (`O`) or project policy (`P`). The [rule map](../behavior/verification/topics.tsv) distinguishes catalog connections, related extensions and existing controls. A project count measures mentions of the topic. It cannot tell us which exact wording people used or how often a rule works. A trial can also address a broader concern such as lockfile policy.
+
+**Scope matters.** A single-rule comparison can inform that rule. A group, all-stack screen or topic comparison stays at its original scope. Decision trials measure the next choice. Build trials measure the delivered result in the stated harness. A constrained runner can establish less than an unrestricted project task. Only completed, single-rule build or holdout comparisons count toward the measured-rule total. `stack-effects.mjs --catalog` includes these follow-ups. Its ordinary report retains the original detailed comparisons.
+
+**Read both directions.** Before and after count passes on matched assignments. Gains include corrections of submitted mistakes and recoveries from cutoffs, invalid responses or unfinished work where known. Losses count every lost pass. If the split is unavailable the report gives only the known totals. Missing counts and costs are unknown. Repeats, reused cases, interrupted studies and their retained results can overlap. Do not sum them as independent observations or charges.
+
+**Read the decision in context.** Advance means the next test was warranted. Hold and retire record insufficient support or a reason to stop. Keep records an editorial choice. Inconclusive records ambiguity. Planned and incomplete studies have no score. None of these records alone enables a rule or changes a [model profile](model-profiles.md).
+
+## Record the next attempt
+
+1. Follow the [trial protocol](README.md#log-a-trial). Write the treatment, trigger, alternatives, exact models, decision criteria, expected benefit and possible harm before running. Include a contrary case where following the instruction blindly would be wrong. Compare the same words in the project file and at the trigger if delivery is the question.
+2. Set `ruleId` to the bundled rule you isolated. Use `agentTopics` with catalog IDs to connect wider concerns or record a topic-only study. For example, use `"ruleId": "python-env", "agentTopics": ["lockfile"]` for a test of a uv runner instruction. Omit `ruleId` when only testing the general concern. Add these fields before freezing the plan.
+3. Give a follow-up its own folder. Use `follows` with the earlier `idea/trial-id`, or `replicates` with the earlier plan digest. The view also reads `profile.replicates`. A linked repeat of the same rule inherits the earlier topic tags when none are supplied. The registry preserves both records and orders predecessors first. It does not infer that a later result supersedes a different experiment.
+4. Save the ordinary scorecard and per-model decisions. In each finding distinguish an observed error from a suspected explanation. State what would change the decision next time. Keep prompts, submitted text, private files and provider receipts outside the repository.
+5. For older work with only summaries, place [agents.json](../interventions/uv-environment/trials/uv-policy-validation/agents.json) beside [history.md](../interventions/uv-environment/trials/uv-policy-validation/history.md). Give the original source, date or null, scope, rules, topics where applicable, stage, control, candidate, limits and each model’s finding, decision and next step. The six published replication summaries read counts directly from [their scorecard](stack-replications.csv). For other summaries include only known paired counts, as in [this group study](../interventions/agents-guidance/trials/commands/agents.json). Never reconstruct individual marks from totals.
+6. Run `node research/trials/registry.mjs --agents --json` and check the specific rule, topic and model. The view checks rule identities, sources, count arithmetic and linked history. The [reader tests](agents.test.mjs) run with `node --test research/trials/agents.test.mjs`.

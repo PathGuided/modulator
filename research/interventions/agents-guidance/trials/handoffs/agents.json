@@ -1,0 +1,39 @@
+{
+  "date": "2026-12-25",
+  "stage": "decision",
+  "source": "research/behavior/verification/findings.md#choosing-a-command-without-a-menu",
+  "scope": "group",
+  "topics": ["handoff"],
+  "rules": [
+    "pnpm-choice",
+    "django-schema",
+    "docker-compose"
+  ],
+  "control": "A neutral calendar note at the decision",
+  "candidate": "The stack reminder at the same point with matched input length",
+  "limits": "Nine tasks shared among three stacks. The agent proposed a command or a finish. No command ran. Flash had cutoffs. A provider error occurred in the separate no-message condition.",
+  "models": [
+    {
+      "model": "meta/muse-ember-1.1",
+      "decision": "inconclusive",
+      "finding": "Ember passed one more attempt overall than with the matched note and completed two fewer correct choices than in silence. There were no cutoffs or provider errors.",
+      "next": "Test whether explicit stopping conditions reduce unnecessary work on completed handoffs.",
+      "pairs": 45,
+      "before": 36,
+      "after": 37,
+      "gains": 2,
+      "losses": 1
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "decision": "inconclusive",
+      "finding": "Flash tied the matched note. Excluding seven pairs with a cutoff left 34 of 38 with the note and 33 with guidance.",
+      "next": "Check completed and unfinished work separately and retain the no-message control.",
+      "pairs": 45,
+      "before": 35,
+      "after": 35,
+      "gains": 2,
+      "losses": 2
+    }
+  ]
+}

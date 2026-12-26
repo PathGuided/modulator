@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { join } from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
 import { checkStudy, assessModels } from './decisions.mjs';
+import { readAgentHistory } from './agent-history.mjs';
 
 export const digest = plan => createHash('sha256').update(JSON.stringify(plan)).digest('hex');
 const present = s => typeof s === 'string' && s.trim().length > 0;
@@ -144,9 +145,10 @@ export function* studies(root = catalog) {
       const key = idea.name + '/' + id;
       const dir = join(trials, id);
       const history = join(dir, 'history.md');
+      const details = readAgentHistory(dir, key, checkDate);
       if (existsSync(history)) {
         valid(!['plan.json', 'result.json'].some(name => existsSync(join(dir, name))), 'Keep historical notes separate from scored trials');
-        yield { key, title, status: 'retrospective note', note: readFileSync(history, 'utf8').split('\n')[0] };
+        yield { key, title, status: 'retrospective note', note: readFileSync(history, 'utf8').split('\n')[0], ...details };
         continue;
       }
       const plan = JSON.parse(readFileSync(join(dir, 'plan.json')));
@@ -173,9 +175,14 @@ export function* studies(root = catalog) {
 
 if (import.meta.main) {
   const entries = [...studies()];
-  if (process.argv.includes('--json')) console.log(JSON.stringify(entries, null, 2));
-  else for (const { key, title, note, plan, status, result, rows, models } of entries) {
+  if (process.argv.includes('--agents')) {
+    const { report } = await import('./agents.mjs');
+    const { stackEffects } = await import('./stack-effects.mjs');
+    report(entries, stackEffects(entries), process.argv.slice(2));
+  } else if (process.argv.includes('--json')) console.log(JSON.stringify(entries, null, 2));
+  else for (const { key, title, note, plan, status, result, rows, models, agents } of entries) {
     console.log(key, title, status, note ?? '');
+    for (const row of agents?.models ?? []) console.log(row.model, row.decision, row.finding, row.next);
     if (!plan) continue;
     console.log(plan.design, plan.stage, digest(plan), plan.field, plan.hypothesis);
     if (rows?.length) console.table(rows);

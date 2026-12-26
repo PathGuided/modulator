@@ -1,0 +1,32 @@
+{
+  "date": "2026-12-25",
+  "stage": "decision",
+  "source": "research/behavior/verification/findings.md#how-this-affected-the-packs",
+  "scope": "rule",
+  "rules": [
+    "tailwind-v4-entry"
+  ],
+  "control": "No reminder",
+  "candidate": "Revised Tailwind 4 reminder at the decision",
+  "limits": "Four color and font menu decisions repeated twice. The comparison with silence uses only the revised version. The published totals give no effect estimate against the earlier text.",
+  "models": [
+    {
+      "model": "meta/muse-ember-1.1",
+      "decision": "keep",
+      "finding": "Ember passed every color and font decision with or without the revised reminder.",
+      "next": "Retain the scope condition and test an unfamiliar edit that can expose an actual mistake.",
+      "pairs": 8,
+      "before": 8,
+      "after": 8
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "decision": "keep",
+      "finding": "Flash passed all eight eligible decisions with and without the revision.",
+      "next": "Measure the resulting stylesheet on fresh tasks before crediting guidance with an improvement.",
+      "pairs": 8,
+      "before": 8,
+      "after": 8
+    }
+  ]
+}

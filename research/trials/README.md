@@ -6,6 +6,8 @@ The first milestone is to take one candidate from an observed failure through a 
 
 The [intervention catalog](../interventions/README.md) describes ideas. This framework describes how to test them. Each idea can have many trials with different tasks, models or treatments. The registry reads their plans and scores offline. It has no provider, price, prompt or task dependencies. A study supplies its own runner and independent grader.
 
+The [AGENTS.md trial history](agents.md) connects source topics to experiments and model decisions. Run `node research/trials/registry.mjs --agents --rule python-env` to trace the uv reminder through its follow-ups.
+
 ## Decide separately for each model
 
 An intervention can advance for one model while another model holds or retires it. Use [model-specific decisions and runtime profiles](model-profiles.md) to register thresholds, compare reminder combinations, check for regressions and inspect evidence by model. Existing trials retain their original decisions.

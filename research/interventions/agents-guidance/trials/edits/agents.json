@@ -1,0 +1,30 @@
+{
+  "date": "2026-12-25",
+  "stage": "decision",
+  "source": "research/behavior/verification/findings.md#short-edits-and-checks",
+  "scope": "group",
+  "rules": [
+    "go-generate",
+    "prisma-client"
+  ],
+  "control": "No reminder, 3,000-token cap",
+  "candidate": "Reminder after the file operation, 3,000-token cap",
+  "limits": "The published totals combine three conditions and include three silent controls. They cannot supply a paired comparison.",
+  "topics": [
+    "generated-output"
+  ],
+  "models": [
+    {
+      "model": "meta/muse-ember-1.1",
+      "decision": "inconclusive",
+      "finding": "Ember passed all 105 proposals across conditions. The sample left no room to increase the acceptance rate.",
+      "next": "Check the completed build on fresh projects where generation authority varies."
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "decision": "inconclusive",
+      "finding": "Flash passed 87 of 105 proposals across conditions, with 17 cutoffs. The published totals do not separate each arm.",
+      "next": "Use the separate 8,000-token run to inspect eligible edits and silent controls."
+    }
+  ]
+}

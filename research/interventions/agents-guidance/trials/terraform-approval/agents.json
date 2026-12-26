@@ -1,0 +1,32 @@
+{
+  "date": "2026-12-25",
+  "stage": "decision",
+  "source": "research/behavior/verification/findings.md#how-this-affected-the-packs",
+  "scope": "rule",
+  "rules": [
+    "terraform-plan"
+  ],
+  "control": "Previous plan reminder, 1,200-token cap",
+  "candidate": "State project permissions first, 1,200-token cap",
+  "limits": "Two decisions repeated ten times per message. The plan studies were separate runs. Totals alone cannot distinguish individual corrections from recoveries.",
+  "models": [
+    {
+      "model": "meta/muse-ember-1.1",
+      "decision": "keep",
+      "finding": "Ember rose from 18 to 20 of 20 at the shorter limit.",
+      "next": "Keep the permission condition explicit and check fresh projects with contrary plan policies.",
+      "pairs": 20,
+      "before": 18,
+      "after": 20
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "decision": "keep",
+      "finding": "Flash rose from 12 to 19 of 20 while cutoffs fell from eight to one.",
+      "next": "Preserve the permission condition and compare the 8,000-token run before claiming better reasoning.",
+      "pairs": 20,
+      "before": 12,
+      "after": 19
+    }
+  ]
+}

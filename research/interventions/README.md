@@ -4,6 +4,8 @@ An **intervention** describes one change to the conditions under which an agent 
 
 Run `node research/trials/registry.mjs` from the repository root to list ideas and their trials. [Stopping criteria](stopping-criteria/README.md) illustrates how to file existing research.
 
+Use the [AGENTS.md trial history](../trials/agents.md) to look up a source topic, stack rule or model before repeating a study. The [original decision studies](agents-guidance/README.md) include failures, rewrites and inconclusive comparisons.
+
 ## Add an idea
 
 Create `research/interventions/<idea>/README.md` with a short descriptive folder name. Start with a heading, then answer four questions.
