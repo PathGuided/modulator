@@ -1,0 +1,52 @@
+{
+  "id": "fresh-vs-instream-refactor",
+  "design": "prospective",
+  "stage": "decision",
+  "field": "Cognitive science of epistemic actions (Kirsh & Maglio, Cognitive Science 1994) and reflective back-talk of externalized drafts (Schon 1983)",
+  "mechanism": "Externalize an initial pragmatic code draft C0 in Call 1 without planning overhead, then inspect (Spec, C0) in a detached fresh-context Call 2 performing an Orthogonal State-Field & Late-Override Audit against premature early-return short-circuiting of cross-cutting counters and inverted late-paragraph latch precedence.",
+  "hypothesis": "Fresh-context epistemic refactoring (Call 1 draft + detached Call 2 orthogonal state-field & late-override audit) achieves higher full-suite pass rates and 2-way+ collision accuracy on happy-path-first specifications than both single-call two-draft self-revision (same audit performed inside one causal stream) and 1-call direct synthesis.",
+  "trigger": "When synthesizing a multi-clause stateful module from a happy-path-first specification where cross-cutting counters, narrow carve-outs, and dominating safety latches appear in later paragraphs.",
+  "arms": {
+    "direct": "Implement the specified JavaScript function directly from the specification. Output only a single fenced ```js code block.",
+    "single-call-two-draft": "In a single response, emit Draft 1 (complete initial JavaScript implementation without inline comments), perform a concise Orthogonal Field & Late-Override Audit (< 80 words) checking every state field against early-return short-circuiting and late-paragraph latches/carve-outs against happy-path branches, and emit the revised Final Implementation in a final fenced ```js code block.",
+    "fresh-epistemic-refactor": "Call 1 emits an initial JavaScript draft C0 directly from the specification (identical to direct). Call 2 runs in a fresh context receiving only (Spec, C0) with zero Call-1 carryover, performs the concise Orthogonal State-Field & Late-Override Audit (< 80 words), and emits the complete refactored implementation in a single fenced ```js code block."
+  },
+  "primary": [
+    "single-call-two-draft",
+    "fresh-epistemic-refactor"
+  ],
+  "tasks": [
+    "autoclave-steam-sterilizer",
+    "subsea-blowout-preventer",
+    "aircraft-cabin-outflow",
+    "battery-bms-precharge",
+    "blood-apheresis-centrifuge",
+    "lng-boiloff-reliquefier",
+    "proton-cyclotron-beamline",
+    "hydro-pelton-deflector",
+    "cold-chain-reefer-defrost",
+    "semiconductor-cmp-polisher",
+    "railway-pantograph-catenary",
+    "bioreactor-dissolved-oxygen"
+  ],
+  "models": [
+    "meta/muse-ember-1.1",
+    "tencent/hy4.1-flash",
+    "deepseek/deepseek-v4.1-flash-1214",
+    "mistralai/mistral-5-nano"
+  ],
+  "repeats": 1,
+  "seed": 199483,
+  "budgetUsd": 0.45,
+  "settings": "OpenRouter with allow_fallbacks: false via single-provider pins meta (meta/muse-ember-1.1, reasoning minimal), tencent/fp8 (tencent/hy4.1-flash, reasoning none), pareto-inference/fp8 (deepseek/deepseek-v4.1-flash-1214, reasoning none), and mistral/contributor (mistralai/mistral-5-nano, reasoning minimal) — each route's minimum supported thinking level per docs/current-pinned-providers.md. Temperature 0.2, max_tokens 24000, fresh single-turn requests per call, up to 3 concurrent workers in seeded assignment order, strict provider attribution and live USD cost verification.",
+  "source": "Base 4c4315d5. Uses research/interventions/epistemic-draft-refactor/cases.mjs (SHA-256 11f71e96edb3bbaddebfc3a2fa8a305a5dd42d375fd07201e757fde3cb259814) and screen.mjs (SHA-256 5d07c7444348bcd27c5407244a79346fbec4a6c3628cbd74800133e74d55ad32). Calibrated beforehand on two strictly disjoint tasks (tokamak magnet quench & RO desalination, 37.5% direct pass rate, 0/12 cutoffs across direct and single-call-two-draft).",
+  "outcome": "In direct and single-call-two-draft, grade the single reply via gradeReply (extracting the final fenced JavaScript function block via extractJsCode; C on length cutoff, I on missing/unparseable function, P/F against ~143 multi-step sequences per task in an isolated node:vm context with 300ms timeout; also record Draft 1 sub-scores in single-call-two-draft). In fresh-epistemic-refactor, if Call 1 hits a length cutoff mark C at 1-call cost, or if Call 1 produces no extractable JavaScript block mark I at 1-call cost; otherwise pass only (Spec, extracted C0) to a fresh Call 2, sum Call 1 + Call 2 live USD and elapsedMs, record Call 1 C0 sub-scores, and grade Call 2 via gradeReply.",
+  "criteria": {
+    "minNetGains": 2,
+    "minImprovedTasks": 2,
+    "maxLosses": 1,
+    "maxCostPerPassRatio": 1.5
+  },
+  "decision": "Assess each model independently against single-call-two-draft. Advance a model if fresh-epistemic-refactor satisfies all registered criteria against single-call-two-draft and achieves strictly more passes than direct. Retire a model if fresh-epistemic-refactor incurs strictly more losses than valid gains against single-call-two-draft. Hold otherwise.",
+  "limits": "Twelve single-function happy-path-first stateful JavaScript reducers without repository file I/O or live test execution between drafts. Single draw per cell (repeats = 1) at temperature 0.2."
+}

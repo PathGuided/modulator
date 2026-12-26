@@ -1,0 +1,4470 @@
+{
+  "planHash": "5b9530c1bff4b06575b0f965430533774fe47a17a2c2203c06968545a6e03869",
+  "date": "2026-12-26",
+  "outcomes": [
+    {
+      "model": "meta/muse-ember-1.1",
+      "repeat": 1,
+      "task": "subsea-blowout-preventer",
+      "arm": "single-call-two-draft",
+      "mark": "F",
+      "reason": "oracle_mismatch",
+      "draft1Mark": "F",
+      "draft1CollisionPassed": 139,
+      "blockCount": 2,
+      "oneWayPassed": 2,
+      "oneWayTotal": 2,
+      "collisionPassed": 139,
+      "collisionTotal": 140,
+      "elapsedMs": 5450,
+      "usd": 0.00104797,
+      "calls": [
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.00104797,
+          "input": 1361,
+          "output": 2722,
+          "reasoningTokens": 646
+        }
+      ]
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "repeat": 1,
+      "task": "railway-pantograph-catenary",
+      "arm": "direct",
+      "mark": "P",
+      "reason": "ok",
+      "draft1Mark": null,
+      "draft1CollisionPassed": null,
+      "blockCount": 1,
+      "oneWayPassed": 3,
+      "oneWayTotal": 3,
+      "collisionPassed": 140,
+      "collisionTotal": 140,
+      "elapsedMs": 3106,
+      "usd": 0.00057939,
+      "calls": [
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.00057939,
+          "input": 1052,
+          "output": 1445,
+          "reasoningTokens": 385
+        }
+      ]
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "repeat": 1,
+      "task": "bioreactor-dissolved-oxygen",
+      "arm": "fresh-epistemic-refactor",
+      "mark": "F",
+      "reason": "oracle_mismatch",
+      "draft1Mark": "F",
+      "draft1CollisionPassed": 92,
+      "blockCount": 2,
+      "oneWayPassed": 3,
+      "oneWayTotal": 3,
+      "collisionPassed": 92,
+      "collisionTotal": 140,
+      "elapsedMs": 7249,
+      "usd": 0.00120495,
+      "calls": [
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.00063833,
+          "input": 1204,
+          "output": 1583,
+          "reasoningTokens": 493
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.00056662,
+          "input": 2377,
+          "output": 1365,
+          "reasoningTokens": 269
+        }
+      ]
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "repeat": 1,
+      "task": "lng-boiloff-reliquefier",
+      "arm": "fresh-epistemic-refactor",
+      "mark": "P",
+      "reason": "ok",
+      "draft1Mark": "P",
+      "draft1CollisionPassed": 140,
+      "blockCount": 2,
+      "oneWayPassed": 3,
+      "oneWayTotal": 3,
+      "collisionPassed": 140,
+      "collisionTotal": 140,
+      "elapsedMs": 6320,
+      "usd": 0.001222218,
+      "calls": [
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.00068887,
+          "input": 1031,
+          "output": 1762,
+          "reasoningTokens": 674
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000533348,
+          "input": 2208,
+          "output": 1254,
+          "reasoningTokens": 114
+        }
+      ]
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "repeat": 1,
+      "task": "blood-apheresis-centrifuge",
+      "arm": "single-call-two-draft",
+      "mark": "P",
+      "reason": "ok",
+      "draft1Mark": "P",
+      "draft1CollisionPassed": 140,
+      "blockCount": 2,
+      "oneWayPassed": 3,
+      "oneWayTotal": 3,
+      "collisionPassed": 140,
+      "collisionTotal": 140,
+      "elapsedMs": 6218,
+      "usd": 0.00110943,
+      "calls": [
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.00110943,
+          "input": 1229,
+          "output": 2924,
+          "reasoningTokens": 766
+        }
+      ]
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "repeat": 1,
+      "task": "hydro-pelton-deflector",
+      "arm": "single-call-two-draft",
+      "mark": "P",
+      "reason": "ok",
+      "draft1Mark": "P",
+      "draft1CollisionPassed": 140,
+      "blockCount": 2,
+      "oneWayPassed": 3,
+      "oneWayTotal": 3,
+      "collisionPassed": 140,
+      "collisionTotal": 140,
+      "elapsedMs": 4261,
+      "usd": 0.00076461,
+      "calls": [
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.00076461,
+          "input": 1043,
+          "output": 1976,
+          "reasoningTokens": 311
+        }
+      ]
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "repeat": 1,
+      "task": "autoclave-steam-sterilizer",
+      "arm": "fresh-epistemic-refactor",
+      "mark": "F",
+      "reason": "oracle_mismatch",
+      "draft1Mark": "F",
+      "draft1CollisionPassed": 108,
+      "blockCount": 2,
+      "oneWayPassed": 3,
+      "oneWayTotal": 3,
+      "collisionPassed": 108,
+      "collisionTotal": 140,
+      "elapsedMs": 8529,
+      "usd": 0.0014996739999999999,
+      "calls": [
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.00078862,
+          "input": 1146,
+          "output": 2024,
+          "reasoningTokens": 748
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000711054,
+          "input": 2501,
+          "output": 1728,
+          "reasoningTokens": 447
+        }
+      ]
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "repeat": 1,
+      "task": "semiconductor-cmp-polisher",
+      "arm": "direct",
+      "mark": "F",
+      "reason": "oracle_mismatch",
+      "draft1Mark": null,
+      "draft1CollisionPassed": null,
+      "blockCount": 1,
+      "oneWayPassed": 3,
+      "oneWayTotal": 3,
+      "collisionPassed": 137,
+      "collisionTotal": 140,
+      "elapsedMs": 4616,
+      "usd": 0.00082173,
+      "calls": [
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.00082173,
+          "input": 1109,
+          "output": 2126,
+          "reasoningTokens": 862
+        }
+      ]
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "repeat": 1,
+      "task": "battery-bms-precharge",
+      "arm": "direct",
+      "mark": "F",
+      "reason": "oracle_mismatch",
+      "draft1Mark": null,
+      "draft1CollisionPassed": null,
+      "blockCount": 1,
+      "oneWayPassed": 3,
+      "oneWayTotal": 3,
+      "collisionPassed": 130,
+      "collisionTotal": 140,
+      "elapsedMs": 5852,
+      "usd": 0.00081872,
+      "calls": [
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.00081872,
+          "input": 1051,
+          "output": 2129,
+          "reasoningTokens": 790
+        }
+      ]
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "repeat": 1,
+      "task": "proton-cyclotron-beamline",
+      "arm": "direct",
+      "mark": "F",
+      "reason": "oracle_mismatch",
+      "draft1Mark": null,
+      "draft1CollisionPassed": null,
+      "blockCount": 1,
+      "oneWayPassed": 3,
+      "oneWayTotal": 3,
+      "collisionPassed": 124,
+      "collisionTotal": 140,
+      "elapsedMs": 5887,
+      "usd": 0.0009618,
+      "calls": [
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.0009618,
+          "input": 1235,
+          "output": 2501,
+          "reasoningTokens": 1034
+        }
+      ]
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "repeat": 1,
+      "task": "semiconductor-cmp-polisher",
+      "arm": "single-call-two-draft",
+      "mark": "F",
+      "reason": "oracle_mismatch",
+      "draft1Mark": "F",
+      "draft1CollisionPassed": 137,
+      "blockCount": 2,
+      "oneWayPassed": 3,
+      "oneWayTotal": 3,
+      "collisionPassed": 137,
+      "collisionTotal": 140,
+      "elapsedMs": 6306,
+      "usd": 0.001000574,
+      "calls": [
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.001000574,
+          "input": 1212,
+          "output": 2813,
+          "reasoningTokens": 748
+        }
+      ]
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "repeat": 1,
+      "task": "lng-boiloff-reliquefier",
+      "arm": "single-call-two-draft",
+      "mark": "P",
+      "reason": "ok",
+      "draft1Mark": "P",
+      "draft1CollisionPassed": 140,
+      "blockCount": 2,
+      "oneWayPassed": 3,
+      "oneWayTotal": 3,
+      "collisionPassed": 140,
+      "collisionTotal": 140,
+      "elapsedMs": 4819,
+      "usd": 0.000822168,
+      "calls": [
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000822168,
+          "input": 1134,
+          "output": 2294,
+          "reasoningTokens": 546
+        }
+      ]
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "repeat": 1,
+      "task": "bioreactor-dissolved-oxygen",
+      "arm": "single-call-two-draft",
+      "mark": "F",
+      "reason": "oracle_mismatch",
+      "draft1Mark": "F",
+      "draft1CollisionPassed": 92,
+      "blockCount": 2,
+      "oneWayPassed": 3,
+      "oneWayTotal": 3,
+      "collisionPassed": 92,
+      "collisionTotal": 140,
+      "elapsedMs": 4349,
+      "usd": 0.00077942,
+      "calls": [
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.00077942,
+          "input": 1307,
+          "output": 2187,
+          "reasoningTokens": 261
+        }
+      ]
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "repeat": 1,
+      "task": "battery-bms-precharge",
+      "arm": "single-call-two-draft",
+      "mark": "F",
+      "reason": "oracle_mismatch",
+      "draft1Mark": "F",
+      "draft1CollisionPassed": 130,
+      "blockCount": 2,
+      "oneWayPassed": 3,
+      "oneWayTotal": 3,
+      "collisionPassed": 130,
+      "collisionTotal": 140,
+      "elapsedMs": 5745,
+      "usd": 0.000945414,
+      "calls": [
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000945414,
+          "input": 1154,
+          "output": 2667,
+          "reasoningTokens": 512
+        }
+      ]
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "repeat": 1,
+      "task": "semiconductor-cmp-polisher",
+      "arm": "fresh-epistemic-refactor",
+      "mark": "F",
+      "reason": "oracle_mismatch",
+      "draft1Mark": "F",
+      "draft1CollisionPassed": 137,
+      "blockCount": 2,
+      "oneWayPassed": 3,
+      "oneWayTotal": 3,
+      "collisionPassed": 137,
+      "collisionTotal": 140,
+      "elapsedMs": 9936,
+      "usd": 0.001503238,
+      "calls": [
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000734714,
+          "input": 1109,
+          "output": 2074,
+          "reasoningTokens": 823
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000768524,
+          "input": 2447,
+          "output": 1903,
+          "reasoningTokens": 662
+        }
+      ]
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "repeat": 1,
+      "task": "bioreactor-dissolved-oxygen",
+      "arm": "direct",
+      "mark": "F",
+      "reason": "oracle_mismatch",
+      "draft1Mark": null,
+      "draft1CollisionPassed": null,
+      "blockCount": 1,
+      "oneWayPassed": 3,
+      "oneWayTotal": 3,
+      "collisionPassed": 92,
+      "collisionTotal": 140,
+      "elapsedMs": 4286,
+      "usd": 0.00055031,
+      "calls": [
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.00055031,
+          "input": 1204,
+          "output": 1553,
+          "reasoningTokens": 447
+        }
+      ]
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "repeat": 1,
+      "task": "cold-chain-reefer-defrost",
+      "arm": "direct",
+      "mark": "P",
+      "reason": "ok",
+      "draft1Mark": null,
+      "draft1CollisionPassed": null,
+      "blockCount": 1,
+      "oneWayPassed": 3,
+      "oneWayTotal": 3,
+      "collisionPassed": 140,
+      "collisionTotal": 140,
+      "elapsedMs": 4550,
+      "usd": 0.00062846,
+      "calls": [
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.00062846,
+          "input": 1133,
+          "output": 1569,
+          "reasoningTokens": 457
+        }
+      ]
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "repeat": 1,
+      "task": "battery-bms-precharge",
+      "arm": "fresh-epistemic-refactor",
+      "mark": "P",
+      "reason": "ok",
+      "draft1Mark": "F",
+      "draft1CollisionPassed": 130,
+      "blockCount": 2,
+      "oneWayPassed": 3,
+      "oneWayTotal": 3,
+      "collisionPassed": 140,
+      "collisionTotal": 140,
+      "elapsedMs": 12440,
+      "usd": 0.001695948,
+      "calls": [
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000774054,
+          "input": 1051,
+          "output": 2198,
+          "reasoningTokens": 666
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000921894,
+          "input": 2668,
+          "output": 2297,
+          "reasoningTokens": 709
+        }
+      ]
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "repeat": 1,
+      "task": "lng-boiloff-reliquefier",
+      "arm": "direct",
+      "mark": "P",
+      "reason": "ok",
+      "draft1Mark": null,
+      "draft1CollisionPassed": null,
+      "blockCount": 1,
+      "oneWayPassed": 3,
+      "oneWayTotal": 3,
+      "collisionPassed": 140,
+      "collisionTotal": 140,
+      "elapsedMs": 4229,
+      "usd": 0.000496504,
+      "calls": [
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000496504,
+          "input": 1031,
+          "output": 1409,
+          "reasoningTokens": 546
+        }
+      ]
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "repeat": 1,
+      "task": "railway-pantograph-catenary",
+      "arm": "fresh-epistemic-refactor",
+      "mark": "P",
+      "reason": "ok",
+      "draft1Mark": "P",
+      "draft1CollisionPassed": 140,
+      "blockCount": 2,
+      "oneWayPassed": 3,
+      "oneWayTotal": 3,
+      "collisionPassed": 140,
+      "collisionTotal": 140,
+      "elapsedMs": 7119,
+      "usd": 0.001044248,
+      "calls": [
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000516174,
+          "input": 1052,
+          "output": 1461,
+          "reasoningTokens": 413
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000528074,
+          "input": 2177,
+          "output": 1270,
+          "reasoningTokens": 184
+        }
+      ]
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "repeat": 1,
+      "task": "aircraft-cabin-outflow",
+      "arm": "single-call-two-draft",
+      "mark": "P",
+      "reason": "ok",
+      "draft1Mark": "F",
+      "draft1CollisionPassed": 134,
+      "blockCount": 2,
+      "oneWayPassed": 3,
+      "oneWayTotal": 3,
+      "collisionPassed": 140,
+      "collisionTotal": 140,
+      "elapsedMs": 4305,
+      "usd": 0.00079471,
+      "calls": [
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.00079471,
+          "input": 1113,
+          "output": 2048,
+          "reasoningTokens": 278
+        }
+      ]
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "repeat": 1,
+      "task": "hydro-pelton-deflector",
+      "arm": "direct",
+      "mark": "F",
+      "reason": "oracle_mismatch",
+      "draft1Mark": null,
+      "draft1CollisionPassed": null,
+      "blockCount": 1,
+      "oneWayPassed": 3,
+      "oneWayTotal": 3,
+      "collisionPassed": 123,
+      "collisionTotal": 140,
+      "elapsedMs": 4479,
+      "usd": 0.000678738,
+      "calls": [
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000678738,
+          "input": 940,
+          "output": 1923,
+          "reasoningTokens": 846
+        }
+      ]
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "repeat": 1,
+      "task": "blood-apheresis-centrifuge",
+      "arm": "fresh-epistemic-refactor",
+      "mark": "F",
+      "reason": "oracle_mismatch",
+      "draft1Mark": "F",
+      "draft1CollisionPassed": 85,
+      "blockCount": 2,
+      "oneWayPassed": 3,
+      "oneWayTotal": 3,
+      "collisionPassed": 85,
+      "collisionTotal": 140,
+      "elapsedMs": 9613,
+      "usd": 0.001418188,
+      "calls": [
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000668704,
+          "input": 1126,
+          "output": 1882,
+          "reasoningTokens": 793
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000749484,
+          "input": 2270,
+          "output": 1884,
+          "reasoningTokens": 725
+        }
+      ]
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "repeat": 1,
+      "task": "autoclave-steam-sterilizer",
+      "arm": "single-call-two-draft",
+      "mark": "F",
+      "reason": "oracle_mismatch",
+      "draft1Mark": "F",
+      "draft1CollisionPassed": 108,
+      "blockCount": 2,
+      "oneWayPassed": 3,
+      "oneWayTotal": 3,
+      "collisionPassed": 108,
+      "collisionTotal": 140,
+      "elapsedMs": 6516,
+      "usd": 0.001084714,
+      "calls": [
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.001084714,
+          "input": 1249,
+          "output": 3046,
+          "reasoningTokens": 688
+        }
+      ]
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "repeat": 1,
+      "task": "cold-chain-reefer-defrost",
+      "arm": "single-call-two-draft",
+      "mark": "P",
+      "reason": "ok",
+      "draft1Mark": "P",
+      "draft1CollisionPassed": 140,
+      "blockCount": 2,
+      "oneWayPassed": 3,
+      "oneWayTotal": 3,
+      "collisionPassed": 140,
+      "collisionTotal": 140,
+      "elapsedMs": 5125,
+      "usd": 0.000849304,
+      "calls": [
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000849304,
+          "input": 1236,
+          "output": 2376,
+          "reasoningTokens": 463
+        }
+      ]
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "repeat": 1,
+      "task": "proton-cyclotron-beamline",
+      "arm": "fresh-epistemic-refactor",
+      "mark": "F",
+      "reason": "oracle_mismatch",
+      "draft1Mark": "F",
+      "draft1CollisionPassed": 124,
+      "blockCount": 2,
+      "oneWayPassed": 3,
+      "oneWayTotal": 3,
+      "collisionPassed": 124,
+      "collisionTotal": 140,
+      "elapsedMs": 11765,
+      "usd": 0.0018197999999999999,
+      "calls": [
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.00094343,
+          "input": 1235,
+          "output": 2670,
+          "reasoningTokens": 1102
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.00087637,
+          "input": 2867,
+          "output": 2152,
+          "reasoningTokens": 791
+        }
+      ]
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "repeat": 1,
+      "task": "proton-cyclotron-beamline",
+      "arm": "single-call-two-draft",
+      "mark": "F",
+      "reason": "oracle_mismatch",
+      "draft1Mark": "F",
+      "draft1CollisionPassed": 124,
+      "blockCount": 2,
+      "oneWayPassed": 3,
+      "oneWayTotal": 3,
+      "collisionPassed": 124,
+      "collisionTotal": 140,
+      "elapsedMs": 7237,
+      "usd": 0.00125234,
+      "calls": [
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.00125234,
+          "input": 1338,
+          "output": 3532,
+          "reasoningTokens": 1206
+        }
+      ]
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "repeat": 1,
+      "task": "aircraft-cabin-outflow",
+      "arm": "direct",
+      "mark": "P",
+      "reason": "ok",
+      "draft1Mark": null,
+      "draft1CollisionPassed": null,
+      "blockCount": 1,
+      "oneWayPassed": 3,
+      "oneWayTotal": 3,
+      "collisionPassed": 140,
+      "collisionTotal": 140,
+      "elapsedMs": 3686,
+      "usd": 0.000560088,
+      "calls": [
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000560088,
+          "input": 1010,
+          "output": 1570,
+          "reasoningTokens": 452
+        }
+      ]
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "repeat": 1,
+      "task": "railway-pantograph-catenary",
+      "arm": "single-call-two-draft",
+      "mark": "P",
+      "reason": "ok",
+      "draft1Mark": "P",
+      "draft1CollisionPassed": 140,
+      "blockCount": 2,
+      "oneWayPassed": 3,
+      "oneWayTotal": 3,
+      "collisionPassed": 140,
+      "collisionTotal": 140,
+      "elapsedMs": 4613,
+      "usd": 0.000751584,
+      "calls": [
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000751584,
+          "input": 1155,
+          "output": 2113,
+          "reasoningTokens": 326
+        }
+      ]
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "repeat": 1,
+      "task": "aircraft-cabin-outflow",
+      "arm": "fresh-epistemic-refactor",
+      "mark": "P",
+      "reason": "ok",
+      "draft1Mark": "P",
+      "draft1CollisionPassed": 140,
+      "blockCount": 2,
+      "oneWayPassed": 3,
+      "oneWayTotal": 3,
+      "collisionPassed": 140,
+      "collisionTotal": 140,
+      "elapsedMs": 7102,
+      "usd": 0.001230566,
+      "calls": [
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000576888,
+          "input": 1010,
+          "output": 1618,
+          "reasoningTokens": 342
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000653678,
+          "input": 2392,
+          "output": 1561,
+          "reasoningTokens": 258
+        }
+      ]
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "repeat": 1,
+      "task": "cold-chain-reefer-defrost",
+      "arm": "fresh-epistemic-refactor",
+      "mark": "P",
+      "reason": "ok",
+      "draft1Mark": "P",
+      "draft1CollisionPassed": 140,
+      "blockCount": 2,
+      "oneWayPassed": 3,
+      "oneWayTotal": 3,
+      "collisionPassed": 140,
+      "collisionTotal": 140,
+      "elapsedMs": 7453,
+      "usd": 0.001175008,
+      "calls": [
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000589744,
+          "input": 1133,
+          "output": 1655,
+          "reasoningTokens": 588
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000585264,
+          "input": 2289,
+          "output": 1411,
+          "reasoningTokens": 301
+        }
+      ]
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "repeat": 1,
+      "task": "hydro-pelton-deflector",
+      "arm": "fresh-epistemic-refactor",
+      "mark": "F",
+      "reason": "oracle_mismatch",
+      "draft1Mark": "F",
+      "draft1CollisionPassed": 110,
+      "blockCount": 2,
+      "oneWayPassed": 3,
+      "oneWayTotal": 3,
+      "collisionPassed": 110,
+      "collisionTotal": 140,
+      "elapsedMs": 10598,
+      "usd": 0.001478156,
+      "calls": [
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000697288,
+          "input": 940,
+          "output": 1976,
+          "reasoningTokens": 980
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000780868,
+          "input": 1999,
+          "output": 2003,
+          "reasoningTokens": 963
+        }
+      ]
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "repeat": 1,
+      "task": "subsea-blowout-preventer",
+      "arm": "fresh-epistemic-refactor",
+      "mark": "F",
+      "reason": "oracle_mismatch",
+      "draft1Mark": "F",
+      "draft1CollisionPassed": 139,
+      "blockCount": 2,
+      "oneWayPassed": 2,
+      "oneWayTotal": 2,
+      "collisionPassed": 139,
+      "collisionTotal": 140,
+      "elapsedMs": 8823,
+      "usd": 0.00154403,
+      "calls": [
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.00084406,
+          "input": 1258,
+          "output": 2160,
+          "reasoningTokens": 752
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.00069997,
+          "input": 2747,
+          "output": 1672,
+          "reasoningTokens": 321
+        }
+      ]
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "repeat": 1,
+      "task": "blood-apheresis-centrifuge",
+      "arm": "direct",
+      "mark": "P",
+      "reason": "ok",
+      "draft1Mark": null,
+      "draft1CollisionPassed": null,
+      "blockCount": 1,
+      "oneWayPassed": 3,
+      "oneWayTotal": 3,
+      "collisionPassed": 140,
+      "collisionTotal": 140,
+      "elapsedMs": 4249,
+      "usd": 0.000655054,
+      "calls": [
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000655054,
+          "input": 1126,
+          "output": 1843,
+          "reasoningTokens": 633
+        }
+      ]
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "repeat": 1,
+      "task": "autoclave-steam-sterilizer",
+      "arm": "direct",
+      "mark": "F",
+      "reason": "oracle_mismatch",
+      "draft1Mark": null,
+      "draft1CollisionPassed": null,
+      "blockCount": 1,
+      "oneWayPassed": 3,
+      "oneWayTotal": 3,
+      "collisionPassed": 108,
+      "collisionTotal": 140,
+      "elapsedMs": 4449,
+      "usd": 0.000755154,
+      "calls": [
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000755154,
+          "input": 1146,
+          "output": 2125,
+          "reasoningTokens": 750
+        }
+      ]
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "repeat": 1,
+      "task": "subsea-blowout-preventer",
+      "arm": "direct",
+      "mark": "P",
+      "reason": "ok",
+      "draft1Mark": null,
+      "draft1CollisionPassed": null,
+      "blockCount": 1,
+      "oneWayPassed": 2,
+      "oneWayTotal": 2,
+      "collisionPassed": 140,
+      "collisionTotal": 140,
+      "elapsedMs": 4497,
+      "usd": 0.00071124,
+      "calls": [
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.00071124,
+          "input": 1258,
+          "output": 2002,
+          "reasoningTokens": 634
+        }
+      ]
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "subsea-blowout-preventer",
+      "arm": "fresh-epistemic-refactor",
+      "mark": "F",
+      "reason": "oracle_mismatch",
+      "draft1Mark": "F",
+      "draft1CollisionPassed": 139,
+      "blockCount": 2,
+      "oneWayPassed": 2,
+      "oneWayTotal": 2,
+      "collisionPassed": 139,
+      "collisionTotal": 140,
+      "elapsedMs": 12329,
+      "usd": 0.0005407755,
+      "calls": [
+        {
+          "model": "tencent/hy4.1-flash",
+          "pin": "tencent/fp8",
+          "provider": "Tencent",
+          "usd": 0.0002319785,
+          "input": 1301,
+          "output": 1327,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "tencent/hy4.1-flash",
+          "pin": "tencent/fp8",
+          "provider": "Tencent",
+          "usd": 0.000308797,
+          "input": 2705,
+          "output": 1524,
+          "reasoningTokens": 0
+        }
+      ]
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "semiconductor-cmp-polisher",
+      "arm": "fresh-epistemic-refactor",
+      "mark": "F",
+      "reason": "oracle_mismatch",
+      "draft1Mark": "F",
+      "draft1CollisionPassed": 137,
+      "blockCount": 2,
+      "oneWayPassed": 3,
+      "oneWayTotal": 3,
+      "collisionPassed": 137,
+      "collisionTotal": 140,
+      "elapsedMs": 12778,
+      "usd": 0.0005041405,
+      "calls": [
+        {
+          "model": "tencent/hy4.1-flash",
+          "pin": "tencent/fp8",
+          "provider": "Tencent",
+          "usd": 0.0002201905,
+          "input": 1189,
+          "output": 1271,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "tencent/hy4.1-flash",
+          "pin": "tencent/fp8",
+          "provider": "Tencent",
+          "usd": 0.00028395,
+          "input": 2533,
+          "output": 1390,
+          "reasoningTokens": 0
+        }
+      ]
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "semiconductor-cmp-polisher",
+      "arm": "direct",
+      "mark": "F",
+      "reason": "oracle_mismatch",
+      "draft1Mark": null,
+      "draft1CollisionPassed": null,
+      "blockCount": 1,
+      "oneWayPassed": 3,
+      "oneWayTotal": 3,
+      "collisionPassed": 137,
+      "collisionTotal": 140,
+      "elapsedMs": 5783,
+      "usd": 0.000180053,
+      "calls": [
+        {
+          "model": "tencent/hy4.1-flash",
+          "pin": "tencent/fp8",
+          "provider": "Tencent",
+          "usd": 0.000180053,
+          "input": 1189,
+          "output": 1260,
+          "reasoningTokens": 0
+        }
+      ]
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "blood-apheresis-centrifuge",
+      "arm": "single-call-two-draft",
+      "mark": "P",
+      "reason": "ok",
+      "draft1Mark": "P",
+      "draft1CollisionPassed": 140,
+      "blockCount": 2,
+      "oneWayPassed": 3,
+      "oneWayTotal": 3,
+      "collisionPassed": 140,
+      "collisionTotal": 140,
+      "elapsedMs": 8927,
+      "usd": 0.000328677,
+      "calls": [
+        {
+          "model": "tencent/hy4.1-flash",
+          "pin": "tencent/fp8",
+          "provider": "Tencent",
+          "usd": 0.000328677,
+          "input": 1306,
+          "output": 2014,
+          "reasoningTokens": 0
+        }
+      ]
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "proton-cyclotron-beamline",
+      "arm": "single-call-two-draft",
+      "mark": "F",
+      "reason": "oracle_mismatch",
+      "draft1Mark": "F",
+      "draft1CollisionPassed": 124,
+      "blockCount": 2,
+      "oneWayPassed": 3,
+      "oneWayTotal": 3,
+      "collisionPassed": 124,
+      "collisionTotal": 140,
+      "elapsedMs": 21609,
+      "usd": 0.000372993,
+      "calls": [
+        {
+          "model": "tencent/hy4.1-flash",
+          "pin": "tencent/fp8",
+          "provider": "Tencent",
+          "usd": 0.000372993,
+          "input": 1400,
+          "output": 2306,
+          "reasoningTokens": 0
+        }
+      ]
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "battery-bms-precharge",
+      "arm": "direct",
+      "mark": "P",
+      "reason": "ok",
+      "draft1Mark": null,
+      "draft1CollisionPassed": null,
+      "blockCount": 1,
+      "oneWayPassed": 3,
+      "oneWayTotal": 3,
+      "collisionPassed": 140,
+      "collisionTotal": 140,
+      "elapsedMs": 4212,
+      "usd": 0.0001903115,
+      "calls": [
+        {
+          "model": "tencent/hy4.1-flash",
+          "pin": "tencent/fp8",
+          "provider": "Tencent",
+          "usd": 0.0001903115,
+          "input": 1090,
+          "output": 1083,
+          "reasoningTokens": 0
+        }
+      ]
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "battery-bms-precharge",
+      "arm": "single-call-two-draft",
+      "mark": "P",
+      "reason": "ok",
+      "draft1Mark": "P",
+      "draft1CollisionPassed": 140,
+      "blockCount": 2,
+      "oneWayPassed": 3,
+      "oneWayTotal": 3,
+      "collisionPassed": 140,
+      "collisionTotal": 140,
+      "elapsedMs": 7766,
+      "usd": 0.0003372265,
+      "calls": [
+        {
+          "model": "tencent/hy4.1-flash",
+          "pin": "tencent/fp8",
+          "provider": "Tencent",
+          "usd": 0.0003372265,
+          "input": 1193,
+          "output": 2103,
+          "reasoningTokens": 0
+        }
+      ]
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "railway-pantograph-catenary",
+      "arm": "direct",
+      "mark": "P",
+      "reason": "ok",
+      "draft1Mark": null,
+      "draft1CollisionPassed": null,
+      "blockCount": 1,
+      "oneWayPassed": 3,
+      "oneWayTotal": 3,
+      "collisionPassed": 140,
+      "collisionTotal": 140,
+      "elapsedMs": 5867,
+      "usd": 0.000192663,
+      "calls": [
+        {
+          "model": "tencent/hy4.1-flash",
+          "pin": "tencent/fp8",
+          "provider": "Tencent",
+          "usd": 0.000192663,
+          "input": 1105,
+          "output": 1096,
+          "reasoningTokens": 0
+        }
+      ]
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "proton-cyclotron-beamline",
+      "arm": "fresh-epistemic-refactor",
+      "mark": "F",
+      "reason": "oracle_mismatch",
+      "draft1Mark": "F",
+      "draft1CollisionPassed": 124,
+      "blockCount": 2,
+      "oneWayPassed": 3,
+      "oneWayTotal": 3,
+      "collisionPassed": 124,
+      "collisionTotal": 140,
+      "elapsedMs": 11233,
+      "usd": 0.0005404065,
+      "calls": [
+        {
+          "model": "tencent/hy4.1-flash",
+          "pin": "tencent/fp8",
+          "provider": "Tencent",
+          "usd": 0.0002509465,
+          "input": 1297,
+          "output": 1463,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "tencent/hy4.1-flash",
+          "pin": "tencent/fp8",
+          "provider": "Tencent",
+          "usd": 0.00028946,
+          "input": 2851,
+          "output": 1350,
+          "reasoningTokens": 0
+        }
+      ]
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "hydro-pelton-deflector",
+      "arm": "direct",
+      "mark": "P",
+      "reason": "ok",
+      "draft1Mark": null,
+      "draft1CollisionPassed": null,
+      "blockCount": 1,
+      "oneWayPassed": 3,
+      "oneWayTotal": 3,
+      "collisionPassed": 140,
+      "collisionTotal": 140,
+      "elapsedMs": 5094,
+      "usd": 0.0001754645,
+      "calls": [
+        {
+          "model": "tencent/hy4.1-flash",
+          "pin": "tencent/fp8",
+          "provider": "Tencent",
+          "usd": 0.0001754645,
+          "input": 1003,
+          "output": 999,
+          "reasoningTokens": 0
+        }
+      ]
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "subsea-blowout-preventer",
+      "arm": "direct",
+      "mark": "F",
+      "reason": "oracle_mismatch",
+      "draft1Mark": null,
+      "draft1CollisionPassed": null,
+      "blockCount": 1,
+      "oneWayPassed": 2,
+      "oneWayTotal": 2,
+      "collisionPassed": 139,
+      "collisionTotal": 140,
+      "elapsedMs": 6341,
+      "usd": 0.0001772965,
+      "calls": [
+        {
+          "model": "tencent/hy4.1-flash",
+          "pin": "tencent/fp8",
+          "provider": "Tencent",
+          "usd": 0.0001772965,
+          "input": 1301,
+          "output": 1243,
+          "reasoningTokens": 0
+        }
+      ]
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "hydro-pelton-deflector",
+      "arm": "fresh-epistemic-refactor",
+      "mark": "P",
+      "reason": "ok",
+      "draft1Mark": "P",
+      "draft1CollisionPassed": 140,
+      "blockCount": 2,
+      "oneWayPassed": 3,
+      "oneWayTotal": 3,
+      "collisionPassed": 140,
+      "collisionTotal": 140,
+      "elapsedMs": 11435,
+      "usd": 0.000366269,
+      "calls": [
+        {
+          "model": "tencent/hy4.1-flash",
+          "pin": "tencent/fp8",
+          "provider": "Tencent",
+          "usd": 0.000148191,
+          "input": 1003,
+          "output": 988,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "tencent/hy4.1-flash",
+          "pin": "tencent/fp8",
+          "provider": "Tencent",
+          "usd": 0.000218078,
+          "input": 2072,
+          "output": 1036,
+          "reasoningTokens": 0
+        }
+      ]
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "cold-chain-reefer-defrost",
+      "arm": "fresh-epistemic-refactor",
+      "mark": "P",
+      "reason": "ok",
+      "draft1Mark": "P",
+      "draft1CollisionPassed": 140,
+      "blockCount": 2,
+      "oneWayPassed": 3,
+      "oneWayTotal": 3,
+      "collisionPassed": 140,
+      "collisionTotal": 140,
+      "elapsedMs": 9163,
+      "usd": 0.00042755099999999997,
+      "calls": [
+        {
+          "model": "tencent/hy4.1-flash",
+          "pin": "tencent/fp8",
+          "provider": "Tencent",
+          "usd": 0.000194302,
+          "input": 1200,
+          "output": 1084,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "tencent/hy4.1-flash",
+          "pin": "tencent/fp8",
+          "provider": "Tencent",
+          "usd": 0.000233249,
+          "input": 2377,
+          "output": 1068,
+          "reasoningTokens": 0
+        }
+      ]
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "cold-chain-reefer-defrost",
+      "arm": "direct",
+      "mark": "P",
+      "reason": "ok",
+      "draft1Mark": null,
+      "draft1CollisionPassed": null,
+      "blockCount": 1,
+      "oneWayPassed": 3,
+      "oneWayTotal": 3,
+      "collisionPassed": 140,
+      "collisionTotal": 140,
+      "elapsedMs": 4159,
+      "usd": 0.0001353375,
+      "calls": [
+        {
+          "model": "tencent/hy4.1-flash",
+          "pin": "tencent/fp8",
+          "provider": "Tencent",
+          "usd": 0.0001353375,
+          "input": 1200,
+          "output": 939,
+          "reasoningTokens": 0
+        }
+      ]
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "blood-apheresis-centrifuge",
+      "arm": "direct",
+      "mark": "P",
+      "reason": "ok",
+      "draft1Mark": null,
+      "draft1CollisionPassed": null,
+      "blockCount": 1,
+      "oneWayPassed": 3,
+      "oneWayTotal": 3,
+      "collisionPassed": 140,
+      "collisionTotal": 140,
+      "elapsedMs": 5067,
+      "usd": 0.0002142175,
+      "calls": [
+        {
+          "model": "tencent/hy4.1-flash",
+          "pin": "tencent/fp8",
+          "provider": "Tencent",
+          "usd": 0.0002142175,
+          "input": 1203,
+          "output": 1225,
+          "reasoningTokens": 0
+        }
+      ]
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "autoclave-steam-sterilizer",
+      "arm": "fresh-epistemic-refactor",
+      "mark": "F",
+      "reason": "oracle_mismatch",
+      "draft1Mark": "F",
+      "draft1CollisionPassed": 108,
+      "blockCount": 2,
+      "oneWayPassed": 3,
+      "oneWayTotal": 3,
+      "collisionPassed": 108,
+      "collisionTotal": 140,
+      "elapsedMs": 11687,
+      "usd": 0.00052742,
+      "calls": [
+        {
+          "model": "tencent/hy4.1-flash",
+          "pin": "tencent/fp8",
+          "provider": "Tencent",
+          "usd": 0.0002315015,
+          "input": 1183,
+          "output": 1353,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "tencent/hy4.1-flash",
+          "pin": "tencent/fp8",
+          "provider": "Tencent",
+          "usd": 0.0002959185,
+          "input": 2606,
+          "output": 1457,
+          "reasoningTokens": 0
+        }
+      ]
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "battery-bms-precharge",
+      "arm": "fresh-epistemic-refactor",
+      "mark": "F",
+      "reason": "oracle_mismatch",
+      "draft1Mark": "F",
+      "draft1CollisionPassed": 77,
+      "blockCount": 2,
+      "oneWayPassed": 3,
+      "oneWayTotal": 3,
+      "collisionPassed": 77,
+      "collisionTotal": 140,
+      "elapsedMs": 10612,
+      "usd": 0.0004206665,
+      "calls": [
+        {
+          "model": "tencent/hy4.1-flash",
+          "pin": "tencent/fp8",
+          "provider": "Tencent",
+          "usd": 0.000160186,
+          "input": 1090,
+          "output": 1128,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "tencent/hy4.1-flash",
+          "pin": "tencent/fp8",
+          "provider": "Tencent",
+          "usd": 0.0002604805,
+          "input": 2300,
+          "output": 1281,
+          "reasoningTokens": 0
+        }
+      ]
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "hydro-pelton-deflector",
+      "arm": "single-call-two-draft",
+      "mark": "P",
+      "reason": "ok",
+      "draft1Mark": "P",
+      "draft1CollisionPassed": 140,
+      "blockCount": 2,
+      "oneWayPassed": 3,
+      "oneWayTotal": 3,
+      "collisionPassed": 140,
+      "collisionTotal": 140,
+      "elapsedMs": 6650,
+      "usd": 0.0002900645,
+      "calls": [
+        {
+          "model": "tencent/hy4.1-flash",
+          "pin": "tencent/fp8",
+          "provider": "Tencent",
+          "usd": 0.0002900645,
+          "input": 1106,
+          "output": 1789,
+          "reasoningTokens": 0
+        }
+      ]
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "autoclave-steam-sterilizer",
+      "arm": "single-call-two-draft",
+      "mark": "F",
+      "reason": "oracle_mismatch",
+      "draft1Mark": "F",
+      "draft1CollisionPassed": 108,
+      "blockCount": 2,
+      "oneWayPassed": 3,
+      "oneWayTotal": 3,
+      "collisionPassed": 108,
+      "collisionTotal": 140,
+      "elapsedMs": 9028,
+      "usd": 0.0003885325,
+      "calls": [
+        {
+          "model": "tencent/hy4.1-flash",
+          "pin": "tencent/fp8",
+          "provider": "Tencent",
+          "usd": 0.0003885325,
+          "input": 1286,
+          "output": 2445,
+          "reasoningTokens": 0
+        }
+      ]
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "cold-chain-reefer-defrost",
+      "arm": "single-call-two-draft",
+      "mark": "P",
+      "reason": "ok",
+      "draft1Mark": "P",
+      "draft1CollisionPassed": 140,
+      "blockCount": 2,
+      "oneWayPassed": 3,
+      "oneWayTotal": 3,
+      "collisionPassed": 140,
+      "collisionTotal": 140,
+      "elapsedMs": 7343,
+      "usd": 0.0003135385,
+      "calls": [
+        {
+          "model": "tencent/hy4.1-flash",
+          "pin": "tencent/fp8",
+          "provider": "Tencent",
+          "usd": 0.0003135385,
+          "input": 1303,
+          "output": 1907,
+          "reasoningTokens": 0
+        }
+      ]
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "bioreactor-dissolved-oxygen",
+      "arm": "fresh-epistemic-refactor",
+      "mark": "P",
+      "reason": "ok",
+      "draft1Mark": "P",
+      "draft1CollisionPassed": 140,
+      "blockCount": 2,
+      "oneWayPassed": 3,
+      "oneWayTotal": 3,
+      "collisionPassed": 140,
+      "collisionTotal": 140,
+      "elapsedMs": 9556,
+      "usd": 0.00043593500000000003,
+      "calls": [
+        {
+          "model": "tencent/hy4.1-flash",
+          "pin": "tencent/fp8",
+          "provider": "Tencent",
+          "usd": 0.0001964395,
+          "input": 1241,
+          "output": 1089,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "tencent/hy4.1-flash",
+          "pin": "tencent/fp8",
+          "provider": "Tencent",
+          "usd": 0.0002394955,
+          "input": 2423,
+          "output": 1101,
+          "reasoningTokens": 0
+        }
+      ]
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "semiconductor-cmp-polisher",
+      "arm": "single-call-two-draft",
+      "mark": "F",
+      "reason": "oracle_mismatch",
+      "draft1Mark": "F",
+      "draft1CollisionPassed": 137,
+      "blockCount": 2,
+      "oneWayPassed": 3,
+      "oneWayTotal": 3,
+      "collisionPassed": 137,
+      "collisionTotal": 140,
+      "elapsedMs": 7797,
+      "usd": 0.000341956,
+      "calls": [
+        {
+          "model": "tencent/hy4.1-flash",
+          "pin": "tencent/fp8",
+          "provider": "Tencent",
+          "usd": 0.000341956,
+          "input": 1292,
+          "output": 2112,
+          "reasoningTokens": 0
+        }
+      ]
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "railway-pantograph-catenary",
+      "arm": "fresh-epistemic-refactor",
+      "mark": "P",
+      "reason": "ok",
+      "draft1Mark": "P",
+      "draft1CollisionPassed": 140,
+      "blockCount": 2,
+      "oneWayPassed": 3,
+      "oneWayTotal": 3,
+      "collisionPassed": 140,
+      "collisionTotal": 140,
+      "elapsedMs": 9101,
+      "usd": 0.000381367,
+      "calls": [
+        {
+          "model": "tencent/hy4.1-flash",
+          "pin": "tencent/fp8",
+          "provider": "Tencent",
+          "usd": 0.000150876,
+          "input": 1105,
+          "output": 1058,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "tencent/hy4.1-flash",
+          "pin": "tencent/fp8",
+          "provider": "Tencent",
+          "usd": 0.000230491,
+          "input": 2242,
+          "output": 1082,
+          "reasoningTokens": 0
+        }
+      ]
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "aircraft-cabin-outflow",
+      "arm": "fresh-epistemic-refactor",
+      "mark": "P",
+      "reason": "ok",
+      "draft1Mark": "P",
+      "draft1CollisionPassed": 140,
+      "blockCount": 2,
+      "oneWayPassed": 3,
+      "oneWayTotal": 3,
+      "collisionPassed": 140,
+      "collisionTotal": 140,
+      "elapsedMs": 10171,
+      "usd": 0.000441146,
+      "calls": [
+        {
+          "model": "tencent/hy4.1-flash",
+          "pin": "tencent/fp8",
+          "provider": "Tencent",
+          "usd": 0.000191827,
+          "input": 1049,
+          "output": 1104,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "tencent/hy4.1-flash",
+          "pin": "tencent/fp8",
+          "provider": "Tencent",
+          "usd": 0.000249319,
+          "input": 2234,
+          "output": 1218,
+          "reasoningTokens": 0
+        }
+      ]
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "bioreactor-dissolved-oxygen",
+      "arm": "single-call-two-draft",
+      "mark": "P",
+      "reason": "ok",
+      "draft1Mark": "P",
+      "draft1CollisionPassed": 140,
+      "blockCount": 2,
+      "oneWayPassed": 3,
+      "oneWayTotal": 3,
+      "collisionPassed": 140,
+      "collisionTotal": 140,
+      "elapsedMs": 13241,
+      "usd": 0.000319048,
+      "calls": [
+        {
+          "model": "tencent/hy4.1-flash",
+          "pin": "tencent/fp8",
+          "provider": "Tencent",
+          "usd": 0.000319048,
+          "input": 1344,
+          "output": 1936,
+          "reasoningTokens": 0
+        }
+      ]
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "lng-boiloff-reliquefier",
+      "arm": "single-call-two-draft",
+      "mark": "P",
+      "reason": "ok",
+      "draft1Mark": "P",
+      "draft1CollisionPassed": 140,
+      "blockCount": 2,
+      "oneWayPassed": 3,
+      "oneWayTotal": 3,
+      "collisionPassed": 140,
+      "collisionTotal": 140,
+      "elapsedMs": 6329,
+      "usd": 0.000296485,
+      "calls": [
+        {
+          "model": "tencent/hy4.1-flash",
+          "pin": "tencent/fp8",
+          "provider": "Tencent",
+          "usd": 0.000296485,
+          "input": 1165,
+          "output": 1820,
+          "reasoningTokens": 0
+        }
+      ]
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "railway-pantograph-catenary",
+      "arm": "single-call-two-draft",
+      "mark": "P",
+      "reason": "ok",
+      "draft1Mark": "P",
+      "draft1CollisionPassed": 140,
+      "blockCount": 2,
+      "oneWayPassed": 3,
+      "oneWayTotal": 3,
+      "collisionPassed": 140,
+      "collisionTotal": 140,
+      "elapsedMs": 7441,
+      "usd": 0.0003352225,
+      "calls": [
+        {
+          "model": "tencent/hy4.1-flash",
+          "pin": "tencent/fp8",
+          "provider": "Tencent",
+          "usd": 0.0003352225,
+          "input": 1208,
+          "output": 2085,
+          "reasoningTokens": 0
+        }
+      ]
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "blood-apheresis-centrifuge",
+      "arm": "fresh-epistemic-refactor",
+      "mark": "P",
+      "reason": "ok",
+      "draft1Mark": "P",
+      "draft1CollisionPassed": 140,
+      "blockCount": 2,
+      "oneWayPassed": 3,
+      "oneWayTotal": 3,
+      "collisionPassed": 140,
+      "collisionTotal": 140,
+      "elapsedMs": 10211,
+      "usd": 0.000423758,
+      "calls": [
+        {
+          "model": "tencent/hy4.1-flash",
+          "pin": "tencent/fp8",
+          "provider": "Tencent",
+          "usd": 0.000165931,
+          "input": 1203,
+          "output": 1156,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "tencent/hy4.1-flash",
+          "pin": "tencent/fp8",
+          "provider": "Tencent",
+          "usd": 0.000257827,
+          "input": 2453,
+          "output": 1224,
+          "reasoningTokens": 0
+        }
+      ]
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "bioreactor-dissolved-oxygen",
+      "arm": "direct",
+      "mark": "P",
+      "reason": "ok",
+      "draft1Mark": null,
+      "draft1CollisionPassed": null,
+      "blockCount": 1,
+      "oneWayPassed": 3,
+      "oneWayTotal": 3,
+      "collisionPassed": 140,
+      "collisionTotal": 140,
+      "elapsedMs": 4504,
+      "usd": 0.0001523315,
+      "calls": [
+        {
+          "model": "tencent/hy4.1-flash",
+          "pin": "tencent/fp8",
+          "provider": "Tencent",
+          "usd": 0.0001523315,
+          "input": 1241,
+          "output": 1065,
+          "reasoningTokens": 0
+        }
+      ]
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "autoclave-steam-sterilizer",
+      "arm": "direct",
+      "mark": "F",
+      "reason": "oracle_mismatch",
+      "draft1Mark": null,
+      "draft1CollisionPassed": null,
+      "blockCount": 1,
+      "oneWayPassed": 3,
+      "oneWayTotal": 3,
+      "collisionPassed": 108,
+      "collisionTotal": 140,
+      "elapsedMs": 5566,
+      "usd": 0.000184339,
+      "calls": [
+        {
+          "model": "tencent/hy4.1-flash",
+          "pin": "tencent/fp8",
+          "provider": "Tencent",
+          "usd": 0.000184339,
+          "input": 1183,
+          "output": 1292,
+          "reasoningTokens": 0
+        }
+      ]
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "subsea-blowout-preventer",
+      "arm": "single-call-two-draft",
+      "mark": "F",
+      "reason": "oracle_mismatch",
+      "draft1Mark": "F",
+      "draft1CollisionPassed": 122,
+      "blockCount": 2,
+      "oneWayPassed": 2,
+      "oneWayTotal": 2,
+      "collisionPassed": 122,
+      "collisionTotal": 140,
+      "elapsedMs": 8066,
+      "usd": 0.000344471,
+      "calls": [
+        {
+          "model": "tencent/hy4.1-flash",
+          "pin": "tencent/fp8",
+          "provider": "Tencent",
+          "usd": 0.000344471,
+          "input": 1404,
+          "output": 2102,
+          "reasoningTokens": 0
+        }
+      ]
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "lng-boiloff-reliquefier",
+      "arm": "direct",
+      "mark": "P",
+      "reason": "ok",
+      "draft1Mark": null,
+      "draft1CollisionPassed": null,
+      "blockCount": 1,
+      "oneWayPassed": 3,
+      "oneWayTotal": 3,
+      "collisionPassed": 140,
+      "collisionTotal": 140,
+      "elapsedMs": 3685,
+      "usd": 0.0001606695,
+      "calls": [
+        {
+          "model": "tencent/hy4.1-flash",
+          "pin": "tencent/fp8",
+          "provider": "Tencent",
+          "usd": 0.0001606695,
+          "input": 1062,
+          "output": 879,
+          "reasoningTokens": 0
+        }
+      ]
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "proton-cyclotron-beamline",
+      "arm": "direct",
+      "mark": "F",
+      "reason": "oracle_mismatch",
+      "draft1Mark": null,
+      "draft1CollisionPassed": null,
+      "blockCount": 1,
+      "oneWayPassed": 3,
+      "oneWayTotal": 3,
+      "collisionPassed": 124,
+      "collisionTotal": 140,
+      "elapsedMs": 5801,
+      "usd": 0.0002238025,
+      "calls": [
+        {
+          "model": "tencent/hy4.1-flash",
+          "pin": "tencent/fp8",
+          "provider": "Tencent",
+          "usd": 0.0002238025,
+          "input": 1297,
+          "output": 1575,
+          "reasoningTokens": 0
+        }
+      ]
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "aircraft-cabin-outflow",
+      "arm": "direct",
+      "mark": "P",
+      "reason": "ok",
+      "draft1Mark": null,
+      "draft1CollisionPassed": null,
+      "blockCount": 1,
+      "oneWayPassed": 3,
+      "oneWayTotal": 3,
+      "collisionPassed": 140,
+      "collisionTotal": 140,
+      "elapsedMs": 6382,
+      "usd": 0.0001666555,
+      "calls": [
+        {
+          "model": "tencent/hy4.1-flash",
+          "pin": "tencent/fp8",
+          "provider": "Tencent",
+          "usd": 0.0001666555,
+          "input": 1049,
+          "output": 1169,
+          "reasoningTokens": 0
+        }
+      ]
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "lng-boiloff-reliquefier",
+      "arm": "fresh-epistemic-refactor",
+      "mark": "P",
+      "reason": "ok",
+      "draft1Mark": "P",
+      "draft1CollisionPassed": 140,
+      "blockCount": 2,
+      "oneWayPassed": 3,
+      "oneWayTotal": 3,
+      "collisionPassed": 140,
+      "collisionTotal": 140,
+      "elapsedMs": 8675,
+      "usd": 0.0003299085,
+      "calls": [
+        {
+          "model": "tencent/hy4.1-flash",
+          "pin": "tencent/fp8",
+          "provider": "Tencent",
+          "usd": 0.0001249605,
+          "input": 1062,
+          "output": 869,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "tencent/hy4.1-flash",
+          "pin": "tencent/fp8",
+          "provider": "Tencent",
+          "usd": 0.000204948,
+          "input": 2018,
+          "output": 956,
+          "reasoningTokens": 0
+        }
+      ]
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "aircraft-cabin-outflow",
+      "arm": "single-call-two-draft",
+      "mark": "F",
+      "reason": "oracle_mismatch",
+      "draft1Mark": "F",
+      "draft1CollisionPassed": 98,
+      "blockCount": 2,
+      "oneWayPassed": 3,
+      "oneWayTotal": 3,
+      "collisionPassed": 98,
+      "collisionTotal": 140,
+      "elapsedMs": 7362,
+      "usd": 0.000337337,
+      "calls": [
+        {
+          "model": "tencent/hy4.1-flash",
+          "pin": "tencent/fp8",
+          "provider": "Tencent",
+          "usd": 0.000337337,
+          "input": 1152,
+          "output": 2114,
+          "reasoningTokens": 0
+        }
+      ]
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "bioreactor-dissolved-oxygen",
+      "arm": "single-call-two-draft",
+      "mark": "P",
+      "reason": "ok",
+      "draft1Mark": "P",
+      "draft1CollisionPassed": 140,
+      "blockCount": 2,
+      "oneWayPassed": 3,
+      "oneWayTotal": 3,
+      "collisionPassed": 140,
+      "collisionTotal": 140,
+      "elapsedMs": 11489,
+      "usd": 0.0005698071,
+      "calls": [
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "pin": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "usd": 0.0005698071,
+          "input": 1371,
+          "output": 2252,
+          "reasoningTokens": 0
+        }
+      ]
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "semiconductor-cmp-polisher",
+      "arm": "single-call-two-draft",
+      "mark": "F",
+      "reason": "oracle_mismatch",
+      "draft1Mark": "F",
+      "draft1CollisionPassed": 105,
+      "blockCount": 2,
+      "oneWayPassed": 3,
+      "oneWayTotal": 3,
+      "collisionPassed": 105,
+      "collisionTotal": 140,
+      "elapsedMs": 11957,
+      "usd": 0.0005822694,
+      "calls": [
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "pin": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "usd": 0.0005822694,
+          "input": 1322,
+          "output": 2321,
+          "reasoningTokens": 0
+        }
+      ]
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "cold-chain-reefer-defrost",
+      "arm": "single-call-two-draft",
+      "mark": "P",
+      "reason": "ok",
+      "draft1Mark": "P",
+      "draft1CollisionPassed": 140,
+      "blockCount": 2,
+      "oneWayPassed": 3,
+      "oneWayTotal": 3,
+      "collisionPassed": 140,
+      "collisionTotal": 140,
+      "elapsedMs": 10799,
+      "usd": 0.0005322006,
+      "calls": [
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "pin": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "usd": 0.0005322006,
+          "input": 1266,
+          "output": 2107,
+          "reasoningTokens": 0
+        }
+      ]
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "proton-cyclotron-beamline",
+      "arm": "fresh-epistemic-refactor",
+      "mark": "F",
+      "reason": "oracle_mismatch",
+      "draft1Mark": "F",
+      "draft1CollisionPassed": 124,
+      "blockCount": 2,
+      "oneWayPassed": 3,
+      "oneWayTotal": 3,
+      "collisionPassed": 124,
+      "collisionTotal": 140,
+      "elapsedMs": 17348,
+      "usd": 0.00086624514,
+      "calls": [
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "pin": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "usd": 0.0003972564,
+          "input": 1344,
+          "output": 1473,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "pin": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "usd": 0.00046898874,
+          "input": 2933,
+          "output": 1716,
+          "reasoningTokens": 0
+        }
+      ]
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "lng-boiloff-reliquefier",
+      "arm": "fresh-epistemic-refactor",
+      "mark": "P",
+      "reason": "ok",
+      "draft1Mark": "P",
+      "draft1CollisionPassed": 140,
+      "blockCount": 2,
+      "oneWayPassed": 3,
+      "oneWayTotal": 3,
+      "collisionPassed": 140,
+      "collisionTotal": 140,
+      "elapsedMs": 11328,
+      "usd": 0.0006081821999999999,
+      "calls": [
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "pin": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "usd": 0.0002617083,
+          "input": 1079,
+          "output": 922,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "pin": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "usd": 0.0003464739,
+          "input": 2115,
+          "output": 1049,
+          "reasoningTokens": 0
+        }
+      ]
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "battery-bms-precharge",
+      "arm": "direct",
+      "mark": "F",
+      "reason": "oracle_mismatch",
+      "draft1Mark": null,
+      "draft1CollisionPassed": null,
+      "blockCount": 1,
+      "oneWayPassed": 3,
+      "oneWayTotal": 3,
+      "collisionPassed": 77,
+      "collisionTotal": 140,
+      "elapsedMs": 6878,
+      "usd": 0.0003541599,
+      "calls": [
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "pin": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "usd": 0.0003541599,
+          "input": 1131,
+          "output": 1330,
+          "reasoningTokens": 0
+        }
+      ]
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "subsea-blowout-preventer",
+      "arm": "fresh-epistemic-refactor",
+      "mark": "F",
+      "reason": "oracle_mismatch",
+      "draft1Mark": "F",
+      "draft1CollisionPassed": 139,
+      "blockCount": 2,
+      "oneWayPassed": 2,
+      "oneWayTotal": 2,
+      "collisionPassed": 139,
+      "collisionTotal": 140,
+      "elapsedMs": 29105,
+      "usd": 0.00135507474,
+      "calls": [
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "pin": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "usd": 0.0003582225,
+          "input": 1345,
+          "output": 1295,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "pin": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "usd": 0.00099685224,
+          "input": 2752,
+          "output": 4165,
+          "reasoningTokens": 0
+        }
+      ]
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "cold-chain-reefer-defrost",
+      "arm": "fresh-epistemic-refactor",
+      "mark": "P",
+      "reason": "ok",
+      "draft1Mark": "P",
+      "draft1CollisionPassed": 140,
+      "blockCount": 2,
+      "oneWayPassed": 3,
+      "oneWayTotal": 3,
+      "collisionPassed": 140,
+      "collisionTotal": 140,
+      "elapsedMs": 12188,
+      "usd": 0.0006614901,
+      "calls": [
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "pin": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "usd": 0.0002842722,
+          "input": 1166,
+          "output": 1003,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "pin": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "usd": 0.0003772179,
+          "input": 2283,
+          "output": 1147,
+          "reasoningTokens": 0
+        }
+      ]
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "autoclave-steam-sterilizer",
+      "arm": "direct",
+      "mark": "F",
+      "reason": "oracle_mismatch",
+      "draft1Mark": null,
+      "draft1CollisionPassed": null,
+      "blockCount": 1,
+      "oneWayPassed": 3,
+      "oneWayTotal": 3,
+      "collisionPassed": 108,
+      "collisionTotal": 140,
+      "elapsedMs": 7139,
+      "usd": 0.0003728808,
+      "calls": [
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "pin": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "usd": 0.0003728808,
+          "input": 1256,
+          "output": 1384,
+          "reasoningTokens": 0
+        }
+      ]
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "blood-apheresis-centrifuge",
+      "arm": "direct",
+      "mark": "P",
+      "reason": "ok",
+      "draft1Mark": null,
+      "draft1CollisionPassed": null,
+      "blockCount": 1,
+      "oneWayPassed": 3,
+      "oneWayTotal": 3,
+      "collisionPassed": 140,
+      "collisionTotal": 140,
+      "elapsedMs": 5896,
+      "usd": 0.0003185298,
+      "calls": [
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "pin": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "usd": 0.0003185298,
+          "input": 1246,
+          "output": 1139,
+          "reasoningTokens": 0
+        }
+      ]
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "railway-pantograph-catenary",
+      "arm": "fresh-epistemic-refactor",
+      "mark": "P",
+      "reason": "ok",
+      "draft1Mark": "P",
+      "draft1CollisionPassed": 140,
+      "blockCount": 2,
+      "oneWayPassed": 3,
+      "oneWayTotal": 3,
+      "collisionPassed": 140,
+      "collisionTotal": 140,
+      "elapsedMs": 12426,
+      "usd": 0.0006735681000000001,
+      "calls": [
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "pin": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "usd": 0.0002844918,
+          "input": 1106,
+          "output": 1019,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "pin": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "usd": 0.0003890763,
+          "input": 2235,
+          "output": 1213,
+          "reasoningTokens": 0
+        }
+      ]
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "hydro-pelton-deflector",
+      "arm": "single-call-two-draft",
+      "mark": "F",
+      "reason": "oracle_mismatch",
+      "draft1Mark": "F",
+      "draft1CollisionPassed": 110,
+      "blockCount": 2,
+      "oneWayPassed": 3,
+      "oneWayTotal": 3,
+      "collisionPassed": 110,
+      "collisionTotal": 140,
+      "elapsedMs": 10472,
+      "usd": 0.0005279733,
+      "calls": [
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "pin": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "usd": 0.0005279733,
+          "input": 1121,
+          "output": 2124,
+          "reasoningTokens": 0
+        }
+      ]
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "semiconductor-cmp-polisher",
+      "arm": "fresh-epistemic-refactor",
+      "mark": "F",
+      "reason": "oracle_mismatch",
+      "draft1Mark": "F",
+      "draft1CollisionPassed": 137,
+      "blockCount": 2,
+      "oneWayPassed": 3,
+      "oneWayTotal": 3,
+      "collisionPassed": 137,
+      "collisionTotal": 140,
+      "elapsedMs": 15965,
+      "usd": 0.0007541634959999999,
+      "calls": [
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "pin": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "usd": 0.0003297294,
+          "input": 1222,
+          "output": 1196,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "pin": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "usd": 0.000424434096,
+          "input": 2532,
+          "output": 1582,
+          "reasoningTokens": 0
+        }
+      ]
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "aircraft-cabin-outflow",
+      "arm": "fresh-epistemic-refactor",
+      "mark": "P",
+      "reason": "ok",
+      "draft1Mark": "P",
+      "draft1CollisionPassed": 140,
+      "blockCount": 2,
+      "oneWayPassed": 3,
+      "oneWayTotal": 3,
+      "collisionPassed": 140,
+      "collisionTotal": 140,
+      "elapsedMs": 12304,
+      "usd": 0.000639666252,
+      "calls": [
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "pin": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "usd": 0.0002973933,
+          "input": 1069,
+          "output": 1087,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "pin": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "usd": 0.000342272952,
+          "input": 2270,
+          "output": 1242,
+          "reasoningTokens": 0
+        }
+      ]
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "aircraft-cabin-outflow",
+      "arm": "direct",
+      "mark": "P",
+      "reason": "ok",
+      "draft1Mark": null,
+      "draft1CollisionPassed": null,
+      "blockCount": 1,
+      "oneWayPassed": 3,
+      "oneWayTotal": 3,
+      "collisionPassed": 140,
+      "collisionTotal": 140,
+      "elapsedMs": 5369,
+      "usd": 0.0002776293,
+      "calls": [
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "pin": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "usd": 0.0002776293,
+          "input": 1069,
+          "output": 997,
+          "reasoningTokens": 0
+        }
+      ]
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "lng-boiloff-reliquefier",
+      "arm": "single-call-two-draft",
+      "mark": "P",
+      "reason": "ok",
+      "draft1Mark": "P",
+      "draft1CollisionPassed": 140,
+      "blockCount": 2,
+      "oneWayPassed": 3,
+      "oneWayTotal": 3,
+      "collisionPassed": 140,
+      "collisionTotal": 140,
+      "elapsedMs": 9710,
+      "usd": 0.0004709871,
+      "calls": [
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "pin": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "usd": 0.0004709871,
+          "input": 1179,
+          "output": 1850,
+          "reasoningTokens": 0
+        }
+      ]
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "lng-boiloff-reliquefier",
+      "arm": "direct",
+      "mark": "P",
+      "reason": "ok",
+      "draft1Mark": null,
+      "draft1CollisionPassed": null,
+      "blockCount": 1,
+      "oneWayPassed": 3,
+      "oneWayTotal": 3,
+      "collisionPassed": 140,
+      "collisionTotal": 140,
+      "elapsedMs": 5482,
+      "usd": 0.000207054252,
+      "calls": [
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "pin": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "usd": 0.000207054252,
+          "input": 1079,
+          "output": 924,
+          "reasoningTokens": 0
+        }
+      ]
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "semiconductor-cmp-polisher",
+      "arm": "direct",
+      "mark": "F",
+      "reason": "oracle_mismatch",
+      "draft1Mark": null,
+      "draft1CollisionPassed": null,
+      "blockCount": 1,
+      "oneWayPassed": 3,
+      "oneWayTotal": 3,
+      "collisionPassed": 137,
+      "collisionTotal": 140,
+      "elapsedMs": 6182,
+      "usd": 0.000266871096,
+      "calls": [
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "pin": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "usd": 0.000266871096,
+          "input": 1222,
+          "output": 1192,
+          "reasoningTokens": 0
+        }
+      ]
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "blood-apheresis-centrifuge",
+      "arm": "fresh-epistemic-refactor",
+      "mark": "P",
+      "reason": "ok",
+      "draft1Mark": "P",
+      "draft1CollisionPassed": 140,
+      "blockCount": 2,
+      "oneWayPassed": 3,
+      "oneWayTotal": 3,
+      "collisionPassed": 140,
+      "collisionTotal": 140,
+      "elapsedMs": 13111,
+      "usd": 0.0006846051960000001,
+      "calls": [
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "pin": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "usd": 0.000265333896,
+          "input": 1246,
+          "output": 1179,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "pin": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "usd": 0.0004192713,
+          "input": 2541,
+          "output": 1274,
+          "reasoningTokens": 0
+        }
+      ]
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "aircraft-cabin-outflow",
+      "arm": "single-call-two-draft",
+      "mark": "P",
+      "reason": "ok",
+      "draft1Mark": "P",
+      "draft1CollisionPassed": 140,
+      "blockCount": 2,
+      "oneWayPassed": 3,
+      "oneWayTotal": 3,
+      "collisionPassed": 140,
+      "collisionTotal": 140,
+      "elapsedMs": 11257,
+      "usd": 0.0005633289,
+      "calls": [
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "pin": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "usd": 0.0005633289,
+          "input": 1169,
+          "output": 2273,
+          "reasoningTokens": 0
+        }
+      ]
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "bioreactor-dissolved-oxygen",
+      "arm": "direct",
+      "mark": "P",
+      "reason": "ok",
+      "draft1Mark": null,
+      "draft1CollisionPassed": null,
+      "blockCount": 1,
+      "oneWayPassed": 3,
+      "oneWayTotal": 3,
+      "collisionPassed": 140,
+      "collisionTotal": 140,
+      "elapsedMs": 6267,
+      "usd": 0.0003188043,
+      "calls": [
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "pin": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "usd": 0.0003188043,
+          "input": 1271,
+          "output": 1134,
+          "reasoningTokens": 0
+        }
+      ]
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "battery-bms-precharge",
+      "arm": "fresh-epistemic-refactor",
+      "mark": "F",
+      "reason": "oracle_mismatch",
+      "draft1Mark": "F",
+      "draft1CollisionPassed": 77,
+      "blockCount": 2,
+      "oneWayPassed": 3,
+      "oneWayTotal": 3,
+      "collisionPassed": 77,
+      "collisionTotal": 140,
+      "elapsedMs": 15707,
+      "usd": 0.0008403543000000001,
+      "calls": [
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "pin": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "usd": 0.0003614067,
+          "input": 1131,
+          "output": 1363,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "pin": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "usd": 0.0004789476,
+          "input": 2608,
+          "output": 1529,
+          "reasoningTokens": 0
+        }
+      ]
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "subsea-blowout-preventer",
+      "arm": "direct",
+      "mark": "F",
+      "reason": "oracle_mismatch",
+      "draft1Mark": null,
+      "draft1CollisionPassed": null,
+      "blockCount": 1,
+      "oneWayPassed": 2,
+      "oneWayTotal": 2,
+      "collisionPassed": 139,
+      "collisionTotal": 140,
+      "elapsedMs": 6561,
+      "usd": 0.00029023434,
+      "calls": [
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "pin": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "usd": 0.00029023434,
+          "input": 1345,
+          "output": 1299,
+          "reasoningTokens": 0
+        }
+      ]
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "proton-cyclotron-beamline",
+      "arm": "single-call-two-draft",
+      "mark": "F",
+      "reason": "oracle_mismatch",
+      "draft1Mark": "F",
+      "draft1CollisionPassed": 124,
+      "blockCount": 2,
+      "oneWayPassed": 3,
+      "oneWayTotal": 3,
+      "collisionPassed": 124,
+      "collisionTotal": 140,
+      "elapsedMs": 11752,
+      "usd": 0.00049550544,
+      "calls": [
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "pin": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "usd": 0.00049550544,
+          "input": 1444,
+          "output": 2209,
+          "reasoningTokens": 0
+        }
+      ]
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "railway-pantograph-catenary",
+      "arm": "single-call-two-draft",
+      "mark": "P",
+      "reason": "ok",
+      "draft1Mark": "P",
+      "draft1CollisionPassed": 140,
+      "blockCount": 2,
+      "oneWayPassed": 3,
+      "oneWayTotal": 3,
+      "collisionPassed": 140,
+      "collisionTotal": 140,
+      "elapsedMs": 10215,
+      "usd": 0.000508923,
+      "calls": [
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "pin": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "usd": 0.000508923,
+          "input": 1206,
+          "output": 2016,
+          "reasoningTokens": 0
+        }
+      ]
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "railway-pantograph-catenary",
+      "arm": "direct",
+      "mark": "P",
+      "reason": "ok",
+      "draft1Mark": null,
+      "draft1CollisionPassed": null,
+      "blockCount": 1,
+      "oneWayPassed": 3,
+      "oneWayTotal": 3,
+      "collisionPassed": 140,
+      "collisionTotal": 140,
+      "elapsedMs": 5752,
+      "usd": 0.000245429352,
+      "calls": [
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "pin": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "usd": 0.000245429352,
+          "input": 1106,
+          "output": 1092,
+          "reasoningTokens": 0
+        }
+      ]
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "hydro-pelton-deflector",
+      "arm": "fresh-epistemic-refactor",
+      "mark": "P",
+      "reason": "ok",
+      "draft1Mark": "P",
+      "draft1CollisionPassed": 140,
+      "blockCount": 2,
+      "oneWayPassed": 3,
+      "oneWayTotal": 3,
+      "collisionPassed": 140,
+      "collisionTotal": 140,
+      "elapsedMs": 12993,
+      "usd": 0.0006542433,
+      "calls": [
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "pin": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "usd": 0.0002868525,
+          "input": 1021,
+          "output": 1051,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "pin": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "usd": 0.0003673908,
+          "input": 2188,
+          "output": 1126,
+          "reasoningTokens": 0
+        }
+      ]
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "proton-cyclotron-beamline",
+      "arm": "direct",
+      "mark": "F",
+      "reason": "oracle_mismatch",
+      "draft1Mark": null,
+      "draft1CollisionPassed": null,
+      "blockCount": 1,
+      "oneWayPassed": 3,
+      "oneWayTotal": 3,
+      "collisionPassed": 94,
+      "collisionTotal": 140,
+      "elapsedMs": 6642,
+      "usd": 0.00028051704,
+      "calls": [
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "pin": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "usd": 0.00028051704,
+          "input": 1344,
+          "output": 1255,
+          "reasoningTokens": 0
+        }
+      ]
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "battery-bms-precharge",
+      "arm": "single-call-two-draft",
+      "mark": "F",
+      "reason": "oracle_mismatch",
+      "draft1Mark": "F",
+      "draft1CollisionPassed": 77,
+      "blockCount": 2,
+      "oneWayPassed": 3,
+      "oneWayTotal": 3,
+      "collisionPassed": 77,
+      "collisionTotal": 140,
+      "elapsedMs": 12924,
+      "usd": 0.0006613803,
+      "calls": [
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "pin": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "usd": 0.0006613803,
+          "input": 1231,
+          "output": 2704,
+          "reasoningTokens": 0
+        }
+      ]
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "bioreactor-dissolved-oxygen",
+      "arm": "fresh-epistemic-refactor",
+      "mark": "F",
+      "reason": "oracle_mismatch",
+      "draft1Mark": "F",
+      "draft1CollisionPassed": 92,
+      "blockCount": 2,
+      "oneWayPassed": 3,
+      "oneWayTotal": 3,
+      "collisionPassed": 92,
+      "collisionTotal": 140,
+      "elapsedMs": 13679,
+      "usd": 0.0007542162,
+      "calls": [
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "pin": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "usd": 0.0003179259,
+          "input": 1271,
+          "output": 1130,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "pin": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "usd": 0.0004362903,
+          "input": 2515,
+          "output": 1358,
+          "reasoningTokens": 0
+        }
+      ]
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "subsea-blowout-preventer",
+      "arm": "single-call-two-draft",
+      "mark": "F",
+      "reason": "oracle_mismatch",
+      "draft1Mark": "F",
+      "draft1CollisionPassed": 139,
+      "blockCount": 2,
+      "oneWayPassed": 2,
+      "oneWayTotal": 2,
+      "collisionPassed": 139,
+      "collisionTotal": 140,
+      "elapsedMs": 12702,
+      "usd": 0.00059701554,
+      "calls": [
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "pin": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "usd": 0.00059701554,
+          "input": 1445,
+          "output": 2671,
+          "reasoningTokens": 0
+        }
+      ]
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "autoclave-steam-sterilizer",
+      "arm": "single-call-two-draft",
+      "mark": "P",
+      "reason": "ok",
+      "draft1Mark": "P",
+      "draft1CollisionPassed": 140,
+      "blockCount": 2,
+      "oneWayPassed": 3,
+      "oneWayTotal": 3,
+      "collisionPassed": 140,
+      "collisionTotal": 140,
+      "elapsedMs": 13101,
+      "usd": 0.0006640704,
+      "calls": [
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "pin": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "usd": 0.0006640704,
+          "input": 1356,
+          "output": 2685,
+          "reasoningTokens": 0
+        }
+      ]
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "blood-apheresis-centrifuge",
+      "arm": "single-call-two-draft",
+      "mark": "P",
+      "reason": "ok",
+      "draft1Mark": "P",
+      "draft1CollisionPassed": 140,
+      "blockCount": 2,
+      "oneWayPassed": 3,
+      "oneWayTotal": 3,
+      "collisionPassed": 140,
+      "collisionTotal": 140,
+      "elapsedMs": 11822,
+      "usd": 0.0005636034,
+      "calls": [
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "pin": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "usd": 0.0005636034,
+          "input": 1346,
+          "output": 2230,
+          "reasoningTokens": 0
+        }
+      ]
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "hydro-pelton-deflector",
+      "arm": "direct",
+      "mark": "P",
+      "reason": "ok",
+      "draft1Mark": null,
+      "draft1CollisionPassed": null,
+      "blockCount": 1,
+      "oneWayPassed": 3,
+      "oneWayTotal": 3,
+      "collisionPassed": 140,
+      "collisionTotal": 140,
+      "elapsedMs": 5831,
+      "usd": 0.0002793861,
+      "calls": [
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "pin": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "usd": 0.0002793861,
+          "input": 1021,
+          "output": 1017,
+          "reasoningTokens": 0
+        }
+      ]
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "autoclave-steam-sterilizer",
+      "arm": "fresh-epistemic-refactor",
+      "mark": "F",
+      "reason": "oracle_mismatch",
+      "draft1Mark": "F",
+      "draft1CollisionPassed": 108,
+      "blockCount": 2,
+      "oneWayPassed": 3,
+      "oneWayTotal": 3,
+      "collisionPassed": 108,
+      "collisionTotal": 140,
+      "elapsedMs": 15504,
+      "usd": 0.0008983287,
+      "calls": [
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "pin": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "usd": 0.0003735396,
+          "input": 1256,
+          "output": 1387,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "pin": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "usd": 0.0005247891,
+          "input": 2755,
+          "output": 1701,
+          "reasoningTokens": 0
+        }
+      ]
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "cold-chain-reefer-defrost",
+      "arm": "direct",
+      "mark": "P",
+      "reason": "ok",
+      "draft1Mark": null,
+      "draft1CollisionPassed": null,
+      "blockCount": 1,
+      "oneWayPassed": 3,
+      "oneWayTotal": 3,
+      "collisionPassed": 140,
+      "collisionTotal": 140,
+      "elapsedMs": 5129,
+      "usd": 0.0002844918,
+      "calls": [
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "pin": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "usd": 0.0002844918,
+          "input": 1166,
+          "output": 1004,
+          "reasoningTokens": 0
+        }
+      ]
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "battery-bms-precharge",
+      "arm": "single-call-two-draft",
+      "mark": "P",
+      "reason": "ok",
+      "draft1Mark": "P",
+      "draft1CollisionPassed": 140,
+      "blockCount": 2,
+      "oneWayPassed": 3,
+      "oneWayTotal": 3,
+      "collisionPassed": 140,
+      "collisionTotal": 140,
+      "elapsedMs": 48482,
+      "usd": 0.002032284,
+      "calls": [
+        {
+          "model": "mistralai/mistral-5-nano",
+          "pin": "mistral/contributor",
+          "provider": "Mistral",
+          "usd": 0.002032284,
+          "input": 1162,
+          "output": 16529,
+          "reasoningTokens": 14813
+        }
+      ]
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "battery-bms-precharge",
+      "arm": "direct",
+      "mark": "P",
+      "reason": "ok",
+      "draft1Mark": null,
+      "draft1CollisionPassed": null,
+      "blockCount": 1,
+      "oneWayPassed": 3,
+      "oneWayTotal": 3,
+      "collisionPassed": 140,
+      "collisionTotal": 140,
+      "elapsedMs": 10254,
+      "usd": 0.000424398,
+      "calls": [
+        {
+          "model": "mistralai/mistral-5-nano",
+          "pin": "mistral/contributor",
+          "provider": "Mistral",
+          "usd": 0.000424398,
+          "input": 1059,
+          "output": 3166,
+          "reasoningTokens": 2260
+        }
+      ]
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "railway-pantograph-catenary",
+      "arm": "single-call-two-draft",
+      "mark": "P",
+      "reason": "ok",
+      "draft1Mark": "F",
+      "draft1CollisionPassed": 121,
+      "blockCount": 2,
+      "oneWayPassed": 3,
+      "oneWayTotal": 3,
+      "collisionPassed": 140,
+      "collisionTotal": 140,
+      "elapsedMs": 39665,
+      "usd": 0.001281276,
+      "calls": [
+        {
+          "model": "mistralai/mistral-5-nano",
+          "pin": "mistral/contributor",
+          "provider": "Mistral",
+          "usd": 0.001281276,
+          "input": 1178,
+          "output": 10265,
+          "reasoningTokens": 8270
+        }
+      ]
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "hydro-pelton-deflector",
+      "arm": "fresh-epistemic-refactor",
+      "mark": "P",
+      "reason": "ok",
+      "draft1Mark": "P",
+      "draft1CollisionPassed": 140,
+      "blockCount": 2,
+      "oneWayPassed": 3,
+      "oneWayTotal": 3,
+      "collisionPassed": 140,
+      "collisionTotal": 140,
+      "elapsedMs": 25392,
+      "usd": 0.00108267,
+      "calls": [
+        {
+          "model": "mistralai/mistral-5-nano",
+          "pin": "mistral/contributor",
+          "provider": "Mistral",
+          "usd": 0.000456882,
+          "input": 1001,
+          "output": 3457,
+          "reasoningTokens": 2597
+        },
+        {
+          "model": "mistralai/mistral-5-nano",
+          "pin": "mistral/contributor",
+          "provider": "Mistral",
+          "usd": 0.000625788,
+          "input": 1974,
+          "output": 4524,
+          "reasoningTokens": 3669
+        }
+      ]
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "cold-chain-reefer-defrost",
+      "arm": "fresh-epistemic-refactor",
+      "mark": "P",
+      "reason": "ok",
+      "draft1Mark": "P",
+      "draft1CollisionPassed": 140,
+      "blockCount": 2,
+      "oneWayPassed": 3,
+      "oneWayTotal": 3,
+      "collisionPassed": 140,
+      "collisionTotal": 140,
+      "elapsedMs": 36647,
+      "usd": 0.001483566,
+      "calls": [
+        {
+          "model": "mistralai/mistral-5-nano",
+          "pin": "mistral/contributor",
+          "provider": "Mistral",
+          "usd": 0.000671232,
+          "input": 1156,
+          "output": 5189,
+          "reasoningTokens": 4331
+        },
+        {
+          "model": "mistralai/mistral-5-nano",
+          "pin": "mistral/contributor",
+          "provider": "Mistral",
+          "usd": 0.000812334,
+          "input": 2127,
+          "output": 6025,
+          "reasoningTokens": 5088
+        }
+      ]
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "hydro-pelton-deflector",
+      "arm": "single-call-two-draft",
+      "mark": "P",
+      "reason": "ok",
+      "draft1Mark": "F",
+      "draft1CollisionPassed": 1,
+      "blockCount": 2,
+      "oneWayPassed": 3,
+      "oneWayTotal": 3,
+      "collisionPassed": 140,
+      "collisionTotal": 140,
+      "elapsedMs": 32351,
+      "usd": 0.001297128,
+      "calls": [
+        {
+          "model": "mistralai/mistral-5-nano",
+          "pin": "mistral/contributor",
+          "provider": "Mistral",
+          "usd": 0.001297128,
+          "input": 1104,
+          "output": 10423,
+          "reasoningTokens": 8729
+        }
+      ]
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "subsea-blowout-preventer",
+      "arm": "fresh-epistemic-refactor",
+      "mark": "P",
+      "reason": "ok",
+      "draft1Mark": "P",
+      "draft1CollisionPassed": 140,
+      "blockCount": 2,
+      "oneWayPassed": 2,
+      "oneWayTotal": 2,
+      "collisionPassed": 140,
+      "collisionTotal": 140,
+      "elapsedMs": 67924,
+      "usd": 0.00252864,
+      "calls": [
+        {
+          "model": "mistralai/mistral-5-nano",
+          "pin": "mistral/contributor",
+          "provider": "Mistral",
+          "usd": 0.000909234,
+          "input": 1297,
+          "output": 7123,
+          "reasoningTokens": 6028
+        },
+        {
+          "model": "mistralai/mistral-5-nano",
+          "pin": "mistral/contributor",
+          "provider": "Mistral",
+          "usd": 0.001619406,
+          "input": 2503,
+          "output": 12619,
+          "reasoningTokens": 11517
+        }
+      ]
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "blood-apheresis-centrifuge",
+      "arm": "single-call-two-draft",
+      "mark": "P",
+      "reason": "ok",
+      "draft1Mark": "P",
+      "draft1CollisionPassed": 140,
+      "blockCount": 2,
+      "oneWayPassed": 3,
+      "oneWayTotal": 3,
+      "collisionPassed": 140,
+      "collisionTotal": 140,
+      "elapsedMs": 38823,
+      "usd": 0.001436016,
+      "calls": [
+        {
+          "model": "mistralai/mistral-5-nano",
+          "pin": "mistral/contributor",
+          "provider": "Mistral",
+          "usd": 0.001436016,
+          "input": 1248,
+          "output": 11530,
+          "reasoningTokens": 9608
+        }
+      ]
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "aircraft-cabin-outflow",
+      "arm": "direct",
+      "mark": "P",
+      "reason": "ok",
+      "draft1Mark": null,
+      "draft1CollisionPassed": null,
+      "blockCount": 1,
+      "oneWayPassed": 3,
+      "oneWayTotal": 3,
+      "collisionPassed": 140,
+      "collisionTotal": 140,
+      "elapsedMs": 9419,
+      "usd": 0.000367122,
+      "calls": [
+        {
+          "model": "mistralai/mistral-5-nano",
+          "pin": "mistral/contributor",
+          "provider": "Mistral",
+          "usd": 0.000367122,
+          "input": 1041,
+          "output": 2695,
+          "reasoningTokens": 1716
+        }
+      ]
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "autoclave-steam-sterilizer",
+      "arm": "fresh-epistemic-refactor",
+      "mark": "P",
+      "reason": "ok",
+      "draft1Mark": "P",
+      "draft1CollisionPassed": 140,
+      "blockCount": 2,
+      "oneWayPassed": 3,
+      "oneWayTotal": 3,
+      "collisionPassed": 140,
+      "collisionTotal": 140,
+      "elapsedMs": 26979,
+      "usd": 0.0010851,
+      "calls": [
+        {
+          "model": "mistralai/mistral-5-nano",
+          "pin": "mistral/contributor",
+          "provider": "Mistral",
+          "usd": 0.000619266,
+          "input": 1173,
+          "output": 4750,
+          "reasoningTokens": 3597
+        },
+        {
+          "model": "mistralai/mistral-5-nano",
+          "pin": "mistral/contributor",
+          "provider": "Mistral",
+          "usd": 0.000465834,
+          "input": 2437,
+          "output": 3029,
+          "reasoningTokens": 1864
+        }
+      ]
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "battery-bms-precharge",
+      "arm": "fresh-epistemic-refactor",
+      "mark": "P",
+      "reason": "ok",
+      "draft1Mark": "P",
+      "draft1CollisionPassed": 140,
+      "blockCount": 2,
+      "oneWayPassed": 3,
+      "oneWayTotal": 3,
+      "collisionPassed": 140,
+      "collisionTotal": 140,
+      "elapsedMs": 36879,
+      "usd": 0.0014380740000000001,
+      "calls": [
+        {
+          "model": "mistralai/mistral-5-nano",
+          "pin": "mistral/contributor",
+          "provider": "Mistral",
+          "usd": 0.000811278,
+          "input": 1059,
+          "output": 6390,
+          "reasoningTokens": 5464
+        },
+        {
+          "model": "mistralai/mistral-5-nano",
+          "pin": "mistral/contributor",
+          "provider": "Mistral",
+          "usd": 0.000626796,
+          "input": 2098,
+          "output": 4489,
+          "reasoningTokens": 3479
+        }
+      ]
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "lng-boiloff-reliquefier",
+      "arm": "direct",
+      "mark": "P",
+      "reason": "ok",
+      "draft1Mark": null,
+      "draft1CollisionPassed": null,
+      "blockCount": 1,
+      "oneWayPassed": 3,
+      "oneWayTotal": 3,
+      "collisionPassed": 140,
+      "collisionTotal": 140,
+      "elapsedMs": 14430,
+      "usd": 0.000387006,
+      "calls": [
+        {
+          "model": "mistralai/mistral-5-nano",
+          "pin": "mistral/contributor",
+          "provider": "Mistral",
+          "usd": 0.000387006,
+          "input": 1043,
+          "output": 2860,
+          "reasoningTokens": 1955
+        }
+      ]
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "cold-chain-reefer-defrost",
+      "arm": "direct",
+      "mark": "P",
+      "reason": "ok",
+      "draft1Mark": null,
+      "draft1CollisionPassed": null,
+      "blockCount": 1,
+      "oneWayPassed": 3,
+      "oneWayTotal": 3,
+      "collisionPassed": 140,
+      "collisionTotal": 140,
+      "elapsedMs": 11279,
+      "usd": 0.000433272,
+      "calls": [
+        {
+          "model": "mistralai/mistral-5-nano",
+          "pin": "mistral/contributor",
+          "provider": "Mistral",
+          "usd": 0.000433272,
+          "input": 1156,
+          "output": 3206,
+          "reasoningTokens": 2242
+        }
+      ]
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "hydro-pelton-deflector",
+      "arm": "direct",
+      "mark": "P",
+      "reason": "ok",
+      "draft1Mark": null,
+      "draft1CollisionPassed": null,
+      "blockCount": 1,
+      "oneWayPassed": 3,
+      "oneWayTotal": 3,
+      "collisionPassed": 140,
+      "collisionTotal": 140,
+      "elapsedMs": 10646,
+      "usd": 0.000416802,
+      "calls": [
+        {
+          "model": "mistralai/mistral-5-nano",
+          "pin": "mistral/contributor",
+          "provider": "Mistral",
+          "usd": 0.000416802,
+          "input": 1001,
+          "output": 3123,
+          "reasoningTokens": 2298
+        }
+      ]
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "proton-cyclotron-beamline",
+      "arm": "single-call-two-draft",
+      "mark": "C",
+      "reason": "cutoff",
+      "draft1Mark": "C",
+      "draft1CollisionPassed": 0,
+      "blockCount": 0,
+      "oneWayPassed": 0,
+      "oneWayTotal": 3,
+      "collisionPassed": 0,
+      "collisionTotal": 140,
+      "elapsedMs": 81295,
+      "usd": 0.002938338,
+      "calls": [
+        {
+          "model": "mistralai/mistral-5-nano",
+          "pin": "mistral/contributor",
+          "provider": "Mistral",
+          "usd": 0.002938338,
+          "input": 1389,
+          "output": 24000,
+          "reasoningTokens": 23999
+        }
+      ]
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "semiconductor-cmp-polisher",
+      "arm": "single-call-two-draft",
+      "mark": "F",
+      "reason": "oracle_mismatch",
+      "draft1Mark": "F",
+      "draft1CollisionPassed": 137,
+      "blockCount": 2,
+      "oneWayPassed": 3,
+      "oneWayTotal": 3,
+      "collisionPassed": 137,
+      "collisionTotal": 140,
+      "elapsedMs": 43479,
+      "usd": 0.001622844,
+      "calls": [
+        {
+          "model": "mistralai/mistral-5-nano",
+          "pin": "mistral/contributor",
+          "provider": "Mistral",
+          "usd": 0.001622844,
+          "input": 1262,
+          "output": 13082,
+          "reasoningTokens": 11033
+        }
+      ]
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "semiconductor-cmp-polisher",
+      "arm": "fresh-epistemic-refactor",
+      "mark": "F",
+      "reason": "oracle_mismatch",
+      "draft1Mark": "F",
+      "draft1CollisionPassed": 137,
+      "blockCount": 2,
+      "oneWayPassed": 3,
+      "oneWayTotal": 3,
+      "collisionPassed": 137,
+      "collisionTotal": 140,
+      "elapsedMs": 66403,
+      "usd": 0.00253998,
+      "calls": [
+        {
+          "model": "mistralai/mistral-5-nano",
+          "pin": "mistral/contributor",
+          "provider": "Mistral",
+          "usd": 0.000929118,
+          "input": 1159,
+          "output": 7337,
+          "reasoningTokens": 6396
+        },
+        {
+          "model": "mistralai/mistral-5-nano",
+          "pin": "mistral/contributor",
+          "provider": "Mistral",
+          "usd": 0.001610862,
+          "input": 2211,
+          "output": 12650,
+          "reasoningTokens": 11679
+        }
+      ]
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "blood-apheresis-centrifuge",
+      "arm": "fresh-epistemic-refactor",
+      "mark": "F",
+      "reason": "oracle_mismatch",
+      "draft1Mark": "F",
+      "draft1CollisionPassed": 85,
+      "blockCount": 2,
+      "oneWayPassed": 3,
+      "oneWayTotal": 3,
+      "collisionPassed": 85,
+      "collisionTotal": 140,
+      "elapsedMs": 70350,
+      "usd": 0.002442774,
+      "calls": [
+        {
+          "model": "mistralai/mistral-5-nano",
+          "pin": "mistral/contributor",
+          "provider": "Mistral",
+          "usd": 0.00103521,
+          "input": 1145,
+          "output": 8226,
+          "reasoningTokens": 7264
+        },
+        {
+          "model": "mistralai/mistral-5-nano",
+          "pin": "mistral/contributor",
+          "provider": "Mistral",
+          "usd": 0.001407564,
+          "input": 2222,
+          "output": 10952,
+          "reasoningTokens": 9928
+        }
+      ]
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "cold-chain-reefer-defrost",
+      "arm": "single-call-two-draft",
+      "mark": "P",
+      "reason": "ok",
+      "draft1Mark": "P",
+      "draft1CollisionPassed": 140,
+      "blockCount": 2,
+      "oneWayPassed": 3,
+      "oneWayTotal": 3,
+      "collisionPassed": 140,
+      "collisionTotal": 140,
+      "elapsedMs": 31233,
+      "usd": 0.001377918,
+      "calls": [
+        {
+          "model": "mistralai/mistral-5-nano",
+          "pin": "mistral/contributor",
+          "provider": "Mistral",
+          "usd": 0.001377918,
+          "input": 1259,
+          "output": 11042,
+          "reasoningTokens": 9148
+        }
+      ]
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "autoclave-steam-sterilizer",
+      "arm": "direct",
+      "mark": "F",
+      "reason": "oracle_mismatch",
+      "draft1Mark": null,
+      "draft1CollisionPassed": null,
+      "blockCount": 1,
+      "oneWayPassed": 3,
+      "oneWayTotal": 3,
+      "collisionPassed": 108,
+      "collisionTotal": 140,
+      "elapsedMs": 11042,
+      "usd": 0.000494826,
+      "calls": [
+        {
+          "model": "mistralai/mistral-5-nano",
+          "pin": "mistral/contributor",
+          "provider": "Mistral",
+          "usd": 0.000494826,
+          "input": 1173,
+          "output": 3713,
+          "reasoningTokens": 2649
+        }
+      ]
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "bioreactor-dissolved-oxygen",
+      "arm": "single-call-two-draft",
+      "mark": "F",
+      "reason": "oracle_mismatch",
+      "draft1Mark": "F",
+      "draft1CollisionPassed": 7,
+      "blockCount": 2,
+      "oneWayPassed": 3,
+      "oneWayTotal": 3,
+      "collisionPassed": 92,
+      "collisionTotal": 140,
+      "elapsedMs": 33379,
+      "usd": 0.00132207,
+      "calls": [
+        {
+          "model": "mistralai/mistral-5-nano",
+          "pin": "mistral/contributor",
+          "provider": "Mistral",
+          "usd": 0.00132207,
+          "input": 1355,
+          "output": 10543,
+          "reasoningTokens": 8611
+        }
+      ]
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "subsea-blowout-preventer",
+      "arm": "single-call-two-draft",
+      "mark": "P",
+      "reason": "ok",
+      "draft1Mark": "F",
+      "draft1CollisionPassed": 139,
+      "blockCount": 2,
+      "oneWayPassed": 2,
+      "oneWayTotal": 2,
+      "collisionPassed": 140,
+      "collisionTotal": 140,
+      "elapsedMs": 79016,
+      "usd": 0.00289392,
+      "calls": [
+        {
+          "model": "mistralai/mistral-5-nano",
+          "pin": "mistral/contributor",
+          "provider": "Mistral",
+          "usd": 0.00289392,
+          "input": 1400,
+          "output": 23626,
+          "reasoningTokens": 21676
+        }
+      ]
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "bioreactor-dissolved-oxygen",
+      "arm": "direct",
+      "mark": "F",
+      "reason": "oracle_mismatch",
+      "draft1Mark": null,
+      "draft1CollisionPassed": null,
+      "blockCount": 1,
+      "oneWayPassed": 3,
+      "oneWayTotal": 3,
+      "collisionPassed": 92,
+      "collisionTotal": 140,
+      "elapsedMs": 8395,
+      "usd": 0.000399384,
+      "calls": [
+        {
+          "model": "mistralai/mistral-5-nano",
+          "pin": "mistral/contributor",
+          "provider": "Mistral",
+          "usd": 0.000399384,
+          "input": 1252,
+          "output": 2890,
+          "reasoningTokens": 1942
+        }
+      ]
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "lng-boiloff-reliquefier",
+      "arm": "fresh-epistemic-refactor",
+      "mark": "P",
+      "reason": "ok",
+      "draft1Mark": "P",
+      "draft1CollisionPassed": 140,
+      "blockCount": 2,
+      "oneWayPassed": 3,
+      "oneWayTotal": 3,
+      "collisionPassed": 140,
+      "collisionTotal": 140,
+      "elapsedMs": 20120,
+      "usd": 0.0008652900000000001,
+      "calls": [
+        {
+          "model": "mistralai/mistral-5-nano",
+          "pin": "mistral/contributor",
+          "provider": "Mistral",
+          "usd": 0.000301566,
+          "input": 1043,
+          "output": 2148,
+          "reasoningTokens": 1260
+        },
+        {
+          "model": "mistralai/mistral-5-nano",
+          "pin": "mistral/contributor",
+          "provider": "Mistral",
+          "usd": 0.000563724,
+          "input": 2042,
+          "output": 3983,
+          "reasoningTokens": 3112
+        }
+      ]
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "subsea-blowout-preventer",
+      "arm": "direct",
+      "mark": "F",
+      "reason": "oracle_mismatch",
+      "draft1Mark": null,
+      "draft1CollisionPassed": null,
+      "blockCount": 1,
+      "oneWayPassed": 2,
+      "oneWayTotal": 2,
+      "collisionPassed": 139,
+      "collisionTotal": 140,
+      "elapsedMs": 15694,
+      "usd": 0.000678594,
+      "calls": [
+        {
+          "model": "mistralai/mistral-5-nano",
+          "pin": "mistral/contributor",
+          "provider": "Mistral",
+          "usd": 0.000678594,
+          "input": 1297,
+          "output": 5201,
+          "reasoningTokens": 4236
+        }
+      ]
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "railway-pantograph-catenary",
+      "arm": "direct",
+      "mark": "P",
+      "reason": "ok",
+      "draft1Mark": null,
+      "draft1CollisionPassed": null,
+      "blockCount": 1,
+      "oneWayPassed": 3,
+      "oneWayTotal": 3,
+      "collisionPassed": 140,
+      "collisionTotal": 140,
+      "elapsedMs": 18709,
+      "usd": 0.00040803,
+      "calls": [
+        {
+          "model": "mistralai/mistral-5-nano",
+          "pin": "mistral/contributor",
+          "provider": "Mistral",
+          "usd": 0.00040803,
+          "input": 1075,
+          "output": 3024,
+          "reasoningTokens": 2125
+        }
+      ]
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "aircraft-cabin-outflow",
+      "arm": "fresh-epistemic-refactor",
+      "mark": "P",
+      "reason": "ok",
+      "draft1Mark": "P",
+      "draft1CollisionPassed": 140,
+      "blockCount": 2,
+      "oneWayPassed": 3,
+      "oneWayTotal": 3,
+      "collisionPassed": 140,
+      "collisionTotal": 140,
+      "elapsedMs": 41846,
+      "usd": 0.001658772,
+      "calls": [
+        {
+          "model": "mistralai/mistral-5-nano",
+          "pin": "mistral/contributor",
+          "provider": "Mistral",
+          "usd": 0.000702402,
+          "input": 1041,
+          "output": 5489,
+          "reasoningTokens": 4558
+        },
+        {
+          "model": "mistralai/mistral-5-nano",
+          "pin": "mistral/contributor",
+          "provider": "Mistral",
+          "usd": 0.00095637,
+          "input": 2085,
+          "output": 7240,
+          "reasoningTokens": 6225
+        }
+      ]
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "blood-apheresis-centrifuge",
+      "arm": "direct",
+      "mark": "P",
+      "reason": "ok",
+      "draft1Mark": null,
+      "draft1CollisionPassed": null,
+      "blockCount": 1,
+      "oneWayPassed": 3,
+      "oneWayTotal": 3,
+      "collisionPassed": 140,
+      "collisionTotal": 140,
+      "elapsedMs": 29953,
+      "usd": 0.00123861,
+      "calls": [
+        {
+          "model": "mistralai/mistral-5-nano",
+          "pin": "mistral/contributor",
+          "provider": "Mistral",
+          "usd": 0.00123861,
+          "input": 1145,
+          "output": 9921,
+          "reasoningTokens": 8999
+        }
+      ]
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "autoclave-steam-sterilizer",
+      "arm": "single-call-two-draft",
+      "mark": "P",
+      "reason": "ok",
+      "draft1Mark": "F",
+      "draft1CollisionPassed": 108,
+      "blockCount": 2,
+      "oneWayPassed": 3,
+      "oneWayTotal": 3,
+      "collisionPassed": 140,
+      "collisionTotal": 140,
+      "elapsedMs": 48045,
+      "usd": 0.001941792,
+      "calls": [
+        {
+          "model": "mistralai/mistral-5-nano",
+          "pin": "mistral/contributor",
+          "provider": "Mistral",
+          "usd": 0.001941792,
+          "input": 1276,
+          "output": 15735,
+          "reasoningTokens": 13580
+        }
+      ]
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "bioreactor-dissolved-oxygen",
+      "arm": "fresh-epistemic-refactor",
+      "mark": "F",
+      "reason": "oracle_mismatch",
+      "draft1Mark": "F",
+      "draft1CollisionPassed": 92,
+      "blockCount": 2,
+      "oneWayPassed": 3,
+      "oneWayTotal": 3,
+      "collisionPassed": 92,
+      "collisionTotal": 140,
+      "elapsedMs": 29204,
+      "usd": 0.00125466,
+      "calls": [
+        {
+          "model": "mistralai/mistral-5-nano",
+          "pin": "mistral/contributor",
+          "provider": "Mistral",
+          "usd": 0.000339624,
+          "input": 1252,
+          "output": 2392,
+          "reasoningTokens": 1459
+        },
+        {
+          "model": "mistralai/mistral-5-nano",
+          "pin": "mistral/contributor",
+          "provider": "Mistral",
+          "usd": 0.000915036,
+          "input": 2298,
+          "output": 6821,
+          "reasoningTokens": 5810
+        }
+      ]
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "lng-boiloff-reliquefier",
+      "arm": "single-call-two-draft",
+      "mark": "P",
+      "reason": "ok",
+      "draft1Mark": "F",
+      "draft1CollisionPassed": 105,
+      "blockCount": 2,
+      "oneWayPassed": 3,
+      "oneWayTotal": 3,
+      "collisionPassed": 140,
+      "collisionTotal": 140,
+      "elapsedMs": 19107,
+      "usd": 0.000796932,
+      "calls": [
+        {
+          "model": "mistralai/mistral-5-nano",
+          "pin": "mistral/contributor",
+          "provider": "Mistral",
+          "usd": 0.000796932,
+          "input": 1146,
+          "output": 6240,
+          "reasoningTokens": 4518
+        }
+      ]
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "proton-cyclotron-beamline",
+      "arm": "direct",
+      "mark": "F",
+      "reason": "oracle_mismatch",
+      "draft1Mark": null,
+      "draft1CollisionPassed": null,
+      "blockCount": 1,
+      "oneWayPassed": 3,
+      "oneWayTotal": 3,
+      "collisionPassed": 124,
+      "collisionTotal": 140,
+      "elapsedMs": 27310,
+      "usd": 0.000981012,
+      "calls": [
+        {
+          "model": "mistralai/mistral-5-nano",
+          "pin": "mistral/contributor",
+          "provider": "Mistral",
+          "usd": 0.000981012,
+          "input": 1286,
+          "output": 7725,
+          "reasoningTokens": 6773
+        }
+      ]
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "railway-pantograph-catenary",
+      "arm": "fresh-epistemic-refactor",
+      "mark": "P",
+      "reason": "ok",
+      "draft1Mark": "P",
+      "draft1CollisionPassed": 140,
+      "blockCount": 2,
+      "oneWayPassed": 3,
+      "oneWayTotal": 3,
+      "collisionPassed": 140,
+      "collisionTotal": 140,
+      "elapsedMs": 19963,
+      "usd": 0.000876156,
+      "calls": [
+        {
+          "model": "mistralai/mistral-5-nano",
+          "pin": "mistral/contributor",
+          "provider": "Mistral",
+          "usd": 0.00046695,
+          "input": 1075,
+          "output": 3515,
+          "reasoningTokens": 2558
+        },
+        {
+          "model": "mistralai/mistral-5-nano",
+          "pin": "mistral/contributor",
+          "provider": "Mistral",
+          "usd": 0.000409206,
+          "input": 2143,
+          "output": 2660,
+          "reasoningTokens": 1728
+        }
+      ]
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "proton-cyclotron-beamline",
+      "arm": "fresh-epistemic-refactor",
+      "mark": "F",
+      "reason": "oracle_mismatch",
+      "draft1Mark": "F",
+      "draft1CollisionPassed": 124,
+      "blockCount": 2,
+      "oneWayPassed": 3,
+      "oneWayTotal": 3,
+      "collisionPassed": 124,
+      "collisionTotal": 140,
+      "elapsedMs": 88308,
+      "usd": 0.003207252,
+      "calls": [
+        {
+          "model": "mistralai/mistral-5-nano",
+          "pin": "mistral/contributor",
+          "provider": "Mistral",
+          "usd": 0.001959252,
+          "input": 1286,
+          "output": 15877,
+          "reasoningTokens": 14874
+        },
+        {
+          "model": "mistralai/mistral-5-nano",
+          "pin": "mistral/contributor",
+          "provider": "Mistral",
+          "usd": 0.001248,
+          "input": 2400,
+          "output": 9560,
+          "reasoningTokens": 8411
+        }
+      ]
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "semiconductor-cmp-polisher",
+      "arm": "direct",
+      "mark": "F",
+      "reason": "oracle_mismatch",
+      "draft1Mark": null,
+      "draft1CollisionPassed": null,
+      "blockCount": 1,
+      "oneWayPassed": 3,
+      "oneWayTotal": 3,
+      "collisionPassed": 137,
+      "collisionTotal": 140,
+      "elapsedMs": 19610,
+      "usd": 0.000759318,
+      "calls": [
+        {
+          "model": "mistralai/mistral-5-nano",
+          "pin": "mistral/contributor",
+          "provider": "Mistral",
+          "usd": 0.000759318,
+          "input": 1159,
+          "output": 5922,
+          "reasoningTokens": 4983
+        }
+      ]
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "aircraft-cabin-outflow",
+      "arm": "single-call-two-draft",
+      "mark": "P",
+      "reason": "ok",
+      "draft1Mark": "F",
+      "draft1CollisionPassed": 34,
+      "blockCount": 2,
+      "oneWayPassed": 3,
+      "oneWayTotal": 3,
+      "collisionPassed": 140,
+      "collisionTotal": 140,
+      "elapsedMs": 36042,
+      "usd": 0.001454688,
+      "calls": [
+        {
+          "model": "mistralai/mistral-5-nano",
+          "pin": "mistral/contributor",
+          "provider": "Mistral",
+          "usd": 0.001454688,
+          "input": 1144,
+          "output": 11722,
+          "reasoningTokens": 9898
+        }
+      ]
+    }
+  ]
+}

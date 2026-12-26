@@ -1,0 +1,52 @@
+{
+  "id": "reverse-scan-precedence",
+  "design": "prospective",
+  "stage": "decision",
+  "field": "Cognitive psychology of serial-position primacy (Murdock 1962) and compiler control-flow dominator trees (Cytron et al. 1991)",
+  "mechanism": "Perform a compact O(k) reverse-paragraph scan from the end of a happy-path-first specification to the start, hoisting late vetoes, emergency latches, pre-step cross-cutting counters, and narrow carve-outs ('unless X') into a 6-to-8 line Dominator Precedence Chain before emitting code.",
+  "hypothesis": "An O(k) bottom-up dominator hoist under 160 words increases full-suite pass rates and 2-way+ collision accuracy on happy-path-first specifications relative to a length-matched 6-to-8 line top-down paragraph summary, while avoiding the O(2^k) token bloat of full Cartesian condition tables.",
+  "trigger": "Before synthesizing a stateful JavaScript reducer from a happy-path-first multi-clause specification where cross-cutting counters and higher-priority safety latches appear in later paragraphs.",
+  "arms": {
+    "direct": "Implement the specified JavaScript function directly from the specification. Output only a single fenced ```js code block.",
+    "top-down-checklist": "Before writing code, write a concise 6-to-8 bullet top-down summary scanning the specification from the first paragraph to the last, noting how each paragraph's rule and state update will be handled (keep the summary under 160 words). Then output the implementation in a single fenced ```js code block.",
+    "bottom-up-dominator-hoist": "Before writing code, scan the specification BACKWARD from the final paragraph to the first and write a concise 6-to-8 line Dominator Precedence Chain (Rank 1 highest-priority latch/veto > Rank 2 > ... > Normal Happy Path): hoist every late override, cross-cutting counter that runs even on rejected/latched steps, and narrow exception-to-exception ('unless X') ahead of normal flow (keep the chain under 160 words). Then emit the implementation following that hoisted guard order in a single fenced ```js code block."
+  },
+  "primary": [
+    "top-down-checklist",
+    "bottom-up-dominator-hoist"
+  ],
+  "tasks": [
+    "wind-turbine-pitch",
+    "cleanroom-airlock-door",
+    "dialysis-ultrafiltration",
+    "craneway-anti-sway",
+    "furnace-purge-ignition",
+    "optical-amplifier-edfa",
+    "automated-toll-gantry",
+    "lithography-wafer-chuck",
+    "marine-thruster-dp",
+    "grain-silo-aeration",
+    "datacenter-ups-transfer",
+    "surgical-laser-shutter"
+  ],
+  "models": [
+    "meta/muse-ember-1.1",
+    "tencent/hy4.1-flash",
+    "deepseek/deepseek-v4.1-flash-1214",
+    "mistralai/mistral-5-nano"
+  ],
+  "repeats": 1,
+  "seed": 196291,
+  "budgetUsd": 0.35,
+  "settings": "OpenRouter with allow_fallbacks: false via single-provider pins meta (meta/muse-ember-1.1, reasoning minimal), tencent/fp8 (tencent/hy4.1-flash, reasoning none), pareto-inference/fp8 (deepseek/deepseek-v4.1-flash-1214, reasoning none), and mistral/contributor (mistralai/mistral-5-nano, reasoning minimal) — each route's minimum supported thinking level per docs/current-pinned-providers.md. Temperature 0.2, max_tokens 24000, fresh single-turn requests, up to 3 concurrent workers in seeded assignment order, strict provider attribution and live USD cost verification.",
+  "source": "Base 11d063d0. Uses research/interventions/dominator-guard-hoisting/cases.mjs (SHA-256 6c020ebc2641d9aeeccd25cb85548ca225cf3cb04916f95d868685d62fae7360) and screen.mjs (SHA-256 92db034927bc3e5c605be6003ec179d9dde8944e6573b160c0b9e7fa5f63122b). Calibrated beforehand on two disjoint tasks (submarine ballast trim & DNSSEC zone signer, 62.5% baseline pass rate, 50.0% on ballast reducer, 0 cutoffs).",
+  "outcome": "Extract the fenced JavaScript block via extractJsCode and execute ~143 multi-step sequences per task against the independent reference oracle in an isolated node:vm context (300ms timeout). Mark P only if every step of every 1-way and 2-way+ collision sequence matches exact return payload and post-state; F on any mismatch or runtime error; I on missing/unparseable function; C on length cutoff. Also record 1-way vs 2-way+ collision sub-vector pass counts.",
+  "criteria": {
+    "minNetGains": 2,
+    "minImprovedTasks": 2,
+    "maxLosses": 1,
+    "maxCostPerPassRatio": 1.35
+  },
+  "decision": "Assess each model independently against top-down-checklist. Advance a model if it satisfies all registered criteria against top-down-checklist and achieves at least as many passes as direct. Retire a model if bottom-up-dominator-hoist incurs strictly more losses than valid gains against top-down-checklist. Hold otherwise.",
+  "limits": "Twelve single-function stateful JavaScript reducers without multi-file repository edits. Single draw per cell (repeats = 1) at temperature 0.2. Minimum supported reasoning effort per endpoint isolates explicit reverse-scan hoisting from unbounded internal thinking loops."
+}

@@ -1,0 +1,47 @@
+{
+  "id": "greenfield-host-seams",
+  "design": "prospective",
+  "stage": "decision",
+  "field": "Analytical chemistry and molecular bioassay quality control (MIQE spiked amplification controls / Method of Standard Additions)",
+  "mechanism": "Before accepting finish on a greenfield build+test submission, execute the author's own runTests(solve) against up to 12 deterministic zero-LLM spiked mutants of solve (relational boundary shifts, comparator direction flips, unit offsets, cleanup/cache-eviction bypasses, and guard bypasses). Refuse finish once with the exact surviving spiked lines when >= 1 spike survives, or accept in 1 turn when 0 spikes survive.",
+  "hypothesis": "Zero-token bioassay spiking increases independent exhaustive oracle pass rates over both the standard 1-turn-when-green test-gate baseline and a matched 2-turn blind-self-recheck active control by localizing unexercised boundary, rollback, and host-cache branches while skipping Turn 2 when the Turn 1 assay already kills all spikes. Equivalent-mutant false alarms could cause harm if they induce Turn 2 edits that spoil a passing Turn 1 implementation.",
+  "trigger": "At finish-gate evaluation on greenfield JavaScript functions integrating with pre-loaded stateful host primitives where no pre-edit HEAD test failure (red-on-old) exists.",
+  "arms": {
+    "test-gate": "Accept finish immediately if runTests(solve) passes in node:vm; otherwise refuse finish once with the thrown error for Turn 2 repair.",
+    "blind-self-recheck": "If runTests(solve) throws, refuse finish once with the error; if runTests(solve) passes, hold finish once anyway and prompt a full second-pass review of solve and runTests against all specification boundaries, host contracts, tie-breakers, and rollback rules.",
+    "spiked-assay-gate": "If runTests(solve) throws, refuse finish once with the error; if runTests(solve) passes, run spiker.mjs (0 LLM tokens, up to 12 line-diversified spikes). Accept finish in 1 turn if 0 spikes survive; otherwise refuse finish once and report the exact surviving spiked lines and operators for Turn 2 repair."
+  },
+  "primary": ["blind-self-recheck", "spiked-assay-gate"],
+  "tasks": [
+    "escrow-batch",
+    "concurrency-pool",
+    "sliding-dedup",
+    "snapshot-mvcc",
+    "circuit-gate",
+    "tree-budget",
+    "rate-cascade",
+    "dependency-dag",
+    "reactive-sheet",
+    "undo-journal"
+  ],
+  "models": [
+    "meta/muse-ember-1.1",
+    "tencent/hy4.1-flash",
+    "deepseek/deepseek-v4.1-flash-1214",
+    "mistralai/mistral-5-nano"
+  ],
+  "repeats": 1,
+  "seed": 202612261,
+  "settings": "Pinned OpenRouter single-provider routes (meta -> Meta, tencent/fp8 -> Tencent, pareto-inference/fp8 -> Pareto Inference, mistral/contributor -> Mistral) with allow_fallbacks: false, temperature 0.2, max_tokens 24000, minimum supported reasoning effort per endpoint (minimal on Muse Ember 1.1 and Mistral 5 Nano; none on Tencent HY4.1 Flash and DeepSeek V4.1 Flash 1214), fenced ```js``` extraction, concurrency 3 in paired.mjs scheduled order.",
+  "budgetUsd": 0.42,
+  "source": "Based on bc5ae46c. Uses spiker.mjs (SHA-256 2108c4f4bfedd4d74721b304d4b6c93b7c8a5c8bd94f20fbe47fcee2d0d86b53) and tasks.mjs (SHA-256 b496e24e15bd18c85a458eb6679798109b6b5dec1568947d86f266330b21eb4f), calibrated beforehand on two strictly disjoint scratch tasks (37.5% test-gate baseline, 0 cutoffs).",
+  "outcome": "Grade final extracted solve(input) against the hidden 26-vector deterministic reference oracle per task in tasks.mjs (never exposed to the model or spiker.mjs). Mark P only if all 26 test vectors match deepStrictEqual; C on final-turn length cutoff; I on missing or uncompilable JS block; F on any runtime exception or output mismatch.",
+  "criteria": {
+    "minNetGains": 2,
+    "minImprovedTasks": 2,
+    "maxLosses": 1,
+    "maxCostPerPassRatio": 1.25
+  },
+  "decision": "Advance a model to multi-file Pi build trials only if spiked-assay-gate reaches promising status under criteria against blind-self-recheck AND strictly exceeds test-gate in pass count. Retire a model if status is harmful against blind-self-recheck or if spiked-assay-gate scores strictly fewer passes than test-gate. Hold otherwise.",
+  "limits": "Ten single-module greenfield JavaScript tasks against encapsulated in-memory host classes with one draw per model/task/arm pair. Syntactic micro-spikes do not cover missing whole feature branches that have no corresponding lines in solve, and single-file node:vm execution does not measure multi-file shell test latency."
+}
