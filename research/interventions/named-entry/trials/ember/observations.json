@@ -1,0 +1,26 @@
+{
+  "date": "2026-12-26",
+  "planHash": "02bea8acc1bbd731998fd47b10d779b859c25248d616fa86656c92dd4e8bdebe",
+  "outcomes": [
+    {"model":"meta/muse-ember-1.1","repeat":1,"task":"binary","arm":"full","call":{"provider":"Meta","model":"meta/muse-ember-1.1","usd":0.00014791,"input":763,"output":270,"ms":1286},"usd":0.00014791,"mark":"P"},
+    {"model":"meta/muse-ember-1.1","repeat":1,"task":"profile","arm":"named","call":{"provider":"Meta","model":"meta/muse-ember-1.1","usd":0.00010066,"input":88,"output":270,"ms":1287},"usd":0.00010066,"mark":"P"},
+    {"model":"meta/muse-ember-1.1","repeat":1,"task":"profile","arm":"full","call":{"provider":"Meta","model":"meta/muse-ember-1.1","usd":0.00017192,"input":761,"output":339,"ms":1590},"usd":0.00017192,"mark":"P"},
+    {"model":"meta/muse-ember-1.1","repeat":1,"task":"smoke","arm":"full","call":{"provider":"Meta","model":"meta/muse-ember-1.1","usd":0.00013335,"input":765,"output":228,"ms":1450},"usd":0.00013335,"mark":"P"},
+    {"model":"meta/muse-ember-1.1","repeat":1,"task":"binary","arm":"named","call":{"provider":"Meta","model":"meta/muse-ember-1.1","usd":0.00010549,"input":92,"output":283,"ms":1400},"usd":0.00010549,"mark":"P"},
+    {"model":"meta/muse-ember-1.1","repeat":1,"task":"report","arm":"full","call":{"provider":"Meta","model":"meta/muse-ember-1.1","usd":0.0002149,"input":760,"output":462,"ms":1386},"usd":0.0002149,"mark":"P"},
+    {"model":"meta/muse-ember-1.1","repeat":1,"task":"adapter","arm":"full","call":{"provider":"Meta","model":"meta/muse-ember-1.1","usd":0.0001372,"input":770,"output":238,"ms":1542},"usd":0.0001372,"mark":"P"},
+    {"model":"meta/muse-ember-1.1","repeat":1,"task":"plugin","arm":"full","call":{"provider":"Meta","model":"meta/muse-ember-1.1","usd":0.00016513,"input":769,"output":318,"ms":1282},"usd":0.00016513,"mark":"P"},
+    {"model":"meta/muse-ember-1.1","repeat":1,"task":"plugin","arm":"named","call":{"provider":"Meta","model":"meta/muse-ember-1.1","usd":0.00012334,"input":102,"output":332,"ms":1186},"usd":0.00012334,"mark":"P"},
+    {"model":"meta/muse-ember-1.1","repeat":1,"task":"adapter","arm":"named","call":{"provider":"Meta","model":"meta/muse-ember-1.1","usd":0.00011508,"input":104,"output":308,"ms":1154},"usd":0.00011508,"mark":"P"},
+    {"model":"meta/muse-ember-1.1","repeat":1,"task":"setup","arm":"full","call":{"provider":"Meta","model":"meta/muse-ember-1.1","usd":0.00020748,"input":769,"output":439,"ms":1549},"usd":0.00020748,"mark":"P"},
+    {"model":"meta/muse-ember-1.1","repeat":1,"task":"pack","arm":"full","call":{"provider":"Meta","model":"meta/muse-ember-1.1","usd":0.000119,"input":770,"output":186,"ms":858},"usd":0.000119,"mark":"P"},
+    {"model":"meta/muse-ember-1.1","repeat":1,"task":"report","arm":"named","call":{"provider":"Meta","model":"meta/muse-ember-1.1","usd":0.00014924,"input":87,"output":409,"ms":1427},"usd":0.00014924,"mark":"P"},
+    {"model":"meta/muse-ember-1.1","repeat":1,"task":"setup","arm":"named","call":{"provider":"Meta","model":"meta/muse-ember-1.1","usd":0.00015743,"input":99,"output":430,"ms":1733},"usd":0.00015743,"mark":"P"},
+    {"model":"meta/muse-ember-1.1","repeat":1,"task":"smoke","arm":"named","call":{"provider":"Meta","model":"meta/muse-ember-1.1","usd":0.0001001,"input":90,"output":268,"ms":1610},"usd":0.0001001,"mark":"P"},
+    {"model":"meta/muse-ember-1.1","repeat":1,"task":"schema","arm":"named","call":{"provider":"Meta","model":"meta/muse-ember-1.1","usd":0.00009394,"input":87,"output":251,"ms":937},"usd":0.00009394,"mark":"P"},
+    {"model":"meta/muse-ember-1.1","repeat":1,"task":"schema","arm":"full","call":{"provider":"Meta","model":"meta/muse-ember-1.1","usd":0.00015484,"input":762,"output":290,"ms":1079},"usd":0.00015484,"mark":"P"},
+    {"model":"meta/muse-ember-1.1","repeat":1,"task":"pack","arm":"named","call":{"provider":"Meta","model":"meta/muse-ember-1.1","usd":0.00009142,"input":101,"output":241,"ms":1478},"usd":0.00009142,"mark":"P"},
+    {"model":"meta/muse-ember-1.1","repeat":1,"task":"alias","arm":"full","call":{"provider":"Meta","model":"meta/muse-ember-1.1","usd":0.0001302,"input":765,"output":219,"ms":989},"usd":0.0001302,"mark":"P"},
+    {"model":"meta/muse-ember-1.1","repeat":1,"task":"alias","arm":"named","call":{"provider":"Meta","model":"meta/muse-ember-1.1","usd":0.00009191,"input":93,"output":244,"ms":1178},"usd":0.00009191,"mark":"P"}
+  ]
+}
