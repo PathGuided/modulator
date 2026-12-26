@@ -383,7 +383,7 @@ Claude Code sessions [do the same](adapters/claude-code-adapter.md#after-a-compa
 
 ### Project checks at start
 
-In Pi and DSH, `environment-facts` also tells the model which checks the project's files show, so it does not have to look for them. For example:
+In Pi, DSH and OpenCode, `environment-facts` also tells the model which checks the project's files show, so it does not have to look for them. For example:
 
 ```text
 node v24.9.0; git clean on main
@@ -402,7 +402,8 @@ Makefile targets: check
 | `mix.exs` | `mix test` |
 | `Makefile` | Names of targets, chosen like script names |
 
-- Modulator reads these files and runs nothing. It does not know whether the tools are installed or the checks pass. It never shows the commands inside a script.
+- In standalone OpenCode, Modulator runs `node --version` on the project’s `PATH` and omits the version if it cannot read it.
+- Modulator reads these files without running the checks. It does not know whether the tools are installed or the checks pass. It never shows the commands inside a script.
 - In a subfolder, it uses the nearest file of each kind that has a check, up to the root of the checkout, and shows where it is, as in `../../package.json`. It does not look in folders below the one where the session starts.
 - The facts are at most 640 bytes, with up to six names per file. A file over 256 KiB, a link that leaves the checkout, or a name that is longer than 32 characters or has characters other than letters, digits, `_`, `-` and `:` is skipped. If reading takes more than 400 ms, no checks are listed.
 - The list is made once, at the start. If you change these files during the session, it stays as it was.
