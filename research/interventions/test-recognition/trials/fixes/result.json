@@ -1,0 +1,205 @@
+{
+  "planHash": "6dac8fbc0de7addd80b1163526af689d080eda5446845def089ac0ad1754926a",
+  "date": "2026-12-26",
+  "scores": [
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "all",
+      "marks": "PPPPPPPPPPPP",
+      "usd": 0.001656722
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "residual",
+      "marks": "PPPPPPPPPPPP",
+      "usd": 0.001301774
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "all",
+      "marks": "PPPPCPCCCPPP",
+      "usd": 0.0016473405000000001
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "residual",
+      "marks": "PPPPPCCPCPPP",
+      "usd": 0.0014193905
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "all",
+      "marks": "PPPPPPCPPPPP",
+      "usd": 0.0012003336
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "residual",
+      "marks": "PPPPPPPPPPPP",
+      "usd": 0.0009076617
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "all",
+      "marks": "PPPPPPPPPPFP",
+      "usd": 0.000638664
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "residual",
+      "marks": "PPPPPPPFPPPP",
+      "usd": 0.000595128
+    }
+  ],
+  "byModel": {
+    "meta/muse-ember-1.1": {
+      "all": {
+        "passes": 12,
+        "usd": 0.001656722,
+        "perPass": 0.00013806016666666668,
+        "completePairs": 6,
+        "detections": 6,
+        "cleanFalseAlarms": 0,
+        "wrongWitnesses": 0,
+        "missedByZero": 0,
+        "cutoffs": 0,
+        "invalid": 0,
+        "marks": "PPPPPPPPPPPP"
+      },
+      "residual": {
+        "passes": 12,
+        "usd": 0.001301774,
+        "perPass": 0.00010848116666666665,
+        "completePairs": 6,
+        "detections": 6,
+        "cleanFalseAlarms": 0,
+        "wrongWitnesses": 0,
+        "missedByZero": 0,
+        "cutoffs": 0,
+        "invalid": 0,
+        "marks": "PPPPPPPPPPPP"
+      },
+      "gains": [],
+      "losses": [],
+      "ratio": 0.7857528299859601,
+      "decision": "hold",
+      "finding": "Filtering changed passes from 12 to 12 of 12 and complete pairs from 6 to 6.",
+      "next": "Separate errors in judging a single prediction from errors in searching a list."
+    },
+    "tencent/hy4.1-flash": {
+      "all": {
+        "passes": 8,
+        "usd": 0.0016473405000000001,
+        "perPass": 0.00020591756250000002,
+        "completePairs": 3,
+        "detections": 5,
+        "cleanFalseAlarms": 0,
+        "wrongWitnesses": 0,
+        "missedByZero": 0,
+        "cutoffs": 4,
+        "invalid": 0,
+        "marks": "PPPPCPCCCPPP"
+      },
+      "residual": {
+        "passes": 9,
+        "usd": 0.0014193905,
+        "perPass": 0.00015771005555555555,
+        "completePairs": 3,
+        "detections": 5,
+        "cleanFalseAlarms": 0,
+        "wrongWitnesses": 0,
+        "missedByZero": 0,
+        "cutoffs": 3,
+        "invalid": 0,
+        "marks": "PPPPPCCPCPPP"
+      },
+      "gains": [
+        "pidraft-correct",
+        "dshdraft-buggy"
+      ],
+      "losses": [
+        "pidraft-buggy"
+      ],
+      "ratio": 0.7658892890962399,
+      "decision": "hold",
+      "finding": "Filtering changed passes from 8 to 9 of 12 and complete pairs from 3 to 3.",
+      "next": "Separate errors in judging a single prediction from errors in searching a list."
+    },
+    "deepseek/deepseek-v4.1-flash-1214": {
+      "all": {
+        "passes": 11,
+        "usd": 0.0012003336,
+        "perPass": 0.00010912123636363636,
+        "completePairs": 5,
+        "detections": 6,
+        "cleanFalseAlarms": 0,
+        "wrongWitnesses": 0,
+        "missedByZero": 0,
+        "cutoffs": 1,
+        "invalid": 0,
+        "marks": "PPPPPPCPPPPP"
+      },
+      "residual": {
+        "passes": 12,
+        "usd": 0.0009076617,
+        "perPass": 0.000075638475,
+        "completePairs": 6,
+        "detections": 6,
+        "cleanFalseAlarms": 0,
+        "wrongWitnesses": 0,
+        "missedByZero": 0,
+        "cutoffs": 0,
+        "invalid": 0,
+        "marks": "PPPPPPPPPPPP"
+      },
+      "gains": [
+        "dshdraft-correct"
+      ],
+      "losses": [],
+      "ratio": 0.6931599890230515,
+      "decision": "advance",
+      "finding": "Filtering changed passes from 11 to 12 of 12 and complete pairs from 5 to 6.",
+      "next": "Check generalization with natural candidate generation and execution costs."
+    },
+    "mistralai/mistral-5-nano": {
+      "all": {
+        "passes": 11,
+        "usd": 0.000638664,
+        "perPass": 0.00005806036363636364,
+        "completePairs": 5,
+        "detections": 6,
+        "cleanFalseAlarms": 1,
+        "wrongWitnesses": 0,
+        "missedByZero": 0,
+        "cutoffs": 0,
+        "invalid": 0,
+        "marks": "PPPPPPPPPPFP"
+      },
+      "residual": {
+        "passes": 11,
+        "usd": 0.000595128,
+        "perPass": 0.000054102545454545454,
+        "completePairs": 5,
+        "detections": 5,
+        "cleanFalseAlarms": 0,
+        "wrongWitnesses": 0,
+        "missedByZero": 1,
+        "cutoffs": 0,
+        "invalid": 0,
+        "marks": "PPPPPPPFPPPP"
+      },
+      "gains": [
+        "client-correct"
+      ],
+      "losses": [
+        "dshdraft-buggy"
+      ],
+      "ratio": 0.9318327007628424,
+      "decision": "hold",
+      "finding": "Filtering changed passes from 11 to 11 of 12 and complete pairs from 5 to 5.",
+      "next": "Separate errors in judging a single prediction from errors in searching a list."
+    }
+  },
+  "finding": "Filtering qualified on 1 of 4 routes.",
+  "next": "Check both faulty and clean outcomes before pursuing a model profile."
+}

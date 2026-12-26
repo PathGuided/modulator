@@ -1,6 +1,6 @@
 # Can execution narrow the reviewer’s job?
 
-**Hold.** Filtering lowered cost per correct review on all four routes in the first screen. Three met the full rule. None met the full rule on new contracts. Asking two quick reviewers to agree also let wrong answers through.
+**Advance DeepSeek for a further check on historical changes.** Filtering lowered cost per correct review on all four routes in the first screen. Three met the full rule. None met the full rule on new contracts. Asking two quick reviewers to agree also let wrong answers through.
 
 ## Remove satisfied expectations
 
@@ -18,6 +18,10 @@ The [prompt](screen.mjs) asks for one qualifying ID, or 0 if none qualify. Both 
 The [first screen](trials/menu/result.json) qualified HY, DeepSeek and Nano. On [eight new contracts](trials/fresh/result.json), HY recovered four reviews but lost the clean retry case to a cutoff. The [rule](trials/fresh/plan.json) disallows even one lost pass. Ember preserved every pass but fell short of the savings threshold. The provider reported 1,063 completion tokens for one Ember cutoff despite a requested cap of 1,024. The failed call and full charge remain in the score.
 
 With [reasoning disabled](trials/speed/result.json), HY went from 4 to 6 passes and DeepSeek from 4 to 5 on the new cases. Even filtered, they falsely flagged 6 and 3 of the 8 clean implementations respectively. Only these two pinned routes support that setting.
+
+## Historical transfer
+
+[Six historical behaviors](../reusable-expectations/README.md#historical-fixes) supplied twelve new reviews per route, using independent calls from the reuse experiment. The [transfer screen](trials/fixes/result.json) qualified DeepSeek only. It recovered the clean DSH verdict after a cutoff, moved from 11 to 12 passes and saved 31% per pass. Ember held 12 passes and saved 21%. HY moved from 8 to 9 but lost the faulty Pi verdict. Nano stayed at 11 with one gain and one loss. DeepSeek’s earlier regression on the new synthetic tasks still warrants a larger sample.
 
 ## Escalate on disagreement
 

@@ -4,12 +4,13 @@ import { study, read } from './screen.mjs';
 import { routes } from '../source-twins/probe.mjs';
 import { assignments, score } from '../../trials/paired.mjs';
 
+import { cases as history } from '../reusable-expectations/history/index.mjs';
 import * as rotation from './rotation.mjs';
 import { policies } from './policies.mjs';
 
 export function replay(plan,log) {
   const rotating = plan.id==='rotation';
-  const {tasks,prompt,grade} = rotating ? rotation : study(plan.id==='menu' ? undefined : cases);
+  const {tasks,prompt,grade} = rotating ? rotation : study(plan.id==='menu' ? undefined : plan.id==='fixes' ? history : cases);
   assert.deepEqual(plan.tasks,tasks);
   const {jobs} = assignments(plan);
   const card = score(plan,log);
@@ -68,7 +69,7 @@ export function replay(plan,log) {
 }
 
 if (import.meta.main) {
-  for (const id of ['menu','fresh','speed','rotation']) {
+  for (const id of ['menu','fresh','speed','rotation','fixes']) {
     const actual = replay(read(id,'plan'),read(id,'observations'));
     assert.deepEqual(actual,read(id,'result'));
     console.log(id,actual.finding);

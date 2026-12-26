@@ -10,6 +10,7 @@ export const read = (id,file) => JSON.parse(readFileSync(new URL('./trials/'+id+
 export function replay(plan,log) {
   const cases = sets[plan.id];
   const tasks = cases.map(c=>c.id);
+  const required = Math.ceil(.9*tasks.length);
   assert.deepEqual(plan.tasks,tasks);
   const card = score(plan,log);
   const {jobs} = assignments(plan);
@@ -49,11 +50,14 @@ export function replay(plan,log) {
     const gains = changed(reuse,direct), losses = changed(direct,reuse);
     const exact = cases.filter(c=>rows.find(r=>r.task===c.id && r.arm==='reuse').answers.mask===c.valid.map(Number).join('')).length;
     const ratio = direct.perPass && reuse.perPass ? reuse.perPass/direct.perPass : null;
-    const advance = reuse.passes>=9 && !losses.length && !reuse.falseAlarms &&
-      reuse.detections>=direct.detections && exact>=9 && ratio!==null && ratio<=.75;
+    const advance = reuse.passes>=required && !losses.length && !reuse.falseAlarms &&
+      reuse.detections>=direct.detections && exact>=required && ratio!==null && ratio<=.75;
     byModel[model] = {direct,reuse,gains,losses,exact,ratio,decision:advance?'advance':'hold',
-      finding:'Complete pairs changed from '+direct.passes+' to '+reuse.passes+' of ten. '+exact+' masks were fully correct.',
-      next:advance?(plan.id==='twins'?'Repeat with varied numbers of valid expectations on unrelated tasks.':'Measure reuse on executable regression tests across real revisions.'):'Check for systematic errors before reusing a predicted reference.'};
+      finding:'Complete pairs changed from '+direct.passes+' to '+reuse.passes+' of '+(tasks.length===10?'ten':tasks.length)+'. '+exact+' masks were fully correct.',
+      next:!advance?'Check for systematic errors before reusing a predicted reference.':
+        plan.id==='twins'?'Repeat with varied numbers of valid expectations on unrelated tasks.':
+        plan.id==='varied'?'Measure reuse on executable regression tests across real revisions.':
+        'Test naturally generated candidate examples on unrelated repositories.'};
   }
   const n = Object.values(byModel).filter(r=>r.decision==='advance').length;
   return {...card,byModel,finding:'Reusable judgments qualified on '+n+' of '+plan.models.length+' routes.',
