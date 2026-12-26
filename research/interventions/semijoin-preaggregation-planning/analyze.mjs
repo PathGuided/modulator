@@ -25,8 +25,8 @@ function summarizeArm(rows) {
     passes,
     fanOutExactnessOk: count(rows, (r) => r.fanOutExactnessOk),
     linearScaleOk: count(rows, (r) => r.linearScaleOk),
-    relationalFanOutFails: count(rows, (r) => r.failureKind === 'relational_fanout_or_semijoin_error'),
-    quadraticTimeoutFails: count(rows, (r) => r.failureKind === 'quadratic_scale_timeout'),
+    exactnessFailures: count(rows, (r) => r.mark === 'F' && !r.fanOutExactnessOk),
+    scaleOnlyFailures: count(rows, (r) => r.mark === 'F' && r.fanOutExactnessOk && !r.linearScaleOk),
     nestedScanHeuristicCount: count(rows, (r) => r.usesNestedArrayScanHeuristic),
     cutoffs: count(rows, (r) => r.mark === 'C'),
     invalid: count(rows, (r) => r.mark === 'I'),
@@ -107,6 +107,9 @@ export function analyze(log, trialId = 'fanout-safe-linear-relational-joins') {
   let pooledAdvScale = 0;
   let pooledSjScale = 0;
 
+  // The log contains call durations but no scale timings to rescore at 220 ms.
+  const deviation = `The original grader allowed 1,400 ms for eight queries, leaving the registered 220 ms limit unverified.`;
+  const next = 'Repeat with an explicit integer distinct count and record scale timings under the registered 220 ms limit.';
   const byModel = {};
   for (const m of assessments) {
     const sums = armSummaries[m.model];
@@ -124,13 +127,6 @@ export function analyze(log, trialId = 'fanout-safe-linear-relational-joins') {
     pooledAdvScale += adv.linearScaleOk;
     pooledSjScale += sj.linearScaleOk;
 
-    let decision = 'hold';
-    if (m.status === 'promising' && sj.passes >= adv.passes) {
-      decision = 'advance';
-    } else if (m.losses > m.validGains || sj.passes < Math.min(dir.passes, adv.passes)) {
-      decision = 'retire';
-    }
-
     const ratioStr =
       m.costPerPass !== null && m.controlCost !== null
         ? `${(m.costPerPass / m.controlCost).toFixed(2)}x`
@@ -147,14 +143,9 @@ export function analyze(log, trialId = 'fanout-safe-linear-relational-joins') {
           m.costPerPass !== null && m.controlCost !== null ? m.costPerPass / m.controlCost : null,
         reasons: m.reasons,
       },
-      decision,
-      finding: `Passes out of 10: ${dir.passes} (direct: exact ${dir.fanOutExactnessOk}/10, scale ${dir.linearScaleOk}/10), ${adv.passes} (query-correctness-scale-advice: exact ${adv.fanOutExactnessOk}/10, scale ${adv.linearScaleOk}/10), and ${sj.passes} (eager-preagg-hash-semijoin: exact ${sj.fanOutExactnessOk}/10, scale ${sj.linearScaleOk}/10; +${m.validGains} valid / -${m.losses} vs direct, +${sj.gainsVsAdvice}/-${sj.lossesVsAdvice} vs advice, cost/pass ratio ${ratioStr}).`,
-      next:
-        decision === 'advance'
-          ? 'Advance Bernstein-Chiu semijoin and Yan-Larson eager pre-aggregation prompting to multi-file analytics and reconciliation services on this route.'
-          : decision === 'retire'
-            ? 'Retire explicit semijoin pre-aggregation prompting on this route due to regressions below control.'
-            : 'Hold Bernstein-Chiu semijoin and Yan-Larson eager pre-aggregation prompting on this route; evaluate SQL/ORM query-builder tasks.',
+      decision: 'hold',
+      finding: `${deviation} Recorded passes out of 10: ${dir.passes} (direct: exact ${dir.fanOutExactnessOk}/10, scale ${dir.linearScaleOk}/10), ${adv.passes} (query-correctness-scale-advice: exact ${adv.fanOutExactnessOk}/10, scale ${adv.linearScaleOk}/10), and ${sj.passes} (eager-preagg-hash-semijoin: exact ${sj.fanOutExactnessOk}/10, scale ${sj.linearScaleOk}/10; +${m.validGains} valid / -${m.losses} vs direct, +${sj.gainsVsAdvice}/-${sj.lossesVsAdvice} vs advice, cost/pass ratio ${ratioStr}).`,
+      next,
     };
   }
 
@@ -163,8 +154,8 @@ export function analyze(log, trialId = 'fanout-safe-linear-relational-joins') {
   const result = {
     ...card,
     byModel,
-    finding: `Pooled dual-gate relational passes across 30 cells/arm: ${pooledDir}/30 direct (exact ${pooledDirExact}/30, scale ${pooledDirScale}/30), ${pooledAdv}/30 query-correctness-scale-advice (exact ${pooledAdvExact}/30, scale ${pooledAdvScale}/30), and ${pooledSj}/30 eager-preagg-hash-semijoin (exact ${pooledSjExact}/30, scale ${pooledSjScale}/30). Route decisions: ${decisionsSummary}.`,
-    next: 'Gate eager pre-aggregation strictly on decomposable per-relation aggregates (excluding cross-child correlated predicates where independent pre-aggregation drops tuple-pair coupling) and evaluate SQL/ORM analytics repositories.',
+    finding: `${deviation} Pooled recorded passes across 30 cells/arm: ${pooledDir}/30 direct (exact ${pooledDirExact}/30, scale ${pooledDirScale}/30), ${pooledAdv}/30 query-correctness-scale-advice (exact ${pooledAdvExact}/30, scale ${pooledAdvScale}/30), and ${pooledSj}/30 eager-preagg-hash-semijoin (exact ${pooledSjExact}/30, scale ${pooledSjScale}/30). Route decisions: ${decisionsSummary}.`,
+    next,
   };
 
   summarize(plan, result);

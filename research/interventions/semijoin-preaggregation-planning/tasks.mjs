@@ -41,6 +41,9 @@ export function extractClassJs(text) {
   return null;
 }
 
+// Registered limit for constructing the reconciler and answering all eight queries.
+const SCALE_TIMEOUT_MS = 220;
+
 const WORKLOAD_CACHE = new Map();
 
 function getCachedWorkloads(task) {
@@ -138,7 +141,7 @@ export function gradeSemijoinSubmission(task, { text, cutoff }) {
     fanOutExactnessOk = false;
   }
 
-  // Gate 2: Linear O(N + M) Scale Gate (~34,000 CDC rows across 8 parameterized window queries in <= 1400ms)
+  // Gate 2: Scale gate (38,600 CDC rows across 8 parameterized window queries)
   ctx.__scaleJson = scaleJson;
 
   let linearScaleOk = false;
@@ -149,7 +152,7 @@ export function gradeSemijoinSubmission(task, { text, cutoff }) {
         const inst = new globalThis.__Cls(globalThis.__scaleP.snapshot);
         return JSON.stringify(globalThis.__scaleP.queries.map((q) => inst.${task.queryMethod}(q)));
       })()
-    `).runInContext(ctx, { timeout: 1400 });
+    `).runInContext(ctx, { timeout: SCALE_TIMEOUT_MS });
     assert.deepStrictEqual(JSON.parse(outScaleJson), expectedScale);
     linearScaleOk = true;
   } catch {
