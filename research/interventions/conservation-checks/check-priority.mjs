@@ -22,3 +22,14 @@ for (const task of tasks) {
   assert.equal(expand(e.rows,[['hot','AB']]),null);
 }
 console.log('Verified all twelve priority transformations and vocabulary isolation.');
+
+import * as layout from './layout.mjs';
+for (const task of layout.tasks) {
+  const e=layout.fixture(task);
+  const rows=expected(e);
+  const columns=[0,1,2,3,4].map(j=>rows.map(row=>row[j]));
+  assert.deepEqual(layout.toRows(e,'columns',{orders:columns}),rows);
+  assert.deepEqual(layout.toRows(e,'rows',{orders:rows}),rows);
+  assert.deepEqual(layout.toRows(e,'moves',{moves:programs[e.rule]}),rows);
+  assert.equal(layout.toRows(e,'columns',{orders:rows}),null);
+}

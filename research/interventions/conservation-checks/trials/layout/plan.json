@@ -1,0 +1,43 @@
+{
+  "id": "layout",
+  "design": "prospective",
+  "stage": "decision",
+  "field": "Operational semantics and bounded instruction sets",
+  "mechanism": "On the same inputs, compare writing final IDs by column, writing IDs by row and supplying ordered conditional moves. The harness converts each to the same ordered JSON rows.",
+  "hypothesis": "Transposing the response explains some of the observed gap. Moves preserve correct files and reduce errors or charges versus columns. Compare rows as a competing simplification.",
+  "trigger": "Reorder the five fallback IDs on each of eight projects. Twelve new instructions. Same flag and project inputs for both arms.",
+  "arms": {
+    "columns": "Write five final priority columns, projects in original order.",
+    "rows": "Write eight final project rows in original order.",
+    "moves": "Return at most eight conditional instructions in the closed vocabulary."
+  },
+  "primary": [
+    "columns",
+    "moves"
+  ],
+  "tasks": [
+    "layout-1",
+    "layout-2",
+    "layout-3",
+    "layout-4",
+    "layout-5",
+    "layout-6",
+    "layout-7",
+    "layout-8",
+    "layout-9",
+    "layout-10",
+    "layout-11",
+    "layout-12"
+  ],
+  "models": [
+    "meta/muse-ember-1.1"
+  ],
+  "repeats": 1,
+  "seed": 780134,
+  "settings": "OpenRouter via Meta pinned with no fallback, low reasoning, temperature 0.3, 8192 output tokens on both arms, four workers, paired shuffled schedule, fresh single turns, no retries.",
+  "budgetUsd": 0.24,
+  "source": "f32d6c0 plus layout.mjs and check-priority.mjs registered before collection. Same twelve instruction templates as priority with freshly shuffled IDs and project order. The direct and transposed controls require exact matrix dimensions.",
+  "outcome": "Exact file after applying edits, preserving project and priority order. F wrong or blocked, I invalid schema or moves, C cutoff. Include all charges, paired gains, losses, savings per pass and cheaper joint passes.",
+  "decision": "Replicate on Ember only with zero lost passes, no increase in wrong writes, and either two extra passes without higher cost per pass or >=25% savings per pass with >=10 passes and >=6 cheaper joint passes. Report whether gains fix valid errors. Stop dispatch on route, budget, billing or transport failure. No runtime changes. The reference for the primary decision is columns. Report the same contrasts for rows vs columns and moves vs rows as secondary. Do not attribute the gain to moves alone when rows recover it.",
+  "limits": "Follow-up selected after the gap between operations and priority. Same model, related rules, one draw per ticket. Fresh data on reused instructions is a sensitivity check, not independent replication. No local compute cost."
+}
