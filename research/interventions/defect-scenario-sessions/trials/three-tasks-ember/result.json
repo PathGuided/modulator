@@ -1,0 +1,27 @@
+{
+  "planHash": "755d31644a91b0a7c6f8cc045a127beae3fbefbf3354a638896d7d0b1e406f50",
+  "date": "2026-12-26",
+  "scores": [
+    {
+      "model": "openrouter-meta/meta/muse-ember-1.1",
+      "arm": "review-twice",
+      "marks": "FFPPPPFPPFPP",
+      "usd": 1.2315
+    },
+    {
+      "model": "openrouter-meta/meta/muse-ember-1.1",
+      "arm": "scenarios-then-review",
+      "marks": "PPPPPPPPFFFP",
+      "usd": 1.0613
+    }
+  ],
+  "byModel": {
+    "openrouter-meta/meta/muse-ember-1.1": {
+      "decision": "hold",
+      "finding": "Nine of twelve builds were accepted after the defect-class sessions and the review, eight of twelve after two reviews. Held by the rule in the plan, which asked for three more and no fewer on any task. By task, defect-class sessions against two reviews: `dev-js-1` three of four against one, `dev-js-2` three against three, `dev-ts-2` three against four. The sessions cost $1.06 against $1.23; the twelve builds cost $0.55 and belong to neither arm. Three builds were accepted before any second session. Where a build had a defect of a named class the named session repaired it: the session from the tables repaired all three validator builds rejected on the check the tables describe, in 2.2 to 2.8 minutes each, where two reviews repaired one; the failed-write session repaired the one outbox build rejected on that check, which two reviews did not. On the two tasks that keep nothing in files the failed-write session found that out and stopped without a change, within a minute, on seven of eight builds; on one `dev-ts-2` build it went on to test an operation that throws part-way, changed the code, and the build was accepted afterwards. On the outbox task it changed code in all four builds; the two accepted ones stayed accepted. Two builds were lost to a named session. On `dev-ts-2` the session from the tables changed a build the grader accepted, the grader rejected it from then on, and the review did not recover it; the same session added a failing check to a second build, which a later session repaired. On `dev-js-2` the failed-write session added a failure in a crash-recovery check to a build rejected on a command-line check; the review then repaired the command-line check and not the new one, while in the other arm the first review repaired that build. The fourth validator build wrote nothing in its build session; both arms then built it in the second stage and both ended rejected.",
+      "next": "Running both procedures on every build is not supported: the repairs repeat, and the two losses cancel most of them. Both losses come from a session that had nothing of its own class to find and changed working code anyway. The next step is a condition for starting each session that needs no grader. For the tables that is a check of the rows before any build sees them, since on `dev-ts-2` six of 59 rows disagree with the reference solution; for the failed-write session it is a rule that it may change code only where a retry after a failure differs from a clean run."
+    }
+  },
+  "finding": "Over twelve fresh builds of three tasks, a session from acceptance tables, a session on failed writes and one review left nine accepted builds; two reviews left eight at slightly higher cost. Held by the rule in the plan. The named sessions repaired all four builds that had a defect of their class, and each of them also cost one build that had none.",
+  "next": "Running both procedures on every build is not supported: the repairs repeat, and the two losses cancel most of them. Both losses come from a session that had nothing of its own class to find and changed working code anyway. The next step is a condition for starting each session that needs no grader. For the tables that is a check of the rows before any build sees them, since on `dev-ts-2` six of 59 rows disagree with the reference solution; for the failed-write session it is a rule that it may change code only where a retry after a failure differs from a clean run."
+}
