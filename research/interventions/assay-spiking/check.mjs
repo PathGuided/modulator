@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { analyzeAssaySpiking } from './analyze.mjs';
 import { checkPlan, digest } from '../../trials/registry.mjs';
 import {
   formatSurvivingSpikesPrompt,
@@ -114,5 +115,20 @@ for (const taskId of ASSAY_TASKS) {
   assert.strictEqual(gradeSubmission(taskId, '', false).mark, 'I');
   assert.strictEqual(gradeSubmission(taskId, 'function solve() { return {}; }', false).mark, 'F');
 }
+
+// A failed self-test and a spike prompt on different tasks must not combine into a rescue.
+// Run with node research/interventions/assay-spiking/check.mjs
+const obs = JSON.parse(
+  readFileSync(new URL('./trials/greenfield-host-seams/observations.json', import.meta.url), 'utf8')
+);
+const report = analyzeAssaySpiking(plan, obs);
+assert.equal(report.passingSelfTests, 62);
+assert.equal(report.survivingSpikes, 289);
+assert.equal(report.killedAllSpikes, 0);
+const spikeArms = report.byModelTelemetry.map(m => m.arms.find(a => a.arm === 'spiked-assay-gate'));
+assert.equal(spikeArms.reduce((n, a) => n + a.spikeFeedbackTurns, 0), 22);
+assert.ok(spikeArms.every(a => a.spikeFeedbackGradeChanges === 0));
+assert.ok(spikeArms.some(a => a.rescuedOnT2 === 1 && a.spikeFeedbackTurns > 0));
+assert.ok(spikeArms.every(a => a.spikeFeedbackRescues === 0));
 
 console.log(`Verified spiker.mjs, 10 host-integration oracles (260 test vectors), and planHash=${digest(plan)}.`);

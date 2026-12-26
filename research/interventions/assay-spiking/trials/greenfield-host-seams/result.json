@@ -87,27 +87,27 @@
       "elapsedMs": 803981
     }
   ],
-  "finding": "Across 120 assignments (217 API calls, $0.289294 total, 28.7 ms mean zero-token spiker runtime), every single passing Turn 1 self-test suite across all four models left surviving spikes (0/70 zero-spike early accepts; 4.6 mean surviving spikes out of 12). Against blind-self-recheck (which spoiled 4 passing Turn 1 implementations on DeepSeek and Mistral while rescuing 0), spiked-assay-gate localized Turn 2 edits—rescuing circuit-gate on DeepSeek (6/10 vs 5/10 at 19.9% lower spend) and eliminating two Turn 2 reasoning cutoffs on Mistral (9/10 vs 7/10 at 31.1% lower cost per pass)—but fell short of two valid F->P Turn 2 rescues on every route and regressed 9/10 -> 8/10 against 1-turn test-gate on Muse Ember 1.1.",
+  "finding": "Spike feedback left all 22 oracle grades unchanged. The only F->P recovery in the spike arm followed a failed self-test on DeepSeek’s circuit-gate. Across all arms, 62 passing first-turn suites left 289 surviving spikes (mean 4.66 of 12). No suite killed every spike. The trial used 217 calls across 120 assignments ($0.289294 total, 28.7 ms mean spiker runtime on passing suites). The reactive-sheet prompt omitted the required expr nesting and all 12 draws failed or cut off.",
   "next": "Retire spiked-assay-gate on meta/muse-ember-1.1 where 1-turn test-gate already passes 9/10 at half the cost. Hold on mistralai/mistral-5-nano, deepseek/deepseek-v4.1-flash-1214, and tencent/hy4.1-flash pending a higher-threshold spike filter (triggering Turn 2 only on Tier 0/1 blank or boundary spikes, or pairing with Turn 1 escrow rollback).",
   "byModel": {
     "meta/muse-ember-1.1": {
       "decision": "retire",
-      "finding": "Tied blind-self-recheck at 8/10 (0 gains, 0 losses; $0.00417 vs $0.00392 per pass) and trailed 1-turn test-gate (9/10 at $0.00175 per pass). All 10 Turn 1 suites left 2-9 surviving spikes, doubling call count without rescuing reactive-sheet or concurrency-pool.",
+      "finding": "Tied blind-self-recheck at 8/10 (0 gains, 0 losses, $0.00417 vs $0.00392 per pass) and trailed test-gate (9/10 at $0.00175 per pass). All 10 spike-arm first-turn suites left 3 to 9 surviving spikes. Neither reactive-sheet nor concurrency-pool recovered.",
       "next": "Keep standard 1-turn-when-green test-gate on Muse Ember 1.1; do not hold finish on surviving syntactic spikes."
     },
     "tencent/hy4.1-flash": {
       "decision": "hold",
-      "finding": "Scored 5/10 ($0.00231/pass) versus 3/10 on blind-self-recheck ($0.00391/pass, +2 F->P paired differences) and 4/10 on test-gate ($0.00249/pass). Mechanistic audit shows runTests threw on Turn 1 in all 10 spiked-assay-gate draws, so surviving-spike feedback fired 0/10 times and the +2 edge reflects Turn 1 sampling variance rather than Turn 2 spike rescues.",
+      "finding": "Scored 5/10 ($0.00231/pass) versus 3/10 on blind-self-recheck ($0.00391/pass, +2 paired F->P gains) and 4/10 on test-gate ($0.00249/pass). The numerical thresholds were met, but all 10 spike-arm self-tests failed and the pass difference preceded repair. A post-trial check found no recovery after spike feedback because the gate never fired.",
       "next": "Hold rather than advance; re-test with multi-repeat pairing or pre-validated test-runner scaffolding so HY4.1 Flash reaches the spike-evaluation stage."
     },
     "deepseek/deepseek-v4.1-flash-1214": {
       "decision": "hold",
-      "finding": "Scored 6/10 ($0.00503/pass) versus 5/10 on both blind-self-recheck ($0.00754/pass, 33.2% lower cost/pass) and test-gate (5/10, $0.00464/pass). Surviving-spike localization rescued circuit-gate from Turn 1 F to Turn 2 P and avoided blind-self-recheck's invalid-code spoilage on concurrency-pool, but net valid F->P gain (+0 after 1 F->P gain, 1 I->P recovery, and 1 P->F loss on dependency-dag) missed the +2 threshold.",
+      "finding": "Scored 6/10 ($0.00503/pass) versus 5/10 on blind-self-recheck ($0.00754/pass) and test-gate ($0.00464/pass). All four spike-feedback grades stayed unchanged. Both circuit-gate (F->P) and tree-budget (P->C) followed failed self-tests. Against the blind arm the paired changes were one F->P, one I->P and one P->F, for zero net valid gains.",
       "next": "Hold; combine spike localization with post-Turn-2 escrow rollback so a Turn 2 edit cannot lose a passing Turn 1 solution."
     },
     "mistralai/mistral-5-nano": {
       "decision": "hold",
-      "finding": "Reached 9/10 passes with 0 cutoffs ($0.00349/pass) versus 7/10 on blind-self-recheck ($0.00506/pass, 2 cutoffs) and 6/10 on test-gate ($0.00294/pass, 2 cutoffs). Focused spike targets prevented the two Turn 2 24k-token reasoning cutoffs that blind-self-recheck caused on sliding-dedup and dependency-dag, but both paired gains over blind-self-recheck were C->P cutoff avoidances rather than F->P behavioral corrections.",
+      "finding": "Reached 9/10 passes with 0 cutoffs ($0.00349/pass) versus 7/10 on blind-self-recheck ($0.00506/pass, 2 cutoffs) and 6/10 on test-gate ($0.00294/pass, 2 cutoffs). Both gains against the blind arm were C->P on sliding-dedup and dependency-dag. Both spike-arm submissions already passed on Turn 1.",
       "next": "Hold; replicate with 2-3 repeats on non-cutoff tasks to test whether spike localization yields >= 2 F->P rescues over test-gate without Turn 2 cost inflation."
     }
   }

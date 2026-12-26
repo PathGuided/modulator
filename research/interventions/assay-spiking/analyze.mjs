@@ -40,17 +40,18 @@ export function analyzeAssaySpiking(plan, obs) {
       assert.ok(Number.isInteger(c.output) && c.output > 0);
     }
 
-    if (row.gateAction === 'cutoff_turn1') {
+    if (row.calls[0].cutoff) {
+      assert.strictEqual(row.gateAction, 'cutoff_turn1');
       assert.strictEqual(row.turns, 1);
       assert.strictEqual(row.mark, 'C');
-    } else if (row.arm === 'test-gate') {
-      assert.strictEqual(row.turns, row.turn1SelfTestOk ? 1 : 2);
-    } else if (row.arm === 'blind-self-recheck') {
-      assert.strictEqual(row.turns, 2);
-    } else if (row.arm === 'spiked-assay-gate') {
-      const needTurn2 = !row.turn1SelfTestOk || row.turn1SurvivingSpikes > 0;
-      assert.strictEqual(row.turns, needTurn2 ? 2 : 1);
+      continue;
     }
+    let action = 'accepted_turn1';
+    if (!row.turn1SelfTestOk) action = 'self_test_failed';
+    else if (row.arm === 'blind-self-recheck') action = 'mandatory_blind_recheck';
+    else if (row.arm === 'spiked-assay-gate' && row.turn1SurvivingSpikes > 0) action = 'surviving_spikes';
+    assert.strictEqual(row.gateAction, action);
+    assert.strictEqual(row.turns, action === 'accepted_turn1' ? 1 : 2);
   }
 
   const card = score(plan, obs);
@@ -64,6 +65,7 @@ export function analyzeAssaySpiking(plan, obs) {
       const turn2Triggered = aRows.filter(r => r.turns === 2).length;
       const rescuedOnT2 = aRows.filter(r => r.turns === 2 && r.turn1Mark !== 'P' && r.mark === 'P').length;
       const spoiledOnT2 = aRows.filter(r => r.turns === 2 && r.turn1Mark === 'P' && r.mark !== 'P').length;
+      const spikeFeedback = aRows.filter(r => r.gateAction === 'surviving_spikes');
       const greenT1Rows = aRows.filter(r => r.turn1SelfTestOk);
       const meanSurvivingSpikes = greenT1Rows.length
         ? greenT1Rows.reduce((s, r) => s + r.turn1SurvivingSpikes, 0) / greenT1Rows.length
@@ -81,6 +83,9 @@ export function analyzeAssaySpiking(plan, obs) {
         turn2Triggered,
         rescuedOnT2,
         spoiledOnT2,
+        spikeFeedbackTurns: spikeFeedback.length,
+        spikeFeedbackRescues: spikeFeedback.filter(r => r.turn1Mark === 'F' && r.mark === 'P').length,
+        spikeFeedbackGradeChanges: spikeFeedback.filter(r => r.turn1Mark !== r.mark).length,
         zeroSpikeEarlyAccepts,
         meanSurvivingSpikes: Number(meanSurvivingSpikes.toFixed(2)),
         calls,
@@ -124,7 +129,8 @@ export function analyzeAssaySpiking(plan, obs) {
   });
 
   const allCalls = obs.outcomes.flatMap(r => r.calls);
-  const spikerRuns = obs.outcomes.filter(r => r.turn1TotalSpikes > 0);
+  const spikerRuns = obs.outcomes.filter(r => r.turn1SelfTestOk);
+  const survivingSpikes = spikerRuns.reduce((sum, r) => sum + r.turn1SurvivingSpikes, 0);
   const meanSpikerMs = spikerRuns.length
     ? spikerRuns.reduce((s, r) => s + r.turn1SpikerMs, 0) / spikerRuns.length
     : 0;
@@ -132,6 +138,9 @@ export function analyzeAssaySpiking(plan, obs) {
   return {
     totalCalls: allCalls.length,
     totalUsd: sumUsd(card.scores),
+    passingSelfTests: spikerRuns.length,
+    survivingSpikes,
+    killedAllSpikes: spikerRuns.filter(r => r.turn1SurvivingSpikes === 0).length,
     meanSpikerMs: Number(meanSpikerMs.toFixed(2)),
     card,
     byModelTelemetry,
@@ -152,16 +161,14 @@ if (import.meta.main) {
     const comparisons = summarize(plan, saved);
     const assessments = assessModels(plan, saved, comparisons);
 
-    // Verify pre-registered decision rule (plus mechanistic firing check so 0-trigger noise never falsely advances)
+    // Check the recorded decisions. The additional post-trial safeguard requires
+    // an F -> P on the same submission that received spike feedback.
     for (const a of assessments) {
       const tgPasses = saved.scores.find(s => s.model === a.model && s.arm === 'test-gate').marks.split('P').length - 1;
       const mTel = report.byModelTelemetry.find(t => t.model === a.model);
       const sgArm = mTel.arms.find(x => x.arm === 'spiked-assay-gate');
-      const spikeGateFired = obs.outcomes.some(
-        r => r.model === a.model && r.arm === 'spiked-assay-gate' && r.gateAction === 'surviving_spikes'
-      );
       let expectedDecision = 'hold';
-      if (a.status === 'promising' && a.passes > tgPasses && spikeGateFired && sgArm.rescuedOnT2 > 0) {
+      if (a.status === 'promising' && a.passes > tgPasses && sgArm.spikeFeedbackRescues > 0) {
         expectedDecision = 'advance';
       } else if (a.status === 'harmful' || a.passes < tgPasses) {
         expectedDecision = 'retire';
