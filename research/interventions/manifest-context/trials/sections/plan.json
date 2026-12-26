@@ -1,0 +1,44 @@
+{
+  "id": "sections",
+  "design": "prospective",
+  "stage": "decision",
+  "field": "Information foraging",
+  "mechanism": "Show two top-level sections selected by lexical overlap with a ticket. Compare a fresh complete-input baseline and an equally sized random field sample.",
+  "hypothesis": "Two cued sections reduce cost per correct file by 25% while retaining all full-input passes and outperforming equally many randomly selected fields.",
+  "trigger": "Before sending a historical manifest ticket for a single sparse merge.",
+  "arms": {
+    "full": "All sections",
+    "scent": "Two highest overlap sections. Four points per shared field-name token, one per shared value token. Ties by task seed.",
+    "random": "Two uniformly sampled sections with the same task seed."
+  },
+  "primary": [
+    "full",
+    "scent"
+  ],
+  "tasks": [
+    "b1ad652",
+    "8ecaf50",
+    "e8ac8ea",
+    "f7450f2",
+    "f8b4987",
+    "e3829ac",
+    "f8e2280",
+    "b309064",
+    "6a3f7ec",
+    "ea65d69",
+    "cb55835",
+    "d31263d"
+  ],
+  "models": [
+    "meta/muse-ember-1.1",
+    "tencent/hy4.1-flash"
+  ],
+  "repeats": 1,
+  "seed": 368972,
+  "settings": "Fresh OpenRouter calls via Meta and Tencent respectively, pinned with no fallback. Temperature 0.3, low reasoning, 4096 output tokens. Four workers. No retries.",
+  "budgetUsd": 0.1,
+  "source": "Parent manifest snapshots and grading from manifest-actions at the previous revision. New three-way collection on the same 12 tasks. No grade data in the selector. All arms hear the same partial-input warning.",
+  "outcome": "Exact parsed historical file after sparse merge. F wrong accepted patch, I invalid, C cutoff. Include failures and charges in cost per pass. Report price, joint savings, regressions, input tokens and coverage of pre-existing changed fields.",
+  "decision": "Advance per model only with no lost passes or extra wrong writes vs full, >=25% lower cost per pass, at least eight cheaper joint passes and >=2 more passes than random. Stop dispatch on transport, billing, routing or budget error. No activation.",
+  "limits": "Same repository and tickets seen in editor study. One sample per arm. Random matches number of sections, not token count. Ticket wording may expose answers or omit field names. This is a new policy comparison, not independent replication."
+}
