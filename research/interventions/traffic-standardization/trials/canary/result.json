@@ -1,0 +1,286 @@
+{
+  "planHash": "f38f43ee88728d4811bc3140458e2de5f7390afaba3e6d5887eded3e9613db02",
+  "date": "2026-12-26",
+  "scores": [
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "counts",
+      "marks": "PPPPPPPPPPPP",
+      "usd": 0.00125755
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "rates",
+      "marks": "FPPPPPPPPPPP",
+      "usd": 0.0010136
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "projected",
+      "marks": "PPPPPPPPPPPP",
+      "usd": 0.00080892
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "counts",
+      "marks": "PPPPPPPPPPPP",
+      "usd": 0.0009412135
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "rates",
+      "marks": "PPPPPPPPPPPP",
+      "usd": 0.000735544
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "projected",
+      "marks": "PPPPPPPPPPPP",
+      "usd": 0.0005659485
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "counts",
+      "marks": "PPPPPPPPPPPP",
+      "usd": 0.0010245438
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "rates",
+      "marks": "PPPPPPPPPPPP",
+      "usd": 0.0004944294
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "projected",
+      "marks": "PPPPPPPPPPPP",
+      "usd": 0.0003382938
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "counts",
+      "marks": "PPPPPPPPPPPP",
+      "usd": 0.000319356
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "rates",
+      "marks": "PPPPPPPPPPPP",
+      "usd": 0.000257316
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "projected",
+      "marks": "PPPPPPPPPPPP",
+      "usd": 0.00019714800000000002
+    }
+  ],
+  "byModel": {
+    "meta/muse-ember-1.1": {
+      "counts": {
+        "passes": 12,
+        "correctPairs": 6,
+        "usd": 0.00125755,
+        "perPass": 0.00010479583333333334,
+        "correctActions": 12,
+        "missed": 0,
+        "falsePromotions": 0,
+        "incorrectEvidence": 0,
+        "invalid": 0,
+        "cutoffs": 0
+      },
+      "rates": {
+        "passes": 11,
+        "correctPairs": 5,
+        "usd": 0.0010136,
+        "perPass": 0.00009214545454545453,
+        "correctActions": 12,
+        "missed": 0,
+        "falsePromotions": 0,
+        "incorrectEvidence": 1,
+        "invalid": 0,
+        "cutoffs": 0
+      },
+      "projected": {
+        "passes": 12,
+        "correctPairs": 6,
+        "usd": 0.00080892,
+        "perPass": 0.00006741,
+        "correctActions": 12,
+        "missed": 0,
+        "falsePromotions": 0,
+        "incorrectEvidence": 0,
+        "invalid": 0,
+        "cutoffs": 0
+      },
+      "vsCounts": {
+        "gains": 0,
+        "losses": 0,
+        "saved": 0.356749234622878
+      },
+      "vsRates": {
+        "gains": 1,
+        "losses": 0,
+        "saved": 0.26843922651933694
+      },
+      "decision": "advance",
+      "finding": "Exact reviews out of 12 with counts, rates and projections were 12, 11, 12.",
+      "next": "Test whether the agent detects unsupported classes and applies exceptions when a projection is incomplete."
+    },
+    "tencent/hy4.1-flash": {
+      "counts": {
+        "passes": 12,
+        "correctPairs": 6,
+        "usd": 0.0009412135,
+        "perPass": 0.00007843445833333334,
+        "correctActions": 12,
+        "missed": 0,
+        "falsePromotions": 0,
+        "incorrectEvidence": 0,
+        "invalid": 0,
+        "cutoffs": 0
+      },
+      "rates": {
+        "passes": 12,
+        "correctPairs": 6,
+        "usd": 0.000735544,
+        "perPass": 0.00006129533333333334,
+        "correctActions": 12,
+        "missed": 0,
+        "falsePromotions": 0,
+        "incorrectEvidence": 0,
+        "invalid": 0,
+        "cutoffs": 0
+      },
+      "projected": {
+        "passes": 12,
+        "correctPairs": 6,
+        "usd": 0.0005659485,
+        "perPass": 0.000047162375,
+        "correctActions": 12,
+        "missed": 0,
+        "falsePromotions": 0,
+        "incorrectEvidence": 0,
+        "invalid": 0,
+        "cutoffs": 0
+      },
+      "vsCounts": {
+        "gains": 0,
+        "losses": 0,
+        "saved": 0.39870337601405004
+      },
+      "vsRates": {
+        "gains": 0,
+        "losses": 0,
+        "saved": 0.23057152257376856
+      },
+      "decision": "advance",
+      "finding": "Exact reviews out of 12 with counts, rates and projections were 12, 12, 12.",
+      "next": "Test whether the agent detects unsupported classes and applies exceptions when a projection is incomplete."
+    },
+    "deepseek/deepseek-v4.1-flash-1214": {
+      "counts": {
+        "passes": 12,
+        "correctPairs": 6,
+        "usd": 0.0010245438,
+        "perPass": 0.00008537865,
+        "correctActions": 12,
+        "missed": 0,
+        "falsePromotions": 0,
+        "incorrectEvidence": 0,
+        "invalid": 0,
+        "cutoffs": 0
+      },
+      "rates": {
+        "passes": 12,
+        "correctPairs": 6,
+        "usd": 0.0004944294,
+        "perPass": 0.00004120245,
+        "correctActions": 12,
+        "missed": 0,
+        "falsePromotions": 0,
+        "incorrectEvidence": 0,
+        "invalid": 0,
+        "cutoffs": 0
+      },
+      "projected": {
+        "passes": 12,
+        "correctPairs": 6,
+        "usd": 0.0003382938,
+        "perPass": 0.00002819115,
+        "correctActions": 12,
+        "missed": 0,
+        "falsePromotions": 0,
+        "incorrectEvidence": 0,
+        "invalid": 0,
+        "cutoffs": 0
+      },
+      "vsCounts": {
+        "gains": 0,
+        "losses": 0,
+        "saved": 0.6698103097202872
+      },
+      "vsRates": {
+        "gains": 0,
+        "losses": 0,
+        "saved": 0.3157894736842106
+      },
+      "decision": "advance",
+      "finding": "Exact reviews out of 12 with counts, rates and projections were 12, 12, 12.",
+      "next": "Test whether the agent detects unsupported classes and applies exceptions when a projection is incomplete."
+    },
+    "mistralai/mistral-5-nano": {
+      "counts": {
+        "passes": 12,
+        "correctPairs": 6,
+        "usd": 0.000319356,
+        "perPass": 0.000026613,
+        "correctActions": 12,
+        "missed": 0,
+        "falsePromotions": 0,
+        "incorrectEvidence": 0,
+        "invalid": 0,
+        "cutoffs": 0
+      },
+      "rates": {
+        "passes": 12,
+        "correctPairs": 6,
+        "usd": 0.000257316,
+        "perPass": 0.000021443,
+        "correctActions": 12,
+        "missed": 0,
+        "falsePromotions": 0,
+        "incorrectEvidence": 0,
+        "invalid": 0,
+        "cutoffs": 0
+      },
+      "projected": {
+        "passes": 12,
+        "correctPairs": 6,
+        "usd": 0.000197148,
+        "perPass": 0.000016428999999999998,
+        "correctActions": 12,
+        "missed": 0,
+        "falsePromotions": 0,
+        "incorrectEvidence": 0,
+        "invalid": 0,
+        "cutoffs": 0
+      },
+      "vsCounts": {
+        "gains": 0,
+        "losses": 0,
+        "saved": 0.38267012362379293
+      },
+      "vsRates": {
+        "gains": 0,
+        "losses": 0,
+        "saved": 0.23382922165741749
+      },
+      "decision": "advance",
+      "finding": "Exact reviews out of 12 with counts, rates and projections were 12, 12, 12.",
+      "next": "Test whether the agent detects unsupported classes and applies exceptions when a projection is incomplete."
+    }
+  },
+  "finding": "Projected class contributions cost 23–32% less per exact review than rates alone. All presentations gave the right release decision.",
+  "next": "Include an executable release policy as a baseline when grading a full coding task."
+}

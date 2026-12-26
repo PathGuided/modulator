@@ -13,16 +13,16 @@
 
 | Category | Count | Notes |
 | --- | ---: | --- |
-| **Total interventions** | **62** | Distinct mechanisms in `research/interventions/` |
-| Advancing / showing promise | 22 | At least one non-superseded `advance` or `keep` verdict |
+| **Total interventions** | **64** | Distinct mechanisms in `research/interventions/` |
+| Advancing / showing promise | 24 | At least one non-superseded `advance` or `keep` verdict |
 | Held / mixed / needs follow-up | 23 | Current hold or inconclusive verdict without a current advance |
 | Retired (negative results) | 10 | All current verdicts are `retire` |
 | Planned / incomplete only | 0 | Active queue without scored trials yet |
 | Proposed / baseline notes only | 7 | 2 with no trials yet, 5 retrospective notes |
-| **Total logged trials** | **154** | 22 offline · 68 decision · 54 build · 0 holdout · 10 notes |
-| **Recorded trial spend** | **$20.27** | Recorded charges including historical scorecards, net of retained calls. Excludes 9 reported unknown charges and histories without cost data. |
+| **Total logged trials** | **156** | 23 offline · 69 decision · 54 build · 0 holdout · 10 notes |
+| **Recorded trial spend** | **$20.28** | Recorded charges including historical scorecards, net of retained calls. Excludes 9 reported unknown charges and histories without cost data. |
 
-## Advancing / Showing Promise (22)
+## Advancing / Showing Promise (24)
 
 Interventions with at least one current `advance` (or `keep`) verdict. Sorted by highest stage reached (`build` before `decision` before `offline`), then most recent date.
 
@@ -41,6 +41,7 @@ Interventions with at least one current `advance` (or `keep`) verdict. Sorted by
 | [retrieval-exemplars](interventions/retrieval-exemplars/README.md) | decision | 1 (1/0/0) | Ember 1.1: advance; HY4.1 Flash: advance | 2026-12-26 | Exact entry retrieval on explicit references. |
 | [schedule-boundaries](interventions/schedule-boundaries/README.md) | decision | 6 (2/4/0) | deterministic: advance; Ember 1.1: hold; HY4.1 Flash: hold; local: hold | 2026-12-26 | The 2k guard with fallback matched every verdict. |
 | [source-twins](interventions/source-twins/README.md) | decision | 10 (8/2/0) | DeepSeek V4.1: advance + hold; Ember 1.1: advance + hold; HY4.1 Flash: advance + hold; Mistral 5 Nano: advance + hold | 2026-12-26 | Exact source and action passed on 6 plain, 12 reminder labels and 12 file markers. |
+| [traffic-standardization](interventions/traffic-standardization/README.md) | decision | 1 (1/0/0) | DeepSeek V4.1: advance; Ember 1.1: advance; HY4.1 Flash: advance; Mistral 5 Nano: advance | 2026-12-26 | Projected class contributions cost 23–32% less per exact review than rates alone. |
 | [agents-guidance](interventions/agents-guidance/README.md) | decision | 15 (2/11/0) | Ember 1.1: advance + hold; HY4.1 Flash: advance + hold; Luna: hold | 2026-12-25 | Ember passed every color and font decision with or without the revised reminder. |
 | [stopping-criteria](interventions/stopping-criteria/README.md) | decision | 1 (1/0/0) | Ember 1.1: advance; HY4.1 Flash: advance | 2026-12-25 | Ember passed every proposal under both messages. |
 | [crossover-orders](interventions/crossover-orders/README.md) | offline | 5 (2/3/0) | deterministic: advance + hold | 2026-12-26 | For disjoint pairs, full pair coverage detected 5.600 of six faults in expectation against 4.404 random and 3.867 spread. |
@@ -48,6 +49,7 @@ Interventions with at least one current `advance` (or `keep`) verdict. Sorted by
 | [diagnostic-planning](interventions/diagnostic-planning/README.md) | offline | 4 (1/2/0) | deterministic: advance + hold | 2026-12-26 | Adding probes covering each modeled cause prevented 23 false approvals across 45 incomplete repairs without blocking any of 18 complete repairs. |
 | [double-inspection](interventions/double-inspection/README.md) | offline | 1 (1/0/0) | deterministic: advance | 2026-12-26 | Verdict agreement approved 1.01% of incomplete sets with independent inventories, 2.02% with a shared fault event, 4.43% with a shared omission and 6… |
 | [obligation-check](interventions/obligation-check/README.md) | offline | 1 (1/0/0) | deterministic: advance | 2026-12-26 | Permissions admitted 62 incomplete selections, a minimum count admitted 35 and named requirements admitted none. |
+| [review-priority](interventions/review-priority/README.md) | offline | 1 (1/0/0) | Ember 1.1: advance; HY4.1 Flash: advance | 2026-12-26 | In replay, prioritizing changes cut time to correction by 31–48% but increased mean waiting time for correct proposals by 36–50%. |
 | [row-authority](interventions/row-authority/README.md) | offline | 1 (1/0/0) | deterministic: advance | 2026-12-26 | Checking the selected resource generations and current holds prevented all 36 injected authority violations with no rejection of the 60 legal batches. |
 | [source-collisions](interventions/source-collisions/README.md) | offline | 1 (1/0/0) | deterministic: advance | 2026-12-26 | A fixed label recovered all pack and documentation tuples but left three distinct pairs indistinguishable. |
 

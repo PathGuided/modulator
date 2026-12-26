@@ -1,0 +1,240 @@
+{
+  "planHash": "8b2734fd7055d46461a2f028f6218d84e1fe1f1dfd3b8635f370afe3436dd04e",
+  "date": "2026-12-26",
+  "scores": [
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "fifo",
+      "marks": "FFFFFF",
+      "usd": 0
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "flagged",
+      "marks": "PPPPPP",
+      "usd": 0
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "tiers",
+      "marks": "PPPPPP",
+      "usd": 0
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "fifo",
+      "marks": "FFFFFF",
+      "usd": 0
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "flagged",
+      "marks": "PPPPPP",
+      "usd": 0
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "tiers",
+      "marks": "PPPPPP",
+      "usd": 0
+    }
+  ],
+  "billed": {
+    "meta/muse-ember-1.1": {
+      "surprise-replication": 0.007120942,
+      "surprise": 0.007707794
+    },
+    "tencent/hy4.1-flash": {
+      "surprise-replication": 0.004373024,
+      "surprise": 0.004730764
+    }
+  },
+  "finding": "In replay, prioritizing changes cut time to correction by 31–48% but increased mean waiting time for correct proposals by 36–50%. Each second saved on wrong proposals added 1.02 to 1.17 seconds of waiting on correct ones across the shuffled scenarios.",
+  "next": "Test queue policies under live arrivals only with an explicit cost of delayed corrections relative to delayed approvals. Bound the mean wait for correct proposals and retain all reviews.",
+  "byModel": {
+    "meta/muse-ember-1.1": {
+      "decision": "advance",
+      "finding": "All six replay scenarios passed. Tiered priority reduced total correction time by 31.9% to 42.6% but increased mean delay to already correct proposals by 36.0% to 49.7%.",
+      "next": "Measure whether earlier correction justifies delaying clean proposals in an arrival queue."
+    },
+    "tencent/hy4.1-flash": {
+      "decision": "advance",
+      "finding": "All six replay scenarios passed. Tiered priority reduced total correction time by 31.0% to 47.8% but increased mean delay to already correct proposals by 36.0% to 49.0%.",
+      "next": "Measure whether earlier correction justifies delaying clean proposals in an arrival queue."
+    }
+  },
+  "data": {
+    "meta/muse-ember-1.1": {
+      "surprise-replication/2": {
+        "flagged": {
+          "mean": { "correctionMs": 103432.31225585938, "pending": 4.051513671875, "correctMeanMs": 15903.038208007807, "correctP90Ms": 21831.406982421875, "lastMs": 22728.593017578125 },
+          "original": { "correctionMs": 102532, "pending": 4, "correctMeanMs": 15703.416666666666, "correctP90Ms": 22259, "lastMs": 22301 }
+        },
+        "tiers": {
+          "mean": { "correctionMs": 95689.72338867188, "pending": 3.620361328125, "correctMeanMs": 16540.65236409502, "correctP90Ms": 21829.533447265625, "lastMs": 22730.466552734375 },
+          "original": { "correctionMs": 95094, "pending": 4, "correctMeanMs": 16401.416666666668, "correctP90Ms": 21836, "lastMs": 22724 }
+        },
+        "fifo": {
+          "mean": { "correctionMs": 145954.06396484375, "pending": 6.57275390625, "correctMeanMs": 11952.222432454404, "correctP90Ms": 19976.146728515625, "lastMs": 22749.978515625 },
+          "original": { "correctionMs": 147525, "pending": 6, "correctMeanMs": 11468.75, "correctP90Ms": 19126, "lastMs": 22808 }
+        }
+      },
+      "surprise/4": {
+        "tiers": {
+          "mean": { "correctionMs": 54008.082275390625, "pending": 2.44970703125, "correctMeanMs": 10371.125142415354, "correctP90Ms": 12592.7236328125, "lastMs": 13186.55908203125 },
+          "original": { "correctionMs": 54216, "pending": 2, "correctMeanMs": 10332.166666666666, "correctP90Ms": 12760, "lastMs": 13180 }
+        },
+        "fifo": {
+          "mean": { "correctionMs": 87189.68432617188, "pending": 6.987060546875, "correctMeanMs": 7143.265523274712, "correctP90Ms": 11599.574951171875, "lastMs": 13246.918212890625 },
+          "original": { "correctionMs": 84530, "pending": 7, "correctMeanMs": 7210.166666666667, "correctP90Ms": 11411, "lastMs": 14087 }
+        },
+        "flagged": {
+          "mean": { "correctionMs": 51337.636962890625, "pending": 2.237060546875, "correctMeanMs": 10359.955118815078, "correctP90Ms": 12588.549560546875, "lastMs": 13200.044677734375 },
+          "original": { "correctionMs": 50731, "pending": 1, "correctMeanMs": 10302.166666666666, "correctP90Ms": 12252, "lastMs": 13098 }
+        }
+      },
+      "surprise-replication/1": {
+        "fifo": {
+          "mean": { "correctionMs": 279763.4670410156, "pending": 6.28466796875, "correctMeanMs": 23085.906534830756, "correctP90Ms": 39152.251708984375, "lastMs": 44560 },
+          "original": { "correctionMs": 281252, "pending": 6, "correctMeanMs": 22258.583333333332, "correctP90Ms": 38591, "lastMs": 44560 }
+        },
+        "tiers": {
+          "mean": { "correctionMs": 179542.65283203125, "pending": 3.27685546875, "correctMeanMs": 32244.05407714843, "correctP90Ms": 42797.2060546875, "lastMs": 44560 },
+          "original": { "correctionMs": 180146, "pending": 3, "correctMeanMs": 31825.25, "correctP90Ms": 43132, "lastMs": 44560 }
+        },
+        "flagged": {
+          "mean": { "correctionMs": 195000.05322265625, "pending": 3.66796875, "correctMeanMs": 30966.142517089804, "correctP90Ms": 42797.2060546875, "lastMs": 44560 },
+          "original": { "correctionMs": 194742, "pending": 3, "correctMeanMs": 30544.333333333332, "correctP90Ms": 43132, "lastMs": 44560 }
+        }
+      },
+      "surprise/2": {
+        "tiers": {
+          "mean": { "correctionMs": 95126.57836914062, "pending": 1.501220703125, "correctMeanMs": 19773.188618977878, "correctP90Ms": 24229.615966796875, "lastMs": 25264.384033203125 },
+          "original": { "correctionMs": 93982, "pending": 2, "correctMeanMs": 19790.333333333332, "correctP90Ms": 24579, "lastMs": 24915 }
+        },
+        "flagged": {
+          "mean": { "correctionMs": 89825.79565429688, "pending": 1.40869140625, "correctMeanMs": 19768.074666341166, "correctP90Ms": 24226.07080078125, "lastMs": 25267.92919921875 },
+          "original": { "correctionMs": 87614, "pending": 1, "correctMeanMs": 19750.166666666668, "correctP90Ms": 24368, "lastMs": 25126 }
+        },
+        "fifo": {
+          "mean": { "correctionMs": 161209.65747070312, "pending": 6.521484375, "correctMeanMs": 13353.429056803374, "correctP90Ms": 22298.417724609375, "lastMs": 25286.516357421875 },
+          "original": { "correctionMs": 157712, "pending": 6, "correctMeanMs": 13343.75, "correctP90Ms": 23144, "lastMs": 25838 }
+        }
+      },
+      "surprise/1": {
+        "flagged": {
+          "mean": { "correctionMs": 167037.59985351562, "pending": 1, "correctMeanMs": 38586.451314290294, "correctP90Ms": 47500.687744140625, "lastMs": 49494 },
+          "original": { "correctionMs": 162940, "pending": 1, "correctMeanMs": 38621.75, "correctP90Ms": 47687, "lastMs": 49494 }
+        },
+        "fifo": {
+          "mean": { "correctionMs": 309419.9169921875, "pending": 6.253173828125, "correctMeanMs": 25784.353678385472, "correctP90Ms": 43669.20703125, "lastMs": 49494 },
+          "original": { "correctionMs": 301643, "pending": 6, "correctMeanMs": 25785.833333333332, "correctP90Ms": 44993, "lastMs": 49494 }
+        },
+        "tiers": {
+          "mean": { "correctionMs": 177552.583984375, "pending": 1, "correctMeanMs": 38586.451314290294, "correctP90Ms": 47500.687744140625, "lastMs": 49494 },
+          "original": { "correctionMs": 175866, "pending": 1, "correctMeanMs": 38621.75, "correctP90Ms": 47687, "lastMs": 49494 }
+        }
+      },
+      "surprise-replication/4": {
+        "fifo": {
+          "mean": { "correctionMs": 79097.47241210938, "pending": 7.14013671875, "correctMeanMs": 6390.7532958984375, "correctP90Ms": 10392.173095703125, "lastMs": 11854.998291015625 },
+          "original": { "correctionMs": 79881, "pending": 6, "correctMeanMs": 6152.916666666667, "correctP90Ms": 10395, "lastMs": 11934 }
+        },
+        "flagged": {
+          "mean": { "correctionMs": 57713.130859375, "pending": 4.91259765625, "correctMeanMs": 8374.716918945316, "correctP90Ms": 11338.190185546875, "lastMs": 11826.30224609375 },
+          "original": { "correctionMs": 57897, "pending": 5, "correctMeanMs": 8223.833333333334, "correctP90Ms": 11326, "lastMs": 12145 }
+        },
+        "tiers": {
+          "mean": { "correctionMs": 53846.035400390625, "pending": 4.34619140625, "correctMeanMs": 8692.077107747396, "correctP90Ms": 11347.34326171875, "lastMs": 11842.628173828125 },
+          "original": { "correctionMs": 54314, "pending": 3, "correctMeanMs": 8548.416666666666, "correctP90Ms": 11350, "lastMs": 11744 }
+        }
+      }
+    },
+    "tencent/hy4.1-flash": {
+      "surprise-replication/2": {
+        "tiers": {
+          "mean": { "correctionMs": 316615.482421875, "pending": 3.70166015625, "correctMeanMs": 54507.65956624351, "correctP90Ms": 71332.45825195312, "lastMs": 74227.54174804688 },
+          "original": { "correctionMs": 338014, "pending": 4, "correctMeanMs": 53230.083333333336, "correctP90Ms": 71286, "lastMs": 74274 }
+        },
+        "fifo": {
+          "mean": { "correctionMs": 473393.5598144531, "pending": 6.517578125, "correctMeanMs": 39353.016866048136, "correctP90Ms": 65529.415283203125, "lastMs": 74275.55151367188 },
+          "original": { "correctionMs": 532410, "pending": 7, "correctMeanMs": 35006.25, "correctP90Ms": 59052, "lastMs": 74250 }
+        },
+        "flagged": {
+          "mean": { "correctionMs": 334760.7238769531, "pending": 4.0556640625, "correctMeanMs": 52238.95115152995, "correctP90Ms": 71326.9716796875, "lastMs": 74233.0283203125 },
+          "original": { "correctionMs": 362144, "pending": 5, "correctMeanMs": 50168.666666666664, "correctP90Ms": 72357, "lastMs": 73203 }
+        }
+      },
+      "surprise/1": {
+        "flagged": {
+          "mean": { "correctionMs": 536816.6079101562, "pending": 1, "correctMeanMs": 125100.23850504521, "correctP90Ms": 154523.36572265625, "lastMs": 161095 },
+          "original": { "correctionMs": 577758, "pending": 1, "correctMeanMs": 125440.16666666667, "correctP90Ms": 155474, "lastMs": 161095 }
+        },
+        "fifo": {
+          "mean": { "correctionMs": 1007112.3549804688, "pending": 6.257568359375, "correctMeanMs": 83971.44545491526, "correctP90Ms": 142109.47192382812, "lastMs": 161095 },
+          "original": { "correctionMs": 1113125, "pending": 7, "correctMeanMs": 81048.83333333333, "correctP90Ms": 150407, "lastMs": 161095 }
+        },
+        "tiers": {
+          "mean": { "correctionMs": 525785.0981445312, "pending": 1, "correctMeanMs": 125100.23850504521, "correctP90Ms": 154523.36572265625, "lastMs": 161095 },
+          "original": { "correctionMs": 549033, "pending": 1, "correctMeanMs": 125440.16666666667, "correctP90Ms": 155474, "lastMs": 161095 }
+        }
+      },
+      "surprise-replication/4": {
+        "flagged": {
+          "mean": { "correctionMs": 185187.00732421875, "pending": 4.691650390625, "correctMeanMs": 27663.296976725258, "correctP90Ms": 37018.6806640625, "lastMs": 38452.510009765625 },
+          "original": { "correctionMs": 198006, "pending": 6, "correctMeanMs": 26750.75, "correctP90Ms": 37463, "lastMs": 38442 }
+        },
+        "fifo": {
+          "mean": { "correctionMs": 254923.86865234375, "pending": 6.984375, "correctMeanMs": 21189.450113932307, "correctP90Ms": 34260.849609375, "lastMs": 38509.841552734375 },
+          "original": { "correctionMs": 281385, "pending": 7, "correctMeanMs": 19119.083333333332, "correctP90Ms": 31552, "lastMs": 37599 }
+        },
+        "tiers": {
+          "mean": { "correctionMs": 175844.6611328125, "pending": 4.230712890625, "correctMeanMs": 28820.7513224284, "correctP90Ms": 37003.895751953125, "lastMs": 38413.901123046875 },
+          "original": { "correctionMs": 184027, "pending": 5, "correctMeanMs": 28394, "correctP90Ms": 37390, "lastMs": 39144 }
+        }
+      },
+      "surprise-replication/1": {
+        "flagged": {
+          "mean": { "correctionMs": 634128.1140136719, "pending": 3.680908203125, "correctMeanMs": 101411.78861490887, "correctP90Ms": 139843.75927734375, "lastMs": 145560 },
+          "original": { "correctionMs": 700130, "pending": 5, "correctMeanMs": 96556.66666666667, "correctP90Ms": 140445, "lastMs": 145560 }
+        },
+        "fifo": {
+          "mean": { "correctionMs": 910592.1931152344, "pending": 6.262939453125, "correctMeanMs": 75705.8648681642, "correctP90Ms": 128093.671875, "lastMs": 145560 },
+          "original": { "correctionMs": 1027654, "pending": 8, "correctMeanMs": 67254.41666666667, "correctP90Ms": 116273, "lastMs": 145560 }
+        },
+        "tiers": {
+          "mean": { "correctionMs": 598101.8234863281, "pending": 3.332763671875, "correctMeanMs": 105919.33902994769, "correctP90Ms": 139843.75927734375, "lastMs": 145560 },
+          "original": { "correctionMs": 639294, "pending": 4, "correctMeanMs": 103452.58333333333, "correctP90Ms": 140445, "lastMs": 145560 }
+        }
+      },
+      "surprise/2": {
+        "fifo": {
+          "mean": { "correctionMs": 523868.0056152344, "pending": 6.493408203125, "correctMeanMs": 43517.77638753252, "correctP90Ms": 72551.92797851562, "lastMs": 82341.484375 },
+          "original": { "correctionMs": 574413, "pending": 8, "correctMeanMs": 42296.75, "correctP90Ms": 75651, "lastMs": 80718 }
+        },
+        "flagged": {
+          "mean": { "correctionMs": 288596.86474609375, "pending": 1.305908203125, "correctMeanMs": 64077.50140380858, "correctP90Ms": 78788.30395507812, "lastMs": 82306.69604492188 },
+          "original": { "correctionMs": 307844, "pending": 2, "correctMeanMs": 64166, "correctP90Ms": 80547, "lastMs": 80548 }
+        },
+        "tiers": {
+          "mean": { "correctionMs": 283097.13720703125, "pending": 1.254150390625, "correctMeanMs": 64073.570841471446, "correctP90Ms": 78792.98974609375, "lastMs": 82302.01025390625 },
+          "original": { "correctionMs": 295469, "pending": 2, "correctMeanMs": 64166, "correctP90Ms": 80108, "lastMs": 80987 }
+        }
+      },
+      "surprise/4": {
+        "flagged": {
+          "mean": { "correctionMs": 164967.65283203125, "pending": 2.251953125, "correctMeanMs": 33577.84928385414, "correctP90Ms": 40982.8310546875, "lastMs": 43183.94287109375 },
+          "original": { "correctionMs": 174861, "pending": 2, "correctMeanMs": 33747.583333333336, "correctP90Ms": 40516, "lastMs": 43096 }
+        },
+        "fifo": {
+          "mean": { "correctionMs": 282570.0905761719, "pending": 6.964111328125, "correctMeanMs": 23308.077331543005, "correctP90Ms": 37747.914306640625, "lastMs": 43191.541259765625 },
+          "original": { "correctionMs": 306839, "pending": 9, "correctMeanMs": 22768.25, "correctP90Ms": 39514, "lastMs": 42590 }
+        },
+        "tiers": {
+          "mean": { "correctionMs": 162132.36376953125, "pending": 2.17919921875, "correctMeanMs": 33576.800415039055, "correctP90Ms": 40989.599853515625, "lastMs": 43207.012939453125 },
+          "original": { "correctionMs": 166840, "pending": 2, "correctMeanMs": 33732.25, "correctP90Ms": 40868, "lastMs": 42910 }
+        }
+      }
+    }
+  }
+}
