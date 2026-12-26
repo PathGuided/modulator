@@ -1,4 +1,4 @@
-// Isolated review and optional second look for the Claude Code adapter. A reviewer runs as a separate
+// Isolated review and optional second look for the Claude Code and Codex adapters. A reviewer runs as a separate
 // process in a frozen copy of the workspace, reads its prompt on stdin and prints a JSON verdict.
 // Pure Node >=22.19 ESM, zero external dependencies.
 
@@ -52,47 +52,60 @@ export function isInsideReview(env) {
 
 function reviewer(program, model) {
   const name = basename(program).replace(/\.(?:exe|cmd|[cm]?js)$/i, '');
-  return { kind: ['claude', 'pi'].includes(name) ? name : 'custom', program, model: model || null };
+  return { kind: ['claude', 'codex', 'pi'].includes(name) ? name : 'custom', program, model: model || null };
 }
 
 /**
- * Read the review settings. Both reviews are off by default, because each one starts a model.
- * - `CLAUDE_MODULATOR_REVIEW_CMD`: a program, without arguments. `claude` and `pi` get the arguments
+ * Read the review settings. Both reviews are off by default, because each one starts a model. The names
+ * start with the `envPrefix` of the host, and `reviewer` is the program that reviews if none is named.
+ * - `CLAUDE_MODULATOR_REVIEW_CMD`: a program, without arguments. `claude`, `codex` and `pi` get the arguments
  *   they need; another program must read the prompt from stdin and print the verdict.
  * - `CLAUDE_MODULATOR_REVIEW_MODEL`: the model of the first review.
- * - `CLAUDE_MODULATOR_SECOND_LOOK`: the model of the second look, as `<model>`, `claude:<model>` or `pi:<model>`.
+ * - `CLAUDE_MODULATOR_SECOND_LOOK`: the model of the second look, as `<model>` or `<claude, codex or pi>:<model>`.
  */
-export function resolveReviewConfig(env = process.env) {
-  const read = (name) => env[`CLAUDE_MODULATOR_${name}`]?.trim() ?? '';
+export function resolveReviewConfig(env = process.env, { envPrefix = 'CLAUDE_MODULATOR', reviewer: own = 'claude' } = {}) {
+  const read = (name) => env[`${envPrefix}_${name}`]?.trim() ?? '';
   const command = read('REVIEW_CMD');
   if (/\s-/.test(command)) {
-    throw new Error('CLAUDE_MODULATOR_REVIEW_CMD takes a program without arguments. Set the model with CLAUDE_MODULATOR_REVIEW_MODEL.');
+    throw new Error(`${envPrefix}_REVIEW_CMD takes a program without arguments. Set the model with ${envPrefix}_REVIEW_MODEL.`);
   }
   const model = read('REVIEW_MODEL');
   const second = read('SECOND_LOOK');
   if (/^(?:0|1|true|false|on|off|yes|no)$/i.test(second)) {
-    throw new Error(`CLAUDE_MODULATOR_SECOND_LOOK takes the model of the second look, for example "opus" or "pi:openai/gpt-5" (got "${second}").`);
+    throw new Error(`${envPrefix}_SECOND_LOOK takes the model of the second look, for example "claude:opus" or "pi:openai/gpt-5" (got "${second}").`);
   }
-  const [, program, secondModel] = /^(?:(claude|pi):)?(.*)$/s.exec(second);
-  if (second && !secondModel.trim()) throw new Error('CLAUDE_MODULATOR_SECOND_LOOK names no model.');
+  const [, program, secondModel] = /^(?:(claude|codex|pi):)?(.*)$/s.exec(second);
+  if (second && !secondModel.trim()) throw new Error(`${envPrefix}_SECOND_LOOK names no model.`);
   const seconds = read('REVIEW_TIMEOUT_SECONDS');
   if (seconds && !(Number(seconds) >= 1 && Number(seconds) <= 3600)) {
-    throw new Error(`CLAUDE_MODULATOR_REVIEW_TIMEOUT_SECONDS must be from 1 to 3600 (got "${seconds}").`);
+    throw new Error(`${envPrefix}_REVIEW_TIMEOUT_SECONDS must be from 1 to 3600 (got "${seconds}").`);
   }
   return {
-    review: command || model ? reviewer(command || 'claude', model) : null,
-    secondLook: second ? reviewer(program ?? (command || 'claude'), secondModel.trim()) : null,
+    review: command || model ? reviewer(command || own, model) : null,
+    secondLook: second ? reviewer(program ?? (command || own), secondModel.trim()) : null,
     timeoutMs: Number(seconds || DEFAULT_REVIEW_TIMEOUT_SECONDS) * 1000,
   };
 }
 
-/** Arguments that keep a known reviewer read-only and without the project's hooks, servers and settings. */
-export function reviewerArgs({ kind, model }) {
+/**
+ * Arguments that keep a known reviewer read-only and without the project's hooks, servers and settings.
+ * `mcpServers` names the servers that Codex would start. It has no option that turns off all of them.
+ */
+export function reviewerArgs({ kind, model }, { mcpServers = [] } = {}) {
   if (kind === 'claude') {
     return [
       '-p', '--output-format', 'json', '--json-schema', JSON.stringify(VERDICT_SCHEMA),
       '--tools', 'Read,Grep,Glob', '--setting-sources', 'user', '--settings', '{"disableAllHooks":true}',
       '--strict-mcp-config', '--no-session-persistence', ...(model ? ['--model', model] : []),
+    ];
+  }
+  if (kind === 'codex') {
+    const off = mcpServers.map((name) => `${JSON.stringify(name)}={enabled=false}`).join(',');
+    return [
+      'exec', '--json', '--ephemeral', '--skip-git-repo-check', '--sandbox', 'read-only',
+      '--disable', 'hooks', '--disable', 'apps', '--disable', 'plugins',
+      '-c', 'approval_policy="never"', '-c', 'web_search="disabled"', '-c', 'project_doc_max_bytes=0', '-c', `mcp_servers={${off}}`,
+      ...(model ? ['--model', model] : []), '-',
     ];
   }
   if (kind === 'pi') {
@@ -169,9 +182,29 @@ function verdictFromText(text) {
   return [...fences.reverse(), braces].map(asVerdict).find(Boolean) ?? null;
 }
 
+const withUsage = (verdict, usage) =>
+  verdict && { ...verdict, usage: Object.fromEntries(Object.entries(usage).filter(([, n]) => Number.isFinite(n) && n >= 0)) };
+
+/** The last answer of `codex exec --json`, its usage if the turn ended normally, and its last error. */
+function readCodexEvents(stdout) {
+  if (!stdout.trimStart().startsWith('{"type":"thread.started"')) return null;
+  const result = { text: '', usage: null, error: null };
+  for (const line of stdout.split('\n')) {
+    let event;
+    try { event = JSON.parse(line); } catch { continue; }
+    if (event.type === 'item.completed' && event.item?.type === 'agent_message') result.text = String(event.item.text);
+    if (event.type === 'turn.failed' || event.type === 'error') result.error = event.error?.message ?? event.message ?? null;
+    if (event.type === 'turn.completed') {
+      const { input_tokens: input, cached_input_tokens: cached = 0, output_tokens: output } = event.usage ?? {};
+      result.usage = { input_tokens: input - cached, output_tokens: output, cache_read_tokens: cached };
+    }
+  }
+  return result;
+}
+
 /**
  * Read the verdict from a reviewer's stdout: the result object of `claude --output-format json`, the
- * event lines of `pi --mode json`, or the verdict itself. Returns null when there is no valid verdict.
+ * event lines of `codex exec --json` or `pi --mode json`, or the verdict itself. Returns null when there is no valid verdict.
  */
 export function readReviewOutput(stdout) {
   let whole = null;
@@ -180,16 +213,17 @@ export function readReviewOutput(stdout) {
     if (whole.is_error) return null;
     const verdict = whole.structured_output ? asVerdict(whole.structured_output)
       : typeof whole.result === 'string' ? verdictFromText(whole.result) : null;
-    const usage = {
+    return withUsage(verdict, {
       input_tokens: whole.usage?.input_tokens,
       output_tokens: whole.usage?.output_tokens,
       cache_read_tokens: whole.usage?.cache_read_input_tokens,
       cache_write_tokens: whole.usage?.cache_creation_input_tokens,
       spend_usd: whole.total_cost_usd,
-    };
-    return verdict && { ...verdict, usage: Object.fromEntries(Object.entries(usage).filter(([, n]) => Number.isFinite(n) && n >= 0)) };
+    });
   }
   if (whole?.verdict) return asVerdict(whole);
+  const codex = readCodexEvents(stdout);
+  if (codex) return codex.usage ? withUsage(verdictFromText(codex.text), codex.usage) : null;
 
   let last = null;
   for (const line of stdout.split('\n')) {
@@ -206,7 +240,7 @@ export function readReviewOutput(stdout) {
 }
 
 /** The environment of a reviewer: no hooks, no nested session, and no Git folder of the project. */
-export function reviewerEnv(env, { reviewDepth = 1, model = null } = {}) {
+export function reviewerEnv(env, { reviewDepth = 1, model = null, envPrefix = 'CLAUDE_MODULATOR' } = {}) {
   const child = { ...env };
   for (const key of Object.keys(child)) {
     if (key.startsWith('GIT_') ||
@@ -215,25 +249,23 @@ export function reviewerEnv(env, { reviewDepth = 1, model = null } = {}) {
     }
   }
   child[REVIEW_DEPTH_ENV] = String(reviewDepth);
-  if (model) child.CLAUDE_MODULATOR_REVIEW_MODEL = model;
-  else delete child.CLAUDE_MODULATOR_REVIEW_MODEL;
+  if (model) child[`${envPrefix}_REVIEW_MODEL`] = model;
+  else delete child[`${envPrefix}_REVIEW_MODEL`];
   return child;
 }
 
-function runReviewer(config, { task, env }) {
-  return ({ workspacePath, omittedLinks, reviewDepth, signal }) => new Promise((done) => {
-    const fail = (error) => done({ verdict: 'failed', findings: [], error });
-    const cannotStart = (error) => fail(`The reviewer "${config.program}" could not start: ${error.message}`);
+/** Run a program until it ends. Resolves to its output, or to `error` if it could not start. */
+function runProgram(program, args, { cwd, env, signal, input = '' }) {
+  return new Promise((done) => {
     let child;
     try {
-      child = spawnPi(config.program, reviewerArgs(config), {
-        cwd: workspacePath,
-        env: reviewerEnv(env, { reviewDepth, model: config.model }),
+      child = spawnPi(program, args, {
+        cwd, env,
         detached: process.platform !== 'win32', // A group of its own, so that a timeout stops all of it.
         stdio: ['pipe', 'pipe', 'pipe'],
       });
     } catch (error) {
-      return cannotStart(error);
+      return done({ error });
     }
     const abort = () => stopPi(child);
     if (signal?.aborted) abort();
@@ -243,15 +275,39 @@ function runReviewer(config, { task, env }) {
     let stderr = '';
     child.stdout.setEncoding('utf8').on('data', (chunk) => { stdout = (stdout + chunk).slice(-MAX_OUTPUT_CHARS); });
     child.stderr.setEncoding('utf8').on('data', (chunk) => { stderr = (stderr + chunk).slice(-500); });
-    child.once('error', cannotStart);
+    child.once('error', (error) => done({ error }));
     child.once('close', (code, killed) => {
       signal?.removeEventListener('abort', abort);
-      if (code !== 0) return fail(`The reviewer exited with ${code ?? killed}. ${stderr.trim()}`.trim());
-      done(readReviewOutput(stdout) ?? { verdict: 'failed', findings: [], error: 'The reviewer gave no valid verdict' });
+      done({ code: code ?? killed, stdout, stderr });
     });
     child.stdin.on('error', () => {}); // An early exit is reported on close.
-    child.stdin.end(buildReviewPrompt({ task, workspacePath, omittedLinks }));
+    child.stdin.end(input);
   });
+}
+
+function runReviewer(config, { task, env, envPrefix }) {
+  return async ({ workspacePath, omittedLinks, reviewDepth, signal }) => {
+    const fail = (error) => ({ verdict: 'failed', findings: [], error });
+    const cannotStart = (error) => fail(`The reviewer "${config.program}" could not start: ${error.message}`);
+    const options = { cwd: workspacePath, env: reviewerEnv(env, { reviewDepth, model: config.model, envPrefix }), signal };
+
+    let mcpServers = [];
+    if (config.kind === 'codex') {
+      const listed = await runProgram(config.program, ['mcp', 'list', '--json'], options);
+      if (listed.error) return cannotStart(listed.error);
+      try {
+        mcpServers = JSON.parse(listed.stdout).map(({ name }) => name);
+      } catch {
+        return fail(`The reviewer cannot turn off the MCP servers of Codex, because it could not list them. ${listed.stderr.trim()}`.trim());
+      }
+    }
+    const { error, code, stdout, stderr } = await runProgram(config.program, reviewerArgs(config, { mcpServers }), {
+      ...options, input: buildReviewPrompt({ task, workspacePath, omittedLinks }),
+    });
+    if (error) return cannotStart(error);
+    if (code !== 0) return fail(`The reviewer exited with ${code}. ${readCodexEvents(stdout)?.error ?? stderr.trim()}`.trim());
+    return readReviewOutput(stdout) ?? fail('The reviewer gave no valid verdict');
+  };
 }
 
 /**
@@ -260,10 +316,10 @@ function runReviewer(config, { task, env }) {
  */
 export function runClaudeCodeReview({
   config, cwd, scratchDir, sessionId, model, message = '', task = '', baseSha = null, reviewPasses = 0, maxReviewPasses = 1,
-  budgetLimits, spentMs = 0, spentUsd = 0, timeoutMs, env = process.env,
+  budgetLimits, spentMs = 0, spentUsd = 0, timeoutMs, env = process.env, envPrefix, reviewer: own = 'claude',
 }) {
   // The same model reviews unless the user chose one. Another program can have other model names.
-  const effective = config.kind === 'claude' && !config.model && model !== 'unknown-model' ? { ...config, model } : config;
+  const effective = config.kind === own && !config.model && model !== 'unknown-model' ? { ...config, model } : config;
   return runIsolatedReview({
     cwd,
     scratchDir,
@@ -277,6 +333,6 @@ export function runClaudeCodeReview({
     spentMs,
     spentUsd,
     reviewTimeoutMs: timeoutMs,
-    reviewRunner: runReviewer(effective, { task, env }),
+    reviewRunner: runReviewer(effective, { task, env, envPrefix }),
   });
 }

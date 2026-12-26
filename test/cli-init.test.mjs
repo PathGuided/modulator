@@ -165,6 +165,11 @@ test('the Codex command from init saves hook settings that name the hook program
     ['SessionStart', 'UserPromptSubmit', 'PreToolUse', 'PostToolUse', 'Stop']);
   const programs = [...hooks.matchAll(/,command=("(?:[^"\\]|\\.)*")/g)].map(([, text]) => /^node '(.*)'$/.exec(JSON.parse(text))[1]);
   assert.ok(programs.length === 5 && programs.every(existsSync));
+
+  const start = ws.run(['init', '--dry-run', '--json', '--review-model', 'openai/one', '--second-look', 'acme/two']).json().harnesses[0].commands[1];
+  const env = Object.fromEntries(start.split(' codex -c')[0].split(' ').map(pair => pair.split('=')));
+  const { review, secondLook } = resolveReviewConfig(env, { envPrefix: 'CODEX_MODULATOR', reviewer: 'codex' });
+  assert.deepEqual([review.kind, review.model, secondLook.kind, secondLook.model], ['codex', 'one', 'pi', 'acme/two']);
 });
 
 // node --test --test-name-pattern='Claude Code' test/cli-init.test.mjs

@@ -62,7 +62,9 @@ export const CLAUDE_CODE_HOST = Object.freeze({
   id: 'claude-code',
   name: 'Claude Code',
   envPrefix: 'CLAUDE_MODULATOR',
-  modelChecks: true, // Reviews and the witness check.
+  modelChecks: true, // Reviews.
+  reviewer: 'claude', // The program that reviews if the user names none.
+  witnessCheck: true,
   disabledRules: claudeCodeDisabledRules,
   projectDir: (env) => env.CLAUDE_PROJECT_DIR,
   /** Capabilities that depend on the session. */
@@ -103,7 +105,7 @@ export function resolveHookConfig(env = process.env, host = CLAUDE_CODE_HOST) {
   }
   let review = { review: null, secondLook: null };
   try {
-    if (host.modelChecks) review = resolveReviewConfig(env);
+    if (host.modelChecks) review = resolveReviewConfig(env, host);
   } catch (error) {
     throw new ActivationError(error.message);
   }
@@ -159,7 +161,7 @@ function withReviewRules(loaded, cfg) {
 // The CLI and the hooks must agree on which reviews the adapter can run.
 export function prepareClaudeReviews(cfg, env, repoRoot, config, packs = [], host = CLAUDE_CODE_HOST) {
   const mode = cfg.mode ?? parseMode(config?.mode, 'mode in .modulator/config.json') ?? 'active';
-  if (mode === 'active' && host.modelChecks) addWitnessCheck(cfg, env, repoRoot);
+  if (mode === 'active' && host.witnessCheck) addWitnessCheck(cfg, env, repoRoot);
 
   const limits = {
     capabilities: { isolated_review: Boolean(cfg.review || cfg.secondLook) },
@@ -875,9 +877,10 @@ function recordReview(session, { second, config }, result, notices) {
 }
 
 /** The spec and the user's messages, as another model gets them. */
-function describeTask({ root, env }, prompts, notices) {
-  const spec = readSpec(root, env.CLAUDE_MODULATOR_SPEC);
-  const problem = spec.problem && `modulator: the review ran without the spec, which ${spec.problem}: ${env.CLAUDE_MODULATOR_SPEC}`;
+function describeTask({ root, env, host }, prompts, notices) {
+  const path = env[`${host.envPrefix}_SPEC`];
+  const spec = readSpec(root, path);
+  const problem = spec.problem && `modulator: the review ran without the spec, which ${spec.problem}: ${path}`;
   if (problem && !notices.includes(problem)) notices.push(problem);
   return buildReviewTask({ spec: spec.text, prompts });
 }
@@ -935,6 +938,8 @@ async function onStop(context) {
       task: describeTask(context, review.prompts, notices),
       timeoutMs: cfg.timeoutMs,
       env,
+      envPrefix: context.host.envPrefix,
+      reviewer: context.host.reviewer,
     });
     step = inSession((session) => {
       const finishRefusal = recordReview(session, review, result, notices);

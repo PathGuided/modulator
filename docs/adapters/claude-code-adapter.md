@@ -116,9 +116,9 @@ A `CLAUDE_MODULATOR_*` variable replaces the shared `MODULATOR_*` one. Set them 
 | `CLAUDE_MODULATOR_DISABLE_RULES` / `MODULATOR_DISABLE_RULES` | Rule IDs | none | Turns rules off, together with those in `.modulator/config.json` |
 | `CLAUDE_MODULATOR_STATE_DIR` / `MODULATOR_STATE_DIR` | A folder outside the checkout | `$XDG_STATE_HOME/modulator`, else `~/.local/state/modulator` | Holds sessions, records and approvals |
 | `CLAUDE_MODULATOR_MAX_FINISH_REFUSALS` | `0` to `8` | `3` | Most refused finishes in a row, and most finish checks that can refuse per session. `0` turns refusals and reviews off |
-| `CLAUDE_MODULATOR_REVIEW_CMD` | A program, without arguments | none | Turns on the review with `claude`, `pi` or your own program |
+| `CLAUDE_MODULATOR_REVIEW_CMD` | A program, without arguments | none | Turns on the review with `claude`, `codex`, `pi` or your own program |
 | `CLAUDE_MODULATOR_REVIEW_MODEL` | A model name | the session's model for `claude` | Turns on the review with this model |
-| `CLAUDE_MODULATOR_SECOND_LOOK` | `<model>`, `claude:<model>`, `pi:<model>` | none | Turns on the second look with this model |
+| `CLAUDE_MODULATOR_SECOND_LOOK` | `<model>`, `claude:<model>`, `codex:<model>`, `pi:<model>` | none | Turns on the second look with this model |
 | `CLAUDE_MODULATOR_SPEC` | A file, relative to the project | none | Gives reviewers the spec |
 | `CLAUDE_MODULATOR_REVIEW_TIMEOUT_SECONDS` | `1` to `3600` | `240` | Time limit of each review |
 | `CLAUDE_MODULATOR_WITNESS` / `MODULATOR_WITNESS` | One or two models, separated by a comma. `self` is the session's own model | `witness_models` in [your own config](#choose-the-models), else none | Turns on the [witness check](#witness-check). An empty value turns it off |
@@ -155,6 +155,7 @@ The program decides how the reviewer starts:
 | Program | How it runs |
 | --- | --- |
 | `claude` | `claude -p` with only `Read`, `Grep` and `Glob`, and without hooks, MCP servers, project settings or a saved session |
+| `codex` | `codex exec` in a read-only sandbox, and without hooks, MCP servers, apps, plugins, web search, project instructions or a saved session |
 | `pi` | `pi --mode json -p` with only `read`, `grep`, `find` and `ls`, and without extensions or a saved session |
 | Any other | Without arguments, in the copy. It reads the prompt from stdin, gets the model in `CLAUDE_MODULATOR_REVIEW_MODEL` and prints the verdict as JSON. You decide what it can access |
 
@@ -187,7 +188,7 @@ The check runs in the `build` role and `active` mode, after the finish checks an
 
 A model that fails, times out or gives no usable answer never blocks. The finish is allowed, and a message gives the reason. No search starts with less than three minutes left in the `Stop` hook.
 
-The witness check replaces a `claude` or `pi` review for which you set no `CLAUDE_MODULATOR_REVIEW_MODEL`. A review with its own model, your own review program and the second look still run first.
+The witness check replaces a `claude`, `codex` or `pi` review for which you set no `CLAUDE_MODULATOR_REVIEW_MODEL`. A review with its own model, your own review program and the second look still run first.
 
 ### Choose the models
 

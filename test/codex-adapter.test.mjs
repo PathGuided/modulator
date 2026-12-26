@@ -1,12 +1,13 @@
 import './clear-settings.mjs';
 import assert from 'node:assert/strict';
 import { execFileSync, spawn } from 'node:child_process';
-import { appendFileSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { delimiter, join } from 'node:path';
 import { describe, it } from 'node:test';
 import { buildCodexAdapterCapabilities, HOOK_PATH, readExitCode, readPatch } from '../src/adapters/codex/index.mjs';
 import { SCHEMA_VERSIONS } from '../src/contracts/index.mjs';
+import { readReviewOutput } from '../src/adapters/claude-code/index.mjs';
 import { createTrustStore } from '../src/packs/index.mjs';
 
 // Settings of the machine that runs the tests must not reach the hook.
@@ -120,7 +121,7 @@ describe('Codex payloads', () => {
   });
 
   it('refuses a capability that the hooks do not have', () => {
-    for (const flag of ['change_output', 'isolated_review']) {
+    for (const flag of ['change_output', 'change_output']) {
       assert.throws(() => buildCodexAdapterCapabilities({ capabilities: { [flag]: true } }), /Codex adapter cannot enable/);
     }
   });
@@ -203,5 +204,100 @@ describe('Codex hook process', { concurrency: 4 }, () => {
     const session = createSession(t, { env: { CODEX_MODULATOR_ROLE: 'nurse', MODULATOR_ROLE: 'build' } });
     assert.match((await session.start()).systemMessage, /Invalid CODEX_MODULATOR_ROLE "nurse"/);
     assert.equal((await session.hook('UserPromptSubmit', { prompt: 'Go' })).decision, 'block');
+  });
+});
+
+/** Put a stand-in `codex` first on PATH. It logs what it got and answers with the next verdict of `verdicts`. */
+function installReviewer(session, verdicts) {
+  const bin = join(session.stateDir, '..', 'bin');
+  const log = join(bin, 'reviews.jsonl');
+  mkdirSync(bin);
+  writeFileSync(join(bin, 'codex'), `#!${process.execPath}
+const { appendFileSync, existsSync, readFileSync } = require('node:fs');
+const args = process.argv.slice(2);
+if (args[0] === 'mcp') { console.log(JSON.stringify([{ name: 'my.server' }, { name: 'other' }])); process.exit(); }
+const log = ${JSON.stringify(log)};
+const nth = existsSync(log) ? readFileSync(log, 'utf8').trim().split('\\n').length : 0;
+appendFileSync(log, JSON.stringify({ args, cwd: process.cwd(), prompt: readFileSync(0, 'utf8'), source: readFileSync('src/app.ts', 'utf8') }) + '\\n');
+const verdict = ${JSON.stringify(verdicts)}[nth];
+console.log('{"type":"thread.started","thread_id":"t"}');
+if (!verdict) { console.log('{"type":"turn.failed","error":{"message":"no credits"}}'); process.exit(1); }
+console.log(JSON.stringify({ type: 'item.completed', item: { type: 'agent_message', text: JSON.stringify(verdict) } }));
+console.log('{"type":"turn.completed","usage":{"input_tokens":9,"cached_input_tokens":4,"output_tokens":2}}');
+`, { mode: 0o755 });
+  return {
+    path: `${bin}${delimiter}${process.env.PATH}`,
+    read: () => existsSync(log) ? readFileSync(log, 'utf8').trim().split('\n').map((line) => JSON.parse(line)) : [],
+  };
+}
+
+const PASS = { verdict: 'pass', findings: [], summary: 'Correct.' };
+const NEEDS_FIX = {
+  verdict: 'needs-fix', summary: 'One defect.',
+  findings: [{ severity: 'blocking', summary: 'answer must stay 1', file: 'src/app.ts', line: 1, evidence: 'answer = 2' }],
+};
+const setAnswer = (session, from, to) => session.patch(
+  patchOf(update('src/app.ts', `export const answer: number = ${from};`, `export const answer: number = ${to};`)),
+  () => session.write('src/app.ts', `export const answer: number = ${to};\n`),
+);
+
+describe('Codex review', { concurrency: 4, skip: process.platform === 'win32' ? 'the stand-in reviewer is a shebang script' : false }, () => {
+  const REVIEW = { CODEX_MODULATOR_STACK: 'none', CODEX_MODULATOR_REVIEW_CMD: 'codex' };
+
+  it('reviews a copy without the MCP servers, returns the findings, then runs the second look', async (t) => {
+    const env = { ...REVIEW, CODEX_MODULATOR_SECOND_LOOK: 'other-model' };
+    const session = createSession(t, { env });
+    const reviews = installReviewer(session, [NEEDS_FIX, PASS]);
+    env.PATH = reviews.path;
+    await session.start();
+    await session.hook('UserPromptSubmit', { prompt: 'Keep the answer' });
+    assert.deepEqual(await session.stop(), {});
+    assert.equal(reviews.read().length, 0, 'an unchanged project costs no review');
+
+    await setAnswer(session, 1, 2);
+    const held = await session.stop();
+    assert.equal(held.decision, 'block');
+    assert.match(held.reason, /answer must stay 1/);
+    await setAnswer(session, 2, 3);
+    assert.notEqual((await session.stop(true)).decision, 'block');
+
+    const [first, second, ...more] = reviews.read();
+    assert.deepEqual(more, []);
+    const model = ({ args }) => args[args.indexOf('--model') + 1];
+    assert.deepEqual([model(first), model(second)], ['some-model', 'other-model'], 'the first review uses the model of the session');
+    assert.match(first.prompt, /Keep the answer/);
+    assert.equal(first.source, 'export const answer: number = 2;\n');
+    assert.ok(!first.cwd.startsWith(session.repo) && !existsSync(first.cwd));
+    assert.equal(first.args[first.args.indexOf('--sandbox') + 1], 'read-only');
+    assert.ok(first.args.includes('mcp_servers={"my.server"={enabled=false},"other"={enabled=false}}'));
+  });
+
+  it('allows the finish and says why when the review gives no verdict', async (t) => {
+    const env = { ...REVIEW };
+    const session = createSession(t, { env });
+    env.PATH = installReviewer(session, []).path;
+    await session.start();
+    await setAnswer(session, 1, 2);
+    const answer = await session.stop();
+    assert.equal(answer.decision, undefined);
+    assert.match(answer.systemMessage, /not reviewed: The reviewer exited with 1\. no credits/);
+  });
+
+  it('starts no review in a session that cannot return its findings', async (t) => {
+    const env = { ...REVIEW };
+    const session = createSession(t, { env, saved: false });
+    const reviews = installReviewer(session, [NEEDS_FIX]);
+    env.PATH = reviews.path;
+    await session.start();
+    await setAnswer(session, 1, 2);
+    assert.notEqual((await session.stop()).decision, 'block');
+    assert.deepEqual(reviews.read(), []);
+  });
+
+  it('accepts no verdict from a turn that did not end', () => {
+    const events = [{ type: 'thread.started' }, { type: 'item.completed', item: { type: 'agent_message', text: JSON.stringify(PASS) } }];
+    const read = (...more) => readReviewOutput([...events, ...more].map((event) => JSON.stringify(event)).join('\n'));
+    assert.equal(read(), null);
+    assert.equal(read({ type: 'turn.completed', usage: { input_tokens: 9, cached_input_tokens: 4, output_tokens: 2 } }).verdict, 'pass');
   });
 });

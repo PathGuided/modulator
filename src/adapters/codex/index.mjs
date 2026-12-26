@@ -25,17 +25,24 @@ export const CODEX_HOST = Object.freeze({
   id: 'codex',
   name: 'Codex',
   envPrefix: 'CODEX_MODULATOR',
-  modelChecks: false,
+  modelChecks: true,
+  reviewer: 'codex',
+  witnessCheck: false,
   disabledAutomaticRules: CODEX_BUILT_IN_RULES,
   // Codex starts hooks in the folder of the session. The `cwd` of a command event is the folder of that command.
   projectDir: () => process.cwd(),
   // Without a session file (`--ephemeral`), no check can be seen to pass, so nothing may wait for one.
-  sessionCapabilities: ({ transcript_path: file }) => ({ refuse_finish: typeof file === 'string' && file !== '' }),
+  // A review could then not return its findings.
+  sessionCapabilities: ({ transcript_path: file }) => typeof file === 'string' && file !== ''
+    ? { refuse_finish: true } : { refuse_finish: false, isolated_review: false },
   readEvents: readCodexEvents,
 });
 
 export const buildCodexAdapterCapabilities = (options = {}) =>
   buildClaudeCodeAdapterCapabilities({ ...options, host: CODEX_HOST });
+
+// Two reviews of 4 minutes each, and the time to copy the workspace.
+const STOP_TIMEOUT_SECONDS = 600;
 
 /** The hook program of this checkout, for `buildCodexHooks`. */
 export const HOOK_PATH = fileURLToPath(new URL('./hook.mjs', import.meta.url));
@@ -50,8 +57,8 @@ export function buildCodexHooks({ hookPath = HOOK_PATH } = {}) {
   // A JSON string is also a valid TOML string.
   const command = JSON.stringify(`node '${hookPath.replaceAll("'", `'\\''`)}'`);
   const commandWindows = JSON.stringify(`node "${hookPath}"`);
-  const hook = `hooks=[{type="command",command=${command},commandWindows=${commandWindows},timeout=60}]`;
+  const hook = (timeout) => `hooks=[{type="command",command=${command},commandWindows=${commandWindows},timeout=${timeout}}]`;
   const tools = 'matcher="^(Bash|apply_patch)$",';
   const events = { SessionStart: '', UserPromptSubmit: '', PreToolUse: tools, PostToolUse: tools, Stop: '' };
-  return `{${Object.entries(events).map(([event, matcher]) => `${event}=[{${matcher}${hook}}]`).join(',')}}`;
+  return `{${Object.entries(events).map(([event, matcher]) => `${event}=[{${matcher}${hook(event === 'Stop' ? STOP_TIMEOUT_SECONDS : 60)}}]`).join(',')}}`;
 }
