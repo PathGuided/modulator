@@ -1,0 +1,41 @@
+{
+  "id": "start",
+  "design": "prospective",
+  "stage": "offline",
+  "field": "Balanced crossover designs",
+  "mechanism": "Use a Williams schedule that presents each of six reminders once per position and each ordered pair once as immediate neighbors.",
+  "hypothesis": "Six balanced orders expose at least one more injected adapter fault in expectation than six uniformly sampled orders without replacement.",
+  "trigger": "Check incoming reminders at session start.",
+  "arms": {
+    "random": "Draw six distinct permutations uniformly.",
+    "cyclic": "Take all six rotations of a random label order.",
+    "williams": "Apply six cyclic shifts to labels in slot order 0,1,5,2,4,3."
+  },
+  "primary": [
+    "random",
+    "williams"
+  ],
+  "tasks": [
+    "current",
+    "reversed",
+    "lose-head",
+    "clip-tail",
+    "cap-before-sort",
+    "merge-layer",
+    "merge-family",
+    "merge-size",
+    "reuse-two-buffers",
+    "reuse-three-buffers"
+  ],
+  "models": [
+    "offline/deterministic"
+  ],
+  "repeats": 32,
+  "seed": 3741,
+  "settings": "Six orders per suite per candidate, fresh state for each call. Cache all 720 input orders. Enumerate all label permutations for each structured design. Use the exact probability of at least one detection for random. Log 32 seeded suites per arm separately. Stop if either clean control ever fails.",
+  "budgetUsd": 0,
+  "source": "969baab src/core/conflicts.mjs. Run fixtures.mjs and evaluate.mjs committed with the plan. The two fixtures and fault sets are frozen together before either is scored.",
+  "outcome": "Pass a faulty adapter when any order in a suite changes the exact ordered list of selected IDs. Pass a control only when every order in its suite matches the manual expectation. Report exact expected detections among eight faults for each six-order policy.",
+  "decision": "Advance to further testing only with at least one extra expected fault caught over random, no decline vs cyclic in the mean, no loss above 15 percentage points on any fault vs random, and zero false alarms. Require both studies to pass before recommending general use.",
+  "limits": "One author, selected synthetic faults, shared design and selection contract. The edit fixture combines real rule metadata without replaying detector eligibility. Exact results are conditional on these fixtures. No inference on cost, model performance or production prevalence."
+}
