@@ -23,7 +23,7 @@ At Turn 3—after Attempt 1 cleared `bugReport` but failed `E1`, and Attempt 2 c
 
 - **`continue-polluted` (primary control):** Standard 5-message multi-turn history `[user(spec + buggyCode + bugReport), assistant(Trap-1 rationale + trap1Code), user(PASS bugReport / FAIL E1), assistant(Trap-2 rationale + trap2Code), user(PASS bugReport, E1 / FAIL E2)]`.
 - **`blank-restart` (amnesic reset control):** Fresh single-turn prompt containing only `spec + buggyCode + bugReport`, with zero record of Attempts 1–2 or `E1`/`E2`.
-- **`charnov-fact-reset` (candidate):** Fresh single-turn prompt containing `spec + buggyCode + bugReport` plus a deterministically extracted **Falsified-Attempt Fact Table** generated via line-level LCS diffs (`extractCompactDiff`) and raw test-runner failure lines (`E1`, `E2`), stripping 100% of prior assistant prose and full-file repetitions. Notice `charnov-fact-reset` contains strictly a subset of the information present in `continue-polluted`.
+- **`charnov-fact-reset` (candidate):** Fresh single-turn prompt containing `spec + buggyCode + bugReport` plus a deterministically extracted **Falsified-Attempt Fact Table** generated via line-level LCS diffs (`extractCompactDiff`) and raw test-runner failure lines (`E1`, `E2`), stripping 100% of prior assistant prose and full-file repetitions. Only this arm explicitly asks the model to re-examine the full specification without anchoring on prior attempts. The trial measures that instruction together with the fact table.
 
 **Predicted gain and potential harm.** We predicted fewer latent-contract oversights than `continue-polluted`, fewer repeated edge-case traps than `blank-restart`, and lower Turn-3 input token usage than `continue-polluted`. Harm could occur if an intermediate refactor inside `trap2Code` contained useful partial work that the fresh session fails to reconstruct from compact diff hunks alone (observed once on DeepSeek `gitignore-rule-evaluator`).
 
@@ -46,6 +46,8 @@ The [frozen plan](trials/einstellung-repair/plan.json) (`planHash`: `f525e604650
 3. **Ceiling accuracy with lower reasoning overhead on `mistralai/mistral-5-nano`:** Both Meta Ember 1.1 and Mistral 5 Nano solved 10/10 across all three arms. On Mistral 5 Nano, presenting the compact fact table instead of a 5-turn dialogue reduced total completion+reasoning tokens from 31,088 (`continue-polluted`) and 33,411 (`blank-restart`) to 21,592, cutting billed cost by 29.6% against `continue-polluted` and 24.1% against `blank-restart`, though accuracy ceiling requires a `hold` under our pre-registered net-gain rule.
 
 ## Limitations and next steps
+
+- **Historical grading:** The original grader accepted a missing return as `null` for the SemVer no-match and HTTP exclusion cases. The current grader distinguishes them. The observations retain grades without candidate code, so we cannot tell whether any recorded pass depended on this behavior. The results and decisions above use the original grades.
 
 - **Controlled Turn-3 entry state:** Turns 1 and 2 were fixed realistic trap trajectories verified by `check.mjs` so every arm faced identical falsified attempts. Free-running multi-turn sessions where each model generates its own Turn-1 and Turn-2 mistakes are needed before changing runtime defaults on `tencent/hy4.1-flash`.
 - **Single-file modules:** All 10 tasks are self-contained 40–75 line JavaScript modules; multi-file repository debugging may require retaining file-read discovery facts alongside diff-to-failure rows in the fact table.

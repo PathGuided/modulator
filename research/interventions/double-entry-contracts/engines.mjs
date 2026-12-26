@@ -48,7 +48,8 @@ export function makeSandbox() {
 }
 
 export function cleanVal(v) {
-  return v === undefined ? null : JSON.parse(JSON.stringify(v));
+  // Normalize VM objects while preserving the exact return value.
+  return structuredClone(v);
 }
 
 export function isDeepEqual(a, b) {

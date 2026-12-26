@@ -37,6 +37,11 @@ for (const task of TASKS) {
   const oracleAll = runSuite(task.oracleCode, task.fnName, task.hiddenCases);
   assert.equal(oracleAll.ok, true, `${task.id}: oracleCode failed: ${JSON.stringify(oracleAll.failures)}`);
 
+  for (const c of task.hiddenCases.filter(c => c.expected === null)) {
+    const missing = runSuite(`function ${task.fnName}() {}`, task.fnName, [c]);
+    assert.equal(missing.failures.length, 1, `${task.id}: ${c.name} requires an explicit null`);
+  }
+
   // 6. Verify arm payload construction and zero-prose fact distillation
   const polluted = buildArmInput(task, 'continue-polluted');
   const blank = buildArmInput(task, 'blank-restart');

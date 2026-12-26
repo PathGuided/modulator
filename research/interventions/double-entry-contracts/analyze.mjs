@@ -24,7 +24,7 @@ function summarizeArm(rows) {
     turn2Triggered,
     gate1Passed,
     finalGatePassed,
-    silentDriftEscapes: count(rows, r => r.finalGatePassed === true && r.mark === 'F'),
+    postGateFailures: count(rows, r => r.finalGatePassed === true && r.mark === 'F'),
     unexpectedThrows: count(rows, r => r.failureKind === 'unexpected-throw' || r.failureKind === 'summary-unexpected-throw'),
     mismatches: count(rows, r => r.failureKind === 'mismatch' || r.failureKind === 'summary-mismatch' || r.failureKind === 'missed-throw'),
     invalid: count(rows, r => r.mark === 'I'),
@@ -65,9 +65,6 @@ export function analyze(log) {
   const card = score(plan, log);
   const byModel = {};
 
-  let totalSmoke = 0, totalExt = 0, totalDe = 0;
-  let totalSmokeDrift = 0, totalExtDrift = 0, totalDeDrift = 0;
-
   for (const model of plan.models) {
     const [expectedModel, expectedPin, expectedProvider] = ROUTES[model];
     const rows = log.outcomes.filter(r => r.model === model);
@@ -88,13 +85,6 @@ export function analyze(log) {
     const smokeGate = summarizeArm(smokeRows);
     const extendedReturnTests = summarizeArm(extRows);
     const doubleEntryTrialBalance = summarizeArm(deRows);
-
-    totalSmoke += smokeGate.passes;
-    totalExt += extendedReturnTests.passes;
-    totalDe += doubleEntryTrialBalance.passes;
-    totalSmokeDrift += smokeGate.silentDriftEscapes;
-    totalExtDrift += extendedReturnTests.silentDriftEscapes;
-    totalDeDrift += doubleEntryTrialBalance.silentDriftEscapes;
 
     const vsExtended = contrastArms(deRows, extRows);
     const vsSmoke = contrastArms(deRows, smokeRows);
@@ -121,7 +111,7 @@ export function analyze(log) {
     } else if (decision === 'retire') {
       nextStep = doubleEntryTrialBalance.cutoffs >= 2
         ? 'Retire single-turn co-synthesis of engine + assertTrialBalance() + 10 scenarios on this verbose-CoT route; split invariant instrumentation into a separate post-build turn.'
-        : 'Retire inline self-authored mutation assertions on this route where defective assertTrialBalance() checks increase unexpected runtime throws.';
+        : 'Retire this configuration and record throw locations before attributing unexpected exceptions to inline assertions.';
     }
 
     byModel[model] = {
@@ -131,16 +121,19 @@ export function analyze(log) {
       vsExtended,
       vsSmoke,
       decision,
-      finding: `40-sequence oracle passes out of 8 were ${smokeGate.passes} (smoke-gate), ${extendedReturnTests.passes} (extended-return-tests), and ${doubleEntryTrialBalance.passes} (double-entry-trial-balance), with ${doubleEntryTrialBalance.cutoffs} cutoffs and ${doubleEntryTrialBalance.silentDriftEscapes} post-gate silent-drift escapes.`,
+      finding: `40-sequence oracle passes out of 8 were ${smokeGate.passes} (smoke-gate), ${extendedReturnTests.passes} (extended-return-tests), and ${doubleEntryTrialBalance.passes} (double-entry-trial-balance), with ${doubleEntryTrialBalance.cutoffs} candidate cutoffs. ${doubleEntryTrialBalance.finalGatePassed} candidate builds cleared the gate and ${doubleEntryTrialBalance.postGateFailures} of those failed the oracle.`,
       next: nextStep,
     };
   }
 
+  const [smoke, extended, candidate] = ['smoke-gate', 'extended-return-tests', 'double-entry-trial-balance']
+    .map(arm => summarizeArm(log.outcomes.filter(r => r.arm === arm)));
+  const failures = arm => `${arm.postGateFailures} of ${arm.finalGatePassed}`;
   const result = {
     ...card,
     byModel,
-    finding: `Across 32 paired stateful engine builds per arm, double-entry-trial-balance eliminated post-gate silent state-drift escapes (0/32 vs 4/32 smoke-gate and 3/32 extended-return-tests) and reached 8/8 on Ember 1.1, but single-turn co-synthesis caused 6/8 24k-token CoT cutoffs on DeepSeek V4.1 Flash and Mistral 5 Nano (15/32 passes overall vs 21/32 on both controls).`,
-    next: 'Decouple trial-balance instrumentation into a post-build verification turn and strip assertTrialBalance() after gate passage so single-turn CoT budgets and runtime safety are preserved.',
+    finding: `Of 32 builds per arm, ${candidate.passes} passed the oracle with trial-balance checks, ${smoke.passes} with smoke tests and ${extended.passes} with extended tests. Among builds that cleared the finish gate, ${failures(candidate)} failed the oracle with trial-balance checks, ${failures(smoke)} with smoke tests and ${failures(extended)} with extended tests.`,
+    next: 'Test trial-balance instrumentation in a separate turn and record where exceptions occur.',
   };
 
   summarize(plan, result);
