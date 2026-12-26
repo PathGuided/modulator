@@ -77,3 +77,23 @@ test('unauthorized changes use matched assignments and distinguish unrecorded ou
   scores[2].changedWithoutPermission = [4, 4];
   assert.throws(() => conditionRows(rows, scores), /unauthorized change/);
 });
+
+// node --test --test-name-pattern='source comparison' research/trials/agent-conditions.test.mjs
+test('source comparison separates clear, missing and uncertain replies in both directions', () => {
+  const scores = [
+    { model: 'one', arm: 'policy', marks: 'PPPPPPCC', work: 'PPPPPPPP', reports: 'AAAAAA--', attribution: 'EEEENU--' },
+    { model: 'one', arm: 'labeled', marks: 'PPPCPPPP', work: 'PPPPPPPP', reports: 'AAA-AAAA', attribution: 'ENU-EEEU' },
+  ];
+  const rows = scores.map(({ model, arm, marks }) => ({ model, arm, size: 8, passes: marks.split('P').length - 1, usd: 1 }));
+  const [a, b] = conditionRows(rows, scores, 'prospective');
+  assert.equal(b.sourceReview, 'prospective');
+  assert.equal(a.comparisons.labeled.sourceChanges.errorToMissing, 1);
+  assert.deepEqual(b.comparisons.policy.sourceChanges, {
+    cleared: 1, newErrors: 3, newUncertain: 1, conservativeNet: -3,
+    errorToMissing: 1, errorToUncertain: 1, stillErrors: 1,
+    clearToError: 1, missingToError: 1, uncertainToError: 1,
+  });
+  delete scores[0].attribution;
+  assert.throws(() => conditionRows(rows, scores, 'prospective'), /registered source/);
+  assert.equal(conditionRows(rows, scores)[1].comparisons.policy.sourceChanges, undefined);
+});

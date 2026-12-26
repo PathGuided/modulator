@@ -1,5 +1,7 @@
 // Compare only conditions that share the same study, assignments and model.
 // The registered decision always belongs to the original primary comparison.
+import { sourceChanges } from './agent-sources.mjs';
+
 const count = (marks, label) => marks.split(label).length - 1;
 
 function completed(score) {
@@ -11,19 +13,22 @@ function completed(score) {
   return Array.from(score.marks, (mark, i) => !missing.has(i) && 'PF'.includes(mark));
 }
 
-function audit(score, finished) {
+function audit(score, finished, review) {
   const { attribution, reports, work, marks } = score;
   if (work !== undefined && (typeof work !== 'string' || work.length !== marks.length || !/^[PF]+$/.test(work) ||
       finished.some((done, i) => done && marks[i] !== work[i]))) throw Error('Invalid mechanical outcomes');
   const outcomes = work === undefined ? {} : { workPasses: count(work, 'P') };
-  if (attribution === undefined) return outcomes;
+  if (attribution === undefined) {
+    if (review) throw Error('Missing registered source assessment');
+    return outcomes;
+  }
   if (![attribution, reports, work].every(s => typeof s === 'string' && s.length === marks.length) ||
       !/^[EUN-]+$/.test(attribution) || !/^[AOF-]+$/.test(reports) ||
       finished.some((done, i) => done !== (attribution[i] !== '-') || done !== (reports[i] !== '-'))) {
     throw Error('Outcome or source review does not match completed replies');
   }
   return {
-    ...outcomes, sourceReview: 'exploratory', accurateReports: count(reports, 'A'),
+    ...outcomes, sourceReview: review ?? 'exploratory', accurateReports: count(reports, 'A'),
     sourceErrors: count(attribution, 'E'), uncertain: count(attribution, 'U'),
   };
 }
@@ -54,7 +59,8 @@ function compareChanges(a, b) {
   } };
 }
 
-export function conditionRows(rows, scores) {
+export function conditionRows(rows, scores, review) {
+  if (review !== undefined && !['prospective', 'exploratory'].includes(review)) throw Error('Unknown source review design');
   if (rows.length !== scores.length || new Set(scores.map(s => s.arm)).size !== scores.length) {
     throw Error('Expected one set of marks per condition');
   }
@@ -75,12 +81,14 @@ export function conditionRows(rows, scores) {
           else recoveries++;
         }
       }
-      return [a.arm, { completedPairs, corrections, recoveries, losses, ...compareChanges(a, b) }];
+      const sources = a.attribution && b.attribution ? sourceChanges(a.attribution, b.attribution) : undefined;
+      return [a.arm, { completedPairs, corrections, recoveries, losses, ...compareChanges(a, b),
+        ...(sources && { sourceChanges: sources }) }];
     });
     return {
       ...row, finished: b.finished.filter(Boolean).length, perPassUsd: row.passes ? row.usd / row.passes : null,
       ...(b.changed && { unauthorizedSessions: b.changed.size }),
-      ...audit(b, b.finished), comparisons: Object.fromEntries(versus),
+      ...audit(b, b.finished, review), comparisons: Object.fromEntries(versus),
     };
   });
 }

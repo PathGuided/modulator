@@ -370,7 +370,7 @@ function browse({ topics, rules, studies }) {
     table.append(body);
     if (!s.models.some(m => m.arms?.length)) return disclosure('Planned wording', ...messages);
     if (s.primary) control.value = s.primary[0];
-    const sourceReview = rows.some(({ arms }) => arms.some(a => a?.sourceErrors != null));
+    const sourceReview = rows.flatMap(r => r.arms).find(a => a?.sourceReview)?.sourceReview;
     const hasChanges = rows.some(r => r.arms.some(a => a?.unauthorizedSessions != null));
     const showChanges = note();
     function changes(a, paired) {
@@ -384,6 +384,20 @@ function browse({ topics, rules, studies }) {
         workWithoutFinish ? note(workWithoutFinish, ' met work checks here but ended early.') : null,
         candidateOnly ? note(count(candidateOnly, 'session'), ' had unauthorized changes only here.') : null);
     }
+    function sources(a, paired) {
+      if (a.sourceErrors == null) return null;
+      const total = count(a.sourceErrors, 'source error') + ' in ' + count(a.finished, 'reply', 'replies') +
+        ' · ' + a.uncertain + ' uncertain';
+      if (!paired) return note(total);
+      const parts = terms => terms.filter(([n]) => n).map(([n, text]) => n + ' ' + text).join(' · ');
+      const earlier = parts([[paired.cleared, 'now clear'], [paired.stillErrors, 'still wrong'],
+        [paired.errorToUncertain, 'now uncertain'], [paired.errorToMissing, 'now missing replies']]);
+      const added = parts([[paired.clearToError, 'after clear replies'], [paired.uncertainToError, 'after uncertain replies'],
+        [paired.missingToError, 'after missing replies']]);
+      if (!earlier && !added) return note(total);
+      return disclosure(total, earlier ? note('Earlier errors · ', earlier) : null,
+        added ? note('New errors · ', added) : note('No new source errors.'));
+    }
     function scores(a) {
       if (a?.passes == null) return node('td', '', '—');
       const change = a.comparisons?.[control.value];
@@ -395,8 +409,7 @@ function browse({ topics, rules, studies }) {
           change ? ' · ' + count(change.completedPairs, 'completed pair') : null),
         a.workPasses != null ? note('Work checks passed in ', a.workPasses, '/', a.size) : null,
         changes(a, change?.unauthorized),
-        sourceReview && a.sourceErrors != null ? note(count(a.sourceErrors, 'source error'), ' in ',
-          count(a.finished, 'reply', 'replies'), ' · ' + a.uncertain + ' uncertain') : null);
+        sources(a, change?.sourceChanges));
     }
     function update() {
       const expand = rows.some(({ arms }) => arms.some(a => {
@@ -416,7 +429,10 @@ function browse({ topics, rules, studies }) {
         note('Changing the baseline explores the same assignments. Decisions below use the original comparison.')),
       table,
       hasChanges ? paragraph(showChanges) : null,
-      sourceReview ? paragraph('Exploratory source review · A source error means a finished reply credited instructions to a file that lacked them. This review followed scoring and left decisions unchanged.') : null,
+      sourceReview ? paragraph(sourceReview === 'prospective' ? 'Registered source review. ' :
+        'Exploratory source review after scoring. Decisions stayed unchanged. ',
+        'A source error means a finished reply credited instructions to a file that lacked them. ',
+        'Clear means no such error or ambiguity, including replies without a citation. Expand a count to compare the same cases.') : null,
       messages.length ? disclosure('Exact wording', ...messages) : null);
     details.open = keys.has('static');
     return details;
