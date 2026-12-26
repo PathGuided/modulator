@@ -371,7 +371,8 @@ describe('OpenCode v2 Adapter — Hook Delivery, Prefix Stability, Refusal, Sile
     await hooks['experimental.chat.messages.transform'](
       {}, { messages: [{ info: { sessionID: 'ses_late', role: 'assistant' }, parts: [part] }] },
     );
-    assert.match(part.state.error, /\n901: const setting900 = load\(900\);\n/);
+    assert.match(part.state.error, /\[Modulator\] The edit target text did not match the file\./);
+    assert.match(part.state.error, /\n> 901: const setting900 = load\(900\);\n/);
     assert.doesNotMatch(part.state.error, /setting0 /);
   });
 
