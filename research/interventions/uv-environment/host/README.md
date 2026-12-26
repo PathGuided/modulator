@@ -51,7 +51,7 @@ A separate review checked whether the final answer accurately reported execution
 
 The [offline check across 17 packs](../../agents-guidance/trials/pi-read-delivery/history.md) found the same delivery pattern on all 20 explicit stack read triggers. It used scripted replies. The source error rates above apply only to the uv tasks.
 
-**Next test.** Label the reminder as separate guidance and hold its wording and trigger fixed. Compare with AGENTS.md and silence on fresh projects. Score correct attribution as well as execution. On Flash, also test a larger request allowance and ordinary read-only discovery operations. Neither revision has qualified for a model profile.
+**Follow-up.** The [source label study](source-study.md) tested the same guidance on 32 fresh projects with a larger request allowance and read-only discovery. A label reduced explicit source errors from eight to two on Ember and from twelve to eleven on Flash. Ember lost one net task pass. The result depends on how reviewers handle ambiguity. Neither revision has qualified for a model profile.
 
 ## How to read the comparison
 
@@ -100,6 +100,6 @@ node "$host/rehearse.mjs" "$PI_SDK_DIR" "$RUN_SCRATCH" meta/muse-ember-1.1
 node "$host/rehearse.mjs" "$PI_SDK_DIR" "$RUN_SCRATCH" tencent/hy4.1-flash
 ```
 
-The demonstration uses the [Pi session](pi-session.mjs), scripted replies, a fixed local refresh and temporary copies of the packs. It prints the initial project instructions and the tool message after request conversion for the four study conditions. A fifth example labels the reminder explicitly. This shows where the text goes. The live study did not measure the label’s effect.
+The demonstration uses the [Pi session](pi-session.mjs), scripted replies, a fixed local refresh and temporary copies of the packs. It prints the initial project instructions and the tool message after request conversion for the four study conditions. A fifth example labels the reminder explicitly. This shows where the text goes. The [follow-up](source-study.md) measured the label’s effect.
 
 The score strings follow the plan’s task order. `marks` gives audited passes, failures, invalid sessions or cutoffs (`P F I C`). `initial` preserves the first scores and `work` records mechanical checks before the finish requirement. `reports` uses accurate, omitted or false (`A O F`). `attribution` uses explicit, uncertain or no observed source error (`E U N`). A dash means there was no final answer. Position lists are zero-based. The report checks the original and corrected runner hashes, replay totals, paired project order, decisions and sensitivity counts. The public scores support reanalysis. Replaying individual model sessions requires the private archive.
