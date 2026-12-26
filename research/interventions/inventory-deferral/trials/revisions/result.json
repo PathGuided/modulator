@@ -1,0 +1,339 @@
+{
+  "planHash": "c1292740a3b9cfa3618aa75e150123441b948a2611823ecf01abfc7a84e693a5",
+  "date": "2026-12-26",
+  "scores": [
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "direct",
+      "marks": "PPPPPPPPPPPP",
+      "usd": 0.0033439
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "reuse",
+      "marks": "PPPPPPPPPPPP",
+      "usd": 0.0026809299999999998
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "direct",
+      "marks": "PPPPPPPPPPPP",
+      "usd": 0.003540492
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "reuse",
+      "marks": "PPPPPPPPPPPP",
+      "usd": 0.003643036
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "direct",
+      "marks": "PPPPPPPPPPPP",
+      "usd": 0.0029631177
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "reuse",
+      "marks": "PPPPPPPPPPPP",
+      "usd": 0.0020937762
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "direct",
+      "marks": "PPPPPPPPPPPP",
+      "usd": 0.001302288
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "reuse",
+      "marks": "PPPPPPPPPPPP",
+      "usd": 0.0009153599999999999
+    }
+  ],
+  "byModel": {
+    "meta/muse-ember-1.1": {
+      "horizons": [
+        {
+          "direct": {
+            "passes": 12,
+            "usd": 0.00103418,
+            "perPass": 0.00008618166666666666,
+            "falseApprovals": 0,
+            "falseRejections": 0,
+            "unanswered": 0
+          },
+          "reuse": {
+            "passes": 12,
+            "usd": 0.00160069,
+            "perPass": 0.00013339083333333335,
+            "falseApprovals": 0,
+            "falseRejections": 0,
+            "unanswered": 0
+          },
+          "gains": 0,
+          "losses": 0,
+          "saved": -0.5477866522268853
+        },
+        {
+          "direct": {
+            "passes": 12,
+            "usd": 0.0021854,
+            "perPass": 0.00018211666666666668,
+            "falseApprovals": 0,
+            "falseRejections": 0,
+            "unanswered": 0
+          },
+          "reuse": {
+            "passes": 12,
+            "usd": 0.00212744,
+            "perPass": 0.00017728666666666666,
+            "falseApprovals": 0,
+            "falseRejections": 0,
+            "unanswered": 0
+          },
+          "gains": 0,
+          "losses": 0,
+          "saved": 0.026521460602178193
+        },
+        {
+          "direct": {
+            "passes": 12,
+            "usd": 0.0033439,
+            "perPass": 0.0002786583333333333,
+            "falseApprovals": 0,
+            "falseRejections": 0,
+            "unanswered": 0
+          },
+          "reuse": {
+            "passes": 12,
+            "usd": 0.0026809299999999998,
+            "perPass": 0.0002234108333333333,
+            "falseApprovals": 0,
+            "falseRejections": 0,
+            "unanswered": 0
+          },
+          "gains": 0,
+          "losses": 0,
+          "saved": 0.19826250785011512
+        }
+      ],
+      "decision": "advance",
+      "finding": "12 of 12 complete sequences passed after three batches with 0 lost versus direct review.",
+      "next": "Measure reuse frequency and invalidation on fresh revision histories."
+    },
+    "tencent/hy4.1-flash": {
+      "horizons": [
+        {
+          "direct": {
+            "passes": 12,
+            "usd": 0.001109505,
+            "perPass": 0.00009245875,
+            "falseApprovals": 0,
+            "falseRejections": 0,
+            "unanswered": 0
+          },
+          "reuse": {
+            "passes": 12,
+            "usd": 0.002349244,
+            "perPass": 0.00019577033333333332,
+            "falseApprovals": 0,
+            "falseRejections": 0,
+            "unanswered": 0
+          },
+          "gains": 0,
+          "losses": 0,
+          "saved": -1.1173802731848888
+        },
+        {
+          "direct": {
+            "passes": 12,
+            "usd": 0.0023744205,
+            "perPass": 0.00019786837500000002,
+            "falseApprovals": 0,
+            "falseRejections": 0,
+            "unanswered": 0
+          },
+          "reuse": {
+            "passes": 12,
+            "usd": 0.00299549,
+            "perPass": 0.0002496241666666667,
+            "falseApprovals": 0,
+            "falseRejections": 0,
+            "unanswered": 0
+          },
+          "gains": 0,
+          "losses": 0,
+          "saved": -0.2615667696602182
+        },
+        {
+          "direct": {
+            "passes": 12,
+            "usd": 0.003540492,
+            "perPass": 0.000295041,
+            "falseApprovals": 0,
+            "falseRejections": 0,
+            "unanswered": 0
+          },
+          "reuse": {
+            "passes": 12,
+            "usd": 0.003643036,
+            "perPass": 0.0003035863333333333,
+            "falseApprovals": 0,
+            "falseRejections": 0,
+            "unanswered": 0
+          },
+          "gains": 0,
+          "losses": 0,
+          "saved": -0.028963206243652007
+        }
+      ],
+      "decision": "hold",
+      "finding": "12 of 12 complete sequences passed after three batches with 0 lost versus direct review.",
+      "next": "Measure reuse frequency and invalidation on fresh revision histories."
+    },
+    "deepseek/deepseek-v4.1-flash-1214": {
+      "horizons": [
+        {
+          "direct": {
+            "passes": 12,
+            "usd": 0.0008776863,
+            "perPass": 0.000073140525,
+            "falseApprovals": 0,
+            "falseRejections": 0,
+            "unanswered": 0
+          },
+          "reuse": {
+            "passes": 12,
+            "usd": 0.0012626451,
+            "perPass": 0.000105220425,
+            "falseApprovals": 0,
+            "falseRejections": 0,
+            "unanswered": 0
+          },
+          "gains": 0,
+          "losses": 0,
+          "saved": -0.43860636767373484
+        },
+        {
+          "direct": {
+            "passes": 12,
+            "usd": 0.0019557027,
+            "perPass": 0.00016297522499999999,
+            "falseApprovals": 0,
+            "falseRejections": 0,
+            "unanswered": 0
+          },
+          "reuse": {
+            "passes": 12,
+            "usd": 0.0016827399,
+            "perPass": 0.000140228325,
+            "falseApprovals": 0,
+            "falseRejections": 0,
+            "unanswered": 0
+          },
+          "gains": 0,
+          "losses": 0,
+          "saved": 0.13957274794374408
+        },
+        {
+          "direct": {
+            "passes": 12,
+            "usd": 0.0029631177,
+            "perPass": 0.000246926475,
+            "falseApprovals": 0,
+            "falseRejections": 0,
+            "unanswered": 0
+          },
+          "reuse": {
+            "passes": 12,
+            "usd": 0.0020937762,
+            "perPass": 0.00017448135,
+            "falseApprovals": 0,
+            "falseRejections": 0,
+            "unanswered": 0
+          },
+          "gains": 0,
+          "losses": 0,
+          "saved": 0.2933874344579698
+        }
+      ],
+      "decision": "advance",
+      "finding": "12 of 12 complete sequences passed after three batches with 0 lost versus direct review.",
+      "next": "Measure reuse frequency and invalidation on fresh revision histories."
+    },
+    "mistralai/mistral-5-nano": {
+      "horizons": [
+        {
+          "direct": {
+            "passes": 12,
+            "usd": 0.000348288,
+            "perPass": 0.000029024,
+            "falseApprovals": 0,
+            "falseRejections": 0,
+            "unanswered": 0
+          },
+          "reuse": {
+            "passes": 12,
+            "usd": 0.000526104,
+            "perPass": 0.000043842,
+            "falseApprovals": 0,
+            "falseRejections": 0,
+            "unanswered": 0
+          },
+          "gains": 0,
+          "losses": 0,
+          "saved": -0.5105429988974641
+        },
+        {
+          "direct": {
+            "passes": 12,
+            "usd": 0.00088059,
+            "perPass": 0.0000733825,
+            "falseApprovals": 0,
+            "falseRejections": 0,
+            "unanswered": 0
+          },
+          "reuse": {
+            "passes": 12,
+            "usd": 0.000726132,
+            "perPass": 0.000060511,
+            "falseApprovals": 0,
+            "falseRejections": 0,
+            "unanswered": 0
+          },
+          "gains": 0,
+          "losses": 0,
+          "saved": 0.17540285490409846
+        },
+        {
+          "direct": {
+            "passes": 12,
+            "usd": 0.001302288,
+            "perPass": 0.00010852399999999999,
+            "falseApprovals": 0,
+            "falseRejections": 0,
+            "unanswered": 0
+          },
+          "reuse": {
+            "passes": 12,
+            "usd": 0.0009153599999999999,
+            "perPass": 0.00007628,
+            "falseApprovals": 0,
+            "falseRejections": 0,
+            "unanswered": 0
+          },
+          "gains": 0,
+          "losses": 0,
+          "saved": 0.29711400243264163
+        }
+      ],
+      "decision": "advance",
+      "finding": "12 of 12 complete sequences passed after three batches with 0 lost versus direct review.",
+      "next": "Measure reuse frequency and invalidation on fresh revision histories."
+    }
+  },
+  "newUsd": 0.0077801384,
+  "finding": "Sequence costs include the first batch. Both policies share direct calls on fallback tickets.",
+  "next": "Check whether a material change in requirements invalidates a reused checklist."
+}

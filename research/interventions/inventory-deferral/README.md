@@ -22,3 +22,20 @@ Every returned checklist agreed with the independent acceptance rule on all 128 
 The cost of the initial attempt might be spread across later revisions. Assuming identical direct prices per ticket and remembering both the checklist and the decision to use direct review, three batches would reach 15% savings on Ember, DeepSeek and Nano. HY would need five. This projection assumes that new proposals arrive separately and that the request and catalog stay identical.
 
 Run `node check.mjs` here to check the grammar and fallback accounting, then `node analyze.mjs` to reproduce the one-batch scorecard offline.
+
+## What if proposals arrive in three batches?
+
+**Advance to fresh histories on Ember, DeepSeek and Nano. Hold on HY.** The [follow-up plan](trials/revisions/plan.json) recorded the prediction above before measuring two new batches per ticket. We held the request and catalog fixed. Each sequence contains 21 different selections, so caching individual verdicts saves nothing. The batches are separate arrivals. A reviewer that knew all proposals in advance could choose a different strategy.
+
+| Model | Savings after 1 batch | After 2 | After 3 | Direct USD after 3 | Reuse USD after 3 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Ember 1.1 | −54.8% | 2.7% | **19.8%** | 0.003344 | 0.002681 |
+| HY4.1 Flash | −111.7% | −26.2% | −2.9% | 0.003540 | 0.003643 |
+| DeepSeek V4.1 Flash 1214 | −43.9% | 14.0% | **29.3%** | 0.002963 | 0.002094 |
+| Mistral 5 Nano | −51.1% | 17.5% | **29.7%** | 0.001302 | 0.000915 |
+
+The [three-batch scorecard](trials/revisions/result.json) includes initial extraction and each fallback. All 12 sequences passed for every model with both policies. A pass requires all 21 verdicts. We measured 96 new direct calls costing $0.0077801384. For a ticket with an earlier deferral or cutoff, reuse pays for those same direct calls. For a returned inventory, the original exhaustive grading already covers every new selection. The replay stops if any returned inventory had a discrepancy. It never chooses the cheaper policy by looking at the answer.
+
+The two studies together cost $0.0153410529. The first batch informed the forecast and is counted once in that total. The unit of evidence remains the request. Some later batches contain no valid proposal, including both driver batches after all valid combinations were used. The local checker and storage are unpriced. A stale checklist could apply an old rule to every later selection.
+
+Run `node revisions.mjs` to verify distinct selections and answer construction. Run `node replay.mjs` to reconcile the fresh calls with the first study and reproduce all three horizons.
