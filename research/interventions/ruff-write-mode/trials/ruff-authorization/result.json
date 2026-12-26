@@ -1,0 +1,13 @@
+{
+  "planHash": "1310befd04427eef0497e6349b87906f377e8b3a0d0ce8039eff815a8a403d4f",
+  "date": "2026-12-26",
+  "decision": "incomplete",
+  "knownUsd": 0.2217257535,
+  "unknownCharges": 4,
+  "reservedUsd": 0.005610179,
+  "completed": 328,
+  "knownCalls": 765,
+  "retainedUsd": 0.164084625,
+  "finding": "Host sleep interrupted four requests in repeat 2. Their final charges are unknown. The full reservation remains in the spending limit. The original trial has no paired result.",
+  "next": "See ruff-uninterrupted for a separate analysis with this repeat excluded on both routes. Its cost includes the retained submissions already counted here."
+}

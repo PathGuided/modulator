@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { assignments, score } from './paired.mjs';
-import { summarize } from './registry.mjs';
+import { checkRetained, summarize } from './registry.mjs';
 
 function fixture() {
   const plan = JSON.parse(readFileSync(new URL('./plan.example.json', import.meta.url)));
@@ -70,4 +70,36 @@ test('An exact-budget trial costs the same in any completion order', () => {
   assert.throws(() => score(plan, run), /Budget exceeded/);
   report.scores[0].usd += 0.01;
   assert.throws(() => summarize(plan, report), /Budget exceeded/);
+});
+
+test('an interrupted shuffle removes a whole repeat on both routes and leaves later job order intact', () => {
+  const initial = { ...fixture().plan, stage: 'build', repeats: 3 };
+  const { planHash, jobs } = assignments(initial);
+  for (const omit of [1, 2, 3]) {
+    const subset = { ...initial, id: 'complete-blocks', design: 'retrospective', repeats: 2,
+      interruption: { study: initial.id, planHash, omit } };
+    const expected = jobs.filter(j => j.repeat !== omit)
+      .map(j => ({ ...j, repeat: j.repeat > omit ? j.repeat - 1 : j.repeat }));
+    const matched = assignments(subset);
+    assert.notEqual(matched.planHash, planHash);
+    assert.deepEqual(matched.jobs, expected);
+    assert.throws(() => assignments({ ...subset, design: 'prospective' }), /interrupted/);
+    assert.throws(() => assignments({ ...subset, interruption: { ...subset.interruption, omit: 4 } }), /interrupted/);
+  }
+});
+
+test('retaining a block requires a recorded stop and the same full design', () => {
+  const original = { ...fixture().plan, stage: 'build', reverseTasks: ['case-b'] };
+  const { planHash } = assignments(original);
+  const stopped = { planHash, date: '2026-12-26', knownUsd: 0.01, decision: 'incomplete',
+    finding: 'Transport timeout', next: 'Keep the first block' };
+  const subset = { ...original, id: 'whole', ruleId: original.id, design: 'retrospective', repeats: 1,
+    interruption: { study: original.id, planHash, omit: 2 } };
+  checkRetained(subset, original, stopped);
+  assert.throws(() => checkRetained(subset, original, { ...stopped, decision: 'hold' }), /interrupted source/);
+  assert.throws(() => checkRetained({ ...subset, reverseTasks: [] }, original, stopped), /Changed trial/);
+  const arms = Object.fromEntries(Object.entries(subset.arms).reverse());
+  assert.throws(() => checkRetained({ ...subset, arms }, original, stopped), /Changed trial/);
+  assert.throws(() => checkRetained({ ...subset, seed: subset.seed + 1 }, original, stopped), /Changed trial/);
+  assert.throws(() => checkRetained(subset, { ...original, seed: original.seed + 1 }, stopped), /interrupted source/);
 });

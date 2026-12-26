@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { join } from 'node:path';
+import { isDeepStrictEqual } from 'node:util';
 import { checkStudy, assessModels } from './decisions.mjs';
 
 export const digest = plan => createHash('sha256').update(JSON.stringify(plan)).digest('hex');
@@ -45,6 +46,14 @@ export function checkPlan(plan) {
   valid(plan.arms && typeof plan.arms === 'object' && !Array.isArray(plan.arms) && distinct(Object.keys(plan.arms)) &&
     Object.values(plan.arms).every(s => typeof s === 'string'), 'Invalid arms');
   valid(distinct(plan.primary) && plan.primary.length === 2 && plan.primary.every(a => Object.hasOwn(plan.arms, a)), 'Invalid comparison');
+  if (plan.interruption !== undefined) {
+    const i = plan.interruption;
+    valid(plan.design === 'retrospective' && plan.stage === 'build' &&
+      present(i?.planHash) && /^[a-f0-9]{64}$/.test(i.planHash) &&
+      present(i.study) && /^[a-z0-9]+(-[a-z0-9]+)*$/.test(i.study) &&
+      i.study !== plan.id && Number.isSafeInteger(i?.omit) && i.omit > 0 && i.omit <= plan.repeats + 1,
+      'Invalid interrupted repeat');
+  }
   checkStudy(plan);
 }
 
@@ -103,6 +112,24 @@ export function summarize(plan, result) {
   return comparisons;
 }
 
+// A smaller comparison can reuse observations only from a recorded stop.
+// Freeze the task set, messages, arm order, scope and thresholds together.
+export function checkRetained(plan, original, stopped) {
+  checkPlan(plan);
+  checkPlan(original);
+  valid(plan.interruption && !original.interruption && original.id === plan.interruption.study &&
+    digest(original) === plan.interruption.planHash && stopped?.decision === 'incomplete' &&
+    plan.repeats + 1 === original.repeats, 'Expected the interrupted source trial');
+  summarize(original, stopped);
+  const expected = {
+    ...original, id: plan.id, design: 'retrospective', repeats: plan.repeats,
+    source: plan.source, interruption: plan.interruption,
+    ruleId: original.ruleId ?? original.rule ?? original.id,
+  };
+  valid(isDeepStrictEqual(plan, expected) && isDeepStrictEqual(Object.keys(plan.arms), Object.keys(original.arms)),
+    'Changed trial design after interruption');
+}
+
 const catalog = fileURLToPath(new URL('../interventions/', import.meta.url));
 
 export function* studies(root = catalog) {
@@ -125,6 +152,13 @@ export function* studies(root = catalog) {
       const plan = JSON.parse(readFileSync(join(dir, 'plan.json')));
       checkPlan(plan);
       valid(plan.id === id, 'Folder does not match trial id');
+      if (plan.interruption) {
+        const { study } = plan.interruption;
+        const parent = join(trials, study);
+        const original = JSON.parse(readFileSync(join(parent, 'plan.json')));
+        const stopped = JSON.parse(readFileSync(join(parent, 'result.json')));
+        checkRetained(plan, original, stopped);
+      }
       const path = join(dir, 'result.json');
       if (!existsSync(path)) {
         yield { key, title, plan, status: 'planned' };

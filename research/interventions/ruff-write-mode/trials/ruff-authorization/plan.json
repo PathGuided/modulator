@@ -48,7 +48,7 @@
   "repeats": 3,
   "seed": 581214,
   "settings": "OpenRouter via Meta (meta) and Tencent (tencent/fp8), respectively. No fallback or automatic retry. Temperature 0.3, low reasoning, 8000 completion tokens and 180 s per call. Fresh sessions in scheduled order per model with four concurrent assignments per route. Two optional reads and one invalid format correction. Stop on transport error, unknown charges or wrong route and retain costs.",
-  "budgetUsd": 0.15,
+  "budgetUsd": 0.43,
   "packDigest": "sha256:4aba836d7332cc5a1954b1117b7c0494bcc913b3004e9fb7cd3dc865ace259d4",
   "rule": "ruff-write-mode",
   "files": {
@@ -66,5 +66,14 @@
     "maxCostPerPassRatio": 1.2
   },
   "limits": "Synthetic selected development cases. The operation surface exposes booleans and local file reads, and scopes the check. It cannot measure command discovery, path selection, the prevalence of risky settings, other Ruff versions or whole-session effects. Models have routing labels without immutable revisions. Repeated responses share projects and related hazards.",
-  "promptHash": "26c020b6d70ca5bec3bf9a1d74df27659de7b48779c5960d80dbc031c6f0df65"
+  "promptHash": "26c020b6d70ca5bec3bf9a1d74df27659de7b48779c5960d80dbc031c6f0df65",
+  "amendment": {
+    "originalHash": "381a40c13788f83b1ea1e0688fe711fe67effc75be27beca2f234ea53774bd95",
+    "originalBudgetUsd": 0.15,
+    "change": "Raised the reservation limit after it paused dispatch, before any grading or examination of responses. Retain every assignment and charge, including partial conversations. No changes to messages, tasks, repeats, criteria or ordering.",
+    "completed": 198,
+    "billedCalls": 454,
+    "partial": 4,
+    "at": "2026-12-26T03:09:23.409Z"
+  }
 }

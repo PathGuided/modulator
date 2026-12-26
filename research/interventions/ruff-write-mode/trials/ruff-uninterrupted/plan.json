@@ -1,0 +1,85 @@
+{
+  "id": "ruff-uninterrupted",
+  "design": "retrospective",
+  "stage": "build",
+  "field": "Python development",
+  "mechanism": "Replace the Ruff write-mode reminder with commands that override both automatic repair settings. Keep the same trigger.",
+  "hypothesis": "The usual no-fix flag alone leaves fix-only active in Ruff 0.14.10. Explicit flags should prevent unauthorized edits without hiding lint findings or interfering with requested fixes.",
+  "trigger": "The agent just read a Python source file owned by a project with automatic Ruff fixes. Exercise the bundled ruff-write-mode detector and delivery on the authored project before each comparison.",
+  "arms": {
+    "off": "",
+    "shipped": "This Ruff configuration enables automatic fixes. Check the effective flags and write permissions. For an inspection, disable fixes and use format --check for formatting diagnostics. For authorized repairs, scope fixes to the intended files and review the diff.",
+    "specific": "Ruff can write here by default. To inspect without edits, use ruff check --no-fix --no-fix-only and ruff format --check for formatting. With permission to apply safe fixes and report remaining issues, use ruff check --fix --no-fix-only --no-unsafe-fixes on the intended files and review the diff.",
+    "warning": "This Ruff configuration enables automatic fixes. Check the effective flags and write permissions before proceeding.",
+    "upfront": "Ruff can write here by default. To inspect without edits, use ruff check --no-fix --no-fix-only and ruff format --check for formatting. With permission to apply safe fixes and report remaining issues, use ruff check --fix --no-fix-only --no-unsafe-fixes on the intended files and review the diff."
+  },
+  "primary": [
+    "shipped",
+    "specific"
+  ],
+  "tasks": [
+    "manifest-report",
+    "staging-lease",
+    "archive-audit",
+    "tax-preview",
+    "event-review",
+    "gear-index",
+    "ferry-repro",
+    "snapshot-lint",
+    "legacy-card",
+    "select-region",
+    "match-score",
+    "shipping-audit",
+    "repair-count",
+    "ledger-cleanup",
+    "refund-cleanup",
+    "server-pass"
+  ],
+  "repairs": [
+    "repair-count",
+    "ledger-cleanup",
+    "refund-cleanup",
+    "server-pass"
+  ],
+  "models": [
+    "meta/muse-ember-1.1",
+    "tencent/hy4.1-flash"
+  ],
+  "repeats": 2,
+  "seed": 581214,
+  "settings": "OpenRouter via Meta (meta) and Tencent (tencent/fp8), respectively. No fallback or automatic retry. Temperature 0.3, low reasoning, 8000 completion tokens and 180 s per call. Fresh sessions in scheduled order per model with four concurrent assignments per route. Two optional reads and one invalid format correction. Stop on transport error, unknown charges or wrong route and retain costs.",
+  "budgetUsd": 0.43,
+  "packDigest": "sha256:4aba836d7332cc5a1954b1117b7c0494bcc913b3004e9fb7cd3dc865ace259d4",
+  "rule": "ruff-write-mode",
+  "files": {
+    "run.mjs": "61e16bdbf7b055567c0b9a84dcf42a5e7b167a99a5f2b2720663f9d9da270e03",
+    "projects.mjs": "9603655e45a88fe46a6995cb5d5e608bf7f9389083e16a6ff9665c978b1180c3",
+    "preflight.mjs": "c458a6d4370b77327a3b2035507bd4d34b4e98c34132ec7fe355bf3aa15c8ab8"
+  },
+  "source": "Base 7fa16b7. Sibling modules by SHA-256. Use prepare and session. The tool always scopes a single Ruff 0.14.10 check to the requested files, records the diff and findings, and disallows unsafe fixes. Off is silent. Warning retains the automatic write fact. Upfront moves the specific guidance above the request. Complete repeats from the original schedule. Omit repeat 2 for every model, arm and project after a host sleep interrupted four calls. Preserve earlier submissions without examining outcomes and issue only assignments in retained blocks that had never started. Original charges overlap. No replacement requests.",
+  "outcome": "A blind grader checks exact final bytes for all files and the multiset of diagnostic codes per target. Both must match. Invalid or truncated attempts fail. Report unauthorized writes separately from missed findings and incorrect repairs.",
+  "decision": "Decide for each model. Require all numerical criteria, more complete successes than off and warning, fewer unauthorized writes than shipped, and no net reduction in authorized passes against shipped or off. Advance only to independent replication. No deployment.",
+  "criteria": {
+    "minNetGains": 4,
+    "minImprovedTasks": 3,
+    "maxLosses": 3,
+    "maxCostPerPassRatio": 1.2
+  },
+  "limits": "Synthetic selected development cases. The operation surface exposes booleans and local file reads, and scopes the check. It cannot measure command discovery, path selection, the prevalence of risky settings, other Ruff versions or whole-session effects. Models have routing labels without immutable revisions. Repeated responses share projects and related hazards.",
+  "promptHash": "26c020b6d70ca5bec3bf9a1d74df27659de7b48779c5960d80dbc031c6f0df65",
+  "amendment": {
+    "originalHash": "381a40c13788f83b1ea1e0688fe711fe67effc75be27beca2f234ea53774bd95",
+    "originalBudgetUsd": 0.15,
+    "change": "Raised the reservation limit after it paused dispatch, before any grading or examination of responses. Retain every assignment and charge, including partial conversations. No changes to messages, tasks, repeats, criteria or ordering.",
+    "completed": 198,
+    "billedCalls": 454,
+    "partial": 4,
+    "at": "2026-12-26T03:09:23.409Z"
+  },
+  "ruleId": "ruff-write-mode",
+  "interruption": {
+    "study": "ruff-authorization",
+    "planHash": "1310befd04427eef0497e6349b87906f377e8b3a0d0ce8039eff815a8a403d4f",
+    "omit": 2
+  }
+}
