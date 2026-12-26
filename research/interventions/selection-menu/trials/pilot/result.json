@@ -1,0 +1,48 @@
+{
+  "planHash": "19fd745b7a4eb75fc90ea6ff3a4cdb1796a9f7a47c26e8768550423c8d8b0500",
+  "date": "2026-12-26",
+  "scores": [
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "control",
+      "marks": "PPPPPPPPPPPF",
+      "usd": 0.0037212,
+      "elapsedMs": 24483
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "tool",
+      "marks": "PPPPPPPPPPPP",
+      "usd": 0.00438445,
+      "elapsedMs": 28755
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "control",
+      "marks": "PPPPPCPPPPPF",
+      "usd": 0.0023637355,
+      "elapsedMs": 77904
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "tool",
+      "marks": "PPPPPPPPPPPC",
+      "usd": 0.003084594,
+      "elapsedMs": 103974
+    }
+  ],
+  "finding": "One additional pass per model with increased cost per pass. Neither model met either registered rule.",
+  "next": "Keep manual row entry available. Evaluate alternate ways to describe a preset before testing another menu.",
+  "byModel": {
+    "meta/muse-ember-1.1": {
+      "decision": "hold",
+      "finding": "11 to 12 passes. One valid correction via manual entry, with 8.0% higher cost per pass and five cheaper joint passes.",
+      "next": "Test a named preset against a plain row list and retain the manual escape."
+    },
+    "tencent/hy4.1-flash": {
+      "decision": "hold",
+      "finding": "10 to 11 passes through one cutoff recovery. No proposed preset was chosen. Cost per pass rose 18.6% with no cheaper joint passes.",
+      "next": "Do not surface this menu by default. Test adoption of shorter named presets separately."
+    }
+  }
+}
