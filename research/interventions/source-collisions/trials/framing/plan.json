@@ -1,0 +1,24 @@
+{
+  "id": "framing",
+  "design": "prospective",
+  "stage": "offline",
+  "field": "Information theory and message framing",
+  "mechanism": "Attach UTF-8 byte lengths to each block ahead of the same labeled text. Compare with splitting on the fixed reminder line alone.",
+  "hypothesis": "A literal label line inside a file or reminder can erase the original boundary. Per-block lengths can preserve both the file and the ordered reminder list.",
+  "trigger": "Serialize one file and zero or more reminders into one text message for a downstream decoder.",
+  "arms": {
+    "label": "Join with the uv rehearsal label between newlines, split on every exact separator.",
+    "length": "Prefix the same labeled body with a JSON list of block byte counts and a newline. Consume exactly those bytes per block."
+  },
+  "primary": ["label", "length"],
+  "tasks": ["packs", "docs", "layout", "quotes", "twins"],
+  "models": ["offline/deterministic"],
+  "repeats": 1,
+  "seed": 63851,
+  "settings": "Use all 20 previous read fixtures with and without their target pack templates, two documentation excerpts with and without a reminder, six layout controls, six quoted examples and three pairs of distinct source tuples designed to share labeled text. Decoder gets only the wire text. Count UTF-8 bytes added over bare newline joining.",
+  "budgetUsd": 0,
+  "source": "Frozen fixtures at 4773e08b in examples.json via snapshot.mjs. Templates retain placeholders. The Next.js boundary fixture retains general advice in both conditions. Synthetic cases frozen alongside the plan in framing.mjs.",
+  "outcome": "P per suite only on exact recovery of every file and ordered list. Record failures by case, changed files, changed lists, distinct source pairs sharing wire text within each suite, and aggregate added bytes.",
+  "decision": "Advance length framing to a host rehearsal only if it recovers every tuple without collisions, the label arm passes the pack and docs groups and at least one twin pair collides under the label arm.",
+  "limits": "Deterministic decoding of intact UTF-8 text only. Purposeful counterexamples cannot estimate prevalence, model attribution, tokens, or effects of host conversion."
+}
