@@ -1,0 +1,114 @@
+{
+  "planHash": "6a88bdb7c50ad60634da75602cc30425ce56c12e623230617b2929a3c6c78ccd",
+  "date": "2026-12-26",
+  "scores": [
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "hand-unit-gate",
+      "marks": "PPPPPPPP",
+      "usd": 0.017685122,
+      "elapsedMs": 109299
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "random-bounds-fuzz",
+      "marks": "PPPPPPPP",
+      "usd": 0.009527904,
+      "elapsedMs": 65312
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "metamorphic-relation-fuzz",
+      "marks": "PPPPPPPP",
+      "usd": 0.00955745,
+      "elapsedMs": 65713
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "hand-unit-gate",
+      "marks": "FPPPFFPC",
+      "usd": 0.0111211175,
+      "elapsedMs": 280668
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "random-bounds-fuzz",
+      "marks": "FPPPFFPP",
+      "usd": 0.004706185,
+      "elapsedMs": 120867
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "metamorphic-relation-fuzz",
+      "marks": "FPPPFPPP",
+      "usd": 0.004666237,
+      "elapsedMs": 125131
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "hand-unit-gate",
+      "marks": "PPPCPPPC",
+      "usd": 0.022817057076,
+      "elapsedMs": 849049
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "random-bounds-fuzz",
+      "marks": "PPPPPPPF",
+      "usd": 0.015769403532,
+      "elapsedMs": 698308
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "metamorphic-relation-fuzz",
+      "marks": "PPPPPPPF",
+      "usd": 0.0138198672,
+      "elapsedMs": 593776
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "hand-unit-gate",
+      "marks": "PCPPPPPP",
+      "usd": 0.012494136,
+      "elapsedMs": 363086
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "random-bounds-fuzz",
+      "marks": "PFPPPPFP",
+      "usd": 0.006915168,
+      "elapsedMs": 190209
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "metamorphic-relation-fuzz",
+      "marks": "PPPPPPPP",
+      "usd": 0.008146344,
+      "elapsedMs": 214222
+    }
+  ],
+  "finding": "Across 96 decoupled post-build finish-gate jobs ($0.137226 total, 227 calls, 0 cutoffs across all 64 fuzzing jobs vs 4 cutoffs under hand-unit-gate), executed T.Y. Chen metamorphic relation fuzzing reached 29/32 passes ($0.036189, $0.001248/pass) versus 26/32 for the matched 100-input random-bounds-fuzz active control ($0.036918, $0.001420/pass) and 25/32 for hand-unit-gate ($0.064117, $0.002565/pass), cutting cost per pass by 51.3% against hand unit tests and 12.1% against random bounds fuzzing with zero Call-3 false-alarm spoils (0/29 vs 1/25 on random-bounds-fuzz and 3/27 on hand-unit-gate). Counterfactual Call-1 grading also revealed two boundary conditions: Call-1 sampling variance at temperature 0.2 contributed 1 of Mistral's +2 gains (with 0 F->P Call-3 rescues under metamorphic-relation-fuzz), and self-consistent specification omissions (DeepSeek's refusal to refuel after arriving at dst on station-entryfee-refueling-path) satisfy MR1/MR2/MR3 identically and escape relational fuzzing.",
+  "next": "Advance Mistral 5 Nano (+2/-0 F->P valid gains over random-bounds-fuzz at 0.88x cost/pass, promising status) to a shared-Call-1 holdout replication isolating Call-3 rescue vs zero-spoilage retention; hold Ember 1.1 (8/8 ceiling), HY4.1 Flash (+1/-0 at 0.83x cost/pass), and DeepSeek V4.1 (7/8 tie at 0.88x cost/pass).",
+  "byModel": {
+    "meta/muse-ember-1.1": {
+      "decision": "hold",
+      "finding": "Scored 8/8 across all three arms (Call-1 ceiling: 8/8, 7/8, 8/8), while programmatic fuzzing cut total USD by 46.0% relative to hand-unit-gate ($0.017685 -> $0.009557) and lowered false-alarm gate triggers from 5/8 to 3/8 with zero spoils.",
+      "next": "Hold; evaluate on harder multi-module optimization tasks with lower Call-1 baseline accuracy."
+    },
+    "tencent/hy4.1-flash": {
+      "decision": "hold",
+      "finding": "Improved from 4/8 ($0.011121, 1 cutoff, 1 spoil) under hand-unit-gate and 5/8 ($0.004706) under random-bounds-fuzz to 6/8 ($0.004666) under metamorphic-relation-fuzz (+1/-0 valid gain vs active control at 0.83x cost/pass; +2/-0 vs hand-unit-gate at 0.28x cost/pass). Metamorphic fuzzing caught both remaining Call-1 failures (tree-makespan-crashing and rail-spur-shuttle-convoy, reducing hidden errors on the latter from 120/120 to 22/120), short of the +2 net-gain threshold.",
+      "next": "Hold as promising directional signal; test pairing thrown metamorphic counterexamples with structured DP-state diagnosis on Call 3."
+    },
+    "deepseek/deepseek-v4.1-flash-1214": {
+      "decision": "hold",
+      "finding": "Tied random-bounds-fuzz at 7/8 passes (+0/-0) while lowering cost per pass by 12.4% ($0.002253 -> $0.001974, 0.88x) and beating hand-unit-gate (6/8, 2 Call-2 manual-arithmetic length cutoffs, $0.003803/pass) by +1/-0 at 0.52x cost/pass. Across all three arms, DeepSeek's lone failure (station-entryfee-refueling-path, 25/120 hidden misses) omitted refueling at dst after road arrival—a self-consistent sub-specification that satisfies MR1, MR2, and MR3.",
+      "next": "Hold; combine relational metamorphic fuzzing with boundary-clause unit witnesses targeting terminal-node actions."
+    },
+    "mistralai/mistral-5-nano": {
+      "decision": "advance",
+      "finding": "Reached 8/8 (100%, 0 cutoffs, 0 false alarms, $0.001018/pass) versus 6/8 under random-bounds-fuzz (+2/-0 F->P valid gains across desk-switch-arbitrage-walk and cloud-lease-breakfee-cover at 0.88x cost/pass -> promising status) and 7/8 under hand-unit-gate (1 cutoff, $0.001785/pass). Counterfactual Call-1 grading shows 1 gain prevented random-bounds-fuzz's analytical-bound false-alarm spoilage on desk-switch-arbitrage-walk (Call 1 P -> Call 3 F), while the second reflected Call-1 sampling variance (8/8 vs 6/8 Call-1 passes at temperature 0.2).",
+      "next": "Advance to an independent holdout trial sharing identical frozen Call-1 drafts across arms to isolate Call-3 rescue rate from Call-1 sampling variance before runtime profile installation."
+    }
+  }
+}
