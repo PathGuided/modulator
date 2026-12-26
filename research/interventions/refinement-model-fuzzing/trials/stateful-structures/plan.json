@@ -1,0 +1,48 @@
+{
+  "id": "stateful-structures",
+  "design": "prospective",
+  "stage": "decision",
+  "field": "Formal program verification and differential testing (Hoare 1972 data refinement; Lamport 1994 refinement mappings; McKeeman 1998 differential testing)",
+  "mechanism": "At the builder finish gate on stateful O(log N) data-structure implementations, replace hand-computed example assertions inside runTests(Impl) with a 15-30 line unoptimized brute-force specification oracle (NaiveModel) paired with a deterministic 150-trace random operation differential fuzzer executed locally in node:vm (0 extra LLM calls unless a concrete counterexample trace is thrown for 1-turn repair).",
+  "hypothesis": "Brute-force refinement differential fuzzing catches multi-step representation-invariant bugs that escape standard and 12-case adversarial hand-written unit tests while reducing false-alarm oracle arithmetic hallucinations, increasing hidden-oracle + asymptotic-complexity pass rates across affordable coding models.",
+  "trigger": "Before accepting a stateful data-structure or incremental index implementation that must satisfy both a mathematical state-transition contract and sub-linear asymptotic query/update scaling.",
+  "arms": {
+    "unit-test-gate": "Standard finish-gate baseline: Turn 1 implements optimized Impl + unit tests runTests(Impl); host executes runTests(Impl) in node:vm (500ms timeout) and holds finish once for Turn 2 repair only if runTests throws.",
+    "adversarial-hand-tests": "Matched active control: Turn 1 implements optimized Impl + runTests(Impl) explicitly instructed to run at least 12 hand-crafted adversarial 6-10 step edge-case tests; same node:vm gate and 1-turn repair on throw.",
+    "naive-refinement-fuzz": "Hoare/Lamport brute-force differential fuzzing: Turn 1 implements optimized Impl + runTests(Impl) defining a 15-30 line O(N) NaiveModel from the specification and a seeded 150-trace multi-step differential fuzzer throwing the first diverging trace; same node:vm gate and 1-turn repair on throw."
+  },
+  "primary": [
+    "adversarial-hand-tests",
+    "naive-refinement-fuzz"
+  ],
+  "tasks": [
+    "coalescing-interval-map",
+    "pinned-ttl-byte-cache",
+    "lazy-progression-mod-tree",
+    "limit-order-book",
+    "expiring-topk-ledger",
+    "versioned-snapshot-kv",
+    "bitset-range-mex-tree",
+    "subtree-capacity-tree"
+  ],
+  "models": [
+    "meta/muse-ember-1.1",
+    "tencent/hy4.1-flash",
+    "deepseek/deepseek-v4.1-flash-1214",
+    "mistralai/mistral-5-nano"
+  ],
+  "repeats": 1,
+  "seed": 741852,
+  "budgetUsd": 0.42,
+  "settings": "OpenRouter pinned routes with allow_fallbacks: false (meta, tencent/fp8, pareto-inference/fp8, mistral/contributor) and strict provider attribution check. Temperature 0.2, max_tokens 24000, fenced js output only. Reasoning effort: minimal for Meta and Mistral, low for DeepSeek, none for Tencent HY4.1 Flash (calibrated on 2 disjoint tasks to prevent hidden-think length cutoffs). Up to 2 turns per job (Turn 2 invoked only when Turn 1 runTests throws in node:vm within 500ms), 3 concurrent workers.",
+  "source": "Prospective study after disjoint 2-task scratch calibration (KeyedWeightedMedianBag and RollbackParityDSU; 6/8 baseline passes, 0 cutoffs). Eight strictly disjoint stateful data structures verified in check.mjs so each reference O(log N) solution passes 200 hidden traces and completes the large-N benchmark in <30ms while a functionally-correct O(N) naive cheat fails the 160ms complexity gate.",
+  "outcome": "P requires final Impl to pass BOTH (a) all 200 hidden multi-step differential oracle traces (~8,000 state transitions per task) AND (b) the large-N asymptotic complexity benchmark inside node:vm (<=160ms). C for output token cutoff on Turn 1 or Turn 2; I if fenced JS is missing; F otherwise. Sum Turn 1 and (if triggered) Turn 2 charges into job usd. Also record Turn 1 counterfactual hidden grade, gate trigger rate, true catches, false alarms, rescues, and spoilage.",
+  "criteria": {
+    "minNetGains": 2,
+    "minImprovedTasks": 2,
+    "maxLosses": 1,
+    "maxCostPerPassRatio": 1.45
+  },
+  "decision": "Evaluate per model against adversarial-hand-tests under registered criteria (net valid gains >= 2 across >= 2 distinct tasks, <= 1 regression, cost-per-pass <= 1.45x active control). Advance models achieving promising status; hold inconclusive positive/neutral models; retire models where treatment is harmful or dominated.",
+  "limits": "Single-file self-contained JavaScript data structures with pure synchronous APIs and well-specified mathematical contracts where a 15-30 line brute-force oracle exists. Does not measure I/O-bound services, UI rendering, or specifications lacking an executable small-domain reference model."
+}
