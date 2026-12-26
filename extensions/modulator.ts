@@ -48,6 +48,7 @@ import {
 } from "../src/adapters/pi/spawn-review.mjs";
 import { piStudyOptions, studyCandidatePack } from "../src/adapters/pi/study.mjs";
 import { findWitnesses, replayWitnesses } from "../src/adapters/pi/witness.mjs";
+import { resolveWorkloadThinking } from "../src/config/family-policy.mjs";
 import { loadModelProfiles } from "../src/config/model-profiles.mjs";
 import { isSelfReference, loadUserConfig, parseWitnessModels, resolveWitnessModel } from "../src/config/user-config.mjs";
 import { createEngine } from "../src/core/index.mjs";
@@ -542,6 +543,7 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 		let v2RecordsProblem: string | null = null; // Where and why this activation saves no records.
 		let v2RecordsWarned = false; // Once per session, although packs can reload.
 		let v2FinishAccepted = false;
+		let v2PreRepairThinking: ThinkingLevelName | null = null;
 		// Requirement IDs of the matrix recorded for the current build; a certification must cover them.
 		let v2MatrixIds: string[] = [];
 		let previousReviewPasses = 0;
@@ -815,6 +817,25 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 			v2Controller = null;
 			v2Engine = null;
 			v2Adapter = null;
+			v2PreRepairThinking = null;
+		};
+
+		const applyV2WorkloadThinking = (ctx: ExtensionContext | null, workload: "build" | "review" | "repair") => {
+			if (!ctx?.model || v2Mode !== "active" || typeof pi.setThinkingLevel !== "function") return;
+			const current = pi.getThinkingLevel();
+			const resolved = resolveWorkloadThinking(formatModelLabel(ctx.model), workload, current);
+			if (!resolved.changed || !resolved.thinking) return;
+			if (workload === "repair" && v2PreRepairThinking === null && current) {
+				v2PreRepairThinking = current as ThinkingLevelName;
+			}
+			pi.setThinkingLevel(resolved.thinking as ThinkingLevelName);
+		};
+
+		const restorePreRepairThinking = () => {
+			if (!v2PreRepairThinking || typeof pi.setThinkingLevel !== "function") return;
+			const previous = v2PreRepairThinking;
+			v2PreRepairThinking = null;
+			pi.setThinkingLevel(previous);
 		};
 
 		const configureV2 = async (
@@ -861,10 +882,15 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 
 			const reviewModel = getReviewModel();
 			const reviewer = reviewModel ? splitThinking(reviewModel) : null;
-			const reviewRunner = options.reviewRunner ?? ((params: any) =>
-				runPiSubsessionReview({
-					...params, ...(reviewer ? { model: reviewer.model } : {}), thinking: reviewer?.thinking ?? pi.getThinkingLevel(), stateDir, recordsDir, task: buildReviewTask(activeSpec, ctx),
-				}));
+			const reviewRunner = options.reviewRunner ?? ((params: any) => {
+				const targetModel = reviewer ? reviewer.model : (params.model ?? formatModelLabel(ctx.model));
+				const reviewThinking = resolveWorkloadThinking(targetModel, "review", pi.getThinkingLevel(), {
+					explicitThinking: reviewer?.thinking ?? null,
+				}).thinking;
+				return runPiSubsessionReview({
+					...params, ...(reviewer ? { model: reviewer.model } : {}), thinking: reviewThinking, stateDir, recordsDir, task: buildReviewTask(activeSpec, ctx),
+				});
+			});
 			const warnSameModel = (check: string, reference: string, buildModel: string) => {
 				// A program reads JSON output, for example the parent of a subagent.
 				if (splitThinking(reference).model !== buildModel || (!ctx.hasUI && ctx.mode === "json")) return;
@@ -1092,6 +1118,9 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 				},
 				ctx,
 			);
+			if (v2Role === "build" || v2Role === "review") {
+				applyV2WorkloadThinking(ctx, v2Role);
+			}
 			study?.activated();
 		};
 
@@ -1464,6 +1493,9 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 					);
 
 					if (result.refused) {
+						if (result.enteredRepairPhase) {
+							applyV2WorkloadThinking(lastCtx, "repair");
+						}
 						return {
 							content: [
 								{
@@ -1489,6 +1521,7 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 					}
 
 					v2FinishAccepted = true;
+					restorePreRepairThinking();
 					const rejected = result.rejectedFindings ?? [];
 					const fixed = result.reportedFixes ?? [];
 					v2MatrixIds = [];
@@ -1604,6 +1637,9 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 					);
 
 					if (result.refused) {
+						if (result.enteredRepairPhase) {
+							applyV2WorkloadThinking(lastCtx, "repair");
+						}
 						return {
 							content: [
 								{
@@ -1841,7 +1877,11 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 		pi.on("model_select", async (event, ctx) => {
 			lastCtx = ctx;
 			if (engineKind === "v2") {
+				v2PreRepairThinking = null;
 				await v2Controller?.onModelSelect(event, ctx);
+				if (v2Role === "build" || v2Role === "review") {
+					applyV2WorkloadThinking(ctx, v2Role);
+				}
 				refreshV2ExplainForModel(ctx);
 				showStatus(ctx);
 				return;

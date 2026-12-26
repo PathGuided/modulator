@@ -3081,3 +3081,105 @@ test('print mode writes the summary of a build that ends with the completion too
     assert.deepEqual(printed, expected, mode);
   }
 });
+
+test('per-workload reasoning lifts DeepSeek review from off to low and shifts repair thinking dynamically', async (t) => {
+  const ws = makeTempGitRepo();
+  t.after(ws.cleanup);
+  const mockBinDir = join(ws.outer, 'mock-bin-workload');
+  mkdirSync(mockBinDir, { recursive: true });
+  const argsLog = join(ws.outer, 'review-args.jsonl');
+  const mockPiScript = `#!/usr/bin/env node
+import { appendFileSync } from 'node:fs';
+const args = process.argv.slice(2);
+appendFileSync(${JSON.stringify(argsLog)}, JSON.stringify(args) + '\\n');
+const verdict = process.env.E2E_MOCK_REVIEW_VERDICT || 'pass';
+const findings = verdict === 'needs-fix' ? [{ severity: 'blocking', path: 'src/routes.mjs', line: 3, summary: 'Needs guard' }] : [];
+process.stdout.write(JSON.stringify({
+  type: 'message_end',
+  message: {
+    role: 'toolResult',
+    toolName: 'modulator_complete_review',
+    isError: false,
+    content: [{ type: 'text', text: 'Review accepted.' }],
+    details: { ok: true, verdict, findings, summary: 'Done.' },
+  },
+}) + '\\n');
+`;
+  const mockPiPath = join(mockBinDir, 'pi');
+  writeFileSync(mockPiPath, mockPiScript, 'utf8');
+  chmodSync(mockPiPath, 0o755);
+
+  // 1. DeepSeek build at thinking=off -> isolated review automatically receives --thinking low.
+  await runV2PiSession({
+    workspace: ws,
+    provider: 'openrouter-pareto',
+    modelId: 'deepseek/deepseek-v4.1-flash-1214',
+    thinkingLevel: 'off',
+    prompts: ['Update routes'],
+    responses: [
+      () => piAi.fauxAssistantMessage(
+        [piAi.fauxToolCall('edit', { path: 'src/routes.mjs', edits: [{ oldText: "'/health',", newText: "'/health',\n  '/v1'," }] })],
+        { stopReason: 'toolUse' },
+      ),
+      () => piAi.fauxAssistantMessage(
+        [piAi.fauxToolCall('modulator_complete_build', { summary: 'Added /v1', tests_run: [] })],
+        { stopReason: 'toolUse' },
+      ),
+    ],
+    env: {
+      PI_MODULATOR_ROLE: 'build',
+      PATH: `${mockBinDir}${delimiter}${process.env.PATH}`,
+      E2E_MOCK_REVIEW_VERDICT: 'pass',
+      PI_MODULATOR_DISABLE_RULES: 'review-live-probe',
+    },
+  });
+  const firstArgs = readFileSync(argsLog, 'utf8').trim().split('\n').map(JSON.parse)[0];
+  assert.equal(firstArgs[firstArgs.indexOf('--thinking') + 1], 'low');
+
+  // 2. Dynamic repair thinking: build starts at high, repair switches to off, and finish restores high.
+  const observedLevels = [];
+  let activeSession = null;
+  const repairRun = await runV2PiSession({
+    workspace: ws,
+    provider: 'openrouter-tencent',
+    modelId: 'tencent/hy4.1-flash',
+    thinkingLevel: 'high',
+    prompts: [(session) => {
+      activeSession = session;
+      return session.prompt('Add guarded route');
+    }],
+    responses: [
+      () => {
+        observedLevels.push(['build', activeSession.thinkingLevel]);
+        return piAi.fauxAssistantMessage(
+          [piAi.fauxToolCall('edit', { path: 'src/routes.mjs', edits: [{ oldText: "'/v1',", newText: "'/v1',\n  '/v2'," }] })],
+          { stopReason: 'toolUse' },
+        );
+      },
+      () => piAi.fauxAssistantMessage(
+        [piAi.fauxToolCall('modulator_complete_build', { summary: 'Added /v2', tests_run: [] })],
+        { stopReason: 'toolUse' },
+      ),
+      () => {
+        observedLevels.push(['repair', activeSession.thinkingLevel]);
+        return piAi.fauxAssistantMessage(
+          [piAi.fauxToolCall('edit', { path: 'src/routes.mjs', edits: [{ oldText: "'/v2',", newText: "'/v2', // guarded" }] })],
+          { stopReason: 'toolUse' },
+        );
+      },
+      () => piAi.fauxAssistantMessage(
+        [piAi.fauxToolCall('modulator_complete_build', { summary: 'Guarded /v2', tests_run: [] })],
+        { stopReason: 'toolUse' },
+      ),
+    ],
+    env: {
+      PI_MODULATOR_ROLE: 'build',
+      PATH: `${mockBinDir}${delimiter}${process.env.PATH}`,
+      E2E_MOCK_REVIEW_VERDICT: 'needs-fix',
+      MODULATOR_REPAIR_THINKING: 'off',
+      PI_MODULATOR_DISABLE_RULES: 'review-live-probe',
+    },
+  });
+  assert.deepEqual(observedLevels, [['build', 'high'], ['repair', 'off']]);
+  assert.equal(repairRun.session.thinkingLevel, 'high');
+});

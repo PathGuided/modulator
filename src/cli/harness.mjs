@@ -11,6 +11,7 @@ import { parseArgs } from 'node:util';
 import { checkGitEnvironment } from '../adapters/env.mjs';
 import { isPathOutsideCheckout } from '../adapters/pi/index.mjs';
 import { splitThinking } from '../adapters/pi/spawn-review.mjs';
+import { resolveWorkloadThinking } from '../config/family-policy.mjs';
 import { isSelfReference, parseWitnessModels } from '../config/user-config.mjs';
 import { hangupStopsRun } from '../hangup.mjs';
 import { capThinkingLevel, openPiFileTools, openPiModel } from '../harness/pi-model.mjs';
@@ -232,19 +233,31 @@ async function run(argv, openModel, cancel) {
     if (status) throw new Error('The checkout has uncommitted changes. Commit them or use a new worktree.');
   }
   const createFileTools = values['pi-tools'] ? await openPiFileTools() : null;
-  const model = await openModel(values.model, root);
-  const reviewModel = values['review-model'] ? await openModel(values['review-model'], root) : model;
+  const model = await openModel(values.model, root, { workload: role === 'review' ? 'review' : 'build' });
+  let reviewModel;
+  if (values['review-model']) {
+    reviewModel = await openModel(values['review-model'], root, { workload: 'review' });
+  } else {
+    const reviewThinking = resolveWorkloadThinking(model.label, 'review', model.thinking).thinking;
+    reviewModel = (reviewThinking && reviewThinking !== model.thinking && typeof model.withThinking === 'function')
+      ? model.withThinking(reviewThinking)
+      : model;
+  }
   // One short answer is enough, so a high thinking level only adds cost.
-  const secondLookModel = values['second-look'] ? await openModel(values['second-look'], root, { thinkingCap: 'high' }) : null;
+  const secondLookModel = values['second-look'] ? await openModel(values['second-look'], root, { thinkingCap: 'high', workload: 'second_look' }) : null;
   // Resolve these now, so that a wrong name or missing key stops the run before it costs anything.
   const witnessModels = [];
   const openedWitnesses = [];
   for (const name of witnessNames) {
     let opened;
     if (isSelfReference(name)) { // The build already opened this model.
-      opened = { label: model.label, thinking: capThinkingLevel(splitThinking(name).thinking ?? model.thinking, 'high'), self: true };
+      const explicitWitnessThinking = splitThinking(name).thinking;
+      const resolvedWitnessThinking = resolveWorkloadThinking(model.label, 'witness', model.thinking, {
+        explicitThinking: explicitWitnessThinking,
+      }).thinking;
+      opened = { label: model.label, thinking: capThinkingLevel(resolvedWitnessThinking ?? model.thinking, 'high'), self: true };
     } else {
-      opened = await openModel(name, root, { thinkingCap: 'high', requireRegistered: true });
+      opened = await openModel(name, root, { thinkingCap: 'high', requireRegistered: true, workload: 'witness' });
       openedWitnesses.push(opened);
     }
     if (!witnessModels.some(({ label }) => label === opened.label)) witnessModels.push(opened); // Each model searches once.

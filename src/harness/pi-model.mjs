@@ -2,6 +2,7 @@
 // (`~/.pi/agent/auth.json`, `models.json`, `settings.json`).
 import { loadHostPi } from '../adapters/pi/host-pi.mjs';
 import { splitThinking } from '../adapters/pi/spawn-review.mjs';
+import { resolveWorkloadThinking } from '../config/family-policy.mjs';
 
 const THINKING_LEVELS = ['off', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max'];
 
@@ -24,7 +25,11 @@ export function resolveRegisteredModel(reference, models) {
 }
 
 /** `thinkingCap` sets the highest thinking level used, whatever the reference or settings ask for. */
-export async function openPiModel(reference, cwd, { thinkingCap = null, requireRegistered = false } = {}) {
+export async function openPiModel(
+  reference,
+  cwd,
+  { thinkingCap = null, requireRegistered = false, workload = null, env = process.env } = {},
+) {
   const { piAgent, piAi } = await loadHostPi();
   const runtime = await piAgent.ModelRuntime.create({ refreshOnCreate: false });
   // The checkout must not choose the model or endpoint for an unattended run.
@@ -39,21 +44,35 @@ export async function openPiModel(reference, cwd, { thinkingCap = null, requireR
   if (!model) throw new Error(error ?? `Model "${wanted}" not found.`);
   if (!await runtime.checkAuth(model.provider)) throw new Error(`Pi has no credentials for provider "${model.provider}".`);
 
-  const level = capThinkingLevel(piAi.clampThinkingLevel(model, thinkingLevel ??
-    settings.getModelThinkingLevel(model.provider, model.id) ?? settings.getDefaultThinkingLevel() ?? 'medium'), thinkingCap);
+  const label = `${model.provider}/${model.id}`;
+  const baseLevel = piAi.clampThinkingLevel(model, thinkingLevel ??
+    settings.getModelThinkingLevel(model.provider, model.id) ?? settings.getDefaultThinkingLevel() ?? 'medium');
+  const resolvedLevel = workload
+    ? resolveWorkloadThinking(label, workload, baseLevel, { env, explicitThinking: thinkingLevel }).thinking ?? baseLevel
+    : baseLevel;
+  const clampForModel = candidate => capThinkingLevel(piAi.clampThinkingLevel(model, candidate), thinkingCap);
+  const level = clampForModel(resolvedLevel);
   const retry = settings.getRetrySettings();
-  return {
-    label: `${model.provider}/${model.id}`,
-    contextWindow: model.contextWindow,
-    thinking: level,
-    priced: Boolean(model.cost?.input || model.cost?.output),
-    warning,
-    retry: (request, signal) => piAi.retryAssistantCall(request, retry, signal),
-    complete: (context, { signal, sessionId }) => runtime.completeSimple(model, context, {
-      signal, sessionId, ...(level === 'off' ? {} : { reasoning: level }),
-    }),
-    close: () => runtime.settleCredentialWrites(),
+  const makeHandle = activeLevel => {
+    const handle = {
+      label,
+      contextWindow: model.contextWindow,
+      thinking: activeLevel,
+      priced: Boolean(model.cost?.input || model.cost?.output),
+      warning,
+      retry: (request, signal) => piAi.retryAssistantCall(request, retry, signal),
+      complete: (context, { signal, sessionId }) => runtime.completeSimple(model, context, {
+        signal, sessionId, ...(activeLevel === 'off' ? {} : { reasoning: activeLevel }),
+      }),
+      withThinking: nextLevel => {
+        const clamped = clampForModel(nextLevel);
+        return clamped === activeLevel ? handle : makeHandle(clamped);
+      },
+      close: () => runtime.settleCredentialWrites(),
+    };
+    return handle;
   };
+  return makeHandle(level);
 }
 
 /**
