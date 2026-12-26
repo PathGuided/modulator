@@ -1,0 +1,50 @@
+{
+  "id": "multi-cycle-lifecycles",
+  "design": "prospective",
+  "stage": "decision",
+  "field": "Sequential Circuit Theory (George Mealy 1955; Edward F. Moore 1956) & Typestate Engineering (Strom & Yemini, IEEE TSE 1986)",
+  "mechanism": "Enforces a single mutually exclusive operational state enum, explicit (state, event.type) Mealy dispatch validation, atomic replacement/disposal of mode-scoped timers/fields in a single transition(nextState, nextCtx) helper, and state-derived Moore hardware interlock synchronization instead of scattered boolean mode flags and imperative reset checklists.",
+  "hypothesis": "Across 10 multi-cycle protocol, transaction, and hardware-interlock lifecycle controllers (205 multi-cycle traces per task), mealy-typestate-enum increases exact hidden-oracle pass rate over matched imperative defensive guidance (boolean-reset-hygiene, primary active control) and direct synthesis at comparable 1-call cost by eliminating stale flag bleed, leaked timer-wheel handles, and Moore actuator interlock violations.",
+  "trigger": "Stateful protocol, connection, lease, transaction, PLC, or driver controllers with >= 5 operational phases, asynchronous timers, cross-cutting faults/resets, or ordered resource interlocks.",
+  "tasks": [
+    "pcie-dma-ring-engine",
+    "kafka-rebalance-consumer",
+    "elevator-door-brake-plc",
+    "oauth-refresh-circuit-pool",
+    "nvme-wear-gc-controller",
+    "bgp-bfd-graceful-session",
+    "gpu-mig-slice-scheduler",
+    "robotics-gripper-conveyor",
+    "stripe-webhook-idempotency-worker",
+    "optical-dwdm-amplifier-link"
+  ],
+  "models": [
+    "meta/muse-ember-1.1",
+    "tencent/hy4.1-flash",
+    "deepseek/deepseek-v4.1-flash-1214",
+    "mistralai/mistral-5-nano"
+  ],
+  "repeats": 1,
+  "seed": 2026122616,
+  "budgetUsd": 0.35,
+  "arms": {
+    "direct": "Single synthesis call (temperature 0.2, maxTokens 24000) implementing function solve(input) directly from the lifecycle specification.",
+    "boolean-reset-hygiene": "Matched 1-call active control (temperature 0.2, maxTokens 24000) adding imperative state-variable reset hygiene guidance to audit and clear stale flags, timer handles, actuator states, and counters on every transition or error.",
+    "mealy-typestate-enum": "Matched 1-call treatment (temperature 0.2, maxTokens 24000) enforcing a single explicit string enum state, (state, event.type) Mealy dispatch validation, atomic modeCtx timer/field disposal on transition, and state-derived Moore hardware posture synchronization."
+  },
+  "primary": [
+    "boolean-reset-hygiene",
+    "mealy-typestate-enum"
+  ],
+  "criteria": {
+    "minNetGains": 2,
+    "minImprovedTasks": 2,
+    "maxLosses": 1,
+    "maxCostPerPassRatio": 1.35
+  },
+  "settings": "Pinned single-provider OpenRouter routes (allow_fallbacks: false): meta/muse-ember-1.1 -> meta (Meta, reasoning: minimal), tencent/hy4.1-flash -> tencent/fp8 (Tencent, reasoning: none), deepseek/deepseek-v4.1-flash-1214 -> pareto-inference/fp8 (Pareto Inference, reasoning: none), mistralai/mistral-5-nano -> mistral/contributor (Mistral, reasoning: minimal). Single synthesis call per cell (temperature 0.2, maxTokens 24000, fenced js block). Graded in node:vm across 205 multi-cycle event traces per task (2,050 traces total) checking exact emitted actions, counters, activeTimers, and Moore hardware interlock violations.",
+  "source": "Frozen 10 lifecycle controller specifications, arm prompt builders, and 2,050 multi-cycle hidden oracle traces in research/interventions/mealy-typestate-automaton/tasks.mjs (sha256 f224f61822efa2cb6117c7ca9b61fa911b8560354ae9338d38f0058114c046a9), calibrated beforehand on disjoint scratch probes (37.5% direct baseline, 0 cutoffs).",
+  "outcome": "Binary exact pass (P) across all 205 multi-cycle event traces per task (0 protocol mismatches, 0 leaked activeTimers, 0 Moore interlock violations) vs wrong output/leak/violation (F), compile/runtime invalid (I), or max_tokens cutoff (C), plus live OpenRouter USD spend and elapsed latency.",
+  "decision": "Per-model verdict in result.byModel against primary active control boolean-reset-hygiene: advance iff status is promising (>= +2 net F->P gains across >= 2 distinct tasks, <= 1 regression, cost-per-pass <= 1.35x boolean-reset-hygiene); hold if non-negative or positive over direct without reaching +2 net gains over boolean-reset-hygiene; retire if net harmful.",
+  "limits": "Single-module deterministic lifecycle controllers in JavaScript; highly orthogonal concurrent state axes with large Cartesian products may require hierarchical statecharts (Harel 1987) rather than a flat enum."
+}

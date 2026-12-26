@@ -1,0 +1,114 @@
+{
+  "planHash": "8e9674d9700a03320038d28d6145e502f491c2b157be54646d26d1b0012d89a2",
+  "date": "2026-12-26",
+  "scores": [
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "direct",
+      "marks": "PFPPPPPPPP",
+      "usd": 0.00958807,
+      "elapsedMs": 55202
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "boolean-reset-hygiene",
+      "marks": "PPPPFPPPPP",
+      "usd": 0.009968516,
+      "elapsedMs": 60130
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "mealy-typestate-enum",
+      "marks": "PPFFPPPPPF",
+      "usd": 0.012139902000000001,
+      "elapsedMs": 72476
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "direct",
+      "marks": "FIFFFPFPPF",
+      "usd": 0.0035692755,
+      "elapsedMs": 138112
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "boolean-reset-hygiene",
+      "marks": "FFFFFPFFFF",
+      "usd": 0.0039309855,
+      "elapsedMs": 141969
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "mealy-typestate-enum",
+      "marks": "FFFFFFFPFF",
+      "usd": 0.004699619,
+      "elapsedMs": 96288
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "direct",
+      "marks": "PFFFFPPPFF",
+      "usd": 0.0054018855,
+      "elapsedMs": 146458
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "boolean-reset-hygiene",
+      "marks": "PFFFFPFPFF",
+      "usd": 0.005074567308,
+      "elapsedMs": 119418
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "mealy-typestate-enum",
+      "marks": "FFFFIFPPPP",
+      "usd": 0.0077128241399999995,
+      "elapsedMs": 197562
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "direct",
+      "marks": "PCPPFPPPPP",
+      "usd": 0.016466064,
+      "elapsedMs": 448834
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "boolean-reset-hygiene",
+      "marks": "CPPPCPPPPP",
+      "usd": 0.018165488,
+      "elapsedMs": 457933
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "mealy-typestate-enum",
+      "marks": "CCPPCCPPPP",
+      "usd": 0.024296768,
+      "elapsedMs": 609024
+    }
+  ],
+  "finding": "Across 40 paired cells per arm (2,050 multi-cycle traces per arm, $0.1210 total spend), 36/36 non-cutoff mealy-typestate-enum submissions adopted a centralized transition(...) helper (vs 0/40 direct and 0/40 boolean-reset-hygiene) and slashed Moore hardware interlock violations by 70% vs boolean-reset-hygiene (10 -> 3; direct had 6). However, overall accuracy declined from 24/40 (60.0% direct) and 21/40 (52.5% boolean-reset-hygiene) to 18/40 (45.0% mealy-typestate-enum). Two submissions threw runtime exceptions and count as invalid. Timer leaks rose from 3 with boolean-reset-hygiene to 8 with the enum. Disposing modeCtx on each transition may have disrupted periodic timers that span phases. Ambiguous PCIe and OAuth instructions also affect six scored traces, so the scores cannot isolate the cause of those regressions. On Mistral 5 Nano, mean reasoning tokens rose from 11.5k to 18.3k and cutoffs rose from 1 to 4 compared with direct synthesis. All six completed enum submissions passed. Only DeepSeek V4.1 Flash (reasoning:none) improved over boolean-reset-hygiene (3/10 -> 4/10, +3/-2 F->P, matching 4/10 direct).",
+  "next": "Retire flat 1D mealy-typestate-enum on Meta Muse Ember 1.1, Tencent HY4.1 Flash, and Mistral 5 Nano, and hold on DeepSeek V4.1 Flash 1214; decouple the pure Moore actuator-posture synchronizer (which cut interlock violations 10 -> 3) from flat 1D modeCtx timer replacement by testing Harel hierarchical superstate timer ownership.",
+  "byModel": {
+    "meta/muse-ember-1.1": {
+      "decision": "retire",
+      "finding": "Scored 7/10 ($0.0121) vs 9/10 on boolean-reset-hygiene ($0.0100; +1/-3 F->P) and 9/10 on direct ($0.0096); although mealy-typestate-enum fixed boolean-reset-hygiene's timer leak on nvme-wear-gc-controller, flattening compound sub-modes into a 1D enum introduced protocol/timer regressions on elevator-door-brake-plc (203/205), oauth-refresh-circuit-pool (195/205), and optical-dwdm-amplifier-link (89/205).",
+      "next": "Retire flat 1D enum flattening on Meta Muse Ember 1.1."
+    },
+    "tencent/hy4.1-flash": {
+      "decision": "retire",
+      "finding": "Scored 1/10 ($0.0047) vs 1/10 on boolean-reset-hygiene ($0.0039; +1/-1 F->P) and 3/10 on direct ($0.0036; +0/-2 F->P): centralized Moore posture sync reduced interlock violations from 7 (hygiene) and 4 (direct) down to 2, but atomic 1D modeCtx replacement increased cross-phase timer leaks from 0 to 4.",
+      "next": "Retire flat 1D enum flattening (and imperative boolean-reset-hygiene, which worsened interlock violations 4 -> 7) on Tencent HY4.1 Flash."
+    },
+    "deepseek/deepseek-v4.1-flash-1214": {
+      "decision": "hold",
+      "finding": "Scored 4/10 ($0.0077) vs 3/10 on boolean-reset-hygiene ($0.0051; +3/-2 F->P, reducing Moore interlock violations 3 -> 1) and 4/10 on direct ($0.0054; +2/-2 F->P), rescuing gpu-mig-slice-scheduler, stripe-webhook-idempotency-worker, and optical-dwdm-amplifier-link while losing 2 cross-phase timer tasks.",
+      "next": "Hold; test scoping periodic timers to parent Harel superstates while retaining the Moore hardware-posture synchronizer."
+    },
+    "mistralai/mistral-5-nano": {
+      "decision": "retire",
+      "finding": "Scored 6/10 ($0.0243, 4 cutoffs) vs 8/10 on boolean-reset-hygiene ($0.0182, 2 cutoffs; +0/-2) and 8/10 on direct ($0.0165, 1 cutoff): 6/6 non-cutoff mealy-typestate-enum controllers passed all 205 traces, but constructing the full 1D product table inflated mandatory minimal reasoning tokens from 11.5k to 18.3k and hit the 24k token limit on 4 tasks.",
+      "next": "Retire verbose flat-product Mealy rules on mandatory-reasoning Mistral 5 Nano."
+    }
+  }
+}
