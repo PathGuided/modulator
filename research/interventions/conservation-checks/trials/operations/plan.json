@@ -1,0 +1,46 @@
+{
+  "id": "operations",
+  "design": "prospective",
+  "stage": "decision",
+  "field": "Operational semantics and bounded instruction sets",
+  "mechanism": "Translate the requested actions into conditional swaps and rotations. A deterministic executor applies them in order to every service.",
+  "hypothesis": "Directly encoding the requested operations prevents balanced destination errors or cuts cost per pass without losing correct migrations on Ember.",
+  "trigger": "Single-turn CI shard migration on previously unseen inventories and revised rules. Prompt includes the same source table in both arms.",
+  "arms": {
+    "direct": "Return four lists of job IDs.",
+    "moves": "Return at most eight conditional instructions in the closed vocabulary."
+  },
+  "primary": [
+    "direct",
+    "moves"
+  ],
+  "tasks": [
+    "edit-1a",
+    "edit-1b",
+    "edit-2a",
+    "edit-2b",
+    "edit-3a",
+    "edit-3b",
+    "edit-4a",
+    "edit-4b",
+    "edit-5a",
+    "edit-5b",
+    "edit-6a",
+    "edit-6b",
+    "edit-7a",
+    "edit-7b",
+    "edit-8a",
+    "edit-8b"
+  ],
+  "models": [
+    "meta/muse-ember-1.1"
+  ],
+  "repeats": 1,
+  "seed": 92172,
+  "settings": "OpenRouter via Meta pinned with no fallback, low reasoning, temperature 0.3, 8192 output tokens on both arms, four workers, paired shuffled schedule, fresh single turns, no retries.",
+  "budgetUsd": 0.18,
+  "source": "444aed5 plus operations.mjs and check-operations.mjs registered before collection. Ember-specific follow-up after the same five failures on direct and maps in permutations. Eight fresh rules emphasizing conditional swaps, two inventories per rule. Grade against independently authored slot tables.",
+  "outcome": "Exact destination shard membership after rereading JSON, ignoring within-shard order. F wrong or blocked, I invalid including malformed map, C cutoff. Count losses, gains, failures by type, cost per correct output including all calls and cheaper joint passes.",
+  "decision": "Advance to independent replication per model only with zero lost passes, no increase in wrong writes, and either two extra passes without higher cost per pass or >=25% savings per pass with >=12 passes and >=8 cheaper joint passes. Report how many gains came from corrected valid errors vs cutoffs. Stop dispatch on route, budget, billing or transport failure. No profile change.",
+  "limits": "Purposively selected family and model, related templates, one draw per ticket. Rule vocabulary matches the requested operations. No generalization to arbitrary code edits or other routes. Compare only within this study."
+}
