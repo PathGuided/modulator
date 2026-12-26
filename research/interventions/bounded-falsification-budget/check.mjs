@@ -158,6 +158,17 @@ function verifyDomain2DependencyLock(rng) {
   const okFn = compileModuleFn(TASK_BY_ID.get('dependency-lock-ok').code, 'manageResourceLocks');
   let bugTriggered = 0;
 
+  // In C1 a shared owner can also be queued for an upgrade. Record the oracle's tie-break.
+  const overlap = [
+    { op: 'lock_shared', resource: 'db', actor: 'a' },
+    { op: 'lock_shared', resource: 'db', actor: 'b' },
+    { op: 'lock_exclusive', resource: 'db', actor: 'a' },
+    { op: 'lock_shared', resource: 'db', actor: 'a' },
+  ];
+  const expected = oracleDependencyLock(['db'], overlap);
+  assert.deepEqual(expected.results, ['granted', 'granted', 'queued', 'already_held']);
+  assert.deepEqual(fromVm(okFn(['db'], overlap)), expected);
+
   const resPool = ['db_main', 'cache_idx', 'ledger_wal'];
   const actorPool = ['w1', 'w2', 'w3', 'w4'];
 

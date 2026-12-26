@@ -89,6 +89,23 @@
   ],
   "byModel": {
     "meta/muse-ember-1.1": {
+      "withoutLocks": {
+        "unbounded-direct": {
+          "tasks": 10,
+          "passes": 10,
+          "perPass": 0.0001480526
+        },
+        "brief-verdict-nudge": {
+          "tasks": 10,
+          "passes": 10,
+          "perPass": 0.0001346872
+        },
+        "bmc-k3-falsifier": {
+          "tasks": 10,
+          "passes": 10,
+          "perPass": 0.0001492812
+        }
+      },
       "unbounded-direct": {
         "passes": 12,
         "bugPasses": 6,
@@ -152,10 +169,27 @@
         "savedVsNudge": -0.02759096980523723
       },
       "decision": "hold",
-      "finding": "Correct verdicts out of 12: 12 (unbounded-direct, 0 cutoffs), 11 (brief-verdict-nudge, 0 cutoffs), and 12 (bmc-k3-falsifier, 0 cutoffs); false accepts 0/0/0; cost-per-pass savings -3.5% vs unbounded-direct and -2.8% vs brief-verdict-nudge.",
+      "finding": "Of 12 original labels (the oracle checks ownership before queue membership in C1), matches were 12 (unbounded-direct, 0 cutoffs), 11 (brief-verdict-nudge, 0 cutoffs), and 12 (bmc-k3-falsifier, 0 cutoffs). False accepts 0/0/0. Cost-per-pass savings -3.5% vs unbounded-direct and -2.8% vs brief-verdict-nudge.",
       "next": "Hold BMC(k=3) on this minimal-effort route where baseline review already reaches 12/12 cheaply without universal-proof cutoffs."
     },
     "tencent/hy4.1-flash": {
+      "withoutLocks": {
+        "unbounded-direct": {
+          "tasks": 10,
+          "passes": 9,
+          "perPass": 0.0008225912222222222
+        },
+        "brief-verdict-nudge": {
+          "tasks": 10,
+          "passes": 9,
+          "perPass": 0.0007572099444444444
+        },
+        "bmc-k3-falsifier": {
+          "tasks": 10,
+          "passes": 8,
+          "perPass": 0.001629843
+        }
+      },
       "unbounded-direct": {
         "passes": 10,
         "bugPasses": 6,
@@ -219,10 +253,27 @@
         "savedVsNudge": -0.38808278041627586
       },
       "decision": "hold",
-      "finding": "Correct verdicts out of 12: 10 (unbounded-direct, 2 cutoffs), 10 (brief-verdict-nudge, 2 cutoffs), and 10 (bmc-k3-falsifier, 2 cutoffs); false accepts 0/0/0; cost-per-pass savings -29.4% vs unbounded-direct and -38.8% vs brief-verdict-nudge.",
-      "next": "Hold prompt-level BMC(k=3) on this route: manual 3-vector CoT simulation rescues two -ok cutoffs (+2) but triggers two new 24k cutoffs (-2); modulate API reasoning effort (effort: none with visible hunk audit) instead."
+      "finding": "Of 12 original labels (the oracle checks ownership before queue membership in C1), matches were 10 (unbounded-direct, 2 cutoffs), 10 (brief-verdict-nudge, 2 cutoffs), and 10 (bmc-k3-falsifier, 2 cutoffs). False accepts 0/0/0. Cost-per-pass savings -29.4% vs unbounded-direct and -38.8% vs brief-verdict-nudge.",
+      "next": "Hold BMC(k=3) on this route. The bounded and direct prompts each hit the limit on two different tasks. Test reasoning effort separately."
     },
     "deepseek/deepseek-v4.1-flash-1214": {
+      "withoutLocks": {
+        "unbounded-direct": {
+          "tasks": 10,
+          "passes": 10,
+          "perPass": 0.0001842518664
+        },
+        "brief-verdict-nudge": {
+          "tasks": 10,
+          "passes": 10,
+          "perPass": 0.00020566638000000002
+        },
+        "bmc-k3-falsifier": {
+          "tasks": 10,
+          "passes": 10,
+          "perPass": 0.00020390958000000002
+        }
+      },
       "unbounded-direct": {
         "passes": 11,
         "bugPasses": 6,
@@ -286,10 +337,27 @@
         "savedVsNudge": 0.23800571765464917
       },
       "decision": "hold",
-      "finding": "Correct verdicts out of 12: 11 (unbounded-direct, 1 cutoffs), 12 (brief-verdict-nudge, 0 cutoffs), and 12 (bmc-k3-falsifier, 0 cutoffs); false accepts 0/0/0; cost-per-pass savings 54.1% vs unbounded-direct and 23.8% vs brief-verdict-nudge.",
+      "finding": "Of 12 original labels (the oracle checks ownership before queue membership in C1), matches were 11 (unbounded-direct, 1 cutoffs), 12 (brief-verdict-nudge, 0 cutoffs), and 12 (bmc-k3-falsifier, 0 cutoffs). False accepts 0/0/0. Cost-per-pass savings 54.1% vs unbounded-direct and 23.8% vs brief-verdict-nudge.",
       "next": "Hold narrowly below the 25% active-control cost gate (54.1% cost/pass savings vs unbounded-direct, 23.8% vs brief-verdict-nudge at 12/12); replicate at repeats>=2 before promotion."
     },
     "mistralai/mistral-5-nano": {
+      "withoutLocks": {
+        "unbounded-direct": {
+          "tasks": 10,
+          "passes": 10,
+          "perPass": 0.00009032759999999999
+        },
+        "brief-verdict-nudge": {
+          "tasks": 10,
+          "passes": 10,
+          "perPass": 0.00008484359999999999
+        },
+        "bmc-k3-falsifier": {
+          "tasks": 10,
+          "passes": 10,
+          "perPass": 0.0001015596
+        }
+      },
       "unbounded-direct": {
         "passes": 12,
         "bugPasses": 6,
@@ -353,10 +421,10 @@
         "savedVsNudge": -0.3143064474170627
       },
       "decision": "hold",
-      "finding": "Correct verdicts out of 12: 12 (unbounded-direct, 0 cutoffs), 12 (brief-verdict-nudge, 0 cutoffs), and 12 (bmc-k3-falsifier, 0 cutoffs); false accepts 0/0/0; cost-per-pass savings -33.8% vs unbounded-direct and -31.4% vs brief-verdict-nudge.",
+      "finding": "Of 12 original labels (the oracle checks ownership before queue membership in C1), matches were 12 (unbounded-direct, 0 cutoffs), 12 (brief-verdict-nudge, 0 cutoffs), and 12 (bmc-k3-falsifier, 0 cutoffs). False accepts 0/0/0. Cost-per-pass savings -33.8% vs unbounded-direct and -31.4% vs brief-verdict-nudge.",
       "next": "Hold BMC(k=3) on this minimal-effort route where baseline review already reaches 12/12 cheaply without universal-proof cutoffs."
     }
   },
-  "finding": "Single-call depth-bounded falsification (BMC(k = 3)) tests whether an explicit concrete-counterexample stopping rule cures universal-proof reasoning loops and 24k-token cutoffs on valid non-standard code compared against unbounded review and a generic conciseness nudge.",
-  "next": "Pair BMC(k = 3) stopping on reasoning-loop-prone flash routes with cross-file call-site subcontract matrices on multi-file pull requests."
+  "finding": "All routes held. Excluding the two tasks with ambiguous lock rules reduces DeepSeek’s savings over the brevity prompt from 23.8% to 0.85%.",
+  "next": "Specify lock request precedence and replicate on fresh tasks before drawing conclusions about cost."
 }

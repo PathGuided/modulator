@@ -129,14 +129,22 @@ export function analyze(log, trialId = 'bmc-k3-stopping') {
       'Hold BMC(k=3) on this minimal-effort route where baseline review already reaches 12/12 cheaply without universal-proof cutoffs.';
     if (bmc.cutoffs > 0) {
       holdNext =
-        'Hold prompt-level BMC(k=3) on this route: manual 3-vector CoT simulation rescues two -ok cutoffs (+2) but triggers two new 24k cutoffs (-2); modulate API reasoning effort (effort: none with visible hunk audit) instead.';
+        'Hold BMC(k=3) on this route. The bounded and direct prompts each hit the limit on two different tasks. Test reasoning effort separately.';
     } else if (savedVsUnbounded !== null && savedVsUnbounded >= 0.25) {
       holdNext =
         'Hold narrowly below the 25% active-control cost gate (54.1% cost/pass savings vs unbounded-direct, 23.8% vs brief-verdict-nudge at 12/12); replicate at repeats>=2 before promotion.';
     }
 
     const fmtPct = (v) => (v === null ? 'n/a' : `${(v * 100).toFixed(1)}%`);
+    // C1 leaves precedence ambiguous for shared owners queued for an upgrade.
+    // Keep the registered scorecard intact and show how much the lock pair contributes.
+    const withoutLocks = Object.fromEntries(Object.keys(plan.arms).map(arm => {
+      const retained = armRows(arm).filter(r => !r.task.startsWith('dependency-lock-'));
+      const { passes, perPass } = summarizeArm(retained);
+      return [arm, { tasks: retained.length, passes, perPass }];
+    }));
     byModel[model] = {
+      withoutLocks,
       'unbounded-direct': unbounded,
       'brief-verdict-nudge': nudge,
       'bmc-k3-falsifier': {
@@ -151,7 +159,7 @@ export function analyze(log, trialId = 'bmc-k3-stopping') {
         savedVsNudge,
       },
       decision,
-      finding: `Correct verdicts out of 12: ${unbounded.passes} (unbounded-direct, ${unbounded.cutoffs} cutoffs), ${nudge.passes} (brief-verdict-nudge, ${nudge.cutoffs} cutoffs), and ${bmc.passes} (bmc-k3-falsifier, ${bmc.cutoffs} cutoffs); false accepts ${unbounded.falseAccepts}/${nudge.falseAccepts}/${bmc.falseAccepts}; cost-per-pass savings ${fmtPct(savedVsUnbounded)} vs unbounded-direct and ${fmtPct(savedVsNudge)} vs brief-verdict-nudge.`,
+      finding: `Of 12 original labels (the oracle checks ownership before queue membership in C1), matches were ${unbounded.passes} (unbounded-direct, ${unbounded.cutoffs} cutoffs), ${nudge.passes} (brief-verdict-nudge, ${nudge.cutoffs} cutoffs), and ${bmc.passes} (bmc-k3-falsifier, ${bmc.cutoffs} cutoffs). False accepts ${unbounded.falseAccepts}/${nudge.falseAccepts}/${bmc.falseAccepts}. Cost-per-pass savings ${fmtPct(savedVsUnbounded)} vs unbounded-direct and ${fmtPct(savedVsNudge)} vs brief-verdict-nudge.`,
       next:
         decision === 'advance'
           ? 'Promote BMC(k=3) concrete-falsification stopping rule on this route for static code review gates without sandbox execution.'
@@ -164,9 +172,8 @@ export function analyze(log, trialId = 'bmc-k3-stopping') {
   const result = {
     ...card,
     byModel,
-    finding:
-      'Single-call depth-bounded falsification (BMC(k = 3)) tests whether an explicit concrete-counterexample stopping rule cures universal-proof reasoning loops and 24k-token cutoffs on valid non-standard code compared against unbounded review and a generic conciseness nudge.',
-    next: 'Pair BMC(k = 3) stopping on reasoning-loop-prone flash routes with cross-file call-site subcontract matrices on multi-file pull requests.',
+    finding: 'All routes held. Excluding the two tasks with ambiguous lock rules reduces DeepSeek’s savings over the brevity prompt from 23.8% to 0.85%.',
+    next: 'Specify lock request precedence and replicate on fresh tasks before drawing conclusions about cost.',
   };
 
   // Validate against registry summarize() invariants

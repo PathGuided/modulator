@@ -146,6 +146,7 @@ export function parseJsonBlock(text) {
         try {
           return JSON.parse(plain.slice(open, lastClose + 1));
         } catch {
+          if (open === 0) break;
           open = plain.lastIndexOf('{', open - 1);
         }
       }

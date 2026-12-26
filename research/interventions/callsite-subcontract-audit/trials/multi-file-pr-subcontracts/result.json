@@ -89,6 +89,19 @@
   ],
   "byModel": {
     "meta/muse-ember-1.1": {
+      "sensitivity": {
+        "excludedTasks": [
+          "circuit-router-ok",
+          "circuit-router-bug",
+          "rate-federation-bug"
+        ],
+        "tasks": 9,
+        "passes": {
+          "direct": 9,
+          "ticket-diff-audit": 9,
+          "liskov-callsite-matrix": 9
+        }
+      },
       "direct": {
         "passes": 12,
         "bugPasses": 6,
@@ -152,10 +165,23 @@
         ]
       },
       "decision": "hold",
-      "finding": "Correct 4-file PR verdicts out of 12: 12 (direct), 12 (ticket-diff-audit), and 12 (liskov-callsite-matrix; +0/-0 vs ticket-diff-audit, +0/-0 vs direct, cost/pass ratio 1.28x vs ticket-diff-audit).",
-      "next": "Hold on this route where baseline 4-file PR review already reaches ceiling (12/12) without pre-verdict tables."
+      "finding": "Of 12 original labels (three tasks violate their tickets), matches were 12 (direct), 12 (ticket-diff-audit), and 12 (liskov-callsite-matrix, +0/-0 vs ticket-diff-audit, +0/-0 vs direct, cost/pass ratio 1.28x vs ticket-diff-audit).",
+      "next": "Check the result on fresh tasks with unambiguous labels before acting on this decision."
     },
     "tencent/hy4.1-flash": {
+      "sensitivity": {
+        "excludedTasks": [
+          "circuit-router-ok",
+          "circuit-router-bug",
+          "rate-federation-bug"
+        ],
+        "tasks": 9,
+        "passes": {
+          "direct": 4,
+          "ticket-diff-audit": 9,
+          "liskov-callsite-matrix": 7
+        }
+      },
       "direct": {
         "passes": 6,
         "bugPasses": 6,
@@ -221,10 +247,23 @@
         ]
       },
       "decision": "retire",
-      "finding": "Correct 4-file PR verdicts out of 12: 6 (direct), 12 (ticket-diff-audit), and 10 (liskov-callsite-matrix; +0/-2 vs ticket-diff-audit, +6/-2 vs direct, cost/pass ratio 1.62x vs ticket-diff-audit).",
-      "next": "Retire Liskov Call-Site Subcontract Matrix on this route; prefer concise hunk-by-hunk diff walkthroughs without enumerating subtyping hazard checklists."
+      "finding": "Of 12 original labels (three tasks violate their tickets), matches were 6 (direct), 12 (ticket-diff-audit), and 10 (liskov-callsite-matrix, +0/-2 vs ticket-diff-audit, +6/-2 vs direct, cost/pass ratio 1.62x vs ticket-diff-audit).",
+      "next": "Check the result on fresh tasks with unambiguous labels before acting on this decision."
     },
     "deepseek/deepseek-v4.1-flash-1214": {
+      "sensitivity": {
+        "excludedTasks": [
+          "circuit-router-ok",
+          "circuit-router-bug",
+          "rate-federation-bug"
+        ],
+        "tasks": 9,
+        "passes": {
+          "direct": 5,
+          "ticket-diff-audit": 9,
+          "liskov-callsite-matrix": 8
+        }
+      },
       "direct": {
         "passes": 8,
         "bugPasses": 6,
@@ -289,10 +328,23 @@
         ]
       },
       "decision": "retire",
-      "finding": "Correct 4-file PR verdicts out of 12: 8 (direct), 11 (ticket-diff-audit), and 10 (liskov-callsite-matrix; +0/-1 vs ticket-diff-audit, +3/-1 vs direct, cost/pass ratio 1.32x vs ticket-diff-audit).",
-      "next": "Retire Liskov Call-Site Subcontract Matrix on this route; prefer concise hunk-by-hunk diff walkthroughs without enumerating subtyping hazard checklists."
+      "finding": "Of 12 original labels (three tasks violate their tickets), matches were 8 (direct), 11 (ticket-diff-audit), and 10 (liskov-callsite-matrix, +0/-1 vs ticket-diff-audit, +3/-1 vs direct, cost/pass ratio 1.32x vs ticket-diff-audit).",
+      "next": "Check the result on fresh tasks with unambiguous labels before acting on this decision."
     },
     "mistralai/mistral-5-nano": {
+      "sensitivity": {
+        "excludedTasks": [
+          "circuit-router-ok",
+          "circuit-router-bug",
+          "rate-federation-bug"
+        ],
+        "tasks": 9,
+        "passes": {
+          "direct": 8,
+          "ticket-diff-audit": 8,
+          "liskov-callsite-matrix": 8
+        }
+      },
       "direct": {
         "passes": 11,
         "bugPasses": 6,
@@ -358,10 +410,10 @@
         ]
       },
       "decision": "retire",
-      "finding": "Correct 4-file PR verdicts out of 12: 11 (direct), 11 (ticket-diff-audit), and 10 (liskov-callsite-matrix; +0/-1 vs ticket-diff-audit, +0/-1 vs direct, cost/pass ratio 1.85x vs ticket-diff-audit).",
-      "next": "Retire Liskov Call-Site Subcontract Matrix on this route; prefer concise hunk-by-hunk diff walkthroughs without enumerating subtyping hazard checklists."
+      "finding": "Of 12 original labels (three tasks violate their tickets), matches were 11 (direct), 11 (ticket-diff-audit), and 10 (liskov-callsite-matrix, +0/-1 vs ticket-diff-audit, +0/-1 vs direct, cost/pass ratio 1.85x vs ticket-diff-audit).",
+      "next": "Check the result on fresh tasks with unambiguous labels before acting on this decision."
     }
   },
-  "finding": "Multi-file PR review comparing a Liskov Call-Site Subcontract Matrix against standard PR review and a matched-length Ticket-vs-Diff Hunk Audit across six 4-file repositories where feature diffs silently drift an implicit caller postcondition.",
-  "next": "Integrate static import/reference call-site extraction with Liskov postcondition matrices in multi-file repository review gates."
+  "finding": "Mistral’s only paired loss came from one of three tasks that violate their tickets. The recorded decisions use the original labels.",
+  "next": "Validate zero timing settings and rejected transfers before a new trial."
 }

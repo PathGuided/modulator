@@ -1,6 +1,24 @@
 # Do Liskov Call-Site Subcontract Matrices beat matched hunk-by-hunk diff walkthroughs in multi-file PR review?
 
-**No — the matched-length `ticket-diff-audit` active control outperformed `liskov-callsite-matrix` on all three non-ceiling routes (`retire` on `HY4.1 Flash`, `DeepSeek V4.1`, and `Mistral 5 Nano`; `hold` at `12/12` ceiling on `Ember 1.1`).** Across 144 prospective 4-file pull request review calls ($0.032763 total), comparing `liskov-callsite-matrix` against `direct` alone would have created a false positive (`6/12 → 10/12` on `HY4.1 Flash` and `8/12 → 10/12` on `DeepSeek V4.1`). The matched `<=250`-word `ticket-diff-audit` active control jumped `HY4.1 Flash` from **`6/12 → 12/12`** (−11.1% cost per pass vs `direct`) and `DeepSeek V4.1` from **`8/12 → 11/12`**, proving that the true bottleneck at `effort: none` is visible pre-verdict diff-integration workspace rather than a Liskov subtyping matrix. No model profile or runtime behavior changes follow from this trial.
+**The call-site matrix never beat the ticket audit on the recorded labels.** The matrix tied on Ember and lost on the other three routes across 144 calls ($0.032763). Three tasks violate their tickets, including the one that determined Mistral’s retirement decision. The original scores and decisions below describe agreement with the frozen labels. No runtime changes follow.
+
+## How ticket violations affect the result
+
+[Offline checks](check.mjs) reproduce two problems in the [original prompts](repos.mjs).
+
+- Both `circuit-router` variants replace zero timing settings with defaults. With a zero slow threshold, 1 ms latency leaves a backend at weight 100 when the ticket requires 50. It stays ahead of a healthy peer of weight 75. With zero cooldown a failed backend also remains unavailable when it should be half-open.
+- In `rate-federation-bug`, a rejected two-unit transfer from a one-unit tenant in a fresh window changes the snapshot from empty to one row. The ticket requires no change on rejection.
+
+[Replaying the observations](analyze.mjs) without those three tasks gives the following descriptive comparison. The registered decisions still use all 12 tasks.
+
+| Route | Direct | Ticket audit | Call-site matrix |
+| --- | ---: | ---: | ---: |
+| Ember | 9/9 | 9/9 | 9/9 |
+| HY | 4/9 | 9/9 | 7/9 |
+| DeepSeek | 5/9 | 9/9 | 8/9 |
+| Mistral | 8/9 | 8/9 | 8/9 |
+
+Mistral’s only paired loss was a rejection of `circuit-router-ok` naming `gateway.js`. The record cannot establish why it rejected the change. This trial alone gives insufficient evidence to retire the matrix on Mistral.
 
 ## 1. Observed failure and evidence
 
@@ -8,13 +26,13 @@ Single-file specification review rarely captures how pull requests break product
 
 When zero-reasoning flash endpoints (`effort: none` on `HY4.1 Flash` and `DeepSeek V4.1`) must emit an immediate JSON verdict (`direct`, ~25 output tokens per call) across a feature ticket, a `-U6` unified diff on `src/core.js`, and three 3-to-4-function consumer modules (~300–360 lines total):
 
-- In [`trials/multi-file-pr-subcontracts/observations.json`](trials/multi-file-pr-subcontracts/observations.json), **`HY4.1 Flash` (`direct`) falsely rejected 6/6 valid `-ok` refactors** (`6/12` overall: `6/6` true rejects on `-bug`, `0/6` accepts on `-ok`), and **`DeepSeek V4.1` (`direct`) falsely rejected 4/6 valid `-ok` refactors** (`8/12` overall).
+- In [the recorded verdicts](trials/multi-file-pr-subcontracts/observations.json), `HY4.1 Flash` rejected all six `-ok` variants under `direct`, including the mislabeled router. DeepSeek rejected four.
 - Even at `effort: minimal`, **`Mistral 5 Nano` (`direct`)** spun into an 8,192-token internal-reasoning cutoff (`mark = C`, `8,191` reasoning tokens) on `schema-migrator-ok`.
 
 ## 2. Mechanism: behavioral subtyping vs. visible scratchpad workspace
 
-- **[Liskov & Wing (1994), "A Behavioral Notion of Subtyping," *ACM TOPLAS*, 16(6), 1811–1841](https://doi.org/10.1145/197320.197383)** and **[Meyer (1992), "Applying 'Design by Contract,'" *IEEE Computer*, 25(10), 40–51](https://doi.org/10.1109/2.161279)**: a module revision is safe for untouched callers only if its post-change postconditions are at least as strong as the pre-change postconditions projected onto every caller's actual consumption invariants. In [`check.mjs`](check.mjs), linking and executing all four files (`src/core.js`, `src/worker.js`, `src/gateway.js`, `src/audit.js`) together in `node:vm` proves this formal structure directly: every `-bug` PR satisfies its feature ticket and two healthy consumers while breaking uniquely its labeled `brokenConsumer`, whereas every `-ok` PR preserves all three consumers.
-- **Analogy vs. empirical mechanism**: Translating Liskov subcontracting into an LLM prompt rubric (`liskov-callsite-matrix`) conflates two distinct effects—giving a zero-CoT model **visible completion tokens** before the JSON verdict versus forcing an **all-call-site subtyping hazard matrix**. Pairing `liskov-callsite-matrix` against a matched `<=250`-word `ticket-diff-audit` active control isolates whether the subtyping matrix adds signal beyond structured hunk-by-hunk diff reading. The data show it does not: visible hunk-integration workspace explains 100% of the gain over `direct`, while the subtyping hazard matrix introduces regressions.
+- [Liskov & Wing (1994)](https://doi.org/10.1145/197320.197383) and [Meyer (1992)](https://doi.org/10.1109/2.161279) motivate checking the guarantees that callers rely on. The linked scenarios in [check.mjs](check.mjs) exercise each intended consumer regression. They do not establish ticket compliance for all permitted inputs.
+- Both audit prompts give the model up to 250 words before the verdict. Their comparison tests whether the matrix improves on a hunk walkthrough. It cannot isolate the effect of extra output space from the instructions about what to inspect.
 
 ## 3. What changes for the agent, and what stays fixed
 
@@ -30,9 +48,9 @@ Pinned OpenRouter providers (`meta`, `tencent/fp8`, `pareto-inference/fp8`, `mis
 
 The [frozen plan](trials/multi-file-pr-subcontracts/plan.json) (`planHash` `f54db8594a9591885664ab6942872df5cda9b6becd89537d749568803564abb2`) registered per-model advancement criteria comparing `liskov-callsite-matrix` against `ticket-diff-audit` (`minNetGains: 2`, `minImprovedTasks: 2`, `maxLosses: 0`, `maxCostPerPassRatio: 1.35`, plus non-inferiority vs `direct`) across 12 tasks (`ledger-cursor`, `artifact-cache`, `rate-federation`, `circuit-router`, `schema-migrator`, `escrow-split`, balanced `2` `worker.js`, `2` `gateway.js`, `2` `audit.js` bugs and `6` valid `-ok` refactors).
 
-Two concrete harms emerged under `liskov-callsite-matrix`:
-- **Call-site budget dilution (`HY4.1 Flash`, `effort: none`)**: Partitioning a 250-word budget across ~10 external call sites diluted line-level diff verification, causing two false approvals (`escrow-split-bug` and `schema-migrator-bug`) that `ticket-diff-audit` caught (`12/12 → 10/12`).
-- **Hazard-checklist priming & reasoning inflation (`DeepSeek V4.1` and `Mistral 5 Nano`)**: Explicitly naming subtle JS subtyping hazards (`Map` key types, tie-break ordering, accounting identities) primed false rejections on valid `-ok` refactors (`escrow-split-ok` on `DeepSeek V4.1`; `circuit-router-ok` and `schema-migrator-ok` on `Mistral 5 Nano`) and more than doubled `Mistral 5 Nano`'s reasoning tokens (`12,543 → 27,662`, `1.85×` cost per pass).
+The recorded errors differ by route.
+- HY accepted `escrow-split-bug` and `schema-migrator-bug` with the matrix. The ticket audit caught both.
+- The matrix prompted rejections on `escrow-split-ok` for DeepSeek and on `circuit-router-ok` and `schema-migrator-ok` for Mistral. Mistral used 27,662 reasoning tokens with the matrix and 12,543 with the ticket audit. The logs cannot distinguish priming from other explanations.
 
 | Model (pinned provider) | `direct` passes (`-bug` / `-ok`) | `ticket-diff-audit` passes (`-bug` / `-ok`) | `liskov-callsite-matrix` passes (`-bug` / `-ok`) | `liskov` vs `ticket-diff` (`+G / -L`) | `liskov` false A / false R / wrong C | Cost / pass (`ticket-diff` → `liskov`) | Ratio vs `ticket-diff` | Verdict |
 | --- | :---: | :---: | :---: | :---: | :---: | --- | ---: | :---: |
@@ -48,7 +66,7 @@ Total charges across all 48 calls per arm were **$0.006727** (`direct`, 35/48 pa
 - **`meta/muse-ember-1.1` (`hold`)**: Reached `12/12` across all three arms (`direct` was cheapest at `$0.000204/pass`); held at ceiling (`0` net gains).
 - **`tencent/hy4.1-flash` (`retire`)**: While `liskov-callsite-matrix` beat `direct` by `+4` net passes (`+6/-2`), `ticket-diff-audit` achieved a perfect `12/12` (`+6/0` over `direct`) at `$0.000148/pass`. Against `ticket-diff-audit`, `liskov-callsite-matrix` lost `2` tasks (`0` gains, `2` losses) at `1.62×` cost per pass.
 - **`deepseek/deepseek-v4.1-flash-1214` (`retire`)**: `ticket-diff-audit` improved accuracy from `8/12 → 11/12` (eliminating all 4 `direct` false rejections while missing only `circuit-router-bug`); `liskov-callsite-matrix` also missed `circuit-router-bug` and added a false rejection on `escrow-split-ok` (`11/12 → 10/12`).
-- **`mistralai/mistral-5-nano` (`retire`)**: `ticket-diff-audit` cured `direct`'s 8,192-token cutoff on `schema-migrator-ok` (converting `C → F` at 1,255 tokens, keeping `11/12`), whereas `liskov-callsite-matrix` added a second false rejection on `circuit-router-ok` (`11/12 → 10/12`) at `1.85×` cost per pass.
+- **`mistralai/mistral-5-nano` (recorded `retire`)**. Both audit arms rejected `schema-migrator-ok` where `direct` hit its output limit. The matrix also rejected `circuit-router-ok`, the disputed loss described above. Its cost per label match was 1.85× the ticket audit’s.
 
 ## 5. Limitations and offline reproduction
 

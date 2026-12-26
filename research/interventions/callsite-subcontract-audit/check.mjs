@@ -100,6 +100,7 @@ function verifyPlanPromptsAndGrader() {
   );
   assert.deepEqual(gradePrVerdict(okExp, '{"verdict":"accept","brokenConsumer":"worker.js"}', false), { mark: 'I' });
   assert.deepEqual(gradePrVerdict(okExp, 'unparseable', false), { mark: 'I' });
+  assert.deepEqual(gradePrVerdict(okExp, '{"verdict":"accept","brokenConsumer":null,}', false), { mark: 'I' });
   assert.deepEqual(gradePrVerdict(okExp, '{"verdict":"accept","brokenConsumer":null}', true), { mark: 'C' });
 
   return plan;
@@ -419,6 +420,29 @@ function checkDomain6EscrowSplit() {
   }
 }
 
+// Reproduce the ticket violations in the original prompts behind the sensitivity analysis.
+function checkFrozenTicketExceptions() {
+  for (const variant of ['ok', 'bug']) {
+    const repo = linkFourFileRepo(TASK_BY_ID.get(`circuit-router-${variant}`));
+    const router = repo.core.createCircuitRouter({ slowThresholdMs: 0, cooldownMs: 0, failureThreshold: 1 });
+    router.registerBackend('first', 100);
+    router.registerBackend('second', 75);
+    router.recordOutcome('first', true, 1, 1);
+    // CIR-331 requires weight 50 and immediate half-open eligibility on failure.
+    assert.equal(router.listHealthyBackends(1)[0].effectiveWeight, 100);
+    router.recordOutcome('first', false, 1, 2);
+    assert.deepEqual(fromVm(router.listHealthyBackends(2).map(row => row.hostId)), ['second']);
+  }
+
+  const quota = linkFourFileRepo(TASK_BY_ID.get('rate-federation-bug')).core.createQuotaFederation();
+  quota.registerTenant('source', 1);
+  quota.registerTenant('target', 1);
+  assert.deepEqual(fromVm(quota.getWindowSnapshot('fresh')), []);
+  assert.equal(quota.transferQuota('source', 'target', 2, 'fresh'), false);
+  // QTA-518 requires an unchanged snapshot after rejection.
+  assert.deepEqual(fromVm(quota.getWindowSnapshot('fresh').map(row => row.tenantId)), ['source']);
+}
+
 export function runAllChecks() {
   const plan = verifyPlanPromptsAndGrader();
   checkDomain1LedgerCursor();
@@ -427,10 +451,11 @@ export function runAllChecks() {
   checkDomain4CircuitRouter();
   checkDomain5SchemaMigrator();
   checkDomain6EscrowSplit();
+  checkFrozenTicketExceptions();
   return { planHash: digest(plan), tasks: TASKS.length };
 }
 
 if (import.meta.main) {
   const info = runAllChecks();
-  console.log(`check ok: ${info.tasks} 4-file repository PR tasks linked and verified in node:vm (planHash=${info.planHash})`);
+  console.log(`check ok: ${info.tasks} 4-file PR scenarios checked in node:vm, including three known ticket exceptions (planHash=${info.planHash})`);
 }

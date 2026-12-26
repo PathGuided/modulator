@@ -42,6 +42,7 @@ export function analyze(log, trialId = 'multi-file-pr-subcontracts') {
 
   // First pass: validate per-observation route, billing, and deterministic grading
   const armSummaries = {};
+  const excludedTasks = ['circuit-router-ok', 'circuit-router-bug', 'rate-federation-bug'];
   for (const [model, pin, provider] of Object.values(ROUTES)) {
     const rows = log.outcomes.filter((r) => r.model === model);
     assert.equal(rows.length, plan.tasks.length * Object.keys(plan.arms).length * plan.repeats);
@@ -88,7 +89,16 @@ export function analyze(log, trialId = 'multi-file-pr-subcontracts') {
     const gainsVsTicket = count(armRows('liskov-callsite-matrix'), (r) => pass(r) && !pass(ticketByTask.get(r.task)));
     const lossesVsTicket = count(armRows('liskov-callsite-matrix'), (r) => !pass(r) && pass(ticketByTask.get(r.task)));
 
+    // Descriptive only. The registered comparison still uses all assignments.
+    const retained = rows.filter(r => !excludedTasks.includes(r.task));
     armSummaries[model] = {
+      sensitivity: {
+        excludedTasks,
+        tasks: plan.tasks.length - excludedTasks.length,
+        passes: Object.fromEntries(Object.keys(plan.arms).map(arm => [
+          arm, count(retained, r => r.arm === arm && pass(r)),
+        ])),
+      },
       direct,
       'ticket-diff-audit': ticketAudit,
       'liskov-callsite-matrix': {
@@ -150,22 +160,16 @@ export function analyze(log, trialId = 'multi-file-pr-subcontracts') {
         reasons: m.reasons,
       },
       decision,
-      finding: `Correct 4-file PR verdicts out of 12: ${direct.passes} (direct), ${ticketAudit.passes} (ticket-diff-audit), and ${liskov.passes} (liskov-callsite-matrix; +${m.validGains}/-${m.losses} vs ticket-diff-audit, +${liskov.gainsVsDirect}/-${liskov.lossesVsDirect} vs direct, cost/pass ratio ${ratioStr} vs ticket-diff-audit).`,
-      next:
-        decision === 'advance'
-          ? 'Promote Liskov Call-Site Subcontract Matrix for multi-file PR review, pairing with automated find-references slicing on larger repositories.'
-          : decision === 'retire'
-            ? 'Retire Liskov Call-Site Subcontract Matrix on this route; prefer concise hunk-by-hunk diff walkthroughs without enumerating subtyping hazard checklists.'
-            : 'Hold on this route where baseline 4-file PR review already reaches ceiling (12/12) without pre-verdict tables.',
+      finding: `Of 12 original labels (three tasks violate their tickets), matches were ${direct.passes} (direct), ${ticketAudit.passes} (ticket-diff-audit), and ${liskov.passes} (liskov-callsite-matrix, +${m.validGains}/-${m.losses} vs ticket-diff-audit, +${liskov.gainsVsDirect}/-${liskov.lossesVsDirect} vs direct, cost/pass ratio ${ratioStr} vs ticket-diff-audit).`,
+      next: 'Check the result on fresh tasks with unambiguous labels before acting on this decision.',
     };
   }
 
   const result = {
     ...card,
     byModel,
-    finding:
-      'Multi-file PR review comparing a Liskov Call-Site Subcontract Matrix against standard PR review and a matched-length Ticket-vs-Diff Hunk Audit across six 4-file repositories where feature diffs silently drift an implicit caller postcondition.',
-    next: 'Integrate static import/reference call-site extraction with Liskov postcondition matrices in multi-file repository review gates.',
+    finding: 'Mistral’s only paired loss came from one of three tasks that violate their tickets. The recorded decisions use the original labels.',
+    next: 'Validate zero timing settings and rejected transfers before a new trial.',
   };
 
   // Final validation against registry summarize() (enforces status === "promising" for every "advance")
