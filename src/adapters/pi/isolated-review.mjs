@@ -464,6 +464,7 @@ export async function runIsolatedReview({
   preferWorktree = true,
   clock = () => Date.now(),
   reviewRunner = null,
+  createWorkspace = createIsolatedWorkspace,
 }) {
   if (!allowReviewCalls) {
     return {
@@ -576,7 +577,7 @@ export async function runIsolatedReview({
   const elapsed = () => Math.max(0, Math.floor(clock() - startedAt));
   let workspace;
   try {
-    workspace = createIsolatedWorkspace({
+    workspace = createWorkspace({
       cwd,
       scratchDir,
       sessionId: reviewerSessionId,
