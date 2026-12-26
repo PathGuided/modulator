@@ -15,7 +15,7 @@ In [`mealy-typestate-automaton`](../mealy-typestate-automaton/README.md) (`trial
 
 ## 3. What changes for the agent, at what moment, and what stays fixed?
 
-Across **10 fresh multi-cycle controllers** (`205` deterministic multi-cycle event traces per controller = `2,050` traces total, strictly disjoint from PR #441 and scratch calibration; 5 mutual-exclusion fork 3-actuator topologies and 5 three-tier cascaded chain topologies, each running a continuous superstate periodic timer across 4–6 active sub-modes with non-interruptible multi-step deferred drain barriers):
+The trial covers **10 multi-cycle controllers** with 205 deterministic event traces each. Seven hosts have two mutually exclusive actuators sharing one prerequisite. Three (Raft, RDMA and XA) require a chain of three actuators. Each controller has a continuous session timer and a deferred exit. The tasks are disjoint from PR #441 and the calibration probes.
 
 - **`direct` (unguided 1-call baseline):** Synthesize `function solve(input)` directly from the controller specification.
 - **`flat-mealy-enum` (PR #441 active control, `primary[0]`, 1 call):** Appends PR #441's 4-part flat 1-D Mealy/Moore rule (single string enum `state` splitting compound phases into named states, `(state, event.type)` dispatch switch, atomic `modeCtx` timer disposal in `transition(nextState, nextCtx)`, and Moore posture sync).
@@ -52,22 +52,26 @@ Across **10 fresh multi-cycle controllers** (`205` deterministic multi-cycle eve
 
 *\*On `tencent/hy4.1-flash`, `harel-two-tier-moore` jumped from `0/10` (`flat-mealy-enum`, `$0.00444`) and `2/10` (`direct`, `$0.00333`) to **`7/10` (`$0.00400`, `-9.9%` less total USD than `flat-mealy-enum` and `0.34x` [`-65.7%` lower] cost per pass than `direct`)**. Under `research/trials/decisions.mjs`, `0` passes on `primary[0]` leaves `controlCost = null`, which conservatively flags `"cost per pass"` (`status: "inconclusive"` -> `hold`).*
 
-### Mechanistic failure-taxonomy & token diagnostics (30 cells = 6,150 traces per arm)
+### Primary failure categories and token counts
 
-| Arm | Passes (`30` cells) | Moore Interlock Violations | Timer Leaks (`activeTimers`) | Trace / Cadence Mismatches | Runtime Throws | `24k` Cutoffs (`Mistral` Mean CoT) | Two-Tier + Pure Moore Adoption | Total USD (`USD / pass`) |
+Each arm has 30 submissions and at most 6,150 trace executions. The [grader](tasks.mjs) skips cutoffs and stops at the first failing trace. Each failure contributes to one category. The `timer_leak` category means the returned active timer count differed from the oracle. A submission can fail earlier for another reason.
+
+The marker column counts non-cutoff responses containing both `outerState` and `subState`, plus either `projectOutputs` or a match for `project(`. These text matches cannot establish whether a function is pure or how the controller manages state.
+
+| Arm | Passes (`30` cells) | Moore Interlock Violations | Timer Count Mismatches | Trace / Cadence Mismatches | Runtime Throws | `24k` Cutoffs (`Mistral` Mean CoT) | Both State and Projection Markers | Total USD (`USD / pass`) |
 | --- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
-| `direct` | 13/30 (`43.3%`) | 2 | 4 | 10 | 0 | **1** (`10,574` tok) | 0/30 (`0.0%`) | **`$0.02379`** (`$0.00183`) |
-| `flat-mealy-enum` | 8/30 (`26.7%`) | 4 | 3 | 10 | 1 | 4 (`19,574` tok) | 0/30 (`0.0%`) | `$0.03769` (`$0.00471`) |
+| `direct` | 13/30 (`43.3%`) | 2 | 4 | 10 | 0 | **1** (`10,574` tok) | 0/29 (`0.0%`) | **`$0.02379`** (`$0.00183`) |
+| `flat-mealy-enum` | 8/30 (`26.7%`) | 4 | 3 | 10 | 1 | 4 (`19,574` tok) | 0/26 (`0.0%`) | `$0.03769` (`$0.00471`) |
 | `harel-two-tier-moore` | **24/30 (`80.0%`)** | **2** | **0** | **2** | **0** | 2 (`15,239` tok) | **28/28 non-cutoff (`100%`)** | `$0.03145` (**`$0.00131`**) |
 
 ### Key mechanistic findings
 
 1. **`100%` (`10/10`) sweep on `DeepSeek V4.1 Flash` (`advance`) and `3.5×` lift (`2/10 -> 7/10`) on `Tencent HY4.1 Flash`:**
-   On the two `effort: none` routes, unguided `direct` passed only `6/20` (`30.0%`) and flat 1-D `flat-mealy-enum` collapsed to `2/20` (`10.0%`) because disposing `modeCtx` on sub-mode switches disrupted periodic superstate cadences (`10` trace mismatches + `3` timer leaks). Separating `outerState` (periodic superstate timer + deferred drain flag) from `subState = { mode, subTid }` + `projectOutputs(outerState, subState)` jumped `effort: none` pass rates to **`17/20` (`85.0%`)**—including **`10/10` (`100%`)** on `DeepSeek V4.1 Flash` at **`0.19x` (`-81.1%` lower) cost per pass** vs `flat-mealy-enum` and **`0.50x` (`-49.6%` lower) cost per pass** vs `direct`.
-2. **Complete elimination of timer leaks (`0/30`) and 5× reduction in cadence/trace mismatches (`10 -> 2`):**
-   `28/28` (`100%`) non-cutoff `harel-two-tier-moore` controllers adopted both `outerState`/`subState` separation and `projectOutputs`, driving `timer_leak` failures to **`0/30`** across all three models (`4 -> 0` vs `direct`, `3 -> 0` vs `flat-mealy-enum`) and cutting trace/cadence mismatches from `10` to **`2`** (`0` on `DeepSeek V4.1 Flash`, `1` each on `HY4.1 Flash` and `Mistral 5 Nano`).
+   On the two routes with reasoning effort set to `none`, the direct prompt passed 6/20 tasks, the flat enum prompt passed 2/20 and the Harel prompt passed 17/20. DeepSeek passed all ten Harel tasks at 0.19× the cost per pass of the flat enum prompt and 0.50× that of the direct prompt.
+2. **The grader recorded no primary timer count mismatches for Harel.**
+   Four direct submissions and three flat enum submissions failed first on timer count. Trace mismatches accounted for 10 failures in each control and two in the Harel arm. All 28 non-cutoff Harel submissions matched both marker checks. These observations are consistent with improved timer handling, but they cannot identify what caused the difference or rule out later failures.
 3. **`Mistral 5 Nano` mandatory-reasoning CoT tax reduced (`19,574 -> 15,239` tokens, `4C -> 2C`), but retired due to `P -> C` swaps:**
-   Eliminating Cartesian product states cut `Mistral 5 Nano`'s mean reasoning tokens by **`22.1%`** (`19,574 -> 15,239`), halved `24,000`-token cutoffs (`4C -> 2C`), cut cost per pass by **`31.8%`** (`0.68x`), and raised raw passes from `6/10` to `7/10` (matching `direct`). However, because `decisions.mjs` credits `0` `validGains` for the `4` `C -> P` cutoff recoveries while counting `2` `P -> C` cutoffs (`raft-lease-quorum-node`, `distributed-2pc-xa-coordinator`) and `1` `P -> F` (`rdma-qp-memory-registration`) as losses (`+0 valid / -3`), `Mistral 5 Nano` is retired. Harel two-tier prompting should therefore be targeted specifically at non-thinking / low-CoT workhorse routes (`DeepSeek V4.1 Flash`, `Tencent HY4.1 Flash`).
+   Compared with the flat enum prompt, the Harel prompt cut `Mistral 5 Nano`'s mean reasoning tokens by **`22.1%`** (`19,574 -> 15,239`), halved `24,000`-token cutoffs (`4C -> 2C`), cut cost per pass by **`31.8%`** (`0.68x`), and raised raw passes from `6/10` to `7/10` (matching `direct`). However, because `decisions.mjs` credits `0` `validGains` for the `4` `C -> P` cutoff recoveries while counting `2` `P -> C` cutoffs (`raft-lease-quorum-node`, `distributed-2pc-xa-coordinator`) and `1` `P -> F` (`rdma-qp-memory-registration`) as losses (`+0 valid / -3`), `Mistral 5 Nano` is retired. Harel two-tier prompting should therefore be targeted specifically at non-thinking / low-CoT workhorse routes (`DeepSeek V4.1 Flash`, `Tencent HY4.1 Flash`).
 
 ### Limitations & offline verification
 

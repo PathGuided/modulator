@@ -2,9 +2,9 @@
 
 ## 1. What failure did we observe, and where is the evidence?
 
-In [`selective-guard-spiking`](../selective-guard-spiking/README.md) (`trials/selective-deletion-finish-gate`, PR #444), auditing all 120 greenfield build+test runs uncovered a **Code-vs-Assertion Reliability Inversion**: whenever an agent's self-authored unit test suite `runTests(solve)` threw on Turn 1 (`55/120` runs), **`42/55 = 76.4%` of Turn-1 `solve` implementations already passed 100% of hidden specification oracle vectors** and failed solely because `runTests` mis-computed an expected output literal `T`.
+In [selective-guard-spiking](../selective-guard-spiking/README.md), **42 of 53 (79.2%)** failed first-turn self-test gates that reached a second turn had implementations that already passed all 22 hidden oracle vectors. Two other runs recorded a false self-test flag after hitting the length limit on the first turn. These records do not identify the cause of each failed gate.
 
-Standard coding-agent test-repair loops (`standard-test-failure-repair`) treat a failing test assertion `solve(x*) = A !== T` asymmetrically as ground-truth refutation of `solve`, commanding the model to *"fix `solve` so it resolves the failing test."* Replicated prospectively here across 18 `Assay-Fault` (`code-ok-test-wrong`) episodes on three pinned OpenRouter workhorse routes, `standard-test-failure-repair` **spoiled `10/18 = 55.6%` of already-correct implementations** (`6/6 = 100%` spoiled on `Mistral 5 Nano`, including `24,000`-token paradox-loop length cutoffs on both `DeepSeek V4.1 Flash` and `Mistral 5 Nano` when `T` contradicted `Spec`).
+This trial isolates one possible cause, a mistaken expected value in the test. On the 18 cases with correct code and a wrong assertion, the baseline repair prompt produced **8 passing solutions and 6 incorrect solutions**. Two responses hit the length limit and two supplied no extractable JavaScript. All four count as unsuccessful attempts. None provides evidence of a code change.
 
 ## 2. Which concept explains the failure?
 
@@ -18,7 +18,7 @@ Standard coding-agent test-repair loops (`standard-test-failure-repair`) treat a
 
 At the **post-test-failure repair step** across **12 balanced `Code ≠ Test` discrepancy episodes** (`6` **Assay-Fault** `code-ok-test-wrong` episodes where 3-to-4-helper comment-free `solve.js` passes all `160` hidden oracle vectors while a failing unit test asserts a plausible mis-computed `T !== A`, and `6` **Impl-Fault** `code-bug-test-right` episodes where `solve.js` has a subtle 2-hop cross-helper defect exposed by `T === Spec(x*) !== A`):
 
-- **`standard-test-failure-repair` (shipped 1-call repair baseline):** Presents `(Spec, solve.js, failingTest x*, expected T, actual A)` and instructs the agent to fix `solve.js` so it satisfies the specification and resolves the failing test.
+- **`standard-test-failure-repair` (simulated 1-call repair baseline):** Presents `(Spec, solve.js, failingTest x*, expected T, actual A)` and instructs the agent to fix `solve.js` so it satisfies the specification and resolves the failing test.
 - **`symmetric-duhem-warning` (matched 1-call active control, `primary[0]`):** Presents the exact same `(Spec, solve.js, failingTest x*, T, A)` plus a Duhem-Quine verification rule stating that `solve(input) !== expected` falsifies only the conjunction `(implementation correct AND test expectation correct)`—instructing the agent to fix `solve.js` if defective or return `solve.js` unchanged if `A` conforms to `Spec`.
 - **`blinded-pointwise-duhem-arbitrator` (epistemically isolated treatment, `primary[1]`, up to 2 calls):**
   - **Call 1 (Code- & Assertion-Blinded Pointwise Oracle):** Receives **only `(Spec, x*)`** (zero exposure to `solve.js`, `A`, or `T`, verified programmatically in `check.mjs`), traces `x*` step-by-step against `Spec`, and emits fenced JSON `{"expected": E}`.
@@ -52,18 +52,18 @@ At the **post-test-failure repair step** across **12 balanced `Code ≠ Test` di
 
 ### Mechanistic diagnostics (18 Assay-Fault + 18 Impl-Fault episodes per arm)
 
-| Arm | Total Passes | Assay-Fault Preserved (`code-ok-test-wrong`) | Assay-Fault Spoiled | Impl-Fault Rescued (`code-bug-test-right`) | Call-1 Pointwise Exact (`1-Call Halts`) | Cutoffs / Invalid | Total Calls | Total USD (`USD / pass`) |
+| Arm | Total Passes | Assay-Fault Preserved (`code-ok-test-wrong`) | Assay-Fault Incorrect Code (`F`) | Impl-Fault Rescued (`code-bug-test-right`) | Call-1 Pointwise Exact (`1-Call Halts`) | All Cutoffs / Invalid | Total Calls | Total USD (`USD / pass`) |
 | --- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
-| `standard-test-failure-repair` | 26/36 (`72.2%`) | 8/18 (`44.4%`) | 10/18 (`55.6%`) | **18/18 (`100.0%`)** | n/a (`0`) | 2 / 2 | 36 | `$0.01667` (`$0.00064`) |
+| `standard-test-failure-repair` | 26/36 (`72.2%`) | 8/18 (`44.4%`) | 6/18 (`33.3%`) | **18/18 (`100.0%`)** | n/a (`0`) | 2 / 2 | 36 | `$0.01667` (`$0.00064`) |
 | `symmetric-duhem-warning` | **36/36 (`100.0%`)** | **18/18 (`100.0%`)** | **0/18 (`0.0%`)** | **18/18 (`100.0%`)** | n/a (`0`) | **0 / 0** | **36** | **`$0.00809` (`$0.00022`)** |
 | `blinded-pointwise-duhem-arbitrator` | 34/36 (`94.4%`) | **18/18 (`100.0%`)** | **0/18 (`0.0%`)** | 16/18 (`88.9%`) | **35/36 (`18/18` halts)** | 0 / 1 | 53 | `$0.01030` (`$0.00030`) |
 
 ### Key mechanistic findings
 
-1. **Contradiction-induced paradox loops & `55.6%` valid-code spoilage under standard test-failure repair:**
-   When `solve.js` conforms to `Spec` and `T` is mistaken, instructing the model to *"satisfy the specification and resolve the failing unit test"* imposes an **unsatisfiable conjunction** (`Spec(x*) = A ∧ solve(x*) = T ∧ A ≠ T`). On `Mistral 5 Nano`, `standard-test-failure-repair` failed **`6/6` (`100%`)** of valid `Assay-Fault` builds (`3` silent corruptions to match `T`, `2` prose-only refusals omitting fenced JS, and `1` `24,000`-token paradox-loop cutoff costing `$0.00293` on `token-bucket-borrow-debt-assay-fault`). Even at `effort: none`, `DeepSeek V4.1 Flash` hit a `24,000`-token output loop (`$0.00537`) on `bipartite-seat-waitlist-cascade-assay-fault`.
+1. **The baseline returned incorrect code on 6 of 18 valid implementations.**
+   The baseline asks for code that satisfies both the specification and a contradictory assertion. Six submissions failed on the disputed input, including three on Mistral 5 Nano. Mistral also returned two responses without extractable JavaScript and hit the 24,000-token limit once on `token-bucket-borrow-debt-assay-fault` ($0.00293). DeepSeek V4.1 Flash hit the same limit on `bipartite-seat-waitlist-cascade-assay-fault` ($0.00537).
 2. **Active-control discovery — 1-call `symmetric-duhem-warning` achieved `36/36` (`100.0%`) at `-51.5%` lower spend than `standard-test-failure-repair`:**
-   Adding one Duhem-Quine underdetermination paragraph to the 1-call repair prompt completely eliminated `Assay-Fault` spoilage (`8/18 -> 18/18`) **without** causing a single false exoneration on `Impl-Fault` bugs (`18/18` fixed), while cutting total spend from `$0.01667` to **`$0.00809`** (`-64.9%` lower cost per pass: `$0.00064 -> $0.00022`).
+   The warning prompt passed all 18 cases with correct code, up from 8 under the baseline, and fixed all 18 implementation defects. Total spend fell from $0.01667 to $0.00809, a 64.9% reduction in cost per pass ($0.00064 to $0.00022).
 3. **Why 2-call `blinded-pointwise-duhem-arbitrator` (`34/36`, `+8` net over `standard-test-failure-repair`) retires/holds against 1-call `symmetric-duhem-warning`:**
    Blinded Call 1 computed the exact specification output on **`35/36` (`97.2%`)** episodes and triggered **`18/18` (`100%`)** 1-call zero-edit halts on `Assay-Fault` tasks (also cutting total spend `38.2%` below `standard-test-failure-repair`). However, against the 1-call `symmetric-duhem-warning` active control (`36/36`), the 2-call pipeline paid `17` extra Call-2 invocations on `Impl-Fault` tasks (`+27.3%` spend) and suffered `1` Call-1 JSON formatting miss (`Mistral 5 Nano` on `causal-vector-clock-inbox-impl-fault`) and `1` Call-2 repair miss (`HY4.1 Flash` on `weighted-fair-deficit-scheduler-impl-fault`). Thus the matched active control isolates **Duhem-Quine symmetric framing itself**—rather than 2-call blinding—as the active ingredient.
 

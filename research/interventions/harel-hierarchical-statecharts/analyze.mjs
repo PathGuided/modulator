@@ -35,8 +35,8 @@ function summarizeArm(rows) {
     runtimeThrowFails: count(rows, (r) => r.failureKind === 'runtime_throw'),
     cutoffs: count(rows, (r) => r.mark === 'C'),
     invalid: count(rows, (r) => r.mark === 'I'),
-    twoTierAdoptions: count(rows, (r) => r.hasTwoTierState),
-    pureProjectionAdoptions: count(rows, (r) => r.hasProjectOutputs),
+    twoTierMarkers: count(rows, (r) => r.hasTwoTierState),
+    projectionMarkers: count(rows, (r) => r.hasProjectOutputs),
     meanReasoningTokens,
     meanOutputTokens,
     usd,
@@ -140,7 +140,7 @@ export function analyze(log, trialId = 'two-tier-superstate-controllers') {
         decision === 'advance'
           ? 'Promote Harel two-tier superstate + pure Moore output projection over flat 1-D Mealy enums for multi-cycle lifecycle controllers on this route.'
           : decision === 'retire'
-            ? 'Retire Harel two-tier statechart prompting on this route where mandatory reasoning tokens trigger P->C cutoffs despite +1 raw pass over flat-mealy-enum.'
+            ? 'Retire Harel two-tier statechart prompting on this route with two passes lost to cutoffs despite one additional pass overall compared with flat-mealy-enum.'
             : flat.passes === 0
               ? 'Hold strictly because 0/10 control passes leave cost-per-pass ratio undefined (+7/-0 valid F->P vs flat-mealy at -9.9% total USD, +7/-2 vs direct at 0.34x cost/pass); replicate against direct as primary[0].'
               : 'Hold Harel two-tier statechart prompting on this route; evaluate multi-file async event-loop controllers.',
@@ -151,7 +151,7 @@ export function analyze(log, trialId = 'two-tier-superstate-controllers') {
     ...card,
     byModel,
     finding:
-      'Harel two-tier superstate/substate decomposition + pure Moore output projection raised pooled 205-trace controller passes from 13/30 (direct) and 8/30 (flat-mealy-enum) to 24/30 (80.0%) with 0/30 timer leaks—advancing DeepSeek V4.1 Flash (4/10 direct, 2/10 flat -> 10/10 Harel at 0.19x cost/pass) and lifting HY4.1 Flash from 2/10 direct and 0/10 flat to 7/10.',
+      'The Harel prompt passed 24/30 controller tasks, compared with 13/30 for direct and 8/30 for flat-mealy-enum. No Harel submission recorded a timer count mismatch as its first failure. Results improved on DeepSeek V4.1 Flash (4/10 direct, 2/10 flat -> 10/10 Harel at 0.19x cost/pass) and HY4.1 Flash (2/10 direct, 0/10 flat, 7/10 Harel).',
     next: 'Promote Harel two-tier superstate + pure Moore output projection on non-thinking workhorse routes (DeepSeek V4.1 Flash) and run a direct-baseline confirmation trial for Tencent HY4.1 Flash.',
   };
 

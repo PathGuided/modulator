@@ -27,7 +27,9 @@ function summarizeArm(rows) {
   return {
     passes,
     assayFaultPreserved: count(assayRows, pass),
-    assayFaultSpoiled: count(assayRows, (r) => !pass(r)),
+    assayFaultSpoiled: count(assayRows, (r) => r.mark === 'F'),
+    assayFaultCutoffs: count(assayRows, (r) => r.mark === 'C'),
+    assayFaultInvalid: count(assayRows, (r) => r.mark === 'I'),
     implFaultRescued: count(implRows, pass),
     pointwiseOracleExact: count(rows, (r) => r.pointwiseOracleExact === true),
     haltedKeepCount: count(rows, (r) => r.haltedKeep === true),
@@ -148,7 +150,7 @@ export function analyze(log, trialId = 'discrepancy-triage-and-repair') {
     ...card,
     byModel,
     finding:
-      'Standard test-failure repair spoiled 10/18 (55.6%) valid builds on mistaken assertions (26/36 passes, $0.01667). Blinded 2-call pointwise arbitration preserved 18/18 valid builds via 1-call halts (34/36 passes, $0.01030, 35/36 exact Call-1 traces), but the 1-call symmetric-duhem-warning active control hit 36/36 (100%) at $0.00809 (-51.5% spend vs standard repair).',
+      'Across 18 repairs of valid code, 8 passed, 6 returned incorrect code, 2 hit the length limit and 2 lacked extractable JavaScript. Overall it passed 26/36 at $0.01667. Blinded 2-call pointwise arbitration preserved 18/18 valid builds via 1-call halts (34/36 passes, $0.01030, 35/36 exact Call-1 traces), but the 1-call symmetric-duhem-warning active control hit 36/36 (100%) at $0.00809 (-51.5% spend vs standard repair).',
     next: 'Retire 2-call pointwise arbitration in favor of testing the zero-extra-call symmetric-duhem-warning framing directly inside multi-turn self-test finish gates.',
   };
 
