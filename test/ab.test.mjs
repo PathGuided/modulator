@@ -235,6 +235,8 @@ test('ab.mjs: CLI arg parsing and option validation', () => {
   assert.equal(opts.timeoutMs, 15 * 60_000);
   assert.equal(opts.keep, true);
 
+  assert.equal(validateRunOptions({ tasks: 't.json', model: 'm' }).timeoutMs, 0, 'a run has no time limit unless one is set');
+
   assert.throws(() => validateRunOptions({ model: 'deepseek/deepseek-flash' }), /Missing required flags/);
   assert.throws(() => validateRunOptions({ tasks: 't.json', model: 'm', arms: 'bogus' }), /Unknown arm/);
   assert.throws(() => validateRunOptions({ tasks: 't.json', model: 'm', repeats: '0' }), /Invalid --repeats/);
