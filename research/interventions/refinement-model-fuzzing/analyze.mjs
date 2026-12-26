@@ -59,6 +59,8 @@ export function analyzeStudy(trialId = 'stateful-structures') {
       const passes = rows.filter(r => r.mark === 'P').length;
       const turn1Passes = rows.filter(t1Pass).length;
       const gateTriggers = rows.filter(r => r.gateTriggered).length;
+      // These labels compare gate triggers to the original grade. The observations
+      // omit gate errors, so neither count identifies the cause of a trigger.
       const trueCatches = rows.filter(r => !t1Pass(r) && r.gateTriggered).length;
       const falseAlarms = rows.filter(r => t1Pass(r) && r.gateTriggered).length;
       const escapedDefects = rows.filter(r => !t1Pass(r) && !r.gateTriggered && r.mark === 'F').length;

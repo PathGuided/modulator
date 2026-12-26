@@ -1,6 +1,5 @@
 // Six paired (-bug, -ok) branching control-flow modules (12 tasks total) for weakest-precondition-backward.
-// Ground truth is deterministically verified in check.mjs by exhaustive execution over thousands of legal
-// entry states per module:
+// check.mjs verifies the following expectations on a fixed grid of legal inputs per module:
 // - Every `*-ok` module has 0 violations across all 6 invariants I1..I6.
 // - Every `*-bug` module has >0 violations on UNIQUELY its target invariant (and 0 violations on all 5 other invariants),
 //   with the 6 families uniformly covering I1, I2, I3, I4, I5, and I6 (one invariant per family).
@@ -1105,7 +1104,10 @@ function verifySnapshotGc(code) {
                       planSeq: 3,
                     };
                     const store = { ...entry };
-                    const plan = { seq, mode, requestedSegments, allowHalfSplit, archiveBeforeDrop };
+                    const plan = {
+                      seq, mode, requestedSegments, allowHalfSplit, archiveBeforeDrop,
+                      flushHintLsn: 0, releasePins: 0, nextMinPinnedLsn: 0,
+                    };
                     const res = fn(plan, store);
                     total++;
                     if (res.ok) accepted++;

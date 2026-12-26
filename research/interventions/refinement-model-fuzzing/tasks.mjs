@@ -16,6 +16,13 @@ export function makeRng(seed) {
   };
 }
 
+// In the recorded order-book and subtree trials, the draw pattern locked
+// the low bits into short cycles. Keep those streams available for replay.
+function traceRng(seed, recordedTraces) {
+  const draw = makeRng(seed);
+  return recordedTraces ? draw : () => draw() >>> 8;
+}
+
 export const TASKS = [
   {
     id: 'coalescing-interval-map',
@@ -969,11 +976,11 @@ Complexity requirement: \`12,000\` resting orders across \`6,000\` distinct pric
         executedNotional() { return notional; },
       };
     },
-    genHiddenTraces() {
+    genHiddenTraces({ recordedTraces = false } = {}) {
       const traces = [];
       const modes = ['GTC', 'GTC', 'IOC', 'FOK', 'POST_ONLY'];
       for (let t = 0; t < 200; t++) {
-        const rng = makeRng(44027 + t * 107);
+        const rng = traceRng(44027 + t * 107, recordedTraces);
         const idPool = 4 + (rng() % 12);
         const ops = [];
         for (let s = 0; s < 42; s++) {
@@ -2012,10 +2019,10 @@ Complexity requirement: \`n = 28,000\` (including deep spine trees of depth \`> 
         },
       };
     },
-    genHiddenTraces() {
+    genHiddenTraces({ recordedTraces = false } = {}) {
       const traces = [];
       for (let t = 0; t < 200; t++) {
-        const rng = makeRng(88001 + t * 73);
+        const rng = traceRng(88001 + t * 73, recordedTraces);
         const n = 1 + (rng() % 20);
         const parents = [-1];
         for (let i = 1; i < n; i++) {

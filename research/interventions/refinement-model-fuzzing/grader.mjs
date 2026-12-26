@@ -42,7 +42,7 @@ export function runFinishGate(code, className) {
   }
 }
 
-export function gradeSubmission(task, code) {
+export function gradeSubmission(task, code, { recordedTraces = false } = {}) {
   const ctx = vm.createContext({});
   try {
     vm.runInContext(`${code}\n;globalThis.__Impl = ${task.className};`, ctx, { timeout: GATE_TIMEOUT_MS });
@@ -65,7 +65,7 @@ export function gradeSubmission(task, code) {
     };
   }
 
-  const traces = task.genHiddenTraces();
+  const traces = task.genHiddenTraces({ recordedTraces });
   const expected = traces.map(tr => {
     const oracle = task.makeOracle(...tr.initArgs.map(a => structuredClone(a)));
     return tr.ops.map(([method, args]) => oracle[method](...args));

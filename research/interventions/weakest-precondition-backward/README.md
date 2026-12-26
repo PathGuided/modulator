@@ -20,9 +20,11 @@ Can inverting static code review from **forward entry-to-exit symbolic execution
    - **Predicted gain:** Higher exact invariant accuracy and lower output token usage than `forward-branch-trace` when forward branching fan-out exceeds backward sink depth.
    - **Predicted & observed harm:** On models that *already* run mandatory or default internal hidden reasoning (`meta/muse-ember-1.1`, `mistralai/mistral-5-nano`, `deepseek/deepseek-v4.1-flash-1214`) on 130-line single-file modules where `direct` already reaches ceiling (`12/12`), imposing outer step-by-step trace scaffolding (either forward or backward) doubles token cost and can induce occasional over-simplification false accepts (`11/12` on Ember and Mistral).
 
-## Workload & deterministic ground truth
+## Workload and verification scope
 
-[`tasks.mjs`](tasks.mjs) defines 6 paired `(-bug, -ok)` stateful modules (**12 tasks**, 122–140 lines each) across consensus lease fencing, milestone escrow waterfalls, DAG artifact-cache retries, hierarchical rate-token brokers, MVCC WAL compaction, and circuit-breaker canary routers. [`check.mjs`](check.mjs) executes **28,416 legal entry states** across the 12 modules to prove offline that:
+[`tasks.mjs`](tasks.mjs) defines 6 paired `(-bug, -ok)` stateful modules (**12 tasks**, 122–140 lines each) across consensus lease fencing, milestone escrow waterfalls, DAG artifact-cache retries, hierarchical rate-token brokers, MVCC WAL compaction, and circuit-breaker canary routers. [`check.mjs`](check.mjs) runs **28,416 executions** across fixed grids of legal inputs. The grids sample the input domain. For example, the snapshot grid fixes flush and pin-release inputs at zero. The original verifier omitted those required fields. Explicit zeros take the same branches and reproduce all 12 snapshot I2 violations. The frozen plan’s “exhaustive” description applies only to the selected grids.
+
+On these grids the checks establish the following results.
 - Every `*-ok` twin exhibits **0 violations** across all 6 invariants `I1`..`I6`.
 - Every `*-bug` twin violates **uniquely** its assigned target invariant (`I1` through `I6` covered in exact 1-to-1 bijection across the 6 families, with 0 violations on the remaining 5 invariants).
 

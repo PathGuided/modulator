@@ -44,6 +44,25 @@ for (const task of TASKS) {
   assert.equal(new Set(prompts).size, 3, 'Expected distinct self-test instructions across the 3 arms');
 }
 
+// A one-sided order book can pass without implementing matching. Require
+// a successful fill-or-kill trade and an observable nonzero notional.
+const book = TASKS.find(t => t.id === 'limit-order-book');
+assert.ok(book.genHiddenTraces().some(({ ops }) => {
+  const oracle = book.makeOracle();
+  let filled = false;
+  for (const [method, args] of ops) {
+    const result = oracle[method](...args);
+    if (method === 'submit' && args[4] === 'FOK' && result > 0) filled = true;
+    if (filled && method === 'executedNotional' && result > 0) return true;
+  }
+  return false;
+}), 'Missing successful FOK followed by a notional check');
+
+const tree = TASKS.find(t => t.id === 'subtree-capacity-tree');
+assert.ok(tree.genHiddenTraces().some(({ ops }) =>
+  ops.some(([method]) => method === 'subtreeMinHeadroom')
+), 'Missing minimum headroom query');
+
 // 4. Finish-gate VM sandboxing checks (pass, counterexample throw, infinite-loop timeout, missing runTests).
 const passGate = runFinishGate(
   `class Demo { add(a, b) { return a + b; } }\nfunction runTests(Impl) { if (new Impl().add(2, 3) !== 5) throw new Error('bad'); }`,

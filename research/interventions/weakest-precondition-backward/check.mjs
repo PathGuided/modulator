@@ -1,7 +1,7 @@
 // Deterministic offline verification for weakest-precondition-backward:
 // 1. Validates plan.json against the trial registry contract and checks balanced (-bug, -ok) pairing
 //    with uniform 1-to-1 invariant coverage across I1..I6.
-// 2. Exhaustively executes every 120-180 line module across thousands of legal entry states to prove:
+// 2. Runs each module on a fixed input grid and checks the observed violations:
 //    - 0 violations of I1..I6 on every `*-ok` twin, and
 //    - >0 violations of UNIQUELY the target invariant Ik (0 on all Ij != Ik) on every `*-bug` twin.
 // 3. Verifies arm-blind verdict parsing/grading and prompt invariance across arms.
@@ -68,4 +68,4 @@ assert.equal(parseAndGradeVerdict(sampleOk, { verdict: 'accept', invariant: 'I2'
 assert.equal(parseAndGradeVerdict(sampleBug, { verdict: 'reject', invariant: null }).mark, 'I');
 assert.equal(parseAndGradeVerdict(sampleBug, null).mark, 'I');
 
-console.log(`Exhaustively verified all ${TASKS.length} paired control-flow modules across ${totalStatesChecked} legal executions, grading rules, and plan schema.`);
+console.log(`Checked all ${TASKS.length} paired control-flow modules across ${totalStatesChecked} executions on the legal input grids, grading rules, and plan schema.`);
