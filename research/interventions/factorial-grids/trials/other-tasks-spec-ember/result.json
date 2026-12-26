@@ -1,0 +1,27 @@
+{
+  "planHash": "2a52866b29bb6e4c28ac95e6b4bb7bc3f0fd3da0f9d0e1edaba65de0d973374e",
+  "date": "2026-12-26",
+  "scores": [
+    {
+      "model": "openrouter-meta/meta/muse-ember-1.1",
+      "arm": "original",
+      "marks": "PPPPPPPPFPPP",
+      "usd": 0.5341
+    },
+    {
+      "model": "openrouter-meta/meta/muse-ember-1.1",
+      "arm": "grid",
+      "marks": "FFPFPFPPFFPF",
+      "usd": 0.5277
+    }
+  ],
+  "byModel": {
+    "openrouter-meta/meta/muse-ember-1.1": {
+      "decision": "retire",
+      "finding": "Five of twelve builds from specifications with acceptance tables were accepted against eleven of twelve from the originals. By task: `dev-js-2` one of three against two, `dev-ts-2` none of three against three, `dev-ts-1` three against three, `dev-js-3` one of three against three. The tables made builds worse on two tasks and better on none. On `dev-ts-2` 53 of the 59 rows agree with the reference solution, so wrong rows alone do not explain it; the tables add 3,000 to 3,800 words to each specification and all three builds failed checks about object identity that the original builds passed. Builds cost the same in both arms, $0.044 each.",
+      "next": "Do not put the tables into the specification by default. Use them after the build, where a row that the build already satisfies costs nothing."
+    }
+  },
+  "finding": "On four tasks that were not used to write the prompts, acceptance tables in the specification lowered accepted builds from eleven of twelve to five of twelve, so by the rule set beforehand this form is retired. The gain on the validator task did not carry over.",
+  "next": "Do not put the tables into the specification by default. Use them after the build, where a row that the build already satisfies costs nothing."
+}
