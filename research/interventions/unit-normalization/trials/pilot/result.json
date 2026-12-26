@@ -1,0 +1,48 @@
+{
+  "planHash": "2d7043c6d249ba10f00aeab6a0c03dbd67839cfae68e832954994e4a98703362",
+  "date": "2026-12-26",
+  "scores": [
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "control",
+      "marks": "PPPPPFPP",
+      "usd": 0.005938652,
+      "elapsedMs": 38205
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "tool",
+      "marks": "PPPPPPPP",
+      "usd": 0.003480374,
+      "elapsedMs": 22071
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "control",
+      "marks": "PPPPPCPP",
+      "usd": 0.0067863785,
+      "elapsedMs": 189325
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "tool",
+      "marks": "PFPPPPPP",
+      "usd": 0.0033243845000000003,
+      "elapsedMs": 99838
+    }
+  ],
+  "finding": "Ember met the efficiency rule. Flash lost a correct compiler judgment despite recovering from a network cutoff.",
+  "next": "Test how much the provider charges change on a new set of service reports.",
+  "byModel": {
+    "meta/muse-ember-1.1": {
+      "decision": "hold",
+      "finding": "The tool corrected network and lowered cost per pass by 48.7%. This was only one correction.",
+      "next": "Test how much the provider charges change on a new set of service reports."
+    },
+    "tencent/hy4.1-flash": {
+      "decision": "hold",
+      "finding": "The control hit the cap on network and the tool missed compiler. Acceptance stayed at 7/8, with one regression.",
+      "next": "Test how much the provider charges change on a new set of service reports."
+    }
+  }
+}
