@@ -1,0 +1,316 @@
+{
+  "date": "2026-12-26",
+  "results": [
+    {
+      "task": "sliding-window-counter",
+      "model": "tencent/hy4.1-flash",
+      "arm": "generic-feedback",
+      "finalMark": "I",
+      "iterations": [
+        {
+          "iteration": 1,
+          "mark": "I",
+          "ceCount": 0,
+          "usd": 0.0000219385
+        },
+        {
+          "iteration": 2,
+          "mark": "I",
+          "ceCount": 0,
+          "usd": 0.000025332
+        },
+        {
+          "iteration": 3,
+          "mark": "I",
+          "ceCount": 0,
+          "usd": 0.0000322765
+        }
+      ],
+      "totalUsd": 0.000079547,
+      "totalIterations": 3
+    },
+    {
+      "task": "sliding-window-counter",
+      "model": "tencent/hy4.1-flash",
+      "arm": "cegis-counterexample",
+      "finalMark": "I",
+      "iterations": [
+        {
+          "iteration": 1,
+          "mark": "I",
+          "ceCount": 0,
+          "usd": 0.0000230625
+        },
+        {
+          "iteration": 2,
+          "mark": "I",
+          "ceCount": 0,
+          "usd": 0.0000281755
+        },
+        {
+          "iteration": 3,
+          "mark": "I",
+          "ceCount": 0,
+          "usd": 0.0000265125
+        }
+      ],
+      "totalUsd": 0.0000777505,
+      "totalIterations": 3
+    },
+    {
+      "task": "event-dispatcher",
+      "model": "tencent/hy4.1-flash",
+      "arm": "generic-feedback",
+      "finalMark": "P",
+      "iterations": [
+        {
+          "iteration": 1,
+          "mark": "P",
+          "ceCount": 0,
+          "usd": 0.0000344075
+        }
+      ],
+      "totalUsd": 0.0000344075,
+      "totalIterations": 1
+    },
+    {
+      "task": "event-dispatcher",
+      "model": "tencent/hy4.1-flash",
+      "arm": "cegis-counterexample",
+      "finalMark": "P",
+      "iterations": [
+        {
+          "iteration": 1,
+          "mark": "F",
+          "ceCount": 2,
+          "usd": 0.0000349695
+        },
+        {
+          "iteration": 2,
+          "mark": "P",
+          "ceCount": 0,
+          "usd": 0.000056637
+        }
+      ],
+      "totalUsd": 0.0000916065,
+      "totalIterations": 2
+    },
+    {
+      "task": "lease-manager",
+      "model": "tencent/hy4.1-flash",
+      "arm": "generic-feedback",
+      "finalMark": "P",
+      "iterations": [
+        {
+          "iteration": 1,
+          "mark": "P",
+          "ceCount": 0,
+          "usd": 0.0000316695
+        }
+      ],
+      "totalUsd": 0.0000316695,
+      "totalIterations": 1
+    },
+    {
+      "task": "lease-manager",
+      "model": "tencent/hy4.1-flash",
+      "arm": "cegis-counterexample",
+      "finalMark": "P",
+      "iterations": [
+        {
+          "iteration": 1,
+          "mark": "P",
+          "ceCount": 0,
+          "usd": 0.000030967
+        }
+      ],
+      "totalUsd": 0.000030967,
+      "totalIterations": 1
+    },
+    {
+      "task": "token-bucket",
+      "model": "tencent/hy4.1-flash",
+      "arm": "generic-feedback",
+      "finalMark": "P",
+      "iterations": [
+        {
+          "iteration": 1,
+          "mark": "F",
+          "ceCount": 4,
+          "usd": 0.0000281935
+        },
+        {
+          "iteration": 2,
+          "mark": "P",
+          "ceCount": 0,
+          "usd": 0.000047493
+        }
+      ],
+      "totalUsd": 0.0000756865,
+      "totalIterations": 2
+    },
+    {
+      "task": "token-bucket",
+      "model": "tencent/hy4.1-flash",
+      "arm": "cegis-counterexample",
+      "finalMark": "F",
+      "iterations": [
+        {
+          "iteration": 1,
+          "mark": "F",
+          "ceCount": 4,
+          "usd": 0.0000265075
+        },
+        {
+          "iteration": 2,
+          "mark": "F",
+          "ceCount": 4,
+          "usd": 0.000040731
+        },
+        {
+          "iteration": 3,
+          "mark": "F",
+          "ceCount": 4,
+          "usd": 0.0000399145
+        }
+      ],
+      "totalUsd": 0.000107153,
+      "totalIterations": 3
+    },
+    {
+      "task": "sliding-window-counter",
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "generic-feedback",
+      "finalMark": "P",
+      "iterations": [
+        {
+          "iteration": 1,
+          "mark": "P",
+          "ceCount": 0,
+          "usd": 0.0003550383
+        }
+      ],
+      "totalUsd": 0.0003550383,
+      "totalIterations": 1
+    },
+    {
+      "task": "sliding-window-counter",
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "cegis-counterexample",
+      "finalMark": "P",
+      "iterations": [
+        {
+          "iteration": 1,
+          "mark": "P",
+          "ceCount": 0,
+          "usd": 0.0002096631
+        }
+      ],
+      "totalUsd": 0.0002096631,
+      "totalIterations": 1
+    },
+    {
+      "task": "event-dispatcher",
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "generic-feedback",
+      "finalMark": "P",
+      "iterations": [
+        {
+          "iteration": 1,
+          "mark": "P",
+          "ceCount": 0,
+          "usd": 0.0005550939
+        }
+      ],
+      "totalUsd": 0.0005550939,
+      "totalIterations": 1
+    },
+    {
+      "task": "event-dispatcher",
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "cegis-counterexample",
+      "finalMark": "P",
+      "iterations": [
+        {
+          "iteration": 1,
+          "mark": "F",
+          "ceCount": 2,
+          "usd": 0.0008739531
+        },
+        {
+          "iteration": 2,
+          "mark": "P",
+          "ceCount": 0,
+          "usd": 0.0002407914
+        }
+      ],
+      "totalUsd": 0.0011147445000000001,
+      "totalIterations": 2
+    },
+    {
+      "task": "lease-manager",
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "generic-feedback",
+      "finalMark": "P",
+      "iterations": [
+        {
+          "iteration": 1,
+          "mark": "P",
+          "ceCount": 0,
+          "usd": 0.000143838
+        }
+      ],
+      "totalUsd": 0.000143838,
+      "totalIterations": 1
+    },
+    {
+      "task": "lease-manager",
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "cegis-counterexample",
+      "finalMark": "P",
+      "iterations": [
+        {
+          "iteration": 1,
+          "mark": "P",
+          "ceCount": 0,
+          "usd": 0.0001172664
+        }
+      ],
+      "totalUsd": 0.0001172664,
+      "totalIterations": 1
+    },
+    {
+      "task": "token-bucket",
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "generic-feedback",
+      "finalMark": "P",
+      "iterations": [
+        {
+          "iteration": 1,
+          "mark": "P",
+          "ceCount": 0,
+          "usd": 0.0002023614
+        }
+      ],
+      "totalUsd": 0.0002023614,
+      "totalIterations": 1
+    },
+    {
+      "task": "token-bucket",
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "cegis-counterexample",
+      "finalMark": "P",
+      "iterations": [
+        {
+          "iteration": 1,
+          "mark": "P",
+          "ceCount": 0,
+          "usd": 0.0001606374
+        }
+      ],
+      "totalUsd": 0.0001606374,
+      "totalIterations": 1
+    }
+  ],
+  "totalUsd": 0.0033874305
+}
