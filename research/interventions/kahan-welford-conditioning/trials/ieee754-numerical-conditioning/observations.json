@@ -1,0 +1,1716 @@
+{
+  "planHash": "570ea222077c7eaa5088ad36938f0c05e4ae5d6a29e532796063e6f243eee3f4",
+  "date": "2026-12-26",
+  "outcomes": [
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "extreme-scale-cosine-euclidean",
+      "arm": "direct",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 5319,
+      "usd": 0.000114577,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.000114577,
+        "input": 287,
+        "output": 744,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "continuous-rate-tail-logprob",
+      "arm": "numerical-stability-advice",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 3409,
+      "usd": 0.0000974155,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.0000974155,
+        "input": 451,
+        "output": 581,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "log-gaussian-mixture-responsibilities",
+      "arm": "numerical-stability-advice",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 3993,
+      "usd": 0.000134688,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.000134688,
+        "input": 412,
+        "output": 856,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "ewma-bollinger-band-scorer",
+      "arm": "kahan-welford-lse-conditioning",
+      "mark": "F",
+      "failureKind": "runtime_or_api_error",
+      "elapsedMs": 3856,
+      "usd": 0.0001254195,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.0001254195,
+        "input": 1219,
+        "output": 589,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "citardauq-quadratic-and-norm",
+      "arm": "numerical-stability-advice",
+      "mark": "F",
+      "failureKind": "catastrophic_cancellation",
+      "elapsedMs": 7282,
+      "usd": 0.0002237695,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.0002237695,
+        "input": 376,
+        "output": 1499,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "weighted-pebay-covariance-ols",
+      "arm": "direct",
+      "mark": "F",
+      "failureKind": "catastrophic_cancellation",
+      "elapsedMs": 4242,
+      "usd": 0.000132829,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.000132829,
+        "input": 391,
+        "output": 848,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "ewma-bollinger-band-scorer",
+      "arm": "numerical-stability-advice",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 4296,
+      "usd": 0.00011445,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.00011445,
+        "input": 460,
+        "output": 700,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "parallel-chan-moments-merger",
+      "arm": "kahan-welford-lse-conditioning",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 4178,
+      "usd": 0.0001590875,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.0001590875,
+        "input": 1073,
+        "output": 865,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "extreme-scale-cosine-euclidean",
+      "arm": "numerical-stability-advice",
+      "mark": "F",
+      "failureKind": "catastrophic_cancellation",
+      "elapsedMs": 5996,
+      "usd": 0.000172599,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.000172599,
+        "input": 323,
+        "output": 1148,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "masked-categorical-lse-kl",
+      "arm": "kahan-welford-lse-conditioning",
+      "mark": "F",
+      "failureKind": "catastrophic_cancellation",
+      "elapsedMs": 3890,
+      "usd": 0.000158149,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.000158149,
+        "input": 1275,
+        "output": 808,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "ewma-bollinger-band-scorer",
+      "arm": "direct",
+      "mark": "F",
+      "failureKind": "runtime_or_api_error",
+      "elapsedMs": 3852,
+      "usd": 0.000080032,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.000080032,
+        "input": 424,
+        "output": 464,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "compensated-dot-residual",
+      "arm": "numerical-stability-advice",
+      "mark": "F",
+      "failureKind": "nan_or_infinity",
+      "elapsedMs": 15289,
+      "usd": 0.000534778,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.000534778,
+        "input": 282,
+        "output": 3736,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "weighted-pebay-covariance-ols",
+      "arm": "numerical-stability-advice",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 10627,
+      "usd": 0.000406378,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.000406378,
+        "input": 427,
+        "output": 2786,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "masked-categorical-lse-kl",
+      "arm": "direct",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 4073,
+      "usd": 0.000098571,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.000098571,
+        "input": 480,
+        "output": 582,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "parallel-chan-moments-merger",
+      "arm": "direct",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 3014,
+      "usd": 0.0000966995,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.0000966995,
+        "input": 278,
+        "output": 619,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "log-gaussian-mixture-responsibilities",
+      "arm": "kahan-welford-lse-conditioning",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 3760,
+      "usd": 0.0001254255,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.0001254255,
+        "input": 1171,
+        "output": 601,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "citardauq-quadratic-and-norm",
+      "arm": "direct",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 4240,
+      "usd": 0.0000783565,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.0000783565,
+        "input": 340,
+        "output": 473,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "citardauq-quadratic-and-norm",
+      "arm": "kahan-welford-lse-conditioning",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 5258,
+      "usd": 0.0001483315,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.0001483315,
+        "input": 1135,
+        "output": 773,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "compensated-dot-residual",
+      "arm": "direct",
+      "mark": "F",
+      "failureKind": "catastrophic_cancellation",
+      "elapsedMs": 3985,
+      "usd": 0.0000952985,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.0000952985,
+        "input": 246,
+        "output": 617,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "parallel-chan-moments-merger",
+      "arm": "numerical-stability-advice",
+      "mark": "F",
+      "failureKind": "catastrophic_cancellation",
+      "elapsedMs": 14553,
+      "usd": 0.0004725325,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.0004725325,
+        "input": 314,
+        "output": 3285,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "online-sensor-zscore-detector",
+      "arm": "direct",
+      "mark": "F",
+      "failureKind": "catastrophic_cancellation",
+      "elapsedMs": 2372,
+      "usd": 0.000048548,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.000048548,
+        "input": 239,
+        "output": 286,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "weighted-pebay-covariance-ols",
+      "arm": "kahan-welford-lse-conditioning",
+      "mark": "F",
+      "failureKind": "catastrophic_cancellation",
+      "elapsedMs": 8137,
+      "usd": 0.0002692605,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.0002692605,
+        "input": 1186,
+        "output": 1621,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "log-gaussian-mixture-responsibilities",
+      "arm": "direct",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 2908,
+      "usd": 0.000071608,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.000071608,
+        "input": 376,
+        "output": 416,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "extreme-scale-cosine-euclidean",
+      "arm": "kahan-welford-lse-conditioning",
+      "mark": "F",
+      "failureKind": "catastrophic_cancellation",
+      "elapsedMs": 5545,
+      "usd": 0.000135096,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.000135096,
+        "input": 1082,
+        "output": 692,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "online-sensor-zscore-detector",
+      "arm": "kahan-welford-lse-conditioning",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 2397,
+      "usd": 0.0000888775,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.0000888775,
+        "input": 1034,
+        "output": 375,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "continuous-rate-tail-logprob",
+      "arm": "direct",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 3622,
+      "usd": 0.0000669315,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.0000669315,
+        "input": 415,
+        "output": 373,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "online-sensor-zscore-detector",
+      "arm": "numerical-stability-advice",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 4573,
+      "usd": 0.0001362155,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.0001362155,
+        "input": 275,
+        "output": 901,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "compensated-dot-residual",
+      "arm": "kahan-welford-lse-conditioning",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 2936,
+      "usd": 0.0001020485,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.0001020485,
+        "input": 1041,
+        "output": 467,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "continuous-rate-tail-logprob",
+      "arm": "kahan-welford-lse-conditioning",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 3750,
+      "usd": 0.0000953185,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.0000953185,
+        "input": 1210,
+        "output": 377,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "masked-categorical-lse-kl",
+      "arm": "numerical-stability-advice",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 6971,
+      "usd": 0.000167833,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.000167833,
+        "input": 516,
+        "output": 1066,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "compensated-dot-residual",
+      "arm": "kahan-welford-lse-conditioning",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 2848,
+      "usd": 0.0001667313,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0001667313,
+        "input": 1037,
+        "output": 500,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "compensated-dot-residual",
+      "arm": "numerical-stability-advice",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 6690,
+      "usd": 0.0002671434,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0002671434,
+        "input": 266,
+        "output": 1150,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "citardauq-quadratic-and-norm",
+      "arm": "direct",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 3515,
+      "usd": 0.000163053,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.000163053,
+        "input": 334,
+        "output": 659,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "extreme-scale-cosine-euclidean",
+      "arm": "numerical-stability-advice",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 4153,
+      "usd": 0.0001900089,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0001900089,
+        "input": 309,
+        "output": 788,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "continuous-rate-tail-logprob",
+      "arm": "kahan-welford-lse-conditioning",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 1320,
+      "usd": 0.0000999729,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0000999729,
+        "input": 1209,
+        "output": 153,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "citardauq-quadratic-and-norm",
+      "arm": "kahan-welford-lse-conditioning",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 2886,
+      "usd": 0.0002003301,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0002003301,
+        "input": 1141,
+        "output": 627,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "masked-categorical-lse-kl",
+      "arm": "kahan-welford-lse-conditioning",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 4676,
+      "usd": 0.0002820762,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0002820762,
+        "input": 1278,
+        "output": 965,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "online-sensor-zscore-detector",
+      "arm": "direct",
+      "mark": "F",
+      "failureKind": "catastrophic_cancellation",
+      "elapsedMs": 1888,
+      "usd": 0.0000787266,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0000787266,
+        "input": 230,
+        "output": 301,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "parallel-chan-moments-merger",
+      "arm": "kahan-welford-lse-conditioning",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 3542,
+      "usd": 0.0002084553,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0002084553,
+        "input": 1081,
+        "output": 679,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "ewma-bollinger-band-scorer",
+      "arm": "kahan-welford-lse-conditioning",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 2276,
+      "usd": 0.0001525122,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0001525122,
+        "input": 1222,
+        "output": 389,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "parallel-chan-moments-merger",
+      "arm": "direct",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 3854,
+      "usd": 0.000177327,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.000177327,
+        "input": 274,
+        "output": 739,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "log-gaussian-mixture-responsibilities",
+      "arm": "numerical-stability-advice",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 3621,
+      "usd": 0.0001415871,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0001415871,
+        "input": 403,
+        "output": 544,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "log-gaussian-mixture-responsibilities",
+      "arm": "kahan-welford-lse-conditioning",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 3648,
+      "usd": 0.0002056554,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0002056554,
+        "input": 1174,
+        "output": 643,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "citardauq-quadratic-and-norm",
+      "arm": "numerical-stability-advice",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 3553,
+      "usd": 0.0001511946,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0001511946,
+        "input": 370,
+        "output": 596,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "continuous-rate-tail-logprob",
+      "arm": "direct",
+      "mark": "F",
+      "failureKind": "precision_drift",
+      "elapsedMs": 4157,
+      "usd": 0.0001856718,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0001856718,
+        "input": 402,
+        "output": 745,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "online-sensor-zscore-detector",
+      "arm": "kahan-welford-lse-conditioning",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 2153,
+      "usd": 0.0001373049,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0001373049,
+        "input": 1037,
+        "output": 366,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "weighted-pebay-covariance-ols",
+      "arm": "numerical-stability-advice",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 10563,
+      "usd": 0.0004866885,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0004866885,
+        "input": 425,
+        "output": 2110,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "continuous-rate-tail-logprob",
+      "arm": "numerical-stability-advice",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 5333,
+      "usd": 0.0001986282,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0001986282,
+        "input": 438,
+        "output": 795,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "ewma-bollinger-band-scorer",
+      "arm": "numerical-stability-advice",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 4025,
+      "usd": 0.0001358775,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0001358775,
+        "input": 451,
+        "output": 506,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "ewma-bollinger-band-scorer",
+      "arm": "direct",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 2307,
+      "usd": 0.0001084275,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0001084275,
+        "input": 415,
+        "output": 390,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "weighted-pebay-covariance-ols",
+      "arm": "direct",
+      "mark": "F",
+      "failureKind": "catastrophic_cancellation",
+      "elapsedMs": 4040,
+      "usd": 0.0002154825,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0002154825,
+        "input": 389,
+        "output": 884,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "extreme-scale-cosine-euclidean",
+      "arm": "kahan-welford-lse-conditioning",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 4631,
+      "usd": 0.000265716,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.000265716,
+        "input": 1080,
+        "output": 940,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "log-gaussian-mixture-responsibilities",
+      "arm": "direct",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 2609,
+      "usd": 0.0001174311,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0001174311,
+        "input": 367,
+        "output": 443,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "parallel-chan-moments-merger",
+      "arm": "numerical-stability-advice",
+      "mark": "F",
+      "failureKind": "precision_drift",
+      "elapsedMs": 5685,
+      "usd": 0.000253089,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.000253089,
+        "input": 310,
+        "output": 1075,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "masked-categorical-lse-kl",
+      "arm": "direct",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 3681,
+      "usd": 0.0002008791,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0002008791,
+        "input": 471,
+        "output": 797,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "compensated-dot-residual",
+      "arm": "direct",
+      "mark": "F",
+      "failureKind": "catastrophic_cancellation",
+      "elapsedMs": 6075,
+      "usd": 0.000239913,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.000239913,
+        "input": 230,
+        "output": 1035,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "weighted-pebay-covariance-ols",
+      "arm": "kahan-welford-lse-conditioning",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 6888,
+      "usd": 0.0003917664,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0003917664,
+        "input": 1196,
+        "output": 1485,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "masked-categorical-lse-kl",
+      "arm": "numerical-stability-advice",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 4814,
+      "usd": 0.0002592927,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0002592927,
+        "input": 507,
+        "output": 1054,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "extreme-scale-cosine-euclidean",
+      "arm": "direct",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 3960,
+      "usd": 0.0001961577,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0001961577,
+        "input": 273,
+        "output": 825,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "online-sensor-zscore-detector",
+      "arm": "numerical-stability-advice",
+      "mark": "F",
+      "failureKind": "precision_drift",
+      "elapsedMs": 2957,
+      "usd": 0.0001151802,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0001151802,
+        "input": 266,
+        "output": 458,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "weighted-pebay-covariance-ols",
+      "arm": "direct",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 6303,
+      "usd": 0.000280698,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.000280698,
+        "input": 389,
+        "output": 2203,
+        "reasoningTokens": 1453
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "masked-categorical-lse-kl",
+      "arm": "direct",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 42665,
+      "usd": 0.001578738,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.001578738,
+        "input": 469,
+        "output": 12992,
+        "reasoningTokens": 12247
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "citardauq-quadratic-and-norm",
+      "arm": "kahan-welford-lse-conditioning",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 45898,
+      "usd": 0.00169896,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.00169896,
+        "input": 1120,
+        "output": 13766,
+        "reasoningTokens": 13054
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "online-sensor-zscore-detector",
+      "arm": "direct",
+      "mark": "F",
+      "failureKind": "catastrophic_cancellation",
+      "elapsedMs": 3099,
+      "usd": 0.000109914,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.000109914,
+        "input": 237,
+        "output": 833,
+        "reasoningTokens": 633
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "citardauq-quadratic-and-norm",
+      "arm": "direct",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 12286,
+      "usd": 0.000479796,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.000479796,
+        "input": 338,
+        "output": 3880,
+        "reasoningTokens": 3533
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "masked-categorical-lse-kl",
+      "arm": "numerical-stability-advice",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 29618,
+      "usd": 0.001158012,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.001158012,
+        "input": 506,
+        "output": 9473,
+        "reasoningTokens": 8489
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "ewma-bollinger-band-scorer",
+      "arm": "kahan-welford-lse-conditioning",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 9760,
+      "usd": 0.000328764,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.000328764,
+        "input": 1202,
+        "output": 2319,
+        "reasoningTokens": 2040
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "online-sensor-zscore-detector",
+      "arm": "kahan-welford-lse-conditioning",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 2803,
+      "usd": 0.000138918,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.000138918,
+        "input": 1019,
+        "output": 801,
+        "reasoningTokens": 516
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "compensated-dot-residual",
+      "arm": "kahan-welford-lse-conditioning",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 4055,
+      "usd": 0.000185364,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.000185364,
+        "input": 1022,
+        "output": 1187,
+        "reasoningTokens": 804
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "weighted-pebay-covariance-ols",
+      "arm": "numerical-stability-advice",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 70451,
+      "usd": 0.002524494,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.002524494,
+        "input": 427,
+        "output": 20888,
+        "reasoningTokens": 18439
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "log-gaussian-mixture-responsibilities",
+      "arm": "kahan-welford-lse-conditioning",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 18123,
+      "usd": 0.00065067,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.00065067,
+        "input": 1155,
+        "output": 5018,
+        "reasoningTokens": 4259
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "continuous-rate-tail-logprob",
+      "arm": "kahan-welford-lse-conditioning",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 2094,
+      "usd": 0.00010746,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.00010746,
+        "input": 1190,
+        "output": 479,
+        "reasoningTokens": 323
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "extreme-scale-cosine-euclidean",
+      "arm": "numerical-stability-advice",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 17975,
+      "usd": 0.000671796,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.000671796,
+        "input": 318,
+        "output": 5487,
+        "reasoningTokens": 4435
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "parallel-chan-moments-merger",
+      "arm": "direct",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 6872,
+      "usd": 0.000260196,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.000260196,
+        "input": 278,
+        "output": 2071,
+        "reasoningTokens": 1595
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "log-gaussian-mixture-responsibilities",
+      "arm": "numerical-stability-advice",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 63957,
+      "usd": 0.00219126,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.00219126,
+        "input": 410,
+        "output": 18117,
+        "reasoningTokens": 17060
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "citardauq-quadratic-and-norm",
+      "arm": "numerical-stability-advice",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 73022,
+      "usd": 0.00295563,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.00295563,
+        "input": 375,
+        "output": 24499,
+        "reasoningTokens": 23249
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "extreme-scale-cosine-euclidean",
+      "arm": "kahan-welford-lse-conditioning",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 11002,
+      "usd": 0.000507006,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.000507006,
+        "input": 1063,
+        "output": 3853,
+        "reasoningTokens": 3188
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "ewma-bollinger-band-scorer",
+      "arm": "direct",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 6972,
+      "usd": 0.00028668,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.00028668,
+        "input": 420,
+        "output": 2242,
+        "reasoningTokens": 1850
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "continuous-rate-tail-logprob",
+      "arm": "numerical-stability-advice",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 7095,
+      "usd": 0.00033141,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.00033141,
+        "input": 445,
+        "output": 2606,
+        "reasoningTokens": 2386
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "continuous-rate-tail-logprob",
+      "arm": "direct",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 3738,
+      "usd": 0.000175176,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.000175176,
+        "input": 408,
+        "output": 1317,
+        "reasoningTokens": 1141
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "parallel-chan-moments-merger",
+      "arm": "numerical-stability-advice",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 92116,
+      "usd": 0.003621912,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.003621912,
+        "input": 316,
+        "output": 30072,
+        "reasoningTokens": 27943
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "compensated-dot-residual",
+      "arm": "numerical-stability-advice",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 27727,
+      "usd": 0.001194474,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.001194474,
+        "input": 277,
+        "output": 9857,
+        "reasoningTokens": 8474
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "ewma-bollinger-band-scorer",
+      "arm": "numerical-stability-advice",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 60689,
+      "usd": 0.002302194,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.002302194,
+        "input": 457,
+        "output": 19025,
+        "reasoningTokens": 17984
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "masked-categorical-lse-kl",
+      "arm": "kahan-welford-lse-conditioning",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 11828,
+      "usd": 0.000535422,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.000535422,
+        "input": 1251,
+        "output": 4024,
+        "reasoningTokens": 3343
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "extreme-scale-cosine-euclidean",
+      "arm": "direct",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 9742,
+      "usd": 0.000397962,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.000397962,
+        "input": 281,
+        "output": 3218,
+        "reasoningTokens": 2624
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "log-gaussian-mixture-responsibilities",
+      "arm": "direct",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 1829,
+      "usd": 0.000081984,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.000081984,
+        "input": 372,
+        "output": 553,
+        "reasoningTokens": 182
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "compensated-dot-residual",
+      "arm": "direct",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 16818,
+      "usd": 0.00066828,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.00066828,
+        "input": 240,
+        "output": 5485,
+        "reasoningTokens": 4841
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "weighted-pebay-covariance-ols",
+      "arm": "kahan-welford-lse-conditioning",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 37578,
+      "usd": 0.001443144,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.001443144,
+        "input": 1172,
+        "output": 11616,
+        "reasoningTokens": 10109
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "parallel-chan-moments-merger",
+      "arm": "kahan-welford-lse-conditioning",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 7510,
+      "usd": 0.000323562,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.000323562,
+        "input": 1061,
+        "output": 2325,
+        "reasoningTokens": 1665
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "online-sensor-zscore-detector",
+      "arm": "numerical-stability-advice",
+      "mark": "C",
+      "failureKind": "length_cutoff",
+      "elapsedMs": 103695,
+      "usd": 0.003851508,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.003851508,
+        "input": 274,
+        "output": 32000,
+        "reasoningTokens": 31999
+      }
+    }
+  ]
+}
