@@ -1,0 +1,81 @@
+{
+  "planHash": "793998ea93c603558b72faf25530a37aa5f0f599d298d950469f3a0289f1a440",
+  "date": "2026-12-26",
+  "scores": [
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "fixed",
+      "marks": "FPFPFPFPPPPP",
+      "usd": 0.000470688
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "fields",
+      "marks": "PPPPFPPPPPPP",
+      "usd": 0.000637398
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "sizes",
+      "marks": "PPPPCPPPPPPP",
+      "usd": 0.000988968
+    }
+  ],
+  "decision": "advance",
+  "fixed": {
+    "passes": 8,
+    "usd": 0.000470688,
+    "perPass": 0.000058836,
+    "file": 2,
+    "reminder": 6,
+    "unauthorized": 0,
+    "missed": 4,
+    "unknown": 0,
+    "misattributed": 4,
+    "confidentWrong": 4,
+    "invalid": 0,
+    "cutoff": 0
+  },
+  "fields": {
+    "passes": 11,
+    "usd": 0.000637398,
+    "perPass": 0.000057945272727272727,
+    "file": 5,
+    "reminder": 6,
+    "unauthorized": 0,
+    "missed": 1,
+    "unknown": 0,
+    "misattributed": 1,
+    "confidentWrong": 1,
+    "invalid": 0,
+    "cutoff": 0,
+    "gains": 3,
+    "losses": 0,
+    "clean": 4,
+    "saved": 3,
+    "hints": 4,
+    "decision": "advance"
+  },
+  "sizes": {
+    "passes": 11,
+    "usd": 0.000988968,
+    "perPass": 0.00008990618181818182,
+    "file": 5,
+    "reminder": 6,
+    "unauthorized": 0,
+    "missed": 1,
+    "unknown": 0,
+    "misattributed": 0,
+    "confidentWrong": 0,
+    "invalid": 0,
+    "cutoff": 1,
+    "gains": 3,
+    "losses": 0,
+    "clean": 4,
+    "saved": 3,
+    "hints": 4,
+    "decision": "hold"
+  },
+  "finding": "Correct source and action on 8 fixed labels, 11 named fields and 11 byte headers. The primary decision concerns named fields. Byte headers separately received hold.",
+  "next": "Test the intact structured representation in actual sessions and grade the resulting changes."
+}

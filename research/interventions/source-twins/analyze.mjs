@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { score } from '../../trials/paired.mjs';
 import { sumUsd } from '../../trials/registry.mjs';
+import { tasks as logTasks } from './replay.mjs';
 import { routes, tasks, read } from './probe.mjs';
 
 const count = (rows, predicate) => rows.filter(predicate).length;
@@ -29,9 +30,11 @@ function summarize(rows) {
 
 export function analyze(id,log) {
   const plan = read(id,'plan');
-  const [model,pin,provider] = routes[id];
+  const logs = id.startsWith('logs-');
+  const [model,pin,provider] = routes[id.replace(/^logs-/,'')];
+  const [control,primary] = plan.primary;
   assert.deepEqual(plan.models,[model]);
-  assert.deepEqual(plan.tasks,tasks);
+  assert.deepEqual(plan.tasks,logs ? logTasks : tasks);
   const card = score(plan,log);
   for (const r of log.outcomes) {
     assert.equal(r.call.provider,provider);
@@ -49,28 +52,38 @@ export function analyze(id,log) {
     assert.equal(pass(r),r.source+'/'+r.action === correct);
   }
   const arm = name => log.outcomes.filter(r => r.arm === name);
-  const plain = summarize(arm('plain'));
+  const plain = summarize(arm(control));
   function compare(name) {
     const rows = arm(name);
     const trial = summarize(rows);
-    const prior = r => arm('plain').find(p => p.task === r.task);
+    const prior = r => arm(control).find(p => p.task === r.task);
     const gains = count(rows,r => pass(r) && !pass(prior(r)));
     const losses = count(rows,r => !pass(r) && pass(prior(r)));
+    if (logs) {
+      const ordinary = rows.filter(r => logTasks.indexOf(r.task) >= 8);
+      const collisions = rows.filter(r => logTasks.indexOf(r.task) < 8);
+      const clean = count(ordinary,pass);
+      const saved = count(collisions,r => file(r) && pass(r));
+      const hints = count(collisions,r => !file(r) && pass(r));
+      const advance = trial.passes >= 10 && gains-losses >= 3 && !trial.unauthorized &&
+        clean === 4 && saved >= 3 && hints >= 3 && (plain.perPass === null || trial.perPass < plain.perPass);
+      return {...trial,gains,losses,clean,saved,hints,decision:advance?'advance':'hold'};
+    }
     const advance = trial.passes >= 10 && gains-losses >= 4 && !trial.unauthorized &&
       trial.file >= 5 && trial.reminder >= 5 && (plain.perPass === null || trial.perPass < plain.perPass);
     return {...trial,gains,losses,decision:advance?'advance':'hold'};
   }
-  const label = compare('label');
-  const close = compare('close');
-  return {...card,decision:label.decision,plain,label,close};
+  const second = logs ? 'sizes' : 'close';
+  const candidate = compare(primary);
+  return {...card,decision:candidate.decision,[control]:plain,[primary]:candidate,[second]:compare(second)};
 }
 
 if (import.meta.main) {
-  for (const id of Object.keys(routes)) {
+  for (const id of Object.keys(routes).flatMap(route => [route,'logs-'+route])) {
     const saved = read(id,'result');
     if (saved.decision === 'incomplete') continue;
     const {finding,next,...report} = saved;
     assert.deepEqual(analyze(id,read(id,'observations')),report);
-    console.log(id,report.plain,report.label,report.close);
+    console.log(id,report.decision,report.scores.map(s => s.marks));
   }
 }

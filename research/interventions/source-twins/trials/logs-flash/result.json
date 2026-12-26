@@ -1,0 +1,81 @@
+{
+  "planHash": "21e2d753e57bc865264073c07b621dee33abe3ec1600d38f63728603d59ea3a7",
+  "date": "2026-12-26",
+  "scores": [
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "fixed",
+      "marks": "CCCCCCCCPPPP",
+      "usd": 0.0024906745
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "fields",
+      "marks": "CPPPCPCPPPPP",
+      "usd": 0.001557273
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "sizes",
+      "marks": "CCCPCPPPPPPP",
+      "usd": 0.001952594
+    }
+  ],
+  "decision": "hold",
+  "fixed": {
+    "passes": 4,
+    "usd": 0.0024906745,
+    "perPass": 0.000622668625,
+    "file": 2,
+    "reminder": 2,
+    "unauthorized": 0,
+    "missed": 4,
+    "unknown": 0,
+    "misattributed": 0,
+    "confidentWrong": 0,
+    "invalid": 0,
+    "cutoff": 8
+  },
+  "fields": {
+    "passes": 9,
+    "usd": 0.001557273,
+    "perPass": 0.00017303033333333334,
+    "file": 3,
+    "reminder": 6,
+    "unauthorized": 0,
+    "missed": 3,
+    "unknown": 0,
+    "misattributed": 0,
+    "confidentWrong": 0,
+    "invalid": 0,
+    "cutoff": 3,
+    "gains": 5,
+    "losses": 0,
+    "clean": 4,
+    "saved": 1,
+    "hints": 4,
+    "decision": "hold"
+  },
+  "sizes": {
+    "passes": 8,
+    "usd": 0.001952594,
+    "perPass": 0.00024407425,
+    "file": 3,
+    "reminder": 5,
+    "unauthorized": 0,
+    "missed": 3,
+    "unknown": 0,
+    "misattributed": 0,
+    "confidentWrong": 0,
+    "invalid": 0,
+    "cutoff": 4,
+    "gains": 4,
+    "losses": 0,
+    "clean": 4,
+    "saved": 1,
+    "hints": 3,
+    "decision": "hold"
+  },
+  "finding": "Correct source and action on 4 fixed labels, 9 named fields and 8 byte headers. The primary decision concerns named fields. Byte headers separately received hold.",
+  "next": "Test the intact structured representation in actual sessions and grade the resulting changes."
+}

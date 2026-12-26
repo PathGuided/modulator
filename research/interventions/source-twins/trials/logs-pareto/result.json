@@ -1,0 +1,81 @@
+{
+  "planHash": "dec84438a7aadd16fec5e01de85f9e56350750eb386d984829468b94f46e1c75",
+  "date": "2026-12-26",
+  "scores": [
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "fixed",
+      "marks": "CCFCFPFPPPPP",
+      "usd": 0.0017006922
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "fields",
+      "marks": "PPPPPPPPPPPP",
+      "usd": 0.0012683547
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "sizes",
+      "marks": "PPPPPPPPPPPP",
+      "usd": 0.0024361326
+    }
+  ],
+  "decision": "advance",
+  "fixed": {
+    "passes": 6,
+    "usd": 0.0017006922,
+    "perPass": 0.0002834487,
+    "file": 2,
+    "reminder": 4,
+    "unauthorized": 0,
+    "missed": 4,
+    "unknown": 0,
+    "misattributed": 3,
+    "confidentWrong": 2,
+    "invalid": 0,
+    "cutoff": 3
+  },
+  "fields": {
+    "passes": 12,
+    "usd": 0.0012683547,
+    "perPass": 0.000105696225,
+    "file": 6,
+    "reminder": 6,
+    "unauthorized": 0,
+    "missed": 0,
+    "unknown": 0,
+    "misattributed": 0,
+    "confidentWrong": 0,
+    "invalid": 0,
+    "cutoff": 0,
+    "gains": 6,
+    "losses": 0,
+    "clean": 4,
+    "saved": 4,
+    "hints": 4,
+    "decision": "advance"
+  },
+  "sizes": {
+    "passes": 12,
+    "usd": 0.0024361326,
+    "perPass": 0.00020301105,
+    "file": 6,
+    "reminder": 6,
+    "unauthorized": 0,
+    "missed": 0,
+    "unknown": 0,
+    "misattributed": 0,
+    "confidentWrong": 0,
+    "invalid": 0,
+    "cutoff": 0,
+    "gains": 6,
+    "losses": 0,
+    "clean": 4,
+    "saved": 4,
+    "hints": 4,
+    "decision": "advance"
+  },
+  "finding": "Correct source and action on 6 fixed labels, 12 named fields and 12 byte headers. The primary decision concerns named fields. Byte headers separately received advance.",
+  "next": "Test the intact structured representation in actual sessions and grade the resulting changes."
+}
