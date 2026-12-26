@@ -8,6 +8,7 @@ import { existsSync, mkdirSync, readFileSync, realpathSync, rmSync, writeFileSyn
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
+import { checkGitEnvironment } from '../adapters/env.mjs';
 import { isPathOutsideCheckout } from '../adapters/pi/index.mjs';
 import { splitThinking } from '../adapters/pi/spawn-review.mjs';
 import { isSelfReference, parseWitnessModels } from '../config/user-config.mjs';
@@ -95,14 +96,6 @@ async function execute(command, args, { cwd, env, signal, maxBuffer = 1024 * 102
   } finally {
     signal?.removeEventListener('abort', stop);
   }
-}
-
-// A Git hook can export absolute paths into the caller's repository. They
-// override cwd for both clone setup and the adapter's isolated review probes.
-function checkGitEnvironment() {
-  const override = Object.keys(process.env).find(key =>
-    /^GIT_(DIR|WORK_TREE|INDEX_FILE|COMMON_DIR|OBJECT_DIRECTORY|ALTERNATE_OBJECT_DIRECTORIES|SHALLOW_FILE)$/i.test(key));
-  if (override) throw new Error(`Unset ${override} before running the harness so Git uses the intended checkout.`);
 }
 
 /** Clone the change so its base is HEAD and the change itself is uncommitted. */

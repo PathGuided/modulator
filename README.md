@@ -82,6 +82,15 @@ modulator init --witness auto --write-user-config
 
 See [all `init` options](docs/getting-started.md#set-up-a-project-with-modulator-init).
 
+To run the witness check without a session, use `modulator witness`. It works in any Git repository, after any coding agent (OpenCode, Hermes Agent, Codex, Cursor) and in CI. It needs [Pi](https://www.npmjs.com/package/@earendil-works/pi-coding-agent) on `PATH` to run the model, which its provider bills:
+
+```sh
+modulator witness --spec spec.md --model provider/model                 # uncommitted changes
+modulator witness --spec spec.md --base "$(git merge-base origin/main HEAD)"   # a whole branch
+```
+
+It exits with `0` if it found no violation, `1` if a probe failed and `2` if the check could not finish. See [options and model choice](docs/cli-and-configuration.md#standalone-witness-check-modulator-witness).
+
 ### 3. Install in Pi (`7/7` capabilities + 4 skills)
 
 Choose **one** install method to load the extension and all four bundled skills:
@@ -243,9 +252,9 @@ A `build` can use one model for its isolated review and another for a second loo
 | [Claude Code](docs/adapters/claude-code-adapter.md#witness-check) | Off until you choose a reviewer | `CLAUDE_MODULATOR_REVIEW_MODEL` | `CLAUDE_MODULATOR_SECOND_LOOK` | `CLAUDE_MODULATOR_WITNESS` | `witness_models` |
 | [`modulator-harness`](docs/headless-harness.md#witness-check) | On in `build` | `--review-model` | `--second-look` | `--witness` or `MODULATOR_WITNESS` | Nothing |
 
-Hermes Agent has only the isolated review, on in `build` and always with the [model of the session or its subagents](docs/adapters/hermes-adapter.md#review-of-a-build). OpenCode has none of these checks. Each model's provider bills its requests and receives your changes and the task. In Pi, `dsh` and Hermes, a frontier build model gets no isolated review by default, and no second look unless the witness check replaces that review. The witness check runs for every build model.
+Hermes Agent has only the isolated review, on in `build` and always with the [model of the session or its subagents](docs/adapters/hermes-adapter.md#review-of-a-build). OpenCode has none of these checks. After a build in either, run [`modulator witness`](docs/cli-and-configuration.md#standalone-witness-check-modulator-witness) for a standalone witness check. Each model's provider bills its requests and receives your changes and the task. In Pi, `dsh` and Hermes, a frontier build model gets no isolated review by default, and no second look unless the witness check replaces that review. The witness check runs for every build model.
 
-[Your own config](docs/cli-and-configuration.md#your-own-defaults-for-pi) is `~/.config/modulator/config.json`, with the settings `review_model`, `second_look_model` and `witness_models`. `dsh` and Claude Code use `witness_models` from this file too, and ignore the other two. A repository's `.modulator/config.json` cannot set these models. To skip the witness check in one session, [set its variable to an empty value](docs/cli-and-configuration.md#your-own-defaults-for-pi).
+[Your own config](docs/cli-and-configuration.md#your-own-defaults-for-pi) is `~/.config/modulator/config.json`, with the settings `review_model`, `second_look_model` and `witness_models`. `dsh`, Claude Code and `modulator witness` use `witness_models` from this file too, and ignore the other two. A repository's `.modulator/config.json` cannot set these models. To skip the witness check in one session, [set its variable to an empty value](docs/cli-and-configuration.md#your-own-defaults-for-pi).
 
 ### Three-layer rule precedence (`team > stack > universal`)
 

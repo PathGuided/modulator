@@ -270,8 +270,9 @@ async function runProbe(probe, { root, baseSha, scratchDir, signal, env, probeTi
       await mkdir(dirname(dest), { recursive: true });
       await writeFile(dest, probe.code, { mode: 0o755 });
     }
+    // A project script run by the probe must not start another billed witness check.
     const result = await runCommand(probe.runCmd, {
-      cwd: copy.path, env: isolatedEnv(env, copy.path), timeoutMs: probeTimeoutMs, signal,
+      cwd: copy.path, env: { ...isolatedEnv(env, copy.path), MODULATOR_REVIEW_DEPTH: '1' }, timeoutMs: probeTimeoutMs, signal,
     });
     const output = result.output.replaceAll(copy.path, '.');
     return { status: classifyProbe({ ...result, output }), code: result.code, output };
@@ -480,7 +481,7 @@ function codeBlock(text) {
 }
 
 /** The end of the output, where runners print what failed. */
-function failureOutput({ run }, max) {
+export function failureOutput({ run }, max) {
   const text = cleanBlock(run.output);
   const how = run.status === 'timeout' ? 'It did not end within the time limit.' : `It failed with ${run.code === null ? 'a signal' : `exit code ${run.code}`}.`;
   if (!text) return `${how} There was no output.`;
