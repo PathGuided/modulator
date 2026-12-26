@@ -1,0 +1,225 @@
+{
+  "planHash": "b50be88454feacf963ebd1dad0c19cfbb31b2a4233e7b7ce3f01323b4f787e9d",
+  "date": "2026-12-26",
+  "scores": [
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "raw-fuzz-trace",
+      "marks": "PFPPPPPFPF",
+      "usd": 0.002968306,
+      "elapsedMs": 54968
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "prefix-truncated-trace",
+      "marks": "PFFPPPPFPF",
+      "usd": 0.0029622535,
+      "elapsedMs": 56951
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "ddmin-1minimal-trace",
+      "marks": "PFFPPPPFPF",
+      "usd": 0.0028121195,
+      "elapsedMs": 58450
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "raw-fuzz-trace",
+      "marks": "PPPPPPPPPP",
+      "usd": 0.0132391899,
+      "elapsedMs": 458990
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "prefix-truncated-trace",
+      "marks": "PPPPPPFPPP",
+      "usd": 0.014821956899999999,
+      "elapsedMs": 512835
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "ddmin-1minimal-trace",
+      "marks": "PPPPPPPPPF",
+      "usd": 0.0071444114999999996,
+      "elapsedMs": 201078
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "raw-fuzz-trace",
+      "marks": "PPPPPCPPPP",
+      "usd": 0.01014468,
+      "elapsedMs": 243182
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "prefix-truncated-trace",
+      "marks": "PPPPPFFPPP",
+      "usd": 0.00787029,
+      "elapsedMs": 179049
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "ddmin-1minimal-trace",
+      "marks": "PPPPPPPPPP",
+      "usd": 0.00596265,
+      "elapsedMs": 138926
+    }
+  ],
+  "byModel": {
+    "tencent/hy4.1-flash": {
+      "raw-fuzz-trace": {
+        "passes": 7,
+        "usd": 0.002968306,
+        "perPass": 0.00042404371428571427,
+        "terminalTraceBandaids": 0,
+        "otherFailures": 3,
+        "cutoffs": 0,
+        "invalid": 0,
+        "inputTokens": 23342,
+        "outputTokens": 15312,
+        "reasoningTokens": 0
+      },
+      "prefix-truncated-trace": {
+        "passes": 6,
+        "usd": 0.0029622535,
+        "perPass": 0.0004937089166666667,
+        "terminalTraceBandaids": 0,
+        "otherFailures": 4,
+        "cutoffs": 0,
+        "invalid": 0,
+        "inputTokens": 22868,
+        "outputTokens": 15387,
+        "reasoningTokens": 0
+      },
+      "ddmin-1minimal-trace": {
+        "passes": 6,
+        "usd": 0.0028121195,
+        "perPass": 0.0004686865833333333,
+        "terminalTraceBandaids": 0,
+        "otherFailures": 4,
+        "cutoffs": 0,
+        "invalid": 0,
+        "inputTokens": 18731,
+        "outputTokens": 15349,
+        "reasoningTokens": 0,
+        "validGainsVsPrefix": 0,
+        "lossesVsPrefix": 0,
+        "validNetGainsVsPrefix": 0,
+        "validGainsVsRaw": 0,
+        "lossesVsRaw": 1,
+        "costRatioVsPrefix": 0.9493176394255252,
+        "totalUsdRatioVsPrefix": 0.9493176394255252,
+        "reasoningTokenRatioVsPrefix": null
+      },
+      "decision": "hold",
+      "finding": "Passing differential-fuzz repairs out of 10 were 7 (raw-fuzz-trace), 6 (prefix-truncated-trace, mean 32.1 ops), and 6 (ddmin-1minimal-trace, mean 4.9 ops), at 0.95x cost per pass and n/a reasoning tokens vs prefix-truncated-trace.",
+      "next": "Benchmark ddmin trace shrinking as a zero-LLM token-and-latency compressor when baseline repair accuracy is already high."
+    },
+    "deepseek/deepseek-v4.1-flash-1214": {
+      "raw-fuzz-trace": {
+        "passes": 10,
+        "usd": 0.0132391899,
+        "perPass": 0.00132391899,
+        "terminalTraceBandaids": 0,
+        "otherFailures": 0,
+        "cutoffs": 0,
+        "invalid": 0,
+        "inputTokens": 23751,
+        "outputTokens": 54350,
+        "reasoningTokens": 39316
+      },
+      "prefix-truncated-trace": {
+        "passes": 9,
+        "usd": 0.014821956899999999,
+        "perPass": 0.0016468841,
+        "terminalTraceBandaids": 0,
+        "otherFailures": 1,
+        "cutoffs": 0,
+        "invalid": 0,
+        "inputTokens": 23273,
+        "outputTokens": 61677,
+        "reasoningTokens": 46639
+      },
+      "ddmin-1minimal-trace": {
+        "passes": 9,
+        "usd": 0.0071444114999999996,
+        "perPass": 0.0007938235,
+        "terminalTraceBandaids": 0,
+        "otherFailures": 1,
+        "cutoffs": 0,
+        "invalid": 0,
+        "inputTokens": 19063,
+        "outputTokens": 27768,
+        "reasoningTokens": 12645,
+        "validGainsVsPrefix": 1,
+        "lossesVsPrefix": 1,
+        "validNetGainsVsPrefix": 0,
+        "validGainsVsRaw": 0,
+        "lossesVsRaw": 1,
+        "costRatioVsPrefix": 0.48201540108378,
+        "totalUsdRatioVsPrefix": 0.48201540108378,
+        "reasoningTokenRatioVsPrefix": 0.2711250241214434
+      },
+      "decision": "hold",
+      "finding": "Passing differential-fuzz repairs out of 10 were 10 (raw-fuzz-trace), 9 (prefix-truncated-trace, mean 32.1 ops), and 9 (ddmin-1minimal-trace, mean 4.9 ops), at 0.48x cost per pass and 0.27x reasoning tokens vs prefix-truncated-trace.",
+      "next": "Benchmark ddmin trace shrinking as a zero-LLM token-and-latency compressor when baseline repair accuracy is already high."
+    },
+    "mistralai/mistral-5-nano": {
+      "raw-fuzz-trace": {
+        "passes": 9,
+        "usd": 0.01014468,
+        "perPass": 0.0011271866666666666,
+        "terminalTraceBandaids": 0,
+        "otherFailures": 0,
+        "cutoffs": 1,
+        "invalid": 0,
+        "inputTokens": 23200,
+        "outputTokens": 76419,
+        "reasoningTokens": 63413
+      },
+      "prefix-truncated-trace": {
+        "passes": 8,
+        "usd": 0.00787029,
+        "perPass": 0.00098378625,
+        "terminalTraceBandaids": 0,
+        "otherFailures": 2,
+        "cutoffs": 0,
+        "invalid": 0,
+        "inputTokens": 22685,
+        "outputTokens": 57646,
+        "reasoningTokens": 43098
+      },
+      "ddmin-1minimal-trace": {
+        "passes": 10,
+        "usd": 0.00596265,
+        "perPass": 0.000596265,
+        "terminalTraceBandaids": 0,
+        "otherFailures": 0,
+        "cutoffs": 0,
+        "invalid": 0,
+        "inputTokens": 18325,
+        "outputTokens": 43275,
+        "reasoningTokens": 28757,
+        "validGainsVsPrefix": 2,
+        "lossesVsPrefix": 0,
+        "validNetGainsVsPrefix": 2,
+        "validGainsVsRaw": 0,
+        "lossesVsRaw": 0,
+        "costRatioVsPrefix": 0.6060920245632626,
+        "totalUsdRatioVsPrefix": 0.7576150307040782,
+        "reasoningTokenRatioVsPrefix": 0.6672467399879345
+      },
+      "decision": "advance",
+      "finding": "Passing differential-fuzz repairs out of 10 were 9 (raw-fuzz-trace), 8 (prefix-truncated-trace, mean 32.1 ops), and 10 (ddmin-1minimal-trace, mean 4.9 ops), at 0.61x cost per pass and 0.67x reasoning tokens vs prefix-truncated-trace.",
+      "next": "Shrink failing differential-oracle and property-test traces via zero-LLM Zeller ddmin before repair prompts."
+    }
+  },
+  "shrinkingSummary": {
+    "meanRawOps": 36,
+    "meanPrefixOps": 32.1,
+    "meanMinimalOps": 4.9
+  },
+  "finding": "Zero-LLM Andreas Zeller ddmin counterexample shrinking compressed 36-op failing differential traces (mean 32.1 prefix ops) down to provably 1-minimal 4.9-op reproducers in ~95ms per task.",
+  "next": "Wire zero-LLM ddmin trace shrinking into differential-oracle witness harnesses (`NaiveOracle`) before repair synthesis."
+}
