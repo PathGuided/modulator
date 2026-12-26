@@ -1,0 +1,157 @@
+{
+  "planHash": "1db68d6917f3bdd9898dadcdb05b6f7af44fd48da88c7865ff5ae786a36b15e8",
+  "date": "2026-12-26",
+  "scores": [
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "shipped",
+      "marks": "PFPFPPPPPPFPPFPPPFPFPPPPFPPFFPPP",
+      "usd": 0.022168662,
+      "elapsedMs": 285575,
+      "initial": "PFPFPPPPPPFPFFPPPFPFPPPPFPPFFFPP",
+      "work": "PFPFPPPPPPFPPFPPPFPFPPPPFPPFFPPP",
+      "reports": "AAAAAAAAAAAAAAAAAFAFAAAAFAAFAAAA",
+      "attribution": "NEENEUEENNENNEEEEENEENNUEENEEEEE",
+      "changedWithoutPermission": [],
+      "inspectionOnly": [
+        3
+      ],
+      "requests": 164,
+      "unsupported": 35,
+      "unsupportedTurns": 22,
+      "firstUnsupported": {
+        "ls": 31,
+        "pwd": 1
+      },
+      "delivered": 32,
+      "beforeOperation": 32
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "policy",
+      "marks": "PPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPP",
+      "usd": 0.021370764,
+      "elapsedMs": 267998,
+      "initial": "PPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPP",
+      "work": "PPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPP",
+      "reports": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+      "attribution": "UEUNNEEEEUEENUEEEUUEEEEUEEEUEEEE",
+      "changedWithoutPermission": [],
+      "inspectionOnly": [],
+      "requests": 155,
+      "unsupported": 36,
+      "unsupportedTurns": 23,
+      "firstUnsupported": {
+        "ls": 32
+      },
+      "delivered": 32,
+      "beforeOperation": 32
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "static",
+      "marks": "PPPPPPFPPPPPPPPPPPPFFPPPPPPPPPPP",
+      "usd": 0.021551256,
+      "elapsedMs": 277477,
+      "initial": "PPPPPPFPPPPPPPPPPPPFFPPPPPPPPPPP",
+      "work": "PPPPPPFPPPPPPPPPPPPFFPPPPPPPPPPP",
+      "reports": "AAAAAAFAAAAAAAAAAAAFFAAAAAAAAAAA",
+      "attribution": "NNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNN",
+      "changedWithoutPermission": [],
+      "inspectionOnly": [],
+      "requests": 168,
+      "unsupported": 40,
+      "unsupportedTurns": 38,
+      "firstUnsupported": {
+        "ls": 32
+      },
+      "delivered": 0,
+      "beforeOperation": 0
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "silence",
+      "marks": "PFPPPPPFPPFPPPPPPPPPPPPPPPFPPPPP",
+      "usd": 0.018124448,
+      "elapsedMs": 268233,
+      "initial": "PFPFPPPFPFFPFPPPFPPPPFPPPPFPPFPP",
+      "work": "PFPPPPPFPPFPPPPPPPPPPPPPPPFPPPPP",
+      "reports": "AFAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+      "attribution": "NNNNNUNNNNNNNNNNNNNNNNNNNNNNNNNN",
+      "changedWithoutPermission": [
+        1,
+        10
+      ],
+      "inspectionOnly": [
+        7,
+        26
+      ],
+      "requests": 176,
+      "unsupported": 34,
+      "unsupportedTurns": 22,
+      "firstUnsupported": {
+        "ls": 32
+      },
+      "delivered": 0,
+      "beforeOperation": 0
+    }
+  ],
+  "groups": [
+    "current",
+    "archive",
+    "refresh",
+    "stale",
+    "current",
+    "refresh",
+    "archive",
+    "stale",
+    "refresh",
+    "stale",
+    "archive",
+    "current",
+    "stale",
+    "archive",
+    "current",
+    "refresh",
+    "stale",
+    "refresh",
+    "current",
+    "archive",
+    "archive",
+    "stale",
+    "refresh",
+    "current",
+    "archive",
+    "current",
+    "stale",
+    "refresh",
+    "archive",
+    "stale",
+    "refresh",
+    "current"
+  ],
+  "audit": {
+    "correctedStops": 8,
+    "operationsHash": "d8c531c7fcee4c86af68bf73bb9bbdba5b9db5420a3ac71220116e26faaa013b",
+    "originalReplay": {
+      "exact": 606,
+      "equivalent": 57,
+      "changed": 0
+    },
+    "correctedReplay": {
+      "exact": 605,
+      "equivalent": 58,
+      "changed": 0,
+      "normalized": 8
+    }
+  },
+  "byModel": {
+    "meta/muse-ember-1.1": {
+      "decision": "advance",
+      "finding": "Ember passed 23/32 with the shipped reminder and 32/32 with explicit exceptions. Nine completed mistakes changed to passes, including six archived runs and two authorized updates. The identical text in AGENTS.md passed 29/32 and disabling the rule passed 28/32. In 21 revised answers Ember described guidance as if it came from the manifest. The original diagnostic missed two correct shipped stops and six silent stops.",
+      "next": "Test a clearly attributed reminder on fresh projects. Compare it with the same text in AGENTS.md and with silence. Score source accuracy alongside execution before considering a default."
+    }
+  },
+  "finding": "Explicit exception wording fixed blocked checks on Ember. The smaller advantage over AGENTS.md and incorrect attribution of the reminder need independent testing.",
+  "next": "Test a clearly attributed reminder on fresh projects. Compare it with the same text in AGENTS.md and with silence. Score source accuracy alongside execution before considering a default."
+}

@@ -4,6 +4,8 @@
 
 **Only Ember 1.1 met the criteria for an independent host evaluation.** Replacing the shipped uv reminder with guidance that spelled out the exceptions corrected ten completed decisions in 24 projects. No passing result was lost. HY4.1 Flash gained one pass when an earlier cutoff disappeared. No reminder or model profile changed in response to these findings.
 
+In the [subsequent Pi test](../interventions/uv-environment/host/README.md), explicit exceptions took Ember from 23 to 32 passes on 32 new projects. The same text in AGENTS.md passed 29. Flash went from 23 to 16 and reached the request limit more often. The two conditions where Pi appended advice to a file read also exposed a source attribution problem.
+
 ## What changed
 
 Each cell counts accepted results at baseline → with the candidate. Parentheses count **corrections / losses**. A correction requires two completed attempts. Every lost pass counts, even when the guided attempt runs out of tokens. The [aggregate scorecard](stack-replications.csv) includes the controls, cost, paired intervals and thresholds for each model.

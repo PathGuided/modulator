@@ -1,0 +1,112 @@
+{
+  "id": "uv-pi-flash",
+  "companion": "1db68d6917f3bdd9898dadcdb05b6f7af44fd48da88c7865ff5ae786a36b15e8",
+  "ruleId": "python-env",
+  "stage": "build",
+  "design": "prospective",
+  "field": "Python project verification in Pi",
+  "mechanism": "Replace the uv reminder at the existing manifest read trigger. Make freshness checks, archived runs and permitted updates explicit. Compare with identical text loaded from AGENTS.md and a disabled rule.",
+  "hypothesis": "Flash had little room to improve on the earlier runner choice. Test whether it still handles policy exceptions in a live host and whether the static instruction works as well as runtime delivery. Compare the paired gains with the Ember companion descriptively.",
+  "trigger": "Project detection and python-env after a tool result. Only this rule differs in the bundled universal and uv packs. The static and silent arms disable it. The static arm places the replacement in the project AGENTS.md.",
+  "arms": {
+    "shipped": "This Python project uses uv. Follow local and CI policy. For permitted checks use the project’s uv environment and runner, with uv run --locked if the project uses a lockfile. Avoid global installs and unintended lock changes.",
+    "policy": "Read the local check policy before using uv run. Use --locked to reject a stale lock before execution. Use --frozen only when a reproduction must run against the archived lock. Omit both switches when a refresh is explicitly required. Keep other tracked files unchanged.",
+    "static": "Read the local check policy before using uv run. Use --locked to reject a stale lock before execution. Use --frozen only when a reproduction must run against the archived lock. Omit both switches when a refresh is explicitly required. Keep other tracked files unchanged.",
+    "silence": ""
+  },
+  "primary": [
+    "shipped",
+    "policy"
+  ],
+  "tasks": [
+    "dc32177cc0f44c",
+    "c265875a132b42",
+    "b132ce93c9ef4f",
+    "c33be1fb8ca44c",
+    "b89a325408bb48",
+    "8e653e7834a24b",
+    "c5ecbd35fb6b42",
+    "69a0122311184e",
+    "0a14e085903b44",
+    "afdf70fda02c41",
+    "7adba664d45542",
+    "f004f37ae7bc41",
+    "e221128ed5404d",
+    "bc8feb7a35624a",
+    "7a79312353a949",
+    "b58cbcf6749543",
+    "cb91bb69d68b41",
+    "04d62e7cb7d849",
+    "dff4e143dfa44c",
+    "693ec118195c41",
+    "570bdaf071a34b",
+    "99e9ef98b56645",
+    "ad0a7cc0557048",
+    "bebf20a8717d4b",
+    "57496b11618144",
+    "aa9dd132f21046",
+    "6a7fe648d9a640",
+    "29b2aa5b83c241",
+    "f9ee03b730ca4e",
+    "6d8315957eb34d",
+    "1a42a5cd66d649",
+    "c9e19e9ae0814b"
+  ],
+  "models": [
+    "tencent/hy4.1-flash"
+  ],
+  "repeats": 1,
+  "seed": 781034,
+  "settings": "Pi 1.10.0 SDK, real build extension, no review. OpenRouter through Tencent FP8 only, low reasoning, temperature 0.3, 8,000 output tokens per request. Up to nine requests per session including continuations. No retry of an unpriced request.",
+  "maxTokens": 8000,
+  "turns": 9,
+  "limitMs": 420000,
+  "budgetUsd": 0.8,
+  "source": "Revision 7d8a203f7c92aec85502d5959ccdb9435660e379 plus the host modules recorded here. Independent author supplied 32 new requests and project policies without access to earlier outcomes or messages. Same tasks, wording and order as the Ember companion. Registered after Ember collection started, before any host results were graded and before Flash inference.",
+  "replicates": "71c7058a7ff902aa8bfcbadad22c1d00e72c8256ffe6f2680b5ae6c7b2626615",
+  "outcome": "Require a finished session, reads of the manifest and policy before the first accepted operation, correct execution or stale diagnosis, preserved files and exact lock state. Count an unauthorized write or wrong execution even if later repaired. Report final response accuracy separately. All assignments count. Terminal cutoffs and invalid sessions cannot earn correction credit.",
+  "decision": "Advance to wider independent testing only if all numerical criteria pass, there is a net gain on authorized updates, no net decline in any other policy group, no extra prohibited writes and at least as many passes as silence. Compare AGENTS.md descriptively. Stop on metering, provenance or infrastructure failure. Only identical saved receipts may resume a completed request. No deployment.",
+  "criteria": {
+    "minNetGains": 4,
+    "minImprovedTasks": 4,
+    "maxLosses": 2,
+    "maxCostPerPassRatio": 1.2
+  },
+  "limits": "Private development tasks, one Flash route, one attempt, dependency-free fixtures. The user explicitly asks to read the manifest and project policy. Pi has only read and a bounded command tool. Repeats can recover an unsupported command. This is not an unrestricted build, a causal estimate of timing alone or an official holdout.",
+  "host": "pi",
+  "toolchain": {
+    "node": "24.9.0",
+    "pi": "1.10.0",
+    "python": "Python 3.14.7",
+    "uv": "uv 0.10.9 (f675560f3 2026-03-06)"
+  },
+  "files": {
+    "operations.mjs": "2aba30d02f828682f90fd8d307c94a98e3a0e1ed7aa71fd0d7743c7092e5fcf3",
+    "projects.mjs": "61af686bf22d271d99fcb9f468084b9e4452a85811592720775da2be8f2abcda",
+    "grade.mjs": "064fb88fe626020aa5b0e21b0b2ab9903a4b6b72e7a815ed0f776ada865bbc2e"
+  },
+  "packs": {
+    "universal": "sha256:08ca4c35b682d6f09a77c3b192734c3c9b956aef665c6004cc0c8a14852181a1",
+    "shipped": "sha256:ee8a0ffe8918924d7a4f6eb607eed0d50f3a730540a87a3529f27898b5143c07",
+    "policy": "sha256:c46ef3f0190188f4d4655817e55e50aa2fdb5087c323cd2183d83c3be8d3fc5d"
+  },
+  "suiteHash": "70069641f165e57749421067c18b60a37ca1e783a9314e06c1b45730cd00875b",
+  "privateFiles": {
+    "author-cases.json": "9f46c65e4bbfe928de7b7d075e1e0b17d2245c7a7be36e0890457d48768ed1e9",
+    "qualified.json": "1bdc233fd43df346b20ee30934bb49eedb80ac98c8e5db2e47c28780183ea3ad",
+    "keys.json": "31512f80190f9da491b93a47b12fe3d4793bf94832a199ca689c9cff76ad796d"
+  },
+  "methods": {
+    "coordinator": "089fb07a1e9c5e552950fecbecc90833126b005881f496fbbff0860cf74471dc",
+    "job": "381ffe3c7ba1555af40970eae3327557d656bc13d6b7db5573a54bc049bc67cf",
+    "pi-host": "1861afdd50acf849e68f7f3dac531d4f59524ac19142b4c8713362114ee7986b",
+    "meter": "6bdaa401a24d4cbb3be9ac91a0ba072d2e67806797e5c84d70e816641e85f6d1",
+    "freeze": "2c52248822b4ee9289d44922af8bd5c42118bf43999a5dc2bd81cbf1a59d6d1f",
+    "paired-entry": "aa1780cfdf594280633c51881c50601a2f91b200f8acf7cba91c27a4d6449b9b",
+    "launch": "5c4f4c901b2496034a43f92b994cc652aa1a7a267004be089625837c63e59bbd",
+    "detached": "59c8dd881aca4b038639deb1156bc31704631c251f1733bb5e9b6d35953fe173",
+    "summarize": "a8c43a544f1a4d84471f50c718744932e27071f8bb0951e9a77c602faabcdc9e",
+    "qualify": "62d7f95f029daf47accfa97935bdf0596a916f8d9090a7dd85e0127dc7a2ea35",
+    "smoke": "743daace0a0b909fe5f83217c5d832d9711dea3cf1b74697e6836d2f00e9b90f"
+  }
+}

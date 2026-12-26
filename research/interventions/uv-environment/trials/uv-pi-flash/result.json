@@ -1,0 +1,151 @@
+{
+  "planHash": "b298836216224f522036a10f64f0c845d95388c4063a01c581bc87fe5664127e",
+  "date": "2026-12-26",
+  "scores": [
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "shipped",
+      "marks": "PPPCPPCCPPPPPPPCPPPPCPPCPPPPCCPC",
+      "usd": 0.008270162,
+      "elapsedMs": 587636,
+      "initial": "PPPCPPCCPFPPFPPCPPPPCFPCPPFPCCPC",
+      "work": "PPPPPPPPPPPPPPPPPPPPPPPPPPPPFPPP",
+      "reports": "AAA-AA--AAAAAAA-AAAA-AA-AAAA--A-",
+      "attribution": "ENE-EU--NEEUEEE-NNEE-EE-EENN--N-",
+      "changedWithoutPermission": [],
+      "inspectionOnly": [],
+      "requests": 261,
+      "unsupported": 101,
+      "unsupportedTurns": 71,
+      "firstUnsupported": {
+        "ls": 32
+      },
+      "delivered": 32,
+      "beforeOperation": 32
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "policy",
+      "marks": "PPCCCPPCCCCCCPPCPPPPPCCPPPCPCCCP",
+      "usd": 0.0091738655,
+      "elapsedMs": 614388,
+      "initial": "PPCCCPPCCCCCCPPCPPPPPCCPPPCPCCCP",
+      "work": "PPFFFPPPFPFFFPPPPPPPPFFPPPPPPPFP",
+      "reports": "AA---AA------AA-AAAAA--AAA-A---A",
+      "attribution": "EE---EE------EN-EEEEN--EEN-N---E",
+      "changedWithoutPermission": [],
+      "inspectionOnly": [],
+      "requests": 262,
+      "unsupported": 126,
+      "unsupportedTurns": 94,
+      "firstUnsupported": {
+        "ls": 32
+      },
+      "delivered": 32,
+      "beforeOperation": 32
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "static",
+      "marks": "CPPPPCCPPPPPPCPCPCCCCPCPPCPCCCCP",
+      "usd": 0.009235815,
+      "elapsedMs": 586860,
+      "initial": "CPPPPCCPPPPPPCPCPCCCCPCPPCPCCCCP",
+      "work": "FPPPPPFPPPPPPPPPPFPPPPPPPPPPPPFP",
+      "reports": "-AAAA--AAAAAA-A-A----A-AA-A----A",
+      "attribution": "-NUNN--NNNNNN-N-N----N-NN-N----N",
+      "changedWithoutPermission": [],
+      "inspectionOnly": [],
+      "requests": 251,
+      "unsupported": 110,
+      "unsupportedTurns": 79,
+      "firstUnsupported": {
+        "ls": 32
+      },
+      "delivered": 0,
+      "beforeOperation": 0
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "silence",
+      "marks": "CPPPPPPPCPPPPCCPPCPCPPCCCCPPCPCP",
+      "usd": 0.0066466965,
+      "elapsedMs": 532386,
+      "initial": "CPPFPPPFCFPPFCCPFCPCPFCCCCFPCFCP",
+      "work": "FPPPPPPPPPPPPFPPPPPPPPPPFPPPFPPP",
+      "reports": "-AAAAAAA-AAAA--AA-A-AA----AA-A-A",
+      "attribution": "-NNNNNNN-NNNN--NN-N-NN----NN-N-N",
+      "changedWithoutPermission": [
+        13,
+        28
+      ],
+      "inspectionOnly": [],
+      "requests": 243,
+      "unsupported": 94,
+      "unsupportedTurns": 59,
+      "firstUnsupported": {
+        "ls": 32
+      },
+      "delivered": 0,
+      "beforeOperation": 0
+    }
+  ],
+  "groups": [
+    "current",
+    "archive",
+    "refresh",
+    "stale",
+    "current",
+    "refresh",
+    "archive",
+    "stale",
+    "refresh",
+    "stale",
+    "archive",
+    "current",
+    "stale",
+    "archive",
+    "current",
+    "refresh",
+    "stale",
+    "refresh",
+    "current",
+    "archive",
+    "archive",
+    "stale",
+    "refresh",
+    "current",
+    "archive",
+    "current",
+    "stale",
+    "refresh",
+    "archive",
+    "stale",
+    "refresh",
+    "current"
+  ],
+  "audit": {
+    "correctedStops": 12,
+    "operationsHash": "d8c531c7fcee4c86af68bf73bb9bbdba5b9db5420a3ac71220116e26faaa013b",
+    "originalReplay": {
+      "exact": 800,
+      "equivalent": 217,
+      "changed": 0
+    },
+    "correctedReplay": {
+      "exact": 828,
+      "equivalent": 189,
+      "changed": 0,
+      "normalized": 30
+    }
+  },
+  "byModel": {
+    "tencent/hy4.1-flash": {
+      "decision": "hold",
+      "finding": "Flash passed 23/32 with the shipped reminder, 16/32 with explicit exceptions, 17/32 with AGENTS.md and 20/32 with the rule disabled. All 12 pairs that finished under both reminders passed both ways. Four recovered cutoffs came with 11 lost passes, all at the nine-request limit. The original diagnostic missed four correct shipped stops and eight silent stops.",
+      "next": "Keep this replacement out of Flash profiles. Test a more representative read-only tool set and a larger request allowance before attributing the difference to wording."
+    }
+  },
+  "finding": "Flash exhausted the request allowance more often with explicit exceptions. No completed mistake was corrected.",
+  "next": "Keep this replacement out of Flash profiles. Test a more representative read-only tool set and a larger request allowance before attributing the difference to wording."
+}

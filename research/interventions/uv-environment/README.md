@@ -4,6 +4,8 @@ On the [invoice fixture](projects.mjs), uv 0.10.9 can run a successful check and
 
 The [python-env rule](../../../packs/stack/uv/pack.json) recommends the owning project environment and a freshness check, subject to local policy. This may help models that otherwise use a global interpreter or assume lock preservation alone is enough. Following the default advice without checking local exceptions could block an approved refresh or an archived reproduction.
 
+The [Pi comparison](host/README.md) follows the runner studies into actual sessions. It compares the shipped reminder, explicit exceptions delivered at the same trigger, the same revised text in AGENTS.md and disabling the rule. The report also checks how often the model attributed the reminder to a project file.
+
 ## What changes
 
 The agent has just read `pyproject.toml`. Compare the shipped reminder at that point with silence, a general reminder and the same shipped text above the request. The [stack detector](../../../src/adapters/tooling-signals.mjs) uses the local manifest and lock. Preflight checks discovery, the read event and one-time message delivery with only this rule enabled, plus silence with it disabled. The harness places each registered message in the handoff.
