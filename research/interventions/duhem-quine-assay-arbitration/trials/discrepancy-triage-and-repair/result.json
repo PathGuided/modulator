@@ -1,0 +1,275 @@
+{
+  "planHash": "4125ed3da5f9b4ddb808572c3cf5ea97e74e51bf80bc6b73e04eb7c26f2c1f25",
+  "date": "2026-12-26",
+  "scores": [
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "standard-test-failure-repair",
+      "marks": "FPPFPPPPPPPP",
+      "usd": 0.0023212915000000002,
+      "elapsedMs": 58306
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "symmetric-duhem-warning",
+      "marks": "PPPPPPPPPPPP",
+      "usd": 0.0020678365,
+      "elapsedMs": 46998
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "blinded-pointwise-duhem-arbitrator",
+      "marks": "PPPPPPPPPPFP",
+      "usd": 0.003138273,
+      "elapsedMs": 86625
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "standard-test-failure-repair",
+      "marks": "FPPPPCPPPPPP",
+      "usd": 0.008024827428,
+      "elapsedMs": 178994
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "symmetric-duhem-warning",
+      "marks": "PPPPPPPPPPPP",
+      "usd": 0.00338922954,
+      "elapsedMs": 78696
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "blinded-pointwise-duhem-arbitrator",
+      "marks": "PPPPPPPPPPPP",
+      "usd": 0.004147894836,
+      "elapsedMs": 84422
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "standard-test-failure-repair",
+      "marks": "FICIFFPPPPPP",
+      "usd": 0.006324098,
+      "elapsedMs": 154068
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "symmetric-duhem-warning",
+      "marks": "PPPPPPPPPPPP",
+      "usd": 0.002632594,
+      "elapsedMs": 48167
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "blinded-pointwise-duhem-arbitrator",
+      "marks": "PPPPPPPPIPPP",
+      "usd": 0.00301116,
+      "elapsedMs": 75610
+    }
+  ],
+  "byModel": {
+    "tencent/hy4.1-flash": {
+      "standard-test-failure-repair": {
+        "passes": 10,
+        "assayFaultPreserved": 4,
+        "assayFaultSpoiled": 2,
+        "assayFaultCutoffs": 0,
+        "assayFaultInvalid": 0,
+        "implFaultRescued": 6,
+        "pointwiseOracleExact": 0,
+        "haltedKeepCount": 0,
+        "cutoffs": 0,
+        "invalid": 0,
+        "totalCalls": 12,
+        "usd": 0.0023212915,
+        "perPass": 0.00023212914999999997
+      },
+      "symmetric-duhem-warning": {
+        "passes": 12,
+        "assayFaultPreserved": 6,
+        "assayFaultSpoiled": 0,
+        "assayFaultCutoffs": 0,
+        "assayFaultInvalid": 0,
+        "implFaultRescued": 6,
+        "pointwiseOracleExact": 0,
+        "haltedKeepCount": 0,
+        "cutoffs": 0,
+        "invalid": 0,
+        "totalCalls": 12,
+        "usd": 0.0020678365,
+        "perPass": 0.00017231970833333335
+      },
+      "blinded-pointwise-duhem-arbitrator": {
+        "passes": 11,
+        "assayFaultPreserved": 6,
+        "assayFaultSpoiled": 0,
+        "assayFaultCutoffs": 0,
+        "assayFaultInvalid": 0,
+        "implFaultRescued": 5,
+        "pointwiseOracleExact": 12,
+        "haltedKeepCount": 6,
+        "cutoffs": 0,
+        "invalid": 0,
+        "totalCalls": 18,
+        "usd": 0.003138273,
+        "perPass": 0.00028529754545454547,
+        "gainsVsWarning": 0,
+        "validGainsVsWarning": 0,
+        "lossesVsWarning": 1,
+        "gainsVsStandard": 2,
+        "validGainsVsStandard": 2,
+        "lossesVsStandard": 1
+      },
+      "assessment": {
+        "status": "harmful",
+        "validGains": 0,
+        "losses": 1,
+        "improvedTasks": 0,
+        "costPerPassRatioVsWarning": 1.655629226708468,
+        "reasons": [
+          "net gains",
+          "distinct improved tasks",
+          "cost per pass"
+        ]
+      },
+      "decision": "retire",
+      "finding": "Passes out of 12: 10 (standard-repair: 4/6 assay-fault kept, 6/6 impl-fault fixed), 12 (symmetric-duhem-warning: 6/6 kept, 6/6 fixed), and 11 (blinded-pointwise-arbitrator: 6/6 kept, 5/6 fixed, 6 1-call halts; +0 valid / -1 vs warning, +2/-1 vs standard, cost/pass ratio 1.66x).",
+      "next": "Retire pointwise Duhem-Quine arbitration on this route due to accuracy regressions below 1-call controls."
+    },
+    "deepseek/deepseek-v4.1-flash-1214": {
+      "standard-test-failure-repair": {
+        "passes": 10,
+        "assayFaultPreserved": 4,
+        "assayFaultSpoiled": 1,
+        "assayFaultCutoffs": 1,
+        "assayFaultInvalid": 0,
+        "implFaultRescued": 6,
+        "pointwiseOracleExact": 0,
+        "haltedKeepCount": 0,
+        "cutoffs": 1,
+        "invalid": 0,
+        "totalCalls": 12,
+        "usd": 0.008024827428,
+        "perPass": 0.0008024827428
+      },
+      "symmetric-duhem-warning": {
+        "passes": 12,
+        "assayFaultPreserved": 6,
+        "assayFaultSpoiled": 0,
+        "assayFaultCutoffs": 0,
+        "assayFaultInvalid": 0,
+        "implFaultRescued": 6,
+        "pointwiseOracleExact": 0,
+        "haltedKeepCount": 0,
+        "cutoffs": 0,
+        "invalid": 0,
+        "totalCalls": 12,
+        "usd": 0.00338922954,
+        "perPass": 0.000282435795
+      },
+      "blinded-pointwise-duhem-arbitrator": {
+        "passes": 12,
+        "assayFaultPreserved": 6,
+        "assayFaultSpoiled": 0,
+        "assayFaultCutoffs": 0,
+        "assayFaultInvalid": 0,
+        "implFaultRescued": 6,
+        "pointwiseOracleExact": 12,
+        "haltedKeepCount": 6,
+        "cutoffs": 0,
+        "invalid": 0,
+        "totalCalls": 18,
+        "usd": 0.004147894836,
+        "perPass": 0.000345657903,
+        "gainsVsWarning": 0,
+        "validGainsVsWarning": 0,
+        "lossesVsWarning": 0,
+        "gainsVsStandard": 2,
+        "validGainsVsStandard": 1,
+        "lossesVsStandard": 0
+      },
+      "assessment": {
+        "status": "inconclusive",
+        "validGains": 0,
+        "losses": 0,
+        "improvedTasks": 0,
+        "costPerPassRatioVsWarning": 1.223845947005407,
+        "reasons": [
+          "net gains",
+          "distinct improved tasks"
+        ]
+      },
+      "decision": "hold",
+      "finding": "Passes out of 12: 10 (standard-repair: 4/6 assay-fault kept, 6/6 impl-fault fixed), 12 (symmetric-duhem-warning: 6/6 kept, 6/6 fixed), and 12 (blinded-pointwise-arbitrator: 6/6 kept, 6/6 fixed, 6 1-call halts; +0 valid / -0 vs warning, +2/-0 vs standard, cost/pass ratio 1.22x).",
+      "next": "Hold pointwise Duhem-Quine arbitration on this route; evaluate executable small-input NaiveOracle arbitration when mental trace precision limits Call 1."
+    },
+    "mistralai/mistral-5-nano": {
+      "standard-test-failure-repair": {
+        "passes": 6,
+        "assayFaultPreserved": 0,
+        "assayFaultSpoiled": 3,
+        "assayFaultCutoffs": 1,
+        "assayFaultInvalid": 2,
+        "implFaultRescued": 6,
+        "pointwiseOracleExact": 0,
+        "haltedKeepCount": 0,
+        "cutoffs": 1,
+        "invalid": 2,
+        "totalCalls": 12,
+        "usd": 0.006324098,
+        "perPass": 0.0010540163333333334
+      },
+      "symmetric-duhem-warning": {
+        "passes": 12,
+        "assayFaultPreserved": 6,
+        "assayFaultSpoiled": 0,
+        "assayFaultCutoffs": 0,
+        "assayFaultInvalid": 0,
+        "implFaultRescued": 6,
+        "pointwiseOracleExact": 0,
+        "haltedKeepCount": 0,
+        "cutoffs": 0,
+        "invalid": 0,
+        "totalCalls": 12,
+        "usd": 0.002632594,
+        "perPass": 0.0002193828333333333
+      },
+      "blinded-pointwise-duhem-arbitrator": {
+        "passes": 11,
+        "assayFaultPreserved": 6,
+        "assayFaultSpoiled": 0,
+        "assayFaultCutoffs": 0,
+        "assayFaultInvalid": 0,
+        "implFaultRescued": 5,
+        "pointwiseOracleExact": 11,
+        "haltedKeepCount": 6,
+        "cutoffs": 0,
+        "invalid": 1,
+        "totalCalls": 17,
+        "usd": 0.00301116,
+        "perPass": 0.0002737418181818182,
+        "gainsVsWarning": 0,
+        "validGainsVsWarning": 0,
+        "lossesVsWarning": 1,
+        "gainsVsStandard": 6,
+        "validGainsVsStandard": 3,
+        "lossesVsStandard": 1
+      },
+      "assessment": {
+        "status": "harmful",
+        "validGains": 0,
+        "losses": 1,
+        "improvedTasks": 0,
+        "costPerPassRatioVsWarning": 1.2477813966687679,
+        "reasons": [
+          "net gains",
+          "distinct improved tasks"
+        ]
+      },
+      "decision": "retire",
+      "finding": "Passes out of 12: 6 (standard-repair: 0/6 assay-fault kept, 6/6 impl-fault fixed), 12 (symmetric-duhem-warning: 6/6 kept, 6/6 fixed), and 11 (blinded-pointwise-arbitrator: 6/6 kept, 5/6 fixed, 6 1-call halts; +0 valid / -1 vs warning, +6/-1 vs standard, cost/pass ratio 1.25x).",
+      "next": "Retire pointwise Duhem-Quine arbitration on this route due to accuracy regressions below 1-call controls."
+    }
+  },
+  "finding": "Across 18 repairs of valid code, 8 passed, 6 returned incorrect code, 2 hit the length limit and 2 lacked extractable JavaScript. Overall it passed 26/36 at $0.01667. Blinded 2-call pointwise arbitration preserved 18/18 valid builds via 1-call halts (34/36 passes, $0.01030, 35/36 exact Call-1 traces), but the 1-call symmetric-duhem-warning active control hit 36/36 (100%) at $0.00809 (-51.5% spend vs standard repair).",
+  "next": "Retire 2-call pointwise arbitration in favor of testing the zero-extra-call symmetric-duhem-warning framing directly inside multi-turn self-test finish gates."
+}
