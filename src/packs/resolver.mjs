@@ -380,6 +380,7 @@ export function enginePackOptions(discovery, resolution) {
  *   strictUnapprovedError?: boolean,
  *   disabledRules?: Iterable<string>,
  *   disabledRulesSource?: string | ((ruleId: string) => string),
+ *   disabledAutomaticRules?: Record<string, string>, // Host exclusions for automatically loaded rules only
  *   builtInRules?: Record<string, string>, // Rule IDs the host makes unnecessary, with the reason
  *   protectedRuleIds?: Iterable<string>,
  *   model?: string | null,
@@ -919,6 +920,13 @@ export function resolvePacks(packInputs, options = {}) {
         disabled_by: entry.disabledBy,
         reason: entry.disabledReason ?? `disabled by ${entry.disabledBy}`,
       });
+      continue;
+    }
+
+    // Apply host exclusions to the winning rule so explicit replacements still get capability checks.
+    if (entry.automatic && Object.hasOwn(options.disabledAutomaticRules ?? {}, ruleId)) {
+      builtInRules.push(ruleId);
+      explain.push({ ...baseEntry, status: 'disabled', disabled_by: 'adapter', reason: options.disabledAutomaticRules[ruleId] });
       continue;
     }
 

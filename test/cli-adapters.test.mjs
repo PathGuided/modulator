@@ -499,7 +499,7 @@ test('unknown --adapter value fails closed with nonzero exit and --help document
   // --help documents --adapter on both explain and rule validate
   const helpRes = runCliProcess(['--help']);
   assert.equal(helpRes.code, 0);
-  assert.match(helpRes.stdout, /--adapter <pi\|dsh\|opencode\|opencode2\|hermes\|claude-code>/);
+  assert.match(helpRes.stdout, /--adapter <pi\|dsh\|opencode\|opencode2\|hermes\|claude-code\|codex>/);
 });
 
 test('explain --adapter claude-code turns the review on only with a reviewer', (t) => {
@@ -518,6 +518,29 @@ test('explain --adapter claude-code turns the review on only with a reviewer', (
   assert.ok(explain({ CLAUDE_MODULATOR_REVIEW_MODEL: 'sonnet' }, '--model', 'claude-opus-4-6').active.includes('fresh-self-review'));
   const second = explain({ CLAUDE_MODULATOR_SECOND_LOOK: 'opus' });
   assert.ok(second.active.includes('second-look') && !second.active.includes('fresh-self-review'));
+});
+
+// node --test --test-name-pattern='explain --adapter codex' test/cli-adapters.test.mjs
+test('explain --adapter codex excludes defaults but checks explicit replacements', (t) => {
+  const ws = makeTempWorkspace('modulator-explain-codex-');
+  t.after(ws.cleanup);
+  const explain = () => runCliProcess(['explain', '--adapter', 'codex', '--repo', ws.repo, '--state-dir', ws.stateDir, '--json']);
+  const res = explain();
+  assert.equal(res.code, 0, res.stderr);
+  const active = JSON.parse(res.stdout).explain.grouped.active.map((r) => r.rule_id);
+  assert.ok(active.includes('green-checkpoint') && !active.includes('batch-calls') && !active.includes('use-edit-tools'));
+
+  const timeout = UNIVERSAL_PACK.rules.find(rule => rule.id === 'limit-command-time');
+  const team = makeSignedTeamPack('team-timeout', [{ ...timeout, pack: 'team' }]);
+  writeRepoConfig(ws.repo, {});
+  writeFileSync(join(ws.repo, '.modulator', 'pack.json'), JSON.stringify(team));
+  const approve = runCliProcess(['trust', 'approve', '--repo', ws.repo, '--state-dir', ws.stateDir]);
+  assert.equal(approve.code, 0, approve.stderr);
+  const blocked = explain();
+  assert.equal(blocked.code, 1, blocked.stderr);
+  assert.deepEqual(JSON.parse(blocked.stdout).issues.map(issue => issue.rule_id), ['limit-command-time']);
+  writeRepoConfig(ws.repo, { disabled_rules: ['limit-command-time'] });
+  assert.equal(explain().code, 0);
 });
 
 test('harness-neutral MODULATOR_* environment variables and defaultStateDir legacy fallback work across adapters and CLI', (t) => {
@@ -634,7 +657,7 @@ test('explain reads the variables of its adapter for stacks, disabled rules and 
     };
   };
 
-  for (const adapter of ['pi', 'dsh', 'opencode', 'opencode2', 'hermes', 'claude-code']) {
+  for (const adapter of ['pi', 'dsh', 'opencode', 'opencode2', 'hermes', 'claude-code', 'codex']) {
     const own = `${{ opencode2: 'OPENCODE', 'claude-code': 'CLAUDE' }[adapter] ?? adapter.toUpperCase()}_MODULATOR`;
     const shared = { MODULATOR_STACK: 'elixir', MODULATOR_DISABLE_RULES: 'missing-path', MODULATOR_STATE_DIR: stores.shared };
     const other = {

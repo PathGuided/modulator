@@ -21,6 +21,7 @@ import { sha256Prefixed } from '../pi/observations.mjs';
 export const CLAUDE_CODE_ADAPTER_ID = 'claude-code';
 export const CLAUDE_CODE_ADAPTER_VERSION = '1.0.0';
 export const CLAUDE_CODE_DISPLAY_NAME = 'Claude Code Hook Adapter';
+const CLAUDE_CODE = Object.freeze({ id: CLAUDE_CODE_ADAPTER_ID, name: 'Claude Code' });
 
 /** What the lifecycle hooks can do. `isolated_review` is true only with a configured review command. */
 export const CLAUDE_CODE_CAPABILITIES = Object.freeze({
@@ -61,18 +62,19 @@ export const MAX_CONTEXT_CHARS = 9500;
  * Build a validated `AdapterCapabilities` manifest. Refuses a capability that hooks cannot provide,
  * so a rule that needs one fails activation instead of doing nothing.
  */
-export function buildClaudeCodeAdapterCapabilities({ capabilities = {}, budgets = {}, display_name } = {}) {
-  for (const flag of UNSUPPORTED_CAPABILITIES) {
+export function buildClaudeCodeAdapterCapabilities({ capabilities = {}, budgets = {}, display_name, host = CLAUDE_CODE } = {}) {
+  const unsupported = host.modelChecks === false ? [...UNSUPPORTED_CAPABILITIES, 'isolated_review'] : UNSUPPORTED_CAPABILITIES;
+  for (const flag of unsupported) {
     if (capabilities[flag] === true) {
-      throw new Error(`Claude Code adapter cannot enable unsupported capability "${flag}" (Guarantee 2 fail-closed)`);
+      throw new Error(`${host.name} adapter cannot enable unsupported capability "${flag}" (Guarantee 2 fail-closed)`);
     }
   }
   const effective = { ...CLAUDE_CODE_CAPABILITIES, ...capabilities };
   const manifest = {
     schema_version: SCHEMA_VERSIONS.ADAPTER_CAPABILITIES,
-    adapter_id: CLAUDE_CODE_ADAPTER_ID,
+    adapter_id: host.id,
     adapter_version: CLAUDE_CODE_ADAPTER_VERSION,
-    display_name: display_name ?? CLAUDE_CODE_DISPLAY_NAME,
+    display_name: display_name ?? (host.id === CLAUDE_CODE_ADAPTER_ID ? CLAUDE_CODE_DISPLAY_NAME : `${host.name} Hook Adapter`),
     capabilities: effective,
     storage: { artifact_dir_outside_checkout: true, local_records_default: true },
     budgets: {
@@ -89,14 +91,14 @@ export function buildClaudeCodeAdapterCapabilities({ capabilities = {}, budgets 
     conflict_resolution: { ...DEFAULT_CONFLICT_RESOLUTION },
   };
   const check = validateAdapterCapabilities(manifest);
-  if (!check.ok) throw new Error(`Invalid Claude Code adapter capabilities:\n- ${check.errors.join('\n- ')}`);
+  if (!check.ok) throw new Error(`Invalid ${host.name} adapter capabilities:\n- ${check.errors.join('\n- ')}`);
   return manifest;
 }
 
 /** Create the adapter. `applyDecision` is synchronous and only fills the delivery context. */
-export function createClaudeCodeAdapter({ mode = 'active', capabilities, budgets } = {}) {
+export function createClaudeCodeAdapter({ mode = 'active', capabilities, budgets, host = CLAUDE_CODE } = {}) {
   if (!RUN_MODE_SET.has(mode)) throw new Error(`Invalid mode "${mode}"; expected active, silent or off`);
-  const manifest = buildClaudeCodeAdapterCapabilities({ capabilities, budgets });
+  const manifest = buildClaudeCodeAdapterCapabilities({ capabilities, budgets, host });
   const caps = manifest.capabilities;
 
   function createDeliveryContext() {
@@ -134,7 +136,7 @@ export function createClaudeCodeAdapter({ mode = 'active', capabilities, budgets
         delivered();
       } else if (action.action_type === 'tell' && caps.tell) {
         if (refused) failed('The call was refused, so the reminder was not shown');
-        else if (event?.type === 'finish') failed('Claude Code shows no reminder at a finish');
+        else if (event?.type === 'finish') failed(`${host.name} shows no reminder at a finish`);
         else {
           ctx.contexts.push(message);
           delivered();
@@ -209,12 +211,12 @@ export function sessionFileName(sessionId) {
 }
 
 /**
- * Store one JSON file per session in `<stateDir>/claude-code-sessions/`. Each hook is a process of its
+ * Store one JSON file per session in a folder of the host, such as `<stateDir>/claude-code-sessions/`. Each hook is a process of its
  * own, and parallel calls run hooks at the same time, so every change happens under a lock per session.
  */
-export function createSessionStore({ stateDir, repoRoot }) {
+export function createSessionStore({ stateDir, repoRoot, host = CLAUDE_CODE }) {
   assertOutsideRepo(stateDir, repoRoot);
-  const dir = join(stateDir, 'claude-code-sessions');
+  const dir = join(stateDir, `${host.id}-sessions`);
   // `stateDir` can hold a link that leads back into the project.
   assertOutsideRepo(dir, repoRoot);
   const fileOf = (sessionId) => join(dir, sessionFileName(sessionId));
