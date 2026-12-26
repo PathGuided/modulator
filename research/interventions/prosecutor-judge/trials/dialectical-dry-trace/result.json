@@ -1,0 +1,316 @@
+{
+  "planHash": "3c443e608cc946db65d70fe67c4517cb383cb50797821b8500fbbd1a431f19f9",
+  "date": "2026-12-26",
+  "scores": [
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "direct",
+      "marks": "PPPPPPPPPPPP",
+      "usd": 0.003070514,
+      "elapsedMs": 22017
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "double-neutral",
+      "marks": "PPPPPPPPPPPP",
+      "usd": 0.005997966,
+      "elapsedMs": 39115
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "prosecutor-judge",
+      "marks": "PPPPPPPPPPPP",
+      "usd": 0.007005808,
+      "elapsedMs": 46886
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "direct",
+      "marks": "CCPCPCPCPCPC",
+      "usd": 0.027275716999999998,
+      "elapsedMs": 764392
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "double-neutral",
+      "marks": "FCFCPCPPPCCP",
+      "usd": 0.0316954995,
+      "elapsedMs": 1265264
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "prosecutor-judge",
+      "marks": "PCPCPCPCPCPC",
+      "usd": 0.030310323,
+      "elapsedMs": 891427
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "direct",
+      "marks": "PPPPPPPPPPPP",
+      "usd": 0.0043600482,
+      "elapsedMs": 144513
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "double-neutral",
+      "marks": "PPFPPPPPPPPP",
+      "usd": 0.009789429816,
+      "elapsedMs": 321794
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "prosecutor-judge",
+      "marks": "PPFCPPPPPPPP",
+      "usd": 0.019171620216,
+      "elapsedMs": 648504
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "direct",
+      "marks": "PPPPPPPPPPPP",
+      "usd": 0.002116764,
+      "elapsedMs": 42357
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "double-neutral",
+      "marks": "FPFPPPPPPPPP",
+      "usd": 0.004341204,
+      "elapsedMs": 90264
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "prosecutor-judge",
+      "marks": "PPFPPPPPPPPP",
+      "usd": 0.004744746,
+      "elapsedMs": 92484
+    }
+  ],
+  "byModel": {
+    "meta/muse-ember-1.1": {
+      "decision": "hold",
+      "status": "inconclusive",
+      "validGains": 0,
+      "losses": 0,
+      "improvedTasks": 0,
+      "reasons": [
+        "net gains",
+        "distinct improved tasks"
+      ],
+      "arms": {
+        "direct": {
+          "passes": 12,
+          "bugPasses": 6,
+          "okPasses": 6,
+          "falseAccepts": 0,
+          "falseRejects": 0,
+          "wrongClauses": 0,
+          "cutoffs": 0,
+          "invalid": 0,
+          "usd": 0.003070514,
+          "costPerPass": 0.0002558761666666667
+        },
+        "double-neutral": {
+          "passes": 12,
+          "bugPasses": 6,
+          "okPasses": 6,
+          "falseAccepts": 0,
+          "falseRejects": 0,
+          "wrongClauses": 0,
+          "cutoffs": 0,
+          "invalid": 0,
+          "usd": 0.005997966,
+          "costPerPass": 0.0004998305
+        },
+        "prosecutor-judge": {
+          "passes": 12,
+          "bugPasses": 6,
+          "okPasses": 6,
+          "falseAccepts": 0,
+          "falseRejects": 0,
+          "wrongClauses": 0,
+          "cutoffs": 0,
+          "invalid": 0,
+          "usd": 0.007005808,
+          "costPerPass": 0.0005838173333333333,
+          "prosecutorFilingsOnBugs": 6,
+          "prosecutorFilingsOnOk": 0,
+          "judgeOverruledFalseAlarms": 0,
+          "judgeWrongOverrules": 0
+        }
+      },
+      "finding": "Passes out of 12 were 12 (direct), 12 (double-neutral), and 12 (prosecutor-judge), with 0 valid gain(s) and 0 loss(es) versus double-neutral (Judge overruled 0/0 Prosecutor false alarm(s) on valid modules).",
+      "next": "Hold until Judge dry-tracing is tested on larger diffs or paired with schema-checked concrete trace tables."
+    },
+    "tencent/hy4.1-flash": {
+      "decision": "hold",
+      "status": "harmful",
+      "validGains": 2,
+      "losses": 2,
+      "improvedTasks": 2,
+      "reasons": [
+        "net gains",
+        "regressions"
+      ],
+      "arms": {
+        "direct": {
+          "passes": 5,
+          "bugPasses": 5,
+          "okPasses": 0,
+          "falseAccepts": 0,
+          "falseRejects": 0,
+          "wrongClauses": 0,
+          "cutoffs": 7,
+          "invalid": 0,
+          "usd": 0.027275716999999998,
+          "costPerPass": 0.005455143399999999
+        },
+        "double-neutral": {
+          "passes": 5,
+          "bugPasses": 3,
+          "okPasses": 2,
+          "falseAccepts": 0,
+          "falseRejects": 0,
+          "wrongClauses": 2,
+          "cutoffs": 5,
+          "invalid": 0,
+          "usd": 0.0316954995,
+          "costPerPass": 0.006339099900000001
+        },
+        "prosecutor-judge": {
+          "passes": 6,
+          "bugPasses": 6,
+          "okPasses": 0,
+          "falseAccepts": 0,
+          "falseRejects": 0,
+          "wrongClauses": 0,
+          "cutoffs": 6,
+          "invalid": 0,
+          "usd": 0.030310323,
+          "costPerPass": 0.0050517205,
+          "prosecutorFilingsOnBugs": 6,
+          "prosecutorFilingsOnOk": 0,
+          "judgeOverruledFalseAlarms": 0,
+          "judgeWrongOverrules": 0
+        }
+      },
+      "finding": "Passes out of 12 were 5 (direct), 5 (double-neutral), and 6 (prosecutor-judge), with 2 valid gain(s) and 2 loss(es) versus double-neutral (Judge overruled 0/0 Prosecutor false alarm(s) on valid modules).",
+      "next": "Hold until Judge dry-tracing is tested on larger diffs or paired with schema-checked concrete trace tables."
+    },
+    "deepseek/deepseek-v4.1-flash-1214": {
+      "decision": "hold",
+      "status": "harmful",
+      "validGains": 0,
+      "losses": 1,
+      "improvedTasks": 0,
+      "reasons": [
+        "net gains",
+        "distinct improved tasks",
+        "regressions",
+        "cost per pass"
+      ],
+      "arms": {
+        "direct": {
+          "passes": 12,
+          "bugPasses": 6,
+          "okPasses": 6,
+          "falseAccepts": 0,
+          "falseRejects": 0,
+          "wrongClauses": 0,
+          "cutoffs": 0,
+          "invalid": 0,
+          "usd": 0.0043600482,
+          "costPerPass": 0.00036333735
+        },
+        "double-neutral": {
+          "passes": 11,
+          "bugPasses": 5,
+          "okPasses": 6,
+          "falseAccepts": 0,
+          "falseRejects": 0,
+          "wrongClauses": 1,
+          "cutoffs": 0,
+          "invalid": 0,
+          "usd": 0.009789429816,
+          "costPerPass": 0.0008899481650909091
+        },
+        "prosecutor-judge": {
+          "passes": 10,
+          "bugPasses": 5,
+          "okPasses": 5,
+          "falseAccepts": 0,
+          "falseRejects": 0,
+          "wrongClauses": 1,
+          "cutoffs": 1,
+          "invalid": 0,
+          "usd": 0.019171620216,
+          "costPerPass": 0.0019171620216,
+          "prosecutorFilingsOnBugs": 6,
+          "prosecutorFilingsOnOk": 0,
+          "judgeOverruledFalseAlarms": 0,
+          "judgeWrongOverrules": 0
+        }
+      },
+      "finding": "Passes out of 12 were 12 (direct), 11 (double-neutral), and 10 (prosecutor-judge), with 0 valid gain(s) and 1 loss(es) versus double-neutral (Judge overruled 0/0 Prosecutor false alarm(s) on valid modules).",
+      "next": "Hold until Judge dry-tracing is tested on larger diffs or paired with schema-checked concrete trace tables."
+    },
+    "mistralai/mistral-5-nano": {
+      "decision": "hold",
+      "status": "inconclusive",
+      "validGains": 1,
+      "losses": 0,
+      "improvedTasks": 1,
+      "reasons": [
+        "net gains",
+        "distinct improved tasks"
+      ],
+      "arms": {
+        "direct": {
+          "passes": 12,
+          "bugPasses": 6,
+          "okPasses": 6,
+          "falseAccepts": 0,
+          "falseRejects": 0,
+          "wrongClauses": 0,
+          "cutoffs": 0,
+          "invalid": 0,
+          "usd": 0.002116764,
+          "costPerPass": 0.000176397
+        },
+        "double-neutral": {
+          "passes": 10,
+          "bugPasses": 4,
+          "okPasses": 6,
+          "falseAccepts": 1,
+          "falseRejects": 0,
+          "wrongClauses": 1,
+          "cutoffs": 0,
+          "invalid": 0,
+          "usd": 0.004341204,
+          "costPerPass": 0.00043412040000000005
+        },
+        "prosecutor-judge": {
+          "passes": 11,
+          "bugPasses": 5,
+          "okPasses": 6,
+          "falseAccepts": 1,
+          "falseRejects": 0,
+          "wrongClauses": 0,
+          "cutoffs": 0,
+          "invalid": 0,
+          "usd": 0.004744746,
+          "costPerPass": 0.00043134054545454546,
+          "prosecutorFilingsOnBugs": 5,
+          "prosecutorFilingsOnOk": 0,
+          "judgeOverruledFalseAlarms": 0,
+          "judgeWrongOverrules": 0
+        }
+      },
+      "finding": "Passes out of 12 were 12 (direct), 10 (double-neutral), and 11 (prosecutor-judge), with 1 valid gain(s) and 0 loss(es) versus double-neutral (Judge overruled 0/0 Prosecutor false alarm(s) on valid modules).",
+      "next": "Hold until Judge dry-tracing is tested on larger diffs or paired with schema-checked concrete trace tables."
+    }
+  },
+  "finding": "Prosecutor-Judge separation did not clear the advancement thresholds over matched two-call double-neutral review on the 4 tested routes (229 pinned calls, $0.149880).",
+  "next": "Compare mental dry-tracing against lightweight static invariant checklists on non-bash hosts."
+}

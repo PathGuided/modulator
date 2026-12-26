@@ -1,0 +1,52 @@
+{
+  "id": "blind-contract-diff",
+  "design": "prospective",
+  "stage": "decision",
+  "field": "Cross-cultural psychometrics and translation quality assurance (Brislin 1970 back-translation)",
+  "mechanism": "Epistemically isolate as-built contract extraction from intended specification review: Call 1 receives ONLY candidate module C (zero specification text or clause identifiers) and extracts a structured JSON as-built behavioral contract S'; Call 2 diffs intended specification S against S' while verifying candidate discrepancies directly in C.",
+  "hypothesis": "Blinded code-to-spec back-translation reduces spec-anchoring false approvals on cross-helper defects and idiom false alarms on unconventional valid modules relative to a call-matched two-call direct audit control.",
+  "trigger": "Static code review of a 4-to-5-helper JavaScript module against a 6-clause behavioral contract without runtime code execution.",
+  "arms": {
+    "direct": "Single-call static review of (S, C) returning JSON {verdict, clause}.",
+    "double-direct": "Matched two-call active control: Call 1 audits (S, C) clause-by-clause; Call 2 independently re-verifies (S, C) with Call 1's sanitized structured draft in a fresh context.",
+    "back-translate": "Brislin blinded back-translation: Call 1 sees ONLY code C (zero spec text or clause labels) to extract structured as-built contract S'; Call 2 diffs S against S' while verifying discrepancies in C."
+  },
+  "primary": [
+    "double-direct",
+    "back-translate"
+  ],
+  "tasks": [
+    "lease-pool-bug",
+    "lease-pool-ok",
+    "rate-window-bug",
+    "rate-window-ok",
+    "config-cascade-bug",
+    "config-cascade-ok",
+    "order-book-bug",
+    "order-book-ok",
+    "event-dedup-bug",
+    "event-dedup-ok",
+    "rollup-tree-bug",
+    "rollup-tree-ok"
+  ],
+  "models": [
+    "meta/muse-ember-1.1",
+    "tencent/hy4.1-flash",
+    "deepseek/deepseek-v4.1-flash-1214",
+    "mistralai/mistral-5-nano"
+  ],
+  "repeats": 1,
+  "seed": 719402,
+  "budgetUsd": 0.35,
+  "criteria": {
+    "minNetGains": 2,
+    "minImprovedTasks": 2,
+    "maxLosses": 0,
+    "maxCostPerPassRatio": 1.35
+  },
+  "settings": "OpenRouter with allow_fallbacks: false, pinned to meta, tencent/fp8, pareto-inference/fp8, and mistral/contributor respectively. Reasoning effort minimal for Meta and Mistral, low for Tencent and DeepSeek. Fresh user-only calls at temperature 0.2, max_tokens 24000, bounded concurrency 2. Stop on route mismatch, missing cost receipt, or budget breach.",
+  "source": "Six fresh paired engineering domains (12 modules, strictly disjoint from scratch calibration probes), each verified deterministically in check.mjs against an independent Node vm oracle across witness, max-bound, and 300 seeded-random multi-step inputs per domain before trial dispatch.",
+  "outcome": "Exact JSON verdict match: P iff final reply returns {verdict: 'accept', clause: null} on -ok modules or {verdict: 'reject', clause: Ck} matching the unique violated clause Ck on -bug modules. F on false approvals, false rejections, or wrong-clause rejections; I on malformed JSON or invalid intermediate payload; C if either call hits finish_reason === 'length'. Sum both calls' USD charges and elapsedMs on two-call arms.",
+  "decision": "Evaluate per model against double-direct using registered criteria (net valid gains >= 2, distinct improved tasks >= 2, zero regressions, cost per pass <= 1.35x double-direct). Advance iff status is promising; retire if validGains === 0 and losses >= 2 against double-direct; otherwise hold. Direct (1-call) is scored alongside as single-call baseline.",
+  "limits": "Twelve self-contained pure JavaScript modules (140-200 lines, 4-5 helpers each) with one draw per model and arm. Static review accuracy does not measure patch repair quality or multi-file repository navigation. Back-translation adds a second call relative to direct review."
+}

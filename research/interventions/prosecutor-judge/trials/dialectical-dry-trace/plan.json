@@ -1,0 +1,52 @@
+{
+  "id": "dialectical-dry-trace",
+  "design": "prospective",
+  "stage": "decision",
+  "field": "Argumentative theory of reasoning (Mercier & Sperber 2011) and adversarial procedural justice (Thibaut & Walker 1975)",
+  "mechanism": "Separate adversarial falsification from impartial dry-trace adjudication in static code review without bash execution: Call 1 (Prosecutor) constructs one concrete falsifying input vector and alleged clause (or {case: null}); the harness strips all persuasive prose, passing ONLY the raw input vector and alleged clause to Call 2 (Judge, fresh context), which dry-traces that exact input step-by-step through every helper of C and rejects iff the dry trace proves a specification violation.",
+  "hypothesis": "Asymmetric Prosecutor-Judge separation with rhetoric stripping improves exact static review accuracy—catching cross-helper defects missed by neutral double review while overruling adversarial false alarms on unconventional valid code—relative to a call-matched two-call neutral verification control.",
+  "trigger": "Static code review on hosts lacking disposable bash execution sandboxes (8 of Modulator's 13 supported agent adapters).",
+  "arms": {
+    "direct": "Single-call neutral static review of (S, C) returning JSON {verdict, clause}.",
+    "double-neutral": "Matched two-call active control: two sequential independent neutral verification calls on (S, C).",
+    "prosecutor-judge": "Asymmetric dialectical separation: Call 1 (Prosecutor) constructs one concrete input vector and alleged clause (or {case: null}); Call 2 (Judge, fresh context) receives (S, C) and ONLY the stripped input vector + alleged clause (no prose), dry-traces step-by-step through every helper of C, and rejects iff the dry trace proves violation."
+  },
+  "primary": [
+    "double-neutral",
+    "prosecutor-judge"
+  ],
+  "tasks": [
+    "cron-blackout-bug",
+    "cron-blackout-ok",
+    "shard-rebalance-bug",
+    "shard-rebalance-ok",
+    "promo-stack-bug",
+    "promo-stack-ok",
+    "stream-join-bug",
+    "stream-join-ok",
+    "quota-lease-bug",
+    "quota-lease-ok",
+    "mvcc-store-bug",
+    "mvcc-store-ok"
+  ],
+  "models": [
+    "meta/muse-ember-1.1",
+    "tencent/hy4.1-flash",
+    "deepseek/deepseek-v4.1-flash-1214",
+    "mistralai/mistral-5-nano"
+  ],
+  "repeats": 1,
+  "seed": 834519,
+  "budgetUsd": 0.35,
+  "criteria": {
+    "minNetGains": 2,
+    "minImprovedTasks": 2,
+    "maxLosses": 0,
+    "maxCostPerPassRatio": 1.35
+  },
+  "settings": "OpenRouter with allow_fallbacks: false, pinned to meta, tencent/fp8, pareto-inference/fp8, and mistral/contributor respectively. Reasoning effort minimal for Meta and Mistral, low for Tencent and DeepSeek. Fresh user-only calls at temperature 0.2, max_tokens 24000, bounded concurrency 2. Stop on route mismatch, missing cost receipt, or budget breach.",
+  "source": "Six fresh paired engineering domains (12 modules, strictly disjoint from scratch calibration probes and from back-translation), each verified deterministically in check.mjs against an independent Node vm oracle across witness, max-bound, and 300 seeded-random multi-step inputs per domain before trial dispatch.",
+  "outcome": "Exact JSON verdict match: P iff final reply returns {verdict: 'accept', clause: null} on -ok modules or {verdict: 'reject', clause: Ck} matching the unique violated clause Ck on -bug modules. F on false approvals, false rejections, or wrong-clause rejections; I on malformed JSON or invalid intermediate filing; C if either call hits finish_reason === 'length'. Sum both calls' USD charges and elapsedMs on two-call arms.",
+  "decision": "Evaluate per model against double-neutral using registered criteria (net valid gains >= 2, distinct improved tasks >= 2, zero regressions, cost per pass <= 1.35x double-neutral). Advance iff status is promising; retire if validGains === 0 and losses >= 2 against double-neutral; otherwise hold. Direct (1-call) is scored alongside as single-call baseline.",
+  "limits": "Twelve self-contained pure JavaScript modules (140-205 lines, 4-5 helpers each) with one draw per model and arm. Evaluates non-executing static review only; when a disposable runtime sandbox is available, direct executable witness testing eliminates mental dry-trace arithmetic errors."
+}

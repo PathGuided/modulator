@@ -1,0 +1,303 @@
+{
+  "planHash": "4f1296b4a5302f5321e4f29f49b33bdc48dba181ae4473827c2e236159ecebbe",
+  "date": "2026-12-26",
+  "scores": [
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "direct",
+      "marks": "PPPPPPPPPPPP",
+      "usd": 0.003014956,
+      "elapsedMs": 22798
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "double-direct",
+      "marks": "PPPPPPPPPPPP",
+      "usd": 0.006334184,
+      "elapsedMs": 61479
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "back-translate",
+      "marks": "PPPPPPPPPPPP",
+      "usd": 0.01155022,
+      "elapsedMs": 87946
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "direct",
+      "marks": "PCPFPCPCCCPC",
+      "usd": 0.026207572,
+      "elapsedMs": 767858
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "double-direct",
+      "marks": "CCPCCCPCCCPC",
+      "usd": 0.0420711185,
+      "elapsedMs": 1376342
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "back-translate",
+      "marks": "CCCCCCCCCCCC",
+      "usd": 0.04095267,
+      "elapsedMs": 1458260
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "direct",
+      "marks": "PPPPPPPCPPPP",
+      "usd": 0.0118598823,
+      "elapsedMs": 470730
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "double-direct",
+      "marks": "PPPPPPPPPPPC",
+      "usd": 0.025532343,
+      "elapsedMs": 906812
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "back-translate",
+      "marks": "PPPPPPPPPPPP",
+      "usd": 0.0169960518,
+      "elapsedMs": 648879
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "direct",
+      "marks": "PPPPPPPPPPPP",
+      "usd": 0.001559502,
+      "elapsedMs": 29148
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "double-direct",
+      "marks": "PPPPPPPPPPPP",
+      "usd": 0.004374348,
+      "elapsedMs": 83353
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "back-translate",
+      "marks": "PFPPPPPPPPPP",
+      "usd": 0.010375092,
+      "elapsedMs": 261699
+    }
+  ],
+  "byModel": {
+    "meta/muse-ember-1.1": {
+      "decision": "hold",
+      "status": "inconclusive",
+      "validGains": 0,
+      "losses": 0,
+      "improvedTasks": 0,
+      "reasons": [
+        "net gains",
+        "distinct improved tasks",
+        "cost per pass"
+      ],
+      "arms": {
+        "direct": {
+          "passes": 12,
+          "bugPasses": 6,
+          "okPasses": 6,
+          "falseAccepts": 0,
+          "falseRejects": 0,
+          "wrongClauses": 0,
+          "cutoffs": 0,
+          "invalid": 0,
+          "usd": 0.003014956,
+          "costPerPass": 0.0002512463333333333
+        },
+        "double-direct": {
+          "passes": 12,
+          "bugPasses": 6,
+          "okPasses": 6,
+          "falseAccepts": 0,
+          "falseRejects": 0,
+          "wrongClauses": 0,
+          "cutoffs": 0,
+          "invalid": 0,
+          "usd": 0.006334184,
+          "costPerPass": 0.0005278486666666667
+        },
+        "back-translate": {
+          "passes": 12,
+          "bugPasses": 6,
+          "okPasses": 6,
+          "falseAccepts": 0,
+          "falseRejects": 0,
+          "wrongClauses": 0,
+          "cutoffs": 0,
+          "invalid": 0,
+          "usd": 0.01155022,
+          "costPerPass": 0.0009625183333333334
+        }
+      },
+      "finding": "Passes out of 12 were 12 (direct), 12 (double-direct), and 12 (back-translate), with 0 valid gain(s) and 0 loss(es) versus double-direct (false accepts 0 -> 0, false rejects 0 -> 0).",
+      "next": "Hold until tested on larger multi-file patches or combined with targeted dry-trace verification on disputed clauses."
+    },
+    "tencent/hy4.1-flash": {
+      "decision": "retire",
+      "status": "harmful",
+      "validGains": 0,
+      "losses": 3,
+      "improvedTasks": 0,
+      "reasons": [
+        "net gains",
+        "distinct improved tasks",
+        "regressions",
+        "cost per pass"
+      ],
+      "arms": {
+        "direct": {
+          "passes": 5,
+          "bugPasses": 5,
+          "okPasses": 0,
+          "falseAccepts": 0,
+          "falseRejects": 1,
+          "wrongClauses": 0,
+          "cutoffs": 6,
+          "invalid": 0,
+          "usd": 0.026207572,
+          "costPerPass": 0.005241514399999999
+        },
+        "double-direct": {
+          "passes": 3,
+          "bugPasses": 3,
+          "okPasses": 0,
+          "falseAccepts": 0,
+          "falseRejects": 0,
+          "wrongClauses": 0,
+          "cutoffs": 9,
+          "invalid": 0,
+          "usd": 0.0420711185,
+          "costPerPass": 0.014023706166666665
+        },
+        "back-translate": {
+          "passes": 0,
+          "bugPasses": 0,
+          "okPasses": 0,
+          "falseAccepts": 0,
+          "falseRejects": 0,
+          "wrongClauses": 0,
+          "cutoffs": 12,
+          "invalid": 0,
+          "usd": 0.04095267,
+          "costPerPass": null
+        }
+      },
+      "finding": "Passes out of 12 were 5 (direct), 3 (double-direct), and 0 (back-translate), with 0 valid gain(s) and 3 loss(es) versus double-direct (false accepts 0 -> 0, false rejects 0 -> 0).",
+      "next": "Do not use blinded back-translation on this route; direct specification visibility outperformed blinded extraction."
+    },
+    "deepseek/deepseek-v4.1-flash-1214": {
+      "decision": "hold",
+      "status": "inconclusive",
+      "validGains": 0,
+      "losses": 0,
+      "improvedTasks": 0,
+      "reasons": [
+        "net gains",
+        "distinct improved tasks"
+      ],
+      "arms": {
+        "direct": {
+          "passes": 11,
+          "bugPasses": 6,
+          "okPasses": 5,
+          "falseAccepts": 0,
+          "falseRejects": 0,
+          "wrongClauses": 0,
+          "cutoffs": 1,
+          "invalid": 0,
+          "usd": 0.0118598823,
+          "costPerPass": 0.001078171118181818
+        },
+        "double-direct": {
+          "passes": 11,
+          "bugPasses": 6,
+          "okPasses": 5,
+          "falseAccepts": 0,
+          "falseRejects": 0,
+          "wrongClauses": 0,
+          "cutoffs": 1,
+          "invalid": 0,
+          "usd": 0.025532343,
+          "costPerPass": 0.0023211220909090907
+        },
+        "back-translate": {
+          "passes": 12,
+          "bugPasses": 6,
+          "okPasses": 6,
+          "falseAccepts": 0,
+          "falseRejects": 0,
+          "wrongClauses": 0,
+          "cutoffs": 0,
+          "invalid": 0,
+          "usd": 0.0169960518,
+          "costPerPass": 0.00141633765
+        }
+      },
+      "finding": "Passes out of 12 were 11 (direct), 11 (double-direct), and 12 (back-translate), with 0 valid gain(s) and 0 loss(es) versus double-direct (false accepts 0 -> 0, false rejects 0 -> 0).",
+      "next": "Hold until tested on larger multi-file patches or combined with targeted dry-trace verification on disputed clauses."
+    },
+    "mistralai/mistral-5-nano": {
+      "decision": "hold",
+      "status": "harmful",
+      "validGains": 0,
+      "losses": 1,
+      "improvedTasks": 0,
+      "reasons": [
+        "net gains",
+        "distinct improved tasks",
+        "regressions",
+        "cost per pass"
+      ],
+      "arms": {
+        "direct": {
+          "passes": 12,
+          "bugPasses": 6,
+          "okPasses": 6,
+          "falseAccepts": 0,
+          "falseRejects": 0,
+          "wrongClauses": 0,
+          "cutoffs": 0,
+          "invalid": 0,
+          "usd": 0.001559502,
+          "costPerPass": 0.00012995849999999999
+        },
+        "double-direct": {
+          "passes": 12,
+          "bugPasses": 6,
+          "okPasses": 6,
+          "falseAccepts": 0,
+          "falseRejects": 0,
+          "wrongClauses": 0,
+          "cutoffs": 0,
+          "invalid": 0,
+          "usd": 0.004374348,
+          "costPerPass": 0.000364529
+        },
+        "back-translate": {
+          "passes": 11,
+          "bugPasses": 6,
+          "okPasses": 5,
+          "falseAccepts": 0,
+          "falseRejects": 1,
+          "wrongClauses": 0,
+          "cutoffs": 0,
+          "invalid": 0,
+          "usd": 0.010375092,
+          "costPerPass": 0.0009431901818181819
+        }
+      },
+      "finding": "Passes out of 12 were 12 (direct), 12 (double-direct), and 11 (back-translate), with 0 valid gain(s) and 1 loss(es) versus double-direct (false accepts 0 -> 0, false rejects 0 -> 1).",
+      "next": "Hold until tested on larger multi-file patches or combined with targeted dry-trace verification on disputed clauses."
+    }
+  },
+  "finding": "Blinded back-translation did not clear the advancement thresholds over matched two-call double-direct review on the 4 tested routes (222 pinned calls, $0.200828).",
+  "next": "Test selective back-translation only on high-risk state-mutation helpers or pair with concrete input dry-tracing."
+}
