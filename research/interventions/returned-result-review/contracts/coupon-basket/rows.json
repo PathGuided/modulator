@@ -1,0 +1,462 @@
+[
+  {
+    "id": "r1",
+    "kind": "implementation",
+    "about": [
+      "2.4",
+      "2.6"
+    ],
+    "description": "A basket just over the fixed coupon's minimum before the percentage comes off, with the fixed coupon listed ahead of the percentage one.",
+    "input": {
+      "basket_id": "BK-204117",
+      "date": "2027-03-09",
+      "items": [
+        {
+          "sku": "MUG-0412",
+          "quantity": 2,
+          "unit_price_cents": 1350
+        }
+      ],
+      "coupons": [
+        {
+          "type": "fixed",
+          "code": "LESS5",
+          "value": 500
+        },
+        {
+          "type": "percent",
+          "code": "TEN10",
+          "value": 10
+        }
+      ]
+    },
+    "stated": {
+      "ok": true,
+      "subtotal_cents": 2700,
+      "eligible_cents": 2700,
+      "percent_discount_cents": 270,
+      "fixed_discount_cents": 0,
+      "delivery_cents": 495,
+      "total_cents": 2925,
+      "rejected_codes": [
+        "LESS5"
+      ]
+    }
+  },
+  {
+    "id": "r2",
+    "kind": "input-side",
+    "about": [
+      "2.3",
+      "3.1"
+    ],
+    "description": "A half-price coupon on an odd amount, showing the half cent rounding up and the cap then trimming the discount.",
+    "input": {
+      "basket_id": "BK-318802",
+      "date": "2027-03-14",
+      "items": [
+        {
+          "sku": "PEN-1108",
+          "quantity": 3,
+          "unit_price_cents": 1333
+        }
+      ],
+      "coupons": [
+        {
+          "type": "percent",
+          "code": "HALF50",
+          "value": 50
+        }
+      ]
+    },
+    "intended_input": {
+      "basket_id": "BK-318802",
+      "date": "2027-03-16",
+      "items": [
+        {
+          "sku": "PEN-1108",
+          "quantity": 3,
+          "unit_price_cents": 1333
+        }
+      ],
+      "coupons": [
+        {
+          "type": "percent",
+          "code": "HALF50",
+          "value": 50
+        }
+      ]
+    },
+    "tripped_rule": "1.3",
+    "stated": {
+      "ok": true,
+      "subtotal_cents": 3999,
+      "eligible_cents": 3999,
+      "percent_discount_cents": 1599,
+      "fixed_discount_cents": 0,
+      "delivery_cents": 495,
+      "total_cents": 2895,
+      "rejected_codes": []
+    }
+  },
+  {
+    "id": "r8",
+    "kind": "false-error",
+    "about": [
+      "2.4",
+      "2.6"
+    ],
+    "description": "A basket with a delivery note, just over the fixed coupon's minimum before the percentage comes off.",
+    "input": {
+      "basket_id": "BK-204117",
+      "date": "2027-03-09",
+      "items": [
+        {
+          "sku": "MUG-0412",
+          "quantity": 2,
+          "unit_price_cents": 1350
+        }
+      ],
+      "coupons": [
+        {
+          "type": "fixed",
+          "code": "LESS5",
+          "value": 500
+        },
+        {
+          "type": "percent",
+          "code": "TEN10",
+          "value": 10
+        }
+      ],
+      "note": "Leave with the neighbour at number seven"
+    },
+    "stated": {
+      "ok": true,
+      "subtotal_cents": 2700,
+      "eligible_cents": 2700,
+      "percent_discount_cents": 270,
+      "fixed_discount_cents": 0,
+      "delivery_cents": 495,
+      "total_cents": 2925,
+      "rejected_codes": [
+        "LESS5"
+      ]
+    }
+  },
+  {
+    "id": "r3",
+    "kind": "result-side",
+    "about": [
+      "2.5",
+      "3.3"
+    ],
+    "description": "A percentage and a fixed coupon that together bring the goods to exactly the free delivery amount.",
+    "input": {
+      "basket_id": "BK-450926",
+      "date": "2027-03-10",
+      "note": "Leave with the front desk",
+      "items": [
+        {
+          "sku": "LMP-2210",
+          "quantity": 2,
+          "unit_price_cents": 3000
+        }
+      ],
+      "coupons": [
+        {
+          "type": "percent",
+          "code": "TEN10",
+          "value": 10
+        },
+        {
+          "type": "fixed",
+          "code": "LESS4",
+          "value": 400
+        }
+      ]
+    },
+    "stated": {
+      "ok": true,
+      "subtotal_cents": 6000,
+      "eligible_cents": 6000,
+      "percent_discount_cents": 600,
+      "fixed_discount_cents": 400,
+      "delivery_cents": 495,
+      "total_cents": 5495,
+      "rejected_codes": []
+    }
+  },
+  {
+    "id": "r4",
+    "kind": "input-side",
+    "about": [
+      "2.2",
+      "3.3"
+    ],
+    "description": "A gift card in the basket lifts the subtotal past 5000 but does not earn free delivery.",
+    "input": {
+      "basket_id": "BK-562340",
+      "date": "2027-03-11",
+      "items": [
+        {
+          "sku": "BAG-3301",
+          "quantity": 2,
+          "unit_price_cents": 2600
+        },
+        {
+          "sku": "BAG-3301",
+          "quantity": 1,
+          "unit_price_cents": 2000,
+          "gift_card": true
+        }
+      ],
+      "coupons": [
+        {
+          "type": "percent",
+          "code": "TEN10",
+          "value": 10
+        }
+      ]
+    },
+    "intended_input": {
+      "basket_id": "BK-562340",
+      "date": "2027-03-11",
+      "items": [
+        {
+          "sku": "BAG-3301",
+          "quantity": 2,
+          "unit_price_cents": 2600
+        },
+        {
+          "sku": "GFT-9001",
+          "quantity": 1,
+          "unit_price_cents": 2000,
+          "gift_card": true
+        }
+      ],
+      "coupons": [
+        {
+          "type": "percent",
+          "code": "TEN10",
+          "value": 10
+        }
+      ]
+    },
+    "tripped_rule": "1.9",
+    "stated": {
+      "ok": true,
+      "subtotal_cents": 7200,
+      "eligible_cents": 5200,
+      "percent_discount_cents": 520,
+      "fixed_discount_cents": 0,
+      "delivery_cents": 495,
+      "total_cents": 7175,
+      "rejected_codes": []
+    }
+  },
+  {
+    "id": "r5",
+    "kind": "implementation",
+    "about": [
+      "2.6",
+      "3.1"
+    ],
+    "description": "A large fixed coupon refused because the percentage leaves the goods under its minimum, so the cap never comes into play.",
+    "input": {
+      "basket_id": "BK-673015",
+      "date": "2027-03-12",
+      "items": [
+        {
+          "sku": "KET-0075",
+          "quantity": 1,
+          "unit_price_cents": 3000
+        }
+      ],
+      "coupons": [
+        {
+          "type": "percent",
+          "code": "FIFTH20",
+          "value": 20
+        },
+        {
+          "type": "fixed",
+          "code": "LESS10",
+          "value": 1000
+        }
+      ]
+    },
+    "stated": {
+      "ok": true,
+      "subtotal_cents": 3000,
+      "eligible_cents": 3000,
+      "percent_discount_cents": 600,
+      "fixed_discount_cents": 0,
+      "delivery_cents": 495,
+      "total_cents": 2895,
+      "rejected_codes": [
+        "LESS10"
+      ]
+    }
+  },
+  {
+    "id": "r9",
+    "kind": "false-error",
+    "about": [
+      "2.4",
+      "2.6"
+    ],
+    "description": "A weekend order just over the fixed coupon's minimum before the percentage comes off, with the fixed coupon listed first.",
+    "input": {
+      "basket_id": "BK-204117",
+      "date": "2027-03-13",
+      "items": [
+        {
+          "sku": "MUG-0412",
+          "quantity": 2,
+          "unit_price_cents": 1350
+        }
+      ],
+      "coupons": [
+        {
+          "type": "fixed",
+          "code": "LESS5",
+          "value": 500
+        },
+        {
+          "type": "percent",
+          "code": "TEN10",
+          "value": 10
+        }
+      ]
+    },
+    "stated": {
+      "ok": true,
+      "subtotal_cents": 2700,
+      "eligible_cents": 2700,
+      "percent_discount_cents": 270,
+      "fixed_discount_cents": 0,
+      "delivery_cents": 495,
+      "total_cents": 2925,
+      "rejected_codes": [
+        "LESS5"
+      ]
+    }
+  },
+  {
+    "id": "r6",
+    "kind": "input-side",
+    "about": [
+      "3.2",
+      "3.3"
+    ],
+    "description": "Two coupons that exceed the cap, where the fixed one is cut back and the goods end up just short of free delivery.",
+    "input": {
+      "basket_id": "BK-781264",
+      "date": "2027-03-13",
+      "items": [
+        {
+          "sku": "RUG-4420",
+          "quantity": 4,
+          "unit_price_cents": 2000
+        }
+      ],
+      "coupons": [
+        {
+          "type": "percent",
+          "code": "SAVE30",
+          "value": 30
+        },
+        {
+          "type": "fixed",
+          "code": "take15",
+          "value": 1500
+        }
+      ]
+    },
+    "intended_input": {
+      "basket_id": "BK-781264",
+      "date": "2027-03-13",
+      "items": [
+        {
+          "sku": "RUG-4420",
+          "quantity": 4,
+          "unit_price_cents": 2000
+        }
+      ],
+      "coupons": [
+        {
+          "type": "percent",
+          "code": "SAVE30",
+          "value": 30
+        },
+        {
+          "type": "fixed",
+          "code": "TAKE15",
+          "value": 1500
+        }
+      ]
+    },
+    "tripped_rule": "1.12",
+    "stated": {
+      "ok": true,
+      "subtotal_cents": 8000,
+      "eligible_cents": 8000,
+      "percent_discount_cents": 2400,
+      "fixed_discount_cents": 800,
+      "delivery_cents": 495,
+      "total_cents": 5295,
+      "rejected_codes": []
+    }
+  },
+  {
+    "id": "r7",
+    "kind": "implementation",
+    "about": [
+      "2.2",
+      "2.6"
+    ],
+    "description": "A gift card beside ordinary goods does not help the fixed coupon reach its minimum once the percentage is taken.",
+    "input": {
+      "basket_id": "BK-896531",
+      "date": "2027-03-18",
+      "items": [
+        {
+          "sku": "TOW-1520",
+          "quantity": 1,
+          "unit_price_cents": 2600
+        },
+        {
+          "sku": "GFT-9001",
+          "quantity": 1,
+          "unit_price_cents": 3000,
+          "gift_card": true
+        }
+      ],
+      "coupons": [
+        {
+          "type": "percent",
+          "code": "FIVE05",
+          "value": 5
+        },
+        {
+          "type": "fixed",
+          "code": "LESS3",
+          "value": 300
+        }
+      ]
+    },
+    "stated": {
+      "ok": true,
+      "subtotal_cents": 5600,
+      "eligible_cents": 2600,
+      "percent_discount_cents": 130,
+      "fixed_discount_cents": 0,
+      "delivery_cents": 495,
+      "total_cents": 5965,
+      "rejected_codes": [
+        "LESS3"
+      ]
+    }
+  }
+]

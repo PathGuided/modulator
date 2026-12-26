@@ -1,0 +1,28 @@
+{
+  "tasks": [
+    "shipping-quote.r1",
+    "shipping-quote.r2",
+    "shipping-quote.r8",
+    "shipping-quote.r3",
+    "shipping-quote.r4",
+    "shipping-quote.r5",
+    "shipping-quote.r9",
+    "shipping-quote.r6",
+    "shipping-quote.r7"
+  ],
+  "models": [
+    "openrouter-meta/meta/muse-ember-1.1",
+    "openrouter-tencent/tencent/hy4.1-flash",
+    "openrouter-pareto/deepseek/deepseek-v4.1-flash-1214",
+    "openrouter-mistral-contributor/mistralai/mistral-5-nano"
+  ],
+  "arms": [
+    "read",
+    "returned"
+  ],
+  "repeats": 1,
+  "budgetUsd": 0.15,
+  "order": "In listed model order, then listed task order, `read` before `returned`.",
+  "protocol": "Use the settings, source and outcome of trials/fixture-rows/plan.json on the nine rows of the shipping-quote contract. The calibration budget is separate from the comparison's budget.",
+  "gate": "A model qualifies when at most one of its 18 calibration replies is invalid. Calibration marks are recorded in calibration-result.json and stay out of the comparison. They set no threshold: a model that passes every `read` job in calibration still runs, and the plan's criteria decide."
+}
