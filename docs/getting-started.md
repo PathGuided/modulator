@@ -156,7 +156,7 @@ See the [`dsh` adapter guide](./adapters/dsh-adapter.md) for YAML config keys an
 
 ### Hermes Agent
 
-Follow the [Hermes plugin setup](adapters/hermes-adapter.md#setup) once, then run `HERMES_MODULATOR_ROLE=build hermes` in your project. Hermes can request another turn after file edits. It does not start a separate reviewer.
+Follow the [Hermes plugin setup](adapters/hermes-adapter.md#setup) once, which also turns on the `build` role. Hermes can then request another turn after file edits, and start one [review](adapters/hermes-adapter.md#review-of-a-build) of the change. Your provider bills the review.
 
 ### Claude Code (`3/7` capabilities, `4/7` with a reviewer)
 
@@ -196,6 +196,7 @@ If you name a stack with `MODULATOR_STACK`, activation stops, because each stack
 | Pi with `/skill:modulator-build` | The same rules, because the skill switches the session to `build`. The skill also puts its own instructions, about 6.5 KB, in your prompt. They ask for a requirements matrix on complex specs. | Pi `1.10.0` | The same as `build` |
 | `dsh` with `MODULATOR_ROLE=build` | Build checks and self-review with the host's command time limits | `dsh` `0.3.0-rc.4`, headless | Self-review, optional second look and witness check, held finishes |
 | Claude Code with the hooks and the `build` role | Workspace facts, help after failed calls, reminders, stack checks and held finishes. It cannot shorten output. | `2.1.358`, `claude -p` | Held finishes; self-review, second look and witness check only if you turn them on |
+| Hermes Agent with the `build` role | Workspace facts, reminders, shorter long output, refused searches, stack checks, held finishes and self-review | `1.1.1` | Self-review, held finishes |
 | OpenCode 1.x with `MODULATOR_ROLE=build` | Workspace facts, help after failed calls, reminders and refused searches outside the project. It does not mention tests that start to fail, and it cannot hold a finish or shorten output. | `1.18.31`, `opencode run` | None |
 | OpenCode 2.x with `MODULATOR_ROLE=build` | The same as 1.x, and shorter long output | `2.6.7` | None |
 

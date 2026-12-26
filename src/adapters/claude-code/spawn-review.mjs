@@ -132,7 +132,7 @@ export function buildReviewTask({ spec = null, prompts = [] }) {
   ].filter(Boolean).join('\n\n');
 }
 
-function buildReviewPrompt({ task, workspacePath, omittedLinks = [] }) {
+export function buildReviewPrompt({ task, workspacePath, omittedLinks = [] }) {
   // The copy starts at the commit the session started from, so this shows committed work too.
   const git = (...args) => {
     try { return runGit(workspacePath, args); } catch { return '[Git could not provide this. Inspect the files.]'; }
