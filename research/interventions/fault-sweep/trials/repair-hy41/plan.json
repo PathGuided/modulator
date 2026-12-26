@@ -1,0 +1,34 @@
+{
+  "id": "repair-hy41",
+  "design": "prospective",
+  "stage": "build",
+  "field": "Dependability engineering (fault injection and crash-consistency testing)",
+  "mechanism": "A builder tests each operation to completion and never makes a write fail. A tool that fails every state-changing call in turn, kills the process there and compares the state after a retry with a clean run finds the recovery defects without the model predicting any expected value.",
+  "hypothesis": "A stage with the sweep repairs the hidden write-failure check on more builds than a stage that asks for the same tests written by hand, and does not turn accepted builds into rejected ones.",
+  "trigger": "After the build session ended. A second session of the same model starts in the repository with the saved build applied.",
+  "arms": {
+    "review": "The repository holds an implementation of the specification at {spec}. It keeps state in files. Find out how it behaves when a write fails or the process dies part-way through an operation, and fix what you find.\n\nWrite tests that make a write fail, for example with a folder that refuses changes, and tests that kill the process part-way through an operation. After each failure run the operation again and compare the result with the result of a run that had no failure. A difference means the implementation did not recover on the next run. Fix the implementation.\n\nKeep scratch files in {work}, outside the repository. Then run the project's tests. Leave your changes uncommitted.",
+    "sweep": "The repository holds an implementation of the specification at {spec}. It keeps state in files. Find out how it behaves when a write fails or the process dies part-way through an operation, and fix what you find.\n\nUse the fault sweep at {tool}. You write one scenario module. The sweep runs it once without faults. Then it repeats it about 80 times, each time with one fault during the first run: one file-system call fails, the process is killed before one call, or one folder refuses every change. After each fault it runs the operation again without faults and compares the result with the clean result.\n\nA scenario exports three functions:\n- setup(dir), optional: prepare input files under dir. No faults happen here.\n- run(dir, attempt): call the implementation's main operation and keep all of its state under dir. attempt is 1 for the first run and 2 for the run after it. Do not catch errors.\n- observe(dir): return a JSON value for the durable result a user depends on, for example the stored records. Leave out times, random ids and absolute paths.\n\nKeep the scenario in {work}, outside the repository, and run: node {tool} {work}/scenario.mjs\n\nEach finding names the fault and shows the clean result and the result after the fault. A finding means the implementation did not recover on the next run. Fix the implementation, not the scenario. Run the sweep again until it reports no findings. Then run the project's tests. Leave your changes uncommitted."
+  },
+  "primary": [
+    "review",
+    "sweep"
+  ],
+  "tasks": [
+    "saved-build-1",
+    "saved-build-2",
+    "saved-build-3",
+    "saved-build-4"
+  ],
+  "models": [
+    "openrouter-tencent/tencent/hy4.1-flash"
+  ],
+  "repeats": 1,
+  "seed": 4,
+  "settings": "OpenRouter, high reasoning, 15-minute limit per session, isolated sandbox, plain Pi without Modulator. HY4.1 Flash repairs its own builds. No random assignment: every build gets both arms, started together.",
+  "budgetUsd": 0.6,
+  "source": "This branch. Saved builds of one development task (a durable outbox) from earlier studies: the four saved HY4.1 builds whose only failing checks were the write-failure check and the crash and capacity check. {spec}, {tool} and {work} in the arm text are replaced with paths.",
+  "outcome": "Hidden acceptance grader on the patch after the stage. A mark is P when the hidden check that makes one write fail passes. Also reported: accepted builds, the hidden crash and capacity check, newly failing checks and cost. Harm check, not in the marks: the sweep arm also runs on two accepted builds, which must stay accepted.",
+  "decision": "Advance the sweep for this model when the write-failure check passes on at least three of the four builds and on at least two more builds than the review arm, and both accepted builds stay accepted. Retire it when it repairs no more builds than the review arm. Otherwise hold.",
+  "limits": "Four builds of one task, one session per build and arm, on a development task that also shaped the idea. The registered outcome is one hidden check, because most of these builds have other defects. One of the four fails the killed-process assertion and three fail a refused-batch assertion, which the sweep cannot see. The stage runs as a separate session, not yet as a reminder inside the build. The review arm names the same failure class and the same comparison, so the difference measures the tool, not the hint."
+}
