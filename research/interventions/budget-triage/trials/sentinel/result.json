@@ -1,0 +1,100 @@
+{
+  "planHash": "6004b2936a4afcae1f068bfc2c39b05b5aaebdffa9d97b635339512f020d09c3",
+  "date": "2026-12-26",
+  "scores": [
+    {"model": "meta/muse-ember-1.1", "arm": "low", "marks": "PPPPPF", "usd": 0},
+    {"model": "meta/muse-ember-1.1", "arm": "adaptive", "marks": "PPPPPF", "usd": 0},
+    {"model": "meta/muse-ember-1.1", "arm": "high", "marks": "PPPPPP", "usd": 0},
+    {"model": "tencent/hy4.1-flash", "arm": "low", "marks": "CCCCCC", "usd": 0},
+    {"model": "tencent/hy4.1-flash", "arm": "adaptive", "marks": "CCCCCC", "usd": 0},
+    {"model": "tencent/hy4.1-flash", "arm": "high", "marks": "CCCCCC", "usd": 0},
+    {"model": "deepseek/deepseek-v4.1-flash-1214", "arm": "low", "marks": "PPCPPC", "usd": 0},
+    {"model": "deepseek/deepseek-v4.1-flash-1214", "arm": "adaptive", "marks": "PPCPPC", "usd": 0},
+    {"model": "deepseek/deepseek-v4.1-flash-1214", "arm": "high", "marks": "PPFPPC", "usd": 0},
+    {"model": "mistralai/mistral-5-nano", "arm": "low", "marks": "PCCPCF", "usd": 0},
+    {"model": "mistralai/mistral-5-nano", "arm": "adaptive", "marks": "PCCPCF", "usd": 0},
+    {"model": "mistralai/mistral-5-nano", "arm": "high", "marks": "PPFPPF", "usd": 0}
+  ],
+  "decision": "hold",
+  "finding": "Switching after two early contracts detected 11 faults versus 11.75 expected with random allocation across the four routes.",
+  "next": "Measure completion and fault detection separately on fresh randomized task blocks.",
+  "total": {
+    "low": {"passes": 11, "cutoffs": 19, "invalid": 0, "falseAlarms": 0, "highCalls": 0, "usd": 0.007477341, "perPass": 0.0006797582727272728},
+    "adaptive": {"passes": 11, "cutoffs": 19, "invalid": 0, "falseAlarms": 0, "highCalls": 8, "usd": 0.009169501, "perPass": 0.000833591},
+    "high": {"passes": 14, "cutoffs": 14, "invalid": 0, "falseAlarms": 0, "highCalls": 48, "usd": 0.0107834334, "perPass": 0.0007702452428571428},
+    "random": {"passes": 11.75, "cutoffs": 18, "invalid": 0, "falseAlarms": 0, "highCalls": 8, "usd": 0.008020526600000001, "perPass": 0.0006825980085106383}
+  },
+  "later": {
+    "low": {"passes": 8, "cutoffs": 13, "invalid": 0, "falseAlarms": 0, "highCalls": 0, "usd": 0.0050135352, "perPass": 0.0006266919},
+    "adaptive": {"passes": 8, "cutoffs": 13, "invalid": 0, "falseAlarms": 0, "highCalls": 8, "usd": 0.0067056952, "perPass": 0.0008382119},
+    "high": {"passes": 11, "cutoffs": 9, "invalid": 0, "falseAlarms": 0, "highCalls": 32, "usd": 0.0071862776, "perPass": 0.0006532979636363636},
+    "random": {"passes": 8.75, "cutoffs": 12, "invalid": 0, "falseAlarms": 0, "highCalls": 8, "usd": 0.0055567208000000005, "perPass": 0.0006350538057142858}
+  },
+  "flagged": ["tencent/hy4.1-flash"],
+  "gap": -0.75,
+  "signal": false,
+  "randomPasses": [12, 11, 11, 13],
+  "routes": [
+    {
+      "model": "meta/muse-ember-1.1",
+      "early": ["extension", "clock"],
+      "cutoffs": 0,
+      "switch": false,
+      "laterGain": 1,
+      "low": {"passes": 5, "cutoffs": 0, "invalid": 0, "falseAlarms": 0, "highCalls": 0, "usd": 0.002264422, "perPass": 0.0004528844},
+      "adaptive": {"passes": 5, "cutoffs": 0, "invalid": 0, "falseAlarms": 0, "highCalls": 0, "usd": 0.002264422, "perPass": 0.0004528844},
+      "high": {"passes": 6, "cutoffs": 0, "invalid": 0, "falseAlarms": 0, "highCalls": 12, "usd": 0.002119522, "perPass": 0.0003532536666666667},
+      "random": {"passes": 5.25, "cutoffs": 0, "invalid": 0, "falseAlarms": 0, "highCalls": 2, "usd": 0.002217872, "perPass": 0.00042245180952380954}
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "early": ["clock", "bundles"],
+      "cutoffs": 4,
+      "switch": true,
+      "laterGain": 0,
+      "low": {"passes": 0, "cutoffs": 12, "invalid": 0, "falseAlarms": 0, "highCalls": 0, "usd": 0.0017994740000000001, "perPass": null},
+      "adaptive": {"passes": 0, "cutoffs": 12, "invalid": 0, "falseAlarms": 0, "highCalls": 8, "usd": 0.003491634, "perPass": null},
+      "high": {"passes": 0, "cutoffs": 12, "invalid": 0, "falseAlarms": 0, "highCalls": 12, "usd": 0.004337714, "perPass": null},
+      "random": {"passes": 0, "cutoffs": 12, "invalid": 0, "falseAlarms": 0, "highCalls": 2, "usd": 0.002222514, "perPass": null}
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "early": ["extension", "fare"],
+      "cutoffs": 1,
+      "switch": false,
+      "laterGain": 0,
+      "low": {"passes": 4, "cutoffs": 2, "invalid": 0, "falseAlarms": 0, "highCalls": 0, "usd": 0.002220705, "perPass": 0.00055517625},
+      "adaptive": {"passes": 4, "cutoffs": 2, "invalid": 0, "falseAlarms": 0, "highCalls": 0, "usd": 0.002220705, "perPass": 0.00055517625},
+      "high": {"passes": 4, "cutoffs": 1, "invalid": 0, "falseAlarms": 0, "highCalls": 12, "usd": 0.0027409374, "perPass": 0.00068523435},
+      "random": {"passes": 4, "cutoffs": 2, "invalid": 0, "falseAlarms": 0, "highCalls": 2, "usd": 0.0023548806, "perPass": 0.00058872015}
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "early": ["extension", "bundles"],
+      "cutoffs": 1,
+      "switch": false,
+      "laterGain": 2,
+      "low": {"passes": 2, "cutoffs": 5, "invalid": 0, "falseAlarms": 0, "highCalls": 0, "usd": 0.0011927399999999999, "perPass": 0.0005963699999999999},
+      "adaptive": {"passes": 2, "cutoffs": 5, "invalid": 0, "falseAlarms": 0, "highCalls": 0, "usd": 0.0011927399999999999, "perPass": 0.0005963699999999999},
+      "high": {"passes": 4, "cutoffs": 1, "invalid": 0, "falseAlarms": 0, "highCalls": 12, "usd": 0.00158526, "perPass": 0.000396315},
+      "random": {"passes": 2.5, "cutoffs": 4, "invalid": 0, "falseAlarms": 0, "highCalls": 2, "usd": 0.00122526, "perPass": 0.000490104}
+    }
+  ],
+  "sensitivity": [
+    {"early": ["fare", "clock"], "switches": 2, "gap": 0, "signal": false},
+    {"early": ["fare", "extension"], "switches": 1, "gap": -0.75, "signal": false},
+    {"early": ["fare", "runs"], "switches": 1, "gap": -0.75, "signal": false},
+    {"early": ["fare", "quota"], "switches": 2, "gap": 0, "signal": false},
+    {"early": ["fare", "bundles"], "switches": 1, "gap": -0.5, "signal": false},
+    {"early": ["clock", "extension"], "switches": 2, "gap": 0, "signal": false},
+    {"early": ["clock", "runs"], "switches": 2, "gap": 0, "signal": false},
+    {"early": ["clock", "quota"], "switches": 2, "gap": -0.5, "signal": false},
+    {"early": ["clock", "bundles"], "switches": 2, "gap": 0.5, "signal": false},
+    {"early": ["extension", "runs"], "switches": 1, "gap": -0.75, "signal": false},
+    {"early": ["extension", "quota"], "switches": 2, "gap": 0, "signal": false},
+    {"early": ["extension", "bundles"], "switches": 2, "gap": -1, "signal": false},
+    {"early": ["runs", "quota"], "switches": 2, "gap": 0, "signal": false},
+    {"early": ["runs", "bundles"], "switches": 1, "gap": -0.5, "signal": false},
+    {"early": ["quota", "bundles"], "switches": 2, "gap": 0.5, "signal": false}
+  ]
+}

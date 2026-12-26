@@ -1,0 +1,40 @@
+{
+  "id": "sentinel",
+  "design": "retrospective",
+  "stage": "offline",
+  "field": "Sentinel surveillance and adaptive sampling",
+  "mechanism": "Use early completion failures to allocate longer responses only to routes likely to benefit. Keep both independent nominations on the same cap for each contract.",
+  "hypothesis": "Routes flagged by early cutoffs gain more fault detections from the higher cap on remaining contracts than an equally sized random subset.",
+  "trigger": "For each route use the first two distinct contract blocks in the archived seeded assignment schedule. Flag if at least two of their four low-cap nomination calls hit the cap. Ignore grades.",
+  "arms": {
+    "low": "1024 throughout.",
+    "adaptive": "1024 for both sentinel contracts then 2560 only for flagged models.",
+    "high": "2560 throughout, including the first two contracts."
+  },
+  "primary": [
+    "low",
+    "adaptive"
+  ],
+  "models": [
+    "meta/muse-ember-1.1",
+    "tencent/hy4.1-flash",
+    "deepseek/deepseek-v4.1-flash-1214",
+    "mistralai/mistral-5-nano"
+  ],
+  "tasks": [
+    "fare",
+    "clock",
+    "extension",
+    "runs",
+    "quota",
+    "bundles"
+  ],
+  "seed": 69015,
+  "repeats": 1,
+  "budgetUsd": 0,
+  "settings": "For the random baseline retain both low sentinel blocks and average over all subsets with the same number of flagged routes. Compare whole-run passes, physical cutoffs, charges and total dollars per pass. Compare later gains separately. Check order sensitivity by trying each of the 15 common pairs of sentinel tasks on all routes, with the same trigger.",
+  "source": "shared-falsifiers/contracts and allowance at bc5ae46c. Archived route-level totals already known, including no HY independent passes at either cap and more Mistral passes at 2560. Original pinned settings, fresh calls on the same six contracts.",
+  "outcome": "For each task use both first and independent calls from one archive. The union must accept the reference and detect the seeded fault. Missing nominations fail. Count physical failures and charge both calls including sentinels. Replay costs zero.",
+  "decision": "Hold on all routes. Describe a predictive signal only if adaptive exceeds random expected passes and improves historical USD per pass versus random (ratio of expectations). Compare both fixed policies regardless.",
+  "limits": "Retrospective, no repeated draws, four routes. Simulated ordering ignores concurrent workers. The runs differ in sampling and time as well as cap. Matching high-cap call count does not match actual charges. Sensitivity splits reuse observations."
+}
