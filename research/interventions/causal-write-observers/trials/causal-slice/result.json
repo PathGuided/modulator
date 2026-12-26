@@ -1,0 +1,302 @@
+{
+  "planHash": "0020e6d8686f8a8215998bebcef7a69b79ab045c8167e5423ac455f66965ab8a",
+  "date": "2026-12-26",
+  "scores": [
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "terminal-error",
+      "marks": "PPPPPPPPPP",
+      "usd": 0.005374278,
+      "elapsedMs": 27866
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "naive-first-residual",
+      "marks": "PPPPPPPPPP",
+      "usd": 0.00564319,
+      "elapsedMs": 27554
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "causal-write-residual",
+      "marks": "PPPPPPPPPP",
+      "usd": 0.005971672,
+      "elapsedMs": 27083
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "terminal-error",
+      "marks": "CCPCCPCPPP",
+      "usd": 0.0230442555,
+      "elapsedMs": 679311
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "naive-first-residual",
+      "marks": "CPPCPCCPPP",
+      "usd": 0.021154138,
+      "elapsedMs": 625602
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "causal-write-residual",
+      "marks": "CPPCPPPPPC",
+      "usd": 0.025407221,
+      "elapsedMs": 859139
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "terminal-error",
+      "marks": "PPPPPPPPPP",
+      "usd": 0.0049481919,
+      "elapsedMs": 117057
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "naive-first-residual",
+      "marks": "PPPPPPPPPP",
+      "usd": 0.00482860872,
+      "elapsedMs": 96788
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "causal-write-residual",
+      "marks": "PPPPPPPPPP",
+      "usd": 0.005126992416,
+      "elapsedMs": 96039
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "terminal-error",
+      "marks": "PPPPPPPPPP",
+      "usd": 0.00305565,
+      "elapsedMs": 85796
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "naive-first-residual",
+      "marks": "PPPPPPPPPP",
+      "usd": 0.0030050040000000004,
+      "elapsedMs": 58503
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "causal-write-residual",
+      "marks": "PPPPPPPPPP",
+      "usd": 0.003203424,
+      "elapsedMs": 57941
+    }
+  ],
+  "byModel": {
+    "meta/muse-ember-1.1": {
+      "terminal-error": {
+        "passes": 10,
+        "usd": 0.005374278,
+        "perPass": 0.0005374278,
+        "symptomaticFixes": 0,
+        "integrationFailures": 0,
+        "cutoffs": 0,
+        "invalid": 0,
+        "inputTokens": 17907,
+        "outputTokens": 12334,
+        "reasoningTokens": 880
+      },
+      "naive-first-residual": {
+        "passes": 10,
+        "usd": 0.00564319,
+        "perPass": 0.000564319,
+        "symptomaticFixes": 0,
+        "integrationFailures": 0,
+        "cutoffs": 0,
+        "invalid": 0,
+        "inputTokens": 20644,
+        "outputTokens": 12729,
+        "reasoningTokens": 1265
+      },
+      "causal-write-residual": {
+        "passes": 10,
+        "usd": 0.005971672,
+        "perPass": 0.0005971672,
+        "symptomaticFixes": 0,
+        "integrationFailures": 0,
+        "cutoffs": 0,
+        "invalid": 0,
+        "inputTokens": 26756,
+        "outputTokens": 12592,
+        "reasoningTokens": 1138,
+        "validGainsVsTerminal": 0,
+        "totalGainsVsTerminal": 0,
+        "lossesVsTerminal": 0,
+        "validNetGainsVsTerminal": 0,
+        "totalNetGainsVsTerminal": 0,
+        "validGainsVsNaive": 0,
+        "totalGainsVsNaive": 0,
+        "lossesVsNaive": 0,
+        "costRatioVsTerminal": 1.1111580011305704,
+        "savedVsTerminal": -0.1111580011305704,
+        "costRatioVsNaive": 1.0582085664313978
+      },
+      "decision": "hold",
+      "finding": "Passing delayed-observability repairs out of 10 were 10 (terminal-error), 10 (naive-first-residual), and 10 (causal-write-residual), at 1.11x cost per pass vs terminal-error (symptomatic step-t* fixes: 0 -> 0 -> 0; cutoffs: 0 -> 0 -> 0).",
+      "next": "Replicate on multi-file stateful pipelines with deeper reference graphs."
+    },
+    "tencent/hy4.1-flash": {
+      "terminal-error": {
+        "passes": 5,
+        "usd": 0.0230442555,
+        "perPass": 0.0046088511,
+        "symptomaticFixes": 0,
+        "integrationFailures": 0,
+        "cutoffs": 5,
+        "invalid": 0,
+        "inputTokens": 18767,
+        "outputTokens": 159341,
+        "reasoningTokens": 153235
+      },
+      "naive-first-residual": {
+        "passes": 6,
+        "usd": 0.021154138,
+        "perPass": 0.0035256896666666666,
+        "symptomaticFixes": 0,
+        "integrationFailures": 0,
+        "cutoffs": 4,
+        "invalid": 0,
+        "inputTokens": 21626,
+        "outputTokens": 145176,
+        "reasoningTokens": 137701
+      },
+      "causal-write-residual": {
+        "passes": 7,
+        "usd": 0.025407221,
+        "perPass": 0.003629603,
+        "symptomaticFixes": 0,
+        "integrationFailures": 0,
+        "cutoffs": 3,
+        "invalid": 0,
+        "inputTokens": 28029,
+        "outputTokens": 173852,
+        "reasoningTokens": 165445,
+        "validGainsVsTerminal": 0,
+        "totalGainsVsTerminal": 3,
+        "lossesVsTerminal": 1,
+        "validNetGainsVsTerminal": -1,
+        "totalNetGainsVsTerminal": 2,
+        "validGainsVsNaive": 0,
+        "totalGainsVsNaive": 2,
+        "lossesVsNaive": 1,
+        "costRatioVsTerminal": 0.7875288051722912,
+        "savedVsTerminal": 0.21247119482770882,
+        "costRatioVsNaive": 1.0294731933771066
+      },
+      "decision": "hold",
+      "finding": "Passing delayed-observability repairs out of 10 were 5 (terminal-error), 6 (naive-first-residual), and 7 (causal-write-residual), at 0.79x cost per pass vs terminal-error (symptomatic step-t* fixes: 0 -> 0 -> 0; cutoffs: 5 -> 4 -> 3).",
+      "next": "Replicate on multi-file stateful pipelines with deeper reference graphs."
+    },
+    "deepseek/deepseek-v4.1-flash-1214": {
+      "terminal-error": {
+        "passes": 10,
+        "usd": 0.0049481919,
+        "perPass": 0.00049481919,
+        "symptomaticFixes": 0,
+        "integrationFailures": 0,
+        "cutoffs": 0,
+        "invalid": 0,
+        "inputTokens": 19239,
+        "outputTokens": 17723,
+        "reasoningTokens": 5642
+      },
+      "naive-first-residual": {
+        "passes": 10,
+        "usd": 0.0048286087200000005,
+        "perPass": 0.00048286087200000003,
+        "symptomaticFixes": 0,
+        "integrationFailures": 0,
+        "cutoffs": 0,
+        "invalid": 0,
+        "inputTokens": 22136,
+        "outputTokens": 16611,
+        "reasoningTokens": 4530
+      },
+      "causal-write-residual": {
+        "passes": 10,
+        "usd": 0.005126992416,
+        "perPass": 0.0005126992416,
+        "symptomaticFixes": 0,
+        "integrationFailures": 0,
+        "cutoffs": 0,
+        "invalid": 0,
+        "inputTokens": 28616,
+        "outputTokens": 16632,
+        "reasoningTokens": 4551,
+        "validGainsVsTerminal": 0,
+        "totalGainsVsTerminal": 0,
+        "lossesVsTerminal": 0,
+        "validNetGainsVsTerminal": 0,
+        "totalNetGainsVsTerminal": 0,
+        "validGainsVsNaive": 0,
+        "totalGainsVsNaive": 0,
+        "lossesVsNaive": 0,
+        "costRatioVsTerminal": 1.0361345153165948,
+        "savedVsTerminal": -0.03613451531659484,
+        "costRatioVsNaive": 1.0617949627527492
+      },
+      "decision": "hold",
+      "finding": "Passing delayed-observability repairs out of 10 were 10 (terminal-error), 10 (naive-first-residual), and 10 (causal-write-residual), at 1.04x cost per pass vs terminal-error (symptomatic step-t* fixes: 0 -> 0 -> 0; cutoffs: 0 -> 0 -> 0).",
+      "next": "Replicate on multi-file stateful pipelines with deeper reference graphs."
+    },
+    "mistralai/mistral-5-nano": {
+      "terminal-error": {
+        "passes": 10,
+        "usd": 0.00305565,
+        "perPass": 0.000305565,
+        "symptomaticFixes": 0,
+        "integrationFailures": 0,
+        "cutoffs": 0,
+        "invalid": 0,
+        "inputTokens": 18465,
+        "outputTokens": 19001,
+        "reasoningTokens": 7349
+      },
+      "naive-first-residual": {
+        "passes": 10,
+        "usd": 0.0030050040000000004,
+        "perPass": 0.0003005004,
+        "symptomaticFixes": 0,
+        "integrationFailures": 0,
+        "cutoffs": 0,
+        "invalid": 0,
+        "inputTokens": 21262,
+        "outputTokens": 17600,
+        "reasoningTokens": 5942
+      },
+      "causal-write-residual": {
+        "passes": 10,
+        "usd": 0.003203424,
+        "perPass": 0.00032034239999999996,
+        "symptomaticFixes": 0,
+        "integrationFailures": 0,
+        "cutoffs": 0,
+        "invalid": 0,
+        "inputTokens": 27552,
+        "outputTokens": 17052,
+        "reasoningTokens": 5394,
+        "validGainsVsTerminal": 0,
+        "totalGainsVsTerminal": 0,
+        "lossesVsTerminal": 0,
+        "validNetGainsVsTerminal": 0,
+        "totalNetGainsVsTerminal": 0,
+        "validGainsVsNaive": 0,
+        "totalGainsVsNaive": 0,
+        "lossesVsNaive": 0,
+        "costRatioVsTerminal": 1.0483609052083844,
+        "savedVsTerminal": -0.04836090520838443,
+        "costRatioVsNaive": 1.0660298621898672
+      },
+      "decision": "hold",
+      "finding": "Passing delayed-observability repairs out of 10 were 10 (terminal-error), 10 (naive-first-residual), and 10 (causal-write-residual), at 1.05x cost per pass vs terminal-error (symptomatic step-t* fixes: 0 -> 0 -> 0; cutoffs: 0 -> 0 -> 0).",
+      "next": "Replicate on multi-file stateful pipelines with deeper reference graphs."
+    }
+  },
+  "finding": "Zero-LLM ES6 Proxy backward causal-write observers test whether augmenting step-t* public innovation residuals with upstream entity write histories overcomes observability-delay anchoring (nu >= 6).",
+  "next": "Evaluate selective Proxy causal-write instrumentation inside Modulator test-runner wrappers when public invariant failures occur >=5 steps into integration scenarios."
+}

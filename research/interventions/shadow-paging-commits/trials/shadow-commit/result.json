@@ -1,0 +1,290 @@
+{
+  "planHash": "f0782dbd8c08bc3a87b555ce2b8a53193df792a3a91ca2c471513a8eb7df20c8",
+  "date": "2026-12-26",
+  "scores": [
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "direct",
+      "marks": "PPPPPPPP",
+      "usd": 0.00624183,
+      "elapsedMs": 33936
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "manual-rollback-advice",
+      "marks": "PPPPPPPP",
+      "usd": 0.0064148,
+      "elapsedMs": 36521
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "shadow-frame-commit",
+      "marks": "PPPPPPPP",
+      "usd": 0.00683788,
+      "elapsedMs": 38270
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "direct",
+      "marks": "CCCCCCCC",
+      "usd": 0.02730192,
+      "elapsedMs": 1010726
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "manual-rollback-advice",
+      "marks": "CCCCCCPC",
+      "usd": 0.0264778505,
+      "elapsedMs": 1009810
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "shadow-frame-commit",
+      "marks": "CCCCCCCC",
+      "usd": 0.02732292,
+      "elapsedMs": 991618
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "direct",
+      "marks": "PPPCPPPP",
+      "usd": 0.0168518295,
+      "elapsedMs": 499920
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "manual-rollback-advice",
+      "marks": "PPPPPPPP",
+      "usd": 0.0145840203,
+      "elapsedMs": 438031
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "shadow-frame-commit",
+      "marks": "PPPPCPPP",
+      "usd": 0.0218347731,
+      "elapsedMs": 615671
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "direct",
+      "marks": "PPPPPPPP",
+      "usd": 0.005203728,
+      "elapsedMs": 130740
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "manual-rollback-advice",
+      "marks": "PPPPPPPP",
+      "usd": 0.00742824,
+      "elapsedMs": 193247
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "shadow-frame-commit",
+      "marks": "PPPCPPPP",
+      "usd": 0.00942384,
+      "elapsedMs": 258204
+    }
+  ],
+  "byModel": {
+    "meta/muse-ember-1.1": {
+      "direct": {
+        "passes": 8,
+        "usd": 0.00624183,
+        "perPass": 0.00078022875,
+        "abortLeaks": 0,
+        "otherFailures": 0,
+        "cutoffs": 0,
+        "invalid": 0,
+        "inputTokens": 8914,
+        "outputTokens": 16051,
+        "reasoningTokens": 3067
+      },
+      "manual-rollback-advice": {
+        "passes": 8,
+        "usd": 0.0064148,
+        "perPass": 0.00080185,
+        "abortLeaks": 0,
+        "otherFailures": 0,
+        "cutoffs": 0,
+        "invalid": 0,
+        "inputTokens": 9210,
+        "outputTokens": 16486,
+        "reasoningTokens": 3173
+      },
+      "shadow-frame-commit": {
+        "passes": 8,
+        "usd": 0.00683788,
+        "perPass": 0.000854735,
+        "abortLeaks": 0,
+        "otherFailures": 0,
+        "cutoffs": 0,
+        "invalid": 0,
+        "inputTokens": 9514,
+        "outputTokens": 17634,
+        "reasoningTokens": 3274,
+        "validGainsVsRollback": 0,
+        "totalGainsVsRollback": 0,
+        "lossesVsRollback": 0,
+        "validNetGainsVsRollback": 0,
+        "gainsVsDirect": 0,
+        "lossesVsDirect": 0,
+        "savedVsRollback": -0.06595373199476207,
+        "costRatioVsRollback": 1.065953731994762
+      },
+      "decision": "hold",
+      "finding": "Passing transactional modules out of 8 were 8 (direct), 8 (manual-rollback-advice), and 8 (shadow-frame-commit), at 1.07x cost per pass vs manual-rollback-advice (abort leaks: 0 -> 0 -> 0).",
+      "next": "Replicate on larger stateful transactions with higher baseline abort-leak rates."
+    },
+    "tencent/hy4.1-flash": {
+      "direct": {
+        "passes": 0,
+        "usd": 0.02730192,
+        "perPass": null,
+        "abortLeaks": 0,
+        "otherFailures": 0,
+        "cutoffs": 8,
+        "invalid": 0,
+        "inputTokens": 9312,
+        "outputTokens": 192000,
+        "reasoningTokens": 192000
+      },
+      "manual-rollback-advice": {
+        "passes": 1,
+        "usd": 0.0264778505,
+        "perPass": 0.0264778505,
+        "abortLeaks": 0,
+        "otherFailures": 0,
+        "cutoffs": 7,
+        "invalid": 0,
+        "inputTokens": 9608,
+        "outputTokens": 186061,
+        "reasoningTokens": 184058
+      },
+      "shadow-frame-commit": {
+        "passes": 0,
+        "usd": 0.02732292,
+        "perPass": null,
+        "abortLeaks": 0,
+        "otherFailures": 0,
+        "cutoffs": 8,
+        "invalid": 0,
+        "inputTokens": 9912,
+        "outputTokens": 192000,
+        "reasoningTokens": 192000,
+        "validGainsVsRollback": 0,
+        "totalGainsVsRollback": 0,
+        "lossesVsRollback": 1,
+        "validNetGainsVsRollback": -1,
+        "gainsVsDirect": 0,
+        "lossesVsDirect": 0,
+        "savedVsRollback": null,
+        "costRatioVsRollback": null
+      },
+      "decision": "retire",
+      "finding": "Passing transactional modules out of 8 were 0 (direct), 1 (manual-rollback-advice), and 0 (shadow-frame-commit), at n/a cost per pass vs manual-rollback-advice (abort leaks: 0 -> 0 -> 0).",
+      "next": "Do not inject shadow-frame commit instructions on this route; check overhead from cloning large structures."
+    },
+    "deepseek/deepseek-v4.1-flash-1214": {
+      "direct": {
+        "passes": 7,
+        "usd": 0.016851829500000002,
+        "perPass": 0.0024074042142857147,
+        "abortLeaks": 0,
+        "otherFailures": 0,
+        "cutoffs": 1,
+        "invalid": 0,
+        "inputTokens": 9595,
+        "outputTokens": 74340,
+        "reasoningTokens": 61806
+      },
+      "manual-rollback-advice": {
+        "passes": 8,
+        "usd": 0.0145840203,
+        "perPass": 0.0018230025375,
+        "abortLeaks": 0,
+        "otherFailures": 0,
+        "cutoffs": 0,
+        "invalid": 0,
+        "inputTokens": 9891,
+        "outputTokens": 63939,
+        "reasoningTokens": 50812
+      },
+      "shadow-frame-commit": {
+        "passes": 7,
+        "usd": 0.0218347731,
+        "perPass": 0.0031192533,
+        "abortLeaks": 0,
+        "otherFailures": 0,
+        "cutoffs": 1,
+        "invalid": 0,
+        "inputTokens": 10195,
+        "outputTokens": 96881,
+        "reasoningTokens": 84203,
+        "validGainsVsRollback": 0,
+        "totalGainsVsRollback": 0,
+        "lossesVsRollback": 1,
+        "validNetGainsVsRollback": -1,
+        "gainsVsDirect": 1,
+        "lossesVsDirect": 1,
+        "savedVsRollback": -0.7110526375227275,
+        "costRatioVsRollback": 1.7110526375227275
+      },
+      "decision": "retire",
+      "finding": "Passing transactional modules out of 8 were 7 (direct), 8 (manual-rollback-advice), and 7 (shadow-frame-commit), at 1.71x cost per pass vs manual-rollback-advice (abort leaks: 0 -> 0 -> 0).",
+      "next": "Do not inject shadow-frame commit instructions on this route; check overhead from cloning large structures."
+    },
+    "mistralai/mistral-5-nano": {
+      "direct": {
+        "passes": 8,
+        "usd": 0.005203728,
+        "perPass": 0.000650466,
+        "abortLeaks": 0,
+        "otherFailures": 0,
+        "cutoffs": 0,
+        "invalid": 0,
+        "inputTokens": 9024,
+        "outputTokens": 40206,
+        "reasoningTokens": 28348
+      },
+      "manual-rollback-advice": {
+        "passes": 8,
+        "usd": 0.00742824,
+        "perPass": 0.00092853,
+        "abortLeaks": 0,
+        "otherFailures": 0,
+        "cutoffs": 0,
+        "invalid": 0,
+        "inputTokens": 9320,
+        "outputTokens": 58640,
+        "reasoningTokens": 46621
+      },
+      "shadow-frame-commit": {
+        "passes": 7,
+        "usd": 0.00942384,
+        "perPass": 0.001346262857142857,
+        "abortLeaks": 0,
+        "otherFailures": 0,
+        "cutoffs": 1,
+        "invalid": 0,
+        "inputTokens": 9640,
+        "outputTokens": 75158,
+        "reasoningTokens": 63689,
+        "validGainsVsRollback": 0,
+        "totalGainsVsRollback": 0,
+        "lossesVsRollback": 1,
+        "validNetGainsVsRollback": -1,
+        "gainsVsDirect": 0,
+        "lossesVsDirect": 1,
+        "savedVsRollback": -0.4498862256931462,
+        "costRatioVsRollback": 1.4498862256931462
+      },
+      "decision": "retire",
+      "finding": "Passing transactional modules out of 8 were 8 (direct), 8 (manual-rollback-advice), and 7 (shadow-frame-commit), at 1.45x cost per pass vs manual-rollback-advice (abort leaks: 0 -> 0 -> 0).",
+      "next": "Do not inject shadow-frame commit instructions on this route; check overhead from cloning large structures."
+    }
+  },
+  "finding": "Two-phase shadow-frame commit (System R shadow paging / SSA compute-then-commit) compares multi-collection transactional atomicity against matched manual-rollback advice and direct coding.",
+  "next": "Evaluate automatic static detection of non-invertible in-place mutations (Set.add, Math.max, queue shifts) before recommending shadow-frame staging."
+}

@@ -1,0 +1,44 @@
+{
+  "id": "causal-slice",
+  "design": "prospective",
+  "stage": "decision",
+  "field": "Control theory observability index (Kalman 1960; Luenberger 1964, nu >= 2) and dynamic backward program slicing (Korel & Laski 1988)",
+  "mechanism": "Instrument runtime Map/Set/object records in a zero-LLM ES6 Proxy tracker during failing integration tests so that when a public snapshot invariant first breaks at downstream step t*, tool_result emits both the step-t* public innovation residual and the backward prior-write slice (all upstream steps t_j < t* that wrote to entities accessed during step t*, including untouched sibling fields on mutated records).",
+  "hypothesis": "On delayed-observability stateful bugs (nu = t* - t_fault >= 8), naive step-t* first-residual reporting leaves an upstream blind spot or anchors repairs symptomatically on step t*, whereas Proxy causal-write backward slices expose the upstream latent corruption at t_fault and improve verified repairs or cut reasoning-trace cost per pass.",
+  "trigger": "A multi-step stateful integration test fails a public conservation or solvency assertion where internal collection records mutate multiple steps before their latent fields project into public snapshots.",
+  "arms": {
+    "terminal-error": "Standard test-runner output showing only the terminal step-24 final snapshot mismatch.",
+    "naive-first-residual": "Public invariant observer control showing the earliest public snapshot invariant divergence at step t* (with stateBefore/stateAfter) without internal write history.",
+    "causal-write-residual": "Step-t* public innovation residual augmented with the zero-LLM ES6 Proxy backward prior-write slice for entities accessed at step t*."
+  },
+  "primary": [
+    "terminal-error",
+    "causal-write-residual"
+  ],
+  "tasks": [
+    "margin-funding-collar",
+    "cloud-preempt-quota",
+    "lease-fencing-router",
+    "cdn-origin-shield-cache",
+    "royalty-stream-splitter",
+    "timeseries-compaction-wal",
+    "escrow-milestone-retainer",
+    "vesting-cliff-clawback",
+    "fair-queue-airtime-deficit",
+    "clearing-collateral-haircut"
+  ],
+  "models": [
+    "meta/muse-ember-1.1",
+    "tencent/hy4.1-flash",
+    "deepseek/deepseek-v4.1-flash-1214",
+    "mistralai/mistral-5-nano"
+  ],
+  "seed": 719403,
+  "repeats": 1,
+  "settings": "OpenRouter with allow_fallbacks: false, pinned strictly to meta, tencent/fp8, pareto-inference/fp8, and mistral/contributor respectively. Minimal reasoning effort for Meta and Mistral and low for Tencent and DeepSeek. Fresh single-turn calls at temperature 0.2, max_tokens 24000, fenced ```js``` output parsed by extractSubmittedJs, bounded concurrency 3.",
+  "budgetUsd": 0.4,
+  "source": "Ten prospective 24-step delayed-observability JavaScript state-machine repair tasks (fault at t_fault in [4, 6], first public invariant residual at t* in [13, 15], nu in [8, 10]) across disjoint domains, strictly disjoint from calibration domains (loyalty vouchers and bonded container yard).",
+  "outcome": "A pass (P) requires valid fenced JS passing baseline unit tests, the 24-step integration sequence, and adversarial hidden sequences that reject symptomatic step-t* clamps in node:vm. Report P/F/I/C marks, symptomatic_or_partial_fix counts, tokens, total USD, and cost per pass across all three arms.",
+  "decision": "Compare causal-write-residual against terminal-error (primary) and check non-inferiority/gains against naive-first-residual on each route. Advance if causal-write-residual achieves >=7/10 passes, >= naive-first-residual.passes, losses <= 1 vs terminal-error, and any of: (1) >=2 valid net gains (F -> P minus losses >= 2 at <=1.25x cost/pass, excluding control cutoffs), (2) >=3 total net gains (passes - terminal.passes >= 3 with cutoffs <= 1) at <=0.85x cost/pass, or (3) non-inferior zero-loss zero-cutoff accuracy with >=25% cost-per-pass savings. Retire if causal-write-residual scores fewer passes than terminal-error or <= naive-first-residual.passes - 2; otherwise hold.",
+  "limits": "Single-file in-memory JavaScript modules (~115-150 lines, 10 tasks, repeats: 1, 120 total calls). ES6 Proxy collection wrapping instruments Map, Set, and plain-record mutations in JS runtimes; non-JS hosts require equivalent debugger watchpoints or ORM/collection hooks."
+}
