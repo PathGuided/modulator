@@ -135,3 +135,17 @@ test('a replication can link to an unscored plan and a mistyped digest is reject
   repeat.plan.replicates = '0'.repeat(64);
   assert.throws(() => guidance([parent, repeat], []), /Unknown replicated plan/);
 });
+
+// node --test --test-name-pattern='secondary controls' research/trials/agents.test.mjs
+test('secondary controls retain their intervention identity when another arm is primary', () => {
+  const view = guidance(records, effects);
+  for (const key of ['ruff-authorization', 'ruff-uninterrupted']) {
+    const trial = view.studies.find(s => s.key === 'ruff-write-mode/' + key);
+    assert.equal(trial.armLabels.shipped, trial.control);
+    assert.notEqual(trial.armLabels.off, trial.control);
+    assert.equal(trial.armLabels.off, 'silence');
+  }
+  const terraform = view.studies.find(s => s.key === 'stack-repairs/terraform-address');
+  assert.equal(terraform.armLabels.off, 'terraform-plan');
+  assert.notEqual(terraform.armLabels.off, terraform.armLabels.silence);
+});

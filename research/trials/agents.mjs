@@ -86,6 +86,7 @@ function scored(entry, rule, comparison) {
     source: 'research/interventions/' + key.replace('/', '/trials/') + (result ? '/result.json' : '/plan.json'),
     planHash: result?.planHash ?? entry.planHash, control: label(control), candidate: label(candidate),
     mechanism: plan.mechanism, hypothesis: plan.hypothesis, trigger: plan.trigger, arms: plan.arms,
+    armLabels: Object.fromEntries(Object.keys(plan.arms).map(id => [id, label(id)])),
     limits: plan.limits, models,
     follows: plan.interruption ? key.split('/')[0] + '/' + plan.interruption.study : plan.follows ?? earlier.get(key)?.follows,
     ...(result?.decision === 'incomplete' && { knownUsd: result.knownUsd, retainedUsd: result.retainedUsd }),

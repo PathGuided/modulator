@@ -351,8 +351,7 @@ function browse({ topics, rules, studies }) {
     table.append(node('thead', '', node('tr', '', ...['Condition', ...s.models.map(m => modelName(m.model))].map(h => node('th', '', h)))));
     const body = node('tbody', '');
     const messages = [];
-    const labels = { static: 'AGENTS.md', off: s.control, on: s.candidate, shipped: 'shipped rule',
-      specific: s.candidate, policy: 'explicit exceptions', rule: s.candidate, conditional: s.candidate };
+    const labels = s.armLabels ?? {};
     for (const key of keys) {
       const arms = s.models.map(m => m.arms?.find(a => a.arm === key));
       const label = arms.find(a => a?.label)?.label || (Object.hasOwn(labels, key) ? labels[key] : key);
