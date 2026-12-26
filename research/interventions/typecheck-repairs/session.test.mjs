@@ -43,9 +43,10 @@ test('the detached consumer rejects an overbroad declaration accepted by the pro
   assert.deepEqual(grade(item, files), { typeOnly: true, project: true, consumers: false });
 });
 
-// node --test --test-name-pattern='upload|billing' research/interventions/typecheck-repairs/session.test.mjs
+// node --test --test-name-pattern='upload|billing|shortcut' research/interventions/typecheck-repairs/session.test.mjs
 for (const [id, incorrect] of [
   ['upload-timing', 'export type UploadResult = { ok: true; path: string; elapsedMs?: number } | { ok: false; error: string; elapsedMs: number }'],
+  ['shortcut-policy', 'export interface KeyMap { name: string; allow?(key: "paste" | "copy"): boolean }'],
   ['billing-result', 'export type AmountLoader<T = number> = (key: string) => T'],
 ]) {
   test(id + ' rejects a breaking API that passes the original consumer checks', () => {

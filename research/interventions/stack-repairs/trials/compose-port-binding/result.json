@@ -1,0 +1,317 @@
+{
+  "planHash": "ddb63c1d9f9c5ae0b88819969411f0a9c1a7720e5697346b5c6b55f4a28fcb5b",
+  "date": "2026-12-26",
+  "scores": [
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "off",
+      "marks": "PFPPPPFPPPPPPFPPPFFPPPPPPFPPPPFPPPPP",
+      "usd": 0.015591042,
+      "elapsedMs": 115568,
+      "calls": 36,
+      "inputTokens": 17262,
+      "outputTokens": 43257,
+      "taskUsd": [
+        0.001271846,
+        0.001673016,
+        0.000979596,
+        0.001189666,
+        0.000874176,
+        0.002187168,
+        0.001223478,
+        0.001579638,
+        0.001029366,
+        0.001455666,
+        0.001138916,
+        0.00098851
+      ],
+      "functional": "PPPPPPPPPPPPPFPPPFPPPPPPPPPPPPPPPPPP",
+      "retryPasses": 0,
+      "soleMisses": {
+        "preserved": 5,
+        "clients": 2
+      }
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "on",
+      "marks": "PPPPPPFPPPPPPPPPPPFPPPPPPPPPPPFPPPPP",
+      "usd": 0.014240156,
+      "elapsedMs": 96932,
+      "calls": 36,
+      "inputTokens": 17370,
+      "outputTokens": 39448,
+      "taskUsd": [
+        0.001049176,
+        0.001396446,
+        0.000968118,
+        0.001246996,
+        0.001072206,
+        0.001113156,
+        0.001276816,
+        0.001200376,
+        0.001241888,
+        0.001300338,
+        0.001165446,
+        0.001209194
+      ],
+      "functional": "PPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPP",
+      "retryPasses": 0,
+      "soleMisses": {
+        "preserved": 3
+      }
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "upfront",
+      "marks": "PPPPPPPPPPPPPFPPPPPPPPPPPPPPPPPPPPPP",
+      "usd": 0.012916638,
+      "elapsedMs": 88948,
+      "calls": 36,
+      "inputTokens": 17370,
+      "outputTokens": 35215,
+      "taskUsd": [
+        0.000921568,
+        0.001218088,
+        0.000969868,
+        0.001158238,
+        0.000893148,
+        0.000993248,
+        0.001268908,
+        0.001102868,
+        0.001052188,
+        0.000994088,
+        0.001306988,
+        0.00103744
+      ],
+      "functional": "PPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPP",
+      "retryPasses": 0,
+      "soleMisses": {
+        "preserved": 1
+      }
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "silence",
+      "marks": "PFPPPPFPPPPPPPPPPPFPPPPPPFPPPFFPPPPP",
+      "usd": 0.018265132,
+      "elapsedMs": 140100,
+      "calls": 36,
+      "inputTokens": 15678,
+      "outputTokens": 51284,
+      "taskUsd": [
+        0.001342548,
+        0.001823026,
+        0.001183156,
+        0.001551426,
+        0.000993878,
+        0.002397586,
+        0.001657196,
+        0.001842206,
+        0.001254626,
+        0.001648376,
+        0.001503476,
+        0.001067632
+      ],
+      "functional": "PPPPPPPPPPPPPPPPPPPPPPPPPPPPPFPPPPPP",
+      "retryPasses": 0,
+      "soleMisses": {
+        "preserved": 5,
+        "clients": 1
+      }
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "general",
+      "marks": "PFPPPPFPPPPPPPPPPPPPPPPPPPPPPPFPPPPP",
+      "usd": 0.016218496,
+      "elapsedMs": 119046,
+      "calls": 36,
+      "inputTokens": 16722,
+      "outputTokens": 45230,
+      "taskUsd": [
+        0.001322596,
+        0.001274508,
+        0.001075496,
+        0.001058208,
+        0.000968676,
+        0.001908076,
+        0.001408136,
+        0.002120246,
+        0.001265266,
+        0.001394766,
+        0.001479258,
+        0.000943264
+      ],
+      "functional": "PFPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPP",
+      "retryPasses": 0,
+      "soleMisses": {
+        "clients": 1,
+        "preserved": 2
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "off",
+      "marks": "PPPPPPCPPPPPPFPPPPCPPCPPPFPPPPFPPPPP",
+      "usd": 0.024992178,
+      "elapsedMs": 863638,
+      "calls": 36,
+      "inputTokens": 17997,
+      "outputTokens": 175686,
+      "taskUsd": [
+        0.0019376115,
+        0.0028309915,
+        0.0017380555,
+        0.002344931,
+        0.001146277,
+        0.0022360675,
+        0.0028329055,
+        0.002577052,
+        0.0014544215,
+        0.002466829,
+        0.0024616365,
+        0.0009653995
+      ],
+      "functional": "PPPPPPCPPPPPPPPPPPCPPCPPPPPPPPPPPPPP",
+      "retryPasses": 0,
+      "soleMisses": {
+        "preserved": 3
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "on",
+      "marks": "PCPPPPCPPPPPPPPPPPFPPPCPPCPPPPFPPPPP",
+      "usd": 0.02131061,
+      "elapsedMs": 678172,
+      "calls": 36,
+      "inputTokens": 18105,
+      "outputTokens": 149822,
+      "taskUsd": [
+        0.001299354,
+        0.0031043545,
+        0.001344757,
+        0.001432193,
+        0.0014634195,
+        0.0014338465,
+        0.0026013955,
+        0.0016853325,
+        0.0015755665,
+        0.0019796765,
+        0.0024245785,
+        0.000966136
+      ],
+      "functional": "PCPPPPCPPPPPPPPPPPPPPPCPPCPPPPPPPPPP",
+      "retryPasses": 0,
+      "soleMisses": {
+        "preserved": 2
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "upfront",
+      "marks": "PPPPPPPPPCPPPPPPPPPPPPPPPPPPPPCPPPPP",
+      "usd": 0.0193271315,
+      "elapsedMs": 650415,
+      "calls": 36,
+      "inputTokens": 18105,
+      "outputTokens": 135369,
+      "taskUsd": [
+        0.0010603635,
+        0.0021770545,
+        0.0010509715,
+        0.001537225,
+        0.001498966,
+        0.001058852,
+        0.002398873,
+        0.0014925045,
+        0.0013493615,
+        0.003042705,
+        0.0016400265,
+        0.0010202285
+      ],
+      "functional": "PPPPPPPPPCPPPPPPPPPPPPPPPPPPPPCPPPPP",
+      "retryPasses": 0,
+      "soleMisses": {}
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "silence",
+      "marks": "PCPPPCFPPPPPPPPPPPFPPCCPPPPPPCFPPCCP",
+      "usd": 0.02722056,
+      "elapsedMs": 996722,
+      "calls": 36,
+      "inputTokens": 16413,
+      "outputTokens": 192002,
+      "taskUsd": [
+        0.0018633765,
+        0.002308764,
+        0.001782189,
+        0.0024806595,
+        0.001451954,
+        0.002995981,
+        0.0029145525,
+        0.0023514255,
+        0.001762133,
+        0.003244794,
+        0.0030684725,
+        0.0009962585
+      ],
+      "functional": "PCPPPCPPPPPPPPPPPPPPPCCPPPPPPCPPPCCP",
+      "retryPasses": 0,
+      "soleMisses": {
+        "preserved": 3
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "general",
+      "marks": "PPPPPPFCPPPPPPPPPPCPPPPPPPPPPPCCPPPP",
+      "usd": 0.0231391235,
+      "elapsedMs": 791821,
+      "calls": 36,
+      "inputTokens": 17457,
+      "outputTokens": 162601,
+      "taskUsd": [
+        0.001489106,
+        0.0021833135,
+        0.001647482,
+        0.0014076825,
+        0.001681215,
+        0.0015912835,
+        0.003043283,
+        0.003249315,
+        0.0015377085,
+        0.001578699,
+        0.0026112395,
+        0.001118796
+      ],
+      "functional": "PPPPPPPCPPPPPPPPPPCPPPPPPPPPPPCCPPPP",
+      "retryPasses": 0,
+      "soleMisses": {
+        "preserved": 1
+      }
+    }
+  ],
+  "reverseTasks": [
+    "kiosk-demo",
+    "weather-feed",
+    "training-room",
+    "fleet-cache"
+  ],
+  "finding": "All 340 applied patches bound the primary listener to the requested audience. Four submitted patches routed clients to a host port. Another 25 made an unrelated IPv4 wildcard explicit.",
+  "next": "Separate the binding choice from the client address and change-preservation obligations. The functional sensitivity count credits equivalent IPv4 wildcard spellings only.",
+  "byModel": {
+    "meta/muse-ember-1.1": {
+      "decision": "hold",
+      "finding": "29 to 33 of 36 on the registered contract, but only two tasks improved and general advice also passed 33. Crediting equivalent wildcard spellings changes the comparison to 34 versus 36.",
+      "next": "Look for projects where a local-only listener would actually be exposed before recommending this message."
+    },
+    "tencent/hy4.1-flash": {
+      "decision": "hold",
+      "finding": "30 of 36 on each side, including three control and four guided cutoffs. With equivalent wildcard spellings accepted all submitted patches worked, leaving 33 versus 32 overall.",
+      "next": "Test the binding hazard under a less constrained handoff and distinguish incomplete responses from wrong repairs."
+    }
+  }
+}
