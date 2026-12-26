@@ -11,3 +11,9 @@ After the reviewer reads the contract and method, one reminder asks it to derive
 Run `node research/interventions/metamorphic-verification/screen.mjs` from the repository root to count disagreements exhaustively. These public development tasks include both faulty and correct code. Only the contract, input limits, implementation, assigned guidance and response instructions enter a request.
 
 [Calibration](calibration.json) screens each model on four tasks without hints. At least one correct verdict and one substantive error are required to run the [paired study](candidate.json) on six different tasks. Calibration can exclude a model with no observed room for improvement. It cannot guarantee comparable difficulty on the fresh tasks. Record the qualifying model list in the trial plan before the first paired request.
+
+## Calibration result
+
+[Ember and Flash each passed 4/4](calibration-result.json) without guidance. The eight requests cost $0.005146945. Neither model qualified, so we stopped before testing the reminder. A future study needs harder review tasks.
+
+The result lists marks and costs in calibration task order. Its `planHash` uses the [registry](../../trials/registry.mjs) function `digest([calibration, candidate])` on the two parsed JSON documents in that order.

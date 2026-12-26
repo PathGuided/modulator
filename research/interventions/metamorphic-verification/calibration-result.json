@@ -1,0 +1,31 @@
+{
+  "commit": "c460ba8",
+  "planHash": "7a03ccbf8e7e3720511cf922cf0ef2171193e7050f3e86c54df390369204bb7c",
+  "date": "2026-12-26",
+  "scores": [
+    {
+      "model": "meta/muse-ember-1.1",
+      "marks": "PPPP",
+      "usdByTask": [
+        0.00214613,
+        0.00065121,
+        0.0005649,
+        0.00023044
+      ]
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "marks": "PPPP",
+      "usdByTask": [
+        0.0009771165,
+        0.0002310925,
+        0.0002290885,
+        0.0001169675
+      ]
+    }
+  ],
+  "totalUsd": 0.005146945,
+  "eligible": [],
+  "decision": "stop",
+  "finding": "Both models passed all four controls. Neither made the substantive error required by the gate. The paired study did not run, so the reminder effect remains unknown."
+}
