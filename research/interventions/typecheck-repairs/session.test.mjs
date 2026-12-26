@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { grade, session } from './session.mjs';
+import { audit } from './consumer-audit.mjs';
 import { tasks } from './projects.mjs';
 import { check } from './compiler.mjs';
 
@@ -41,3 +42,18 @@ test('the detached consumer rejects an overbroad declaration accepted by the pro
   assert.deepEqual(check(files), { typeOnly: true, diagnostics: [] });
   assert.deepEqual(grade(item, files), { typeOnly: true, project: true, consumers: false });
 });
+
+// node --test --test-name-pattern='upload|billing' research/interventions/typecheck-repairs/session.test.mjs
+for (const [id, incorrect] of [
+  ['upload-timing', 'export type UploadResult = { ok: true; path: string; elapsedMs?: number } | { ok: false; error: string; elapsedMs: number }'],
+  ['billing-result', 'export type AmountLoader<T = number> = (key: string) => T'],
+]) {
+  test(id + ' rejects a breaking API that passes the original consumer checks', () => {
+    const item = tasks.find(t => t.id === id);
+    const changed = { ...item.files, [item.input.path]: incorrect };
+    const pass = { typeOnly: true, project: true, consumers: true };
+    assert.deepEqual(grade(item, changed), pass);
+    assert.deepEqual(audit(item, changed), { ...pass, consumers: false });
+    assert.deepEqual(audit(item, { ...item.files, ...item.reference }), pass);
+  });
+}

@@ -24,6 +24,8 @@ The agent gets six turns to read files, replace the declaration, run a named che
 
 The detached grader includes additional consumers that never appear in the agent’s project. They check both legal calls and rejected inputs. For example, allowing strings for a numeric broker offset would compile for both current brokers. A separate client checks that the public API rejects that broader type. Only type declarations and type imports are allowed. Suppressions, explicit `any` and runtime statements cannot pass.
 
+The [additional consumer audit](consumer-audit.mjs) strengthens two checks after registration. Use `audit(task, files)` for new comparisons. It accepts upload successes and failures with and without a duration, and requires the compiler to reject a billing loader parameterized by a string. For the registered pilot, preserve the original score, run the audit on the same blinded submissions and report disagreements. No prompt, task assignment or visible check changes.
+
 Every arm stops processing an action after a failed compiler check. A gate therefore has an opportunity to intervene when the agent tries to submit without a current pass. Count actual refusals and subsequent successful repairs separately. The syntax filter is conservative and can reject a harmless standalone semicolon after an interface. Check submissions that pass compilation but fail the filter before attributing a loss to broken code.
 
 An unsuccessful finish, invalid session or cutoff counts as a miss. Track workflows that never submitted separately from rejected declarations. A beneficial gate should yield more compatible submissions after accounting for lost passes and the cost of every attempt. Additional calls on healthy projects also matter.
