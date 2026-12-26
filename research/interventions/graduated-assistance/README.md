@@ -13,3 +13,9 @@ Both policies start with the same prompt. A public check inspects syntax, capaci
 The [calibration gate](calibration.json) checks whether the control policy produces both successes and genuine failures on four separate tables. The [candidate plan](candidate.json) fixes the six study tasks and decision rule before calibration. Each qualifying model receives both policies on every study task. The comparison includes first attempts that never trigger assistance.
 
 A strategy can consume extra time or encourage overbroad masks. Smoke checks can also miss a bad route, so the policy may withhold assistance when it would help. Report trigger counts and examine gains where both policies actually reached the second turn before recommending a follow-up.
+
+## Calibration stopped before the comparison
+
+[Calibration results](calibration-result.json) show three passes and one cutoff for Muse Ember 1.1, and one pass and three cutoffs for HY4.1 Flash. Only Flash on `delta-pack` reached a second attempt. That attempt hit the 8,000-token output limit.
+
+Neither model submitted a completed, incorrect final configuration. The gate required at least one such failure per model. The nine OpenRouter calls cost $0.011460336. The strategy hint remains untested.
