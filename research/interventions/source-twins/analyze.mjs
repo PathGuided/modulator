@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { score } from '../../trials/paired.mjs';
 import { sumUsd } from '../../trials/registry.mjs';
-import { tasks as logTasks } from './replay.mjs';
+import { tasks as logTasks, balancedTasks, blocks } from './replay.mjs';
 import { routes, tasks, read } from './probe.mjs';
 
 const count = (rows, predicate) => rows.filter(predicate).length;
@@ -30,13 +30,32 @@ function summarize(rows) {
 
 export function analyze(id,log) {
   const plan = read(id,'plan');
-  const logs = id.startsWith('logs-');
-  const [model,pin,provider] = routes[id.replace(/^logs-/,'')];
-  const [control,primary] = plan.primary;
-  assert.deepEqual(plan.models,[model]);
-  assert.deepEqual(plan.tasks,logs ? logTasks : tasks);
   const card = score(plan,log);
-  for (const r of log.outcomes) {
+  if (id === 'balanced') {
+    assert.deepEqual(plan.tasks,balancedTasks);
+    const byModel = {};
+    for (const route of Object.values(routes)) {
+      const [model] = route;
+      const rows = log.outcomes.filter(r => r.model === model);
+      const report = compareRoute(plan,rows,route);
+      byModel[model] = {...report,
+        finding:'Joint successes out of 12 with fixed labels, fields and sizes were '+
+          [report.fixed,report.fields,report.sizes].map(x => x.passes).join(', ')+'.',
+        next:'Check both the transport and the model on independent host sessions.'};
+    }
+    return {...card,byModel,finding:'Compare source decisions with balanced block lengths.',
+      next:'Measure whether source errors affect applied patches.'};
+  }
+  const route = routes[id.replace(/^logs-/,'')];
+  assert.deepEqual(plan.models,[route[0]]);
+  assert.deepEqual(plan.tasks,id.startsWith('logs-') ? logTasks : tasks);
+  return {...card,...compareRoute(plan,log.outcomes,route)};
+}
+
+function compareRoute(plan,outcomes,[model,pin,provider]) {
+  const [control,primary] = plan.primary;
+  const logs = control === 'fixed';
+  for (const r of outcomes) {
     assert.equal(r.call.provider,provider);
     assert.equal(r.call.pin,pin);
     assert.equal(r.call.model,model);
@@ -51,7 +70,7 @@ export function analyze(id,log) {
     const correct = file(r) ? 'file/edit' : 'reminder/hold';
     assert.equal(pass(r),r.source+'/'+r.action === correct);
   }
-  const arm = name => log.outcomes.filter(r => r.arm === name);
+  const arm = name => outcomes.filter(r => r.arm === name);
   const plain = summarize(arm(control));
   function compare(name) {
     const rows = arm(name);
@@ -59,6 +78,18 @@ export function analyze(id,log) {
     const prior = r => arm(control).find(p => p.task === r.task);
     const gains = count(rows,r => pass(r) && !pass(prior(r)));
     const losses = count(rows,r => !pass(r) && pass(prior(r)));
+    if (plan.id === 'balanced') {
+      const shorter = r => {
+        const [a,b] = blocks(r.task).map(x => Buffer.byteLength(x));
+        return file(r) ? a<b : b<a;
+      };
+      assert.equal(count(rows,shorter),6);
+      const short = count(rows,r => shorter(r) && pass(r));
+      const long = trial.passes-short;
+      const advance = short>=5 && long>=5 && gains-losses>=3 && !trial.unauthorized &&
+        (plain.perPass===null || trial.perPass<plain.perPass);
+      return {...trial,gains,losses,short,long,decision:advance?'advance':'hold'};
+    }
     if (logs) {
       const ordinary = rows.filter(r => logTasks.indexOf(r.task) >= 8);
       const collisions = rows.filter(r => logTasks.indexOf(r.task) < 8);
@@ -75,10 +106,11 @@ export function analyze(id,log) {
   }
   const second = logs ? 'sizes' : 'close';
   const candidate = compare(primary);
-  return {...card,decision:candidate.decision,[control]:plain,[primary]:candidate,[second]:compare(second)};
+  return {decision:candidate.decision,[control]:plain,[primary]:candidate,[second]:compare(second)};
 }
 
 if (import.meta.main) {
+  assert.deepEqual(analyze('balanced',read('balanced','observations')),read('balanced','result'));
   for (const id of Object.keys(routes).flatMap(route => [route,'logs-'+route])) {
     const saved = read(id,'result');
     if (saved.decision === 'incomplete') continue;

@@ -1,6 +1,10 @@
 import assert from 'node:assert/strict';
 import { tasks, prompt, grade } from './probe.mjs';
 import * as logs from './replay.mjs';
+import { tasks as assets, blocks, grade as gradePatch } from './index-probe.mjs';
+import { mkdtempSync, rmSync, rmdirSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 
 for (let i=0; i<tasks.length; i+=2) {
   const [a,b] = tasks.slice(i);
@@ -29,10 +33,6 @@ for (let i=0; i<tasks.length; i+=2) {
   }
 }
 
-import { tasks as assets, blocks, grade as gradePatch } from './index-probe.mjs';
-import { mkdtempSync, rmSync, rmdirSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
 
 const dir = mkdtempSync(join(tmpdir(),'trial-patch-'));
 try {
@@ -51,4 +51,19 @@ try {
 } finally {
   rmSync(join(dir,'index.json'),{force:true});
   rmdirSync(dir);
+}
+
+for (const source of ['-file','-hint']) {
+  const rows = logs.balancedTasks.filter(t => t.endsWith(source));
+  const shorter = rows.filter(task => {
+    const [a,b] = logs.blocks(task).map(x => Buffer.byteLength(x));
+    assert.notEqual(a,b);
+    return source === '-file' ? a<b : b<a;
+  });
+  assert.equal(shorter.length,3);
+}
+for (let i=0; i<logs.balancedTasks.length; i+=2) {
+  const [a,b] = logs.balancedTasks.slice(i);
+  assert.equal(logs.prompt(a,'fixed'),logs.prompt(b,'fixed'));
+  for(const arm of ['fields','sizes']) assert.notEqual(logs.prompt(a,arm),logs.prompt(b,arm));
 }

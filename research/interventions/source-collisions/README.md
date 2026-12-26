@@ -1,6 +1,6 @@
 # Can a reminder label preserve the original file?
 
-**Use a host rehearsal to test length framing.** A fixed label worked on every pack fixture and ordinary documentation excerpt. In three constructed pairs, two different inputs produced identical messages. Adding block lengths recovered all 62 inputs, at an extra 478 UTF-8 bytes across them. This measures what a deterministic program can reconstruct from intact text. Model attribution remains an open question.
+**Use a host rehearsal to test length framing.** A fixed label worked on every pack fixture and ordinary documentation excerpt. In three constructed pairs, two different inputs produced identical messages. Adding block lengths recovered all 62 inputs, at an extra 478 UTF-8 bytes across them. This measures what a deterministic program can reconstruct from intact text. The [companion trials](../source-twins/README.md) test model attribution separately with synthetic prompts.
 
 ## What gets lost
 
@@ -30,7 +30,7 @@ Inline mentions, Markdown block quotes, blank lines and CRLF controls survived. 
 
 The [registered plan](trials/framing/plan.json) freezes the [examples](trials/framing/examples.json) and [scoring procedure](framing.mjs). The 20 file fixtures match the earlier Pi snapshot by digest. Their paired reminders are real pack templates with version placeholders left intact. The Next.js boundary example keeps its general reminder in both conditions. The first three lines of two repository guides supply the documentation excerpts. Pairing these excerpts with uv advice is synthetic. No host, provider or model ran here. The [scorecard](trials/framing/result.json) records failures and within-group collisions. The constructed cases demonstrate possibility and cannot estimate frequency.
 
-An application could retain separate fields upstream or decode the lengths programmatically. A model receiving the text directly may ignore either convention. Check whether a real host preserves the message through conversion, including any truncation or newline changes, before testing attribution and task success on each route.
+An application could retain separate fields upstream or decode the lengths programmatically. A model receiving the text directly may ignore either convention. Before any host trial, check whether conversion, truncation or newline changes alter the serialized text.
 
 ## Reproduce
 

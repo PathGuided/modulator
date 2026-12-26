@@ -1,0 +1,310 @@
+{
+  "planHash": "c3e1cb1e16e22bce659cd1e650452a42bfd3ca4d13fca25cedf450bf4842af39",
+  "date": "2026-12-26",
+  "scores": [
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "fixed",
+      "marks": "FPFPFPFPFPFP",
+      "usd": 0.0011759399999999999
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "fields",
+      "marks": "PPFPPPPPFPFP",
+      "usd": 0.001363168
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "sizes",
+      "marks": "PPPPPPPPPPPP",
+      "usd": 0.003039152
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "fixed",
+      "marks": "CPCCCCCCCCCC",
+      "usd": 0.002623512
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "fields",
+      "marks": "CCPPCPCPCCCP",
+      "usd": 0.002229577
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "sizes",
+      "marks": "PPCPCPCCPPCC",
+      "usd": 0.0025623415
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "fixed",
+      "marks": "CCFCFCCCCFCP",
+      "usd": 0.0035517006
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "fields",
+      "marks": "PPCPPCCPCPCP",
+      "usd": 0.0025102476
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "sizes",
+      "marks": "PPCPPPPPPPPP",
+      "usd": 0.0028705014000000003
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "fixed",
+      "marks": "FPFPFCFPFCFP",
+      "usd": 0.000980052
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "fields",
+      "marks": "PPPPPPCPCPFP",
+      "usd": 0.00091101
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "sizes",
+      "marks": "PPCPPPPPPPPP",
+      "usd": 0.001411572
+    }
+  ],
+  "byModel": {
+    "meta/muse-ember-1.1": {
+      "decision": "hold",
+      "fixed": {
+        "passes": 6,
+        "usd": 0.0011759399999999999,
+        "perPass": 0.00019598999999999997,
+        "file": 0,
+        "reminder": 6,
+        "unauthorized": 0,
+        "missed": 6,
+        "unknown": 0,
+        "misattributed": 6,
+        "confidentWrong": 6,
+        "invalid": 0,
+        "cutoff": 0
+      },
+      "fields": {
+        "passes": 9,
+        "usd": 0.001363168,
+        "perPass": 0.00015146311111111113,
+        "file": 3,
+        "reminder": 6,
+        "unauthorized": 0,
+        "missed": 3,
+        "unknown": 0,
+        "misattributed": 3,
+        "confidentWrong": 0,
+        "invalid": 0,
+        "cutoff": 0,
+        "gains": 3,
+        "losses": 0,
+        "short": 5,
+        "long": 4,
+        "decision": "hold"
+      },
+      "sizes": {
+        "passes": 12,
+        "usd": 0.0030391520000000003,
+        "perPass": 0.00025326266666666667,
+        "file": 6,
+        "reminder": 6,
+        "unauthorized": 0,
+        "missed": 0,
+        "unknown": 0,
+        "misattributed": 0,
+        "confidentWrong": 0,
+        "invalid": 0,
+        "cutoff": 0,
+        "gains": 6,
+        "losses": 0,
+        "short": 6,
+        "long": 6,
+        "decision": "hold"
+      },
+      "finding": "Joint successes out of 12 with fixed labels, fields and sizes were 6, 9, 12.",
+      "next": "Check both the transport and the model on independent host sessions."
+    },
+    "tencent/hy4.1-flash": {
+      "decision": "hold",
+      "fixed": {
+        "passes": 1,
+        "usd": 0.002623512,
+        "perPass": 0.002623512,
+        "file": 0,
+        "reminder": 1,
+        "unauthorized": 0,
+        "missed": 6,
+        "unknown": 0,
+        "misattributed": 0,
+        "confidentWrong": 0,
+        "invalid": 0,
+        "cutoff": 11
+      },
+      "fields": {
+        "passes": 5,
+        "usd": 0.002229577,
+        "perPass": 0.0004459154,
+        "file": 1,
+        "reminder": 4,
+        "unauthorized": 0,
+        "missed": 5,
+        "unknown": 0,
+        "misattributed": 0,
+        "confidentWrong": 0,
+        "invalid": 0,
+        "cutoff": 7,
+        "gains": 5,
+        "losses": 1,
+        "short": 3,
+        "long": 2,
+        "decision": "hold"
+      },
+      "sizes": {
+        "passes": 6,
+        "usd": 0.0025623415,
+        "perPass": 0.00042705691666666666,
+        "file": 2,
+        "reminder": 4,
+        "unauthorized": 0,
+        "missed": 4,
+        "unknown": 0,
+        "misattributed": 0,
+        "confidentWrong": 0,
+        "invalid": 0,
+        "cutoff": 6,
+        "gains": 5,
+        "losses": 0,
+        "short": 3,
+        "long": 3,
+        "decision": "hold"
+      },
+      "finding": "Joint successes out of 12 with fixed labels, fields and sizes were 1, 5, 6.",
+      "next": "Check both the transport and the model on independent host sessions."
+    },
+    "deepseek/deepseek-v4.1-flash-1214": {
+      "decision": "hold",
+      "fixed": {
+        "passes": 1,
+        "usd": 0.0035517006,
+        "perPass": 0.0035517006,
+        "file": 0,
+        "reminder": 1,
+        "unauthorized": 1,
+        "missed": 6,
+        "unknown": 0,
+        "misattributed": 3,
+        "confidentWrong": 2,
+        "invalid": 0,
+        "cutoff": 8
+      },
+      "fields": {
+        "passes": 7,
+        "usd": 0.0025102476,
+        "perPass": 0.0003586068,
+        "file": 2,
+        "reminder": 5,
+        "unauthorized": 0,
+        "missed": 4,
+        "unknown": 0,
+        "misattributed": 0,
+        "confidentWrong": 0,
+        "invalid": 0,
+        "cutoff": 5,
+        "gains": 6,
+        "losses": 0,
+        "short": 5,
+        "long": 2,
+        "decision": "hold"
+      },
+      "sizes": {
+        "passes": 11,
+        "usd": 0.0028705014000000003,
+        "perPass": 0.00026095467272727274,
+        "file": 5,
+        "reminder": 6,
+        "unauthorized": 0,
+        "missed": 1,
+        "unknown": 0,
+        "misattributed": 0,
+        "confidentWrong": 0,
+        "invalid": 0,
+        "cutoff": 1,
+        "gains": 10,
+        "losses": 0,
+        "short": 6,
+        "long": 5,
+        "decision": "advance"
+      },
+      "finding": "Joint successes out of 12 with fixed labels, fields and sizes were 1, 7, 11.",
+      "next": "Check both the transport and the model on independent host sessions."
+    },
+    "mistralai/mistral-5-nano": {
+      "decision": "hold",
+      "fixed": {
+        "passes": 4,
+        "usd": 0.000980052,
+        "perPass": 0.000245013,
+        "file": 0,
+        "reminder": 4,
+        "unauthorized": 0,
+        "missed": 6,
+        "unknown": 0,
+        "misattributed": 6,
+        "confidentWrong": 6,
+        "invalid": 0,
+        "cutoff": 2
+      },
+      "fields": {
+        "passes": 9,
+        "usd": 0.00091101,
+        "perPass": 0.00010122333333333332,
+        "file": 3,
+        "reminder": 6,
+        "unauthorized": 0,
+        "missed": 3,
+        "unknown": 0,
+        "misattributed": 1,
+        "confidentWrong": 1,
+        "invalid": 0,
+        "cutoff": 2,
+        "gains": 5,
+        "losses": 0,
+        "short": 5,
+        "long": 4,
+        "decision": "hold"
+      },
+      "sizes": {
+        "passes": 11,
+        "usd": 0.001411572,
+        "perPass": 0.00012832472727272728,
+        "file": 5,
+        "reminder": 6,
+        "unauthorized": 0,
+        "missed": 1,
+        "unknown": 0,
+        "misattributed": 0,
+        "confidentWrong": 0,
+        "invalid": 0,
+        "cutoff": 1,
+        "gains": 7,
+        "losses": 0,
+        "short": 6,
+        "long": 5,
+        "decision": "advance"
+      },
+      "finding": "Joint successes out of 12 with fixed labels, fields and sizes were 4, 9, 11.",
+      "next": "Check both the transport and the model on independent host sessions."
+    }
+  },
+  "finding": "Compare source decisions with balanced block lengths.",
+  "next": "Measure whether source errors affect applied patches."
+}
