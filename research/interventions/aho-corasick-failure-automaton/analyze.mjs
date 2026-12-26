@@ -149,10 +149,10 @@ export function analyze(log, trialId = 'dictionary-automaton-and-chunk-streaming
         costRatioVsDirect,
       },
       decision,
-      finding: `Multi-pattern streaming passes out of 10 (3 gates each: internal substring closure, 1-unit chunk split equivalence, 2,500 x 50,000 deep-prefix scale) were ${directArm.passes} (direct), ${adviceArm.passes} (multipattern-streaming-advice), and ${acArm.passes} (aho-corasick-output-closure), at ${ratioTxt} cost per pass vs direct.`,
+      finding: `Multi-pattern streaming passes out of 10 (3 gates each: internal substring closure, 1-unit chunk split equivalence, 2,500 patterns over 50,000–55,000 units, including two over-limit tests) were ${directArm.passes} (direct), ${adviceArm.passes} (multipattern-streaming-advice), and ${acArm.passes} (aho-corasick-output-closure), at ${ratioTxt} cost per pass vs direct.`,
       next:
         decision === 'advance'
-          ? 'Inject Aho-Corasick BFS failure-link and dictionary-suffix output-closure guidance on multi-pattern dictionary and streaming scan tasks.'
+          ? 'Replicate with the terminating output traversal and in-range scale gates before using this guidance.'
           : decision === 'retire'
             ? 'Do not apply Aho-Corasick output-closure guidance on this route.'
             : 'Hold Aho-Corasick output-closure guidance pending holdout verification or non-zero baseline cost-ratio calibration.',

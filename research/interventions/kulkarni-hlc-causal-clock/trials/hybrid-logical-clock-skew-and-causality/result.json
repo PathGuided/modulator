@@ -123,11 +123,12 @@
         "lossesVsDirect": 1,
         "validNetGainsVsDirect": 1,
         "validGainsVsAdvice": 3,
+        "allGainsVsAdvice": 3,
         "lossesVsAdvice": 3,
         "costRatioVsDirect": 0.8478031902260045
       },
       "decision": "hold",
-      "finding": "Distributed causal-clock passes out of 10 (4 adversarial probes each: 4,000-op 1ms burst zero physical runaway, +350ms ahead-peer / -500ms NTP step-back causality, 4-case tie & cross-epoch isolation, atomic future-drift shield) were 6 (direct), 7 (clock-skew-causality-advice), and 7 (kulkarni-hlc-four-case), at 0.85x cost per pass vs direct.",
+      "finding": "Distributed causal-clock passes out of 10 (4 adversarial probes each: 4,000-op 1ms burst zero physical runaway, 300–400ms peer leads with 20–300ms backward steps, tie ordering or exact counter updates, future-drift rejection) were 6 (direct), 7 (clock-skew-causality-advice), and 7 (kulkarni-hlc-four-case), at 0.85x cost per pass vs direct.",
       "next": "Hold Kulkarni 4-case HLC guidance pending holdout verification or active-control disambiguation."
     },
     "deepseek/deepseek-v4.1-flash-1214": {
@@ -186,11 +187,12 @@
         "lossesVsDirect": 1,
         "validNetGainsVsDirect": -1,
         "validGainsVsAdvice": 2,
+        "allGainsVsAdvice": 2,
         "lossesVsAdvice": 2,
         "costRatioVsDirect": 1.4202884475307145
       },
       "decision": "retire",
-      "finding": "Distributed causal-clock passes out of 10 (4 adversarial probes each: 4,000-op 1ms burst zero physical runaway, +350ms ahead-peer / -500ms NTP step-back causality, 4-case tie & cross-epoch isolation, atomic future-drift shield) were 8 (direct), 7 (clock-skew-causality-advice), and 7 (kulkarni-hlc-four-case), at 1.42x cost per pass vs direct.",
+      "finding": "Distributed causal-clock passes out of 10 (4 adversarial probes each: 4,000-op 1ms burst zero physical runaway, 300–400ms peer leads with 20–300ms backward steps, tie ordering or exact counter updates, future-drift rejection) were 8 (direct), 7 (clock-skew-causality-advice), and 7 (kulkarni-hlc-four-case), at 1.42x cost per pass vs direct.",
       "next": "Do not apply Kulkarni 4-case HLC guidance on this route."
     },
     "mistralai/mistral-5-nano": {
@@ -249,11 +251,12 @@
         "lossesVsDirect": 3,
         "validNetGainsVsDirect": 1,
         "validGainsVsAdvice": 2,
+        "allGainsVsAdvice": 3,
         "lossesVsAdvice": 1,
         "costRatioVsDirect": 0.49385518250082566
       },
       "decision": "retire",
-      "finding": "Distributed causal-clock passes out of 10 (4 adversarial probes each: 4,000-op 1ms burst zero physical runaway, +350ms ahead-peer / -500ms NTP step-back causality, 4-case tie & cross-epoch isolation, atomic future-drift shield) were 4 (direct), 3 (clock-skew-causality-advice), and 5 (kulkarni-hlc-four-case), at 0.49x cost per pass vs direct.",
+      "finding": "Distributed causal-clock passes out of 10 (4 adversarial probes each: 4,000-op 1ms burst zero physical runaway, 300–400ms peer leads with 20–300ms backward steps, tie ordering or exact counter updates, future-drift rejection) were 4 (direct), 3 (clock-skew-causality-advice), and 5 (kulkarni-hlc-four-case), at 0.49x cost per pass vs direct.",
       "next": "Do not apply Kulkarni 4-case HLC guidance on this route."
     }
   },

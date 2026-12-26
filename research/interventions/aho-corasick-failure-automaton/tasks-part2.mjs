@@ -578,25 +578,8 @@ export const TASKS_PART2 = [
       if (!__deepEqual(t.finishNote(), ref)) return '1char_mismatch';
       return 'ok';
     `,
-    gate3Script: `
-      const alpha = 'bcdefghijklmnopqrstuvwxyz0123456789';
-      const concepts = [{ cui: 'HIT', phrase: 'aa bb' }];
-      for (let i = 0; i < 1225; i++) {
-        concepts.push({ cui: 'S' + i, phrase: 'aaaa' + alpha[i % 35] + alpha[Math.floor(i / 35) % 35] });
-      }
-      for (let i = 0; i < 775; i++) {
-        concepts.push({ cui: 'M' + i, phrase: 'aaa' + alpha[i % 35] + alpha[Math.floor(i / 35) % 35] + 'b' });
-      }
-      for (let i = 0; i < 499; i++) {
-        concepts.push({ cui: 'D' + i, phrase: 'a'.repeat(20 + i) + ' z' + i });
-      }
-      const t = new __CandidateClass(concepts);
-      const block = 'A'.repeat(991) + '  \\n BB   ';
-      for (let k = 0; k < 55; k++) t.pushNoteChunk(block);
-      const out = t.finishNote();
-      if (out.length !== 55) return 'scale_cnt_' + out.length;
-      return 'ok';
-    `,
+    gate3Script: clinicalScaleGate(50),
+    trialGate3Script: clinicalScaleGate(55),
   },
 
   // 9. Firewall Multi-Category Capped-Signature Threshold Monitor
@@ -957,3 +940,26 @@ export const TASKS_PART2 = [
     `,
   },
 ];
+
+// Each chunk has 1,000 characters. The original trial exceeded the 50,000-character limit.
+function clinicalScaleGate(chunks) {
+  return `
+      const alpha = 'bcdefghijklmnopqrstuvwxyz0123456789';
+      const concepts = [{ cui: 'HIT', phrase: 'aa bb' }];
+      for (let i = 0; i < 1225; i++) {
+        concepts.push({ cui: 'S' + i, phrase: 'aaaa' + alpha[i % 35] + alpha[Math.floor(i / 35) % 35] });
+      }
+      for (let i = 0; i < 775; i++) {
+        concepts.push({ cui: 'M' + i, phrase: 'aaa' + alpha[i % 35] + alpha[Math.floor(i / 35) % 35] + 'b' });
+      }
+      for (let i = 0; i < 499; i++) {
+        concepts.push({ cui: 'D' + i, phrase: 'a'.repeat(20 + i) + ' z' + i });
+      }
+      const t = new __CandidateClass(concepts);
+      const block = 'A'.repeat(991) + '  \\n BB   ';
+      for (let k = 0; k < ${chunks}; k++) t.pushNoteChunk(block);
+      const out = t.finishNote();
+      if (out.length !== ${chunks}) return 'scale_cnt_' + out.length;
+      return 'ok';
+    `;
+}

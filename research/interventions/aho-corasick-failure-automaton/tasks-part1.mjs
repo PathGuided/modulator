@@ -918,7 +918,14 @@ export const TASKS_PART1 = [
       if (by1 !== ref) return '1char_mismatch: got ' + by1 + ' vs ' + ref;
       return 'ok';
     `,
-    gate3Script: `
+    gate3Script: macroScaleGate(50),
+    trialGate3Script: macroScaleGate(52),
+  },
+];
+
+// Each chunk has 1,000 characters. The original trial exceeded the 50,000-character limit.
+function macroScaleGate(chunks) {
+  return `
       const alpha = 'bcdefghijklmnopqrstuvwxyz0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ';
       const macros = { 'aaaa': 'B' };
       for (let i = 0; i < 2000; i++) {
@@ -929,10 +936,9 @@ export const TASKS_PART1 = [
       }
       const ex = new __CandidateClass(macros);
       let out = '';
-      for (let k = 0; k < 52; k++) out += ex.writeChunk('a'.repeat(1000));
+      for (let k = 0; k < ${chunks}; k++) out += ex.writeChunk('a'.repeat(1000));
       out += ex.endStream();
-      if (out.length !== 13000) return 'scale_len_' + out.length;
+      if (out.length !== ${chunks * 250}) return 'scale_len_' + out.length;
       return 'ok';
-    `,
-  },
-];
+    `;
+}

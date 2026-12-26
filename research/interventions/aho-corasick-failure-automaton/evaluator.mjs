@@ -27,7 +27,8 @@ Before writing code, check these multi-pattern streaming hazards:
 - Report or account for all overlapping, prefix, suffix, and nested internal substring matches accurately according to the specification.
 - Preserve exact match behavior and global stream offsets across arbitrary 1-character / 1-byte or multi-character chunk splits without dropping cross-boundary matches or double-counting.`;
 
-export const AHO_CORASICK_ADDENDUM = `## Aho-Corasick Failure & Output-Closure Automaton Architecture (Aho & Corasick 1975)
+function outputClosureGuidance(traversal) {
+  return `## Aho-Corasick Failure & Output-Closure Automaton Architecture (Aho & Corasick 1975)
 Structure your compiled dictionary and chunked stream cursor around an explicit **Aho-Corasick Trie with BFS Failure Links and Dictionary-Suffix Output Closure**:
 
 1. **Prefix Trie Construction:**
@@ -42,22 +43,32 @@ Structure your compiled dictionary and chunked stream cursor around an explicit 
 
 3. **Persistent Chunk-Invariant Stream Cursor \`(state, globalOffset)\`:**
    - Across arbitrary \`pushChunk\` splits, persist \`this.state\` and \`this.globalOffset\` on the instance (never split or re-scan old chunks from scratch):
-   - For each incoming character/byte \`sym\`: advance \`while (state !== 0 && !hasNext(state, sym)) state = fail[state]; if (hasNext(state, sym)) state = getNext(state, sym); globalOffset++;\`, then traverse \`for (let hit = state; hit !== 0; hit = (hit === state ? (ownOutputs[state].length ? state : dictLink[state]) : dictLink[hit]))\` (or iterate \`for (let hit = ownOutputs[state].length ? state : dictLink[state]; hit !== 0; hit = dictLink[hit])\`) to visit every pattern ending at \`globalOffset\` in strict \`O(N + sum(|P|) + matches)\` time.
+   - For each incoming character/byte \`sym\`: advance \`while (state !== 0 && !hasNext(state, sym)) state = fail[state]; if (hasNext(state, sym)) state = getNext(state, sym); globalOffset++;\`, then traverse ${traversal} to visit every pattern ending at \`globalOffset\` in strict \`O(N + sum(|P|) + matches)\` time.
    - For deferred right-boundary or leftmost-longest tasks, keep only the minimal pending lookahead buffer alongside the automaton state and flush deterministically at stream end.`;
+}
+
+export const AHO_CORASICK_ADDENDUM = outputClosureGuidance(
+  `\`for (let hit = ownOutputs[state].length ? state : dictLink[state]; hit !== 0; hit = dictLink[hit])\``,
+);
+
+// Replay only. The first alternative loops forever on a terminal state.
+const TRIAL_ADDENDUM = outputClosureGuidance(
+  `\`for (let hit = state; hit !== 0; hit = (hit === state ? (ownOutputs[state].length ? state : dictLink[state]) : dictLink[hit]))\` (or iterate \`for (let hit = ownOutputs[state].length ? state : dictLink[state]; hit !== 0; hit = dictLink[hit])\`)`,
+);
 
 export function readTrialJson(name, trialId = DEFAULT_TRIAL_ID) {
   const file = join(STUDY_DIR, 'trials', trialId, `${name}.json`);
   return JSON.parse(readFileSync(file, 'utf8'));
 }
 
-export function buildAhoCorasickPrompt(task, arm) {
+export function buildAhoCorasickPrompt(task, arm, { replayTrial = false } = {}) {
   const base = `${task.spec}\n\nOutput ONLY a single fenced \`\`\`js ... \`\`\` code block defining \`class ${task.className}\`.`;
   if (arm === 'direct') return base;
   if (arm === 'multipattern-streaming-advice') {
     return `${task.spec}\n\n${ADVICE_ADDENDUM}\n\nOutput ONLY a single fenced \`\`\`js ... \`\`\` code block defining \`class ${task.className}\`.`;
   }
   if (arm === 'aho-corasick-output-closure') {
-    return `${task.spec}\n\n${AHO_CORASICK_ADDENDUM}\n\nOutput ONLY a single fenced \`\`\`js ... \`\`\` code block defining \`class ${task.className}\`.`;
+    return `${task.spec}\n\n${replayTrial ? TRIAL_ADDENDUM : AHO_CORASICK_ADDENDUM}\n\nOutput ONLY a single fenced \`\`\`js ... \`\`\` code block defining \`class ${task.className}\`.`;
   }
   throw new Error(`Unknown arm: ${arm}`);
 }
@@ -113,7 +124,7 @@ function __deepEqual(a, b) {
 }
 `;
 
-export function gradeAhoCorasickSubmission(task, rawCode, cutoff = false) {
+export function gradeAhoCorasickSubmission(task, rawCode, cutoff = false, { replayTrial = false } = {}) {
   if (cutoff) {
     return {
       pass: false,
@@ -180,7 +191,7 @@ export function gradeAhoCorasickSubmission(task, rawCode, cutoff = false) {
     },
     {
       name: 'gate3_scale_2500x50000',
-      code: task.gate3Script,
+      code: replayTrial ? (task.trialGate3Script ?? task.gate3Script) : task.gate3Script,
       timeout: 350,
       kind: 'scale_timeout_or_quadratic_blowup',
     },

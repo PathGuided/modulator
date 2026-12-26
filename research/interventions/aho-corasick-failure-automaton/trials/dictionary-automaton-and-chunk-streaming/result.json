@@ -124,8 +124,8 @@
         "costRatioVsDirect": 0.2807180737211609
       },
       "decision": "advance",
-      "finding": "Multi-pattern streaming passes out of 10 (3 gates each: internal substring closure, 1-unit chunk split equivalence, 2,500 x 50,000 deep-prefix scale) were 1 (direct), 2 (multipattern-streaming-advice), and 5 (aho-corasick-output-closure), at 0.28x cost per pass vs direct.",
-      "next": "Inject Aho-Corasick BFS failure-link and dictionary-suffix output-closure guidance on multi-pattern dictionary and streaming scan tasks."
+      "finding": "Multi-pattern streaming passes out of 10 (3 gates each: internal substring closure, 1-unit chunk split equivalence, 2,500 patterns over 50,000–55,000 units, including two over-limit tests) were 1 (direct), 2 (multipattern-streaming-advice), and 5 (aho-corasick-output-closure), at 0.28x cost per pass vs direct.",
+      "next": "Replicate with the terminating output traversal and in-range scale gates before using this guidance."
     },
     "deepseek/deepseek-v4.1-flash-1214": {
       "direct": {
@@ -184,8 +184,8 @@
         "costRatioVsDirect": 0.5943722172751558
       },
       "decision": "advance",
-      "finding": "Multi-pattern streaming passes out of 10 (3 gates each: internal substring closure, 1-unit chunk split equivalence, 2,500 x 50,000 deep-prefix scale) were 4 (direct), 7 (multipattern-streaming-advice), and 8 (aho-corasick-output-closure), at 0.59x cost per pass vs direct.",
-      "next": "Inject Aho-Corasick BFS failure-link and dictionary-suffix output-closure guidance on multi-pattern dictionary and streaming scan tasks."
+      "finding": "Multi-pattern streaming passes out of 10 (3 gates each: internal substring closure, 1-unit chunk split equivalence, 2,500 patterns over 50,000–55,000 units, including two over-limit tests) were 4 (direct), 7 (multipattern-streaming-advice), and 8 (aho-corasick-output-closure), at 0.59x cost per pass vs direct.",
+      "next": "Replicate with the terminating output traversal and in-range scale gates before using this guidance."
     },
     "mistralai/mistral-5-nano": {
       "direct": {
@@ -244,7 +244,7 @@
         "costRatioVsDirect": 1.0885981316401974
       },
       "decision": "hold",
-      "finding": "Multi-pattern streaming passes out of 10 (3 gates each: internal substring closure, 1-unit chunk split equivalence, 2,500 x 50,000 deep-prefix scale) were 8 (direct), 4 (multipattern-streaming-advice), and 9 (aho-corasick-output-closure), at 1.09x cost per pass vs direct.",
+      "finding": "Multi-pattern streaming passes out of 10 (3 gates each: internal substring closure, 1-unit chunk split equivalence, 2,500 patterns over 50,000–55,000 units, including two over-limit tests) were 8 (direct), 4 (multipattern-streaming-advice), and 9 (aho-corasick-output-closure), at 1.09x cost per pass vs direct.",
       "next": "Hold Aho-Corasick output-closure guidance pending holdout verification or non-zero baseline cost-ratio calibration."
     }
   },

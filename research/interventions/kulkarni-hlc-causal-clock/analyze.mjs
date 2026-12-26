@@ -109,6 +109,10 @@ export function analyze(log, trialId = 'hybrid-logical-clock-skew-and-causality'
       armRows('kulkarni-hlc-four-case'),
       (r) => pass(r) && adviceByTask.get(r.task).mark === 'F',
     );
+    const allGainsVsAdvice = count(
+      armRows('kulkarni-hlc-four-case'),
+      (r) => pass(r) && !pass(adviceByTask.get(r.task)),
+    );
     const lossesVsAdvice = count(
       armRows('kulkarni-hlc-four-case'),
       (r) => !pass(r) && pass(adviceByTask.get(r.task)),
@@ -152,11 +156,12 @@ export function analyze(log, trialId = 'hybrid-logical-clock-skew-and-causality'
         lossesVsDirect,
         validNetGainsVsDirect,
         validGainsVsAdvice,
+        allGainsVsAdvice,
         lossesVsAdvice,
         costRatioVsDirect,
       },
       decision,
-      finding: `Distributed causal-clock passes out of 10 (4 adversarial probes each: 4,000-op 1ms burst zero physical runaway, +350ms ahead-peer / -500ms NTP step-back causality, 4-case tie & cross-epoch isolation, atomic future-drift shield) were ${directArm.passes} (direct), ${adviceArm.passes} (clock-skew-causality-advice), and ${hlcArm.passes} (kulkarni-hlc-four-case), at ${ratioTxt} cost per pass vs direct.`,
+      finding: `Distributed causal-clock passes out of 10 (4 adversarial probes each: 4,000-op 1ms burst zero physical runaway, 300–400ms peer leads with 20–300ms backward steps, tie ordering or exact counter updates, future-drift rejection) were ${directArm.passes} (direct), ${adviceArm.passes} (clock-skew-causality-advice), and ${hlcArm.passes} (kulkarni-hlc-four-case), at ${ratioTxt} cost per pass vs direct.`,
       next:
         decision === 'advance'
           ? 'Inject Kulkarni 4-case Hybrid Logical Clock (pt, lc, nodeId) guidance on distributed causal ordering, MVCC snapshot, and clock-skew-tolerant replication tasks.'
