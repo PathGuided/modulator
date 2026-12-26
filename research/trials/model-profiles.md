@@ -12,6 +12,8 @@ node research/trials/profiles.mjs --model openrouter-meta/meta/muse-ember-1.1
 node research/trials/profiles.mjs
 ```
 
+To investigate the reasoning setting itself, [look up paired evidence by workload and cap](effort.md). A reminder profile holds reasoning fixed. The effort report keeps those experiments separate.
+
 For delivered work, [compare stack rule effects](stack-effects.md) across the two routes. That report checks contrary cases and distinguishes corrections from recovered cutoffs.
 
 The registry includes historical notes and unfinished trials. The profile report groups completed comparisons by exact model label. Each row retains its trial, stage, primary comparison, gains, losses, costs and finding. Trials without registered criteria remain descriptive. Their original overall decision is preserved. Different tasks, repetitions or provider routes can give misleading pooled averages, so the report keeps comparisons separate.

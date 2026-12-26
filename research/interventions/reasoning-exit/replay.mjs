@@ -3,6 +3,7 @@ import {sumUsd} from '../../trials/registry.mjs';
 import {targets} from '../consumer-triage/sensitivity.mjs';
 import {verify,verifySupplement} from '../consumer-triage/receipts.mjs';
 import {project} from '../consumer-triage/fixtures.mjs';
+import {compareEffort} from './compare-effort.mjs';
 import {compareRetention} from './compare-retention.mjs';
 import {read,tasks} from './screen.mjs';
 
@@ -43,6 +44,7 @@ function compare(rows) {
 }
 
 export function replay(plan,log) {
+  if (plan.effort) return compareEffort(plan,log);
   if (plan.id==='retention') return compareRetention(plan,log);
   assert.deepEqual(plan.tasks,tasks);
   const card = verify(plan,log);
@@ -53,7 +55,7 @@ export function replay(plan,log) {
 }
 if (import.meta.main) {
   assert.equal(verifySupplement(read('types','observations'),targets,read('types','sensitivity')),0);
-  for (const id of ['types','retention']) {
+  for (const id of ['types','retention','declarations','contracts','headroom']) {
     const card = replay(read(id,'plan'),read(id,'observations'));
     assert.deepEqual(card,read(id,'result'));
     console.log(id,card.finding);
