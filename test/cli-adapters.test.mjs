@@ -188,7 +188,7 @@ test('pi-modulator explain --adapter pi|dsh|opencode reports capabilities and th
     ['dsh', dshIndexModule.buildDshAdapterCapabilities, /Adapter: dsh \(DeepSeek Harness/, []],
     ['opencode', opencodeIndexModule.buildOpenCodeAdapterCapabilities, /Adapter: opencode \(OpenCode Adapter\)/, OPENCODE_INCOMPATIBLE_UNIVERSAL_RULES],
     ['opencode2', opencodeIndexModule.buildOpenCode2AdapterCapabilities, /Adapter: opencode2 \(OpenCode 2 Adapter\)/,
-      OPENCODE_INCOMPATIBLE_UNIVERSAL_RULES.filter((id) => !['offload-large-output', 'shell-output-compact'].includes(id))],
+      ['fresh-self-review']],
   ]) {
     const explain = (disabled_rules) => {
       writeRepoConfig(ws.repo, { disabled_rules });

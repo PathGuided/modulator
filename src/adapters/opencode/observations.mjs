@@ -10,12 +10,15 @@ import { homedir } from 'node:os';
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
+  analyzeVerificationCommand,
   captureEditTarget,
   captureGitObservation,
   captureSourceEnd,
+  captureStackObservations,
   checkJson,
   extractTestRunObservation,
   isGitDiffCommand,
+  isMixCheck,
   isVerificationCommand,
   projectPath,
   realPathFact,
@@ -322,6 +325,12 @@ export function captureObservationsForEvent({
   extraFacts = null,
   extraMissing = null,
   previousTestRuns = null,
+  tsContext = null,
+  elixirContext = null,
+  elixirStartDigest = null,
+  powerShellMix,
+  fileChecks = [],
+  fileStartDigests = null,
   gitTimeoutMs = DEFAULT_GIT_TIMEOUT_MS,
 }) {
   const safeElapsed = Math.max(0, Math.floor(Number.isFinite(elapsedMs) ? elapsedMs : 0));
@@ -340,7 +349,20 @@ export function captureObservationsForEvent({
   const testRuns = Array.isArray(previousTestRuns) ? [...previousTestRuns] : [];
   let gitObs = null;
 
+  const shellResult = eventType === 'tool_result' && tool === 'bash' && Boolean(command);
+  const cmdAnalysis = tsContext && shellResult ? analyzeVerificationCommand(command, { cwd }) : null;
+  const isPendingEsmRerun = Boolean(
+    shellResult && tsContext?.pendingEsmError?.originalCommand &&
+      command.trim() === tsContext.pendingEsmError.originalCommand,
+  );
+  const isEsmError = Boolean(tsContext && shellResult && isError &&
+    /\b(?:TS2834|TS2835|ERR_MODULE_NOT_FOUND)\b/.test(outputExcerpt));
+  // The stack checks record the test runs of these commands themselves.
+  const stackCheck = cmdAnalysis?.tsTypecheckSegments.length > 0 || isPendingEsmRerun ||
+    Boolean(shellResult && elixirContext && isMixCheck(command, cwd));
+
   const needsGit =
+    stackCheck ||
     includeGit ||
     eventType === 'start' ||
     (eventType === 'tool_result' &&
@@ -418,7 +440,7 @@ export function captureObservationsForEvent({
       }
     }
 
-    if (tool === 'bash' && command) {
+    if (tool === 'bash' && command && !stackCheck) {
       const revSha =
         gitObs?.diff_sha256 ?? (!gitObs?.dirty && gitObs?.head_sha ? sha256Prefixed(gitObs.head_sha) : null);
       const tr = extractTestRunObservation({
@@ -436,6 +458,18 @@ export function captureObservationsForEvent({
         testRuns.push(tr);
       }
     }
+  }
+
+  if (tsContext || elixirContext || fileChecks.length > 0) {
+    captureStackObservations({
+      cwd, eventType, finishStatus, tool, command: stackCheck || isEsmError ? command : null,
+      isError, exitCode, cancelled, timedOut, outputExcerpt, outputText,
+      outputTruncated: diffTruncated,
+      tsContext, elixirContext, elixirStartDigest, powerShellMix, gitTimeoutMs, gitObs, cmdAnalysis, isPendingEsmRerun,
+      captureTestRun: stackCheck,
+      fileChecks, fileStartDigests, shellCommand: command,
+      facts, missing, testRuns,
+    });
   }
 
   if (fileExcerpts.length > 0) observations.file_excerpts = fileExcerpts;

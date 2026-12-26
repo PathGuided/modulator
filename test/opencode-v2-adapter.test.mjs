@@ -53,14 +53,14 @@ function readRecords(stateDir) {
 }
 
 /** Start the plugin the way OpenCode 2.x does, and run its hooks the way 2.6.7 runs them. */
-async function startPlugin(t, { repo, stateDir }, options = {}) {
+async function startPlugin(t, { repo, stateDir }, options = {}, host = {}) {
   for (const name of Object.keys(process.env).filter((key) => /MODULATOR_/i.test(key))) {
     const value = process.env[name];
     delete process.env[name];
     t.after(() => { process.env[name] = value; });
   }
   t.mock.method(process.stderr, 'write', () => true);
-  return createOpenCode2Host({ directory: repo, options: { stateDir, role: 'build', ...options } });
+  return createOpenCode2Host({ directory: repo, options: { stateDir, role: 'build', ...options }, ...host });
 }
 
 const lines = (count) => Array.from({ length: count }, (_, i) => `line ${i}`).join('\n');
@@ -94,7 +94,8 @@ test('OpenCode 2.x: rules add start facts, refuse a call, and add notes to faile
 });
 
 test('OpenCode 2.x: a refused activation blocks requests and calls with its reason', async (t) => {
-  const { callbacks } = await startPlugin(t, makeRepo(t), { stacks: ['typescript-node'] });
+  // This version may not have the finish hook, and OpenCode does not report an unknown hook.
+  const { callbacks } = await startPlugin(t, makeRepo(t), { stacks: ['typescript-node'] }, { version: '2.6.6' });
   // OpenCode shows the user an error from `context`. It only logs an error that setup() throws.
   for (const name of ['session.context', 'session.title', 'tool.execute.before']) {
     assert.throws(() => callbacks.get(name)({}), /activation failed closed[\s\S]*ts-typecheck-before-finish/, name);
@@ -105,11 +106,120 @@ test('OpenCode 2.x: a refused activation blocks requests and calls with its reas
 test('OpenCode 2.x: the user, not a subagent, is told which rules are off', async (t) => {
   const host = await startPlugin(t, makeRepo(t));
   const [message] = (await host.firstStep()).messages;
-  assert.match(message.description, /OpenCode 2 cannot run these rules, so they are off: diff-hygiene, .*--adapter opencode2/);
-  assert.doesNotMatch(message.description, /shell-output-compact/);
-  assert.doesNotMatch(message.text, /diff-hygiene/);
+  assert.match(message.description, /OpenCode 2 cannot run these rules, so they are off: fresh-self-review.*--adapter opencode2/);
+  assert.doesNotMatch(message.description, /shell-output-compact|diff-hygiene/);
+  assert.doesNotMatch(message.text, /fresh-self-review/);
   assert.deepEqual((await host.firstStep()).messages, []);
   assert.deepEqual((await host.firstStep('child')).messages, []);
+});
+
+function makeTypeScriptRepo(t) {
+  const files = makeRepo(t);
+  writeFileSync(join(files.repo, 'tsconfig.json'), '{ "compilerOptions": { "strict": true } }');
+  writeFileSync(join(files.repo, 'package.json'), '{ "devDependencies": { "typescript": "^5.9.0" } }');
+  writeFileSync(join(files.repo, 'a.ts'), 'export const a = 1;\n');
+  const git = (...args) => execFileSync('git', ['-C', files.repo, '-c', 'user.name=T', '-c', 'user.email=t@example.invalid', ...args]);
+  git('add', '.');
+  git('commit', '--quiet', '-m', 'base');
+  return files;
+}
+
+const TYPECHECK = { command: 'npx tsc --noEmit' };
+const exits = (exit) => ({ content: [{ type: 'text', text: '' }], metadata: { status: 'completed', exit } });
+const TYPES_OPEN = /\[ts-typecheck-before-finish\]/;
+
+test('OpenCode 2.x: a build keeps working until its type check passes on the last edit', async (t) => {
+  const files = makeTypeScriptRepo(t);
+  const host = await startPlugin(t, files, { stacks: ['typescript-node'] });
+  const edit = async (text) => {
+    writeFileSync(join(files.repo, 'a.ts'), text);
+    await host.call('edit', { path: 'a.ts' });
+  };
+  await host.step();
+  assert.equal(await host.idle(), undefined);
+
+  await edit('export const a: string = 1;\n');
+  assert.match(await host.idle(), TYPES_OPEN);
+  await edit('export const a: string = 2;\n');
+  await host.call('shell', TYPECHECK, exits(2));
+  assert.match(await host.idle(), TYPES_OPEN);
+  await edit('export const a: string = "1";\n');
+  await host.call('shell', TYPECHECK, exits(0));
+  assert.equal(await host.idle(), undefined);
+  const finishes = readRecords(files.stateDir).filter((r) => r.opportunity?.rule_id === 'ts-typecheck-before-finish');
+  assert.ok(finishes.some((r) => r.delivery.status === 'delivered'));
+  await host.cleanup();
+});
+
+test('OpenCode 2.x: the limit on held turns lets the session end, and the user learns what is open', async (t) => {
+  const files = makeTypeScriptRepo(t);
+  const host = await startPlugin(t, files, { stacks: ['typescript-node'] });
+  await host.step();
+  await host.firstStep();
+  writeFileSync(join(files.repo, 'a.ts'), 'export const a: string = 1;\n');
+  await host.call('edit', { path: 'a.ts' });
+  let held = 0;
+  while (held < 10 && await host.idle()) held += 1;
+  assert.ok(held > 0 && held < 10, `held ${held} times`);
+  assert.match((await host.firstStep()).messages[0].description, /ts-typecheck-before-finish/);
+  assert.deepEqual((await host.firstStep()).messages, []);
+  await host.cleanup();
+});
+
+test('OpenCode 2.x: a delegated check clears the parent only when it passes on the latest edit', async (t) => {
+  const files = makeTypeScriptRepo(t);
+  const host = await startPlugin(t, files, { stacks: ['typescript-node'] });
+  await host.step();
+  await host.step('child');
+  writeFileSync(join(files.repo, 'a.ts'), 'export const a = 2;\n');
+  await host.call('edit', { path: 'a.ts' });
+  await host.call('shell', TYPECHECK, exits(0), false, 'child-1', 'child');
+  assert.equal(await host.idle('child'), undefined);
+  assert.equal(await host.idle(), undefined);
+
+  await host.step();
+  await host.step('child');
+  writeFileSync(join(files.repo, 'a.ts'), 'export const a: string = 2;\n');
+  await host.call('edit', { path: 'a.ts' });
+  await host.call('shell', TYPECHECK, exits(2), false, 'child-2', 'child');
+  assert.match(await host.idle(), TYPES_OPEN);
+  await host.cleanup();
+});
+
+test('OpenCode 2.x: silent mode records a passing typecheck without holding the turn', async (t) => {
+  const files = makeTypeScriptRepo(t);
+  const host = await startPlugin(t, files, { mode: 'silent', stacks: ['typescript-node'] });
+  await host.step();
+  writeFileSync(join(files.repo, 'a.ts'), 'export const a = 2;\n');
+  await host.call('edit', { path: 'a.ts' });
+  await host.call('shell', TYPECHECK, exits(0));
+  assert.equal(await host.idle(), undefined);
+  await host.cleanup();
+  const records = readRecords(files.stateDir).filter((r) => r.opportunity?.rule_id === 'ts-typecheck-before-finish');
+  assert.equal(records.at(-1)?.response.status, 'within_window');
+});
+
+test('OpenCode 2.x: the parent, not the subagent, answers for the edits of a subagent', async (t) => {
+  const files = makeTypeScriptRepo(t);
+  const host = await startPlugin(t, files, { stacks: ['typescript-node'] });
+  await host.step();
+  await host.step('child');
+  writeFileSync(join(files.repo, 'a.ts'), 'export const a = 2;\n');
+  await host.call('edit', { path: 'a.ts' }, 'ok', false, 'child-1', 'child');
+  assert.equal(await host.idle('child'), undefined);
+  assert.match(await host.idle(), TYPES_OPEN);
+  await host.call('shell', TYPECHECK, exits(0));
+  assert.equal(await host.idle(), undefined);
+  await host.cleanup();
+});
+
+test('OpenCode 2.x: a review must justify a blocking finding that it calls advisory', async (t) => {
+  const verdict = { verdict: 'pass', summary: 'Fine.', findings: [{ severity: 'advisory', summary: 'Crashes on empty input', path: 'a.txt', line: 1 }] };
+  const context = [{ type: 'assistant', finish: 'stop', content: [{ type: 'text', text: `\`\`\`json\n${JSON.stringify(verdict)}\n\`\`\`` }] }];
+  const host = await startPlugin(t, makeRepo(t), { role: 'review' }, { context });
+  await host.step();
+  assert.match(await host.idle(), /\[escalate-advisory\]/);
+  await host.cleanup();
 });
 
 test('OpenCode 2.x: long output moves to a file that the model may read without a question', async (t) => {
@@ -274,10 +384,16 @@ test('OpenCode 2.x live: the plugin folder starts, refuses a call and refuses ac
     return { code, stderr };
   };
 
-  const refused = await run({ MODULATOR_STACK: 'typescript-node' });
+  const pack = writeTeamPack(repo, [
+    { id: 'needs-review', when: { event: 'finish', role: 'build', detector: 'diff_not_reviewed' }, do: { review: 'Review the change.' } },
+  ]);
+  const store = createTrustStore({ stateDir });
+  store.approve({ repoPath: repo, packId: pack.pack_id, digest: pack.digest });
+  const refused = await run({});
   assert.notEqual(refused.code, 0);
-  assert.match(refused.stderr, /activation failed closed[\s\S]*ts-typecheck-before-finish/);
+  assert.match(refused.stderr, /activation failed closed[\s\S]*needs-review[\s\S]*isolated_review/);
   assert.equal(mock.requests.length, 0);
+  rmSync(join(repo, '.modulator'), { recursive: true });
 
   const active = await run({});
   assert.equal(active.code, 0, active.stderr);

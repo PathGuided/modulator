@@ -182,15 +182,24 @@ export function createCordisMock({ cwd, defaultModel = { provider: 'mocklocal', 
 }
 
 /** Start the plugin the way OpenCode 2.x does, and run its hooks the way 2.6.7 runs them. */
-export async function createOpenCode2Host({ directory, options, model = { providerID: 'mock', id: 'mock-model' } }) {
+export async function createOpenCode2Host({
+  directory, options, model = { providerID: 'mock', id: 'mock-model' }, version = '2.6.7', context = [],
+}) {
   const callbacks = new Map();
   const hook = (domain) => async (name, callback) => { callbacks.set(`${domain}.${name}`, callback); };
   const events = [];
+  const admitted = [];
   let wake = () => {};
   const cleanup = await openCodePlugin.setup({
+    app: { name: 'cli', version, channel: 'latest' },
     location: { directory },
     options,
-    session: { hook: hook('session'), get: async ({ sessionID }) => ({ parentID: sessionID === 'child' ? 'ses' : undefined }) },
+    session: {
+      hook: hook('session'),
+      get: async ({ sessionID }) => ({ parentID: sessionID === 'child' ? 'ses' : undefined }),
+      context: async () => context,
+      synthetic: async (input) => { admitted.push(input); },
+    },
     tool: { hook: hook('tool') },
     permission: { hook: hook('permission') },
     event: {
@@ -222,11 +231,16 @@ export async function createOpenCode2Host({ directory, options, model = { provid
       sessionID, model, system: [{ type: 'text', text: 'BASE' }],
     }),
     firstStep: (sessionID = 'ses') => run('session.experimental.step', { sessionID, first: true, messages: [] }),
+    /** End a turn. Returns the text that keeps the session working, or undefined. */
+    async idle(sessionID = 'ses') {
+      await run('session.experimental.idle', { sessionID, background: [] });
+      return admitted.splice(0).map(({ text }) => text).join('\n') || undefined;
+    },
     evaluate: (resource, effect = 'ask') =>
       run('permission.evaluate', { action: 'external_directory', resources: [resource], effect }),
     /** Returns what the model reads, or throws the refusal. `result` is a text, a full result or an Error. */
-    async call(tool, input, result = 'ok', codemode = false, id = `call-${++calls}`) {
-      const base = { sessionID: 'ses', id, tool, input, codemode };
+    async call(tool, input, result = 'ok', codemode = false, id = `call-${++calls}`, sessionID = 'ses') {
+      const base = { sessionID, id, tool, input, codemode };
       await run('tool.execute.before', base);
       const event = result instanceof Error
         ? { ...base, status: 'error', error: result }

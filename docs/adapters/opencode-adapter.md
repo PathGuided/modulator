@@ -1,6 +1,6 @@
 # OpenCode Adapter and Plugin
 
-The OpenCode adapter in [`src/adapters/opencode/`](../../src/adapters/opencode/index.mjs) runs the Modulator engine inside OpenCode using only Node.js built-in modules and zero external npm dependencies. It works on OpenCode 1.x and 2.x. It supports `tell` and `refuse_call`, and on 2.x also `change_output`. Bundled rules that require any other capability are off, and activation fails closed if a rule you asked for requires one.
+The OpenCode adapter in [`src/adapters/opencode/`](../../src/adapters/opencode/index.mjs) runs the Modulator engine inside OpenCode using only Node.js built-in modules and zero external npm dependencies. It works on OpenCode 1.x and 2.x. It supports `tell` and `refuse_call`, and on 2.x also `change_output` and `refuse_finish`. Bundled rules that require any other capability are off, and activation fails closed if a rule you asked for requires one.
 
 | OpenCode | Verified on | Config | Adapter name in the CLI |
 | --- | --- | --- | --- |
@@ -91,6 +91,8 @@ console.log(JSON.stringify(computeOpenCodeCompatibleDisables(bundled.packs), nul
 
 ### Bundled pack compatibility
 
+This table is for 1.x. On 2.x, only `fresh-self-review` cannot run.
+
 | Pack | Rules OpenCode cannot run | Missing capability | Compatible rules that remain active |
 | --- | --- | --- | --- |
 | `pathguided-universal` | `offload-large-output`, `shell-output-compact` | `change_output` | `environment-facts`, `review-brief`, `block-root-traversal`, `edit-mismatch`, `missing-path`, `recover-truncated-write`, `use-edit-tools`, `batch-calls`, `trace-callers`, `review-live-probe` |
@@ -137,10 +139,14 @@ The environment variables, role, mode, packs, trust and records work as on 1.x. 
 | `refuse_call` | `true` | The `execute.before` hook refuses the call before it runs, also in subagent sessions and for calls that a script makes through `execute`. |
 | `change_output` | `true` | The model gets the shorter output, and the original goes to a file in `scratch/` in the state directory. The plugin allows reads of the folders it stored outputs in, so OpenCode does not ask about them. A `deny` in your permissions still applies. |
 | `change_input`, `cancel_observation` | `false` | Not verified. |
-| `refuse_finish` | `false` | OpenCode offers only an experimental hook for this, and a plugin cannot detect whether that hook exists. |
-| `isolated_review` | `false` | Needs a held finish and a separate copy of the project. |
+| `refuse_finish` | `true` from `2.6.7` | Before a session goes idle, the experimental `experimental.idle` hook runs the finish checks. If one is open, the plugin adds its message to the session, and the model continues in the same run. A subagent can finish, and its parent then answers for the checks that it left open. |
+| `isolated_review` | `false` | Needs a separate copy of the project and a reviewer process, which this plugin does not start. |
 
-**Rules that are off.** The finish checks and `fresh-self-review` do not run, so nothing holds a `build` open until its checks pass. `offload-large-output` and `shell-output-compact` do run. The time-limit rules are off because OpenCode moves a shell command to the background after 120 seconds.
+**Rules that are off.** `fresh-self-review` does not run. `offload-large-output` and `shell-output-compact` do run. The time-limit rules are off because OpenCode moves a shell command to the background after 120 seconds.
+
+**Finish checks.** Each open check holds a finish once for the same state of the files, up to the limit for the session. After that the session ends. The terminal UI names the checks that are still open with your next message, and the server log names them immediately.
+
+OpenCode accepts a hook name that it does not know, so the plugin uses the version number. On a version before `2.6.7`, the finish checks are off and the plugin names them. `modulator explain --adapter opencode2` describes `2.6.7` and later. A later 2.x release can change this experimental hook. If that happens, the finish checks stop without a message.
 
 **Where you see messages.** The terminal UI names the rules that are off with your first message. This uses the experimental `experimental.step` hook, which also adds the text `Modulator is active.` to the model's input. `opencode run` does not show that notice; use `modulator explain --adapter opencode2`. If activation fails, each prompt stops with the reason, in the terminal UI and in `opencode run`, and no request reaches the model.
 

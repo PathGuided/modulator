@@ -1,6 +1,7 @@
 // OpenCode Modulator v2 Adapter core.
 // Conforms to AdapterInterface (`getCapabilities`, `applyDecision`) and Guarantee 2 fail-closed:
-// declares only capabilities verified on the real host (`tell` and `refuse_call`, plus `change_output` on 2.x)
+// declares only capabilities verified on the real host (`tell` and `refuse_call`, plus `change_output` and
+// `refuse_finish` on 2.x)
 // and fails closed on the others. Never silently downgrades a refusal, transform, or review.
 // Pure Node >=22.19 ESM, zero external dependencies.
 
@@ -21,6 +22,10 @@ import {
 } from '../../contracts/index.mjs';
 import { stackFileFacts } from '../stack-signals.mjs';
 import { frameworkFacts } from '../framework-context.mjs';
+import { withoutFindingDetails } from '../pi/isolated-review.mjs';
+import { reviewFinishFields } from '../pi/spawn-review.mjs';
+import { createStackSession, fileCheckRules, finishStackEvidence, stackDigestRoles } from '../stack-session.mjs';
+import { describeUnresolvedChecks } from '../unresolved-checks.mjs';
 import { parseCommaList, parseStackChoice, pickEnv } from '../env.mjs';
 import { transformOutput } from '../dsh/adapter.mjs';
 import { createAdapterRecordStore } from '../records.mjs';
@@ -116,7 +121,7 @@ export function buildOpenCodeAdapterCapabilities(overrides = {}, host = OPENCODE
       },
       retries: {
         ...DEFAULT_BUDGETS.retries,
-        max_finish_refusals_per_session: 0,
+        ...(host.capabilities.refuse_finish ? {} : { max_finish_refusals_per_session: 0 }),
         max_review_passes_per_session: 0,
         max_review_depth: 0,
         ...(overrides.budgets?.retries ?? {}),
@@ -321,6 +326,7 @@ export function createOpenCodeAdapter(options = {}, host = OPENCODE_1_HOST) {
       systemPrefix: '',
       deferStartDelivery: false,
       block: null,
+      finishRefusal: null,
       appendedToolNotes: [],
       turnTailMessages: [],
       nested: false,
@@ -407,12 +413,18 @@ export function createOpenCodeAdapter(options = {}, host = OPENCODE_1_HOST) {
         }
 
         if (event?.type === 'finish') {
-          outcomes.push({
-            ...id,
-            status: 'failed',
-            injected_bytes: 0,
-            failure_reason: 'Unsupported adapter capability: refuse_finish',
-          });
+          if (!caps.refuse_finish) {
+            outcomes.push({
+              ...id,
+              status: 'failed',
+              injected_bytes: 0,
+              failure_reason: 'Unsupported adapter capability: refuse_finish',
+            });
+            continue;
+          }
+          const reason = `[${action.rule_id}] ${action.message}`;
+          ctx.finishRefusal = [ctx.finishRefusal, reason].filter(Boolean).join('\n');
+          outcomes.push({ ...id, status: 'delivered', injected_bytes: Buffer.byteLength(reason, 'utf8') });
           continue;
         }
 
@@ -774,6 +786,7 @@ export function createOpenCodeHookController({
   onEvent = null,
   onDelivery = null,
   captureEvents = false,
+  stackOptions = {},
 } = {}) {
   if (!adapter || typeof adapter.getCapabilities !== 'function' || typeof adapter.applyDecision !== 'function') {
     throw new TypeError('createOpenCodeHookController requires a valid OpenCode adapter');
@@ -795,6 +808,7 @@ export function createOpenCodeHookController({
   let role = initialRole;
 
   const sessionMap = new Map();
+  const verified = {}; // All sessions work on the same files, so a check that passes in one counts in all.
   const emittedEvents = [];
 
   function makeTimestamp() {
@@ -819,6 +833,7 @@ export function createOpenCodeHookController({
         turnCallIndex: 0,
         awaitingNextTurn: false,
         diffReads: new Map(),
+        stackSession: createStackSession(stackOptions, verified),
         pendingUsage: {},
         usageByMessage: new Map(),
         openCalls: new Map(),
@@ -947,6 +962,7 @@ export function createOpenCodeHookController({
     const observations = captureObservationsForEvent({
       cwd: st.cwd,
       eventType: 'start',
+      ...st.stackSession.contexts(),
       role: st.role,
       elapsedMs: elapsedMs(st),
       maxElapsedMs,
@@ -1040,6 +1056,7 @@ export function createOpenCodeHookController({
         ...frameworkFacts(engine, st.cwd, st.role, toolName, pathVal, st.model),
         ...stackFileFacts(engine, st.cwd, st.role, toolName, pathVal, args, st.model),
       },
+      ...st.stackSession.contexts(tracked?.startDigests, exitCode),
       role: st.role,
       tool: toolName,
       path: pathVal ?? null,
@@ -1089,6 +1106,17 @@ export function createOpenCodeHookController({
 
     const deliveryCtx = adapter.createDeliveryContext({ nested, toolResult: { text: rawText } });
     await evaluateAndDeliver(v2Event, deliveryCtx);
+
+    // A delegated check can resolve an existing finish obligation in another session on these files.
+    const { test_runs: runs, missing_observations: missing } = v2Event.observations;
+    if (caps.capabilities.refuse_finish && !missing && runs?.some((run) => run.passed)) {
+      for (const other of sessionMap.values()) {
+        if (other === st || !other.started || other.cwd !== st.cwd) continue;
+        engine.applySharedCheck({
+          ...v2Event, session_id: other.sessionId, turn: Math.max(1, other.turn), seq: other.seq++,
+        });
+      }
+    }
 
     if (adapter.getMode() !== 'active') {
       settleSessionTells(st.sessionId, callId, 'Adapter not in active mode');
@@ -1215,14 +1243,13 @@ export function createOpenCodeHookController({
     const deliveryCtx = adapter.createDeliveryContext();
     await evaluateAndDeliver(v2Event, deliveryCtx);
 
-    // Strict zero-mutation in silent mode: never throw or alter args.
-    if (currentMode !== 'active') return;
-
-    if (deliveryCtx.block?.block) {
+    // Silent mode observes the same file state but never blocks the call.
+    if (currentMode === 'active' && deliveryCtx.block?.block) {
       const reason = deliveryCtx.block.reason || 'Tool call refused by modulator.';
       closeBlockedCall(st, v2Event, reason);
       throw new Error(reason);
     }
+    st.openCalls.get(callId).startDigests = st.stackSession.beforeCall(st.cwd, toolName, commandVal);
   }
 
   async function onToolExecuteAfter(input = {}, output = {}) {
@@ -1332,6 +1359,67 @@ export function createOpenCodeHookController({
     }
   }
 
+  /**
+   * Check a session that is about to end its turn. Returns the text that must keep it working in `refusal`,
+   * or the warning for the user about checks that are still open in `unresolved`.
+   */
+  async function onFinish({ sessionID, parentID = null, finalMessage = null }) {
+    const st = sessionMap.get(sanitizeSessionId(sessionID));
+    if (!st?.started || adapter.getMode() === 'off') return {};
+    const parent = parentID ? sessionMap.get(sanitizeSessionId(parentID)) : null;
+    if (parent) {
+      // The parent decides when the work is complete, so it answers for the checks of its subagents.
+      engine.adoptOpenChecks(st.sessionId, { session_id: parent.sessionId, turn: Math.max(1, parent.turn), seq: parent.seq++ });
+      return {};
+    }
+    if (st.role === 'chat' && engine.getOpenObligations(st.sessionId).length === 0) return {};
+
+    const finish = async (status, observations, review = null) => {
+      const event = recordAndValidateEvent(st, {
+        schema_version: SCHEMA_VERSIONS.EVENT,
+        session_id: st.sessionId,
+        phase: st.phase,
+        role: st.role,
+        turn: Math.max(1, st.turn),
+        seq: st.seq++,
+        type: 'finish',
+        model: st.model,
+        call_id: null,
+        finish_status: status,
+        finish_kind: { chat: 'reply', build: 'stop', review: 'review_verdict' }[st.role],
+        ...review,
+        observations,
+        timestamp: makeTimestamp(),
+      });
+      const deliveryCtx = adapter.createDeliveryContext();
+      return { deliveryCtx, ...await evaluateAndDeliver(event, deliveryCtx) };
+    };
+    const observations = captureObservationsForEvent({
+      cwd: st.cwd,
+      eventType: 'finish',
+      finishStatus: 'attempt',
+      ...st.stackSession.contexts(),
+      role: st.role,
+      elapsedMs: elapsedMs(st),
+      maxElapsedMs,
+      diffReads: st.diffReads,
+    });
+    // Without a valid verdict the review checks do not run: prose is neither a pass nor a finding.
+    const review = st.role === 'review' && finalMessage ? reviewFinishFields(finalMessage, st.sessionId) : null;
+    const { decision, deliveryCtx } = await finish('attempt', observations,
+      review && { ...review, review_result: withoutFindingDetails(review.review_result) });
+    if (deliveryCtx.finishRefusal) {
+      st.awaitingNextTurn = true;
+      return { refusal: deliveryCtx.finishRefusal };
+    }
+    await finish('accepted', { elapsed_ms: elapsedMs(st), ...finishStackEvidence(observations) });
+    if (adapter.getMode() !== 'active') return {};
+    const unresolved = describeUnresolvedChecks(decision.remaining_gaps ?? [], observations.git?.diff_sha256);
+    if (!unresolved || unresolved.key === st.unresolvedTold) return {};
+    st.unresolvedTold = unresolved.key;
+    return { unresolved: unresolved.message };
+  }
+
   async function onEventHook(input = {}) {
     if (adapter.getMode() === 'off') return;
     const ev = input?.event;
@@ -1401,6 +1489,7 @@ export function createOpenCodeHookController({
 
   return {
     hooks,
+    finish: onFinish,
     adapter,
     engine,
     getRole() {
@@ -1562,7 +1651,14 @@ export async function createOpenCodePluginRuntime(ctx = {}, options = {}, env = 
     scratchDir: join(config.stateDir, 'scratch'),
   }, host);
 
+  // Only a finish check needs the state of the files, and reading it takes time after each edit and command.
+  const digestRoles = effectiveCapabilities.capabilities.refuse_finish ? stackDigestRoles(resolution.activeRules) : null;
   const controller = createOpenCodeHookController({
+    stackOptions: {
+      observeTypeScript: digestRoles?.typescript.has(config.role),
+      observeElixir: digestRoles?.elixir.has(config.role),
+      fileRules: digestRoles?.files.has(config.role) ? fileCheckRules(resolution.activeRules) : [],
+    },
     adapter,
     engine,
     cwd: config.cwd,
