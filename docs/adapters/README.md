@@ -46,7 +46,7 @@ The witness check has no flag of its own, because no rule asks for it: you turn 
 | Claude Code | `CLAUDE_MODULATOR_WITNESS=self` | The model that Claude Code reported for the session, with `claude`. If it reported none, the check is skipped with a notice |
 | `modulator-harness` | `--witness self` | The `--model` of the build, in Pi |
 
-The [limited test fixture](../../test/fixtures/adapter-capabilities.limited.json) intentionally exercises a different capability combination from the `dsh` and OpenCode manifests; use `modulator explain --adapter <pi|dsh|opencode|opencode2|hermes|claude-code|codex|agy|kilo|omp|cursor|cline|strix>` (or the candidate manifests in [`dsh-spike.md`](./dsh-spike.md#candidate-manifest) and [`opencode-spike.md`](./opencode-spike.md#candidate-manifest)) to inspect exact per-host resolution.
+The [limited test fixture](../../test/fixtures/adapter-capabilities.limited.json) intentionally exercises a different capability combination from the `dsh` and OpenCode manifests; use `modulator explain --adapter <pi|dsh|opencode|opencode2|hermes|claude-code|codex|agy|kilo|omp|cursor|cline|strix>` (or the candidate manifests in [`dsh-spike.md`](./dsh-spike.md#candidate-manifest) and [`opencode-spike.md`](./opencode-spike.md#candidate-manifest)) to inspect exact per-host resolution. In local mock-server probes of both `dsh` and OpenCode, `silent` mode produced HTTP methods, URLs, and normalized request bodies byte-for-byte identical to the unmodulated host.
 
 ---
 

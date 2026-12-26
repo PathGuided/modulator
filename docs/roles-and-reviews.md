@@ -1,0 +1,115 @@
+# Roles, Model Billing, and Cross-Model Verification
+
+Modulator separates lightweight tool recovery (`chat`) from completion gates and isolated reviews (`build` and `review`). Rules that only supply reminders or shorten local tool output make zero extra model calls. Isolated reviews, second looks, witness checks, and output-limit continuations make extra requests that your model provider bills.
+
+**Contents**
+- [Roles (`chat`, `build`, `review`)](#roles-chat-build-review)
+- [Automatic self-review, cost, and data flow](#automatic-self-review-cost-and-data-flow)
+- [Replies cut off at the output limit](#replies-cut-off-at-the-output-limit)
+- [Frontier model exclusions](#frontier-model-exclusions)
+- [Review by another model](#review-by-another-model)
+- [Review settings by harness](#review-settings-by-harness)
+
+---
+
+## Roles (`chat`, `build`, `review`)
+
+- **`chat` (default)** runs only lightweight ergonomics and output-hygiene rules (`edit-mismatch`, `missing-path`, `recover-truncated-write`, `offload-large-output`, `shell-output-compact`, `block-root-traversal`). It adds zero start-prompt bytes and zero extra sessions.
+- **`build`** adds workspace facts (`environment-facts`), [time limits for shell commands](../packs/universal/README.md#time-limits-for-commands), regression and diff-hygiene gates (`green-checkpoint`, `diff-hygiene`), workhorse batching and edit habits, [detected stack checks](cli-and-configuration.md#automatic-stack-packs), and `fresh-self-review`.
+- **`review`** gives the reviewer a [short brief](cli-and-configuration.md#review-brief) of the changed files and attached spec (Pi only), and runs caller tracing, live-probe reminders, and verdict-consistency gates (`escalate-advisory`, `trace-test-flaw`, `triage-findings`).
+
+### Selecting or switching roles
+
+For coding work, start in `build`:
+
+```sh
+pi --modulator-role build
+```
+
+To start in `build` every time, add `export MODULATOR_ROLE=build` to your Bash or Zsh profile and open a new shell.
+
+When a session starts with `--modulator-role build` or `MODULATOR_ROLE=build`, `start` rules run on Turn 0. If you switch an already-open Pi session with `/modulator build`, `start` rules arrive [with your next prompt](cli-and-configuration.md#start-rules-after-a-role-switch) so the existing system prompt cache stays valid. A new session returns to the startup role.
+
+If you did not choose a role, Pi shows one notice per session when the agent first edits a source file in a Git repository, because `chat` does not check that code. Start with `--modulator-role chat` or `MODULATOR_ROLE=chat` to stay in `chat` without the notice. See [notice in the default role](cli-and-configuration.md#notice-in-the-default-role).
+
+---
+
+## Automatic self-review, cost, and data flow
+
+Finishing a `build` with uncommitted changes or commits made during the build on an [eligible workhorse model](#frontier-model-exclusions) can start **one isolated review session** (`fresh-self-review`), on the build's model by default.
+
+The review makes extra billable requests and sends the attached spec, your messages in the session, the builder's report, the diff, and any files the reviewer reads to that model's provider. If you set [`--modulator-review-model`](cli-and-configuration.md#environment-variables-and-cli-flags), the other model's provider bills the review and receives this data.
+
+- **Skip review in Pi:** pass `--modulator-no-review`, set `MODULATOR_NO_REVIEW=1` (or `PI_MODULATOR_NO_REVIEW=1`), or run `/modulator review-off`.
+- **Skip review in `dsh`:** set `DSH_MODULATOR_DISABLE_RULES=fresh-self-review`.
+
+When automatic review is off, no rule checks that the diff was read unless you [turn on `inspect-diff`](../packs/universal/README.md#turn-on-inspect-diff). If a due review is skipped for another reason, such as failing checks or a spent budget, Pi shows a warning with the reason (on `stderr` without a UI).
+
+---
+
+## Replies cut off at the output limit
+
+Pi can end a run when a reply reaches the model's output limit before calling a tool, for example while the model is still reasoning. In `build` and `review`, Modulator asks the model to continue, at most twice per session.
+
+Each continuation is one extra billable request. It runs on every model, including inside the self-review session, without changing the thinking level. It does not run in `chat`, in `silent` mode, or after a configured spending or time limit is reached. If the reply is still cut off, the run stops with a warning, without finish checks or self-review.
+
+---
+
+## Frontier model exclusions
+
+`fresh-self-review`, `use-edit-tools`, `batch-calls`, and the Elixir stack's `elixir-mix-exunit-guidance` do not run on models in the `frontier` group:
+
+- **Excluded (`frontier` group):** Claude Opus or Sonnet (4 and later), Claude Fable or Mythos, any GPT-5, GPT-6, o3 or o4 model except the three listed below, Gemini 2.5 Pro or 3.x Pro, and Gemini 4 Argon, Carbon or Neon. The same exclusions apply to `gpt-*-latest` aliases (including `gpt-luna-latest`) and `gemini-pro-latest`. Other small models in those families—such as `gpt-5.4-mini`, `gpt-5.6-luna`, `gpt-6-luna-pro`, and `o4-mini`—also count as frontier models here.
+- **Included (receive all workhorse rules and automatic self-review):** Claude Haiku, Gemini Flash, Gemini 4 Hydrogen, and `gpt-5-mini`, `gpt-5-nano`, and `gpt-6-luna` (including their dated, batch, and fast versions). Matching is by model name, so any model outside the excluded families and aliases also gets all rules, including billed self-review.
+
+All other `build` rules run on every model. Teams can override `when.model` for any rule in `.modulator/pack.json`; see [Model Exclusions](../packs/README.md#model-exclusions).
+
+---
+
+## Review by another model
+
+**Start with the witness check.** One or two models each try to break the finished build in a disposable copy of the project. Modulator runs their probes again in a fresh copy, so the builder gets only reproduced failures. After the repair, Modulator runs the same probes once more.
+
+The witness check is off until you name a model. In Pi:
+
+```sh
+pi --modulator-role build --modulator-witness provider/model-a,other-provider/model-b
+```
+
+To use the witness check in every `build` in Pi, `dsh`, and Claude Code, put `witness_models` in `~/.config/modulator/config.json`, or let `init` pick a model from another family using credentials you already have:
+
+```sh
+modulator init --witness auto --write-user-config --dry-run
+modulator init --witness auto --write-user-config
+```
+
+```json
+{ "witness_models": ["provider/model-a", "other-provider/model-b"] }
+```
+
+A model of another family is the stronger check. If you have only one model family, use `self` (or `self:<thinking>`); `auto` saves `self` when only one family is available, running a new session of the build's own model to write the probes.
+
+- **Interaction with review and second look:** The witness check replaces same-model `fresh-self-review`, unless you also choose an explicit review model (`--modulator-review-model`). Unlike `fresh-self-review`, the witness check runs for frontier build models too. A `build` can also configure a **second look** (`--modulator-second-look`), which runs once after the review passes or its findings are repaired; when a witness check replaces the review, the second look still runs, before the witness check.
+- **Cost and safety:** Each witness provider bills a multi-request session and receives your changes and the task. The witness model and its probes can run shell commands, and the project copies are not a sandbox. See [cost, limits and safety](cli-and-configuration.md#witness-check-in-pi).
+- **Standalone CLI (`modulator witness`):** Works in any Git repository after any coding agent (OpenCode, Hermes Agent, Codex, Cursor, Cline, Strix) and in CI, using `pi` on `PATH` to run the model:
+  ```sh
+  modulator witness --spec spec.md --model provider/model                        # uncommitted changes
+  modulator witness --spec spec.md --base "$(git merge-base origin/main HEAD)"   # a whole branch
+  ```
+  Exits with `0` if no probe failed, `1` if a probe failed in a fresh copy, and `2` if the check could not finish. See [options and model choice](cli-and-configuration.md#standalone-witness-check-modulator-witness).
+
+---
+
+## Review settings by harness
+
+| Harness | Isolated review | Choose the review model | Turn on the second look | Turn on the witness check | Reads `~/.config/modulator/config.json` |
+| --- | --- | --- | --- | --- | --- |
+| [Pi](cli-and-configuration.md#witness-check-in-pi) | On in `build` | `--modulator-review-model` | `--modulator-second-look` | `--modulator-witness` | All three models |
+| [`dsh`](adapters/dsh-adapter.md#witness-check) | On in `build` | `DSH_MODULATOR_REVIEW_MODEL` | `DSH_MODULATOR_SECOND_LOOK` | `DSH_MODULATOR_WITNESS` | `witness_models` |
+| [Claude Code](adapters/claude-code-adapter.md#witness-check) | Off until you choose a reviewer | `CLAUDE_MODULATOR_REVIEW_MODEL` | `CLAUDE_MODULATOR_SECOND_LOOK` | `CLAUDE_MODULATOR_WITNESS` | `witness_models` |
+| [Codex](adapters/codex-adapter.md#isolated-review-and-second-look) | Off until you choose a reviewer | `CODEX_MODULATOR_REVIEW_MODEL` | `CODEX_MODULATOR_SECOND_LOOK` | None | Nothing |
+| [`modulator-harness`](headless-harness.md#witness-check) | On in `build` | `--review-model` | `--second-look` | `--witness` or `MODULATOR_WITNESS` | Nothing |
+
+Hermes Agent has only the isolated review, on in `build` and always with the [model of the session or its subagents](adapters/hermes-adapter.md#review-of-a-build). OpenCode, Kilo Code, the Antigravity CLI, omp, Cursor, Cline, and Strix have none of these in-session checks; run [`modulator witness`](cli-and-configuration.md#standalone-witness-check-modulator-witness) after a build for a standalone check. In Pi, `dsh`, and Hermes, a frontier build model gets no isolated review by default, and no second look unless the witness check replaces that review.
+
+[Your own config](cli-and-configuration.md#your-own-defaults-for-pi) (`~/.config/modulator/config.json`) accepts `review_model`, `second_look_model`, and `witness_models`. `dsh`, Claude Code, and `modulator witness` read `witness_models` from this file and ignore the other two. A repository's `.modulator/config.json` cannot set these models. To skip a configured witness check for one session, [set its variable to an empty value](cli-and-configuration.md#your-own-defaults-for-pi).
