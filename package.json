@@ -51,6 +51,7 @@
     "./adapters/omp/extension": "./src/adapters/omp/extension.mjs",
     "./adapters/cline": "./src/adapters/cline/index.mjs",
     "./adapters/cline/plugin": "./src/adapters/cline/plugin.js",
+    "./adapters/strix": "./src/adapters/strix/index.mjs",
     "./adapters/dsh": "./src/adapters/dsh/index.mjs",
     "./adapters/dsh/plugin": "./src/adapters/dsh/plugin.mjs",
     "./adapters/opencode": "./src/adapters/opencode/index.mjs",
