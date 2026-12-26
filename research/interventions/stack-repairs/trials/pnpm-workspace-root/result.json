@@ -1,0 +1,13 @@
+{
+  "planHash": "2ed2cfd51bfd1f710dd89a86a45a8941126d6ff8b6ba67ef813d465c0d6fc22b",
+  "date": "2026-12-26",
+  "decision": "incomplete",
+  "knownUsd": 0.1096570995,
+  "unknownCharges": 4,
+  "reservedUsd": 0.0109923,
+  "completed": 200,
+  "knownCalls": 200,
+  "retainedUsd": 0.081032079,
+  "finding": "Host sleep interrupted four requests in repeat 2. Their final charges are unknown. The full reservation remains in the spending limit. The original trial has no paired result.",
+  "next": "See pnpm-uninterrupted for a separate analysis with this repeat excluded on both routes. Its cost includes the retained submissions already counted here."
+}

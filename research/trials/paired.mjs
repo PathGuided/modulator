@@ -7,15 +7,21 @@ export function assignments(plan) {
   checkPlan(plan);
   const random = createSeededRng(plan.seed);
   const jobs = [];
+  // For an interrupted build, omit the same complete repeat for every
+  // condition and model. Still consume its shuffle to preserve the original
+  // order of every later assignment, including those of subsequent models.
+  const omit = plan.interruption?.omit;
+  const blocks = plan.repeats + (omit ? 1 : 0);
   for (const model of plan.models) {
-    for (let repeat = 1; repeat <= plan.repeats; repeat++) {
+    for (let original = 1; original <= blocks; original++) {
+      const repeat = omit && original > omit ? original - 1 : original;
       const block = plan.tasks.flatMap(task =>
         Object.keys(plan.arms).map(arm => ({ model, repeat, task, arm })));
       for (let i = block.length - 1; i > 0; i--) {
         const j = Math.floor(random() * (i + 1));
         [block[i], block[j]] = [block[j], block[i]];
       }
-      for (const job of block) jobs.push(job);
+      if (original !== omit) for (const job of block) jobs.push(job);
     }
   }
   return { planHash: digest(plan), jobs };

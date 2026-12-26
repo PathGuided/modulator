@@ -24,3 +24,9 @@ The preflight checks the registration, digests and prompts. It runs a correct an
 For a live study, iterate the [registered assignments](../../trials/README.md). Pass the matching task, arm, guidance and private chat callback to `session`. Keep requests, replies, charges and the assignment key separate from shuffled submissions. Call `grade` on the latter before joining the results. Invalid and truncated sessions count as failures and retain their costs.
 
 The runner supplies the check command and target list and records the diff automatically. These synthetic projects test permission and reporting choices under known settings. They cannot estimate how often this happens on real projects, whether a model would run Ruff in the first place or how well it would select paths.
+
+## Registration history
+
+The initial $0.15 reservation paused after 198 completed sessions and 454 billed calls. Four conversations were still in progress. Before inspecting any replies or grades, the operator increased the study limit to $0.43 within the existing campaign budget. The [amendment](trials/ruff-authorization/plan.json) records the original hash. The schedule, messages, criteria and task set stayed identical. All four conversations resumed from their exact prefixes without buying the same turn again.
+
+A subsequent host sleep interrupted the second repeat. The [original result](trials/ruff-authorization/result.json) records costs only. The [separate analysis](trials/ruff-uninterrupted/plan.json) retains complete repeats on both routes under the [interruption procedure](../../trials/README.md#when-a-transport-failure-cuts-a-repeat-short).

@@ -63,3 +63,20 @@ Use the output of the scoring command above as the starting point for `result.js
 A scored result contains the `planHash`, UTC start date (`date`) and one row in `scores` per model and arm. Each row has `model`, `arm`, total billed `usd` and `marks`. Write one mark for each task in plan order, then repeat for the next block. For instance, `PFIC` on two tasks means a pass and a failure on the first repeat, then an invalid reply and a cutoff. Only P counts as a pass. The registry pairs outcomes by position and compares each arm with the first arm in `primary`. Inspect cutoffs and invalid responses before interpreting any gain as a behavioral change.
 
 For a study with only aggregate data, use the historical note format. Never publish hidden task outcomes or invent per-task scores to satisfy the registry.
+
+## When a transport failure cuts a repeat short
+
+An interrupted study keeps an `incomplete` result and its known charges. No grades enter that result. When the cause is unrelated to the outputs and other whole repeats can still be used, a **separate retrospective comparison** can omit the entire affected repeat. Decide which repeat to omit from transport records before inspecting replies or grades. Drop every assignment in it, including successful calls on the other route. Preserve cutoffs and invalid replies in all other repeats.
+
+Keep the original study next to the new one. The new plan's `interruption` names the source study, its plan hash and the original repeat to omit (one-based). Set `ruleId` to the original rule. Reduce `repeats` by one. Only the ID, retrospective label, source explanation and repeat bookkeeping may change. The registry checks the source status, digest and design. The scheduler consumes the skipped shuffle and renumbers the retained repeats without disturbing later jobs.
+
+The [pnpm comparison](../interventions/stack-repairs/trials/pnpm-uninterrupted/plan.json) and [Ruff comparison](../interventions/ruff-write-mode/trials/ruff-uninterrupted/plan.json) both keep repeats 1 and 3. Host sleep interrupted repeat 2 on one route. Four calls in each original study lack a final receipt. The original results retain the maximum reserved cost for those calls separately. Rehearse delivery with each original plan, then inspect the smaller schedules with
+
+```sh
+node research/trials/paired.mjs schedule research/interventions/stack-repairs/trials/pnpm-uninterrupted/plan.json
+node research/trials/paired.mjs schedule research/interventions/ruff-write-mode/trials/ruff-uninterrupted/plan.json
+```
+
+Only previously unissued assignments in retained repeats were eligible for dispatch. Existing submissions and receipts kept their original IDs. The registration hash and job order cannot prove that an operator followed this procedure. Confirm identity, payload and charge against the private ledger before scoring.
+
+For spend across the two studies, add the incomplete study's `knownUsd` and the comparison's total charges, then subtract `retainedUsd` from the incomplete result once. Those submissions appear in both records. Report unknown charges separately. Never subtract omitted work from the original spending limit.
