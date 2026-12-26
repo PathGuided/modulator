@@ -1,0 +1,27 @@
+{
+  "planHash": "0ea03e82690aec9f546fb318d7c138bf48d11d4a62febdc88025948af1e833d4",
+  "date": "2026-12-26",
+  "scores": [
+    {
+      "model": "openrouter-meta/meta/muse-ember-1.1",
+      "arm": "original",
+      "marks": "FFF",
+      "usd": 0.1677
+    },
+    {
+      "model": "openrouter-meta/meta/muse-ember-1.1",
+      "arm": "grid",
+      "marks": "PPP",
+      "usd": 0.1829
+    }
+  ],
+  "byModel": {
+    "openrouter-meta/meta/muse-ember-1.1": {
+      "decision": "advance",
+      "finding": "All three builds from the specification with acceptance tables were accepted; none of the three from the original was. The original builds failed the hidden check for a package that changes during validation, as did eight of the nine builds this model made from the unchanged specification on the same day across three screens. Builds cost $0.061 each with the tables against $0.056 without. The four preparation calls cost $0.02 once for the specification.",
+      "next": "Replicate on tasks that were not used to write the prompts, and measure accepted builds that the tables turn into rejected ones."
+    }
+  },
+  "finding": "Three of three builds from the specification with factorial acceptance tables were accepted against none of three from the original, so by the rule set beforehand the idea advances for this model.",
+  "next": "Replicate on tasks that were not used to write the prompts, and measure accepted builds that the tables turn into rejected ones."
+}
