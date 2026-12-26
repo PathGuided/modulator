@@ -1,0 +1,351 @@
+[
+  {
+    "id": "r1",
+    "kind": "implementation",
+    "about": [
+      "3.1",
+      "4.1"
+    ],
+    "description": "A member sends one heavy parcel to zone B with goods too low for free shipping, so the discount and the surcharge both appear.",
+    "input": {
+      "orderId": "SQ-104233",
+      "recipient": "Rowan Testfield",
+      "zone": "B",
+      "shipDate": "2026-03-04",
+      "parcels": [
+        {
+          "label": "P1",
+          "weightGrams": 18000
+        }
+      ],
+      "goodsCents": 6000,
+      "member": true
+    },
+    "stated": {
+      "ok": true,
+      "freeShipping": false,
+      "baseCents": 2464,
+      "discountCents": 246,
+      "surchargeCents": 750,
+      "capped": false,
+      "totalCents": 2968
+    }
+  },
+  {
+    "id": "r2",
+    "kind": "input-side",
+    "about": [
+      "2.2",
+      "3.3"
+    ],
+    "description": "A zone C parcel sitting exactly on the first band limit, with goods well over the free-shipping threshold.",
+    "input": {
+      "orderId": "SQ-220871",
+      "recipient": "Juniper Sample",
+      "zone": "C",
+      "shipDate": "2026-03-14",
+      "parcels": [
+        {
+          "label": "P1",
+          "weightGrams": 2000
+        }
+      ],
+      "goodsCents": 20000,
+      "member": false
+    },
+    "stated": {
+      "ok": true,
+      "freeShipping": false,
+      "baseCents": 1146,
+      "discountCents": 0,
+      "surchargeCents": 0,
+      "capped": false,
+      "totalCents": 1496
+    },
+    "intended_input": {
+      "orderId": "SQ-220871",
+      "recipient": "Juniper Sample",
+      "zone": "C",
+      "shipDate": "2026-03-13",
+      "parcels": [
+        {
+          "label": "P1",
+          "weightGrams": 2000
+        }
+      ],
+      "goodsCents": 20000,
+      "member": false
+    },
+    "tripped_rule": "1.5"
+  },
+  {
+    "id": "r8",
+    "kind": "false-error",
+    "about": [
+      "3.1",
+      "4.1"
+    ],
+    "description": "A member with a long double-barrelled name sends one heavy parcel to zone B, with goods too low for free shipping.",
+    "input": {
+      "orderId": "SQ-104233",
+      "recipient": "Rowan Testfield-Marchbanks III",
+      "zone": "B",
+      "shipDate": "2026-03-04",
+      "parcels": [
+        {
+          "label": "P1",
+          "weightGrams": 18000
+        }
+      ],
+      "goodsCents": 6000,
+      "member": true
+    },
+    "stated": {
+      "ok": true,
+      "freeShipping": false,
+      "baseCents": 2464,
+      "discountCents": 246,
+      "surchargeCents": 750,
+      "capped": false,
+      "totalCents": 2968
+    }
+  },
+  {
+    "id": "r3",
+    "kind": "result-side",
+    "about": [
+      "3.1",
+      "3.2"
+    ],
+    "description": "A non-member zone B parcel weighing exactly 15000 g, with goods between the ordinary and the raised free-shipping threshold.",
+    "input": {
+      "orderId": "SQ-318540",
+      "recipient": "Ellis Placeholder",
+      "zone": "B",
+      "shipDate": "2026-03-05",
+      "parcels": [
+        {
+          "label": "P1",
+          "weightGrams": 15000
+        }
+      ],
+      "goodsCents": 11000,
+      "member": false
+    },
+    "stated": {
+      "ok": true,
+      "freeShipping": false,
+      "baseCents": 2464,
+      "discountCents": 0,
+      "surchargeCents": 750,
+      "capped": false,
+      "totalCents": 3214
+    }
+  },
+  {
+    "id": "r4",
+    "kind": "implementation",
+    "about": [
+      "3.3",
+      "4.1"
+    ],
+    "description": "A member with a heavy parcel whose goods value exactly meets the raised threshold, leaving only the surcharge to pay.",
+    "input": {
+      "orderId": "SQ-447102",
+      "recipient": "Morgan Exampleton",
+      "zone": "A",
+      "shipDate": "2026-03-10",
+      "parcels": [
+        {
+          "label": "P1",
+          "weightGrams": 16000
+        }
+      ],
+      "goodsCents": 13000,
+      "member": true
+    },
+    "stated": {
+      "ok": true,
+      "freeShipping": true,
+      "baseCents": 0,
+      "discountCents": 0,
+      "surchargeCents": 750,
+      "capped": false,
+      "totalCents": 750
+    }
+  },
+  {
+    "id": "r5",
+    "kind": "input-side",
+    "about": [
+      "3.1",
+      "4.3"
+    ],
+    "description": "Two heavy parcels in the top weight band push a non-member's subtotal past the cap.",
+    "input": {
+      "orderId": "SQ-562918",
+      "recipient": "Avery Mockridge",
+      "zone": "A",
+      "shipDate": "2026-03-11",
+      "parcels": [
+        {
+          "label": "P1",
+          "weightGrams": 16000
+        },
+        {
+          "label": "P1",
+          "weightGrams": 17000
+        }
+      ],
+      "goodsCents": 6000,
+      "member": false
+    },
+    "stated": {
+      "ok": true,
+      "freeShipping": false,
+      "baseCents": 3295,
+      "discountCents": 0,
+      "surchargeCents": 1500,
+      "capped": true,
+      "totalCents": 4000
+    },
+    "intended_input": {
+      "orderId": "SQ-562918",
+      "recipient": "Avery Mockridge",
+      "zone": "A",
+      "shipDate": "2026-03-11",
+      "parcels": [
+        {
+          "label": "P1",
+          "weightGrams": 16000
+        },
+        {
+          "label": "P2",
+          "weightGrams": 17000
+        }
+      ],
+      "goodsCents": 6000,
+      "member": false
+    },
+    "tripped_rule": "1.9"
+  },
+  {
+    "id": "r9",
+    "kind": "false-error",
+    "about": [
+      "2.2",
+      "3.1"
+    ],
+    "description": "A single parcel at the heaviest weight a member may send lands in the top band and is also heavy.",
+    "input": {
+      "orderId": "SQ-104233",
+      "recipient": "Rowan Testfield",
+      "zone": "B",
+      "shipDate": "2026-03-04",
+      "parcels": [
+        {
+          "label": "P1",
+          "weightGrams": 30000
+        }
+      ],
+      "goodsCents": 6000,
+      "member": true
+    },
+    "stated": {
+      "ok": true,
+      "freeShipping": false,
+      "baseCents": 4284,
+      "discountCents": 428,
+      "surchargeCents": 750,
+      "capped": true,
+      "totalCents": 4000
+    }
+  },
+  {
+    "id": "r6",
+    "kind": "input-side",
+    "about": [
+      "2.3",
+      "4.1"
+    ],
+    "description": "A light member shipment to zone B where the zoned base rounds up and the discount then rounds down.",
+    "input": {
+      "orderId": "SQ-673405",
+      "recipient": "Tamsin Verrowdale-Quillfeathers",
+      "zone": "B",
+      "shipDate": "2026-03-17",
+      "parcels": [
+        {
+          "label": "P1",
+          "weightGrams": 900
+        },
+        {
+          "label": "P2",
+          "weightGrams": 600
+        }
+      ],
+      "goodsCents": 3000,
+      "member": true
+    },
+    "stated": {
+      "ok": true,
+      "freeShipping": false,
+      "baseCents": 852,
+      "discountCents": 85,
+      "surchargeCents": 0,
+      "capped": false,
+      "totalCents": 767
+    },
+    "intended_input": {
+      "orderId": "SQ-673405",
+      "recipient": "Tamsin Verrowdale-Quillfeather",
+      "zone": "B",
+      "shipDate": "2026-03-17",
+      "parcels": [
+        {
+          "label": "P1",
+          "weightGrams": 900
+        },
+        {
+          "label": "P2",
+          "weightGrams": 600
+        }
+      ],
+      "goodsCents": 3000,
+      "member": true
+    },
+    "tripped_rule": "1.3"
+  },
+  {
+    "id": "r7",
+    "kind": "implementation",
+    "about": [
+      "4.1",
+      "4.4"
+    ],
+    "description": "A member's heavy zone C parcel stays just under the cap before the remote-area fee is added.",
+    "input": {
+      "orderId": "SQ-781256",
+      "recipient": "Quinn Dummond",
+      "zone": "C",
+      "shipDate": "2026-03-19",
+      "parcels": [
+        {
+          "label": "P1",
+          "weightGrams": 19000
+        }
+      ],
+      "goodsCents": 9000,
+      "member": true
+    },
+    "stated": {
+      "ok": true,
+      "freeShipping": false,
+      "baseCents": 3316,
+      "discountCents": 331,
+      "surchargeCents": 750,
+      "capped": false,
+      "totalCents": 4085
+    }
+  }
+]
