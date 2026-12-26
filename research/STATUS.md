@@ -19,7 +19,7 @@
 | Retired (negative results) | 11 | All current verdicts are `retire` |
 | Planned / incomplete only | 0 | Active queue without scored trials yet |
 | Proposed / baseline notes only | 9 | 2 with no trials yet, 7 retrospective notes |
-| **Total logged trials** | **213** | 27 offline · 100 decision · 70 build · 0 holdout · 16 notes |
+| **Total logged trials** | **214** | 27 offline · 100 decision · 71 build · 0 holdout · 16 notes |
 | **Recorded trial spend** | **$33.62** | Recorded charges including historical scorecards, net of retained calls. Excludes 9 reported unknown charges and histories without cost data. |
 
 ## Advancing / Showing Promise (35)
@@ -74,7 +74,7 @@ Interventions whose scored trials are held, inconclusive, or where a follow-up r
 | [double-entry-contracts](interventions/double-entry-contracts/README.md) | build | 1 (0/1/0) | DeepSeek V4.1: retire; Ember 1.1: hold; HY4.1 Flash: retire; Mistral 5 Nano: retire | 2026-12-26 | Of 32 builds per arm, 15 passed the oracle with trial-balance checks, 21 with smoke tests and 21 with extended tests. |
 | [reference-edits](interventions/reference-edits/README.md) | build | 5 (0/5/0) | Ember 1.1: hold; HY4.1 Flash: hold | 2026-12-26 | Ember 1.1: Correct exports 8 to 8. |
 | [ruff-write-mode](interventions/ruff-write-mode/README.md) | build | 3 (0/2/0) | Ember 1.1: hold; HY4.1 Flash: hold | 2026-12-26 | Ember used fewer calls but lost an authorized repair by omitting the remaining diagnostics. |
-| [settled-readings](interventions/settled-readings/README.md) | build | 2 (0/1/0) | DeepSeek V4.1: hold | 2026-12-26 | Builds followed the settled readings, six of six, and accepted builds did not clearly rise: two of three with readings voted by three other models, o… |
+| [settled-readings](interventions/settled-readings/README.md) | build | 3 (0/1/0) | DeepSeek V4.1: hold | 2026-12-26 | Builds followed the settled readings, six of six, and accepted builds did not clearly rise: two of three with readings voted by three other models, o… |
 | [stack-repairs](interventions/stack-repairs/README.md) | build | 10 (1/8/0) | Ember 1.1: hold; HY4.1 Flash: hold | 2026-12-26 | Ember passed the same projects in every condition. |
 | [teach-back-questions](interventions/teach-back-questions/README.md) | build | 1 (0/1/0) | Ember 1.1: hold | 2026-12-26 | Questions in place of acceptance tables gave ten accepted builds of fifteen against nine from the original specification, with no gain on the validat… |
 | [typecheck-repairs](interventions/typecheck-repairs/README.md) | build | 1 (0/1/0) | Ember 1.1: hold; HY4.1 Flash: hold | 2026-12-26 | The engine refused no submissions in 480 sessions. |
